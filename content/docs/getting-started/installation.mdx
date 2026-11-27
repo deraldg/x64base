@@ -91,20 +91,31 @@ Inside the shell, run `DO X64` to select the x64 lane before `USE STUDENTS`: the
 default DBF path is `data\dbf`, not a lane, so a bare `USE` will not find the
 table.
 
-## Editions (in development — not yet in this repository)
+## Editions
 
-A larger build-composition system is being developed: named **products**
-(`LEAN`, `PROFESSIONAL`, `EDUCATIONAL`, `DEVELOPMENT`) and explicit **index
-modes** (`NONE`, `LEGACY`, `LMDB`), selected through dedicated `windows-lean-*`,
-`windows-educational-lmdb`, and `windows-development-lmdb` presets and the
-`DOTTALK_PRODUCT` / `DOTTALK_INDEX_MODE` options. `LEAN` strips most education,
-maintenance, and developer surfaces down to a small distributable runtime.
+The build has two independent axes, both on `main`:
 
-This system is **not on the public `main` branch yet** — a fresh clone of `main`
-will not have `DOTTALK_PRODUCT` or the `windows-lean-*` presets, so build only
-the presets listed above for now. Once the edition system is published and
-certified with a cold-clone build, this page will document the full
-product × index-mode build commands.
+- **Products** (`DOTTALK_PRODUCT`): `LEAN`, `PROFESSIONAL`, `EDUCATIONAL`,
+  `DEVELOPMENT`. Default `DEVELOPMENT`.
+- **Index modes** (`DOTTALK_INDEX_MODE`): `NONE`, `LEGACY`, `LMDB`. The default
+  is `LEGACY`, not `NONE`.
+
+Each has a Windows preset: `windows-lean-table`, `windows-lean-lmdb`,
+`windows-educational-lmdb` and `windows-development-lmdb`. `LEAN` strips most
+education, maintenance, and developer surfaces down to a small distributable
+runtime; it does not mean engine-only or no-index.
+
+```powershell
+cmake --preset windows-lean-lmdb
+cmake --build --preset windows-lean-lmdb --parallel
+ctest --preset windows-lean-lmdb
+```
+
+On Linux and WSL the maintained lane is `wsl-lean` (`./wslbuild.sh` from the
+repo root). The presets are used daily; a cold-clone certification of every
+product and index-mode combination is still outstanding. The repository's
+[`BUILDING.md`](https://github.com/deraldg/x64base/blob/main/BUILDING.md) is the
+authority for the preset table.
 
 ## Verify
 

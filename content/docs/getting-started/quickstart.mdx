@@ -43,17 +43,22 @@ It warns before overwriting and waits for you to type `YES`.
 `dottalkpp\bin`, then starts the shell. Set the lane and query:
 
 ```text
-DO X64                  && sets the x64 lane (dbf, indexes, lmdb)
-USE STUDENTS
-SET INDEX TO STUDENTS
+DO X64                    && sets the DBF, INDEXES and LMDB paths to the x64 lane
+WORKSPACE OPEN DBF CDX    && opens every x64 table with its CDX index set (LMDB-backed)
+SELECT STUDENTS
 SET ORDER TO TAG LNAME
 SMARTLIST 10
 ```
 
-Run `DO X64` first: the default DBF path is `data\dbf`, not a lane, so a bare
-`USE STUDENTS` will not find the table. `DO X64` points the DBF, index, and LMDB
-paths at the x64 lane (`DO X32` and `DO VFP` select the other flavors). Ordered
-by `LNAME`, record one reads `Anderson`.
+Run `DO X64` first: the default DBF path is `data\dbf`, not a lane. `DO X64`
+points the DBF, index, and LMDB paths at the x64 lane (`DO X32` and `DO VFP`
+select the other flavors). `WORKSPACE OPEN DBF CDX` opens every table in the lane
+with its CDX index set, whose tags are LMDB subindexes, and `SELECT STUDENTS`
+makes STUDENTS current. Ordered by `LNAME`, record one reads `Anderson`.
+
+WORKSPACE also restores saved work: `WORKSPACE LOAD <name>` reopens a saved set of
+tables, indexes and relations, such as `cascade_all` for the Cascade ERP sample
+(all 43 tables and 58 relations).
 
 Use `HELP` followed by a command name for the current command contract. Mutation
 commands such as `REPLACE`, `CALCWRITE`, `DELETE`, `COMMIT`, and `PACK` should be
