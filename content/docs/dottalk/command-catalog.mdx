@@ -16,7 +16,7 @@ Diagram attachment: `DIAG-CMDAUTH-004`
 Canonical source:
 `docs/manuals/assets/diagrams/command_reference_harvest_v1.svg`
 
-Source extraction snapshot: `241` registered command keys and `241` parsed usage contract blocks.
+Source extraction snapshot: `242` registered command keys and `242` parsed usage contract blocks.
 
 ## Source-Derived Commands
 
@@ -168,6 +168,7 @@ Source extraction snapshot: `241` registered command keys and `241` parsed usage
 | `PRN` | output | supported | Report or configure the PRN output destination used by the output router. | `src\cli\cmd_prn.cpp` |
 | `PROJECTS` | project | supported | List, create, inspect, tree, or delete project skeleton directories under the configured PROJECTS slot. | `src\cli\cmd_projects.cpp` |
 | `PSHELL` | reference-helper | implementation-helper | PowerShell reference catalog presentation helper used by the PSHELL command. | `src\cli\cmd_pshell.cpp` |
+| `PWD` | diagnostics | supported | Print the process working directory and the DATA and DBF path slots, so a user can see where relative names and bare table names will resolve. | `src\cli\cmd_pwd.cpp` |
 | `QUIT` | shell | supported | Request DotTalk++ shell shutdown without mutating open table data, HELP data, metadata catalogs, manualgen artifacts, or source files. | `src\cli\cmd_quit.cpp` |
 | `RBROWSE` | browser-alias | compatibility-alias | Compatibility spelling for the ERSATZ relational browser. | `src\cli\cmd_rbrowse.cpp` |
 | `REBUILD` | index | supported | Rebuild a CNX container for the current table, using the active CNX or a supplied CNX name/path and clearing TABLE stale state on success. | `src\cli\cmd_rebuild.cpp` |
