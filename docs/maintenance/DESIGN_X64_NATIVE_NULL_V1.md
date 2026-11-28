@@ -1,0 +1,143 @@
+# x64 native NULL: a declared per-row null bitmap (design draft for review)
+
+    status  : DRAFT FOR OWNER REVIEW. Read-only analysis from source; nothing changed, nothing run.
+    author  : member.ai.claude (cloud thread), 2026-11-28
+    owner   : member.derald
+    asks    : 5 rulings (section 8). No AIF claimed; proposed as a new AIF, sibling to AIF-091 (VFP NULL).
+    origin  : owner 2026-11-28: "we always want the gold standard, unless it costs platinum ...
+              what is the professional way? We are not tied to VFP."
+
+## 1. Answer in one paragraph
+
+The professional design keeps NULL **separate from any value and separate from any other feature**. That
+is what PostgreSQL (tuple null bitmap), SQL Server (NULL bitmap in every row), Arrow (validity bitmap) and
+Parquet (definition levels) all do. VFP's `_NullFlags` differs in two ways: it is a hidden *column* whose
+meaning is its name, and it shares bits with Varchar lengths. For x64 the gold standard is a per-row null
+bitmap whose existence and width are **declared in the x64 header**, with nullability declared **per field
+in the X64M metadata**, used **only** for NULL. Varchar gets its own length encoding.
+
+None of the storage work is platinum, because the engine already has most of it (section 3). The costly
+part is semantics: SQLSEL three-valued logic everywhere and index key ordering. That is gold-priced work,
+not platinum. The one item that is genuinely **platinum** is making the *native xBase language* (REPLACE,
+SUM, COUNT FOR, LOCATE, expression arithmetic) fully SQL-NULL-correct. I recommend not doing that (ruling R5).
+
+## 2. What exists today (measured from source)
+
+The three headers already layer this correctly. Only the writer and the declaration are missing.
+
+| Layer | Already there | Source |
+|---|---|---|
+| `xbase.hpp` (neutral) | `NullFlagsColumn {present, offset, length}`, `NullBitLayout`, `fieldIsNullable`, `fieldIsNullFromBuffer`, `fieldIsNull` (staged), `setFieldNull`, `replaceFieldNull`. Record write **recomputes** the bitmap from `_fd_null` on every store. None of it checks flavor | `include/xbase.hpp:223-525`, `src/xbase/record_view.cpp:368-450` |
+| `xbase_vfp.hpp` | Byte-18 descriptor flags decoded for 0x30-0x32 **and 0x64** ("X64 carries flags BY INHERITANCE", unit-tested). Trailing system column partitioned into `NullFlagsColumn` | `include/xbase_vfp.hpp:179, 331, 376` |
+| `xbase_64.hpp` | Self-describing header. `LargeHeaderExtension` has `reserved32` and `reserved[3]`. `X64FieldMetaEntry.flags` (u16) has one bit used (PRIMARY 0x0001). **Readers refuse unknown table flags**: `"x64 table_flags contain unknown bits"` | `include/xbase_64.hpp:95-264, 607` |
+| Writer | `serialize_x64_dbf` writes `vf.flags = 0` and never builds a bitmap. All x64 creation (CREATE, COPY, DDL, BBS, AUTODBF) goes through `create_dbf`, so there is **one writer** | `src/xbase/dbf_create.cpp:595, 639`; callers in `cmd_create/copy/ddl/autodbf/bbs_store` |
+| Record geometry | Field offsets come from accumulating field lengths. Record length comes from `record_size_64`. **Trailing bytes after the last field are already tolerated**, which is how `_NullFlags` works | `include/xbase.hpp:637-671`, `xbase_64.hpp:661` |
+| Expression engine | `ISNULL()` reads the bitmap | `src/cli/expr/glue_xbase.cpp:249` |
+| Display | `LIST` prints `.NULL.` | `include/cli/null_display.hpp` |
+| SQLSEL | 4-state predicate seam (TRUE/FALSE/UNKNOWN/ERROR) built for outer-join absence. `TupleCellKind {Present, ProducedAbsent}`, with comments marking where `StoredNull` goes. `NULL` refused in DML | `src/cli/tuple_types.hpp:61-75`, `sqlsel_statement.cpp:453, 1383, 4042` |
+| Indexes | **NULL-unaware for every flavor, VFP included**: no index code reads null state | `git grep` over `src/xindex`, cdx: zero hits |
+
+## 3. The design
+
+### 3.1 Declaration (header). Old binaries refuse instead of misreading.
+- New table flag **`DBF64_FLAG_HAS_NULL_BITMAP = 0x00000010`**. Because readers already reject unknown
+  table flags, every existing binary **refuses** a nullable x64 table with a clear error. It cannot misread
+  the trailing bytes. No extra mechanism is needed.
+- New field flag **`X64_FIELD_FLAG_NULLABLE = 0x0002`** in `X64FieldMetaEntry.flags`. This is the
+  authoritative declaration, next to PRIMARY. A PRIMARY field may not be NULLABLE (refuse at CREATE).
+- `LargeHeaderExtension.reserved32` becomes **`null_bitmap_bytes`**, the declared width, so a reader never
+  derives it. Readers check it against `ceil(nullable_count / 8)` and refuse on mismatch (the house
+  "count is a fact about a loop" rule).
+- Byte 18 of the compatible descriptor gets 0x02 too, as a courtesy mirror. **X64M is the authority**,
+  and a disagreement refuses.
+
+### 3.2 Storage (row)
+- Bitmap **trails** the last field: `record_size_64 = 1 + sum(field lengths) + null_bitmap_bytes`. Every
+  existing offset computation stays valid. A leading bitmap would shift every field and touch every reader.
+- Bit *k* is the *k*-th nullable field in physical order, LSB-first (the same convention
+  `assign_null_bits` already proves against VFP bytes). Bit set means NULL.
+- **No hidden column.** The bitmap is not in the field list, so no partition step and no `_NullFlags`
+  name anywhere in x64.
+- When a cell is NULL, its field bytes are written as the typed blank. A NULL-unaware tool (python
+  `dbfread`, old exports) degrades to "blank", the honest best-effort reading, and never sees garbage.
+- `APPEND BLANK` and `INSERT` without a value: **ruling R2** decides whether a nullable field defaults to
+  NULL (SQL) or to blank (xBase).
+
+### 3.3 Varchar is separate
+`V`/`Q` on x64 store their own length (for example a 1-2 byte length prefix inside the field) and never
+consume null-bitmap bits. That is a separate small lane. It is listed here only so the bitmap is never
+shared again.
+
+### 3.4 Reader reuse
+The x64 loader sets `_extras[i].nullable` from X64M, then sets `NullFlagsColumn{present=true,
+offset=1+sum, length=null_bitmap_bytes}` directly instead of partitioning a column. It builds
+`_null_layout` with `varlength=false`. **Everything above that point is reused unchanged:** read,
+staged set, recompute-on-write, `ISNULL`, `.NULL.` display, and the AIF-091 write fixes (the null bit
+cleared by a value write).
+
+## 4. Semantics (where the real cost is)
+
+| Surface | Gold-standard behaviour | Seam today |
+|---|---|---|
+| SQLSEL cell | `TupleCellKind::StoredNull`, read via `fieldIsNullFromBuffer` | Planned in comments |
+| Comparisons, WHERE, ON, HAVING | NULL gives UNKNOWN. WHERE keeps TRUE only | Exists for ProducedAbsent; extend |
+| `IS NULL` / `IS NOT NULL` | New grammar | Missing |
+| `COALESCE`, `NULLIF` (and `CASE`) | New functions | Missing (also blocks 3 Cascade views) |
+| Aggregates | Skip NULL. COUNT(col) counts non-NULL. **Ruling R3**: a *blank* in a nullable column is a value | Skip-blank rule (OQ-10) exists |
+| DISTINCT, GROUP BY, set ops | NULLs group together (SQL rule) | Extend the comparator |
+| ORDER BY | **Ruling R4**: NULLS FIRST (VFP/SQL Server) or LAST (PostgreSQL), plus explicit `NULLS FIRST/LAST` | Marked "NULL-READY" at `sqlsel_statement.cpp:1383` |
+| JOIN keys | NULL never matches, not even NULL | CDX seek + typed revalidation exists; add the NULL test |
+| DML | `NULL` literal allowed on nullable fields, refused on others | Refusal at :4042 becomes conditional |
+| Native xBase | `ISNULL()` and `.NULL.` display only. **Ruling R5** | -- |
+
+### Indexes
+A NULL key needs a distinct encoding so it never collides with blank and sorts consistently. The gold
+form is a 1-byte null-indicator prefix on keys of nullable columns, in the CDX native writer, the CNX
+writer and the LMDB key builder. This is new for **every** flavor, since VFP NULL is index-unaware today
+too. A safe interim exists: index NULL as its blank key and let SQLSEL's existing post-seek revalidation
+drop NULL rows from equality matches. Order then puts NULLs among blanks, which is documented rather
+than silent.
+
+## 5. Migration and other consumers
+
+- **Existing x64 tables:** untouched. No flag, no bitmap, identical bytes. Nullability is opt-in per
+  CREATE, or through a rewrite (COPY / MODIFY STRUCTURE).
+- **VFP to x64 COPY:** becomes lossless for NULL (bits map one to one). **x64 to VFP:** rebuild `_NullFlags`.
+- **SQLite to x64 import:** sets bits. Cascade could be re-imported as nullable later (optional; the
+  AIF-169 battery works on blanks today).
+- **MINIDB / WRITEBACK / PACK / ZAP:** copy whole records, so the bitmap travels with `record_size_64`.
+  One check per path, no redesign.
+- **Python readers** (`tools/fullstack_docs/dbfread.py`, datadict parser) and the **pydottalk binding**:
+  read `null_bitmap_bytes` and expose None. Until then they see blanks (section 3.2).
+
+## 6. Cost estimate and platinum check
+
+| Phase | Scope | Size | Platinum? |
+|---|---|---|---|
+| P1 Format | Two flags, `null_bitmap_bytes`, writer, x64 loader wiring, CREATE `NULL` on x64, refusal tests, x64 twin of NULLASSERT, old-binary refusal proof | Small. Most of the machinery is reused | No |
+| P2 Conversions | COPY VFP to/from x64, SQLite import, python readers | Small-medium | No |
+| P3 SQLSEL semantics | StoredNull, UNKNOWN everywhere, IS [NOT] NULL, COALESCE/NULLIF, aggregates, grouping, ORDER BY, joins, DML NULL. Oracle-gated by the existing SQLite specs plus Cascade | **Medium-large.** The biggest lane, but the seam was built for it | No |
+| P4 Index keys | Null-indicator prefix in CDX/CNX/LMDB for nullable columns, both flavors | Medium (three backends, key-order proofs) | No, with the interim in section 4 |
+| P5 Native-language NULL | SQL-correct NULL propagation through every xBase command and expression | Large, cross-cutting, changes long-standing xBase behaviour | **Yes, platinum** |
+
+The gold standard (P1-P4) is reachable at gold prices. P5 is the only item that needs the deep discussion.
+
+## 7. What I am not claiming
+
+- Nothing was built or run. The sizes are judgments from source, not measurements.
+- The x64 read path of a nullable table is untested, because no such file exists. P1's first proof is
+  exactly that.
+- I have not audited every consumer of x64 record bytes beyond those named in section 5.
+
+## 8. Rulings needed
+
+- **R1** Adopt the declared-bitmap design (sections 3.1-3.2) over VFP `_NullFlags` for x64? *Recommended: yes.*
+- **R2** Default for a nullable field on APPEND/INSERT without a value: NULL (SQL) or blank (xBase)?
+  *Recommended: NULL for SQLSEL INSERT, blank for native APPEND BLANK, with each documented.*
+- **R3** In a nullable column, is a stored blank a value distinct from NULL? *Recommended: yes. That is
+  the point of having NULL.*
+- **R4** Default NULL sort position? *Recommended: NULLS FIRST (VFP and SQL Server precedent), with
+  explicit NULLS FIRST/LAST syntax in SQLSEL.*
+- **R5** Native xBase language: VFP-style (ISNULL, `.NULL.` display, propagation in expressions only) or
+  full SQL semantics everywhere? *Recommended: VFP-style for native; full SQL semantics in SQLSEL only.*
+  This is the platinum item and the one for our deep discussion.

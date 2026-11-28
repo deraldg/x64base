@@ -181,6 +181,7 @@ enum class RegressionValidator {
     SqlselParallelV1,
     SqlmodeSmokeV1,
     SqlselBufferVisibilityV1,
+    SqlselCascadeOracleV1,
     EvaldiffV1,
     CountListVerboseV1,
     DefFamilyV1,
@@ -299,7 +300,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 84> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 85> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -811,6 +812,14 @@ constexpr std::array<RegressionSpec, 84> kRegressionSpecs{{
         RegressionValidator::SqlselAggregatesV1
     },
     {
+        "SQLSEL_CASCADE",
+        "sqlsel_cascade_oracle_regression.dts",
+        "AIF-169 M1, Cascade ERP differential battery v1.2 (14 pairs; Q14 grades the F1 character + fix) (owner 2026-11-28: \"add them as regression tests\"). Thirteen realistic ERP queries -- inventory availability and reorder, BOM explosion (Items self-join, 4-table chain), work-order status (LEFT JOIN on a NULL FK), open sales orders, late shipments (ISO-text dates with a NULL Ship_Date), trial balance (LEFT JOIN + GROUP BY + SUM over accounts with no lines), AR aging pinned to 2026-04-30, purchasing receipts, payroll NULL aggregates, correlated EXISTS, quality limits, customer pricing (NULL customer FK) -- run in SQLSEL over the shipped systems/cascade_erp x64 DBFs and in SQLite over the sealed carrier those DBFs were imported from, and compared as row multisets. THE DATASET IS THE SAME, NOT A SYNTHETIC TWIN: M0 (2026-11-28) measured all 3,012 base-table cells equal, the 71 SQLite NULL cells stored as typed blanks, zero stored as 0.0. The oracle side carries every normalization (IFNULL to blank or <UNMATCHED>, printf %.6f for computed values, CASE for a nullable aggregate); SQLSEL is never bent. Calibrated against run 1 (build 21dc600e, Nov 27 2026). Q14 (string concatenation in a projected expression printed 0.000000) is printed but NOT graded until that defect is fixed. READ-ONLY: opens bundle tables and the carrier, writes nothing. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselCascadeOracleV1
+    },
+    {
         "SQLSEL_SUBQUERIES",
         "sqlsel_subquery_regression.dts",
         "SQLsel P4.7 (AIF-074): typed uncorrelated and correlated scalar, IN, NOT IN, EXISTS, and NOT EXISTS subqueries over single-table outer scopes, including double-NOT-EXISTS relational division. Seven marked SQLsel row sets are compared with an in-run SQLite oracle. The validator pins one-evaluation caching for uncorrelated subqueries, per-outer-row correlated evaluation counts, three cursor restorations, typed IN mismatch and scalar cardinality refusals, and the explicit joined-outer boundary. Self-erasing SANDBOX fixtures. Explicit-run pending mutation proof, independent review, and soak.",
@@ -1201,7 +1210,7 @@ const RegressionGroup kRegressionGroups[] = {
      "INDEX_X32 INDEX_X64 X64_METRICS SQLSEL_BUFFER_VIS NULLASSERT VARCHARRESET",
      "x32/x64 index fixtures and SQL buffer fixtures; no child processes."},
     {"SQL_QUERY", "mode routing -> select -> joins -> equivalent execution paths",
-     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL",
+     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE",
      "SQL scripts create SANDBOX fixtures; SQLite oracle supplied by the engine."},
     {"SQL_DML", "SQL mutations -> transactions -> index maintenance -> read visibility",
      "SQLSEL_DML SQLSEL_BUFFER_VIS INDEX_X64 NULLASSERT",
@@ -2773,6 +2782,32 @@ bool validate_sqlsel_set_operations(const std::string& transcript)
               << pairs.size() << " row multisets equal SQLite; DISTINCT and four set "
                  "operators proven; typed date compatibility and two typed refusals proven; "
                  "INTERSECT precedence proven; cursors 3/3; refusals 6/6.\n";
+    return true;
+}
+
+// AIF-169 M1: the Cascade battery. Pairs are unordered because N-type CDX keys
+// order lexicographically and the oracle is a multiset claim, not an order claim.
+// CASOR-S14 grades the F1 fix: character `+` in a projection concatenates (2026-11-28).
+bool validate_sqlsel_cascade_oracle(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 14> pairs{{
+        {"CASOR-S01", "CASOR-O01", true},
+        {"CASOR-S02", "CASOR-O02", true},
+        {"CASOR-S03", "CASOR-O03", true},
+        {"CASOR-S04", "CASOR-O04", true},
+        {"CASOR-S05", "CASOR-O05", true},
+        {"CASOR-S06", "CASOR-O06", true},
+        {"CASOR-S07", "CASOR-O07", true},
+        {"CASOR-S08", "CASOR-O08", true},
+        {"CASOR-S09", "CASOR-O09", true},
+        {"CASOR-S10", "CASOR-O10", true},
+        {"CASOR-S11", "CASOR-O11", true},
+        {"CASOR-S12", "CASOR-O12", true},
+        {"CASOR-S13", "CASOR-O13", true},
+        {"CASOR-S14", "CASOR-O14", true}   // F1 arm: character + concatenation (fixed 2026-11-28)
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_CASCADE", pairs)) return false;
+    std::cout << "SQLSEL_CASCADE: 14/14 Cascade row multisets equal SQLite.\n";
     return true;
 }
 
@@ -4789,6 +4824,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_set_operations(transcript);
         case RegressionValidator::SqlselAggregatesV1:
             return validate_sqlsel_aggregates(transcript);
+        case RegressionValidator::SqlselCascadeOracleV1:
+            return validate_sqlsel_cascade_oracle(transcript);
         case RegressionValidator::SqlselSubqueriesV1:
             return validate_sqlsel_subqueries(transcript);
         case RegressionValidator::SqlselAdvancedJoinV1:

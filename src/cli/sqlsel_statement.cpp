@@ -2037,6 +2037,18 @@ bool project_query_expressions(const std::string& select_list,
         return false;
     }
 
+    // AIF-169 F1: an Arith over two CHARACTER operands is string `+`/`-`, so
+    // its column is C, not N. Character-ness comes from operand types, which a
+    // TupleRow view answers from the source columns; any row will do.
+    if (!source.rows.empty()) {
+        dottalk::exprglue::TupleViewContext typing_view_ctx;
+        const dottalk::expr::RecordView& typing_view = typing_view_ctx.view_for(source.rows.front());
+        for (Plan& plan : plans) {
+            const auto* arith = dynamic_cast<const dottalk::expr::Arith*>(plan.expression.get());
+            if (arith && arith->is_character(typing_view)) plan.type = 'C';
+        }
+    }
+
     result.ok = true;
     for (const Plan& plan : plans) {
         result.columns.push_back({plan.label, -1, plan.label, plan.type, 0, 0});

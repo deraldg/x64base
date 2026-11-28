@@ -1,0 +1,73 @@
+; ============================================================================
+; sqlsel_cascade_oracle_regression.dts
+; AIF-169 M1 -- SQLSEL vs SQLite over the REAL Cascade ERP data, battery v1
+;
+; Status: CANDIDATE / explicit-run. Run 2 (2026-11-28, build 0b0b31bb) PASS 13/13;
+;   v1.2 grades Q14 too (14 pairs) after the F1 engine fix.
+; Owner: member.derald   authored_by: member.ai.claude (2026-11-28)
+; Lane: AIF-169 cascade_differential (claim AIPR-20260920-001), downstream of
+;       AIF-105. AUTHORIZATION: owner, 2026-11-28 "add them as regression tests".
+; Safety: READ-ONLY. Opens the systems/cascade_erp bundle tables and the sealed
+;   SQLite carrier; creates, writes and erases nothing. NOTE: SQLITE OPEN opens
+;   READWRITE|CREATE (sqlite_adapter.cpp); only SELECTs are issued here, and
+;   checksums.sha256 should still verify after a run.
+;
+; WHAT IS DIFFERENT FROM THE OTHER 13 SQLSEL ORACLE SPECS
+;   Those build a tiny synthetic table twice. This one queries ONE dataset in
+;   its two materializations: the x64 DBFs and the SQLite carrier they were
+;   imported from. M0 (2026-11-28, outside the engine): all 3,012 base-table
+;   cells agree, the 71 SQLite NULL cells are stored as typed blanks, zero is
+;   stored as 0.0 (not blank), so blank IS the NULL proxy on this dataset.
+;
+; NORMALIZATION RULES (the oracle side does the mapping, never SQLSEL):
+;   N1 stored NULL  -> IFNULL(col,'')            (x64 typed blank)
+;   N2 outer-join absence -> IFNULL(col,'<UNMATCHED>')  (ProducedAbsent marker)
+;   N3 SUM/MIN/MAX over no non-blank input -> IFNULL(agg,'')  (R28 skip-blank)
+;   N4 dates are C(10) ISO text on BOTH sides (no D fields in Cascade): compare
+;      as strings; never julianday('now') -- every date window is a pinned
+;      literal so the answer cannot drift with the clock.
+;   N5 SQL NOT IN / IN (list) -> AND of <> / OR of =  (SQLSEL has no IN-list)
+;   N6 char compares use ALLTRIM() on the SQLSEL side (xBase '=' is prefix).
+;   N7 rows compared as MULTISETS (N-type CDX keys order lexicographically;
+;      ORDER BY is on text keys but ties are not relied on).
+;   N8 NUMBER RENDERING, CALIBRATED BY RUN 1 (2026-11-28, build 21dc600e
+;      Nov 27 2026 10:02:33): a STORED N field prints as stored (48.0), which
+;      matches SQLite's REAL text; a COMPUTED value (arithmetic, SUM) prints
+;      %.6f (2.000000), so the oracle wraps those in printf('%.6f',..).
+;      printf('%.6f',NULL) is 0.000000 in SQLite, NOT NULL, so a nullable
+;      aggregate is CASE WHEN agg IS NULL THEN '' ELSE printf(..) END.
+;
+; GRAMMAR GAPS FOUND WHILE TRANSLATING THE 9 VIEWS (recorded, not worked around):
+;   - no CASE/COALESCE/IIF/IS NULL in SQLSEL (v_Three_Way_Match, v_Trial_Balance)
+;   - aggregate of an expression refused (SUM(qty*price)) -> Q09 is reduced
+;   - EMPTY() is the only blank test; EMPTY(0) is .T. in xBase, so it cannot
+;     separate NULL from zero on N fields (Q06 uses it on a C field only)
+;   - no date arithmetic on C(10) dates without CTOD/SET DATE (aging days)
+;
+; FINDINGS FROM RUN 1 (casor_run1.txt), kept as arms rather than edited away:
+;   F1 Q14: ALLTRIM(a) + ' ' + ALLTRIM(b) in a projected expression printed
+;      0.000000 for every row inside run 1's Q05 -- a silent wrong answer.
+;      Run 2 reproduced it on one table (Q14). Root cause: the shared expr AST's
+;      Arith::evalString always returned the numeric sum. FIXED 2026-11-28
+;      (character `+`/`-` concatenate, decided by operand type); Q14 is now
+;      GRADED and is the regression arm for that fix.
+;   F2 Q03 (run 1): ORDER BY P.SKU, where P.SKU is projected AS PARENT_SKU,
+;      refused with "not found in the aggregate source" in a query with no
+;      aggregate. v1.1 orders by the aliases; the refusal wording is a finding.
+;
+; Run with REGRESSION RUN SQLSEL_CASCADE (validator SqlselCascadeOracleV1,
+;   14 unordered pairs). Offline: python3 tools/cascade_erp/aif169/cmp.py <transcript>.
+; Teardown: DO x64 restores the DBF/INDEXES/LMDB slots this spec re-points
+;   (same teardown as CASCADE_ENV).
+; ============================================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+FORMULA "CASOR-BEGIN"
+
+SET PATH DBF SYSTEMS/CASCADE_ERP/DBF
+SET PATH INDEXES SYSTEMS/CASCADE_ERP/INDEXES
+SET PATH LMDB SYSTEMS/CASCADE_ERP/LMDB
+CLOSE ALL
+

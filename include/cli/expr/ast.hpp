@@ -126,9 +126,18 @@ struct Arith : Expr {
     bool   eval(const RecordView& rv) const override;
     double evalNumber(const RecordView& rv) const;
 
-    std::string evalString(const RecordView& rv) const override {
-        return std::to_string(evalNumber(rv));
-    }
+    // xBase: `+` and `-` over two CHARACTER operands are string operators,
+    // not arithmetic. `+` concatenates as stored; `-` concatenates and moves
+    // the left operand's trailing blanks to the end of the result. Until
+    // 2026-11-28 evalString always returned the numeric sum, so
+    // ALLTRIM(a) + ' ' + ALLTRIM(b) rendered 0.000000 in SQLSEL projection
+    // and a bare 0 in the CALC fallback (AIF-169 F1; NULLASSERT NL_P2 note).
+    // Character-ness is decided from operand TYPES (string literal, C/M/V
+    // field, character-returning builtin, or a nested character Arith),
+    // never from the values, so a C field holding "12" still concatenates.
+    // Mixed character/number operands keep the old numeric behaviour.
+    bool is_character(const RecordView& rv) const;
+    std::string evalString(const RecordView& rv) const override;
 };
 
 }} // namespace dottalk::expr

@@ -157,7 +157,10 @@ static std::optional<double> value_as_number(const RecordView& rv, const Expr* e
     return std::nullopt;
   }
   if (auto ls = dynamic_cast<const LitString*>(e)) return to_number(ls->v);
-  if (auto ar = dynamic_cast<const Arith*>(e))  return ar->evalNumber(rv);
+  if (auto ar = dynamic_cast<const Arith*>(e)) {
+    if (ar->is_character(rv)) return std::nullopt;   // string `+`/`-` (AIF-169 F1)
+    return ar->evalNumber(rv);
+  }
   if (auto fn = dynamic_cast<const FunctionCall*>(e)) return to_number(fn->evalString(rv));
   return std::nullopt;
 }
@@ -263,5 +266,52 @@ double Arith::evalNumber(const RecordView& rv) const {
 }
 
 bool Arith::eval(const RecordView& rv) const {
+  if (is_character(rv)) return !evalString(rv).empty();
   return evalNumber(rv) != 0.0;
+}
+
+namespace {
+// Builtins whose RESULT is character. BuiltinFnSpec carries no return type,
+// so the list lives here; a function missing from it only means `+` on it
+// stays numeric, which is the pre-2026-11-28 behaviour.
+bool is_character_function(const std::string& fn) {
+  static const char* const names[] = {
+    "UPPER", "LOWER", "ALLTRIM", "LTRIM", "RTRIM", "TRIM", "LEFT", "RIGHT",
+    "SUBSTR", "CONCAT", "STRCAT", "SOUNDEX", "STRTRAN", "CHRTRAN", "STUFF",
+    "PADL", "PADR", "PADC", "PROPER", "CHR", "SPACE", "REPLICATE", "STR",
+    "TRANSFORM", "DTOC", "DTOS", "CDOW", "CMONTH"
+  };
+  for (const char* n : names) if (fn == n) return true;
+  return false;
+}
+
+bool expr_is_character(const RecordView& rv, const Expr* e) {
+  if (dynamic_cast<const LitString*>(e)) return true;
+  if (dynamic_cast<const FieldRef*>(e)) {
+    const auto t = field_type(rv, e);
+    if (!t) return false;
+    const char c = static_cast<char>(std::toupper(static_cast<unsigned char>(*t)));
+    return c == 'C' || c == 'M' || c == 'V';
+  }
+  if (const auto* fn = dynamic_cast<const FunctionCall*>(e)) {
+    return is_character_function(upper_name(fn->name));
+  }
+  if (const auto* ar = dynamic_cast<const Arith*>(e)) return ar->is_character(rv);
+  return false;
+}
+} // namespace
+
+bool Arith::is_character(const RecordView& rv) const {
+  if (op != ArithOp::Add && op != ArithOp::Sub) return false;
+  return expr_is_character(rv, lhs.get()) && expr_is_character(rv, rhs.get());
+}
+
+std::string Arith::evalString(const RecordView& rv) const {
+  if (!is_character(rv)) return std::to_string(evalNumber(rv));
+  const std::string L = value_as_string(rv, lhs.get());
+  const std::string R = value_as_string(rv, rhs.get());
+  if (op == ArithOp::Add) return L + R;
+  const std::size_t last = L.find_last_not_of(' ');
+  const std::string core = (last == std::string::npos) ? std::string() : L.substr(0, last + 1);
+  return core + R + std::string(L.size() - core.size(), ' ');
 }
