@@ -101,8 +101,8 @@ around:
 
 ## 6. How to run it (first evidence)
 
-    # DOTSCRIPT resolves scripts/ under dottalkpp/data, so this is dottalkpp/data/scripts/sqlsel_cascade_oracle_regression.dts
-    cd D:\code\ccode; .\datarun.ps1 -CommandLines 'DOTSCRIPT scripts/sqlsel_cascade_oracle_regression.dts' > dottalkpp\data\tmp\casor_run1.txt
+    # the spec runs dottalkpp/data/scripts/sqlsel_cascade_oracle_regression.dts (run 1 used DOTSCRIPT on it directly)
+    cd D:\code\ccode; .\datarun.ps1 -CommandLines 'REGRESSION RUN SQLSEL_CASCADE' > dottalkpp\data\tmp\casor_run1.txt
 
 The transcript is the proof. Each `CASOR-Snn` block must match its `CASOR-Onn` block as a multiset.
 

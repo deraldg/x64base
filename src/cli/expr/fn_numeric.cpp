@@ -78,6 +78,15 @@ static bool parse_int_arg(const std::string& s, int& out) {
         std::size_t idx = 0;
         out = std::stoi(s, &idx);
 
+        // A numeric argument reaches here as the evaluator's number text, so the
+        // literal 2 arrives as "2.000000". Accept a whole number written with
+        // decimals; still refuse a fraction ("2.5"). Before this, ROUND(x,2)
+        // silently rounded to 0 decimals (AIF-169 item 4 run, Cascade Q15).
+        if (idx < s.size() && s[idx] == '.') {
+            ++idx;
+            while (idx < s.size() && s[idx] == '0') ++idx;
+        }
+
         while (idx < s.size()) {
             const unsigned char c = static_cast<unsigned char>(s[idx]);
             if (c != ' ' && c != '\t' && c != '\r' && c != '\n') {
