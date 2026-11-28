@@ -183,6 +183,7 @@ enum class RegressionValidator {
     SqlselBufferVisibilityV1,
     SqlselCascadeOracleV1,
     SqlselNullCaseV1,
+    SqlselDateArithV1,
     EvaldiffV1,
     CountListVerboseV1,
     DefFamilyV1,
@@ -301,7 +302,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 86> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 87> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -815,7 +816,7 @@ constexpr std::array<RegressionSpec, 86> kRegressionSpecs{{
     {
         "SQLSEL_CASCADE",
         "sqlsel_cascade_oracle_regression.dts",
-        "AIF-169 M1, Cascade ERP differential battery v1.3 (16 pairs; Q14 grades the F1 character + fix; Q15 v_Three_Way_Match and Q16 v_Trial_Balance run the full views after item 4) (owner 2026-11-28: \"add them as regression tests\"). Thirteen realistic ERP queries -- inventory availability and reorder, BOM explosion (Items self-join, 4-table chain), work-order status (LEFT JOIN on a NULL FK), open sales orders, late shipments (ISO-text dates with a NULL Ship_Date), trial balance (LEFT JOIN + GROUP BY + SUM over accounts with no lines), AR aging pinned to 2026-04-30, purchasing receipts, payroll NULL aggregates, correlated EXISTS, quality limits, customer pricing (NULL customer FK) -- run in SQLSEL over the shipped systems/cascade_erp x64 DBFs and in SQLite over the sealed carrier those DBFs were imported from, and compared as row multisets. THE DATASET IS THE SAME, NOT A SYNTHETIC TWIN: M0 (2026-11-28) measured all 3,012 base-table cells equal, the 71 SQLite NULL cells stored as typed blanks, zero stored as 0.0. The oracle side carries every normalization (IFNULL to blank or <UNMATCHED>, printf %.6f for computed values, CASE for a nullable aggregate); SQLSEL is never bent. Calibrated against run 1 (build 21dc600e, Nov 27 2026). Q14 (string concatenation in a projected expression, the F1 defect) is graded since the 2026-11-28 fix. READ-ONLY: opens bundle tables and the carrier, writes nothing. Explicit-run pending soak.",
+        "AIF-169 M1, Cascade ERP differential battery v1.4 (18 pairs; Q14 grades the F1 character + fix; Q15 v_Three_Way_Match and Q16 v_Trial_Balance run the full views after item 4; Q17 v_AR_Aging and Q18 v_AP_Aging run in full as of 2026-04-30 after Q-D1 date arithmetic) (owner 2026-11-28: \"add them as regression tests\"). Thirteen realistic ERP queries -- inventory availability and reorder, BOM explosion (Items self-join, 4-table chain), work-order status (LEFT JOIN on a NULL FK), open sales orders, late shipments (ISO-text dates with a NULL Ship_Date), trial balance (LEFT JOIN + GROUP BY + SUM over accounts with no lines), AR aging pinned to 2026-04-30, purchasing receipts, payroll NULL aggregates, correlated EXISTS, quality limits, customer pricing (NULL customer FK) -- run in SQLSEL over the shipped systems/cascade_erp x64 DBFs and in SQLite over the sealed carrier those DBFs were imported from, and compared as row multisets. THE DATASET IS THE SAME, NOT A SYNTHETIC TWIN: M0 (2026-11-28) measured all 3,012 base-table cells equal, the 71 SQLite NULL cells stored as typed blanks, zero stored as 0.0. The oracle side carries every normalization (IFNULL to blank or <UNMATCHED>, printf %.6f for computed values, CASE for a nullable aggregate); SQLSEL is never bent. Calibrated against run 1 (build 21dc600e, Nov 27 2026). Q14 (string concatenation in a projected expression, the F1 defect) is graded since the 2026-11-28 fix. READ-ONLY: opens bundle tables and the carrier, writes nothing. Explicit-run pending soak.",
         false,
         false,
         RegressionValidator::SqlselCascadeOracleV1
@@ -827,6 +828,14 @@ constexpr std::array<RegressionSpec, 86> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::SqlselNullCaseV1
+    },
+    {
+        "SQLSEL_DATE_ARITH",
+        "sqlsel_date_arith_regression.dts",
+        "AIF-169 Q-D1 (owner 2026-11-28, \"clean up date arithmetic\"): typed date arithmetic in the shared expression evaluator, exercised through SQLSEL. date - date is whole days; date + N, N + date and date - N are dates; a date operand is a D field or a CTOD/DATE/TODAY/DATEADD/GOMONTH result, and ISO text needs CTOD(). Eight marked SQLsel row multisets are compared with an in-run SQLite oracle: D - D, D + N column, a date comparison in WHERE (leap day), CTOD(text) - D, month/year/leap boundaries, DATEDIFF, SUM/MAX over a day count, and an as-of age. Five corrective refusals, per the owner card \"refuse with a clear error\": a blank date, a fractional day count, a date minus character text, date + date, and DATEDIFF over a blank date. Before Q-D1, D - D subtracted the stored YYYYMMDD numbers. Self-erasing SANDBOX fixtures. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselDateArithV1
     },
     {
         "SQLSEL_SUBQUERIES",
@@ -1219,7 +1228,7 @@ const RegressionGroup kRegressionGroups[] = {
      "INDEX_X32 INDEX_X64 X64_METRICS SQLSEL_BUFFER_VIS NULLASSERT VARCHARRESET",
      "x32/x64 index fixtures and SQL buffer fixtures; no child processes."},
     {"SQL_QUERY", "mode routing -> select -> joins -> equivalent execution paths",
-     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE",
+     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_DATE_ARITH",
      "SQL scripts create SANDBOX fixtures; SQLite oracle supplied by the engine."},
     {"SQL_DML", "SQL mutations -> transactions -> index maintenance -> read visibility",
      "SQLSEL_DML SQLSEL_BUFFER_VIS INDEX_X64 NULLASSERT",
@@ -2798,9 +2807,10 @@ bool validate_sqlsel_set_operations(const std::string& transcript)
 // order lexicographically and the oracle is a multiset claim, not an order claim.
 // CASOR-S14 grades the F1 fix: character `+` in a projection concatenates (2026-11-28).
 // CASOR-S15/S16 (v1.3, item 4) are the full v_Three_Way_Match and v_Trial_Balance views.
+// CASOR-S17/S18 (v1.4, Q-D1) are the full aging views with a pinned as-of date.
 bool validate_sqlsel_cascade_oracle(const std::string& transcript)
 {
-    static constexpr std::array<SqlselOraclePair, 16> pairs{{
+    static constexpr std::array<SqlselOraclePair, 18> pairs{{
         {"CASOR-S01", "CASOR-O01", true},
         {"CASOR-S02", "CASOR-O02", true},
         {"CASOR-S03", "CASOR-O03", true},
@@ -2816,10 +2826,12 @@ bool validate_sqlsel_cascade_oracle(const std::string& transcript)
         {"CASOR-S13", "CASOR-O13", true},
         {"CASOR-S14", "CASOR-O14", true},  // F1 arm: character + concatenation (fixed 2026-11-28)
         {"CASOR-S15", "CASOR-O15", true},  // v_Three_Way_Match: CASE/COALESCE/ROUND over SUM(a*b)
-        {"CASOR-S16", "CASOR-O16", true}   // v_Trial_Balance: COALESCE(SUM(..),0.0), empty aggregates
+        {"CASOR-S16", "CASOR-O16", true},  // v_Trial_Balance: COALESCE(SUM(..),0.0), empty aggregates
+        {"CASOR-S17", "CASOR-O17", true},  // v_AR_Aging as of 2026-04-30: date - date (Q-D1)
+        {"CASOR-S18", "CASOR-O18", true}   // v_AP_Aging as of 2026-04-30: LEFT JOIN + date - date
     }};
     if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_CASCADE", pairs)) return false;
-    std::cout << "SQLSEL_CASCADE: 16/16 Cascade row multisets equal SQLite.\n";
+    std::cout << "SQLSEL_CASCADE: 18/18 Cascade row multisets equal SQLite.\n";
     return true;
 }
 
@@ -2856,6 +2868,41 @@ bool validate_sqlsel_null_case(const std::string& transcript)
         }
     }
     std::cout << "SQLSEL_NULL_CASE: PASS -- 12/12 row multisets equal SQLite; refusals 3/3.\n";
+    return true;
+}
+
+// AIF-169 Q-D1: typed date arithmetic (owner 2026-11-28). Blank-date arithmetic
+// refuses per the owner's card; both the operator and DATEDIFF say so.
+bool validate_sqlsel_date_arith(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 8> pairs{{
+        {"DA-S01", "DA-O01", true},
+        {"DA-S02", "DA-O02", true},
+        {"DA-S03", "DA-O03", true},
+        {"DA-S04", "DA-O04", true},
+        {"DA-S05", "DA-O05", true},
+        {"DA-S06", "DA-O06", true},
+        {"DA-S07", "DA-O07", true},
+        {"DA-S08", "DA-O08", true}
+    }};
+    struct Refusal { const char* fragment; std::size_t count; };
+    static constexpr std::array<Refusal, 5> refusals{{
+        {"a blank date has no day number", 2},
+        {"a date moves by whole days", 1},
+        {"wrap ISO text in CTOD()", 1},
+        {"two dates cannot be added", 1},
+        {"DATEDIFF(): blank date", 1}
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_DATE_ARITH", pairs)) return false;
+    for (const auto& refusal : refusals) {
+        const std::size_t got = transcript_count(transcript, refusal.fragment);
+        if (got != refusal.count) {
+            std::cout << "SQLSEL_DATE_ARITH: FAIL -- expected " << refusal.count
+                      << " refusal(s) containing '" << refusal.fragment << "'; got " << got << ".\n";
+            return false;
+        }
+    }
+    std::cout << "SQLSEL_DATE_ARITH: PASS -- 8/8 row multisets equal SQLite; refusals 5/5.\n";
     return true;
 }
 
@@ -4876,6 +4923,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_cascade_oracle(transcript);
         case RegressionValidator::SqlselNullCaseV1:
             return validate_sqlsel_null_case(transcript);
+        case RegressionValidator::SqlselDateArithV1:
+            return validate_sqlsel_date_arith(transcript);
         case RegressionValidator::SqlselSubqueriesV1:
             return validate_sqlsel_subqueries(transcript);
         case RegressionValidator::SqlselAdvancedJoinV1:

@@ -180,3 +180,30 @@ Regression evidence (not yet run on MSVC; g++ syntax-clean, standalone evaluator
 
 Next evidence: rebuild, then `REGRESSION RUN SQLSEL_NULL_CASE`, `SQLSEL_CASCADE` (expect 16/16), `SQLSEL_AGGREGATES`, then the curated suite,
 since the evaluator is shared.
+
+## 12. Q-D1: typed date arithmetic (2026-11-28)
+
+Owner direction: "clean up date arithmetic". Owner card the same day: arithmetic on a blank date **refuses with a clear error**.
+
+Before: `D - D` subtracted the stored YYYYMMDD numbers (2026-03-02 minus 2026-01-31 gave 71, not 30); `DATEDIFF` answered 0
+and `DATEADD` a blank date on blank or unreadable input. Both are silent wrong answers.
+
+Now (shared evaluator, decided from operand TYPES like the F1 character rule):
+
+- `date - date` is whole days (N). `date + N`, `N + date`, `date - N` are dates (D).
+- A date operand is a D field or a `CTOD`/`DATE`/`TODAY`/`DATEADD`/`GOMONTH` result (or a nested date expression).
+  **ISO text in a C field is not a date**: `CTOD(due_date)`. That matches SQL (no implicit text-to-date in arithmetic)
+  and SQLite's own `julianday()`.
+- Refusals: a blank or unreadable date, `date + date`, `N - date`, a fractional day count, `*` or `/` on a date, a date
+  combined with character text, and `DATEDIFF`/`DATEADD` over a blank or unreadable date. `CTOD` itself keeps its VFP
+  behaviour (unreadable text gives a blank date); the refusal happens when that blank date is used in arithmetic.
+- SQLSEL types date results D and day counts N. A D value prints YYYYMMDD; a day count prints %.6f like any computed number.
+- Files: `include/cli/expr/ast.hpp` (`Arith::date_kind`), `src/cli/expr/eval.cpp`, `src/cli/expr/fn_date.cpp`,
+  `src/cli/sqlsel_statement.cpp` (projection typing).
+- Not changed: `CTOD` reads year-first text only and ignores SET DATE; there is no `{^yyyy-mm-dd}` literal; the native
+  CALC path's text-level constant date folding (`fold_constant_date_algebra_in_text`) is untouched.
+
+Regression: new explicit-run spec **`SQLSEL_DATE_ARITH`** (8 oracle pairs over D fields and ISO text, including a leap day
+and month/year boundaries, plus 5 refusals; SQL_QUERY group; 87 specs). **`SQLSEL_CASCADE` v1.4, 18 pairs**: Q17 full
+`v_AR_Aging` and Q18 full `v_AP_Aging`, as of 2026-04-30, oracle = each view's SQL with `julianday('now')` pinned.
+Standalone evaluator check: 26/26 cases as intended. Not yet run on MSVC.

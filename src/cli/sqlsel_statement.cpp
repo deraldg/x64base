@@ -2058,7 +2058,15 @@ char projected_expression_type(const dottalk::expr::Expr* expression,
                                const dottalk::expr::RecordView* view = nullptr) {
     using namespace dottalk::expr;
     if (const auto* arith = dynamic_cast<const Arith*>(expression)) {
-        return (view && arith->is_character(*view)) ? 'C' : 'N';   // AIF-169 F1
+        if (view && arith->is_character(*view)) return 'C';   // AIF-169 F1
+        if (view) {
+            try {
+                if (arith->date_kind(*view) == Arith::DateArith::Date) return 'D';   // Q-D1
+            } catch (const std::exception&) {
+                // a refused date combination is reported when the row is evaluated
+            }
+        }
+        return 'N';
     }
     if (dynamic_cast<const LitNumber*>(expression)) return 'N';
     if (dynamic_cast<const LitBool*>(expression) ||
@@ -2086,7 +2094,9 @@ char projected_expression_type(const dottalk::expr::Expr* expression,
     if (const auto* call = dynamic_cast<const FunctionCall*>(expression)) {
         std::string name = call->name;
         for (char& c : name) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-        if (name == "CTOD" || name == "DATEADD") return 'D';
+        if (name == "CTOD" || name == "DATEADD" || name == "DATE" || name == "TODAY" ||
+            name == "GOMONTH") return 'D';
+        if (name == "DATEDIFF") return 'N';
         if (name == "EMPTY" || name == "DELETED" || name == "ISNULL") return 'L';
         if ((name == "COALESCE" || name == "NVL" || name == "IFNULL") && !call->args.empty())
             return projected_expression_type(call->args.front().get(), view);

@@ -15,6 +15,9 @@
 #include "cli/expr/fn_date.hpp"
 #include "cli/expr/fn_numeric.hpp"
 #include "cli/expr/fn_custom.hpp"
+#include "date/date_arith.hpp"
+#include "date/date_utils.hpp"
+#include <cmath>
 
 #include <cctype>
 #include <optional>
@@ -283,7 +286,20 @@ bool BoolBin::eval(const RecordView& rv) const {
 
 bool Not::eval(const RecordView& rv) const { return !inner->eval(rv); }
 
+namespace {
+std::string date_operand_value(const RecordView& rv, const Expr* e);
+}
+
 double Arith::evalNumber(const RecordView& rv) const {
+  switch (date_kind(rv)) {
+    case DateArith::Days:
+      return static_cast<double>(dottalk::date::diff_days(date_operand_value(rv, rhs.get()),
+                                                          date_operand_value(rv, lhs.get())));
+    case DateArith::Date:
+      return std::stod(evalString(rv));
+    case DateArith::None:
+      break;
+  }
   auto L = value_as_number(rv, lhs.get()).value_or(0.0);
   auto R = value_as_number(rv, rhs.get()).value_or(0.0);
   switch (op) {
@@ -297,6 +313,7 @@ double Arith::evalNumber(const RecordView& rv) const {
 
 bool Arith::eval(const RecordView& rv) const {
   if (is_character(rv)) return !evalString(rv).empty();
+  if (date_kind(rv) == DateArith::Date) return !evalString(rv).empty();
   return evalNumber(rv) != 0.0;
 }
 
@@ -336,6 +353,66 @@ bool expr_is_character(const RecordView& rv, const Expr* e) {
     return ce->otherwise && expr_is_character(rv, ce->otherwise.get());
   }
   return false;
+}
+
+bool is_date_function(const std::string& fn) {
+  return fn == "CTOD" || fn == "DATE" || fn == "TODAY" || fn == "DATEADD" || fn == "GOMONTH";
+}
+
+bool expr_is_date(const RecordView& rv, const Expr* e) {
+  if (dynamic_cast<const FieldRef*>(e)) {
+    const auto t = field_type(rv, e);
+    return t && std::toupper(static_cast<unsigned char>(*t)) == 'D';
+  }
+  if (const auto* fn = dynamic_cast<const FunctionCall*>(e)) {
+    const std::string name = upper_name(fn->name);
+    if ((name == "COALESCE" || name == "NVL" || name == "IFNULL") && !fn->args.empty()) {
+      return expr_is_date(rv, fn->args.front().get());
+    }
+    return is_date_function(name);
+  }
+  if (const auto* ar = dynamic_cast<const Arith*>(e)) {
+    return ar->date_kind(rv) == Arith::DateArith::Date;
+  }
+  if (const auto* ce = dynamic_cast<const CaseExpr*>(e)) {
+    if (!ce->arms.empty()) return expr_is_date(rv, ce->arms.front().second.get());
+    return ce->otherwise && expr_is_date(rv, ce->otherwise.get());
+  }
+  return false;
+}
+
+std::string date_operand_label(const Expr* e) {
+  if (const auto* fr = dynamic_cast<const FieldRef*>(e)) return "'" + fr->name + "'";
+  return "the date operand";
+}
+
+// A date operand as YYYYMMDD. Blank or unreadable refuses (owner ruling).
+std::string date_operand_value(const RecordView& rv, const Expr* e) {
+  const std::string raw = value_as_string(rv, e);
+  const std::size_t first = raw.find_first_not_of(' ');
+  if (first == std::string::npos) {
+    throw std::runtime_error("date arithmetic on a blank date (" + date_operand_label(e) +
+                             ") -- a blank date has no day number; refusing");
+  }
+  const std::string date8 = dottalk::date::parse_ctod(raw);
+  if (date8.empty()) {
+    throw std::runtime_error("date arithmetic: " + date_operand_label(e) + " holds '" + raw +
+                             "', which is not a valid date; refusing");
+  }
+  return date8;
+}
+
+// Whole days to move a date by. A fraction or a non-number refuses.
+int date_day_count(const RecordView& rv, const Expr* e) {
+  const auto n = value_as_number(rv, e);
+  if (!n || !std::isfinite(*n)) {
+    throw std::runtime_error("date arithmetic: the day count is not a number; refusing");
+  }
+  if (*n != std::floor(*n)) {
+    throw std::runtime_error("date arithmetic: a date moves by whole days, not " +
+                             std::to_string(*n) + "; refusing");
+  }
+  return static_cast<int>(*n);
 }
 
 // Simple-CASE equality: the same number-first, then collation-aware text rule
@@ -418,7 +495,37 @@ bool Arith::is_character(const RecordView& rv) const {
   return expr_is_character(rv, lhs.get()) && expr_is_character(rv, rhs.get());
 }
 
+Arith::DateArith Arith::date_kind(const RecordView& rv) const {
+  const bool ld = expr_is_date(rv, lhs.get());
+  const bool rd = expr_is_date(rv, rhs.get());
+  if (!ld && !rd) return DateArith::None;
+  if (op == ArithOp::Mul || op == ArithOp::Div) {
+    throw std::runtime_error("date arithmetic: only + and - apply to a date; refusing");
+  }
+  const Expr* other = ld ? rhs.get() : lhs.get();
+  if (!(ld && rd) && expr_is_character(rv, other)) {
+    throw std::runtime_error("date arithmetic: a date and character text cannot be combined "
+                             "-- wrap ISO text in CTOD(); refusing");
+  }
+  if (op == ArithOp::Sub) {
+    if (ld && rd) return DateArith::Days;
+    if (ld) return DateArith::Date;
+    throw std::runtime_error("date arithmetic: a number minus a date has no meaning; refusing");
+  }
+  if (ld && rd) throw std::runtime_error("date arithmetic: two dates cannot be added; refusing");
+  return DateArith::Date;
+}
+
 std::string Arith::evalString(const RecordView& rv) const {
+  const DateArith dk = date_kind(rv);
+  if (dk == DateArith::Date) {
+    const bool ld = expr_is_date(rv, lhs.get());
+    const std::string base = date_operand_value(rv, ld ? lhs.get() : rhs.get());
+    int days = date_day_count(rv, ld ? rhs.get() : lhs.get());
+    if (op == ArithOp::Sub) days = -days;
+    return dottalk::date::add_days(base, days);
+  }
+  if (dk == DateArith::Days) return std::to_string(evalNumber(rv));
   if (!is_character(rv)) return std::to_string(evalNumber(rv));
   const std::string L = value_as_string(rv, lhs.get());
   const std::string R = value_as_string(rv, rhs.get());

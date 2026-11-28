@@ -5,7 +5,8 @@
 ; Status: CANDIDATE / explicit-run. Run 2 (2026-11-28, build 0b0b31bb) PASS 13/13;
 ;   v1.2 grades Q14 too (14 pairs) after the F1 engine fix. v1.3 (2026-11-28,
 ;   item 4) adds Q15 v_Three_Way_Match and Q16 v_Trial_Balance in full (16 pairs);
-;   both oracles SELECT from the shipped SQLite views themselves.
+;   both oracles SELECT from the shipped SQLite views themselves. v1.4 (2026-11-28,
+;   Q-D1) adds Q17 v_AR_Aging and Q18 v_AP_Aging in full, as of 2026-04-30 (18 pairs).
 ; Owner: member.derald   authored_by: member.ai.claude (2026-11-28)
 ; Lane: AIF-169 cascade_differential (claim AIPR-20260920-001), downstream of
 ;       AIF-105. AUTHORIZATION: owner, 2026-11-28 "add them as regression tests".
@@ -42,6 +43,9 @@
 ;      (%.15g with trailing zeros dropped: 2600, 2586.4, 0), so the oracle
 ;      wraps a ROUND result in printf('%.15g',..). A COALESCE prints whichever
 ;      argument it returned: a SUM as %.6f, the literal 0.0 as 0.000000.
+;   N10 date - date is whole days, printed %.6f like any computed number; the
+;      oracle is printf('%.6f',CAST(julianday(asof) - julianday(d) AS INTEGER)).
+;      julianday('now') is always replaced by the pinned as-of literal (N4).
 ;
 ; GRAMMAR GAPS FOUND WHILE TRANSLATING THE 9 VIEWS (recorded, not worked around):
 ;   - no CASE/COALESCE/IIF/IS NULL in SQLSEL (v_Three_Way_Match, v_Trial_Balance)
@@ -52,6 +56,8 @@
 ;   - EMPTY() is the only blank test; EMPTY(0) is .T. in xBase, so it cannot
 ;     separate NULL from zero on N fields (Q06 uses it on a C field only)
 ;   - no date arithmetic on C(10) dates without CTOD/SET DATE (aging days)
+;     -- CLOSED 2026-11-28 by Q-D1: date - date = days, date +/- N = date, on D
+;     fields and CTOD() results; C(10) ISO text still needs CTOD(). Q17/Q18.
 ;
 ; FINDINGS FROM RUN 1 (casor_run1.txt), kept as arms rather than edited away:
 ;   F1 Q14: ALLTRIM(a) + ' ' + ALLTRIM(b) in a projected expression printed
@@ -65,7 +71,7 @@
 ;      aggregate. v1.1 orders by the aliases; the refusal wording is a finding.
 ;
 ; Run with REGRESSION RUN SQLSEL_CASCADE (validator SqlselCascadeOracleV1,
-;   16 unordered pairs). Offline: python3 tools/cascade_erp/aif169/cmp.py <transcript>.
+;   18 unordered pairs). Offline: python3 tools/cascade_erp/aif169/cmp.py <transcript>.
 ; Teardown: DO x64 restores the DBF/INDEXES/LMDB slots this spec re-points
 ;   (same teardown as CASCADE_ENV).
 ; ============================================================================
@@ -200,6 +206,16 @@ FORMULA "CASOR-S16-BEGIN"
 SQLSEL SELECT A.ACCOUNT_CODE,A.ACCOUNT_NAME,A.ACCOUNT_TYPE,A.NORMAL_BALANCE,COALESCE(SUM(J.DEBIT),0.0) AS TOTAL_DEBIT,COALESCE(SUM(J.CREDIT),0.0) AS TOTAL_CREDIT,COALESCE(SUM(J.DEBIT),0.0) - COALESCE(SUM(J.CREDIT),0.0) AS NET FROM CASCADE_GL_ACCOUNTS A LEFT JOIN CASCADE_GL_JOURNAL J ON J.ACCOUNT_ID = A.ACCOUNT_ID GROUP BY A.ACCOUNT_ID,A.ACCOUNT_CODE,A.ACCOUNT_NAME,A.ACCOUNT_TYPE,A.NORMAL_BALANCE ORDER BY A.ACCOUNT_CODE
 FORMULA "CASOR-S16-END"
 
+* Q17 [Finance] v_AR_Aging, the full view, as of 2026-04-30: Days_Past_Due = CTOD(as-of) - CTOD(Due_Date) (Q-D1 date arithmetic; ISO text needs CTOD). Oracle is the view text with julianday('now') pinned to the as-of date. Added v1.4.
+FORMULA "CASOR-S17-BEGIN"
+SQLSEL SELECT R.AR_INVOICE_ID,R.INVOICE_NUMBER,C.CUSTOMER_CODE,C.CUSTOMER_NAME,R.INVOICE_DATE,R.DUE_DATE,CTOD('2026-04-30') - CTOD(R.DUE_DATE) AS DAYS_PAST_DUE,R.TOTAL_AMOUNT,R.AMOUNT_PAID,R.TOTAL_AMOUNT - R.AMOUNT_PAID AS BALANCE,R.STATUS FROM CASCADE_AR_INVOICES R JOIN CASCADE_CUSTOMERS C ON C.CUSTOMER_ID = R.CUSTOMER_ID WHERE ALLTRIM(R.STATUS) = 'OPEN' OR ALLTRIM(R.STATUS) = 'PARTIAL' ORDER BY R.INVOICE_NUMBER
+FORMULA "CASOR-S17-END"
+
+* Q18 [Purchasing] v_AP_Aging, the full view, as of 2026-04-30: LEFT JOIN Vendors plus date arithmetic. Oracle is the view text with julianday('now') pinned. Added v1.4.
+FORMULA "CASOR-S18-BEGIN"
+SQLSEL SELECT A.AP_INVOICE_ID,A.INVOICE_NUMBER,V.VENDOR_CODE,V.VENDOR_NAME,A.INVOICE_DATE,A.DUE_DATE,CTOD('2026-04-30') - CTOD(A.DUE_DATE) AS DAYS_PAST_DUE,A.TOTAL_AMOUNT,A.AMOUNT_PAID,A.TOTAL_AMOUNT - A.AMOUNT_PAID AS BALANCE,A.STATUS FROM CASCADE_AP_INVOICES A LEFT JOIN CASCADE_VENDORS V ON V.VENDOR_ID = A.VENDOR_ID WHERE ALLTRIM(A.STATUS) = 'OPEN' OR ALLTRIM(A.STATUS) = 'PARTIAL' ORDER BY A.INVOICE_NUMBER
+FORMULA "CASOR-S18-END"
+
 FORMULA "CASOR-ORACLE-BEGIN"
 SQLITE OPEN systems/cascade_erp/sqlite/cascade_precision_mfg_erp.sqlite
 FORMULA "CASOR-O01-BEGIN"
@@ -250,6 +266,12 @@ FORMULA "CASOR-O15-END"
 FORMULA "CASOR-O16-BEGIN"
 SQLITE SELECT SELECT Account_Code,Account_Name,Account_Type,Normal_Balance,printf('%.6f',Total_Debit),printf('%.6f',Total_Credit),printf('%.6f',Net) FROM v_Trial_Balance ORDER BY Account_Code;
 FORMULA "CASOR-O16-END"
+FORMULA "CASOR-O17-BEGIN"
+SQLITE SELECT SELECT ar.AR_Invoice_ID,ar.Invoice_Number,c.Customer_Code,c.Customer_Name,ar.Invoice_Date,ar.Due_Date,printf('%.6f',CAST(julianday('2026-04-30') - julianday(ar.Due_Date) AS INTEGER)),ar.Total_Amount,ar.Amount_Paid,printf('%.6f',ar.Total_Amount - ar.Amount_Paid),ar.Status FROM AR_Invoices ar JOIN Customers c ON c.Customer_ID = ar.Customer_ID WHERE ar.Status IN ('OPEN','PARTIAL') ORDER BY ar.Invoice_Number;
+FORMULA "CASOR-O17-END"
+FORMULA "CASOR-O18-BEGIN"
+SQLITE SELECT SELECT ap.AP_Invoice_ID,ap.Invoice_Number,IFNULL(v.Vendor_Code,'<UNMATCHED>'),IFNULL(v.Vendor_Name,'<UNMATCHED>'),ap.Invoice_Date,ap.Due_Date,printf('%.6f',CAST(julianday('2026-04-30') - julianday(ap.Due_Date) AS INTEGER)),ap.Total_Amount,ap.Amount_Paid,printf('%.6f',ap.Total_Amount - ap.Amount_Paid),ap.Status FROM AP_Invoices ap LEFT JOIN Vendors v ON v.Vendor_ID = ap.Vendor_ID WHERE ap.Status IN ('OPEN','PARTIAL') ORDER BY ap.Invoice_Number;
+FORMULA "CASOR-O18-END"
 SQLITE CLOSE
 FORMULA "CASOR-ORACLE-END"
 

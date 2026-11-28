@@ -14,7 +14,7 @@ def sqlite(lines):
     for i,l in enumerate(lines):
         if re.fullmatch(r'[-+| \t]*-[-+| \t]*',l): return [canon(x) for x in lines[i+1:] if x.strip()],None
     return None,' / '.join(lines)[:300]
-for n in range(1,17):
+for n in range(1,19):
     s,se=sqlsel(block(f'CASOR-S{n:02d}') or []); o,oe=sqlite(block(f'CASOR-O{n:02d}') or [])
     if s is None or o is None: print(f'Q{n:02d} ERROR sqlsel={se} sqlite={oe}'); continue
     if sorted(s)==sorted(o): print(f'Q{n:02d} PASS {len(s)} rows'); continue

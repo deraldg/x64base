@@ -162,6 +162,17 @@ struct Arith : Expr {
     // Mixed character/number operands keep the old numeric behaviour.
     bool is_character(const RecordView& rv) const;
     std::string evalString(const RecordView& rv) const override;
+
+    // xBase date arithmetic (AIF-169 Q-D1, owner 2026-11-28), decided from
+    // operand TYPES like the character rule above. A date operand is a D field
+    // or the result of CTOD, DATE, TODAY, DATEADD or GOMONTH (or a nested date
+    // Arith). date - date is whole days; date +/- number and number + date are
+    // a date. ISO text is NOT a date: wrap it in CTOD(). A blank or unreadable
+    // date refuses (owner ruling on the card: refuse with a clear error), as do
+    // date + date, number - date, a fractional day count and * or / on a date.
+    // Until this change D - D subtracted the stored YYYYMMDD numbers.
+    enum class DateArith { None, Days, Date };
+    DateArith date_kind(const RecordView& rv) const;
 };
 
 // ---------- SQL NULL surface (AIF-169 item 4) ----------
