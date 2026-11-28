@@ -3,7 +3,9 @@
 ; AIF-169 M1 -- SQLSEL vs SQLite over the REAL Cascade ERP data, battery v1
 ;
 ; Status: CANDIDATE / explicit-run. Run 2 (2026-11-28, build 0b0b31bb) PASS 13/13;
-;   v1.2 grades Q14 too (14 pairs) after the F1 engine fix.
+;   v1.2 grades Q14 too (14 pairs) after the F1 engine fix. v1.3 (2026-11-28,
+;   item 4) adds Q15 v_Three_Way_Match and Q16 v_Trial_Balance in full (16 pairs);
+;   both oracles SELECT from the shipped SQLite views themselves.
 ; Owner: member.derald   authored_by: member.ai.claude (2026-11-28)
 ; Lane: AIF-169 cascade_differential (claim AIPR-20260920-001), downstream of
 ;       AIF-105. AUTHORIZATION: owner, 2026-11-28 "add them as regression tests".
@@ -36,10 +38,17 @@
 ;      %.6f (2.000000), so the oracle wraps those in printf('%.6f',..).
 ;      printf('%.6f',NULL) is 0.000000 in SQLite, NOT NULL, so a nullable
 ;      aggregate is CASE WHEN agg IS NULL THEN '' ELSE printf(..) END.
+;   N9 ROUND() and the other numeric functions print the shortest form
+;      (%.15g with trailing zeros dropped: 2600, 2586.4, 0), so the oracle
+;      wraps a ROUND result in printf('%.15g',..). A COALESCE prints whichever
+;      argument it returned: a SUM as %.6f, the literal 0.0 as 0.000000.
 ;
 ; GRAMMAR GAPS FOUND WHILE TRANSLATING THE 9 VIEWS (recorded, not worked around):
 ;   - no CASE/COALESCE/IIF/IS NULL in SQLSEL (v_Three_Way_Match, v_Trial_Balance)
+;     -- CLOSED 2026-11-28 by item 4 (CASE, COALESCE/NVL/IFNULL, IS [NOT] NULL);
+;     both views are now Q15/Q16. IIF is still not offered in SQLSEL.
 ;   - aggregate of an expression refused (SUM(qty*price)) -> Q09 is reduced
+;     -- CLOSED 2026-11-28 by item 4; Q09 kept as the reduced arm, Q15 is full.
 ;   - EMPTY() is the only blank test; EMPTY(0) is .T. in xBase, so it cannot
 ;     separate NULL from zero on N fields (Q06 uses it on a C field only)
 ;   - no date arithmetic on C(10) dates without CTOD/SET DATE (aging days)
@@ -56,7 +65,7 @@
 ;      aggregate. v1.1 orders by the aliases; the refusal wording is a finding.
 ;
 ; Run with REGRESSION RUN SQLSEL_CASCADE (validator SqlselCascadeOracleV1,
-;   14 unordered pairs). Offline: python3 tools/cascade_erp/aif169/cmp.py <transcript>.
+;   16 unordered pairs). Offline: python3 tools/cascade_erp/aif169/cmp.py <transcript>.
 ; Teardown: DO x64 restores the DBF/INDEXES/LMDB slots this spec re-points
 ;   (same teardown as CASCADE_ENV).
 ; ============================================================================

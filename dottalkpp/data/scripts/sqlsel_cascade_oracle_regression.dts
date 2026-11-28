@@ -3,7 +3,9 @@
 ; AIF-169 M1 -- SQLSEL vs SQLite over the REAL Cascade ERP data, battery v1
 ;
 ; Status: CANDIDATE / explicit-run. Run 2 (2026-11-28, build 0b0b31bb) PASS 13/13;
-;   v1.2 grades Q14 too (14 pairs) after the F1 engine fix.
+;   v1.2 grades Q14 too (14 pairs) after the F1 engine fix. v1.3 (2026-11-28,
+;   item 4) adds Q15 v_Three_Way_Match and Q16 v_Trial_Balance in full (16 pairs);
+;   both oracles SELECT from the shipped SQLite views themselves.
 ; Owner: member.derald   authored_by: member.ai.claude (2026-11-28)
 ; Lane: AIF-169 cascade_differential (claim AIPR-20260920-001), downstream of
 ;       AIF-105. AUTHORIZATION: owner, 2026-11-28 "add them as regression tests".
@@ -36,10 +38,17 @@
 ;      %.6f (2.000000), so the oracle wraps those in printf('%.6f',..).
 ;      printf('%.6f',NULL) is 0.000000 in SQLite, NOT NULL, so a nullable
 ;      aggregate is CASE WHEN agg IS NULL THEN '' ELSE printf(..) END.
+;   N9 ROUND() and the other numeric functions print the shortest form
+;      (%.15g with trailing zeros dropped: 2600, 2586.4, 0), so the oracle
+;      wraps a ROUND result in printf('%.15g',..). A COALESCE prints whichever
+;      argument it returned: a SUM as %.6f, the literal 0.0 as 0.000000.
 ;
 ; GRAMMAR GAPS FOUND WHILE TRANSLATING THE 9 VIEWS (recorded, not worked around):
 ;   - no CASE/COALESCE/IIF/IS NULL in SQLSEL (v_Three_Way_Match, v_Trial_Balance)
+;     -- CLOSED 2026-11-28 by item 4 (CASE, COALESCE/NVL/IFNULL, IS [NOT] NULL);
+;     both views are now Q15/Q16. IIF is still not offered in SQLSEL.
 ;   - aggregate of an expression refused (SUM(qty*price)) -> Q09 is reduced
+;     -- CLOSED 2026-11-28 by item 4; Q09 kept as the reduced arm, Q15 is full.
 ;   - EMPTY() is the only blank test; EMPTY(0) is .T. in xBase, so it cannot
 ;     separate NULL from zero on N fields (Q06 uses it on a C field only)
 ;   - no date arithmetic on C(10) dates without CTOD/SET DATE (aging days)
@@ -56,7 +65,7 @@
 ;      aggregate. v1.1 orders by the aliases; the refusal wording is a finding.
 ;
 ; Run with REGRESSION RUN SQLSEL_CASCADE (validator SqlselCascadeOracleV1,
-;   14 unordered pairs). Offline: python3 tools/cascade_erp/aif169/cmp.py <transcript>.
+;   16 unordered pairs). Offline: python3 tools/cascade_erp/aif169/cmp.py <transcript>.
 ; Teardown: DO x64 restores the DBF/INDEXES/LMDB slots this spec re-points
 ;   (same teardown as CASCADE_ENV).
 ; ============================================================================
@@ -71,40 +80,44 @@ SET PATH INDEXES SYSTEMS/CASCADE_ERP/INDEXES
 SET PATH LMDB SYSTEMS/CASCADE_ERP/LMDB
 CLOSE ALL
 SELECT 1
-USE CASCADE_AR_INVOICES
+USE CASCADE_AP_INVOICES
 SELECT 2
-USE CASCADE_BOM_DETAILS
+USE CASCADE_AR_INVOICES
 SELECT 3
-USE CASCADE_BOM_HEADERS
+USE CASCADE_BOM_DETAILS
 SELECT 4
-USE CASCADE_CUSTOMERS
+USE CASCADE_BOM_HEADERS
 SELECT 5
-USE CASCADE_EMPLOYEES
+USE CASCADE_CUSTOMERS
 SELECT 6
-USE CASCADE_GL_ACCOUNTS
+USE CASCADE_EMPLOYEES
 SELECT 7
-USE CASCADE_GL_JOURNAL
+USE CASCADE_GL_ACCOUNTS
 SELECT 8
-USE CASCADE_ITEMS
+USE CASCADE_GL_JOURNAL
 SELECT 9
-USE CASCADE_PRICE_LISTS
+USE CASCADE_ITEMS
 SELECT 10
-USE CASCADE_PURCHASE_ORDERS
+USE CASCADE_PO_LINES
 SELECT 11
-USE CASCADE_QUALITY_RESULTS
+USE CASCADE_PRICE_LISTS
 SELECT 12
-USE CASCADE_QUALITY_TESTS
+USE CASCADE_PURCHASE_ORDERS
 SELECT 13
-USE CASCADE_RECEIVING
+USE CASCADE_QUALITY_RESULTS
 SELECT 14
-USE CASCADE_SALES_ORDERS
+USE CASCADE_QUALITY_TESTS
 SELECT 15
-USE CASCADE_STOCK_LEVELS
+USE CASCADE_RECEIVING
 SELECT 16
-USE CASCADE_VENDORS
+USE CASCADE_SALES_ORDERS
 SELECT 17
-USE CASCADE_WAREHOUSES
+USE CASCADE_STOCK_LEVELS
 SELECT 18
+USE CASCADE_VENDORS
+SELECT 19
+USE CASCADE_WAREHOUSES
+SELECT 20
 USE CASCADE_WORK_ORDERS
 
 * Q01 [Inventory] v_Available_Stock: 3-table INNER chain + arithmetic projection
@@ -177,6 +190,16 @@ FORMULA "CASOR-S14-BEGIN"
 SQLSEL SELECT EMPLOYEE_CODE,ALLTRIM(FIRST_NAME) + ' ' + ALLTRIM(LAST_NAME) AS FULL_NAME FROM CASCADE_EMPLOYEES ORDER BY EMPLOYEE_CODE
 FORMULA "CASOR-S14-END"
 
+* Q15 [Purchasing] v_Three_Way_Match, the full view: 5-table chain with 3 LEFT JOINs, SUM of a product, ROUND/COALESCE over aggregates, CASE over aggregates. Oracle reads the shipped view. SQLSEL adds P.TOTAL_AMOUNT to GROUP BY (standard SQL; SQLite allows the functionally dependent bare column). Added v1.3 after item 4.
+FORMULA "CASOR-S15-BEGIN"
+SQLSEL SELECT P.PO_ID,P.PO_NUMBER,V.VENDOR_CODE,V.VENDOR_NAME,ROUND(COALESCE(P.TOTAL_AMOUNT,0),2) AS PO_TOTAL,ROUND(COALESCE(SUM(R.QTY_ACCEPTED * PL.UNIT_PRICE),0),2) AS RECEIVED_VALUE,ROUND(COALESCE(AP.TOTAL_AMOUNT,0),2) AS INVOICE_TOTAL,CASE WHEN ROUND(COALESCE(P.TOTAL_AMOUNT,0),2) = ROUND(COALESCE(SUM(R.QTY_ACCEPTED * PL.UNIT_PRICE),0),2) AND ROUND(COALESCE(P.TOTAL_AMOUNT,0),2) = ROUND(COALESCE(AP.TOTAL_AMOUNT,0),2) THEN 'MATCHED' ELSE 'MISMATCH' END AS MATCH_STATUS FROM CASCADE_PURCHASE_ORDERS P JOIN CASCADE_VENDORS V ON V.VENDOR_ID = P.VENDOR_ID LEFT JOIN CASCADE_PO_LINES PL ON PL.PO_ID = P.PO_ID LEFT JOIN CASCADE_RECEIVING R ON R.POLINE_ID = PL.POLINE_ID LEFT JOIN CASCADE_AP_INVOICES AP ON AP.PO_ID = P.PO_ID GROUP BY P.PO_ID,P.PO_NUMBER,V.VENDOR_CODE,V.VENDOR_NAME,AP.AP_INVOICE_ID,AP.TOTAL_AMOUNT,P.TOTAL_AMOUNT ORDER BY P.PO_NUMBER
+FORMULA "CASOR-S15-END"
+
+* Q16 [Finance] v_Trial_Balance, the full view: COALESCE(SUM(..),0.0) and Net = difference of two COALESCEd sums; Fixed Assets/Owner Equity/Materials have no journal lines (empty aggregate = NULL -> 0). Oracle reads the shipped view. Added v1.3 after item 4.
+FORMULA "CASOR-S16-BEGIN"
+SQLSEL SELECT A.ACCOUNT_CODE,A.ACCOUNT_NAME,A.ACCOUNT_TYPE,A.NORMAL_BALANCE,COALESCE(SUM(J.DEBIT),0.0) AS TOTAL_DEBIT,COALESCE(SUM(J.CREDIT),0.0) AS TOTAL_CREDIT,COALESCE(SUM(J.DEBIT),0.0) - COALESCE(SUM(J.CREDIT),0.0) AS NET FROM CASCADE_GL_ACCOUNTS A LEFT JOIN CASCADE_GL_JOURNAL J ON J.ACCOUNT_ID = A.ACCOUNT_ID GROUP BY A.ACCOUNT_ID,A.ACCOUNT_CODE,A.ACCOUNT_NAME,A.ACCOUNT_TYPE,A.NORMAL_BALANCE ORDER BY A.ACCOUNT_CODE
+FORMULA "CASOR-S16-END"
+
 FORMULA "CASOR-ORACLE-BEGIN"
 SQLITE OPEN systems/cascade_erp/sqlite/cascade_precision_mfg_erp.sqlite
 FORMULA "CASOR-O01-BEGIN"
@@ -221,6 +244,12 @@ FORMULA "CASOR-O13-END"
 FORMULA "CASOR-O14-BEGIN"
 SQLITE SELECT SELECT Employee_Code,First_Name || ' ' || Last_Name FROM Employees ORDER BY Employee_Code;
 FORMULA "CASOR-O14-END"
+FORMULA "CASOR-O15-BEGIN"
+SQLITE SELECT SELECT PO_ID,PO_Number,Vendor_Code,Vendor_Name,printf('%.15g',PO_Total),printf('%.15g',Received_Value),printf('%.15g',Invoice_Total),Match_Status FROM v_Three_Way_Match ORDER BY PO_Number;
+FORMULA "CASOR-O15-END"
+FORMULA "CASOR-O16-BEGIN"
+SQLITE SELECT SELECT Account_Code,Account_Name,Account_Type,Normal_Balance,printf('%.6f',Total_Debit),printf('%.6f',Total_Credit),printf('%.6f',Net) FROM v_Trial_Balance ORDER BY Account_Code;
+FORMULA "CASOR-O16-END"
 SQLITE CLOSE
 FORMULA "CASOR-ORACLE-END"
 

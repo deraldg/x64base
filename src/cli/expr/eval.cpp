@@ -108,6 +108,18 @@ std::string FunctionCall::evalString(const RecordView& rv) const {
     return *answer ? ".T." : ".F.";
   }
 
+  // COALESCE(a, b, ...) -- the first argument that is not SQL NULL (AIF-169
+  // item 4). NVL and IFNULL are the two-argument spellings other dialects use.
+  // A blank is a value, so COALESCE('', 'x') is ''.
+  if (fn == "COALESCE" || fn == "NVL" || fn == "IFNULL") {
+    if (args.empty() || ((fn == "NVL" || fn == "IFNULL") && args.size() != 2)) {
+      throw std::runtime_error(fn + "() received the wrong number of arguments");
+    }
+    for (const auto& arg : args) {
+      try { return arg->evalString(rv); } catch (const SqlNull&) {}
+    }
+    throw SqlNull(fn + "(): every argument is NULL");
+  }
   std::vector<std::string> argv;
   argv.reserve(args.size());
   for (const auto& arg : args) argv.push_back(arg->evalString(rv));
@@ -161,7 +173,25 @@ static std::optional<double> value_as_number(const RecordView& rv, const Expr* e
     if (ar->is_character(rv)) return std::nullopt;   // string `+`/`-` (AIF-169 F1)
     return ar->evalNumber(rv);
   }
-  if (auto fn = dynamic_cast<const FunctionCall*>(e)) return to_number(fn->evalString(rv));
+  if (dynamic_cast<const LitNull*>(e)) throw SqlNull("NULL");
+  if (auto ce = dynamic_cast<const CaseExpr*>(e)) {
+    const Expr* chosen = ce->select(rv);
+    if (!chosen) throw SqlNull("CASE matched no WHEN and has no ELSE");
+    return value_as_number(rv, chosen);
+  }
+  if (auto fn = dynamic_cast<const FunctionCall*>(e)) {
+    const std::string name = upper_name(fn->name);
+    if (name == "COALESCE" || name == "NVL" || name == "IFNULL") {
+      for (const auto& arg : fn->args) {
+        try {
+          (void)value_as_string(rv, arg.get());
+          return value_as_number(rv, arg.get());
+        } catch (const SqlNull&) {}
+      }
+      throw SqlNull(name + "(): every argument is NULL");
+    }
+    return to_number(fn->evalString(rv));
+  }
   return std::nullopt;
 }
 
@@ -294,12 +324,94 @@ bool expr_is_character(const RecordView& rv, const Expr* e) {
     return c == 'C' || c == 'M' || c == 'V';
   }
   if (const auto* fn = dynamic_cast<const FunctionCall*>(e)) {
-    return is_character_function(upper_name(fn->name));
+    const std::string name = upper_name(fn->name);
+    if ((name == "COALESCE" || name == "NVL" || name == "IFNULL") && !fn->args.empty()) {
+      return expr_is_character(rv, fn->args.front().get());
+    }
+    return is_character_function(name);
   }
   if (const auto* ar = dynamic_cast<const Arith*>(e)) return ar->is_character(rv);
+  if (const auto* ce = dynamic_cast<const CaseExpr*>(e)) {
+    if (!ce->arms.empty()) return expr_is_character(rv, ce->arms.front().second.get());
+    return ce->otherwise && expr_is_character(rv, ce->otherwise.get());
+  }
   return false;
 }
+
+// Simple-CASE equality: the same number-first, then collation-aware text rule
+// Cmp's EQ uses, so `CASE x WHEN v` and `WHEN x = v` agree.
+bool case_values_equal(const RecordView& rv, const Expr* a, const Expr* b) {
+  const auto an = value_as_number(rv, a);
+  const auto bn = value_as_number(rv, b);
+  if (an && bn) return *an == *bn;
+  const auto match = dottalk::expr::compare_text_values(value_as_string(rv, a),
+                                                        value_as_string(rv, b));
+  return dottalk::expr::text_match_is_true(match, predx::get_case_sensitive());
+}
 } // namespace
+
+// ---------- SQL NULL surface (AIF-169 item 4) ----------
+bool IsNullTest::eval(const RecordView& rv) const {
+  bool is_null = false;
+  try {
+    (void)operand->evalString(rv);
+  } catch (const SqlNull&) {
+    is_null = true;
+  }
+  if (!is_null) {
+    if (const auto* fr = dynamic_cast<const FieldRef*>(operand.get())) {
+      if (rv.get_field_is_null) {
+        // A DbArea row: the field's stored null bit (VFP), false for a field
+        // that cannot be null. nullopt is an unknown field, already refused
+        // by evalString above.
+        const auto answer = rv.get_field_is_null(fr->name);
+        if (answer && *answer) is_null = true;
+      } else if (rv.field_null_unreadable && rv.field_null_unreadable(fr->name)) {
+        throw std::runtime_error(
+            "IS NULL: '" + fr->name + "' is a nullable field, and this row source "
+            "cannot read its stored NULL yet -- refusing rather than answering");
+      }
+    }
+  }
+  return negated ? !is_null : is_null;
+}
+
+const Expr* CaseExpr::select(const RecordView& rv) const {
+  if (subject) {
+    bool subject_null = false;
+    try { (void)value_as_string(rv, subject.get()); } catch (const SqlNull&) { subject_null = true; }
+    if (!subject_null) {
+      for (const auto& arm : arms) {
+        try {
+          if (case_values_equal(rv, subject.get(), arm.first.get())) return arm.second.get();
+        } catch (const SqlNull&) {
+          // a NULL WHEN value never matches
+        }
+      }
+    }
+  } else {
+    for (const auto& arm : arms) {
+      try {
+        if (arm.first->eval(rv)) return arm.second.get();
+      } catch (const SqlNull&) {
+        // UNKNOWN is not TRUE: the arm is not taken
+      }
+    }
+  }
+  return otherwise.get();   // nullptr when there is no ELSE: the result is NULL
+}
+
+bool CaseExpr::eval(const RecordView& rv) const {
+  const Expr* chosen = select(rv);
+  if (!chosen) throw SqlNull("CASE matched no WHEN and has no ELSE");
+  return chosen->eval(rv);
+}
+
+std::string CaseExpr::evalString(const RecordView& rv) const {
+  const Expr* chosen = select(rv);
+  if (!chosen) throw SqlNull("CASE matched no WHEN and has no ELSE");
+  return value_as_string(rv, chosen);
+}
 
 bool Arith::is_character(const RecordView& rv) const {
   if (op != ArithOp::Add && op != ArithOp::Sub) return false;

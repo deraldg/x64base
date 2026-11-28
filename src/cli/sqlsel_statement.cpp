@@ -402,7 +402,7 @@ bool tuple_value_equal(const dottalk::TupleRow& lhs,
         const auto left_kind = lhs.cell_kind(i);
         const auto right_kind = rhs.cell_kind(i);
         if (left_kind != right_kind) return false;
-        if (left_kind == dottalk::TupleCellKind::ProducedAbsent) continue;
+        if (dottalk::is_null_cell(left_kind)) continue;   // NULL kinds compare by kind
         if (!value_equal(lhs.values[i], rhs.values[i])) return false;
     }
     return true;
@@ -445,7 +445,8 @@ PredicateState evaluate_tuple_predicate_node(const dottalk::expr::Expr* node,
     }
     try {
         return node->eval(view) ? PredicateState::True : PredicateState::False;
-    } catch (const dottalk::exprglue::ProducedAbsentCellAccess&) {
+    } catch (const dottalk::expr::SqlNull&) {
+        // Produced-absent cells AND computed NULLs (AIF-169 item 4) are UNKNOWN.
         return PredicateState::Unknown;
     }
 }
@@ -1141,7 +1142,8 @@ bool execute_join(const std::string& select_list,
             const auto& fd = left.area->fields()[i];
             tuple.columns.push_back({left.alias + "." + fd.name,
                                      -1, fd.name, fd.type,
-                                     static_cast<int>(fd.length), static_cast<int>(fd.decimals)});
+                                     static_cast<int>(fd.length), static_cast<int>(fd.decimals),
+                                     left.area->fieldIsNullable(static_cast<int>(i) + 1)});
             tuple.values.push_back(left_kind == dottalk::TupleCellKind::Present
                                        ? left_values[i]
                                        : std::string{});
@@ -1151,7 +1153,8 @@ bool execute_join(const std::string& select_list,
             const auto& fd = right.area->fields()[i];
             tuple.columns.push_back({right.alias + "." + fd.name,
                                      -1, fd.name, fd.type,
-                                     static_cast<int>(fd.length), static_cast<int>(fd.decimals)});
+                                     static_cast<int>(fd.length), static_cast<int>(fd.decimals),
+                                     right.area->fieldIsNullable(static_cast<int>(i) + 1)});
             tuple.values.push_back(right_kind == dottalk::TupleCellKind::Present
                                        ? right_values[i]
                                        : std::string{});
@@ -1442,7 +1445,9 @@ bool execute_join(const std::string& select_list,
         for (const auto& col : projection) {
             const auto& fd = (col.side == 0 ? left.area : right.area)->fields()[col.field_index];
             result.columns.push_back({col.label, -1, fd.name, fd.type,
-                                      static_cast<int>(fd.length), static_cast<int>(fd.decimals)});
+                                      static_cast<int>(fd.length), static_cast<int>(fd.decimals),
+                                      (col.side == 0 ? left.area : right.area)
+                                          ->fieldIsNullable(static_cast<int>(col.field_index) + 1)});
         }
         const std::size_t shown = limit_n >= 0
             ? std::min<std::size_t>(rows.size(), static_cast<std::size_t>(limit_n))
@@ -1489,7 +1494,72 @@ struct AggregateItem {
     std::size_t source_pos = 0;
     char source_type = ' ';
     int source_decimals = 0;
+    // AIF-169 item 4.
+    //   argument_expression: SUM(<expr>) -- `source` is an expression that is
+    //     materialized per source row into a hidden __AGGX_n column, then
+    //     aggregated like any column (blank and NULL still skipped).
+    //   post_expression: a select item that is neither a bare column nor a
+    //     plain aggregate -- COALESCE(SUM(x),0), SUM(a)-SUM(b), CASE ... END --
+    //     evaluated per GROUP over the grouped columns and __AGG_k cells.
+    bool argument_expression = false;
+    bool post_expression = false;
+    std::string rewritten;
 };
+
+// Index of the ')' matching the '(' at `open`, skipping quoted text; npos when
+// unbalanced. Defined below with the subquery helpers.
+std::size_t matching_paren(const std::string& text, std::size_t open);
+
+bool has_top_level_comma(const std::string& text) {
+    int depth = 0;
+    char quote = 0;
+    for (const char c : text) {
+        if (quote) { if (c == quote) quote = 0; continue; }
+        if (c == '\'' || c == '"') { quote = c; continue; }
+        if (c == '(') ++depth;
+        else if (c == ')') --depth;
+        else if (c == ',' && depth == 0) return true;
+    }
+    return false;
+}
+
+struct AggregateCall { std::size_t begin = 0; std::size_t end = 0; };   // [begin, end]
+
+// Aggregate calls (COUNT/SUM/AVG/MIN/MAX followed by '(') inside an
+// expression, outermost first, skipping quoted text. A two-argument MIN/MAX is
+// the scalar xBase function, not an aggregate, and is left alone.
+std::vector<AggregateCall> find_aggregate_calls(const std::string& text) {
+    std::vector<AggregateCall> calls;
+    const std::string upper = up(text);
+    char quote = 0;
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        const char c = text[i];
+        if (quote) { if (c == quote) quote = 0; continue; }
+        if (c == '\'' || c == '"') { quote = c; continue; }
+        const bool word_start = (std::isalpha(static_cast<unsigned char>(c)) || c == '_') &&
+            (i == 0 || !(std::isalnum(static_cast<unsigned char>(text[i - 1])) ||
+                         text[i - 1] == '_' || text[i - 1] == '.'));
+        if (!word_start) continue;
+        std::size_t j = i;
+        while (j < text.size() && (std::isalnum(static_cast<unsigned char>(text[j])) || text[j] == '_')) ++j;
+        const std::string word = upper.substr(i, j - i);
+        std::size_t k = j;
+        while (k < text.size() && std::isspace(static_cast<unsigned char>(text[k]))) ++k;
+        const bool aggregate_name = word == "COUNT" || word == "SUM" || word == "AVG" ||
+                                    word == "MIN" || word == "MAX";
+        if (aggregate_name && k < text.size() && text[k] == '(') {
+            const std::size_t close = matching_paren(text, k);
+            if (close != std::string::npos &&
+                !has_top_level_comma(text.substr(k + 1, close - k - 1))) {
+                calls.push_back({i, close});
+                i = close;
+                continue;
+            }
+        }
+        i = j - 1;
+    }
+    return calls;
+}
 
 bool execute_select_term(const std::string& tail_in, QueryResult* result_out);
 
@@ -1521,13 +1591,22 @@ bool parse_aggregate_item(const std::string& raw,
          }}) {
         const std::string name = candidate.first;
         if (upper.rfind(name, 0) != 0) continue;
+        // AIF-169 item 4: COUNTRY or SUMMARY is a column, not COUNT/SUM.
+        if (text.size() > name.size() &&
+            (std::isalnum(static_cast<unsigned char>(text[name.size()])) ||
+             text[name.size()] == '_')) break;
         std::size_t open = name.size();
         while (open < text.size() &&
                std::isspace(static_cast<unsigned char>(text[open]))) ++open;
+        if (open < text.size() && text[open] == '(' &&
+            matching_paren(text, open) != text.size() - 1) break;   // SUM(a) * 2
         if (open >= text.size() || text[open] != '(' || text.back() != ')') {
             error = "aggregate '" + text + "' must use " + name + "(<column>)";
             return false;
         }
+        // AIF-169 item 4: SUM(a) - SUM(b) begins with an aggregate but is not
+        // one; it is a select-list expression over two.
+        if (matching_paren(text, open) != text.size() - 1) break;
         const std::string argument = trim(text.substr(open + 1, text.size() - open - 2));
         if (argument.empty()) {
             error = "aggregate '" + text + "' requires an argument";
@@ -1540,12 +1619,14 @@ bool parse_aggregate_item(const std::string& raw,
             }
             item.kind = AggregateKind::CountStar;
         } else {
-            if (!is_bare_column(argument)) {
-                error = "aggregate argument '" + argument + "' must be a column name";
+            if (has_top_level_comma(argument)) {
+                error = "aggregate argument '" + argument + "' must be one column or expression";
                 return false;
             }
             item.kind = candidate.second;
             item.source = argument;
+            // AIF-169 item 4: SUM(QTY*PRICE), SUM(CASE ... END).
+            item.argument_expression = !is_bare_column(argument);
         }
         item.label = explicit_label.empty() ? name + "(" + argument + ")"
                                             : explicit_label;
@@ -1912,7 +1993,7 @@ bool evaluate_sql_predicate(const std::string& raw,
             return false;
         }
         bool found = false;
-        if (context.cell_kind(left_pos) != dottalk::TupleCellKind::ProducedAbsent) {
+        if (!dottalk::is_null_cell(context.cell_kind(left_pos))) {
             if (from_cache) {
                 // FINDING 3 FIX: uncorrelated IN membership is a hash probe,
                 // built once per subquery text -- the old linear walk paid the
@@ -1921,7 +2002,7 @@ bool evaluate_sql_predicate(const std::string& raw,
                 auto& probe_set = runtime.in_sets[sub_sql];
                 if (probe_set.empty() && !subquery->rows.empty()) {
                     for (const auto& row : subquery->rows) {
-                        if (row.cell_kind(0) == dottalk::TupleCellKind::ProducedAbsent) continue;
+                        if (dottalk::is_null_cell(row.cell_kind(0))) continue;
                         probe_set.insert(in_probe_key(row.values[0]));
                     }
                 }
@@ -1930,7 +2011,7 @@ bool evaluate_sql_predicate(const std::string& raw,
                 // Correlated: the result differs per outer row, so one linear
                 // pass is already optimal -- no set to amortize.
                 for (const auto& row : subquery->rows) {
-                    if (row.cell_kind(0) == dottalk::TupleCellKind::ProducedAbsent) continue;
+                    if (dottalk::is_null_cell(row.cell_kind(0))) continue;
                     if (value_equal(context.values[left_pos], row.values[0])) { found = true; break; }
                 }
             }
@@ -1970,17 +2051,49 @@ bool evaluate_sql_predicate(const std::string& raw,
     return true;
 }
 
-char projected_expression_type(const dottalk::expr::Expr* expression) {
-    if (dynamic_cast<const dottalk::expr::LitNumber*>(expression) ||
-        dynamic_cast<const dottalk::expr::Arith*>(expression)) return 'N';
-    if (dynamic_cast<const dottalk::expr::LitBool*>(expression) ||
-        dynamic_cast<const dottalk::expr::Cmp*>(expression) ||
-        dynamic_cast<const dottalk::expr::BoolBin*>(expression) ||
-        dynamic_cast<const dottalk::expr::Not*>(expression)) return 'L';
-    if (const auto* call = dynamic_cast<const dottalk::expr::FunctionCall*>(expression)) {
-        const std::string name = up(call->name);
+// The column type a projected expression produces. `view` (any source row)
+// answers field types; without it a field reference and a character `+` fall
+// back to their pre-2026-11-28 static answers.
+char projected_expression_type(const dottalk::expr::Expr* expression,
+                               const dottalk::expr::RecordView* view = nullptr) {
+    using namespace dottalk::expr;
+    if (const auto* arith = dynamic_cast<const Arith*>(expression)) {
+        return (view && arith->is_character(*view)) ? 'C' : 'N';   // AIF-169 F1
+    }
+    if (dynamic_cast<const LitNumber*>(expression)) return 'N';
+    if (dynamic_cast<const LitBool*>(expression) ||
+        dynamic_cast<const Cmp*>(expression) ||
+        dynamic_cast<const BoolBin*>(expression) ||
+        dynamic_cast<const Not*>(expression) ||
+        dynamic_cast<const IsNullTest*>(expression)) return 'L';
+    if (const auto* field = dynamic_cast<const FieldRef*>(expression)) {
+        if (view && view->get_field_type) {
+            if (const auto type = view->get_field_type(field->name)) {
+                if (*type != ' ') return *type;
+            }
+        }
+        return 'C';
+    }
+    // AIF-169 item 4: CASE takes its first branch's type, COALESCE its first
+    // argument's. A later branch of another type is not reconciled (SQL would
+    // refuse or coerce); the oracle battery keeps branches one type.
+    if (const auto* case_expr = dynamic_cast<const CaseExpr*>(expression)) {
+        if (!case_expr->arms.empty())
+            return projected_expression_type(case_expr->arms.front().second.get(), view);
+        if (case_expr->otherwise) return projected_expression_type(case_expr->otherwise.get(), view);
+        return 'C';
+    }
+    if (const auto* call = dynamic_cast<const FunctionCall*>(expression)) {
+        std::string name = call->name;
+        for (char& c : name) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
         if (name == "CTOD" || name == "DATEADD") return 'D';
-        if (name == "EMPTY" || name == "DELETED") return 'L';
+        if (name == "EMPTY" || name == "DELETED" || name == "ISNULL") return 'L';
+        if ((name == "COALESCE" || name == "NVL" || name == "IFNULL") && !call->args.empty())
+            return projected_expression_type(call->args.front().get(), view);
+        static const char* const numeric[] = {"ROUND", "ABS", "INT", "VAL", "LEN", "AT",
+                                              "RAT", "MOD", "CEILING", "FLOOR", "SQRT",
+                                              "ASC", "RECNO", "RECCOUNT"};
+        for (const char* n : numeric) if (name == n) return 'N';
     }
     return 'C';
 }
@@ -2037,15 +2150,16 @@ bool project_query_expressions(const std::string& select_list,
         return false;
     }
 
-    // AIF-169 F1: an Arith over two CHARACTER operands is string `+`/`-`, so
-    // its column is C, not N. Character-ness comes from operand types, which a
+    // AIF-169 F1 + item 4: an expression's column type can depend on field
+    // types (character `+`, COALESCE(field, ...), CASE ... THEN field), which a
     // TupleRow view answers from the source columns; any row will do.
     if (!source.rows.empty()) {
         dottalk::exprglue::TupleViewContext typing_view_ctx;
         const dottalk::expr::RecordView& typing_view = typing_view_ctx.view_for(source.rows.front());
         for (Plan& plan : plans) {
-            const auto* arith = dynamic_cast<const dottalk::expr::Arith*>(plan.expression.get());
-            if (arith && arith->is_character(typing_view)) plan.type = 'C';
+            if (plan.expression) {
+                plan.type = projected_expression_type(plan.expression.get(), &typing_view);
+            }
         }
     }
 
@@ -2077,6 +2191,9 @@ bool project_query_expressions(const std::string& select_list,
             } catch (const dottalk::exprglue::ProducedAbsentCellAccess&) {
                 projected.values.emplace_back();
                 projected.cell_kinds.push_back(dottalk::TupleCellKind::ProducedAbsent);
+            } catch (const dottalk::expr::SqlNull&) {   // AIF-169 item 4
+                projected.values.emplace_back();
+                projected.cell_kinds.push_back(dottalk::TupleCellKind::Null);
             } catch (const std::exception& ex) {
                 error = "projection evaluation failed for '" + plan.label + "': " + ex.what();
                 return false;
@@ -2325,6 +2442,56 @@ bool execute_aggregate_term(const std::string& tail,
     QueryResult source;
     if (!execute_select_term(source_query, &source) || !source.ok) return true;
 
+    // AIF-169 item 4: SUM(<expr>). The argument is evaluated once per source
+    // row into a hidden __AGGX_n column, and the aggregate then reads that
+    // column exactly as it reads a stored one -- so blank-skipping (R28) and
+    // NULL-skipping stay in ONE place. A NULL argument row is a Null cell; a
+    // produced-absent one stays produced-absent.
+    std::size_t materialized_count = 0;
+    dottalk::exprglue::TupleViewContext materialize_view_ctx;
+    const auto materialize_argument = [&](AggregateItem& item) -> bool {
+        auto compiled = dottalk::expr::compile_where(item.source);
+        if (!compiled) {
+            std::cout << "SQLSEL: could not compile aggregate argument '" << item.source
+                      << "': " << compiled.error << ".\n";
+            return false;
+        }
+        dottalk::TupleColumn column;
+        column.name = "__AGGX_" + std::to_string(materialized_count++);
+        column.area_slot = -1;
+        column.field = column.name;
+        column.ftype = 'C';
+        if (!source.rows.empty()) {
+            column.ftype = projected_expression_type(
+                compiled.program.get(), &materialize_view_ctx.view_for(source.rows.front()));
+        }
+        if (column.ftype == 'N') column.fdec = 6;   // computed values print %.6f
+        for (auto& row : source.rows) {
+            if (row.cell_kinds.empty()) {
+                row.cell_kinds.assign(row.values.size(), dottalk::TupleCellKind::Present);
+            }
+            std::string value;
+            dottalk::TupleCellKind kind = dottalk::TupleCellKind::Present;
+            try {
+                value = trim(compiled.program->evalString(materialize_view_ctx.view_for(row)));
+            } catch (const dottalk::exprglue::ProducedAbsentCellAccess&) {
+                kind = dottalk::TupleCellKind::ProducedAbsent;
+            } catch (const dottalk::expr::SqlNull&) {
+                kind = dottalk::TupleCellKind::Null;
+            } catch (const std::exception& ex) {
+                std::cout << "SQLSEL: aggregate argument '" << item.source
+                          << "' failed: " << ex.what() << ".\n";
+                return false;
+            }
+            row.columns.push_back(column);
+            row.values.push_back(std::move(value));
+            row.cell_kinds.push_back(kind);
+        }
+        source.columns.push_back(column);
+        item.source = column.name;
+        return true;
+    };
+
     std::vector<std::size_t> group_positions;
     std::vector<std::string> group_tokens;
     if (!group_text.empty()) {
@@ -2347,9 +2514,11 @@ bool execute_aggregate_term(const std::string& tail,
     for (AggregateItem& item : items) {
         if (item.kind == AggregateKind::None) {
             if (!is_bare_column(item.source)) {
-                std::cout << "SQLSEL: aggregate query item '" << item.source
-                          << "' must be a grouped column or aggregate.\n";
-                return true;
+                // AIF-169 item 4: an expression over grouped columns and
+                // aggregates. Its aggregates are extracted after HAVING's, and
+                // it is evaluated per group once every aggregate is computed.
+                item.post_expression = true;
+                continue;
             }
             if (!resolve_result_column(source, item.source, item.source_pos, error)) {
                 std::cout << "SQLSEL: " << error << ".\n";
@@ -2367,6 +2536,7 @@ bool execute_aggregate_term(const std::string& tail,
             item.source_type = source.columns[item.source_pos].ftype;
             item.source_decimals = source.columns[item.source_pos].fdec;
         } else if (item.kind != AggregateKind::CountStar) {
+            if (item.argument_expression && !materialize_argument(item)) return true;
             if (!resolve_result_column(source, item.source, item.source_pos, error)) {
                 std::cout << "SQLSEL: " << error << ".\n";
                 return true;
@@ -2417,6 +2587,7 @@ bool execute_aggregate_term(const std::string& tail,
             const bool already_present = std::any_of(items.begin(), items.end(),
                 [&](const AggregateItem& item) { return up(item.label) == up(hidden.label); });
             if (!already_present && hidden.kind != AggregateKind::CountStar) {
+                if (hidden.argument_expression && !materialize_argument(hidden)) return true;
                 if (!resolve_result_column(source, hidden.source, hidden.source_pos, error)) {
                     std::cout << "SQLSEL: " << error << ".\n";
                     return true;
@@ -2438,6 +2609,59 @@ bool execute_aggregate_term(const std::string& tail,
             if (!already_present) items.push_back(std::move(hidden));
             cursor = close + 1;
         }
+    }
+
+    // AIF-169 item 4: each aggregate call inside a post expression becomes a
+    // hidden aggregate item (shared with an identical visible or HAVING one),
+    // and the expression text is rewritten to read it as __AGG_k.
+    for (std::size_t index = 0; index < visible_item_count; ++index) {
+        if (!items[index].post_expression) continue;
+        std::string rewritten = items[index].source;
+        const auto calls = find_aggregate_calls(rewritten);
+        for (auto call = calls.rbegin(); call != calls.rend(); ++call) {
+            const std::string call_text = rewritten.substr(call->begin, call->end - call->begin + 1);
+            AggregateItem hidden;
+            if (!parse_aggregate_item(call_text, hidden, error) ||
+                hidden.kind == AggregateKind::None) {
+                std::cout << "SQLSEL: unsupported aggregate '" << call_text << "' in '"
+                          << items[index].label << "'"
+                          << (error.empty() ? std::string() : ": " + error) << ".\n";
+                return true;
+            }
+            std::size_t target = items.size();
+            for (std::size_t k = 0; k < items.size(); ++k) {
+                if (items[k].kind != AggregateKind::None && up(items[k].label) == up(hidden.label)) {
+                    target = k;
+                    break;
+                }
+            }
+            if (target == items.size()) {
+                if (hidden.kind != AggregateKind::CountStar) {
+                    if (hidden.argument_expression && !materialize_argument(hidden)) return true;
+                    if (!resolve_result_column(source, hidden.source, hidden.source_pos, error)) {
+                        std::cout << "SQLSEL: " << error << ".\n";
+                        return true;
+                    }
+                    hidden.source_type = source.columns[hidden.source_pos].ftype;
+                    hidden.source_decimals = source.columns[hidden.source_pos].fdec;
+                    const char type = static_cast<char>(std::toupper(
+                        static_cast<unsigned char>(hidden.source_type)));
+                    const bool numeric = type == 'N' || type == 'F' || type == 'B' ||
+                                         type == 'Y' || type == 'I';
+                    if ((hidden.kind == AggregateKind::Sum || hidden.kind == AggregateKind::Avg) &&
+                        !numeric) {
+                        std::cout << "SQLSEL: " << hidden.label
+                                  << " requires a numeric column (got type '"
+                                  << hidden.source_type << "').\n";
+                        return true;
+                    }
+                }
+                items.push_back(std::move(hidden));
+            }
+            rewritten.replace(call->begin, call->end - call->begin + 1,
+                              "__AGG_" + std::to_string(target));
+        }
+        items[index].rewritten = rewritten;
     }
 
     struct Group {
@@ -2473,7 +2697,9 @@ bool execute_aggregate_term(const std::string& tail,
         dottalk::TupleColumn column;
         column.name = item.label;
         column.field = item.label;
-        if (item.kind == AggregateKind::None) {
+        if (item.post_expression) {
+            column.ftype = 'C';   // typed from the first group below
+        } else if (item.kind == AggregateKind::None) {
             column = source.columns[item.source_pos];
             column.name = item.label;
             column.field = item.label;
@@ -2495,6 +2721,11 @@ bool execute_aggregate_term(const std::string& tail,
         output.columns = result.columns;
         for (std::size_t item_index = 0; item_index < items.size(); ++item_index) {
             const AggregateItem& item = items[item_index];
+            if (item.post_expression) {   // filled once every aggregate is known
+                output.values.emplace_back();
+                output.cell_kinds.push_back(dottalk::TupleCellKind::Present);
+                continue;
+            }
             if (item.kind == AggregateKind::None) {
                 const auto key_it = std::find(group_positions.begin(), group_positions.end(),
                                               item.source_pos);
@@ -2512,7 +2743,7 @@ bool execute_aggregate_term(const std::string& tail,
 
             std::vector<std::string> values;
             for (const dottalk::TupleRow* row : group.rows) {
-                if (row->cell_kind(item.source_pos) == dottalk::TupleCellKind::ProducedAbsent ||
+                if (dottalk::is_null_cell(row->cell_kind(item.source_pos)) ||
                     trim(row->values[item.source_pos]).empty()) {
                     ++blanks[item_index];
                     continue;
@@ -2520,10 +2751,14 @@ bool execute_aggregate_term(const std::string& tail,
                 values.push_back(trim(row->values[item.source_pos]));
                 ++contributed[item_index];
             }
+            // AIF-169 item 4: SUM/AVG/MIN/MAX over no contributing row is SQL
+            // NULL. It still renders blank, as it always printed.
+            dottalk::TupleCellKind aggregate_kind = dottalk::TupleCellKind::Present;
             if (item.kind == AggregateKind::Count) {
                 output.values.push_back(std::to_string(values.size()));
             } else if (values.empty()) {
                 output.values.emplace_back();
+                aggregate_kind = dottalk::TupleCellKind::Null;
             } else if (item.kind == AggregateKind::Sum || item.kind == AggregateKind::Avg) {
                 double sum = 0.0;
                 for (const std::string& value : values) sum += std::stod(value);
@@ -2542,9 +2777,62 @@ bool execute_aggregate_term(const std::string& tail,
                 }
                 output.values.push_back(std::move(chosen));
             }
-            output.cell_kinds.push_back(dottalk::TupleCellKind::Present);
+            output.cell_kinds.push_back(aggregate_kind);
         }
         result.rows.push_back(std::move(output));
+    }
+
+    // AIF-169 item 4: evaluate post expressions per group. The evaluation row
+    // is the group key -- every GROUP BY column under its source name, so an
+    // expression may use a grouped column it does not project -- plus one
+    // __AGG_k cell per aggregate. An empty aggregate is a Null cell there,
+    // which is what lets COALESCE(SUM(x), 0) see it.
+    for (std::size_t index = 0; index < visible_item_count; ++index) {
+        if (!items[index].post_expression) continue;
+        auto compiled = dottalk::expr::compile_where(items[index].rewritten);
+        if (!compiled) {
+            std::cout << "SQLSEL: could not compile select item '" << items[index].label
+                      << "': " << compiled.error << ".\n";
+            return true;
+        }
+        dottalk::exprglue::TupleViewContext post_view_ctx;
+        for (std::size_t g = 0; g < result.rows.size() && g < groups.size(); ++g) {
+            dottalk::TupleRow evaluation = groups[g].key;
+            if (evaluation.cell_kinds.empty()) {
+                evaluation.cell_kinds.assign(evaluation.values.size(),
+                                             dottalk::TupleCellKind::Present);
+            }
+            for (std::size_t k = 0; k < items.size(); ++k) {
+                if (items[k].kind == AggregateKind::None) continue;
+                dottalk::TupleColumn column = result.columns[k];
+                column.name = "__AGG_" + std::to_string(k);
+                column.field = column.name;
+                evaluation.columns.push_back(column);
+                evaluation.values.push_back(result.rows[g].values[k]);
+                evaluation.cell_kinds.push_back(result.rows[g].cell_kind(k));
+            }
+            const dottalk::expr::RecordView& view = post_view_ctx.view_for(evaluation);
+            if (g == 0) {
+                result.columns[index].ftype = projected_expression_type(compiled.program.get(), &view);
+            }
+            dottalk::TupleRow& out = result.rows[g];
+            try {
+                out.values[index] = trim(compiled.program->evalString(view));
+                out.cell_kinds[index] = dottalk::TupleCellKind::Present;
+            } catch (const dottalk::exprglue::ProducedAbsentCellAccess&) {
+                out.values[index].clear();
+                out.cell_kinds[index] = dottalk::TupleCellKind::ProducedAbsent;
+            } catch (const dottalk::expr::SqlNull&) {
+                out.values[index].clear();
+                out.cell_kinds[index] = dottalk::TupleCellKind::Null;
+            } catch (const std::exception& ex) {
+                std::cout << "SQLSEL: select item '" << items[index].label << "' failed: "
+                          << ex.what()
+                          << " (a column used outside an aggregate must appear in GROUP BY).\n";
+                return true;
+            }
+        }
+        for (auto& row : result.rows) row.columns[index].ftype = result.columns[index].ftype;
     }
 
     if (!having_text.empty()) {
@@ -2748,6 +3036,9 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
             (aggregate.kind != AggregateKind::CountStar ||
              find_kw(token, "AS") != std::string::npos)) {
             has_new_aggregate = true;
+        } else if (aggregate.kind == AggregateKind::None &&
+                   !find_aggregate_calls(aggregate.source).empty()) {
+            has_new_aggregate = true;   // AIF-169 item 4: SUM(a) - SUM(b)
         }
     }
     if (has_grouping_clause || has_new_aggregate) {
@@ -2991,9 +3282,12 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
         count_column.ftype = 'N';
         result.columns.push_back(count_column);
     } else if (star) {
+        int star_field1 = 0;
         for (const auto& fd : area->fields()) {
+            ++star_field1;
             result.columns.push_back({fd.name, -1, fd.name, fd.type,
-                                      static_cast<int>(fd.length), static_cast<int>(fd.decimals)});
+                                      static_cast<int>(fd.length), static_cast<int>(fd.decimals),
+                                      area->fieldIsNullable(star_field1)});
         }
     } else {
         for (const auto& token : split_csv(select_list)) {
@@ -3007,7 +3301,8 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
             }
             const auto& fd = area->fields()[*index];
             result.columns.push_back({fd.name, -1, fd.name, fd.type,
-                                      static_cast<int>(fd.length), static_cast<int>(fd.decimals)});
+                                      static_cast<int>(fd.length), static_cast<int>(fd.decimals),
+                                      area->fieldIsNullable(static_cast<int>(*index) + 1)});
         }
     }
 

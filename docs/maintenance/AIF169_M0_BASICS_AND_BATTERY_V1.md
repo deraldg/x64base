@@ -142,3 +142,41 @@ The transcript is the proof. Each `CASOR-Snn` block must match its `CASOR-Onn` b
 `REGRESSION RUN SQLSEL_CASCADE`: **PASS 14/14**, and cmp.py agrees for Q01-Q14. Q14 returns 16 full names, so F1 is fixed on MSVC.
 The harness still logs that path slots were "left": `DO x64` sets them to DBF\\x64 etc., not the harness defaults. That is benign, and the harness restores them.
 The commit was blocked by prepush gate 5c-ter: site artifacts still say 84 specs / 13 SQLSEL. They need re-deriving in the site tree.
+
+## 11. Item 4: SQL NULL, CASE, COALESCE, IS NULL and expression aggregates (2026-11-28)
+
+Owner direction: "can we go to 4" (add what the two untranslatable views need). Owner ruling on the decision card:
+**blank is a value, not NULL.** On x64 a blank cell is a stored value; SQL NULL exists only as
+(a) a LEFT JOIN produced-absent cell, (b) a computed NULL -- the `NULL` literal, CASE with no matching arm and no ELSE,
+COALESCE/NVL/IFNULL whose arguments are all NULL, (c) an empty SUM/AVG/MIN/MAX, and later (d) the x64 null bit (design R5).
+`IS NULL` on a VFP nullable column **refuses** ("cannot read its stored NULL yet") until SQLSEL's tuple reader carries StoredNull.
+
+What changed (shared expression AST first, then SQLSEL):
+
+- `include/cli/expr/ast.hpp`: `SqlNull` (a `runtime_error`) is how NULL travels through evaluation; `LitNull`, `IsNullTest`,
+  `CaseExpr` (searched and simple form); `RecordView::field_null_unreadable` hook for the VFP refusal.
+- `src/cli/expr/parser.cpp`: `NULL`/`.NULL.`, `CASE ... WHEN ... THEN ... [ELSE ...] END`, postfix `IS [NOT] NULL` (binding 40).
+  Corrective errors: "CASE needs at least one WHEN", "CASE ... WHEN needs THEN", "CASE needs END", "IS must be followed by NULL or NOT NULL".
+- `src/cli/expr/eval.cpp`: COALESCE (any arity), NVL/IFNULL (exactly two); CASE typing; simple CASE never matches a NULL subject;
+  a searched WHEN that is UNKNOWN is not taken; NULL propagates through every other operator.
+- `src/cli/tuple_types.hpp`, `expr_tuple_glue.hpp`, `tuple_builder.cpp`: `TupleCellKind::Null` (renders blank), `TupleColumn::nullable`;
+  `ProducedAbsentCellAccess` is now a `SqlNull`, so COALESCE and IS NULL see outer-join absence.
+- `src/cli/sqlsel_statement.cpp`: predicate leaves map NULL to UNKNOWN; projections record Null cells; an empty aggregate is a Null cell;
+  `SUM/AVG/MIN/MAX(expression)` materialize the argument per row into a hidden `__AGGX_n` column (NULL rows skipped);
+  a select item over aggregates and grouped columns (`COALESCE(SUM(x),0)`, `ROUND(SUM(a*b),2)`, `CASE WHEN SUM(q) >= 10 ...`) is
+  evaluated per group over the group key plus hidden `__AGG_k` cells. `COUNTRY`/`SUMMARY` stay column names (word boundary).
+  `SUM(a,b)` refuses: "aggregate argument 'a,b' must be one column or expression".
+
+Regression evidence (not yet run on MSVC; g++ syntax-clean, standalone evaluator test 22/22):
+
+- **New spec `SQLSEL_NULL_CASE`** (`sqlsel_null_case_regression.dts`, explicit-run, SQL_QUERY group): 12 SQLsel/SQLite pairs over a SANDBOX
+  fixture, plus 3 refusals (VFP IS NULL, CASE without THEN, two-argument SUM). Registry now 86 specs.
+- **`SQLSEL_AGGREGATES`**: its `SUM(SALARY+1)` refusal now succeeds by design, so that arm is `SUM(SALARY,SCORE)` with the new wording.
+- **`SQLSEL_CASCADE` v1.3, 16 pairs**: Q15 = full `v_Three_Way_Match` (5 tables, 3 LEFT JOINs, ROUND/COALESCE/CASE over `SUM(qty*price)`),
+  Q16 = full `v_Trial_Balance` (COALESCE over sums, Net, 3 accounts with no lines). Both oracles SELECT the shipped SQLite views directly.
+  SQLSEL adds `P.TOTAL_AMOUNT` to Q15's GROUP BY (standard SQL; SQLite tolerates the bare dependent column). Rendering rule N9: a ROUND result
+  prints in shortest form (2600, 2586.4, 0), so the oracle wraps it in `printf('%.15g',..)`.
+  Expected Q15: 6 rows, PO-260003 the only MATCHED. Expected Q16: 12 rows, Cash net -6303.500000.
+
+Next evidence: rebuild, then `REGRESSION RUN SQLSEL_NULL_CASE`, `SQLSEL_CASCADE` (expect 16/16), `SQLSEL_AGGREGATES`, then the curated suite,
+since the evaluator is shared.

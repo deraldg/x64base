@@ -37,6 +37,7 @@ private:
   std::unique_ptr<Expr> nud(Token t);
   std::unique_ptr<Expr> led(std::unique_ptr<Expr> left, Token op);
   std::unique_ptr<Expr> expression(int min_bp);
+  std::unique_ptr<Expr> parse_case();   // AIF-169 item 4: after CASE is consumed
   Token expect(TokKind k, const char* msg);
 };
 

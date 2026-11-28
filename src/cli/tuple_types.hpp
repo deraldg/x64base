@@ -48,6 +48,11 @@ struct TupleColumn {
     char        ftype = ' ';
     int         flen  = 0;
     int         fdec  = 0;
+    // AIF-169 item 4: the source field can hold a STORED null (a VFP nullable
+    // field). TupleRows do not carry that bit yet, so IS NULL refuses on such
+    // a column rather than answering "not null". x64 fields are never nullable
+    // today; R5 of DESIGN_X64_NATIVE_NULL_V1 changes that.
+    bool        nullable = false;
 };
 
 struct TupleFragment {
@@ -64,8 +69,21 @@ struct TupleFragment {
 // default for older producers that predate this aligned metadata vector.
 enum class TupleCellKind : std::uint8_t {
     Present,
-    ProducedAbsent
+    ProducedAbsent,
+    // AIF-169 item 4: SQL NULL computed by an expression or an aggregate (CASE
+    // with no ELSE, COALESCE of all NULLs, SUM/AVG/MIN/MAX over no contributing
+    // row). It is NOT a blank -- predicates see UNKNOWN, aggregates skip it,
+    // COALESCE passes over it -- but it RENDERS as a blank, which is exactly
+    // what an empty aggregate printed before it was typed NULL, so no output
+    // changed. A display token for NULL (`.NULL.`?) is one switch below and is
+    // left for the x64 NULL rulings (R5).
+    Null
 };
+
+// Every non-Present kind is SQL NULL for evaluation purposes.
+inline constexpr bool is_null_cell(TupleCellKind kind) {
+    return kind != TupleCellKind::Present;
+}
 
 inline constexpr std::string_view kProducedAbsentMarker = "<UNMATCHED>";
 
@@ -78,6 +96,8 @@ inline std::string render_tuple_cell(std::string_view value, TupleCellKind kind)
             return std::string(value);
         case TupleCellKind::ProducedAbsent:
             return std::string(kProducedAbsentMarker);
+        case TupleCellKind::Null:
+            return {};
     }
     return {};
 }

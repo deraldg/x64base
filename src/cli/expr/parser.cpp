@@ -9,12 +9,28 @@
 
 #include "cli/expr/parser.hpp"
 #include "cli/expr/eval.hpp"
+#include <cctype>
 #include <stdexcept>
 
 using namespace dottalk::expr;
 
+namespace {
+std::string upper_lexeme(const std::string& s) {
+  std::string U = s;
+  for (char& c : U) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+  return U;
+}
+bool is_word(const Token& t, const char* word) {
+  return t.kind == TokKind::Ident && upper_lexeme(t.lexeme) == word;
+}
+} // namespace
+
 int Parser::lbp(const Token& t) const {
   switch (t.kind) {
+    // AIF-169 item 4: `IS [NOT] NULL` is a postfix test at comparison strength.
+    // Every other identifier still has no infix power, which is what lets CASE
+    // stop each sub-expression at WHEN / THEN / ELSE / END.
+    case TokKind::Ident: return is_word(t, "IS") ? 40 : 0;
     case TokKind::Star:
     case TokKind::Slash: return 60; // highest infix precedence
     case TokKind::Plus:
@@ -48,6 +64,12 @@ std::unique_ptr<Expr> Parser::nud(Token t) {
       for (char& c : U) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
       if (U == ".T." || U == "TRUE") return std::make_unique<LitBool>(true);
       if (U == ".F." || U == "FALSE") return std::make_unique<LitBool>(false);
+      // AIF-169 item 4. NULL / .NULL. and CASE are words, not fields, unless
+      // called like a function. A field literally named NULL or CASE would now
+      // need quoting by alias; none exists in the tree (checked 2026-11-28).
+      if ((U == "NULL" || U == ".NULL.") && m_lex.peek().kind != TokKind::LParen)
+        return std::make_unique<LitNull>();
+      if (U == "CASE" && m_lex.peek().kind != TokKind::LParen) return parse_case();
       if (m_lex.peek().kind != TokKind::LParen) return std::make_unique<FieldRef>(t.lexeme);
       m_lex.consume();
       std::vector<std::unique_ptr<Expr>> args;
@@ -114,6 +136,16 @@ std::unique_ptr<Expr> Parser::led(std::unique_ptr<Expr> left, Token op) {
       auto right = expression(11);
       return std::make_unique<BoolBin>(std::move(left), BoolOp::OR, std::move(right));
     }
+    case TokKind::Ident: {   // only IS reaches here (lbp)
+      bool negated = false;
+      if (m_lex.peek().kind == TokKind::KW_NOT) { m_lex.consume(); negated = true; }
+      const Token n = m_lex.peek();
+      if (!(is_word(n, "NULL") || is_word(n, ".NULL."))) {
+        throw ParseError{"IS must be followed by NULL or NOT NULL"};
+      }
+      m_lex.consume();
+      return std::make_unique<IsNullTest>(std::move(left), negated);
+    }
     default:
       throw ParseError{"Unexpected infix operator"};
   }
@@ -134,6 +166,28 @@ std::unique_ptr<Expr> Parser::expression(int min_bp) {
 }
 
 std::unique_ptr<Expr> Parser::parse_expr() { return expression(0); }
+
+// CASE [subject] WHEN a THEN x [WHEN ...] [ELSE y] END   (AIF-169 item 4)
+std::unique_ptr<Expr> Parser::parse_case() {
+  auto node = std::make_unique<CaseExpr>();
+  if (!is_word(m_lex.peek(), "WHEN")) node->subject = expression(0);
+  if (!is_word(m_lex.peek(), "WHEN")) throw ParseError{"CASE needs at least one WHEN"};
+  while (is_word(m_lex.peek(), "WHEN")) {
+    m_lex.consume();
+    auto condition = expression(0);
+    if (!is_word(m_lex.peek(), "THEN")) throw ParseError{"CASE ... WHEN needs THEN"};
+    m_lex.consume();
+    auto value = expression(0);
+    node->arms.emplace_back(std::move(condition), std::move(value));
+  }
+  if (is_word(m_lex.peek(), "ELSE")) {
+    m_lex.consume();
+    node->otherwise = expression(0);
+  }
+  if (!is_word(m_lex.peek(), "END")) throw ParseError{"CASE needs END"};
+  m_lex.consume();
+  return node;
+}
 
 
 

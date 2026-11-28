@@ -417,6 +417,7 @@ TupleBuildResult build_tuple_from_spec(const std::string& spec_in, const TupleBu
                 col.ftype = fd.type;
                 col.flen  = static_cast<int>(fd.length);
                 col.fdec  = static_cast<int>(fd.decimals);
+                col.nullable = ar->fieldIsNullable(field1);   // AIF-169 item 4
             } catch (...) {}
         }
         row.columns.push_back(col);
@@ -546,6 +547,7 @@ TupleBuildPlan compile_tuple_plan(const std::string& spec_in, const TupleBuildOp
                 col.ftype = fd.type;
                 col.flen  = static_cast<int>(fd.length);
                 col.fdec  = static_cast<int>(fd.decimals);
+                col.nullable = ar->fieldIsNullable(field1);   // AIF-169 item 4
             } catch (...) {}
         }
         plan.prototype.columns.push_back(std::move(col));

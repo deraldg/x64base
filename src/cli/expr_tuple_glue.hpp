@@ -97,10 +97,13 @@ inline std::string trim(std::string s) {
     return s;
 }
 
-class ProducedAbsentCellAccess : public std::runtime_error {
+// A produced-absent cell IS SQL NULL (AIF-169 item 4), so its access exception
+// is a SqlNull: COALESCE and IS NULL see it, and everything else propagates it.
+// Kept as its own type because projection still renders it as <UNMATCHED>.
+class ProducedAbsentCellAccess : public dottalk::expr::SqlNull {
 public:
     explicit ProducedAbsentCellAccess(const std::string& field)
-        : std::runtime_error("field '" + field + "' is produced-absent") {}
+        : dottalk::expr::SqlNull("field '" + field + "' is produced-absent") {}
 };
 
 inline void require_present_cell(const TupleRow& row,
@@ -108,6 +111,9 @@ inline void require_present_cell(const TupleRow& row,
                                  std::string_view name) {
     if (row.cell_kind(pos) == TupleCellKind::ProducedAbsent) {
         throw ProducedAbsentCellAccess(std::string(name));
+    }
+    if (row.cell_kind(pos) == TupleCellKind::Null) {
+        throw dottalk::expr::SqlNull("field '" + std::string(name) + "' is NULL");
     }
 }
 
@@ -193,6 +199,10 @@ inline dottalk::expr::RecordView make_record_view(const TupleRow& row) {
         if (dottalk::expr::iequals(name, "DELETED")) return 'L';
         if (auto pos = idx.find(name)) return row.columns[*pos].ftype;
         return std::nullopt;
+    };
+    rv.field_null_unreadable = [idx, row](std::string_view name) -> bool {
+        if (auto pos = idx.find(name)) return row.columns[*pos].nullable;
+        return false;
     };
 
     return rv;
@@ -291,6 +301,11 @@ private:
                 return dottalk::expr::to_number(value);
             }
             return std::nullopt;
+        };
+
+        view_.field_null_unreadable = [this](std::string_view name) -> bool {
+            if (auto pos = idx_->find(name)) return current_->columns[*pos].nullable;
+            return false;
         };
 
         view_.get_field_type = [this](std::string_view name) -> std::optional<char> {
