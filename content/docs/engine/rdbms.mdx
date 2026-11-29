@@ -161,10 +161,11 @@ Also absent, and each refused rather than silently approximated:
   runtime marker can enumerate a call site. See
   [Primary Keys](/docs/engine/primary-keys).
 
-- **Stored `NULL` through DML.** `SQLSEL INSERT`/`UPDATE` refuse a null rather
-  than coercing a blank. Stored nulls themselves *do* exist — VFP-flavour tables
-  carry a real `_NullFlags` bit, byte-verified against files Visual FoxPro wrote
-  — but the DML path does not write one.
+- **Stored `NULL` in a field not declared `NULL`.** Since AIF-169 P3b
+  (2026-11-29) `SQLSEL INSERT`/`UPDATE` *do* write a stored null — into a VFP
+  `_NullFlags` field or an x64 field declared `NULL`, through the table buffer
+  and its journal, graded against SQLite by the explicit-run `SQLSEL_DML_NULL`
+  spec. Into any other field they refuse the null rather than coercing a blank.
 - **Subqueries over a joined outer scope.**
 - **Memo-field DML.**
 

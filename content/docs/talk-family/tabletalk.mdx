@@ -32,6 +32,15 @@ REPLACE <field> WITH <value>
 CALCWRITE <field> = <expr>
 ```
 
+A buffered `REPLACE <field> WITH NULL`, or a SQLSEL `INSERT`/`UPDATE` that
+stores `NULL` into a field declared `NULL`, is staged like any other edit and
+written only at `COMMIT`. `TABLE BUFFER DUMP` shows a staged NULL as
+`#<n>=.NULL.` (n is the field number), while a staged blank stays `#<n>=""`, so
+the two can be told apart before anything reaches the table. With the
+persistent journal on, the `.tbj` log records a NULL as `<n>:~` and its header
+reads `TBJ3`; a log that never stages a NULL keeps its older header.
+`TABLE BUFFER TESTADD` still stages values only.
+
 These workflows are about table-buffer state, not generic table browsing. Use
 SmartList, SmartBrowse, SimpleBrowse, and the browser pages for visible
 listing/browsing surfaces.
