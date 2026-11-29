@@ -105,8 +105,9 @@ redo-WAL guarantee: **commit is atomic w.r.t. a crash** — all-or-nothing.
   (`wal_phaseA_proof.dts`): COMMIT applied (`Alpha2`), ROLLBACK discarded
   (`Beta`), **history mode kept 3 retained edits for recno 1 (seq 1/2/3) and
   COMMIT landed `Edit3`**, `.tbj` created-then-removed cleanly, no crash under the
-  fsync path. Also removed the stale duplicate `src/cli/table_state.hpp` /
-  `src/cli/table_write.hpp` (the build uses the `include/cli/` copies).
+  fsync path. Also removed the stale duplicates of `table_state.hpp` and
+  `table_write.hpp` that sat under src/cli (the build uses
+  `include/cli/table_state.hpp` and `include/cli/table_write.hpp`).
   Deferred to Phase B: the DBF-sidecar log path (needs the open-time filename)
   and the DBF `fsync`.
 - **Phase B — recovery-on-open. DONE + proven (verify sha `16B938E4…`).**

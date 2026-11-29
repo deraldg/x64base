@@ -315,7 +315,10 @@ struct RecoverStats {
 bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out = nullptr);
 
 // Write one staged field into the CURRENT record of `area` (AIF-169 P3b). The
-// one rule COMMIT and WAL replay share: a value clears the field's null bit
+// rule WAL replay uses (COMMIT writes the same rule out inline in
+// cmd_commit.cpp, so the field-write gate still sees COMMIT's own set(); this
+// file is exempt from that gate because replay must not be gated): a value
+// clears the field's null bit
 // when the field is nullable (DbArea::set() never touches it, so a value
 // committed over a NULL cell used to read back as NULL), and make_null sets
 // it. Returns false -- writing nothing -- for NULL on a field that is not

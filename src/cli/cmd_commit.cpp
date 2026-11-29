@@ -444,12 +444,27 @@ static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
         for (const auto& kv : agg.field_values) {
             const int f1 = kv.first;
             const std::string& v = kv.second;
-            // AIF-169 P3b: through the shared rule, not a bare A.set(). set()
-            // never touches the null bit, so a value committed over a NULL
-            // cell read back as NULL; a staged NULL sets the bit.
+            // AIF-169 P3b: set() never touches the null bit, so a value
+            // committed over a NULL cell read back as NULL. A value clears the
+            // bit first; a staged NULL sets it. The rule is the one replay
+            // uses (dottalk::table::apply_staged_field), written out here on
+            // purpose: COMMIT is a tracked direct writer in
+            // tools/staging/field_write_callers_baseline.txt, and moving its
+            // set() into table_state.cpp -- exempt because REPLAY must not be
+            // gated -- would hide this writer from that gate, not route it.
             const auto n = agg.field_null.find(f1);
             const bool make_null = n != agg.field_null.end() && n->second;
-            if (!dottalk::table::apply_staged_field(A, f1, v, make_null)) {
+            bool nullable = false;
+            try { nullable = A.fieldIsNullable(f1); } catch (...) { nullable = false; }
+            if (make_null) {
+                if (!nullable || !A.setFieldNull(f1, true)) {
+                    ok = false;
+                    break;
+                }
+                continue;
+            }
+            if (nullable) A.setFieldNull(f1, false);
+            if (!A.set(f1, v)) {
                 ok = false;
                 break;
             }

@@ -219,7 +219,7 @@ bool replaceFieldNull(DbArea& area, int field1, bool make_null, std::string* err
     // "lift the refusal"). Until P3b the buffer held one string per field and
     // could not say NULL, so this refused. It stages a NULL now (or, for
     // make_null == false, a not-null blank), journals it (`<field>:~`, TBJ3),
-    // and COMMIT sets or clears the bit through apply_staged_field. Native
+    // and COMMIT sets or clears the bit (the apply_staged_field rule). Native
     // FOR predicates read the PHYSICAL record under TABLE BUFFER, for NULL
     // exactly as for values; LIST/SmartList show the pending NULL.
     if (area0 >= 0 && dottalk::table::is_enabled(area0)) {
