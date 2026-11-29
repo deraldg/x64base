@@ -234,6 +234,8 @@ struct Agg {
     std::uint64_t flags = 0;
     // last-write-wins per field1
     std::unordered_map<int, std::string> field_values;
+    // AIF-169 P3b: the fields whose winning write was a NULL.
+    std::unordered_map<int, bool> field_null;
 };
 
 // Aggregate all ChangeEntry rows for the same recno into one view.
@@ -256,12 +258,14 @@ static Agg aggregate_for_recno(const dottalk::table::TableBuffer& tb, std::uint6
 
             if (!tb.history_enabled) {
                 a.field_values[f1] = v;
+                a.field_null[f1] = e.is_null(f1);
             } else {
                 const int pr = e.priority;
                 auto bp = best_prio.find(f1);
                 if (bp == best_prio.end() || pr >= bp->second) {
                     best_prio[f1] = pr;
                     a.field_values[f1] = v;
+                    a.field_null[f1] = e.is_null(f1);
                 }
             }
         }
@@ -440,7 +444,12 @@ static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
         for (const auto& kv : agg.field_values) {
             const int f1 = kv.first;
             const std::string& v = kv.second;
-            if (!A.set(f1, v)) {
+            // AIF-169 P3b: through the shared rule, not a bare A.set(). set()
+            // never touches the null bit, so a value committed over a NULL
+            // cell read back as NULL; a staged NULL sets the bit.
+            const auto n = agg.field_null.find(f1);
+            const bool make_null = n != agg.field_null.end() && n->second;
+            if (!dottalk::table::apply_staged_field(A, f1, v, make_null)) {
                 ok = false;
                 break;
             }

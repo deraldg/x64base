@@ -195,6 +195,25 @@ The gold standard (P1-P4) is reachable at gold prices. P5 is the only item that 
   - Graded by `REGRESSION RUN SQLSEL_STORED_NULL` (24 SQLite pairs). `SQLSEL_NULL_CASE`,
     `SQLSEL_AGGREGATES` and `SQLSEL_CASCADE` were updated for the `.NULL.` display.
   - Known wording gap: the R28 aggregate report still counts a NULL cell under "blank".
-- **Next: P3b.** SQLSEL INSERT and UPDATE will write NULL through TableBuffer plus a new WAL record, and
-  R2 will make an omitted nullable column NULL on INSERT. After that come P2 (conversions) and then P4
-  (index keys).
+- **P3b (SQLSEL writes NULL): built 2026-11-29** (owner "approved", with the TableTalk check).
+  - `ChangeEntry` gains `null_fields` beside `new_values`. A staged NULL keeps a `""` value, so older
+    consumers see the field changed and at worst a blank.
+  - The WAL writes a NULL as `<field>:~` inside `I`/`U` records. A log carrying one is promoted in place to
+    TBJ3; logs without one stay TBJ1. A P record never demotes.
+  - COMMIT and replay write fields through `apply_staged_field`: a value clears the null bit, a NULL sets
+    it.
+  - **Two pre-existing defects were found and measured on the VM against the old `table_state.cpp`,
+    14 of 16 new ctest markers red:**
+    - a value committed or replayed over a NULL cell read back as NULL, because `DbArea::set()` never
+      clears the bit;
+    - a multi-column SQLSEL INSERT replayed as one row per column, and a `U` for an inserted key landed on
+      the live record with that number.
+  - SQLSEL INSERT/UPDATE store literal or computed NULL in a field declared NULL and refuse elsewhere,
+    naming the field. R2 makes an omitted nullable column NULL.
+  - `TABLE BUFFER DUMP` shows a staged NULL as `#f=.NULL.` and a staged blank as `#f=""`.
+  - Graded by `REGRESSION RUN SQLSEL_DML_NULL` and ctest `dottalkpp_journal_version_gate_test` (arms
+    N0-N6, 80 markers).
+- **P3b step 2 (native buffered NULL): owner card 2026-11-29, "lift the refusal".** It needs the
+  native overlay readers (SmartList, the table-object overlay) to see a staged NULL too.
+- **After P3:** P2 (conversions), then P4 (index keys; until then a NULL in an indexed field is keyed as
+  blank).

@@ -461,7 +461,11 @@ static void table_buffer_dump(int area0) {
         if (!entry.new_values.empty()) {
             std::cout << " values:";
             for (const auto& [f, v] : entry.new_values) {
-                std::cout << " #" << f << "=\"" << v << "\"";
+                // AIF-169 P3b: a staged NULL prints .NULL. (as LIST shows it),
+                // never "" -- a quoted empty string is a staged BLANK, and the
+                // two must stay distinguishable to anyone reading the buffer.
+                if (entry.is_null(f)) std::cout << " #" << f << "=.NULL.";
+                else                  std::cout << " #" << f << "=\"" << v << "\"";
             }
         }
         std::cout << "\n";

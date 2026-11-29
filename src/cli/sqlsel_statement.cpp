@@ -38,6 +38,7 @@
 #include <iostream>
 #include <memory>
 #include <optional>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -4496,15 +4497,33 @@ std::string trim_generated_numeric(std::string value) {
     return value.empty() ? "0" : value;
 }
 
+// AIF-169 P3b: NULL into a field. A field declared NULL at CREATE (x64 native
+// bitmap or VFP _NullFlags) stores it; any other field refuses, naming itself.
+bool store_null_into(xbase::DbArea& area, int field1, bool& is_null,
+                     std::string& value, std::string& error) {
+    bool nullable = false;
+    try { nullable = area.fieldIsNullable(field1); } catch (...) { nullable = false; }
+    if (!nullable) {
+        error = area.fields()[static_cast<std::size_t>(field1 - 1)].name +
+                ": NULL cannot be stored in a field not declared NULL";
+        return false;
+    }
+    is_null = true;
+    value.clear();
+    return true;
+}
+
 bool evaluate_store_expression(const std::string& expression,
                                const dottalk::TupleRow& row,
                                xbase::DbArea& area,
                                int field1,
                                std::string& value,
+                               bool& is_null,
                                std::string& error) {
+    is_null = false;
     if (up(trim(expression)) == "NULL") {
-        error = "NULL is not a stored x64base value; use an explicit typed blank";
-        return false;
+        // Before P3b this refused for every field: the buffer could not say NULL.
+        return store_null_into(area, field1, is_null, value, error);
     }
     if (field_is_memo(area, field1)) {
         error = "memo-field DML is refused until the memo store joins the DBF WAL atomicity boundary";
@@ -4517,6 +4536,11 @@ bool evaluate_store_expression(const std::string& expression,
     }
     try {
         value = compiled.program->evalString(dottalk::exprglue::make_record_view(row));
+    } catch (const dottalk::expr::SqlNull&) {
+        // A computed NULL (CASE with no match, a NULL column, COALESCE of all
+        // NULLs, an outer-join absence) stores NULL, as SQL does (R5). A NULL
+        // satisfies every value constraint, so none is consulted.
+        return store_null_into(area, field1, is_null, value, error);
     } catch (const std::exception& ex) {
         error = "value expression '" + expression + "' failed: " + ex.what();
         return false;
@@ -4548,6 +4572,7 @@ struct PendingDmlRow {
     std::uint64_t recno = 0;
     std::uint64_t flags = 0;
     std::vector<std::pair<int, std::string>> fields;
+    std::set<int> nulls;   // AIF-169 P3b: fields staged as SQL NULL
 };
 
 bool stage_dml_rows(xbase::DbArea& area,
@@ -4598,14 +4623,16 @@ bool stage_dml_rows(xbase::DbArea& area,
             std::uint64_t bits[dottalk::table::kWords]{};
             const int index0 = field1 - 1;
             bits[index0 / 64] |= (std::uint64_t{1} << (index0 % 64));
+            const bool make_null = row.nulls.count(field1) != 0;
             const int priority = buffer.add_change(
-                row.recno, row.flags, bits, field1, value);
+                row.recno, row.flags, bits, field1, value, make_null);
             if (priority == 0) { error = "table buffer refused a change"; return false; }
             dottalk::table::ChangeEntry journal;
             journal.recno = row.recno;
             journal.dirty_flags = row.flags;
             journal.priority = priority;
-            journal.new_values[field1] = value;
+            journal.new_values[field1] = make_null ? std::string{} : value;
+            if (make_null) journal.null_fields.insert(field1);
             if (!dottalk::table::journal_note_change(area0, journal)) {
                 error = "write-ahead journal refused a change";
                 return false;
@@ -4641,11 +4668,12 @@ bool materialize_dml_source(const TableRef& table,
             for (const auto& [field1, value] : change.new_values) {
                 if (field1 > 0 && static_cast<std::size_t>(field1) <= row.values.size()) {
                     row.values[static_cast<std::size_t>(field1 - 1)] = value;
-                    // A buffered value replaces a stored NULL (the buffer holds
-                    // values only) -- AIF-169 P3a.
+                    // A buffered write decides the cell's kind: a value replaces
+                    // a stored NULL (P3a), a staged NULL makes it NULL (P3b).
                     if (static_cast<std::size_t>(field1) <= row.cell_kinds.size()) {
                         row.cell_kinds[static_cast<std::size_t>(field1 - 1)] =
-                            dottalk::TupleCellKind::Present;
+                            change.is_null(field1) ? dottalk::TupleCellKind::Null
+                                                   : dottalk::TupleCellKind::Present;
                     }
                 }
             }
@@ -4664,6 +4692,10 @@ bool materialize_dml_source(const TableRef& table,
         for (const auto& [field1, value] : change.new_values) {
             if (field1 > 0 && static_cast<std::size_t>(field1) <= row.values.size()) {
                 row.values[static_cast<std::size_t>(field1 - 1)] = value;
+                if (change.is_null(field1)) {
+                    row.cell_kinds[static_cast<std::size_t>(field1 - 1)] =
+                        dottalk::TupleCellKind::Null;
+                }
             }
         }
         visible.push_back(std::move(row));
@@ -4791,11 +4823,25 @@ bool execute_insert_statement(const std::string& statement) {
         change.flags = dottalk::table::CHANGE_INSERT;
         for (std::size_t i = 0; i < fields.size(); ++i) {
             std::string value;
+            bool is_null = false;
             if (!evaluate_store_expression(
-                    expressions[i], empty_row, *table.area, fields[i], value, error)) break;
+                    expressions[i], empty_row, *table.area, fields[i], value, is_null,
+                    error)) break;
+            if (is_null) change.nulls.insert(fields[i]);
             change.fields.push_back({fields[i], std::move(value)});
         }
         if (!error.empty()) break;
+        // R2 (owner 2026-11-28): a NULLABLE column the INSERT does not name is
+        // NULL, as in SQL. A column not declared NULL stays blank, as before,
+        // and native APPEND BLANK is untouched.
+        for (int field1 = 1; field1 <= table.area->fieldCount(); ++field1) {
+            if (std::find(fields.begin(), fields.end(), field1) != fields.end()) continue;
+            bool nullable = false;
+            try { nullable = table.area->fieldIsNullable(field1); } catch (...) {}
+            if (!nullable) continue;
+            change.nulls.insert(field1);
+            change.fields.push_back({field1, std::string{}});
+        }
         changes.push_back(std::move(change));
     }
     if (!error.empty()) {
@@ -4913,8 +4959,11 @@ bool execute_update_statement(const std::string& statement) {
         change.flags = dottalk::table::CHANGE_UPDATE;
         for (const auto& plan : plans) {
             std::string value;
+            bool is_null = false;
             if (!evaluate_store_expression(
-                    plan.expression, row, *table.area, plan.field1, value, error)) break;
+                    plan.expression, row, *table.area, plan.field1, value, is_null,
+                    error)) break;
+            if (is_null) change.nulls.insert(plan.field1);
             change.fields.push_back({plan.field1, std::move(value)});
         }
         if (!error.empty()) break;

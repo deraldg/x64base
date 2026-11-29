@@ -423,7 +423,20 @@ bool is_engine_state_file(const std::string& file_path) {
 // paid by exactly the logs that earn it.
 constexpr int kJournalVersionWritten = 1;   // default: what a plain commit writes
 constexpr int kJournalVersionGrouped = 2;   // promoted to, per log, by a P record
-constexpr int kJournalVersionMaxRead = 2;
+// 2026-11-29, AIF-169 P3b: TBJ3 adds ONE TOKEN, not a record. Inside an I or U
+// record a field may read `<field>:~` -- staged as SQL NULL -- where TBJ1/2
+// only ever had `<field>:<hex>`. `~` is not a hex digit, so it cannot be
+// mistaken for a value. A log is promoted to 3 in place by the first NULL it
+// journals, exactly as a P record promotes to 2, so logs with no NULL stay
+// TBJ1 and every older build keeps replaying them. An older build refuses a
+// TBJ3 log by its header and KEEPS it -- it never sees the token at all, which
+// matters: TBJ2 readers decode pairs with wal_hex_decode and would skip a `~`
+// pair silently, replaying the row with the NULL missing.
+constexpr int kJournalVersionNull    = 3;   // promoted to, per log, by a NULL token
+constexpr int kJournalVersionMaxRead = 3;
+
+// The NULL token. Kept as one definition: writer and reader must agree.
+constexpr char kWalNullToken = '~';
 
 // "TBJ<digits>", followed by a space or end of line. Returns 0 when the line is
 // not a header this family wrote -- deliberately strict, because the whole
@@ -473,6 +486,8 @@ static std::string journal_record_tag(const std::string& line) {
 //   TBJ1   I  insert redo     U  update redo     D  delete redo
 //          C  commit marker   R  rollback marker
 //   TBJ2   + P  prepare marker
+//   TBJ3   no new record; I/U may carry the `<field>:~` NULL token (checked
+//          by journal_line_has_null_token, below)
 //
 // THE SET IS VERSION-SCOPED, not global. A TBJ1 log carrying a P record is
 // malformed -- the header says a format in which that record does not exist --
@@ -488,6 +503,39 @@ static bool journal_record_is_known(const std::string& tag, int version) {
     if (tag == "I" || tag == "U" || tag == "D" || tag == "C" || tag == "R") return true;
     if (version >= 2 && tag == "P") return true;
     return false;
+}
+
+// True when an I/U line carries a `<field>:~` pair. A NULL token in a log whose
+// header says TBJ1 or TBJ2 is the same shape as a P record in TBJ1: the header
+// says a format in which the token does not exist, so the log is refused.
+static bool journal_line_has_null_token(const std::string& line) {
+    std::istringstream is(line);
+    std::string token;
+    is >> token;                                   // the tag
+    while (is >> token) {
+        const auto colon = token.find(':');
+        if (colon != std::string::npos && colon + 2 == token.size() &&
+            token[colon + 1] == kWalNullToken) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Promote the header on disk to at least `wanted`, in place. Never demotes.
+// "TBJ" is three bytes and the version that follows is one digit, so offset 3
+// is the digit exactly; the static_asserts at the call sites' constants hold
+// that. The caller's next fsync makes the promotion durable together with the
+// record that required it.
+static bool journal_promote_header(BufferJournalInfo& j, int wanted) {
+    static_assert(kJournalVersionNull >= 1 && kJournalVersionNull <= 9,
+                  "in-place header promotion assumes a single-digit version");
+    if (j.header_version >= wanted) return true;
+    if (std::fseek(j.fp, 3, SEEK_SET) != 0) return false;
+    if (std::fputc('0' + wanted, j.fp) == EOF) return false;
+    if (std::fseek(j.fp, 0, SEEK_END) != 0) return false;
+    j.header_version = wanted;
+    return true;
 }
 
 // ONE SPELLING OF THE REFUSAL. Every branch that declines to replay says the
@@ -543,6 +591,7 @@ bool journal_note_buffer_on(int area0, const std::string& table_name) {
         return false;
     }
     j.change_count = 0;
+    j.header_version = kJournalVersionWritten;
     // A FRESH LOG IS A FRESH TRANSACTION. Both bits belong to the log this
     // call just truncated, not to the area, so leaving either set would carry a
     // previous group's claim onto a journal that no longer contains its P
@@ -584,13 +633,22 @@ bool journal_note_change(int area0, const ChangeEntry& entry) {
         line = std::string(1, tag) + " " + std::to_string(entry.recno)
              + " " + std::to_string(entry.priority)
              + " " + std::string(1, mode);
+        bool carries_null = false;
         for (const auto& kv : entry.new_values) {
             line += ' ';
             line += std::to_string(kv.first);
             line += ':';
-            wal_append_hex(line, kv.second);
+            if (entry.is_null(kv.first)) {
+                line += kWalNullToken;             // AIF-169 P3b: staged NULL
+                carries_null = true;
+            } else {
+                wal_append_hex(line, kv.second);
+            }
         }
         line += '\n';
+        // The header must say TBJ3 before the first token reaches the file, so
+        // no fsync can ever make a NULL token durable under a TBJ1/2 header.
+        if (carries_null && !journal_promote_header(j, kJournalVersionNull)) return false;
     }
     if (std::fwrite(line.data(), 1, line.size(), j.fp) != line.size()) return false;
     ++j.change_count;
@@ -690,9 +748,10 @@ bool journal_begin_prepare(int area0, const std::string& group_key, int members)
                   "in-place header promotion assumes a single-digit version");
     static_assert(kJournalVersionGrouped >= 1 && kJournalVersionGrouped <= 9,
                   "in-place header promotion assumes a single-digit version");
-    if (std::fseek(j.fp, 3, SEEK_SET) != 0) return false;
-    if (std::fputc('0' + kJournalVersionGrouped, j.fp) == EOF) return false;
-    if (std::fseek(j.fp, 0, SEEK_END) != 0) return false;
+    // NEVER A DEMOTION (AIF-169 P3b). A log already promoted to TBJ3 by a
+    // NULL token stays TBJ3; writing a bare '2' here would declare a format in
+    // which its own NULL tokens do not exist.
+    if (!journal_promote_header(j, kJournalVersionGrouped)) return false;
 
     const std::string marker =
         "P " + group_key + " " + std::to_string(members) + "\n";
@@ -929,6 +988,14 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
                 unknown_tag   = tag;
                 break;
             }
+            if (version < kJournalVersionNull && (tag == "I" || tag == "U") &&
+                journal_line_has_null_token(lines[i])) {
+                journal_refuse(path,
+                    "  it is TBJ" + std::to_string(version) + " but carries a NULL token"
+                    " (<field>:~),\n"
+                    "  which exists only from TBJ3. The header and the body disagree.\n");
+                return false;
+            }
         }
         if (unknown_found) {
             journal_refuse(path,
@@ -1008,6 +1075,16 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
 
     // Replay I/U/D redo records in append order. Append order == priority order, so
     // the last write per field wins == highest priority (matches COMMIT's fold).
+    //
+    // ONE INSERT KEY, ONE ROW (AIF-169 P3b, 2026-11-29). A transaction journals
+    // one redo line per buffered WRITE, not per row: SQLSEL INSERT stages each
+    // column separately, so a three-column INSERT is three `I` lines carrying
+    // the same buffer key. Appending once per `I` line recovered it as three
+    // rows. Found by reading, while adding the NULL token to these lines. The
+    // first `I` for a key appends; every later record for that key -- `I`, `U`
+    // or `D` -- addresses the row it appended, because the key is not an
+    // address (OI-043) and the row it names exists only here.
+    std::map<std::uint64_t, std::uint64_t> inserted_row;   // buffer key -> recno
     for (const auto& ln : lines) {
         if (ln.empty()) continue;
         const std::string rec_tag = journal_record_tag(ln);
@@ -1017,6 +1094,8 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
             std::uint64_t recno = 0;
             is >> tag >> recno >> prio >> mode;  // "I|U" <recno> <priority> <H|S>
             if (recno == 0) { ++stats.skipped; continue; }
+            const auto mapped = inserted_row.find(recno);
+            const bool first_insert = (tag == "I" && mapped == inserted_row.end());
             // AN INSERT ALWAYS APPENDS (owner ruling 2026-09-19, OI-043 option
             // A). The number in the log is the BUFFER KEY the transaction used
             // to order its changes, not an address. What stood here was
@@ -1027,7 +1106,7 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
             // key overwrote a live record, and a stale-and-out-of-range one was
             // dropped by the bare `continue` below while the log was deleted
             // anyway.
-            if (tag == "I") {
+            if (first_insert) {
                 // OI-043: recovery grows a table other engines may hold.
                 //
                 // ONE FENCE PER APPEND, NOT ONE FENCE PER REPLAY -- and that is
@@ -1057,6 +1136,9 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
                 // proposes one again, the burden is to name a reader that
                 // requires a journal's rows to be adjacent -- there is none.
                 if (!cli::fence::append_fenced(area) || !area.readCurrent()) { ++stats.skipped; continue; }
+                inserted_row[recno] = area.recno64();
+            } else if (mapped != inserted_row.end()) {
+                if (!area.gotoRec64(mapped->second) || !area.readCurrent()) { ++stats.skipped; continue; }
             } else {
                 if (recno > area.recCount64()) { ++stats.skipped; continue; }
                 if (!area.gotoRec64(recno) || !area.readCurrent()) { ++stats.skipped; continue; }
@@ -1069,9 +1151,15 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
                 if (colon == std::string::npos) continue;
                 int field = 0;
                 std::istringstream(pair.substr(0, colon)) >> field;
+                const std::string payload = pair.substr(colon + 1);
+                if (field <= 0) continue;
+                if (payload.size() == 1 && payload[0] == kWalNullToken) {
+                    if (apply_staged_field(area, field, std::string{}, true)) wrote = true;
+                    continue;
+                }
                 std::string val;
-                if (field > 0 && wal_hex_decode(pair.substr(colon + 1), val)) {
-                    if (area.set(field, val)) wrote = true;
+                if (wal_hex_decode(payload, val)) {
+                    if (apply_staged_field(area, field, val, false)) wrote = true;
                 }
             }
             if (wrote) {
@@ -1087,6 +1175,8 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
             std::string tag;
             std::uint64_t recno = 0;
             is >> tag >> recno;                  // "D" <recno>
+            const auto mapped = inserted_row.find(recno);
+            if (mapped != inserted_row.end()) recno = mapped->second;
             if (recno == 0 || recno > area.recCount64()) { ++stats.skipped; continue; }
             if (area.gotoRec64(recno) && area.readCurrent() && area.deleteCurrent()) ++stats.applied;
             else ++stats.skipped;
@@ -1209,9 +1299,31 @@ std::uint64_t next_insert_key(int area0, std::uint64_t rec_count) {
 // TableBuffer Implementation
 // ─────────────────────────────────────────────────────────────────────────────
 
+// Stage one field into an entry: the value, or (make_null) "" plus membership
+// of null_fields. A value write for the field ends any NULL staged before it.
+static void stage_field(ChangeEntry& entry, int field1, const std::string& value,
+                        bool make_null) {
+    entry.new_values[field1] = make_null ? std::string{} : value;
+    if (make_null) entry.null_fields.insert(field1);
+    else           entry.null_fields.erase(field1);
+}
+
+bool apply_staged_field(xbase::DbArea& area, int field1,
+                        const std::string& value, bool make_null) {
+    bool nullable = false;
+    try { nullable = area.fieldIsNullable(field1); } catch (...) { nullable = false; }
+    if (make_null) {
+        if (!nullable) return false;
+        return area.setFieldNull(field1, true);
+    }
+    if (nullable) area.setFieldNull(field1, false);
+    return area.set(field1, value);
+}
+
 int TableBuffer::add_change(std::uint64_t recno, std::uint64_t flags,
                             const std::uint64_t* source_field_bits,
-                            int field1, const std::string& new_value) {
+                            int field1, const std::string& new_value,
+                            bool make_null) {
     // In snapshot mode, a second field for an already-buffered record merges
     // into that record and consumes no capacity. Test capacity only when this
     // call would create a new entry; otherwise the final record at the limit
@@ -1246,7 +1358,7 @@ int TableBuffer::add_change(std::uint64_t recno, std::uint64_t flags,
             }
 
             if (field1 > 0) {
-                entry.new_values[field1] = new_value;
+                stage_field(entry, field1, new_value, make_null);
             }
 
             changes.emplace(recno, std::move(entry));
@@ -1268,7 +1380,7 @@ int TableBuffer::add_change(std::uint64_t recno, std::uint64_t flags,
         }
 
         if (field1 > 0) {
-            newest->second.new_values[field1] = new_value;
+            stage_field(newest->second, field1, new_value, make_null);
         }
 
         for (auto it = range.first; it != range.second; ) {
@@ -1279,7 +1391,7 @@ int TableBuffer::add_change(std::uint64_t recno, std::uint64_t flags,
                 newest->second.field_bits[i] |= it->second.field_bits[i];
             }
             for (const auto& kv : it->second.new_values) {
-                newest->second.new_values[kv.first] = kv.second;
+                stage_field(newest->second, kv.first, kv.second, it->second.is_null(kv.first));
             }
 
             it = changes.erase(it);
@@ -1300,7 +1412,7 @@ int TableBuffer::add_change(std::uint64_t recno, std::uint64_t flags,
     }
 
     if (field1 > 0) {
-        entry.new_values[field1] = new_value;
+        stage_field(entry, field1, new_value, make_null);
     }
 
     const int assigned = entry.priority;   // capture before the move

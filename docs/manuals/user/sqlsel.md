@@ -202,7 +202,8 @@ refuses rather than rewriting the query.
 
 ### Outer absence and three-valued logic
 
-x64base DBFs do not store SQL NULL. Nevertheless, an outer join needs to carry
+Stored SQL NULL exists only in fields declared `NULL` at `CREATE` (section 10).
+An outer join also needs to carry
 the fact that no row was produced on one side. SQLsel represents that fact as
 a typed `ProducedAbsent` cell and renders it as:
 
@@ -407,12 +408,16 @@ for retry or rollback. A caller-owned table lock remains owned by the caller.
 
 ## 10. Blanks, NULL, and memo fields
 
-SQLsel does not add a stored NULL representation to x64base. DBF blanks remain
-typed xBase values. This rule is why aggregate blank handling and outer-join
-absence are explicit rather than implicit conversions.
+A field declared `NULL` at `CREATE` (x64 tables since AIF-169 P1, VFP-flavor
+tables via `_NullFlags`) stores SQL NULL. Every other field stores typed blanks
+only, and a blank is a value, never NULL. This rule is why aggregate blank
+handling and outer-join absence are explicit rather than implicit conversions.
 
-In DML, the literal `NULL` refuses with guidance to write an explicit typed
-blank instead. Memo-field DML also refuses for now. A memo write can allocate a
+In DML (AIF-169 P3b, 2026-11-29), `NULL` -- written literally, or computed, as by
+a CASE with no match -- stores NULL in a field declared `NULL`, and refuses in any
+other field, naming it. An INSERT that does not name a nullable column stores
+NULL there; a column not declared `NULL` that an INSERT does not name stays
+blank. Memo-field DML also refuses for now. A memo write can allocate a
 separate object, and that store has not joined the DBF WAL atomicity boundary;
 claiming one transaction across both would be false.
 
@@ -422,7 +427,8 @@ These are deliberate boundaries, not parser omissions:
 |---|---|
 | ordinary DBF blank | stored typed blank value |
 | outer-join missing side | transient ProducedAbsent / UNKNOWN |
-| INSERT or UPDATE with NULL | refused |
+| INSERT or UPDATE with NULL, field declared NULL | stores NULL |
+| INSERT or UPDATE with NULL, any other field | refused, naming the field |
 | INSERT or UPDATE of memo text | refused in SQLsel DML |
 | native REPLACE of memo text | continues through native memo machinery |
 
@@ -439,7 +445,8 @@ Common corrective results include:
   is now supported -- the group commit decides all targets as one (section 9);
 - INSERT or UPDATE writing a declared PRIMARY key: keys are minted at append
   and never written -- omit the key column and let the engine mint it;
-- DML NULL or memo field: use a supported typed value/native memo workflow;
+- DML NULL into a field not declared NULL, or a memo field: use a typed value,
+  declare the field `NULL`, or use the native memo workflow;
 - UPDATE or DELETE without WHERE: supply an explicit predicate;
 - table-buffer capacity exceeded: reduce the transaction batch;
 - lock contention: let the competing owner finish, then retry.
@@ -496,7 +503,7 @@ it was slow -- in the [Performance chapter](performance.md).
 | parallel read-only scans (SET PARALLEL) | implemented, OFF by default, differential-proven (2026-09-22) |
 | duplicate table names in simultaneous workspaces | current-workspace scoped |
 | workspace-qualified table syntax | not implemented |
-| stored SQL NULL | not present |
+| stored SQL NULL | in fields declared NULL; read and written by SQLsel (AIF-169 P3a/P3b, 2026-11-29) |
 | memo-field SQLsel DML | refused pending an atomic store boundary |
 | cross-table write atomicity | claimed at the group-commit decision row, explicit transactions only (2026-09-11; "not claimed" before that date) |
 | cost-based optimizer or EXPLAIN | not implemented |

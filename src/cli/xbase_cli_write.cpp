@@ -215,16 +215,49 @@ bool replaceFieldNull(DbArea& area, int field1, bool make_null, std::string* err
 
     const int area0 = resolve_current_index(area);
 
-    // See the header: the buffer stages one string per field and cannot say
-    // NULL, so buffering one would commit a blank that reads back as not-null.
+    // TABLE ON -- stage into the buffer (AIF-169 P3b, owner card 2026-11-29
+    // "lift the refusal"). Until P3b the buffer held one string per field and
+    // could not say NULL, so this refused. It stages a NULL now (or, for
+    // make_null == false, a not-null blank), journals it (`<field>:~`, TBJ3),
+    // and COMMIT sets or clears the bit through apply_staged_field. Native
+    // FOR predicates read the PHYSICAL record under TABLE BUFFER, for NULL
+    // exactly as for values; LIST/SmartList show the pending NULL.
     if (area0 >= 0 && dottalk::table::is_enabled(area0)) {
-        if (err) {
-            *err = "NULL cannot be buffered -- the table buffer stores a value "
-                   "per field and has no way to say NULL, so buffering one "
-                   "would commit a blank instead. COMMIT or ROLLBACK, then "
-                   "retry with TABLE BUFFER off. Nothing was written";
+        std::uint64_t recno = 0;
+        try { recno = area.recno64(); } catch (...) { recno = 0; }
+        if (recno == 0) {
+            if (err) *err = "no current record";
+            return false;
         }
-        return false;
+        const int fldIndex0 = field1 - 1;
+        const int word = fldIndex0 / 64;
+        if (word < 0 || word >= dottalk::table::kWords) {
+            if (err) *err = "field index out of range for the change mask";
+            return false;
+        }
+        std::uint64_t field_mask[dottalk::table::kWords]{};
+        field_mask[word] |= (std::uint64_t{1} << (fldIndex0 % 64));
+
+        auto& tb = dottalk::table::get_tb(area0);
+        const int je_priority = tb.add_change(
+            recno, dottalk::table::CHANGE_UPDATE, field_mask, field1, std::string{},
+            make_null);
+        if (je_priority == 0) {
+            if (err) *err = "table buffer refused the change (capacity)";
+            return false;
+        }
+        if (dottalk::table::is_persistent_enabled(area0)) {
+            dottalk::table::ChangeEntry je;
+            je.recno = recno;
+            je.dirty_flags = dottalk::table::CHANGE_UPDATE;
+            je.priority = je_priority;
+            je.new_values[field1] = std::string{};
+            if (make_null) je.null_fields.insert(field1);
+            (void)dottalk::table::journal_note_change(area0, je);
+        }
+        if (!dottalk::table::is_dirty(area0)) dottalk::table::set_dirty(area0, true);
+        dottalk::table::mark_stale_field(area0, field1);
+        return true;
     }
 
     std::string write_err;

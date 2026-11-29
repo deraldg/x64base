@@ -12,6 +12,7 @@
 
 #include <cstdint>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -51,6 +52,9 @@ struct Overlay {
     int           best_priority = -1;       // informational; highest priority seen
 
     std::map<int, std::string> new_values;  // field1 -> new value
+    // AIF-169 P3b: fields whose winning buffered write is a staged NULL. Each
+    // also has a "" entry in new_values.
+    std::set<int>              null_fields;
 };
 
 // TABLE object: workspace facade over one DBF work area.

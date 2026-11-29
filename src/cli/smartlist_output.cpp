@@ -154,14 +154,17 @@ void print_row(const xbase::DbArea& schema_area,
         }
 
         if (null_flags_trustworthy) {
-            // A PENDING BUFFERED VALUE OUTRANKS THE PHYSICAL NULL: this path
-            // shows what a COMMIT would produce, so a physically-null field
-            // carrying a buffered edit must show the EDIT. Buffered NULL is
-            // refused, so an overlay can never make a cell null -- the rule only
-            // ever runs one way.
+            // A PENDING BUFFERED WRITE OUTRANKS THE PHYSICAL BIT: this path
+            // shows what a COMMIT would produce. A buffered value over a
+            // physical NULL shows the value; since AIF-169 P3b a buffered NULL
+            // shows .NULL. over a physical value -- the rule runs both ways.
             const bool overlaid =
                 overlay && overlay->new_values.count(i + 1) != 0;
-            (void)cli::nulldisp::apply(schema_area, i + 1, s, overlaid);
+            if (overlaid && overlay->null_fields.count(i + 1) != 0) {
+                s = cli::nulldisp::kMarker;
+            } else {
+                (void)cli::nulldisp::apply(schema_area, i + 1, s, overlaid);
+            }
         }
 
         const int w = field_column_width(schema_area, i + 1);

@@ -74,9 +74,12 @@ Overlay Table::merge_overlay_from_tb(std::uint64_t recno, const TableBuffer& tb)
         out.flags |= e->dirty_flags;
         out.best_priority = std::max(out.best_priority, e->priority);
 
-        // last-wins (by priority ordering)
+        // last-wins (by priority ordering); a NULL write and a value write
+        // for one field displace each other (AIF-169 P3b)
         for (const auto& kv : e->new_values) {
             out.new_values[kv.first] = kv.second;
+            if (e->is_null(kv.first)) out.null_fields.insert(kv.first);
+            else                      out.null_fields.erase(kv.first);
         }
     }
 

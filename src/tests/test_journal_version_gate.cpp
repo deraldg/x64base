@@ -94,7 +94,8 @@ int g_checks   = 0;
 //
 // Adding a marker means editing this number. That cost is paid in the file
 // being edited, and forgetting it fails loudly rather than quietly.
-constexpr int kDeclaredMarkers = 64;   // 44 reader + 12 writer (W0-W3) + 8 teardown (D0-D3)
+constexpr int kDeclaredMarkers = 80;   // 44 reader + 12 writer (W0-W3) + 8 teardown (D0-D3)
+                                       // + 16 AIF-169 P3b (N0-N6)
 
 void check(bool condition, const std::string& marker, const std::string& detail) {
     ++g_checks;
@@ -177,6 +178,58 @@ bool recover(const std::filesystem::path& dbf, bool& present_after) {
     if (a.isOpen()) a.close();
     present_after = std::filesystem::exists(dbf.string() + ".tbj");
     return replayed;
+}
+
+// ---- AIF-169 P3b fixtures: a table whose MARK is declared NULL ------------
+bool make_null_table(const std::filesystem::path& path, std::string& err) {
+    xbase::dbf_create::FieldSpec id;
+    id.name = "ID";   id.type = 'N'; id.len = 6; id.dec = 0;
+    xbase::dbf_create::FieldSpec mark;
+    mark.name = "MARK"; mark.type = 'C'; mark.len = 8; mark.dec = 0;
+    mark.nullable = true;
+    return xbase::dbf_create::create_dbf(
+        path.string(), std::vector<xbase::dbf_create::FieldSpec>{id, mark},
+        xbase::dbf_create::Flavor::X64, err);
+}
+
+// One row: ID 1, MARK "BEFORE", or MARK NULL when seed_null.
+bool seed_null_row(const std::filesystem::path& dbf, bool seed_null) {
+    xbase::DbArea a;
+    if (!open_area(a, dbf)) return false;
+    if (!a.appendBlank() || !a.readCurrent()) { a.close(); return false; }
+    bool ok = a.set(1, "1");
+    if (ok) ok = seed_null ? a.setFieldNull(2, true) : a.set(2, "BEFORE");
+    if (ok) ok = a.writeCurrent();
+    a.close();
+    return ok;
+}
+
+// "NULL", "<value>", or a diagnostic for row `recno`'s MARK.
+std::string read_mark_or_null(const std::filesystem::path& dbf, std::uint64_t recno = 1) {
+    xbase::DbArea a;
+    if (!open_area(a, dbf)) return "<unopened>";
+    std::string value = "<unread>";
+    if (a.gotoRec64(recno) && a.readCurrent()) {
+        value = a.fieldIsNullFromBuffer(2) ? std::string("NULL") : a.get(2);
+    }
+    a.close();
+    return value;
+}
+
+std::uint64_t row_count(const std::filesystem::path& dbf) {
+    xbase::DbArea a;
+    if (!open_area(a, dbf)) return 0;
+    const std::uint64_t n = a.recCount64();
+    a.close();
+    return n;
+}
+
+std::string first_line_of(const std::filesystem::path& path, std::string* body = nullptr) {
+    std::ifstream in(path, std::ios::binary);
+    std::string header, line;
+    std::getline(in, header);
+    if (body) while (std::getline(in, line)) *body += line + "\n";
+    return header;
 }
 
 } // namespace
@@ -982,6 +1035,194 @@ int main() {
               " body was:\n" + body);
 
         fs::remove(dbf.string() + ".tbj", ec);
+    }
+
+    // ======================================================================
+    // AIF-169 P3b -- THE NULL TOKEN (TBJ3) AND ONE INSERT KEY, ONE ROW
+    // ======================================================================
+
+    // ---- N0: the detector. A TBJ3 log carrying `2:~` replays as NULL. -------
+    {
+        const fs::path dbf = root / "N0.dbf";
+        std::string err;
+        if (!make_null_table(dbf, err) || !seed_null_row(dbf, false)) {
+            std::cerr << "FAIL: N0 fixture could not be built (" << err << ")\n";
+            return 1;
+        }
+        write_text(dbf.string() + ".tbj", "TBJ3 N0\nU 1 1 S 2:~\nC 1\n");
+        bool present = true;
+        const bool replayed = recover(dbf, present);
+        check(replayed,                              "JVG_N0_a_TBJ3_null_log_replays",
+              "a TBJ3 log carrying a NULL token did not replay -- N1-N6 are blind");
+        check(read_mark_or_null(dbf) == "NULL",      "JVG_N0_the_replay_set_the_null_bit",
+              "MARK reads '" + read_mark_or_null(dbf) + "', expected NULL");
+        check(!present,                              "JVG_N0_a_replayed_log_is_removed",
+              "the log survived a successful replay");
+    }
+
+    // ---- N1: a NULL token under a TBJ1 or TBJ2 header. Refuse, and KEEP. ----
+    // A TBJ2-only build would decode the `~` pair as bad hex and SKIP it,
+    // replaying the row with the NULL missing; the header is what stops it.
+    for (const char* hdr : {"TBJ1 N1", "TBJ2 N1"}) {
+        const fs::path dbf = root / "N1.dbf";
+        fs::remove(dbf, ec);
+        fs::remove(dbf.string() + ".tbj", ec);
+        std::string err;
+        if (!make_null_table(dbf, err) || !seed_null_row(dbf, false)) {
+            std::cerr << "FAIL: N1 fixture could not be built (" << err << ")\n";
+            return 1;
+        }
+        write_text(dbf.string() + ".tbj", std::string(hdr) + "\nU 1 1 S 2:~\nC 1\n");
+        bool present = false;
+        const bool replayed = recover(dbf, present);
+        const std::string tag = std::string(hdr).substr(0, 4);
+        check(!replayed && read_mark_or_null(dbf) == "BEFORE" && present,
+              "JVG_N1_a_null_token_under_" + tag + "_is_refused_and_kept",
+              "replayed=" + std::to_string(replayed) + " MARK='" + read_mark_or_null(dbf)
+              + "' present=" + std::to_string(present));
+    }
+
+    // ---- N2: a VALUE replayed over a NULL cell clears the bit ---------------
+    // The pre-existing defect: replay used DbArea::set(), which never touches
+    // the null bit, so a committed value over a NULL cell read back as NULL.
+    {
+        const fs::path dbf = root / "N2.dbf";
+        std::string err;
+        if (!make_null_table(dbf, err) || !seed_null_row(dbf, true)) {
+            std::cerr << "FAIL: N2 fixture could not be built (" << err << ")\n";
+            return 1;
+        }
+        check(read_mark_or_null(dbf) == "NULL",      "JVG_N2_the_seed_row_is_null",
+              "the fixture's MARK is '" + read_mark_or_null(dbf) + "', expected NULL");
+        write_text(dbf.string() + ".tbj", forged_log("TBJ1 N2"));
+        bool present = true;
+        recover(dbf, present);
+        check(read_mark_or_null(dbf) == "AFTER",     "JVG_N2_a_value_over_null_clears_the_bit",
+              "MARK reads '" + read_mark_or_null(dbf) + "', expected AFTER (not NULL)");
+    }
+
+    // ---- N3: the writer promotes to TBJ3 on the first NULL, not before ------
+    {
+        const int area0 = 0;
+        const fs::path dbf = root / "N3.dbf";
+        std::string err;
+        if (!make_null_table(dbf, err) || !seed_null_row(dbf, false)) {
+            std::cerr << "FAIL: N3 fixture could not be built (" << err << ")\n";
+            return 1;
+        }
+        dottalk::table::set_persistence_mode(
+            area0, dottalk::table::BufferPersistenceMode::RamJournal);
+        dottalk::table::journal_note_buffer_on(area0, dbf.string());
+
+        dottalk::table::ChangeEntry value_entry;
+        value_entry.recno = 1; value_entry.dirty_flags = dottalk::table::CHANGE_UPDATE;
+        value_entry.priority = 1; value_entry.new_values[1] = "1";
+        dottalk::table::journal_note_change(area0, value_entry);
+        std::fflush(nullptr);
+        const std::string before = first_line_of(dbf.string() + ".tbj");
+
+        dottalk::table::ChangeEntry null_entry;
+        null_entry.recno = 1; null_entry.dirty_flags = dottalk::table::CHANGE_UPDATE;
+        null_entry.priority = 1; null_entry.new_values[2] = "";
+        null_entry.null_fields.insert(2);
+        const bool noted = dottalk::table::journal_note_change(area0, null_entry);
+        const bool committed = dottalk::table::journal_begin_commit(area0);
+        dottalk::table::clear_journal_state(area0);
+
+        std::string body;
+        const std::string after = first_line_of(dbf.string() + ".tbj", &body);
+        check(before.rfind("TBJ1 ", 0) == 0,  "JVG_N3_a_value_only_log_stays_TBJ1",
+              "header after a value record is '" + before + "'");
+        check(noted && committed && after.rfind("TBJ3 ", 0) == 0,
+              "JVG_N3_the_first_null_promotes_to_TBJ3",
+              "header is '" + after + "', expected 'TBJ3 '");
+        check(body.find(" 2:~\n") != std::string::npos, "JVG_N3_the_null_token_is_written",
+              "no ' 2:~' pair found; body was:\n" + body);
+
+        bool present = true;
+        const bool replayed = recover(dbf, present);
+        check(replayed && read_mark_or_null(dbf) == "NULL",
+              "JVG_N3_what_the_writer_wrote_replays_as_null",
+              "replayed=" + std::to_string(replayed) + " MARK='" + read_mark_or_null(dbf) + "'");
+    }
+
+    // ---- N4: a P record never DEMOTES a TBJ3 log ----------------------------
+    {
+        const int area0 = 0;
+        const fs::path dbf = root / "N4.dbf";
+        std::string err;
+        if (!make_null_table(dbf, err) || !seed_null_row(dbf, false)) {
+            std::cerr << "FAIL: N4 fixture could not be built (" << err << ")\n";
+            return 1;
+        }
+        dottalk::table::set_persistence_mode(
+            area0, dottalk::table::BufferPersistenceMode::RamJournal);
+        dottalk::table::journal_note_buffer_on(area0, dbf.string());
+        dottalk::table::ChangeEntry null_entry;
+        null_entry.recno = 1; null_entry.dirty_flags = dottalk::table::CHANGE_UPDATE;
+        null_entry.priority = 1; null_entry.new_values[2] = "";
+        null_entry.null_fields.insert(2);
+        dottalk::table::journal_note_change(area0, null_entry);
+        const bool prepared =
+            dottalk::table::journal_begin_prepare(area0, "testhost:1234:5678#N4", 1);
+        dottalk::table::clear_journal_state(area0);
+        const std::string header = first_line_of(dbf.string() + ".tbj");
+        check(prepared && header.rfind("TBJ3 ", 0) == 0,
+              "JVG_N4_a_prepare_keeps_a_TBJ3_log_at_TBJ3",
+              "header is '" + header + "' -- the P record demoted a log that carries"
+              " NULL tokens");
+        fs::remove(dbf.string() + ".tbj", ec);
+    }
+
+    // ---- N5: one insert key, one row ----------------------------------------
+    // SQLSEL INSERT journals one I line per column under the same buffer key.
+    // The replay used to append once per line.
+    {
+        const fs::path dbf = root / "N5.dbf";
+        std::string err;
+        if (!make_table(dbf, err) || !seed_row(dbf)) {
+            std::cerr << "FAIL: N5 fixture could not be built (" << err << ")\n";
+            return 1;
+        }
+        write_text(dbf.string() + ".tbj",
+                   "TBJ1 N5\nI 9 1 S 1:" + hex_of("7") + "\nI 9 1 S 2:" + hex_of("ROW2") +
+                   "\nC 2\n");
+        bool present = true;
+        recover(dbf, present);
+        xbase::DbArea a;
+        std::string id, mark;
+        if (open_area(a, dbf) && a.gotoRec64(2) && a.readCurrent()) {
+            id = a.get(1); mark = a.get(2);
+        }
+        if (a.isOpen()) a.close();
+        check(row_count(dbf) == 2, "JVG_N5_two_I_lines_for_one_key_append_one_row",
+              "the table has " + std::to_string(row_count(dbf)) + " rows, expected 2");
+        check(id.find('7') != std::string::npos && mark.rfind("ROW2", 0) == 0,
+              "JVG_N5_both_columns_land_on_that_row",
+              "row 2 reads ID='" + id + "' MARK='" + mark + "'");
+    }
+
+    // ---- N6: a U for an inserted key lands on the appended row --------------
+    {
+        const fs::path dbf = root / "N6.dbf";
+        std::string err;
+        if (!make_table(dbf, err) || !seed_row(dbf)) {
+            std::cerr << "FAIL: N6 fixture could not be built (" << err << ")\n";
+            return 1;
+        }
+        // Key 1 collides on purpose with the live seed row's recno: the U
+        // must follow the INSERT it names, not the address its number spells.
+        write_text(dbf.string() + ".tbj",
+                   "TBJ1 N6\nI 1 1 S 2:" + hex_of("NEW") + "\nU 1 2 S 2:" + hex_of("NEWER") +
+                   "\nC 2\n");
+        bool present = true;
+        recover(dbf, present);
+        check(row_count(dbf) == 2 && read_mark(dbf) == "BEFORE",
+              "JVG_N6_the_update_did_not_touch_the_live_row",
+              "rows=" + std::to_string(row_count(dbf)) + " row 1 MARK='" + read_mark(dbf) + "'");
+        check(read_mark_or_null(dbf, 2).rfind("NEWER", 0) == 0,
+              "JVG_N6_the_update_followed_its_insert",
+              "row 2 MARK='" + read_mark_or_null(dbf, 2) + "', expected NEWER");
     }
 
     fs::remove_all(root, ec);

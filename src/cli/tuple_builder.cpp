@@ -98,7 +98,9 @@ bool stored_null_at(const xbase::DbArea& ar, int field1) noexcept {
 }
 
 // If TABLE buffering is enabled for an area, return the highest-priority buffered value for (recno, field1).
-bool get_buffer_override(int area0, dottalk::RecordNo recno, int field1, std::string& out_val) {
+// out_null (AIF-169 P3b): set when the winning buffered write is a staged NULL.
+bool get_buffer_override(int area0, dottalk::RecordNo recno, int field1, std::string& out_val,
+                         bool* out_null = nullptr) {
     if (!dottalk::table::in_range(area0)) return false;
     if (!dottalk::table::is_enabled(area0)) return false;
 
@@ -111,6 +113,7 @@ bool get_buffer_override(int area0, dottalk::RecordNo recno, int field1, std::st
     bool found = false;
     int best_prio = -2147483647;
     std::string best;
+    bool best_null = false;
 
     for (auto it = range.first; it != range.second; ++it) {
         const auto& ce = it->second;
@@ -121,11 +124,13 @@ bool get_buffer_override(int area0, dottalk::RecordNo recno, int field1, std::st
             found = true;
             best_prio = ce.priority;
             best = nv->second;
+            best_null = ce.is_null(field1);
         }
     }
 
     if (!found) return false;
     out_val = best;
+    if (out_null) *out_null = best_null;
     return true;
 }
 
@@ -401,15 +406,16 @@ TupleBuildResult build_tuple_from_spec(const std::string& spec_in, const TupleBu
         }
 
         // Overlay TABLE-buffered edits only for preview-oriented callers.
-        // A buffered override is a VALUE (the buffer cannot hold NULL), so it
-        // wins over a stored null bit -- AIF-169 P3a.
+        // A buffered override decides the cell: a buffered value wins over a
+        // stored null bit (P3a), a buffered NULL makes the cell NULL (P3b).
         bool buffer_overrode = false;
+        bool buffer_null = false;   // AIF-169 P3b: the override is a staged NULL
         if (opt.overlay_table_buffer && have_area) {
             const int area0 = slot;
             const dottalk::RecordNo recno = safe_recno(ar);
 
             std::string ov;
-            if (field1 > 0 && get_buffer_override(area0, recno, field1, ov)) {
+            if (field1 > 0 && get_buffer_override(area0, recno, field1, ov, &buffer_null)) {
                 val = ov;
                 buffer_overrode = true;
             }
@@ -436,7 +442,7 @@ TupleBuildResult build_tuple_from_spec(const std::string& spec_in, const TupleBu
             } catch (...) {}
         }
         const bool stored_null =
-            have_area && !buffer_overrode && stored_null_at(*ar, field1);   // AIF-169 P3a
+            have_area && (buffer_overrode ? buffer_null : stored_null_at(*ar, field1));   // AIF-169 P3a
         row.columns.push_back(col);
         row.values.push_back(stored_null ? std::string() : val);
         row.cell_kinds.push_back(stored_null ? TupleCellKind::Null : TupleCellKind::Present);
@@ -642,9 +648,10 @@ TupleBuildResult build_tuple_from_plan(const TupleBuildPlan& plan) {
         }
 
         bool buffer_overrode = false;
+        bool buffer_null = false;   // AIF-169 P3b: the override is a staged NULL
         if (plan.opt.overlay_table_buffer && have_area && field1 > 0) {
             std::string ov;
-            if (get_buffer_override(item.slot, safe_recno(ar), field1, ov)) {
+            if (get_buffer_override(item.slot, safe_recno(ar), field1, ov, &buffer_null)) {
                 val = ov;
                 buffer_overrode = true;
             }
@@ -660,7 +667,7 @@ TupleBuildResult build_tuple_from_plan(const TupleBuildPlan& plan) {
         }
 
         // AIF-169 P3a: the stored null bit, exactly as the spec path.
-        if (have_area && !buffer_overrode && stored_null_at(*ar, field1) &&
+        if (have_area && (buffer_overrode ? buffer_null : stored_null_at(*ar, field1)) &&
             row.values.size() < row.cell_kinds.size()) {
             row.cell_kinds[row.values.size()] = TupleCellKind::Null;
             val.clear();
@@ -775,9 +782,10 @@ void refill_tuple_from_plan(const TupleBuildPlan& plan, TupleRow& row) {
         }
 
         bool buffer_overrode = false;
+        bool buffer_null = false;   // AIF-169 P3b: the override is a staged NULL
         if (plan.opt.overlay_table_buffer && have_area && field1 > 0) {
             std::string ov;
-            if (get_buffer_override(item.slot, safe_recno(ar), field1, ov)) {
+            if (get_buffer_override(item.slot, safe_recno(ar), field1, ov, &buffer_null)) {
                 val = ov;
                 buffer_overrode = true;
             }
@@ -797,7 +805,7 @@ void refill_tuple_from_plan(const TupleBuildPlan& plan, TupleRow& row) {
         // otherwise one null would stick to every row after it.
         if (i < row.cell_kinds.size()) {
             const bool stored_null =
-                have_area && !buffer_overrode && stored_null_at(*ar, field1);
+                have_area && (buffer_overrode ? buffer_null : stored_null_at(*ar, field1));
             row.cell_kinds[i] = stored_null ? TupleCellKind::Null : TupleCellKind::Present;
             if (stored_null) val.clear();
         }

@@ -45,7 +45,26 @@ not just the final value. All three buffered-mutation paths journal this way:
 `write_field` helper (`table_write.hpp`).
 
 Field values are hex-encoded so arbitrary stored bytes (spaces, high bytes, NULs)
-survive a line-based format. Redo is **idempotent** ("set recno's field to this
+survive a line-based format.
+
+**TBJ3: the NULL token (AIF-169 P3b, 2026-11-29).** Inside an `I`/`U` record a
+field may read `<f>:~`, meaning "set field `<f>` to SQL NULL". `~` is not a hex
+digit, so it cannot be mistaken for a value. A log is promoted in place to `TBJ3`
+by the first NULL it journals (as a `P` record promotes a log to `TBJ2`, and a
+promotion never demotes), so a log with no NULL stays `TBJ1` and older builds keep
+replaying it. A TBJ2-only build refuses a TBJ3 log by its header and keeps it, which
+matters: it would otherwise decode `~` as bad hex, skip the pair, and replay the
+row with the NULL missing. A NULL token under a TBJ1/TBJ2 header is refused.
+Replay (and COMMIT) write each field through `apply_staged_field`: a value clears
+the field's null bit, a NULL sets it. Before P3b both used a bare `DbArea::set()`,
+which never cleared the bit, so a value over a NULL cell read back as NULL.
+
+**One insert key, one row (P3b).** A transaction journals one line per buffered
+write, so a multi-column SQLSEL INSERT is several `I` lines with one buffer key.
+Replay appends on the first `I` for a key and sends every later `I`/`U`/`D` for
+that key to the row it appended. Before P3b each `I` line appended its own row,
+and a `U` for an inserted key was applied to whatever live record carried that
+number. Graded by `dottalkpp_journal_version_gate_test` arms N0-N6. Redo is **idempotent** ("set recno's field to this
 value" / "mark deleted"), so replay is safe to run more than once.
 
 ## Write-ahead protocol (the ordering that makes it safe)

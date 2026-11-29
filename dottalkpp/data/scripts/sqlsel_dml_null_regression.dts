@@ -1,0 +1,172 @@
+; ============================================================================
+; sqlsel_dml_null_regression.dts
+; AIF-169 P3b -- SQLSEL INSERT / UPDATE write SQL NULL through the table buffer
+; and the TBJ write-ahead journal, graded against an in-memory SQLite oracle.
+;
+; Status: CANDIDATE / explicit-run. Owner: member.derald.
+;   authored_by: member.ai.claude (2026-11-29). AUTHORIZATION: owner 2026-11-29
+;   "approved" on the P3b plan (DESIGN_X64_NATIVE_NULL_V1 section 10).
+;
+; WHAT IS CLAIMED:
+;   - INSERT ... VALUES (..., NULL, ...) stores NULL in a field declared NULL.
+;   - R2: a nullable column an INSERT does not name is NULL; a NOT NULL column
+;     it does not name stays blank.
+;   - A blank ('') stays a blank, not NULL (R3).
+;   - UPDATE ... SET f = NULL, and a COMPUTED NULL (CASE with no match) stores
+;     NULL. UPDATE of a NULL cell to a value reads back as the value -- the
+;     COMMIT path used to leave the null bit set (DbArea::set never cleared it).
+;   - Inside one transaction: NULL then a value for one field ends as the
+;     value; an UPDATE of a row INSERTed in the same transaction lands on it.
+;   - ROLLBACK discards staged NULLs; COMMIT closes the WAL.
+;   - The bits are on DISK: every row set is read again after CLOSE ALL and a
+;     fresh USE, and native LOCATE FOR ISNULL() agrees.
+;   - x64 (native bitmap) and VFP (_NullFlags) tables both.
+;   Two refusals: NULL into a field not declared NULL, by INSERT and by UPDATE.
+;
+; NOT CLAIMED: crash recovery of a NULL (graded by the ctest
+; dottalkpp_journal_version_gate_test, arms N0-N6), index keys over NULL (P4).
+;
+; ORACLE NORMALIZATION (SQLite side only): NULL -> IFNULL(x,'.NULL.').
+; Field names avoid the bootstrap-constrained names (STATUS, AGE, PRICE, ...).
+; Disposable SANDBOX tables, rebuilt every run; mints no catalog rows.
+; ============================================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET PATH DBF DBF/SANDBOX
+SET PATH INDEXES INDEXES/SANDBOX
+SET PATH LMDB LMDB/SANDBOX
+
+CLOSE ALL
+ERASE TABLE DN_X CONFIRM
+ERASE TABLE DN_V CONFIRM
+
+CREATE X64 DN_X (ID N(4,0), NAME C(8) NULL, QTY N(6,0) NULL, CODE C(4))
+CLOSE
+CREATE VFP DN_V (ID N(4,0), NOTE C(8) NULL)
+CLOSE
+
+SELECT 1
+USE DN_X
+SELECT 2
+USE DN_V NOINDEX
+SELECT 1
+
+SQLSEL INSERT INTO DN_X (ID,NAME,QTY,CODE) VALUES (1,'alpha',5,'A')
+SQLSEL INSERT INTO DN_X (ID,NAME,QTY,CODE) VALUES (2,NULL,NULL,'B')
+SQLSEL INSERT INTO DN_X (ID,CODE) VALUES (3,'C')
+SQLSEL INSERT INTO DN_X (ID,NAME,QTY,CODE) VALUES (4,'',0,'D')
+SQLSEL INSERT INTO DN_X (ID,NAME,QTY,CODE) VALUES (5,'echo',7,'E'),(6,'six',6,'F')
+SQLSEL UPDATE DN_X SET NAME = NULL WHERE ID = 5
+SQLSEL UPDATE DN_X SET NAME = 'two' WHERE ID = 2
+SQLSEL UPDATE DN_X SET QTY = CASE WHEN ID = 99 THEN 1 END WHERE ID = 6
+
+SET MODE SQL
+BEGIN
+UPDATE DN_X SET NAME = NULL WHERE ID = 1
+INSERT INTO DN_X (ID,CODE) VALUES (8,'H')
+ROLLBACK
+
+BEGIN TRANSACTION
+UPDATE DN_X SET QTY = NULL WHERE ID = 4
+UPDATE DN_X SET QTY = 9 WHERE ID = 4
+INSERT INTO DN_X (ID,NAME,QTY,CODE) VALUES (7,'seven',NULL,'G')
+UPDATE DN_X SET NAME = NULL WHERE ID = 7
+COMMIT
+SET MODE NATIVE
+? "DN_W1_commit_wal_closed:" + NOT FILE("DBF/SANDBOX/DN_X.dbf.tbj")
+
+SQLSEL INSERT INTO DN_V (ID) VALUES (1)
+SQLSEL INSERT INTO DN_V (ID,NOTE) VALUES (2,'kept'),(3,NULL)
+SQLSEL UPDATE DN_V SET NOTE = NULL WHERE ID = 2
+SQLSEL UPDATE DN_V SET NOTE = 'back' WHERE ID = 3
+
+FORMULA "DN-REFUSALS-BEGIN"
+SQLSEL INSERT INTO DN_X (ID,CODE) VALUES (9,NULL)
+SQLSEL UPDATE DN_X SET CODE = NULL WHERE ID = 1
+FORMULA "DN-REFUSALS-END"
+
+FORMULA "DN-S01-BEGIN"
+SQLSEL SELECT ID,NAME,QTY,CODE FROM DN_X ORDER BY ID
+FORMULA "DN-S01-END"
+
+FORMULA "DN-S02-BEGIN"
+SQLSEL SELECT ID,NOTE FROM DN_V ORDER BY ID
+FORMULA "DN-S02-END"
+
+CLOSE ALL
+SELECT 1
+USE DN_X
+SELECT 2
+USE DN_V NOINDEX
+SELECT 1
+
+FORMULA "DN-S03-BEGIN"
+SQLSEL SELECT ID,NAME,QTY,CODE FROM DN_X ORDER BY ID
+FORMULA "DN-S03-END"
+
+FORMULA "DN-S04-BEGIN"
+SQLSEL SELECT ID FROM DN_X WHERE NAME IS NULL ORDER BY ID
+FORMULA "DN-S04-END"
+
+FORMULA "DN-S05-BEGIN"
+SQLSEL SELECT ID FROM DN_X WHERE QTY IS NULL ORDER BY ID
+FORMULA "DN-S05-END"
+
+FORMULA "DN-S06-BEGIN"
+SQLSEL SELECT ID,NOTE FROM DN_V ORDER BY ID
+FORMULA "DN-S06-END"
+
+LOCATE FOR ISNULL(NAME)
+? "DN_N1_native_first_null_name_is_id3:" + (ID = 3)
+LOCATE FOR ISNULL(QTY)
+? "DN_N2_native_first_null_qty_is_id2:" + (ID = 2)
+* `? "label" + ISNULL(f)` is unusable (NULLASSERT entry: `+` turns numeric
+* there), so ISNULL is asked inside LOCATE and the marker reads the row found.
+LOCATE FOR ID = 4 .AND. .NOT. ISNULL(NAME)
+? "DN_N3_native_blank_name_is_not_null:" + (ID = 4)
+
+FORMULA "DN-ORACLE-BEGIN"
+SQLITE OPEN :memory:
+SQLITE EXEC CREATE TABLE DN_X (ID INTEGER, NAME TEXT, QTY INTEGER, CODE TEXT);
+SQLITE EXEC CREATE TABLE DN_V (ID INTEGER, NOTE TEXT);
+SQLITE EXEC INSERT INTO DN_X VALUES (1,'alpha',5,'A'),(2,NULL,NULL,'B'),(3,NULL,NULL,'C'),(4,'',0,'D'),(5,'echo',7,'E'),(6,'six',6,'F');
+SQLITE EXEC UPDATE DN_X SET NAME = NULL WHERE ID = 5;
+SQLITE EXEC UPDATE DN_X SET NAME = 'two' WHERE ID = 2;
+SQLITE EXEC UPDATE DN_X SET QTY = CASE WHEN ID = 99 THEN 1 END WHERE ID = 6;
+SQLITE EXEC UPDATE DN_X SET QTY = 9 WHERE ID = 4;
+SQLITE EXEC INSERT INTO DN_X VALUES (7,NULL,NULL,'G');
+SQLITE EXEC INSERT INTO DN_V VALUES (1,NULL),(2,NULL),(3,'back');
+
+FORMULA "DN-O01-BEGIN"
+SQLITE SELECT SELECT ID,IFNULL(NAME,'.NULL.'),IFNULL(QTY,'.NULL.'),CODE FROM DN_X ORDER BY ID;
+FORMULA "DN-O01-END"
+
+FORMULA "DN-O02-BEGIN"
+SQLITE SELECT SELECT ID,IFNULL(NOTE,'.NULL.') FROM DN_V ORDER BY ID;
+FORMULA "DN-O02-END"
+
+FORMULA "DN-O03-BEGIN"
+SQLITE SELECT SELECT ID,IFNULL(NAME,'.NULL.'),IFNULL(QTY,'.NULL.'),CODE FROM DN_X ORDER BY ID;
+FORMULA "DN-O03-END"
+
+FORMULA "DN-O04-BEGIN"
+SQLITE SELECT SELECT ID FROM DN_X WHERE NAME IS NULL ORDER BY ID;
+FORMULA "DN-O04-END"
+
+FORMULA "DN-O05-BEGIN"
+SQLITE SELECT SELECT ID FROM DN_X WHERE QTY IS NULL ORDER BY ID;
+FORMULA "DN-O05-END"
+
+FORMULA "DN-O06-BEGIN"
+SQLITE SELECT SELECT ID,IFNULL(NOTE,'.NULL.') FROM DN_V ORDER BY ID;
+FORMULA "DN-O06-END"
+
+SQLITE CLOSE
+FORMULA "DN-ORACLE-END"
+
+CLOSE ALL
+ERASE TABLE DN_X CONFIRM
+ERASE TABLE DN_V CONFIRM
+
+FORMULA "DN-END"
