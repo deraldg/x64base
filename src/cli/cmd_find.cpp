@@ -75,6 +75,7 @@
 #include "xbase.hpp"
 #include "xindex/index_manager.hpp"
 #include "xindex/attach.hpp"
+#include "xindex/null_key.hpp"   // AIF-169 P4: a NULL row never matches
 #include "xbase_field_getters.hpp"
 #include "cli/command_output.hpp"
 #include "cli/order_state.hpp"
@@ -254,6 +255,8 @@ static bool match_find_current(xbase::DbArea& A,
     if (!filter::visible(&A, nullptr)) return false;
 
     try {
+        // AIF-169 P4: a NULL cell has no text to contain anything.
+        if (xindex::nullkey::cell_is_null(A, fld)) return false;
         const std::string cur = A.get(fld);
         return contains_for_find(cur, needle);
     } catch (...) {

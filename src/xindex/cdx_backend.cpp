@@ -9,6 +9,7 @@
 
 // src/xindex/cdx_backend.cpp
 #include "xindex/cdx_backend.hpp"
+#include "xindex/null_key.hpp"   // AIF-169 P4: NULL in a key
 
 #include "xbase.hpp"
 
@@ -148,6 +149,19 @@ std::string CdxBackend::norm_key_(std::string s) {
     s = upper_copy_(s);
     rtrim_lmdb_key_(s);
     return s;
+}
+
+int CdxBackend::tag_field1_() const {
+    if (tag_upper_.empty() || !area_.isOpen()) return 0;
+    const auto& defs = area_.fields();
+    for (int i = 0; i < static_cast<int>(defs.size()); ++i) {
+        if (upper_copy_(defs[static_cast<std::size_t>(i)].name) == tag_upper_) return i + 1;
+    }
+    return 0;
+}
+
+bool CdxBackend::tag_keys_carry_class_() const {
+    return nullkey::field_keys_carry_class(area_, tag_field1_());
 }
 
 void CdxBackend::encode_u64_le_(std::uint64_t v, unsigned char out8[8]) {
@@ -389,6 +403,14 @@ void CdxBackend::rebuild() {
             base.reserve(s.size());
             base.insert(base.end(), s.begin(), s.end());
 
+            // AIF-169 P4: the same rule IndexManager's seam keys follow, so a
+            // rebuilt tag and an edited one agree byte for byte.
+            if (nullkey::cell_is_null(area_, fld)) {
+                base = nullkey::null_key(static_cast<std::size_t>(keylen > 0 ? keylen : 0));
+            } else {
+                base = nullkey::value_key(base, nullkey::field_keys_carry_class(area_, fld));
+            }
+
             const auto storage_key = make_storage_key(composite_mode_, base, static_cast<RecNo>(rn));
             const auto storage_val = make_storage_val(static_cast<RecNo>(rn));
 
@@ -573,8 +595,41 @@ void CdxBackend::setTag(const std::string& tag_upper) {
 
         ro = ensure_ro_txn_();
         const bool found = open_dbi_for_tag_(ro, up, dbi, flags, err);
+
+        // AIF-169 P4: a tag over a nullable field must hold class-prefixed
+        // keys. One built before P4 holds the bare value bytes, and answering
+        // from it would put NULL among the blanks again -- or, once an edit has
+        // added a prefixed key, mix two formats in one order. The largest key
+        // tells the formats apart (xindex/null_key.hpp), so read it and refuse
+        // with the remedy rather than answer.
+        bool unprefixed = false;
+        if (found) {
+            int f1 = 0;
+            const auto& defs = area_.fields();
+            for (int i = 0; i < static_cast<int>(defs.size()); ++i) {
+                if (upper_copy_(defs[static_cast<std::size_t>(i)].name) == up) { f1 = i + 1; break; }
+            }
+            if (nullkey::field_keys_carry_class(area_, f1)) {
+                MDB_cursor* pc = nullptr;
+                if (mdb_cursor_open(ro, dbi, &pc) == MDB_SUCCESS) {
+                    MDB_val lk{}, lv{};
+                    if (mdb_cursor_get(pc, &lk, &lv, MDB_LAST) == MDB_SUCCESS) {
+                        unprefixed = nullkey::looks_unprefixed(lk.mv_data, lk.mv_size);
+                    }
+                    mdb_cursor_close(pc);
+                }
+            }
+        }
+
         mdb_txn_abort(ro);
         ro = nullptr;
+
+        if (unprefixed) {
+            throw std::runtime_error(
+                "setTag: tag '" + up + "' keys a field declared NULL but was built before"
+                " NULL-aware index keys (AIF-169 P4); rebuild it with BUILDLMDB"
+                " (REINDEX CDX)");
+        }
 
         // See the note above: no MDB_CREATE fallback. An unknown tag is an
         // error, not an invitation to create one.
@@ -715,11 +770,16 @@ bool CdxBackend::seekRecnoUserKey(const std::string& user_key, std::uint64_t& ou
         return false;
     }
 
-    const auto norm = norm_key_(user_key);
-    if (norm.empty()) {
+    const auto user_norm = norm_key_(user_key);
+    if (user_norm.empty()) {
         out_err = "empty key";
         return false;
     }
+
+    // AIF-169 P4: on a tag over a nullable field every value key starts with
+    // the value class byte, so the probe does too. A NULL key starts with the
+    // null class byte and can never match a user's seek text.
+    const auto norm = nullkey::value_probe(user_norm, tag_keys_carry_class_());
 
     MDB_cursor* cur = nullptr;
     MDB_txn* txn = nullptr;

@@ -186,6 +186,7 @@ enum class RegressionValidator {
     SqlselStoredNullV1,
     SqlselDmlNullV1,
     NullConvertV1,
+    NullIndexV1,
     SqlselDateArithV1,
     EvaldiffV1,
     CountListVerboseV1,
@@ -305,7 +306,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 91> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 92> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1086,11 +1087,19 @@ constexpr std::array<RegressionSpec, 91> kRegressionSpecs{{
     {
         "NULL_CONVERT",
         "null_convert_regression.dts",
-        "NULL SURVIVES EVERY CONVERSION (AIF-169 P2, owner 2026-11-29: \"continue\" on the P2 plan, and the decision card: refuse, naming field and count, when a NULL lands where NULL cannot be stored). Until P2 every rewrite path -- COPY TO ... AS, the FIELDMGR rewrite behind MODIFY STRUCTURE, SORT TO -- copied each cell as set(get()); get() of a NULL is \"\", so a NULL arrived as a blank and nothing said so. This spec builds an x64 and a VFP source holding NULL, a blank and a zero, runs every path, CLOSES ALL and grades the bits on DISK with LOCATE FOR ISNULL(): x64->x64, x64->VFP, VFP->x64 and VFP->VFP carry the declaration and every bit, and a blank or a zero stays NOT NULL (R3); the FIELDMGR rewrite keeps them; IMPORTSQL FILE ... NULL AS <token> stores NULL in a nullable field while an empty cell stays blank. The refusals are asserted twice, by the absent output (FILE(), RECCOUNT()) and by the transcript naming field and count: COPY AS FOX26 of a table holding NULL, SORT TO while an output field holds NULL, an import aimed at a field not declared NULL, and DDL CREATE DBF MSDOS of a schema field declared nullable. A nullable table that holds no NULL still copies AS FOX26, with a note that the declaration is dropped. NOT CLAIMED: DDL's positive X64 path (it writes under TMP, which this spec cannot USE by a stable path) and NULL index keys (P4).",
+        "NULL SURVIVES EVERY CONVERSION (AIF-169 P2, owner 2026-11-29: \"continue\" on the P2 plan, and the decision card: refuse, naming field and count, when a NULL lands where NULL cannot be stored). Until P2 every rewrite path -- COPY TO ... AS, the FIELDMGR rewrite behind MODIFY STRUCTURE, SORT TO -- copied each cell as set(get()); get() of a NULL is \"\", so a NULL arrived as a blank and nothing said so. This spec builds an x64 and a VFP source holding NULL, a blank and a zero, runs every path, CLOSES ALL and grades the bits on DISK with LOCATE FOR ISNULL(): x64->x64, x64->VFP, VFP->x64 and VFP->VFP carry the declaration and every bit, and a blank or a zero stays NOT NULL (R3); the FIELDMGR rewrite keeps them; IMPORTSQL FILE ... NULL AS <token> stores NULL in a nullable field while an empty cell stays blank. The refusals are asserted twice, by the absent output (FILE(), or a sentinel row still last) and by the transcript naming field and count: COPY AS FOX26 of a table holding NULL, SORT TO while an output field holds NULL, an import aimed at a field not declared NULL, and DDL CREATE DBF MSDOS of a schema field declared nullable. A nullable table that holds no NULL still copies AS FOX26, with a note that the declaration is dropped. NOT CLAIMED: DDL's positive X64 path (it writes under TMP, which this spec cannot USE by a stable path) and NULL index keys (P4).",
         false,  // NOT PROMOTED -- new 2026-11-29; promote after three green runs
         false,
         RegressionValidator::NullConvertV1,
         true    // routed channel: the COPY and SORT refusals print through cli::cmdout
+    },
+    {
+        "NULL_INDEX",
+        "null_index_regression.dts",
+        "NULL IN AN INDEX KEY (AIF-169 P4, owner \"go\" 2026-11-29). Until P4 every key builder read the cell with get(), and get() of a NULL is \"\", so a NULL was keyed exactly like a blank: it sorted among the blanks, and a blank -> NULL edit kept the same key, so the index never moved the row. The rulings read back: a blank in a nullable column is a VALUE (R3); NULL is the LOWEST value, first under ASC and last under DESC (card 2026-11-29); an equality SEEK never lands on a NULL row (R5). One fixture (BRAVO, NULL, blank, ALPHA, NULL) on three backends, because they key differently: the LMDB-backed CDX stores key bytes, so a tag over a nullable field puts a class byte ahead of each key (xindex/null_key.hpp) -- graded for order, DESC, SEEK, a live blank -> NULL and NULL -> value edit, and a BUILDLMDB rebuild that must agree with the live order; CNX stores recnos and orders from the live table -- the same arms; native CDX-V64 in RAM is static -- order, DESC, and a REINDEX after the edit. NOT CLAIMED: INX (INDEX ON) keys, which still put a NULL among the blanks (P4 follow-up); the refusal of an LMDB tag built before P4 on a nullable field (the P4 engine cannot write one, so CdxBackend::setTag's check is reviewed, not run); and where CNX and native CDX put a BLANK, which is after every value there and before every value in LMDB -- a quirk older than NULL that this spec leaves unpinned.",
+        false,  // NOT PROMOTED -- new 2026-11-29; promote after three green runs
+        false,
+        RegressionValidator::NullIndexV1
     },
     {
         "X64NULLASSERT",
@@ -5045,6 +5054,48 @@ bool validate_remaining_default(const RegressionSpec& spec,
     return false;
 }
 
+// AIF-169 P4: NULL in an index key (owner "go" 2026-11-29).
+bool validate_null_index(const RegressionSpec& spec, const std::string& transcript)
+{
+    static constexpr std::array<const char*, 30> kExpected = {{
+        "NX_L1_lmdb_top_is_the_first_null",
+        "NX_L2_lmdb_top_reads_null",
+        "NX_L3_lmdb_second_is_the_other_null",
+        "NX_L4_lmdb_blank_is_the_lowest_value_after_the_nulls",
+        "NX_L5_lmdb_bottom_is_bravo",
+        "NX_L6_lmdb_desc_top_is_bravo",
+        "NX_L7_lmdb_desc_bottom_is_a_null",
+        "NX_L8_lmdb_seek_lands_on_alpha",
+        "NX_L9_lmdb_blank_to_null_moved_the_row",
+        "NX_L10_lmdb_null_to_value_is_found_by_seek",
+        "NX_L11_lmdb_top_after_edits_is_rec3",
+        "NX_L12_lmdb_rebuild_agrees_top",
+        "NX_L13_lmdb_rebuild_agrees_second",
+        "NX_C1_cnx_top_is_the_first_null",
+        "NX_C2_cnx_top_reads_null",
+        "NX_C3_cnx_second_is_the_other_null",
+        "NX_C4_cnx_first_value_follows_the_nulls",
+        "NX_C5_cnx_bottom_is_not_null",
+        "NX_C6_cnx_desc_bottom_is_a_null",
+        "NX_C7_cnx_seek_lands_on_alpha",
+        "NX_C8_cnx_blank_to_null_moved_the_row",
+        "NX_C9_cnx_null_to_value_is_found_by_seek",
+        "NX_C10_cnx_top_after_edits_is_rec3",
+        "NX_C11_cnx_rebuild_agrees_top",
+        "NX_C12_cnx_rebuild_agrees_second",
+        "NX_N1_native_top_is_the_first_null",
+        "NX_N2_native_second_is_the_other_null",
+        "NX_N3_native_bottom_is_not_null",
+        "NX_N4_native_desc_bottom_is_a_null",
+        "NX_N5_native_rebuild_keys_the_new_null"
+    }};
+    if (!validate_true_marker_contract(transcript, spec.name, "NX_", kExpected)) {
+        return false;
+    }
+    std::cout << "NULL_INDEX: PASS -- 30/30 markers: LMDB CDX 13, CNX 12, native CDX 5.\n";
+    return true;
+}
+
 // AIF-169 P2: NULL through every conversion (owner 2026-11-29).
 bool validate_null_convert(const RegressionSpec& spec, const std::string& transcript)
 {
@@ -5120,6 +5171,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_dml_null(transcript);
         case RegressionValidator::NullConvertV1:
             return validate_null_convert(spec, transcript);
+        case RegressionValidator::NullIndexV1:
+            return validate_null_index(spec, transcript);
         case RegressionValidator::SqlselDateArithV1:
             return validate_sqlsel_date_arith(transcript);
         case RegressionValidator::SqlselSubqueriesV1:

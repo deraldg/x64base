@@ -1,0 +1,221 @@
+; ============================================================================
+; null_index_regression.dts -- AIF-169 P4: NULL in an index key
+; ============================================================================
+;
+; Owner 2026-11-29: "go" on the P4 plan. Until P4 every key builder read the
+; cell with get(), and get() of a NULL is "", so a NULL was keyed exactly like
+; a blank. The rulings this spec reads back:
+;   R3  a blank in a nullable column is a VALUE, distinct from NULL;
+;   card 2026-11-29  NULL is the LOWEST value: first under ASC, last under DESC;
+;   R5  an equality SEEK never lands on a NULL row.
+;
+; FIXTURE (each arm builds its own copy): ID / NAME C(8) NULL
+;   rec 1 BRAVO   rec 2 NULL   rec 3 blank (NOT NULL)   rec 4 ALPHA   rec 5 NULL
+;
+; THREE BACKENDS, because they key differently:
+;   NX_L  LMDB-backed CDX (BUILDLMDB): stores key bytes, so a nullable tag puts
+;         a class byte ahead of each key (xindex/null_key.hpp). Spaces are the
+;         lowest value bytes, so ASC reads NULL 2, NULL 5, blank 3, ALPHA 4,
+;         BRAVO 1. Maintained live, so edits are read before and after a
+;         rebuild, and both must agree.
+;   NX_C  CNX: stores recnos only and orders from the live table. NULL comes
+;         first. (CNX and native CDX put a blank AFTER every value -- a quirk
+;         that predates NULL and is not this spec's to pin, so the bottom row
+;         is only asserted to be not NULL.)
+;   NX_N  native CDX-V64 in RAM (DO mem): static, rebuilt by REINDEX CDX.
+;
+; THE EDIT THAT MATTERED: blank -> NULL on rec 3. Before P4 it kept the same
+; key, so the index never moved the row. Each live arm reads the second row
+; after it: the NULLs are 2, 3, 5 in record order, so that row is rec 3.
+;
+; Marker expressions compare fields only: the '?' marker path has no
+; RECCOUNT()/RECNO()/ISNULL() and does not lex .AND. (see NULLASSERT's registry
+; entry). So "is this row NULL" is asked as LOCATE FOR ISNULL(NAME), which in an
+; active order takes the first NULL in that order, then a field compare; and
+; "the bottom row is a value" is asked as its ID being one of the value rows.
+;
+; Not covered: an LMDB tag built BEFORE P4 on a nullable field. The P4 engine
+; cannot write one, so the refusal that reads it (CdxBackend::setTag) is
+; reviewed, not run.
+;
+; Safety: MUTATING (SANDBOX and RAM only; every table is erased at the end).
+; ============================================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET PATH DBF DBF/SANDBOX
+SET PATH INDEXES INDEXES/SANDBOX
+SET PATH LMDB LMDB/SANDBOX
+
+WORKSPACE CLOSE
+CLOSE ALL
+ERASE NX_L CONFIRM
+ERASE NX_C CONFIRM
+
+; ---- NX_L: LMDB-backed CDX --------------------------------------------------
+SELECT 0
+CREATE X64 NX_L (ID N(4,0), NAME C(8) NULL)
+APPEND
+REPLACE ID WITH 1
+REPLACE NAME WITH "BRAVO"
+APPEND
+REPLACE ID WITH 2
+REPLACE NAME WITH NULL
+APPEND
+REPLACE ID WITH 3
+APPEND
+REPLACE ID WITH 4
+REPLACE NAME WITH "ALPHA"
+APPEND
+REPLACE ID WITH 5
+REPLACE NAME WITH NULL
+CDX CREATE
+CDX ADDTAG NAME
+BUILDLMDB
+SET INDEX TO nx_l
+SET ORDER TO TAG NAME
+TOP
+? "NX_L1_lmdb_top_is_the_first_null:" + (ID = 2)
+LOCATE FOR ISNULL(NAME)
+? "NX_L2_lmdb_top_reads_null:" + (ID = 2)
+SKIP
+? "NX_L3_lmdb_second_is_the_other_null:" + (ID = 5)
+SKIP
+? "NX_L4_lmdb_blank_is_the_lowest_value_after_the_nulls:" + (ID = 3)
+BOTTOM
+? "NX_L5_lmdb_bottom_is_bravo:" + (ID = 1)
+DESCEND
+TOP
+? "NX_L6_lmdb_desc_top_is_bravo:" + (ID = 1)
+BOTTOM
+? "NX_L7_lmdb_desc_bottom_is_a_null:" + (ID = 2)
+ASCEND
+GO 1
+SEEK "ALPHA"
+? "NX_L8_lmdb_seek_lands_on_alpha:" + (ID = 4)
+GO 3
+REPLACE NAME WITH NULL
+TOP
+SKIP
+? "NX_L9_lmdb_blank_to_null_moved_the_row:" + (ID = 3)
+GO 2
+REPLACE NAME WITH "CHARLIE"
+GO 1
+SEEK "CHARLIE"
+? "NX_L10_lmdb_null_to_value_is_found_by_seek:" + (ID = 2)
+TOP
+? "NX_L11_lmdb_top_after_edits_is_rec3:" + (ID = 3)
+BUILDLMDB
+SET INDEX TO nx_l
+SET ORDER TO TAG NAME
+TOP
+? "NX_L12_lmdb_rebuild_agrees_top:" + (ID = 3)
+SKIP
+? "NX_L13_lmdb_rebuild_agrees_second:" + (ID = 5)
+WORKSPACE CLOSE
+CLOSE ALL
+
+; ---- NX_C: CNX ---------------------------------------------------------------
+SELECT 0
+CREATE X64 NX_C (ID N(4,0), NAME C(8) NULL)
+APPEND
+REPLACE ID WITH 1
+REPLACE NAME WITH "BRAVO"
+APPEND
+REPLACE ID WITH 2
+REPLACE NAME WITH NULL
+APPEND
+REPLACE ID WITH 3
+APPEND
+REPLACE ID WITH 4
+REPLACE NAME WITH "ALPHA"
+APPEND
+REPLACE ID WITH 5
+REPLACE NAME WITH NULL
+CNX CREATE
+CNX ADDTAG NAME
+REBUILD
+SET ORDER TAG NAME
+TOP
+? "NX_C1_cnx_top_is_the_first_null:" + (ID = 2)
+LOCATE FOR ISNULL(NAME)
+? "NX_C2_cnx_top_reads_null:" + (ID = 2)
+SKIP
+? "NX_C3_cnx_second_is_the_other_null:" + (ID = 5)
+SKIP
+? "NX_C4_cnx_first_value_follows_the_nulls:" + (ID = 4)
+BOTTOM
+? "NX_C5_cnx_bottom_is_not_null:" + (ID = 1 OR ID = 3 OR ID = 4)
+DESCEND
+BOTTOM
+? "NX_C6_cnx_desc_bottom_is_a_null:" + (ID = 2)
+ASCEND
+GO 1
+SEEK "ALPHA"
+? "NX_C7_cnx_seek_lands_on_alpha:" + (ID = 4)
+GO 3
+REPLACE NAME WITH NULL
+TOP
+SKIP
+? "NX_C8_cnx_blank_to_null_moved_the_row:" + (ID = 3)
+GO 2
+REPLACE NAME WITH "CHARLIE"
+GO 1
+SEEK "CHARLIE"
+? "NX_C9_cnx_null_to_value_is_found_by_seek:" + (ID = 2)
+TOP
+? "NX_C10_cnx_top_after_edits_is_rec3:" + (ID = 3)
+REBUILD
+SET ORDER TAG NAME
+TOP
+? "NX_C11_cnx_rebuild_agrees_top:" + (ID = 3)
+SKIP
+? "NX_C12_cnx_rebuild_agrees_second:" + (ID = 5)
+WORKSPACE CLOSE
+CLOSE ALL
+ERASE NX_L CONFIRM
+ERASE NX_C CONFIRM
+
+; ---- NX_N: native CDX-V64 in RAM --------------------------------------------
+DO mem
+VDISK UNMOUNT
+DO mem
+CREATE X64 NX_N (ID N(4,0), NAME C(8) NULL)
+APPEND
+REPLACE ID WITH 1
+REPLACE NAME WITH "BRAVO"
+APPEND
+REPLACE ID WITH 2
+REPLACE NAME WITH NULL
+APPEND
+REPLACE ID WITH 3
+APPEND
+REPLACE ID WITH 4
+REPLACE NAME WITH "ALPHA"
+APPEND
+REPLACE ID WITH 5
+REPLACE NAME WITH NULL
+CDX CREATE
+CDX ADDTAG NAME
+REINDEX CDX
+SET ORDER TAG NAME
+TOP
+? "NX_N1_native_top_is_the_first_null:" + (ID = 2)
+SKIP
+? "NX_N2_native_second_is_the_other_null:" + (ID = 5)
+BOTTOM
+? "NX_N3_native_bottom_is_not_null:" + (ID = 1 OR ID = 3 OR ID = 4)
+DESCEND
+BOTTOM
+? "NX_N4_native_desc_bottom_is_a_null:" + (ID = 2)
+ASCEND
+GO 3
+REPLACE NAME WITH NULL
+REINDEX CDX
+SET ORDER TAG NAME
+TOP
+SKIP
+? "NX_N5_native_rebuild_keys_the_new_null:" + (ID = 3)
+CLOSE ALL
+VDISK UNMOUNT
+DO x64

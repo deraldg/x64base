@@ -78,6 +78,7 @@
 #include "xbase.hpp"
 #include "xindex/index_manager.hpp"
 #include "xindex/attach.hpp"
+#include "xindex/null_key.hpp"   // AIF-169 P4: a NULL row never matches
 #include "cli/path_resolver.hpp"
 #include "cli/order_state.hpp"
 #include "textio.hpp"
@@ -216,6 +217,8 @@ static int find_field_1based(const xbase::DbArea& a, const std::string& name_ci)
 }
 
 static bool field_value_matches(xbase::DbArea& a, int fld, const std::string& needleU) {
+    // AIF-169 P4: a NULL cell equals nothing, a blank included.
+    if (xindex::nullkey::cell_is_null(a, fld)) return false;
     const std::string curU = norm_seek_text(a.get(fld));
     return curU == needleU;
 }
@@ -527,7 +530,9 @@ static bool indexseek_via_cdx(xbase::DbArea& A,
                             return true;
                         }
 
-                        if (soft) {
+                        // AIF-169 P4: NULL is the lowest value, so it is never
+                        // at or above the needle.
+                        if (soft && !xindex::nullkey::cell_is_null(A, fld)) {
                             const std::string curU = norm_seek_text(A.get(fld));
                             if (curU >= needleU) {
                                 out_recno = static_cast<std::uint64_t>(rn);

@@ -80,6 +80,7 @@
 #include "xindex/index_manager.hpp"
 #include "xindex/attach.hpp"
 #include "xindex/cdx_backend.hpp"   // keyed range-seek fast path (seekRecnoUserKey)
+#include "xindex/null_key.hpp"      // AIF-169 P4: a NULL row never matches
 #include "textio.hpp"
 #include "cli/command_output.hpp"
 #include "cli/order_state.hpp"
@@ -205,6 +206,12 @@ static void emit_seek_trace_line(xbase::DbArea& a,
 }
 
 static int compare_field_value(xbase::DbArea& a, int fld, const std::string& needleU) {
+    // AIF-169 P4: NULL is the lowest value and equals nothing, a blank seek
+    // included. get() of a NULL is "", so without this a SEEK for blank landed
+    // on a NULL row. Every SEEK path (keyed, ordered walk, sequential scan)
+    // confirms its landing here.
+    if (xindex::nullkey::cell_is_null(a, fld)) return -1;
+
     const std::string curU = norm_seek_text(a.get(fld));
     emit_seek_trace_line(a, curU, needleU);
 

@@ -98,6 +98,9 @@ too. A safe interim exists: index NULL as its blank key and let SQLSEL's existin
 drop NULL rows from equality matches. Order then puts NULLs among blanks, which is documented rather
 than silent.
 
+**Built in P4 (2026-11-29)** for LMDB CDX, CNX and native CDX; see section 10. INX keys remain on the
+interim.
+
 ## 5. Migration and other consumers
 
 - **Existing x64 tables:** untouched. No flag, no bitmap, identical bytes. Nullability is opt-in per
@@ -235,4 +238,23 @@ The gold standard (P1-P4) is reachable at gold prices. P5 is the only item that 
     could not read a nullable x64 table at all before, and it misread the name of any flagged x64 field
     (a primary key, for one): it took the u16 name length and u16 flags as one u32.
   - Shared helper `include/xbase/null_carry.hpp`. Graded by `REGRESSION RUN NULL_CONVERT`.
-- **Next:** P4 (index keys; until then a NULL in an indexed field is keyed as blank).
+- **P2 committed 7523c1201.**
+- **P4 (index keys): built 2026-11-29** (owner "go" on the plan). One rule in `include/xindex/null_key.hpp`.
+  - The LMDB-backed CDX stores key bytes, so a tag over a nullable field puts a class byte ahead of each
+    key: `0x00` and then `keylen` zero bytes for NULL, `0x01` and then the usual key for any value, blank
+    included. NULL sorts below every value and can never collide with a blank. Tags over fields that are
+    not nullable keep their exact bytes, so no existing index changes. IndexManager's seam keys,
+    `CdxBackend::rebuild`, BUILDLMDB, SEEK's keyed probe and SQLSEL's join probe all use the rule.
+  - A NULL cell now has its own seam key, so a blank to NULL edit moves the row. Before, the key did not
+    change and the (tag, key) diff skipped the update.
+  - An LMDB tag over a nullable field built before P4 holds bare keys. `CdxBackend::setTag` reads the
+    largest key; if it does not start with a class byte, the tag refuses with "rebuild it with BUILDLMDB"
+    instead of answering. The P4 engine cannot write such a tag, so this check is reviewed, not run.
+  - CNX and native CDX-V64 store record numbers and order from the live table. Their comparators gain a
+    NULL class ahead of every value.
+  - SEEK, INDEXSEEK and FIND confirm a landing against the field, and a NULL cell now equals nothing,
+    a blank seek included. Under SET NEAR a NULL is the lowest value.
+  - Graded by `REGRESSION RUN NULL_INDEX` (30 markers: LMDB CDX 13, CNX 12, native CDX 5).
+  - Not yet done: INX (`INDEX ON`) keys still put a NULL among the blanks. `LMDB DUMP` prints the class
+    byte as is. Separately, and older than NULL: CNX and native CDX sort a blank after every value, while
+    LMDB sorts it before. That is left as found.

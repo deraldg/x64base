@@ -148,6 +148,11 @@ private:
     static void rtrim_lmdb_key_(std::string& s);
     static std::string norm_key_(std::string s);
 
+    // AIF-169 P4: the 1-based field the active tag keys (0 if none), and
+    // whether that field's keys carry the NULL class byte (xindex/null_key.hpp).
+    int  tag_field1_() const;
+    bool tag_keys_carry_class_() const;
+
     static void encode_u64_le_(std::uint64_t v, unsigned char out8[8]);
     static bool decode_u64_le_(const void* p, size_t n, std::uint64_t& out);
 

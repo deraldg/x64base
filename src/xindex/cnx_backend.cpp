@@ -12,6 +12,7 @@
 #include "xbase.hpp"
 #include "xbase_field_getters.hpp"   // AIF-157: the ONE field resolver
 #include "cnx/cnx.hpp"
+#include "xindex/null_key.hpp"   // AIF-169 P4: NULL sorts first
 
 #include <algorithm>
 #include <cctype>
@@ -109,6 +110,7 @@ static SortKind_ sort_kind_for_field_type_(char t)
 }
 
 struct SortEntry_ {
+    bool is_null{false};   // AIF-169 P4: a NULL cell, lowest of all
     bool valid{false};
     std::string s_key{};
     long double n_key{0.0L};
@@ -157,10 +159,19 @@ static bool parse_date_key_(const std::string& raw, std::string& out)
 
 static SortEntry_ derive_sort_entry_(const std::string& raw,
                                      SortKind_ kind,
-                                     std::uint64_t recno)
+                                     std::uint64_t recno,
+                                     bool is_null)
 {
     SortEntry_ e{};
     e.recno = static_cast<std::uint32_t>(recno);
+
+    // AIF-169 P4: NULL is its own class, ahead of every value and of every
+    // blank (R3: a blank is a value). raw is "" for a NULL and would otherwise
+    // land it among the blanks.
+    if (is_null) {
+        e.is_null = true;
+        return e;
+    }
 
     switch (kind) {
         case SortKind_::Numeric: {
@@ -198,6 +209,12 @@ static SortEntry_ derive_sort_entry_(const std::string& raw,
 
 static bool sort_entry_less_(const SortEntry_& a, const SortEntry_& b, SortKind_ kind)
 {
+    // AIF-169 P4 (owner card 2026-11-29): NULL is the lowest value -- first in
+    // this ascending sequence, so last when it is walked descending. NULLs tie
+    // and keep record order.
+    if (a.is_null != b.is_null) return a.is_null;
+    if (a.is_null) return a.recno < b.recno;
+
     if (a.valid != b.valid) return a.valid && !b.valid;
 
     if (!a.valid && !b.valid) {
@@ -241,7 +258,7 @@ static bool read_sort_entry_for_recno_(xbase::DbArea& A,
         raw.clear();
     }
 
-    out = derive_sort_entry_(raw, kind, recno);
+    out = derive_sort_entry_(raw, kind, recno, xindex::nullkey::cell_is_null(A, field1));
     return true;
 }
 
@@ -296,7 +313,8 @@ static std::vector<std::uint32_t> collect_sorted_recnos_for_tag_(xbase::DbArea& 
                 raw.clear();
             }
 
-            rows.push_back(derive_sort_entry_(raw, kind, static_cast<std::uint64_t>(rn)));
+            rows.push_back(derive_sort_entry_(raw, kind, static_cast<std::uint64_t>(rn),
+                                              xindex::nullkey::cell_is_null(A, field1)));
         } while (A.skip(1));
     }
 

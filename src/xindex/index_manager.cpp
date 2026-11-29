@@ -26,6 +26,7 @@
 #include "xindex/index_manager.hpp"
 #include "cnx/cnx_backend.hpp"
 #include "xindex/cdx_native_backend.hpp"
+#include "xindex/null_key.hpp"         // AIF-169 P4: NULL in a key
 
 namespace fs = std::filesystem;
 
@@ -457,6 +458,11 @@ Key IndexManager::buildActiveTagBaseKeyFromString(const std::string& raw_value) 
 
         out.reserve(s.size());
         out.insert(out.end(), s.begin(), s.end());
+
+        // AIF-169 P4: a tag over a nullable field carries the class byte, so a
+        // VALUE key built here (a blank included) matches what rebuild and
+        // BUILDLMDB store. See xindex/null_key.hpp.
+        out = nullkey::value_key(out, nullkey::field_keys_carry_class(area_, fld));
     } catch (...) {
         out.clear();
     }
@@ -468,6 +474,14 @@ Key IndexManager::buildActiveTagBaseKeyFromCurrentRecord() const {
     const int fld = activeTagFieldIndex1();
     if (fld <= 0) return {};
     try {
+        // AIF-169 P4: a NULL cell has its own key, below every value. Without
+        // this a blank -> NULL edit kept the same key, so the (tag, key) diff in
+        // apply_replace_snapshot saw no change and the row never moved.
+        if (nullkey::cell_is_null(area_, fld)) {
+            const auto defs = area_.fields();
+            const int keylen = static_cast<int>(defs[static_cast<std::size_t>(fld - 1)].length);
+            return nullkey::null_key(static_cast<std::size_t>(keylen > 0 ? keylen : 0));
+        }
         return buildActiveTagBaseKeyFromString(area_.get(fld));
     } catch (...) {
         return {};
