@@ -200,9 +200,13 @@ inline dottalk::expr::RecordView make_record_view(const TupleRow& row) {
         if (auto pos = idx.find(name)) return row.columns[*pos].ftype;
         return std::nullopt;
     };
-    rv.field_null_unreadable = [idx, row](std::string_view name) -> bool {
-        if (auto pos = idx.find(name)) return row.columns[*pos].nullable;
-        return false;
+    // AIF-169 P3a: a TupleRow now CARRIES the stored null bit (the builder
+    // marks it TupleCellKind::Null), so ISNULL() can answer instead of
+    // refusing. Any NULL kind answers true: stored, computed or produced-absent
+    // are all SQL NULL (R5).
+    rv.get_field_is_null = [idx, row](std::string_view name) -> std::optional<bool> {
+        if (auto pos = idx.find(name)) return dottalk::is_null_cell(row.cell_kind(*pos));
+        return std::nullopt;
     };
 
     return rv;
@@ -303,9 +307,10 @@ private:
             return std::nullopt;
         };
 
-        view_.field_null_unreadable = [this](std::string_view name) -> bool {
-            if (auto pos = idx_->find(name)) return current_->columns[*pos].nullable;
-            return false;
+        // AIF-169 P3a: see make_record_view -- the row carries the bit now.
+        view_.get_field_is_null = [this](std::string_view name) -> std::optional<bool> {
+            if (auto pos = idx_->find(name)) return dottalk::is_null_cell(current_->cell_kind(*pos));
+            return std::nullopt;
         };
 
         view_.get_field_type = [this](std::string_view name) -> std::optional<char> {
@@ -315,9 +320,6 @@ private:
             if (auto pos = idx_->find(name)) return current_->columns[*pos].ftype;
             return std::nullopt;
         };
-        // get_field_is_null stays unset, exactly like make_record_view: a
-        // TupleRow source has no null concept, so ISNULL() must refuse
-        // rather than answer "not null" (see RecordView's own comment).
     }
 
     const TupleRow* current_ = nullptr;

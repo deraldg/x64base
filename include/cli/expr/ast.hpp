@@ -29,7 +29,8 @@ namespace dottalk { namespace expr {
 // propagates; COALESCE and IS NULL are the two places that catch it. A predicate
 // that throws it is UNKNOWN (SQLSEL's four-state seam). When x64 gains a stored
 // null bit (DESIGN_X64_NATIVE_NULL_V1, R5) it becomes one more source of this
-// throw, with no change in meaning.
+// throw, with no change in meaning. That happened in AIF-169 P3a: a SQLSEL
+// TupleRow cell whose stored null bit is set (VFP or x64) throws this too.
 struct SqlNull : std::runtime_error {
     explicit SqlNull(const std::string& what) : std::runtime_error(what) {}
 };
@@ -54,13 +55,8 @@ struct RecordView {
     // and ISNULL() then refuses rather than answering "not null", because a
     // confident false here is a wrong answer that looks like a right one.
     std::function<std::optional<bool>(std::string_view)> get_field_is_null;
-
-    // IS NULL's guard for a row source that carries a field which CAN hold a
-    // stored NULL but cannot read it -- SQLSEL TupleRows over a VFP nullable
-    // field, whose null bit the tuple builder does not carry yet. True means
-    // "this field may be null and I cannot tell you"; IS NULL then refuses
-    // instead of answering "not null", the confident wrong answer.
-    std::function<bool(std::string_view)> field_null_unreadable;
+    // (AIF-169 P3a removed `field_null_unreadable`, IS NULL's refusal hook for
+    // TupleRows that could not read a stored null bit. They read it now.)
 };
 
 struct Expr {

@@ -169,6 +169,85 @@ bool value_equal(const std::string& a_raw, const std::string& b_raw) {
     return a == b;
 }
 
+// ---- ORDER BY and SQL NULL (AIF-169 P3a; R4 and owner cards 2026-11-29) ----
+//
+// NULL SORTS AS THE LOWEST VALUE: first under ASC, last under DESC -- the
+// SQLite / SQL Server rule, so the SQLite oracle agrees with every default
+// sort. An item may say NULLS FIRST or NULLS LAST, which wins in either
+// direction. Every non-Present cell kind is NULL here (stored, computed and
+// outer-join produced-absent alike), because R5 gives them one meaning.
+// Before P3a the join sort ordered a produced-absent cell by its visible
+// <UNMATCHED> text; that was a placeholder, recorded at the site as one.
+enum class NullsOrder { Default, First, Last };
+
+bool nulls_sort_first(bool descending, NullsOrder nulls) {
+    if (nulls == NullsOrder::First) return true;
+    if (nulls == NullsOrder::Last) return false;
+    return !descending;
+}
+
+// Strict weak ordering over ONE sort key.
+bool sql_order_before(const std::string& a, dottalk::TupleCellKind a_kind,
+                      const std::string& b, dottalk::TupleCellKind b_kind,
+                      bool descending, NullsOrder nulls) {
+    const bool a_null = dottalk::is_null_cell(a_kind);
+    const bool b_null = dottalk::is_null_cell(b_kind);
+    if (a_null || b_null) {
+        if (a_null && b_null) return false;
+        const bool first = nulls_sort_first(descending, nulls);
+        return a_null ? first : !first;
+    }
+    return descending ? value_less(b, a) : value_less(a, b);
+}
+
+bool sql_order_equal(const std::string& a, dottalk::TupleCellKind a_kind,
+                     const std::string& b, dottalk::TupleCellKind b_kind) {
+    const bool a_null = dottalk::is_null_cell(a_kind);
+    const bool b_null = dottalk::is_null_cell(b_kind);
+    if (a_null || b_null) return a_null && b_null;
+    return value_equal(a, b);
+}
+
+// The modifiers after an ORDER BY key: [ASC|DESC] [NULLS FIRST|NULLS LAST].
+// The bad-direction wording is the one SQLSEL has always printed (a regression
+// asserts it), so it is kept word for word.
+bool parse_order_modifiers(std::istream& in, bool& descending, NullsOrder& nulls,
+                           std::string& error) {
+    descending = false;
+    nulls = NullsOrder::Default;
+    std::vector<std::string> raw;
+    for (std::string token; in >> token;) raw.push_back(token);
+    std::size_t i = 0;
+    if (i < raw.size() && up(raw[i]) != "NULLS") {
+        const std::string direction = up(raw[i]);
+        if (direction != "ASC" && direction != "DESC") {
+            error = "ORDER BY direction must be ASC or DESC (got '" + raw[i] + "')";
+            return false;
+        }
+        descending = direction == "DESC";
+        ++i;
+    }
+    if (i < raw.size() && up(raw[i]) == "NULLS") {
+        const std::string which = i + 1 < raw.size() ? up(raw[i + 1]) : std::string();
+        if (which != "FIRST" && which != "LAST") {
+            error = "ORDER BY NULLS must be followed by FIRST or LAST";
+            return false;
+        }
+        nulls = which == "FIRST" ? NullsOrder::First : NullsOrder::Last;
+        i += 2;
+    }
+    if (i < raw.size()) {
+        error = "ORDER BY: unexpected '" + raw[i] +
+                "' after the key; expected [ASC|DESC] [NULLS FIRST|NULLS LAST]";
+        return false;
+    }
+    return true;
+}
+
+const char* nulls_order_label(bool descending, NullsOrder nulls) {
+    return nulls_sort_first(descending, nulls) ? " NULLS FIRST" : " NULLS LAST";
+}
+
 bool is_identifier(const std::string& s) {
     if (s.empty() || std::isdigit(static_cast<unsigned char>(s.front()))) return false;
     return std::all_of(s.begin(), s.end(), [](unsigned char c) {
@@ -354,16 +433,37 @@ private:
     }
 };
 
-bool read_area_row(xbase::DbArea& area, std::vector<std::string>& values) {
+// AIF-169 P3a: `nulls`, when given, receives each field's STORED null bit (VFP
+// `_NullFlags` or x64 trailing bitmap), parallel to `values`. A null field's
+// value is returned empty; the caller turns the bit into TupleCellKind::Null.
+bool read_area_row(xbase::DbArea& area, std::vector<std::string>& values,
+                   std::vector<bool>* nulls = nullptr) {
     try {
         if (!area.readCurrent()) return false;
         values.clear();
         values.reserve(area.fields().size());
-        for (const auto& fd : area.fields()) values.push_back(xfg::getFieldAsString(area, fd.name));
+        if (nulls) nulls->assign(area.fields().size(), false);
+        int field1 = 0;
+        for (const auto& fd : area.fields()) {
+            ++field1;
+            const bool is_null = area.fieldIsNullable(field1) && area.fieldIsNullFromBuffer(field1);
+            if (nulls) (*nulls)[static_cast<std::size_t>(field1 - 1)] = is_null;
+            values.push_back(is_null ? std::string() : xfg::getFieldAsString(area, fd.name));
+        }
         return true;
     } catch (...) {
         return false;
     }
+}
+
+// Cell kinds for a row read by read_area_row: Present, or Null where the bit is set.
+std::vector<dottalk::TupleCellKind> kinds_from_nulls(const std::vector<bool>& nulls,
+                                                     std::size_t width) {
+    std::vector<dottalk::TupleCellKind> kinds(width, dottalk::TupleCellKind::Present);
+    for (std::size_t i = 0; i < width && i < nulls.size(); ++i) {
+        if (nulls[i]) kinds[i] = dottalk::TupleCellKind::Null;
+    }
+    return kinds;
 }
 
 enum class PredicateState { True, False, Unknown, Error };
@@ -452,7 +552,8 @@ PredicateState evaluate_tuple_predicate_node(const dottalk::expr::Expr* node,
 }
 
 // NULL-READY: SQLsel owns a four-state predicate seam. Produced-absent outer
-// cells yield UNKNOWN without pretending that x64base stores SQL NULL. Boolean
+// cells, computed NULLs and (since AIF-169 P3a) stored NULL cells all yield
+// UNKNOWN. Boolean
 // composition follows SQL truth tables, while every other evaluator error
 // remains a reported failure.
 // PERF-1a (AIF-168): the context overload is the hot path -- the caller
@@ -672,13 +773,14 @@ bool materialize_join_source(const TableRef& table,
     const std::uint64_t count = static_cast<std::uint64_t>(table.area->recCount());
     for (std::uint64_t recno = 1; recno <= count; ++recno) {
         std::vector<std::string> values;
+        std::vector<bool> nulls;
         cli::ScopedAreaSelect focus(table.area);
         try { table.area->gotoRec64(recno); } catch (...) { continue; }
-        if (!read_area_row(*table.area, values) || table.area->isDeleted()) continue;
+        if (!read_area_row(*table.area, values, &nulls) || table.area->isDeleted()) continue;
         dottalk::TupleRow row;
         row.columns = columns;
         row.values = std::move(values);
-        row.cell_kinds.assign(row.values.size(), dottalk::TupleCellKind::Present);
+        row.cell_kinds = kinds_from_nulls(nulls, row.values.size());   // AIF-169 P3a
         row.fragments.push_back({-1, recno, dottalk::TupleSourceKind::DBF,
                                  false, "SQLSEL:" + table.alias});
         rows.push_back(std::move(row));
@@ -785,6 +887,7 @@ bool execute_multi_join(const std::string& select_list,
                         const std::string& where_text,
                         const std::string& order_token,
                         bool order_desc,
+                        NullsOrder order_nulls,
                         long long limit_n,
                         QueryResult* result_out) {
     TableRef first;
@@ -939,8 +1042,9 @@ bool execute_multi_join(const std::string& select_list,
         }
         std::stable_sort(result.rows.begin(), result.rows.end(), [&](const auto& left,
                                                                      const auto& right) {
-            return order_desc ? value_less(right.values[position], left.values[position])
-                              : value_less(left.values[position], right.values[position]);
+            return sql_order_before(left.values[position], left.cell_kind(position),
+                                    right.values[position], right.cell_kind(position),
+                                    order_desc, order_nulls);
         });
     }
     const std::size_t before_limit = result.rows.size();
@@ -969,6 +1073,7 @@ bool execute_join(const std::string& select_list,
                   const std::string& where_text,
                   const std::string& order_token,
                   bool order_desc,
+                  NullsOrder order_nulls,
                   long long limit_n,
                   QueryResult* result_out) {
     if (result_out) *result_out = QueryResult{};
@@ -976,7 +1081,7 @@ bool execute_join(const std::string& select_list,
     if (join_pos == std::string::npos) return false;
     if (find_kw(from_clause, "JOIN", join_pos + 4) != std::string::npos) {
         return execute_multi_join(select_list, from_clause, where_text,
-                                  order_token, order_desc, limit_n, result_out);
+                                  order_token, order_desc, order_nulls, limit_n, result_out);
     }
 
     std::string left_text = trim(from_clause.substr(0, join_pos));
@@ -1128,12 +1233,23 @@ bool execute_join(const std::string& select_list,
         order_col = std::move(col);
     }
 
+    // AIF-169 P3a: `*_nulls` carry each side's STORED null bits (from
+    // read_area_row); a Present side's cell becomes Null where its bit is set.
     const auto make_joined_row = [&](const std::vector<std::string>& left_values,
                                      const std::vector<std::string>& right_values,
                                      std::uint64_t left_recno,
                                      std::uint64_t right_recno,
                                      dottalk::TupleCellKind left_kind,
-                                     dottalk::TupleCellKind right_kind) {
+                                     dottalk::TupleCellKind right_kind,
+                                     const std::vector<bool>& left_nulls,
+                                     const std::vector<bool>& right_nulls) {
+        const auto side_kind = [](dottalk::TupleCellKind side,
+                                  const std::vector<bool>& nulls, std::size_t i) {
+            if (side == dottalk::TupleCellKind::Present && i < nulls.size() && nulls[i]) {
+                return dottalk::TupleCellKind::Null;
+            }
+            return side;
+        };
         dottalk::TupleRow tuple;
         tuple.columns.reserve(left.area->fields().size() + right.area->fields().size());
         tuple.values.reserve(left.area->fields().size() + right.area->fields().size());
@@ -1144,10 +1260,11 @@ bool execute_join(const std::string& select_list,
                                      -1, fd.name, fd.type,
                                      static_cast<int>(fd.length), static_cast<int>(fd.decimals),
                                      left.area->fieldIsNullable(static_cast<int>(i) + 1)});
-            tuple.values.push_back(left_kind == dottalk::TupleCellKind::Present
+            const auto kind = side_kind(left_kind, left_nulls, i);
+            tuple.values.push_back(kind == dottalk::TupleCellKind::Present
                                        ? left_values[i]
                                        : std::string{});
-            tuple.cell_kinds.push_back(left_kind);
+            tuple.cell_kinds.push_back(kind);
         }
         for (std::size_t i = 0; i < right.area->fields().size(); ++i) {
             const auto& fd = right.area->fields()[i];
@@ -1155,10 +1272,11 @@ bool execute_join(const std::string& select_list,
                                      -1, fd.name, fd.type,
                                      static_cast<int>(fd.length), static_cast<int>(fd.decimals),
                                      right.area->fieldIsNullable(static_cast<int>(i) + 1)});
-            tuple.values.push_back(right_kind == dottalk::TupleCellKind::Present
+            const auto kind = side_kind(right_kind, right_nulls, i);
+            tuple.values.push_back(kind == dottalk::TupleCellKind::Present
                                        ? right_values[i]
                                        : std::string{});
-            tuple.cell_kinds.push_back(right_kind);
+            tuple.cell_kinds.push_back(kind);
         }
         tuple.fragments.push_back({-1, left_recno, dottalk::TupleSourceKind::DBF,
                                    false, "SQLSEL:" + left.alias});
@@ -1208,22 +1326,27 @@ bool execute_join(const std::string& select_list,
 
     for (std::uint64_t li = 1; li <= left_count; ++li) {
         std::vector<std::string> lv;
+        std::vector<bool> lnull;
         {
             cli::ScopedAreaSelect focus(left.area);
             left.area->gotoRec64(li);
-            if (!read_area_row(*left.area, lv) || left.area->isDeleted()) continue;
+            if (!read_area_row(*left.area, lv, &lnull) || left.area->isDeleted()) continue;
         }
 
         bool matched_outer = false;
         const auto append_match = [&](std::vector<std::string> rv,
+                                      std::vector<bool> rnull,
                                       std::uint64_t ri,
                                       bool mark_right) {
             dottalk::TupleRow candidate = make_joined_row(
                 lv, rv, li, ri, dottalk::TupleCellKind::Present,
-                dottalk::TupleCellKind::Present);
+                dottalk::TupleCellKind::Present, lnull, rnull);
             bool matches = join_kind == JoinKind::Cross;
             if (simple_equi_on) {
-                matches = value_equal(lv[on_left.field_index], rv[on_right.field_index]);
+                // NULL = anything is UNKNOWN, never a match (AIF-169 P3a).
+                const bool key_null = lnull[on_left.field_index] || rnull[on_right.field_index];
+                matches = !key_null &&
+                          value_equal(lv[on_left.field_index], rv[on_right.field_index]);
             } else if (on_program) {
                 const PredicateVerdict verdict = evaluate_tuple_predicate(on_program.get(), candidate, on_view_ctx);
                 if (verdict.state == PredicateState::Error) {
@@ -1247,7 +1370,8 @@ bool execute_join(const std::string& select_list,
                 !matched_outer) {
                 rows.push_back(make_joined_row(lv, {}, li, 0,
                                                dottalk::TupleCellKind::Present,
-                                               dottalk::TupleCellKind::ProducedAbsent));
+                                               dottalk::TupleCellKind::ProducedAbsent,
+                                               lnull, {}));
                 ++left_extended_rows;
             }
         };
@@ -1255,7 +1379,10 @@ bool execute_join(const std::string& select_list,
         bool used_index_for_outer = false;
         std::vector<std::uint64_t> probe_right_matches;
 #if DOTTALK_HAS_XINDEX
-        if (index_candidate) {
+        // A NULL outer key matches nothing; probing the index with its blank
+        // value bytes would find blank keys. Fall to the scan, where the
+        // equi check refuses it row by row (AIF-169 P3a).
+        if (index_candidate && !lnull[on_left.field_index]) {
             const std::size_t rows_before_probe = rows.size();
             try {
                 const xindex::Key key = inner_index->buildActiveTagBaseKeyFromString(
@@ -1272,14 +1399,15 @@ bool execute_join(const std::string& select_list,
                         while (found && landed_key == key) {
                             ++index_candidates;
                             std::vector<std::string> rv;
+                            std::vector<bool> rnull;
                             {
                                 cli::ScopedAreaSelect focus(right.area);
                                 if (!right.area->gotoRec64(ri) ||
-                                    !read_area_row(*right.area, rv)) {
+                                    !read_area_row(*right.area, rv, &rnull)) {
                                     probe_usable = false;
                                 } else if (!right.area->isDeleted()) {
                                     const std::size_t rows_before_candidate = rows.size();
-                                    append_match(std::move(rv), ri, false);
+                                    append_match(std::move(rv), std::move(rnull), ri, false);
                                     if (rows.size() != rows_before_candidate &&
                                         (join_kind == JoinKind::Right || join_kind == JoinKind::Full)) {
                                         probe_right_matches.push_back(ri);
@@ -1320,12 +1448,13 @@ bool execute_join(const std::string& select_list,
         ++scan_probes;
         for (std::uint64_t ri = 1; ri <= right_count; ++ri) {
             std::vector<std::string> rv;
+            std::vector<bool> rnull;
             {
                 cli::ScopedAreaSelect focus(right.area);
                 right.area->gotoRec64(ri);
-                if (!read_area_row(*right.area, rv) || right.area->isDeleted()) continue;
+                if (!read_area_row(*right.area, rv, &rnull) || right.area->isDeleted()) continue;
             }
-            append_match(std::move(rv), ri, true);
+            append_match(std::move(rv), std::move(rnull), ri, true);
             if (!join_evaluation_error.empty()) break;
         }
         if (!join_evaluation_error.empty()) break;
@@ -1341,14 +1470,15 @@ bool execute_join(const std::string& select_list,
         for (std::uint64_t ri = 1; ri <= right_count; ++ri) {
             if (right_matched[static_cast<std::size_t>(ri)]) continue;
             std::vector<std::string> rv;
+            std::vector<bool> rnull;
             {
                 cli::ScopedAreaSelect focus(right.area);
                 right.area->gotoRec64(ri);
-                if (!read_area_row(*right.area, rv) || right.area->isDeleted()) continue;
+                if (!read_area_row(*right.area, rv, &rnull) || right.area->isDeleted()) continue;
             }
             rows.push_back(make_joined_row({}, rv, 0, ri,
                                            dottalk::TupleCellKind::ProducedAbsent,
-                                           dottalk::TupleCellKind::Present));
+                                           dottalk::TupleCellKind::Present, {}, rnull));
             ++right_extended_rows;
         }
     }
@@ -1383,12 +1513,16 @@ bool execute_join(const std::string& select_list,
         return trim(dottalk::render_tuple_cell(one.value, one.kind));
     };
     if (order_col) {
-        // NULL-READY: ProducedAbsent orders by its visible marker today. Stored
-        // NULL will need an explicit NULLS FIRST/LAST ruling at this site.
+        // AIF-169 P3a: every NULL kind -- produced-absent included -- sorts
+        // as the lowest value unless the item says NULLS FIRST/LAST. This
+        // site used to order a produced-absent cell by its <UNMATCHED> text.
         std::stable_sort(rows.begin(), rows.end(), [&](const dottalk::TupleRow& a,
                                                        const dottalk::TupleRow& b) {
-            return order_desc ? value_less(rendered_cell(b, *order_col), rendered_cell(a, *order_col))
-                              : value_less(rendered_cell(a, *order_col), rendered_cell(b, *order_col));
+            const CellView ca = cell(a, *order_col);
+            const CellView cb = cell(b, *order_col);
+            return sql_order_before(trim(std::string(ca.value)), ca.kind,
+                                    trim(std::string(cb.value)), cb.kind,
+                                    order_desc, order_nulls);
         });
     }
 
@@ -2241,7 +2375,8 @@ bool execute_expression_projection(const std::string& tail,
                   << result.rows.size() << " row(s).\n";
     }
 
-    struct OrderPlan { std::size_t position = 0; bool descending = false; };
+    struct OrderPlan { std::size_t position = 0; bool descending = false;
+                       NullsOrder nulls = NullsOrder::Default; };
     std::vector<OrderPlan> order;
     if (order_pos != std::string::npos) {
         const std::size_t end = limit_pos != std::string::npos && limit_pos > order_pos
@@ -2254,28 +2389,30 @@ bool execute_expression_projection(const std::string& tail,
         text = trim(text.substr(2));
         for (std::string item : split_csv(text)) {
             bool descending = false;
+            NullsOrder nulls = NullsOrder::Default;
             std::istringstream in(item);
-            std::string token, direction, extra;
-            in >> token >> direction >> extra;
-            if (token.empty() || !extra.empty() ||
-                (!direction.empty() && up(direction) != "ASC" && up(direction) != "DESC")) {
-                std::cout << "SQLSEL: invalid ORDER BY item '" << item << "'.\n";
+            std::string token, modifier_error;
+            in >> token;
+            if (token.empty() || !parse_order_modifiers(in, descending, nulls, modifier_error)) {
+                std::cout << "SQLSEL: invalid ORDER BY item '" << item << "'"
+                          << (modifier_error.empty() ? "" : " -- " + modifier_error) << ".\n";
                 return true;
             }
-            descending = up(direction) == "DESC";
             std::size_t position = 0;
             if (!resolve_result_column(result, token, position, error)) {
                 std::cout << "SQLSEL: ORDER BY " << error << ".\n";
                 return true;
             }
-            order.push_back({position, descending});
+            order.push_back({position, descending, nulls});
         }
         std::stable_sort(result.rows.begin(), result.rows.end(), [&](const auto& left,
                                                                      const auto& right) {
             for (const OrderPlan& one : order) {
-                if (value_equal(left.values[one.position], right.values[one.position])) continue;
-                const bool less = value_less(left.values[one.position], right.values[one.position]);
-                return one.descending ? !less : less;
+                if (sql_order_equal(left.values[one.position], left.cell_kind(one.position),
+                                    right.values[one.position], right.cell_kind(one.position))) continue;
+                return sql_order_before(left.values[one.position], left.cell_kind(one.position),
+                                        right.values[one.position], right.cell_kind(one.position),
+                                        one.descending, one.nulls);
             }
             return false;
         });
@@ -2396,23 +2533,20 @@ bool execute_aggregate_term(const std::string& tail,
 
     std::string order_text;
     bool order_desc = false;
+    NullsOrder order_nulls = NullsOrder::Default;
     if (order_pos != std::string::npos) {
         order_text = trim(tail.substr(order_pos + 5, clause_end(order_pos) - order_pos - 5));
         std::istringstream in(order_text);
         std::string by;
         in >> by >> order_text;
         if (up(by) != "BY" || order_text.empty()) {
-            std::cout << "SQLSEL: expected ORDER BY <result-column> [ASC|DESC].\n";
+            std::cout << "SQLSEL: expected ORDER BY <result-column> [ASC|DESC] [NULLS FIRST|NULLS LAST].\n";
             return true;
         }
-        std::string direction;
-        if (in >> direction) {
-            if (up(direction) == "DESC") order_desc = true;
-            else if (up(direction) != "ASC") {
-                std::cout << "SQLSEL: ORDER BY direction must be ASC or DESC (got '"
-                          << direction << "').\n";
-                return true;
-            }
+        std::string modifier_error;
+        if (!parse_order_modifiers(in, order_desc, order_nulls, modifier_error)) {
+            std::cout << "SQLSEL: " << modifier_error << ".\n";
+            return true;
         }
     }
 
@@ -2762,7 +2896,7 @@ bool execute_aggregate_term(const std::string& tail,
                 ++contributed[item_index];
             }
             // AIF-169 item 4: SUM/AVG/MIN/MAX over no contributing row is SQL
-            // NULL. It still renders blank, as it always printed.
+            // NULL. Since P3a it renders .NULL. (owner card 2026-11-29).
             dottalk::TupleCellKind aggregate_kind = dottalk::TupleCellKind::Present;
             if (item.kind == AggregateKind::Count) {
                 output.values.push_back(std::to_string(values.size()));
@@ -2904,11 +3038,13 @@ bool execute_aggregate_term(const std::string& tail,
         }
         std::stable_sort(result.rows.begin(), result.rows.end(), [&](const auto& left,
                                                                      const auto& right) {
-            return order_desc ? value_less(right.values[order_column], left.values[order_column])
-                              : value_less(left.values[order_column], right.values[order_column]);
+            return sql_order_before(left.values[order_column], left.cell_kind(order_column),
+                                    right.values[order_column], right.cell_kind(order_column),
+                                    order_desc, order_nulls);
         });
         std::cout << "SQLSEL: aggregate ORDER BY " << order_text
-                  << (order_desc ? " DESC" : " ASC") << " -- materialized sort over "
+                  << (order_desc ? " DESC" : " ASC")
+                  << (order_nulls == NullsOrder::Default ? "" : nulls_order_label(order_desc, order_nulls)) << " -- materialized sort over "
                   << result.rows.size() << " group(s).\n";
     }
     const std::size_t before_limit = result.rows.size();
@@ -3122,6 +3258,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
     // ORDER BY <field> [ASC|DESC]
     std::string order_field;
     bool order_desc = false;
+    NullsOrder order_nulls = NullsOrder::Default;
     if (order_pos != std::string::npos) {
         std::size_t order_end = tail.size();
         if (limit_pos != std::string::npos && limit_pos > order_pos) order_end = limit_pos;
@@ -3138,14 +3275,10 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
             std::cout << "SQLSEL: ORDER BY requires a field name.\n";
             return true;
         }
-        std::string dir;
-        if (os >> dir) {
-            const std::string D = up(dir);
-            if (D == "DESC")      order_desc = true;
-            else if (D != "ASC") {
-                std::cout << "SQLSEL: ORDER BY direction must be ASC or DESC (got '" << dir << "').\n";
-                return true;
-            }
+        std::string modifier_error;
+        if (!parse_order_modifiers(os, order_desc, order_nulls, modifier_error)) {
+            std::cout << "SQLSEL: " << modifier_error << ".\n";
+            return true;
         }
         if (!is_bare_column(order_field)) {
             std::cout << "SQLSEL: ORDER BY accepts a bare field name (got '" << order_field << "').\n";
@@ -3189,11 +3322,11 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
         }
         if (!select_distinct) {
             return execute_join(select_list, table_clause, where_text,
-                                order_field, order_desc, limit_n, result_out);
+                                order_field, order_desc, order_nulls, limit_n, result_out);
         }
         QueryResult result;
         if (!execute_join(select_list, table_clause, where_text,
-                          order_field, order_desc, -1, &result) || !result.ok) {
+                          order_field, order_desc, order_nulls, -1, &result) || !result.ok) {
             return true;
         }
         const std::size_t input_rows = result.rows.size();
@@ -3347,7 +3480,8 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
     // Two passes. PASS 1 collects every matching recno (plus its sort key when
     // ORDER BY is present); PASS 2 projects. Collecting first is what makes
     // ORDER BY correct: LIMIT must cut the SORTED set, not the scan order.
-    struct MatchRow { int64_t recno; std::string key; };
+    // key_null: the ORDER BY field's STORED null bit for this row (AIF-169 P3a).
+    struct MatchRow { int64_t recno; std::string key; bool key_null = false; };
     std::vector<MatchRow> matches;
     long long matched_total = 0;
     std::string scan_error;
@@ -3561,6 +3695,8 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
                                             if (want_keys && order_field1 > 0) {
                                                 try { m.key = trim(priv.decodeFieldFromBuffer(order_field1)); }
                                                 catch (...) { m.key.clear(); }
+                                                m.key_null = priv.fieldIsNullable(order_field1) &&
+                                                             priv.fieldIsNullFromBuffer(order_field1);
                                             }
                                             out->found.push_back(std::move(m));
                                         }
@@ -3661,6 +3797,11 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
                         if (!order_field.empty()) {
                             try { m.key = trim(xfg::getFieldAsString(*area, order_field)); }
                             catch (...) { m.key.clear(); }
+                            try {
+                                const int f1 = xfg::resolve_field_index_std(*area, order_field) + 1;
+                                m.key_null = f1 > 0 && area->fieldIsNullable(f1) &&
+                                             area->fieldIsNullFromBuffer(f1);
+                            } catch (...) { m.key_null = false; }
                         }
                         matches.push_back(std::move(m));
                     }
@@ -3688,10 +3829,14 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
             if (!have_field) {
                 scan_error = "ORDER BY field '" + order_field + "' is not in " + table_name + ".";
             } else {
+                const auto kind_of = [](bool is_null) {
+                    return is_null ? dottalk::TupleCellKind::Null : dottalk::TupleCellKind::Present;
+                };
                 std::stable_sort(matches.begin(), matches.end(),
                     [&](const MatchRow& a, const MatchRow& b) {
-                        return order_desc ? value_less(b.key, a.key)
-                                          : value_less(a.key, b.key);
+                        return sql_order_before(a.key, kind_of(a.key_null),
+                                                b.key, kind_of(b.key_null),
+                                                order_desc, order_nulls);
                     });
             }
         }
@@ -3792,6 +3937,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
         // production seek() consumer (P1.5).
         std::cout << "SQLSEL: ORDER BY " << order_field
                   << (order_desc ? " DESC" : " ASC")
+                  << (order_nulls == NullsOrder::Default ? "" : nulls_order_label(order_desc, order_nulls))
                   << " -- materialized sort over " << matched_total << " matching row(s).\n";
     }
     return true;
@@ -4495,6 +4641,12 @@ bool materialize_dml_source(const TableRef& table,
             for (const auto& [field1, value] : change.new_values) {
                 if (field1 > 0 && static_cast<std::size_t>(field1) <= row.values.size()) {
                     row.values[static_cast<std::size_t>(field1 - 1)] = value;
+                    // A buffered value replaces a stored NULL (the buffer holds
+                    // values only) -- AIF-169 P3a.
+                    if (static_cast<std::size_t>(field1) <= row.cell_kinds.size()) {
+                        row.cell_kinds[static_cast<std::size_t>(field1 - 1)] =
+                            dottalk::TupleCellKind::Present;
+                    }
                 }
             }
         }

@@ -25,7 +25,8 @@
 ; NORMALIZATION RULES (the oracle side does the mapping, never SQLSEL):
 ;   N1 stored NULL  -> IFNULL(col,'')            (x64 typed blank)
 ;   N2 outer-join absence -> IFNULL(col,'<UNMATCHED>')  (ProducedAbsent marker)
-;   N3 SUM/MIN/MAX over no non-blank input -> IFNULL(agg,'')  (R28 skip-blank)
+;   N3 SUM/MIN/MAX over no non-blank input -> IFNULL(agg,'.NULL.')  (R28 skip-blank;
+;      SQLSEL renders an empty aggregate .NULL. since AIF-169 P3a, owner card 2026-11-29)
 ;   N4 dates are C(10) ISO text on BOTH sides (no D fields in Cascade): compare
 ;      as strings; never julianday('now') -- every date window is a pinned
 ;      literal so the answer cannot drift with the clock.
@@ -38,7 +39,7 @@
 ;      matches SQLite's REAL text; a COMPUTED value (arithmetic, SUM) prints
 ;      %.6f (2.000000), so the oracle wraps those in printf('%.6f',..).
 ;      printf('%.6f',NULL) is 0.000000 in SQLite, NOT NULL, so a nullable
-;      aggregate is CASE WHEN agg IS NULL THEN '' ELSE printf(..) END.
+;      aggregate is CASE WHEN agg IS NULL THEN '.NULL.' ELSE printf(..) END.
 ;   N9 ROUND() and the other numeric functions print the shortest form
 ;      (%.15g with trailing zeros dropped: 2600, 2586.4, 0), so the oracle
 ;      wraps a ROUND result in printf('%.15g',..). A COALESCE prints whichever

@@ -48,10 +48,10 @@ struct TupleColumn {
     char        ftype = ' ';
     int         flen  = 0;
     int         fdec  = 0;
-    // AIF-169 item 4: the source field can hold a STORED null (a VFP nullable
-    // field). TupleRows do not carry that bit yet, so IS NULL refuses on such
-    // a column rather than answering "not null". x64 fields are never nullable
-    // today; R5 of DESIGN_X64_NATIVE_NULL_V1 changes that.
+    // AIF-169: the source field can hold a STORED null (a VFP nullable field,
+    // or since P1 an x64 field declared NULL). Since P3a the tuple builder
+    // carries the stored bit as TupleCellKind::Null, so this is descriptive
+    // metadata about the column, not a refusal trigger.
     bool        nullable = false;
 };
 
@@ -70,13 +70,17 @@ struct TupleFragment {
 enum class TupleCellKind : std::uint8_t {
     Present,
     ProducedAbsent,
-    // AIF-169 item 4: SQL NULL computed by an expression or an aggregate (CASE
-    // with no ELSE, COALESCE of all NULLs, SUM/AVG/MIN/MAX over no contributing
-    // row). It is NOT a blank -- predicates see UNKNOWN, aggregates skip it,
-    // COALESCE passes over it -- but it RENDERS as a blank, which is exactly
-    // what an empty aggregate printed before it was typed NULL, so no output
-    // changed. A display token for NULL (`.NULL.`?) is one switch below and is
-    // left for the x64 NULL rulings (R5).
+    // SQL NULL. Two producers, ONE kind, because nothing downstream may treat
+    // them differently (R5: standard SQL NULL logic):
+    //   * computed (AIF-169 item 4): CASE with no ELSE, COALESCE of all NULLs,
+    //     SUM/AVG/MIN/MAX over no contributing row;
+    //   * STORED (AIF-169 P3a): the source field's null bit is set -- a VFP
+    //     `_NullFlags` bit or an x64 trailing-bitmap bit. The tuple builder
+    //     marks it; the value string is empty.
+    // It is NOT a blank -- predicates see UNKNOWN, aggregates skip it,
+    // COALESCE passes over it -- and it RENDERS as `.NULL.` (owner card
+    // 2026-11-29: the same token LIST prints), so a NULL and a blank never look
+    // alike on screen (R3).
     Null
 };
 
@@ -86,6 +90,7 @@ inline constexpr bool is_null_cell(TupleCellKind kind) {
 }
 
 inline constexpr std::string_view kProducedAbsentMarker = "<UNMATCHED>";
+inline constexpr std::string_view kNullMarker = ".NULL.";
 
 // NULL-READY: every absent kind renders through this one routine. SQLsel LEFT
 // JOIN is the first producer; future stored NULL must extend this switch rather
@@ -97,7 +102,7 @@ inline std::string render_tuple_cell(std::string_view value, TupleCellKind kind)
         case TupleCellKind::ProducedAbsent:
             return std::string(kProducedAbsentMarker);
         case TupleCellKind::Null:
-            return {};
+            return std::string(kNullMarker);
     }
     return {};
 }

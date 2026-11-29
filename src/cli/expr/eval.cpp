@@ -443,10 +443,6 @@ bool IsNullTest::eval(const RecordView& rv) const {
         // by evalString above.
         const auto answer = rv.get_field_is_null(fr->name);
         if (answer && *answer) is_null = true;
-      } else if (rv.field_null_unreadable && rv.field_null_unreadable(fr->name)) {
-        throw std::runtime_error(
-            "IS NULL: '" + fr->name + "' is a nullable field, and this row source "
-            "cannot read its stored NULL yet -- refusing rather than answering");
       }
     }
   }

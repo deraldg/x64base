@@ -25,7 +25,8 @@
 ; NORMALIZATION RULES (the oracle side does the mapping, never SQLSEL):
 ;   N1 stored NULL  -> IFNULL(col,'')            (x64 typed blank)
 ;   N2 outer-join absence -> IFNULL(col,'<UNMATCHED>')  (ProducedAbsent marker)
-;   N3 SUM/MIN/MAX over no non-blank input -> IFNULL(agg,'')  (R28 skip-blank)
+;   N3 SUM/MIN/MAX over no non-blank input -> IFNULL(agg,'.NULL.')  (R28 skip-blank;
+;      SQLSEL renders an empty aggregate .NULL. since AIF-169 P3a, owner card 2026-11-29)
 ;   N4 dates are C(10) ISO text on BOTH sides (no D fields in Cascade): compare
 ;      as strings; never julianday('now') -- every date window is a pinned
 ;      literal so the answer cannot drift with the clock.
@@ -38,7 +39,7 @@
 ;      matches SQLite's REAL text; a COMPUTED value (arithmetic, SUM) prints
 ;      %.6f (2.000000), so the oracle wraps those in printf('%.6f',..).
 ;      printf('%.6f',NULL) is 0.000000 in SQLite, NOT NULL, so a nullable
-;      aggregate is CASE WHEN agg IS NULL THEN '' ELSE printf(..) END.
+;      aggregate is CASE WHEN agg IS NULL THEN '.NULL.' ELSE printf(..) END.
 ;   N9 ROUND() and the other numeric functions print the shortest form
 ;      (%.15g with trailing zeros dropped: 2600, 2586.4, 0), so the oracle
 ;      wraps a ROUND result in printf('%.15g',..). A COALESCE prints whichever
@@ -237,16 +238,16 @@ FORMULA "CASOR-O06-BEGIN"
 SQLITE SELECT SELECT SO_Number,Required_Date,IFNULL(Ship_Date,''),Status FROM Sales_Orders WHERE Ship_Date > Required_Date OR (Ship_Date IS NULL AND Required_Date < '2026-04-01') ORDER BY SO_Number;
 FORMULA "CASOR-O06-END"
 FORMULA "CASOR-O07-BEGIN"
-SQLITE SELECT SELECT a.Account_Code,a.Account_Type,CASE WHEN SUM(j.Debit) IS NULL THEN '' ELSE printf('%.6f',SUM(j.Debit)) END,CASE WHEN SUM(j.Credit) IS NULL THEN '' ELSE printf('%.6f',SUM(j.Credit)) END FROM GL_Accounts a LEFT JOIN GL_Journal j ON j.Account_ID = a.Account_ID GROUP BY a.Account_Code,a.Account_Type ORDER BY a.Account_Code;
+SQLITE SELECT SELECT a.Account_Code,a.Account_Type,CASE WHEN SUM(j.Debit) IS NULL THEN '.NULL.' ELSE printf('%.6f',SUM(j.Debit)) END,CASE WHEN SUM(j.Credit) IS NULL THEN '.NULL.' ELSE printf('%.6f',SUM(j.Credit)) END FROM GL_Accounts a LEFT JOIN GL_Journal j ON j.Account_ID = a.Account_ID GROUP BY a.Account_Code,a.Account_Type ORDER BY a.Account_Code;
 FORMULA "CASOR-O07-END"
 FORMULA "CASOR-O08-BEGIN"
 SQLITE SELECT SELECT c.Customer_Code,ar.Invoice_Number,ar.Due_Date,printf('%.6f',ar.Total_Amount - ar.Amount_Paid) AS Balance,ar.Status FROM AR_Invoices ar JOIN Customers c ON c.Customer_ID = ar.Customer_ID WHERE ar.Status IN ('OPEN','PARTIAL') AND ar.Due_Date < '2026-04-30' ORDER BY ar.Invoice_Number;
 FORMULA "CASOR-O08-END"
 FORMULA "CASOR-O09-BEGIN"
-SQLITE SELECT SELECT po.PO_Number,v.Vendor_Code,po.Total_Amount,COUNT(r.Receipt_ID),CASE WHEN SUM(r.Qty_Accepted) IS NULL THEN '' ELSE printf('%.6f',SUM(r.Qty_Accepted)) END FROM Purchase_Orders po JOIN Vendors v ON v.Vendor_ID = po.Vendor_ID LEFT JOIN Receiving r ON r.PO_ID = po.PO_ID GROUP BY po.PO_Number,v.Vendor_Code,po.Total_Amount ORDER BY po.PO_Number;
+SQLITE SELECT SELECT po.PO_Number,v.Vendor_Code,po.Total_Amount,COUNT(r.Receipt_ID),CASE WHEN SUM(r.Qty_Accepted) IS NULL THEN '.NULL.' ELSE printf('%.6f',SUM(r.Qty_Accepted)) END FROM Purchase_Orders po JOIN Vendors v ON v.Vendor_ID = po.Vendor_ID LEFT JOIN Receiving r ON r.PO_ID = po.PO_ID GROUP BY po.PO_Number,v.Vendor_Code,po.Total_Amount ORDER BY po.PO_Number;
 FORMULA "CASOR-O09-END"
 FORMULA "CASOR-O10-BEGIN"
-SQLITE SELECT SELECT Pay_Type,COUNT(*),COUNT(Hourly_Rate),COUNT(Annual_Salary),IFNULL(MIN(Hourly_Rate),''),IFNULL(MAX(Annual_Salary),'') FROM Employees GROUP BY Pay_Type ORDER BY Pay_Type;
+SQLITE SELECT SELECT Pay_Type,COUNT(*),COUNT(Hourly_Rate),COUNT(Annual_Salary),IFNULL(MIN(Hourly_Rate),'.NULL.'),IFNULL(MAX(Annual_Salary),'.NULL.') FROM Employees GROUP BY Pay_Type ORDER BY Pay_Type;
 FORMULA "CASOR-O10-END"
 FORMULA "CASOR-O11-BEGIN"
 SQLITE SELECT SELECT c.Customer_Code,c.Customer_Name FROM Customers c WHERE EXISTS (SELECT ar.AR_Invoice_ID FROM AR_Invoices ar WHERE ar.Customer_ID = c.Customer_ID AND ar.Status <> 'PAID') ORDER BY c.Customer_Code;

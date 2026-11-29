@@ -10,15 +10,16 @@
 ;
 ; WHAT IS SQL NULL HERE (and nothing else is):
 ;   - an outer-join produced-absent cell (renders <UNMATCHED>)
-;   - a CASE with no matching WHEN and no ELSE        (renders blank)
-;   - COALESCE / NVL over all-NULL arguments           (renders blank)
-;   - SUM/AVG/MIN/MAX over no contributing row          (renders blank, as before)
+;   - a CASE with no matching WHEN and no ELSE        (renders .NULL.)
+;   - COALESCE / NVL over all-NULL arguments           (renders .NULL.)
+;   - SUM/AVG/MIN/MAX over no contributing row          (renders .NULL.)
+;   - since AIF-169 P3a, a stored NULL cell (x64 or VFP nullable field); that
+;     lane is graded by SQLSEL_STORED_NULL, not here.
 ;   A stored blank is a VALUE: `CUST IS NULL` is FALSE for a blank CUST (S06).
-;   A VFP nullable field REFUSES IS NULL (R1): its null bit is not carried into
-;   SQLSEL rows yet, and "not null" would be a confident wrong answer.
+;   Owner card 2026-11-29: SQLSEL displays NULL as .NULL., the same as LIST.
 ;
 ; ORACLE NORMALIZATION (SQLite side only; SQLSEL is never bent):
-;   NULL rendered blank -> IFNULL(x,''); computed numbers -> printf('%.6f',x);
+;   NULL rendered .NULL. -> IFNULL(x,'.NULL.'); numbers -> printf('%.6f',x);
 ;   SQLSEL's literal 0 prints 0.000000, so S08's empty group maps to that.
 ;
 ; Disposable SANDBOX tables, rebuilt every run; mints no catalog rows.
@@ -35,7 +36,6 @@ CLOSE ALL
 ERASE TABLE NC_CUST CONFIRM
 ERASE TABLE NC_ORD CONFIRM
 ERASE TABLE NC_SHIP CONFIRM
-ERASE TABLE NC_VFP CONFIRM
 
 CREATE X64 NC_CUST (CUST C(8), REGION C(8))
 APPEND
@@ -101,23 +101,12 @@ REPLACE ORD_ID WITH "9"
 REPLACE SHIPPED WITH "2026-03-09"
 CLOSE
 
-CREATE VFP NC_VFP (ID N(4,0), NOTE C(8) NULL)
-APPEND
-REPLACE ID WITH 1
-REPLACE NOTE WITH "kept"
-APPEND
-REPLACE ID WITH 2
-REPLACE NOTE WITH NULL
-CLOSE
-
 SELECT 1
 USE NC_CUST
 SELECT 2
 USE NC_ORD
 SELECT 3
 USE NC_SHIP
-SELECT 4
-USE NC_VFP NOINDEX
 
 FORMULA "NC-S01-BEGIN"
 SQLSEL SELECT ID,CASE WHEN QTY >= 10 THEN 'BULK' WHEN QTY >= 1 THEN 'UNIT' ELSE 'NONE' END AS BAND FROM NC_ORD
@@ -168,7 +157,6 @@ SQLSEL SELECT C.CUST,CASE WHEN SUM(O.QTY) IS NULL THEN 'NO ORDERS' ELSE 'ORDERS'
 FORMULA "NC-S12-END"
 
 FORMULA "NC-REFUSALS-BEGIN"
-SQLSEL SELECT ID FROM NC_VFP WHERE NOTE IS NULL
 SQLSEL SELECT ID,CASE WHEN QTY > 1 'X' END AS BAD FROM NC_ORD
 SQLSEL SELECT SUM(QTY,PRICE) FROM NC_ORD
 FORMULA "NC-REFUSALS-END"
@@ -187,7 +175,7 @@ SQLITE SELECT SELECT ID,CASE WHEN QTY>=10 THEN 'BULK' WHEN QTY>=1 THEN 'UNIT' EL
 FORMULA "NC-O01-END"
 
 FORMULA "NC-O02-BEGIN"
-SQLITE SELECT SELECT ID,IFNULL(CASE ORD_STAT WHEN 'OPEN' THEN 'O' WHEN 'SHIPPED' THEN 'S' END,'') FROM NC_ORD;
+SQLITE SELECT SELECT ID,IFNULL(CASE ORD_STAT WHEN 'OPEN' THEN 'O' WHEN 'SHIPPED' THEN 'S' END,'.NULL.') FROM NC_ORD;
 FORMULA "NC-O02-END"
 
 FORMULA "NC-O03-BEGIN"
@@ -237,6 +225,5 @@ CLOSE ALL
 ERASE TABLE NC_CUST CONFIRM
 ERASE TABLE NC_ORD CONFIRM
 ERASE TABLE NC_SHIP CONFIRM
-ERASE TABLE NC_VFP CONFIRM
 
 FORMULA "NC-END"

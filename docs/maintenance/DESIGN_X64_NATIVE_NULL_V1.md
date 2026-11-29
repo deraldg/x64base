@@ -172,3 +172,29 @@ The gold standard (P1-P4) is reachable at gold prices. P5 is the only item that 
     explicit `ORDER BY ... NULLS FIRST | NULLS LAST`.
 - Related ruling already in force (2026-11-28 card, AIF-169): on x64 today a **blank is a value, not
   NULL**; IS NULL on a VFP nullable column refuses in SQLSEL until StoredNull exists.
+
+## 10. Build status
+
+- **Two owner cards, 2026-11-29**, refining R4 and display:
+  - **NULL is the lowest value.** It sorts first under ASC and last under DESC, as SQLite and SQL Server
+    do. An explicit `NULLS FIRST` or `NULLS LAST` wins in either direction. This sharpens R4, whose
+    "NULLS FIRST default" was written with ASC in mind.
+  - **SQLSEL displays NULL as `.NULL.`**, the same token LIST uses. This covers computed NULLs (CASE with
+    no ELSE match, all-NULL COALESCE, empty SUM/AVG/MIN/MAX), which printed blank before. An outer-join
+    absence still prints `<UNMATCHED>`.
+- **P1 (format): committed 792f6a04a.** Covers the declared bitmap, reader refusals and PRIMARY on a NULL
+  field. Graded by ctest `dottalkpp_x64_null_format_test` and `REGRESSION RUN X64NULLASSERT`.
+- **P3a (SQLSEL reads stored NULL): built 2026-11-29.**
+  - The tuple builder marks a stored NULL cell (the x64 bitmap or VFP `_NullFlags`) as
+    `TupleCellKind::Null`, the same kind computed NULLs use. A TABLE-buffered value overrides the stored
+    bit.
+  - The SQLSEL join row sources (two-table and multi-join) carry the same masks. An equi-join never
+    matches a NULL key.
+  - Every ORDER BY site uses one comparator with the rule above. The IS NULL refusal on VFP nullable
+    columns is retired.
+  - Graded by `REGRESSION RUN SQLSEL_STORED_NULL` (24 SQLite pairs). `SQLSEL_NULL_CASE`,
+    `SQLSEL_AGGREGATES` and `SQLSEL_CASCADE` were updated for the `.NULL.` display.
+  - Known wording gap: the R28 aggregate report still counts a NULL cell under "blank".
+- **Next: P3b.** SQLSEL INSERT and UPDATE will write NULL through TableBuffer plus a new WAL record, and
+  R2 will make an omitted nullable column NULL on INSERT. After that come P2 (conversions) and then P4
+  (index keys).
