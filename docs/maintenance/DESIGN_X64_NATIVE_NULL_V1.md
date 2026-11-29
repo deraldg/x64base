@@ -1,9 +1,9 @@
 # x64 native NULL: a declared per-row null bitmap (design draft for review)
 
-    status  : DRAFT FOR OWNER REVIEW. Read-only analysis from source; nothing changed, nothing run.
+    status  : RULED 2026-11-28 (R1-R5, section 9); implementation not started. Analysis from source.
     author  : member.ai.claude (cloud thread), 2026-11-28
     owner   : member.derald
-    asks    : 5 rulings (section 8). No AIF claimed; proposed as a new AIF, sibling to AIF-091 (VFP NULL).
+    asks    : 5 rulings (section 8); ALL FIVE ruled 2026-11-28 (section 9). No AIF claimed; proposed as a new AIF, sibling to AIF-091 (VFP NULL).
     origin  : owner 2026-11-28: "we always want the gold standard, unless it costs platinum ...
               what is the professional way? We are not tied to VFP."
 
@@ -141,3 +141,34 @@ The gold standard (P1-P4) is reachable at gold prices. P5 is the only item that 
 - **R5** Native xBase language: VFP-style (ISNULL, `.NULL.` display, propagation in expressions only) or
   full SQL semantics everywhere? *Recommended: VFP-style for native; full SQL semantics in SQLSEL only.*
   This is the platinum item and the one for our deep discussion.
+
+## 9. Rulings recorded
+
+- **R5 -- RULED 2026-11-28 (owner, member.derald).** Owner's words: "Dotscript is procedural and not
+  intensive ... it doesn't mean sqlsel has to follow vfp conventions", then "ignore if else and follow the
+  standard sql logic".
+  - **SQLSEL follows standard SQL NULL logic, with no VFP conventions.** That means three-valued
+    comparisons (`x = NULL` is UNKNOWN, never TRUE), WHERE/ON/HAVING keep TRUE only, aggregates skip NULL,
+    `IS [NOT] NULL` / `COALESCE` / `CASE` behave as in the SQL standard, NULLs group together, and a join
+    key never matches NULL. Where VFP and the SQL standard differ, SQLSEL takes the standard.
+  - **Native commands and DotScript stay VFP-style.** `ISNULL()`, `.NULL.` display, NULL carried through
+    expressions; a condition that evaluates to NULL in `FOR` / `WHILE` / `IF` / `ELSE` is not TRUE (the row
+    or branch is not taken). SQL three-valued logic is **not** extended to the procedural `IF`/`ELSE` path.
+    This is the P5 platinum item, declined.
+  - Consequence to document: the same table can answer differently in the two languages (for example
+    native `COUNT FOR x = y` versus SQLSEL `COUNT(*) ... WHERE x = y` once stored NULLs exist). The manual
+    must say so where each is described.
+  - Nothing built for R5 yet. It shapes P3 (SQLSEL semantics, partly done in AIF-169 item 4: IS NULL,
+    COALESCE/NVL/IFNULL, CASE, empty aggregate = NULL) and rules P5 out.
+- **R1-R4 -- RULED 2026-11-28 (owner, "all 4"), each as recommended in section 8:**
+  - **R1** x64 NULL is the **declared per-row null bitmap** of sections 3.1-3.2 (table flag
+    `DBF64_FLAG_HAS_NULL_BITMAP`, field flag `X64_FIELD_FLAG_NULLABLE`, `null_bitmap_bytes` in the header,
+    trailing bitmap, no hidden column), not VFP `_NullFlags`. Varchar gets its own length encoding.
+  - **R2** A nullable field given no value is **NULL on SQLSEL INSERT** and **blank on native APPEND
+    BLANK**. Both documented where the commands are.
+  - **R3** In a nullable column a stored **blank is a value, distinct from NULL** (the same principle as
+    the 2026-11-28 "blank is a value" card, now extended to nullable columns).
+  - **R4** **NULLS FIRST** is the default sort position (VFP and SQL Server precedent), and SQLSEL gains
+    explicit `ORDER BY ... NULLS FIRST | NULLS LAST`.
+- Related ruling already in force (2026-11-28 card, AIF-169): on x64 today a **blank is a value, not
+  NULL**; IS NULL on a VFP nullable column refuses in SQLSEL until StoredNull exists.
