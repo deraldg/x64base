@@ -480,8 +480,11 @@ bool serialize_x64_dbf(std::ostream& out,
     bool hasMemo = false;
     std::vector<std::string> fieldNames;
     std::vector<std::uint32_t> fieldLengths;
+    std::vector<std::uint16_t> fieldFlags;
     fieldNames.reserve(fields.size());
     fieldLengths.reserve(fields.size());
+    fieldFlags.reserve(fields.size());
+    std::uint64_t nullableCount = 0;
 
     std::uint64_t recLenWide = 1; // delete flag
     for (const auto& f : fields)
@@ -498,7 +501,28 @@ bool serialize_x64_dbf(std::ostream& out,
         if (f.type == 'M') hasMemo = true;
         fieldNames.push_back(f.name);
         fieldLengths.push_back(f.len);
+
+        // AIF-169 P1. Until now `f.nullable` was dropped here, so
+        // `CREATE X64 ... NULL` made a NOT NULL field and said nothing. The
+        // declaration lives in the field's X64M entry, so it needs an entry:
+        // the metadata builder skips a name that is empty or does not fit,
+        // and a NULL declaration with nowhere to live must refuse, not vanish.
+        if (f.nullable) {
+            if (f.name.empty() || !xbase::x64_field_name_fits(f.name.size())) {
+                err = "X64 field '" + f.name + "' is declared NULL but its name cannot be "
+                      "recorded in the x64 metadata block, so the declaration has nowhere to live";
+                return false;
+            }
+            ++nullableCount;
+            fieldFlags.push_back(xbase::X64_FIELD_FLAG_NULLABLE);
+        } else {
+            fieldFlags.push_back(0);
+        }
     }
+
+    // The bitmap trails the last field and is part of every record.
+    const std::uint64_t nullBitmapBytes = xbase::x64_null_bitmap_bytes_for(nullableCount);
+    recLenWide += nullBitmapBytes;
 
     if (recLenWide > xbase::X64_MAX_RECORD_SIZE) {
         err = "X64 record length " + std::to_string(recLenWide) +
@@ -509,7 +533,7 @@ bool serialize_x64_dbf(std::ostream& out,
     }
 
     const std::vector<char> metaBlock =
-        xbase::x64_build_name_metadata(tableName, fieldNames, fieldLengths);
+        xbase::x64_build_name_metadata(tableName, fieldNames, fieldLengths, fieldFlags);
 
     const std::uint64_t hdrLenWide =
         sizeof(xbase::VfpHeader) +
@@ -561,7 +585,13 @@ bool serialize_x64_dbf(std::ostream& out,
     if (!metaBlock.empty()) {
         ext.table_flags |= xbase::DBF64_FLAG_HAS_META_BLOCK;
     }
-    ext.reserved32     = 0;
+    // A table with no NULL field writes exactly what it wrote before P1: flag
+    // clear, width 0, no trailing bytes. Checked byte by byte by the ctest
+    // dottalkpp_x64_null_format_test (arm A).
+    if (nullBitmapBytes != 0) {
+        ext.table_flags |= xbase::DBF64_FLAG_HAS_NULL_BITMAP;
+    }
+    ext.null_bitmap_bytes = static_cast<std::uint32_t>(nullBitmapBytes);
     ext.reserved[0]    = 0;
     ext.reserved[1]    = 0;
     ext.reserved[2]    = 0;
@@ -592,7 +622,9 @@ bool serialize_x64_dbf(std::ostream& out,
         // Same descriptor, same byte. X64 writes VfpField descriptors -- which is
         // the write-side proof of what the read side now assumes: the x64 flavor
         // carries the VFP field descriptor BY INHERITANCE, flags byte included.
-        vf.flags        = 0;
+        // AIF-169 P1: 0x02 mirrors the X64M NULLABLE flag for VFP-shaped
+        // readers. X64M is the authority and the reader refuses disagreement.
+        vf.flags        = f.nullable ? 0x02 : 0;
         vf.autoinc_next = 0;
         vf.autoinc_step = 0;
         std::memset(vf.reserved, 0, sizeof(vf.reserved));

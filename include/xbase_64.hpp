@@ -98,7 +98,9 @@ struct LargeHeaderExtension {
     uint64_t record_size_64;   // bytes per record
     uint64_t autoq_next;       // sequence slot -- RESERVED, NOT WIRED (see above)
     uint32_t table_flags;      // x64 table capability flags
-    uint32_t reserved32;       // reserved
+    uint32_t null_bitmap_bytes; // width of the trailing NULL bitmap (AIF-169 P1);
+                                // was `reserved32`, always written as 0, and
+                                // must be 0 unless DBF64_FLAG_HAS_NULL_BITMAP
     uint64_t reserved[3];      // reserved, future use
 };
 #pragma pack(pop)
@@ -189,6 +191,23 @@ constexpr uint32_t DBF64_FLAG_HAS_RECID_PK          = 0x00000002;
 constexpr uint32_t DBF64_FLAG_STRICT_FALLBACK_NAMES = 0x00000004;
 constexpr uint32_t DBF64_FLAG_HAS_META_BLOCK        = 0x00000008;
 
+// AIF-169 P1 -- x64 NATIVE NULL (docs/maintenance/DESIGN_X64_NATIVE_NULL_V1.md,
+// sections 3.1-3.4 and the section 9 rulings).
+//
+// Set when at least one field is declared NULL. Each record then ends with a
+// bitmap of LargeHeaderExtension::null_bitmap_bytes bytes, placed AFTER the
+// last field, so record_size_64 = 1 + sum(field lengths) + null_bitmap_bytes.
+// Bit k (LSB first, byte 0 first) belongs to the k-th field whose X64M entry
+// carries X64_FIELD_FLAG_NULLABLE, counting in field order. There is no hidden
+// `_NullFlags` column and no varlength ("full") bit: Varchar is its own lane.
+//
+// WHY A TABLE FLAG AND NOT ONLY THE PER-FIELD BIT. A binary that predates this
+// flag refuses the table ("unknown bits") instead of reading the bitmap bytes
+// as if the record ended at the last field. The trailing bytes are harmless to
+// such a reader today, but a NULL it cannot see is a value it would report as
+// blank -- the silent shape. Refusing is the only honest answer it can give.
+constexpr uint32_t DBF64_FLAG_HAS_NULL_BITMAP       = 0x00000010;
+
 // -----------------------------------------------------------------------------
 // X64 MEMO STORAGE CONTRACT -- TWO CONVENTIONS ON ONE FORMAT
 // -----------------------------------------------------------------------------
@@ -255,17 +274,36 @@ constexpr uint32_t DBF64_FLAG_HAS_META_BLOCK        = 0x00000008;
 // bit can never raise.
 constexpr uint16_t X64_FIELD_FLAG_PRIMARY = 0x0001;
 
-constexpr uint16_t X64_KNOWN_FIELD_FLAGS = X64_FIELD_FLAG_PRIMARY;
+// AIF-169 P1. The field was declared NULL and owns one bit of the trailing
+// null bitmap (see DBF64_FLAG_HAS_NULL_BITMAP). X64M IS THE AUTHORITY; the
+// descriptor's byte-18 0x02 is written as a courtesy mirror for VFP-shaped
+// readers, and a reader that finds the two disagreeing refuses the table.
+// A PRIMARY field may never also be NULLABLE: a key that can be NULL is not a
+// key.
+constexpr uint16_t X64_FIELD_FLAG_NULLABLE = 0x0002;
+
+constexpr uint16_t X64_KNOWN_FIELD_FLAGS =
+    X64_FIELD_FLAG_PRIMARY | X64_FIELD_FLAG_NULLABLE;
 
 inline bool x64_field_is_primary(uint16_t field_flags) noexcept {
     return (field_flags & X64_FIELD_FLAG_PRIMARY) != 0;
+}
+
+inline bool x64_field_is_nullable(uint16_t field_flags) noexcept {
+    return (field_flags & X64_FIELD_FLAG_NULLABLE) != 0;
+}
+
+// Width in bytes of a bitmap holding `nullable_count` bits.
+constexpr uint64_t x64_null_bitmap_bytes_for(uint64_t nullable_count) noexcept {
+    return (nullable_count + 7u) / 8u;
 }
 
 constexpr uint32_t DBF64_KNOWN_TABLE_FLAGS =
     DBF64_FLAG_HAS_MEMO |
     DBF64_FLAG_HAS_RECID_PK |
     DBF64_FLAG_STRICT_FALLBACK_NAMES |
-    DBF64_FLAG_HAS_META_BLOCK;
+    DBF64_FLAG_HAS_META_BLOCK |
+    DBF64_FLAG_HAS_NULL_BITMAP;
 
 // -----------------------------------------------------------------------------
 // X64 NAMING / VECTOR CONTRACT
@@ -358,12 +396,14 @@ inline std::string x64_resolve_field_name_or_fallback(uint32_t table_flags,
 // -----------------------------------------------------------------------------
 inline std::vector<char> x64_build_name_metadata(const std::string& table_name,
                                                  const std::vector<std::string>& field_names,
-                                                 const std::vector<std::uint32_t>& field_lengths = {})
+                                                 const std::vector<std::uint32_t>& field_lengths = {},
+                                                 const std::vector<std::uint16_t>& field_flags = {})
 {
     struct PendingFieldMeta {
         uint32_t field_index{};
         std::string name;
         uint32_t field_length{};
+        uint16_t flags{};
     };
 
     const bool use_table_name = !table_name.empty() && x64_table_name_fits(table_name.size());
@@ -379,7 +419,10 @@ inline std::vector<char> x64_build_name_metadata(const std::string& table_name,
         const std::uint32_t len =
             (i < field_lengths.size()) ? field_lengths[i] : 0u;
 
-        pending.push_back(PendingFieldMeta{static_cast<uint32_t>(i + 1), name, len});
+        const std::uint16_t fl =
+            (i < field_flags.size()) ? field_flags[i] : std::uint16_t{0};
+
+        pending.push_back(PendingFieldMeta{static_cast<uint32_t>(i + 1), name, len, fl});
     }
 
     if (!use_table_name && pending.empty()) {
@@ -410,7 +453,7 @@ inline std::vector<char> x64_build_name_metadata(const std::string& table_name,
         e.field_index = p.field_index;
         e.name_offset = static_cast<uint32_t>(string_pool.size());
         e.name_length = static_cast<uint16_t>(p.name.size());
-        e.flags = 0;
+        e.flags = p.flags;
         e.field_length = p.field_length;
         string_pool.insert(string_pool.end(), p.name.begin(), p.name.end());
         entries.push_back(e);
@@ -539,6 +582,14 @@ inline void x64_apply_name_metadata(DbArea& area,
             // written as anything but zero, so it is left alone rather than
             // given a meaning retroactively.
             meta_flags = e.flags;
+            // FAIL CLOSED ON A FLAG THIS BINARY DOES NOT KNOW. A per-field bit
+            // with a meaning we cannot see is a rule we would not enforce, in
+            // silence -- the same reasoning DBF64_KNOWN_TABLE_FLAGS applies to
+            // the table flags. Every writer to date has written only
+            // X64_KNOWN_FIELD_FLAGS, so no existing table is refused by this.
+            if ((meta_flags & static_cast<uint16_t>(~X64_KNOWN_FIELD_FLAGS)) != 0) {
+                fail("field entry carries unknown flag bits");
+            }
         }
 
         if (field_index == 0 || field_index > static_cast<uint32_t>(area.fieldCount())) {
@@ -608,6 +659,22 @@ inline bool validate_large_header_extension(const VfpHeader& vh,
         return fail("x64 table_flags contain unknown bits");
     }
 
+    // AIF-169 P1. The width word was `reserved32` and every writer before this
+    // one wrote 0, so "flag clear" must mean "width 0" -- anything else is a
+    // header that claims bitmap bytes nobody will account for.
+    if ((ext.table_flags & DBF64_FLAG_HAS_NULL_BITMAP) == 0) {
+        if (ext.null_bitmap_bytes != 0) {
+            return fail("x64 null_bitmap_bytes is non-zero but the null bitmap flag is clear");
+        }
+    } else {
+        if (ext.null_bitmap_bytes == 0) {
+            return fail("x64 null bitmap flag is set but null_bitmap_bytes is zero");
+        }
+        if (ext.null_bitmap_bytes >= ext.record_size_64) {
+            return fail("x64 null_bitmap_bytes does not fit inside record_size_64");
+        }
+    }
+
     return true;
 }
 
@@ -663,6 +730,71 @@ inline void readHeader(DbArea& area, std::istream& fp) {
     area.setTableFlags(ext.table_flags);
 }
 
+// AIF-169 P1. Called once the field vector is final (descriptors read, X64M
+// names, lengths and flags applied). Installs the trailing null bitmap, or
+// refuses the table when its description of the bitmap does not add up.
+//
+// EVERY CHECK HERE IS A REFUSAL, NOT A REPAIR. Each one is a disagreement
+// between two places that describe the same bytes; picking one silently would
+// decode some record wrong, and the reader cannot know which.
+inline void x64_install_null_bitmap(DbArea& area, const LargeHeaderExtension& ext)
+{
+    auto fail = [](const std::string& msg) {
+        throw std::runtime_error("Invalid x64 null metadata: " + msg);
+    };
+
+    const auto& fields = area.fields();
+    const auto& extras = area.fieldExtras();
+
+    std::vector<bool> nullable(fields.size(), false);
+    std::uint64_t nullable_count = 0;
+    std::uint64_t width = 1;                    // deleted-flag byte
+
+    for (std::size_t i = 0; i < fields.size(); ++i) {
+        const std::uint16_t ff = fields[i].x64_flags;
+        const bool meta_null = x64_field_is_nullable(ff);
+        const bool desc_null = (i < extras.size()) && extras[i].nullable;
+        const std::string who =
+            "field " + std::to_string(i + 1) + " (" + fields[i].name + ")";
+
+        if (meta_null != desc_null) {
+            fail(who + ": descriptor byte 18 and the X64M entry disagree about NULL");
+        }
+        if (meta_null && x64_field_is_primary(ff)) {
+            fail(who + " is marked both PRIMARY and NULLABLE");
+        }
+        nullable[i] = meta_null;
+        if (meta_null) ++nullable_count;
+        width += fields[i].length;
+    }
+
+    const bool flagged = (ext.table_flags & DBF64_FLAG_HAS_NULL_BITMAP) != 0;
+    if (!flagged) {
+        if (nullable_count != 0) {
+            fail("fields are marked NULLABLE but the table carries no null bitmap flag");
+        }
+        return;                                 // the common case: nothing to install
+    }
+
+    if (nullable_count == 0) {
+        fail("the null bitmap flag is set but no field is marked NULLABLE");
+    }
+    const std::uint64_t want = x64_null_bitmap_bytes_for(nullable_count);
+    if (ext.null_bitmap_bytes != want) {
+        fail("null_bitmap_bytes is " + std::to_string(ext.null_bitmap_bytes) +
+             " but " + std::to_string(nullable_count) + " NULLABLE field(s) need " +
+             std::to_string(want));
+    }
+    if (ext.record_size_64 != width + want) {
+        fail("record_size_64 is " + std::to_string(ext.record_size_64) +
+             " but the fields plus the null bitmap make " + std::to_string(width + want));
+    }
+
+    area.installX64NullBitmap(static_cast<std::size_t>(width),
+                              static_cast<std::size_t>(want),
+                              nullable);
+}
+
 inline void readFields(DbArea& area,
                        std::istream& fp,
                        std::vector<VfpFieldExtras>& extras)
@@ -682,6 +814,9 @@ inline void readFields(DbArea& area,
     area.setX64TableFlags(ext.table_flags);
 
     if (!x64_has_name_vector_metadata(ext.table_flags)) {
+        // No X64M block means no NULLABLE flags can exist, so this also refuses
+        // a table whose header claims a bitmap it has no way to describe.
+        x64_install_null_bitmap(area, ext);
         return;
     }
 
@@ -712,6 +847,7 @@ inline void readFields(DbArea& area,
     area.setX64MetaExtent(meta_start, static_cast<std::uint32_t>(meta_len64));
 
     x64_apply_name_metadata(area, block);
+    x64_install_null_bitmap(area, ext);
 }
 
 } // namespace x64_loader

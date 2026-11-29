@@ -64,8 +64,10 @@
 //   WITH NULL is REFUSED while TABLE buffering is ON. The buffer stores one value
 //     string per field and cannot represent NULL; buffering one would commit a
 //     blank, which reads back as not-null. COMMIT or ROLLBACK first.
-//   Only VFP-flavour tables carrying a `_NullFlags` column can hold a null at all;
-//     on every other table every field answers not-nullable and WITH NULL refuses.
+//   Only two kinds of table can hold a null: a VFP-flavour table carrying a
+//     `_NullFlags` column, and an x64 table whose fields were declared NULL
+//     (AIF-169 P1: a trailing null bitmap, DBF64_FLAG_HAS_NULL_BITMAP). On every
+//     other table every field answers not-nullable and WITH NULL refuses.
 //   When TABLE buffering is ON, REPLACE records a buffered field change and marks the field stale/dirty.
 //   When TABLE buffering is OFF, REPLACE writes immediately through DbArea storage.
 //   COMMIT owns durable application of buffered table changes.

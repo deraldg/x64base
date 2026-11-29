@@ -175,6 +175,21 @@ if(TARGET xbase)
   add_test(NAME dottalkpp_x64_record_limit_test COMMAND dottalkpp_x64_record_limit_test)
 endif()
 
+# ---- x64 native NULL format (AIF-169 P1) -------------------------------------
+# Byte-level checks of DESIGN_X64_NATIVE_NULL_V1 sections 3.1-3.4: a table with
+# no NULL field carries no trace of the feature; a nullable table's header,
+# descriptors, X64M flags and trailing bitmap are where the rule puts them; and
+# the reader refuses each tampered word. There is no foreign x64 writer, so the
+# expected offsets and bits are computed from the design rule, not decoded.
+if(TARGET xbase)
+  add_executable(dottalkpp_x64_null_format_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/test_x64_null_format.cpp
+  )
+  target_link_libraries(dottalkpp_x64_null_format_test PRIVATE xbase memo)
+  target_include_directories(dottalkpp_x64_null_format_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  add_test(NAME dottalkpp_x64_null_format_test COMMAND dottalkpp_x64_null_format_test)
+endif()
+
 # ---- RECNO64 boundary test (M4-5: accessors past 2^31) ----------------------
 # Fabricates 64-bit cursor/count/length state via DbArea's public setters (no
 # giant table) and asserts recno64/recCount64/recLength64 resolve distinct values

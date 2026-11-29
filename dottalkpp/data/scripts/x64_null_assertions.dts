@@ -1,0 +1,274 @@
+; ============================================================================
+; x64 NATIVE NULL IS ASSERTABLE -- AIF-169 P1, the x64 twin of NULLASSERT
+; ============================================================================
+;
+; WHY THIS SPEC EXISTS.
+;
+; Until AIF-169 P1, `CREATE X64 t (f C(10) NULL)` made a NOT NULL field and said
+; nothing: serialize_x64_dbf() wrote every descriptor's flags as zero and never
+; read FieldSpec::nullable. P1 gives x64 its own null bitmap
+; (docs/maintenance/DESIGN_X64_NATIVE_NULL_V1.md sections 3.1-3.4, rulings R1-R3
+; in section 9). This file is what lets REGRESSION CURATED SUITE tell a build
+; that keeps x64 nulls from one that drops them.
+;
+; HOW A NULL IS ASSERTED. Exactly as vfp_null_assertions.dts does, and for the
+; reason recorded at length there: ISNULL is reachable from the FOR predicate
+; and NOT from a `?` marker, so every arm LOCATEs FOR ISNULL(...) and then reads
+; an ordinary field of the row it landed on. Every marker is a field-value
+; comparison and names the row it expects.
+;
+; WHAT IS DIFFERENT FROM THE VFP TWIN, AND WHY EACH DIFFERENCE IS HERE.
+;
+;   * NO VARCHAR. x64 Varchar is a separate lane (design doc section 3.4); a V
+;     field declared NULL here would test that lane, not this one. The nullable
+;     fields are N, C and D.
+;   * NINE NULLABLE FIELDS, SO THE BITMAP IS TWO BYTES. ID, NAME, DUE and
+;     F4..F9 are NULL; KEYNO and PLAIN are not. Bit k is the k-th nullable field
+;     in field order, so F9 owns bit 8 -- the first bit of the SECOND byte.
+;     XN_T5 nulls F9 and asks for it by name; a writer that sized the bitmap as
+;     one byte, or counted bits over all fields instead of nullable ones, lands
+;     somewhere else.
+;   * DATE NULL. XN_T3 nulls a D field. A null date and a blank date both read
+;     as an empty date; only ISNULL separates them (R3).
+;   * APPEND BLANK IS BLANK, NOT NULL (R2). XN_T13 appends a row and asks for
+;     it with a predicate that requires NAME to be NOT null.
+;   * PRIMARY ON A NULL FIELD IS REFUSED. XN_T14 asks SET UNIQUE FIELD ID PRIMARY
+;     on the nullable ID, then appends: a refused designation generates nothing,
+;     so ID stays blank (asked with LOCATE ... ID < 1). XN_T15 is the control that makes T14 mean something: KEYNO
+;     (NOT NULL) is accepted as PRIMARY on this same table and the next append
+;     generates KEYNO = 7. Without T15, T14 would also pass on a build where
+;     PRIMARY never generates anything at all.
+;
+; WHAT THIS SPEC DELIBERATELY DOES NOT CLAIM.
+;
+; * BYTE LAYOUT, BYTE IDENTITY OF NON-NULL TABLES, OR THE READER'S REFUSALS OF
+;   A TAMPERED HEADER. A marker cannot read bytes. Those live in the ctest
+;   dottalkpp_x64_null_format_test (src/tests/test_x64_null_format.cpp).
+; * THAT AN OLDER BINARY REFUSES THIS TABLE. It does -- HAS_NULL_BITMAP (0x10)
+;   is outside its DBF64_KNOWN_TABLE_FLAGS -- but one binary cannot run another.
+;   The ctest stands in with a table flag unknown to THIS binary.
+; * INDEX ORDERING OF NULL KEYS (P4), SQLSEL THREE-VALUED LOGIC OVER x64 (P3),
+;   OR NULLS SURVIVING COPY TO ... AS (P2). Opened NOINDEX throughout.
+; * THAT THE REFUSAL MESSAGES PRINTED. Console text; no marker can read it.
+;
+; ----------------------------------------------------------------------------
+; MARKER COUNT: 22 GRADED LINES -- 6 guards (XN_G*) and 16 arms (XN_T*).
+; An errored marker prints nothing rather than going red, so a transcript with
+; 21 is a spec that lost a claim, not a spec that passed. If any XN_G* reds,
+; treat every XN_T* as UNPROVEN.
+;
+; Disposable table, rebuilt every run: leaves X64NULL.dbf in the sandbox and
+; CREATE overwrites it next time. The PRIMARY arms run LAST because the key
+; registry is session-scoped, and the file CLOSEs the table at the end.
+; ============================================================================
+
+SET PATH DBF DBF/SANDBOX
+
+; ============================================================================
+; FIXTURE -- six rows, nothing null yet
+; ============================================================================
+
+SELECT 1
+CREATE X64 X64NULL (ID N(6,0) NULL, NAME C(10) NULL, DUE D NULL, KEYNO N(6,0), PLAIN C(8), F4 C(2) NULL, F5 C(2) NULL, F6 C(2) NULL, F7 C(2) NULL, F8 C(2) NULL, F9 C(2) NULL)
+
+APPEND
+REPLACE ID WITH 1
+REPLACE NAME WITH "alpha"
+REPLACE DUE WITH CTOD("2026-01-15")
+REPLACE KEYNO WITH 1
+REPLACE PLAIN WITH "control"
+REPLACE F9 WITH "a"
+
+; rec 2 -- NAME and DUE are NEVER WRITTEN: the blank-and-not-null control, and
+; it sits ahead of every nulled row so that LOCATE reaches it first.
+APPEND
+REPLACE ID WITH 2
+REPLACE KEYNO WITH 2
+REPLACE PLAIN WITH "blank"
+REPLACE F9 WITH "b"
+
+APPEND
+REPLACE ID WITH 3
+REPLACE NAME WITH "gamma"
+REPLACE DUE WITH CTOD("2026-03-15")
+REPLACE KEYNO WITH 3
+REPLACE PLAIN WITH "nullname"
+REPLACE F9 WITH "c"
+
+APPEND
+REPLACE ID WITH 4
+REPLACE NAME WITH "delta"
+REPLACE DUE WITH CTOD("2026-04-15")
+REPLACE KEYNO WITH 4
+REPLACE PLAIN WITH "nullid"
+REPLACE F9 WITH "d"
+
+APPEND
+REPLACE ID WITH 5
+REPLACE NAME WITH "epsilon"
+REPLACE DUE WITH CTOD("2026-05-15")
+REPLACE KEYNO WITH 5
+REPLACE PLAIN WITH "nulldue"
+REPLACE F9 WITH "e"
+
+APPEND
+REPLACE ID WITH 6
+REPLACE NAME WITH "zeta"
+REPLACE DUE WITH CTOD("2026-06-15")
+REPLACE KEYNO WITH 6
+REPLACE PLAIN WITH "nullf9"
+REPLACE F9 WITH "f"
+
+CLOSE
+
+; ============================================================================
+; GUARDS
+; ============================================================================
+
+USE X64NULL NOINDEX
+
+GO 1
+? "XN_G0_row1_is_the_untouched_control:" + (ALLTRIM(PLAIN) = "control")
+
+GO 2
+? "XN_G1_row2_name_is_blank_before_any_null_exists:" + (ALLTRIM(NAME) = "")
+
+GO 3
+? "XN_G2_row3_holds_a_name_before_it_is_nulled:" + (ALLTRIM(NAME) = "gamma")
+
+GO 4
+? "XN_G3_row4_holds_an_id_before_it_is_nulled:" + (ID = 4)
+
+; Asked through the predicate path, not the marker: a date comparison belongs
+; to the FOR AST, and the marker path is not where dates are compared.
+LOCATE FOR DUE = CTOD("2026-05-15")
+? "XN_G4_row5_holds_a_date_before_it_is_nulled:" + (ALLTRIM(PLAIN) = "nulldue")
+
+GO 6
+? "XN_G5_row6_holds_f9_before_it_is_nulled:" + (ALLTRIM(F9) = "f")
+
+; ============================================================================
+; WRITE THE NULLS -- four fields, four rows, both spellings
+; ============================================================================
+
+GO 3
+REPLACE NAME WITH NULL
+
+GO 4
+REPLACE ID WITH NULL
+
+GO 5
+REPLACE DUE WITH .NULL.
+
+GO 6
+REPLACE F9 WITH NULL
+
+; ============================================================================
+; THE DISCRIMINATOR, BIT PLACEMENT AND ISOLATION
+; ============================================================================
+
+; Rec 2 is blank and comes first. A build that answers ISNULL from emptiness
+; lands there and reads "blank".
+LOCATE FOR ISNULL(NAME)
+? "XN_T1_isnull_finds_the_nulled_name_and_not_the_blank_one:" + (ALLTRIM(PLAIN) = "nullname")
+
+LOCATE FOR ISNULL(ID)
+? "XN_T2_isnull_on_the_numeric_finds_the_row_whose_id_was_nulled:" + (ALLTRIM(PLAIN) = "nullid")
+
+; Rec 2's DUE is blank and comes first, exactly as for NAME.
+LOCATE FOR ISNULL(DUE)
+? "XN_T3_isnull_on_the_date_finds_the_nulled_date_and_not_the_blank_one:" + (ALLTRIM(PLAIN) = "nulldue")
+
+; F9 owns bit 8, the first bit of the second bitmap byte.
+LOCATE FOR ISNULL(F9)
+? "XN_T4_isnull_on_f9_finds_the_bit_in_the_second_byte:" + (ALLTRIM(PLAIN) = "nullf9")
+
+GO 6
+? "XN_T5_nulling_f9_left_name_readable_in_the_same_row:" + (ALLTRIM(NAME) = "zeta")
+
+GO 4
+? "XN_T6_nulling_id_left_name_readable_in_the_same_row:" + (ALLTRIM(NAME) = "delta")
+
+GO 1
+? "XN_T7_the_control_row_kept_its_values:" + (ALLTRIM(NAME) = "alpha")
+
+GO 3
+? "XN_T8_the_nulled_cell_reads_empty_by_value:" + (ALLTRIM(NAME) = "")
+
+; ============================================================================
+; THE NULLS REACHED THE DISK
+; ============================================================================
+
+CLOSE
+USE X64NULL NOINDEX
+
+LOCATE FOR ISNULL(NAME)
+? "XN_T9_the_name_null_survived_close_and_reopen:" + (ALLTRIM(PLAIN) = "nullname")
+
+LOCATE FOR ISNULL(F9)
+? "XN_T10_the_second_byte_null_survived_close_and_reopen:" + (ALLTRIM(PLAIN) = "nullf9")
+
+; ============================================================================
+; THE BIT CLEARS
+; ============================================================================
+
+GO 3
+REPLACE NAME WITH "restored"
+
+CLOSE
+USE X64NULL NOINDEX
+
+GO 3
+? "XN_T11_a_written_value_replaced_the_null_and_survived_reopen:" + (ALLTRIM(NAME) = "restored")
+
+; With rec 3 cleared, no row has a NULL NAME. Rec 3 must now satisfy NOT ISNULL
+; -- asked positively, by naming the row, so a cursor that went nowhere reds.
+LOCATE FOR (.NOT. ISNULL(NAME)) .AND. ALLTRIM(PLAIN) = "nullname"
+? "XN_T12_the_cleared_bit_reads_not_null:" + (ALLTRIM(PLAIN) = "nullname")
+
+; ============================================================================
+; R2 -- APPEND BLANK IS BLANK, NOT NULL
+; ============================================================================
+
+APPEND
+REPLACE PLAIN WITH "appended"
+
+LOCATE FOR (.NOT. ISNULL(NAME)) .AND. ALLTRIM(PLAIN) = "appended"
+? "XN_T13_an_appended_row_is_blank_not_null:" + (ALLTRIM(PLAIN) = "appended")
+
+; ============================================================================
+; PRIMARY ON A NULL FIELD IS REFUSED -- runs last, touches the key registry
+; ============================================================================
+
+; Refused: ID was declared NULL. A refused designation generates nothing, so
+; the appended row's ID stays blank; a generated key would have been 7.
+;
+; ASKED THROUGH THE PREDICATE PATH. The first run (2026-11-29) asked
+; `? ... + (ID = 0)` and read .F. while the refusal message printed correctly:
+; the `?` marker path does not read a BLANK numeric as 0, the same family of
+; marker-path limits NULLASSERT's header records for ISNULL. The FOR predicate
+; is where numeric comparison over a blank field is defined, so the arm LOCATEs
+; the row by name AND by ID < 1 and then names the row it found. A generated
+; ID of 7 fails the LOCATE and the arm reads .F.
+SET UNIQUE FIELD ID PRIMARY
+APPEND
+REPLACE PLAIN WITH "afterpk1"
+; Ungraded probe, not an arm (no XN_ prefix): what the marker path prints for
+; this ID, so the reason above is measured on every run.
+? "PROBE_XN14_id_of_the_row_appended_after_the_refusal_follows"
+? ID
+LOCATE FOR ALLTRIM(PLAIN) = "afterpk1" .AND. ID < 1
+? "XN_T14_refused_primary_on_a_null_field_generated_no_key:" + (ALLTRIM(PLAIN) = "afterpk1")
+
+; The control: the same table accepts a NOT NULL key, and it generates.
+; Rows 1-6 hold KEYNO 1-6 and the two appended rows hold 0, so the next is 7.
+SET UNIQUE FIELD KEYNO PRIMARY
+APPEND
+REPLACE PLAIN WITH "afterpk2"
+? "XN_T15_primary_on_a_not_null_field_generates_the_next_key:" + (KEYNO = 7)
+
+; The refusal and the designation left the nulls alone.
+LOCATE FOR ISNULL(F9)
+? "XN_T16_the_bitmap_survived_both_primary_requests:" + (ALLTRIM(PLAIN) = "nullf9")
+
+CLOSE

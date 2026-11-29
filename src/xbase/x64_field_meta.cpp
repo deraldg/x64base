@@ -152,6 +152,18 @@ bool DbArea::setFieldPrimaryDurable(int field1, bool make_primary, std::string* 
         return false;
     }
 
+    // AIF-169 P1. A key that can be NULL is not a key: SQL forbids it and the
+    // reader refuses a table whose X64M says both. Refused BEFORE any byte is
+    // written, so a refusal leaves the table exactly as it was.
+    for (const Slot& s : slots) {
+        if (make_primary && static_cast<int>(s.index) == field1 &&
+            x64_field_is_nullable(s.flags)) {
+            set_err(err, "that field was declared NULL; a PRIMARY key field may not "
+                         "be nullable");
+            return false;
+        }
+    }
+
     // ---- Pass 2: write only the entries whose flags actually change --------
     //
     // Clearing every other field first is not tidiness: a table has at most one
