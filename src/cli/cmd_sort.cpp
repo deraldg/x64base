@@ -43,6 +43,10 @@
 //   ASC and DESC can be attached to key expressions.
 //   FOR and WHILE filter selected records.
 //   FIELDS projects selected fields into the output table.
+//   NULL (AIF-169 P2): the output is a classic DBF and cannot store NULL, so
+//     SORT REFUSES while a selected row holds NULL in an output field, naming
+//     field and count, before the output file is touched. FIELDS can leave
+//     those columns out.
 //   UNIQUE suppresses duplicate adjacent key sets after sorting.
 //   KEY DROP accepts an output that cannot carry the source's primary key.
 //     Without it SORT REFUSES rather than discarding the designation in
@@ -811,34 +815,14 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
         }
     }
 
-    std::filesystem::path out_path = xbase::dbNameWithExt(out_name);
-    if (std::filesystem::exists(out_path)) {
-        if (!overwrite) {
-            ::cli::cmdout::print_prefixed_message("SORT", dottalk::helpdata::MessageId::SortOutputExistsText, {{"path", out_path.string()}});
-            return;
-        }
-        std::error_code ec;
-        std::filesystem::remove(out_path, ec);
-        if (ec) {
-            ::cli::cmdout::print_prefixed_message("SORT", dottalk::helpdata::MessageId::SortCannotOverwriteText, {{"path", out_path.string()}});
-            return;
-        }
-    }
-
-    try {
-        create_empty_dbf_like(out_path, out_fields);
-    } catch (const std::exception& e) {
-        ::cli::cmdout::print_message(dottalk::helpdata::MessageId::SortErrorDetailText, {{"detail", e.what()}});
-        return;
-    }
-
-    // Scan + build keys
+    // Scan + build keys (before the output exists: AIF-169 P2 may refuse)
     std::vector<RowKey> rows;
     rows.reserve(static_cast<size_t>(A.recCount()));
 
     const int32_t total = A.recCount();
     int32_t scanned = 0;
     int32_t kept    = 0;
+    std::vector<std::uint64_t> null_cells(in_idx0_for_out.size(), 0);
 
     for (int32_t rec = 1; rec <= total; ++rec) {
         if (!A.gotoRec(rec)) continue;
@@ -874,6 +858,58 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
 
         rows.push_back(std::move(rk));
         ++kept;
+
+        // AIF-169 P2: count the NULL cells this row would carry into the
+        // output. SORT writes a classic DBF header, which cannot declare NULL.
+        for (std::size_t k = 0; k < in_idx0_for_out.size(); ++k) {
+            const int f1 = in_idx0_for_out[k] + 1;
+            if (A.fieldIsNullable(f1) && A.fieldIsNullFromBuffer(f1)) ++null_cells[k];
+        }
+    }
+
+    // AIF-169 P2 (owner card 2026-11-29): a NULL the output cannot store
+    // REFUSES, naming field and count, before the output is touched -- an
+    // existing output file is not removed, even with OVERWRITE. Until this
+    // SORT wrote every NULL as a blank and said nothing.
+    {
+        std::string named;
+        for (std::size_t k = 0; k < null_cells.size(); ++k) {
+            if (null_cells[k] == 0) continue;
+            if (!named.empty()) named += ", ";
+            named += trim(out_fields[k].name) + " (" + std::to_string(null_cells[k]) +
+                     (null_cells[k] == 1 ? " NULL cell)" : " NULL cells)");
+        }
+        if (!named.empty()) {
+            ::cli::cmdout::print_message(
+                dottalk::helpdata::MessageId::SortErrorDetailText,
+                {{"detail", "SORT refused -- " + named +
+                            ": the sorted output cannot store NULL. Nothing was "
+                            "written. REPLACE the NULLs with a value, or leave "
+                            "those fields out with FIELDS."}});
+            return;
+        }
+    }
+
+
+    std::filesystem::path out_path = xbase::dbNameWithExt(out_name);
+    if (std::filesystem::exists(out_path)) {
+        if (!overwrite) {
+            ::cli::cmdout::print_prefixed_message("SORT", dottalk::helpdata::MessageId::SortOutputExistsText, {{"path", out_path.string()}});
+            return;
+        }
+        std::error_code ec;
+        std::filesystem::remove(out_path, ec);
+        if (ec) {
+            ::cli::cmdout::print_prefixed_message("SORT", dottalk::helpdata::MessageId::SortCannotOverwriteText, {{"path", out_path.string()}});
+            return;
+        }
+    }
+
+    try {
+        create_empty_dbf_like(out_path, out_fields);
+    } catch (const std::exception& e) {
+        ::cli::cmdout::print_message(dottalk::helpdata::MessageId::SortErrorDetailText, {{"detail", e.what()}});
+        return;
     }
 
     // Sort (stable)

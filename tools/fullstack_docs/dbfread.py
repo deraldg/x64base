@@ -59,6 +59,7 @@ class Field:
     width: int
     displacement: int = 0      # bytes 12-15 of the descriptor, as DECLARED
     offset: int = 0            # what this reader computed by accumulation
+    nullable: bool = False     # declared NULL (AIF-169): a NULL cell reads as None
 
 
 @dataclass(frozen=True)
@@ -67,7 +68,7 @@ class Table:
     header_rows: int          # row count as declared by the header
     reclen: int
     fields: tuple[Field, ...]
-    rows: tuple[dict[str, str], ...]   # undeleted rows only
+    rows: tuple[dict[str, str | None], ...]   # undeleted rows only; None is NULL
     deleted: int
     phantoms: int
 
@@ -176,6 +177,7 @@ def read(path: str | Path, *, include_deleted: bool = False) -> Table:
     desc_end, ext_off = _descriptor_end(b, hdrlen)
 
     raw_desc = []
+    desc_flags: list[int] = []
     off = 32
     while off + 32 <= desc_end:
         raw = b[off:off + 11]
@@ -185,6 +187,7 @@ def read(path: str | Path, *, include_deleted: bool = False) -> Table:
             b[off + 16],
             struct.unpack_from("<I", b, off + 12)[0],
         ))
+        desc_flags.append(b[off + 18])   # VFP field flags: 0x01 system, 0x02 nullable
         off += 32
 
     # ----------------------------------------------------------------- #
@@ -204,7 +207,13 @@ def read(path: str | Path, *, include_deleted: bool = False) -> Table:
     #   +36..44   two u32s, purpose not identified -- recorded as unknown
     #             rather than guessed
     #   +44  field records, 16 bytes each:
-    #             u32 index, u32 name offset, u32 name length, u32 WIDTH
+    #             u32 index, u32 name offset, u16 name length, u16 FLAGS,
+    #             u32 WIDTH   (X64FieldMetaEntry in include/xbase_64.hpp)
+    #
+    #   CORRECTED 2026-11-29 (AIF-169 P2): this reader took name length as a
+    #   u32. The high half is the field's FLAGS (0x0001 primary, 0x0002
+    #   nullable), so on a flagged field the "length" ran to the end of the
+    #   names blob and the field's name came back as every name after it.
     #   names blob: table name, then each field name, concatenated
     #
     # TWO THINGS LIVE HERE THAT THE CLASSIC DESCRIPTOR CANNOT HOLD:
@@ -237,7 +246,7 @@ def read(path: str | Path, *, include_deleted: bool = False) -> Table:
     # laid out the way this reader believes and it declines the extension
     # instead of reading past the field table. Keying on the version number
     # would have hardcoded an assumption that a v3 could quietly break.
-    x64m: list[tuple[str, int | None]] = []
+    x64m: list[tuple[str, int | None, int]] = []   # name, width, flags
     ext = b[ext_off:hdrlen] if ext_off < hdrlen else b""
     if ext[:4] == b"X64M":
         try:
@@ -255,10 +264,10 @@ def read(path: str | Path, *, include_deleted: bool = False) -> Table:
                     # are taken in FILE ORDER, so a sparse or renumbered index
                     # cannot silently reorder a record layout. An earlier draft
                     # keyed a dict on it and raised KeyError(2) on four tables.
-                    _idx, noff, nlen = struct.unpack_from("<3I", ext, base)
+                    _idx, noff, nlen, fflags = struct.unpack_from("<IIHH", ext, base)
                     width = (struct.unpack_from("<I", ext, base + 12)[0]
                              if stride >= 16 else None)
-                    x64m.append((blob[noff:noff + nlen].decode("latin1"), width))
+                    x64m.append((blob[noff:noff + nlen].decode("latin1"), width, fflags))
         except (struct.error, IndexError):
             x64m = []          # malformed extension: fall through, do not guess
 
@@ -270,17 +279,18 @@ def read(path: str | Path, *, include_deleted: bool = False) -> Table:
         # so pair them in file order across the non-phantom descriptors.
         classic = [d for d in raw_desc if d[3]] or raw_desc[-len(x64m):]
         run = 1
-        for i, (name, width) in enumerate(x64m):
+        for i, (name, width, fflags) in enumerate(x64m):
             ftype = classic[i][1] if i < len(classic) else "C"
             w = width if width is not None else (classic[i][2] if i < len(classic) else 0)
-            real.append(Field(name, ftype, w, run, run))
+            real.append(Field(name, ftype, w, run, run, nullable=bool(fflags & 0x0002)))
             run += w
         phantoms = len(raw_desc) - len(x64m)
     elif any(d[3] for d in raw_desc):
         run = 1
-        for name, ftype, width, disp in raw_desc:
+        for (name, ftype, width, disp), dflags in zip(raw_desc, desc_flags):
             if disp == run:
-                real.append(Field(name, ftype, width, disp, run))
+                real.append(Field(name, ftype, width, disp, run,
+                                  nullable=bool(dflags & 0x02) and not dflags & 0x01))
                 run += width
             else:
                 phantoms += 1
@@ -299,18 +309,62 @@ def read(path: str | Path, *, include_deleted: bool = False) -> Table:
     if not real:
         raise DbfLayoutError(f"{p}: no field descriptors could be classified")
 
-    # Final agreement: the last field must end exactly at the record length.
-    # With displacement classification this is a genuine second opinion rather
-    # than a restatement -- offsets came from the file, this total comes from
-    # the widths.
-    if run != reclen:
+    # x64 NULL BITMAP (AIF-169 P1 format, read here since P2). When the table
+    # flag DBF64_FLAG_HAS_NULL_BITMAP (0x10) is set, every record ends with
+    # null_bitmap_bytes bytes AFTER the last field; bit k (LSB first, byte 0
+    # first) belongs to the k-th nullable field. The flags and width live in
+    # the 64-byte LargeHeaderExtension at offset 32: table_flags at +32,
+    # null_bitmap_bytes at +36.
+    x64_bitmap = 0
+    if x64m and len(b) >= 72:
+        tflags, nbb = struct.unpack_from("<II", b, 64)
+        if tflags & 0x10:
+            x64_bitmap = nbb
+
+    # Final agreement: the last field must end exactly at the record length
+    # (plus the x64 null bitmap, when there is one). With displacement
+    # classification this is a genuine second opinion rather than a
+    # restatement -- offsets came from the file, this total comes from the
+    # widths.
+    if run + x64_bitmap != reclen:
         raise DbfLayoutError(
             f"{p}: fields end at {run} but header reclen={reclen} "
             f"({len(real)} real / {phantoms} phantom descriptors). "
             f"Refusing to read."
         )
 
-    rows: list[dict[str, str]] = []
+    # Where each nullable field's NULL bit lives.
+    #   x64: the trailing bitmap, one bit per nullable field in field order.
+    #   VFP: the hidden `_NullFlags` field (type '0'). Fields take bits in
+    #        order, a Varchar/Varbinary its "full" bit FIRST, then a nullable
+    #        field its null bit (include/xbase/vfp_null_bits.hpp,
+    #        assign_null_bits -- the engine's authority).
+    null_bit: dict[str, int] = {}
+    vfp_flags_field = next((f for f in real if f.type == "0"), None)
+    nxt = 0
+    for f in real:
+        if f.type == "0":
+            continue
+        if vfp_flags_field is not None and f.type in ("V", "Q"):
+            nxt += 1
+        if f.nullable:
+            null_bit[f.name] = nxt
+            nxt += 1
+
+    def _is_null(rec: bytes, name: str) -> bool:
+        k = null_bit.get(name)
+        if k is None:
+            return False
+        if x64_bitmap:
+            base = reclen - x64_bitmap
+        elif vfp_flags_field is not None:
+            base = vfp_flags_field.offset
+        else:
+            return False
+        byte = base + k // 8
+        return byte < len(rec) and bool(rec[byte] & (1 << (k % 8)))
+
+    rows: list[dict[str, str | None]] = []
     deleted = 0
     for r in range(nrows):
         o = hdrlen + r * reclen
@@ -323,11 +377,13 @@ def read(path: str | Path, *, include_deleted: bool = False) -> Table:
             if not include_deleted:
                 continue
         q = 1
-        row: dict[str, str] = {}
+        row: dict[str, str | None] = {}
         for f in real:
             raw = rec[q:q + f.width].decode("latin1").strip()
             q += f.width
-            if f.type == "M":
+            if f.nullable and _is_null(rec, f.name):
+                row[f.name] = None     # NULL, not blank (R3)
+            elif f.type == "M":
                 # MEMO FIELDS ARE NOT RESOLVED. The record holds a POINTER to a
                 # block in the sidecar memo file; this reader does not follow it.
                 # Returning the raw pointer bytes as if they were text is how a
@@ -383,7 +439,9 @@ def main() -> int:
     for r in t.rows[: a.rows]:
         print()
         for f in t.fields:
-            if r[f.name]:
+            if r[f.name] is None:
+                print(f"  {f.name:12} .NULL.")
+            elif r[f.name]:
                 print(f"  {f.name:12} {r[f.name][:90]}")
     return 0
 

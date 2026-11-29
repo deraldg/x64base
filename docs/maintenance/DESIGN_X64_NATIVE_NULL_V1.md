@@ -215,5 +215,24 @@ The gold standard (P1-P4) is reachable at gold prices. P5 is the only item that 
     N0-N6, 80 markers).
 - **P3b step 2 (native buffered NULL): owner card 2026-11-29, "lift the refusal".** It needs the
   native overlay readers (SmartList, the table-object overlay) to see a staged NULL too.
-- **After P3:** P2 (conversions), then P4 (index keys; until then a NULL in an indexed field is keyed as
-  blank).
+- **P3 committed:** engine 83ace38c2 and 8aa02f05f (COMMIT's value write moved back inline so the
+  field-write gate still sees it), site 57cd89ba2.
+- **P2 (conversions): built 2026-11-29** (owner "continue" on the plan; decision card: a NULL that lands
+  where NULL cannot be stored REFUSES, naming field and count, the rule SQLSEL DML follows).
+  - Before P2 every rewrite copied each cell as `set(get())`, so a NULL arrived as a blank, silently.
+  - `COPY TO ... AS VFP|X64` carries the declaration and every bit. `AS MSDOS|FOX26` refuses a table
+    holding NULL before anything is written; a nullable table holding none copies with a note that the
+    declaration is dropped.
+  - The FIELDMGR rewrite (behind MODIFY STRUCTURE) carries the declaration and the bits. Measured on the
+    VM: the old `fields_mgr.cpp` dropped both, on x64 and on VFP.
+  - `SORT TO` writes a classic header, so it refuses while an output field holds NULL; the check runs
+    before the output file is touched. Making SORT keep NULL needs its writer replaced: a separate item.
+  - DDL schema fields accept `"nullable": true`; the x32 flavors refuse it by name.
+  - `IMPORTSQL FILE ... NULL AS <token>` stores NULL where the field is declared NULL and refuses the
+    import otherwise. Without the option every cell is data, as before. There is no SQLite import path;
+    section 5's line about one described a path that does not exist.
+  - `tools/fullstack_docs/dbfread.py` returns `None` for a NULL cell (x64 bitmap, VFP `_NullFlags`). It
+    could not read a nullable x64 table at all before, and it misread the name of any flagged x64 field
+    (a primary key, for one): it took the u16 name length and u16 flags as one u32.
+  - Shared helper `include/xbase/null_carry.hpp`. Graded by `REGRESSION RUN NULL_CONVERT`.
+- **Next:** P4 (index keys; until then a NULL in an indexed field is keyed as blank).

@@ -185,6 +185,7 @@ enum class RegressionValidator {
     SqlselNullCaseV1,
     SqlselStoredNullV1,
     SqlselDmlNullV1,
+    NullConvertV1,
     SqlselDateArithV1,
     EvaldiffV1,
     CountListVerboseV1,
@@ -304,7 +305,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 90> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 91> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1082,6 +1083,15 @@ constexpr std::array<RegressionSpec, 90> kRegressionSpecs{{
         RegressionValidator::RemainingDefaultV1
     }
     ,
+    {
+        "NULL_CONVERT",
+        "null_convert_regression.dts",
+        "NULL SURVIVES EVERY CONVERSION (AIF-169 P2, owner 2026-11-29: \"continue\" on the P2 plan, and the decision card: refuse, naming field and count, when a NULL lands where NULL cannot be stored). Until P2 every rewrite path -- COPY TO ... AS, the FIELDMGR rewrite behind MODIFY STRUCTURE, SORT TO -- copied each cell as set(get()); get() of a NULL is \"\", so a NULL arrived as a blank and nothing said so. This spec builds an x64 and a VFP source holding NULL, a blank and a zero, runs every path, CLOSES ALL and grades the bits on DISK with LOCATE FOR ISNULL(): x64->x64, x64->VFP, VFP->x64 and VFP->VFP carry the declaration and every bit, and a blank or a zero stays NOT NULL (R3); the FIELDMGR rewrite keeps them; IMPORTSQL FILE ... NULL AS <token> stores NULL in a nullable field while an empty cell stays blank. The refusals are asserted twice, by the absent output (FILE(), RECCOUNT()) and by the transcript naming field and count: COPY AS FOX26 of a table holding NULL, SORT TO while an output field holds NULL, an import aimed at a field not declared NULL, and DDL CREATE DBF MSDOS of a schema field declared nullable. A nullable table that holds no NULL still copies AS FOX26, with a note that the declaration is dropped. NOT CLAIMED: DDL's positive X64 path (it writes under TMP, which this spec cannot USE by a stable path) and NULL index keys (P4).",
+        false,  // NOT PROMOTED -- new 2026-11-29; promote after three green runs
+        false,
+        RegressionValidator::NullConvertV1,
+        true    // routed channel: the COPY and SORT refusals print through cli::cmdout
+    },
     {
         "X64NULLASSERT",
         "x64_null_assertions.dts",
@@ -5035,6 +5045,51 @@ bool validate_remaining_default(const RegressionSpec& spec,
     return false;
 }
 
+// AIF-169 P2: NULL through every conversion (owner 2026-11-29).
+bool validate_null_convert(const RegressionSpec& spec, const std::string& transcript)
+{
+    static constexpr std::array<const char*, 22> kExpected = {{
+        "NC_T1_x64_to_x64_values_travel",
+        "NC_T2_x64_to_x64_first_null_name_is_id2",
+        "NC_T3_x64_to_x64_null_qty_on_id4",
+        "NC_T4_x64_to_x64_blank_and_zero_stay_not_null",
+        "NC_T5_x64_to_vfp_first_null_name_is_id2",
+        "NC_T6_x64_to_vfp_null_qty_on_id4",
+        "NC_T7_x64_to_vfp_blank_and_zero_stay_not_null",
+        "NC_T8_vfp_to_x64_first_null_note_is_id2",
+        "NC_T9_vfp_to_x64_blank_stays_not_null",
+        "NC_T10_vfp_to_vfp_first_null_note_is_id2",
+        "NC_T11_vfp_to_vfp_blank_stays_not_null",
+        "NC_T12_fox26_copy_of_a_null_was_refused_and_wrote_nothing",
+        "NC_T13_fox26_copy_without_null_was_allowed",
+        "NC_T14_fieldmgr_rewrite_kept_null_name_on_id2",
+        "NC_T15_fieldmgr_rewrite_kept_null_qty_on_id4",
+        "NC_T16_fieldmgr_rewrite_blank_stays_not_null",
+        "NC_T17_sort_of_a_null_was_refused_and_wrote_nothing",
+        "NC_T18_sort_without_the_null_fields_ran",
+        "NC_T19_import_wrote_three_rows",
+        "NC_T20_import_token_became_null_on_id2",
+        "NC_T21_import_empty_cell_stays_blank",
+        "NC_T22_import_of_a_null_into_a_not_null_field_wrote_nothing"
+    }};
+    // Each refusal names field and count (owner card 2026-11-29). Fragments,
+    // not exact lines: the COPY and DDL prefixes are their commands' own.
+    static constexpr std::array<const char*, 5> kSaid = {{
+        "NAME (1 NULL cell), QTY (2 NULL cells): a FOXPRO 2.6 table cannot store NULL. Nothing was written.",
+        "the source declares NULL fields but holds no NULL; the target cannot declare NULL, so the declaration is dropped.",
+        "SORT refused -- NAME (1 NULL cell), QTY (2 NULL cells): the sorted output cannot store NULL. Nothing was written.",
+        "NAME (1 NULL cell): NULL cannot be stored in a field not declared NULL. Nothing was imported.",
+        "field 'NOTE' is declared nullable, but a MSDOS/DBASE table cannot store NULL"
+    }};
+    if (!validate_true_marker_contract(transcript, spec.name, "NC_", kExpected) ||
+        !require_transcript_fragments(transcript, spec.name, kSaid)) {
+        return false;
+    }
+    std::cout << "NULL_CONVERT: PASS -- 22/22 markers read from disk after a reopen; "
+                 "refusals and the dropped-declaration note 5/5.\n";
+    return true;
+}
+
 bool validate_regression_transcript(const RegressionSpec& spec,
                                     const std::string& transcript)
 {
@@ -5063,6 +5118,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_stored_null(transcript);
         case RegressionValidator::SqlselDmlNullV1:
             return validate_sqlsel_dml_null(transcript);
+        case RegressionValidator::NullConvertV1:
+            return validate_null_convert(spec, transcript);
         case RegressionValidator::SqlselDateArithV1:
             return validate_sqlsel_date_arith(transcript);
         case RegressionValidator::SqlselSubqueriesV1:

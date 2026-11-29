@@ -493,6 +493,7 @@ struct FieldDef {
     uint32_t    length;
     uint8_t     decimals;
     std::string descriptor_name;
+    bool        nullable {false};   // AIF-169 P2: schema field "nullable": true
 };
 
 static std::string ddl_flavor_name(DbfFlavor flavor) {
@@ -751,6 +752,11 @@ static bool validate_schema_v1_contract(const json& schema,
                     add_validation_error(errors, path + ".decimals",
                                          "not valid for L/M fields");
                 }
+                if (fld.contains("nullable") && !fld["nullable"].is_boolean()) {
+                    add_validation_error(errors, path + ".nullable",
+                                         "expected boolean, got " +
+                                             json_type_name(fld["nullable"]));
+                }
             }
         }
     }
@@ -923,10 +929,24 @@ static std::vector<FieldDef> parse_fields_from_schema(const fs::path& schema_pat
             throw std::runtime_error("field '" + name + "' decimal count exceeds length");
         }
 
+        // AIF-169 P2: "nullable": true declares the field NULL, as CREATE's
+        // `... NULL` does. Only VFP and X64 tables can store a NULL; the x32
+        // flavors refuse rather than silently create a field that cannot hold
+        // what the schema says it may.
+        if (fld.contains("nullable") && fld["nullable"].is_boolean() &&
+            fld["nullable"].get<bool>()) {
+            if (flavor != DbfFlavor::VFP && flavor != DbfFlavor::X64) {
+                throw std::runtime_error(
+                    "field '" + name + "' is declared nullable, but a " +
+                    ddl_flavor_name(flavor) + " table cannot store NULL");
+            }
+            d.nullable = true;
+        }
+
         out.push_back(d);
     }
 
-    if (out.empty()) out.push_back(FieldDef{"_STUB", 'C', 1, 0, {}});
+    if (out.empty()) out.push_back(FieldDef{"_STUB", 'C', 1, 0, {}, false});
     apply_descriptor_policy(out, flavor);
     return out;
 }
@@ -941,6 +961,7 @@ static std::vector<xbase::dbf_create::FieldSpec> to_field_specs(const std::vecto
         spec.len = f.length;
         spec.dec = f.decimals;
         spec.descriptor_name = f.descriptor_name;
+        spec.nullable = f.nullable;
         specs.push_back(std::move(spec));
     }
     return specs;

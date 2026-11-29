@@ -26,7 +26,7 @@
 //   IMPORTSQL VALIDATE <file> [DELIM PIPE|TAB|COMMA]
 //   IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]
 //   IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]
-//   IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA]
+//   IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA] [NULL AS <token>]
 //   IMPORTSQL MAP <subcommand> <mapfile>
 // notes:
 //   IMPORTSQL FILE TAKES THE TABLE FENCE ONCE, BEFORE THE FIRST ROW (OI-043,
@@ -80,6 +80,7 @@
 #include <fstream>
 #include <iostream>
 #include <sstream>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -123,6 +124,10 @@ namespace
         std::vector<std::string> headers;
         std::vector<std::string> normalizedHeaders;
         std::vector<ColumnProfile> profiles;
+
+        // AIF-169 P2: with NULL AS <token>, cells equal to the token per
+        // column. They are NULL, not data, so they never shape a profile.
+        std::vector<std::uint64_t> nullTokenCells;
 
         HeaderIssue headerIssue;
     };
@@ -368,7 +373,8 @@ namespace
         std::cout << ")\n";
     }
 
-    ValidateResult run_profile_scan(const std::string& filePath, char delim)
+    ValidateResult run_profile_scan(const std::string& filePath, char delim,
+                                    const std::string* nullToken = nullptr)
     {
         ValidateResult result;
 
@@ -406,6 +412,7 @@ namespace
             result.normalizedHeaders.push_back(normalize_field_name(h));
 
         result.profiles.resize(result.headers.size());
+        result.nullTokenCells.assign(result.headers.size(), 0);
 
         result.headerIssue = analyze_header(result.headers);
 
@@ -438,7 +445,14 @@ namespace
             }
 
             for (std::size_t i = 0; i < fields.size(); ++i)
+            {
+                if (nullToken != nullptr && fields[i] == *nullToken)
+                {
+                    ++result.nullTokenCells[i];
+                    continue;
+                }
                 update_profile(result.profiles[i], fields[i]);
+            }
         }
 
         return result;
@@ -485,7 +499,10 @@ namespace
             std::cout << "VALIDATION: FAILED\n";
     }
 
-    char parse_common_options(std::istringstream& iss)
+    // nullToken (AIF-169 P2): set when the tail carries NULL AS <token>. A
+    // quoted token ('\\N', "NA", '' for an empty cell) loses its quotes.
+    char parse_common_options(std::istringstream& iss,
+                              std::optional<std::string>* nullToken = nullptr)
     {
         char delim = '|';
 
@@ -499,6 +516,20 @@ namespace
                 iss >> delimName;
                 if (!delimName.empty())
                     delim = detect_delimiter_from_name(delimName);
+            }
+            else if (upperKw == "NULL" && nullToken != nullptr)
+            {
+                std::string asKw;
+                std::string tok;
+                iss >> asKw >> tok;
+                if (normalize_field_name(asKw) == "AS")
+                {
+                    if (tok.size() >= 2 &&
+                        (tok.front() == '\'' || tok.front() == '"') &&
+                        tok.back() == tok.front())
+                        tok = tok.substr(1, tok.size() - 2);
+                    *nullToken = tok;
+                }
             }
         }
 
@@ -639,7 +670,8 @@ namespace
     void run_file_import(xbase::DbArea& area,
                          const std::string& filePath,
                          const std::string& tableName,
-                         char delim)
+                         char delim,
+                         const std::string* nullToken = nullptr)
     {
         if (filePath.empty())
         {
@@ -661,7 +693,7 @@ namespace
             return;
         }
 
-        const ValidateResult scan = run_profile_scan(filePath, delim);
+        const ValidateResult scan = run_profile_scan(filePath, delim, nullToken);
 
         if (scan.headers.empty())
             return;
@@ -725,6 +757,38 @@ namespace
             return;
         }
 
+        // AIF-169 P2 (owner card 2026-11-29): NULL AS <token> stores a NULL
+        // where the target field is declared NULL. A token cell aimed at a
+        // field that cannot hold NULL REFUSES the import, naming field and
+        // count, before the first row -- the rule COPY and SQLSEL DML follow.
+        // Delimited text has no NULL of its own; without the option every
+        // cell is data, exactly as before.
+        if (nullToken != nullptr)
+        {
+            std::string named;
+            const std::size_t nf = area.fields().size();
+            for (std::size_t i = 0; i < scan.nullTokenCells.size(); ++i)
+            {
+                const std::uint64_t n = scan.nullTokenCells[i];
+                if (n == 0) continue;
+                const int f1 = static_cast<int>(i + 1);
+                if (i < nf && area.fieldIsNullable(f1))
+                    continue;
+                if (!named.empty()) named += ", ";
+                named += (i < nf ? area.fields()[i].name : scan.normalizedHeaders[i]) +
+                         " (" + std::to_string(n) +
+                         (n == 1 ? " NULL cell)" : " NULL cells)");
+            }
+            if (!named.empty())
+            {
+                std::cout << "IMPORT: REFUSED\n";
+                std::cout << "  " << named
+                          << ": NULL cannot be stored in a field not declared NULL."
+                             " Nothing was imported.\n";
+                return;
+            }
+        }
+
         // OI-043: ONE FENCE FOR THE WHOLE IMPORT, before the first row.
         //
         // MEASURED 2026-09-19 as the THIRD command-surface door. With a foreign
@@ -769,9 +833,15 @@ namespace
             }
 
             std::vector<std::string> converted(fields.size());
+            std::vector<bool> is_null(fields.size(), false);
 
             for (std::size_t i = 0; i < fields.size(); ++i)
             {
+                if (nullToken != nullptr && fields[i] == *nullToken)
+                {
+                    is_null[i] = true;   // AIF-169 P2: nullability checked above
+                    continue;
+                }
                 std::string error;
                 if (!convert_field_value(fields[i], scan.profiles[i], converted[i], error))
                 {
@@ -796,7 +866,8 @@ namespace
             std::vector<std::pair<int, std::string>> row_writes;
             row_writes.reserve(converted.size());
             for (std::size_t i = 0; i < converted.size(); ++i)
-                row_writes.emplace_back(static_cast<int>(i + 1), converted[i]);
+                if (!is_null[i])   // a NULL passes every value constraint
+                    row_writes.emplace_back(static_cast<int>(i + 1), converted[i]);
 
             std::string gate_err;
             int refused_field1 = 0;
@@ -834,6 +905,18 @@ namespace
 
             for (std::size_t i = 0; i < converted.size(); ++i)
             {
+                if (is_null[i])
+                {
+                    if (!area.setFieldNull(static_cast<int>(i + 1), true))
+                    {
+                        std::cout << "IMPORT: FAILED\n";
+                        std::cout << "  Line " << lineNumber
+                                  << ", column " << (i + 1)
+                                  << " (" << scan.normalizedHeaders[i] << "): NULL not stored\n";
+                        return;
+                    }
+                    continue;
+                }
                 if (!area.set(static_cast<int>(i + 1), converted[i]))
                 {
                     std::cout << "IMPORT: FAILED\n";
@@ -870,7 +953,7 @@ static void print_importsql_usage_contract()
         << "  IMPORTSQL VALIDATE <file> [DELIM PIPE|TAB|COMMA]\n"
         << "  IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]\n"
         << "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n"
-        << "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n"
+        << "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA] [NULL AS <token>]\n"
         << "  IMPORTSQL MAP <subcommand> <mapfile>\n"
         << "Examples:\n"
         << "  IMPORTSQL PREVIEW data\\students.psv\n"
@@ -945,7 +1028,7 @@ void cmd_IMPORTSQL(xbase::DbArea& area, std::istringstream& iss)
         std::cout << "  IMPORTSQL VALIDATE <file> [DELIM PIPE|TAB|COMMA]\n";
         std::cout << "  IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]\n";
         std::cout << "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n";
-        std::cout << "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n";
+        std::cout << "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA] [NULL AS <token>]\n";
         std::cout << "  IMPORTSQL MAP <subcommand> <mapfile>\n";
         return;
     }
@@ -962,7 +1045,7 @@ void cmd_IMPORTSQL(xbase::DbArea& area, std::istringstream& iss)
             std::cout << "  IMPORTSQL VALIDATE <file> [DELIM PIPE|TAB|COMMA]\n";
             std::cout << "  IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]\n";
             std::cout << "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n";
-            std::cout << "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n";
+            std::cout << "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA] [NULL AS <token>]\n";
             std::cout << "  IMPORTSQL MAP <subcommand> <mapfile>\n";
             return;
         }
@@ -1082,7 +1165,8 @@ void cmd_IMPORTSQL(xbase::DbArea& area, std::istringstream& iss)
         std::string table;
         iss >> file >> toKw >> table;
 
-        const char delim = parse_common_options(iss);
+        std::optional<std::string> nullToken;
+        const char delim = parse_common_options(iss, &nullToken);
 
         std::cout << "Mode: FILE\n";
         if (!file.empty())
@@ -1098,7 +1182,9 @@ void cmd_IMPORTSQL(xbase::DbArea& area, std::istringstream& iss)
             return;
         }
 
-        run_file_import(area, file, table, delim);
+        if (nullToken)
+            std::cout << "NULL token: '" << *nullToken << "'\n";
+        run_file_import(area, file, table, delim, nullToken ? &*nullToken : nullptr);
     }
     else if (mode == "MAP")
     {

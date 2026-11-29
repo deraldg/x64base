@@ -116,6 +116,11 @@
 //     key. Without it, COPY TO ... AS REFUSES rather than discarding the
 //     designation in silence -- which is what a downgrade to VFP, FOX26 or
 //     MSDOS does, since those headers have nowhere to record one.
+//   NULL (AIF-169 P2): COPY TO ... AS VFP or AS X64 keeps every field's NULL
+//     declaration and every NULL cell. AS MSDOS, DBASE or FOX26 has no NULL,
+//     so a source holding one REFUSES before anything is written, naming
+//     each field and its NULL count; a nullable source holding none copies,
+//     with a note that the declaration is dropped.
 //   Binary COPY TO takes exactly one destination token; a stray token after
 //     it REFUSES (corrected 2026-09-23: COPY TO <name> VECTOR without AS X64
 //     used to fall through to a silent binary copy).
@@ -123,7 +128,7 @@
 // refuses:
 //   VECTOR without AS X64 (any position), stray tokens after the binary
 //   destination, unknown flavors, key-carrying source into a keyless target
-//   without KEY DROP.
+//   without KEY DROP, a NULL cell into an MSDOS/DBASE/FOX26 target.
 //
 // risk:
 //   writes_filesystem: yes
@@ -150,6 +155,7 @@
 #include "xbase.hpp"
 #include "xbase_64.hpp"
 #include "xbase/dbf_create.hpp"
+#include "xbase/null_carry.hpp"
 #include "xbase_cli.hpp"
 #include "xbase/field_name_policy.hpp"
 #include "cli/command_output.hpp"
@@ -544,6 +550,14 @@ static bool build_field_specs_from_area(const DbArea& src,
             fs.dec = 0;
         }
 
+        // AIF-169 P2: a field declared NULL stays declared NULL in a target
+        // that can say so (VFP `_NullFlags`, the x64 null bitmap). An x32
+        // target cannot; logical_copy_to_as() refuses that copy when a NULL
+        // cell would be lost, before anything is written.
+        const int f1 = static_cast<int>(out.size()) + 1;
+        fs.nullable = (flavor == Flavor::VFP || flavor == Flavor::X64) &&
+                      src.fieldIsNullable(f1);
+
         out.push_back(fs);
     }
 
@@ -626,6 +640,35 @@ static bool logical_copy_to_as(const DbArea& src,
             dottalk::helpdata::MessageId::CopyWarningDetailText, {{"detail", w}});
     }
 
+    // AIF-169 P2 (owner card 2026-11-29): a NULL that the target cannot store
+    // REFUSES the copy, naming field and count, before the target exists --
+    // the same rule SQLSEL DML follows. Only the x32 flavors have nowhere to
+    // put a NULL; VFP and X64 carry the declaration and the bit.
+    if (flavor != Flavor::VFP && flavor != Flavor::X64) {
+        DbArea& scan = const_cast<DbArea&>(src); // navigation APIs are non-const
+        const auto nulls = xbase::null_carry::count_nulls(scan);
+        if (!nulls.empty()) {
+            err = "COPY TO AS " + flavor_name_local(flavor) + ": refused -- " +
+                  xbase::null_carry::describe(nulls) + ": a " +
+                  flavor_name_local(flavor) +
+                  " table cannot store NULL. Nothing was written. Copy AS VFP "
+                  "or AS X64, or REPLACE the NULLs with a value first.";
+            return false;
+        }
+        bool any_nullable = false;
+        for (int i = 1; i <= src.fieldCount(); ++i) {
+            if (src.fieldIsNullable(i)) { any_nullable = true; break; }
+        }
+        if (any_nullable) {
+            ::cli::cmdout::print_message(
+                dottalk::helpdata::MessageId::CopyWarningDetailText,
+                {{"detail", "COPY TO AS " + flavor_name_local(flavor) +
+                            ": the source declares NULL fields but holds no "
+                            "NULL; the target cannot declare NULL, so the "
+                            "declaration is dropped."}});
+        }
+    }
+
     std::error_code ec;
     if (std::filesystem::exists(dstp, ec) && !overwrite) {
         err = "Destination exists (use OVERWRITE): " + dstp.string();
@@ -671,6 +714,18 @@ static bool logical_copy_to_as(const DbArea& src,
         }
 
         for (int i = 1; i <= s.fieldCount(); ++i) {
+            // AIF-169 P2: a NULL cell stays NULL. set(get()) alone wrote it
+            // as a blank. The x32 targets were refused above when any cell
+            // was NULL, so this branch only runs where the target can hold it.
+            if (xbase::null_carry::source_cell_is_null(s, i) &&
+                dst.fieldIsNullable(i)) {
+                if (!dst.setFieldNull(i, true)) {
+                    err = "COPY TO AS: failed setting field " + std::to_string(i) +
+                          " NULL at source record " + std::to_string(rn);
+                    return false;
+                }
+                continue;
+            }
             if (!dst.set(i, s.get(i))) {
                 err = "COPY TO AS: failed setting field " + std::to_string(i) +
                       " at source record " + std::to_string(rn);
