@@ -15,18 +15,28 @@
 * Mutates only the identity catalog under data/metadata/identity (adds then removes a
 * throwaway member); leaves the seeded members/roles/permissions intact.
 *
-* Auth (2d): admin ops require an authenticated owner. This logs in as the owner via the
-* first-run bootstrap (works on a dev system with no owner password set). If a password IS
-* set, log in as the owner before running (USER LOGIN member.derald <secret>).
+* Auth (2d, revised 2026-11-30): admin ops require an authenticated owner. This script
+* does NOT log in and must never carry a secret. It used to run `USER LOGIN member.derald`
+* with no secret, which only works while no owner password is set (first-run bootstrap);
+* once one is set that line fails and every admin op after it fails with it. The run now
+* inherits the operator's session and leaves it as it found it (no LOGOUT at the end).
+* Not logged in -> USER WHOAMI shows member.public and every admin op refuses with
+* "requires an authenticated owner"; read that as an UNRUN measurement, not a resolver
+* failure. A test-only owner was rejected: owner is role.maintainer, and a second one
+* in the catalog is a standing credential the suite does not need.
 *
-* Run:  REGRESSION RUN IDENTITY_ACCEPT
+* Run:  ./datarun.ps1
+*       USER LOGIN member.derald <secret>   typed at the dottalkpp prompt; never in a
+*                                            script or a -CommandLines arg, which lands
+*                                            in the shell history
+*       REGRESSION RUN IDENTITY_ACCEPT
 *   or: DOTSCRIPT dottalkpp/data/scripts/dotscript/identity_accept_regression.dts
 
 SET ECHO OFF
 STOP_ON_ERROR OFF
 
 FORMULA "IDENTITY-ACCEPT-REGRESSION-BEGIN"
-USER LOGIN member.derald
+USER WHOAMI
 USER DELETE member.ai.regbot
 FORMULA "admit a throwaway AI agent:"
 USER ADD member.ai.regbot AI role.ai_partner
@@ -42,5 +52,4 @@ FORMULA "expect DENY (capability withdrawn):"
 USER CAN git.commit FOR member.ai.regbot
 FORMULA "clean up the throwaway agent:"
 USER DELETE member.ai.regbot
-USER LOGOUT
 FORMULA "IDENTITY-ACCEPT-REGRESSION-END"

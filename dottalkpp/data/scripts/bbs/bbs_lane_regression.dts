@@ -6,7 +6,8 @@
 * denial needs the listener and cannot be driven from a script.
 *
 * Steps:
-*   USER LOGIN member.derald   owner (credential-less bootstrap on an unsecured store);
+*   USER WHOAMI                records who the run is acting as; the OPERATOR must
+*                              already be logged in as the owner (see Auth below);
 *                              owner exemption lets every BBS op through
 *   BBS BOARDS                 tops up + lists the seeded rooms
 *                              (governance / afb.chat / notice / lounge / guestbook)
@@ -17,12 +18,25 @@
 * (idempotent, additive); no fixture table is touched. Out of the default suite
 * (mutates the board store on first run; explicit run).
 *
-* Run:  REGRESSION RUN BBS_LANE
+* Auth (2026-11-30): this script does NOT log in and must never carry a secret.
+* It used to run `USER LOGIN member.derald` with no secret, which only works on a
+* store where no password has been set (first-run bootstrap). Once the owner sets
+* one, that line fails and every owner-gated op after it fails with it. The run
+* now inherits the operator's session: log in as the owner interactively first,
+* then run it. It leaves the session as it found it (no LOGOUT at the end).
+* Not logged in -> USER WHOAMI shows member.public and the BBS ops refuse; read
+* that as an UNRUN measurement, not a failure of the BBS lane.
+*
+* Run:  ./datarun.ps1
+*       USER LOGIN member.derald <secret>   typed at the dottalkpp prompt; never
+*                                            in a script or a -CommandLines arg,
+*                                            which lands in the shell history
+*       REGRESSION RUN BBS_LANE
 
 SET ECHO OFF
 STOP_ON_ERROR OFF
 
-USER LOGIN member.derald
+USER WHOAMI
 
 FORMULA "BBS-LANE-BEGIN"
 
@@ -38,5 +52,3 @@ BBS POST board.worklog SUBJECT AIF-057 BODY RUN=regr STATE=smoke DID=worklog rou
 BBS READ board.worklog LAST 1
 
 FORMULA "BBS-LANE-END"
-
-USER LOGOUT
