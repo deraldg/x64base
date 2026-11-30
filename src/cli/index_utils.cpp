@@ -9,6 +9,7 @@
 
 #include "cli/index_utils.hpp"
 #include "textio.hpp"
+#include "cli/inx_null.hpp"     // AIF-169: NULL class byte on nullable INX keys
 
 #include <algorithm>
 #include <cctype>
@@ -150,6 +151,11 @@ std::vector<Entry> collect_entries_unsorted(xbase::DbArea& A,
 
         std::string key = A.get(fieldIndex);
         key = normalize_key_for_format(std::move(key), fd, fmt);
+        // AIF-169: a nullable field's key carries the class byte, so a NULL
+        // sorts below every value and never equals a blank.
+        key = dottalk::inxnull::stored_key(A, fieldIndex, std::move(key),
+                                           fmt == InxFmt::V2_2INX,
+                                           static_cast<std::size_t>(fd.length));
 
         ents.push_back(Entry{ std::move(key), static_cast<uint32_t>(recno) });
     }
@@ -183,6 +189,10 @@ std::vector<Entry> create_sorted_entries(
 
     ftype  = fd.type;
     keylen = static_cast<uint16_t>(fd.length);
+    // AIF-169: a 2INX key over a nullable field is one class byte longer.
+    if (fmt == InxFmt::V2_2INX && xindex::nullkey::field_keys_carry_class(A, fieldIndex)) {
+        keylen = static_cast<uint16_t>(fd.length + 1);
+    }
 
     ents = collect_entries_unsorted(A, fieldIndex, fd, fmt);
 

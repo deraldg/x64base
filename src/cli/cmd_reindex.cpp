@@ -108,6 +108,7 @@
 #include "cli/cmd_setpath.hpp"
 #include "cli/table_state.hpp"
 #include "cli/order_state.hpp"
+#include "cli/inx_null.hpp"     // AIF-169: NULL class byte on nullable INX keys
 
 #include "workarea_util.hpp"
 #include <algorithm>
@@ -335,7 +336,10 @@ static bool build_inx(DbArea& A, const std::string& exprTok, const fs::path& out
     }
 
     const auto& fdef = Fs[static_cast<size_t>(fldIdx - 1)];
-    const uint16_t keylen = static_cast<uint16_t>(fdef.length);
+    const uint16_t baselen = static_cast<uint16_t>(fdef.length);
+    // AIF-169: a key over a nullable field carries one class byte.
+    const bool carries_class = xindex::nullkey::field_keys_carry_class(A, fldIdx);
+    const uint16_t keylen = static_cast<uint16_t>(baselen + (carries_class ? 1 : 0));
     const char ftype = fdef.type;
 
     struct Entry { std::string key; uint32_t recno; };
@@ -352,8 +356,10 @@ static bool build_inx(DbArea& A, const std::string& exprTok, const fs::path& out
         if (ftype == 'C' || ftype == 'c') {
             k = upper_copy(k);
         }
-        if (k.size() > keylen) k.resize(keylen);
-        if (k.size() < keylen) k.append(static_cast<size_t>(keylen - k.size()), ' ');
+        if (k.size() > baselen) k.resize(baselen);
+        if (k.size() < baselen) k.append(static_cast<size_t>(baselen - k.size()), ' ');
+        k = dottalk::inxnull::stored_key(A, fldIdx, std::move(k), true,
+                                         static_cast<std::size_t>(baselen));
 
         ents.push_back(Entry{ std::move(k), static_cast<uint32_t>(rn) });
     }

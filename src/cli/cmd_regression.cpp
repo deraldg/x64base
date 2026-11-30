@@ -188,6 +188,7 @@ enum class RegressionValidator {
     NullConvertV1,
     NullIndexV1,
     FormulaMarkersV1,
+    NullInxV1,
     SqlselDateArithV1,
     EvaldiffV1,
     CountListVerboseV1,
@@ -307,7 +308,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 93> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 94> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1109,6 +1110,15 @@ constexpr std::array<RegressionSpec, 93> kRegressionSpecs{{
         false,  // NOT PROMOTED -- new 2026-11-29; promote after three green runs
         false,
         RegressionValidator::FormulaMarkersV1
+    },
+    {
+        "NULL_INX",
+        "null_inx_regression.dts",
+        "NULL IN AN INX KEY (AIF-169, owner 2026-11-29: \"all in recommended order\", INX after the marker line). INDEX ON and REINDEX keyed every row from get(), and get() of a NULL is \"\", so a NULL was keyed exactly like a blank: it sorted among the blanks and INDEXSEEK for a blank could land on it. INX now uses the P4 rule (include/cli/inx_null.hpp): a nullable field's key carries a class byte, NULL 0x00 and value 0x01, so NULL is first under ASC and last under DESC and a seek probe never equals a NULL key; a 2INX key over a nullable field is one byte longer, which is also how an INX written before the change is recognised. SET INDEX and INDEXSEEK refuse such a file by name and REINDEX INX rebuilds it. INX attaches to classic tables only, so the fixture is a VFP table. Nineteen NI_ markers (2INX ASC and DESC, 1INX, a blank -> NULL edit rebuilt by REINDEX INX, an old-format file rebuilt and re-attached), three INDEXSEEK results read from the transcript, and the two refusals. Not covered: USE ... INDEX and WORKSPACE restore attach an INX without the SET INDEX check. MUTATING (SANDBOX; ERASE sweeps the tables and their .inx files).",
+        false,  // NOT PROMOTED -- new 2026-11-29; promote after three green runs
+        false,
+        RegressionValidator::NullInxV1,
+        true    // routed channel: the SET INDEX refusal prints through cli::cmdout
     },
     {
         "X64NULLASSERT",
@@ -5064,6 +5074,66 @@ bool validate_remaining_default(const RegressionSpec& spec,
     return false;
 }
 
+// AIF-169: NULL in an INX key (owner 2026-11-29, after the marker line).
+bool validate_null_inx(const RegressionSpec& spec, const std::string& transcript)
+{
+    static constexpr std::array<const char*, 19> kExpected = {{
+        "NI_A1_2inx_top_is_the_first_null",
+        "NI_A2_2inx_second_is_the_other_null",
+        "NI_A3_2inx_blank_is_the_lowest_value_after_the_nulls",
+        "NI_A4_2inx_alpha_follows_the_blank",
+        "NI_A5_2inx_bottom_is_bravo",
+        "NI_D1_desc_top_is_bravo",
+        "NI_D2_desc_bottom_is_a_null",
+        "NI_D3_desc_next_to_bottom_is_the_other_null",
+        "NI_D4_desc_then_the_blank",
+        "NI_B1_1inx_top_is_the_first_null",
+        "NI_B2_1inx_second_is_the_other_null",
+        "NI_B3_1inx_blank_is_the_lowest_value_after_the_nulls",
+        "NI_B4_1inx_bottom_is_bravo",
+        "NI_A6_reindex_top_is_still_rec2",
+        "NI_A7_reindex_moved_the_new_null_to_second",
+        "NI_A8_reindex_third_is_the_last_null",
+        "NI_A9_reindex_first_value_is_alpha",
+        "NI_O1_rebuilt_old_file_attaches_and_puts_a_null_first",
+        "NI_O2_rebuilt_old_file_bottom_is_bravo"
+    }};
+    if (!validate_true_marker_contract(transcript, spec.name, "NI_", kExpected)) {
+        return false;
+    }
+    // INDEXSEEK prints a number, not a marker: read the first INDEXSEEK()
+    // line after each label.
+    struct SeekCheck { const char* label; const char* want; };
+    static constexpr std::array<SeekCheck, 4> kSeeks = {{
+        {"NI_SEEK_2INX_BLANK", "INDEXSEEK(): 3"},
+        {"NI_SEEK_2INX_ALPHA", "INDEXSEEK(): 4"},
+        {"NI_SEEK_1INX_BLANK", "INDEXSEEK(): 3"},
+        {"NI_SEEK_OLD", "INDEXSEEK(): 0"}
+    }};
+    for (const auto& c : kSeeks) {
+        const std::size_t at = transcript.find(c.label);
+        const std::size_t hit = (at == std::string::npos) ? at : transcript.find("INDEXSEEK(): ", at);
+        const std::size_t eol = (hit == std::string::npos) ? hit : transcript.find_first_of("\r\n", hit);
+        const std::string got = (hit == std::string::npos) ? std::string("(none)")
+                              : transcript.substr(hit, (eol == std::string::npos ? transcript.size() : eol) - hit);
+        if (got != c.want) {
+            std::cout << "NULL_INX: FAIL -- after " << c.label << " expected '" << c.want
+                      << "', got '" << got << "'\n";
+            return false;
+        }
+    }
+    static constexpr std::array<const char*, 3> kRefusals = {{
+        "SET INDEX: refused -- ",
+        "INDEXSEEK: refused -- ",
+        "indexes nullable field NAME in the format before NULL keys; rebuild it with REINDEX or INDEX ON."
+    }};
+    if (!require_transcript_fragments(transcript, "NULL_INX", kRefusals)) {
+        return false;
+    }
+    std::cout << "NULL_INX: PASS -- 19/19 markers, 3 INDEXSEEK results, both refusals.\n";
+    return true;
+}
+
 // AIF-169 marker line (owner 2026-11-29): what a '?' marker can say.
 bool validate_formula_markers(const RegressionSpec& spec, const std::string& transcript)
 {
@@ -5215,6 +5285,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_null_index(spec, transcript);
         case RegressionValidator::FormulaMarkersV1:
             return validate_formula_markers(spec, transcript);
+        case RegressionValidator::NullInxV1:
+            return validate_null_inx(spec, transcript);
         case RegressionValidator::SqlselDateArithV1:
             return validate_sqlsel_date_arith(transcript);
         case RegressionValidator::SqlselSubqueriesV1:

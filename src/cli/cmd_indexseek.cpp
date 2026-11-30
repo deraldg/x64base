@@ -79,6 +79,7 @@
 #include "xindex/index_manager.hpp"
 #include "xindex/attach.hpp"
 #include "xindex/null_key.hpp"   // AIF-169 P4: a NULL row never matches
+#include "cli/inx_null.hpp"       // AIF-169: NULL class byte on nullable INX keys
 #include "cli/path_resolver.hpp"
 #include "cli/order_state.hpp"
 #include "textio.hpp"
@@ -350,6 +351,7 @@ static bool inx2_lower_bound_recno(const fs::path& p,
 static bool inx1_lower_bound_recno_stream(const fs::path& p,
                                           const InxMeta& m,
                                           const std::string& needle_norm,
+                                          bool carries_class,
                                           uint32_t& out_recno,
                                           bool& out_exact) {
     std::ifstream in(p, std::ios::binary);
@@ -371,6 +373,14 @@ static bool inx1_lower_bound_recno_stream(const fs::path& p,
         uint32_t rn{};
         if (!rd_u32(in, rn)) return false;
 
+        // AIF-169: on a nullable field a NULL key (class 0x00) is below every
+        // value and equals nothing, so a seek steps past it; a value key
+        // drops its class byte before the text compare.
+        if (carries_class) {
+            if (key.empty() ||
+                static_cast<unsigned char>(key[0]) == xindex::nullkey::kNullClass) continue;
+            key.erase(0, 1);
+        }
         const std::string k2 = upper_copy(trim_copy(key));
         if (k2 < needle_norm) continue;
 
@@ -382,7 +392,8 @@ static bool inx1_lower_bound_recno_stream(const fs::path& p,
     return false;
 }
 
-static bool indexseek_via_inx(const fs::path& tagPath,
+static bool indexseek_via_inx(xbase::DbArea& A,
+                              const fs::path& tagPath,
                               const std::string& value,
                               bool soft,
                               std::uint64_t& out_recno) {
@@ -393,22 +404,38 @@ static bool indexseek_via_inx(const fs::path& tagPath,
         return false;
     }
 
+    // AIF-169: a nullable field's INX carries a class byte; one written
+    // before that cannot be read correctly, so refuse it by name.
+    std::string fieldName;
+    const auto check = dottalk::inxnull::check_inx_file(A, tagPath.string(), &fieldName);
+    if (check == dottalk::inxnull::Check::OldFormat) {
+        std::cout << "INDEXSEEK: refused -- " << tagPath.filename().string()
+                  << " indexes nullable field " << fieldName
+                  << " in the format before NULL keys; rebuild it with REINDEX or INDEX ON.\n";
+        return false;
+    }
+    const bool carries_class = (check == dottalk::inxnull::Check::Ok);
+
     bool exact = false;
     uint32_t recno = 0;
 
     if (m.kind == InxMeta::Kind::Inx2) {
+        const std::size_t textlen = carries_class && m.keylen > 0 ? m.keylen - 1u : m.keylen;
         std::string needle = upper_copy(trim_copy(value));
-        if (needle.size() > m.keylen) needle.resize(m.keylen);
-        if (needle.size() < m.keylen) {
-            needle.append(static_cast<size_t>(m.keylen - needle.size()), ' ');
+        if (needle.size() > textlen) needle.resize(textlen);
+        if (needle.size() < textlen) {
+            needle.append(textlen - needle.size(), ' ');
         }
+        // A probe starts with the value class byte, so it never equals a
+        // NULL key (all 0x00) and a soft seek lands past every NULL.
+        needle = xindex::nullkey::value_probe(needle, carries_class);
 
         if (!inx2_lower_bound_recno(tagPath, m, needle, recno, exact)) {
             return false;
         }
     } else if (m.kind == InxMeta::Kind::Inx1) {
         const std::string needle_norm = upper_copy(trim_copy(value));
-        if (!inx1_lower_bound_recno_stream(tagPath, m, needle_norm, recno, exact)) {
+        if (!inx1_lower_bound_recno_stream(tagPath, m, needle_norm, carries_class, recno, exact)) {
             return false;
         }
     } else {
@@ -613,7 +640,7 @@ void cmd_INDEXSEEK(xbase::DbArea& A, std::istringstream& args) {
         if (!tagPath.has_extension()) tagPath.replace_extension(".inx");
 
         std::uint64_t recno = 0;
-        if (indexseek_via_inx(tagPath, parsed.value, parsed.soft, recno)) {
+        if (indexseek_via_inx(A, tagPath, parsed.value, parsed.soft, recno)) {
             std::cout << "INDEXSEEK(): " << recno << "\n";
             return;
         }

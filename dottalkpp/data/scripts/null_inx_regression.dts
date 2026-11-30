@@ -1,0 +1,151 @@
+; ============================================================================
+; null_inx_regression.dts -- AIF-169: NULL in an INX key (INDEX ON / REINDEX)
+; ============================================================================
+;
+; Owner 2026-11-29: "all in recommended order" (INX after the marker line).
+; INDEX ON and REINDEX keyed every row from get(), and get() of a NULL is "",
+; so a NULL was keyed exactly like a blank. INX now uses the P4 rule (see
+; include/cli/inx_null.hpp): a nullable field's key carries a class byte, NULL
+; 0x00 and value 0x01. Rulings read back: a blank is a VALUE (R3); NULL is the
+; LOWEST value, first under ASC and last under DESC; a seek never lands on a
+; NULL row (R5).
+;
+; INX attaches to classic tables only (an X64 table requires CDX), so the
+; fixture is a VFP table with a nullable column:
+;   NI_T  ID N(4,0) / NAME C(8) NULL
+;   rec 1 BRAVO   rec 2 NULL   rec 3 blank (NOT NULL)   rec 4 ALPHA   rec 5 NULL
+; ASC order is therefore NULL 2, NULL 5, blank 3, ALPHA 4, BRAVO 1.
+;
+; Arms (prefix NI_):
+;   NI_A  2INX ASC (the default format): order, then a blank -> NULL edit
+;         rebuilt by REINDEX INX moves the row.
+;   NI_D  2INX DESC: NULL last.
+;   NI_B  1INX ASC: order.
+;   INDEXSEEK lines are read from the transcript (it prints a number, not a
+;   marker): a blank seek lands on rec 3, not on a NULL; a text seek still hits.
+;   NI_O  an INX built on a table whose NAME is NOT nullable, attached to NI_T,
+;         is the format before NULL keys: SET INDEX and INDEXSEEK refuse it,
+;         REINDEX INX rebuilds it, and it then attaches and orders correctly.
+;
+; Marker expressions compare fields only, so this spec does not depend on the
+; marker-line change it ships beside.
+;
+; Safety: MUTATING (SANDBOX only; every table and index file is erased).
+; ============================================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET PATH DBF DBF/SANDBOX
+SET PATH INDEXES INDEXES/SANDBOX
+
+WORKSPACE CLOSE
+CLOSE ALL
+ERASE NI_T CONFIRM
+ERASE NI_P CONFIRM
+
+; ---- the non-nullable twin, for the old-format arm ----------------------------
+SELECT 0
+CREATE VFP NI_P (ID N(4,0), NAME C(8))
+APPEND
+REPLACE ID WITH 1
+REPLACE NAME WITH "BRAVO"
+APPEND
+REPLACE ID WITH 2
+REPLACE NAME WITH "ALPHA"
+INDEX ON NAME TAG ni_p_old
+CLOSE ALL
+
+; ---- the nullable fixture ------------------------------------------------------
+SELECT 0
+CREATE VFP NI_T (ID N(4,0), NAME C(8) NULL)
+APPEND
+REPLACE ID WITH 1
+REPLACE NAME WITH "BRAVO"
+APPEND
+REPLACE ID WITH 2
+REPLACE NAME WITH NULL
+APPEND
+REPLACE ID WITH 3
+REPLACE NAME WITH ""
+APPEND
+REPLACE ID WITH 4
+REPLACE NAME WITH "ALPHA"
+APPEND
+REPLACE ID WITH 5
+REPLACE NAME WITH NULL
+
+; ---- NI_A: 2INX ASC ------------------------------------------------------------
+INDEX ON NAME TAG ni_t_a
+SET INDEX TO ni_t_a.inx
+TOP
+? "NI_A1_2inx_top_is_the_first_null:" + (ID = 2)
+SKIP
+? "NI_A2_2inx_second_is_the_other_null:" + (ID = 5)
+SKIP
+? "NI_A3_2inx_blank_is_the_lowest_value_after_the_nulls:" + (ID = 3)
+SKIP
+? "NI_A4_2inx_alpha_follows_the_blank:" + (ID = 4)
+BOTTOM
+? "NI_A5_2inx_bottom_is_bravo:" + (ID = 1)
+? "NI_SEEK_2INX_BLANK"
+INDEXSEEK "" TAG ni_t_a
+? "NI_SEEK_2INX_ALPHA"
+INDEXSEEK "ALPHA" TAG ni_t_a
+
+; ---- NI_D: 2INX DESC -----------------------------------------------------------
+INDEX ON NAME TAG ni_t_d DESC
+SET INDEX TO ni_t_d.inx
+TOP
+? "NI_D1_desc_top_is_bravo:" + (ID = 1)
+BOTTOM
+? "NI_D2_desc_bottom_is_a_null:" + (ID = 2)
+SKIP -1
+? "NI_D3_desc_next_to_bottom_is_the_other_null:" + (ID = 5)
+SKIP -1
+? "NI_D4_desc_then_the_blank:" + (ID = 3)
+
+; ---- NI_B: 1INX ASC ------------------------------------------------------------
+INDEX ON NAME TAG ni_t_b 1INX
+SET INDEX TO ni_t_b.inx
+TOP
+? "NI_B1_1inx_top_is_the_first_null:" + (ID = 2)
+SKIP
+? "NI_B2_1inx_second_is_the_other_null:" + (ID = 5)
+SKIP
+? "NI_B3_1inx_blank_is_the_lowest_value_after_the_nulls:" + (ID = 3)
+BOTTOM
+? "NI_B4_1inx_bottom_is_bravo:" + (ID = 1)
+? "NI_SEEK_1INX_BLANK"
+INDEXSEEK "" TAG ni_t_b
+
+; ---- NI_A again: blank -> NULL, rebuilt by REINDEX INX --------------------------
+SETORDER 0
+GO 3
+REPLACE NAME WITH NULL
+REINDEX INX ni_t_a
+SET INDEX TO ni_t_a.inx
+TOP
+? "NI_A6_reindex_top_is_still_rec2:" + (ID = 2)
+SKIP
+? "NI_A7_reindex_moved_the_new_null_to_second:" + (ID = 3)
+SKIP
+? "NI_A8_reindex_third_is_the_last_null:" + (ID = 5)
+SKIP
+? "NI_A9_reindex_first_value_is_alpha:" + (ID = 4)
+
+; ---- NI_O: an INX from before NULL keys ----------------------------------------
+SETORDER 0
+SET INDEX TO ni_p_old.inx
+? "NI_SEEK_OLD"
+INDEXSEEK "ALPHA" TAG ni_p_old
+REINDEX INX ni_p_old
+SET INDEX TO ni_p_old.inx
+TOP
+? "NI_O1_rebuilt_old_file_attaches_and_puts_a_null_first:" + (ID = 2)
+BOTTOM
+? "NI_O2_rebuilt_old_file_bottom_is_bravo:" + (ID = 1)
+
+SETORDER 0
+CLOSE ALL
+ERASE NI_T CONFIRM
+ERASE NI_P CONFIRM

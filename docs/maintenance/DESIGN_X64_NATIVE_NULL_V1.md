@@ -98,8 +98,8 @@ too. A safe interim exists: index NULL as its blank key and let SQLSEL's existin
 drop NULL rows from equality matches. Order then puts NULLs among blanks, which is documented rather
 than silent.
 
-**Built in P4 (2026-11-29)** for LMDB CDX, CNX and native CDX; see section 10. INX keys remain on the
-interim.
+**Built in P4 (2026-11-29)** for LMDB CDX, CNX and native CDX, and for INX right after it; see
+section 10.
 
 ## 5. Migration and other consumers
 
@@ -255,6 +255,22 @@ The gold standard (P1-P4) is reachable at gold prices. P5 is the only item that 
   - SEEK, INDEXSEEK and FIND confirm a landing against the field, and a NULL cell now equals nothing,
     a blank seek included. Under SET NEAR a NULL is the lowest value.
   - Graded by `REGRESSION RUN NULL_INDEX` (30 markers: LMDB CDX 13, CNX 12, native CDX 5).
-  - Not yet done: INX (`INDEX ON`) keys still put a NULL among the blanks. `LMDB DUMP` prints the class
-    byte as is. Separately, and older than NULL: CNX and native CDX sort a blank after every value, while
-    LMDB sorts it before. That is left as found.
+  - Not done in P4: INX (built next, below). `LMDB DUMP` prints the class byte as is. Separately, and
+    older than NULL: CNX and native CDX sort a blank after every value, while LMDB sorts it before. That
+    is left as found.
+- **Marker line (2026-11-29, owner chose the fix on the decision card).** The `?` scalar evaluator now
+  lexes `.AND.`, `.OR.`, `.NOT.` and evaluates `RECNO()`, `RECCOUNT()`, `EOF()`, `BOF()`, `DELETED()` and
+  `ISNULL(field)`. The predicate evaluator joins text + logical as `.T.`/`.F.` and refuses text + number
+  with "operator/operand type mismatch" instead of a silent 0. Graded by `REGRESSION RUN FORMULA_MARKERS`;
+  NULLASSERT now grades NL_P2 (22 markers).
+- **INX keys (2026-11-29, after the marker line).** `INDEX ON` and `REINDEX INX` use the P4 rule through
+  `include/cli/inx_null.hpp`. Over a nullable field a 2INX key is `0x00` plus `fd.length` zero bytes for
+  NULL and `0x01` plus the padded key for a value, so the header keylen is `fd.length + 1`; a 1INX key is
+  the single byte `0x00` for NULL and `0x01` plus the key for a value. Fields that are not nullable keep
+  their exact bytes. INDEXSEEK on an INX probes with the value class byte, so it never lands on a NULL.
+  An INX over a nullable field written before this (2INX keylen equal to the field length, or a 1INX key
+  not starting with a class byte) is refused by `SET INDEX` and `INDEXSEEK` with "rebuild it with REINDEX
+  or INDEX ON". Unlike the P4 LMDB check, this one is run: the spec attaches an INX built on a table whose
+  field is not nullable. Not covered: `USE ... INDEX` and WORKSPACE restore attach an INX without that
+  check. INX attaches to classic tables only. Graded by `REGRESSION RUN NULL_INX` (19 markers, 3
+  INDEXSEEK results, both refusals).

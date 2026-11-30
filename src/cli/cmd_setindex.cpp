@@ -117,6 +117,7 @@
 #include "cli/order_state.hpp"
 #include "cli/path_resolver.hpp"
 #include "cli/nav_move.hpp"
+#include "cli/inx_null.hpp"     // AIF-169: refuse a pre-NULL-key INX on a nullable field
 
 namespace fs = std::filesystem;
 
@@ -652,6 +653,21 @@ void cmd_SETINDEX(xbase::DbArea& A, std::istringstream& args)
 
     // Always attach container first (existing behavior)
     print_attach_and_seed_orderstate(A, p);
+
+    // AIF-169: an INX over a nullable field written before NULL keys has no
+    // class byte, so it orders a NULL among the blanks. Refuse it rather than
+    // attach an order that reads wrong (rebuild with REINDEX or INDEX ON).
+    if (ext == ".inx") {
+        std::string nullField;
+        if (dottalk::inxnull::check_inx_file(A, p.string(), &nullField) ==
+            dottalk::inxnull::Check::OldFormat) {
+            clear_index_state(A);
+            cli::cmdout::print_line("SET INDEX: refused -- " + p.filename().string() +
+                                    " indexes nullable field " + nullField +
+                                    " in the format before NULL keys; rebuild it with REINDEX or INDEX ON.");
+            return;
+        }
+    }
 
     // -------------------------------------------------------
     // NO TAG → preserve original behavior
