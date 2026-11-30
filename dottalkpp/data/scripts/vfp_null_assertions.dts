@@ -431,6 +431,11 @@ LOCATE FOR ISNULL(VNAME)
 ; not merely lose its verdict, it lost its NAME, so a spec written this way would
 ; have printed one anonymous `0` per arm and a reader counting labels would have
 ; found nothing to count. The trace in the header is confirmed by measurement.
+;
+; 2026-11-29 (AIF-169 marker-line fix): the scalar evaluator behind '?' now has
+; ISNULL(), so NL_P2 is expected to print `NL_P2_concatenated_isnull_probe:.T.`.
+; It is GRADED from that date: the NULLASSERT marker list in cmd_regression.cpp
+; counts 22 markers, not 21. The record above is kept as the history.
 ; ============================================================================
 
 ? "NL_P1_bare_isnull_marker_probe_the_next_line_is_the_answer"

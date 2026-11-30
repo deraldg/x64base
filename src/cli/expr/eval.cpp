@@ -288,6 +288,8 @@ bool Not::eval(const RecordView& rv) const { return !inner->eval(rv); }
 
 namespace {
 std::string date_operand_value(const RecordView& rv, const Expr* e);
+bool expr_is_character(const RecordView& rv, const Expr* e);
+bool expr_is_logical(const RecordView& rv, const Expr* e);
 }
 
 double Arith::evalNumber(const RecordView& rv) const {
@@ -299,6 +301,21 @@ double Arith::evalNumber(const RecordView& rv) const {
       return std::stod(evalString(rv));
     case DateArith::None:
       break;
+  }
+  if (op == ArithOp::Add || op == ArithOp::Sub) {
+    // Exactly one character operand and no string rule applies: refuse
+    // instead of silently reading the text as 0 (AIF-169 marker-line fix,
+    // 2026-11-29; the old behaviour printed a bare "0" for "label:" + x).
+    // A NULL literal is left to the SQL NULL path.
+    const bool lc = expr_is_character(rv, lhs.get());
+    const bool rc = expr_is_character(rv, rhs.get());
+    const Expr* other = lc ? rhs.get() : lhs.get();
+    if (lc != rc && !dynamic_cast<const LitNull*>(other)) {
+      throw std::runtime_error(std::string("operator/operand type mismatch: character ") +
+                               (op == ArithOp::Add ? "+" : "-") +
+                               (expr_is_logical(rv, other) ? " logical" : " non-character") +
+                               " operand; refusing");
+    }
   }
   auto L = value_as_number(rv, lhs.get()).value_or(0.0);
   auto R = value_as_number(rv, rhs.get()).value_or(0.0);
@@ -351,6 +368,29 @@ bool expr_is_character(const RecordView& rv, const Expr* e) {
   if (const auto* ce = dynamic_cast<const CaseExpr*>(e)) {
     if (!ce->arms.empty()) return expr_is_character(rv, ce->arms.front().second.get());
     return ce->otherwise && expr_is_character(rv, ce->otherwise.get());
+  }
+  return false;
+}
+
+// A LOGICAL-typed operand, decided from its type like expr_is_character.
+// Used so "label:" + <logical> joins as text (.T./.F.) the way the scalar
+// '?' path already does (AIF-169 marker-line fix, 2026-11-29).
+bool expr_is_logical(const RecordView& rv, const Expr* e) {
+  if (dynamic_cast<const Cmp*>(e) || dynamic_cast<const BoolBin*>(e) ||
+      dynamic_cast<const Not*>(e) || dynamic_cast<const LitBool*>(e) ||
+      dynamic_cast<const IsNullTest*>(e)) {
+    return true;
+  }
+  if (dynamic_cast<const FieldRef*>(e)) {
+    const auto t = field_type(rv, e);
+    return t && std::toupper(static_cast<unsigned char>(*t)) == 'L';
+  }
+  if (const auto* fn = dynamic_cast<const FunctionCall*>(e)) {
+    static const char* const names[] = {
+      "ISNULL", "DELETED", "EOF", "BOF", "FOUND", "EMPTY", "BETWEEN", "INLIST", "LIKE"
+    };
+    const std::string name = upper_name(fn->name);
+    for (const char* n : names) if (name == n) return true;
   }
   return false;
 }
@@ -488,7 +528,14 @@ std::string CaseExpr::evalString(const RecordView& rv) const {
 
 bool Arith::is_character(const RecordView& rv) const {
   if (op != ArithOp::Add && op != ArithOp::Sub) return false;
-  return expr_is_character(rv, lhs.get()) && expr_is_character(rv, rhs.get());
+  const bool lc = expr_is_character(rv, lhs.get());
+  const bool rc = expr_is_character(rv, rhs.get());
+  if (lc && rc) return true;
+  // text + logical joins, logical rendered .T./.F. (only `+`; `-` refuses).
+  if (op == ArithOp::Add && lc != rc) {
+    return expr_is_logical(rv, lc ? rhs.get() : lhs.get());
+  }
+  return false;
 }
 
 Arith::DateArith Arith::date_kind(const RecordView& rv) const {
@@ -523,8 +570,12 @@ std::string Arith::evalString(const RecordView& rv) const {
   }
   if (dk == DateArith::Days) return std::to_string(evalNumber(rv));
   if (!is_character(rv)) return std::to_string(evalNumber(rv));
-  const std::string L = value_as_string(rv, lhs.get());
-  const std::string R = value_as_string(rv, rhs.get());
+  auto operand_text = [&](const Expr* e) -> std::string {
+    if (!expr_is_character(rv, e) && expr_is_logical(rv, e)) return e->eval(rv) ? ".T." : ".F.";
+    return value_as_string(rv, e);
+  };
+  const std::string L = operand_text(lhs.get());
+  const std::string R = operand_text(rhs.get());
   if (op == ArithOp::Add) return L + R;
   const std::size_t last = L.find_last_not_of(' ');
   const std::string core = (last == std::string::npos) ? std::string() : L.substr(0, last + 1);

@@ -1423,10 +1423,11 @@ FunctionDoc{
     { "LIST FOR RECNO() > 100" },
     {
         "Reads the cursor; takes no argument.",
-        "RECNO() renders EMPTY in a '?' marker inside a .dts script -- measured "
-        "over four specs (cnx_persist_proof, cnx_realtime_buffer_proof, "
-        "cnx_realtime_index_proof, index_maintenance_failure_proof) -- and STR() "
-        "does not rescue it. Spec markers compare FIELD VALUES for this reason."
+        "Until 2026-11-29 RECNO() rendered EMPTY in a '?' marker inside a .dts "
+        "script (measured over cnx_persist_proof, cnx_realtime_buffer_proof, "
+        "cnx_realtime_index_proof, index_maintenance_failure_proof), so older "
+        "specs compare FIELD VALUES. The '?' scalar evaluator now reads it from "
+        "the open table; FORMULA_MARKERS FM_4 checks it (AIF-169 marker line)."
     },
     {}
 },
@@ -1442,8 +1443,9 @@ FunctionDoc{
     {
         "About the TABLE rather than the row, but still needs an open area and "
         "still takes no argument, which is why it sits in this category.",
-        "RECCOUNT() serves the predicate path rather than the marker path; like "
-        "RECNO() it renders empty in a '?' marker."
+        "Until 2026-11-29 it served only the predicate path and rendered empty "
+        "in a '?' marker; the scalar evaluator now reads it too "
+        "(FORMULA_MARKERS FM_5)."
     },
     {}
 },

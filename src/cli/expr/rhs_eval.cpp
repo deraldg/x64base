@@ -354,6 +354,25 @@ static std::vector<Tok> lex_value_expr(const std::string& src,
         // unlexable -- a dot not followed by a digit ended the lex and the
         // whole expression silently failed. Map them onto the T/F idents the
         // evaluator already understands.
+        // AIF-169 marker line (owner card 2026-11-29): the dotted xBase
+        // operators .AND. / .OR. / .NOT. were unlexable here for the same
+        // reason .T./.F. were, so every marker spelled with them fell to the
+        // predicate evaluator and printed a bare 0. They mean exactly the bare
+        // AND / OR / NOT this parser already has.
+        if (c == '.') {
+            auto dotted = [&](const char* word) {
+                const std::size_t n = std::char_traits<char>::length(word);
+                if (i + 1 + n >= src.size() || src[i + 1 + n] != '.') return false;
+                for (std::size_t k = 0; k < n; ++k) {
+                    if (std::toupper(static_cast<unsigned char>(src[i + 1 + k])) != word[k]) return false;
+                }
+                return true;
+            };
+            if (dotted("AND")) { out.push_back({Tok::And, ".AND."}); i += 5; continue; }
+            if (dotted("OR"))  { out.push_back({Tok::Or,  ".OR."});  i += 4; continue; }
+            if (dotted("NOT")) { out.push_back({Tok::Not, ".NOT."}); i += 5; continue; }
+        }
+
         if (c == '.' && i + 2 < src.size() && src[i + 2] == '.') {
             const char m = src[i + 1];
             if (m == 'T' || m == 't') { out.push_back({Tok::Ident, "T"}); i += 3; continue; }
@@ -770,6 +789,41 @@ private:
             ++pos_;
 
             if (accept(Tok::LParen)) {
+                // AIF-169 marker line (owner card 2026-11-29): the cursor
+                // functions read the AREA, not their arguments, so the string
+                // builtin tables below cannot hold them. Without them a '?'
+                // marker naming one fell to the predicate evaluator and printed
+                // a bare 0 with its label gone. Answered here from the same
+                // DbArea accessors the predicate path's record view reads.
+                if (area_ && area_->isOpen()) {
+                    const std::string cu = up(ident);
+                    if (peek().kind == Tok::RParen &&
+                        (cu == "RECNO" || cu == "RECCOUNT" || cu == "EOF" ||
+                         cu == "BOF" || cu == "DELETED")) {
+                        ++pos_;
+                        if (cu == "RECNO")         out = make_number(static_cast<double>(area_->recno64()));
+                        else if (cu == "RECCOUNT") out = make_number(static_cast<double>(area_->recCount64()));
+                        else if (cu == "EOF")      out = make_bool(area_->eof());
+                        else if (cu == "BOF")      out = make_bool(area_->bof());
+                        else                       out = make_bool(area_->isDeleted());
+                        return true;
+                    }
+                    // ISNULL(<field>): the argument is a field NAME and is not
+                    // evaluated -- a NULL and a blank both read "", so an
+                    // evaluated argument could not tell them apart (catalog
+                    // entry ISNULL). Anything but a known field falls through,
+                    // and the predicate path refuses it as before.
+                    if (cu == "ISNULL" && peek().kind == Tok::Ident &&
+                        toks_[pos_ + 1].kind == Tok::RParen) {
+                        const int fld = field_index_ci(*area_, peek().text);
+                        if (fld > 0) {
+                            pos_ += 2;
+                            out = make_bool(area_->fieldIsNullable(fld) && area_->fieldIsNull(fld));
+                            return true;
+                        }
+                    }
+                }
+
                 std::vector<std::string> args;
                 if (!accept(Tok::RParen)) {
                     while (true) {
@@ -820,6 +874,18 @@ private:
             if (area_ && area_->isOpen()) {
                 int fld = field_index_ci(*area_, ident);
                 if (fld > 0) {
+                    // AIF-169 marker line (Windows run 2026-11-30, FM_11): a
+                    // logical field is a logical VALUE, so "label:" + FLAG
+                    // joins as .T./.F. rather than the stored byte "T". A
+                    // blank logical reads .F. (VFP); a NULL cell keeps the
+                    // empty text it always produced here.
+                    const auto& fdef = area_->fields()[static_cast<std::size_t>(fld - 1)];
+                    if ((fdef.type == 'L' || fdef.type == 'l') &&
+                        !(area_->fieldIsNullable(fld) && area_->fieldIsNull(fld))) {
+                        const std::string U = up(trim(area_->get(fld)));
+                        out = make_bool(U == "T" || U == "Y" || U == ".T.");
+                        return true;
+                    }
                     out = make_string(get_logical_field_text(*area_, fld));
                     return true;
                 }
@@ -951,6 +1017,12 @@ EvalValue eval_rhs(xbase::DbArea* areaOrNull,
                 *errOut = err;
             } else if (function_syntax) {
                 *errOut = "function evaluation failed";
+            } else if (!ev.text.empty()) {
+                // The predicate evaluator's own reason (for example an
+                // operator/operand type mismatch); before 2026-11-29 it was
+                // dropped and FORMULA said only "evaluation failed". A bare
+                // function call keeps its established wording above.
+                *errOut = ev.text;
             } else {
                 *errOut = "evaluation failed";
             }

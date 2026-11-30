@@ -1,0 +1,91 @@
+; ============================================================================
+; formula_markers_regression.dts -- AIF-169 marker line: what a '?' marker can say
+; ============================================================================
+;
+; Owner 2026-11-29 chose "Fix the marker line" on the decision card. Before the
+; fix, a '?' marker of the form  "LABEL:" + <expr>  printed a bare "0" -- label
+; gone -- whenever <expr> used .AND./.OR./.NOT., RECNO(), RECCOUNT(), EOF(),
+; BOF(), DELETED() or ISNULL(). The scalar evaluator behind '?' had none of
+; them, so the expression fell to the predicate evaluator, which read the label
+; as a number. NULL_CONVERT lost 5 markers and NULL_INDEX 4 to it.
+;
+; What this spec reads back, each marker printing LABEL:.T.:
+;   FM_1..FM_3   the dotted operators .AND. .OR. .NOT. in the scalar path
+;   FM_4..FM_10  RECNO() RECCOUNT() ISNULL() EOF() BOF() DELETED() in it
+;                (EOF/BOF on a second, empty table FM_E)
+;   FM_11        a logical field joined to a label reads .T., not the byte T
+;   FM_12        text + a logical through the PREDICATE path (IS NULL is only
+;                understood there), which now joins as .T./.F.
+; And one refusal, checked as transcript text: text + a number in the predicate
+; path now raises "operator/operand type mismatch" instead of printing 0.
+;
+; FIXTURE: FM_T  ID N(4,0) / NAME C(8) NULL / FLAG L
+;   rec 1 ALPHA .T.   rec 2 NULL .F.   rec 3 blank (NOT NULL) .F.   rec 4 DELTA .F.
+;
+; Safety: MUTATING (SANDBOX only; the table is erased at the end).
+; ============================================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET PATH DBF DBF/SANDBOX
+
+WORKSPACE CLOSE
+CLOSE ALL
+ERASE FM_T CONFIRM
+ERASE FM_E CONFIRM
+
+SELECT 0
+CREATE X64 FM_T (ID N(4,0), NAME C(8) NULL, FLAG L)
+APPEND
+REPLACE ID WITH 1
+REPLACE NAME WITH "ALPHA"
+REPLACE FLAG WITH .T.
+APPEND
+REPLACE ID WITH 2
+REPLACE NAME WITH NULL
+APPEND
+REPLACE ID WITH 3
+REPLACE NAME WITH ""
+APPEND
+REPLACE ID WITH 4
+REPLACE NAME WITH "DELTA"
+
+GO 1
+? "FM_1_dotted_and:" + (ID = 1 .AND. ID < 5)
+? "FM_2_dotted_or:" + (ID = 9 .OR. ID = 1)
+? "FM_3_dotted_not:" + (.NOT. (ID = 2))
+? "FM_4_recno:" + (RECNO() = 1)
+? "FM_5_reccount:" + (RECCOUNT() = 4)
+GO 2
+? "FM_6_isnull_on_the_null_row:" + ISNULL(NAME)
+GO 3
+? "FM_7_isnull_on_the_blank_row_is_false:" + (.NOT. ISNULL(NAME))
+; EOF() and BOF() on an EMPTY table. This engine's SKIP stops ON the last
+; (first) row and prints "SKIP: at end." rather than stepping onto a phantom
+; EOF row as VFP does, so a row past the end is never reached by SKIP; the
+; Windows run of 2026-11-30 printed .F. for both arms written that way.
+; Work areas here are numbered from 0 and SELECT 0 means area 0 (FM_T's),
+; not "the next free area" as in VFP -- the second Windows run (2026-11-30)
+; created FM_E over FM_T that way. So FM_E goes into area 1.
+SELECT 1
+CREATE X64 FM_E (ID N(4,0))
+? "FM_8_eof_on_an_empty_table:" + EOF()
+? "FM_9_bof_on_an_empty_table:" + BOF()
+USE
+SELECT 0
+GO 4
+DELETE
+? "FM_10_deleted_after_delete:" + DELETED()
+GO 1
+? "FM_11_logical_field:" + FLAG
+GO 2
+? "FM_12_predicate_path_joins_text_and_logical:" + (NAME IS NULL)
+
+; The refusal. The scalar path cannot read IS NULL, so this reaches the
+; predicate path, where "FM_REFUSAL_PROBE:" + ID is text + number.
+GO 1
+? "FM_REFUSAL_PROBE:" + ID + (NAME IS NULL)
+
+CLOSE ALL
+ERASE FM_T CONFIRM
+ERASE FM_E CONFIRM

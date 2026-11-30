@@ -155,7 +155,11 @@ struct Arith : Expr {
     // Character-ness is decided from operand TYPES (string literal, C/M/V
     // field, character-returning builtin, or a nested character Arith),
     // never from the values, so a C field holding "12" still concatenates.
-    // Mixed character/number operands keep the old numeric behaviour.
+    // Character + LOGICAL joins, the logical rendered .T. or .F. (the scalar
+    // '?' path already did this). Any other mix of one character operand
+    // with a non-character one under + or - refuses with an
+    // "operator/operand type mismatch" error; until 2026-11-29 it was read
+    // as a number and a '?' marker printed a bare 0 (AIF-169 marker line).
     bool is_character(const RecordView& rv) const;
     std::string evalString(const RecordView& rv) const override;
 
