@@ -122,3 +122,12 @@ isolation arm read 6/6 before and after every run. Earlier greens --
 the b1/b2/b3 runs of 2026-11-29/30 on builds stamped 6cacc107 -- are
 deliberately NOT listed: different builds are not soak. Owner chose
 "Promote all four" on the decision card, 2026-11-30.
+
+| X64NULLASSERT | dottalk++ beta 1.b, 0c098c84  (Nov 30 2026 06:03:08) | PASS 22/22 markers | 2026-11-30 |
+| X64NULLASSERT | dottalk++ beta 1.b, 0c098c84  (Nov 30 2026 06:03:08) | PASS 22/22 markers | 2026-11-30 |
+
+The two X64NULLASSERT rows were read out of dottalkpp/data/tmp/x1_nla.txt
+and x2_nla.txt, run back to back on build 0c098c845 with nothing changed;
+the curated suite had run 38/38 on the same build just before. The L3
+isolation arm read 6/6 before and after both runs. Owner said "yes" to
+the soak and promotion, 2026-11-30.

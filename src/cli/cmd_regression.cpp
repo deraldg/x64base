@@ -1124,7 +1124,7 @@ constexpr std::array<RegressionSpec, 94> kRegressionSpecs{{
         "X64NULLASSERT",
         "x64_null_assertions.dts",
         "x64 NATIVE NULL IS ASSERTABLE (AIF-169 P1, 2026-11-29). The x64 twin of NULLASSERT. Until P1, CREATE X64 ... NULL made a NOT NULL field and said nothing: the x64 writer wrote every descriptor's flags as zero and never read the NULL declaration. P1 gives x64 a declared trailing null bitmap (DESIGN_X64_NATIVE_NULL_V1 sections 3.1-3.4; rulings R1-R3). 22 graded lines, 6 guards (XN_G*) and 16 arms (XN_T*), every one a field-value comparison after LOCATE FOR ISNULL(...), as in NULLASSERT. Nine nullable fields make the bitmap two bytes and F9 owns bit 8, so XN_T4 and XN_T10 can only pass if the second byte is placed and sized right. XN_T3 nulls a date. XN_T13 is R2: an APPEND BLANK row is blank, not NULL. XN_T14 asks PRIMARY on a NULL field and requires that nothing was generated; XN_T15 is its control, PRIMARY on a NOT NULL field of the same table generating KEYNO = 7. NOT CLAIMED HERE: byte layout, byte identity of tables with no NULL field, and the reader's refusals of tampered headers -- a marker cannot read bytes, and those live in the ctest dottalkpp_x64_null_format_test. Not in the curated suite until it has three green runs.",
-        false,  // NOT PROMOTED -- new 2026-11-29; promote after three green runs
+        true,   // PROMOTED 2026-11-30 (owner "yes"): two PASS on build 0c098c84 (Nov 30 2026 06:03:08), coordination/SOAK_EVIDENCE.md
         false,
         RegressionValidator::RemainingDefaultV1
     }
