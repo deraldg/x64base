@@ -110,6 +110,121 @@ apps:
       - concept.contract.usage
     notes: Alpha/Experimental task-context and teaching lane for typed project/artifact synapses, bounded context packets, guarded action planning, x64base curation, and DotTalk++ lessons. It is not production autonomous memory or an independent authority source.
 
+  # Supporting applications for AI Portal work. These are not agent identities.
+  - id: app.labtalk.x64base_skill
+    name: x64base Skill
+    kind: agent_skill
+    status: active_source
+    languages: [markdown]
+    root: ../.claude/skills/x64base
+    docs: [SKILL.md]
+    concepts:
+      - concept.runtime.state
+      - concept.evidence.review
+    notes: >-
+      Engineering reference for source authority, DBF interpretation, and runtime
+      verification. The existing Recall routes and the in-repo skill remain the
+      sources for that guidance. This record grants no execution authority.
+
+  - id: app.labtalk.gptbase
+    name: GPTbase
+    kind: hosted_advisor
+    status: documented_hosted
+    languages: [markdown]
+    root: D:/dev/gptbase
+    docs: [GPTbase_INSTRUCTIONS.md]
+    concepts:
+      - concept.ai_literacy.explainability
+      - concept.evidence.review
+    notes: >-
+      Hosted advisory Custom GPT for public-safe orientation. The local folder
+      holds its instructions, not a local runtime. Its loaded knowledge is a
+      snapshot and its advice must be verified. Do not send it private inputs.
+
+  - id: app.labtalk.xai_base
+    name: xAIBase
+    kind: agent_skill
+    status: local_trial
+    visibility: local_only
+    languages: [markdown]
+    root: ../.claude/skills/xai-base
+    docs: [SKILL.md]
+    concepts:
+      - concept.ai_friendly.assimilation
+      - concept.evidence.review
+    notes: >-
+      Read-only guide to the AI Portal's three onboarding tiers. Registered in-tree
+      2026-11-30; the review copy stays at D:/dev/coop/skill-drafts/xai-base and
+      the installed Codex skill ID is xai-base. Recall fires it from review_lane
+      only, which keeps the cold-start set small. Routes engineering and BBS work
+      to existing specialist skills. It does not assign lanes or grant authority.
+
+  - id: app.labtalk.xbbs_skill
+    name: xbbs Skill
+    kind: agent_skill
+    status: active_source
+    languages: [markdown]
+    root: ../.claude/skills/xbbs
+    docs: [SKILL.md]
+    concepts:
+      - concept.runtime.state
+      - concept.evidence.review
+    notes: >-
+      BBS subsystem, dottalk_bbsd reach, CHAT and the house Ollama bridge, egress
+      isolation. Grants no execution authority.
+
+  - id: app.labtalk.selfdoc_skill
+    name: SelfDoc Skill
+    kind: agent_skill
+    status: active_source
+    languages: [markdown]
+    root: ../.claude/skills/selfdoc
+    docs: [SKILL.md]
+    concepts:
+      - concept.selfdoc.validation
+      - concept.evidence.review
+    notes: >-
+      Pointer skill for the SelfDoc provenance layer (app.dottalkpp.selfdoc).
+      Recall trigger selfdoc. Grants no execution or promotion authority.
+
+  - id: app.labtalk.mdo_skill
+    name: MDO Skill
+    kind: agent_skill
+    status: active_source
+    languages: [markdown]
+    root: ../.claude/skills/mdo
+    docs: [SKILL.md]
+    concepts:
+      - concept.metadata.catalog
+      - concept.evidence.review
+    notes: >-
+      Pointer skill for the Master Document Organizer (manualgen). Recall trigger
+      manualgen. apply-* steps still need their authorization records.
+
+  # Umbrella: every supporting agent tool for AI Portal work, in one place.
+  # Members are the records above; this entry adds no authority of its own.
+  - id: app.labtalk.agent_skills
+    name: Agent Skills and Advisors
+    kind: umbrella
+    status: active_source
+    languages: [markdown]
+    root: ../.claude/skills
+    members:
+      - app.labtalk.xai_base
+      - app.labtalk.x64base_skill
+      - app.labtalk.xbbs_skill
+      - app.labtalk.selfdoc_skill
+      - app.labtalk.mdo_skill
+      - app.labtalk.gptbase
+    concepts:
+      - concept.ai_friendly.assimilation
+      - concept.evidence.review
+    notes: >-
+      In-tree skills live under .claude/skills/, are budgeted by
+      tools/staging/check_seed_budget.py and routed by portal_recall_graph.yaml.
+      GPTbase is a hosted Custom GPT bundle, listed so the family is discoverable
+      from one id; it is not an in-tree skill.
+
   - id: app.labtalk.case_library
     name: LabTalk Case Library
     kind: case_library

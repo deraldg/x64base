@@ -8,7 +8,8 @@ MDO-223 adds read/report-only `inventory` and `validate` commands.
 ## Commands
 
 ```powershell
-$py12 = 'C:\Users\deral\vcpkg\installed\x64-windows\tools\python3\python.exe'
+cd (git rev-parse --show-toplevel)
+$py12 = Join-Path (git rev-parse --show-toplevel) '.venv312\Scripts\python.exe'
 & $py12 .\tools\manualgen\manualgen.py version
 & $py12 .\tools\manualgen\manualgen.py --repo-root D:\code\ccode --manual developer --publication-workspace developer_manual_publication_v1_media_section_v1 --harvest-workspace docs\manuals\developer\manualgen\harvested inventory
 & $py12 .\tools\manualgen\manualgen.py --repo-root D:\code\ccode --manual developer --publication-workspace developer_manual_publication_v1_media_section_v1 --harvest-workspace docs\manuals\developer\manualgen\harvested validate
@@ -34,12 +35,17 @@ $py12 = 'C:\Users\deral\vcpkg\installed\x64-windows\tools\python3\python.exe'
 Python 3.12 is mandatory for repository Python work. Do not fall back to a
 shell-resolved 3.11 or 3.13 interpreter when dependencies are missing; report
 or repair the 3.12 environment instead. The repository root `.python-version`
-records this selection. On the current maintainer workstation the verified
-interpreter is:
+records this selection. The interpreter is the repo venv `.venv312`, as
+`CLAUDE.md` declares (rebuilt by `make_venv.ps1`):
 
 ```powershell
-C:\Users\deral\vcpkg\installed\x64-windows\tools\python3\python.exe
+$py12 = Join-Path (git rev-parse --show-toplevel) '.venv312\Scripts\python.exe'
 ```
+
+Corrected 2026-11-30: this README used to name the vcpkg Python
+(`C:\Users\deral\vcpkg\installed\x64-windows\tools\python3\python.exe`). That
+interpreter is minimal and has no PyYAML, so anything here that imports yaml
+fails under it with `ModuleNotFoundError: yaml`.
 
 ## Assembly workspace selection
 

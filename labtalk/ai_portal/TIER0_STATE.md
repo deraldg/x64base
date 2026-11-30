@@ -2,7 +2,7 @@
 
     GENERATED FILE. Do not edit; edits are overwritten.
     generator   : labtalk/ai_portal/generate_tier0_state.py
-    generated_utc : 2026-11-30T21:01:22Z
+    generated_utc : 2026-11-30T21:30:40Z
     lane        : AIF-082 (6.1)
 
 Before relying on this snapshot, run the generator with --check.
@@ -10,9 +10,9 @@ Before relying on this snapshot, run the generator with --check.
 ## Tree
 
     branch        : development
-    HEAD          : b8703c305  (2026-11-30)
+    HEAD          : c46bf153d  (2026-11-30)
     upstream      : 0b0b31bba
-    unpushed      : 17 commit(s) ahead of upstream
+    unpushed      : 18 commit(s) ahead of upstream
 
 ## Declared target
 
@@ -32,12 +32,13 @@ Before relying on this snapshot, run the generator with --check.
 
 - The global dated closeout, SESSION_CLOSEOUT_AIF171_PHASE8_REPAIR_PLAN_2026-10-15.md, is on disk but in no commit.
 - Untracked closeout(s): SESSION_CLOSEOUT_AIF171_PHASE8_M4_PLAN_2026-10-15.md, SESSION_CLOSEOUT_AIF171_PHASE8_M4_APPLY_M5_REMEASURE_2026-10-15.md (+15 more).
-- 17 commit(s) are unpushed and invisible to a clone.
+- 18 commit(s) are unpushed and invisible to a clone.
 
 ## Claimed lanes (newest first)
 
 | AIF | lane | steward | intake row |
 | --- | --- | --- | --- |
+| AIF-176 | bbs-exchange-guard | member.ai.claude.cowork | yes |
 | AIF-175 | command-provenance-search-limiter | member.ai.claude.cowork | yes |
 | AIF-174 | regression-process-groups-output | member.ai.codex | yes |
 | AIF-173 | repeatable-demos | member.ai.claude.cowork | yes |
@@ -49,8 +50,7 @@ Before relying on this snapshot, run the generator with --check.
 | AIF-167 | Pinocchio Phase 3: relational shakedown (REL/ENUM + SQLsel + transactional DML via indexes) | member.ai.claude.cowork | yes |
 | AIF-166 | partner-amicus-standing | member.derald | yes |
 | AIF-165 | Regression summary must distinguish graded PASS from transcript-only execution; add validators for the workspace family exposed as not graded by REGRESSION ALL | member.ai.codex | yes |
-| AIF-164 | x64-field-type-parity | member.derald | yes |
-| ... | 94 older claims omitted | | |
+| ... | 95 older claims omitted | | |
 
 ## Sessions, lineage, asides
 
@@ -66,6 +66,7 @@ Aside chains are ordered claims. Parent and birth UTC come from the lineage ledg
 
 | run | member | parent | born_utc | asides |
 | --- | --- | --- | --- | --- |
+| AIFGEN-20261130-132757 | member.ai.claude.cowork | - | - | AIF-176 |
 | CLAUDE-20261126-ONBOARDING-FIXES | member.ai.claude.cowork | - | - | AIF-175 |
 | CODEX-20261121-REGRESSION | member.ai.codex | - | - | AIF-174 |
 | COWORK-20261022-001 | member.ai.claude.cowork | - | - | AIF-173 |
@@ -73,7 +74,6 @@ Aside chains are ordered claims. Parent and birth UTC come from the lineage ledg
 | CODEX-20261013-HELP-REFRESH-001 | member.ai.codex | - | - | AIF-171 |
 | CODEX-20261012-DDICT-REPAIR-001 | member.ai.codex | - | - | AIF-170 |
 | AIPR-20260920-001 | member.ai.claude.cowork | - | - | AIF-167 -> AIF-168 -> AIF-169 |
-| AIFGEN-20260916-090054 | member.derald | - | - | AIF-166 |
-| ... | | | | 63 older run(s) omitted |
+| ... | | | | 64 older run(s) omitted |
 
 Use the source artifacts for detail. Regenerate instead of restating this snapshot.

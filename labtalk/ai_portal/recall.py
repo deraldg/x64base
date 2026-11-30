@@ -21,12 +21,13 @@ Advisory and dormant gates are excluded by design -- 6.7 measured that an
 unenforced obligation holds at 33 percent, so demoting behind a warning would
 trade a read rule for no rule at all.
 
-Exit codes: 0 ok, 1 registry unreadable, 2 validation failed, 3 no trigger match.
+Exit codes: 0 ok, 1 registry unreadable, 2 validation failed, 3 no unique trigger match.
 """
 
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import re
 import sys
 from pathlib import Path
@@ -349,6 +350,56 @@ def write_fallback(root: Path, g: dict) -> int:
     return 0
 
 
+QUERY_FILLER = frozenset("""
+    a about am an and are as at be been being but by can could did do does for
+    from had has have how i in into is it its me my of on or our please should
+    so than that the their them then there these they this those to was we were
+    what when where which who why will with would you your
+""".split())
+
+
+def query_terms(text: str) -> tuple[str, ...]:
+    return tuple(word for word in re.findall(r"[a-z0-9]+", text.lower())
+                 if word not in QUERY_FILLER)
+
+
+def best_triggers(query: str, triggers: list[dict]) -> list[dict]:
+    """Return all equally good matches; an explicit trigger ID always wins."""
+    exact = query.strip().lower()
+    explicit = [t for t in triggers if exact in (t["id"], t["id"].removeprefix("trigger."))]
+    if explicit:
+        return explicit
+
+    words = query_terms(query)
+    terms = set(words)
+    if not terms:
+        return []
+
+    candidates = [
+        (t, query_terms(t["id"].removeprefix("trigger.")), query_terms(t.get("label") or ""))
+        for t in triggers
+    ]
+    vocabularies = [set(name) | set(label) for _, name, label in candidates]
+    frequency = Counter(word for vocabulary in vocabularies for word in vocabulary)
+    # Rare terms carry more information than generic terms shared by several
+    # triggers. A match in the curated ID is more specific than a word that
+    # occurs only in the explanatory label. Count each word once per field.
+    weights = {word: len(candidates) // count for word, count in frequency.items()}
+    scored = []
+    for (trigger, name, label), vocabulary in zip(candidates, vocabularies):
+        if trigger["id"] == "trigger.open_lane" and not (terms & {"open", "claim", "create"}):
+            continue
+        overlap = terms & vocabulary
+        if overlap:
+            strength = sum(weights[word] for word in overlap)
+            strength += sum(weights[word] for word in terms & set(name))
+            scored.append(((words in (name, label), strength), trigger))
+    if not scored:
+        return []
+    top = max(score for score, _ in scored)
+    return [trigger for score, trigger in scored if score == top]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Assemble a working set from a trigger.")
     ap.add_argument("query", nargs="?", help="what you are about to do")
@@ -374,40 +425,15 @@ def main() -> int:
             print(f"  {t['id'].replace('trigger.', ''):<18} {t.get('label', '')}")
         return 0
 
-    # Match on normalized text and token overlap. The first version compared the
-    # raw query against `trigger.understand_why`, so the natural-language phrasing
-    # the tool ASKS FOR ("understand why") missed the trigger named after it.
-    # A retrieval tool that fails on the phrasing it invites is a retrieval
-    # failure of its own kind.
-    def norm(s: str) -> str:
-        return re.sub(r"[^a-z0-9 ]+", " ", str(s).lower().replace("_", " ")).strip()
-
-    q = norm(args.query)
-    qt = set(q.split())
-
-    scored = []
-    for t in g["triggers"]:
-        if t["id"] == "trigger.open_lane" and not (qt & {"open", "claim", "create"}):
-            continue
-        hay = f"{norm(t['id'])} {norm(t.get('label', ''))}"
-        ht = set(hay.split())
-        if q and q in hay:
-            score = 100 + len(q)
-        else:
-            score = len(qt & ht) * 10
-        if score:
-            scored.append((score, t))
-
-    if not scored:
+    hits = best_triggers(args.query, g["triggers"])
+    if not hits:
         print(f"recall: no trigger matches {args.query!r}. Triggers:", file=sys.stderr)
         for t in g["triggers"]:
             print(f"  {t['id'].replace('trigger.', ''):<18} {t.get('label','')}", file=sys.stderr)
         return 3
 
-    scored.sort(key=lambda r: -r[0])
-    hits = [t for _, t in scored]
-    if len(scored) > 1 and scored[0][0] == scored[1][0]:
-        tied = [t["id"].removeprefix("trigger.") for score, t in scored if score == scored[0][0]]
+    if len(hits) > 1:
+        tied = [t["id"].removeprefix("trigger.") for t in hits]
         print("recall: ambiguous; choose an explicit trigger: " + ", ".join(tied),
               file=sys.stderr)
         return 3

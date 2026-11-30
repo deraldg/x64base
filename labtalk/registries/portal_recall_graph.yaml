@@ -129,6 +129,16 @@ triggers:
     label: about to inspect, export or integrate the native data dictionary
   - id: trigger.understand_portal_system
     label: about to understand or normalize the AI Portal hierarchy, schemas, process flow, or data-flow seams
+  # Added 2026-11-30: SelfDoc, MDO/manualgen and the Python companions had no
+  # trigger, no node and no skill. A 2026-11-30 inventory found the SelfDoc and
+  # manualgen material spread over five homes with nothing routing an agent to
+  # any of them, and pycrud/pydottalk/UIDEF reachable only by scanning.
+  - id: trigger.selfdoc
+    label: about to work on SelfDoc provenance -- source contracts, HELP/META lineage, CMDHELPCHK validation, metacollect, or the selfdoc manifests and validators
+  - id: trigger.manualgen
+    label: about to generate, assemble, review or promote a manual with MDO / manualgen
+  - id: trigger.python_companion
+    label: about to work on a Python companion -- pycrud, the pydottalk binding, or the UIDEF GUI
 
 # ---------------------------------------------------------------- nodes
 nodes:
@@ -434,6 +444,69 @@ nodes:
   - id: doc.bbs_skill
     label: "xbbs agent skill -- the three lanes (BBS/conversation/CHAT), what the daemon binds and who can reach it, the local Ollama bridge and its two-install decoy, revocable egress isolation, and the PSEUDO command that does not exist"
     path: .claude/skills/xbbs/SKILL.md
+    class: semantic
+    enforced_by: null
+    hard_fails: false
+    tier: 2
+  - id: doc.xai_base_skill
+    label: "xAIBase agent skill -- orient or resume an AI Portal session: Tier 1 rules, Tier 0 freshness, Tier 2 recall by task; read-only, grants nothing"
+    path: .claude/skills/xai-base/SKILL.md
+    class: semantic
+    enforced_by: null
+    hard_fails: false
+    tier: 2
+  - id: doc.selfdoc_skill
+    label: "SelfDoc agent skill -- pointers to the provenance layer: workflow, DEV-15, selfdoc/ manifests and registries, tools/selfdoc validators, metacollect, diagrams"
+    path: .claude/skills/selfdoc/SKILL.md
+    class: semantic
+    enforced_by: null
+    hard_fails: false
+    tier: 2
+  - id: doc.mdo_skill
+    label: "MDO agent skill -- manualgen by pointer: the ACTIVE pointer files that name the current manual, the engine, stage contracts, MAN catalog, apply-needs-authorization"
+    path: .claude/skills/mdo/SKILL.md
+    class: semantic
+    enforced_by: null
+    hard_fails: false
+    tier: 2
+  - id: doc.selfdoc_workflow
+    label: "HELP / metadata / SelfDoc workflow -- what each lane owns, reads and writes; runtime proves, source defines, SelfDoc preserves provenance"
+    path: docs/HELP_METADATA_SELFDOC_WORKFLOW_v1.md
+    class: procedural
+    enforced_by: null
+    hard_fails: false
+    tier: 2
+  - id: doc.manualgen_readme
+    label: "manualgen engine commands (run under .venv312)"
+    path: tools/manualgen/README.md
+    class: procedural
+    enforced_by: null
+    hard_fails: false
+    tier: 2
+  - id: doc.pycrud_readme
+    label: "pycrud -- SQLAlchemy/Tk CRUD companion with a DotTalk++ hook stub (prototype)"
+    path: pycrud/README.md
+    class: semantic
+    enforced_by: null
+    hard_fails: false
+    tier: 2
+  - id: doc.pydottalk_starter
+    label: "pydottalk -- co-sourced pybind11 binding; build, lean presets, measured capability"
+    path: bindings/PYDOTTALK_STARTER_README.md
+    class: semantic
+    enforced_by: null
+    hard_fails: false
+    tier: 2
+  - id: contract.python_binding_trust
+    label: "Python binding trust boundary -- what the binding may and may not assume of the engine"
+    path: docs/contracts/PYTHON_BINDING_TRUST_CONTRACT_V1.md
+    class: procedural
+    enforced_by: null
+    hard_fails: false
+    tier: 2
+  - id: doc.uidef_readme
+    label: "UIDEF GUI project -- one DBF design table, four backends (Tk, HTML, character-cell, wx)"
+    path: gui/README.md
     class: semantic
     enforced_by: null
     hard_fails: false
@@ -856,6 +929,17 @@ nodes:
 edges:
   - {from: trigger.where_is, to: doc.agent_skill, type: fires_at}
   - {from: trigger.use_bbs_or_chat, to: doc.bbs_skill, type: fires_at}
+  - {from: trigger.review_lane, to: doc.xai_base_skill, type: fires_at}
+  - {from: trigger.selfdoc, to: doc.selfdoc_skill, type: fires_at}
+  - {from: trigger.selfdoc, to: doc.selfdoc_workflow, type: fires_at}
+  - {from: trigger.manualgen, to: doc.mdo_skill, type: fires_at}
+  - {from: trigger.manualgen, to: doc.manualgen_readme, type: fires_at}
+  - {from: trigger.fullstack_doc_push, to: doc.selfdoc_skill, type: fires_at}
+  - {from: trigger.fullstack_doc_push, to: doc.mdo_skill, type: fires_at}
+  - {from: trigger.python_companion, to: doc.pydottalk_starter, type: fires_at}
+  - {from: trigger.python_companion, to: contract.python_binding_trust, type: fires_at}
+  - {from: trigger.python_companion, to: doc.pycrud_readme, type: fires_at}
+  - {from: trigger.python_companion, to: doc.uidef_readme, type: fires_at}
   - {from: trigger.use_bbs_or_chat, to: doc.agent_skill, type: fires_at}
   - {from: trigger.read_write_dbf, to: doc.agent_skill, type: fires_at}
   - {from: trigger.use_reference_authority, to: doc.agent_skill, type: fires_at}
