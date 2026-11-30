@@ -298,3 +298,6 @@ The gold standard (P1-P4) is reachable at gold prices. P5 is the only item that 
     schema `null_policy` EMPTY_AS_NULL would govern SEED CSV, which is still unimplemented, so there is
     nothing for it to act on yet. The P4 LMDB old-tag refusal stays reviewed, not run: the engine cannot
     make a tag on a non-nullable field and then make that field nullable.
+- **Soak and promotion (2026-11-30).** NULL_INDEX, NULL_CONVERT, NULL_INX and FORMULA_MARKERS each
+  passed twice on build a5c14ecc (Nov 30 2026 05:48:12), recorded in `coordination/SOAK_EVIDENCE.md`,
+  and the owner chose to promote all four into the curated suite. X64NULLASSERT (P1) stays explicit-run.

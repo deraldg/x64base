@@ -103,3 +103,22 @@ preceded the mutation proof, and the three mutation FAILs sat between
 it and these two greens with the script restored by git checkout each
 time -- only the final two runs, on the tracked script with nothing
 changed, are the soak.
+
+| NULL_INDEX | dottalk++ beta 1.b, a5c14ecc  (Nov 30 2026 05:48:12) | PASS 31/31 markers | 2026-11-30 |
+| NULL_INDEX | dottalk++ beta 1.b, a5c14ecc  (Nov 30 2026 05:48:12) | PASS 31/31 markers | 2026-11-30 |
+| NULL_CONVERT | dottalk++ beta 1.b, a5c14ecc  (Nov 30 2026 05:48:12) | PASS 30/30 markers, 4/4 refusal fragments | 2026-11-30 |
+| NULL_CONVERT | dottalk++ beta 1.b, a5c14ecc  (Nov 30 2026 05:48:12) | PASS 30/30 markers, 4/4 refusal fragments | 2026-11-30 |
+| NULL_INX | dottalk++ beta 1.b, a5c14ecc  (Nov 30 2026 05:48:12) | PASS 19/19 markers, 3 INDEXSEEK, 2 refusals | 2026-11-30 |
+| NULL_INX | dottalk++ beta 1.b, a5c14ecc  (Nov 30 2026 05:48:12) | PASS 19/19 markers, 3 INDEXSEEK, 2 refusals | 2026-11-30 |
+| FORMULA_MARKERS | dottalk++ beta 1.b, a5c14ecc  (Nov 30 2026 05:48:12) | PASS 12/12 markers, refusal text | 2026-11-30 |
+| FORMULA_MARKERS | dottalk++ beta 1.b, a5c14ecc  (Nov 30 2026 05:48:12) | PASS 12/12 markers, refusal text | 2026-11-30 |
+
+The eight AIF-169 rows above were read out of the capture files
+dottalkpp/data/tmp/s1_*.txt and s2_*.txt (datarun writes the banner into
+the capture), not transcribed from memory. Build a5c14ecc9 was rebuilt
+once at 05:48:12 local and nothing changed between run 1 and run 2; the
+curated suite ran 34/34 on the same build between them, and the L3
+isolation arm read 6/6 before and after every run. Earlier greens --
+the b1/b2/b3 runs of 2026-11-29/30 on builds stamped 6cacc107 -- are
+deliberately NOT listed: different builds are not soak. Owner chose
+"Promote all four" on the decision card, 2026-11-30.
