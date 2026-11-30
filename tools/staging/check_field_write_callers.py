@@ -252,6 +252,12 @@ EXEMPT_FILES = {
 PATTERNS = [
     ("replaceFieldStored", re.compile(r"(?:\.|->)\s*replaceFieldStored\s*\(")),
     ("replaceFieldNull",   re.compile(r"(?:\.|->)\s*replaceFieldNull\s*\(")),
+    # AIF-169 (2026-11-29): a direct setFieldNull() stages a NULL outside the
+    # replaceFieldNull() funnel, exactly as a direct set() stages a value
+    # outside replaceFieldStored(). Rewrite paths (COPY, SORT, IMPORTSQL,
+    # COMMIT, the table buffer) do it on purpose into a target they are
+    # building; tracking it makes a NEW one visible instead of silent.
+    ("setFieldNull",       re.compile(r"(?:\.|->)\s*setFieldNull\s*\(")),
     ("set",                re.compile(r"(?:\.|->)\s*set\s*\(\s*(?![\"'])")),
 ]
 

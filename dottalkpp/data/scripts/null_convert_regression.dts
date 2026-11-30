@@ -16,12 +16,20 @@
 ;     note that the declaration is dropped.
 ;   FIELDMGR APPEND (the MODIFY STRUCTURE rewrite): bits survive the rewrite.
 ;   SORT TO: refused while an output field holds NULL; allowed with FIELDS
-;     that leave the NULL columns out.
+;     that leave the NULL columns out. CHANGED 2026-11-29: SORT now keeps a
+;     VFP or X64 source's format, so it CARRIES the NULLs (x64 -> x64 and
+;     VFP -> VFP, read back after a reopen) instead of refusing. The refusal
+;     remains for a classic source, which cannot hold NULL in the first place,
+;     so no arm here can reach it any more.
+;   COPY TO (plain, a byte copy): the null bits travel (NC_T17G/H). COPY TABLE
+;     is the same byte copy between workspaces and is not armed here.
 ;   IMPORTSQL FILE ... NULL AS 'NA': the token stores NULL in a nullable field,
 ;     an empty cell stays blank, and a token aimed at a field not declared NULL
 ;     refuses the whole import before the first row.
 ;   DDL CREATE DBF MSDOS with "nullable": true: refused by name.
 ;
+; DDL's positive X64 path is graded since 2026-11-29 (NC_T17I): TMP is pointed
+; at the sandbox for that one command. The paragraph below is the earlier note.
 ; Ungraded on purpose: DDL's positive X64 path writes under TMP, which this
 ; spec cannot USE by a stable path; dottalkpp_x64_null_format_test and
 ; X64NULLASSERT own the writer.
@@ -48,6 +56,9 @@ ERASE TABLE CN_P26 CONFIRM
 ERASE TABLE CN_FM CONFIRM
 ERASE TABLE CN_S1 CONFIRM
 ERASE TABLE CN_S2 CONFIRM
+ERASE TABLE CN_S3 CONFIRM
+ERASE TABLE CN_XP CONFIRM
+ERASE TABLE CN_DDLX CONFIRM
 ERASE TABLE CN_I CONFIRM
 ERASE TABLE CN_J CONFIRM
 
@@ -103,11 +114,13 @@ COPY TO CN_F26 AS FOX26 OVERWRITE
 COPY TO CN_FM AS X64 OVERWRITE
 SORT TO DBF/SANDBOX/CN_S1 ON ID DESC
 SORT TO DBF/SANDBOX/CN_S2 ON ID DESC FIELDS ID,CODE
+COPY TO CN_XP OVERWRITE
 CLOSE
 
 USE CN_V NOINDEX
 COPY TO CN_VX AS X64 OVERWRITE
 COPY TO CN_VV AS VFP OVERWRITE
+SORT TO DBF/SANDBOX/CN_S3 ON ID DESC
 CLOSE
 
 USE CN_P
@@ -135,6 +148,18 @@ IMPORTSQL FILE null_convert_import.psv TO CN_J DELIM PIPE NULL AS 'NA'
 CLOSE
 
 DDL CREATE DBF MSDOS cn_ddl_msdos.dbf FROM null_convert_ddl.schema.json OVERWRITE
+
+; DDL's positive X64 path (2026-11-29). A relative CREATE DBF output lands
+; under the TMP slot, so TMP is pointed at the sandbox for this one command
+; and put back, which gives the table a stable path to USE.
+SET PATH TMP DBF/SANDBOX
+DDL CREATE DBF X64 cn_ddlx.dbf FROM null_convert_ddlx.schema.json OVERWRITE
+SET PATH TMP tmp
+USE CN_DDLX
+APPEND
+REPLACE ID WITH 7
+REPLACE NOTE WITH NULL
+CLOSE
 
 ; ---- grade, from disk ------------------------------------------------------
 CLOSE ALL
@@ -189,7 +214,37 @@ LOCATE FOR ID = 3 .AND. .NOT. ISNULL(NAME)
 ? "NC_T16_fieldmgr_rewrite_blank_stays_not_null:" + (ID = 3 AND ALLTRIM(EXTRA) = "")
 CLOSE
 
-? "NC_T17_sort_of_a_null_was_refused_and_wrote_nothing:" + NOT FILE("DBF/SANDBOX/CN_S1.dbf")
+USE CN_S1
+GO 1
+? "NC_T17_sort_of_x64_wrote_sorted_rows:" + (ID = 4)
+LOCATE FOR ISNULL(NAME)
+? "NC_T17B_sort_of_x64_kept_the_null_name_on_id2:" + (ID = 2)
+LOCATE FOR ISNULL(QTY)
+? "NC_T17C_sort_of_x64_first_null_qty_is_id4:" + (ID = 4)
+LOCATE FOR ID = 3 .AND. .NOT. ISNULL(NAME) .AND. .NOT. ISNULL(QTY)
+? "NC_T17D_sort_of_x64_blank_and_zero_stay_not_null:" + (ID = 3)
+CLOSE
+
+USE CN_S3 NOINDEX
+GO 1
+? "NC_T17E_sort_of_vfp_wrote_sorted_rows:" + (ID = 3)
+LOCATE FOR ISNULL(NOTE)
+? "NC_T17F_sort_of_vfp_kept_the_null_note_on_id2:" + (ID = 2)
+CLOSE
+
+; Plain COPY TO is a byte copy, so the null bitmap travels with the record.
+; Measured here rather than assumed (2026-11-29).
+USE CN_XP
+LOCATE FOR ISNULL(NAME)
+? "NC_T17G_plain_copy_kept_the_null_name_on_id2:" + (ID = 2)
+LOCATE FOR ISNULL(QTY) .AND. ID = 4
+? "NC_T17H_plain_copy_kept_the_null_qty_on_id4:" + (ID = 4)
+CLOSE
+
+USE CN_DDLX
+LOCATE FOR ISNULL(NOTE)
+? "NC_T17I_ddl_x64_declared_note_nullable_and_the_null_survived:" + (ID = 7)
+CLOSE
 
 USE CN_S2 NOINDEX
 GO 1
@@ -227,5 +282,8 @@ ERASE TABLE CN_P26 CONFIRM
 ERASE TABLE CN_FM CONFIRM
 ERASE TABLE CN_S1 CONFIRM
 ERASE TABLE CN_S2 CONFIRM
+ERASE TABLE CN_S3 CONFIRM
+ERASE TABLE CN_XP CONFIRM
+ERASE TABLE CN_DDLX CONFIRM
 ERASE TABLE CN_I CONFIRM
 ERASE TABLE CN_J CONFIRM

@@ -1089,7 +1089,7 @@ constexpr std::array<RegressionSpec, 94> kRegressionSpecs{{
     {
         "NULL_CONVERT",
         "null_convert_regression.dts",
-        "NULL SURVIVES EVERY CONVERSION (AIF-169 P2, owner 2026-11-29: \"continue\" on the P2 plan, and the decision card: refuse, naming field and count, when a NULL lands where NULL cannot be stored). Until P2 every rewrite path -- COPY TO ... AS, the FIELDMGR rewrite behind MODIFY STRUCTURE, SORT TO -- copied each cell as set(get()); get() of a NULL is \"\", so a NULL arrived as a blank and nothing said so. This spec builds an x64 and a VFP source holding NULL, a blank and a zero, runs every path, CLOSES ALL and grades the bits on DISK with LOCATE FOR ISNULL(): x64->x64, x64->VFP, VFP->x64 and VFP->VFP carry the declaration and every bit, and a blank or a zero stays NOT NULL (R3); the FIELDMGR rewrite keeps them; IMPORTSQL FILE ... NULL AS <token> stores NULL in a nullable field while an empty cell stays blank. The refusals are asserted twice, by the absent output (FILE(), or a sentinel row still last) and by the transcript naming field and count: COPY AS FOX26 of a table holding NULL, SORT TO while an output field holds NULL, an import aimed at a field not declared NULL, and DDL CREATE DBF MSDOS of a schema field declared nullable. A nullable table that holds no NULL still copies AS FOX26, with a note that the declaration is dropped. NOT CLAIMED: DDL's positive X64 path (it writes under TMP, which this spec cannot USE by a stable path) and NULL index keys (P4).",
+        "NULL SURVIVES EVERY CONVERSION (AIF-169 P2, owner 2026-11-29: \"continue\" on the P2 plan, and the decision card: refuse, naming field and count, when a NULL lands where NULL cannot be stored). Until P2 every rewrite path -- COPY TO ... AS, the FIELDMGR rewrite behind MODIFY STRUCTURE, SORT TO -- copied each cell as set(get()); get() of a NULL is \"\", so a NULL arrived as a blank and nothing said so. This spec builds an x64 and a VFP source holding NULL, a blank and a zero, runs every path, CLOSES ALL and grades the bits on DISK with LOCATE FOR ISNULL(): x64->x64, x64->VFP, VFP->x64 and VFP->VFP carry the declaration and every bit, and a blank or a zero stays NOT NULL (R3); the FIELDMGR rewrite keeps them; IMPORTSQL FILE ... NULL AS <token> stores NULL in a nullable field while an empty cell stays blank. The refusals are asserted twice, by the absent output (FILE(), or a sentinel row still last) and by the transcript naming field and count: COPY AS FOX26 of a table holding NULL, SORT TO while an output field holds NULL, an import aimed at a field not declared NULL, and DDL CREATE DBF MSDOS of a schema field declared nullable. A nullable table that holds no NULL still copies AS FOX26, with a note that the declaration is dropped. NOT CLAIMED: DDL's positive X64 path (it writes under TMP, which this spec cannot USE by a stable path) and NULL index keys (P4). CHANGED 2026-11-29 (owner \"all in recommended order\"): SORT TO now keeps a VFP or X64 source's format through the COPY TO ... AS field rules (xbase/rewrite_specs.hpp), so it CARRIES NULL -- NC_T17 through NC_T17F read an x64 and a VFP sort back from disk -- instead of refusing. The SORT refusal stays for a classic source, which cannot hold NULL, so this spec no longer reaches it. Plain COPY TO (a byte copy) is now measured too, NC_T17G/H, and DDL's positive X64 path, NC_T17I (TMP pointed at the sandbox for that one command): 30 markers, and 4 refusal fragments instead of 5.",
         false,  // NOT PROMOTED -- new 2026-11-29; promote after three green runs
         false,
         RegressionValidator::NullConvertV1,
@@ -1098,7 +1098,7 @@ constexpr std::array<RegressionSpec, 94> kRegressionSpecs{{
     {
         "NULL_INDEX",
         "null_index_regression.dts",
-        "NULL IN AN INDEX KEY (AIF-169 P4, owner \"go\" 2026-11-29). Until P4 every key builder read the cell with get(), and get() of a NULL is \"\", so a NULL was keyed exactly like a blank: it sorted among the blanks, and a blank -> NULL edit kept the same key, so the index never moved the row. The rulings read back: a blank in a nullable column is a VALUE (R3); NULL is the LOWEST value, first under ASC and last under DESC (card 2026-11-29); an equality SEEK never lands on a NULL row (R5). One fixture (BRAVO, NULL, blank, ALPHA, NULL) on three backends, because they key differently: the LMDB-backed CDX stores key bytes, so a tag over a nullable field puts a class byte ahead of each key (xindex/null_key.hpp) -- graded for order, DESC, SEEK, a live blank -> NULL and NULL -> value edit, and a BUILDLMDB rebuild that must agree with the live order; CNX stores recnos and orders from the live table -- the same arms; native CDX-V64 in RAM is static -- order, DESC, and a REINDEX after the edit. NOT CLAIMED: INX (INDEX ON) keys, which still put a NULL among the blanks (P4 follow-up); the refusal of an LMDB tag built before P4 on a nullable field (the P4 engine cannot write one, so CdxBackend::setTag's check is reviewed, not run); and where CNX and native CDX put a BLANK, which is after every value there and before every value in LMDB -- a quirk older than NULL that this spec leaves unpinned.",
+        "NULL IN AN INDEX KEY (AIF-169 P4, owner \"go\" 2026-11-29). Until P4 every key builder read the cell with get(), and get() of a NULL is \"\", so a NULL was keyed exactly like a blank: it sorted among the blanks, and a blank -> NULL edit kept the same key, so the index never moved the row. The rulings read back: a blank in a nullable column is a VALUE (R3); NULL is the LOWEST value, first under ASC and last under DESC (card 2026-11-29); an equality SEEK never lands on a NULL row (R5). One fixture (BRAVO, NULL, blank, ALPHA, NULL) on three backends, because they key differently: the LMDB-backed CDX stores key bytes, so a tag over a nullable field puts a class byte ahead of each key (xindex/null_key.hpp) -- graded for order, DESC, SEEK, a live blank -> NULL and NULL -> value edit, and a BUILDLMDB rebuild that must agree with the live order; CNX stores recnos and orders from the live table -- the same arms; native CDX-V64 in RAM is static -- order, DESC, and a REINDEX after the edit. NOT CLAIMED: INX (INDEX ON) keys, which still put a NULL among the blanks (P4 follow-up); the refusal of an LMDB tag built before P4 on a nullable field (the P4 engine cannot write one, so CdxBackend::setTag's check is reviewed, not run). CHANGED 2026-11-30 (owner card, option A): CNX and native CDX used to put a BLANK after every value while LMDB put it before; all three now order NULL, then blank, then values, and NX_C4/NX_C5 and NX_N3/NX_N4 pin it (31 markers).",
         false,  // NOT PROMOTED -- new 2026-11-29; promote after three green runs
         false,
         RegressionValidator::NullIndexV1
@@ -2979,7 +2979,18 @@ bool validate_sqlsel_stored_null(const std::string& transcript)
             return false;
         }
     }
-    std::cout << "SQLSEL_STORED_NULL: PASS -- 24/24 row sets equal SQLite; refusals 2/2.\n";
+    // AIF-169 (2026-11-29): the aggregate split names a NULL apart from a
+    // blank (R3). SN-S07 over QTY (5, 3, NULL, NULL, 7, 2) skips two NULLs.
+    {
+        const char* split = "aggregate -- 4 of 6 row(s) carried a value; 2 NULL.";
+        if (transcript.find(split) == std::string::npos) {
+            std::cout << "SQLSEL_STORED_NULL: FAIL -- missing the NULL aggregate split '"
+                      << split << "'.\n";
+            return false;
+        }
+    }
+    std::cout << "SQLSEL_STORED_NULL: PASS -- 24/24 row sets equal SQLite; refusals 2/2; "
+                 "NULL aggregate split named.\n";
     return true;
 }
 
@@ -5167,7 +5178,7 @@ bool validate_formula_markers(const RegressionSpec& spec, const std::string& tra
 // AIF-169 P4: NULL in an index key (owner "go" 2026-11-29).
 bool validate_null_index(const RegressionSpec& spec, const std::string& transcript)
 {
-    static constexpr std::array<const char*, 30> kExpected = {{
+    static constexpr std::array<const char*, 31> kExpected = {{
         "NX_L1_lmdb_top_is_the_first_null",
         "NX_L2_lmdb_top_reads_null",
         "NX_L3_lmdb_second_is_the_other_null",
@@ -5184,8 +5195,8 @@ bool validate_null_index(const RegressionSpec& spec, const std::string& transcri
         "NX_C1_cnx_top_is_the_first_null",
         "NX_C2_cnx_top_reads_null",
         "NX_C3_cnx_second_is_the_other_null",
-        "NX_C4_cnx_first_value_follows_the_nulls",
-        "NX_C5_cnx_bottom_is_not_null",
+        "NX_C4_cnx_blank_follows_the_nulls",
+        "NX_C5_cnx_bottom_is_bravo",
         "NX_C6_cnx_desc_bottom_is_a_null",
         "NX_C7_cnx_seek_lands_on_alpha",
         "NX_C8_cnx_blank_to_null_moved_the_row",
@@ -5195,21 +5206,22 @@ bool validate_null_index(const RegressionSpec& spec, const std::string& transcri
         "NX_C12_cnx_rebuild_agrees_second",
         "NX_N1_native_top_is_the_first_null",
         "NX_N2_native_second_is_the_other_null",
-        "NX_N3_native_bottom_is_not_null",
-        "NX_N4_native_desc_bottom_is_a_null",
-        "NX_N5_native_rebuild_keys_the_new_null"
+        "NX_N3_native_blank_follows_the_nulls",
+        "NX_N4_native_bottom_is_bravo",
+        "NX_N5_native_desc_bottom_is_a_null",
+        "NX_N6_native_rebuild_keys_the_new_null"
     }};
     if (!validate_true_marker_contract(transcript, spec.name, "NX_", kExpected)) {
         return false;
     }
-    std::cout << "NULL_INDEX: PASS -- 30/30 markers: LMDB CDX 13, CNX 12, native CDX 5.\n";
+    std::cout << "NULL_INDEX: PASS -- 31/31 markers: LMDB CDX 13, CNX 12, native CDX 6.\n";
     return true;
 }
 
 // AIF-169 P2: NULL through every conversion (owner 2026-11-29).
 bool validate_null_convert(const RegressionSpec& spec, const std::string& transcript)
 {
-    static constexpr std::array<const char*, 22> kExpected = {{
+    static constexpr std::array<const char*, 30> kExpected = {{
         "NC_T1_x64_to_x64_values_travel",
         "NC_T2_x64_to_x64_first_null_name_is_id2",
         "NC_T3_x64_to_x64_null_qty_on_id4",
@@ -5226,7 +5238,15 @@ bool validate_null_convert(const RegressionSpec& spec, const std::string& transc
         "NC_T14_fieldmgr_rewrite_kept_null_name_on_id2",
         "NC_T15_fieldmgr_rewrite_kept_null_qty_on_id4",
         "NC_T16_fieldmgr_rewrite_blank_stays_not_null",
-        "NC_T17_sort_of_a_null_was_refused_and_wrote_nothing",
+        "NC_T17_sort_of_x64_wrote_sorted_rows",
+        "NC_T17B_sort_of_x64_kept_the_null_name_on_id2",
+        "NC_T17C_sort_of_x64_first_null_qty_is_id4",
+        "NC_T17D_sort_of_x64_blank_and_zero_stay_not_null",
+        "NC_T17E_sort_of_vfp_wrote_sorted_rows",
+        "NC_T17F_sort_of_vfp_kept_the_null_note_on_id2",
+        "NC_T17G_plain_copy_kept_the_null_name_on_id2",
+        "NC_T17H_plain_copy_kept_the_null_qty_on_id4",
+        "NC_T17I_ddl_x64_declared_note_nullable_and_the_null_survived",
         "NC_T18_sort_without_the_null_fields_ran",
         "NC_T19_import_wrote_three_rows",
         "NC_T20_import_token_became_null_on_id2",
@@ -5235,10 +5255,11 @@ bool validate_null_convert(const RegressionSpec& spec, const std::string& transc
     }};
     // Each refusal names field and count (owner card 2026-11-29). Fragments,
     // not exact lines: the COPY and DDL prefixes are their commands' own.
-    static constexpr std::array<const char*, 5> kSaid = {{
+    // 2026-11-29: SORT keeps a VFP or X64 source's format and carries NULL,
+    // so its refusal is no longer reachable from this spec (NC_T17..T17F).
+    static constexpr std::array<const char*, 4> kSaid = {{
         "NAME (1 NULL cell), QTY (2 NULL cells): a FOXPRO 2.6 table cannot store NULL. Nothing was written.",
         "the source declares NULL fields but holds no NULL; the target cannot declare NULL, so the declaration is dropped.",
-        "SORT refused -- NAME (1 NULL cell), QTY (2 NULL cells): the sorted output cannot store NULL. Nothing was written.",
         "NAME (1 NULL cell): NULL cannot be stored in a field not declared NULL. Nothing was imported.",
         "field 'NOTE' is declared nullable, but a MSDOS/DBASE table cannot store NULL"
     }};
@@ -5246,8 +5267,8 @@ bool validate_null_convert(const RegressionSpec& spec, const std::string& transc
         !require_transcript_fragments(transcript, spec.name, kSaid)) {
         return false;
     }
-    std::cout << "NULL_CONVERT: PASS -- 22/22 markers read from disk after a reopen; "
-                 "refusals and the dropped-declaration note 5/5.\n";
+    std::cout << "NULL_CONVERT: PASS -- 30/30 markers read from disk after a reopen; "
+                 "refusals and the dropped-declaration note 4/4.\n";
     return true;
 }
 

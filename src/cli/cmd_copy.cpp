@@ -156,6 +156,7 @@
 #include "xbase_64.hpp"
 #include "xbase/dbf_create.hpp"
 #include "xbase/null_carry.hpp"
+#include "xbase/rewrite_specs.hpp"
 #include "xbase_cli.hpp"
 #include "xbase/field_name_policy.hpp"
 #include "cli/command_output.hpp"
@@ -363,127 +364,6 @@ struct CopyVectorOptions {
     bool vector_requested = false;
 };
 
-static constexpr std::size_t FREE_TABLE_FIELD_TOKEN_BYTES = 10;
-
-static std::string free_table_descriptor_token(const std::string& name) {
-    if (name.size() <= FREE_TABLE_FIELD_TOKEN_BYTES) return name;
-    return name.substr(0, FREE_TABLE_FIELD_TOKEN_BYTES);
-}
-
-static std::string field_token_key(std::string s) {
-    s = trim(std::move(s));
-    std::transform(s.begin(), s.end(), s.begin(),
-        [](unsigned char c){ return static_cast<char>(std::toupper(c)); });
-    return s;
-}
-
-static bool is_free_table_target(Flavor flavor) noexcept {
-    return flavor == Flavor::MSDOS ||
-           flavor == Flavor::FOX26 ||
-           flavor == Flavor::VFP;
-}
-
-static bool apply_free_table_name_policy(Flavor flavor,
-                                         std::vector<FieldSpec>& specs,
-                                         std::vector<std::string>& warnings,
-                                         std::string& err) {
-    if (!is_free_table_target(flavor)) return true;
-
-    struct SeenName {
-        std::string key;
-        std::string original;
-        std::string token;
-        std::size_t index = 0;
-    };
-
-    std::vector<SeenName> seen;
-
-    for (std::size_t i = 0; i < specs.size(); ++i) {
-        const std::string original = specs[i].name;
-        const std::string token = free_table_descriptor_token(original);
-        const std::string key = field_token_key(token);
-
-        if (original.size() > FREE_TABLE_FIELD_TOKEN_BYTES) {
-            warnings.push_back(
-                "COPY TO AS " + flavor_name_local(flavor) +
-                " WARNING: field name '" + original +
-                "' exceeds free-table descriptor length 10; stored descriptor name will be '" +
-                token + "'.");
-        }
-
-        for (const auto& s : seen) {
-            if (s.key == key) {
-                err = "COPY TO AS " + flavor_name_local(flavor) +
-                      ": field name collision after 10-byte descriptor mapping: '" +
-                      original + "' and earlier field '" + s.original +
-                      "' both map to '" + token +
-                      "'. Target free tables have no x64 metadata authority; "
-                      "copy AS X64 VECTOR or rename fields first.";
-                return false;
-            }
-        }
-
-        specs[i].name = token;
-        seen.push_back(SeenName{key, original, token, i});
-    }
-
-    return true;
-}
-
-static void apply_x64_descriptor_name_policy(Flavor flavor,
-                                             std::vector<FieldSpec>& specs,
-                                             std::vector<std::string>& warnings) {
-    if (flavor != Flavor::X64) return;
-
-    std::vector<std::string> names;
-    names.reserve(specs.size());
-    for (const auto& s : specs) names.push_back(s.name);
-
-    const auto plans = xbase::field_name_policy::plan_x64_unique_fallback(names);
-
-    for (std::size_t i = 0; i < specs.size(); ++i) {
-        specs[i].descriptor_name = plans[i].descriptor_name;
-
-        const bool metadata_fits = xbase::x64_field_name_fits(plans[i].logical_name.size());
-
-        if (!metadata_fits) {
-            std::string msg =
-                "COPY TO AS X64 WARNING: field name '" + plans[i].logical_name +
-                "' exceeds current x64 logical field-name length " +
-                std::to_string(xbase::X64_FIELD_NAME_LENGTH) +
-                "; it will not be stored as an authoritative x64 metadata name; "
-                "descriptor fallback token is '" + plans[i].descriptor_name + "'";
-
-            if (plans[i].mangled) {
-                msg += "; token was mangled to avoid a fallback collision";
-            }
-            if (plans[i].sanitized) {
-                msg += "; token was normalized for DBF descriptor safety";
-            }
-            msg += ".";
-            warnings.push_back(std::move(msg));
-            continue;
-        }
-
-        if (plans[i].truncated || plans[i].mangled || plans[i].sanitized) {
-            std::string msg =
-                "COPY TO AS X64 WARNING: field name '" + plans[i].logical_name +
-                "' uses DBF/VFP descriptor fallback token '" +
-                plans[i].descriptor_name +
-                "'; authoritative x64 metadata name is preserved";
-
-            if (plans[i].mangled) {
-                msg += "; token was mangled to avoid a fallback collision";
-            }
-            if (plans[i].sanitized) {
-                msg += "; token was normalized for DBF descriptor safety";
-            }
-            msg += ".";
-            warnings.push_back(std::move(msg));
-        }
-    }
-}
-
 static bool parse_copy_vector_options(const std::vector<std::string>& tok,
                                       size_t start,
                                       Flavor flavor,
@@ -522,57 +402,15 @@ static bool parse_copy_vector_options(const std::vector<std::string>& tok,
     return true;
 }
 
+// Field specs for the target live in xbase/rewrite_specs.hpp (moved there
+// unchanged 2026-11-29 so SORT TO uses the same rules).
 static bool build_field_specs_from_area(const DbArea& src,
                                         Flavor flavor,
                                         std::vector<FieldSpec>& out,
                                         std::vector<std::string>& warnings,
                                         std::string& err) {
-    out.clear();
-    warnings.clear();
-    for (const auto& fd : src.fields()) {
-        const char T = static_cast<char>(std::toupper(static_cast<unsigned char>(fd.type)));
-
-        if (!xbase::dbf_create::supports_type_now(T, flavor)) {
-            err = "COPY TO AS: field type '" + std::string(1, T) +
-                  "' is not implemented for target flavor " + flavor_name_local(flavor) + ".";
-            return false;
-        }
-
-        FieldSpec fs;
-        fs.name = fd.name;
-        fs.type = T;
-        fs.dec  = fd.decimals;
-        fs.len  = fd.length;
-
-        // Preserve CREATE semantics for memo width.
-        if (T == 'M') {
-            fs.len = (flavor == Flavor::X64) ? 8 : 10;
-            fs.dec = 0;
-        }
-
-        // AIF-169 P2: a field declared NULL stays declared NULL in a target
-        // that can say so (VFP `_NullFlags`, the x64 null bitmap). An x32
-        // target cannot; logical_copy_to_as() refuses that copy when a NULL
-        // cell would be lost, before anything is written.
-        const int f1 = static_cast<int>(out.size()) + 1;
-        fs.nullable = (flavor == Flavor::VFP || flavor == Flavor::X64) &&
-                      src.fieldIsNullable(f1);
-
-        out.push_back(fs);
-    }
-
-    if (out.empty()) {
-        err = "COPY TO AS: source table has no fields.";
-        return false;
-    }
-
-    apply_x64_descriptor_name_policy(flavor, out, warnings);
-
-    if (!apply_free_table_name_policy(flavor, out, warnings, err)) {
-        return false;
-    }
-
-    return true;
+    return xbase::rewrite_specs::build_field_specs("COPY TO AS", src, {}, flavor,
+                                                   out, warnings, err);
 }
 
 static void remove_conversion_artifacts(const std::filesystem::path& dst_dbf) {

@@ -230,6 +230,7 @@ The gold standard (P1-P4) is reachable at gold prices. P5 is the only item that 
     VM: the old `fields_mgr.cpp` dropped both, on x64 and on VFP.
   - `SORT TO` writes a classic header, so it refuses while an output field holds NULL; the check runs
     before the output file is touched. Making SORT keep NULL needs its writer replaced: a separate item.
+    Done 2026-11-29, see "SORT TO keeps NULL" below.
   - DDL schema fields accept `"nullable": true`; the x32 flavors refuse it by name.
   - `IMPORTSQL FILE ... NULL AS <token>` stores NULL where the field is declared NULL and refuses the
     import otherwise. Without the option every cell is data, as before. There is no SQLite import path;
@@ -254,10 +255,11 @@ The gold standard (P1-P4) is reachable at gold prices. P5 is the only item that 
     NULL class ahead of every value.
   - SEEK, INDEXSEEK and FIND confirm a landing against the field, and a NULL cell now equals nothing,
     a blank seek included. Under SET NEAR a NULL is the lowest value.
-  - Graded by `REGRESSION RUN NULL_INDEX` (30 markers: LMDB CDX 13, CNX 12, native CDX 5).
+  - Graded by `REGRESSION RUN NULL_INDEX` (31 markers since 2026-11-30: LMDB CDX 13, CNX 12, native CDX 6).
   - Not done in P4: INX (built next, below). `LMDB DUMP` prints the class byte as is. Separately, and
-    older than NULL: CNX and native CDX sort a blank after every value, while LMDB sorts it before. That
-    is left as found.
+    older than NULL: CNX and native CDX sorted a blank after every value, while LMDB sorts it before.
+    Fixed 2026-11-30 (owner card, option A): CNX and native CDX now sort a blank (an empty or
+    unparseable key) after NULL and ahead of every value, the LMDB order.
 - **Marker line (2026-11-29, owner chose the fix on the decision card).** The `?` scalar evaluator now
   lexes `.AND.`, `.OR.`, `.NOT.` and evaluates `RECNO()`, `RECCOUNT()`, `EOF()`, `BOF()`, `DELETED()` and
   `ISNULL(field)`. The predicate evaluator joins text + logical as `.T.`/`.F.` and refuses text + number
@@ -274,3 +276,25 @@ The gold standard (P1-P4) is reachable at gold prices. P5 is the only item that 
   field is not nullable. Not covered: `USE ... INDEX` and WORKSPACE restore attach an INX without that
   check. INX attaches to classic tables only. Graded by `REGRESSION RUN NULL_INX` (19 markers, 3
   INDEXSEEK results, both refusals).
+- **SORT TO keeps NULL (2026-11-29, after INX).** SORT used to write every output as a hand-built
+  dBase III header, whatever the source. Now a VFP or X64 source sorts into its own format through
+  `dbf_create::create_dbf`, with the field specs COPY TO ... AS uses (moved unchanged from `cmd_copy.cpp`
+  into `include/xbase/rewrite_specs.hpp`, with a field list for SORT's FIELDS). NULL cells are staged
+  with `setFieldNull`, as COPY does. Classic sources keep the old writer byte for byte, and the P2 refusal
+  stays for them. Side effects: an X64 sort keeps field lengths over 255 and long names, and a VFP or X64
+  memo field is created as a real memo field (no spec measures that yet). Graded by NULL_CONVERT (NC_T17 through NC_T17F).
+- **Small items (2026-11-29, after SORT).**
+  - `tools/staging/check_field_write_callers.py` now tracks direct `setFieldNull()` calls as it tracks
+    `set()`; the four existing callers (two in COMMIT, one each in COPY TO ... AS and SORT) are in the
+    baseline, IMPORTSQL and table_state are exempt as whole files.
+  - SQLSEL's aggregate split names NULL apart from blank ("4 of 6 row(s) carried a value; 2 NULL.").
+    With no NULL the line reads exactly as before. Graded in SQLSEL_STORED_NULL.
+  - Plain `COPY TO` is a byte copy, so the null bits travel; now measured (NC_T17G/H). `COPY TABLE` is the
+    same byte copy between workspaces and is not armed.
+  - DDL's positive X64 path is graded (NC_T17I): the spec points TMP at the sandbox for that command.
+    NULL_CONVERT is 30 markers.
+  - Left as found, with reasons: `LMDBDUMP` is a raw byte tool with no table context, so it cannot know
+    whether a leading 0x00/0x01 is a class byte or part of a binary key; it keeps printing bytes. The
+    schema `null_policy` EMPTY_AS_NULL would govern SEED CSV, which is still unimplemented, so there is
+    nothing for it to act on yet. The P4 LMDB old-tag refusal stays reviewed, not run: the engine cannot
+    make a tag on a non-nullable field and then make that field nullable.

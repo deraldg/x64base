@@ -43,10 +43,13 @@
 //   ASC and DESC can be attached to key expressions.
 //   FOR and WHILE filter selected records.
 //   FIELDS projects selected fields into the output table.
-//   NULL (AIF-169 P2): the output is a classic DBF and cannot store NULL, so
-//     SORT REFUSES while a selected row holds NULL in an output field, naming
-//     field and count, before the output file is touched. FIELDS can leave
-//     those columns out.
+//   FORMAT (AIF-169, 2026-11-29): a VFP or X64 source sorts into its own
+//     format, through the same field rules as COPY TO ... AS, so NULLs, the
+//     NULL declaration, x64 field lengths over 255 and long names travel.
+//     Any other source writes a classic DBF, as before.
+//   NULL: a classic output cannot store NULL, so SORT REFUSES while a
+//     selected row holds NULL in an output field, naming field and count,
+//     before the output file is touched. FIELDS can leave those columns out.
 //   UNIQUE suppresses duplicate adjacent key sets after sorting.
 //   KEY DROP accepts an output that cannot carry the source's primary key.
 //     Without it SORT REFUSES rather than discarding the designation in
@@ -89,6 +92,9 @@
 #include "xbase.hpp"
 #include "cli/command_output.hpp"
 #include "xbase_cli.hpp"
+#include "xbase/dbf_create.hpp"
+#include "xbase/null_carry.hpp"
+#include "xbase/rewrite_specs.hpp"
 #include "cli/expr/value_eval.hpp"
 #include "cli/expr/glue_xbase.hpp"
 #include "cli/expr/ast.hpp"
@@ -433,6 +439,26 @@ static int cmp_keyvalue(const KeyValue& a, const KeyValue& b) {
 }
 
 // -------------------- DBF writer helper --------------------
+
+// AIF-169 (2026-11-29): which format SORT writes. A VFP or X64 source gets
+// its own format back through dbf_create (the COPY TO ... AS path), so NULL,
+// long x64 fields and long names survive. Every other source keeps the
+// classic writer below, byte for byte as before.
+static bool sort_keeps_source_format(const xbase::DbArea& A,
+                                     xbase::dbf_create::Flavor& flavor_out) {
+    switch (A.versionByte()) {
+    case 0x30:
+    case 0x31:
+    case 0x32:
+        flavor_out = xbase::dbf_create::Flavor::VFP;
+        return true;
+    case 0x64:
+        flavor_out = xbase::dbf_create::Flavor::X64;
+        return true;
+    default:
+        return false;
+    }
+}
 
 static void create_empty_dbf_like(const std::filesystem::path& out_path,
                                   const std::vector<xbase::FieldDef>& fields) {
@@ -867,11 +893,33 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
         }
     }
 
+    // Output format. A VFP or X64 source keeps its format, so its NULLs
+    // travel (AIF-169, 2026-11-29); any other source writes classic DBF.
+    xbase::dbf_create::Flavor keep_flavor = xbase::dbf_create::Flavor::MSDOS;
+    const bool keep_format = sort_keeps_source_format(A, keep_flavor);
+    std::vector<xbase::dbf_create::FieldSpec> keep_specs;
+    if (keep_format) {
+        std::vector<int> fields1;
+        fields1.reserve(in_idx0_for_out.size());
+        for (int idx0 : in_idx0_for_out) fields1.push_back(idx0 + 1);
+        std::vector<std::string> warnings;
+        std::string err;
+        if (!xbase::rewrite_specs::build_field_specs("SORT", A, fields1, keep_flavor,
+                                                     keep_specs, warnings, err)) {
+            ::cli::cmdout::print_message(dottalk::helpdata::MessageId::SortErrorDetailText,
+                                         {{"detail", err}});
+            return;
+        }
+        for (const auto& w : warnings) ::cli::cmdout::print_line(w);
+    }
+
     // AIF-169 P2 (owner card 2026-11-29): a NULL the output cannot store
     // REFUSES, naming field and count, before the output is touched -- an
     // existing output file is not removed, even with OVERWRITE. Until this
-    // SORT wrote every NULL as a blank and said nothing.
-    {
+    // SORT wrote every NULL as a blank and said nothing. Since SORT keeps a
+    // VFP or X64 source's format, this only fires for an output that cannot
+    // declare NULL.
+    if (!keep_format) {
         std::string named;
         for (std::size_t k = 0; k < null_cells.size(); ++k) {
             if (null_cells[k] == 0) continue;
@@ -906,7 +954,16 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
     }
 
     try {
-        create_empty_dbf_like(out_path, out_fields);
+        if (keep_format) {
+            std::string err;
+            if (!xbase::dbf_create::create_dbf(out_path.string(), keep_specs, keep_flavor, err)) {
+                throw std::runtime_error(err.empty() ? "SORT: cannot create output file: " +
+                                                           out_path.string()
+                                                     : err);
+            }
+        } else {
+            create_empty_dbf_like(out_path, out_fields);
+        }
     } catch (const std::exception& e) {
         ::cli::cmdout::print_message(dottalk::helpdata::MessageId::SortErrorDetailText, {{"detail", e.what()}});
         return;
@@ -955,6 +1012,15 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
 
             for (int out_i = 0; out_i < static_cast<int>(in_idx0_for_out.size()); ++out_i) {
                 const int in_idx0 = in_idx0_for_out[static_cast<size_t>(out_i)];
+                // AIF-169: a NULL cell stays NULL where the output can hold
+                // it (a VFP or X64 output; a classic one was refused above).
+                if (xbase::null_carry::source_cell_is_null(A, in_idx0 + 1) &&
+                    out.fieldIsNullable(out_i + 1)) {
+                    if (!out.setFieldNull(out_i + 1, true)) {
+                        throw std::runtime_error("SORT: failed setting a NULL in the output.");
+                    }
+                    continue;
+                }
                 const std::string v = A.get(in_idx0 + 1);
                 (void)out.set(out_i + 1, v);
             }

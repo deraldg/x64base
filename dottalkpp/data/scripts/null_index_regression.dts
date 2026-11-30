@@ -19,9 +19,9 @@
 ;         BRAVO 1. Maintained live, so edits are read before and after a
 ;         rebuild, and both must agree.
 ;   NX_C  CNX: stores recnos only and orders from the live table. NULL comes
-;         first. (CNX and native CDX put a blank AFTER every value -- a quirk
-;         that predates NULL and is not this spec's to pin, so the bottom row
-;         is only asserted to be not NULL.)
+;         first, then the blank, then the values -- the LMDB order. (Until the
+;         owner card of 2026-11-30, option A, CNX and native CDX put a blank
+;         AFTER every value; NX_C4/NX_C5 and NX_N3/NX_N4 pin the fix.)
 ;   NX_N  native CDX-V64 in RAM (DO mem): static, rebuilt by REINDEX CDX.
 ;
 ; THE EDIT THAT MATTERED: blank -> NULL on rec 3. Before P4 it kept the same
@@ -143,9 +143,9 @@ LOCATE FOR ISNULL(NAME)
 SKIP
 ? "NX_C3_cnx_second_is_the_other_null:" + (ID = 5)
 SKIP
-? "NX_C4_cnx_first_value_follows_the_nulls:" + (ID = 4)
+? "NX_C4_cnx_blank_follows_the_nulls:" + (ID = 3)
 BOTTOM
-? "NX_C5_cnx_bottom_is_not_null:" + (ID = 1 OR ID = 3 OR ID = 4)
+? "NX_C5_cnx_bottom_is_bravo:" + (ID = 1)
 DESCEND
 BOTTOM
 ? "NX_C6_cnx_desc_bottom_is_a_null:" + (ID = 2)
@@ -203,11 +203,13 @@ TOP
 ? "NX_N1_native_top_is_the_first_null:" + (ID = 2)
 SKIP
 ? "NX_N2_native_second_is_the_other_null:" + (ID = 5)
+SKIP
+? "NX_N3_native_blank_follows_the_nulls:" + (ID = 3)
 BOTTOM
-? "NX_N3_native_bottom_is_not_null:" + (ID = 1 OR ID = 3 OR ID = 4)
+? "NX_N4_native_bottom_is_bravo:" + (ID = 1)
 DESCEND
 BOTTOM
-? "NX_N4_native_desc_bottom_is_a_null:" + (ID = 2)
+? "NX_N5_native_desc_bottom_is_a_null:" + (ID = 2)
 ASCEND
 GO 3
 REPLACE NAME WITH NULL
@@ -215,7 +217,7 @@ REINDEX CDX
 SET ORDER TAG NAME
 TOP
 SKIP
-? "NX_N5_native_rebuild_keys_the_new_null:" + (ID = 3)
+? "NX_N6_native_rebuild_keys_the_new_null:" + (ID = 3)
 CLOSE ALL
 VDISK UNMOUNT
 DO x64

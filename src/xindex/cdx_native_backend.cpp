@@ -238,7 +238,11 @@ static std::vector<std::uint64_t> collect_sorted_recnos_for_tag_(xbase::DbArea& 
             if (a.is_null != b.is_null) return a.is_null;
             if (a.is_null) return a.recno < b.recno;
 
-            if (a.valid != b.valid) return a.valid && !b.valid;
+            // A blank or unparseable key comes next, ahead of every value: the same
+            // place the LMDB CDX puts it, where a blank key is all spaces and spaces
+            // are the lowest value bytes. Owner card 2026-11-30 (option A): every
+            // backend agrees on NULL, then blank, then values.
+            if (a.valid != b.valid) return !a.valid && b.valid;
 
             if (!a.valid && !b.valid) {
                 return a.recno < b.recno;

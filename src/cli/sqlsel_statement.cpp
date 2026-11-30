@@ -2861,6 +2861,7 @@ bool execute_aggregate_term(const std::string& tail,
 
     std::vector<std::size_t> contributed(items.size(), 0);
     std::vector<std::size_t> blanks(items.size(), 0);
+    std::vector<std::size_t> nulls(items.size(), 0);   // AIF-169: reported apart from blanks
     for (const Group& group : groups) {
         dottalk::TupleRow output;
         output.columns = result.columns;
@@ -2888,8 +2889,11 @@ bool execute_aggregate_term(const std::string& tail,
 
             std::vector<std::string> values;
             for (const dottalk::TupleRow* row : group.rows) {
-                if (dottalk::is_null_cell(row->cell_kind(item.source_pos)) ||
-                    trim(row->values[item.source_pos]).empty()) {
+                if (dottalk::is_null_cell(row->cell_kind(item.source_pos))) {
+                    ++nulls[item_index];
+                    continue;
+                }
+                if (trim(row->values[item.source_pos]).empty()) {
                     ++blanks[item_index];
                     continue;
                 }
@@ -3023,6 +3027,7 @@ bool execute_aggregate_term(const std::string& tail,
         items.resize(visible_item_count);
         contributed.resize(visible_item_count);
         blanks.resize(visible_item_count);
+        nulls.resize(visible_item_count);
     }
 
     if (select_distinct) {
@@ -3055,10 +3060,18 @@ bool execute_aggregate_term(const std::string& tail,
 
     for (std::size_t i = 0; i < items.size(); ++i) {
         if (items[i].kind != AggregateKind::None &&
-            items[i].kind != AggregateKind::CountStar && blanks[i] > 0) {
+            items[i].kind != AggregateKind::CountStar && (blanks[i] + nulls[i]) > 0) {
+            // AIF-169 (2026-11-29): a NULL is not a blank (R3), so the split
+            // names them apart. With no NULL the line reads exactly as before.
+            std::string skipped;
+            if (blanks[i] > 0) skipped = std::to_string(blanks[i]) + " blank";
+            if (nulls[i] > 0) {
+                if (!skipped.empty()) skipped += ", ";
+                skipped += std::to_string(nulls[i]) + " NULL";
+            }
             std::cout << "SQLSEL: " << items[i].label << " aggregate -- "
-                      << contributed[i] << " of " << (contributed[i] + blanks[i])
-                      << " row(s) carried a value; " << blanks[i] << " blank.\n";
+                      << contributed[i] << " of " << (contributed[i] + blanks[i] + nulls[i])
+                      << " row(s) carried a value; " << skipped << ".\n";
         }
     }
     std::cout << "SQLSEL: aggregation produced " << result.rows.size()
@@ -3116,7 +3129,7 @@ void print_statement_usage() {
         << "  JOIN takes a non-blocking two-table read fence; lock contention\n"
         << "  refuses the statement before either table is read.\n"
         << "  Aggregate functions are COUNT, SUM, AVG, MIN, and MAX. Numeric\n"
-        << "  aggregates skip blank cells and report the contributing/blank split.\n"
+        << "  aggregates skip blank and NULL cells and report the contributing/blank/NULL split.\n"
         << "  Set operands require equal column counts and compatible tuple types.\n"
         << "  Correlated subqueries report their actual evaluation count. Subqueries\n"
         << "  over a joined outer scope are refused.\n"
