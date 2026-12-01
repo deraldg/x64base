@@ -27,6 +27,9 @@ class ReportRouteTests(unittest.TestCase):
             "/reports/BBS_BOARDS_REPORT.html": "BBS_BOARDS_REPORT.html",
             "/reports/BBS_ACCESS_REPORT/": "BBS_ACCESS_REPORT.html",
             "/reports/AIF_RULINGS_REPORT.html": "AIF_RULINGS_REPORT.html",
+            "/AI/OPEN_ITEMS_REPORT.html": "OPEN_ITEMS_REPORT.html",
+            "/AI/open-items": "OPEN_ITEMS_REPORT.html",
+            "/AI/contracts": "CONTRACT_INVENTORY_REPORT.html",
         }
         for path, expected in cases.items():
             with self.subTest(path=path):

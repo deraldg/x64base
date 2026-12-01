@@ -271,6 +271,32 @@ sections:
                                        # a published position. Internal only.
         generator: ../tools/reports/build_rulings_report.py
         source: docs/maintenance/AIF_*RULING_SHEET*.md + labtalk/ai_portal/TIER0_STATE.md
+      - id: report.open_items
+        label: Open Items and R Backlog -- daily
+        kind: html
+        path: ../docs/reports/OPEN_ITEMS_REPORT.html
+        status: generated
+        sensitivity: private           # DO NOT PUBLISH -- deferred work, internal paths and
+                                       # owner decisions in progress. Local use only.
+        generator: ../tools/reports/build_open_items_report.py
+        source: coordination/OPEN_ITEMS.md + docs/ai-friendly/R_RULING_REGISTER_V1.md
+        schedule: >-
+          Daily 06:15 local via the DotTalkDailyReports scheduled task
+          (tools/reports/run_daily_reports.py). Dated snapshots and the history file land
+          in docs/reports/daily/ (gitignored). Live view: http://localhost:3000/AI/open-items
+      - id: report.contract_inventory
+        label: Command Contract Inventory -- daily
+        kind: html
+        path: ../docs/reports/CONTRACT_INVENTORY_REPORT.html
+        status: generated
+        sensitivity: private           # DO NOT PUBLISH -- contract gaps and work in progress.
+        generator: ../tools/reports/build_contract_inventory_report.py
+        source: >-
+          @dottalk.usage v1 blocks via tools/fullstack_docs/contract_inventory.py (git ls-files
+          census, git log --since window) + @dottalk.file headers via source_census.py
+        schedule: >-
+          Daily 06:15 local via the DotTalkDailyReports scheduled task, window "7 days ago".
+          Live view: http://localhost:3000/AI/contracts
     local_server: ../tools/reports/serve_dynamic_reports.py
     generator: ../tools/reports/build_reports.py
     publication_note: >-

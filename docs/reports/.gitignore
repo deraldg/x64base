@@ -1,0 +1,5 @@
+# Daily report output (tools/reports/run_daily_reports.py). Perishable local
+# record: committing it would dirty the shared tree every morning.
+daily/
+OPEN_ITEMS_REPORT.html
+CONTRACT_INVENTORY_REPORT.html

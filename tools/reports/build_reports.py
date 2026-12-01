@@ -802,6 +802,49 @@ def _build_rulings():
 _rulings = _build_rulings()
 
 # =====================================================================
+# DAILY REPORTS -- delegated (open items + R backlog, contract inventory)
+# =====================================================================
+def _build_private_daily(script_name, report, pattern):
+    """Run a private daily-report generator in-process; return its regex groups or None.
+
+    Both reports are PRIVATE in portal.yaml and are gated on PUBLIC alone, for
+    the reason _build_rulings() gives. Neither records history from here: the
+    scheduled --daily run (tools/reports/run_daily_reports.py) is the only
+    writer, so a live page view stays read-only. Failure is advisory."""
+    import io, runpy, contextlib, re as _re
+    script = ROOT / 'tools' / 'reports' / script_name
+    if not script.is_file():
+        return None
+    if PUBLIC:
+        print(f'SKIPPED (private per portal.yaml): {report}')
+        return None
+    argv = sys.argv[:]
+    buf = io.StringIO()
+    try:
+        sys.argv = [str(script), '--root', str(ROOT), '--out', str(OUT)]
+        with contextlib.redirect_stdout(buf):
+            runpy.run_path(str(script), run_name='__main__')
+    except SystemExit as ex:
+        if ex.code not in (0, None):
+            print(f'{report}: FAILED (exit {ex.code}) -- console emitted without it')
+            return None
+    except Exception as ex:
+        print(f'{report}: FAILED ({type(ex).__name__}: {ex}) -- console emitted without it')
+        return None
+    finally:
+        sys.argv = argv
+    out = buf.getvalue().strip()
+    print(out or f'wrote {report}')
+    m = _re.search(pattern, out)
+    return m.groups() if m else None
+
+_open_items = _build_private_daily('build_open_items_report.py', 'OPEN_ITEMS_REPORT.html',
+                                   r'\((\d+) due of (\d+)(?:, (\d+) R no row)?')
+_contracts = _build_private_daily('build_contract_inventory_report.py',
+                                  'CONTRACT_INVENTORY_REPORT.html',
+                                  r'\((\d+) contract\(s\) in window, (\d+) file\(s\), (\d+) no example')
+
+# =====================================================================
 # INDEX
 # =====================================================================
 _idx_kpi = f"""<div class="grid">
@@ -810,7 +853,25 @@ _idx_kpi = f"""<div class="grid">
 <div class="kpi"><div class="n">{len(I['SYSMEMBER'])}</div><div class="l">Members</div></div>
 <div class="kpi"><div class="n">{len(by_lane)}</div><div class="l">Lanes</div></div>
 {f'<div class="kpi"><div class="n">{_rulings[0]}</div><div class="l">Open rulings</div></div>' if _rulings else ''}
+{f'<div class="kpi"><div class="n">{_open_items[0]}</div><div class="l">Open items due</div></div>' if _open_items else ''}
 </div>"""
+
+_open_items_card = ('' if _open_items is None else f"""
+<div class="card"><h3 style="margin-top:0"><a href="OPEN_ITEMS_REPORT.html">Open Items and R Backlog -- daily</a></h3>
+<div class="dim small">The two advisories the pre-push gate prints: open items past their NEXT LOOK
+date (<code>coordination/OPEN_ITEMS.md</code>), oldest first, and R-numbers cited with no register
+row. Recorded once a day for the trend. Answers: <i>what did I park, and what is now overdue?</i>
+Currently <b>{_open_items[0]} due</b> of {_open_items[1]}{f', {_open_items[2]} R-numbers with no row' if _open_items[2] else ''}.</div>
+<div style="margin-top:8px"><span class="pill bad">private -- never publish</span></div></div>""")
+
+_contracts_card = ('' if _contracts is None else f"""
+<div class="card"><h3 style="margin-top:0"><a href="CONTRACT_INVENTORY_REPORT.html">Command Contract Inventory -- daily</a></h3>
+<div class="dim small">Every command contract whose source was committed in the last seven days, with
+its usage forms and examples verbatim, plus the gaps: no worked example, voluntary blocks, changed
+command files with no contract, empty <code>lane:</code>/<code>owns:</code> headers. Window from
+<code>git log</code>, not file times. Answers: <i>which commands moved this week, and are they documentable?</i>
+Currently <b>{_contracts[0]} contract(s)</b> across {_contracts[1]} file(s), {_contracts[2]} with no example.</div>
+<div style="margin-top:8px"><span class="pill bad">private -- never publish</span></div></div>""")
 
 _rulings_card = ('' if _rulings is None else f"""
 <div class="card"><h3 style="margin-top:0"><a href="AIF_RULINGS_REPORT.html">AI Portal -- Open Rulings</a></h3>
@@ -875,7 +936,7 @@ and the connection recipe. Answers: <i>who can do what, and how do I get in?</i>
 architecture, the AI coordination team model, and the triage optimization roadmap. Answers:
 <i>how does cross-session memory work here?</i></div>
 <div style="margin-top:8px"><span class="pill acc">private -- unlisted site section</span></div></div>
-""" + _rulings_card + f"""
+""" + _rulings_card + _open_items_card + _contracts_card + f"""
 
 <div class="note"><b>Regenerate</b><br>
 <pre class="m" style="margin:7px 0 0">{e(_regenerate_command)}</pre>
