@@ -26,7 +26,7 @@ The doctrine every SelfDoc document repeats, and the one to hold onto:
 | You want | Go to |
 | --- | --- |
 | The workflow: which lane owns, reads and writes what | `docs/HELP_METADATA_SELFDOC_WORKFLOW_v1.md` |
-| SelfDoc vs MDO, in two sentences | `docs/governance/02_selfdoc_and_mdo_roles.md` (on the maintainer disk, NOT tracked as of 2026-11-30 -- absent from a clone) |
+| SelfDoc vs MDO, in two sentences | `docs/governance/02_selfdoc_and_mdo_roles.md` |
 | The pipeline as the developer manual teaches it | `docs/manuals/developer/dev/dev-15-selfdoc-pipeline.md` (DEV-15) |
 | Inventory of SelfDoc tools and stages (descriptive only) | `selfdoc/tool_manifest.yaml`, `selfdoc/pipeline_manifest.yaml` (`*_candidate_v1_1.yaml` are candidates, not active) |
 | Cross-domain registry of collectors, validators and protected mutators | `selfdoc/metadata_system_registry_v1.json`; contract `docs/maintenance/lanes/full_stack_documentation/METADATA_SYSTEM_REGISTRY_CONTRACT_V1.md` |

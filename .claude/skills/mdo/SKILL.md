@@ -28,7 +28,7 @@ The manualgen folder holds hundreds of numbered status files. **Do not infer
 | --- | --- |
 | The manual a human should read first | `docs/manuals/developer/manualgen/accepted_artifacts/ACTIVE_PRIMARY_READER_ARTIFACT.txt` (names the file) |
 | The accepted canonical manifest | `docs/manuals/developer/manualgen/accepted_manifests/ACTIVE_MANUALGEN_MANIFEST.txt` |
-| What each publication lane is for | `docs/manuals/developer/manualgen/published/README.md` -- several lanes, only one primary reader (NOT tracked as of 2026-11-30, OI-011) |
+| What each publication lane is for | `docs/manuals/developer/manualgen/published/README.md` -- several lanes, only one primary reader |
 | Reading order and lane policy | `docs/manuals/developer/README.md` (names the current milestone packets) |
 | The current milestone | the `MDO-*E_*_PACKET.md` that README names, under `manualgen/review_packets/` |
 

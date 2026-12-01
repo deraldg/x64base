@@ -238,12 +238,13 @@ the place to read sizes, not this chapter.
 
 ## 9. Known gaps
 
-- **Untracked citations.** The SelfDoc and MDO skills cite
-  `docs/governance/02_selfdoc_and_mdo_roles.md`,
-  `docs/manuals/developer/manualgen/published/README.md` and
-  `MANUALGEN_ASSEMBLY_WORKSPACE_SELECTION_CONTRACT_V1.md`, which are on the
-  maintainer's disk but not in git. The skills mark them. This is the same open
-  item as the largely untracked developer manual (OI-011).
+- **Untracked citations.** `docs/governance/02_selfdoc_and_mdo_roles.md` and
+  `docs/manuals/developer/manualgen/published/README.md` were tracked on
+  2026-12-01. Still untracked: the MDO skill's
+  `MANUALGEN_ASSEMBLY_WORKSPACE_SELECTION_CONTRACT_V1.md` (marked in the skill),
+  and the MDO-295E, MDO-381E and MDO-382E review packets that the publication
+  README cites. This is the same open item as the largely untracked developer
+  manual (OI-011).
 - **Systems still without a route** (measured 2026-11-30): DotTalk web UI
   prototypes, LMS, the LabTalk labs, ArcticTalk/retro, `tools/messaging`,
   `tools/locale`, `tools/vfp`, `tools/cascade_erp`. SQLsel, identity/RBAC and
