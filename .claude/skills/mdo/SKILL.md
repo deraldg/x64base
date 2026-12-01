@@ -38,7 +38,7 @@ The manualgen folder holds hundreds of numbered status files. **Do not infer
 | --- | --- |
 | The engine and its commands | `tools/manualgen/manualgen.py` + `manualgen_lib/`; command list in `tools/manualgen/README.md` |
 | Drift checks (report-only) | `tools/manualgen/check_manual_drift.py`, `check_contract_status_drift.py`, `check_harvest_ascii.py` |
-| Assembly | `tools/manualgen/assemble_manual.py`, `manual_assembly_manifest.yaml`; workspace rule `docs/maintenance/lanes/full_stack_documentation/MANUALGEN_ASSEMBLY_WORKSPACE_SELECTION_CONTRACT_V1.md` (NOT tracked as of 2026-11-30) |
+| Assembly | `tools/manualgen/assemble_manual.py`, `manual_assembly_manifest.yaml`; workspace rule `docs/maintenance/lanes/full_stack_documentation/MANUALGEN_ASSEMBLY_WORKSPACE_SELECTION_CONTRACT_V1.md` |
 | Stage contracts (harvest, curation, disposition, section delta, selective merge, prose review) | `docs/maintenance/lanes/full_stack_documentation/MANUALGEN_*_CONTRACT_V1.md` and dated `*_DECISION_*.md` |
 | HELP/META harvest | `docs/manuals/developer/manualgen/harvested/`; input contract `MANUALGEN_HELP_META_HARVEST_INPUT_CONTRACT_V1.md` |
 | The MAN catalog (DBF) | `docs/manuals/developer/manualgen/accepted_catalogs/` (`man_catalog_v1`, `manstar_native_reference_v1`); `manualgen.py ... manual catalog status` |
