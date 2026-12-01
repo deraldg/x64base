@@ -84,7 +84,36 @@ def collect(root: Path, since: str) -> dict:
     files = sorted(contract_files | set(vol_in) | set(changed_cmd))
     headers = {f: header_fields(root, f) for f in files}
     return dict(payload=p, cards=cards, vol=vol_in, no_contract=no_contract,
+                vol_cards=voluntary_cards(root, vol_in, window),
                 files=files, headers=headers, window=window, since=since)
+
+
+def voluntary_cards(root: Path, files: list[str], window: dict) -> list[dict]:
+    """Parse voluntary blocks with the SAME contract parser, for display only.
+
+    The engine miner never reads `@dottalk.usage.voluntary v1` (see
+    contract_inventory.VOLUNTARY_MARKER), so these never count as contracts.
+    Rendering their usage forms still helps the owner decide whether to promote
+    one, so the marker is rewritten in memory and handed to contracts_in_text."""
+    out = []
+    for rel in files:
+        try:
+            text = (root / rel).read_text(encoding='utf-8', errors='replace')
+        except OSError:
+            continue
+        text = text.replace(ci.VOLUNTARY_MARKER + ' v1', ci.MARKER)
+        w = window.get(rel, {})
+        for c in ci.contracts_in_text(rel, text):
+            if not c.command:
+                continue
+            out.append(dict(file=rel, command=c.command, status=c.status,
+                            category=c.category, summary=c.summary,
+                            envelope=dict(sorted(c.envelope.items())),
+                            sections=dict(c.sections), registered=True, voluntary=True,
+                            window_last_date=w.get('last_date', ''),
+                            window_commits=w.get('commits', 0),
+                            window_last_subject=w.get('last_subject', '')))
+    return out
 
 
 def examples(r: dict) -> list[str]:
@@ -326,6 +355,200 @@ no.hidden=n>0;}})})();</script>"""
 </div>{script}</body></html>"""
 
 
+# ------------------------------------------------------- shareable artifact
+# The owner's own 2026-09-13 page design (teal on paper, Bitter / IBM Plex),
+# kept so the shared copy looks like the one he already circulates. Self-contained:
+# no house CSS, no gateway nav, only a Google Fonts link. Written by --artifact.
+ART_CSS = """
+:root{--paper:#f3f6f5;--card:#ffffff;--ink:#15201f;--muted:#5d6b6a;--rule:#d6dfdd;
+--rule2:#e9efee;--accent:#2f6f6a;--ok:#2f6f6a;--warn:#8a6316;--gap:#8f3b32;
+--okbg:#e2efed;--warnbg:#f6ecd9;--gapbg:#f7e5e2;--mono:#f1f5f4}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#101716;
+--card:#18211f;--ink:#e4edeb;--muted:#94a5a3;--rule:#2b3937;--rule2:#222e2c;--accent:#6fb5ae;
+--ok:#6fb5ae;--warn:#d6a85a;--gap:#e08a7e;--okbg:#1c2f2d;--warnbg:#302718;--gapbg:#32201e;
+--mono:#131b1a;color-scheme:dark}}
+:root[data-theme="dark"]{--paper:#101716;--card:#18211f;--ink:#e4edeb;--muted:#94a5a3;
+--rule:#2b3937;--rule2:#222e2c;--accent:#6fb5ae;--ok:#6fb5ae;--warn:#d6a85a;--gap:#e08a7e;
+--okbg:#1c2f2d;--warnbg:#302718;--gapbg:#32201e;--mono:#131b1a;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:"IBM Plex Sans",-apple-system,
+BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:15px;line-height:1.55;margin:0;
+padding-block:40px;padding-left:max(16px,env(safe-area-inset-left,0px));
+padding-right:max(16px,env(safe-area-inset-right,0px));-webkit-font-smoothing:antialiased}
+.wrap{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:34px}
+h1,h2,h3{font-family:Bitter,Georgia,serif;text-wrap:balance;margin:0}
+h1{font-size:31px;font-weight:700;letter-spacing:-.01em}
+h2{font-size:20px}
+.eyebrow{font-family:"IBM Plex Mono",Consolas,monospace;font-size:11px;letter-spacing:.13em;
+text-transform:uppercase;color:var(--accent);margin:0 0 8px}
+.lede{color:var(--muted);max-width:66ch;margin:10px 0 0}
+code{font-family:"IBM Plex Mono",Consolas,monospace;font-size:.88em;color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;
+background:var(--rule);border:1px solid var(--rule);border-radius:3px;overflow:hidden}
+.stat{background:var(--card);padding:16px 18px}
+.stat b{display:block;font-family:Bitter,Georgia,serif;font-size:29px;font-weight:700;
+line-height:1.05;font-variant-numeric:tabular-nums}
+.stat span{display:block;font-size:12.5px;color:var(--muted);margin-top:3px}
+.stat.flag b{color:var(--gap)}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.tools input{flex:1 1 220px;min-width:0;font:inherit;padding:9px 12px;border:1px solid var(--rule);
+border-radius:3px;background:var(--card);color:var(--ink)}
+.tools input:focus-visible,.tools button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.tools button{font:inherit;font-size:13px;padding:8px 13px;cursor:pointer;border:1px solid var(--rule);
+border-radius:3px;background:var(--card);color:var(--muted)}
+.tools button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--card)}
+.list{display:flex;flex-direction:column;gap:16px}
+.cmd{background:var(--card);border:1px solid var(--rule);border-radius:3px;padding:18px 20px 20px;min-width:0}
+.chead{display:flex;flex-wrap:wrap;align-items:baseline;gap:9px}
+.chead h3{font-size:19px;font-family:"IBM Plex Mono",Consolas,monospace;font-weight:600}
+.src{margin-left:auto;font-family:"IBM Plex Mono",Consolas,monospace;font-size:11.5px;color:var(--muted)}
+.src i{font-style:normal;padding:0 6px;opacity:.5}
+.pill{font-family:"IBM Plex Mono",Consolas,monospace;font-size:10.5px;letter-spacing:.05em;
+text-transform:uppercase;padding:3px 7px;border-radius:2px;white-space:nowrap}
+.s-sup{background:var(--okbg);color:var(--ok)}
+.s-oth{background:var(--warnbg);color:var(--warn)}
+.k-con{border:1px solid var(--rule);color:var(--muted)}
+.k-vol,.k-gap{background:var(--gapbg);color:var(--gap)}
+.sum{color:var(--muted);font-size:13.5px;margin:11px 0 0;max-width:72ch}
+.meta{margin:12px 0 0;display:flex;flex-wrap:wrap;gap:4px 22px}
+.mrow{display:flex;gap:7px;font-size:12px}
+.mrow dt{font-family:"IBM Plex Mono",Consolas,monospace;color:var(--muted)}
+.mrow dd{margin:0}
+.panes{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:15px}
+@media (max-width:720px){.panes{grid-template-columns:1fr}}
+.pane{min-width:0}
+.pane h4{font-family:"IBM Plex Mono",Consolas,monospace;font-size:10.5px;letter-spacing:.12em;
+text-transform:uppercase;color:var(--muted);margin:0 0 7px;font-weight:600}
+.pane pre{margin:0;padding:12px 13px;background:var(--mono);border:1px solid var(--rule2);
+border-radius:2px;font-family:"IBM Plex Mono",Consolas,monospace;font-size:12.5px;line-height:1.6;
+overflow-x:auto;white-space:pre}
+.nogap{margin:0;padding:12px 13px;border:1px dashed var(--gap);border-radius:2px;font-size:12.5px;
+color:var(--gap);background:var(--gapbg)}
+.plain{background:var(--card);border:1px solid var(--rule);border-radius:3px;padding:14px 18px;
+font-size:13.5px}
+.plain ul{margin:6px 0 0;padding-left:18px}
+footer{border-top:1px solid var(--rule);padding-top:18px;color:var(--muted);font-size:12.5px;max-width:70ch}
+footer b{color:var(--ink)}
+.empty{color:var(--muted);font-size:13.5px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+"""
+
+ART_JS = """<script>(function(){var cards=[].slice.call(document.querySelectorAll('#list .cmd')),
+q=document.getElementById('q'),empty=document.getElementById('empty'),mode='all',
+b={all:document.getElementById('f-all'),noex:document.getElementById('f-noex'),
+vol:document.getElementById('f-vol')};if(!q)return;
+function apply(){var t=q.value.trim().toLowerCase(),n=0;cards.forEach(function(c){
+var ok=(!t||c.dataset.q.indexOf(t)!==-1)&&(mode==='all'||(mode==='noex'&&c.dataset.ex==='n')
+||(mode==='vol'&&c.dataset.kind!=='contract'));c.hidden=!ok;if(ok)n++});empty.hidden=n!==0}
+q.addEventListener('input',apply);Object.keys(b).forEach(function(k){b[k].addEventListener('click',
+function(){mode=k;Object.keys(b).forEach(function(j){b[j].setAttribute('aria-pressed',String(j===k))});
+apply()})})})();</script>"""
+
+
+def art_card(r: dict, hdr: dict | None) -> str:
+    ex = examples(r)
+    vol = r.get('voluntary', False)
+    st = r['status'] or 'no status'
+    name = Path(r['file']).name
+    rows = [('category', r['category'])] + [
+        (k.lower().replace('_', '-'), v) for k, v in r['envelope'].items()]
+    meta = ''.join(f'<div class="mrow"><dt>{e(k)}</dt><dd>{e(v)}</dd></div>'
+                   for k, v in rows if v)
+    usage = r['sections'].get('USAGE', []) + r['sections'].get('SYNTAX', [])
+    upane = (f'<div class="pane"><h4>Usage</h4><pre>{e(chr(10).join(usage))}</pre></div>'
+             if usage else '<div class="pane"><h4>Usage</h4><p class="nogap">No usage '
+             'forms in the block.</p></div>')
+    epane = (f'<div class="pane"><h4>Examples</h4><pre>{e(chr(10).join(ex))}</pre></div>'
+             if ex else '<div class="pane"><h4>Examples</h4><p class="nogap">No worked '
+             'example in the contract. Usage forms only -- a reader gets the shape and not '
+             'a line they can type.</p></div>')
+    kind = ('<span class="pill k-vol">voluntary -- not under contract</span>' if vol
+            else '<span class="pill k-con">@dottalk.usage v1</span>')
+    extra = '' if r.get('registered', True) else \
+        '<span class="pill k-gap">contract, not registered</span>'
+    q = ' '.join([r['command'], name, r['summary'] or '']).lower()
+    return (f'<article class="cmd" data-q="{html.escape(q)}" '
+            f'data-kind="{"voluntary" if vol else "contract"}" data-ex="{"y" if ex else "n"}">'
+            f'<header class="chead"><h3>{e(r["command"])}</h3>'
+            f'<span class="pill {"s-sup" if st.lower() == "supported" else "s-oth"}">'
+            f'{e(st)}</span>{kind}{extra}'
+            f'<span class="src">{e(name)}<i>&middot;</i>{e(r["window_last_date"])}</span>'
+            f'</header>'
+            + (f'<p class="sum">{e(r["summary"])}</p>' if r['summary'] else '')
+            + (f'<dl class="meta">{meta}</dl>' if meta else '')
+            + f'<div class="panes">{upane}{epane}</div></article>')
+
+
+def render_artifact(d: dict, t: dict, today: dt.date) -> str:
+    p = d['payload']
+    hd = p['provenance']['head']
+    cards = d['cards'] + d['vol_cards']
+    cards.sort(key=lambda r: (r['window_last_date'], r['command']), reverse=True)
+    dates = sorted(r['window_last_date'] for r in cards if r['window_last_date'])
+    span = f'{dates[0]} &rarr; {today}' if dates else str(today)
+    hdrs = [h for h in d['headers'].values() if h is not None]
+    stats = [(t['files'], 'files changed', False),
+             (t['contracts'], 'under <code>usage v1</code> contract', False),
+             (t['voluntary'], 'voluntary &mdash; not promised', True),
+             (t['no_examples'], 'contracts with no worked example', True),
+             (t['not_supported'], 'not <code>supported</code>', True)]
+    stat_html = ''.join(f'<div class="stat{" flag" if flag and n else ""}"><b>{n}</b>'
+                        f'<span>{label}</span></div>' for n, label, flag in stats)
+    nocon = ''
+    if d['no_contract']:
+        nocon = ('<section class="plain"><b>Command files changed with no contract.</b> '
+                 'Neither <code>@dottalk.usage v1</code> nor a voluntary block:<ul>'
+                 + ''.join(f'<li><code>{e(f)}</code></li>' for f in d['no_contract'])
+                 + '</ul></section>')
+    vols = ', '.join(f'<code>{e(r["command"])}</code>' for r in d['vol_cards'])
+    gaps = []
+    if vols:
+        gaps.append(f'{vols} carry <code>@dottalk.usage.voluntary</code> &mdash; offered, not '
+                    'promised &mdash; so they cannot be documented as contract without a ruling.')
+    gaps.append(f'{t["no_examples"]} of {t["contracts"]} contracts declare usage forms and no '
+                'example.')
+    if hdrs:
+        gaps.append(f'{t["empty_lane"]} of {len(hdrs)} files in the window have an empty '
+                    f'<code>lane:</code> in their <code>@dottalk.file v1</code> header; '
+                    f'{t["empty_owns"]} have an empty <code>owns:</code>.')
+    body = ''.join(art_card(r, d['headers'].get(r['file'])) for r in cards) or \
+        '<p class="empty">No command contract was committed in the window.</p>'
+    return f"""<title>Command Contract Inventory</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bitter:wght@500;700&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>{ART_CSS}</style>
+<div class="wrap">
+<header>
+  <p class="eyebrow">x64base &middot; dottalkpp &middot; {span}</p>
+  <h1>Command contracts touched this week</h1>
+  <p class="lede">Every command contract whose source file was committed since
+  <code>{e(d['since'])}</code>, with its <code>@dottalk.usage v1</code> block read straight out of
+  the file. Usage forms and examples are verbatim &mdash; what the command itself prints for
+  <code>USAGE</code>. Sorted newest first.</p>
+</header>
+<section class="stats">{stat_html}</section>
+<div class="tools">
+  <label for="q" style="position:absolute;left:-9999px">Filter commands</label>
+  <input id="q" type="search" placeholder="Filter by command, file or summary&hellip;" autocomplete="off">
+  <button id="f-all" aria-pressed="true">All</button>
+  <button id="f-noex" aria-pressed="false">No examples</button>
+  <button id="f-vol" aria-pressed="false">Not under contract</button>
+</div>
+<p class="empty" id="empty" hidden>Nothing matches that filter.</p>
+<div class="list" id="list">{body}</div>
+{nocon}
+<footer>
+  <p><b>How this list was built.</b> Census from <code>git ls-files</code>, window from
+  <code>git log --since="{e(d['since'])}"</code>, cut at commit <code>{e(hd['sha'][:12])}</code>
+  ({e(hd['date'][:10])}). Neither uses file modification time, which the September cut did.
+  A command whose behaviour changed through an edit to a file it depends on is still missed:
+  the window is per file. Regenerated daily on the maintainer's machine.</p>
+  <p><b>The gaps worth deciding first.</b> {' '.join(gaps)}</p>
+</footer>
+</div>
+{ART_JS}"""
+
+
 # --------------------------------------------------------------------- main
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -335,6 +558,9 @@ def main(argv=None) -> int:
     ap.add_argument('--daily', action='store_true',
                     help='also write a dated snapshot and record today in the history')
     ap.add_argument('--daily-dir', default=None)
+    ap.add_argument('--artifact', default=None, metavar='PATH',
+                    help='also write the self-contained shareable page, in the 2026-09-13 '
+                         'page design, to PATH; --daily writes it to the daily dir')
     a = ap.parse_args(argv)
 
     root = Path(a.root).resolve() if a.root else DEFAULT_ROOT
@@ -354,6 +580,11 @@ def main(argv=None) -> int:
     (out / REPORT).write_text(page, encoding='utf-8')
     if a.daily:
         (daily / f'CONTRACTS_{today.isoformat()}.html').write_text(page, encoding='utf-8')
+    art = Path(a.artifact) if a.artifact else (
+        daily / 'CONTRACT_INVENTORY_SHARE.html' if a.daily else None)
+    if art:
+        art.parent.mkdir(parents=True, exist_ok=True)
+        art.write_text(render_artifact(d, t, today), encoding='utf-8')
     print(f"wrote {REPORT}  ({t['contracts']} contract(s) in window, {t['files']} file(s), "
           f"{t['no_examples']} no example{', recorded ' + today.isoformat() if a.daily else ''})")
     return 0

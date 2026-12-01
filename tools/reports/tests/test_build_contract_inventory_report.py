@@ -108,6 +108,17 @@ class ContractInventoryReportTests(unittest.TestCase):
         out, _ = self._run("--since", "2021-01-01")
         self.assertIn("(0 contract(s) in window, 0 file(s)", out)
 
+    def test_shareable_page(self):
+        share = self.out / "share.html"
+        self._run("--since", "2019-12-01", "--artifact", str(share))
+        page = share.read_text(encoding="utf-8")
+        self.assertTrue(page.startswith("<title>Command Contract Inventory</title>"))
+        self.assertNotIn("<html", page.lower())          # the artifact host wraps it
+        self.assertIn('data-kind="contract" data-ex="n"', page)   # BETA, no example
+        self.assertIn("ALPHA ALL", page)
+        self.assertIn("git log --since", page)
+        self.assertNotIn("D:\\", page)                   # no local absolute paths
+
     def test_daily_records_one_row(self):
         self._run("--since", "2019-12-01", "--daily")
         self._run("--since", "2019-12-01", "--daily")
