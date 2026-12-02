@@ -100,6 +100,7 @@ void DbArea::close() {
     // close) until erased or the virtual disk is unmounted/cleared.
     _ram.reset();
     _in_memory = false;
+    _read_only = false;
 
     // Clear canonical runtime descriptors
     _clear_paths_and_names_();
@@ -205,6 +206,8 @@ int DbArea::recordLength() const noexcept {
 // ---------- runtime capability model ----------------------------------------
 bool DbArea::supports(AreaCapability cap) const noexcept
 {
+    if (_read_only && (cap == AreaCapability::WriteRows || cap == AreaCapability::DeleteRows))
+        return false;
     switch (_kind) {
         case AreaKind::V32:
             switch (cap) {
@@ -311,6 +314,10 @@ bool DbArea::replaceFieldEnveloped_(int field1,
                                     std::string* err)
 {
     if (err) err->clear();
+    if (_read_only) {
+        if (err) *err = "table is read-only";
+        return false;
+    }
 
     if (!isOpen()) {
         if (err) *err = "no file open";

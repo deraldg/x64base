@@ -1,0 +1,18 @@
+LIBRARY x64base_odbc
+EXPORTS
+    SQLConnectW
+    SQLAllocHandle
+    SQLFreeHandle
+    SQLFreeStmt
+    SQLGetStmtAttrW
+    SQLGetDescFieldW
+    SQLSetEnvAttr
+    SQLGetEnvAttr
+    SQLDriverConnectW
+    SQLDisconnect
+    SQLSetConnectAttrW
+    SQLGetConnectAttrW
+    SQLGetDiagRecW
+    SQLGetDiagFieldW
+    SQLGetInfoW
+    SQLGetFunctions

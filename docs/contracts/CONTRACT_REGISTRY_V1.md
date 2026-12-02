@@ -29,6 +29,7 @@ No contract may claim a stronger evidence class than the available proof.
 
 | Contract | Kind | Evidence | Owner area | Source |
 | --- | --- | --- | --- | --- |
+| ODBC native-session spike | Binding/ownership/safety | Source-defined; experimental | AIF-177, bindings | `docs/contracts/X64BASE_ODBC_SPIKE_CONTRACT_V1.md`; `bindings/odbc/tests/session_test.cpp` |
 | AI Agent Assignment Link Contract | Identity/integration/persistence | Source-defined + disposable X64 creation proof | identity, AI Portal, BBS | `docs/contracts/AI_AGENT_ASSIGNMENT_LINK_CONTRACT_V1.md`; `dottalkpp/data/schemas/syschatlnk_v1.schema.json` |
 | Repository Role and Promotion Contract | Publication/governance/safety | Source-defined + mechanically guarded | governance, staging | `docs/contracts/REPOSITORY_ROLE_AND_PROMOTION_CONTRACT_V1.md`; `tools/staging/repository_role_guard.py` |
 | Authority Order | Publication/governance | Source-defined | governance | `docs/governance/authority_order.md` |

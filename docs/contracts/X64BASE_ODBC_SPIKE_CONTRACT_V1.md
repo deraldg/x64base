@@ -1,0 +1,133 @@
+# x64base ODBC native-session spike contract v1
+
+Status: experimental, source-defined, review-needed. Owner: member.derald.
+Lane: AIF-177. Scope: bindings/odbc and additive native read-only open; no distribution.
+
+This first executable spike owns native DbArea cursors per Session. Handles
+belong to exactly one session and are not reused. Disconnect destroys only that
+session's cursors. No engine handle or mutating method is exposed to callers.
+Calls are serialized; concurrent calls and SQL transaction isolation are not
+implemented or advertised. There is no SQL parser or prepared execution.
+The ODBC-004 continuation adds an experimental Driver Manager connection ABI.
+
+The fixture value contract covers native character strings (padding preserved,
+ASCII fixture data only), integral N fields parsed as int64, and native nulls
+represented separately. Other field types are rejected. Blank numeric values
+fail conversion rather than becoming zero or NULL. No general Unicode, memo,
+decimal or SQL value-conversion claim is made.
+
+The native adapter carries typed internal errors. The ODBC connection ABI maps
+failures to SQLSTATE records; query error mapping remains future work.
+Cursor lookup validates ownership before touching storage. Paths
+accept only simple table names and must resolve directly under the canonical
+root. This is a fixture safety check, NOT a secure sandbox: check/open races,
+reparse-point replacement and broader Windows path security remain unproven.
+
+Native DbArea now accepts OpenMode::ReadOnly for disk tables; the original
+one-argument open retains read/write behavior. The adapter uses an input-only
+stream. Native append/delete/write/replace/primary-metadata operations reject
+read-only areas before altering state or taking write locks. Read-only areas
+cannot acquire native table/record write locks. Native release_held already
+tracks acquisition by DbArea address, so no read-only-specific close guard is
+needed (E1 corrected the earlier explanation). Reopening resets access mode.
+Read-only RAM opens are explicitly unsupported. No memo/index manager is attached
+by this adapter; separate sidecar permissions are not certified here.
+
+CODEX-20261201-ODBC-003 proves Windows read-only-file access with a writable-open
+negative control, rejected mutations, byte stability after raw stream attempts,
+and sibling lock preservation. Stream failbit is not reliable evidence of a
+failed raw write on MSVC: the byte readback is authoritative. This does not
+restrict a trusted caller from opening another writable handle, nor establish
+an application sandbox. Tests still use exclusive disposable fixtures.
+SQL/ODBC read-only end-to-end milestone is not done. CLI state and SQLsel are unchanged.
+
+Read-only source preflight: include/xbase.hpp; src/xbase/dbf_file.cpp,
+dbarea.cpp, record_view.cpp, x64_field_meta.cpp and xbase_locks.cpp; adapter/test.
+Inherited contract shelf, database safety and value contracts remain applicable.
+Classification: C3 shared engine access contract. Additive overload preserves
+existing source callers; consumers must rebuild because DbArea layout changed.
+Proof: standalone MSVC engine rebuild plus the native CTest harness. Full CLI,
+LEGACY/LMDB profiles and other platforms were not rebuilt or certified.
+
+## Source mutation preflight
+
+Source target: bindings/odbc/{CMakeLists.txt,include/session.hpp,src/session.cpp,
+tests/session_test.cpp}.
+Owning subsystem: ODBC binding, experimental native adapter.
+Contracts read: contract shelf/registry/lifecycle; Python binding trust contract;
+DATABASE_SAFETY_CONTRACT_V1; VALUE_LOCALE_COLLATION_CONTRACT_V1.
+Evidence states: existing binding trust is source-defined with bounded historical
+proof; database/value contracts are draft blocking design constraints.
+Constraints: independent ownership, no live mutations, no display-text parsing,
+no second SQL implementation, no inherited distribution authorization.
+Behavioral effect: standalone native test seam; existing CLI behavior unchanged.
+Build profile: standalone binding spike; index NONE; explicit component flags;
+shared native source lists/build vectors; Windows x64 MSVC dynamic CRT.
+Classification: production-intended program, laboratory spike, C2 binding API.
+Proof plan: CTest native harness, interleaved exact rows and cursor identities,
+invalid inputs, close isolation, repeated lifecycle and unchanged fixture bytes.
+HELP/metadata impact: no command surface changes; no generated HELP/manual work.
+Known uncertainty: SQLsel context extraction, transaction ownership, same-file
+writer transaction isolation, memo/index sidecars and full type/encoding semantics.
+
+## Review triggers and ownership
+
+Adding SQL, writes, memo/index support, threads, release exports or installer
+requires an expanded contract and corresponding behavioral proof. Preserve
+native engine semantics; do not treat this fixture contract as a release policy.
+Tests: bindings/odbc/tests/session_test.cpp, registered with CTest by the standalone
+CMakeLists. Detailed run evidence belongs in the AIF-177 closeout.
+
+## ODBC-004 connection ABI and peer-review disposition
+
+This is an ODBC 3.x development subset, not Core conformance. Driver exports
+environment/connection/statement lifecycle, read-only connection attributes,
+selected information/capabilities and Unicode diagnostics. Statements own four
+distinct implicit descriptors (ARD/APD/IRD/IPD); GetStmtAttrW exposes them, and
+supported descriptor headers report automatic allocation and no bound columns.
+Explicit descriptors and SQL execution remain unsupported. Disconnect frees
+statements and their descriptors automatically.
+
+Source preflight: bindings/odbc/src/driver.cpp, driver.def, CMakeLists.txt and
+tests/connection_test.cpp; shelf/safety/value contracts apply. Native engine is
+unchanged by this ABI addition except peer-review E1/E2 corrections. The driver
+catches C++ exceptions at the ABI, validates opaque identities, owns diagnostic
+records per handle and serializes registry access. This is not a general SQL
+threading guarantee. API trace logs no credentials, roots or SQL text.
+SQLGetFunctions advertises only implemented functions.
+
+Review: docs/maintenance/ODBC_PEER_REVIEW_AIF177_2026-12-01.md.
+B1: exit 0xC0000005; WER fault in odbc32.dll+0x285bb reading address 0x40;
+API trace never entered driver SQLDisconnect. The faulting instruction reads
+through a null descriptor. Added implicit descriptors and their accessors;
+the same live-statement disconnect now passes. The suggested detach fix was
+not used: it cannot address a crash before driver disconnect is entered.
+E1 removed the dead close guard; E2 disables WriteRows/DeleteRows capabilities
+on read-only areas. R2 builds every test target; R3 records the ABI and failed
+pre-fix run in the ODBC-004 closeout. Compatibility decisions follow below.
+
+### Explicit compatibility decisions (D1-D3)
+
+- D1: NOPROMPT, COMPLETE and COMPLETE_REQUIRED accept a complete supplied string
+  without UI. PROMPT is unsupported; incomplete strings fail with a diagnostic.
+- D2: READ_WRITE is substituted with READ_ONLY and warning 01S02. Nonzero
+  LOGIN_TIMEOUT is substituted with zero and the same warning; this local root
+  connection makes no timeout guarantee. Reads report the actual effective
+  values. Invalid mode values fail; AUTOCOMMIT_OFF remains unsupported.
+- D3: DBQ aliases DATABASE; duplicates across either spelling fail. APP is
+  accepted as ignored descriptive metadata, never logged or echoed. Unknown
+  options and credentials such as UID/PWD remain refused; no silent credential
+  discard. Completed strings normalize to DRIVER/DATABASE with brace escaping.
+
+These are explicit working compatibility policies, not claims of Excel/BI
+compatibility. E3: native set()/setFieldNull() still stage memory values; this
+legacy buffer API is not a persistence operation. The read-only adapter exposes
+neither setter. Native persistence methods refuse read-only writes. Before
+SQLsel integration, its execution path must reject mutation intent before
+staging so it cannot present a dirty buffer as committed data.
+
+D4-D7: HY diagnostic class origin is ISO 9075; ODBC subclass origins use the
+applicable listed subclasses. Unsupported SQLConnectW reports HYC00. Explicit
+descriptor allocation reports HY092 on its parent connection. SQLFreeHandle
+validates and erases directly, outside the diagnostic callback that holds a
+Handle reference. Only implicit descriptor headers are implemented.

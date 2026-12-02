@@ -1,0 +1,39 @@
+cmake_minimum_required(VERSION 3.21)
+project(x64base_odbc_spike LANGUAGES CXX)
+if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+  message(FATAL_ERROR "This spike requires native Windows x64")
+endif()
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+get_filename_component(DOTTALK_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
+set(DOTTALK_WITH_INDEX OFF)
+add_compile_definitions(DOTTALK_HAS_XINDEX=0 DOTTALK_WITH_INDEX=0
+  DOTTALK_COMPONENT_EDU_ESSENTIALS=0 DOTTALK_COMPONENT_LABTALK=0
+  DOTTALK_COMPONENT_MAINTENANCE=0 DOTTALK_COMPONENT_EXTERNAL=0 DOTTALK_COMPONENT_DEV=0)
+if(MSVC)
+  set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
+  add_compile_definitions(NOMINMAX _CRT_SECURE_NO_WARNINGS)
+endif()
+include("${DOTTALK_ROOT}/config/build_vectors.cmake")
+configure_file("${DOTTALK_ROOT}/config/build_vectors.hpp.in"
+  "${CMAKE_BINARY_DIR}/generated/dottalk/build_vectors.hpp" @ONLY)
+include_directories("${CMAKE_BINARY_DIR}/generated" "${DOTTALK_ROOT}/include")
+add_subdirectory("${DOTTALK_ROOT}/src/xbase" "${CMAKE_BINARY_DIR}/_xbase")
+add_subdirectory("${DOTTALK_ROOT}/src/memo" "${CMAKE_BINARY_DIR}/_memo")
+add_library(odbc_session_spike STATIC src/session.cpp
+  "${DOTTALK_ROOT}/src/cli/order_state.cpp"
+  "${DOTTALK_ROOT}/src/common/path_resolver.cpp"
+  "${DOTTALK_ROOT}/src/common/path_state.cpp")
+target_include_directories(odbc_session_spike PUBLIC include)
+target_link_libraries(odbc_session_spike PUBLIC xbase memo)
+add_executable(odbc_session_test tests/session_test.cpp)
+target_link_libraries(odbc_session_test PRIVATE odbc_session_spike)
+enable_testing()
+add_test(NAME odbc_native_session_isolation COMMAND odbc_session_test)
+add_library(x64base_odbc SHARED src/driver.cpp src/driver.def)
+target_link_libraries(x64base_odbc PRIVATE odbc_session_spike)
+add_executable(odbc_connection_test tests/connection_test.cpp)
+target_link_libraries(odbc_connection_test PRIVATE odbc32 advapi32)
+add_test(NAME odbc_driver_manager_connection COMMAND odbc_connection_test $<TARGET_FILE:x64base_odbc>)
+set_tests_properties(odbc_driver_manager_connection PROPERTIES
+  ENVIRONMENT "X64BASE_ODBC_TRACE=${CMAKE_BINARY_DIR}/odbc-driver-trace.log")

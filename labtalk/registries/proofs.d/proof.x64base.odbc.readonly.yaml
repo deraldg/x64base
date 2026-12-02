@@ -1,0 +1,13 @@
+id: proof.x64base.odbc.readonly
+label: Native disk read-only open and mutation refusal
+state: runtime_observed
+source: D:/code/ccode/labtalk/proofs/runs/20261201_aif177_readonly/ctest.txt
+related:
+  - D:/code/ccode/bindings/odbc/tests/session_test.cpp
+  - D:/code/ccode/docs/contracts/X64BASE_ODBC_SPIKE_CONTRACT_V1.md
+notes: >-
+  AIF-177 CODEX-20261201-ODBC-003. MSVC x64 Release index NONE, CTest 1/1
+  passed. Windows read-only attribute negative writable-open control; exact
+  adapter reads; append/delete/write/replace/metadata/lock refusal; raw-write
+  byte stability; sibling writer lock retained on reader close; writable reopen.
+  SQL/ODBC ABI, RAM, memo/index sidecars and full CLI profiles are not certified.

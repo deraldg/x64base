@@ -60,6 +60,10 @@ int DbArea::primaryFieldIndex() const noexcept
 bool DbArea::setFieldPrimaryDurable(int field1, bool make_primary, std::string* err)
 {
     if (err) err->clear();
+    if (_read_only) {
+        set_err(err, "table is read-only");
+        return false;
+    }
 
     if (!isOpen()) {
         set_err(err, "no table is open");

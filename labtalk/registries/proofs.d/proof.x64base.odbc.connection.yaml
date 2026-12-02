@@ -1,0 +1,14 @@
+id: proof.x64base.odbc.connection
+label: Windows x64 Driver Manager connection and peer-review corrections
+state: runtime_observed
+source: D:/code/ccode/labtalk/proofs/runs/20261201_aif177_connection/ctest.txt
+related:
+  - D:/code/ccode/bindings/odbc/tests/connection_test.cpp
+  - D:/code/ccode/docs/maintenance/SESSION_CLOSEOUT_ODBC_CONNECTION_2026-12-01.md
+notes: >-
+  AIF-177 CODEX-20261201-ODBC-004. MSVC x64 Release index NONE, CTest 2/2
+  passed. Native read-only capabilities; process-local Driver Manager registry
+  sandbox; independent connections; live-statement disconnect and four implicit
+  descriptors; reconnect; diagnostics; compatibility substitutions and DBQ/APP.
+  Pre-fix B1 crash evidence retained. No SQL execution, installed DSN, full ODBC
+  conformance or outside-client certification. Work remains local/uncommitted.

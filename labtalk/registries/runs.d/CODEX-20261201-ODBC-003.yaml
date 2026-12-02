@@ -1,0 +1,22 @@
+run_id: CODEX-20261201-ODBC-003
+member: member.ai.codex
+product: Codex
+project: project.x64base.odbc
+owner: member.derald
+steward: member.ai.codex
+authored_by: member.ai.codex
+planned_by: member.derald
+role: odbc_native_readonly
+chat_handle: CODEX-20261201-ODBC-003
+handle_binding: SELF_REPORTED
+started: 2026-12-01
+lanes: [AIF-177]
+status: complete
+closeouts:
+  - docs/maintenance/SESSION_CLOSEOUT_ODBC_READONLY_2026-12-01.md
+reports: [AIPR-20261201-003]
+artifacts:
+  - bindings/odbc/README.md
+  - docs/contracts/X64BASE_ODBC_SPIKE_CONTRACT_V1.md
+  - labtalk/proofs/runs/20261201_aif177_readonly/ctest.txt
+notes: Native disk read-only substep passed; SQL and ODBC driver surface remain open.

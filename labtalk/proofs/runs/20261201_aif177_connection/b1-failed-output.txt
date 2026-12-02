@@ -1,0 +1,15 @@
+Driver trace: C:\Users\deral\AppData\Local\Temp\x64odbc-dm-20965408738900\driver-trace.log
+STEP ENV allocation failed rc=0
+STEP ENV version failed rc=0
+STEP DBC A failed rc=0
+STEP DBC B failed rc=0
+STEP read-only attr failed rc=0
+STEP read-only attr failed rc=0
+STEP Driver Manager connect A failed rc=0
+STEP Driver Manager connect B failed rc=0
+STEP Access query failed rc=0
+STEP Capability query failed rc=0
+STEP Read-only info failed rc=0
+STEP Statement allocation failed rc=0
+STEP Statement free failed rc=0
+STEP Second statement allocation failed rc=0

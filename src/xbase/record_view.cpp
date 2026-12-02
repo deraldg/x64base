@@ -274,6 +274,7 @@ bool DbArea::isDeleted() const
 
 bool DbArea::writeCurrent()
 {
+    if (_read_only) return false;
     if (_crn == 0) return false;
 
     storeFieldsToBuffer();

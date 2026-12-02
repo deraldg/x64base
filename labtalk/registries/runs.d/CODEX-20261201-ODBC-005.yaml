@@ -1,0 +1,21 @@
+run_id: CODEX-20261201-ODBC-005
+member: member.ai.codex
+product: Codex
+project: project.x64base.odbc
+owner: member.derald
+steward: member.ai.codex
+authored_by: member.ai.codex
+planned_by: member.derald
+role: odbc_commit_package
+chat_handle: CODEX-20261201-ODBC-005
+handle_binding: SELF_REPORTED
+started: 2026-12-01
+lanes: [AIF-177]
+status: complete
+closeouts:
+  - docs/maintenance/SESSION_CLOSEOUT_ODBC_COMMIT_PACKAGE_2026-12-01.md
+reports: [AIPR-20261201-005]
+artifacts:
+  - tools/odbc/prepare_commit.py
+  - docs/maintenance/X64BASE_ODBC_SQL_INTEGRATION_V1.md
+notes: Scoped candidate validated; owner commit pending. SQLsel handoffs inspected; source unchanged.

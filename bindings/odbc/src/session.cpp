@@ -1,0 +1,117 @@
+// @dottalk.file v1
+// subsystem: bindings
+// layer: adapter
+// owns: connection-owned native cursors and typed fixture rows
+// project: project.x64base.odbc
+// lane: AIF-177
+// owner: member.derald
+// status: experimental
+// @dottalk.contract X64BASE_ODBC_SPIKE_CONTRACT_V1
+#include "session.hpp"
+#include "xbase.hpp"
+#include <atomic>
+#include <charconv>
+#include <limits>
+#include <unordered_map>
+
+namespace x64odbc {
+namespace fs = std::filesystem;
+namespace {
+// Identity only; no engine, cursor, transaction or policy state is global.
+std::atomic<Cursor> next_cursor{1};
+Cursor allocate_cursor() {
+    Cursor value = next_cursor.load();
+    for (;;) {
+        if (value == std::numeric_limits<Cursor>::max())
+            throw Error(Code::unsupported, "Cursor identity space exhausted");
+        if (next_cursor.compare_exchange_weak(value, value + 1)) return value;
+    }
+}
+std::string trim_spaces(std::string s) {
+    const auto start = s.find_first_not_of(' ');
+    if (start == std::string::npos) return {};
+    return s.substr(start, s.find_last_not_of(' ') - start + 1);
+}
+}
+struct Session::Impl {
+    struct Scan { xbase::DbArea area; std::uint64_t next{1}; };
+    fs::path root;
+    bool connected{true};
+    std::unordered_map<Cursor, std::unique_ptr<Scan>> scans;
+    void require_connected() const {
+        if (!connected) throw Error(Code::closed, "Session is disconnected");
+    }
+};
+Session::Session(const fs::path& root) : impl_(std::make_unique<Impl>()) {
+    std::error_code ec;
+    impl_->root = fs::canonical(root, ec);
+    if (ec || !fs::is_directory(impl_->root, ec))
+        throw Error(Code::invalid_path, "Data root must be an existing directory");
+}
+Session::~Session() = default;
+Cursor Session::open_table(const std::string& name) {
+    impl_->require_connected();
+    if (name.empty() || name.size() > 128 || name.find_first_not_of(
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_") != std::string::npos)
+        throw Error(Code::invalid_path, "Expected a simple ASCII table name");
+    std::error_code ec;
+    const auto path = fs::canonical(impl_->root / (name + ".dbf"), ec);
+    if (ec || path.parent_path() != impl_->root || !fs::is_regular_file(path, ec))
+        throw Error(Code::invalid_path, "Table must resolve inside the data root");
+    auto scan = std::make_unique<Impl::Scan>();
+    try { scan->area.open(path.string(), xbase::DbArea::OpenMode::ReadOnly); }
+    catch (const std::exception&) { throw Error(Code::io, "Native table open failed"); }
+    // This spike intentionally rejects types whose binding contract is not yet
+    // implemented. In particular, no memo sidecar resolution is exercised.
+    for (const auto& f : scan->area.fields()) {
+        if (f.type != 'C' && !(f.type == 'N' && f.decimals == 0))
+            throw Error(Code::unsupported, "Spike supports C and integral N fields only");
+    }
+    const auto id = allocate_cursor();
+    impl_->scans.emplace(id, std::move(scan));
+    return id;
+}
+bool Session::fetch(Cursor cursor, Row& row) {
+    impl_->require_connected();
+    const auto it = impl_->scans.find(cursor);
+    if (it == impl_->scans.end()) throw Error(Code::invalid_handle, "Cursor does not belong to session");
+    auto& scan = *it->second;
+    row = {};
+    while (scan.next <= scan.area.recCount64()) {
+        const auto record = scan.next;
+        if (!scan.area.gotoRec64(record) || !scan.area.readCurrent())
+            throw Error(Code::io, "Native record read failed");
+        if (scan.area.isDeleted()) { ++scan.next; continue; }
+        Row candidate{record, {}};
+        int column = 0;
+        for (const auto& f : scan.area.fields()) {
+            ++column;
+            if (scan.area.fieldIsNull(column)) { candidate.cells.emplace_back(std::monostate{}); continue; }
+            auto value = scan.area.get(column);
+            if (f.type == 'C') {
+                // Preserve native text, including padding. No encoding claim.
+                candidate.cells.emplace_back(std::move(value));
+            } else {
+                value = trim_spaces(std::move(value));
+                std::int64_t number{};
+                const auto result = std::from_chars(value.data(), value.data() + value.size(), number);
+                if (value.empty() || result.ec != std::errc{} || result.ptr != value.data() + value.size())
+                    throw Error(Code::conversion, "Integral numeric value is blank, invalid or out of range");
+                candidate.cells.emplace_back(number);
+            }
+        }
+        row = std::move(candidate);
+        ++scan.next;
+        return true;
+    }
+    return false;
+}
+void Session::close_cursor(Cursor cursor) {
+    impl_->require_connected();
+    if (impl_->scans.erase(cursor) == 0) throw Error(Code::invalid_handle, "Unknown cursor");
+}
+void Session::disconnect() noexcept {
+    impl_->scans.clear();
+    impl_->connected = false;
+}
+}

@@ -1,0 +1,9 @@
+
+Algorithm Hash                                                             Path
+--------- ----                                                             ----
+SHA256    97C0331CE9C53D4E7317B2CD40D096ECD85D72C979E8C70F9BE3543E95B81359 D:\code\ccode\bindings\odbc\src\session.cpp
+SHA256    296B098F3FF46BAD3B044B5F564336445C99DEF4FACBC55317047A4CDA6D1750 D:\code\ccode\bindings\odbc\include\session.hpp
+SHA256    9CD86FF426CD393C63FF08DB49941CA7ACA133B43C433F5DD7F06DFB63342795 D:\code\ccode\bindings\odbc\tests\session_test.cpp
+SHA256    28449CDB8E6B1FB6396CA13FDD1AA0C4A3BF73FDAD3A89015BAAD680FB83989A D:\code\ccode\build-odbc-spike\Release\odbc_session_test.exe
+
+

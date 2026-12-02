@@ -2191,3 +2191,37 @@ proofs:
     to runtime_observed requires two live worktrees with independent status, a finish that refuses dirty
     work, a refused duplicate lane number, and no prunable entries afterward; creating one worktree proves
     nothing, as that already happened twice and still decayed.'
+- id: proof.x64base.odbc.connection
+  label: Windows x64 Driver Manager connection and peer-review corrections
+  state: runtime_observed
+  source: D:/code/ccode/labtalk/proofs/runs/20261201_aif177_connection/ctest.txt
+  related:
+  - D:/code/ccode/bindings/odbc/tests/connection_test.cpp
+  - D:/code/ccode/docs/maintenance/SESSION_CLOSEOUT_ODBC_CONNECTION_2026-12-01.md
+  notes: AIF-177 CODEX-20261201-ODBC-004. MSVC x64 Release index NONE, CTest 2/2 passed. Native read-only
+    capabilities; process-local Driver Manager registry sandbox; independent connections; live-statement
+    disconnect and four implicit descriptors; reconnect; diagnostics; compatibility substitutions and
+    DBQ/APP. Pre-fix B1 crash evidence retained. No SQL execution, installed DSN, full ODBC conformance
+    or outside-client certification. Work remains local/uncommitted.
+- id: proof.x64base.odbc.native_session
+  label: Windows x64 native session/cursor isolation spike
+  state: runtime_observed
+  source: D:/code/ccode/labtalk/proofs/runs/20261201_aif177_native_session/ctest.txt
+  related:
+  - D:/code/ccode/bindings/odbc/tests/session_test.cpp
+  - D:/code/ccode/docs/contracts/X64BASE_ODBC_SPIKE_CONTRACT_V1.md
+  notes: AIF-177, CODEX-20261201-ODBC-002. MSVC 19.44, Windows x64, Release, index NONE. CTest 1/1 passed.
+    Exact interleaved native rows, 64-bit values, cursor ownership, close isolation, failure diagnostics
+    and unchanged main fixture bytes. No SQL execution, transaction, OS-read-only, ODBC ABI or production
+    security proof. Source/binary hashes accompany the transcript.
+- id: proof.x64base.odbc.readonly
+  label: Native disk read-only open and mutation refusal
+  state: runtime_observed
+  source: D:/code/ccode/labtalk/proofs/runs/20261201_aif177_readonly/ctest.txt
+  related:
+  - D:/code/ccode/bindings/odbc/tests/session_test.cpp
+  - D:/code/ccode/docs/contracts/X64BASE_ODBC_SPIKE_CONTRACT_V1.md
+  notes: AIF-177 CODEX-20261201-ODBC-003. MSVC x64 Release index NONE, CTest 1/1 passed. Windows read-only
+    attribute negative writable-open control; exact adapter reads; append/delete/write/replace/metadata/lock
+    refusal; raw-write byte stability; sibling writer lock retained on reader close; writable reopen.
+    SQL/ODBC ABI, RAM, memo/index sidecars and full CLI profiles are not certified.

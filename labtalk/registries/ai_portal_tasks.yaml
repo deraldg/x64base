@@ -42,6 +42,24 @@ current_documentation_flush:
     note: "The five FoxPro string functions were accepted into the dev-tree command reference via an authorized, reversible gate-4 apply. Not yet ascended to the public site; the assembled-manual headline above remains the current published website measurement."
 
 tasks:
+  - id: task.x64base.odbc.connection_spike
+    title: ODBC connection-owned query context and typed-result spike
+    lane_id: AIF-177
+    kind: engineering_spike
+    project_ids: [project.x64base.odbc, project.x64base.runtime, project.x64base.sqlsel]
+    channel: ai_portal
+    status: design
+    owner: Derald
+    updated_on: "2026-12-01"
+    truth_state: planned
+    proof_state: native read-only and Windows Driver Manager connection gates CTest 2/2 passed; SQL unproven
+    source_path: docs/maintenance/X64BASE_ODBC_SESSION_SPIKE_V1.md
+    next_gate: SQLsel context/result integration and read-only ODBC SELECT
+    notes: >-
+      AIF-177 opening slice registered. Connection -> read-only -> insert ->
+      update -> logical delete. Security is cross-cutting. See the program
+      charter for acceptance gates and the source spike for trust/path findings.
+
   - id: task.docs.fullstack.flush.20260722
     title: Full-stack documentation flush II
     ticket: AIF-048

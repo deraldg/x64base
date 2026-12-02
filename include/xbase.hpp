@@ -262,6 +262,10 @@ public:
 
     // ---- Open / Close -----------------------------------------------------
     void open(const std::string& abs_filename);
+    // AIF-177: disk-only read access; existing open() retains read/write behavior.
+    enum class OpenMode { ReadWrite, ReadOnly };
+    void open(const std::string& abs_filename, OpenMode mode);
+    bool isReadOnly() const noexcept { return _read_only; }
     void close();
 
     // ---- State ------------------------------------------------------------
@@ -813,6 +817,7 @@ public:
 private:
     // ===== Storage =========================================================
     std::fstream _fp;
+    bool _read_only{false};
     std::unique_ptr<std::iostream> _ram;  // AIF-043 in-memory tables: ramfs byte store (V2)
     bool _in_memory{false};               // when true, io() serves record bytes from *_ram
     HeaderRec    _hdr{};

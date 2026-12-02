@@ -1,0 +1,19 @@
+Start testing: Dec 01 06:12 Pacific Standard Time
+----------------------------------------------------------
+1/1 Testing: odbc_native_session_isolation
+1/1 Test: odbc_native_session_isolation
+Command: "D:/code/ccode/build-odbc-spike/Release/odbc_session_test.exe"
+Directory: D:/code/ccode/build-odbc-spike
+"odbc_native_session_isolation" start time: Dec 01 06:12 Pacific Standard Time
+Output:
+----------------------------------------------------------
+PASS: native x64 independent sessions, 64-bit typed rows, cursor ownership, close isolation, invalid roots, traversal, unsupported types, blank-number rejection, EOF, repeat lifecycle, unchanged DBF bytes
+<end of output>
+Test time =   0.28 sec
+----------------------------------------------------------
+Test Passed.
+"odbc_native_session_isolation" end time: Dec 01 06:12 Pacific Standard Time
+"odbc_native_session_isolation" time elapsed: 00:00:00
+----------------------------------------------------------
+
+End testing: Dec 01 06:12 Pacific Standard Time

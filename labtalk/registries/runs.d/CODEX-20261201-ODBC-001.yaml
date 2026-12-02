@@ -1,0 +1,25 @@
+run_id: CODEX-20261201-ODBC-001
+member: member.ai.codex
+product: Codex
+project: project.x64base.odbc
+owner: member.derald
+steward: member.ai.codex
+authored_by: member.ai.codex
+planned_by: member.derald
+role: odbc_discovery
+chat_handle: CODEX-20261201-ODBC-001
+handle_binding: SELF_REPORTED
+started: 2026-12-01
+lanes: [AIF-177]
+status: complete
+closeouts:
+  - docs/maintenance/SESSION_CLOSEOUT_ODBC_DISCOVERY_2026-12-01.md
+reports: [AIPR-20261201-001]
+artifacts:
+  - docs/maintenance/X64BASE_ODBC_PDLC_V1.md
+  - docs/maintenance/X64BASE_ODBC_SESSION_SPIKE_V1.md
+notes: >-
+  Opening discovery slice only: durable Agile PDLC charter, source-evidenced
+  session-boundary findings and Portal registration. The program remains active.
+  No driver build, runtime proof, DSN installation or publication. Next slice:
+  executable connection-context and typed-result adapter spike.

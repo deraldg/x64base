@@ -486,6 +486,7 @@ static bool table_has_foreign_record_lock(DbArea& a,
 // ---------------- Public API: Table ------------------------------------------
 
 bool try_lock_table(DbArea& a, const Owner& me, std::string* err) {
+    if (a.isReadOnly()) { if (err) *err = "table is read-only"; return false; }
     const std::string lp = table_lock_path(a);
     bool already_owned = false;
     if (fs::exists(lp)) {
@@ -547,6 +548,7 @@ bool is_table_locked(const DbArea& a) {
 // ---------------- Public API: Record -----------------------------------------
 
 bool try_lock_record(DbArea& a, std::uint64_t recno, const Owner& me, std::string* err) {
+    if (a.isReadOnly()) { if (err) *err = "table is read-only"; return false; }
     if (recno == 0) {
         if (err) *err = "bad recno";
         return false;

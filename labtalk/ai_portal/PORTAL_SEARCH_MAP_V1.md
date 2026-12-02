@@ -5,6 +5,15 @@ recall node `doc.search_map`; reached from `trigger.where_is` and `trigger.onboa
 
 ## Why this exists
 
+ODBC Windows x64 connectivity (AIF-177): start at
+`docs/maintenance/X64BASE_ODBC_PDLC_V1.md` and
+`docs/maintenance/X64BASE_ODBC_SESSION_SPIKE_V1.md`; registered as
+`project.x64base.odbc`. SQLsel is the query integration dependency, not an
+existing ODBC driver. The spike records the static transaction/session and
+security path-helper findings. The development connection DLL now passes its
+Windows Driver Manager tests; SQL execution remains the next integration gate.
+Continuation: `docs/maintenance/SESSION_CLOSEOUT_ODBC_CONNECTION_2026-12-01.md`.
+
 Broad `find` / `grep` over the tree is slow (worse across the mount -- it times out) and wasteful.
 It is the thesis's binding constraint in disguise: "a memory that cannot be reached is,
 functionally, a memory that does not exist" (5.1). The recall graph already fixes this for

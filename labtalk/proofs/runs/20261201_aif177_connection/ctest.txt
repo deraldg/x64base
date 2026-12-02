@@ -1,0 +1,35 @@
+Start testing: Dec 01 17:04 Pacific Standard Time
+----------------------------------------------------------
+1/2 Testing: odbc_native_session_isolation
+1/2 Test: odbc_native_session_isolation
+Command: "D:/code/ccode/build-odbc-spike/Release/odbc_session_test.exe"
+Directory: D:/code/ccode/build-odbc-spike
+"odbc_native_session_isolation" start time: Dec 01 17:04 Pacific Standard Time
+Output:
+----------------------------------------------------------
+PASS: native x64 sessions; OS read-only open; write/append/delete/replace/metadata/raw-stream refusal; reader close preserves writer lock; writable reopen; typed rows; cursor ownership; invalid input; EOF; unchanged DBF bytes
+<end of output>
+Test time =   0.08 sec
+----------------------------------------------------------
+Test Passed.
+"odbc_native_session_isolation" end time: Dec 01 17:04 Pacific Standard Time
+"odbc_native_session_isolation" time elapsed: 00:00:00
+----------------------------------------------------------
+
+2/2 Testing: odbc_driver_manager_connection
+2/2 Test: odbc_driver_manager_connection
+Command: "D:/code/ccode/build-odbc-spike/Release/odbc_connection_test.exe" "D:/code/ccode/build-odbc-spike/Release/x64base_odbc.dll"
+Directory: D:/code/ccode/build-odbc-spike
+"odbc_driver_manager_connection" start time: Dec 01 17:04 Pacific Standard Time
+Output:
+----------------------------------------------------------
+PASS: Windows x64 ODBC Driver Manager loaded development DLL through process-local registry view; two connections; read-only attributes; truthful capabilities; statement handles; diagnostics; invalid root; reconnect lifecycle; no installed driver or DSN
+<end of output>
+Test time =   0.64 sec
+----------------------------------------------------------
+Test Passed.
+"odbc_driver_manager_connection" end time: Dec 01 17:04 Pacific Standard Time
+"odbc_driver_manager_connection" time elapsed: 00:00:00
+----------------------------------------------------------
+
+End testing: Dec 01 17:04 Pacific Standard Time

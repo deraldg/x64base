@@ -1,6 +1,37 @@
 # LabTalk project registry v0
 
 projects:
+  - id: project.x64base.odbc
+    name: x64base Windows x64 ODBC
+    kind: pdlc_project
+    status: active_development
+    root: D:/code/ccode
+    owner: member.derald
+    initial_steward: member.ai.codex
+    owner_repo: deraldg/x64base
+    parent: project.x64base.runtime
+    upstream_authority: project.x64base.runtime
+    owning_lifecycle: dottalkpp_sdlc
+    sdlc_lane: design
+    related_aifs: [AIF-177]
+    lanes: [connection, read_only, insert, update, logical_delete, release]
+    docs:
+      - docs/maintenance/X64BASE_ODBC_PDLC_V1.md
+      - docs/maintenance/X64BASE_ODBC_SESSION_SPIKE_V1.md
+      - bindings/odbc/README.md
+      - docs/contracts/X64BASE_ODBC_SPIKE_CONTRACT_V1.md
+    notes: >-
+      ODBC inbound driver for Windows x64. Agile PDLC begins with source-level
+      session-boundary discovery. Native session adapter CTest passed on Windows
+      x64 (proof.x64base.odbc.native_session). Development connection DLL now
+      passes Windows Driver Manager tests (proof.x64base.odbc.connection).
+      SQLsel's global engine, static transaction state and console output need
+      an explicit session/result adapter before multi-connection execution.
+      Native disk read-only opens and refusal tests passed in ODBC-003.
+      Peer-review connection corrections passed CTest 2/2 in ODBC-004.
+      Next gate is SQL context/results and read-only SELECT. No DSN installed,
+      engine mutation, staging promotion or public release in the opening slice.
+
   - id: project.x64base.runtime
     name: x64base / DotTalk++ Runtime
     kind: runtime_project
