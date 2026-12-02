@@ -1,0 +1,576 @@
+# SQLsel facts for the ODBC driver: hand-off to Codex (AIF-177)
+
+Status: hand-off reference, review-needed. Documentation only; no source changed.
+Written: 2026-12-01 (PT) by member.ai.claude.cowork, on Derald's request
+"provide the sqlsel specifics for codex to use with the odbc driver".
+Baseline: `development` at 83afc4490 plus the working tree on Grimwood as of this
+date. The files cited below had no uncommitted edits at the time of reading.
+Audience: Codex, continuing AIF-177 at its stated next gate, "SQLsel
+context/result integration and read-only ODBC SELECT"
+(`labtalk/registries/ai_portal_tasks.yaml`, task.x64base.odbc.connection_spike).
+
+Read with: `docs/maintenance/X64BASE_ODBC_PDLC_V1.md`,
+`docs/maintenance/X64BASE_ODBC_SESSION_SPIKE_V1.md`,
+`docs/contracts/X64BASE_ODBC_SPIKE_CONTRACT_V1.md`, `bindings/odbc/README.md`,
+and the user manual `docs/manuals/user/sqlsel.md`.
+
+## How to read the marks
+
+- **[V]** verified in source by reading the cited `file:line` on this date.
+- **[V-spec]** verified by a registered regression spec's stated contract (the spec
+  header was read; the spec was not run for this document).
+- **[I]** inferred: follows from verified lines, but no runtime proof exists and the
+  exact behaviour was not traced to the end.
+- **[DOC]** stated by a tree document, not re-checked in source.
+- **[REC]** a recommendation from this hand-off, not a ruling.
+
+Nothing in this document was compiled or run. Line numbers drift; re-anchor with
+the `rg` commands in section 11 before you cite one.
+
+---
+
+## 0. Summary for the next slice
+
+1. **The typed result already exists.** `QueryResult { ok, columns, rows }` is
+   produced internally and can be captured through the `QueryResult* result_out`
+   parameter of `execute_select_term` without going through stdout.
+   `src/cli/sqlsel_statement.cpp:477-481`, `:3144-3145`, `:3937-3940`. [V]
+   The public entry points do not expose it (section 2).
+2. **Status is not structured.** Every public entry point returns `true` for
+   "handled", including refusals and errors; `false` means only "not
+   statement-shaped". Errors exist only as `SQLSEL: ...` lines on `std::cout`.
+   `sqlsel_statement.cpp:5064-5186`, `:3157-3163`. [V]
+3. **SQLsel reads open work areas of the shell engine, not files.** A table must
+   be `USE`d in the current workspace of `shell_engine()`.
+   `sqlsel_statement.cpp:69`, `:265-272`. [V] The spike's `x64odbc::Session`
+   opens `DbArea`s by path with no engine (`bindings/odbc/include/session.hpp`),
+   so it cannot feed SQLsel as it stands. [I]
+4. **Process-global state blocks per-connection isolation** (section 7): the
+   shell engine, the static SQL transaction, the session language mode, the
+   per-slot table buffers, the parallel-worker setting, stdout, and a
+   process-singleton lock owner. [V for each premise; consequences I]
+5. **No parameter markers.** There is no `?` placeholder support anywhere in
+   SQLsel (section 4.6). The PDLC forbids literal concatenation for binding, so
+   `SQLBindParameter` needs new engine work. [V absence, bounded to this file]
+6. **The two buffering findings you may have heard about are fixed in source.**
+   Commit success is now read from `GroupCommitResult::committed`, not inferred
+   from an empty buffer; a staged INSERT's recno is a buffer key and the real
+   record number is minted at COMMIT by an append (section 5.3). [V]
+7. **Possible new defect (inferred, unrun):** a failed autocommit appears to
+   leave the implicit scope open, so later "autocommit" DML would stage silently
+   (section 5.2).
+8. **Decisions only Derald can make** are collected in section 10 (blank dates and
+   logicals over ODBC, lock-refusal SQLSTATE, SELECT not seeing its own
+   transaction's staged rows, DELETE/UPDATE without WHERE).
+
+---
+
+## 1. Where SQLsel lives
+
+| Item | Location | Mark |
+| --- | --- | --- |
+| Statement coordinator (parser + executor, one file) | `src/cli/sqlsel_statement.cpp` (5,188 lines) | [V] |
+| Public header | `src/cli/sqlsel_statement.hpp:24-45` | [V] |
+| Session language mode | `include/sqlsel/mode.hpp:17-26`, `src/sqlsel/mode.cpp` | [V] |
+| Typed row carrier | `src/cli/tuple_types.hpp:42-134` | [V] |
+| Shell verb that calls it | `src/cli/cmd_sql_select.cpp:185-198` (`sqlsel::try_execute_statement`) | [V] |
+| Expression engine and function catalog | `src/cli/expr/` ; catalog `src/cli/expr/function_catalog.cpp` | [V] |
+| Field value codecs (I/B/Y/T) | `src/xbase/field_codec.cpp:439-452` | [V] |
+| CREATE type gate per flavour | `src/xbase/dbf_create.cpp:735-801` | [V] |
+| Group commit result | `include/cli/table_buffer.hpp:105-124` | [V] |
+| Commit apply (insert identity) | `src/cli/cmd_commit.cpp:363-418` | [V] |
+| Owning lane / charter | AIF-074, `docs/maintenance/SQLSEL_PDLC_LANE_V1.md` | [DOC] |
+
+SQLsel is not a separate library target: the file sits in `src/cli` and includes
+CLI headers (`cli/settings.hpp`, `cli/table_buffer.hpp`, `workarea_util.hpp`,
+`xindex/...`), `sqlsel_statement.cpp:26-67`. [V] Linking it into the ODBC DLL
+therefore pulls in a large part of the CLI. The spike README already notes the
+binding builds native libraries without the full CLI. [DOC] Deciding the link
+boundary is part of this slice. [I]
+
+---
+
+## 2. Entry points a driver would call
+
+### 2.1 What is public today [V]
+
+```cpp
+namespace sqlsel {
+bool try_execute_select(const std::string& tail);       // sqlsel_statement.hpp:28
+bool try_execute_statement(const std::string& stmt);    // :33
+bool transaction_active() noexcept;                     // :37
+void print_statement_usage();                           // :43
+enum class SessionMode { Native, Sql, Other };          // mode.hpp:17
+SessionMode session_mode() noexcept; void set_session_mode(SessionMode) noexcept;
+bool sql_mode() noexcept;                               // mode.hpp:23-25
+}
+```
+
+`try_execute_statement` dispatch (`sqlsel_statement.cpp:5126-5186`) [V]:
+
+| Leading word | Handler | Line |
+| --- | --- | --- |
+| `INSERT` | `execute_insert_statement` | 5130, body 4751 |
+| `UPDATE` | `execute_update_statement` | 5131, body 4879 |
+| `DELETE` | `execute_delete_statement` | 5132, body 4998 |
+| `BEGIN [TRANSACTION]` | `begin_dml_scope(true)`; **requires `sql_mode()`** | 5134-5151 |
+| `COMMIT` | `commit_sql_transaction` | 5153-5169 |
+| `ROLLBACK` | `rollback_sql_transaction` | 5171-5183 |
+| anything else | `try_execute_select` (set expressions, then `execute_select_term`) | 5185, 5064 |
+
+A single trailing `;` is stripped (`statement_without_semicolon`, 4168-4172). [V]
+One statement per call; there is no batch splitter. [I]
+
+### 2.2 The internal seam that already returns a typed result [V]
+
+```cpp
+struct QueryResult {                       // sqlsel_statement.cpp:477-481
+    bool ok = false;
+    std::vector<dottalk::TupleColumn> columns;
+    std::vector<dottalk::TupleRow>    rows;
+};
+bool execute_select_term(const std::string& tail, QueryResult* result_out); // :1699 decl, :3144 def
+```
+
+When `result_out` is non-null, single-table SELECT moves the result into it
+instead of printing it (`:3937-3940`); joins (`:3337-3357`), set operands
+(`:5083-5090`), expression projection and aggregates take the same pointer. [V]
+Set operations are computed on `QueryResult` values and only printed at the end
+(`:5109-5118`). [V]
+
+What `result_out` does **not** capture [V]:
+
+- refusals and errors (still `std::cout`, and `ok` stays `false`);
+- informational lines such as `DISTINCT reduced N row(s)` (`:3352`, `:3931`),
+  `LIMIT reached; N more row(s) available` (`:3359-3362`, `:3944`), access-path
+  and parallel decline reports (`:3640`, `:3742`), subquery evaluation counts
+  (`:3913`), set-operation counts (`:5102`, `:5114`).
+
+DML has no result object at all: the affected count is only printed by
+`finish_dml_statement` (`:4720-4736`). [V]
+
+### 2.3 Recommended seam [REC]
+
+Matches the spike document's "Proposed executable spike contract":
+
+```cpp
+namespace sqlsel {
+struct Diagnostic { enum Level { Info, Warning, Error } level; std::string sqlstate_hint; std::string text; };
+struct StatementResult {
+    enum Kind { Rows, RowCount, TransactionControl, Refused, NotAStatement } kind;
+    QueryResult rows;                 // Kind::Rows
+    std::uint64_t affected = 0;       // Kind::RowCount
+    std::vector<Diagnostic> diagnostics;
+};
+struct Session;                       // owns engine/workspace, transaction, mode, settings, sink
+bool execute(Session&, const std::string& statement, StatementResult& out);
+}
+```
+
+Keep the CLI as a thin renderer over the same call (`emit_query_result` at
+`:483-497` becomes the CLI's renderer) so the 18 SQLSEL specs stay the net
+(section 9). Do not write a second SQL implementation (spike doc, step 7). [DOC]
+
+---
+
+## 3. Supported grammar
+
+Source of truth for the shape: `print_statement_usage`, `sqlsel_statement.cpp:3089-3142`
+[V]; detail from the executor as cited. The user manual sections 3-12 agree except
+where flagged.
+
+### 3.1 SELECT
+
+```text
+[SELECT] [DISTINCT] <select-list> FROM <source>
+    [WHERE <predicate>] [GROUP BY <list>] [HAVING <predicate>]
+    [ORDER BY <item> [ASC|DESC] [NULLS FIRST|NULLS LAST] [, ...]]
+    [LIMIT <n>]
+<select> UNION [ALL] | INTERSECT | EXCEPT <select>
+```
+
+| Feature | State | Evidence |
+| --- | --- | --- |
+| `SELECT` keyword optional (the verb is SQLSEL); statement identified by top-level `FROM` | yes | `:3149-3163` [V] |
+| `*`, bare columns, `table.col` | yes | `:3400-3420`, `is_bare_column :128-138` [V] |
+| Expressions with `AS` alias | yes (expression-projection path) | `:3208-3235`, `:2246`, `:2352` [V] |
+| `DISTINCT` | yes | `:3171-3179` [V] |
+| `WHERE` | yes, fail-closed compile | `:3260-3270`, `:3473` [V] |
+| `ORDER BY` multi-key, `ASC/DESC`, `NULLS FIRST/LAST` | yes; single key on the fast path, multi-key routes to expression projection | `:215-246`, `:3224-3235`, `:3272-3314` [V] |
+| Default NULL order | NULL is lowest: ASC first, DESC last (R4) | `nulls_sort_first :184-188` [V] |
+| `LIMIT n` | yes, non-negative integer, cuts the sorted set | `:3316-3327`, `:3494-3496` [V] |
+| `OFFSET`, `TOP` | **no** | no `"OFFSET"`/`"TOP"` token in the file [V absence] |
+| `GROUP BY`, `HAVING` | yes | `:3181-3206`, `execute_aggregate_term :2476` [V] |
+| Aggregates `COUNT(*)`, `COUNT/SUM/AVG/MIN/MAX(x)` | yes; argument may be "one column or expression" | `:1623`, `:1701-1775` (msg at `:1758`) [V] |
+| Expressions over aggregates (`SUM(a)-SUM(b)`) | yes | `:3199-3202` [V] |
+| INNER/LEFT/RIGHT/FULL two-table join, `ON a.f = b.f` | yes | usage `:3096-3103`, `JoinKind :629` [V] |
+| CROSS JOIN | yes | usage `:3104` [V] |
+| Join chains of three or more | INNER/LEFT/CROSS only; RIGHT/FULL in a chain refused | `:724`, usage `:3122-3123` [V] |
+| Self-join, composite ON | yes | manual s12 [DOC] |
+| Subqueries: scalar, `IN`, `NOT IN`, `EXISTS`, `NOT EXISTS` | yes, single-table outer scope only | `:1806-2012`, refusal `:3331-3336` [V] |
+| Set ops `UNION [ALL]`, `INTERSECT`, `EXCEPT` | yes; INTERSECT binds tighter; operands may not carry ORDER BY/LIMIT | `:5064-5120` [V] |
+| Ordering/limit on a set expression | **refused** | `:5074-5080` [V] |
+| Table alias `t a` / `t AS a` | yes | `parse_table_ref :274-300` [V] |
+| Schema/catalog/workspace-qualified names | **no** | manual s12 [DOC]; `parse_table_ref` accepts 1-3 words [V] |
+| Quoted identifiers | **no**: identifiers are `[A-Za-z_][A-Za-z0-9_]*`; `'...'` and `"..."` are both string quoting to the scanner | `is_identifier :252-257`, `find_kw :76-100` [V] |
+| Keywords | case-insensitive, word-bounded, ignored inside quotes and parentheses | `find_kw :76-100` [V] |
+| Comments (`--`, `/* */`) | not handled | no handling found [I] |
+| Without ORDER BY, row order | not a contract | manual s3 [DOC]; parallel path walks recno ranges `:3570-3573` [V] |
+
+**Doc drift to note:** the user manual says `SUM(SALARY+1)` is refused
+(`docs/manuals/user/sqlsel.md:293-294`) but the parser now accepts "one column or
+expression" (`:1758`), consistent with AIF-169 item 4. Treat the manual line as
+stale. [V both; which one the specs exercise: I]
+
+### 3.2 Predicates and expressions
+
+- Expressions compile through the house engine `dottalk::expr`
+  (`compile_bool_predicate`, `compile_where`; `sqlsel_statement.cpp:19-21`,
+  `:4545`). [V]
+- Literals are xBase-flavoured: `.T.`/`.F.` logicals, `'text'` or `"text"`, dates
+  through `CTOD()` (no `{^...}` literal) [I from manual examples and project notes].
+- Three-valued logic: WHERE keeps only TRUE; NULL and outer-join absence evaluate
+  UNKNOWN (`PredicateState :470`, usage `:3124-3126`). [V]
+- `IS [NOT] NULL`, `CASE`, `COALESCE`, `NVL`, `IFNULL` exist (`projected_expression_type
+  :2207-2237`). CASE/COALESCE/NVL/IFNULL are handled before the builtin catalog
+  lookup, so they are not in `function_catalog.cpp` (`include/cli/expr/function_catalog.hpp:36`). [V]
+- Builtin functions, from `src/cli/expr/function_catalog.cpp` [V]:
+  `UPPER LOWER ALLTRIM LTRIM RTRIM PROPER PADL PADR PADC STUFF LEFT RIGHT SUBSTR
+  LEN SOUNDEX AT ATC RAT LIKE STR VAL CONCAT ASC CHR CHRTRAN EMPTY FILE REPLICATE
+  SPACE STRTRAN TRANSFORM DATE UDATE UTIME UNOW UDATETIME TODAY NOW DATETIME TIME
+  SECONDS CTOD DTOC DTOS DAY MONTH YEAR DOW CDOW CMONTH DATEADD DATEDIFF GOMONTH
+  ABS INT ROUND MIN MAX MOD SQRT LOG LOG10 EXP SIN COS TAN ASIN ACOS ATAN CEILING
+  FLOOR BETWEEN RAND DELETED RECNO RECCOUNT ISNULL`.
+  `SQLGetInfo` string/numeric/timedate function bitmasks should be generated from
+  this catalog, not hand-listed. [REC] `FILE()` touches the filesystem and should be
+  reviewed against the ODBC trust contract. [I]
+- Date arithmetic: date-date = days, date+/-N = date; arithmetic on a blank date
+  refuses (AIF-169 Q-D1, spec `SQLSEL_DATE_ARITH`). [DOC, project memory; not re-read]
+
+### 3.3 DML and transaction control
+
+```text
+INSERT INTO <table> (<f>[,...]) VALUES (<v>[,...])[,(...)...]
+UPDATE <table> [[AS] <a>] SET <f>=<expr>[,...] WHERE <predicate>
+DELETE FROM <table> [[AS] <a>] WHERE <predicate>
+BEGIN [TRANSACTION] | COMMIT | ROLLBACK        (BEGIN requires SET MODE SQL)
+```
+
+| Rule | Evidence |
+| --- | --- |
+| INSERT needs an explicit parenthesised field list; target is one unaliased table | `:4764-4777` [V] |
+| Multi-row VALUES | `split_value_groups :4203`, loop `:4828` [V] |
+| No `INSERT ... SELECT` | grammar `:4751-4811` [V absence] |
+| UPDATE and DELETE **require** WHERE | `:4882-4900`, `:5005-5007` [V] |
+| NULL literal or computed NULL stores NULL only in a field declared NULL; else refuses naming the field | `store_null_into :4515-4527`, `:4537-4556` [V] |
+| INSERT omitting a nullable column stores NULL (R2); non-nullable omitted stays blank | `:4847-4857` [V] |
+| Memo-field DML refused | `:4541-4543` [V] |
+| C value wider than the field refused (no silent truncation) | `:4566-4570` [V] |
+| Type validation and field constraints applied | `:4571-4580` [V] |
+| Writing a declared PRIMARY key refused; keys minted at append | manual s11-12 [DOC] |
+| DELETE is logical (`CHANGE_DELETE`), no purge | `:5049` [V] |
+
+**Usage-text drift:** `print_statement_usage` still says "Stored NULL and
+memo-field DML are refused" (`:3140-3141`) and mentions "TBJ2 WAL" (`:3137`),
+while P3b made NULL DML legal (`:4513-4556`) and NULL-carrying logs are TBJ3
+(project notes). The executor is right; the usage text is stale. [V the drift]
+
+---
+
+## 4. Result-set shape and type mapping
+
+### 4.1 Row carrier [V `src/cli/tuple_types.hpp`]
+
+```cpp
+struct TupleColumn { std::string name; int area_slot; std::string field;
+                     char ftype = ' '; int flen = 0; int fdec = 0; bool nullable = false; }; // :42-56
+enum class TupleCellKind : uint8_t { Present, ProducedAbsent, Null };                  // :70-85
+inline constexpr bool is_null_cell(TupleCellKind k) { return k != TupleCellKind::Present; } // :88-90
+struct TupleRow { std::vector<TupleColumn> columns; std::vector<std::string> values;
+                  std::vector<TupleCellKind> cell_kinds;   // empty = all Present
+                  std::vector<TupleFragment> fragments; };  // provenance: area_slot, recno, deleted
+```
+
+- **Every value is a string.** Typed meaning comes from `TupleColumn::ftype/flen/fdec`.
+  The driver converts strings to C types in `SQLGetData`/`SQLBindCol`. [V]
+- **Read `cell_kinds`, never the rendered text.** `render_tuple_cell` turns
+  `Null` into `.NULL.` and `ProducedAbsent` into `<UNMATCHED>` (`:92-108`). Those
+  are display tokens; a driver that went through rendering would return them as data. [V]
+- **Both non-Present kinds are SQL NULL** (`SQL_NULL_DATA`). [V `:87-90`]
+- **Blank is a value, not NULL** (R3). An empty string with kind `Present` is a
+  DBF blank and must not be reported as NULL. The PDLC says the same: "never ...
+  silently convert blanks to NULL" (`X64BASE_ODBC_PDLC_V1.md`, type contract). [V]
+- `TupleColumn::nullable` is true only for a stored-NULL-capable source field.
+  Outer-join sides and computed expressions can yield NULL in a non-nullable
+  column, so report `SQL_NULLABLE_UNKNOWN` (or `SQL_NULLABLE`) for those, and
+  `SQL_NO_NULLS` only for a plain stored column with `nullable == false` and no
+  outer join. [I]
+- `TupleRow::fragments[].recno` carries the source record number of committed
+  rows; it is an identity only until PACK (PDLC: "RECNO64 is not a stable SQL key
+  across compaction"). [V carrier; DOC caveat]
+- SELECT reads committed table truth: `opts.overlay_table_buffer = false`
+  (`sqlsel_statement.cpp:3492`), and the default-suite spec `SQLSEL_BUFFER_VIS`
+  asserts it. [V, V-spec]
+- Deleted rows are skipped unconditionally on the serial single-table scan
+  (`if (area->isDeleted()) keep = false;`, `:3771`). This is not gated on
+  `SET DELETED`. [V for that path; joins and parallel path: I]
+- Cursor neutrality: SELECT saves and restores the current area and record
+  pointers (`ScopedEngineArea`, `:3484-3486`; usage `:3136`). [V]
+
+### 4.2 Column metadata for computed columns [V]
+
+- Expression columns get `ftype` from `projected_expression_type`
+  (`:2192-2244`): `C`, `N`, `D`, `L`; unknown falls back to `C`.
+- Computed `N` columns get `fdec = 6` (`:2613`); aggregates carry the source
+  decimals, AVG differs (`:2853-2856`).
+- **`flen` is never assigned anywhere in `sqlsel_statement.cpp`**, so computed
+  columns report width 0. The driver must choose `SQLDescribeCol` column sizes
+  for them (max observed length over the materialized rows, or a declared
+  default). [V absence of assignment; consequence I]
+
+### 4.3 Storage types per flavour [V `src/xbase/dbf_create.cpp:735-801`]
+
+| Flavour | CREATE accepts |
+| --- | --- |
+| MSDOS / FOX26 | C N F D L M |
+| VFP | C N F D L M I B Y T **V** |
+| X64 | C N F D L M I B Y T |
+
+**The VARCHAR gap:** x64 has no `V`. The comment at `:756-761` records it as an
+open design question (VFP keeps varchar lengths in the hidden `_NullFlags`
+column; whether x64 wants that is undecided). No AIF owns it. `Q` (Varbinary)
+is in neither list. [V] Runtime-registered custom field types can also be
+accepted at CREATE when registered for the flavour
+(`src/cli/cmd_create.cpp:310-340`). [V]
+
+### 4.4 Proposed ODBC mapping [REC, with evidence for the value format]
+
+| DBF | Engine text format (what `values[i]` holds) | Proposed SQL type | Notes |
+| --- | --- | --- | --- |
+| C(n) | right-trimmed bytes (`getFieldAsString` = `rtrim_copy(raw)`, `include/xbase_field_getters.hpp:254-256`) [V] | `SQL_CHAR(n)`/`SQL_WCHAR(n)` | Code page of DBF bytes is not established; the W API needs a declared conversion [I]. Trailing spaces are lost; pad back for `SQL_CHAR` if required. |
+| N(n,d) | ASCII decimal [I] | `SQL_DECIMAL(n,d)` / `SQL_NUMERIC` | Optionally `SQL_BIGINT` when d=0 and n<=18 (spike already proved >32-bit values). |
+| F(n,d) | ASCII decimal [I] | `SQL_DOUBLE` or `SQL_DECIMAL(n,d)` | Pick one and declare it. |
+| D | `YYYYMMDD`, blank = empty [I: classic DBF; the T codec documents the same canonical date form, `field_codec.cpp:280-281`] | `SQL_TYPE_DATE` | Blank date: section 10 decision. |
+| L | `T`/`F`, blank possible [I] | `SQL_BIT` | Blank logical: section 10 decision. |
+| M | resolved memo text (tuple builder resolves x64 memo object ids) [I] | `SQL_LONGVARCHAR`/`SQL_WLONGVARCHAR` | Needs `SQLGetData` chunking. DML refused. |
+| I | int32 decimal text (`field_codec.cpp:204`) [V] | `SQL_INTEGER` | |
+| B | double, fixed 10dp then trimmed (`fmt_double_canonical :106-116`) [V] | `SQL_DOUBLE` | Text round-trip loses bits beyond 10dp; consider reading binary for B. [I] |
+| Y | int64/10^4 as 4dp decimal, trimmed (`fmt_scaled_1e4 :119-131`) [V] | `SQL_DECIMAL(19,4)` | |
+| T | `YYYYMMDDHHMMSS`; all-zero = blank (`dt_decode :282-296`) [V] | `SQL_TYPE_TIMESTAMP` | **Milliseconds are stored but dropped by the decoder** (`:289`). [V] |
+| V (VFP tables only) | text | `SQL_VARCHAR(n)` | Not creatable on x64. |
+| custom registered | codec text | `SQL_VARCHAR` fallback | Needs a declared mapping per registered type. [I] |
+| expression `L` (comparisons, `ISNULL`, `EMPTY`) | [I] | `SQL_BIT` | |
+
+---
+
+## 5. INSERT, buffering, commit
+
+### 5.1 Autocommit vs explicit transaction [V]
+
+- **Autocommit is the default.** A DML statement outside a transaction opens an
+  implicit scope, enlists the table, stages, and commits at the end of the
+  statement (`prepare_dml_table :4738-4749`, `finish_dml_statement :4720-4736`).
+  This maps to `SQL_AUTOCOMMIT_ON`.
+- **Explicit `BEGIN` requires `sql_mode()`** (`:5134-5138`), a process-global
+  mode (`mode.hpp:23-25`). `SET MODE` away from SQL is refused while a SQL
+  transaction is active (`src/cli/cmd_set.cpp:730`). Native `COMMIT`/`ROLLBACK`
+  refuse during a SQL transaction (`cmd_commit.cpp:1325`, `:1476`;
+  `cmd_rollback.cpp:178`). For `SQL_AUTOCOMMIT_OFF` the driver should call the
+  scope functions through the new seam rather than toggling a global mode. [REC]
+- Tables **enlist lazily**, per statement; each enlistment takes a
+  **non-blocking table lock** (`try_lock_table`), turns on the table buffer in
+  `RamJournal` persistence and opens the write-ahead journal
+  (`enlist_sql_transaction :4326-4395`).
+- A table that already has buffered changes from outside the SQL transaction
+  refuses enlistment (`:4354-4357`).
+- **Multi-table transactions commit as one decision** through
+  `cli::commit::commit_group` (`:4404-4425`). One-table transactions take the
+  same path. A crash before the decision row leaves none applied (usage `:3137-3141`).
+- Capacity: a transaction refuses beyond `TableBuffer::kMaxChanges` per table
+  (`:4615-4617`; constant `include/cli/table_state.hpp:65`, set from the build
+  vector). The driver should surface it as a distinct diagnostic. [V]
+
+### 5.2 Commit verdict [V]
+
+`commit_sql_transaction` reads `GroupCommitResult::committed`
+(`:4424-4451`; struct `include/cli/table_buffer.hpp:110-119`):
+
+| Outcome | Meaning | Proposed ODBC [REC] |
+| --- | --- | --- |
+| `committed == false` | no decision row; **transaction stays open**; the message tells the user to retry or end with SQL COMMIT/ROLLBACK (`:4438-4450`) | `SQL_ERROR`; the connection is still in the transaction |
+| `committed == true`, `error` empty | done; state released (`:4483`) | `SQL_SUCCESS` |
+| `committed == true`, `error` non-empty | decided, but a member's apply did not finish; the next `USE` replays it (`:4453-4461`) | `SQL_SUCCESS_WITH_INFO`; do **not** report failure (the transaction happened) |
+
+Autocommit uses the same function; on failure it prints `<VERB> commit failed`
+(`:4729-4731`) and `finish_dml_statement` does not release the scope. Reading
+the lines together: `commit_sql_transaction` returns false without calling
+`release_sql_transaction` (`:4438-4450`), so `state.active` stays true with
+`explicit_scope == false`; the next DML then sees an active transaction in
+`prepare_dml_table` (`:4742`) and **stages instead of autocommitting**. That is
+the same trap the comment at `:4441-4443` describes for a native COMMIT. [I:
+not run; write a failing-commit test before the driver relies on autocommit
+recovery, and route the result to the SQLsel lane, not this one]
+
+### 5.3 The two known findings, current state [V]
+
+1. **"COMMIT success inferred from an empty buffer"**
+   (knowledge file `FINDING_SQLSEL_INFERS_COMMIT_SUCCESS_FROM_AN_EMPTY_BUFFER.md`):
+   **fixed.** The proxy is gone; the code reads the verdict (`:4427-4437`, AIF-159).
+2. **"A buffered SQL INSERT eats any record appended before its COMMIT"**
+   (`FINDING_A_BUFFERED_SQL_INSERT_EATS_ANY_RECORD_APPENDED_BEFORE_ITS_COMMIT.md`):
+   **fixed by owner ruling 2026-09-19 (OI-043 option A).** A staged insert's recno
+   is a buffer key from `next_insert_key` (`include/cli/table_state.hpp:340-356`,
+   `src/cli/table_state.cpp:1284-1296`), and COMMIT always appends and mints the
+   record number then (`src/cli/cmd_commit.cpp:363-418`).
+
+**Driver consequence:** inside a manual-commit transaction there is no final row
+identity for an inserted row. Do not return the staged key as a bookmark, rowid
+or "last insert id"; identities exist only after COMMIT. Gaps are possible. [V premise; I consequence]
+
+### 5.4 Read-your-own-writes is asymmetric [V lines; I consequence]
+
+- DML sources fold the transaction's own staged changes into what they read
+  (`materialize_dml_source :4660-4718`), so an UPDATE after an INSERT in the
+  same transaction sees the new row.
+- SELECT does not: it reads committed truth (`:3492`). A SELECT issued inside an
+  open SQL transaction will not show that transaction's own staged inserts,
+  updates or deletes. Standard SQL clients expect to see their own writes. This
+  needs a ruling before ODBC-03 (section 10).
+
+---
+
+## 6. Error reporting
+
+| Fact | Evidence |
+| --- | --- |
+| All refusals/errors are `std::cout` lines beginning `SQLSEL: ` | throughout; e.g. `:3254`, `:3370-3373`, `:4815` [V] |
+| Return value `true` = handled (success or refusal); `false` = not statement-shaped | `:5064-5186`, `:3157-3163` [V] |
+| A malformed SELECT also prints the full usage block | `:3160-3161`, `:3167-3168` [V] |
+| No `try/catch` in the public entry points; exceptions propagate to the caller | `:5064-5186` [V absence] |
+| Commit failure strings are composed text (cause + "the transaction is still open ...") | `:4444-4449` [V] |
+| Some regression arms grade exact message text, so wording changes break specs | comments `:213-214`, `:4467-4477` [V] |
+
+Proposed SQLSTATE mapping [REC]. Producing these needs error *categories* from
+the seam, not message parsing (the PDLC requires "no stdout parsing"):
+
+| Category (from source) | SQLSTATE |
+| --- | --- |
+| parse / grammar refusal | `42000` |
+| table not open / unknown table | `42S02` |
+| unknown column | `42S22` |
+| ambiguous column | `42000` (or `42S22`) |
+| NULL into NOT NULL field (`store_null_into`) | `23000` |
+| value too wide (`:4566`) | `22001` |
+| type validation / constraint failure (`:4571-4580`) | `22018` / `23000` |
+| table lock refused (`:4363-4365`) | section 10 decision (`40001` or `HYT00`) |
+| buffer capacity (`:4615`) | `HY000` with a specific message, or `54000` |
+| commit not decided | `40000`-class, transaction still open (not `40003`) |
+| committed with apply warning | `01000` with `SQL_SUCCESS_WITH_INFO` |
+| feature refused by design (RIGHT/FULL in chain, memo DML, joined-scope subquery, UPDATE/DELETE without WHERE) | `0A000` |
+
+Informational lines (DISTINCT reduction, LIMIT more rows, access path) map to
+`SQL_SUCCESS_WITH_INFO` records or a trace, never to errors. [REC]
+
+---
+
+## 7. Process-global state (the isolation blockers)
+
+Each premise is verified; the multi-connection consequence is inferred.
+
+| State | Where | Why it matters |
+| --- | --- | --- |
+| Shell engine | `extern "C" shell_engine()` `:69`; used by `resolve_sqlsel_area :265-272` | Table names resolve through one global engine's current area/workspace |
+| Workspace scoping | `engine->area(current).wsHandle()` `:270`; `cli::find_open_area_in_workspace_ci` `src/cli/workarea_util.cpp:171` | A per-connection workspace is a plausible isolation unit [I] |
+| SQL transaction | `static SqlTransactionState state;` `:4154-4157` | One transaction per process |
+| Session language mode | `include/sqlsel/mode.hpp:23-25` | `BEGIN` depends on it |
+| Table buffer state | `state_store()[area0]` `src/cli/table_state.cpp:1272-1275`, keyed by work-area slot | Buffers belong to slots, not connections |
+| Lock owner | `const Owner& current_owner();` "singleton per process", `include/xbase_locks.hpp:47-48` | Enlistment treats a lock held by the same owner as **borrowed** (`:4359-4366`): two connections in one process would not refuse each other [I]. Matches the PDLC warning "a process ID is not a connection ID". |
+| Parallel workers | `cli::Settings::parallelWorkers()` `:3576` | Process setting; workers open private DbAreas and print nothing (`:3550-3568`) |
+| Output | `std::cout` throughout | Diagnostics must move to a sink |
+
+Already recorded by Codex (`X64BASE_ODBC_SESSION_SPIKE_V1.md`, "Reproducible
+evidence"); those line citations still hold at this baseline (`:69`, `:266`,
+`:480-496`, `:4126-4157`). [V]
+
+---
+
+## 8. Not in SQLsel (the driver must supply or refuse)
+
+| Need | State | Mark |
+| --- | --- | --- |
+| Parameter markers `?` / `SQLBindParameter` | absent; PDLC forbids literal concatenation | [V absence] |
+| Prepared statements (`SQLPrepare` reuse) | none; every call re-parses text | [I] |
+| Catalog functions (`SQLTables`, `SQLColumns`, `SQLStatistics`, `SQLPrimaryKeys`) | not in SQLsel; derive from the engine's open areas/`DbArea::fields()` and the data dictionary | [I] |
+| Opening tables | SQLsel never opens a table; the caller must `USE` it into the workspace first | `:3370-3373` [V] |
+| `OFFSET`, `TOP`, `INSERT ... SELECT`, DDL | absent | [V absence] |
+| Streaming / server-side cursor | results are fully materialized (pass 1 collects matches, pass 2 projects) | `:3494-3499` [V] |
+| ODBC escape sequences `{d ...}`, `{fn ...}`, `{oj ...}` | absent; translate in the driver or refuse | [I] |
+| Unicode | strings are bytes; no encoding layer in SQLsel | [I] |
+
+---
+
+## 9. Regression net to keep green
+
+Registered SQLSEL specs (`src/cli/cmd_regression.cpp`) [V]: `SQLSEL_ADVANCED_JOIN
+SQLSEL_AGGREGATES SQLSEL_BUFFER_VIS SQLSEL_CASCADE SQLSEL_DATE_ARITH SQLSEL_DML
+SQLSEL_DML_NULL SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_JOIN_FAMILY
+SQLSEL_LEFT_JOIN SQLSEL_NULL_CASE SQLSEL_PARALLEL SQLSEL_SELECT_V1 SQLSEL_SET_OPS
+SQLSEL_STORED_NULL SQLSEL_SUBQUERIES SQLSEL_WORKSPACE`. Scripts are in
+`dottalkpp/data/scripts/sqlsel_*_regression.dts`. Several compare row sets against
+SQLite in-run (`validate_sqlsel_oracle_rows` in `cmd_regression.cpp`) [DOC]; those
+pairs are a ready oracle for an ODBC-vs-native comparison test. [REC]
+
+When the seam changes, the CLI transcript must stay byte-compatible where specs
+grade exact text (section 6).
+
+---
+
+## 10. Decisions for Derald before ODBC-02/03
+
+These change what the driver promises, so they are the owner's call. Each has a
+recommendation.
+
+1. **Blank date / blank logical over ODBC.** ODBC has no "blank" value. Options:
+   (a) return NULL with an info diagnostic (breaks R3 for clients),
+   (b) return an error on fetch,
+   (c) return a sentinel. *Recommend (b) by default with a connection attribute to opt into (a).*
+2. **Lock refusal SQLSTATE.** Locks never wait (`:4130-4150`). *Recommend `40001`
+   (serialization failure, retryable).*
+3. **SELECT inside a transaction does not see staged rows** (5.4). *Recommend
+   overlaying the connection's own staged changes for SELECT when a SQL
+   transaction is active, reusing `materialize_dml_source`'s fold, and keeping
+   committed-truth reads outside a transaction.*
+4. **UPDATE/DELETE without WHERE are refused.** Some clients (Access, Excel)
+   issue them. *Recommend keeping the refusal and reporting `0A000`.*
+5. **x64 VARCHAR.** Report x64 C columns as `SQL_CHAR` until the V question is
+   settled; do not advertise `SQL_VARCHAR` storage for x64. *Recommend no change now.*
+
+---
+
+## 11. Re-anchor commands
+
+```powershell
+Push-Location D:/code/ccode
+try {
+  rg -n 'struct QueryResult|bool execute_select_term|void emit_query_result' src/cli/sqlsel_statement.cpp
+  rg -n 'bool try_execute_statement|bool try_execute_select|sql_transaction_state\(\) \{' src/cli/sqlsel_statement.cpp
+  rg -n 'overlay_table_buffer|isDeleted\(\)|result\.committed|next_insert_key' src/cli/sqlsel_statement.cpp
+  rg -n 'enum class TupleCellKind|struct TupleColumn|render_tuple_cell' src/cli/tuple_types.hpp
+  rg -n 'bool supports_type_now' -A 66 src/xbase/dbf_create.cpp
+  rg -n 'dt_decode|fmt_scaled_1e4|fmt_double_canonical' src/xbase/field_codec.cpp
+  rg -n 'current_owner' include/xbase_locks.hpp
+  rg -n 'OFFSET|"TOP"|\?' src/cli/sqlsel_statement.cpp   # expect no parameter/OFFSET/TOP handling
+} finally { Pop-Location }
+```
+
+## Good Neighbor / ownership
+
+WHAT_CHANGED: one new documentation file, this one. No source, registry, spec,
+build or website file was changed.
+WHOSE_AREA: AIF-177 (steward member.ai.codex); reads SQLsel (AIF-074) and engine
+sources only.
+AUTHORIZATION: Derald, project thread request 2026-12-01 "provide the sqlsel
+specifics for codex to use with the odbc driver".
+VERIFY: re-run section 11 and compare the cited lines.
+UNDO: delete this file. Nothing else to revert.
+RESIDUE: none.
