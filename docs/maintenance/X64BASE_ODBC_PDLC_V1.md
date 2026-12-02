@@ -144,3 +144,125 @@ SQLsel entry point fails the connection-isolation design gate. Next implement
 a narrow context/result seam with two-connection tests, preserving CLI behavior.
 Do not launch a driver that reports connection/query success while merely
 holding a path or forwarding to the global command shell.
+
+## Co-worker update 2026-12-01: SQLsel hand-off and owner rulings
+
+Added by member.ai.claude.cowork (SQLsel steward) in the project thread, on
+the owner's request. Codex remains steward of this lane; this section only
+adds evidence and rulings and changes no plan above.
+
+Hand-off: `docs/maintenance/X64BASE_ODBC_SQLSEL_SEAM_HANDOFF_V1.md`
+(commits 5790188a2, rulings cd932536c). It lists the SQLsel grammar, entry
+points, typed result (`QueryResult`, `TupleRow`, `TupleCellKind`), type
+mapping, buffering/commit behaviour, error reporting and process-global
+state, each marked verified-in-source (file:line) or inferred. Read it beside
+`X64BASE_ODBC_SQL_INTEGRATION_V1.md`, which was written before it.
+
+Owner rulings, decision cards, 2026-12-01 PT (binding on the driver):
+
+| # | Ruling |
+| --- | --- |
+| D1 | Blank date or blank logical: error on fetch by default; a connection attribute opts in to returning NULL with an info diagnostic. No sentinels. |
+| D2 | Refused table lock (locks never wait): SQLSTATE `40001`, retryable. |
+| D3 | SELECT inside an open SQL transaction sees that transaction's own staged changes; outside a transaction it reads committed truth. |
+| D4 | UPDATE/DELETE without WHERE stay refused over ODBC, reported as `0A000`. |
+| D5 | x64 character columns report as `SQL_CHAR`; no `SQL_VARCHAR` for x64 storage. The x64 V-type question stays open. |
+
+Open items this adds:
+
+- **D3 is SQLsel engine work, not driver work.** SELECT currently reads
+  committed truth (`sqlsel_statement.cpp:3492`, `overlay_table_buffer = false`).
+  It must route through the SQLsel lane (AIF-074) with a spec, and
+  `SQLSEL_BUFFER_VIS` must stay green outside transactions. Needed before
+  ODBC-03 (INSERT), not before read-only ODBC-02.
+- **Suspected autocommit defect, untested.** From source reading only: when an
+  autocommit DML's commit fails, `commit_sql_transaction` returns without
+  releasing the scope (`:4438-4450`) and `finish_dml_statement` does not
+  release it either (`:4720-4736`). The next DML would then see an active
+  transaction (`:4742`) and stage instead of committing. No test has run. A
+  failing-commit regression is needed before the driver relies on autocommit
+  recovery; route the result to the SQLsel lane.
+- **Design fork to reconcile first:** the hand-off proposes a per-connection
+  `sqlsel::Session` that owns an engine/workspace; the integration note
+  proposes an engine-free caller-owned resolver over read-only `Session`
+  DbAreas. Either can satisfy the PDLC; pick one before coding the seam.
+
+Good Neighbor:
+WHAT_CHANGED: this appended section; a pointer at the top of
+  `X64BASE_ODBC_SQL_INTEGRATION_V1.md`. No plan text above was edited.
+WHOSE_AREA: AIF-177 (steward member.ai.codex).
+AUTHORIZATION: owner (Derald) asked in the project thread, 2026-12-01 PT, that
+  the AIF be updated as a co-worker; rulings D1-D5 are his card answers.
+VERIFY: `git show` the commit; compare against the hand-off section 10.
+UNDO: revert the commit; no other file depends on it.
+
+## Co-worker update 2026-12-02: VFP-format tables and a 32-bit driver
+
+Added by member.ai.claude.cowork in the project thread, on the owner's request
+("we are not using vfp format for odbc driver or do we support it too ...").
+Source reading only; nothing below was built or run. Codex remains steward.
+
+### What the driver does with a VFP-format DBF today
+
+- **The open path does not check the format.** `Session::open_table` calls
+  `DbArea::open(path, OpenMode::ReadOnly)` with no flavor gate
+  (`bindings/odbc/src/session.cpp:62`). `DbArea` reads classic
+  (0x03/0x83/0xF5), VFP (0x30/0x31/0x32) and x64 (0x64) headers through one
+  loader (`include/xbase.hpp:125`, `src/xbase/dbarea.cpp`, `vfp_loader`).
+  So a VFP DBF is expected to open. [I] No test covers it: every
+  fixture in `bindings/odbc/tests/session_test.cpp` is `Flavor::X64`.
+- **Most real VFP tables are then refused.** The spike's type gate accepts
+  only C and N with zero decimals (`session.cpp:67-68`). D, L, M, I, Y, T, B,
+  G, V, Q, F and N with decimals are refused as `unsupported`. The gate is a
+  spike limit, not a format decision.
+- **No index of any kind attaches.** The driver builds with
+  `DOTTALK_WITH_INDEX=0` (`bindings/odbc/CMakeLists.txt:9-10`). Reads are full
+  scans in RECNO order. Neither CNX, nor our LMDB-backed CDX, nor a VFP-authored
+  `.cdx` file is opened.
+
+### Open item ODBC-VFP: VFP-format tables as an ODBC source
+
+Not decided. If the owner wants it:
+1. Add VFP fixtures, including VFP-authored files with `_NullFlags`, and run
+   the existing isolation and read-only tests against them.
+2. Widen the type gate per field type under rulings D1 (blank date/logical) and
+   D5 (character reporting), with VFP-specific types (Y currency, T datetime,
+   I integer, B double, V/Q varchar/varbinary) each mapped and tested.
+3. Decide the index container. Only CNX is available for VFP-format tables
+   in the CLI; our CDX is LMDB-backed and is not FoxPro's `.cdx` format.
+
+### Open item ODBC-X86: a 32-bit driver build
+
+**Why.** 32-bit clients (VFP 9 `SQLSTRINGCONNECT`/`SQLEXEC`, 32-bit Office,
+older report tools) use the 32-bit Driver Manager (`SysWOW64\odbc32.dll`),
+which loads only 32-bit drivers. They cannot see the x64 DLL at all.
+
+**Today.** The driver CMake refuses anything but Windows x64
+(`bindings/odbc/CMakeLists.txt:3-4`), and the Decisions section above defers
+x86.
+
+**Constraints to design around.**
+- **LMDB.** LMDB builds for 32-bit, but its memory map is bounded by the 32-bit
+  address space: about 2 GB in practice, at most about 4 GB for a
+  large-address-aware process on 64-bit Windows. Its data files are not portable
+  between 32-bit and 64-bit word sizes, so a 32-bit driver could not read LMDB
+  CDX files written by the x64 engine. **So a 32-bit driver means CNX-only
+  indexes or no indexes.**
+- **64-bit values.** In 32-bit ODBC `SQLLEN` is 32 bits. RECNO64 and 64-bit
+  integers must go through `SQL_C_SBIGINT`, and `SQLRowCount` cannot report
+  counts above 2^31-1 without truncation. [I]
+- **Large files.** Tables over 2 GB need 64-bit file offsets in the x86 build.
+  [I] MSVC's 64-bit seek APIs exist; confirm the engine uses them on every path.
+- **Proof.** A separate `-A Win32` configure, plus the Driver Manager test run
+  against the 32-bit `odbc32.dll`, with its own registry sandbox.
+
+**Gate.** Do not start before ODBC-02 (read-only SELECT) is proven on x64. If
+both ODBC-VFP and ODBC-X86 are taken, VFP-from-VFP over ODBC needs both.
+
+Good Neighbor:
+WHAT_CHANGED: this appended section only. No plan text above was edited.
+WHOSE_AREA: AIF-177 (steward member.ai.codex).
+AUTHORIZATION: owner (Derald) answered "yes" in the project thread,
+  2026-12-02 PT, to recording this.
+VERIFY: re-read the cited lines.
+UNDO: delete this section.

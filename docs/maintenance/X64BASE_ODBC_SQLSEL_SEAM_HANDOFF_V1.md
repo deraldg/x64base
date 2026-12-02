@@ -79,14 +79,19 @@ the `rg` commands in section 11 before you cite one.
 | CREATE type gate per flavour | `src/xbase/dbf_create.cpp:735-801` | [V] |
 | Group commit result | `include/cli/table_buffer.hpp:105-124` | [V] |
 | Commit apply (insert identity) | `src/cli/cmd_commit.cpp:363-418` | [V] |
+| Library target | `src/sqlsel/CMakeLists.txt` (`add_library(sqlsel STATIC ...)`) | [V] |
 | Owning lane / charter | AIF-074, `docs/maintenance/SQLSEL_PDLC_LANE_V1.md` | [DOC] |
 
-SQLsel is not a separate library target: the file sits in `src/cli` and includes
-CLI headers (`cli/settings.hpp`, `cli/table_buffer.hpp`, `workarea_util.hpp`,
-`xindex/...`), `sqlsel_statement.cpp:26-67`. [V] Linking it into the ODBC DLL
-therefore pulls in a large part of the CLI. The spike README already notes the
-binding builds native libraries without the full CLI. [DOC] Deciding the link
-boundary is part of this slice. [I]
+**Correction (2026-12-01, after Codex's integration note):** an earlier version
+of this paragraph said SQLsel is not a separate library target. That was wrong.
+`src/sqlsel/CMakeLists.txt` builds a `sqlsel` STATIC library from `mode.cpp` and
+`../cli/sqlsel_statement.cpp`, linking `xbase`, `xexpr`, `xindex` and `memo`. [V]
+What stays true: the source sits in `src/cli` and includes CLI headers
+(`cli/settings.hpp`, `cli/table_buffer.hpp`, `workarea_util.hpp`,
+`sqlsel_statement.cpp:26-67`) [V], and resolves `shell_engine()` by symbol
+(`:69`) [V]. So the library exists, but it still depends on CLI state the ODBC
+DLL does not have. Codex's `X64BASE_ODBC_SQL_INTEGRATION_V1.md` makes the same
+point ("Its CLI dependencies must be separated"). [DOC]
 
 ---
 
@@ -539,6 +544,23 @@ took the recommended option. These are binding on the driver design.
 | D5 | x64 VARCHAR gap | **Report x64 C columns as `SQL_CHAR`.** Do not advertise `SQL_VARCHAR` storage for x64. The x64 V design question stays open and the driver does not depend on it. |
 
 Where the SQLSTATE table in section 6 says "section 10 decision", read D2.
+
+**D6 (decision card, 2026-12-02 PT): shared lock files for JOIN reads.** JOIN
+currently takes the exclusive table lock (`JoinReadTransaction`,
+`sqlsel_statement.cpp` near `:395` and `:645`), and `try_lock_table` refuses
+every read-only area (`src/xbase/xbase_locks.cpp:489`), so every ODBC JOIN
+fails. Ruling: add a shared reader lock file kind (for example
+`TABLE.dbf.lock.r<owner>`, exclusive-create per owner). Readers coexist;
+writers are refused while a foreign reader lock exists, checked at the existing
+choke points (`try_lock_table`, `table_lock_allows_owner`); readers are
+refused while a foreign table or record lock exists, reported as `40001` per
+D2. A read-only connection MAY create lock sidecar files; it still never writes
+table bytes. If the data folder cannot hold the reader file, report a
+non-retryable error, not `40001`. JOIN moves from the exclusive to the shared
+lock in both CLI and ODBC. Single-table SELECT stays unlocked for now. Keep pid
+stale-lock reclamation and make `LOCK WHO` show readers. Options considered and
+rejected: OS byte-range locks, an optimistic commit counter, keeping JOIN
+refused; MVCC snapshots parked as too costly for in-place DBF storage.
 
 ---
 
