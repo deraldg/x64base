@@ -59,7 +59,7 @@ the `rg` commands in section 11 before you cite one.
 7. **Possible new defect (inferred, unrun):** a failed autocommit appears to
    leave the implicit scope open, so later "autocommit" DML would stage silently
    (section 5.2).
-8. **Decisions only Derald can make** are collected in section 10 (blank dates and
+8. **Owner rulings D1-D5** are recorded in section 10 (blank dates and
    logicals over ODBC, lock-refusal SQLSTATE, SELECT not seeing its own
    transaction's staged rows, DELETE/UPDATE without WHERE).
 
@@ -462,7 +462,7 @@ the seam, not message parsing (the PDLC requires "no stdout parsing"):
 | NULL into NOT NULL field (`store_null_into`) | `23000` |
 | value too wide (`:4566`) | `22001` |
 | type validation / constraint failure (`:4571-4580`) | `22018` / `23000` |
-| table lock refused (`:4363-4365`) | section 10 decision (`40001` or `HYT00`) |
+| table lock refused (`:4363-4365`) | `40001` (owner ruling D2) |
 | buffer capacity (`:4615`) | `HY000` with a specific message, or `54000` |
 | commit not decided | `40000`-class, transaction still open (not `40003`) |
 | committed with apply warning | `01000` with `SQL_SUCCESS_WITH_INFO` |
@@ -525,25 +525,20 @@ grade exact text (section 6).
 
 ---
 
-## 10. Decisions for Derald before ODBC-02/03
+## 10. Owner rulings (Derald, decision cards, 2026-12-01 PT)
 
-These change what the driver promises, so they are the owner's call. Each has a
-recommendation.
+All five were decided by the owner on decision cards in the project thread. Each
+took the recommended option. These are binding on the driver design.
 
-1. **Blank date / blank logical over ODBC.** ODBC has no "blank" value. Options:
-   (a) return NULL with an info diagnostic (breaks R3 for clients),
-   (b) return an error on fetch,
-   (c) return a sentinel. *Recommend (b) by default with a connection attribute to opt into (a).*
-2. **Lock refusal SQLSTATE.** Locks never wait (`:4130-4150`). *Recommend `40001`
-   (serialization failure, retryable).*
-3. **SELECT inside a transaction does not see staged rows** (5.4). *Recommend
-   overlaying the connection's own staged changes for SELECT when a SQL
-   transaction is active, reusing `materialize_dml_source`'s fold, and keeping
-   committed-truth reads outside a transaction.*
-4. **UPDATE/DELETE without WHERE are refused.** Some clients (Access, Excel)
-   issue them. *Recommend keeping the refusal and reporting `0A000`.*
-5. **x64 VARCHAR.** Report x64 C columns as `SQL_CHAR` until the V question is
-   settled; do not advertise `SQL_VARCHAR` storage for x64. *Recommend no change now.*
+| # | Question | Ruling |
+| --- | --- | --- |
+| D1 | Blank date / blank logical over ODBC (ODBC has no "blank"; R3 says blank is not NULL) | **Error on fetch by default.** A connection attribute lets a client opt in to receiving the blank as NULL with an info diagnostic. No sentinel values. |
+| D2 | SQLSTATE for a refused table lock (locks never wait, `:4130-4150`) | **`40001`** serialization failure, retryable. |
+| D3 | SELECT inside an open SQL transaction does not see that transaction's staged rows (5.4) | **Yes, it must see them.** Inside an open SQL transaction SELECT overlays the connection's own staged changes (reuse the fold in `materialize_dml_source`). Outside a transaction SELECT keeps reading committed truth. This is a SQLsel engine change; route it through the AIF-074 lane and keep `SQLSEL_BUFFER_VIS` green for the non-transaction case. |
+| D4 | UPDATE/DELETE without WHERE (some clients issue them) | **Keep refusing**, reported as `0A000`. Same rule as the CLI. |
+| D5 | x64 VARCHAR gap | **Report x64 C columns as `SQL_CHAR`.** Do not advertise `SQL_VARCHAR` storage for x64. The x64 V design question stays open and the driver does not depend on it. |
+
+Where the SQLSTATE table in section 6 says "section 10 decision", read D2.
 
 ---
 
