@@ -1,0 +1,18 @@
+-- Selecting Windows SDK version 10.0.26100.0 to target Windows 10.0.26300.
+-- The CXX compiler identification is MSVC 19.44.35230.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Configuring done (8.7s)
+-- Generating done (0.1s)
+-- Build files have been written to: D:/code/ccode/build-odbc-spike/header-consumer/build
+MSBuild version 17.14.60+43b635718 for .NET Framework
+
+  1>Checking Build System
+  Building Custom Rule D:/code/ccode/build-odbc-spike/header-consumer/CMakeLists.txt
+  The vcpkg manifest was disabled, but we found a manifest file in D:\code\ccode\. You may want to enable vcpkg manifests in your properties page or pass /p:VcpkgEnableManifest=true to the msbuild invocation.
+  main.cpp
+  header_consumer.vcxproj -> D:\code\ccode\build-odbc-spike\header-consumer\build\Release\header_consumer.exe
+  Building Custom Rule D:/code/ccode/build-odbc-spike/header-consumer/CMakeLists.txt

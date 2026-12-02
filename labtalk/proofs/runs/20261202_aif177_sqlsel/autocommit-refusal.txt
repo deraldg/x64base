@@ -1,0 +1,239 @@
+datarun: staging D:\code\ccode\build\src\Release\dottalkpp.exe
+         chosen by timestamp from 5 candidate(s); built 2.9 min ago.
+         other candidate(s), newest first:
+           D:\code\ccode\build\uidef-native\src\Release\dottalkpp.exe  (9/18/2026 11:05:01 AM)
+           D:\code\ccode\build\core-vcpkg\src\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\core-vcpkg\stage-proof\bin\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\src\Debug\dottalkpp.exe  (7/27/2026 2:04:15 PM)
+[32mINIT: Paths
+  BIN        : D:\code\ccode\dottalkpp\bin
+  DATA       : D:\code\ccode\dottalkpp\data
+  DBF        : D:\code\ccode\dottalkpp\data\dbf
+  INDEXES    : D:\code\ccode\dottalkpp\data\indexes
+  LMDB       : D:\code\ccode\dottalkpp\data\lmdb
+  WORKSPACES : D:\code\ccode\dottalkpp\data\workspaces
+  SCHEMAS    : D:\code\ccode\dottalkpp\data\schemas
+  PROJECTS   : D:\code\ccode\dottalkpp\data\projects
+  SCRIPTS    : D:\code\ccode\dottalkpp\data\scripts
+  TESTS      : D:\code\ccode\dottalkpp\data\tests
+  HELP       : D:\code\ccode\dottalkpp\data\help
+  LOGS       : D:\code\ccode\dottalkpp\data\logs
+  SYS        : D:\code\ccode\dottalkpp\data\sys
+  TMP        : D:\code\ccode\dottalkpp\data\tmp
+INIT: processing system .ini D:\code\ccode\dottalkpp\bin\dottalkpp.ini
+INIT: processing user .ini D:\code\ccode\dottalkpp\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+dottalk++ beta 1.b, cd932536  (Dec 02 2026 02:26:25)
+DotTalk++ build Dec 02 2026 02:26:25
+SQLite available: 1, version: 3.50.4
+[0m         [33m*[0m
+[0m         [32m^[0m
+[0m        [32m^[31mo[32m^[0m
+[0m       [32m^^[36m#[32m^^[0m
+[0m      [32m^^^[33m*[32m^^^[0m
+[0m     [32m^^[33m+[32m^^^^^^[0m
+[0m    [32m^^^^^[31mo[32m^^^^^[0m
+[0m   [32m^^^[36m#[32m^^^^^[33m+[32m^^^[0m
+[0m  [32m^^[31mo[32m^^^^[33m*[32m^^^^^^^[0m
+[0m [32m^^^^^[33m+[32m^^^^^^[31mo[32m^^^^[0m
+[32m^^^^[36m#[32m^^^^[31mo[32m^^^^[33m+[32m^^^^[0m
+[0m         [37m|||[0m
+[0m         [37m|||[0m
+EDU_BIBLETALK: opened BibleTalk seed biblebase\bible_kjv_x64.sqlite
+BibleTalk Quote
+  Lamentations 3:11
+  He hath turned aside my ways, and pulled me in pieces: he hath made me desolate.
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. 
+REGRESSION: AIF-087 BEFORE-TRIGGER VETO ARM -- PASS 1, CONTROL
+  Registers NO trigger.
+  READ RULE: the veto pass may not be credited unless this is
+  green. A red control makes a refusal UNMEASURABLE, not proven.
+  Script  : trigger_veto_arm_setup.dts
+  Resolved: D:\code\ccode\dottalkpp\data\scripts\trigger_veto_arm_setup.dts
+DOTSCRIPT: running D:\code\ccode\dottalkpp\data\scripts\trigger_veto_arm_setup.dts
+Echo is OFF
+STOP_ON_ERROR: threshold set to OFF
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\DBF\SANDBOX
+SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\INDEXES\SANDBOX
+SETPATH: LMDB = D:\code\ccode\dottalkpp\data\LMDB\SANDBOX
+TRGVETO-SETUP-BEGIN
+ERASE: Table not found: TRGVETO.dbf
+Created D:\code\ccode\dottalkpp\data\DBF\SANDBOX\TRGVETO.dbf [X64]
+Opened D:\code\ccode\dottalkpp\data\dbf\sandbox\TRGVETO.dbf with 0 records.
+REL: cleared all
+Closed.
+TRGVETO-SETUP-END
+  Script  : trigger_veto_arm_work.dts
+  Resolved: D:\code\ccode\dottalkpp\data\scripts\trigger_veto_arm_work.dts
+DOTSCRIPT: running D:\code\ccode\dottalkpp\data\scripts\trigger_veto_arm_work.dts
+Echo is OFF
+STOP_ON_ERROR: threshold set to OFF
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\DBF\SANDBOX
+SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\INDEXES\SANDBOX
+SETPATH: LMDB = D:\code\ccode\dottalkpp\data\LMDB\SANDBOX
+TRGVETO-WORK-BEGIN
+Selected area 1.
+Current area: 1
+Opened TRGVETO (v64) : Record count 2
+Valid Index/Indices   : CDX, CNX
+TRG_W0_fixture_row1_is_alpha:.T.
+SQLSEL: UPDATE affected 1 row(s); committed through table buffer + WAL.
+TRG_W1_row1_took_the_write:.T.
+TRG_W2_journal_survived:.F.
+TRG_W3_native_commit_did_not_write:.F.
+ROLLBACK: discarded 0 change(s).
+TRG_W4_native_rollback_left_the_row:.F.
+AIF177-AUTOCOMMIT-NEXT-BEGIN
+SQLSEL: UPDATE affected 1 row(s); committed through table buffer + WAL.
+AIF177_SECOND_COMMITTED:.T.
+AIF177-AUTOCOMMIT-NEXT-END
+TRGVETO-WORK-END
+  Script  : trigger_veto_arm_teardown.dts
+  Resolved: D:\code\ccode\dottalkpp\data\scripts\trigger_veto_arm_teardown.dts
+DOTSCRIPT: running D:\code\ccode\dottalkpp\data\scripts\trigger_veto_arm_teardown.dts
+Echo is OFF
+STOP_ON_ERROR: threshold set to OFF
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\DBF\SANDBOX
+SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\INDEXES\SANDBOX
+SETPATH: LMDB = D:\code\ccode\dottalkpp\data\LMDB\SANDBOX
+TRGVETO-TEARDOWN-BEGIN
+Selected area 1.
+Current area: 1
+  File: D:\code\ccode\dottalkpp\data\dbf\sandbox\TRGVETO.dbf  Recs: 2  Recno: 1
+MODE: SQL (session only; prompt and aliases updated).
+SQLSEL: no SQL transaction is active.
+MODE: NATIVE (session only; prompt and aliases updated).
+TRG_T1_retry_committed:.T.
+TRG_T2_journal_cleared:.T.
+SQLSEL: UPDATE affected 1 row(s); committed through table buffer + WAL.
+TRG_T3_scope_released:.T.
+REL: cleared all
+Closed.
+ERASE: deleting 1 file(s) for table: TRGVETO
+  Deleted: TRGVETO.dbf
+ERASE complete. Deleted: 1, Failed: 0
+TRGVETO-TEARDOWN-END
+TRIGGER VETO CONTROL: PASS -- record took the write, journal deleted.
+
+REGRESSION: AIF-087 BEFORE-TRIGGER VETO ARM -- PASS 2, VETO
+  Same work script, byte for byte. The ONLY difference is a
+  registered BEFORE callback that refuses every write.
+  Script  : trigger_veto_arm_setup.dts
+  Resolved: D:\code\ccode\dottalkpp\data\scripts\trigger_veto_arm_setup.dts
+DOTSCRIPT: running D:\code\ccode\dottalkpp\data\scripts\trigger_veto_arm_setup.dts
+Echo is OFF
+STOP_ON_ERROR: threshold set to OFF
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\DBF\SANDBOX
+SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\INDEXES\SANDBOX
+SETPATH: LMDB = D:\code\ccode\dottalkpp\data\LMDB\SANDBOX
+TRGVETO-SETUP-BEGIN
+ERASE: Table not found: TRGVETO.dbf
+Created D:\code\ccode\dottalkpp\data\DBF\SANDBOX\TRGVETO.dbf [X64]
+Opened D:\code\ccode\dottalkpp\data\dbf\sandbox\TRGVETO.dbf with 0 records.
+REL: cleared all
+Closed.
+TRGVETO-SETUP-END
+  Script  : trigger_veto_arm_work.dts
+  Resolved: D:\code\ccode\dottalkpp\data\scripts\trigger_veto_arm_work.dts
+DOTSCRIPT: running D:\code\ccode\dottalkpp\data\scripts\trigger_veto_arm_work.dts
+Echo is OFF
+STOP_ON_ERROR: threshold set to OFF
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\DBF\SANDBOX
+SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\INDEXES\SANDBOX
+SETPATH: LMDB = D:\code\ccode\dottalkpp\data\LMDB\SANDBOX
+TRGVETO-WORK-BEGIN
+Selected area 1.
+Current area: 1
+Opened TRGVETO (v64) : Record count 2
+Valid Index/Indices   : CDX, CNX
+TRG_W0_fixture_row1_is_alpha:.T.
+COMMIT: refused by a BEFORE trigger at record 1 (reason 87087); nothing was journaled and the buffer is retained.
+SQLSEL: UPDATE commit failed -- group aborted in pass 1 -- a member refused before any durable write; the transaction is still open -- retry the statement, or end it with COMMIT or ROLLBACK in SQL mode (a native COMMIT applies the buffer but does not release the transaction).
+TRG_W1_row1_took_the_write:.F.
+TRG_W2_journal_survived:.T.
+COMMIT: a SQL transaction is active; end it with COMMIT or ROLLBACK in SQL mode (SET MODE SQL). A native COMMIT would apply the buffer and leave the transaction open.
+TRG_W3_native_commit_did_not_write:.T.
+ROLLBACK: a SQL transaction is active; end it with COMMIT or ROLLBACK in SQL mode (SET MODE SQL). A native ROLLBACK would discard the buffered changes and leave the transaction open.
+TRG_W4_native_rollback_left_the_row:.T.
+AIF177-AUTOCOMMIT-NEXT-BEGIN
+SQLSEL: UPDATE staged 1 row(s) in the active transaction.
+AIF177_SECOND_COMMITTED:.F.
+AIF177-AUTOCOMMIT-NEXT-END
+TRGVETO-WORK-END
+  ---- routed-channel capture (1615 bytes; std::cout cannot see these) ----
+  |   Script  : trigger_veto_arm_work.dts
+  |   Resolved: D:\code\ccode\dottalkpp\data\scripts\trigger_veto_arm_work.dts
+  | DOTSCRIPT: running D:\code\ccode\dottalkpp\data\scripts\trigger_veto_arm_work.dts
+  | Echo is OFF
+  | STOP_ON_ERROR: threshold set to OFF
+  | SETPATH: DBF = D:\code\ccode\dottalkpp\data\DBF\SANDBOX
+  | SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\INDEXES\SANDBOX
+  | SETPATH: LMDB = D:\code\ccode\dottalkpp\data\LMDB\SANDBOX
+  | TRGVETO-WORK-BEGIN
+  | Selected area 1.
+  | Current area: 1
+  | Opened TRGVETO (v64) : Record count 2
+  | Valid Index/Indices   : CDX, CNX
+  | TRG_W0_fixture_row1_is_alpha:.T.
+  | COMMIT: refused by a BEFORE trigger at record 1 (reason 87087); nothing was journaled and the buffer is retained.
+  | SQLSEL: UPDATE commit failed -- group aborted in pass 1 -- a member refused before any durable write; the transaction is still open -- retry the statement, or end it with COMMIT or ROLLBACK in SQL mode (a native COMMIT applies the buffer but does not release the transaction).
+  | TRG_W1_row1_took_the_write:.F.
+  | TRG_W2_journal_survived:.T.
+  | COMMIT: a SQL transaction is active; end it with COMMIT or ROLLBACK in SQL mode (SET MODE SQL). A native COMMIT would apply the buffer and leave the transaction open.
+  | TRG_W3_native_commit_did_not_write:.T.
+  | ROLLBACK: a SQL transaction is active; end it with COMMIT or ROLLBACK in SQL mode (SET MODE SQL). A native ROLLBACK would discard the buffered changes and leave the transaction open.
+  | TRG_W4_native_rollback_left_the_row:.T.
+  | AIF177-AUTOCOMMIT-NEXT-BEGIN
+  | SQLSEL: UPDATE staged 1 row(s) in the active transaction.
+  | AIF177_SECOND_COMMITTED:.F.
+  | AIF177-AUTOCOMMIT-NEXT-END
+  | TRGVETO-WORK-END
+  ---- end routed capture ----
+  Before callback consulted 1 time(s); first event recno=1 changed-field count=1
+  Journal D:\code\ccode\dottalkpp\data\DBF\SANDBOX\TRGVETO.dbf.tbj: redo=no commit-marker=no
+  (redo on disk is EXPECTED to be absent: the only fsync is
+   the one the veto prevents.)
+  Script  : trigger_veto_arm_teardown.dts
+  Resolved: D:\code\ccode\dottalkpp\data\scripts\trigger_veto_arm_teardown.dts
+DOTSCRIPT: running D:\code\ccode\dottalkpp\data\scripts\trigger_veto_arm_teardown.dts
+Echo is OFF
+STOP_ON_ERROR: threshold set to OFF
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\DBF\SANDBOX
+SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\INDEXES\SANDBOX
+SETPATH: LMDB = D:\code\ccode\dottalkpp\data\LMDB\SANDBOX
+TRGVETO-TEARDOWN-BEGIN
+Selected area 1.
+Current area: 1
+  File: D:\code\ccode\dottalkpp\data\dbf\sandbox\TRGVETO.dbf  Recs: 2  Recno: 1
+MODE: SQL (session only; prompt and aliases updated).
+SQLSEL: transaction committed.
+MODE: NATIVE (session only; prompt and aliases updated).
+TRG_T1_retry_committed:.T.
+TRG_T2_journal_cleared:.T.
+SQLSEL: UPDATE affected 1 row(s); committed through table buffer + WAL.
+TRG_T3_scope_released:.T.
+REL: cleared all
+Closed.
+ERASE: deleting 1 file(s) for table: TRGVETO
+  Deleted: TRGVETO.dbf
+ERASE complete. Deleted: 1, Failed: 0
+TRGVETO-TEARDOWN-END
+TRIGGER VETO: PASS -- the write was staged, refused, reported,
+  never marked committed, and STILL COMMITTED ON RETRY.
+
+TRIGGER VETO ARM: PASS -- control green, veto green.
+  Fixture TRGVETO and its journal are GONE, by design: teardown
+  erases the table and TRG_T2 asserts the journal was cleared.
+  The proof file named on the next line IS the evidence -- it
+  folds in the routed channel, which no outside capture sees.
+  Proof written: D:\code\ccode\dottalkpp\data\logs\trigger_veto_arm_proof.txt
+REGRESSION TRIGGERVETO: PASS
+REGRESSION: log written to TMP/AIF177_AUTOCOMMIT.log
+. SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini

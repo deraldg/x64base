@@ -4,6 +4,57 @@ Status: design-intended, review-needed; no new SQL runtime claim.
 Owner member.derald; ODBC steward member.ai.codex; SQLsel steward
 member.ai.claude.cowork. Run CODEX-20261201-ODBC-005, 2026-12-01.
 
+## Reconciled execution plan (2026-12-02)
+
+Execution record: CODEX-20261202-ODBC-006 completed gates 0 and 1 and the
+carrier portion of gate 2. Full CLI build and Curated Suite 39/39 passed;
+18/18 SQLSEL specs passed before and after moving the unchanged tuple types
+and QueryResult into include/sqlsel. The next-implicit-DML test reproduced the
+autocommit issue (expected red). Explicit context/resolver and diagnostics are
+still unimplemented. See SESSION_CLOSEOUT_ODBC_SQLSEL_EXTRACTION_2026-12-02.md.
+
+This is the single implementation plan, reconciled with Claude's
+X64BASE_ODBC_SQLSEL_SEAM_HANDOFF_V1.md (5790188a2, owner rulings cd932536c).
+The handoff remains the detailed source-reference companion. Its earlier
+per-connection engine/workspace recommendation is not the selected API.
+
+Decision: retain the explicit caller-owned resolver/context. A workspace alone
+does not remove the process-global transaction, mode, settings, slot buffers,
+lock owner or output identified by the handoff. Explicit dependencies make
+cross-connection isolation testable without temporarily swapping shell state.
+The CLI adapter can supply its existing workspace resolver, while ODBC supplies
+its own read-only areas. This adopts the handoff's typed result and diagnostic
+design while preserving one SQL parser/executor and existing NULL semantics.
+
+Execution gates, in owner-requested order:
+
+0. Rebuild the complete Windows CLI with the DbArea change; run the Curated
+   Suite and all 18 named SQLSEL specs below before source extraction. Report
+   existing failures separately; a successful build is not suite evidence.
+1. Write and run a failing-commit regression for handoff section 5.2. Require
+   actual commit refusal and verify whether the following implicit DML stages
+   instead of committing. Record evidence under AIF-074/AIF-177; do not infer
+   a failure from source alone or fix it silently as part of extraction.
+2. Begin extraction in small reviewable changes: expose the existing typed
+   QueryResult without rendering, then explicit context/resolver/diagnostics,
+   tuple plans, and CLI adaptation. Keep the same 18 specs as the safety net.
+3. Prove two independent contexts, including nested SELECT, errors, NULL
+   kinds, empty results and cursor restoration, before ODBC execution/fetch.
+
+Safety net: SQLSEL_ADVANCED_JOIN, SQLSEL_AGGREGATES, SQLSEL_BUFFER_VIS,
+SQLSEL_CASCADE, SQLSEL_DATE_ARITH, SQLSEL_DML, SQLSEL_DML_NULL,
+SQLSEL_INNER_JOIN, SQLSEL_JOIN_EDGES, SQLSEL_JOIN_FAMILY, SQLSEL_LEFT_JOIN,
+SQLSEL_NULL_CASE, SQLSEL_PARALLEL, SQLSEL_SELECT_V1, SQLSEL_SET_OPS,
+SQLSEL_STORED_NULL, SQLSEL_SUBQUERIES, SQLSEL_WORKSPACE.
+
+All five owner rulings are recorded, not awaiting another decision: D1 blank
+date/logical errors by default with explicit NULL-with-info opt-in; D2 refused
+lock is 40001; D3 transaction SELECT sees its own staged writes, committed-only
+outside transactions; D4 UPDATE/DELETE without WHERE refused as 0A000; D5 x64
+C reports SQL_CHAR. D3 remains a separately tested SQLsel write-phase change.
+Fetch and DML are deferred from this extraction slice. No parameter literal
+concatenation, global stream capture, or thread-local session substitution.
+
 ## Reuse Claude's implementation
 
 The existing library is src/sqlsel/CMakeLists.txt, not a missing SQL engine.
@@ -34,7 +85,7 @@ The current ODBC Session opens independent DbArea cursors read-only. The SQLsel
 resolver must use that ownership model without exporting a mutable area to clients.
 Native storage remains read-only even if SQL dispatch is bypassed.
 
-## Ordered implementation and acceptance
+## Subsequent integration acceptance (after the gates above)
 
 1. Extract QueryResult and diagnostics without changing CLI syntax or result
    semantics. Route every nested SELECT through an explicit context. Make

@@ -2225,3 +2225,15 @@ proofs:
     attribute negative writable-open control; exact adapter reads; append/delete/write/replace/metadata/lock
     refusal; raw-write byte stability; sibling writer lock retained on reader close; writable reopen.
     SQL/ODBC ABI, RAM, memo/index sidecars and full CLI profiles are not certified.
+- id: proof.x64base.odbc.sqlsel_carrier
+  label: SQLsel shared carrier extraction and autocommit continuation reproduction
+  state: runtime_observed
+  source: D:/code/ccode/labtalk/proofs/runs/20261202_aif177_sqlsel/verification.txt
+  related:
+  - D:/code/ccode/docs/maintenance/SESSION_CLOSEOUT_ODBC_SQLSEL_EXTRACTION_2026-12-02.md
+  - D:/code/ccode/labtalk/proofs/runs/20261202_aif177_sqlsel/autocommit-verdict.txt
+  notes: 'Captured evidence included in the owner-authorized local ODBC-006 commit. Observed locally on
+    MSVC DEVELOPMENT/LMDB: full CLI build; Curated Suite 39/39 before and after; exact SQLSEL set 18/18
+    before/after carrier extraction. Public-include-only consumer compiled. Autocommit continuation probe
+    RED after real trigger veto; positive control and original trigger recovery arm PASS. No query isolation,
+    ODBC fetch, write or production certification claim.'

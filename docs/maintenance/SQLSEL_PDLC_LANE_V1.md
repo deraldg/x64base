@@ -582,3 +582,27 @@ not a promotion to `main`; public-site publication remains a separate surface.
 - Durable proof details, transcript hashes, exact validator summaries, and the
   coverage rationale are in
   `docs/maintenance/SQLSEL_DEFAULT_SUITE_PROMOTION_PROOF_2026-09-03.md`.
+
+## AIF-177 coworker finding and carrier extraction (2026-12-02)
+
+Owner authorized Codex to reconcile Claude's SQLsel/ODBC handoff, validate the
+CLI first, reproduce handoff section 5.2, and start extraction. Full CLI rebuild
+and Curated Suite passed 39/39; the same 18 SQLSEL specs passed before/after the
+shared typed carrier relocation. No parser or execution behavior changed.
+
+The autocommit continuation concern is now runtime-observed locally: a real
+BEFORE-trigger commit refusal leaves the intentional retained scope; a SECOND
+implicit UPDATE silently stages into it instead of committing or being refused.
+The positive control commits that same second UPDATE. Existing trigger-veto
+recovery/cleanup passes. tools/odbc/check_autocommit_failure.py returns FAIL for
+the added probe; this is an open SQLsel defect, not a fixed driver behavior.
+Do not discard retained changes as a shortcut fix. A failed implicit-scope
+policy must preserve the existing explicit retry/rollback behavior.
+
+WHAT_CHANGED: include/sqlsel typed carriers, CLI forwarding includes, an added
+  two-pass trigger probe and grader; no DML execution change.
+WHOSE_AREA: SQLsel AIF-074/AIF-159; trigger test AIF-087; consumer AIF-177.
+AUTHORIZATION: Derald's 2026-12-02 permission and ordered handoff instructions.
+VERIFY_OR_UNDO: See SESSION_CLOSEOUT_ODBC_SQLSEL_EXTRACTION_2026-12-02.md
+  in this directory for exact proof/replay and scoped ownership. New work remains
+  included in the authorized local commit. The earlier ODBC connection package is commit 7c8925620.

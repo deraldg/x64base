@@ -39,7 +39,8 @@ and sibling lock preservation. Stream failbit is not reliable evidence of a
 failed raw write on MSVC: the byte readback is authoritative. This does not
 restrict a trusted caller from opening another writable handle, nor establish
 an application sandbox. Tests still use exclusive disposable fixtures.
-SQL/ODBC read-only end-to-end milestone is not done. CLI state and SQLsel are unchanged.
+SQL/ODBC read-only end-to-end milestone is not done. CLI behavior is unchanged;
+ODBC-006 relocates the unchanged SQLsel typed carriers to shared headers.
 
 Read-only source preflight: include/xbase.hpp; src/xbase/dbf_file.cpp,
 dbarea.cpp, record_view.cpp, x64_field_meta.cpp and xbase_locks.cpp; adapter/test.
@@ -131,3 +132,36 @@ applicable listed subclasses. Unsupported SQLConnectW reports HYC00. Explicit
 descriptor allocation reports HY092 on its parent connection. SQLFreeHandle
 validates and erases directly, outside the diagnostic callback that holds a
 Handle reference. Only implicit descriptor headers are implemented.
+
+## ODBC-006 SQLsel extraction preflight (2026-12-02)
+
+Source targets: src/cli/sqlsel_statement.cpp/.hpp and a shared result header;
+trigger_veto_arm_work.dts plus a standalone transcript grader for the autocommit
+reproduction. Subsystems: SQLsel AIF-074, trigger test AIF-087, ODBC AIF-177.
+Contracts read: shelf README/registry/lifecycle, this contract, database safety
+and value/locale contracts, SQLsel source contracts, Claude's seam handoff and
+owner D1-D5 rulings. Evidence states: experimental binding; source-defined SQLsel;
+database/value blocking design constraints. The reconciled integration plan is
+X64BASE_ODBC_SQL_INTEGRATION_V1.md under docs/maintenance.
+
+Behavioral effect of the first extraction: move the existing QueryResult carrier
+to a reusable header without changing parsing, evaluation, cell kinds or CLI
+rendering. A carrier alone is not an executable connection-isolation seam.
+The failing test checks the second implicit DML after actual commit refusal;
+retaining the original failed transaction is existing intentional behavior.
+Do not discard that retained transaction to make the new test green.
+
+Proof plan: full MSVC DEVELOPMENT/LMDB CLI rebuild and Curated Suite before
+extraction; all 18 named SQLSEL specs before/after; real trigger-veto control and
+refusal before grading the autocommit probe. No ODBC fetch or DML implementation
+in this slice. HELP syntax and generated documentation are unchanged. Source
+usage drift already identified in the handoff remains separately recorded.
+
+ODBC-006 observed: full CLI build and Curated Suite 39/39 passed before extraction;
+the exact 18-spec SQLSEL set passed before/after. include/sqlsel/query_result.hpp
+and tuple_types.hpp compile for a consumer with only the public include path.
+The old CLI tuple_types.hpp forwards to the one shared definition. No resolver,
+diagnostic sink, query API, driver capability, fetch or DML behavior is added.
+Autocommit continuation test is RED: the second implicit UPDATE silently stages
+after a vetoed commit. Existing trigger control/refusal/recovery checks stay green.
+New evidence is local pending commit; see the ODBC-006 closeout.

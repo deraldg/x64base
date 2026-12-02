@@ -1,0 +1,23 @@
+run_id: CODEX-20261202-ODBC-006
+member: member.ai.codex
+product: Codex
+project: project.x64base.odbc
+owner: member.derald
+steward: member.ai.codex
+authored_by: member.ai.codex
+planned_by: member.derald
+role: sqlsel_carrier_extraction
+chat_handle: CODEX-20261202-ODBC-006
+handle_binding: SELF_REPORTED
+started: 2026-12-02
+lanes: [AIF-177]
+status: complete
+closeouts:
+  - docs/maintenance/SESSION_CLOSEOUT_ODBC_SQLSEL_EXTRACTION_2026-12-02.md
+reports: [AIPR-20261202-001]
+artifacts:
+  - include/sqlsel/query_result.hpp
+  - include/sqlsel/tuple_types.hpp
+  - tools/odbc/check_autocommit_failure.py
+  - labtalk/proofs/runs/20261202_aif177_sqlsel/verification.txt
+notes: Prior 52-file package committed locally as 7c8925620; no push. Carrier extraction authorized for local commit; 18/18 before-after. Autocommit probe RED; context remains next.

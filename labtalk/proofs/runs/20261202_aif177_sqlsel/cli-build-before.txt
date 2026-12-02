@@ -1,0 +1,460 @@
+CMake is re-running because D:/code/ccode/build/CMakeFiles/generate.stamp is out-of-date.
+  the file 'D:/code/ccode/.git/refs/heads/development'
+  is newer than 'D:/code/ccode/build/CMakeFiles/generate.stamp.depend'
+  result='-1'
+-- Running vcpkg install
+Detecting compiler hash for triplet x64-windows...
+Compiler found: C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe
+The following packages are already installed:
+    libsodium:x64-windows@1.0.20#3
+    lmdb:x64-windows@0.9.33
+    nlohmann-json:x64-windows@3.12.0#1
+  * pkgconf:x64-windows@2.5.1#1
+    sqlite3[core,json1]:x64-windows@3.50.4
+    tvision:x64-windows@2024-05-22
+  * vcpkg-cmake:x64-windows@2024-04-23
+  * vcpkg-cmake-config:x64-windows@2024-05-23
+  * vcpkg-cmake-get-vars:x64-windows@2025-05-29
+  * vcpkg-msbuild:x64-windows@2023-08-08
+  * vcpkg-pkgconfig-get-modules:x64-windows@2024-04-03
+  * vcpkg-tool-meson:x64-windows@1.9.0
+libsodium provides CMake targets:
+
+  # this is heuristically generated, and may not be correct
+  find_package(unofficial-sodium CONFIG REQUIRED)
+  target_link_libraries(main PRIVATE unofficial-sodium::sodium)
+
+libsodium provides pkg-config modules:
+
+  # A modern and easy-to-use crypto library
+  libsodium
+
+lmdb provides CMake targets:
+
+  find_package(unofficial-lmdb CONFIG REQUIRED)
+  target_link_libraries(main PRIVATE unofficial::lmdb::lmdb)
+
+The package nlohmann-json provides CMake targets:
+
+    find_package(nlohmann_json CONFIG REQUIRED)
+    target_link_libraries(main PRIVATE nlohmann_json::nlohmann_json)
+
+The package nlohmann-json can be configured to not provide implicit conversions via a custom triplet file:
+
+    set(nlohmann-json_IMPLICIT_CONVERSIONS OFF)
+
+For more information, see the docs here:
+    
+    https://json.nlohmann.me/api/macros/json_use_implicit_conversions/
+
+sqlite3 provides pkgconfig bindings.
+sqlite3 provides CMake targets:
+
+    find_package(unofficial-sqlite3 CONFIG REQUIRED)
+    target_link_libraries(main PRIVATE unofficial::sqlite3::sqlite3)
+
+tvision provides CMake targets:
+
+  # this is heuristically generated, and may not be correct
+  find_package(tvision CONFIG REQUIRED)
+  target_link_libraries(main PRIVATE tvision::tvision)
+
+All requested installations completed successfully in: 2.94 ms
+-- Running vcpkg install - done
+-- Selecting Windows SDK version 10.0.26100.0 to target Windows 10.0.26200.
+-- == Build vectors (AIF-044) ==
+--    areas=512 fields=256 rows=9223372036854775807 index_slots=5
+--    x64 record hard=16777216 advisory=65536
+--    depth caps relation=24 workspace=32
+--    x64 names default=128/128 max=256/256 table-buffer changes=10000 prompt='.'
+-- dottalkpp: DOTTALK_WITH_DEV = ON
+-- dottalkpp: DOTTALK_WITH_TV  = ON
+-- dottalkpp: DOTTALK_WITH_GUI = ON
+-- dottalkpp: DOTTALK_WITH_WX  = OFF
+-- Turbo Vision ENABLED for 'dottalkpp' via config-package.
+-- Index engine LMDB ENABLED for 'dottalkpp'.
+-- Developer tools ENABLED for 'dottalkpp'.
+-- Relations ENABLED for 'dottalkpp'.
+-- dottalk_bbsd (standalone BBS daemon) ENABLED.
+-- src/tests: 36 test executable(s) written to D:/code/ccode/build/test_targets.txt for build.ps1.
+-- Product package: DEVELOPMENT: 1227 tracked files, 88154059 bytes
+-- ==== DotTalk++ / Build summary ====
+--   CMAKE_BUILD_TYPE      : Release
+--   DOTTALK_PROFILE       : DEV
+--   DOTTALK_MAX_AREA      : 256 (legacy/inert; engine uses build-vector areas=512)
+--   DOTTALK_WITH_DEV      : ON
+--   DOTTALK_EXTRA_DIAGN.  : ON
+--   DOTTALK_WITH_INDEX    : ON
+--   DOTTALK_INDEX_MODE    : LMDB
+--   DOTTALK_HAS_XINDEX    : ON
+--   DOTTALK_PRODUCT       : DEVELOPMENT
+--   DOTTALK_WITH_RELATIONS: ON
+--   DOTTALK_WITH_EDUCATION: ON
+--   xexpr found           : ON
+--   DOTTALK_WITH_TV       : ON
+--   DOTTALK_WITH_GUI      : ON
+--   DOTTALK_WITH_WX       : OFF
+--   DOTTALK_TV_TESTS      : ON
+--   BUILD_PYDOTTALK       : OFF
+--   BUILD_TESTING         : ON
+--   version metadata      : beta 1.1 2026-12-01 cd932536 dirty=1
+--   TVISION_ROOT          : D:/code/tvision
+--   VCPKG_ROOT            : C:/Users/deral/vcpkg
+--   sqlite found          : ON
+--   sqlite origin         : official
+--   tvision found         : ON
+--   tvision origin        : config-package
+-- ===================================
+-- Configuring done (31.8s)
+-- Generating done (1.4s)
+-- Build files have been written to: D:/code/ccode/build
+MSBuild version 17.14.60+43b635718 for .NET Framework
+
+  Checking File Globs
+  memo_auto.cpp
+  memo.vcxproj -> D:\code\ccode\build\src\memo\Release\memo.lib
+  cnx_document.cpp
+  attach.cpp
+  cdx_backend.cpp
+  cdx_meta.cpp
+  cdx_native_backend.cpp
+  cli_wrappers.cpp
+  cnx_backend.cpp
+  dbarea_adapt.cpp
+  index_manager.cpp
+  local_index_stub.cpp
+  simple_index.cpp
+  simple_index_build_and_save.cpp
+  xindex.vcxproj -> D:\code\ccode\build\src\xindex\Release\xindex.lib
+  area_alloc.cpp
+  area_kind_util.cpp
+  cursor_hook.cpp
+  dbarea.cpp
+  dbarea_introspection.cpp
+  dbarea_move_ops.cpp
+  dbf_create.cpp
+  dbf_file.cpp
+  field_codec.cpp
+  fields.cpp
+  fields_mgr.cpp
+  record_view.cpp
+  x64_field_meta.cpp
+  xbase_locks.cpp
+  xbase.vcxproj -> D:\code\ccode\build\src\xbase\Release\xbase.lib
+  dottalk_value.vcxproj -> D:\code\ccode\build\src\Release\dottalk_value.lib
+  cmd_browsetui.cpp
+  expr_eval.cpp
+  cmd_foxpro.cpp
+  xexpr.vcxproj -> D:\code\ccode\build\src\xexpr\Release\xexpr.lib
+  sqlsel_statement.cpp
+  cmd_foxtalk.cpp
+  cmd_generic.cpp
+  cmd_recordview.cpp
+  foxtalk_app.cpp
+  sqlsel.vcxproj -> D:\code\ccode\build\src\sqlsel\Release\sqlsel.lib
+  foxtalk_shell_bridge.cpp
+  Generating Code...
+  dottalk_tvui.vcxproj -> D:\code\ccode\build\src\tv\Release\dottalk_tvui.lib
+  bbs_store.cpp
+  browser_builders.cpp
+  browser_relation_adapter.cpp
+  app_gui.cpp
+  app_simple_browser.cpp
+  app_smart_browser.cpp
+  append_support.cpp
+  browse_cmd.cpp
+  browse_filters.cpp
+  browse_format.cpp
+  browse_io.cpp
+  browse_order.cpp
+  browse_session.cpp
+  browse_controller.cpp
+  build_stamp.cpp
+  catalog_reader_adapter.cpp
+  cli_currency.cpp
+  cmd_about.cpp
+  cmd_aggs.cpp
+  cmd_append.cpp
+  cmd_append_blank.cpp
+  cmd_area.cpp
+  cmd_area51.cpp
+  cmd_ascend.cpp
+  cmd_autodbf.cpp
+  cmd_bang.cpp
+  cmd_bbox.cpp
+  cmd_bbs.cpp
+  cmd_bell.cpp
+  cmd_beta.cpp
+  cmd_bottom.cpp
+  cmd_browse.cpp
+  cmd_browser.cpp
+  cmd_browsetui.cpp
+  cmd_buildlmdb.cpp
+  cmd_buildvectors.cpp
+  cmd_calc.cpp
+  cmd_calcwrite.cpp
+  cmd_catalogcanary.cpp
+  cmd_cdx.cpp
+  cmd_clear.cpp
+  cmd_close.cpp
+  cmd_cnx.cpp
+  cmd_codasyl.cpp
+  cmd_color.cpp
+  cmd_commit.cpp
+  cmd_concat.cpp
+  cmd_continue.cpp
+  cmd_copy.cpp
+  cmd_count.cpp
+  cmd_create.cpp
+  cmd_dbarea.cpp
+  cmd_dbareas.cpp
+  cmd_ddl.cpp
+  cmd_defcmd.cpp
+  cmd_deffn.cpp
+  cmd_delete.cpp
+  cmd_descend.cpp
+  cmd_dir.cpp
+  cmd_display.cpp
+  cmd_dothelp.cpp
+  cmd_dotscript.cpp
+  cmd_drawio.cpp
+  cmd_dump.cpp
+  cmd_echo.cpp
+  cmd_erase.cpp
+  cmd_error_clear.cpp
+  cmd_error_status.cpp
+  cmd_error_test.cpp
+  cmd_ersatz.cpp
+  cmd_evaldiff.cpp
+  cmd_example.cpp
+  cmd_exits.cpp
+  cmd_export.cpp
+  cmd_export_functions.cpp
+  cmd_fieldmgr.cpp
+  cmd_fields.cpp
+  cmd_find.cpp
+  cmd_first.cpp
+  cmd_foxhelp.cpp
+  cmd_foxstandard.cpp
+  cmd_go.cpp
+  cmd_goto.cpp
+  cmd_gps.cpp
+  cmd_help.cpp
+  cmd_idx.cpp
+  cmd_if.cpp
+  cmd_image_display.cpp
+  cmd_import.cpp
+  cmd_importsql.cpp
+  cmd_index.cpp
+  cmd_indexseek.cpp
+  cmd_init.cpp
+  cmd_last.cpp
+  cmd_list.cpp
+  cmd_list_lmdb.cpp
+  cmd_lmdb.cpp
+  cmd_lmdb_util.cpp
+  cmd_locate.cpp
+  cmd_lock.cpp
+  cmd_maint.cpp
+  cmd_manual.cpp
+  cmd_mcc.cpp
+  cmd_memo.cpp
+  cmd_msgmgr.cpp
+  cmd_net.cpp
+  cmd_next.cpp
+  cmd_order.cpp
+  cmd_pack.cpp
+  cmd_prior.cpp
+  cmd_prn.cpp
+  cmd_projects.cpp
+  cmd_pshell_help.cpp
+  cmd_pwd.cpp
+  cmd_rbrowse.cpp
+  cmd_rebuild.cpp
+  cmd_recall.cpp
+  cmd_recno.cpp
+  cmd_refresh.cpp
+  cmd_regression.cpp
+  cmd_reindex.cpp
+  cmd_relations.cpp
+  cmd_replace.cpp
+  cmd_replace_multi.cpp
+  cmd_retro.cpp
+  cmd_rollback.cpp
+  cmd_rule.cpp
+  cmd_scan.cpp
+  cmd_schemas.cpp
+  cmd_scx.cpp
+  cmd_security.cpp
+  cmd_seek.cpp
+  cmd_select.cpp
+  cmd_set.cpp
+  cmd_set_relation.cpp
+  cmd_setcase.cpp
+  cmd_setcdx.cpp
+  cmd_setcnx.cpp
+  cmd_setfilter.cpp
+  cmd_setindex.cpp
+  cmd_setlmdb.cpp
+  cmd_setnear.cpp
+  cmd_setorder.cpp
+  cmd_setpath_command.cpp
+  cmd_setunique.cpp
+  cmd_sftp.cpp
+  cmd_showini.cpp
+  cmd_shutdown.cpp
+  cmd_skip.cpp
+  cmd_smartlist.cpp
+  cmd_smtp.cpp
+  cmd_sort.cpp
+  cmd_sql.cpp
+  cmd_sql_erase.cpp
+  cmd_sql_help.cpp
+  cmd_sql_insert.cpp
+  cmd_sql_select.cpp
+  cmd_sql_show.cpp
+  cmd_sql_update.cpp
+  cmd_sqlite.cpp
+  cmd_sqlver.cpp
+  cmd_status.cpp
+  cmd_stop_on_error.cpp
+  cmd_struct.cpp
+  cmd_struct_basic.cpp
+  cmd_test.cpp
+  cmd_top.cpp
+  cmd_tupexport.cpp
+  cmd_tuple.cpp
+  cmd_tupledelta.cpp
+  cmd_tuptalk.cpp
+  cmd_tupvalidate.cpp
+  cmd_turbo_pack.cpp
+  cmd_tvision.cpp
+  cmd_unlock.cpp
+  cmd_until.cpp
+  cmd_use.cpp
+  cmd_user.cpp
+  cmd_validate.cpp
+  cmd_validate_unique.cpp
+  cmd_var.cpp
+  cmd_vdisk.cpp
+  cmd_version.cpp
+  cmd_wamreport.cpp
+  cmd_web.cpp
+  cmd_where.cpp
+  cmd_wherecache.cpp
+  cmd_while.cpp
+  cmd_workdesk.cpp
+  cmd_workspace.cpp
+  cmd_wsreport.cpp
+  cmd_zap.cpp
+  cmd_zip.cpp
+  cmdhelp.cpp
+  command_argchk.cpp
+  command_helpchk.cpp
+  command_relations.cpp
+  cursor_status.cpp
+  db_adapter.cpp
+  db_tuple_stream.cpp
+  dbf64_header_validate.cpp
+  dirty_prompt.cpp
+  dispatch_shim.cpp
+  evaluate.cpp
+  eval.cpp
+  glue_xbase.cpp
+  normalize_where.cpp
+  predicates.cpp
+  rhs_eval.cpp
+  value_eval.cpp
+  field_constraints.cpp
+  filters.cpp
+  filter_registry.cpp
+  fn_autoreg.cpp
+  foxtalk_shell_bridge.cpp
+  group_log.cpp
+  help_predicates.cpp
+  index_summary.cpp
+  index_utils.cpp
+  init_script_runner.cpp
+  join_engine.cpp
+  list_messaging.cpp
+  logical_nav.cpp
+  memo_display.cpp
+  memo_verify.cpp
+  order_hooks.cpp
+  order_iterator.cpp
+  order_notify_stub.cpp
+  order_provider_default.cpp
+  order_state.cpp
+  predicate_chain.cpp
+  predicate_eval.cpp
+  rel_enum_engine.cpp
+  rel_iter.cpp
+  relations_boot.cpp
+  rule_catalog.cpp
+  scan_selector.cpp
+  schema_loader.cpp
+  set_relations.cpp
+  shell.cpp
+  shell_api.cpp
+  shell_bool_eval_adapter.cpp
+  shell_buffer_utils.cpp
+  shell_commands.cpp
+  shell_eval_utils.cpp
+  shell_var_utils.cpp
+  smartlist_output.cpp
+  smartlist_query.cpp
+  status_helpers.cpp
+  table_buffer.cpp
+  table_object.cpp
+  table_state.cpp
+  tabledata.cpp
+  tuple_builder.cpp
+  unique_registry.cpp
+  where_hook_stub.cpp
+  workarea_cursor_restore.cpp
+  workarea_util.cpp
+  workareas.cpp
+  workareas_engine_bridge.cpp
+  xbase_cli_write.cpp
+  cnx_document.cpp
+  cmd_hier.cpp
+  hierarchy_service.cpp
+  row_codec_dbf.cpp
+  loop_harness.cpp
+  predicate_engine.cpp
+  value_convert.cpp
+  edu_ascii_table.cpp
+  edu_bibletalk.cpp
+  edu_boolean.cpp
+  edu_case.cpp
+  edu_christmas.cpp
+  edu_cobol.cpp
+  edu_edit.cpp
+  edu_erp.cpp
+  edu_evaluate.cpp
+  edu_formula.cpp
+  edu_hanukkah.cpp
+  edu_idx.cpp
+  edu_missing_shims.cpp
+  edu_normalize.cpp
+  edu_six.cpp
+  edu_text.cpp
+  cmd_student_echo.cpp
+  cmd_student_hello.cpp
+  identity_dbf_store.cpp
+  dot_talk_m365_integration.cpp
+  root_recno_source.cpp
+  tuple_cell_adapter.cpp
+  tuple_graph_cursor.cpp
+  tuple_validate.cpp
+  schema_area_state.cpp
+  schema_workspace.cpp
+  workarea_manager.cpp
+  workarea_slot.cpp
+  workarea_utils.cpp
+  browse_edit.cpp
+  recno_shim.cpp
+  browse_edit.cpp
+  recno_shim.cpp
+  message_catalog.cpp
+  dottalkpp.vcxproj -> D:\code\ccode\build\src\Release\dottalkpp.exe

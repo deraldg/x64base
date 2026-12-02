@@ -474,11 +474,7 @@ struct PredicateVerdict {
     std::string error;
 };
 
-struct QueryResult {
-    bool ok = false;
-    std::vector<dottalk::TupleColumn> columns;
-    std::vector<dottalk::TupleRow> rows;
-};
+using sqlsel::QueryResult;
 
 void emit_query_result(const QueryResult& result) {
     for (std::size_t i = 0; i < result.columns.size(); ++i) {

@@ -50,11 +50,11 @@ tasks:
     channel: ai_portal
     status: design
     owner: Derald
-    updated_on: "2026-12-01"
-    truth_state: planned
-    proof_state: native read-only and Windows Driver Manager connection gates CTest 2/2 passed; SQL unproven
+    updated_on: "2026-12-02"
+    truth_state: source-defined
+    proof_state: connection CTest 2/2; full CLI 39/39; typed carrier extraction SQLSEL 18/18 before-after; autocommit continuation RED, captured local evidence
     source_path: docs/maintenance/X64BASE_ODBC_SESSION_SPIKE_V1.md
-    next_gate: SQLsel context/result integration and read-only ODBC SELECT
+    next_gate: explicit SQLsel resolver/context and structured diagnostics; autocommit defect remains open before writes
     notes: >-
       AIF-177 opening slice registered. Connection -> read-only -> insert ->
       update -> logical delete. Security is cross-cutting. See the program
