@@ -10,6 +10,7 @@
 #pragma once
 #include <string>
 #include <cstdint>
+#include <vector>
 
 namespace xbase { class DbArea; }
 
@@ -88,6 +89,16 @@ struct LockHolder {
 
 bool table_lock_holder (const DbArea& a, LockHolder* out);
 bool record_lock_holder(const DbArea& a, std::uint64_t recno, LockHolder* out);
+
+// Independent session identity, retaining this process's liveness metadata.
+Owner new_owner(std::string member = {});
+enum class ReadLockFailure { None, Conflict, Access };
+// Balanced leases: each successful acquisition needs one release. Closing an
+// area releases only its own leases, including leases with explicit owners.
+bool try_lock_read(DbArea&, const Owner&, std::string* err = nullptr,
+                   ReadLockFailure* failure = nullptr);
+bool unlock_read(DbArea&, const Owner&, std::string* err = nullptr);
+std::vector<LockHolder> reader_lock_holders(const DbArea&);
 
 // -------- Table locks --------------------------------------------------------
 // New owner-aware API:

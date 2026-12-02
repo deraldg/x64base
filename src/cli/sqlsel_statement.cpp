@@ -24,6 +24,7 @@
 //   twice, AIF-073 + AIF-074); this file is the lane's only new capability.
 
 #include "sqlsel_statement.hpp"
+#include "sqlsel/select_context.hpp"
 
 #include <algorithm>
 #include <array>
@@ -69,6 +70,55 @@
 extern "C" xbase::XBaseEngine* shell_engine();
 
 namespace {
+
+using sqlsel::DiagnosticCode;
+xbase::DbArea* resolve_sqlsel_area(const std::string&);
+struct UnsupportedSelect : std::runtime_error { using std::runtime_error::runtime_error; };
+struct QueryExecution {
+    sqlsel::SelectContext context;
+    bool cli = false;
+    int parallel_workers = 0;
+    std::vector<sqlsel::Diagnostic> diagnostics;
+    std::unordered_map<xbase::DbArea*, std::uint64_t> cursors;
+    xbase::DbArea* resolve(const std::string& name) {
+        auto* area = context.resolve_table ? context.resolve_table(name) : nullptr;
+        if (area && !area->isOpen()) return nullptr;
+        if (area && !cli) {
+            cursors.emplace(area, area->recno64());
+            for (const auto& f : area->fields()) {
+                if (f.type == 'M' || f.type == 'G' || f.type == 'P')
+                    throw UnsupportedSelect("External SELECT memo decoding is not supported");
+            }
+        }
+        return area;
+    }
+    ~QueryExecution() {
+        for (const auto& [area, recno] : cursors) {
+            try { area->gotoRec64(recno); } catch (...) {}
+        }
+    }
+};
+QueryExecution cli_execution() {
+    QueryExecution result;
+    result.cli = true;
+    result.context.resolve_table = resolve_sqlsel_area;
+    result.context.lock_owner = xbase::locks::current_owner();
+    result.parallel_workers = cli::Settings::parallelWorkers();
+    return result;
+}
+class DiagnosticBuilder {
+    QueryExecution& execution_;
+    DiagnosticCode code_;
+    std::ostringstream text_;
+public:
+    DiagnosticBuilder(QueryExecution& e, DiagnosticCode c) : execution_(e), code_(c) {}
+    template<class T> DiagnosticBuilder& operator<<(const T& value) { text_ << value; return *this; }
+    ~DiagnosticBuilder() {
+        if (execution_.cli) std::cout << text_.str();
+        else execution_.diagnostics.emplace_back(code_, text_.str());
+    }
+};
+DiagnosticBuilder diagnostic(QueryExecution& e, DiagnosticCode c) { return DiagnosticBuilder(e,c); }
 
 std::string up(std::string s)   { return textio::up(std::move(s)); }
 std::string trim(std::string s) { return textio::trim(std::move(s)); }
@@ -360,9 +410,9 @@ bool resolve_join_column(const std::string& token,
 // SQLSEL JOIN is a statement over two independently open xBase tables. Saving
 // two cursors makes the statement session-neutral; it does not make the two
 // reads one point in time. This guard does that with the engine's own
-// cooperative FLOCK seam. Both locks are taken without waiting, in a path-based
+// cooperative shared reader seam. Leases are taken without waiting, in a path-based
 // canonical order, so two reversed JOINs cannot form an AB-BA wait. A lock the
-// current owner already held is borrowed and never released by SQLSEL.
+// current owner already held is preserved; SQLSEL releases only its reader leases.
 struct JoinReadTransaction {
     struct Held {
         xbase::DbArea* area = nullptr;
@@ -375,6 +425,8 @@ struct JoinReadTransaction {
     std::string second_name;
     std::string error;
     bool ready = false;
+    xbase::locks::Owner owner_;
+    xbase::locks::ReadLockFailure failure = xbase::locks::ReadLockFailure::None;
 
     static std::string path_key(const xbase::DbArea& area) {
         const std::string raw = std::filesystem::path(area.filename())
@@ -392,7 +444,7 @@ struct JoinReadTransaction {
                holder.owner_id == xbase::locks::current_owner().id;
     }
 
-    JoinReadTransaction(xbase::DbArea& a, xbase::DbArea& b) {
+    JoinReadTransaction(xbase::DbArea& a, xbase::DbArea& b, const xbase::locks::Owner& owner) : owner_(owner) {
         std::array<xbase::DbArea*, 2> order{{&a, &b}};
         std::sort(order.begin(), order.end(), [](const auto* lhs, const auto* rhs) {
             return path_key(*lhs) < path_key(*rhs);
@@ -403,15 +455,15 @@ struct JoinReadTransaction {
         for (std::size_t i = 0; i < order.size(); ++i) {
             xbase::DbArea* area = order[i];
             if (i > 0 && area == order[i - 1]) continue;
-            const bool borrowed = owned_by_current_process(*area);
+
             std::string lock_error;
-            if (!xbase::locks::try_lock_table(*area, &lock_error)) {
+            if (!xbase::locks::try_lock_read(*area, owner_, &lock_error, &failure)) {
                 error = table_name(*area) + ": " +
                         (lock_error.empty() ? "table lock refused" : lock_error);
                 release_acquired();
                 return;
             }
-            held[held_count++] = Held{area, !borrowed};
+            held[held_count++] = Held{area, true};
         }
         ready = true;
     }
@@ -427,8 +479,8 @@ private:
             Held& one = held[--held_count];
             if (one.acquired_here && one.area) {
                 std::string ignored;
-                (void)xbase::locks::unlock_table(
-                    *one.area, xbase::locks::current_owner(), &ignored);
+                (void)xbase::locks::unlock_read(
+                    *one.area, owner_, &ignored);
             }
         }
     }
@@ -643,7 +695,7 @@ struct MultiJoinStage {
 
 class MultiJoinReadTransaction {
 public:
-    explicit MultiJoinReadTransaction(const std::vector<TableRef>& tables) {
+    explicit MultiJoinReadTransaction(const std::vector<TableRef>& tables, const xbase::locks::Owner& owner) : owner_(owner) {
         std::vector<xbase::DbArea*> order;
         for (const auto& table : tables) {
             if (std::find(order.begin(), order.end(), table.area) == order.end()) {
@@ -654,15 +706,15 @@ public:
             return JoinReadTransaction::path_key(*left) < JoinReadTransaction::path_key(*right);
         });
         for (xbase::DbArea* area : order) {
-            const bool borrowed = JoinReadTransaction::owned_by_current_process(*area);
+
             std::string lock_error;
-            if (!xbase::locks::try_lock_table(*area, &lock_error)) {
+            if (!xbase::locks::try_lock_read(*area, owner_, &lock_error, &failure)) {
                 error = JoinReadTransaction::table_name(*area) + ": " +
                         (lock_error.empty() ? "table lock refused" : lock_error);
                 release();
                 return;
             }
-            held_.push_back({area, !borrowed});
+            held_.push_back({area, true});
             if (!fence.empty()) fence += " -> ";
             fence += JoinReadTransaction::table_name(*area);
         }
@@ -673,6 +725,8 @@ public:
     MultiJoinReadTransaction& operator=(const MultiJoinReadTransaction&) = delete;
 
     bool ready = false;
+    xbase::locks::Owner owner_;
+    xbase::locks::ReadLockFailure failure = xbase::locks::ReadLockFailure::None;
     std::string fence;
     std::string error;
 
@@ -685,8 +739,8 @@ private:
             held_.pop_back();
             if (one.acquired && one.area) {
                 std::string ignored;
-                (void)xbase::locks::unlock_table(
-                    *one.area, xbase::locks::current_owner(), &ignored);
+                (void)xbase::locks::unlock_read(
+                    *one.area, owner_, &ignored);
             }
         }
     }
@@ -762,7 +816,7 @@ std::vector<dottalk::TupleColumn> join_source_columns(const TableRef& table) {
     return columns;
 }
 
-bool materialize_join_source(const TableRef& table,
+bool materialize_join_source(QueryExecution& execution, const TableRef& table,
                              const std::vector<dottalk::TupleColumn>& columns,
                              std::vector<dottalk::TupleRow>& rows,
                              std::string& error) {
@@ -771,7 +825,8 @@ bool materialize_join_source(const TableRef& table,
     for (std::uint64_t recno = 1; recno <= count; ++recno) {
         std::vector<std::string> values;
         std::vector<bool> nulls;
-        cli::ScopedAreaSelect focus(table.area);
+        std::optional<cli::ScopedAreaSelect> focus;
+        if (execution.cli) focus.emplace(table.area);
         try { table.area->gotoRec64(recno); } catch (...) { continue; }
         if (!read_area_row(*table.area, values, &nulls) || table.area->isDeleted()) continue;
         dottalk::TupleRow row;
@@ -879,7 +934,7 @@ bool project_multi_join_columns(const std::string& select_list,
     return true;
 }
 
-bool execute_multi_join(const std::string& select_list,
+bool execute_multi_join(QueryExecution& execution, const std::string& select_list,
                         const std::string& from_clause,
                         const std::string& where_text,
                         const std::string& order_token,
@@ -891,37 +946,39 @@ bool execute_multi_join(const std::string& select_list,
     std::vector<MultiJoinStage> stages;
     std::string error;
     if (!parse_multi_join_clause(from_clause, first, stages, error)) {
-        std::cout << "SQLSEL: " << error << ".\n";
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << error << ".\n";
         return true;
     }
     std::vector<TableRef> tables{first};
     for (auto& stage : stages) tables.push_back(stage.table);
     for (auto& table : tables) {
-        table.area = resolve_sqlsel_area(table.name);
+        table.area = execution.resolve(table.name);
         if (!table.area) {
-            std::cout << "SQLSEL: table '" << table.name << "' is not open.\n";
+            diagnostic(execution, DiagnosticCode::UnknownTable) << "SQLSEL: table '" << table.name << "' is not open.\n";
             return true;
         }
     }
     for (std::size_t i = 0; i < tables.size(); ++i) {
         for (std::size_t j = i + 1; j < tables.size(); ++j) {
             if (up(tables[i].alias) == up(tables[j].alias)) {
-                std::cout << "SQLSEL: every table in a multi-join needs a distinct alias.\n";
+                diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: every table in a multi-join needs a distinct alias.\n";
                 return true;
             }
         }
     }
     for (std::size_t i = 0; i < stages.size(); ++i) stages[i].table = tables[i + 1];
 
-    MultiJoinReadTransaction transaction(tables);
+    MultiJoinReadTransaction transaction(tables, execution.context.lock_owner);
     if (!transaction.ready) {
-        std::cout << "SQLSEL: multi-join read transaction refused -- "
+        diagnostic(execution, transaction.failure == xbase::locks::ReadLockFailure::Conflict ? DiagnosticCode::LockConflict : DiagnosticCode::AccessDenied) << "SQLSEL: multi-join read transaction refused -- "
                   << transaction.error << ".\n";
         return true;
     }
-    dottalk::tupleaugment::WorkAreaCursorRestore restore;
-    cli::ScopedEngineArea keep_current_area;
-    std::cout << "SQLSEL: multi-join read transaction -- table fence ("
+    std::optional<dottalk::tupleaugment::WorkAreaCursorRestore> restore;
+    if (execution.cli) restore.emplace();
+    std::optional<cli::ScopedEngineArea> keep_current_area;
+    if (execution.cli) keep_current_area.emplace();
+    diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: multi-join read transaction -- table fence ("
               << transaction.fence << ").\n";
 
     std::vector<std::vector<dottalk::TupleColumn>> source_columns;
@@ -929,8 +986,8 @@ bool execute_multi_join(const std::string& select_list,
     for (const auto& table : tables) source_columns.push_back(join_source_columns(table));
     std::vector<std::vector<dottalk::TupleRow>> sources(tables.size());
     for (std::size_t i = 0; i < tables.size(); ++i) {
-        if (!materialize_join_source(tables[i], source_columns[i], sources[i], error)) {
-            std::cout << "SQLSEL: " << error << ".\n";
+        if (!materialize_join_source(execution, tables[i], source_columns[i], sources[i], error)) {
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << error << ".\n";
             return true;
         }
     }
@@ -941,7 +998,7 @@ bool execute_multi_join(const std::string& select_list,
         if (stage.kind != JoinKind::Cross) {
             auto compiled = dottalk::expr::compile_where(stage.on_text);
             if (!compiled) {
-                std::cout << "SQLSEL: could not compile JOIN stage " << (stage_index + 1)
+                diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: could not compile JOIN stage " << (stage_index + 1)
                           << " ON predicate: " << stage.on_text << " ("
                           << compiled.error << ")\n";
                 return true;
@@ -960,7 +1017,7 @@ bool execute_multi_join(const std::string& select_list,
                 if (on) {
                     const PredicateVerdict verdict = evaluate_tuple_predicate(on.get(), candidate, on_view_ctx);
                     if (verdict.state == PredicateState::Error) {
-                        std::cout << "SQLSEL: JOIN stage " << (stage_index + 1)
+                        diagnostic(execution, DiagnosticCode::Evaluation) << "SQLSEL: JOIN stage " << (stage_index + 1)
                                   << " ON evaluation failed: " << verdict.error << "\n";
                         return true;
                     }
@@ -972,7 +1029,7 @@ bool execute_multi_join(const std::string& select_list,
                 joined.push_back(extend_join_row(left_row, source_columns[stage_index + 1]));
             }
         }
-        std::cout << "SQLSEL: " << join_kind_name(stage.kind) << " JOIN stage "
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: " << join_kind_name(stage.kind) << " JOIN stage "
                   << (stage_index + 1) << " access path -- nested-loop scan (outer="
                   << rows.size() << " row(s), inner=" << sources[stage_index + 1].size()
                   << " row(s), output=" << joined.size() << ").\n";
@@ -982,7 +1039,7 @@ bool execute_multi_join(const std::string& select_list,
     if (!where_text.empty()) {
         auto compiled = dottalk::expr::compile_where(where_text);
         if (!compiled) {
-            std::cout << "SQLSEL: could not compile the WHERE predicate: " << where_text
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: could not compile the WHERE predicate: " << where_text
                       << " (" << compiled.error << ")\n";
             return true;
         }
@@ -991,7 +1048,7 @@ bool execute_multi_join(const std::string& select_list,
         for (auto& row : rows) {
             const PredicateVerdict verdict = evaluate_tuple_predicate(compiled.program.get(), row, where_view_ctx);
             if (verdict.state == PredicateState::Error) {
-                std::cout << "SQLSEL: predicate evaluation failed: " << verdict.error << "\n";
+                diagnostic(execution, DiagnosticCode::Evaluation) << "SQLSEL: predicate evaluation failed: " << verdict.error << "\n";
                 return true;
             }
             if (verdict.state == PredicateState::True) filtered.push_back(std::move(row));
@@ -1027,14 +1084,14 @@ bool execute_multi_join(const std::string& select_list,
         row.cell_kinds.push_back(dottalk::TupleCellKind::Present);
         result.rows.push_back(std::move(row));
     } else if (!project_multi_join_columns(select_list, full, result, error)) {
-        std::cout << "SQLSEL: " << error << ".\n";
+        diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: " << error << ".\n";
         return true;
     }
 
     if (!order_token.empty()) {
         std::size_t position = 0;
         if (!resolve_multi_result_column(result, order_token, position, error)) {
-            std::cout << "SQLSEL: ORDER BY " << error << ".\n";
+            diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: ORDER BY " << error << ".\n";
             return true;
         }
         std::stable_sort(result.rows.begin(), result.rows.end(), [&](const auto& left,
@@ -1051,7 +1108,7 @@ bool execute_multi_join(const std::string& select_list,
     if (result_out) *result_out = std::move(result);
     else emit_query_result(result);
     if (limit_n >= 0 && before_limit > static_cast<std::size_t>(limit_n)) {
-        std::cout << "SQLSEL: LIMIT reached; "
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: LIMIT reached; "
                   << (before_limit - static_cast<std::size_t>(limit_n))
                   << " more row(s) available.\n";
     }
@@ -1065,7 +1122,7 @@ bool execute_multi_join(const std::string& select_list,
 // The correctness-first nested loop remains the fallback. When the inner ON
 // field is the active tag of an attached CDX/LMDB index, P4.2 probes that tag
 // and still re-verifies every landed row against the ON comparison.
-bool execute_join(const std::string& select_list,
+bool execute_join(QueryExecution& execution, const std::string& select_list,
                   const std::string& from_clause,
                   const std::string& where_text,
                   const std::string& order_token,
@@ -1077,7 +1134,7 @@ bool execute_join(const std::string& select_list,
     const std::size_t join_pos = find_kw(from_clause, "JOIN");
     if (join_pos == std::string::npos) return false;
     if (find_kw(from_clause, "JOIN", join_pos + 4) != std::string::npos) {
-        return execute_multi_join(select_list, from_clause, where_text,
+        return execute_multi_join(execution, select_list, from_clause, where_text,
                                   order_token, order_desc, order_nulls, limit_n, result_out);
     }
 
@@ -1094,11 +1151,11 @@ bool execute_join(const std::string& select_list,
         const std::size_t modifier_pos = find_kw(left_text, modifier.first);
         if (modifier_pos == std::string::npos) continue;
         if (saw_join_modifier) {
-            std::cout << "SQLSEL: choose one JOIN type.\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: choose one JOIN type.\n";
             return true;
         }
         if (up(trim(left_text.substr(modifier_pos))) != modifier.first) {
-            std::cout << "SQLSEL: expected " << modifier.first << " JOIN.\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: expected " << modifier.first << " JOIN.\n";
             return true;
         }
         saw_join_modifier = true;
@@ -1110,11 +1167,11 @@ bool execute_join(const std::string& select_list,
     const std::string after_join = trim(from_clause.substr(join_pos + 4));
     const std::size_t on_pos = find_kw(after_join, "ON");
     if (join_kind == JoinKind::Cross && on_pos != std::string::npos) {
-        std::cout << "SQLSEL: CROSS JOIN does not accept an ON clause.\n";
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: CROSS JOIN does not accept an ON clause.\n";
         return true;
     }
     if (join_kind != JoinKind::Cross && on_pos == std::string::npos) {
-        std::cout << "SQLSEL: " << join_name
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << join_name
                   << " JOIN requires ON <left-column> = <right-column>.\n";
         return true;
     }
@@ -1128,19 +1185,19 @@ bool execute_join(const std::string& select_list,
     TableRef left, right;
     std::string error;
     if (!parse_table_ref(left_text, left, error) || !parse_table_ref(right_text, right, error)) {
-        std::cout << "SQLSEL: " << error << ".\n";
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << error << ".\n";
         return true;
     }
     if (up(left.alias) == up(right.alias)) {
-        std::cout << "SQLSEL: joined table aliases must be distinct.\n";
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: joined table aliases must be distinct.\n";
         return true;
     }
-    left.area = resolve_sqlsel_area(left.name);
-    right.area = resolve_sqlsel_area(right.name);
+    left.area = execution.resolve(left.name);
+    right.area = execution.resolve(right.name);
     if (!left.area || !right.area) {
         const std::string missing = !left.area ? left.name : right.name;
-        std::cout << "SQLSEL: table '" << missing << "' is not open.\n";
-        std::cout << "        Open both joined tables first -- SQLSEL reads open work areas.\n";
+        diagnostic(execution, DiagnosticCode::UnknownTable) << "SQLSEL: table '" << missing << "' is not open.\n";
+        diagnostic(execution, DiagnosticCode::Syntax) << "        Open both joined tables first -- SQLSEL reads open work areas.\n";
         return true;
     }
     std::unique_ptr<dottalk::expr::Expr> where_program;
@@ -1149,7 +1206,7 @@ bool execute_join(const std::string& select_list,
         // AST grammar. The legacy SQL normalizer predates both and erases '.'.
         auto compiled = dottalk::expr::compile_where(where_text);
         if (!compiled) {
-            std::cout << "SQLSEL: could not compile the WHERE predicate: " << where_text
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: could not compile the WHERE predicate: " << where_text
                       << " (" << compiled.error << ")\n";
             return true;
         }
@@ -1168,11 +1225,11 @@ bool execute_join(const std::string& select_list,
                                      on_left, error) ||
                 !resolve_join_column(trim(on_text.substr(eq + 1)), left, right, true,
                                      on_right, error)) {
-                std::cout << "SQLSEL: " << error << ".\n";
+                diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: " << error << ".\n";
                 return true;
             }
             if (on_left.side == on_right.side) {
-                std::cout << "SQLSEL: JOIN ON must compare one column from each table.\n";
+                diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: JOIN ON must compare one column from each table.\n";
                 return true;
             }
             if (on_left.side == 1) std::swap(on_left, on_right);
@@ -1180,7 +1237,7 @@ bool execute_join(const std::string& select_list,
         } else {
             auto compiled = dottalk::expr::compile_where(on_text);
             if (!compiled) {
-                std::cout << "SQLSEL: could not compile JOIN ON predicate: " << on_text
+                diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: could not compile JOIN ON predicate: " << on_text
                           << " (" << compiled.error << ")\n";
                 return true;
             }
@@ -1208,7 +1265,7 @@ bool execute_join(const std::string& select_list,
             for (const auto& token : split_csv(select_list)) {
                 ResolvedColumn col;
                 if (!resolve_join_column(token, left, right, false, col, error)) {
-                    std::cout << "SQLSEL: " << error << ".\n";
+                    diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: " << error << ".\n";
                     return true;
                 }
                 projection.push_back(std::move(col));
@@ -1219,12 +1276,12 @@ bool execute_join(const std::string& select_list,
     std::optional<ResolvedColumn> order_col;
     if (!order_token.empty()) {
         if (count_star) {
-            std::cout << "SQLSEL: ORDER BY does not apply to COUNT(*).\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: ORDER BY does not apply to COUNT(*).\n";
             return true;
         }
         ResolvedColumn col;
         if (!resolve_join_column(order_token, left, right, false, col, error)) {
-            std::cout << "SQLSEL: " << error << ".\n";
+            diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: " << error << ".\n";
             return true;
         }
         order_col = std::move(col);
@@ -1284,16 +1341,18 @@ bool execute_join(const std::string& select_list,
     std::vector<dottalk::TupleRow> rows;
     std::size_t left_extended_rows = 0;
     std::size_t right_extended_rows = 0;
-    JoinReadTransaction read_transaction{*left.area, *right.area};
+    JoinReadTransaction read_transaction{*left.area, *right.area, execution.context.lock_owner};
     if (!read_transaction.ready) {
-        std::cout << "SQLSEL: " << join_name << " JOIN read transaction refused -- "
+        diagnostic(execution, read_transaction.failure == xbase::locks::ReadLockFailure::Conflict ? DiagnosticCode::LockConflict : DiagnosticCode::AccessDenied) << "SQLSEL: " << join_name << " JOIN read transaction refused -- "
                   << read_transaction.error << ".\n";
         return true;
     }
-    dottalk::tupleaugment::WorkAreaCursorRestore restore;
-    cli::ScopedEngineArea keep_current_area;
+    std::optional<dottalk::tupleaugment::WorkAreaCursorRestore> restore;
+    if (execution.cli) restore.emplace();
+    std::optional<cli::ScopedEngineArea> keep_current_area;
+    if (execution.cli) keep_current_area.emplace();
 
-    std::cout << "SQLSEL: " << join_name << " JOIN read transaction -- table fence ("
+    diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: " << join_name << " JOIN read transaction -- table fence ("
               << read_transaction.first_name << " -> "
               << read_transaction.second_name << ").\n";
 
@@ -1301,7 +1360,7 @@ bool execute_join(const std::string& select_list,
     const std::uint64_t right_count = static_cast<std::uint64_t>(right.area->recCount());
     std::vector<bool> right_matched(static_cast<std::size_t>(right_count) + 1, false);
 #if DOTTALK_HAS_XINDEX
-    xindex::IndexManager* inner_index = xindex::manager_if_attached(*right.area);
+    xindex::IndexManager* inner_index = (execution.cli ? xindex::manager_if_attached(*right.area) : nullptr);
     const bool index_candidate = join_kind != JoinKind::Cross && simple_equi_on &&
                                  inner_index != nullptr &&
                                  inner_index->isCdx() &&
@@ -1325,7 +1384,8 @@ bool execute_join(const std::string& select_list,
         std::vector<std::string> lv;
         std::vector<bool> lnull;
         {
-            cli::ScopedAreaSelect focus(left.area);
+            std::optional<cli::ScopedAreaSelect> focus;
+        if (execution.cli) focus.emplace(left.area);
             left.area->gotoRec64(li);
             if (!read_area_row(*left.area, lv, &lnull) || left.area->isDeleted()) continue;
         }
@@ -1398,7 +1458,8 @@ bool execute_join(const std::string& select_list,
                             std::vector<std::string> rv;
                             std::vector<bool> rnull;
                             {
-                                cli::ScopedAreaSelect focus(right.area);
+                                std::optional<cli::ScopedAreaSelect> focus;
+        if (execution.cli) focus.emplace(right.area);
                                 if (!right.area->gotoRec64(ri) ||
                                     !read_area_row(*right.area, rv, &rnull)) {
                                     probe_usable = false;
@@ -1447,7 +1508,8 @@ bool execute_join(const std::string& select_list,
             std::vector<std::string> rv;
             std::vector<bool> rnull;
             {
-                cli::ScopedAreaSelect focus(right.area);
+                std::optional<cli::ScopedAreaSelect> focus;
+        if (execution.cli) focus.emplace(right.area);
                 right.area->gotoRec64(ri);
                 if (!read_area_row(*right.area, rv, &rnull) || right.area->isDeleted()) continue;
             }
@@ -1459,7 +1521,7 @@ bool execute_join(const std::string& select_list,
     }
 
     if (!join_evaluation_error.empty()) {
-        std::cout << "SQLSEL: JOIN ON evaluation failed: " << join_evaluation_error << "\n";
+        diagnostic(execution, DiagnosticCode::Evaluation) << "SQLSEL: JOIN ON evaluation failed: " << join_evaluation_error << "\n";
         return true;
     }
 
@@ -1469,7 +1531,8 @@ bool execute_join(const std::string& select_list,
             std::vector<std::string> rv;
             std::vector<bool> rnull;
             {
-                cli::ScopedAreaSelect focus(right.area);
+                std::optional<cli::ScopedAreaSelect> focus;
+        if (execution.cli) focus.emplace(right.area);
                 right.area->gotoRec64(ri);
                 if (!read_area_row(*right.area, rv, &rnull) || right.area->isDeleted()) continue;
             }
@@ -1487,7 +1550,7 @@ bool execute_join(const std::string& select_list,
         for (auto& tuple : rows) {
             const PredicateVerdict verdict = evaluate_tuple_predicate(where_program.get(), tuple, where_view_ctx);
             if (verdict.state == PredicateState::Error) {
-                std::cout << "SQLSEL: predicate evaluation failed: " << verdict.error << "\n";
+                diagnostic(execution, DiagnosticCode::Evaluation) << "SQLSEL: predicate evaluation failed: " << verdict.error << "\n";
                 return true;
             }
             if (verdict.state == PredicateState::True) filtered.push_back(std::move(tuple));
@@ -1530,32 +1593,32 @@ bool execute_join(const std::string& select_list,
     const std::string inner_tag;
 #endif
     if (index_probes > 0 && scan_probes == 0) {
-        std::cout << "SQLSEL: " << join_name << " JOIN access path -- CDX seek (inner="
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: " << join_name << " JOIN access path -- CDX seek (inner="
                   << right.name << ", tag=" << inner_tag
                   << ", probes=" << index_probes
                   << ", candidates=" << index_candidates << ").\n";
     } else if (index_probes > 0) {
-        std::cout << "SQLSEL: " << join_name << " JOIN access path -- hybrid CDX seek + nested-loop scan"
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: " << join_name << " JOIN access path -- hybrid CDX seek + nested-loop scan"
                   << " (inner=" << right.name << ", tag=" << inner_tag
                   << ", index probes=" << index_probes
                   << ", scan probes=" << scan_probes << ").\n";
     } else {
-        std::cout << "SQLSEL: " << join_name << " JOIN access path -- nested-loop scan (outer="
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: " << join_name << " JOIN access path -- nested-loop scan (outer="
                   << left_count << " row(s), inner=" << right_count << " row(s)).\n";
     }
     if (join_kind == JoinKind::Left) {
-        std::cout << "SQLSEL: LEFT JOIN left-extended " << left_extended_rows
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: LEFT JOIN left-extended " << left_extended_rows
                   << " row(s) with " << dottalk::kProducedAbsentMarker
                   << " right-side cells.\n";
     } else if (join_kind == JoinKind::Right) {
-        std::cout << "SQLSEL: RIGHT JOIN right-extended " << right_extended_rows
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: RIGHT JOIN right-extended " << right_extended_rows
                   << " row(s) with " << dottalk::kProducedAbsentMarker
                   << " left-side cells.\n";
     } else if (join_kind == JoinKind::Full) {
-        std::cout << "SQLSEL: FULL JOIN left-extended " << left_extended_rows
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: FULL JOIN left-extended " << left_extended_rows
                   << " row(s) with " << dottalk::kProducedAbsentMarker
                   << " right-side cells.\n";
-        std::cout << "SQLSEL: FULL JOIN right-extended " << right_extended_rows
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: FULL JOIN right-extended " << right_extended_rows
                   << " row(s) with " << dottalk::kProducedAbsentMarker
                   << " left-side cells.\n";
     }
@@ -1606,7 +1669,7 @@ bool execute_join(const std::string& select_list,
     }
     const std::size_t shown = count_star ? rows.size() : result_row_count;
     if (shown < rows.size()) {
-        std::cout << "SQLSEL: LIMIT reached; " << (rows.size() - shown)
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: LIMIT reached; " << (rows.size() - shown)
                   << " more row(s) available.\n";
     }
     return true;
@@ -1692,7 +1755,7 @@ std::vector<AggregateCall> find_aggregate_calls(const std::string& text) {
     return calls;
 }
 
-bool execute_select_term(const std::string& tail_in, QueryResult* result_out);
+bool execute_select_term(QueryExecution& execution, const std::string& tail_in, QueryResult* result_out);
 
 bool parse_aggregate_item(const std::string& raw,
                           AggregateItem& item,
@@ -1893,13 +1956,13 @@ dottalk::TupleRow combine_scopes(const dottalk::TupleRow& local,
     return combined;
 }
 
-bool evaluate_sql_predicate(const std::string& text,
+bool evaluate_sql_predicate(QueryExecution& execution, const std::string& text,
                             const dottalk::TupleRow& context,
                             SubqueryRuntime& runtime,
                             PredicateState& state,
                             std::string& error);
 
-bool materialize_subquery(const std::string& sql,
+bool materialize_subquery(QueryExecution& execution, const std::string& sql,
                           const dottalk::TupleRow& outer,
                           SubqueryRuntime& runtime,
                           const QueryResult*& result_out,
@@ -1922,7 +1985,7 @@ bool materialize_subquery(const std::string& sql,
         ++runtime.uncorrelated_evaluations;
         runtime.cache.emplace_back(sql, QueryResult{});
         QueryResult& slot = runtime.cache.back().second;
-        if (!execute_select_term(sql, &slot) || !slot.ok) {
+        if (!execute_select_term(execution, sql, &slot) || !slot.ok) {
             runtime.cache.pop_back();
             error = "uncorrelated subquery failed";
             return false;
@@ -1959,7 +2022,7 @@ bool materialize_subquery(const std::string& sql,
     TableRef table;
     if (!parse_table_ref(table_text, table, error)) return false;
     QueryResult local;
-    if (!execute_select_term("SELECT * FROM " + table_text, &local) || !local.ok) {
+    if (!execute_select_term(execution, "SELECT * FROM " + table_text, &local) || !local.ok) {
         error = "could not materialize correlated subquery table '" + table.name + "'";
         return false;
     }
@@ -1988,7 +2051,7 @@ bool materialize_subquery(const std::string& sql,
         dottalk::TupleRow combined = combine_scopes(local_row, outer);
         PredicateState keep = PredicateState::True;
         if (!where_text.empty() &&
-            !evaluate_sql_predicate(where_text, combined, runtime, keep, error)) {
+            !evaluate_sql_predicate(execution, where_text, combined, runtime, keep, error)) {
             return false;
         }
         if (keep != PredicateState::True) continue;
@@ -2017,7 +2080,7 @@ bool same_column_family(char left_raw, char right_raw) {
     return family(left_raw) != 0 && family(left_raw) == family(right_raw);
 }
 
-bool evaluate_sql_predicate(const std::string& raw,
+bool evaluate_sql_predicate(QueryExecution& execution, const std::string& raw,
                             const dottalk::TupleRow& context,
                             SubqueryRuntime& runtime,
                             PredicateState& state,
@@ -2103,7 +2166,7 @@ bool evaluate_sql_predicate(const std::string& raw,
     QueryResult correlated_scratch;
     const QueryResult* subquery = nullptr;
     bool from_cache = false;
-    if (!materialize_subquery(sub_sql, context, runtime, subquery, correlated_scratch,
+    if (!materialize_subquery(execution, sub_sql, context, runtime, subquery, correlated_scratch,
                               from_cache, error)) return false;
 
     if (kind == SubqKind::Exists || kind == SubqKind::NotExists) {
@@ -2345,7 +2408,7 @@ bool project_query_expressions(const std::string& select_list,
     return true;
 }
 
-bool execute_expression_projection(const std::string& tail,
+bool execute_expression_projection(QueryExecution& execution, const std::string& tail,
                                    const std::string& select_list,
                                    bool select_distinct,
                                    QueryResult* result_out) {
@@ -2357,18 +2420,18 @@ bool execute_expression_projection(const std::string& tail,
     if (limit_pos != std::string::npos) source_end = std::min(source_end, limit_pos);
     const std::string source_query = "SELECT * " + tail.substr(from_pos, source_end - from_pos);
     QueryResult source;
-    if (!execute_select_term(source_query, &source) || !source.ok) return true;
+    if (!execute_select_term(execution, source_query, &source) || !source.ok) return true;
 
     QueryResult result;
     std::string error;
     if (!project_query_expressions(select_list, source, result, error)) {
-        std::cout << "SQLSEL: " << error << ".\n";
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << error << ".\n";
         return true;
     }
     if (select_distinct) {
         const std::size_t before = result.rows.size();
         distinct_rows(result.rows);
-        std::cout << "SQLSEL: DISTINCT reduced " << before << " row(s) to "
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: DISTINCT reduced " << before << " row(s) to "
                   << result.rows.size() << " row(s).\n";
     }
 
@@ -2380,7 +2443,7 @@ bool execute_expression_projection(const std::string& tail,
             ? limit_pos : tail.size();
         std::string text = trim(tail.substr(order_pos + 5, end - order_pos - 5));
         if (find_kw(text, "BY") != 0) {
-            std::cout << "SQLSEL: expected ORDER BY <result-column>[,<result-column>...].\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: expected ORDER BY <result-column>[,<result-column>...].\n";
             return true;
         }
         text = trim(text.substr(2));
@@ -2391,13 +2454,13 @@ bool execute_expression_projection(const std::string& tail,
             std::string token, modifier_error;
             in >> token;
             if (token.empty() || !parse_order_modifiers(in, descending, nulls, modifier_error)) {
-                std::cout << "SQLSEL: invalid ORDER BY item '" << item << "'"
+                diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: invalid ORDER BY item '" << item << "'"
                           << (modifier_error.empty() ? "" : " -- " + modifier_error) << ".\n";
                 return true;
             }
             std::size_t position = 0;
             if (!resolve_result_column(result, token, position, error)) {
-                std::cout << "SQLSEL: ORDER BY " << error << ".\n";
+                diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: ORDER BY " << error << ".\n";
                 return true;
             }
             order.push_back({position, descending, nulls});
@@ -2413,7 +2476,7 @@ bool execute_expression_projection(const std::string& tail,
             }
             return false;
         });
-        std::cout << "SQLSEL: ORDER BY " << order.size()
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: ORDER BY " << order.size()
                   << " result column(s) -- materialized sort over "
                   << result.rows.size() << " row(s).\n";
     }
@@ -2426,7 +2489,7 @@ bool execute_expression_projection(const std::string& tail,
             limit_n = std::stoll(limit_text, &used);
             if (used != limit_text.size() || limit_n < 0) throw std::invalid_argument("bad");
         } catch (...) {
-            std::cout << "SQLSEL: LIMIT expects a non-negative integer (got '"
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: LIMIT expects a non-negative integer (got '"
                       << limit_text << "').\n";
             return true;
         }
@@ -2435,12 +2498,12 @@ bool execute_expression_projection(const std::string& tail,
     if (limit_n >= 0 && result.rows.size() > static_cast<std::size_t>(limit_n)) {
         result.rows.resize(static_cast<std::size_t>(limit_n));
     }
-    std::cout << "SQLSEL: expression projection evaluated " << source.rows.size()
+    diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: expression projection evaluated " << source.rows.size()
               << " typed TupleRow source row(s).\n";
     if (result_out) *result_out = std::move(result);
     else emit_query_result(result);
     if (limit_n >= 0 && before_limit > static_cast<std::size_t>(limit_n)) {
-        std::cout << "SQLSEL: LIMIT reached; "
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: LIMIT reached; "
                   << (before_limit - static_cast<std::size_t>(limit_n))
                   << " more row(s) available.\n";
     }
@@ -2469,7 +2532,7 @@ bool replace_ci_all(std::string& text,
     return changed;
 }
 
-bool execute_aggregate_term(const std::string& tail,
+bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                             const std::string& select_list,
                             bool select_distinct,
                             QueryResult* result_out) {
@@ -2494,12 +2557,12 @@ bool execute_aggregate_term(const std::string& tail,
     }
     const std::string from_clause = trim(tail.substr(from_pos + 4, from_end - from_pos - 4));
     if (from_clause.empty()) {
-        std::cout << "SQLSEL: expected a table after FROM.\n";
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: expected a table after FROM.\n";
         return true;
     }
     if (group_pos != std::string::npos &&
         up(trim(tail.substr(group_pos, 8))) != "GROUP BY") {
-        std::cout << "SQLSEL: expected GROUP BY <column>[,<column>...].\n";
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: expected GROUP BY <column>[,<column>...].\n";
         return true;
     }
 
@@ -2507,7 +2570,7 @@ bool execute_aggregate_term(const std::string& tail,
     if (where_pos != std::string::npos) {
         where_text = trim(tail.substr(where_pos + 5, clause_end(where_pos) - where_pos - 5));
         if (where_text.empty()) {
-            std::cout << "SQLSEL: WHERE requires a predicate.\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: WHERE requires a predicate.\n";
             return true;
         }
     }
@@ -2515,7 +2578,7 @@ bool execute_aggregate_term(const std::string& tail,
     if (group_pos != std::string::npos) {
         group_text = trim(tail.substr(group_pos + 8, clause_end(group_pos) - group_pos - 8));
         if (group_text.empty()) {
-            std::cout << "SQLSEL: GROUP BY requires at least one column.\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: GROUP BY requires at least one column.\n";
             return true;
         }
     }
@@ -2523,7 +2586,7 @@ bool execute_aggregate_term(const std::string& tail,
     if (having_pos != std::string::npos) {
         having_text = trim(tail.substr(having_pos + 6, clause_end(having_pos) - having_pos - 6));
         if (having_text.empty()) {
-            std::cout << "SQLSEL: HAVING requires a predicate.\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: HAVING requires a predicate.\n";
             return true;
         }
     }
@@ -2537,12 +2600,12 @@ bool execute_aggregate_term(const std::string& tail,
         std::string by;
         in >> by >> order_text;
         if (up(by) != "BY" || order_text.empty()) {
-            std::cout << "SQLSEL: expected ORDER BY <result-column> [ASC|DESC] [NULLS FIRST|NULLS LAST].\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: expected ORDER BY <result-column> [ASC|DESC] [NULLS FIRST|NULLS LAST].\n";
             return true;
         }
         std::string modifier_error;
         if (!parse_order_modifiers(in, order_desc, order_nulls, modifier_error)) {
-            std::cout << "SQLSEL: " << modifier_error << ".\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << modifier_error << ".\n";
             return true;
         }
     }
@@ -2555,7 +2618,7 @@ bool execute_aggregate_term(const std::string& tail,
             limit_n = std::stoll(limit_text, &used);
             if (used != limit_text.size() || limit_n < 0) throw std::invalid_argument("bad");
         } catch (...) {
-            std::cout << "SQLSEL: LIMIT expects a non-negative integer (got '"
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: LIMIT expects a non-negative integer (got '"
                       << limit_text << "').\n";
             return true;
         }
@@ -2568,20 +2631,20 @@ bool execute_aggregate_term(const std::string& tail,
     for (const std::string& token : split_csv(select_list)) {
         AggregateItem item;
         if (!parse_aggregate_item(token, item, error)) {
-            std::cout << "SQLSEL: " << error << ".\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << error << ".\n";
             return true;
         }
         items.push_back(std::move(item));
     }
     if (items.empty()) {
-        std::cout << "SQLSEL: the select list is empty.\n";
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: the select list is empty.\n";
         return true;
     }
 
     std::string source_query = "SELECT * FROM " + from_clause;
     if (!where_text.empty()) source_query += " WHERE " + where_text;
     QueryResult source;
-    if (!execute_select_term(source_query, &source) || !source.ok) return true;
+    if (!execute_select_term(execution, source_query, &source) || !source.ok) return true;
 
     // AIF-169 item 4: SUM(<expr>). The argument is evaluated once per source
     // row into a hidden __AGGX_n column, and the aggregate then reads that
@@ -2593,7 +2656,7 @@ bool execute_aggregate_term(const std::string& tail,
     const auto materialize_argument = [&](AggregateItem& item) -> bool {
         auto compiled = dottalk::expr::compile_where(item.source);
         if (!compiled) {
-            std::cout << "SQLSEL: could not compile aggregate argument '" << item.source
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: could not compile aggregate argument '" << item.source
                       << "': " << compiled.error << ".\n";
             return false;
         }
@@ -2620,7 +2683,7 @@ bool execute_aggregate_term(const std::string& tail,
             } catch (const dottalk::expr::SqlNull&) {
                 kind = dottalk::TupleCellKind::Null;
             } catch (const std::exception& ex) {
-                std::cout << "SQLSEL: aggregate argument '" << item.source
+                diagnostic(execution, DiagnosticCode::Evaluation) << "SQLSEL: aggregate argument '" << item.source
                           << "' failed: " << ex.what() << ".\n";
                 return false;
             }
@@ -2639,13 +2702,13 @@ bool execute_aggregate_term(const std::string& tail,
         group_tokens = split_csv(group_text);
         for (const std::string& token : group_tokens) {
             if (!is_bare_column(token)) {
-                std::cout << "SQLSEL: GROUP BY item '" << token
+                diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: GROUP BY item '" << token
                           << "' must be a column name.\n";
                 return true;
             }
             std::size_t position = 0;
             if (!resolve_result_column(source, token, position, error)) {
-                std::cout << "SQLSEL: " << error << ".\n";
+                diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: " << error << ".\n";
                 return true;
             }
             group_positions.push_back(position);
@@ -2662,12 +2725,12 @@ bool execute_aggregate_term(const std::string& tail,
                 continue;
             }
             if (!resolve_result_column(source, item.source, item.source_pos, error)) {
-                std::cout << "SQLSEL: " << error << ".\n";
+                diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: " << error << ".\n";
                 return true;
             }
             if (std::find(group_positions.begin(), group_positions.end(), item.source_pos) ==
                 group_positions.end()) {
-                std::cout << "SQLSEL: selected column '" << item.source
+                diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: selected column '" << item.source
                           << "' must appear in GROUP BY.\n";
                 return true;
             }
@@ -2679,7 +2742,7 @@ bool execute_aggregate_term(const std::string& tail,
         } else if (item.kind != AggregateKind::CountStar) {
             if (item.argument_expression && !materialize_argument(item)) return true;
             if (!resolve_result_column(source, item.source, item.source_pos, error)) {
-                std::cout << "SQLSEL: " << error << ".\n";
+                diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: " << error << ".\n";
                 return true;
             }
             item.source_type = source.columns[item.source_pos].ftype;
@@ -2691,7 +2754,7 @@ bool execute_aggregate_term(const std::string& tail,
                                       aggregate_type == 'I';
             if ((item.kind == AggregateKind::Sum || item.kind == AggregateKind::Avg) &&
                 !numeric_type) {
-                std::cout << "SQLSEL: " << item.label
+                diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << item.label
                           << " requires a numeric column (got type '" << item.source_type
                           << "').\n";
                 return true;
@@ -2722,7 +2785,7 @@ bool execute_aggregate_term(const std::string& tail,
             AggregateItem hidden;
             if (!parse_aggregate_item(expression, hidden, error) ||
                 hidden.kind == AggregateKind::None) {
-                std::cout << "SQLSEL: unsupported HAVING aggregate '" << expression << "'.\n";
+                diagnostic(execution, DiagnosticCode::Unsupported) << "SQLSEL: unsupported HAVING aggregate '" << expression << "'.\n";
                 return true;
             }
             const bool already_present = std::any_of(items.begin(), items.end(),
@@ -2730,7 +2793,7 @@ bool execute_aggregate_term(const std::string& tail,
             if (!already_present && hidden.kind != AggregateKind::CountStar) {
                 if (hidden.argument_expression && !materialize_argument(hidden)) return true;
                 if (!resolve_result_column(source, hidden.source, hidden.source_pos, error)) {
-                    std::cout << "SQLSEL: " << error << ".\n";
+                    diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: " << error << ".\n";
                     return true;
                 }
                 hidden.source_type = source.columns[hidden.source_pos].ftype;
@@ -2741,7 +2804,7 @@ bool execute_aggregate_term(const std::string& tail,
                                      type == 'Y' || type == 'I';
                 if ((hidden.kind == AggregateKind::Sum || hidden.kind == AggregateKind::Avg) &&
                     !numeric) {
-                    std::cout << "SQLSEL: " << hidden.label
+                    diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << hidden.label
                               << " requires a numeric column (got type '"
                               << hidden.source_type << "').\n";
                     return true;
@@ -2764,7 +2827,7 @@ bool execute_aggregate_term(const std::string& tail,
             AggregateItem hidden;
             if (!parse_aggregate_item(call_text, hidden, error) ||
                 hidden.kind == AggregateKind::None) {
-                std::cout << "SQLSEL: unsupported aggregate '" << call_text << "' in '"
+                diagnostic(execution, DiagnosticCode::Unsupported) << "SQLSEL: unsupported aggregate '" << call_text << "' in '"
                           << items[index].label << "'"
                           << (error.empty() ? std::string() : ": " + error) << ".\n";
                 return true;
@@ -2780,7 +2843,7 @@ bool execute_aggregate_term(const std::string& tail,
                 if (hidden.kind != AggregateKind::CountStar) {
                     if (hidden.argument_expression && !materialize_argument(hidden)) return true;
                     if (!resolve_result_column(source, hidden.source, hidden.source_pos, error)) {
-                        std::cout << "SQLSEL: " << error << ".\n";
+                        diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: " << error << ".\n";
                         return true;
                     }
                     hidden.source_type = source.columns[hidden.source_pos].ftype;
@@ -2791,7 +2854,7 @@ bool execute_aggregate_term(const std::string& tail,
                                          type == 'Y' || type == 'I';
                     if ((hidden.kind == AggregateKind::Sum || hidden.kind == AggregateKind::Avg) &&
                         !numeric) {
-                        std::cout << "SQLSEL: " << hidden.label
+                        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << hidden.label
                                   << " requires a numeric column (got type '"
                                   << hidden.source_type << "').\n";
                         return true;
@@ -2936,7 +2999,7 @@ bool execute_aggregate_term(const std::string& tail,
         if (!items[index].post_expression) continue;
         auto compiled = dottalk::expr::compile_where(items[index].rewritten);
         if (!compiled) {
-            std::cout << "SQLSEL: could not compile select item '" << items[index].label
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: could not compile select item '" << items[index].label
                       << "': " << compiled.error << ".\n";
             return true;
         }
@@ -2971,7 +3034,7 @@ bool execute_aggregate_term(const std::string& tail,
                 out.values[index].clear();
                 out.cell_kinds[index] = dottalk::TupleCellKind::Null;
             } catch (const std::exception& ex) {
-                std::cout << "SQLSEL: select item '" << items[index].label << "' failed: "
+                diagnostic(execution, DiagnosticCode::Evaluation) << "SQLSEL: select item '" << items[index].label << "' failed: "
                           << ex.what()
                           << " (a column used outside an aggregate must appear in GROUP BY).\n";
                 return true;
@@ -2989,7 +3052,7 @@ bool execute_aggregate_term(const std::string& tail,
         }
         auto compiled = dottalk::expr::compile_where(rewritten);
         if (!compiled) {
-            std::cout << "SQLSEL: could not compile the HAVING predicate: " << having_text
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: could not compile the HAVING predicate: " << having_text
                       << " (" << compiled.error << ")\n";
             return true;
         }
@@ -3005,7 +3068,7 @@ bool execute_aggregate_term(const std::string& tail,
             }
             const PredicateVerdict verdict = evaluate_tuple_predicate(compiled.program.get(), evaluation, having_view_ctx);
             if (verdict.state == PredicateState::Error) {
-                std::cout << "SQLSEL: HAVING evaluation failed: " << verdict.error << "\n";
+                diagnostic(execution, DiagnosticCode::Evaluation) << "SQLSEL: HAVING evaluation failed: " << verdict.error << "\n";
                 return true;
             }
             if (verdict.state == PredicateState::True) retained.push_back(std::move(row));
@@ -3029,13 +3092,13 @@ bool execute_aggregate_term(const std::string& tail,
     if (select_distinct) {
         const std::size_t before = result.rows.size();
         distinct_rows(result.rows);
-        std::cout << "SQLSEL: DISTINCT reduced " << before << " row(s) to "
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: DISTINCT reduced " << before << " row(s) to "
                   << result.rows.size() << " row(s).\n";
     }
     if (!order_text.empty()) {
         std::size_t order_column = 0;
         if (!resolve_result_column(result, order_text, order_column, error)) {
-            std::cout << "SQLSEL: ORDER BY " << error << ".\n";
+            diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: ORDER BY " << error << ".\n";
             return true;
         }
         std::stable_sort(result.rows.begin(), result.rows.end(), [&](const auto& left,
@@ -3044,7 +3107,7 @@ bool execute_aggregate_term(const std::string& tail,
                                     right.values[order_column], right.cell_kind(order_column),
                                     order_desc, order_nulls);
         });
-        std::cout << "SQLSEL: aggregate ORDER BY " << order_text
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: aggregate ORDER BY " << order_text
                   << (order_desc ? " DESC" : " ASC")
                   << (order_nulls == NullsOrder::Default ? "" : nulls_order_label(order_desc, order_nulls)) << " -- materialized sort over "
                   << result.rows.size() << " group(s).\n";
@@ -3065,17 +3128,17 @@ bool execute_aggregate_term(const std::string& tail,
                 if (!skipped.empty()) skipped += ", ";
                 skipped += std::to_string(nulls[i]) + " NULL";
             }
-            std::cout << "SQLSEL: " << items[i].label << " aggregate -- "
+            diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: " << items[i].label << " aggregate -- "
                       << contributed[i] << " of " << (contributed[i] + blanks[i] + nulls[i])
                       << " row(s) carried a value; " << skipped << ".\n";
         }
     }
-    std::cout << "SQLSEL: aggregation produced " << result.rows.size()
+    diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: aggregation produced " << result.rows.size()
               << " group row(s) from " << source.rows.size() << " source row(s).\n";
     if (result_out) *result_out = std::move(result);
     else emit_query_result(result);
     if (limit_n >= 0 && before_limit > static_cast<std::size_t>(limit_n)) {
-        std::cout << "SQLSEL: LIMIT reached; "
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: LIMIT reached; "
                   << (before_limit - static_cast<std::size_t>(limit_n))
                   << " more row(s) available.\n";
     }
@@ -3137,7 +3200,7 @@ void print_statement_usage() {
         << "  are refused.\n";
 }
 
-bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
+bool execute_select_term(QueryExecution& execution, const std::string& tail_in, QueryResult* result_out) {
     if (result_out) *result_out = QueryResult{};
     const std::string tail = trim(tail_in);
     if (tail.empty()) return false;
@@ -3153,15 +3216,15 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
     const std::size_t from_pos = find_kw(tail, "FROM", list_start);
     if (from_pos == std::string::npos) {
         if (!had_select) return false;   // no SELECT, no FROM -> legacy predicate-scan path
-        std::cout << "SQLSEL: expected FROM after the select list.\n";
-        print_statement_usage();
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: expected FROM after the select list.\n";
+        if (execution.cli) print_statement_usage();
         return true;
     }
 
     std::string select_list = trim(tail.substr(list_start, from_pos - list_start));
     if (select_list.empty()) {
-        std::cout << "SQLSEL: the select list is empty.\n";
-        print_statement_usage();
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: the select list is empty.\n";
+        if (execution.cli) print_statement_usage();
         return true;
     }
     bool select_distinct = false;
@@ -3169,7 +3232,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
         select_distinct = true;
         select_list = trim(select_list.substr(8));
         if (select_list.empty()) {
-            std::cout << "SQLSEL: DISTINCT requires a select list.\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: DISTINCT requires a select list.\n";
             return true;
         }
     }
@@ -3184,7 +3247,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
             if (find_kw(up(token), "SUM") == 0 || find_kw(up(token), "AVG") == 0 ||
                 find_kw(up(token), "MIN") == 0 || find_kw(up(token), "MAX") == 0 ||
                 find_kw(up(token), "COUNT") == 0) {
-                return execute_aggregate_term(tail, select_list, select_distinct, result_out);
+                return execute_aggregate_term(execution, tail, select_list, select_distinct, result_out);
             }
             continue;
         }
@@ -3198,7 +3261,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
         }
     }
     if (has_grouping_clause || has_new_aggregate) {
-        return execute_aggregate_term(tail, select_list, select_distinct, result_out);
+        return execute_aggregate_term(execution, tail, select_list, select_distinct, result_out);
     }
 
     bool expression_projection = false;
@@ -3227,7 +3290,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
                           .find(',') != std::string::npos;
     }
     if (expression_projection || multi_order) {
-        return execute_expression_projection(tail, select_list, select_distinct, result_out);
+        return execute_expression_projection(execution, tail, select_list, select_distinct, result_out);
     }
 
     // Optional trailing clauses, in grammar order.
@@ -3247,7 +3310,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
     if (!has_join) {
         std::string table_error;
         if (!parse_table_ref(table_clause, single_table, table_error)) {
-            std::cout << "SQLSEL: " << table_error << ".\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << table_error << ".\n";
             return true;
         }
         table_name = single_table.name;
@@ -3260,7 +3323,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
         if (limit_pos != std::string::npos && limit_pos > where_pos) where_end = std::min(where_end, limit_pos);
         where_text = trim(tail.substr(where_pos + 5, where_end - (where_pos + 5)));
         if (where_text.empty()) {
-            std::cout << "SQLSEL: WHERE requires a predicate.\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: WHERE requires a predicate.\n";
             return true;
         }
     }
@@ -3277,21 +3340,21 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
         std::string by_tok;
         os >> by_tok;
         if (up(by_tok) != "BY") {
-            std::cout << "SQLSEL: expected ORDER BY <field> [ASC|DESC].\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: expected ORDER BY <field> [ASC|DESC].\n";
             return true;
         }
         os >> order_field;
         if (order_field.empty()) {
-            std::cout << "SQLSEL: ORDER BY requires a field name.\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: ORDER BY requires a field name.\n";
             return true;
         }
         std::string modifier_error;
         if (!parse_order_modifiers(os, order_desc, order_nulls, modifier_error)) {
-            std::cout << "SQLSEL: " << modifier_error << ".\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << modifier_error << ".\n";
             return true;
         }
         if (!is_bare_column(order_field)) {
-            std::cout << "SQLSEL: ORDER BY accepts a bare field name (got '" << order_field << "').\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: ORDER BY accepts a bare field name (got '" << order_field << "').\n";
             return true;
         }
         // strip any TABLE. prefix for the field read
@@ -3300,7 +3363,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
             if (dot != std::string::npos) {
                 const std::string qualifier = order_field.substr(0, dot);
                 if (!qualifier_matches(single_table, qualifier)) {
-                    std::cout << "SQLSEL: ORDER BY qualifier '" << qualifier
+                    diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: ORDER BY qualifier '" << qualifier
                               << "' does not name table alias '" << single_table.alias << "'.\n";
                     return true;
                 }
@@ -3317,7 +3380,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
             limit_n = std::stoll(limit_text, &used);
             if (used != limit_text.size() || limit_n < 0) throw std::invalid_argument("bad");
         } catch (...) {
-            std::cout << "SQLSEL: LIMIT expects a non-negative integer (got '" << limit_text << "').\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: LIMIT expects a non-negative integer (got '" << limit_text << "').\n";
             return true;
         }
     }
@@ -3326,16 +3389,16 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
     // resolver below so no REL/session state can leak into matching.
     if (has_join) {
         if (find_subquery_paren(where_text) != std::string::npos) {
-            std::cout << "SQLSEL: P4.7 subquery predicates currently require a single-table "
+            diagnostic(execution, DiagnosticCode::Unsupported) << "SQLSEL: P4.7 subquery predicates currently require a single-table "
                          "outer query; joined outer scopes arrive with generalized JOIN.\n";
             return true;
         }
         if (!select_distinct) {
-            return execute_join(select_list, table_clause, where_text,
+            return execute_join(execution, select_list, table_clause, where_text,
                                 order_field, order_desc, order_nulls, limit_n, result_out);
         }
         QueryResult result;
-        if (!execute_join(select_list, table_clause, where_text,
+        if (!execute_join(execution, select_list, table_clause, where_text,
                           order_field, order_desc, order_nulls, -1, &result) || !result.ok) {
             return true;
         }
@@ -3345,7 +3408,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
         if (limit_n >= 0 && result.rows.size() > static_cast<std::size_t>(limit_n)) {
             result.rows.resize(static_cast<std::size_t>(limit_n));
         }
-        std::cout << "SQLSEL: DISTINCT reduced " << input_rows << " row(s) to "
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: DISTINCT reduced " << input_rows << " row(s) to "
                   << distinct_count << " row(s).\n";
         if (result_out) {
             *result_out = std::move(result);
@@ -3353,7 +3416,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
             emit_query_result(result);
         }
         if (limit_n >= 0 && distinct_count > static_cast<std::size_t>(limit_n)) {
-            std::cout << "SQLSEL: LIMIT reached; "
+            diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: LIMIT reached; "
                       << (distinct_count - static_cast<std::size_t>(limit_n))
                       << " more row(s) available.\n";
         }
@@ -3361,10 +3424,10 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
     }
 
     // --- resolve FROM against OPEN work areas (statement-scoped) -------------
-    xbase::DbArea* area = resolve_sqlsel_area(table_name);
+    xbase::DbArea* area = execution.resolve(table_name);
     if (!area) {
-        std::cout << "SQLSEL: table '" << table_name << "' is not open.\n";
-        std::cout << "        Open it first (USE " << table_name
+        diagnostic(execution, DiagnosticCode::UnknownTable) << "SQLSEL: table '" << table_name << "' is not open.\n";
+        diagnostic(execution, DiagnosticCode::Syntax) << "        Open it first (USE " << table_name
                   << ") -- SQLSEL reads open work areas.\n";
         return true;
     }
@@ -3374,9 +3437,9 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
     // workspace. Feed that exact handle to the house tuple builder. Repeating a
     // logical-name lookup here would throw the workspace decision away and
     // become ambiguous when another workspace has the same table name.
-    const int resolved_slot = cli::slot_of_area(area);
+    const int resolved_slot = (execution.cli ? cli::slot_of_area(area) : 0);
     if (resolved_slot < 0) {
-        std::cout << "SQLSEL: could not determine the resolved table's work-area slot.\n";
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: could not determine the resolved table's work-area slot.\n";
         return true;
     }
     const std::string area_label = "#" + std::to_string(resolved_slot);
@@ -3389,7 +3452,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
     }
     const bool count_star = (up(count_norm) == "COUNT(*)");
     if (count_star && !order_field.empty()) {
-        std::cout << "SQLSEL: ORDER BY does not apply to COUNT(*).\n";
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: ORDER BY does not apply to COUNT(*).\n";
         return true;
     }
 
@@ -3401,14 +3464,14 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
     } else {
         const std::vector<std::string> cols = split_csv(select_list);
         if (cols.empty()) {
-            std::cout << "SQLSEL: the select list is empty.\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: the select list is empty.\n";
             return true;
         }
         for (const auto& c : cols) {
             if (!is_bare_column(c)) {
-                std::cout << "SQLSEL: '" << c << "' is not a bare column name.\n";
-                std::cout << "        v1 projects bare columns only; expression projection\n";
-                std::cout << "        is not yet supported (it would report empty values).\n";
+                diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: '" << c << "' is not a bare column name.\n";
+                diagnostic(execution, DiagnosticCode::Syntax) << "        v1 projects bare columns only; expression projection\n";
+                diagnostic(execution, DiagnosticCode::Syntax) << "        is not yet supported (it would report empty values).\n";
                 return true;
             }
             if (!spec.empty()) spec.push_back(',');
@@ -3418,7 +3481,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
             } else {
                 const std::string qualifier = c.substr(0, dot);
                 if (!qualifier_matches(single_table, qualifier)) {
-                    std::cout << "SQLSEL: select qualifier '" << qualifier
+                    diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: select qualifier '" << qualifier
                               << "' does not name table alias '" << single_table.alias << "'.\n";
                     return true;
                 }
@@ -3448,7 +3511,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
             const std::string field = dot == std::string::npos ? token : token.substr(dot + 1);
             const auto index = field_index_ci(*area, field);
             if (!index) {
-                std::cout << "SQLSEL: column '" << token << "' was not found in "
+                diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: column '" << token << "' was not found in "
                           << table_name << ".\n";
                 return true;
             }
@@ -3466,7 +3529,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
     if (!where_text.empty() && !subquery_where) {
         auto compiled = dottalk::expr::compile_where(where_text);
         if (!compiled) {
-            std::cout << "SQLSEL: could not compile the WHERE predicate: " << where_text
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: could not compile the WHERE predicate: " << where_text
                       << " (" << compiled.error << ")\n";
             return true;
         }
@@ -3478,7 +3541,8 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
 
     // --- scan, projecting each surviving row ---------------------------------
     // Cursor neutrality (R16b): remember where every cursor was and put it back.
-    cli::ScopedEngineArea keep_current_area;
+    std::optional<cli::ScopedEngineArea> keep_current_area;
+    if (execution.cli) keep_current_area.emplace();
     const int64_t saved_recno = static_cast<int64_t>(area->recno());
 
     dottalk::TupleBuildOptions opts;
@@ -3497,7 +3561,8 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
     std::string scan_error;
 
     {
-        cli::ScopedAreaSelect focus(area);
+        std::optional<cli::ScopedAreaSelect> focus;
+        if (execution.cli) focus.emplace(area);
         // PERF-1b (AIF-168): compile the predicate-row plan ONCE. The old
         // per-row build_tuple_from_spec call re-parsed the spec, re-resolved
         // the area, and resolved every field name three times per column on
@@ -3506,7 +3571,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
         // carries the alias-prefixed names.
         dottalk::TupleBuildPlan predicate_plan;
         if (pred || subquery_where) {
-            predicate_plan = dottalk::compile_tuple_plan(area_label + ".*", opts);
+            predicate_plan = dottalk::compile_tuple_plan(area_label + ".*", opts, execution.cli ? nullptr : area);
             if (predicate_plan.ok) {
                 for (auto& column : predicate_plan.prototype.columns) {
                     column.name = single_table.alias + "." + column.field;
@@ -3569,7 +3634,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
         // it to the same physical universe.
         bool parallel_done = false;
         if (scan_error.empty()) {
-            const int requested = cli::Settings::parallelWorkers();
+            const int requested = execution.parallel_workers;
             if (requested >= 2) {
                 const int64_t rec_count = static_cast<int64_t>(area->recCount());
                 std::string decline;
@@ -3633,7 +3698,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
                 }
 
                 if (!decline.empty()) {
-                    std::cout << "SQLSEL: parallel declined -- " << decline
+                    diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: parallel declined -- " << decline
                               << "; scanning serial.\n";
                 } else {
                     struct WorkerOut {
@@ -3735,7 +3800,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
                                                std::make_move_iterator(o.found.end()));
                             }
                         }
-                        std::cout << "SQLSEL: single-table scan access path -- parallel "
+                        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: single-table scan access path -- parallel "
                                   << "(workers=" << workers << ", rows=" << rec_count
                                   << ", recno-range partitions).\n";
                     }
@@ -3769,20 +3834,21 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
 
                 if (keep && (pred || subquery_where)) {
                     if (!serial_row_built) {
-                        serial_row_holder = dottalk::build_tuple_from_plan(predicate_plan);
+                        serial_row_holder = (execution.cli ? dottalk::build_tuple_from_plan(predicate_plan) : dottalk::build_tuple_for_area(predicate_plan, *area));
                         if (!serial_row_holder.ok) {
                             scan_error = "predicate row build failed: " + serial_row_holder.error;
                             break;
                         }
                         serial_row_built = true;
                     } else {
-                        dottalk::refill_tuple_from_plan(predicate_plan, serial_row_holder.row);
+                        if (execution.cli) dottalk::refill_tuple_from_plan(predicate_plan, serial_row_holder.row);
+                        else dottalk::refill_tuple_for_area(predicate_plan, *area, serial_row_holder.row);
                     }
                     const dottalk::TupleRow& predicate_row = serial_row_holder.row;
                     if (subquery_where) {
                         PredicateState verdict = PredicateState::Error;
                         std::string predicate_error;
-                        if (!evaluate_sql_predicate(where_text, predicate_row,
+                        if (!evaluate_sql_predicate(execution, where_text, predicate_row,
                                                     subquery_runtime, verdict,
                                                     predicate_error)) {
                             scan_error = "subquery predicate failed: " + predicate_error;
@@ -3859,7 +3925,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
             // bare-field specs resolve against the same current area they
             // always did.
             const dottalk::TupleBuildPlan projection_plan =
-                dottalk::compile_tuple_plan(spec, opts);
+                dottalk::compile_tuple_plan(spec, opts, execution.cli ? nullptr : area);
             if (!projection_plan.ok) {
                 scan_error = "projection failed: " + projection_plan.error;
             }
@@ -3876,7 +3942,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
                     if (!area->gotoRec64Raw(static_cast<std::uint64_t>(m.recno))) break;
                 } catch (...) { break; }
 
-                const dottalk::TupleBuildResult r = dottalk::build_tuple_from_plan(projection_plan);
+                const dottalk::TupleBuildResult r = (execution.cli ? dottalk::build_tuple_from_plan(projection_plan) : dottalk::build_tuple_for_area(projection_plan, *area));
                 if (!r.ok) { scan_error = "projection failed: " + r.error; break; }
                 dottalk::TupleRow projected = r.row;
                 projected.columns = result.columns;
@@ -3901,12 +3967,12 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
     }
 
     if (!scan_error.empty()) {
-        std::cout << "SQLSEL: " << scan_error << "\n";
+        diagnostic(execution, DiagnosticCode::Evaluation) << "SQLSEL: " << scan_error << "\n";
         return true;
     }
 
     if (subquery_where) {
-        std::cout << "SQLSEL: subquery evaluation count -- correlated="
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: subquery evaluation count -- correlated="
                   << subquery_runtime.correlated_evaluations << ", uncorrelated="
                   << subquery_runtime.uncorrelated_evaluations << ".\n";
     }
@@ -3924,7 +3990,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
         const std::size_t input_rows = result.rows.size();
         distinct_rows(result.rows);
         pre_limit_count = result.rows.size();
-        std::cout << "SQLSEL: DISTINCT reduced " << input_rows << " row(s) to "
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: DISTINCT reduced " << input_rows << " row(s) to "
                   << pre_limit_count << " row(s).\n";
         if (limit_n >= 0 && result.rows.size() > static_cast<std::size_t>(limit_n)) {
             result.rows.resize(static_cast<std::size_t>(limit_n));
@@ -3937,7 +4003,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
         emit_query_result(result);
     }
     if (!count_star && limit_n >= 0 && pre_limit_count > static_cast<std::size_t>(limit_n)) {
-        std::cout << "SQLSEL: LIMIT reached; "
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: LIMIT reached; "
                   << (pre_limit_count - static_cast<std::size_t>(limit_n))
                   << " more row(s) available.\n";
     }
@@ -3945,7 +4011,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
         // Report the access path. A plan choice is never silent: this v1 always
         // materializes and sorts; the index-ordered path arrives with the first
         // production seek() consumer (P1.5).
-        std::cout << "SQLSEL: ORDER BY " << order_field
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: ORDER BY " << order_field
                   << (order_desc ? " DESC" : " ASC")
                   << (order_nulls == NullsOrder::Default ? "" : nulls_order_label(order_desc, order_nulls))
                   << " -- materialized sort over " << matched_total << " matching row(s).\n";
@@ -4657,7 +4723,8 @@ bool materialize_dml_source(const TableRef& table,
                             std::vector<dottalk::TupleRow>& rows,
                             std::string& error) {
     const auto columns = join_source_columns(table);
-    if (!materialize_join_source(table, columns, rows, error)) return false;
+    auto execution = cli_execution();
+    if (!materialize_join_source(execution, table, columns, rows, error)) return false;
     // READ-YOUR-OWN-WRITES, PER TABLE. This used to ask whether the ONE
     // enlisted area was this one. With N enlisted it has to ask which -- and a
     // table that is not enlisted has no staged changes to fold in, which is the
@@ -5057,20 +5124,20 @@ bool execute_delete_statement(const std::string& statement) {
     return finish_dml_statement(implicit_scope, "DELETE", changes.size());
 }
 
-bool try_execute_select(const std::string& tail_in) {
+bool try_execute_select(QueryExecution& execution, const std::string& tail_in, QueryResult* result_out) {
     std::vector<std::string> terms;
     std::vector<SetOperation> operations;
     std::string error;
     if (!split_set_expression(trim(tail_in), terms, operations, error)) {
-        std::cout << "SQLSEL: " << error << ".\n";
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << error << ".\n";
         return true;
     }
-    if (operations.empty()) return execute_select_term(tail_in, nullptr);
+    if (operations.empty()) return execute_select_term(execution, tail_in, result_out);
 
     for (const std::string& term : terms) {
         if (find_kw(term, "ORDER") != std::string::npos ||
             find_kw(term, "LIMIT") != std::string::npos) {
-            std::cout << "SQLSEL: P4.5 set expressions do not accept ORDER BY or LIMIT; "
+            diagnostic(execution, DiagnosticCode::Unsupported) << "SQLSEL: P4.5 set expressions do not accept ORDER BY or LIMIT; "
                          "materialize or filter each source before combining it.\n";
             return true;
         }
@@ -5078,9 +5145,9 @@ bool try_execute_select(const std::string& tail_in) {
 
     std::vector<QueryResult> results(terms.size());
     for (std::size_t i = 0; i < terms.size(); ++i) {
-        if (!execute_select_term(terms[i], &results[i]) || !results[i].ok) return true;
+        if (!execute_select_term(execution, terms[i], &results[i]) || !results[i].ok) return true;
         if (i > 0 && !set_columns_compatible(results[0], results[i], error)) {
-            std::cout << "SQLSEL: " << error << ".\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << error << ".\n";
             return true;
         }
     }
@@ -5095,7 +5162,7 @@ bool try_execute_select(const std::string& tail_in) {
         const std::size_t right_count = results[i + 1].rows.size();
         results[i] = apply_set_operation(std::move(results[i]), std::move(results[i + 1]),
                                          operations[i]);
-        std::cout << "SQLSEL: INTERSECT set operation -- left=" << left_count
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: INTERSECT set operation -- left=" << left_count
                   << ", right=" << right_count << ", output=" << results[i].rows.size()
                   << ".\n";
         results.erase(results.begin() + static_cast<std::ptrdiff_t>(i + 1));
@@ -5107,12 +5174,43 @@ bool try_execute_select(const std::string& tail_in) {
         const std::size_t left_count = result.rows.size();
         const std::size_t right_count = results[i + 1].rows.size();
         result = apply_set_operation(std::move(result), std::move(results[i + 1]), operations[i]);
-        std::cout << "SQLSEL: " << set_operation_name(operations[i])
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: " << set_operation_name(operations[i])
                   << " set operation -- left=" << left_count << ", right=" << right_count
                   << ", output=" << result.rows.size() << ".\n";
     }
-    emit_query_result(result);
+    if (result_out) *result_out = std::move(result); else emit_query_result(result);
     return true;
+}
+
+bool try_execute_select(const std::string& statement) {
+    auto execution = cli_execution();
+    return try_execute_select(execution, statement, nullptr);
+}
+SelectResult execute_select(const SelectContext& context, const std::string& statement) {
+    QueryExecution execution;
+    execution.context = context;
+    SelectResult result;
+    try {
+        if (leading_word(statement) != "SELECT") {
+            execution.diagnostics.emplace_back(DiagnosticCode::Unsupported, "Only SELECT is accepted by this context");
+        } else {
+            try_execute_select(execution, statement_without_semicolon(statement), &result.rows);
+        }
+    } catch (const UnsupportedSelect& e) {
+        execution.diagnostics.emplace_back(DiagnosticCode::Unsupported, e.what());
+        result.rows = {};
+    } catch (const std::exception& e) {
+        execution.diagnostics.emplace_back(DiagnosticCode::Internal, e.what());
+        result.rows = {};
+    } catch (...) {
+        execution.diagnostics.emplace_back(DiagnosticCode::Internal, "Unknown SELECT failure");
+        result.rows = {};
+    }
+    if (!result.rows.ok && execution.diagnostics.empty())
+        execution.diagnostics.emplace_back(DiagnosticCode::Internal, "SELECT produced no result");
+    for (const auto& d : execution.diagnostics) if (d.is_error()) { result.rows = {}; break; }
+    result.diagnostics = std::move(execution.diagnostics);
+    return result;
 }
 
 bool transaction_active() noexcept {

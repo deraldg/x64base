@@ -1,6 +1,6 @@
 # AIF-177 read-only SQL integration handoff
 
-Status: design-intended, review-needed; no new SQL runtime claim.
+Status: review-needed; explicit query context tested locally; driver SQL execution not enabled.
 Owner member.derald; ODBC steward member.ai.codex; SQLsel steward
 member.ai.claude.cowork. Run CODEX-20261201-ODBC-005, 2026-12-01.
 
@@ -10,8 +10,12 @@ Execution record: CODEX-20261202-ODBC-006 completed gates 0 and 1 and the
 carrier portion of gate 2. Full CLI build and Curated Suite 39/39 passed;
 18/18 SQLSEL specs passed before and after moving the unchanged tuple types
 and QueryResult into include/sqlsel. The next-implicit-DML test reproduced the
-autocommit issue (expected red). Explicit context/resolver and diagnostics are
-still unimplemented. See SESSION_CLOSEOUT_ODBC_SQLSEL_EXTRACTION_2026-12-02.md.
+autocommit issue (expected red). ODBC-006 committed locally as 255a04c23 after
+another Curated Suite 39/39 pass. ODBC-007 now implements the explicit context,
+structured diagnostics and D6 shared reader leases. Exact SQLSEL 18/18,
+SQLCONTEXT, native lock tests and ODBC CTest 2/2 pass locally. The standalone
+consumer/link boundary and actual ODBC execution/fetch remain next. See
+SESSION_CLOSEOUT_ODBC_SQLSEL_CONTEXT_2026-12-02.md for proof and limits.
 
 This is the single implementation plan, reconciled with Claude's
 X64BASE_ODBC_SQLSEL_SEAM_HANDOFF_V1.md (5790188a2, owner rulings cd932536c).
@@ -49,7 +53,7 @@ SQLSEL_STORED_NULL, SQLSEL_SUBQUERIES, SQLSEL_WORKSPACE.
 
 All five owner rulings are recorded, not awaiting another decision: D1 blank
 date/logical errors by default with explicit NULL-with-info opt-in; D2 refused
-lock is 40001; D3 transaction SELECT sees its own staged writes, committed-only
+foreign-owner lock contention is 40001 (D6 access failure is non-retryable); D3 transaction SELECT sees its own staged writes, committed-only
 outside transactions; D4 UPDATE/DELETE without WHERE refused as 0A000; D5 x64
 C reports SQL_CHAR. D3 remains a separately tested SQLsel write-phase change.
 Fetch and DML are deferred from this extraction slice. No parameter literal

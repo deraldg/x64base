@@ -480,7 +480,7 @@ TupleBuildResult build_tuple_from_spec(const std::string& spec_in, const TupleBu
 // texts line for line (kept duplicated rather than refactored so the proven
 // per-row path above is untouched); the per-row half lives in
 // build_tuple_from_plan below.
-TupleBuildPlan compile_tuple_plan(const std::string& spec_in, const TupleBuildOptions& opt) {
+TupleBuildPlan compile_tuple_plan(const std::string& spec_in, const TupleBuildOptions& opt, xbase::DbArea* explicit_area) {
     TupleBuildPlan plan;
     plan.opt = opt;
 
@@ -494,6 +494,13 @@ TupleBuildPlan compile_tuple_plan(const std::string& spec_in, const TupleBuildOp
         while (std::getline(ss, tok, ',')) toks.push_back(tok);
     }
 
+    // Explicit plans accept only local #0 fields; never consult shell aliases.
+    if (explicit_area) for (const auto& tok : toks) {
+        if (trim(tok).rfind("#0.", 0) != 0) {
+            plan.error = "Explicit tuple plan requires local #0 fields";
+            return plan;
+        }
+    }
     const auto pr = parse_tokens(toks);
     if (!pr.ok) {
         plan.ok = false;
@@ -503,7 +510,11 @@ TupleBuildPlan compile_tuple_plan(const std::string& spec_in, const TupleBuildOp
 
     std::vector<std::pair<int, std::string>> items;
     for (const auto& r : pr.refs) {
-        auto v = expand(r);
+        std::vector<std::pair<int, std::string>> v;
+        if (!explicit_area) v = expand(r);
+        else if (r.field == "*") {
+            for (const auto& field : explicit_area->fields()) v.emplace_back(0, field.name);
+        } else v.emplace_back(0, r.field);
         items.insert(items.end(), v.begin(), v.end());
     }
 
@@ -522,7 +533,7 @@ TupleBuildPlan compile_tuple_plan(const std::string& spec_in, const TupleBuildOp
         const int slot = item.first;
         const std::string fieldName = item.second;
 
-        const xbase::DbArea* ar = resolve_area(static_cast<std::size_t>(slot));
+        const xbase::DbArea* ar = explicit_area ? explicit_area : resolve_area(static_cast<std::size_t>(slot));
         std::string canonicalField = fieldName;
         const bool have_area = area_is_open(ar);
         int field1 = 0;
@@ -559,7 +570,7 @@ TupleBuildPlan compile_tuple_plan(const std::string& spec_in, const TupleBuildOp
 
         std::string colName = canonicalField;
         if (opt.header_area_prefix) {
-            const std::string areaName = area_display_name_upper(slot);
+            const std::string areaName = explicit_area ? basename_upper(explicit_area->name()) : area_display_name_upper(slot);
             if (!areaName.empty()) colName = areaName + "." + canonicalField;
         }
 
@@ -591,7 +602,7 @@ TupleBuildPlan compile_tuple_plan(const std::string& spec_in, const TupleBuildOp
     }
 
     for (int slot : touched_order) {
-        const xbase::DbArea* ar = resolve_area(static_cast<std::size_t>(slot));
+        const xbase::DbArea* ar = explicit_area ? explicit_area : resolve_area(static_cast<std::size_t>(slot));
         if (!area_is_open(ar)) continue;
         TupleBuildPlan::FragmentSeed seed;
         seed.slot = slot;
@@ -602,6 +613,10 @@ TupleBuildPlan compile_tuple_plan(const std::string& spec_in, const TupleBuildOp
 
     plan.ok = true;
     return plan;
+}
+
+TupleBuildPlan compile_tuple_plan(const std::string& spec, const TupleBuildOptions& opt) {
+    return compile_tuple_plan(spec, opt, nullptr);
 }
 
 TupleBuildResult build_tuple_from_plan(const TupleBuildPlan& plan) {

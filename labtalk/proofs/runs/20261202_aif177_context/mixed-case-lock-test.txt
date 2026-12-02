@@ -1,0 +1,7 @@
+Test project D:/code/ccode/build
+    Start 21: dottalkpp_lock_protocol_test
+1/1 Test #21: dottalkpp_lock_protocol_test .....   Passed    7.91 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   7.93 sec

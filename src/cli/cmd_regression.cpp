@@ -34,6 +34,7 @@
 //   REGRESSION RUN <name> [QUIET] [LOG [<path>]]
 //   REGRESSION <name> [QUIET] [LOG [<path>]]
 //   REGRESSION CURATED SUITE [QUIET] [LOG [<path>]]
+//   REGRESSION SQLCONTEXT [QUIET] [LOG [<path>]]
 //   REGRESSION TRIGGERVETO [NORMAL|SELFTEST|MULTIREP|AFTER|RECOVERY] [QUIET] [LOG [<path>]]
 //   REGRESSION GRPNATIVE [QUIET] [LOG [<path>]]
 //   REGRESSION GRPFAIL [QUIET] [LOG [<path>]]
@@ -162,6 +163,8 @@
 using xbase::DbArea;
 
 extern "C" xbase::XBaseEngine* shell_engine();
+
+bool run_sqlsel_context_regression();
 
 namespace {
 
@@ -8112,7 +8115,7 @@ void cmd_REGRESSION(DbArea& area, std::istringstream& in)
     }
 
     if (op == "TRIGGERVETO" || op == "GRPNATIVE" || op == "GRPFAIL" ||
-        op == "FIXTURECHECK" || op == "GRPMINT") {
+        op == "FIXTURECHECK" || op == "GRPMINT" || op == "SQLCONTEXT") {
         std::string mode = "NORMAL";
         if (op == "TRIGGERVETO") {
             const auto position = in.tellg();
@@ -8138,7 +8141,8 @@ void cmd_REGRESSION(DbArea& area, std::istringstream& in)
             return;
         }
         RegressionOutcome outcome;
-        if (op == "FIXTURECHECK") outcome = run_fixture_detector_selftest(area);
+        if (op == "SQLCONTEXT") outcome = run_sqlsel_context_regression() ? RegressionOutcome::Passed : RegressionOutcome::Failed;
+        else if (op == "FIXTURECHECK") outcome = run_fixture_detector_selftest(area);
         else if (op == "GRPMINT") outcome = run_group_mint_arm(area);
         else {
             const bool ok = op == "TRIGGERVETO" ? run_trigger_veto_arm(area, mode)

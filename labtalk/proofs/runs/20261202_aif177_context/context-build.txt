@@ -1,0 +1,12 @@
+MSBuild version 17.14.60+43b635718 for .NET Framework
+
+  Checking File Globs
+  memo.vcxproj -> D:\code\ccode\build\src\memo\Release\memo.lib
+  xindex.vcxproj -> D:\code\ccode\build\src\xindex\Release\xindex.lib
+  xbase.vcxproj -> D:\code\ccode\build\src\xbase\Release\xbase.lib
+  dottalk_value.vcxproj -> D:\code\ccode\build\src\Release\dottalk_value.lib
+  dottalk_tvui.vcxproj -> D:\code\ccode\build\src\tv\Release\dottalk_tvui.lib
+  xexpr.vcxproj -> D:\code\ccode\build\src\xexpr\Release\xexpr.lib
+  sqlsel.vcxproj -> D:\code\ccode\build\src\sqlsel\Release\sqlsel.lib
+  sqlsel_context_regression.cpp
+  dottalkpp.vcxproj -> D:\code\ccode\build\src\Release\dottalkpp.exe

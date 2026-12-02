@@ -62,6 +62,7 @@ struct TupleBuildPlan {
 };
 
 TupleBuildPlan compile_tuple_plan(const std::string& spec, const TupleBuildOptions& opt);
+TupleBuildPlan compile_tuple_plan(const std::string& spec, const TupleBuildOptions& opt, xbase::DbArea* area);
 TupleBuildResult build_tuple_from_plan(const TupleBuildPlan& plan);
 
 // PERF-2 (AIF-168): build a plan's row from an EXPLICIT area instead of the

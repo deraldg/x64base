@@ -165,3 +165,42 @@ diagnostic sink, query API, driver capability, fetch or DML behavior is added.
 Autocommit continuation test is RED: the second implicit UPDATE silently stages
 after a vetoed commit. Existing trigger control/refusal/recovery checks stay green.
 New evidence is local pending commit; see the ODBC-006 closeout.
+
+## ODBC-007 context/diagnostic extraction preflight
+
+Targets: sqlsel_statement.cpp/.hpp, tuple_builder.cpp/.hpp, public SQLsel
+context header, and a focused native context regression exposed by REGRESSION.
+Owning subsystems: SQLsel AIF-074, typed tuple seam, consumer AIF-177.
+Contracts: inherited shelf/lifecycle, database safety/value contracts, existing
+SQLsel and tuple source contracts, reconciled handoff and owner D1-D5.
+Effect: explicit resolver and per-invocation diagnostic/result transport through
+SELECT, nested queries and set operations. CLI adapter preserves current text,
+workspace policy and settings. Direct-area tuple plans avoid global slot lookup.
+No global engine swap, thread-local context or stdout scraping. JOIN contention
+with another owner is classified 40001. A permanent capability refusal is
+Unsupported/0A000; inability to create a lock sidecar is non-retryable. Diagnostic
+severity distinguishes Information, Warning and Error independently of category.
+External memo decoding and parallel execution
+remain refused until their session-owned dependencies are extracted.
+Proof: two independent native roots with the same logical table names; exact
+interleaved values, nested SELECT, error categories, blank-vs-NULL, rejected DML,
+cursor restoration and unchanged files; all 18 existing SQLSEL specs green.
+No ODBC function is advertised or enabled by this internal extraction. No push.
+
+Review correction (Claude / owner D6, 2026-12-02): the initial ODBC-007 note
+incorrectly classified every JOIN lock refusal as 40001. A read-only area's
+permanent inability to take an exclusive lock is not contention. D6 authorizes
+shared reader sidecars without table-byte writes. The engine substep must prove
+race-safe reader/writer arbitration, distinct same-process connection ownership,
+reader coexistence, both conflict directions, stale cleanup, access failure and
+LOCK WHO reporting, retaining the 18 SQLSEL specs and test_lock_protocol.
+ODBC-007 implemented the explicit context/diagnostic path and native shared
+reader leases. Exact SQLSEL 18/18, SQLCONTEXT, expanded native lock protocol and
+ODBC connection CTest 2/2 pass locally. Sidecars are unique per acquisition,
+owned by an explicit context token, and released per area/lease. Writers honor
+readers at both lock entry points; readers publish then inspect writers. No
+DBF bytes are written by the read path. LOCK WHO READERS exposes lease owners.
+See SESSION_CLOSEOUT_ODBC_SQLSEL_CONTEXT_2026-12-02.md for captured evidence,
+known boundaries and undo. ODBC-006 is local commit 255a04c23; ODBC-007 remains
+an uncommitted candidate. The standalone SQLsel consumer/link boundary and
+ODBC execution/fetch remain next; no driver SQL capabilities were enabled.

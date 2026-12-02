@@ -1,0 +1,26 @@
+PASS: exact SQLSEL set 18/18 after resolver/diagnostics/reader-lock extraction.
+SQLSEL_ADVANCED_JOIN
+SQLSEL_AGGREGATES
+SQLSEL_BUFFER_VIS
+SQLSEL_CASCADE
+SQLSEL_DATE_ARITH
+SQLSEL_DML
+SQLSEL_DML_NULL
+SQLSEL_INNER_JOIN
+SQLSEL_JOIN_EDGES
+SQLSEL_JOIN_FAMILY
+SQLSEL_LEFT_JOIN
+SQLSEL_NULL_CASE
+SQLSEL_PARALLEL
+SQLSEL_SELECT_V1
+SQLSEL_SET_OPS
+SQLSEL_STORED_NULL
+SQLSEL_SUBQUERIES
+SQLSEL_WORKSPACE
+PASS: SQLCONTEXT including reentrant contexts, resolver exceptions, silent output, LOCK WHO.
+PASS: native lock protocol, 16 rounds each of table/table, reader/table and reader/record races; actual dead-reader process; folder DACL denial and restoration.
+PASS: mixed-case native path test (existing DbArea canonicalization).
+PASS: ODBC native and Driver Manager CTest 2/2.
+Record hot path: 200 acquire/release pairs = 479 ms in this run; no before/after performance claim.
+Engine behavior unchanged after the 18-spec run; later changes strengthen tests and remove two trailing-whitespace lines.
+ODBC-006 committed locally as 255a04c23; ODBC-007 remains a local working-tree candidate. No push.

@@ -1,0 +1,25 @@
+MSBuild version 17.14.60+43b635718 for .NET Framework
+
+  Checking File Globs
+  The vcpkg manifest was disabled, but we found a manifest file in D:\code\ccode\. You may want to enable vcpkg manifests in your properties page or pass /p:VcpkgEnableManifest=true to the msbuild invocation.
+  The vcpkg manifest was disabled, but we found a manifest file in D:\code\ccode\. You may want to enable vcpkg manifests in your properties page or pass /p:VcpkgEnableManifest=true to the msbuild invocation.
+  odbc_connection_test.vcxproj -> D:\code\ccode\build-odbc-spike\Release\odbc_connection_test.exe
+  dbarea.cpp
+  xbase_locks.cpp
+  xbase.vcxproj -> D:\code\ccode\build-odbc-spike\_xbase\Release\xbase.lib
+  The vcpkg manifest was disabled, but we found a manifest file in D:\code\ccode\. You may want to enable vcpkg manifests in your properties page or pass /p:VcpkgEnableManifest=true to the msbuild invocation.
+  memo.vcxproj -> D:\code\ccode\build-odbc-spike\_memo\Release\memo.lib
+  The vcpkg manifest was disabled, but we found a manifest file in D:\code\ccode\. You may want to enable vcpkg manifests in your properties page or pass /p:VcpkgEnableManifest=true to the msbuild invocation.
+  odbc_session_spike.vcxproj -> D:\code\ccode\build-odbc-spike\Release\odbc_session_spike.lib
+  Building Custom Rule D:/code/ccode/src/memo/CMakeLists.txt
+  The vcpkg manifest was disabled, but we found a manifest file in D:\code\ccode\. You may want to enable vcpkg manifests in your properties page or pass /p:VcpkgEnableManifest=true to the msbuild invocation.
+  The vcpkg manifest was disabled, but we found a manifest file in D:\code\ccode\. You may want to enable vcpkg manifests in your properties page or pass /p:VcpkgEnableManifest=true to the msbuild invocation.
+  The vcpkg manifest was disabled, but we found a manifest file in D:\code\ccode\. You may want to enable vcpkg manifests in your properties page or pass /p:VcpkgEnableManifest=true to the msbuild invocation.
+  session_test.cpp
+  driver.cpp
+  memo_zoo.cpp
+  memo_zoo.vcxproj -> D:\code\ccode\build-odbc-spike\_memo\Release\memo_zoo.exe
+     Creating library D:/code/ccode/build-odbc-spike/Release/x64base_odbc.lib and object D:/code/ccode/build-odbc-spike/Release/x64base_odbc.exp
+  x64base_odbc.vcxproj -> D:\code\ccode\build-odbc-spike\Release\x64base_odbc.dll
+  odbc_session_test.vcxproj -> D:\code\ccode\build-odbc-spike\Release\odbc_session_test.exe
+  Building Custom Rule D:/code/ccode/bindings/odbc/CMakeLists.txt

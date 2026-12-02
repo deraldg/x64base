@@ -80,6 +80,7 @@ Newest first. Each row is a durable closeout; the chat is not the record.
 
 | Date | Session | Lane state changed | Closeout |
 | --- | --- | --- | --- |
+| 2026-12-02 | Codex CODEX-20261202-ODBC-007 (AIF-177) | ODBC-006 locally committed 255a04c23. Explicit context/diagnostics and shared reader locks implemented locally; SQLSEL 18/18, SQLCONTEXT, lock races/ACL and ODBC CTest 2/2 PASS. Driver SQL execution remains next; no push. | `docs/maintenance/SESSION_CLOSEOUT_ODBC_SQLSEL_CONTEXT_2026-12-02.md` |
 | 2026-12-02 | Codex CODEX-20261202-ODBC-006 (AIF-177) | Prior package committed locally as 7c8925620; reconciled SQLsel plan; shared typed carrier extracted. Full CLI 39/39 and SQLSEL 18/18 before-after; autocommit probe RED. Local commit authorized; no push. | `docs/maintenance/SESSION_CLOSEOUT_ODBC_SQLSEL_EXTRACTION_2026-12-02.md` |
 | 2026-12-01 | Codex CODEX-20261201-ODBC-005 (AIF-177) | Scoped commit package validated in temporary index; SQLsel extraction handoff prepared from Claude's work. Owner commit pending; SQL source unchanged. | `docs/maintenance/SESSION_CLOSEOUT_ODBC_COMMIT_PACKAGE_2026-12-01.md` |
 | 2026-12-01 | Codex CODEX-20261201-ODBC-004 (AIF-177) | Peer-review B1 crash diagnosed and fixed; E1/E2 and D1-D7 addressed; native and Driver Manager CTest 2/2 passed. SQL SELECT remains next. | `docs/maintenance/SESSION_CLOSEOUT_ODBC_CONNECTION_2026-12-01.md` |

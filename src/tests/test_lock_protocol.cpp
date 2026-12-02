@@ -29,6 +29,7 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#include <sddl.h>
 #else
 #include <sys/wait.h>
 #include <unistd.h>
@@ -118,14 +119,18 @@ int race_child(const std::filesystem::path& dbf,
 
     const xbase::locks::Owner owner{owner_id, "member.test.race"};
     std::string error;
-    const bool won = xbase::locks::try_lock_table(area, owner, &error);
+    const bool reader = owner_id.rfind("reader-", 0) == 0;
+    const bool record_writer = owner_id.rfind("record-", 0) == 0;
+    const bool won = reader ? xbase::locks::try_lock_read(area, owner, &error)
+                            : record_writer ? xbase::locks::try_lock_record(area, 1, owner, &error) : xbase::locks::try_lock_table(area, owner, &error);
     if (!write_text(result, won ? "WIN " + owner_id : "LOSE " + error)) {
         return EXIT_FAILURE;
     }
+    if (won && owner_id == "reader-dead") std::_Exit(EXIT_SUCCESS);
     if (won) {
         if (!wait_for_file(release, std::chrono::seconds(10))) return EXIT_FAILURE;
         error.clear();
-        if (!xbase::locks::unlock_table(area, owner, &error)) return EXIT_FAILURE;
+        if (!(reader ? xbase::locks::unlock_read(area, owner, &error) : record_writer ? xbase::locks::unlock_record(area, 1, owner, &error) : xbase::locks::unlock_table(area, owner, &error))) return EXIT_FAILURE;
     }
     area.close();
     return EXIT_SUCCESS;
@@ -201,12 +206,12 @@ bool wait_child(ChildProcess& child) {
 
 bool run_atomic_publication_race(const std::filesystem::path& executable,
                                  const std::filesystem::path& dbf,
-                                 const std::filesystem::path& root) {
+                                 const std::filesystem::path& root, int mixed = 0) {
     namespace fs = std::filesystem;
     constexpr int rounds = 16;
     bool ok = true;
     for (int round = 0; round < rounds; ++round) {
-        const fs::path round_dir = root / ("race_" + std::to_string(round));
+        const fs::path round_dir = root / ((mixed ? "mixed_" + std::to_string(mixed) + "_" : "race_") + std::to_string(round));
         std::error_code ec;
         fs::create_directories(round_dir, ec);
         if (!require(!ec, "could not create race round directory")) return false;
@@ -217,8 +222,8 @@ bool run_atomic_publication_race(const std::filesystem::path& executable,
         const fs::path release = round_dir / "release";
         const fs::path result_a = round_dir / "a.result";
         const fs::path result_b = round_dir / "b.result";
-        const std::string owner_a = "race-a-" + std::to_string(round);
-        const std::string owner_b = "race-b-" + std::to_string(round);
+        const std::string owner_a = (mixed ? "reader-a-" : "race-a-") + std::to_string(round);
+        const std::string owner_b = (mixed == 2 ? "record-b-" : "race-b-") + std::to_string(round);
         ChildProcess a;
         ChildProcess b;
         if (!require(launch_race_child(executable, dbf, ready_a, go, release,
@@ -242,10 +247,11 @@ bool run_atomic_publication_race(const std::filesystem::path& executable,
         const std::string b_result = read_text(result_b);
         const bool a_won = a_result.rfind("WIN ", 0) == 0;
         const bool b_won = b_result.rfind("WIN ", 0) == 0;
-        ok &= require(a_won != b_won,
+        ok &= require(mixed ? !(a_won && b_won) : a_won != b_won,
                       "atomic table-lock race did not produce exactly one winner: A='" +
                       a_result + "' B='" + b_result + "'");
 
+        if (!mixed) {
         xbase::DbArea observer;
         observer.open(dbf.string());
         xbase::locks::LockHolder holder;
@@ -254,6 +260,7 @@ bool run_atomic_publication_race(const std::filesystem::path& executable,
                       holder.owner_id == winner,
                       "published table-lock owner was missing or overwritten");
         observer.close();
+        }
 
         ok &= require(write_text(release, "RELEASE"), "could not release race winner");
         ok &= require(wait_child(a) && wait_child(b), "race child exited unsuccessfully");
@@ -373,8 +380,92 @@ int main(int argc, char** argv) {
     // must remain intact until the parent releases it.
     ok &= run_atomic_publication_race(fs::absolute(argv[0]), dbf, dir);
 
+    ok &= run_atomic_publication_race(fs::absolute(argv[0]), dbf, dir, 1);
+    ok &= run_atomic_publication_race(fs::absolute(argv[0]), dbf, dir, 2);
+    {
+        ChildProcess child;
+        ok &= require(launch_race_child(fs::absolute(argv[0]),dbf,dir/"dead.ready",dir/"dead.go",dir/"dead.release",dir/"dead.result","reader-dead",child),"launch abandoned-reader child");
+        ok &= require(wait_for_file(dir/"dead.ready",std::chrono::seconds(10)),"dead reader ready");
+        write_text(dir/"dead.go","GO");
+        ok &= require(wait_child(child),"abandoned reader exited");
+        ok &= require(read_text(dir/"dead.result").rfind("WIN ",0)==0,"dead reader had a real lease");
+        xbase::DbArea writer; writer.open(dbf.string());
+        ok &= require(!xbase::locks::reader_lock_holders(writer).empty(),"dead reader sidecar persisted");
+        ok &= require(xbase::locks::try_lock_table(writer,&error),"writer reclaims actual dead process reader");
+        ok &= require(xbase::locks::reader_lock_holders(writer).empty(),"dead lease removed");
+        xbase::locks::unlock_table(writer);
+    }
+    {
+        using namespace xbase::locks;
+        xbase::DbArea r1, r2, writer;
+        r1.open(dbf.string(), xbase::DbArea::OpenMode::ReadOnly);
+#ifdef _WIN32
+        r2.open((dbf.parent_path()/"locktx.DBF").string(), xbase::DbArea::OpenMode::ReadOnly);
+#else
+        r2.open(dbf.string(), xbase::DbArea::OpenMode::ReadOnly);
+#endif
+        writer.open(dbf.string());
+        auto one = new_owner("reader.one"), two = new_owner("reader.two"), w = new_owner("writer");
+        ReadLockFailure failure;
+        ok &= require(one != two, "same-process owners must differ");
+        const auto before = read_text(dbf);
+        ok &= require(try_lock_read(r1,one,&error,&failure) && try_lock_read(r2,two,&error,&failure), "readers must coexist");
+        ok &= require(reader_lock_holders(r1).size()==2, "reader holders visible");
+        ok &= require(!try_lock_table(writer,w,&error) && !try_lock_record(writer,1,w,&error), "readers block both writer paths");
+        r1.close();
+        ok &= require(reader_lock_holders(r2).size()==1 && !try_lock_record(writer,1,w,&error), "closing one connection preserves sibling lease");
+        ok &= require(try_lock_read(r2,two,&error), "nested lease");
+        unlock_read(r2,two,&error);
+        ok &= require(!try_lock_table(writer,w,&error), "nested release preserves outer lease");
+        unlock_read(r2,two,&error);
+        ok &= require(try_lock_table(writer,w,&error), "writer succeeds after last reader");
+        ok &= require(!try_lock_read(r2,two,&error,&failure) && failure==ReadLockFailure::Conflict, "writer blocks reader as contention");
+        unlock_table(writer,w,&error);
+        ok &= require(try_lock_record(writer,1,w,&error), "record writer acquisition");
+        ok &= require(!try_lock_read(r2,two,&error,&failure) && failure==ReadLockFailure::Conflict, "record writer blocks reader");
+        unlock_record(writer,1,w,&error);
+        const fs::path stale(dbf.string()+".lock.rdead");
+        write_text(stale,"owner=dead\npid=0\n");
+        ok &= require(try_lock_table(writer,w,&error) && !fs::exists(stale), "dead reader reclaimed by writer");
+        unlock_table(writer,w,&error);
+        const auto started = std::chrono::steady_clock::now();
+        for (int i=0;i<200;++i) {
+            ok &= require(try_lock_record(writer,1,w,&error), "record hot-path acquire");
+            ok &= require(unlock_record(writer,1,w,&error), "record hot-path release");
+        }
+        std::cout << "record_lock_200_acquire_release_ms=" <<
+            std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-started).count() << "\n";
+#ifdef _WIN32
+        // Deny file creation on this disposable directory only; restore its DACL.
+        DWORD needed=0;
+        GetFileSecurityW(dir.c_str(),DACL_SECURITY_INFORMATION,nullptr,0,&needed);
+        std::vector<unsigned char> original(needed);
+        PSECURITY_DESCRIPTOR denied=nullptr;
+        const bool saved = needed && GetFileSecurityW(dir.c_str(),DACL_SECURITY_INFORMATION,
+            reinterpret_cast<PSECURITY_DESCRIPTOR>(original.data()),needed,&needed);
+        const bool built = ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            L"D:(D;;0x2;;;WD)(A;;FA;;;WD)",SDDL_REVISION_1,&denied,nullptr);
+        const bool applied = saved && built && SetFileSecurityW(dir.c_str(),DACL_SECURITY_INFORMATION,denied);
+        ok &= require(applied,"install disposable folder no-create DACL");
+        if (applied) {
+            ok &= require(!try_lock_read(r2,two,&error,&failure) && failure==ReadLockFailure::Access,
+                          "non-writable folder is access failure, not contention");
+            ok &= require(SetFileSecurityW(dir.c_str(),DACL_SECURITY_INFORMATION,
+                          reinterpret_cast<PSECURITY_DESCRIPTOR>(original.data())),"restore fixture DACL");
+        }
+        if (denied) LocalFree(denied);
+#endif
+        // An unreadable sidecar is a permanent access failure, not 40001.
+        fs::create_directory(table_lock,ec);
+        ok &= require(!try_lock_read(r2,two,&error,&failure) && failure==ReadLockFailure::Access, "unreadable sidecar classified as access failure");
+        fs::remove(table_lock,ec);
+        ok &= require(before==read_text(dbf), "reader protocol never modifies DBF bytes");
+        r2.close();writer.close();
+        std::cout << "shared_readers: " << (ok ? "PASS" : "FAIL") << "\n";
+    }
+
     fs::remove_all(dir, ec);
     ok &= require(!fs::exists(dir), "scratch directory did not self-erase");
-    if (ok) std::cout << "lock_protocol: PASS -- table/record handshake and atomic publication 6/6\n";
+    if (ok) std::cout << "lock_protocol: PASS -- table/record handshake, shared readers, ACL access and process races\n";
     return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }

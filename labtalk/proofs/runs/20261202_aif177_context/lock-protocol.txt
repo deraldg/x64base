@@ -1,0 +1,26 @@
+UpdateCTestConfiguration  from :D:/code/ccode/build/DartConfiguration.tcl
+Parse Config file:D:/code/ccode/build/DartConfiguration.tcl
+Test project D:/code/ccode/build
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 21
+    Start 21: dottalkpp_lock_protocol_test
+
+21: Test command: D:\code\ccode\build\src\tests\Release\dottalkpp_lock_protocol_test.exe
+21: Working Directory: D:/code/ccode/build/src/tests
+21: Test timeout computed to be: 1500
+21: record_lock_200_acquire_release_ms=479
+21: shared_readers: PASS
+21: lock_protocol: PASS -- table/record handshake, shared readers, ACL access and process races
+1/1 Test #21: dottalkpp_lock_protocol_test .....   Passed    8.68 sec
+
+The following tests passed:
+	dottalkpp_lock_protocol_test
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   8.71 sec

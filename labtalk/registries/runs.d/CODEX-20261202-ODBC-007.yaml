@@ -1,0 +1,22 @@
+run_id: CODEX-20261202-ODBC-007
+member: member.ai.codex
+product: Codex
+project: project.x64base.odbc
+owner: member.derald
+steward: member.ai.codex
+authored_by: member.ai.codex
+planned_by: member.derald
+role: sqlsel_context_shared_readers
+chat_handle: CODEX-20261202-ODBC-007
+handle_binding: SELF_REPORTED
+started: 2026-12-02
+lanes: [AIF-177]
+status: complete
+closeouts:
+  - docs/maintenance/SESSION_CLOSEOUT_ODBC_SQLSEL_CONTEXT_2026-12-02.md
+reports: [AIPR-20261202-002]
+artifacts:
+  - include/sqlsel/select_context.hpp
+  - src/cli/sqlsel_context_regression.cpp
+  - labtalk/proofs/runs/20261202_aif177_context/verification.txt
+notes: ODBC-006 committed locally as 255a04c23 after Curated 39/39. Context and shared readers local candidate; exact SQLSEL 18/18, native lock and ODBC connection tests pass. No push.

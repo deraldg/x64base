@@ -52,9 +52,9 @@ tasks:
     owner: Derald
     updated_on: "2026-12-02"
     truth_state: source-defined
-    proof_state: connection CTest 2/2; full CLI 39/39; typed carrier extraction SQLSEL 18/18 before-after; autocommit continuation RED, captured local evidence
+    proof_state: ODBC-006 local commit 255a04c23 after Curated 39/39; ODBC-007 local SQLSEL 18/18, SQLCONTEXT, shared lock protocol and connection CTest 2/2; autocommit RED
     source_path: docs/maintenance/X64BASE_ODBC_SESSION_SPIKE_V1.md
-    next_gate: explicit SQLsel resolver/context and structured diagnostics; autocommit defect remains open before writes
+    next_gate: standalone SQLsel consumer/link boundary then ODBC execution and fetch; autocommit defect remains open before writes
     notes: >-
       AIF-177 opening slice registered. Connection -> read-only -> insert ->
       update -> logical delete. Security is cross-cutting. See the program

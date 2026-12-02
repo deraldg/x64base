@@ -1,0 +1,9 @@
+Test project D:/code/ccode/build-odbc-spike
+    Start 1: odbc_native_session_isolation
+1/2 Test #1: odbc_native_session_isolation ....   Passed    0.25 sec
+    Start 2: odbc_driver_manager_connection
+2/2 Test #2: odbc_driver_manager_connection ...   Passed    0.32 sec
+
+100% tests passed, 0 tests failed out of 2
+
+Total Test time (real) =   0.59 sec

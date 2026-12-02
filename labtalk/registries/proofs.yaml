@@ -2237,3 +2237,16 @@ proofs:
     before/after carrier extraction. Public-include-only consumer compiled. Autocommit continuation probe
     RED after real trigger veto; positive control and original trigger recovery arm PASS. No query isolation,
     ODBC fetch, write or production certification claim.'
+- id: proof.x64base.odbc.sqlsel_context
+  label: Explicit SQLsel contexts, structured diagnostics and native shared readers
+  state: source_defined
+  source: D:/code/ccode/labtalk/proofs/runs/20261202_aif177_context/verification.txt
+  related:
+  - D:/code/ccode/docs/maintenance/SESSION_CLOSEOUT_ODBC_SQLSEL_CONTEXT_2026-12-02.md
+  notes: 'ODBC-007 is a local uncommitted candidate; evidence is not yet clone-visible. Runtime observed
+    on MSVC Windows x64 DEVELOPMENT/LMDB: SQLSEL 18/18, SQLCONTEXT same-name roots, nested/reentrant queries,
+    NULL kinds, diagnostics, cursor restoration, silent external execution and actual LOCK WHO output.
+    Native shared reader tests cover coexisting readers, distinct process-local owners, sibling close,
+    both writer conflicts, three process race families, actual dead-reader reclamation, DACL denial/restoration
+    and mixed-case paths. ODBC native and Driver Manager connection CTest 2/2. No standalone SQL consumer
+    linkage, ODBC execution/fetch, writes, VFP or x86 certification claim.'
