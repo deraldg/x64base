@@ -8,6 +8,8 @@
 // status: experimental
 // @dottalk.contract X64BASE_ODBC_SPIKE_CONTRACT_V1
 #include <windows.h>
+#include "fixture.hpp"
+#include "xbase_locks.hpp"
 #include <sql.h>
 #include <sqlext.h>
 #include <chrono>
@@ -86,6 +88,8 @@ int wmain(int argc, wchar_t** argv) {
         SetEnvironmentVariableW(L"X64BASE_ODBC_TRACE", (root / L"driver-trace.log").c_str());
     SQLHENV env{}; SQLHDBC a{}, b{}; SQLHSTMT stmt{};
     try {
+        sql_fixture(root/L"a",100); sql_fixture(root/L"b",4294967296LL);
+        const auto before_a=sql_bytes(root/L"a/rows.dbf"), before_b=sql_bytes(root/L"b/rows.dbf");
         RegistrySandbox registry(argv[1], root.filename().wstring());
         const std::wstring driver = L"x64base-connection-test";
         ok(SQLAllocHandle(SQL_HANDLE_ENV, SQL_NULL_HANDLE, &env), SQL_HANDLE_ENV, env, "ENV allocation failed");
@@ -121,7 +125,7 @@ int wmain(int argc, wchar_t** argv) {
         require(diag(SQL_HANDLE_DBC,a).substr(0,5)==L"HY092","Explicit descriptor lacks diagnostic");
         SQLUSMALLINT available = 99;
         ok(SQLGetFunctions(a, SQL_API_SQLEXECDIRECT, &available), SQL_HANDLE_DBC, a, "Capability query failed");
-        require(available == SQL_FALSE, "Unimplemented query capability advertised");
+        require(available == SQL_TRUE, "Read query capability missing");
         SQLWCHAR readonly[2]{};
         ok(SQLGetInfoW(a, SQL_DATA_SOURCE_READ_ONLY, readonly, sizeof(readonly), &length), SQL_HANDLE_DBC,a,"Read-only info failed");
         require(std::wstring(readonly) == L"Y", "Read-only info incorrect");
@@ -141,6 +145,61 @@ int wmain(int argc, wchar_t** argv) {
                 SQL_HANDLE_DESC,descriptors[i],"Descriptor ownership lookup failed");
             require(alloc==SQL_DESC_ALLOC_AUTO,"Descriptor ownership is not automatic");
         }
+        auto execute=[&](SQLHSTMT st,const wchar_t* query) {ok(SQLExecDirectW(st,const_cast<SQLWCHAR*>(query),SQL_NTS),SQL_HANDLE_STMT,st,"Execute SELECT failed");};
+        execute(stmt,L"SELECT ID, LABEL FROM rows ORDER BY ID");
+        SQLSMALLINT cols=0;ok(SQLNumResultCols(stmt,&cols),SQL_HANDLE_STMT,stmt,"Column count");require(cols==2,"Wrong column count");
+        SQLWCHAR cname[40]{};SQLSMALLINT ctype{},cn{},scale{},nullable{};SQLULEN width{};
+        ok(SQLDescribeColW(stmt,2,cname,40,&cn,&ctype,&width,&scale,&nullable),SQL_HANDLE_STMT,stmt,"Describe column");
+        require(ctype==SQL_CHAR && width==12 && nullable==SQL_NULLABLE,"C metadata contract");
+        SQLBIGINT id_value{};SQLLEN id_len{},label_len{};char label[4]{};
+        ok(SQLBindCol(stmt,1,SQL_C_SBIGINT,&id_value,sizeof(id_value),&id_len),SQL_HANDLE_STMT,stmt,"Bind numeric");
+        ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Fetch first");require(id_value==100,"First root value");
+        require(SQLGetData(stmt,2,SQL_C_CHAR,label,sizeof(label),&label_len)==SQL_SUCCESS_WITH_INFO,"Missing truncation");
+        require(label_len==6 && std::string(label)=="abc" && diag(SQL_HANDLE_STMT,stmt).substr(0,5)==L"01004","First chunk");
+        ok(SQLGetData(stmt,2,SQL_C_CHAR,label,sizeof(label),&label_len),SQL_HANDLE_STMT,stmt,"Second chunk");require(label_len==3 && std::string(label)=="def","Chunk continuation");
+        require(SQLGetData(stmt,2,SQL_C_CHAR,label,sizeof(label),&label_len)==SQL_NO_DATA,"Chunk exhaustion");
+        SQLHSTMT other{};ok(SQLAllocHandle(SQL_HANDLE_STMT,b,&other),SQL_HANDLE_DBC,b,"Second statement");
+        execute(other,L"SELECT ID FROM rows ORDER BY ID");ok(SQLFetch(other),SQL_HANDLE_STMT,other,"Other fetch");
+        SQLBIGINT large{};ok(SQLGetData(other,1,SQL_C_SBIGINT,&large,sizeof(large),nullptr),SQL_HANDLE_STMT,other,"64-bit fetch");require(large==4294967296LL,"Cross-connection contamination");
+        ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Fetch NULL row");
+        ok(SQLGetData(stmt,2,SQL_C_CHAR,label,sizeof(label),&label_len),SQL_HANDLE_STMT,stmt,"NULL read");require(label_len==SQL_NULL_DATA,"Stored NULL lost");
+        ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Fetch blank row");
+        ok(SQLGetData(stmt,2,SQL_C_CHAR,label,sizeof(label),&label_len),SQL_HANDLE_STMT,stmt,"Blank read");require(label_len==0 && label[0]==0,"Blank became NULL");
+        require(SQLFetch(stmt)==SQL_NO_DATA && SQLFetch(stmt)==SQL_NO_DATA,"End cursor");
+        require(SQLGetData(stmt,2,SQL_C_CHAR,label,sizeof(label),&label_len)==SQL_ERROR,"GetData without row");
+        ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close cursor");ok(SQLFreeStmt(stmt,SQL_UNBIND),SQL_HANDLE_STMT,stmt,"Unbind");
+        execute(stmt,L"SELECT a.ID FROM rows a INNER JOIN rows b ON a.ID = b.ID");
+        ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Read-only JOIN");ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close JOIN");
+        execute(stmt,L"SELECT ID, LABEL FROM rows WHERE ID = 101");ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"NULL indicator fixture");
+        require(SQLGetData(stmt,2,SQL_C_CHAR,label,sizeof(label),nullptr)==SQL_ERROR && diag(SQL_HANDLE_STMT,stmt).substr(0,5)==L"22002","NULL without indicator accepted");
+        ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close NULL fixture");
+        execute(stmt,L"SELECT ID FROM rows WHERE ID = 999");require(SQLFetch(stmt)==SQL_NO_DATA,"Empty result not empty");ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close empty");
+        execute(stmt,L"SELECT LABEL FROM rows WHERE ID = 100");ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Wide fixture");
+        SQLWCHAR wide[16]{};ok(SQLGetData(stmt,1,SQL_C_WCHAR,wide,sizeof(wide),&label_len),SQL_HANDLE_STMT,stmt,"Wide data");require(label_len==12 && std::wstring(wide)==L"abcdef","UTF16 byte length");ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close wide");
+        SQLINTEGER narrowed_value{};require(SQLGetData(other,1,SQL_C_SLONG,&narrowed_value,sizeof(narrowed_value),nullptr)==SQL_NO_DATA,"Consumed numeric column should be exhausted");
+        ok(SQLCloseCursor(other),SQL_HANDLE_STMT,other,"Reopen overflow fixture");execute(other,L"SELECT ID FROM rows ORDER BY ID");ok(SQLFetch(other),SQL_HANDLE_STMT,other,"Overflow fetch");
+        require(SQLGetData(other,1,SQL_C_SLONG,&narrowed_value,sizeof(narrowed_value),nullptr)==SQL_ERROR && diag(SQL_HANDLE_STMT,other).substr(0,5)==L"22003","Numeric overflow missing");
+        require(SQLExecDirectW(stmt,const_cast<SQLWCHAR*>(L"SELECT ID FROM rows; DELETE FROM rows WHERE ID=100"),SQL_NTS)==SQL_ERROR,"Stacked DML accepted");
+        xbase::DbArea writer;writer.open((root/L"a/rows.dbf").string());std::string lock_error;
+        xbase::locks::Owner foreign{"dm-test-writer", "member.test"};require(xbase::locks::try_lock_table(writer,foreign,&lock_error),"writer lock fixture");
+        require(SQLExecDirectW(stmt,const_cast<SQLWCHAR*>(L"SELECT a.ID FROM rows a JOIN rows b ON a.ID=b.ID"),SQL_NTS)==SQL_ERROR && diag(SQL_HANDLE_STMT,stmt).substr(0,5)==L"40001","JOIN contention mapping");
+        xbase::locks::unlock_table(writer,foreign,&lock_error);writer.close();
+        for(const wchar_t* query:{L"DELETE FROM rows WHERE ID = 100",L"UPDATE rows SET ID = 1 WHERE ID = 100",L"INSERT INTO rows (ID) VALUES (1)"}) {
+            require(SQLExecDirectW(stmt,const_cast<SQLWCHAR*>(query),SQL_NTS)==SQL_ERROR,"DML accepted");
+            require(diag(SQL_HANDLE_STMT,stmt).substr(0,5)==L"0A000","DML diagnostic");
+        }
+        require(SQLExecDirectW(stmt,const_cast<SQLWCHAR*>(L"SELECT ID FROM missing"),SQL_NTS)==SQL_ERROR,"Missing table accepted");
+        require(diag(SQL_HANDLE_STMT,stmt).substr(0,5)==L"42S02","Missing table state");
+        require(SQLExecDirectW(stmt,const_cast<SQLWCHAR*>(L"SELECT nope FROM rows"),SQL_NTS)==SQL_ERROR,"Missing column accepted");
+        require(diag(SQL_HANDLE_STMT,stmt).substr(0,5)==L"42S22","Missing column state");
+        execute(stmt,L"SELECT ID FROM rows WHERE ID IN (SELECT ID FROM rows WHERE ID > 100)");
+        ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Nested select");
+        ok(SQLGetData(stmt,1,SQL_C_SBIGINT,&id_value,sizeof(id_value),nullptr),SQL_HANDLE_STMT,stmt,"Nested value");require(id_value==101,"Nested query incorrect");
+        ok(SQLFreeStmt(stmt,SQL_CLOSE),SQL_HANDLE_STMT,stmt,"FreeStmt close");
+        ok(SQLFetch(other),SQL_HANDLE_STMT,other,"Other cursor survives first errors");
+        ok(SQLFreeHandle(SQL_HANDLE_STMT,other),SQL_HANDLE_STMT,other,"Free second statement");
+        require(sql_bytes(root/L"a/rows.dbf")==before_a && sql_bytes(root/L"b/rows.dbf")==before_b,"Read/DML refusal changed table bytes");
+        std::cout << "Driver Manager read-only SQL metadata, fetch, chunks, NULLs, JOIN, isolation: PASS\n";
         ok(SQLDisconnect(a), SQL_HANDLE_DBC,a,"Disconnect A failed");
         stmt = nullptr; // SQLDisconnect automatically drops its statements.
         ok(SQLGetConnectAttrW(b,SQL_ATTR_ACCESS_MODE,&access,sizeof(access),nullptr),SQL_HANDLE_DBC,b,"A disconnect damaged B");

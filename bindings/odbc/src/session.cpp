@@ -35,6 +35,8 @@ std::string trim_spaces(std::string s) {
 }
 struct Session::Impl {
     struct Scan { xbase::DbArea area; std::uint64_t next{1}; };
+    sqlsel::SelectContext query_context;
+    std::unordered_map<std::string, Cursor> query_tables;
     fs::path root;
     bool connected{true};
     std::unordered_map<Cursor, std::unique_ptr<Scan>> scans;
@@ -70,6 +72,30 @@ Cursor Session::open_table(const std::string& name) {
     const auto id = allocate_cursor();
     impl_->scans.emplace(id, std::move(scan));
     return id;
+}
+sqlsel::SelectResult Session::execute_select(const std::string& sql) {
+    impl_->require_connected();
+    Code resolution_error=Code::closed;
+    impl_->query_context.resolve_table = [this,&resolution_error](const std::string& name)->xbase::DbArea* {
+        std::string key = name;
+        for (auto& c : key) if (c >= 'a' && c <= 'z') c -= 'a'-'A';
+        auto it = impl_->query_tables.find(key);
+        if (it == impl_->query_tables.end()) {
+            try { it = impl_->query_tables.emplace(key, open_table(name)).first; }
+            catch (const Error& e) {
+                if (e.code == Code::invalid_path) return nullptr;
+                resolution_error=e.code;
+                throw;
+            }
+        }
+        return &impl_->scans.at(it->second)->area;
+    };
+    auto result=sqlsel::execute_select(impl_->query_context, sql);
+    if(resolution_error!=Code::closed) for(auto& d:result.diagnostics) if(d.is_error())
+        d.code=resolution_error==Code::unsupported ? sqlsel::DiagnosticCode::Unsupported : sqlsel::DiagnosticCode::AccessDenied;
+    // Do not retain a callback borrowing this invocation's error slot.
+    impl_->query_context.resolve_table={};
+    return result;
 }
 bool Session::fetch(Cursor cursor, Row& row) {
     impl_->require_connected();
@@ -111,6 +137,7 @@ void Session::close_cursor(Cursor cursor) {
     if (impl_->scans.erase(cursor) == 0) throw Error(Code::invalid_handle, "Unknown cursor");
 }
 void Session::disconnect() noexcept {
+    impl_->query_tables.clear();
     impl_->scans.clear();
     impl_->connected = false;
 }

@@ -76,7 +76,11 @@ xbase::DbArea* resolve_sqlsel_area(const std::string&);
 struct UnsupportedSelect : std::runtime_error { using std::runtime_error::runtime_error; };
 struct QueryExecution {
     sqlsel::SelectContext context;
+#ifdef SQLSEL_CORE_ONLY
+    static constexpr bool cli = false;
+#else
     bool cli = false;
+#endif
     int parallel_workers = 0;
     std::vector<sqlsel::Diagnostic> diagnostics;
     std::unordered_map<xbase::DbArea*, std::uint64_t> cursors;
@@ -98,6 +102,7 @@ struct QueryExecution {
         }
     }
 };
+#ifndef SQLSEL_CORE_ONLY
 QueryExecution cli_execution() {
     QueryExecution result;
     result.cli = true;
@@ -105,6 +110,14 @@ QueryExecution cli_execution() {
     result.context.lock_owner = xbase::locks::current_owner();
     result.parallel_workers = cli::Settings::parallelWorkers();
     return result;
+}
+#endif
+
+dottalk::TupleBuildResult execution_build(QueryExecution& execution, const dottalk::TupleBuildPlan& plan, xbase::DbArea& area) {
+#ifndef SQLSEL_CORE_ONLY
+    if (execution.cli) return dottalk::build_tuple_from_plan(plan);
+#endif
+    return dottalk::build_tuple_for_area(plan, area);
 }
 class DiagnosticBuilder {
     QueryExecution& execution_;
@@ -312,6 +325,7 @@ struct TableRef {
     xbase::DbArea* area = nullptr;
 };
 
+#ifndef SQLSEL_CORE_ONLY
 xbase::DbArea* resolve_sqlsel_area(const std::string& name) {
     auto* engine = shell_engine();
     if (!engine) return nullptr;
@@ -320,6 +334,8 @@ xbase::DbArea* resolve_sqlsel_area(const std::string& name) {
     const std::uint64_t workspace = engine->area(current).wsHandle();
     return cli::find_open_area_in_workspace_ci(name, workspace, "SQLSEL table");
 }
+#endif
+
 
 bool parse_table_ref(const std::string& text, TableRef& out, std::string& error) {
     std::istringstream in(text);
@@ -825,8 +841,10 @@ bool materialize_join_source(QueryExecution& execution, const TableRef& table,
     for (std::uint64_t recno = 1; recno <= count; ++recno) {
         std::vector<std::string> values;
         std::vector<bool> nulls;
-        std::optional<cli::ScopedAreaSelect> focus;
+        #ifndef SQLSEL_CORE_ONLY
+std::optional<cli::ScopedAreaSelect> focus;
         if (execution.cli) focus.emplace(table.area);
+#endif
         try { table.area->gotoRec64(recno); } catch (...) { continue; }
         if (!read_area_row(*table.area, values, &nulls) || table.area->isDeleted()) continue;
         dottalk::TupleRow row;
@@ -974,10 +992,14 @@ bool execute_multi_join(QueryExecution& execution, const std::string& select_lis
                   << transaction.error << ".\n";
         return true;
     }
-    std::optional<dottalk::tupleaugment::WorkAreaCursorRestore> restore;
+    #ifndef SQLSEL_CORE_ONLY
+std::optional<dottalk::tupleaugment::WorkAreaCursorRestore> restore;
     if (execution.cli) restore.emplace();
-    std::optional<cli::ScopedEngineArea> keep_current_area;
+#endif
+    #ifndef SQLSEL_CORE_ONLY
+std::optional<cli::ScopedEngineArea> keep_current_area;
     if (execution.cli) keep_current_area.emplace();
+#endif
     diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: multi-join read transaction -- table fence ("
               << transaction.fence << ").\n";
 
@@ -1347,10 +1369,14 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
                   << read_transaction.error << ".\n";
         return true;
     }
-    std::optional<dottalk::tupleaugment::WorkAreaCursorRestore> restore;
+    #ifndef SQLSEL_CORE_ONLY
+std::optional<dottalk::tupleaugment::WorkAreaCursorRestore> restore;
     if (execution.cli) restore.emplace();
-    std::optional<cli::ScopedEngineArea> keep_current_area;
+#endif
+    #ifndef SQLSEL_CORE_ONLY
+std::optional<cli::ScopedEngineArea> keep_current_area;
     if (execution.cli) keep_current_area.emplace();
+#endif
 
     diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: " << join_name << " JOIN read transaction -- table fence ("
               << read_transaction.first_name << " -> "
@@ -1384,8 +1410,10 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
         std::vector<std::string> lv;
         std::vector<bool> lnull;
         {
-            std::optional<cli::ScopedAreaSelect> focus;
+            #ifndef SQLSEL_CORE_ONLY
+std::optional<cli::ScopedAreaSelect> focus;
         if (execution.cli) focus.emplace(left.area);
+#endif
             left.area->gotoRec64(li);
             if (!read_area_row(*left.area, lv, &lnull) || left.area->isDeleted()) continue;
         }
@@ -1458,8 +1486,10 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
                             std::vector<std::string> rv;
                             std::vector<bool> rnull;
                             {
-                                std::optional<cli::ScopedAreaSelect> focus;
+                                #ifndef SQLSEL_CORE_ONLY
+std::optional<cli::ScopedAreaSelect> focus;
         if (execution.cli) focus.emplace(right.area);
+#endif
                                 if (!right.area->gotoRec64(ri) ||
                                     !read_area_row(*right.area, rv, &rnull)) {
                                     probe_usable = false;
@@ -1508,8 +1538,10 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
             std::vector<std::string> rv;
             std::vector<bool> rnull;
             {
-                std::optional<cli::ScopedAreaSelect> focus;
+                #ifndef SQLSEL_CORE_ONLY
+std::optional<cli::ScopedAreaSelect> focus;
         if (execution.cli) focus.emplace(right.area);
+#endif
                 right.area->gotoRec64(ri);
                 if (!read_area_row(*right.area, rv, &rnull) || right.area->isDeleted()) continue;
             }
@@ -1531,8 +1563,10 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
             std::vector<std::string> rv;
             std::vector<bool> rnull;
             {
-                std::optional<cli::ScopedAreaSelect> focus;
+                #ifndef SQLSEL_CORE_ONLY
+std::optional<cli::ScopedAreaSelect> focus;
         if (execution.cli) focus.emplace(right.area);
+#endif
                 right.area->gotoRec64(ri);
                 if (!read_area_row(*right.area, rv, &rnull) || right.area->isDeleted()) continue;
             }
@@ -3437,7 +3471,10 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
     // workspace. Feed that exact handle to the house tuple builder. Repeating a
     // logical-name lookup here would throw the workspace decision away and
     // become ambiguous when another workspace has the same table name.
-    const int resolved_slot = (execution.cli ? cli::slot_of_area(area) : 0);
+    int resolved_slot = 0;
+#ifndef SQLSEL_CORE_ONLY
+    if (execution.cli) resolved_slot = cli::slot_of_area(area);
+#endif
     if (resolved_slot < 0) {
         diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: could not determine the resolved table's work-area slot.\n";
         return true;
@@ -3541,8 +3578,10 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
 
     // --- scan, projecting each surviving row ---------------------------------
     // Cursor neutrality (R16b): remember where every cursor was and put it back.
-    std::optional<cli::ScopedEngineArea> keep_current_area;
+    #ifndef SQLSEL_CORE_ONLY
+std::optional<cli::ScopedEngineArea> keep_current_area;
     if (execution.cli) keep_current_area.emplace();
+#endif
     const int64_t saved_recno = static_cast<int64_t>(area->recno());
 
     dottalk::TupleBuildOptions opts;
@@ -3561,8 +3600,10 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
     std::string scan_error;
 
     {
-        std::optional<cli::ScopedAreaSelect> focus;
+        #ifndef SQLSEL_CORE_ONLY
+std::optional<cli::ScopedAreaSelect> focus;
         if (execution.cli) focus.emplace(area);
+#endif
         // PERF-1b (AIF-168): compile the predicate-row plan ONCE. The old
         // per-row build_tuple_from_spec call re-parsed the spec, re-resolved
         // the area, and resolved every field name three times per column on
@@ -3834,15 +3875,18 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
 
                 if (keep && (pred || subquery_where)) {
                     if (!serial_row_built) {
-                        serial_row_holder = (execution.cli ? dottalk::build_tuple_from_plan(predicate_plan) : dottalk::build_tuple_for_area(predicate_plan, *area));
+                        serial_row_holder = execution_build(execution, predicate_plan, *area);
                         if (!serial_row_holder.ok) {
                             scan_error = "predicate row build failed: " + serial_row_holder.error;
                             break;
                         }
                         serial_row_built = true;
                     } else {
+                        #ifndef SQLSEL_CORE_ONLY
                         if (execution.cli) dottalk::refill_tuple_from_plan(predicate_plan, serial_row_holder.row);
-                        else dottalk::refill_tuple_for_area(predicate_plan, *area, serial_row_holder.row);
+                        else
+#endif
+                        dottalk::refill_tuple_for_area(predicate_plan, *area, serial_row_holder.row);
                     }
                     const dottalk::TupleRow& predicate_row = serial_row_holder.row;
                     if (subquery_where) {
@@ -3942,7 +3986,7 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
                     if (!area->gotoRec64Raw(static_cast<std::uint64_t>(m.recno))) break;
                 } catch (...) { break; }
 
-                const dottalk::TupleBuildResult r = (execution.cli ? dottalk::build_tuple_from_plan(projection_plan) : dottalk::build_tuple_for_area(projection_plan, *area));
+                const dottalk::TupleBuildResult r = execution_build(execution, projection_plan, *area);
                 if (!r.ok) { scan_error = "projection failed: " + r.error; break; }
                 dottalk::TupleRow projected = r.row;
                 projected.columns = result.columns;
@@ -4175,6 +4219,28 @@ QueryResult apply_set_operation(QueryResult left,
 // `lock_acquired_here` in particular: the transaction may have BORROWED a table
 // lock this process already held, and releasing a borrowed lock would drop it
 // out from under whatever took it.
+std::string statement_without_semicolon(std::string text) {
+    text = trim(std::move(text));
+    if (!text.empty() && text.back() == ';') text = trim(text.substr(0, text.size() - 1));
+    return text;
+}
+
+std::string leading_word(const std::string& text) {
+    std::istringstream input(text);
+    std::string word;
+    input >> word;
+    return up(word);
+}
+
+std::string after_leading_word(const std::string& text) {
+    std::size_t pos = 0;
+    while (pos < text.size() && std::isspace(static_cast<unsigned char>(text[pos]))) ++pos;
+    while (pos < text.size() && !std::isspace(static_cast<unsigned char>(text[pos]))) ++pos;
+    return trim(text.substr(pos));
+}
+
+
+#ifndef SQLSEL_CORE_ONLY
 struct SqlEnlistment {
     xbase::DbArea* area = nullptr;
     int area0 = -1;
@@ -4247,26 +4313,6 @@ SqlEnlistment* enlistment_for(const xbase::DbArea* area) {
     auto& state = sql_transaction_state();
     for (auto& m : state.members) if (m.area == area) return &m;
     return nullptr;
-}
-
-std::string statement_without_semicolon(std::string text) {
-    text = trim(std::move(text));
-    if (!text.empty() && text.back() == ';') text = trim(text.substr(0, text.size() - 1));
-    return text;
-}
-
-std::string leading_word(const std::string& text) {
-    std::istringstream input(text);
-    std::string word;
-    input >> word;
-    return up(word);
-}
-
-std::string after_leading_word(const std::string& text) {
-    std::size_t pos = 0;
-    while (pos < text.size() && std::isspace(static_cast<unsigned char>(text[pos]))) ++pos;
-    while (pos < text.size() && !std::isspace(static_cast<unsigned char>(text[pos]))) ++pos;
-    return trim(text.substr(pos));
 }
 
 std::size_t top_level_equal(const std::string& text) {
@@ -5172,6 +5218,8 @@ bool execute_delete_statement(const std::string& statement) {
     return finish_dml_statement(implicit_scope, "DELETE", changes.size());
 }
 
+#endif
+
 bool try_execute_select(QueryExecution& execution, const std::string& tail_in, QueryResult* result_out) {
     std::vector<std::string> terms;
     std::vector<SetOperation> operations;
@@ -5230,10 +5278,13 @@ bool try_execute_select(QueryExecution& execution, const std::string& tail_in, Q
     return true;
 }
 
+#ifndef SQLSEL_CORE_ONLY
 bool try_execute_select(const std::string& statement) {
     auto execution = cli_execution();
     return try_execute_select(execution, statement, nullptr);
 }
+#endif
+
 SelectResult execute_select(const SelectContext& context, const std::string& statement) {
     QueryExecution execution;
     execution.context = context;
@@ -5261,10 +5312,13 @@ SelectResult execute_select(const SelectContext& context, const std::string& sta
     return result;
 }
 
+#ifndef SQLSEL_CORE_ONLY
 bool transaction_active() noexcept {
     return sql_transaction_state().active;
 }
+#endif
 
+#ifndef SQLSEL_CORE_ONLY
 bool try_execute_statement(const std::string& statement_in) {
     const std::string statement = statement_without_semicolon(statement_in);
     const std::string verb = leading_word(statement);
@@ -5326,5 +5380,7 @@ bool try_execute_statement(const std::string& statement_in) {
 
     return try_execute_select(statement_in);
 }
+#endif
+
 
 } // namespace sqlsel

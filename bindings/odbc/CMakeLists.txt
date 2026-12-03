@@ -33,7 +33,30 @@ add_test(NAME odbc_native_session_isolation COMMAND odbc_session_test)
 add_library(x64base_odbc SHARED src/driver.cpp src/driver.def)
 target_link_libraries(x64base_odbc PRIVATE odbc_session_spike)
 add_executable(odbc_connection_test tests/connection_test.cpp)
-target_link_libraries(odbc_connection_test PRIVATE odbc32 advapi32)
+target_link_libraries(odbc_connection_test PRIVATE odbc32 advapi32 odbc_session_spike)
 add_test(NAME odbc_driver_manager_connection COMMAND odbc_connection_test $<TARGET_FILE:x64base_odbc>)
 set_tests_properties(odbc_driver_manager_connection PROPERTIES
   ENVIRONMENT "X64BASE_ODBC_TRACE=${CMAKE_BINARY_DIR}/odbc-driver-trace.log")
+
+# One SELECT implementation, excluding shell adapters and transaction dispatch.
+add_library(sqlsel_native STATIC
+  "${DOTTALK_ROOT}/src/cli/sqlsel_statement.cpp"
+  "${DOTTALK_ROOT}/src/cli/tuple_builder.cpp"
+  "${DOTTALK_ROOT}/src/cli/expr/api.cpp"
+  "${DOTTALK_ROOT}/src/cli/expr/lexer.cpp"
+  "${DOTTALK_ROOT}/src/cli/expr/parser.cpp"
+  "${DOTTALK_ROOT}/src/cli/expr/eval.cpp"
+  "${DOTTALK_ROOT}/src/cli/expr/text_compare.cpp"
+  "${DOTTALK_ROOT}/src/cli/expr/fn_string.cpp"
+  "${DOTTALK_ROOT}/src/cli/expr/fn_numeric.cpp"
+  "${DOTTALK_ROOT}/src/cli/expr/fn_date.cpp"
+  "${DOTTALK_ROOT}/src/cli/expr/date/date_arith.cpp"
+  "${DOTTALK_ROOT}/src/cli/expr/date/date_utils.cpp")
+target_compile_definitions(sqlsel_native PRIVATE SQLSEL_CORE_ONLY=1)
+target_include_directories(sqlsel_native PRIVATE "${DOTTALK_ROOT}/src" "${DOTTALK_ROOT}/src/cli" "${DOTTALK_ROOT}/src/cli/expr")
+target_link_libraries(sqlsel_native PUBLIC xbase memo)
+add_executable(odbc_sqlsel_test tests/sqlsel_test.cpp)
+target_link_libraries(odbc_sqlsel_test PRIVATE sqlsel_native odbc_session_spike)
+add_test(NAME odbc_standalone_sqlsel COMMAND odbc_sqlsel_test)
+
+target_link_libraries(odbc_session_spike PUBLIC sqlsel_native)

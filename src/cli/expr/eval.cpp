@@ -27,6 +27,14 @@
 
 using namespace dottalk::expr;
 
+static bool expression_case_sensitive() {
+#ifdef SQLSEL_CORE_ONLY
+    return false; // Standalone v1 fixed comparison policy; no SET/global shell state.
+#else
+    return predx::get_case_sensitive();
+#endif
+}
+
 bool FieldRef::eval(const RecordView& rv) const {
   if (!rv.get_field_str) return false;
   auto s = rv.get_field_str(name);
@@ -134,6 +142,7 @@ std::string FunctionCall::evalString(const RecordView& rv) const {
     }
     return spec->eval(argv);
   }
+#ifndef SQLSEL_CORE_ONLY
   if (const auto* custom = find_custom_fn(fn)) {
     const int argc = static_cast<int>(argv.size());
     if (argc < custom->minArgs || argc > custom->maxArgs) {
@@ -141,6 +150,7 @@ std::string FunctionCall::evalString(const RecordView& rv) const {
     }
     return custom->eval(argv);
   }
+#endif
   throw std::runtime_error("unknown function '" + name + "'");
 }
 
@@ -237,7 +247,7 @@ bool Cmp::eval(const RecordView& rv) const {
   std::string as = value_as_string(rv, lhs.get());
   std::string bs = value_as_string(rv, rhs.get());
 
-  const bool case_on = predx::get_case_sensitive();
+  const bool case_on = expression_case_sensitive();
   const auto match = dottalk::expr::compare_text_values(as, bs);
 
   switch (op) {
@@ -463,7 +473,7 @@ bool case_values_equal(const RecordView& rv, const Expr* a, const Expr* b) {
   if (an && bn) return *an == *bn;
   const auto match = dottalk::expr::compare_text_values(value_as_string(rv, a),
                                                         value_as_string(rv, b));
-  return dottalk::expr::text_match_is_true(match, predx::get_case_sensitive());
+  return dottalk::expr::text_match_is_true(match, expression_case_sensitive());
 }
 } // namespace
 

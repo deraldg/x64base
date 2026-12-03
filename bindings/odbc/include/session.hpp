@@ -9,6 +9,7 @@
 // @dottalk.contract X64BASE_ODBC_SPIKE_CONTRACT_V1
 #pragma once
 #include <cstdint>
+#include "sqlsel/select_context.hpp"
 #include <filesystem>
 #include <memory>
 #include <stdexcept>
@@ -35,6 +36,7 @@ public:
     ~Session();
     Session(const Session&) = delete;
     Session& operator=(const Session&) = delete;
+    sqlsel::SelectResult execute_select(const std::string& sql);
     Cursor open_table(const std::string& name);
     bool fetch(Cursor cursor, Row& row);
     void close_cursor(Cursor cursor);

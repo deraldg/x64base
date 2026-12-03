@@ -204,3 +204,14 @@ See SESSION_CLOSEOUT_ODBC_SQLSEL_CONTEXT_2026-12-02.md for captured evidence,
 known boundaries and undo. ODBC-006 is local commit 255a04c23; ODBC-007 remains
 an uncommitted candidate. The standalone SQLsel consumer/link boundary and
 ODBC execution/fetch remain next; no driver SQL capabilities were enabled.
+## ODBC-008 standalone linkage and read-only ABI preflight
+
+Owner authorizes local ODBC-007 commit, then standalone SQLsel linkage and
+read-only execution/fetch; no push. Targets: sqlsel_statement/tuple_builder
+build boundaries, bindings/odbc session/driver/tests/CMake, public SQLsel API.
+Use one parser/executor with CLI-only adapters excluded from standalone target.
+No fake shell engine or mutable global session substitution. Preserve 18 SQLSEL
+specs; native standalone tests must prove resolver isolation and shared locks.
+Driver tests must use Windows Driver Manager, typed metadata/fetch, NULL versus
+blank, truncation, cursor lifecycle, diagnostics, rejected DML and two roots.
+Start with current C/integral-N type gate; report unsupported surfaces honestly.

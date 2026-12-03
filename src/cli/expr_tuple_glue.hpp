@@ -28,7 +28,13 @@ namespace dottalk::exprglue {
 enum class Collation : uint8_t { CS = 0, CI = 1 };
 inline Collation g_collation = Collation::CS;
 inline void set_collation_ci(bool on) { g_collation = on ? Collation::CI : Collation::CS; }
-inline bool is_ci() { return g_collation == Collation::CI; }
+inline bool is_ci() {
+#ifdef SQLSEL_CORE_ONLY
+    return false; // Native SELECT has an immutable comparison policy, no SET.
+#else
+    return g_collation == Collation::CI;
+#endif
+}
 inline std::string norm_by_collation(std::string s) {
     if (!is_ci()) return s;
     for (auto& c : s) c = (char)std::toupper((unsigned char)c);
@@ -38,7 +44,11 @@ inline std::string norm_by_collation(std::string s) {
 inline std::string g_last_ambiguity;
 inline bool g_has_ambiguity = false;
 inline void note_ambiguity(const std::string& short_name_up) {
+#ifdef SQLSEL_CORE_ONLY
+    throw std::runtime_error("ambiguous column: " + short_name_up);
+#else
     if (!g_has_ambiguity) { g_has_ambiguity = true; g_last_ambiguity = short_name_up; }
+#endif
 }
 inline std::optional<std::string> pop_ambiguity_hint() {
     if (!g_has_ambiguity) return std::nullopt;

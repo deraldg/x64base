@@ -62,14 +62,20 @@ bool area_is_open(const xbase::DbArea* a) {
     try { return a->isOpen(); } catch (...) { return false; }
 }
 
+#ifndef SQLSEL_CORE_ONLY
 const xbase::DbArea* resolve_area(std::size_t slot) {
     if (slot >= workareas::count()) return nullptr;
     return workareas::db(slot);
 }
+#endif
 
+
+#ifndef SQLSEL_CORE_ONLY
 int current_slot() {
     return static_cast<int>(workareas::current_slot());
 }
+#endif
+
 
 std::string basename_upper(std::string path) {
     std::replace(path.begin(), path.end(), '\\', '/');
@@ -80,11 +86,14 @@ std::string basename_upper(std::string path) {
     return up(path);
 }
 
+#ifndef SQLSEL_CORE_ONLY
 std::string area_display_name_upper(int slot) {
     const xbase::DbArea* A = resolve_area(static_cast<std::size_t>(slot));
     if (!area_is_open(A)) return "";
     try { return basename_upper(A->name()); } catch (...) { return ""; }
 }
+#endif
+
 
 // AIF-169 P3a. A STORED null -- the field's VFP `_NullFlags` bit or x64
 // trailing-bitmap bit -- reaches SQLSEL as SQL NULL (TupleCellKind::Null), not
@@ -99,6 +108,7 @@ bool stored_null_at(const xbase::DbArea& ar, int field1) noexcept {
 
 // If TABLE buffering is enabled for an area, return the highest-priority buffered value for (recno, field1).
 // out_null (AIF-169 P3b): set when the winning buffered write is a staged NULL.
+#ifndef SQLSEL_CORE_ONLY
 bool get_buffer_override(int area0, dottalk::RecordNo recno, int field1, std::string& out_val,
                          bool* out_null = nullptr) {
     if (!dottalk::table::in_range(area0)) return false;
@@ -133,6 +143,8 @@ bool get_buffer_override(int area0, dottalk::RecordNo recno, int field1, std::st
     if (out_null) *out_null = best_null;
     return true;
 }
+#endif
+
 
 struct NameResolve {
     int slot = -1;
@@ -140,6 +152,7 @@ struct NameResolve {
     std::vector<int> matches;
 };
 
+#ifndef SQLSEL_CORE_ONLY
 NameResolve resolve_slot_by_area_name_all(const std::string& areaNameUpper) {
     NameResolve r;
     const std::size_t n = workareas::count();
@@ -174,6 +187,8 @@ NameResolve resolve_slot_by_area_name_all(const std::string& areaNameUpper) {
 
     return r;
 }
+#endif
+
 
 struct FieldRef {
     int area_slot = -1;     // -1 => current slot
@@ -210,6 +225,7 @@ ParseResult parse_tokens(const std::vector<std::string>& toks) {
             continue;
         }
 
+#ifndef SQLSEL_CORE_ONLY
         const std::size_t dot = tok.find('.');
         if (dot != std::string::npos) {
             const std::string area = trim(tok.substr(0, dot));
@@ -239,6 +255,7 @@ ParseResult parse_tokens(const std::vector<std::string>& toks) {
             pr.refs.push_back(FieldRef{-1, tok});
             continue;
         }
+#endif
 
         pr.refs.push_back(FieldRef{-1, tok}); // FIELD or "*"
     }
@@ -246,6 +263,7 @@ ParseResult parse_tokens(const std::vector<std::string>& toks) {
     return pr;
 }
 
+#ifndef SQLSEL_CORE_ONLY
 std::vector<std::pair<int, std::string>> expand(const FieldRef& r) {
     std::vector<std::pair<int, std::string>> out;
 
@@ -263,6 +281,8 @@ std::vector<std::pair<int, std::string>> expand(const FieldRef& r) {
     out.emplace_back(slot, r.field);
     return out;
 }
+#endif
+
 
 // This is the SOURCE of every TupleFragment::recno, and it read recno() -- the
 // 32-bit adapter that signals -1 past INT32_MAX. Widening TupleFragment::recno to
@@ -290,10 +310,14 @@ int resolve_field1(const xbase::DbArea* ar, const std::string& canonicalField) {
 
 namespace dottalk {
 
+#ifndef SQLSEL_CORE_ONLY
 TupleBuildResult build_tuple_default(const TupleBuildOptions& opt) {
     return build_tuple_from_spec("*", opt);
 }
+#endif
 
+
+#ifndef SQLSEL_CORE_ONLY
 TupleBuildResult build_tuple_from_spec(const std::string& spec_in, const TupleBuildOptions& opt) {
     TupleBuildResult res;
 
@@ -474,6 +498,8 @@ TupleBuildResult build_tuple_from_spec(const std::string& spec_in, const TupleBu
     res.row = std::move(row);
     return res;
 }
+#endif
+
 
 // PERF-1b (AIF-168): the constant half of build_tuple_from_spec, run once.
 // The body deliberately MIRRORS build_tuple_from_spec's resolution and error
@@ -511,8 +537,11 @@ TupleBuildPlan compile_tuple_plan(const std::string& spec_in, const TupleBuildOp
     std::vector<std::pair<int, std::string>> items;
     for (const auto& r : pr.refs) {
         std::vector<std::pair<int, std::string>> v;
+#ifndef SQLSEL_CORE_ONLY
         if (!explicit_area) v = expand(r);
-        else if (r.field == "*") {
+        else
+#endif
+        if (r.field == "*") {
             for (const auto& field : explicit_area->fields()) v.emplace_back(0, field.name);
         } else v.emplace_back(0, r.field);
         items.insert(items.end(), v.begin(), v.end());
@@ -533,7 +562,10 @@ TupleBuildPlan compile_tuple_plan(const std::string& spec_in, const TupleBuildOp
         const int slot = item.first;
         const std::string fieldName = item.second;
 
-        const xbase::DbArea* ar = explicit_area ? explicit_area : resolve_area(static_cast<std::size_t>(slot));
+        const xbase::DbArea* ar = explicit_area;
+#ifndef SQLSEL_CORE_ONLY
+        if (!ar) ar = resolve_area(static_cast<std::size_t>(slot));
+#endif
         std::string canonicalField = fieldName;
         const bool have_area = area_is_open(ar);
         int field1 = 0;
@@ -570,7 +602,10 @@ TupleBuildPlan compile_tuple_plan(const std::string& spec_in, const TupleBuildOp
 
         std::string colName = canonicalField;
         if (opt.header_area_prefix) {
-            const std::string areaName = explicit_area ? basename_upper(explicit_area->name()) : area_display_name_upper(slot);
+            std::string areaName = explicit_area ? basename_upper(explicit_area->name()) : std::string();
+#ifndef SQLSEL_CORE_ONLY
+            if (!explicit_area) areaName = area_display_name_upper(slot);
+#endif
             if (!areaName.empty()) colName = areaName + "." + canonicalField;
         }
 
@@ -602,7 +637,10 @@ TupleBuildPlan compile_tuple_plan(const std::string& spec_in, const TupleBuildOp
     }
 
     for (int slot : touched_order) {
-        const xbase::DbArea* ar = explicit_area ? explicit_area : resolve_area(static_cast<std::size_t>(slot));
+        const xbase::DbArea* ar = explicit_area;
+#ifndef SQLSEL_CORE_ONLY
+        if (!ar) ar = resolve_area(static_cast<std::size_t>(slot));
+#endif
         if (!area_is_open(ar)) continue;
         TupleBuildPlan::FragmentSeed seed;
         seed.slot = slot;
@@ -615,10 +653,14 @@ TupleBuildPlan compile_tuple_plan(const std::string& spec_in, const TupleBuildOp
     return plan;
 }
 
+#ifndef SQLSEL_CORE_ONLY
 TupleBuildPlan compile_tuple_plan(const std::string& spec, const TupleBuildOptions& opt) {
     return compile_tuple_plan(spec, opt, nullptr);
 }
+#endif
 
+
+#ifndef SQLSEL_CORE_ONLY
 TupleBuildResult build_tuple_from_plan(const TupleBuildPlan& plan) {
     TupleBuildResult res;
     if (!plan.ok) {
@@ -706,6 +748,8 @@ TupleBuildResult build_tuple_from_plan(const TupleBuildPlan& plan) {
     res.row = std::move(row);
     return res;
 }
+#endif
+
 
 TupleBuildResult build_tuple_for_area(const TupleBuildPlan& plan, xbase::DbArea& area) {
     TupleBuildResult res;
@@ -765,6 +809,7 @@ TupleBuildResult build_tuple_for_area(const TupleBuildPlan& plan, xbase::DbArea&
 // NOT redone per row: the prototype columns copy, the cell_kinds copy, the
 // vector constructions, and the fragment note -- the plan guarantees they are
 // row-invariant.
+#ifndef SQLSEL_CORE_ONLY
 void refill_tuple_from_plan(const TupleBuildPlan& plan, TupleRow& row) {
     if (!plan.ok) return;
 
@@ -836,6 +881,8 @@ void refill_tuple_from_plan(const TupleBuildPlan& plan, TupleRow& row) {
         try { f.deleted = ar->isDeleted(); } catch (...) { f.deleted = false; }
     }
 }
+#endif
+
 
 void refill_tuple_for_area(const TupleBuildPlan& plan, xbase::DbArea& area, TupleRow& row) {
     if (!plan.ok) return;

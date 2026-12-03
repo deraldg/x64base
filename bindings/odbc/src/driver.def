@@ -16,3 +16,12 @@ EXPORTS
     SQLGetDiagFieldW
     SQLGetInfoW
     SQLGetFunctions
+    SQLExecDirectW
+    SQLNumResultCols
+    SQLDescribeColW
+    SQLFetch
+    SQLGetData
+    SQLBindCol
+    SQLCloseCursor
+    SQLRowCount
+    SQLMoreResults
