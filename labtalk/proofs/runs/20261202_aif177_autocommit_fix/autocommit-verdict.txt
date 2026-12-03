@@ -1,0 +1,2 @@
+PASS: second implicit UPDATE was explicitly retried/refused rather than silently staged
+exit=0

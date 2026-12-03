@@ -56,9 +56,10 @@ the `rg` commands in section 11 before you cite one.
    Commit success is now read from `GroupCommitResult::committed`, not inferred
    from an empty buffer; a staged INSERT's recno is a buffer key and the real
    record number is minted at COMMIT by an append (section 5.3). [V]
-7. **Possible new defect (inferred, unrun):** a failed autocommit appears to
-   leave the implicit scope open, so later "autocommit" DML would stage silently
-   (section 5.2).
+7. **Failed-autocommit continuation: confirmed, then fixed (AIF-177,
+   2026-12-02).** A failed autocommit left the implicit scope open and the next
+   autocommit DML staged silently. Codex reproduced it; it now refuses instead
+   (section 5.2, "Resolution").
 8. **Owner rulings D1-D5** are recorded in section 10 (blank dates and
    logicals over ODBC, lock-refusal SQLSTATE, SELECT not seeing its own
    transaction's staged rows, DELETE/UPDATE without WHERE).
@@ -415,6 +416,28 @@ the lines together: `commit_sql_transaction` returns false without calling
 the same trap the comment at `:4441-4443` describes for a native COMMIT. [I:
 not run; write a failing-commit test before the driver relies on autocommit
 recovery, and route the result to the SQLsel lane, not this one]
+
+**Resolution (AIF-177, 2026-12-02, owner option A).** Confirmed by Codex's red
+test (`tools/odbc/check_autocommit_failure.py` exit 1), then fixed in
+`sqlsel_statement.cpp`:
+
+- `SqlTransactionState::held_after_failed_autocommit` is SET by
+  `finish_dml_statement` where the refused commit is known -- recorded, not
+  inferred from `active && !explicit_scope`.
+- While it is set, `prepare_dml_table` refuses every INSERT/UPDATE/DELETE
+  (`SQLSEL: <VERB> refused -- an earlier autocommit failed and its transaction
+  is still held open; ...`) and `BEGIN` refuses with the same reason.
+- Held work is never discarded or retried automatically. SQL `COMMIT` retries
+  it, SQL `ROLLBACK` discards it; `release_sql_transaction` clears the flag
+  with the rest of the state.
+- The commit-failure text no longer says "retry the statement" (that would now
+  be refused) and no longer describes native COMMIT as applying the buffer
+  (AIF-159 s3/s7.6 made it refuse).
+
+Driver consequence [REC]: the refusal is `SQL_ERROR`, suggested SQLSTATE
+`25000` (invalid transaction state), and the connection is still inside the
+held transaction until `SQLEndTran`. Measured: grader exit 0, TRIGGERVETO arm
+PASS (T1 retry committed, T2 journal cleared, T3 scope released).
 
 ### 5.3 The two known findings, current state [V]
 

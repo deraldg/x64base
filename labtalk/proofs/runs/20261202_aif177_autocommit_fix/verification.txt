@@ -1,0 +1,15 @@
+AIF-177 failed-autocommit continuation fix -- verification (2026-12-02, Claude, owner option A)
+Platform: Windows x64, MSVC Release, build/ (pro-md), via datarun.ps1.
+
+Built tree = HEAD ac02c2804 + Codex's uncommitted ODBC-008 working edits + this fix.
+  working sqlsel_statement.cpp sha256 2d72addbf73e623b36471423884d660687509abcb976c8dc33702759eb3dddd3
+  dottalkpp.exe sha256              75315ce402af84b113bfbf9b6a6c3c220ebd714dfd0c820534ed87bbdf863f47
+The commit stages ONLY this fix's hunks (git apply --cached); Codex's hunks stay unstaged.
+HEAD + this fix alone was NOT built separately: the fix uses only symbols present at HEAD.
+
+1. REGRESSION TRIGGERVETO + tools/odbc/check_autocommit_failure.py: was exit 1 (red), now exit 0 PASS.
+   Veto pass: second implicit UPDATE -> "SQLSEL: UPDATE refused -- an earlier autocommit failed ...",
+   AIF177_SECOND_COMMITTED:.F.; TRIGGER VETO ARM: PASS (T1 retry committed, T2 journal cleared, T3 scope released).
+2. 18 named SQLSEL specs: 18/18 PASS (sqlsel18-after-fix.txt).
+3. REGRESSION CURATED SUITE: 39 run, 39 passed, 0 FAILED, 0 UNMEASURED, 0 not graded,
+   isolation arm BEFORE ok / AFTER ok, VERDICT PASS (curated-after-fix.txt).

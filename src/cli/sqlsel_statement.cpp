@@ -4189,6 +4189,23 @@ struct SqlTransactionState {
     bool active = false;
     bool explicit_scope = false;
 
+    // AIF-177: an AUTOCOMMIT statement's commit was refused and its work is
+    // HELD. Retention is intentional (AIF-074/AIF-159: a refused commit never
+    // discards work), but the scope it leaves open is an IMPLICIT one that no
+    // caller asked for. Before this flag the next autocommit DML found
+    // `active` true, took itself for part of a transaction, and reported
+    // "staged N row(s)" while nothing reached disk -- silent staging into a
+    // scope the user does not know exists.
+    //
+    // RECORDED, NOT INFERRED. `active && !explicit_scope` happens to mean the
+    // same thing today, because every pre-commit failure rolls the implicit
+    // scope back. That is the empty-buffer proxy of AIF-159 again: true by the
+    // current shape of the callers, not by contract. finish_dml_statement sets
+    // this at the one place the refusal is known; release_sql_transaction
+    // clears it with the rest of the state (SQL COMMIT retries the held work,
+    // SQL ROLLBACK discards it). While it is set, new DML and BEGIN refuse.
+    bool held_after_failed_autocommit = false;
+
     // ENLISTMENT ORDER, and it is the acquisition order of the table locks.
     //
     // THE DESIGN ASKS FOR SORTED PATH ORDER AND THIS CANNOT PROVIDE IT.
@@ -4217,6 +4234,11 @@ SqlTransactionState& sql_transaction_state() {
     static SqlTransactionState state;
     return state;
 }
+
+// AIF-177: the one refusal text for a scope held by a failed autocommit.
+constexpr const char* kHeldAutocommitRefusal =
+    "an earlier autocommit failed and its transaction is still held open; end "
+    "it with COMMIT (retries the held change) or ROLLBACK in SQL mode first";
 
 // The enlistment for one area, or null. THE AREA IS THE KEY, not the slot:
 // slot_of_area is a search and this runs per staged row.
@@ -4503,12 +4525,18 @@ bool commit_sql_transaction(std::string& error) {
         // release the scope. "retry or rollback" alone sent people to a native
         // COMMIT, which applies the buffer and leaves the transaction open --
         // and every later autocommit DML then stages instead of committing.
+        //
+        // AIF-177 reworded it. "Retry the statement" was wrong for an
+        // autocommit: re-issuing the DML is now refused while the scope is
+        // held, and before that it silently staged. COMMIT is the retry for
+        // both an explicit and an implicit scope. The native-COMMIT
+        // parenthesis went too: AIF-159 s3/s7.6 made native COMMIT and
+        // ROLLBACK refuse inside a live SQL transaction.
         error = (result.error.empty()
                      ? std::string("the group did not reach a decision")
                      : result.error) +
-                "; the transaction is still open -- retry the statement, or end "
-                "it with COMMIT or ROLLBACK in SQL mode (a native COMMIT applies "
-                "the buffer but does not release the transaction)";
+                "; the transaction is still open -- retry it with COMMIT or "
+                "discard it with ROLLBACK, in SQL mode";
         return false;
     }
 
@@ -4549,7 +4577,11 @@ bool commit_sql_transaction(std::string& error) {
 bool begin_dml_scope(bool explicit_scope, std::string& error) {
     auto& state = sql_transaction_state();
     if (state.active) {
-        if (explicit_scope) error = "a SQL transaction is already active";
+        if (explicit_scope) {
+            error = state.held_after_failed_autocommit
+                        ? kHeldAutocommitRefusal
+                        : "a SQL transaction is already active";
+        }
         return !explicit_scope;
     }
     state = SqlTransactionState{};
@@ -4791,6 +4823,15 @@ bool finish_dml_statement(bool implicit_scope,
     std::string error;
     if (!commit_sql_transaction(error)) {
         std::cout << "SQLSEL: " << verb << " commit failed -- " << error << ".\n";
+        // AIF-177: name the held scope, so the refusal the NEXT DML meets is
+        // not the first the user hears of it.
+        auto& state = sql_transaction_state();
+        if (state.active) {
+            state.held_after_failed_autocommit = true;
+            std::cout << "SQLSEL: the failed autocommit is held open; further "
+                         "INSERT/UPDATE/DELETE is refused until it is ended "
+                         "with COMMIT (retries it) or ROLLBACK in SQL mode.\n";
+        }
         return true;
     }
     std::cout << "SQLSEL: " << verb << " affected " << affected
@@ -4802,6 +4843,13 @@ bool prepare_dml_table(const TableRef& table,
                        bool& implicit_scope,
                        std::string& error) {
     auto& state = sql_transaction_state();
+    // AIF-177: never join a scope held open by a refused autocommit. Refusing
+    // (not auto-retrying, not discarding) keeps the held work intact and puts
+    // the decision with the user, who alone knows whether to retry it.
+    if (state.active && state.held_after_failed_autocommit) {
+        error = kHeldAutocommitRefusal;
+        return false;
+    }
     implicit_scope = !state.active;
     if (implicit_scope && !begin_dml_scope(false, error)) return false;
     if (!enlist_sql_transaction(*table.area, error)) {
