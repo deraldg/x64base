@@ -714,6 +714,31 @@ bool record_lock_holder(const DbArea& a, std::uint64_t recno, LockHolder* out) {
     return true;
 }
 
+// AIF-178 M1. Path sidecar locks: the table lock's rules, applied to a path
+// the caller names. See the header for why the journal needs one.
+bool try_lock_path(const std::string& lock_path, const Owner& me, std::string* err) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    if (lock_path.empty()) {
+        if (err) *err = "empty lock path";
+        return false;
+    }
+    return create_or_validate_owned(lock_path, me, err);
+}
+
+bool unlock_path(const std::string& lock_path, const Owner& me, std::string* err) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    if (lock_path.empty()) return true;
+    return remove_if_owned(lock_path, me, err);
+}
+
+bool path_lock_holder(const std::string& lock_path, LockHolder* out) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    if (out) *out = LockHolder{};
+    if (lock_path.empty() || !fs::exists(lock_path)) return false;
+    (void)holder_from_file(lock_path, out);
+    return true;
+}
+
 // Back-compat shims
 
 bool try_lock_record(DbArea& a, std::uint64_t recno, std::string* err) {

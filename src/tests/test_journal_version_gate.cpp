@@ -61,11 +61,13 @@
 #include "common/path_state.hpp"
 #include "xbase.hpp"
 #include "xbase/dbf_create.hpp"
+#include "xbase_locks.hpp"
 
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -94,8 +96,9 @@ int g_checks   = 0;
 //
 // Adding a marker means editing this number. That cost is paid in the file
 // being edited, and forgetting it fails loudly rather than quietly.
-constexpr int kDeclaredMarkers = 80;   // 44 reader + 12 writer (W0-W3) + 8 teardown (D0-D3)
+constexpr int kDeclaredMarkers = 102;  // 44 reader + 12 writer (W0-W3) + 8 teardown (D0-D3)
                                        // + 16 AIF-169 P3b (N0-N6)
+                                       // + 21 AIF-178 M1 owner (L0-L5) + 1 F-1 (R0)
 
 void check(bool condition, const std::string& marker, const std::string& detail) {
     ++g_checks;
@@ -222,6 +225,15 @@ std::uint64_t row_count(const std::filesystem::path& dbf) {
     const std::uint64_t n = a.recCount64();
     a.close();
     return n;
+}
+
+// AIF-178 L4: the resolver the shell installs, standing in for the engine.
+std::string g_resolved_table;
+std::string resolve_for_test(int) { return g_resolved_table; }
+
+std::string slurp(const std::filesystem::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 }
 
 std::string first_line_of(const std::filesystem::path& path, std::string* body = nullptr) {
@@ -1223,6 +1235,265 @@ int main() {
         check(read_mark_or_null(dbf, 2).rfind("NEWER", 0) == 0,
               "JVG_N6_the_update_followed_its_insert",
               "row 2 MARK='" + read_mark_or_null(dbf, 2) + "', expected NEWER");
+    }
+
+    // ======================================================================
+    // AIF-178 M1: WHOSE LOG IS THIS?
+    //
+    // A journal now carries an owner lock, <dbf>.tbj.lock, taken when the
+    // transaction opens its log and given back when the log is removed or
+    // abandoned to recovery. Recovery takes the same lock before it reads, so
+    // it never discards or replays a log whose writer is alive. And a new
+    // transaction refuses to truncate a log that still holds a commit marker.
+    //
+    // A FOREIGN LIVE OWNER is forged with new_owner(): a token distinct from
+    // this process's own, carrying this process's pid, so the stale rule
+    // finds it alive. That is exactly what another session looks like.
+    // ======================================================================
+
+    // ---- L0: the detector. The lock comes and goes with the transaction ---
+    {
+        const int area0 = 0;
+        const fs::path dbf = root / "L0.dbf";
+        const std::string log = dbf.string() + ".tbj";
+        std::string err;
+        if (!make_table(dbf, err) || !seed_row(dbf)) {
+            std::cerr << "FAIL: L0 fixture could not be built (" << err << ")\n";
+            return 1;
+        }
+        dottalk::table::set_persistence_mode(
+            area0, dottalk::table::BufferPersistenceMode::RamJournal);
+        const bool opened = dottalk::table::journal_note_buffer_on(area0, dbf.string());
+        check(opened && fs::exists(log + ".lock"), "JVG_L0_buffer_on_takes_the_owner_lock",
+              "opened=" + std::string(opened ? "yes" : "no") + ", lock present="
+              + (fs::exists(log + ".lock") ? "yes" : "no"));
+        dottalk::table::journal_note_rollback(area0);
+        check(!fs::exists(log) && !fs::exists(log + ".lock"),
+              "JVG_L0_rollback_removes_the_log_and_the_lock",
+              "log present=" + std::string(fs::exists(log) ? "yes" : "no") + ", lock present="
+              + (fs::exists(log + ".lock") ? "yes" : "no"));
+    }
+
+    // ---- L1: another session's live log is not ours to write or remove ----
+    {
+        const int area0 = 0;
+        const fs::path dbf = root / "L1.dbf";
+        const std::string log = dbf.string() + ".tbj";
+        std::string err;
+        if (!make_table(dbf, err) || !seed_row(dbf)) {
+            std::cerr << "FAIL: L1 fixture could not be built (" << err << ")\n";
+            return 1;
+        }
+        // The other session's open, uncommitted transaction.
+        const std::string theirs = "TBJ1 L1\nU 1 1 S 2:" + hex_of("THEIRS  ") + "\n";
+        write_text(log, theirs);
+        const xbase::locks::Owner other = xbase::locks::new_owner();
+        std::string lerr;
+        if (!xbase::locks::try_lock_path(log + ".lock", other, &lerr)) {
+            std::cerr << "FAIL: L1 could not forge the foreign lock (" << lerr << ")\n";
+            return 1;
+        }
+
+        dottalk::table::set_persistence_mode(
+            area0, dottalk::table::BufferPersistenceMode::RamJournal);
+        const bool opened = dottalk::table::journal_note_buffer_on(area0, dbf.string());
+        check(!opened, "JVG_L1_buffer_on_refuses_a_log_another_session_owns",
+              "journal_note_buffer_on opened a log a live foreign owner holds");
+
+        dottalk::table::ChangeEntry entry;
+        entry.recno = 1; entry.dirty_flags = dottalk::table::CHANGE_UPDATE;
+        entry.priority = 1; entry.new_values[2] = "MINE    ";
+        check(!dottalk::table::journal_note_change(area0, entry),
+              "JVG_L1_a_refused_open_stays_refused_for_changes",
+              "journal_note_change retried the open and journaled a partial transaction");
+        check(!dottalk::table::journal_begin_commit(area0),
+              "JVG_L1_a_refused_open_refuses_commit",
+              "journal_begin_commit let COMMIT proceed with no write-ahead log");
+        dottalk::table::journal_note_rollback(area0);
+        check(slurp(log) == theirs, "JVG_L1_teardown_did_not_touch_their_log",
+              "the foreign log was removed or rewritten; it now reads '" + slurp(log) + "'");
+        dottalk::table::clear_journal_state(area0);
+
+        bool present = false;
+        const bool replayed = recover(dbf, present);
+        check(!replayed && present, "JVG_L1_recovery_skips_a_live_foreign_log",
+              "replayed=" + std::string(replayed ? "yes" : "no") + ", log present="
+              + (present ? "yes" : "no"));
+        check(read_mark(dbf) == "BEFORE", "JVG_L1_the_row_was_not_touched",
+              "MARK is '" + read_mark(dbf) + "', expected 'BEFORE'");
+
+        (void)xbase::locks::unlock_path(log + ".lock", other, &lerr);
+        present = true;
+        (void)recover(dbf, present);
+        check(!present && !fs::exists(log + ".lock"),
+              "JVG_L1_once_the_owner_is_gone_recovery_proceeds",
+              "the uncommitted log survived recovery after its owner released it");
+    }
+
+    // ---- L2: a KEPT committed log is not truncated by the next transaction -
+    // This is the bound AIF-161 left open in cmd_commit.cpp: a log kept
+    // because the table sync failed was eaten by the next buffer-on's "wb".
+    {
+        const int area0 = 0;
+        const fs::path dbf = root / "L2.dbf";
+        const std::string log = dbf.string() + ".tbj";
+        std::string err;
+        if (!make_table(dbf, err) || !seed_row(dbf)) {
+            std::cerr << "FAIL: L2 fixture could not be built (" << err << ")\n";
+            return 1;
+        }
+        const std::string kept = forged_log("TBJ1 L2");
+        write_text(log, kept);
+
+        dottalk::table::set_persistence_mode(
+            area0, dottalk::table::BufferPersistenceMode::RamJournal);
+        const bool opened = dottalk::table::journal_note_buffer_on(area0, dbf.string());
+        check(!opened, "JVG_L2_buffer_on_refuses_over_a_committed_log",
+              "journal_note_buffer_on opened a log that still holds a C marker");
+        check(slurp(log) == kept, "JVG_L2_the_committed_log_is_intact",
+              "the kept log now reads '" + slurp(log) + "'");
+        check(!fs::exists(log + ".lock"), "JVG_L2_the_refusal_left_no_lock_behind",
+              "a refused open kept the owner lock, which would block recovery");
+        dottalk::table::journal_note_rollback(area0);
+        dottalk::table::clear_journal_state(area0);
+
+        bool present = true;
+        const bool replayed = recover(dbf, present);
+        check(replayed && read_mark(dbf) == "AFTER", "JVG_L2_and_the_kept_log_still_replays",
+              "replayed=" + std::string(replayed ? "yes" : "no") + ", MARK='"
+              + read_mark(dbf) + "'");
+    }
+
+    // ---- L3: two areas of ONE session on one table ------------------------
+    // Both share this process's owner token, so the lock alone would let the
+    // second one in -- and its "wb" would truncate the first one's log.
+    {
+        const fs::path dbf = root / "L3.dbf";
+        const std::string log = dbf.string() + ".tbj";
+        std::string err;
+        if (!make_table(dbf, err) || !seed_row(dbf)) {
+            std::cerr << "FAIL: L3 fixture could not be built (" << err << ")\n";
+            return 1;
+        }
+        dottalk::table::set_persistence_mode(
+            0, dottalk::table::BufferPersistenceMode::RamJournal);
+        dottalk::table::set_persistence_mode(
+            1, dottalk::table::BufferPersistenceMode::RamJournal);
+        dottalk::table::journal_note_buffer_on(0, dbf.string());
+        dottalk::table::ChangeEntry entry;
+        entry.recno = 1; entry.dirty_flags = dottalk::table::CHANGE_UPDATE;
+        entry.priority = 1; entry.new_values[2] = "FIRST   ";
+        dottalk::table::journal_note_change(0, entry);
+        const bool second = dottalk::table::journal_note_buffer_on(1, dbf.string());
+        // The writer's stdio buffer is only pushed to disk at COMMIT (the C
+        // marker and its durable sync), so commit area 0's log before reading
+        // it back. Area 1 was refused before it touched the file.
+        dottalk::table::journal_begin_commit(0);
+        std::string body;
+        first_line_of(log, &body);
+        check(!second, "JVG_L3_a_second_area_is_refused",
+              "area 1 opened the log area 0 is writing");
+        check(body.find("U 1 1 S 2:" + hex_of("FIRST   ")) != std::string::npos,
+              "JVG_L3_the_first_areas_record_survived",
+              "area 0's record is gone; body was:\n" + body);
+        dottalk::table::journal_note_rollback(1);
+        dottalk::table::clear_journal_state(1);
+        check(fs::exists(log), "JVG_L3_the_second_areas_teardown_left_it_alone",
+              "area 1's rollback removed area 0's log");
+        dottalk::table::journal_note_commit(0);
+    }
+
+    // ---- L4: the lazy reopen after a COMMIT finds the table's own log -----
+    // Before the resolver it fell back to a cwd-relative "area<N>.tbj" that
+    // recovery at USE never looks for.
+    {
+        const int area0 = 0;
+        const fs::path dbf = root / "L4.dbf";
+        const std::string log = dbf.string() + ".tbj";
+        std::string err;
+        if (!make_table(dbf, err) || !seed_row(dbf)) {
+            std::cerr << "FAIL: L4 fixture could not be built (" << err << ")\n";
+            return 1;
+        }
+        g_resolved_table = dbf.string();
+        dottalk::table::set_area_file_resolver(&resolve_for_test);
+        dottalk::table::set_persistence_mode(
+            area0, dottalk::table::BufferPersistenceMode::RamJournal);
+        dottalk::table::clear_journal_state(area0);
+        const bool opened = dottalk::table::journal_note_buffer_on(area0, std::string{});
+        dottalk::table::journal_begin_commit(area0);   // flush the header to disk
+        check(opened && fs::exists(log), "JVG_L4_the_lazy_open_uses_the_tables_sidecar",
+              "opened=" + std::string(opened ? "yes" : "no") + ", " + log + " present="
+              + (fs::exists(log) ? "yes" : "no"));
+        check(first_line_of(log).find(dbf.string()) != std::string::npos,
+              "JVG_L4_and_names_the_table_in_its_header",
+              "header is '" + first_line_of(log) + "'");
+        dottalk::table::journal_note_commit(area0);
+        dottalk::table::set_area_file_resolver(nullptr);
+        g_resolved_table.clear();
+    }
+
+    // ---- L5: recovery does not replay a log this session is still writing -
+    {
+        const int area0 = 0;
+        const fs::path dbf = root / "L5.dbf";
+        const std::string log = dbf.string() + ".tbj";
+        std::string err;
+        if (!make_table(dbf, err) || !seed_row(dbf)) {
+            std::cerr << "FAIL: L5 fixture could not be built (" << err << ")\n";
+            return 1;
+        }
+        dottalk::table::set_persistence_mode(
+            area0, dottalk::table::BufferPersistenceMode::RamJournal);
+        dottalk::table::journal_note_buffer_on(area0, dbf.string());
+        dottalk::table::ChangeEntry entry;
+        entry.recno = 1; entry.dirty_flags = dottalk::table::CHANGE_UPDATE;
+        entry.priority = 1; entry.new_values[2] = "AFTER   ";
+        dottalk::table::journal_note_change(area0, entry);
+        dottalk::table::journal_begin_commit(area0);   // C is on disk, apply not done
+
+        bool present = false;
+        const bool replayed = recover(dbf, present);
+        check(!replayed && present, "JVG_L5_recovery_skips_this_sessions_open_log",
+              "replayed=" + std::string(replayed ? "yes" : "no") + ", log present="
+              + (present ? "yes" : "no"));
+        check(read_mark(dbf) == "BEFORE", "JVG_L5_the_row_was_left_to_the_writer",
+              "MARK is '" + read_mark(dbf) + "' -- recovery applied a live transaction");
+        dottalk::table::journal_note_commit(area0);
+        check(!fs::exists(log) && !fs::exists(log + ".lock"),
+              "JVG_L5_the_writers_commit_still_cleans_up",
+              "log or lock survived journal_note_commit");
+    }
+
+    // ---- R0: AIF-178 F-1. RECALL goes through the engine ------------------
+    {
+        const fs::path dbf = root / "R0.dbf";
+        std::string err;
+        if (!make_table(dbf, err) || !seed_row(dbf)) {
+            std::cerr << "FAIL: R0 fixture could not be built (" << err << ")\n";
+            return 1;
+        }
+        bool deleted_then = false, recalled = false, deleted_after = true;
+        {
+            xbase::DbArea a;
+            if (open_area(a, dbf) && a.gotoRec64(1) && a.readCurrent() && a.deleteCurrent()) {
+                deleted_then = a.isDeleted();
+                recalled = a.recallCurrent();
+            }
+            if (a.isOpen()) a.close();
+        }
+        {
+            xbase::DbArea a;
+            if (open_area(a, dbf) && a.gotoRec64(1) && a.readCurrent()) {
+                deleted_after = a.isDeleted();
+            }
+            if (a.isOpen()) a.close();
+        }
+        check(deleted_then && recalled && !deleted_after && read_mark(dbf) == "BEFORE",
+              "JVG_R0_recallCurrent_clears_the_flag_on_disk",
+              "deleted_then=" + std::string(deleted_then ? "yes" : "no") + " recalled="
+              + (recalled ? "yes" : "no") + " deleted_after=" + (deleted_after ? "yes" : "no")
+              + " MARK='" + read_mark(dbf) + "'");
     }
 
     fs::remove_all(root, ec);

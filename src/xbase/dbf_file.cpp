@@ -515,6 +515,14 @@ bool DbArea::deleteCurrent() {
     return writeCurrent();
 }
 
+// AIF-178 F-1. See the declaration. Mirrors deleteCurrent exactly.
+bool DbArea::recallCurrent() {
+    if (_read_only) return false;
+    if (_crn64 == 0) return false;
+    _del = NOT_DELETED;
+    return writeCurrent();
+}
+
 XBaseEngine::XBaseEngine() {
     // AIF-120 I1.1. The slot index is a property of the ARRAY POSITION, not of
     // whatever table is later opened in it, so it is stamped once here and

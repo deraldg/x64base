@@ -142,33 +142,21 @@ static bool parse_for_clause(std::istringstream& iss,
     return !fld.empty() && !op.empty();
 }
 
-static bool dbf_clear_delete_flag_on_disk(const std::string& abs_dbf_path, std::uint64_t recno_1based)
+// AIF-178 F-1. RECALL used to clear the flag here with its OWN std::fstream on
+// the DBF path: offset computed from the classic 32-bit HeaderRec (data_start,
+// cpr, num_of_recs), write one byte, flush. That bypassed DbArea::writeCurrent,
+// the engine's record choke point -- the only write site the WAL snapshot
+// design (docs/maintenance/X64BASE_WAL_SNAPSHOT_READS_SCOPING_V1.md) can hook --
+// and read 16/32-bit geometry where an x64 table's authority is the 64-byte
+// extension. Measured in docs/maintenance/X64BASE_WAL_S0_M3_M4_MEASUREMENTS_V1.md.
+//
+// It now goes through DbArea::recallCurrent(), the mirror of deleteCurrent().
+// NOT CHANGED, stated so it is not assumed: RECALL is still UNBUFFERED. Under
+// TABLE ON it writes at once, exactly as before; making it a buffered change
+// is a semantics decision, not part of this fix.
+static bool dbf_clear_delete_flag(xbase::DbArea& area)
 {
-    if (abs_dbf_path.empty() || recno_1based == 0) return false;
-
-    std::fstream fp(abs_dbf_path, std::ios::in | std::ios::out | std::ios::binary);
-    if (!fp) return false;
-
-    xbase::HeaderRec hdr{};
-    fp.seekg(0, std::ios::beg);
-    fp.read(reinterpret_cast<char*>(&hdr), sizeof(hdr));
-    if (!fp) return false;
-
-    if (hdr.data_start <= 0) return false;
-    if (hdr.cpr <= 0) return false;
-    if (recno_1based > static_cast<uint32_t>(hdr.num_of_recs)) return false;
-
-    const std::streamoff base   = static_cast<std::streamoff>(hdr.data_start);
-    const std::streamoff stride = static_cast<std::streamoff>(hdr.cpr);
-    const std::streamoff off    = base + (static_cast<std::streamoff>(recno_1based) - 1) * stride;
-
-    fp.seekp(off, std::ios::beg);
-    if (!fp) return false;
-
-    const char not_del = xbase::NOT_DELETED;
-    fp.write(&not_del, 1);
-    fp.flush();
-    return static_cast<bool>(fp);
+    return area.recallCurrent();
 }
 
 static bool reindex_recalled_record_best_effort(xbase::DbArea& area, std::uint64_t rn)
@@ -235,7 +223,7 @@ static bool recall_current_with_lock(xbase::DbArea& area)
             // a recalled record or cause index reinsertion.
             ok = false;
         } else {
-            ok = dbf_clear_delete_flag_on_disk(area.filename(), rn);
+            ok = dbf_clear_delete_flag(area);
             if (ok) (void)area.readCurrent();
 
             if (ok) {

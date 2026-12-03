@@ -23,6 +23,7 @@
 #include "xbase/durable.hpp"   // AIF-161: durable_sync before the log dies
 #include "common/path_state.hpp"  // AIF-160: the SYS slot, and what it exempts
 #include "cli/group_log.hpp"      // AIF-160: the P marker asks the group log
+#include "xbase_locks.hpp"        // AIF-178 M1: the journal's owner lock
 
 #include <filesystem>
 #include <vector>
@@ -269,10 +270,30 @@ void set_journal_path(int area0, const std::string& path) {
     state_store()[area0].journal.path = path;
 }
 
+// AIF-178 M1. Give back the journal's owner lock, if this area holds it.
+// Called where the transaction ENDS -- the log was removed, or it is being
+// abandoned to recovery -- never while the log is still this area's to write.
+static void release_journal_lock(BufferJournalInfo& j) {
+    if (j.owns_log && !j.lock_path.empty()) {
+        std::string ignored;
+        (void)xbase::locks::unlock_path(j.lock_path, xbase::locks::current_owner(), &ignored);
+    }
+    j.owns_log = false;
+    j.lock_path.clear();
+}
+
+static AreaFileResolver g_area_file_resolver = nullptr;   // AIF-178 M1
+
+void set_area_file_resolver(AreaFileResolver resolver) {
+    g_area_file_resolver = resolver;
+}
+
 void clear_journal_state(int area0) {
     if (!in_range(area0)) return;
     auto& j = state_store()[area0].journal;
     if (j.fp) { std::fclose(j.fp); j.fp = nullptr; }
+    release_journal_lock(j);
+    j.open_refused = false;
     j.path.clear();
     j.open = false;
     j.change_count = 0;
@@ -567,16 +588,164 @@ static std::string journal_tag_for_display(const std::string& tag) {
 
 // (Re)open a fresh append-only redo log for a new transaction on this area.
 // The log is a sidecar of the DBF (`<dbf>.tbj`) so recovery-on-open can find it.
+// ---- AIF-178 M1: WHOSE LOG IS THIS? -----------------------------------------
+
+// One file, two spellings? Component-wise and case-folded on Windows, the same
+// comparison is_engine_state_file makes, so "D:\x\T.dbf.tbj" and
+// "d:/x/t.DBF.tbj" are one log.
+static bool same_file_path(const std::string& a, const std::string& b) {
+    namespace fs = std::filesystem;
+    if (a.empty() || b.empty()) return false;
+    auto norm = [](const std::string& s) {
+        std::error_code ec;
+        fs::path p = fs::weakly_canonical(fs::path(s), ec);
+        if (ec) p = fs::absolute(fs::path(s), ec).lexically_normal();
+        std::string out = p.lexically_normal().generic_string();
+#ifdef _WIN32
+        for (auto& ch : out) ch = static_cast<char>(
+            std::tolower(static_cast<unsigned char>(ch)));
+#endif
+        return out;
+    };
+    return norm(a) == norm(b);
+}
+
+// Which area IN THIS PROCESS has this log open for writing, other than
+// `except_area0`? -1 for none. A log a decided area has CLOSED (fp null) is
+// not "open": it belongs to recovery, which is the point of closing it.
+static int area_writing_log(const std::string& log_path, int except_area0) {
+    auto& store = state_store();
+    for (int i = 0; i < static_cast<int>(store.size()); ++i) {
+        if (i == except_area0) continue;
+        const auto& j = store[i].journal;
+        if (j.fp && same_file_path(j.path, log_path)) return i;
+    }
+    return -1;
+}
+
+// Does the log on disk carry a C or P record -- that is, is it a committed (or
+// prepared) transaction that must be recovered rather than overwritten?
+static bool log_carries_marker(const std::string& log_path) {
+    std::FILE* fp = std::fopen(log_path.c_str(), "rb");
+    if (!fp) return false;
+    bool found = false;
+    std::string cur;
+    int ch;
+    auto check = [&](const std::string& ln) {
+        const std::string tag = journal_record_tag(ln);
+        if (tag == "C" || tag == "P") found = true;
+    };
+    while (!found && (ch = std::fgetc(fp)) != EOF) {
+        if (ch == '\n') { check(cur); cur.clear(); }
+        else if (ch != '\r') cur.push_back(static_cast<char>(ch));
+    }
+    if (!found && !cur.empty()) check(cur);
+    std::fclose(fp);
+    return found;
+}
+
+static std::string describe_lock_holder(const std::string& lock_path) {
+    xbase::locks::LockHolder h;
+    if (!xbase::locks::path_lock_holder(lock_path, &h)) return "owner unknown";
+    std::string out = h.owner_id.empty() ? std::string("owner unreadable") : h.owner_id;
+    if (h.has_member) out += ", member " + h.member;
+    return out;
+}
+
+static bool journal_refuse_open(BufferJournalInfo& j, const std::string& log_path,
+                                const std::string& why) {
+    std::cout << "TABLE BUFFER: journal NOT opened -- " << log_path << "\n"
+              << why
+              << "  Buffered changes are still held in memory, but COMMIT will refuse\n"
+                 "  until this is resolved, because a commit with no write-ahead log\n"
+                 "  is exactly what TABLE BUFFER PERSISTENT promises not to do.\n";
+    if (j.fp) { std::fclose(j.fp); j.fp = nullptr; }
+    j.open = false;
+    j.open_refused = true;
+    return false;
+}
+
 bool journal_note_buffer_on(int area0, const std::string& table_name) {
     if (!is_persistent_enabled(area0)) return true;
 
     auto& j = state_store()[area0].journal;
-    if (!table_name.empty())     j.path = table_name + ".tbj";
-    else if (j.path.empty())     j.path = default_journal_path_for_area(area0);
+
+    // WHICH LOG. A named table wins. Otherwise the log this area already has,
+    // then the table the shell says is open here (AIF-178 M1, the lazy reopen
+    // after a COMMIT), and only then the old cwd-relative fallback.
+    std::string want;
+    std::string header_name = table_name;
+    if (!table_name.empty()) {
+        want = table_name + ".tbj";
+    } else if (!j.path.empty()) {
+        want = j.path;
+    } else if (g_area_file_resolver) {
+        const std::string file = g_area_file_resolver(area0);
+        if (!file.empty()) { want = file + ".tbj"; header_name = file; }
+    }
+    if (want.empty()) want = default_journal_path_for_area(area0);
+    if (header_name.empty()) header_name = want;
+
+    // A DIFFERENT LOG THAN THE ONE THIS AREA HOLDS. Close and release the old
+    // one; it is left on disk for recovery to judge, as it always was.
+    if (!j.path.empty() && !same_file_path(j.path, want)) {
+        if (j.fp) { std::fclose(j.fp); j.fp = nullptr; }
+        release_journal_lock(j);
+    }
+    const bool held_here = j.owns_log && same_file_path(j.path, want);
+
+    // (1) ANOTHER AREA OF THIS SESSION is journaling into this file. Both
+    // areas share this process's owner token, so the lock below would let the
+    // second one in and its "wb" would truncate the first one's transaction.
+    const int other = area_writing_log(want, area0);
+    if (other >= 0) {
+        return journal_refuse_open(j, want,
+            "  Work area " + std::to_string(other) + " of this session already has an open\n"
+            "  transaction journaled in it. Commit or roll that one back first.\n");
+    }
+
+    // (2) ANOTHER SESSION owns it. Atomic create, re-entrant for this process,
+    // and a lock whose recorded process is provably dead is reclaimed.
+    const std::string lock = want + ".lock";
+    std::string lock_err;
+    if (!held_here &&
+        !xbase::locks::try_lock_path(lock, xbase::locks::current_owner(), &lock_err)) {
+        return journal_refuse_open(j, want,
+            "  Another session owns this journal (" + describe_lock_holder(lock) + ").\n"
+            "  Its transaction is still open; this one cannot share the log.\n");
+    }
+
+    // (3) A COMMITTED LOG IS WAITING TO BE RECOVERED. This closes the bound
+    // AIF-161 named in cmd_commit.cpp: a log KEPT because the table sync
+    // failed was truncated by the next transaction's "wb". Flush our own
+    // handle first so the check reads what this area wrote.
+    if (j.fp) std::fflush(j.fp);
+    if (log_carries_marker(want)) {
+        const bool keep_lock = held_here;
+        if (!keep_lock) {
+            std::string ignored;
+            (void)xbase::locks::unlock_path(lock, xbase::locks::current_owner(), &ignored);
+        }
+        return journal_refuse_open(j, want,
+            "  It holds a COMMITTED transaction that has not been recovered yet (a\n"
+            "  commit or prepare marker is on disk). Starting a new transaction would\n"
+            "  truncate it. Close the table and USE it again to replay the log.\n");
+    }
 
     if (j.fp) { std::fclose(j.fp); j.fp = nullptr; }
+    j.path = want;
     j.fp = std::fopen(j.path.c_str(), "wb");   // truncate: one log per transaction
-    if (!j.fp) { j.open = false; return false; }
+    if (!j.fp) {
+        j.open = false;
+        if (!held_here) {
+            std::string ignored;
+            (void)xbase::locks::unlock_path(lock, xbase::locks::current_owner(), &ignored);
+        }
+        return false;
+    }
+    j.owns_log = true;
+    j.lock_path = lock;
+    j.open_refused = false;
 
     // The version we write is kJournalVersionWritten and NOT a literal. It was a
     // literal "TBJ1 " until 2026-09-11, three hundred lines from the reader that
@@ -585,7 +754,7 @@ bool journal_note_buffer_on(int area0, const std::string& table_name) {
     // stop one layer up, in a file that gate does not scan.
     const std::string hdr =
         "TBJ" + std::to_string(kJournalVersionWritten) + " "
-        + (table_name.empty() ? j.path : table_name) + "\n";
+        + header_name + "\n";
     if (std::fwrite(hdr.data(), 1, hdr.size(), j.fp) != hdr.size()) {
         std::fclose(j.fp); j.fp = nullptr; j.open = false;
         return false;
@@ -610,6 +779,10 @@ bool journal_note_change(int area0, const ChangeEntry& entry) {
     if (!is_persistent_enabled(area0)) return true;
 
     auto& j = state_store()[area0].journal;
+    // AIF-178 M1: a refused open stays refused for the rest of this
+    // transaction. Retrying here would journal only the changes after the
+    // retry, and a C marker over that tail replays a partial transaction.
+    if (j.open_refused) return false;
     if (!j.fp) {
         // Buffer-on was not seen (or the handle was lost) -- open lazily.
         if (!journal_note_buffer_on(area0, std::string{})) return false;
@@ -662,6 +835,9 @@ bool journal_begin_commit(int area0) {
     if (!is_persistent_enabled(area0)) return true;
 
     auto& j = state_store()[area0].journal;
+    // AIF-178 M1: the log was refused to this transaction. Saying "nothing was
+    // logged" below would let COMMIT apply with no write-ahead at all.
+    if (j.open_refused) return false;
     if (!j.fp) return true;   // nothing was logged (e.g. empty transaction)
 
 
@@ -718,6 +894,7 @@ bool journal_begin_prepare(int area0, const std::string& group_key, int members)
     if (!is_persistent_enabled(area0)) return true;
 
     auto& j = state_store()[area0].journal;
+    if (j.open_refused) return false;   // AIF-178 M1, as journal_begin_commit
     if (!j.fp) return true;   // nothing was logged (e.g. empty transaction)
 
     // A KEY IS A TOKEN, and the reader recovers it with `is >> prepare_key`.
@@ -796,7 +973,9 @@ bool journal_note_commit(int area0) {
 
     auto& j = state_store()[area0].journal;
     if (j.fp) { std::fclose(j.fp); j.fp = nullptr; }
-    if (!j.path.empty()) std::remove(j.path.c_str());
+    // AIF-178 M1: only the area that OWNS the log deletes it. A refused open
+    // leaves j.path naming another session's live log.
+    if (j.owns_log && !j.path.empty()) std::remove(j.path.c_str());
     clear_journal_state(area0);
     return true;
 }
@@ -843,6 +1022,9 @@ bool journal_note_rollback(int area0) {
         // of that until the area is reused.
         if (j.fp) { std::fclose(j.fp); j.fp = nullptr; }
         j.open = false;
+        // AIF-178 M1: and the owner lock goes with the handle, so a recovery
+        // in another session is not told this log is still being written.
+        release_journal_lock(j);
         return false;   // committed elsewhere; not ours to reverse
     }
     if (j.fp) {
@@ -850,7 +1032,10 @@ bool journal_note_rollback(int area0) {
         std::fclose(j.fp);
         j.fp = nullptr;
     }
-    if (!j.path.empty()) std::remove(j.path.c_str());
+    // AIF-178 M1: as journal_note_commit -- never remove a log this area does
+    // not own. A refused open leaves j.path naming another session's log, and
+    // every teardown path in the tree reaches this function.
+    if (j.owns_log && !j.path.empty()) std::remove(j.path.c_str());
     clear_journal_state(area0);
     return true;
 }
@@ -869,6 +1054,52 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
     if (is_engine_state_file(area.filename())) return false;
 
     const std::string path = area.filename() + ".tbj";
+
+    {
+        std::error_code ec;
+        if (!std::filesystem::exists(path, ec)) return false;   // the common case
+    }
+
+    // ---- AIF-178 M1: IS THIS LOG SOMEBODY'S LIVE TRANSACTION? -------------
+    //
+    // Recovery used to act on any log it found: discard one with no marker,
+    // replay one with a marker. Neither is safe when the writer is alive --
+    // the first deletes an open transaction's log, the second replays rows the
+    // writer is still applying.
+    //
+    // In this process: an area whose journal handle is open on this file.
+    {
+        const int writer = area_writing_log(path, -1);
+        if (writer >= 0) {
+            std::cout << "RECOVER: " << path << " is the open journal of work area "
+                      << writer << " in this session; not replayed, not removed.\n";
+            stats.log_kept = true;
+            return false;
+        }
+    }
+    // In another process: the owner lock. Taking it is the test -- absent is
+    // created, ours is re-entrant, a provably dead owner is reclaimed. Anything
+    // else is a live (or unreadable, presumed live) session.
+    const std::string lock = path + ".lock";
+    {
+        std::string lock_err;
+        if (!xbase::locks::try_lock_path(lock, xbase::locks::current_owner(), &lock_err)) {
+            std::cout << "RECOVER: " << path << " belongs to a live session ("
+                      << describe_lock_holder(lock) << "); not replayed, not removed.\n"
+                         "  It is recovered at the next USE after that session ends.\n";
+            stats.log_kept = true;
+            return false;
+        }
+    }
+    // Recovery owns no transaction, so it gives the lock back however it
+    // leaves -- replayed, kept, or refused.
+    struct LockReturn {
+        std::string p;
+        ~LockReturn() {
+            std::string ignored;
+            (void)xbase::locks::unlock_path(p, xbase::locks::current_owner(), &ignored);
+        }
+    } lock_return{lock};
 
     std::FILE* fp = std::fopen(path.c_str(), "rb");
     if (!fp) return false;                       // no log -> nothing to recover

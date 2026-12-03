@@ -280,6 +280,13 @@ static std::string area_dbf_filename(int area0) {
     try { return eng->area(area0).filename(); } catch (...) { return {}; }
 }
 
+// AIF-178 M1: the journal layer cannot see the engine, so before this it fell
+// back to a cwd-relative "area<N>.tbj" when it reopened a log lazily after the
+// first COMMIT -- a name recovery-at-USE never looks for. Hand it the same
+// lookup the redo-log sidecar uses. Installed once, at static-init time.
+[[maybe_unused]] static const bool g_area_file_resolver_installed =
+    (dottalk::table::set_area_file_resolver(&area_dbf_filename), true);
+
 // AIF-160: A TABLE UNDER SYS IS NEVER BUFFERED, AND THE REFUSAL IS THE GUARD.
 //
 // SYS holds engine state that cannot be rebuilt -- the multi-area commit group

@@ -140,6 +140,29 @@ struct BufferJournalInfo {
     // after the group is already true.
     bool                  prepared {false};
     bool                  decided  {false};
+
+    // ---- WHOSE LOG IS IT, ACROSS PROCESSES? (AIF-178 M1) -------------------
+    //
+    // `<table>.dbf.tbj` used to have no owner. USE runs recovery on any log it
+    // finds and discards one with no marker, so another session's USE could
+    // delete this session's LIVE uncommitted log, or replay a committed one
+    // while this session was still applying it; and two areas buffering one
+    // table truncated each other's log at buffer-on.
+    //
+    //   owns_log      this area opened the log and holds `<log>.lock` (an
+    //                 xbase::locks path sidecar). Only an owning area removes
+    //                 the log or releases the lock.
+    //   open_refused  buffer-on was REFUSED for this transaction -- the log is
+    //                 a live session's, or a kept committed log has not been
+    //                 recovered yet. Sticky until the transaction ends
+    //                 (clear_journal_state): journal_note_change does not retry
+    //                 lazily, and journal_begin_commit / journal_begin_prepare
+    //                 return false. Without it a refused open would let COMMIT
+    //                 apply with no write-ahead at all, or let a later lazy
+    //                 retry journal only the tail of the transaction.
+    bool                  owns_log     {false};
+    bool                  open_refused {false};
+    std::string           lock_path    {};
 };
 
 struct AreaState {
@@ -204,6 +227,19 @@ void set_persistence_mode(int area0, BufferPersistenceMode mode);
 std::string journal_path(int area0);
 void set_journal_path(int area0, const std::string& path);
 void clear_journal_state(int area0);
+
+// AIF-178 M1. Where a lazily reopened journal belongs.
+//
+// After a COMMIT the journal state is cleared, and the next buffered change
+// reopens the log lazily through journal_note_buffer_on(area0, "") -- which,
+// with no table name, used to fall back to "area<N>.tbj" RELATIVE TO THE
+// PROCESS CWD. Recovery looks only for `<dbf>.tbj`, so every transaction after
+// the first under one TABLE BUFFER PERSISTENT was journaled where no recovery
+// would ever find it. The shell installs a resolver from area slot to the open
+// table's file so the lazy reopen names the right log. Unit tests that compile
+// this file without the shell leave it unset and keep the old fallback.
+using AreaFileResolver = std::string (*)(int area0);
+void set_area_file_resolver(AreaFileResolver resolver);
 
 // Implemented WAL hooks. Each is a no-op returning true when persistence mode is
 // not RamJournal, so callers can invoke them unconditionally; when RamJournal is

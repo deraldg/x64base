@@ -298,6 +298,14 @@ public:
     bool writeCurrent();
     bool appendBlank();
     bool deleteCurrent();
+    // AIF-178 F-1. The inverse of deleteCurrent: clear the delete flag of the
+    // CURRENT record and write it through writeCurrent(), the engine's record
+    // choke point. RECALL used to open the DBF with its own fstream and poke
+    // the flag byte at an offset computed from the classic 32-bit header,
+    // which bypassed writeCurrent (and so any future write-ahead hook) and the
+    // x64 extension geometry. Like deleteCurrent, it does not touch indexes:
+    // index policy belongs to the command.
+    bool recallCurrent();
 
     // ---- Selective decode (scan-evaluator lane M2) ------------------------
     // readCurrentRaw() loads the current record's raw bytes into the record
