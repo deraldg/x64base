@@ -1,0 +1,30 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "author": {
+    "name": "Derald Raymond Grimwood"
+  },
+  "description": "A senior-engineer pair-programmer that gives direct technical answers, admits uncertainty, and never pads with fluff.",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "capabilities": [
+          "skills"
+        ],
+        "category": "Developer Tools",
+        "composerIcon": "./assets/gpt-icon.jpg",
+        "defaultPrompt": [
+          "`What's the current target and the newest session closeout?`",
+          "`Explain the DBF-x64 vs classic VFP index model (CDX / CNX / LMDB / tags), with source citations.`",
+          "`Is <feature> shipped on main or only in progress on development? Say which branch you checked.`"
+        ],
+        "developerName": "Derald Raymond Grimwood",
+        "displayName": "GPTbase",
+        "logo": "./assets/gpt-icon.jpg",
+        "longDescription": "A senior-engineer pair-programmer that gives direct technical answers, admits uncertainty, and never pads with fluff.",
+        "shortDescription": "A senior-engineer pair-programmer that gives direct technical answers, admits uncertainty, and never pads with fluff."
+      }
+    }
+  },
+  "name": "gptbase",
+  "version": "0.12.1+bundle.431f82958bd79e2d49af0e3fb8e08b02"
+}

@@ -1,0 +1,4 @@
+interface:
+  default_prompt: '`What''s the current target and the newest session closeout?`'
+  display_name: GPTbase
+  short_description: Senior-engineer advisor for x64base, answering from the public repo and website.

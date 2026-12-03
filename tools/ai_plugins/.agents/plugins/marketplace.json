@@ -1,0 +1,20 @@
+{
+  "name": "x64base-local",
+  "interface": {
+    "displayName": "x64base (local)"
+  },
+  "plugins": [
+    {
+      "name": "gptbase",
+      "source": {
+        "source": "local",
+        "path": "./gptbase"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}
