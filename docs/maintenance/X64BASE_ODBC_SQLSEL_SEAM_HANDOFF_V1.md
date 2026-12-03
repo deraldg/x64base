@@ -678,6 +678,41 @@ refused; MVCC snapshots parked as too costly for in-place DBF storage.
 called by the join readers in `sqlsel_statement.cpp` (`:476`, `:727` in the
 working tree). [V the calls exist; behaviour per Codex's closeout, not re-run here]
 
+**D7 (owner ruling, project thread, 2026-12-03 PT): memo and binary columns
+over ODBC use the traditional mapping.** Derald: x64's memo "is definitely
+different from standard memos, but for the purpose of odbc we can set them to
+work traditionally". Ruling:
+
+- **Text memo (M) -> `SQL_WLONGVARCHAR`** (or `SQL_LONGVARCHAR` where a narrow
+  type is reported). It is read in chunks with repeated `SQLGetData` calls on
+  the same column: each partial chunk returns `SQL_SUCCESS_WITH_INFO` with
+  `01004` and the remaining length in the indicator (or `SQL_NO_TOTAL` when the
+  length is not known up front); the last chunk returns `SQL_SUCCESS`; a further
+  call returns `SQL_NO_DATA`. This is the same chunk contract the CHAR path
+  already honours (connection test, `01004` on `LABEL`).
+- **Binary memo and General fields -> `SQL_LONGVARBINARY`**, same chunked
+  `SQLGetData` contract with `SQL_C_BINARY`.
+- **x64's native memo model stays behind the driver.** The sidecar format,
+  memo pointers and any x64-specific memo semantics are resolved inside the
+  session; clients see only the traditional long-data types above. No x64 memo
+  concept is exposed through ODBC metadata.
+- **A memo column must not block its table when it is not selected.** Today any
+  undecodable column refuses the whole table with `0A000`
+  (`Field needs a lossless session-owned ODBC decoder`), even when the query
+  does not name it. The refusal, while a type still has no decoder, belongs to
+  the selected columns only.
+- Read-only rules are unchanged: reading a memo never writes the memo sidecar
+  or the table, and the harness's byte-identical guard covers the `.dtx` file.
+
+Acceptance: the inspection harness probes `type.memo` and
+`type.memo-not-selected` (`tools/odbc_inspect/probes.psd1`, section 12.4) turn
+from KNOWN-GAP to GAP-CLOSED; then delete their `Known = 'gap'` lines so they
+guard the ruling. Add a long-memo probe (text larger than one `SQLGetData`
+buffer, expecting `01004` then `SQL_NO_DATA`) with the decoder. The harness
+fixture generator does not yet confirm that it writes memo text (no `.dtx`
+appeared beside `t_memo.dbf` at the baseline); fix the fixture when the decoder
+lands, so the probe reads real memo content.
+
 ---
 
 ## 11. Re-anchor commands
@@ -762,6 +797,51 @@ first, then the slice.
    transaction's staged rows) and the held-autocommit `25000` mapping (5.2).
    Raise it as its own ODBC step; it touches the AIF-178 lane's
    `table_state.cpp`, so say so in the Good Neighbor block.
+5. **Later lane, after ODBC-009: cross-database networked queries** (owner
+   approved, project thread 2026-12-03 PT). Goal: other database engines and
+   heterogeneous clients query x64base through this driver, for example a SQL
+   Server linked server (`OPENQUERY` / four-part names over MSDASQL), or a
+   reporting or ETL tool joining x64base tables with its own. Prerequisites,
+   each already a harness probe (12.4, 12.5):
+   - `SQLColAttribute(W)` (`dotnet.read-values`): .NET System.Data.Odbc, and
+     the OLE DB bridge such hosts use, call it for every column's name and type;
+     without it a client connects and executes but cannot read a value.
+   - `?` parameter markers with `SQLBindParameter` (`prepare.parameter-marker`):
+     linked servers and ORMs send parameterized SQL rather than literals.
+   - `SQLTables` / `SQLColumns` (`catalog.tables`, `catalog.columns`): a remote
+     host discovers tables and columns through the catalog before it queries.
+   Then test against a real host (a SQL Server linked server, or an OLE DB
+   consumer) and add its findings as probes. Network reach itself is the client
+   host reading a shared data folder, so AIF-178 F-4 (lock-stale rule across
+   hosts on network shares) becomes a prerequisite once the client and the data
+   are on different machines.
+
+**Owner's priority view (Derald, 2026-12-03 PT, after the first harness run):**
+the remaining type conversions (12.5: date and logical as text, double) are
+"easy stuff"; `SQLTables` / `SQLColumns` "should be a slam dunk" without the
+tuple system, because they describe the files and DBF headers under the data
+root rather than evaluating a query; the cross-database lane in step 5 is
+wanted.
+
+**Work split (owner approved, project thread 2026-12-03 ~15:00 PT).** Two
+agents, disjoint probe sets, so each step is judged by the harness (12.4):
+
+| Owner | Scope | Acceptance (harness probes) |
+| --- | --- | --- |
+| Codex (member.ai.codex) | Finish ODBC-009 and commit it. Then the remaining type conversions: date and logical as text (ODBC `yyyy-mm-dd`, `1`/`0`) and B double; memo columns per D7, including an unselected memo no longer blocking its table. | `type.date-as-text`, `type.logical-as-text`, `type.double`, `type.memo`, `type.memo-not-selected`, plus a new long-memo probe |
+| Claude (member.ai.claude) | `SQLColAttribute(W)`; `SQLTables`, `SQLColumns`, `SQLPrimaryKeys` (metadata only; no tuple system) | `dotnet.read-values`, `catalog.tables`, `catalog.columns`, plus a new primary-key probe |
+| unassigned | `?` parameter markers with `SQLBindParameter` | `prepare.parameter-marker` |
+
+Ordering rule: **Claude's part starts only after ODBC-009 is committed.** The
+uncommitted ODBC-009 tree (`driver.cpp`, `session.cpp`, `session.hpp`) contains
+half-written catalog code and over-advertises the catalog functions in
+`SQLGetFunctions`; Claude builds on the committed state and does not edit an
+uncommitted Codex hunk. Codex: when committing ODBC-009, either finish the
+catalog code or remove it, and say which in the closeout, so the catalog work
+starts from a clean base. Each side commits only its own hunks, re-runs the
+harness, and commits the report with its step. Both sides touch `driver.cpp`
+and `driver.def`; whoever commits second rebases onto the first and re-runs the
+harness.
 
 Still open and not blocking the read-only slice: `?` parameter markers (8);
 per-connection isolation of process-global state (7); the x64 V design (D5);
@@ -803,8 +883,8 @@ can be read off it.
 | `dotnet.read-values` | .NET System.Data.Odbc connects and executes, but every read fails IM001: `SQLColAttribute(W)` is not exported. Likely the same for Excel/Access [I, not tested]. |
 | `catalog.tables`, `catalog.columns` | IM001: not exported. `SQLGetFunctions` through the Driver Manager reports them FALSE, so the over-advertisement in `driver.cpp` does not reach clients [V]. |
 | `prepare.parameter-marker` | `?` refused with HYC00; `SQLBindParameter` not exported. |
-| `type.double`, `type.memo` | B and M fields refused with 0A000. |
-| `type.memo-not-selected` | A table with ANY undecodable column is refused whole, even when that column is not selected. |
+| `type.double`, `type.memo` | B and M fields refused with 0A000. Memo target mapping: D7 (section 10). |
+| `type.memo-not-selected` | A table with ANY undecodable column is refused whole, even when that column is not selected. Ruled against by D7 (section 10). |
 | `type.date-as-text`, `type.logical-as-text` | Character conversion returns `20240229` and `T`/`F`; ODBC specifies `2024-02-29` and `1`/`0`. The typed C conversions (`SQL_C_TYPE_DATE`, `SQL_C_BIT`) are correct. |
 
 Integer (I), currency (Y) and float (F) were measured PASS for the first time
@@ -835,3 +915,17 @@ work", and "document it". No file under `bindings/odbc` was changed; the harness
 lives in `tools/odbc_inspect/`. Closeout:
 `docs/maintenance/SESSION_CLOSEOUT_ODBC_INSPECTION_HARNESS_2026-12-03.md`.
 UNDO: remove sections 12.4-12.5 and this paragraph.
+
+UPDATE 2026-12-03 (D7): member.ai.claude recorded owner ruling D7 (memo and
+binary columns over ODBC use the traditional long-data mapping) in section 10,
+on Derald's approval in the project thread. Docs only. UNDO: remove the D7
+paragraph in section 10 and this paragraph.
+
+UPDATE 2026-12-03 (roadmap): member.ai.claude added 12.3 step 5 (the
+cross-database networked query lane, owner approved) and the owner's priority
+view below it. Docs only. UNDO: remove step 5, the priority paragraph and this
+paragraph.
+
+UPDATE 2026-12-03 (work split): member.ai.claude recorded the owner-approved
+Codex/Claude split and its ordering rule in 12.3. Docs only. UNDO: remove the
+"Work split" paragraph and table and this paragraph.
