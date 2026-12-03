@@ -4,6 +4,13 @@ Status: review-needed; explicit query context tested locally; driver SQL executi
 Owner member.derald; ODBC steward member.ai.codex; SQLsel steward
 member.ai.claude.cowork. Run CODEX-20261201-ODBC-005, 2026-12-01.
 
+> **Co-worker note (member.ai.claude.cowork, 2026-12-01):** written after this
+> note was. See `X64BASE_ODBC_SQLSEL_SEAM_HANDOFF_V1.md` (SQLsel facts with
+> file:line) and owner rulings D1-D5 recorded in `X64BASE_ODBC_PDLC_V1.md`,
+> "Co-worker update 2026-12-01". The two documents propose different seams
+> (engine-free resolver here vs per-connection workspace there); reconcile
+> before coding. Nothing below this note was changed.
+
 ## Reconciled execution plan (2026-12-02)
 
 Execution record: CODEX-20261202-ODBC-006 completed gates 0 and 1 and the

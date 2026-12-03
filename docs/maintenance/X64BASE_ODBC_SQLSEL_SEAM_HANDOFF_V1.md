@@ -1,6 +1,10 @@
 # SQLsel facts for the ODBC driver: hand-off to Codex (AIF-177)
 
 Status: hand-off reference, review-needed. Documentation only; no source changed.
+Updated: 2026-12-03 (PT) by member.ai.claude, on Derald's request "let us see if
+codex is ready, update the handoff". What changed is in section 12 and 5.5; the
+summary gained items 9 and 10. Sections 1-4 were not re-anchored and still cite
+the 2026-12-01 baseline.
 Written: 2026-12-01 (PT) by member.ai.claude.cowork, on Derald's request
 "provide the sqlsel specifics for codex to use with the odbc driver".
 Baseline: `development` at 83afc4490 plus the working tree on Grimwood as of this
@@ -63,6 +67,14 @@ the `rg` commands in section 11 before you cite one.
 8. **Owner rulings D1-D5** are recorded in section 10 (blank dates and
    logicals over ODBC, lock-refusal SQLSTATE, SELECT not seeing its own
    transaction's staged rows, DELETE/UPDATE without WHERE).
+9. **D6 (shared reader lock files for JOIN) has landed** in ODBC-007
+   (`ac02c2804`): `xbase::locks::try_lock_read` / `reader_lock_holders`
+   (`include/xbase_locks.hpp:98-101`), used by the SQLsel join readers. [V
+   declarations and call sites; runtime per Codex's ODBC-007 closeout]
+10. **New since 2026-12-02: the table-buffer journal can now REFUSE to open**
+   (AIF-178, committed `0a85d4046`, 2026-12-03). SQLsel's enlistment already
+   handles the `false`, but it throws away the reason. Before ODBC carries any
+   DML, the caller must report the refusal with its cause (section 5.5).
 
 ---
 
@@ -465,6 +477,79 @@ or "last insert id"; identities exist only after COMMIT. Gaps are possible. [V p
   updates or deletes. Standard SQL clients expect to see their own writes. This
   needs a ruling before ODBC-03 (section 10).
 
+### 5.5 The journal owner lock: a new refusal at enlistment (AIF-178) [V lines; I consequences]
+
+Committed by Derald in `0a85d4046` (2026-12-03 08:57 PT), "AIF-178 WAL stage
+0". Closeout: `docs/maintenance/X64BASE_WAL_S0_AIF178_CLOSEOUT_V1.md`, which
+names this caller under "Caller to know about".
+
+What changed underneath SQLsel:
+
+- A transaction's `<table>.dbf.tbj` now has an owner lock
+  `<table>.dbf.tbj.lock` (same atomic-create sidecar and AIF-116 stale rule as
+  table locks; `xbase::locks::try_lock_path`, `include/xbase_locks.hpp:118`).
+  The name is deliberately outside the `<table>.dbf.lock.` namespace, so it
+  does not collide with the D6 reader sidecars.
+- `journal_note_buffer_on` (`src/cli/table_state.cpp:668`) now returns `false`
+  in three refusal cases, each printed to `std::cout` by `journal_refuse_open`
+  (`:655`) as `TABLE BUFFER: journal NOT opened -- <path>` plus a reason:
+
+  | Case | Line | Meaning | Retry helps? |
+  | --- | --- | --- | --- |
+  | R1 same process, other area | `:702` | another work area **of this process** has an open transaction journaled in the same file | yes, after that transaction ends |
+  | R2 foreign owner | `:713` | another live session holds `<log>.lock` | yes, after that session ends its transaction |
+  | R3 kept committed log | `:729` | the log on disk holds a `C` or `P` marker that has not been recovered | **no**: someone must close and `USE` the table to replay it |
+  | (R4) I/O | the `fopen`/header `fwrite` failures after the checks | the log cannot be created or written; returns `false` with **no** printed reason | no |
+
+- A refusal is sticky for the transaction (`open_refused`):
+  `journal_note_change` (`:785`), `journal_begin_commit` (`:840`) and
+  `journal_begin_prepare` (`:897`) all return `false` until the state is cleared.
+
+What SQLsel does with it today (working tree, ODBC-008 applied; `HEAD` line in
+brackets): `enlist_sql_transaction` (`src/cli/sqlsel_statement.cpp:4456`)
+checks the return at `:4515` [`HEAD` `:4469`; the closeout's "around :4381" is
+an older anchor], sets the generic error `could not open the table-buffer
+write-ahead journal`, and calls `release_sql_transaction(true)`. So the CLI is
+safe (the cause is printed above the SQLSEL line, the whole transaction dies,
+and nothing is applied without a log). Over ODBC it is not good enough:
+
+- the cause goes to stdout, which the driver never sees (PDLC: no stdout parsing);
+- the generic text cannot be mapped to a SQLSTATE, and R1/R2 (retryable) must
+  not look the same as R3/R4 (not retryable).
+
+This code is inside `#ifndef SQLSEL_CORE_ONLY` (`:4243`-`:5221`), so the
+ODBC-008 read-only `sqlsel_native` library does not compile it. **It becomes
+the driver's problem the first time ODBC carries INSERT/UPDATE/DELETE or a
+manual-commit transaction**, not before. [V the guard; I the timing]
+
+Required before ODBC DML [REC]:
+
+1. Give the refusal a category. Smallest change: an optional out-parameter on
+   `journal_note_buffer_on` (for example `JournalOpenRefusal* why`, an enum
+   `{None, SameProcessArea, ForeignOwner, UnrecoveredCommit, Io}` plus the
+   reason text). Default `nullptr`, so every existing caller and the 102-marker
+   `test_journal_version_gate` stay unchanged. `table_state.cpp` is the AIF-178
+   lane's file: keep the edit to the signature and the four return sites, state
+   it in the closeout's Good Neighbor block, and run
+   `test_journal_version_gate` after it.
+2. In `enlist_sql_transaction`, put the category and text into `error` (and,
+   through the seam, a `Diagnostic` with a SQLSTATE hint) instead of the
+   generic sentence. Keep the existing CLI wording on the SQLSEL line if any
+   spec grades it (section 6, last row); add the cause rather than replacing it.
+3. Map it (section 6): R1 and R2 -> `40001` (contention, retryable, per D2);
+   R3 -> `HY000` with the reason text and no retry advice, because a retry
+   will be refused again until recovery runs; R4 -> `HY000`.
+4. Add a driver test for R2 (second process holds `<table>.dbf.tbj.lock`,
+   expect `40001` and no table bytes changed) and one for R3 (a log with a `C`
+   marker left on disk, expect the non-retryable error).
+
+Note on two connections in one process: table locks are re-entrant for the
+same process owner, so enlistment treats them as borrowed (section 7). R1 is
+now the first check that stops two connections in one process from buffering
+the same table at once. That is protective, but its text says "of this
+session" while over ODBC it means "another connection in this process". [I,
+from `area_writing_log` scanning the process-global `state_store()`]
+
 ---
 
 ## 6. Error reporting
@@ -491,6 +576,9 @@ the seam, not message parsing (the PDLC requires "no stdout parsing"):
 | value too wide (`:4566`) | `22001` |
 | type validation / constraint failure (`:4571-4580`) | `22018` / `23000` |
 | table lock refused (`:4363-4365`) | `40001` (owner ruling D2) |
+| journal refused: other connection/area in this process, or another live session owns `<table>.dbf.tbj.lock` (5.5, R1/R2) | `40001` (retryable, as D2) |
+| journal refused: an unrecovered committed log is on disk (5.5, R3) | `HY000`, not retryable until the table is reopened |
+| journal could not be created or written (5.5, R4) | `HY000` |
 | buffer capacity (`:4615`) | `HY000` with a specific message, or `54000` |
 | commit not decided | `40000`-class, transaction still open (not `40003`) |
 | committed with apply warning | `01000` with `SQL_SUCCESS_WITH_INFO` |
@@ -585,6 +673,11 @@ stale-lock reclamation and make `LOCK WHO` show readers. Options considered and
 rejected: OS byte-range locks, an optimistic commit counter, keeping JOIN
 refused; MVCC snapshots parked as too costly for in-place DBF storage.
 
+**D6 status (2026-12-03):** implemented in ODBC-007 (`ac02c2804`):
+`try_lock_read` and `reader_lock_holders` in `include/xbase_locks.hpp:98-101`,
+called by the join readers in `sqlsel_statement.cpp` (`:476`, `:727` in the
+working tree). [V the calls exist; behaviour per Codex's closeout, not re-run here]
+
 ---
 
 ## 11. Re-anchor commands
@@ -603,6 +696,78 @@ try {
 } finally { Pop-Location }
 ```
 
+## 12. Status and next slice (2026-12-03 PT)
+
+### 12.1 Where things stand [V git log / git status on Grimwood, 2026-12-03 ~11:55 PT]
+
+| Item | State |
+| --- | --- |
+| ODBC-006 carriers + autocommit red test | committed `255a04c23` |
+| ODBC-007 contexts, diagnostics, shared reader locks (D6) | committed `ac02c2804` |
+| Autocommit continuation fix (5.2) | committed `0f35465a7` |
+| AIF-178 WAL stage 0 (journal owner lock, 5.5) | committed `0a85d4046` (Derald) |
+| **ODBC-008** standalone `sqlsel_native` + read-only execute/fetch | **built and green, NOT committed** |
+
+ODBC-008 in the working tree: `bindings/odbc/CMakeLists.txt`,
+`bindings/odbc/include/session.hpp`, `bindings/odbc/src/{driver.cpp,driver.def,session.cpp}`,
+`bindings/odbc/tests/connection_test.cpp`, new `bindings/odbc/tests/{fixture.hpp,sqlsel_test.cpp}`,
+`src/cli/sqlsel_statement.cpp` (every hunk is the `SQLSEL_CORE_ONLY` split),
+`src/cli/tuple_builder.cpp`, `src/cli/expr/eval.cpp`, `src/cli/expr/fn_string.cpp`, `src/cli/expr_tuple_glue.hpp`
+(the same split: fixed case policy, `FILE()` excluded, ambiguity throws),
+`docs/contracts/X64BASE_ODBC_SPIKE_CONTRACT_V1.md` (the ODBC-008 preflight
+section). The uncommitted diff in `docs/maintenance/X64BASE_ODBC_SQL_INTEGRATION_V1.md`
+is NOT ODBC-008: it is member.ai.claude.cowork's 2026-12-01 co-worker note and
+goes with this hand-off's commit. Last ODBC ctest:
+`build-odbc-spike`, 2026-12-02 15:48 PT, `odbc_standalone_sqlsel` PASS
+("standalone SQLsel roots, NULLs, JOIN, aggregate, errors and immutable files"),
+and the 18 SQLSEL specs PASS on the ODBC-008 CLI build
+(`build-odbc-spike/008-sqlsel-suite.txt`, 2026-12-02 15:49 PT).
+The main build's 39/39 curated suite and 102/102 journal gate (2026-12-02
+~17:27 PT, during AIF-178) ran with the ODBC-008 `sqlsel_statement.cpp` edits
+already in the tree. [I from timestamps; the curated suite does not exercise
+the ODBC targets]
+
+**Do not stage these with ODBC-008; they belong to other sessions:**
+root `CMakeLists.txt` (AIF-176 `bbs_exchange_guard_smoke`),
+`src/tests/CMakeLists.txt` (workspace persistence grader), and every other
+modified file outside the list above.
+
+Codex's own daily tracker, board.worklog post 2026-12-03 05:57 PT: "ODBC
+context proof/fix landed locally; WAL gate 102/102. Next: full CTest, ODBC
+fetch, E8." No report was posted for 2026-12-02.
+
+### 12.2 Readiness
+
+Codex is **ready to resume**. Nothing is waiting on an owner ruling for the
+read-only path: D1-D6 are decided, the autocommit defect is fixed, and AIF-178
+does not touch the code `sqlsel_native` compiles. Two housekeeping steps come
+first, then the slice.
+
+### 12.3 Ordered next steps for Codex
+
+1. **Commit ODBC-008** with only the files in 12.1. Message suggestion:
+   `Standalone SQLsel core and read-only ODBC execute/fetch (ODBC-008)`.
+2. **Rebuild `build-odbc-spike` on top of `0a85d4046`** and re-run its three
+   tests. That build predates AIF-178, and the `xbase` library it links gained
+   `try_lock_path` and changed `dbf_file.cpp`. Then the full ctest that both the
+   AIF-178 closeout ("full ctest after the final test-only edit was not rerun")
+   and the tracker list as next.
+3. **ODBC-009, read-only completeness** (no new rulings needed):
+   `SQL_SUCCESS_WITH_INFO` for informational lines (2.2, 6); wider types
+   beyond char/integer per 4.4 with D1 blank handling and D5 `SQL_CHAR`;
+   `SQLPrepare`/`SQLExecute` as re-parse (8); catalog calls (`SQLTables`,
+   `SQLColumns`, then `SQLStatistics`/`SQLPrimaryKeys`) for Excel and Access.
+4. **Before any ODBC DML or `SQL_AUTOCOMMIT_OFF`:** the 5.5 work (refusal
+   category, SQLSTATE mapping, two tests), plus D3 (SELECT sees its own
+   transaction's staged rows) and the held-autocommit `25000` mapping (5.2).
+   Raise it as its own ODBC step; it touches the AIF-178 lane's
+   `table_state.cpp`, so say so in the Good Neighbor block.
+
+Still open and not blocking the read-only slice: `?` parameter markers (8);
+per-connection isolation of process-global state (7); the x64 V design (D5);
+lock-stale rule across hosts on network shares (AIF-178 F-4), which matters for
+ODBC clients reading a shared data folder.
+
 ## Good Neighbor / ownership
 
 WHAT_CHANGED: one new documentation file, this one. No source, registry, spec,
@@ -614,3 +779,9 @@ specifics for codex to use with the odbc driver".
 VERIFY: re-run section 11 and compare the cited lines.
 UNDO: delete this file. Nothing else to revert.
 RESIDUE: none.
+
+UPDATE 2026-12-03: member.ai.claude added summary items 9-10, section 5.5,
+three SQLSTATE rows in section 6, the D6 status note, and section 12, on
+Derald's request "let us see if codex is ready, update the handoff". Read-only
+checks only (git log/status, file reads, ctest logs, board.worklog). No source
+changed. UNDO: `git checkout -- docs/maintenance/X64BASE_ODBC_SQLSEL_SEAM_HANDOFF_V1.md`.
