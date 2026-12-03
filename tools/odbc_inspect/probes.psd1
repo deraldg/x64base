@@ -1,0 +1,208 @@
+# ODBC inspection probe matrix (AIF-177).
+#
+# Each probe states what CORRECT ODBC behaviour looks like ("Want"), not what
+# the driver happens to do today. A probe whose Want the driver does not meet
+# yet carries Known = 'gap' and a GapNote; that is an accepted miss, and the
+# gate passes. When the driver starts meeting it the report says GAP-CLOSED:
+# delete the Known line so the probe becomes a regression guard.
+#
+# Verdicts:  PASS        meets Want
+#            KNOWN-GAP   misses Want, Known = 'gap'            (gate passes)
+#            GAP-CLOSED  meets Want, but still marked 'gap'    (gate passes, flagged)
+#            FAIL        misses Want, not a known gap          (gate FAILS)
+#            SKIP        a fixture table could not be created  (gate passes, flagged)
+#
+# Kind:   connect | info | functions | attr | exec | prepare | tables | columns | dotnet
+# Want keys (all optional; every key given must hold):
+#   Rc          SQL_SUCCESS | SQL_SUCCESS_WITH_INFO | SQL_ERROR | OK (= either success code)
+#   State       a SQLSTATE that must appear among the diagnostics
+#   NoState     a SQLSTATE that must NOT appear
+#   Rows        exact row count of the (first) execution
+#   First       expected first-row cell values, in order (trimmed text)
+#   Contains    a cell value that must appear somewhere in the kept rows (whole cell, case-insensitive)
+#   Like        a -like wildcard pattern some kept cell must match
+#   NoFetchError $true: every SQLFetch / SQLGetData succeeded
+#   SameEachRun $true: every execution of a prepared statement returned the same row count
+#   ReadBack    attr kind: value read back after the set
+# GetAs: wchar (default) | date | bit | sbigint | double   (the C type passed to SQLGetData)
+# Tables: fixture tables the probe reads; a missing one makes the probe SKIP.
+@{
+  Probes = @(
+    # ---- connection and driver facts -------------------------------------
+    @{ Id='conn.open'; Group='connect'; Kind='connect'
+       Want=@{ Rc='OK'; Like='*DATABASE=*' }
+       Why='SQLDriverConnectW through the Driver Manager returns a completed connection string.' }
+    @{ Id='conn.missing-root'; Group='connect'; Kind='connect'; ConnectRoot='__missing__'
+       Want=@{ Rc='SQL_ERROR'; State='08001' }
+       Why='A data root that does not exist is refused with 08001.' }
+    @{ Id='info.read-only'; Group='connect'; Kind='info'
+       Want=@{ Rc='OK'; Contains='Y' }
+       Why='SQL_DATA_SOURCE_READ_ONLY reports Y.' }
+    @{ Id='attr.read-write-downgraded'; Group='guard'; Kind='attr'; Attr=101; Value=0
+       Want=@{ Rc='SQL_SUCCESS_WITH_INFO'; State='01S02'; ReadBack='1' }
+       Why='Asking for read/write access is substituted with read-only (01S02).' }
+    @{ Id='attr.autocommit-off-refused'; Group='guard'; Kind='attr'; Attr=102; Value=0
+       Want=@{ Rc='SQL_ERROR' }
+       Why='Manual-commit transactions are not offered.' }
+    @{ Id='functions.truthful'; Group='connect'; Kind='functions'
+       Want=@{ Rc='OK' }
+       Why='Lists what the Driver Manager reports as supported; recorded for comparison, compared by the catalog probes below.' }
+
+    # ---- SELECT core -----------------------------------------------------
+    @{ Id='select.where-order'; Group='select'; Kind='exec'; Tables='customers'
+       Sql='SELECT CUST_ID, NAME, STATE FROM customers WHERE CREDIT > 50000 ORDER BY NAME'
+       Want=@{ Rc='OK'; Rows=3; First=@('1','Alpha Robotics','WA'); NoFetchError=$true }
+       Why='WHERE filters, ORDER BY sorts.' }
+    @{ Id='select.order-desc'; Group='select'; Kind='exec'; Tables='customers'
+       Sql='SELECT NAME FROM customers ORDER BY CREDIT DESC'
+       Want=@{ Rc='OK'; Rows=4; First=@('Columbia Process') }
+       Why='Descending numeric sort.' }
+    @{ Id='select.empty'; Group='select'; Kind='exec'; Tables='customers'
+       Sql='SELECT NAME FROM customers WHERE CUST_ID = 999'
+       Want=@{ Rc='OK'; Rows=0 }
+       Why='An empty result is a result, not an error.' }
+    @{ Id='select.info-diagnostic'; Group='select'; Kind='exec'; Tables='customers'
+       Sql='SELECT NAME FROM customers ORDER BY NAME'
+       Want=@{ Rc='SQL_SUCCESS_WITH_INFO'; State='01000' }
+       Why='The engine explains its plan as 01000 information records.' }
+    @{ Id='join.two-table'; Group='join'; Kind='exec'; Tables='orders','customers'
+       Sql='SELECT o.ORDER_ID, c.NAME, o.TOTAL FROM orders o JOIN customers c ON o.CUST_ID = c.CUST_ID ORDER BY o.ORDER_ID'
+       Want=@{ Rc='OK'; Rows=3; First=@('101','Alpha Robotics','2040.00'); NoFetchError=$true }
+       Why='Inner join under the shared reader lock.' }
+    @{ Id='join.three-table'; Group='join'; Kind='exec'; Tables='lines','orders','items'
+       Sql='SELECT o.ORDER_ID, i.SKU, l.QTY FROM lines l JOIN orders o ON l.ORDER_ID = o.ORDER_ID JOIN items i ON l.ITEM_ID = i.ITEM_ID WHERE o.ORDER_ID = 101'
+       Want=@{ Rc='OK'; Rows=2; Contains='SERV-CAL' }
+       Why='Chained joins.' }
+    @{ Id='select.subquery-in'; Group='select'; Kind='exec'; Tables='customers','orders'
+       Sql='SELECT NAME FROM customers WHERE CUST_ID IN (SELECT CUST_ID FROM orders)'
+       Want=@{ Rc='OK'; Rows=2 }
+       Why='Uncorrelated IN subquery.' }
+    @{ Id='select.null-vs-blank'; Group='select'; Kind='exec'; Tables='nulls'
+       Sql='SELECT ID, LABEL FROM nulls ORDER BY ID'
+       Want=@{ Rc='OK'; Rows=3; Contains='NULL'; NoFetchError=$true }
+       Why='A stored NULL reads as NULL; a blank reads as empty text.' }
+    @{ Id='select.bigint-above-32bit'; Group='types'; Kind='exec'; Tables='nulls'; GetAs='sbigint'
+       Sql='SELECT ID FROM nulls WHERE ID > 100'
+       Want=@{ Rc='OK'; First=@('4294967296') }
+       Why='Integers above 32-bit range survive as SQL_C_SBIGINT.' }
+
+    # ---- column types ----------------------------------------------------
+    @{ Id='type.decimal'; Group='types'; Kind='exec'; Tables='t_decimal'
+       Sql='SELECT AMOUNT FROM t_decimal'
+       Want=@{ Rc='OK'; First=@('12345678901234.5678') }
+       Why='N(20,4) keeps every digit.' }
+    @{ Id='type.date-struct'; Group='types'; Kind='exec'; Tables='t_date'; GetAs='date'
+       Sql='SELECT DAY FROM t_date'
+       Want=@{ Rc='OK'; First=@('2024-02-29') }
+       Why='D read as SQL_C_TYPE_DATE.' }
+    @{ Id='type.date-as-text'; Group='types'; Kind='exec'; Tables='t_date'
+       Sql='SELECT DAY FROM t_date'
+       Want=@{ Rc='OK'; First=@('2024-02-29') }
+       Known='gap'; GapNote='Date to character conversion returns 20240229; ODBC specifies yyyy-mm-dd.'
+       Why='D read as text follows the ODBC date literal form.' }
+    @{ Id='type.date-blank-default'; Group='types'; Kind='exec'; Tables='t_date_blank'
+       Sql='SELECT DAY FROM t_date_blank'
+       Want=@{ State='22007' }
+       Why='D1 blank policy default: a blank date fails the fetch with 22007.' }
+    @{ Id='type.logical-bit'; Group='types'; Kind='exec'; Tables='t_logical'; GetAs='bit'
+       Sql='SELECT FLAG FROM t_logical ORDER BY ID'
+       Want=@{ Rc='OK'; Rows=2; First=@('1') }
+       Why='L read as SQL_C_BIT.' }
+    @{ Id='type.logical-as-text'; Group='types'; Kind='exec'; Tables='t_logical'
+       Sql='SELECT FLAG FROM t_logical ORDER BY ID'
+       Want=@{ Rc='OK'; First=@('1') }
+       Known='gap'; GapNote='Bit to character conversion returns T/F; ODBC specifies 1/0.'
+       Why='L read as text follows the ODBC bit form.' }
+    @{ Id='type.integer'; Group='types'; Kind='exec'; Tables='t_integer'
+       Sql='SELECT QTY FROM t_integer'
+       Want=@{ Rc='OK'; First=@('42') }
+       Why='I (4-byte binary integer).' }
+    @{ Id='type.currency'; Group='types'; Kind='exec'; Tables='t_currency'
+       Sql='SELECT PRICE FROM t_currency'
+       Want=@{ Rc='OK'; First=@('1234.5678') }
+       Why='Y (currency, 4 implied decimals).' }
+    @{ Id='type.float'; Group='types'; Kind='exec'; Tables='t_float'
+       Sql='SELECT RATIO FROM t_float'
+       Want=@{ Rc='OK'; First=@('2.500') }
+       Why='F (character float).' }
+    @{ Id='type.double'; Group='types'; Kind='exec'; Tables='t_double'; GetAs='double'
+       Sql='SELECT VALUE FROM t_double'
+       Want=@{ Rc='OK'; First=@('3.1416') }
+       Known='gap'; GapNote='B (binary double) has no decoder yet; the table is refused with 0A000.'
+       Why='B (binary double).' }
+    @{ Id='type.memo'; Group='types'; Kind='exec'; Tables='t_memo'
+       Sql='SELECT ID, NOTES FROM t_memo'
+       Want=@{ Rc='OK'; Rows=1 }
+       Known='gap'; GapNote='Memo columns have no decoder yet; the table is refused with 0A000.'
+       Why='M (memo) column readable.' }
+    @{ Id='type.memo-not-selected'; Group='types'; Kind='exec'; Tables='t_memo_side'
+       Sql='SELECT ID, NAME FROM t_memo_side'
+       Want=@{ Rc='OK'; First=@('1','visible') }
+       Known='gap'; GapNote='Any memo (or other undecodable) column refuses the WHOLE table, even when not selected.'
+       Why='An unselected memo column does not block the other columns.' }
+
+    # ---- prepared statements --------------------------------------------
+    @{ Id='prepare.repeat'; Group='prepare'; Kind='prepare'; Repeat=3; Tables='orders'
+       Sql='SELECT ORDER_ID FROM orders WHERE TOTAL > 1000'
+       Want=@{ Rc='OK'; Rows=2; SameEachRun=$true }
+       Why='Prepare once, execute three times, same rows each time.' }
+    @{ Id='prepare.parameter-marker'; Group='prepare'; Kind='prepare'; Repeat=1; Tables='orders'
+       Sql='SELECT ORDER_ID FROM orders WHERE CUST_ID = ?'
+       Want=@{ Rc='OK' }
+       Known='gap'; GapNote='Parameter markers are refused with HYC00; SQLBindParameter is not exported.'
+       Why='A ? parameter marker prepares.' }
+    @{ Id='prepare.dml-refused'; Group='guard'; Kind='prepare'; Repeat=1; Tables='orders'
+       Sql='DELETE FROM orders WHERE ORDER_ID = 101'
+       Want=@{ Rc='SQL_ERROR' }
+       Why='DML cannot be prepared.' }
+
+    # ---- write refusals --------------------------------------------------
+    @{ Id='guard.insert'; Group='guard'; Kind='exec'; Tables='customers'
+       Sql="INSERT INTO customers (CUST_ID) VALUES (9)"
+       Want=@{ Rc='SQL_ERROR'; State='0A000' }
+       Why='INSERT refused.' }
+    @{ Id='guard.update'; Group='guard'; Kind='exec'; Tables='customers'
+       Sql='UPDATE customers SET CREDIT = 0'
+       Want=@{ Rc='SQL_ERROR'; State='0A000' }
+       Why='UPDATE refused.' }
+    @{ Id='guard.delete'; Group='guard'; Kind='exec'; Tables='customers'
+       Sql='DELETE FROM customers WHERE CUST_ID = 1'
+       Want=@{ Rc='SQL_ERROR'; State='0A000' }
+       Why='DELETE refused.' }
+    @{ Id='guard.stacked'; Group='guard'; Kind='exec'; Tables='customers'
+       Sql='SELECT CUST_ID FROM customers; DELETE FROM customers'
+       Want=@{ Rc='SQL_ERROR' }
+       Why='A second, stacked statement is never executed.' }
+
+    # ---- error mapping ---------------------------------------------------
+    @{ Id='error.missing-table'; Group='errors'; Kind='exec'
+       Sql='SELECT X FROM no_such_table'
+       Want=@{ Rc='SQL_ERROR'; State='42S02' }
+       Why='Unknown table is 42S02.' }
+    @{ Id='error.missing-column'; Group='errors'; Kind='exec'; Tables='customers'
+       Sql='SELECT no_such_col FROM customers'
+       Want=@{ Rc='SQL_ERROR'; State='42S22' }
+       Why='Unknown column is 42S22.' }
+    @{ Id='error.syntax'; Group='errors'; Kind='exec'
+       Sql='SELEKT * FROM customers'
+       Want=@{ Rc='SQL_ERROR' }
+       Why='Malformed SQL is refused, not guessed at.' }
+
+    # ---- catalog ----------------------------------------------------------
+    @{ Id='catalog.tables'; Group='catalog'; Kind='tables'
+       Want=@{ Rc='OK'; Contains='customers' }
+       Known='gap'; GapNote='SQLTables is not exported; the Driver Manager returns IM001.'
+       Why='SQLTables lists the tables under the data root.' }
+    @{ Id='catalog.columns'; Group='catalog'; Kind='columns'; Table='customers'; Tables='customers'
+       Want=@{ Rc='OK'; Contains='NAME' }
+       Known='gap'; GapNote='SQLColumns is not exported; the Driver Manager returns IM001.'
+       Why='SQLColumns describes a table.' }
+
+    # ---- ordinary client library -----------------------------------------
+    @{ Id='dotnet.read-values'; Group='client'; Kind='dotnet'; Tables='customers'
+       Sql='SELECT NAME, STATE FROM customers ORDER BY NAME'
+       Want=@{ Rc='OK'; Rows=4; First=@('Alpha Robotics','WA') }
+       Known='gap'; GapNote='.NET System.Data.Odbc needs SQLColAttribute (not exported): every read fails with IM001.'
+       Why='.NET System.Data.Odbc reads names and values.' }
+  )
+}

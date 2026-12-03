@@ -13,6 +13,9 @@ existing ODBC driver. The spike records the static transaction/session and
 security path-helper findings. The development connection DLL now passes its
 Windows Driver Manager tests; SQL execution remains the next integration gate.
 Continuation: `docs/maintenance/SESSION_CLOSEOUT_ODBC_CONNECTION_2026-12-01.md`.
+To see what the driver does NOW through the Driver Manager (what works, known
+gaps, refusals), run the inspection harness `tools/odbc_inspect/` (README there;
+dated reports in `tools/odbc_inspect/reports/`, ctest `odbc_inspection_matrix`).
 
 Broad `find` / `grep` over the tree is slow (worse across the mount -- it times out) and wasteful.
 It is the thesis's binding constraint in disguise: "a memory that cannot be reached is,

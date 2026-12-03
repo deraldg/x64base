@@ -1,0 +1,130 @@
+# @dottalk.file v1
+# subsystem: bindings
+# layer: test
+# owns: ODBC inspection harness probe runner (child process)
+# project: project.x64base.odbc
+# lane: AIF-177
+# owner: member.derald
+# status: experimental
+#
+# Runs every probe in probes.psd1 against one driver DLL and writes the RAW
+# observations as JSON. Verdicts are computed by Invoke-OdbcInspection.ps1.
+#
+# Registration: Windows only loads a driver named in ODBCINST.INI. Like
+# bindings/odbc/tests/connection_test.cpp, this process creates a VOLATILE
+# HKCU scratch key holding ODBCINST.INI\<name>\Driver and redirects HKLM/HKCU
+# to it with RegOverridePredefKey for THIS PROCESS ONLY. Nothing is installed,
+# no DSN is created, and the key is removed on exit (volatile keys also vanish
+# at logoff if the process is killed). Run it as its own process; the parent does.
+param(
+  [Parameter(Mandatory)][string]$Dll,
+  [Parameter(Mandatory)][string]$Data,
+  [Parameter(Mandatory)][string]$ProbeFile,
+  [Parameter(Mandatory)][string]$OutJson,
+  [string]$Only = ''
+)
+$ErrorActionPreference = 'Stop'
+if (-not [Environment]::Is64BitProcess) { throw 'OdbcProbeRunner.ps1 must run in 64-bit PowerShell (the driver is x64).' }
+
+Add-Type -AssemblyName System.Data
+Add-Type -Path (Join-Path $PSScriptRoot 'OdbcProbe.cs')
+Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+public static class OdbcRegView {
+  [DllImport("advapi32.dll", CharSet=CharSet.Unicode)] static extern int RegCreateKeyExW(IntPtr hKey, string sub, int r, string cls, int opt, int sam, IntPtr sa, out IntPtr res, out int disp);
+  [DllImport("advapi32.dll", CharSet=CharSet.Unicode)] static extern int RegSetValueExW(IntPtr hKey, string name, int r, int type, string data, int cb);
+  [DllImport("advapi32.dll")] static extern int RegOverridePredefKey(IntPtr hKey, IntPtr hNew);
+  [DllImport("advapi32.dll")] static extern int RegCloseKey(IntPtr hKey);
+  [DllImport("advapi32.dll", CharSet=CharSet.Unicode)] static extern int RegDeleteTreeW(IntPtr hKey, string sub);
+  [DllImport("advapi32.dll", CharSet=CharSet.Unicode)] static extern int RegDeleteKeyW(IntPtr hKey, string sub);
+  static readonly IntPtr HKCU = new IntPtr(unchecked((int)0x80000001));
+  static readonly IntPtr HKLM = new IntPtr(unchecked((int)0x80000002));
+  static IntPtr root = IntPtr.Zero; static string path;
+  public static string Path { get { return path; } }
+  public static void Install(string driverName, string dllPath) {
+    path = @"Software\x64base\ODBCInspection\" + Guid.NewGuid().ToString("N");
+    int disp; IntPtr entry;
+    if (RegCreateKeyExW(HKCU, path, 0, null, 1 /*VOLATILE*/, 0xF003F, IntPtr.Zero, out root, out disp) != 0) throw new Exception("scratch key");
+    if (disp != 1) throw new Exception("scratch key collision");
+    if (RegCreateKeyExW(root, @"SOFTWARE\ODBC\ODBCINST.INI\" + driverName, 0, null, 1, 0xF003F, IntPtr.Zero, out entry, out disp) != 0) throw new Exception("driver key");
+    RegSetValueExW(entry, "Driver", 0, 1 /*REG_SZ*/, dllPath, (dllPath.Length + 1) * 2); RegCloseKey(entry);
+    if (RegOverridePredefKey(HKLM, root) != 0) throw new Exception("HKLM view");
+    if (RegOverridePredefKey(HKCU, root) != 0) throw new Exception("HKCU view");
+  }
+  public static void Remove() {
+    RegOverridePredefKey(HKCU, IntPtr.Zero); RegOverridePredefKey(HKLM, IntPtr.Zero);
+    if (root != IntPtr.Zero) { RegCloseKey(root); root = IntPtr.Zero; RegDeleteTreeW(HKCU, path); }
+    RegDeleteKeyW(HKCU, @"Software\x64base\ODBCInspection");   // only succeeds when empty (another run may own a sibling)
+  }
+}
+'@
+$null = [System.Data.Odbc.OdbcConnection]::new()   # load .NET ODBC types before the view moves
+
+$driverName = 'x64base-odbc-inspection'
+function ConnStr([string]$root) { "DRIVER={$driverName};DATABASE={$root};" }
+$probes = (Import-PowerShellDataFile $ProbeFile).Probes
+if ($Only) { $probes = $probes | Where-Object { $_.Id -like $Only } }
+$present = @{}; Get-ChildItem $Data -Filter *.dbf | ForEach-Object { $present[$_.BaseName.ToLowerInvariant()] = $true }
+
+function Invoke-DotNet($p) {
+  $r = [ProbeResult]::new()
+  $cn = [System.Data.Odbc.OdbcConnection]::new((ConnStr $Data))
+  $cn.add_InfoMessage({ param($s, $e) foreach ($x in $e.Errors) { $r.Diags.Add([ProbeDiag]@{ Phase='InfoMessage'; State=$x.SQLState; Message=$x.Message }) } }.GetNewClosure())
+  try {
+    $cn.Open(); $r.Calls.Add('OdbcConnection.Open -> OK')
+    $cmd = $cn.CreateCommand(); $cmd.CommandText = $p.Sql
+    $rd = $cmd.ExecuteReader(); $r.Calls.Add('ExecuteReader -> OK'); $r.Rc = 'SQL_SUCCESS'
+    try {
+      for ($c = 0; $c -lt $rd.FieldCount; $c++) { $r.Columns.Add("$($rd.GetName($c)) $($rd.GetFieldType($c).Name)") }
+      $n = 0
+      while ($rd.Read()) {
+        $n++; $vals = [System.Collections.Generic.List[string]]::new()
+        for ($c = 0; $c -lt $rd.FieldCount; $c++) { $vals.Add($(if ($rd.IsDBNull($c)) { 'NULL' } else { "$($rd.GetValue($c))".TrimEnd() })) }
+        if ($r.Rows.Count -lt 20) { $r.Rows.Add($vals) }
+      }
+      $r.RowCount = $n
+    } finally { $rd.Close() }
+  } catch {
+    $ex = $_.Exception; while ($ex -and -not ($ex -is [System.Data.Odbc.OdbcException])) { $ex = $ex.InnerException }
+    if (-not $r.Rc) { $r.Rc = 'SQL_ERROR' } else { $r.FetchRc = 'SQL_ERROR' }
+    if ($ex) { foreach ($x in $ex.Errors) { $r.Diags.Add([ProbeDiag]@{ Phase='OdbcException'; State=$x.SQLState; Message=$x.Message }) } }
+    else { $r.Diags.Add([ProbeDiag]@{ Phase='exception'; State=''; Message=$_.Exception.Message }) }
+  } finally { $cn.Close() }
+  $r
+}
+
+$results = [System.Collections.Generic.List[object]]::new()
+[OdbcRegView]::Install($driverName, $Dll)
+try {
+  $main = [OdbcProbe]::Connect((ConnStr $Data))
+  foreach ($p in $probes) {
+    $missing = @($p.Tables | Where-Object { $_ -and -not $present[$_.ToLowerInvariant()] })
+    if ($missing.Count) { $results.Add(@{ Id=$p.Id; Skipped="missing fixture table(s): $($missing -join ', ')" }); continue }
+    $getAs = if ($p.GetAs) { $p.GetAs } else { 'wchar' }
+    $r = switch ($p.Kind) {
+      'connect' {
+        if ($p.ConnectRoot) {
+          $x = [OdbcProbe]::Connect((ConnStr (Join-Path $Data $p.ConnectRoot)))
+          $null = [OdbcProbe]::Connect((ConnStr $Data)); $x
+        } else { $main }
+      }
+      'info'      { [OdbcProbe]::Info([uint16[]](6,7,17,18,25), [string[]]('SQL_DRIVER_NAME','SQL_DRIVER_VER','SQL_DBMS_NAME','SQL_DBMS_VER','SQL_DATA_SOURCE_READ_ONLY')) }
+      'functions' { [OdbcProbe]::Functions([uint16[]](11,19,72,6,54,40,65,12,13), [string[]]('SQLExecDirect','SQLPrepare','SQLBindParameter','SQLColAttribute','SQLTables','SQLColumns','SQLPrimaryKeys','SQLExtendedFetch','SQLFetchScroll')) }
+      'attr'      { $x = [OdbcProbe]::SetAttr([int]$p.Attr, [long]$p.Value); $null = [OdbcProbe]::Connect((ConnStr $Data)); $x }
+      'exec'      { [OdbcProbe]::Exec($p.Sql, $getAs) }
+      'prepare'   { [OdbcProbe]::Prepared($p.Sql, [int]$p.Repeat, $getAs) }
+      'tables'    { [OdbcProbe]::Tables() }
+      'columns'   { [OdbcProbe]::ColumnsOf($p.Table) }
+      'dotnet'    { Invoke-DotNet $p }
+      default     { throw "Unknown probe kind '$($p.Kind)' in $($p.Id)" }
+    }
+    $results.Add(@{ Id=$p.Id; Rc=$r.Rc; FetchRc=$r.FetchRc; Calls=@($r.Calls); RowCount=$r.RowCount
+      Columns=@($r.Columns); Rows=@($r.Rows | ForEach-Object { ,@($_) }); ExecutionRowCounts=@($r.ExecutionRowCounts)
+      Diags=@($r.Diags | ForEach-Object { @{ Phase=$_.Phase; State=$_.State; Message=$_.Message } }) })
+  }
+  [OdbcProbe]::Disconnect()
+} finally {
+  [OdbcRegView]::Remove()
+}
+$leftover = Test-Path ("HKCU:\" + [OdbcRegView]::Path)
+@{ ScratchKeyRemoved = (-not $leftover); Results = $results } | ConvertTo-Json -Depth 8 | Set-Content -Path $OutJson -Encoding utf8

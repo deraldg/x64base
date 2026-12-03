@@ -768,6 +768,48 @@ per-connection isolation of process-global state (7); the x64 V design (D5);
 lock-stale rule across hosts on network shares (AIF-178 F-4), which matters for
 ODBC clients reading a shared data folder.
 
+### 12.4 Inspect each ODBC step with the harness [V run on Grimwood, 2026-12-03 14:21 PT]
+
+`tools/odbc_inspect/` (member.ai.claude, 2026-12-03) is a repeatable inspection of
+the driver through the Windows Driver Manager. It builds `bindings/odbc` **as it
+stands, without editing it** into `build-odbc-inspect`, runs this suite's ctest,
+generates its own fixtures, runs a probe matrix (`probes.psd1`) and writes a dated
+report to `tools/odbc_inspect/reports/` that is compared with the previous report.
+Full description: `tools/odbc_inspect/README.md`.
+
+**After each ODBC-0xx step, before its commit**, run:
+
+```powershell
+cd D:\code\ccode
+& 'C:\Program Files\PowerShell\7\pwsh.exe' -NoProfile -File .\tools\odbc_inspect\Invoke-OdbcInspection.ps1 -Label 'ODBC-0xx'
+```
+
+and commit the new report with the step. Exit 0 is the gate. A probe whose
+verdict turns GAP-CLOSED is a gap the step closed: delete its `Known = 'gap'` line
+in `probes.psd1` so it becomes a regression guard. A new capability gets a new
+probe stating correct ODBC behaviour. The default `pwsh` on Grimwood is 32-bit
+and cannot load the x64 driver; the script relaunches itself in 64-bit
+PowerShell 7.
+
+Baseline `ODBC_INSPECTION_20261203-142130` (committed ODBC-008 plus the
+uncommitted ODBC-009 tree): gate PASS, 34 PASS, 9 KNOWN-GAP, 0 FAIL. The gaps
+are recorded in the report and in 12.5 below, so ODBC-009's remaining work
+can be read off it.
+
+### 12.5 Known gaps at the baseline [V same run]
+
+| Probe | Gap |
+| --- | --- |
+| `dotnet.read-values` | .NET System.Data.Odbc connects and executes, but every read fails IM001: `SQLColAttribute(W)` is not exported. Likely the same for Excel/Access [I, not tested]. |
+| `catalog.tables`, `catalog.columns` | IM001: not exported. `SQLGetFunctions` through the Driver Manager reports them FALSE, so the over-advertisement in `driver.cpp` does not reach clients [V]. |
+| `prepare.parameter-marker` | `?` refused with HYC00; `SQLBindParameter` not exported. |
+| `type.double`, `type.memo` | B and M fields refused with 0A000. |
+| `type.memo-not-selected` | A table with ANY undecodable column is refused whole, even when that column is not selected. |
+| `type.date-as-text`, `type.logical-as-text` | Character conversion returns `20240229` and `T`/`F`; ODBC specifies `2024-02-29` and `1`/`0`. The typed C conversions (`SQL_C_TYPE_DATE`, `SQL_C_BIT`) are correct. |
+
+Integer (I), currency (Y) and float (F) were measured PASS for the first time
+in this run.
+
 ## Good Neighbor / ownership
 
 WHAT_CHANGED: one new documentation file, this one. No source, registry, spec,
@@ -785,3 +827,11 @@ three SQLSTATE rows in section 6, the D6 status note, and section 12, on
 Derald's request "let us see if codex is ready, update the handoff". Read-only
 checks only (git log/status, file reads, ctest logs, board.worklog). No source
 changed. UNDO: `git checkout -- docs/maintenance/X64BASE_ODBC_SQLSEL_SEAM_HANDOFF_V1.md`.
+
+UPDATE 2026-12-03 (later): member.ai.claude added sections 12.4 and 12.5 (the
+inspection harness and its baseline gaps), on Derald's requests to make the ODBC
+demo "inspectable by me", "a repeatable inspection harness of your and codex's
+work", and "document it". No file under `bindings/odbc` was changed; the harness
+lives in `tools/odbc_inspect/`. Closeout:
+`docs/maintenance/SESSION_CLOSEOUT_ODBC_INSPECTION_HARNESS_2026-12-03.md`.
+UNDO: remove sections 12.4-12.5 and this paragraph.

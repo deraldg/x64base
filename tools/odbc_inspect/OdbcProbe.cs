@@ -1,0 +1,237 @@
+// @dottalk.file v1
+// subsystem: bindings
+// layer: test
+// owns: ODBC inspection harness raw Driver Manager client
+// project: project.x64base.odbc
+// lane: AIF-177
+// owner: member.derald
+// status: experimental
+//
+// Raw ODBC 3 client over odbc32.dll (the Windows Driver Manager). It calls the
+// API directly so a probe observes the driver, not a client library's
+// workarounds. Every call records its return code and every diagnostic record.
+// Compiled at run time by OdbcProbeRunner.ps1 (Add-Type); no build step.
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text;
+
+public sealed class ProbeDiag { public string Phase; public string State; public string Message; }
+
+public sealed class ProbeResult {
+    public string Rc = "";
+    public List<string> Calls = new List<string>();
+    public List<ProbeDiag> Diags = new List<ProbeDiag>();
+    public List<string> Columns = new List<string>();
+    public List<List<string>> Rows = new List<List<string>>();
+    public int RowCount = -1;
+    public List<int> ExecutionRowCounts = new List<int>();
+    public string Note = "";
+    public string FetchRc = "";
+}
+
+public static class OdbcProbe {
+    const string DM = "odbc32.dll";
+    [DllImport(DM)] static extern short SQLAllocHandle(short t, IntPtr inH, out IntPtr outH);
+    [DllImport(DM)] static extern short SQLFreeHandle(short t, IntPtr h);
+    [DllImport(DM)] static extern short SQLSetEnvAttr(IntPtr env, int attr, IntPtr val, int len);
+    [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLDriverConnectW(IntPtr dbc, IntPtr win, string inStr, short inLen, StringBuilder outStr, short cap, out short outLen, ushort completion);
+    [DllImport(DM)] static extern short SQLDisconnect(IntPtr dbc);
+    [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLExecDirectW(IntPtr st, string sql, int len);
+    [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLPrepareW(IntPtr st, string sql, int len);
+    [DllImport(DM)] static extern short SQLExecute(IntPtr st);
+    [DllImport(DM)] static extern short SQLNumResultCols(IntPtr st, out short n);
+    [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLDescribeColW(IntPtr st, ushort col, StringBuilder name, short cap, out short nameLen, out short type, out ulong size, out short scale, out short nullable);
+    [DllImport(DM)] static extern short SQLFetch(IntPtr st);
+    [DllImport(DM)] static extern short SQLGetData(IntPtr st, ushort col, short ctype, byte[] buf, long cap, out long ind);
+    [DllImport(DM)] static extern short SQLCloseCursor(IntPtr st);
+    [DllImport(DM)] static extern short SQLSetConnectAttrW(IntPtr dbc, int attr, IntPtr val, int len);
+    [DllImport(DM)] static extern short SQLGetConnectAttrW(IntPtr dbc, int attr, out long val, int cap, out int len);
+    [DllImport(DM)] static extern short SQLGetFunctions(IntPtr dbc, ushort fn, out ushort supported);
+    [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLGetInfoW(IntPtr dbc, ushort info, StringBuilder buf, short cap, out short len);
+    [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLTablesW(IntPtr st, string c, short cl, string s, short sl, string t, short tl, string ty, short tyl);
+    [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLColumnsW(IntPtr st, string c, short cl, string s, short sl, string t, short tl, string col, short coll);
+    [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLGetDiagRecW(short t, IntPtr h, short rec, StringBuilder state, out int native, StringBuilder msg, short cap, out short len);
+
+    const short ENV = 1, DBC = 2, STMT = 3;
+    const int MaxKeptRows = 20;
+    static IntPtr env = IntPtr.Zero, dbc = IntPtr.Zero;
+
+    public static string RcName(short rc) {
+        switch (rc) {
+            case 0: return "SQL_SUCCESS"; case 1: return "SQL_SUCCESS_WITH_INFO"; case -1: return "SQL_ERROR";
+            case 100: return "SQL_NO_DATA"; case -2: return "SQL_INVALID_HANDLE"; case 2: return "SQL_STILL_EXECUTING";
+            default: return "rc=" + rc;
+        }
+    }
+    static string TypeName(short t) {
+        switch (t) {
+            case 1: return "CHAR"; case 12: return "VARCHAR"; case -9: return "WVARCHAR"; case -8: return "WCHAR";
+            case -1: return "LONGVARCHAR"; case -10: return "WLONGVARCHAR"; case 3: return "DECIMAL"; case 2: return "NUMERIC";
+            case 4: return "INTEGER"; case 5: return "SMALLINT"; case -5: return "BIGINT"; case 6: return "FLOAT";
+            case 7: return "REAL"; case 8: return "DOUBLE"; case 91: return "DATE"; case 92: return "TIME";
+            case 93: return "TIMESTAMP"; case -7: return "BIT"; case -2: return "BINARY"; case -4: return "LONGVARBINARY";
+            default: return "sqltype" + t;
+        }
+    }
+    static short Note(ProbeResult r, string phase, short rc, short htype, IntPtr h) {
+        r.Calls.Add(phase + " -> " + RcName(rc));
+        if (rc == 0 || rc == 100 || h == IntPtr.Zero) return rc;
+        for (short rec = 1; rec <= 20; rec++) {
+            var st = new StringBuilder(6); var msg = new StringBuilder(1024); int nat; short len;
+            short d = SQLGetDiagRecW(htype, h, rec, st, out nat, msg, 1024, out len);
+            if (d != 0 && d != 1) break;
+            r.Diags.Add(new ProbeDiag { Phase = phase, State = st.ToString(), Message = msg.ToString().Trim() });
+        }
+        return rc;
+    }
+
+    // ---- connection -------------------------------------------------------
+    public static ProbeResult Connect(string cs) {
+        var r = new ProbeResult();
+        Disconnect();
+        Note(r, "SQLAllocHandle(ENV)", SQLAllocHandle(ENV, IntPtr.Zero, out env), ENV, IntPtr.Zero);
+        Note(r, "SQLSetEnvAttr(ODBC3)", SQLSetEnvAttr(env, 200, new IntPtr(3), 0), ENV, env);
+        Note(r, "SQLAllocHandle(DBC)", SQLAllocHandle(DBC, env, out dbc), ENV, env);
+        var o = new StringBuilder(2048); short ol;
+        short rc = Note(r, "SQLDriverConnectW", SQLDriverConnectW(dbc, IntPtr.Zero, cs, -3, o, 2048, out ol, 0), DBC, dbc); r.Rc = RcName(rc);
+        if (rc == 0 || rc == 1) r.Rows.Add(new List<string> { o.ToString() });
+        else { SQLFreeHandle(DBC, dbc); dbc = IntPtr.Zero; SQLFreeHandle(ENV, env); env = IntPtr.Zero; }
+        r.RowCount = r.Rows.Count;
+        return r;
+    }
+    public static bool Connected { get { return dbc != IntPtr.Zero; } }
+    public static void Disconnect() {
+        if (dbc != IntPtr.Zero) { SQLDisconnect(dbc); SQLFreeHandle(DBC, dbc); dbc = IntPtr.Zero; }
+        if (env != IntPtr.Zero) { SQLFreeHandle(ENV, env); env = IntPtr.Zero; }
+    }
+
+    // ---- metadata about the driver ---------------------------------------
+    public static ProbeResult Info(ushort[] ids, string[] names) {
+        var r = new ProbeResult(); r.Columns.Add("info"); r.Columns.Add("value");
+        for (int i = 0; i < ids.Length; i++) {
+            var b = new StringBuilder(512); short l;
+            short rc = Note(r, "SQLGetInfoW(" + names[i] + ")", SQLGetInfoW(dbc, ids[i], b, 1024, out l), DBC, dbc); r.Rc = RcName(rc);   // last id is the one the probe judges
+            r.Rows.Add(new List<string> { names[i], (rc == 0 || rc == 1) ? b.ToString() : RcName(rc) });
+        }
+        r.RowCount = r.Rows.Count;
+        return r;
+    }
+    public static ProbeResult Functions(ushort[] ids, string[] names) {
+        var r = new ProbeResult(); r.Columns.Add("function"); r.Columns.Add("supported");
+        for (int i = 0; i < ids.Length; i++) {
+            ushort s;
+            short rc = Note(r, "SQLGetFunctions(" + names[i] + ")", SQLGetFunctions(dbc, ids[i], out s), DBC, dbc); if (i == 0 || rc < 0) r.Rc = RcName(rc);
+            r.Rows.Add(new List<string> { names[i], (rc == 0 || rc == 1) ? (s != 0 ? "TRUE" : "FALSE") : RcName(rc) });
+        }
+        r.RowCount = r.Rows.Count;
+        return r;
+    }
+    public static ProbeResult SetAttr(int attr, long value) {
+        var r = new ProbeResult(); r.Columns.Add("readback");
+        r.Rc = RcName(Note(r, "SQLSetConnectAttrW(" + attr + "," + value + ")", SQLSetConnectAttrW(dbc, attr, new IntPtr(value), 0), DBC, dbc));
+        long v; int len;
+        short g = Note(r, "SQLGetConnectAttrW(" + attr + ")", SQLGetConnectAttrW(dbc, attr, out v, 8, out len), DBC, dbc);
+        r.Rows.Add(new List<string> { (g == 0 || g == 1) ? ((uint)v).ToString() : RcName(g) });
+        r.RowCount = 1;
+        return r;
+    }
+
+    // ---- statements --------------------------------------------------------
+    // getAs: wchar (default) | date | bit | sbigint | double
+    public static ProbeResult Exec(string sql, string getAs) { return Run(sql, false, 1, getAs); }
+    public static ProbeResult Prepared(string sql, int repeat, string getAs) { return Run(sql, true, repeat, getAs); }
+
+    static ProbeResult Run(string sql, bool prepare, int repeat, string getAs) {
+        var r = new ProbeResult();
+        IntPtr st; SQLAllocHandle(STMT, dbc, out st);
+        try {
+            if (prepare) {
+                short p = Note(r, "SQLPrepareW", SQLPrepareW(st, sql, -3), STMT, st);
+                r.Rc = RcName(p); if (p != 0 && p != 1) return r;
+            }
+            for (int i = 1; i <= repeat; i++) {
+                short rc = prepare ? Note(r, "SQLExecute#" + i, SQLExecute(st), STMT, st)
+                                   : Note(r, "SQLExecDirectW", SQLExecDirectW(st, sql, -3), STMT, st);
+                if (i == 1 || rc < 0) r.Rc = RcName(rc);
+                if (rc != 0 && rc != 1) return r;
+                bool keep = (i == 1);
+                int n = Fetch(r, st, getAs, keep);
+                r.ExecutionRowCounts.Add(n);
+                if (keep) r.RowCount = n;
+                SQLCloseCursor(st);
+            }
+        } finally { SQLFreeHandle(STMT, st); }
+        return r;
+    }
+    public static ProbeResult Tables() {
+        var r = new ProbeResult();
+        IntPtr st; SQLAllocHandle(STMT, dbc, out st);
+        try {
+            short rc = Note(r, "SQLTablesW", SQLTablesW(st, null, 0, null, 0, "%", -3, "TABLE", -3), STMT, st); r.Rc = RcName(rc);
+            if (rc == 0 || rc == 1) r.RowCount = Fetch(r, st, "wchar", true);
+        } finally { SQLFreeHandle(STMT, st); }
+        return r;
+    }
+    public static ProbeResult ColumnsOf(string table) {
+        var r = new ProbeResult();
+        IntPtr st; SQLAllocHandle(STMT, dbc, out st);
+        try {
+            short rc = Note(r, "SQLColumnsW", SQLColumnsW(st, null, 0, null, 0, table, -3, "%", -3), STMT, st); r.Rc = RcName(rc);
+            if (rc == 0 || rc == 1) r.RowCount = Fetch(r, st, "wchar", true);
+        } finally { SQLFreeHandle(STMT, st); }
+        return r;
+    }
+
+    static int Fetch(ProbeResult r, IntPtr st, string getAs, bool keep) {
+        short n; SQLNumResultCols(st, out n);
+        if (keep) {
+            r.Columns.Clear();
+            for (ushort c = 1; c <= n; c++) {
+                var nm = new StringBuilder(256); short nl, ty, sc, nu; ulong sz;
+                SQLDescribeColW(st, c, nm, 256, out nl, out ty, out sz, out sc, out nu);
+                r.Columns.Add(nm + " " + TypeName(ty) + "(" + sz + (sc > 0 ? "," + sc : "") + ")" + (nu == 1 ? " NULL" : ""));
+            }
+        }
+        int rows = 0;
+        while (true) {
+            short rc = SQLFetch(st);
+            if (rc == 100) break;
+            Note(r, "SQLFetch#" + (rows + 1), rc, STMT, st);
+            if (rc != 0 && rc != 1) { r.FetchRc = RcName(rc); break; }
+            rows++;
+            var vals = new List<string>();
+            for (ushort c = 1; c <= n; c++) vals.Add(GetValue(r, st, c, getAs));
+            if (keep && r.Rows.Count < MaxKeptRows) r.Rows.Add(vals);
+        }
+        return rows;
+    }
+    static string GetValue(ProbeResult r, IntPtr st, ushort c, string getAs) {
+        var buf = new byte[8192]; long ind; short g;
+        switch (getAs) {
+            case "date":
+                g = SQLGetData(st, c, 91 /*SQL_C_TYPE_DATE*/, buf, buf.Length, out ind);
+                if (g != 0 && g != 1) { Note(r, "SQLGetData(col" + c + ",DATE)", g, STMT, st); return "<" + RcName(g) + ">"; }
+                if (ind == -1) return "NULL";
+                return string.Format("{0:D4}-{1:D2}-{2:D2}", BitConverter.ToInt16(buf, 0), BitConverter.ToUInt16(buf, 2), BitConverter.ToUInt16(buf, 4));
+            case "bit":
+                g = SQLGetData(st, c, -7 /*SQL_C_BIT*/, buf, buf.Length, out ind);
+                if (g != 0 && g != 1) { Note(r, "SQLGetData(col" + c + ",BIT)", g, STMT, st); return "<" + RcName(g) + ">"; }
+                return ind == -1 ? "NULL" : buf[0].ToString();
+            case "sbigint":
+                g = SQLGetData(st, c, -25 /*SQL_C_SBIGINT*/, buf, buf.Length, out ind);
+                if (g != 0 && g != 1) { Note(r, "SQLGetData(col" + c + ",SBIGINT)", g, STMT, st); return "<" + RcName(g) + ">"; }
+                return ind == -1 ? "NULL" : BitConverter.ToInt64(buf, 0).ToString();
+            case "double":
+                g = SQLGetData(st, c, 8 /*SQL_C_DOUBLE*/, buf, buf.Length, out ind);
+                if (g != 0 && g != 1) { Note(r, "SQLGetData(col" + c + ",DOUBLE)", g, STMT, st); return "<" + RcName(g) + ">"; }
+                return ind == -1 ? "NULL" : BitConverter.ToDouble(buf, 0).ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+            default:
+                g = SQLGetData(st, c, -8 /*SQL_C_WCHAR*/, buf, buf.Length, out ind);
+                if (g != 0 && g != 1) { Note(r, "SQLGetData(col" + c + ",WCHAR)", g, STMT, st); return "<" + RcName(g) + ">"; }
+                if (g == 1) Note(r, "SQLGetData(col" + c + ",WCHAR)", g, STMT, st);
+                if (ind == -1) return "NULL";
+                return Encoding.Unicode.GetString(buf, 0, (int)Math.Min(ind, buf.Length - 2)).TrimEnd();
+        }
+    }
+}

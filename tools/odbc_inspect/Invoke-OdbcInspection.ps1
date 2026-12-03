@@ -1,0 +1,332 @@
+# @dottalk.file v1
+# subsystem: bindings
+# layer: test
+# owns: ODBC inspection harness orchestrator (build, fixtures, probe matrix, dated report, gate)
+# project: project.x64base.odbc
+# lane: AIF-177
+# owner: member.derald
+# status: experimental
+<#
+.SYNOPSIS
+  Repeatable inspection of the x64base ODBC driver (bindings/odbc) through the
+  Windows ODBC Driver Manager. Builds, runs Codex's ctest suite, generates fresh
+  fixtures, runs the probe matrix in probes.psd1, writes a dated report, and
+  compares it with the previous one.
+
+.DESCRIPTION
+  Builds tools/odbc_inspect (which add_subdirectory()s bindings/odbc AS IT
+  STANDS, committed or not) into a separate build directory. It never edits
+  bindings/odbc. The driver is registered only inside a child process
+  (OdbcProbeRunner.ps1); nothing is installed and no DSN is created.
+
+  Exit code: 0 = gate passed; 1 = a probe FAILED, a fixture file changed, the
+  scratch registry key survived, or ctest failed; 2 = harness could not run.
+
+.EXAMPLE
+  cd D:\code\ccode
+  & 'C:\Program Files\PowerShell\7\pwsh.exe' -NoProfile -File .\tools\odbc_inspect\Invoke-OdbcInspection.ps1 -Label 'ODBC-009'
+#>
+param(
+  [string]$Label = '',
+  [string]$BuildDir = '',
+  [string]$ReportDir = '',
+  [string]$WorkDir = '',
+  [string]$Dll = '',
+  [string]$FixtureExe = '',
+  [string]$Only = '',
+  [switch]$SkipBuild,
+  [switch]$SkipCtest,
+  [switch]$NoReport
+)
+$ErrorActionPreference = 'Stop'
+$pwsh64 = 'C:\Program Files\PowerShell\7\pwsh.exe'
+
+# ---- 64-bit or relaunch ----------------------------------------------------
+if (-not [Environment]::Is64BitProcess) {
+  if (-not (Test-Path $pwsh64)) { Write-Error "32-bit PowerShell cannot load the x64 driver and $pwsh64 was not found."; exit 2 }
+  Write-Host "32-bit PowerShell detected; relaunching in $pwsh64"
+  $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath)
+  foreach ($k in $PSBoundParameters.Keys) {
+    $v = $PSBoundParameters[$k]
+    if ($v -is [System.Management.Automation.SwitchParameter]) { if ($v.IsPresent) { $argList += "-$k" } } else { $argList += "-$k"; $argList += "$v" }
+  }
+  & $pwsh64 @argList
+  exit $LASTEXITCODE
+}
+
+$here = $PSScriptRoot
+$root = (& git -C $here rev-parse --show-toplevel).Trim() -replace '/', '\'
+if (-not $BuildDir)  { $BuildDir  = Join-Path $root 'build-odbc-inspect' }
+if (-not $ReportDir) { $ReportDir = Join-Path $here 'reports' }
+if (-not $WorkDir)   { $WorkDir   = Join-Path $BuildDir 'inspection-work' }
+$stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+$run = Join-Path $WorkDir "run-$stamp"
+New-Item -ItemType Directory -Force $run | Out-Null
+$log = Join-Path $run 'harness.log'
+function Say([string]$m) { Write-Host $m; Add-Content -Path $log -Value $m }
+function ShortHash([string]$p) { (Get-FileHash $p -Algorithm SHA256).Hash.Substring(0, 16).ToLowerInvariant() }
+
+Say "ODBC inspection $stamp  label='$Label'"
+Say "  repo     $root"
+Say "  build    $BuildDir"
+
+# ---- build -----------------------------------------------------------------
+$build = @{ Ran = $false; Ok = $true; Seconds = 0 }
+if (-not $SkipBuild) {
+  $t = Get-Date
+  Say '  building (cmake configure + Release build) ...'
+  & cmake -S $here -B $BuildDir -G 'Visual Studio 17 2022' -A x64 *> (Join-Path $run 'cmake-configure.log')
+  if ($LASTEXITCODE -ne 0) { Say "  CONFIGURE FAILED; see $run\cmake-configure.log"; exit 2 }
+  & cmake --build $BuildDir --config Release --parallel 8 *> (Join-Path $run 'cmake-build.log')
+  $build.Ran = $true; $build.Ok = ($LASTEXITCODE -eq 0); $build.Seconds = [int]((Get-Date) - $t).TotalSeconds
+  if (-not $build.Ok) {
+    Say "  BUILD FAILED; see $run\cmake-build.log"
+    Get-Content (Join-Path $run 'cmake-build.log') | Select-String -Pattern 'error' | Select-Object -First 15 | ForEach-Object { Say "    $_" }
+    exit 2
+  }
+  Say "  build ok ($($build.Seconds)s)"
+}
+if (-not $Dll)        { $Dll        = Join-Path $BuildDir 'odbc\Release\x64base_odbc.dll' }
+if (-not $FixtureExe) { $FixtureExe = Join-Path $BuildDir 'Release\odbc_inspect_fixture.exe' }
+foreach ($p in $Dll, $FixtureExe) { if (-not (Test-Path $p)) { Say "  missing $p (build first, or drop -SkipBuild)"; exit 2 } }
+$Dll = (Resolve-Path $Dll).Path
+
+# ---- Codex's ctest suite ----------------------------------------------------
+$ctest = @{ Ran = $false; Ok = $true; Lines = @() }
+if (-not $SkipCtest) {
+  Say '  ctest (bindings/odbc suite) ...'
+  $out = & ctest --test-dir $BuildDir -C Release -E odbc_inspection_matrix --output-on-failure 2>&1
+  $out | Set-Content (Join-Path $run 'ctest.log')
+  $ctest.Ran = $true; $ctest.Ok = ($LASTEXITCODE -eq 0)
+  $ctest.Lines = @($out | Where-Object { $_ -match 'Test\s+#\d+:|tests passed|tests failed' } | ForEach-Object { "$_".Trim() })
+  $ctest.Lines | ForEach-Object { Say "    $_" }
+}
+
+# ---- source fingerprint -----------------------------------------------------
+$git = @{
+  Head   = (& git -C $root rev-parse --short HEAD).Trim()
+  Branch = (& git -C $root rev-parse --abbrev-ref HEAD).Trim()
+  Subject = (& git -C $root log -1 --format=%s).Trim()
+  Dirty  = @()
+}
+$porcelain = & git -C $root --no-optional-locks status --porcelain -uall -- bindings/odbc tools/odbc_inspect src/cli/sqlsel_statement.cpp src/cli/tuple_builder.cpp src/cli/expr src/xbase src/memo include
+foreach ($line in $porcelain) {
+  $rel = $line.Substring(3).Trim('"'); $full = Join-Path $root $rel
+  $h = if (Test-Path $full -PathType Leaf) { ShortHash $full } else { '-' }
+  $git.Dirty += @{ Status = $line.Substring(0, 2).Trim(); Path = $rel; Sha = $h }
+}
+$dllHash = ShortHash $Dll
+Say "  source   $($git.Branch) @ $($git.Head), $($git.Dirty.Count) uncommitted file(s) in the driver's sources"
+Say "  driver   $Dll  sha256:$dllHash"
+
+# ---- fixtures ---------------------------------------------------------------
+$data = Join-Path $run 'data'
+$fx = & $FixtureExe $data 2>&1
+if ($LASTEXITCODE -ne 0) { Say "  fixture generator failed: $fx"; exit 2 }
+$fixtures = @($fx | ForEach-Object { "$_" })
+$fixtureSkips = @($fixtures | Where-Object { $_ -like 'SKIP*' })
+Say "  fixtures $(@($fixtures | Where-Object { $_ -like 'OK*' }).Count) created, $($fixtureSkips.Count) skipped"
+$hashBefore = @{}; Get-ChildItem $data -File | ForEach-Object { $hashBefore[$_.Name] = ShortHash $_.FullName }
+
+# ---- probe matrix (child process owns the registry view) --------------------
+$probeFile = Join-Path $here 'probes.psd1'
+$rawJson = Join-Path $run 'raw.json'
+Say '  running probe matrix ...'
+$childArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $here 'OdbcProbeRunner.ps1'),
+  '-Dll', $Dll, '-Data', $data, '-ProbeFile', $probeFile, '-OutJson', $rawJson)
+if ($Only) { $childArgs += @('-Only', $Only) }
+$childOut = & $pwsh64 @childArgs 2>&1
+$childOut | Set-Content (Join-Path $run 'runner.log')
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path $rawJson)) {
+  Say "  PROBE RUNNER FAILED (exit $LASTEXITCODE); see $run\runner.log"; $childOut | Select-Object -Last 15 | ForEach-Object { Say "    $_" }; exit 2
+}
+$raw = Get-Content $rawJson -Raw | ConvertFrom-Json -AsHashtable
+
+$hashAfter = @{}; Get-ChildItem $data -File | ForEach-Object { $hashAfter[$_.Name] = ShortHash $_.FullName }
+$changedFiles = @($hashBefore.Keys + $hashAfter.Keys | Sort-Object -Unique | Where-Object { $hashBefore[$_] -ne $hashAfter[$_] })
+
+# ---- verdicts ----------------------------------------------------------------
+function Test-Want($w, $r, $p) {
+  $why = [System.Collections.Generic.List[string]]::new()
+  $states = @($r.Diags | ForEach-Object { $_.State })
+  $cells = @($r.Rows | ForEach-Object { $_ } | ForEach-Object { "$_".Trim() })
+  if ($w['Rc']) {
+    $okRc = if ($w['Rc'] -eq 'OK') { $r.Rc -in 'SQL_SUCCESS', 'SQL_SUCCESS_WITH_INFO' } else { $r.Rc -eq $w['Rc'] }
+    if (-not $okRc) { $why.Add("rc $($r.Rc), wanted $($w['Rc'])") }
+  }
+  if ($w['State'] -and $w['State'] -notin $states) { $why.Add("SQLSTATE $($w['State']) absent (saw: $((@($states | Sort-Object -Unique) -join ',')))") }
+  if ($w['NoState'] -and $w['NoState'] -in $states) { $why.Add("SQLSTATE $($w['NoState']) present") }
+  if ($null -ne $w['Rows'] -and $r.RowCount -ne $w['Rows']) { $why.Add("rows $($r.RowCount), wanted $($w['Rows'])") }
+  if ($w['First']) {
+    $first = @(if ($r.Rows -and $r.Rows.Count) { $r.Rows[0] | ForEach-Object { "$_".Trim() } })
+    for ($i = 0; $i -lt $w['First'].Count; $i++) {
+      $got = if ($i -lt $first.Count) { $first[$i] } else { '<none>' }
+      if ($got -ne $w['First'][$i]) { $why.Add("first row col $($i+1) '$got', wanted '$($w['First'][$i])'") }
+    }
+  }
+  if ($w['Contains'] -and -not ($cells | Where-Object { $_ -eq $w['Contains'] })) { $why.Add("no cell equal to '$($w['Contains'])'") }
+  if ($w['Like'] -and -not ($cells | Where-Object { $_ -like $w['Like'] })) { $why.Add("no cell like '$($w['Like'])'") }
+  if ($w['NoFetchError'] -and ($r.FetchRc -or ($cells | Where-Object { $_ -like '<SQL_*>' }))) { $why.Add("fetch/getdata error ($($r.FetchRc))") }
+  if ($w['SameEachRun']) {
+    $counts = @($r.ExecutionRowCounts)
+    if ($counts.Count -ne [int]$p.Repeat -or @($counts | Sort-Object -Unique).Count -ne 1) { $why.Add("per-execution rows [$($counts -join ',')], wanted $($p.Repeat) equal runs") }
+  }
+  if ($w['ReadBack'] -and ((@($r.Rows)[0] | Select-Object -First 1) -ne $w['ReadBack'])) { $why.Add("readback '$(@($r.Rows)[0] | Select-Object -First 1)', wanted '$($w['ReadBack'])'") }
+  return $why.ToArray()
+}
+function Format-Want($w) {
+  $parts = foreach ($k in 'Rc','State','NoState','Rows','First','Contains','Like','NoFetchError','SameEachRun','ReadBack') {
+    if ($w.ContainsKey($k)) { $v = $w[$k]; if ($v -is [array]) { $v = ($v -join ' | ') }; "$k=$v" }
+  }
+  $parts -join '; '
+}
+function Format-Observed($r) {
+  if ($r.Skipped) { return $r.Skipped }
+  $s = @($r.Diags | ForEach-Object { $_.State } | Where-Object { $_ } | Sort-Object -Unique)
+  $o = "$($r.Rc)"
+  if ($s.Count) { $o += " [$($s -join ',')]" }
+  if ($r.RowCount -ge 0 -and $r.Rc -ne 'SQL_ERROR') { $o += "; rows=$($r.RowCount)" }
+  if ($r.Rows -and $r.Rows.Count -and $r.Rc -ne 'SQL_ERROR') { $o += "; first=" + ((@($r.Rows[0]) | ForEach-Object { "$_".Trim() }) -join ' | ') }
+  if ($r.FetchRc) { $o += "; fetch $($r.FetchRc)" }
+  $o
+}
+
+$probes = (Import-PowerShellDataFile $probeFile).Probes
+if ($Only) { $probes = @($probes | Where-Object { $_.Id -like $Only }) }
+$byId = @{}; foreach ($r in $raw.Results) { $byId[$r.Id] = $r }
+$rows = [System.Collections.Generic.List[object]]::new()
+foreach ($p in $probes) {
+  $r = $byId[$p.Id]
+  $gap = ($p.Known -eq 'gap')
+  if (-not $r) { $verdict = 'FAIL'; $reasons = @('probe produced no result') ; $r = @{} }
+  elseif ($r.Skipped) { $verdict = 'SKIP'; $reasons = @($r.Skipped) }
+  else {
+    $reasons = @(Test-Want $p.Want $r $p)
+    $meets = ($reasons.Count -eq 0)
+    $verdict = if ($meets -and $gap) { 'GAP-CLOSED' } elseif ($meets) { 'PASS' } elseif ($gap) { 'KNOWN-GAP' } else { 'FAIL' }
+  }
+  $rows.Add([ordered]@{ Id = $p.Id; Group = $p.Group; Verdict = $verdict; Meets = ($verdict -in 'PASS','GAP-CLOSED')
+    Want = (Format-Want $p.Want); Observed = (Format-Observed $r); Reasons = $reasons; Why = $p.Why; GapNote = $p.GapNote
+    Sql = $p.Sql; Raw = $r })
+}
+# Synthetic guards from the harness itself.
+$rows.Add([ordered]@{ Id = 'guard.fixture-bytes-unchanged'; Group = 'guard'; Verdict = $(if ($changedFiles.Count) { 'FAIL' } else { 'PASS' }); Meets = (-not $changedFiles.Count)
+  Want = "all $($hashBefore.Count) fixture files byte-identical after the run"; Observed = $(if ($changedFiles.Count) { "changed: $($changedFiles -join ', ')" } else { "$($hashAfter.Count) files identical" })
+  Reasons = @($changedFiles); Why = 'A read-only driver must not change a byte of the tables it read.'; Sql = $null; Raw = $null })
+$rows.Add([ordered]@{ Id = 'guard.registry-view-removed'; Group = 'guard'; Verdict = $(if ($raw.ScratchKeyRemoved) { 'PASS' } else { 'FAIL' }); Meets = [bool]$raw.ScratchKeyRemoved
+  Want = 'process-local scratch registry key removed'; Observed = $(if ($raw.ScratchKeyRemoved) { 'removed' } else { 'STILL PRESENT under HKCU\Software\x64base\ODBCInspection' })
+  Reasons = @(); Why = 'The harness installs nothing.'; Sql = $null; Raw = $null })
+if ($ctest.Ran) {
+  $rows.Add([ordered]@{ Id = 'ctest.bindings-odbc'; Group = 'ctest'; Verdict = $(if ($ctest.Ok) { 'PASS' } else { 'FAIL' }); Meets = $ctest.Ok
+    Want = 'every bindings/odbc ctest passes'; Observed = (($ctest.Lines | Select-Object -Last 1) -join ''); Reasons = @($ctest.Lines); Why = "Codex's own suite, built in this build directory."; Sql = $null; Raw = $null })
+}
+
+# ---- previous report ------------------------------------------------------------
+$prev = $null; $prevName = ''
+if (Test-Path $ReportDir) {
+  $pf = Get-ChildItem $ReportDir -Filter 'ODBC_INSPECTION_*.json' | Sort-Object Name | Select-Object -Last 1
+  if ($pf) { $prev = Get-Content $pf.FullName -Raw | ConvertFrom-Json -AsHashtable; $prevName = $pf.BaseName }
+}
+$prevVerdict = @{}; if ($prev) { foreach ($x in $prev.Probes) { $prevVerdict[$x.Id] = $x.Verdict } }
+foreach ($x in $rows) {
+  $x.Change = if (-not $prev) { '' } elseif (-not $prevVerdict.ContainsKey($x.Id)) { 'new probe' } elseif ($prevVerdict[$x.Id] -ne $x.Verdict) { "$($prevVerdict[$x.Id]) -> $($x.Verdict)" } else { '' }
+}
+$regressions = @($rows | Where-Object { $prevVerdict[$_.Id] -in 'PASS','GAP-CLOSED' -and -not $_.Meets })
+
+$count = @{}; foreach ($v in 'PASS','KNOWN-GAP','GAP-CLOSED','FAIL','SKIP') { $count[$v] = @($rows | Where-Object Verdict -eq $v).Count }
+$gatePass = ($count['FAIL'] -eq 0)
+$gateText = if ($gatePass) { 'PASS' } else { 'FAIL' }
+
+# ---- report ---------------------------------------------------------------------
+$machine = "$env:COMPUTERNAME, Windows $([Environment]::OSVersion.Version), PowerShell $($PSVersionTable.PSVersion) 64-bit"
+$summary = "gate $gateText -- PASS $($count['PASS']), KNOWN-GAP $($count['KNOWN-GAP']), GAP-CLOSED $($count['GAP-CLOSED']), FAIL $($count['FAIL']), SKIP $($count['SKIP'])"
+if (-not $NoReport) {
+  New-Item -ItemType Directory -Force $ReportDir | Out-Null
+  $base = Join-Path $ReportDir "ODBC_INSPECTION_$stamp"
+  $md = [System.Text.StringBuilder]::new()
+  function L([string]$s = '') { [void]$md.AppendLine($s) }
+  function Cell([string]$s) { ($s -replace '\|', '\|' -replace "`r?`n", ' ') }
+  L "# ODBC inspection report $stamp$(if ($Label) { " -- $Label" })"
+  L
+  L "**$summary**"
+  L
+  L '| | |'
+  L '|---|---|'
+  L "| Run | $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss zzz') on $machine |"
+  L "| Source | ``$($git.Branch)`` @ ``$($git.Head)`` $(Cell $git.Subject) |"
+  L "| Uncommitted driver sources | $($git.Dirty.Count) file(s), fingerprinted below |"
+  L "| Driver DLL | ``$Dll`` sha256 ``$dllHash`` |"
+  L "| Build | $(if ($build.Ran) { "rebuilt in $($build.Seconds)s" } else { 'skipped (existing build used)' }) |"
+  L "| Codex ctest | $(if ($ctest.Ran) { Cell (($ctest.Lines | Select-Object -Last 1) -join '') } else { 'skipped' }) |"
+  L "| Fixtures | $($hashBefore.Count) files generated fresh in ``$data``; $($fixtureSkips.Count) table(s) skipped |"
+  L "| Compared with | $(if ($prev) { $prevName } else { 'no previous report (this is the baseline)' }) |"
+  L "| Harness | tools/odbc_inspect, probes.psd1 sha256 ``$(ShortHash $probeFile)`` |"
+  L
+  if ($regressions.Count) { L "## REGRESSIONS since $prevName"; L; $regressions | ForEach-Object { L "- **$($_.Id)**: $($_.Change). $(Cell (($_.Reasons) -join '; '))" }; L }
+  $changes = @($rows | Where-Object { $_.Change })
+  if ($prev) { L "## Changes since $prevName"; L; if ($changes.Count) { $changes | ForEach-Object { L "- $($_.Id): $($_.Change)" } } else { L 'No verdict changed.' }; L }
+  L '## Probe matrix'
+  L
+  L '| Verdict | Probe | Want | Observed | Change |'
+  L '|---|---|---|---|---|'
+  foreach ($x in $rows) { L "| $($x.Verdict) | ``$($x.Id)`` | $(Cell $x.Want) | $(Cell $x.Observed) | $(Cell $x.Change) |" }
+  L
+  $gaps = @($rows | Where-Object { $_.Verdict -in 'KNOWN-GAP','GAP-CLOSED' })
+  if ($gaps.Count) {
+    L '## Known gaps'
+    L
+    foreach ($x in $gaps) { L "- ``$($x.Id)`` ($($x.Verdict)): $(Cell $x.GapNote)$(if ($x.Verdict -eq 'GAP-CLOSED') { ' **Now meets Want: remove its Known line in probes.psd1.**' })" }
+    L
+  }
+  if ($fixtureSkips.Count) { L '## Fixture tables not created'; L; $fixtureSkips | ForEach-Object { L "- $_" }; L }
+  L '## Probe details'
+  L
+  foreach ($x in $rows) {
+    L "### $($x.Verdict) ``$($x.Id)``"
+    L
+    L "$(Cell $x.Why)"
+    L
+    if ($x.Sql) { L '```sql'; L $x.Sql; L '```' }
+    if ($x.Reasons.Count -and -not $x.Meets) { L "Misses Want because: $(Cell (($x.Reasons) -join '; '))"; L }
+    $r = $x.Raw
+    if ($r -and -not $r.Skipped) {
+      if ($r.Calls) { L "Calls: $(Cell (($r.Calls | Select-Object -First 8) -join '; '))$(if ($r.Calls.Count -gt 8) { "; ... ($($r.Calls.Count) calls)" })"; L }
+      if ($r.Columns) { L "Columns: $(Cell (($r.Columns) -join ', '))"; L }
+      if ($r.Rows -and $r.Rows.Count) {
+        L '```text'
+        $r.Rows | Select-Object -First 6 | ForEach-Object { L ((@($_) | ForEach-Object { "$_".Trim() }) -join ' | ') }
+        if ($r.RowCount -gt 6) { L "... ($($r.RowCount) rows)" }
+        L '```'
+      }
+      foreach ($d in ($r.Diags | Select-Object -First 6)) { L "- $($d.Phase): ``$($d.State)`` $(Cell $d.Message)" }
+      L
+    }
+  }
+  if ($git.Dirty.Count) {
+    L '## Uncommitted driver-source fingerprint'
+    L
+    L '| Status | Path | sha256 (16) |'
+    L '|---|---|---|'
+    $git.Dirty | ForEach-Object { L "| $($_.Status) | ``$($_.Path)`` | ``$($_.Sha)`` |" }
+    L
+  }
+  Set-Content -Path "$base.md" -Value $md.ToString() -Encoding utf8
+  [ordered]@{ Stamp = $stamp; Label = $Label; Gate = $gateText; Counts = $count; Machine = $machine; Git = $git
+    Dll = @{ Path = $Dll; Sha = $dllHash }; Build = $build; Ctest = $ctest; ComparedWith = $prevName
+    Fixtures = $fixtures; FixtureHashes = $hashBefore
+    Probes = @($rows | ForEach-Object { [ordered]@{ Id = $_.Id; Group = $_.Group; Verdict = $_.Verdict; Want = $_.Want; Observed = $_.Observed; Change = $_.Change; Reasons = $_.Reasons } })
+  } | ConvertTo-Json -Depth 8 | Set-Content -Path "$base.json" -Encoding utf8
+  Say "  report   $base.md"
+}
+
+# ---- console summary ---------------------------------------------------------------
+Say ''
+foreach ($x in $rows) {
+  $mark = '{0,-10}' -f $x.Verdict
+  Say "  $mark $($x.Id)$(if ($x.Change) { "   ($($x.Change))" })"
+}
+Say ''
+Say "  $summary"
+if ($regressions.Count) { Say "  REGRESSIONS: $(@($regressions | ForEach-Object Id) -join ', ')" }
+Say "  work dir $run"
+exit $(if ($gatePass) { 0 } else { 1 })

@@ -1,0 +1,41 @@
+run_id: CLAUDE-20261203-ODBC-INSPECT
+member: member.ai.claude
+product: Claude Code
+project: project.x64base.odbc
+lanes:
+- AIF-177
+role: odbc_inspection_harness
+authored_by: member.ai.claude
+planned_by: member.derald
+owner: member.derald
+steward: member.ai.codex
+git:
+  branch: development
+  baseline: bd2b42d67
+chat_handle: CLAUDE-20261203-ODBC-INSPECT
+handle_binding: SELF_REPORTED
+started: 2026-12-03
+closeouts:
+- docs/maintenance/SESSION_CLOSEOUT_ODBC_INSPECTION_HARNESS_2026-12-03.md
+reports:
+- AIPR-20261203-051
+artifacts:
+- tools/odbc_inspect/README.md
+- tools/odbc_inspect/Invoke-OdbcInspection.ps1
+- tools/odbc_inspect/OdbcProbeRunner.ps1
+- tools/odbc_inspect/OdbcProbe.cs
+- tools/odbc_inspect/probes.psd1
+- tools/odbc_inspect/fixture_gen.cpp
+- tools/odbc_inspect/CMakeLists.txt
+- tools/odbc_inspect/reports/ODBC_INSPECTION_20261203-142130.md
+- docs/maintenance/X64BASE_ODBC_SQLSEL_SEAM_HANDOFF_V1.md
+- labtalk/ai_portal/PORTAL_SEARCH_MAP_V1.md
+notes: >-
+  Live demo of the AIF-177 ODBC driver through the Windows Driver Manager, then a
+  repeatable inspection harness (tools/odbc_inspect) that builds bindings/odbc
+  unchanged into build-odbc-inspect, generates fixtures, runs a probe matrix with
+  PASS / KNOWN-GAP / GAP-CLOSED / FAIL verdicts, writes dated reports compared with
+  the previous one, and registers ctest odbc_inspection_matrix. Baseline on
+  committed ODBC-008 plus uncommitted ODBC-009: gate PASS, 34 pass, 9 known gaps.
+  No file under bindings/odbc was edited; Codex's ODBC-009 working tree untouched.
+status: complete
