@@ -85,6 +85,8 @@ modified and hundreds of untracked files belonging to other sessions.
   this tree must be ASCII (`check_house_style.py`); C/C++ bans an enumerated
   typographic set, so box-drawing and accented text stay (`check_cpp_ascii.py`).
   Websites and generated output are out of scope.
+  Why: the tree is cross-platform, and one stray em-dash broke a PowerShell
+  script. Fix with `python tools/staging/ascii_normalize.py --apply FILE`.
 - Cite `file:line` for source claims.
 - **Evidence tiers are load-bearing:** `planned`, `source-evidenced`,
   `runtime-proven`. Never write `runtime-proven` unless it ran, and never leave

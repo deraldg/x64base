@@ -139,7 +139,8 @@ Detail: `AI_README.md`, "WSL working environment".
   commands (BBS POST/CHAT read to EOL) must be comment-free.
 - Owner/maintainer: `member.derald`. Author docs as review-needed until committed; mirror `C:\x64base`
   and public repo are separate promotion steps.
-- No em-dashes in scripts or docs (maintainer preference); use `--` / `->`.
+- No em-dashes in scripts or docs; use `--` / `->`. The tree is cross-platform and a stray
+  em-dash has broken a PowerShell script. Fix: `python tools/staging/ascii_normalize.py --apply FILE`.
 - **Python 3.12 host tools** (`tools/fullstack_docs/**`, anything importing yaml) run under the
   repo venv `.venv312` via `$py12 = Join-Path (git rev-parse --show-toplevel) '.venv312\Scripts\python.exe'`. NOT `py -3.12`
   (not installed) and NOT the vcpkg python (minimal, no PyYAML -> `ModuleNotFoundError: yaml`).
