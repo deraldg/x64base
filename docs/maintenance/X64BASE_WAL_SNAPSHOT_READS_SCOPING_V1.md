@@ -1,6 +1,7 @@
 # x64base WAL snapshot reads -- measurement, design and scoping V1
 
 Status: **design and scoping only, review-needed. No code changed.**
+Rulings R-a to R-i: **decided 2026-12-03**, section 13.
 Owner: `member.derald`. Author: `member.ai.claude` (Claude, project thread
 "Scope WAL-based snapshot reads"). Date: 2026-12-02.
 Baseline: `development` at `cd932536c`.
@@ -75,9 +76,9 @@ The commit path in `src/cli/cmd_commit.cpp`:
    `durable_sync` exists anywhere under `src/memo` (git grep, 2026-12-02).
 5. Index: legacy rebuild if needed; under INDEXTXN, `commitBulkWrite` then
    `saveIndex` (`cmd_commit.cpp:882-933`).
-6. **DBF durable sync** (`cmd_commit.cpp:936-967`): `xbase::durable_sync` on the
+6. **DBF durable sync** (`cmd_commit.cpp:936-975`): `xbase::durable_sync` on the
    DBF only, gated on persistence. On failure the log is kept.
-7. `journal_note_commit`: close and delete the log (`cmd_commit.cpp:971`).
+7. `journal_note_commit`: close and delete the log (`cmd_commit.cpp:977`).
 
 Recovery (`recover_table_buffer_journal`, `table_state.cpp:859-1244`) runs from
 `USE` (`src/cli/cmd_use.cpp:1098`). It reads the whole log, version-gates it,
@@ -90,8 +91,8 @@ failure, and only then removes it.
 `FINDING_THE_WAL_DELETES_ITSELF_BEFORE_THE_APPLY_REACHES_THE_PLATTER`
 (2026-09-10, baseline `6e7804088`) said neither the commit path nor the
 recovery path synced the DBF before deleting the log. **Both sites now sync
-first and keep the log on failure** -- AIF-161, `cmd_commit.cpp:936-967` and
-`table_state.cpp:1197-1220`. Source-evidenced at `cd932536c`; not crash-tested
+first and keep the log on failure** -- AIF-161, `cmd_commit.cpp:936-975` and
+`table_state.cpp:1191-1222`. Source-evidenced at `cd932536c`; not crash-tested
 (no power-cut harness exists, as the finding also said).
 
 One bound the fix states about itself, still open: a kept log is truncated by
@@ -105,7 +106,7 @@ alive.** The path is `<table>.dbf.tbj` for every area and every process
 (`table_state.cpp:574`). Buffer-on takes no lock (`cmd_commit.cpp:15`: "no OS
 locking should occur during REPLACE/DELETE"). `USE` runs recovery on any log it
 finds (`cmd_use.cpp:1098`) and discards a log with no marker
-(`table_state.cpp:955-958`). So, reading the code:
+(`table_state.cpp:954-957`). So, reading the code:
 
 - process B's `USE` of a table that process A is buffering with PERSISTENT can
   delete A's live, uncommitted log; and if A is between its `C` fsync and its
@@ -158,7 +159,7 @@ tree already has that the new log reuses:
 
 And one property of today's journal that simplifies the transition: the
 uncommitted lines in a `.tbj` are **always discarded** by recovery
-(`table_state.cpp:955-958`). Persisting them buys nothing durable; the only
+(`table_state.cpp:954-957`). Persisting them buys nothing durable; the only
 durable product of PERSISTENT mode is the committed transaction. In WAL mode
 that is inherent, so PERSISTENT becomes implied and the private `.tbj` retires
 for WAL-mode tables.
@@ -559,19 +560,59 @@ S1; hold S5 for a ruling; park S6.**
 
 ---
 
-## 13. Rulings this needs
+## 13. Rulings -- DECIDED 2026-12-03 (owner, decision cards)
 
-| Id | Question | Recommended |
-| --- | --- | --- |
-| R-a | Which tables can be WAL-mode? | x64-native only, opt-in per table |
-| R-b | Reader-mark and WAL-index substrate | mark files + per-process index; no shared memory in v1 |
-| R-c | WAL hard cap behaviour | expire oldest snapshot, `40001`; never block writers |
-| R-d | Lease length for marks from another host | owner to set; suggest minutes, refreshed by heartbeat |
-| R-e | Writer snapshot isolation (S5) | defer; read-only snapshots first |
-| R-f | CSN scope | one counter per data directory; workspaces spanning directories take the lock-file path for cross-directory JOIN |
-| R-g | Must-understand header flag | yes, shipped a release before S2 |
-| R-h | Ordered snapshot read on CNX/INX | scan-and-sort, with a warning |
-| R-i | H1 and H2 ownership | continue AIF-023 / AIF-061, or one new lane |
+All nine were put to the owner on 2026-12-03 (UTC 00:45-00:53; 2026-12-02
+evening PT) as decision cards in the project thread, each with options,
+consequences and a recommendation. The owner's answers:
+
+| Id | Question | Ruling | Recommended was |
+| --- | --- | --- | --- |
+| R-a | Which tables can be WAL-mode? | **x64-native tables only, opt-in per table.** VFP-format tables keep shared lock files permanently. | same |
+| R-b | Reader-mark and WAL-index substrate | **Marker files + per-process WAL index.** No shared memory in v1. | same |
+| R-c | WAL hard cap behaviour | **Expire the oldest snapshot with SQLSTATE `40001`.** Writers are never blocked. | same |
+| R-d | Lease for marks from another host | **5 minutes, refreshed while the reader runs.** Same-host marks use pid liveness. | same |
+| R-e | Writer snapshot isolation (S5) | **Deferred.** Read-only snapshots first. | same |
+| R-f | CSN scope | **The counter lives beside the data, one per data directory, so WAL mode works on network shares.** See 13.1. | per data directory |
+| R-g | Must-understand header flag | **Yes; the gate ships a release before WAL mode.** | same |
+| R-h | Ordered snapshot read on CNX/INX | **Scan and sort, with a warning.** | same |
+| R-i | Where H1/H2 fixes live | **One new stage-0 lane** for H1, H2, the header flag and the bypass inventory. Number to be allocated by the owner (`AIFgen.ps1`). | same |
+
+### 13.1 R-f, recorded with its history
+
+The card answer was "one per machine". The thread then raised the case it does
+not cover: a table on a network share written from two machines would get two
+independent counters, so no reader could order their commits. The owner
+answered in words: **"i want to support networks."** That selects the counter
+beside the data on the share -- per data directory in practice -- and
+supersedes the card pick. Consequences:
+
+- WAL mode is **in scope on network shares**, not excluded from them.
+- The SMB behaviour the design relies on -- atomic exclusive create for marker
+  files, append visibility of WAL frames across clients, `durable_sync` on a
+  remote file -- is **unmeasured** (section 14) and becomes an explicit S3
+  proof obligation, on a real share, before S3 can close.
+- R-d's lease is what makes remote-host readers reclaimable; with network
+  support it is load-bearing, not an edge case.
+
+### 13.2 Users and roles (owner note, 2026-12-03)
+
+The owner pointed out that x64base already has users and roles (the BBS
+identity catalog, `SYSUSER.CRED`) for the WAL design to use where it helps.
+Three uses, all `planned`:
+
+1. **Attribution.** Reader marks already carry `member=` (the lock-file body,
+   `xbase_locks.cpp:197-220`). With a signed-in identity there, the soft-cap
+   warning and `CHECKPOINT` diagnostics name the member holding the WAL back,
+   and since when -- not only a pid.
+2. **Mode changes are role-gated.** `SET WAL ON/OFF` on a table and
+   `CHECKPOINT TRUNCATE` (the hand-off to legacy tools) require a role.
+3. **Expiring someone else's snapshot by hand is role-gated.** The automatic
+   expiry at the hard cap (R-c) still applies to everyone and needs no role.
+
+Roles do **not** answer R-f: commit ordering across machines is a question of
+where the counter lives, not of who commits. Which roles exist and how they
+are named is the identity lane's, not this document's; S2/S3 consume them.
 
 ---
 
@@ -590,7 +631,8 @@ S1; hold S5 for a ruling; park S6.**
 - **The shared-lock-file ruling is cited from project memory**; it is not yet
   written into `X64BASE_ODBC_SQLSEL_SEAM_HANDOFF_V1.md` or
   `X64BASE_ODBC_PDLC_V1.md` as of `cd932536c` (grep for "lock.r" and "shared
-  lock" found nothing in either).
+  lock" found nothing in either). Codex's shared reader locks (D6) have
+  since been committed as `ac02c2804`; not re-read for this revision.
 
 ## GOOD NEIGHBOR
 
