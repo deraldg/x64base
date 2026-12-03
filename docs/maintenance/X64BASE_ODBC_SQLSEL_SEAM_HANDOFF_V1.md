@@ -890,6 +890,28 @@ can be read off it.
 Integer (I), currency (Y) and float (F) were measured PASS for the first time
 in this run.
 
+### 12.6 Housekeeping: the commit gate flags the ODBC-007 fixture [V gate output 2026-12-03 PT; source read]
+
+Every commit's gate output reports `src/cli/sqlsel_context_regression.cpp:39-42`
+as NEW direct writes: `appendBlank()` (`tools/staging/check_append_callers.py`)
+and `set()` / `setFieldNull()` (`tools/staging/check_field_write_callers.py`).
+This is ODBC-007's `REGRESSION SQLCONTEXT` fixture. `fixture()` (`:32`) creates
+its own throwaway DBFs under `fs::temp_directory_path()/sqlcontext_*` (`:61`,
+`:68`) and fills them below the funnel on purpose: it seeds the standalone
+read-only SQLsel path with no shell work area. The warning is noise, but it
+repeats on every commit and hides real NEW lines.
+
+Fix (Codex, next ODBC commit) [REC]: add the file to `EXEMPT_FILES` in BOTH
+gate scripts, with a reason comment in the style of the existing entries.
+For example: "REGRESSION SQLCONTEXT fixture: builds and fills its own
+temp-directory tables before the read-only SQLsel context runs; no user table
+is ever written." Do not add the lines to `field_write_callers_baseline.txt`;
+both gates say a deliberate below-the-funnel writer goes in `EXEMPT_FILES`.
+Routing through `xbase::cli::replaceFieldStored` / `replaceFieldNull` is the
+alternative, but it needs a CLI work area the standalone fixture deliberately
+lacks, so exemption is the better fit. Verify by running the two scripts:
+the NEW block for this file should be gone and nothing else should change.
+
 ## Good Neighbor / ownership
 
 WHAT_CHANGED: one new documentation file, this one. No source, registry, spec,
@@ -929,3 +951,6 @@ paragraph.
 UPDATE 2026-12-03 (work split): member.ai.claude recorded the owner-approved
 Codex/Claude split and its ordering rule in 12.3. Docs only. UNDO: remove the
 "Work split" paragraph and table and this paragraph.
+
+UPDATE 2026-12-03 (late): member.ai.claude added section 12.6 (commit-gate
+exemption for the ODBC-007 SQLCONTEXT fixture). Docs only.
