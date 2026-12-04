@@ -431,8 +431,13 @@ static bool parse_one(const std::string& part,
             fs.dec = 0;
         }
         else if (T == 'M') {
+            // VFP memo pointers are 4 binary bytes; dBASE / Fox 2.x use 10
+            // ASCII digits. VFP 9 refuses a VFP table whose M is 10 wide
+            // (error 1748, measured 2026-12-04; AIF-070 W0).
             if (flavor == Flavor::X64) {
                 fs.len = 8;
+            } else if (flavor == Flavor::VFP) {
+                fs.len = 4;
             } else {
                 fs.len = 10;
             }

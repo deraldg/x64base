@@ -516,6 +516,41 @@ these was measured: no corpus table carried another driver byte.
 
 About six working days in all. W0 stands alone and is the one worth doing now.
 
+### 8c.6a W0 -- BUILT 2026-12-04 (owner "yes")
+
+- **Refusal.** `validate_field_constraint_for_store`
+  (`src/cli/field_constraints.cpp`) refuses every write to an M/G/P field of a
+  non-x64 table, before any constraint lookup. Every user-value door reaches it:
+  the REPLACE/CALCWRITE funnel, `gateFieldWrites` (BROWSE, REPLACE_MULTI,
+  INSERT/UPDATE, IMPORTSQL) and SQLSEL's store path. dBASE and Fox 2.x memos are
+  refused too: they had the same defect, and there is no `.dbt` writer.
+- **Seed.** `create_fpt_seed`: next-free 8, bytes 4-5 zero, block size at 6-7.
+  Byte-identical to the `.fpt` VFP 9 writes for `CREATE TABLE`.
+- **Width.** CREATE VFP and COPY TO AS VFP give M width 4; FOX26/MSDOS stay 10.
+- **Empty slot = block 0.** `appendBlank` and `storeFieldsToBuffer` write four
+  zero bytes into an empty VFP memo slot. They used to write spaces (block
+  0x20202020), which VFP 9 rejected with error 41 on the first read. A slot
+  that holds a pointer is unchanged.
+- **COPY TO AS** refuses, before the target exists, when a memo cell holds a
+  value. It refuses in every pairing except x64 -> x64, which carries the
+  DTX. A source with empty memos still copies.
+
+Proof (Windows host, MSVC Release, scratch copies only):
+- On VFPX `categories`, REPLACE into `DESCRIPTIO` is refused, including under
+  TABLE BUFFER ON, and so is REPLACE into `PICTURE`. The `.fpt` stays byte-equal
+  to the corpus file, and a REPLACE into the C field `CATEGORYNA` still works.
+- A `CREATE VFP` table, copied AS VFP, opens in VFP 9. VFP wrote a memo into
+  it, and DotTalk++ read the memo back (`written by vfp`, LEN 14).
+- COPY AS VFP and COPY AS X64 both refuse from a VFP 9-made table with a value
+  in its binary memo (`BIN`), and COPY AS VFP refuses from an x64 table with a
+  memo value.
+- The seed is unit-tested in `test_fpt_reader.cpp` for VFP and FOX26.
+- Main CTest 46/46 and curated suite 39/39.
+
+Observed, not changed: USE on a VFP memo table creates an empty 4 KB `.dtx`
+beside it. That is a write on open, made by the x64 memo backend, and it
+belongs to a later step.
+
 ### 8c.7 Non-claims for this section
 
 - Concurrent writes with a **running VFP** on the same table are not claimed:

@@ -13,6 +13,7 @@
 #include "cli/field_constraints.hpp"
 #include "cli/rule_catalog.hpp"
 #include "cli/unique_registry.hpp"   // AIF-156: the PRIMARY designation
+#include "xbase_64.hpp"               // AIF-070 W0: DBF_VERSION_64
 
 #include <algorithm>
 #include <cctype>
@@ -298,6 +299,34 @@ bool validate_field_constraint_for_store(const xbase::DbArea& A,
 {
     err_out.clear();
 
+    // AIF-070 W0 (owner "yes", 2026-12-04). A memo, General or Picture field
+    // in a NON-x64 table holds a POINTER into the .fpt/.dbt -- 4 binary bytes
+    // (VFP) or 10 ASCII digits (dBASE, Fox 2.x) -- and no FPT/DBT writer
+    // exists yet. Until one does, a user write into that slot stored the TEXT
+    // there: measured on VFPX `categories`, REPLACE DESCRIPTIO wrote "hell"
+    // over the block number and the memo was lost. Refuse every such write,
+    // before the constraint lookup, because the refusal is about the FIELD.
+    // Every user-value door reaches this function (the REPLACE/CALCWRITE
+    // funnel, gateFieldWrites for BROWSE/REPLACE_MULTI/INSERT/UPDATE/
+    // IMPORTSQL, and SQLSEL's store path). Engine copies that move pointer
+    // bytes (COPY, SORT) do not come this way; COPY TO AS refuses its own
+    // case. Design: docs/maintenance/GENERAL_FIELD_FPT_READS_SCOPING_V1.md 8c.
+    if (A.versionByte() != xbase::DBF_VERSION_64) {
+        const auto& fl = A.fields();
+        if (field1 >= 1 && field1 <= static_cast<int>(fl.size())) {
+            const char t = static_cast<char>(
+                std::toupper(static_cast<unsigned char>(fl[static_cast<std::size_t>(field1 - 1)].type)));
+            if (t == 'M' || t == 'G' || t == 'P') {
+                err_out = describe_field(A, field1) +
+                          ": memo fields in FoxPro/VFP/dBASE tables are read-only for "
+                          "now -- writing their memo file is not built yet, and writing "
+                          "this field would overwrite the memo pointer. Nothing was "
+                          "written. Reading (?, LIST, COPY MEMO) is unaffected";
+                return false;
+            }
+        }
+    }
+
     const auto c_opt = constraint_for_field(A, field1);
     if (!c_opt) return true;
 
@@ -409,6 +438,15 @@ bool validate_current_record_constraints(const xbase::DbArea& A, std::string& er
         // now -- but it is the intended APPEND-finalization site, and without
         // this line wiring it would break autokey generation on the first run.
         if (c->primary) continue;
+
+        // AIF-070 W0: the same reasoning as the primary-key skip. The store
+        // check refuses every write to a non-x64 memo slot; a record image
+        // already holds whatever pointer the file carries.
+        if (A.versionByte() != xbase::DBF_VERSION_64) {
+            const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(
+                A.fields()[static_cast<std::size_t>(field1 - 1)].type)));
+            if (t == 'M' || t == 'G' || t == 'P') continue;
+        }
 
         std::string value;
         try {

@@ -421,6 +421,22 @@ bool DbArea::appendBlank() {
                   '\0');
     }
 
+    // AIF-070 W0. An empty VFP memo/General/Picture slot is block 0, four zero
+    // bytes, as VFP 9's APPEND BLANK writes it; the space fill would be block
+    // 0x20202020 and VFP refuses the row with error 41. Same rule as
+    // storeFieldsToBuffer() in record_view.cpp.
+    if (versionByte() != DBF_VERSION_64) {
+        std::size_t off = 1;
+        for (const auto& f : _fields) {
+            const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(f.type)));
+            if (f.length == 4 && (t == 'M' || t == 'G' || t == 'P') &&
+                off + 4 <= blank.size()) {
+                std::fill_n(blank.begin() + static_cast<std::ptrdiff_t>(off), 4, '\0');
+            }
+            off += f.length;
+        }
+    }
+
     // For an empty DBF created with a trailing 0x1A EOF marker, append should
     // overwrite that marker with the new record and then write a new EOF marker.
     io().seekg(0, std::ios::end);

@@ -512,6 +512,19 @@ void DbArea::storeFieldsToBuffer()
                              saved_null_flags.size(), bit, !full);
             }
 
+        } else if (!is_x64 && f.length == 4 &&
+                   (f.type == 'M' || f.type == 'G' || f.type == 'P' ||
+                    f.type == 'm' || f.type == 'g' || f.type == 'p') &&
+                   std::all_of(src.begin(), src.end(),
+                               [](char c) { return c == ' ' || c == '\0'; })) {
+            // AIF-070 W0. An EMPTY VFP memo/General/Picture slot is block 0 --
+            // four zero bytes, as VFP 9 writes it. The space fill above would
+            // store block 0x20202020, which VFP reports as error 41 ("memo file
+            // is missing or invalid") on the first read of the row (measured
+            // 2026-12-04). A non-empty slot is a pointer and goes through the
+            // codec unchanged, so a row read and rewritten keeps its pointers.
+            std::fill_n(_recbuf.data() + off, 4, '\0');
+
         } else {
             // Field-type codec encodes into the field's byte region (pre-filled with
             // spaces above). The write path validated the value already, so an encode

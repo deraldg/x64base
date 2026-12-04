@@ -12,6 +12,7 @@
 // without VFP. Real-file proof (VFPX Northwind/employee) is recorded in
 // docs/maintenance/GENERAL_FIELD_FPT_READS_SCOPING_V1.md.
 
+#include "xbase/dbf_create.hpp"
 #include "xbase/fpt_reader.hpp"
 #include "xbase/ole_unwrap.hpp"
 
@@ -118,11 +119,42 @@ static void ole_checks() {
     CHECK(!unwrap_general(general("Package", pkg.substr(0, 20))).ok);
 }
 
+// AIF-070 W0: the .fpt seed CREATE writes must match VFP 9's own (measured
+// 2026-12-04): 512 bytes, next free 8 at bytes 0-3, bytes 4-5 zero, block
+// size 64 at bytes 6-7, all big-endian. The old seed put the block size at
+// bytes 4-5 and next free at 1, and VFP 9 refused the table.
+static void seed_checks(const fs::path& dir) {
+    using namespace xbase::dbf_create;
+    for (Flavor fl : {Flavor::VFP, Flavor::FOX26}) {
+        const fs::path dbf = dir / (fl == Flavor::VFP ? "seedv.dbf" : "seedf.dbf");
+        std::vector<FieldSpec> spec(2);
+        spec[0].name = "ID"; spec[0].type = 'N'; spec[0].len = 4;
+        spec[1].name = "NOTES"; spec[1].type = 'M'; spec[1].len = (fl == Flavor::VFP) ? 4 : 10;
+        std::string err;
+        CHECK(create_dbf(dbf.string(), spec, fl, err));
+        fs::path fpt = dbf; fpt.replace_extension(".fpt");
+        std::ifstream in(fpt, std::ios::binary);
+        std::vector<unsigned char> h((std::istreambuf_iterator<char>(in)), {});
+        CHECK(h.size() == 512);
+        if (h.size() < 8) continue;
+        CHECK(h[0] == 0 && h[1] == 0 && h[2] == 0 && h[3] == 8);
+        CHECK(h[4] == 0 && h[5] == 0);
+        CHECK(h[6] == 0 && h[7] == 64);
+        // A NULL pointer reads as NULL against the seed, and the reader
+        // accepts the header (block size 64, not 0).
+        CHECK(read_memo(fpt.string(), 'M', 4, std::string(4, '\0')).status == ReadStatus::Null);
+        // Nothing is allocated yet, so block 8 is past the end.
+        const auto r = read_memo(fpt.string(), 'M', 4, ptr4(8));
+        CHECK(r.status == ReadStatus::Error && r.error.find("past end") != std::string::npos);
+    }
+}
+
 int main() {
     ole_checks();
 
     const fs::path dir = fs::temp_directory_path() / "dottalk_fpt_reader_test";
     fs::create_directories(dir);
+    seed_checks(dir);
 
     const std::uint32_t bs = 64;
     std::vector<unsigned char> b(512, 0);

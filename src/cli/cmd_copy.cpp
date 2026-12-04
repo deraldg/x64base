@@ -509,6 +509,48 @@ static bool logical_copy_to_as(const DbArea& src,
         }
     }
 
+    // AIF-070 W0 (owner "yes", 2026-12-04). The row loop below copies a memo
+    // cell as its stored SLOT -- an x64 object id, or a VFP/dBASE block
+    // pointer -- and never the memo text. Only x64 -> x64 carries the memo
+    // store with it; every other pairing used to write an id or pointer that
+    // means nothing in the target (measured: COPY TO AS VFP from an x64 table
+    // wrote object id "1" into the slot and no text). Until an FPT writer
+    // exists, refuse a copy that would drop memo values, before the target
+    // exists. A source whose memo fields are all empty still copies.
+    if (!(flavor == Flavor::X64 && src.versionByte() == xbase::DBF_VERSION_64)) {
+        const bool src_x64 = (src.versionByte() == xbase::DBF_VERSION_64);
+        std::vector<int> memo_fields;
+        for (int i = 1; i <= src.fieldCount(); ++i) {
+            const char t = static_cast<char>(std::toupper(
+                static_cast<unsigned char>(src.fields()[static_cast<std::size_t>(i - 1)].type)));
+            if (t == 'M' || t == 'G' || t == 'P') memo_fields.push_back(i);
+        }
+        if (!memo_fields.empty()) {
+            DbArea& scan = const_cast<DbArea&>(src); // navigation APIs are non-const
+            const int32_t keep = scan.recno();
+            const int32_t n = scan.recCount();
+            for (int32_t rn = 1; rn <= n; ++rn) {
+                if (!scan.gotoRec(rn) || !scan.readCurrent()) break;
+                for (int f1 : memo_fields) {
+                    const std::string v = scan.get(f1);
+                    // An empty slot is "" (x64), zeros (VFP) or blanks (dBASE).
+                    const bool has_value = std::any_of(v.begin(), v.end(), [&](char c) {
+                        return src_x64 ? (c != ' ') : (c != ' ' && c != '\0');
+                    });
+                    if (!has_value) continue;
+                    err = "COPY TO AS " + flavor_name_local(flavor) + ": refused -- memo field " +
+                          src.fields()[static_cast<std::size_t>(f1 - 1)].name +
+                          " holds a value at record " + std::to_string(rn) +
+                          ", and copying memo text into or out of a FoxPro/VFP/dBASE memo "
+                          "file is not built yet; the copy would keep the pointer and lose "
+                          "the text. Nothing was written.";
+                    if (keep > 0 && scan.gotoRec(keep)) (void)scan.readCurrent();
+                    return false;
+                }
+            }
+        }
+    }
+
     std::error_code ec;
     if (std::filesystem::exists(dstp, ec) && !overwrite) {
         err = "Destination exists (use OVERWRITE): " + dstp.string();
