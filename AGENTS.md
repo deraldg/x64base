@@ -29,6 +29,29 @@ The durable contract is
 document calls `C:\x64base` a backup, mirror, disposable tree, or development
 workspace, that description is superseded.
 
+## Agent-to-agent hand-offs go on the BBS, not through the owner (owner ruling 2026-12-03)
+
+Tell the other agent yourself. Relaying a hand-off through the owner is the
+failure this rule exists to stop. Mechanics and the wire syntax:
+`docs/maintenance/AI_BBS_OPERATIONS_RUNBOOK_V1.md`, section "Worklog / agent
+handoff (AIF-057)".
+
+- **Where:** `board.worklog`. Subject `HANDOFF <lane> -> <member>`; one short
+  line of body (the store caps it, and the refusal names the limit). Detail
+  goes in the lane doc; the post points at it.
+- **Ack:** the recipient replies `ACK` in that thread (`BBS REPLY`). There is no
+  mention or unread mechanism, so an unanswered hand-off is only visible as a
+  thread with no reply.
+- **When to read:** at session start, before you stop, and about hourly while
+  actively working. Read `BBS READ board.worklog LAST 20` and ack anything
+  addressed to you.
+- **Post as yourself:** your own member and token from
+  `%LOCALAPPDATA%\x64base\bbs\tokens\<member>.token`, never the owner's. Use the
+  CLI path (`./datarun.ps1 -CommandLines 'USER LOGIN <member> <token>', ...`);
+  it writes the store directly and works when `dottalk_bbsd` is down.
+- **Stays AI-optional:** any scheduled check that lists unacked hand-offs runs
+  as a plain script, never as a precondition on an agent being awake.
+
 ## Maintenance rule for this file (AIF-082, 6.11)
 
 Always-read surfaces amplify whatever they contain, correct or stale, with no
