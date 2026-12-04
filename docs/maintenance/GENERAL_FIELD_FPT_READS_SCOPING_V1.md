@@ -1,7 +1,8 @@
 # General (G) field reads and the legacy FPT memo reader -- scoping V1
 
 Status: **design and scoping only, review-needed. No source changed.**
-Rulings G-0 and G-a to G-g: **open**, section 8.
+Rulings: G-e **decided** 2026-12-04; G-0 and G-a, G-b, G-c, G-f taken by
+default in section 8a (reversible); G-d and G-g **open**, section 8.
 **PARKED, then RESUMED 2026-12-04** ("if it is a short job proceed"); the
 quick reader is built, see section 8a. Earlier note: No AIF claimed. Pick up on
 his ask. He would like a quick FPT reader when it resumes: the fast path is a
@@ -270,8 +271,14 @@ Sections 5 and 6 design B so the choice can be made with its cost visible.
   G-b, G-d and G-f only matter if G-c is yes.
 - **G-d. Unwrap and conversion.** Do C (L2 extractor command) and D (convert
   G to x64 binary memo) as follow-ups, or not at all.
-- **G-e. Declared binary type in x64.** Should x64 add a schema-visible binary
-  memo type (VFP `W`-like), or keep binary as a per-value DTX payload kind?
+- **G-e. Declared binary type in x64. RULED 2026-12-04 (Derald, project chat,
+  "yes"): NO declared type.** Binary is a property of the x64 object memo
+  (DTX): an `M` field with the binary flag, as today. Nothing is added beside
+  it. The one missing piece is a STORED CONTENT TYPE on the DTX object
+  (`image/png` and so on; `memo_object.cpp` already classifies one but nothing
+  persists it). VFP `G` data converts into that (option D), not into a new
+  field letter. The owner's framing: the x64 object memo is the superior
+  design, so a VFP-style type is not wanted.
 - **G-f. Block-type mismatch.** Refuse the value, or return it with a warning.
 - **G-g. Lane number.** New AIF, or grandfathered under an existing lane
   (AIF-177 ODBC for the driver side, or a memo lane for the reader). The
