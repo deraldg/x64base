@@ -1,7 +1,10 @@
 # General (G) field reads and the legacy FPT memo reader -- scoping V1
 
 Status: **design and scoping only, review-needed. No source changed.**
-Rulings G-a to G-g: **open**, section 8.
+Rulings G-0 and G-a to G-g: **open**, section 8.
+Revised 2026-12-04 on the owner's correction: x64base has never had FPT
+support, in any version, and has never supported VFP indexes. FPT reading is
+framed below as a NEW capability to decide on, not a missing piece.
 Owner: `member.derald`. Author: `member.ai.claude` (Claude, project thread
 "Scope General field reads"). Date: 2026-12-04.
 Baseline: `development` at `231fc011d`.
@@ -22,11 +25,18 @@ create a G field, x64 has no storage for one, and a real read needs a VFP FPT
 reader. Derald agreed on 2026-12-04 to scope that as its own lane, design
 first. This document measures what exists and lists the decisions.
 
-**Headline finding.** The gap is wider than G. The engine has **no legacy
-memo payload reader at all**: not for VFP `G`, not for VFP `M`, not for `P`,
-not for dBASE `.dbt`. A VFP table opens, and its text memos print as raw
-pointer bytes (section 1.4). So "G reads" is really "an engine FPT reader",
-and G is the smallest part of it once that reader exists.
+**Two separate things, kept apart on purpose.**
+
+1. **A defect, independent of any feature decision.** x64base has never read
+   `.fpt` (or `.dbt`) memo files, by design. But a VFP table with memo fields
+   still OPENS, and its memo and General values print as four raw pointer
+   bytes with no error (section 1.4). The honest behaviour for a format the
+   product does not support is a clean refusal that names the field and the
+   format. That is ruling G-0 and is recommended whatever else is decided.
+2. **A possible new feature.** Reading VFP memo files at all (`M`, `G`, `P`)
+   would be new capability, not a repair. G is only the smallest part of it:
+   a G reader is an FPT reader plus nothing. Whether x64base wants that is a
+   product question (VFP data import or migration), not a defect.
 
 ---
 
@@ -49,8 +59,8 @@ and G is the smallest part of it once that reader exists.
 ### 1.2 Memo layer
 
 - `include/memo/memo_backend.hpp:15-22,50-54`: `BackendKind { None, DTX, FPT }`
-  with FPT documented as "future backend ... Fox/VFP compatibility". **The
-  seam was reserved and never filled.** `source-evidenced`
+  with FPT documented as "future backend ... Fox/VFP compatibility". An enum
+  value and a comment only; no FPT backend has ever existed. `source-evidenced`
 - `src/xbase/dbarea.cpp:261-273`: detects a co-located `.fpt` / `.dbt` and sets
   `MemoKind::FPT/DBT`. Every consumer of `memoKind()` (`cmd_pack`, `cmd_zap`,
   `cmd_turbo_pack`, `fields_mgr`, `cmd_wamreport`, `schema_area_state`) uses it
@@ -170,13 +180,16 @@ listed as G-e because it is the same storage decision seen from the schema.
 
 | | What | Cost | Gold or platinum |
 |---|---|---|---|
-| **A** | Keep D7's clean `0A000` refusal. Nothing else. | none | below gold: VFP tables stay half-readable |
+| **A** | Clean refusal only (G-0): CLI and ODBC refuse a VFP/dBASE memo, General or Picture value by name and format; D7's `0A000` for G stays. No FPT feature. | small | **gold** for a product that does not claim the format |
 | **B** | Engine FPT reader (read-only) filling `BackendKind::FPT`, port of `read_vfp_binary.py`. Serves VFP `M` as text (codepage via language driver), `G` and `P` as L1 raw bytes, to CLI and ODBC alike. | medium: one reader, pointer rule, codepage, bounds checks, fixtures | **gold** -- what the Microsoft drivers did |
 | **C** | B plus an explicit unwrap: an L2 extractor for OLE1 Paintbrush and Package objects, exposed as a command or function (for example `COPY GENERAL <field> TO <file>`), never as the default column value. | small on top of B | optional extra |
 | **D** | B plus x64 conversion: `COPY TO ... X64` maps G -> binary memo + persisted content type. Needs the DTX content-type field. | medium; touches DTX format | gold for migration |
 | **E** | Write support for VFP G (APPEND GENERAL). Needs an OLE server to build a valid container. | high, Windows-only | **platinum -- recommend not doing** |
 
-Recommended path: **B now, C and D as follow-ups, not E.**
+Recommended path: **A now, whatever else is decided.** B (and C, D after it)
+only if the owner wants VFP data to be readable or importable; that is a
+product choice, and x64's format is not tied to VFP compatibility. Never E.
+Sections 5 and 6 design B so the choice can be made with its cost visible.
 
 ---
 
@@ -232,6 +245,12 @@ Recommended path: **B now, C and D as follow-ups, not E.**
 
 ## 8. Rulings needed
 
+- **G-0. Refuse instead of printing pointer bytes.** For a table whose memo
+  sidecar is `.fpt` or `.dbt`, any read of an `M`, `G` or `P` value refuses,
+  naming the field and saying the memo format is not supported; the rest of
+  the row stays readable. *Recommended, now, independent of G-c.* (Whether
+  ODBC already refuses non-x64 `M` cleanly is to be checked, not assumed.)
+
 - **G-a. x64 storage.** No `G` in x64; binary memo + persisted content type is
   x64's equivalent; G stays a foreign read-only type. *Recommended.*
   Alternative: add a native x64 G.
@@ -239,9 +258,10 @@ Recommended path: **B now, C and D as follow-ups, not E.**
   drivers. *Recommended.* Alternative: L2 unwrapped where possible. Sub-ask:
   verify the VFP OLE DB provider's actual output on the host first (cheap,
   VFP 9 is installed).
-- **G-c. Scope of the reader.** Engine FPT reader covering VFP `M`, `G`, `P`
-  in one lane. *Recommended*, since the CLI cannot read VFP text memos today.
-  Include dBASE `.dbt`: yes or later.
+- **G-c. Build an FPT reader at all?** A new read-only feature covering VFP
+  `M`, `G`, `P` (option B). *Recommended only if VFP data import is a goal*;
+  otherwise G-0 alone is complete. If yes: dBASE `.dbt` now or later.
+  G-b, G-d and G-f only matter if G-c is yes.
 - **G-d. Unwrap and conversion.** Do C (L2 extractor command) and D (convert
   G to x64 binary memo) as follow-ups, or not at all.
 - **G-e. Declared binary type in x64.** Should x64 add a schema-visible binary
