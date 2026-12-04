@@ -168,6 +168,13 @@ function Test-Want($w, $r, $p) {
   if ($w['State'] -and $w['State'] -notin $states) { $why.Add("SQLSTATE $($w['State']) absent (saw: $((@($states | Sort-Object -Unique) -join ',')))") }
   if ($w['NoState'] -and $w['NoState'] -in $states) { $why.Add("SQLSTATE $($w['NoState']) present") }
   if ($null -ne $w['Rows'] -and $r.RowCount -ne $w['Rows']) { $why.Add("rows $($r.RowCount), wanted $($w['Rows'])") }
+  if ($w['Columns']) {
+    $actual = @($r.Columns)
+    $wanted = @($w['Columns'])
+    if ($actual.Count -ne $wanted.Count -or ($actual -join '|') -cne ($wanted -join '|')) {
+      $why.Add("columns [$($actual -join ', ')], wanted [$($wanted -join ', ')]")
+    }
+  }
   if ($w['First']) {
     $first = @(if ($r.Rows -and $r.Rows.Count) { $r.Rows[0] | ForEach-Object { "$_".Trim() } })
     for ($i = 0; $i -lt $w['First'].Count; $i++) {
@@ -186,7 +193,7 @@ function Test-Want($w, $r, $p) {
   return $why.ToArray()
 }
 function Format-Want($w) {
-  $parts = foreach ($k in 'Rc','State','NoState','Rows','First','Contains','Like','NoFetchError','SameEachRun','ReadBack') {
+  $parts = foreach ($k in 'Rc','State','NoState','Rows','Columns','First','Contains','Like','NoFetchError','SameEachRun','ReadBack') {
     if ($w.ContainsKey($k)) { $v = $w[$k]; if ($v -is [array]) { $v = ($v -join ' | ') }; "$k=$v" }
   }
   $parts -join '; '

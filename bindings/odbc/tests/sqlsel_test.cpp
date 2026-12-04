@@ -30,6 +30,11 @@ int main(){
     require(ra.rows.rows[1].cell_kind(1)==dottalk::TupleCellKind::Null && ra.rows.rows[2].cell_kind(1)==dottalk::TupleCellKind::Present,"NULL vs blank");
    }
    require(a.execute_select("SELECT a.ID FROM rows a JOIN rows b ON a.ID=b.ID").rows.ok,"native read-only JOIN");
+   auto qualified=a.execute_select("SELECT a.ID, b.ID FROM rows a JOIN rows b ON a.ID=b.ID WHERE a.ID=100 ORDER BY b.ID");
+   require(qualified.rows.ok && qualified.rows.columns[0].name=="a.ID" &&
+       qualified.rows.columns[1].name=="b.ID" && qualified.rows.rows.size()==1 &&
+       qualified.rows.rows[0].values[0]==qualified.rows.rows[0].values[1],
+       "ODBC labels changed internal qualified names or resolution");
    require(a.execute_select("SELECT SUM(ID) FROM rows").rows.ok,"native aggregate");
    require(!a.execute_select("SELECT FILE('rows.dbf') FROM rows").rows.ok,"host FILE function leaked into native core");
    auto missing=a.execute_select("SELECT ID FROM absent");require(!missing.rows.ok && missing.diagnostics[0].code==sqlsel::DiagnosticCode::UnknownTable,"missing diagnostic");

@@ -1,0 +1,12 @@
+id: proof.x64base.odbc.labels016
+label: ODBC labels preserve aliases and internal resolution
+state: runtime_observed
+source: D:/code/ccode/tools/odbc_inspect/reports/ODBC_INSPECTION_20261204-081156.md
+related:
+  - D:/code/ccode/bindings/odbc/tests/connection_test.cpp
+  - D:/code/ccode/bindings/odbc/tests/sqlsel_test.cpp
+  - D:/code/ccode/docs/maintenance/SESSION_CLOSEOUT_ODBC016_2026-12-04.md
+notes: >-
+  AIF-177 ODBC-016. Inspection 78 PASS, two known memo gaps, zero FAIL.
+  Driver Manager metadata, .NET labels, standalone qualified-name preservation;
+  SQLSEL 18/18 and full CTest 45/45. Explicit AS and expressions preserved.

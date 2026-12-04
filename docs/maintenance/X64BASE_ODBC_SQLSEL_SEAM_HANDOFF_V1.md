@@ -1072,6 +1072,24 @@ Harness: gate PASS, 74 PASS, 2 KNOWN-GAP (memo). New probes
 `select.not-comparison`, `select.not-is-null`, and `client.powerquery-filter`
 (the exact text Power Query sent).
 
+### 12.11 ODBC-016: client result labels (Codex, 2026-12-04)
+
+Following ODBC-015 (`49b9c7456`), ODBC metadata now reports `SKU` for
+`I.SKU`. SQLDescribeColW and SQLColAttributeW NAME/LABEL share a presentation
+helper which shortens only two simple identifiers separated by one dot.
+SQLSEL's qualified names, resolution and row values remain unchanged. Explicit
+AS identifiers and expression labels remain intact; duplicate bare labels are
+not renamed. This relies on the current SQLSEL grammar: AS labels are simple
+identifiers, not quoted names containing dots. Revisit this boundary if that
+grammar expands.
+
+Inspection 20261204-081156: 78 PASS, two known memo gaps, zero FAIL; binding
+CTest 3/3, exact SQLSEL specs 18/18, full CTest 45/45. Evidence and ownership:
+`docs/maintenance/SESSION_CLOSEOUT_ODBC016_2026-12-04.md`.
+No memo or parameter changes; no push. A separate SQLSEL limitation surfaced:
+`SELECT r.ID AS ITEM_ID FROM rows r WHERE r.ID=0` fails to resolve `r.ID` in
+the aggregate source before ODBC metadata. It remains outside this label fix.
+
 ## Good Neighbor / ownership
 
 WHAT_CHANGED: one new documentation file, this one. No source, registry, spec,

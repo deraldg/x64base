@@ -25,6 +25,7 @@
 #   NoState     a SQLSTATE that must NOT appear
 #   Rows        exact row count of the (first) execution
 #   First       expected first-row cell values, in order (trimmed text)
+#   Columns     exact ordered column descriptions returned by the probe
 #   Contains    a cell value that must appear somewhere in the kept rows (whole cell, case-insensitive)
 #   Like        a -like wildcard pattern some kept cell must match
 #   NoFetchError $true: every SQLFetch / SQLGetData succeeded
@@ -304,6 +305,14 @@
        Why='A table with no PRIMARY designation has no primary-key rows.' }
 
     # ---- ordinary client library -----------------------------------------
+    @{ Id='dotnet.join-labels'; Group='client'; Kind='dotnet'; Tables='customers'
+       Sql='SELECT a.NAME, b.NAME FROM customers a JOIN customers b ON a.CUST_ID=b.CUST_ID ORDER BY a.NAME'
+       Want=@{ Rc='OK'; Rows=4; Columns=@('NAME String','NAME String'); First=@('Alpha Robotics','Alpha Robotics') }
+       Why='ODBC labels omit source qualifiers; duplicate names remain duplicates while qualified resolution still works.' }
+    @{ Id='dotnet.explicit-labels'; Group='client'; Kind='dotnet'; Tables='customers'
+       Sql='SELECT a.NAME AS CUSTOMER, b.NAME AS PEER FROM customers a JOIN customers b ON a.CUST_ID=b.CUST_ID'
+       Want=@{ Rc='OK'; Rows=4; Columns=@('CUSTOMER String','PEER String') }
+       Why='Explicit AS labels survive in ordinary .NET clients.' }
     @{ Id='dotnet.read-values'; Group='client'; Kind='dotnet'; Tables='customers'
        Sql='SELECT NAME, STATE FROM customers ORDER BY NAME'
        Want=@{ Rc='OK'; Rows=4; First=@('Alpha Robotics','WA') }

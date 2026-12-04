@@ -864,6 +864,24 @@ ColumnFacts result_facts(const Handle& h, size_t index) {
 }
 std::wstring widen(const std::string& s) { return std::wstring(s.begin(),s.end()); }
 
+// SQLSEL retains alias.field for resolution. Only shorten that exact shape at
+// the ODBC metadata boundary: AS labels are simple identifiers in SQLSEL, and
+// expression labels (including decimal points and dotted references) stay intact.
+std::wstring result_label(const dottalk::TupleColumn& c) {
+    const auto dot=c.name.find('.');
+    auto identifier=[](const std::string& value) {
+        auto initial=[](char ch) { return (ch>='A' && ch<='Z') ||
+            (ch>='a' && ch<='z') || ch=='_'; };
+        if(value.empty() || !initial(value.front())) return false;
+        return std::all_of(value.begin(),value.end(),[&](char ch) {
+            return initial(ch) || (ch>='0' && ch<='9');
+        });
+    };
+    if(dot!=std::string::npos && identifier(c.name.substr(0,dot)) &&
+       identifier(c.name.substr(dot+1))) return widen(c.name.substr(dot+1));
+    return widen(c.name);
+}
+
 // Catalog arguments: NULL and empty mean "not given". Non-ASCII text cannot
 // name anything under this driver's simple-name rule, so it matches nothing.
 struct CatalogArg { bool given=false; bool ascii=true; std::string text; };
@@ -963,7 +981,7 @@ X64_ODBC_API SQLColAttributeW(SQLHSTMT id, SQLUSMALLINT column, SQLUSMALLINT fie
         const auto& c=h.result.columns[column-1];
         const auto f=result_facts(h,column-1);
         switch (field) {
-        case SQL_DESC_NAME: case SQL_COLUMN_NAME: case SQL_DESC_LABEL: return put_text(widen(c.name));
+        case SQL_DESC_NAME: case SQL_COLUMN_NAME: case SQL_DESC_LABEL: return put_text(result_label(c));
         case SQL_DESC_BASE_COLUMN_NAME: return put_text(widen(c.field.empty() ? c.name : c.field));
         case SQL_DESC_TABLE_NAME: case SQL_DESC_BASE_TABLE_NAME:
         case SQL_DESC_SCHEMA_NAME: case SQL_DESC_CATALOG_NAME: return put_text(L"");
@@ -1523,7 +1541,7 @@ X64_ODBC_API SQLDescribeColW(SQLHSTMT id, SQLUSMALLINT column, SQLWCHAR* name, S
         if(size) *size=f.size;
         if(scale) *scale=static_cast<SQLSMALLINT>(c.ftype=='Y' ? 4 : c.fdec);
         if(nullable) *nullable=c.nullable ? SQL_NULLABLE : SQL_NULLABLE_UNKNOWN;
-        return text(&h,std::wstring(c.name.begin(),c.name.end()),name,capacity,length);
+        return text(&h,result_label(c),name,capacity,length);
     });
 }
 X64_ODBC_API SQLBindCol(SQLHSTMT id, SQLUSMALLINT column, SQLSMALLINT type, SQLPOINTER data, SQLLEN capacity, SQLLEN* indicator) {

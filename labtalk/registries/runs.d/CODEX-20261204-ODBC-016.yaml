@@ -1,0 +1,15 @@
+run_id: CODEX-20261204-ODBC-016
+member: member.ai.codex
+product: Codex
+project: project.x64base.odbc
+owner: member.derald
+steward: member.ai.codex
+authored_by: member.ai.codex
+planned_by: member.derald
+role: readonly_odbc_completion
+started: 2026-12-04
+lanes: [AIF-177]
+status: complete
+closeouts: [docs/maintenance/SESSION_CLOSEOUT_ODBC016_2026-12-04.md]
+reports: [AIPR-20261204-016]
+notes: Client labels omit qualifiers; explicit AS and internal names preserved. Inspection 78 PASS and two memo gaps; SQLSEL 18/18; full CTest 45/45. No push.

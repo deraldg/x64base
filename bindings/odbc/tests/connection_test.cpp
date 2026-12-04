@@ -146,6 +146,36 @@ int wmain(int argc, wchar_t** argv) {
             require(alloc==SQL_DESC_ALLOC_AUTO,"Descriptor ownership is not automatic");
         }
         auto execute=[&](SQLHSTMT st,const wchar_t* query) {ok(SQLExecDirectW(st,const_cast<SQLWCHAR*>(query),SQL_NTS),SQL_HANDLE_STMT,st,"Execute SELECT failed");};
+        auto labels=[&](const wchar_t* query, std::initializer_list<const wchar_t*> expected,
+                        bool empty=false) {
+            std::wcout << L"Label case: " << query << L'\n';
+            execute(stmt,query);
+            SQLSMALLINT count{};
+            ok(SQLNumResultCols(stmt,&count),SQL_HANDLE_STMT,stmt,"Label column count");
+            require(count==expected.size(),"Label column count mismatch");
+            SQLUSMALLINT column=0;
+            for(const auto* wanted:expected) {
+                ++column;
+                SQLWCHAR name[128]{}; SQLSMALLINT length{};
+                ok(SQLDescribeColW(stmt,column,name,128,&length,nullptr,nullptr,nullptr,nullptr),
+                    SQL_HANDLE_STMT,stmt,"Describe result label");
+                require(std::wstring(name)==wanted && length==std::wcslen(wanted),"Describe label mismatch");
+                for(SQLUSMALLINT attribute:{SQLUSMALLINT(SQL_DESC_NAME),SQLUSMALLINT(SQL_COLUMN_NAME),SQLUSMALLINT(SQL_DESC_LABEL)}) {
+                    ok(SQLColAttributeW(stmt,column,attribute,name,sizeof(name),&length,nullptr),
+                        SQL_HANDLE_STMT,stmt,"Column label attribute");
+                    require(std::wstring(name)==wanted && length==std::wcslen(wanted)*sizeof(SQLWCHAR),
+                        "Column label attribute mismatch");
+                }
+            }
+            require(SQLFetch(stmt)==(empty ? SQL_NO_DATA : SQL_SUCCESS),"Label query fetch");
+            ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close label query");
+        };
+        labels(L"SELECT r.ID FROM rows r WHERE r.ID=100 ORDER BY r.ID",{L"ID"});
+        labels(L"SELECT a.ID, b.ID FROM rows a JOIN rows b ON a.ID=b.ID WHERE a.ID=100",{L"ID",L"ID"});
+        labels(L"SELECT a.ID AS LEFT_ID, b.ID AS RIGHT_ID FROM rows a JOIN rows b ON a.ID=b.ID",{L"LEFT_ID",L"RIGHT_ID"});
+        labels(L"SELECT ID AS ITEM_ID FROM rows WHERE ID=0",{L"ITEM_ID"},true);
+        labels(L"SELECT a.ID FROM rows a JOIN rows b ON a.ID=b.ID WHERE a.ID=0",{L"ID"},true);
+        labels(L"SELECT a.ID + 0.5, b.ID + 1 AS NEXT_ID FROM rows a JOIN rows b ON a.ID=b.ID",{L"a.ID + 0.5",L"NEXT_ID"});
         execute(stmt,L"SELECT ID, LABEL FROM rows ORDER BY ID");
         SQLSMALLINT cols=0;ok(SQLNumResultCols(stmt,&cols),SQL_HANDLE_STMT,stmt,"Column count");require(cols==2,"Wrong column count");
         SQLWCHAR cname[40]{};SQLSMALLINT ctype{},cn{},scale{},nullable{};SQLULEN width{};
