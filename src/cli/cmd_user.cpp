@@ -41,7 +41,7 @@
 //   USER UNGRANT <permission.key> FROM <member.key>
 //   USER DELETE <member.key>
 //   USER LOGIN <member.key> [secret] | LOGOUT
-//   USER PASSWD <member.key> [secret] | TOKEN <member.key>
+//   USER PASSWD <member.key> [secret] | TOKEN <member.key> [SHOW]
 //   USER AS [member.key] | ENFORCE <permission.key>
 //   USER SAVE            owner: write the identity catalog to its DBF home (data/metadata/identity)
 //   USER LOAD [dir]      read the identity catalog back from DBF (report only)
@@ -94,6 +94,7 @@
 
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <random>
 #include <system_error>
 #include <iostream>
@@ -130,7 +131,7 @@ void user_usage() {
               << "  USER DELETE <member.key>   remove a member (+ its roles/overrides/grants)\n"
               << "  USER LOGIN <member.key> [secret] | LOGOUT | PASSWD <member.key> [secret]\n"
               << "                      omit the secret at a console: it is asked with echo off\n"
-              << "  USER TOKEN <member.key>   owner mints/rotates an AI/service login token\n"
+              << "  USER TOKEN <member.key> [SHOW]   owner rotates a token into its token file (SHOW prints it)\n"
               << "  USER AS [member.key]   owner sudo to a member (empty = back to principal)\n"
               << "  USER ENFORCE <permission.key>   enforcement decision for the acting member\n"
               << "  USER SAVE           owner: write the identity catalog to its DBF home\n"
@@ -545,14 +546,87 @@ void user_passwd(std::istringstream& iss) {
     std::cout << "USER PASSWD: " << set_password(member, secret).message << "\n";
 }
 
+// Where agent and service tokens live: the same rule as tools/bbs/bbs_match.py state_root(),
+// so every reader of <state>/tokens/<member>.token finds what this writes.
+std::filesystem::path bbs_token_dir() {
+    namespace fs = std::filesystem;
+    if (const char* s = std::getenv("X64BASE_BBS_STATE"); s && *s) return fs::path(s) / "tokens";
+    if (const char* l = std::getenv("LOCALAPPDATA"); l && *l)
+        return fs::path(l) / "x64base" / "bbs" / "tokens";
+    const char* h = std::getenv("HOME");
+    return fs::path(h ? h : ".") / ".local" / "share" / "x64base" / "bbs" / "tokens";
+}
+
+// USER TOKEN <member> [SHOW]
+//
+// A TOKEN IS WRITTEN, NOT PRINTED (2026-12-04). A printed token lands in scrollback and in
+// any transcript pasted afterwards, and on 2026-12-04 two freshly rotated service tokens
+// went into a project chat exactly that way, the same day they were rotated because of a
+// paste. So the default writes <state>/tokens/<member>.token and prints only the path.
+// SHOW keeps the old print for the rare hand-carry to another machine.
+//
+// The file is opened BEFORE the token is issued: issuing rotates the member's only
+// credential, so a write that fails afterwards would leave a member nobody can log in as.
 void user_token(std::istringstream& iss) {
-    std::string member;
-    iss >> member;
-    if (member.empty()) { std::cout << "USER TOKEN <member.key>\n"; return; }
+    namespace fs = std::filesystem;
+    std::string member, mode;
+    iss >> member >> mode;
+    if (member.empty()) { std::cout << "USER TOKEN <member.key> [SHOW]\n"; return; }
+    const bool show = (upcase(mode) == "SHOW");
+    if (!mode.empty() && !show) { std::cout << "USER TOKEN <member.key> [SHOW]\n"; return; }
+
+    if (show) {
+        std::string tok;
+        AdminResult res = issue_token(member, tok);
+        std::cout << "USER TOKEN: " << res.message << "\n";
+        if (res.ok) std::cout << "  token: " << tok << "   (login: USER LOGIN " << member << " " << tok << ")\n";
+        return;
+    }
+
+    // Refuse a non-owner before touching the token directory at all.
+    if (auto gate = require_owner_principal(); !gate.ok) {
+        std::cout << "USER TOKEN: " << gate.message << "\n";
+        return;
+    }
+
+    std::error_code ec;
+    const fs::path dir = bbs_token_dir();
+    fs::create_directories(dir, ec);
+    const fs::path dest = dir / (member + ".token");
+    const fs::path tmp  = dir / (member + ".token.tmp");
+    std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+    if (!out) {
+        std::cout << "USER TOKEN: refused: cannot write " << tmp.string()
+                  << " (nothing rotated; the old token still works)\n";
+        return;
+    }
+#ifndef _WIN32
+    fs::permissions(tmp, fs::perms::owner_read | fs::perms::owner_write,
+                    fs::perm_options::replace, ec);
+#endif
+
     std::string tok;
     AdminResult res = issue_token(member, tok);
-    std::cout << "USER TOKEN: " << res.message << "\n";
-    if (res.ok) std::cout << "  token: " << tok << "   (login: USER LOGIN " << member << " " << tok << ")\n";
+    if (!res.ok) {
+        out.close();
+        fs::remove(tmp, ec);
+        std::cout << "USER TOKEN: " << res.message << "\n";
+        return;
+    }
+    out << tok;
+    out.close();
+    const bool wrote = static_cast<bool>(out);
+    if (wrote) fs::rename(tmp, dest, ec);
+    if (!wrote || ec) {
+        fs::remove(tmp, ec);
+        std::cout << "USER TOKEN: " << res.message << "\n"
+                  << "  FAILED to save it to " << dest.string() << ". The member's old token no\n"
+                     "  longer works; run USER TOKEN " << member << " again.\n";
+        return;
+    }
+    std::cout << "USER TOKEN: " << res.message << "\n"
+              << "  saved to " << dest.string() << " (" << tok.size()
+              << " chars, no newline; not printed -- USER TOKEN <member> SHOW prints it)\n";
 }
 
 void user_as(std::istringstream& iss) {
