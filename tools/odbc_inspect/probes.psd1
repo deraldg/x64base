@@ -76,6 +76,18 @@
     @{ Id='stmtattr.scrollable-refused'; Group='guard'; Kind='stmtattr'; Attr=-1; Value=1
        Want=@{ Rc='SQL_ERROR'; State='HYC00' }
        Why='A scrollable cursor is refused, not accepted and ignored.' }
+    @{ Id='select.not-comparison'; Group='select'; Kind='exec'; Tables='customers'
+       Sql='SELECT CUST_ID FROM customers WHERE NOT STATE = ''WA'' ORDER BY CUST_ID'
+       Want=@{ Rc='OK'; Rows=2; First=@('2') }
+       Why='NOT binds below a comparison: NOT STATE = WA is NOT (STATE = WA). It used to compare (NOT STATE) with WA and match no row, silently.' }
+    @{ Id='select.not-is-null'; Group='select'; Kind='exec'; Tables='customers'
+       Sql='SELECT CUST_ID FROM customers WHERE NOT STATE IS NULL'
+       Want=@{ Rc='OK'; Rows=4 }
+       Why='NOT STATE IS NULL is NOT (STATE IS NULL).' }
+    @{ Id='client.powerquery-filter'; Group='client'; Kind='params'; Params='wchar:WA'; Tables='customers'
+       Sql="select CUST_ID,`n    NAME,`n    STATE,`n    CREDIT`nfrom customers`nwhere STATE = ? and not STATE is null"
+       Want=@{ Rc='OK'; Rows=2; First=@('1') }
+       Why='The exact SQL Excel Power Query sent for a navigator filter (driver trace, 2026-12-03): line breaks, a bound WCHAR and AND NOT ... IS NULL.' }
     @{ Id='functions.truthful'; Group='connect'; Kind='functions'
        Want=@{ Rc='OK' }
        Why='Lists what the Driver Manager reports as supported; recorded for comparison, compared by the catalog probes below.' }

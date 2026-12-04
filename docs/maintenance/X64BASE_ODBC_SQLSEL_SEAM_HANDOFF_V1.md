@@ -1040,6 +1040,38 @@ probe kinds `infosweep`, `typeinfo`, `stmtattr`; new probes for the info sweep,
 an unknown id, type info (all, ODBC 2 date, none), query timeout, max rows and
 a refused scrollable cursor.
 
+### 12.10 ODBC-014: Excel end to end, and NOT precedence in the engine (Claude) [V Excel 16.0 64-bit via COM on Grimwood, and harness run ODBC_INSPECTION_20261203-214806, 2026-12-03 ~21:50 PT]
+
+Driven from `tools/odbc_inspect/Test-ExcelPowerQuery.ps1` (hidden Excel, COM,
+Power Query, the driver registered under `C:\ProgramData\x64base\odbc`):
+
+- `Odbc.Query` with a SELECT (Excel's From ODBC, Advanced): 4 rows, correct.
+- `Odbc.DataSource` navigator, table `customers`: 4 rows, correct.
+- Navigator plus a filter `[STATE] = "WA"`: **0 rows and no error** before the
+  fix, 2 rows after. The driver trace (new: `X64BASE_ODBC_TRACE` now also logs
+  the SQL text after markers are bound, and the row count) showed what Power
+  Query sends: a multi-line `select CUST_ID, NAME, STATE, CREDIT from customers
+  where STATE = ? and not STATE is null`, with the value bound as WCHAR.
+- **Root cause was the engine, not the driver.** `src/cli/expr/parser.cpp` bound
+  unary NOT tighter than everything (binding power 90), so `NOT STATE IS NULL`
+  was `(NOT STATE) IS NULL` and `NOT STATE = 'WA'` was `(NOT STATE) = 'WA'`:
+  silent wrong answers in SQLSEL and in xBase FOR clauses alike. NOT now parses
+  its operand at 30, between the comparisons (40) and AND (20), which is the
+  SQL rule and the FoxPro rule. Engine check: `REGRESSION CURATED SUITE` 39
+  passed, 0 failed, on the rebuilt `dottalkpp` (MSVC Release).
+- Not changed: `src/cli/expr/rhs_eval.cpp` has its own scalar evaluator whose
+  `parse_unary` also binds NOT tightly. It serves value expressions, not WHERE;
+  [REC] align it in the evaluator's own lane.
+- Still loud, not silent (SQLsel 42000), so Power Query surfaces them: quoted
+  identifiers (`"customers"`), derived tables (`FROM (SELECT ...) _`), and
+  `SELECT _.X AS X ... FROM t AS _` ("column '_.X' was not found in the
+  aggregate source"). The driver advertises no quote character and no derived
+  tables, and Power Query did not generate any of the three here.
+
+Harness: gate PASS, 74 PASS, 2 KNOWN-GAP (memo). New probes
+`select.not-comparison`, `select.not-is-null`, and `client.powerquery-filter`
+(the exact text Power Query sent).
+
 ## Good Neighbor / ownership
 
 WHAT_CHANGED: one new documentation file, this one. No source, registry, spec,
@@ -1101,3 +1133,10 @@ SQLGetTypeInfoW and SQLSetStmtAttrW (`bindings/odbc`), extended the harness
 (`infosweep`, `typeinfo`, `stmtattr` probe kinds) and added 12.9, after the
 Excel / Power Query HYC00 Derald hit. UNDO: revert those files to the ODBC-012
 commit and remove 12.9 and this paragraph.
+
+UPDATE 2026-12-03 (ODBC-014): member.ai.claude fixed unary NOT precedence in
+`src/cli/expr/parser.cpp` (engine; owner member.derald, asked through the
+project thread "can you do this" for the Excel test), added SQL text to the
+driver trace, added three probes and `tools/odbc_inspect/Test-ExcelPowerQuery.ps1`,
+and added 12.10. UNDO: revert those files to the ODBC-013 commit and remove
+12.10 and this paragraph.

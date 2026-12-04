@@ -48,6 +48,19 @@ struct DriverTrace {
             std::fclose(out);
         }
     }
+    // ODBC-013: the SQL a client actually sends (after markers are bound) and
+    // what came back. A client such as Power Query writes its own SQL; this is
+    // the only place that text can be seen.
+    static void note(const char* label, const std::string& text) noexcept {
+        wchar_t path[32768]{};
+        const auto n = GetEnvironmentVariableW(L"X64BASE_ODBC_TRACE", path, 32768);
+        if (!n || n >= 32768) return;
+        FILE* out{};
+        if (_wfopen_s(&out,path,L"a") == 0 && out) {
+            std::fprintf(out,"  %s %s\n",label,text.c_str());
+            std::fclose(out);
+        }
+    }
     DriverTrace(const char* f, SQLSMALLINT t, SQLHANDLE h) : function(f),type(t),id(h) { write("enter"); }
     ~DriverTrace() { write("leave"); }
 };
@@ -1403,6 +1416,7 @@ X64_ODBC_API SQLNumParams(SQLHSTMT id, SQLSMALLINT* count) {
     });
 }
 X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
+    DriverTrace trace("SQLExecDirectW",SQL_HANDLE_STMT,id);
     return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
         h.prepared_sql.clear();
         auto* dbc=find(h.parent,SQL_HANDLE_DBC);
@@ -1417,7 +1431,9 @@ X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
             sql+=static_cast<char>(input[i]);
         }
         if(!bind_markers(h,sql)) return SQL_ERROR;
+        DriverTrace::note("sql",sql);
         auto result=dbc->session->execute_select(sql);
+        DriverTrace::note("result",result.rows.ok ? std::to_string(result.rows.rows.size())+" rows" : std::string("error"));
         if(!result.rows.ok) {
             for(const auto& d:result.diagnostics) if(d.is_error())
                 h.diagnostics.push_back({d.sqlstate(),std::wstring(d.text.begin(),d.text.end())});

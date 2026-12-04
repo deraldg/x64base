@@ -83,7 +83,12 @@ std::unique_ptr<Expr> Parser::nud(Token t) {
       expect(TokKind::RParen, "Missing ')' after function arguments");
       return std::make_unique<FunctionCall>(t.lexeme, std::move(args));
     }
-    case TokKind::KW_NOT:   return std::make_unique<Not>(expression(90));
+    // NOT sits between the comparisons and AND, in SQL and in xBase alike:
+    // NOT a = b is NOT (a = b), and NOT a IS NULL is NOT (a IS NULL). It used
+    // to bind tighter than everything (90), so NOT STATE = 'WA' compared
+    // (NOT STATE) with 'WA' and silently matched no row. Found 2026-12-03 when
+    // Excel Power Query folded a filter into "... AND NOT STATE IS NULL".
+    case TokKind::KW_NOT:   return std::make_unique<Not>(expression(30));
     case TokKind::LParen: {
       auto e = expression(0);
       expect(TokKind::RParen, "Missing ')'");
