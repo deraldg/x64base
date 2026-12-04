@@ -27,3 +27,7 @@ EXPORTS
     SQLCloseCursor
     SQLRowCount
     SQLMoreResults
+    SQLColAttributeW
+    SQLTablesW
+    SQLColumnsW
+    SQLPrimaryKeysW

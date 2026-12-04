@@ -24,6 +24,7 @@
 #include <limits>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -174,6 +175,7 @@ bool supported(SQLUSMALLINT id) {
     case SQL_API_SQLFETCH: case SQL_API_SQLGETDATA: case SQL_API_SQLBINDCOL:
     case SQL_API_SQLCLOSECURSOR: case SQL_API_SQLROWCOUNT: case SQL_API_SQLMORERESULTS:
     case SQL_API_SQLGETSTMTATTR: case SQL_API_SQLGETDESCFIELD:
+    case SQL_API_SQLCOLATTRIBUTE: case SQL_API_SQLTABLES: case SQL_API_SQLCOLUMNS: case SQL_API_SQLPRIMARYKEYS:
         return true;
     default: return false;
     }
@@ -444,6 +446,9 @@ X64_ODBC_API SQLGetInfoW(SQLHDBC id, SQLUSMALLINT info, SQLPOINTER value, SQLSMA
         case SQL_DRIVER_VER: answer = L"00.01.0000"; break;
         case SQL_DRIVER_NAME: answer = L"x64base_odbc.dll"; break;
         case SQL_DBMS_NAME: answer = L"x64base experimental read-only SQL"; break;
+        case SQL_DBMS_VER: answer = L"00.01.0000"; break;
+        case SQL_SEARCH_PATTERN_ESCAPE: answer = L"\\"; break;   // catalog patterns honour a backslash escape
+        case SQL_CATALOG_NAME: answer = L"N"; break;
         case SQL_DATA_SOURCE_READ_ONLY: answer = L"Y"; break;
         case SQL_GETDATA_EXTENSIONS:
             if (!value) return fail(&h,"HY009",L"Null info output");
@@ -476,8 +481,14 @@ X64_ODBC_API SQLGetFunctions(SQLHDBC id, SQLUSMALLINT function, SQLUSMALLINT* re
 }
 
 namespace {
+// Catalog result sets carry ODBC SMALLINT columns (DATA_TYPE, KEY_SEQ, ...).
+// No DBF type uses a lower-case code, and SELECT refuses every type outside
+// CNFDLIYB, so this marker can only come from a catalog function (ODBC-011).
+constexpr char CATALOG_SMALLINT = 's';
 SQLSMALLINT sql_type(const dottalk::TupleColumn& c) {
     switch(c.ftype) {
+    case CATALOG_SMALLINT: return SQL_SMALLINT;
+    case 'M': return SQL_LONGVARCHAR; // D7: memo maps to text; SQLColumns describes it, SELECT does not read it yet
     case 'N': return !c.fdec && c.flen<=18 ? SQL_BIGINT : SQL_DECIMAL;
     case 'F': case 'B': return SQL_DOUBLE;
     case 'I': return SQL_INTEGER;
@@ -506,7 +517,7 @@ SQLRETURN copy_cell(Handle& h, SQLUSMALLINT column, SQLSMALLINT type,
         const auto st=sql_type(h.result.columns[column-1]);
         type=st==SQL_BIGINT ? SQL_C_SBIGINT : st==SQL_INTEGER ? SQL_C_SLONG :
             st==SQL_DOUBLE ? SQL_C_DOUBLE : st==SQL_TYPE_DATE ? SQL_C_TYPE_DATE :
-            st==SQL_BIT ? SQL_C_BIT : SQL_C_CHAR; // decimal text preserves all digits
+            st==SQL_BIT ? SQL_C_BIT : st==SQL_SMALLINT ? SQL_C_SSHORT : SQL_C_CHAR; // decimal text preserves all digits
     }
     if(type==SQL_C_TYPE_DATE) {
         if(source!='D' || value.size()!=8 || value.find_first_not_of("0123456789")!=std::string::npos)
@@ -555,13 +566,23 @@ SQLRETURN copy_cell(Handle& h, SQLUSMALLINT column, SQLSMALLINT type,
     const auto first=value.find_first_not_of(' '), last=value.find_last_not_of(' ');
     if(first==std::string::npos) return fail(&h,"22018",L"Blank numeric value is not NULL");
     const std::string number=value.substr(first,last-first+1);
-    if(type==SQL_C_SBIGINT || type==SQL_C_SLONG) {
+    if(type==SQL_C_SBIGINT || type==SQL_C_SLONG || type==SQL_C_LONG || type==SQL_C_ULONG ||
+       type==SQL_C_SSHORT || type==SQL_C_SHORT || type==SQL_C_USHORT) {
         long long n{}; auto parsed=std::from_chars(number.data(),number.data()+number.size(),n);
         if(parsed.ec==std::errc::result_out_of_range) return fail(&h,"22003",L"Numeric value out of range");
         if(parsed.ec!=std::errc{} || parsed.ptr!=number.data()+number.size()) return fail(&h,"22018",L"Invalid integral value");
-        if(type==SQL_C_SLONG) {
+        if(type==SQL_C_SLONG || type==SQL_C_LONG) {
             if(n<INT32_MIN || n>INT32_MAX) return fail(&h,"22003",L"32-bit numeric overflow");
             *static_cast<SQLINTEGER*>(output)=static_cast<SQLINTEGER>(n); if(indicator) *indicator=sizeof(SQLINTEGER);
+        } else if(type==SQL_C_ULONG) {
+            if(n<0 || n>UINT32_MAX) return fail(&h,"22003",L"Unsigned 32-bit numeric overflow");
+            *static_cast<SQLUINTEGER*>(output)=static_cast<SQLUINTEGER>(n); if(indicator) *indicator=sizeof(SQLUINTEGER);
+        } else if(type==SQL_C_USHORT) {
+            if(n<0 || n>UINT16_MAX) return fail(&h,"22003",L"Unsigned 16-bit numeric overflow");
+            *static_cast<SQLUSMALLINT*>(output)=static_cast<SQLUSMALLINT>(n); if(indicator) *indicator=sizeof(SQLUSMALLINT);
+        } else if(type==SQL_C_SSHORT || type==SQL_C_SHORT) {
+            if(n<INT16_MIN || n>INT16_MAX) return fail(&h,"22003",L"16-bit numeric overflow");
+            *static_cast<SQLSMALLINT*>(output)=static_cast<SQLSMALLINT>(n); if(indicator) *indicator=sizeof(SQLSMALLINT);
         } else { *static_cast<SQLBIGINT*>(output)=n; if(indicator) *indicator=sizeof(SQLBIGINT); }
     } else if(type==SQL_C_DOUBLE) {
         double n{}; auto parsed=std::from_chars(number.data(),number.data()+number.size(),n);
@@ -573,6 +594,303 @@ SQLRETURN copy_cell(Handle& h, SQLUSMALLINT column, SQLSMALLINT type,
     return SQL_SUCCESS;
 }
 }
+// ---- Column attributes and catalog functions (ODBC-011) --------------------
+namespace {
+struct ColumnFacts {
+    SQLSMALLINT concise;      // SQL_DESC_CONCISE_TYPE
+    SQLSMALLINT verbose;      // SQL_DESC_TYPE
+    SQLSMALLINT datetime_sub; // SQL_DESC_DATETIME_INTERVAL_CODE
+    SQLULEN size;             // column size, as SQLDescribeCol reports it
+    SQLSMALLINT scale;
+    SQLLEN octet;             // bytes transferred for SQL_C_DEFAULT
+    SQLLEN display;
+    SQLSMALLINT precision;    // SQL_DESC_PRECISION
+    SQLSMALLINT radix;        // 0 where not numeric
+    bool is_unsigned;
+    bool character;
+    const wchar_t* type_name;
+};
+// One description of a column, shared by SQLDescribeColW, SQLColAttributeW and
+// SQLColumnsW so the three can never disagree.
+ColumnFacts facts(const dottalk::TupleColumn& c, SQLULEN longest_text = 0) {
+    ColumnFacts f{};
+    f.concise = sql_type(c);
+    f.verbose = f.concise==SQL_TYPE_DATE ? SQL_DATETIME : f.concise;
+    f.datetime_sub = f.concise==SQL_TYPE_DATE ? SQL_CODE_DATE : 0;
+    f.size = c.ftype=='Y' ? 19 : c.ftype=='D' ? 10 : c.ftype=='L' ? 1 :
+        c.ftype=='I' ? 10 : (c.ftype=='F' || c.ftype=='B') ? 15 : c.ftype==CATALOG_SMALLINT ? 5 :
+        c.ftype=='M' ? 2147483647 : std::max<SQLULEN>(1,SQLULEN(std::max(0,c.flen)));
+    if (c.ftype=='C' && !c.flen) f.size = std::max<SQLULEN>(1,longest_text);
+    f.scale = static_cast<SQLSMALLINT>(c.ftype=='Y' ? 4 : f.concise==SQL_DECIMAL ? c.fdec : 0);
+    switch (f.concise) {
+    case SQL_BIGINT:   f.octet=8; f.display=20; f.precision=SQLSMALLINT(f.size); f.radix=10; f.type_name=L"BIGINT"; break;
+    case SQL_INTEGER:  f.octet=4; f.display=11; f.precision=10; f.radix=10; f.type_name=L"INTEGER"; break;
+    case SQL_SMALLINT: f.octet=2; f.display=6;  f.precision=5;  f.radix=10; f.type_name=L"SMALLINT"; break;
+    case SQL_DOUBLE:   f.octet=8; f.display=24; f.precision=15; f.radix=10; f.type_name=L"DOUBLE"; break;
+    case SQL_DECIMAL:  f.octet=SQLLEN(f.size)+2; f.display=SQLLEN(f.size)+2; f.precision=SQLSMALLINT(f.size); f.radix=10;
+                       f.type_name=c.ftype=='Y' ? L"CURRENCY" : L"DECIMAL"; break;
+    case SQL_TYPE_DATE: f.octet=sizeof(SQL_DATE_STRUCT); f.display=10; f.is_unsigned=true; f.type_name=L"DATE"; break;
+    case SQL_BIT:      f.octet=1; f.display=1; f.is_unsigned=true; f.type_name=L"LOGICAL"; break;
+    case SQL_LONGVARCHAR: f.octet=SQLLEN(f.size); f.display=SQLLEN(f.size); f.is_unsigned=true; f.character=true; f.type_name=L"MEMO"; break;
+    default:           f.octet=SQLLEN(f.size); f.display=SQLLEN(f.size); f.is_unsigned=true; f.character=true; f.type_name=L"CHAR"; break;
+    }
+    return f;
+}
+ColumnFacts result_facts(const Handle& h, size_t index) {
+    const auto& c=h.result.columns[index];
+    SQLULEN longest=0;
+    if (c.ftype=='C' && !c.flen)
+        for (const auto& row:h.result.rows) if (index<row.values.size()) longest=std::max(longest,SQLULEN(row.values[index].size()));
+    return facts(c,longest);
+}
+std::wstring widen(const std::string& s) { return std::wstring(s.begin(),s.end()); }
+
+// Catalog arguments: NULL and empty mean "not given". Non-ASCII text cannot
+// name anything under this driver's simple-name rule, so it matches nothing.
+struct CatalogArg { bool given=false; bool ascii=true; std::string text; };
+bool catalog_arg(Handle& h, const SQLWCHAR* value, SQLSMALLINT length, CatalogArg& out) {
+    out={};
+    if (!value) return true;
+    if (length<0 && length!=SQL_NTS) { fail(&h,"HY090",L"Invalid catalog argument length"); return false; }
+    const size_t n=length==SQL_NTS ? std::wcslen(reinterpret_cast<const wchar_t*>(value)) : size_t(length);
+    for (size_t i=0;i<n;++i) {
+        if (value[i]>127 || value[i]==0) out.ascii=false;
+        else out.text+=static_cast<char>(value[i]);
+    }
+    out.given=n>0;
+    return true;
+}
+char fold(char c) { return c>='a' && c<='z' ? char(c-('a'-'A')) : c; }
+// ODBC search pattern: % any run, _ any one character, \ escapes the next.
+// Case-insensitive, matching how SELECT resolves table and column names.
+bool like(const std::string& pattern, const std::string& value, size_t p=0, size_t v=0) {
+    while (p<pattern.size()) {
+        const char c=pattern[p];
+        if (c=='%') {
+            while (p<pattern.size() && pattern[p]=='%') ++p;
+            if (p==pattern.size()) return true;
+            for (size_t k=v;k<=value.size();++k) if (like(pattern,value,p,k)) return true;
+            return false;
+        }
+        if (v==value.size()) return false;
+        if (c=='\\' && p+1<pattern.size()) { if (fold(pattern[p+1])!=fold(value[v])) return false; p+=2; ++v; continue; }
+        if (c!='_' && fold(c)!=fold(value[v])) return false;
+        ++p; ++v;
+    }
+    return v==value.size();
+}
+bool matches_pattern(const CatalogArg& a, const std::string& value) {
+    return !a.given || (a.ascii && like(a.text,value));
+}
+// This driver has no catalogs or schemas: an argument naming one matches only
+// when it is absent or a pattern that matches everything.
+bool no_catalog_filter(const CatalogArg& a) {
+    return !a.given || (a.ascii && a.text.find_first_not_of('%')==std::string::npos);
+}
+bool same_name(const std::string& a, const std::string& b) {
+    return a.size()==b.size() && std::equal(a.begin(),a.end(),b.begin(),[](char x,char y){return fold(x)==fold(y);});
+}
+dottalk::TupleColumn catalog_column(const char* name, char type, int length, bool nullable) {
+    dottalk::TupleColumn c;
+    c.name=name; c.area_slot=-1; c.field=name; c.ftype=type; c.flen=length; c.fdec=0; c.nullable=nullable;
+    return c;
+}
+using CatalogCell = std::optional<std::string>;
+void catalog_row(sqlsel::QueryResult& r, std::vector<CatalogCell> cells) {
+    dottalk::TupleRow row;
+    for (auto& cell:cells) {
+        row.values.push_back(cell ? std::move(*cell) : std::string());
+        row.cell_kinds.push_back(cell ? dottalk::TupleCellKind::Present : dottalk::TupleCellKind::Null);
+    }
+    r.rows.push_back(std::move(row));
+}
+SQLRETURN open_catalog(Handle& h, sqlsel::QueryResult&& r) {
+    r.ok=true;
+    h.result=std::move(r); h.next_row=0; h.current_row=size_t(-1); h.offsets.clear();
+    return h.diagnostics.empty() ? SQL_SUCCESS : SQL_SUCCESS_WITH_INFO;
+}
+x64odbc::Session* catalog_session(Handle& h) {
+    auto* dbc=find(h.parent,SQL_HANDLE_DBC);
+    if (!dbc || !dbc->session) { fail(&h,"08003",L"Connection is not open"); return nullptr; }
+    if (h.result.ok) { fail(&h,"24000",L"Close the active cursor before a catalog call"); return nullptr; }
+    h.prepared_sql.clear();
+    return dbc->session.get();
+}
+std::vector<std::string> sorted_tables(x64odbc::Session& s) {
+    auto names=s.list_tables();
+    std::sort(names.begin(),names.end(),[](const std::string& a,const std::string& b){
+        return std::lexicographical_compare(a.begin(),a.end(),b.begin(),b.end(),[](char x,char y){return fold(x)<fold(y);});
+    });
+    return names;
+}
+std::string number(long long v) { return std::to_string(v); }
+}
+X64_ODBC_API SQLColAttributeW(SQLHSTMT id, SQLUSMALLINT column, SQLUSMALLINT field, SQLPOINTER text_out,
+                              SQLSMALLINT capacity, SQLSMALLINT* length, SQLLEN* numeric) {
+    DriverTrace trace("SQLColAttributeW",SQL_HANDLE_STMT,id);
+    return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
+        const auto put=[&](SQLLEN v)->SQLRETURN { if (numeric) *numeric=v; return SQL_SUCCESS; };
+        const auto put_text=[&](const std::wstring& v)->SQLRETURN {
+            if (capacity<0) return fail(&h,"HY090",L"Invalid attribute buffer length");
+            SQLSMALLINT chars{};
+            const auto rc=text(&h,v,static_cast<SQLWCHAR*>(text_out),SQLSMALLINT(capacity/SQLSMALLINT(sizeof(SQLWCHAR))),&chars);
+            if (length) *length=SQLSMALLINT(chars*sizeof(SQLWCHAR));
+            return rc;
+        };
+        if (field==SQL_DESC_COUNT || field==SQL_COLUMN_COUNT) return put(SQLLEN(h.result.columns.size()));
+        if (!h.result.ok && h.result.columns.empty()) return fail(&h,"HY010",L"No result set is described");
+        if (!column) return fail(&h,"07009",L"Bookmarks are unsupported");
+        if (column>h.result.columns.size()) return fail(&h,"07009",L"Invalid column number");
+        const auto& c=h.result.columns[column-1];
+        const auto f=result_facts(h,column-1);
+        switch (field) {
+        case SQL_DESC_NAME: case SQL_COLUMN_NAME: case SQL_DESC_LABEL: return put_text(widen(c.name));
+        case SQL_DESC_BASE_COLUMN_NAME: return put_text(widen(c.field.empty() ? c.name : c.field));
+        case SQL_DESC_TABLE_NAME: case SQL_DESC_BASE_TABLE_NAME:
+        case SQL_DESC_SCHEMA_NAME: case SQL_DESC_CATALOG_NAME: return put_text(L"");
+        case SQL_DESC_TYPE_NAME: case SQL_DESC_LOCAL_TYPE_NAME: return put_text(f.type_name);
+        case SQL_DESC_LITERAL_PREFIX: case SQL_DESC_LITERAL_SUFFIX: return put_text(f.character ? L"'" : L"");
+        case SQL_DESC_CONCISE_TYPE: return put(f.concise);
+        case SQL_DESC_TYPE: return put(f.verbose);
+        case SQL_DESC_DATETIME_INTERVAL_CODE: return put(f.datetime_sub);
+        case SQL_DESC_LENGTH: return put(SQLLEN(f.size));
+        case SQL_COLUMN_LENGTH: case SQL_DESC_OCTET_LENGTH: return put(f.octet);
+        case SQL_COLUMN_PRECISION: return put(SQLLEN(f.size));
+        case SQL_DESC_PRECISION: return put(f.precision);
+        case SQL_COLUMN_SCALE: case SQL_DESC_SCALE: return put(f.scale);
+        case SQL_DESC_DISPLAY_SIZE: return put(f.display);
+        case SQL_DESC_NUM_PREC_RADIX: return put(f.radix);
+        case SQL_COLUMN_NULLABLE: case SQL_DESC_NULLABLE: return put(c.nullable ? SQL_NULLABLE : SQL_NULLABLE_UNKNOWN);
+        case SQL_DESC_UNNAMED: return put(c.name.empty() ? SQL_UNNAMED : SQL_NAMED);
+        case SQL_DESC_UNSIGNED: return put(f.is_unsigned ? SQL_TRUE : SQL_FALSE);
+        case SQL_DESC_FIXED_PREC_SCALE: return put(c.ftype=='Y' ? SQL_TRUE : SQL_FALSE);
+        case SQL_DESC_CASE_SENSITIVE: return put(f.character ? SQL_TRUE : SQL_FALSE);
+        case SQL_DESC_AUTO_UNIQUE_VALUE: return put(SQL_FALSE);
+        case SQL_DESC_UPDATABLE: return put(SQL_ATTR_READONLY);
+        case SQL_DESC_SEARCHABLE: return put(f.concise==SQL_LONGVARCHAR ? SQL_PRED_NONE : f.character ? SQL_PRED_SEARCHABLE : SQL_PRED_BASIC);
+        default: return fail(&h,"HY091",L"Column attribute is not implemented");
+        }
+    });
+}
+X64_ODBC_API SQLTablesW(SQLHSTMT id, SQLWCHAR* catalog, SQLSMALLINT catalog_len, SQLWCHAR* schema, SQLSMALLINT schema_len,
+                        SQLWCHAR* table, SQLSMALLINT table_len, SQLWCHAR* types, SQLSMALLINT types_len) {
+    DriverTrace trace("SQLTablesW",SQL_HANDLE_STMT,id);
+    return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
+        auto* session=catalog_session(h); if (!session) return SQL_ERROR;
+        CatalogArg cat, sch, tab, typ;
+        if (!catalog_arg(h,catalog,catalog_len,cat) || !catalog_arg(h,schema,schema_len,sch) ||
+            !catalog_arg(h,table,table_len,tab) || !catalog_arg(h,types,types_len,typ)) return SQL_ERROR;
+        sqlsel::QueryResult r;
+        r.columns={catalog_column("TABLE_CAT",'C',128,true), catalog_column("TABLE_SCHEM",'C',128,true),
+                   catalog_column("TABLE_NAME",'C',128,false), catalog_column("TABLE_TYPE",'C',32,false),
+                   catalog_column("REMARKS",'C',254,true)};
+        // The three enumeration forms of SQLTables. No catalogs or schemas exist.
+        if (cat.given && cat.text=="%" && !sch.given && !tab.given) return open_catalog(h,std::move(r));
+        if (sch.given && sch.text=="%" && !cat.given && !tab.given) return open_catalog(h,std::move(r));
+        if (typ.given && typ.text=="%" && !cat.given && !sch.given && !tab.given) {
+            catalog_row(r,{std::nullopt,std::nullopt,std::string(),std::string("TABLE"),std::nullopt});
+            return open_catalog(h,std::move(r));
+        }
+        if (!no_catalog_filter(cat) || !no_catalog_filter(sch)) return open_catalog(h,std::move(r));
+        // TableType is a comma-separated list, each value optionally quoted.
+        bool want_tables=!typ.given;
+        if (typ.given && typ.ascii) {
+            size_t start=0;
+            while (start<=typ.text.size()) {
+                auto end=typ.text.find(',',start); if (end==std::string::npos) end=typ.text.size();
+                std::string item=typ.text.substr(start,end-start);
+                item.erase(0,item.find_first_not_of(" '"));
+                const auto last=item.find_last_not_of(" '"); item.erase(last==std::string::npos ? 0 : last+1);
+                if (same_name(item,"TABLE") || item=="%") want_tables=true;
+                start=end+1;
+            }
+        }
+        if (want_tables) for (const auto& name:sorted_tables(*session))
+            if (matches_pattern(tab,name)) catalog_row(r,{std::nullopt,std::nullopt,name,std::string("TABLE"),std::nullopt});
+        return open_catalog(h,std::move(r));
+    });
+}
+X64_ODBC_API SQLColumnsW(SQLHSTMT id, SQLWCHAR* catalog, SQLSMALLINT catalog_len, SQLWCHAR* schema, SQLSMALLINT schema_len,
+                         SQLWCHAR* table, SQLSMALLINT table_len, SQLWCHAR* column, SQLSMALLINT column_len) {
+    DriverTrace trace("SQLColumnsW",SQL_HANDLE_STMT,id);
+    return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
+        auto* session=catalog_session(h); if (!session) return SQL_ERROR;
+        CatalogArg cat, sch, tab, col;
+        if (!catalog_arg(h,catalog,catalog_len,cat) || !catalog_arg(h,schema,schema_len,sch) ||
+            !catalog_arg(h,table,table_len,tab) || !catalog_arg(h,column,column_len,col)) return SQL_ERROR;
+        sqlsel::QueryResult r;
+        r.columns={catalog_column("TABLE_CAT",'C',128,true), catalog_column("TABLE_SCHEM",'C',128,true),
+                   catalog_column("TABLE_NAME",'C',128,false), catalog_column("COLUMN_NAME",'C',128,false),
+                   catalog_column("DATA_TYPE",CATALOG_SMALLINT,0,false), catalog_column("TYPE_NAME",'C',32,false),
+                   catalog_column("COLUMN_SIZE",'I',4,true), catalog_column("BUFFER_LENGTH",'I',4,true),
+                   catalog_column("DECIMAL_DIGITS",CATALOG_SMALLINT,0,true), catalog_column("NUM_PREC_RADIX",CATALOG_SMALLINT,0,true),
+                   catalog_column("NULLABLE",CATALOG_SMALLINT,0,false), catalog_column("REMARKS",'C',254,true),
+                   catalog_column("COLUMN_DEF",'C',254,true), catalog_column("SQL_DATA_TYPE",CATALOG_SMALLINT,0,false),
+                   catalog_column("SQL_DATETIME_SUB",CATALOG_SMALLINT,0,true), catalog_column("CHAR_OCTET_LENGTH",'I',4,true),
+                   catalog_column("ORDINAL_POSITION",'I',4,false), catalog_column("IS_NULLABLE",'C',3,true)};
+        if (!no_catalog_filter(cat) || !no_catalog_filter(sch)) return open_catalog(h,std::move(r));
+        for (const auto& name:sorted_tables(*session)) {
+            if (!matches_pattern(tab,name)) continue;
+            std::vector<x64odbc::FieldInfo> fields;
+            try { fields=session->describe_table(name); }
+            catch (const x64odbc::Error&) {
+                h.diagnostics.push_back({"01000",L"Table could not be described and was left out: "+widen(name)});
+                continue;
+            }
+            long long ordinal=0;
+            for (const auto& fi:fields) {
+                ++ordinal;
+                if (!matches_pattern(col,fi.name)) continue;
+                dottalk::TupleColumn tc=catalog_column(fi.name.c_str(),fi.type,int(fi.length),fi.nullable);
+                tc.fdec=fi.decimals;
+                const bool known=std::string("CNFDLIYBM").find(fi.type)!=std::string::npos;
+                const auto f=facts(tc);
+                const bool numeric=f.radix!=0;
+                catalog_row(r,{std::nullopt,std::nullopt,name,fi.name,
+                    number(known ? f.concise : SQL_UNKNOWN_TYPE),
+                    known ? std::string(f.type_name,f.type_name+std::wcslen(f.type_name)) : std::string("X64_")+fi.type,
+                    number(known ? SQLLEN(f.size) : SQLLEN(fi.length)), number(known ? f.octet : SQLLEN(fi.length)),
+                    numeric ? CatalogCell(number(f.scale)) : std::nullopt,
+                    numeric ? CatalogCell(number(f.radix)) : std::nullopt,
+                    number(fi.nullable ? SQL_NULLABLE : SQL_NULLABLE_UNKNOWN), std::nullopt, std::nullopt,
+                    number(known ? f.verbose : SQL_UNKNOWN_TYPE),
+                    f.datetime_sub ? CatalogCell(number(f.datetime_sub)) : std::nullopt,
+                    f.character ? CatalogCell(number(f.octet)) : std::nullopt,
+                    number(ordinal), std::string(fi.nullable ? "YES" : "")});
+            }
+        }
+        return open_catalog(h,std::move(r));
+    });
+}
+X64_ODBC_API SQLPrimaryKeysW(SQLHSTMT id, SQLWCHAR* catalog, SQLSMALLINT catalog_len, SQLWCHAR* schema, SQLSMALLINT schema_len,
+                             SQLWCHAR* table, SQLSMALLINT table_len) {
+    DriverTrace trace("SQLPrimaryKeysW",SQL_HANDLE_STMT,id);
+    return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
+        auto* session=catalog_session(h); if (!session) return SQL_ERROR;
+        if (!table) return fail(&h,"HY009",L"SQLPrimaryKeys requires a table name");
+        CatalogArg cat, sch, tab;
+        if (!catalog_arg(h,catalog,catalog_len,cat) || !catalog_arg(h,schema,schema_len,sch) ||
+            !catalog_arg(h,table,table_len,tab)) return SQL_ERROR;
+        sqlsel::QueryResult r;
+        r.columns={catalog_column("TABLE_CAT",'C',128,true), catalog_column("TABLE_SCHEM",'C',128,true),
+                   catalog_column("TABLE_NAME",'C',128,false), catalog_column("COLUMN_NAME",'C',128,false),
+                   catalog_column("KEY_SEQ",CATALOG_SMALLINT,0,false), catalog_column("PK_NAME",'C',128,true)};
+        // TableName is an ordinary argument here, not a pattern: exact, case-insensitive.
+        if (!no_catalog_filter(cat) || !no_catalog_filter(sch) || !tab.given || !tab.ascii) return open_catalog(h,std::move(r));
+        for (const auto& name:sorted_tables(*session)) {
+            if (!same_name(name,tab.text)) continue;
+            try {
+                for (const auto& fi:session->describe_table(name))
+                    if (fi.primary) catalog_row(r,{std::nullopt,std::nullopt,name,fi.name,std::string("1"),std::nullopt});
+            } catch (const x64odbc::Error&) {
+                h.diagnostics.push_back({"01000",L"Table could not be described: "+widen(name)});
+            }
+            break;
+        }
+        return open_catalog(h,std::move(r));
+    });
+}
+
 X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
     return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
         h.prepared_sql.clear();
@@ -646,11 +964,9 @@ X64_ODBC_API SQLDescribeColW(SQLHSTMT id, SQLUSMALLINT column, SQLWCHAR* name, S
     return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
         if(!column || column>h.result.columns.size()) return fail(&h,"07009",L"Invalid column number");
         const auto& c=h.result.columns[column-1];
-        if(type) *type=sql_type(c);
-        SQLULEN width=c.ftype=='Y' ? 19 : c.ftype=='D' ? 10 : c.ftype=='L' ? 1 :
-            c.ftype=='I' ? 10 : (c.ftype=='F' || c.ftype=='B') ? 15 : std::max(1,c.flen);
-        if(c.ftype=='C' && !c.flen) for(const auto& row:h.result.rows) width=std::max(width,SQLULEN(row.values[column-1].size()));
-        if(size) *size=width;
+        const auto f=result_facts(h,column-1);
+        if(type) *type=f.concise;
+        if(size) *size=f.size;
         if(scale) *scale=static_cast<SQLSMALLINT>(c.ftype=='Y' ? 4 : c.fdec);
         if(nullable) *nullable=c.nullable ? SQL_NULLABLE : SQL_NULLABLE_UNKNOWN;
         return text(&h,std::wstring(c.name.begin(),c.name.end()),name,capacity,length);
@@ -660,7 +976,8 @@ X64_ODBC_API SQLBindCol(SQLHSTMT id, SQLUSMALLINT column, SQLSMALLINT type, SQLP
     return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
         if(!column) return fail(&h,"07009",L"Bookmarks are unsupported");
         if(capacity<0) return fail(&h,"HY090",L"Negative buffer length");
-        if(data && type!=SQL_C_CHAR && type!=SQL_C_WCHAR && type!=SQL_C_SBIGINT && type!=SQL_C_SLONG && type!=SQL_C_DOUBLE && type!=SQL_C_DEFAULT && type!=SQL_C_BIT && type!=SQL_C_TYPE_DATE)
+        if(data && type!=SQL_C_CHAR && type!=SQL_C_WCHAR && type!=SQL_C_SBIGINT && type!=SQL_C_SLONG && type!=SQL_C_DOUBLE && type!=SQL_C_DEFAULT && type!=SQL_C_BIT && type!=SQL_C_TYPE_DATE &&
+           type!=SQL_C_LONG && type!=SQL_C_ULONG && type!=SQL_C_SSHORT && type!=SQL_C_SHORT && type!=SQL_C_USHORT)
             return fail(&h,"HYC00",L"C target type is not implemented");
         if(!data) h.bindings.erase(column); else h.bindings[column]={type,data,capacity,indicator};
         return SQL_SUCCESS;

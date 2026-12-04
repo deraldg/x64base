@@ -25,8 +25,9 @@ using Row = std::vector<std::string>;  // "\x01" marks a stored NULL
 
 static const std::string kNull = "\x01";
 
+// primary: 1-based field to stamp as the table's durable PRIMARY key, 0 = none.
 static bool make(const fs::path& dir, const std::string& name, const std::vector<FieldSpec>& fields,
-                 const std::vector<Row>& rows) {
+                 const std::vector<Row>& rows, int primary = 0) {
     std::string error;
     const auto path = (dir / (name + ".dbf")).string();
     try {
@@ -44,6 +45,8 @@ static bool make(const fs::path& dir, const std::string& name, const std::vector
             }
             if (!a.writeCurrent()) throw std::runtime_error("writeCurrent");
         }
+        std::string perr;
+        if (primary && !a.setFieldPrimaryDurable(primary, true, &perr)) throw std::runtime_error("primary: " + perr);
         a.close();
     } catch (const std::exception& e) {
         std::cout << "SKIP " << name << ": write failed: " << e.what() << "\n";
@@ -97,5 +100,8 @@ int main(int argc, char** argv) {
     // A memo column that the probe does NOT select.
     make(dir, "t_memo_side", {{"ID", 'N', 4, 0}, {"NAME", 'C', 10, 0}, {"NOTES", 'M', 10, 0}},
          {{"1", "visible", "hidden memo"}});
+    // A durable PRIMARY designation on a field that is NOT the first one, so a
+    // driver that guesses "first column" cannot pass SQLPrimaryKeys.
+    make(dir, "t_primary", {{"CODE", 'C', 8, 0}, {"ID", 'N', 6, 0}}, {{"A", "1"}, {"B", "2"}}, 2);
     return 0;
 }

@@ -93,6 +93,30 @@ function Invoke-DotNet($p) {
   $r
 }
 
+# OdbcConnection.GetSchema(<collection>): .NET's own catalog path (SQLTables,
+# SQLColumns) read back through OdbcDataReader, so it also exercises SQLColAttribute.
+function Invoke-DotNetSchema($p) {
+  $r = [ProbeResult]::new()
+  $cn = [System.Data.Odbc.OdbcConnection]::new((ConnStr $Data))
+  try {
+    $cn.Open(); $r.Calls.Add('OdbcConnection.Open -> OK')
+    $t = $cn.GetSchema($p.Collection); $r.Calls.Add("GetSchema($($p.Collection)) -> OK"); $r.Rc = 'SQL_SUCCESS'
+    foreach ($c in $t.Columns) { $r.Columns.Add("$($c.ColumnName) $($c.DataType.Name)") }
+    foreach ($row in $t.Rows) {
+      $vals = [System.Collections.Generic.List[string]]::new()
+      foreach ($v in $row.ItemArray) { $vals.Add($(if ($v -is [System.DBNull]) { 'NULL' } else { "$v".TrimEnd() })) }
+      if ($r.Rows.Count -lt 20) { $r.Rows.Add($vals) }
+    }
+    $r.RowCount = $t.Rows.Count
+  } catch {
+    $ex = $_.Exception; while ($ex -and -not ($ex -is [System.Data.Odbc.OdbcException])) { $ex = $ex.InnerException }
+    $r.Rc = 'SQL_ERROR'
+    if ($ex) { foreach ($x in $ex.Errors) { $r.Diags.Add([ProbeDiag]@{ Phase='OdbcException'; State=$x.SQLState; Message=$x.Message }) } }
+    else { $r.Diags.Add([ProbeDiag]@{ Phase='exception'; State=''; Message=$_.Exception.Message }) }
+  } finally { $cn.Close() }
+  $r
+}
+
 $results = [System.Collections.Generic.List[object]]::new()
 [OdbcRegView]::Install($driverName, $Dll)
 try {
@@ -113,8 +137,10 @@ try {
       'attr'      { $x = [OdbcProbe]::SetAttr([int]$p.Attr, [long]$p.Value); $null = [OdbcProbe]::Connect((ConnStr $Data)); $x }
       'exec'      { [OdbcProbe]::Exec($p.Sql, $getAs) }
       'prepare'   { [OdbcProbe]::Prepared($p.Sql, [int]$p.Repeat, $getAs) }
-      'tables'    { [OdbcProbe]::Tables() }
+      'tables'    { [OdbcProbe]::Tables($(if ($p.Pattern) { $p.Pattern } else { '%' })) }
       'columns'   { [OdbcProbe]::ColumnsOf($p.Table) }
+      'primarykeys' { [OdbcProbe]::PrimaryKeysOf($p.Table) }
+      'dotnet-schema' { Invoke-DotNetSchema $p }
       'dotnet'    { Invoke-DotNet $p }
       default     { throw "Unknown probe kind '$($p.Kind)' in $($p.Id)" }
     }

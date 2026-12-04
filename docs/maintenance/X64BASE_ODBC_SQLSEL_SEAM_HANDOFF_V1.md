@@ -912,6 +912,47 @@ alternative, but it needs a CLI work area the standalone fixture deliberately
 lacks, so exemption is the better fit. Verify by running the two scripts:
 the NEW block for this file should be gone and nothing else should change.
 
+### 12.7 ODBC-011: column attributes and catalog functions (Claude's half of the split) [V harness run ODBC_INSPECTION_20261203-182757, Grimwood, 2026-12-03 18:27 PT]
+
+Built on committed ODBC-010 (`17927ba93`); no Codex hunk was edited.
+
+- `SQLColAttributeW`: the ODBC 3 `SQL_DESC_*` fields and the ODBC 2
+  `SQL_COLUMN_*` ids the Driver Manager forwards. One helper, `facts()` in
+  `driver.cpp`, now describes a column for `SQLDescribeColW`,
+  `SQLColAttributeW` and `SQLColumnsW`, so the three cannot disagree.
+- `SQLTablesW`, `SQLColumnsW`, `SQLPrimaryKeysW`: catalog result sets are
+  synthesized into the statement's existing `QueryResult`, so `SQLFetch`,
+  `SQLGetData`, `SQLBindCol` and `SQLDescribeColW` serve them unchanged. The tuple
+  system is not involved. Facts come from `Session::list_tables()` (simple-named
+  `*.dbf` directly under the data root) and `Session::describe_table()` (DBF
+  header only, ReadOnly, no rows decoded, no type refusal).
+- Patterns: `%` and `_` with a backslash escape, case-insensitive;
+  `SQL_SEARCH_PATTERN_ESCAPE` reports `\`. The driver has no catalogs or
+  schemas: `TABLE_CAT` and `TABLE_SCHEM` are NULL, and a catalog or schema
+  argument other than empty or `%` matches nothing. `SQLPrimaryKeys` takes an
+  exact (not pattern) table name.
+- Primary key: the durable x64 PRIMARY designation (`primaryFieldIndex()`,
+  AIF-156). `KEY_SEQ` is always 1; `PK_NAME` is NULL.
+- Memo (D7): `SQLColumns` describes an `M` field as `SQL_LONGVARCHAR` (-1),
+  `TYPE_NAME` `MEMO`, size 2147483647, even though SELECT does not read memos
+  yet. Codex's memo step should keep that mapping or change both together.
+  A field type outside `CNFDLIYBM` reports `SQL_UNKNOWN_TYPE` with `TYPE_NAME`
+  `X64_<code>`.
+- Nullability matches `SQLDescribeColW`: a nullable field is `SQL_NULLABLE`
+  and `IS_NULLABLE` `YES`; any other field is `SQL_NULLABLE_UNKNOWN` and `''`,
+  because a blank date or logical can become NULL under the blank policy (D1).
+- Catalog SMALLINT columns use an internal type code `s` (never a DBF code), and
+  the driver now converts to `SQL_C_SSHORT`/`SHORT`/`USHORT`/`LONG`/`ULONG` as
+  well. `SQLGetInfo` adds `SQL_DBMS_VER` and `SQL_CATALOG_NAME` (`N`).
+
+Harness: gate PASS, 48 PASS, 3 KNOWN-GAP, 0 FAIL. `catalog.tables`,
+`catalog.columns` and `dotnet.read-values` closed. New probes: a table pattern
+with an escaped `_`, a DECIMAL column, a memo column, a primary key on the
+second field (new fixture `t_primary`), a table with no primary key, .NET typed
+reads (Int64 and Decimal), and .NET `GetSchema("Tables")` and
+`GetSchema("Columns")`. Remaining gaps: `type.memo`, `type.memo-not-selected`
+(Codex) and `prepare.parameter-marker` (unassigned).
+
 ## Good Neighbor / ownership
 
 WHAT_CHANGED: one new documentation file, this one. No source, registry, spec,
@@ -954,3 +995,9 @@ Codex/Claude split and its ordering rule in 12.3. Docs only. UNDO: remove the
 
 UPDATE 2026-12-03 (late): member.ai.claude added section 12.6 (commit-gate
 exemption for the ODBC-007 SQLCONTEXT fixture). Docs only.
+
+UPDATE 2026-12-03 (ODBC-011): member.ai.claude implemented SQLColAttributeW,
+SQLTablesW, SQLColumnsW and SQLPrimaryKeysW (`bindings/odbc`), extended the
+harness (`tools/odbc_inspect`: primary-key fixture, `primarykeys` and
+`dotnet-schema` probe kinds, table pattern argument) and added section 12.7.
+UNDO: revert those files to `17927ba93` and remove 12.7 and this paragraph.

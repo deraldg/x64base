@@ -51,6 +51,7 @@ public static class OdbcProbe {
     [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLGetInfoW(IntPtr dbc, ushort info, StringBuilder buf, short cap, out short len);
     [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLTablesW(IntPtr st, string c, short cl, string s, short sl, string t, short tl, string ty, short tyl);
     [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLColumnsW(IntPtr st, string c, short cl, string s, short sl, string t, short tl, string col, short coll);
+    [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLPrimaryKeysW(IntPtr st, string c, short cl, string s, short sl, string t, short tl);
     [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLGetDiagRecW(short t, IntPtr h, short rec, StringBuilder state, out int native, StringBuilder msg, short cap, out short len);
 
     const short ENV = 1, DBC = 2, STMT = 3;
@@ -164,11 +165,11 @@ public static class OdbcProbe {
         } finally { SQLFreeHandle(STMT, st); }
         return r;
     }
-    public static ProbeResult Tables() {
+    public static ProbeResult Tables(string pattern) {
         var r = new ProbeResult();
         IntPtr st; SQLAllocHandle(STMT, dbc, out st);
         try {
-            short rc = Note(r, "SQLTablesW", SQLTablesW(st, null, 0, null, 0, "%", -3, "TABLE", -3), STMT, st); r.Rc = RcName(rc);
+            short rc = Note(r, "SQLTablesW(" + pattern + ")", SQLTablesW(st, null, 0, null, 0, pattern, -3, "TABLE", -3), STMT, st); r.Rc = RcName(rc);
             if (rc == 0 || rc == 1) r.RowCount = Fetch(r, st, "wchar", true);
         } finally { SQLFreeHandle(STMT, st); }
         return r;
@@ -178,6 +179,16 @@ public static class OdbcProbe {
         IntPtr st; SQLAllocHandle(STMT, dbc, out st);
         try {
             short rc = Note(r, "SQLColumnsW", SQLColumnsW(st, null, 0, null, 0, table, -3, "%", -3), STMT, st); r.Rc = RcName(rc);
+            if (rc == 0 || rc == 1) r.RowCount = Fetch(r, st, "wchar", true);
+        } finally { SQLFreeHandle(STMT, st); }
+        return r;
+    }
+
+    public static ProbeResult PrimaryKeysOf(string table) {
+        var r = new ProbeResult();
+        IntPtr st; SQLAllocHandle(STMT, dbc, out st);
+        try {
+            short rc = Note(r, "SQLPrimaryKeysW", SQLPrimaryKeysW(st, null, 0, null, 0, table, -3), STMT, st); r.Rc = RcName(rc);
             if (rc == 0 || rc == 1) r.RowCount = Fetch(r, st, "wchar", true);
         } finally { SQLFreeHandle(STMT, st); }
         return r;

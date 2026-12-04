@@ -57,15 +57,52 @@ Session::~Session() = default;
 Cursor Session::open_table(const std::string& name) {
     return open_table_impl(name,false);
 }
-Cursor Session::open_table_impl(const std::string& name, bool sql_types) {
+namespace {
+bool simple_name(const std::string& name) {
+    return !name.empty() && name.size() <= 128 && name.find_first_not_of(
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_") == std::string::npos;
+}
+}
+fs::path Session::table_path(const std::string& name) const {
     impl_->require_connected();
-    if (name.empty() || name.size() > 128 || name.find_first_not_of(
-        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_") != std::string::npos)
-        throw Error(Code::invalid_path, "Expected a simple ASCII table name");
+    if (!simple_name(name)) throw Error(Code::invalid_path, "Expected a simple ASCII table name");
     std::error_code ec;
     const auto path = fs::canonical(impl_->root / (name + ".dbf"), ec);
     if (ec || path.parent_path() != impl_->root || !fs::is_regular_file(path, ec))
         throw Error(Code::invalid_path, "Table must resolve inside the data root");
+    return path;
+}
+std::vector<std::string> Session::list_tables() {
+    impl_->require_connected();
+    std::vector<std::string> names;
+    std::error_code ec;
+    for (fs::directory_iterator it(impl_->root, ec), end; !ec && it != end; it.increment(ec)) {
+        std::error_code type_ec;
+        if (!it->is_regular_file(type_ec)) continue;
+        auto ext = it->path().extension().string();
+        for (auto& c : ext) if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+        const auto stem = it->path().stem().string();
+        if (ext == ".dbf" && simple_name(stem)) names.push_back(stem);
+    }
+    if (ec) throw Error(Code::io, "Data root listing failed");
+    return names;
+}
+std::vector<FieldInfo> Session::describe_table(const std::string& name) {
+    const auto path = table_path(name);
+    xbase::DbArea area;
+    try { area.open(path.string(), xbase::DbArea::OpenMode::ReadOnly); }
+    catch (const std::exception&) { throw Error(Code::io, "Native table open failed"); }
+    std::vector<FieldInfo> out;
+    const int primary = area.primaryFieldIndex();
+    int index = 0;
+    for (const auto& f : area.fields()) {
+        ++index;
+        out.push_back({f.name, f.type, f.length, f.decimals, area.fieldIsNullable(index), index == primary});
+    }
+    return out;
+}
+Cursor Session::open_table_impl(const std::string& name, bool sql_types) {
+    const auto path = table_path(name);
     auto scan = std::make_unique<Impl::Scan>();
     try { scan->area.open(path.string(), xbase::DbArea::OpenMode::ReadOnly); }
     catch (const std::exception&) { throw Error(Code::io, "Native table open failed"); }

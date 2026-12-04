@@ -12,7 +12,8 @@
 #            FAIL        misses Want, not a known gap          (gate FAILS)
 #            SKIP        a fixture table could not be created  (gate passes, flagged)
 #
-# Kind:   connect | info | functions | attr | exec | prepare | tables | columns | dotnet
+# Kind:   connect | info | functions | attr | exec | prepare | tables | columns | primarykeys
+#         | dotnet | dotnet-schema
 # Want keys (all optional; every key given must hold):
 #   Rc          SQL_SUCCESS | SQL_SUCCESS_WITH_INFO | SQL_ERROR | OK (= either success code)
 #   State       a SQLSTATE that must appear among the diagnostics
@@ -187,19 +188,41 @@
 
     # ---- catalog ----------------------------------------------------------
     @{ Id='catalog.tables'; Group='catalog'; Kind='tables'
-       Want=@{ Rc='OK'; Contains='customers' }
-       Known='gap'; GapNote='SQLTables is not exported; the Driver Manager returns IM001.'
+       Want=@{ Rc='OK'; Contains='customers'; NoFetchError=$true }
        Why='SQLTables lists the tables under the data root.' }
+    @{ Id='catalog.tables-pattern'; Group='catalog'; Kind='tables'; Pattern='T\_DATE%'; Tables='t_date','t_date_blank'
+       Want=@{ Rc='OK'; Rows=2; Contains='t_date_blank'; NoFetchError=$true }
+       Why='The table-name argument is a case-insensitive search pattern with a backslash escape: T\_DATE% finds t_date and t_date_blank only.' }
     @{ Id='catalog.columns'; Group='catalog'; Kind='columns'; Table='customers'; Tables='customers'
-       Want=@{ Rc='OK'; Contains='NAME' }
-       Known='gap'; GapNote='SQLColumns is not exported; the Driver Manager returns IM001.'
-       Why='SQLColumns describes a table.' }
+       Want=@{ Rc='OK'; Rows=4; Contains='NAME'; NoFetchError=$true }
+       Why='SQLColumns describes a table: one row per field, standard 18-column shape.' }
+    @{ Id='catalog.columns-decimal'; Group='catalog'; Kind='columns'; Table='t_decimal'; Tables='t_decimal'
+       Want=@{ Rc='OK'; Contains='DECIMAL'; Like='20'; NoFetchError=$true }
+       Why='SQLColumns reports N(20,4) as DECIMAL with column size 20.' }
+    @{ Id='catalog.columns-memo'; Group='catalog'; Kind='columns'; Table='t_memo'; Tables='t_memo'
+       Want=@{ Rc='OK'; Contains='NOTES'; Like='-1'; NoFetchError=$true }
+       Why='D7: a memo column describes as SQL_LONGVARCHAR (-1) even before SELECT can read it.' }
+    @{ Id='catalog.primary-keys'; Group='catalog'; Kind='primarykeys'; Table='t_primary'; Tables='t_primary'
+       Want=@{ Rc='OK'; Rows=1; First=@('NULL','NULL','t_primary','ID','1','NULL'); NoFetchError=$true }
+       Why='SQLPrimaryKeys reports the durable x64 PRIMARY designation (the second field, not the first).' }
+    @{ Id='catalog.primary-keys-none'; Group='catalog'; Kind='primarykeys'; Table='customers'; Tables='customers'
+       Want=@{ Rc='OK'; Rows=0 }
+       Why='A table with no PRIMARY designation has no primary-key rows.' }
 
     # ---- ordinary client library -----------------------------------------
     @{ Id='dotnet.read-values'; Group='client'; Kind='dotnet'; Tables='customers'
        Sql='SELECT NAME, STATE FROM customers ORDER BY NAME'
        Want=@{ Rc='OK'; Rows=4; First=@('Alpha Robotics','WA') }
-       Known='gap'; GapNote='.NET System.Data.Odbc needs SQLColAttribute (not exported): every read fails with IM001.'
        Why='.NET System.Data.Odbc reads names and values.' }
+    @{ Id='dotnet.typed-values'; Group='client'; Kind='dotnet'; Tables='t_decimal'
+       Sql='SELECT ID, AMOUNT FROM t_decimal'
+       Want=@{ Rc='OK'; Rows=1; First=@('1','12345678901234.5678') }
+       Why='.NET maps BIGINT and DECIMAL from SQLColAttribute and reads them typed.' }
+    @{ Id='dotnet.schema-tables'; Group='client'; Kind='dotnet-schema'; Collection='Tables'; Tables='customers'
+       Want=@{ Rc='OK'; Contains='customers' }
+       Why='.NET OdbcConnection.GetSchema("Tables") lists the tables.' }
+    @{ Id='dotnet.schema-columns'; Group='client'; Kind='dotnet-schema'; Collection='Columns'; Tables='customers'
+       Want=@{ Rc='OK'; Contains='CREDIT' }
+       Why='.NET OdbcConnection.GetSchema("Columns") lists the columns.' }
   )
 }
