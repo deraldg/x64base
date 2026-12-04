@@ -31,3 +31,8 @@ tsconfig.tsbuildinfo
 # note in tmp/ is indistinguishable from real uncommitted work to that guard.
 # ccode ignores tmp/ for the same reason.
 tmp/
+
+# Maintainer-only previews, never published (owner ruling 2026-12-04, OI-040).
+# Was only in this clone's .git/info/exclude, which a fresh clone does not carry.
+# The ccode website manifest lists the same two pages under private:.
+content/portal/
