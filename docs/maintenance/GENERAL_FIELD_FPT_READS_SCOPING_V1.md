@@ -548,8 +548,7 @@ Proof (Windows host, MSVC Release, scratch copies only):
 - Main CTest 46/46 and curated suite 39/39.
 
 Observed, not changed: USE on a VFP memo table creates an empty 4 KB `.dtx`
-beside it. That is a write on open, made by the x64 memo backend, and it
-belongs to a later step.
+beside it. The owner ruled that fine the same day (section 8d).
 
 ### 8c.7 Non-claims for this section
 
@@ -560,6 +559,45 @@ belongs to a later step.
   share REPLACE's field-writer path and its defect. Check before W0 closes.
 - P values written by VFP were not measured, only P table creation.
 - `.dbt` (dBASE) writes are outside this section, as reads were (G-c).
+
+## 8d. Owner direction 2026-12-04: one flavor dispatch for support files
+
+Owner, project chat 2026-12-04, recorded in substance:
+
+- **The empty `.dtx` that USE creates beside a VFP memo table is fine.** It
+  stays as it is (8c.6a recorded it as an open observation; that is now closed).
+- **`.dbt` is planned.** dBASE memos get a declared slot in the memo dispatch
+  now, so a reader can drop in later without reshaping anything.
+- **Support files follow the flavor.** The CLI already identifies each DBF
+  flavor from its header, through the trinity (`xbase.hpp`, `xbase_vfp.hpp`,
+  `xbase_64.hpp`). For the first time, the same flavor dispatch can manage the
+  support files -- memo sidecars and indexes -- for dBASE and FoxPro as well
+  as for x64.
+
+What that means for this lane, as design (only the slot below is built):
+
+| Flavor (from the header) | Memo sidecar | Pointer slot | Status |
+|---|---|---|---|
+| x64 | `.dtx` object memo | M(8) object id | built |
+| VFP | `.fpt` | M/G/P(4), binary LE | read built; write is 8c W1-W3 |
+| FoxPro 2.x | `.fpt` | M(10), ASCII digits | read built (the reader takes width 10) |
+| dBASE III/IV | `.dbt` | M(10), ASCII digits | **slot declared, refuses** |
+
+Today `DbArea` picks the memo kind by which sidecar exists (`.fpt` first, then
+`.dbt`, `src/xbase/dbarea.cpp`), not by the flavor. The direction is to invert
+that: the flavor names the sidecar it expects, and a missing or mismatched
+sidecar is a stated refusal rather than a guess. Indexes take the same route
+later (CDX/IDX for FoxPro, NDX/MDX for dBASE); none of those is in scope here.
+
+**Built now, the `.dbt` slot** (`resolve_legacy_memo`,
+`src/cli/memo_display.cpp`):
+- A blank slot reads as an empty memo.
+- A real dBASE pointer (ASCII digits) refuses: `<memo refused: dBASE .dbt
+  memos are planned, not read yet (block N)>`.
+- Anything else in the slot is text an older DotTalk++ stored inline before W0.
+  It still displays as it always did, so no existing data is hidden.
+
+Writes to `.dbt` memo fields were already refused by W0.
 
 ## 9. What this does not claim
 

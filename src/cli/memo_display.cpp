@@ -16,6 +16,7 @@
 #include "memo/memo_auto.hpp"
 #include "memo/memostore.hpp"
 
+#include <algorithm>
 #include <cctype>
 #include <cstdint>
 #include <string>
@@ -47,7 +48,7 @@ static dottalk::memo::MemoStore* memo_store_for_area(xbase::DbArea& area) noexce
 // Text memos come back as stored bytes (no codepage translation yet); G and P
 // come back as a short marker, never as raw OLE bytes on a terminal; anything
 // the reader cannot read comes back as a refusal that names the reason.
-// dBASE .dbt memos are deliberately NOT handled here: unchanged behaviour.
+// dBASE .dbt memos have a declared slot below that refuses until a reader exists.
 bool resolve_legacy_memo(xbase::DbArea& area,
                          int field1,
                          const std::string& raw_value,
@@ -62,7 +63,26 @@ bool resolve_legacy_memo(xbase::DbArea& area,
     if (t != 'M' && t != 'G' && t != 'P') return false;
 
     using Kind = xbase::DbArea::MemoKind;
-    if (area.memoKind() == Kind::DBT) return false;
+    if (area.memoKind() == Kind::DBT) {
+        // THE .dbt SLOT (owner, 2026-12-04): dBASE memos are planned, so the
+        // dispatch names them and a reader drops in HERE later, beside the FPT
+        // branch below. Until then a real dBASE pointer (10 ASCII digits)
+        // refuses and says so. A blank slot is an empty memo. Anything else is
+        // text an older DotTalk++ stored inline before AIF-070 W0 refused memo
+        // writes; it stays visible as it always was rather than being hidden.
+        std::string s = raw_value;
+        while (!s.empty() && (s.back() == ' ' || s.back() == '\0')) s.pop_back();
+        std::size_t i = 0;
+        while (i < s.size() && (s[i] == ' ' || s[i] == '\0')) ++i;
+        s.erase(0, i);
+        if (s.empty()) { out.clear(); return true; }
+        if (std::all_of(s.begin(), s.end(),
+                        [](char c) { return c >= '0' && c <= '9'; })) {
+            out = "<memo refused: dBASE .dbt memos are planned, not read yet (block " + s + ")>";
+            return true;
+        }
+        return false;
+    }
     if (area.memoKind() == Kind::NONE) {
         if (t == 'M' && f.length == 10) return false;   // dBASE-shaped, no sidecar
         out = "<memo refused: no .fpt memo file beside the table>";
