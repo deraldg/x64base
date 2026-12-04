@@ -126,3 +126,97 @@ class ContractChangeAuditTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NotifyTest(unittest.TestCase):
+    """Notifications are best effort: they report, they never raise, and they
+    never change the audit's exit code. Nothing here touches the network."""
+
+    def setUp(self):
+        import report_notify as rn
+        self.rn = rn
+        self.tmp = Path(tempfile.mkdtemp(prefix="cca_notify_"))
+        subprocess.run(["git", "init", "-q", str(self.tmp)], check=True)
+        subprocess.run(["git", "-C", str(self.tmp), "config", "user.email", "owner@example.invalid"],
+                       check=True)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_email_sends_to_git_config_address(self):
+        sent = {}
+
+        class FakeSMTP:
+            def __init__(self, host, port, timeout):
+                sent["host"] = (host, port)
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def starttls(self, context): sent["tls"] = True
+            def login(self, user, pw): sent["login"] = (user, pw)
+            def send_message(self, msg): sent["to"] = msg["To"]; sent["subject"] = msg["Subject"]
+
+        orig, orig_u = self.rn.gmail_app_password, self.rn.gmail_user
+        self.rn.gmail_app_password = lambda: "abcdabcdabcdabcd"
+        self.rn.gmail_user = lambda: None
+        try:
+            out = self.rn.send_email(self.tmp, "S", "B", smtp_factory=FakeSMTP)
+            self.assertEqual(sent["to"], "owner@example.invalid")
+            self.rn.gmail_user = lambda: "owner.gmail@example.invalid"
+            out = self.rn.send_email(self.tmp, "S", "B", smtp_factory=FakeSMTP)
+        finally:
+            self.rn.gmail_app_password, self.rn.gmail_user = orig, orig_u
+        self.assertIn("Credential Manager account", out)
+        self.assertEqual(sent["to"], "owner.gmail@example.invalid")
+        self.assertEqual(sent["login"][0], "owner.gmail@example.invalid")
+        self.assertEqual(sent["host"], ("smtp.gmail.com", 587))
+        self.assertTrue(sent["tls"])
+
+    def test_email_failure_is_returned_not_raised(self):
+        class Broken:
+            def __init__(self, *a, **k): raise OSError("network down")
+        orig = self.rn.gmail_app_password
+        self.rn.gmail_app_password = lambda: "x"
+        try:
+            out = self.rn.send_email(self.tmp, "S", "B", smtp_factory=Broken)
+        finally:
+            self.rn.gmail_app_password = orig
+        self.assertTrue(out.startswith("email: FAILED"))
+
+    def test_email_without_password_skips(self):
+        orig = self.rn.gmail_app_password
+        self.rn.gmail_app_password = lambda: None
+        try:
+            self.assertIn("SKIPPED", self.rn.send_email(self.tmp, "S", "B"))
+        finally:
+            self.rn.gmail_app_password = orig
+
+    def test_bbs_failure_is_returned_not_raised(self):
+        os.environ["X64BASE_BBS_STATE"] = str(self.tmp)
+        try:
+            (self.tmp / "tokens").mkdir()
+            (self.tmp / "tokens" / "member.svc.t.token").write_text("tok")
+
+            class Refused:
+                def __init__(self, *a, **k): pass
+                def post(self, s, b): raise PermissionError("AUTH refused")
+
+            class Ok:
+                def __init__(self, member, token, board): self.args = (member, token, board)
+                def post(self, s, b): return 42
+
+            self.assertTrue(self.rn.post_bbs("member.svc.t", "board.worklog", "S", "B",
+                                             client_factory=Refused).startswith("bbs: FAILED"))
+            self.assertIn("#42", self.rn.post_bbs("member.svc.t", "board.worklog", "S", "B",
+                                                  client_factory=Ok))
+            self.assertIn("SKIPPED", self.rn.post_bbs("member.svc.none", "board.worklog", "S", "B"))
+        finally:
+            del os.environ["X64BASE_BBS_STATE"]
+
+    def test_notifier_crash_does_not_change_exit_code(self):
+        import argparse
+        a = argparse.Namespace(notify_bbs=True, notify_email=False, notify_dry_run=False,
+                               bbs_member="m", bbs_board="b")
+        # prov=None with counts present makes _notify raise; notify() must contain it.
+        out = cca.notify(a, self.tmp, "2026-01-01", {"FAIL": 0, "LIKELY_STALE": 0,
+                                                     "REVIEW": 0, "OK": 1}, 0, None, None, None)
+        self.assertTrue(out[0].startswith("notify: FAILED"))

@@ -545,6 +545,58 @@ def summary_line(r: dict) -> str:
                    len(r['registry_missing'])))
 
 
+def notify(a, root: Path, stamp: str, counts, registry_missing: int, prov,
+           report, log, error: str | None = None) -> list[str]:
+    """Best-effort BBS post and summary email. Each channel returns a status line
+    that is printed and logged; none of them can change the audit's exit code."""
+    if not (a.notify_bbs or a.notify_email):
+        return []
+    try:
+        return _notify(a, root, stamp, counts, registry_missing, prov, report, log, error)
+    except Exception as e:   # a notifier bug must never change the audit's exit code
+        msg = asc('notify: FAILED -- %s: %s' % (type(e).__name__, e))
+        print(msg)
+        if log:
+            log.write(msg + '\n')
+        return [msg]
+
+
+def _notify(a, root, stamp, counts, registry_missing, prov, report, log, error):
+    import report_notify as rn
+
+    def shown(path):
+        try:
+            return path.relative_to(root).as_posix()
+        except ValueError:
+            return str(path)
+    if counts is None:
+        head = 'FAILED TO RUN: %s' % error
+        bbs_body = 'RUN=CONTRACT-AUDIT-%s | STATE=failed to run | OPEN=%s' % (stamp, error)
+    else:
+        head = 'FAIL=%d LIKELY_STALE=%d REVIEW=%d OK=%d registry_missing=%d' % (
+            counts['FAIL'], counts['LIKELY_STALE'], counts['REVIEW'], counts['OK'],
+            registry_missing)
+        bbs_body = ('RUN=CONTRACT-AUDIT-%s | STATE=FAIL=%d STALE=%d REVIEW=%d OK=%d | '
+                    'DID=weekly contract co-change audit %s@%s, %s | REPORT=%s' % (
+                        stamp, counts['FAIL'], counts['LIKELY_STALE'], counts['REVIEW'],
+                        counts['OK'], prov['ref'], prov['head'][:9], prov['window'],
+                        shown(report) if report else '(not written)'))
+    out = []
+    if a.notify_bbs:
+        out.append(rn.post_bbs(a.bbs_member, a.bbs_board, 'CONTRACT-AUDIT', asc(bbs_body),
+                               dry_run=a.notify_dry_run))
+    if a.notify_email:
+        body = 'Weekly contract co-change audit, %s\n\n%s\n\nReport: %s\n' % (
+            stamp, head, report if report else '(not written)')
+        out.append(rn.send_email(root, asc('[x64base] Contract audit %s: %s' % (stamp, head)),
+                                 asc(body), dry_run=a.notify_dry_run))
+    for s in out:
+        print(asc(s))
+        if log:
+            log.write(asc(s) + '\n')
+    return out
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -557,6 +609,18 @@ def main(argv=None) -> int:
     ap.add_argument('--out-md', help='write the Markdown report here')
     ap.add_argument('--out-json', help='write the JSON payload here')
     ap.add_argument('--no-drift', action='store_true', help='skip the HELP store drift run')
+    ap.add_argument('--notify-bbs', action='store_true',
+                    help='post a one-line summary to the BBS (best effort)')
+    # NOT member.derald: USER TOKEN replaces a member's single credential, so a
+    # token minted for the owner would replace the owner's password. The robot
+    # posts as its own SERVICE member (USER ADD ... SERVICE; USER TOKEN ...).
+    ap.add_argument('--bbs-member', default='member.svc.contract_audit',
+                    help='SERVICE member to post as; its own token must exist')
+    ap.add_argument('--bbs-board', default='board.worklog')
+    ap.add_argument('--notify-email', action='store_true',
+                    help='email the summary line + report path to git config user.email')
+    ap.add_argument('--notify-dry-run', action='store_true',
+                    help='build the notifications and log them; send nothing')
     a = ap.parse_args(argv)
 
     root = Path(a.root).resolve()
@@ -594,6 +658,10 @@ def main(argv=None) -> int:
         if log:
             log.write(line + '\n')
         c = r['counts']
+        report = (weekly / ('CONTRACT_CHANGE_AUDIT_%s.md' % stamp)) if a.weekly else \
+            (Path(a.out_md).resolve() if a.out_md else None)
+        notify(a, root, stamp, c, len(r['registry_missing']), r['provenance'],
+               report, log)
         return 3 if (c['FAIL'] or c['LIKELY_STALE'] or c['REVIEW']
                      or r['registry_missing']) else 0
     except Exception:  # a scheduled task has no console: record, then fail loudly
@@ -601,6 +669,8 @@ def main(argv=None) -> int:
         print(tb, file=sys.stderr)
         if log:
             log.write('FAILED\n' + tb)
+        notify(a, root, dt.date.today().isoformat(), None, 0, None, None, log,
+               error=tb.strip().splitlines()[-1])
         return 1
     finally:
         if log:
