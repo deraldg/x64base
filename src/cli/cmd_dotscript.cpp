@@ -342,6 +342,11 @@ static void maybe_print_trace_banner() {
 
 } // namespace
 
+// OI-050: true while a DOTSCRIPT is running on this thread. A command that would
+// ask a human (USER LOGIN's no-echo password prompt) consults it: stdin can still
+// be the operator's console inside a script, and a script line has nobody to answer.
+bool dotscript_active() { return g_dotscript_depth > 0; }
+
 // @dottalk.contract DOTSCRIPT TRANSCRIPT v1
 // command: DOTSCRIPT
 // source: cmd_dotscript.cpp

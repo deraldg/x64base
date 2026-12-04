@@ -25,7 +25,9 @@
 * idempotent rewrite of the active store). The scratch path below is never created.
 *
 * Run:  ./datarun.ps1
-*       USER LOGIN member.derald <secret>   typed at the prompt, never in a script
+*       USER LOGIN member.derald            secret at the no-echo prompt (OI-050), never in a script
+* REGRESSION RUN with no owner logged in reports UNMEASURED and does not run this
+* script (OI-051); with one, it grades SAVE wrote, both path refusals, VERIFY PASS N/N.
 *       REGRESSION RUN IDENTITY_PERSIST
 *   or: DOTSCRIPT dottalkpp/data/scripts/dotscript/identity_persistence_regression.dts
 
