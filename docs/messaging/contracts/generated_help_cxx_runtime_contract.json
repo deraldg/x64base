@@ -1,0 +1,25 @@
+{
+  "behavior_changed_by_er_b": 0,
+  "compiled_or_registered_by_er_b": 0,
+  "contract": "generated_help_cxx_runtime_contract",
+  "forbidden_patterns": [
+    "DO cmdhelp",
+    "GOTO <n>"
+  ],
+  "held_gates": [
+    "active_HELP_DBF_write",
+    "HELP_DATA_apply",
+    "CMDHELPCHK_apply",
+    "latest_pointer",
+    "active_CDX_LMDB_rebuild"
+  ],
+  "phase": "22AE.6.5.10ER-B",
+  "required_patterns": [
+    "SETPATH DBF",
+    "SETPATH INDEXES"
+  ],
+  "source_files": [
+    "src/maintenance/generated_help_runtime_contract.hpp",
+    "src/maintenance/generated_help_runtime_contract.cpp"
+  ]
+}

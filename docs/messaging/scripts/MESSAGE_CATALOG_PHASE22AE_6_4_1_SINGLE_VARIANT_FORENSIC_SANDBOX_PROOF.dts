@@ -1,0 +1,19 @@
+* MESSAGE_CATALOG_PHASE22AE_6_4_1_SINGLE_VARIANT_FORENSIC_SANDBOX_PROOF.dts
+* Fresh V1-only sandbox proof. Do not point this script at active roots.
+* Variant: APPEND, GO BOTTOM, REPLACE <field> WITH double-quoted literal.
+
+USE D:/code/ccode/docs/messaging/sandbox/phase22ae_6_4_1_single_variant_v1/messaging/SYSTEM_MESSAGES.dbf
+APPEND
+GO BOTTOM
+REPLACE SYMBOL WITH "MSG22AE641_V1_TEST"
+REPLACE STATUS WITH "SANDBOX"
+
+USE D:/code/ccode/docs/messaging/sandbox/phase22ae_6_4_1_single_variant_v1/messaging/SYSTEM_MESSAGE_TEXT.dbf
+APPEND
+GO BOTTOM
+REPLACE SYMBOL WITH "MSG22AE641_V1_TEST"
+REPLACE LOCALE WITH "en-US"
+REPLACE TEXT WITH "MSG22AE641_V1_TEXT"
+REPLACE STATUS WITH "SANDBOX"
+
+* End 6.4.1 V1-only forensic sandbox proof.

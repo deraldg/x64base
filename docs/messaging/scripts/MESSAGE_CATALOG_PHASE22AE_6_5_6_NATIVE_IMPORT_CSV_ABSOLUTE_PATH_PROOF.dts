@@ -1,0 +1,9 @@
+* MESSAGE_CATALOG_PHASE22AE_6_5_6_NATIVE_IMPORT_CSV_ABSOLUTE_PATH_PROOF.dts
+* Native DotTalk++ IMPORT proof using absolute DBF and CSV paths.
+* This is the primary proof path; it must not depend on SET PATH.
+USE D:/code/ccode/docs/messaging/sandbox/phase22ae_6_5_6_native_import_csv_v1/dbf/MSG656_MESSAGES_NATIVE_IMPORT.dbf
+IMPORT D:/code/ccode/docs/messaging/sandbox/phase22ae_6_5_6_native_import_csv_v1/import/MSG656_MESSAGES_NATIVE_IMPORT.csv
+USE D:/code/ccode/docs/messaging/sandbox/phase22ae_6_5_6_native_import_csv_v1/dbf/MSG656_MESSAGES_NATIVE_IMPORT.dbf
+USE D:/code/ccode/docs/messaging/sandbox/phase22ae_6_5_6_native_import_csv_v1/dbf/MSG656_TEXT_NATIVE_IMPORT.dbf
+IMPORT D:/code/ccode/docs/messaging/sandbox/phase22ae_6_5_6_native_import_csv_v1/import/MSG656_TEXT_NATIVE_IMPORT.csv
+USE D:/code/ccode/docs/messaging/sandbox/phase22ae_6_5_6_native_import_csv_v1/dbf/MSG656_TEXT_NATIVE_IMPORT.dbf

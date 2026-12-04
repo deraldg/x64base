@@ -1,0 +1,13 @@
+* MESSAGE_CATALOG_PHASE22AE_6_5_6_1_WORK_AREA_SELECT_IMPORT_ABSOLUTE_PATH_PROOF.dts
+* Native DotTalk++ IMPORT proof with explicit work-area discipline.
+* Absolute DBF and CSV paths are authoritative.
+SELECT 1
+USE D:/code/ccode/docs/messaging/sandbox/phase22ae_6_5_6_1_work_area_select_import_v1/dbf/MSG6561_MESSAGES_NATIVE_IMPORT.dbf
+IMPORT D:/code/ccode/docs/messaging/sandbox/phase22ae_6_5_6_1_work_area_select_import_v1/import/MSG6561_MESSAGES_NATIVE_IMPORT.csv
+SELECT MSG6561_MESSAGES_NATIVE_IMPORT
+COUNT
+SELECT 2
+USE D:/code/ccode/docs/messaging/sandbox/phase22ae_6_5_6_1_work_area_select_import_v1/dbf/MSG6561_TEXT_NATIVE_IMPORT.dbf
+IMPORT D:/code/ccode/docs/messaging/sandbox/phase22ae_6_5_6_1_work_area_select_import_v1/import/MSG6561_TEXT_NATIVE_IMPORT.csv
+SELECT MSG6561_TEXT_NATIVE_IMPORT
+COUNT

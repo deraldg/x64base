@@ -1,0 +1,20 @@
+* MESSAGE_CATALOG_PHASE22AE_6_5_10AM_READONLY_INDEX_LMDB_VERIFICATION.dts
+* READ-ONLY VERIFICATION ONLY.
+* No ZAP, IMPORT, APPEND, REPLACE, PACK, CDX CREATE, BUILDLMDB, or source mutation.
+* No QUIT here; quit manually in interactive runs.
+
+* Active SYSTEM_MESSAGES readback; USE output should show Valid Index/Indices if available.
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGES.dbf
+COUNT
+LIST ALL
+
+* Active SYSTEM_MESSAGE_TEXT readback; USE output should show Valid Index/Indices if available.
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGE_TEXT.dbf
+COUNT
+LIST ALL
+
+* Final cross-table readback.
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGES.dbf
+COUNT
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGE_TEXT.dbf
+COUNT

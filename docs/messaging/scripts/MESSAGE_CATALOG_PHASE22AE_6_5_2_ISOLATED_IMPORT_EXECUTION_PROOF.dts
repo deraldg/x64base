@@ -1,0 +1,9 @@
+* MESSAGE_CATALOG_PHASE22AE_6_5_2_ISOLATED_IMPORT_EXECUTION_PROOF.dts
+* Executes IMPORT against isolated sandbox DBF copies only.
+* Candidate CSVs are generated with headers matching target DBF fields.
+
+USE D:/code/ccode/docs/messaging/sandbox/phase22ae_6_5_2_isolated_import_execution_v1/dbf/SYSTEM_MESSAGES.dbf
+IMPORT D:/code/ccode/docs/messaging/sandbox/phase22ae_6_5_2_isolated_import_execution_v1/import/system_messages_import.csv
+
+USE D:/code/ccode/docs/messaging/sandbox/phase22ae_6_5_2_isolated_import_execution_v1/dbf/SYSTEM_MESSAGE_TEXT.dbf
+IMPORT D:/code/ccode/docs/messaging/sandbox/phase22ae_6_5_2_isolated_import_execution_v1/import/system_message_text_import.csv

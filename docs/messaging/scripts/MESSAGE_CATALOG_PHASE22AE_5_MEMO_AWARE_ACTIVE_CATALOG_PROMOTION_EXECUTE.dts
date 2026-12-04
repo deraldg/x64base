@@ -1,0 +1,73 @@
+* MESSAGE_CATALOG_PHASE22AE_5_MEMO_AWARE_ACTIVE_CATALOG_PROMOTION_EXECUTE.dts
+* Active mutation authorized by operator. Uses runtime USE/APPEND/REPLACE for memo handling.
+
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGES.dbf
+APPEND
+REPLACE SYMBOL WITH "MESSAGE_PROOF_MODE_STATUS"
+REPLACE STATUS WITH "ACTIVE"
+
+APPEND
+REPLACE SYMBOL WITH "MESSAGE_PROOF_BOUNDARY_NOTE"
+REPLACE STATUS WITH "ACTIVE"
+
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGE_TEXT.dbf
+APPEND
+REPLACE SYMBOL WITH "MESSAGE_PROOF_MODE_STATUS"
+REPLACE LOCALE WITH "en-US"
+REPLACE TEXT WITH "Message routing proof mode: {mode}"
+REPLACE STATUS WITH "ACTIVE"
+
+APPEND
+REPLACE SYMBOL WITH "MESSAGE_PROOF_MODE_STATUS"
+REPLACE LOCALE WITH "es"
+REPLACE TEXT WITH "Message routing proof mode: {mode} / Modo de prueba de enrutamiento de mensajes: {mode}"
+REPLACE STATUS WITH "ACTIVE"
+
+APPEND
+REPLACE SYMBOL WITH "MESSAGE_PROOF_MODE_STATUS"
+REPLACE LOCALE WITH "fr"
+REPLACE TEXT WITH "Message routing proof mode: {mode} / Mode de preuve du routage des messages : {mode}"
+REPLACE STATUS WITH "ACTIVE"
+
+APPEND
+REPLACE SYMBOL WITH "MESSAGE_PROOF_MODE_STATUS"
+REPLACE LOCALE WITH "de"
+REPLACE TEXT WITH "Message routing proof mode: {mode} / Nachrichten-Routing-Pruefmodus: {mode}"
+REPLACE STATUS WITH "ACTIVE"
+
+APPEND
+REPLACE SYMBOL WITH "MESSAGE_PROOF_MODE_STATUS"
+REPLACE LOCALE WITH "it"
+REPLACE TEXT WITH "Message routing proof mode: {mode} / Modalita prova instradamento messaggi: {mode}"
+REPLACE STATUS WITH "ACTIVE"
+
+APPEND
+REPLACE SYMBOL WITH "MESSAGE_PROOF_BOUNDARY_NOTE"
+REPLACE LOCALE WITH "en-US"
+REPLACE TEXT WITH "boundary: proof mode changes runtime diagnostic state only; no DBF/CDX/LMDB mutation; no runtime writeback"
+REPLACE STATUS WITH "ACTIVE"
+
+APPEND
+REPLACE SYMBOL WITH "MESSAGE_PROOF_BOUNDARY_NOTE"
+REPLACE LOCALE WITH "es"
+REPLACE TEXT WITH "boundary: proof mode changes runtime diagnostic state only; no DBF/CDX/LMDB mutation; no runtime writeback / limite: el modo de prueba solo cambia el estado diagnostico"
+REPLACE STATUS WITH "ACTIVE"
+
+APPEND
+REPLACE SYMBOL WITH "MESSAGE_PROOF_BOUNDARY_NOTE"
+REPLACE LOCALE WITH "fr"
+REPLACE TEXT WITH "boundary: proof mode changes runtime diagnostic state only; no DBF/CDX/LMDB mutation; no runtime writeback / limite : le mode de preuve ne change que l'etat diagnostique"
+REPLACE STATUS WITH "ACTIVE"
+
+APPEND
+REPLACE SYMBOL WITH "MESSAGE_PROOF_BOUNDARY_NOTE"
+REPLACE LOCALE WITH "de"
+REPLACE TEXT WITH "boundary: proof mode changes runtime diagnostic state only; no DBF/CDX/LMDB mutation; no runtime writeback / Grenze: Der Pruefmodus aendert nur den Diagnosestatus"
+REPLACE STATUS WITH "ACTIVE"
+
+APPEND
+REPLACE SYMBOL WITH "MESSAGE_PROOF_BOUNDARY_NOTE"
+REPLACE LOCALE WITH "it"
+REPLACE TEXT WITH "boundary: proof mode changes runtime diagnostic state only; no DBF/CDX/LMDB mutation; no runtime writeback / confine: la modalita prova cambia solo lo stato diagnostico"
+REPLACE STATUS WITH "ACTIVE"
+

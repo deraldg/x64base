@@ -1,0 +1,27 @@
+* MESSAGE_CATALOG_PHASE22AE_6_5_10AS_MESSAGING_WORKSPACE_PROFILE_PROOF.dts
+* Controlled workspace profile proof for active messaging catalog.
+* This proof creates/overwrites only the dedicated workspace profile when authorized by staging:
+*   messages_profile_phase22ae_6_5_10as
+* No DBF mutation, no CDX ADDTAG, no BUILDLMDB, no HELP DATA mutation, no CMDHELPCHK mutation.
+* No QUIT here; quit manually in interactive runs.
+
+SET PATH DBF TO MESSAGING
+SET PATH INDEXES TO INDEXES\MESSAGING
+SET PATH LMDB TO LMDB\MESSAGING
+
+WORKSPACE OPEN DBF CDX
+WORKSPACE
+DBAREAS
+STRUCT ALL
+
+WORKSPACE SAVE messages_profile_phase22ae_6_5_10as
+WORKSPACE CLOSE
+WORKSPACE LOAD messages_profile_phase22ae_6_5_10as
+WORKSPACE
+DBAREAS
+STRUCT ALL
+
+SELECT 0
+COUNT
+SELECT 1
+COUNT

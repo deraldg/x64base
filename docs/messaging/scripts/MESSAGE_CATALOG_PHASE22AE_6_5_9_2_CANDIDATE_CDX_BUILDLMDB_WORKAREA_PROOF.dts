@@ -1,0 +1,31 @@
+* MESSAGE_CATALOG_PHASE22AE_6_5_9_2_CANDIDATE_CDX_BUILDLMDB_WORKAREA_PROOF.dts
+* Candidate-only CDX + BUILDLMDB usable-index proof.
+* Uses explicit work areas SELECT 1 and SELECT 2. Keeps both tables open for WORKSPACE/RDBMS visibility.
+* Do not use SET CDX. Do not use SET INDEXES TO. Do not use SELECT 0 for this two-table proof.
+SETPATH DBF D:/code/ccode/docs/messaging/candidates/phase22ae_6_5_8_active_basename_candidate_v1/dbf
+SETPATH INDEXES D:/code/ccode/docs/messaging/candidates/phase22ae_6_5_8_active_basename_candidate_v1/indexes
+SETPATH LMDB D:/code/ccode/docs/messaging/candidates/phase22ae_6_5_8_active_basename_candidate_v1/lmdb
+SET PATH
+SELECT 1
+USE SYSTEM_MESSAGES
+CDX CREATE
+CDX ADDTAG SYMBOL
+CDX ADDTAG STATUS
+CDX ADDTAG SRC
+BUILDLMDB
+SET INDEX TO SYSTEM_MESSAGES
+SET ORDER TO TAG SYMBOL
+TOP
+COUNT
+SELECT 2
+USE SYSTEM_MESSAGE_TEXT
+CDX CREATE
+CDX ADDTAG SYMBOL
+CDX ADDTAG LOCALE
+CDX ADDTAG STATUS
+BUILDLMDB
+SET INDEX TO SYSTEM_MESSAGE_TEXT
+SET ORDER TO TAG SYMBOL
+TOP
+COUNT
+WORKSPACE

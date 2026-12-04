@@ -1,0 +1,28 @@
+* MESSAGE_CATALOG_PHASE22AE_6_5_10AD_TWO_TABLE_PROMOTION_SEQUENCE_V1.dts
+* ACTIVE TWO-TABLE V1 MICRO PROOF - diagnostic only.
+* Variant: SYSTEM_MESSAGES first, then SYSTEM_MESSAGE_TEXT, with readback after each table.
+* No QUIT here; quit manually in interactive runs.
+
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGES.dbf
+COUNT
+ZAP
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGES.dbf
+IMPORT D:/code/ccode/docs/messaging/apply/phase22ae_6_5_10ad_two_table_promotion_sequence_v1/import/system_messages_full14_two_table_sequence.csv
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGES.dbf
+COUNT
+LIST ALL
+
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGE_TEXT.dbf
+COUNT
+ZAP
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGE_TEXT.dbf
+IMPORT D:/code/ccode/docs/messaging/apply/phase22ae_6_5_10ad_two_table_promotion_sequence_v1/import/system_message_text_full70_two_table_sequence.csv
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGE_TEXT.dbf
+COUNT
+LIST ALL
+
+* Final cross-table readback
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGES.dbf
+COUNT
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGE_TEXT.dbf
+COUNT

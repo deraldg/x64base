@@ -1,0 +1,18 @@
+* MESSAGE_CATALOG_PHASE22AE_6_5_9_CANDIDATE_CDX_REBUILD.dts
+* Candidate-only CDX rebuild. If SET INDEXES syntax is not accepted, stop and report output.
+* No active DBF/CDX/LMDB mutation is authorized.
+SET INDEXES TO D:/code/ccode/docs/messaging/candidates/phase22ae_6_5_8_active_basename_candidate_v1/indexes
+SELECT 1
+USE D:/code/ccode/docs/messaging/candidates/phase22ae_6_5_8_active_basename_candidate_v1/dbf/SYSTEM_MESSAGES.dbf
+CDX CREATE
+CDX ADDTAG SYMBOL
+CDX ADDTAG STATUS
+CDX ADDTAG SRC
+COUNT
+SELECT 2
+USE D:/code/ccode/docs/messaging/candidates/phase22ae_6_5_8_active_basename_candidate_v1/dbf/SYSTEM_MESSAGE_TEXT.dbf
+CDX CREATE
+CDX ADDTAG SYMBOL
+CDX ADDTAG LOCALE
+CDX ADDTAG STATUS
+COUNT

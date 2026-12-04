@@ -1,0 +1,4 @@
+* MESSAGE_CATALOG_PHASE22AE_6_5_6_1_DBF_PATH_LOCATION_SETUP.dts
+* Convenience helper for DBF path-location workflows.
+* Absolute path proof remains authoritative.
+SET PATH TO D:/code/ccode/docs/messaging/sandbox/phase22ae_6_5_6_1_work_area_select_import_v1/dbf

@@ -1,0 +1,17 @@
+* MESSAGE_CATALOG_PHASE22AE_6_5_10AI_POST_PROMOTION_FRESH_READBACK.dts
+* FRESH-RUNTIME READBACK ONLY - no mutation commands.
+* No QUIT here; quit manually in interactive runs.
+
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGES.dbf
+COUNT
+LIST ALL
+
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGE_TEXT.dbf
+COUNT
+LIST ALL
+
+* Final cross-table fresh readback
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGES.dbf
+COUNT
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGE_TEXT.dbf
+COUNT

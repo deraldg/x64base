@@ -1,0 +1,9 @@
+* MESSAGE_CATALOG_PHASE22AE_6_5_8_ACTIVE_BASENAME_CANDIDATE_READBACK.dts
+* Candidate-only active-basename readback proof.
+* Opens candidate SYSTEM_* DBFs by absolute path. No import, no rebuild, no active mutation.
+SELECT 1
+USE D:/code/ccode/docs/messaging/candidates/phase22ae_6_5_8_active_basename_candidate_v1/dbf/SYSTEM_MESSAGES.dbf
+COUNT
+SELECT 2
+USE D:/code/ccode/docs/messaging/candidates/phase22ae_6_5_8_active_basename_candidate_v1/dbf/SYSTEM_MESSAGE_TEXT.dbf
+COUNT

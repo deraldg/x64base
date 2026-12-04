@@ -1,0 +1,15 @@
+* MESSAGE_CATALOG_PHASE22AE_6_5_4_FULL_STATE_ZAP_IMPORT_SANDBOX_PROOF.dts
+* Sandbox-only proof: ZAP isolated copies, reopen, then import full 14/70 candidate state.
+* ZAP closes the current table, so each IMPORT must reopen the sandbox DBF first.
+* No active catalog path is used.
+
+USE D:/code/ccode/docs/messaging/sandbox/phase22ae_6_5_4_full_state_zap_import_v1/dbf/SYSTEM_MESSAGES.dbf
+ZAP
+USE D:/code/ccode/docs/messaging/sandbox/phase22ae_6_5_4_full_state_zap_import_v1/dbf/SYSTEM_MESSAGES.dbf
+IMPORT D:/code/ccode/docs/messaging/sandbox/phase22ae_6_5_4_full_state_zap_import_v1/import/system_messages_full_state_zap_import.csv
+
+USE D:/code/ccode/docs/messaging/sandbox/phase22ae_6_5_4_full_state_zap_import_v1/dbf/SYSTEM_MESSAGE_TEXT.dbf
+ZAP
+USE D:/code/ccode/docs/messaging/sandbox/phase22ae_6_5_4_full_state_zap_import_v1/dbf/SYSTEM_MESSAGE_TEXT.dbf
+IMPORT D:/code/ccode/docs/messaging/sandbox/phase22ae_6_5_4_full_state_zap_import_v1/import/system_message_text_full_state_zap_import.csv
+

@@ -1,0 +1,29 @@
+* MESSAGE_CATALOG_PHASE22AE_6_5_10AH_GUARDED_FINAL_PROMOTION_EXECUTE.dts
+* ACTIVE FINAL PROMOTION - uses proven 10AD V1 pattern.
+* No QUIT here; quit manually in interactive runs.
+
+* 1. Promote SYSTEM_MESSAGES and immediately read back.
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGES.dbf
+COUNT
+ZAP
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGES.dbf
+IMPORT D:/code/ccode/docs/messaging/apply/phase22ae_6_5_10ah_guarded_final_promotion_v1/import/system_messages_final_promotion_full14.csv
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGES.dbf
+COUNT
+LIST ALL
+
+* 2. Promote SYSTEM_MESSAGE_TEXT and immediately read back.
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGE_TEXT.dbf
+COUNT
+ZAP
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGE_TEXT.dbf
+IMPORT D:/code/ccode/docs/messaging/apply/phase22ae_6_5_10ah_guarded_final_promotion_v1/import/system_message_text_final_promotion_full70.csv
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGE_TEXT.dbf
+COUNT
+LIST ALL
+
+* 3. Final cross-table readback required.
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGES.dbf
+COUNT
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGE_TEXT.dbf
+COUNT

@@ -1,0 +1,21 @@
+# Phase 22AE.6.5.10DA-B HELP/CMDHELPCHK Candidate Table Native Materialization Proof Review
+
+- Status: MESSAGE_CATALOG_PHASE22AE_6_5_10DA_B_HELP_CMDHELPCHK_CANDIDATE_TABLE_NATIVE_MATERIALIZATION_PROOF_REVIEW_GREEN_DBF_CDX_LMDB_READBACK_PROVEN_APPLY_HELD
+- Validation issues: 0
+- CZ-B status green: 1
+- CZ-B savepoint present: 1
+- Transcript exists: 1
+- Tables passed: 3/3
+- Tags passed: 5/5
+- Artifacts observed: 9/9
+- HELP/CMDHELPCHK candidate native materialization proven: 1
+- Apply ready: 0
+- Apply execution authorized now: 0
+- HELP DATA apply executed: 0
+- CMDHELPCHK apply executed: 0
+- Source mutation authorized now: 0
+- Active catalog mutation observed by review: 0
+- Active DBF/CDX/LMDB mutation observed by review: 0
+- Workspace mutation observed by review: 0
+- Latest pointer changed by DA-B: 0
+- Next gate: HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10DB_B_HELP_CMDHELPCHK_NATIVE_MATERIALIZATION_DECISION_PACKAGE

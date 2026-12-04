@@ -1,0 +1,8 @@
+* MESSAGE_CATALOG_PHASE22AE_6_5_3_FULL_CANDIDATE_REBUILD_SANDBOX_PROOF.dts
+* Sandbox-only broad field mapping import proof.
+
+USE D:/code/ccode/docs/messaging/sandbox/phase22ae_6_5_3_full_candidate_rebuild_v1/dbf/SYSTEM_MESSAGES.dbf
+IMPORT D:/code/ccode/docs/messaging/sandbox/phase22ae_6_5_3_full_candidate_rebuild_v1/import/system_messages_full_candidate_import.csv
+
+USE D:/code/ccode/docs/messaging/sandbox/phase22ae_6_5_3_full_candidate_rebuild_v1/dbf/SYSTEM_MESSAGE_TEXT.dbf
+IMPORT D:/code/ccode/docs/messaging/sandbox/phase22ae_6_5_3_full_candidate_rebuild_v1/import/system_message_text_full_candidate_import.csv

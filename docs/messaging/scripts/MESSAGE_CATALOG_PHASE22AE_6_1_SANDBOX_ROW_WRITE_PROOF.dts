@@ -1,0 +1,17 @@
+* MESSAGE_CATALOG_PHASE22AE_6_1_SANDBOX_ROW_WRITE_PROOF.dts
+* Sandbox-only proof. Do not point this script at active catalog roots.
+* It tests whether USE/APPEND/REPLACE writes key/text fields in a copied messaging DBF.
+
+USE D:/code/ccode/docs/messaging/sandbox/phase22ae_6_1_row_write_proof_v1/messaging/SYSTEM_MESSAGES.dbf
+APPEND
+REPLACE SYMBOL WITH "MSG22AE61_SANDBOX_ROW_WRITE_TEST"
+REPLACE STATUS WITH "SANDBOX"
+
+USE D:/code/ccode/docs/messaging/sandbox/phase22ae_6_1_row_write_proof_v1/messaging/SYSTEM_MESSAGE_TEXT.dbf
+APPEND
+REPLACE SYMBOL WITH "MSG22AE61_SANDBOX_ROW_WRITE_TEST"
+REPLACE LOCALE WITH "en-US"
+REPLACE TEXT WITH "Phase 22AE.6.1 sandbox row write proof text"
+REPLACE STATUS WITH "SANDBOX"
+
+* End sandbox row write proof.

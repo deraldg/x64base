@@ -1,0 +1,32 @@
+* MESSAGE_CATALOG_PHASE22AE_6_5_10AQ_SET_MESSAGE_CATALOG_READONLY_CONTRACT_PROOF.dts
+* READ-ONLY low-level SET MESSAGE CATALOG CHECK/GET proof.
+* No ZAP, IMPORT, APPEND, REPLACE, PACK, CDX CREATE, BUILDLMDB, source mutation, HELP mutation, or CMDHELPCHK mutation.
+* GET syntax is being probed; usage/unknown syntax is a review result, not a DBF failure.
+* No QUIT here; quit manually in interactive runs.
+
+* 1. Direct low-level check surface advertised by MSGMGR.
+SET MESSAGE CATALOG CHECK
+
+* 2. Direct low-level get/read surface probes. Exact syntax may be refined by this proof.
+SET MESSAGE CATALOG GET
+SET MESSAGE CATALOG GET MESSAGE_PROOF_MODE_STATUS en-US
+SET MESSAGE CATALOG GET MESSAGE_PROOF_MODE_STATUS es
+SET MESSAGE CATALOG GET MESSAGE_PROOF_BOUNDARY_NOTE en-US
+SET MESSAGE CATALOG GET MESSAGE_PROOF_BOUNDARY_NOTE it
+
+* 3. Keep MSGMGR context visible after low-level probes.
+MSGMGR STATUS
+
+* 4. Final active table readback after probes.
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGES.dbf
+COUNT
+LIST ALL
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGE_TEXT.dbf
+COUNT
+LIST ALL
+
+* 5. Final cross-table count proof.
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGES.dbf
+COUNT
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGE_TEXT.dbf
+COUNT

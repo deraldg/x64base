@@ -1,0 +1,4 @@
+* MESSAGE_CATALOG_PHASE22AE_6_5_6_DBF_PATH_LOCATION_SETUP.dts
+* Convenience/manual helper for setting the DBF path location.
+* The absolute-path proof script remains authoritative.
+SET PATH TO D:/code/ccode/docs/messaging/sandbox/phase22ae_6_5_6_native_import_csv_v1/dbf

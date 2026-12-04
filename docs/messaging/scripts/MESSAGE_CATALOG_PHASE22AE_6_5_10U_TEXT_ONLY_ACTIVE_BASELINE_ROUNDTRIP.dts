@@ -1,0 +1,10 @@
+* MESSAGE_CATALOG_PHASE22AE_6_5_10U_TEXT_ONLY_ACTIVE_BASELINE_ROUNDTRIP.dts
+* ACTIVE TEXT-ONLY MICRO PROOF - diagnostic only.
+* No QUIT here; quit manually in interactive runs.
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGE_TEXT.dbf
+ZAP
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGE_TEXT.dbf
+IMPORT D:/code/ccode/docs/messaging/apply/phase22ae_6_5_10u_text_only_active_baseline_roundtrip_v1/import/system_message_text_baseline60_roundtrip.csv
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGE_TEXT.dbf
+COUNT
+LIST ALL

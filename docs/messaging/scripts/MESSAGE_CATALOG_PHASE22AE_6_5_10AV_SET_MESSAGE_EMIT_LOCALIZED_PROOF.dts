@@ -1,0 +1,43 @@
+* MESSAGE_CATALOG_PHASE22AE_6_5_10AV_SET_MESSAGE_EMIT_LOCALIZED_PROOF.dts
+* READ-ONLY proof of SET MESSAGE EMIT localized/runtime message surface.
+* No ZAP, IMPORT, APPEND, REPLACE, PACK, CDX CREATE, BUILDLMDB, source mutation, HELP mutation, or CMDHELPCHK mutation.
+* If EMIT syntax reports usage, that is a syntax-review result, not a DBF failure.
+* No QUIT here; quit manually in interactive runs.
+
+* 1. Confirm active provider before EMIT probes.
+SET MESSAGE CATALOG CHECK
+
+* 2. Base EMIT usage/probe surface.
+SET MESSAGE EMIT
+
+* 3. Proof symbol localized emission probes.
+SET MESSAGE EMIT MESSAGE_PROOF_MODE_STATUS
+SET MESSAGE EMIT MESSAGE_PROOF_MODE_STATUS LOCALE en-US
+SET MESSAGE EMIT MESSAGE_PROOF_MODE_STATUS LOCALE es
+SET MESSAGE EMIT MESSAGE_PROOF_MODE_STATUS LOCALE fr
+SET MESSAGE EMIT MESSAGE_PROOF_MODE_STATUS LOCALE de
+SET MESSAGE EMIT MESSAGE_PROOF_MODE_STATUS LOCALE it
+
+SET MESSAGE EMIT MESSAGE_PROOF_BOUNDARY_NOTE
+SET MESSAGE EMIT MESSAGE_PROOF_BOUNDARY_NOTE LOCALE en-US
+SET MESSAGE EMIT MESSAGE_PROOF_BOUNDARY_NOTE LOCALE es
+SET MESSAGE EMIT MESSAGE_PROOF_BOUNDARY_NOTE LOCALE fr
+SET MESSAGE EMIT MESSAGE_PROOF_BOUNDARY_NOTE LOCALE de
+SET MESSAGE EMIT MESSAGE_PROOF_BOUNDARY_NOTE LOCALE it
+
+* 4. Command-house context after EMIT probes.
+MSGMGR STATUS
+
+* 5. Final active table readback after probes.
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGES.dbf
+COUNT
+LIST ALL
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGE_TEXT.dbf
+COUNT
+LIST ALL
+
+* 6. Final count proof.
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGES.dbf
+COUNT
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGE_TEXT.dbf
+COUNT

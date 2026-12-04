@@ -1,0 +1,80 @@
+{
+  "contract": "generated_help_schema_contract",
+  "hard_requirements": [
+    "No generated active-apply candidate row may contain blank required numeric/link/count fields.",
+    "Runtime smoke scripts must use explicit SETPATH DBF and SETPATH INDEXES.",
+    "Runtime smoke scripts must not contain DO cmdhelp or GOTO <n> placeholders.",
+    "DOTSCRIPT OUT startup banner marker is optional; workspace and target row markers are required.",
+    "The Python CLI must run directly as a file and as an importable package."
+  ],
+  "held_gates": [
+    "active_HELP_apply",
+    "CMDHELPCHK_apply",
+    "source_command_docs",
+    "latest_pointer",
+    "CDX_LMDB_rebuild"
+  ],
+  "purpose": "Machine-readable contract for generated source-locale HELP candidate rows before active apply.",
+  "tables": {
+    "HELP_ARTIFACTS": [
+      "ID",
+      "CATALOG",
+      "COMMAND",
+      "CMDKEY",
+      "OWNER",
+      "KIND",
+      "SOURCE",
+      "CONFID",
+      "SEVERITY",
+      "NAME",
+      "ORD",
+      "TEXT"
+    ],
+    "HELP_LINE": [
+      "LINEID",
+      "ARTID",
+      "TOPICKEY",
+      "CATALOG",
+      "TOPIC",
+      "KIND",
+      "SOURCE",
+      "CONFID",
+      "SEVERITY",
+      "NAME",
+      "ROLE",
+      "LINE_NO",
+      "PART_NO",
+      "TEXT"
+    ],
+    "HELP_SECTION": [
+      "SECTID",
+      "ARTID",
+      "TOPICID",
+      "TOPICKEY",
+      "KIND",
+      "SOURCE",
+      "CONFID",
+      "SEVERITY",
+      "NAME",
+      "ORD",
+      "NLINES"
+    ],
+    "HELP_TOPIC": [
+      "TOPICID",
+      "TOPICKEY",
+      "CATALOG",
+      "TOPIC",
+      "TOPICTYPE",
+      "STATUS",
+      "IMPLEMENT",
+      "SUPPORTED",
+      "PRIMARY",
+      "CONFID",
+      "TITLE",
+      "SUMMARY",
+      "SECTIONS",
+      "LINES"
+    ]
+  },
+  "version": "phase22ae_6_5_10en_b_v1_1"
+}

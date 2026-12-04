@@ -1,0 +1,7 @@
+* MESSAGE_CATALOG_PHASE22AE_6_3_RUN_ALL_ALTERNATIVE_SANDBOX_WRITE_PROOFS.dts
+* Runs every 22AE.6.3 sandbox-only variant. Active catalog roots are not targeted.
+
+DO D:/code/ccode/docs/messaging/scripts/MESSAGE_CATALOG_PHASE22AE_6_3_V1_GO_BOTTOM_WITH_DOUBLE_QUOTES.dts
+DO D:/code/ccode/docs/messaging/scripts/MESSAGE_CATALOG_PHASE22AE_6_3_V2_BOTTOM_WITH_DOUBLE_QUOTES.dts
+DO D:/code/ccode/docs/messaging/scripts/MESSAGE_CATALOG_PHASE22AE_6_3_V3_GO_BOTTOM_REPLACE_NO_WITH.dts
+DO D:/code/ccode/docs/messaging/scripts/MESSAGE_CATALOG_PHASE22AE_6_3_V4_GO_BOTTOM_WITH_UNQUOTED_TOKENS.dts

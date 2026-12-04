@@ -1,0 +1,14 @@
+* MESSAGE_CATALOG_PHASE22AE_6_5_10_GUARDED_ACTIVE_PROMOTION_EXECUTE.dts
+* ACTIVE CATALOG MUTATION SCRIPT - generated only after explicit authorization.
+* ZAP closes the table; each IMPORT reopens the active DBF first.
+* No QUIT here; quit manually in interactive runs.
+
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGES.dbf
+ZAP
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGES.dbf
+IMPORT D:/code/ccode/docs/messaging/apply/phase22ae_6_5_10_guarded_active_promotion_execution_v1/import/system_messages_active_promotion_full_state.csv
+
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGE_TEXT.dbf
+ZAP
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGE_TEXT.dbf
+IMPORT D:/code/ccode/docs/messaging/apply/phase22ae_6_5_10_guarded_active_promotion_execution_v1/import/system_message_text_active_promotion_full_state.csv

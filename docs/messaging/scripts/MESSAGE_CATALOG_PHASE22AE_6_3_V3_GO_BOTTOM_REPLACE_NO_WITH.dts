@@ -1,0 +1,19 @@
+* MESSAGE_CATALOG_PHASE22AE_6_3_V3_GO_BOTTOM_REPLACE_NO_WITH.dts
+* Sandbox-only alternative write proof: APPEND, GO BOTTOM, REPLACE field double-quoted literal without WITH
+* Active catalog roots must not appear below.
+
+USE D:/code/ccode/docs/messaging/sandbox/phase22ae_6_3_alternative_write_proof_v1/V3_GO_BOTTOM_REPLACE_NO_WITH/messaging/SYSTEM_MESSAGES.dbf
+APPEND
+GO BOTTOM
+REPLACE SYMBOL "MSG22AE63_V3_TEST"
+REPLACE STATUS "SANDBOX"
+
+USE D:/code/ccode/docs/messaging/sandbox/phase22ae_6_3_alternative_write_proof_v1/V3_GO_BOTTOM_REPLACE_NO_WITH/messaging/SYSTEM_MESSAGE_TEXT.dbf
+APPEND
+GO BOTTOM
+REPLACE SYMBOL "MSG22AE63_V3_TEST"
+REPLACE LOCALE "en-US"
+REPLACE TEXT "MSG22AE63_V3_TEXT"
+REPLACE STATUS "SANDBOX"
+
+* End variant.

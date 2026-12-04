@@ -1,0 +1,19 @@
+* MESSAGE_CATALOG_PHASE22AE_6_4_3_FULLY_ISOLATED_SANDBOX_WRITE_PROOF.dts
+* Fully isolated attempt: sandbox DBFs have co-located CDX and sandbox-local index/LMDB copies.
+* Active/default roots are fingerprinted before/after by Python validator.
+
+USE D:/code/ccode/docs/messaging/sandbox/phase22ae_6_4_3_fully_isolated_v1/dbf/SYSTEM_MESSAGES.dbf
+APPEND
+GO BOTTOM
+REPLACE SYMBOL WITH "MSG22AE643_ISO_V1_TEST"
+REPLACE STATUS WITH "SANDBOX"
+
+USE D:/code/ccode/docs/messaging/sandbox/phase22ae_6_4_3_fully_isolated_v1/dbf/SYSTEM_MESSAGE_TEXT.dbf
+APPEND
+GO BOTTOM
+REPLACE SYMBOL WITH "MSG22AE643_ISO_V1_TEST"
+REPLACE LOCALE WITH "en-US"
+REPLACE TEXT WITH "MSG22AE643_ISO_V1_TEXT"
+REPLACE STATUS WITH "SANDBOX"
+
+* End 6.4.3 fully isolated sandbox proof.

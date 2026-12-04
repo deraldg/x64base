@@ -1,0 +1,9 @@
+* MESSAGE_CATALOG_PHASE22AE_6_5_10X_CANDIDATE10_TEXT_APPEND_MICRO_PROOF.dts
+* ACTIVE TEXT-ONLY CANDIDATE10 APPEND MICRO PROOF - diagnostic only.
+* No QUIT here; quit manually in interactive runs.
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGE_TEXT.dbf
+COUNT
+IMPORT D:/code/ccode/docs/messaging/apply/phase22ae_6_5_10x_candidate10_text_append_micro_proof_v1/import/system_message_text_candidate10_append_only.csv
+USE D:/code/ccode/dottalkpp/data/messaging/SYSTEM_MESSAGE_TEXT.dbf
+COUNT
+LIST ALL

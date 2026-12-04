@@ -86,6 +86,10 @@ DartConfiguration.tcl
 /docs/messaging/backups/
 /docs/messaging/reports/
 /docs/messaging/sandbox/
+# Split 2026-12-04 (owner): the rest of docs/messaging's generated output.
+# Producers are mapped in docs/messaging/README.md and GENERATED_OUTPUTS_MANIFEST.csv.
+/docs/messaging/candidates/
+/docs/messaging/runlog/
 /docs/manuals/developer/manualgen/reports/*
 # Two files here are CITED as evidence by proof.product.manualgen.board_preserved, so
 # they are exempt while the rest of the directory stays ignored. Two gitignore rules

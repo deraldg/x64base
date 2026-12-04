@@ -1,0 +1,5 @@
+* MESSAGE_CATALOG_PHASE22AE_6_5_4_UNIQUE_BASENAME_PATH_BINDING_PROOF.dts
+* Opens unique-basename copies of the rebuilt 14/70 sandbox DBFs.
+* Purpose: prove whether DotTalk++ USE can bind to non-active absolute sandbox paths.
+USE D:/code/ccode/docs/messaging/sandbox/phase22ae_6_5_4_sandbox_path_binding_v1/dbf/MSG653_MESSAGES_REBUILT.dbf
+USE D:/code/ccode/docs/messaging/sandbox/phase22ae_6_5_4_sandbox_path_binding_v1/dbf/MSG653_TEXT_REBUILT.dbf

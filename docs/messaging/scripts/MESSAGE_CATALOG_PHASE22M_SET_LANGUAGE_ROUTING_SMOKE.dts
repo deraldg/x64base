@@ -1,0 +1,4 @@
+* MESSAGE_CATALOG_PHASE22M_SET_LANGUAGE_ROUTING_SMOKE.dts
+* First real low-risk runtime routing smoke for SET LANGUAGE status.
+SET LANGUAGE es
+SET MESSAGE CATALOG CHECK
