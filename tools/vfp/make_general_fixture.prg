@@ -14,9 +14,9 @@
 *   COPY MEMO PIC TO note_out.txt      (byte-equal to note.txt,
 *                                       "packaged file from Package")
 *   GO 2
-*   COPY MEMO PIC TO pic_out.bmp       (byte-equal to pic.bmp IF the
-*                                       class is PBrush; any other
-*                                       class must refuse and name it)
+*   COPY MEMO PIC TO pic_out.bmp       (byte-equal to pic.bmp when the
+*                                       class is PBrush or Package; any
+*                                       other class must refuse, naming it)
 *
 * RUN 2026-12-04 (VFP 9 on the Windows 11 host, via vfp9.exe -t and a
 * wrapper that CDs to a scratch dir and QUITs). GENFIX.DBF 379 B,
