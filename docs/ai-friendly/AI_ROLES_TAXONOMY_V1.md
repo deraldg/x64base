@@ -72,8 +72,69 @@ GPTbase's knowledge bundle is a snapshot; **refresh it when the project moves or
 discipline that produced this taxonomy -- write it down while it is fresh, or the boundary is lost and
 the next person makes a local model a member, or trusts a stale hosted advisor as truth.
 
+## The four layers, and the rule that keeps AI optional
+
+*Added 2026-12-03 on an owner request. The roles above say which AI does what; this section says
+where AI sits in the tree, and what must not depend on it.*
+
+| Layer | What it is | Where it lives |
+|---|---|---|
+| **x64base** | The engine: storage, indexes, memo, expressions, SQLSEL, the product binaries | `src/`, `include/`, CMake |
+| **DotTalk++** | The command surface people use, and the test bed that proves it (regression specs, DotScript) | `src/cli/`, `dottalkpp/`, `tests/` |
+| **LabTalk** | Tooling and process: build and promotion scripts, gates, lanes and their claims, runs, proofs, rulings | `tools/`, `labtalk/` (except `ai_portal/`), `coordination/` |
+| **xAIbase** | The AI context layer: front doors, seeds, recall, memory, skills, AI-portal registries, AI handoffs | see below |
+
+**The rule: AI is optional and orthogonal.** Everything AI-side is plain text and scripts in git.
+Human-only development (build, test, claim a lane, commit, promote, publish) must keep working if
+every AI tool disappears. Optional AI features in the product are allowed when they fail cleanly
+without the AI: `BBS CHAT` reports an error when the local Ollama is not running, and nothing else
+needs it.
+
+**What counts as xAIbase.** AI-only material: `CLAUDE.md`, `AGENTS.md`, `AI_README.md`,
+`AI_PORTAL.md`, `.claude/`, `labtalk/ai_portal/`, `docs/ai-friendly/`, `docs/agents/`,
+`tools/ai_plugins/`, `tools/memory/`, `src/AIPortal/`, the AI-portal registries in
+`labtalk/registries/` (`ai_*`, `portal_*`, `agent_assignment_*`, `aif136_*`) and the Copilot agent
+files under `.github/`. The authoritative list is the `AI_ROOTS` table in
+`tools/staging/check_ai_orthogonality.py`; this paragraph restates it for reading and the script
+wins where they differ.
+
+**What does not count, by owner ruling 2026-12-03.** Lane claims (`coordination/aif/`), run and
+proof records, lessons, and `tools/coordination/` are LabTalk process. People use them too
+(`AIFgen.ps1` defaults to `member.derald`), so "AI disappears" must not take the lane history
+with it.
+
+**The two directions, enforced by the pre-push gate (check 6b):**
+
+- *Forward:* no CMake file, product source (`src/`, `include/`, `bindings/`, `gui/`), packaging
+  script or build entry script references an xAIbase path in code. Comments are stripped first;
+  citing a ruling in a comment is documentation, not a dependency.
+- *Reverse:* the build scripts, `AIFgen.ps1`, the lane allocator, the pre-push gate and its role
+  guard, and every CMake file never invoke an AI CLI, call a hosted AI endpoint, or read an AI
+  provider API key.
+- *Structure:* `src/AIPortal/` holds `.cpp` drafts with native names inside the product source
+  tree, and a single exclusion in `src/CMakeLists.txt` keeps them out of `dottalkpp`. While a
+  compilable file lives there, that exclusion must exist.
+
+Known exceptions sit in `tools/staging/ai_orthogonality_allowlist.txt`, one line per (file, layer
+root), each with a reason. A new root named from an allowlisted file still blocks, and a line that
+stops matching is reported as FIXED so the list cannot only grow.
+
+**Measured 2026-12-03, when the gate was wired:** 0 new forward references, 0 reverse, structure
+ok. Three soft spots were found and left as they are:
+
+1. `MAINT AI` (`src/cli/cmd_maint.cpp:209-255`) prints 18 xAIbase paths as display text. The engine
+   never opens them (allowlisted). It spells `docs/AI-Friendly`, which is wrong on Linux, and its
+   reading order predates the `AI_README.md` front door.
+2. `src/AIPortal/` (71 tracked files of AI session material) is xAIbase living inside the product
+   tree. Moving it out would retire the structure check.
+3. Six of the pre-push gate's checkers live in `labtalk/ai_portal/`. They are plain Python, and the
+   gate skips a missing checker with a notice, so this is not a dependency on an AI tool.
+
 ## Provenance
 
 AIF-058, 2026-07-25, continues run AIPR-20260725-001. Companion lanes: AFB/Ollama isolated runtime
 (`app.labtalk.afb`), GPTbase hosted GPT, AI-BBS worklog/handoff (AIF-057). First artifact of the
 portal capability inventory called for in `AI_PORTAL_HARDENING_LANE_V1.md`.
+
+Layer map and the AI-orthogonality rule added 2026-12-03 (owner request, project thread "Document
+xAIbase layer and enforce AI orthogonality"); gate `tools/staging/check_ai_orthogonality.py`.

@@ -1,0 +1,20 @@
+# ai-orthogonality allowlist -- read by tools/staging/check_ai_orthogonality.py
+#
+# Forward references from product code to xAIbase that existed when the gate
+# was written (2026-12-03), each accepted on purpose and with a reason.
+# Format:  <path> :: <xAIbase root key> :: <reason>
+# The key is the bracketed name the checker prints (front-door, labtalk/ai_portal/, ...).
+#
+# A line here is NOT an endorsement of the design. It says "known, counted,
+# and not a dependency". The checker reports a line that matches nothing as
+# FIXED; delete it then, because a list that only grows stops describing anything.
+
+# MAINT AI (src/cli/cmd_maint.cpp:209-255) prints where the optional AI layer
+# lives. Display text only: the engine never opens these paths. Known drift,
+# reported 2026-12-03 and left for a separate change: it spells docs/AI-Friendly
+# (the folder is docs/ai-friendly, wrong on Linux) and its reading order
+# predates the AI_README front door.
+src/cli/cmd_maint.cpp :: front-door :: MAINT AI display text, not opened at runtime
+src/cli/cmd_maint.cpp :: labtalk/ai_portal/ :: MAINT AI display text, not opened at runtime
+src/cli/cmd_maint.cpp :: labtalk/registries/<ai> :: MAINT AI display text, not opened at runtime
+src/cli/cmd_maint.cpp :: docs/ai-friendly/ :: MAINT AI display text, not opened at runtime

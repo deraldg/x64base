@@ -1113,6 +1113,34 @@ def main() -> int:
                   "Editing an existing row is not affected.", file=sys.stderr)
             exit_code = 2
 
+        # 6b. AI ORTHOGONALITY -- hard (owner ruling 2026-12-03). AI is optional
+        # and orthogonal: xAIbase (the AI context layer) is plain text and
+        # scripts in git, and human-only development must keep working if every
+        # AI tool disappears. The checker enforces both directions: product
+        # code, CMake and the build entry scripts carry no xAIbase path in CODE
+        # (comments are stripped), and the human workflows -- build, AIFgen,
+        # this gate -- never invoke an AI tool, endpoint or provider key. It
+        # also holds the one CMake line that keeps src/AIPortal's .cpp drafts
+        # out of dottalkpp. Measured clean when wired: 0 new forward, 0
+        # reverse; the 18 MAINT AI display lines are allowlisted with a reason
+        # in tools/staging/ai_orthogonality_allowlist.txt. Falsified on the
+        # real index before arming: an empty allowlist, a removed exclusion and
+        # a planted AI-tool call in build.ps1 each went red. Exit 3 is a stale
+        # allowlist line (FIXED), advisory.
+        rc = _run_portal_check(
+            "tools/staging/check_ai_orthogonality.py", [], (0, 2, 3))
+        if rc == 2:
+            print("\n  BLOCKED -- AI must stay optional and orthogonal. Product "
+                  "code or the build now references the AI layer, or a human "
+                  "workflow needs an AI tool. Detail is above. Doctrine: "
+                  "docs/ai-friendly/AI_ROLES_TAXONOMY_V1.md, 'The four layers'.",
+                  file=sys.stderr)
+            exit_code = 2
+        elif rc == 3:
+            print("\n  ADVISORY -- an ai-orthogonality allowlist line matches "
+                  "nothing any more. NOT blocking. Delete it so the list "
+                  "keeps describing the tree.")
+
         # 7. PUBLICATION RECEIPT IS FRESH -- hard, but ONLY when the receipt is
         # itself being committed (AIF-092 O-3).
         #
