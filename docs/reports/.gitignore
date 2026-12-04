@@ -3,3 +3,5 @@
 daily/
 OPEN_ITEMS_REPORT.html
 CONTRACT_INVENTORY_REPORT.html
+# Weekly contract co-change audit (tools/reports/build_contract_change_audit.py --weekly).
+weekly/
