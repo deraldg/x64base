@@ -353,6 +353,26 @@ bool MemoStore::get_text_id(std::uint64_t object_id, std::string& out, std::stri
     return true;
 }
 
+bool MemoStore::get_payload_id(std::uint64_t object_id, std::string& out,
+                               MemoPayloadKind* kind)
+{
+    out.clear();
+    if (kind) *kind = MemoPayloadKind::Unknown;
+    if (!_fp.is_open() || object_id == dtx::kInvalidObjectId) return false;
+
+    const auto it = _live_index.find(object_id);
+    if (it == _live_index.end()) return false;
+    if (!read_object_payload_(object_id, out)) return false;
+    if (kind) {
+        *kind = it->second.kind == static_cast<std::uint16_t>(dtx::PayloadKind::TextUtf8)
+            ? MemoPayloadKind::TextUtf8
+            : it->second.kind == static_cast<std::uint16_t>(dtx::PayloadKind::Binary)
+                ? MemoPayloadKind::Binary
+                : MemoPayloadKind::Unknown;
+    }
+    return true;
+}
+
 bool MemoStore::update_text_id(std::uint64_t old_object_id,
                                std::string_view text,
                                std::uint64_t& new_object_id,
@@ -723,6 +743,18 @@ bool MemoStore::read_object_text_(std::uint64_t object_id, std::string& out)
         return false;
     }
     if (it->second.kind != static_cast<std::uint16_t>(dtx::PayloadKind::TextUtf8)) {
+        return false;
+    }
+    return read_object_payload_(object_id, out);
+}
+
+// Kind-agnostic byte read shared by the text and payload readers (ODBC-018).
+bool MemoStore::read_object_payload_(std::uint64_t object_id, std::string& out)
+{
+    out.clear();
+
+    auto it = _live_index.find(object_id);
+    if (it == _live_index.end()) {
         return false;
     }
 

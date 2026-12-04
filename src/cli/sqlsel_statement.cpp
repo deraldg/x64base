@@ -84,6 +84,12 @@ struct QueryExecution {
     int parallel_workers = 0;
     std::vector<sqlsel::Diagnostic> diagnostics;
     std::unordered_map<xbase::DbArea*, std::uint64_t> cursors;
+    // AIF-177 D7 (ODBC-018): upper-cased identifiers the statement may use as
+    // field names. With an external decoder, a materialized JOIN source decodes
+    // only these, so an unused field it cannot decode does not fail the query.
+    // all_fields keeps every field (SELECT *, alias.*, or text not analysed).
+    bool all_fields = true;
+    std::unordered_set<std::string> referenced_fields;
     xbase::DbArea* resolve(const std::string& name) {
         auto* area = context.resolve_table ? context.resolve_table(name) : nullptr;
         if (area && !area->isOpen()) return nullptr;
@@ -168,6 +174,60 @@ std::size_t find_kw(const std::string& text, const std::string& kw, std::size_t 
         if (left_ok && right_ok) return i;
     }
     return std::string::npos;
+}
+
+// AIF-177 D7 (ODBC-018): every identifier in the statement, upper-cased, as the
+// set of names a field could be referenced by. A SUPERSET by construction: a
+// keyword, alias, function or literal word only widens it, which costs a decode
+// and never a wrong answer. Returns false (decode every field) on a select-all
+// star or on text whose field use is not visible by name.
+bool statement_field_references(const std::string& statement,
+                                std::unordered_set<std::string>& names) {
+    names.clear();
+    const std::string U = up(statement);
+    auto ident_start = [](char c) { return std::isalpha(static_cast<unsigned char>(c)) || c == '_'; };
+    auto ident_char = [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; };
+    // Tokens outside quotes, for classifying '*'. Words inside quotes are still
+    // collected below; only their punctuation is ignored.
+    std::vector<std::string> tokens;
+    std::vector<std::size_t> stars;
+    bool in_s = false, in_d = false;
+    for (std::size_t i = 0; i < U.size();) {
+        const char c = U[i];
+        if (ident_start(c)) {
+            std::size_t j = i;
+            while (j < U.size() && ident_char(U[j])) ++j;
+            const std::string word = U.substr(i, j - i);
+            names.insert(word);
+            if (!in_s && !in_d) tokens.push_back(word);
+            i = j;
+            continue;
+        }
+        if (c == '\'' && !in_d) in_s = !in_s;
+        else if (c == '"' && !in_s) in_d = !in_d;
+        else if (!in_s && !in_d && !std::isspace(static_cast<unsigned char>(c))) {
+            // A macro (&) or name-indirect function can reach a field no name shows.
+            if (c == '&') return false;
+            if (c == '*') stars.push_back(tokens.size());
+            tokens.push_back(std::string(1, c));
+        }
+        ++i;
+    }
+    for (const char* indirect : {"FIELD", "EVAL", "EVALUATE"})
+        if (names.count(indirect)) return false;
+    for (const std::size_t at : stars) {
+        const std::string before = at > 0 ? tokens[at - 1] : std::string();
+        const std::string after = at + 1 < tokens.size() ? tokens[at + 1] : std::string();
+        if (before == "(" && after == ")") continue;                 // COUNT(*)
+        if (after == "FROM" || after == "," || after.empty()) return false;
+        if (before == "SELECT" || before == "DISTINCT" || before == "ALL" ||
+            before == "," || before == ".") return false;            // select-all
+        const bool operand_before = before == ")" || ident_char(before[0]);
+        const bool operand_after = after == "(" || after == "." || ident_char(after[0]) ||
+                                   after == "-" || after == "+";
+        if (!operand_before || !operand_after) return false;          // not provably multiplication
+    }
+    return true;
 }
 
 std::vector<std::string> split_csv(const std::string& s) {
@@ -526,7 +586,9 @@ bool read_area_row(QueryExecution& execution, xbase::DbArea& area, std::vector<s
             const bool is_null = area.fieldIsNullable(field1) && area.fieldIsNullFromBuffer(field1);
             if (nulls) (*nulls)[static_cast<std::size_t>(field1 - 1)] = is_null;
             values.push_back(is_null ? std::string() : xfg::getFieldAsString(area, fd.name));
-            if(!is_null && !execution.cli && execution.context.decode_field)
+            // An unreferenced field keeps its native text: no consumer reads it.
+            if(!is_null && !execution.cli && execution.context.decode_field &&
+               (execution.all_fields || execution.referenced_fields.count(up(fd.name))))
                 values.back()=execution.context.decode_field(area,field1,values.back());
         }
         return true;
@@ -5307,6 +5369,8 @@ bool try_execute_select(const std::string& statement) {
 SelectResult execute_select(const SelectContext& context, const std::string& statement) {
     QueryExecution execution;
     execution.context = context;
+    if (context.decode_field)
+        execution.all_fields = !statement_field_references(statement, execution.referenced_fields);
     SelectResult result;
     try {
         if (leading_word(statement) != "SELECT") {

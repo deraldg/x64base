@@ -1,0 +1,15 @@
+run_id: CLAUDE-20261204-ODBC-018
+member: member.ai.claude
+product: Claude Code
+project: project.x64base.odbc
+owner: member.derald
+steward: member.ai.codex
+authored_by: member.ai.claude
+planned_by: member.derald
+role: readonly_odbc_completion
+started: 2026-12-04
+lanes: [AIF-177]
+status: complete
+closeouts: [docs/maintenance/SESSION_CLOSEOUT_ODBC018_2026-12-04.md]
+reports: [AIPR-20261204-018]
+notes: D7 binary memo, General refusal and JOIN-source pruning, done while Codex was out of usage. VFP FPT reads remain a separate lane. No push.

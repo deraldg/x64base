@@ -1,0 +1,20 @@
+# ODBC inspection report 20261204-115124 -- ODBC-018
+
+**gate PASS -- PASS 93, KNOWN-GAP 0, GAP-CLOSED 0, FAIL 0, SKIP 0**
+
+| | |
+|---|---|
+| Run | 2026-12-04 11:51:34 -08:00 on GRIMWOOD, Windows 10.0.26300.0, PowerShell 7.6.10 64-bit |
+| Source | `development` @ `231fc011d` Daily check of Codex's 6:00 project tracker + takeover runbook, no AI |
+| Uncommitted driver sources | 13 file(s), fingerprinted below |
+| Driver DLL | `D:\code\ccode\build-odbc-inspect\odbc\Release\x64base_odbc.dll` sha256 `9a97946824b56a14` |
+| Build | rebuilt in 4s |
+| Codex ctest | 100% tests passed, 0 tests failed out of 3 |
+| Fixtures | 27 files generated fresh in `D:\code\ccode\build-odbc-inspect\inspection-work\run-20261204-115124\data`; 0 table(s) skipped |
+| Compared with | ODBC_INSPECTION_20261204-115052 |
+| Harness | tools/odbc_inspect, probes.psd1 sha256 `3b03e10c610b31ed` |
+
+## Changes since ODBC_INSPECTION_20261204-115052
+
+- dotnet.blob: FAIL -> PASS
+

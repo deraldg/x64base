@@ -708,6 +708,9 @@ SQLSMALLINT sql_type(const dottalk::TupleColumn& c) {
     switch(c.ftype) {
     case CATALOG_SMALLINT: return SQL_SMALLINT;
     case 'M': return SQL_LONGVARCHAR; // D7: UTF-8 text, with SQL_C_WCHAR conversion on retrieval
+    // D7 (ODBC-018): the session reports a binary-flagged memo as 'W'. G is
+    // described the same way but has no x64 storage decoder, so SELECT refuses it.
+    case 'W': case 'G': return SQL_LONGVARBINARY;
     case 'N': return !c.fdec && c.flen<=18 ? SQL_BIGINT : SQL_DECIMAL;
     case 'F': case 'B': return SQL_DOUBLE;
     case 'I': return SQL_INTEGER;
@@ -736,7 +739,27 @@ SQLRETURN copy_cell(Handle& h, SQLUSMALLINT column, SQLSMALLINT type,
         const auto st=sql_type(h.result.columns[column-1]);
         type=st==SQL_BIGINT ? SQL_C_SBIGINT : st==SQL_INTEGER ? SQL_C_SLONG :
             st==SQL_DOUBLE ? SQL_C_DOUBLE : st==SQL_TYPE_DATE ? SQL_C_TYPE_DATE :
-            st==SQL_BIT ? SQL_C_BIT : st==SQL_SMALLINT ? SQL_C_SSHORT : SQL_C_CHAR; // decimal text preserves all digits
+            st==SQL_BIT ? SQL_C_BIT : st==SQL_SMALLINT ? SQL_C_SSHORT :
+            st==SQL_LONGVARBINARY ? SQL_C_BINARY : SQL_C_CHAR; // decimal text preserves all digits
+    }
+    // D7 (ODBC-018): long binary data. SQL_C_BINARY moves raw bytes with no
+    // terminator; a binary source read as text is hex, two characters a byte.
+    if(type==SQL_C_BINARY) {
+        if(source!='W' && source!='M' && source!='C') return fail(&h,"07006",L"Column cannot be converted to SQL_C_BINARY");
+        const size_t start=chunks ? offset : 0;
+        const size_t remain=value.size()-std::min(start,value.size());
+        if(indicator) *indicator=static_cast<SQLLEN>(remain);
+        const size_t n=std::min(remain,static_cast<size_t>(capacity));
+        if(n) std::memcpy(output,value.data()+start,n);
+        if(chunks && capacity) offset=n==remain ? size_t(-1) : start+n;
+        if(n<remain) { fail(&h,"01004",L"Binary data right truncated"); return SQL_SUCCESS_WITH_INFO; }
+        return SQL_SUCCESS;
+    }
+    if(source=='W' && (type==SQL_C_CHAR || type==SQL_C_WCHAR)) {
+        static const char digits[]="0123456789ABCDEF";
+        std::string hex; hex.reserve(value.size()*2);
+        for(unsigned char b:value) { hex.push_back(digits[b>>4]); hex.push_back(digits[b&15]); }
+        value=std::move(hex);
     }
     if(type==SQL_C_TYPE_DATE) {
         if(source!='D' || value.size()!=8 || value.find_first_not_of("0123456789")!=std::string::npos)
@@ -854,7 +877,7 @@ ColumnFacts facts(const dottalk::TupleColumn& c, SQLULEN longest_text = 0) {
     f.datetime_sub = f.concise==SQL_TYPE_DATE ? SQL_CODE_DATE : 0;
     f.size = c.ftype=='Y' ? 19 : c.ftype=='D' ? 10 : c.ftype=='L' ? 1 :
         c.ftype=='I' ? 10 : (c.ftype=='F' || c.ftype=='B') ? 15 : c.ftype==CATALOG_SMALLINT ? 5 :
-        c.ftype=='M' ? 2147483647 : std::max<SQLULEN>(1,SQLULEN(std::max(0,c.flen)));
+        (c.ftype=='M' || c.ftype=='W' || c.ftype=='G') ? 2147483647 : std::max<SQLULEN>(1,SQLULEN(std::max(0,c.flen)));
     if (c.ftype=='C' && !c.flen) f.size = std::max<SQLULEN>(1,longest_text);
     f.scale = static_cast<SQLSMALLINT>(c.ftype=='Y' ? 4 : f.concise==SQL_DECIMAL ? c.fdec : 0);
     switch (f.concise) {
@@ -867,6 +890,7 @@ ColumnFacts facts(const dottalk::TupleColumn& c, SQLULEN longest_text = 0) {
     case SQL_TYPE_DATE: f.octet=sizeof(SQL_DATE_STRUCT); f.display=10; f.is_unsigned=true; f.type_name=L"DATE"; break;
     case SQL_BIT:      f.octet=1; f.display=1; f.is_unsigned=true; f.type_name=L"LOGICAL"; break;
     case SQL_LONGVARCHAR: f.octet=SQLLEN(f.size); f.display=SQLLEN(f.size); f.is_unsigned=true; f.character=true; f.type_name=L"MEMO"; break;
+    case SQL_LONGVARBINARY: f.octet=SQLLEN(f.size); f.display=SQLLEN(f.size); f.is_unsigned=true; f.type_name=c.ftype=='G' ? L"GENERAL" : L"BLOB"; break;
     default:           f.octet=SQLLEN(f.size); f.display=SQLLEN(f.size); f.is_unsigned=true; f.character=true; f.type_name=L"CHAR"; break;
     }
     return f;
@@ -1020,7 +1044,7 @@ X64_ODBC_API SQLColAttributeW(SQLHSTMT id, SQLUSMALLINT column, SQLUSMALLINT fie
         case SQL_DESC_CASE_SENSITIVE: return put(f.character ? SQL_TRUE : SQL_FALSE);
         case SQL_DESC_AUTO_UNIQUE_VALUE: return put(SQL_FALSE);
         case SQL_DESC_UPDATABLE: return put(SQL_ATTR_READONLY);
-        case SQL_DESC_SEARCHABLE: return put(f.concise==SQL_LONGVARCHAR ? SQL_PRED_NONE : f.character ? SQL_PRED_SEARCHABLE : SQL_PRED_BASIC);
+        case SQL_DESC_SEARCHABLE: return put(f.concise==SQL_LONGVARCHAR || f.concise==SQL_LONGVARBINARY ? SQL_PRED_NONE : f.character ? SQL_PRED_SEARCHABLE : SQL_PRED_BASIC);
         default: return fail(&h,"HY091",L"Column attribute is not implemented");
         }
     });
@@ -1096,7 +1120,7 @@ X64_ODBC_API SQLColumnsW(SQLHSTMT id, SQLWCHAR* catalog, SQLSMALLINT catalog_len
                 if (!matches_pattern(col,fi.name)) continue;
                 dottalk::TupleColumn tc=catalog_column(fi.name.c_str(),fi.type,int(fi.length),fi.nullable);
                 tc.fdec=fi.decimals;
-                const bool known=std::string("CNFDLIYBM").find(fi.type)!=std::string::npos;
+                const bool known=std::string("CNFDLIYBMWG").find(fi.type)!=std::string::npos;
                 const auto f=facts(tc);
                 const bool numeric=f.radix!=0;
                 catalog_row(r,{std::nullopt,std::nullopt,name,fi.name,
@@ -1170,6 +1194,8 @@ X64_ODBC_API SQLGetTypeInfoW(SQLHSTMT id, SQLSMALLINT data_type) {
         static const TypeRow rows[]={
             {"LOGICAL",  SQL_BIT,         1,          nullptr, nullptr,           SQL_PRED_BASIC,      false,false,-1,-1},
             {"BIGINT",   SQL_BIGINT,      18,         nullptr, nullptr,           SQL_PRED_BASIC,      true, false, 0, 0},
+            {"BLOB",     SQL_LONGVARBINARY, 2147483647, nullptr, nullptr,         SQL_PRED_NONE,       false,false,-1,-1},
+            {"GENERAL",  SQL_LONGVARBINARY, 2147483647, nullptr, nullptr,         SQL_PRED_NONE,       false,false,-1,-1},
             {"MEMO",     SQL_LONGVARCHAR, 2147483647, "'",     nullptr,           SQL_PRED_NONE,       false,false,-1,-1},
             {"CHAR",     SQL_CHAR,        254,        "'",     "length",          SQL_PRED_SEARCHABLE, false,false,-1,-1},
             {"CURRENCY", SQL_DECIMAL,     19,         nullptr, nullptr,           SQL_PRED_BASIC,      true, true,  4, 4},
@@ -1505,7 +1531,7 @@ X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
             return fail(&h,h.diagnostics.front().first.c_str(),h.diagnostics.front().second.c_str());
         }
         for(const auto& c:result.rows.columns)
-            if(std::string("CNFDLIYBM").find(c.ftype)==std::string::npos) return fail(&h,"0A000",L"Result type is unsupported by this read-only slice");
+            if(std::string("CNFDLIYBMW").find(c.ftype)==std::string::npos) return fail(&h,"0A000",L"Result type is unsupported by this read-only slice");
         fit_numeric_columns(result.rows);
         h.result=std::move(result.rows); h.next_row=0; h.current_row=size_t(-1); h.offsets.clear();
         for(const auto& d:result.diagnostics) if(!d.is_error())
@@ -1565,7 +1591,8 @@ X64_ODBC_API SQLBindCol(SQLHSTMT id, SQLUSMALLINT column, SQLSMALLINT type, SQLP
         if(!column) return fail(&h,"07009",L"Bookmarks are unsupported");
         if(capacity<0) return fail(&h,"HY090",L"Negative buffer length");
         if(data && type!=SQL_C_CHAR && type!=SQL_C_WCHAR && type!=SQL_C_SBIGINT && type!=SQL_C_SLONG && type!=SQL_C_DOUBLE && type!=SQL_C_DEFAULT && type!=SQL_C_BIT && type!=SQL_C_TYPE_DATE &&
-           type!=SQL_C_LONG && type!=SQL_C_ULONG && type!=SQL_C_SSHORT && type!=SQL_C_SHORT && type!=SQL_C_USHORT)
+           type!=SQL_C_LONG && type!=SQL_C_ULONG && type!=SQL_C_SSHORT && type!=SQL_C_SHORT && type!=SQL_C_USHORT &&
+           type!=SQL_C_BINARY)
             return fail(&h,"HYC00",L"C target type is not implemented");
         if(!data) h.bindings.erase(column); else h.bindings[column]={type,data,capacity,indicator};
         return SQL_SUCCESS;

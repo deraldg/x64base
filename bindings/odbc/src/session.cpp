@@ -11,6 +11,7 @@
 #include "xbase.hpp"
 #include "xbase/x64_memo_slot.hpp"
 #include "memo/memostore.hpp"
+#include <algorithm>
 #include <atomic>
 #include <charconv>
 #include <bit>
@@ -37,6 +38,21 @@ std::string trim_spaces(std::string s) {
     if (start == std::string::npos) return {};
     return s.substr(start, s.find_last_not_of(' ') - start + 1);
 }
+// The VFP binary flag (0x04 at descriptor byte 18), which x64 inherits.
+bool binary_field(const xbase::DbArea& area, int field) {
+    const auto& extras=area.fieldExtras();
+    return field>0 && size_t(field)<=extras.size() && extras[field-1].binary;
+}
+// The type letter ODBC reports. A binary-flagged memo is reported as 'W' (the
+// VFP blob letter) so the driver maps it to SQL_LONGVARBINARY; G stays G.
+char reported_type(const xbase::DbArea& area, int field) {
+    const char type=area.fields().at(field-1).type;
+    return type=='M' && binary_field(area,field) ? 'W' : type;
+}
+std::string upper(std::string s) {
+    for (auto& c : s) if (c >= 'a' && c <= 'z') c -= 'a'-'A';
+    return s;
+}
 }
 struct Session::Impl {
     struct Scan { xbase::DbArea area; std::uint64_t next{1}; };
@@ -46,13 +62,13 @@ struct Session::Impl {
     bool connected{true};
     std::unordered_map<Cursor, std::unique_ptr<Scan>> scans;
     std::unordered_map<std::string, std::unique_ptr<dottalk::memo::MemoStore>> memos;
-    std::string memo_text(xbase::DbArea& area, int field, const std::string& native) {
+    // D7 (ODBC-018): a binary-flagged memo returns its payload bytes whatever
+    // the DTX payload kind; a text memo still requires a TextUtf8 object.
+    std::string memo_payload(xbase::DbArea& area, int field, const std::string& native) {
         const auto kind=xbase::x64_memo_slot_kind(area,field);
         if(kind!=xbase::X64MemoSlotKind::ObjectId8 && kind!=xbase::X64MemoSlotKind::RefToken16)
             throw Error(Code::unsupported,"Unsupported memo slot format");
-        const auto& extras=area.fieldExtras();
-        if(size_t(field)<=extras.size() && extras[field-1].binary)
-            throw Error(Code::unsupported,"Binary memo requires a binary payload decoder");
+        const bool binary=binary_field(area,field);
         std::uint64_t id=0;
         if(kind==xbase::X64MemoSlotKind::ObjectId8) {
             bool valid=false; id=xbase::parse_u64_or_zero(native,valid);
@@ -73,6 +89,13 @@ struct Session::Impl {
         }
         const auto ref=kind==xbase::X64MemoSlotKind::ObjectId8 ? store->ref_from_object_id(id) :
             dottalk::memo::MemoRef{trim_spaces(native)};
+        if(binary) {
+            if(kind==xbase::X64MemoSlotKind::RefToken16 && !store->try_object_id_from_ref(ref,id))
+                throw Error(Code::io,"Memo reference is missing or invalid");
+            std::string bytes;
+            if(!store->get_payload_id(id,bytes)) throw Error(Code::io,"Memo reference is missing or invalid");
+            return bytes;
+        }
         const auto value=store->get_text(ref);
         if(!value.ok) throw Error(Code::io,"Memo reference is missing, invalid or not text");
         return value.text;
@@ -131,7 +154,7 @@ std::vector<FieldInfo> Session::describe_table(const std::string& name) {
     int index = 0;
     for (const auto& f : area.fields()) {
         ++index;
-        out.push_back({f.name, f.type, f.length, f.decimals, area.fieldIsNullable(index), index == primary});
+        out.push_back({f.name, reported_type(area, index), f.length, f.decimals, area.fieldIsNullable(index), index == primary});
     }
     return out;
 }
@@ -157,7 +180,8 @@ sqlsel::SelectResult Session::execute_select(const std::string& sql) {
     impl_->query_context.decode_field=[this,&resolution_error](xbase::DbArea& area,int field,const std::string& native) {
         try {
         const auto type=area.fields().at(field-1).type;
-        if(type=='M') return impl_->memo_text(area,field,native);
+        if(type=='M') return impl_->memo_payload(area,field,native);
+        if(type=='G') throw Error(Code::unsupported,"General field storage has no x64 decoder");
         if(std::string("CNFDLIYB").find(type)==std::string::npos)
             throw Error(Code::unsupported,"Field needs a lossless session-owned ODBC decoder");
         if(area.fields().at(field-1).type!='B') return native;
@@ -179,9 +203,9 @@ sqlsel::SelectResult Session::execute_select(const std::string& sql) {
         return std::string(text,converted.ptr);
         } catch(const Error& e) { resolution_error=e.code; throw; }
     };
-    impl_->query_context.resolve_table = [this,&resolution_error](const std::string& name)->xbase::DbArea* {
-        std::string key = name;
-        for (auto& c : key) if (c >= 'a' && c <= 'z') c -= 'a'-'A';
+    std::vector<xbase::DbArea*> touched;
+    impl_->query_context.resolve_table = [this,&resolution_error,&touched](const std::string& name)->xbase::DbArea* {
+        const std::string key = upper(name);
         auto it = impl_->query_tables.find(key);
         if (it == impl_->query_tables.end()) {
             try { it = impl_->query_tables.emplace(key, open_table_impl(name,true)).first; }
@@ -191,9 +215,33 @@ sqlsel::SelectResult Session::execute_select(const std::string& sql) {
                 throw;
             }
         }
-        return &impl_->scans.at(it->second)->area;
+        auto* area=&impl_->scans.at(it->second)->area;
+        if (std::find(touched.begin(),touched.end(),area)==touched.end()) touched.push_back(area);
+        return area;
     };
     auto result=sqlsel::execute_select(impl_->query_context, sql);
+    // D7 (ODBC-018): SQLSEL reports a memo column as 'M'. Report a binary-flagged
+    // source as 'W' by its field name; refuse rather than guess when same-named
+    // memo fields in this statement disagree on the flag.
+    if (result.rows.ok) for (auto& column : result.rows.columns) {
+        if (column.ftype!='M') continue;
+        bool text=false, binary=false;
+        for (auto* area : touched) {
+            int index=0;
+            for (const auto& f : area->fields()) {
+                ++index;
+                if (f.type=='M' && upper(f.name)==upper(column.field))
+                    (binary_field(*area,index) ? binary : text)=true;
+            }
+        }
+        if (binary && text) {
+            result.rows={};
+            result.diagnostics.emplace_back(sqlsel::DiagnosticCode::Unsupported,
+                "Memo column " + column.field + " is binary in one source and text in another");
+            break;
+        }
+        if (binary) column.ftype='W';
+    }
     if(resolution_error!=Code::closed) for(auto& d:result.diagnostics) if(d.is_error())
         d.code=resolution_error==Code::unsupported ? sqlsel::DiagnosticCode::Unsupported : sqlsel::DiagnosticCode::AccessDenied;
     // Do not retain a callback borrowing this invocation's error slot.

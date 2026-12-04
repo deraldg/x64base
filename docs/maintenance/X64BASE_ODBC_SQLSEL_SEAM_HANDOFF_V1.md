@@ -1111,6 +1111,22 @@ fields; dependency pruning is needed to avoid touching invalid or unsupported
 payloads in those source rows. The original two probes cover text and a direct
 single-table projection, not those broader cases. No push.
 
+### 12.13 ODBC-018: D7 binary memo, General and JOIN-source pruning (Claude, 2026-12-04)
+
+Done while Codex was out of usage, on Derald's request to finish the remaining
+D7 scope from ODBC-017. A binary-flagged x64 memo (descriptor flag 0x04) now
+reads its payload bytes through a new read-only `MemoStore::get_payload_id`;
+ODBC reports it as SQL_LONGVARBINARY (BLOB) with chunked SQL_C_BINARY and hex
+for character targets. General has no storage convention in any flavour, so it
+describes as SQL_LONGVARBINARY (GENERAL) and is refused 0A000 only when
+selected; real G reads need a VFP FPT reader (separate lane). JOIN sources now
+decode only fields whose names appear in the statement (a conservative
+superset; `*`, `alias.*`, `&`, FIELD/EVAL keep every field). Contract text:
+`docs/contracts/X64BASE_ODBC_SPIKE_CONTRACT_V1.md`, "ODBC-018". Evidence and
+ownership: `docs/maintenance/SESSION_CLOSEOUT_ODBC018_2026-12-04.md`.
+
+Still open after D7: VFP-flavour memo/General (FPT) over ODBC; the ODBC-016
+empty-result qualified-AS finding; T (datetime) has no ODBC decoder yet.
 ## Good Neighbor / ownership
 
 WHAT_CHANGED: one new documentation file, this one. No source, registry, spec,

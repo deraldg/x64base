@@ -1,0 +1,12 @@
+id: proof.x64base.odbc.binary018
+label: Binary memo, General refusal and JOIN-source field pruning over ODBC
+state: runtime_observed
+source: D:/code/ccode/tools/odbc_inspect/reports/ODBC_INSPECTION_20261204-115124.md
+related:
+  - D:/code/ccode/bindings/odbc/tests/sqlsel_test.cpp
+  - D:/code/ccode/docs/maintenance/SESSION_CLOSEOUT_ODBC018_2026-12-04.md
+notes: >-
+  AIF-177 ODBC-018. Binary-flagged x64 memo read as SQL_LONGVARBINARY with
+  chunked SQL_C_BINARY and hex text; General described and refused only when
+  selected; JOIN sources skip unreferenced undecodable fields. Inspection 93
+  PASS, zero gaps; SQLSEL 18/18; full CTest 45/45.

@@ -34,6 +34,25 @@ int main(){
   }
   { std::ofstream bad(root/"a/corrupt.dtx",std::ios::binary|std::ios::trunc); bad << "not a DTX"; }
   const auto memoDb=sql_bytes(root/"a/notes.dbf"),memoDtx=sql_bytes(root/"a/notes.dtx");
+  std::string blob; for(int i=0;i<256;++i) blob.push_back(static_cast<char>(i));
+  binary_memo_fixture(root/"a","blobs",blob,true);
+  binary_memo_fixture(root/"a","blobtext",blob,false);
+  binary_memo_fixture(root/"a","blobtok",blob,true,true);
+  binary_memo_fixture(root/"a","textbad","not text",true);
+  { // A TEXT column whose object is Binary: reading it as text must refuse.
+   const auto dbf=root/"a/textbad.dbf"; const auto at=descriptor_offset(dbf,"NOTES");
+   patch_byte(dbf,at+18,static_cast<unsigned char>(sql_bytes(dbf)[at+18]&~0x04));
+  }
+  stamp_fixture(root/"a");
+  { // General: no flavour creates G, so retype a C(8) descriptor in place.
+   std::string error;
+   require(xbase::dbf_create::create_dbf((root/"a/general.dbf").string(),{{"ID",'N',4,0},{"PIC",'C',8,0}},
+       xbase::dbf_create::Flavor::X64,error),"general create");
+   { xbase::DbArea g; g.open((root/"a/general.dbf").string());
+     require(g.appendBlank() && g.set(1,"1") && g.writeCurrent(),"general row"); }
+   patch_byte(root/"a/general.dbf",descriptor_offset(root/"a/general.dbf","PIC")+11,'G');
+  }
+  const auto blobDb=sql_bytes(root/"a/blobs.dbf"),blobDtx=sql_bytes(root/"a/blobs.dtx");
   {
    x64odbc::Session a(root/"a"),b(root/"b");
    auto ma=a.execute_select("SELECT NOTES FROM notes WHERE ID=1"),mb=b.execute_select("SELECT NOTES FROM notes WHERE ID=1");
@@ -52,6 +71,52 @@ int main(){
    require(predicate.rows.ok && predicate.rows.rows.size()==1,"memo predicate used reference");
    auto sorted=a.execute_select("SELECT ID FROM sorted WHERE NOTES IS NOT NULL ORDER BY NOTES");
    require(sorted.rows.ok && sorted.rows.rows.size()==2 && std::stoll(sorted.rows.rows[0].values[0])==3,"memo ORDER BY used object ids");
+   // D7 binary memo (ODBC-018): payload bytes, either DTX kind, M8 and M16.
+   for(const char* table:{"blobs","blobtext","blobtok"}) {
+    auto br=a.execute_select(std::string("SELECT ID, NOTES FROM ")+table+" ORDER BY ID");
+    require(br.rows.ok && br.rows.rows.size()==3,"binary memo select");
+    require(br.rows.columns[1].ftype=='W',"binary memo not reported as binary");
+    require(br.rows.rows[0].values[1]==blob,"binary memo payload bytes changed");
+    require(br.rows.rows[1].cell_kind(1)==dottalk::TupleCellKind::Null,"binary NULL became a value");
+    require(br.rows.rows[2].cell_kind(1)==dottalk::TupleCellKind::Present && br.rows.rows[2].values[1].empty(),"binary empty became NULL");
+   }
+   {
+    const auto fields=a.describe_table("blobs");
+    require(fields.size()==2 && fields[1].type=='W' && a.describe_table("notes")[1].type=='M',"binary memo catalog type");
+   }
+   require(!a.execute_select("SELECT NOTES FROM textbad WHERE ID=1").rows.ok,"text memo read a Binary object");
+   auto bj=a.execute_select("SELECT a.NOTES FROM blobs a JOIN blobs b ON a.ID=b.ID WHERE a.ID=1");
+   require(bj.rows.ok && bj.rows.columns[0].ftype=='W' && bj.rows.rows[0].values[0]==blob,"binary memo JOIN decode");
+   auto mixed=a.execute_select("SELECT a.NOTES FROM blobs a JOIN notes b ON a.ID=b.ID");
+   require(!mixed.rows.ok && mixed.diagnostics.back().code==sqlsel::DiagnosticCode::Unsupported,"mixed binary/text memo name guessed");
+   {
+    const auto gf=a.describe_table("general");
+    require(gf.size()==2 && gf[1].type=='G',"General catalog type");
+    auto gid=a.execute_select("SELECT ID FROM general");
+    require(gid.rows.ok && gid.rows.rows.size()==1,"unselected General blocked its table");
+    auto gpic=a.execute_select("SELECT PIC FROM general");
+    require(!gpic.rows.ok && gpic.diagnostics.back().code==sqlsel::DiagnosticCode::Unsupported,"General read without a decoder");
+    require(a.execute_select("SELECT a.ID FROM general a JOIN general b ON a.ID=b.ID").rows.ok,"unselected General blocked JOIN");
+   }
+   // D7 pruning (ODBC-018): an unused field a JOIN source cannot decode does not fail it.
+   for(const char* q:{"SELECT a.ID FROM stamped a JOIN stamped b ON a.ID=b.ID",
+                      "SELECT a.ID, b.ID FROM stamped a LEFT JOIN rows b ON a.ID=b.ID ORDER BY a.ID",
+                      "SELECT COUNT(*) FROM stamped a JOIN stamped b ON a.ID=b.ID",
+                      "SELECT a.ID*2 FROM stamped a JOIN stamped b ON a.ID=b.ID",
+                      "SELECT a.ID FROM stamped a JOIN stamped b ON a.ID=b.ID JOIN stamped c ON b.ID=c.ID",
+                      "SELECT a.ID FROM missing a JOIN missing b ON a.ID=b.ID",
+                      "SELECT a.ID FROM corrupt a JOIN stamped b ON a.ID=b.ID WHERE b.ID=1"}) {
+    auto r=a.execute_select(q);
+    if(!r.rows.ok) throw std::runtime_error(std::string("unused undecodable field blocked JOIN: ")+q+" -- "+(r.diagnostics.empty() ? std::string() : r.diagnostics.back().text));
+   }
+   auto counted=a.execute_select("SELECT COUNT(*) FROM stamped a JOIN stamped b ON a.ID=b.ID");
+   require(counted.rows.rows[0].values[0]=="2","pruned JOIN count");
+   for(const char* q:{"SELECT a.STAMP FROM stamped a JOIN stamped b ON a.ID=b.ID",
+                      "SELECT * FROM stamped a JOIN stamped b ON a.ID=b.ID",
+                      "SELECT a.* FROM stamped a JOIN stamped b ON a.ID=b.ID",
+                      "SELECT a.ID FROM stamped a JOIN stamped b ON a.ID=b.ID WHERE a.STAMP IS NULL",
+                      "SELECT a.ID, a.NOTES FROM missing a JOIN missing b ON a.ID=b.ID"})
+    require(!a.execute_select(q).rows.ok,"referenced undecodable field was skipped");
    for(int i=0;i<3;++i){
     auto ra=a.execute_select("SELECT ID, LABEL FROM rows ORDER BY ID"),rb=b.execute_select("SELECT ID FROM rows WHERE ID IN (SELECT ID FROM rows)");
     require(ra.rows.ok && rb.rows.ok,"two-root execution");
@@ -73,6 +138,7 @@ int main(){
   }
   require(beforeA==sql_bytes(root/"a/rows.dbf") && beforeB==sql_bytes(root/"b/rows.dbf"),"table bytes changed");
   require(memoDb==sql_bytes(root/"a/notes.dbf") && memoDtx==sql_bytes(root/"a/notes.dtx"),"memo bytes changed");
+  require(blobDb==sql_bytes(root/"a/blobs.dbf") && blobDtx==sql_bytes(root/"a/blobs.dtx"),"binary memo bytes changed");
   fs::remove_all(root);std::cout<<"standalone SQLsel roots, NULLs, JOIN, aggregate, errors and immutable files: PASS\n";return 0;
  }catch(const std::exception& e){std::cerr<<e.what()<<"; fixture retained: "<<root<<"\n";return 1;}
 }

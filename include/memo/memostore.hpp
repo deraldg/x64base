@@ -79,6 +79,12 @@ public:
     // Read text by raw object id. Returns false on failure.
     bool get_text_id(std::uint64_t object_id, std::string& out, std::string* err = nullptr);
 
+    // Read the payload bytes of a live object of EITHER payload kind (AIF-177
+    // D7, ODBC-018). get_text_id refuses a Binary object; a binary-flagged
+    // column reads its payload here. Read-only: never writes the sidecar.
+    bool get_payload_id(std::uint64_t object_id, std::string& out,
+                        MemoPayloadKind* kind = nullptr);
+
     // Append a new version from old object id and return the new raw object id.
     // old_object_id == 0 means "create fresh".
     // Returns false on failure.
@@ -149,6 +155,7 @@ private:
     std::uint64_t append_text_object_(std::string_view text,
                                       std::uint64_t previous_version_of = 0);
     bool read_object_text_(std::uint64_t object_id, std::string& out);
+    bool read_object_payload_(std::uint64_t object_id, std::string& out);
     bool tombstone_object_(std::uint64_t object_id);
 
     // ref conversion

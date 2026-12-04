@@ -342,6 +342,33 @@ public static class OdbcProbe {
             }
             return "<SQL_MEMO_UNBOUNDED>";
         }
+        // D7 (ODBC-018): SQL_C_BINARY (-2) in 100-byte chunks. No terminator;
+        // the indicator is the bytes remaining; 01004 on each partial chunk,
+        // SUCCESS on the last, then NO_DATA. Payload: byte i is i % 256.
+        if(getAs == "blob-chunks") {
+            var chunk = new byte[100];
+            var joined = new List<byte>();
+            long previous = -1;
+            bool partial = false;
+            for(int attempt=0; attempt<1000; ++attempt) {
+                long remaining;
+                int diagStart=r.Diags.Count;
+                short rc=Note(r,"SQLGetData blob chunk",SQLGetData(st,c,-2,chunk,chunk.Length,out remaining),STMT,st);
+                if((rc!=0 && rc!=1) || remaining<0 || (previous>=0 && remaining!=previous-100)) return "<SQL_BLOB_CHUNK_ERROR>";
+                int bytes=(int)Math.Min(remaining,100);
+                if(rc!=(remaining>100 ? 1 : 0)) return "<SQL_BLOB_CHUNK_ERROR>";
+                if(rc==1 && r.Diags.FindLastIndex(d=>d.State=="01004")<diagStart) return "<SQL_BLOB_STATE_ERROR>";
+                for(int i=0;i<bytes;++i) joined.Add(chunk[i]);
+                if(rc==0) {
+                    short end=Note(r,"SQLGetData blob exhausted",SQLGetData(st,c,-2,chunk,chunk.Length,out remaining),STMT,st);
+                    if(!partial || end!=100) return "<SQL_BLOB_END_ERROR>";
+                    for(int i=0;i<joined.Count;++i) if(joined[i]!=(byte)(i%256)) return "<SQL_BLOB_VALUE_ERROR>";
+                    return "blob chunks verified: " + joined.Count;
+                }
+                partial=true; previous=remaining;
+            }
+            return "<SQL_BLOB_UNBOUNDED>";
+        }
         var buf = new byte[8192]; long ind; short g;
         switch (getAs) {
             case "date":

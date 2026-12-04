@@ -32,6 +32,7 @@
 #   SameEachRun $true: every execution of a prepared statement returned the same row count
 #   ReadBack    attr kind: value read back after the set
 # GetAs: wchar (default) | date | bit | sbigint | double   (the C type passed to SQLGetData)
+#        | memo-chunks (SQL_C_WCHAR, 64-char chunks) | blob-chunks (SQL_C_BINARY, 100-byte chunks)
 # Tables: fixture tables the probe reads; a missing one makes the probe SKIP.
 @{
   Probes = @(
@@ -59,8 +60,11 @@
        Want=@{ Rc='SQL_ERROR'; State='HYC00' }
        Why='An info id the driver does not know is refused with HYC00, and the message names the number.' }
     @{ Id='typeinfo.all'; Group='catalog'; Kind='typeinfo'; DataType=0
-       Want=@{ Rc='OK'; Rows=9; First=@('LOGICAL','-7'); NoFetchError=$true }
-       Why='SQLGetTypeInfo(SQL_ALL_TYPES) lists the nine types the driver reports, ordered by DATA_TYPE.' }
+       Want=@{ Rc='OK'; Rows=11; First=@('LOGICAL','-7'); NoFetchError=$true }
+       Why='SQLGetTypeInfo(SQL_ALL_TYPES) lists the eleven types the driver reports (BLOB and GENERAL added by D7, ODBC-018), ordered by DATA_TYPE.' }
+    @{ Id='typeinfo.longvarbinary'; Group='catalog'; Kind='typeinfo'; DataType=-4
+       Want=@{ Rc='OK'; Rows=2; First=@('BLOB','-4'); NoFetchError=$true }
+       Why='D7: SQL_LONGVARBINARY lists BLOB (binary memo) and GENERAL, the two names SQLColumns can report for it.' }
     @{ Id='typeinfo.date-odbc2'; Group='catalog'; Kind='typeinfo'; DataType=9
        Want=@{ Rc='OK'; Rows=1; First=@('DATE','91') }
        Why='An ODBC 2 SQL_DATE request finds the one DATE type.' }
@@ -184,6 +188,34 @@
        Sql='SELECT NOTES FROM t_memo_long'
        Want=@{ Rc='OK'; Rows=1; First=@('memo chunks verified: 10008'); State='01004'; NoFetchError=$true }
        Why='Real DTX text is reconstructed through partial chunks, remaining-byte indicators, final SUCCESS and terminal NO_DATA.' }
+    @{ Id='type.blob-long'; Group='types'; Kind='exec'; Tables='t_blob'; GetAs='blob-chunks'
+       Sql='SELECT NOTES FROM t_blob'
+       Want=@{ Rc='OK'; Rows=1; First=@('blob chunks verified: 1000'); State='01004'; NoFetchError=$true }
+       Why='D7: a binary memo (descriptor flag 0x04, DTX Binary object) is read as SQL_C_BINARY in partial chunks with NUL bytes intact, then SUCCESS and NO_DATA.' }
+    @{ Id='type.blob-hex'; Group='types'; Kind='exec'; Tables='t_blob_small'
+       Sql='SELECT ID, NOTES FROM t_blob_small'
+       Want=@{ Rc='OK'; Rows=1; First=@('1','0001ABFF'); NoFetchError=$true }
+       Why='D7: a binary memo read as character data is hex, two characters per byte (the standard ODBC binary-to-char conversion).' }
+    @{ Id='type.blob-describe'; Group='types'; Kind='exec'; Tables='t_blob_small'
+       Sql='SELECT NOTES FROM t_blob_small'
+       Want=@{ Rc='OK'; Columns=@('NOTES LONGVARBINARY(2147483647)') }
+       Why='D7: SQLDescribeCol reports a binary memo as SQL_LONGVARBINARY (-4).' }
+    @{ Id='type.general-not-selected'; Group='types'; Kind='exec'; Tables='t_general'
+       Sql='SELECT ID FROM t_general'
+       Want=@{ Rc='OK'; Rows=1; First=@('1'); NoFetchError=$true }
+       Why='D7: an unselected General (G) column does not block its table.' }
+    @{ Id='type.general-selected'; Group='types'; Kind='exec'; Tables='t_general'
+       Sql='SELECT PIC FROM t_general'
+       Want=@{ Rc='SQL_ERROR'; State='0A000' }
+       Why='D7 scope (ODBC-018): no flavour creates G and x64 has no G storage, so a selected General column is refused with 0A000, not guessed.' }
+    @{ Id='type.join-unused-undecodable'; Group='types'; Kind='exec'; Tables='t_stamp'
+       Sql='SELECT a.ID, b.NAME FROM t_stamp a JOIN t_stamp b ON a.ID=b.ID ORDER BY a.ID'
+       Want=@{ Rc='OK'; Rows=2; First=@('1','first'); NoFetchError=$true }
+       Why='D7: a JOIN source field the query never names (T, no ODBC decoder yet) does not block the JOIN.' }
+    @{ Id='type.join-selected-undecodable'; Group='types'; Kind='exec'; Tables='t_stamp'
+       Sql='SELECT a.STAMP FROM t_stamp a JOIN t_stamp b ON a.ID=b.ID'
+       Want=@{ Rc='SQL_ERROR'; State='0A000' }
+       Why='D7: the same field, once named, is still refused with 0A000; pruning never hides a real refusal.' }
 
     # ---- prepared statements --------------------------------------------
     @{ Id='prepare.repeat'; Group='prepare'; Kind='prepare'; Repeat=3; Tables='orders'
@@ -299,6 +331,12 @@
     @{ Id='catalog.columns-memo'; Group='catalog'; Kind='columns'; Table='t_memo'; Tables='t_memo'
        Want=@{ Rc='OK'; Contains='NOTES'; Like='-1'; NoFetchError=$true }
        Why='D7: a memo column describes as SQL_LONGVARCHAR (-1), consistent with SELECT.' }
+    @{ Id='catalog.columns-blob'; Group='catalog'; Kind='columns'; Table='t_blob_small'; Tables='t_blob_small'
+       Want=@{ Rc='OK'; Contains='BLOB'; Like='-4'; NoFetchError=$true }
+       Why='D7: a binary memo describes as SQL_LONGVARBINARY (-4), type name BLOB, consistent with SELECT.' }
+    @{ Id='catalog.columns-general'; Group='catalog'; Kind='columns'; Table='t_general'; Tables='t_general'
+       Want=@{ Rc='OK'; Contains='GENERAL'; Like='-4'; NoFetchError=$true }
+       Why='D7: a General column describes as SQL_LONGVARBINARY (-4), type name GENERAL, even though SELECT refuses it.' }
     @{ Id='catalog.primary-keys'; Group='catalog'; Kind='primarykeys'; Table='t_primary'; Tables='t_primary'
        Want=@{ Rc='OK'; Rows=1; First=@('NULL','NULL','t_primary','ID','1','NULL'); NoFetchError=$true }
        Why='SQLPrimaryKeys reports the durable x64 PRIMARY designation (the second field, not the first).' }
@@ -311,6 +349,10 @@
        Sql='SELECT NOTES FROM t_memo'
        Want=@{ Rc='OK'; Rows=1; Columns=@('NOTES String'); First=@('memo text') }
        Why='An ordinary .NET reader sees memo text as a string, never a native reference.' }
+    @{ Id='dotnet.blob'; Group='client'; Kind='dotnet'; Tables='t_blob_small'
+       Sql='SELECT NOTES FROM t_blob_small'
+       Want=@{ Rc='OK'; Rows=1; Columns=@('NOTES Byte[]'); First=@('0 1 171 255') }
+       Why='D7: an ordinary .NET reader sees a binary memo as a byte array.' }
     @{ Id='dotnet.join-labels'; Group='client'; Kind='dotnet'; Tables='customers'
        Sql='SELECT a.NAME, b.NAME FROM customers a JOIN customers b ON a.CUST_ID=b.CUST_ID ORDER BY a.NAME'
        Want=@{ Rc='OK'; Rows=4; Columns=@('NAME String','NAME String'); First=@('Alpha Robotics','Alpha Robotics') }

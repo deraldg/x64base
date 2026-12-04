@@ -267,3 +267,37 @@ D7's SQL_LONGVARBINARY / SQL_C_BINARY branch remains work to do. JOIN and
 expression source materialization may consume fields beyond the final select
 list; skipping invalid/unimplemented fields there requires dependency pruning.
 These limits are not represented by the two original text-memo gap probes.
+
+## ODBC-018 D7 binary memo, General and source-field pruning
+
+A binary memo is an x64 M(8) or M(16) field whose descriptor carries the VFP
+binary flag (0x04 at byte 18). The session reads its payload through
+MemoStore::get_payload_id, a read-only reader that returns the bytes of a live
+object of either DTX payload kind. A text memo still requires a TextUtf8
+object. No DTX format change and no engine write path were added; the fixtures
+write the payload with the ordinary text writer, then set the flag and flip
+the object kind, and verify both by reading them back.
+
+SQLColumns and result metadata report a binary memo as SQL_LONGVARBINARY, type
+name BLOB (session type letter 'W'). SQL_C_BINARY returns raw bytes with no
+terminator; the indicator counts remaining bytes, partial chunks return 01004,
+the last returns SUCCESS and exhaustion returns NO_DATA. SQL_C_CHAR and
+SQL_C_WCHAR return upper-case hex, two characters per byte. SQL_C_DEFAULT is
+SQL_C_BINARY. SQLBindCol accepts SQL_C_BINARY. A result column is marked binary
+by field name across the tables the statement resolved; if same-named memo
+fields disagree on the flag the statement is refused 0A000 rather than guessed.
+
+General (G): no flavour creates a G field and x64 has no G storage convention,
+so there is no payload to read. A G column describes as SQL_LONGVARBINARY, type
+name GENERAL; a selected G column is refused 0A000; an unselected one never
+blocks its table. Real General reads need a VFP FPT reader, a separate lane.
+SQLGetTypeInfo lists BLOB and GENERAL (eleven types).
+
+Source-field pruning: with a caller-owned decoder, a materialized JOIN source
+decodes a field only when its name appears as an identifier anywhere in the
+statement. The set is a superset by construction (keywords, aliases and table
+names only widen it). A select-all star (SELECT *, alias.*), a macro (&) or a
+name-indirect function (FIELD, EVAL, EVALUATE) keeps every field. An
+unreferenced field keeps its native text and no consumer reads it. CLI
+execution is unchanged. A table or alias that shares a field's name makes that
+field referenced; this costs a decode, never a wrong answer.

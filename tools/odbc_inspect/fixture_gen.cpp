@@ -16,6 +16,7 @@
 #include "xbase/dbf_create.hpp"
 #include "memo/memostore.hpp"
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -66,6 +67,37 @@ static bool make(const fs::path& dir, const std::string& name, const std::vector
     return true;
 }
 
+// D7 (ODBC-018). No engine path writes a binary memo, so make() writes the
+// payload as ordinary DTX text; this then sets the VFP binary flag (0x04) on
+// the NOTES descriptor and flips the table's only DTX object to Binary.
+static void mark_binary_memo(const fs::path& dir, const std::string& name) {
+    try {
+        const auto dbf = dir / (name + ".dbf");
+        std::string bytes;
+        { std::ifstream in(dbf, std::ios::binary); bytes.assign(std::istreambuf_iterator<char>(in), {}); }
+        const auto at = bytes.find(std::string("NOTES") + '\0', 32);
+        if (at == std::string::npos) throw std::runtime_error("NOTES descriptor");
+        auto patch = [](const fs::path& p, std::size_t offset, unsigned char value) {
+            std::fstream f(p, std::ios::in | std::ios::out | std::ios::binary);
+            f.seekp(static_cast<std::streamoff>(offset)); f.put(static_cast<char>(value));
+            if (!f) throw std::runtime_error("patch " + p.filename().string());
+        };
+        patch(dbf, at + 18, static_cast<unsigned char>(bytes[at + 18] | 0x04));
+        patch(dir / (name + ".dtx"), dottalk::memo::dtx::kHeaderBytes + 6,
+              static_cast<unsigned char>(dottalk::memo::dtx::PayloadKind::Binary));
+        xbase::DbArea a; a.open(dbf.string(), xbase::DbArea::OpenMode::ReadOnly);
+        dottalk::memo::MemoStore memo;
+        if (a.fieldExtras().size() < 2 || !a.fieldExtras()[1].binary ||
+            !memo.open_read_only((dir / (name + ".dtx")).string()).ok ||
+            memo.stat(memo.ref_from_object_id(1)).kind != dottalk::memo::MemoPayloadKind::Binary)
+            throw std::runtime_error("binary readback");
+        std::cout << "OK " << name << " binary\n";
+    } catch (const std::exception& e) {
+        std::cout << "SKIP " << name << ": binary marking failed: " << e.what() << "\n";
+        std::error_code ec; fs::remove(dir / (name + ".dbf"), ec);
+    }
+}
+
 int main(int argc, char** argv) {
     if (argc != 2) { std::cerr << "usage: odbc_inspect_fixture <output-dir>\n"; return 2; }
     const fs::path dir = argv[1];
@@ -111,6 +143,33 @@ int main(int argc, char** argv) {
     // A memo column that the probe does NOT select.
     make(dir, "t_memo_side", {{"ID", 'N', 4, 0}, {"NAME", 'C', 10, 0}, {"NOTES", 'M', 8, 0}},
          {{"1", "visible", "hidden memo"}});
+    // D7 binary memo (ODBC-018): one small payload for hex and .NET, one long
+    // payload (byte i = i % 256, so it holds NUL bytes) for chunked SQL_C_BINARY.
+    {
+        std::string longBlob;
+        for (int i = 0; i < 1000; ++i) longBlob.push_back(static_cast<char>(i % 256));
+        if (make(dir, "t_blob", {{"ID", 'N', 4, 0}, {"NOTES", 'M', 8, 0}}, {{"1", longBlob}})) mark_binary_memo(dir, "t_blob");
+        if (make(dir, "t_blob_small", {{"ID", 'N', 4, 0}, {"NOTES", 'M', 8, 0}}, {{"1", std::string("\x00\x01\xAB\xFF", 4)}}))
+            mark_binary_memo(dir, "t_blob_small");
+    }
+    // D7 General (ODBC-018): no flavour creates G and x64 has no G storage, so
+    // a C(8) descriptor is retyped in place. It describes as LONGVARBINARY and
+    // is refused only when selected.
+    if (make(dir, "t_general", {{"ID", 'N', 4, 0}, {"PIC", 'C', 8, 0}}, {{"1", ""}})) {
+        const auto dbf = dir / "t_general.dbf";
+        std::string bytes;
+        { std::ifstream in(dbf, std::ios::binary); bytes.assign(std::istreambuf_iterator<char>(in), {}); }
+        const auto at = bytes.find(std::string("PIC") + '\0', 32);
+        std::fstream f(dbf, std::ios::in | std::ios::out | std::ios::binary);
+        if (at != std::string::npos) { f.seekp(static_cast<std::streamoff>(at + 11)); f.put('G'); }
+        f.close();
+        std::cout << (at != std::string::npos && f ? "OK t_general retyped\n" : "SKIP t_general: retype failed\n");
+        if (at == std::string::npos || !f) { std::error_code ec; fs::remove(dbf, ec); }
+    }
+    // D7 pruning (ODBC-018): T is a real x64 type SELECT cannot decode over ODBC
+    // yet, so a JOIN that never names STAMP must not touch it.
+    make(dir, "t_stamp", {{"ID", 'N', 4, 0}, {"NAME", 'C', 10, 0}, {"STAMP", 'T', 8, 0}},
+         {{"1", "first", ""}, {"2", "second", ""}});
     // A durable PRIMARY designation on a field that is NOT the first one, so a
     // driver that guesses "first column" cannot pass SQLPrimaryKeys.
     // Text that a parameter must match exactly: an apostrophe and a backslash
