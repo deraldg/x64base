@@ -2,7 +2,7 @@
 
 Status: **design and scoping only, review-needed. No source changed.**
 Rulings: G-e **decided** 2026-12-04; G-0 and G-a, G-b, G-c, G-f taken by
-default in section 8a (reversible); G-g **decided** (AIF-070); G-d **open**, section 8.
+default in section 8a (reversible); G-g **decided** (AIF-070); G-d **decided** (unwrap yes, x64 conversion later).
 **PARKED, then RESUMED 2026-12-04** ("if it is a short job proceed"); the
 quick reader is built, see section 8a. Earlier note: No AIF claimed. Pick up on
 his ask. He would like a quick FPT reader when it resumes: the fast path is a
@@ -270,8 +270,12 @@ Sections 5 and 6 design B so the choice can be made with its cost visible.
   `M`, `G`, `P` (option B). *Recommended only if VFP data import is a goal*;
   otherwise G-0 alone is complete. If yes: dBASE `.dbt` now or later.
   G-b, G-d and G-f only matter if G-c is yes.
-- **G-d. Unwrap and conversion.** Do C (L2 extractor command) and D (convert
-  G to x64 binary memo) as follow-ups, or not at all.
+- **G-d. Unwrap and conversion. RULED 2026-12-04 (Derald, project chat):**
+  "yes g-d we want to unwrap, vfp tables - we will wait on g fields in x64 for
+  a bit". YES to option C, an unwrap command for General values in VFP
+  tables. Option D, converting G into the x64 object memo, WAITS. Proposal for
+  C is section 8b; build after the owner agrees to it.
+
 - **G-e. Declared binary type in x64. RULED 2026-12-04 (Derald, project chat,
   "yes"): NO declared type.** Binary is a property of the x64 object memo
   (DTX): an `M` field with the binary flag, as today. Nothing is added beside
@@ -326,6 +330,31 @@ block its table, `.dbf`/`.fpt` bytes unchanged). Windows host, MSVC Release:
 ODBC harness `ODBC-FPT` gate PASS 93/0 FAIL, bindings ctest 3/3, main CTest
 46/46, curated suite 39/39. The CLI still prints stored bytes untranslated.
 No unwrap command (C), no x64 conversion (D), no writes (E).
+
+## 8b. Proposed unwrap command (G-d), not built
+
+`COPY MEMO <field> TO <file> [RAW]`, current record. `COPY MEMO` is the
+FoxPro command name and is already in the catalogue
+(`src/cli/fox_standard_catalog.cpp`), but nothing implements it today.
+
+- On a VFP text memo (M): writes the memo bytes as stored.
+- On a General field (G): unwraps. It reads the Access-style header and the
+  OLE1 framing and writes only the native data:
+  - `PBrush` (Paintbrush): the embedded BMP. Measured on four corpus tables;
+    the BMP's own size field matches.
+  - `Package`: the original file the user embedded. This comes from the OLE1
+    format; there is no corpus sample, so a VFP 9 fixture is needed before
+    claiming it.
+  - Any other class (MSGraph, Word, Excel, ...): refuses and names the class.
+    Its native data only means something to that program.
+- `RAW`: writes the whole stored block, the OLE container as VFP stored it,
+  for any class.
+- Refuses to overwrite an existing file. It writes the target only; the table
+  and the `.fpt` are never written. No x64 tables in this step (that is G-d's
+  deferred half).
+- Proof: unit tests on hand-built OLE1 PBrush and Package payloads; the
+  corpus BMPs byte-equal to an independent extraction; a VFP 9 `.prg` that
+  embeds a known BMP and a packaged file.
 
 ## 9. What this does not claim
 
