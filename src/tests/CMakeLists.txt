@@ -232,6 +232,19 @@ if(TARGET xbase)
   add_test(NAME dottalkpp_field_codec_test COMMAND dottalkpp_field_codec_test)
 endif()
 
+# ---- FoxPro/VFP .fpt memo reader (read-only, 2026-12-04) -------------------
+# Synthesised .fpt files: text/General/Picture blocks, NULL pointers, the
+# width-decides-pointer rule, the trailing-space restore, EOF and block-type
+# refusals, and that a read never writes. No DBF, no VFP needed.
+if(TARGET xbase)
+  add_executable(dottalkpp_fpt_reader_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/test_fpt_reader.cpp
+  )
+  target_link_libraries(dottalkpp_fpt_reader_test PRIVATE xbase)
+  target_include_directories(dottalkpp_fpt_reader_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  add_test(NAME dottalkpp_fpt_reader_test COMMAND dottalkpp_fpt_reader_test)
+endif()
+
 # ---- Cooperative lock handshake: table fence vs record writers ------------
 # SQLSEL JOIN uses two table locks as its statement read transaction. The
 # underlying protocol must therefore close both publication races: a table

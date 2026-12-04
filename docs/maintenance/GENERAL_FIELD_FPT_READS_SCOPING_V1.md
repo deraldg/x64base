@@ -2,7 +2,8 @@
 
 Status: **design and scoping only, review-needed. No source changed.**
 Rulings G-0 and G-a to G-g: **open**, section 8.
-**PARKED 2026-12-04 by the owner** ("it can wait"). No AIF claimed. Pick up on
+**PARKED, then RESUMED 2026-12-04** ("if it is a short job proceed"); the
+quick reader is built, see section 8a. Earlier note: No AIF claimed. Pick up on
 his ask. He would like a quick FPT reader when it resumes: the fast path is a
 direct port of `tools/vfp/read_vfp_binary.py` `read_memo` (header, block size,
 `>II` block header, pointer decided by field width) into an engine read-only
@@ -275,6 +276,37 @@ Sections 5 and 6 design B so the choice can be made with its cost visible.
 - **G-g. Lane number.** New AIF, or grandfathered under an existing lane
   (AIF-177 ODBC for the driver side, or a memo lane for the reader). The
   owner's 2026-08-30 rule leans to grandfathering.
+
+## 8a. BUILT 2026-12-04 (owner: "if it is a short job proceed")
+
+The quick reader, option B cut to the CLI. Rulings taken by default and open
+to reversal: G-a no x64 G; G-f REFUSE on block-type mismatch; G-c `.dbt` LATER.
+
+- `include/xbase/fpt_reader.hpp`, `src/xbase/fpt_reader.cpp`: read-only port of
+  `read_memo`. Width decides the pointer; the text codec's trailing-SPACE strip
+  is undone for width 4 (those are the pointer's HIGH bytes, so padding with
+  zeros would silently read the wrong block); EOF, length and block-type
+  checks refuse with the numbers. Opens per call, never writes.
+- `src/cli/memo_display.cpp` `resolve_legacy_memo`: non-x64 table, `.fpt`
+  sidecar, field M/G/P. M -> stored bytes; G/P -> `<General N bytes>` /
+  `<Picture N bytes>`; null -> empty; anything unreadable ->
+  `<memo refused: reason>` (G-0). A VFP M/G/P with no `.fpt` refuses the same
+  way. **`.dbt` tables are untouched** (the help store and datadict use them).
+- Wired into DISPLAY (`resolve_display_value`), expressions
+  (`glue_xbase.cpp` both record views, `rhs_eval.cpp`), and LIST
+  (`smartlist_output.cpp`, VFP's own `Memo`/`memo`, `Gen`/`gen` markers,
+  pointer only, no file read).
+- Test: `src/tests/test_fpt_reader.cpp` (CTest `dottalkpp_fpt_reader_test`).
+- Runtime-proven, Windows host, MSVC Release: Northwind `categories` LIST shows
+  `Memo`/`Gen`; `? DESCRIPTIO` = "Soft drinks, coffees, teas, beers, and ales",
+  `? LEN(DESCRIPTIO)` = 43; `? PICTURE` = `<General 10746 bytes>`; employee
+  NOTES reads in full, PHOTO = `<General 21662 bytes>`. Scratch copies only.
+
+**Not done, on purpose:** ODBC still refuses G with `0A000` and does not read
+VFP M -- `bindings/odbc/src/session.cpp` belongs to the D7 thread; wiring it
+to `xbase::fpt::read_memo` is a small follow-up after D7 commits. No codepage
+translation of VFP text (R33 language-driver byte); text is the stored bytes.
+No unwrap command (C), no x64 conversion (D), no writes (E).
 
 ## 9. What this does not claim
 

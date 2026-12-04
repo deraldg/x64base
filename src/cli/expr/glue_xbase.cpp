@@ -24,6 +24,7 @@
 #include "xbase_field_getters.hpp"
 #include "xbase_64.hpp"
 #include "xbase/x64_memo_slot.hpp"
+#include "cli/memo_display.hpp"
 #include "memo/memo_auto.hpp"
 #include "memo/memostore.hpp"
 
@@ -98,7 +99,11 @@ static std::string get_logical_field_text(xbase::DbArea& area, int field1) {
     if (field1 <= 0) return {};
     try {
         if (!is_x64_memo_field(area, field1)) {
-            return area.get(field1);
+            std::string raw = area.get(field1);
+            std::string legacy;
+            if (cli_memo::resolve_legacy_memo(area, field1, raw, legacy))
+                return legacy;
+            return raw;
         }
 
         const std::uint64_t oid = parse_u64_or_zero(area.get(field1));
@@ -123,7 +128,11 @@ static std::string get_logical_field_text_raw(xbase::DbArea& area, int field1) {
     if (field1 <= 0) return {};
     try {
         if (!is_x64_memo_field(area, field1)) {
-            return area.decodeFieldFromBuffer(field1);
+            std::string raw = area.decodeFieldFromBuffer(field1);
+            std::string legacy;
+            if (cli_memo::resolve_legacy_memo(area, field1, raw, legacy))
+                return legacy;
+            return raw;
         }
 
         const std::uint64_t oid = parse_u64_or_zero(area.decodeFieldFromBuffer(field1));
