@@ -262,6 +262,10 @@ public:
 
     // ---- Open / Close -----------------------------------------------------
     void open(const std::string& abs_filename);
+    // AIF-177: disk-only read access; existing open() retains read/write behavior.
+    enum class OpenMode { ReadWrite, ReadOnly };
+    void open(const std::string& abs_filename, OpenMode mode);
+    bool isReadOnly() const noexcept { return _read_only; }
     void close();
 
     // ---- State ------------------------------------------------------------
@@ -294,6 +298,14 @@ public:
     bool writeCurrent();
     bool appendBlank();
     bool deleteCurrent();
+    // AIF-178 F-1. The inverse of deleteCurrent: clear the delete flag of the
+    // CURRENT record and write it through writeCurrent(), the engine's record
+    // choke point. RECALL used to open the DBF with its own fstream and poke
+    // the flag byte at an offset computed from the classic 32-bit header,
+    // which bypassed writeCurrent (and so any future write-ahead hook) and the
+    // x64 extension geometry. Like deleteCurrent, it does not touch indexes:
+    // index policy belongs to the command.
+    bool recallCurrent();
 
     // ---- Selective decode (scan-evaluator lane M2) ------------------------
     // readCurrentRaw() loads the current record's raw bytes into the record
@@ -698,6 +710,37 @@ public:
         }
         return true;
     }
+
+    // AIF-169 P1 -- the x64 NATIVE null bitmap (see DBF64_FLAG_HAS_NULL_BITMAP
+    // in xbase_64.hpp). Called by the x64 loader once it has checked that the
+    // header, the descriptors and X64M agree; it does no checking of its own.
+    //
+    // THE SAME TWO PIECES OF STATE AS THE VFP PARTITION ABOVE, so every reader
+    // and writer of nulls (fieldIsNullable, fieldIsNullFromBuffer, setFieldNull,
+    // storeFieldsToBuffer, the APPEND BLANK zeroing) works unchanged. Two
+    // differences, both from the design doc: there is no column to pop (the
+    // bitmap trails the last field and was never in _fields), and nothing is
+    // varlength, because x64 Varchar is a separate lane. The bit indices still
+    // come from vfp::assign_null_bits(), so there is still ONE rule that turns
+    // a field list into bit numbers.
+    void installX64NullBitmap(std::size_t offset,
+                              std::size_t length,
+                              const std::vector<bool>& nullable) noexcept {
+        _null_flags.present = true;
+        _null_flags.offset  = offset;
+        _null_flags.length  = length;
+        _null_flags.name.clear();
+
+        std::vector<vfp::FieldNullSpec> specs;
+        specs.reserve(_fields.size());
+        for (std::size_t i = 0; i < _fields.size(); ++i) {
+            vfp::FieldNullSpec sp;
+            sp.varlength = false;
+            sp.nullable  = (i < nullable.size()) && nullable[i];
+            specs.push_back(sp);
+        }
+        _null_layout = vfp::assign_null_bits(specs);
+    }
     void addField(FieldDef fd) {
         _fields.push_back(std::move(fd));
     }
@@ -782,6 +825,7 @@ public:
 private:
     // ===== Storage =========================================================
     std::fstream _fp;
+    bool _read_only{false};
     std::unique_ptr<std::iostream> _ram;  // AIF-043 in-memory tables: ramfs byte store (V2)
     bool _in_memory{false};               // when true, io() serves record bytes from *_ram
     HeaderRec    _hdr{};

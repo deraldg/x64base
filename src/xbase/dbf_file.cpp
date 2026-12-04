@@ -102,7 +102,13 @@ std::string dbNameWithExt(std::string s) {
 
 void DbArea::open(const std::string& filename)
 {
+    open(filename, OpenMode::ReadWrite);
+}
+
+void DbArea::open(const std::string& filename, OpenMode mode)
+{
     close();
+    _read_only = (mode == OpenMode::ReadOnly);
 
     namespace fs = std::filesystem;
 
@@ -118,6 +124,7 @@ void DbArea::open(const std::string& filename)
     // handle. When no ramfs root is mounted (the default), is_virtual() is always
     // false and this branch is dead -- behavior is byte-identical to before.
     if (xbase::ramfs::is_virtual(abs)) {
+        if (_read_only) throw std::runtime_error("DbArea: read-only RAM opens are not supported");
         if (!xbase::ramfs::exists(abs)) {
             throw std::runtime_error("DbArea: file does not exist: " + abs);
         }
@@ -154,7 +161,9 @@ void DbArea::open(const std::string& filename)
         _in_memory = false;
         _fp.clear();
         errno = 0;
-        _fp.open(_dbf_abs_path, std::ios::in | std::ios::out | std::ios::binary);
+        const auto flags = std::ios::in | std::ios::binary |
+            (_read_only ? std::ios::openmode{} : std::ios::out);
+        _fp.open(_dbf_abs_path, flags);
         if (!_fp.is_open()) {
             std::string detail = "DbArea: cannot open file (access denied/locked?): " + _dbf_abs_path;
             if (errno != 0) {
@@ -164,7 +173,7 @@ void DbArea::open(const std::string& filename)
             const fs::path winp(_dbf_abs_path);
             HANDLE h = ::CreateFileW(
                 winp.c_str(),
-                GENERIC_READ | GENERIC_WRITE,
+                _read_only ? GENERIC_READ : (GENERIC_READ | GENERIC_WRITE),
                 FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                 nullptr,
                 OPEN_EXISTING,
@@ -382,6 +391,7 @@ bool DbArea::skip(int delta) {
 }
 
 bool DbArea::appendBlank() {
+    if (_read_only) return false;
     // Empty freshly-opened tables can leave the stream in fail/eof state because
     // open() positions to BOF when num_of_recs == 0.
     io().clear();
@@ -495,12 +505,21 @@ bool DbArea::appendBlank() {
 }
 
 bool DbArea::deleteCurrent() {
+    if (_read_only) return false;
     if (_crn64 == 0) return false;
     _del = IS_DELETED;
 
     // NOTE:
     // DbArea no longer updates indexes implicitly here.
     // Higher-level command paths own index mutation policy.
+    return writeCurrent();
+}
+
+// AIF-178 F-1. See the declaration. Mirrors deleteCurrent exactly.
+bool DbArea::recallCurrent() {
+    if (_read_only) return false;
+    if (_crn64 == 0) return false;
+    _del = NOT_DELETED;
     return writeCurrent();
 }
 

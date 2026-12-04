@@ -24,6 +24,7 @@
 //   twice, AIF-073 + AIF-074); this file is the lane's only new capability.
 
 #include "sqlsel_statement.hpp"
+#include "sqlsel/select_context.hpp"
 
 #include <algorithm>
 #include <array>
@@ -38,6 +39,7 @@
 #include <iostream>
 #include <memory>
 #include <optional>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -68,6 +70,76 @@
 extern "C" xbase::XBaseEngine* shell_engine();
 
 namespace {
+
+using sqlsel::DiagnosticCode;
+xbase::DbArea* resolve_sqlsel_area(const std::string&);
+struct UnsupportedSelect : std::runtime_error { using std::runtime_error::runtime_error; };
+struct QueryExecution {
+    sqlsel::SelectContext context;
+#ifdef SQLSEL_CORE_ONLY
+    static constexpr bool cli = false;
+#else
+    bool cli = false;
+#endif
+    int parallel_workers = 0;
+    std::vector<sqlsel::Diagnostic> diagnostics;
+    std::unordered_map<xbase::DbArea*, std::uint64_t> cursors;
+    xbase::DbArea* resolve(const std::string& name) {
+        auto* area = context.resolve_table ? context.resolve_table(name) : nullptr;
+        if (area && !area->isOpen()) return nullptr;
+        if (area && !cli) {
+            cursors.emplace(area, area->recno64());
+            for (const auto& f : area->fields()) {
+                if (f.type == 'M' || f.type == 'G' || f.type == 'P')
+                    throw UnsupportedSelect("External SELECT memo decoding is not supported");
+            }
+        }
+        return area;
+    }
+    ~QueryExecution() {
+        for (const auto& [area, recno] : cursors) {
+            try { area->gotoRec64(recno); } catch (...) {}
+        }
+    }
+};
+#ifndef SQLSEL_CORE_ONLY
+QueryExecution cli_execution() {
+    QueryExecution result;
+    result.cli = true;
+    result.context.resolve_table = resolve_sqlsel_area;
+    result.context.lock_owner = xbase::locks::current_owner();
+    result.parallel_workers = cli::Settings::parallelWorkers();
+    return result;
+}
+#endif
+
+void execution_decode(QueryExecution& execution, const dottalk::TupleBuildPlan& plan,
+                      xbase::DbArea& area, dottalk::TupleRow& row) {
+    if(execution.cli || !execution.context.decode_field) return;
+    for(size_t i=0;i<plan.items.size();++i) if(plan.items[i].field1>0 && !dottalk::is_null_cell(row.cell_kind(i)))
+        row.values[i]=execution.context.decode_field(area,plan.items[i].field1,row.values[i]);
+}
+dottalk::TupleBuildResult execution_build(QueryExecution& execution, const dottalk::TupleBuildPlan& plan, xbase::DbArea& area) {
+#ifndef SQLSEL_CORE_ONLY
+    if (execution.cli) return dottalk::build_tuple_from_plan(plan);
+#endif
+    auto result=dottalk::build_tuple_for_area(plan, area);
+    if(result.ok) execution_decode(execution,plan,area,result.row);
+    return result;
+}
+class DiagnosticBuilder {
+    QueryExecution& execution_;
+    DiagnosticCode code_;
+    std::ostringstream text_;
+public:
+    DiagnosticBuilder(QueryExecution& e, DiagnosticCode c) : execution_(e), code_(c) {}
+    template<class T> DiagnosticBuilder& operator<<(const T& value) { text_ << value; return *this; }
+    ~DiagnosticBuilder() {
+        if (execution_.cli) std::cout << text_.str();
+        else execution_.diagnostics.emplace_back(code_, text_.str());
+    }
+};
+DiagnosticBuilder diagnostic(QueryExecution& e, DiagnosticCode c) { return DiagnosticBuilder(e,c); }
 
 std::string up(std::string s)   { return textio::up(std::move(s)); }
 std::string trim(std::string s) { return textio::trim(std::move(s)); }
@@ -169,6 +241,85 @@ bool value_equal(const std::string& a_raw, const std::string& b_raw) {
     return a == b;
 }
 
+// ---- ORDER BY and SQL NULL (AIF-169 P3a; R4 and owner cards 2026-11-29) ----
+//
+// NULL SORTS AS THE LOWEST VALUE: first under ASC, last under DESC -- the
+// SQLite / SQL Server rule, so the SQLite oracle agrees with every default
+// sort. An item may say NULLS FIRST or NULLS LAST, which wins in either
+// direction. Every non-Present cell kind is NULL here (stored, computed and
+// outer-join produced-absent alike), because R5 gives them one meaning.
+// Before P3a the join sort ordered a produced-absent cell by its visible
+// <UNMATCHED> text; that was a placeholder, recorded at the site as one.
+enum class NullsOrder { Default, First, Last };
+
+bool nulls_sort_first(bool descending, NullsOrder nulls) {
+    if (nulls == NullsOrder::First) return true;
+    if (nulls == NullsOrder::Last) return false;
+    return !descending;
+}
+
+// Strict weak ordering over ONE sort key.
+bool sql_order_before(const std::string& a, dottalk::TupleCellKind a_kind,
+                      const std::string& b, dottalk::TupleCellKind b_kind,
+                      bool descending, NullsOrder nulls) {
+    const bool a_null = dottalk::is_null_cell(a_kind);
+    const bool b_null = dottalk::is_null_cell(b_kind);
+    if (a_null || b_null) {
+        if (a_null && b_null) return false;
+        const bool first = nulls_sort_first(descending, nulls);
+        return a_null ? first : !first;
+    }
+    return descending ? value_less(b, a) : value_less(a, b);
+}
+
+bool sql_order_equal(const std::string& a, dottalk::TupleCellKind a_kind,
+                     const std::string& b, dottalk::TupleCellKind b_kind) {
+    const bool a_null = dottalk::is_null_cell(a_kind);
+    const bool b_null = dottalk::is_null_cell(b_kind);
+    if (a_null || b_null) return a_null && b_null;
+    return value_equal(a, b);
+}
+
+// The modifiers after an ORDER BY key: [ASC|DESC] [NULLS FIRST|NULLS LAST].
+// The bad-direction wording is the one SQLSEL has always printed (a regression
+// asserts it), so it is kept word for word.
+bool parse_order_modifiers(std::istream& in, bool& descending, NullsOrder& nulls,
+                           std::string& error) {
+    descending = false;
+    nulls = NullsOrder::Default;
+    std::vector<std::string> raw;
+    for (std::string token; in >> token;) raw.push_back(token);
+    std::size_t i = 0;
+    if (i < raw.size() && up(raw[i]) != "NULLS") {
+        const std::string direction = up(raw[i]);
+        if (direction != "ASC" && direction != "DESC") {
+            error = "ORDER BY direction must be ASC or DESC (got '" + raw[i] + "')";
+            return false;
+        }
+        descending = direction == "DESC";
+        ++i;
+    }
+    if (i < raw.size() && up(raw[i]) == "NULLS") {
+        const std::string which = i + 1 < raw.size() ? up(raw[i + 1]) : std::string();
+        if (which != "FIRST" && which != "LAST") {
+            error = "ORDER BY NULLS must be followed by FIRST or LAST";
+            return false;
+        }
+        nulls = which == "FIRST" ? NullsOrder::First : NullsOrder::Last;
+        i += 2;
+    }
+    if (i < raw.size()) {
+        error = "ORDER BY: unexpected '" + raw[i] +
+                "' after the key; expected [ASC|DESC] [NULLS FIRST|NULLS LAST]";
+        return false;
+    }
+    return true;
+}
+
+const char* nulls_order_label(bool descending, NullsOrder nulls) {
+    return nulls_sort_first(descending, nulls) ? " NULLS FIRST" : " NULLS LAST";
+}
+
 bool is_identifier(const std::string& s) {
     if (s.empty() || std::isdigit(static_cast<unsigned char>(s.front()))) return false;
     return std::all_of(s.begin(), s.end(), [](unsigned char c) {
@@ -182,6 +333,7 @@ struct TableRef {
     xbase::DbArea* area = nullptr;
 };
 
+#ifndef SQLSEL_CORE_ONLY
 xbase::DbArea* resolve_sqlsel_area(const std::string& name) {
     auto* engine = shell_engine();
     if (!engine) return nullptr;
@@ -190,6 +342,8 @@ xbase::DbArea* resolve_sqlsel_area(const std::string& name) {
     const std::uint64_t workspace = engine->area(current).wsHandle();
     return cli::find_open_area_in_workspace_ci(name, workspace, "SQLSEL table");
 }
+#endif
+
 
 bool parse_table_ref(const std::string& text, TableRef& out, std::string& error) {
     std::istringstream in(text);
@@ -280,9 +434,9 @@ bool resolve_join_column(const std::string& token,
 // SQLSEL JOIN is a statement over two independently open xBase tables. Saving
 // two cursors makes the statement session-neutral; it does not make the two
 // reads one point in time. This guard does that with the engine's own
-// cooperative FLOCK seam. Both locks are taken without waiting, in a path-based
+// cooperative shared reader seam. Leases are taken without waiting, in a path-based
 // canonical order, so two reversed JOINs cannot form an AB-BA wait. A lock the
-// current owner already held is borrowed and never released by SQLSEL.
+// current owner already held is preserved; SQLSEL releases only its reader leases.
 struct JoinReadTransaction {
     struct Held {
         xbase::DbArea* area = nullptr;
@@ -295,6 +449,8 @@ struct JoinReadTransaction {
     std::string second_name;
     std::string error;
     bool ready = false;
+    xbase::locks::Owner owner_;
+    xbase::locks::ReadLockFailure failure = xbase::locks::ReadLockFailure::None;
 
     static std::string path_key(const xbase::DbArea& area) {
         const std::string raw = std::filesystem::path(area.filename())
@@ -312,7 +468,7 @@ struct JoinReadTransaction {
                holder.owner_id == xbase::locks::current_owner().id;
     }
 
-    JoinReadTransaction(xbase::DbArea& a, xbase::DbArea& b) {
+    JoinReadTransaction(xbase::DbArea& a, xbase::DbArea& b, const xbase::locks::Owner& owner) : owner_(owner) {
         std::array<xbase::DbArea*, 2> order{{&a, &b}};
         std::sort(order.begin(), order.end(), [](const auto* lhs, const auto* rhs) {
             return path_key(*lhs) < path_key(*rhs);
@@ -323,15 +479,15 @@ struct JoinReadTransaction {
         for (std::size_t i = 0; i < order.size(); ++i) {
             xbase::DbArea* area = order[i];
             if (i > 0 && area == order[i - 1]) continue;
-            const bool borrowed = owned_by_current_process(*area);
+
             std::string lock_error;
-            if (!xbase::locks::try_lock_table(*area, &lock_error)) {
+            if (!xbase::locks::try_lock_read(*area, owner_, &lock_error, &failure)) {
                 error = table_name(*area) + ": " +
                         (lock_error.empty() ? "table lock refused" : lock_error);
                 release_acquired();
                 return;
             }
-            held[held_count++] = Held{area, !borrowed};
+            held[held_count++] = Held{area, true};
         }
         ready = true;
     }
@@ -347,23 +503,47 @@ private:
             Held& one = held[--held_count];
             if (one.acquired_here && one.area) {
                 std::string ignored;
-                (void)xbase::locks::unlock_table(
-                    *one.area, xbase::locks::current_owner(), &ignored);
+                (void)xbase::locks::unlock_read(
+                    *one.area, owner_, &ignored);
             }
         }
     }
 };
 
-bool read_area_row(xbase::DbArea& area, std::vector<std::string>& values) {
+// AIF-169 P3a: `nulls`, when given, receives each field's STORED null bit (VFP
+// `_NullFlags` or x64 trailing bitmap), parallel to `values`. A null field's
+// value is returned empty; the caller turns the bit into TupleCellKind::Null.
+bool read_area_row(QueryExecution& execution, xbase::DbArea& area, std::vector<std::string>& values,
+                   std::vector<bool>* nulls = nullptr) {
     try {
         if (!area.readCurrent()) return false;
         values.clear();
         values.reserve(area.fields().size());
-        for (const auto& fd : area.fields()) values.push_back(xfg::getFieldAsString(area, fd.name));
+        if (nulls) nulls->assign(area.fields().size(), false);
+        int field1 = 0;
+        for (const auto& fd : area.fields()) {
+            ++field1;
+            const bool is_null = area.fieldIsNullable(field1) && area.fieldIsNullFromBuffer(field1);
+            if (nulls) (*nulls)[static_cast<std::size_t>(field1 - 1)] = is_null;
+            values.push_back(is_null ? std::string() : xfg::getFieldAsString(area, fd.name));
+            if(!is_null && !execution.cli && execution.context.decode_field)
+                values.back()=execution.context.decode_field(area,field1,values.back());
+        }
         return true;
     } catch (...) {
+        if(!execution.cli) throw;
         return false;
     }
+}
+
+// Cell kinds for a row read by read_area_row: Present, or Null where the bit is set.
+std::vector<dottalk::TupleCellKind> kinds_from_nulls(const std::vector<bool>& nulls,
+                                                     std::size_t width) {
+    std::vector<dottalk::TupleCellKind> kinds(width, dottalk::TupleCellKind::Present);
+    for (std::size_t i = 0; i < width && i < nulls.size(); ++i) {
+        if (nulls[i]) kinds[i] = dottalk::TupleCellKind::Null;
+    }
+    return kinds;
 }
 
 enum class PredicateState { True, False, Unknown, Error };
@@ -373,11 +553,7 @@ struct PredicateVerdict {
     std::string error;
 };
 
-struct QueryResult {
-    bool ok = false;
-    std::vector<dottalk::TupleColumn> columns;
-    std::vector<dottalk::TupleRow> rows;
-};
+using sqlsel::QueryResult;
 
 void emit_query_result(const QueryResult& result) {
     for (std::size_t i = 0; i < result.columns.size(); ++i) {
@@ -402,7 +578,7 @@ bool tuple_value_equal(const dottalk::TupleRow& lhs,
         const auto left_kind = lhs.cell_kind(i);
         const auto right_kind = rhs.cell_kind(i);
         if (left_kind != right_kind) return false;
-        if (left_kind == dottalk::TupleCellKind::ProducedAbsent) continue;
+        if (dottalk::is_null_cell(left_kind)) continue;   // NULL kinds compare by kind
         if (!value_equal(lhs.values[i], rhs.values[i])) return false;
     }
     return true;
@@ -445,13 +621,15 @@ PredicateState evaluate_tuple_predicate_node(const dottalk::expr::Expr* node,
     }
     try {
         return node->eval(view) ? PredicateState::True : PredicateState::False;
-    } catch (const dottalk::exprglue::ProducedAbsentCellAccess&) {
+    } catch (const dottalk::expr::SqlNull&) {
+        // Produced-absent cells AND computed NULLs (AIF-169 item 4) are UNKNOWN.
         return PredicateState::Unknown;
     }
 }
 
 // NULL-READY: SQLsel owns a four-state predicate seam. Produced-absent outer
-// cells yield UNKNOWN without pretending that x64base stores SQL NULL. Boolean
+// cells, computed NULLs and (since AIF-169 P3a) stored NULL cells all yield
+// UNKNOWN. Boolean
 // composition follows SQL truth tables, while every other evaluator error
 // remains a reported failure.
 // PERF-1a (AIF-168): the context overload is the hot path -- the caller
@@ -544,7 +722,7 @@ struct MultiJoinStage {
 
 class MultiJoinReadTransaction {
 public:
-    explicit MultiJoinReadTransaction(const std::vector<TableRef>& tables) {
+    explicit MultiJoinReadTransaction(const std::vector<TableRef>& tables, const xbase::locks::Owner& owner) : owner_(owner) {
         std::vector<xbase::DbArea*> order;
         for (const auto& table : tables) {
             if (std::find(order.begin(), order.end(), table.area) == order.end()) {
@@ -555,15 +733,15 @@ public:
             return JoinReadTransaction::path_key(*left) < JoinReadTransaction::path_key(*right);
         });
         for (xbase::DbArea* area : order) {
-            const bool borrowed = JoinReadTransaction::owned_by_current_process(*area);
+
             std::string lock_error;
-            if (!xbase::locks::try_lock_table(*area, &lock_error)) {
+            if (!xbase::locks::try_lock_read(*area, owner_, &lock_error, &failure)) {
                 error = JoinReadTransaction::table_name(*area) + ": " +
                         (lock_error.empty() ? "table lock refused" : lock_error);
                 release();
                 return;
             }
-            held_.push_back({area, !borrowed});
+            held_.push_back({area, true});
             if (!fence.empty()) fence += " -> ";
             fence += JoinReadTransaction::table_name(*area);
         }
@@ -574,6 +752,8 @@ public:
     MultiJoinReadTransaction& operator=(const MultiJoinReadTransaction&) = delete;
 
     bool ready = false;
+    xbase::locks::Owner owner_;
+    xbase::locks::ReadLockFailure failure = xbase::locks::ReadLockFailure::None;
     std::string fence;
     std::string error;
 
@@ -586,8 +766,8 @@ private:
             held_.pop_back();
             if (one.acquired && one.area) {
                 std::string ignored;
-                (void)xbase::locks::unlock_table(
-                    *one.area, xbase::locks::current_owner(), &ignored);
+                (void)xbase::locks::unlock_read(
+                    *one.area, owner_, &ignored);
             }
         }
     }
@@ -663,7 +843,7 @@ std::vector<dottalk::TupleColumn> join_source_columns(const TableRef& table) {
     return columns;
 }
 
-bool materialize_join_source(const TableRef& table,
+bool materialize_join_source(QueryExecution& execution, const TableRef& table,
                              const std::vector<dottalk::TupleColumn>& columns,
                              std::vector<dottalk::TupleRow>& rows,
                              std::string& error) {
@@ -671,13 +851,17 @@ bool materialize_join_source(const TableRef& table,
     const std::uint64_t count = static_cast<std::uint64_t>(table.area->recCount());
     for (std::uint64_t recno = 1; recno <= count; ++recno) {
         std::vector<std::string> values;
-        cli::ScopedAreaSelect focus(table.area);
+        std::vector<bool> nulls;
+        #ifndef SQLSEL_CORE_ONLY
+std::optional<cli::ScopedAreaSelect> focus;
+        if (execution.cli) focus.emplace(table.area);
+#endif
         try { table.area->gotoRec64(recno); } catch (...) { continue; }
-        if (!read_area_row(*table.area, values) || table.area->isDeleted()) continue;
+        if (!read_area_row(execution, *table.area, values, &nulls) || table.area->isDeleted()) continue;
         dottalk::TupleRow row;
         row.columns = columns;
         row.values = std::move(values);
-        row.cell_kinds.assign(row.values.size(), dottalk::TupleCellKind::Present);
+        row.cell_kinds = kinds_from_nulls(nulls, row.values.size());   // AIF-169 P3a
         row.fragments.push_back({-1, recno, dottalk::TupleSourceKind::DBF,
                                  false, "SQLSEL:" + table.alias});
         rows.push_back(std::move(row));
@@ -779,48 +963,55 @@ bool project_multi_join_columns(const std::string& select_list,
     return true;
 }
 
-bool execute_multi_join(const std::string& select_list,
+bool execute_multi_join(QueryExecution& execution, const std::string& select_list,
                         const std::string& from_clause,
                         const std::string& where_text,
                         const std::string& order_token,
                         bool order_desc,
+                        NullsOrder order_nulls,
                         long long limit_n,
                         QueryResult* result_out) {
     TableRef first;
     std::vector<MultiJoinStage> stages;
     std::string error;
     if (!parse_multi_join_clause(from_clause, first, stages, error)) {
-        std::cout << "SQLSEL: " << error << ".\n";
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << error << ".\n";
         return true;
     }
     std::vector<TableRef> tables{first};
     for (auto& stage : stages) tables.push_back(stage.table);
     for (auto& table : tables) {
-        table.area = resolve_sqlsel_area(table.name);
+        table.area = execution.resolve(table.name);
         if (!table.area) {
-            std::cout << "SQLSEL: table '" << table.name << "' is not open.\n";
+            diagnostic(execution, DiagnosticCode::UnknownTable) << "SQLSEL: table '" << table.name << "' is not open.\n";
             return true;
         }
     }
     for (std::size_t i = 0; i < tables.size(); ++i) {
         for (std::size_t j = i + 1; j < tables.size(); ++j) {
             if (up(tables[i].alias) == up(tables[j].alias)) {
-                std::cout << "SQLSEL: every table in a multi-join needs a distinct alias.\n";
+                diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: every table in a multi-join needs a distinct alias.\n";
                 return true;
             }
         }
     }
     for (std::size_t i = 0; i < stages.size(); ++i) stages[i].table = tables[i + 1];
 
-    MultiJoinReadTransaction transaction(tables);
+    MultiJoinReadTransaction transaction(tables, execution.context.lock_owner);
     if (!transaction.ready) {
-        std::cout << "SQLSEL: multi-join read transaction refused -- "
+        diagnostic(execution, transaction.failure == xbase::locks::ReadLockFailure::Conflict ? DiagnosticCode::LockConflict : DiagnosticCode::AccessDenied) << "SQLSEL: multi-join read transaction refused -- "
                   << transaction.error << ".\n";
         return true;
     }
-    dottalk::tupleaugment::WorkAreaCursorRestore restore;
-    cli::ScopedEngineArea keep_current_area;
-    std::cout << "SQLSEL: multi-join read transaction -- table fence ("
+    #ifndef SQLSEL_CORE_ONLY
+std::optional<dottalk::tupleaugment::WorkAreaCursorRestore> restore;
+    if (execution.cli) restore.emplace();
+#endif
+    #ifndef SQLSEL_CORE_ONLY
+std::optional<cli::ScopedEngineArea> keep_current_area;
+    if (execution.cli) keep_current_area.emplace();
+#endif
+    diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: multi-join read transaction -- table fence ("
               << transaction.fence << ").\n";
 
     std::vector<std::vector<dottalk::TupleColumn>> source_columns;
@@ -828,8 +1019,8 @@ bool execute_multi_join(const std::string& select_list,
     for (const auto& table : tables) source_columns.push_back(join_source_columns(table));
     std::vector<std::vector<dottalk::TupleRow>> sources(tables.size());
     for (std::size_t i = 0; i < tables.size(); ++i) {
-        if (!materialize_join_source(tables[i], source_columns[i], sources[i], error)) {
-            std::cout << "SQLSEL: " << error << ".\n";
+        if (!materialize_join_source(execution, tables[i], source_columns[i], sources[i], error)) {
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << error << ".\n";
             return true;
         }
     }
@@ -840,7 +1031,7 @@ bool execute_multi_join(const std::string& select_list,
         if (stage.kind != JoinKind::Cross) {
             auto compiled = dottalk::expr::compile_where(stage.on_text);
             if (!compiled) {
-                std::cout << "SQLSEL: could not compile JOIN stage " << (stage_index + 1)
+                diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: could not compile JOIN stage " << (stage_index + 1)
                           << " ON predicate: " << stage.on_text << " ("
                           << compiled.error << ")\n";
                 return true;
@@ -859,7 +1050,7 @@ bool execute_multi_join(const std::string& select_list,
                 if (on) {
                     const PredicateVerdict verdict = evaluate_tuple_predicate(on.get(), candidate, on_view_ctx);
                     if (verdict.state == PredicateState::Error) {
-                        std::cout << "SQLSEL: JOIN stage " << (stage_index + 1)
+                        diagnostic(execution, DiagnosticCode::Evaluation) << "SQLSEL: JOIN stage " << (stage_index + 1)
                                   << " ON evaluation failed: " << verdict.error << "\n";
                         return true;
                     }
@@ -871,7 +1062,7 @@ bool execute_multi_join(const std::string& select_list,
                 joined.push_back(extend_join_row(left_row, source_columns[stage_index + 1]));
             }
         }
-        std::cout << "SQLSEL: " << join_kind_name(stage.kind) << " JOIN stage "
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: " << join_kind_name(stage.kind) << " JOIN stage "
                   << (stage_index + 1) << " access path -- nested-loop scan (outer="
                   << rows.size() << " row(s), inner=" << sources[stage_index + 1].size()
                   << " row(s), output=" << joined.size() << ").\n";
@@ -881,7 +1072,7 @@ bool execute_multi_join(const std::string& select_list,
     if (!where_text.empty()) {
         auto compiled = dottalk::expr::compile_where(where_text);
         if (!compiled) {
-            std::cout << "SQLSEL: could not compile the WHERE predicate: " << where_text
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: could not compile the WHERE predicate: " << where_text
                       << " (" << compiled.error << ")\n";
             return true;
         }
@@ -890,7 +1081,7 @@ bool execute_multi_join(const std::string& select_list,
         for (auto& row : rows) {
             const PredicateVerdict verdict = evaluate_tuple_predicate(compiled.program.get(), row, where_view_ctx);
             if (verdict.state == PredicateState::Error) {
-                std::cout << "SQLSEL: predicate evaluation failed: " << verdict.error << "\n";
+                diagnostic(execution, DiagnosticCode::Evaluation) << "SQLSEL: predicate evaluation failed: " << verdict.error << "\n";
                 return true;
             }
             if (verdict.state == PredicateState::True) filtered.push_back(std::move(row));
@@ -926,20 +1117,21 @@ bool execute_multi_join(const std::string& select_list,
         row.cell_kinds.push_back(dottalk::TupleCellKind::Present);
         result.rows.push_back(std::move(row));
     } else if (!project_multi_join_columns(select_list, full, result, error)) {
-        std::cout << "SQLSEL: " << error << ".\n";
+        diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: " << error << ".\n";
         return true;
     }
 
     if (!order_token.empty()) {
         std::size_t position = 0;
         if (!resolve_multi_result_column(result, order_token, position, error)) {
-            std::cout << "SQLSEL: ORDER BY " << error << ".\n";
+            diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: ORDER BY " << error << ".\n";
             return true;
         }
         std::stable_sort(result.rows.begin(), result.rows.end(), [&](const auto& left,
                                                                      const auto& right) {
-            return order_desc ? value_less(right.values[position], left.values[position])
-                              : value_less(left.values[position], right.values[position]);
+            return sql_order_before(left.values[position], left.cell_kind(position),
+                                    right.values[position], right.cell_kind(position),
+                                    order_desc, order_nulls);
         });
     }
     const std::size_t before_limit = result.rows.size();
@@ -949,7 +1141,7 @@ bool execute_multi_join(const std::string& select_list,
     if (result_out) *result_out = std::move(result);
     else emit_query_result(result);
     if (limit_n >= 0 && before_limit > static_cast<std::size_t>(limit_n)) {
-        std::cout << "SQLSEL: LIMIT reached; "
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: LIMIT reached; "
                   << (before_limit - static_cast<std::size_t>(limit_n))
                   << " more row(s) available.\n";
     }
@@ -963,19 +1155,20 @@ bool execute_multi_join(const std::string& select_list,
 // The correctness-first nested loop remains the fallback. When the inner ON
 // field is the active tag of an attached CDX/LMDB index, P4.2 probes that tag
 // and still re-verifies every landed row against the ON comparison.
-bool execute_join(const std::string& select_list,
+bool execute_join(QueryExecution& execution, const std::string& select_list,
                   const std::string& from_clause,
                   const std::string& where_text,
                   const std::string& order_token,
                   bool order_desc,
+                  NullsOrder order_nulls,
                   long long limit_n,
                   QueryResult* result_out) {
     if (result_out) *result_out = QueryResult{};
     const std::size_t join_pos = find_kw(from_clause, "JOIN");
     if (join_pos == std::string::npos) return false;
     if (find_kw(from_clause, "JOIN", join_pos + 4) != std::string::npos) {
-        return execute_multi_join(select_list, from_clause, where_text,
-                                  order_token, order_desc, limit_n, result_out);
+        return execute_multi_join(execution, select_list, from_clause, where_text,
+                                  order_token, order_desc, order_nulls, limit_n, result_out);
     }
 
     std::string left_text = trim(from_clause.substr(0, join_pos));
@@ -991,11 +1184,11 @@ bool execute_join(const std::string& select_list,
         const std::size_t modifier_pos = find_kw(left_text, modifier.first);
         if (modifier_pos == std::string::npos) continue;
         if (saw_join_modifier) {
-            std::cout << "SQLSEL: choose one JOIN type.\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: choose one JOIN type.\n";
             return true;
         }
         if (up(trim(left_text.substr(modifier_pos))) != modifier.first) {
-            std::cout << "SQLSEL: expected " << modifier.first << " JOIN.\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: expected " << modifier.first << " JOIN.\n";
             return true;
         }
         saw_join_modifier = true;
@@ -1007,11 +1200,11 @@ bool execute_join(const std::string& select_list,
     const std::string after_join = trim(from_clause.substr(join_pos + 4));
     const std::size_t on_pos = find_kw(after_join, "ON");
     if (join_kind == JoinKind::Cross && on_pos != std::string::npos) {
-        std::cout << "SQLSEL: CROSS JOIN does not accept an ON clause.\n";
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: CROSS JOIN does not accept an ON clause.\n";
         return true;
     }
     if (join_kind != JoinKind::Cross && on_pos == std::string::npos) {
-        std::cout << "SQLSEL: " << join_name
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << join_name
                   << " JOIN requires ON <left-column> = <right-column>.\n";
         return true;
     }
@@ -1025,19 +1218,19 @@ bool execute_join(const std::string& select_list,
     TableRef left, right;
     std::string error;
     if (!parse_table_ref(left_text, left, error) || !parse_table_ref(right_text, right, error)) {
-        std::cout << "SQLSEL: " << error << ".\n";
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << error << ".\n";
         return true;
     }
     if (up(left.alias) == up(right.alias)) {
-        std::cout << "SQLSEL: joined table aliases must be distinct.\n";
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: joined table aliases must be distinct.\n";
         return true;
     }
-    left.area = resolve_sqlsel_area(left.name);
-    right.area = resolve_sqlsel_area(right.name);
+    left.area = execution.resolve(left.name);
+    right.area = execution.resolve(right.name);
     if (!left.area || !right.area) {
         const std::string missing = !left.area ? left.name : right.name;
-        std::cout << "SQLSEL: table '" << missing << "' is not open.\n";
-        std::cout << "        Open both joined tables first -- SQLSEL reads open work areas.\n";
+        diagnostic(execution, DiagnosticCode::UnknownTable) << "SQLSEL: table '" << missing << "' is not open.\n";
+        diagnostic(execution, DiagnosticCode::Syntax) << "        Open both joined tables first -- SQLSEL reads open work areas.\n";
         return true;
     }
     std::unique_ptr<dottalk::expr::Expr> where_program;
@@ -1046,7 +1239,7 @@ bool execute_join(const std::string& select_list,
         // AST grammar. The legacy SQL normalizer predates both and erases '.'.
         auto compiled = dottalk::expr::compile_where(where_text);
         if (!compiled) {
-            std::cout << "SQLSEL: could not compile the WHERE predicate: " << where_text
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: could not compile the WHERE predicate: " << where_text
                       << " (" << compiled.error << ")\n";
             return true;
         }
@@ -1065,11 +1258,11 @@ bool execute_join(const std::string& select_list,
                                      on_left, error) ||
                 !resolve_join_column(trim(on_text.substr(eq + 1)), left, right, true,
                                      on_right, error)) {
-                std::cout << "SQLSEL: " << error << ".\n";
+                diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: " << error << ".\n";
                 return true;
             }
             if (on_left.side == on_right.side) {
-                std::cout << "SQLSEL: JOIN ON must compare one column from each table.\n";
+                diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: JOIN ON must compare one column from each table.\n";
                 return true;
             }
             if (on_left.side == 1) std::swap(on_left, on_right);
@@ -1077,7 +1270,7 @@ bool execute_join(const std::string& select_list,
         } else {
             auto compiled = dottalk::expr::compile_where(on_text);
             if (!compiled) {
-                std::cout << "SQLSEL: could not compile JOIN ON predicate: " << on_text
+                diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: could not compile JOIN ON predicate: " << on_text
                           << " (" << compiled.error << ")\n";
                 return true;
             }
@@ -1105,7 +1298,7 @@ bool execute_join(const std::string& select_list,
             for (const auto& token : split_csv(select_list)) {
                 ResolvedColumn col;
                 if (!resolve_join_column(token, left, right, false, col, error)) {
-                    std::cout << "SQLSEL: " << error << ".\n";
+                    diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: " << error << ".\n";
                     return true;
                 }
                 projection.push_back(std::move(col));
@@ -1116,23 +1309,34 @@ bool execute_join(const std::string& select_list,
     std::optional<ResolvedColumn> order_col;
     if (!order_token.empty()) {
         if (count_star) {
-            std::cout << "SQLSEL: ORDER BY does not apply to COUNT(*).\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: ORDER BY does not apply to COUNT(*).\n";
             return true;
         }
         ResolvedColumn col;
         if (!resolve_join_column(order_token, left, right, false, col, error)) {
-            std::cout << "SQLSEL: " << error << ".\n";
+            diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: " << error << ".\n";
             return true;
         }
         order_col = std::move(col);
     }
 
+    // AIF-169 P3a: `*_nulls` carry each side's STORED null bits (from
+    // read_area_row); a Present side's cell becomes Null where its bit is set.
     const auto make_joined_row = [&](const std::vector<std::string>& left_values,
                                      const std::vector<std::string>& right_values,
                                      std::uint64_t left_recno,
                                      std::uint64_t right_recno,
                                      dottalk::TupleCellKind left_kind,
-                                     dottalk::TupleCellKind right_kind) {
+                                     dottalk::TupleCellKind right_kind,
+                                     const std::vector<bool>& left_nulls,
+                                     const std::vector<bool>& right_nulls) {
+        const auto side_kind = [](dottalk::TupleCellKind side,
+                                  const std::vector<bool>& nulls, std::size_t i) {
+            if (side == dottalk::TupleCellKind::Present && i < nulls.size() && nulls[i]) {
+                return dottalk::TupleCellKind::Null;
+            }
+            return side;
+        };
         dottalk::TupleRow tuple;
         tuple.columns.reserve(left.area->fields().size() + right.area->fields().size());
         tuple.values.reserve(left.area->fields().size() + right.area->fields().size());
@@ -1141,21 +1345,25 @@ bool execute_join(const std::string& select_list,
             const auto& fd = left.area->fields()[i];
             tuple.columns.push_back({left.alias + "." + fd.name,
                                      -1, fd.name, fd.type,
-                                     static_cast<int>(fd.length), static_cast<int>(fd.decimals)});
-            tuple.values.push_back(left_kind == dottalk::TupleCellKind::Present
+                                     static_cast<int>(fd.length), static_cast<int>(fd.decimals),
+                                     left.area->fieldIsNullable(static_cast<int>(i) + 1)});
+            const auto kind = side_kind(left_kind, left_nulls, i);
+            tuple.values.push_back(kind == dottalk::TupleCellKind::Present
                                        ? left_values[i]
                                        : std::string{});
-            tuple.cell_kinds.push_back(left_kind);
+            tuple.cell_kinds.push_back(kind);
         }
         for (std::size_t i = 0; i < right.area->fields().size(); ++i) {
             const auto& fd = right.area->fields()[i];
             tuple.columns.push_back({right.alias + "." + fd.name,
                                      -1, fd.name, fd.type,
-                                     static_cast<int>(fd.length), static_cast<int>(fd.decimals)});
-            tuple.values.push_back(right_kind == dottalk::TupleCellKind::Present
+                                     static_cast<int>(fd.length), static_cast<int>(fd.decimals),
+                                     right.area->fieldIsNullable(static_cast<int>(i) + 1)});
+            const auto kind = side_kind(right_kind, right_nulls, i);
+            tuple.values.push_back(kind == dottalk::TupleCellKind::Present
                                        ? right_values[i]
                                        : std::string{});
-            tuple.cell_kinds.push_back(right_kind);
+            tuple.cell_kinds.push_back(kind);
         }
         tuple.fragments.push_back({-1, left_recno, dottalk::TupleSourceKind::DBF,
                                    false, "SQLSEL:" + left.alias});
@@ -1166,16 +1374,22 @@ bool execute_join(const std::string& select_list,
     std::vector<dottalk::TupleRow> rows;
     std::size_t left_extended_rows = 0;
     std::size_t right_extended_rows = 0;
-    JoinReadTransaction read_transaction{*left.area, *right.area};
+    JoinReadTransaction read_transaction{*left.area, *right.area, execution.context.lock_owner};
     if (!read_transaction.ready) {
-        std::cout << "SQLSEL: " << join_name << " JOIN read transaction refused -- "
+        diagnostic(execution, read_transaction.failure == xbase::locks::ReadLockFailure::Conflict ? DiagnosticCode::LockConflict : DiagnosticCode::AccessDenied) << "SQLSEL: " << join_name << " JOIN read transaction refused -- "
                   << read_transaction.error << ".\n";
         return true;
     }
-    dottalk::tupleaugment::WorkAreaCursorRestore restore;
-    cli::ScopedEngineArea keep_current_area;
+    #ifndef SQLSEL_CORE_ONLY
+std::optional<dottalk::tupleaugment::WorkAreaCursorRestore> restore;
+    if (execution.cli) restore.emplace();
+#endif
+    #ifndef SQLSEL_CORE_ONLY
+std::optional<cli::ScopedEngineArea> keep_current_area;
+    if (execution.cli) keep_current_area.emplace();
+#endif
 
-    std::cout << "SQLSEL: " << join_name << " JOIN read transaction -- table fence ("
+    diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: " << join_name << " JOIN read transaction -- table fence ("
               << read_transaction.first_name << " -> "
               << read_transaction.second_name << ").\n";
 
@@ -1183,7 +1397,7 @@ bool execute_join(const std::string& select_list,
     const std::uint64_t right_count = static_cast<std::uint64_t>(right.area->recCount());
     std::vector<bool> right_matched(static_cast<std::size_t>(right_count) + 1, false);
 #if DOTTALK_HAS_XINDEX
-    xindex::IndexManager* inner_index = xindex::manager_if_attached(*right.area);
+    xindex::IndexManager* inner_index = (execution.cli ? xindex::manager_if_attached(*right.area) : nullptr);
     const bool index_candidate = join_kind != JoinKind::Cross && simple_equi_on &&
                                  inner_index != nullptr &&
                                  inner_index->isCdx() &&
@@ -1205,22 +1419,30 @@ bool execute_join(const std::string& select_list,
 
     for (std::uint64_t li = 1; li <= left_count; ++li) {
         std::vector<std::string> lv;
+        std::vector<bool> lnull;
         {
-            cli::ScopedAreaSelect focus(left.area);
+            #ifndef SQLSEL_CORE_ONLY
+std::optional<cli::ScopedAreaSelect> focus;
+        if (execution.cli) focus.emplace(left.area);
+#endif
             left.area->gotoRec64(li);
-            if (!read_area_row(*left.area, lv) || left.area->isDeleted()) continue;
+            if (!read_area_row(execution, *left.area, lv, &lnull) || left.area->isDeleted()) continue;
         }
 
         bool matched_outer = false;
         const auto append_match = [&](std::vector<std::string> rv,
+                                      std::vector<bool> rnull,
                                       std::uint64_t ri,
                                       bool mark_right) {
             dottalk::TupleRow candidate = make_joined_row(
                 lv, rv, li, ri, dottalk::TupleCellKind::Present,
-                dottalk::TupleCellKind::Present);
+                dottalk::TupleCellKind::Present, lnull, rnull);
             bool matches = join_kind == JoinKind::Cross;
             if (simple_equi_on) {
-                matches = value_equal(lv[on_left.field_index], rv[on_right.field_index]);
+                // NULL = anything is UNKNOWN, never a match (AIF-169 P3a).
+                const bool key_null = lnull[on_left.field_index] || rnull[on_right.field_index];
+                matches = !key_null &&
+                          value_equal(lv[on_left.field_index], rv[on_right.field_index]);
             } else if (on_program) {
                 const PredicateVerdict verdict = evaluate_tuple_predicate(on_program.get(), candidate, on_view_ctx);
                 if (verdict.state == PredicateState::Error) {
@@ -1244,7 +1466,8 @@ bool execute_join(const std::string& select_list,
                 !matched_outer) {
                 rows.push_back(make_joined_row(lv, {}, li, 0,
                                                dottalk::TupleCellKind::Present,
-                                               dottalk::TupleCellKind::ProducedAbsent));
+                                               dottalk::TupleCellKind::ProducedAbsent,
+                                               lnull, {}));
                 ++left_extended_rows;
             }
         };
@@ -1252,7 +1475,10 @@ bool execute_join(const std::string& select_list,
         bool used_index_for_outer = false;
         std::vector<std::uint64_t> probe_right_matches;
 #if DOTTALK_HAS_XINDEX
-        if (index_candidate) {
+        // A NULL outer key matches nothing; probing the index with its blank
+        // value bytes would find blank keys. Fall to the scan, where the
+        // equi check refuses it row by row (AIF-169 P3a).
+        if (index_candidate && !lnull[on_left.field_index]) {
             const std::size_t rows_before_probe = rows.size();
             try {
                 const xindex::Key key = inner_index->buildActiveTagBaseKeyFromString(
@@ -1269,14 +1495,18 @@ bool execute_join(const std::string& select_list,
                         while (found && landed_key == key) {
                             ++index_candidates;
                             std::vector<std::string> rv;
+                            std::vector<bool> rnull;
                             {
-                                cli::ScopedAreaSelect focus(right.area);
+                                #ifndef SQLSEL_CORE_ONLY
+std::optional<cli::ScopedAreaSelect> focus;
+        if (execution.cli) focus.emplace(right.area);
+#endif
                                 if (!right.area->gotoRec64(ri) ||
-                                    !read_area_row(*right.area, rv)) {
+                                    !read_area_row(execution, *right.area, rv, &rnull)) {
                                     probe_usable = false;
                                 } else if (!right.area->isDeleted()) {
                                     const std::size_t rows_before_candidate = rows.size();
-                                    append_match(std::move(rv), ri, false);
+                                    append_match(std::move(rv), std::move(rnull), ri, false);
                                     if (rows.size() != rows_before_candidate &&
                                         (join_kind == JoinKind::Right || join_kind == JoinKind::Full)) {
                                         probe_right_matches.push_back(ri);
@@ -1317,12 +1547,16 @@ bool execute_join(const std::string& select_list,
         ++scan_probes;
         for (std::uint64_t ri = 1; ri <= right_count; ++ri) {
             std::vector<std::string> rv;
+            std::vector<bool> rnull;
             {
-                cli::ScopedAreaSelect focus(right.area);
+                #ifndef SQLSEL_CORE_ONLY
+std::optional<cli::ScopedAreaSelect> focus;
+        if (execution.cli) focus.emplace(right.area);
+#endif
                 right.area->gotoRec64(ri);
-                if (!read_area_row(*right.area, rv) || right.area->isDeleted()) continue;
+                if (!read_area_row(execution, *right.area, rv, &rnull) || right.area->isDeleted()) continue;
             }
-            append_match(std::move(rv), ri, true);
+            append_match(std::move(rv), std::move(rnull), ri, true);
             if (!join_evaluation_error.empty()) break;
         }
         if (!join_evaluation_error.empty()) break;
@@ -1330,7 +1564,7 @@ bool execute_join(const std::string& select_list,
     }
 
     if (!join_evaluation_error.empty()) {
-        std::cout << "SQLSEL: JOIN ON evaluation failed: " << join_evaluation_error << "\n";
+        diagnostic(execution, DiagnosticCode::Evaluation) << "SQLSEL: JOIN ON evaluation failed: " << join_evaluation_error << "\n";
         return true;
     }
 
@@ -1338,14 +1572,18 @@ bool execute_join(const std::string& select_list,
         for (std::uint64_t ri = 1; ri <= right_count; ++ri) {
             if (right_matched[static_cast<std::size_t>(ri)]) continue;
             std::vector<std::string> rv;
+            std::vector<bool> rnull;
             {
-                cli::ScopedAreaSelect focus(right.area);
+                #ifndef SQLSEL_CORE_ONLY
+std::optional<cli::ScopedAreaSelect> focus;
+        if (execution.cli) focus.emplace(right.area);
+#endif
                 right.area->gotoRec64(ri);
-                if (!read_area_row(*right.area, rv) || right.area->isDeleted()) continue;
+                if (!read_area_row(execution, *right.area, rv, &rnull) || right.area->isDeleted()) continue;
             }
             rows.push_back(make_joined_row({}, rv, 0, ri,
                                            dottalk::TupleCellKind::ProducedAbsent,
-                                           dottalk::TupleCellKind::Present));
+                                           dottalk::TupleCellKind::Present, {}, rnull));
             ++right_extended_rows;
         }
     }
@@ -1357,7 +1595,7 @@ bool execute_join(const std::string& select_list,
         for (auto& tuple : rows) {
             const PredicateVerdict verdict = evaluate_tuple_predicate(where_program.get(), tuple, where_view_ctx);
             if (verdict.state == PredicateState::Error) {
-                std::cout << "SQLSEL: predicate evaluation failed: " << verdict.error << "\n";
+                diagnostic(execution, DiagnosticCode::Evaluation) << "SQLSEL: predicate evaluation failed: " << verdict.error << "\n";
                 return true;
             }
             if (verdict.state == PredicateState::True) filtered.push_back(std::move(tuple));
@@ -1380,12 +1618,16 @@ bool execute_join(const std::string& select_list,
         return trim(dottalk::render_tuple_cell(one.value, one.kind));
     };
     if (order_col) {
-        // NULL-READY: ProducedAbsent orders by its visible marker today. Stored
-        // NULL will need an explicit NULLS FIRST/LAST ruling at this site.
+        // AIF-169 P3a: every NULL kind -- produced-absent included -- sorts
+        // as the lowest value unless the item says NULLS FIRST/LAST. This
+        // site used to order a produced-absent cell by its <UNMATCHED> text.
         std::stable_sort(rows.begin(), rows.end(), [&](const dottalk::TupleRow& a,
                                                        const dottalk::TupleRow& b) {
-            return order_desc ? value_less(rendered_cell(b, *order_col), rendered_cell(a, *order_col))
-                              : value_less(rendered_cell(a, *order_col), rendered_cell(b, *order_col));
+            const CellView ca = cell(a, *order_col);
+            const CellView cb = cell(b, *order_col);
+            return sql_order_before(trim(std::string(ca.value)), ca.kind,
+                                    trim(std::string(cb.value)), cb.kind,
+                                    order_desc, order_nulls);
         });
     }
 
@@ -1396,32 +1638,32 @@ bool execute_join(const std::string& select_list,
     const std::string inner_tag;
 #endif
     if (index_probes > 0 && scan_probes == 0) {
-        std::cout << "SQLSEL: " << join_name << " JOIN access path -- CDX seek (inner="
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: " << join_name << " JOIN access path -- CDX seek (inner="
                   << right.name << ", tag=" << inner_tag
                   << ", probes=" << index_probes
                   << ", candidates=" << index_candidates << ").\n";
     } else if (index_probes > 0) {
-        std::cout << "SQLSEL: " << join_name << " JOIN access path -- hybrid CDX seek + nested-loop scan"
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: " << join_name << " JOIN access path -- hybrid CDX seek + nested-loop scan"
                   << " (inner=" << right.name << ", tag=" << inner_tag
                   << ", index probes=" << index_probes
                   << ", scan probes=" << scan_probes << ").\n";
     } else {
-        std::cout << "SQLSEL: " << join_name << " JOIN access path -- nested-loop scan (outer="
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: " << join_name << " JOIN access path -- nested-loop scan (outer="
                   << left_count << " row(s), inner=" << right_count << " row(s)).\n";
     }
     if (join_kind == JoinKind::Left) {
-        std::cout << "SQLSEL: LEFT JOIN left-extended " << left_extended_rows
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: LEFT JOIN left-extended " << left_extended_rows
                   << " row(s) with " << dottalk::kProducedAbsentMarker
                   << " right-side cells.\n";
     } else if (join_kind == JoinKind::Right) {
-        std::cout << "SQLSEL: RIGHT JOIN right-extended " << right_extended_rows
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: RIGHT JOIN right-extended " << right_extended_rows
                   << " row(s) with " << dottalk::kProducedAbsentMarker
                   << " left-side cells.\n";
     } else if (join_kind == JoinKind::Full) {
-        std::cout << "SQLSEL: FULL JOIN left-extended " << left_extended_rows
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: FULL JOIN left-extended " << left_extended_rows
                   << " row(s) with " << dottalk::kProducedAbsentMarker
                   << " right-side cells.\n";
-        std::cout << "SQLSEL: FULL JOIN right-extended " << right_extended_rows
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: FULL JOIN right-extended " << right_extended_rows
                   << " row(s) with " << dottalk::kProducedAbsentMarker
                   << " left-side cells.\n";
     }
@@ -1442,7 +1684,9 @@ bool execute_join(const std::string& select_list,
         for (const auto& col : projection) {
             const auto& fd = (col.side == 0 ? left.area : right.area)->fields()[col.field_index];
             result.columns.push_back({col.label, -1, fd.name, fd.type,
-                                      static_cast<int>(fd.length), static_cast<int>(fd.decimals)});
+                                      static_cast<int>(fd.length), static_cast<int>(fd.decimals),
+                                      (col.side == 0 ? left.area : right.area)
+                                          ->fieldIsNullable(static_cast<int>(col.field_index) + 1)});
         }
         const std::size_t shown = limit_n >= 0
             ? std::min<std::size_t>(rows.size(), static_cast<std::size_t>(limit_n))
@@ -1470,7 +1714,7 @@ bool execute_join(const std::string& select_list,
     }
     const std::size_t shown = count_star ? rows.size() : result_row_count;
     if (shown < rows.size()) {
-        std::cout << "SQLSEL: LIMIT reached; " << (rows.size() - shown)
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: LIMIT reached; " << (rows.size() - shown)
                   << " more row(s) available.\n";
     }
     return true;
@@ -1489,9 +1733,74 @@ struct AggregateItem {
     std::size_t source_pos = 0;
     char source_type = ' ';
     int source_decimals = 0;
+    // AIF-169 item 4.
+    //   argument_expression: SUM(<expr>) -- `source` is an expression that is
+    //     materialized per source row into a hidden __AGGX_n column, then
+    //     aggregated like any column (blank and NULL still skipped).
+    //   post_expression: a select item that is neither a bare column nor a
+    //     plain aggregate -- COALESCE(SUM(x),0), SUM(a)-SUM(b), CASE ... END --
+    //     evaluated per GROUP over the grouped columns and __AGG_k cells.
+    bool argument_expression = false;
+    bool post_expression = false;
+    std::string rewritten;
 };
 
-bool execute_select_term(const std::string& tail_in, QueryResult* result_out);
+// Index of the ')' matching the '(' at `open`, skipping quoted text; npos when
+// unbalanced. Defined below with the subquery helpers.
+std::size_t matching_paren(const std::string& text, std::size_t open);
+
+bool has_top_level_comma(const std::string& text) {
+    int depth = 0;
+    char quote = 0;
+    for (const char c : text) {
+        if (quote) { if (c == quote) quote = 0; continue; }
+        if (c == '\'' || c == '"') { quote = c; continue; }
+        if (c == '(') ++depth;
+        else if (c == ')') --depth;
+        else if (c == ',' && depth == 0) return true;
+    }
+    return false;
+}
+
+struct AggregateCall { std::size_t begin = 0; std::size_t end = 0; };   // [begin, end]
+
+// Aggregate calls (COUNT/SUM/AVG/MIN/MAX followed by '(') inside an
+// expression, outermost first, skipping quoted text. A two-argument MIN/MAX is
+// the scalar xBase function, not an aggregate, and is left alone.
+std::vector<AggregateCall> find_aggregate_calls(const std::string& text) {
+    std::vector<AggregateCall> calls;
+    const std::string upper = up(text);
+    char quote = 0;
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        const char c = text[i];
+        if (quote) { if (c == quote) quote = 0; continue; }
+        if (c == '\'' || c == '"') { quote = c; continue; }
+        const bool word_start = (std::isalpha(static_cast<unsigned char>(c)) || c == '_') &&
+            (i == 0 || !(std::isalnum(static_cast<unsigned char>(text[i - 1])) ||
+                         text[i - 1] == '_' || text[i - 1] == '.'));
+        if (!word_start) continue;
+        std::size_t j = i;
+        while (j < text.size() && (std::isalnum(static_cast<unsigned char>(text[j])) || text[j] == '_')) ++j;
+        const std::string word = upper.substr(i, j - i);
+        std::size_t k = j;
+        while (k < text.size() && std::isspace(static_cast<unsigned char>(text[k]))) ++k;
+        const bool aggregate_name = word == "COUNT" || word == "SUM" || word == "AVG" ||
+                                    word == "MIN" || word == "MAX";
+        if (aggregate_name && k < text.size() && text[k] == '(') {
+            const std::size_t close = matching_paren(text, k);
+            if (close != std::string::npos &&
+                !has_top_level_comma(text.substr(k + 1, close - k - 1))) {
+                calls.push_back({i, close});
+                i = close;
+                continue;
+            }
+        }
+        i = j - 1;
+    }
+    return calls;
+}
+
+bool execute_select_term(QueryExecution& execution, const std::string& tail_in, QueryResult* result_out);
 
 bool parse_aggregate_item(const std::string& raw,
                           AggregateItem& item,
@@ -1521,13 +1830,22 @@ bool parse_aggregate_item(const std::string& raw,
          }}) {
         const std::string name = candidate.first;
         if (upper.rfind(name, 0) != 0) continue;
+        // AIF-169 item 4: COUNTRY or SUMMARY is a column, not COUNT/SUM.
+        if (text.size() > name.size() &&
+            (std::isalnum(static_cast<unsigned char>(text[name.size()])) ||
+             text[name.size()] == '_')) break;
         std::size_t open = name.size();
         while (open < text.size() &&
                std::isspace(static_cast<unsigned char>(text[open]))) ++open;
+        if (open < text.size() && text[open] == '(' &&
+            matching_paren(text, open) != text.size() - 1) break;   // SUM(a) * 2
         if (open >= text.size() || text[open] != '(' || text.back() != ')') {
             error = "aggregate '" + text + "' must use " + name + "(<column>)";
             return false;
         }
+        // AIF-169 item 4: SUM(a) - SUM(b) begins with an aggregate but is not
+        // one; it is a select-list expression over two.
+        if (matching_paren(text, open) != text.size() - 1) break;
         const std::string argument = trim(text.substr(open + 1, text.size() - open - 2));
         if (argument.empty()) {
             error = "aggregate '" + text + "' requires an argument";
@@ -1540,12 +1858,14 @@ bool parse_aggregate_item(const std::string& raw,
             }
             item.kind = AggregateKind::CountStar;
         } else {
-            if (!is_bare_column(argument)) {
-                error = "aggregate argument '" + argument + "' must be a column name";
+            if (has_top_level_comma(argument)) {
+                error = "aggregate argument '" + argument + "' must be one column or expression";
                 return false;
             }
             item.kind = candidate.second;
             item.source = argument;
+            // AIF-169 item 4: SUM(QTY*PRICE), SUM(CASE ... END).
+            item.argument_expression = !is_bare_column(argument);
         }
         item.label = explicit_label.empty() ? name + "(" + argument + ")"
                                             : explicit_label;
@@ -1681,13 +2001,13 @@ dottalk::TupleRow combine_scopes(const dottalk::TupleRow& local,
     return combined;
 }
 
-bool evaluate_sql_predicate(const std::string& text,
+bool evaluate_sql_predicate(QueryExecution& execution, const std::string& text,
                             const dottalk::TupleRow& context,
                             SubqueryRuntime& runtime,
                             PredicateState& state,
                             std::string& error);
 
-bool materialize_subquery(const std::string& sql,
+bool materialize_subquery(QueryExecution& execution, const std::string& sql,
                           const dottalk::TupleRow& outer,
                           SubqueryRuntime& runtime,
                           const QueryResult*& result_out,
@@ -1710,7 +2030,7 @@ bool materialize_subquery(const std::string& sql,
         ++runtime.uncorrelated_evaluations;
         runtime.cache.emplace_back(sql, QueryResult{});
         QueryResult& slot = runtime.cache.back().second;
-        if (!execute_select_term(sql, &slot) || !slot.ok) {
+        if (!execute_select_term(execution, sql, &slot) || !slot.ok) {
             runtime.cache.pop_back();
             error = "uncorrelated subquery failed";
             return false;
@@ -1747,7 +2067,7 @@ bool materialize_subquery(const std::string& sql,
     TableRef table;
     if (!parse_table_ref(table_text, table, error)) return false;
     QueryResult local;
-    if (!execute_select_term("SELECT * FROM " + table_text, &local) || !local.ok) {
+    if (!execute_select_term(execution, "SELECT * FROM " + table_text, &local) || !local.ok) {
         error = "could not materialize correlated subquery table '" + table.name + "'";
         return false;
     }
@@ -1776,7 +2096,7 @@ bool materialize_subquery(const std::string& sql,
         dottalk::TupleRow combined = combine_scopes(local_row, outer);
         PredicateState keep = PredicateState::True;
         if (!where_text.empty() &&
-            !evaluate_sql_predicate(where_text, combined, runtime, keep, error)) {
+            !evaluate_sql_predicate(execution, where_text, combined, runtime, keep, error)) {
             return false;
         }
         if (keep != PredicateState::True) continue;
@@ -1805,7 +2125,7 @@ bool same_column_family(char left_raw, char right_raw) {
     return family(left_raw) != 0 && family(left_raw) == family(right_raw);
 }
 
-bool evaluate_sql_predicate(const std::string& raw,
+bool evaluate_sql_predicate(QueryExecution& execution, const std::string& raw,
                             const dottalk::TupleRow& context,
                             SubqueryRuntime& runtime,
                             PredicateState& state,
@@ -1891,7 +2211,7 @@ bool evaluate_sql_predicate(const std::string& raw,
     QueryResult correlated_scratch;
     const QueryResult* subquery = nullptr;
     bool from_cache = false;
-    if (!materialize_subquery(sub_sql, context, runtime, subquery, correlated_scratch,
+    if (!materialize_subquery(execution, sub_sql, context, runtime, subquery, correlated_scratch,
                               from_cache, error)) return false;
 
     if (kind == SubqKind::Exists || kind == SubqKind::NotExists) {
@@ -1912,7 +2232,7 @@ bool evaluate_sql_predicate(const std::string& raw,
             return false;
         }
         bool found = false;
-        if (context.cell_kind(left_pos) != dottalk::TupleCellKind::ProducedAbsent) {
+        if (!dottalk::is_null_cell(context.cell_kind(left_pos))) {
             if (from_cache) {
                 // FINDING 3 FIX: uncorrelated IN membership is a hash probe,
                 // built once per subquery text -- the old linear walk paid the
@@ -1921,7 +2241,7 @@ bool evaluate_sql_predicate(const std::string& raw,
                 auto& probe_set = runtime.in_sets[sub_sql];
                 if (probe_set.empty() && !subquery->rows.empty()) {
                     for (const auto& row : subquery->rows) {
-                        if (row.cell_kind(0) == dottalk::TupleCellKind::ProducedAbsent) continue;
+                        if (dottalk::is_null_cell(row.cell_kind(0))) continue;
                         probe_set.insert(in_probe_key(row.values[0]));
                     }
                 }
@@ -1930,7 +2250,7 @@ bool evaluate_sql_predicate(const std::string& raw,
                 // Correlated: the result differs per outer row, so one linear
                 // pass is already optimal -- no set to amortize.
                 for (const auto& row : subquery->rows) {
-                    if (row.cell_kind(0) == dottalk::TupleCellKind::ProducedAbsent) continue;
+                    if (dottalk::is_null_cell(row.cell_kind(0))) continue;
                     if (value_equal(context.values[left_pos], row.values[0])) { found = true; break; }
                 }
             }
@@ -1970,17 +2290,59 @@ bool evaluate_sql_predicate(const std::string& raw,
     return true;
 }
 
-char projected_expression_type(const dottalk::expr::Expr* expression) {
-    if (dynamic_cast<const dottalk::expr::LitNumber*>(expression) ||
-        dynamic_cast<const dottalk::expr::Arith*>(expression)) return 'N';
-    if (dynamic_cast<const dottalk::expr::LitBool*>(expression) ||
-        dynamic_cast<const dottalk::expr::Cmp*>(expression) ||
-        dynamic_cast<const dottalk::expr::BoolBin*>(expression) ||
-        dynamic_cast<const dottalk::expr::Not*>(expression)) return 'L';
-    if (const auto* call = dynamic_cast<const dottalk::expr::FunctionCall*>(expression)) {
-        const std::string name = up(call->name);
-        if (name == "CTOD" || name == "DATEADD") return 'D';
-        if (name == "EMPTY" || name == "DELETED") return 'L';
+// The column type a projected expression produces. `view` (any source row)
+// answers field types; without it a field reference and a character `+` fall
+// back to their pre-2026-11-28 static answers.
+char projected_expression_type(const dottalk::expr::Expr* expression,
+                               const dottalk::expr::RecordView* view = nullptr) {
+    using namespace dottalk::expr;
+    if (const auto* arith = dynamic_cast<const Arith*>(expression)) {
+        if (view && arith->is_character(*view)) return 'C';   // AIF-169 F1
+        if (view) {
+            try {
+                if (arith->date_kind(*view) == Arith::DateArith::Date) return 'D';   // Q-D1
+            } catch (const std::exception&) {
+                // a refused date combination is reported when the row is evaluated
+            }
+        }
+        return 'N';
+    }
+    if (dynamic_cast<const LitNumber*>(expression)) return 'N';
+    if (dynamic_cast<const LitBool*>(expression) ||
+        dynamic_cast<const Cmp*>(expression) ||
+        dynamic_cast<const BoolBin*>(expression) ||
+        dynamic_cast<const Not*>(expression) ||
+        dynamic_cast<const IsNullTest*>(expression)) return 'L';
+    if (const auto* field = dynamic_cast<const FieldRef*>(expression)) {
+        if (view && view->get_field_type) {
+            if (const auto type = view->get_field_type(field->name)) {
+                if (*type != ' ') return *type;
+            }
+        }
+        return 'C';
+    }
+    // AIF-169 item 4: CASE takes its first branch's type, COALESCE its first
+    // argument's. A later branch of another type is not reconciled (SQL would
+    // refuse or coerce); the oracle battery keeps branches one type.
+    if (const auto* case_expr = dynamic_cast<const CaseExpr*>(expression)) {
+        if (!case_expr->arms.empty())
+            return projected_expression_type(case_expr->arms.front().second.get(), view);
+        if (case_expr->otherwise) return projected_expression_type(case_expr->otherwise.get(), view);
+        return 'C';
+    }
+    if (const auto* call = dynamic_cast<const FunctionCall*>(expression)) {
+        std::string name = call->name;
+        for (char& c : name) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        if (name == "CTOD" || name == "DATEADD" || name == "DATE" || name == "TODAY" ||
+            name == "GOMONTH") return 'D';
+        if (name == "DATEDIFF") return 'N';
+        if (name == "EMPTY" || name == "DELETED" || name == "ISNULL") return 'L';
+        if ((name == "COALESCE" || name == "NVL" || name == "IFNULL") && !call->args.empty())
+            return projected_expression_type(call->args.front().get(), view);
+        static const char* const numeric[] = {"ROUND", "ABS", "INT", "VAL", "LEN", "AT",
+                                              "RAT", "MOD", "CEILING", "FLOOR", "SQRT",
+                                              "ASC", "RECNO", "RECCOUNT"};
+        for (const char* n : numeric) if (name == n) return 'N';
     }
     return 'C';
 }
@@ -2037,6 +2399,19 @@ bool project_query_expressions(const std::string& select_list,
         return false;
     }
 
+    // AIF-169 F1 + item 4: an expression's column type can depend on field
+    // types (character `+`, COALESCE(field, ...), CASE ... THEN field), which a
+    // TupleRow view answers from the source columns; any row will do.
+    if (!source.rows.empty()) {
+        dottalk::exprglue::TupleViewContext typing_view_ctx;
+        const dottalk::expr::RecordView& typing_view = typing_view_ctx.view_for(source.rows.front());
+        for (Plan& plan : plans) {
+            if (plan.expression) {
+                plan.type = projected_expression_type(plan.expression.get(), &typing_view);
+            }
+        }
+    }
+
     result.ok = true;
     for (const Plan& plan : plans) {
         result.columns.push_back({plan.label, -1, plan.label, plan.type, 0, 0});
@@ -2065,6 +2440,9 @@ bool project_query_expressions(const std::string& select_list,
             } catch (const dottalk::exprglue::ProducedAbsentCellAccess&) {
                 projected.values.emplace_back();
                 projected.cell_kinds.push_back(dottalk::TupleCellKind::ProducedAbsent);
+            } catch (const dottalk::expr::SqlNull&) {   // AIF-169 item 4
+                projected.values.emplace_back();
+                projected.cell_kinds.push_back(dottalk::TupleCellKind::Null);
             } catch (const std::exception& ex) {
                 error = "projection evaluation failed for '" + plan.label + "': " + ex.what();
                 return false;
@@ -2075,7 +2453,7 @@ bool project_query_expressions(const std::string& select_list,
     return true;
 }
 
-bool execute_expression_projection(const std::string& tail,
+bool execute_expression_projection(QueryExecution& execution, const std::string& tail,
                                    const std::string& select_list,
                                    bool select_distinct,
                                    QueryResult* result_out) {
@@ -2087,60 +2465,63 @@ bool execute_expression_projection(const std::string& tail,
     if (limit_pos != std::string::npos) source_end = std::min(source_end, limit_pos);
     const std::string source_query = "SELECT * " + tail.substr(from_pos, source_end - from_pos);
     QueryResult source;
-    if (!execute_select_term(source_query, &source) || !source.ok) return true;
+    if (!execute_select_term(execution, source_query, &source) || !source.ok) return true;
 
     QueryResult result;
     std::string error;
     if (!project_query_expressions(select_list, source, result, error)) {
-        std::cout << "SQLSEL: " << error << ".\n";
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << error << ".\n";
         return true;
     }
     if (select_distinct) {
         const std::size_t before = result.rows.size();
         distinct_rows(result.rows);
-        std::cout << "SQLSEL: DISTINCT reduced " << before << " row(s) to "
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: DISTINCT reduced " << before << " row(s) to "
                   << result.rows.size() << " row(s).\n";
     }
 
-    struct OrderPlan { std::size_t position = 0; bool descending = false; };
+    struct OrderPlan { std::size_t position = 0; bool descending = false;
+                       NullsOrder nulls = NullsOrder::Default; };
     std::vector<OrderPlan> order;
     if (order_pos != std::string::npos) {
         const std::size_t end = limit_pos != std::string::npos && limit_pos > order_pos
             ? limit_pos : tail.size();
         std::string text = trim(tail.substr(order_pos + 5, end - order_pos - 5));
         if (find_kw(text, "BY") != 0) {
-            std::cout << "SQLSEL: expected ORDER BY <result-column>[,<result-column>...].\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: expected ORDER BY <result-column>[,<result-column>...].\n";
             return true;
         }
         text = trim(text.substr(2));
         for (std::string item : split_csv(text)) {
             bool descending = false;
+            NullsOrder nulls = NullsOrder::Default;
             std::istringstream in(item);
-            std::string token, direction, extra;
-            in >> token >> direction >> extra;
-            if (token.empty() || !extra.empty() ||
-                (!direction.empty() && up(direction) != "ASC" && up(direction) != "DESC")) {
-                std::cout << "SQLSEL: invalid ORDER BY item '" << item << "'.\n";
+            std::string token, modifier_error;
+            in >> token;
+            if (token.empty() || !parse_order_modifiers(in, descending, nulls, modifier_error)) {
+                diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: invalid ORDER BY item '" << item << "'"
+                          << (modifier_error.empty() ? "" : " -- " + modifier_error) << ".\n";
                 return true;
             }
-            descending = up(direction) == "DESC";
             std::size_t position = 0;
             if (!resolve_result_column(result, token, position, error)) {
-                std::cout << "SQLSEL: ORDER BY " << error << ".\n";
+                diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: ORDER BY " << error << ".\n";
                 return true;
             }
-            order.push_back({position, descending});
+            order.push_back({position, descending, nulls});
         }
         std::stable_sort(result.rows.begin(), result.rows.end(), [&](const auto& left,
                                                                      const auto& right) {
             for (const OrderPlan& one : order) {
-                if (value_equal(left.values[one.position], right.values[one.position])) continue;
-                const bool less = value_less(left.values[one.position], right.values[one.position]);
-                return one.descending ? !less : less;
+                if (sql_order_equal(left.values[one.position], left.cell_kind(one.position),
+                                    right.values[one.position], right.cell_kind(one.position))) continue;
+                return sql_order_before(left.values[one.position], left.cell_kind(one.position),
+                                        right.values[one.position], right.cell_kind(one.position),
+                                        one.descending, one.nulls);
             }
             return false;
         });
-        std::cout << "SQLSEL: ORDER BY " << order.size()
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: ORDER BY " << order.size()
                   << " result column(s) -- materialized sort over "
                   << result.rows.size() << " row(s).\n";
     }
@@ -2153,7 +2534,7 @@ bool execute_expression_projection(const std::string& tail,
             limit_n = std::stoll(limit_text, &used);
             if (used != limit_text.size() || limit_n < 0) throw std::invalid_argument("bad");
         } catch (...) {
-            std::cout << "SQLSEL: LIMIT expects a non-negative integer (got '"
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: LIMIT expects a non-negative integer (got '"
                       << limit_text << "').\n";
             return true;
         }
@@ -2162,12 +2543,12 @@ bool execute_expression_projection(const std::string& tail,
     if (limit_n >= 0 && result.rows.size() > static_cast<std::size_t>(limit_n)) {
         result.rows.resize(static_cast<std::size_t>(limit_n));
     }
-    std::cout << "SQLSEL: expression projection evaluated " << source.rows.size()
+    diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: expression projection evaluated " << source.rows.size()
               << " typed TupleRow source row(s).\n";
     if (result_out) *result_out = std::move(result);
     else emit_query_result(result);
     if (limit_n >= 0 && before_limit > static_cast<std::size_t>(limit_n)) {
-        std::cout << "SQLSEL: LIMIT reached; "
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: LIMIT reached; "
                   << (before_limit - static_cast<std::size_t>(limit_n))
                   << " more row(s) available.\n";
     }
@@ -2196,7 +2577,7 @@ bool replace_ci_all(std::string& text,
     return changed;
 }
 
-bool execute_aggregate_term(const std::string& tail,
+bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                             const std::string& select_list,
                             bool select_distinct,
                             QueryResult* result_out) {
@@ -2221,12 +2602,12 @@ bool execute_aggregate_term(const std::string& tail,
     }
     const std::string from_clause = trim(tail.substr(from_pos + 4, from_end - from_pos - 4));
     if (from_clause.empty()) {
-        std::cout << "SQLSEL: expected a table after FROM.\n";
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: expected a table after FROM.\n";
         return true;
     }
     if (group_pos != std::string::npos &&
         up(trim(tail.substr(group_pos, 8))) != "GROUP BY") {
-        std::cout << "SQLSEL: expected GROUP BY <column>[,<column>...].\n";
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: expected GROUP BY <column>[,<column>...].\n";
         return true;
     }
 
@@ -2234,7 +2615,7 @@ bool execute_aggregate_term(const std::string& tail,
     if (where_pos != std::string::npos) {
         where_text = trim(tail.substr(where_pos + 5, clause_end(where_pos) - where_pos - 5));
         if (where_text.empty()) {
-            std::cout << "SQLSEL: WHERE requires a predicate.\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: WHERE requires a predicate.\n";
             return true;
         }
     }
@@ -2242,7 +2623,7 @@ bool execute_aggregate_term(const std::string& tail,
     if (group_pos != std::string::npos) {
         group_text = trim(tail.substr(group_pos + 8, clause_end(group_pos) - group_pos - 8));
         if (group_text.empty()) {
-            std::cout << "SQLSEL: GROUP BY requires at least one column.\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: GROUP BY requires at least one column.\n";
             return true;
         }
     }
@@ -2250,30 +2631,27 @@ bool execute_aggregate_term(const std::string& tail,
     if (having_pos != std::string::npos) {
         having_text = trim(tail.substr(having_pos + 6, clause_end(having_pos) - having_pos - 6));
         if (having_text.empty()) {
-            std::cout << "SQLSEL: HAVING requires a predicate.\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: HAVING requires a predicate.\n";
             return true;
         }
     }
 
     std::string order_text;
     bool order_desc = false;
+    NullsOrder order_nulls = NullsOrder::Default;
     if (order_pos != std::string::npos) {
         order_text = trim(tail.substr(order_pos + 5, clause_end(order_pos) - order_pos - 5));
         std::istringstream in(order_text);
         std::string by;
         in >> by >> order_text;
         if (up(by) != "BY" || order_text.empty()) {
-            std::cout << "SQLSEL: expected ORDER BY <result-column> [ASC|DESC].\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: expected ORDER BY <result-column> [ASC|DESC] [NULLS FIRST|NULLS LAST].\n";
             return true;
         }
-        std::string direction;
-        if (in >> direction) {
-            if (up(direction) == "DESC") order_desc = true;
-            else if (up(direction) != "ASC") {
-                std::cout << "SQLSEL: ORDER BY direction must be ASC or DESC (got '"
-                          << direction << "').\n";
-                return true;
-            }
+        std::string modifier_error;
+        if (!parse_order_modifiers(in, order_desc, order_nulls, modifier_error)) {
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << modifier_error << ".\n";
+            return true;
         }
     }
 
@@ -2285,7 +2663,7 @@ bool execute_aggregate_term(const std::string& tail,
             limit_n = std::stoll(limit_text, &used);
             if (used != limit_text.size() || limit_n < 0) throw std::invalid_argument("bad");
         } catch (...) {
-            std::cout << "SQLSEL: LIMIT expects a non-negative integer (got '"
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: LIMIT expects a non-negative integer (got '"
                       << limit_text << "').\n";
             return true;
         }
@@ -2298,20 +2676,70 @@ bool execute_aggregate_term(const std::string& tail,
     for (const std::string& token : split_csv(select_list)) {
         AggregateItem item;
         if (!parse_aggregate_item(token, item, error)) {
-            std::cout << "SQLSEL: " << error << ".\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << error << ".\n";
             return true;
         }
         items.push_back(std::move(item));
     }
     if (items.empty()) {
-        std::cout << "SQLSEL: the select list is empty.\n";
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: the select list is empty.\n";
         return true;
     }
 
     std::string source_query = "SELECT * FROM " + from_clause;
     if (!where_text.empty()) source_query += " WHERE " + where_text;
     QueryResult source;
-    if (!execute_select_term(source_query, &source) || !source.ok) return true;
+    if (!execute_select_term(execution, source_query, &source) || !source.ok) return true;
+
+    // AIF-169 item 4: SUM(<expr>). The argument is evaluated once per source
+    // row into a hidden __AGGX_n column, and the aggregate then reads that
+    // column exactly as it reads a stored one -- so blank-skipping (R28) and
+    // NULL-skipping stay in ONE place. A NULL argument row is a Null cell; a
+    // produced-absent one stays produced-absent.
+    std::size_t materialized_count = 0;
+    dottalk::exprglue::TupleViewContext materialize_view_ctx;
+    const auto materialize_argument = [&](AggregateItem& item) -> bool {
+        auto compiled = dottalk::expr::compile_where(item.source);
+        if (!compiled) {
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: could not compile aggregate argument '" << item.source
+                      << "': " << compiled.error << ".\n";
+            return false;
+        }
+        dottalk::TupleColumn column;
+        column.name = "__AGGX_" + std::to_string(materialized_count++);
+        column.area_slot = -1;
+        column.field = column.name;
+        column.ftype = 'C';
+        if (!source.rows.empty()) {
+            column.ftype = projected_expression_type(
+                compiled.program.get(), &materialize_view_ctx.view_for(source.rows.front()));
+        }
+        if (column.ftype == 'N') column.fdec = 6;   // computed values print %.6f
+        for (auto& row : source.rows) {
+            if (row.cell_kinds.empty()) {
+                row.cell_kinds.assign(row.values.size(), dottalk::TupleCellKind::Present);
+            }
+            std::string value;
+            dottalk::TupleCellKind kind = dottalk::TupleCellKind::Present;
+            try {
+                value = trim(compiled.program->evalString(materialize_view_ctx.view_for(row)));
+            } catch (const dottalk::exprglue::ProducedAbsentCellAccess&) {
+                kind = dottalk::TupleCellKind::ProducedAbsent;
+            } catch (const dottalk::expr::SqlNull&) {
+                kind = dottalk::TupleCellKind::Null;
+            } catch (const std::exception& ex) {
+                diagnostic(execution, DiagnosticCode::Evaluation) << "SQLSEL: aggregate argument '" << item.source
+                          << "' failed: " << ex.what() << ".\n";
+                return false;
+            }
+            row.columns.push_back(column);
+            row.values.push_back(std::move(value));
+            row.cell_kinds.push_back(kind);
+        }
+        source.columns.push_back(column);
+        item.source = column.name;
+        return true;
+    };
 
     std::vector<std::size_t> group_positions;
     std::vector<std::string> group_tokens;
@@ -2319,13 +2747,13 @@ bool execute_aggregate_term(const std::string& tail,
         group_tokens = split_csv(group_text);
         for (const std::string& token : group_tokens) {
             if (!is_bare_column(token)) {
-                std::cout << "SQLSEL: GROUP BY item '" << token
+                diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: GROUP BY item '" << token
                           << "' must be a column name.\n";
                 return true;
             }
             std::size_t position = 0;
             if (!resolve_result_column(source, token, position, error)) {
-                std::cout << "SQLSEL: " << error << ".\n";
+                diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: " << error << ".\n";
                 return true;
             }
             group_positions.push_back(position);
@@ -2335,17 +2763,19 @@ bool execute_aggregate_term(const std::string& tail,
     for (AggregateItem& item : items) {
         if (item.kind == AggregateKind::None) {
             if (!is_bare_column(item.source)) {
-                std::cout << "SQLSEL: aggregate query item '" << item.source
-                          << "' must be a grouped column or aggregate.\n";
-                return true;
+                // AIF-169 item 4: an expression over grouped columns and
+                // aggregates. Its aggregates are extracted after HAVING's, and
+                // it is evaluated per group once every aggregate is computed.
+                item.post_expression = true;
+                continue;
             }
             if (!resolve_result_column(source, item.source, item.source_pos, error)) {
-                std::cout << "SQLSEL: " << error << ".\n";
+                diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: " << error << ".\n";
                 return true;
             }
             if (std::find(group_positions.begin(), group_positions.end(), item.source_pos) ==
                 group_positions.end()) {
-                std::cout << "SQLSEL: selected column '" << item.source
+                diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: selected column '" << item.source
                           << "' must appear in GROUP BY.\n";
                 return true;
             }
@@ -2355,8 +2785,9 @@ bool execute_aggregate_term(const std::string& tail,
             item.source_type = source.columns[item.source_pos].ftype;
             item.source_decimals = source.columns[item.source_pos].fdec;
         } else if (item.kind != AggregateKind::CountStar) {
+            if (item.argument_expression && !materialize_argument(item)) return true;
             if (!resolve_result_column(source, item.source, item.source_pos, error)) {
-                std::cout << "SQLSEL: " << error << ".\n";
+                diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: " << error << ".\n";
                 return true;
             }
             item.source_type = source.columns[item.source_pos].ftype;
@@ -2368,7 +2799,7 @@ bool execute_aggregate_term(const std::string& tail,
                                       aggregate_type == 'I';
             if ((item.kind == AggregateKind::Sum || item.kind == AggregateKind::Avg) &&
                 !numeric_type) {
-                std::cout << "SQLSEL: " << item.label
+                diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << item.label
                           << " requires a numeric column (got type '" << item.source_type
                           << "').\n";
                 return true;
@@ -2399,14 +2830,15 @@ bool execute_aggregate_term(const std::string& tail,
             AggregateItem hidden;
             if (!parse_aggregate_item(expression, hidden, error) ||
                 hidden.kind == AggregateKind::None) {
-                std::cout << "SQLSEL: unsupported HAVING aggregate '" << expression << "'.\n";
+                diagnostic(execution, DiagnosticCode::Unsupported) << "SQLSEL: unsupported HAVING aggregate '" << expression << "'.\n";
                 return true;
             }
             const bool already_present = std::any_of(items.begin(), items.end(),
                 [&](const AggregateItem& item) { return up(item.label) == up(hidden.label); });
             if (!already_present && hidden.kind != AggregateKind::CountStar) {
+                if (hidden.argument_expression && !materialize_argument(hidden)) return true;
                 if (!resolve_result_column(source, hidden.source, hidden.source_pos, error)) {
-                    std::cout << "SQLSEL: " << error << ".\n";
+                    diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: " << error << ".\n";
                     return true;
                 }
                 hidden.source_type = source.columns[hidden.source_pos].ftype;
@@ -2417,7 +2849,7 @@ bool execute_aggregate_term(const std::string& tail,
                                      type == 'Y' || type == 'I';
                 if ((hidden.kind == AggregateKind::Sum || hidden.kind == AggregateKind::Avg) &&
                     !numeric) {
-                    std::cout << "SQLSEL: " << hidden.label
+                    diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << hidden.label
                               << " requires a numeric column (got type '"
                               << hidden.source_type << "').\n";
                     return true;
@@ -2426,6 +2858,59 @@ bool execute_aggregate_term(const std::string& tail,
             if (!already_present) items.push_back(std::move(hidden));
             cursor = close + 1;
         }
+    }
+
+    // AIF-169 item 4: each aggregate call inside a post expression becomes a
+    // hidden aggregate item (shared with an identical visible or HAVING one),
+    // and the expression text is rewritten to read it as __AGG_k.
+    for (std::size_t index = 0; index < visible_item_count; ++index) {
+        if (!items[index].post_expression) continue;
+        std::string rewritten = items[index].source;
+        const auto calls = find_aggregate_calls(rewritten);
+        for (auto call = calls.rbegin(); call != calls.rend(); ++call) {
+            const std::string call_text = rewritten.substr(call->begin, call->end - call->begin + 1);
+            AggregateItem hidden;
+            if (!parse_aggregate_item(call_text, hidden, error) ||
+                hidden.kind == AggregateKind::None) {
+                diagnostic(execution, DiagnosticCode::Unsupported) << "SQLSEL: unsupported aggregate '" << call_text << "' in '"
+                          << items[index].label << "'"
+                          << (error.empty() ? std::string() : ": " + error) << ".\n";
+                return true;
+            }
+            std::size_t target = items.size();
+            for (std::size_t k = 0; k < items.size(); ++k) {
+                if (items[k].kind != AggregateKind::None && up(items[k].label) == up(hidden.label)) {
+                    target = k;
+                    break;
+                }
+            }
+            if (target == items.size()) {
+                if (hidden.kind != AggregateKind::CountStar) {
+                    if (hidden.argument_expression && !materialize_argument(hidden)) return true;
+                    if (!resolve_result_column(source, hidden.source, hidden.source_pos, error)) {
+                        diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: " << error << ".\n";
+                        return true;
+                    }
+                    hidden.source_type = source.columns[hidden.source_pos].ftype;
+                    hidden.source_decimals = source.columns[hidden.source_pos].fdec;
+                    const char type = static_cast<char>(std::toupper(
+                        static_cast<unsigned char>(hidden.source_type)));
+                    const bool numeric = type == 'N' || type == 'F' || type == 'B' ||
+                                         type == 'Y' || type == 'I';
+                    if ((hidden.kind == AggregateKind::Sum || hidden.kind == AggregateKind::Avg) &&
+                        !numeric) {
+                        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << hidden.label
+                                  << " requires a numeric column (got type '"
+                                  << hidden.source_type << "').\n";
+                        return true;
+                    }
+                }
+                items.push_back(std::move(hidden));
+            }
+            rewritten.replace(call->begin, call->end - call->begin + 1,
+                              "__AGG_" + std::to_string(target));
+        }
+        items[index].rewritten = rewritten;
     }
 
     struct Group {
@@ -2461,7 +2946,9 @@ bool execute_aggregate_term(const std::string& tail,
         dottalk::TupleColumn column;
         column.name = item.label;
         column.field = item.label;
-        if (item.kind == AggregateKind::None) {
+        if (item.post_expression) {
+            column.ftype = 'C';   // typed from the first group below
+        } else if (item.kind == AggregateKind::None) {
             column = source.columns[item.source_pos];
             column.name = item.label;
             column.field = item.label;
@@ -2478,11 +2965,17 @@ bool execute_aggregate_term(const std::string& tail,
 
     std::vector<std::size_t> contributed(items.size(), 0);
     std::vector<std::size_t> blanks(items.size(), 0);
+    std::vector<std::size_t> nulls(items.size(), 0);   // AIF-169: reported apart from blanks
     for (const Group& group : groups) {
         dottalk::TupleRow output;
         output.columns = result.columns;
         for (std::size_t item_index = 0; item_index < items.size(); ++item_index) {
             const AggregateItem& item = items[item_index];
+            if (item.post_expression) {   // filled once every aggregate is known
+                output.values.emplace_back();
+                output.cell_kinds.push_back(dottalk::TupleCellKind::Present);
+                continue;
+            }
             if (item.kind == AggregateKind::None) {
                 const auto key_it = std::find(group_positions.begin(), group_positions.end(),
                                               item.source_pos);
@@ -2500,18 +2993,25 @@ bool execute_aggregate_term(const std::string& tail,
 
             std::vector<std::string> values;
             for (const dottalk::TupleRow* row : group.rows) {
-                if (row->cell_kind(item.source_pos) == dottalk::TupleCellKind::ProducedAbsent ||
-                    trim(row->values[item.source_pos]).empty()) {
+                if (dottalk::is_null_cell(row->cell_kind(item.source_pos))) {
+                    ++nulls[item_index];
+                    continue;
+                }
+                if (trim(row->values[item.source_pos]).empty()) {
                     ++blanks[item_index];
                     continue;
                 }
                 values.push_back(trim(row->values[item.source_pos]));
                 ++contributed[item_index];
             }
+            // AIF-169 item 4: SUM/AVG/MIN/MAX over no contributing row is SQL
+            // NULL. Since P3a it renders .NULL. (owner card 2026-11-29).
+            dottalk::TupleCellKind aggregate_kind = dottalk::TupleCellKind::Present;
             if (item.kind == AggregateKind::Count) {
                 output.values.push_back(std::to_string(values.size()));
             } else if (values.empty()) {
                 output.values.emplace_back();
+                aggregate_kind = dottalk::TupleCellKind::Null;
             } else if (item.kind == AggregateKind::Sum || item.kind == AggregateKind::Avg) {
                 double sum = 0.0;
                 for (const std::string& value : values) sum += std::stod(value);
@@ -2530,9 +3030,62 @@ bool execute_aggregate_term(const std::string& tail,
                 }
                 output.values.push_back(std::move(chosen));
             }
-            output.cell_kinds.push_back(dottalk::TupleCellKind::Present);
+            output.cell_kinds.push_back(aggregate_kind);
         }
         result.rows.push_back(std::move(output));
+    }
+
+    // AIF-169 item 4: evaluate post expressions per group. The evaluation row
+    // is the group key -- every GROUP BY column under its source name, so an
+    // expression may use a grouped column it does not project -- plus one
+    // __AGG_k cell per aggregate. An empty aggregate is a Null cell there,
+    // which is what lets COALESCE(SUM(x), 0) see it.
+    for (std::size_t index = 0; index < visible_item_count; ++index) {
+        if (!items[index].post_expression) continue;
+        auto compiled = dottalk::expr::compile_where(items[index].rewritten);
+        if (!compiled) {
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: could not compile select item '" << items[index].label
+                      << "': " << compiled.error << ".\n";
+            return true;
+        }
+        dottalk::exprglue::TupleViewContext post_view_ctx;
+        for (std::size_t g = 0; g < result.rows.size() && g < groups.size(); ++g) {
+            dottalk::TupleRow evaluation = groups[g].key;
+            if (evaluation.cell_kinds.empty()) {
+                evaluation.cell_kinds.assign(evaluation.values.size(),
+                                             dottalk::TupleCellKind::Present);
+            }
+            for (std::size_t k = 0; k < items.size(); ++k) {
+                if (items[k].kind == AggregateKind::None) continue;
+                dottalk::TupleColumn column = result.columns[k];
+                column.name = "__AGG_" + std::to_string(k);
+                column.field = column.name;
+                evaluation.columns.push_back(column);
+                evaluation.values.push_back(result.rows[g].values[k]);
+                evaluation.cell_kinds.push_back(result.rows[g].cell_kind(k));
+            }
+            const dottalk::expr::RecordView& view = post_view_ctx.view_for(evaluation);
+            if (g == 0) {
+                result.columns[index].ftype = projected_expression_type(compiled.program.get(), &view);
+            }
+            dottalk::TupleRow& out = result.rows[g];
+            try {
+                out.values[index] = trim(compiled.program->evalString(view));
+                out.cell_kinds[index] = dottalk::TupleCellKind::Present;
+            } catch (const dottalk::exprglue::ProducedAbsentCellAccess&) {
+                out.values[index].clear();
+                out.cell_kinds[index] = dottalk::TupleCellKind::ProducedAbsent;
+            } catch (const dottalk::expr::SqlNull&) {
+                out.values[index].clear();
+                out.cell_kinds[index] = dottalk::TupleCellKind::Null;
+            } catch (const std::exception& ex) {
+                diagnostic(execution, DiagnosticCode::Evaluation) << "SQLSEL: select item '" << items[index].label << "' failed: "
+                          << ex.what()
+                          << " (a column used outside an aggregate must appear in GROUP BY).\n";
+                return true;
+            }
+        }
+        for (auto& row : result.rows) row.columns[index].ftype = result.columns[index].ftype;
     }
 
     if (!having_text.empty()) {
@@ -2544,7 +3097,7 @@ bool execute_aggregate_term(const std::string& tail,
         }
         auto compiled = dottalk::expr::compile_where(rewritten);
         if (!compiled) {
-            std::cout << "SQLSEL: could not compile the HAVING predicate: " << having_text
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: could not compile the HAVING predicate: " << having_text
                       << " (" << compiled.error << ")\n";
             return true;
         }
@@ -2560,7 +3113,7 @@ bool execute_aggregate_term(const std::string& tail,
             }
             const PredicateVerdict verdict = evaluate_tuple_predicate(compiled.program.get(), evaluation, having_view_ctx);
             if (verdict.state == PredicateState::Error) {
-                std::cout << "SQLSEL: HAVING evaluation failed: " << verdict.error << "\n";
+                diagnostic(execution, DiagnosticCode::Evaluation) << "SQLSEL: HAVING evaluation failed: " << verdict.error << "\n";
                 return true;
             }
             if (verdict.state == PredicateState::True) retained.push_back(std::move(row));
@@ -2578,27 +3131,30 @@ bool execute_aggregate_term(const std::string& tail,
         items.resize(visible_item_count);
         contributed.resize(visible_item_count);
         blanks.resize(visible_item_count);
+        nulls.resize(visible_item_count);
     }
 
     if (select_distinct) {
         const std::size_t before = result.rows.size();
         distinct_rows(result.rows);
-        std::cout << "SQLSEL: DISTINCT reduced " << before << " row(s) to "
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: DISTINCT reduced " << before << " row(s) to "
                   << result.rows.size() << " row(s).\n";
     }
     if (!order_text.empty()) {
         std::size_t order_column = 0;
         if (!resolve_result_column(result, order_text, order_column, error)) {
-            std::cout << "SQLSEL: ORDER BY " << error << ".\n";
+            diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: ORDER BY " << error << ".\n";
             return true;
         }
         std::stable_sort(result.rows.begin(), result.rows.end(), [&](const auto& left,
                                                                      const auto& right) {
-            return order_desc ? value_less(right.values[order_column], left.values[order_column])
-                              : value_less(left.values[order_column], right.values[order_column]);
+            return sql_order_before(left.values[order_column], left.cell_kind(order_column),
+                                    right.values[order_column], right.cell_kind(order_column),
+                                    order_desc, order_nulls);
         });
-        std::cout << "SQLSEL: aggregate ORDER BY " << order_text
-                  << (order_desc ? " DESC" : " ASC") << " -- materialized sort over "
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: aggregate ORDER BY " << order_text
+                  << (order_desc ? " DESC" : " ASC")
+                  << (order_nulls == NullsOrder::Default ? "" : nulls_order_label(order_desc, order_nulls)) << " -- materialized sort over "
                   << result.rows.size() << " group(s).\n";
     }
     const std::size_t before_limit = result.rows.size();
@@ -2608,18 +3164,26 @@ bool execute_aggregate_term(const std::string& tail,
 
     for (std::size_t i = 0; i < items.size(); ++i) {
         if (items[i].kind != AggregateKind::None &&
-            items[i].kind != AggregateKind::CountStar && blanks[i] > 0) {
-            std::cout << "SQLSEL: " << items[i].label << " aggregate -- "
-                      << contributed[i] << " of " << (contributed[i] + blanks[i])
-                      << " row(s) carried a value; " << blanks[i] << " blank.\n";
+            items[i].kind != AggregateKind::CountStar && (blanks[i] + nulls[i]) > 0) {
+            // AIF-169 (2026-11-29): a NULL is not a blank (R3), so the split
+            // names them apart. With no NULL the line reads exactly as before.
+            std::string skipped;
+            if (blanks[i] > 0) skipped = std::to_string(blanks[i]) + " blank";
+            if (nulls[i] > 0) {
+                if (!skipped.empty()) skipped += ", ";
+                skipped += std::to_string(nulls[i]) + " NULL";
+            }
+            diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: " << items[i].label << " aggregate -- "
+                      << contributed[i] << " of " << (contributed[i] + blanks[i] + nulls[i])
+                      << " row(s) carried a value; " << skipped << ".\n";
         }
     }
-    std::cout << "SQLSEL: aggregation produced " << result.rows.size()
+    diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: aggregation produced " << result.rows.size()
               << " group row(s) from " << source.rows.size() << " source row(s).\n";
     if (result_out) *result_out = std::move(result);
     else emit_query_result(result);
     if (limit_n >= 0 && before_limit > static_cast<std::size_t>(limit_n)) {
-        std::cout << "SQLSEL: LIMIT reached; "
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: LIMIT reached; "
                   << (before_limit - static_cast<std::size_t>(limit_n))
                   << " more row(s) available.\n";
     }
@@ -2669,7 +3233,7 @@ void print_statement_usage() {
         << "  JOIN takes a non-blocking two-table read fence; lock contention\n"
         << "  refuses the statement before either table is read.\n"
         << "  Aggregate functions are COUNT, SUM, AVG, MIN, and MAX. Numeric\n"
-        << "  aggregates skip blank cells and report the contributing/blank split.\n"
+        << "  aggregates skip blank and NULL cells and report the contributing/blank/NULL split.\n"
         << "  Set operands require equal column counts and compatible tuple types.\n"
         << "  Correlated subqueries report their actual evaluation count. Subqueries\n"
         << "  over a joined outer scope are refused.\n"
@@ -2681,7 +3245,7 @@ void print_statement_usage() {
         << "  are refused.\n";
 }
 
-bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
+bool execute_select_term(QueryExecution& execution, const std::string& tail_in, QueryResult* result_out) {
     if (result_out) *result_out = QueryResult{};
     const std::string tail = trim(tail_in);
     if (tail.empty()) return false;
@@ -2697,15 +3261,15 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
     const std::size_t from_pos = find_kw(tail, "FROM", list_start);
     if (from_pos == std::string::npos) {
         if (!had_select) return false;   // no SELECT, no FROM -> legacy predicate-scan path
-        std::cout << "SQLSEL: expected FROM after the select list.\n";
-        print_statement_usage();
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: expected FROM after the select list.\n";
+        if (execution.cli) print_statement_usage();
         return true;
     }
 
     std::string select_list = trim(tail.substr(list_start, from_pos - list_start));
     if (select_list.empty()) {
-        std::cout << "SQLSEL: the select list is empty.\n";
-        print_statement_usage();
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: the select list is empty.\n";
+        if (execution.cli) print_statement_usage();
         return true;
     }
     bool select_distinct = false;
@@ -2713,7 +3277,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
         select_distinct = true;
         select_list = trim(select_list.substr(8));
         if (select_list.empty()) {
-            std::cout << "SQLSEL: DISTINCT requires a select list.\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: DISTINCT requires a select list.\n";
             return true;
         }
     }
@@ -2728,7 +3292,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
             if (find_kw(up(token), "SUM") == 0 || find_kw(up(token), "AVG") == 0 ||
                 find_kw(up(token), "MIN") == 0 || find_kw(up(token), "MAX") == 0 ||
                 find_kw(up(token), "COUNT") == 0) {
-                return execute_aggregate_term(tail, select_list, select_distinct, result_out);
+                return execute_aggregate_term(execution, tail, select_list, select_distinct, result_out);
             }
             continue;
         }
@@ -2736,10 +3300,13 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
             (aggregate.kind != AggregateKind::CountStar ||
              find_kw(token, "AS") != std::string::npos)) {
             has_new_aggregate = true;
+        } else if (aggregate.kind == AggregateKind::None &&
+                   !find_aggregate_calls(aggregate.source).empty()) {
+            has_new_aggregate = true;   // AIF-169 item 4: SUM(a) - SUM(b)
         }
     }
     if (has_grouping_clause || has_new_aggregate) {
-        return execute_aggregate_term(tail, select_list, select_distinct, result_out);
+        return execute_aggregate_term(execution, tail, select_list, select_distinct, result_out);
     }
 
     bool expression_projection = false;
@@ -2768,7 +3335,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
                           .find(',') != std::string::npos;
     }
     if (expression_projection || multi_order) {
-        return execute_expression_projection(tail, select_list, select_distinct, result_out);
+        return execute_expression_projection(execution, tail, select_list, select_distinct, result_out);
     }
 
     // Optional trailing clauses, in grammar order.
@@ -2788,7 +3355,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
     if (!has_join) {
         std::string table_error;
         if (!parse_table_ref(table_clause, single_table, table_error)) {
-            std::cout << "SQLSEL: " << table_error << ".\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << table_error << ".\n";
             return true;
         }
         table_name = single_table.name;
@@ -2801,7 +3368,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
         if (limit_pos != std::string::npos && limit_pos > where_pos) where_end = std::min(where_end, limit_pos);
         where_text = trim(tail.substr(where_pos + 5, where_end - (where_pos + 5)));
         if (where_text.empty()) {
-            std::cout << "SQLSEL: WHERE requires a predicate.\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: WHERE requires a predicate.\n";
             return true;
         }
     }
@@ -2809,6 +3376,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
     // ORDER BY <field> [ASC|DESC]
     std::string order_field;
     bool order_desc = false;
+    NullsOrder order_nulls = NullsOrder::Default;
     if (order_pos != std::string::npos) {
         std::size_t order_end = tail.size();
         if (limit_pos != std::string::npos && limit_pos > order_pos) order_end = limit_pos;
@@ -2817,25 +3385,21 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
         std::string by_tok;
         os >> by_tok;
         if (up(by_tok) != "BY") {
-            std::cout << "SQLSEL: expected ORDER BY <field> [ASC|DESC].\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: expected ORDER BY <field> [ASC|DESC].\n";
             return true;
         }
         os >> order_field;
         if (order_field.empty()) {
-            std::cout << "SQLSEL: ORDER BY requires a field name.\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: ORDER BY requires a field name.\n";
             return true;
         }
-        std::string dir;
-        if (os >> dir) {
-            const std::string D = up(dir);
-            if (D == "DESC")      order_desc = true;
-            else if (D != "ASC") {
-                std::cout << "SQLSEL: ORDER BY direction must be ASC or DESC (got '" << dir << "').\n";
-                return true;
-            }
+        std::string modifier_error;
+        if (!parse_order_modifiers(os, order_desc, order_nulls, modifier_error)) {
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << modifier_error << ".\n";
+            return true;
         }
         if (!is_bare_column(order_field)) {
-            std::cout << "SQLSEL: ORDER BY accepts a bare field name (got '" << order_field << "').\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: ORDER BY accepts a bare field name (got '" << order_field << "').\n";
             return true;
         }
         // strip any TABLE. prefix for the field read
@@ -2844,7 +3408,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
             if (dot != std::string::npos) {
                 const std::string qualifier = order_field.substr(0, dot);
                 if (!qualifier_matches(single_table, qualifier)) {
-                    std::cout << "SQLSEL: ORDER BY qualifier '" << qualifier
+                    diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: ORDER BY qualifier '" << qualifier
                               << "' does not name table alias '" << single_table.alias << "'.\n";
                     return true;
                 }
@@ -2861,7 +3425,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
             limit_n = std::stoll(limit_text, &used);
             if (used != limit_text.size() || limit_n < 0) throw std::invalid_argument("bad");
         } catch (...) {
-            std::cout << "SQLSEL: LIMIT expects a non-negative integer (got '" << limit_text << "').\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: LIMIT expects a non-negative integer (got '" << limit_text << "').\n";
             return true;
         }
     }
@@ -2870,17 +3434,17 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
     // resolver below so no REL/session state can leak into matching.
     if (has_join) {
         if (find_subquery_paren(where_text) != std::string::npos) {
-            std::cout << "SQLSEL: P4.7 subquery predicates currently require a single-table "
+            diagnostic(execution, DiagnosticCode::Unsupported) << "SQLSEL: P4.7 subquery predicates currently require a single-table "
                          "outer query; joined outer scopes arrive with generalized JOIN.\n";
             return true;
         }
         if (!select_distinct) {
-            return execute_join(select_list, table_clause, where_text,
-                                order_field, order_desc, limit_n, result_out);
+            return execute_join(execution, select_list, table_clause, where_text,
+                                order_field, order_desc, order_nulls, limit_n, result_out);
         }
         QueryResult result;
-        if (!execute_join(select_list, table_clause, where_text,
-                          order_field, order_desc, -1, &result) || !result.ok) {
+        if (!execute_join(execution, select_list, table_clause, where_text,
+                          order_field, order_desc, order_nulls, -1, &result) || !result.ok) {
             return true;
         }
         const std::size_t input_rows = result.rows.size();
@@ -2889,7 +3453,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
         if (limit_n >= 0 && result.rows.size() > static_cast<std::size_t>(limit_n)) {
             result.rows.resize(static_cast<std::size_t>(limit_n));
         }
-        std::cout << "SQLSEL: DISTINCT reduced " << input_rows << " row(s) to "
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: DISTINCT reduced " << input_rows << " row(s) to "
                   << distinct_count << " row(s).\n";
         if (result_out) {
             *result_out = std::move(result);
@@ -2897,7 +3461,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
             emit_query_result(result);
         }
         if (limit_n >= 0 && distinct_count > static_cast<std::size_t>(limit_n)) {
-            std::cout << "SQLSEL: LIMIT reached; "
+            diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: LIMIT reached; "
                       << (distinct_count - static_cast<std::size_t>(limit_n))
                       << " more row(s) available.\n";
         }
@@ -2905,10 +3469,10 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
     }
 
     // --- resolve FROM against OPEN work areas (statement-scoped) -------------
-    xbase::DbArea* area = resolve_sqlsel_area(table_name);
+    xbase::DbArea* area = execution.resolve(table_name);
     if (!area) {
-        std::cout << "SQLSEL: table '" << table_name << "' is not open.\n";
-        std::cout << "        Open it first (USE " << table_name
+        diagnostic(execution, DiagnosticCode::UnknownTable) << "SQLSEL: table '" << table_name << "' is not open.\n";
+        diagnostic(execution, DiagnosticCode::Syntax) << "        Open it first (USE " << table_name
                   << ") -- SQLSEL reads open work areas.\n";
         return true;
     }
@@ -2918,9 +3482,12 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
     // workspace. Feed that exact handle to the house tuple builder. Repeating a
     // logical-name lookup here would throw the workspace decision away and
     // become ambiguous when another workspace has the same table name.
-    const int resolved_slot = cli::slot_of_area(area);
+    int resolved_slot = 0;
+#ifndef SQLSEL_CORE_ONLY
+    if (execution.cli) resolved_slot = cli::slot_of_area(area);
+#endif
     if (resolved_slot < 0) {
-        std::cout << "SQLSEL: could not determine the resolved table's work-area slot.\n";
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: could not determine the resolved table's work-area slot.\n";
         return true;
     }
     const std::string area_label = "#" + std::to_string(resolved_slot);
@@ -2933,7 +3500,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
     }
     const bool count_star = (up(count_norm) == "COUNT(*)");
     if (count_star && !order_field.empty()) {
-        std::cout << "SQLSEL: ORDER BY does not apply to COUNT(*).\n";
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: ORDER BY does not apply to COUNT(*).\n";
         return true;
     }
 
@@ -2945,14 +3512,14 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
     } else {
         const std::vector<std::string> cols = split_csv(select_list);
         if (cols.empty()) {
-            std::cout << "SQLSEL: the select list is empty.\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: the select list is empty.\n";
             return true;
         }
         for (const auto& c : cols) {
             if (!is_bare_column(c)) {
-                std::cout << "SQLSEL: '" << c << "' is not a bare column name.\n";
-                std::cout << "        v1 projects bare columns only; expression projection\n";
-                std::cout << "        is not yet supported (it would report empty values).\n";
+                diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: '" << c << "' is not a bare column name.\n";
+                diagnostic(execution, DiagnosticCode::Syntax) << "        v1 projects bare columns only; expression projection\n";
+                diagnostic(execution, DiagnosticCode::Syntax) << "        is not yet supported (it would report empty values).\n";
                 return true;
             }
             if (!spec.empty()) spec.push_back(',');
@@ -2962,7 +3529,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
             } else {
                 const std::string qualifier = c.substr(0, dot);
                 if (!qualifier_matches(single_table, qualifier)) {
-                    std::cout << "SQLSEL: select qualifier '" << qualifier
+                    diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: select qualifier '" << qualifier
                               << "' does not name table alias '" << single_table.alias << "'.\n";
                     return true;
                 }
@@ -2979,9 +3546,12 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
         count_column.ftype = 'N';
         result.columns.push_back(count_column);
     } else if (star) {
+        int star_field1 = 0;
         for (const auto& fd : area->fields()) {
+            ++star_field1;
             result.columns.push_back({fd.name, -1, fd.name, fd.type,
-                                      static_cast<int>(fd.length), static_cast<int>(fd.decimals)});
+                                      static_cast<int>(fd.length), static_cast<int>(fd.decimals),
+                                      area->fieldIsNullable(star_field1)});
         }
     } else {
         for (const auto& token : split_csv(select_list)) {
@@ -2989,13 +3559,14 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
             const std::string field = dot == std::string::npos ? token : token.substr(dot + 1);
             const auto index = field_index_ci(*area, field);
             if (!index) {
-                std::cout << "SQLSEL: column '" << token << "' was not found in "
+                diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: column '" << token << "' was not found in "
                           << table_name << ".\n";
                 return true;
             }
             const auto& fd = area->fields()[*index];
             result.columns.push_back({fd.name, -1, fd.name, fd.type,
-                                      static_cast<int>(fd.length), static_cast<int>(fd.decimals)});
+                                      static_cast<int>(fd.length), static_cast<int>(fd.decimals),
+                                      area->fieldIsNullable(static_cast<int>(*index) + 1)});
         }
     }
 
@@ -3006,7 +3577,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
     if (!where_text.empty() && !subquery_where) {
         auto compiled = dottalk::expr::compile_where(where_text);
         if (!compiled) {
-            std::cout << "SQLSEL: could not compile the WHERE predicate: " << where_text
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: could not compile the WHERE predicate: " << where_text
                       << " (" << compiled.error << ")\n";
             return true;
         }
@@ -3018,7 +3589,10 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
 
     // --- scan, projecting each surviving row ---------------------------------
     // Cursor neutrality (R16b): remember where every cursor was and put it back.
-    cli::ScopedEngineArea keep_current_area;
+    #ifndef SQLSEL_CORE_ONLY
+std::optional<cli::ScopedEngineArea> keep_current_area;
+    if (execution.cli) keep_current_area.emplace();
+#endif
     const int64_t saved_recno = static_cast<int64_t>(area->recno());
 
     dottalk::TupleBuildOptions opts;
@@ -3030,13 +3604,17 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
     // Two passes. PASS 1 collects every matching recno (plus its sort key when
     // ORDER BY is present); PASS 2 projects. Collecting first is what makes
     // ORDER BY correct: LIMIT must cut the SORTED set, not the scan order.
-    struct MatchRow { int64_t recno; std::string key; };
+    // key_null: the ORDER BY field's STORED null bit for this row (AIF-169 P3a).
+    struct MatchRow { int64_t recno; std::string key; bool key_null = false; };
     std::vector<MatchRow> matches;
     long long matched_total = 0;
     std::string scan_error;
 
     {
-        cli::ScopedAreaSelect focus(area);
+        #ifndef SQLSEL_CORE_ONLY
+std::optional<cli::ScopedAreaSelect> focus;
+        if (execution.cli) focus.emplace(area);
+#endif
         // PERF-1b (AIF-168): compile the predicate-row plan ONCE. The old
         // per-row build_tuple_from_spec call re-parsed the spec, re-resolved
         // the area, and resolved every field name three times per column on
@@ -3045,7 +3623,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
         // carries the alias-prefixed names.
         dottalk::TupleBuildPlan predicate_plan;
         if (pred || subquery_where) {
-            predicate_plan = dottalk::compile_tuple_plan(area_label + ".*", opts);
+            predicate_plan = dottalk::compile_tuple_plan(area_label + ".*", opts, execution.cli ? nullptr : area);
             if (predicate_plan.ok) {
                 for (auto& column : predicate_plan.prototype.columns) {
                     column.name = single_table.alias + "." + column.field;
@@ -3108,7 +3686,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
         // it to the same physical universe.
         bool parallel_done = false;
         if (scan_error.empty()) {
-            const int requested = cli::Settings::parallelWorkers();
+            const int requested = execution.parallel_workers;
             if (requested >= 2) {
                 const int64_t rec_count = static_cast<int64_t>(area->recCount());
                 std::string decline;
@@ -3172,7 +3750,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
                 }
 
                 if (!decline.empty()) {
-                    std::cout << "SQLSEL: parallel declined -- " << decline
+                    diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: parallel declined -- " << decline
                               << "; scanning serial.\n";
                 } else {
                     struct WorkerOut {
@@ -3244,6 +3822,8 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
                                             if (want_keys && order_field1 > 0) {
                                                 try { m.key = trim(priv.decodeFieldFromBuffer(order_field1)); }
                                                 catch (...) { m.key.clear(); }
+                                                m.key_null = priv.fieldIsNullable(order_field1) &&
+                                                             priv.fieldIsNullFromBuffer(order_field1);
                                             }
                                             out->found.push_back(std::move(m));
                                         }
@@ -3272,7 +3852,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
                                                std::make_move_iterator(o.found.end()));
                             }
                         }
-                        std::cout << "SQLSEL: single-table scan access path -- parallel "
+                        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: single-table scan access path -- parallel "
                                   << "(workers=" << workers << ", rows=" << rec_count
                                   << ", recno-range partitions).\n";
                     }
@@ -3306,20 +3886,25 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
 
                 if (keep && (pred || subquery_where)) {
                     if (!serial_row_built) {
-                        serial_row_holder = dottalk::build_tuple_from_plan(predicate_plan);
+                        serial_row_holder = execution_build(execution, predicate_plan, *area);
                         if (!serial_row_holder.ok) {
                             scan_error = "predicate row build failed: " + serial_row_holder.error;
                             break;
                         }
                         serial_row_built = true;
                     } else {
-                        dottalk::refill_tuple_from_plan(predicate_plan, serial_row_holder.row);
+                        #ifndef SQLSEL_CORE_ONLY
+                        if (execution.cli) dottalk::refill_tuple_from_plan(predicate_plan, serial_row_holder.row);
+                        else
+#endif
+                        dottalk::refill_tuple_for_area(predicate_plan, *area, serial_row_holder.row);
+                        execution_decode(execution,predicate_plan,*area,serial_row_holder.row);
                     }
                     const dottalk::TupleRow& predicate_row = serial_row_holder.row;
                     if (subquery_where) {
                         PredicateState verdict = PredicateState::Error;
                         std::string predicate_error;
-                        if (!evaluate_sql_predicate(where_text, predicate_row,
+                        if (!evaluate_sql_predicate(execution, where_text, predicate_row,
                                                     subquery_runtime, verdict,
                                                     predicate_error)) {
                             scan_error = "subquery predicate failed: " + predicate_error;
@@ -3344,6 +3929,11 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
                         if (!order_field.empty()) {
                             try { m.key = trim(xfg::getFieldAsString(*area, order_field)); }
                             catch (...) { m.key.clear(); }
+                            try {
+                                const int f1 = xfg::resolve_field_index_std(*area, order_field) + 1;
+                                m.key_null = f1 > 0 && area->fieldIsNullable(f1) &&
+                                             area->fieldIsNullFromBuffer(f1);
+                            } catch (...) { m.key_null = false; }
                         }
                         matches.push_back(std::move(m));
                     }
@@ -3371,10 +3961,14 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
             if (!have_field) {
                 scan_error = "ORDER BY field '" + order_field + "' is not in " + table_name + ".";
             } else {
+                const auto kind_of = [](bool is_null) {
+                    return is_null ? dottalk::TupleCellKind::Null : dottalk::TupleCellKind::Present;
+                };
                 std::stable_sort(matches.begin(), matches.end(),
                     [&](const MatchRow& a, const MatchRow& b) {
-                        return order_desc ? value_less(b.key, a.key)
-                                          : value_less(a.key, b.key);
+                        return sql_order_before(a.key, kind_of(a.key_null),
+                                                b.key, kind_of(b.key_null),
+                                                order_desc, order_nulls);
                     });
             }
         }
@@ -3387,7 +3981,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
             // bare-field specs resolve against the same current area they
             // always did.
             const dottalk::TupleBuildPlan projection_plan =
-                dottalk::compile_tuple_plan(spec, opts);
+                dottalk::compile_tuple_plan(spec, opts, execution.cli ? nullptr : area);
             if (!projection_plan.ok) {
                 scan_error = "projection failed: " + projection_plan.error;
             }
@@ -3404,7 +3998,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
                     if (!area->gotoRec64Raw(static_cast<std::uint64_t>(m.recno))) break;
                 } catch (...) { break; }
 
-                const dottalk::TupleBuildResult r = dottalk::build_tuple_from_plan(projection_plan);
+                const dottalk::TupleBuildResult r = execution_build(execution, projection_plan, *area);
                 if (!r.ok) { scan_error = "projection failed: " + r.error; break; }
                 dottalk::TupleRow projected = r.row;
                 projected.columns = result.columns;
@@ -3429,12 +4023,12 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
     }
 
     if (!scan_error.empty()) {
-        std::cout << "SQLSEL: " << scan_error << "\n";
+        diagnostic(execution, DiagnosticCode::Evaluation) << "SQLSEL: " << scan_error << "\n";
         return true;
     }
 
     if (subquery_where) {
-        std::cout << "SQLSEL: subquery evaluation count -- correlated="
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: subquery evaluation count -- correlated="
                   << subquery_runtime.correlated_evaluations << ", uncorrelated="
                   << subquery_runtime.uncorrelated_evaluations << ".\n";
     }
@@ -3452,7 +4046,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
         const std::size_t input_rows = result.rows.size();
         distinct_rows(result.rows);
         pre_limit_count = result.rows.size();
-        std::cout << "SQLSEL: DISTINCT reduced " << input_rows << " row(s) to "
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: DISTINCT reduced " << input_rows << " row(s) to "
                   << pre_limit_count << " row(s).\n";
         if (limit_n >= 0 && result.rows.size() > static_cast<std::size_t>(limit_n)) {
             result.rows.resize(static_cast<std::size_t>(limit_n));
@@ -3465,7 +4059,7 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
         emit_query_result(result);
     }
     if (!count_star && limit_n >= 0 && pre_limit_count > static_cast<std::size_t>(limit_n)) {
-        std::cout << "SQLSEL: LIMIT reached; "
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: LIMIT reached; "
                   << (pre_limit_count - static_cast<std::size_t>(limit_n))
                   << " more row(s) available.\n";
     }
@@ -3473,8 +4067,9 @@ bool execute_select_term(const std::string& tail_in, QueryResult* result_out) {
         // Report the access path. A plan choice is never silent: this v1 always
         // materializes and sorts; the index-ordered path arrives with the first
         // production seek() consumer (P1.5).
-        std::cout << "SQLSEL: ORDER BY " << order_field
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: ORDER BY " << order_field
                   << (order_desc ? " DESC" : " ASC")
+                  << (order_nulls == NullsOrder::Default ? "" : nulls_order_label(order_desc, order_nulls))
                   << " -- materialized sort over " << matched_total << " matching row(s).\n";
     }
     return true;
@@ -3636,6 +4231,28 @@ QueryResult apply_set_operation(QueryResult left,
 // `lock_acquired_here` in particular: the transaction may have BORROWED a table
 // lock this process already held, and releasing a borrowed lock would drop it
 // out from under whatever took it.
+std::string statement_without_semicolon(std::string text) {
+    text = trim(std::move(text));
+    if (!text.empty() && text.back() == ';') text = trim(text.substr(0, text.size() - 1));
+    return text;
+}
+
+std::string leading_word(const std::string& text) {
+    std::istringstream input(text);
+    std::string word;
+    input >> word;
+    return up(word);
+}
+
+std::string after_leading_word(const std::string& text) {
+    std::size_t pos = 0;
+    while (pos < text.size() && std::isspace(static_cast<unsigned char>(text[pos]))) ++pos;
+    while (pos < text.size() && !std::isspace(static_cast<unsigned char>(text[pos]))) ++pos;
+    return trim(text.substr(pos));
+}
+
+
+#ifndef SQLSEL_CORE_ONLY
 struct SqlEnlistment {
     xbase::DbArea* area = nullptr;
     int area0 = -1;
@@ -3649,6 +4266,23 @@ struct SqlEnlistment {
 struct SqlTransactionState {
     bool active = false;
     bool explicit_scope = false;
+
+    // AIF-177: an AUTOCOMMIT statement's commit was refused and its work is
+    // HELD. Retention is intentional (AIF-074/AIF-159: a refused commit never
+    // discards work), but the scope it leaves open is an IMPLICIT one that no
+    // caller asked for. Before this flag the next autocommit DML found
+    // `active` true, took itself for part of a transaction, and reported
+    // "staged N row(s)" while nothing reached disk -- silent staging into a
+    // scope the user does not know exists.
+    //
+    // RECORDED, NOT INFERRED. `active && !explicit_scope` happens to mean the
+    // same thing today, because every pre-commit failure rolls the implicit
+    // scope back. That is the empty-buffer proxy of AIF-159 again: true by the
+    // current shape of the callers, not by contract. finish_dml_statement sets
+    // this at the one place the refusal is known; release_sql_transaction
+    // clears it with the rest of the state (SQL COMMIT retries the held work,
+    // SQL ROLLBACK discards it). While it is set, new DML and BEGIN refuse.
+    bool held_after_failed_autocommit = false;
 
     // ENLISTMENT ORDER, and it is the acquisition order of the table locks.
     //
@@ -3679,6 +4313,11 @@ SqlTransactionState& sql_transaction_state() {
     return state;
 }
 
+// AIF-177: the one refusal text for a scope held by a failed autocommit.
+constexpr const char* kHeldAutocommitRefusal =
+    "an earlier autocommit failed and its transaction is still held open; end "
+    "it with COMMIT (retries the held change) or ROLLBACK in SQL mode first";
+
 // The enlistment for one area, or null. THE AREA IS THE KEY, not the slot:
 // slot_of_area is a search and this runs per staged row.
 SqlEnlistment* enlistment_for(const xbase::DbArea* area) {
@@ -3686,26 +4325,6 @@ SqlEnlistment* enlistment_for(const xbase::DbArea* area) {
     auto& state = sql_transaction_state();
     for (auto& m : state.members) if (m.area == area) return &m;
     return nullptr;
-}
-
-std::string statement_without_semicolon(std::string text) {
-    text = trim(std::move(text));
-    if (!text.empty() && text.back() == ';') text = trim(text.substr(0, text.size() - 1));
-    return text;
-}
-
-std::string leading_word(const std::string& text) {
-    std::istringstream input(text);
-    std::string word;
-    input >> word;
-    return up(word);
-}
-
-std::string after_leading_word(const std::string& text) {
-    std::size_t pos = 0;
-    while (pos < text.size() && std::isspace(static_cast<unsigned char>(text[pos]))) ++pos;
-    while (pos < text.size() && !std::isspace(static_cast<unsigned char>(text[pos]))) ++pos;
-    return trim(text.substr(pos));
 }
 
 std::size_t top_level_equal(const std::string& text) {
@@ -3964,12 +4583,18 @@ bool commit_sql_transaction(std::string& error) {
         // release the scope. "retry or rollback" alone sent people to a native
         // COMMIT, which applies the buffer and leaves the transaction open --
         // and every later autocommit DML then stages instead of committing.
+        //
+        // AIF-177 reworded it. "Retry the statement" was wrong for an
+        // autocommit: re-issuing the DML is now refused while the scope is
+        // held, and before that it silently staged. COMMIT is the retry for
+        // both an explicit and an implicit scope. The native-COMMIT
+        // parenthesis went too: AIF-159 s3/s7.6 made native COMMIT and
+        // ROLLBACK refuse inside a live SQL transaction.
         error = (result.error.empty()
                      ? std::string("the group did not reach a decision")
                      : result.error) +
-                "; the transaction is still open -- retry the statement, or end "
-                "it with COMMIT or ROLLBACK in SQL mode (a native COMMIT applies "
-                "the buffer but does not release the transaction)";
+                "; the transaction is still open -- retry it with COMMIT or "
+                "discard it with ROLLBACK, in SQL mode";
         return false;
     }
 
@@ -4010,7 +4635,11 @@ bool commit_sql_transaction(std::string& error) {
 bool begin_dml_scope(bool explicit_scope, std::string& error) {
     auto& state = sql_transaction_state();
     if (state.active) {
-        if (explicit_scope) error = "a SQL transaction is already active";
+        if (explicit_scope) {
+            error = state.held_after_failed_autocommit
+                        ? kHeldAutocommitRefusal
+                        : "a SQL transaction is already active";
+        }
         return !explicit_scope;
     }
     state = SqlTransactionState{};
@@ -4033,15 +4662,33 @@ std::string trim_generated_numeric(std::string value) {
     return value.empty() ? "0" : value;
 }
 
+// AIF-169 P3b: NULL into a field. A field declared NULL at CREATE (x64 native
+// bitmap or VFP _NullFlags) stores it; any other field refuses, naming itself.
+bool store_null_into(xbase::DbArea& area, int field1, bool& is_null,
+                     std::string& value, std::string& error) {
+    bool nullable = false;
+    try { nullable = area.fieldIsNullable(field1); } catch (...) { nullable = false; }
+    if (!nullable) {
+        error = area.fields()[static_cast<std::size_t>(field1 - 1)].name +
+                ": NULL cannot be stored in a field not declared NULL";
+        return false;
+    }
+    is_null = true;
+    value.clear();
+    return true;
+}
+
 bool evaluate_store_expression(const std::string& expression,
                                const dottalk::TupleRow& row,
                                xbase::DbArea& area,
                                int field1,
                                std::string& value,
+                               bool& is_null,
                                std::string& error) {
+    is_null = false;
     if (up(trim(expression)) == "NULL") {
-        error = "NULL is not a stored x64base value; use an explicit typed blank";
-        return false;
+        // Before P3b this refused for every field: the buffer could not say NULL.
+        return store_null_into(area, field1, is_null, value, error);
     }
     if (field_is_memo(area, field1)) {
         error = "memo-field DML is refused until the memo store joins the DBF WAL atomicity boundary";
@@ -4054,6 +4701,11 @@ bool evaluate_store_expression(const std::string& expression,
     }
     try {
         value = compiled.program->evalString(dottalk::exprglue::make_record_view(row));
+    } catch (const dottalk::expr::SqlNull&) {
+        // A computed NULL (CASE with no match, a NULL column, COALESCE of all
+        // NULLs, an outer-join absence) stores NULL, as SQL does (R5). A NULL
+        // satisfies every value constraint, so none is consulted.
+        return store_null_into(area, field1, is_null, value, error);
     } catch (const std::exception& ex) {
         error = "value expression '" + expression + "' failed: " + ex.what();
         return false;
@@ -4085,6 +4737,7 @@ struct PendingDmlRow {
     std::uint64_t recno = 0;
     std::uint64_t flags = 0;
     std::vector<std::pair<int, std::string>> fields;
+    std::set<int> nulls;   // AIF-169 P3b: fields staged as SQL NULL
 };
 
 bool stage_dml_rows(xbase::DbArea& area,
@@ -4135,14 +4788,16 @@ bool stage_dml_rows(xbase::DbArea& area,
             std::uint64_t bits[dottalk::table::kWords]{};
             const int index0 = field1 - 1;
             bits[index0 / 64] |= (std::uint64_t{1} << (index0 % 64));
+            const bool make_null = row.nulls.count(field1) != 0;
             const int priority = buffer.add_change(
-                row.recno, row.flags, bits, field1, value);
+                row.recno, row.flags, bits, field1, value, make_null);
             if (priority == 0) { error = "table buffer refused a change"; return false; }
             dottalk::table::ChangeEntry journal;
             journal.recno = row.recno;
             journal.dirty_flags = row.flags;
             journal.priority = priority;
-            journal.new_values[field1] = value;
+            journal.new_values[field1] = make_null ? std::string{} : value;
+            if (make_null) journal.null_fields.insert(field1);
             if (!dottalk::table::journal_note_change(area0, journal)) {
                 error = "write-ahead journal refused a change";
                 return false;
@@ -4158,7 +4813,8 @@ bool materialize_dml_source(const TableRef& table,
                             std::vector<dottalk::TupleRow>& rows,
                             std::string& error) {
     const auto columns = join_source_columns(table);
-    if (!materialize_join_source(table, columns, rows, error)) return false;
+    auto execution = cli_execution();
+    if (!materialize_join_source(execution, table, columns, rows, error)) return false;
     // READ-YOUR-OWN-WRITES, PER TABLE. This used to ask whether the ONE
     // enlisted area was this one. With N enlisted it has to ask which -- and a
     // table that is not enlisted has no staged changes to fold in, which is the
@@ -4178,6 +4834,13 @@ bool materialize_dml_source(const TableRef& table,
             for (const auto& [field1, value] : change.new_values) {
                 if (field1 > 0 && static_cast<std::size_t>(field1) <= row.values.size()) {
                     row.values[static_cast<std::size_t>(field1 - 1)] = value;
+                    // A buffered write decides the cell's kind: a value replaces
+                    // a stored NULL (P3a), a staged NULL makes it NULL (P3b).
+                    if (static_cast<std::size_t>(field1) <= row.cell_kinds.size()) {
+                        row.cell_kinds[static_cast<std::size_t>(field1 - 1)] =
+                            change.is_null(field1) ? dottalk::TupleCellKind::Null
+                                                   : dottalk::TupleCellKind::Present;
+                    }
                 }
             }
         }
@@ -4195,6 +4858,10 @@ bool materialize_dml_source(const TableRef& table,
         for (const auto& [field1, value] : change.new_values) {
             if (field1 > 0 && static_cast<std::size_t>(field1) <= row.values.size()) {
                 row.values[static_cast<std::size_t>(field1 - 1)] = value;
+                if (change.is_null(field1)) {
+                    row.cell_kinds[static_cast<std::size_t>(field1 - 1)] =
+                        dottalk::TupleCellKind::Null;
+                }
             }
         }
         visible.push_back(std::move(row));
@@ -4214,6 +4881,15 @@ bool finish_dml_statement(bool implicit_scope,
     std::string error;
     if (!commit_sql_transaction(error)) {
         std::cout << "SQLSEL: " << verb << " commit failed -- " << error << ".\n";
+        // AIF-177: name the held scope, so the refusal the NEXT DML meets is
+        // not the first the user hears of it.
+        auto& state = sql_transaction_state();
+        if (state.active) {
+            state.held_after_failed_autocommit = true;
+            std::cout << "SQLSEL: the failed autocommit is held open; further "
+                         "INSERT/UPDATE/DELETE is refused until it is ended "
+                         "with COMMIT (retries it) or ROLLBACK in SQL mode.\n";
+        }
         return true;
     }
     std::cout << "SQLSEL: " << verb << " affected " << affected
@@ -4225,6 +4901,13 @@ bool prepare_dml_table(const TableRef& table,
                        bool& implicit_scope,
                        std::string& error) {
     auto& state = sql_transaction_state();
+    // AIF-177: never join a scope held open by a refused autocommit. Refusing
+    // (not auto-retrying, not discarding) keeps the held work intact and puts
+    // the decision with the user, who alone knows whether to retry it.
+    if (state.active && state.held_after_failed_autocommit) {
+        error = kHeldAutocommitRefusal;
+        return false;
+    }
     implicit_scope = !state.active;
     if (implicit_scope && !begin_dml_scope(false, error)) return false;
     if (!enlist_sql_transaction(*table.area, error)) {
@@ -4322,11 +5005,25 @@ bool execute_insert_statement(const std::string& statement) {
         change.flags = dottalk::table::CHANGE_INSERT;
         for (std::size_t i = 0; i < fields.size(); ++i) {
             std::string value;
+            bool is_null = false;
             if (!evaluate_store_expression(
-                    expressions[i], empty_row, *table.area, fields[i], value, error)) break;
+                    expressions[i], empty_row, *table.area, fields[i], value, is_null,
+                    error)) break;
+            if (is_null) change.nulls.insert(fields[i]);
             change.fields.push_back({fields[i], std::move(value)});
         }
         if (!error.empty()) break;
+        // R2 (owner 2026-11-28): a NULLABLE column the INSERT does not name is
+        // NULL, as in SQL. A column not declared NULL stays blank, as before,
+        // and native APPEND BLANK is untouched.
+        for (int field1 = 1; field1 <= table.area->fieldCount(); ++field1) {
+            if (std::find(fields.begin(), fields.end(), field1) != fields.end()) continue;
+            bool nullable = false;
+            try { nullable = table.area->fieldIsNullable(field1); } catch (...) {}
+            if (!nullable) continue;
+            change.nulls.insert(field1);
+            change.fields.push_back({field1, std::string{}});
+        }
         changes.push_back(std::move(change));
     }
     if (!error.empty()) {
@@ -4444,8 +5141,11 @@ bool execute_update_statement(const std::string& statement) {
         change.flags = dottalk::table::CHANGE_UPDATE;
         for (const auto& plan : plans) {
             std::string value;
+            bool is_null = false;
             if (!evaluate_store_expression(
-                    plan.expression, row, *table.area, plan.field1, value, error)) break;
+                    plan.expression, row, *table.area, plan.field1, value, is_null,
+                    error)) break;
+            if (is_null) change.nulls.insert(plan.field1);
             change.fields.push_back({plan.field1, std::move(value)});
         }
         if (!error.empty()) break;
@@ -4530,20 +5230,22 @@ bool execute_delete_statement(const std::string& statement) {
     return finish_dml_statement(implicit_scope, "DELETE", changes.size());
 }
 
-bool try_execute_select(const std::string& tail_in) {
+#endif
+
+bool try_execute_select(QueryExecution& execution, const std::string& tail_in, QueryResult* result_out) {
     std::vector<std::string> terms;
     std::vector<SetOperation> operations;
     std::string error;
     if (!split_set_expression(trim(tail_in), terms, operations, error)) {
-        std::cout << "SQLSEL: " << error << ".\n";
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << error << ".\n";
         return true;
     }
-    if (operations.empty()) return execute_select_term(tail_in, nullptr);
+    if (operations.empty()) return execute_select_term(execution, tail_in, result_out);
 
     for (const std::string& term : terms) {
         if (find_kw(term, "ORDER") != std::string::npos ||
             find_kw(term, "LIMIT") != std::string::npos) {
-            std::cout << "SQLSEL: P4.5 set expressions do not accept ORDER BY or LIMIT; "
+            diagnostic(execution, DiagnosticCode::Unsupported) << "SQLSEL: P4.5 set expressions do not accept ORDER BY or LIMIT; "
                          "materialize or filter each source before combining it.\n";
             return true;
         }
@@ -4551,9 +5253,9 @@ bool try_execute_select(const std::string& tail_in) {
 
     std::vector<QueryResult> results(terms.size());
     for (std::size_t i = 0; i < terms.size(); ++i) {
-        if (!execute_select_term(terms[i], &results[i]) || !results[i].ok) return true;
+        if (!execute_select_term(execution, terms[i], &results[i]) || !results[i].ok) return true;
         if (i > 0 && !set_columns_compatible(results[0], results[i], error)) {
-            std::cout << "SQLSEL: " << error << ".\n";
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << error << ".\n";
             return true;
         }
     }
@@ -4568,7 +5270,7 @@ bool try_execute_select(const std::string& tail_in) {
         const std::size_t right_count = results[i + 1].rows.size();
         results[i] = apply_set_operation(std::move(results[i]), std::move(results[i + 1]),
                                          operations[i]);
-        std::cout << "SQLSEL: INTERSECT set operation -- left=" << left_count
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: INTERSECT set operation -- left=" << left_count
                   << ", right=" << right_count << ", output=" << results[i].rows.size()
                   << ".\n";
         results.erase(results.begin() + static_cast<std::ptrdiff_t>(i + 1));
@@ -4580,18 +5282,55 @@ bool try_execute_select(const std::string& tail_in) {
         const std::size_t left_count = result.rows.size();
         const std::size_t right_count = results[i + 1].rows.size();
         result = apply_set_operation(std::move(result), std::move(results[i + 1]), operations[i]);
-        std::cout << "SQLSEL: " << set_operation_name(operations[i])
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: " << set_operation_name(operations[i])
                   << " set operation -- left=" << left_count << ", right=" << right_count
                   << ", output=" << result.rows.size() << ".\n";
     }
-    emit_query_result(result);
+    if (result_out) *result_out = std::move(result); else emit_query_result(result);
     return true;
 }
 
+#ifndef SQLSEL_CORE_ONLY
+bool try_execute_select(const std::string& statement) {
+    auto execution = cli_execution();
+    return try_execute_select(execution, statement, nullptr);
+}
+#endif
+
+SelectResult execute_select(const SelectContext& context, const std::string& statement) {
+    QueryExecution execution;
+    execution.context = context;
+    SelectResult result;
+    try {
+        if (leading_word(statement) != "SELECT") {
+            execution.diagnostics.emplace_back(DiagnosticCode::Unsupported, "Only SELECT is accepted by this context");
+        } else {
+            try_execute_select(execution, statement_without_semicolon(statement), &result.rows);
+        }
+    } catch (const UnsupportedSelect& e) {
+        execution.diagnostics.emplace_back(DiagnosticCode::Unsupported, e.what());
+        result.rows = {};
+    } catch (const std::exception& e) {
+        execution.diagnostics.emplace_back(DiagnosticCode::Internal, e.what());
+        result.rows = {};
+    } catch (...) {
+        execution.diagnostics.emplace_back(DiagnosticCode::Internal, "Unknown SELECT failure");
+        result.rows = {};
+    }
+    if (!result.rows.ok && execution.diagnostics.empty())
+        execution.diagnostics.emplace_back(DiagnosticCode::Internal, "SELECT produced no result");
+    for (const auto& d : execution.diagnostics) if (d.is_error()) { result.rows = {}; break; }
+    result.diagnostics = std::move(execution.diagnostics);
+    return result;
+}
+
+#ifndef SQLSEL_CORE_ONLY
 bool transaction_active() noexcept {
     return sql_transaction_state().active;
 }
+#endif
 
+#ifndef SQLSEL_CORE_ONLY
 bool try_execute_statement(const std::string& statement_in) {
     const std::string statement = statement_without_semicolon(statement_in);
     const std::string verb = leading_word(statement);
@@ -4653,5 +5392,7 @@ bool try_execute_statement(const std::string& statement_in) {
 
     return try_execute_select(statement_in);
 }
+#endif
+
 
 } // namespace sqlsel

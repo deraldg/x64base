@@ -113,6 +113,7 @@
 #include "xindex/cdx_backend.hpp"
 #include "xindex/index_manager.hpp"
 #include "xindex/attach.hpp"
+#include "xindex/null_key.hpp"   // AIF-169 P4: NULL in a key
 
 #include <algorithm>
 #include <cctype>
@@ -536,24 +537,34 @@ static bool build_tag_lmdb_from_field(xbase::DbArea& area,
     std::string k;
     k.reserve((size_t)keylen);
     std::string keybuf;
-    keybuf.resize((size_t)keylen + 8);
     unsigned char recbuf[8]{};
+
+    // AIF-169 P4: a tag over a nullable field puts the NULL class byte ahead of
+    // every key (xindex/null_key.hpp). The same rule IndexManager's seam keys
+    // and CdxBackend::rebuild follow, so all three write the same bytes.
+    const bool carries_class = xindex::nullkey::field_keys_carry_class(area, fld);
 
     for (std::uint64_t rn = 1; rn <= total; ++rn) {
         if (!area.gotoRec64(rn) || !area.readCurrent()) continue;
         if (area.isDeleted()) continue;
 
-        k = area.get(fld);
-        if (fdef.type == 'C' || fdef.type == 'c') {
-            k = textio::rtrim(k);
-            k = textio::up(k);
+        xindex::Key stored;
+        if (xindex::nullkey::cell_is_null(area, fld)) {
+            stored = xindex::nullkey::null_key((size_t)(keylen > 0 ? keylen : 0));
+        } else {
+            k = area.get(fld);
+            if (fdef.type == 'C' || fdef.type == 'c') {
+                k = textio::rtrim(k);
+                k = textio::up(k);
+            }
+            if ((int)k.size() > keylen) k.resize((size_t)keylen);
+            if ((int)k.size() < keylen) k.append((size_t)(keylen - (int)k.size()), ' ');
+            stored = xindex::nullkey::value_key(xindex::Key(k.begin(), k.end()), carries_class);
         }
-        if ((int)k.size() > keylen) k.resize((size_t)keylen);
-        if ((int)k.size() < keylen) k.append((size_t)(keylen - (int)k.size()), ' ');
 
-        std::memcpy(&keybuf[0], k.data(), (size_t)keylen);
         pack_recno_le8((uint64_t)rn, recbuf);
-        std::memcpy(&keybuf[(size_t)keylen], recbuf, 8);
+        keybuf.assign(stored.begin(), stored.end());
+        keybuf.append(reinterpret_cast<const char*>(recbuf), 8);
 
         MDB_val mkey{ keybuf.size(), (void*)keybuf.data() };
         MDB_val mval{ 8, recbuf };

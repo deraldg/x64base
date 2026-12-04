@@ -69,7 +69,7 @@
 ; a build where ISNULL answers .T. for anything empty. The fixture is built to
 ; make that build fail:
 ;
-;   rec 1  VNAME "alpha"    PLAIN "control"   -- populated, never touched
+;   rec 1  VNAME "alpha"    PLAIN "control"   -- populated; nulled only by the buffered arms at the end (T15/T16)
 ;   rec 2  VNAME <blank>    PLAIN "blankvn"   -- BLANK AND NOT NULL
 ;   rec 3  VNAME "gamma"    PLAIN "nullvn"    -- VNAME nulled, bare NULL
 ;   rec 4  VNAME "delta"    PLAIN "nullid"    -- ID nulled
@@ -125,10 +125,16 @@
 ;   (T13), and did the refusal leave the rest of the bitmap alone (T14). A
 ;   refusal that corrupted the bitmap on its way out would pass T13 and red T14.
 ;
-; NL_T15, NL_T16 -- REFUSAL UNDER TABLE BUFFERING. The table buffer stores one
-;   VALUE STRING per field and has no way to say NULL; buffering "" would commit
-;   a blank that reads back not-null, so REPLACE ... WITH NULL is refused while
-;   buffering is on. Same two answerable questions. These arms run LAST because
+; NL_T15, NL_T16 -- A NULL UNDER TABLE BUFFERING (rewritten 2026-11-29, AIF-169
+;   P3b). Until P3b the buffer stored one VALUE STRING per field and could not
+;   say NULL, so REPLACE ... WITH NULL was REFUSED while buffering was on and
+;   these two arms asserted that refusal. P3b gave the buffer a null mark (and
+;   the WAL its TBJ3 `~` token), the refusal was lifted by owner ruling, and the
+;   arms now ask the two questions the new contract answers: does a buffered
+;   NULL leave the record alone until COMMIT (T15), and does COMMIT then set the
+;   bit, so LOCATE FOR ISNULL(VNAME) finds rec 1 before rec 5 (T16). A build that
+;   still refused would pass T15 and red T16; a build that wrote through the
+;   buffer early would red T15. These arms run LAST because
 ;   they touch a session-scoped setting, and the file turns buffering back OFF
 ;   before it closes -- a spec that leaves a setting flipped changes the next
 ;   spec's answers, which is how a suite starts depending on its running order.
@@ -384,7 +390,8 @@ LOCATE FOR ISNULL(VNAME)
 ? "NL_T14_a_refused_null_left_the_rest_of_the_bitmap_intact:" + (ALLTRIM(PLAIN) = "nulltwo")
 
 ; ============================================================================
-; REFUSAL TWO -- under table buffering. Runs last: it touches a session setting.
+; A NULL UNDER TABLE BUFFERING -- staged, then committed. Runs last: it
+; touches a session setting.
 ; ============================================================================
 
 TABLE BUFFER ON
@@ -392,13 +399,14 @@ TABLE BUFFER ON
 GO 1
 REPLACE VNAME WITH NULL
 
+GO 1
+? "NL_T15_a_buffered_null_left_the_record_alone_until_commit:" + (ALLTRIM(VNAME) = "alpha")
+
+COMMIT
 TABLE BUFFER OFF
 
-GO 1
-? "NL_T15_a_buffered_null_was_refused_and_the_value_survived:" + (ALLTRIM(VNAME) = "alpha")
-
 LOCATE FOR ISNULL(VNAME)
-? "NL_T16_the_bitmap_survived_the_buffered_refusal:" + (ALLTRIM(PLAIN) = "nulltwo")
+? "NL_T16_commit_wrote_the_buffered_null_so_rec_1_is_the_first_null:" + (ALLTRIM(PLAIN) = "control")
 
 ; ============================================================================
 ; UNGRADED PROBES -- what the '?' marker path actually does with ISNULL.
@@ -407,7 +415,8 @@ LOCATE FOR ISNULL(VNAME)
 ; FORMULA error here cannot cost a claim. They exist so the header's reasoning
 ; about eval_rhs is MEASURED on every run rather than inherited from a comment.
 ;
-; The cursor is parked by the LOCATE above on rec 5, whose VNAME is null.
+; The cursor is parked by the LOCATE above on rec 1, whose VNAME is null
+; since the buffered NULL committed (before P3b it was rec 5).
 ;
 ; PREDICTED, from reading the code and not from running it:
 ;   NL_P1 -- the bare form reaches eval_any and should print .T.
@@ -422,6 +431,11 @@ LOCATE FOR ISNULL(VNAME)
 ; not merely lose its verdict, it lost its NAME, so a spec written this way would
 ; have printed one anonymous `0` per arm and a reader counting labels would have
 ; found nothing to count. The trace in the header is confirmed by measurement.
+;
+; 2026-11-29 (AIF-169 marker-line fix): the scalar evaluator behind '?' now has
+; ISNULL(), so NL_P2 is expected to print `NL_P2_concatenated_isnull_probe:.T.`.
+; It is GRADED from that date: the NULLASSERT marker list in cmd_regression.cpp
+; counts 22 markers, not 21. The record above is kept as the history.
 ; ============================================================================
 
 ? "NL_P1_bare_isnull_marker_probe_the_next_line_is_the_answer"

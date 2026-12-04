@@ -1,0 +1,145 @@
+// @dottalk.file v1
+// subsystem: tests
+// layer: smoke
+// owns:
+// project: project.x64base.runtime
+// lane: AIF-179
+// owner: member.derald
+// status: experimental
+
+// src/tools/identity_catalog_gate_smoke.cpp
+// AIF-179 (OI-049): the identity catalog write gate, plus the APH-5 round-trip that the
+// IDENTITY_PERSIST dotscript used to prove as member.public.
+//
+// Runs entirely on a throwaway DATA root under the system temp directory, so it never
+// touches dottalkpp/data/metadata/identity and is safe while the daemon serves. Proves:
+//   G1  bootstrap login is refused over a socket and in degraded startup (pure predicate)
+//   G2  an unauthenticated save_catalog() is refused and leaves SYSUSER.dbf untouched
+//   G3  bootstrap login over the socket channel is refused even on a fresh seed
+//   G4  first-run console bootstrap still works, and the owner can then save
+//   G5  APH-5: a seeded catalog saved to DBF reloads with identical row counts
+//   G6  an unreadable catalog boots DegradedSeed + read-only and is left byte-identical
+// Build BY NAME (build.ps1 does not build it); registered with ctest when BUILD_TESTING.
+
+#include "identity/identity_admin.hpp"
+#include "identity/identity_bootstrap.hpp"
+#include "identity/identity_dbf_store.hpp"
+#include "common/path_state.hpp"
+
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <random>
+#include <string>
+#include <system_error>
+
+namespace fs = std::filesystem;
+using namespace dottalk::identity;
+
+namespace {
+
+int g_fail = 0;
+int g_checks = 0;
+void check(bool ok, const std::string& what) {
+    ++g_checks;
+    if (!ok) { ++g_fail; std::cout << "IDENTITY-CATALOG-GATE FAIL: " << what << "\n"; }
+}
+
+std::string slurp(const fs::path& p) {
+    std::ifstream in(p, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+}
+
+bool counts_equal(const InMemoryIdentityStore& a, const InMemoryIdentityStore& b) {
+    return a.users.size() == b.users.size() && a.members.size() == b.members.size() &&
+           a.roles.size() == b.roles.size() && a.permissions.size() == b.permissions.size() &&
+           a.role_permissions.size() == b.role_permissions.size() &&
+           a.member_roles.size() == b.member_roles.size() &&
+           a.overrides.size() == b.overrides.size() &&
+           a.assignments.size() == b.assignments.size() && a.grants.size() == b.grants.size();
+}
+
+}  // namespace
+
+int main() {
+    std::random_device rd;
+    const fs::path root = fs::temp_directory_path() /
+        ("identity_catalog_gate_smoke_" + std::to_string(rd()) + std::to_string(rd()));
+    std::error_code ec;
+    fs::remove_all(root, ec);
+    fs::create_directories(root / "data", ec);
+
+    // DATA must be set before the first identity_store() touch: the store caches its home.
+    dottalk::paths::set_slot(dottalk::paths::Slot::DATA, root / "data");
+    const std::string owner = "member.derald";
+
+    // G1: the predicate.
+    check(bootstrap_login_permitted(false, LoginChannel::Console),  "G1 console + healthy store must permit bootstrap");
+    check(!bootstrap_login_permitted(true, LoginChannel::Console),  "G1 console + degraded store must refuse bootstrap");
+    check(!bootstrap_login_permitted(false, LoginChannel::Socket),  "G1 socket + healthy store must refuse bootstrap");
+    check(!bootstrap_login_permitted(true, LoginChannel::Socket),   "G1 socket + degraded store must refuse bootstrap");
+
+    // Boot the process store on the throwaway root: absent -> Seed, persisted.
+    (void)identity_store();
+    check(identity_store_origin() == StoreOrigin::Seed, "boot on an empty DATA root did not seed");
+    const fs::path sysuser = fs::path(default_identity_dir()) / "SYSUSER.dbf";
+    check(fs::exists(sysuser, ec), "seed was not persisted to " + sysuser.string());
+    check(is_owner_member(owner), owner + " is not owner-class in the seed");
+
+    // G2: unauthenticated SAVE is refused and writes nothing.
+    logout();
+    const std::string before = slurp(sysuser);
+    const auto mtime_before = fs::last_write_time(sysuser, ec);
+    const AdminResult anon = save_catalog();
+    check(!anon.ok, "G2 unauthenticated save_catalog() was accepted");
+    check(anon.message.find("authenticated owner") != std::string::npos,
+          "G2 refusal does not name the owner gate: " + anon.message);
+    check(slurp(sysuser) == before && fs::last_write_time(sysuser, ec) == mtime_before,
+          "G2 SYSUSER.dbf changed after a refused save");
+    check(!require_owner_principal().ok, "G2 require_owner_principal() passed while logged out");
+
+    // G3: socket bootstrap refused, even on a fresh (healthy) seed with no credential set.
+    const AdminResult sock = login(owner, "anything", LoginChannel::Socket);
+    check(!sock.ok, "G3 credential-less socket login as the owner was accepted");
+    check(!session_authenticated(), "G3 a refused socket login left the session authenticated");
+
+    // G4: first-run console bootstrap is preserved; the owner can then save.
+    const AdminResult con = login(owner, "", LoginChannel::Console);
+    check(con.ok, "G4 first-run console bootstrap login was refused: " + con.message);
+    const AdminResult own = save_catalog();
+    check(own.ok, "G4 authenticated owner save_catalog() was refused: " + own.message);
+    logout();
+
+    // G5: APH-5 round-trip through the library, no session involved.
+    {
+        const fs::path dir = root / "roundtrip";
+        StoreOrigin origin{}; bool ro = true;
+        const InMemoryIdentityStore seeded = boot_identity_store(dir.string(), origin, ro);
+        check(origin == StoreOrigin::Seed && !ro, "G5 fresh dir did not boot as a writable seed");
+        InMemoryIdentityStore back; std::string err;
+        check(load_identity_tables(dir.string(), back, err), "G5 reload failed: " + err);
+        check(counts_equal(seeded, back), "G5 reloaded row counts differ from the seed");
+    }
+
+    // G6: an unreadable catalog boots degraded and is left byte-identical.
+    {
+        const fs::path dir = root / "degraded";
+        fs::create_directories(dir, ec);
+        const std::string junk = "not a dbf";
+        { std::ofstream out(dir / "SYSUSER.dbf", std::ios::binary); out << junk; }
+        StoreOrigin origin{}; bool ro = false;
+        (void)boot_identity_store(dir.string(), origin, ro);
+        check(origin == StoreOrigin::DegradedSeed && ro, "G6 unreadable catalog did not boot DegradedSeed read-only");
+        check(slurp(dir / "SYSUSER.dbf") == junk, "G6 boot modified the unreadable catalog");
+    }
+
+    fs::remove_all(root, ec);
+    if (g_fail == 0) {
+        std::cout << "IDENTITY-CATALOG-GATE: PASS (" << g_checks << " checks, 0 failures)\n";
+        return 0;
+    }
+    std::cout << "IDENTITY-CATALOG-GATE: FAIL (" << g_fail << " of " << g_checks << " checks)\n";
+    return 1;
+}

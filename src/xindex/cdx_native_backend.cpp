@@ -12,6 +12,7 @@
 #include "xbase.hpp"
 #include "xbase_field_getters.hpp"   // AIF-157: the ONE field resolver
 #include "cdx/cdx.hpp"
+#include "xindex/null_key.hpp"   // AIF-169 P4: NULL sorts first
 
 #include <algorithm>
 #include <cctype>
@@ -113,6 +114,7 @@ static SortKind_ sort_kind_for_field_type_(char t)
 }
 
 struct SortEntry_ {
+    bool is_null{false};   // AIF-169 P4: a NULL cell, lowest of all
     bool valid{false};
     std::string s_key{};
     long double n_key{0.0L};
@@ -173,6 +175,14 @@ static std::vector<std::uint64_t> collect_sorted_recnos_for_tag_(xbase::DbArea& 
             SortEntry_ e{};
             e.recno = rn;
 
+            // AIF-169 P4: NULL is its own class, ahead of every value and of
+            // every blank (R3). The same rule as cnx_backend.cpp.
+            if (xindex::nullkey::cell_is_null(A, field1)) {
+                e.is_null = true;
+                rows.push_back(std::move(e));
+                continue;
+            }
+
             std::string raw;
             try {
                 raw = A.get(field1);
@@ -224,7 +234,15 @@ static std::vector<std::uint64_t> collect_sorted_recnos_for_tag_(xbase::DbArea& 
 
     std::stable_sort(rows.begin(), rows.end(),
         [kind](const SortEntry_& a, const SortEntry_& b) {
-            if (a.valid != b.valid) return a.valid && !b.valid;
+            // AIF-169 P4 (owner card 2026-11-29): NULL is the lowest value.
+            if (a.is_null != b.is_null) return a.is_null;
+            if (a.is_null) return a.recno < b.recno;
+
+            // A blank or unparseable key comes next, ahead of every value: the same
+            // place the LMDB CDX puts it, where a blank key is all spaces and spaces
+            // are the lowest value bytes. Owner card 2026-11-30 (option A): every
+            // backend agrees on NULL, then blank, then values.
+            if (a.valid != b.valid) return !a.valid && b.valid;
 
             if (!a.valid && !b.valid) {
                 return a.recno < b.recno;

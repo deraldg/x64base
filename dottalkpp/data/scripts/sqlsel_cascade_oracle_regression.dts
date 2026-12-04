@@ -1,0 +1,281 @@
+; ============================================================================
+; sqlsel_cascade_oracle_regression.dts
+; AIF-169 M1 -- SQLSEL vs SQLite over the REAL Cascade ERP data, battery v1
+;
+; Status: CANDIDATE / explicit-run. Run 2 (2026-11-28, build 0b0b31bb) PASS 13/13;
+;   v1.2 grades Q14 too (14 pairs) after the F1 engine fix. v1.3 (2026-11-28,
+;   item 4) adds Q15 v_Three_Way_Match and Q16 v_Trial_Balance in full (16 pairs);
+;   both oracles SELECT from the shipped SQLite views themselves. v1.4 (2026-11-28,
+;   Q-D1) adds Q17 v_AR_Aging and Q18 v_AP_Aging in full, as of 2026-04-30 (18 pairs).
+; Owner: member.derald   authored_by: member.ai.claude (2026-11-28)
+; Lane: AIF-169 cascade_differential (claim AIPR-20260920-001), downstream of
+;       AIF-105. AUTHORIZATION: owner, 2026-11-28 "add them as regression tests".
+; Safety: READ-ONLY. Opens the systems/cascade_erp bundle tables and the sealed
+;   SQLite carrier; creates, writes and erases nothing. NOTE: SQLITE OPEN opens
+;   READWRITE|CREATE (sqlite_adapter.cpp); only SELECTs are issued here, and
+;   checksums.sha256 should still verify after a run.
+;
+; WHAT IS DIFFERENT FROM THE OTHER 13 SQLSEL ORACLE SPECS
+;   Those build a tiny synthetic table twice. This one queries ONE dataset in
+;   its two materializations: the x64 DBFs and the SQLite carrier they were
+;   imported from. M0 (2026-11-28, outside the engine): all 3,012 base-table
+;   cells agree, the 71 SQLite NULL cells are stored as typed blanks, zero is
+;   stored as 0.0 (not blank), so blank IS the NULL proxy on this dataset.
+;
+; NORMALIZATION RULES (the oracle side does the mapping, never SQLSEL):
+;   N1 stored NULL  -> IFNULL(col,'')            (x64 typed blank)
+;   N2 outer-join absence -> IFNULL(col,'<UNMATCHED>')  (ProducedAbsent marker)
+;   N3 SUM/MIN/MAX over no non-blank input -> IFNULL(agg,'.NULL.')  (R28 skip-blank;
+;      SQLSEL renders an empty aggregate .NULL. since AIF-169 P3a, owner card 2026-11-29)
+;   N4 dates are C(10) ISO text on BOTH sides (no D fields in Cascade): compare
+;      as strings; never julianday('now') -- every date window is a pinned
+;      literal so the answer cannot drift with the clock.
+;   N5 SQL NOT IN / IN (list) -> AND of <> / OR of =  (SQLSEL has no IN-list)
+;   N6 char compares use ALLTRIM() on the SQLSEL side (xBase '=' is prefix).
+;   N7 rows compared as MULTISETS (N-type CDX keys order lexicographically;
+;      ORDER BY is on text keys but ties are not relied on).
+;   N8 NUMBER RENDERING, CALIBRATED BY RUN 1 (2026-11-28, build 21dc600e
+;      Nov 27 2026 10:02:33): a STORED N field prints as stored (48.0), which
+;      matches SQLite's REAL text; a COMPUTED value (arithmetic, SUM) prints
+;      %.6f (2.000000), so the oracle wraps those in printf('%.6f',..).
+;      printf('%.6f',NULL) is 0.000000 in SQLite, NOT NULL, so a nullable
+;      aggregate is CASE WHEN agg IS NULL THEN '.NULL.' ELSE printf(..) END.
+;   N9 ROUND() and the other numeric functions print the shortest form
+;      (%.15g with trailing zeros dropped: 2600, 2586.4, 0), so the oracle
+;      wraps a ROUND result in printf('%.15g',..). A COALESCE prints whichever
+;      argument it returned: a SUM as %.6f, the literal 0.0 as 0.000000.
+;   N10 date - date is whole days, printed %.6f like any computed number; the
+;      oracle is printf('%.6f',CAST(julianday(asof) - julianday(d) AS INTEGER)).
+;      julianday('now') is always replaced by the pinned as-of literal (N4).
+;
+; GRAMMAR GAPS FOUND WHILE TRANSLATING THE 9 VIEWS (recorded, not worked around):
+;   - no CASE/COALESCE/IIF/IS NULL in SQLSEL (v_Three_Way_Match, v_Trial_Balance)
+;     -- CLOSED 2026-11-28 by item 4 (CASE, COALESCE/NVL/IFNULL, IS [NOT] NULL);
+;     both views are now Q15/Q16. IIF is still not offered in SQLSEL.
+;   - aggregate of an expression refused (SUM(qty*price)) -> Q09 is reduced
+;     -- CLOSED 2026-11-28 by item 4; Q09 kept as the reduced arm, Q15 is full.
+;   - EMPTY() is the only blank test; EMPTY(0) is .T. in xBase, so it cannot
+;     separate NULL from zero on N fields (Q06 uses it on a C field only)
+;   - no date arithmetic on C(10) dates without CTOD/SET DATE (aging days)
+;     -- CLOSED 2026-11-28 by Q-D1: date - date = days, date +/- N = date, on D
+;     fields and CTOD() results; C(10) ISO text still needs CTOD(). Q17/Q18.
+;
+; FINDINGS FROM RUN 1 (casor_run1.txt), kept as arms rather than edited away:
+;   F1 Q14: ALLTRIM(a) + ' ' + ALLTRIM(b) in a projected expression printed
+;      0.000000 for every row inside run 1's Q05 -- a silent wrong answer.
+;      Run 2 reproduced it on one table (Q14). Root cause: the shared expr AST's
+;      Arith::evalString always returned the numeric sum. FIXED 2026-11-28
+;      (character `+`/`-` concatenate, decided by operand type); Q14 is now
+;      GRADED and is the regression arm for that fix.
+;   F2 Q03 (run 1): ORDER BY P.SKU, where P.SKU is projected AS PARENT_SKU,
+;      refused with "not found in the aggregate source" in a query with no
+;      aggregate. v1.1 orders by the aliases; the refusal wording is a finding.
+;
+; Run with REGRESSION RUN SQLSEL_CASCADE (validator SqlselCascadeOracleV1,
+;   18 unordered pairs). Offline: python3 tools/cascade_erp/aif169/cmp.py <transcript>.
+; Teardown: DO x64 restores the DBF/INDEXES/LMDB slots this spec re-points
+;   (same teardown as CASCADE_ENV).
+; ============================================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+FORMULA "CASOR-BEGIN"
+
+SET PATH DBF SYSTEMS/CASCADE_ERP/DBF
+SET PATH INDEXES SYSTEMS/CASCADE_ERP/INDEXES
+SET PATH LMDB SYSTEMS/CASCADE_ERP/LMDB
+CLOSE ALL
+SELECT 1
+USE CASCADE_AP_INVOICES
+SELECT 2
+USE CASCADE_AR_INVOICES
+SELECT 3
+USE CASCADE_BOM_DETAILS
+SELECT 4
+USE CASCADE_BOM_HEADERS
+SELECT 5
+USE CASCADE_CUSTOMERS
+SELECT 6
+USE CASCADE_EMPLOYEES
+SELECT 7
+USE CASCADE_GL_ACCOUNTS
+SELECT 8
+USE CASCADE_GL_JOURNAL
+SELECT 9
+USE CASCADE_ITEMS
+SELECT 10
+USE CASCADE_PO_LINES
+SELECT 11
+USE CASCADE_PRICE_LISTS
+SELECT 12
+USE CASCADE_PURCHASE_ORDERS
+SELECT 13
+USE CASCADE_QUALITY_RESULTS
+SELECT 14
+USE CASCADE_QUALITY_TESTS
+SELECT 15
+USE CASCADE_RECEIVING
+SELECT 16
+USE CASCADE_SALES_ORDERS
+SELECT 17
+USE CASCADE_STOCK_LEVELS
+SELECT 18
+USE CASCADE_VENDORS
+SELECT 19
+USE CASCADE_WAREHOUSES
+SELECT 20
+USE CASCADE_WORK_ORDERS
+
+* Q01 [Inventory] v_Available_Stock: 3-table INNER chain + arithmetic projection
+FORMULA "CASOR-S01-BEGIN"
+SQLSEL SELECT I.SKU,W.WAREHOUSE_CODE,S.BIN_LOCATION,S.QTY_ONHAND,S.QTY_COMMITTED,S.QTY_ONHAND - S.QTY_COMMITTED AS AVAILABLE FROM CASCADE_STOCK_LEVELS S JOIN CASCADE_ITEMS I ON I.ITEM_ID = S.ITEM_ID JOIN CASCADE_WAREHOUSES W ON W.WAREHOUSE_ID = S.WAREHOUSE_ID ORDER BY I.SKU,W.WAREHOUSE_CODE
+FORMULA "CASOR-S01-END"
+
+* Q02 [Inventory] v_Reorder_Alert: WHERE on a derived quantity
+FORMULA "CASOR-S02-BEGIN"
+SQLSEL SELECT I.SKU,W.WAREHOUSE_CODE,S.QTY_ONHAND - S.QTY_COMMITTED AS AVAILABLE,I.REORDER_POINT FROM CASCADE_STOCK_LEVELS S JOIN CASCADE_ITEMS I ON I.ITEM_ID = S.ITEM_ID JOIN CASCADE_WAREHOUSES W ON W.WAREHOUSE_ID = S.WAREHOUSE_ID WHERE S.QTY_ONHAND - S.QTY_COMMITTED <= I.REORDER_POINT ORDER BY I.SKU,W.WAREHOUSE_CODE
+FORMULA "CASOR-S02-END"
+
+* Q03 [Manufacturing] v_BOM_Explosion: self-join (Items twice), 4-table chain
+FORMULA "CASOR-S03-BEGIN"
+SQLSEL SELECT P.SKU AS PARENT_SKU,H.REVISION,D.SEQUENCE,C.SKU AS COMPONENT_SKU,D.QTY_PER,D.UOM FROM CASCADE_BOM_HEADERS H JOIN CASCADE_ITEMS P ON P.ITEM_ID = H.ITEM_ID JOIN CASCADE_BOM_DETAILS D ON D.BOM_ID = H.BOM_ID JOIN CASCADE_ITEMS C ON C.ITEM_ID = D.COMPONENT_ITEM_ID ORDER BY PARENT_SKU,COMPONENT_SKU
+FORMULA "CASOR-S03-END"
+
+* Q04 [Manufacturing] v_Work_Order_Status: LEFT JOIN on a NULL FK (SO_ID) + NULL date
+FORMULA "CASOR-S04-BEGIN"
+SQLSEL SELECT W.WO_NUMBER,I.SKU,W.STATUS,W.START_DATE,W.DUE_DATE,S.SO_NUMBER FROM CASCADE_WORK_ORDERS W JOIN CASCADE_ITEMS I ON I.ITEM_ID = W.ITEM_ID LEFT JOIN CASCADE_SALES_ORDERS S ON S.SO_ID = W.SO_ID ORDER BY W.WO_NUMBER
+FORMULA "CASOR-S04-END"
+
+* Q05 [Sales] v_Open_Sales_Orders: JOIN + LEFT JOIN, NOT IN as AND (name concat moved to Q14)
+FORMULA "CASOR-S05-BEGIN"
+SQLSEL SELECT O.SO_NUMBER,O.ORDER_DATE,O.REQUIRED_DATE,O.STATUS,C.CUSTOMER_CODE,E.FIRST_NAME,E.LAST_NAME,O.TOTAL_AMOUNT FROM CASCADE_SALES_ORDERS O JOIN CASCADE_CUSTOMERS C ON C.CUSTOMER_ID = O.CUSTOMER_ID LEFT JOIN CASCADE_EMPLOYEES E ON E.EMPLOYEE_ID = O.SALES_REP_ID WHERE ALLTRIM(O.STATUS) <> 'CLOSED' AND ALLTRIM(O.STATUS) <> 'CANCELLED' ORDER BY O.SO_NUMBER
+FORMULA "CASOR-S05-END"
+
+* Q06 [Sales] Late or unshipped orders: ISO-date string comparison with a NULL Ship_Date
+FORMULA "CASOR-S06-BEGIN"
+SQLSEL SELECT SO_NUMBER,REQUIRED_DATE,SHIP_DATE,STATUS FROM CASCADE_SALES_ORDERS WHERE SHIP_DATE > REQUIRED_DATE OR (EMPTY(SHIP_DATE) AND REQUIRED_DATE < '2026-04-01') ORDER BY SO_NUMBER
+FORMULA "CASOR-S06-END"
+
+* Q07 [Finance] v_Trial_Balance: LEFT JOIN + GROUP BY + SUM (accounts with no journal lines)
+FORMULA "CASOR-S07-BEGIN"
+SQLSEL SELECT A.ACCOUNT_CODE,A.ACCOUNT_TYPE,SUM(J.DEBIT),SUM(J.CREDIT) FROM CASCADE_GL_ACCOUNTS A LEFT JOIN CASCADE_GL_JOURNAL J ON J.ACCOUNT_ID = A.ACCOUNT_ID GROUP BY A.ACCOUNT_CODE,A.ACCOUNT_TYPE ORDER BY A.ACCOUNT_CODE
+FORMULA "CASOR-S07-END"
+
+* Q08 [Finance] v_AR_Aging pinned to an as-of date: open balance by customer, date bucket by string compare
+FORMULA "CASOR-S08-BEGIN"
+SQLSEL SELECT C.CUSTOMER_CODE,R.INVOICE_NUMBER,R.DUE_DATE,R.TOTAL_AMOUNT - R.AMOUNT_PAID AS BALANCE,R.STATUS FROM CASCADE_AR_INVOICES R JOIN CASCADE_CUSTOMERS C ON C.CUSTOMER_ID = R.CUSTOMER_ID WHERE (ALLTRIM(R.STATUS) = 'OPEN' OR ALLTRIM(R.STATUS) = 'PARTIAL') AND R.DUE_DATE < '2026-04-30' ORDER BY R.INVOICE_NUMBER
+FORMULA "CASOR-S08-END"
+
+* Q09 [Purchasing] Three-way match (reduced): PO vs accepted receipts, 3-table LEFT chain + GROUP BY
+FORMULA "CASOR-S09-BEGIN"
+SQLSEL SELECT P.PO_NUMBER,V.VENDOR_CODE,P.TOTAL_AMOUNT,COUNT(R.RECEIPT_ID),SUM(R.QTY_ACCEPTED) FROM CASCADE_PURCHASE_ORDERS P JOIN CASCADE_VENDORS V ON V.VENDOR_ID = P.VENDOR_ID LEFT JOIN CASCADE_RECEIVING R ON R.PO_ID = P.PO_ID GROUP BY P.PO_NUMBER,V.VENDOR_CODE,P.TOTAL_AMOUNT ORDER BY P.PO_NUMBER
+FORMULA "CASOR-S09-END"
+
+* Q10 [HR/Payroll] NULL in aggregates: COUNT(*) vs COUNT(col), SUM/MIN/MAX over columns that are NULL for half the rows
+FORMULA "CASOR-S10-BEGIN"
+SQLSEL SELECT PAY_TYPE,COUNT(*),COUNT(HOURLY_RATE),COUNT(ANNUAL_SALARY),MIN(HOURLY_RATE),MAX(ANNUAL_SALARY) FROM CASCADE_EMPLOYEES GROUP BY PAY_TYPE ORDER BY PAY_TYPE
+FORMULA "CASOR-S10-END"
+
+* Q11 [Sales/AR] Customers with an open AR invoice: correlated EXISTS
+FORMULA "CASOR-S11-BEGIN"
+SQLSEL SELECT C.CUSTOMER_CODE,C.CUSTOMER_NAME FROM CASCADE_CUSTOMERS C WHERE EXISTS (SELECT R.AR_INVOICE_ID FROM CASCADE_AR_INVOICES R WHERE R.CUSTOMER_ID = C.CUSTOMER_ID AND ALLTRIM(R.STATUS) <> 'PAID') ORDER BY C.CUSTOMER_CODE
+FORMULA "CASOR-S11-END"
+
+* Q12 [Quality] Quality results against spec limits: JOIN + range predicate
+FORMULA "CASOR-S12-BEGIN"
+SQLSEL SELECT T.TEST_NAME,Q.REFERENCE_TYPE,Q.TEST_DATE,Q.MEASURED_VALUE,T.MIN_VALUE,T.MAX_VALUE,Q.PASS_FAIL FROM CASCADE_QUALITY_RESULTS Q JOIN CASCADE_QUALITY_TESTS T ON T.TEST_ID = Q.TEST_ID ORDER BY Q.TEST_DATE,T.TEST_NAME
+FORMULA "CASOR-S12-END"
+
+* Q13 [Pricing] NULL FK as 'list price for everyone': Price_Lists LEFT JOIN Customers, NULL Expiry_Date
+FORMULA "CASOR-S13-BEGIN"
+SQLSEL SELECT I.SKU,C.CUSTOMER_CODE,P.PRICE,P.EFFECTIVE_DATE,P.EXPIRY_DATE FROM CASCADE_PRICE_LISTS P JOIN CASCADE_ITEMS I ON I.ITEM_ID = P.ITEM_ID LEFT JOIN CASCADE_CUSTOMERS C ON C.CUSTOMER_ID = P.CUSTOMER_ID ORDER BY I.SKU,P.PRICE
+FORMULA "CASOR-S13-END"
+
+* Q14 [HR] String concatenation in a projected expression: ALLTRIM(a) + ' ' + ALLTRIM(b). Run 1 printed 0.000000 for this inside Q05; fixed 2026-11-28, graded from v1.2.
+FORMULA "CASOR-S14-BEGIN"
+SQLSEL SELECT EMPLOYEE_CODE,ALLTRIM(FIRST_NAME) + ' ' + ALLTRIM(LAST_NAME) AS FULL_NAME FROM CASCADE_EMPLOYEES ORDER BY EMPLOYEE_CODE
+FORMULA "CASOR-S14-END"
+
+* Q15 [Purchasing] v_Three_Way_Match, the full view: 5-table chain with 3 LEFT JOINs, SUM of a product, ROUND/COALESCE over aggregates, CASE over aggregates. Oracle reads the shipped view. SQLSEL adds P.TOTAL_AMOUNT to GROUP BY (standard SQL; SQLite allows the functionally dependent bare column). Added v1.3 after item 4.
+FORMULA "CASOR-S15-BEGIN"
+SQLSEL SELECT P.PO_ID,P.PO_NUMBER,V.VENDOR_CODE,V.VENDOR_NAME,ROUND(COALESCE(P.TOTAL_AMOUNT,0),2) AS PO_TOTAL,ROUND(COALESCE(SUM(R.QTY_ACCEPTED * PL.UNIT_PRICE),0),2) AS RECEIVED_VALUE,ROUND(COALESCE(AP.TOTAL_AMOUNT,0),2) AS INVOICE_TOTAL,CASE WHEN ROUND(COALESCE(P.TOTAL_AMOUNT,0),2) = ROUND(COALESCE(SUM(R.QTY_ACCEPTED * PL.UNIT_PRICE),0),2) AND ROUND(COALESCE(P.TOTAL_AMOUNT,0),2) = ROUND(COALESCE(AP.TOTAL_AMOUNT,0),2) THEN 'MATCHED' ELSE 'MISMATCH' END AS MATCH_STATUS FROM CASCADE_PURCHASE_ORDERS P JOIN CASCADE_VENDORS V ON V.VENDOR_ID = P.VENDOR_ID LEFT JOIN CASCADE_PO_LINES PL ON PL.PO_ID = P.PO_ID LEFT JOIN CASCADE_RECEIVING R ON R.POLINE_ID = PL.POLINE_ID LEFT JOIN CASCADE_AP_INVOICES AP ON AP.PO_ID = P.PO_ID GROUP BY P.PO_ID,P.PO_NUMBER,V.VENDOR_CODE,V.VENDOR_NAME,AP.AP_INVOICE_ID,AP.TOTAL_AMOUNT,P.TOTAL_AMOUNT ORDER BY P.PO_NUMBER
+FORMULA "CASOR-S15-END"
+
+* Q16 [Finance] v_Trial_Balance, the full view: COALESCE(SUM(..),0.0) and Net = difference of two COALESCEd sums; Fixed Assets/Owner Equity/Materials have no journal lines (empty aggregate = NULL -> 0). Oracle reads the shipped view. Added v1.3 after item 4.
+FORMULA "CASOR-S16-BEGIN"
+SQLSEL SELECT A.ACCOUNT_CODE,A.ACCOUNT_NAME,A.ACCOUNT_TYPE,A.NORMAL_BALANCE,COALESCE(SUM(J.DEBIT),0.0) AS TOTAL_DEBIT,COALESCE(SUM(J.CREDIT),0.0) AS TOTAL_CREDIT,COALESCE(SUM(J.DEBIT),0.0) - COALESCE(SUM(J.CREDIT),0.0) AS NET FROM CASCADE_GL_ACCOUNTS A LEFT JOIN CASCADE_GL_JOURNAL J ON J.ACCOUNT_ID = A.ACCOUNT_ID GROUP BY A.ACCOUNT_ID,A.ACCOUNT_CODE,A.ACCOUNT_NAME,A.ACCOUNT_TYPE,A.NORMAL_BALANCE ORDER BY A.ACCOUNT_CODE
+FORMULA "CASOR-S16-END"
+
+* Q17 [Finance] v_AR_Aging, the full view, as of 2026-04-30: Days_Past_Due = CTOD(as-of) - CTOD(Due_Date) (Q-D1 date arithmetic; ISO text needs CTOD). Oracle is the view text with julianday('now') pinned to the as-of date. Added v1.4.
+FORMULA "CASOR-S17-BEGIN"
+SQLSEL SELECT R.AR_INVOICE_ID,R.INVOICE_NUMBER,C.CUSTOMER_CODE,C.CUSTOMER_NAME,R.INVOICE_DATE,R.DUE_DATE,CTOD('2026-04-30') - CTOD(R.DUE_DATE) AS DAYS_PAST_DUE,R.TOTAL_AMOUNT,R.AMOUNT_PAID,R.TOTAL_AMOUNT - R.AMOUNT_PAID AS BALANCE,R.STATUS FROM CASCADE_AR_INVOICES R JOIN CASCADE_CUSTOMERS C ON C.CUSTOMER_ID = R.CUSTOMER_ID WHERE ALLTRIM(R.STATUS) = 'OPEN' OR ALLTRIM(R.STATUS) = 'PARTIAL' ORDER BY R.INVOICE_NUMBER
+FORMULA "CASOR-S17-END"
+
+* Q18 [Purchasing] v_AP_Aging, the full view, as of 2026-04-30: LEFT JOIN Vendors plus date arithmetic. Oracle is the view text with julianday('now') pinned. Added v1.4.
+FORMULA "CASOR-S18-BEGIN"
+SQLSEL SELECT A.AP_INVOICE_ID,A.INVOICE_NUMBER,V.VENDOR_CODE,V.VENDOR_NAME,A.INVOICE_DATE,A.DUE_DATE,CTOD('2026-04-30') - CTOD(A.DUE_DATE) AS DAYS_PAST_DUE,A.TOTAL_AMOUNT,A.AMOUNT_PAID,A.TOTAL_AMOUNT - A.AMOUNT_PAID AS BALANCE,A.STATUS FROM CASCADE_AP_INVOICES A LEFT JOIN CASCADE_VENDORS V ON V.VENDOR_ID = A.VENDOR_ID WHERE ALLTRIM(A.STATUS) = 'OPEN' OR ALLTRIM(A.STATUS) = 'PARTIAL' ORDER BY A.INVOICE_NUMBER
+FORMULA "CASOR-S18-END"
+
+FORMULA "CASOR-ORACLE-BEGIN"
+SQLITE OPEN systems/cascade_erp/sqlite/cascade_precision_mfg_erp.sqlite
+FORMULA "CASOR-O01-BEGIN"
+SQLITE SELECT SELECT i.SKU,w.Warehouse_Code,s.Bin_Location,s.Qty_OnHand,s.Qty_Committed,printf('%.6f',s.Qty_OnHand - s.Qty_Committed) AS Available FROM Stock_Levels s JOIN Items i ON i.Item_ID = s.Item_ID JOIN Warehouses w ON w.Warehouse_ID = s.Warehouse_ID ORDER BY i.SKU,w.Warehouse_Code;
+FORMULA "CASOR-O01-END"
+FORMULA "CASOR-O02-BEGIN"
+SQLITE SELECT SELECT i.SKU,w.Warehouse_Code,printf('%.6f',s.Qty_OnHand - s.Qty_Committed) AS Available,i.Reorder_Point FROM Stock_Levels s JOIN Items i ON i.Item_ID = s.Item_ID JOIN Warehouses w ON w.Warehouse_ID = s.Warehouse_ID WHERE i.Reorder_Point IS NOT NULL AND s.Qty_OnHand - s.Qty_Committed <= i.Reorder_Point ORDER BY i.SKU,w.Warehouse_Code;
+FORMULA "CASOR-O02-END"
+FORMULA "CASOR-O03-BEGIN"
+SQLITE SELECT SELECT parent.SKU AS Parent_SKU,bh.Revision,bd.Sequence,comp.SKU AS Component_SKU,bd.Qty_Per,bd.UOM FROM BOM_Headers bh JOIN Items parent ON parent.Item_ID = bh.Item_ID JOIN BOM_Details bd ON bd.BOM_ID = bh.BOM_ID JOIN Items comp ON comp.Item_ID = bd.Component_Item_ID ORDER BY parent.SKU,comp.SKU;
+FORMULA "CASOR-O03-END"
+FORMULA "CASOR-O04-BEGIN"
+SQLITE SELECT SELECT wo.WO_Number,i.SKU,wo.Status,IFNULL(wo.Start_Date,''),wo.Due_Date,IFNULL(so.SO_Number,'<UNMATCHED>') FROM Work_Orders wo JOIN Items i ON i.Item_ID = wo.Item_ID LEFT JOIN Sales_Orders so ON so.SO_ID = wo.SO_ID ORDER BY wo.WO_Number;
+FORMULA "CASOR-O04-END"
+FORMULA "CASOR-O05-BEGIN"
+SQLITE SELECT SELECT so.SO_Number,so.Order_Date,so.Required_Date,so.Status,c.Customer_Code,e.First_Name,e.Last_Name,so.Total_Amount FROM Sales_Orders so JOIN Customers c ON c.Customer_ID = so.Customer_ID LEFT JOIN Employees e ON e.Employee_ID = so.Sales_Rep_ID WHERE so.Status NOT IN ('CLOSED','CANCELLED') ORDER BY so.SO_Number;
+FORMULA "CASOR-O05-END"
+FORMULA "CASOR-O06-BEGIN"
+SQLITE SELECT SELECT SO_Number,Required_Date,IFNULL(Ship_Date,''),Status FROM Sales_Orders WHERE Ship_Date > Required_Date OR (Ship_Date IS NULL AND Required_Date < '2026-04-01') ORDER BY SO_Number;
+FORMULA "CASOR-O06-END"
+FORMULA "CASOR-O07-BEGIN"
+SQLITE SELECT SELECT a.Account_Code,a.Account_Type,CASE WHEN SUM(j.Debit) IS NULL THEN '.NULL.' ELSE printf('%.6f',SUM(j.Debit)) END,CASE WHEN SUM(j.Credit) IS NULL THEN '.NULL.' ELSE printf('%.6f',SUM(j.Credit)) END FROM GL_Accounts a LEFT JOIN GL_Journal j ON j.Account_ID = a.Account_ID GROUP BY a.Account_Code,a.Account_Type ORDER BY a.Account_Code;
+FORMULA "CASOR-O07-END"
+FORMULA "CASOR-O08-BEGIN"
+SQLITE SELECT SELECT c.Customer_Code,ar.Invoice_Number,ar.Due_Date,printf('%.6f',ar.Total_Amount - ar.Amount_Paid) AS Balance,ar.Status FROM AR_Invoices ar JOIN Customers c ON c.Customer_ID = ar.Customer_ID WHERE ar.Status IN ('OPEN','PARTIAL') AND ar.Due_Date < '2026-04-30' ORDER BY ar.Invoice_Number;
+FORMULA "CASOR-O08-END"
+FORMULA "CASOR-O09-BEGIN"
+SQLITE SELECT SELECT po.PO_Number,v.Vendor_Code,po.Total_Amount,COUNT(r.Receipt_ID),CASE WHEN SUM(r.Qty_Accepted) IS NULL THEN '.NULL.' ELSE printf('%.6f',SUM(r.Qty_Accepted)) END FROM Purchase_Orders po JOIN Vendors v ON v.Vendor_ID = po.Vendor_ID LEFT JOIN Receiving r ON r.PO_ID = po.PO_ID GROUP BY po.PO_Number,v.Vendor_Code,po.Total_Amount ORDER BY po.PO_Number;
+FORMULA "CASOR-O09-END"
+FORMULA "CASOR-O10-BEGIN"
+SQLITE SELECT SELECT Pay_Type,COUNT(*),COUNT(Hourly_Rate),COUNT(Annual_Salary),IFNULL(MIN(Hourly_Rate),'.NULL.'),IFNULL(MAX(Annual_Salary),'.NULL.') FROM Employees GROUP BY Pay_Type ORDER BY Pay_Type;
+FORMULA "CASOR-O10-END"
+FORMULA "CASOR-O11-BEGIN"
+SQLITE SELECT SELECT c.Customer_Code,c.Customer_Name FROM Customers c WHERE EXISTS (SELECT ar.AR_Invoice_ID FROM AR_Invoices ar WHERE ar.Customer_ID = c.Customer_ID AND ar.Status <> 'PAID') ORDER BY c.Customer_Code;
+FORMULA "CASOR-O11-END"
+FORMULA "CASOR-O12-BEGIN"
+SQLITE SELECT SELECT t.Test_Name,q.Reference_Type,q.Test_Date,q.Measured_Value,t.Min_Value,t.Max_Value,q.Pass_Fail FROM Quality_Results q JOIN Quality_Tests t ON t.Test_ID = q.Test_ID ORDER BY q.Test_Date,t.Test_Name;
+FORMULA "CASOR-O12-END"
+FORMULA "CASOR-O13-BEGIN"
+SQLITE SELECT SELECT i.SKU,IFNULL(c.Customer_Code,'<UNMATCHED>'),p.Price,p.Effective_Date,IFNULL(p.Expiry_Date,'') FROM Price_Lists p JOIN Items i ON i.Item_ID = p.Item_ID LEFT JOIN Customers c ON c.Customer_ID = p.Customer_ID ORDER BY i.SKU,p.Price;
+FORMULA "CASOR-O13-END"
+FORMULA "CASOR-O14-BEGIN"
+SQLITE SELECT SELECT Employee_Code,First_Name || ' ' || Last_Name FROM Employees ORDER BY Employee_Code;
+FORMULA "CASOR-O14-END"
+FORMULA "CASOR-O15-BEGIN"
+SQLITE SELECT SELECT PO_ID,PO_Number,Vendor_Code,Vendor_Name,printf('%.15g',PO_Total),printf('%.15g',Received_Value),printf('%.15g',Invoice_Total),Match_Status FROM v_Three_Way_Match ORDER BY PO_Number;
+FORMULA "CASOR-O15-END"
+FORMULA "CASOR-O16-BEGIN"
+SQLITE SELECT SELECT Account_Code,Account_Name,Account_Type,Normal_Balance,printf('%.6f',Total_Debit),printf('%.6f',Total_Credit),printf('%.6f',Net) FROM v_Trial_Balance ORDER BY Account_Code;
+FORMULA "CASOR-O16-END"
+FORMULA "CASOR-O17-BEGIN"
+SQLITE SELECT SELECT ar.AR_Invoice_ID,ar.Invoice_Number,c.Customer_Code,c.Customer_Name,ar.Invoice_Date,ar.Due_Date,printf('%.6f',CAST(julianday('2026-04-30') - julianday(ar.Due_Date) AS INTEGER)),ar.Total_Amount,ar.Amount_Paid,printf('%.6f',ar.Total_Amount - ar.Amount_Paid),ar.Status FROM AR_Invoices ar JOIN Customers c ON c.Customer_ID = ar.Customer_ID WHERE ar.Status IN ('OPEN','PARTIAL') ORDER BY ar.Invoice_Number;
+FORMULA "CASOR-O17-END"
+FORMULA "CASOR-O18-BEGIN"
+SQLITE SELECT SELECT ap.AP_Invoice_ID,ap.Invoice_Number,IFNULL(v.Vendor_Code,'<UNMATCHED>'),IFNULL(v.Vendor_Name,'<UNMATCHED>'),ap.Invoice_Date,ap.Due_Date,printf('%.6f',CAST(julianday('2026-04-30') - julianday(ap.Due_Date) AS INTEGER)),ap.Total_Amount,ap.Amount_Paid,printf('%.6f',ap.Total_Amount - ap.Amount_Paid),ap.Status FROM AP_Invoices ap LEFT JOIN Vendors v ON v.Vendor_ID = ap.Vendor_ID WHERE ap.Status IN ('OPEN','PARTIAL') ORDER BY ap.Invoice_Number;
+FORMULA "CASOR-O18-END"
+SQLITE CLOSE
+FORMULA "CASOR-ORACLE-END"
+
+CLOSE ALL
+DO x64
+FORMULA "CASOR-END"

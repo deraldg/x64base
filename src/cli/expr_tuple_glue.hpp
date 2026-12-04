@@ -28,7 +28,13 @@ namespace dottalk::exprglue {
 enum class Collation : uint8_t { CS = 0, CI = 1 };
 inline Collation g_collation = Collation::CS;
 inline void set_collation_ci(bool on) { g_collation = on ? Collation::CI : Collation::CS; }
-inline bool is_ci() { return g_collation == Collation::CI; }
+inline bool is_ci() {
+#ifdef SQLSEL_CORE_ONLY
+    return false; // Native SELECT has an immutable comparison policy, no SET.
+#else
+    return g_collation == Collation::CI;
+#endif
+}
 inline std::string norm_by_collation(std::string s) {
     if (!is_ci()) return s;
     for (auto& c : s) c = (char)std::toupper((unsigned char)c);
@@ -38,7 +44,11 @@ inline std::string norm_by_collation(std::string s) {
 inline std::string g_last_ambiguity;
 inline bool g_has_ambiguity = false;
 inline void note_ambiguity(const std::string& short_name_up) {
+#ifdef SQLSEL_CORE_ONLY
+    throw std::runtime_error("ambiguous column: " + short_name_up);
+#else
     if (!g_has_ambiguity) { g_has_ambiguity = true; g_last_ambiguity = short_name_up; }
+#endif
 }
 inline std::optional<std::string> pop_ambiguity_hint() {
     if (!g_has_ambiguity) return std::nullopt;
@@ -97,10 +107,13 @@ inline std::string trim(std::string s) {
     return s;
 }
 
-class ProducedAbsentCellAccess : public std::runtime_error {
+// A produced-absent cell IS SQL NULL (AIF-169 item 4), so its access exception
+// is a SqlNull: COALESCE and IS NULL see it, and everything else propagates it.
+// Kept as its own type because projection still renders it as <UNMATCHED>.
+class ProducedAbsentCellAccess : public dottalk::expr::SqlNull {
 public:
     explicit ProducedAbsentCellAccess(const std::string& field)
-        : std::runtime_error("field '" + field + "' is produced-absent") {}
+        : dottalk::expr::SqlNull("field '" + field + "' is produced-absent") {}
 };
 
 inline void require_present_cell(const TupleRow& row,
@@ -108,6 +121,9 @@ inline void require_present_cell(const TupleRow& row,
                                  std::string_view name) {
     if (row.cell_kind(pos) == TupleCellKind::ProducedAbsent) {
         throw ProducedAbsentCellAccess(std::string(name));
+    }
+    if (row.cell_kind(pos) == TupleCellKind::Null) {
+        throw dottalk::expr::SqlNull("field '" + std::string(name) + "' is NULL");
     }
 }
 
@@ -192,6 +208,14 @@ inline dottalk::expr::RecordView make_record_view(const TupleRow& row) {
             dottalk::expr::iequals(name, "RECCOUNT")) return 'N';
         if (dottalk::expr::iequals(name, "DELETED")) return 'L';
         if (auto pos = idx.find(name)) return row.columns[*pos].ftype;
+        return std::nullopt;
+    };
+    // AIF-169 P3a: a TupleRow now CARRIES the stored null bit (the builder
+    // marks it TupleCellKind::Null), so ISNULL() can answer instead of
+    // refusing. Any NULL kind answers true: stored, computed or produced-absent
+    // are all SQL NULL (R5).
+    rv.get_field_is_null = [idx, row](std::string_view name) -> std::optional<bool> {
+        if (auto pos = idx.find(name)) return dottalk::is_null_cell(row.cell_kind(*pos));
         return std::nullopt;
     };
 
@@ -293,6 +317,12 @@ private:
             return std::nullopt;
         };
 
+        // AIF-169 P3a: see make_record_view -- the row carries the bit now.
+        view_.get_field_is_null = [this](std::string_view name) -> std::optional<bool> {
+            if (auto pos = idx_->find(name)) return dottalk::is_null_cell(current_->cell_kind(*pos));
+            return std::nullopt;
+        };
+
         view_.get_field_type = [this](std::string_view name) -> std::optional<char> {
             if (dottalk::expr::iequals(name, "RECNO") ||
                 dottalk::expr::iequals(name, "RECCOUNT")) return 'N';
@@ -300,9 +330,6 @@ private:
             if (auto pos = idx_->find(name)) return current_->columns[*pos].ftype;
             return std::nullopt;
         };
-        // get_field_is_null stays unset, exactly like make_record_view: a
-        // TupleRow source has no null concept, so ISNULL() must refuse
-        // rather than answer "not null" (see RecordView's own comment).
     }
 
     const TupleRow* current_ = nullptr;

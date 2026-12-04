@@ -62,14 +62,20 @@ bool area_is_open(const xbase::DbArea* a) {
     try { return a->isOpen(); } catch (...) { return false; }
 }
 
+#ifndef SQLSEL_CORE_ONLY
 const xbase::DbArea* resolve_area(std::size_t slot) {
     if (slot >= workareas::count()) return nullptr;
     return workareas::db(slot);
 }
+#endif
 
+
+#ifndef SQLSEL_CORE_ONLY
 int current_slot() {
     return static_cast<int>(workareas::current_slot());
 }
+#endif
+
 
 std::string basename_upper(std::string path) {
     std::replace(path.begin(), path.end(), '\\', '/');
@@ -80,14 +86,31 @@ std::string basename_upper(std::string path) {
     return up(path);
 }
 
+#ifndef SQLSEL_CORE_ONLY
 std::string area_display_name_upper(int slot) {
     const xbase::DbArea* A = resolve_area(static_cast<std::size_t>(slot));
     if (!area_is_open(A)) return "";
     try { return basename_upper(A->name()); } catch (...) { return ""; }
 }
+#endif
+
+
+// AIF-169 P3a. A STORED null -- the field's VFP `_NullFlags` bit or x64
+// trailing-bitmap bit -- reaches SQLSEL as SQL NULL (TupleCellKind::Null), not
+// as the blank its value bytes hold. Read from the record buffer, the same
+// source every builder below decodes the value from. A field that cannot be
+// null answers false, which is the true answer.
+bool stored_null_at(const xbase::DbArea& ar, int field1) noexcept {
+    if (field1 <= 0) return false;
+    try { return ar.fieldIsNullable(field1) && ar.fieldIsNullFromBuffer(field1); }
+    catch (...) { return false; }
+}
 
 // If TABLE buffering is enabled for an area, return the highest-priority buffered value for (recno, field1).
-bool get_buffer_override(int area0, dottalk::RecordNo recno, int field1, std::string& out_val) {
+// out_null (AIF-169 P3b): set when the winning buffered write is a staged NULL.
+#ifndef SQLSEL_CORE_ONLY
+bool get_buffer_override(int area0, dottalk::RecordNo recno, int field1, std::string& out_val,
+                         bool* out_null = nullptr) {
     if (!dottalk::table::in_range(area0)) return false;
     if (!dottalk::table::is_enabled(area0)) return false;
 
@@ -100,6 +123,7 @@ bool get_buffer_override(int area0, dottalk::RecordNo recno, int field1, std::st
     bool found = false;
     int best_prio = -2147483647;
     std::string best;
+    bool best_null = false;
 
     for (auto it = range.first; it != range.second; ++it) {
         const auto& ce = it->second;
@@ -110,13 +134,17 @@ bool get_buffer_override(int area0, dottalk::RecordNo recno, int field1, std::st
             found = true;
             best_prio = ce.priority;
             best = nv->second;
+            best_null = ce.is_null(field1);
         }
     }
 
     if (!found) return false;
     out_val = best;
+    if (out_null) *out_null = best_null;
     return true;
 }
+#endif
+
 
 struct NameResolve {
     int slot = -1;
@@ -124,6 +152,7 @@ struct NameResolve {
     std::vector<int> matches;
 };
 
+#ifndef SQLSEL_CORE_ONLY
 NameResolve resolve_slot_by_area_name_all(const std::string& areaNameUpper) {
     NameResolve r;
     const std::size_t n = workareas::count();
@@ -158,6 +187,8 @@ NameResolve resolve_slot_by_area_name_all(const std::string& areaNameUpper) {
 
     return r;
 }
+#endif
+
 
 struct FieldRef {
     int area_slot = -1;     // -1 => current slot
@@ -194,6 +225,7 @@ ParseResult parse_tokens(const std::vector<std::string>& toks) {
             continue;
         }
 
+#ifndef SQLSEL_CORE_ONLY
         const std::size_t dot = tok.find('.');
         if (dot != std::string::npos) {
             const std::string area = trim(tok.substr(0, dot));
@@ -223,6 +255,7 @@ ParseResult parse_tokens(const std::vector<std::string>& toks) {
             pr.refs.push_back(FieldRef{-1, tok});
             continue;
         }
+#endif
 
         pr.refs.push_back(FieldRef{-1, tok}); // FIELD or "*"
     }
@@ -230,6 +263,7 @@ ParseResult parse_tokens(const std::vector<std::string>& toks) {
     return pr;
 }
 
+#ifndef SQLSEL_CORE_ONLY
 std::vector<std::pair<int, std::string>> expand(const FieldRef& r) {
     std::vector<std::pair<int, std::string>> out;
 
@@ -247,6 +281,8 @@ std::vector<std::pair<int, std::string>> expand(const FieldRef& r) {
     out.emplace_back(slot, r.field);
     return out;
 }
+#endif
+
 
 // This is the SOURCE of every TupleFragment::recno, and it read recno() -- the
 // 32-bit adapter that signals -1 past INT32_MAX. Widening TupleFragment::recno to
@@ -274,10 +310,14 @@ int resolve_field1(const xbase::DbArea* ar, const std::string& canonicalField) {
 
 namespace dottalk {
 
+#ifndef SQLSEL_CORE_ONLY
 TupleBuildResult build_tuple_default(const TupleBuildOptions& opt) {
     return build_tuple_from_spec("*", opt);
 }
+#endif
 
+
+#ifndef SQLSEL_CORE_ONLY
 TupleBuildResult build_tuple_from_spec(const std::string& spec_in, const TupleBuildOptions& opt) {
     TupleBuildResult res;
 
@@ -390,13 +430,18 @@ TupleBuildResult build_tuple_from_spec(const std::string& spec_in, const TupleBu
         }
 
         // Overlay TABLE-buffered edits only for preview-oriented callers.
+        // A buffered override decides the cell: a buffered value wins over a
+        // stored null bit (P3a), a buffered NULL makes the cell NULL (P3b).
+        bool buffer_overrode = false;
+        bool buffer_null = false;   // AIF-169 P3b: the override is a staged NULL
         if (opt.overlay_table_buffer && have_area) {
             const int area0 = slot;
             const dottalk::RecordNo recno = safe_recno(ar);
 
             std::string ov;
-            if (field1 > 0 && get_buffer_override(area0, recno, field1, ov)) {
+            if (field1 > 0 && get_buffer_override(area0, recno, field1, ov, &buffer_null)) {
                 val = ov;
+                buffer_overrode = true;
             }
         }
 
@@ -417,11 +462,14 @@ TupleBuildResult build_tuple_from_spec(const std::string& spec_in, const TupleBu
                 col.ftype = fd.type;
                 col.flen  = static_cast<int>(fd.length);
                 col.fdec  = static_cast<int>(fd.decimals);
+                col.nullable = ar->fieldIsNullable(field1);   // AIF-169 item 4
             } catch (...) {}
         }
+        const bool stored_null =
+            have_area && (buffer_overrode ? buffer_null : stored_null_at(*ar, field1));   // AIF-169 P3a
         row.columns.push_back(col);
-        row.values.push_back(val);
-        row.cell_kinds.push_back(TupleCellKind::Present);
+        row.values.push_back(stored_null ? std::string() : val);
+        row.cell_kinds.push_back(stored_null ? TupleCellKind::Null : TupleCellKind::Present);
 
         if (have_area) touched_slots.insert(slot);
     }
@@ -450,13 +498,15 @@ TupleBuildResult build_tuple_from_spec(const std::string& spec_in, const TupleBu
     res.row = std::move(row);
     return res;
 }
+#endif
+
 
 // PERF-1b (AIF-168): the constant half of build_tuple_from_spec, run once.
 // The body deliberately MIRRORS build_tuple_from_spec's resolution and error
 // texts line for line (kept duplicated rather than refactored so the proven
 // per-row path above is untouched); the per-row half lives in
 // build_tuple_from_plan below.
-TupleBuildPlan compile_tuple_plan(const std::string& spec_in, const TupleBuildOptions& opt) {
+TupleBuildPlan compile_tuple_plan(const std::string& spec_in, const TupleBuildOptions& opt, xbase::DbArea* explicit_area) {
     TupleBuildPlan plan;
     plan.opt = opt;
 
@@ -470,6 +520,13 @@ TupleBuildPlan compile_tuple_plan(const std::string& spec_in, const TupleBuildOp
         while (std::getline(ss, tok, ',')) toks.push_back(tok);
     }
 
+    // Explicit plans accept only local #0 fields; never consult shell aliases.
+    if (explicit_area) for (const auto& tok : toks) {
+        if (trim(tok).rfind("#0.", 0) != 0) {
+            plan.error = "Explicit tuple plan requires local #0 fields";
+            return plan;
+        }
+    }
     const auto pr = parse_tokens(toks);
     if (!pr.ok) {
         plan.ok = false;
@@ -479,7 +536,14 @@ TupleBuildPlan compile_tuple_plan(const std::string& spec_in, const TupleBuildOp
 
     std::vector<std::pair<int, std::string>> items;
     for (const auto& r : pr.refs) {
-        auto v = expand(r);
+        std::vector<std::pair<int, std::string>> v;
+#ifndef SQLSEL_CORE_ONLY
+        if (!explicit_area) v = expand(r);
+        else
+#endif
+        if (r.field == "*") {
+            for (const auto& field : explicit_area->fields()) v.emplace_back(0, field.name);
+        } else v.emplace_back(0, r.field);
         items.insert(items.end(), v.begin(), v.end());
     }
 
@@ -498,7 +562,10 @@ TupleBuildPlan compile_tuple_plan(const std::string& spec_in, const TupleBuildOp
         const int slot = item.first;
         const std::string fieldName = item.second;
 
-        const xbase::DbArea* ar = resolve_area(static_cast<std::size_t>(slot));
+        const xbase::DbArea* ar = explicit_area;
+#ifndef SQLSEL_CORE_ONLY
+        if (!ar) ar = resolve_area(static_cast<std::size_t>(slot));
+#endif
         std::string canonicalField = fieldName;
         const bool have_area = area_is_open(ar);
         int field1 = 0;
@@ -535,7 +602,10 @@ TupleBuildPlan compile_tuple_plan(const std::string& spec_in, const TupleBuildOp
 
         std::string colName = canonicalField;
         if (opt.header_area_prefix) {
-            const std::string areaName = area_display_name_upper(slot);
+            std::string areaName = explicit_area ? basename_upper(explicit_area->name()) : std::string();
+#ifndef SQLSEL_CORE_ONLY
+            if (!explicit_area) areaName = area_display_name_upper(slot);
+#endif
             if (!areaName.empty()) colName = areaName + "." + canonicalField;
         }
 
@@ -546,6 +616,7 @@ TupleBuildPlan compile_tuple_plan(const std::string& spec_in, const TupleBuildOp
                 col.ftype = fd.type;
                 col.flen  = static_cast<int>(fd.length);
                 col.fdec  = static_cast<int>(fd.decimals);
+                col.nullable = ar->fieldIsNullable(field1);   // AIF-169 item 4
             } catch (...) {}
         }
         plan.prototype.columns.push_back(std::move(col));
@@ -566,7 +637,10 @@ TupleBuildPlan compile_tuple_plan(const std::string& spec_in, const TupleBuildOp
     }
 
     for (int slot : touched_order) {
-        const xbase::DbArea* ar = resolve_area(static_cast<std::size_t>(slot));
+        const xbase::DbArea* ar = explicit_area;
+#ifndef SQLSEL_CORE_ONLY
+        if (!ar) ar = resolve_area(static_cast<std::size_t>(slot));
+#endif
         if (!area_is_open(ar)) continue;
         TupleBuildPlan::FragmentSeed seed;
         seed.slot = slot;
@@ -579,6 +653,14 @@ TupleBuildPlan compile_tuple_plan(const std::string& spec_in, const TupleBuildOp
     return plan;
 }
 
+#ifndef SQLSEL_CORE_ONLY
+TupleBuildPlan compile_tuple_plan(const std::string& spec, const TupleBuildOptions& opt) {
+    return compile_tuple_plan(spec, opt, nullptr);
+}
+#endif
+
+
+#ifndef SQLSEL_CORE_ONLY
 TupleBuildResult build_tuple_from_plan(const TupleBuildPlan& plan) {
     TupleBuildResult res;
     if (!plan.ok) {
@@ -622,10 +704,13 @@ TupleBuildResult build_tuple_from_plan(const TupleBuildPlan& plan) {
             }
         }
 
+        bool buffer_overrode = false;
+        bool buffer_null = false;   // AIF-169 P3b: the override is a staged NULL
         if (plan.opt.overlay_table_buffer && have_area && field1 > 0) {
             std::string ov;
-            if (get_buffer_override(item.slot, safe_recno(ar), field1, ov)) {
+            if (get_buffer_override(item.slot, safe_recno(ar), field1, ov, &buffer_null)) {
                 val = ov;
+                buffer_overrode = true;
             }
         }
 
@@ -638,6 +723,12 @@ TupleBuildResult build_tuple_from_plan(const TupleBuildPlan& plan) {
             }
         }
 
+        // AIF-169 P3a: the stored null bit, exactly as the spec path.
+        if (have_area && (buffer_overrode ? buffer_null : stored_null_at(*ar, field1)) &&
+            row.values.size() < row.cell_kinds.size()) {
+            row.cell_kinds[row.values.size()] = TupleCellKind::Null;
+            val.clear();
+        }
         row.values.push_back(std::move(val));
     }
 
@@ -657,6 +748,8 @@ TupleBuildResult build_tuple_from_plan(const TupleBuildPlan& plan) {
     res.row = std::move(row);
     return res;
 }
+#endif
+
 
 TupleBuildResult build_tuple_for_area(const TupleBuildPlan& plan, xbase::DbArea& area) {
     TupleBuildResult res;
@@ -686,6 +779,11 @@ TupleBuildResult build_tuple_for_area(const TupleBuildPlan& plan, xbase::DbArea&
             try { val = xfg::getFieldAsString(area, item.canonical); }
             catch (...) { val.clear(); }
         }
+        // AIF-169 P3a: the stored null bit (R21 worker path, no overlay).
+        if (stored_null_at(area, item.field1) && row.values.size() < row.cell_kinds.size()) {
+            row.cell_kinds[row.values.size()] = TupleCellKind::Null;
+            val.clear();
+        }
         row.values.push_back(std::move(val));
     }
 
@@ -711,6 +809,7 @@ TupleBuildResult build_tuple_for_area(const TupleBuildPlan& plan, xbase::DbArea&
 // NOT redone per row: the prototype columns copy, the cell_kinds copy, the
 // vector constructions, and the fragment note -- the plan guarantees they are
 // row-invariant.
+#ifndef SQLSEL_CORE_ONLY
 void refill_tuple_from_plan(const TupleBuildPlan& plan, TupleRow& row) {
     if (!plan.ok) return;
 
@@ -742,10 +841,13 @@ void refill_tuple_from_plan(const TupleBuildPlan& plan, TupleRow& row) {
             }
         }
 
+        bool buffer_overrode = false;
+        bool buffer_null = false;   // AIF-169 P3b: the override is a staged NULL
         if (plan.opt.overlay_table_buffer && have_area && field1 > 0) {
             std::string ov;
-            if (get_buffer_override(item.slot, safe_recno(ar), field1, ov)) {
+            if (get_buffer_override(item.slot, safe_recno(ar), field1, ov, &buffer_null)) {
                 val = ov;
+                buffer_overrode = true;
             }
         }
 
@@ -756,6 +858,16 @@ void refill_tuple_from_plan(const TupleBuildPlan& plan, TupleRow& row) {
             } catch (...) {
                 // Leave raw value unchanged on lookup failure.
             }
+        }
+
+        // AIF-169 P3a. A refilled row REUSES the previous row's cell_kinds,
+        // so the kind is set on EVERY row, not only when it turns Null --
+        // otherwise one null would stick to every row after it.
+        if (i < row.cell_kinds.size()) {
+            const bool stored_null =
+                have_area && (buffer_overrode ? buffer_null : stored_null_at(*ar, field1));
+            row.cell_kinds[i] = stored_null ? TupleCellKind::Null : TupleCellKind::Present;
+            if (stored_null) val.clear();
         }
     }
 
@@ -769,6 +881,8 @@ void refill_tuple_from_plan(const TupleBuildPlan& plan, TupleRow& row) {
         try { f.deleted = ar->isDeleted(); } catch (...) { f.deleted = false; }
     }
 }
+#endif
+
 
 void refill_tuple_for_area(const TupleBuildPlan& plan, xbase::DbArea& area, TupleRow& row) {
     if (!plan.ok) return;
@@ -786,6 +900,12 @@ void refill_tuple_for_area(const TupleBuildPlan& plan, xbase::DbArea& area, Tupl
         } else if (!item.canonical.empty()) {
             try { val = xfg::getFieldAsString(area, item.canonical); }
             catch (...) { val.clear(); }
+        }
+        // AIF-169 P3a: set on every row -- the refilled row reuses its kinds.
+        if (i < row.cell_kinds.size()) {
+            const bool stored_null = stored_null_at(area, item.field1);
+            row.cell_kinds[i] = stored_null ? TupleCellKind::Null : TupleCellKind::Present;
+            if (stored_null) val.clear();
         }
     }
 

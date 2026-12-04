@@ -20,6 +20,7 @@
 #pragma once
 
 #include <string>
+#include "sqlsel/query_result.hpp"
 
 namespace sqlsel {
 

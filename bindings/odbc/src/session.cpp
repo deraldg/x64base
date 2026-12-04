@@ -1,0 +1,207 @@
+// @dottalk.file v1
+// subsystem: bindings
+// layer: adapter
+// owns: connection-owned native cursors and typed fixture rows
+// project: project.x64base.odbc
+// lane: AIF-177
+// owner: member.derald
+// status: experimental
+// @dottalk.contract X64BASE_ODBC_SPIKE_CONTRACT_V1
+#include "session.hpp"
+#include "xbase.hpp"
+#include <atomic>
+#include <charconv>
+#include <bit>
+#include <cmath>
+#include <fstream>
+#include <limits>
+#include <unordered_map>
+
+namespace x64odbc {
+namespace fs = std::filesystem;
+namespace {
+// Identity only; no engine, cursor, transaction or policy state is global.
+std::atomic<Cursor> next_cursor{1};
+Cursor allocate_cursor() {
+    Cursor value = next_cursor.load();
+    for (;;) {
+        if (value == std::numeric_limits<Cursor>::max())
+            throw Error(Code::unsupported, "Cursor identity space exhausted");
+        if (next_cursor.compare_exchange_weak(value, value + 1)) return value;
+    }
+}
+std::string trim_spaces(std::string s) {
+    const auto start = s.find_first_not_of(' ');
+    if (start == std::string::npos) return {};
+    return s.substr(start, s.find_last_not_of(' ') - start + 1);
+}
+}
+struct Session::Impl {
+    struct Scan { xbase::DbArea area; std::uint64_t next{1}; };
+    sqlsel::SelectContext query_context;
+    std::unordered_map<std::string, Cursor> query_tables;
+    fs::path root;
+    bool connected{true};
+    std::unordered_map<Cursor, std::unique_ptr<Scan>> scans;
+    void require_connected() const {
+        if (!connected) throw Error(Code::closed, "Session is disconnected");
+    }
+};
+Session::Session(const fs::path& root) : impl_(std::make_unique<Impl>()) {
+    std::error_code ec;
+    impl_->root = fs::canonical(root, ec);
+    if (ec || !fs::is_directory(impl_->root, ec))
+        throw Error(Code::invalid_path, "Data root must be an existing directory");
+}
+Session::~Session() = default;
+Cursor Session::open_table(const std::string& name) {
+    return open_table_impl(name,false);
+}
+namespace {
+bool simple_name(const std::string& name) {
+    return !name.empty() && name.size() <= 128 && name.find_first_not_of(
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_") == std::string::npos;
+}
+}
+fs::path Session::table_path(const std::string& name) const {
+    impl_->require_connected();
+    if (!simple_name(name)) throw Error(Code::invalid_path, "Expected a simple ASCII table name");
+    std::error_code ec;
+    const auto path = fs::canonical(impl_->root / (name + ".dbf"), ec);
+    if (ec || path.parent_path() != impl_->root || !fs::is_regular_file(path, ec))
+        throw Error(Code::invalid_path, "Table must resolve inside the data root");
+    return path;
+}
+std::vector<std::string> Session::list_tables() {
+    impl_->require_connected();
+    std::vector<std::string> names;
+    std::error_code ec;
+    for (fs::directory_iterator it(impl_->root, ec), end; !ec && it != end; it.increment(ec)) {
+        std::error_code type_ec;
+        if (!it->is_regular_file(type_ec)) continue;
+        auto ext = it->path().extension().string();
+        for (auto& c : ext) if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+        const auto stem = it->path().stem().string();
+        if (ext == ".dbf" && simple_name(stem)) names.push_back(stem);
+    }
+    if (ec) throw Error(Code::io, "Data root listing failed");
+    return names;
+}
+std::vector<FieldInfo> Session::describe_table(const std::string& name) {
+    const auto path = table_path(name);
+    xbase::DbArea area;
+    try { area.open(path.string(), xbase::DbArea::OpenMode::ReadOnly); }
+    catch (const std::exception&) { throw Error(Code::io, "Native table open failed"); }
+    std::vector<FieldInfo> out;
+    const int primary = area.primaryFieldIndex();
+    int index = 0;
+    for (const auto& f : area.fields()) {
+        ++index;
+        out.push_back({f.name, f.type, f.length, f.decimals, area.fieldIsNullable(index), index == primary});
+    }
+    return out;
+}
+Cursor Session::open_table_impl(const std::string& name, bool sql_types) {
+    const auto path = table_path(name);
+    auto scan = std::make_unique<Impl::Scan>();
+    try { scan->area.open(path.string(), xbase::DbArea::OpenMode::ReadOnly); }
+    catch (const std::exception&) { throw Error(Code::io, "Native table open failed"); }
+    // This spike intentionally rejects types whose binding contract is not yet
+    // implemented. In particular, no memo sidecar resolution is exercised.
+    for (const auto& f : scan->area.fields()) {
+        if (sql_types ? std::string("CNFDLIYB").find(f.type)==std::string::npos :
+            f.type!='C' && !(f.type=='N' && f.decimals==0))
+            throw Error(Code::unsupported, "Field needs a lossless session-owned ODBC decoder");
+    }
+    const auto id = allocate_cursor();
+    impl_->scans.emplace(id, std::move(scan));
+    return id;
+}
+sqlsel::SelectResult Session::execute_select(const std::string& sql) {
+    impl_->require_connected();
+    impl_->query_context.decode_field=[](xbase::DbArea& area,int field,const std::string& native) {
+        if(area.fields().at(field-1).type!='B') return native;
+        if(native.empty()) return native;
+        std::uint64_t offset=1;
+        for(int i=1;i<field;++i) offset+=area.fields()[i-1].length;
+        const auto rec=area.recno64(), width=area.recLength64(), start=area.dataStart64();
+        if(!rec || offset>width || width-offset<8 || rec-1>(UINT64_MAX-start-offset)/width)
+            throw Error(Code::conversion,"Invalid double record geometry");
+        std::ifstream in(area.filename(),std::ios::binary);
+        in.seekg(static_cast<std::streamoff>(start+(rec-1)*width+offset));
+        unsigned char bytes[8]{};
+        if(!in.read(reinterpret_cast<char*>(bytes),8)) throw Error(Code::io,"Double field read failed");
+        std::uint64_t bits=0; for(int i=0;i<8;++i) bits|=std::uint64_t(bytes[i])<<(8*i);
+        const double number=std::bit_cast<double>(bits);
+        if(!std::isfinite(number)) throw Error(Code::conversion,"Non-finite double field");
+        char text[64]; const auto converted=std::to_chars(text,text+sizeof(text),number,std::chars_format::general,std::numeric_limits<double>::max_digits10);
+        if(converted.ec!=std::errc{}) throw Error(Code::conversion,"Double conversion failed");
+        return std::string(text,converted.ptr);
+    };
+    Code resolution_error=Code::closed;
+    impl_->query_context.resolve_table = [this,&resolution_error](const std::string& name)->xbase::DbArea* {
+        std::string key = name;
+        for (auto& c : key) if (c >= 'a' && c <= 'z') c -= 'a'-'A';
+        auto it = impl_->query_tables.find(key);
+        if (it == impl_->query_tables.end()) {
+            try { it = impl_->query_tables.emplace(key, open_table_impl(name,true)).first; }
+            catch (const Error& e) {
+                if (e.code == Code::invalid_path) return nullptr;
+                resolution_error=e.code;
+                throw;
+            }
+        }
+        return &impl_->scans.at(it->second)->area;
+    };
+    auto result=sqlsel::execute_select(impl_->query_context, sql);
+    if(resolution_error!=Code::closed) for(auto& d:result.diagnostics) if(d.is_error())
+        d.code=resolution_error==Code::unsupported ? sqlsel::DiagnosticCode::Unsupported : sqlsel::DiagnosticCode::AccessDenied;
+    // Do not retain a callback borrowing this invocation's error slot.
+    impl_->query_context.resolve_table={};
+    return result;
+}
+bool Session::fetch(Cursor cursor, Row& row) {
+    impl_->require_connected();
+    const auto it = impl_->scans.find(cursor);
+    if (it == impl_->scans.end()) throw Error(Code::invalid_handle, "Cursor does not belong to session");
+    auto& scan = *it->second;
+    row = {};
+    while (scan.next <= scan.area.recCount64()) {
+        const auto record = scan.next;
+        if (!scan.area.gotoRec64(record) || !scan.area.readCurrent())
+            throw Error(Code::io, "Native record read failed");
+        if (scan.area.isDeleted()) { ++scan.next; continue; }
+        Row candidate{record, {}};
+        int column = 0;
+        for (const auto& f : scan.area.fields()) {
+            ++column;
+            if (scan.area.fieldIsNull(column)) { candidate.cells.emplace_back(std::monostate{}); continue; }
+            auto value = scan.area.get(column);
+            if (f.type == 'C') {
+                // Preserve native text, including padding. No encoding claim.
+                candidate.cells.emplace_back(std::move(value));
+            } else {
+                value = trim_spaces(std::move(value));
+                std::int64_t number{};
+                const auto result = std::from_chars(value.data(), value.data() + value.size(), number);
+                if (value.empty() || result.ec != std::errc{} || result.ptr != value.data() + value.size())
+                    throw Error(Code::conversion, "Integral numeric value is blank, invalid or out of range");
+                candidate.cells.emplace_back(number);
+            }
+        }
+        row = std::move(candidate);
+        ++scan.next;
+        return true;
+    }
+    return false;
+}
+void Session::close_cursor(Cursor cursor) {
+    impl_->require_connected();
+    if (impl_->scans.erase(cursor) == 0) throw Error(Code::invalid_handle, "Unknown cursor");
+}
+void Session::disconnect() noexcept {
+    impl_->query_tables.clear();
+    impl_->scans.clear();
+    impl_->connected = false;
+}
+}

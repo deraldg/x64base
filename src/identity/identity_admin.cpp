@@ -14,6 +14,7 @@
 #include "identity/identity_admin.hpp"
 #include "xbase_locks.hpp"   // AIF-144 stage 1: push the acting member to the lock layer
 #include "identity/identity_bootstrap.hpp"
+#include "identity/identity_dbf_store.hpp"   // AIF-179: default_identity_dir for USER SAVE
 #include "security/token_crypto.hpp"     // M3: Argon2id + CSPRNG (libsodium)
 
 #include <algorithm>
@@ -472,7 +473,11 @@ bool current_member(std::uint64_t& id_out, int& kind_out) {
     return true;
 }
 
-AdminResult login(const std::string& member_key, const std::string& secret) {
+bool bootstrap_login_permitted(bool store_degraded, LoginChannel channel) {
+    return channel == LoginChannel::Console && !store_degraded;
+}
+
+AdminResult login(const std::string& member_key, const std::string& secret, LoginChannel channel) {
     const InMemoryIdentityStore& s = identity_store();
     const TeamMember* m = find_member_by_key(s, member_key);
     if (!m) return AdminResult::fail("unknown member '" + member_key + "'");
@@ -486,6 +491,10 @@ AdminResult login(const std::string& member_key, const std::string& secret) {
         if (!is_owner_member(member_key))
             return AdminResult::fail("'" + member_key + "' has no credential set — the owner must set one "
                                      "(USER PASSWD for humans, USER TOKEN for agents)");
+        // AIF-179 (OI-049): first-run trust is local and needs a store that booted readable.
+        if (!bootstrap_login_permitted(identity_store_origin() == StoreOrigin::DegradedSeed, channel))
+            return AdminResult::fail("'" + member_key + "' has no credential set and bootstrap login is refused "
+                                     "here (socket, or degraded startup); set a credential from a healthy console");
         g_principal = member_key; assign_acting(member_key); g_authenticated = true;
         return AdminResult::good("logged in as " + member_key + " (bootstrap: no password set — run USER PASSWD to secure)");
     }
@@ -528,6 +537,17 @@ AdminResult act_as(const std::string& member_key) {
         return AdminResult::fail("unknown member '" + member_key + "'");
     assign_acting(member_key);
     return AdminResult::good("acting as " + member_key + " (owner sudo; principal " + g_principal + ")");
+}
+
+AdminResult require_owner_principal() { return require_owner(); }
+
+AdminResult save_catalog() {
+    if (auto r = require_owner(); !r.ok) return r;
+    if (!identity_store_writable())
+        return AdminResult::fail("store is read-only (degraded startup); refusing to overwrite the catalog on disk");
+    std::string err;
+    if (!persist_identity_store(err)) return AdminResult::fail(err);
+    return AdminResult::good("wrote identity catalog to " + default_identity_dir());
 }
 
 bool is_owner_member(const std::string& member_key) {

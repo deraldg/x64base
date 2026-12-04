@@ -11,11 +11,29 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string>
+#include <utility>
 #include <string_view>
 #include <vector>
 
 namespace dottalk { namespace expr {
+
+// SQL NULL IN FLIGHT (AIF-169 item 4, 2026-11-28). An expression whose value is
+// SQL NULL throws this rather than returning a string, because every string --
+// "" included -- is a VALUE here: owner ruling 2026-11-28, "blank is a value,
+// not NULL". What IS null today: an outer-join produced-absent cell (its
+// exception derives from this), a NULL literal, a CASE with no matching WHEN and
+// no ELSE, COALESCE over all-NULL arguments, and an aggregate over no
+// contributing rows. Anything computed from a NULL is NULL, because the throw
+// propagates; COALESCE and IS NULL are the two places that catch it. A predicate
+// that throws it is UNKNOWN (SQLSEL's four-state seam). When x64 gains a stored
+// null bit (DESIGN_X64_NATIVE_NULL_V1, R5) it becomes one more source of this
+// throw, with no change in meaning. That happened in AIF-169 P3a: a SQLSEL
+// TupleRow cell whose stored null bit is set (VFP or x64) throws this too.
+struct SqlNull : std::runtime_error {
+    explicit SqlNull(const std::string& what) : std::runtime_error(what) {}
+};
 
 struct RecordView {
     std::function<std::string(std::string_view)> get_field_str;
@@ -37,6 +55,8 @@ struct RecordView {
     // and ISNULL() then refuses rather than answering "not null", because a
     // confident false here is a wrong answer that looks like a right one.
     std::function<std::optional<bool>(std::string_view)> get_field_is_null;
+    // (AIF-169 P3a removed `field_null_unreadable`, IS NULL's refusal hook for
+    // TupleRows that could not read a stored null bit. They read it now.)
 };
 
 struct Expr {
@@ -126,9 +146,62 @@ struct Arith : Expr {
     bool   eval(const RecordView& rv) const override;
     double evalNumber(const RecordView& rv) const;
 
-    std::string evalString(const RecordView& rv) const override {
-        return std::to_string(evalNumber(rv));
-    }
+    // xBase: `+` and `-` over two CHARACTER operands are string operators,
+    // not arithmetic. `+` concatenates as stored; `-` concatenates and moves
+    // the left operand's trailing blanks to the end of the result. Until
+    // 2026-11-28 evalString always returned the numeric sum, so
+    // ALLTRIM(a) + ' ' + ALLTRIM(b) rendered 0.000000 in SQLSEL projection
+    // and a bare 0 in the CALC fallback (AIF-169 F1; NULLASSERT NL_P2 note).
+    // Character-ness is decided from operand TYPES (string literal, C/M/V
+    // field, character-returning builtin, or a nested character Arith),
+    // never from the values, so a C field holding "12" still concatenates.
+    // Character + LOGICAL joins, the logical rendered .T. or .F. (the scalar
+    // '?' path already did this). Any other mix of one character operand
+    // with a non-character one under + or - refuses with an
+    // "operator/operand type mismatch" error; until 2026-11-29 it was read
+    // as a number and a '?' marker printed a bare 0 (AIF-169 marker line).
+    bool is_character(const RecordView& rv) const;
+    std::string evalString(const RecordView& rv) const override;
+
+    // xBase date arithmetic (AIF-169 Q-D1, owner 2026-11-28), decided from
+    // operand TYPES like the character rule above. A date operand is a D field
+    // or the result of CTOD, DATE, TODAY, DATEADD or GOMONTH (or a nested date
+    // Arith). date - date is whole days; date +/- number and number + date are
+    // a date. ISO text is NOT a date: wrap it in CTOD(). A blank or unreadable
+    // date refuses (owner ruling on the card: refuse with a clear error), as do
+    // date + date, number - date, a fractional day count and * or / on a date.
+    // Until this change D - D subtracted the stored YYYYMMDD numbers.
+    enum class DateArith { None, Days, Date };
+    DateArith date_kind(const RecordView& rv) const;
+};
+
+// ---------- SQL NULL surface (AIF-169 item 4) ----------
+// NULL / .NULL. as an expression. Its value is SQL NULL: evaluating it throws.
+struct LitNull : Expr {
+    bool eval(const RecordView&) const override { throw SqlNull("NULL"); }
+    std::string evalString(const RecordView&) const override { throw SqlNull("NULL"); }
+};
+
+// <operand> IS [NOT] NULL. Always TRUE or FALSE, never UNKNOWN (SQL). A blank
+// is a value, so IS NULL is FALSE for it.
+struct IsNullTest : Expr {
+    std::unique_ptr<Expr> operand;
+    bool negated;
+    IsNullTest(std::unique_ptr<Expr> o, bool n) : operand(std::move(o)), negated(n) {}
+    bool eval(const RecordView& rv) const override;
+};
+
+// CASE [subject] WHEN a THEN x ... [ELSE y] END. Searched form when subject is
+// null. A WHEN that is UNKNOWN (NULL) is not taken; a simple-CASE NULL subject
+// matches nothing. No matching WHEN and no ELSE gives NULL.
+struct CaseExpr : Expr {
+    std::unique_ptr<Expr> subject;
+    std::vector<std::pair<std::unique_ptr<Expr>, std::unique_ptr<Expr>>> arms;
+    std::unique_ptr<Expr> otherwise;
+    // The branch this row takes, or nullptr for a NULL result.
+    const Expr* select(const RecordView& rv) const;
+    bool eval(const RecordView& rv) const override;
+    std::string evalString(const RecordView& rv) const override;
 };
 
 }} // namespace dottalk::expr

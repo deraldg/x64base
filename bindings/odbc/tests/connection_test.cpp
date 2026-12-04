@@ -1,0 +1,352 @@
+// @dottalk.file v1
+// subsystem: bindings
+// layer: test
+// owns: Windows Driver Manager connection lifecycle proof
+// project: project.x64base.odbc
+// lane: AIF-177
+// owner: member.derald
+// status: experimental
+// @dottalk.contract X64BASE_ODBC_SPIKE_CONTRACT_V1
+#include <windows.h>
+#include "fixture.hpp"
+#include "xbase_locks.hpp"
+#include <sql.h>
+#include <sqlext.h>
+#include <chrono>
+#include <filesystem>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+
+namespace fs = std::filesystem;
+void require(bool condition, const char* message) { if (!condition) throw std::runtime_error(message); }
+// Driver Manager requires a registered driver name on Windows. Redirect its
+// HKLM/HKCU view in this process only to a fresh volatile scratch key; never
+// install a machine/user ODBC driver or change existing ODBC configuration.
+class RegistrySandbox {
+    HKEY root_{};
+    std::wstring path_;
+    bool machine_{false}, user_{false};
+public:
+    RegistrySandbox(const std::wstring& driver, const std::wstring& suffix) {
+        path_ = L"Software\\x64base\\ODBCConnectionTests\\" + suffix;
+        DWORD disposition{};
+        require(RegCreateKeyExW(HKEY_CURRENT_USER, path_.c_str(), 0, nullptr, REG_OPTION_VOLATILE,
+            KEY_ALL_ACCESS, nullptr, &root_, &disposition) == ERROR_SUCCESS, "Scratch registry creation failed");
+        if (disposition != REG_CREATED_NEW_KEY) { RegCloseKey(root_); root_=nullptr; throw std::runtime_error("Registry scratch collision"); }
+        try {
+            HKEY entry{};
+            require(RegCreateKeyExW(root_, L"SOFTWARE\\ODBC\\ODBCINST.INI\\x64base-connection-test", 0,
+                nullptr, REG_OPTION_VOLATILE, KEY_ALL_ACCESS, nullptr, &entry, nullptr) == ERROR_SUCCESS,
+                "Sandbox driver key failed");
+            const auto result = RegSetValueExW(entry, L"Driver", 0, REG_SZ,
+                reinterpret_cast<const BYTE*>(driver.c_str()), static_cast<DWORD>((driver.size()+1)*sizeof(wchar_t)));
+            RegCloseKey(entry);
+            require(result == ERROR_SUCCESS, "Sandbox driver path failed");
+            require(RegOverridePredefKey(HKEY_LOCAL_MACHINE, root_) == ERROR_SUCCESS, "HKLM test view failed"); machine_ = true;
+            require(RegOverridePredefKey(HKEY_CURRENT_USER, root_) == ERROR_SUCCESS, "HKCU test view failed"); user_ = true;
+        } catch (...) { cleanup(); throw; }
+    }
+    void cleanup() noexcept {
+        if (user_) { RegOverridePredefKey(HKEY_CURRENT_USER,nullptr); user_=false; }
+        if (machine_) { RegOverridePredefKey(HKEY_LOCAL_MACHINE,nullptr); machine_=false; }
+        if (root_) { RegCloseKey(root_); root_=nullptr; RegDeleteTreeW(HKEY_CURRENT_USER,path_.c_str()); }
+    }
+    ~RegistrySandbox() { cleanup(); }
+    void verify_cleanup() {
+        cleanup();
+        HKEY check{};
+        const auto result = RegOpenKeyExW(HKEY_CURRENT_USER,path_.c_str(),0,KEY_READ,&check);
+        if (check) RegCloseKey(check);
+        require(result == ERROR_FILE_NOT_FOUND, "Scratch registry was not removed");
+    }
+};
+std::wstring diag(SQLSMALLINT type, SQLHANDLE handle) {
+    SQLWCHAR state[6]{}, message[512]{}; SQLINTEGER native{}; SQLSMALLINT n{};
+    const auto dr = SQLGetDiagRecW(type, handle, 1, state, &native, message, 512, &n); if (!SQL_SUCCEEDED(dr)) { std::wcerr << L"diag rc=" << dr << L" state=" << state << L" text=" << message << L"\n"; return L"no diagnostic"; }
+    return std::wstring(state) + L": " + message;
+}
+void ok(SQLRETURN rc, SQLSMALLINT type, SQLHANDLE handle, const char* message) {
+    if (!SQL_SUCCEEDED(rc)) { std::wcerr << diag(type, handle) << L'\n'; throw std::runtime_error(message); }
+}
+std::wstring braces(const std::wstring& s) {
+    std::wstring out = L"{"; for (auto c : s) { out += c; if (c == L'}') out += c; } return out + L"}";
+}
+SQLRETURN connect(SQLHDBC dbc, const std::wstring& driver, const fs::path& root,
+                  SQLWCHAR* output = nullptr, SQLSMALLINT capacity = 0, SQLSMALLINT* n = nullptr) {
+    auto input = L"DRIVER=" + braces(driver) + L";DATABASE=" + braces(root.wstring()) + L";";
+    return SQLDriverConnectW(dbc, nullptr, input.data(), SQL_NTS, output, capacity, n, SQL_DRIVER_NOPROMPT);
+}
+int wmain(int argc, wchar_t** argv) {
+    if (argc != 2) return 2;
+    static_assert(sizeof(void*) == 8);
+    const auto root = fs::temp_directory_path() / (L"x64odbc-dm-" +
+        std::to_wstring(std::chrono::steady_clock::now().time_since_epoch().count()));
+    if (!fs::create_directory(root)) return 2;
+    fs::create_directory(root / L"a"); fs::create_directory(root / L"b");
+    if (GetEnvironmentVariableW(L"X64BASE_ODBC_TRACE",nullptr,0)==0)
+        SetEnvironmentVariableW(L"X64BASE_ODBC_TRACE", (root / L"driver-trace.log").c_str());
+    SQLHENV env{}; SQLHDBC a{}, b{}; SQLHSTMT stmt{};
+    try {
+        sql_fixture(root/L"a",100); sql_fixture(root/L"b",4294967296LL);
+        const auto before_a=sql_bytes(root/L"a/rows.dbf"), before_b=sql_bytes(root/L"b/rows.dbf");
+        RegistrySandbox registry(argv[1], root.filename().wstring());
+        const std::wstring driver = L"x64base-connection-test";
+        ok(SQLAllocHandle(SQL_HANDLE_ENV, SQL_NULL_HANDLE, &env), SQL_HANDLE_ENV, env, "ENV allocation failed");
+        ok(SQLSetEnvAttr(env, SQL_ATTR_ODBC_VERSION, reinterpret_cast<SQLPOINTER>(SQL_OV_ODBC3), 0), SQL_HANDLE_ENV, env, "ENV version failed");
+        ok(SQLAllocHandle(SQL_HANDLE_DBC, env, &a), SQL_HANDLE_ENV, env, "DBC A failed");
+        ok(SQLAllocHandle(SQL_HANDLE_DBC, env, &b), SQL_HANDLE_ENV, env, "DBC B failed");
+        for (auto dbc : {a,b})
+            ok(SQLSetConnectAttrW(dbc, SQL_ATTR_ACCESS_MODE, reinterpret_cast<SQLPOINTER>(SQL_MODE_READ_ONLY), 0), SQL_HANDLE_DBC, dbc, "read-only attr failed");
+        SQLWCHAR output[1024]{}; SQLSMALLINT length{};
+        ok(connect(a, driver, root / L"a", output, 1024, &length), SQL_HANDLE_DBC, a, "Driver Manager connect A failed");
+        require(length > 0 && std::wstring(output).find(L"DATABASE=") != std::wstring::npos, "No completed connection string");
+        const std::wstring completed = output;
+        require(completed.find(L"DRIVER=") != std::wstring::npos, "Completed string cannot select driver");
+        ok(connect(b, driver, root / L"b"), SQL_HANDLE_DBC, b, "Driver Manager connect B failed");
+        SQLUINTEGER access{};
+        ok(SQLGetConnectAttrW(a, SQL_ATTR_ACCESS_MODE, &access, sizeof(access), nullptr), SQL_HANDLE_DBC, a, "Access query failed");
+        require(access == SQL_MODE_READ_ONLY, "Connection advertised writable access");
+        require(SQLSetConnectAttrW(a, SQL_ATTR_ACCESS_MODE, reinterpret_cast<SQLPOINTER>(SQL_MODE_READ_WRITE), 0) == SQL_SUCCESS_WITH_INFO, "Missing read-only substitution warning");
+        require(diag(SQL_HANDLE_DBC,a).substr(0,5) == L"01S02", "Wrong access-mode substitution diagnostic");
+        ok(SQLGetConnectAttrW(a,SQL_ATTR_ACCESS_MODE,&access,sizeof(access),nullptr),SQL_HANDLE_DBC,a,"Effective access read failed");
+        require(access==SQL_MODE_READ_ONLY,"Read/write substitution enabled writes");
+        require(SQLSetConnectAttrW(a,SQL_ATTR_LOGIN_TIMEOUT,reinterpret_cast<SQLPOINTER>(7),0)==SQL_SUCCESS_WITH_INFO,
+            "Missing login-timeout substitution warning");
+        ok(SQLGetConnectAttrW(a,SQL_ATTR_LOGIN_TIMEOUT,&access,sizeof(access),nullptr),SQL_HANDLE_DBC,a,"Timeout query failed");
+        require(access==0,"Timeout readback contradicted substitution");
+        require(SQLSetConnectAttrW(a,SQL_ATTR_AUTOCOMMIT,reinterpret_cast<SQLPOINTER>(SQL_AUTOCOMMIT_OFF),0)==SQL_ERROR,
+            "Transactions unexpectedly enabled");
+        SQLWCHAR origin[32]{};
+        ok(SQLGetDiagFieldW(SQL_HANDLE_DBC,a,1,SQL_DIAG_CLASS_ORIGIN,origin,sizeof(origin),nullptr),SQL_HANDLE_DBC,a,"Class origin failed");
+        require(std::wstring(origin)==L"ISO 9075","HY class origin is not ISO");
+        SQLHDESC explicit_desc{};
+        require(SQLAllocHandle(SQL_HANDLE_DESC,a,&explicit_desc)==SQL_ERROR,"Explicit descriptor unexpectedly allocated");
+        require(diag(SQL_HANDLE_DBC,a).substr(0,5)==L"HY092","Explicit descriptor lacks diagnostic");
+        SQLUSMALLINT available = 99;
+        ok(SQLGetFunctions(a, SQL_API_SQLEXECDIRECT, &available), SQL_HANDLE_DBC, a, "Capability query failed");
+        require(available == SQL_TRUE, "Read query capability missing");
+        SQLWCHAR readonly[2]{};
+        ok(SQLGetInfoW(a, SQL_DATA_SOURCE_READ_ONLY, readonly, sizeof(readonly), &length), SQL_HANDLE_DBC,a,"Read-only info failed");
+        require(std::wstring(readonly) == L"Y", "Read-only info incorrect");
+        ok(SQLAllocHandle(SQL_HANDLE_STMT, a, &stmt), SQL_HANDLE_DBC, a, "Statement allocation failed");
+        ok(SQLFreeHandle(SQL_HANDLE_STMT, stmt), SQL_HANDLE_STMT, stmt, "Statement free failed"); stmt = nullptr;
+        ok(SQLAllocHandle(SQL_HANDLE_STMT, a, &stmt), SQL_HANDLE_DBC, a, "Second statement allocation failed");
+        SQLHDESC descriptors[4]{};
+        const SQLINTEGER attributes[] = {SQL_ATTR_APP_ROW_DESC,SQL_ATTR_APP_PARAM_DESC,
+            SQL_ATTR_IMP_ROW_DESC,SQL_ATTR_IMP_PARAM_DESC};
+        for (int i=0;i<4;++i) {
+            ok(SQLGetStmtAttrW(stmt,attributes[i],&descriptors[i],sizeof(SQLHDESC),nullptr),
+                SQL_HANDLE_STMT,stmt,"Implicit descriptor lookup failed");
+            require(descriptors[i] != SQL_NULL_HDESC,"Null implicit descriptor");
+            for (int j=0;j<i;++j) require(descriptors[i]!=descriptors[j],"Shared implicit descriptors");
+            SQLSMALLINT alloc{};
+            ok(SQLGetDescFieldW(descriptors[i],0,SQL_DESC_ALLOC_TYPE,&alloc,0,nullptr),
+                SQL_HANDLE_DESC,descriptors[i],"Descriptor ownership lookup failed");
+            require(alloc==SQL_DESC_ALLOC_AUTO,"Descriptor ownership is not automatic");
+        }
+        auto execute=[&](SQLHSTMT st,const wchar_t* query) {ok(SQLExecDirectW(st,const_cast<SQLWCHAR*>(query),SQL_NTS),SQL_HANDLE_STMT,st,"Execute SELECT failed");};
+        auto labels=[&](const wchar_t* query, std::initializer_list<const wchar_t*> expected,
+                        bool empty=false) {
+            std::wcout << L"Label case: " << query << L'\n';
+            execute(stmt,query);
+            SQLSMALLINT count{};
+            ok(SQLNumResultCols(stmt,&count),SQL_HANDLE_STMT,stmt,"Label column count");
+            require(count==expected.size(),"Label column count mismatch");
+            SQLUSMALLINT column=0;
+            for(const auto* wanted:expected) {
+                ++column;
+                SQLWCHAR name[128]{}; SQLSMALLINT length{};
+                ok(SQLDescribeColW(stmt,column,name,128,&length,nullptr,nullptr,nullptr,nullptr),
+                    SQL_HANDLE_STMT,stmt,"Describe result label");
+                require(std::wstring(name)==wanted && length==std::wcslen(wanted),"Describe label mismatch");
+                for(SQLUSMALLINT attribute:{SQLUSMALLINT(SQL_DESC_NAME),SQLUSMALLINT(SQL_COLUMN_NAME),SQLUSMALLINT(SQL_DESC_LABEL)}) {
+                    ok(SQLColAttributeW(stmt,column,attribute,name,sizeof(name),&length,nullptr),
+                        SQL_HANDLE_STMT,stmt,"Column label attribute");
+                    require(std::wstring(name)==wanted && length==std::wcslen(wanted)*sizeof(SQLWCHAR),
+                        "Column label attribute mismatch");
+                }
+            }
+            require(SQLFetch(stmt)==(empty ? SQL_NO_DATA : SQL_SUCCESS),"Label query fetch");
+            ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close label query");
+        };
+        labels(L"SELECT r.ID FROM rows r WHERE r.ID=100 ORDER BY r.ID",{L"ID"});
+        labels(L"SELECT a.ID, b.ID FROM rows a JOIN rows b ON a.ID=b.ID WHERE a.ID=100",{L"ID",L"ID"});
+        labels(L"SELECT a.ID AS LEFT_ID, b.ID AS RIGHT_ID FROM rows a JOIN rows b ON a.ID=b.ID",{L"LEFT_ID",L"RIGHT_ID"});
+        labels(L"SELECT ID AS ITEM_ID FROM rows WHERE ID=0",{L"ITEM_ID"},true);
+        labels(L"SELECT a.ID FROM rows a JOIN rows b ON a.ID=b.ID WHERE a.ID=0",{L"ID"},true);
+        labels(L"SELECT a.ID + 0.5, b.ID + 1 AS NEXT_ID FROM rows a JOIN rows b ON a.ID=b.ID",{L"a.ID + 0.5",L"NEXT_ID"});
+        execute(stmt,L"SELECT ID, LABEL FROM rows ORDER BY ID");
+        SQLSMALLINT cols=0;ok(SQLNumResultCols(stmt,&cols),SQL_HANDLE_STMT,stmt,"Column count");require(cols==2,"Wrong column count");
+        SQLWCHAR cname[40]{};SQLSMALLINT ctype{},cn{},scale{},nullable{};SQLULEN width{};
+        ok(SQLDescribeColW(stmt,2,cname,40,&cn,&ctype,&width,&scale,&nullable),SQL_HANDLE_STMT,stmt,"Describe column");
+        require(ctype==SQL_CHAR && width==12 && nullable==SQL_NULLABLE,"C metadata contract");
+        SQLBIGINT id_value{};SQLLEN id_len{},label_len{};char label[4]{};
+        ok(SQLBindCol(stmt,1,SQL_C_SBIGINT,&id_value,sizeof(id_value),&id_len),SQL_HANDLE_STMT,stmt,"Bind numeric");
+        ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Fetch first");require(id_value==100,"First root value");
+        require(SQLGetData(stmt,2,SQL_C_CHAR,label,sizeof(label),&label_len)==SQL_SUCCESS_WITH_INFO,"Missing truncation");
+        require(label_len==6 && std::string(label)=="abc" && diag(SQL_HANDLE_STMT,stmt).substr(0,5)==L"01004","First chunk");
+        ok(SQLGetData(stmt,2,SQL_C_CHAR,label,sizeof(label),&label_len),SQL_HANDLE_STMT,stmt,"Second chunk");require(label_len==3 && std::string(label)=="def","Chunk continuation");
+        require(SQLGetData(stmt,2,SQL_C_CHAR,label,sizeof(label),&label_len)==SQL_NO_DATA,"Chunk exhaustion");
+        SQLHSTMT other{};ok(SQLAllocHandle(SQL_HANDLE_STMT,b,&other),SQL_HANDLE_DBC,b,"Second statement");
+        execute(other,L"SELECT ID FROM rows ORDER BY ID");ok(SQLFetch(other),SQL_HANDLE_STMT,other,"Other fetch");
+        SQLBIGINT large{};ok(SQLGetData(other,1,SQL_C_SBIGINT,&large,sizeof(large),nullptr),SQL_HANDLE_STMT,other,"64-bit fetch");require(large==4294967296LL,"Cross-connection contamination");
+        ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Fetch NULL row");
+        ok(SQLGetData(stmt,2,SQL_C_CHAR,label,sizeof(label),&label_len),SQL_HANDLE_STMT,stmt,"NULL read");require(label_len==SQL_NULL_DATA,"Stored NULL lost");
+        ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Fetch blank row");
+        ok(SQLGetData(stmt,2,SQL_C_CHAR,label,sizeof(label),&label_len),SQL_HANDLE_STMT,stmt,"Blank read");require(label_len==0 && label[0]==0,"Blank became NULL");
+        require(SQLFetch(stmt)==SQL_NO_DATA && SQLFetch(stmt)==SQL_NO_DATA,"End cursor");
+        require(SQLGetData(stmt,2,SQL_C_CHAR,label,sizeof(label),&label_len)==SQL_ERROR,"GetData without row");
+        ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close cursor");ok(SQLFreeStmt(stmt,SQL_UNBIND),SQL_HANDLE_STMT,stmt,"Unbind");
+        require(SQLExecDirectW(stmt,const_cast<SQLWCHAR*>(L"SELECT a.ID FROM rows a INNER JOIN rows b ON a.ID = b.ID"),SQL_NTS)==SQL_SUCCESS_WITH_INFO,"JOIN information not signaled");
+        require(diag(SQL_HANDLE_STMT,stmt).substr(0,5)==L"01000","JOIN information SQLSTATE");
+        SQLINTEGER info_count{};
+        ok(SQLGetDiagFieldW(SQL_HANDLE_STMT,stmt,0,SQL_DIAG_NUMBER,&info_count,0,nullptr),SQL_HANDLE_STMT,stmt,"Information count");
+        require(info_count>=2,"JOIN information records lost");
+        SQLWCHAR info_state[6]{},info_message[512]{};
+        for(SQLSMALLINT record=1;record<=info_count;++record) {
+            ok(SQLGetDiagRecW(SQL_HANDLE_STMT,stmt,record,info_state,nullptr,info_message,512,nullptr),SQL_HANDLE_STMT,stmt,"Information record");
+            require(std::wstring(info_state)==L"01000" && info_message[0],"Invalid information record");
+        }
+        ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Read-only JOIN");ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close JOIN");
+        execute(stmt,L"SELECT ID, LABEL FROM rows WHERE ID = 101");ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"NULL indicator fixture");
+        require(SQLGetData(stmt,2,SQL_C_CHAR,label,sizeof(label),nullptr)==SQL_ERROR && diag(SQL_HANDLE_STMT,stmt).substr(0,5)==L"22002","NULL without indicator accepted");
+        ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close NULL fixture");
+        execute(stmt,L"SELECT ID FROM rows WHERE ID = 999");require(SQLFetch(stmt)==SQL_NO_DATA,"Empty result not empty");ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close empty");
+        execute(stmt,L"SELECT LABEL FROM rows WHERE ID = 100");ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Wide fixture");
+        SQLWCHAR wide[16]{};ok(SQLGetData(stmt,1,SQL_C_WCHAR,wide,sizeof(wide),&label_len),SQL_HANDLE_STMT,stmt,"Wide data");require(label_len==12 && std::wstring(wide)==L"abcdef","UTF16 byte length");ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close wide");
+        SQLINTEGER narrowed_value{};require(SQLGetData(other,1,SQL_C_SLONG,&narrowed_value,sizeof(narrowed_value),nullptr)==SQL_NO_DATA,"Consumed numeric column should be exhausted");
+        ok(SQLCloseCursor(other),SQL_HANDLE_STMT,other,"Reopen overflow fixture");execute(other,L"SELECT ID FROM rows ORDER BY ID");ok(SQLFetch(other),SQL_HANDLE_STMT,other,"Overflow fetch");
+        require(SQLGetData(other,1,SQL_C_SLONG,&narrowed_value,sizeof(narrowed_value),nullptr)==SQL_ERROR && diag(SQL_HANDLE_STMT,other).substr(0,5)==L"22003","Numeric overflow missing");
+        require(SQLExecDirectW(stmt,const_cast<SQLWCHAR*>(L"SELECT ID FROM rows; DELETE FROM rows WHERE ID=100"),SQL_NTS)==SQL_ERROR,"Stacked DML accepted");
+        xbase::DbArea writer;writer.open((root/L"a/rows.dbf").string());std::string lock_error;
+        xbase::locks::Owner foreign{"dm-test-writer", "member.test"};require(xbase::locks::try_lock_table(writer,foreign,&lock_error),"writer lock fixture");
+        require(SQLExecDirectW(stmt,const_cast<SQLWCHAR*>(L"SELECT a.ID FROM rows a JOIN rows b ON a.ID=b.ID"),SQL_NTS)==SQL_ERROR && diag(SQL_HANDLE_STMT,stmt).substr(0,5)==L"40001","JOIN contention mapping");
+        xbase::locks::unlock_table(writer,foreign,&lock_error);writer.close();
+        for(const wchar_t* query:{L"DELETE FROM rows WHERE ID = 100",L"UPDATE rows SET ID = 1 WHERE ID = 100",L"INSERT INTO rows (ID) VALUES (1)"}) {
+            require(SQLExecDirectW(stmt,const_cast<SQLWCHAR*>(query),SQL_NTS)==SQL_ERROR,"DML accepted");
+            require(diag(SQL_HANDLE_STMT,stmt).substr(0,5)==L"0A000","DML diagnostic");
+        }
+        require(SQLExecDirectW(stmt,const_cast<SQLWCHAR*>(L"SELECT ID FROM missing"),SQL_NTS)==SQL_ERROR,"Missing table accepted");
+        require(diag(SQL_HANDLE_STMT,stmt).substr(0,5)==L"42S02","Missing table state");
+        require(SQLExecDirectW(stmt,const_cast<SQLWCHAR*>(L"SELECT nope FROM rows"),SQL_NTS)==SQL_ERROR,"Missing column accepted");
+        require(diag(SQL_HANDLE_STMT,stmt).substr(0,5)==L"42S22","Missing column state");
+        execute(stmt,L"SELECT ID FROM rows WHERE ID IN (SELECT ID FROM rows WHERE ID > 100)");
+        ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Nested select");
+        ok(SQLGetData(stmt,1,SQL_C_SBIGINT,&id_value,sizeof(id_value),nullptr),SQL_HANDLE_STMT,stmt,"Nested value");require(id_value==101,"Nested query incorrect");
+        ok(SQLFreeStmt(stmt,SQL_CLOSE),SQL_HANDLE_STMT,stmt,"FreeStmt close");
+        ok(SQLFetch(other),SQL_HANDLE_STMT,other,"Other cursor survives first errors");
+        ok(SQLFreeHandle(SQL_HANDLE_STMT,other),SQL_HANDLE_STMT,other,"Free second statement");
+        require(sql_bytes(root/L"a/rows.dbf")==before_a && sql_bytes(root/L"b/rows.dbf")==before_b,"Read/DML refusal changed table bytes");
+        std::cout << "Driver Manager read-only SQL metadata, fetch, chunks, NULLs, JOIN, isolation: PASS\n";
+        typed_fixture(root/L"a");
+        const auto typed_before=sql_bytes(root/L"a/typed.dbf");
+        execute(stmt,L"SELECT AMOUNT, DAY, FLAG FROM typed");
+        ok(SQLDescribeColW(stmt,1,cname,40,&cn,&ctype,&width,&scale,&nullable),SQL_HANDLE_STMT,stmt,"Decimal metadata");
+        require(ctype==SQL_DECIMAL && width==20 && scale==4,"Decimal metadata lost");
+        ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Typed fetch");
+        char exact_decimal[32]{}; SQL_DATE_STRUCT date{}; unsigned char bit{};
+        ok(SQLGetData(stmt,1,SQL_C_DEFAULT,exact_decimal,sizeof(exact_decimal),&label_len),SQL_HANDLE_STMT,stmt,"Exact decimal");
+        require(std::string(exact_decimal)=="12345678901234.5678","Decimal precision lost");
+        ok(SQLGetData(stmt,2,SQL_C_TYPE_DATE,&date,sizeof(date),&label_len),SQL_HANDLE_STMT,stmt,"Date conversion");
+        require(date.year==2024 && date.month==2 && date.day==29,"Date conversion incorrect");
+        ok(SQLGetData(stmt,3,SQL_C_BIT,&bit,sizeof(bit),&label_len),SQL_HANDLE_STMT,stmt,"Logical conversion");
+        require(bit==1,"Logical conversion incorrect");
+        require(SQLFetch(stmt)==SQL_ERROR && diag(SQL_HANDLE_STMT,stmt).substr(0,5)==L"22007","Blank date must fail fetch by default");
+        ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close typed");
+        ok(SQLSetConnectAttrW(a,12001,reinterpret_cast<SQLPOINTER>(1),0),SQL_HANDLE_DBC,a,"Blank opt-in");
+        SQLUINTEGER blank_policy=9;
+        ok(SQLGetConnectAttrW(b,12001,&blank_policy,0,nullptr),SQL_HANDLE_DBC,b,"Other blank policy");
+        require(blank_policy==0,"Blank policy leaked across connections");
+        execute(stmt,L"SELECT DAY, FLAG FROM typed");
+        ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Typed first row");
+        require(SQLFetch(stmt)==SQL_SUCCESS_WITH_INFO && diag(SQL_HANDLE_STMT,stmt).substr(0,5)==L"01000","Blank opt-in diagnostic");
+        for(SQLUSMALLINT col:{1,2}) {
+            ok(SQLGetData(stmt,col,SQL_C_CHAR,label,sizeof(label),&label_len),SQL_HANDLE_STMT,stmt,"Blank mapped NULL");
+            require(label_len==SQL_NULL_DATA,"Blank mapped to sentinel");
+        }
+        ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close blank opt-in");
+        require(sql_bytes(root/L"a/typed.dbf")==typed_before,"Typed read changed DBF bytes");
+        require(SQLExecute(stmt)==SQL_ERROR,"Execute without prepare accepted");
+        ok(SQLPrepareW(stmt,const_cast<SQLWCHAR*>(L"SELECT ID FROM rows WHERE ID=100"),SQL_NTS),SQL_HANDLE_STMT,stmt,"Prepare SELECT");
+        for(int repeat=0;repeat<2;++repeat) {
+            ok(SQLExecute(stmt),SQL_HANDLE_STMT,stmt,"Execute prepared SELECT");
+            ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Prepared fetch");
+            ok(SQLGetData(stmt,1,SQL_C_SBIGINT,&id_value,sizeof(id_value),nullptr),SQL_HANDLE_STMT,stmt,"Prepared value");
+            require(id_value==100,"Prepared query returned wrong root/value");
+            require(SQLExecute(stmt)==SQL_ERROR,"Prepared execute accepted open cursor");
+            ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close prepared cursor");
+        }
+        require(SQLPrepareW(stmt,const_cast<SQLWCHAR*>(L"DELETE FROM rows WHERE ID=100"),SQL_NTS)==SQL_ERROR,"Prepared DML accepted");
+        // ODBC-012: a ? marker prepares; executing it unbound is 07002, bound it runs.
+        ok(SQLPrepareW(stmt,const_cast<SQLWCHAR*>(L"SELECT ID FROM rows WHERE ID=?"),SQL_NTS),SQL_HANDLE_STMT,stmt,"Prepare parameter marker");
+        SQLSMALLINT markers{};
+        ok(SQLNumParams(stmt,&markers),SQL_HANDLE_STMT,stmt,"Count parameter markers");
+        require(markers==1,"SQLNumParams miscounted");
+        require(SQLExecute(stmt)==SQL_ERROR,"Unbound parameter marker executed");
+        SQLINTEGER wanted=100; SQLLEN wanted_len=sizeof(wanted);
+        ok(SQLBindParameter(stmt,1,SQL_PARAM_INPUT,SQL_C_SLONG,SQL_INTEGER,10,0,&wanted,0,&wanted_len),SQL_HANDLE_STMT,stmt,"Bind parameter");
+        ok(SQLExecute(stmt),SQL_HANDLE_STMT,stmt,"Execute bound parameter");
+        ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Bound parameter fetch");
+        ok(SQLGetData(stmt,1,SQL_C_SBIGINT,&id_value,sizeof(id_value),nullptr),SQL_HANDLE_STMT,stmt,"Bound parameter value");
+        require(id_value==100,"Bound parameter selected the wrong row");
+        ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close bound parameter cursor");
+        ok(SQLFreeStmt(stmt,SQL_RESET_PARAMS),SQL_HANDLE_STMT,stmt,"Reset parameters");
+        execute(stmt,L"SELECT VALUE FROM precise");
+        ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Precise B fetch");
+        double precise{};
+        ok(SQLGetData(stmt,1,SQL_C_DOUBLE,&precise,sizeof(precise),nullptr),SQL_HANDLE_STMT,stmt,"Precise B conversion");
+        require(precise==0.12345678901234566,"B lost bits through native 10dp text");
+        ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close precise B");
+        execute(stmt,L"SELECT a.VALUE FROM precise a JOIN precise b ON a.VALUE=b.VALUE");
+        ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Precise B JOIN fetch");
+        ok(SQLGetData(stmt,1,SQL_C_DOUBLE,&precise,sizeof(precise),nullptr),SQL_HANDLE_STMT,stmt,"Precise B JOIN conversion");
+        require(precise==0.12345678901234566,"B JOIN lost bits");
+        ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close precise B JOIN");
+        ok(SQLDisconnect(a), SQL_HANDLE_DBC,a,"Disconnect A failed");
+        stmt = nullptr; // SQLDisconnect automatically drops its statements.
+        ok(SQLGetConnectAttrW(b,SQL_ATTR_ACCESS_MODE,&access,sizeof(access),nullptr),SQL_HANDLE_DBC,b,"A disconnect damaged B");
+        require(connect(a,driver,root / L"missing") == SQL_ERROR,"Missing data root connected");
+        const auto missing_diag = diag(SQL_HANDLE_DBC,a);
+        if (missing_diag.substr(0,5) != L"08001") std::wcerr << missing_diag << L'\n';
+        require(missing_diag.substr(0,5) == L"08001","Wrong missing-root diagnostic");
+        SQLWCHAR diagnostic_buffer[3]{}; SQLWCHAR state[6]{}; SQLSMALLINT diag_length{};
+        require(SQLGetDiagRecW(SQL_HANDLE_DBC,a,1,state,nullptr,diagnostic_buffer,3,&diag_length) == SQL_SUCCESS_WITH_INFO,
+            "Diagnostic truncation not signaled");
+        require(std::wstring(state) == L"08001" && diag_length > 2 && diagnostic_buffer[2] == 0, "Diagnostic length/termination incorrect");
+        require(diag(SQL_HANDLE_DBC,a).substr(0,5) == L"08001", "Diagnostic read overwrote original record");
+        auto replay = completed;
+        ok(SQLDriverConnectW(a,nullptr,replay.data(),SQL_NTS,nullptr,0,nullptr,SQL_DRIVER_NOPROMPT),
+            SQL_HANDLE_DBC,a,"Completed-string replay failed");
+        ok(SQLDisconnect(a),SQL_HANDLE_DBC,a,"Replay disconnect failed");
+        for (const auto completion : {SQL_DRIVER_COMPLETE,SQL_DRIVER_COMPLETE_REQUIRED}) {
+            auto alias = L"DRIVER="+braces(driver)+L";DBQ="+braces((root/L"a").wstring())+L";APP=connection-test;";
+            ok(SQLDriverConnectW(a,nullptr,alias.data(),SQL_NTS,nullptr,0,nullptr,completion),
+                SQL_HANDLE_DBC,a,"Complete DBQ/APP connection failed");
+            ok(SQLDisconnect(a),SQL_HANDLE_DBC,a,"DBQ disconnect failed");
+        }
+        auto unknown = completed + L"PWD=not-a-real-secret;";
+        require(SQLDriverConnectW(a,nullptr,unknown.data(),SQL_NTS,nullptr,0,nullptr,SQL_DRIVER_NOPROMPT) == SQL_ERROR,
+            "Unknown credential option silently accepted");
+        require(diag(SQL_HANDLE_DBC,a).find(L"not-a-real-secret") == std::wstring::npos, "Diagnostic leaked input");
+        for (int i=0; i<10; ++i) {
+            ok(connect(a,driver,root / L"a"),SQL_HANDLE_DBC,a,"Reconnect failed");
+            ok(SQLDisconnect(a),SQL_HANDLE_DBC,a,"Repeated disconnect failed");
+        }
+        ok(SQLDisconnect(b),SQL_HANDLE_DBC,b,"Disconnect B failed");
+        ok(SQLFreeHandle(SQL_HANDLE_DBC,a),SQL_HANDLE_DBC,a,"Free A failed"); a = nullptr;
+        ok(SQLFreeHandle(SQL_HANDLE_DBC,b),SQL_HANDLE_DBC,b,"Free B failed"); b = nullptr;
+        ok(SQLFreeHandle(SQL_HANDLE_ENV,env),SQL_HANDLE_ENV,env,"Free ENV failed"); env = nullptr;
+        registry.verify_cleanup();
+        fs::remove_all(root); // exclusively created test directory only
+        std::cout << "PASS: Windows x64 ODBC Driver Manager loaded development DLL through process-local registry view; two connections; read-only attributes; truthful capabilities; statement handles; diagnostics; invalid root; reconnect lifecycle; no installed driver or DSN\n";
+        return 0;
+    } catch (const std::exception& e) {
+        std::cerr << "FAIL: " << e.what() << '\n';
+        if (stmt) SQLFreeHandle(SQL_HANDLE_STMT,stmt);
+        for (auto dbc : {a,b}) if (dbc) { SQLDisconnect(dbc); SQLFreeHandle(SQL_HANDLE_DBC,dbc); }
+        if (env) SQLFreeHandle(SQL_HANDLE_ENV,env);
+        std::wcerr << L"Fixture retained: " << root.wstring() << L'\n';
+        return 1;
+    }
+}

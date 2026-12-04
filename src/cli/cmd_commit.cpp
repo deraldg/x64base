@@ -144,6 +144,7 @@
 #include "cli/table_buffer.hpp"   // AIF-159: the verdict type this file fills in
 #include "cli/order_state.hpp"
 #include "memo/memo_manager.hpp"
+#include "memo/memo_auto.hpp"        // AIF-178 M2: the bound memo backend, to sync it
 
 #include "workarea_util.hpp"
 #include "sqlsel_statement.hpp"   // AIF-159 s3: sqlsel::transaction_active()
@@ -234,6 +235,8 @@ struct Agg {
     std::uint64_t flags = 0;
     // last-write-wins per field1
     std::unordered_map<int, std::string> field_values;
+    // AIF-169 P3b: the fields whose winning write was a NULL.
+    std::unordered_map<int, bool> field_null;
 };
 
 // Aggregate all ChangeEntry rows for the same recno into one view.
@@ -256,12 +259,14 @@ static Agg aggregate_for_recno(const dottalk::table::TableBuffer& tb, std::uint6
 
             if (!tb.history_enabled) {
                 a.field_values[f1] = v;
+                a.field_null[f1] = e.is_null(f1);
             } else {
                 const int pr = e.priority;
                 auto bp = best_prio.find(f1);
                 if (bp == best_prio.end() || pr >= bp->second) {
                     best_prio[f1] = pr;
                     a.field_values[f1] = v;
+                    a.field_null[f1] = e.is_null(f1);
                 }
             }
         }
@@ -440,6 +445,26 @@ static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
         for (const auto& kv : agg.field_values) {
             const int f1 = kv.first;
             const std::string& v = kv.second;
+            // AIF-169 P3b: set() never touches the null bit, so a value
+            // committed over a NULL cell read back as NULL. A value clears the
+            // bit first; a staged NULL sets it. The rule is the one replay
+            // uses (dottalk::table::apply_staged_field), written out here on
+            // purpose: COMMIT is a tracked direct writer in
+            // tools/staging/field_write_callers_baseline.txt, and moving its
+            // set() into table_state.cpp -- exempt because REPLAY must not be
+            // gated -- would hide this writer from that gate, not route it.
+            const auto n = agg.field_null.find(f1);
+            const bool make_null = n != agg.field_null.end() && n->second;
+            bool nullable = false;
+            try { nullable = A.fieldIsNullable(f1); } catch (...) { nullable = false; }
+            if (make_null) {
+                if (!nullable || !A.setFieldNull(f1, true)) {
+                    ok = false;
+                    break;
+                }
+                continue;
+            }
+            if (nullable) A.setFieldNull(f1, false);
             if (!A.set(f1, v)) {
                 ok = false;
                 break;
@@ -928,18 +953,69 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
     // ON FAILURE: report, mark stale, and DO NOT DELETE THE LOG. The rows are
     // applied and correct; the log replays idempotently at the next USE, so a
     // surviving log costs one repeat and a deleted one costs the transaction.
-    // KNOWN BOUND, stated rather than discovered: journal_note_buffer_on opens
-    // with "wb", so the NEXT transaction on this area truncates the retained
-    // log. Closing that needs a refuse-to-start-over-a-retained-log state and
-    // is a decision, not a line -- it is NOT made here.
+    // KNOWN BOUND, CLOSED BY AIF-178 M1: journal_note_buffer_on used to open
+    // with "wb", so the NEXT transaction on this area truncated the retained
+    // log. It now refuses to start over a log that carries a commit or prepare
+    // marker, and the refusal makes journal_begin_commit fail, so nothing can
+    // commit until USE has replayed the kept log.
     //
     // std::cout rather than the catalogue matches the three shipped
     // durable_sync warnings in cmd_workspace.cpp.
     bool dbf_durable = true;
     if (dottalk::table::is_persistent_enabled(area0)) {
+        // AIF-178 M2. THE MEMO STORE FIRST, THEN THE TABLE. The memo flush
+        // above reaches the OS and no further, and nothing synced the sidecar
+        // before the log was deleted -- so a power cut after this commit could
+        // lose a memo object that a committed row names (the WAL carries only
+        // the object id; AIF-061). include/xbase/durable.hpp states the order:
+        // payload before row, or the row can reach the platter first. A failed
+        // memo sync is handled exactly like a failed table sync: the log is
+        // KEPT and replays at the next USE, which is idempotent.
+        //
+        // NOT CLAIMED: memo atomicity. Replay still cannot re-create a memo
+        // object that never reached the store; that is AIF-061 M1 (an M
+        // record), untouched here. This closes the window in which the object
+        // DID reach the store and was lost anyway.
+        //
+        // WHICH FILE. The store a memo REPLACE writes is the backend memo_auto
+        // binds to this area (cli_memo::memo_backend_for) -- the x64 DTX object
+        // store. It is NOT DbArea::memoPath(), which names a co-located
+        // .fpt/.dbt only, and NOT the area's MemoManager, whose backend pointer
+        // is never set on the area-bound constructor (memo_manager.cpp), so the
+        // mm->flush() above is a no-op for every area (recorded as F-3 in the
+        // AIF-178 closeout, not changed here). Flush that backend to the OS,
+        // then sync its file.
+        {
+            std::string mp;
+            std::string memo_err;
+            if (auto* be = cli_memo::memo_backend_for(A)) {
+                if (be->is_open()) {
+                    const auto fr = be->flush();
+                    if (!fr.ok) memo_err = fr.error;
+                    mp = be->path();
+                }
+            }
+            if (!memo_err.empty()) {
+                dbf_durable = false;
+                dottalk::table::set_stale(area0, true);
+                std::cout << "COMMIT: warning -- " << applied_ok
+                          << " record(s) applied but the memo store could not be"
+                             " flushed (" << memo_err << "); the redo log is KEPT"
+                             " and replays at the next USE\n";
+                mp.clear();
+            }
+            if (!mp.empty() && !xbase::durable_sync(mp, &memo_err)) {
+                dbf_durable = false;
+                dottalk::table::set_stale(area0, true);
+                std::cout << "COMMIT: warning -- " << applied_ok
+                          << " record(s) applied but the memo store was not"
+                             " synced to durable media (" << memo_err << "); the"
+                             " redo log is KEPT and replays at the next USE\n";
+            }
+        }
         std::string sync_err;
-        dbf_durable = xbase::durable_sync(A.filename(), &sync_err);
-        if (!dbf_durable) {
+        if (dbf_durable && !xbase::durable_sync(A.filename(), &sync_err)) {
+            dbf_durable = false;
             dottalk::table::set_stale(area0, true);
             std::cout << "COMMIT: warning -- " << applied_ok
                       << " record(s) applied but the table was not synced to"

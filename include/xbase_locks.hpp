@@ -10,6 +10,7 @@
 #pragma once
 #include <string>
 #include <cstdint>
+#include <vector>
 
 namespace xbase { class DbArea; }
 
@@ -88,6 +89,36 @@ struct LockHolder {
 
 bool table_lock_holder (const DbArea& a, LockHolder* out);
 bool record_lock_holder(const DbArea& a, std::uint64_t recno, LockHolder* out);
+
+// Independent session identity, retaining this process's liveness metadata.
+Owner new_owner(std::string member = {});
+enum class ReadLockFailure { None, Conflict, Access };
+// Balanced leases: each successful acquisition needs one release. Closing an
+// area releases only its own leases, including leases with explicit owners.
+bool try_lock_read(DbArea&, const Owner&, std::string* err = nullptr,
+                   ReadLockFailure* failure = nullptr);
+bool unlock_read(DbArea&, const Owner&, std::string* err = nullptr);
+std::vector<LockHolder> reader_lock_holders(const DbArea&);
+
+// -------- Path sidecar locks (AIF-178 M1) ------------------------------------
+// A lock on an arbitrary SIDECAR PATH rather than on a table or a record. Same
+// file body, same atomic create (CREATE_NEW / O_EXCL), same owner comparison
+// and the same AIF-116 stale rule as the table lock: a lock whose recorded pid
+// was parsed cleanly and is dead is reclaimed; an unreadable owner is presumed
+// ALIVE and respected. Re-entrant for the same Owner.
+//
+// FIRST CONSUMER: the table-buffer journal. `<table>.dbf.tbj` had no owner, so
+// recovery at USE could not tell a dead writer's log from a live one's and
+// would delete or replay another session's live transaction. The journal now
+// holds `<table>.dbf.tbj.lock` for as long as it owns the log.
+//
+// The name must NOT start with "<table>.dbf.lock." -- that prefix is the record
+// and reader sidecar namespace scanned by the table fence, and a journal lock
+// there would read as a foreign record lock.
+bool try_lock_path(const std::string& lock_path, const Owner& owner, std::string* err = nullptr);
+bool unlock_path  (const std::string& lock_path, const Owner& owner, std::string* err = nullptr);
+// True when the sidecar exists; `out` receives what the file records.
+bool path_lock_holder(const std::string& lock_path, LockHolder* out);
 
 // -------- Table locks --------------------------------------------------------
 // New owner-aware API:

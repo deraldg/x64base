@@ -1065,6 +1065,14 @@ The runtime model is per-area:
 
 The current `TableBuffer` stores change entries by record number. A change can represent insert, update, or delete intent. Field-level changes store one-based field numbers and new values.
 
+Since AIF-169 P3b (2026-11-29) a staged change can also be SQL NULL, in a field declared `NULL` at `CREATE`. `TABLE BUFFER DUMP` shows the difference between a staged NULL and a staged blank:
+
+```text
+  recno=3 seq=1 flags=0x2 (fields changed) values: #2=.NULL. #3=""
+```
+
+Field 2 is staged NULL (shown as `.NULL.`, the same as `LIST`); field 3 is staged blank (an empty quoted string). The persistent journal (`<table>.tbj`) shows a staged NULL as `2:~` where a value would be hex, and a journal that carries one starts with `TBJ3` instead of `TBJ1`. `TABLE BUFFER TESTADD` still stages values only.
+
 Reader-facing rule:
 
 ```text

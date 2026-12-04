@@ -28,7 +28,7 @@
 //   LOCK ALL
 //   LOCK TABLE
 //   LOCK STATUS
-//   LOCK WHO <n>
+//   LOCK WHO [<n>|READERS]
 //
 // notes:
 //   LOCK requires an open table except for LOCK USAGE.
@@ -52,6 +52,7 @@
 //
 
 #include <sstream>
+#include <iostream>
 #include <string>
 #include <cctype>
 
@@ -71,6 +72,7 @@ static std::string up(std::string s) {
 
 static void print_usage() {
     cli::cmdout::print_message(dottalk::helpdata::MessageId::LockUsageText);
+    std::cout << "  LOCK WHO [READERS] -- shared reader lease owners\n";
 }
 
 static std::string lock_state_text(bool locked) {
@@ -201,7 +203,11 @@ void cmd_LOCK(xbase::DbArea& a, std::istringstream& iss) {
         std::istringstream tmp(rest);
         std::string who; tmp >> who; // WHO
         std::string nstr; std::getline(tmp >> std::ws, nstr);
-        if (nstr.empty()) { print_usage(); return; }
+        if (nstr.empty() || nstr == "READERS") {
+            for (const auto& holder : xbase::locks::reader_lock_holders(a))
+                std::cout << "LOCK reader: " << holder_text(holder) << "\n";
+            return;
+        }
         try { show_who(a, std::stoull(nstr)); }
         catch (...) { print_usage(); }
         return;

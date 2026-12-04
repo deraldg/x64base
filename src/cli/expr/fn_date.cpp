@@ -22,6 +22,7 @@
 #include <ctime>
 #include <iomanip>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -380,10 +381,21 @@ static std::string dt_gomonth(const std::vector<std::string>& argv) {
     return o.str();
 }
 
+// DATEADD and DATEDIFF are date arithmetic, so a blank or unreadable date
+// refuses instead of answering a blank date or 0 days (owner ruling
+// 2026-11-28, AIF-169 Q-D1). DATEDIFF(start, end) is end - start.
+static std::string require_date_arg(const std::string& fn, const std::string& raw) {
+    const auto d8 = dottalk::date::parse_ctod(raw);
+    if (!d8.empty()) return d8;
+    if (raw.find_first_not_of(' ') == std::string::npos) {
+        throw std::runtime_error(fn + "(): blank date -- a blank date has no day number; refusing");
+    }
+    throw std::runtime_error(fn + "(): '" + raw + "' is not a valid date; refusing");
+}
+
 static std::string dt_dateadd(const std::vector<std::string>& argv) {
     if (argv.size() < 2) return " ";
-    const auto base = dottalk::date::parse_ctod(argv[0]);
-    if (base.empty()) return " ";
+    const auto base = require_date_arg("DATEADD", argv[0]);
     try {
         const int delta = std::stoi(argv[1]);
         return dottalk::date::add_days(base, delta);
@@ -394,9 +406,8 @@ static std::string dt_dateadd(const std::vector<std::string>& argv) {
 
 static std::string dt_datediff(const std::vector<std::string>& argv) {
     if (argv.size() < 2) return "0";
-    const auto d1 = dottalk::date::parse_ctod(argv[0]);
-    const auto d2 = dottalk::date::parse_ctod(argv[1]);
-    if (d1.empty() || d2.empty()) return "0";
+    const auto d1 = require_date_arg("DATEDIFF", argv[0]);
+    const auto d2 = require_date_arg("DATEDIFF", argv[1]);
     const int diff = dottalk::date::diff_days(d1, d2);
     return std::to_string(diff);
 }

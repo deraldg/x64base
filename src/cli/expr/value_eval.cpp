@@ -693,6 +693,16 @@ EvalValue eval_compiled_program(const Expr* prog, const RecordView& rv) {
         return ev;
     }
     if (auto ar = dynamic_cast<const Arith*>(prog)) {
+        // Character `+`/`-` is a string result, not a number (AIF-169 F1).
+        try {
+            if (ar->is_character(rv)) {
+                ev.kind = EvalValue::K_String;
+                ev.text = ar->evalString(rv);
+                return ev;
+            }
+        } catch (...) {
+            // fall through to the numeric/bool paths, as before
+        }
         try {
             const double n = ar->evalNumber(rv);
 

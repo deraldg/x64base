@@ -253,6 +253,27 @@ __pycache__/
 /dottalkpp/data/sys/*.cdx
 
 # ---------------------------------------------------------------------------
+# Identity catalog holds credential hashes (owner ruling 2026-11-30)
+#
+# USER PASSWD / USER TOKEN write an Argon2id hash into SYSUSER.CRED. Tracking
+# the catalog (2fa18b88b, 2026-09-07) was safe only while CRED was empty, and
+# that commit said to revisit it once a password was set. One was. Every
+# committed copy had CRED empty, so history needs no rewrite.
+#
+# The WHOLE folder is ignored, not SYSUSER alone: boot reseeds from code only
+# when SYSUSER.dbf is ABSENT and then rewrites all ten tables, so a fresh clone
+# with nine tracked tables and no SYSUSER would dirty all nine. A fresh clone
+# now boots from build_seed() (identity_bootstrap.cpp). Cost: the seed has no
+# member.ai.regression host.shell grant, so PKDURABLE reports an unrun
+# measurement on a fresh clone until that grant is made locally.
+#
+# The _pre_*_backup_* folders and identity_verify sit under the same rule or
+# beside it; the backups also carry credential hashes.
+# ---------------------------------------------------------------------------
+/dottalkpp/data/metadata/identity/
+/dottalkpp/data/metadata/identity_verify/
+
+# ---------------------------------------------------------------------------
 # Engine-written posture artifacts under data/workspaces (2026-09-12)
 #
 # WORKSPACE SAVE <name> writes <name>.dtschema into the workspaces root. Six

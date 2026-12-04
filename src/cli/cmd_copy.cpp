@@ -116,6 +116,11 @@
 //     key. Without it, COPY TO ... AS REFUSES rather than discarding the
 //     designation in silence -- which is what a downgrade to VFP, FOX26 or
 //     MSDOS does, since those headers have nowhere to record one.
+//   NULL (AIF-169 P2): COPY TO ... AS VFP or AS X64 keeps every field's NULL
+//     declaration and every NULL cell. AS MSDOS, DBASE or FOX26 has no NULL,
+//     so a source holding one REFUSES before anything is written, naming
+//     each field and its NULL count; a nullable source holding none copies,
+//     with a note that the declaration is dropped.
 //   Binary COPY TO takes exactly one destination token; a stray token after
 //     it REFUSES (corrected 2026-09-23: COPY TO <name> VECTOR without AS X64
 //     used to fall through to a silent binary copy).
@@ -123,7 +128,7 @@
 // refuses:
 //   VECTOR without AS X64 (any position), stray tokens after the binary
 //   destination, unknown flavors, key-carrying source into a keyless target
-//   without KEY DROP.
+//   without KEY DROP, a NULL cell into an MSDOS/DBASE/FOX26 target.
 //
 // risk:
 //   writes_filesystem: yes
@@ -150,6 +155,8 @@
 #include "xbase.hpp"
 #include "xbase_64.hpp"
 #include "xbase/dbf_create.hpp"
+#include "xbase/null_carry.hpp"
+#include "xbase/rewrite_specs.hpp"
 #include "xbase_cli.hpp"
 #include "xbase/field_name_policy.hpp"
 #include "cli/command_output.hpp"
@@ -357,127 +364,6 @@ struct CopyVectorOptions {
     bool vector_requested = false;
 };
 
-static constexpr std::size_t FREE_TABLE_FIELD_TOKEN_BYTES = 10;
-
-static std::string free_table_descriptor_token(const std::string& name) {
-    if (name.size() <= FREE_TABLE_FIELD_TOKEN_BYTES) return name;
-    return name.substr(0, FREE_TABLE_FIELD_TOKEN_BYTES);
-}
-
-static std::string field_token_key(std::string s) {
-    s = trim(std::move(s));
-    std::transform(s.begin(), s.end(), s.begin(),
-        [](unsigned char c){ return static_cast<char>(std::toupper(c)); });
-    return s;
-}
-
-static bool is_free_table_target(Flavor flavor) noexcept {
-    return flavor == Flavor::MSDOS ||
-           flavor == Flavor::FOX26 ||
-           flavor == Flavor::VFP;
-}
-
-static bool apply_free_table_name_policy(Flavor flavor,
-                                         std::vector<FieldSpec>& specs,
-                                         std::vector<std::string>& warnings,
-                                         std::string& err) {
-    if (!is_free_table_target(flavor)) return true;
-
-    struct SeenName {
-        std::string key;
-        std::string original;
-        std::string token;
-        std::size_t index = 0;
-    };
-
-    std::vector<SeenName> seen;
-
-    for (std::size_t i = 0; i < specs.size(); ++i) {
-        const std::string original = specs[i].name;
-        const std::string token = free_table_descriptor_token(original);
-        const std::string key = field_token_key(token);
-
-        if (original.size() > FREE_TABLE_FIELD_TOKEN_BYTES) {
-            warnings.push_back(
-                "COPY TO AS " + flavor_name_local(flavor) +
-                " WARNING: field name '" + original +
-                "' exceeds free-table descriptor length 10; stored descriptor name will be '" +
-                token + "'.");
-        }
-
-        for (const auto& s : seen) {
-            if (s.key == key) {
-                err = "COPY TO AS " + flavor_name_local(flavor) +
-                      ": field name collision after 10-byte descriptor mapping: '" +
-                      original + "' and earlier field '" + s.original +
-                      "' both map to '" + token +
-                      "'. Target free tables have no x64 metadata authority; "
-                      "copy AS X64 VECTOR or rename fields first.";
-                return false;
-            }
-        }
-
-        specs[i].name = token;
-        seen.push_back(SeenName{key, original, token, i});
-    }
-
-    return true;
-}
-
-static void apply_x64_descriptor_name_policy(Flavor flavor,
-                                             std::vector<FieldSpec>& specs,
-                                             std::vector<std::string>& warnings) {
-    if (flavor != Flavor::X64) return;
-
-    std::vector<std::string> names;
-    names.reserve(specs.size());
-    for (const auto& s : specs) names.push_back(s.name);
-
-    const auto plans = xbase::field_name_policy::plan_x64_unique_fallback(names);
-
-    for (std::size_t i = 0; i < specs.size(); ++i) {
-        specs[i].descriptor_name = plans[i].descriptor_name;
-
-        const bool metadata_fits = xbase::x64_field_name_fits(plans[i].logical_name.size());
-
-        if (!metadata_fits) {
-            std::string msg =
-                "COPY TO AS X64 WARNING: field name '" + plans[i].logical_name +
-                "' exceeds current x64 logical field-name length " +
-                std::to_string(xbase::X64_FIELD_NAME_LENGTH) +
-                "; it will not be stored as an authoritative x64 metadata name; "
-                "descriptor fallback token is '" + plans[i].descriptor_name + "'";
-
-            if (plans[i].mangled) {
-                msg += "; token was mangled to avoid a fallback collision";
-            }
-            if (plans[i].sanitized) {
-                msg += "; token was normalized for DBF descriptor safety";
-            }
-            msg += ".";
-            warnings.push_back(std::move(msg));
-            continue;
-        }
-
-        if (plans[i].truncated || plans[i].mangled || plans[i].sanitized) {
-            std::string msg =
-                "COPY TO AS X64 WARNING: field name '" + plans[i].logical_name +
-                "' uses DBF/VFP descriptor fallback token '" +
-                plans[i].descriptor_name +
-                "'; authoritative x64 metadata name is preserved";
-
-            if (plans[i].mangled) {
-                msg += "; token was mangled to avoid a fallback collision";
-            }
-            if (plans[i].sanitized) {
-                msg += "; token was normalized for DBF descriptor safety";
-            }
-            msg += ".";
-            warnings.push_back(std::move(msg));
-        }
-    }
-}
-
 static bool parse_copy_vector_options(const std::vector<std::string>& tok,
                                       size_t start,
                                       Flavor flavor,
@@ -516,49 +402,15 @@ static bool parse_copy_vector_options(const std::vector<std::string>& tok,
     return true;
 }
 
+// Field specs for the target live in xbase/rewrite_specs.hpp (moved there
+// unchanged 2026-11-29 so SORT TO uses the same rules).
 static bool build_field_specs_from_area(const DbArea& src,
                                         Flavor flavor,
                                         std::vector<FieldSpec>& out,
                                         std::vector<std::string>& warnings,
                                         std::string& err) {
-    out.clear();
-    warnings.clear();
-    for (const auto& fd : src.fields()) {
-        const char T = static_cast<char>(std::toupper(static_cast<unsigned char>(fd.type)));
-
-        if (!xbase::dbf_create::supports_type_now(T, flavor)) {
-            err = "COPY TO AS: field type '" + std::string(1, T) +
-                  "' is not implemented for target flavor " + flavor_name_local(flavor) + ".";
-            return false;
-        }
-
-        FieldSpec fs;
-        fs.name = fd.name;
-        fs.type = T;
-        fs.dec  = fd.decimals;
-        fs.len  = fd.length;
-
-        // Preserve CREATE semantics for memo width.
-        if (T == 'M') {
-            fs.len = (flavor == Flavor::X64) ? 8 : 10;
-            fs.dec = 0;
-        }
-
-        out.push_back(fs);
-    }
-
-    if (out.empty()) {
-        err = "COPY TO AS: source table has no fields.";
-        return false;
-    }
-
-    apply_x64_descriptor_name_policy(flavor, out, warnings);
-
-    if (!apply_free_table_name_policy(flavor, out, warnings, err)) {
-        return false;
-    }
-
-    return true;
+    return xbase::rewrite_specs::build_field_specs("COPY TO AS", src, {}, flavor,
+                                                   out, warnings, err);
 }
 
 static void remove_conversion_artifacts(const std::filesystem::path& dst_dbf) {
@@ -626,6 +478,35 @@ static bool logical_copy_to_as(const DbArea& src,
             dottalk::helpdata::MessageId::CopyWarningDetailText, {{"detail", w}});
     }
 
+    // AIF-169 P2 (owner card 2026-11-29): a NULL that the target cannot store
+    // REFUSES the copy, naming field and count, before the target exists --
+    // the same rule SQLSEL DML follows. Only the x32 flavors have nowhere to
+    // put a NULL; VFP and X64 carry the declaration and the bit.
+    if (flavor != Flavor::VFP && flavor != Flavor::X64) {
+        DbArea& scan = const_cast<DbArea&>(src); // navigation APIs are non-const
+        const auto nulls = xbase::null_carry::count_nulls(scan);
+        if (!nulls.empty()) {
+            err = "COPY TO AS " + flavor_name_local(flavor) + ": refused -- " +
+                  xbase::null_carry::describe(nulls) + ": a " +
+                  flavor_name_local(flavor) +
+                  " table cannot store NULL. Nothing was written. Copy AS VFP "
+                  "or AS X64, or REPLACE the NULLs with a value first.";
+            return false;
+        }
+        bool any_nullable = false;
+        for (int i = 1; i <= src.fieldCount(); ++i) {
+            if (src.fieldIsNullable(i)) { any_nullable = true; break; }
+        }
+        if (any_nullable) {
+            ::cli::cmdout::print_message(
+                dottalk::helpdata::MessageId::CopyWarningDetailText,
+                {{"detail", "COPY TO AS " + flavor_name_local(flavor) +
+                            ": the source declares NULL fields but holds no "
+                            "NULL; the target cannot declare NULL, so the "
+                            "declaration is dropped."}});
+        }
+    }
+
     std::error_code ec;
     if (std::filesystem::exists(dstp, ec) && !overwrite) {
         err = "Destination exists (use OVERWRITE): " + dstp.string();
@@ -671,6 +552,18 @@ static bool logical_copy_to_as(const DbArea& src,
         }
 
         for (int i = 1; i <= s.fieldCount(); ++i) {
+            // AIF-169 P2: a NULL cell stays NULL. set(get()) alone wrote it
+            // as a blank. The x32 targets were refused above when any cell
+            // was NULL, so this branch only runs where the target can hold it.
+            if (xbase::null_carry::source_cell_is_null(s, i) &&
+                dst.fieldIsNullable(i)) {
+                if (!dst.setFieldNull(i, true)) {
+                    err = "COPY TO AS: failed setting field " + std::to_string(i) +
+                          " NULL at source record " + std::to_string(rn);
+                    return false;
+                }
+                continue;
+            }
             if (!dst.set(i, s.get(i))) {
                 err = "COPY TO AS: failed setting field " + std::to_string(i) +
                       " at source record " + std::to_string(rn);

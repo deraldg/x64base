@@ -1,0 +1,12 @@
+{
+  "version": "1.0",
+  "name": "CN_DDL",
+  "encoding": "latin1",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "fields": [
+    { "name": "ID",   "type": "N", "length": 4, "decimals": 0 },
+    { "name": "NOTE", "type": "C", "length": 8, "nullable": true }
+  ]
+}

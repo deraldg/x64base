@@ -89,4 +89,15 @@ GO 1
 ; design, and CLOSE ALL over a retained buffer raises the interactive
 ; "COMMIT changes? (y/N)" prompt -- which would hang the arm forever waiting
 ; for a human. The arm reads the journal here, then runs the teardown script.
+; AIF-177 / AIF-074: probe the NEXT implicit statement before explicit recovery.
+; The same probe runs in CONTROL and VETO. The external regression grader
+; tools/odbc/check_autocommit_failure.py requires the successful control and
+; the actual first refusal before checking for silent staging of this statement.
+; Existing teardown retains/retries the first write and erases this fixture.
+FORMULA "AIF177-AUTOCOMMIT-NEXT-BEGIN"
+SQLSEL UPDATE TRGVETO SET NAME = 'SECOND' WHERE ID = 2
+GO 2
+? "AIF177_SECOND_COMMITTED:" + (ALLTRIM(NAME) = "SECOND")
+GO 1
+FORMULA "AIF177-AUTOCOMMIT-NEXT-END"
 FORMULA "TRGVETO-WORK-END"

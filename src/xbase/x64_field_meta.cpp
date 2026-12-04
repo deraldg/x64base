@@ -60,6 +60,10 @@ int DbArea::primaryFieldIndex() const noexcept
 bool DbArea::setFieldPrimaryDurable(int field1, bool make_primary, std::string* err)
 {
     if (err) err->clear();
+    if (_read_only) {
+        set_err(err, "table is read-only");
+        return false;
+    }
 
     if (!isOpen()) {
         set_err(err, "no table is open");
@@ -150,6 +154,18 @@ bool DbArea::setFieldPrimaryDurable(int field1, bool make_primary, std::string* 
         set_err(err, "that field has no entry in this table's metadata block, so "
                      "there is nowhere durable to record the designation");
         return false;
+    }
+
+    // AIF-169 P1. A key that can be NULL is not a key: SQL forbids it and the
+    // reader refuses a table whose X64M says both. Refused BEFORE any byte is
+    // written, so a refusal leaves the table exactly as it was.
+    for (const Slot& s : slots) {
+        if (make_primary && static_cast<int>(s.index) == field1 &&
+            x64_field_is_nullable(s.flags)) {
+            set_err(err, "that field was declared NULL; a PRIMARY key field may not "
+                         "be nullable");
+            return false;
+        }
     }
 
     // ---- Pass 2: write only the entries whose flags actually change --------

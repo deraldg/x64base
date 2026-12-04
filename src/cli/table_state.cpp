@@ -23,6 +23,7 @@
 #include "xbase/durable.hpp"   // AIF-161: durable_sync before the log dies
 #include "common/path_state.hpp"  // AIF-160: the SYS slot, and what it exempts
 #include "cli/group_log.hpp"      // AIF-160: the P marker asks the group log
+#include "xbase_locks.hpp"        // AIF-178 M1: the journal's owner lock
 
 #include <filesystem>
 #include <vector>
@@ -269,10 +270,30 @@ void set_journal_path(int area0, const std::string& path) {
     state_store()[area0].journal.path = path;
 }
 
+// AIF-178 M1. Give back the journal's owner lock, if this area holds it.
+// Called where the transaction ENDS -- the log was removed, or it is being
+// abandoned to recovery -- never while the log is still this area's to write.
+static void release_journal_lock(BufferJournalInfo& j) {
+    if (j.owns_log && !j.lock_path.empty()) {
+        std::string ignored;
+        (void)xbase::locks::unlock_path(j.lock_path, xbase::locks::current_owner(), &ignored);
+    }
+    j.owns_log = false;
+    j.lock_path.clear();
+}
+
+static AreaFileResolver g_area_file_resolver = nullptr;   // AIF-178 M1
+
+void set_area_file_resolver(AreaFileResolver resolver) {
+    g_area_file_resolver = resolver;
+}
+
 void clear_journal_state(int area0) {
     if (!in_range(area0)) return;
     auto& j = state_store()[area0].journal;
     if (j.fp) { std::fclose(j.fp); j.fp = nullptr; }
+    release_journal_lock(j);
+    j.open_refused = false;
     j.path.clear();
     j.open = false;
     j.change_count = 0;
@@ -423,7 +444,20 @@ bool is_engine_state_file(const std::string& file_path) {
 // paid by exactly the logs that earn it.
 constexpr int kJournalVersionWritten = 1;   // default: what a plain commit writes
 constexpr int kJournalVersionGrouped = 2;   // promoted to, per log, by a P record
-constexpr int kJournalVersionMaxRead = 2;
+// 2026-11-29, AIF-169 P3b: TBJ3 adds ONE TOKEN, not a record. Inside an I or U
+// record a field may read `<field>:~` -- staged as SQL NULL -- where TBJ1/2
+// only ever had `<field>:<hex>`. `~` is not a hex digit, so it cannot be
+// mistaken for a value. A log is promoted to 3 in place by the first NULL it
+// journals, exactly as a P record promotes to 2, so logs with no NULL stay
+// TBJ1 and every older build keeps replaying them. An older build refuses a
+// TBJ3 log by its header and KEEPS it -- it never sees the token at all, which
+// matters: TBJ2 readers decode pairs with wal_hex_decode and would skip a `~`
+// pair silently, replaying the row with the NULL missing.
+constexpr int kJournalVersionNull    = 3;   // promoted to, per log, by a NULL token
+constexpr int kJournalVersionMaxRead = 3;
+
+// The NULL token. Kept as one definition: writer and reader must agree.
+constexpr char kWalNullToken = '~';
 
 // "TBJ<digits>", followed by a space or end of line. Returns 0 when the line is
 // not a header this family wrote -- deliberately strict, because the whole
@@ -473,6 +507,8 @@ static std::string journal_record_tag(const std::string& line) {
 //   TBJ1   I  insert redo     U  update redo     D  delete redo
 //          C  commit marker   R  rollback marker
 //   TBJ2   + P  prepare marker
+//   TBJ3   no new record; I/U may carry the `<field>:~` NULL token (checked
+//          by journal_line_has_null_token, below)
 //
 // THE SET IS VERSION-SCOPED, not global. A TBJ1 log carrying a P record is
 // malformed -- the header says a format in which that record does not exist --
@@ -488,6 +524,39 @@ static bool journal_record_is_known(const std::string& tag, int version) {
     if (tag == "I" || tag == "U" || tag == "D" || tag == "C" || tag == "R") return true;
     if (version >= 2 && tag == "P") return true;
     return false;
+}
+
+// True when an I/U line carries a `<field>:~` pair. A NULL token in a log whose
+// header says TBJ1 or TBJ2 is the same shape as a P record in TBJ1: the header
+// says a format in which the token does not exist, so the log is refused.
+static bool journal_line_has_null_token(const std::string& line) {
+    std::istringstream is(line);
+    std::string token;
+    is >> token;                                   // the tag
+    while (is >> token) {
+        const auto colon = token.find(':');
+        if (colon != std::string::npos && colon + 2 == token.size() &&
+            token[colon + 1] == kWalNullToken) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Promote the header on disk to at least `wanted`, in place. Never demotes.
+// "TBJ" is three bytes and the version that follows is one digit, so offset 3
+// is the digit exactly; the static_asserts at the call sites' constants hold
+// that. The caller's next fsync makes the promotion durable together with the
+// record that required it.
+static bool journal_promote_header(BufferJournalInfo& j, int wanted) {
+    static_assert(kJournalVersionNull >= 1 && kJournalVersionNull <= 9,
+                  "in-place header promotion assumes a single-digit version");
+    if (j.header_version >= wanted) return true;
+    if (std::fseek(j.fp, 3, SEEK_SET) != 0) return false;
+    if (std::fputc('0' + wanted, j.fp) == EOF) return false;
+    if (std::fseek(j.fp, 0, SEEK_END) != 0) return false;
+    j.header_version = wanted;
+    return true;
 }
 
 // ONE SPELLING OF THE REFUSAL. Every branch that declines to replay says the
@@ -519,16 +588,164 @@ static std::string journal_tag_for_display(const std::string& tag) {
 
 // (Re)open a fresh append-only redo log for a new transaction on this area.
 // The log is a sidecar of the DBF (`<dbf>.tbj`) so recovery-on-open can find it.
+// ---- AIF-178 M1: WHOSE LOG IS THIS? -----------------------------------------
+
+// One file, two spellings? Component-wise and case-folded on Windows, the same
+// comparison is_engine_state_file makes, so "D:\x\T.dbf.tbj" and
+// "d:/x/t.DBF.tbj" are one log.
+static bool same_file_path(const std::string& a, const std::string& b) {
+    namespace fs = std::filesystem;
+    if (a.empty() || b.empty()) return false;
+    auto norm = [](const std::string& s) {
+        std::error_code ec;
+        fs::path p = fs::weakly_canonical(fs::path(s), ec);
+        if (ec) p = fs::absolute(fs::path(s), ec).lexically_normal();
+        std::string out = p.lexically_normal().generic_string();
+#ifdef _WIN32
+        for (auto& ch : out) ch = static_cast<char>(
+            std::tolower(static_cast<unsigned char>(ch)));
+#endif
+        return out;
+    };
+    return norm(a) == norm(b);
+}
+
+// Which area IN THIS PROCESS has this log open for writing, other than
+// `except_area0`? -1 for none. A log a decided area has CLOSED (fp null) is
+// not "open": it belongs to recovery, which is the point of closing it.
+static int area_writing_log(const std::string& log_path, int except_area0) {
+    auto& store = state_store();
+    for (int i = 0; i < static_cast<int>(store.size()); ++i) {
+        if (i == except_area0) continue;
+        const auto& j = store[i].journal;
+        if (j.fp && same_file_path(j.path, log_path)) return i;
+    }
+    return -1;
+}
+
+// Does the log on disk carry a C or P record -- that is, is it a committed (or
+// prepared) transaction that must be recovered rather than overwritten?
+static bool log_carries_marker(const std::string& log_path) {
+    std::FILE* fp = std::fopen(log_path.c_str(), "rb");
+    if (!fp) return false;
+    bool found = false;
+    std::string cur;
+    int ch;
+    auto check = [&](const std::string& ln) {
+        const std::string tag = journal_record_tag(ln);
+        if (tag == "C" || tag == "P") found = true;
+    };
+    while (!found && (ch = std::fgetc(fp)) != EOF) {
+        if (ch == '\n') { check(cur); cur.clear(); }
+        else if (ch != '\r') cur.push_back(static_cast<char>(ch));
+    }
+    if (!found && !cur.empty()) check(cur);
+    std::fclose(fp);
+    return found;
+}
+
+static std::string describe_lock_holder(const std::string& lock_path) {
+    xbase::locks::LockHolder h;
+    if (!xbase::locks::path_lock_holder(lock_path, &h)) return "owner unknown";
+    std::string out = h.owner_id.empty() ? std::string("owner unreadable") : h.owner_id;
+    if (h.has_member) out += ", member " + h.member;
+    return out;
+}
+
+static bool journal_refuse_open(BufferJournalInfo& j, const std::string& log_path,
+                                const std::string& why) {
+    std::cout << "TABLE BUFFER: journal NOT opened -- " << log_path << "\n"
+              << why
+              << "  Buffered changes are still held in memory, but COMMIT will refuse\n"
+                 "  until this is resolved, because a commit with no write-ahead log\n"
+                 "  is exactly what TABLE BUFFER PERSISTENT promises not to do.\n";
+    if (j.fp) { std::fclose(j.fp); j.fp = nullptr; }
+    j.open = false;
+    j.open_refused = true;
+    return false;
+}
+
 bool journal_note_buffer_on(int area0, const std::string& table_name) {
     if (!is_persistent_enabled(area0)) return true;
 
     auto& j = state_store()[area0].journal;
-    if (!table_name.empty())     j.path = table_name + ".tbj";
-    else if (j.path.empty())     j.path = default_journal_path_for_area(area0);
+
+    // WHICH LOG. A named table wins. Otherwise the log this area already has,
+    // then the table the shell says is open here (AIF-178 M1, the lazy reopen
+    // after a COMMIT), and only then the old cwd-relative fallback.
+    std::string want;
+    std::string header_name = table_name;
+    if (!table_name.empty()) {
+        want = table_name + ".tbj";
+    } else if (!j.path.empty()) {
+        want = j.path;
+    } else if (g_area_file_resolver) {
+        const std::string file = g_area_file_resolver(area0);
+        if (!file.empty()) { want = file + ".tbj"; header_name = file; }
+    }
+    if (want.empty()) want = default_journal_path_for_area(area0);
+    if (header_name.empty()) header_name = want;
+
+    // A DIFFERENT LOG THAN THE ONE THIS AREA HOLDS. Close and release the old
+    // one; it is left on disk for recovery to judge, as it always was.
+    if (!j.path.empty() && !same_file_path(j.path, want)) {
+        if (j.fp) { std::fclose(j.fp); j.fp = nullptr; }
+        release_journal_lock(j);
+    }
+    const bool held_here = j.owns_log && same_file_path(j.path, want);
+
+    // (1) ANOTHER AREA OF THIS SESSION is journaling into this file. Both
+    // areas share this process's owner token, so the lock below would let the
+    // second one in and its "wb" would truncate the first one's transaction.
+    const int other = area_writing_log(want, area0);
+    if (other >= 0) {
+        return journal_refuse_open(j, want,
+            "  Work area " + std::to_string(other) + " of this session already has an open\n"
+            "  transaction journaled in it. Commit or roll that one back first.\n");
+    }
+
+    // (2) ANOTHER SESSION owns it. Atomic create, re-entrant for this process,
+    // and a lock whose recorded process is provably dead is reclaimed.
+    const std::string lock = want + ".lock";
+    std::string lock_err;
+    if (!held_here &&
+        !xbase::locks::try_lock_path(lock, xbase::locks::current_owner(), &lock_err)) {
+        return journal_refuse_open(j, want,
+            "  Another session owns this journal (" + describe_lock_holder(lock) + ").\n"
+            "  Its transaction is still open; this one cannot share the log.\n");
+    }
+
+    // (3) A COMMITTED LOG IS WAITING TO BE RECOVERED. This closes the bound
+    // AIF-161 named in cmd_commit.cpp: a log KEPT because the table sync
+    // failed was truncated by the next transaction's "wb". Flush our own
+    // handle first so the check reads what this area wrote.
+    if (j.fp) std::fflush(j.fp);
+    if (log_carries_marker(want)) {
+        const bool keep_lock = held_here;
+        if (!keep_lock) {
+            std::string ignored;
+            (void)xbase::locks::unlock_path(lock, xbase::locks::current_owner(), &ignored);
+        }
+        return journal_refuse_open(j, want,
+            "  It holds a COMMITTED transaction that has not been recovered yet (a\n"
+            "  commit or prepare marker is on disk). Starting a new transaction would\n"
+            "  truncate it. Close the table and USE it again to replay the log.\n");
+    }
 
     if (j.fp) { std::fclose(j.fp); j.fp = nullptr; }
+    j.path = want;
     j.fp = std::fopen(j.path.c_str(), "wb");   // truncate: one log per transaction
-    if (!j.fp) { j.open = false; return false; }
+    if (!j.fp) {
+        j.open = false;
+        if (!held_here) {
+            std::string ignored;
+            (void)xbase::locks::unlock_path(lock, xbase::locks::current_owner(), &ignored);
+        }
+        return false;
+    }
+    j.owns_log = true;
+    j.lock_path = lock;
+    j.open_refused = false;
 
     // The version we write is kJournalVersionWritten and NOT a literal. It was a
     // literal "TBJ1 " until 2026-09-11, three hundred lines from the reader that
@@ -537,12 +754,13 @@ bool journal_note_buffer_on(int area0, const std::string& table_name) {
     // stop one layer up, in a file that gate does not scan.
     const std::string hdr =
         "TBJ" + std::to_string(kJournalVersionWritten) + " "
-        + (table_name.empty() ? j.path : table_name) + "\n";
+        + header_name + "\n";
     if (std::fwrite(hdr.data(), 1, hdr.size(), j.fp) != hdr.size()) {
         std::fclose(j.fp); j.fp = nullptr; j.open = false;
         return false;
     }
     j.change_count = 0;
+    j.header_version = kJournalVersionWritten;
     // A FRESH LOG IS A FRESH TRANSACTION. Both bits belong to the log this
     // call just truncated, not to the area, so leaving either set would carry a
     // previous group's claim onto a journal that no longer contains its P
@@ -561,6 +779,10 @@ bool journal_note_change(int area0, const ChangeEntry& entry) {
     if (!is_persistent_enabled(area0)) return true;
 
     auto& j = state_store()[area0].journal;
+    // AIF-178 M1: a refused open stays refused for the rest of this
+    // transaction. Retrying here would journal only the changes after the
+    // retry, and a C marker over that tail replays a partial transaction.
+    if (j.open_refused) return false;
     if (!j.fp) {
         // Buffer-on was not seen (or the handle was lost) -- open lazily.
         if (!journal_note_buffer_on(area0, std::string{})) return false;
@@ -584,13 +806,22 @@ bool journal_note_change(int area0, const ChangeEntry& entry) {
         line = std::string(1, tag) + " " + std::to_string(entry.recno)
              + " " + std::to_string(entry.priority)
              + " " + std::string(1, mode);
+        bool carries_null = false;
         for (const auto& kv : entry.new_values) {
             line += ' ';
             line += std::to_string(kv.first);
             line += ':';
-            wal_append_hex(line, kv.second);
+            if (entry.is_null(kv.first)) {
+                line += kWalNullToken;             // AIF-169 P3b: staged NULL
+                carries_null = true;
+            } else {
+                wal_append_hex(line, kv.second);
+            }
         }
         line += '\n';
+        // The header must say TBJ3 before the first token reaches the file, so
+        // no fsync can ever make a NULL token durable under a TBJ1/2 header.
+        if (carries_null && !journal_promote_header(j, kJournalVersionNull)) return false;
     }
     if (std::fwrite(line.data(), 1, line.size(), j.fp) != line.size()) return false;
     ++j.change_count;
@@ -604,6 +835,9 @@ bool journal_begin_commit(int area0) {
     if (!is_persistent_enabled(area0)) return true;
 
     auto& j = state_store()[area0].journal;
+    // AIF-178 M1: the log was refused to this transaction. Saying "nothing was
+    // logged" below would let COMMIT apply with no write-ahead at all.
+    if (j.open_refused) return false;
     if (!j.fp) return true;   // nothing was logged (e.g. empty transaction)
 
 
@@ -660,6 +894,7 @@ bool journal_begin_prepare(int area0, const std::string& group_key, int members)
     if (!is_persistent_enabled(area0)) return true;
 
     auto& j = state_store()[area0].journal;
+    if (j.open_refused) return false;   // AIF-178 M1, as journal_begin_commit
     if (!j.fp) return true;   // nothing was logged (e.g. empty transaction)
 
     // A KEY IS A TOKEN, and the reader recovers it with `is >> prepare_key`.
@@ -690,9 +925,10 @@ bool journal_begin_prepare(int area0, const std::string& group_key, int members)
                   "in-place header promotion assumes a single-digit version");
     static_assert(kJournalVersionGrouped >= 1 && kJournalVersionGrouped <= 9,
                   "in-place header promotion assumes a single-digit version");
-    if (std::fseek(j.fp, 3, SEEK_SET) != 0) return false;
-    if (std::fputc('0' + kJournalVersionGrouped, j.fp) == EOF) return false;
-    if (std::fseek(j.fp, 0, SEEK_END) != 0) return false;
+    // NEVER A DEMOTION (AIF-169 P3b). A log already promoted to TBJ3 by a
+    // NULL token stays TBJ3; writing a bare '2' here would declare a format in
+    // which its own NULL tokens do not exist.
+    if (!journal_promote_header(j, kJournalVersionGrouped)) return false;
 
     const std::string marker =
         "P " + group_key + " " + std::to_string(members) + "\n";
@@ -737,7 +973,9 @@ bool journal_note_commit(int area0) {
 
     auto& j = state_store()[area0].journal;
     if (j.fp) { std::fclose(j.fp); j.fp = nullptr; }
-    if (!j.path.empty()) std::remove(j.path.c_str());
+    // AIF-178 M1: only the area that OWNS the log deletes it. A refused open
+    // leaves j.path naming another session's live log.
+    if (j.owns_log && !j.path.empty()) std::remove(j.path.c_str());
     clear_journal_state(area0);
     return true;
 }
@@ -784,6 +1022,9 @@ bool journal_note_rollback(int area0) {
         // of that until the area is reused.
         if (j.fp) { std::fclose(j.fp); j.fp = nullptr; }
         j.open = false;
+        // AIF-178 M1: and the owner lock goes with the handle, so a recovery
+        // in another session is not told this log is still being written.
+        release_journal_lock(j);
         return false;   // committed elsewhere; not ours to reverse
     }
     if (j.fp) {
@@ -791,7 +1032,10 @@ bool journal_note_rollback(int area0) {
         std::fclose(j.fp);
         j.fp = nullptr;
     }
-    if (!j.path.empty()) std::remove(j.path.c_str());
+    // AIF-178 M1: as journal_note_commit -- never remove a log this area does
+    // not own. A refused open leaves j.path naming another session's log, and
+    // every teardown path in the tree reaches this function.
+    if (j.owns_log && !j.path.empty()) std::remove(j.path.c_str());
     clear_journal_state(area0);
     return true;
 }
@@ -810,6 +1054,52 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
     if (is_engine_state_file(area.filename())) return false;
 
     const std::string path = area.filename() + ".tbj";
+
+    {
+        std::error_code ec;
+        if (!std::filesystem::exists(path, ec)) return false;   // the common case
+    }
+
+    // ---- AIF-178 M1: IS THIS LOG SOMEBODY'S LIVE TRANSACTION? -------------
+    //
+    // Recovery used to act on any log it found: discard one with no marker,
+    // replay one with a marker. Neither is safe when the writer is alive --
+    // the first deletes an open transaction's log, the second replays rows the
+    // writer is still applying.
+    //
+    // In this process: an area whose journal handle is open on this file.
+    {
+        const int writer = area_writing_log(path, -1);
+        if (writer >= 0) {
+            std::cout << "RECOVER: " << path << " is the open journal of work area "
+                      << writer << " in this session; not replayed, not removed.\n";
+            stats.log_kept = true;
+            return false;
+        }
+    }
+    // In another process: the owner lock. Taking it is the test -- absent is
+    // created, ours is re-entrant, a provably dead owner is reclaimed. Anything
+    // else is a live (or unreadable, presumed live) session.
+    const std::string lock = path + ".lock";
+    {
+        std::string lock_err;
+        if (!xbase::locks::try_lock_path(lock, xbase::locks::current_owner(), &lock_err)) {
+            std::cout << "RECOVER: " << path << " belongs to a live session ("
+                      << describe_lock_holder(lock) << "); not replayed, not removed.\n"
+                         "  It is recovered at the next USE after that session ends.\n";
+            stats.log_kept = true;
+            return false;
+        }
+    }
+    // Recovery owns no transaction, so it gives the lock back however it
+    // leaves -- replayed, kept, or refused.
+    struct LockReturn {
+        std::string p;
+        ~LockReturn() {
+            std::string ignored;
+            (void)xbase::locks::unlock_path(p, xbase::locks::current_owner(), &ignored);
+        }
+    } lock_return{lock};
 
     std::FILE* fp = std::fopen(path.c_str(), "rb");
     if (!fp) return false;                       // no log -> nothing to recover
@@ -929,6 +1219,14 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
                 unknown_tag   = tag;
                 break;
             }
+            if (version < kJournalVersionNull && (tag == "I" || tag == "U") &&
+                journal_line_has_null_token(lines[i])) {
+                journal_refuse(path,
+                    "  it is TBJ" + std::to_string(version) + " but carries a NULL token"
+                    " (<field>:~),\n"
+                    "  which exists only from TBJ3. The header and the body disagree.\n");
+                return false;
+            }
         }
         if (unknown_found) {
             journal_refuse(path,
@@ -1008,6 +1306,16 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
 
     // Replay I/U/D redo records in append order. Append order == priority order, so
     // the last write per field wins == highest priority (matches COMMIT's fold).
+    //
+    // ONE INSERT KEY, ONE ROW (AIF-169 P3b, 2026-11-29). A transaction journals
+    // one redo line per buffered WRITE, not per row: SQLSEL INSERT stages each
+    // column separately, so a three-column INSERT is three `I` lines carrying
+    // the same buffer key. Appending once per `I` line recovered it as three
+    // rows. Found by reading, while adding the NULL token to these lines. The
+    // first `I` for a key appends; every later record for that key -- `I`, `U`
+    // or `D` -- addresses the row it appended, because the key is not an
+    // address (OI-043) and the row it names exists only here.
+    std::map<std::uint64_t, std::uint64_t> inserted_row;   // buffer key -> recno
     for (const auto& ln : lines) {
         if (ln.empty()) continue;
         const std::string rec_tag = journal_record_tag(ln);
@@ -1017,6 +1325,8 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
             std::uint64_t recno = 0;
             is >> tag >> recno >> prio >> mode;  // "I|U" <recno> <priority> <H|S>
             if (recno == 0) { ++stats.skipped; continue; }
+            const auto mapped = inserted_row.find(recno);
+            const bool first_insert = (tag == "I" && mapped == inserted_row.end());
             // AN INSERT ALWAYS APPENDS (owner ruling 2026-09-19, OI-043 option
             // A). The number in the log is the BUFFER KEY the transaction used
             // to order its changes, not an address. What stood here was
@@ -1027,7 +1337,7 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
             // key overwrote a live record, and a stale-and-out-of-range one was
             // dropped by the bare `continue` below while the log was deleted
             // anyway.
-            if (tag == "I") {
+            if (first_insert) {
                 // OI-043: recovery grows a table other engines may hold.
                 //
                 // ONE FENCE PER APPEND, NOT ONE FENCE PER REPLAY -- and that is
@@ -1057,6 +1367,9 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
                 // proposes one again, the burden is to name a reader that
                 // requires a journal's rows to be adjacent -- there is none.
                 if (!cli::fence::append_fenced(area) || !area.readCurrent()) { ++stats.skipped; continue; }
+                inserted_row[recno] = area.recno64();
+            } else if (mapped != inserted_row.end()) {
+                if (!area.gotoRec64(mapped->second) || !area.readCurrent()) { ++stats.skipped; continue; }
             } else {
                 if (recno > area.recCount64()) { ++stats.skipped; continue; }
                 if (!area.gotoRec64(recno) || !area.readCurrent()) { ++stats.skipped; continue; }
@@ -1069,9 +1382,15 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
                 if (colon == std::string::npos) continue;
                 int field = 0;
                 std::istringstream(pair.substr(0, colon)) >> field;
+                const std::string payload = pair.substr(colon + 1);
+                if (field <= 0) continue;
+                if (payload.size() == 1 && payload[0] == kWalNullToken) {
+                    if (apply_staged_field(area, field, std::string{}, true)) wrote = true;
+                    continue;
+                }
                 std::string val;
-                if (field > 0 && wal_hex_decode(pair.substr(colon + 1), val)) {
-                    if (area.set(field, val)) wrote = true;
+                if (wal_hex_decode(payload, val)) {
+                    if (apply_staged_field(area, field, val, false)) wrote = true;
                 }
             }
             if (wrote) {
@@ -1087,6 +1406,8 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
             std::string tag;
             std::uint64_t recno = 0;
             is >> tag >> recno;                  // "D" <recno>
+            const auto mapped = inserted_row.find(recno);
+            if (mapped != inserted_row.end()) recno = mapped->second;
             if (recno == 0 || recno > area.recCount64()) { ++stats.skipped; continue; }
             if (area.gotoRec64(recno) && area.readCurrent() && area.deleteCurrent()) ++stats.applied;
             else ++stats.skipped;
@@ -1209,9 +1530,31 @@ std::uint64_t next_insert_key(int area0, std::uint64_t rec_count) {
 // TableBuffer Implementation
 // ─────────────────────────────────────────────────────────────────────────────
 
+// Stage one field into an entry: the value, or (make_null) "" plus membership
+// of null_fields. A value write for the field ends any NULL staged before it.
+static void stage_field(ChangeEntry& entry, int field1, const std::string& value,
+                        bool make_null) {
+    entry.new_values[field1] = make_null ? std::string{} : value;
+    if (make_null) entry.null_fields.insert(field1);
+    else           entry.null_fields.erase(field1);
+}
+
+bool apply_staged_field(xbase::DbArea& area, int field1,
+                        const std::string& value, bool make_null) {
+    bool nullable = false;
+    try { nullable = area.fieldIsNullable(field1); } catch (...) { nullable = false; }
+    if (make_null) {
+        if (!nullable) return false;
+        return area.setFieldNull(field1, true);
+    }
+    if (nullable) area.setFieldNull(field1, false);
+    return area.set(field1, value);
+}
+
 int TableBuffer::add_change(std::uint64_t recno, std::uint64_t flags,
                             const std::uint64_t* source_field_bits,
-                            int field1, const std::string& new_value) {
+                            int field1, const std::string& new_value,
+                            bool make_null) {
     // In snapshot mode, a second field for an already-buffered record merges
     // into that record and consumes no capacity. Test capacity only when this
     // call would create a new entry; otherwise the final record at the limit
@@ -1246,7 +1589,7 @@ int TableBuffer::add_change(std::uint64_t recno, std::uint64_t flags,
             }
 
             if (field1 > 0) {
-                entry.new_values[field1] = new_value;
+                stage_field(entry, field1, new_value, make_null);
             }
 
             changes.emplace(recno, std::move(entry));
@@ -1268,7 +1611,7 @@ int TableBuffer::add_change(std::uint64_t recno, std::uint64_t flags,
         }
 
         if (field1 > 0) {
-            newest->second.new_values[field1] = new_value;
+            stage_field(newest->second, field1, new_value, make_null);
         }
 
         for (auto it = range.first; it != range.second; ) {
@@ -1279,7 +1622,7 @@ int TableBuffer::add_change(std::uint64_t recno, std::uint64_t flags,
                 newest->second.field_bits[i] |= it->second.field_bits[i];
             }
             for (const auto& kv : it->second.new_values) {
-                newest->second.new_values[kv.first] = kv.second;
+                stage_field(newest->second, kv.first, kv.second, it->second.is_null(kv.first));
             }
 
             it = changes.erase(it);
@@ -1300,7 +1643,7 @@ int TableBuffer::add_change(std::uint64_t recno, std::uint64_t flags,
     }
 
     if (field1 > 0) {
-        entry.new_values[field1] = new_value;
+        stage_field(entry, field1, new_value, make_null);
     }
 
     const int assigned = entry.priority;   // capture before the move

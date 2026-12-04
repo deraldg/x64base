@@ -173,6 +173,7 @@ static std::string dt_empty(const std::vector<std::string>& args) {
 // Registered here AND in function_catalog.cpp in the same commit, per the
 // kDateFns rule (execution table and documentation table must not drift).
 
+#ifndef SQLSEL_CORE_ONLY
 static std::string dt_file(const std::vector<std::string>& args) {
     if (args.empty()) return ".F.";
 
@@ -202,6 +203,8 @@ static std::string dt_file(const std::vector<std::string>& args) {
     const bool present = std::filesystem::exists(probe, ec) && !ec;
     return present ? ".T." : ".F.";
 }
+#endif
+
 
 // --------------------------------------------------
 // SOUNDEX() -- classic 4-character phonetic code
@@ -433,7 +436,9 @@ static const BuiltinFnSpec kStringFns[] = {
     { "CONCAT",1,32,&dt_concat },
     { "STRCAT",1,32,&dt_concat },
     { "EMPTY",1,1,&dt_empty },
+#ifndef SQLSEL_CORE_ONLY
     { "FILE",1,1,&dt_file },
+#endif
     { "SOUNDEX",1,1,&dt_soundex },
     { "AT",2,2,&dt_at },
     { "RAT",2,2,&dt_rat },

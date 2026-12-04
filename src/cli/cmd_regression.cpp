@@ -34,6 +34,7 @@
 //   REGRESSION RUN <name> [QUIET] [LOG [<path>]]
 //   REGRESSION <name> [QUIET] [LOG [<path>]]
 //   REGRESSION CURATED SUITE [QUIET] [LOG [<path>]]
+//   REGRESSION SQLCONTEXT [QUIET] [LOG [<path>]]
 //   REGRESSION TRIGGERVETO [NORMAL|SELFTEST|MULTIREP|AFTER|RECOVERY] [QUIET] [LOG [<path>]]
 //   REGRESSION GRPNATIVE [QUIET] [LOG [<path>]]
 //   REGRESSION GRPFAIL [QUIET] [LOG [<path>]]
@@ -163,6 +164,8 @@ using xbase::DbArea;
 
 extern "C" xbase::XBaseEngine* shell_engine();
 
+bool run_sqlsel_context_regression();
+
 namespace {
 
 enum class RegressionValidator {
@@ -181,6 +184,15 @@ enum class RegressionValidator {
     SqlselParallelV1,
     SqlmodeSmokeV1,
     SqlselBufferVisibilityV1,
+    SqlselCascadeOracleV1,
+    SqlselNullCaseV1,
+    SqlselStoredNullV1,
+    SqlselDmlNullV1,
+    NullConvertV1,
+    NullIndexV1,
+    FormulaMarkersV1,
+    NullInxV1,
+    SqlselDateArithV1,
     EvaldiffV1,
     CountListVerboseV1,
     DefFamilyV1,
@@ -299,7 +311,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 84> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 94> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -705,7 +717,7 @@ constexpr std::array<RegressionSpec, 84> kRegressionSpecs{{
     {
         "IDENTITY_PERSIST",
         "dotscript\\identity_persistence_regression.dts",
-        "Identity/RBAC DBF persistence round-trip (AIF-045 2b-ii, APH-5): USER SAVE writes the nine SYS* identity tables, USER VERIFY reloads and confirms counts, user id/key/profile, and every member x permission authorize() verdict are preserved. Writes DBF under data/metadata/identity only; no fixture mutation. Explicit-run until proven, then promote.",
+        "Identity/RBAC DBF persistence round-trip + catalog write gate (AIF-045 2b-ii APH-5; AIF-179 OI-049): as the logged-in owner, USER SAVE writes the nine SYS* identity tables to their one home and USER VERIFY round-trips them through a private temp dir, confirming counts, user id/key/profile, and every member x permission authorize() verdict. In any session SAVE/VERIFY refuse a path argument; not logged in, both refuse with the owner gate (read as unrun, not failed; the session-free proof is the identity_catalog_gate_smoke ctest). Inherits the operator session, never logs in. Explicit-run until proven, then promote.",
         false
     },
     {
@@ -809,6 +821,46 @@ constexpr std::array<RegressionSpec, 84> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::SqlselAggregatesV1
+    },
+    {
+        "SQLSEL_CASCADE",
+        "sqlsel_cascade_oracle_regression.dts",
+        "AIF-169 M1, Cascade ERP differential battery v1.4 (18 pairs; Q14 grades the F1 character + fix; Q15 v_Three_Way_Match and Q16 v_Trial_Balance run the full views after item 4; Q17 v_AR_Aging and Q18 v_AP_Aging run in full as of 2026-04-30 after Q-D1 date arithmetic) (owner 2026-11-28: \"add them as regression tests\"). Thirteen realistic ERP queries -- inventory availability and reorder, BOM explosion (Items self-join, 4-table chain), work-order status (LEFT JOIN on a NULL FK), open sales orders, late shipments (ISO-text dates with a NULL Ship_Date), trial balance (LEFT JOIN + GROUP BY + SUM over accounts with no lines), AR aging pinned to 2026-04-30, purchasing receipts, payroll NULL aggregates, correlated EXISTS, quality limits, customer pricing (NULL customer FK) -- run in SQLSEL over the shipped systems/cascade_erp x64 DBFs and in SQLite over the sealed carrier those DBFs were imported from, and compared as row multisets. THE DATASET IS THE SAME, NOT A SYNTHETIC TWIN: M0 (2026-11-28) measured all 3,012 base-table cells equal, the 71 SQLite NULL cells stored as typed blanks, zero stored as 0.0. The oracle side carries every normalization (IFNULL to blank or <UNMATCHED>, printf %.6f for computed values, CASE for a nullable aggregate); SQLSEL is never bent. Calibrated against run 1 (build 21dc600e, Nov 27 2026). Q14 (string concatenation in a projected expression, the F1 defect) is graded since the 2026-11-28 fix. READ-ONLY: opens bundle tables and the carrier, writes nothing. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselCascadeOracleV1
+    },
+    {
+        "SQLSEL_NULL_CASE",
+        "sqlsel_null_case_regression.dts",
+        "AIF-169 M2 (owner 2026-11-28, item 4): SQL NULL, CASE, COALESCE and expression aggregates in SQLSEL. Owner ruling: blank is a value, not NULL -- IS NULL is true only for computed NULL (CASE with no ELSE match, COALESCE/NVL/IFNULL over all-NULL arguments, the NULL literal), LEFT JOIN produced-absent cells, and empty SUM/AVG/MIN/MAX; since AIF-169 P3a a stored NULL is NULL too, graded by SQLSEL_STORED_NULL. Twelve marked SQLsel row multisets are compared with an in-run SQLite oracle: searched and simple CASE, CASE with no ELSE, COALESCE over a LEFT JOIN, IS NULL / IS NOT NULL on produced-absent cells, blank IS NULL = false, SUM/AVG of expressions, CASE inside SUM, COALESCE(SUM(...),0) and ROUND over aggregates, empty aggregates as NULL. Two corrective refusals: CASE ... WHEN without THEN, two-argument SUM (the VFP-nullable IS NULL refusal retired with P3a). Computed NULL displays .NULL. (owner card 2026-11-29). Self-erasing SANDBOX x64 fixtures. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselNullCaseV1
+    },
+    {
+        "SQLSEL_STORED_NULL",
+        "sqlsel_stored_null_regression.dts",
+        "AIF-169 P3a (owner 2026-11-29, \"go\" on P3; rulings R1-R5; cards: NULL displays .NULL., NULL sorts lowest): SQLSEL reads STORED NULL -- the x64 native null bitmap (P1) and VFP _NullFlags -- as SQL NULL, the same TupleCellKind::Null that CASE/COALESCE/empty aggregates produce. Twenty-four marked SQLsel row sets are compared with an in-run SQLite oracle over three SANDBOX tables (two x64, one VFP): display (.NULL. vs a blank that is NOT NULL), IS [NOT] NULL, three-valued WHERE including NOT, COALESCE and CASE, COUNT(*) vs COUNT(col), SUM/MIN/MAX skipping NULL, the NULL group of GROUP BY, an all-NULL SUM, DISTINCT, ORDER BY ASC/DESC/NULLS FIRST/NULLS LAST on the scan, expression-projection and aggregate sorts, an equi-join that never matches NULL to NULL, LEFT JOIN with a stored NULL key beside the absence it causes, outer-join absence sorting as NULL, and a three-table join mixing x64 NULL, VFP NULL and an absence. Two corrective refusals: a bad NULLS keyword and a second direction keyword. Generated by tools/cascade_erp/aif169/gen_stored_null.py. Not claimed: SQLSEL INSERT/UPDATE writing NULL (P3b), conversions (P2), index keys over NULL (P4). Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselStoredNullV1
+    },
+    {
+        "SQLSEL_DML_NULL",
+        "sqlsel_dml_null_regression.dts",
+        "AIF-169 P3b (owner 2026-11-29, \"approved\"): SQLSEL INSERT and UPDATE write SQL NULL through the house table buffer and the TBJ write-ahead journal. INSERT ... NULL and a COMPUTED NULL store NULL in a field declared NULL; R2: a nullable column an INSERT does not name is NULL, a NOT NULL one stays blank; a blank stays a blank (R3). UPDATE of a NULL cell to a value reads back as the value -- before P3b, COMMIT applied a buffered value with DbArea::set(), which never cleared the null bit, so it read back NULL. Inside one transaction a NULL then a value ends as the value, an UPDATE of a row INSERTed in the same transaction lands on it, ROLLBACK discards staged NULLs and COMMIT closes the WAL. Six marked SQLsel row sets are compared with an in-run SQLite oracle, four of them read again after CLOSE ALL and a fresh USE, over one x64 and one VFP SANDBOX table; three native LOCATE FOR ISNULL() markers check the bits on disk. Two corrective refusals: NULL into a field not declared NULL, by INSERT and by UPDATE. Crash recovery of a NULL (TBJ3) is graded by the ctest dottalkpp_journal_version_gate_test, arms N0-N6. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselDmlNullV1
+    },
+    {
+        "SQLSEL_DATE_ARITH",
+        "sqlsel_date_arith_regression.dts",
+        "AIF-169 Q-D1 (owner 2026-11-28, \"clean up date arithmetic\"): typed date arithmetic in the shared expression evaluator, exercised through SQLSEL. date - date is whole days; date + N, N + date and date - N are dates; a date operand is a D field or a CTOD/DATE/TODAY/DATEADD/GOMONTH result, and ISO text needs CTOD(). Eight marked SQLsel row multisets are compared with an in-run SQLite oracle: D - D, D + N column, a date comparison in WHERE (leap day), CTOD(text) - D, month/year/leap boundaries, DATEDIFF, SUM/MAX over a day count, and an as-of age. Five corrective refusals, per the owner card \"refuse with a clear error\": a blank date, a fractional day count, a date minus character text, date + date, and DATEDIFF over a blank date. Before Q-D1, D - D subtracted the stored YYYYMMDD numbers. Self-erasing SANDBOX fixtures. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselDateArithV1
     },
     {
         "SQLSEL_SUBQUERIES",
@@ -1031,8 +1083,51 @@ constexpr std::array<RegressionSpec, 84> kRegressionSpecs{{
     {
         "NULLASSERT",
         "vfp_null_assertions.dts",
-        "NULL IS ASSERTABLE (AIF-091, 2026-09-05). The lane could CREATE a nullable VFP table, write a null, read it, display it and filter on it -- every leg graded against bytes Visual FoxPro wrote -- and REGRESSION CURATED SUITE could reach NONE of it, because no .dts asserted a null. THIS SPEC'S FIRST RUN WAS 17/21 AND THE FOUR REDS WERE ONE DEFECT: a value write stored the value AND re-committed the null bit (DbArea::set() never touched _fd_null; storeFieldsToBuffer() recomputes the bitmap FROM _fd_null), so REPLACE VNAME WITH \"restored\" left a cell that read `restored` to `?` and `.NULL.` to LIST, and survived a close and reopen. Fixed in 22c748381; the four arms are the regression. NL_T1 IS THE DISCRIMINATOR AND THE FIXTURE IS ORDERED FOR IT: rec 2's VNAME is BLANK AND NOT NULL and sits AHEAD of the nulled rec 3, and LOCATE takes the first match from the top, so a build that answers ISNULL from emptiness lands on rec 2 and reads `blankvn`. NL_T5/T6 state the problem out loud -- the nulled cell and the blank cell BOTH read empty by value, which is why ISNULL has to exist and why its argument is never evaluated. NL_T11 is the strongest single arm: with rec 3 cleared, LOCATE FOR ISNULL(VNAME) must find REC 5, which proves three things at once -- rec 3's bit actually cleared rather than being overwritten in the value area, rec 5's bit was set by the DOTTED `.NULL.` spelling, and the two rows' bits are independent. WHY NO ARM USES `? \"NAME:\" + ISNULL(f)`, WHICH WAS THE PLAN: `?` is a SHORTCUT FOR FORMULA (shortcut_resolver.hpp), FORMULA calls eval_rhs, and eval_rhs tries its OWN scalar parser first -- which is where `+` string concatenation lives and whose four builtin tables do not contain ISNULL. Only the fallback (eval_any -> compile_where_program) knows it, and in THAT AST `+` is Arith and Arith::evalString returns a NUMBER. PREDICTED FROM THE CODE, THEN MEASURED by the spec's own NL_P2 probe, which printed a bare `0` AND SWALLOWED THE LABEL -- so a spec written that way would have emitted one anonymous zero per arm and the marker-count discipline could not have seen it. This is a property of the whole FunctionCategory::Cursor category, not of one function; the catalogue already files the same note one entry above ISNULL's, about RECNO. So every marker here is a FIELD-VALUE comparison and the nulls are asserted through LOCATE FOR ISNULL(<field>), the FOR-predicate path the feature was built for. COVERAGE: bit index (T2 -- ID and VNAME do not own adjacent bits, because a Varchar owns a varlength bit too; two commits in this lane exist because that order was got wrong); field and row isolation (T3, T4, T7); the write reached DISK (T8, T9, T12 -- close and reopen, the only question a suite can ask that a staged row cannot answer for itself); the bit CLEARS (T10, T11); refusal on a non-nullable field (T13, T14); refusal under TABLE BUFFER (T15, T16, run LAST because they touch a session setting, and buffering is restored OFF). Neither refusal arm claims a MESSAGE appeared -- console text is unreadable by a marker -- so both ask the answerable questions instead: did the value survive, and did the refusal leave the rest of the bitmap alone. NOT CLAIMED, stated rather than implied: that no OTHER row is null (no marker in this language can assert an absence, and an errored marker PRINTS NOTHING rather than going red); that LIST prints `.NULL.` (true, proven by hand in 11b40895a, and console text); anything about null ORDERING (opened NOINDEX throughout, and what a CDX/CNX/LMDB backend makes of a null key is unclaimed by this lane); ISNULL over a JOINED or TupleRow source; what VFP's own APPEND BLANK writes into a bitmap. 21 GRADED MARKERS -- 5 NL_G* guards, 16 NL_T* arms -- plus 3 UNGRADED NL_P* probes that are not part of the 21. COUNT THEM: a transcript with 20 is a spec that lost a claim, not a spec that passed. If any NL_G* reds, treat every NL_T* as UNPROVEN; the arms read fields of rows the guards establish. Disposable table, rebuilt every run, mints no catalog rows. Explicit-run until soaked: TWO GREEN 21/21 RUNS, 2026-09-05, the second on a build nobody had changed anything on -- the first proved the fix, the second proves the spec. PROMOTED TO THE DEFAULT SUITE 2026-09-05. THREE GREEN 21/21 RUNS BEFORE THE FLAG MOVED: two by DOTSCRIPT (the second on a build nobody had changed anything on -- the first proved the fix, the second proves the spec) and one by REGRESSION RUN NULLASSERT, which is a DIFFERENT measurement and was treated as one: it exercises the bracketed path and the L3 isolation arm, machinery a bare DOTSCRIPT never touches (L3 6/6 before, 21/21, L3 6/6 after, production catalog 279 rows on both reads). THE REASON FOR PROMOTION IS A MEASURED COVERAGE HOLE, NOT THE SOAK ALONE -- the RELSCOPE2 precedent. REGRESSION CURATED SUITE COULD NOT REACH ONE INCH OF THIS LANE: not CREATE VFP with NULL, not REPLACE ... WITH NULL, not the .NULL. spelling, not ISNULL in a predicate, not the clear path, not either refusal. Six commits of engine work behind a suite that would have stayed green through all of it. THE COST IS THE CHEAPEST IN THE SUITE: no catalog rows (none of the three minting verbs), no LMDB, no index containers, one disposable VFP table rebuilt and overwritten every run in DBF/SANDBOX -- the SDVIS pattern. IT RUNS LAST BY DECLARATION ORDER AND THAT IS THE SAFE POSITION: it re-points the DBF slot to SANDBOX and does NOT restore it (SDVIS does the same), and nothing in the suite runs after it except the L3 AFTER arm, which sets its own slots. It restores TABLE BUFFER to OFF, which is the only session setting it touches. It inherits INDEXES and LMDB rather than re-pointing them -- the same standing fixture omission recorded against MWXSHAKE section 5C and OPENJOIN, harmless here because this spec builds no containers, and it will stop being harmless the moment an arm needs an index. NOT YET VERIFIED IN-SUITE at the time of writing, which is the property a single-spec run cannot prove: order-independence when it inherits WSENV's open areas and path slots. VERIFIED IN-SUITE 2026-09-05 ON THE PROMOTING BUILD (c1678d167 plus this uncommitted registry edit; build/src/Release/dottalkpp.exe stamped Sep 5 2026 17:39), and every clause above is LEFT STANDING because it was true when it was written. THE LISTING WAS READ BEFORE THE RUN, which is the check the sentence below demands and the one NAV_NATURAL's entry records a wasted REGRESSION CURATED SUITE for: REGRESSION LIST showed NULLASSERT [curated suite], so the rebuild took and the entry was live rather than merely edited. Run as the TWENTY-SEVENTH AND LAST spec of REGRESSION CURATED SUITE: 21 of 21, full count, five NL_G* guards and sixteen NL_T* arms, with the two ungraded probes behaving exactly as this entry predicts -- NL_P1 printing .T., and NL_P2 printing a bare anonymous `0` with its label swallowed, so the `+` finding above is now reproduced INSIDE THE SUITE and not only in a single-spec run. IT MINTED NOTHING, measured rather than assumed: seven specs took scratch brackets this run, wscat_run_298 through 304, and NULLASSERT WAS NOT AMONG THEM; the L3 isolation arm read six of six at both ends and the production catalog at 279 rows before and after. ORDER-INDEPENDENCE IS DEMONSTRATED RATHER THAN ASSUMED, which is the one thing this run adds over the three that preceded it: it inherited WSENV's session with the DBF slot left on the bare data/DBF root rather than the DBF/SANDBOX its earlier greens started from, re-pointed ONLY DBF in its own opening line, and built its fixture from a slate WSENV's teardown had cleared -- so it depended on nothing it inherited, and the single-slot re-pointing noted against MWXSHAKE section 5C is confirmed harmless HERE while remaining the same standing omission everywhere. WHAT THIS RUN STILL DOES NOT SETTLE -- AND THIS PARAGRAPH IS A CORRECTION, because the sentence first committed here (a46fa95c9) said something THE SPEC'S OWN HEADER REFUTES ON LINE 171. IT IS NOT TRUE that NULLASSERT has never run against a pre-fix binary. Its FIRST RUN -- 2026-09-05, build Sep 05 2026 08:29:36 (11b40895 dirty) -- was 17 OF 21, with exactly NL_T11, NL_T12, NL_T14 and NL_T16 red and all five guards green, which is the prediction element for element; and the header records that the four arms were DELIBERATELY NOT RETUNED afterwards, so the markers that went red are the markers that ship. The four reds are a MEASUREMENT. This spec is known to be capable of failing, and it failed for the reason the fix addresses. THE REAL REMAINING GAP IS NARROWER, AND IT IS THE ONE THAT MATTERS FOR A PROMOTED SPEC: that 17/21 was taken by DOTSCRIPT. THE BRACKETED REGRESSION PATH -- the grader REGRESSION CURATED SUITE actually runs through, with its L3 isolation arm and its pass/fail rollup -- HAS ONLY EVER SEEN THIS SPEC GREEN. THAT DEBT WAS PAID 2026-09-19 AND THE BRACKETED PATH REPORTS. Two builds, FAIL then PASS, tree restored byte-identical between them. BACKED OUT (Sep 19 2026 13:18:38): NL_T11, NL_T12, NL_T14 and NL_T16 read .F., all five NL_G* guards read .T., the grader printed 'NULLASSERT: FAIL -- marker 16 mismatch' naming NL_T11 with both sides quoted, the rollup printed 'NULLASSERT: FAIL', and the L3 isolation arm read six of six at BOTH ends. RESTORED (13:21:03): all 21 markers .T., 'PASS -- 21 exact marker(s), all true and in order', rollup PASS, L3 six of six again. The four reds are the 2026-09-05 prediction element for element, on the path that had only ever seen this spec green. THE BACK-OUT WAS SIX LINES AND NOT A FILE RESTORE, which is the half worth copying. 22c748381 touched four files but only src/xbase/dbarea.cpp is the engine half, and that file has MOVED since -- 377 lines at the parent, 425 at the fix, 475 at HEAD. Restoring the parent's whole file would have backed out the fix PLUS roughly fifty lines of unrelated later work, and a red could then have been caused by either. HEAD's file was used with exactly one lambda reverted, diffed and shown to differ by those six lines and nothing else BEFORE the harness was written. The .dts was NOT touched: its four arms were deliberately never retuned after the 17/21, so restoring the spec would change what is being measured. THE GRADER FAILS FAST AND DOES NOT PRINT A COUNT ON FAILURE -- it returns at the FIRST mismatch, so the expectation of '17 of 21' was wrong about the SHAPE while right about the arms. The four reds are read off the marker LINES; the verdict off the rollup. Same property MetadataReportV1 records, second grader, and it means the arms behind the first red stay unmeasured in a failing run. AND THE HARNESS'S FIRST ATTEMPT PRODUCED A FALSE RESULT THAT READ LIKE A FINDING. Phase 2 reported FAIL too. It had not rebuilt: Copy-Item PRESERVES THE SOURCE'S LastWriteTime, the restored file came back older than the .obj phase 1 had just produced, MSBuild skipped the compile, and phase 2 re-measured the BACKED-OUT binary. Both phases stamped 13:07:33, identical. IT WAS CAUGHT BY THE BUILD-STAMP PRINT ADDED FOR THE BANNER TRAP -- an instrument for one hazard catching another -- and the stamp is now a HARD GATE that refuses to report phase 2 when the binary has not moved. A second defect in the same script: an unassigned build pipeline joined the function's output stream and polluted its return value, which is why the trap's own lines printed empty. THE BANNER TRAP REPRODUCED, SECOND INSTANCE. Both builds carry the SAME commit and the SAME dirty flag because the commit did not move and the tree is modified either way; only the TIMESTAMP separates them. tools/staging/check_soak_evidence.py proves two runs shared one build by comparing BANNERS, so it would read these two as one. METADATA_REPORTS recorded that on 2026-09-10 and this run is the corroboration. Harness: tmp/oi031/run_oi031.ps1 with dottalkpp/data/scripts/oi031_nullassert_bracketed.dts. THE ERROR IS WORTH KEEPING RATHER THAN ERASING: it is the sixth AIF-079 instance in this lane and the same shape as the others -- a claim asserted about a file without reading the file, when the file being described contained the disproof. THE FLAG FLIP NEEDS A REBUILD -- the registry is compiled in, and NAV_NATURAL's entry records a whole REGRESSION CURATED SUITE wasted on exactly that mistake, a full green over a spec that never executed, caught only because the curated listing showed it without its [curated suite] tag. Read REGRESSION LIST for the tag before believing the run. CORRECTED 2026-09-08, AND THE CORRECTED CLAUSE IS THE ONE THIS ENTRY ARGUED HARDEST FOR: \"IT RUNS LAST BY DECLARATION ORDER AND THAT IS THE SAFE POSITION\" IS FALSE. RUNNING LAST IS ONLY SAFE IF NOTHING RUNS AFTER, and an operator running an explicit spec afterward -- REGRESSION CURATED SUITE then REGRESSION PKPOLICY, which is an ordinary thing to type -- is exactly that. Measured 2026-09-08: that sequence turned four PKPOLICY markers red while PKPOLICY alone read 15 of 15, reproduced down to REGRESSION NULLASSERT then REGRESSION PKPOLICY (481 lines), then to a bare DOTSCRIPT of this spec's own file (365), then to LINES 1-278 OF IT (318) -- a cut of 23 executable lines in which NOT ONE NULL IS WRITTEN. AND THE RISK THIS ENTRY NAMED WAS THE WRONG ONE. The unrestored DBF slot was INNOCENT: it points at DBF/SANDBOX, which is where PKPOLICY builds its own fixtures anyway, and PKPOLICY re-points all three slots itself. What actually leaked was DbArea::_null_layout -- assigned in ONE place (partitionTrailingSystemField) and reset in NONE, because clearFields() and DbArea::close() are two hand-maintained teardown lists over the same members and BOTH skipped it. So this spec's CREATE VFP NULLSPEC left a VARCHAR bit layout in area 1; the next table opened there had isVarlengthField_() answer from it and storeFieldsToBuffer() write a LENGTH BYTE into the last byte of a plain C() field, on disk, with nothing refused and nothing printed. Fixed in 5e54df79e. THE LESSON FOR THIS ENTRY IS NOT THAT THE SLOT ANALYSIS WAS SLOPPY -- it was careful, and it enumerated what this spec re-points and does not restore. It is that a spec can leak state NOBODY HAS THOUGHT TO ENUMERATE, so \"it runs last\" is a statement about ORDER and never a proof of ISOLATION. VARCHARRESET (8885ab999) is the arm that now asserts the thing this paragraph could only assume: that closing a varchar table leaves its area clean.",
+        "NULL IS ASSERTABLE (AIF-091, 2026-09-05). The lane could CREATE a nullable VFP table, write a null, read it, display it and filter on it -- every leg graded against bytes Visual FoxPro wrote -- and REGRESSION CURATED SUITE could reach NONE of it, because no .dts asserted a null. THIS SPEC'S FIRST RUN WAS 17/21 AND THE FOUR REDS WERE ONE DEFECT: a value write stored the value AND re-committed the null bit (DbArea::set() never touched _fd_null; storeFieldsToBuffer() recomputes the bitmap FROM _fd_null), so REPLACE VNAME WITH \"restored\" left a cell that read `restored` to `?` and `.NULL.` to LIST, and survived a close and reopen. Fixed in 22c748381; the four arms are the regression. NL_T1 IS THE DISCRIMINATOR AND THE FIXTURE IS ORDERED FOR IT: rec 2's VNAME is BLANK AND NOT NULL and sits AHEAD of the nulled rec 3, and LOCATE takes the first match from the top, so a build that answers ISNULL from emptiness lands on rec 2 and reads `blankvn`. NL_T5/T6 state the problem out loud -- the nulled cell and the blank cell BOTH read empty by value, which is why ISNULL has to exist and why its argument is never evaluated. NL_T11 is the strongest single arm: with rec 3 cleared, LOCATE FOR ISNULL(VNAME) must find REC 5, which proves three things at once -- rec 3's bit actually cleared rather than being overwritten in the value area, rec 5's bit was set by the DOTTED `.NULL.` spelling, and the two rows' bits are independent. WHY NO ARM USES `? \"NAME:\" + ISNULL(f)`, WHICH WAS THE PLAN: `?` is a SHORTCUT FOR FORMULA (shortcut_resolver.hpp), FORMULA calls eval_rhs, and eval_rhs tries its OWN scalar parser first -- which is where `+` string concatenation lives and whose four builtin tables do not contain ISNULL. Only the fallback (eval_any -> compile_where_program) knows it, and in THAT AST `+` is Arith and Arith::evalString returns a NUMBER. PREDICTED FROM THE CODE, THEN MEASURED by the spec's own NL_P2 probe, which printed a bare `0` AND SWALLOWED THE LABEL -- so a spec written that way would have emitted one anonymous zero per arm and the marker-count discipline could not have seen it. This is a property of the whole FunctionCategory::Cursor category, not of one function; the catalogue already files the same note one entry above ISNULL's, about RECNO. So every marker here is a FIELD-VALUE comparison and the nulls are asserted through LOCATE FOR ISNULL(<field>), the FOR-predicate path the feature was built for. COVERAGE: bit index (T2 -- ID and VNAME do not own adjacent bits, because a Varchar owns a varlength bit too; two commits in this lane exist because that order was got wrong); field and row isolation (T3, T4, T7); the write reached DISK (T8, T9, T12 -- close and reopen, the only question a suite can ask that a staged row cannot answer for itself); the bit CLEARS (T10, T11); refusal on a non-nullable field (T13, T14); a NULL under TABLE BUFFER (T15, T16, run LAST because they touch a session setting, and buffering is restored OFF; until AIF-169 P3b, 2026-11-29, these asserted a REFUSAL because the buffer could not say NULL -- P3b gave it a null mark, the refusal was lifted by owner ruling, and they now assert the record is untouched until COMMIT and that COMMIT sets the bit). Neither refusal arm (T13, T14) claims a MESSAGE appeared -- console text is unreadable by a marker -- so both ask the answerable questions instead: did the value survive, and did the refusal leave the rest of the bitmap alone. NOT CLAIMED, stated rather than implied: that no OTHER row is null (no marker in this language can assert an absence, and an errored marker PRINTS NOTHING rather than going red); that LIST prints `.NULL.` (true, proven by hand in 11b40895a, and console text); anything about null ORDERING (opened NOINDEX throughout, and what a CDX/CNX/LMDB backend makes of a null key is unclaimed by this lane); ISNULL over a JOINED or TupleRow source; what VFP's own APPEND BLANK writes into a bitmap. 21 GRADED MARKERS -- 5 NL_G* guards, 16 NL_T* arms -- plus 3 UNGRADED NL_P* probes that are not part of the 21. COUNT THEM: a transcript with 20 is a spec that lost a claim, not a spec that passed. If any NL_G* reds, treat every NL_T* as UNPROVEN; the arms read fields of rows the guards establish. Disposable table, rebuilt every run, mints no catalog rows. Explicit-run until soaked: TWO GREEN 21/21 RUNS, 2026-09-05, the second on a build nobody had changed anything on -- the first proved the fix, the second proves the spec. PROMOTED TO THE DEFAULT SUITE 2026-09-05. THREE GREEN 21/21 RUNS BEFORE THE FLAG MOVED: two by DOTSCRIPT (the second on a build nobody had changed anything on -- the first proved the fix, the second proves the spec) and one by REGRESSION RUN NULLASSERT, which is a DIFFERENT measurement and was treated as one: it exercises the bracketed path and the L3 isolation arm, machinery a bare DOTSCRIPT never touches (L3 6/6 before, 21/21, L3 6/6 after, production catalog 279 rows on both reads). THE REASON FOR PROMOTION IS A MEASURED COVERAGE HOLE, NOT THE SOAK ALONE -- the RELSCOPE2 precedent. REGRESSION CURATED SUITE COULD NOT REACH ONE INCH OF THIS LANE: not CREATE VFP with NULL, not REPLACE ... WITH NULL, not the .NULL. spelling, not ISNULL in a predicate, not the clear path, not either refusal. Six commits of engine work behind a suite that would have stayed green through all of it. THE COST IS THE CHEAPEST IN THE SUITE: no catalog rows (none of the three minting verbs), no LMDB, no index containers, one disposable VFP table rebuilt and overwritten every run in DBF/SANDBOX -- the SDVIS pattern. IT RUNS LAST BY DECLARATION ORDER AND THAT IS THE SAFE POSITION: it re-points the DBF slot to SANDBOX and does NOT restore it (SDVIS does the same), and nothing in the suite runs after it except the L3 AFTER arm, which sets its own slots. It restores TABLE BUFFER to OFF, which is the only session setting it touches. It inherits INDEXES and LMDB rather than re-pointing them -- the same standing fixture omission recorded against MWXSHAKE section 5C and OPENJOIN, harmless here because this spec builds no containers, and it will stop being harmless the moment an arm needs an index. NOT YET VERIFIED IN-SUITE at the time of writing, which is the property a single-spec run cannot prove: order-independence when it inherits WSENV's open areas and path slots. VERIFIED IN-SUITE 2026-09-05 ON THE PROMOTING BUILD (c1678d167 plus this uncommitted registry edit; build/src/Release/dottalkpp.exe stamped Sep 5 2026 17:39), and every clause above is LEFT STANDING because it was true when it was written. THE LISTING WAS READ BEFORE THE RUN, which is the check the sentence below demands and the one NAV_NATURAL's entry records a wasted REGRESSION CURATED SUITE for: REGRESSION LIST showed NULLASSERT [curated suite], so the rebuild took and the entry was live rather than merely edited. Run as the TWENTY-SEVENTH AND LAST spec of REGRESSION CURATED SUITE: 21 of 21, full count, five NL_G* guards and sixteen NL_T* arms, with the two ungraded probes behaving exactly as this entry predicts -- NL_P1 printing .T., and NL_P2 printing a bare anonymous `0` with its label swallowed, so the `+` finding above is now reproduced INSIDE THE SUITE and not only in a single-spec run. IT MINTED NOTHING, measured rather than assumed: seven specs took scratch brackets this run, wscat_run_298 through 304, and NULLASSERT WAS NOT AMONG THEM; the L3 isolation arm read six of six at both ends and the production catalog at 279 rows before and after. ORDER-INDEPENDENCE IS DEMONSTRATED RATHER THAN ASSUMED, which is the one thing this run adds over the three that preceded it: it inherited WSENV's session with the DBF slot left on the bare data/DBF root rather than the DBF/SANDBOX its earlier greens started from, re-pointed ONLY DBF in its own opening line, and built its fixture from a slate WSENV's teardown had cleared -- so it depended on nothing it inherited, and the single-slot re-pointing noted against MWXSHAKE section 5C is confirmed harmless HERE while remaining the same standing omission everywhere. WHAT THIS RUN STILL DOES NOT SETTLE -- AND THIS PARAGRAPH IS A CORRECTION, because the sentence first committed here (a46fa95c9) said something THE SPEC'S OWN HEADER REFUTES ON LINE 171. IT IS NOT TRUE that NULLASSERT has never run against a pre-fix binary. Its FIRST RUN -- 2026-09-05, build Sep 05 2026 08:29:36 (11b40895 dirty) -- was 17 OF 21, with exactly NL_T11, NL_T12, NL_T14 and NL_T16 red and all five guards green, which is the prediction element for element; and the header records that the four arms were DELIBERATELY NOT RETUNED afterwards, so the markers that went red are the markers that ship. The four reds are a MEASUREMENT. This spec is known to be capable of failing, and it failed for the reason the fix addresses. THE REAL REMAINING GAP IS NARROWER, AND IT IS THE ONE THAT MATTERS FOR A PROMOTED SPEC: that 17/21 was taken by DOTSCRIPT. THE BRACKETED REGRESSION PATH -- the grader REGRESSION CURATED SUITE actually runs through, with its L3 isolation arm and its pass/fail rollup -- HAS ONLY EVER SEEN THIS SPEC GREEN. THAT DEBT WAS PAID 2026-09-19 AND THE BRACKETED PATH REPORTS. Two builds, FAIL then PASS, tree restored byte-identical between them. BACKED OUT (Sep 19 2026 13:18:38): NL_T11, NL_T12, NL_T14 and NL_T16 read .F., all five NL_G* guards read .T., the grader printed 'NULLASSERT: FAIL -- marker 16 mismatch' naming NL_T11 with both sides quoted, the rollup printed 'NULLASSERT: FAIL', and the L3 isolation arm read six of six at BOTH ends. RESTORED (13:21:03): all 21 markers .T., 'PASS -- 21 exact marker(s), all true and in order', rollup PASS, L3 six of six again. The four reds are the 2026-09-05 prediction element for element, on the path that had only ever seen this spec green. THE BACK-OUT WAS SIX LINES AND NOT A FILE RESTORE, which is the half worth copying. 22c748381 touched four files but only src/xbase/dbarea.cpp is the engine half, and that file has MOVED since -- 377 lines at the parent, 425 at the fix, 475 at HEAD. Restoring the parent's whole file would have backed out the fix PLUS roughly fifty lines of unrelated later work, and a red could then have been caused by either. HEAD's file was used with exactly one lambda reverted, diffed and shown to differ by those six lines and nothing else BEFORE the harness was written. The .dts was NOT touched: its four arms were deliberately never retuned after the 17/21, so restoring the spec would change what is being measured. THE GRADER FAILS FAST AND DOES NOT PRINT A COUNT ON FAILURE -- it returns at the FIRST mismatch, so the expectation of '17 of 21' was wrong about the SHAPE while right about the arms. The four reds are read off the marker LINES; the verdict off the rollup. Same property MetadataReportV1 records, second grader, and it means the arms behind the first red stay unmeasured in a failing run. AND THE HARNESS'S FIRST ATTEMPT PRODUCED A FALSE RESULT THAT READ LIKE A FINDING. Phase 2 reported FAIL too. It had not rebuilt: Copy-Item PRESERVES THE SOURCE'S LastWriteTime, the restored file came back older than the .obj phase 1 had just produced, MSBuild skipped the compile, and phase 2 re-measured the BACKED-OUT binary. Both phases stamped 13:07:33, identical. IT WAS CAUGHT BY THE BUILD-STAMP PRINT ADDED FOR THE BANNER TRAP -- an instrument for one hazard catching another -- and the stamp is now a HARD GATE that refuses to report phase 2 when the binary has not moved. A second defect in the same script: an unassigned build pipeline joined the function's output stream and polluted its return value, which is why the trap's own lines printed empty. THE BANNER TRAP REPRODUCED, SECOND INSTANCE. Both builds carry the SAME commit and the SAME dirty flag because the commit did not move and the tree is modified either way; only the TIMESTAMP separates them. tools/staging/check_soak_evidence.py proves two runs shared one build by comparing BANNERS, so it would read these two as one. METADATA_REPORTS recorded that on 2026-09-10 and this run is the corroboration. Harness: tmp/oi031/run_oi031.ps1 with dottalkpp/data/scripts/oi031_nullassert_bracketed.dts. THE ERROR IS WORTH KEEPING RATHER THAN ERASING: it is the sixth AIF-079 instance in this lane and the same shape as the others -- a claim asserted about a file without reading the file, when the file being described contained the disproof. THE FLAG FLIP NEEDS A REBUILD -- the registry is compiled in, and NAV_NATURAL's entry records a whole REGRESSION CURATED SUITE wasted on exactly that mistake, a full green over a spec that never executed, caught only because the curated listing showed it without its [curated suite] tag. Read REGRESSION LIST for the tag before believing the run. CORRECTED 2026-09-08, AND THE CORRECTED CLAUSE IS THE ONE THIS ENTRY ARGUED HARDEST FOR: \"IT RUNS LAST BY DECLARATION ORDER AND THAT IS THE SAFE POSITION\" IS FALSE. RUNNING LAST IS ONLY SAFE IF NOTHING RUNS AFTER, and an operator running an explicit spec afterward -- REGRESSION CURATED SUITE then REGRESSION PKPOLICY, which is an ordinary thing to type -- is exactly that. Measured 2026-09-08: that sequence turned four PKPOLICY markers red while PKPOLICY alone read 15 of 15, reproduced down to REGRESSION NULLASSERT then REGRESSION PKPOLICY (481 lines), then to a bare DOTSCRIPT of this spec's own file (365), then to LINES 1-278 OF IT (318) -- a cut of 23 executable lines in which NOT ONE NULL IS WRITTEN. AND THE RISK THIS ENTRY NAMED WAS THE WRONG ONE. The unrestored DBF slot was INNOCENT: it points at DBF/SANDBOX, which is where PKPOLICY builds its own fixtures anyway, and PKPOLICY re-points all three slots itself. What actually leaked was DbArea::_null_layout -- assigned in ONE place (partitionTrailingSystemField) and reset in NONE, because clearFields() and DbArea::close() are two hand-maintained teardown lists over the same members and BOTH skipped it. So this spec's CREATE VFP NULLSPEC left a VARCHAR bit layout in area 1; the next table opened there had isVarlengthField_() answer from it and storeFieldsToBuffer() write a LENGTH BYTE into the last byte of a plain C() field, on disk, with nothing refused and nothing printed. Fixed in 5e54df79e. THE LESSON FOR THIS ENTRY IS NOT THAT THE SLOT ANALYSIS WAS SLOPPY -- it was careful, and it enumerated what this spec re-points and does not restore. It is that a spec can leak state NOBODY HAS THOUGHT TO ENUMERATE, so \"it runs last\" is a statement about ORDER and never a proof of ISOLATION. VARCHARRESET (8885ab999) is the arm that now asserts the thing this paragraph could only assume: that closing a varchar table leaves its area clean. 2026-11-29 (AIF-169 marker line): the probe NL_P2 (\"label:\" + ISNULL(VNAME)) printed a bare 0 because the '?' scalar evaluator had no ISNULL() and the predicate evaluator read the label as a number. The scalar path now evaluates ISNULL, RECNO, RECCOUNT, EOF, BOF and DELETED and lexes .AND./.OR./.NOT.; the predicate path joins text + logical as .T./.F. and refuses text + number with a type-mismatch error. NL_P2 is now graded, so this spec counts 22 markers, not 21.",
         true,   // PROMOTED 2026-09-05 -- three green 21/21 runs before the flag moved (two DOTSCRIPT, one REGRESSION RUN), then VERIFIED IN-SUITE the same day, 27th and last in REGRESSION CURATED SUITE; see the summary for the coverage argument and for what the run still does not settle
+        false,
+        RegressionValidator::RemainingDefaultV1
+    }
+    ,
+    {
+        "NULL_CONVERT",
+        "null_convert_regression.dts",
+        "NULL SURVIVES EVERY CONVERSION (AIF-169 P2, owner 2026-11-29: \"continue\" on the P2 plan, and the decision card: refuse, naming field and count, when a NULL lands where NULL cannot be stored). Until P2 every rewrite path -- COPY TO ... AS, the FIELDMGR rewrite behind MODIFY STRUCTURE, SORT TO -- copied each cell as set(get()); get() of a NULL is \"\", so a NULL arrived as a blank and nothing said so. This spec builds an x64 and a VFP source holding NULL, a blank and a zero, runs every path, CLOSES ALL and grades the bits on DISK with LOCATE FOR ISNULL(): x64->x64, x64->VFP, VFP->x64 and VFP->VFP carry the declaration and every bit, and a blank or a zero stays NOT NULL (R3); the FIELDMGR rewrite keeps them; IMPORTSQL FILE ... NULL AS <token> stores NULL in a nullable field while an empty cell stays blank. The refusals are asserted twice, by the absent output (FILE(), or a sentinel row still last) and by the transcript naming field and count: COPY AS FOX26 of a table holding NULL, SORT TO while an output field holds NULL, an import aimed at a field not declared NULL, and DDL CREATE DBF MSDOS of a schema field declared nullable. A nullable table that holds no NULL still copies AS FOX26, with a note that the declaration is dropped. NOT CLAIMED: DDL's positive X64 path (it writes under TMP, which this spec cannot USE by a stable path) and NULL index keys (P4). CHANGED 2026-11-29 (owner \"all in recommended order\"): SORT TO now keeps a VFP or X64 source's format through the COPY TO ... AS field rules (xbase/rewrite_specs.hpp), so it CARRIES NULL -- NC_T17 through NC_T17F read an x64 and a VFP sort back from disk -- instead of refusing. The SORT refusal stays for a classic source, which cannot hold NULL, so this spec no longer reaches it. Plain COPY TO (a byte copy) is now measured too, NC_T17G/H, and DDL's positive X64 path, NC_T17I (TMP pointed at the sandbox for that one command): 30 markers, and 4 refusal fragments instead of 5.",
+        true,   // PROMOTED 2026-11-30 (owner card): two PASS on build a5c14ecc (Nov 30 2026 05:48:12), coordination/SOAK_EVIDENCE.md
+        false,
+        RegressionValidator::NullConvertV1,
+        true    // routed channel: the COPY and SORT refusals print through cli::cmdout
+    },
+    {
+        "NULL_INDEX",
+        "null_index_regression.dts",
+        "NULL IN AN INDEX KEY (AIF-169 P4, owner \"go\" 2026-11-29). Until P4 every key builder read the cell with get(), and get() of a NULL is \"\", so a NULL was keyed exactly like a blank: it sorted among the blanks, and a blank -> NULL edit kept the same key, so the index never moved the row. The rulings read back: a blank in a nullable column is a VALUE (R3); NULL is the LOWEST value, first under ASC and last under DESC (card 2026-11-29); an equality SEEK never lands on a NULL row (R5). One fixture (BRAVO, NULL, blank, ALPHA, NULL) on three backends, because they key differently: the LMDB-backed CDX stores key bytes, so a tag over a nullable field puts a class byte ahead of each key (xindex/null_key.hpp) -- graded for order, DESC, SEEK, a live blank -> NULL and NULL -> value edit, and a BUILDLMDB rebuild that must agree with the live order; CNX stores recnos and orders from the live table -- the same arms; native CDX-V64 in RAM is static -- order, DESC, and a REINDEX after the edit. NOT CLAIMED: INX (INDEX ON) keys, which still put a NULL among the blanks (P4 follow-up); the refusal of an LMDB tag built before P4 on a nullable field (the P4 engine cannot write one, so CdxBackend::setTag's check is reviewed, not run). CHANGED 2026-11-30 (owner card, option A): CNX and native CDX used to put a BLANK after every value while LMDB put it before; all three now order NULL, then blank, then values, and NX_C4/NX_C5 and NX_N3/NX_N4 pin it (31 markers).",
+        true,   // PROMOTED 2026-11-30 (owner card): two PASS on build a5c14ecc (Nov 30 2026 05:48:12), coordination/SOAK_EVIDENCE.md
+        false,
+        RegressionValidator::NullIndexV1
+    },
+    {
+        "FORMULA_MARKERS",
+        "formula_markers_regression.dts",
+        "WHAT A '?' MARKER CAN SAY (AIF-169 marker line, owner 2026-11-29: \"Fix the marker line\"). Before the fix a marker of the form \"LABEL:\" + <expr> printed a bare 0 -- the label swallowed -- whenever <expr> used .AND./.OR./.NOT., RECNO(), RECCOUNT(), EOF(), BOF(), DELETED() or ISNULL(): the scalar evaluator behind '?' had none of them, so the expression fell to the predicate evaluator, which read the label as a number. NULL_CONVERT lost 5 markers and NULL_INDEX 4 to it on their first runs. Now the scalar path lexes the dotted operators and evaluates those cursor functions against the open table; the predicate path joins text + a logical as .T./.F.; and text + a number there refuses with an operator/operand type mismatch error that FORMULA prints, instead of a silent 0. Twelve FM_ markers (one per form, on an X64 fixture with a NULL row and a blank row; EOF() and BOF() on a second, empty table, because SKIP here stops on the last row instead of stepping onto an EOF row) plus the refusal text. CHANGED 2026-11-30 after the first Windows run: FM_8/FM_9 moved to the empty table, and a logical field now reads as a logical value in the scalar path (it printed the byte T). MUTATING (SANDBOX; the table is erased at the end).",
+        true,   // PROMOTED 2026-11-30 (owner card): two PASS on build a5c14ecc (Nov 30 2026 05:48:12), coordination/SOAK_EVIDENCE.md
+        false,
+        RegressionValidator::FormulaMarkersV1
+    },
+    {
+        "NULL_INX",
+        "null_inx_regression.dts",
+        "NULL IN AN INX KEY (AIF-169, owner 2026-11-29: \"all in recommended order\", INX after the marker line). INDEX ON and REINDEX keyed every row from get(), and get() of a NULL is \"\", so a NULL was keyed exactly like a blank: it sorted among the blanks and INDEXSEEK for a blank could land on it. INX now uses the P4 rule (include/cli/inx_null.hpp): a nullable field's key carries a class byte, NULL 0x00 and value 0x01, so NULL is first under ASC and last under DESC and a seek probe never equals a NULL key; a 2INX key over a nullable field is one byte longer, which is also how an INX written before the change is recognised. SET INDEX and INDEXSEEK refuse such a file by name and REINDEX INX rebuilds it. INX attaches to classic tables only, so the fixture is a VFP table. Nineteen NI_ markers (2INX ASC and DESC, 1INX, a blank -> NULL edit rebuilt by REINDEX INX, an old-format file rebuilt and re-attached), three INDEXSEEK results read from the transcript, and the two refusals. Not covered: USE ... INDEX and WORKSPACE restore attach an INX without the SET INDEX check. MUTATING (SANDBOX; ERASE sweeps the tables and their .inx files).",
+        true,   // PROMOTED 2026-11-30 (owner card): two PASS on build a5c14ecc (Nov 30 2026 05:48:12), coordination/SOAK_EVIDENCE.md
+        false,
+        RegressionValidator::NullInxV1,
+        true    // routed channel: the SET INDEX refusal prints through cli::cmdout
+    },
+    {
+        "X64NULLASSERT",
+        "x64_null_assertions.dts",
+        "x64 NATIVE NULL IS ASSERTABLE (AIF-169 P1, 2026-11-29). The x64 twin of NULLASSERT. Until P1, CREATE X64 ... NULL made a NOT NULL field and said nothing: the x64 writer wrote every descriptor's flags as zero and never read the NULL declaration. P1 gives x64 a declared trailing null bitmap (DESIGN_X64_NATIVE_NULL_V1 sections 3.1-3.4; rulings R1-R3). 22 graded lines, 6 guards (XN_G*) and 16 arms (XN_T*), every one a field-value comparison after LOCATE FOR ISNULL(...), as in NULLASSERT. Nine nullable fields make the bitmap two bytes and F9 owns bit 8, so XN_T4 and XN_T10 can only pass if the second byte is placed and sized right. XN_T3 nulls a date. XN_T13 is R2: an APPEND BLANK row is blank, not NULL. XN_T14 asks PRIMARY on a NULL field and requires that nothing was generated; XN_T15 is its control, PRIMARY on a NOT NULL field of the same table generating KEYNO = 7. NOT CLAIMED HERE: byte layout, byte identity of tables with no NULL field, and the reader's refusals of tampered headers -- a marker cannot read bytes, and those live in the ctest dottalkpp_x64_null_format_test. Not in the curated suite until it has three green runs.",
+        true,   // PROMOTED 2026-11-30 (owner "yes"): two PASS on build 0c098c84 (Nov 30 2026 06:03:08), coordination/SOAK_EVIDENCE.md
         false,
         RegressionValidator::RemainingDefaultV1
     }
@@ -1201,7 +1296,7 @@ const RegressionGroup kRegressionGroups[] = {
      "INDEX_X32 INDEX_X64 X64_METRICS SQLSEL_BUFFER_VIS NULLASSERT VARCHARRESET",
      "x32/x64 index fixtures and SQL buffer fixtures; no child processes."},
     {"SQL_QUERY", "mode routing -> select -> joins -> equivalent execution paths",
-     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL",
+     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
      "SQL scripts create SANDBOX fixtures; SQLite oracle supplied by the engine."},
     {"SQL_DML", "SQL mutations -> transactions -> index maintenance -> read visibility",
      "SQLSEL_DML SQLSEL_BUFFER_VIS INDEX_X64 NULLASSERT",
@@ -2776,6 +2871,200 @@ bool validate_sqlsel_set_operations(const std::string& transcript)
     return true;
 }
 
+// AIF-169 M1: the Cascade battery. Pairs are unordered because N-type CDX keys
+// order lexicographically and the oracle is a multiset claim, not an order claim.
+// CASOR-S14 grades the F1 fix: character `+` in a projection concatenates (2026-11-28).
+// CASOR-S15/S16 (v1.3, item 4) are the full v_Three_Way_Match and v_Trial_Balance views.
+// CASOR-S17/S18 (v1.4, Q-D1) are the full aging views with a pinned as-of date.
+bool validate_sqlsel_cascade_oracle(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 18> pairs{{
+        {"CASOR-S01", "CASOR-O01", true},
+        {"CASOR-S02", "CASOR-O02", true},
+        {"CASOR-S03", "CASOR-O03", true},
+        {"CASOR-S04", "CASOR-O04", true},
+        {"CASOR-S05", "CASOR-O05", true},
+        {"CASOR-S06", "CASOR-O06", true},
+        {"CASOR-S07", "CASOR-O07", true},
+        {"CASOR-S08", "CASOR-O08", true},
+        {"CASOR-S09", "CASOR-O09", true},
+        {"CASOR-S10", "CASOR-O10", true},
+        {"CASOR-S11", "CASOR-O11", true},
+        {"CASOR-S12", "CASOR-O12", true},
+        {"CASOR-S13", "CASOR-O13", true},
+        {"CASOR-S14", "CASOR-O14", true},  // F1 arm: character + concatenation (fixed 2026-11-28)
+        {"CASOR-S15", "CASOR-O15", true},  // v_Three_Way_Match: CASE/COALESCE/ROUND over SUM(a*b)
+        {"CASOR-S16", "CASOR-O16", true},  // v_Trial_Balance: COALESCE(SUM(..),0.0), empty aggregates
+        {"CASOR-S17", "CASOR-O17", true},  // v_AR_Aging as of 2026-04-30: date - date (Q-D1)
+        {"CASOR-S18", "CASOR-O18", true}   // v_AP_Aging as of 2026-04-30: LEFT JOIN + date - date
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_CASCADE", pairs)) return false;
+    std::cout << "SQLSEL_CASCADE: 18/18 Cascade row multisets equal SQLite.\n";
+    return true;
+}
+
+// AIF-169 M2: SQL NULL, CASE, COALESCE and expression aggregates (owner 2026-11-28).
+// Ruling: blank is a value, not NULL. Refusals are checked as fragments because the
+// parse-error prefix belongs to the SQLSEL front end, not to this spec.
+bool validate_sqlsel_null_case(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 12> pairs{{
+        {"NC-S01", "NC-O01", true},
+        {"NC-S02", "NC-O02", true},
+        {"NC-S03", "NC-O03", true},
+        {"NC-S04", "NC-O04", true},
+        {"NC-S05", "NC-O05", true},
+        {"NC-S06", "NC-O06", true},
+        {"NC-S07", "NC-O07", true},
+        {"NC-S08", "NC-O08", true},
+        {"NC-S09", "NC-O09", true},
+        {"NC-S10", "NC-O10", true},
+        {"NC-S11", "NC-O11", true},
+        {"NC-S12", "NC-O12", true}
+    }};
+    // AIF-169 P3a: the VFP-nullable IS NULL refusal retired -- SQLSEL now reads
+    // stored NULL, graded by SQLSEL_STORED_NULL.
+    static constexpr std::array<const char*, 2> refusals{{
+        "CASE ... WHEN needs THEN",
+        "aggregate argument 'QTY,PRICE' must be one column or expression"
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_NULL_CASE", pairs)) return false;
+    for (const char* fragment : refusals) {
+        if (transcript_count(transcript, fragment) != 1) {
+            std::cout << "SQLSEL_NULL_CASE: FAIL -- expected exactly one refusal containing '"
+                      << fragment << "'; got " << transcript_count(transcript, fragment) << ".\n";
+            return false;
+        }
+    }
+    std::cout << "SQLSEL_NULL_CASE: PASS -- 12/12 row multisets equal SQLite; refusals 2/2.\n";
+    return true;
+}
+
+// AIF-169 P3a: SQLSEL over STORED NULL (owner 2026-11-29). Pairs and the .dts
+// come from tools/cascade_erp/aif169/gen_stored_null.py; regenerate both together.
+bool validate_sqlsel_stored_null(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 24> pairs{{
+        {"SN-S01", "SN-O01", true},  // stored NULLs display .NULL.; the blank NAME of ID 3 stays blank
+        {"SN-S02", "SN-O02", true},  // IS NULL is true for the stored NULL only
+        {"SN-S03", "SN-O03", true},  // IS NOT NULL keeps the blank: blank is a value
+        {"SN-S04", "SN-O04", true},  // a comparison with a stored NULL is UNKNOWN, so the row is dropped
+        {"SN-S05", "SN-O05", true},  // NOT UNKNOWN is still UNKNOWN (three-valued logic)
+        {"SN-S06", "SN-O06", true},  // COALESCE and CASE see the stored NULL
+        {"SN-S07", "SN-O07", true},  // COUNT(*) counts rows; COUNT/SUM/MIN/MAX(col) skip stored NULLs
+        {"SN-S08", "SN-O08", false},  // GROUP BY makes one NULL group, and it sorts first under ASC
+        {"SN-S09", "SN-O09", false},  // the NULL group sorts last under DESC
+        {"SN-S10", "SN-O10", true},  // SUM over only stored NULLs is NULL
+        {"SN-S11", "SN-O11", true},  // DISTINCT keeps exactly one NULL
+        {"SN-S12", "SN-O12", false},  // ORDER BY: NULL is the lowest value, first under ASC
+        {"SN-S13", "SN-O13", false},  // ORDER BY ... DESC puts NULLs last
+        {"SN-S14", "SN-O14", false},  // explicit NULLS LAST under ASC
+        {"SN-S15", "SN-O15", false},  // explicit NULLS FIRST under DESC
+        {"SN-S16", "SN-O16", false},  // expression projection, two ORDER BY keys, NULLS LAST on the first
+        {"SN-S17", "SN-O17", true},  // an equi-join never matches NULL to NULL
+        {"SN-S18", "SN-O18", true},  // LEFT JOIN: a stored NULL key (.NULL.) beside the unmatched cell it causes
+        {"SN-S19", "SN-O19", false},  // an outer-join absence sorts as NULL: lowest
+        {"SN-S20", "SN-O20", true},  // LEFT JOIN from the side whose NULL key matches nothing
+        {"SN-S21", "SN-O21", true},  // WHERE over a stored NULL inside a join
+        {"SN-S22", "SN-O22", true},  // VFP nullable table: stored NULL displays .NULL., blank stays blank
+        {"SN-S23", "SN-O23", true},  // VFP nullable table: IS NULL reads the _NullFlags bit (was a refusal)
+        {"SN-S24", "SN-O24", true},  // three-table join: x64 and VFP NULLs and an absence in one row source
+    }};
+    static constexpr std::array<const char*, 2> refusals{{
+        "ORDER BY NULLS must be followed by FIRST or LAST",
+        "ORDER BY: unexpected 'DESC' after the key"
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_STORED_NULL", pairs)) return false;
+    for (const char* fragment : refusals) {
+        if (transcript_count(transcript, fragment) != 1) {
+            std::cout << "SQLSEL_STORED_NULL: FAIL -- expected exactly one refusal containing '"
+                      << fragment << "'; got " << transcript_count(transcript, fragment) << ".\n";
+            return false;
+        }
+    }
+    // AIF-169 (2026-11-29): the aggregate split names a NULL apart from a
+    // blank (R3). SN-S07 over QTY (5, 3, NULL, NULL, 7, 2) skips two NULLs.
+    {
+        const char* split = "aggregate -- 4 of 6 row(s) carried a value; 2 NULL.";
+        if (transcript.find(split) == std::string::npos) {
+            std::cout << "SQLSEL_STORED_NULL: FAIL -- missing the NULL aggregate split '"
+                      << split << "'.\n";
+            return false;
+        }
+    }
+    std::cout << "SQLSEL_STORED_NULL: PASS -- 24/24 row sets equal SQLite; refusals 2/2; "
+                 "NULL aggregate split named.\n";
+    return true;
+}
+
+// AIF-169 P3b: SQLSEL INSERT/UPDATE write NULL (owner 2026-11-29, "approved").
+bool validate_sqlsel_dml_null(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 6> pairs{{
+        {"DN-S01", "DN-O01", false},   // x64 after the DML, before any reopen
+        {"DN-S02", "DN-O02", false},   // VFP after the DML
+        {"DN-S03", "DN-O03", false},   // x64 again after CLOSE ALL + USE: on disk
+        {"DN-S04", "DN-O04", false},   // IS NULL over the written bits
+        {"DN-S05", "DN-O05", false},
+        {"DN-S06", "DN-O06", false}    // VFP again after the reopen
+    }};
+    static constexpr std::array<const char*, 2> refusals{{
+        "SQLSEL: INSERT refused -- CODE: NULL cannot be stored in a field not declared NULL.",
+        "SQLSEL: UPDATE refused -- CODE: NULL cannot be stored in a field not declared NULL."
+    }};
+    static constexpr std::array<const char*, 4> markers{{
+        "DN_W1_commit_wal_closed:.T.",
+        "DN_N1_native_first_null_name_is_id3:.T.",
+        "DN_N2_native_first_null_qty_is_id2:.T.",
+        "DN_N3_native_blank_name_is_not_null:.T."
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_DML_NULL", pairs) ||
+        // Fragments, not an exact block: an implicit-scope refusal also prints
+        // its "transaction rolled back -- <reason>" line.
+        !require_transcript_fragments(transcript, "SQLSEL_DML_NULL", refusals) ||
+        !require_transcript_fragments(transcript, "SQLSEL_DML_NULL", markers)) {
+        return false;
+    }
+    std::cout << "SQLSEL_DML_NULL: PASS -- 6/6 row sets equal SQLite (4 after a reopen); "
+                 "native ISNULL markers 3/3; WAL closed; refusals 2/2.\n";
+    return true;
+}
+
+// AIF-169 Q-D1: typed date arithmetic (owner 2026-11-28). Blank-date arithmetic
+// refuses per the owner's card; both the operator and DATEDIFF say so.
+bool validate_sqlsel_date_arith(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 8> pairs{{
+        {"DA-S01", "DA-O01", true},
+        {"DA-S02", "DA-O02", true},
+        {"DA-S03", "DA-O03", true},
+        {"DA-S04", "DA-O04", true},
+        {"DA-S05", "DA-O05", true},
+        {"DA-S06", "DA-O06", true},
+        {"DA-S07", "DA-O07", true},
+        {"DA-S08", "DA-O08", true}
+    }};
+    struct Refusal { const char* fragment; std::size_t count; };
+    static constexpr std::array<Refusal, 5> refusals{{
+        {"a blank date has no day number", 2},
+        {"a date moves by whole days", 1},
+        {"wrap ISO text in CTOD()", 1},
+        {"two dates cannot be added", 1},
+        {"DATEDIFF(): blank date", 1}
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_DATE_ARITH", pairs)) return false;
+    for (const auto& refusal : refusals) {
+        const std::size_t got = transcript_count(transcript, refusal.fragment);
+        if (got != refusal.count) {
+            std::cout << "SQLSEL_DATE_ARITH: FAIL -- expected " << refusal.count
+                      << " refusal(s) containing '" << refusal.fragment << "'; got " << got << ".\n";
+            return false;
+        }
+    }
+    std::cout << "SQLSEL_DATE_ARITH: PASS -- 8/8 row multisets equal SQLite; refusals 5/5.\n";
+    return true;
+}
+
 bool validate_sqlsel_aggregates(const std::string& transcript)
 {
     static constexpr std::array<SqlselOraclePair, 7> pairs{{
@@ -2795,7 +3084,7 @@ bool validate_sqlsel_aggregates(const std::string& transcript)
         "SQLSEL: SUM(DEPT) requires a numeric column (got type 'C').",
         "SQLSEL: selected column 'SCORE' must appear in GROUP BY.",
         "SQLSEL: column 'NOSUCH' was not found in the aggregate source.",
-        "SQLSEL: aggregate argument 'SALARY+1' must be a column name.",
+        "SQLSEL: aggregate argument 'SALARY,SCORE' must be one column or expression.",
         "SQLSEL: AVG(*) is not supported; only COUNT(*) accepts '*'."
     }};
     static constexpr std::array<const char*, 10> required{{
@@ -3062,7 +3351,9 @@ bool validate_sqlsel_dml_transaction(const std::string& transcript)
         // commit_group, or routes through it with one member.
         "SQLSEL: 2 tables committed as ONE decision (group commit).",
         "SQLSEL: UPDATE refused -- ACTIVE: invalid logical for field.",
-        "SQLSEL: INSERT refused -- NULL is not a stored x64base value; use an explicit typed blank.",
+        // AIF-169 P3b: NULL is storable now, in a field declared NULL; SQLDML.NAME
+        // is not, so the refusal stays and names the field.
+        "SQLSEL: INSERT refused -- NAME: NULL cannot be stored in a field not declared NULL.",
         "SQLSEL: UPDATE refused -- value for 'NAME' exceeds its declared width 12.",
         "SQLSEL: UPDATE column 'NOSUCH' was not found.",
         "SQLSEL: DELETE without WHERE is refused."
@@ -4738,7 +5029,7 @@ bool validate_remaining_default(const RegressionSpec& spec,
         return validate_true_marker_contract(transcript, spec.name, "NAV_", kExpected);
     }
     if (name == "NULLASSERT") {
-        static constexpr std::array<const char*, 21> kExpected = {{
+        static constexpr std::array<const char*, 22> kExpected = {{
             "NL_G0_row1_is_the_untouched_control",
             "NL_G1_row2_is_blank_before_any_null_exists",
             "NL_G2_row3_holds_a_value_before_it_is_nulled",
@@ -4758,15 +5049,230 @@ bool validate_remaining_default(const RegressionSpec& spec,
             "NL_T12_the_cleared_bit_survived_close_and_reopen",
             "NL_T13_a_refused_null_left_the_non_nullable_value_intact",
             "NL_T14_a_refused_null_left_the_rest_of_the_bitmap_intact",
-            "NL_T15_a_buffered_null_was_refused_and_the_value_survived",
-            "NL_T16_the_bitmap_survived_the_buffered_refusal"
+            "NL_T15_a_buffered_null_left_the_record_alone_until_commit",
+            "NL_T16_commit_wrote_the_buffered_null_so_rec_1_is_the_first_null",
+            "NL_P2_concatenated_isnull_probe"
         }};
         return validate_true_marker_contract(transcript, spec.name, "NL_", kExpected);
+    }
+    if (name == "X64NULLASSERT") {
+        static constexpr std::array<const char*, 22> kExpected = {{
+            "XN_G0_row1_is_the_untouched_control",
+            "XN_G1_row2_name_is_blank_before_any_null_exists",
+            "XN_G2_row3_holds_a_name_before_it_is_nulled",
+            "XN_G3_row4_holds_an_id_before_it_is_nulled",
+            "XN_G4_row5_holds_a_date_before_it_is_nulled",
+            "XN_G5_row6_holds_f9_before_it_is_nulled",
+            "XN_T1_isnull_finds_the_nulled_name_and_not_the_blank_one",
+            "XN_T2_isnull_on_the_numeric_finds_the_row_whose_id_was_nulled",
+            "XN_T3_isnull_on_the_date_finds_the_nulled_date_and_not_the_blank_one",
+            "XN_T4_isnull_on_f9_finds_the_bit_in_the_second_byte",
+            "XN_T5_nulling_f9_left_name_readable_in_the_same_row",
+            "XN_T6_nulling_id_left_name_readable_in_the_same_row",
+            "XN_T7_the_control_row_kept_its_values",
+            "XN_T8_the_nulled_cell_reads_empty_by_value",
+            "XN_T9_the_name_null_survived_close_and_reopen",
+            "XN_T10_the_second_byte_null_survived_close_and_reopen",
+            "XN_T11_a_written_value_replaced_the_null_and_survived_reopen",
+            "XN_T12_the_cleared_bit_reads_not_null",
+            "XN_T13_an_appended_row_is_blank_not_null",
+            "XN_T14_refused_primary_on_a_null_field_generated_no_key",
+            "XN_T15_primary_on_a_not_null_field_generates_the_next_key",
+            "XN_T16_the_bitmap_survived_both_primary_requests"
+        }};
+        return validate_true_marker_contract(transcript, spec.name, "XN_", kExpected);
     }
 
     std::cout << "REMAINING DEFAULT " << spec.name
               << ": FAIL -- no validator contract registered for this spec.\n";
     return false;
+}
+
+// AIF-169: NULL in an INX key (owner 2026-11-29, after the marker line).
+bool validate_null_inx(const RegressionSpec& spec, const std::string& transcript)
+{
+    static constexpr std::array<const char*, 19> kExpected = {{
+        "NI_A1_2inx_top_is_the_first_null",
+        "NI_A2_2inx_second_is_the_other_null",
+        "NI_A3_2inx_blank_is_the_lowest_value_after_the_nulls",
+        "NI_A4_2inx_alpha_follows_the_blank",
+        "NI_A5_2inx_bottom_is_bravo",
+        "NI_D1_desc_top_is_bravo",
+        "NI_D2_desc_bottom_is_a_null",
+        "NI_D3_desc_next_to_bottom_is_the_other_null",
+        "NI_D4_desc_then_the_blank",
+        "NI_B1_1inx_top_is_the_first_null",
+        "NI_B2_1inx_second_is_the_other_null",
+        "NI_B3_1inx_blank_is_the_lowest_value_after_the_nulls",
+        "NI_B4_1inx_bottom_is_bravo",
+        "NI_A6_reindex_top_is_still_rec2",
+        "NI_A7_reindex_moved_the_new_null_to_second",
+        "NI_A8_reindex_third_is_the_last_null",
+        "NI_A9_reindex_first_value_is_alpha",
+        "NI_O1_rebuilt_old_file_attaches_and_puts_a_null_first",
+        "NI_O2_rebuilt_old_file_bottom_is_bravo"
+    }};
+    if (!validate_true_marker_contract(transcript, spec.name, "NI_", kExpected)) {
+        return false;
+    }
+    // INDEXSEEK prints a number, not a marker: read the first INDEXSEEK()
+    // line after each label.
+    struct SeekCheck { const char* label; const char* want; };
+    static constexpr std::array<SeekCheck, 4> kSeeks = {{
+        {"NI_SEEK_2INX_BLANK", "INDEXSEEK(): 3"},
+        {"NI_SEEK_2INX_ALPHA", "INDEXSEEK(): 4"},
+        {"NI_SEEK_1INX_BLANK", "INDEXSEEK(): 3"},
+        {"NI_SEEK_OLD", "INDEXSEEK(): 0"}
+    }};
+    for (const auto& c : kSeeks) {
+        const std::size_t at = transcript.find(c.label);
+        const std::size_t hit = (at == std::string::npos) ? at : transcript.find("INDEXSEEK(): ", at);
+        const std::size_t eol = (hit == std::string::npos) ? hit : transcript.find_first_of("\r\n", hit);
+        const std::string got = (hit == std::string::npos) ? std::string("(none)")
+                              : transcript.substr(hit, (eol == std::string::npos ? transcript.size() : eol) - hit);
+        if (got != c.want) {
+            std::cout << "NULL_INX: FAIL -- after " << c.label << " expected '" << c.want
+                      << "', got '" << got << "'\n";
+            return false;
+        }
+    }
+    static constexpr std::array<const char*, 3> kRefusals = {{
+        "SET INDEX: refused -- ",
+        "INDEXSEEK: refused -- ",
+        "indexes nullable field NAME in the format before NULL keys; rebuild it with REINDEX or INDEX ON."
+    }};
+    if (!require_transcript_fragments(transcript, "NULL_INX", kRefusals)) {
+        return false;
+    }
+    std::cout << "NULL_INX: PASS -- 19/19 markers, 3 INDEXSEEK results, both refusals.\n";
+    return true;
+}
+
+// AIF-169 marker line (owner 2026-11-29): what a '?' marker can say.
+bool validate_formula_markers(const RegressionSpec& spec, const std::string& transcript)
+{
+    static constexpr std::array<const char*, 12> kExpected = {{
+        "FM_1_dotted_and",
+        "FM_2_dotted_or",
+        "FM_3_dotted_not",
+        "FM_4_recno",
+        "FM_5_reccount",
+        "FM_6_isnull_on_the_null_row",
+        "FM_7_isnull_on_the_blank_row_is_false",
+        "FM_8_eof_on_an_empty_table",
+        "FM_9_bof_on_an_empty_table",
+        "FM_10_deleted_after_delete",
+        "FM_11_logical_field",
+        "FM_12_predicate_path_joins_text_and_logical"
+    }};
+    if (!validate_true_marker_contract(transcript, spec.name, "FM_", kExpected)) {
+        return false;
+    }
+    static constexpr std::array<const char*, 1> kRefusal = {{
+        "operator/operand type mismatch"
+    }};
+    if (!require_transcript_fragments(transcript, "FORMULA_MARKERS", kRefusal)) {
+        return false;
+    }
+    std::cout << "FORMULA_MARKERS: PASS -- 12/12 markers, and text + number refused.\n";
+    return true;
+}
+
+// AIF-169 P4: NULL in an index key (owner "go" 2026-11-29).
+bool validate_null_index(const RegressionSpec& spec, const std::string& transcript)
+{
+    static constexpr std::array<const char*, 31> kExpected = {{
+        "NX_L1_lmdb_top_is_the_first_null",
+        "NX_L2_lmdb_top_reads_null",
+        "NX_L3_lmdb_second_is_the_other_null",
+        "NX_L4_lmdb_blank_is_the_lowest_value_after_the_nulls",
+        "NX_L5_lmdb_bottom_is_bravo",
+        "NX_L6_lmdb_desc_top_is_bravo",
+        "NX_L7_lmdb_desc_bottom_is_a_null",
+        "NX_L8_lmdb_seek_lands_on_alpha",
+        "NX_L9_lmdb_blank_to_null_moved_the_row",
+        "NX_L10_lmdb_null_to_value_is_found_by_seek",
+        "NX_L11_lmdb_top_after_edits_is_rec3",
+        "NX_L12_lmdb_rebuild_agrees_top",
+        "NX_L13_lmdb_rebuild_agrees_second",
+        "NX_C1_cnx_top_is_the_first_null",
+        "NX_C2_cnx_top_reads_null",
+        "NX_C3_cnx_second_is_the_other_null",
+        "NX_C4_cnx_blank_follows_the_nulls",
+        "NX_C5_cnx_bottom_is_bravo",
+        "NX_C6_cnx_desc_bottom_is_a_null",
+        "NX_C7_cnx_seek_lands_on_alpha",
+        "NX_C8_cnx_blank_to_null_moved_the_row",
+        "NX_C9_cnx_null_to_value_is_found_by_seek",
+        "NX_C10_cnx_top_after_edits_is_rec3",
+        "NX_C11_cnx_rebuild_agrees_top",
+        "NX_C12_cnx_rebuild_agrees_second",
+        "NX_N1_native_top_is_the_first_null",
+        "NX_N2_native_second_is_the_other_null",
+        "NX_N3_native_blank_follows_the_nulls",
+        "NX_N4_native_bottom_is_bravo",
+        "NX_N5_native_desc_bottom_is_a_null",
+        "NX_N6_native_rebuild_keys_the_new_null"
+    }};
+    if (!validate_true_marker_contract(transcript, spec.name, "NX_", kExpected)) {
+        return false;
+    }
+    std::cout << "NULL_INDEX: PASS -- 31/31 markers: LMDB CDX 13, CNX 12, native CDX 6.\n";
+    return true;
+}
+
+// AIF-169 P2: NULL through every conversion (owner 2026-11-29).
+bool validate_null_convert(const RegressionSpec& spec, const std::string& transcript)
+{
+    static constexpr std::array<const char*, 30> kExpected = {{
+        "NC_T1_x64_to_x64_values_travel",
+        "NC_T2_x64_to_x64_first_null_name_is_id2",
+        "NC_T3_x64_to_x64_null_qty_on_id4",
+        "NC_T4_x64_to_x64_blank_and_zero_stay_not_null",
+        "NC_T5_x64_to_vfp_first_null_name_is_id2",
+        "NC_T6_x64_to_vfp_null_qty_on_id4",
+        "NC_T7_x64_to_vfp_blank_and_zero_stay_not_null",
+        "NC_T8_vfp_to_x64_first_null_note_is_id2",
+        "NC_T9_vfp_to_x64_blank_stays_not_null",
+        "NC_T10_vfp_to_vfp_first_null_note_is_id2",
+        "NC_T11_vfp_to_vfp_blank_stays_not_null",
+        "NC_T12_fox26_copy_of_a_null_was_refused_and_wrote_nothing",
+        "NC_T13_fox26_copy_without_null_was_allowed",
+        "NC_T14_fieldmgr_rewrite_kept_null_name_on_id2",
+        "NC_T15_fieldmgr_rewrite_kept_null_qty_on_id4",
+        "NC_T16_fieldmgr_rewrite_blank_stays_not_null",
+        "NC_T17_sort_of_x64_wrote_sorted_rows",
+        "NC_T17B_sort_of_x64_kept_the_null_name_on_id2",
+        "NC_T17C_sort_of_x64_first_null_qty_is_id4",
+        "NC_T17D_sort_of_x64_blank_and_zero_stay_not_null",
+        "NC_T17E_sort_of_vfp_wrote_sorted_rows",
+        "NC_T17F_sort_of_vfp_kept_the_null_note_on_id2",
+        "NC_T17G_plain_copy_kept_the_null_name_on_id2",
+        "NC_T17H_plain_copy_kept_the_null_qty_on_id4",
+        "NC_T17I_ddl_x64_declared_note_nullable_and_the_null_survived",
+        "NC_T18_sort_without_the_null_fields_ran",
+        "NC_T19_import_wrote_three_rows",
+        "NC_T20_import_token_became_null_on_id2",
+        "NC_T21_import_empty_cell_stays_blank",
+        "NC_T22_import_of_a_null_into_a_not_null_field_wrote_nothing"
+    }};
+    // Each refusal names field and count (owner card 2026-11-29). Fragments,
+    // not exact lines: the COPY and DDL prefixes are their commands' own.
+    // 2026-11-29: SORT keeps a VFP or X64 source's format and carries NULL,
+    // so its refusal is no longer reachable from this spec (NC_T17..T17F).
+    static constexpr std::array<const char*, 4> kSaid = {{
+        "NAME (1 NULL cell), QTY (2 NULL cells): a FOXPRO 2.6 table cannot store NULL. Nothing was written.",
+        "the source declares NULL fields but holds no NULL; the target cannot declare NULL, so the declaration is dropped.",
+        "NAME (1 NULL cell): NULL cannot be stored in a field not declared NULL. Nothing was imported.",
+        "field 'NOTE' is declared nullable, but a MSDOS/DBASE table cannot store NULL"
+    }};
+    if (!validate_true_marker_contract(transcript, spec.name, "NC_", kExpected) ||
+        !require_transcript_fragments(transcript, spec.name, kSaid)) {
+        return false;
+    }
+    std::cout << "NULL_CONVERT: PASS -- 30/30 markers read from disk after a reopen; "
+                 "refusals and the dropped-declaration note 4/4.\n";
+    return true;
 }
 
 bool validate_regression_transcript(const RegressionSpec& spec,
@@ -4789,6 +5295,24 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_set_operations(transcript);
         case RegressionValidator::SqlselAggregatesV1:
             return validate_sqlsel_aggregates(transcript);
+        case RegressionValidator::SqlselCascadeOracleV1:
+            return validate_sqlsel_cascade_oracle(transcript);
+        case RegressionValidator::SqlselNullCaseV1:
+            return validate_sqlsel_null_case(transcript);
+        case RegressionValidator::SqlselStoredNullV1:
+            return validate_sqlsel_stored_null(transcript);
+        case RegressionValidator::SqlselDmlNullV1:
+            return validate_sqlsel_dml_null(transcript);
+        case RegressionValidator::NullConvertV1:
+            return validate_null_convert(spec, transcript);
+        case RegressionValidator::NullIndexV1:
+            return validate_null_index(spec, transcript);
+        case RegressionValidator::FormulaMarkersV1:
+            return validate_formula_markers(spec, transcript);
+        case RegressionValidator::NullInxV1:
+            return validate_null_inx(spec, transcript);
+        case RegressionValidator::SqlselDateArithV1:
+            return validate_sqlsel_date_arith(transcript);
         case RegressionValidator::SqlselSubqueriesV1:
             return validate_sqlsel_subqueries(transcript);
         case RegressionValidator::SqlselAdvancedJoinV1:
@@ -7591,7 +8115,7 @@ void cmd_REGRESSION(DbArea& area, std::istringstream& in)
     }
 
     if (op == "TRIGGERVETO" || op == "GRPNATIVE" || op == "GRPFAIL" ||
-        op == "FIXTURECHECK" || op == "GRPMINT") {
+        op == "FIXTURECHECK" || op == "GRPMINT" || op == "SQLCONTEXT") {
         std::string mode = "NORMAL";
         if (op == "TRIGGERVETO") {
             const auto position = in.tellg();
@@ -7617,7 +8141,8 @@ void cmd_REGRESSION(DbArea& area, std::istringstream& in)
             return;
         }
         RegressionOutcome outcome;
-        if (op == "FIXTURECHECK") outcome = run_fixture_detector_selftest(area);
+        if (op == "SQLCONTEXT") outcome = run_sqlsel_context_regression() ? RegressionOutcome::Passed : RegressionOutcome::Failed;
+        else if (op == "FIXTURECHECK") outcome = run_fixture_detector_selftest(area);
         else if (op == "GRPMINT") outcome = run_group_mint_arm(area);
         else {
             const bool ok = op == "TRIGGERVETO" ? run_trigger_veto_arm(area, mode)

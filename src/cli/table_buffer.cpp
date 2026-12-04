@@ -280,6 +280,13 @@ static std::string area_dbf_filename(int area0) {
     try { return eng->area(area0).filename(); } catch (...) { return {}; }
 }
 
+// AIF-178 M1: the journal layer cannot see the engine, so before this it fell
+// back to a cwd-relative "area<N>.tbj" when it reopened a log lazily after the
+// first COMMIT -- a name recovery-at-USE never looks for. Hand it the same
+// lookup the redo-log sidecar uses. Installed once, at static-init time.
+[[maybe_unused]] static const bool g_area_file_resolver_installed =
+    (dottalk::table::set_area_file_resolver(&area_dbf_filename), true);
+
 // AIF-160: A TABLE UNDER SYS IS NEVER BUFFERED, AND THE REFUSAL IS THE GUARD.
 //
 // SYS holds engine state that cannot be rebuilt -- the multi-area commit group
@@ -461,7 +468,11 @@ static void table_buffer_dump(int area0) {
         if (!entry.new_values.empty()) {
             std::cout << " values:";
             for (const auto& [f, v] : entry.new_values) {
-                std::cout << " #" << f << "=\"" << v << "\"";
+                // AIF-169 P3b: a staged NULL prints .NULL. (as LIST shows it),
+                // never "" -- a quoted empty string is a staged BLANK, and the
+                // two must stay distinguishable to anyone reading the buffer.
+                if (entry.is_null(f)) std::cout << " #" << f << "=.NULL.";
+                else                  std::cout << " #" << f << "=\"" << v << "\"";
             }
         }
         std::cout << "\n";

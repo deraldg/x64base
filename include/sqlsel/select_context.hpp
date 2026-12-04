@@ -1,0 +1,65 @@
+// @dottalk.file v1
+// subsystem: sqlsel
+// layer: header
+// owns: caller-owned SELECT resolution and structured execution results
+// project: project.x64base.runtime
+// lane: AIF-177
+// owner: member.derald
+// status: experimental
+// @dottalk.contract X64BASE_ODBC_SPIKE_CONTRACT_V1
+#pragma once
+#include "sqlsel/query_result.hpp"
+#include <functional>
+#include "xbase_locks.hpp"
+#include <utility>
+
+namespace xbase { class DbArea; }
+namespace sqlsel {
+enum class DiagnosticSeverity { Information, Warning, Error };
+enum class DiagnosticCode { Information, Syntax, UnknownTable, UnknownColumn,
+    Unsupported, LockConflict, AccessDenied, Evaluation, Internal };
+struct Diagnostic {
+    DiagnosticCode code;
+    std::string text;
+    DiagnosticSeverity severity;
+    Diagnostic(DiagnosticCode c, std::string message,
+               DiagnosticSeverity level = DiagnosticSeverity::Error)
+        : code(c), text(std::move(message)),
+          severity(c == DiagnosticCode::Information && level == DiagnosticSeverity::Error
+              ? DiagnosticSeverity::Information : level) {}
+    bool is_error() const noexcept { return severity == DiagnosticSeverity::Error; }
+    const char* sqlstate() const noexcept {
+        switch (code) {
+        case DiagnosticCode::Information: return "01000";
+        case DiagnosticCode::Syntax: return "42000";
+        case DiagnosticCode::UnknownTable: return "42S02";
+        case DiagnosticCode::UnknownColumn: return "42S22";
+        case DiagnosticCode::Unsupported: return "0A000";
+        case DiagnosticCode::LockConflict: return "40001";
+        case DiagnosticCode::AccessDenied: return "HY000";
+        case DiagnosticCode::Evaluation: return "22000";
+        default: return "HY000";
+        }
+    }
+};
+struct SelectContext {
+    xbase::locks::Owner lock_owner = xbase::locks::new_owner();
+    // Areas are borrowed for one synchronous call. The caller owns their
+    // lifetime and serializes access. Null means unknown table. Exceptions are
+    // converted to Internal diagnostics. No shell engine fallback exists.
+    std::function<xbase::DbArea*(const std::string&)> resolve_table;
+    // Optional caller-owned field decoder for non-NULL source cells. The
+    // default is the native text codec. Exceptions abort the query; never
+    // render them or substitute empty data. Used by standalone ODBC for B.
+    std::function<std::string(xbase::DbArea&, int, const std::string&)> decode_field;
+};
+struct SelectResult {
+    QueryResult rows;
+    std::vector<Diagnostic> diagnostics;
+};
+// SELECT only, explicit keyword required. No DML/transaction dispatch. The
+// result is fully materialized; no output is rendered. Native memo resolution,
+// and external parallel workers are not supplied here. JOIN uses shared native
+// reader leases owned by this context; single-table SELECT remains unlocked.
+SelectResult execute_select(const SelectContext& context, const std::string& statement);
+} // namespace sqlsel

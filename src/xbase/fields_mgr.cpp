@@ -10,6 +10,7 @@
 #include "dottalk/scratch_sidecar.hpp"
 #include "xbase/fields.hpp"
 #include "xbase/dbf_create.hpp"
+#include "xbase/null_carry.hpp"
 #include "xbase/field_name_policy.hpp"
 #include "xbase_64.hpp"
 #include <cstdlib>
@@ -203,6 +204,13 @@ Result append_rewrite_table(xbase::DbArea& db,
     outFields.reserve(static_cast<std::size_t>(db.fieldCount() + 1));
     for (const auto& f : db.fields()) {
         outFields.push_back(to_field_spec(f));
+        // AIF-169 P2: FieldDef carries no null flag -- nullability is a
+        // property of the open TABLE -- so the rewrite asks the area. Without
+        // this, appending one field to a nullable table dropped every NULL
+        // declaration, and the loop below wrote every NULL cell as a blank.
+        // The rewrite keeps the source flavor, so a NULL always has a home.
+        outFields.back().nullable =
+            db.fieldIsNullable(static_cast<int>(outFields.size()));
     }
     outFields.push_back(to_field_spec(fd));
 
@@ -274,6 +282,19 @@ Result append_rewrite_table(xbase::DbArea& db,
             }
 
             for (int i = 0; i < db.fieldCount(); ++i) {
+                // AIF-169 P2: a NULL cell stays NULL (set(get()) wrote it as
+                // a blank).
+                if (xbase::null_carry::source_cell_is_null(db, i + 1)) {
+                    if (!out.setFieldNull(i + 1, true)) {
+                        r.status = Status::Failed;
+                        r.message = "FIELDMGR APPEND: failed copying a NULL field";
+                        out.close();
+                        std::error_code ec;
+                        std::filesystem::remove(tempPath, ec);
+                        return r;
+                    }
+                    continue;
+                }
                 if (!out.set(i + 1, db.get(i + 1))) {
                     r.status = Status::Failed;
                     r.message = "FIELDMGR APPEND: failed copying field data";

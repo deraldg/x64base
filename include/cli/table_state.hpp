@@ -14,6 +14,7 @@
 #include <cstdio>
 #include <vector>
 #include <map>
+#include <set>
 #include <array>
 #include <stdexcept>
 #include <string>
@@ -49,6 +50,13 @@ struct ChangeEntry {
     int                        priority      = 0;       // higher = newer
     std::uint64_t              field_bits[kWords]{};
     std::map<int, std::string> new_values;              // field1 → new value
+    // AIF-169 P3b: fields staged as SQL NULL. A field here ALSO has a
+    // new_values entry holding "" -- so a consumer that predates NULL still
+    // sees the field as changed and, at worst, a blank -- and a NULL-aware
+    // consumer asks this set first. A later value write for the field
+    // removes it; a later NULL write adds it back.
+    std::set<int>              null_fields;
+    bool is_null(int field1) const { return null_fields.count(field1) != 0; }
 };
 
 // Per-area change buffer
@@ -70,9 +78,11 @@ public:
     // Returns the priority assigned to the resulting entry: in history mode the
     // new per-write priority (1..255), in non-history mode 1. 0 means "not added"
     // (buffer full). Callers use this to journal full-fidelity retained edits.
+    // make_null (AIF-169 P3b) stages field1 as SQL NULL; new_value is ignored.
     int add_change(std::uint64_t recno, std::uint64_t flags,
                    const std::uint64_t* source_field_bits = nullptr,
-                   int field1 = 0, const std::string& new_value = "");
+                   int field1 = 0, const std::string& new_value = "",
+                   bool make_null = false);
 };
 
 // Per-area state
@@ -87,6 +97,10 @@ struct BufferJournalInfo {
     bool                  open {false};
     std::FILE*            fp {nullptr};       // append-only .tbj handle while open
     std::uint64_t         change_count {0};   // redo records since the log opened
+    // The version the header on disk declares right now. A log is promoted in
+    // place by what it comes to contain (P -> TBJ2, a NULL token -> TBJ3) and
+    // is never demoted, so each promotion writes max(current, wanted).
+    int                   header_version {1};
 
     // ---- WHOSE TRANSACTION IS THIS, AND IS IT STILL OURS TO REVERSE? -------
     //
@@ -126,6 +140,29 @@ struct BufferJournalInfo {
     // after the group is already true.
     bool                  prepared {false};
     bool                  decided  {false};
+
+    // ---- WHOSE LOG IS IT, ACROSS PROCESSES? (AIF-178 M1) -------------------
+    //
+    // `<table>.dbf.tbj` used to have no owner. USE runs recovery on any log it
+    // finds and discards one with no marker, so another session's USE could
+    // delete this session's LIVE uncommitted log, or replay a committed one
+    // while this session was still applying it; and two areas buffering one
+    // table truncated each other's log at buffer-on.
+    //
+    //   owns_log      this area opened the log and holds `<log>.lock` (an
+    //                 xbase::locks path sidecar). Only an owning area removes
+    //                 the log or releases the lock.
+    //   open_refused  buffer-on was REFUSED for this transaction -- the log is
+    //                 a live session's, or a kept committed log has not been
+    //                 recovered yet. Sticky until the transaction ends
+    //                 (clear_journal_state): journal_note_change does not retry
+    //                 lazily, and journal_begin_commit / journal_begin_prepare
+    //                 return false. Without it a refused open would let COMMIT
+    //                 apply with no write-ahead at all, or let a later lazy
+    //                 retry journal only the tail of the transaction.
+    bool                  owns_log     {false};
+    bool                  open_refused {false};
+    std::string           lock_path    {};
 };
 
 struct AreaState {
@@ -190,6 +227,19 @@ void set_persistence_mode(int area0, BufferPersistenceMode mode);
 std::string journal_path(int area0);
 void set_journal_path(int area0, const std::string& path);
 void clear_journal_state(int area0);
+
+// AIF-178 M1. Where a lazily reopened journal belongs.
+//
+// After a COMMIT the journal state is cleared, and the next buffered change
+// reopens the log lazily through journal_note_buffer_on(area0, "") -- which,
+// with no table name, used to fall back to "area<N>.tbj" RELATIVE TO THE
+// PROCESS CWD. Recovery looks only for `<dbf>.tbj`, so every transaction after
+// the first under one TABLE BUFFER PERSISTENT was journaled where no recovery
+// would ever find it. The shell installs a resolver from area slot to the open
+// table's file so the lazy reopen names the right log. Unit tests that compile
+// this file without the shell leave it unset and keep the old fallback.
+using AreaFileResolver = std::string (*)(int area0);
+void set_area_file_resolver(AreaFileResolver resolver);
 
 // Implemented WAL hooks. Each is a no-op returning true when persistence mode is
 // not RamJournal, so callers can invoke them unconditionally; when RamJournal is
@@ -299,6 +349,18 @@ struct RecoverStats {
 };
 
 bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out = nullptr);
+
+// Write one staged field into the CURRENT record of `area` (AIF-169 P3b). The
+// rule WAL replay uses (COMMIT writes the same rule out inline in
+// cmd_commit.cpp, so the field-write gate still sees COMMIT's own set(); this
+// file is exempt from that gate because replay must not be gated): a value
+// clears the field's null bit
+// when the field is nullable (DbArea::set() never touches it, so a value
+// committed over a NULL cell used to read back as NULL), and make_null sets
+// it. Returns false -- writing nothing -- for NULL on a field that is not
+// nullable. The caller still owns writeCurrent().
+bool apply_staged_field(xbase::DbArea& area, int field1,
+                        const std::string& value, bool make_null);
 
 // History mode control
 bool is_history_enabled(int area0);

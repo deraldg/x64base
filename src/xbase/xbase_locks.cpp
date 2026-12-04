@@ -19,6 +19,8 @@
 #include <chrono>
 #include <string>
 #include <sstream>
+#include <atomic>
+#include <mutex>
 #include <locale>   // AIF-116: imbue(classic) on the owner-string and sidecar writers
 
 #ifdef _WIN32
@@ -75,6 +77,11 @@ static Owner& mutable_current_owner() {
 }
 
 const Owner& current_owner() { return mutable_current_owner(); }
+static std::atomic<unsigned long long> lease_sequence{0};
+static std::recursive_mutex lock_mutex;
+Owner new_owner(std::string member) {
+    return {make_owner_string() + ":session:" + std::to_string(++lease_sequence), std::move(member)};
+}
 
 void set_current_member(std::string member) {
     mutable_current_owner().member = std::move(member);
@@ -82,7 +89,9 @@ void set_current_member(std::string member) {
 
 // ---------------- in-memory bookkeeping (this process only) -------------------
 
+struct ReaderLease { std::string path; Owner owner; };
 struct LockBook {
+    std::vector<ReaderLease> readers;
     bool table{false};
     std::unordered_set<std::uint64_t> recs;
 };
@@ -304,7 +313,7 @@ static bool is_pid_alive(unsigned long pid) {
 
 #ifdef _WIN32
     HANDLE h = ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, static_cast<DWORD>(pid));
-    if (!h) return false;
+    if (!h) return ::GetLastError() != ERROR_INVALID_PARAMETER;
 
     DWORD exit_code = 0;
     const BOOL ok = ::GetExitCodeProcess(h, &exit_code);
@@ -416,76 +425,130 @@ static bool create_or_validate_owned(const std::string& path, const Owner& me, s
 // The second record-side check closes the only interleaving that a single
 // pre-check cannot: a writer checks an empty table-lock path just before a
 // reader publishes its table fence. Both operations are non-blocking.
-static bool table_lock_allows_owner(DbArea& a, const Owner& me, std::string* err) {
-    const std::string tlp = table_lock_path(a);
-    if (!fs::exists(tlp)) return true;
-
+// Readers publish before checking writers; writers check readers after publishing.
+// Therefore overlapping acquisitions cannot both return success. Unknown metadata
+// is an access failure, never evidence of a dead owner or retryable contention.
+static bool foreign_sidecar(const std::string& path, const Owner& me,
+                            std::string* err, ReadLockFailure* failure, const char* kind = "table") {
+    std::error_code ec;
+    if (!fs::exists(path, ec) && !ec) return false;
     LockMeta meta;
-    if (!read_lock_meta(tlp, meta)) {
-        if (err) *err = "table locked (owner unreadable)";
-        return false;
-    }
-    if (lock_is_mine(meta, me)) return true;
-
-    if (meta.pid_valid && !is_pid_alive(meta.pid)) {
-        std::string remove_error;
-        if (!force_remove(tlp, &remove_error)) {
-            if (err) *err = "stale table lock exists";
-            return false;
-        }
+    if (ec || !read_lock_meta(path, meta)) {
+        if (err) *err = std::string(kind) + " locked (owner unreadable)";
+        if (failure) *failure = ReadLockFailure::Access;
         return true;
     }
-
-    if (err) *err = "table locked";
+    if (lock_is_mine(meta, me)) return false;
+    if (meta.pid_valid && !is_pid_alive(meta.pid)) {
+        if (force_remove(path, err)) return false;
+        if (failure) *failure = ReadLockFailure::Access;
+        return true;
+    }
+    if (err) *err = std::string(kind) + " locked";
+    if (failure) *failure = ReadLockFailure::Conflict;
+    return true;
+}
+static bool foreign_sidecars(DbArea& a, const Owner& me, bool readers_only,
+                             bool writers_only, std::string* err,
+                             ReadLockFailure* failure = nullptr) {
+    if (xbase::ramfs::is_virtual(a.filename())) return false;
+    fs::path db(a.filename());
+    const std::string prefix = db.filename().string() + ".lock.";
+    std::error_code ec;
+    fs::directory_iterator it(db.has_parent_path() ? db.parent_path() : fs::current_path(), ec), end;
+    for (; !ec && it != end; it.increment(ec)) {
+        const std::string name = it->path().filename().string();
+        if (name.rfind(prefix, 0) != 0) continue;
+        const bool reader = name.size() > prefix.size() && name[prefix.size()] == 'r';
+        if ((readers_only && !reader) || (writers_only && reader)) continue;
+        if (foreign_sidecar(it->path().string(), me, err, failure, reader ? "reader" : "record")) return true;
+    }
+    if (ec) {
+        if (err) *err = "cannot inspect lock directory";
+        if (failure) *failure = ReadLockFailure::Access;
+        return true;
+    }
     return false;
 }
-
-static bool table_has_foreign_record_lock(DbArea& a,
-                                          const Owner& me,
-                                          std::string* err) {
-    const std::string db_name = resolved_db_path(a);
-    if (xbase::ramfs::is_virtual(db_name)) return false;
-
-    const fs::path db_path(db_name);
-    const fs::path parent = db_path.has_parent_path() ? db_path.parent_path()
-                                                      : fs::current_path();
-    const std::string prefix = db_path.filename().string() + ".lock.";
-    std::error_code ec;
-    fs::directory_iterator it(parent, ec);
-    if (ec) {
-        if (err) *err = "cannot inspect record locks";
+static bool table_lock_allows_owner(DbArea& a, const Owner& me, std::string* err) {
+    return !foreign_sidecar(table_lock_path(a), me, err, nullptr) &&
+           !foreign_sidecars(a, me, true, false, err);
+}
+static bool table_has_foreign_record_lock(DbArea& a, const Owner& me, std::string* err) {
+    return foreign_sidecars(a, me, false, false, err);
+}
+bool try_lock_read(DbArea& a, const Owner& me, std::string* err, ReadLockFailure* failure) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    if (failure) *failure = ReadLockFailure::None;
+    if (!a.isOpen()) {
+        if (err) *err = "table is not open";
+        if (failure) *failure = ReadLockFailure::Access;
+        return false;
+    }
+    // A unique lease per acquisition avoids shared-close and nested-query unlocks.
+    const std::string path = a.filename() + ".lock.r" +
+        std::to_string(
+#ifdef _WIN32
+            ::GetCurrentProcessId()
+#else
+            ::getpid()
+#endif
+        ) + "_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + "_" + std::to_string(++lease_sequence);
+    if (!write_lock_file(path, me, err)) {
+        if (failure) *failure = ReadLockFailure::Access;
+        return false;
+    }
+    try {
+        if (foreign_sidecar(table_lock_path(a), me, err, failure) ||
+            foreign_sidecars(a, me, false, true, err, failure)) {
+            std::string ignored;
+            remove_if_owned(path, me, &ignored);
+            return false;
+        }
+        book()[&a].readers.push_back({path, me});
+    } catch (...) {
+        // A failed inspection must never leak a published but unowned lease.
+        std::string ignored;
+        try { remove_if_owned(path, me, &ignored); } catch (...) {}
+        if (failure) *failure = ReadLockFailure::Access;
+        if (err) *err = "cannot inspect reader lock dependencies";
+        return false;
+    }
+    return true;
+}
+bool unlock_read(DbArea& a, const Owner& me, std::string* err) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    auto found = book().find(&a);
+    if (found == book().end()) return true;
+    auto& leases = found->second.readers;
+    for (std::size_t i = leases.size(); i > 0; --i) {
+        if (leases[i-1].owner != me) continue;
+        if (!remove_if_owned(leases[i-1].path, me, err)) return false;
+        leases.erase(leases.begin() + (i-1));
         return true;
     }
-
-    for (const auto& entry : it) {
-        const std::string name = entry.path().filename().string();
-        if (name.rfind(prefix, 0) != 0) continue;
-
-        LockMeta meta;
-        if (!read_lock_meta(entry.path().string(), meta)) {
-            if (err) *err = "record locked (owner unreadable)";
-            return true;
-        }
-        if (lock_is_mine(meta, me)) continue;
-
-        if (meta.pid_valid && !is_pid_alive(meta.pid)) {
-            std::string remove_error;
-            if (!force_remove(entry.path().string(), &remove_error)) {
-                if (err) *err = "stale record lock exists";
-                return true;
-            }
-            continue;
-        }
-
-        if (err) *err = "record locked";
-        return true;
+    return true;
+}
+std::vector<LockHolder> reader_lock_holders(const DbArea& a) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    std::vector<LockHolder> result;
+    if (xbase::ramfs::is_virtual(a.filename())) return result;
+    fs::path db(a.filename());
+    const std::string prefix = db.filename().string() + ".lock.r";
+    for (const auto& e : fs::directory_iterator(db.has_parent_path() ? db.parent_path() : fs::current_path())) {
+        if (e.path().filename().string().rfind(prefix, 0) != 0) continue;
+        LockMeta m;
+        if (read_lock_meta(e.path().string(), m)) result.push_back({m.owner,m.member,m.has_member});
+        else result.push_back({});
     }
-    return false;
+    return result;
 }
 
 // ---------------- Public API: Table ------------------------------------------
 
 bool try_lock_table(DbArea& a, const Owner& me, std::string* err) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    if (a.isReadOnly()) { if (err) *err = "table is read-only"; return false; }
     const std::string lp = table_lock_path(a);
     bool already_owned = false;
     if (fs::exists(lp)) {
@@ -509,6 +572,7 @@ bool try_lock_table(DbArea& a, const Owner& me, std::string* err) {
 }
 
 bool unlock_table(DbArea& a, const Owner& me, std::string* err) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
     const std::string lp = table_lock_path(a);
     const bool ok = remove_if_owned(lp, me, err);
     if (ok) book()[&a].table = false;
@@ -532,10 +596,12 @@ bool is_table_locked(const DbArea& a, std::string* owner_out) {
 // Back-compat shims
 
 bool try_lock_table(DbArea& a, std::string* err) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
     return try_lock_table(a, current_owner(), err);
 }
 
 void unlock_table(DbArea& a) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
     std::string ignored;
     (void)unlock_table(a, current_owner(), &ignored);
 }
@@ -547,6 +613,8 @@ bool is_table_locked(const DbArea& a) {
 // ---------------- Public API: Record -----------------------------------------
 
 bool try_lock_record(DbArea& a, std::uint64_t recno, const Owner& me, std::string* err) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    if (a.isReadOnly()) { if (err) *err = "table is read-only"; return false; }
     if (recno == 0) {
         if (err) *err = "bad recno";
         return false;
@@ -580,6 +648,7 @@ bool try_lock_record(DbArea& a, std::uint64_t recno, const Owner& me, std::strin
 }
 
 bool unlock_record(DbArea& a, std::uint64_t recno, const Owner& me, std::string* err) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
     if (recno == 0) {
         if (err) *err = "bad recno";
         return false;
@@ -645,13 +714,40 @@ bool record_lock_holder(const DbArea& a, std::uint64_t recno, LockHolder* out) {
     return true;
 }
 
+// AIF-178 M1. Path sidecar locks: the table lock's rules, applied to a path
+// the caller names. See the header for why the journal needs one.
+bool try_lock_path(const std::string& lock_path, const Owner& me, std::string* err) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    if (lock_path.empty()) {
+        if (err) *err = "empty lock path";
+        return false;
+    }
+    return create_or_validate_owned(lock_path, me, err);
+}
+
+bool unlock_path(const std::string& lock_path, const Owner& me, std::string* err) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    if (lock_path.empty()) return true;
+    return remove_if_owned(lock_path, me, err);
+}
+
+bool path_lock_holder(const std::string& lock_path, LockHolder* out) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    if (out) *out = LockHolder{};
+    if (lock_path.empty() || !fs::exists(lock_path)) return false;
+    (void)holder_from_file(lock_path, out);
+    return true;
+}
+
 // Back-compat shims
 
 bool try_lock_record(DbArea& a, std::uint64_t recno, std::string* err) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
     return try_lock_record(a, recno, current_owner(), err);
 }
 
 void unlock_record(DbArea& a, std::uint64_t recno) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
     std::string ignored;
     (void)unlock_record(a, recno, current_owner(), &ignored);
 }
@@ -663,6 +759,7 @@ bool is_record_locked(const DbArea& a, std::uint64_t recno) {
 // ---------------- Admin -------------------------------------------------------
 
 bool force_unlock_table(DbArea& a, std::string* err) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
     const std::string lp = table_lock_path(a);
     const bool ok = force_remove(lp, err);
     if (ok) book()[&a].table = false;
@@ -670,6 +767,7 @@ bool force_unlock_table(DbArea& a, std::string* err) {
 }
 
 bool force_unlock_record(DbArea& a, std::uint64_t recno, std::string* err) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
     if (recno == 0) {
         if (err) *err = "bad recno";
         return false;
@@ -684,9 +782,17 @@ bool force_unlock_record(DbArea& a, std::uint64_t recno, std::string* err) {
 // ---------------- Cleanup -----------------------------------------------------
 
 void release_held(DbArea& a) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
     const Owner& me = current_owner();
     auto it = book().find(&a);
     if (it == book().end()) return;
+
+    const auto readers = it->second.readers;
+    for (const auto& lease : readers) {
+        std::string ignored;
+        (void)remove_if_owned(lease.path, lease.owner, &ignored);
+    }
+    it->second.readers.clear();
 
     // AIF-113: ITERATE A SNAPSHOT. unlock_record() below does
     // `book()[&a].recs.erase(recno)` -- it erases from the very set this loop

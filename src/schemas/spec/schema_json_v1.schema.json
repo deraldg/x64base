@@ -120,6 +120,11 @@
           "type": "boolean",
           "default": false
         },
+        "nullable": {
+          "type": "boolean",
+          "default": false,
+          "description": "Declares the field NULL (AIF-169 P2). VFP and X64 tables only."
+        },
         "trim": {
           "type": "string",
           "enum": [

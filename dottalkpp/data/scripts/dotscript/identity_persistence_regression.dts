@@ -1,28 +1,47 @@
 * identity_persistence_regression.dts
-* Identity/RBAC DBF persistence round-trip proof (AIF-045 2b-ii, APH-5).
+* Identity/RBAC DBF persistence + the catalog write gate (AIF-045 2b-ii APH-5; AIF-179 OI-049).
 *
-* Saves the seeded identity catalog to DBF, reloads it, and confirms the reloaded
-* store is structurally identical (row counts), preserves user id/key/profile, and
-* resolves every member x permission to the same authorize() verdict. This is the
-* runtime half of APH-5 self-hosting: x64base -> reload -> x64base, identity intact.
+* As the authenticated owner: USER SAVE writes the active catalog to its one home, and
+* USER VERIFY round-trips it through a private temp dir (removed afterwards) and confirms
+* row counts, user id/key/profile, and every member x permission authorize() verdict.
+* In ANY session: SAVE and VERIFY refuse a path argument, so the catalog (which carries
+* SYSUSER.CRED credential hashes) cannot be copied to a caller-chosen location.
 *
-* Expected (grep between BEGIN/END):
+* Expected (grep between BEGIN/END), owner session:
 *   USER SAVE: wrote identity catalog to ...
-*   USER VERIFY: PASS  (dir=..., decisions N/N agree)
+*   USER SAVE: refused: takes no path ...
+*   USER VERIFY: PASS  (private temp dir, removed; decisions N/N agree)
+*   USER VERIFY: refused: takes no path ...
 *
-* Writes only DBF tables under data/metadata/identity(_verify); mutates no fixture.
+* Auth (AIF-179, same rule as identity_accept_regression.dts): SAVE and VERIFY are
+* owner-only. This script does NOT log in and must never carry a secret; it inherits the
+* operator's session. Not logged in -> USER WHOAMI shows member.public and SAVE/VERIFY
+* print "refused: requires an authenticated owner": that is the GATE WORKING, and the
+* positive round-trip is then an UNRUN measurement, not a failure. The positive APH-5
+* round-trip also runs without a session in the identity_catalog_gate_smoke ctest.
+* The two "takes no path" refusals must appear in every session.
 *
-* Run:  REGRESSION RUN IDENTITY_PERSIST
+* Mutates nothing but data/metadata/identity, and only when the owner is logged in (an
+* idempotent rewrite of the active store). The scratch path below is never created.
+*
+* Run:  ./datarun.ps1
+*       USER LOGIN member.derald <secret>   typed at the prompt, never in a script
+*       REGRESSION RUN IDENTITY_PERSIST
 *   or: DOTSCRIPT dottalkpp/data/scripts/dotscript/identity_persistence_regression.dts
 
 SET ECHO OFF
 STOP_ON_ERROR OFF
 
 FORMULA "IDENTITY-PERSIST-REGRESSION-BEGIN"
-FORMULA "save the seeded identity catalog to DBF:"
+USER WHOAMI
+FORMULA "owner: save the active catalog to its home (refused when not the owner):"
 USER SAVE
+FORMULA "any session: a path argument is refused (no catalog copy to a chosen place):"
+USER SAVE identity_gate_scratch_must_not_exist
 FORMULA "reload it (report-only):"
 USER LOAD
-FORMULA "APH-5 round-trip proof (expect PASS, all decisions agree):"
+FORMULA "owner: APH-5 round-trip proof (expect PASS, all decisions agree):"
 USER VERIFY
+FORMULA "any session: VERIFY refuses a path argument too:"
+USER VERIFY identity_gate_scratch_must_not_exist
 FORMULA "IDENTITY-PERSIST-REGRESSION-END"
