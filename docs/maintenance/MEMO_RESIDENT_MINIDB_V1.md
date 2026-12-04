@@ -294,6 +294,19 @@ having already done it, in pieces, each proven alone.
   Remaining from the rulings: `WORKSPACE COMPACT`, then the FMT
   disagreement check.
 
+### 5a. Amended 2026-12-04: General/OLE content is a second object type in this lane
+
+Owner ruling G-g, project chat 2026-12-04: "add it to the memo lane, it will
+become another supported object type like the minidb". The FoxPro/VFP General
+(G) field work is grandfathered into AIF-070 (R133), no new number. Ruling
+G-e the same day: x64 gets no declared binary field type; binary stays a
+property of the object memo (M + binary flag), and the missing piece is a
+STORED CONTENT TYPE on the DTX object, which is what lets MINIDB and General
+content be told apart. Built so far: a read-only `.fpt` reader
+(`src/xbase/fpt_reader.cpp`), CLI and ODBC reads of VFP memos. Not built: the
+content-type field and the G -> object-memo conversion. Scoping, measurements
+and remaining rulings: `docs/maintenance/GENERAL_FIELD_FPT_READS_SCOPING_V1.md`.
+
 ## 6. Honest non-claims and limits
 
 - **No multi-file atomicity.** The container is written in one memo put and

@@ -2,7 +2,7 @@
 
 Status: **design and scoping only, review-needed. No source changed.**
 Rulings: G-e **decided** 2026-12-04; G-0 and G-a, G-b, G-c, G-f taken by
-default in section 8a (reversible); G-d and G-g **open**, section 8.
+default in section 8a (reversible); G-g **decided** (AIF-070); G-d **open**, section 8.
 **PARKED, then RESUMED 2026-12-04** ("if it is a short job proceed"); the
 quick reader is built, see section 8a. Earlier note: No AIF claimed. Pick up on
 his ask. He would like a quick FPT reader when it resumes: the fast path is a
@@ -15,8 +15,9 @@ framed below as a NEW capability to decide on, not a missing piece.
 Owner: `member.derald`. Author: `member.ai.claude` (Claude, project thread
 "Scope General field reads"). Date: 2026-12-04.
 Baseline: `development` at `231fc011d`.
-Lane: **none claimed.** Ruling G-g asks whether this is a new AIF or a
-grandfathered subset of an existing one (owner rule 2026-08-30, R133).
+Lane: **AIF-070, the memo lane** (Virtual Workspaces & Memo-Resident
+Mini-Databases). Ruled G-g 2026-12-04, no new AIF (owner rule 2026-08-30,
+R133: subsets are grandfathered).
 
 Evidence tiers: `source-evidenced` (read in source, cited `file:line`),
 `runtime-proven` (run here, platform named), `planned` (this design).
@@ -280,9 +281,12 @@ Sections 5 and 6 design B so the choice can be made with its cost visible.
   field letter. The owner's framing: the x64 object memo is the superior
   design, so a VFP-style type is not wanted.
 - **G-f. Block-type mismatch.** Refuse the value, or return it with a warning.
-- **G-g. Lane number.** New AIF, or grandfathered under an existing lane
-  (AIF-177 ODBC for the driver side, or a memo lane for the reader). The
-  owner's 2026-08-30 rule leans to grandfathering.
+- **G-g. Lane number. RULED 2026-12-04 (Derald, project chat):** "add it to
+  the memo lane, it will become another supported object type like the
+  minidb". Folded into **AIF-070**, no new number. Direction recorded with it:
+  General/OLE content becomes another supported DTX object type alongside the
+  MINIDB object type (`docs/maintenance/MEMO_RESIDENT_MINIDB_V1.md`), carried
+  by the stored content type G-e calls for -- not a VFP field letter.
 
 ## 8a. BUILT 2026-12-04 (owner: "if it is a short job proceed")
 
