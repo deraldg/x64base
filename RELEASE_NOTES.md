@@ -1,8 +1,27 @@
-# x64base 1.1 (beta 1.b) -- release notes
+# x64base 1.2 (beta 1.c) -- release notes
 
-Tag `v1.1.0-beta`. This is an evaluation release of the DotTalk++ / x64base
+Tag `v1.2.0-beta`. This is an evaluation release of the DotTalk++ / x64base
 educational DBF runtime. It is not production-ready and is not a drop-in
 replacement for a commercial xBase product.
+
+## Changes since beta 1.b
+
+- Native NULL for x64 tables. A field declared NULL is stored in a trailing
+  null bitmap; VFP tables keep using `_NullFlags`. `ISNULL()`, `IS NULL`
+  and `COALESCE` read both.
+- NULL survives conversion: `COPY TO ... AS`, `SORT TO` and the
+  `MODIFY STRUCTURE` rewrite carry NULL between x64 and VFP tables. A target
+  that cannot store NULL (for example `AS FOX26`) refuses and names the field
+  and the count instead of writing a blank.
+- NULL has its own index key and sorts lowest in an index.
+- SQLSEL: NULL, `CASE`, `COALESCE`, `IS NULL`, expression aggregates,
+  typed date arithmetic, and `INSERT`/`UPDATE` that write NULL.
+- Character `+` and `-` concatenate as in xBase.
+- Hardening: `USER SAVE` and `USER VERIFY` are owner-only and take no path;
+  the journal takes an owner lock and syncs memo before the DBF.
+- Source only, not in this package: an experimental read-only ODBC driver
+  (`bindings/odbc`). It has no installer yet and does not return memo
+  fields.
 
 ## Included
 
@@ -77,12 +96,14 @@ them.
 
 ## Verified for this build
 
-- Fresh clone of `main`, Windows: `pro-md` configures and builds; the demo
-  databuild creates the three MCC lanes (STUDENTS 200 records); the quickstart
-  returns `Anderson`; `REGRESSION CURATED SUITE` passes 34/34.
-- The installed package (`cmake --install`), after the first-run step above:
-  quickstart returns `Anderson`; curated suite 34/34.
-- Windows (MSVC) and WSL (`wsl-lean`) both build and run from the same tree.
+- Beta 1.c, in the publication staging tree that became `main`: Windows
+  `pro-md` Release configures and builds, ctest passes 40/40, and
+  `REGRESSION CURATED SUITE` passes 39/39. WSL (`wsl-lean`) builds from the
+  same tree, and `NULL_CONVERT` passes on the Linux binary.
+- Carried from beta 1.b, not re-run for 1.c: from a fresh clone the demo
+  databuild creates the three MCC lanes (STUDENTS 200 records) and the
+  quickstart returns `Anderson`; the installed package (`cmake --install`)
+  does the same after the first-run step above.
 
 ## Known limitations
 
