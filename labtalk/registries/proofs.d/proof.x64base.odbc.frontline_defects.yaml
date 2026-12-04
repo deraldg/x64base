@@ -1,0 +1,19 @@
+id: proof.x64base.odbc.frontline_defects
+label: ODBC is the front-line lane -- real clients found three engine defects in one day
+state: runtime_observed
+source: docs/maintenance/X64BASE_ODBC_SQLSEL_SEAM_HANDOFF_V1.md
+related:
+  - commit 396d8e92c (ODBC-014, NOT precedence in the shared expression parser)
+  - commit 49b9c7456 (ODBC-015, computed numeric columns typed and sized to their values)
+  - commit b82238c60 (AIF-070 W0, VFP memo pointer corruption stopped)
+  - tools/odbc_inspect/reports/ODBC_INSPECTION_20261203-214806.md
+  - docs/maintenance/SESSION_CLOSEOUT_ODBC018_2026-12-04.md
+notes: >-
+  Owner ruling 2026-12-04 (Derald): "ODBC stays the front-line lane." Driving
+  Excel and ordinary .NET clients through the ODBC driver proofed the engine,
+  not only the driver. Excel Power Query surfaced the NOT-precedence bug in the
+  expression parser shared with the CLI (fixed in 396d8e92c) and the computed
+  numeric typing bug (fixed in 49b9c7456). Building real memo reads over ODBC
+  (ODBC-017/018) surfaced the VFP memo pointer corruption, where writes stored
+  text in the pointer slot (fixed in b82238c60). A client that is not ours
+  exercises paths our own regression specs never chose to.
