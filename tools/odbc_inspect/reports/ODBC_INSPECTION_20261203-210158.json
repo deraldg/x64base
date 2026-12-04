@@ -1,0 +1,779 @@
+{
+  "Stamp": "20261203-210158",
+  "Label": "ODBC-013",
+  "Gate": "PASS",
+  "Counts": {
+    "SKIP": 0,
+    "FAIL": 0,
+    "PASS": 71,
+    "GAP-CLOSED": 0,
+    "KNOWN-GAP": 2
+  },
+  "Machine": "GRIMWOOD, Windows 10.0.26300.0, PowerShell 7.6.10 64-bit",
+  "Git": {
+    "Branch": "development",
+    "Head": "965a5075a",
+    "Dirty": [
+      {
+        "Status": "M",
+        "Sha": "fdc206e0f505987e",
+        "Path": "bindings/odbc/src/driver.cpp"
+      },
+      {
+        "Status": "M",
+        "Sha": "92c90e3da0dc5b81",
+        "Path": "bindings/odbc/src/driver.def"
+      },
+      {
+        "Status": "M",
+        "Sha": "44515189fba8618d",
+        "Path": "tools/odbc_inspect/OdbcProbe.cs"
+      },
+      {
+        "Status": "M",
+        "Sha": "bdf91652f9694244",
+        "Path": "tools/odbc_inspect/OdbcProbeRunner.ps1"
+      },
+      {
+        "Status": "M",
+        "Sha": "62485502b53a1359",
+        "Path": "tools/odbc_inspect/probes.psd1"
+      },
+      {
+        "Status": "??",
+        "Sha": "8f2356be5da8ae54",
+        "Path": "include/cli/workspace_persistence_grader.hpp"
+      }
+    ],
+    "Subject": "Weekly contract audit: BBS post + Gmail summary email, best effort, no AI"
+  },
+  "Dll": {
+    "Sha": "fcab6a64b8e12b25",
+    "Path": "D:\\code\\ccode\\build-odbc-inspect\\odbc\\Release\\x64base_odbc.dll"
+  },
+  "Build": {
+    "Ok": true,
+    "Ran": false,
+    "Seconds": 0
+  },
+  "Ctest": {
+    "Lines": [
+      "1/3 Test #1: odbc_native_session_isolation ....   Passed    0.14 sec",
+      "2/3 Test #2: odbc_driver_manager_connection ...   Passed    0.32 sec",
+      "3/3 Test #3: odbc_standalone_sqlsel ...........   Passed    0.10 sec",
+      "100% tests passed, 0 tests failed out of 3"
+    ],
+    "Ok": true,
+    "Ran": true
+  },
+  "ComparedWith": "ODBC_INSPECTION_20261203-194003",
+  "Fixtures": [
+    "OK customers",
+    "OK orders",
+    "OK lines",
+    "OK items",
+    "OK nulls",
+    "OK t_decimal",
+    "OK t_date",
+    "OK t_date_blank",
+    "OK t_logical",
+    "OK t_integer",
+    "OK t_currency",
+    "OK t_float",
+    "OK t_double",
+    "OK t_memo",
+    "OK t_memo_side",
+    "OK t_text",
+    "OK t_primary"
+  ],
+  "FixtureHashes": {
+    "items.dbf": "08407cca89376677",
+    "t_text.dbf": "3d44001c16e448f4",
+    "t_date.dbf": "8f8545c230ad17dd",
+    "t_decimal.dbf": "ced22319cbb6e7a8",
+    "t_float.dbf": "f3b4d7599cad622b",
+    "t_memo_side.dbf": "94d897c68b143faf",
+    "t_double.dbf": "62021ec432bd36d1",
+    "customers.dbf": "ee1430dd13a198cb",
+    "lines.dbf": "1e88b09fe72d5cb6",
+    "t_integer.dbf": "20b7fcbd023b23eb",
+    "t_primary.dbf": "914ed1eee0e3daa6",
+    "nulls.dbf": "441656e2effe54c5",
+    "orders.dbf": "3eea86ed4350dc1b",
+    "t_currency.dbf": "7d6557b15b7ffe27",
+    "t_date_blank.dbf": "3d6893f923d71b08",
+    "t_memo.dbf": "d3286af3bf3dafb9",
+    "t_logical.dbf": "0977564f39c91570"
+  },
+  "Probes": [
+    {
+      "Id": "conn.open",
+      "Group": "connect",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Like=*DATABASE=*",
+      "Observed": "SQL_SUCCESS; rows=1; first=DRIVER={x64base-odbc-inspection};DATABASE={D:\\code\\ccode\\build-odbc-inspect\\inspection-work\\run-20261203-210158\\data};",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "conn.missing-root",
+      "Group": "connect",
+      "Verdict": "PASS",
+      "Want": "Rc=SQL_ERROR; State=08001",
+      "Observed": "SQL_ERROR [08001]",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "info.read-only",
+      "Group": "connect",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Contains=Y",
+      "Observed": "SQL_SUCCESS; rows=5; first=SQL_DRIVER_NAME | x64base_odbc.dll",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "attr.read-write-downgraded",
+      "Group": "guard",
+      "Verdict": "PASS",
+      "Want": "Rc=SQL_SUCCESS_WITH_INFO; State=01S02; ReadBack=1",
+      "Observed": "SQL_SUCCESS_WITH_INFO [01S02]; rows=1; first=1",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "attr.autocommit-off-refused",
+      "Group": "guard",
+      "Verdict": "PASS",
+      "Want": "Rc=SQL_ERROR",
+      "Observed": "SQL_ERROR [HYC00]",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "info.client-sweep",
+      "Group": "connect",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; NoState=HYC00",
+      "Observed": "SQL_SUCCESS; rows=129; first=0 | SQL_SUCCESS",
+      "Change": "new probe",
+      "Reasons": []
+    },
+    {
+      "Id": "info.unknown-id-named",
+      "Group": "connect",
+      "Verdict": "PASS",
+      "Want": "Rc=SQL_ERROR; State=HYC00",
+      "Observed": "SQL_ERROR [HYC00]",
+      "Change": "new probe",
+      "Reasons": []
+    },
+    {
+      "Id": "typeinfo.all",
+      "Group": "catalog",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Rows=9; First=LOGICAL | -7; NoFetchError=True",
+      "Observed": "SQL_SUCCESS; rows=9; first=LOGICAL | -7 | 1 | NULL | NULL | NULL | 1 | 0 | 2 | NULL | 0 | NULL | LOGICAL | NULL | NULL | -7 | NULL | NULL | NULL",
+      "Change": "new probe",
+      "Reasons": []
+    },
+    {
+      "Id": "typeinfo.date-odbc2",
+      "Group": "catalog",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Rows=1; First=DATE | 91",
+      "Observed": "SQL_SUCCESS; rows=1; first=DATE | 91 | 10 | NULL | NULL | NULL | 1 | 0 | 2 | NULL | 0 | NULL | DATE | NULL | NULL | 9 | 1 | NULL | NULL",
+      "Change": "new probe",
+      "Reasons": []
+    },
+    {
+      "Id": "typeinfo.none",
+      "Group": "catalog",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Rows=0",
+      "Observed": "SQL_SUCCESS; rows=0",
+      "Change": "new probe",
+      "Reasons": []
+    },
+    {
+      "Id": "stmtattr.query-timeout",
+      "Group": "guard",
+      "Verdict": "PASS",
+      "Want": "Rc=SQL_SUCCESS_WITH_INFO; State=01S02; ReadBack=0",
+      "Observed": "SQL_SUCCESS_WITH_INFO [01S02]; rows=1; first=0",
+      "Change": "new probe",
+      "Reasons": []
+    },
+    {
+      "Id": "stmtattr.max-rows",
+      "Group": "guard",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Rows=2; First=1",
+      "Observed": "SQL_SUCCESS [01000]; rows=2; first=1",
+      "Change": "new probe",
+      "Reasons": []
+    },
+    {
+      "Id": "stmtattr.scrollable-refused",
+      "Group": "guard",
+      "Verdict": "PASS",
+      "Want": "Rc=SQL_ERROR; State=HYC00",
+      "Observed": "SQL_ERROR [HYC00]",
+      "Change": "new probe",
+      "Reasons": []
+    },
+    {
+      "Id": "functions.truthful",
+      "Group": "connect",
+      "Verdict": "PASS",
+      "Want": "Rc=OK",
+      "Observed": "SQL_SUCCESS; rows=9; first=SQLExecDirect | TRUE",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "select.where-order",
+      "Group": "select",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Rows=3; First=1 | Alpha Robotics | WA; NoFetchError=True",
+      "Observed": "SQL_SUCCESS_WITH_INFO [01000]; rows=3; first=1 | Alpha Robotics | WA",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "select.order-desc",
+      "Group": "select",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Rows=4; First=Columbia Process",
+      "Observed": "SQL_SUCCESS_WITH_INFO [01000]; rows=4; first=Columbia Process",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "select.empty",
+      "Group": "select",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Rows=0",
+      "Observed": "SQL_SUCCESS; rows=0",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "select.info-diagnostic",
+      "Group": "select",
+      "Verdict": "PASS",
+      "Want": "Rc=SQL_SUCCESS_WITH_INFO; State=01000",
+      "Observed": "SQL_SUCCESS_WITH_INFO [01000]; rows=4; first=Alpha Robotics",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "join.two-table",
+      "Group": "join",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Rows=3; First=101 | Alpha Robotics | 2040.00; NoFetchError=True",
+      "Observed": "SQL_SUCCESS_WITH_INFO [01000]; rows=3; first=101 | Alpha Robotics | 2040.00",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "join.three-table",
+      "Group": "join",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Rows=2; Contains=SERV-CAL",
+      "Observed": "SQL_SUCCESS_WITH_INFO [01000]; rows=2; first=101 | PDU-100 | 2",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "select.subquery-in",
+      "Group": "select",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Rows=2",
+      "Observed": "SQL_SUCCESS_WITH_INFO [01000]; rows=2; first=Alpha Robotics",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "select.null-vs-blank",
+      "Group": "select",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Rows=3; Contains=NULL; NoFetchError=True",
+      "Observed": "SQL_SUCCESS_WITH_INFO [01000]; rows=3; first=1 | abcdef",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "select.bigint-above-32bit",
+      "Group": "types",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; First=4294967296",
+      "Observed": "SQL_SUCCESS; rows=1; first=4294967296",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "type.decimal",
+      "Group": "types",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; First=12345678901234.5678",
+      "Observed": "SQL_SUCCESS; rows=1; first=12345678901234.5678",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "type.date-struct",
+      "Group": "types",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; First=2024-02-29",
+      "Observed": "SQL_SUCCESS; rows=1; first=2024-02-29",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "type.date-as-text",
+      "Group": "types",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; First=2024-02-29",
+      "Observed": "SQL_SUCCESS; rows=1; first=2024-02-29",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "type.date-blank-default",
+      "Group": "types",
+      "Verdict": "PASS",
+      "Want": "State=22007",
+      "Observed": "SQL_SUCCESS [22007]; rows=0; fetch SQL_ERROR",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "type.logical-bit",
+      "Group": "types",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Rows=2; First=1",
+      "Observed": "SQL_SUCCESS_WITH_INFO [01000]; rows=2; first=1",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "type.logical-as-text",
+      "Group": "types",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; First=1",
+      "Observed": "SQL_SUCCESS_WITH_INFO [01000]; rows=2; first=1",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "type.integer",
+      "Group": "types",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; First=42",
+      "Observed": "SQL_SUCCESS; rows=1; first=42",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "type.currency",
+      "Group": "types",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; First=1234.5678",
+      "Observed": "SQL_SUCCESS; rows=1; first=1234.5678",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "type.float",
+      "Group": "types",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; First=2.500",
+      "Observed": "SQL_SUCCESS; rows=1; first=2.500",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "type.double",
+      "Group": "types",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; First=3.1416",
+      "Observed": "SQL_SUCCESS; rows=1; first=3.1416",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "type.memo",
+      "Group": "types",
+      "Verdict": "KNOWN-GAP",
+      "Want": "Rc=OK; Rows=1",
+      "Observed": "SQL_ERROR [0A000]",
+      "Change": "",
+      "Reasons": [
+        "rc SQL_ERROR, wanted OK",
+        "rows -1, wanted 1"
+      ]
+    },
+    {
+      "Id": "type.memo-not-selected",
+      "Group": "types",
+      "Verdict": "KNOWN-GAP",
+      "Want": "Rc=OK; First=1 | visible",
+      "Observed": "SQL_ERROR [0A000]",
+      "Change": "",
+      "Reasons": [
+        "rc SQL_ERROR, wanted OK",
+        "first row col 1 '<none>', wanted '1'",
+        "first row col 2 '<none>', wanted 'visible'"
+      ]
+    },
+    {
+      "Id": "prepare.repeat",
+      "Group": "prepare",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Rows=2; SameEachRun=True",
+      "Observed": "SQL_SUCCESS; rows=2; first=101",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "prepare.parameter-marker",
+      "Group": "prepare",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Rows=2; First=101; NoFetchError=True",
+      "Observed": "SQL_SUCCESS_WITH_INFO [01000]; rows=2; first=101",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "params.two-markers",
+      "Group": "params",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Rows=1; First=101",
+      "Observed": "SQL_SUCCESS; rows=1; first=101",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "params.null",
+      "Group": "params",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Rows=0",
+      "Observed": "SQL_SUCCESS; rows=0",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "params.type-mismatch",
+      "Group": "params",
+      "Verdict": "PASS",
+      "Want": "Rc=SQL_ERROR; State=22018",
+      "Observed": "SQL_ERROR [22018]",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "params.unbound",
+      "Group": "params",
+      "Verdict": "PASS",
+      "Want": "Rc=SQL_ERROR; State=07002",
+      "Observed": "SQL_ERROR [07002]",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "params.injection-quote",
+      "Group": "params",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Rows=0",
+      "Observed": "SQL_SUCCESS; rows=0",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "params.injection-backslash",
+      "Group": "params",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Rows=0",
+      "Observed": "SQL_SUCCESS; rows=0",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "params.marker-in-string",
+      "Group": "params",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Rows=1; First=2",
+      "Observed": "SQL_SUCCESS; rows=1; first=2",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "params.apostrophe-match",
+      "Group": "params",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Rows=1; First=1",
+      "Observed": "SQL_SUCCESS; rows=1; first=1",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "params.backslash-match",
+      "Group": "params",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Rows=1; First=2",
+      "Observed": "SQL_SUCCESS; rows=1; first=2",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "params.wchar",
+      "Group": "params",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Rows=1; First=3",
+      "Observed": "SQL_SUCCESS; rows=1; first=3",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "params.date",
+      "Group": "params",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Rows=1; First=1",
+      "Observed": "SQL_SUCCESS; rows=1; first=1",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "params.bit",
+      "Group": "params",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Rows=1; First=1",
+      "Observed": "SQL_SUCCESS; rows=1; first=1",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "params.negative-double",
+      "Group": "params",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Rows=4",
+      "Observed": "SQL_SUCCESS; rows=4; first=1",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "prepare.dml-refused",
+      "Group": "guard",
+      "Verdict": "PASS",
+      "Want": "Rc=SQL_ERROR",
+      "Observed": "SQL_ERROR [0A000]",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "guard.insert",
+      "Group": "guard",
+      "Verdict": "PASS",
+      "Want": "Rc=SQL_ERROR; State=0A000",
+      "Observed": "SQL_ERROR [0A000]",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "guard.update",
+      "Group": "guard",
+      "Verdict": "PASS",
+      "Want": "Rc=SQL_ERROR; State=0A000",
+      "Observed": "SQL_ERROR [0A000]",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "guard.delete",
+      "Group": "guard",
+      "Verdict": "PASS",
+      "Want": "Rc=SQL_ERROR; State=0A000",
+      "Observed": "SQL_ERROR [0A000]",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "guard.stacked",
+      "Group": "guard",
+      "Verdict": "PASS",
+      "Want": "Rc=SQL_ERROR",
+      "Observed": "SQL_ERROR [42000]",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "error.missing-table",
+      "Group": "errors",
+      "Verdict": "PASS",
+      "Want": "Rc=SQL_ERROR; State=42S02",
+      "Observed": "SQL_ERROR [42000,42S02]",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "error.missing-column",
+      "Group": "errors",
+      "Verdict": "PASS",
+      "Want": "Rc=SQL_ERROR; State=42S22",
+      "Observed": "SQL_ERROR [42S22]",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "error.syntax",
+      "Group": "errors",
+      "Verdict": "PASS",
+      "Want": "Rc=SQL_ERROR",
+      "Observed": "SQL_ERROR [0A000]",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "catalog.tables",
+      "Group": "catalog",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Contains=customers; NoFetchError=True",
+      "Observed": "SQL_SUCCESS; rows=17; first=NULL | NULL | customers | TABLE | NULL",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "catalog.tables-pattern",
+      "Group": "catalog",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Rows=2; Contains=t_date_blank; NoFetchError=True",
+      "Observed": "SQL_SUCCESS; rows=2; first=NULL | NULL | t_date | TABLE | NULL",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "catalog.columns",
+      "Group": "catalog",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Rows=4; Contains=NAME; NoFetchError=True",
+      "Observed": "SQL_SUCCESS; rows=4; first=NULL | NULL | customers | CUST_ID | -5 | BIGINT | 10 | 8 | 0 | 10 | 2 | NULL | NULL | -5 | NULL | NULL | 1 | ",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "catalog.columns-decimal",
+      "Group": "catalog",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Contains=DECIMAL; Like=20; NoFetchError=True",
+      "Observed": "SQL_SUCCESS; rows=2; first=NULL | NULL | t_decimal | ID | -5 | BIGINT | 4 | 8 | 0 | 10 | 2 | NULL | NULL | -5 | NULL | NULL | 1 | ",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "catalog.columns-memo",
+      "Group": "catalog",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Contains=NOTES; Like=-1; NoFetchError=True",
+      "Observed": "SQL_SUCCESS; rows=2; first=NULL | NULL | t_memo | ID | -5 | BIGINT | 4 | 8 | 0 | 10 | 2 | NULL | NULL | -5 | NULL | NULL | 1 | ",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "catalog.primary-keys",
+      "Group": "catalog",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Rows=1; First=NULL | NULL | t_primary | ID | 1 | NULL; NoFetchError=True",
+      "Observed": "SQL_SUCCESS; rows=1; first=NULL | NULL | t_primary | ID | 1 | NULL",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "catalog.primary-keys-none",
+      "Group": "catalog",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Rows=0",
+      "Observed": "SQL_SUCCESS; rows=0",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "dotnet.read-values",
+      "Group": "client",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Rows=4; First=Alpha Robotics | WA",
+      "Observed": "SQL_SUCCESS [01000]; rows=4; first=Alpha Robotics | WA",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "dotnet.parameter",
+      "Group": "client",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Rows=1; First=Columbia Process",
+      "Observed": "SQL_SUCCESS; rows=1; first=Columbia Process",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "dotnet.typed-values",
+      "Group": "client",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Rows=1; First=1 | 12345678901234.5678",
+      "Observed": "SQL_SUCCESS; rows=1; first=1 | 12345678901234.5678",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "dotnet.schema-tables",
+      "Group": "client",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Contains=customers",
+      "Observed": "SQL_SUCCESS; rows=17; first=NULL | NULL | customers | TABLE | NULL",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "dotnet.schema-columns",
+      "Group": "client",
+      "Verdict": "PASS",
+      "Want": "Rc=OK; Contains=CREDIT",
+      "Observed": "SQL_SUCCESS; rows=40; first=NULL | NULL | customers | CUST_ID | -5 | BIGINT | 10 | 8 | 0 | 10 | 2 | NULL | NULL | -5 | NULL | NULL | 1 | ",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "guard.fixture-bytes-unchanged",
+      "Group": "guard",
+      "Verdict": "PASS",
+      "Want": "all 17 fixture files byte-identical after the run",
+      "Observed": "17 files identical",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "guard.registry-view-removed",
+      "Group": "guard",
+      "Verdict": "PASS",
+      "Want": "process-local scratch registry key removed",
+      "Observed": "removed",
+      "Change": "",
+      "Reasons": []
+    },
+    {
+      "Id": "ctest.bindings-odbc",
+      "Group": "ctest",
+      "Verdict": "PASS",
+      "Want": "every bindings/odbc ctest passes",
+      "Observed": "100% tests passed, 0 tests failed out of 3",
+      "Change": "",
+      "Reasons": [
+        "1/3 Test #1: odbc_native_session_isolation ....   Passed    0.14 sec",
+        "2/3 Test #2: odbc_driver_manager_connection ...   Passed    0.32 sec",
+        "3/3 Test #3: odbc_standalone_sqlsel ...........   Passed    0.10 sec",
+        "100% tests passed, 0 tests failed out of 3"
+      ]
+    }
+  ]
+}

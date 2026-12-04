@@ -63,6 +63,12 @@ struct Handle {
     size_t current_row = static_cast<size_t>(-1);
     std::map<SQLUSMALLINT,Binding> bindings;
     std::map<SQLUSMALLINT,ParamBinding> params;
+    // Statement options a general client sets (ODBC-013). Only what this
+    // forward-only, single-row cursor can honour is stored.
+    SQLULEN max_rows = 0;
+    SQLULEN* rows_fetched = nullptr;
+    SQLUSMALLINT* row_status = nullptr;
+    SQLULEN retrieve_data = SQL_RD_ON;
     std::map<SQLUSMALLINT,size_t> offsets;
     std::vector<std::pair<std::string,std::wstring>> diagnostics;
     SQLSMALLINT type{};
@@ -182,6 +188,7 @@ bool supported(SQLUSMALLINT id) {
     case SQL_API_SQLGETSTMTATTR: case SQL_API_SQLGETDESCFIELD:
     case SQL_API_SQLCOLATTRIBUTE: case SQL_API_SQLTABLES: case SQL_API_SQLCOLUMNS: case SQL_API_SQLPRIMARYKEYS:
     case SQL_API_SQLBINDPARAMETER: case SQL_API_SQLNUMPARAMS:
+    case SQL_API_SQLGETTYPEINFO: case SQL_API_SQLSETSTMTATTR:
         return true;
     default: return false;
     }
@@ -272,14 +279,98 @@ X64_ODBC_API SQLGetStmtAttrW(SQLHSTMT id, SQLINTEGER attr, SQLPOINTER value, SQL
             *static_cast<SQLULEN*>(value)=attr==SQL_ATTR_CURSOR_TYPE ? SQL_CURSOR_FORWARD_ONLY : attr==SQL_ATTR_CONCURRENCY ? SQL_CONCUR_READ_ONLY : attr==SQL_ATTR_ROW_ARRAY_SIZE ? 1 : SQL_BIND_BY_COLUMN;
             if(length) *length=sizeof(SQLULEN); return SQL_SUCCESS;
         }
+        const auto ulen=[&](SQLULEN v)->SQLRETURN { *static_cast<SQLULEN*>(value)=v; if(length) *length=sizeof(SQLULEN); return SQL_SUCCESS; };
+        const auto ptr=[&](void* v)->SQLRETURN { *static_cast<void**>(value)=v; if(length) *length=sizeof(void*); return SQL_SUCCESS; };
+        switch (attr) {
+        case SQL_ATTR_QUERY_TIMEOUT: case SQL_ATTR_MAX_LENGTH: case SQL_ATTR_ASYNC_ENABLE: return ulen(0);
+        case SQL_ATTR_MAX_ROWS: return ulen(h.max_rows);
+        case SQL_ATTR_NOSCAN: return ulen(SQL_NOSCAN_OFF);
+        case SQL_ATTR_RETRIEVE_DATA: return ulen(h.retrieve_data);
+        case SQL_ATTR_CURSOR_SCROLLABLE: return ulen(SQL_NONSCROLLABLE);
+        case SQL_ATTR_CURSOR_SENSITIVITY: return ulen(SQL_INSENSITIVE);
+        case SQL_ATTR_USE_BOOKMARKS: return ulen(SQL_UB_OFF);
+        case SQL_ATTR_PARAMSET_SIZE: return ulen(1);
+        case SQL_ATTR_PARAM_BIND_TYPE: return ulen(SQL_PARAM_BIND_BY_COLUMN);
+        case SQL_ATTR_ROW_NUMBER: return ulen(h.current_row==size_t(-1) ? 0 : SQLULEN(h.current_row+1));
+        case SQL_ATTR_ROWS_FETCHED_PTR: return ptr(h.rows_fetched);
+        case SQL_ATTR_ROW_STATUS_PTR: return ptr(h.row_status);
+        case SQL_ATTR_ROW_BIND_OFFSET_PTR: case SQL_ATTR_PARAM_BIND_OFFSET_PTR:
+        case SQL_ATTR_PARAMS_PROCESSED_PTR: case SQL_ATTR_PARAM_STATUS_PTR: case SQL_ATTR_PARAM_OPERATION_PTR:
+        case SQL_ATTR_ROW_OPERATION_PTR: return ptr(nullptr);
+        default: break;
+        }
         int slot = -1;
         if (attr == SQL_ATTR_APP_ROW_DESC) slot=0;
         else if (attr == SQL_ATTR_APP_PARAM_DESC) slot=1;
         else if (attr == SQL_ATTR_IMP_ROW_DESC) slot=2;
         else if (attr == SQL_ATTR_IMP_PARAM_DESC) slot=3;
-        if (slot < 0) return fail(&h,"HYC00",L"Statement attribute not implemented");
+        if (slot < 0) {
+            const auto message=L"Statement attribute "+std::to_wstring(attr)+L" is not implemented";
+            return fail(&h,"HYC00",message.c_str());
+        }
         *static_cast<SQLHDESC*>(value)=h.descriptors[slot];
         if (length) *length=sizeof(SQLHDESC); return SQL_SUCCESS;
+    });
+}
+// ODBC-013. A general client (Excel / Power Query, .NET) sets statement options
+// before it executes. An option this cursor cannot honour as asked is either
+// substituted (01S02, the value it will actually use) or refused with HYC00 and
+// the attribute number; nothing is accepted and then silently ignored.
+X64_ODBC_API SQLSetStmtAttrW(SQLHSTMT id, SQLINTEGER attr, SQLPOINTER value, SQLINTEGER) {
+    DriverTrace trace("SQLSetStmtAttrW",SQL_HANDLE_STMT,id);
+    return call(id,SQL_HANDLE_STMT,[&](Handle& h) -> SQLRETURN {
+        const auto v=reinterpret_cast<SQLULEN>(value);
+        const auto substitute=[&](SQLULEN wanted, const wchar_t* message)->SQLRETURN {
+            if (v==wanted) return SQL_SUCCESS;
+            fail(&h,"01S02",message); return SQL_SUCCESS_WITH_INFO;
+        };
+        const auto only_null=[&]()->SQLRETURN {
+            if (!value) return SQL_SUCCESS;
+            const auto message=L"Statement attribute "+std::to_wstring(attr)+L" accepts only a null pointer";
+            return fail(&h,"HYC00",message.c_str());
+        };
+        switch (attr) {
+        case SQL_ATTR_QUERY_TIMEOUT: return substitute(0,L"Query timeout substituted with zero (no timeout)");
+        case SQL_ATTR_MAX_LENGTH: return substitute(0,L"Max length substituted with zero (no limit)");
+        case SQL_ATTR_MAX_ROWS: h.max_rows=v; return SQL_SUCCESS;
+        case SQL_ATTR_CURSOR_TYPE: return substitute(SQL_CURSOR_FORWARD_ONLY,L"Cursor type substituted with forward-only");
+        case SQL_ATTR_CONCURRENCY: return substitute(SQL_CONCUR_READ_ONLY,L"Concurrency substituted with read-only");
+        case SQL_ATTR_CURSOR_SCROLLABLE:
+            if (v==SQL_NONSCROLLABLE) return SQL_SUCCESS;
+            return fail(&h,"HYC00",L"Scrollable cursors are unsupported");
+        case SQL_ATTR_CURSOR_SENSITIVITY:
+            if (v==SQL_UNSPECIFIED || v==SQL_INSENSITIVE) return SQL_SUCCESS;
+            return fail(&h,"HYC00",L"Sensitive cursors are unsupported");
+        case SQL_ATTR_ROW_ARRAY_SIZE: return substitute(1,L"Row array size substituted with 1");
+        case SQL_ATTR_PARAMSET_SIZE:
+            if (v==1) return SQL_SUCCESS;
+            return fail(&h,"HYC00",L"Parameter arrays are unsupported");
+        case SQL_ATTR_ROW_BIND_TYPE:
+            if (v==SQL_BIND_BY_COLUMN) return SQL_SUCCESS;
+            return fail(&h,"HYC00",L"Row-wise binding is unsupported");
+        case SQL_ATTR_PARAM_BIND_TYPE:
+            if (v==SQL_PARAM_BIND_BY_COLUMN) return SQL_SUCCESS;
+            return fail(&h,"HYC00",L"Row-wise parameter binding is unsupported");
+        case SQL_ATTR_ASYNC_ENABLE: return substitute(SQL_ASYNC_ENABLE_OFF,L"Asynchronous execution substituted with off");
+        case SQL_ATTR_USE_BOOKMARKS:
+            if (v==SQL_UB_OFF) return SQL_SUCCESS;
+            return fail(&h,"HYC00",L"Bookmarks are unsupported");
+        case SQL_ATTR_NOSCAN:
+            if (v==SQL_NOSCAN_OFF || v==SQL_NOSCAN_ON) return SQL_SUCCESS;   // no escape clauses are scanned either way
+            return fail(&h,"HY024",L"Invalid NOSCAN value");
+        case SQL_ATTR_RETRIEVE_DATA:
+            if (v!=SQL_RD_ON && v!=SQL_RD_OFF) return fail(&h,"HY024",L"Invalid RETRIEVE_DATA value");
+            h.retrieve_data=v; return SQL_SUCCESS;
+        case SQL_ATTR_ROWS_FETCHED_PTR: h.rows_fetched=static_cast<SQLULEN*>(value); return SQL_SUCCESS;
+        case SQL_ATTR_ROW_STATUS_PTR: h.row_status=static_cast<SQLUSMALLINT*>(value); return SQL_SUCCESS;
+        case SQL_ATTR_ROW_BIND_OFFSET_PTR: case SQL_ATTR_PARAM_BIND_OFFSET_PTR: case SQL_ATTR_PARAMS_PROCESSED_PTR:
+        case SQL_ATTR_PARAM_STATUS_PTR: case SQL_ATTR_PARAM_OPERATION_PTR: case SQL_ATTR_ROW_OPERATION_PTR:
+            return only_null();
+        default: {
+            const auto message=L"Statement attribute "+std::to_wstring(attr)+L" is not implemented";
+            return fail(&h,"HYC00",message.c_str());
+        }
+        }
     });
 }
 X64_ODBC_API SQLGetDescFieldW(SQLHDESC id, SQLSMALLINT record, SQLSMALLINT field,
@@ -372,7 +463,12 @@ X64_ODBC_API SQLSetConnectAttrW(SQLHDBC id, SQLINTEGER attr, SQLPOINTER value, S
             if (v == 0) return SQL_SUCCESS;
             fail(&h,"01S02",L"Login timeout substituted with zero"); return SQL_SUCCESS_WITH_INFO;
         }
-        return fail(&h, "HYC00", L"Unsupported connection attribute");
+        if (attr == SQL_ATTR_CONNECTION_TIMEOUT) {
+            if (v == 0) return SQL_SUCCESS;
+            fail(&h,"01S02",L"Connection timeout substituted with zero"); return SQL_SUCCESS_WITH_INFO;
+        }
+        const auto message=L"Connection attribute "+std::to_wstring(attr)+L" is not implemented";
+        return fail(&h, "HYC00", message.c_str());
     });
 }
 X64_ODBC_API SQLGetConnectAttrW(SQLHDBC id, SQLINTEGER attr, SQLPOINTER value, SQLINTEGER, SQLINTEGER* length) {
@@ -384,7 +480,10 @@ X64_ODBC_API SQLGetConnectAttrW(SQLHDBC id, SQLINTEGER attr, SQLPOINTER value, S
         else if (attr == SQL_ATTR_ACCESS_MODE) result = SQL_MODE_READ_ONLY;
         else if (attr == SQL_ATTR_AUTOCOMMIT) result = SQL_AUTOCOMMIT_ON;
         else if (attr == SQL_ATTR_CONNECTION_DEAD) result = h.session ? SQL_CD_FALSE : SQL_CD_TRUE;
-        else if (attr != SQL_ATTR_LOGIN_TIMEOUT) return fail(&h, "HYC00", L"Unsupported connection attribute");
+        else if (attr != SQL_ATTR_LOGIN_TIMEOUT && attr != SQL_ATTR_CONNECTION_TIMEOUT) {
+            const auto message=L"Connection attribute "+std::to_wstring(attr)+L" is not implemented";
+            return fail(&h, "HYC00", message.c_str());
+        }
         *static_cast<SQLUINTEGER*>(value) = result; if (length) *length = sizeof(result); return SQL_SUCCESS;
     });
 }
@@ -446,8 +545,22 @@ X64_ODBC_API SQLGetInfoW(SQLHDBC id, SQLUSMALLINT info, SQLPOINTER value, SQLSMA
     DriverTrace trace("SQLGetInfoW",SQL_HANDLE_DBC,id);
     return call(id, SQL_HANDLE_DBC, [&](Handle& h) -> SQLRETURN {
         if (capacity < 0) return fail(&h, "HY090", L"Invalid info buffer length");
+        // ODBC-013: the info set a general client (Excel / Power Query) reads
+        // at connect. Capabilities are stated conservatively: a client that is
+        // told less than SQLsel can do does the work itself; a client that is
+        // told more sends SQL that SQLsel refuses. Every unsupported answer is
+        // "none", never an error, as the ODBC spec requires for these types.
+        const auto put16=[&](SQLUSMALLINT v)->SQLRETURN {
+            if (!value) return fail(&h,"HY009",L"Null info output");
+            *static_cast<SQLUSMALLINT*>(value)=v; if (length) *length=sizeof(SQLUSMALLINT); return SQL_SUCCESS;
+        };
+        const auto put32=[&](SQLUINTEGER v)->SQLRETURN {
+            if (!value) return fail(&h,"HY009",L"Null info output");
+            *static_cast<SQLUINTEGER*>(value)=v; if (length) *length=sizeof(SQLUINTEGER); return SQL_SUCCESS;
+        };
         const wchar_t* answer = nullptr;
         switch (info) {
+        // ---- strings -------------------------------------------------------
         case SQL_DRIVER_ODBC_VER: answer = L"03.80"; break;
         case SQL_DRIVER_VER: answer = L"00.01.0000"; break;
         case SQL_DRIVER_NAME: answer = L"x64base_odbc.dll"; break;
@@ -456,15 +569,102 @@ X64_ODBC_API SQLGetInfoW(SQLHDBC id, SQLUSMALLINT info, SQLPOINTER value, SQLSMA
         case SQL_SEARCH_PATTERN_ESCAPE: answer = L"\\"; break;   // catalog patterns honour a backslash escape
         case SQL_CATALOG_NAME: answer = L"N"; break;
         case SQL_DATA_SOURCE_READ_ONLY: answer = L"Y"; break;
-        case SQL_GETDATA_EXTENSIONS:
-            if (!value) return fail(&h,"HY009",L"Null info output");
-            *static_cast<SQLUINTEGER*>(value)=SQL_GD_ANY_COLUMN | SQL_GD_ANY_ORDER | SQL_GD_BOUND;
-            if(length) *length=sizeof(SQLUINTEGER); return SQL_SUCCESS;
-        case SQL_TXN_CAPABLE:
-            if (!value) return fail(&h, "HY009", L"Null info output");
-            *static_cast<SQLUSMALLINT*>(value) = SQL_TC_NONE;
-            if (length) *length = sizeof(SQLUSMALLINT); return SQL_SUCCESS;
-        default: return fail(&h, "HYC00", L"Info type is not implemented");
+        case SQL_ACCESSIBLE_PROCEDURES: case SQL_ACCESSIBLE_TABLES: answer = info==SQL_ACCESSIBLE_TABLES ? L"Y" : L"N"; break;
+        case SQL_IDENTIFIER_QUOTE_CHAR: answer = L" "; break;    // no quoted identifiers: SQLsel reads "x" as text
+        case SQL_CATALOG_NAME_SEPARATOR: case SQL_CATALOG_TERM: case SQL_SCHEMA_TERM: case SQL_PROCEDURE_TERM:
+        case SQL_COLLATION_SEQ: case SQL_KEYWORDS: case SQL_SPECIAL_CHARACTERS: case SQL_USER_NAME:
+        case SQL_SERVER_NAME: case SQL_DATA_SOURCE_NAME: case SQL_DATABASE_NAME: answer = L""; break;
+        case SQL_TABLE_TERM: answer = L"table"; break;
+        case SQL_XOPEN_CLI_YEAR: answer = L"1995"; break;
+        case SQL_COLUMN_ALIAS: case SQL_DESCRIBE_PARAMETER: case SQL_EXPRESSIONS_IN_ORDERBY: case SQL_INTEGRITY:
+        case SQL_LIKE_ESCAPE_CLAUSE: case SQL_MAX_ROW_SIZE_INCLUDES_LONG: case SQL_MULT_RESULT_SETS:
+        case SQL_MULTIPLE_ACTIVE_TXN: case SQL_NEED_LONG_DATA_LEN: case SQL_ORDER_BY_COLUMNS_IN_SELECT:
+        case SQL_PROCEDURES: case SQL_ROW_UPDATES: case SQL_OUTER_JOINS:
+            answer = L"N"; break;
+        // ---- SQLUSMALLINT ------------------------------------------------------
+        case SQL_TXN_CAPABLE: return put16(SQL_TC_NONE);
+        case SQL_ACTIVE_ENVIRONMENTS: case SQL_CATALOG_LOCATION: case SQL_MAX_CATALOG_NAME_LEN:
+        case SQL_MAX_COLUMNS_IN_GROUP_BY: case SQL_MAX_COLUMNS_IN_INDEX: case SQL_MAX_COLUMNS_IN_ORDER_BY:
+        case SQL_MAX_COLUMNS_IN_SELECT: case SQL_MAX_COLUMNS_IN_TABLE: case SQL_MAX_CONCURRENT_ACTIVITIES:
+        case SQL_MAX_CURSOR_NAME_LEN: case SQL_MAX_DRIVER_CONNECTIONS: case SQL_MAX_PROCEDURE_NAME_LEN:
+        case SQL_MAX_SCHEMA_NAME_LEN: case SQL_MAX_TABLES_IN_SELECT: case SQL_MAX_USER_NAME_LEN:
+            return put16(0);   // 0 = no fixed limit / not applicable
+        case SQL_MAX_COLUMN_NAME_LEN: case SQL_MAX_IDENTIFIER_LEN: case SQL_MAX_TABLE_NAME_LEN: return put16(128);
+        case SQL_CONCAT_NULL_BEHAVIOR: return put16(SQL_CB_NULL);
+        case SQL_CORRELATION_NAME: return put16(SQL_CN_ANY);   // measured: FROM orders o JOIN customers c
+        case SQL_CURSOR_COMMIT_BEHAVIOR: case SQL_CURSOR_ROLLBACK_BEHAVIOR: return put16(SQL_CB_PRESERVE);
+        case SQL_FILE_USAGE: return put16(SQL_FILE_NOT_SUPPORTED);
+        case SQL_GROUP_BY: return put16(SQL_GB_GROUP_BY_CONTAINS_SELECT);
+        case SQL_IDENTIFIER_CASE: case SQL_QUOTED_IDENTIFIER_CASE: return put16(SQL_IC_MIXED);
+        case SQL_NON_NULLABLE_COLUMNS: return put16(SQL_NNC_NULL);
+        case SQL_NULL_COLLATION: return put16(SQL_NC_LOW);
+        case SQL_ODBC_API_CONFORMANCE: return put16(SQL_OAC_LEVEL1);
+        case SQL_ODBC_SQL_CONFORMANCE: return put16(SQL_OSC_MINIMUM);
+        case SQL_ODBC_SAG_CLI_CONFORMANCE: return put16(SQL_OSCC_NOT_COMPLIANT);
+        // ---- SQLUINTEGER ---------------------------------------------------------
+        case SQL_GETDATA_EXTENSIONS: return put32(SQL_GD_ANY_COLUMN | SQL_GD_ANY_ORDER | SQL_GD_BOUND);
+        case SQL_SQL_CONFORMANCE: return put32(SQL_SC_SQL92_ENTRY);
+        case SQL_ODBC_INTERFACE_CONFORMANCE: return put32(SQL_OIC_CORE);
+        case SQL_SCROLL_OPTIONS: return put32(SQL_SO_FORWARD_ONLY);
+        case SQL_FETCH_DIRECTION: return put32(SQL_FD_FETCH_NEXT);
+        case SQL_SCROLL_CONCURRENCY: return put32(SQL_SCCO_READ_ONLY);
+        case SQL_FORWARD_ONLY_CURSOR_ATTRIBUTES1: return put32(SQL_CA1_NEXT);
+        case SQL_FORWARD_ONLY_CURSOR_ATTRIBUTES2: return put32(SQL_CA2_READ_ONLY_CONCURRENCY);
+        case SQL_CURSOR_SENSITIVITY: return put32(SQL_INSENSITIVE);
+        case SQL_ASYNC_MODE: return put32(SQL_AM_NONE);
+        case SQL_INDEX_KEYWORDS: return put32(SQL_IK_NONE);
+        case SQL_PARAM_ARRAY_ROW_COUNTS: return put32(SQL_PARC_NO_BATCH);
+        case SQL_PARAM_ARRAY_SELECTS: return put32(SQL_PAS_NO_SELECT);
+        case SQL_SUBQUERIES: return put32(SQL_SQ_IN);                        // measured: WHERE x IN (SELECT ...)
+        case SQL_SQL92_PREDICATES: return put32(SQL_SP_COMPARISON | SQL_SP_ISNULL);  // measured: =, <, >, IS NULL
+#ifdef SQL_ASYNC_DBC_FUNCTIONS
+        case SQL_ASYNC_DBC_FUNCTIONS: return put32(SQL_ASYNC_DBC_NOT_CAPABLE);
+#endif
+#ifdef SQL_ASYNC_NOTIFICATION
+        case SQL_ASYNC_NOTIFICATION: return put32(SQL_ASYNC_NOTIFICATION_NOT_CAPABLE);
+#endif
+#ifdef SQL_DRIVER_AWARE_POOLING_SUPPORTED
+        case SQL_DRIVER_AWARE_POOLING_SUPPORTED: return put32(SQL_DRIVER_AWARE_POOLING_NOT_CAPABLE);
+#endif
+        // Bitmasks and limits that are "none" for a read-only, function-free,
+        // conversion-free slice. Aggregates, UNION and joins exist in SQLsel but
+        // are deliberately NOT advertised: a client would then generate its own
+        // SQL for them (folding), in a dialect SQLsel has not been measured on.
+        case SQL_AGGREGATE_FUNCTIONS: case SQL_ALTER_DOMAIN: case SQL_ALTER_TABLE: case SQL_BATCH_ROW_COUNT:
+        case SQL_BATCH_SUPPORT: case SQL_BOOKMARK_PERSISTENCE: case SQL_CATALOG_USAGE: case SQL_CONVERT_FUNCTIONS:
+        case SQL_CONVERT_BIGINT: case SQL_CONVERT_BINARY: case SQL_CONVERT_BIT: case SQL_CONVERT_CHAR:
+        case SQL_CONVERT_DATE: case SQL_CONVERT_DECIMAL: case SQL_CONVERT_DOUBLE: case SQL_CONVERT_FLOAT:
+        case SQL_CONVERT_INTEGER: case SQL_CONVERT_INTERVAL_DAY_TIME: case SQL_CONVERT_INTERVAL_YEAR_MONTH:
+        case SQL_CONVERT_LONGVARBINARY: case SQL_CONVERT_LONGVARCHAR: case SQL_CONVERT_NUMERIC: case SQL_CONVERT_REAL:
+        case SQL_CONVERT_SMALLINT: case SQL_CONVERT_TIME: case SQL_CONVERT_TIMESTAMP: case SQL_CONVERT_TINYINT:
+        case SQL_CONVERT_VARBINARY: case SQL_CONVERT_VARCHAR: case SQL_CONVERT_WCHAR: case SQL_CONVERT_WLONGVARCHAR:
+        case SQL_CONVERT_WVARCHAR:
+#ifdef SQL_CONVERT_GUID
+        case SQL_CONVERT_GUID:
+#endif
+        case SQL_CREATE_ASSERTION: case SQL_CREATE_CHARACTER_SET: case SQL_CREATE_COLLATION: case SQL_CREATE_DOMAIN:
+        case SQL_CREATE_SCHEMA: case SQL_CREATE_TABLE: case SQL_CREATE_TRANSLATION: case SQL_CREATE_VIEW:
+        case SQL_DATETIME_LITERALS: case SQL_DDL_INDEX: case SQL_DEFAULT_TXN_ISOLATION: case SQL_DROP_ASSERTION:
+        case SQL_DROP_CHARACTER_SET: case SQL_DROP_COLLATION: case SQL_DROP_DOMAIN: case SQL_DROP_SCHEMA:
+        case SQL_DROP_TABLE: case SQL_DROP_TRANSLATION: case SQL_DROP_VIEW: case SQL_DYNAMIC_CURSOR_ATTRIBUTES1:
+        case SQL_DYNAMIC_CURSOR_ATTRIBUTES2: case SQL_INFO_SCHEMA_VIEWS: case SQL_INSERT_STATEMENT:
+        case SQL_KEYSET_CURSOR_ATTRIBUTES1: case SQL_KEYSET_CURSOR_ATTRIBUTES2: case SQL_LOCK_TYPES:
+        case SQL_MAX_ASYNC_CONCURRENT_STATEMENTS: case SQL_MAX_BINARY_LITERAL_LEN: case SQL_MAX_CHAR_LITERAL_LEN:
+        case SQL_MAX_INDEX_SIZE: case SQL_MAX_ROW_SIZE: case SQL_MAX_STATEMENT_LEN: case SQL_NUMERIC_FUNCTIONS:
+        case SQL_OJ_CAPABILITIES: case SQL_POS_OPERATIONS: case SQL_POSITIONED_STATEMENTS: case SQL_SCHEMA_USAGE:
+        case SQL_SQL92_DATETIME_FUNCTIONS: case SQL_SQL92_FOREIGN_KEY_DELETE_RULE: case SQL_SQL92_FOREIGN_KEY_UPDATE_RULE:
+        case SQL_SQL92_GRANT: case SQL_SQL92_NUMERIC_VALUE_FUNCTIONS: case SQL_SQL92_RELATIONAL_JOIN_OPERATORS:
+        case SQL_SQL92_REVOKE: case SQL_SQL92_ROW_VALUE_CONSTRUCTOR: case SQL_SQL92_STRING_FUNCTIONS:
+        case SQL_SQL92_VALUE_EXPRESSIONS: case SQL_STANDARD_CLI_CONFORMANCE: case SQL_STATIC_CURSOR_ATTRIBUTES1:
+        case SQL_STATIC_CURSOR_ATTRIBUTES2: case SQL_STATIC_SENSITIVITY: case SQL_STRING_FUNCTIONS:
+        case SQL_SYSTEM_FUNCTIONS: case SQL_TIMEDATE_ADD_INTERVALS: case SQL_TIMEDATE_DIFF_INTERVALS:
+        case SQL_TIMEDATE_FUNCTIONS: case SQL_TXN_ISOLATION_OPTION: case SQL_UNION:
+            return put32(0);
+        default: {
+            // Name the number, so a client's error message says what to add next.
+            const auto message=L"Info type "+std::to_wstring(info)+L" is not implemented";
+            return fail(&h, "HYC00", message.c_str());
+        }
         }
         SQLSMALLINT chars{};
         const auto result = text(&h, answer, static_cast<SQLWCHAR*>(value), capacity / sizeof(SQLWCHAR), &chars);
@@ -897,6 +1097,59 @@ X64_ODBC_API SQLPrimaryKeysW(SQLHSTMT id, SQLWCHAR* catalog, SQLSMALLINT catalog
     });
 }
 
+// ODBC-013. The types this driver reports, one row each, in DATA_TYPE order.
+// They are exactly the types SQLDescribeCol / SQLColumns can return (sql_type
+// and facts above), with the same names: a client that maps a column through
+// this list finds every column's type here. DATE literals get no prefix or
+// suffix: SQLsel compares a date to 'YYYYMMDD', not to an SQL date literal, so
+// a client must not be told to build '2024-02-29'.
+X64_ODBC_API SQLGetTypeInfoW(SQLHSTMT id, SQLSMALLINT data_type) {
+    DriverTrace trace("SQLGetTypeInfoW",SQL_HANDLE_STMT,id);
+    return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
+        if (!catalog_session(h)) return SQL_ERROR;
+        sqlsel::QueryResult r;
+        r.columns={catalog_column("TYPE_NAME",'C',32,false), catalog_column("DATA_TYPE",CATALOG_SMALLINT,0,false),
+                   catalog_column("COLUMN_SIZE",'I',4,true), catalog_column("LITERAL_PREFIX",'C',8,true),
+                   catalog_column("LITERAL_SUFFIX",'C',8,true), catalog_column("CREATE_PARAMS",'C',32,true),
+                   catalog_column("NULLABLE",CATALOG_SMALLINT,0,false), catalog_column("CASE_SENSITIVE",CATALOG_SMALLINT,0,false),
+                   catalog_column("SEARCHABLE",CATALOG_SMALLINT,0,false), catalog_column("UNSIGNED_ATTRIBUTE",CATALOG_SMALLINT,0,true),
+                   catalog_column("FIXED_PREC_SCALE",CATALOG_SMALLINT,0,false), catalog_column("AUTO_UNIQUE_VALUE",CATALOG_SMALLINT,0,true),
+                   catalog_column("LOCAL_TYPE_NAME",'C',32,true), catalog_column("MINIMUM_SCALE",CATALOG_SMALLINT,0,true),
+                   catalog_column("MAXIMUM_SCALE",CATALOG_SMALLINT,0,true), catalog_column("SQL_DATA_TYPE",CATALOG_SMALLINT,0,false),
+                   catalog_column("SQL_DATETIME_SUB",CATALOG_SMALLINT,0,true), catalog_column("NUM_PREC_RADIX",'I',4,true),
+                   catalog_column("INTERVAL_PRECISION",CATALOG_SMALLINT,0,true)};
+        struct TypeRow { const char* name; int type; long long size; const char* quote; const char* create;
+                         int searchable; bool numeric; bool fixed; int min_scale; int max_scale; };
+        static const TypeRow rows[]={
+            {"LOGICAL",  SQL_BIT,         1,          nullptr, nullptr,           SQL_PRED_BASIC,      false,false,-1,-1},
+            {"BIGINT",   SQL_BIGINT,      18,         nullptr, nullptr,           SQL_PRED_BASIC,      true, false, 0, 0},
+            {"MEMO",     SQL_LONGVARCHAR, 2147483647, "'",     nullptr,           SQL_PRED_NONE,       false,false,-1,-1},
+            {"CHAR",     SQL_CHAR,        254,        "'",     "length",          SQL_PRED_SEARCHABLE, false,false,-1,-1},
+            {"CURRENCY", SQL_DECIMAL,     19,         nullptr, nullptr,           SQL_PRED_BASIC,      true, true,  4, 4},
+            {"DECIMAL",  SQL_DECIMAL,     20,         nullptr, "precision,scale", SQL_PRED_BASIC,      true, false, 0,18},
+            {"INTEGER",  SQL_INTEGER,     10,         nullptr, nullptr,           SQL_PRED_BASIC,      true, false, 0, 0},
+            {"DOUBLE",   SQL_DOUBLE,      15,         nullptr, nullptr,           SQL_PRED_BASIC,      true, false,-1,-1},
+            {"DATE",     SQL_TYPE_DATE,   10,         nullptr, nullptr,           SQL_PRED_BASIC,      false,false,-1,-1},
+        };
+        // An ODBC 2 application asks for SQL_DATE (9); it means the one DATE type.
+        const int wanted=data_type==SQL_DATE ? SQL_TYPE_DATE : data_type;
+        const auto opt=[](const char* v)->CatalogCell { return v ? CatalogCell(std::string(v)) : std::nullopt; };
+        const auto scale_cell=[](int v)->CatalogCell { return v<0 ? std::nullopt : CatalogCell(number(v)); };
+        for (const auto& t:rows) {
+            if (wanted!=SQL_ALL_TYPES && wanted!=t.type) continue;
+            const bool date=t.type==SQL_TYPE_DATE;
+            catalog_row(r,{std::string(t.name), number(t.type), number(t.size), opt(t.quote), opt(t.quote), opt(t.create),
+                           number(SQL_NULLABLE), number(t.quote ? SQL_TRUE : SQL_FALSE), number(t.searchable),
+                           t.numeric ? CatalogCell(number(SQL_FALSE)) : std::nullopt, number(t.fixed ? SQL_TRUE : SQL_FALSE),
+                           t.numeric ? CatalogCell(number(SQL_FALSE)) : std::nullopt, std::string(t.name),
+                           scale_cell(t.min_scale), scale_cell(t.max_scale), number(date ? SQL_DATETIME : t.type),
+                           date ? CatalogCell(number(SQL_CODE_DATE)) : std::nullopt,
+                           t.numeric ? CatalogCell(number(10)) : std::nullopt, std::nullopt});
+        }
+        return open_catalog(h,std::move(r));
+    });
+}
+
 // ---- Parameter markers (ODBC-012) -------------------------------------------
 // SQLsel has no bind slot: it parses SQL text. So a bound value is rendered as
 // a typed literal and substituted for its marker. The literal contains NO quote
@@ -1241,9 +1494,16 @@ X64_ODBC_API SQLFetch(SQLHSTMT id) {
     return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
         if(!h.result.ok) return fail(&h,"24000",L"No open cursor");
         h.offsets.clear(); h.current_row=size_t(-1);
-        if(h.next_row>=h.result.rows.size()) return SQL_NO_DATA;
+        if(h.rows_fetched) *h.rows_fetched=0;
+        if(h.next_row>=h.result.rows.size() || (h.max_rows && h.next_row>=h.max_rows)) return SQL_NO_DATA;
         h.current_row=h.next_row++;
         SQLRETURN rc=SQL_SUCCESS;
+        // ROWS_FETCHED / ROW_STATUS describe the one-row rowset; set them on
+        // every return below, success or error.
+        struct Report { Handle& h; SQLRETURN& rc; ~Report() {
+            if(h.rows_fetched) *h.rows_fetched=rc==SQL_ERROR ? 0 : 1;
+            if(h.row_status) *h.row_status=rc==SQL_ERROR ? SQL_ROW_ERROR : rc==SQL_SUCCESS_WITH_INFO ? SQL_ROW_SUCCESS_WITH_INFO : SQL_ROW_SUCCESS;
+        } } report{h,rc};
         auto& row=h.result.rows[h.current_row];
         const auto* dbc=find(h.parent,SQL_HANDLE_DBC);
         for(size_t i=0;i<h.result.columns.size();++i) {
@@ -1252,7 +1512,7 @@ X64_ODBC_API SQLFetch(SQLHSTMT id) {
                 row.values[i].find_first_not_of(' ')==std::string::npos) {
                 if(!dbc || !dbc->blank_as_null) {
                     h.current_row=size_t(-1);
-                    return fail(&h,type=='D' ? "22007" : "22018",L"Blank date/logical is not NULL; explicit blank policy required");
+                    return rc=fail(&h,type=='D' ? "22007" : "22018",L"Blank date/logical is not NULL; explicit blank policy required");
                 }
                 if(row.cell_kinds.empty()) row.cell_kinds.resize(row.values.size(),dottalk::TupleCellKind::Present);
                 row.cell_kinds[i]=dottalk::TupleCellKind::Null;
@@ -1260,9 +1520,9 @@ X64_ODBC_API SQLFetch(SQLHSTMT id) {
                 rc=SQL_SUCCESS_WITH_INFO;
             }
         }
-        for(const auto& [column,b]:h.bindings) {
+        if(h.retrieve_data==SQL_RD_ON) for(const auto& [column,b]:h.bindings) {
             auto r=copy_cell(h,column,b.type,b.data,b.capacity,b.indicator,false);
-            if(r==SQL_ERROR) return r;
+            if(r==SQL_ERROR) return rc=r;
             if(r==SQL_SUCCESS_WITH_INFO) rc=r;
         }
         return rc;

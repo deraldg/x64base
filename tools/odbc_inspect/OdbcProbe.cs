@@ -54,6 +54,9 @@ public static class OdbcProbe {
     [DllImport(DM)] static extern short SQLBindParameter(IntPtr st, ushort num, short io, short ctype, short sqltype, ulong size, short digits, IntPtr value, long buflen, IntPtr ind);
     [DllImport(DM)] static extern short SQLNumParams(IntPtr st, out short n);
     [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLPrimaryKeysW(IntPtr st, string c, short cl, string s, short sl, string t, short tl);
+    [DllImport(DM)] static extern short SQLGetTypeInfoW(IntPtr st, short type);
+    [DllImport(DM)] static extern short SQLSetStmtAttrW(IntPtr st, int attr, IntPtr val, int len);
+    [DllImport(DM)] static extern short SQLGetStmtAttrW(IntPtr st, int attr, out long val, int cap, out int len);
     [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLGetDiagRecW(short t, IntPtr h, short rec, StringBuilder state, out int native, StringBuilder msg, short cap, out short len);
 
     const short ENV = 1, DBC = 2, STMT = 3;
@@ -117,6 +120,50 @@ public static class OdbcProbe {
             short rc = Note(r, "SQLGetInfoW(" + names[i] + ")", SQLGetInfoW(dbc, ids[i], b, 1024, out l), DBC, dbc); r.Rc = RcName(rc);   // last id is the one the probe judges
             r.Rows.Add(new List<string> { names[i], (rc == 0 || rc == 1) ? b.ToString() : RcName(rc) });
         }
+        r.RowCount = r.Rows.Count;
+        return r;
+    }
+    // ODBC-013: ask for every info id in the list with a generous byte buffer
+    // (large enough for any string answer and for SQLUSMALLINT / SQLUINTEGER).
+    // Rc is the worst return code seen; a row per id records what came back.
+    public static ProbeResult InfoSweep(ushort[] ids) {
+        var r = new ProbeResult(); r.Columns.Add("info"); r.Columns.Add("rc");
+        short worst = 0;
+        foreach (var id in ids) {
+            var b = new StringBuilder(512); short l;
+            short rc = Note(r, "SQLGetInfoW(" + id + ")", SQLGetInfoW(dbc, id, b, 1024, out l), DBC, dbc);
+            if (rc < 0 || (worst >= 0 && rc > worst)) worst = rc;
+            r.Rows.Add(new List<string> { id.ToString(), RcName(rc) });
+        }
+        r.Rc = RcName(worst); r.RowCount = r.Rows.Count;
+        return r;
+    }
+    public static ProbeResult TypeInfo(short type) {
+        var r = new ProbeResult();
+        IntPtr st; SQLAllocHandle(STMT, dbc, out st);
+        try {
+            short rc = Note(r, "SQLGetTypeInfoW(" + type + ")", SQLGetTypeInfoW(st, type), STMT, st); r.Rc = RcName(rc);
+            if (rc == 0 || rc == 1) r.RowCount = Fetch(r, st, "wchar", true);
+        } finally { SQLFreeHandle(STMT, st); }
+        return r;
+    }
+    // Set one statement attribute, read it back, then (if sql is given) execute
+    // on the same statement and count the rows, so MAX_ROWS is seen to bite.
+    public static ProbeResult StmtAttr(int attr, long value, string sql) {
+        var r = new ProbeResult(); r.Columns.Add("readback");
+        IntPtr st; SQLAllocHandle(STMT, dbc, out st);
+        try {
+            short rc = Note(r, "SQLSetStmtAttrW(" + attr + "," + value + ")", SQLSetStmtAttrW(st, attr, new IntPtr(value), 0), STMT, st);
+            r.Rc = RcName(rc);
+            long back; int bl;
+            short g = Note(r, "SQLGetStmtAttrW(" + attr + ")", SQLGetStmtAttrW(st, attr, out back, 8, out bl), STMT, st);
+            r.Rows.Add(new List<string> { (g == 0 || g == 1) ? back.ToString() : RcName(g) });
+            if (!string.IsNullOrEmpty(sql) && rc >= 0) {
+                short e = Note(r, "SQLExecDirectW", SQLExecDirectW(st, sql, -3), STMT, st);
+                if (e == 0 || e == 1) { r.Rows.Clear(); r.RowCount = Fetch(r, st, "wchar", true); return r; }
+                r.Rc = RcName(e);
+            }
+        } finally { SQLFreeHandle(STMT, st); }
         r.RowCount = r.Rows.Count;
         return r;
     }

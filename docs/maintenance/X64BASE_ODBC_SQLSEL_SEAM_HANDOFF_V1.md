@@ -996,6 +996,50 @@ backslash values that match their stored row exactly (new fixture `t_text`),
 `OdbcCommand` parameter. The engine's SQLSEL specs are unaffected by
 construction: no file the `dottalkpp` build compiles changed.
 
+### 12.9 ODBC-013: what a general client reads at connect (Claude) [V harness run ODBC_INSPECTION_20261203-210158, Grimwood, 2026-12-03 21:01 PT]
+
+Trigger: Derald registered the driver for Excel (2026-12-03 evening) and
+Power Query's From ODBC stopped at connect with
+`ERROR [HYC00] Info type is not implemented`. The driver answered only ten
+SQLGetInfo ids; Power Query reads a broad set and gives up on the first refusal.
+
+- **SQLGetInfoW now answers every id 0-126 and 10000-10005** with the type the
+  ODBC spec gives each one (string, SQLUSMALLINT or SQLUINTEGER). Ids 3, 4, 5
+  and 76 are handle ids the Driver Manager answers itself. An id still unknown
+  is HYC00 **with the number in the message** (`Info type 9999 is not
+  implemented`), so the next client that stops says what to add.
+- **Capabilities are understated on purpose.** Aggregates, UNION, joins,
+  scalar functions, CONVERT and datetime literals all report 0, though SQLsel
+  has some of them. A client told a capability generates its own SQL for it
+  (Power Query calls this folding), in a dialect SQLsel has not been measured
+  on; told nothing, it pulls rows and does the work itself. Claimed and
+  measured: correlation names (`SQL_CN_ANY`), `IN (SELECT ...)`
+  (`SQL_SQ_IN`), comparison and `IS NULL` predicates. No identifier quote
+  character (a space): SQLsel reads `"x"` as text, not as a name.
+  [REC] Advertise more only per capability, each with a harness probe that
+  runs the SQL a client would generate.
+- **SQLGetTypeInfoW**: nine rows in DATA_TYPE order, exactly the types
+  SQLDescribeCol and SQLColumns return, with the same names (LOGICAL, BIGINT,
+  MEMO, CHAR, CURRENCY, DECIMAL, INTEGER, DOUBLE, DATE). DATE has no literal
+  prefix or suffix, because SQLsel compares a date with `'YYYYMMDD'`, not with
+  an SQL date literal. An ODBC 2 `SQL_DATE` (9) request finds DATE.
+- **SQLSetStmtAttrW** (none existed): query timeout and max length are
+  substituted with 0 (01S02); `SQL_ATTR_MAX_ROWS` is honoured by SQLFetch;
+  forward-only / read-only / one-row-array requests succeed and anything wider
+  is substituted (01S02) or refused (HYC00, attribute number in the message);
+  `ROWS_FETCHED_PTR` and `ROW_STATUS_PTR` are filled on every fetch;
+  `RETRIEVE_DATA` off skips bound columns. SQLGetStmtAttrW reads the same set
+  back. SQLSetConnectAttrW accepts a zero `SQL_ATTR_CONNECTION_TIMEOUT` and
+  substitutes any other.
+- Not yet measured: what Power Query asks for AFTER connect (navigator,
+  preview). The numbered messages are how that list gets found; a driver trace
+  (`X64BASE_ODBC_TRACE`) logs function names only.
+
+Harness: gate PASS, 71 PASS, 2 KNOWN-GAP (the memo probes), 0 FAIL. New
+probe kinds `infosweep`, `typeinfo`, `stmtattr`; new probes for the info sweep,
+an unknown id, type info (all, ODBC 2 date, none), query timeout, max rows and
+a refused scrollable cursor.
+
 ## Good Neighbor / ownership
 
 WHAT_CHANGED: one new documentation file, this one. No source, registry, spec,
@@ -1051,3 +1095,9 @@ marker assertion in `bindings/odbc/tests/connection_test.cpp`, extended the
 harness (`params` probe kind, `t_text` fixture, .NET parameters,
 `Run-OdbcInspection.cmd`), reassigned the parameter row in 12.3 and added 12.8.
 UNDO: revert those files to the ODBC-011 commit and remove 12.8 and this paragraph.
+
+UPDATE 2026-12-03 (ODBC-013): member.ai.claude extended SQLGetInfoW, added
+SQLGetTypeInfoW and SQLSetStmtAttrW (`bindings/odbc`), extended the harness
+(`infosweep`, `typeinfo`, `stmtattr` probe kinds) and added 12.9, after the
+Excel / Power Query HYC00 Derald hit. UNDO: revert those files to the ODBC-012
+commit and remove 12.9 and this paragraph.

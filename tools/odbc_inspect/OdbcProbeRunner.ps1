@@ -151,6 +151,9 @@ try {
       'tables'    { [OdbcProbe]::Tables($(if ($p.Pattern) { $p.Pattern } else { '%' })) }
       'columns'   { [OdbcProbe]::ColumnsOf($p.Table) }
       'primarykeys' { [OdbcProbe]::PrimaryKeysOf($p.Table) }
+      'infosweep' { [OdbcProbe]::InfoSweep([uint16[]]@($p.InfoIds)) }
+      'typeinfo'  { [OdbcProbe]::TypeInfo([int16]$p.DataType) }
+      'stmtattr'  { [OdbcProbe]::StmtAttr([int]$p.Attr, [long]$p.Value, [string]$p.Sql) }
       'params'    { [OdbcProbe]::Params($p.Sql, [string[]]@($p.Params), $getAs) }
       'dotnet-schema' { Invoke-DotNetSchema $p }
       'dotnet'    { Invoke-DotNet $p }

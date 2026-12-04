@@ -33,3 +33,5 @@ EXPORTS
     SQLPrimaryKeysW
     SQLBindParameter
     SQLNumParams
+    SQLGetTypeInfoW
+    SQLSetStmtAttrW
