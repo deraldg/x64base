@@ -623,6 +623,11 @@ territory".
 **Schedule: background.** W1-W4 (8c.6, about five and a half days) are worked
 only when the owner says there is idle time -- while waiting on other results
 -- and never ahead of foreground work. Nothing of W1-W4 is started.
+**ODBC comes first** (owner, same day: "we don't let it hold up our odbc
+work"). Where this lane and the ODBC work (AIF-177) touch the same files --
+`bindings/odbc/src/session.cpp` reads `.fpt` through the AIF-180 reader -- the
+ODBC work has the files. This lane waits for it, and never blocks or reorders
+an ODBC commit.
 
 **Lane.** New AIF-180 for VFP and dBASE memo files (reader, `.dbt` slot,
 writer, PACK/ZAP, code pages). G content as a DTX object type stays in
