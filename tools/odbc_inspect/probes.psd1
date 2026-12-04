@@ -312,6 +312,14 @@
        Sql='SELECT NAME FROM customers WHERE CUST_ID = ?'
        Want=@{ Rc='OK'; Rows=1; First=@('Columbia Process') }
        Why='.NET OdbcCommand binds a parameter.' }
+    @{ Id='dotnet.computed-number'; Group='client'; Kind='dotnet'; Tables='customers'
+       Sql='SELECT CUST_ID, CREDIT - 0.5 AS HALF_OFF FROM customers ORDER BY CUST_ID'
+       Want=@{ Rc='OK'; Rows=4 }
+       Why='A computed number (SQLsel types it N with no length) reads in .NET: the driver widens the column to fit its values (ODBC-015, the Cascade ERP views).' }
+    @{ Id='dotnet.projected-aggregate'; Group='client'; Kind='dotnet'; Tables='orders'
+       Sql='SELECT CUST_ID, SUM(TOTAL) AS SPENT, COUNT(*) AS N FROM orders GROUP BY CUST_ID ORDER BY CUST_ID'
+       Want=@{ Rc='OK' }
+       Why='SUM over a decimal column and COUNT(*) read in .NET as numbers.' }
     @{ Id='dotnet.typed-values'; Group='client'; Kind='dotnet'; Tables='t_decimal'
        Sql='SELECT ID, AMOUNT FROM t_decimal'
        Want=@{ Rc='OK'; Rows=1; First=@('1','12345678901234.5678') }

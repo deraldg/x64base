@@ -1415,6 +1415,36 @@ X64_ODBC_API SQLNumParams(SQLHSTMT id, SQLSMALLINT* count) {
         return SQL_SUCCESS;
     });
 }
+namespace {
+// ODBC-015 (Cascade ERP in Excel, 2026-12-03). SQLsel types a projected or
+// computed numeric column only roughly: a projection of an x64 N(20,6) field
+// arrived as N with length 1 and no decimals, and an expression as N with no
+// length, while the values are "43.0" and "42.000000". Described as BIGINT,
+// .NET and Excel refused the first such value ("input string '3.0' was not in
+// a correct format"). The rows are already materialized, so each N column is
+// widened to fit every value it actually holds: decimals to the most fraction
+// digits seen, length to the widest value. A stored N(5,0) column holding
+// integers is left exactly as declared.
+void fit_numeric_columns(sqlsel::QueryResult& r) {
+    for (size_t i=0;i<r.columns.size();++i) {
+        auto& c=r.columns[i];
+        if (c.ftype!='N') continue;
+        int digits=0, fraction=0;
+        for (const auto& row:r.rows) {
+            if (row.cell_kind(i)!=dottalk::TupleCellKind::Present || i>=row.values.size()) continue;
+            const auto& v=row.values[i];
+            const auto dot=v.find('.');
+            int whole=0, frac=0;
+            for (size_t k=0;k<v.size();++k)
+                if (v[k]>='0' && v[k]<='9') { if (dot!=std::string::npos && k>dot) ++frac; else ++whole; }
+            digits=std::max(digits,whole); fraction=std::max(fraction,frac);
+        }
+        if (fraction>c.fdec) c.fdec=fraction;
+        const int needed=digits+c.fdec+(c.fdec ? 1 : 0)+1;   // sign and point
+        if (c.flen<needed) c.flen=needed;
+    }
+}
+}
 X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
     DriverTrace trace("SQLExecDirectW",SQL_HANDLE_STMT,id);
     return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
@@ -1442,6 +1472,7 @@ X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
         }
         for(const auto& c:result.rows.columns)
             if(std::string("CNFDLIYB").find(c.ftype)==std::string::npos) return fail(&h,"0A000",L"Result type is unsupported by this read-only slice");
+        fit_numeric_columns(result.rows);
         h.result=std::move(result.rows); h.next_row=0; h.current_row=size_t(-1); h.offsets.clear();
         for(const auto& d:result.diagnostics) if(!d.is_error())
             h.diagnostics.push_back({d.sqlstate(),std::wstring(d.text.begin(),d.text.end())});
