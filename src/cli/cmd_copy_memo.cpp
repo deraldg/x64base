@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: cli
-// layer: command
-// owns:
+// layer: helper
+// owns: the COPY MEMO body, called by cmd_COPY; its usage contract is COPY's (cmd_copy.cpp)
 // project: project.x64base.runtime
 // lane: AIF-070
 // owner: member.derald
