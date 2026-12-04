@@ -102,6 +102,10 @@ int main(int argc, char** argv) {
          {{"1", "visible", "hidden memo"}});
     // A durable PRIMARY designation on a field that is NOT the first one, so a
     // driver that guesses "first column" cannot pass SQLPrimaryKeys.
+    // Text that a parameter must match exactly: an apostrophe and a backslash
+    // (ODBC-012). Bound values reach SQLsel as literals with neither character.
+    make(dir, "t_text", {{"ID", 'N', 4, 0}, {"NAME", 'C', 16, 0}},
+         {{"1", "O'Brien"}, {"2", "back\\slash"}, {"3", "plain"}});
     make(dir, "t_primary", {{"CODE", 'C', 8, 0}, {"ID", 'N', 6, 0}}, {{"A", "1"}, {"B", "2"}}, 2);
     return 0;
 }

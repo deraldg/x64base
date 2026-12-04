@@ -248,7 +248,20 @@ int wmain(int argc, wchar_t** argv) {
             ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close prepared cursor");
         }
         require(SQLPrepareW(stmt,const_cast<SQLWCHAR*>(L"DELETE FROM rows WHERE ID=100"),SQL_NTS)==SQL_ERROR,"Prepared DML accepted");
-        require(SQLPrepareW(stmt,const_cast<SQLWCHAR*>(L"SELECT ID FROM rows WHERE ID=?"),SQL_NTS)==SQL_ERROR,"Parameter marker accepted");
+        // ODBC-012: a ? marker prepares; executing it unbound is 07002, bound it runs.
+        ok(SQLPrepareW(stmt,const_cast<SQLWCHAR*>(L"SELECT ID FROM rows WHERE ID=?"),SQL_NTS),SQL_HANDLE_STMT,stmt,"Prepare parameter marker");
+        SQLSMALLINT markers{};
+        ok(SQLNumParams(stmt,&markers),SQL_HANDLE_STMT,stmt,"Count parameter markers");
+        require(markers==1,"SQLNumParams miscounted");
+        require(SQLExecute(stmt)==SQL_ERROR,"Unbound parameter marker executed");
+        SQLINTEGER wanted=100; SQLLEN wanted_len=sizeof(wanted);
+        ok(SQLBindParameter(stmt,1,SQL_PARAM_INPUT,SQL_C_SLONG,SQL_INTEGER,10,0,&wanted,0,&wanted_len),SQL_HANDLE_STMT,stmt,"Bind parameter");
+        ok(SQLExecute(stmt),SQL_HANDLE_STMT,stmt,"Execute bound parameter");
+        ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Bound parameter fetch");
+        ok(SQLGetData(stmt,1,SQL_C_SBIGINT,&id_value,sizeof(id_value),nullptr),SQL_HANDLE_STMT,stmt,"Bound parameter value");
+        require(id_value==100,"Bound parameter selected the wrong row");
+        ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close bound parameter cursor");
+        ok(SQLFreeStmt(stmt,SQL_RESET_PARAMS),SQL_HANDLE_STMT,stmt,"Reset parameters");
         execute(stmt,L"SELECT VALUE FROM precise");
         ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Precise B fetch");
         double precise{};

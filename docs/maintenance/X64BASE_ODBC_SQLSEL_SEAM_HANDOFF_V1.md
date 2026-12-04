@@ -830,7 +830,7 @@ agents, disjoint probe sets, so each step is judged by the harness (12.4):
 | --- | --- | --- |
 | Codex (member.ai.codex) | Finish ODBC-009 and commit it. Then the remaining type conversions: date and logical as text (ODBC `yyyy-mm-dd`, `1`/`0`) and B double; memo columns per D7, including an unselected memo no longer blocking its table. | `type.date-as-text`, `type.logical-as-text`, `type.double`, `type.memo`, `type.memo-not-selected`, plus a new long-memo probe |
 | Claude (member.ai.claude) | `SQLColAttribute(W)`; `SQLTables`, `SQLColumns`, `SQLPrimaryKeys` (metadata only; no tuple system) | `dotnet.read-values`, `catalog.tables`, `catalog.columns`, plus a new primary-key probe |
-| unassigned | `?` parameter markers with `SQLBindParameter` | `prepare.parameter-marker` |
+| Claude (member.ai.claude), assigned by Derald 2026-12-03 ~19:00 PT | `?` parameter markers with `SQLBindParameter` (ODBC-012, done: 12.8) | `prepare.parameter-marker`, plus the `params.*` probes and `dotnet.parameter` |
 
 Ordering rule: **Claude's part starts only after ODBC-009 is committed.** The
 uncommitted ODBC-009 tree (`driver.cpp`, `session.cpp`, `session.hpp`) contains
@@ -953,6 +953,49 @@ reads (Int64 and Decimal), and .NET `GetSchema("Tables")` and
 `GetSchema("Columns")`. Remaining gaps: `type.memo`, `type.memo-not-selected`
 (Codex) and `prepare.parameter-marker` (unassigned).
 
+### 12.8 ODBC-012: parameter markers (Claude) [V harness run ODBC_INSPECTION_20261203-190914, Grimwood, 2026-12-03 19:09 PT]
+
+Owner assigned this to member.ai.claude in the project thread (2026-12-03 ~19:00 PT).
+
+- `SQLBindParameter` (input parameters only; INPUT_OUTPUT and OUTPUT are
+  HYC00), `SQLNumParams`, and `SQLFreeStmt(SQL_RESET_PARAMS)` now clears
+  bindings. Values are read at execute time, as ODBC requires. A marker with no
+  binding is 07002. `SQLDescribeParam` is NOT offered: SQLsel cannot say what
+  type a marker expects, and an invented answer would mislead clients.
+- **Seam: a typed literal, never the value's own text.** SQLsel has no bind
+  slot; it parses SQL text, and its keyword scanners (`find_kw`, `split_csv`)
+  and its expression lexer disagree about backslash escapes. Measured
+  2026-12-03: `'a\''` is one string to the lexer and a closed string plus
+  stray text to the scanners. So `bind_markers()` in `driver.cpp` replaces each
+  marker with a literal that contains **no quote and no backslash at all**:
+  text is split into quoted runs of safe printable ASCII plus `CHR(n)` for every
+  other character (`O'Brien` -> `('O' + CHR(39) + 'Brien')`); numbers are plain
+  decimals (no exponent: the lexer reads `1E3` as `1` plus stray text),
+  parenthesized when negative; dates are `('YYYYMMDD')`; logicals `.T.`/`.F.`;
+  NULL is `NULL`. Every literal is padded with spaces. Markers are found with
+  the scanners' own quote-toggle rule, so a `?` inside a string is text.
+- The rendered form follows the declared SQL type, not the C type: text bound
+  to a numeric parameter must parse as a decimal (else 22018); a date parameter
+  takes `SQL_C_TYPE_DATE` or `yyyy-mm-dd` text (else 22007 / 07006); a bit takes
+  0 or 1. Non-ASCII `SQL_C_WCHAR` is 22018, as for reads.
+- DML is still refused: preparation is SELECT-only and execution goes through
+  `execute_select`.
+- Codex's `connection_test.cpp` asserted that `?` is refused; that assertion
+  now checks the new contract instead (prepare, `SQLNumParams` = 1, unbound
+  execute fails, bound execute returns the row, reset).
+- [REC] A real bind slot in `SelectContext` (values carried beside the text and
+  resolved by the lexer) would retire the literal rendering. It touches every
+  SQLsel parse path, so it belongs to the SQLsel owner, not to the driver.
+
+Harness: gate PASS, 63 PASS, 2 KNOWN-GAP (the two memo probes), 0 FAIL.
+`prepare.parameter-marker` closed. New probes: two markers, NULL, type
+mismatch, unbound marker, quote and backslash injection attempts (both stay
+one literal and match no row), a `?` inside a string literal, apostrophe and
+backslash values that match their stored row exactly (new fixture `t_text`),
+`SQL_C_WCHAR`, date, bit, a negative double after a minus, and a .NET
+`OdbcCommand` parameter. The engine's SQLSEL specs are unaffected by
+construction: no file the `dottalkpp` build compiles changed.
+
 ## Good Neighbor / ownership
 
 WHAT_CHANGED: one new documentation file, this one. No source, registry, spec,
@@ -1001,3 +1044,10 @@ SQLTablesW, SQLColumnsW and SQLPrimaryKeysW (`bindings/odbc`), extended the
 harness (`tools/odbc_inspect`: primary-key fixture, `primarykeys` and
 `dotnet-schema` probe kinds, table pattern argument) and added section 12.7.
 UNDO: revert those files to `17927ba93` and remove 12.7 and this paragraph.
+
+UPDATE 2026-12-03 (ODBC-012): member.ai.claude implemented parameter markers
+(`bindings/odbc`: SQLBindParameter, SQLNumParams, literal binding), updated the
+marker assertion in `bindings/odbc/tests/connection_test.cpp`, extended the
+harness (`params` probe kind, `t_text` fixture, .NET parameters,
+`Run-OdbcInspection.cmd`), reassigned the parameter row in 12.3 and added 12.8.
+UNDO: revert those files to the ODBC-011 commit and remove 12.8 and this paragraph.

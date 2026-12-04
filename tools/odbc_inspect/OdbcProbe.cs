@@ -51,6 +51,8 @@ public static class OdbcProbe {
     [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLGetInfoW(IntPtr dbc, ushort info, StringBuilder buf, short cap, out short len);
     [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLTablesW(IntPtr st, string c, short cl, string s, short sl, string t, short tl, string ty, short tyl);
     [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLColumnsW(IntPtr st, string c, short cl, string s, short sl, string t, short tl, string col, short coll);
+    [DllImport(DM)] static extern short SQLBindParameter(IntPtr st, ushort num, short io, short ctype, short sqltype, ulong size, short digits, IntPtr value, long buflen, IntPtr ind);
+    [DllImport(DM)] static extern short SQLNumParams(IntPtr st, out short n);
     [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLPrimaryKeysW(IntPtr st, string c, short cl, string s, short sl, string t, short tl);
     [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLGetDiagRecW(short t, IntPtr h, short rec, StringBuilder state, out int native, StringBuilder msg, short cap, out short len);
 
@@ -181,6 +183,56 @@ public static class OdbcProbe {
             short rc = Note(r, "SQLColumnsW", SQLColumnsW(st, null, 0, null, 0, table, -3, "%", -3), STMT, st); r.Rc = RcName(rc);
             if (rc == 0 || rc == 1) r.RowCount = Fetch(r, st, "wchar", true);
         } finally { SQLFreeHandle(STMT, st); }
+        return r;
+    }
+
+    // Prepare, bind every "kind:value" spec as an input parameter, execute once.
+    // Kinds: char wchar int bigint decimal double date bit null charint
+    // (charint = text bound to an INTEGER parameter, a deliberate mismatch).
+    public static ProbeResult Params(string sql, string[] specs, string getAs) {
+        var r = new ProbeResult();
+        var owned = new List<IntPtr>();
+        IntPtr st; SQLAllocHandle(STMT, dbc, out st);
+        try {
+            short p = Note(r, "SQLPrepareW", SQLPrepareW(st, sql, -3), STMT, st);
+            r.Rc = RcName(p); if (p != 0 && p != 1) return r;
+            short count; short c = SQLNumParams(st, out count);
+            r.Calls.Add("SQLNumParams -> " + RcName(c) + (c == 0 ? " (" + count + ")" : ""));
+            for (int i = 0; i < specs.Length; i++) {
+                string spec = specs[i]; int colon = spec.IndexOf(':');
+                string kind = colon < 0 ? spec : spec.Substring(0, colon), text = colon < 0 ? "" : spec.Substring(colon + 1);
+                short ctype, sqltype; byte[] bytes; long ind;
+                switch (kind) {
+                    case "char": ctype = 1; sqltype = 12; bytes = Encoding.ASCII.GetBytes(text + "\0"); ind = -3; break;
+                    case "charint": ctype = 1; sqltype = 4; bytes = Encoding.ASCII.GetBytes(text + "\0"); ind = -3; break;
+                    case "decimal": ctype = 1; sqltype = 3; bytes = Encoding.ASCII.GetBytes(text + "\0"); ind = -3; break;
+                    case "wchar": ctype = -8; sqltype = -9; bytes = Encoding.Unicode.GetBytes(text); ind = bytes.Length; break;
+                    case "int": ctype = -16; sqltype = 4; bytes = BitConverter.GetBytes(int.Parse(text)); ind = 4; break;
+                    case "bigint": ctype = -25; sqltype = -5; bytes = BitConverter.GetBytes(long.Parse(text)); ind = 8; break;
+                    case "double": ctype = 8; sqltype = 8; bytes = BitConverter.GetBytes(double.Parse(text, System.Globalization.CultureInfo.InvariantCulture)); ind = 8; break;
+                    case "bit": ctype = -7; sqltype = -7; bytes = new byte[] { byte.Parse(text) }; ind = 1; break;
+                    case "date": {
+                        var d = DateTime.ParseExact(text, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+                        bytes = new byte[6]; BitConverter.GetBytes((short)d.Year).CopyTo(bytes, 0);
+                        BitConverter.GetBytes((ushort)d.Month).CopyTo(bytes, 2); BitConverter.GetBytes((ushort)d.Day).CopyTo(bytes, 4);
+                        ctype = 91; sqltype = 91; ind = 6; break;
+                    }
+                    case "null": ctype = 1; sqltype = 12; bytes = new byte[1]; ind = -1; break;
+                    default: throw new ArgumentException("unknown parameter kind " + kind);
+                }
+                IntPtr value = Marshal.AllocHGlobal(Math.Max(bytes.Length, 1)); owned.Add(value);
+                Marshal.Copy(bytes, 0, value, bytes.Length);
+                IntPtr indPtr = Marshal.AllocHGlobal(8); owned.Add(indPtr); Marshal.WriteInt64(indPtr, ind);
+                short b = Note(r, "SQLBindParameter(" + (i + 1) + "," + kind + ")",
+                    SQLBindParameter(st, (ushort)(i + 1), 1 /*INPUT*/, ctype, sqltype, (ulong)Math.Max(text.Length, 1), 0, value, bytes.Length, indPtr), STMT, st);
+                if (b != 0 && b != 1) { r.Rc = RcName(b); return r; }
+            }
+            short rc = Note(r, "SQLExecute", SQLExecute(st), STMT, st); r.Rc = RcName(rc);
+            if (rc == 0 || rc == 1) { r.RowCount = Fetch(r, st, getAs, true); SQLCloseCursor(st); }
+        } finally {
+            SQLFreeHandle(STMT, st);
+            foreach (var m in owned) Marshal.FreeHGlobal(m);
+        }
         return r;
     }
 

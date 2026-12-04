@@ -12,6 +12,7 @@
 #include <sqlext.h>
 #include "session.hpp"
 #include <algorithm>
+#include <cctype>
 #include <climits>
 #include <charconv>
 #include <cmath>
@@ -51,6 +52,9 @@ struct DriverTrace {
     ~DriverTrace() { write("leave"); }
 };
 struct Binding { SQLSMALLINT type; SQLPOINTER data; SQLLEN capacity; SQLLEN* indicator; };
+// Deferred input parameter (ODBC-012): the buffers are read at execute time.
+struct ParamBinding { SQLSMALLINT c_type; SQLSMALLINT sql_type; SQLULEN column_size; SQLSMALLINT digits;
+                      SQLPOINTER value; SQLLEN buffer_length; SQLLEN* indicator; };
 struct Handle {
     bool blank_as_null = false;
     std::wstring prepared_sql;
@@ -58,6 +62,7 @@ struct Handle {
     size_t next_row = 0;
     size_t current_row = static_cast<size_t>(-1);
     std::map<SQLUSMALLINT,Binding> bindings;
+    std::map<SQLUSMALLINT,ParamBinding> params;
     std::map<SQLUSMALLINT,size_t> offsets;
     std::vector<std::pair<std::string,std::wstring>> diagnostics;
     SQLSMALLINT type{};
@@ -176,6 +181,7 @@ bool supported(SQLUSMALLINT id) {
     case SQL_API_SQLCLOSECURSOR: case SQL_API_SQLROWCOUNT: case SQL_API_SQLMORERESULTS:
     case SQL_API_SQLGETSTMTATTR: case SQL_API_SQLGETDESCFIELD:
     case SQL_API_SQLCOLATTRIBUTE: case SQL_API_SQLTABLES: case SQL_API_SQLCOLUMNS: case SQL_API_SQLPRIMARYKEYS:
+    case SQL_API_SQLBINDPARAMETER: case SQL_API_SQLNUMPARAMS:
         return true;
     default: return false;
     }
@@ -254,7 +260,7 @@ X64_ODBC_API SQLFreeStmt(SQLHSTMT id, SQLUSMALLINT option) {
     return call(id,SQL_HANDLE_STMT,[&](Handle& h) -> SQLRETURN {
         if (option == SQL_CLOSE) { h.result={}; h.next_row=0; h.current_row=size_t(-1); h.offsets.clear(); return SQL_SUCCESS; }
         if (option == SQL_UNBIND) { h.bindings.clear(); return SQL_SUCCESS; }
-        if (option == SQL_RESET_PARAMS) return SQL_SUCCESS;
+        if (option == SQL_RESET_PARAMS) { h.params.clear(); return SQL_SUCCESS; }
         return fail(&h,"HY092",L"Invalid statement cleanup option");
     });
 }
@@ -891,6 +897,258 @@ X64_ODBC_API SQLPrimaryKeysW(SQLHSTMT id, SQLWCHAR* catalog, SQLSMALLINT catalog
     });
 }
 
+// ---- Parameter markers (ODBC-012) -------------------------------------------
+// SQLsel has no bind slot: it parses SQL text. So a bound value is rendered as
+// a typed literal and substituted for its marker. The literal contains NO quote
+// or backslash character: text is split into quoted runs of safe characters
+// and CHR(n) for every other character, e.g. O'Brien -> ('O' + CHR(39) + 'Brien').
+// SQLsel's keyword scanners and its expression lexer disagree about backslash
+// escapes (measured 2026-12-03), so a literal that contains neither is the only
+// form both read identically; a value cannot end the literal early.
+namespace {
+// Marker positions, outside quotes, by the same toggle rule as SQLsel's
+// find_kw / split_csv (a doubled quote toggles twice).
+std::vector<size_t> marker_positions(const std::string& sql) {
+    std::vector<size_t> out; bool in_s=false, in_d=false;
+    for (size_t i=0;i<sql.size();++i) {
+        const char c=sql[i];
+        if (c=='\'' && !in_d) { in_s=!in_s; continue; }
+        if (c=='"' && !in_s) { in_d=!in_d; continue; }
+        if (!in_s && !in_d && c=='?') out.push_back(i);
+    }
+    return out;
+}
+bool char_sql_type(SQLSMALLINT t) {
+    return t==SQL_CHAR || t==SQL_VARCHAR || t==SQL_LONGVARCHAR || t==SQL_WCHAR || t==SQL_WVARCHAR || t==SQL_WLONGVARCHAR;
+}
+bool numeric_sql_type(SQLSMALLINT t) {
+    return t==SQL_TINYINT || t==SQL_SMALLINT || t==SQL_INTEGER || t==SQL_BIGINT || t==SQL_DECIMAL ||
+           t==SQL_NUMERIC || t==SQL_FLOAT || t==SQL_REAL || t==SQL_DOUBLE;
+}
+bool date_sql_type(SQLSMALLINT t) { return t==SQL_TYPE_DATE || t==SQL_DATE; }
+bool supported_param_c_type(SQLSMALLINT c) {
+    switch (c) {
+    case SQL_C_CHAR: case SQL_C_WCHAR: case SQL_C_SLONG: case SQL_C_LONG: case SQL_C_ULONG:
+    case SQL_C_SSHORT: case SQL_C_SHORT: case SQL_C_USHORT: case SQL_C_STINYINT: case SQL_C_UTINYINT:
+    case SQL_C_TINYINT: case SQL_C_SBIGINT: case SQL_C_UBIGINT: case SQL_C_DOUBLE: case SQL_C_FLOAT:
+    case SQL_C_TYPE_DATE: case SQL_C_DATE: case SQL_C_BIT: return true;
+    default: return false;
+    }
+}
+SQLSMALLINT default_c_type(SQLSMALLINT sql) {
+    if (char_sql_type(sql)) return sql==SQL_WCHAR || sql==SQL_WVARCHAR || sql==SQL_WLONGVARCHAR ? SQL_C_WCHAR : SQL_C_CHAR;
+    switch (sql) {
+    case SQL_TINYINT: return SQL_C_STINYINT; case SQL_SMALLINT: return SQL_C_SSHORT;
+    case SQL_INTEGER: return SQL_C_SLONG; case SQL_BIGINT: return SQL_C_SBIGINT;
+    case SQL_FLOAT: case SQL_DOUBLE: return SQL_C_DOUBLE; case SQL_REAL: return SQL_C_FLOAT;
+    case SQL_TYPE_DATE: case SQL_DATE: return SQL_C_TYPE_DATE; case SQL_BIT: return SQL_C_BIT;
+    default: return SQL_C_CHAR; // DECIMAL / NUMERIC travel as text, keeping every digit
+    }
+}
+struct ParamValue {
+    enum Kind { Null, Text, Integer, Real, Date, Bit } kind=Null;
+    std::string text; long long integer=0; double real=0; int y=0,m=0,d=0; bool bit=false;
+};
+// A failure returns false after fail() has recorded the diagnostic.
+bool read_param(Handle& h, SQLUSMALLINT number, const ParamBinding& b, ParamValue& v) {
+    const auto where=L" (parameter "+std::to_wstring(number)+L")";
+    const SQLLEN ind=b.indicator ? *b.indicator : SQL_NTS;
+    if (b.indicator && ind==SQL_NULL_DATA) { v.kind=ParamValue::Null; return true; }
+    if (ind==SQL_DATA_AT_EXEC || ind<=SQL_LEN_DATA_AT_EXEC_OFFSET) { fail(&h,"HYC00",(L"Data-at-execution parameters are unsupported"+where).c_str()); return false; }
+    if (!b.value) { fail(&h,"HY009",(L"Null parameter value without SQL_NULL_DATA"+where).c_str()); return false; }
+    switch (b.c_type) {
+    case SQL_C_CHAR: {
+        const char* p=static_cast<const char*>(b.value);
+        size_t n=0;
+        if (ind==SQL_NTS) { const size_t cap=b.buffer_length>0 ? size_t(b.buffer_length) : size_t(INT32_MAX); while (n<cap && p[n]) ++n; }
+        else if (ind<0) { fail(&h,"HY090",(L"Invalid parameter length"+where).c_str()); return false; }
+        else n=size_t(ind);
+        v.kind=ParamValue::Text; v.text.assign(p,n); break;
+    }
+    case SQL_C_WCHAR: {
+        const SQLWCHAR* p=static_cast<const SQLWCHAR*>(b.value);
+        size_t n=0;
+        if (ind==SQL_NTS) { const size_t cap=b.buffer_length>0 ? size_t(b.buffer_length)/sizeof(SQLWCHAR) : size_t(INT32_MAX); while (n<cap && p[n]) ++n; }
+        else if (ind<0 || ind%SQLLEN(sizeof(SQLWCHAR))) { fail(&h,"HY090",(L"Invalid parameter length"+where).c_str()); return false; }
+        else n=size_t(ind)/sizeof(SQLWCHAR);
+        v.kind=ParamValue::Text;
+        for (size_t i=0;i<n;++i) {
+            if (p[i]>127) { fail(&h,"22018",(L"Non-ASCII text encoding is not defined by this slice"+where).c_str()); return false; }
+            v.text+=static_cast<char>(p[i]);
+        }
+        break;
+    }
+    case SQL_C_SLONG: case SQL_C_LONG: v.kind=ParamValue::Integer; v.integer=*static_cast<const SQLINTEGER*>(b.value); break;
+    case SQL_C_ULONG: v.kind=ParamValue::Integer; v.integer=*static_cast<const SQLUINTEGER*>(b.value); break;
+    case SQL_C_SSHORT: case SQL_C_SHORT: v.kind=ParamValue::Integer; v.integer=*static_cast<const SQLSMALLINT*>(b.value); break;
+    case SQL_C_USHORT: v.kind=ParamValue::Integer; v.integer=*static_cast<const SQLUSMALLINT*>(b.value); break;
+    case SQL_C_STINYINT: case SQL_C_TINYINT: v.kind=ParamValue::Integer; v.integer=*static_cast<const SQLSCHAR*>(b.value); break;
+    case SQL_C_UTINYINT: v.kind=ParamValue::Integer; v.integer=*static_cast<const SQLCHAR*>(b.value); break;
+    case SQL_C_SBIGINT: v.kind=ParamValue::Integer; v.integer=*static_cast<const SQLBIGINT*>(b.value); break;
+    case SQL_C_UBIGINT: {
+        const auto u=*static_cast<const SQLUBIGINT*>(b.value);
+        if (u>SQLUBIGINT(LLONG_MAX)) { fail(&h,"22003",(L"Unsigned value out of range"+where).c_str()); return false; }
+        v.kind=ParamValue::Integer; v.integer=static_cast<long long>(u); break;
+    }
+    case SQL_C_DOUBLE: v.kind=ParamValue::Real; v.real=*static_cast<const double*>(b.value); break;
+    case SQL_C_FLOAT: v.kind=ParamValue::Real; v.real=*static_cast<const float*>(b.value); break;
+    case SQL_C_TYPE_DATE: case SQL_C_DATE: {
+        const auto& s=*static_cast<const SQL_DATE_STRUCT*>(b.value);
+        v.kind=ParamValue::Date; v.y=s.year; v.m=s.month; v.d=s.day; break;
+    }
+    case SQL_C_BIT: {
+        const auto c=*static_cast<const unsigned char*>(b.value);
+        if (c>1) { fail(&h,"22018",(L"Bit value must be 0 or 1"+where).c_str()); return false; }
+        v.kind=ParamValue::Bit; v.bit=c!=0; break;
+    }
+    default: fail(&h,"HYC00",(L"C parameter type is not implemented"+where).c_str()); return false;
+    }
+    return true;
+}
+bool valid_date(int y, int m, int d) {
+    return y>=1 && y<=9999 && m>=1 && m<=12 && d>=1 && d<=31 &&
+        std::chrono::year_month_day{std::chrono::year{y},std::chrono::month{unsigned(m)},std::chrono::day{unsigned(d)}}.ok();
+}
+std::string text_literal(const std::string& s) {
+    std::string out="(", run;
+    bool first=true;
+    const auto emit=[&](const std::string& part){ if (!first) out+=" + "; out+=part; first=false; };
+    for (unsigned char c:s) {
+        if (c>=0x20 && c<0x7F && c!='\'' && c!='"' && c!='\\') { run+=char(c); continue; }
+        if (!run.empty()) { emit("'"+run+"'"); run.clear(); }
+        emit("CHR("+std::to_string(unsigned(c))+")");
+    }
+    if (!run.empty() || first) emit("'"+run+"'");
+    return out+")";
+}
+// Plain decimal: optional sign, digits, optional fraction. No exponent (the
+// SQLsel lexer reads 1E3 as 1 followed by stray text, measured 2026-12-03).
+bool decimal_text(std::string s, std::string& out) {
+    const auto a=s.find_first_not_of(' '), z=s.find_last_not_of(' ');
+    if (a==std::string::npos) return false;
+    s=s.substr(a,z-a+1);
+    size_t i=0; std::string sign;
+    if (s[i]=='+' || s[i]=='-') { if (s[i]=='-') sign="-"; ++i; }
+    const size_t digits_start=i;
+    while (i<s.size() && std::isdigit(static_cast<unsigned char>(s[i]))) ++i;
+    size_t whole=i-digits_start, frac=0;
+    if (i<s.size() && s[i]=='.') { ++i; const size_t f=i; while (i<s.size() && std::isdigit(static_cast<unsigned char>(s[i]))) ++i; frac=i-f; }
+    if (i!=s.size() || whole+frac==0) return false;
+    std::string body=s.substr(digits_start);
+    if (!whole) body="0"+body;
+    if (body.back()=='.') body.pop_back();
+    out=sign+body;
+    return true;
+}
+std::string number_literal(const std::string& n) { return n[0]=='-' ? "("+n+")" : n; }
+// Renders one value for the marker's declared SQL type. Returns false after fail().
+bool render_param(Handle& h, SQLUSMALLINT number, SQLSMALLINT sql, const ParamValue& v, std::string& out) {
+    const auto where=L" (parameter "+std::to_wstring(number)+L")";
+    const auto refuse=[&](const char* state, const wchar_t* what){ fail(&h,state,(what+where).c_str()); return false; };
+    if (v.kind==ParamValue::Null) { out="NULL"; return true; }
+    char date_text[11];
+    if (char_sql_type(sql)) {
+        switch (v.kind) {
+        case ParamValue::Text: out=text_literal(v.text); return true;
+        case ParamValue::Integer: out=text_literal(std::to_string(v.integer)); return true;
+        case ParamValue::Bit: out=text_literal(v.bit ? "1" : "0"); return true;
+        case ParamValue::Date:
+            if (!valid_date(v.y,v.m,v.d)) return refuse("22007",L"Invalid calendar date");
+            std::snprintf(date_text,sizeof date_text,"%04d-%02d-%02d",v.y,v.m,v.d); out=text_literal(date_text); return true;
+        default: break;
+        }
+        if (!std::isfinite(v.real)) return refuse("22003",L"Numeric value out of range");
+        char buf[64]; const auto r=std::to_chars(buf,buf+sizeof buf,v.real);
+        out=text_literal(std::string(buf,r.ptr)); return true;
+    }
+    if (numeric_sql_type(sql)) {
+        std::string n;
+        switch (v.kind) {
+        case ParamValue::Text: if (!decimal_text(v.text,n)) return refuse("22018",L"Value is not a number"); break;
+        case ParamValue::Integer: n=std::to_string(v.integer); break;
+        case ParamValue::Bit: n=v.bit ? "1" : "0"; break;
+        case ParamValue::Real: {
+            if (!std::isfinite(v.real)) return refuse("22003",L"Numeric value out of range");
+            char buf[400]; const auto r=std::to_chars(buf,buf+sizeof buf,v.real,std::chars_format::fixed);
+            if (r.ec!=std::errc{}) return refuse("22003",L"Numeric value out of range");
+            n.assign(buf,r.ptr); break;
+        }
+        default: return refuse("07006",L"A date cannot be bound to a numeric parameter");
+        }
+        out=number_literal(n); return true;
+    }
+    if (date_sql_type(sql)) {
+        int y=v.y,m=v.m,d=v.d;
+        if (v.kind==ParamValue::Text) {
+            std::string t=v.text; const auto a=t.find_first_not_of(' '), z=t.find_last_not_of(' ');
+            t=a==std::string::npos ? std::string() : t.substr(a,z-a+1);
+            if (t.size()!=10 || t[4]!='-' || t[7]!='-' || (t.substr(0,4)+t.substr(5,2)+t.substr(8,2)).find_first_not_of("0123456789")!=std::string::npos)
+                return refuse("22007",L"Date text must be yyyy-mm-dd");
+            y=std::stoi(t.substr(0,4)); m=std::stoi(t.substr(5,2)); d=std::stoi(t.substr(8,2));
+        } else if (v.kind!=ParamValue::Date) return refuse("07006",L"Only a date or yyyy-mm-dd text binds to a date parameter");
+        if (!valid_date(y,m,d)) return refuse("22007",L"Invalid calendar date");
+        std::snprintf(date_text,sizeof date_text,"%04d%02d%02d",y,m,d);
+        out="('"+std::string(date_text)+"')"; return true;
+    }
+    if (sql==SQL_BIT) {
+        bool b{};
+        if (v.kind==ParamValue::Bit) b=v.bit;
+        else if (v.kind==ParamValue::Integer && (v.integer==0 || v.integer==1)) b=v.integer==1;
+        else if (v.kind==ParamValue::Text && (v.text=="0" || v.text=="1")) b=v.text=="1";
+        else return refuse("22018",L"A bit parameter takes 0 or 1");
+        out=b ? ".T." : ".F."; return true;
+    }
+    return refuse("HYC00",L"SQL parameter type is not implemented");
+}
+// Returns the SQL with every marker replaced, or false after fail().
+bool bind_markers(Handle& h, std::string& sql) {
+    const auto markers=marker_positions(sql);
+    if (markers.empty()) return true;
+    std::string out; size_t from=0;
+    for (size_t i=0;i<markers.size();++i) {
+        const auto number=static_cast<SQLUSMALLINT>(i+1);
+        const auto it=h.params.find(number);
+        if (it==h.params.end()) { fail(&h,"07002",(L"Parameter "+std::to_wstring(number)+L" is not bound").c_str()); return false; }
+        ParamValue v; std::string literal;
+        if (!read_param(h,number,it->second,v) || !render_param(h,number,it->second.sql_type,v,literal)) return false;
+        out.append(sql,from,markers[i]-from); out+=' '; out+=literal; out+=' ';
+        from=markers[i]+1;
+    }
+    out.append(sql,from,std::string::npos);
+    sql=std::move(out);
+    return true;
+}
+}
+X64_ODBC_API SQLBindParameter(SQLHSTMT id, SQLUSMALLINT number, SQLSMALLINT io, SQLSMALLINT c_type, SQLSMALLINT sql_type,
+                              SQLULEN column_size, SQLSMALLINT digits, SQLPOINTER value, SQLLEN buffer_length, SQLLEN* indicator) {
+    DriverTrace trace("SQLBindParameter",SQL_HANDLE_STMT,id);
+    return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
+        if (!number) return fail(&h,"07009",L"Parameter numbers start at 1");
+        if (io!=SQL_PARAM_INPUT) {
+            if (io==SQL_PARAM_INPUT_OUTPUT || io==SQL_PARAM_OUTPUT) return fail(&h,"HYC00",L"Only input parameters are supported");
+            return fail(&h,"HY105",L"Invalid parameter type");
+        }
+        if (buffer_length<0) return fail(&h,"HY090",L"Negative buffer length");
+        if (!value && !indicator) return fail(&h,"HY009",L"Value and indicator are both null");
+        if (!char_sql_type(sql_type) && !numeric_sql_type(sql_type) && !date_sql_type(sql_type) && sql_type!=SQL_BIT)
+            return fail(&h,"HYC00",L"SQL parameter type is not implemented");
+        if (c_type==SQL_C_DEFAULT) c_type=default_c_type(sql_type);
+        if (!supported_param_c_type(c_type)) return fail(&h,"HYC00",L"C parameter type is not implemented");
+        h.params[number]={c_type,sql_type,column_size,digits,value,buffer_length,indicator};
+        return SQL_SUCCESS;
+    });
+}
+X64_ODBC_API SQLNumParams(SQLHSTMT id, SQLSMALLINT* count) {
+    DriverTrace trace("SQLNumParams",SQL_HANDLE_STMT,id);
+    return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
+        if (h.prepared_sql.empty()) return fail(&h,"HY010",L"No prepared statement");
+        const std::string sql(h.prepared_sql.begin(),h.prepared_sql.end()); // prepared SQL is ASCII-checked
+        const auto n=marker_positions(sql).size();
+        if (n>SHRT_MAX) return fail(&h,"HY000",L"Too many parameter markers");
+        if (count) *count=static_cast<SQLSMALLINT>(n);
+        return SQL_SUCCESS;
+    });
+}
 X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
     return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
         h.prepared_sql.clear();
@@ -905,6 +1163,7 @@ X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
             if(input[i]==0 || input[i]>127) return fail(&h,"HYC00",L"This slice accepts ASCII SQL text only");
             sql+=static_cast<char>(input[i]);
         }
+        if(!bind_markers(h,sql)) return SQL_ERROR;
         auto result=dbc->session->execute_select(sql);
         if(!result.rows.ok) {
             for(const auto& d:result.diagnostics) if(d.is_error())
@@ -934,12 +1193,7 @@ X64_ODBC_API SQLPrepareW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
         if(leading.size()<6 || leading.substr(0,6)!=L"SELECT" || (leading.size()>6 && !iswspace(leading[6])))
             return fail(&h,"0A000",L"Only SELECT preparation is supported");
         // Syntax and resolver validation are deferred to the shared executor.
-        // Parameter binding is deliberately unavailable in this slice.
-        bool quoted=false;
-        for(size_t i=0;i<sql.size();++i) {
-            if(sql[i]==L'\'') { if(quoted && i+1<sql.size() && sql[i+1]==L'\'') ++i; else quoted=!quoted; }
-            else if(!quoted && sql[i]==L'?') return fail(&h,"HYC00",L"Parameter markers are unsupported");
-        }
+        // Parameter markers are bound at SQLExecute (ODBC-012, bind_markers).
         h.prepared_sql=std::move(sql); return SQL_SUCCESS;
     });
 }

@@ -73,6 +73,17 @@ function Invoke-DotNet($p) {
   try {
     $cn.Open(); $r.Calls.Add('OdbcConnection.Open -> OK')
     $cmd = $cn.CreateCommand(); $cmd.CommandText = $p.Sql
+    foreach ($spec in @($p.Params)) {
+      if (-not $spec) { continue }
+      $kind, $text = $spec -split ':', 2
+      $prm = switch ($kind) {
+        'int'  { [System.Data.Odbc.OdbcParameter]::new('', [System.Data.Odbc.OdbcType]::Int) }
+        'char' { [System.Data.Odbc.OdbcParameter]::new('', [System.Data.Odbc.OdbcType]::VarChar) }
+        default { throw "unknown .NET parameter kind '$kind'" }
+      }
+      $prm.Value = if ($kind -eq 'int') { [int]$text } else { $text }
+      $null = $cmd.Parameters.Add($prm)
+    }
     $rd = $cmd.ExecuteReader(); $r.Calls.Add('ExecuteReader -> OK'); $r.Rc = 'SQL_SUCCESS'
     try {
       for ($c = 0; $c -lt $rd.FieldCount; $c++) { $r.Columns.Add("$($rd.GetName($c)) $($rd.GetFieldType($c).Name)") }
@@ -140,6 +151,7 @@ try {
       'tables'    { [OdbcProbe]::Tables($(if ($p.Pattern) { $p.Pattern } else { '%' })) }
       'columns'   { [OdbcProbe]::ColumnsOf($p.Table) }
       'primarykeys' { [OdbcProbe]::PrimaryKeysOf($p.Table) }
+      'params'    { [OdbcProbe]::Params($p.Sql, [string[]]@($p.Params), $getAs) }
       'dotnet-schema' { Invoke-DotNetSchema $p }
       'dotnet'    { Invoke-DotNet $p }
       default     { throw "Unknown probe kind '$($p.Kind)' in $($p.Id)" }

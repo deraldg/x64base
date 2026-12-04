@@ -12,8 +12,10 @@
 #            FAIL        misses Want, not a known gap          (gate FAILS)
 #            SKIP        a fixture table could not be created  (gate passes, flagged)
 #
-# Kind:   connect | info | functions | attr | exec | prepare | tables | columns | primarykeys
-#         | dotnet | dotnet-schema
+# Kind:   connect | info | functions | attr | exec | prepare | params | tables | columns
+#         | primarykeys | dotnet | dotnet-schema
+# Params (params and dotnet kinds): 'kind:value' per marker, in order. Kinds: char wchar int
+#   bigint decimal double date bit null, and charint (text bound to an INTEGER parameter).
 # Want keys (all optional; every key given must hold):
 #   Rc          SQL_SUCCESS | SQL_SUCCESS_WITH_INFO | SQL_ERROR | OK (= either success code)
 #   State       a SQLSTATE that must appear among the diagnostics
@@ -144,11 +146,62 @@
        Sql='SELECT ORDER_ID FROM orders WHERE TOTAL > 1000'
        Want=@{ Rc='OK'; Rows=2; SameEachRun=$true }
        Why='Prepare once, execute three times, same rows each time.' }
-    @{ Id='prepare.parameter-marker'; Group='prepare'; Kind='prepare'; Repeat=1; Tables='orders'
-       Sql='SELECT ORDER_ID FROM orders WHERE CUST_ID = ?'
-       Want=@{ Rc='OK' }
-       Known='gap'; GapNote='Parameter markers are refused with HYC00; SQLBindParameter is not exported.'
-       Why='A ? parameter marker prepares.' }
+    @{ Id='prepare.parameter-marker'; Group='prepare'; Kind='params'; Params='int:1'; Tables='orders'
+       Sql='SELECT ORDER_ID FROM orders WHERE CUST_ID = ? ORDER BY ORDER_ID'
+       Want=@{ Rc='OK'; Rows=2; First=@('101'); NoFetchError=$true }
+       Why='A ? parameter marker prepares, binds an integer and executes.' }
+    @{ Id='params.two-markers'; Group='params'; Kind='params'; Params='int:1','decimal:1000'; Tables='orders'
+       Sql='SELECT ORDER_ID FROM orders WHERE CUST_ID = ? AND TOTAL > ?'
+       Want=@{ Rc='OK'; Rows=1; First=@('101') }
+       Why='Markers bind in order; a DECIMAL travels as text and keeps its digits.' }
+    @{ Id='params.null'; Group='params'; Kind='params'; Params='null:'; Tables='nulls'
+       Sql='SELECT ID FROM nulls WHERE LABEL = ?'
+       Want=@{ Rc='OK'; Rows=0 }
+       Why='A NULL parameter compares as SQL NULL: it matches nothing, not even the stored NULL.' }
+    @{ Id='params.type-mismatch'; Group='params'; Kind='params'; Params='charint:abc'; Tables='customers'
+       Sql='SELECT NAME FROM customers WHERE CUST_ID = ?'
+       Want=@{ Rc='SQL_ERROR'; State='22018' }
+       Why='Text that is not a number, bound to an INTEGER parameter, is refused with 22018.' }
+    @{ Id='params.unbound'; Group='params'; Kind='params'; Params='int:1'; Tables='customers'
+       Sql='SELECT NAME FROM customers WHERE CUST_ID = ? AND STATE = ?'
+       Want=@{ Rc='SQL_ERROR'; State='07002' }
+       Why='Executing with a marker left unbound is 07002.' }
+    @{ Id='params.injection-quote'; Group='params'; Kind='params'; Params="char:x' OR '1'='1"; Tables='customers'
+       Sql='SELECT CUST_ID FROM customers WHERE NAME = ?'
+       Want=@{ Rc='OK'; Rows=0 }
+       Why='A value carrying quotes and OR stays one literal: no row is named that.' }
+    @{ Id='params.injection-backslash'; Group='params'; Kind='params'; Params="char:a\' OR CUST_ID > 0 OR NAME = '"; Tables='customers'
+       Sql='SELECT CUST_ID FROM customers WHERE NAME = ?'
+       Want=@{ Rc='OK'; Rows=0 }
+       Why='A backslash-quote value (the two SQLsel scanners disagree on backslash) stays one literal.' }
+    @{ Id='params.marker-in-string'; Group='params'; Kind='params'; Params='int:2'; Tables='customers'
+       Sql="SELECT CUST_ID FROM customers WHERE NAME = 'a?b' OR CUST_ID = ?"
+       Want=@{ Rc='OK'; Rows=1; First=@('2') }
+       Why='A ? inside a string literal is text, not a marker.' }
+    @{ Id='params.apostrophe-match'; Group='params'; Kind='params'; Params="char:O'Brien"; Tables='t_text'
+       Sql='SELECT ID FROM t_text WHERE NAME = ?'
+       Want=@{ Rc='OK'; Rows=1; First=@('1') }
+       Why='A value containing an apostrophe matches the stored text exactly.' }
+    @{ Id='params.backslash-match'; Group='params'; Kind='params'; Params='char:back\slash'; Tables='t_text'
+       Sql='SELECT ID FROM t_text WHERE NAME = ?'
+       Want=@{ Rc='OK'; Rows=1; First=@('2') }
+       Why='A value containing a backslash matches the stored text exactly.' }
+    @{ Id='params.wchar'; Group='params'; Kind='params'; Params='wchar:plain'; Tables='t_text'
+       Sql='SELECT ID FROM t_text WHERE NAME = ?'
+       Want=@{ Rc='OK'; Rows=1; First=@('3') }
+       Why='SQL_C_WCHAR text binds (ASCII in this slice).' }
+    @{ Id='params.date'; Group='params'; Kind='params'; Params='date:2024-02-29'; Tables='t_date'
+       Sql='SELECT ID FROM t_date WHERE DAY = ?'
+       Want=@{ Rc='OK'; Rows=1; First=@('1') }
+       Why='SQL_C_TYPE_DATE binds to a D field.' }
+    @{ Id='params.bit'; Group='params'; Kind='params'; Params='bit:1'; Tables='t_logical'
+       Sql='SELECT ID FROM t_logical WHERE FLAG = ?'
+       Want=@{ Rc='OK'; Rows=1; First=@('1') }
+       Why='SQL_C_BIT binds to an L field.' }
+    @{ Id='params.negative-double'; Group='params'; Kind='params'; Params='double:-1.5'; Tables='customers'
+       Sql='SELECT CUST_ID FROM customers WHERE CREDIT > 0 - ?'
+       Want=@{ Rc='OK'; Rows=4 }
+       Why='A negative value cannot fuse with the minus before it: 0 - (-1.5) is 1.5, and every CREDIT exceeds it.' }
     @{ Id='prepare.dml-refused'; Group='guard'; Kind='prepare'; Repeat=1; Tables='orders'
        Sql='DELETE FROM orders WHERE ORDER_ID = 101'
        Want=@{ Rc='SQL_ERROR' }
@@ -214,6 +267,10 @@
        Sql='SELECT NAME, STATE FROM customers ORDER BY NAME'
        Want=@{ Rc='OK'; Rows=4; First=@('Alpha Robotics','WA') }
        Why='.NET System.Data.Odbc reads names and values.' }
+    @{ Id='dotnet.parameter'; Group='client'; Kind='dotnet'; Params='int:3'; Tables='customers'
+       Sql='SELECT NAME FROM customers WHERE CUST_ID = ?'
+       Want=@{ Rc='OK'; Rows=1; First=@('Columbia Process') }
+       Why='.NET OdbcCommand binds a parameter.' }
     @{ Id='dotnet.typed-values'; Group='client'; Kind='dotnet'; Tables='t_decimal'
        Sql='SELECT ID, AMOUNT FROM t_decimal'
        Want=@{ Rc='OK'; Rows=1; First=@('1','12345678901234.5678') }

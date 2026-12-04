@@ -31,3 +31,5 @@ EXPORTS
     SQLTablesW
     SQLColumnsW
     SQLPrimaryKeysW
+    SQLBindParameter
+    SQLNumParams
