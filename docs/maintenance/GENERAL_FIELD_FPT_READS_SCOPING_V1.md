@@ -2,6 +2,11 @@
 
 Status: **design and scoping only, review-needed. No source changed.**
 Rulings G-0 and G-a to G-g: **open**, section 8.
+**PARKED 2026-12-04 by the owner** ("it can wait"). No AIF claimed. Pick up on
+his ask. He would like a quick FPT reader when it resumes: the fast path is a
+direct port of `tools/vfp/read_vfp_binary.py` `read_memo` (header, block size,
+`>II` block header, pointer decided by field width) into an engine read-only
+reader, with G returned as raw bytes; sections 5-6 are the fuller design.
 Revised 2026-12-04 on the owner's correction: x64base has never had FPT
 support, in any version, and has never supported VFP indexes. FPT reading is
 framed below as a NEW capability to decide on, not a missing piece.
