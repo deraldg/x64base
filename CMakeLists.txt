@@ -712,6 +712,26 @@ if (DOTTALK_BUILD_BBSD AND NOT TARGET dottalk_bbsd)
         target_link_libraries(dottalk_bbsd PRIVATE ws2_32)
     endif()
     message(STATUS "dottalk_bbsd (standalone BBS daemon) ENABLED.")
+
+    # AIF-179 (OI-049): the identity catalog write gate (USER SAVE owner-only, no bootstrap
+    # login over the socket or in degraded startup) + the APH-5 round-trip. Throwaway DATA
+    # root in the temp directory; safe while the daemon serves. Build BY NAME, like the above.
+    add_executable(identity_catalog_gate_smoke
+        "${CMAKE_SOURCE_DIR}/src/tools/identity_catalog_gate_smoke.cpp"
+        ${_bbsd_identity} ${_bbsd_bbs} ${_bbsd_sec} ${_bbsd_self} ${_bbsd_cdx}
+        "${CMAKE_SOURCE_DIR}/src/common/path_state.cpp"
+        "${CMAKE_SOURCE_DIR}/src/common/path_resolver.cpp")
+    target_include_directories(identity_catalog_gate_smoke PRIVATE "${CMAKE_SOURCE_DIR}/include")
+    target_compile_features(identity_catalog_gate_smoke PRIVATE cxx_std_20)
+    target_link_libraries(identity_catalog_gate_smoke PRIVATE
+        xbase memo dottalk_inx_payload
+        nlohmann_json::nlohmann_json unofficial-sodium::sodium)
+    if (WIN32)
+        target_link_libraries(identity_catalog_gate_smoke PRIVATE ws2_32)
+    endif()
+    if (BUILD_TESTING)
+        add_test(NAME identity_catalog_gate_smoke COMMAND identity_catalog_gate_smoke)
+    endif()
 endif()
 
 if (BUILD_PYDOTTALK)

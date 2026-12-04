@@ -717,7 +717,7 @@ constexpr std::array<RegressionSpec, 94> kRegressionSpecs{{
     {
         "IDENTITY_PERSIST",
         "dotscript\\identity_persistence_regression.dts",
-        "Identity/RBAC DBF persistence round-trip (AIF-045 2b-ii, APH-5): USER SAVE writes the nine SYS* identity tables, USER VERIFY reloads and confirms counts, user id/key/profile, and every member x permission authorize() verdict are preserved. Writes DBF under data/metadata/identity only; no fixture mutation. Explicit-run until proven, then promote.",
+        "Identity/RBAC DBF persistence round-trip + catalog write gate (AIF-045 2b-ii APH-5; AIF-179 OI-049): as the logged-in owner, USER SAVE writes the nine SYS* identity tables to their one home and USER VERIFY round-trips them through a private temp dir, confirming counts, user id/key/profile, and every member x permission authorize() verdict. In any session SAVE/VERIFY refuse a path argument; not logged in, both refuse with the owner gate (read as unrun, not failed; the session-free proof is the identity_catalog_gate_smoke ctest). Inherits the operator session, never logs in. Explicit-run until proven, then promote.",
         false
     },
     {

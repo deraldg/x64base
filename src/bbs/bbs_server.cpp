@@ -292,7 +292,8 @@ bool handle_conn(socket_t s, const std::string& model, const std::string& operat
         iss >> cmd >> member >> token;
         for (auto& c : cmd) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
         if (cmd != "AUTH" || member.empty() || token.empty()) { send_line(s, "ERR AUTH <member> <token> required first"); send_line(s, "."); return false; }
-        dottalk::identity::AdminResult r = dottalk::identity::login(member, token);   // Argon2id verify (M3)
+        dottalk::identity::AdminResult r = dottalk::identity::login(member, token,
+            dottalk::identity::LoginChannel::Socket);   // Argon2id verify (M3); never bootstrap (AIF-179)
         if (!r.ok) { send_line(s, "ERR auth failed"); send_line(s, "."); return false; }   // do not leak which of member/token was wrong
         send_line(s, "OK " + dottalk::identity::acting_member_key()); send_line(s, ".");
     }

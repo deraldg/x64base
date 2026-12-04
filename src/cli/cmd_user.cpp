@@ -43,9 +43,9 @@
 //   USER LOGIN <member.key> [secret] | LOGOUT
 //   USER PASSWD <member.key> <secret> | TOKEN <member.key>
 //   USER AS [member.key] | ENFORCE <permission.key>
-//   USER SAVE [dir]      write the identity catalog to DBF (default data/metadata/identity)
+//   USER SAVE            owner: write the identity catalog to its DBF home (data/metadata/identity)
 //   USER LOAD [dir]      read the identity catalog back from DBF (report only)
-//   USER VERIFY [dir]    APH-5 round-trip: save -> reload -> compare counts/keys/decisions
+//   USER VERIFY          owner: APH-5 round-trip in a private temp dir -> compare counts/keys/decisions
 //
 // examples:
 //   USER CAN git.push FOR member.derald
@@ -78,6 +78,9 @@
 #include "identity/identity_admin.hpp"
 
 #include <cstdlib>
+#include <filesystem>
+#include <random>
+#include <system_error>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -114,9 +117,9 @@ void user_usage() {
               << "  USER TOKEN <member.key>   owner mints/rotates an AI/service login token\n"
               << "  USER AS [member.key]   owner sudo to a member (empty = back to principal)\n"
               << "  USER ENFORCE <permission.key>   enforcement decision for the acting member\n"
-              << "  USER SAVE [dir]     write the identity catalog to DBF (default data/metadata/identity)\n"
+              << "  USER SAVE           owner: write the identity catalog to its DBF home\n"
               << "  USER LOAD [dir]     read the identity catalog back from DBF (report only)\n"
-              << "  USER VERIFY [dir]   APH-5 round-trip proof: save -> reload -> compare\n"
+              << "  USER VERIFY         owner: APH-5 round-trip proof in a private temp dir\n"
               << "Examples:\n"
               << "  USER CAN git.push FOR member.derald\n"
               << "  USER CAN source.mutate FOR member.ai.claude.cowork\n";
@@ -137,14 +140,20 @@ void print_counts(const char* label, const InMemoryIdentityStore& s) {
               << " grants="        << s.grants.size() << "\n";
 }
 
-void user_save(const std::string& dir) {
-    std::string err;
-    if (save_identity_tables(identity_store(), dir, err)) {
-        std::cout << "USER SAVE: wrote identity catalog to " << dir << "\n";
-        print_counts("seeded", identity_store());
-    } else {
-        std::cout << "USER SAVE: FAILED: " << err << "\n";
+// AIF-179 (OI-049): SAVE was the one identity writer with no owner gate and no read-only
+// check -- it called save_identity_tables() directly, to any path the caller named. It now
+// goes through save_catalog(): authenticated owner only, refused when the store booted
+// degraded, and only to the catalog's one home (the tables carry credential hashes).
+void user_save(const std::string& extra) {
+    if (!extra.empty()) {
+        std::cout << "USER SAVE: refused: takes no path (the catalog has one home: "
+                  << default_identity_dir() << ")\n";
+        return;
     }
+    const AdminResult r = save_catalog();
+    if (!r.ok) { std::cout << "USER SAVE: refused: " << r.message << "\n"; return; }
+    std::cout << "USER SAVE: " << r.message << "\n";
+    print_counts("saved", identity_store());
 }
 
 void user_load(const std::string& dir) {
@@ -409,11 +418,36 @@ void user_enforce(std::istringstream& iss) {
               << (d.allowed() ? "ALLOW" : "DENY") << "  (" << d.reason << ")\n";
 }
 
-// APH-5 round-trip: save the seed, reload it, and confirm the reloaded store is
+// APH-5 round-trip: save the active store, reload it, and confirm the reloaded store is
 // structurally identical (row counts) and resolves every member x permission to
-// the same decision. Uses a sibling _verify dir so a real saved catalog is safe.
-void user_verify(const std::string& base_dir) {
-    const std::string dir = base_dir + "_verify";
+// the same decision.
+//
+// AIF-179 (OI-049): owner-only, and the scratch copy goes to a private directory under the
+// system temp root that is removed afterwards -- the tables carry credential hashes, so a
+// caller-chosen (or persistent) location is a copy of them left wherever someone asked.
+struct VerifyScratch {
+    std::filesystem::path dir;
+    VerifyScratch() {
+        std::random_device rd;
+        dir = std::filesystem::temp_directory_path() /
+              ("dottalk_identity_verify_" + std::to_string(rd()) + std::to_string(rd()));
+    }
+    ~VerifyScratch() { std::error_code ec; std::filesystem::remove_all(dir, ec); }
+    VerifyScratch(const VerifyScratch&) = delete;
+    VerifyScratch& operator=(const VerifyScratch&) = delete;
+};
+
+void user_verify(const std::string& extra) {
+    if (!extra.empty()) {
+        std::cout << "USER VERIFY: refused: takes no path (it round-trips through a private temp dir)\n";
+        return;
+    }
+    if (const AdminResult g = require_owner_principal(); !g.ok) {
+        std::cout << "USER VERIFY: refused: " << g.message << "\n";
+        return;
+    }
+    VerifyScratch scratch;
+    const std::string dir = scratch.dir.string();
     const InMemoryIdentityStore& seed = identity_store();
 
     std::string err;
@@ -472,7 +506,7 @@ void user_verify(const std::string& base_dir) {
     }
 
     std::cout << "USER VERIFY: " << (ok ? "PASS" : "FAIL")
-              << "  (dir=" << dir << ", decisions " << agree << "/" << decisions << " agree)\n";
+              << "  (private temp dir, removed; decisions " << agree << "/" << decisions << " agree)\n";
 }
 
 void list_members(const InMemoryIdentityStore& s) {
@@ -564,8 +598,8 @@ void cmd_USER(xbase::DbArea&, std::istringstream& iss)
     if (u == "GRANT")    { user_grant_direct(iss); return; }
     if (u == "UNGRANT")  { user_ungrant(iss); return; }
     if (u == "DELETE")   { user_delete(iss); return; }
-    if (u == "SAVE")   { std::string dir; iss >> dir; user_save(dir.empty() ? default_identity_dir() : dir); return; }
+    if (u == "SAVE")   { std::string extra; iss >> extra; user_save(extra); return; }
     if (u == "LOAD")   { std::string dir; iss >> dir; user_load(dir.empty() ? default_identity_dir() : dir); return; }
-    if (u == "VERIFY") { std::string dir; iss >> dir; user_verify(dir.empty() ? default_identity_dir() : dir); return; }
+    if (u == "VERIFY") { std::string extra; iss >> extra; user_verify(extra); return; }
     user_usage();
 }

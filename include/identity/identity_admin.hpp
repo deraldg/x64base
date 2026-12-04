@@ -89,8 +89,28 @@ bool               session_authenticated();
 // Verify <secret> against the member's stored salted credential (SYSUSER.CRED). A member
 // whose account has no credential set yet logs in on first use (bootstrap) -- set one with
 // set_password. AI/service members (no user account) cannot password-login; use owner sudo.
-AdminResult login(const std::string& member_key, const std::string& secret);
+//
+// AIF-179 (OI-049): the credential-less bootstrap branch is first-run LOCAL trust only. It is
+// refused over a socket (a remote AUTH must always present a real credential) and refused when
+// the store booted degraded, because the read-only seed's owner has no credential even though
+// the real catalog on disk does -- bootstrap there would hand the owner to anyone.
+enum class LoginChannel { Console, Socket };
+AdminResult login(const std::string& member_key, const std::string& secret,
+                  LoginChannel channel = LoginChannel::Console);
 AdminResult logout();
+
+// The bootstrap rule above as a pure predicate, so it can be tested without booting a store.
+bool bootstrap_login_permitted(bool store_degraded, LoginChannel channel);
+
+// --- Catalog persistence verbs (AIF-179, OI-049) ---------------------------------
+// The owner gate every identity writer applies: ok only for an authenticated owner principal.
+AdminResult require_owner_principal();
+
+// USER SAVE: write the active store to its DBF home. Owner-only; refused when the store booted
+// read-only (degraded), so a seed can never overwrite a catalog boot could not read. There is
+// deliberately no path argument: the catalog carries credential hashes (SYSUSER.CRED) and has
+// exactly one home.
+AdminResult save_catalog();
 
 // Store a salted local-hash credential for a member (persisted). Allowed for the
 // authenticated owner, the member itself, or -- on a fresh system -- for the owner from the
