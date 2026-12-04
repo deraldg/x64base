@@ -317,6 +317,31 @@ public static class OdbcProbe {
         return rows;
     }
     static string GetValue(ProbeResult r, IntPtr st, ushort c, string getAs) {
+        if(getAs == "memo-chunks") {
+            var chunks = new byte[130];
+            var joined = new StringBuilder();
+            long previous = -1;
+            bool partial = false;
+            for(int attempt=0; attempt<1000; ++attempt) {
+                long remaining;
+                int diagStart=r.Diags.Count;
+                short rc=Note(r,"SQLGetData memo chunk",SQLGetData(st,c,-8,chunks,chunks.Length,out remaining),STMT,st);
+                if((rc!=0 && rc!=1) || remaining<0 || remaining%2!=0 ||
+                   (previous>=0 && remaining!=previous-128)) return "<SQL_MEMO_CHUNK_ERROR>";
+                int bytes=(int)Math.Min(remaining,128);
+                if(rc!=(remaining>128 ? 1 : 0) || chunks[bytes]!=0 || chunks[bytes+1]!=0)
+                    return "<SQL_MEMO_CHUNK_ERROR>";
+                if(rc==1 && r.Diags.FindLastIndex(d=>d.State=="01004")<diagStart) return "<SQL_MEMO_STATE_ERROR>";
+                joined.Append(Encoding.Unicode.GetString(chunks,0,bytes));
+                if(rc==0) {
+                    short end=Note(r,"SQLGetData memo exhausted",SQLGetData(st,c,-8,chunks,chunks.Length,out remaining),STMT,st);
+                    if(!partial || end!=100 || joined.ToString()!=new string('x',10000)+"memo end") return "<SQL_MEMO_VALUE_ERROR>";
+                    return "memo chunks verified: " + joined.Length;
+                }
+                partial=true; previous=remaining;
+            }
+            return "<SQL_MEMO_UNBOUNDED>";
+        }
         var buf = new byte[8192]; long ind; short g;
         switch (getAs) {
             case "date":

@@ -1090,6 +1090,27 @@ No memo or parameter changes; no push. A separate SQLSEL limitation surfaced:
 `SELECT r.ID AS ITEM_ID FROM rows r WHERE r.ID=0` fails to resolve `r.ID` in
 the aggregate source before ODBC metadata. It remains outside this label fix.
 
+### 12.12 ODBC-017: D7 text memos (Codex, 2026-12-04)
+
+Session-owned read-only DTX resolution now serves M(8) object IDs and M(16)
+reference tokens. Clients see SQL_LONGVARCHAR text; SQL_C_WCHAR converts UTF-8
+strictly to UTF-16. Real fixture memo payloads are written and read back through
+MemoStore. Repeated SQLGetData checks remaining byte lengths, 01004, final
+SUCCESS and terminal NO_DATA. NULL and empty memo are distinct. Missing or
+corrupt selected sidecars fail; unselected memos in direct projections do not
+open the sidecar. No DBF or DTX bytes are changed by reads.
+
+Inspection 20261204-111602 recorded both original memo probes GAP-CLOSED;
+their Known lines were removed. Final inspection 20261204-111935 has 82 PASS,
+zero gaps and zero FAIL. Evidence and broader suites are in
+`docs/maintenance/SESSION_CLOSEOUT_ODBC017_2026-12-04.md`.
+
+Remaining D7 scope: binary-flagged M / General and SQL_C_BINARY are not
+implemented. JOIN/expression materialization can still decode unselected
+fields; dependency pruning is needed to avoid touching invalid or unsupported
+payloads in those source rows. The original two probes cover text and a direct
+single-table projection, not those broader cases. No push.
+
 ## Good Neighbor / ownership
 
 WHAT_CHANGED: one new documentation file, this one. No source, registry, spec,

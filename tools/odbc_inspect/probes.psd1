@@ -174,14 +174,16 @@
        Why='B (binary double).' }
     @{ Id='type.memo'; Group='types'; Kind='exec'; Tables='t_memo'
        Sql='SELECT ID, NOTES FROM t_memo'
-       Want=@{ Rc='OK'; Rows=1 }
-       Known='gap'; GapNote='Memo columns have no decoder yet; the table is refused with 0A000.'
+       Want=@{ Rc='OK'; Rows=1; First=@('1','memo text'); NoFetchError=$true }
        Why='M (memo) column readable.' }
     @{ Id='type.memo-not-selected'; Group='types'; Kind='exec'; Tables='t_memo_side'
        Sql='SELECT ID, NAME FROM t_memo_side'
        Want=@{ Rc='OK'; First=@('1','visible') }
-       Known='gap'; GapNote='Any memo (or other undecodable) column refuses the WHOLE table, even when not selected.'
        Why='An unselected memo column does not block the other columns.' }
+    @{ Id='type.memo-long'; Group='types'; Kind='exec'; Tables='t_memo_long'; GetAs='memo-chunks'
+       Sql='SELECT NOTES FROM t_memo_long'
+       Want=@{ Rc='OK'; Rows=1; First=@('memo chunks verified: 10008'); State='01004'; NoFetchError=$true }
+       Why='Real DTX text is reconstructed through partial chunks, remaining-byte indicators, final SUCCESS and terminal NO_DATA.' }
 
     # ---- prepared statements --------------------------------------------
     @{ Id='prepare.repeat'; Group='prepare'; Kind='prepare'; Repeat=3; Tables='orders'
@@ -296,7 +298,7 @@
        Why='SQLColumns reports N(20,4) as DECIMAL with column size 20.' }
     @{ Id='catalog.columns-memo'; Group='catalog'; Kind='columns'; Table='t_memo'; Tables='t_memo'
        Want=@{ Rc='OK'; Contains='NOTES'; Like='-1'; NoFetchError=$true }
-       Why='D7: a memo column describes as SQL_LONGVARCHAR (-1) even before SELECT can read it.' }
+       Why='D7: a memo column describes as SQL_LONGVARCHAR (-1), consistent with SELECT.' }
     @{ Id='catalog.primary-keys'; Group='catalog'; Kind='primarykeys'; Table='t_primary'; Tables='t_primary'
        Want=@{ Rc='OK'; Rows=1; First=@('NULL','NULL','t_primary','ID','1','NULL'); NoFetchError=$true }
        Why='SQLPrimaryKeys reports the durable x64 PRIMARY designation (the second field, not the first).' }
@@ -305,6 +307,10 @@
        Why='A table with no PRIMARY designation has no primary-key rows.' }
 
     # ---- ordinary client library -----------------------------------------
+    @{ Id='dotnet.memo'; Group='client'; Kind='dotnet'; Tables='t_memo'
+       Sql='SELECT NOTES FROM t_memo'
+       Want=@{ Rc='OK'; Rows=1; Columns=@('NOTES String'); First=@('memo text') }
+       Why='An ordinary .NET reader sees memo text as a string, never a native reference.' }
     @{ Id='dotnet.join-labels'; Group='client'; Kind='dotnet'; Tables='customers'
        Sql='SELECT a.NAME, b.NAME FROM customers a JOIN customers b ON a.CUST_ID=b.CUST_ID ORDER BY a.NAME'
        Want=@{ Rc='OK'; Rows=4; Columns=@('NAME String','NAME String'); First=@('Alpha Robotics','Alpha Robotics') }

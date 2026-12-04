@@ -1,0 +1,177 @@
+CMake is re-running because D:/code/ccode/build/CMakeFiles/generate.stamp is out-of-date.
+  the file 'D:/code/ccode/.git/refs/heads/development'
+  is newer than 'D:/code/ccode/build/CMakeFiles/generate.stamp.depend'
+  result='-1'
+-- Running vcpkg install
+Detecting compiler hash for triplet x64-windows...
+Compiler found: C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe
+The following packages are already installed:
+    libsodium:x64-windows@1.0.20#3
+    lmdb:x64-windows@0.9.33
+    nlohmann-json:x64-windows@3.12.0#1
+  * pkgconf:x64-windows@2.5.1#1
+    sqlite3[core,json1]:x64-windows@3.50.4
+    tvision:x64-windows@2024-05-22
+  * vcpkg-cmake:x64-windows@2024-04-23
+  * vcpkg-cmake-config:x64-windows@2024-05-23
+  * vcpkg-cmake-get-vars:x64-windows@2025-05-29
+  * vcpkg-msbuild:x64-windows@2023-08-08
+  * vcpkg-pkgconfig-get-modules:x64-windows@2024-04-03
+  * vcpkg-tool-meson:x64-windows@1.9.0
+libsodium provides CMake targets:
+
+  # this is heuristically generated, and may not be correct
+  find_package(unofficial-sodium CONFIG REQUIRED)
+  target_link_libraries(main PRIVATE unofficial-sodium::sodium)
+
+libsodium provides pkg-config modules:
+
+  # A modern and easy-to-use crypto library
+  libsodium
+
+lmdb provides CMake targets:
+
+  find_package(unofficial-lmdb CONFIG REQUIRED)
+  target_link_libraries(main PRIVATE unofficial::lmdb::lmdb)
+
+The package nlohmann-json provides CMake targets:
+
+    find_package(nlohmann_json CONFIG REQUIRED)
+    target_link_libraries(main PRIVATE nlohmann_json::nlohmann_json)
+
+The package nlohmann-json can be configured to not provide implicit conversions via a custom triplet file:
+
+    set(nlohmann-json_IMPLICIT_CONVERSIONS OFF)
+
+For more information, see the docs here:
+    
+    https://json.nlohmann.me/api/macros/json_use_implicit_conversions/
+
+sqlite3 provides pkgconfig bindings.
+sqlite3 provides CMake targets:
+
+    find_package(unofficial-sqlite3 CONFIG REQUIRED)
+    target_link_libraries(main PRIVATE unofficial::sqlite3::sqlite3)
+
+tvision provides CMake targets:
+
+  # this is heuristically generated, and may not be correct
+  find_package(tvision CONFIG REQUIRED)
+  target_link_libraries(main PRIVATE tvision::tvision)
+
+All requested installations completed successfully in: 2.98 ms
+-- Running vcpkg install - done
+-- Selecting Windows SDK version 10.0.26100.0 to target Windows 10.0.26200.
+-- == Build vectors (AIF-044) ==
+--    areas=512 fields=256 rows=9223372036854775807 index_slots=5
+--    x64 record hard=16777216 advisory=65536
+--    depth caps relation=24 workspace=32
+--    x64 names default=128/128 max=256/256 table-buffer changes=10000 prompt='.'
+-- dottalkpp: DOTTALK_WITH_DEV = ON
+-- dottalkpp: DOTTALK_WITH_TV  = ON
+-- dottalkpp: DOTTALK_WITH_GUI = ON
+-- dottalkpp: DOTTALK_WITH_WX  = OFF
+-- Turbo Vision ENABLED for 'dottalkpp' via config-package.
+-- Index engine LMDB ENABLED for 'dottalkpp'.
+-- Developer tools ENABLED for 'dottalkpp'.
+-- Relations ENABLED for 'dottalkpp'.
+-- dottalk_bbsd (standalone BBS daemon) ENABLED.
+-- src/tests: 36 test executable(s) written to D:/code/ccode/build/test_targets.txt for build.ps1.
+-- Product package: DEVELOPMENT: 1217 tracked files, 88135420 bytes
+-- ==== DotTalk++ / Build summary ====
+--   CMAKE_BUILD_TYPE      : Release
+--   DOTTALK_PROFILE       : DEV
+--   DOTTALK_MAX_AREA      : 256 (legacy/inert; engine uses build-vector areas=512)
+--   DOTTALK_WITH_DEV      : ON
+--   DOTTALK_EXTRA_DIAGN.  : ON
+--   DOTTALK_WITH_INDEX    : ON
+--   DOTTALK_INDEX_MODE    : LMDB
+--   DOTTALK_HAS_XINDEX    : ON
+--   DOTTALK_PRODUCT       : DEVELOPMENT
+--   DOTTALK_WITH_RELATIONS: ON
+--   DOTTALK_WITH_EDUCATION: ON
+--   xexpr found           : ON
+--   DOTTALK_WITH_TV       : ON
+--   DOTTALK_WITH_GUI      : ON
+--   DOTTALK_WITH_WX       : OFF
+--   DOTTALK_TV_TESTS      : ON
+--   BUILD_PYDOTTALK       : OFF
+--   BUILD_TESTING         : ON
+--   version metadata      : beta 1.2 2026-12-04 f2e809b3 dirty=1
+--   TVISION_ROOT          : D:/code/tvision
+--   VCPKG_ROOT            : C:/Users/deral/vcpkg
+--   sqlite found          : ON
+--   sqlite origin         : official
+--   tvision found         : ON
+--   tvision origin        : config-package
+-- ===================================
+-- Configuring done (27.0s)
+-- Generating done (1.5s)
+-- Build files have been written to: D:/code/ccode/build
+MSBuild version 17.14.60+43b635718 for .NET Framework
+
+  Checking File Globs
+  dottalk_inx_payload.vcxproj -> D:\code\ccode\build\src\Release\dottalk_inx_payload.lib
+  memo.vcxproj -> D:\code\ccode\build\src\memo\Release\memo.lib
+  xindex.vcxproj -> D:\code\ccode\build\src\xindex\Release\xindex.lib
+  xbase.vcxproj -> D:\code\ccode\build\src\xbase\Release\xbase.lib
+  bbs_server.cpp
+  identity_admin.cpp
+  Generating Code...
+  bbs_exchange_guard_smoke.vcxproj -> D:\code\ccode\build\Release\bbs_exchange_guard_smoke.exe
+  ddict_export.vcxproj -> D:\code\ccode\build\src\Release\ddict_export.exe
+  dottalk_bbsd.vcxproj -> D:\code\ccode\build\Release\dottalk_bbsd.exe
+  dottalk_gui_core.vcxproj -> D:\code\ccode\build\src\gui\core\Release\dottalk_gui_core.lib
+  dottalk_gui_core_async_smoke.vcxproj -> D:\code\ccode\build\src\gui\core\Release\dottalk_gui_core_async_smoke.exe
+  dottalk_tvui.vcxproj -> D:\code\ccode\build\src\tv\Release\dottalk_tvui.lib
+  dottalk_value.vcxproj -> D:\code\ccode\build\src\Release\dottalk_value.lib
+  xexpr.vcxproj -> D:\code\ccode\build\src\xexpr\Release\xexpr.lib
+  sqlsel_statement.cpp
+  sqlsel.vcxproj -> D:\code\ccode\build\src\sqlsel\Release\sqlsel.lib
+  build_stamp.cpp
+  cmd_version.cpp
+  sqlsel_context_regression.cpp
+  dottalkpp.vcxproj -> D:\code\ccode\build\src\Release\dottalkpp.exe
+  dottalkpp_area_alloc_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_area_alloc_test.exe
+  dottalkpp_area_bound_view_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_area_bound_view_test.exe
+  dottalkpp_ddict_catalog_dir_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_ddict_catalog_dir_test.exe
+  dottalkpp_ddict_catalog_view_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_ddict_catalog_view_test.exe
+  dottalkpp_field_codec_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_field_codec_test.exe
+  dottalkpp_group_log_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_group_log_test.exe
+  dottalkpp_gui_area_membership_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_gui_area_membership_test.exe
+  dottalkpp_gui_match_count_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_gui_match_count_test.exe
+  dottalkpp_help_router_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_help_router_test.exe
+  dottalkpp_journal_version_gate_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_journal_version_gate_test.exe
+  dottalkpp_lmdb_backend_smoke.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_lmdb_backend_smoke.exe
+  dottalkpp_lock_protocol_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_lock_protocol_test.exe
+  dottalkpp_pdlc_foundation_smoke.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_pdlc_foundation_smoke.exe
+  dottalkpp_recno64_boundary_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_recno64_boundary_test.exe
+  dottalkpp_recno64_sparse_e2e_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_recno64_sparse_e2e_test.exe
+  dottalkpp_regression_output_capture_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_regression_output_capture_test.exe
+  dottalkpp_relation_merge_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_relation_merge_test.exe
+  dottalkpp_security_policy_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_security_policy_test.exe
+  dottalkpp_tracking_schema_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_tracking_schema_test.exe
+  dottalkpp_trigger_hooks_smoke.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_trigger_hooks_smoke.exe
+  dottalkpp_tuple_order_capacity_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_tuple_order_capacity_test.exe
+  dottalkpp_vfp_create_nullable_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_vfp_create_nullable_test.exe
+  dottalkpp_vfp_field_descriptor_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_vfp_field_descriptor_test.exe
+  dottalkpp_vfp_foreign_write_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_vfp_foreign_write_test.exe
+  dottalkpp_vfp_null_bits_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_vfp_null_bits_test.exe
+  dottalkpp_vfp_null_partition_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_vfp_null_partition_test.exe
+  dottalkpp_vfp_null_rowdecode_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_vfp_null_rowdecode_test.exe
+  dottalkpp_vfp_null_write_guard_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_vfp_null_write_guard_test.exe
+  dottalkpp_vfp_nullfix_r1a_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_vfp_nullfix_r1a_test.exe
+  dottalkpp_vfp_real_fixture_flags_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_vfp_real_fixture_flags_test.exe
+  dottalkpp_vfp_set_null_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_vfp_set_null_test.exe
+  dottalkpp_vfp_varchar_roundtrip_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_vfp_varchar_roundtrip_test.exe
+  dottalkpp_workspace_catalog_order_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_workspace_catalog_order_test.exe
+  dottalkpp_workspace_membership_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_workspace_membership_test.exe
+  dottalkpp_workspace_persistence_grader_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_workspace_persistence_grader_test.exe
+  dottalkpp_x64_null_format_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_x64_null_format_test.exe
+  dottalkpp_x64_record_limit_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_x64_record_limit_test.exe
+  dt_meta.vcxproj -> D:\code\ccode\build\Release\dt_meta.lib
+  g0_slot_cost_probe.vcxproj -> D:\code\ccode\build\Release\g0_slot_cost_probe.exe
+  group_commit_cost_probe.vcxproj -> D:\code\ccode\build\Release\group_commit_cost_probe.exe
+  identity_catalog_gate_smoke.vcxproj -> D:\code\ccode\build\Release\identity_catalog_gate_smoke.exe
+  memo_zoo.vcxproj -> D:\code\ccode\build\src\memo\Release\memo_zoo.exe
+  metacollect.vcxproj -> D:\code\ccode\build\Release\metacollect.exe

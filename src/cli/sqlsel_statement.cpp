@@ -90,7 +90,7 @@ struct QueryExecution {
         if (area && !cli) {
             cursors.emplace(area, area->recno64());
             for (const auto& f : area->fields()) {
-                if (f.type == 'M' || f.type == 'G' || f.type == 'P')
+                if (!context.decode_field && (f.type == 'M' || f.type == 'G' || f.type == 'P'))
                     throw UnsupportedSelect("External SELECT memo decoding is not supported");
             }
         }
@@ -3927,8 +3927,15 @@ std::optional<cli::ScopedAreaSelect> focus;
                         MatchRow m;
                         m.recno = cur;
                         if (!order_field.empty()) {
-                            try { m.key = trim(xfg::getFieldAsString(*area, order_field)); }
-                            catch (...) { m.key.clear(); }
+                            try {
+                                m.key = xfg::getFieldAsString(*area, order_field);
+                                if(!execution.cli && execution.context.decode_field) {
+                                    const int f1=xfg::resolve_field_index_std(*area,order_field)+1;
+                                    if(!area->fieldIsNullFromBuffer(f1))
+                                        m.key=execution.context.decode_field(*area,f1,m.key);
+                                }
+                                m.key=trim(m.key);
+                            } catch (...) { if(!execution.cli) throw; m.key.clear(); }
                             try {
                                 const int f1 = xfg::resolve_field_index_std(*area, order_field) + 1;
                                 m.key_null = f1 > 0 && area->fieldIsNullable(f1) &&

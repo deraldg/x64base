@@ -9,6 +9,8 @@
 // @dottalk.contract X64BASE_ODBC_SPIKE_CONTRACT_V1
 #include "session.hpp"
 #include "xbase.hpp"
+#include "xbase/x64_memo_slot.hpp"
+#include "memo/memostore.hpp"
 #include <atomic>
 #include <charconv>
 #include <bit>
@@ -43,6 +45,38 @@ struct Session::Impl {
     fs::path root;
     bool connected{true};
     std::unordered_map<Cursor, std::unique_ptr<Scan>> scans;
+    std::unordered_map<std::string, std::unique_ptr<dottalk::memo::MemoStore>> memos;
+    std::string memo_text(xbase::DbArea& area, int field, const std::string& native) {
+        const auto kind=xbase::x64_memo_slot_kind(area,field);
+        if(kind!=xbase::X64MemoSlotKind::ObjectId8 && kind!=xbase::X64MemoSlotKind::RefToken16)
+            throw Error(Code::unsupported,"Unsupported memo slot format");
+        const auto& extras=area.fieldExtras();
+        if(size_t(field)<=extras.size() && extras[field-1].binary)
+            throw Error(Code::unsupported,"Binary memo requires a binary payload decoder");
+        std::uint64_t id=0;
+        if(kind==xbase::X64MemoSlotKind::ObjectId8) {
+            bool valid=false; id=xbase::parse_u64_or_zero(native,valid);
+            if(!valid) throw Error(Code::conversion,"Invalid memo object id");
+            if(!id) return {};
+        } else if(trim_spaces(native).empty()) return {};
+        auto sidecar=fs::path(area.filename()); sidecar.replace_extension(".dtx");
+        std::error_code ec;
+        sidecar=fs::canonical(sidecar,ec);
+        if(ec || sidecar.parent_path()!=root || !fs::is_regular_file(sidecar,ec))
+            throw Error(Code::io,"Memo sidecar must exist inside the data root");
+        auto& store=memos[sidecar.string()];
+        if(!store) {
+            auto opened=std::make_unique<dottalk::memo::MemoStore>();
+            if(!opened->open_read_only(sidecar.string()).ok)
+                throw Error(Code::io,"Read-only memo sidecar open failed");
+            store=std::move(opened);
+        }
+        const auto ref=kind==xbase::X64MemoSlotKind::ObjectId8 ? store->ref_from_object_id(id) :
+            dottalk::memo::MemoRef{trim_spaces(native)};
+        const auto value=store->get_text(ref);
+        if(!value.ok) throw Error(Code::io,"Memo reference is missing, invalid or not text");
+        return value.text;
+    }
     void require_connected() const {
         if (!connected) throw Error(Code::closed, "Session is disconnected");
     }
@@ -106,11 +140,10 @@ Cursor Session::open_table_impl(const std::string& name, bool sql_types) {
     auto scan = std::make_unique<Impl::Scan>();
     try { scan->area.open(path.string(), xbase::DbArea::OpenMode::ReadOnly); }
     catch (const std::exception&) { throw Error(Code::io, "Native table open failed"); }
-    // This spike intentionally rejects types whose binding contract is not yet
-    // implemented. In particular, no memo sidecar resolution is exercised.
+    // The native cursor API remains C/integral-N only. SQL checks decoder
+    // support when a field is consumed, not when its table is opened.
     for (const auto& f : scan->area.fields()) {
-        if (sql_types ? std::string("CNFDLIYB").find(f.type)==std::string::npos :
-            f.type!='C' && !(f.type=='N' && f.decimals==0))
+        if (!sql_types && f.type!='C' && !(f.type=='N' && f.decimals==0))
             throw Error(Code::unsupported, "Field needs a lossless session-owned ODBC decoder");
     }
     const auto id = allocate_cursor();
@@ -119,7 +152,14 @@ Cursor Session::open_table_impl(const std::string& name, bool sql_types) {
 }
 sqlsel::SelectResult Session::execute_select(const std::string& sql) {
     impl_->require_connected();
-    impl_->query_context.decode_field=[](xbase::DbArea& area,int field,const std::string& native) {
+    impl_->memos.clear(); // A new statement observes current sidecar contents.
+    Code resolution_error=Code::closed;
+    impl_->query_context.decode_field=[this,&resolution_error](xbase::DbArea& area,int field,const std::string& native) {
+        try {
+        const auto type=area.fields().at(field-1).type;
+        if(type=='M') return impl_->memo_text(area,field,native);
+        if(std::string("CNFDLIYB").find(type)==std::string::npos)
+            throw Error(Code::unsupported,"Field needs a lossless session-owned ODBC decoder");
         if(area.fields().at(field-1).type!='B') return native;
         if(native.empty()) return native;
         std::uint64_t offset=1;
@@ -137,8 +177,8 @@ sqlsel::SelectResult Session::execute_select(const std::string& sql) {
         char text[64]; const auto converted=std::to_chars(text,text+sizeof(text),number,std::chars_format::general,std::numeric_limits<double>::max_digits10);
         if(converted.ec!=std::errc{}) throw Error(Code::conversion,"Double conversion failed");
         return std::string(text,converted.ptr);
+        } catch(const Error& e) { resolution_error=e.code; throw; }
     };
-    Code resolution_error=Code::closed;
     impl_->query_context.resolve_table = [this,&resolution_error](const std::string& name)->xbase::DbArea* {
         std::string key = name;
         for (auto& c : key) if (c >= 'a' && c <= 'z') c -= 'a'-'A';
@@ -158,6 +198,8 @@ sqlsel::SelectResult Session::execute_select(const std::string& sql) {
         d.code=resolution_error==Code::unsupported ? sqlsel::DiagnosticCode::Unsupported : sqlsel::DiagnosticCode::AccessDenied;
     // Do not retain a callback borrowing this invocation's error slot.
     impl_->query_context.resolve_table={};
+    impl_->query_context.decode_field={};
+    impl_->memos.clear();
     return result;
 }
 bool Session::fetch(Cursor cursor, Row& row) {
@@ -200,6 +242,7 @@ void Session::close_cursor(Cursor cursor) {
     if (impl_->scans.erase(cursor) == 0) throw Error(Code::invalid_handle, "Unknown cursor");
 }
 void Session::disconnect() noexcept {
+    impl_->memos.clear();
     impl_->query_tables.clear();
     impl_->scans.clear();
     impl_->connected = false;

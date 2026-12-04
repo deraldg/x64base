@@ -10,6 +10,7 @@
 #pragma once
 #include "xbase.hpp"
 #include "xbase/dbf_create.hpp"
+#include "memo/memostore.hpp"
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
@@ -24,6 +25,28 @@ inline void sql_fixture(const std::filesystem::path& root, long long seed) {
  }
 }
 inline std::string sql_bytes(const std::filesystem::path& p) {std::ifstream in(p,std::ios::binary);return {std::istreambuf_iterator<char>(in),{}};}
+inline void memo_fixture(const std::filesystem::path& root, const std::string& name,
+                         const std::string& payload, bool token=false) {
+ std::string error;
+ if(!xbase::dbf_create::create_dbf((root/(name+".dbf")).string(),
+    {{"ID",'N',4,0},{"NOTES",'M',token ? 16u : 8u,0,"",true}},
+    xbase::dbf_create::Flavor::X64,error)) throw std::runtime_error(error);
+ dottalk::memo::MemoStore store;
+ if(!store.open((root/(name+".dtx")).string(),dottalk::memo::OpenMode::TruncateAndCreate).ok)
+    throw std::runtime_error("memo fixture open");
+ const auto id=store.put_text_id(payload,&error);
+ if(!id) throw std::runtime_error(error);
+ std::string readback;
+ if(!store.get_text_id(id,readback) || readback!=payload) throw std::runtime_error("memo fixture readback");
+ xbase::DbArea area; area.open((root/(name+".dbf")).string());
+ for(int row=1;row<=3;++row) {
+    if(!area.appendBlank() || !area.set(1,std::to_string(row))) throw std::runtime_error("memo fixture append");
+    if(row==1 && !area.set(2,token ? store.ref_from_object_id(id).token : std::to_string(id))) throw std::runtime_error("memo fixture reference");
+    if(row==3 && !area.set(2,"")) throw std::runtime_error("memo fixture empty");
+    if(row==2 && !area.setFieldNull(2)) throw std::runtime_error("memo fixture NULL");
+    if(!area.writeCurrent()) throw std::runtime_error("memo fixture write");
+ }
+}
 inline void typed_fixture(const std::filesystem::path& root) {
  std::string error;
  if(!xbase::dbf_create::create_dbf((root/"typed.dbf").string(),{{"AMOUNT",'N',20,4},{"DAY",'D',8,0},{"FLAG",'L',1,0}},xbase::dbf_create::Flavor::X64,error)) throw std::runtime_error(error);

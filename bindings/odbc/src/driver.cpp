@@ -707,7 +707,7 @@ constexpr char CATALOG_SMALLINT = 's';
 SQLSMALLINT sql_type(const dottalk::TupleColumn& c) {
     switch(c.ftype) {
     case CATALOG_SMALLINT: return SQL_SMALLINT;
-    case 'M': return SQL_LONGVARCHAR; // D7: memo maps to text; SQLColumns describes it, SELECT does not read it yet
+    case 'M': return SQL_LONGVARCHAR; // D7: UTF-8 text, with SQL_C_WCHAR conversion on retrieval
     case 'N': return !c.fdec && c.flen<=18 ? SQL_BIGINT : SQL_DECIMAL;
     case 'F': case 'B': return SQL_DOUBLE;
     case 'I': return SQL_INTEGER;
@@ -765,6 +765,22 @@ SQLRETURN copy_cell(Handle& h, SQLUSMALLINT column, SQLSMALLINT type,
             if(value=="T" || value==".T." || value=="1") value="1";
             else if(value=="F" || value==".F." || value=="0") value="0";
             else return fail(&h,"22018",L"Invalid logical value");
+        }
+        if(type==SQL_C_WCHAR && source=='M') {
+            if(value.size()>INT_MAX) return fail(&h,"22003",L"Memo exceeds Unicode conversion range");
+            const int count=value.empty() ? 0 : MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,value.data(),int(value.size()),nullptr,0);
+            if(!value.empty() && !count) return fail(&h,"22018",L"Memo contains invalid UTF-8");
+            std::wstring wide(size_t(count),L'\0');
+            if(count) MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,value.data(),int(value.size()),wide.data(),count);
+            const size_t start=chunks ? offset : 0;
+            const size_t remain=wide.size()-std::min(start,wide.size());
+            if(indicator) *indicator=static_cast<SQLLEN>(remain*sizeof(SQLWCHAR));
+            const size_t slots=static_cast<size_t>(capacity)/sizeof(SQLWCHAR);
+            const size_t n=slots ? std::min(remain,slots-1) : 0;
+            if(slots) { std::memcpy(output,wide.data()+start,n*sizeof(SQLWCHAR)); static_cast<SQLWCHAR*>(output)[n]=0; }
+            if(chunks && slots) offset=n==remain ? size_t(-1) : start+n;
+            if(n<remain || !slots) { fail(&h,"01004",L"String data right truncated"); return SQL_SUCCESS_WITH_INFO; }
+            return SQL_SUCCESS;
         }
         if(type==SQL_C_WCHAR && std::any_of(value.begin(),value.end(),[](unsigned char c){return c>127;}))
             return fail(&h,"22018",L"Non-ASCII text encoding is not defined by this slice");
@@ -1489,7 +1505,7 @@ X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
             return fail(&h,h.diagnostics.front().first.c_str(),h.diagnostics.front().second.c_str());
         }
         for(const auto& c:result.rows.columns)
-            if(std::string("CNFDLIYB").find(c.ftype)==std::string::npos) return fail(&h,"0A000",L"Result type is unsupported by this read-only slice");
+            if(std::string("CNFDLIYBM").find(c.ftype)==std::string::npos) return fail(&h,"0A000",L"Result type is unsupported by this read-only slice");
         fit_numeric_columns(result.rows);
         h.result=std::move(result.rows); h.next_row=0; h.current_row=size_t(-1); h.offsets.clear();
         for(const auto& d:result.diagnostics) if(!d.is_error())

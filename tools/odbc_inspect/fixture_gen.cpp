@@ -14,6 +14,7 @@
 // matrix reports it as a missing fixture instead of hiding every other probe.
 #include "xbase.hpp"
 #include "xbase/dbf_create.hpp"
+#include "memo/memostore.hpp"
 #include <filesystem>
 #include <iostream>
 #include <string>
@@ -37,10 +38,19 @@ static bool make(const fs::path& dir, const std::string& name, const std::vector
         }
         xbase::DbArea a;
         a.open(path);
+        dottalk::memo::MemoStore memo;
         for (const auto& row : rows) {
             if (!a.appendBlank()) throw std::runtime_error("appendBlank");
             for (int i = 0; i < static_cast<int>(row.size()); ++i) {
                 if (row[i] == kNull) { if (!a.setFieldNull(i + 1)) throw std::runtime_error("setFieldNull " + fields[i].name); }
+                else if (fields[i].type=='M' && !row[i].empty()) {
+                    if(!memo.is_open() && !memo.open((dir/(name+".dtx")).string(),dottalk::memo::OpenMode::TruncateAndCreate).ok)
+                        throw std::runtime_error("memo sidecar create");
+                    const auto id=memo.put_text_id(row[i]);
+                    std::string check;
+                    if(!id || !memo.get_text_id(id,check) || check!=row[i] || !a.set(i+1,std::to_string(id)))
+                        throw std::runtime_error("memo payload readback/reference");
+                }
                 else if (!row[i].empty() && !a.set(i + 1, row[i])) throw std::runtime_error("set " + fields[i].name);
             }
             if (!a.writeCurrent()) throw std::runtime_error("writeCurrent");
@@ -96,9 +106,10 @@ int main(int argc, char** argv) {
     make(dir, "t_currency", {{"ID", 'N', 4, 0}, {"PRICE", 'Y', 8, 4}}, {{"1", "1234.5678"}});
     make(dir, "t_float", {{"ID", 'N', 4, 0}, {"RATIO", 'F', 12, 3}}, {{"1", "2.500"}});
     make(dir, "t_double", {{"ID", 'N', 4, 0}, {"VALUE", 'B', 8, 4}}, {{"1", "3.1416"}});
-    make(dir, "t_memo", {{"ID", 'N', 4, 0}, {"NOTES", 'M', 10, 0}}, {{"1", "memo text"}});
+    make(dir, "t_memo", {{"ID", 'N', 4, 0}, {"NOTES", 'M', 8, 0}}, {{"1", "memo text"}});
+    make(dir, "t_memo_long", {{"ID", 'N', 4, 0}, {"NOTES", 'M', 8, 0}}, {{"1", std::string(10000,'x')+"memo end"}});
     // A memo column that the probe does NOT select.
-    make(dir, "t_memo_side", {{"ID", 'N', 4, 0}, {"NAME", 'C', 10, 0}, {"NOTES", 'M', 10, 0}},
+    make(dir, "t_memo_side", {{"ID", 'N', 4, 0}, {"NAME", 'C', 10, 0}, {"NOTES", 'M', 8, 0}},
          {{"1", "visible", "hidden memo"}});
     // A durable PRIMARY designation on a field that is NOT the first one, so a
     // driver that guesses "first column" cannot pass SQLPrimaryKeys.

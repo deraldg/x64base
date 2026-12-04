@@ -58,8 +58,8 @@ struct SelectResult {
     std::vector<Diagnostic> diagnostics;
 };
 // SELECT only, explicit keyword required. No DML/transaction dispatch. The
-// result is fully materialized; no output is rendered. Native memo resolution,
-// and external parallel workers are not supplied here. JOIN uses shared native
+// result is fully materialized; no output is rendered. Memo resolution may be
+// supplied by decode_field; external parallel workers are not supplied. JOIN uses shared native
 // reader leases owned by this context; single-table SELECT remains unlocked.
 SelectResult execute_select(const SelectContext& context, const std::string& statement);
 } // namespace sqlsel

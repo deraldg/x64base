@@ -1,0 +1,12 @@
+id: proof.x64base.odbc.memo017
+label: Read-only text memo resolution and ODBC chunks
+state: runtime_observed
+source: D:/code/ccode/tools/odbc_inspect/reports/ODBC_INSPECTION_20261204-111935.md
+related:
+  - D:/code/ccode/bindings/odbc/tests/connection_test.cpp
+  - D:/code/ccode/bindings/odbc/tests/sqlsel_test.cpp
+  - D:/code/ccode/docs/maintenance/SESSION_CLOSEOUT_ODBC017_2026-12-04.md
+notes: >-
+  AIF-177 ODBC-017. Real DTX text, M8 and M16 references, UTF-8/wide chunks,
+  NULL/empty, no write/create/repair, missing/corrupt sidecars, text ORDER BY.
+  Inspection 82 PASS with zero known gaps. Binary/General remains unsupported.

@@ -180,8 +180,8 @@ No global engine swap, thread-local context or stdout scraping. JOIN contention
 with another owner is classified 40001. A permanent capability refusal is
 Unsupported/0A000; inability to create a lock sidecar is non-retryable. Diagnostic
 severity distinguishes Information, Warning and Error independently of category.
-External memo decoding and parallel execution
-remain refused until their session-owned dependencies are extracted.
+External memo decoding requires a caller-owned field decoder (supplied by
+ODBC-017 for x64 text memos). External parallel execution remains refused.
 Proof: two independent native roots with the same logical table names; exact
 interleaved values, nested SELECT, error categories, blank-vs-NULL, rejected DML,
 cursor restoration and unchanged files; all 18 existing SQLSEL specs green.
@@ -245,3 +245,25 @@ single-source and JOIN paths. CLI contexts omit the callback and keep existing
 native text behavior. Decoder failures abort external SELECT, never drop rows.
 Proof: real Driver Manager exact >10dp double and JOIN; three harness gaps
 closed and promoted to regression guards; SQLSEL 18 and full CTest retained.
+
+## ODBC-017 D7 text memo preflight
+
+The SQL session resolves native x64 M(8) object IDs and M(16) reference tokens
+through MemoStore::open_read_only. Sidecars must resolve inside the configured
+root. Empty references produce empty text; stored NULL remains SQL_NULL_DATA.
+Missing, corrupt or invalid selected references fail without creating or
+repairing a sidecar. The SQL table-open gate no longer rejects a table merely
+for containing a memo; field decoding happens when execution consumes it.
+An unselected memo is not decoded by a direct single-table projection.
+
+Text memo metadata is SQL_LONGVARCHAR. SQL_C_CHAR returns the UTF-8 payload;
+SQL_C_WCHAR converts it strictly to UTF-16. Chunk indicators count remaining
+bytes in the requested encoding, partial chunks return 01004, the last returns
+SUCCESS and exhaustion returns NO_DATA. SQLSEL ORDER BY uses decoded values.
+The connection owns sidecar handles; they are released after each statement.
+
+This slice is text-only: binary-flagged M and General remain unsupported, and
+D7's SQL_LONGVARBINARY / SQL_C_BINARY branch remains work to do. JOIN and
+expression source materialization may consume fields beyond the final select
+list; skipping invalid/unimplemented fields there requires dependency pruning.
+These limits are not represented by the two original text-memo gap probes.
