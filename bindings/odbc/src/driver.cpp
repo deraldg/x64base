@@ -479,7 +479,7 @@ namespace {
 SQLSMALLINT sql_type(const dottalk::TupleColumn& c) {
     switch(c.ftype) {
     case 'N': return !c.fdec && c.flen<=18 ? SQL_BIGINT : SQL_DECIMAL;
-    case 'F': return SQL_DOUBLE;
+    case 'F': case 'B': return SQL_DOUBLE;
     case 'I': return SQL_INTEGER;
     case 'Y': return SQL_DECIMAL;
     case 'D': return SQL_TYPE_DATE;
@@ -500,7 +500,7 @@ SQLRETURN copy_cell(Handle& h, SQLUSMALLINT column, SQLSMALLINT type,
         if (!indicator) return fail(&h,"22002",L"NULL requires an indicator");
         *indicator=SQL_NULL_DATA; if(chunks) offset=size_t(-1); return SQL_SUCCESS;
     }
-    const auto& value=row.values[column-1];
+    auto value=row.values[column-1];
     const auto source=h.result.columns[column-1].ftype;
     if (type==SQL_C_DEFAULT) {
         const auto st=sql_type(h.result.columns[column-1]);
@@ -527,6 +527,15 @@ SQLRETURN copy_cell(Handle& h, SQLUSMALLINT column, SQLSMALLINT type,
         if(chunks) offset=size_t(-1); return SQL_SUCCESS;
     }
     if (type==SQL_C_CHAR || type==SQL_C_WCHAR) {
+        if(source=='D') {
+            if(value.size()!=8 || value.find_first_not_of("0123456789")!=std::string::npos)
+                return fail(&h,"22007",L"Invalid date value");
+            value.insert(6,"-"); value.insert(4,"-");
+        } else if(source=='L') {
+            if(value=="T" || value==".T." || value=="1") value="1";
+            else if(value=="F" || value==".F." || value=="0") value="0";
+            else return fail(&h,"22018",L"Invalid logical value");
+        }
         if(type==SQL_C_WCHAR && std::any_of(value.begin(),value.end(),[](unsigned char c){return c>127;}))
             return fail(&h,"22018",L"Non-ASCII text encoding is not defined by this slice");
         const size_t unit=type==SQL_C_WCHAR ? sizeof(SQLWCHAR) : 1;
@@ -586,7 +595,7 @@ X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
             return fail(&h,h.diagnostics.front().first.c_str(),h.diagnostics.front().second.c_str());
         }
         for(const auto& c:result.rows.columns)
-            if(std::string("CNFDLIY").find(c.ftype)==std::string::npos) return fail(&h,"0A000",L"Result type is unsupported by this read-only slice");
+            if(std::string("CNFDLIYB").find(c.ftype)==std::string::npos) return fail(&h,"0A000",L"Result type is unsupported by this read-only slice");
         h.result=std::move(result.rows); h.next_row=0; h.current_row=size_t(-1); h.offsets.clear();
         for(const auto& d:result.diagnostics) if(!d.is_error())
             h.diagnostics.push_back({d.sqlstate(),std::wstring(d.text.begin(),d.text.end())});
@@ -639,7 +648,7 @@ X64_ODBC_API SQLDescribeColW(SQLHSTMT id, SQLUSMALLINT column, SQLWCHAR* name, S
         const auto& c=h.result.columns[column-1];
         if(type) *type=sql_type(c);
         SQLULEN width=c.ftype=='Y' ? 19 : c.ftype=='D' ? 10 : c.ftype=='L' ? 1 :
-            c.ftype=='I' ? 10 : c.ftype=='F' ? 15 : std::max(1,c.flen);
+            c.ftype=='I' ? 10 : (c.ftype=='F' || c.ftype=='B') ? 15 : std::max(1,c.flen);
         if(c.ftype=='C' && !c.flen) for(const auto& row:h.result.rows) width=std::max(width,SQLULEN(row.values[column-1].size()));
         if(size) *size=width;
         if(scale) *scale=static_cast<SQLSMALLINT>(c.ftype=='Y' ? 4 : c.fdec);

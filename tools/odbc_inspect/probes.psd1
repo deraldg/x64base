@@ -98,7 +98,6 @@
     @{ Id='type.date-as-text'; Group='types'; Kind='exec'; Tables='t_date'
        Sql='SELECT DAY FROM t_date'
        Want=@{ Rc='OK'; First=@('2024-02-29') }
-       Known='gap'; GapNote='Date to character conversion returns 20240229; ODBC specifies yyyy-mm-dd.'
        Why='D read as text follows the ODBC date literal form.' }
     @{ Id='type.date-blank-default'; Group='types'; Kind='exec'; Tables='t_date_blank'
        Sql='SELECT DAY FROM t_date_blank'
@@ -111,7 +110,6 @@
     @{ Id='type.logical-as-text'; Group='types'; Kind='exec'; Tables='t_logical'
        Sql='SELECT FLAG FROM t_logical ORDER BY ID'
        Want=@{ Rc='OK'; First=@('1') }
-       Known='gap'; GapNote='Bit to character conversion returns T/F; ODBC specifies 1/0.'
        Why='L read as text follows the ODBC bit form.' }
     @{ Id='type.integer'; Group='types'; Kind='exec'; Tables='t_integer'
        Sql='SELECT QTY FROM t_integer'
@@ -128,7 +126,6 @@
     @{ Id='type.double'; Group='types'; Kind='exec'; Tables='t_double'; GetAs='double'
        Sql='SELECT VALUE FROM t_double'
        Want=@{ Rc='OK'; First=@('3.1416') }
-       Known='gap'; GapNote='B (binary double) has no decoder yet; the table is refused with 0A000.'
        Why='B (binary double).' }
     @{ Id='type.memo'; Group='types'; Kind='exec'; Tables='t_memo'
        Sql='SELECT ID, NOTES FROM t_memo'

@@ -249,6 +249,17 @@ int wmain(int argc, wchar_t** argv) {
         }
         require(SQLPrepareW(stmt,const_cast<SQLWCHAR*>(L"DELETE FROM rows WHERE ID=100"),SQL_NTS)==SQL_ERROR,"Prepared DML accepted");
         require(SQLPrepareW(stmt,const_cast<SQLWCHAR*>(L"SELECT ID FROM rows WHERE ID=?"),SQL_NTS)==SQL_ERROR,"Parameter marker accepted");
+        execute(stmt,L"SELECT VALUE FROM precise");
+        ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Precise B fetch");
+        double precise{};
+        ok(SQLGetData(stmt,1,SQL_C_DOUBLE,&precise,sizeof(precise),nullptr),SQL_HANDLE_STMT,stmt,"Precise B conversion");
+        require(precise==0.12345678901234566,"B lost bits through native 10dp text");
+        ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close precise B");
+        execute(stmt,L"SELECT a.VALUE FROM precise a JOIN precise b ON a.VALUE=b.VALUE");
+        ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Precise B JOIN fetch");
+        ok(SQLGetData(stmt,1,SQL_C_DOUBLE,&precise,sizeof(precise),nullptr),SQL_HANDLE_STMT,stmt,"Precise B JOIN conversion");
+        require(precise==0.12345678901234566,"B JOIN lost bits");
+        ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close precise B JOIN");
         ok(SQLDisconnect(a), SQL_HANDLE_DBC,a,"Disconnect A failed");
         stmt = nullptr; // SQLDisconnect automatically drops its statements.
         ok(SQLGetConnectAttrW(b,SQL_ATTR_ACCESS_MODE,&access,sizeof(access),nullptr),SQL_HANDLE_DBC,b,"A disconnect damaged B");

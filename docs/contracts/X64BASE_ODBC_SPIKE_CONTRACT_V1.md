@@ -234,3 +234,14 @@ N maps to DECIMAL except integral widths <=18 map to BIGINT; F maps to DOUBLE,
 I to INTEGER, Y to DECIMAL(19,4), D to DATE, L to BIT, C remains CHAR.
 SQLPrepare stores SELECT text; SQLExecute reparses through the shared executor.
 Parameter markers remain refused and are not assigned to this step.
+
+## ODBC-010 conversion preflight
+
+Owner assigns date/logical character spelling and B double conversion after
+ODBC-009. Driver character conversion uses yyyy-mm-dd and 1/0. Standalone B
+reads exact little-endian bytes from the connection's table, serializes with
+max_digits10, and passes through a caller-owned SQLsel decode callback on both
+single-source and JOIN paths. CLI contexts omit the callback and keep existing
+native text behavior. Decoder failures abort external SELECT, never drop rows.
+Proof: real Driver Manager exact >10dp double and JOIN; three harness gaps
+closed and promoted to regression guards; SQLSEL 18 and full CTest retained.

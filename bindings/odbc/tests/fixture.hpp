@@ -30,4 +30,7 @@ inline void typed_fixture(const std::filesystem::path& root) {
  xbase::DbArea a;a.open((root/"typed.dbf").string());
  if(!a.appendBlank() || !a.set(1,"12345678901234.5678") || !a.set(2,"20240229") || !a.set(3,"T") || !a.writeCurrent()) throw std::runtime_error("typed fixture write");
  if(!a.appendBlank() || !a.writeCurrent()) throw std::runtime_error("blank typed fixture");
+ if(!xbase::dbf_create::create_dbf((root/"precise.dbf").string(),{{"VALUE",'B',8,0}},xbase::dbf_create::Flavor::X64,error)) throw std::runtime_error(error);
+ xbase::DbArea b;b.open((root/"precise.dbf").string());
+ if(!b.appendBlank() || !b.set(1,"0.12345678901234566") || !b.writeCurrent()) throw std::runtime_error("precise double fixture");
 }

@@ -113,11 +113,19 @@ QueryExecution cli_execution() {
 }
 #endif
 
+void execution_decode(QueryExecution& execution, const dottalk::TupleBuildPlan& plan,
+                      xbase::DbArea& area, dottalk::TupleRow& row) {
+    if(execution.cli || !execution.context.decode_field) return;
+    for(size_t i=0;i<plan.items.size();++i) if(plan.items[i].field1>0 && !dottalk::is_null_cell(row.cell_kind(i)))
+        row.values[i]=execution.context.decode_field(area,plan.items[i].field1,row.values[i]);
+}
 dottalk::TupleBuildResult execution_build(QueryExecution& execution, const dottalk::TupleBuildPlan& plan, xbase::DbArea& area) {
 #ifndef SQLSEL_CORE_ONLY
     if (execution.cli) return dottalk::build_tuple_from_plan(plan);
 #endif
-    return dottalk::build_tuple_for_area(plan, area);
+    auto result=dottalk::build_tuple_for_area(plan, area);
+    if(result.ok) execution_decode(execution,plan,area,result.row);
+    return result;
 }
 class DiagnosticBuilder {
     QueryExecution& execution_;
@@ -505,7 +513,7 @@ private:
 // AIF-169 P3a: `nulls`, when given, receives each field's STORED null bit (VFP
 // `_NullFlags` or x64 trailing bitmap), parallel to `values`. A null field's
 // value is returned empty; the caller turns the bit into TupleCellKind::Null.
-bool read_area_row(xbase::DbArea& area, std::vector<std::string>& values,
+bool read_area_row(QueryExecution& execution, xbase::DbArea& area, std::vector<std::string>& values,
                    std::vector<bool>* nulls = nullptr) {
     try {
         if (!area.readCurrent()) return false;
@@ -518,9 +526,12 @@ bool read_area_row(xbase::DbArea& area, std::vector<std::string>& values,
             const bool is_null = area.fieldIsNullable(field1) && area.fieldIsNullFromBuffer(field1);
             if (nulls) (*nulls)[static_cast<std::size_t>(field1 - 1)] = is_null;
             values.push_back(is_null ? std::string() : xfg::getFieldAsString(area, fd.name));
+            if(!is_null && !execution.cli && execution.context.decode_field)
+                values.back()=execution.context.decode_field(area,field1,values.back());
         }
         return true;
     } catch (...) {
+        if(!execution.cli) throw;
         return false;
     }
 }
@@ -846,7 +857,7 @@ std::optional<cli::ScopedAreaSelect> focus;
         if (execution.cli) focus.emplace(table.area);
 #endif
         try { table.area->gotoRec64(recno); } catch (...) { continue; }
-        if (!read_area_row(*table.area, values, &nulls) || table.area->isDeleted()) continue;
+        if (!read_area_row(execution, *table.area, values, &nulls) || table.area->isDeleted()) continue;
         dottalk::TupleRow row;
         row.columns = columns;
         row.values = std::move(values);
@@ -1415,7 +1426,7 @@ std::optional<cli::ScopedAreaSelect> focus;
         if (execution.cli) focus.emplace(left.area);
 #endif
             left.area->gotoRec64(li);
-            if (!read_area_row(*left.area, lv, &lnull) || left.area->isDeleted()) continue;
+            if (!read_area_row(execution, *left.area, lv, &lnull) || left.area->isDeleted()) continue;
         }
 
         bool matched_outer = false;
@@ -1491,7 +1502,7 @@ std::optional<cli::ScopedAreaSelect> focus;
         if (execution.cli) focus.emplace(right.area);
 #endif
                                 if (!right.area->gotoRec64(ri) ||
-                                    !read_area_row(*right.area, rv, &rnull)) {
+                                    !read_area_row(execution, *right.area, rv, &rnull)) {
                                     probe_usable = false;
                                 } else if (!right.area->isDeleted()) {
                                     const std::size_t rows_before_candidate = rows.size();
@@ -1543,7 +1554,7 @@ std::optional<cli::ScopedAreaSelect> focus;
         if (execution.cli) focus.emplace(right.area);
 #endif
                 right.area->gotoRec64(ri);
-                if (!read_area_row(*right.area, rv, &rnull) || right.area->isDeleted()) continue;
+                if (!read_area_row(execution, *right.area, rv, &rnull) || right.area->isDeleted()) continue;
             }
             append_match(std::move(rv), std::move(rnull), ri, true);
             if (!join_evaluation_error.empty()) break;
@@ -1568,7 +1579,7 @@ std::optional<cli::ScopedAreaSelect> focus;
         if (execution.cli) focus.emplace(right.area);
 #endif
                 right.area->gotoRec64(ri);
-                if (!read_area_row(*right.area, rv, &rnull) || right.area->isDeleted()) continue;
+                if (!read_area_row(execution, *right.area, rv, &rnull) || right.area->isDeleted()) continue;
             }
             rows.push_back(make_joined_row({}, rv, 0, ri,
                                            dottalk::TupleCellKind::ProducedAbsent,
@@ -3887,6 +3898,7 @@ std::optional<cli::ScopedAreaSelect> focus;
                         else
 #endif
                         dottalk::refill_tuple_for_area(predicate_plan, *area, serial_row_holder.row);
+                        execution_decode(execution,predicate_plan,*area,serial_row_holder.row);
                     }
                     const dottalk::TupleRow& predicate_row = serial_row_holder.row;
                     if (subquery_where) {

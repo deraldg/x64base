@@ -48,6 +48,10 @@ struct SelectContext {
     // lifetime and serializes access. Null means unknown table. Exceptions are
     // converted to Internal diagnostics. No shell engine fallback exists.
     std::function<xbase::DbArea*(const std::string&)> resolve_table;
+    // Optional caller-owned field decoder for non-NULL source cells. The
+    // default is the native text codec. Exceptions abort the query; never
+    // render them or substitute empty data. Used by standalone ODBC for B.
+    std::function<std::string(xbase::DbArea&, int, const std::string&)> decode_field;
 };
 struct SelectResult {
     QueryResult rows;

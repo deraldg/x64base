@@ -11,6 +11,9 @@
 #include "xbase.hpp"
 #include <atomic>
 #include <charconv>
+#include <bit>
+#include <cmath>
+#include <fstream>
 #include <limits>
 #include <unordered_map>
 
@@ -69,7 +72,7 @@ Cursor Session::open_table_impl(const std::string& name, bool sql_types) {
     // This spike intentionally rejects types whose binding contract is not yet
     // implemented. In particular, no memo sidecar resolution is exercised.
     for (const auto& f : scan->area.fields()) {
-        if (sql_types ? std::string("CNFDLIY").find(f.type)==std::string::npos :
+        if (sql_types ? std::string("CNFDLIYB").find(f.type)==std::string::npos :
             f.type!='C' && !(f.type=='N' && f.decimals==0))
             throw Error(Code::unsupported, "Field needs a lossless session-owned ODBC decoder");
     }
@@ -79,6 +82,25 @@ Cursor Session::open_table_impl(const std::string& name, bool sql_types) {
 }
 sqlsel::SelectResult Session::execute_select(const std::string& sql) {
     impl_->require_connected();
+    impl_->query_context.decode_field=[](xbase::DbArea& area,int field,const std::string& native) {
+        if(area.fields().at(field-1).type!='B') return native;
+        if(native.empty()) return native;
+        std::uint64_t offset=1;
+        for(int i=1;i<field;++i) offset+=area.fields()[i-1].length;
+        const auto rec=area.recno64(), width=area.recLength64(), start=area.dataStart64();
+        if(!rec || offset>width || width-offset<8 || rec-1>(UINT64_MAX-start-offset)/width)
+            throw Error(Code::conversion,"Invalid double record geometry");
+        std::ifstream in(area.filename(),std::ios::binary);
+        in.seekg(static_cast<std::streamoff>(start+(rec-1)*width+offset));
+        unsigned char bytes[8]{};
+        if(!in.read(reinterpret_cast<char*>(bytes),8)) throw Error(Code::io,"Double field read failed");
+        std::uint64_t bits=0; for(int i=0;i<8;++i) bits|=std::uint64_t(bytes[i])<<(8*i);
+        const double number=std::bit_cast<double>(bits);
+        if(!std::isfinite(number)) throw Error(Code::conversion,"Non-finite double field");
+        char text[64]; const auto converted=std::to_chars(text,text+sizeof(text),number,std::chars_format::general,std::numeric_limits<double>::max_digits10);
+        if(converted.ec!=std::errc{}) throw Error(Code::conversion,"Double conversion failed");
+        return std::string(text,converted.ptr);
+    };
     Code resolution_error=Code::closed;
     impl_->query_context.resolve_table = [this,&resolution_error](const std::string& name)->xbase::DbArea* {
         std::string key = name;
