@@ -53,6 +53,9 @@ int main(){
    patch_byte(root/"a/general.dbf",descriptor_offset(root/"a/general.dbf","PIC")+11,'G');
   }
   const auto blobDb=sql_bytes(root/"a/blobs.dbf"),blobDtx=sql_bytes(root/"a/blobs.dtx");
+  std::string ole("\x15\x1c",2); ole+=std::string("PBrush\0\0BM",10); ole.push_back('\xff');
+  vfp_fpt_fixture(root/"a",std::string("caf\xe9 \x80",6),ole);
+  const auto vfpDb=sql_bytes(root/"a/vfpmemo.dbf"),vfpFpt=sql_bytes(root/"a/vfpmemo.fpt");
   {
    x64odbc::Session a(root/"a"),b(root/"b");
    auto ma=a.execute_select("SELECT NOTES FROM notes WHERE ID=1"),mb=b.execute_select("SELECT NOTES FROM notes WHERE ID=1");
@@ -98,6 +101,17 @@ int main(){
     require(!gpic.rows.ok && gpic.diagnostics.back().code==sqlsel::DiagnosticCode::Unsupported,"General read without a decoder");
     require(a.execute_select("SELECT a.ID FROM general a JOIN general b ON a.ID=b.ID").rows.ok,"unselected General blocked JOIN");
    }
+   { // FoxPro/VFP .fpt: M as UTF-8 text by language driver, G as raw bytes.
+    auto vm=a.execute_select("SELECT NOTES FROM vfpmemo WHERE ID=1");
+    require(vm.rows.ok && vm.rows.columns[0].ftype=='M' && vm.rows.rows[0].values[0]=="caf\xc3\xa9 \xe2\x82\xac","VFP text memo");
+    auto vg=a.execute_select("SELECT PIC FROM vfpmemo WHERE ID=1");
+    require(vg.rows.ok && vg.rows.columns[0].ftype=='G' && vg.rows.rows[0].values[0]==ole,"VFP General raw bytes");
+    auto vn=a.execute_select("SELECT NOTES, PIC FROM vfpmemo WHERE ID=2");
+    require(vn.rows.ok && vn.rows.rows[0].values[0].empty() && vn.rows.rows[0].values[1].empty(),"VFP null memo");
+    auto vbad=a.execute_select("SELECT NOTES FROM vfpmemo WHERE ID=3");
+    require(!vbad.rows.ok,"VFP memo past EOF was read");
+    require(a.execute_select("SELECT ID FROM vfpmemo WHERE ID=3").rows.ok,"unselected bad VFP memo blocked its table");
+   }
    // D7 pruning (ODBC-018): an unused field a JOIN source cannot decode does not fail it.
    for(const char* q:{"SELECT a.ID FROM stamped a JOIN stamped b ON a.ID=b.ID",
                       "SELECT a.ID, b.ID FROM stamped a LEFT JOIN rows b ON a.ID=b.ID ORDER BY a.ID",
@@ -139,6 +153,7 @@ int main(){
   require(beforeA==sql_bytes(root/"a/rows.dbf") && beforeB==sql_bytes(root/"b/rows.dbf"),"table bytes changed");
   require(memoDb==sql_bytes(root/"a/notes.dbf") && memoDtx==sql_bytes(root/"a/notes.dtx"),"memo bytes changed");
   require(blobDb==sql_bytes(root/"a/blobs.dbf") && blobDtx==sql_bytes(root/"a/blobs.dtx"),"binary memo bytes changed");
+  require(vfpDb==sql_bytes(root/"a/vfpmemo.dbf") && vfpFpt==sql_bytes(root/"a/vfpmemo.fpt"),"VFP table or .fpt bytes changed");
   fs::remove_all(root);std::cout<<"standalone SQLsel roots, NULLs, JOIN, aggregate, errors and immutable files: PASS\n";return 0;
  }catch(const std::exception& e){std::cerr<<e.what()<<"; fixture retained: "<<root<<"\n";return 1;}
 }

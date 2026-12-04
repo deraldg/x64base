@@ -708,8 +708,8 @@ SQLSMALLINT sql_type(const dottalk::TupleColumn& c) {
     switch(c.ftype) {
     case CATALOG_SMALLINT: return SQL_SMALLINT;
     case 'M': return SQL_LONGVARCHAR; // D7: UTF-8 text, with SQL_C_WCHAR conversion on retrieval
-    // D7 (ODBC-018): the session reports a binary-flagged memo as 'W'. G is
-    // described the same way but has no x64 storage decoder, so SELECT refuses it.
+    // D7 (ODBC-018): the session reports a binary-flagged memo as 'W'. G reads
+    // as raw bytes from a FoxPro/VFP .fpt; x64 has no G storage and refuses it.
     case 'W': case 'G': return SQL_LONGVARBINARY;
     case 'N': return !c.fdec && c.flen<=18 ? SQL_BIGINT : SQL_DECIMAL;
     case 'F': case 'B': return SQL_DOUBLE;

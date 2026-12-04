@@ -78,6 +78,39 @@ inline void binary_memo_fixture(const std::filesystem::path& root, const std::st
  const auto st=store.stat(store.ref_from_object_id(1));
  if(!st.exists || (st.kind==dottalk::memo::MemoPayloadKind::Binary)!=binary_kind) throw std::runtime_error("fixture payload kind");
 }
+// A VFP table with a real .fpt: ID N(4), NOTES M(4) text in cp1252, PIC G(4)
+// (VFP creates M; G is retyped from C(4), since no flavour creates G), plus a
+// row whose NOTES pointer is past EOF. Blocks are laid down by hand so the
+// expected bytes are known without VFP. Payload of block type 2 = `general`.
+inline void vfp_fpt_fixture(const std::filesystem::path& root, const std::string& text_cp1252,
+                            const std::string& general) {
+ std::string error;
+ const auto dbf=root/"vfpmemo.dbf";
+ if(!xbase::dbf_create::create_dbf(dbf.string(),{{"ID",'N',4,0},{"NOTES",'M',4,0},{"PIC",'C',4,0}},
+    xbase::dbf_create::Flavor::VFP,error)) throw std::runtime_error(error);
+ { xbase::DbArea area; area.open(dbf.string());
+   for(const char* id:{"1","2","3"}) if(!(area.appendBlank() && area.set(1,id) && area.writeCurrent()))
+     throw std::runtime_error("fixture vfp rows"); }
+ patch_byte(dbf,descriptor_offset(dbf,"PIC")+11,'G');
+ const auto bytes=sql_bytes(dbf);
+ const std::size_t data=static_cast<unsigned char>(bytes[8])|(static_cast<unsigned char>(bytes[9])<<8);
+ const std::size_t rec=static_cast<unsigned char>(bytes[10])|(static_cast<unsigned char>(bytes[11])<<8);
+ auto ptr=[&](std::size_t row,std::size_t field_offset,std::uint32_t block){
+  for(int i=0;i<4;++i) patch_byte(dbf,data+row*rec+field_offset+i,static_cast<unsigned char>(block>>(8*i)));
+ };
+ ptr(0,5,8); ptr(0,9,10);        // row 1: NOTES -> block 8, PIC -> block 10
+ ptr(2,5,4096);                   // row 3: NOTES past EOF; row 2 stays NULL
+ std::string fpt(512,'\0'); fpt[7]=64;
+ auto block=[&](std::uint32_t n,std::uint32_t type,const std::string& payload){
+  const std::size_t at=std::size_t(n)*64;
+  if(fpt.size()<at+8+payload.size()) fpt.resize(at+8+payload.size(),'\0');
+  const std::uint32_t len=static_cast<std::uint32_t>(payload.size());
+  for(int i=0;i<4;++i){ fpt[at+i]=char(type>>(24-8*i)); fpt[at+4+i]=char(len>>(24-8*i)); }
+  fpt.replace(at+8,payload.size(),payload);
+ };
+ block(8,1,text_cp1252); block(10,2,general);
+ std::ofstream(root/"vfpmemo.fpt",std::ios::binary|std::ios::trunc) << fpt;
+}
 // A table whose STAMP column (T) SELECT cannot decode over ODBC yet.
 inline void stamp_fixture(const std::filesystem::path& root) {
  std::string error;

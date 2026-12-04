@@ -51,4 +51,13 @@ MemoRead read_memo(const std::string& memo_path,
                    std::uint32_t field_width,
                    const std::string& raw_field);
 
+// The table's language-driver byte (DBF header offset 29). 0 when unreadable.
+std::uint8_t table_language_driver(const std::string& dbf_path);
+
+// Stored memo text -> UTF-8, by language driver (AIF-120 R33). Implemented:
+// 0x03 (Windows ANSI, cp1252). Any other driver passes pure ASCII and REFUSES
+// non-ASCII bytes rather than guess; so does an undefined cp1252 byte.
+bool text_to_utf8(const std::string& bytes, std::uint8_t language_driver,
+                  std::string& out, std::string& err);
+
 } // namespace xbase::fpt

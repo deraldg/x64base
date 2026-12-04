@@ -10,6 +10,8 @@
 #include "session.hpp"
 #include "xbase.hpp"
 #include "xbase/x64_memo_slot.hpp"
+#include "xbase/fpt_reader.hpp"
+#include "xbase_64.hpp"
 #include "memo/memostore.hpp"
 #include <algorithm>
 #include <atomic>
@@ -100,6 +102,28 @@ struct Session::Impl {
         if(!value.ok) throw Error(Code::io,"Memo reference is missing, invalid or not text");
         return value.text;
     }
+    // FoxPro/VFP .fpt memo (2026-12-04, GENERAL_FIELD_FPT_READS_SCOPING_V1).
+    // Read-only. M -> UTF-8 text by the table's language driver, or bytes when
+    // binary-flagged (reported 'W'); G -> the FPT block payload byte-exact (the
+    // OLE container, as the classic drivers returned it). P and .dbt refuse.
+    std::string fpt_payload(xbase::DbArea& area, int field, const std::string& native, char type) {
+        if(type=='P') throw Error(Code::unsupported,"Picture fields are not read over ODBC");
+        if(area.memoKind()!=xbase::DbArea::MemoKind::FPT)
+            throw Error(Code::unsupported,"Only FoxPro/VFP .fpt memo files are read");
+        std::error_code ec;
+        const auto sidecar=fs::canonical(fs::path(area.memoPath()),ec);
+        if(ec || sidecar.parent_path()!=root || !fs::is_regular_file(sidecar,ec))
+            throw Error(Code::io,"Memo sidecar must exist inside the data root");
+        const auto& f=area.fields().at(field-1);
+        const auto r=xbase::fpt::read_memo(sidecar.string(),type,f.length,native);
+        if(r.status==xbase::fpt::ReadStatus::Null) return {};
+        if(r.status==xbase::fpt::ReadStatus::Error) throw Error(Code::io,"FPT memo: "+r.error);
+        if(type=='G' || binary_field(area,field)) return r.bytes;
+        std::string text, err;
+        if(!xbase::fpt::text_to_utf8(r.bytes,xbase::fpt::table_language_driver(area.filename()),text,err))
+            throw Error(Code::conversion,"FPT memo: "+err);
+        return text;
+    }
     void require_connected() const {
         if (!connected) throw Error(Code::closed, "Session is disconnected");
     }
@@ -180,6 +204,8 @@ sqlsel::SelectResult Session::execute_select(const std::string& sql) {
     impl_->query_context.decode_field=[this,&resolution_error](xbase::DbArea& area,int field,const std::string& native) {
         try {
         const auto type=area.fields().at(field-1).type;
+        if(area.versionByte()!=xbase::DBF_VERSION_64 && (type=='M' || type=='G' || type=='P'))
+            return impl_->fpt_payload(area,field,native,type);
         if(type=='M') return impl_->memo_payload(area,field,native);
         if(type=='G') throw Error(Code::unsupported,"General field storage has no x64 decoder");
         if(std::string("CNFDLIYB").find(type)==std::string::npos)

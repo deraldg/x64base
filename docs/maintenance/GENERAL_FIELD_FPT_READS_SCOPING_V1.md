@@ -302,10 +302,18 @@ to reversal: G-a no x64 G; G-f REFUSE on block-type mismatch; G-c `.dbt` LATER.
   `? LEN(DESCRIPTIO)` = 43; `? PICTURE` = `<General 10746 bytes>`; employee
   NOTES reads in full, PHOTO = `<General 21662 bytes>`. Scratch copies only.
 
-**Not done, on purpose:** ODBC still refuses G with `0A000` and does not read
-VFP M -- `bindings/odbc/src/session.cpp` belongs to the D7 thread; wiring it
-to `xbase::fpt::read_memo` is a small follow-up after D7 commits. No codepage
-translation of VFP text (R33 language-driver byte); text is the stored bytes.
+**ODBC, added the same day after ODBC-018 (fd6187f9e) freed the files; owner
+"do it".** `bindings/odbc/src/session.cpp` `fpt_payload`: for a non-x64 table
+with an `.fpt` inside the data root, M -> UTF-8 text by the table's language
+driver (header byte 29; 0x03 cp1252 decoded, any other driver passes ASCII and
+refuses non-ASCII), or bytes when binary-flagged (reported `W`); G -> the FPT
+block payload byte-exact as `SQL_LONGVARBINARY` (G-b, raw OLE container); P and
+`.dbt` refuse `unsupported`. x64 G still refuses. Proof: `odbc_sqlsel_test`
+VFP fixture with a hand-built `.fpt` (cp1252 text incl. 0x80 -> U+20AC, General
+bytes with NULs, NULL pointers, past-EOF refusal, unselected bad memo does not
+block its table, `.dbf`/`.fpt` bytes unchanged). Windows host, MSVC Release:
+ODBC harness `ODBC-FPT` gate PASS 93/0 FAIL, bindings ctest 3/3, main CTest
+46/46, curated suite 39/39. The CLI still prints stored bytes untranslated.
 No unwrap command (C), no x64 conversion (D), no writes (E).
 
 ## 9. What this does not claim
