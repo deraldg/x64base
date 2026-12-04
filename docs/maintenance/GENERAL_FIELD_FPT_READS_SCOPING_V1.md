@@ -375,11 +375,162 @@ Runtime-proven, Windows host, MSVC Release:
   VFP was given (47 B and 70 B).
 - Curated suite 39/39, main CTest 46/46.
 
+## 8c. FPT writes -- scoping, design only, NOT BUILT (owner "yes", 2026-12-04)
+
+Lane AIF-070. Asked for: REPLACE/APPEND into M, creating VFP tables with memo
+fields, block allocation and reuse, PACK, locking, the journal and AIF-178
+durable sync, plus P fields, VFP binary M, and code pages beyond cp1252.
+Everything below was measured on scratch copies (Windows host, MSVC Release
+`dottalkpp`, VFP 9), never on the corpus or the data root.
+
+### 8c.1 What DotTalk++ does today -- three defects, one of them corrupting
+
+Measured with `./datarun.ps1` on scratch copies:
+
+| Step | Result | Class |
+|---|---|---|
+| `REPLACE DESCRIPTIO WITH "hello..."` on VFPX `categories` (M, width 4) | the first four bytes of the TEXT are written into the binary pointer slot (`hell`); the value then reads `<memo refused: block 1819043176 past end>` | **silent corruption** |
+| `CREATE VFP vnew (id I, notes M)` | `notes` is created **M width 10**, not 4; the `.fpt` seed has next-free **1** and the block size at bytes **4-5** instead of 6-7, so the reader sees block size 0 | wrong format |
+| ...then `REPLACE notes WITH "new memo"` | the text is stored inline in the 10-byte slot | wrong format |
+| VFP 9 `USE vnew` | error 1748, "This file is incompatible with the current version" | VFP refuses our file |
+| `COPY TO xvfp AS VFP` from an x64 memo table | the x64 object id (`1`) is copied verbatim into an M(10) slot; no memo text is carried; same bad seed | data loss |
+| `PACK` / `ZAP` on a memo table | refuse ("legacy memo block remapping missing" / "memo block handling not implemented") | honest refusal |
+
+Code behind it: non-x64 M values go through the ordinary field writer, so
+REPLACE treats the pointer slot as text (`cmd_replace.cpp` converts memo text
+only for x64, via `memo_field_store::build_x64_memo_stored_value`).
+`build_field_specs` in `include/xbase/rewrite_specs.hpp` gives every non-x64
+memo width 10. `create_fpt_seed` in `src/xbase/dbf_create.cpp` writes the
+block size immediately after the next-free word.
+
+Nothing reads the `.fpt` back during a write, so none of these is visible until
+a later read. The REPLACE row is the one to stop first (ruling W-c).
+
+### 8c.2 What VFP 9 does -- measured
+
+`CREATE TABLE m1 FREE (id I, notes M, bin M NOCPTRANS)`, then a REPLACE per
+step, a copy of the `.dbf`/`.fpt` after each (script:
+`tools/vfp/measure_fpt_writes.prg`):
+
+| Step | Pointer | Header next-free | `.fpt` size |
+|---|---|---|---|
+| fresh table | -- | **8** (512 / 64), block size 64 at bytes 6-7, bytes 4-5 zero | 512 |
+| notes = 10 x "a" | block 8 | 9 | 576 |
+| notes = 10 x "b" (same size) | block 8, **rewritten in place** | 9 | 576 |
+| notes = 50 x "c" (still fits 64 - 8) | block 8, in place | 9 | 576 |
+| notes = 200 x "d" (needs 4 blocks) | **block 9, appended**; block 8 abandoned | 13 | 832 |
+| notes = 5 x "e" (shrinks) | block 9, in place | 13 | 832 |
+| bin = 00 01 C8 "x" | block 13, block type **1** | 14 | 896 |
+| notes = "" | pointer **0**; block 9 abandoned | 14 | 896 |
+| `PACK` (one row deleted) | memo **compacted too**: bin moves to block 8 | 9 | 576 |
+| `PACK MEMO` | no change | 9 | 576 |
+
+So VFP's rule is simple and has no free list: **rewrite in place when the new
+value fits the blocks the old one occupies, otherwise append at next-free and
+abandon the old run; an empty value stores pointer 0; the file is padded to a
+whole block; PACK rewrites the memo file compactly.** Wasted blocks are
+reclaimed only by PACK or PACK MEMO.
+
+Also measured:
+- `NOCPTRANS` sets field flag **0x04** and changes nothing in the `.fpt`: the
+  block type is still 1. The binary M variant is a field flag, not a block
+  type, which is what the reader already assumes.
+- `CREATE TABLE p1 FREE (id I, pic P)` is accepted by VFP 9; the seed is
+  identical. P block type 0 is from the format, not from a VFP-written P value.
+- `CPCURRENT()` is 1252 here and every new table carried language driver 0x03.
+
+### 8c.3 Design
+
+A new `xbase::fpt` writer beside the reader, one function at the centre:
+
+`WriteResult write_memo(memo_path, field_type, field_width, old_raw, bytes)`
+returns the new pointer slot (4-byte little-endian, or 10-digit ASCII for
+width 10) and never touches the `.dbf`. The caller writes the slot.
+
+1. **Allocation = VFP's rule** (ruling W-a). Read the old block's length; if
+   `8 + new length` fits `ceil((8 + old length) / bs) * bs`, rewrite in place;
+   otherwise write at next-free, pad to a block, advance next-free. Empty value
+   -> slot 0 (width 4) or blanks (width 10). No free list: a free list VFP
+   does not know about would be overwritten the first time VFP appends.
+2. **Order is memo first, pointer second.** Write the block, update the header,
+   `durable_sync` the `.fpt` (the AIF-178 helper is per-path and already used
+   for the DTX in `cmd_commit.cpp`), then write and sync the `.dbf` slot. A
+   crash between the two leaves an orphan block -- the same outcome as VFP's
+   abandoned blocks, and PACK reclaims it -- never a pointer to nothing.
+3. **Locking.** The next-free word is shared state. Take the table's
+   `xbase::locks` FLOCK for the allocate-write-advance section, and the record
+   RLOCK as today for the slot. This serialises DotTalk++ processes only (see
+   non-claims: live VFP does not see our `.lock` sidecars).
+4. **Text encoding** (ruling W-g). M without flag 0x04: UTF-8 in, transcoded to
+   the table's language driver; a character the code page cannot hold
+   **refuses** the write, never stores `?`. M with flag 0x04 (`NOCPTRANS`):
+   bytes as given.
+5. **Callers.** REPLACE, APPEND FROM / INSERT, and `COPY TO ... AS VFP` from an
+   x64 memo table (reads each x64 memo object, writes it through the writer).
+   G and P stay **refused** for writes (rulings G-a / W-f).
+6. **Creation.** `create_fpt_seed`: next-free `512 / bs` (8), block size at
+   bytes 6-7. `build_field_specs`: memo width **4** for VFP targets, 10 only
+   for FOX26 / MSDOS. Proof: VFP 9 opens a DotTalk++-created table and reads
+   a DotTalk++-written memo, and the reverse.
+7. **PACK, ZAP, PACK MEMO.** PACK rewrites `.dbf` and `.fpt` together into a
+   new pair and swaps both, remapping pointers, as VFP does and as the x64
+   memo-aware PACK already does for the DTX. ZAP resets the `.fpt` to its
+   header. PACK MEMO compacts the `.fpt` alone.
+8. **Buffered tables and the journal** (ruling W-b). TBJ2 carries x64 memo
+   records through the memo store; nothing carries an FPT write. First cut:
+   **refuse BUFFER ON for a table with FPT memo fields**, with a message,
+   rather than journal half of a change. Journal support is a later step.
+
+### 8c.4 Code pages beyond cp1252
+
+Today the read path converts driver 0x03 only and refuses non-ASCII under any
+other driver. Proposed (ruling W-e): add the single-byte Windows and DOS code
+pages by their VFP language-driver bytes -- 0x01 (437), 0x02 (850), 0x03
+(1252), 0xC8 (1250), 0xC9 (1251), 0xCA (1254), 0xCB (1253), and the rest of the
+`CPZERO` table once each byte is checked against VFP's own list -- as generated
+256-entry tables, used both ways (read: to UTF-8; write: from UTF-8, refusing
+the unmappable). Double-byte pages (932, 936, 949, 950) keep refusing. None of
+these was measured: no corpus table carried another driver byte.
+
+### 8c.5 Rulings
+
+| Id | Question | Recommendation |
+|---|---|---|
+| W-a | Block reuse | **Match VFP**: in place when it fits, else append and abandon; PACK reclaims. A free list costs platinum and breaks the first time VFP appends. |
+| W-b | Buffered writes to FPT memos | **Refuse BUFFER ON** for those tables in the first cut; TBJ support later. |
+| W-c | The REPLACE corruption, now | **Refuse** writes to M/G/P on non-x64 tables at once, as a defect fix (small; no format work), until the writer lands. |
+| W-d | CREATE VFP and COPY TO AS VFP memos | **Fix to VFP's shape**: M width 4, seed next-free 8, block size at 6-7. Until the writer exists, COPY AS VFP refuses a source with memo values instead of dropping them. |
+| W-e | Code pages | Single-byte Windows + DOS now; double-byte refuses. |
+| W-f | G and P writes | Stay refused (G-a). Reading and COPY MEMO are unchanged. |
+| W-g | Text that the code page cannot hold | Refuse the write and name the character; never substitute. |
+
+### 8c.6 Size
+
+| Step | What | Estimate |
+|---|---|---|
+| W0 | W-c guard, plus the W-d seed and width fix and the COPY AS VFP refusal, with tests | half a day |
+| W1 | `fpt_writer` (allocation, header, padding, ordering, sync, FLOCK), unit tests in the style of `test_fpt_reader.cpp` | 2 days |
+| W2 | REPLACE, APPEND FROM / INSERT, COPY TO AS VFP through the writer; BUFFER refusal; VFP 9 round-trip proof both ways | 1.5 days |
+| W3 | PACK, ZAP, PACK MEMO for FPT tables | 1 day |
+| W4 | Single-byte code pages, read and write | 1 day |
+
+About six working days in all. W0 stands alone and is the one worth doing now.
+
+### 8c.7 Non-claims for this section
+
+- Concurrent writes with a **running VFP** on the same table are not claimed:
+  VFP locks with OS byte ranges, and DotTalk++ locks with `.lock` sidecars that
+  VFP cannot see. Concurrent DotTalk++ processes are covered by the FLOCK.
+- APPEND FROM and INSERT were not run against an FPT table; they are assumed to
+  share REPLACE's field-writer path and its defect. Check before W0 closes.
+- P values written by VFP were not measured, only P table creation.
+- `.dbt` (dBASE) writes are outside this section, as reads were (G-c).
+
 ## 9. What this does not claim
 
 - Classic-driver behaviour in section 2 is from knowledge, not measured.
-- Only five corpus G columns were measured, four PBrush and one MSGraph. No
-  `Package` object was seen; its unwrap is from the OLE1 format, untested.
+- Only five corpus G columns were measured, four PBrush and one MSGraph.
+  `Package` was measured later, on the VFP 9-written fixture (section 8b).
 - No `.dbt` was examined.
 
 ## Good Neighbor / ownership
