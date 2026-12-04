@@ -122,6 +122,7 @@
 #include "xbase/workspace_membership.hpp"   // IN FREE is workspace-scoped (AIF-121)
 #include "xbase_64.hpp"
 #include "xbase/area_kind_util.hpp"
+#include "xbase/ramfs.hpp"            // the USE existence guard must see RAM-disk tables
 #include "cli/command_output.hpp"
 #include "cli/table_state.hpp"   // crash recovery of the table-buffer .tbj journal
 #include "cli/order_state.hpp"
@@ -1042,10 +1043,23 @@ void cmd_USE(DbArea& current_area, std::istringstream& iss)
     // still resets first and destroys the area.  Closing that hole means
     // opening into a scratch DbArea and swapping on success, which is a
     // different change; this one removes the case a user reaches by typing.
+    //
+    // A RAM-DISK TABLE IS NOT ON THE OS FILESYSTEM.  Under a mounted ramfs root
+    // (DO mem) the DBF lives only in the in-process VFS, so std::filesystem
+    // reports it absent and this guard refused every reopen of a RAM table:
+    // MEMO_RAM_HELLO went UNMEASURED from 2026-08-29 until 2026-12-04.  The path
+    // is normalized exactly as DbArea::open does it, and a virtual path asks
+    // ramfs -- the same question DbArea::open asks one step later.
     {
         std::error_code ec_exist;
-        const bool present = fs::exists(dbf_path, ec_exist) && !ec_exist &&
-                             fs::is_regular_file(dbf_path, ec_exist) && !ec_exist;
+        fs::path abs_p = dbf_path;
+        if (!abs_p.is_absolute()) abs_p = fs::absolute(abs_p, ec_exist);
+        const std::string abs_s = abs_p.lexically_normal().string();
+        ec_exist.clear();
+        const bool present = xbase::ramfs::is_virtual(abs_s)
+            ? xbase::ramfs::exists(abs_s)
+            : (fs::exists(dbf_path, ec_exist) && !ec_exist &&
+               fs::is_regular_file(dbf_path, ec_exist) && !ec_exist);
         if (!present) {
             cli::cmdout::print_message(
                 dottalk::helpdata::MessageId::UseOpenFailedWithReasonText,
