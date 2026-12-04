@@ -1,0 +1,20 @@
+row_id,topic,expected,observed,disposition,severity,note
+FJ_AUTH_001,fi_green,FI-B green final-precheck-review status present,1,accept,FAIL,FI-B final-precheck-review report must be green.
+FJ_AUTH_002,fi_savepoint,FI-B savepoint present,1,accept,FAIL,FI-B must be savepointed before FJ-B final authorization report-only gate.
+FJ_AUTH_003,fi_final_precheck_review_accepted,MAINT/CMDHELP apply execution final precheck review accepted: 1,1,accept,FAIL,Final precheck review must be accepted before final authorization planning.
+FJ_AUTH_004,fi_active_apply_held,active apply authorized by FI-B: 0,0,accept,FAIL,FI-B must not authorize active apply.
+FJ_AUTH_005,fh_final_precheck_ready,FH-B/final precheck ready: 1,1,accept,FAIL,Final precheck must remain ready.
+FJ_AUTH_006,fg_authorization_review,FG-B authorization review accepted: 1,1,accept,FAIL,Authorization review evidence must remain accepted.
+FJ_AUTH_007,aggregate_marker_checks,aggregate prior marker checks passed all expected rows,104 / 104,accept,FAIL,Aggregate prior marker checks must remain complete.
+FJ_AUTH_008,fi_review_rows_csv,FI-B final precheck review CSV exists and row count matches when metric available,18,accept,FAIL,FI-B review CSV must be readable.
+FJ_AUTH_009,ey_warning_visibility,EY-B carried warning remains visible,0,warn,WARN,EY-B detector mismatch remains a carried warning and does not authorize active writes.
+FJ_AUTH_010,warning_carry_forward,validation warnings carried forward,2,accept,WARN,FJ-B carries existing warning count forward.
+FJ_AUTH_011,fi_zero_mutation_counter,authorization execution by FI-B: 0,0,accept,FAIL,FI-B zero-mutation counter must remain zero.
+FJ_AUTH_012,fi_zero_mutation_counter,registration execution by FI-B: 0,0,accept,FAIL,FI-B zero-mutation counter must remain zero.
+FJ_AUTH_013,fi_zero_mutation_counter,source files written by FI-B: 0,0,accept,FAIL,FI-B zero-mutation counter must remain zero.
+FJ_AUTH_014,fi_zero_mutation_counter,active HELP DBF write by FI-B: 0,0,accept,FAIL,FI-B zero-mutation counter must remain zero.
+FJ_AUTH_015,fi_zero_mutation_counter,HELP DATA apply by FI-B: 0,0,accept,FAIL,FI-B zero-mutation counter must remain zero.
+FJ_AUTH_016,fi_zero_mutation_counter,CMDHELPCHK apply by FI-B: 0,0,accept,FAIL,FI-B zero-mutation counter must remain zero.
+FJ_AUTH_017,fi_zero_mutation_counter,latest pointer changed by FI-B: 0,0,accept,FAIL,FI-B zero-mutation counter must remain zero.
+FJ_AUTH_018,fi_zero_mutation_counter,active CDX/LMDB rebuild by FI-B: 0,0,accept,FAIL,FI-B zero-mutation counter must remain zero.
+FJ_AUTH_019,fi_zero_mutation_counter,C++ behavior changed by FI-B: 0,0,accept,FAIL,FI-B zero-mutation counter must remain zero.

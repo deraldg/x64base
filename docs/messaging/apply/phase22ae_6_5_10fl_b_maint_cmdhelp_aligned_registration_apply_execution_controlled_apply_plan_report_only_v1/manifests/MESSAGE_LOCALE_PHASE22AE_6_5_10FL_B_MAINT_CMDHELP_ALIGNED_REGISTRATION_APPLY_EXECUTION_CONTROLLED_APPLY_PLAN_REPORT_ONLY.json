@@ -1,0 +1,132 @@
+{
+  "active_apply_authorized_by_fl_b": 0,
+  "active_cdx_lmdb_rebuild_by_fl_b": 0,
+  "active_help_dbf_write_by_fl_b": 0,
+  "aggregate_prior_marker_checks_expected": 104,
+  "aggregate_prior_marker_checks_passed": 104,
+  "authorization_execution_by_fl_b": 0,
+  "cmdhelpchk_apply_by_fl_b": 0,
+  "controlled_apply_plan_ready": 1,
+  "controlled_apply_plan_rows": 10,
+  "cpp_behavior_changed_by_fl_b": 0,
+  "created_at_utc": "2026-06-10T23:30:23.641778+00:00",
+  "fj_active_apply_authorized": 0,
+  "fj_final_authorization_ready": 1,
+  "fk_active_apply_authorized": 0,
+  "fk_final_authorization_review_accepted": 1,
+  "fk_green_status_found": 1,
+  "fk_review_rows_reviewed": 19,
+  "fk_savepoint_present": 1,
+  "help_data_apply_by_fl_b": 0,
+  "latest_pointer_changed_by_fl_b": 0,
+  "next_gate": "HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10FM_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_STAGING_REPORT_ONLY",
+  "plan_rows": [
+    {
+      "disposition": "accept",
+      "execution_authorized": "0",
+      "mutation_scope": "report-only",
+      "note": "Precondition for any controlled-apply planning.",
+      "planned_action": "Use FK-B review as input evidence only",
+      "precondition": "FK-B green and savepointed",
+      "row_id": "FL_PLAN_001",
+      "step": "verify_final_authorization_review"
+    },
+    {
+      "disposition": "accept",
+      "execution_authorized": "0",
+      "mutation_scope": "report-only",
+      "note": "FL-B is not an apply authorization package.",
+      "planned_action": "Keep active apply unauthorized in FL-B",
+      "precondition": "FK-B active apply authorized is zero",
+      "row_id": "FL_PLAN_002",
+      "step": "confirm_apply_held"
+    },
+    {
+      "disposition": "accept",
+      "execution_authorized": "0",
+      "mutation_scope": "report-only",
+      "note": "Controlled apply plan depends on accepted final authorization review.",
+      "planned_action": "Carry FJ/FK evidence forward",
+      "precondition": "FJ-B final authorization ready and reviewed",
+      "row_id": "FL_PLAN_003",
+      "step": "confirm_final_authorization_ready"
+    },
+    {
+      "disposition": "accept",
+      "execution_authorized": "0",
+      "mutation_scope": "report-only",
+      "note": "No marker gap may be introduced before controlled apply.",
+      "planned_action": "Carry marker evidence forward",
+      "precondition": "Aggregate prior marker checks complete",
+      "row_id": "FL_PLAN_004",
+      "step": "confirm_marker_integrity"
+    },
+    {
+      "disposition": "accept",
+      "execution_authorized": "0",
+      "mutation_scope": "report-only",
+      "note": "This package does not execute the registration.",
+      "planned_action": "Plan a future controlled apply staging package",
+      "precondition": "Execution scope remains MAINT/CMDHELP aligned registration only",
+      "row_id": "FL_PLAN_005",
+      "step": "plan_candidate_scope"
+    },
+    {
+      "disposition": "accept",
+      "execution_authorized": "0",
+      "mutation_scope": "report-only",
+      "note": "Backup requirement is planned, not executed here.",
+      "planned_action": "Require future active-file backup proof",
+      "precondition": "Any future apply must create/verify rollback evidence first",
+      "row_id": "FL_PLAN_006",
+      "step": "plan_backup_requirement"
+    },
+    {
+      "disposition": "accept",
+      "execution_authorized": "0",
+      "mutation_scope": "report-only",
+      "note": "Readback remains a future gated package.",
+      "planned_action": "Require a post-apply readback gate",
+      "precondition": "Any future apply must include readback/validation transcript",
+      "row_id": "FL_PLAN_007",
+      "step": "plan_runtime_readback_requirement"
+    },
+    {
+      "disposition": "accept",
+      "execution_authorized": "0",
+      "mutation_scope": "report-only",
+      "note": "Mutation counters stay zero.",
+      "planned_action": "Hold all protected writes",
+      "precondition": "HELP DATA/CMDHELPCHK/source writes are not authorized here",
+      "row_id": "FL_PLAN_008",
+      "step": "preserve_help_boundaries"
+    },
+    {
+      "disposition": "warn",
+      "execution_authorized": "0",
+      "mutation_scope": "report-only",
+      "note": "Warnings are review visibility, not active authorization.",
+      "planned_action": "Carry warning notes forward without active apply",
+      "precondition": "Existing warnings remain visible",
+      "row_id": "FL_PLAN_009",
+      "step": "carry_warnings"
+    },
+    {
+      "disposition": "accept",
+      "execution_authorized": "0",
+      "mutation_scope": "report-only",
+      "note": "No direct jump to active apply execution.",
+      "planned_action": "Recommend FM-B controlled apply staging report-only",
+      "precondition": "Next gate remains report-only",
+      "row_id": "FL_PLAN_010",
+      "step": "next_gate"
+    }
+  ],
+  "registration_execution_by_fl_b": 0,
+  "repo_root": "D:\\code\\ccode",
+  "source_files_written_by_fl_b": 0,
+  "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10FL_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_PLAN_REPORT_ONLY_GREEN_CONTROLLED_APPLY_PLAN_READY_APPLY_HELD",
+  "validation_failures": 0,
+  "validation_issues": 0,
+  "validation_warnings": 2
+}

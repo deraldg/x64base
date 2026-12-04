@@ -1,0 +1,10 @@
+sequence,check_id,description,required_for_future_eb_b,completed_now
+1,confirm_ea_green_and_savepoint,EA-B staging green and savepoint present,1,0
+2,backup_active_help_tables,"copy/hash active HELP_TOPIC, HELP_ARTIFACTS, HELP_SECTION, HELP_LINE before mutation",1,0
+3,pre_apply_readback,read active tables and capture baseline counts/hashes,1,0
+4,apply_exact_delta_rows,append/apply exactly the 12 reviewed DU-B delta rows only,1,0
+5,post_apply_readback,read active tables and prove expected row-count/hash delta only,1,0
+6,cmdhelpchk_hold,confirm CMDHELPCHK unchanged unless separately authorized,1,0
+7,source_hold,confirm source unchanged,1,0
+8,latest_pointer_hold,confirm latest pointer unchanged unless separately authorized,1,0
+9,rollback_manifest,write rollback instructions and backup manifest,1,0

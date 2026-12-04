@@ -1,0 +1,5 @@
+policy_id,old_policy,corrected_policy,reason,supersedes_ds_b_policy
+DSR001,TOPICKEY is normalized candidate HELP_KEY,"TOPICKEY/CMDKEY must follow active convention CATALOG|TOPIC, e.g. DOT|ABOUT",Operator sample shows active catalog convention uses pipe-delimited catalog/topic keys.,1
+DSR002,CATALOG=REVIEW_CURRENT_CATALOG placeholder only,"Dry-run must derive and show CATALOG, likely DOT for command-help records, from active rows before staging final deltas.",Operator sample repeatedly shows CATALOG DOT.,1
+DSR003,TOPIC derived directly from raw HELP_KEY,"TOPIC is the command/topic part after catalog prefix, e.g. ABOUT for DOT|ABOUT.",HELP_TOPIC sample separates TOPICKEY=DOT|ABOUT from TOPIC=ABOUT.,1
+DSR004,DT-B v1 dry-run may be run after DS-B,Do not run old DT-B if it was built from pre-repair key policy; rebuild DT-B with DSR active key policy.,Dry-run deltas must not stage wrong keys even in fenced outputs.,1

@@ -1,0 +1,5 @@
+policy_id,policy,active_evidence,active_write_now
+DTK001,CATALOG is staged as DOT unless active-catalog review proves another catalog is needed.,operator sample CATALOG=DOT,0
+DTK002,"TOPIC is command/topic token, e.g. ABOUT.",operator sample TOPIC=ABOUT,0
+DTK003,"TOPICKEY and CMDKEY are staged as CATALOG|TOPIC, e.g. DOT|ABOUT.",operator sample DOT|ABOUT,0
+DTK004,All rows are fenced dry-run deltas and require DU-B review before any active write package.,DSR-B repair and DS0-B boundary,0

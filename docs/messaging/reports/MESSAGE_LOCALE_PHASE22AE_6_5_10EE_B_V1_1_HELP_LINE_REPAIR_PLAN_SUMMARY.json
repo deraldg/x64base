@@ -1,0 +1,23 @@
+{
+  "created_at_utc": "2026-06-10T13:17:57+00:00",
+  "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10EE_B_HELP_LINE_REPAIR_PLAN_REPORT_ONLY_BLOCKED_EVIDENCE_STILL_INSUFFICIENT",
+  "ed_b_status_found": 1,
+  "ed_b_savepoint_present": 1,
+  "ec_b_proposed_rows_confirmed_present": 9,
+  "ed_b_missing_row_review_rows": 0,
+  "ed_b_closure_blockers": 3,
+  "ed_b_evidence_rows_loaded": 3,
+  "direct_help_line_blockers": 0,
+  "unknown_blockers": 0,
+  "non_help_line_blockers": 3,
+  "du_b_help_line_delta_files_found": 0,
+  "du_b_help_line_delta_rows_loaded": 0,
+  "help_line_repair_rows_planned": 0,
+  "inference_mode": "INSUFFICIENT_EVIDENCE",
+  "active_help_dbf_write_by_ee_b_v1_1": 0,
+  "help_data_apply_by_ee_b_v1_1": 0,
+  "cmdhelpchk_apply_by_ee_b_v1_1": 0,
+  "source_mutation_by_ee_b_v1_1": 0,
+  "latest_pointer_changed_by_ee_b_v1_1": 0,
+  "next_gate": "HOLD_FOR_EE_B_EVIDENCE_REVIEW"
+}

@@ -1,0 +1,7 @@
+row,stage_artifact,purpose,source_gate,apply_action,mutation_allowed,review_required_next
+1,precondition_snapshot,Capture EZ-B green/savepoint and carry forward EY-B warning state.,EZ-B,none,0,1
+2,registration_scope_candidates,Stage adopted MAINT/CMDHELP registration scope for review without executing registration.,EX-B/EY-B/EZ-B,candidate-only staging,0,1
+3,held_and_provisional_non_apply_list,Carry held/provisional registration rows as explicit non-apply rows until separately authorized.,EX-B/EY-B,hold,0,1
+4,active_help_boundary_guard,"Document that FA-B does not write active HELP DBF, HELP DATA, CDX, LMDB, or latest pointers.",EZ-B,guard only,0,1
+5,cmdhelpchk_boundary_guard,Document that FA-B does not apply CMDHELPCHK changes or alter command behavior.,EZ-B,guard only,0,1
+6,rollback_and_apply_hold_notes,Stage notes for later apply package: backups and rollback evidence must exist before any active write gate.,EZ-B,plan only,0,1

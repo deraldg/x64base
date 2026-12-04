@@ -1,0 +1,237 @@
+{
+  "summary": {
+    "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10FG_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_AUTHORIZATION_REVIEW_REPORT_ONLY_GREEN_AUTHORIZATION_REVIEW_ACCEPTED_APPLY_HELD",
+    "created_at_utc": "2026-06-10T23:03:03Z",
+    "repo_root": "D:\\code\\ccode",
+    "ff_b_report": "D:\\code\\ccode\\docs\\messaging\\reports\\MESSAGE_LOCALE_PHASE22AE_6_5_10FF_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_AUTHORIZATION_PLAN_REPORT_ONLY.md",
+    "ff_b_authorization_plan_csv": "D:\\code\\ccode\\docs\\messaging\\apply\\phase22ae_6_5_10ff_b_maint_cmdhelp_aligned_registration_apply_execution_authorization_plan_report_only_v1\\manifests\\MESSAGE_LOCALE_PHASE22AE_6_5_10FF_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_AUTHORIZATION_PLAN_ROWS.csv",
+    "validation_issues": 0,
+    "validation_failures": 0,
+    "validation_warnings": 2,
+    "ff_b_green_status_found": 1,
+    "ff_b_savepoint_present": 1,
+    "fe_b_green_status_found": 1,
+    "fe_b_savepoint_present": 1,
+    "fd_b_green_status_found": 1,
+    "fd_b_savepoint_present": 1,
+    "fc_b_green_status_found": 1,
+    "fc_b_savepoint_present": 1,
+    "fb_b_green_status_found": 1,
+    "fb_b_savepoint_present": 1,
+    "ey_b_green_status_found": 1,
+    "ey_b_savepoint_present": 1,
+    "ff_b_warning_count_carried_forward": 2,
+    "fe_b_warning_count_carried_forward": 2,
+    "fd_b_warning_count_carried_forward": 2,
+    "fc_b_warning_count_carried_forward": 2,
+    "fb_b_warning_count_carried_forward": 2,
+    "ey_b_staging_review_accepted": 0,
+    "ff_b_authorization_plan_rows": 8,
+    "ff_b_authorization_plan_ready": 1,
+    "ff_b_active_apply_authorized": 0,
+    "review_rows": 10,
+    "review_accept_hold_recommend_report_only_rows": "8 / 1 / 1",
+    "authorization_review_accepted": 1,
+    "active_apply_authorized_by_fg_b": 0,
+    "ff_b_marker_checks_passed": 22,
+    "ff_b_marker_checks_total": 22,
+    "recommend_next_gate_report_only": 1,
+    "authorization_execution_by_fg_b": 0,
+    "registration_execution_by_fg_b": 0,
+    "source_files_written_by_fg_b": 0,
+    "active_help_dbf_write_by_fg_b": 0,
+    "help_data_apply_by_fg_b": 0,
+    "cmdhelpchk_apply_by_fg_b": 0,
+    "latest_pointer_changed_by_fg_b": 0,
+    "active_cdx_lmdb_rebuild_by_fg_b": 0,
+    "cpp_behavior_changed_by_fg_b": 0,
+    "next_gate": "HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10FH_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_FINAL_PRECHECK_REPORT_ONLY"
+  },
+  "review_rows": [
+    {
+      "row": "1",
+      "review_item": "review_ff_b_authorization_plan_row_1_confirm_fe_b_green_savepoint_and_execution_staging_review",
+      "source_evidence": "FF-B authorization plan CSV",
+      "verdict": "accept",
+      "active_apply_allowed_by_fg_b": "0",
+      "requires_explicit_next_authorization": "1",
+      "rationale": "FF-B plan row is present, keeps active apply unauthorized, and requires a later explicit gate."
+    },
+    {
+      "row": "2",
+      "review_item": "review_ff_b_authorization_plan_row_2_confirm_zero_mutation_boundary_before_any_apply",
+      "source_evidence": "FF-B authorization plan CSV",
+      "verdict": "accept",
+      "active_apply_allowed_by_fg_b": "0",
+      "requires_explicit_next_authorization": "1",
+      "rationale": "FF-B plan row is present, keeps active apply unauthorized, and requires a later explicit gate."
+    },
+    {
+      "row": "3",
+      "review_item": "review_ff_b_authorization_plan_row_3_carry_forward_ey_b_acceptance_detector_warning",
+      "source_evidence": "FF-B authorization plan CSV",
+      "verdict": "accept",
+      "active_apply_allowed_by_fg_b": "0",
+      "requires_explicit_next_authorization": "1",
+      "rationale": "FF-B plan row is present, keeps active apply unauthorized, and requires a later explicit gate."
+    },
+    {
+      "row": "4",
+      "review_item": "review_ff_b_authorization_plan_row_4_review_fe_b_accepted_execution_staging_rows",
+      "source_evidence": "FF-B authorization plan CSV",
+      "verdict": "accept",
+      "active_apply_allowed_by_fg_b": "0",
+      "requires_explicit_next_authorization": "1",
+      "rationale": "FF-B plan row is present, keeps active apply unauthorized, and requires a later explicit gate."
+    },
+    {
+      "row": "5",
+      "review_item": "review_ff_b_authorization_plan_row_5_preserve_report_only_next_gate",
+      "source_evidence": "FF-B authorization plan CSV",
+      "verdict": "accept",
+      "active_apply_allowed_by_fg_b": "0",
+      "requires_explicit_next_authorization": "1",
+      "rationale": "FF-B plan row is present, keeps active apply unauthorized, and requires a later explicit gate."
+    },
+    {
+      "row": "6",
+      "review_item": "review_ff_b_authorization_plan_row_6_require_manual_authorization_phrase_for_any_later_active_apply",
+      "source_evidence": "FF-B authorization plan CSV",
+      "verdict": "accept",
+      "active_apply_allowed_by_fg_b": "0",
+      "requires_explicit_next_authorization": "1",
+      "rationale": "FF-B plan row is present, keeps active apply unauthorized, and requires a later explicit gate."
+    },
+    {
+      "row": "7",
+      "review_item": "review_ff_b_authorization_plan_row_7_keep_no_source_no_help_no_cmdhelpchk_mutation_contract",
+      "source_evidence": "FF-B authorization plan CSV",
+      "verdict": "accept",
+      "active_apply_allowed_by_fg_b": "0",
+      "requires_explicit_next_authorization": "1",
+      "rationale": "FF-B plan row is present, keeps active apply unauthorized, and requires a later explicit gate."
+    },
+    {
+      "row": "8",
+      "review_item": "review_ff_b_authorization_plan_row_8_prepare_fg_b_report_only_authorization_review",
+      "source_evidence": "FF-B authorization plan CSV",
+      "verdict": "accept",
+      "active_apply_allowed_by_fg_b": "0",
+      "requires_explicit_next_authorization": "1",
+      "rationale": "FF-B plan row is present, keeps active apply unauthorized, and requires a later explicit gate."
+    },
+    {
+      "row": "9",
+      "review_item": "carry_forward_ey_b_staging_review_acceptance_detector_warning",
+      "source_evidence": "FF-B and prior carried warning metrics",
+      "verdict": "hold",
+      "active_apply_allowed_by_fg_b": "0",
+      "requires_explicit_next_authorization": "1",
+      "rationale": "The EY-B detector mismatch remains visible; do not authorize direct active apply from FG-B."
+    },
+    {
+      "row": "10",
+      "review_item": "recommend_fh_b_final_precheck_report_only_before_any_active_apply",
+      "source_evidence": "FG-B authorization review boundary contract",
+      "verdict": "recommend-report-only",
+      "active_apply_allowed_by_fg_b": "0",
+      "requires_explicit_next_authorization": "1",
+      "rationale": "Use one final precheck report-only gate before any active apply execution package is considered."
+    }
+  ],
+  "marker_checks": [
+    {
+      "name": "ff_green_status",
+      "passed": 1
+    },
+    {
+      "name": "ff_savepoint",
+      "passed": 1
+    },
+    {
+      "name": "ff_authorization_plan_csv_present",
+      "passed": 1
+    },
+    {
+      "name": "ff_authorization_plan_rows_present",
+      "passed": 1
+    },
+    {
+      "name": "ff_authorization_plan_ready",
+      "passed": 1
+    },
+    {
+      "name": "ff_active_apply_held",
+      "passed": 1
+    },
+    {
+      "name": "ff_recommend_next_gate_report_only",
+      "passed": 1
+    },
+    {
+      "name": "ff_marker_checks_present",
+      "passed": 1
+    },
+    {
+      "name": "authorization_execution_zero",
+      "passed": 1
+    },
+    {
+      "name": "registration_execution_zero",
+      "passed": 1
+    },
+    {
+      "name": "source_files_written_zero",
+      "passed": 1
+    },
+    {
+      "name": "active_help_dbf_write_zero",
+      "passed": 1
+    },
+    {
+      "name": "help_data_apply_zero",
+      "passed": 1
+    },
+    {
+      "name": "cmdhelpchk_apply_zero",
+      "passed": 1
+    },
+    {
+      "name": "latest_pointer_changed_zero",
+      "passed": 1
+    },
+    {
+      "name": "active_cdx_lmdb_rebuild_zero",
+      "passed": 1
+    },
+    {
+      "name": "cpp_behavior_changed_zero",
+      "passed": 1
+    },
+    {
+      "name": "all_ff_rows_keep_active_apply_held",
+      "passed": 1
+    },
+    {
+      "name": "all_ff_rows_require_explicit_authorization",
+      "passed": 1
+    },
+    {
+      "name": "fg_accept_rows_present",
+      "passed": 1
+    },
+    {
+      "name": "fg_hold_warning_row_present",
+      "passed": 1
+    },
+    {
+      "name": "fg_recommend_report_only_row_present",
+      "passed": 1
+    }
+  ],
+  "validation_warnings": [
+    "FF-B reported validation warnings: 2; carry them forward into FG-B authorization review.",
+    "EY-B staging-review accepted detector remains not 1; FG-B reviews authorization plan only and keeps apply held."
+  ],
+  "validation_issues": []
+}

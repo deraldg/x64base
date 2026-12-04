@@ -1,0 +1,3 @@
+artifact,rows,note
+EB_B_backup_manifest,6,EB-B backup root remains rollback evidence for the original active HELP apply.
+future_EF_B_HELP_LINE_repair_backup,planned,EF-B must create a fresh HELP_LINE-only backup before any repair mutation.

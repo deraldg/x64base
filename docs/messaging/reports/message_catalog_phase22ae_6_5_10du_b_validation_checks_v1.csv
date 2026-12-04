@@ -1,0 +1,9 @@
+validation_id,area,value,expected,status
+DU001,active_hashes_match,2,6,FAIL
+DU002,topic_key_shape,3,3,PASS
+DU003,artifact_cmdkey_shape,3,3,PASS
+DU004,line_key_shape,3,3,PASS
+DU005,topic_write_flags_zero,1,1,PASS
+DU006,artifact_write_flags_zero,1,1,PASS
+DU007,section_write_flags_zero,1,1,PASS
+DU008,line_write_flags_zero,1,1,PASS

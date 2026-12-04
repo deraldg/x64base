@@ -54,9 +54,19 @@ tables and were written to run once behind an authorization gate.
 
 731 files, 12.6 MB -- `apply/` 440, `reports/` 275, `backups/` 15, `active/` 1 -- carry
 `method=none`. They are the outputs of phases 22AE.6.5.10DS-B through 10GS-B,
-whose scripts were run and never committed. They cannot be regenerated. The
-730 under `apply/`, `reports/` and `backups/` stay ignored, as they already
-were before this split (the one under `active/` is tracked), and the complete set is preserved in the
+whose scripts were run and never committed. They cannot be regenerated.
+
+**FROZEN RECORDS, TRACKED (owner ruling 2026-12-04, "do it").** The 715 under
+`reports/` (275) and `apply/` (440), about 3 MB, are force-added despite the
+folder ignore rules, because they are the only record of what those steps did.
+Treat them as evidence: they have no producer, nothing regenerates them, and
+they must not be edited -- several are hash ledgers (`*_CMDHELPCHK_HASHES_*.csv`)
+whose content is what the hashes describe. `check_house_style.py` lists both
+folders as output for the same reason, so their em-dashes stay as written. A
+new file in either folder is still ignored; only these are tracked. The one under
+`active/` is tracked with the authored set. The 15 under `backups/` (9.5 MB,
+pre-change copies of the help memo files and the `help_generator` package) stay
+ignored, and the complete set is preserved in the
 owner's backup: `E:\backup\ccode_docs_messaging_20261204` (all 5,296 files,
 copied 2026-12-04, zero failures). Whether to track them instead is an open
 owner decision (OI-036).

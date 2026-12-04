@@ -1,0 +1,5 @@
+table_name,target_active_table,rows_applied,expected_rows,status
+HELP_TOPIC,D:\code\ccode\dottalkpp\data\help\help_topic.dbf,3,3,OK
+HELP_ARTIFACTS,D:\code\ccode\dottalkpp\data\help\help_artifacts.dbf,3,3,OK
+HELP_SECTION,D:\code\ccode\dottalkpp\data\help\help_section.dbf,3,3,OK
+HELP_LINE,D:\code\ccode\dottalkpp\data\help\help_line.dbf,3,3,OK

@@ -1,0 +1,20 @@
+row_id,precheck_item,source_evidence,result,active_apply_authorized,marker,note
+FU_PRECHECK_001,FT-B green status found,FT-B report,accept,0,FU_PRECHECK_FT_B_GREEN_STATUS_FOUND,FT-B green status found.
+FU_PRECHECK_002,FT-B savepoint present,MESSAGE_CATALOG_SAVEPOINT_JOURNAL.md,accept,0,FU_PRECHECK_FT_B_SAVEPOINT_PRESENT,FT-B savepoint present.
+FU_PRECHECK_003,FT-B controlled apply execution authorization review accepted,FT-B report,accept,0,FU_PRECHECK_FT_B_CONTROLLED_APPLY_EXECUTION_AUTHORIZATION_REVIEW_ACCEPTE,FT-B authorization review accepted.
+FU_PRECHECK_004,FT-B active apply held,FT-B report,accept,0,FU_PRECHECK_FT_B_ACTIVE_APPLY_HELD,FT-B kept active apply unauthorized.
+FU_PRECHECK_005,FS-B authorization plan ready,FS-B report,accept,0,FU_PRECHECK_FS_B_AUTHORIZATION_PLAN_READY,FS-B authorization plan ready.
+FU_PRECHECK_006,FS-B active apply held,FS-B report,accept,0,FU_PRECHECK_FS_B_ACTIVE_APPLY_HELD,FS-B kept active apply unauthorized.
+FU_PRECHECK_007,FR-B execution staging review accepted,FR-B report,accept,0,FU_PRECHECK_FR_B_EXECUTION_STAGING_REVIEW_ACCEPTED,FR-B staging review accepted.
+FU_PRECHECK_008,FR-B active apply held,FR-B report,accept,0,FU_PRECHECK_FR_B_ACTIVE_APPLY_HELD,FR-B kept active apply unauthorized.
+FU_PRECHECK_009,FQ-B execution staging ready,FQ-B report,accept,0,FU_PRECHECK_FQ_B_EXECUTION_STAGING_READY,FQ-B execution staging ready.
+FU_PRECHECK_010,FQ-B active apply held,FQ-B report,accept,0,FU_PRECHECK_FQ_B_ACTIVE_APPLY_HELD,FQ-B kept active apply unauthorized.
+FU_PRECHECK_011,FP-B execution plan review accepted,FP-B report,accept,0,FU_PRECHECK_FP_B_EXECUTION_PLAN_REVIEW_ACCEPTED,FP-B execution plan review accepted.
+FU_PRECHECK_012,FP-B active apply held,FP-B report,accept,0,FU_PRECHECK_FP_B_ACTIVE_APPLY_HELD,FP-B kept active apply unauthorized.
+FU_PRECHECK_013,FO-B execution plan ready,FO-B report,accept,0,FU_PRECHECK_FO_B_EXECUTION_PLAN_READY,FO-B execution plan ready.
+FU_PRECHECK_014,FK-B final authorization review accepted,FK-B report,accept,0,FU_PRECHECK_FK_B_FINAL_AUTHORIZATION_REVIEW_ACCEPTED,FK-B final authorization review accepted.
+FU_PRECHECK_015,FK-B active apply held,FK-B report,accept,0,FU_PRECHECK_FK_B_ACTIVE_APPLY_HELD,FK-B kept active apply unauthorized.
+FU_PRECHECK_016,staged artifact marker checks complete,FT/FR reports,accept,0,FU_PRECHECK_STAGED_ARTIFACT_MARKER_CHECKS_COMPLETE,Staged artifact marker checks are complete.
+FU_PRECHECK_017,aggregate prior marker checks complete,FT/FR reports,accept,0,FU_PRECHECK_AGGREGATE_PRIOR_MARKER_CHECKS_COMPLETE,Aggregate prior marker checks are complete.
+FU_PRECHECK_018,FT-B mutation counters zero,FT-B report,accept,0,FU_PRECHECK_FT_B_MUTATION_COUNTERS_ZERO,FT-B mutation counters are zero.
+FU_PRECHECK_019,warning visibility carried forward,controlled apply chain reports,warn,0,FU_PRECHECK_WARNING_VISIBILITY,Two report-only validation warnings are carried forward for visibility; they are not active-apply authorization.

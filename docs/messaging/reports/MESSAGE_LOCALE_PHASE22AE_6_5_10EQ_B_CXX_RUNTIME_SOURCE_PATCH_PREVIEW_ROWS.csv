@@ -1,0 +1,9 @@
+row_id,area,target,intent,mutation_now
+EQ001,CXX_RUNTIME,DotScript transcript contract,Document or expose DOTSCRIPT OUT transcript semantics so startup banner markers are optional when script-output proof is complete.,0
+EQ002,CXX_RUNTIME,SETPATH/WORKSPACE smoke contract,Preserve explicit SETPATH DBF/INDEXES plus WORKSPACE OPEN DBF as supported temp-smoke pattern.,0
+EQ003,CXX_RUNTIME,Runtime row readback surface,Preview a future maintenance command/API to read HELP rows by table and recno/key without Python guessing display format.,0
+EQ004,CXX_RUNTIME,DotScript nesting/resolution note,Avoid nested DO cmdhelp in temp runs; clarify package-local resolution behavior in contracts.,0
+EQ005,SOURCE_CONTRACT,@dottalk.usage comments,Any future command-surface source patch must update source-comment usage contracts in the same package.,0
+EQ006,PYTHON_CPP_BOUNDARY,"Python prepares/reviews, C++ proves runtime",Keep Python 3.12 as maintenance orchestrator while C++ exposes stable runtime evidence surfaces.,0
+EQ007,TEST,Runtime smoke transcript fixture,Use EI-B real transcript as fixture for Python reviewer and future C++ readback comparisons.,0
+EQ008,GATE,Separate C++ patch authorization,Hold C++ source writes until ER/ES staging with explicit authorization and build/smoke proof.,0

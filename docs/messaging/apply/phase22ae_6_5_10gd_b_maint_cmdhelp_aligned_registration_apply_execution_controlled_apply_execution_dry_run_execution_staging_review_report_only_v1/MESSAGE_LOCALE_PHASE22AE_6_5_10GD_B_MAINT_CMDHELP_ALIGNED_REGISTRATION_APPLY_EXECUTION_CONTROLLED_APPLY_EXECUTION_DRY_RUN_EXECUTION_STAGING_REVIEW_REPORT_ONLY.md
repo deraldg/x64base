@@ -1,0 +1,48 @@
+# MESSAGE_LOCALE_PHASE22AE_6_5_10GD_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_DRY_RUN_EXECUTION_STAGING_REVIEW_REPORT_ONLY
+
+Status: MESSAGE_CATALOG_PHASE22AE_6_5_10GD_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_DRY_RUN_EXECUTION_STAGING_REVIEW_REPORT_ONLY_GREEN_STAGING_REVIEW_ACCEPTED_APPLY_HELD
+
+- validation issues: 0
+- validation failures: 0
+- validation warnings: 2
+- GC-B green status found: 1
+- GC-B savepoint present: 1
+- GC-B controlled apply execution dry-run execution staging ready: 1
+- GC-B active apply authorized: 0
+- GC-B dry-run execution: 0
+- GB-B controlled apply execution dry-run execution plan ready: 1
+- GB-B active apply authorized: 0
+- GB-B dry-run execution: 0
+- GA-B controlled apply execution dry-run staging review accepted: 1
+- GA-B active apply authorized: 0
+- GA-B dry-run execution: 0
+- FZ-B controlled apply execution dry-run staging ready: 1
+- FZ-B active apply authorized: 0
+- FZ-B dry-run execution: 0
+- FY-B controlled apply execution dry-run plan ready: 1
+- FY-B active apply authorized: 0
+- FX-B controlled apply execution final authorization review accepted: 1
+- FX-B active apply authorized: 0
+- GC-B dry-run execution staging rows: 19
+- GC-B dry-run execution staging rows reviewed: 19
+- GB-B dry-run execution plan rows observed: 18
+- staged artifact marker checks passed: 13 / 13
+- aggregate prior marker checks passed: 104 / 104
+- review rows: 21
+- review accept/hold/warn rows: 19 / 0 / 2
+- MAINT/CMDHELP controlled apply execution dry-run execution staging review accepted: 1
+- active apply authorized by GD-B: 0
+- recommend next gate report-only: 1
+- dry-run execution by GD-B: 0
+- authorization execution by GD-B: 0
+- registration execution by GD-B: 0
+- source files written by GD-B: 0
+- active HELP DBF write by GD-B: 0
+- HELP DATA apply by GD-B: 0
+- CMDHELPCHK apply by GD-B: 0
+- latest pointer changed by GD-B: 0
+- active CDX/LMDB rebuild by GD-B: 0
+- C++ behavior changed by GD-B: 0
+- manifest: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10gd_b_maint_cmdhelp_aligned_registration_apply_execution_controlled_apply_execution_dry_run_execution_staging_review_report_only_v1\manifests\MESSAGE_LOCALE_PHASE22AE_6_5_10GD_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_DRY_RUN_EXECUTION_STAGING_REVIEW_REPORT_ONLY.json
+- review csv: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10gd_b_maint_cmdhelp_aligned_registration_apply_execution_controlled_apply_execution_dry_run_execution_staging_review_report_only_v1\manifests\MESSAGE_LOCALE_PHASE22AE_6_5_10GD_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_DRY_RUN_EXECUTION_STAGING_REVIEW_ROWS.csv
+- next gate: HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10GE_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_DRY_RUN_EXECUTION_AUTHORIZATION_PLAN_REPORT_ONLY

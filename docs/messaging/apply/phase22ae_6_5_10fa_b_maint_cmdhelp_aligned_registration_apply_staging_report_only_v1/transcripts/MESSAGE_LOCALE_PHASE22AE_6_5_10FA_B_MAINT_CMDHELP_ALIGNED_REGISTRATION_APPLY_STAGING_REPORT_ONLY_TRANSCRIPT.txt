@@ -1,0 +1,26 @@
+MESSAGE_CATALOG_PHASE22AE_6_5_10FA_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_STAGING_REPORT_ONLY_GREEN_STAGING_READY_APPLY_HELD
+  validation issues: 0
+  validation failures: 0
+  validation warnings: 2
+  EZ-B green status found: 1
+  EZ-B savepoint present: 1
+  EY-B green status found: 1
+  EY-B savepoint present: 1
+  EZ-B warning count carried forward: 1
+  EY-B staging review accepted: 0
+  staging rows: 6
+  staged artifacts written: 3
+  registration execution by FA-B: 0
+  source files written by FA-B: 0
+  active HELP DBF write by FA-B: 0
+  HELP DATA apply by FA-B: 0
+  CMDHELPCHK apply by FA-B: 0
+  latest pointer changed by FA-B: 0
+  active CDX/LMDB rebuild by FA-B: 0
+  C++ behavior changed by FA-B: 0
+  report: D:\code\ccode\docs\messaging\reports\MESSAGE_LOCALE_PHASE22AE_6_5_10FA_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_STAGING_REPORT_ONLY.md
+  apply report copy: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10fa_b_maint_cmdhelp_aligned_registration_apply_staging_report_only_v1\MESSAGE_LOCALE_PHASE22AE_6_5_10FA_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_STAGING_REPORT_ONLY.md
+  manifest: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10fa_b_maint_cmdhelp_aligned_registration_apply_staging_report_only_v1\manifests\MESSAGE_LOCALE_PHASE22AE_6_5_10FA_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_STAGING_REPORT_ONLY.json
+  staging csv: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10fa_b_maint_cmdhelp_aligned_registration_apply_staging_report_only_v1\manifests\MESSAGE_LOCALE_PHASE22AE_6_5_10FA_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_STAGING_ROWS.csv
+  next gate: HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10FB_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_STAGING_REVIEW_REPORT_ONLY
+  reports: D:\code\ccode\docs\messaging\reports

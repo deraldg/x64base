@@ -1,0 +1,21 @@
+row_id,topic,expected,observed,disposition,severity,note
+FW_AUTH_001,fv_green,FV-B green final-precheck-review status present,1,accept,FAIL,FV-B final-precheck-review report must be green.
+FW_AUTH_002,fv_savepoint,FV-B savepoint present,1,accept,FAIL,FV-B must be savepointed before FW-B final authorization report-only gate.
+FW_AUTH_003,fv_final_precheck_review_accepted,MAINT/CMDHELP controlled apply execution final precheck review accepted: 1,1,accept,FAIL,Controlled apply final precheck review must be accepted before final authorization planning.
+FW_AUTH_004,fv_active_apply_held,active apply authorized by FV-B: 0,0,accept,FAIL,FV-B must not authorize active apply.
+FW_AUTH_005,fu_final_precheck_ready,FU-B/final precheck ready: 1,1,accept,FAIL,Controlled apply final precheck must remain ready.
+FW_AUTH_006,ft_authorization_review,FT-B authorization review accepted: 1,1,accept,FAIL,Controlled apply authorization review evidence must remain accepted.
+FW_AUTH_007,aggregate_marker_checks,aggregate prior marker checks passed all expected rows,104 / 104,accept,FAIL,Aggregate prior marker checks must remain complete.
+FW_AUTH_008,staged_marker_checks,staged artifact marker checks passed all expected rows,13 / 13,accept,FAIL,Staged artifact marker checks must remain complete.
+FW_AUTH_009,fv_review_rows_csv,FV-B final precheck review CSV exists and row count matches when metric available,21,accept,FAIL,FV-B review CSV must be readable.
+FW_AUTH_010,warning_carry_forward,validation warnings carried forward,2,accept,WARN,FW-B carries existing warning count forward.
+FW_AUTH_011,fv_zero_mutation_counter,authorization execution by FV-B: 0,0,accept,FAIL,FV-B zero-mutation counter must remain zero.
+FW_AUTH_012,fv_zero_mutation_counter,registration execution by FV-B: 0,0,accept,FAIL,FV-B zero-mutation counter must remain zero.
+FW_AUTH_013,fv_zero_mutation_counter,source files written by FV-B: 0,0,accept,FAIL,FV-B zero-mutation counter must remain zero.
+FW_AUTH_014,fv_zero_mutation_counter,active HELP DBF write by FV-B: 0,0,accept,FAIL,FV-B zero-mutation counter must remain zero.
+FW_AUTH_015,fv_zero_mutation_counter,HELP DATA apply by FV-B: 0,0,accept,FAIL,FV-B zero-mutation counter must remain zero.
+FW_AUTH_016,fv_zero_mutation_counter,CMDHELPCHK apply by FV-B: 0,0,accept,FAIL,FV-B zero-mutation counter must remain zero.
+FW_AUTH_017,fv_zero_mutation_counter,latest pointer changed by FV-B: 0,0,accept,FAIL,FV-B zero-mutation counter must remain zero.
+FW_AUTH_018,fv_zero_mutation_counter,active CDX/LMDB rebuild by FV-B: 0,0,accept,FAIL,FV-B zero-mutation counter must remain zero.
+FW_AUTH_019,fv_zero_mutation_counter,C++ behavior changed by FV-B: 0,0,accept,FAIL,FV-B zero-mutation counter must remain zero.
+FW_AUTH_020,final_authorization_scope,report-only final authorization evidence prepared; active apply remains held,1,accept,INFO,FW-B does not execute authorization or apply.

@@ -1,0 +1,11 @@
+boundary,value,status
+dry-run staging reviewed,1,PASS
+active hashes rechecked,1,PASS
+active key convention validated,1,PASS
+active DBF/CDX/LMDB write authorized now,0,PASS
+active DBF/CDX/LMDB write executed now,0,PASS
+apply execution authorized now,0,PASS
+source mutation authorized now,0,PASS
+permanent Python/tool promotion authorized now,0,PASS
+workspace mutation observed by review,0,PASS
+latest pointer changed by DU-B,0,PASS

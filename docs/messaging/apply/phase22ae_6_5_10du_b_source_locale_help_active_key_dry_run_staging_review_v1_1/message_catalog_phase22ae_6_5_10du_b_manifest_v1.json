@@ -1,0 +1,8 @@
+{
+  "phase": "22AE.6.5.10DU-B",
+  "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10DU_B_SOURCE_LOCALE_HELP_ACTIVE_KEY_DRY_RUN_STAGING_REVIEW_GREEN_DELTAS_HASHES_VALIDATED_APPLY_HELD",
+  "active_key_convention_validated": true,
+  "collision_probe_required_next": true,
+  "active_writes_authorized_now": false,
+  "next_gate": "HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10DV_B_ACTIVE_HELP_COLLISION_READBACK_PROBE_PLAN"
+}

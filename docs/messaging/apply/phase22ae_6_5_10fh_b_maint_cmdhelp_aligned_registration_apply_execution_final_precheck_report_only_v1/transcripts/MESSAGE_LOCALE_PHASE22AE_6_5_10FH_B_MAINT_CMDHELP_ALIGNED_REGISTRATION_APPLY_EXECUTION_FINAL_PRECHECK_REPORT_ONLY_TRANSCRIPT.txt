@@ -1,0 +1,41 @@
+MESSAGE_CATALOG_PHASE22AE_6_5_10FH_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_FINAL_PRECHECK_REPORT_ONLY_GREEN_FINAL_PRECHECK_READY_APPLY_HELD
+  validation issues: 0
+  validation failures: 0
+  validation warnings: 2
+  FG-B green status found: 1
+  FG-B savepoint present: 1
+  FF-B green status found: 1
+  FF-B savepoint present: 1
+  FE-B green status found: 1
+  FE-B savepoint present: 1
+  FD-B green status found: 1
+  FD-B savepoint present: 1
+  FC-B green status found: 1
+  FC-B savepoint present: 1
+  FB-B green status found: 1
+  FB-B savepoint present: 1
+  EY-B green status found: 1
+  EY-B savepoint present: 1
+  FG-B authorization review accepted: 1
+  FG-B active apply authorized: 0
+  EY-B staging review accepted: 0
+  final precheck rows: 12
+  final precheck ready: 1
+  active apply authorized by FH-B: 0
+  aggregate prior marker checks passed: 104 / 104
+  recommend next gate report-only: 1
+  authorization execution by FH-B: 0
+  registration execution by FH-B: 0
+  source files written by FH-B: 0
+  active HELP DBF write by FH-B: 0
+  HELP DATA apply by FH-B: 0
+  CMDHELPCHK apply by FH-B: 0
+  latest pointer changed by FH-B: 0
+  active CDX/LMDB rebuild by FH-B: 0
+  C++ behavior changed by FH-B: 0
+  report: D:\code\ccode\docs\messaging\reports\MESSAGE_LOCALE_PHASE22AE_6_5_10FH_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_FINAL_PRECHECK_REPORT_ONLY.md
+  apply report copy: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10fh_b_maint_cmdhelp_aligned_registration_apply_execution_final_precheck_report_only_v1\MESSAGE_LOCALE_PHASE22AE_6_5_10FH_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_FINAL_PRECHECK_REPORT_ONLY.md
+  manifest: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10fh_b_maint_cmdhelp_aligned_registration_apply_execution_final_precheck_report_only_v1\manifests\MESSAGE_LOCALE_PHASE22AE_6_5_10FH_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_FINAL_PRECHECK_REPORT_ONLY.json
+  precheck csv: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10fh_b_maint_cmdhelp_aligned_registration_apply_execution_final_precheck_report_only_v1\manifests\MESSAGE_LOCALE_PHASE22AE_6_5_10FH_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_FINAL_PRECHECK_ROWS.csv
+  next gate: HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10FI_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_FINAL_PRECHECK_REVIEW_REPORT_ONLY
+  reports: D:\code\ccode\docs\messaging\reports

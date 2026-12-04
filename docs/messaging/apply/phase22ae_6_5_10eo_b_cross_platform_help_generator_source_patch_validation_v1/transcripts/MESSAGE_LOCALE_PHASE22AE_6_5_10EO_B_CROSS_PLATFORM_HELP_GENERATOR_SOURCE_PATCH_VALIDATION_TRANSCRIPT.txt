@@ -1,0 +1,29 @@
+MESSAGE_CATALOG_PHASE22AE_6_5_10EO_B_CROSS_PLATFORM_HELP_GENERATOR_SOURCE_PATCH_VALIDATION_BLOCKED_REVIEW_REQUIRED
+  validation issues: 1
+  validation failures: 1
+  validation warnings: 0
+  EN-B v1.1 green status found: 1
+  EN-B v1.1 savepoint present: 1
+  expected source/tooling files present: 10
+  expected source/tooling files total: 10
+  Python py_compile run: 1
+  Python py_compile passed: 1
+  CLI selftest run: 1
+  CLI selftest passed: 1
+  generated DTS contract passed: 1
+  transcript review run: 1
+  transcript review passed: 0
+  source files written by EO-B: 0
+  active HELP DBF write by EO-B: 0
+  HELP DATA apply by EO-B: 0
+  CMDHELPCHK apply by EO-B: 0
+  latest pointer changed by EO-B: 0
+  active CDX/LMDB rebuild by EO-B: 0
+  C++ behavior changed by EO-B: 0
+  runtime transcript reviewed: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10ei_b_active_help_runtime_smoke_validation_v1_1\transcripts\MESSAGE_LOCALE_PHASE22AE_6_5_10EI_B_ACTIVE_HELP_RUNTIME_SMOKE_VALIDATION_DOTTALK_RUNTIME_TRANSCRIPT.txt
+  transcript captured: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10eo_b_cross_platform_help_generator_source_patch_validation_v1\transcripts\MESSAGE_LOCALE_PHASE22AE_6_5_10EO_B_CROSS_PLATFORM_HELP_GENERATOR_SOURCE_PATCH_VALIDATION_TRANSCRIPT.txt
+  validation report: D:\code\ccode\docs\messaging\reports\MESSAGE_LOCALE_PHASE22AE_6_5_10EO_B_CROSS_PLATFORM_HELP_GENERATOR_SOURCE_PATCH_VALIDATION_REPORT.md
+  next gate: HOLD_FOR_EO_B_CROSS_PLATFORM_HELP_GENERATOR_VALIDATION_REVIEW
+  reports: D:\code\ccode\docs\messaging\reports
+  failures:
+    - Generated HELP transcript review failed with exit code 2

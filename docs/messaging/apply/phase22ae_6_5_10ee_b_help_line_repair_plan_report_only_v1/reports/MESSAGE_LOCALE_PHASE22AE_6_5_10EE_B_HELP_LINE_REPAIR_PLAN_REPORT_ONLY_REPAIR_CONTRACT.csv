@@ -1,0 +1,9 @@
+step_order,step,required,mutation
+1,confirm_EB_B_applied_once_and_EC_B_blocked,1,0
+2,backup_active_HELP_LINE_dbf_and_sidecars_before_repair,1,backup_only
+3,load_DZ_B_proposed_HELP_LINE_rows_and_ED_B_missing_review,1,0
+4,native_or_guarded_repair_only_the_3_unconfirmed_HELP_LINE_rows,1,HELP_LINE_only_if_authorized
+5,do_not_append_duplicate_HELP_TOPIC_HELP_ARTIFACTS_HELP_SECTION_rows,1,0
+6,do_not_apply_CMDHELPCHK,1,0
+7,do_not_mutate_source_or_latest_pointer,1,0
+8,run_post_repair_readback_revalidation,1,0

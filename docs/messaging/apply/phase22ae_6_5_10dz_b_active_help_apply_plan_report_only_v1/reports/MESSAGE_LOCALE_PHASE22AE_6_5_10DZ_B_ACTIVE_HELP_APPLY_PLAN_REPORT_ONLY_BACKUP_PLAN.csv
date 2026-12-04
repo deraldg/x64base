@@ -1,0 +1,5 @@
+table_name,backup_required_before_apply,source_active_table_guess,backup_destination_planned,hash_before_required,hash_after_required,rollback_manifest_required,note
+HELP_TOPIC,1,D:\code\ccode\dottalkpp\data\help\help_topic.dbf,docs/messaging/backups/MSG-022AE_6_5_10EA_ACTIVE_HELP_APPLY_<utc_stamp>/dottalkpp/data/help/help_topic.dbf,1,1,1,UTC timestamp at future EA-B apply staging/run time
+HELP_ARTIFACTS,1,D:\code\ccode\dottalkpp\data\help\help_artifacts.dbf,docs/messaging/backups/MSG-022AE_6_5_10EA_ACTIVE_HELP_APPLY_<utc_stamp>/dottalkpp/data/help/help_artifacts.dbf,1,1,1,UTC timestamp at future EA-B apply staging/run time
+HELP_SECTION,1,D:\code\ccode\dottalkpp\data\help\help_section.dbf,docs/messaging/backups/MSG-022AE_6_5_10EA_ACTIVE_HELP_APPLY_<utc_stamp>/dottalkpp/data/help/help_section.dbf,1,1,1,UTC timestamp at future EA-B apply staging/run time
+HELP_LINE,1,D:\code\ccode\dottalkpp\data\help\help_line.dbf,docs/messaging/backups/MSG-022AE_6_5_10EA_ACTIVE_HELP_APPLY_<utc_stamp>/dottalkpp/data/help/help_line.dbf,1,1,1,UTC timestamp at future EA-B apply staging/run time

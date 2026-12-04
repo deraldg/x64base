@@ -1,0 +1,11 @@
+row_id,step,precondition,planned_action,execution_authorized,mutation_scope,disposition,note
+FL_PLAN_001,verify_final_authorization_review,FK-B green and savepointed,Use FK-B review as input evidence only,0,report-only,accept,Precondition for any controlled-apply planning.
+FL_PLAN_002,confirm_apply_held,FK-B active apply authorized is zero,Keep active apply unauthorized in FL-B,0,report-only,accept,FL-B is not an apply authorization package.
+FL_PLAN_003,confirm_final_authorization_ready,FJ-B final authorization ready and reviewed,Carry FJ/FK evidence forward,0,report-only,accept,Controlled apply plan depends on accepted final authorization review.
+FL_PLAN_004,confirm_marker_integrity,Aggregate prior marker checks complete,Carry marker evidence forward,0,report-only,accept,No marker gap may be introduced before controlled apply.
+FL_PLAN_005,plan_candidate_scope,Execution scope remains MAINT/CMDHELP aligned registration only,Plan a future controlled apply staging package,0,report-only,accept,This package does not execute the registration.
+FL_PLAN_006,plan_backup_requirement,Any future apply must create/verify rollback evidence first,Require future active-file backup proof,0,report-only,accept,"Backup requirement is planned, not executed here."
+FL_PLAN_007,plan_runtime_readback_requirement,Any future apply must include readback/validation transcript,Require a post-apply readback gate,0,report-only,accept,Readback remains a future gated package.
+FL_PLAN_008,preserve_help_boundaries,HELP DATA/CMDHELPCHK/source writes are not authorized here,Hold all protected writes,0,report-only,accept,Mutation counters stay zero.
+FL_PLAN_009,carry_warnings,Existing warnings remain visible,Carry warning notes forward without active apply,0,report-only,warn,"Warnings are review visibility, not active authorization."
+FL_PLAN_010,next_gate,Next gate remains report-only,Recommend FM-B controlled apply staging report-only,0,report-only,accept,No direct jump to active apply execution.

@@ -1,0 +1,30 @@
+MESSAGE_CATALOG_PHASE22AE_6_5_10EW_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_IMPLEMENTATION_PREVIEW_REPORT_ONLY_GREEN_MAINT_CMDHELP_ALIGNMENT_CAPTURED_MUTATION_HELD
+  validation issues: 0
+  validation failures: 0
+  validation warnings: 0
+  EU-B green status found: 1
+  EV-B green status found: 1
+  EV-B savepoint present: 1
+  registration preview rows: 14
+  adopted registration items: 8
+  held registration items: 4
+  provisional registration items: 2
+  expected maintenance files present: 14 / 14
+  MAINT/CMDHELP alignment source files found: 5 / 5
+  source marker checks passed: 28 / 28
+  MAINT surface alignment previewed: 1
+  CMDHELP boundary alignment previewed: 1
+  helpdata bridge alignment previewed: 1
+  C++ contract alignment previewed behavior-held: 1
+  implementation executed by EW-B v1.1: 0
+  source files written by EW-B v1.1: 0
+  active HELP DBF write by EW-B v1.1: 0
+  HELP DATA apply by EW-B v1.1: 0
+  CMDHELPCHK apply by EW-B v1.1: 0
+  latest pointer changed by EW-B v1.1: 0
+  active CDX/LMDB rebuild by EW-B v1.1: 0
+  C++ behavior changed by EW-B v1.1: 0
+  transcript captured: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10ew_b_maint_cmdhelp_aligned_registration_implementation_preview_report_only_v1_1\transcripts\MESSAGE_LOCALE_PHASE22AE_6_5_10EW_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_IMPLEMENTATION_PREVIEW_TRANSCRIPT.txt
+  aligned registration preview: D:\code\ccode\docs\messaging\reports\MESSAGE_LOCALE_PHASE22AE_6_5_10EW_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_IMPLEMENTATION_PREVIEW.md
+  next gate: HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10EX_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_STAGING_PACKAGE
+  reports: D:\code\ccode\docs\messaging\reports

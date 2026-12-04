@@ -1,0 +1,13 @@
+requirement_id,table_name,timing,required_evidence,pass_condition,mutation_allowed
+DV_B_PRE_APPLY_HELP_TOPIC_ACTIVE_KEY_PROBE,HELP_TOPIC,pre_apply,Active table lookup by proposed DU-B key set returns zero active rows or an explicitly reviewed non-conflicting match set.,collisions=0,0
+DV_B_PRE_APPLY_HELP_TOPIC_HASH_READBACK,HELP_TOPIC,pre_apply,Active table/hash evidence still matches DU-B reviewed active hash baseline.,active_hash_unchanged=1,0
+DV_B_POST_APPLY_HELP_TOPIC_DELTA_READBACK_FUTURE,HELP_TOPIC,future_post_apply_only,"After a separately authorized apply, row-count/hash/readback proves only the expected 3-row delta for this table.",expected_delta_rows=3 AND unexpected_changes=0,0
+DV_B_PRE_APPLY_HELP_ARTIFACTS_ACTIVE_KEY_PROBE,HELP_ARTIFACTS,pre_apply,Active table lookup by proposed DU-B key set returns zero active rows or an explicitly reviewed non-conflicting match set.,collisions=0,0
+DV_B_PRE_APPLY_HELP_ARTIFACTS_HASH_READBACK,HELP_ARTIFACTS,pre_apply,Active table/hash evidence still matches DU-B reviewed active hash baseline.,active_hash_unchanged=1,0
+DV_B_POST_APPLY_HELP_ARTIFACTS_DELTA_READBACK_FUTURE,HELP_ARTIFACTS,future_post_apply_only,"After a separately authorized apply, row-count/hash/readback proves only the expected 3-row delta for this table.",expected_delta_rows=3 AND unexpected_changes=0,0
+DV_B_PRE_APPLY_HELP_SECTION_ACTIVE_KEY_PROBE,HELP_SECTION,pre_apply,Active table lookup by proposed DU-B key set returns zero active rows or an explicitly reviewed non-conflicting match set.,collisions=0,0
+DV_B_PRE_APPLY_HELP_SECTION_HASH_READBACK,HELP_SECTION,pre_apply,Active table/hash evidence still matches DU-B reviewed active hash baseline.,active_hash_unchanged=1,0
+DV_B_POST_APPLY_HELP_SECTION_DELTA_READBACK_FUTURE,HELP_SECTION,future_post_apply_only,"After a separately authorized apply, row-count/hash/readback proves only the expected 3-row delta for this table.",expected_delta_rows=3 AND unexpected_changes=0,0
+DV_B_PRE_APPLY_HELP_LINE_ACTIVE_KEY_PROBE,HELP_LINE,pre_apply,Active table lookup by proposed DU-B key set returns zero active rows or an explicitly reviewed non-conflicting match set.,collisions=0,0
+DV_B_PRE_APPLY_HELP_LINE_HASH_READBACK,HELP_LINE,pre_apply,Active table/hash evidence still matches DU-B reviewed active hash baseline.,active_hash_unchanged=1,0
+DV_B_POST_APPLY_HELP_LINE_DELTA_READBACK_FUTURE,HELP_LINE,future_post_apply_only,"After a separately authorized apply, row-count/hash/readback proves only the expected 3-row delta for this table.",expected_delta_rows=3 AND unexpected_changes=0,0

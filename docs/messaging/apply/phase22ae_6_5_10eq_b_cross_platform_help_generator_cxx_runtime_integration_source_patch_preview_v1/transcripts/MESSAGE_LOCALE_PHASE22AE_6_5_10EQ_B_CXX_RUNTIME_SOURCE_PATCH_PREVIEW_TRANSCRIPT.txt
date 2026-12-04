@@ -1,0 +1,20 @@
+MESSAGE_CATALOG_PHASE22AE_6_5_10EQ_B_CROSS_PLATFORM_HELP_GENERATOR_CXX_RUNTIME_INTEGRATION_SOURCE_PATCH_PREVIEW_GREEN_REPORT_ONLY_PATCH_PREVIEW_CAPTURED_IMPLEMENTATION_HELD
+  validation issues: 0
+  validation failures: 0
+  validation warnings: 0
+  EP-B green status found: 1
+  EP-B savepoint present: 1
+  C++ runtime patch preview rows: 8
+  C++ source candidates observed: 25
+  implementation executed by EQ-B: 0
+  source files written by EQ-B: 0
+  active HELP DBF write by EQ-B: 0
+  HELP DATA apply by EQ-B: 0
+  CMDHELPCHK apply by EQ-B: 0
+  latest pointer changed by EQ-B: 0
+  active CDX/LMDB rebuild by EQ-B: 0
+  C++ behavior changed by EQ-B: 0
+  transcript captured: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10eq_b_cross_platform_help_generator_cxx_runtime_integration_source_patch_preview_v1\transcripts\MESSAGE_LOCALE_PHASE22AE_6_5_10EQ_B_CXX_RUNTIME_SOURCE_PATCH_PREVIEW_TRANSCRIPT.txt
+  C++ source patch preview: D:\code\ccode\docs\messaging\reports\MESSAGE_LOCALE_PHASE22AE_6_5_10EQ_B_CXX_RUNTIME_SOURCE_PATCH_PREVIEW.md
+  next gate: HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10ER_B_CROSS_PLATFORM_HELP_GENERATOR_CXX_RUNTIME_SOURCE_PATCH_STAGING
+  reports: D:\code\ccode\docs\messaging\reports

@@ -1,0 +1,165 @@
+{
+  "boundary": {
+    "active_cdx_lmdb_rebuild": 0,
+    "active_help_dbf_write": 0,
+    "cmdhelpchk_apply": 0,
+    "help_data_apply": 0,
+    "latest_pointer_change": 0,
+    "source_mutation": 0
+  },
+  "cpp_runtime_integration_points": [
+    {
+      "point": "HELP runtime readback",
+      "preview": "Add/standardize non-mutating runtime command/API to read HELP rows by key/recno for maintenance proof."
+    },
+    {
+      "point": "Transcript service",
+      "preview": "Continue moving transcript capture into stable C++ service rather than shell piping."
+    },
+    {
+      "point": "DotScript execution contract",
+      "preview": "Document and test DOTSCRIPT OUT behavior, script resolution, nesting, and transcript marker boundaries."
+    },
+    {
+      "point": "Workspace path command contract",
+      "preview": "Keep SETPATH DBF/INDEXES and WORKSPACE OPEN DBF behavior stable for validation scripts."
+    },
+    {
+      "point": "SelfDoc source comments",
+      "preview": "Patch C++ with usage/contract comments whenever command syntax or runtime proof surfaces change."
+    }
+  ],
+  "created_at_utc": "2026-06-10T14:56:23Z",
+  "implementation_preview_rows": [
+    {
+      "component": "python_core",
+      "future_gate": "EM-B source/tooling patch plan",
+      "implementation_preview": "Move lane logic out of one-off PowerShell into Python modules with argparse, pathlib, JSON/CSV/Markdown outputs, and deterministic exit codes.",
+      "mutation_now": "0",
+      "row_id": "ELB-001",
+      "scope": "Create Python 3.12 maintenance engine entrypoints for generated HELP lanes."
+    },
+    {
+      "component": "help_row_generator",
+      "future_gate": "EM-B source/tooling patch plan",
+      "implementation_preview": "Enforce required numeric/link/count/text fields and reject candidate rows before active append when any field is missing or malformed.",
+      "mutation_now": "0",
+      "row_id": "ELB-002",
+      "scope": "Generate complete HELP_TOPIC, HELP_ARTIFACTS, HELP_SECTION, and HELP_LINE rows before apply."
+    },
+    {
+      "component": "schema_contracts",
+      "future_gate": "EM-B source/tooling patch plan",
+      "implementation_preview": "Declare table-level schemas and validation rules in Python-readable manifests; compare generated rows against active DBF contract reports before staging apply.",
+      "mutation_now": "0",
+      "row_id": "ELB-003",
+      "scope": "Catalog active HELP field contracts and generated-row invariants."
+    },
+    {
+      "component": "collision_probe",
+      "future_gate": "EM-B source/tooling patch plan",
+      "implementation_preview": "Classify exact key collisions, backup/report mirrors, and generic marker matches separately so generic text markers do not block apply.",
+      "mutation_now": "0",
+      "row_id": "ELB-004",
+      "scope": "Repeatable active HELP collision/readback probe."
+    },
+    {
+      "component": "runtime_smoke_dotscript",
+      "future_gate": "EM-B source/tooling patch plan",
+      "implementation_preview": "Use explicit SETPATH DBF/INDEXES, WORKSPACE OPEN DBF, real recnos or proven indexed lookup; never emit GOTO <n>; never require DO cmdhelp for temporary proof.",
+      "mutation_now": "0",
+      "row_id": "ELB-005",
+      "scope": "Generate self-contained DotScript runtime smoke files."
+    },
+    {
+      "component": "runtime_execution_contract",
+      "future_gate": "EM-B source/tooling patch plan",
+      "implementation_preview": "Python prepares .dts and expected transcript path; user/runtime runs DOTSCRIPT ... OUT; Python reviews transcript. Direct runtime automation can be added only after C++ CLI contract is stable.",
+      "mutation_now": "0",
+      "row_id": "ELB-006",
+      "scope": "Separate prepare-run-review instead of piping script text into datarun."
+    },
+    {
+      "component": "transcript_review",
+      "future_gate": "EM-B source/tooling patch plan",
+      "implementation_preview": "Treat startup/banner marker as optional for DOTSCRIPT OUT; require active HELP workspace marker, target keys, target recnos, MSG22AE/CANDIDATE markers, and absence of old blank/bad GOTO patterns.",
+      "mutation_now": "0",
+      "row_id": "ELB-007",
+      "scope": "Review DotScript OUT transcript deterministically."
+    },
+    {
+      "component": "cxx_runtime_integration",
+      "future_gate": "EM-B C++ patch plan only after preview review",
+      "implementation_preview": "Plan stable commands/APIs for HELP workspace open/readback, generated-key lookup, transcript capture contract, and non-mutating smoke status without changing runtime in EL-B.",
+      "mutation_now": "0",
+      "row_id": "ELB-008",
+      "scope": "Define future C++ surfaces for native maintenance proof."
+    },
+    {
+      "component": "source_comment_contracts",
+      "future_gate": "EM-B source/tooling patch plan",
+      "implementation_preview": "Any future C++ or Python tool source patch must carry usage/contract comments for SelfDoc harvest and HELP/CMDHELPCHK alignment.",
+      "mutation_now": "0",
+      "row_id": "ELB-009",
+      "scope": "Preserve and update source-comment usage contracts when implementation patches are authorized."
+    },
+    {
+      "component": "boundary_gates",
+      "future_gate": "Every future maintenance phase",
+      "implementation_preview": "Implement explicit gate state in JSON manifests and require separate authorization for each mutation family.",
+      "mutation_now": "0",
+      "row_id": "ELB-010",
+      "scope": "Keep active HELP, CMDHELPCHK, source, latest, CDX, and LMDB gates separate."
+    },
+    {
+      "component": "cross_platform_paths",
+      "future_gate": "EM-B source/tooling patch plan",
+      "implementation_preview": "Use pathlib, repo-root discovery, no hard-coded Windows path separators inside canonical Python logic; Windows absolute paths may appear only in generated local runtime smoke scripts.",
+      "mutation_now": "0",
+      "row_id": "ELB-011",
+      "scope": "Make repo-root relative path handling portable."
+    },
+    {
+      "component": "repeatable_closeout",
+      "future_gate": "EM-B source/tooling patch plan",
+      "implementation_preview": "Emit consistent Markdown/JSON/CSV reports, closure ledger, support rules, and savepoint summaries for each generated HELP lane.",
+      "mutation_now": "0",
+      "row_id": "ELB-012",
+      "scope": "Standardize lane closeout and support ledger artifacts."
+    }
+  ],
+  "metrics": {
+    "active_cdx_lmdb_rebuild_by_el_b": 0,
+    "active_help_dbf_write_by_el_b": 0,
+    "cmdhelpchk_apply_by_el_b": 0,
+    "cpp_runtime_integration_points_planned": 5,
+    "ek_b_green_status_found": 1,
+    "ek_b_savepoint_present": 1,
+    "failures": [],
+    "help_data_apply_by_el_b": 0,
+    "implementation_executed_by_el_b": 0,
+    "implementation_preview_rows": 12,
+    "latest_pointer_changed_by_el_b": 0,
+    "next_gate": "HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10EM_B_CROSS_PLATFORM_HELP_GENERATOR_IMPLEMENTATION_STAGING_SOURCE_PATCH_PLAN",
+    "python_maintenance_components_planned": 8,
+    "source_mutation_by_el_b": 0,
+    "support_rules_carried_forward": 10,
+    "validation_failures": 0,
+    "validation_issues": 0,
+    "validation_warnings": 0
+  },
+  "repo_root": "D:\\code\\ccode",
+  "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10EL_B_REPEATABLE_HELP_GENERATOR_HARDENING_IMPLEMENTATION_PREVIEW_REPORT_ONLY_GREEN_CROSS_PLATFORM_PYTHON_CPP_PLAN_CAPTURED_IMPLEMENTATION_HELD",
+  "support_rules": [
+    "All repeatable maintenance logic must be implemented in Python 3.12 and/or C++/DotTalk++ runtime code; shell wrappers are transitional convenience only.",
+    "Generated HELP rows must be complete before active append; numeric/link/count/text fields must be validated against table contracts.",
+    "Temporary runtime smoke DotScripts must be self-contained and use explicit SETPATH DBF/INDEXES for the active HELP workspace.",
+    "Temporary proof packages must not copy, edit, or shadow system .dts scripts such as cmdhelp.dts.",
+    "Runtime proof must not rely on Get-Content piped into datarun unless that stdin contract is explicitly implemented and validated.",
+    "Python should prepare DotScript and review transcripts; DotTalk++ should execute DOTSCRIPT ... OUT for runtime proof until a stable C++ automation interface exists.",
+    "Generated runtime scripts must never contain unresolved placeholders such as GOTO <n>.",
+    "DOTSCRIPT OUT transcript review must not require startup/banner text when command-output markers prove runtime execution.",
+    "CMDHELPCHK, source mutation, latest-pointer mutation, active CDX rebuild, and active LMDB rebuild remain separate authorization gates.",
+    "Every future source/tooling patch must preserve source-comment usage contracts and SelfDoc-harvestable provenance."
+  ]
+}

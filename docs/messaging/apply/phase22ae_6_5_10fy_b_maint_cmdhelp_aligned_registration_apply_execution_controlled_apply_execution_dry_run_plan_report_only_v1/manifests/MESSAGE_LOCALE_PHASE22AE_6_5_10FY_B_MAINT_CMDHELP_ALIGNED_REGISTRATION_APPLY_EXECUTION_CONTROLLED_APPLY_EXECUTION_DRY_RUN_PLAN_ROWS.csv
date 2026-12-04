@@ -1,0 +1,17 @@
+row_id,phase,item,decision,evidence,mutation_expected
+FYB-001,PHASE22AE.6.5.10FY-B,verify FX-B green/savepoint,accept,FX-B green and savepoint are required,0
+FYB-002,PHASE22AE.6.5.10FY-B,verify final authorization review accepted,accept,FX-B review accepted; active apply still held,0
+FYB-003,PHASE22AE.6.5.10FY-B,define dry-run scope,accept,dry-run must exercise generated controlled-apply script without active DBF/source mutation,0
+FYB-004,PHASE22AE.6.5.10FY-B,require transcript capture,accept,dry-run transcript required before any apply execution authorization,0
+FYB-005,PHASE22AE.6.5.10FY-B,require manifest capture,accept,dry-run manifest/report/csv must be produced under docs/messaging/apply,0
+FYB-006,PHASE22AE.6.5.10FY-B,require no active HELP write,accept,HELP DBF write remains zero in dry-run plan,0
+FYB-007,PHASE22AE.6.5.10FY-B,require no HELP DATA apply,accept,HELP DATA apply remains zero in dry-run plan,0
+FYB-008,PHASE22AE.6.5.10FY-B,require no CMDHELPCHK apply,accept,CMDHELPCHK apply remains zero in dry-run plan,0
+FYB-009,PHASE22AE.6.5.10FY-B,require no source mutation,accept,source files written remains zero in dry-run plan,0
+FYB-010,PHASE22AE.6.5.10FY-B,require no latest pointer change,accept,latest pointer remains unchanged in dry-run plan,0
+FYB-011,PHASE22AE.6.5.10FY-B,require no active CDX/LMDB rebuild,accept,active CDX/LMDB rebuild remains zero in dry-run plan,0
+FYB-012,PHASE22AE.6.5.10FY-B,carry warning visibility,warn,two existing warnings carried forward from report-only chain,0
+FYB-013,PHASE22AE.6.5.10FY-B,stage dry-run command contract,accept,next package may stage manual-run dry-run command only,0
+FYB-014,PHASE22AE.6.5.10FY-B,require explicit authorization after review,accept,dry-run execution remains gated by FZ/GA review path,0
+FYB-015,PHASE22AE.6.5.10FY-B,recommend next gate report-only,accept,HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10FZ_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_DRY_RUN_STAGING_REPORT_ONLY,0
+FYB-016,PHASE22AE.6.5.10FY-B,hold controlled apply,accept,active apply authorized by FY-B remains 0,0

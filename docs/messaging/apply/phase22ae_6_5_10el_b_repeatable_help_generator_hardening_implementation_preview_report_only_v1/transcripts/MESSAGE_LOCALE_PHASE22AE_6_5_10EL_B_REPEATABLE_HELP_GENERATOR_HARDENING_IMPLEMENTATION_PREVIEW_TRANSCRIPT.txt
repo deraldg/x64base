@@ -1,0 +1,21 @@
+MESSAGE_CATALOG_PHASE22AE_6_5_10EL_B_REPEATABLE_HELP_GENERATOR_HARDENING_IMPLEMENTATION_PREVIEW_REPORT_ONLY_GREEN_CROSS_PLATFORM_PYTHON_CPP_PLAN_CAPTURED_IMPLEMENTATION_HELD
+  validation issues: 0
+  validation failures: 0
+  validation warnings: 0
+  EK-B green status found: 1
+  EK-B savepoint present: 1
+  implementation preview rows: 12
+  support rules carried forward: 10
+  Python maintenance components planned: 8
+  C++ runtime integration points planned: 5
+  implementation executed by EL-B: 0
+  active HELP DBF write by EL-B: 0
+  HELP DATA apply by EL-B: 0
+  CMDHELPCHK apply by EL-B: 0
+  source mutation by EL-B: 0
+  latest pointer changed by EL-B: 0
+  active CDX/LMDB rebuild by EL-B: 0
+  transcript captured: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10el_b_repeatable_help_generator_hardening_implementation_preview_report_only_v1\transcripts\MESSAGE_LOCALE_PHASE22AE_6_5_10EL_B_REPEATABLE_HELP_GENERATOR_HARDENING_IMPLEMENTATION_PREVIEW_TRANSCRIPT.txt
+  implementation preview: D:\code\ccode\docs\messaging\reports\MESSAGE_LOCALE_PHASE22AE_6_5_10EL_B_REPEATABLE_HELP_GENERATOR_HARDENING_IMPLEMENTATION_PREVIEW.md
+  next gate: HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10EM_B_CROSS_PLATFORM_HELP_GENERATOR_IMPLEMENTATION_STAGING_SOURCE_PATCH_PLAN
+  reports: D:\code\ccode\docs\messaging\reports

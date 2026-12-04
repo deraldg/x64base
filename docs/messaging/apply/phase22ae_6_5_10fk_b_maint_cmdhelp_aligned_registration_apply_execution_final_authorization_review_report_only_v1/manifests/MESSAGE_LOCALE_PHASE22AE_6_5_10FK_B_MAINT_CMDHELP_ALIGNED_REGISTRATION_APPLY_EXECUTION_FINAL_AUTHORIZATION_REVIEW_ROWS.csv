@@ -1,0 +1,20 @@
+row_id,topic,expected,observed,disposition,severity,note
+FK_REVIEW_001,fj_green,FJ-B green final-authorization status present,1,accept,FAIL,FJ-B final authorization report-only gate must be green before FK-B review.
+FK_REVIEW_002,fj_savepoint,FJ-B savepoint present,1,accept,FAIL,FJ-B must be savepointed before final authorization review.
+FK_REVIEW_003,fj_final_authorization_ready,MAINT/CMDHELP apply execution final authorization ready: 1,1,accept,FAIL,Final authorization must be ready before review acceptance.
+FK_REVIEW_004,fj_active_apply_held,active apply authorized by FJ-B: 0,0,accept,FAIL,FJ-B must not authorize active apply.
+FK_REVIEW_005,fi_final_precheck_review_accepted,FI-B final precheck review accepted: 1,1,accept,FAIL,FI-B final precheck review must remain accepted.
+FK_REVIEW_006,fi_active_apply_held,FI-B active apply authorized: 0,0,accept,FAIL,FI-B must keep active apply held.
+FK_REVIEW_007,aggregate_marker_checks,aggregate prior marker checks passed all expected rows,104 / 104,accept,FAIL,Aggregate marker checks must remain complete.
+FK_REVIEW_008,fj_authorization_rows_csv,FJ-B authorization CSV exists and row count matches when metric available,19,accept,FAIL,FJ-B authorization CSV must be readable and complete.
+FK_REVIEW_009,fj_authorization_row_dispositions,FJ-B authorization has zero hold rows,18 / 0 / 1,accept,FAIL,FJ-B final authorization should not have hold rows.
+FK_REVIEW_010,warning_carry_forward,carried warning count remains bounded and visible,2,accept,WARN,Carried warnings remain review notes only; active apply stays held.
+FK_REVIEW_011,fj_zero_mutation_counter,authorization execution by FJ-B: 0,0,accept,FAIL,FJ-B zero-mutation counter must remain zero.
+FK_REVIEW_012,fj_zero_mutation_counter,registration execution by FJ-B: 0,0,accept,FAIL,FJ-B zero-mutation counter must remain zero.
+FK_REVIEW_013,fj_zero_mutation_counter,source files written by FJ-B: 0,0,accept,FAIL,FJ-B zero-mutation counter must remain zero.
+FK_REVIEW_014,fj_zero_mutation_counter,active HELP DBF write by FJ-B: 0,0,accept,FAIL,FJ-B zero-mutation counter must remain zero.
+FK_REVIEW_015,fj_zero_mutation_counter,HELP DATA apply by FJ-B: 0,0,accept,FAIL,FJ-B zero-mutation counter must remain zero.
+FK_REVIEW_016,fj_zero_mutation_counter,CMDHELPCHK apply by FJ-B: 0,0,accept,FAIL,FJ-B zero-mutation counter must remain zero.
+FK_REVIEW_017,fj_zero_mutation_counter,latest pointer changed by FJ-B: 0,0,accept,FAIL,FJ-B zero-mutation counter must remain zero.
+FK_REVIEW_018,fj_zero_mutation_counter,active CDX/LMDB rebuild by FJ-B: 0,0,accept,FAIL,FJ-B zero-mutation counter must remain zero.
+FK_REVIEW_019,fj_zero_mutation_counter,C++ behavior changed by FJ-B: 0,0,accept,FAIL,FJ-B zero-mutation counter must remain zero.

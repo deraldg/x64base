@@ -1,0 +1,4 @@
+candidate_id,TOPICKEY_POLICY_VALUE,LINE_NO,TEXT_LENGTH,TEXT_PREVIEW,within_c240_limit,dry_run_now,apply_now
+DS_HELP_001,CTB_NATIVE_CREATE,1,58,DotTalk++ CREATE X64 creates a fenced candidate DBF table.,1,0,0
+DS_HELP_002,CTB_NATIVE_IMPORT,1,48,Native IMPORT populates candidate rows from CSV.,1,0,0
+DS_HELP_003,CTB_NATIVE_READBACK,1,61,FIELDS STRUCT DISPLAY SMARTLIST ALL read back candidate rows.,1,0,0

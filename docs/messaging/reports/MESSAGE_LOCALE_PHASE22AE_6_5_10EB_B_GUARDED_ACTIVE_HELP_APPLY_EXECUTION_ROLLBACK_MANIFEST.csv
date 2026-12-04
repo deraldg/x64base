@@ -1,0 +1,5 @@
+table_name,restore_from_backup_root,target_active_table,rollback_action,automatic_rollback_executed_now
+HELP_TOPIC,D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10EB_ACTIVE_HELP_APPLY_20260610T123301Z,D:\code\ccode\dottalkpp\data\help\help_topic.dbf,copy backed-up same-stem DBF/sidecars over active files after shutdown,0
+HELP_ARTIFACTS,D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10EB_ACTIVE_HELP_APPLY_20260610T123301Z,D:\code\ccode\dottalkpp\data\help\help_artifacts.dbf,copy backed-up same-stem DBF/sidecars over active files after shutdown,0
+HELP_SECTION,D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10EB_ACTIVE_HELP_APPLY_20260610T123301Z,D:\code\ccode\dottalkpp\data\help\help_section.dbf,copy backed-up same-stem DBF/sidecars over active files after shutdown,0
+HELP_LINE,D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10EB_ACTIVE_HELP_APPLY_20260610T123301Z,D:\code\ccode\dottalkpp\data\help\help_line.dbf,copy backed-up same-stem DBF/sidecars over active files after shutdown,0

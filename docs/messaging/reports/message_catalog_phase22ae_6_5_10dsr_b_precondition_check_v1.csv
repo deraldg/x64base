@@ -1,0 +1,6 @@
+check_id,value,expected,status
+ds0_boundary_green,1,1,PASS
+ds_policy_plan_green,1,1,PASS
+ds_policy_shapes_exist,3,>0,PASS
+dt_b_not_yet_savepointed,0,0,PASS
+dsr_root_absent_or_replace_authorized,0,0,PASS

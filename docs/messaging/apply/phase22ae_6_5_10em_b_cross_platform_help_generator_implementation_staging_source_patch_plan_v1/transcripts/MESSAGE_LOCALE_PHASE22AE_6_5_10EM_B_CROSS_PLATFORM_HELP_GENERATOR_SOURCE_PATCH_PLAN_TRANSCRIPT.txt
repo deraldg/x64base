@@ -1,0 +1,22 @@
+MESSAGE_CATALOG_PHASE22AE_6_5_10EM_B_CROSS_PLATFORM_HELP_GENERATOR_IMPLEMENTATION_STAGING_SOURCE_PATCH_PLAN_GREEN_REPORT_ONLY_PATCH_SCOPE_CAPTURED_IMPLEMENTATION_HELD
+  validation issues: 0
+  validation failures: 0
+  validation warnings: 0
+  EL-B green status found: 1
+  EL-B savepoint present: 1
+  source patch plan rows: 14
+  Python patch targets planned: 6
+  C++ patch targets planned: 2
+  runtime/DotScript contracts planned: 3
+  tests/docs/gate rows planned: 3
+  implementation executed by EM-B: 0
+  source files written by EM-B: 0
+  active HELP DBF write by EM-B: 0
+  HELP DATA apply by EM-B: 0
+  CMDHELPCHK apply by EM-B: 0
+  latest pointer changed by EM-B: 0
+  active CDX/LMDB rebuild by EM-B: 0
+  transcript captured: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10em_b_cross_platform_help_generator_implementation_staging_source_patch_plan_v1\transcripts\MESSAGE_LOCALE_PHASE22AE_6_5_10EM_B_CROSS_PLATFORM_HELP_GENERATOR_SOURCE_PATCH_PLAN_TRANSCRIPT.txt
+  source patch plan: D:\code\ccode\docs\messaging\reports\MESSAGE_LOCALE_PHASE22AE_6_5_10EM_B_CROSS_PLATFORM_HELP_GENERATOR_SOURCE_PATCH_PLAN.md
+  next gate: HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10EN_B_CROSS_PLATFORM_HELP_GENERATOR_SOURCE_PATCH_STAGING_PACKAGE
+  reports: D:\code\ccode\docs\messaging\reports

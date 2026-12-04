@@ -1,0 +1,20 @@
+MESSAGE_LOCALE_PHASE22AE_6_5_10EE_B_HELP_LINE_REPAIR_PLAN_REPORT_ONLY transcript
+created_at_utc: 2026-06-10T13:12:29+00:00
+status: MESSAGE_CATALOG_PHASE22AE_6_5_10EE_B_HELP_LINE_REPAIR_PLAN_REPORT_ONLY_BLOCKED_INSUFFICIENT_EVIDENCE
+repo_root: D:\code\ccode
+
+ED-B repair status found: 1
+ED-B savepoint present: 1
+EC-B proposed rows confirmed present: 9 / 12
+HELP_LINE repair rows planned: 0
+non-HELP_LINE blockers: 3
+CMDHELPCHK classification from ED-B: CMDHELPCHK_HASH_STABLE_NORMALIZED
+
+Boundary:
+  active HELP DBF write by EE-B: 0
+  HELP DATA apply by EE-B: 0
+  CMDHELPCHK apply by EE-B: 0
+  source mutation by EE-B: 0
+  latest pointer change by EE-B: 0
+
+next_gate: HOLD_FOR_EE_B_EVIDENCE_REPAIR

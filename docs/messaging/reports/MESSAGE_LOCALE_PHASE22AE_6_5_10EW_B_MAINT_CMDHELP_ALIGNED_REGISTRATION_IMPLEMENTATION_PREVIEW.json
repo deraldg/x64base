@@ -1,0 +1,146 @@
+{
+  "phase": "22AE.6.5.10EW-B-v1.1",
+  "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10EW_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_IMPLEMENTATION_PREVIEW_REPORT_ONLY_GREEN_MAINT_CMDHELP_ALIGNMENT_CAPTURED_MUTATION_HELD",
+  "created_at_utc": "2026-06-10T17:12:42Z",
+  "eu_b_green_status_found": 1,
+  "ev_b_green_status_found": 1,
+  "ev_b_savepoint_present": 1,
+  "registration_preview_rows": 14,
+  "adopted_registration_items": 8,
+  "held_registration_items": 4,
+  "provisional_registration_items": 2,
+  "expected_maintenance_files_present": 14,
+  "expected_maintenance_files_total": 14,
+  "maint_cmdhelp_alignment_source_files_found": 5,
+  "maint_cmdhelp_alignment_source_files_total": 5,
+  "source_marker_checks_passed": 28,
+  "source_marker_checks_total": 28,
+  "maint_surface_alignment_previewed": 1,
+  "cmdhelp_boundary_alignment_previewed": 1,
+  "helpdata_bridge_alignment_previewed": 1,
+  "cxx_contract_alignment_previewed_behavior_held": 1,
+  "implementation_executed_by_ew_b_v1_1": 0,
+  "source_files_written_by_ew_b_v1_1": 0,
+  "active_help_dbf_write_by_ew_b_v1_1": 0,
+  "help_data_apply_by_ew_b_v1_1": 0,
+  "cmdhelpchk_apply_by_ew_b_v1_1": 0,
+  "latest_pointer_changed_by_ew_b_v1_1": 0,
+  "active_cdx_lmdb_rebuild_by_ew_b_v1_1": 0,
+  "cxx_behavior_changed_by_ew_b_v1_1": 0,
+  "next_gate": "HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10EX_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_STAGING_PACKAGE",
+  "preview_rows": [
+    {
+      "registration_item": "MAINT_LANE_REGISTRATION",
+      "decision": "adopt_preview",
+      "preview_note": "Register generated HELP maintenance as a MAINT-visible messaging/help maintenance lane; MAINT remains read-only."
+    },
+    {
+      "registration_item": "CMDHELP_BOUNDARY",
+      "decision": "adopt_preview",
+      "preview_note": "Declare CMDHELP as current HELP DATA build/report owner; Python engine supports validation/proof and does not replace CMDHELP BUILD."
+    },
+    {
+      "registration_item": "HELPDATA_BRIDGE_BOUNDARY",
+      "decision": "adopt_preview",
+      "preview_note": "Preserve helpdata_cmdhelp_bridge as C++ artifact source path from docs/messages/source mining/@dottalk.usage."
+    },
+    {
+      "registration_item": "PYTHON_ENGINE_REGISTRATION",
+      "decision": "adopt_preview",
+      "preview_note": "Register Python 3.12 help_generator package as canonical repeatable maintenance logic."
+    },
+    {
+      "registration_item": "POWERSHELL_POLICY",
+      "decision": "adopt_preview",
+      "preview_note": "Register PowerShell wrappers as convenience launchers only."
+    },
+    {
+      "registration_item": "CXX_CONTRACT_BEHAVIOR_HELD",
+      "decision": "adopt_preview",
+      "preview_note": "Register generated_help_runtime_contract.* as behavior-held contract surface, not runtime behavior."
+    },
+    {
+      "registration_item": "DOTSCRIPT_SMOKE_CONTRACT",
+      "decision": "adopt_preview",
+      "preview_note": "Use self-contained SETPATH DBF/INDEXES runtime smoke DotScripts; no DO cmdhelp or GOTO <n>."
+    },
+    {
+      "registration_item": "TRANSCRIPT_REVIEW_CONTRACT",
+      "decision": "adopt_preview",
+      "preview_note": "Require transcript review proof for runtime visibility."
+    },
+    {
+      "registration_item": "CMDHELPCHK_INTEGRATION",
+      "decision": "hold",
+      "preview_note": "CMDHELPCHK apply/integration remains a separate gate."
+    },
+    {
+      "registration_item": "CMAKE_RUNTIME_WIRING",
+      "decision": "hold",
+      "preview_note": "Do not wire generated_help_runtime_contract.* into build/runtime without separate authorization."
+    },
+    {
+      "registration_item": "ACTIVE_HELP_MUTATION",
+      "decision": "hold",
+      "preview_note": "Direct active HELP writes/apply remain explicit authorization gates."
+    },
+    {
+      "registration_item": "LATEST_CDX_LMDB_AUTOMATION",
+      "decision": "hold",
+      "preview_note": "Latest pointer and active CDX/LMDB automation remain held."
+    },
+    {
+      "registration_item": "MAINT_STATUS_FUTURE_PATCH",
+      "decision": "provisional",
+      "preview_note": "Future patch may add MAINT status text for generated HELP engine after review."
+    },
+    {
+      "registration_item": "REGISTRATION_ARTIFACT_SELECTION",
+      "decision": "provisional",
+      "preview_note": "Final registry artifact/table choice remains preview-only until EX-B or later."
+    }
+  ],
+  "source_checks": [
+    {
+      "source_id": "MAINT_INSPECTION_SURFACE",
+      "role": "registration/inspection surface",
+      "preferred_path": "src/cli/cmd_maint.cpp",
+      "found_path": "src\\cli\\cmd_maint.cpp",
+      "markers_passed": "7",
+      "missing_markers": ""
+    },
+    {
+      "source_id": "CMDHELP_CURRENT_HELP_DATA_SURFACE",
+      "role": "current HELP DATA build/report surface",
+      "preferred_path": "src/cli/cmdhelp.cpp",
+      "found_path": "src\\cli\\cmdhelp.cpp",
+      "markers_passed": "5",
+      "missing_markers": ""
+    },
+    {
+      "source_id": "HELPDATA_CMDHELP_BRIDGE",
+      "role": "C++ bridge from command docs/contracts/source mining to HELP DATA artifacts",
+      "preferred_path": "src/cli/helpdata_cmdhelp_bridge.cpp",
+      "found_path": "src\\cli\\helpdata_cmdhelp_bridge.cpp",
+      "markers_passed": "6",
+      "missing_markers": ""
+    },
+    {
+      "source_id": "GENERATED_HELP_CXX_RUNTIME_CONTRACT_CPP",
+      "role": "behavior-held C++ generated HELP runtime smoke contract implementation",
+      "preferred_path": "src/maintenance/generated_help_runtime_contract.cpp",
+      "found_path": "src\\maintenance\\generated_help_runtime_contract.cpp",
+      "markers_passed": "7",
+      "missing_markers": ""
+    },
+    {
+      "source_id": "GENERATED_HELP_CXX_RUNTIME_CONTRACT_HPP",
+      "role": "behavior-held C++ generated HELP runtime smoke contract declaration",
+      "preferred_path": "src/maintenance/generated_help_runtime_contract.hpp",
+      "found_path": "src\\maintenance\\generated_help_runtime_contract.hpp",
+      "markers_passed": "3",
+      "missing_markers": ""
+    }
+  ],
+  "failures": []
+}

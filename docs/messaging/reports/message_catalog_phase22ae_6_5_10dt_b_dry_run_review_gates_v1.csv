@@ -1,0 +1,7 @@
+gate_id,review_gate,required_before_apply
+DU001,Confirm active HELP hashes unchanged after DT-B staging,1
+DU002,Review corrected CATALOG/TOPIC/TOPICKEY/CMDKEY convention in dry-run deltas,1
+DU003,Review TOPICKEY/CMDKEY collisions against active HELP_TOPIC/COMMANDS/CMD_ARGS,1
+DU004,Review CATALOG value before any apply,1
+DU005,Confirm HELP_LINE C(240) safety margins,1
+DU006,Require separate explicit authorization for any active HELP write package,1

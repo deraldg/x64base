@@ -1,0 +1,51 @@
+# MESSAGE_LOCALE_PHASE22AE_6_5_10GF_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_DRY_RUN_EXECUTION_AUTHORIZATION_REVIEW_REPORT_ONLY
+
+Status: MESSAGE_CATALOG_PHASE22AE_6_5_10GF_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_DRY_RUN_EXECUTION_AUTHORIZATION_REVIEW_REPORT_ONLY_GREEN_AUTHORIZATION_REVIEW_ACCEPTED_APPLY_HELD
+
+- validation issues: 0
+- validation failures: 0
+- validation warnings: 2
+- GE-B green status found: 1
+- GE-B savepoint present: 1
+- GE-B controlled apply execution dry-run execution authorization plan ready: 1
+- GE-B active apply authorized: 0
+- GE-B dry-run execution: 0
+- GD-B controlled apply execution dry-run execution staging review accepted: 1
+- GD-B active apply authorized: 0
+- GD-B dry-run execution: 0
+- GC-B controlled apply execution dry-run execution staging ready: 1
+- GC-B active apply authorized: 0
+- GC-B dry-run execution: 0
+- GB-B controlled apply execution dry-run execution plan ready: 1
+- GB-B active apply authorized: 0
+- GB-B dry-run execution: 0
+- GA-B controlled apply execution dry-run staging review accepted: 1
+- GA-B active apply authorized: 0
+- GA-B dry-run execution: 0
+- FX-B controlled apply execution final authorization review accepted: 1
+- FX-B active apply authorized: 0
+- GE-B authorization plan rows: 20
+- GE-B authorization plan rows reviewed: 20
+- GD-B review rows observed: 21
+- GC-B dry-run execution staging rows observed: 19
+- GB-B dry-run execution plan rows observed: 18
+- staged artifact marker checks passed: 13 / 13
+- aggregate prior marker checks passed: 104 / 104
+- review rows: 22
+- review accept/hold/warn rows: 20 / 0 / 2
+- MAINT/CMDHELP controlled apply execution dry-run execution authorization review accepted: 1
+- active apply authorized by GF-B: 0
+- recommend next gate report-only: 1
+- dry-run execution by GF-B: 0
+- authorization execution by GF-B: 0
+- registration execution by GF-B: 0
+- source files written by GF-B: 0
+- active HELP DBF write by GF-B: 0
+- HELP DATA apply by GF-B: 0
+- CMDHELPCHK apply by GF-B: 0
+- latest pointer changed by GF-B: 0
+- active CDX/LMDB rebuild by GF-B: 0
+- C++ behavior changed by GF-B: 0
+- manifest: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10gf_b_maint_cmdhelp_aligned_registration_apply_execution_controlled_apply_execution_dry_run_execution_authorization_review_report_only_v1\manifests\MESSAGE_LOCALE_PHASE22AE_6_5_10GF_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_DRY_RUN_EXECUTION_AUTHORIZATION_REVIEW_REPORT_ONLY.json
+- review csv: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10gf_b_maint_cmdhelp_aligned_registration_apply_execution_controlled_apply_execution_dry_run_execution_authorization_review_report_only_v1\manifests\MESSAGE_LOCALE_PHASE22AE_6_5_10GF_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_DRY_RUN_EXECUTION_AUTHORIZATION_REVIEW_ROWS.csv
+- next gate: HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10GG_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_DRY_RUN_EXECUTION_FINAL_PRECHECK_REPORT_ONLY

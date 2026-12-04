@@ -1,0 +1,5 @@
+finding_id,finding,severity
+DU_FIND_001,Corrected fenced dry-run deltas use active DOT|TOPIC key convention.,INFO
+DU_FIND_002,Active HELP DBF hashes are unchanged if all hash_match rows pass.,INFO
+DU_FIND_003,"Delta scope remains 3 topics, 3 artifacts, 3 sections, and 3 lines.",INFO
+DU_FIND_004,"Next risk is active collision/readback, not dry-run row generation.",REVIEW

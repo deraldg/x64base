@@ -1,0 +1,9 @@
+row,review_item,source_stage_row,verdict,rationale,purpose
+1,precondition_snapshot,1,accept,Report-only staging row keeps mutation boundary at zero.,Capture EZ-B green/savepoint and carry forward EY-B warning state.
+2,registration_scope_candidates,2,accept,Report-only staging row keeps mutation boundary at zero.,Stage adopted MAINT/CMDHELP registration scope for review without executing registration.
+3,held_and_provisional_non_apply_list,3,accept,Report-only staging row keeps mutation boundary at zero.,Carry held/provisional registration rows as explicit non-apply rows until separately authorized.
+4,active_help_boundary_guard,4,accept,Report-only staging row keeps mutation boundary at zero.,"Document that FA-B does not write active HELP DBF, HELP DATA, CDX, LMDB, or latest pointers."
+5,cmdhelpchk_boundary_guard,5,accept,Report-only staging row keeps mutation boundary at zero.,Document that FA-B does not apply CMDHELPCHK changes or alter command behavior.
+6,rollback_and_apply_hold_notes,6,accept,Report-only staging row keeps mutation boundary at zero.,Stage notes for later apply package: backups and rollback evidence must exist before any active write gate.
+7,ey_b_acceptance_detector_warning,carry-forward,hold,The EY-B accepted detector mismatch is kept visible and blocks any direct active apply jump.,Carry-forward warning review.
+8,next_gate_policy,FB-B,recommend-report-only,"Next gate should remain a report-only execution plan, with explicit authorization required before active writes.",Gate policy review.

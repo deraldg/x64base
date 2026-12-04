@@ -1,0 +1,9 @@
+{
+  "phase": "22AE.6.5.10DSR-B",
+  "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10DSR_B_ACTIVE_HELP_KEY_CONVENTION_REPAIR_PLAN_GREEN_DTB_HELD_KEY_POLICY_CORRECTED",
+  "active_help_key_convention": "CATALOG|TOPIC",
+  "old_dt_b_held_superseded_if_not_run": true,
+  "rebuild_dt_b_required": true,
+  "active_writes_authorized_now": false,
+  "next_gate": "HOLD_OR_REBUILD_PHASE22AE_6_5_10DT_B_PACKAGE_LOCAL_SOURCE_LOCALE_HELP_DRY_RUN_STAGING_PLAN_WITH_ACTIVE_KEY_POLICY"
+}

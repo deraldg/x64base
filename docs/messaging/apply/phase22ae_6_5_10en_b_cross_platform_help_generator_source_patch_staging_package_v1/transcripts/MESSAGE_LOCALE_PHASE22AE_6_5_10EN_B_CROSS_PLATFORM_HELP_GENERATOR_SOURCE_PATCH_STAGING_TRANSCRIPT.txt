@@ -1,0 +1,25 @@
+MESSAGE_CATALOG_PHASE22AE_6_5_10EN_B_CROSS_PLATFORM_HELP_GENERATOR_SOURCE_PATCH_STAGING_PACKAGE_BLOCKED_REVIEW_REQUIRED
+  validation issues: 1
+  validation failures: 1
+  validation warnings: 0
+  EM-B green status found: 1
+  EM-B savepoint present: 1
+  execute authorized patch flag: 1
+  implementation executed by EN-B: 1
+  source/tooling files planned: 10
+  source/tooling files written by EN-B: 10
+  backup files created: 0
+  Python selftest run: 1
+  Python selftest passed: 0
+  active HELP DBF write by EN-B: 0
+  HELP DATA apply by EN-B: 0
+  CMDHELPCHK apply by EN-B: 0
+  latest pointer changed by EN-B: 0
+  active CDX/LMDB rebuild by EN-B: 0
+  C++ behavior changed by EN-B: 0
+  transcript captured: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10en_b_cross_platform_help_generator_source_patch_staging_package_v1\transcripts\MESSAGE_LOCALE_PHASE22AE_6_5_10EN_B_CROSS_PLATFORM_HELP_GENERATOR_SOURCE_PATCH_STAGING_TRANSCRIPT.txt
+  source patch staging report: D:\code\ccode\docs\messaging\reports\MESSAGE_LOCALE_PHASE22AE_6_5_10EN_B_CROSS_PLATFORM_HELP_GENERATOR_SOURCE_PATCH_STAGING_REPORT.md
+  next gate: HOLD_FOR_EN_B_SOURCE_PATCH_STAGING_REVIEW
+  reports: D:\code\ccode\docs\messaging\reports
+  failures:
+    - Python generated HELP selftest failed with exit code 1

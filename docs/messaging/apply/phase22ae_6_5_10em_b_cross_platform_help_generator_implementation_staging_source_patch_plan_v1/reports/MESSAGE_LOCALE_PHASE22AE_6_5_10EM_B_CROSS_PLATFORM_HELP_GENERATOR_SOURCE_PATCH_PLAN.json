@@ -1,0 +1,252 @@
+{
+  "metrics": {
+    "active_cdx_lmdb_rebuild_by_em_b": 0,
+    "active_help_dbf_write_by_em_b": 0,
+    "cmdhelpchk_apply_by_em_b": 0,
+    "created_at_utc": "2026-06-10T15:02:14Z",
+    "cxx_patch_targets_planned": 2,
+    "el_b_green_status_found": 1,
+    "el_b_savepoint_present": 1,
+    "failures": [],
+    "help_data_apply_by_em_b": 0,
+    "implementation_executed_by_em_b": 0,
+    "latest_pointer_changed_by_em_b": 0,
+    "next_gate": "HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10EN_B_CROSS_PLATFORM_HELP_GENERATOR_SOURCE_PATCH_STAGING_PACKAGE",
+    "python_patch_targets_planned": 6,
+    "repo_root": "D:\\code\\ccode",
+    "runtime_dotscript_contracts_planned": 3,
+    "source_files_written_by_em_b": 0,
+    "source_patch_plan_rows": 14,
+    "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10EM_B_CROSS_PLATFORM_HELP_GENERATOR_IMPLEMENTATION_STAGING_SOURCE_PATCH_PLAN_GREEN_REPORT_ONLY_PATCH_SCOPE_CAPTURED_IMPLEMENTATION_HELD",
+    "tests_docs_gate_rows_planned": 3,
+    "validation_failures": 0,
+    "validation_issues": 0,
+    "validation_warnings": 0
+  },
+  "rows": [
+    {
+      "candidate_targets": [
+        "scripts/dtx_app.py",
+        "scripts/DotTalkDB_sql.py",
+        "scripts/demo_pydottalk.py",
+        "tools/toolsscan_commands.py",
+        "tools/manualgen/manualgen.py",
+        "scripts/clone_dbf_with_memo.py"
+      ],
+      "future_gate": "EN-B guarded source/tooling patch staging after file review",
+      "implementation_now": "0",
+      "patch_area": "python_package_layout",
+      "patch_intent": "Create or standardize a Python 3.12 maintenance module for generated HELP lanes.",
+      "required_contract": "Cross-platform pathlib/argparse engine; no PowerShell-only logic; timezone-aware UTC; deterministic JSON/CSV/Markdown outputs.",
+      "row_id": "EMB-001"
+    },
+    {
+      "candidate_targets": [
+        "scripts/dtx_app.py",
+        "scripts/DotTalkDB_sql.py",
+        "scripts/demo_pydottalk.py",
+        "tools/toolsscan_commands.py",
+        "tools/manualgen/manualgen.py",
+        "scripts/clone_dbf_with_memo.py",
+        "tools/help/cmdhelpchk_v2_scan.py",
+        "tools/datadict/diff/redoc_diff.py"
+      ],
+      "future_gate": "EN-B patch staging",
+      "implementation_now": "0",
+      "patch_area": "candidate_row_generation",
+      "patch_intent": "Generate complete HELP_TOPIC/HELP_ARTIFACTS/HELP_SECTION/HELP_LINE rows before any active append.",
+      "required_contract": "Reject missing numeric/link/count/text fields before active apply; produce repair-free candidate rows.",
+      "row_id": "EMB-002"
+    },
+    {
+      "candidate_targets": [
+        "docs/messaging/contracts/help_schema_contract.json (candidate new artifact)",
+        "docs/messaging/reports/*schema* (evidence if present)"
+      ],
+      "future_gate": "EN-B patch staging",
+      "implementation_now": "0",
+      "patch_area": "schema_manifest",
+      "patch_intent": "Move active HELP field requirements into a machine-readable manifest used by generator and validator.",
+      "required_contract": "Schema manifest must be downstream evidence/contract, not active HELP mutation.",
+      "row_id": "EMB-003"
+    },
+    {
+      "candidate_targets": [
+        "scripts/dtx_app.py",
+        "scripts/DotTalkDB_sql.py",
+        "scripts/demo_pydottalk.py",
+        "tools/toolsscan_commands.py",
+        "tools/manualgen/manualgen.py",
+        "scripts/clone_dbf_with_memo.py",
+        "tools/help/cmdhelpchk_v2_scan.py",
+        "tools/datadict/diff/redoc_diff.py"
+      ],
+      "future_gate": "EN-B patch staging",
+      "implementation_now": "0",
+      "patch_area": "collision_classifier",
+      "patch_intent": "Preserve DY-B classification behavior: exact active key/text collisions block; backup mirrors and generic markers do not.",
+      "required_contract": "Classifier emits blocking/nonblocking rows with reason codes and source provenance.",
+      "row_id": "EMB-004"
+    },
+    {
+      "candidate_targets": [
+        "scripts/dtx_app.py",
+        "scripts/DotTalkDB_sql.py",
+        "scripts/demo_pydottalk.py",
+        "tools/toolsscan_commands.py",
+        "tools/manualgen/manualgen.py",
+        "scripts/clone_dbf_with_memo.py",
+        "tools/help/cmdhelpchk_v2_scan.py",
+        "tools/datadict/diff/redoc_diff.py"
+      ],
+      "future_gate": "EN-B patch staging",
+      "implementation_now": "0",
+      "patch_area": "runtime_smoke_generator",
+      "patch_intent": "Generate self-contained DotScript runtime smokes with explicit SETPATH DBF/INDEXES and real recnos or proven lookup commands.",
+      "required_contract": "No DO cmdhelp; no copied system .dts; no unresolved placeholders such as GOTO <n>.",
+      "row_id": "EMB-005"
+    },
+    {
+      "candidate_targets": [
+        "scripts/dtx_app.py",
+        "scripts/DotTalkDB_sql.py",
+        "scripts/demo_pydottalk.py",
+        "tools/toolsscan_commands.py",
+        "tools/manualgen/manualgen.py",
+        "scripts/clone_dbf_with_memo.py",
+        "tools/help/cmdhelpchk_v2_scan.py",
+        "tools/datadict/diff/redoc_diff.py"
+      ],
+      "future_gate": "EN-B patch staging",
+      "implementation_now": "0",
+      "patch_area": "runtime_execution_contract",
+      "patch_intent": "Replace default stdin piping with prepare-run-review contract.",
+      "required_contract": "Python prepares .dts; DotTalk++ runs DOTSCRIPT ... OUT; Python reviews transcript. PowerShell wrapper remains optional only.",
+      "row_id": "EMB-006"
+    },
+    {
+      "candidate_targets": [
+        "scripts/dtx_app.py",
+        "scripts/DotTalkDB_sql.py",
+        "scripts/demo_pydottalk.py",
+        "tools/toolsscan_commands.py",
+        "tools/manualgen/manualgen.py",
+        "scripts/clone_dbf_with_memo.py",
+        "tools/help/cmdhelpchk_v2_scan.py",
+        "tools/datadict/diff/redoc_diff.py"
+      ],
+      "future_gate": "EN-B patch staging",
+      "implementation_now": "0",
+      "patch_area": "transcript_review",
+      "patch_intent": "Formalize EI-B v1.2 transcript review rules.",
+      "required_contract": "Startup marker optional for DOTSCRIPT OUT; active HELP workspace, target keys, recnos, MSG22AE/CANDIDATE required; old blank and bad GOTO patterns forbidden.",
+      "row_id": "EMB-007"
+    },
+    {
+      "candidate_targets": [
+        "src/cli/main.cpp",
+        "src/cli/shell.cpp",
+        "src/cli/cmd_go.cpp",
+        "src/cli/cmd_if.cpp",
+        "src/cli/colors.cpp",
+        "src/cli/colors.hpp",
+        "src/cli/foxref.cpp",
+        "src/cli/screen.cpp"
+      ],
+      "future_gate": "EN-B C++ source patch plan only",
+      "implementation_now": "0",
+      "patch_area": "cxx_dotscript_contracts",
+      "patch_intent": "Review/possibly patch C++ DotScript transcript and resolution docs/contracts without changing behavior unless authorized.",
+      "required_contract": "If behavior/syntax changes, update @dottalk.usage/source-comment contracts in same guarded package.",
+      "row_id": "EMB-008"
+    },
+    {
+      "candidate_targets": [
+        "src/cli/main.cpp",
+        "src/cli/shell.cpp",
+        "src/cli/cmd_go.cpp",
+        "src/cli/cmd_if.cpp",
+        "src/cli/colors.cpp",
+        "src/cli/colors.hpp",
+        "src/cli/foxref.cpp",
+        "src/cli/screen.cpp",
+        "src/cli/textio.cpp",
+        "src/cli/cmd_cdx.cpp"
+      ],
+      "future_gate": "EN-B C++ source patch plan only",
+      "implementation_now": "0",
+      "patch_area": "cxx_help_readback_surface",
+      "patch_intent": "Plan native read-only HELP proof surfaces so Python does not guess runtime behavior.",
+      "required_contract": "Non-mutating commands/API for HELP workspace open/readback by key/recno; no active HELP apply in this patch plan.",
+      "row_id": "EMB-009"
+    },
+    {
+      "candidate_targets": [
+        "tests/messaging/help_generator/* (candidate)",
+        "tools/messaging/tests/* (candidate)",
+        "docs/messaging/apply/*/runtime/*.dts (prototype evidence)"
+      ],
+      "future_gate": "EN-B test staging plan",
+      "implementation_now": "0",
+      "patch_area": "test_smoke_contracts",
+      "patch_intent": "Create repeatable tests for generated row completeness and runtime smoke generation.",
+      "required_contract": "Tests must fail on blank generated numeric/link/count fields, GOTO <n>, DO cmdhelp, and shell-pipe-only runtime proof.",
+      "row_id": "EMB-010"
+    },
+    {
+      "candidate_targets": [
+        "scripts/dtx_app.py",
+        "scripts/DotTalkDB_sql.py",
+        "scripts/demo_pydottalk.py",
+        "tools/toolsscan_commands.py",
+        "tools/manualgen/manualgen.py",
+        "scripts/clone_dbf_with_memo.py",
+        "tools/help/cmdhelpchk_v2_scan.py",
+        "tools/datadict/diff/redoc_diff.py"
+      ],
+      "future_gate": "EN-B patch staging",
+      "implementation_now": "0",
+      "patch_area": "savepoint_and_status_contract",
+      "patch_intent": "Standardize green/blocked status, savepoint detection, and duplicate savepoint handling across Python tools.",
+      "required_contract": "Savepoints are append-only; duplicate entries are tolerated but treated as duplicate journal entries, not duplicate apply events.",
+      "row_id": "EMB-011"
+    },
+    {
+      "candidate_targets": [
+        "tools/**/*.ps1",
+        "README_*",
+        "docs/messaging/apply/*/tools/*.ps1"
+      ],
+      "future_gate": "EN-B wrapper staging",
+      "implementation_now": "0",
+      "patch_area": "shell_wrapper_transition",
+      "patch_intent": "Keep PowerShell as convenience launcher only and add cross-platform Python invocation instructions.",
+      "required_contract": "Canonical logic must run as python module/script; wrappers must not contain maintenance decisions.",
+      "row_id": "EMB-012"
+    },
+    {
+      "candidate_targets": [
+        "docs/messaging/MAINTENANCE.md (candidate)",
+        "docs/messaging/reports/MESSAGE_LOCALE_PHASE22AE_6_5_10EK_B_REPEATABLE_HELP_SUPPORT_RULES.md"
+      ],
+      "future_gate": "EN-B documentation staging",
+      "implementation_now": "0",
+      "patch_area": "documentation_and_support_rules",
+      "patch_intent": "Promote EJ/EK/EL support rules into permanent maintenance docs.",
+      "required_contract": "Docs must clearly separate implemented evidence, support doctrine, and future work.",
+      "row_id": "EMB-013"
+    },
+    {
+      "candidate_targets": [
+        "Python gate manifest/helper module (candidate)",
+        "docs/messaging/contracts/maintenance_gates.json (candidate)"
+      ],
+      "future_gate": "Every future generated HELP maintenance phase",
+      "implementation_now": "0",
+      "patch_area": "held_mutation_gates",
+      "patch_intent": "Keep active HELP, CMDHELPCHK, source, latest pointer, CDX, and LMDB as separate explicit gates.",
+      "required_contract": "Implementation patches may change generator/tooling only; active data/catalog/runtime mutations remain separately authorized.",
+      "row_id": "EMB-014"
+    }
+  ]
+}

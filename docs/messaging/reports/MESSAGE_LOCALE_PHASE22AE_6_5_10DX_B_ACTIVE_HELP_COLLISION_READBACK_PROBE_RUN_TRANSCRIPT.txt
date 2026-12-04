@@ -1,0 +1,58 @@
+MESSAGE_LOCALE_PHASE22AE_6_5_10DX_B_ACTIVE_HELP_COLLISION_READBACK_PROBE_RUN transcript
+created_at_utc: 2026-06-10T03:09:36+00:00
+status: MESSAGE_CATALOG_PHASE22AE_6_5_10DX_B_ACTIVE_HELP_COLLISION_READBACK_PROBE_COLLISIONS_FOUND_APPLY_HELD
+repo_root: D:\code\ccode
+
+Preconditions:
+  DW-B status green: 1
+  DW-B savepoint present: 1
+  DW-B proposed key candidates file: D:\code\ccode\docs\messaging\reports\MESSAGE_LOCALE_PHASE22AE_6_5_10DW_B_ACTIVE_HELP_COLLISION_READBACK_PROBE_STAGING_PROPOSED_KEY_CANDIDATES.csv
+  DW-B active HELP candidate files file: D:\code\ccode\docs\messaging\reports\MESSAGE_LOCALE_PHASE22AE_6_5_10DW_B_ACTIVE_HELP_COLLISION_READBACK_PROBE_STAGING_ACTIVE_HELP_CANDIDATE_FILES.csv
+
+Read-only probe:
+  proposed key candidates loaded: 58
+  probeable key candidates: 53
+  active HELP candidate files loaded: 148
+  active HELP files read successfully: 42
+  active HELP files unreadable: 106
+  active HELP files missing: 0
+  report/phase mirrors skipped: 4
+  non-active data candidates skipped: 102
+  potential collision matches: 111
+
+Boundary:
+  active DBF/CDX/LMDB write authorized now: 0
+  active DBF/CDX/LMDB write executed now: 0
+  HELP DATA apply executed: 0
+  CMDHELPCHK apply executed: 0
+  source mutation executed now: 0
+  latest pointer changed by DX-B: 0
+
+next_gate: HOLD_FOR_COLLISION_REVIEW_BEFORE_ANY_APPLY
+
+Potential collision matches observed; review is required before any apply.
+  HELP_LINE CONFID=CANDIDATE in D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10AZ_HELP_CMDHELPCHK_BACKUP_20260606T220820Z\dottalkpp\data\dbf\help\help_line.dbf (dbf:TEXT row 3961)
+  HELP_LINE CONFID=CANDIDATE in D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10AZ_HELP_CMDHELPCHK_BACKUP_20260606T220820Z\dottalkpp\data\dbf\help\help_line.dbf (dbf:TEXT row 3964)
+  HELP_LINE CONFID=CANDIDATE in D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10AZ_HELP_CMDHELPCHK_BACKUP_20260606T220820Z\dottalkpp\data\dbf\help\help_line.dbf (dbf:TEXT row 3967)
+  HELP_LINE CONFID=CANDIDATE in D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10AZ_HELP_CMDHELPCHK_BACKUP_20260606T220820Z\dottalkpp\data\dbf\help\help_line.dbf (dbf:TEXT row 3970)
+  HELP_LINE CONFID=CANDIDATE in D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10AZ_HELP_CMDHELPCHK_BACKUP_20260606T220820Z\dottalkpp\data\dbf\help\help_line.dbf (dbf:TEXT row 3973)
+  HELP_LINE CONFID=CANDIDATE in D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10AZ_HELP_CMDHELPCHK_BACKUP_20260606T220820Z\dottalkpp\data\dbf\help\help_line.dbf (dbf:TEXT row 3976)
+  HELP_LINE CONFID=CANDIDATE in D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10AZ_HELP_CMDHELPCHK_BACKUP_20260606T220820Z\dottalkpp\data\dbf\help\help_line.dbf (dbf:TEXT row 4671)
+  HELP_LINE CONFID=CANDIDATE in D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10AZ_HELP_CMDHELPCHK_BACKUP_20260606T220820Z\dottalkpp\data\dbf\help\help_line.dbf (dbf:TEXT row 4674)
+  HELP_LINE CONFID=CANDIDATE in D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10AZ_HELP_CMDHELPCHK_BACKUP_20260606T220820Z\dottalkpp\data\dbf\help\help_line.dbf (dbf:TEXT row 4677)
+  HELP_LINE CONFID=CANDIDATE in D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10AZ_HELP_CMDHELPCHK_BACKUP_20260606T220820Z\dottalkpp\data\dbf\help\help_line.dbf (dbf:TEXT row 4680)
+  HELP_LINE CONFID=CANDIDATE in D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10AZ_HELP_CMDHELPCHK_BACKUP_20260606T220820Z\dottalkpp\data\dbf\help\help_line.dbf (dbf:TEXT row 4683)
+  HELP_LINE CONFID=CANDIDATE in D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10AZ_HELP_CMDHELPCHK_BACKUP_20260606T220820Z\dottalkpp\data\dbf\help\help_line.dbf (dbf:TEXT row 4686)
+  HELP_LINE CONFID=CANDIDATE in D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10AZ_HELP_CMDHELPCHK_BACKUP_20260606T220820Z\dottalkpp\data\dbf\help\help_line.dbf (dbf:TEXT row 4689)
+  HELP_LINE CONFID=CANDIDATE in D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10AZ_HELP_CMDHELPCHK_BACKUP_20260606T220820Z\dottalkpp\data\dbf\help\help_line.dbf (dbf:TEXT row 5214)
+  HELP_LINE CONFID=CANDIDATE in D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10AZ_HELP_CMDHELPCHK_BACKUP_20260606T220820Z\dottalkpp\data\dbf\help\help_line.dbf (dbf:TEXT row 5217)
+  HELP_LINE CONFID=CANDIDATE in D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10AZ_HELP_CMDHELPCHK_BACKUP_20260606T220820Z\dottalkpp\data\dbf\help\help_line.dbf (dbf:TEXT row 5307)
+  HELP_LINE CONFID=CANDIDATE in D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10AZ_HELP_CMDHELPCHK_BACKUP_20260606T220820Z\dottalkpp\data\dbf\help\help_line.dbf (dbf:TEXT row 6093)
+  HELP_LINE CONFID=CANDIDATE in D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10AZ_HELP_CMDHELPCHK_BACKUP_20260606T220820Z\dottalkpp\data\dbf\help\help_line.dbf (dbf:TEXT row 6592)
+  HELP_LINE CONFID=CANDIDATE in D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10AZ_HELP_CMDHELPCHK_BACKUP_20260606T220820Z\dottalkpp\data\help\help_line.dbf (dbf:TEXT row 4042)
+  HELP_LINE CONFID=CANDIDATE in D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10AZ_HELP_CMDHELPCHK_BACKUP_20260606T220820Z\dottalkpp\data\help\help_line.dbf (dbf:TEXT row 4045)
+  HELP_LINE CONFID=CANDIDATE in D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10AZ_HELP_CMDHELPCHK_BACKUP_20260606T220820Z\dottalkpp\data\help\help_line.dbf (dbf:TEXT row 4048)
+  HELP_LINE CONFID=CANDIDATE in D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10AZ_HELP_CMDHELPCHK_BACKUP_20260606T220820Z\dottalkpp\data\help\help_line.dbf (dbf:TEXT row 4051)
+  HELP_LINE CONFID=CANDIDATE in D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10AZ_HELP_CMDHELPCHK_BACKUP_20260606T220820Z\dottalkpp\data\help\help_line.dbf (dbf:TEXT row 4054)
+  HELP_LINE CONFID=CANDIDATE in D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10AZ_HELP_CMDHELPCHK_BACKUP_20260606T220820Z\dottalkpp\data\help\help_line.dbf (dbf:TEXT row 4057)
+  HELP_LINE CONFID=CANDIDATE in D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10AZ_HELP_CMDHELPCHK_BACKUP_20260606T220820Z\dottalkpp\data\help\help_line.dbf (dbf:TEXT row 4228)

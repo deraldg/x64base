@@ -1,0 +1,191 @@
+{
+  "summary": {
+    "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10FC_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_PLAN_REPORT_ONLY_GREEN_EXECUTION_PLAN_READY_APPLY_HELD",
+    "created_at_utc": "2026-06-10T22:47:27Z",
+    "repo_root": "D:\\code\\ccode",
+    "fb_b_report": "D:\\code\\ccode\\docs\\messaging\\reports\\MESSAGE_LOCALE_PHASE22AE_6_5_10FB_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_STAGING_REVIEW_REPORT_ONLY.md",
+    "fb_b_review_csv": "D:\\code\\ccode\\docs\\messaging\\apply\\phase22ae_6_5_10fb_b_maint_cmdhelp_aligned_registration_staging_review_report_only_v1\\manifests\\MESSAGE_LOCALE_PHASE22AE_6_5_10FB_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_STAGING_REVIEW_ROWS.csv",
+    "validation_issues": 0,
+    "validation_failures": 0,
+    "validation_warnings": 2,
+    "fb_b_green_status_found": 1,
+    "fb_b_savepoint_present": 1,
+    "fb_b_staging_review_accepted": 1,
+    "fa_b_green_status_found": 1,
+    "fa_b_savepoint_present": 1,
+    "ez_b_green_status_found": 1,
+    "ez_b_savepoint_present": 1,
+    "ey_b_green_status_found": 1,
+    "ey_b_savepoint_present": 1,
+    "fb_b_warning_count_carried_forward": 2,
+    "fa_b_warning_count_carried_forward": 2,
+    "ez_b_warning_count_carried_forward": 1,
+    "ey_b_staging_review_accepted": 0,
+    "fb_b_review_rows": 8,
+    "fb_b_review_accept_hold_recommend_rows": "6 / 1 / 1",
+    "execution_plan_rows": 8,
+    "execution_plan_ready": 1,
+    "active_apply_authorized_by_fc_b": 0,
+    "staged_artifact_marker_checks_passed": 17,
+    "staged_artifact_marker_checks_total": 17,
+    "recommend_next_gate_report_only": 1,
+    "registration_execution_by_fc_b": 0,
+    "source_files_written_by_fc_b": 0,
+    "active_help_dbf_write_by_fc_b": 0,
+    "help_data_apply_by_fc_b": 0,
+    "cmdhelpchk_apply_by_fc_b": 0,
+    "latest_pointer_changed_by_fc_b": 0,
+    "active_cdx_lmdb_rebuild_by_fc_b": 0,
+    "cpp_behavior_changed_by_fc_b": 0,
+    "next_gate": "HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10FD_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_STAGING_REPORT_ONLY"
+  },
+  "execution_plan_rows": [
+    {
+      "row": "1",
+      "execution_step": "plan_apply_for_precondition_snapshot",
+      "source_evidence": "FB-B accepted staging-review row",
+      "planned_action": "stage explicit active-apply instruction for later authorization only",
+      "authorization_required": "1",
+      "mutation_by_fc_b": "0",
+      "guard": "do not execute in FC-B; require next gate package and explicit user authorization"
+    },
+    {
+      "row": "2",
+      "execution_step": "plan_apply_for_registration_scope_candidates",
+      "source_evidence": "FB-B accepted staging-review row",
+      "planned_action": "stage explicit active-apply instruction for later authorization only",
+      "authorization_required": "1",
+      "mutation_by_fc_b": "0",
+      "guard": "do not execute in FC-B; require next gate package and explicit user authorization"
+    },
+    {
+      "row": "3",
+      "execution_step": "plan_apply_for_held_and_provisional_non_apply_list",
+      "source_evidence": "FB-B accepted staging-review row",
+      "planned_action": "stage explicit active-apply instruction for later authorization only",
+      "authorization_required": "1",
+      "mutation_by_fc_b": "0",
+      "guard": "do not execute in FC-B; require next gate package and explicit user authorization"
+    },
+    {
+      "row": "4",
+      "execution_step": "plan_apply_for_active_help_boundary_guard",
+      "source_evidence": "FB-B accepted staging-review row",
+      "planned_action": "stage explicit active-apply instruction for later authorization only",
+      "authorization_required": "1",
+      "mutation_by_fc_b": "0",
+      "guard": "do not execute in FC-B; require next gate package and explicit user authorization"
+    },
+    {
+      "row": "5",
+      "execution_step": "plan_apply_for_cmdhelpchk_boundary_guard",
+      "source_evidence": "FB-B accepted staging-review row",
+      "planned_action": "stage explicit active-apply instruction for later authorization only",
+      "authorization_required": "1",
+      "mutation_by_fc_b": "0",
+      "guard": "do not execute in FC-B; require next gate package and explicit user authorization"
+    },
+    {
+      "row": "6",
+      "execution_step": "plan_apply_for_rollback_and_apply_hold_notes",
+      "source_evidence": "FB-B accepted staging-review row",
+      "planned_action": "stage explicit active-apply instruction for later authorization only",
+      "authorization_required": "1",
+      "mutation_by_fc_b": "0",
+      "guard": "do not execute in FC-B; require next gate package and explicit user authorization"
+    },
+    {
+      "row": "7",
+      "execution_step": "carry_forward_ey_b_acceptance_detector_warning",
+      "source_evidence": "EY-B/FA-B/FB-B warning chain",
+      "planned_action": "keep detector mismatch visible and require review before any active apply",
+      "authorization_required": "1",
+      "mutation_by_fc_b": "0",
+      "guard": "warning does not block report-only planning; it blocks direct active apply"
+    },
+    {
+      "row": "8",
+      "execution_step": "next_gate_policy",
+      "source_evidence": "FB-B recommend next gate report-only",
+      "planned_action": "authorize FD-B apply-execution staging report-only, not active writes",
+      "authorization_required": "1",
+      "mutation_by_fc_b": "0",
+      "guard": "FD-B must remain report-only unless separately rebuilt as an explicitly authorized active-apply package"
+    }
+  ],
+  "marker_checks": [
+    {
+      "name": "fb_green_status",
+      "passed": 1
+    },
+    {
+      "name": "fb_savepoint",
+      "passed": 1
+    },
+    {
+      "name": "fb_staging_review_accepted",
+      "passed": 1
+    },
+    {
+      "name": "fb_review_csv_present",
+      "passed": 1
+    },
+    {
+      "name": "fb_review_rows_present",
+      "passed": 1
+    },
+    {
+      "name": "fb_accept_rows_present",
+      "passed": 1
+    },
+    {
+      "name": "fb_hold_rows_present",
+      "passed": 1
+    },
+    {
+      "name": "fb_recommend_rows_present",
+      "passed": 1
+    },
+    {
+      "name": "fb_recommend_next_report_only",
+      "passed": 1
+    },
+    {
+      "name": "registration_execution_by_fb_b",
+      "passed": 1
+    },
+    {
+      "name": "source_files_written_by_fb_b",
+      "passed": 1
+    },
+    {
+      "name": "active_help_dbf_write_by_fb_b",
+      "passed": 1
+    },
+    {
+      "name": "help_data_apply_by_fb_b",
+      "passed": 1
+    },
+    {
+      "name": "cmdhelpchk_apply_by_fb_b",
+      "passed": 1
+    },
+    {
+      "name": "latest_pointer_changed_by_fb_b",
+      "passed": 1
+    },
+    {
+      "name": "active_cdx/lmdb_rebuild_by_fb_b",
+      "passed": 1
+    },
+    {
+      "name": "c++_behavior_changed_by_fb_b",
+      "passed": 1
+    }
+  ],
+  "validation_warnings": [
+    "FB-B reported validation warnings: 2; carry them forward into the execution plan.",
+    "EY-B staging-review accepted detector remains not 1; FC-B creates an execution plan only and keeps apply held."
+  ],
+  "validation_issues": []
+}

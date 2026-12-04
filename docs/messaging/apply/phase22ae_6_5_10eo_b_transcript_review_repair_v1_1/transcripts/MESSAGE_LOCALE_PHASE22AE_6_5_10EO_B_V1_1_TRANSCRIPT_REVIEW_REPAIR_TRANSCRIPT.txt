@@ -1,0 +1,28 @@
+MESSAGE_CATALOG_PHASE22AE_6_5_10EO_B_TRANSCRIPT_REVIEW_REPAIR_V1_1_GREEN_TRANSCRIPT_REVIEW_PASSED_ACTIVE_DATA_HELD
+  validation issues: 0
+  validation failures: 0
+  validation warnings: 0
+  EN-B v1.1 green status found: 1
+  EN-B v1.1 savepoint present: 1
+  EO-B v1 blocked status found: 1
+  execute authorized repair flag: 1
+  implementation executed by EO-B v1.1: 1
+  source/tooling files written by EO-B v1.1: 1
+  backup files created: 1
+  Python py_compile run: 1
+  Python py_compile passed: 1
+  CLI selftest run: 1
+  CLI selftest passed: 1
+  transcript review run: 1
+  transcript review passed: 1
+  active HELP DBF write by EO-B v1.1: 0
+  HELP DATA apply by EO-B v1.1: 0
+  CMDHELPCHK apply by EO-B v1.1: 0
+  latest pointer changed by EO-B v1.1: 0
+  active CDX/LMDB rebuild by EO-B v1.1: 0
+  C++ behavior changed by EO-B v1.1: 0
+  runtime transcript reviewed: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10ei_b_active_help_runtime_smoke_validation_v1_1\transcripts\MESSAGE_LOCALE_PHASE22AE_6_5_10EI_B_ACTIVE_HELP_RUNTIME_SMOKE_VALIDATION_DOTTALK_RUNTIME_TRANSCRIPT.txt
+  transcript captured: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10eo_b_transcript_review_repair_v1_1\transcripts\MESSAGE_LOCALE_PHASE22AE_6_5_10EO_B_V1_1_TRANSCRIPT_REVIEW_REPAIR_TRANSCRIPT.txt
+  transcript review repair report: D:\code\ccode\docs\messaging\reports\MESSAGE_LOCALE_PHASE22AE_6_5_10EO_B_V1_1_TRANSCRIPT_REVIEW_REPAIR_REPORT.md
+  next gate: HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10EP_B_CROSS_PLATFORM_HELP_GENERATOR_CXX_RUNTIME_INTEGRATION_PLAN_REPORT_ONLY
+  reports: D:\code\ccode\docs\messaging\reports

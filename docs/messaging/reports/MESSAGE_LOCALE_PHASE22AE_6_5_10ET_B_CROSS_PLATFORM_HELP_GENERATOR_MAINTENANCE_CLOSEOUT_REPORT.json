@@ -1,0 +1,146 @@
+{
+  "created_at_utc": "2026-06-10T16:35:36Z",
+  "failures": [],
+  "files": [
+    {
+      "bytes": 974,
+      "exists": 1,
+      "path": "tools/messaging/help_generator/__init__.py",
+      "sha256": "20f6933effe33b1283ae84bfbbe03b8379c32615ae1308a51998b97e17e2f738"
+    },
+    {
+      "bytes": 1306,
+      "exists": 1,
+      "path": "tools/messaging/help_generator/status.py",
+      "sha256": "59ef50c4fb3c1c3536af0179d395f30a01664ac994245e78765c66feaa52a14c"
+    },
+    {
+      "bytes": 3285,
+      "exists": 1,
+      "path": "tools/messaging/help_generator/schema.py",
+      "sha256": "cc0a198d3b3aa27e8da1526ebbd9e03b4928810c6f36323a74def887c1a51785"
+    },
+    {
+      "bytes": 2601,
+      "exists": 1,
+      "path": "tools/messaging/help_generator/candidate_rows.py",
+      "sha256": "bff021d54e6fc5b9246e241bd27db8dc0d2a45665f5c383609f7295f11b8b880"
+    },
+    {
+      "bytes": 2587,
+      "exists": 1,
+      "path": "tools/messaging/help_generator/runtime_smoke.py",
+      "sha256": "b503f8af0a934c94ca04f3ba62204ba26757d8ec4a0274bdd4a5abc3da266348"
+    },
+    {
+      "bytes": 3137,
+      "exists": 1,
+      "path": "tools/messaging/help_generator/transcript_review.py",
+      "sha256": "7724260496ce9aebd8d5ac93f6fb2c979fc9c216b060d88e5ce1aed2160f2606"
+    },
+    {
+      "bytes": 5061,
+      "exists": 1,
+      "path": "tools/messaging/help_generator/cli.py",
+      "sha256": "61373163900794403d1bcee94473c62a702f514801fb9ba94d8de2b4fd307f0d"
+    },
+    {
+      "bytes": 1765,
+      "exists": 1,
+      "path": "docs/messaging/contracts/generated_help_schema_contract.json",
+      "sha256": "a9723a64e2b4279da22519b1917370c9363aaddd753a681d07445a5d3857e0ff"
+    },
+    {
+      "bytes": 1145,
+      "exists": 1,
+      "path": "docs/messaging/contracts/generated_help_runtime_smoke_contract.md",
+      "sha256": "52e847960bd7464a2a9075372dcb5fc74ef331d9936f360574111bfa4ce5d131"
+    },
+    {
+      "bytes": 1848,
+      "exists": 1,
+      "path": "docs/messaging/GENERATED_HELP_MAINTENANCE.md",
+      "sha256": "84367161d82de80322c7bc69f686d3e629469b364af45dab5673fc2ebdea9756"
+    },
+    {
+      "bytes": 1682,
+      "exists": 1,
+      "path": "src/maintenance/generated_help_runtime_contract.hpp",
+      "sha256": "7cedd01b7e1e653b995270b8196d9d09697cb7b7f6796d76093ccc675827d0e8"
+    },
+    {
+      "bytes": 2327,
+      "exists": 1,
+      "path": "src/maintenance/generated_help_runtime_contract.cpp",
+      "sha256": "02d425ad8c1ce7054b8253910a268527a1eee64bacd2de09ea1a6ea442228bd8"
+    },
+    {
+      "bytes": 1274,
+      "exists": 1,
+      "path": "docs/messaging/contracts/generated_help_cxx_runtime_contract.md",
+      "sha256": "cd4256639ccc5924cd4929f825f7f6a41be7b1c0915ffcc10e51a4eed670b8ed"
+    },
+    {
+      "bytes": 586,
+      "exists": 1,
+      "path": "docs/messaging/contracts/generated_help_cxx_runtime_contract.json",
+      "sha256": "1cb663ab88384674281dea8bdf868116248ba769814df03489b8ea3cdc0c3ef4"
+    }
+  ],
+  "held_gates": {
+    "CMDHELPCHK_apply_by_ET_B": 0,
+    "CXX_behavior_changed_by_ET_B": 0,
+    "HELP_DATA_apply_by_ET_B": 0,
+    "active_CDX_LMDB_rebuild_by_ET_B": 0,
+    "active_HELP_DBF_write_by_ET_B": 0,
+    "latest_pointer_changed_by_ET_B": 0
+  },
+  "milestones": [
+    {
+      "gate": "EK-B",
+      "green_status_found": 1,
+      "savepoint_present": 1
+    },
+    {
+      "gate": "EL-B",
+      "green_status_found": 1,
+      "savepoint_present": 1
+    },
+    {
+      "gate": "EM-B",
+      "green_status_found": 1,
+      "savepoint_present": 1
+    },
+    {
+      "gate": "EN-B v1.1",
+      "green_status_found": 1,
+      "savepoint_present": 1
+    },
+    {
+      "gate": "EO-B v1.1",
+      "green_status_found": 1,
+      "savepoint_present": 1
+    },
+    {
+      "gate": "EP-B",
+      "green_status_found": 1,
+      "savepoint_present": 1
+    },
+    {
+      "gate": "EQ-B",
+      "green_status_found": 1,
+      "savepoint_present": 1
+    },
+    {
+      "gate": "ER-B",
+      "green_status_found": 1,
+      "savepoint_present": 1
+    },
+    {
+      "gate": "ES-B",
+      "green_status_found": 1,
+      "savepoint_present": 1
+    }
+  ],
+  "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10ET_B_CROSS_PLATFORM_HELP_GENERATOR_MAINTENANCE_CLOSEOUT_REPORT_GREEN_MAINTENANCE_LANE_CLOSED_REPEATABLE_TOOLING_VALIDATED"
+}

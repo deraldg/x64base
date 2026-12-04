@@ -1,0 +1,44 @@
+MESSAGE_CATALOG_PHASE22AE_6_5_10DELIVERABLE_C_ONE_COLLAPSED_DRY_RUN_CAPTURE_EXECUTION_GREEN_CAPTURE_EXECUTED_APPLY_HELD
+  validation issues: 0
+  validation failures: 0
+  validation warnings: 2
+  Deliverable-B v1.1 green: 1
+  Deliverable-B v1.1 savepoint present: 1
+  Deliverable-B ready: 1
+  Deliverable-B protected mutation held: 1
+  Deliverable-B active apply authorized: 0
+  Deliverable-B dry-run execution: 0
+  GS-B green status found: 1
+  GS-B savepoint present: 1
+  GS-B capture execution staging ready: 1
+  GS-B staged artifact markers passed: 1
+  GS-B active apply authorized: 0
+  GS-B dry-run execution: 0
+  GR-B capture execution plan ready: 1
+  GQ-B capture final authorization review accepted: 1
+  GP-B capture final authorization ready: 1
+  GS-B capture execution staging rows observed: 21
+  GR-B capture execution plan rows observed: 20
+  GQ-B review rows observed: 24
+  GP-B final authorization rows observed: 24
+  staged capture execution contract found: 1
+  collapsed dry-run capture executed by Deliverable-C: 1
+  dry-run execution by Deliverable-C: 1
+  active apply authorized by Deliverable-C: 0
+  authorization execution by Deliverable-C: 0
+  registration execution by Deliverable-C: 0
+  source files written by Deliverable-C: 0
+  active HELP DBF write by Deliverable-C: 0
+  HELP DATA apply by Deliverable-C: 0
+  CMDHELPCHK apply by Deliverable-C: 0
+  latest pointer changed by Deliverable-C: 0
+  active CDX/LMDB rebuild by Deliverable-C: 0
+  C++ behavior changed by Deliverable-C: 0
+  report: D:\code\ccode\docs\messaging\reports\MESSAGE_LOCALE_PHASE22AE_6_5_10DELIVERABLE_C_ONE_COLLAPSED_DRY_RUN_CAPTURE_EXECUTION.md
+  apply report copy: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10deliverable_c_one_collapsed_dry_run_capture_execution_v1\MESSAGE_LOCALE_PHASE22AE_6_5_10DELIVERABLE_C_ONE_COLLAPSED_DRY_RUN_CAPTURE_EXECUTION.md
+  manifest: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10deliverable_c_one_collapsed_dry_run_capture_execution_v1\manifests\MESSAGE_LOCALE_PHASE22AE_6_5_10DELIVERABLE_C_ONE_COLLAPSED_DRY_RUN_CAPTURE_EXECUTION.json
+  capture execution csv: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10deliverable_c_one_collapsed_dry_run_capture_execution_v1\manifests\MESSAGE_LOCALE_PHASE22AE_6_5_10DELIVERABLE_C_CAPTURE_EXECUTION_ROWS.csv
+  collapsed dry-run capture transcript: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10deliverable_c_one_collapsed_dry_run_capture_execution_v1\capture\MESSAGE_LOCALE_PHASE22AE_6_5_10DELIVERABLE_C_COLLAPSED_DRY_RUN_CAPTURE_TRANSCRIPT.md
+  next action brief: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10deliverable_c_one_collapsed_dry_run_capture_execution_v1\deliverable\MESSAGE_LOCALE_PHASE22AE_6_5_10DELIVERABLE_C_NEXT_ACTION_AFTER_CAPTURE.md
+  next gate: DELIVERABLE_DECISION_REVIEW_COLLAPSED_DRY_RUN_CAPTURE_THEN_AUTHORIZE_ACTIVE_APPLY_OR_HOLD
+  reports: D:\code\ccode\docs\messaging\reports

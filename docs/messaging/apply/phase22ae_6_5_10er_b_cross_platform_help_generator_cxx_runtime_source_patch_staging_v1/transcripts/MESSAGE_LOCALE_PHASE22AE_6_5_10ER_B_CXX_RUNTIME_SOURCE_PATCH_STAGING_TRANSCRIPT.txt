@@ -1,0 +1,23 @@
+MESSAGE_CATALOG_PHASE22AE_6_5_10ER_B_CROSS_PLATFORM_HELP_GENERATOR_CXX_RUNTIME_SOURCE_PATCH_STAGING_GREEN_CXX_CONTRACT_SOURCE_STAGED_BEHAVIOR_HELD
+  validation issues: 0
+  validation failures: 0
+  validation warnings: 0
+  EQ-B green status found: 1
+  EQ-B savepoint present: 1
+  execute authorized patch flag: 1
+  implementation executed by ER-B: 1
+  source files planned: 4
+  source files written by ER-B: 4
+  C++ contract files written by ER-B: 2
+  docs/contract files written by ER-B: 2
+  backup files created: 0
+  active HELP DBF write by ER-B: 0
+  HELP DATA apply by ER-B: 0
+  CMDHELPCHK apply by ER-B: 0
+  latest pointer changed by ER-B: 0
+  active CDX/LMDB rebuild by ER-B: 0
+  C++ behavior changed by ER-B: 0
+  transcript captured: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10er_b_cross_platform_help_generator_cxx_runtime_source_patch_staging_v1\transcripts\MESSAGE_LOCALE_PHASE22AE_6_5_10ER_B_CXX_RUNTIME_SOURCE_PATCH_STAGING_TRANSCRIPT.txt
+  source patch staging report: D:\code\ccode\docs\messaging\reports\MESSAGE_LOCALE_PHASE22AE_6_5_10ER_B_CXX_RUNTIME_SOURCE_PATCH_STAGING_REPORT.md
+  next gate: HOLD_OR_RUN_PHASE22AE_6_5_10ES_B_CROSS_PLATFORM_HELP_GENERATOR_CXX_RUNTIME_SOURCE_PATCH_VALIDATION
+  reports: D:\code\ccode\docs\messaging\reports

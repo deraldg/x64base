@@ -1,0 +1,5 @@
+issue_id,severity,detail
+HELP_TOPIC_PROPOSED_ROW_1_NOT_FOUND,FAIL,Proposed row 1 not found in active HELP_TOPIC.
+HELP_TOPIC_PROPOSED_ROW_2_NOT_FOUND,FAIL,Proposed row 2 not found in active HELP_TOPIC.
+HELP_TOPIC_PROPOSED_ROW_3_NOT_FOUND,FAIL,Proposed row 3 not found in active HELP_TOPIC.
+CMDHELPCHK_HASH_CHANGED_AFTER_EB_B,FAIL,Current CMDHELPCHK-like file hashes do not match EB-B post hashes.

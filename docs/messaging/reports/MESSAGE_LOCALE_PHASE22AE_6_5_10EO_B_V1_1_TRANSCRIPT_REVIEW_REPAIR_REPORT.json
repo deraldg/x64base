@@ -1,0 +1,56 @@
+{
+  "files": [
+    {
+      "after_sha256": "7724260496ce9aebd8d5ac93f6fb2c979fc9c216b060d88e5ce1aed2160f2606",
+      "backup_path": "D:\\code\\ccode\\docs\\messaging\\backups\\MSG-022AE_6_5_10EO_V1_1_TRANSCRIPT_REVIEW_REPAIR_20260610T160857Z\\tools\\messaging\\help_generator\\transcript_review.py",
+      "before_sha256": "c5a1d5de200882db641590d939e39b74d41f91025c8dd8f0867f4053556c38ef",
+      "existed_before": 1,
+      "path": "tools/messaging/help_generator/transcript_review.py"
+    }
+  ],
+  "metrics": {
+    "active_cdx_lmdb_rebuild_by_eo_b_v1_1": 0,
+    "active_help_dbf_write_by_eo_b_v1_1": 0,
+    "backup_files_created": 1,
+    "cli_selftest_passed": 1,
+    "cli_selftest_run": 1,
+    "cmdhelpchk_apply_by_eo_b_v1_1": 0,
+    "created_at_utc": "2026-06-10T16:08:58Z",
+    "cxx_behavior_changed_by_eo_b_v1_1": 0,
+    "en_b_v1_1_green_status_found": 1,
+    "en_b_v1_1_savepoint_present": 1,
+    "eo_b_v1_blocked_status_found": 1,
+    "execute_authorized_repair_flag": 1,
+    "failures": [],
+    "help_data_apply_by_eo_b_v1_1": 0,
+    "implementation_executed_by_eo_b_v1_1": 1,
+    "latest_pointer_changed_by_eo_b_v1_1": 0,
+    "next_gate": "HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10EP_B_CROSS_PLATFORM_HELP_GENERATOR_CXX_RUNTIME_INTEGRATION_PLAN_REPORT_ONLY",
+    "python_py_compile_passed": 1,
+    "python_py_compile_run": 1,
+    "repo_root": "D:\\code\\ccode",
+    "runtime_transcript_reviewed": "D:\\code\\ccode\\docs\\messaging\\apply\\phase22ae_6_5_10ei_b_active_help_runtime_smoke_validation_v1_1\\transcripts\\MESSAGE_LOCALE_PHASE22AE_6_5_10EI_B_ACTIVE_HELP_RUNTIME_SMOKE_VALIDATION_DOTTALK_RUNTIME_TRANSCRIPT.txt",
+    "source_tooling_files_written_by_eo_b_v1_1": 1,
+    "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10EO_B_TRANSCRIPT_REVIEW_REPAIR_V1_1_GREEN_TRANSCRIPT_REVIEW_PASSED_ACTIVE_DATA_HELD",
+    "transcript_review": {
+      "active_help_workspace_open_marker_seen": 1,
+      "artifact_text_empty_allowed": 1,
+      "bad_goto_placeholder_seen": 0,
+      "candidate_marker_seen": 1,
+      "green": 1,
+      "msg22ae_marker_seen": 1,
+      "old_blank_generated_candidate_pattern_seen": 0,
+      "runtime_started_marker_seen_optional": 0,
+      "runtime_transcript": "D:\\code\\ccode\\docs\\messaging\\apply\\phase22ae_6_5_10ei_b_active_help_runtime_smoke_validation_v1_1\\transcripts\\MESSAGE_LOCALE_PHASE22AE_6_5_10EI_B_ACTIVE_HELP_RUNTIME_SMOKE_VALIDATION_DOTTALK_RUNTIME_TRANSCRIPT.txt",
+      "target_keys_expected": 3,
+      "target_keys_seen": 3,
+      "target_recnos_expected": 12,
+      "target_recnos_seen": 12
+    },
+    "transcript_review_passed": 1,
+    "transcript_review_run": 1,
+    "validation_failures": 0,
+    "validation_issues": 0,
+    "validation_warnings": 0
+  }
+}

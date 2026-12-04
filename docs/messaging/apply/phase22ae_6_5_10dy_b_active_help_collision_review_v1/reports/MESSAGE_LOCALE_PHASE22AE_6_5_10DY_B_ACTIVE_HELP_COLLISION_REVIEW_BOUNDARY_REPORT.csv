@@ -1,0 +1,11 @@
+boundary_check,value,status
+active_dbf_cdx_lmdb_write_authorized_now,0,PASS
+active_dbf_cdx_lmdb_write_executed_now,0,PASS
+help_data_apply_executed,0,PASS
+cmdhelpchk_apply_executed,0,PASS
+source_mutation_authorized_now,0,PASS
+source_mutation_executed_now,0,PASS
+permanent_python_tool_promotion_authorized_now,0,PASS
+workspace_mutation_observed_by_review,0,PASS
+latest_pointer_changed_by_dy_b,0,PASS
+active_catalog_replacement_executed,0,PASS

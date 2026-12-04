@@ -1,0 +1,31 @@
+MESSAGE_CATALOG_PHASE22AE_6_5_10EY_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_STAGING_REVIEW_REPORT_ONLY_GREEN_STAGING_REVIEW_ACCEPTED_APPLY_HELD
+  validation issues: 0
+  validation failures: 0
+  validation warnings: 0
+  EU-B green status found: 1
+  EV-B green status found: 1
+  EW-B v1.1 green status found: 1
+  EX-B green status found: 1
+  EX-B savepoint present: 1
+  expected staged artifacts found: 6 / 6
+  staged artifacts reviewed: 6
+  staged artifacts accepted: 6 / 6
+  staged artifact marker checks passed: 17 / 17
+  EX-B manifest registration rows: 16
+  EX-B manifest adopted/held/provisional: 10 / 4 / 2
+  review rows: 8
+  review accept/hold/recommend-report-only rows: 6 / 1 / 1
+  MAINT/CMDHELP staging review accepted: 1
+  recommend next gate report-only: 1
+  registration execution by EY-B: 0
+  source files written by EY-B: 0
+  active HELP DBF write by EY-B: 0
+  HELP DATA apply by EY-B: 0
+  CMDHELPCHK apply by EY-B: 0
+  latest pointer changed by EY-B: 0
+  active CDX/LMDB rebuild by EY-B: 0
+  C++ behavior changed by EY-B: 0
+  transcript captured: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10ey_b_maint_cmdhelp_aligned_registration_staging_review_report_only_v1\transcripts\MESSAGE_LOCALE_PHASE22AE_6_5_10EY_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_STAGING_REVIEW_TRANSCRIPT.txt
+  staging review report: D:\code\ccode\docs\messaging\reports\MESSAGE_LOCALE_PHASE22AE_6_5_10EY_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_STAGING_REVIEW.md
+  next gate: HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10EZ_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_PLAN_REPORT_ONLY
+  reports: D:\code\ccode\docs\messaging\reports

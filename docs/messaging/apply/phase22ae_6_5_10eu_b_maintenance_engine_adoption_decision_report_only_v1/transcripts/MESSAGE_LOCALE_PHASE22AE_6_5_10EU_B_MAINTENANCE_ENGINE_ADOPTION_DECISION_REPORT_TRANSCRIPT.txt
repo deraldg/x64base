@@ -1,0 +1,26 @@
+MESSAGE_CATALOG_PHASE22AE_6_5_10EU_B_MAINTENANCE_ENGINE_ADOPTION_DECISION_REPORT_ONLY_GREEN_ADOPTION_DECISION_CAPTURED_IMPLEMENTATION_HELD
+  validation issues: 0
+  validation failures: 0
+  validation warnings: 0
+  ET-B green status found: 1
+  ET-B savepoint present: 1
+  adoption decision rows: 12
+  adopted components: 5
+  held components: 5
+  provisional components: 1
+  expected maintenance files present: 14 / 14
+  Python engine adopted as canonical logic: 1
+  PowerShell wrappers convenience only: 1
+  C++ contract behavior-held: 1
+  implementation executed by EU-B: 0
+  source files written by EU-B: 0
+  active HELP DBF write by EU-B: 0
+  HELP DATA apply by EU-B: 0
+  CMDHELPCHK apply by EU-B: 0
+  latest pointer changed by EU-B: 0
+  active CDX/LMDB rebuild by EU-B: 0
+  C++ behavior changed by EU-B: 0
+  transcript captured: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10eu_b_maintenance_engine_adoption_decision_report_only_v1\transcripts\MESSAGE_LOCALE_PHASE22AE_6_5_10EU_B_MAINTENANCE_ENGINE_ADOPTION_DECISION_REPORT_TRANSCRIPT.txt
+  adoption decision report: D:\code\ccode\docs\messaging\reports\MESSAGE_LOCALE_PHASE22AE_6_5_10EU_B_MAINTENANCE_ENGINE_ADOPTION_DECISION_REPORT.md
+  next gate: HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10EV_B_MAINTENANCE_ENGINE_ADOPTION_REGISTRATION_PLAN_REPORT_ONLY
+  reports: D:\code\ccode\docs\messaging\reports

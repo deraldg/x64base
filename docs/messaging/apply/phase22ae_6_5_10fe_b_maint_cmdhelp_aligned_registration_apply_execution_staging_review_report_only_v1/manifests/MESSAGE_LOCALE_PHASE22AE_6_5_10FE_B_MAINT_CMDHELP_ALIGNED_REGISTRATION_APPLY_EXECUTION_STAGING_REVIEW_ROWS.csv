@@ -1,0 +1,12 @@
+row,review_item,source_stage_row,verdict,rationale,purpose
+1,execution_stage_for_plan_apply_for_precondition_snapshot,1,accept,Execution staging row is reviewable and keeps active apply held.,stage explicit active-apply instruction for later authorization only
+2,execution_stage_for_plan_apply_for_registration_scope_candidates,2,accept,Execution staging row is reviewable and keeps active apply held.,stage explicit active-apply instruction for later authorization only
+3,execution_stage_for_plan_apply_for_held_and_provisional_non_apply_list,3,accept,Execution staging row is reviewable and keeps active apply held.,stage explicit active-apply instruction for later authorization only
+4,execution_stage_for_plan_apply_for_active_help_boundary_guard,4,accept,Execution staging row is reviewable and keeps active apply held.,stage explicit active-apply instruction for later authorization only
+5,execution_stage_for_plan_apply_for_cmdhelpchk_boundary_guard,5,accept,Execution staging row is reviewable and keeps active apply held.,stage explicit active-apply instruction for later authorization only
+6,execution_stage_for_plan_apply_for_rollback_and_apply_hold_notes,6,accept,Execution staging row is reviewable and keeps active apply held.,stage explicit active-apply instruction for later authorization only
+7,execution_stage_for_carry_forward_ey_b_acceptance_detector_warning,7,accept,Execution staging row is reviewable and keeps active apply held.,keep detector mismatch visible and require review before any active apply
+8,execution_stage_for_next_gate_policy,8,accept,Execution staging row is reviewable and keeps active apply held.,"authorize FD-B apply-execution staging report-only, not active writes"
+9,active_apply_hold_marker,9,accept,Execution staging row is reviewable and keeps active apply held.,Make the apply-hold state explicit before FE-B staging review.
+10,ey_b_acceptance_detector_warning,carry-forward,hold,The EY-B accepted detector mismatch is kept visible and blocks any direct active apply jump.,Carry-forward warning review.
+11,next_gate_policy,FE-B,recommend-report-only,Next gate should remain a report-only authorization plan before any active apply can be packaged.,Gate policy review.

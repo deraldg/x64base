@@ -1,0 +1,8 @@
+{
+  "phase": "22AE.6.5.10DU-B",
+  "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10DU_B_SOURCE_LOCALE_HELP_ACTIVE_KEY_DRY_RUN_STAGING_REVIEW_RED_REVIEW_REQUIRED",
+  "active_key_convention_validated": false,
+  "collision_probe_required_next": false,
+  "active_writes_authorized_now": false,
+  "next_gate": "REVIEW_PHASE22AE_6_5_10DU_B_DRY_RUN_STAGING_REVIEW_FAILURES"
+}

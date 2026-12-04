@@ -1,0 +1,41 @@
+# MESSAGE_LOCALE_PHASE22AE_6_5_10GB_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_DRY_RUN_EXECUTION_PLAN_REPORT_ONLY
+
+Status: MESSAGE_CATALOG_PHASE22AE_6_5_10GB_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_DRY_RUN_EXECUTION_PLAN_REPORT_ONLY_GREEN_DRY_RUN_EXECUTION_PLAN_READY_APPLY_HELD
+
+- validation issues: 0
+- validation failures: 0
+- validation warnings: 2
+- GA-B green status found: 1
+- GA-B savepoint present: 1
+- GA-B controlled apply execution dry-run staging review accepted: 1
+- GA-B active apply authorized: 0
+- GA-B dry-run execution: 0
+- FZ-B controlled apply execution dry-run staging ready: 1
+- FZ-B active apply authorized: 0
+- FZ-B dry-run execution: 0
+- FY-B controlled apply execution dry-run plan ready: 1
+- FY-B active apply authorized: 0
+- FX-B controlled apply execution final authorization review accepted: 1
+- FX-B active apply authorized: 0
+- GA-B review rows observed: 19
+- FZ-B dry-run staging rows observed: 17
+- staged artifact marker checks passed: 13 / 13
+- aggregate prior marker checks passed: 104 / 104
+- controlled apply execution dry-run execution plan rows: 18
+- controlled apply execution dry-run execution plan accept/hold/warn rows: 17 / 0 / 1
+- controlled apply execution dry-run execution plan ready: 1
+- active apply authorized by GB-B: 0
+- recommend next gate report-only: 1
+- dry-run execution by GB-B: 0
+- authorization execution by GB-B: 0
+- registration execution by GB-B: 0
+- source files written by GB-B: 0
+- active HELP DBF write by GB-B: 0
+- HELP DATA apply by GB-B: 0
+- CMDHELPCHK apply by GB-B: 0
+- latest pointer changed by GB-B: 0
+- active CDX/LMDB rebuild by GB-B: 0
+- C++ behavior changed by GB-B: 0
+- manifest: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10gb_b_maint_cmdhelp_aligned_registration_apply_execution_controlled_apply_execution_dry_run_execution_plan_report_only_v1\manifests\MESSAGE_LOCALE_PHASE22AE_6_5_10GB_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_DRY_RUN_EXECUTION_PLAN_REPORT_ONLY.json
+- dry-run execution plan csv: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10gb_b_maint_cmdhelp_aligned_registration_apply_execution_controlled_apply_execution_dry_run_execution_plan_report_only_v1\manifests\MESSAGE_LOCALE_PHASE22AE_6_5_10GB_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_DRY_RUN_EXECUTION_PLAN_ROWS.csv
+- next gate: HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10GC_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_DRY_RUN_EXECUTION_STAGING_REPORT_ONLY

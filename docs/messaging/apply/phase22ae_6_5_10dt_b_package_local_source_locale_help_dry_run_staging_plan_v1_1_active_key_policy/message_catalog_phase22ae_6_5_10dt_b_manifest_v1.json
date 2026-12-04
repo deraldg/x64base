@@ -1,0 +1,11 @@
+{
+  "phase": "22AE.6.5.10DT-B",
+  "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10DT_B_PACKAGE_LOCAL_SOURCE_LOCALE_HELP_DRY_RUN_STAGING_PLAN_GREEN_ACTIVE_KEY_POLICY_FENCED_DELTA_STAGED_NO_ACTIVE_WRITE",
+  "corrected_active_key_policy": "CATALOG|TOPIC",
+  "old_dt_b_superseded": true,
+  "fenced_dry_run_delta_staged": true,
+  "active_dbf_writes_authorized_now": false,
+  "active_dbf_writes_executed_now": false,
+  "apply_execution_authorized_now": false,
+  "next_gate": "HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10DU_B_SOURCE_LOCALE_HELP_ACTIVE_KEY_DRY_RUN_STAGING_REVIEW"
+}

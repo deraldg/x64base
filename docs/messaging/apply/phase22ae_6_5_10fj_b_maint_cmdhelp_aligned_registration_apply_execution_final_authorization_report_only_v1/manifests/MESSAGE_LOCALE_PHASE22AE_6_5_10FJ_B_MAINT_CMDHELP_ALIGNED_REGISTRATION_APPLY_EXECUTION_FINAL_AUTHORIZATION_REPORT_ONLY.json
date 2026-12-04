@@ -1,0 +1,203 @@
+{
+  "active_apply_authorized_by_fj_b": 0,
+  "active_cdx_lmdb_rebuild_by_fj_b": 0,
+  "active_help_dbf_write_by_fj_b": 0,
+  "aggregate_prior_marker_checks_expected": 104,
+  "aggregate_prior_marker_checks_passed": 104,
+  "authorization_execution_by_fj_b": 0,
+  "authorization_rows": [
+    {
+      "disposition": "accept",
+      "expected": "FI-B green final-precheck-review status present",
+      "note": "FI-B final-precheck-review report must be green.",
+      "observed": "1",
+      "row_id": "FJ_AUTH_001",
+      "severity": "FAIL",
+      "topic": "fi_green"
+    },
+    {
+      "disposition": "accept",
+      "expected": "FI-B savepoint present",
+      "note": "FI-B must be savepointed before FJ-B final authorization report-only gate.",
+      "observed": "1",
+      "row_id": "FJ_AUTH_002",
+      "severity": "FAIL",
+      "topic": "fi_savepoint"
+    },
+    {
+      "disposition": "accept",
+      "expected": "MAINT/CMDHELP apply execution final precheck review accepted: 1",
+      "note": "Final precheck review must be accepted before final authorization planning.",
+      "observed": "1",
+      "row_id": "FJ_AUTH_003",
+      "severity": "FAIL",
+      "topic": "fi_final_precheck_review_accepted"
+    },
+    {
+      "disposition": "accept",
+      "expected": "active apply authorized by FI-B: 0",
+      "note": "FI-B must not authorize active apply.",
+      "observed": "0",
+      "row_id": "FJ_AUTH_004",
+      "severity": "FAIL",
+      "topic": "fi_active_apply_held"
+    },
+    {
+      "disposition": "accept",
+      "expected": "FH-B/final precheck ready: 1",
+      "note": "Final precheck must remain ready.",
+      "observed": "1",
+      "row_id": "FJ_AUTH_005",
+      "severity": "FAIL",
+      "topic": "fh_final_precheck_ready"
+    },
+    {
+      "disposition": "accept",
+      "expected": "FG-B authorization review accepted: 1",
+      "note": "Authorization review evidence must remain accepted.",
+      "observed": "1",
+      "row_id": "FJ_AUTH_006",
+      "severity": "FAIL",
+      "topic": "fg_authorization_review"
+    },
+    {
+      "disposition": "accept",
+      "expected": "aggregate prior marker checks passed all expected rows",
+      "note": "Aggregate prior marker checks must remain complete.",
+      "observed": "104 / 104",
+      "row_id": "FJ_AUTH_007",
+      "severity": "FAIL",
+      "topic": "aggregate_marker_checks"
+    },
+    {
+      "disposition": "accept",
+      "expected": "FI-B final precheck review CSV exists and row count matches when metric available",
+      "note": "FI-B review CSV must be readable.",
+      "observed": "18",
+      "row_id": "FJ_AUTH_008",
+      "severity": "FAIL",
+      "topic": "fi_review_rows_csv"
+    },
+    {
+      "disposition": "warn",
+      "expected": "EY-B carried warning remains visible",
+      "note": "EY-B detector mismatch remains a carried warning and does not authorize active writes.",
+      "observed": "0",
+      "row_id": "FJ_AUTH_009",
+      "severity": "WARN",
+      "topic": "ey_warning_visibility"
+    },
+    {
+      "disposition": "accept",
+      "expected": "validation warnings carried forward",
+      "note": "FJ-B carries existing warning count forward.",
+      "observed": "2",
+      "row_id": "FJ_AUTH_010",
+      "severity": "WARN",
+      "topic": "warning_carry_forward"
+    },
+    {
+      "disposition": "accept",
+      "expected": "authorization execution by FI-B: 0",
+      "note": "FI-B zero-mutation counter must remain zero.",
+      "observed": "0",
+      "row_id": "FJ_AUTH_011",
+      "severity": "FAIL",
+      "topic": "fi_zero_mutation_counter"
+    },
+    {
+      "disposition": "accept",
+      "expected": "registration execution by FI-B: 0",
+      "note": "FI-B zero-mutation counter must remain zero.",
+      "observed": "0",
+      "row_id": "FJ_AUTH_012",
+      "severity": "FAIL",
+      "topic": "fi_zero_mutation_counter"
+    },
+    {
+      "disposition": "accept",
+      "expected": "source files written by FI-B: 0",
+      "note": "FI-B zero-mutation counter must remain zero.",
+      "observed": "0",
+      "row_id": "FJ_AUTH_013",
+      "severity": "FAIL",
+      "topic": "fi_zero_mutation_counter"
+    },
+    {
+      "disposition": "accept",
+      "expected": "active HELP DBF write by FI-B: 0",
+      "note": "FI-B zero-mutation counter must remain zero.",
+      "observed": "0",
+      "row_id": "FJ_AUTH_014",
+      "severity": "FAIL",
+      "topic": "fi_zero_mutation_counter"
+    },
+    {
+      "disposition": "accept",
+      "expected": "HELP DATA apply by FI-B: 0",
+      "note": "FI-B zero-mutation counter must remain zero.",
+      "observed": "0",
+      "row_id": "FJ_AUTH_015",
+      "severity": "FAIL",
+      "topic": "fi_zero_mutation_counter"
+    },
+    {
+      "disposition": "accept",
+      "expected": "CMDHELPCHK apply by FI-B: 0",
+      "note": "FI-B zero-mutation counter must remain zero.",
+      "observed": "0",
+      "row_id": "FJ_AUTH_016",
+      "severity": "FAIL",
+      "topic": "fi_zero_mutation_counter"
+    },
+    {
+      "disposition": "accept",
+      "expected": "latest pointer changed by FI-B: 0",
+      "note": "FI-B zero-mutation counter must remain zero.",
+      "observed": "0",
+      "row_id": "FJ_AUTH_017",
+      "severity": "FAIL",
+      "topic": "fi_zero_mutation_counter"
+    },
+    {
+      "disposition": "accept",
+      "expected": "active CDX/LMDB rebuild by FI-B: 0",
+      "note": "FI-B zero-mutation counter must remain zero.",
+      "observed": "0",
+      "row_id": "FJ_AUTH_018",
+      "severity": "FAIL",
+      "topic": "fi_zero_mutation_counter"
+    },
+    {
+      "disposition": "accept",
+      "expected": "C++ behavior changed by FI-B: 0",
+      "note": "FI-B zero-mutation counter must remain zero.",
+      "observed": "0",
+      "row_id": "FJ_AUTH_019",
+      "severity": "FAIL",
+      "topic": "fi_zero_mutation_counter"
+    }
+  ],
+  "cmdhelpchk_apply_by_fj_b": 0,
+  "cpp_behavior_changed_by_fj_b": 0,
+  "created_at_utc": "2026-06-10T23:21:55.900499+00:00",
+  "fg_authorization_review_accepted": 1,
+  "fh_final_precheck_ready": 1,
+  "fi_active_apply_authorized": 0,
+  "fi_final_precheck_review_accepted": 1,
+  "fi_green_status_found": 1,
+  "fi_review_rows": 18,
+  "fi_review_rows_reviewed": 18,
+  "fi_savepoint_present": 1,
+  "final_authorization_ready": 1,
+  "help_data_apply_by_fj_b": 0,
+  "latest_pointer_changed_by_fj_b": 0,
+  "next_gate": "HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10FK_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_FINAL_AUTHORIZATION_REVIEW_REPORT_ONLY",
+  "registration_execution_by_fj_b": 0,
+  "repo_root": "D:\\code\\ccode",
+  "source_files_written_by_fj_b": 0,
+  "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10FJ_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_FINAL_AUTHORIZATION_REPORT_ONLY_GREEN_FINAL_AUTHORIZATION_READY_APPLY_HELD",
+  "validation_failures": 0,
+  "validation_issues": 0,
+  "validation_warnings": 2
+}

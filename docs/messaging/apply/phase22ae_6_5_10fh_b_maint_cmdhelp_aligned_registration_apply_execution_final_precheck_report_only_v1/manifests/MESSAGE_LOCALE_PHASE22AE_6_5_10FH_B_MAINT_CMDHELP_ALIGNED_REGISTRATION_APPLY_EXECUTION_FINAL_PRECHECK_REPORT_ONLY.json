@@ -1,0 +1,762 @@
+{
+  "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10FH_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_FINAL_PRECHECK_REPORT_ONLY_GREEN_FINAL_PRECHECK_READY_APPLY_HELD",
+  "created_at_utc": "2026-06-10T23:05:20.257355+00:00",
+  "repo_root": "D:\\code\\ccode",
+  "validation_issues": 0,
+  "validation_failures": 0,
+  "validation_warnings": 2,
+  "precheck_ready": 1,
+  "active_apply_authorized_by_fh_b": 0,
+  "authorization_execution_by_fh_b": 0,
+  "registration_execution_by_fh_b": 0,
+  "source_files_written_by_fh_b": 0,
+  "active_help_dbf_write_by_fh_b": 0,
+  "help_data_apply_by_fh_b": 0,
+  "cmdhelpchk_apply_by_fh_b": 0,
+  "latest_pointer_changed_by_fh_b": 0,
+  "active_cdx_lmdb_rebuild_by_fh_b": 0,
+  "cpp_behavior_changed_by_fh_b": 0,
+  "carried_warning_counts": {
+    "FG-B": 2,
+    "FF-B": 2,
+    "FE-B": 2,
+    "FD-B": 2,
+    "FC-B": 2,
+    "FB-B": 2,
+    "EY-B": 0
+  },
+  "checks": [
+    {
+      "check_id": "FG-B_GREEN",
+      "scope": "FG-B",
+      "expected": "green status present",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FG-B green status found"
+    },
+    {
+      "check_id": "FG-B_SAVEPOINT",
+      "scope": "FG-B",
+      "expected": "savepoint present",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FG-B savepoint present"
+    },
+    {
+      "check_id": "FG-B_ACCEPTED_OR_READY",
+      "scope": "FG-B",
+      "expected": "MAINT/CMDHELP apply execution authorization review accepted: 1",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FG-B accepted/ready evidence"
+    },
+    {
+      "check_id": "FG-B_ACTIVE_APPLY_ZERO",
+      "scope": "FG-B",
+      "expected": "active apply authorized by FG-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FG-B active apply held"
+    },
+    {
+      "check_id": "FF-B_GREEN",
+      "scope": "FF-B",
+      "expected": "green status present",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FF-B green status found"
+    },
+    {
+      "check_id": "FF-B_SAVEPOINT",
+      "scope": "FF-B",
+      "expected": "savepoint present",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FF-B savepoint present"
+    },
+    {
+      "check_id": "FF-B_ACCEPTED_OR_READY",
+      "scope": "FF-B",
+      "expected": "authorization plan ready: 1",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FF-B accepted/ready evidence"
+    },
+    {
+      "check_id": "FF-B_ACTIVE_APPLY_ZERO",
+      "scope": "FF-B",
+      "expected": "active apply authorized by FF-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FF-B active apply held"
+    },
+    {
+      "check_id": "FE-B_GREEN",
+      "scope": "FE-B",
+      "expected": "green status present",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FE-B green status found"
+    },
+    {
+      "check_id": "FE-B_SAVEPOINT",
+      "scope": "FE-B",
+      "expected": "savepoint present",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FE-B savepoint present"
+    },
+    {
+      "check_id": "FE-B_ACCEPTED_OR_READY",
+      "scope": "FE-B",
+      "expected": "MAINT/CMDHELP apply execution staging review accepted: 1",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FE-B accepted/ready evidence"
+    },
+    {
+      "check_id": "FD-B_GREEN",
+      "scope": "FD-B",
+      "expected": "green status present",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FD-B green status found"
+    },
+    {
+      "check_id": "FD-B_SAVEPOINT",
+      "scope": "FD-B",
+      "expected": "savepoint present",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FD-B savepoint present"
+    },
+    {
+      "check_id": "FD-B_ACCEPTED_OR_READY",
+      "scope": "FD-B",
+      "expected": "execution staging ready: 1",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FD-B accepted/ready evidence"
+    },
+    {
+      "check_id": "FD-B_ACTIVE_APPLY_ZERO",
+      "scope": "FD-B",
+      "expected": "active apply authorized by FD-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FD-B active apply held"
+    },
+    {
+      "check_id": "FC-B_GREEN",
+      "scope": "FC-B",
+      "expected": "green status present",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FC-B green status found"
+    },
+    {
+      "check_id": "FC-B_SAVEPOINT",
+      "scope": "FC-B",
+      "expected": "savepoint present",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FC-B savepoint present"
+    },
+    {
+      "check_id": "FC-B_ACCEPTED_OR_READY",
+      "scope": "FC-B",
+      "expected": "execution plan ready: 1",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FC-B accepted/ready evidence"
+    },
+    {
+      "check_id": "FC-B_ACTIVE_APPLY_ZERO",
+      "scope": "FC-B",
+      "expected": "active apply authorized by FC-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FC-B active apply held"
+    },
+    {
+      "check_id": "FB-B_GREEN",
+      "scope": "FB-B",
+      "expected": "green status present",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FB-B green status found"
+    },
+    {
+      "check_id": "FB-B_SAVEPOINT",
+      "scope": "FB-B",
+      "expected": "savepoint present",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FB-B savepoint present"
+    },
+    {
+      "check_id": "FB-B_ACCEPTED_OR_READY",
+      "scope": "FB-B",
+      "expected": "MAINT/CMDHELP apply staging review accepted: 1",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FB-B accepted/ready evidence"
+    },
+    {
+      "check_id": "EY-B_GREEN",
+      "scope": "EY-B",
+      "expected": "green status present",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "EY-B green status found"
+    },
+    {
+      "check_id": "EY-B_SAVEPOINT",
+      "scope": "EY-B",
+      "expected": "savepoint present",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "EY-B savepoint present"
+    },
+    {
+      "check_id": "EY-B_ACCEPTED_OR_READY",
+      "scope": "EY-B",
+      "expected": "MAINT/CMDHELP staging review accepted: 1",
+      "observed": "0",
+      "passed": 0,
+      "severity": "WARN",
+      "note": "EY-B accepted/ready evidence"
+    },
+    {
+      "check_id": "FG-B_REGISTRATION_EXECUTION",
+      "scope": "FG-B",
+      "expected": "registration execution by FG-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FG-B zero-mutation counter"
+    },
+    {
+      "check_id": "FG-B_SOURCE_FILES_WRITTEN",
+      "scope": "FG-B",
+      "expected": "source files written by FG-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FG-B zero-mutation counter"
+    },
+    {
+      "check_id": "FG-B_ACTIVE_HELP_DBF_WRITE",
+      "scope": "FG-B",
+      "expected": "active HELP DBF write by FG-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FG-B zero-mutation counter"
+    },
+    {
+      "check_id": "FG-B_HELP_DATA_APPLY",
+      "scope": "FG-B",
+      "expected": "HELP DATA apply by FG-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FG-B zero-mutation counter"
+    },
+    {
+      "check_id": "FG-B_CMDHELPCHK_APPLY",
+      "scope": "FG-B",
+      "expected": "CMDHELPCHK apply by FG-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FG-B zero-mutation counter"
+    },
+    {
+      "check_id": "FG-B_LATEST_POINTER_CHANGED",
+      "scope": "FG-B",
+      "expected": "latest pointer changed by FG-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FG-B zero-mutation counter"
+    },
+    {
+      "check_id": "FG-B_ACTIVE_CDX/LMDB_REBUILD",
+      "scope": "FG-B",
+      "expected": "active CDX/LMDB rebuild by FG-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FG-B zero-mutation counter"
+    },
+    {
+      "check_id": "FG-B_C++_BEHAVIOR_CHANGED",
+      "scope": "FG-B",
+      "expected": "C++ behavior changed by FG-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FG-B zero-mutation counter"
+    },
+    {
+      "check_id": "FF-B_REGISTRATION_EXECUTION",
+      "scope": "FF-B",
+      "expected": "registration execution by FF-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FF-B zero-mutation counter"
+    },
+    {
+      "check_id": "FF-B_SOURCE_FILES_WRITTEN",
+      "scope": "FF-B",
+      "expected": "source files written by FF-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FF-B zero-mutation counter"
+    },
+    {
+      "check_id": "FF-B_ACTIVE_HELP_DBF_WRITE",
+      "scope": "FF-B",
+      "expected": "active HELP DBF write by FF-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FF-B zero-mutation counter"
+    },
+    {
+      "check_id": "FF-B_HELP_DATA_APPLY",
+      "scope": "FF-B",
+      "expected": "HELP DATA apply by FF-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FF-B zero-mutation counter"
+    },
+    {
+      "check_id": "FF-B_CMDHELPCHK_APPLY",
+      "scope": "FF-B",
+      "expected": "CMDHELPCHK apply by FF-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FF-B zero-mutation counter"
+    },
+    {
+      "check_id": "FF-B_LATEST_POINTER_CHANGED",
+      "scope": "FF-B",
+      "expected": "latest pointer changed by FF-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FF-B zero-mutation counter"
+    },
+    {
+      "check_id": "FF-B_ACTIVE_CDX/LMDB_REBUILD",
+      "scope": "FF-B",
+      "expected": "active CDX/LMDB rebuild by FF-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FF-B zero-mutation counter"
+    },
+    {
+      "check_id": "FF-B_C++_BEHAVIOR_CHANGED",
+      "scope": "FF-B",
+      "expected": "C++ behavior changed by FF-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FF-B zero-mutation counter"
+    },
+    {
+      "check_id": "FE-B_REGISTRATION_EXECUTION",
+      "scope": "FE-B",
+      "expected": "registration execution by FE-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FE-B zero-mutation counter"
+    },
+    {
+      "check_id": "FE-B_SOURCE_FILES_WRITTEN",
+      "scope": "FE-B",
+      "expected": "source files written by FE-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FE-B zero-mutation counter"
+    },
+    {
+      "check_id": "FE-B_ACTIVE_HELP_DBF_WRITE",
+      "scope": "FE-B",
+      "expected": "active HELP DBF write by FE-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FE-B zero-mutation counter"
+    },
+    {
+      "check_id": "FE-B_HELP_DATA_APPLY",
+      "scope": "FE-B",
+      "expected": "HELP DATA apply by FE-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FE-B zero-mutation counter"
+    },
+    {
+      "check_id": "FE-B_CMDHELPCHK_APPLY",
+      "scope": "FE-B",
+      "expected": "CMDHELPCHK apply by FE-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FE-B zero-mutation counter"
+    },
+    {
+      "check_id": "FE-B_LATEST_POINTER_CHANGED",
+      "scope": "FE-B",
+      "expected": "latest pointer changed by FE-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FE-B zero-mutation counter"
+    },
+    {
+      "check_id": "FE-B_ACTIVE_CDX/LMDB_REBUILD",
+      "scope": "FE-B",
+      "expected": "active CDX/LMDB rebuild by FE-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FE-B zero-mutation counter"
+    },
+    {
+      "check_id": "FE-B_C++_BEHAVIOR_CHANGED",
+      "scope": "FE-B",
+      "expected": "C++ behavior changed by FE-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FE-B zero-mutation counter"
+    },
+    {
+      "check_id": "FD-B_REGISTRATION_EXECUTION",
+      "scope": "FD-B",
+      "expected": "registration execution by FD-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FD-B zero-mutation counter"
+    },
+    {
+      "check_id": "FD-B_SOURCE_FILES_WRITTEN",
+      "scope": "FD-B",
+      "expected": "source files written by FD-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FD-B zero-mutation counter"
+    },
+    {
+      "check_id": "FD-B_ACTIVE_HELP_DBF_WRITE",
+      "scope": "FD-B",
+      "expected": "active HELP DBF write by FD-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FD-B zero-mutation counter"
+    },
+    {
+      "check_id": "FD-B_HELP_DATA_APPLY",
+      "scope": "FD-B",
+      "expected": "HELP DATA apply by FD-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FD-B zero-mutation counter"
+    },
+    {
+      "check_id": "FD-B_CMDHELPCHK_APPLY",
+      "scope": "FD-B",
+      "expected": "CMDHELPCHK apply by FD-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FD-B zero-mutation counter"
+    },
+    {
+      "check_id": "FD-B_LATEST_POINTER_CHANGED",
+      "scope": "FD-B",
+      "expected": "latest pointer changed by FD-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FD-B zero-mutation counter"
+    },
+    {
+      "check_id": "FD-B_ACTIVE_CDX/LMDB_REBUILD",
+      "scope": "FD-B",
+      "expected": "active CDX/LMDB rebuild by FD-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FD-B zero-mutation counter"
+    },
+    {
+      "check_id": "FD-B_C++_BEHAVIOR_CHANGED",
+      "scope": "FD-B",
+      "expected": "C++ behavior changed by FD-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FD-B zero-mutation counter"
+    },
+    {
+      "check_id": "FC-B_REGISTRATION_EXECUTION",
+      "scope": "FC-B",
+      "expected": "registration execution by FC-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FC-B zero-mutation counter"
+    },
+    {
+      "check_id": "FC-B_SOURCE_FILES_WRITTEN",
+      "scope": "FC-B",
+      "expected": "source files written by FC-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FC-B zero-mutation counter"
+    },
+    {
+      "check_id": "FC-B_ACTIVE_HELP_DBF_WRITE",
+      "scope": "FC-B",
+      "expected": "active HELP DBF write by FC-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FC-B zero-mutation counter"
+    },
+    {
+      "check_id": "FC-B_HELP_DATA_APPLY",
+      "scope": "FC-B",
+      "expected": "HELP DATA apply by FC-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FC-B zero-mutation counter"
+    },
+    {
+      "check_id": "FC-B_CMDHELPCHK_APPLY",
+      "scope": "FC-B",
+      "expected": "CMDHELPCHK apply by FC-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FC-B zero-mutation counter"
+    },
+    {
+      "check_id": "FC-B_LATEST_POINTER_CHANGED",
+      "scope": "FC-B",
+      "expected": "latest pointer changed by FC-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FC-B zero-mutation counter"
+    },
+    {
+      "check_id": "FC-B_ACTIVE_CDX/LMDB_REBUILD",
+      "scope": "FC-B",
+      "expected": "active CDX/LMDB rebuild by FC-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FC-B zero-mutation counter"
+    },
+    {
+      "check_id": "FC-B_C++_BEHAVIOR_CHANGED",
+      "scope": "FC-B",
+      "expected": "C++ behavior changed by FC-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FC-B zero-mutation counter"
+    },
+    {
+      "check_id": "FB-B_REGISTRATION_EXECUTION",
+      "scope": "FB-B",
+      "expected": "registration execution by FB-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FB-B zero-mutation counter"
+    },
+    {
+      "check_id": "FB-B_SOURCE_FILES_WRITTEN",
+      "scope": "FB-B",
+      "expected": "source files written by FB-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FB-B zero-mutation counter"
+    },
+    {
+      "check_id": "FB-B_ACTIVE_HELP_DBF_WRITE",
+      "scope": "FB-B",
+      "expected": "active HELP DBF write by FB-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FB-B zero-mutation counter"
+    },
+    {
+      "check_id": "FB-B_HELP_DATA_APPLY",
+      "scope": "FB-B",
+      "expected": "HELP DATA apply by FB-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FB-B zero-mutation counter"
+    },
+    {
+      "check_id": "FB-B_CMDHELPCHK_APPLY",
+      "scope": "FB-B",
+      "expected": "CMDHELPCHK apply by FB-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FB-B zero-mutation counter"
+    },
+    {
+      "check_id": "FB-B_LATEST_POINTER_CHANGED",
+      "scope": "FB-B",
+      "expected": "latest pointer changed by FB-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FB-B zero-mutation counter"
+    },
+    {
+      "check_id": "FB-B_ACTIVE_CDX/LMDB_REBUILD",
+      "scope": "FB-B",
+      "expected": "active CDX/LMDB rebuild by FB-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FB-B zero-mutation counter"
+    },
+    {
+      "check_id": "FB-B_C++_BEHAVIOR_CHANGED",
+      "scope": "FB-B",
+      "expected": "C++ behavior changed by FB-B: 0",
+      "observed": "1",
+      "passed": 1,
+      "severity": "FAIL",
+      "note": "FB-B zero-mutation counter"
+    }
+  ],
+  "final_precheck_rows": [
+    {
+      "row_id": "FH_PRECHECK_001",
+      "topic": "chain_green",
+      "disposition": "pass",
+      "detail": "Prior green statuses and savepoints verified where required."
+    },
+    {
+      "row_id": "FH_PRECHECK_002",
+      "topic": "fg_authorization_review",
+      "disposition": "pass",
+      "detail": "FG-B authorization review accepted."
+    },
+    {
+      "row_id": "FH_PRECHECK_003",
+      "topic": "active_apply",
+      "disposition": "held",
+      "detail": "FH-B does not authorize active apply."
+    },
+    {
+      "row_id": "FH_PRECHECK_004",
+      "topic": "registration_execution",
+      "disposition": "held",
+      "detail": "No registration execution occurs in FH-B."
+    },
+    {
+      "row_id": "FH_PRECHECK_005",
+      "topic": "help_data_apply",
+      "disposition": "held",
+      "detail": "No HELP DATA apply occurs in FH-B."
+    },
+    {
+      "row_id": "FH_PRECHECK_006",
+      "topic": "cmdhelpchk_apply",
+      "disposition": "held",
+      "detail": "No CMDHELPCHK apply occurs in FH-B."
+    },
+    {
+      "row_id": "FH_PRECHECK_007",
+      "topic": "source_mutation",
+      "disposition": "held",
+      "detail": "No source mutation occurs in FH-B."
+    },
+    {
+      "row_id": "FH_PRECHECK_008",
+      "topic": "latest_pointer",
+      "disposition": "held",
+      "detail": "No latest pointer mutation occurs in FH-B."
+    },
+    {
+      "row_id": "FH_PRECHECK_009",
+      "topic": "active_indexes",
+      "disposition": "held",
+      "detail": "No active CDX/LMDB rebuild occurs in FH-B."
+    },
+    {
+      "row_id": "FH_PRECHECK_010",
+      "topic": "ey_warning",
+      "disposition": "warn",
+      "detail": "EY-B staging-review acceptance detector remains visible as a carried warning."
+    },
+    {
+      "row_id": "FH_PRECHECK_011",
+      "topic": "next_gate",
+      "disposition": "report-only",
+      "detail": "HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10FI_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_FINAL_PRECHECK_REVIEW_REPORT_ONLY"
+    },
+    {
+      "row_id": "FH_PRECHECK_012",
+      "topic": "precheck_ready",
+      "disposition": "ready",
+      "detail": "Final precheck ready with apply held."
+    }
+  ],
+  "next_gate": "HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10FI_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_FINAL_PRECHECK_REVIEW_REPORT_ONLY"
+}

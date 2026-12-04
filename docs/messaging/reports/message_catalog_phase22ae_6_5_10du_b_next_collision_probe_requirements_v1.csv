@@ -1,0 +1,5 @@
+req_id,requirement,required
+DV001,Read active HELP_TOPIC TOPICKEY rows for candidate collision detection.,1
+DV002,Read active COMMANDS/CMD_ARGS CMDKEY rows for candidate collision detection.,1
+DV003,"Classify each candidate as insert-candidate, update-review-candidate, or duplicate/hold.",1
+DV004,Keep collision probe read-only; no DBF imports or writes.,1

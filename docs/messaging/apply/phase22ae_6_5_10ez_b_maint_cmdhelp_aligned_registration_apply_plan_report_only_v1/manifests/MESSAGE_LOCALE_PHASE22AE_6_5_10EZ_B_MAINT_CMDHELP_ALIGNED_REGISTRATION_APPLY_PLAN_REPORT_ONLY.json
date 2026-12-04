@@ -1,0 +1,83 @@
+{
+  "summary": {
+    "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10EZ_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_PLAN_REPORT_ONLY_GREEN_APPLY_PLAN_READY_APPLY_HELD",
+    "created_at_utc": "2026-06-10T22:28:21Z",
+    "repo_root": "D:\\code\\ccode",
+    "ey_b_report": "D:\\code\\ccode\\docs\\messaging\\reports\\MESSAGE_LOCALE_PHASE22AE_6_5_10EY_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_STAGING_REVIEW.md",
+    "ey_b_green_status_found": 1,
+    "ey_b_savepoint_present": 1,
+    "ey_b_staging_review_accepted": 0,
+    "plan_rows": 8,
+    "validation_issues": 0,
+    "validation_failures": 0,
+    "validation_warnings": 1,
+    "registration_execution_by_ez_b": 0,
+    "source_files_written_by_ez_b": 0,
+    "active_help_dbf_write_by_ez_b": 0,
+    "help_data_apply_by_ez_b": 0,
+    "cmdhelpchk_apply_by_ez_b": 0,
+    "latest_pointer_changed_by_ez_b": 0,
+    "active_cdx_lmdb_rebuild_by_ez_b": 0,
+    "cpp_behavior_changed_by_ez_b": 0,
+    "recommend_next_gate_report_only": 1,
+    "next_gate": "HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10FA_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_STAGING_REPORT_ONLY"
+  },
+  "plan_rows": [
+    {
+      "step": 1,
+      "gate": "precondition",
+      "action": "Confirm EY-B green report and EY-B savepoint before any apply planning.",
+      "mutation_allowed": 0,
+      "required_before_next_gate": 1
+    },
+    {
+      "step": 2,
+      "gate": "scope_lock",
+      "action": "Treat EX-B/EY-B adopted registration rows as apply candidates; held and provisional rows remain non-apply inputs.",
+      "mutation_allowed": 0,
+      "required_before_next_gate": 1
+    },
+    {
+      "step": 3,
+      "gate": "artifact_plan",
+      "action": "Prepare an apply-staging package that writes candidate-only registration artifacts and review reports first.",
+      "mutation_allowed": 0,
+      "required_before_next_gate": 1
+    },
+    {
+      "step": 4,
+      "gate": "active_help_guard",
+      "action": "Require readback/collision checks against active HELP keys before any HELP DATA apply is authorized.",
+      "mutation_allowed": 0,
+      "required_before_next_gate": 1
+    },
+    {
+      "step": 5,
+      "gate": "cmdhelpchk_guard",
+      "action": "Require CMDHELPCHK candidate registration output and marker review before any CMDHELPCHK apply is authorized.",
+      "mutation_allowed": 0,
+      "required_before_next_gate": 1
+    },
+    {
+      "step": 6,
+      "gate": "boundary_guard",
+      "action": "Keep source, active HELP DBF, CDX/LMDB, latest pointer, and C++ behavior unchanged during EZ-B.",
+      "mutation_allowed": 0,
+      "required_before_next_gate": 1
+    },
+    {
+      "step": 7,
+      "gate": "rollback_plan",
+      "action": "The next apply-staging gate must document backup/rollback expectations before proposing any active registration execution.",
+      "mutation_allowed": 0,
+      "required_before_next_gate": 1
+    },
+    {
+      "step": 8,
+      "gate": "authorization_hold",
+      "action": "Hold all actual registration execution until a separate explicit authorization is given after this report-only plan.",
+      "mutation_allowed": 0,
+      "required_before_next_gate": 1
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+MESSAGE_CATALOG_PHASE22AE_6_5_10EP_B_CROSS_PLATFORM_HELP_GENERATOR_CXX_RUNTIME_INTEGRATION_PLAN_REPORT_ONLY_GREEN_CXX_PLAN_CAPTURED_IMPLEMENTATION_HELD
+  validation issues: 0
+  validation failures: 0
+  validation warnings: 0
+  EO-B v1.1 green status found: 1
+  EO-B v1.1 savepoint present: 1
+  C++ runtime integration points planned: 4
+  runtime/DotScript contracts planned: 2
+  source patch plan rows: 14
+  implementation executed by EP-B: 0
+  active HELP DBF write by EP-B: 0
+  HELP DATA apply by EP-B: 0
+  CMDHELPCHK apply by EP-B: 0
+  source mutation by EP-B: 0
+  latest pointer changed by EP-B: 0
+  active CDX/LMDB rebuild by EP-B: 0
+  C++ behavior changed by EP-B: 0
+  transcript captured: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10ep_b_cross_platform_help_generator_cxx_runtime_integration_plan_report_only_v1\transcripts\MESSAGE_LOCALE_PHASE22AE_6_5_10EP_B_CXX_RUNTIME_INTEGRATION_PLAN_TRANSCRIPT.txt
+  C++ runtime integration plan: D:\code\ccode\docs\messaging\reports\MESSAGE_LOCALE_PHASE22AE_6_5_10EP_B_CXX_RUNTIME_INTEGRATION_PLAN.md
+  next gate: HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10EQ_B_CROSS_PLATFORM_HELP_GENERATOR_CXX_RUNTIME_INTEGRATION_SOURCE_PATCH_PREVIEW
+  reports: D:\code\ccode\docs\messaging\reports

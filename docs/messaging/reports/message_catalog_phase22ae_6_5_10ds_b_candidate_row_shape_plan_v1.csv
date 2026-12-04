@@ -1,0 +1,4 @@
+candidate_id,HELP_KEY,TOPICKEY_POLICY_VALUE,HELP_TEXT_LENGTH,PLANNED_HELP_TOPIC_ROW,PLANNED_HELP_ARTIFACTS_ROW,PLANNED_HELP_SECTION_ROWS,PLANNED_HELP_LINE_ROWS,ID_ALLOCATION_POLICY,COLLISION_POLICY,eligible_for_dry_run_staging_plan,dry_run_now,apply_now
+DS_HELP_001,CTB.NATIVE.CREATE,CTB_NATIVE_CREATE,58,1,1,1,1,dry_run_current_max_plus_sequence,review_existing_topickey_before_update_or_insert,1,0,0
+DS_HELP_002,CTB.NATIVE.IMPORT,CTB_NATIVE_IMPORT,48,1,1,1,1,dry_run_current_max_plus_sequence,review_existing_topickey_before_update_or_insert,1,0,0
+DS_HELP_003,CTB.NATIVE.READBACK,CTB_NATIVE_READBACK,61,1,1,1,1,dry_run_current_max_plus_sequence,review_existing_topickey_before_update_or_insert,1,0,0

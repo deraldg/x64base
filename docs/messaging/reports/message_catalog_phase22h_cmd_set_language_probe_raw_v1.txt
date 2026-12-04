@@ -1,0 +1,349 @@
+  D:\code\ccode\src\cli\cmd_set.cpp:49://   SET NEAR OFF
+  D:\code\ccode\src\cli\cmd_set.cpp:50://   SET EDITOR TO <value>
+  D:\code\ccode\src\cli\cmd_set.cpp:51://   SET EDITOR TO DEFAULT
+  D:\code\ccode\src\cli\cmd_set.cpp:52://   SET EDITOR TO OFF
+> D:\code\ccode\src\cli\cmd_set.cpp:53://   SET LANGUAGE
+> D:\code\ccode\src\cli\cmd_set.cpp:54://   SET LANGUAGE TO <locale|DEFAULT>
+> D:\code\ccode\src\cli\cmd_set.cpp:55://   SET LOCALE
+> D:\code\ccode\src\cli\cmd_set.cpp:56://   SET LOCALE TO <locale|DEFAULT>
+> D:\code\ccode\src\cli\cmd_set.cpp:57://   SET LANGUAGE CHECK
+> D:\code\ccode\src\cli\cmd_set.cpp:58://   SET LANGUAGE REPORT
+> D:\code\ccode\src\cli\cmd_set.cpp:59://   SET LOCALE CHECK
+> D:\code\ccode\src\cli\cmd_set.cpp:60://   SET LOCALE REPORT
+  D:\code\ccode\src\cli\cmd_set.cpp:61://   SET PATH <slot> <path>
+  D:\code\ccode\src\cli\cmd_set.cpp:62://   SET INDEX <args>
+  D:\code\ccode\src\cli\cmd_set.cpp:63://   SET ORDER <args>
+  D:\code\ccode\src\cli\cmd_set.cpp:64://   SET FILTER <args>
+  D:\code\ccode\src\cli\cmd_set.cpp:65://   SET RELATION <args>
+  D:\code\ccode\src\cli\cmd_set.cpp:66://   SET CNX <args>
+  D:\code\ccode\src\cli\cmd_set.cpp:67://   SET CDX <args>
+  D:\code\ccode\src\cli\cmd_set.cpp:68://   SET LMDB <args>
+  D:\code\ccode\src\cli\cmd_set.cpp:69://
+  D:\code\ccode\src\cli\cmd_set.cpp:70:// notes:
+  D:\code\ccode\src\cli\cmd_set.cpp:158:static inline std::string trim_copy(std::string s) {
+  D:\code\ccode\src\cli\cmd_set.cpp:159:    return rtrim_copy(ltrim_copy(std::move(s)));
+  D:\code\ccode\src\cli\cmd_set.cpp:160:}
+  D:\code\ccode\src\cli\cmd_set.cpp:161:
+> D:\code\ccode\src\cli\cmd_set.cpp:162:static inline bool normalize_message_locale(std::string value, std::string& out_locale) {
+  D:\code\ccode\src\cli\cmd_set.cpp:163:    value = trim_copy(std::move(value));
+  D:\code\ccode\src\cli\cmd_set.cpp:164:    std::replace(value.begin(), value.end(), '_', '-');
+  D:\code\ccode\src\cli\cmd_set.cpp:165:
+  D:\code\ccode\src\cli\cmd_set.cpp:166:    const std::string u = up_copy(value);
+  D:\code\ccode\src\cli\cmd_set.cpp:167:
+  D:\code\ccode\src\cli\cmd_set.cpp:168:    if (u.empty() || u == "DEFAULT") {
+> D:\code\ccode\src\cli\cmd_set.cpp:169:        out_locale = "en-US";
+  D:\code\ccode\src\cli\cmd_set.cpp:170:        return true;
+  D:\code\ccode\src\cli\cmd_set.cpp:171:    }
+  D:\code\ccode\src\cli\cmd_set.cpp:172:
+  D:\code\ccode\src\cli\cmd_set.cpp:173:    if (u == "EN" || u == "EN-US") {
+> D:\code\ccode\src\cli\cmd_set.cpp:174:        out_locale = "en-US";
+  D:\code\ccode\src\cli\cmd_set.cpp:175:        return true;
+  D:\code\ccode\src\cli\cmd_set.cpp:176:    }
+  D:\code\ccode\src\cli\cmd_set.cpp:177:
+  D:\code\ccode\src\cli\cmd_set.cpp:178:    if (u == "ES" || u == "ES-ES") {
+> D:\code\ccode\src\cli\cmd_set.cpp:179:        out_locale = "es";
+  D:\code\ccode\src\cli\cmd_set.cpp:180:        return true;
+  D:\code\ccode\src\cli\cmd_set.cpp:181:    }
+  D:\code\ccode\src\cli\cmd_set.cpp:182:
+  D:\code\ccode\src\cli\cmd_set.cpp:183:    if (u == "FR" || u == "FR-FR") {
+> D:\code\ccode\src\cli\cmd_set.cpp:184:        out_locale = "fr";
+  D:\code\ccode\src\cli\cmd_set.cpp:185:        return true;
+  D:\code\ccode\src\cli\cmd_set.cpp:186:    }
+  D:\code\ccode\src\cli\cmd_set.cpp:187:
+  D:\code\ccode\src\cli\cmd_set.cpp:188:    if (u == "DE" || u == "DE-DE") {
+> D:\code\ccode\src\cli\cmd_set.cpp:189:        out_locale = "de";
+  D:\code\ccode\src\cli\cmd_set.cpp:190:        return true;
+  D:\code\ccode\src\cli\cmd_set.cpp:191:    }
+  D:\code\ccode\src\cli\cmd_set.cpp:192:
+  D:\code\ccode\src\cli\cmd_set.cpp:193:    if (u == "IT" || u == "IT-IT") {
+> D:\code\ccode\src\cli\cmd_set.cpp:194:        out_locale = "it";
+  D:\code\ccode\src\cli\cmd_set.cpp:195:        return true;
+  D:\code\ccode\src\cli\cmd_set.cpp:196:    }
+  D:\code\ccode\src\cli\cmd_set.cpp:197:
+  D:\code\ccode\src\cli\cmd_set.cpp:198:    return false;
+  D:\code\ccode\src\cli\cmd_set.cpp:199:}
+  D:\code\ccode\src\cli\cmd_set.cpp:200:
+  D:\code\ccode\src\cli\cmd_set.cpp:201:static std::string join_strings(const std::vector<std::string>& values) {
+  D:\code\ccode\src\cli\cmd_set.cpp:202:    std::ostringstream oss;
+  D:\code\ccode\src\cli\cmd_set.cpp:203:    for (std::size_t i = 0; i < values.size(); ++i) {
+  D:\code\ccode\src\cli\cmd_set.cpp:204:        if (i) {
+  D:\code\ccode\src\cli\cmd_set.cpp:212:static void print_message_catalog_status() {
+  D:\code\ccode\src\cli\cmd_set.cpp:213:    auto& out = cli::OutputRouter::instance().out();
+  D:\code\ccode\src\cli\cmd_set.cpp:214:
+  D:\code\ccode\src\cli\cmd_set.cpp:215:    const auto issues = dottalk::helpdata::validate_message_catalog();
+> D:\code\ccode\src\cli\cmd_set.cpp:216:    const auto locales = dottalk::helpdata::available_locales();
+  D:\code\ccode\src\cli\cmd_set.cpp:217:
+> D:\code\ccode\src\cli\cmd_set.cpp:218:    out << "Message catalog validation: " << (issues.empty() ? "green" : "issues found") << "\n"
+  D:\code\ccode\src\cli\cmd_set.cpp:219:        << "  messages: " << dottalk::helpdata::all_messages().size() << "\n"
+  D:\code\ccode\src\cli\cmd_set.cpp:220:        << "  text rows: " << dottalk::helpdata::all_message_texts().size() << "\n"
+> D:\code\ccode\src\cli\cmd_set.cpp:221:        << "  locales: " << join_strings(locales) << "\n"
+  D:\code\ccode\src\cli\cmd_set.cpp:222:        << "  issues: " << issues.size() << "\n";
+  D:\code\ccode\src\cli\cmd_set.cpp:223:
+  D:\code\ccode\src\cli\cmd_set.cpp:224:    for (const auto& issue : issues) {
+  D:\code\ccode\src\cli\cmd_set.cpp:225:        out << "  " << issue.code
+  D:\code\ccode\src\cli\cmd_set.cpp:226:            << " key=" << issue.message_key
+> D:\code\ccode\src\cli\cmd_set.cpp:227:            << " locale=" << issue.locale
+  D:\code\ccode\src\cli\cmd_set.cpp:228:            << " detail=" << issue.detail
+  D:\code\ccode\src\cli\cmd_set.cpp:229:            << "\n";
+  D:\code\ccode\src\cli\cmd_set.cpp:230:    }
+  D:\code\ccode\src\cli\cmd_set.cpp:231:
+  D:\code\ccode\src\cli\cmd_set.cpp:232:    out << "  boundary: report-only; no DBF, HELP DATA, CMDHELPCHK, source-mining, or catalog mutation.\n";
+  D:\code\ccode\src\cli\cmd_set.cpp:233:}
+  D:\code\ccode\src\cli\cmd_set.cpp:234:
+> D:\code\ccode\src\cli\cmd_set.cpp:235:static void print_message_catalog_report(const std::string& locale_filter = std::string()) {
+  D:\code\ccode\src\cli\cmd_set.cpp:236:    auto& out = cli::OutputRouter::instance().out();
+  D:\code\ccode\src\cli\cmd_set.cpp:237:
+  D:\code\ccode\src\cli\cmd_set.cpp:238:    const auto& messages = dottalk::helpdata::all_messages();
+  D:\code\ccode\src\cli\cmd_set.cpp:239:    const auto& texts = dottalk::helpdata::all_message_texts();
+> D:\code\ccode\src\cli\cmd_set.cpp:240:    const auto locales = dottalk::helpdata::available_locales();
+  D:\code\ccode\src\cli\cmd_set.cpp:241:    const auto issues = dottalk::helpdata::validate_message_catalog();
+  D:\code\ccode\src\cli\cmd_set.cpp:242:
+  D:\code\ccode\src\cli\cmd_set.cpp:243:    std::string normalized_filter;
+> D:\code\ccode\src\cli\cmd_set.cpp:244:    if (!trim_copy(locale_filter).empty()) {
+> D:\code\ccode\src\cli\cmd_set.cpp:245:        normalized_filter = dottalk::helpdata::normalize_locale(locale_filter);
+  D:\code\ccode\src\cli\cmd_set.cpp:246:    }
+  D:\code\ccode\src\cli\cmd_set.cpp:247:
+> D:\code\ccode\src\cli\cmd_set.cpp:248:    out << "Message catalog report: report-only\n"
+  D:\code\ccode\src\cli\cmd_set.cpp:249:        << "  schema intent: SYSTEM_MESSAGES + SYSTEM_MESSAGE_TEXT\n"
+  D:\code\ccode\src\cli\cmd_set.cpp:250:        << "  messages: " << messages.size() << "\n"
+  D:\code\ccode\src\cli\cmd_set.cpp:251:        << "  text rows: " << texts.size() << "\n"
+> D:\code\ccode\src\cli\cmd_set.cpp:252:        << "  locales: " << join_strings(locales) << "\n"
+  D:\code\ccode\src\cli\cmd_set.cpp:253:        << "  validation issues: " << issues.size() << "\n";
+  D:\code\ccode\src\cli\cmd_set.cpp:254:
+  D:\code\ccode\src\cli\cmd_set.cpp:255:    if (!normalized_filter.empty()) {
+> D:\code\ccode\src\cli\cmd_set.cpp:256:        out << "  locale filter: " << normalized_filter << "\n";
+  D:\code\ccode\src\cli\cmd_set.cpp:257:    }
+  D:\code\ccode\src\cli\cmd_set.cpp:258:
+  D:\code\ccode\src\cli\cmd_set.cpp:259:    out << "\nSYSTEM_MESSAGES preview:\n";
+  D:\code\ccode\src\cli\cmd_set.cpp:260:    for (const auto& message : messages) {
+  D:\code\ccode\src\cli\cmd_set.cpp:261:        out << "  " << (message.key ? message.key : "")
+  D:\code\ccode\src\cli\cmd_set.cpp:262:            << " | owner=" << (message.owner ? message.owner : "")
+  D:\code\ccode\src\cli\cmd_set.cpp:263:            << " | category=" << (message.category ? message.category : "")
+  D:\code\ccode\src\cli\cmd_set.cpp:264:            << " | severity=" << (message.severity ? message.severity : "")
+  D:\code\ccode\src\cli\cmd_set.cpp:265:            << "\n";
+  D:\code\ccode\src\cli\cmd_set.cpp:266:    }
+  D:\code\ccode\src\cli\cmd_set.cpp:272:        for (const auto& text : texts) {
+  D:\code\ccode\src\cli\cmd_set.cpp:273:            if (text.id != message.id) {
+  D:\code\ccode\src\cli\cmd_set.cpp:274:                continue;
+  D:\code\ccode\src\cli\cmd_set.cpp:275:            }
+> D:\code\ccode\src\cli\cmd_set.cpp:276:            const std::string locale = text.locale ? text.locale : "";
+> D:\code\ccode\src\cli\cmd_set.cpp:277:            if (!normalized_filter.empty() && locale != normalized_filter) {
+  D:\code\ccode\src\cli\cmd_set.cpp:278:                continue;
+  D:\code\ccode\src\cli\cmd_set.cpp:279:            }
+> D:\code\ccode\src\cli\cmd_set.cpp:280:            out << (any ? ", " : " ") << locale;
+  D:\code\ccode\src\cli\cmd_set.cpp:281:            any = true;
+  D:\code\ccode\src\cli\cmd_set.cpp:282:        }
+  D:\code\ccode\src\cli\cmd_set.cpp:283:        if (!any) {
+  D:\code\ccode\src\cli\cmd_set.cpp:284:            out << " <no matching text rows>";
+  D:\code\ccode\src\cli\cmd_set.cpp:285:        }
+  D:\code\ccode\src\cli\cmd_set.cpp:286:        out << "\n";
+  D:\code\ccode\src\cli\cmd_set.cpp:287:    }
+  D:\code\ccode\src\cli\cmd_set.cpp:288:
+  D:\code\ccode\src\cli\cmd_set.cpp:289:    out << "\n  boundary: report-only console report; no DBF, HELP DATA, CMDHELPCHK, source-mining, file, or catalog mutation.\n";
+  D:\code\ccode\src\cli\cmd_set.cpp:290:}
+  D:\code\ccode\src\cli\cmd_set.cpp:291:
+> D:\code\ccode\src\cli\cmd_set.cpp:292:static void print_language_status(const std::string& current_locale) {
+  D:\code\ccode\src\cli\cmd_set.cpp:293:    auto& out = cli::OutputRouter::instance().out();
+  D:\code\ccode\src\cli\cmd_set.cpp:294:
+> D:\code\ccode\src\cli\cmd_set.cpp:295:    out << "Message locale: " << current_locale << "\n"
+> D:\code\ccode\src\cli\cmd_set.cpp:296:        << "Supported message locales: en-US, es, fr, de, it\n"
+> D:\code\ccode\src\cli\cmd_set.cpp:297:        << "Usage: SET LANGUAGE [TO] <en-US|es|fr|de|it|DEFAULT>\n"
+> D:\code\ccode\src\cli\cmd_set.cpp:298:        << "       SET LOCALE   [TO] <en-US|es|fr|de|it|DEFAULT>\n"
+> D:\code\ccode\src\cli\cmd_set.cpp:299:        << "       SET LANGUAGE CHECK\n"
+> D:\code\ccode\src\cli\cmd_set.cpp:300:        << "       SET LOCALE CHECK\n"
+> D:\code\ccode\src\cli\cmd_set.cpp:301:        << "       SET LANGUAGE REPORT [locale]\n"
+> D:\code\ccode\src\cli\cmd_set.cpp:302:        << "       SET LOCALE REPORT [locale]\n";
+  D:\code\ccode\src\cli\cmd_set.cpp:303:}
+  D:\code\ccode\src\cli\cmd_set.cpp:304:
+  D:\code\ccode\src\cli\cmd_set.cpp:305:static inline std::string rest(std::istringstream& iss) {
+  D:\code\ccode\src\cli\cmd_set.cpp:306:    return std::string(std::istreambuf_iterator<char>(iss),
+  D:\code\ccode\src\cli\cmd_set.cpp:307:                       std::istreambuf_iterator<char>());
+  D:\code\ccode\src\cli\cmd_set.cpp:308:}
+  D:\code\ccode\src\cli\cmd_set.cpp:309:
+  D:\code\ccode\src\cli\cmd_set.cpp:310:static inline bool parse_on_off(const std::string& tok, bool& out) {
+  D:\code\ccode\src\cli\cmd_set.cpp:311:    const std::string u = up_copy(tok);
+  D:\code\ccode\src\cli\cmd_set.cpp:312:    if (u == "ON")  { out = true;  return true; }
+  D:\code\ccode\src\cli\cmd_set.cpp:314:    return false;
+  D:\code\ccode\src\cli\cmd_set.cpp:315:}
+  D:\code\ccode\src\cli\cmd_set.cpp:316:
+  D:\code\ccode\src\cli\cmd_set.cpp:317:
+> D:\code\ccode\src\cli\cmd_set.cpp:318:// MSG-022E BEGIN message catalog provider status helper
+  D:\code\ccode\src\cli\cmd_set.cpp:319:static const char* message_catalog_mode_name(dottalk::helpdata::MessageCatalogMode mode) {
+  D:\code\ccode\src\cli\cmd_set.cpp:320:    switch (mode) {
+  D:\code\ccode\src\cli\cmd_set.cpp:321:        case dottalk::helpdata::MessageCatalogMode::ActiveDbf:
+  D:\code\ccode\src\cli\cmd_set.cpp:322:            return "active_dbf";
+  D:\code\ccode\src\cli\cmd_set.cpp:323:        case dottalk::helpdata::MessageCatalogMode::Auto:
+  D:\code\ccode\src\cli\cmd_set.cpp:324:            return "auto";
+  D:\code\ccode\src\cli\cmd_set.cpp:325:        case dottalk::helpdata::MessageCatalogMode::CompiledFallback:
+  D:\code\ccode\src\cli\cmd_set.cpp:326:        default:
+  D:\code\ccode\src\cli\cmd_set.cpp:327:            return "compiled_fallback";
+  D:\code\ccode\src\cli\cmd_set.cpp:328:    }
+  D:\code\ccode\src\cli\cmd_set.cpp:331:static void print_message_catalog_provider_status() {
+  D:\code\ccode\src\cli\cmd_set.cpp:332:    auto& out = cli::OutputRouter::instance().out();
+  D:\code\ccode\src\cli\cmd_set.cpp:333:    const auto status = dottalk::helpdata::active_message_catalog_status();
+  D:\code\ccode\src\cli\cmd_set.cpp:334:
+> D:\code\ccode\src\cli\cmd_set.cpp:335:    out << "Message catalog provider status:\n";
+  D:\code\ccode\src\cli\cmd_set.cpp:336:    out << "  mode: " << message_catalog_mode_name(status.mode) << "\n";
+  D:\code\ccode\src\cli\cmd_set.cpp:337:    out << "  active catalog present: " << (status.active_catalog_present ? "yes" : "no") << "\n";
+  D:\code\ccode\src\cli\cmd_set.cpp:338:    out << "  active catalog loaded: " << (status.active_catalog_loaded ? "yes" : "no") << "\n";
+  D:\code\ccode\src\cli\cmd_set.cpp:339:    out << "  message count: " << status.message_count << "\n";
+  D:\code\ccode\src\cli\cmd_set.cpp:340:    out << "  text row count: " << status.text_row_count << "\n";
+  D:\code\ccode\src\cli\cmd_set.cpp:341:    out << "  active dbf dir: " << status.active_dbf_dir << "\n";
+  D:\code\ccode\src\cli\cmd_set.cpp:342:    out << "  active indexes dir: " << status.active_indexes_dir << "\n";
+  D:\code\ccode\src\cli\cmd_set.cpp:343:    out << "  active lmdb dir: " << status.active_lmdb_dir << "\n";
+  D:\code\ccode\src\cli\cmd_set.cpp:344:    out << "  detail: " << status.detail << "\n";
+  D:\code\ccode\src\cli\cmd_set.cpp:345:    out << "  boundary: read-only status/load; no DBF/CDX/LMDB mutation; no runtime writeback\n";
+  D:\code\ccode\src\cli\cmd_set.cpp:346:}
+> D:\code\ccode\src\cli\cmd_set.cpp:347:// MSG-022E END message catalog provider status helper
+  D:\code\ccode\src\cli\cmd_set.cpp:348:
+  D:\code\ccode\src\cli\cmd_set.cpp:349:static void print_set_usage() {
+  D:\code\ccode\src\cli\cmd_set.cpp:350:    auto& out = cli::OutputRouter::instance().out();
+  D:\code\ccode\src\cli\cmd_set.cpp:351:
+  D:\code\ccode\src\cli\cmd_set.cpp:352:    out
+  D:\code\ccode\src\cli\cmd_set.cpp:353:        << "Usage:\n"
+  D:\code\ccode\src\cli\cmd_set.cpp:354:        << "  SET\n"
+  D:\code\ccode\src\cli\cmd_set.cpp:355:        << "  SET USAGE\n"
+  D:\code\ccode\src\cli\cmd_set.cpp:356:        << "  SET <option> [args]\n"
+  D:\code\ccode\src\cli\cmd_set.cpp:357:        << "Public options:\n"
+  D:\code\ccode\src\cli\cmd_set.cpp:369:        << "  SET DELETED ON|OFF\n"
+  D:\code\ccode\src\cli\cmd_set.cpp:370:        << "  SET CASE ON|OFF\n"
+  D:\code\ccode\src\cli\cmd_set.cpp:371:        << "  SET NEAR ON|OFF\n"
+  D:\code\ccode\src\cli\cmd_set.cpp:372:        << "  SET EDITOR TO <value|DEFAULT|OFF>\n"
+> D:\code\ccode\src\cli\cmd_set.cpp:373:        << "  SET LANGUAGE [TO] <en-US|es|fr|de|it|DEFAULT>\n"
+> D:\code\ccode\src\cli\cmd_set.cpp:374:        << "  SET LOCALE [TO] <en-US|es|fr|de|it|DEFAULT>\n"
+> D:\code\ccode\src\cli\cmd_set.cpp:375:        << "  SET LANGUAGE CHECK\n"
+> D:\code\ccode\src\cli\cmd_set.cpp:376:        << "  SET LOCALE CHECK\n"
+> D:\code\ccode\src\cli\cmd_set.cpp:377:        << "  SET LANGUAGE REPORT [locale]\n"
+> D:\code\ccode\src\cli\cmd_set.cpp:378:        << "  SET LOCALE REPORT [locale]\n"
+  D:\code\ccode\src\cli\cmd_set.cpp:379:        << "  SET PATH <slot> <path>\n"
+> D:\code\ccode\src\cli\cmd_set.cpp:380:        << "  SET MESSAGE CATALOG CHECK\n"
+  D:\code\ccode\src\cli\cmd_set.cpp:381:        << "  SET UNIQUE FIELD <name> ON|OFF\n"
+  D:\code\ccode\src\cli\cmd_set.cpp:382:        << "  SET TIMER ON|OFF\n"
+  D:\code\ccode\src\cli\cmd_set.cpp:383:        << "  SET POLLING ON|OFF\n"
+  D:\code\ccode\src\cli\cmd_set.cpp:384:        << "  SET INDEX TO <file>\n"
+  D:\code\ccode\src\cli\cmd_set.cpp:385:        << "  SET ORDER TO <tag|0>\n";
+  D:\code\ccode\src\cli\cmd_set.cpp:386:
+  D:\code\ccode\src\cli\cmd_set.cpp:387:#if DOTTALK_WITH_DEV
+  D:\code\ccode\src\cli\cmd_set.cpp:388:    out
+  D:\code\ccode\src\cli\cmd_set.cpp:389:        << "\n"
+  D:\code\ccode\src\cli\cmd_set.cpp:390:        << "Developer / transitional:\n"
+  D:\code\ccode\src\cli\cmd_set.cpp:418:        return;
+  D:\code\ccode\src\cli\cmd_set.cpp:419:    }
+  D:\code\ccode\src\cli\cmd_set.cpp:420:
+  D:\code\ccode\src\cli\cmd_set.cpp:421:    // ─────────────────────────────────────────────────────────────
+> D:\code\ccode\src\cli\cmd_set.cpp:422:    // SET LANGUAGE / SET LOCALE
+> D:\code\ccode\src\cli\cmd_set.cpp:423:    // Selects the active message-rendering locale. This does not
+  D:\code\ccode\src\cli\cmd_set.cpp:424:    // localize command keywords; it selects message text templates.
+  D:\code\ccode\src\cli\cmd_set.cpp:425:    // ─────────────────────────────────────────────────────────────
+> D:\code\ccode\src\cli\cmd_set.cpp:426:    if (opt == "LANGUAGE" || opt == "LOCALE") {
+  D:\code\ccode\src\cli\cmd_set.cpp:427:        std::string tok;
+  D:\code\ccode\src\cli\cmd_set.cpp:428:        if (!(args >> tok)) {
+> D:\code\ccode\src\cli\cmd_set.cpp:429:            print_language_status(S.message_locale);
+  D:\code\ccode\src\cli\cmd_set.cpp:430:            return;
+  D:\code\ccode\src\cli\cmd_set.cpp:431:        }
+  D:\code\ccode\src\cli\cmd_set.cpp:432:
+  D:\code\ccode\src\cli\cmd_set.cpp:433:        const std::string tok_up = up_copy(tok);
+  D:\code\ccode\src\cli\cmd_set.cpp:434:        if (tok_up == "CHECK" || tok_up == "VALIDATE" || tok_up == "CATALOG") {
+  D:\code\ccode\src\cli\cmd_set.cpp:435:            print_message_catalog_status();
+  D:\code\ccode\src\cli\cmd_set.cpp:436:            return;
+  D:\code\ccode\src\cli\cmd_set.cpp:437:        }
+  D:\code\ccode\src\cli\cmd_set.cpp:438:        if (tok_up == "REPORT" || tok_up == "EXPORT") {
+  D:\code\ccode\src\cli\cmd_set.cpp:439:            print_message_catalog_report(ltrim_copy(rest(args)));
+  D:\code\ccode\src\cli\cmd_set.cpp:440:            return;
+  D:\code\ccode\src\cli\cmd_set.cpp:441:        }
+  D:\code\ccode\src\cli\cmd_set.cpp:442:        if (tok_up == "STATUS") {
+> D:\code\ccode\src\cli\cmd_set.cpp:443:            print_language_status(S.message_locale);
+  D:\code\ccode\src\cli\cmd_set.cpp:444:            return;
+  D:\code\ccode\src\cli\cmd_set.cpp:445:        }
+  D:\code\ccode\src\cli\cmd_set.cpp:446:
+  D:\code\ccode\src\cli\cmd_set.cpp:447:        std::string value;
+  D:\code\ccode\src\cli\cmd_set.cpp:448:        if (tok_up == "TO") {
+  D:\code\ccode\src\cli\cmd_set.cpp:449:            value = ltrim_copy(rest(args));
+  D:\code\ccode\src\cli\cmd_set.cpp:450:        } else {
+  D:\code\ccode\src\cli\cmd_set.cpp:451:            value = tok;
+  D:\code\ccode\src\cli\cmd_set.cpp:452:            const std::string tail = ltrim_copy(rest(args));
+  D:\code\ccode\src\cli\cmd_set.cpp:453:            if (!tail.empty()) {
+  D:\code\ccode\src\cli\cmd_set.cpp:456:            }
+  D:\code\ccode\src\cli\cmd_set.cpp:457:        }
+  D:\code\ccode\src\cli\cmd_set.cpp:458:
+  D:\code\ccode\src\cli\cmd_set.cpp:459:        std::string normalized;
+> D:\code\ccode\src\cli\cmd_set.cpp:460:        if (!normalize_message_locale(value, normalized)) {
+  D:\code\ccode\src\cli\cmd_set.cpp:461:            out << dottalk::helpdata::format_message(
+> D:\code\ccode\src\cli\cmd_set.cpp:462:                       dottalk::helpdata::MessageId::UnsupportedMessageLocale,
+> D:\code\ccode\src\cli\cmd_set.cpp:463:                       {{"locale", value}},
+> D:\code\ccode\src\cli\cmd_set.cpp:464:                       S.message_locale)
+  D:\code\ccode\src\cli\cmd_set.cpp:465:                << "\n";
+> D:\code\ccode\src\cli\cmd_set.cpp:466:            print_language_status(S.message_locale);
+  D:\code\ccode\src\cli\cmd_set.cpp:467:            return;
+  D:\code\ccode\src\cli\cmd_set.cpp:468:        }
+  D:\code\ccode\src\cli\cmd_set.cpp:469:
+> D:\code\ccode\src\cli\cmd_set.cpp:470:        S.message_locale = normalized;
+  D:\code\ccode\src\cli\cmd_set.cpp:471:        out << dottalk::helpdata::format_message(
+> D:\code\ccode\src\cli\cmd_set.cpp:472:                   dottalk::helpdata::MessageId::MessageLocaleSet,
+> D:\code\ccode\src\cli\cmd_set.cpp:473:                   {{"locale", S.message_locale}},
+> D:\code\ccode\src\cli\cmd_set.cpp:474:                   S.message_locale)
+  D:\code\ccode\src\cli\cmd_set.cpp:475:            << "\n";
+  D:\code\ccode\src\cli\cmd_set.cpp:476:        return;
+  D:\code\ccode\src\cli\cmd_set.cpp:477:    }
+  D:\code\ccode\src\cli\cmd_set.cpp:478:
+  D:\code\ccode\src\cli\cmd_set.cpp:479:    // ─────────────────────────────────────────────────────────────
+  D:\code\ccode\src\cli\cmd_set.cpp:480:    // SET TABLE BUFFER
+  D:\code\ccode\src\cli\cmd_set.cpp:481:    // ─────────────────────────────────────────────────────────────
+  D:\code\ccode\src\cli\cmd_set.cpp:482:
+> D:\code\ccode\src\cli\cmd_set.cpp:483:    // MSG-022E BEGIN SET MESSAGE CATALOG CHECK
+  D:\code\ccode\src\cli\cmd_set.cpp:484:    if (opt == "MESSAGE") {
+  D:\code\ccode\src\cli\cmd_set.cpp:485:        std::string sub1;
+  D:\code\ccode\src\cli\cmd_set.cpp:486:        std::string sub2;
+  D:\code\ccode\src\cli\cmd_set.cpp:487:        args >> sub1;
+  D:\code\ccode\src\cli\cmd_set.cpp:488:        args >> sub2;
+  D:\code\ccode\src\cli\cmd_set.cpp:489:        sub1 = up_copy(sub1);
+  D:\code\ccode\src\cli\cmd_set.cpp:490:        sub2 = up_copy(sub2);
+  D:\code\ccode\src\cli\cmd_set.cpp:491:
+  D:\code\ccode\src\cli\cmd_set.cpp:492:        if (sub1 == "CATALOG" && (sub2 == "CHECK" || sub2 == "STATUS")) {
+  D:\code\ccode\src\cli\cmd_set.cpp:493:            print_message_catalog_provider_status();
+  D:\code\ccode\src\cli\cmd_set.cpp:495:        }
+  D:\code\ccode\src\cli\cmd_set.cpp:496:
+  D:\code\ccode\src\cli\cmd_set.cpp:497:        if (sub1 == "CATALOG" && sub2 == "GET") {
+  D:\code\ccode\src\cli\cmd_set.cpp:498:            std::string symbol;
+> D:\code\ccode\src\cli\cmd_set.cpp:499:            std::string locale;
+  D:\code\ccode\src\cli\cmd_set.cpp:500:            args >> symbol;
+> D:\code\ccode\src\cli\cmd_set.cpp:501:            args >> locale;
+  D:\code\ccode\src\cli\cmd_set.cpp:502:
+  D:\code\ccode\src\cli\cmd_set.cpp:503:            if (symbol.empty()) {
+> D:\code\ccode\src\cli\cmd_set.cpp:504:                out << "Usage: SET MESSAGE CATALOG GET <symbol> [locale]\n";
+  D:\code\ccode\src\cli\cmd_set.cpp:505:                return;
+  D:\code\ccode\src\cli\cmd_set.cpp:506:            }
+  D:\code\ccode\src\cli\cmd_set.cpp:507:
+> D:\code\ccode\src\cli\cmd_set.cpp:508:            if (locale.empty()) {
+> D:\code\ccode\src\cli\cmd_set.cpp:509:                locale = "en-US";
+  D:\code\ccode\src\cli\cmd_set.cpp:510:            }
+  D:\code\ccode\src\cli\cmd_set.cpp:511:
+  D:\code\ccode\src\cli\cmd_set.cpp:512:            const auto status = dottalk::helpdata::active_message_catalog_status();
+> D:\code\ccode\src\cli\cmd_set.cpp:513:            const std::string text = dottalk::helpdata::format_message_catalog(locale, symbol);
+  D:\code\ccode\src\cli\cmd_set.cpp:514:
+> D:\code\ccode\src\cli\cmd_set.cpp:515:            out << "Message catalog get:\n";
+  D:\code\ccode\src\cli\cmd_set.cpp:516:            out << "  symbol: " << symbol << "\n";
+> D:\code\ccode\src\cli\cmd_set.cpp:517:            out << "  locale: " << locale << "\n";
+  D:\code\ccode\src\cli\cmd_set.cpp:518:            out << "  provider mode: " << message_catalog_mode_name(status.mode) << "\n";
+  D:\code\ccode\src\cli\cmd_set.cpp:519:            out << "  active catalog loaded: " << (status.active_catalog_loaded ? "yes" : "no") << "\n";
+> D:\code\ccode\src\cli\cmd_set.cpp:520:            out << "  fallback locale: en-US\n";
+  D:\code\ccode\src\cli\cmd_set.cpp:521:            out << "  text: " << (text.empty() ? "<missing>" : text) << "\n";
+  D:\code\ccode\src\cli\cmd_set.cpp:522:            out << "  boundary: read-only lookup; no DBF/CDX/LMDB mutation; no runtime writeback\n";
+  D:\code\ccode\src\cli\cmd_set.cpp:523:            return;
+  D:\code\ccode\src\cli\cmd_set.cpp:524:        }
+  D:\code\ccode\src\cli\cmd_set.cpp:525:
+> D:\code\ccode\src\cli\cmd_set.cpp:526:        out << "Usage: SET MESSAGE CATALOG CHECK\n";
+> D:\code\ccode\src\cli\cmd_set.cpp:527:        out << "       SET MESSAGE CATALOG GET <symbol> [locale]\n";
+  D:\code\ccode\src\cli\cmd_set.cpp:528:        return;
+  D:\code\ccode\src\cli\cmd_set.cpp:529:    }
+> D:\code\ccode\src\cli\cmd_set.cpp:530:    // MSG-022E END SET MESSAGE CATALOG CHECK
+  D:\code\ccode\src\cli\cmd_set.cpp:531:
+  D:\code\ccode\src\cli\cmd_set.cpp:532:
+  D:\code\ccode\src\cli\cmd_set.cpp:533:    if (opt == "TABLE") {
+  D:\code\ccode\src\cli\cmd_set.cpp:534:        std::string sub;
+  D:\code\ccode\src\cli\cmd_set.cpp:535:        args >> sub;
+  D:\code\ccode\src\cli\cmd_set.cpp:536:        sub = up_copy(sub);
+  D:\code\ccode\src\cli\cmd_set.cpp:537:
+  D:\code\ccode\src\cli\cmd_set.cpp:538:        if (sub == "BUFFER") {
+  D:\code\ccode\src\cli\cmd_set.cpp:539:            std::string tok;
+  D:\code\ccode\src\cli\cmd_set.cpp:540:            args >> tok;

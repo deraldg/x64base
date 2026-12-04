@@ -1,0 +1,13 @@
+table_name,proposed_row,target_active_table,matching_active_rows,match_count,presence_pass
+HELP_TOPIC,1,D:\code\ccode\dottalkpp\data\help\help_topic.dbf,,0,0
+HELP_TOPIC,2,D:\code\ccode\dottalkpp\data\help\help_topic.dbf,,0,0
+HELP_TOPIC,3,D:\code\ccode\dottalkpp\data\help\help_topic.dbf,,0,0
+HELP_ARTIFACTS,1,D:\code\ccode\dottalkpp\data\help\help_artifacts.dbf,5485,1,1
+HELP_ARTIFACTS,2,D:\code\ccode\dottalkpp\data\help\help_artifacts.dbf,5486,1,1
+HELP_ARTIFACTS,3,D:\code\ccode\dottalkpp\data\help\help_artifacts.dbf,5487,1,1
+HELP_SECTION,1,D:\code\ccode\dottalkpp\data\help\help_section.dbf,5485,1,1
+HELP_SECTION,2,D:\code\ccode\dottalkpp\data\help\help_section.dbf,5486,1,1
+HELP_SECTION,3,D:\code\ccode\dottalkpp\data\help\help_section.dbf,5487,1,1
+HELP_LINE,1,D:\code\ccode\dottalkpp\data\help\help_line.dbf,8229,1,1
+HELP_LINE,2,D:\code\ccode\dottalkpp\data\help\help_line.dbf,8230,1,1
+HELP_LINE,3,D:\code\ccode\dottalkpp\data\help\help_line.dbf,8231,1,1

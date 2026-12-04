@@ -1,0 +1,15 @@
+row_id,authorization_item,source_evidence,execution_authorized,mutation_scope,disposition,marker,note
+FS-B-001,Confirm FR-B staging review gate,FR-B report and savepoint,0,none,ACCEPT,FR_B_STAGING_REVIEW_ACCEPTED,FR-B controlled apply execution staging review is green and accepted; apply remains held.
+FS-B-002,Confirm prior controlled apply staging,FQ-B report,0,none,ACCEPT,FQ_B_STAGING_READY,FQ-B staging artifacts are ready and reviewed by FR-B.
+FS-B-003,Confirm execution plan review,FP-B report,0,none,ACCEPT,FP_B_PLAN_REVIEW_ACCEPTED,FP-B accepted the controlled apply execution plan while active apply stayed unauthorized.
+FS-B-004,Confirm final authorization review inheritance,FK-B report,0,none,ACCEPT,FK_B_FINAL_AUTHORIZATION_REVIEW_ACCEPTED,Final authorization review evidence is present as upstream guardrail context.
+FS-B-005,Confirm active apply remains held,FR-B/FQ-B/FP-B/FK-B active apply metrics,0,none,ACCEPT,ACTIVE_APPLY_HELD,All observed upstream active-apply authorization metrics remain zero.
+FS-B-006,Confirm mutation counters remain zero,FR-B output metrics,0,none,ACCEPT,MUTATION_COUNTERS_ZERO,"No source, HELP DATA, CMDHELPCHK, latest-pointer, CDX/LMDB, or C++ behavior mutation is authorized by this package."
+FS-B-007,Count FR-B reviewed staging rows,FR-B review CSV,0,none,ACCEPT,FR_B_REVIEW_ROWS_OBSERVED,FR-B review rows available for authorization planning: 15.
+FS-B-008,Count FQ-B staged execution rows,FQ-B staging CSV,0,none,ACCEPT,FQ_B_STAGING_ROWS_OBSERVED,FQ-B staging rows available for authorization planning: 13.
+FS-B-009,Carry aggregate marker evidence,Prior reports,0,none,ACCEPT,AGGREGATE_MARKER_CHECKS_OBSERVED,aggregate prior marker checks observed 104 / 104.
+FS-B-010,Define controlled authorization review handoff,This FS-B plan,0,none,ACCEPT,NEXT_GATE_REPORT_ONLY,Next gate remains report-only and must review this authorization plan before any active apply package is considered.
+FS-B-011,Hold execution command materialization,This FS-B plan,0,none,ACCEPT,EXECUTION_MATERIALIZATION_HELD,No runnable apply execution command is emitted here; this is authorization planning only.
+FS-B-012,Require explicit future apply authorization,This FS-B plan,0,none,ACCEPT,EXPLICIT_AUTHORIZATION_REQUIRED,A later package must be explicitly authorized before any write/apply behavior can occur.
+FS-B-013,Preserve rollback and audit boundary,Controlled apply doctrine,0,none,ACCEPT,ROLLBACK_AUDIT_BOUNDARY_PRESERVED,"Any future controlled apply must preserve report, manifest, transcript, and savepoint evidence."
+FS-B-014,Carry warning visibility,Upstream warning count,0,none,WARN,WARNING_VISIBILITY_CARRIED,Two warning notes remain visible in this lane; they are not converted into authorization.

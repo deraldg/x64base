@@ -1,0 +1,8 @@
+req_id,requirement,required
+DT001,Read active HELP_TOPIC/HELP_ARTIFACTS/HELP_SECTION/HELP_LINE counts and max IDs before staging delta.,1
+DT002,Read existing TOPICKEY/TOPIC/CATALOG rows for collision detection.,1
+DT003,"Generate candidate delta rows into fenced dry-run CSV/JSON only, not active DBFs.",1
+DT004,Hash active HELP DBFs before dry-run staging and prove no active mutation by package.,1
+DT005,Use CMDHELPCHK rows only as validation/readback expectations.,1
+DT006,Keep DT-B package-local unless a separate tooling promotion gate exists.,1
+DT007,Require separate authorization before any active HELP DBF write/import/apply.,1

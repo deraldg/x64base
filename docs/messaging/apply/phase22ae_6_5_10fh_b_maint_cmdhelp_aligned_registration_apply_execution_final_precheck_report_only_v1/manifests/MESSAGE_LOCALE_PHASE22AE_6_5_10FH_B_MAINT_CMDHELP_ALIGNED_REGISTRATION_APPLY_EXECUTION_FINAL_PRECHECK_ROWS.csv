@@ -1,0 +1,13 @@
+row_id,topic,disposition,detail
+FH_PRECHECK_001,chain_green,pass,Prior green statuses and savepoints verified where required.
+FH_PRECHECK_002,fg_authorization_review,pass,FG-B authorization review accepted.
+FH_PRECHECK_003,active_apply,held,FH-B does not authorize active apply.
+FH_PRECHECK_004,registration_execution,held,No registration execution occurs in FH-B.
+FH_PRECHECK_005,help_data_apply,held,No HELP DATA apply occurs in FH-B.
+FH_PRECHECK_006,cmdhelpchk_apply,held,No CMDHELPCHK apply occurs in FH-B.
+FH_PRECHECK_007,source_mutation,held,No source mutation occurs in FH-B.
+FH_PRECHECK_008,latest_pointer,held,No latest pointer mutation occurs in FH-B.
+FH_PRECHECK_009,active_indexes,held,No active CDX/LMDB rebuild occurs in FH-B.
+FH_PRECHECK_010,ey_warning,warn,EY-B staging-review acceptance detector remains visible as a carried warning.
+FH_PRECHECK_011,next_gate,report-only,HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10FI_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_FINAL_PRECHECK_REVIEW_REPORT_ONLY
+FH_PRECHECK_012,precheck_ready,ready,Final precheck ready with apply held.

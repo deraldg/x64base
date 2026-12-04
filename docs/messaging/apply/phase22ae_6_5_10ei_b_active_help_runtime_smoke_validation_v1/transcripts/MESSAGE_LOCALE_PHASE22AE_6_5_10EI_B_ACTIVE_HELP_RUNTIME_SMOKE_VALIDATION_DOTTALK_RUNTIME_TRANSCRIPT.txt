@@ -1,0 +1,78 @@
+DOTSCRIPT OUT: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10ei_b_active_help_runtime_smoke_validation_v1\transcripts\MESSAGE_LOCALE_PHASE22AE_6_5_10EI_B_ACTIVE_HELP_RUNTIME_SMOKE_VALIDATION_DOTTALK_RUNTIME_TRANSCRIPT.txt (write)
+; OFF
+DOTSCRIPT: script not found.
+  - cmdhelp -> D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10ei_b_active_help_runtime_smoke_validation_v1\runtime\cmdhelp.dts
+  - cmdhelp.dts -> D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10ei_b_active_help_runtime_smoke_validation_v1\runtime\cmdhelp.dts
+  - scripts\cmdhelp -> D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10ei_b_active_help_runtime_smoke_validation_v1\runtime\scripts\cmdhelp.dts
+  - scripts\cmdhelp.dts -> D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10ei_b_active_help_runtime_smoke_validation_v1\runtime\scripts\cmdhelp.dts
+  - tests\cmdhelp -> D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10ei_b_active_help_runtime_smoke_validation_v1\runtime\tests\cmdhelp.dts
+  - tests\cmdhelp.dts -> D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10ei_b_active_help_runtime_smoke_validation_v1\runtime\tests\cmdhelp.dts
+WORKSPACE CLOSE: Closing all work areas...
+REL: cleared all
+WORKSPACE: 0 area(s) closed.
+WORKSPACE OPEN: scanning directory: d:\code\ccode\dottalkpp\data\dbf
+  Area 0: opened 'BIGCHAR_TEST.dbf'
+  Area 1: opened 'M372E_ART.dbf'
+  Area 2: opened 'MANANCHOR.dbf'
+  Area 3: opened 'MANAPPX.dbf'
+  Area 4: opened 'MANHASH.dbf'
+  Area 5: opened 'MANMEDIA.dbf'
+  Area 6: opened 'MANPUB.dbf'
+  Area 7: opened 'MANREVIEW.dbf'
+  Area 8: opened 'MANRUN.dbf'
+  Area 9: opened 'MANSECTION.dbf'
+  Area 10: opened 'students.dbf'
+  Area 11: opened 'teachers.dbf'
+  Area 12: opened 'X64SAMPLE.dbf'
+WORKSPACE: 13 table(s) opened into area(s) 0..12.
+WORKSPACE: Listing open work areas...
+  Area 0: D:\code\ccode\dottalkpp\data\dbf\BIGCHAR_TEST.dbf
+  Area 1: D:\code\ccode\dottalkpp\data\dbf\M372E_ART.dbf
+  Area 2: D:\code\ccode\dottalkpp\data\dbf\MANANCHOR.dbf
+  Area 3: D:\code\ccode\dottalkpp\data\dbf\MANAPPX.dbf
+  Area 4: D:\code\ccode\dottalkpp\data\dbf\MANHASH.dbf
+  Area 5: D:\code\ccode\dottalkpp\data\dbf\MANMEDIA.dbf
+  Area 6: D:\code\ccode\dottalkpp\data\dbf\MANPUB.dbf
+  Area 7: D:\code\ccode\dottalkpp\data\dbf\MANREVIEW.dbf
+  Area 8: D:\code\ccode\dottalkpp\data\dbf\MANRUN.dbf
+  Area 9: D:\code\ccode\dottalkpp\data\dbf\MANSECTION.dbf
+  Area 10: D:\code\ccode\dottalkpp\data\dbf\students.dbf
+  Area 11: D:\code\ccode\dottalkpp\data\dbf\teachers.dbf
+  Area 12: D:\code\ccode\dottalkpp\data\dbf\X64SAMPLE.dbf
+WORKSPACE: 13 area(s) open.
+Usage: SELECT <0..255 | <name>>
+GOTO: failed.
+"" | "" | "" | "" | "" | "" | "" | "" | "" | "" | "" | ""
+Usage: SELECT <0..255 | <name>>
+GOTO: failed.
+"" | "" | "" | "" | "" | "" | "" | "" | "" | "" | "" | ""
+Usage: SELECT <0..255 | <name>>
+GOTO: failed.
+"" | "" | "" | "" | "" | "" | "" | "" | "" | "" | "" | ""
+Usage: SELECT <0..255 | <name>>
+GOTO: failed.
+"" | "" | "" | "" | "" | "" | "" | "" | "" | "" | "" | "" | "" | ""
+Usage: SELECT <0..255 | <name>>
+GOTO: failed.
+"" | "" | "" | "" | "" | "" | "" | "" | "" | "" | "" | "" | "" | ""
+Usage: SELECT <0..255 | <name>>
+GOTO: failed.
+"" | "" | "" | "" | "" | "" | "" | "" | "" | "" | "" | "" | "" | ""
+Usage: SELECT <0..255 | <name>>
+GOTO: failed.
+"" | "" | "" | "" | "" | "" | "" | "" | "" | "" | ""
+Usage: SELECT <0..255 | <name>>
+GOTO: failed.
+"" | "" | "" | "" | "" | "" | "" | "" | "" | "" | ""
+Usage: SELECT <0..255 | <name>>
+GOTO: failed.
+"" | "" | "" | "" | "" | "" | "" | "" | "" | "" | ""
+Usage: SELECT <0..255 | <name>>
+GOTO: failed.
+"" | "" | "" | "" | "" | "" | "" | "" | "" | "" | "" | "" | "" | ""
+Usage: SELECT <0..255 | <name>>
+GOTO: failed.
+"" | "" | "" | "" | "" | "" | "" | "" | "" | "" | "" | "" | "" | ""
+Usage: SELECT <0..255 | <name>>
+GOTO: failed.
+"" | "" | "" | "" | "" | "" | "" | "" | "" | "" | "" | "" | "" | ""

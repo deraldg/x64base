@@ -1,0 +1,19 @@
+MESSAGE_CATALOG_PHASE22AE_6_5_10EK_B_REPEATABLE_HELP_GENERATOR_HARDENING_PLAN_REPORT_ONLY_GREEN_SUPPORT_PLAN_CAPTURED_IMPLEMENTATION_HELD
+  validation issues: 0
+  validation failures: 0
+  validation warnings: 0
+  EJ-B green status found: 1
+  EJ-B savepoint present: 1
+  hardening plan rows: 10
+  support rules carried forward: 10
+  implementation executed by EK-B: 0
+  active HELP DBF write by EK-B: 0
+  HELP DATA apply by EK-B: 0
+  CMDHELPCHK apply by EK-B: 0
+  source mutation by EK-B: 0
+  latest pointer changed by EK-B: 0
+  active CDX/LMDB rebuild by EK-B: 0
+  transcript captured: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10ek_b_repeatable_help_generator_hardening_plan_report_only_v1\transcripts\MESSAGE_LOCALE_PHASE22AE_6_5_10EK_B_REPEATABLE_HELP_GENERATOR_HARDENING_PLAN_TRANSCRIPT.txt
+  hardening plan: D:\code\ccode\docs\messaging\reports\MESSAGE_LOCALE_PHASE22AE_6_5_10EK_B_REPEATABLE_HELP_GENERATOR_HARDENING_PLAN.md
+  next gate: HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10EL_B_REPEATABLE_HELP_GENERATOR_HARDENING_IMPLEMENTATION_PREVIEW_REPORT_ONLY
+  reports: D:\code\ccode\docs\messaging\reports

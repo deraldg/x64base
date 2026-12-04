@@ -1,0 +1,11 @@
+policy_id,policy_area,policy,blocks_dry_run_until_reviewed,apply_now
+DS001_TOPIC_KEY,keys,TOPICKEY is normalized candidate HELP_KEY; exact casing/sanitization must be recorded in dry-run.,1,0
+DS002_CATALOG,keys,"CATALOG must be derived from current active HELP catalog conventions during dry-run staging, not assumed blindly.",1,0
+DS003_TOPIC_ROW,row_shape,"Each eligible HELP_KEY maps to a HELP_TOPIC candidate row, either update existing TOPICKEY or insert new topic after collision review.",1,0
+DS004_ARTIFACT_ROW,row_shape,Each eligible HELP_TEXT maps to HELP_ARTIFACTS.TEXT as canonical full text evidence; DETAIL/EVIDENCE remain optional unless source evidence exists.,1,0
+DS005_SECTION_ROW,row_shape,"Each topic gets at least one HELP_SECTION candidate for generated candidate text, with ORD chosen only after existing section readback.",1,0
+DS006_LINE_SPLIT,row_shape,HELP_LINE.TEXT is C(240); dry-run must split HELP_TEXT into ordered lines not exceeding 220 chars to leave safety margin.,1,0
+DS007_ID_GENERATION,keys,"TOPICID, ARTID, SECTID, LINEID must be allocated by dry-run from current max existing IDs plus deterministic candidate sequence, never by blind overwrite.",1,0
+DS008_COLLISION,safety,"Existing TOPICKEY/CMDKEY/COMMAND collisions must default to update-candidate review, not automatic replace.",1,0
+DS009_CMDHELPCHK_REPORT_ONLY,cmdhelpchk,CMDHELPCHK rows may be used as validation gates but are not active catalog write rows in this lane.,0,0
+DS010_PACKAGE_LOCAL_TOOLING,tooling,DS-B uses package-local tooling/run scripts only; no permanent tools/messaging promotion is authorized by this package.,0,0

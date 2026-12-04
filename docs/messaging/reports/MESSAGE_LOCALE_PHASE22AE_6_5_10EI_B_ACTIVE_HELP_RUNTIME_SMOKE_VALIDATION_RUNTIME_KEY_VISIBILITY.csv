@@ -1,0 +1,4 @@
+target_key,transcript_hits,seen
+DOT|CTB_NATIVE_CREATE,4,1
+DOT|CTB_NATIVE_IMPORT,4,1
+DOT|CTB_NATIVE_READBACK,4,1

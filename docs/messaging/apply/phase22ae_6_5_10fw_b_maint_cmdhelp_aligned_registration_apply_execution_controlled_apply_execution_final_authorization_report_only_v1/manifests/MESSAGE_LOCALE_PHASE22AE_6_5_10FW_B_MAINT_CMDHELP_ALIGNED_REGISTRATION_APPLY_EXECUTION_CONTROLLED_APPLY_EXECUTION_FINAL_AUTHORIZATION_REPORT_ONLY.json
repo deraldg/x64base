@@ -1,0 +1,214 @@
+{
+  "active_apply_authorized_by_fw_b": 0,
+  "active_cdx_lmdb_rebuild_by_fw_b": 0,
+  "active_help_dbf_write_by_fw_b": 0,
+  "aggregate_prior_marker_checks_expected": 104,
+  "aggregate_prior_marker_checks_passed": 104,
+  "authorization_execution_by_fw_b": 0,
+  "authorization_rows": [
+    {
+      "disposition": "accept",
+      "expected": "FV-B green final-precheck-review status present",
+      "note": "FV-B final-precheck-review report must be green.",
+      "observed": "1",
+      "row_id": "FW_AUTH_001",
+      "severity": "FAIL",
+      "topic": "fv_green"
+    },
+    {
+      "disposition": "accept",
+      "expected": "FV-B savepoint present",
+      "note": "FV-B must be savepointed before FW-B final authorization report-only gate.",
+      "observed": "1",
+      "row_id": "FW_AUTH_002",
+      "severity": "FAIL",
+      "topic": "fv_savepoint"
+    },
+    {
+      "disposition": "accept",
+      "expected": "MAINT/CMDHELP controlled apply execution final precheck review accepted: 1",
+      "note": "Controlled apply final precheck review must be accepted before final authorization planning.",
+      "observed": "1",
+      "row_id": "FW_AUTH_003",
+      "severity": "FAIL",
+      "topic": "fv_final_precheck_review_accepted"
+    },
+    {
+      "disposition": "accept",
+      "expected": "active apply authorized by FV-B: 0",
+      "note": "FV-B must not authorize active apply.",
+      "observed": "0",
+      "row_id": "FW_AUTH_004",
+      "severity": "FAIL",
+      "topic": "fv_active_apply_held"
+    },
+    {
+      "disposition": "accept",
+      "expected": "FU-B/final precheck ready: 1",
+      "note": "Controlled apply final precheck must remain ready.",
+      "observed": "1",
+      "row_id": "FW_AUTH_005",
+      "severity": "FAIL",
+      "topic": "fu_final_precheck_ready"
+    },
+    {
+      "disposition": "accept",
+      "expected": "FT-B authorization review accepted: 1",
+      "note": "Controlled apply authorization review evidence must remain accepted.",
+      "observed": "1",
+      "row_id": "FW_AUTH_006",
+      "severity": "FAIL",
+      "topic": "ft_authorization_review"
+    },
+    {
+      "disposition": "accept",
+      "expected": "aggregate prior marker checks passed all expected rows",
+      "note": "Aggregate prior marker checks must remain complete.",
+      "observed": "104 / 104",
+      "row_id": "FW_AUTH_007",
+      "severity": "FAIL",
+      "topic": "aggregate_marker_checks"
+    },
+    {
+      "disposition": "accept",
+      "expected": "staged artifact marker checks passed all expected rows",
+      "note": "Staged artifact marker checks must remain complete.",
+      "observed": "13 / 13",
+      "row_id": "FW_AUTH_008",
+      "severity": "FAIL",
+      "topic": "staged_marker_checks"
+    },
+    {
+      "disposition": "accept",
+      "expected": "FV-B final precheck review CSV exists and row count matches when metric available",
+      "note": "FV-B review CSV must be readable.",
+      "observed": "21",
+      "row_id": "FW_AUTH_009",
+      "severity": "FAIL",
+      "topic": "fv_review_rows_csv"
+    },
+    {
+      "disposition": "accept",
+      "expected": "validation warnings carried forward",
+      "note": "FW-B carries existing warning count forward.",
+      "observed": "2",
+      "row_id": "FW_AUTH_010",
+      "severity": "WARN",
+      "topic": "warning_carry_forward"
+    },
+    {
+      "disposition": "accept",
+      "expected": "authorization execution by FV-B: 0",
+      "note": "FV-B zero-mutation counter must remain zero.",
+      "observed": "0",
+      "row_id": "FW_AUTH_011",
+      "severity": "FAIL",
+      "topic": "fv_zero_mutation_counter"
+    },
+    {
+      "disposition": "accept",
+      "expected": "registration execution by FV-B: 0",
+      "note": "FV-B zero-mutation counter must remain zero.",
+      "observed": "0",
+      "row_id": "FW_AUTH_012",
+      "severity": "FAIL",
+      "topic": "fv_zero_mutation_counter"
+    },
+    {
+      "disposition": "accept",
+      "expected": "source files written by FV-B: 0",
+      "note": "FV-B zero-mutation counter must remain zero.",
+      "observed": "0",
+      "row_id": "FW_AUTH_013",
+      "severity": "FAIL",
+      "topic": "fv_zero_mutation_counter"
+    },
+    {
+      "disposition": "accept",
+      "expected": "active HELP DBF write by FV-B: 0",
+      "note": "FV-B zero-mutation counter must remain zero.",
+      "observed": "0",
+      "row_id": "FW_AUTH_014",
+      "severity": "FAIL",
+      "topic": "fv_zero_mutation_counter"
+    },
+    {
+      "disposition": "accept",
+      "expected": "HELP DATA apply by FV-B: 0",
+      "note": "FV-B zero-mutation counter must remain zero.",
+      "observed": "0",
+      "row_id": "FW_AUTH_015",
+      "severity": "FAIL",
+      "topic": "fv_zero_mutation_counter"
+    },
+    {
+      "disposition": "accept",
+      "expected": "CMDHELPCHK apply by FV-B: 0",
+      "note": "FV-B zero-mutation counter must remain zero.",
+      "observed": "0",
+      "row_id": "FW_AUTH_016",
+      "severity": "FAIL",
+      "topic": "fv_zero_mutation_counter"
+    },
+    {
+      "disposition": "accept",
+      "expected": "latest pointer changed by FV-B: 0",
+      "note": "FV-B zero-mutation counter must remain zero.",
+      "observed": "0",
+      "row_id": "FW_AUTH_017",
+      "severity": "FAIL",
+      "topic": "fv_zero_mutation_counter"
+    },
+    {
+      "disposition": "accept",
+      "expected": "active CDX/LMDB rebuild by FV-B: 0",
+      "note": "FV-B zero-mutation counter must remain zero.",
+      "observed": "0",
+      "row_id": "FW_AUTH_018",
+      "severity": "FAIL",
+      "topic": "fv_zero_mutation_counter"
+    },
+    {
+      "disposition": "accept",
+      "expected": "C++ behavior changed by FV-B: 0",
+      "note": "FV-B zero-mutation counter must remain zero.",
+      "observed": "0",
+      "row_id": "FW_AUTH_019",
+      "severity": "FAIL",
+      "topic": "fv_zero_mutation_counter"
+    },
+    {
+      "disposition": "accept",
+      "expected": "report-only final authorization evidence prepared; active apply remains held",
+      "note": "FW-B does not execute authorization or apply.",
+      "observed": "1",
+      "row_id": "FW_AUTH_020",
+      "severity": "INFO",
+      "topic": "final_authorization_scope"
+    }
+  ],
+  "cmdhelpchk_apply_by_fw_b": 0,
+  "cpp_behavior_changed_by_fw_b": 0,
+  "created_at_utc": "2026-06-11T00:08:45.564846+00:00",
+  "final_authorization_ready": 1,
+  "ft_authorization_review_accepted": 1,
+  "fu_final_precheck_ready": 1,
+  "fv_active_apply_authorized": 0,
+  "fv_final_precheck_review_accepted": 1,
+  "fv_green_status_found": 1,
+  "fv_review_rows": 21,
+  "fv_review_rows_reviewed": 21,
+  "fv_savepoint_present": 1,
+  "help_data_apply_by_fw_b": 0,
+  "latest_pointer_changed_by_fw_b": 0,
+  "next_gate": "HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10FX_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_FINAL_AUTHORIZATION_REVIEW_REPORT_ONLY",
+  "registration_execution_by_fw_b": 0,
+  "repo_root": "D:\\code\\ccode",
+  "source_files_written_by_fw_b": 0,
+  "staged_artifact_marker_checks_expected": 13,
+  "staged_artifact_marker_checks_passed": 13,
+  "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10FW_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_FINAL_AUTHORIZATION_REPORT_ONLY_GREEN_FINAL_AUTHORIZATION_READY_APPLY_HELD",
+  "validation_failures": 0,
+  "validation_issues": 0,
+  "validation_warnings": 2
+}

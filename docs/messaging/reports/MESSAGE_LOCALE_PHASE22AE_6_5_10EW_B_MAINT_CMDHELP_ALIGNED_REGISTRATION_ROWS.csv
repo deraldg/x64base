@@ -1,0 +1,15 @@
+registration_item,decision,preview_note
+MAINT_LANE_REGISTRATION,adopt_preview,Register generated HELP maintenance as a MAINT-visible messaging/help maintenance lane; MAINT remains read-only.
+CMDHELP_BOUNDARY,adopt_preview,Declare CMDHELP as current HELP DATA build/report owner; Python engine supports validation/proof and does not replace CMDHELP BUILD.
+HELPDATA_BRIDGE_BOUNDARY,adopt_preview,Preserve helpdata_cmdhelp_bridge as C++ artifact source path from docs/messages/source mining/@dottalk.usage.
+PYTHON_ENGINE_REGISTRATION,adopt_preview,Register Python 3.12 help_generator package as canonical repeatable maintenance logic.
+POWERSHELL_POLICY,adopt_preview,Register PowerShell wrappers as convenience launchers only.
+CXX_CONTRACT_BEHAVIOR_HELD,adopt_preview,"Register generated_help_runtime_contract.* as behavior-held contract surface, not runtime behavior."
+DOTSCRIPT_SMOKE_CONTRACT,adopt_preview,Use self-contained SETPATH DBF/INDEXES runtime smoke DotScripts; no DO cmdhelp or GOTO <n>.
+TRANSCRIPT_REVIEW_CONTRACT,adopt_preview,Require transcript review proof for runtime visibility.
+CMDHELPCHK_INTEGRATION,hold,CMDHELPCHK apply/integration remains a separate gate.
+CMAKE_RUNTIME_WIRING,hold,Do not wire generated_help_runtime_contract.* into build/runtime without separate authorization.
+ACTIVE_HELP_MUTATION,hold,Direct active HELP writes/apply remain explicit authorization gates.
+LATEST_CDX_LMDB_AUTOMATION,hold,Latest pointer and active CDX/LMDB automation remain held.
+MAINT_STATUS_FUTURE_PATCH,provisional,Future patch may add MAINT status text for generated HELP engine after review.
+REGISTRATION_ARTIFACT_SELECTION,provisional,Final registry artifact/table choice remains preview-only until EX-B or later.

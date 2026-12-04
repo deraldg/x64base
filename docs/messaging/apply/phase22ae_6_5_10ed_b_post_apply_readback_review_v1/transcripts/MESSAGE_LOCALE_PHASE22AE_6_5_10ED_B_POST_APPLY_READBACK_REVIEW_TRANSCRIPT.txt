@@ -1,0 +1,21 @@
+MESSAGE_LOCALE_PHASE22AE_6_5_10ED_B_POST_APPLY_READBACK_REVIEW transcript
+created_at_utc: 2026-06-10T13:07:11+00:00
+status: MESSAGE_CATALOG_PHASE22AE_6_5_10ED_B_POST_APPLY_READBACK_REVIEW_REPAIR_REQUIRED_APPLY_HELD
+repo_root: D:\code\ccode
+
+EC-B blocked status found: 1
+EC-B savepoint present: 1
+EC-B proposed rows confirmed present: 9 / 12
+missing row closure blockers: 3
+CMDHELPCHK classification: CMDHELPCHK_HASH_STABLE_NORMALIZED
+CMDHELPCHK active relevant deltas: 0
+CMDHELPCHK generated artifact deltas: 6
+
+Boundary:
+  active HELP write by ED-B: 0
+  HELP DATA apply by ED-B: 0
+  CMDHELPCHK apply by ED-B: 0
+  source mutation by ED-B: 0
+  latest pointer change by ED-B: 0
+
+next_gate: HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10EE_B_HELP_LINE_REPAIR_PLAN_REPORT_ONLY

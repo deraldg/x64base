@@ -1,0 +1,98 @@
+{
+  "boundaries": {
+    "active_cdx_lmdb_rebuild_by_ep_b": 0,
+    "active_help_dbf_write_by_ep_b": 0,
+    "cmdhelpchk_apply_by_ep_b": 0,
+    "cxx_behavior_changed_by_ep_b": 0,
+    "help_data_apply_by_ep_b": 0,
+    "latest_pointer_changed_by_ep_b": 0,
+    "source_mutation_by_ep_b": 0
+  },
+  "created_at_utc": "2026-06-10T16:12:10Z",
+  "cxx_runtime_integration_points_planned": 4,
+  "eo_b_v1_1_green_status_found": 1,
+  "eo_b_v1_1_savepoint_present": 1,
+  "failures": [],
+  "next_gate": "HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10EQ_B_CROSS_PLATFORM_HELP_GENERATOR_CXX_RUNTIME_INTEGRATION_SOURCE_PATCH_PREVIEW",
+  "runtime_dotscript_contracts_planned": 2,
+  "source_discovery": {
+    "cmd_dotscript": [
+      "src/cli/cmd_dotscript.cpp"
+    ],
+    "cmd_help": [
+      "src/cli/cmd_help.cpp",
+      "src/cli/cmd_help.hpp"
+    ],
+    "cmdhelpchk": [],
+    "dotscript_discovery": [
+      "src/cli/cmd_dotscript.cpp",
+      "src/cli/dotscript_var_name.cpp",
+      "src/cli/init_script_runner.cpp",
+      "src/cli/script_reader.cpp",
+      "src/cli/shell_transcript.cpp",
+      "src/cli/dotscript_var_name.hpp",
+      "src/cli/init_script_runner.hpp",
+      "src/cli/script_reader.hpp",
+      "src/cli/shell_transcript.hpp"
+    ],
+    "help_discovery": [
+      "src/cli/cmdhelp.cpp",
+      "src/cli/cmd_dothelp.cpp",
+      "src/cli/cmd_foxhelp.cpp",
+      "src/cli/cmd_help.cpp",
+      "src/cli/cmd_help_grouped.cpp",
+      "src/cli/cmd_pshell_help.cpp",
+      "src/cli/cmd_sql_help.cpp",
+      "src/cli/command_helpchk.cpp",
+      "src/cli/helpdata_cmdhelp_bridge.cpp",
+      "src/cli/help_beta.cpp",
+      "src/cli/help_errors.cpp",
+      "src/cli/help_information.cpp",
+      "src/cli/help_predicates.cpp",
+      "src/cli/help_warnings.cpp",
+      "src/cli/status_helpers.cpp",
+      "src/datadict/ddict_read_helpers.cpp",
+      "src/help/helpdata_artifacts.cpp",
+      "src/help/helpdata_export_dbf.cpp",
+      "src/help/helpdata_messages.cpp",
+      "src/help/helpdata_model.cpp",
+      "src/help/helpdata_source_miner.cpp",
+      "src/cli/cmdhelp.hpp",
+      "src/cli/cmd_help.hpp",
+      "src/cli/command_help.hpp",
+      "src/cli/helpdata_cmdhelp_bridge.hpp",
+      "src/cli/help_beta.hpp",
+      "src/cli/help_errors.hpp",
+      "src/cli/help_information.hpp",
+      "src/cli/help_router.hpp",
+      "src/cli/help_warnings.hpp",
+      "src/cli/status_helpers.hpp",
+      "src/help/helpdata_artifacts.hpp",
+      "src/help/helpdata_export_dbf.hpp",
+      "src/help/helpdata_messages.hpp",
+      "src/help/helpdata_model.hpp",
+      "src/help/helpdata_source_miner.hpp"
+    ],
+    "setpath": [
+      "src/cli/cmd_setpath.cpp"
+    ],
+    "setpath_discovery": [
+      "src/cli/cmd_setpath.cpp",
+      "src/cli/cmd_setpath_command.cpp",
+      "src/common/path_resolver.cpp",
+      "src/common/path_state.cpp",
+      "src/datadict/ddict_catalog_paths.cpp"
+    ],
+    "workspace": [
+      "src/cli/cmd_workspace.cpp"
+    ],
+    "workspace_discovery": [
+      "src/cli/cmd_workspace.cpp",
+      "src/tv/foxtalk_workspace_view.cpp",
+      "src/tv/foxtalk_workspace_window.cpp",
+      "src/workspace/schema_workspace.cpp"
+    ]
+  },
+  "source_patch_plan_rows": 14,
+  "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10EP_B_CROSS_PLATFORM_HELP_GENERATOR_CXX_RUNTIME_INTEGRATION_PLAN_REPORT_ONLY_GREEN_CXX_PLAN_CAPTURED_IMPLEMENTATION_HELD"
+}

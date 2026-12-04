@@ -1,0 +1,32 @@
+MESSAGE_CATALOG_PHASE22AE_6_5_10FL_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_PLAN_REPORT_ONLY_GREEN_CONTROLLED_APPLY_PLAN_READY_APPLY_HELD
+  validation issues: 0
+  validation failures: 0
+  validation warnings: 2
+  FK-B green status found: 1
+  FK-B savepoint present: 1
+  FK-B final authorization review accepted: 1
+  FK-B active apply authorized: 0
+  FJ-B final authorization ready: 1
+  FJ-B active apply authorized: 0
+  FK-B review rows reviewed: 19
+  aggregate prior marker checks passed: 104 / 104
+  controlled apply plan rows: 10
+  controlled apply plan accept/hold/warn rows: 9 / 0 / 1
+  controlled apply plan ready: 1
+  active apply authorized by FL-B: 0
+  recommend next gate report-only: 1
+  authorization execution by FL-B: 0
+  registration execution by FL-B: 0
+  source files written by FL-B: 0
+  active HELP DBF write by FL-B: 0
+  HELP DATA apply by FL-B: 0
+  CMDHELPCHK apply by FL-B: 0
+  latest pointer changed by FL-B: 0
+  active CDX/LMDB rebuild by FL-B: 0
+  C++ behavior changed by FL-B: 0
+  report: D:\code\ccode\docs\messaging\reports\MESSAGE_LOCALE_PHASE22AE_6_5_10FL_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_PLAN_REPORT_ONLY.md
+  apply report copy: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10fl_b_maint_cmdhelp_aligned_registration_apply_execution_controlled_apply_plan_report_only_v1\MESSAGE_LOCALE_PHASE22AE_6_5_10FL_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_PLAN_REPORT_ONLY.md
+  manifest: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10fl_b_maint_cmdhelp_aligned_registration_apply_execution_controlled_apply_plan_report_only_v1\manifests\MESSAGE_LOCALE_PHASE22AE_6_5_10FL_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_PLAN_REPORT_ONLY.json
+  controlled apply plan csv: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10fl_b_maint_cmdhelp_aligned_registration_apply_execution_controlled_apply_plan_report_only_v1\manifests\MESSAGE_LOCALE_PHASE22AE_6_5_10FL_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_PLAN_ROWS.csv
+  next gate: HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10FM_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_STAGING_REPORT_ONLY
+  reports: D:\code\ccode\docs\messaging\reports

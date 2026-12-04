@@ -1,0 +1,25 @@
+MESSAGE_CATALOG_PHASE22AE_6_5_10EI_B_ACTIVE_HELP_RUNTIME_SMOKE_VALIDATION_GREEN_RUNTIME_READBACK_PROVEN_CMDHELPCHK_SOURCE_LATEST_HELD_STARTUP_MARKER_OPTIONAL
+  validation issues: 0
+  validation failures: 0
+  validation warnings: 0
+  EH-B status green: 1
+  EH-B savepoint present: 1
+  runtime transcript: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10ei_b_active_help_runtime_smoke_validation_v1_1\transcripts\MESSAGE_LOCALE_PHASE22AE_6_5_10EI_B_ACTIVE_HELP_RUNTIME_SMOKE_VALIDATION_DOTTALK_RUNTIME_TRANSCRIPT.txt
+  runtime started marker seen (optional): 0
+  active HELP workspace/open marker seen: 1
+  target keys seen in runtime: 3 / 3
+  target recno markers seen in runtime: 12 / 12
+  MSG22AE marker seen: 1
+  CANDIDATE marker seen: 1
+  old blank generated-candidate pattern seen: 0
+  bad GOTO marker seen: 0
+  active HELP DBF write by EI-B v1.2: 0
+  HELP DATA apply by EI-B v1.2: 0
+  CMDHELPCHK apply by EI-B v1.2: 0
+  CMDHELPCHK hash unchanged during EI-B v1.2: 1
+  source mutation by EI-B v1.2: 0
+  latest pointer changed by EI-B v1.2: 0
+  active CDX/LMDB rebuild by EI-B v1.2: 0
+  transcript captured: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10ei_b_active_help_runtime_smoke_validation_v1_2\transcripts\MESSAGE_LOCALE_PHASE22AE_6_5_10EI_B_V1_2_RUNTIME_SMOKE_REVIEW_TRANSCRIPT.txt
+  next gate: HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10EJ_B_MESSAGE_CATALOG_HELP_LANE_CLOSEOUT_REPORT
+  reports: D:\code\ccode\docs\messaging\reports

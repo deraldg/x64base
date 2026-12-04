@@ -1,0 +1,7 @@
+boundary,value,required_value,pass
+active_help_dbf_write_executed_by_ed_b,0,0,1
+help_data_apply_executed_by_ed_b,0,0,1
+cmdhelpchk_apply_executed_by_ed_b,0,0,1
+source_mutation_executed_by_ed_b,0,0,1
+latest_pointer_changed_by_ed_b,0,0,1
+active_cdx_lmdb_rebuild_executed_by_ed_b,0,0,1

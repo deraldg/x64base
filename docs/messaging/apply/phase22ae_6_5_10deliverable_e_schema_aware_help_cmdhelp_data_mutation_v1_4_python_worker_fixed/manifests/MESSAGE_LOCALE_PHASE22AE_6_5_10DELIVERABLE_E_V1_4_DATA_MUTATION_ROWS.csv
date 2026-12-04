@@ -1,0 +1,9 @@
+table,target,payload_rows,appended,skipped,blocked,status,reason
+HELP_TOPIC,D:\code\ccode\dottalkpp\data\HELP\help_topic.dbf,3,0,0,3,BLOCKED,logical value 'REVIEW' invalid
+HELP_TOPIC,D:\code\ccode\dottalkpp\data\HELP\help_topic.dbf,3,0,0,3,BLOCKED,logical value 'REVIEW' invalid
+HELP_TOPIC,D:\code\ccode\dottalkpp\data\HELP\help_topic.dbf,3,0,0,3,BLOCKED,logical value 'REVIEW' invalid
+HELP_ARTIFACTS,D:\code\ccode\dottalkpp\data\HELP\help_artifacts.dbf,3,3,0,0,APPLIED,
+HELP_SECTION,D:\code\ccode\dottalkpp\data\HELP\help_section.dbf,3,3,0,0,APPLIED,
+HELP_LINE,D:\code\ccode\dottalkpp\data\HELP\help_line.dbf,5,5,0,0,APPLIED,
+COMMANDS,D:\code\ccode\dottalkpp\data\HELP\commands.dbf,0,0,0,0,NO_PAYLOAD_ROWS,
+CMD_ARGS,D:\code\ccode\dottalkpp\data\HELP\cmd_args.dbf,0,0,0,0,NO_PAYLOAD_ROWS,

@@ -1,0 +1,41 @@
+MESSAGE_CATALOG_PHASE22AE_6_5_10FF_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_AUTHORIZATION_PLAN_REPORT_ONLY_GREEN_AUTHORIZATION_PLAN_READY_APPLY_HELD
+  validation issues: 0
+  validation failures: 0
+  validation warnings: 2
+  FE-B green status found: 1
+  FE-B savepoint present: 1
+  FD-B green status found: 1
+  FD-B savepoint present: 1
+  FC-B green status found: 1
+  FC-B savepoint present: 1
+  FB-B green status found: 1
+  FB-B savepoint present: 1
+  EY-B green status found: 1
+  EY-B savepoint present: 1
+  FE-B warning count carried forward: 2
+  FD-B warning count carried forward: 2
+  FC-B warning count carried forward: 2
+  FB-B warning count carried forward: 2
+  EY-B staging review accepted: 0
+  FE-B review rows: 11
+  FE-B review accept/hold/recommend-report-only rows: 9 / 1 / 1
+  authorization plan rows: 8
+  authorization plan ready: 1
+  active apply authorized by FF-B: 0
+  FE-B marker checks passed: 18 / 18
+  recommend next gate report-only: 1
+  authorization execution by FF-B: 0
+  registration execution by FF-B: 0
+  source files written by FF-B: 0
+  active HELP DBF write by FF-B: 0
+  HELP DATA apply by FF-B: 0
+  CMDHELPCHK apply by FF-B: 0
+  latest pointer changed by FF-B: 0
+  active CDX/LMDB rebuild by FF-B: 0
+  C++ behavior changed by FF-B: 0
+  report: D:\code\ccode\docs\messaging\reports\MESSAGE_LOCALE_PHASE22AE_6_5_10FF_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_AUTHORIZATION_PLAN_REPORT_ONLY.md
+  apply report copy: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10ff_b_maint_cmdhelp_aligned_registration_apply_execution_authorization_plan_report_only_v1\MESSAGE_LOCALE_PHASE22AE_6_5_10FF_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_AUTHORIZATION_PLAN_REPORT_ONLY.md
+  manifest: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10ff_b_maint_cmdhelp_aligned_registration_apply_execution_authorization_plan_report_only_v1\manifests\MESSAGE_LOCALE_PHASE22AE_6_5_10FF_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_AUTHORIZATION_PLAN_REPORT_ONLY.json
+  authorization plan csv: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10ff_b_maint_cmdhelp_aligned_registration_apply_execution_authorization_plan_report_only_v1\manifests\MESSAGE_LOCALE_PHASE22AE_6_5_10FF_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_AUTHORIZATION_PLAN_ROWS.csv
+  next gate: HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10FG_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_AUTHORIZATION_REVIEW_REPORT_ONLY
+  reports: D:\code\ccode\docs\messaging\reports

@@ -1,0 +1,56 @@
+# MESSAGE_LOCALE_PHASE22AE_6_5_10GS_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_DRY_RUN_EXECUTION_CAPTURE_EXECUTION_STAGING_REPORT_ONLY
+
+Status: MESSAGE_CATALOG_PHASE22AE_6_5_10GS_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_DRY_RUN_EXECUTION_CAPTURE_EXECUTION_STAGING_REPORT_ONLY_GREEN_STAGING_READY_APPLY_HELD
+
+- validation issues: 0
+- validation failures: 0
+- validation warnings: 2
+- GR-B green status found: 1
+- GR-B savepoint present: 1
+- GR-B controlled apply execution dry-run execution capture execution plan ready: 1
+- GR-B active apply authorized: 0
+- GR-B dry-run execution: 0
+- GQ-B controlled apply execution dry-run execution capture final authorization review accepted: 1
+- GQ-B active apply authorized: 0
+- GQ-B dry-run execution: 0
+- GP-B controlled apply execution dry-run execution capture final authorization ready: 1
+- GP-B active apply authorized: 0
+- GP-B dry-run execution: 0
+- GO-B controlled apply execution dry-run execution capture final precheck review accepted: 1
+- GN-B controlled apply execution dry-run execution capture final precheck ready: 1
+- GM-B controlled apply execution dry-run execution capture staging review accepted: 1
+- GL-B controlled apply execution dry-run execution capture staging ready: 1
+- GK-B controlled apply execution dry-run execution capture plan ready: 1
+- GJ-B controlled apply execution dry-run execution final authorization review accepted: 1
+- GI-B controlled apply execution dry-run execution final authorization ready: 1
+- FX-B controlled apply execution final authorization review accepted: 1
+- FX-B active apply authorized: 0
+- GR-B capture execution plan rows: 20
+- GQ-B review rows observed: 24
+- GP-B final authorization rows observed: 24
+- GO-B review rows observed: 25
+- GN-B final precheck rows observed: 23
+- GM-B review rows observed: 21
+- staged artifact marker checks passed: 13 / 13
+- aggregate prior marker checks passed: 104 / 104
+- controlled apply execution dry-run execution capture execution staging rows: 21
+- controlled apply execution dry-run execution capture execution staging accept/hold/warn rows: 20 / 0 / 1
+- controlled apply execution dry-run execution capture execution staging ready: 1
+- active apply authorized by GS-B: 0
+- staged artifact marker checks passed: 21 / 21
+- staged artifacts written: 3
+- staged capture execution contract: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10gs_b_maint_cmdhelp_aligned_registration_apply_execution_controlled_apply_execution_dry_run_execution_capture_execution_staging_report_only_v1\staged_capture_execution\MESSAGE_LOCALE_PHASE22AE_6_5_10GS_B_CAPTURE_EXECUTION_CONTRACT.md
+- recommend next gate report-only: 1
+- dry-run execution by GS-B: 0
+- authorization execution by GS-B: 0
+- registration execution by GS-B: 0
+- source files written by GS-B: 0
+- active HELP DBF write by GS-B: 0
+- HELP DATA apply by GS-B: 0
+- CMDHELPCHK apply by GS-B: 0
+- latest pointer changed by GS-B: 0
+- active CDX/LMDB rebuild by GS-B: 0
+- C++ behavior changed by GS-B: 0
+- manifest: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10gs_b_maint_cmdhelp_aligned_registration_apply_execution_controlled_apply_execution_dry_run_execution_capture_execution_staging_report_only_v1\manifests\MESSAGE_LOCALE_PHASE22AE_6_5_10GS_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_DRY_RUN_EXECUTION_CAPTURE_EXECUTION_STAGING_REPORT_ONLY.json
+- staging csv: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10gs_b_maint_cmdhelp_aligned_registration_apply_execution_controlled_apply_execution_dry_run_execution_capture_execution_staging_report_only_v1\manifests\MESSAGE_LOCALE_PHASE22AE_6_5_10GS_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_DRY_RUN_EXECUTION_CAPTURE_EXECUTION_STAGING_ROWS.csv
+- next gate: HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10GT_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_DRY_RUN_EXECUTION_CAPTURE_EXECUTION_STAGING_REVIEW_REPORT_ONLY

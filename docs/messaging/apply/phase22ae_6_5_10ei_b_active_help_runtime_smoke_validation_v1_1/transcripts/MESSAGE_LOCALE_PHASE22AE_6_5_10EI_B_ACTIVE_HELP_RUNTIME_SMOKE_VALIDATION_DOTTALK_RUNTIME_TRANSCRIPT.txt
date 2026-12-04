@@ -1,0 +1,74 @@
+DOTSCRIPT OUT: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10ei_b_active_help_runtime_smoke_validation_v1_1\transcripts\MESSAGE_LOCALE_PHASE22AE_6_5_10EI_B_ACTIVE_HELP_RUNTIME_SMOKE_VALIDATION_DOTTALK_RUNTIME_TRANSCRIPT.txt (write)
+; OFF
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\HELP
+SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\INDEXES\HELP
+WORKSPACE CLOSE: Closing all work areas...
+REL: cleared all
+WORKSPACE: 0 area(s) closed.
+WORKSPACE CLOSE: Closing all work areas...
+REL: cleared all
+WORKSPACE: 0 area(s) closed.
+WORKSPACE OPEN: scanning directory: D:\code\ccode\dottalkpp\data\HELP
+  Area 0: opened 'cmd_args.dbf'
+  Area 1: opened 'commands.dbf'
+  Area 2: opened 'help_artifacts.dbf'
+  Area 3: opened 'help_line.dbf'
+  Area 4: opened 'help_section.dbf'
+  Area 5: opened 'help_topic.dbf'
+WORKSPACE: 6 table(s) opened into area(s) 0..5.
+WORKSPACE: Listing open work areas...
+  Area 0: D:\code\ccode\dottalkpp\data\help\cmd_args.dbf
+  Area 1: D:\code\ccode\dottalkpp\data\help\commands.dbf
+  Area 2: D:\code\ccode\dottalkpp\data\help\help_artifacts.dbf
+  Area 3: D:\code\ccode\dottalkpp\data\help\help_line.dbf
+  Area 4: D:\code\ccode\dottalkpp\data\help\help_section.dbf
+  Area 5: D:\code\ccode\dottalkpp\data\help\help_topic.dbf
+WORKSPACE: 6 area(s) open.
+Selected area 2.
+Current area: 2
+  File: HELP_ARTIFACTS  Recs: 5487  Recno: 1
+      5485 | DOT | CTB_NATIVE_CREATE | DOT|CTB_NATIVE_CREATE | COMMAND:CTB_NATIVE_CREATE | HELP_TEXT | MSG22AE | CANDIDATE | INFO | GENERATED_SOURCE_LOCALE_HELP |      1 | ""
+Selected area 2.
+Current area: 2
+  File: HELP_ARTIFACTS  Recs: 5487  Recno: 5485
+      5486 | DOT | CTB_NATIVE_IMPORT | DOT|CTB_NATIVE_IMPORT | COMMAND:CTB_NATIVE_IMPORT | HELP_TEXT | MSG22AE | CANDIDATE | INFO | GENERATED_SOURCE_LOCALE_HELP |      1 | ""
+Selected area 2.
+Current area: 2
+  File: HELP_ARTIFACTS  Recs: 5487  Recno: 5486
+      5487 | DOT | CTB_NATIVE_READBACK | DOT|CTB_NATIVE_READBACK | COMMAND:CTB_NATIVE_READBACK | HELP_TEXT | MSG22AE | CANDIDATE | INFO | GENERATED_SOURCE_LOCALE_HELP |      1 | ""
+Selected area 3.
+Current area: 3
+  File: HELP_LINE  Recs: 8231  Recno: 1
+      8229 |       5485 | DOT|CTB_NATIVE_CREATE | DOT | CTB_NATIVE_CREATE | GENERATED | MSG22AE | CANDIDATE | INFO | Generated candidate help | BODY |      1 |    1 | Generated source-locale HELP candidate for CTB.NATIVE.CREATE; dry-run only.
+Selected area 3.
+Current area: 3
+  File: HELP_LINE  Recs: 8231  Recno: 8229
+      8230 |       5486 | DOT|CTB_NATIVE_IMPORT | DOT | CTB_NATIVE_IMPORT | GENERATED | MSG22AE | CANDIDATE | INFO | Generated candidate help | BODY |      1 |    1 | Generated source-locale HELP candidate for CTB.NATIVE.IMPORT; dry-run only.
+Selected area 3.
+Current area: 3
+  File: HELP_LINE  Recs: 8231  Recno: 8230
+      8231 |       5487 | DOT|CTB_NATIVE_READBACK | DOT | CTB_NATIVE_READBACK | GENERATED | MSG22AE | CANDIDATE | INFO | Generated candidate help | BODY |      1 |    1 | Generated source-locale HELP candidate for CTB.NATIVE.READBACK; dry-run only.
+Selected area 4.
+Current area: 4
+  File: HELP_SECTION  Recs: 5487  Recno: 1
+      5485 |       5485 |        482 | DOT|CTB_NATIVE_CREATE | GENERATED | MSG22AE | CANDIDATE | INFO | Generated candidate help |      1 |      1
+Selected area 4.
+Current area: 4
+  File: HELP_SECTION  Recs: 5487  Recno: 5485
+      5486 |       5486 |        483 | DOT|CTB_NATIVE_IMPORT | GENERATED | MSG22AE | CANDIDATE | INFO | Generated candidate help |      1 |      1
+Selected area 4.
+Current area: 4
+  File: HELP_SECTION  Recs: 5487  Recno: 5486
+      5487 |       5487 |        484 | DOT|CTB_NATIVE_READBACK | GENERATED | MSG22AE | CANDIDATE | INFO | Generated candidate help |      1 |      1
+Selected area 5.
+Current area: 5
+  File: HELP_TOPIC  Recs: 484  Recno: 1
+       482 | DOT|CTB_NATIVE_CREATE | DOT | CTB_NATIVE_CREATE | COMMAND_OR_T | candidate_dry_ru | F | F | MSG22AE | CANDIDATE | CTB_NATIVE_CREATE | Generated source-locale HELP candidate for CTB.NATIVE.CREATE; dry-run only. |      1 |        1
+Selected area 5.
+Current area: 5
+  File: HELP_TOPIC  Recs: 484  Recno: 482
+       483 | DOT|CTB_NATIVE_IMPORT | DOT | CTB_NATIVE_IMPORT | COMMAND_OR_T | candidate_dry_ru | F | F | MSG22AE | CANDIDATE | CTB_NATIVE_IMPORT | Generated source-locale HELP candidate for CTB.NATIVE.IMPORT; dry-run only. |      1 |        1
+Selected area 5.
+Current area: 5
+  File: HELP_TOPIC  Recs: 484  Recno: 483
+       484 | DOT|CTB_NATIVE_READBACK | DOT | CTB_NATIVE_READBACK | COMMAND_OR_T | candidate_dry_ru | F | F | MSG22AE | CANDIDATE | CTB_NATIVE_READBACK | Generated source-locale HELP candidate for CTB.NATIVE.READBACK; dry-run only. |      1 |        1

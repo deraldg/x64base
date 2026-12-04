@@ -1,0 +1,8 @@
+check_id,value,expected,status
+dt_b_status_green,1,1,PASS
+dt_b_savepoint_present,1,1,PASS
+topic_delta_rows_present,3,>0,PASS
+artifact_delta_rows_present,3,>0,PASS
+section_delta_rows_present,3,>0,PASS
+line_delta_rows_present,3,>0,PASS
+active_hash_rows_present,6,6,PASS

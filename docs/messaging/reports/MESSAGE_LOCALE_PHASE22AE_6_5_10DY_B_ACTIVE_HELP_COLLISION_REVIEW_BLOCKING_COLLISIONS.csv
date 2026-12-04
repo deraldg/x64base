@@ -1,0 +1,1 @@
+table_name,candidate_key_column,candidate_key_value,active_file,active_file_suffix,match_surface,match_field_or_context,match_row_number,match_excerpt,classification,severity,apply_blocking,path_role,rationale

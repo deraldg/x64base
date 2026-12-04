@@ -1,0 +1,22 @@
+MESSAGE_CATALOG_PHASE22AE_6_5_10EZ_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_PLAN_REPORT_ONLY_GREEN_APPLY_PLAN_READY_APPLY_HELD
+  validation issues: 0
+  validation failures: 0
+  validation warnings: 1
+  EY-B green status found: 1
+  EY-B savepoint present: 1
+  EY-B staging review accepted: 0
+  apply plan rows: 8
+  registration execution by EZ-B: 0
+  source files written by EZ-B: 0
+  active HELP DBF write by EZ-B: 0
+  HELP DATA apply by EZ-B: 0
+  CMDHELPCHK apply by EZ-B: 0
+  latest pointer changed by EZ-B: 0
+  active CDX/LMDB rebuild by EZ-B: 0
+  C++ behavior changed by EZ-B: 0
+  report: D:\code\ccode\docs\messaging\reports\MESSAGE_LOCALE_PHASE22AE_6_5_10EZ_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_PLAN_REPORT_ONLY.md
+  apply report copy: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10ez_b_maint_cmdhelp_aligned_registration_apply_plan_report_only_v1\MESSAGE_LOCALE_PHASE22AE_6_5_10EZ_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_PLAN_REPORT_ONLY.md
+  manifest: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10ez_b_maint_cmdhelp_aligned_registration_apply_plan_report_only_v1\manifests\MESSAGE_LOCALE_PHASE22AE_6_5_10EZ_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_PLAN_REPORT_ONLY.json
+  plan csv: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10ez_b_maint_cmdhelp_aligned_registration_apply_plan_report_only_v1\manifests\MESSAGE_LOCALE_PHASE22AE_6_5_10EZ_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_PLAN_ROWS.csv
+  next gate: HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10FA_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_STAGING_REPORT_ONLY
+  reports: D:\code\ccode\docs\messaging\reports

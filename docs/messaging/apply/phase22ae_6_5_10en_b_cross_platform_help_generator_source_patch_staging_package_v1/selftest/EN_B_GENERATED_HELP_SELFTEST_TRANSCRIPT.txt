@@ -1,0 +1,12 @@
+COMMAND: D:\code\ccode\build\vcpkg_installed\x64-windows\tools\python3\python.exe D:\code\ccode\tools\messaging\help_generator\cli.py selftest --repo-root D:\code\ccode --output D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10en_b_cross_platform_help_generator_source_patch_staging_package_v1\selftest\EN_B_GENERATED_HELP_SELFTEST_SMOKE.dts --json-out D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10en_b_cross_platform_help_generator_source_patch_staging_package_v1\selftest\EN_B_GENERATED_HELP_SELFTEST.json
+Traceback (most recent call last):
+  File "D:\code\ccode\tools\messaging\help_generator\cli.py", line 10, in <module>
+    from .candidate_rows import CommandCandidate, build_generated_candidate_rows
+ImportError: attempted relative import with no known parent package
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\code\ccode\tools\messaging\help_generator\cli.py", line 18, in <module>
+    from help_generator.candidate_rows import CommandCandidate, build_generated_candidate_rows
+ModuleNotFoundError: No module named 'help_generator'

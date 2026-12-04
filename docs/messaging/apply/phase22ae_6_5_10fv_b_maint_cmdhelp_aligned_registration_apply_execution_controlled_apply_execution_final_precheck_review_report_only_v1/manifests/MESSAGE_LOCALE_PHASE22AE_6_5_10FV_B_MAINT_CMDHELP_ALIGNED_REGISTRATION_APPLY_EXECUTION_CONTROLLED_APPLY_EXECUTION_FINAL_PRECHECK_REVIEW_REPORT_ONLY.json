@@ -1,0 +1,327 @@
+{
+  "stage": "PHASE22AE_6_5_10FV_B",
+  "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10FV_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_FINAL_PRECHECK_REVIEW_REPORT_ONLY_GREEN_FINAL_PRECHECK_REVIEW_ACCEPTED_APPLY_HELD",
+  "created_utc": "2026-06-11T00:06:28.900130+00:00",
+  "report_only": true,
+  "validation_issues": 0,
+  "validation_failures": 0,
+  "validation_warnings": 2,
+  "preconditions": [
+    {
+      "name": "FU-B green status found",
+      "ok": true
+    },
+    {
+      "name": "FU-B savepoint present",
+      "ok": true
+    },
+    {
+      "name": "FU-B controlled apply execution final precheck ready",
+      "ok": true
+    },
+    {
+      "name": "FU-B active apply authorized",
+      "ok": true
+    },
+    {
+      "name": "FU-B final precheck CSV rows found",
+      "ok": true
+    },
+    {
+      "name": "FT-B controlled apply execution authorization review accepted",
+      "ok": true
+    },
+    {
+      "name": "FT-B active apply authorized",
+      "ok": true
+    },
+    {
+      "name": "FS-B controlled apply execution authorization plan ready",
+      "ok": true
+    },
+    {
+      "name": "FS-B active apply authorized",
+      "ok": true
+    },
+    {
+      "name": "FR-B controlled apply execution staging review accepted",
+      "ok": true
+    },
+    {
+      "name": "FR-B active apply authorized",
+      "ok": true
+    },
+    {
+      "name": "FQ-B controlled apply execution staging ready",
+      "ok": true
+    },
+    {
+      "name": "FQ-B active apply authorized",
+      "ok": true
+    },
+    {
+      "name": "FP-B controlled apply execution plan review accepted",
+      "ok": true
+    },
+    {
+      "name": "FP-B active apply authorized",
+      "ok": true
+    },
+    {
+      "name": "FO-B controlled apply execution plan ready",
+      "ok": true
+    },
+    {
+      "name": "FK-B final authorization review accepted",
+      "ok": true
+    },
+    {
+      "name": "FK-B active apply authorized",
+      "ok": true
+    },
+    {
+      "name": "staged artifact marker checks complete",
+      "ok": true
+    },
+    {
+      "name": "aggregate prior marker checks complete",
+      "ok": true
+    },
+    {
+      "name": "FU-B mutation counters zero",
+      "ok": true
+    }
+  ],
+  "fu_final_precheck_rows": 19,
+  "fu_final_precheck_rows_reviewed": 19,
+  "review_rows": 21,
+  "review_accept_rows": 19,
+  "review_hold_rows": 0,
+  "review_warn_rows": 2,
+  "maint_cmdhelp_controlled_apply_execution_final_precheck_review_accepted": 1,
+  "active_apply_authorized_by_fv_b": 0,
+  "next_gate": "HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10FW_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_FINAL_AUTHORIZATION_REPORT_ONLY",
+  "mutation_counters": {
+    "authorization_execution_by_fv_b": 0,
+    "registration_execution_by_fv_b": 0,
+    "source_files_written_by_fv_b": 0,
+    "active_help_dbf_write_by_fv_b": 0,
+    "help_data_apply_by_fv_b": 0,
+    "cmdhelpchk_apply_by_fv_b": 0,
+    "latest_pointer_changed_by_fv_b": 0,
+    "active_cdx_lmdb_rebuild_by_fv_b": 0,
+    "cpp_behavior_changed_by_fv_b": 0
+  },
+  "review_rows_data": [
+    {
+      "row_id": "FV_REVIEW_001",
+      "reviewed_item": "FT-B green status found",
+      "source_evidence": "FU-B controlled apply execution final precheck CSV",
+      "precheck_row_id": "FU_PRECHECK_001",
+      "review_disposition": "accept",
+      "active_apply_authorized": "0",
+      "marker": "FV_REVIEW_FU_PRECHECK_FT_B_GREEN_STATUS_FOUND",
+      "note": "FT-B green status found. Review-only: no active apply authorization granted."
+    },
+    {
+      "row_id": "FV_REVIEW_002",
+      "reviewed_item": "FT-B savepoint present",
+      "source_evidence": "FU-B controlled apply execution final precheck CSV",
+      "precheck_row_id": "FU_PRECHECK_002",
+      "review_disposition": "accept",
+      "active_apply_authorized": "0",
+      "marker": "FV_REVIEW_FU_PRECHECK_FT_B_SAVEPOINT_PRESENT",
+      "note": "FT-B savepoint present. Review-only: no active apply authorization granted."
+    },
+    {
+      "row_id": "FV_REVIEW_003",
+      "reviewed_item": "FT-B controlled apply execution authorization review accepted",
+      "source_evidence": "FU-B controlled apply execution final precheck CSV",
+      "precheck_row_id": "FU_PRECHECK_003",
+      "review_disposition": "accept",
+      "active_apply_authorized": "0",
+      "marker": "FV_REVIEW_FU_PRECHECK_FT_B_CONTROLLED_APPLY_EXECUTION_AUTHORIZATION_REVIEW_ACCEPTE",
+      "note": "FT-B authorization review accepted. Review-only: no active apply authorization granted."
+    },
+    {
+      "row_id": "FV_REVIEW_004",
+      "reviewed_item": "FT-B active apply held",
+      "source_evidence": "FU-B controlled apply execution final precheck CSV",
+      "precheck_row_id": "FU_PRECHECK_004",
+      "review_disposition": "accept",
+      "active_apply_authorized": "0",
+      "marker": "FV_REVIEW_FU_PRECHECK_FT_B_ACTIVE_APPLY_HELD",
+      "note": "FT-B kept active apply unauthorized. Review-only: no active apply authorization granted."
+    },
+    {
+      "row_id": "FV_REVIEW_005",
+      "reviewed_item": "FS-B authorization plan ready",
+      "source_evidence": "FU-B controlled apply execution final precheck CSV",
+      "precheck_row_id": "FU_PRECHECK_005",
+      "review_disposition": "accept",
+      "active_apply_authorized": "0",
+      "marker": "FV_REVIEW_FU_PRECHECK_FS_B_AUTHORIZATION_PLAN_READY",
+      "note": "FS-B authorization plan ready. Review-only: no active apply authorization granted."
+    },
+    {
+      "row_id": "FV_REVIEW_006",
+      "reviewed_item": "FS-B active apply held",
+      "source_evidence": "FU-B controlled apply execution final precheck CSV",
+      "precheck_row_id": "FU_PRECHECK_006",
+      "review_disposition": "accept",
+      "active_apply_authorized": "0",
+      "marker": "FV_REVIEW_FU_PRECHECK_FS_B_ACTIVE_APPLY_HELD",
+      "note": "FS-B kept active apply unauthorized. Review-only: no active apply authorization granted."
+    },
+    {
+      "row_id": "FV_REVIEW_007",
+      "reviewed_item": "FR-B execution staging review accepted",
+      "source_evidence": "FU-B controlled apply execution final precheck CSV",
+      "precheck_row_id": "FU_PRECHECK_007",
+      "review_disposition": "accept",
+      "active_apply_authorized": "0",
+      "marker": "FV_REVIEW_FU_PRECHECK_FR_B_EXECUTION_STAGING_REVIEW_ACCEPTED",
+      "note": "FR-B staging review accepted. Review-only: no active apply authorization granted."
+    },
+    {
+      "row_id": "FV_REVIEW_008",
+      "reviewed_item": "FR-B active apply held",
+      "source_evidence": "FU-B controlled apply execution final precheck CSV",
+      "precheck_row_id": "FU_PRECHECK_008",
+      "review_disposition": "accept",
+      "active_apply_authorized": "0",
+      "marker": "FV_REVIEW_FU_PRECHECK_FR_B_ACTIVE_APPLY_HELD",
+      "note": "FR-B kept active apply unauthorized. Review-only: no active apply authorization granted."
+    },
+    {
+      "row_id": "FV_REVIEW_009",
+      "reviewed_item": "FQ-B execution staging ready",
+      "source_evidence": "FU-B controlled apply execution final precheck CSV",
+      "precheck_row_id": "FU_PRECHECK_009",
+      "review_disposition": "accept",
+      "active_apply_authorized": "0",
+      "marker": "FV_REVIEW_FU_PRECHECK_FQ_B_EXECUTION_STAGING_READY",
+      "note": "FQ-B execution staging ready. Review-only: no active apply authorization granted."
+    },
+    {
+      "row_id": "FV_REVIEW_010",
+      "reviewed_item": "FQ-B active apply held",
+      "source_evidence": "FU-B controlled apply execution final precheck CSV",
+      "precheck_row_id": "FU_PRECHECK_010",
+      "review_disposition": "accept",
+      "active_apply_authorized": "0",
+      "marker": "FV_REVIEW_FU_PRECHECK_FQ_B_ACTIVE_APPLY_HELD",
+      "note": "FQ-B kept active apply unauthorized. Review-only: no active apply authorization granted."
+    },
+    {
+      "row_id": "FV_REVIEW_011",
+      "reviewed_item": "FP-B execution plan review accepted",
+      "source_evidence": "FU-B controlled apply execution final precheck CSV",
+      "precheck_row_id": "FU_PRECHECK_011",
+      "review_disposition": "accept",
+      "active_apply_authorized": "0",
+      "marker": "FV_REVIEW_FU_PRECHECK_FP_B_EXECUTION_PLAN_REVIEW_ACCEPTED",
+      "note": "FP-B execution plan review accepted. Review-only: no active apply authorization granted."
+    },
+    {
+      "row_id": "FV_REVIEW_012",
+      "reviewed_item": "FP-B active apply held",
+      "source_evidence": "FU-B controlled apply execution final precheck CSV",
+      "precheck_row_id": "FU_PRECHECK_012",
+      "review_disposition": "accept",
+      "active_apply_authorized": "0",
+      "marker": "FV_REVIEW_FU_PRECHECK_FP_B_ACTIVE_APPLY_HELD",
+      "note": "FP-B kept active apply unauthorized. Review-only: no active apply authorization granted."
+    },
+    {
+      "row_id": "FV_REVIEW_013",
+      "reviewed_item": "FO-B execution plan ready",
+      "source_evidence": "FU-B controlled apply execution final precheck CSV",
+      "precheck_row_id": "FU_PRECHECK_013",
+      "review_disposition": "accept",
+      "active_apply_authorized": "0",
+      "marker": "FV_REVIEW_FU_PRECHECK_FO_B_EXECUTION_PLAN_READY",
+      "note": "FO-B execution plan ready. Review-only: no active apply authorization granted."
+    },
+    {
+      "row_id": "FV_REVIEW_014",
+      "reviewed_item": "FK-B final authorization review accepted",
+      "source_evidence": "FU-B controlled apply execution final precheck CSV",
+      "precheck_row_id": "FU_PRECHECK_014",
+      "review_disposition": "accept",
+      "active_apply_authorized": "0",
+      "marker": "FV_REVIEW_FU_PRECHECK_FK_B_FINAL_AUTHORIZATION_REVIEW_ACCEPTED",
+      "note": "FK-B final authorization review accepted. Review-only: no active apply authorization granted."
+    },
+    {
+      "row_id": "FV_REVIEW_015",
+      "reviewed_item": "FK-B active apply held",
+      "source_evidence": "FU-B controlled apply execution final precheck CSV",
+      "precheck_row_id": "FU_PRECHECK_015",
+      "review_disposition": "accept",
+      "active_apply_authorized": "0",
+      "marker": "FV_REVIEW_FU_PRECHECK_FK_B_ACTIVE_APPLY_HELD",
+      "note": "FK-B kept active apply unauthorized. Review-only: no active apply authorization granted."
+    },
+    {
+      "row_id": "FV_REVIEW_016",
+      "reviewed_item": "staged artifact marker checks complete",
+      "source_evidence": "FU-B controlled apply execution final precheck CSV",
+      "precheck_row_id": "FU_PRECHECK_016",
+      "review_disposition": "accept",
+      "active_apply_authorized": "0",
+      "marker": "FV_REVIEW_FU_PRECHECK_STAGED_ARTIFACT_MARKER_CHECKS_COMPLETE",
+      "note": "Staged artifact marker checks are complete. Review-only: no active apply authorization granted."
+    },
+    {
+      "row_id": "FV_REVIEW_017",
+      "reviewed_item": "aggregate prior marker checks complete",
+      "source_evidence": "FU-B controlled apply execution final precheck CSV",
+      "precheck_row_id": "FU_PRECHECK_017",
+      "review_disposition": "accept",
+      "active_apply_authorized": "0",
+      "marker": "FV_REVIEW_FU_PRECHECK_AGGREGATE_PRIOR_MARKER_CHECKS_COMPLETE",
+      "note": "Aggregate prior marker checks are complete. Review-only: no active apply authorization granted."
+    },
+    {
+      "row_id": "FV_REVIEW_018",
+      "reviewed_item": "FT-B mutation counters zero",
+      "source_evidence": "FU-B controlled apply execution final precheck CSV",
+      "precheck_row_id": "FU_PRECHECK_018",
+      "review_disposition": "accept",
+      "active_apply_authorized": "0",
+      "marker": "FV_REVIEW_FU_PRECHECK_FT_B_MUTATION_COUNTERS_ZERO",
+      "note": "FT-B mutation counters are zero. Review-only: no active apply authorization granted."
+    },
+    {
+      "row_id": "FV_REVIEW_019",
+      "reviewed_item": "warning visibility carried forward",
+      "source_evidence": "FU-B controlled apply execution final precheck CSV",
+      "precheck_row_id": "FU_PRECHECK_019",
+      "review_disposition": "warn",
+      "active_apply_authorized": "0",
+      "marker": "FV_REVIEW_FU_PRECHECK_WARNING_VISIBILITY",
+      "note": "Two report-only validation warnings are carried forward for visibility; they are not active-apply authorization. Review-only: no active apply authorization granted."
+    },
+    {
+      "row_id": "FV_REVIEW_020",
+      "reviewed_item": "FU-B green/savepoint precondition",
+      "source_evidence": "FU-B report and savepoint journal",
+      "precheck_row_id": "FU_PRECONDITION_GREEN_SAVEPOINT",
+      "review_disposition": "accept",
+      "active_apply_authorized": "0",
+      "marker": "FV_REVIEW_FU_GREEN_SAVEPOINT",
+      "note": "FU-B must be green and savepointed before controlled apply final authorization planning."
+    },
+    {
+      "row_id": "FV_REVIEW_021",
+      "reviewed_item": "warning visibility carried forward",
+      "source_evidence": "FU-B validation warnings",
+      "precheck_row_id": "FU_WARNING_VISIBILITY",
+      "review_disposition": "warn",
+      "active_apply_authorized": "0",
+      "marker": "FV_REVIEW_WARNING_VISIBILITY",
+      "note": "Warnings remain visible; they are not converted into active apply authorization."
+    }
+  ]
+}

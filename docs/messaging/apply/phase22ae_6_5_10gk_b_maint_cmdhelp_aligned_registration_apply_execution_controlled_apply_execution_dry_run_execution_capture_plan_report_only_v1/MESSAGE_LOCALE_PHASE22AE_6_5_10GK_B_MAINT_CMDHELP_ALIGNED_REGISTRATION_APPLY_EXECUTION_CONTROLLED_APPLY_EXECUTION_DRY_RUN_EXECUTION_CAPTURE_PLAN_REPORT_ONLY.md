@@ -1,0 +1,52 @@
+# MESSAGE_LOCALE_PHASE22AE_6_5_10GK_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_DRY_RUN_EXECUTION_CAPTURE_PLAN_REPORT_ONLY
+
+Status: MESSAGE_CATALOG_PHASE22AE_6_5_10GK_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_DRY_RUN_EXECUTION_CAPTURE_PLAN_REPORT_ONLY_GREEN_CAPTURE_PLAN_READY_APPLY_HELD
+
+- validation issues: 0
+- validation failures: 0
+- validation warnings: 2
+- GJ-B green status found: 1
+- GJ-B savepoint present: 1
+- GJ-B controlled apply execution dry-run execution final authorization review accepted: 1
+- GJ-B active apply authorized: 0
+- GJ-B dry-run execution: 0
+- GI-B controlled apply execution dry-run execution final authorization ready: 1
+- GI-B active apply authorized: 0
+- GI-B dry-run execution: 0
+- GH-B controlled apply execution dry-run execution final precheck review accepted: 1
+- GH-B active apply authorized: 0
+- GH-B dry-run execution: 0
+- GG-B controlled apply execution dry-run execution final precheck ready: 1
+- GF-B controlled apply execution dry-run execution authorization review accepted: 1
+- GE-B controlled apply execution dry-run execution authorization plan ready: 1
+- GD-B controlled apply execution dry-run execution staging review accepted: 1
+- GC-B controlled apply execution dry-run execution staging ready: 1
+- GB-B controlled apply execution dry-run execution plan ready: 1
+- GA-B controlled apply execution dry-run staging review accepted: 1
+- FX-B controlled apply execution final authorization review accepted: 1
+- FX-B active apply authorized: 0
+- GJ-B review rows observed: 25
+- GJ-B authorization rows reviewed: 25
+- GI-B final authorization rows observed: 25
+- GH-B review rows observed: 26
+- GG-B final precheck rows observed: 24
+- staged artifact marker checks passed: 13 / 13
+- aggregate prior marker checks passed: 104 / 104
+- controlled apply execution dry-run execution capture plan rows: 18
+- controlled apply execution dry-run execution capture plan accept/hold/warn rows: 17 / 0 / 1
+- controlled apply execution dry-run execution capture plan ready: 1
+- active apply authorized by GK-B: 0
+- recommend next gate report-only: 1
+- dry-run execution by GK-B: 0
+- authorization execution by GK-B: 0
+- registration execution by GK-B: 0
+- source files written by GK-B: 0
+- active HELP DBF write by GK-B: 0
+- HELP DATA apply by GK-B: 0
+- CMDHELPCHK apply by GK-B: 0
+- latest pointer changed by GK-B: 0
+- active CDX/LMDB rebuild by GK-B: 0
+- C++ behavior changed by GK-B: 0
+- manifest: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10gk_b_maint_cmdhelp_aligned_registration_apply_execution_controlled_apply_execution_dry_run_execution_capture_plan_report_only_v1\manifests\MESSAGE_LOCALE_PHASE22AE_6_5_10GK_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_DRY_RUN_EXECUTION_CAPTURE_PLAN_REPORT_ONLY.json
+- capture plan csv: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10gk_b_maint_cmdhelp_aligned_registration_apply_execution_controlled_apply_execution_dry_run_execution_capture_plan_report_only_v1\manifests\MESSAGE_LOCALE_PHASE22AE_6_5_10GK_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_DRY_RUN_EXECUTION_CAPTURE_PLAN_ROWS.csv
+- next gate: HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10GL_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_DRY_RUN_EXECUTION_CAPTURE_STAGING_REPORT_ONLY

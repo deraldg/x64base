@@ -1,0 +1,2 @@
+comparison,eb_post_rows,current_rows,raw_added_or_changed_rows,raw_missing_or_changed_rows,generated_artifact_delta_rows,active_relevant_added_or_changed_rows,active_relevant_missing_or_changed_rows,classification,boundary_blocking,note
+cmdhelpchk_hashes_eb_post_vs_current,677,683,6,0,6,0,0,CMDHELPCHK_HASH_STABLE_NORMALIZED,0,Generated docs/messaging reports/apply/backups are ignored for normalized CMDHELPCHK boundary classification.

@@ -1,0 +1,19 @@
+{
+  "checks": {
+    "dts_contains_do_cmdhelp": 0,
+    "dts_contains_goto_placeholder": 0,
+    "dts_contains_real_recno_5485": 1,
+    "dts_contains_real_recno_8229": 1,
+    "dts_contains_setpath_dbf": 1,
+    "dts_contains_setpath_indexes": 1,
+    "rows_by_table": {
+      "HELP_ARTIFACTS": 3,
+      "HELP_LINE": 3,
+      "HELP_SECTION": 3,
+      "HELP_TOPIC": 3
+    },
+    "schema_issues": 0
+  },
+  "green": 1,
+  "output": "D:\\code\\ccode\\docs\\messaging\\apply\\phase22ae_6_5_10eo_b_cross_platform_help_generator_source_patch_validation_v1\\validation\\EO_B_GENERATED_HELP_SELFTEST_SMOKE.dts"
+}

@@ -1,0 +1,26 @@
+MESSAGE_CATALOG_PHASE22AE_6_5_10EN_B_SOURCE_TOOLING_REPAIR_V1_1_GREEN_SELFTEST_PASSED_ACTIVE_DATA_HELD
+  validation issues: 0
+  validation failures: 0
+  validation warnings: 0
+  EM-B green status found: 1
+  EM-B savepoint present: 1
+  EN-B v1 blocked status found: 1
+  execute authorized repair flag: 1
+  implementation executed by EN-B v1.1: 1
+  source/tooling files planned: 10
+  source/tooling files written by EN-B v1.1: 10
+  backup files created: 10
+  Python py_compile run: 1
+  Python py_compile passed: 1
+  Python selftest run: 1
+  Python selftest passed: 1
+  active HELP DBF write by EN-B v1.1: 0
+  HELP DATA apply by EN-B v1.1: 0
+  CMDHELPCHK apply by EN-B v1.1: 0
+  latest pointer changed by EN-B v1.1: 0
+  active CDX/LMDB rebuild by EN-B v1.1: 0
+  C++ behavior changed by EN-B v1.1: 0
+  transcript captured: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10en_b_cross_platform_help_generator_source_patch_staging_package_v1_1\transcripts\MESSAGE_LOCALE_PHASE22AE_6_5_10EN_B_V1_1_SOURCE_TOOLING_REPAIR_TRANSCRIPT.txt
+  source tooling repair report: D:\code\ccode\docs\messaging\reports\MESSAGE_LOCALE_PHASE22AE_6_5_10EN_B_V1_1_SOURCE_TOOLING_REPAIR_REPORT.md
+  next gate: HOLD_OR_RUN_PHASE22AE_6_5_10EO_B_CROSS_PLATFORM_HELP_GENERATOR_SOURCE_PATCH_VALIDATION
+  reports: D:\code\ccode\docs\messaging\reports

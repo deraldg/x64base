@@ -1,0 +1,13 @@
+row_id,plan_item,source_evidence,execution_authorized,mutation_scope,disposition,marker,note
+FO_PLAN_001,Confirm FN-B green report and savepoint before any execution planning,FN-B report and MESSAGE_CATALOG_SAVEPOINT_JOURNAL.md,0,report-only,accept,FO_MARKER_FN_B_GREEN_SAVEPOINT,Precondition evidence is present; this does not authorize active apply.
+FO_PLAN_002,Preserve active-apply hold through FO-B,FN-B active apply authorized counter,0,report-only,accept,FO_MARKER_ACTIVE_APPLY_HELD,Active apply remains explicitly unauthorized.
+FO_PLAN_003,Require controlled apply to be invoked only by a later explicitly authorized package,FK-B/FN-B final authorization and staging review chain,0,report-only,accept,FO_MARKER_LATER_AUTH_REQUIRED,FO-B is planning only and cannot execute registration.
+FO_PLAN_004,Plan pre-apply backup requirement for HELP/CMDHELP artifacts,Controlled apply planning convention,0,report-only,accept,FO_MARKER_BACKUP_REQUIRED,A later execution package must create explicit backups before mutation.
+FO_PLAN_005,Plan manifest registration execution guard,FN-B accepted staging review rows,0,report-only,accept,FO_MARKER_REGISTRATION_GUARD,Registration execution remains zero in FO-B.
+FO_PLAN_006,Plan HELP DATA apply guard,FN-B zero HELP DATA apply counter,0,report-only,accept,FO_MARKER_HELP_DATA_GUARD,HELP DATA apply remains zero in FO-B.
+FO_PLAN_007,Plan CMDHELPCHK apply guard,FN-B zero CMDHELPCHK apply counter,0,report-only,accept,FO_MARKER_CMDHELPCHK_GUARD,CMDHELPCHK apply remains zero in FO-B.
+FO_PLAN_008,Plan active CDX/LMDB rebuild guard,FN-B zero active CDX/LMDB rebuild counter,0,report-only,accept,FO_MARKER_INDEX_REBUILD_GUARD,Any active index rebuild must stay out of FO-B.
+FO_PLAN_009,Plan post-apply readback requirement,Controlled apply execution discipline,0,report-only,accept,FO_MARKER_POST_APPLY_READBACK,Later execution must include readback; FO-B only records the requirement.
+FO_PLAN_010,Carry warning visibility into execution plan,validation warnings carried forward,0,report-only,warn,FO_MARKER_WARNING_VISIBILITY,Two carried warnings remain visible; they do not authorize apply.
+FO_PLAN_011,Require next gate to remain report-only,FN-B recommend next gate report-only,0,report-only,accept,FO_MARKER_NEXT_GATE_REPORT_ONLY,Next gate should review FO-B plan before any execution staging.
+FO_PLAN_012,Publish FO-B artifacts for review,"FO-B report, manifest, and plan CSV",0,report-only,accept,FO_MARKER_ARTIFACT_PUBLICATION,FO-B writes only report/manifest/CSV artifacts.

@@ -1,0 +1,6 @@
+source_id,role,preferred_path,found_path,markers_passed,missing_markers
+MAINT_INSPECTION_SURFACE,registration/inspection surface,src/cli/cmd_maint.cpp,src\cli\cmd_maint.cpp,7,
+CMDHELP_CURRENT_HELP_DATA_SURFACE,current HELP DATA build/report surface,src/cli/cmdhelp.cpp,src\cli\cmdhelp.cpp,5,
+HELPDATA_CMDHELP_BRIDGE,C++ bridge from command docs/contracts/source mining to HELP DATA artifacts,src/cli/helpdata_cmdhelp_bridge.cpp,src\cli\helpdata_cmdhelp_bridge.cpp,6,
+GENERATED_HELP_CXX_RUNTIME_CONTRACT_CPP,behavior-held C++ generated HELP runtime smoke contract implementation,src/maintenance/generated_help_runtime_contract.cpp,src\maintenance\generated_help_runtime_contract.cpp,7,
+GENERATED_HELP_CXX_RUNTIME_CONTRACT_HPP,behavior-held C++ generated HELP runtime smoke contract declaration,src/maintenance/generated_help_runtime_contract.hpp,src\maintenance\generated_help_runtime_contract.hpp,3,

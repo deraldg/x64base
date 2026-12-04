@@ -1,0 +1,5 @@
+table_name,path,read_status,field_count,record_count_header,active_non_deleted_rows,expected_active_non_deleted_rows,expected_delta_rows,row_count_pass,size_bytes,sha256
+HELP_TOPIC,D:\code\ccode\dottalkpp\data\help\help_topic.dbf,OK,14,484,484,484,3,1,224574,6e98e05760ec07499db02334eac581b2e84105165e26ab1cc1d5c3d2bb03dfcf
+HELP_ARTIFACTS,D:\code\ccode\dottalkpp\data\help\help_artifacts.dbf,OK,14,5487,5487,5487,3,1,1399667,cc13edf24f67769b0e55084b83c3596744f9f35ba2fdf68357f9154ea48e7be8
+HELP_SECTION,D:\code\ccode\dottalkpp\data\help\help_section.dbf,OK,11,5487,5487,5487,3,1,1026455,798f549869f6d99f84026ef4832cc79ab9023cca82c3dea6a0e29d6492cd16a9
+HELP_LINE,D:\code\ccode\dottalkpp\data\help\help_line.dbf,OK,14,8231,8231,8231,3,1,3910207,e11b41f00d48245cb50a0869790f1be8d058108d717d414253c085fe6dade173

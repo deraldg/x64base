@@ -1,0 +1,122 @@
+{
+  "phase": "22AE.6.5.10EY-B",
+  "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10EY_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_STAGING_REVIEW_REPORT_ONLY_GREEN_STAGING_REVIEW_ACCEPTED_APPLY_HELD",
+  "created_at_utc": "2026-06-10T17:54:50Z",
+  "eu_b_green_status_found": 1,
+  "ev_b_green_status_found": 1,
+  "ew_b_v1_1_green_status_found": 1,
+  "ex_b_green_status_found": 1,
+  "ex_b_savepoint_present": 1,
+  "expected_staged_artifacts_found": 6,
+  "expected_staged_artifacts_total": 6,
+  "staged_artifacts_accepted": 6,
+  "staged_artifacts_reviewed": 6,
+  "staged_artifact_marker_checks_passed": 17,
+  "staged_artifact_marker_checks_total": 17,
+  "ex_manifest_registration_rows": 16,
+  "ex_manifest_adopted_items": 10,
+  "ex_manifest_held_items": 4,
+  "ex_manifest_provisional_items": 2,
+  "review_rows": 8,
+  "review_accept_rows": 6,
+  "review_hold_rows": 1,
+  "review_recommend_report_only_rows": 1,
+  "maint_cmdhelp_staging_review_accepted": 1,
+  "recommend_next_gate_report_only": 1,
+  "registration_execution_by_ey_b": 0,
+  "source_files_written_by_ey_b": 0,
+  "active_help_dbf_write_by_ey_b": 0,
+  "help_data_apply_by_ey_b": 0,
+  "cmdhelpchk_apply_by_ey_b": 0,
+  "latest_pointer_changed_by_ey_b": 0,
+  "active_cdx_lmdb_rebuild_by_ey_b": 0,
+  "cxx_behavior_changed_by_ey_b": 0,
+  "next_gate": "HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10EZ_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_PLAN_REPORT_ONLY",
+  "review_decisions": [
+    {
+      "review_item": "EX_STAGING_MANIFEST",
+      "decision": "accept",
+      "note": "Manifest exists and describes MAINT/CMDHELP-aligned registration staging only."
+    },
+    {
+      "review_item": "EX_STAGING_ROWS",
+      "decision": "accept",
+      "note": "Registration staging rows preserve adopted/held/provisional distinction."
+    },
+    {
+      "review_item": "MAINT_CANDIDATE_STATUS_TEXT",
+      "decision": "accept",
+      "note": "Candidate MAINT wording is explicitly non-applied and read-only."
+    },
+    {
+      "review_item": "CMDHELP_BOUNDARY_STATEMENT",
+      "decision": "accept",
+      "note": "CMDHELP remains current HELP DATA build/report owner; Python supports validation/proof."
+    },
+    {
+      "review_item": "CXX_CONTRACT_BEHAVIOR_HELD",
+      "decision": "accept",
+      "note": "C++ generated HELP contract remains behavior-held until separate source/build/runtime gate."
+    },
+    {
+      "review_item": "FUTURE_PATCH_BOUNDARY",
+      "decision": "accept",
+      "note": "Future patch scope is surgical and keeps source/HELP/CMDHELPCHK/latest/CDX/LMDB/runtime gates separate."
+    },
+    {
+      "review_item": "NEXT_STEP",
+      "decision": "recommend_report_only",
+      "note": "Proceed only to an apply-plan report-only gate, not direct registration apply."
+    },
+    {
+      "review_item": "MUTATION_BOUNDARY",
+      "decision": "hold",
+      "note": "No registration execution, source patch, HELP DBF write, CMDHELPCHK apply, latest pointer, CDX/LMDB, or C++ behavior mutation at EY-B."
+    }
+  ],
+  "artifact_reviews": [
+    {
+      "artifact": "MESSAGE_LOCALE_PHASE22AE_6_5_10EX_B_REGISTRATION_STAGING_MANIFEST.json",
+      "exists": "1",
+      "path": "D:\\code\\ccode\\docs\\messaging\\apply\\phase22ae_6_5_10ex_b_maint_cmdhelp_aligned_registration_staging_package_v1\\staged\\MESSAGE_LOCALE_PHASE22AE_6_5_10EX_B_REGISTRATION_STAGING_MANIFEST.json",
+      "markers_passed": "0",
+      "missing_markers": ""
+    },
+    {
+      "artifact": "MESSAGE_LOCALE_PHASE22AE_6_5_10EX_B_REGISTRATION_STAGING_ROWS.csv",
+      "exists": "1",
+      "path": "D:\\code\\ccode\\docs\\messaging\\apply\\phase22ae_6_5_10ex_b_maint_cmdhelp_aligned_registration_staging_package_v1\\staged\\MESSAGE_LOCALE_PHASE22AE_6_5_10EX_B_REGISTRATION_STAGING_ROWS.csv",
+      "markers_passed": "0",
+      "missing_markers": ""
+    },
+    {
+      "artifact": "MESSAGE_LOCALE_PHASE22AE_6_5_10EX_B_MAINT_CANDIDATE_STATUS_TEXT.md",
+      "exists": "1",
+      "path": "D:\\code\\ccode\\docs\\messaging\\apply\\phase22ae_6_5_10ex_b_maint_cmdhelp_aligned_registration_staging_package_v1\\staged\\MESSAGE_LOCALE_PHASE22AE_6_5_10EX_B_MAINT_CANDIDATE_STATUS_TEXT.md",
+      "markers_passed": "4",
+      "missing_markers": ""
+    },
+    {
+      "artifact": "MESSAGE_LOCALE_PHASE22AE_6_5_10EX_B_CMDHELP_BOUNDARY_STATEMENT.md",
+      "exists": "1",
+      "path": "D:\\code\\ccode\\docs\\messaging\\apply\\phase22ae_6_5_10ex_b_maint_cmdhelp_aligned_registration_staging_package_v1\\staged\\MESSAGE_LOCALE_PHASE22AE_6_5_10EX_B_CMDHELP_BOUNDARY_STATEMENT.md",
+      "markers_passed": "3",
+      "missing_markers": ""
+    },
+    {
+      "artifact": "MESSAGE_LOCALE_PHASE22AE_6_5_10EX_B_CXX_CONTRACT_BEHAVIOR_HELD_STATEMENT.md",
+      "exists": "1",
+      "path": "D:\\code\\ccode\\docs\\messaging\\apply\\phase22ae_6_5_10ex_b_maint_cmdhelp_aligned_registration_staging_package_v1\\staged\\MESSAGE_LOCALE_PHASE22AE_6_5_10EX_B_CXX_CONTRACT_BEHAVIOR_HELD_STATEMENT.md",
+      "markers_passed": "6",
+      "missing_markers": ""
+    },
+    {
+      "artifact": "MESSAGE_LOCALE_PHASE22AE_6_5_10EX_B_FUTURE_PATCH_BOUNDARY.md",
+      "exists": "1",
+      "path": "D:\\code\\ccode\\docs\\messaging\\apply\\phase22ae_6_5_10ex_b_maint_cmdhelp_aligned_registration_staging_package_v1\\staged\\MESSAGE_LOCALE_PHASE22AE_6_5_10EX_B_FUTURE_PATCH_BOUNDARY.md",
+      "markers_passed": "4",
+      "missing_markers": ""
+    }
+  ],
+  "failures": []
+}

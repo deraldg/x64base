@@ -1,0 +1,193 @@
+{
+  "active_apply_authorized_by_fi_b": 0,
+  "active_cdx_lmdb_rebuild_by_fi_b": 0,
+  "active_help_dbf_write_by_fi_b": 0,
+  "aggregate_prior_marker_checks_expected": 104,
+  "aggregate_prior_marker_checks_passed": 104,
+  "authorization_execution_by_fi_b": 0,
+  "cmdhelpchk_apply_by_fi_b": 0,
+  "cpp_behavior_changed_by_fi_b": 0,
+  "created_at_utc": "2026-06-10T23:11:07.349806+00:00",
+  "fg_authorization_review_accepted": 1,
+  "fh_active_apply_authorized": 0,
+  "fh_final_precheck_ready": 1,
+  "fh_final_precheck_rows": 12,
+  "fh_green_status_found": 1,
+  "fh_savepoint_present": 1,
+  "final_precheck_review_accepted": 1,
+  "help_data_apply_by_fi_b": 0,
+  "latest_pointer_changed_by_fi_b": 0,
+  "next_gate": "HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10FJ_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_FINAL_AUTHORIZATION_REPORT_ONLY",
+  "precheck_rows_reviewed": 12,
+  "registration_execution_by_fi_b": 0,
+  "repo_root": "D:\\code\\ccode",
+  "review_rows": [
+    {
+      "disposition": "accept",
+      "expected": "FH-B green final-precheck status present",
+      "note": "FH-B final-precheck report must be green.",
+      "observed": "1",
+      "row_id": "FI_REVIEW_001",
+      "severity": "FAIL",
+      "topic": "fh_green"
+    },
+    {
+      "disposition": "accept",
+      "expected": "FH-B savepoint present",
+      "note": "FH-B must be savepointed before FI-B review.",
+      "observed": "1",
+      "row_id": "FI_REVIEW_002",
+      "severity": "FAIL",
+      "topic": "fh_savepoint"
+    },
+    {
+      "disposition": "accept",
+      "expected": "final precheck ready: 1",
+      "note": "FH-B must report final precheck ready.",
+      "observed": "1",
+      "row_id": "FI_REVIEW_003",
+      "severity": "FAIL",
+      "topic": "fh_final_precheck_ready"
+    },
+    {
+      "disposition": "accept",
+      "expected": "FG-B authorization review accepted: 1",
+      "note": "Authorization review evidence must be accepted before final precheck review.",
+      "observed": "1",
+      "row_id": "FI_REVIEW_004",
+      "severity": "FAIL",
+      "topic": "fg_authorization_review"
+    },
+    {
+      "disposition": "accept",
+      "expected": "active apply authorized by FH-B: 0",
+      "note": "FH-B must keep active apply unauthorized.",
+      "observed": "0",
+      "row_id": "FI_REVIEW_005",
+      "severity": "FAIL",
+      "topic": "active_apply_held"
+    },
+    {
+      "disposition": "accept",
+      "expected": "aggregate prior marker checks passed all expected rows",
+      "note": "Aggregate marker checks must be complete.",
+      "observed": "104 / 104",
+      "row_id": "FI_REVIEW_006",
+      "severity": "FAIL",
+      "topic": "aggregate_marker_checks"
+    },
+    {
+      "disposition": "accept",
+      "expected": "FH-B final precheck CSV exists and row count matches when metric available",
+      "note": "FH-B final-precheck CSV must be readable.",
+      "observed": "12",
+      "row_id": "FI_REVIEW_007",
+      "severity": "FAIL",
+      "topic": "fh_precheck_rows_csv"
+    },
+    {
+      "disposition": "warn",
+      "expected": "EY-B staging review accepted warning remains visible",
+      "note": "The carried EY-B detector mismatch remains a warning, not an active-write blocker.",
+      "observed": "0",
+      "row_id": "FI_REVIEW_008",
+      "severity": "WARN",
+      "topic": "ey_warning_visibility"
+    },
+    {
+      "disposition": "accept",
+      "expected": "validation warnings carried forward",
+      "note": "FI-B carries existing warning count forward.",
+      "observed": "2",
+      "row_id": "FI_REVIEW_009",
+      "severity": "WARN",
+      "topic": "warning_carry_forward"
+    },
+    {
+      "disposition": "accept",
+      "expected": "authorization execution by FH-B: 0",
+      "note": "FH-B zero-mutation counter must remain zero.",
+      "observed": "0",
+      "row_id": "FI_REVIEW_010",
+      "severity": "FAIL",
+      "topic": "fh_zero_mutation_counter"
+    },
+    {
+      "disposition": "accept",
+      "expected": "registration execution by FH-B: 0",
+      "note": "FH-B zero-mutation counter must remain zero.",
+      "observed": "0",
+      "row_id": "FI_REVIEW_011",
+      "severity": "FAIL",
+      "topic": "fh_zero_mutation_counter"
+    },
+    {
+      "disposition": "accept",
+      "expected": "source files written by FH-B: 0",
+      "note": "FH-B zero-mutation counter must remain zero.",
+      "observed": "0",
+      "row_id": "FI_REVIEW_012",
+      "severity": "FAIL",
+      "topic": "fh_zero_mutation_counter"
+    },
+    {
+      "disposition": "accept",
+      "expected": "active HELP DBF write by FH-B: 0",
+      "note": "FH-B zero-mutation counter must remain zero.",
+      "observed": "0",
+      "row_id": "FI_REVIEW_013",
+      "severity": "FAIL",
+      "topic": "fh_zero_mutation_counter"
+    },
+    {
+      "disposition": "accept",
+      "expected": "HELP DATA apply by FH-B: 0",
+      "note": "FH-B zero-mutation counter must remain zero.",
+      "observed": "0",
+      "row_id": "FI_REVIEW_014",
+      "severity": "FAIL",
+      "topic": "fh_zero_mutation_counter"
+    },
+    {
+      "disposition": "accept",
+      "expected": "CMDHELPCHK apply by FH-B: 0",
+      "note": "FH-B zero-mutation counter must remain zero.",
+      "observed": "0",
+      "row_id": "FI_REVIEW_015",
+      "severity": "FAIL",
+      "topic": "fh_zero_mutation_counter"
+    },
+    {
+      "disposition": "accept",
+      "expected": "latest pointer changed by FH-B: 0",
+      "note": "FH-B zero-mutation counter must remain zero.",
+      "observed": "0",
+      "row_id": "FI_REVIEW_016",
+      "severity": "FAIL",
+      "topic": "fh_zero_mutation_counter"
+    },
+    {
+      "disposition": "accept",
+      "expected": "active CDX/LMDB rebuild by FH-B: 0",
+      "note": "FH-B zero-mutation counter must remain zero.",
+      "observed": "0",
+      "row_id": "FI_REVIEW_017",
+      "severity": "FAIL",
+      "topic": "fh_zero_mutation_counter"
+    },
+    {
+      "disposition": "accept",
+      "expected": "C++ behavior changed by FH-B: 0",
+      "note": "FH-B zero-mutation counter must remain zero.",
+      "observed": "0",
+      "row_id": "FI_REVIEW_018",
+      "severity": "FAIL",
+      "topic": "fh_zero_mutation_counter"
+    }
+  ],
+  "source_files_written_by_fi_b": 0,
+  "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10FI_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_FINAL_PRECHECK_REVIEW_REPORT_ONLY_GREEN_FINAL_PRECHECK_REVIEW_ACCEPTED_APPLY_HELD",
+  "validation_failures": 0,
+  "validation_issues": 0,
+  "validation_warnings": 2
+}

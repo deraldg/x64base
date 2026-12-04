@@ -1,0 +1,9 @@
+step,gate,action,mutation_allowed,required_before_next_gate
+1,precondition,Confirm EY-B green report and EY-B savepoint before any apply planning.,0,1
+2,scope_lock,Treat EX-B/EY-B adopted registration rows as apply candidates; held and provisional rows remain non-apply inputs.,0,1
+3,artifact_plan,Prepare an apply-staging package that writes candidate-only registration artifacts and review reports first.,0,1
+4,active_help_guard,Require readback/collision checks against active HELP keys before any HELP DATA apply is authorized.,0,1
+5,cmdhelpchk_guard,Require CMDHELPCHK candidate registration output and marker review before any CMDHELPCHK apply is authorized.,0,1
+6,boundary_guard,"Keep source, active HELP DBF, CDX/LMDB, latest pointer, and C++ behavior unchanged during EZ-B.",0,1
+7,rollback_plan,The next apply-staging gate must document backup/rollback expectations before proposing any active registration execution.,0,1
+8,authorization_hold,Hold all actual registration execution until a separate explicit authorization is given after this report-only plan.,0,1

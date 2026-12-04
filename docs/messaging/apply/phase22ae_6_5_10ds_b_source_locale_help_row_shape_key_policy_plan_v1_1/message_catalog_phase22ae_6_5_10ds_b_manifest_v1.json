@@ -1,0 +1,12 @@
+{
+  "phase": "22AE.6.5.10DS-B",
+  "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10DS_B_SOURCE_LOCALE_HELP_ROW_SHAPE_KEY_POLICY_PLAN_GREEN_POLICY_STAGED_DRY_RUN_STILL_HELD_LOCAL_TOOLS",
+  "package_local_tooling_used": true,
+  "permanent_python_tool_promotion_authorized_now": false,
+  "row_shape_key_policy_plan_created": true,
+  "source_locale_help_rows_planned": 3,
+  "dry_run_delta_generated_now": false,
+  "dry_run_authorized_now": false,
+  "apply_execution_authorized_now": false,
+  "next_gate": "HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10DT_B_PACKAGE_LOCAL_SOURCE_LOCALE_HELP_DRY_RUN_STAGING_PLAN"
+}

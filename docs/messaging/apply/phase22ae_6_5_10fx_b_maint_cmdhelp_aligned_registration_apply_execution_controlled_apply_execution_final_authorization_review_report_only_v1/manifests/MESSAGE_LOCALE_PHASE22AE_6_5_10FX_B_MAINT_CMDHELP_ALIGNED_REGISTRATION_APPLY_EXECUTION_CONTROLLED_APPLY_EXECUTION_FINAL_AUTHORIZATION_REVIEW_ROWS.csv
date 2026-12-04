@@ -1,0 +1,21 @@
+row_id,topic,expected,observed,disposition,severity,note
+FX_REVIEW_001,fw_green,FW-B green final-authorization status present,1,accept,FAIL,FW-B final authorization report-only gate must be green before FX-B review.
+FX_REVIEW_002,fw_savepoint,FW-B savepoint present,1,accept,FAIL,FW-B must be savepointed before final authorization review.
+FX_REVIEW_003,fw_final_authorization_ready,MAINT/CMDHELP controlled apply execution final authorization ready: 1,1,accept,FAIL,Controlled apply final authorization must be ready before review acceptance.
+FX_REVIEW_004,fw_active_apply_held,active apply authorized by FW-B: 0,0,accept,FAIL,FW-B must not authorize active apply.
+FX_REVIEW_005,fv_final_precheck_review_accepted,FV-B final precheck review accepted: 1,1,accept,FAIL,FV-B final precheck review must remain accepted.
+FX_REVIEW_006,fv_active_apply_held,FV-B active apply authorized: 0,0,accept,FAIL,FV-B must keep active apply held.
+FX_REVIEW_007,staged_marker_checks,staged artifact marker checks passed all expected rows,13 / 13,accept,FAIL,Staged artifact marker checks must remain complete.
+FX_REVIEW_008,aggregate_marker_checks,aggregate prior marker checks passed all expected rows,104 / 104,accept,FAIL,Aggregate marker checks must remain complete.
+FX_REVIEW_009,fw_authorization_rows_csv,FW-B authorization CSV exists and row count matches when metric available,20,accept,FAIL,FW-B final authorization CSV must be readable and complete.
+FX_REVIEW_010,fw_authorization_row_dispositions,FW-B authorization has zero hold rows,20 / 0 / 0,accept,FAIL,FW-B final authorization should not have hold rows.
+FX_REVIEW_011,warning_carry_forward,carried warning count remains bounded and visible,2,accept,WARN,Carried warnings remain review notes only; active apply stays held.
+FX_REVIEW_012,fw_zero_mutation_counter,authorization execution by FW-B: 0,0,accept,FAIL,FW-B zero-mutation counter must remain zero.
+FX_REVIEW_013,fw_zero_mutation_counter,registration execution by FW-B: 0,0,accept,FAIL,FW-B zero-mutation counter must remain zero.
+FX_REVIEW_014,fw_zero_mutation_counter,source files written by FW-B: 0,0,accept,FAIL,FW-B zero-mutation counter must remain zero.
+FX_REVIEW_015,fw_zero_mutation_counter,active HELP DBF write by FW-B: 0,0,accept,FAIL,FW-B zero-mutation counter must remain zero.
+FX_REVIEW_016,fw_zero_mutation_counter,HELP DATA apply by FW-B: 0,0,accept,FAIL,FW-B zero-mutation counter must remain zero.
+FX_REVIEW_017,fw_zero_mutation_counter,CMDHELPCHK apply by FW-B: 0,0,accept,FAIL,FW-B zero-mutation counter must remain zero.
+FX_REVIEW_018,fw_zero_mutation_counter,latest pointer changed by FW-B: 0,0,accept,FAIL,FW-B zero-mutation counter must remain zero.
+FX_REVIEW_019,fw_zero_mutation_counter,active CDX/LMDB rebuild by FW-B: 0,0,accept,FAIL,FW-B zero-mutation counter must remain zero.
+FX_REVIEW_020,fw_zero_mutation_counter,C++ behavior changed by FW-B: 0,0,accept,FAIL,FW-B zero-mutation counter must remain zero.

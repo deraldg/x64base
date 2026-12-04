@@ -1,0 +1,209 @@
+{
+  "summary": {
+    "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10FE_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_STAGING_REVIEW_REPORT_ONLY_GREEN_STAGING_REVIEW_ACCEPTED_APPLY_HELD",
+    "created_at_utc": "2026-06-10T22:57:13Z",
+    "repo_root": "D:\\code\\ccode",
+    "fd_b_report": "D:\\code\\ccode\\docs\\messaging\\reports\\MESSAGE_LOCALE_PHASE22AE_6_5_10FD_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_STAGING_REPORT_ONLY.md",
+    "fd_b_staging_csv": "D:\\code\\ccode\\docs\\messaging\\apply\\phase22ae_6_5_10fd_b_maint_cmdhelp_aligned_registration_apply_execution_staging_report_only_v1\\manifests\\MESSAGE_LOCALE_PHASE22AE_6_5_10FD_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_STAGING_ROWS.csv",
+    "validation_issues": 0,
+    "validation_failures": 0,
+    "validation_warnings": 2,
+    "fd_b_green_status_found": 1,
+    "fd_b_savepoint_present": 1,
+    "fc_b_green_status_found": 1,
+    "fc_b_savepoint_present": 1,
+    "fb_b_green_status_found": 1,
+    "fb_b_savepoint_present": 1,
+    "ey_b_green_status_found": 1,
+    "ey_b_savepoint_present": 1,
+    "fd_b_warning_count_carried_forward": 2,
+    "fc_b_warning_count_carried_forward": 2,
+    "fb_b_warning_count_carried_forward": 2,
+    "ey_b_staging_review_accepted": 0,
+    "fd_b_execution_staging_rows": 9,
+    "staged_artifacts_reviewed": 9,
+    "staged_artifacts_accepted": 9,
+    "staged_artifact_marker_checks_passed": 17,
+    "staged_artifact_marker_checks_total": 17,
+    "review_rows": 11,
+    "review_accept_rows": 9,
+    "review_hold_rows": 1,
+    "review_recommend_report_only_rows": 1,
+    "maint_cmdhelp_apply_execution_staging_review_accepted": 1,
+    "recommend_next_gate_report_only": 1,
+    "registration_execution_by_fe_b": 0,
+    "source_files_written_by_fe_b": 0,
+    "active_help_dbf_write_by_fe_b": 0,
+    "help_data_apply_by_fe_b": 0,
+    "cmdhelpchk_apply_by_fe_b": 0,
+    "latest_pointer_changed_by_fe_b": 0,
+    "active_cdx_lmdb_rebuild_by_fe_b": 0,
+    "cpp_behavior_changed_by_fe_b": 0,
+    "next_gate": "HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10FF_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_AUTHORIZATION_PLAN_REPORT_ONLY"
+  },
+  "review_rows": [
+    {
+      "row": 1,
+      "review_item": "execution_stage_for_plan_apply_for_precondition_snapshot",
+      "source_stage_row": "1",
+      "verdict": "accept",
+      "rationale": "Execution staging row is reviewable and keeps active apply held.",
+      "purpose": "stage explicit active-apply instruction for later authorization only"
+    },
+    {
+      "row": 2,
+      "review_item": "execution_stage_for_plan_apply_for_registration_scope_candidates",
+      "source_stage_row": "2",
+      "verdict": "accept",
+      "rationale": "Execution staging row is reviewable and keeps active apply held.",
+      "purpose": "stage explicit active-apply instruction for later authorization only"
+    },
+    {
+      "row": 3,
+      "review_item": "execution_stage_for_plan_apply_for_held_and_provisional_non_apply_list",
+      "source_stage_row": "3",
+      "verdict": "accept",
+      "rationale": "Execution staging row is reviewable and keeps active apply held.",
+      "purpose": "stage explicit active-apply instruction for later authorization only"
+    },
+    {
+      "row": 4,
+      "review_item": "execution_stage_for_plan_apply_for_active_help_boundary_guard",
+      "source_stage_row": "4",
+      "verdict": "accept",
+      "rationale": "Execution staging row is reviewable and keeps active apply held.",
+      "purpose": "stage explicit active-apply instruction for later authorization only"
+    },
+    {
+      "row": 5,
+      "review_item": "execution_stage_for_plan_apply_for_cmdhelpchk_boundary_guard",
+      "source_stage_row": "5",
+      "verdict": "accept",
+      "rationale": "Execution staging row is reviewable and keeps active apply held.",
+      "purpose": "stage explicit active-apply instruction for later authorization only"
+    },
+    {
+      "row": 6,
+      "review_item": "execution_stage_for_plan_apply_for_rollback_and_apply_hold_notes",
+      "source_stage_row": "6",
+      "verdict": "accept",
+      "rationale": "Execution staging row is reviewable and keeps active apply held.",
+      "purpose": "stage explicit active-apply instruction for later authorization only"
+    },
+    {
+      "row": 7,
+      "review_item": "execution_stage_for_carry_forward_ey_b_acceptance_detector_warning",
+      "source_stage_row": "7",
+      "verdict": "accept",
+      "rationale": "Execution staging row is reviewable and keeps active apply held.",
+      "purpose": "keep detector mismatch visible and require review before any active apply"
+    },
+    {
+      "row": 8,
+      "review_item": "execution_stage_for_next_gate_policy",
+      "source_stage_row": "8",
+      "verdict": "accept",
+      "rationale": "Execution staging row is reviewable and keeps active apply held.",
+      "purpose": "authorize FD-B apply-execution staging report-only, not active writes"
+    },
+    {
+      "row": 9,
+      "review_item": "active_apply_hold_marker",
+      "source_stage_row": "9",
+      "verdict": "accept",
+      "rationale": "Execution staging row is reviewable and keeps active apply held.",
+      "purpose": "Make the apply-hold state explicit before FE-B staging review."
+    },
+    {
+      "row": 10,
+      "review_item": "ey_b_acceptance_detector_warning",
+      "source_stage_row": "carry-forward",
+      "verdict": "hold",
+      "rationale": "The EY-B accepted detector mismatch is kept visible and blocks any direct active apply jump.",
+      "purpose": "Carry-forward warning review."
+    },
+    {
+      "row": 11,
+      "review_item": "next_gate_policy",
+      "source_stage_row": "FE-B",
+      "verdict": "recommend-report-only",
+      "rationale": "Next gate should remain a report-only authorization plan before any active apply can be packaged.",
+      "purpose": "Gate policy review."
+    }
+  ],
+  "marker_checks": [
+    {
+      "name": "fd_green_status",
+      "passed": 1
+    },
+    {
+      "name": "fd_savepoint",
+      "passed": 1
+    },
+    {
+      "name": "fd_staging_csv_present",
+      "passed": 1
+    },
+    {
+      "name": "fd_rows_present",
+      "passed": 1
+    },
+    {
+      "name": "fd_execution_staging_ready",
+      "passed": 1
+    },
+    {
+      "name": "fd_active_apply_authorized_zero",
+      "passed": 1
+    },
+    {
+      "name": "fd_recommend_next_gate_report_only",
+      "passed": 1
+    },
+    {
+      "name": "registration_execution_zero",
+      "passed": 1
+    },
+    {
+      "name": "source_files_written_zero",
+      "passed": 1
+    },
+    {
+      "name": "active_help_dbf_write_zero",
+      "passed": 1
+    },
+    {
+      "name": "help_data_apply_zero",
+      "passed": 1
+    },
+    {
+      "name": "cmdhelpchk_apply_zero",
+      "passed": 1
+    },
+    {
+      "name": "latest_pointer_changed_zero",
+      "passed": 1
+    },
+    {
+      "name": "active_cdx_lmdb_rebuild_zero",
+      "passed": 1
+    },
+    {
+      "name": "cpp_behavior_changed_zero",
+      "passed": 1
+    },
+    {
+      "name": "fd_marker_checks_present",
+      "passed": 1
+    },
+    {
+      "name": "fd_staged_artifacts_written_minimum",
+      "passed": 1
+    }
+  ],
+  "validation_warnings": [
+    "FD-B reported validation warnings: 2; carry them forward into FE-B staging review.",
+    "EY-B staging-review accepted detector remains not 1; FE-B reviews execution staging only and keeps apply held."
+  ],
+  "validation_issues": []
+}

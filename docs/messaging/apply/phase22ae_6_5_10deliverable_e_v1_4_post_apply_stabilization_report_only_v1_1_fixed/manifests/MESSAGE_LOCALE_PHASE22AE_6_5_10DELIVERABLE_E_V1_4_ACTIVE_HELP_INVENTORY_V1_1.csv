@@ -1,0 +1,7 @@
+"table","file","path","exists","bytes","sha256"
+"COMMANDS","commands.dbf","D:\code\ccode\dottalkpp\data\HELP\commands.dbf","1","43025","07760ba203e6dc9a7bd89469322c2451091e67db7bada75cefcb4124e3d673f7"
+"CMD_ARGS","cmd_args.dbf","D:\code\ccode\dottalkpp\data\HELP\cmd_args.dbf","1","264926","0a06790d838d999ffb2f33766d9b60052d798f1e5866b6e881926be3084d745b"
+"HELP_ARTIFACTS","help_artifacts.dbf","D:\code\ccode\dottalkpp\data\HELP\help_artifacts.dbf","1","1400432","e9d64eb332b356a5ae502685ca1cb30f18deeb77e63b7a15c1c79e7351a3d357"
+"HELP_LINE","help_line.dbf","D:\code\ccode\dottalkpp\data\HELP\help_line.dbf","1","3912582","c0e64dfbda37e35d1ea70962594603994bc74a10d2f95182f9c05b3b1edc2876"
+"HELP_SECTION","help_section.dbf","D:\code\ccode\dottalkpp\data\HELP\help_section.dbf","1","1027016","945efa683376fefc91140ecdef3c505b557e6092aa653a82d8d1d446c2c2476a"
+"HELP_TOPIC","help_topic.dbf","D:\code\ccode\dottalkpp\data\HELP\help_topic.dbf","1","224574","a448a073b411f942c4dcd2cba98c8a735289607cf83652580a09edb18fd19172"

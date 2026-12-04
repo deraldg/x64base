@@ -1,0 +1,11 @@
+row,review_item,source_evidence,verdict,active_apply_allowed_by_fg_b,requires_explicit_next_authorization,rationale
+1,review_ff_b_authorization_plan_row_1_confirm_fe_b_green_savepoint_and_execution_staging_review,FF-B authorization plan CSV,accept,0,1,"FF-B plan row is present, keeps active apply unauthorized, and requires a later explicit gate."
+2,review_ff_b_authorization_plan_row_2_confirm_zero_mutation_boundary_before_any_apply,FF-B authorization plan CSV,accept,0,1,"FF-B plan row is present, keeps active apply unauthorized, and requires a later explicit gate."
+3,review_ff_b_authorization_plan_row_3_carry_forward_ey_b_acceptance_detector_warning,FF-B authorization plan CSV,accept,0,1,"FF-B plan row is present, keeps active apply unauthorized, and requires a later explicit gate."
+4,review_ff_b_authorization_plan_row_4_review_fe_b_accepted_execution_staging_rows,FF-B authorization plan CSV,accept,0,1,"FF-B plan row is present, keeps active apply unauthorized, and requires a later explicit gate."
+5,review_ff_b_authorization_plan_row_5_preserve_report_only_next_gate,FF-B authorization plan CSV,accept,0,1,"FF-B plan row is present, keeps active apply unauthorized, and requires a later explicit gate."
+6,review_ff_b_authorization_plan_row_6_require_manual_authorization_phrase_for_any_later_active_apply,FF-B authorization plan CSV,accept,0,1,"FF-B plan row is present, keeps active apply unauthorized, and requires a later explicit gate."
+7,review_ff_b_authorization_plan_row_7_keep_no_source_no_help_no_cmdhelpchk_mutation_contract,FF-B authorization plan CSV,accept,0,1,"FF-B plan row is present, keeps active apply unauthorized, and requires a later explicit gate."
+8,review_ff_b_authorization_plan_row_8_prepare_fg_b_report_only_authorization_review,FF-B authorization plan CSV,accept,0,1,"FF-B plan row is present, keeps active apply unauthorized, and requires a later explicit gate."
+9,carry_forward_ey_b_staging_review_acceptance_detector_warning,FF-B and prior carried warning metrics,hold,0,1,The EY-B detector mismatch remains visible; do not authorize direct active apply from FG-B.
+10,recommend_fh_b_final_precheck_report_only_before_any_active_apply,FG-B authorization review boundary contract,recommend-report-only,0,1,Use one final precheck report-only gate before any active apply execution package is considered.

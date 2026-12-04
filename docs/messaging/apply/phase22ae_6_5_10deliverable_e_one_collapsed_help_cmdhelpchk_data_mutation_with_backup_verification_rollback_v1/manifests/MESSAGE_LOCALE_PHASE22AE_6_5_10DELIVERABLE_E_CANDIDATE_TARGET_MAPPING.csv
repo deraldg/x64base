@@ -1,0 +1,6 @@
+"table","candidate_dbf_count","active_target_dbf_count","candidate_companion_count","active_target_companion_count","evidence_file_count","selected_candidate_dbf","selected_active_target_dbf","decision","reason"
+"HELP_TOPIC","0","33","0","0","1","","","EVIDENCE_ONLY_BLOCKED","Evidence exists but no full candidate DBF was found; refusing to synthesize DBF writes"
+"HELP_ARTIFACTS","0","48","0","18","1","","","EVIDENCE_ONLY_BLOCKED","Evidence exists but no full candidate DBF was found; refusing to synthesize DBF writes"
+"HELP_SECTION","0","18","0","0","1","","","EVIDENCE_ONLY_BLOCKED","Evidence exists but no full candidate DBF was found; refusing to synthesize DBF writes"
+"HELP_LINE","0","18","0","0","11","","","EVIDENCE_ONLY_BLOCKED","Evidence exists but no full candidate DBF was found; refusing to synthesize DBF writes"
+"CMDHELPCHK","0","0","0","0","28","","","EVIDENCE_ONLY_BLOCKED","Evidence exists but no full candidate DBF was found; refusing to synthesize DBF writes"

@@ -1,0 +1,153 @@
+{
+  "phase": "22AE.6.5.10EX-B",
+  "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10EX_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_STAGING_PACKAGE_GREEN_REGISTRATION_STAGING_CAPTURED_APPLY_HELD",
+  "created_at_utc": "2026-06-10T17:51:10Z",
+  "eu_b_green_status_found": 1,
+  "ev_b_green_status_found": 1,
+  "ew_b_v1_1_green_status_found": 1,
+  "ev_b_savepoint_present": 1,
+  "ew_b_v1_1_savepoint_present": 1,
+  "registration_staging_rows": 16,
+  "staged_adopted_items": 10,
+  "staged_held_items": 4,
+  "staged_provisional_items": 2,
+  "expected_maintenance_files_present": 14,
+  "expected_maintenance_files_total": 14,
+  "maint_cmdhelp_alignment_source_files_found": 5,
+  "maint_cmdhelp_alignment_source_files_total": 5,
+  "source_marker_checks_passed": 28,
+  "source_marker_checks_total": 28,
+  "maint_surface_registration_staged": 1,
+  "cmdhelp_boundary_registration_staged": 1,
+  "helpdata_bridge_registration_staged": 1,
+  "cxx_contract_registration_staged_behavior_held": 1,
+  "registration_execution_by_ex_b": 0,
+  "source_files_written_by_ex_b": 0,
+  "active_help_dbf_write_by_ex_b": 0,
+  "help_data_apply_by_ex_b": 0,
+  "cmdhelpchk_apply_by_ex_b": 0,
+  "latest_pointer_changed_by_ex_b": 0,
+  "active_cdx_lmdb_rebuild_by_ex_b": 0,
+  "cxx_behavior_changed_by_ex_b": 0,
+  "next_gate": "HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10EY_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_STAGING_REVIEW_REPORT_ONLY",
+  "registration_rows": [
+    {
+      "registration_item": "MAINT_LANE_VISIBILITY",
+      "staging_decision": "stage_adopt",
+      "staging_note": "MAINT should expose generated HELP maintenance as a messaging/help maintenance lane, read-only first wave."
+    },
+    {
+      "registration_item": "MAINT_STATUS_SUMMARY",
+      "staging_decision": "stage_adopt",
+      "staging_note": "Candidate future MAINT STATUS wording should report Python engine adoption and held runtime wiring."
+    },
+    {
+      "registration_item": "MAINT_COOKBOOK_POINTER",
+      "staging_decision": "stage_adopt",
+      "staging_note": "Candidate future MAINT COOKBOOK should point to docs/messaging/GENERATED_HELP_MAINTENANCE.md."
+    },
+    {
+      "registration_item": "PYTHON_ENGINE_CANONICAL_LOGIC",
+      "staging_decision": "stage_adopt",
+      "staging_note": "Register tools/messaging/help_generator as canonical Python 3.12 generated HELP maintenance logic."
+    },
+    {
+      "registration_item": "POWERSHELL_WRAPPER_POLICY",
+      "staging_decision": "stage_adopt",
+      "staging_note": "Register PowerShell launchers as convenience wrappers only, not canonical logic."
+    },
+    {
+      "registration_item": "CMDHELP_OWNER_BOUNDARY",
+      "staging_decision": "stage_adopt",
+      "staging_note": "Register CMDHELP as current HELP DATA build/report owner; Python supports validation and proof."
+    },
+    {
+      "registration_item": "HELPDATA_BRIDGE_SOURCE_EVIDENCE",
+      "staging_decision": "stage_adopt",
+      "staging_note": "Register helpdata_cmdhelp_bridge and @dottalk.usage v1 as source-evidence path into HELP DATA."
+    },
+    {
+      "registration_item": "CXX_CONTRACT_BEHAVIOR_HELD",
+      "staging_decision": "stage_adopt",
+      "staging_note": "Register generated_help_runtime_contract.* as behavior-held contract evidence."
+    },
+    {
+      "registration_item": "DOTSCRIPT_SMOKE_RULE",
+      "staging_decision": "stage_adopt",
+      "staging_note": "Register self-contained SETPATH DBF/INDEXES smoke scripts; ban DO cmdhelp and GOTO <n>."
+    },
+    {
+      "registration_item": "TRANSCRIPT_REVIEW_RULE",
+      "staging_decision": "stage_adopt",
+      "staging_note": "Register transcript review as required runtime visibility proof."
+    },
+    {
+      "registration_item": "CMDHELPCHK_APPLY",
+      "staging_decision": "stage_hold",
+      "staging_note": "CMDHELPCHK integration/apply remains a separate explicit gate."
+    },
+    {
+      "registration_item": "ACTIVE_HELP_WRITE",
+      "staging_decision": "stage_hold",
+      "staging_note": "Active HELP DBF writes and HELP DATA apply remain separate explicit authorization gates."
+    },
+    {
+      "registration_item": "LATEST_CDX_LMDB",
+      "staging_decision": "stage_hold",
+      "staging_note": "Latest pointer updates and CDX/LMDB rebuild automation remain held."
+    },
+    {
+      "registration_item": "CMAKE_RUNTIME_WIRING",
+      "staging_decision": "stage_hold",
+      "staging_note": "C++ build/runtime wiring remains held until a separate source patch gate."
+    },
+    {
+      "registration_item": "MAINT_SOURCE_PATCH",
+      "staging_decision": "stage_provisional",
+      "staging_note": "Future source patch may update MAINT output and @dottalk.usage only after review."
+    },
+    {
+      "registration_item": "REGISTRY_ARTIFACT_SELECTION",
+      "staging_decision": "stage_provisional",
+      "staging_note": "Final persistent registration artifact/table choice remains provisional until staging review."
+    }
+  ],
+  "source_checks": [
+    {
+      "source_id": "MAINT_INSPECTION_SURFACE",
+      "preferred_path": "src/cli/cmd_maint.cpp",
+      "found_path": "src\\cli\\cmd_maint.cpp",
+      "markers_passed": "7",
+      "missing_markers": ""
+    },
+    {
+      "source_id": "CMDHELP_CURRENT_HELP_DATA_SURFACE",
+      "preferred_path": "src/cli/cmdhelp.cpp",
+      "found_path": "src\\cli\\cmdhelp.cpp",
+      "markers_passed": "5",
+      "missing_markers": ""
+    },
+    {
+      "source_id": "HELPDATA_CMDHELP_BRIDGE",
+      "preferred_path": "src/cli/helpdata_cmdhelp_bridge.cpp",
+      "found_path": "src\\cli\\helpdata_cmdhelp_bridge.cpp",
+      "markers_passed": "6",
+      "missing_markers": ""
+    },
+    {
+      "source_id": "GENERATED_HELP_CXX_RUNTIME_CONTRACT_CPP",
+      "preferred_path": "src/maintenance/generated_help_runtime_contract.cpp",
+      "found_path": "src\\maintenance\\generated_help_runtime_contract.cpp",
+      "markers_passed": "7",
+      "missing_markers": ""
+    },
+    {
+      "source_id": "GENERATED_HELP_CXX_RUNTIME_CONTRACT_HPP",
+      "preferred_path": "src/maintenance/generated_help_runtime_contract.hpp",
+      "found_path": "src\\maintenance\\generated_help_runtime_contract.hpp",
+      "markers_passed": "3",
+      "missing_markers": ""
+    }
+  ],
+  "failures": []
+}

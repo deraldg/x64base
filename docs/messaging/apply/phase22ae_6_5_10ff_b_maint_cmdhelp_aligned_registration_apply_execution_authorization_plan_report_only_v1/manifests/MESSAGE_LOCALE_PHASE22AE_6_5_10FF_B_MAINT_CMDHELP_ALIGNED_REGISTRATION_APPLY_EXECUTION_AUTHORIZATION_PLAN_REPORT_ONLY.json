@@ -1,0 +1,198 @@
+{
+  "summary": {
+    "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10FF_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_AUTHORIZATION_PLAN_REPORT_ONLY_GREEN_AUTHORIZATION_PLAN_READY_APPLY_HELD",
+    "created_at_utc": "2026-06-10T22:59:59Z",
+    "repo_root": "D:\\code\\ccode",
+    "fe_b_report": "D:\\code\\ccode\\docs\\messaging\\reports\\MESSAGE_LOCALE_PHASE22AE_6_5_10FE_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_STAGING_REVIEW_REPORT_ONLY.md",
+    "fe_b_review_csv": "D:\\code\\ccode\\docs\\messaging\\apply\\phase22ae_6_5_10fe_b_maint_cmdhelp_aligned_registration_apply_execution_staging_review_report_only_v1\\manifests\\MESSAGE_LOCALE_PHASE22AE_6_5_10FE_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_STAGING_REVIEW_ROWS.csv",
+    "validation_issues": 0,
+    "validation_failures": 0,
+    "validation_warnings": 2,
+    "fe_b_green_status_found": 1,
+    "fe_b_savepoint_present": 1,
+    "fd_b_green_status_found": 1,
+    "fd_b_savepoint_present": 1,
+    "fc_b_green_status_found": 1,
+    "fc_b_savepoint_present": 1,
+    "fb_b_green_status_found": 1,
+    "fb_b_savepoint_present": 1,
+    "ey_b_green_status_found": 1,
+    "ey_b_savepoint_present": 1,
+    "fe_b_warning_count_carried_forward": 2,
+    "fd_b_warning_count_carried_forward": 2,
+    "fc_b_warning_count_carried_forward": 2,
+    "fb_b_warning_count_carried_forward": 2,
+    "ey_b_staging_review_accepted": 0,
+    "fe_b_review_rows": 11,
+    "fe_b_review_accept_hold_recommend_report_only_rows": "9 / 1 / 1",
+    "authorization_plan_rows": 8,
+    "authorization_plan_ready": 1,
+    "active_apply_authorized_by_ff_b": 0,
+    "fe_b_marker_checks_passed": 18,
+    "fe_b_marker_checks_total": 18,
+    "recommend_next_gate_report_only": 1,
+    "authorization_execution_by_ff_b": 0,
+    "registration_execution_by_ff_b": 0,
+    "source_files_written_by_ff_b": 0,
+    "active_help_dbf_write_by_ff_b": 0,
+    "help_data_apply_by_ff_b": 0,
+    "cmdhelpchk_apply_by_ff_b": 0,
+    "latest_pointer_changed_by_ff_b": 0,
+    "active_cdx_lmdb_rebuild_by_ff_b": 0,
+    "cpp_behavior_changed_by_ff_b": 0,
+    "next_gate": "HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10FG_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_AUTHORIZATION_REVIEW_REPORT_ONLY"
+  },
+  "authorization_rows": [
+    {
+      "row": "1",
+      "authorization_item": "confirm_fe_b_green_savepoint_and_execution_staging_review",
+      "source_evidence": "FE-B report and savepoint journal",
+      "authorization_state": "planned-not-authorized",
+      "active_apply_allowed_by_ff_b": "0",
+      "requires_explicit_next_authorization": "1",
+      "rationale": "FE-B is green and savepointed; FF-B only plans the future authorization decision."
+    },
+    {
+      "row": "2",
+      "authorization_item": "confirm_zero_mutation_boundary_before_any_apply",
+      "source_evidence": "FE-B mutation counters",
+      "authorization_state": "planned-not-authorized",
+      "active_apply_allowed_by_ff_b": "0",
+      "requires_explicit_next_authorization": "1",
+      "rationale": "All FE-B mutation counters must remain zero before any later active-apply package is considered."
+    },
+    {
+      "row": "3",
+      "authorization_item": "carry_forward_ey_b_acceptance_detector_warning",
+      "source_evidence": "EY-B acceptance detector metric carried through FE-B",
+      "authorization_state": "hold-warning-visible",
+      "active_apply_allowed_by_ff_b": "0",
+      "requires_explicit_next_authorization": "1",
+      "rationale": "The EY-B detector mismatch remains a warning and blocks any direct jump to active apply."
+    },
+    {
+      "row": "4",
+      "authorization_item": "review_fe_b_accepted_execution_staging_rows",
+      "source_evidence": "FE-B review CSV accepted rows",
+      "authorization_state": "planned-not-authorized",
+      "active_apply_allowed_by_ff_b": "0",
+      "requires_explicit_next_authorization": "1",
+      "rationale": "FE-B accepted 9 execution staging review rows; FF-B only plans review of authorization policy."
+    },
+    {
+      "row": "5",
+      "authorization_item": "preserve_report_only_next_gate",
+      "source_evidence": "FE-B recommend next gate report-only",
+      "authorization_state": "planned-not-authorized",
+      "active_apply_allowed_by_ff_b": "0",
+      "requires_explicit_next_authorization": "1",
+      "rationale": "The next gate remains a report-only authorization review, not active apply execution."
+    },
+    {
+      "row": "6",
+      "authorization_item": "require_manual_authorization_phrase_for_any_later_active_apply",
+      "source_evidence": "FF-B authorization plan policy row",
+      "authorization_state": "planned-not-authorized",
+      "active_apply_allowed_by_ff_b": "0",
+      "requires_explicit_next_authorization": "1",
+      "rationale": "Future active apply must be separately authorized after a report-only review package validates this plan."
+    },
+    {
+      "row": "7",
+      "authorization_item": "keep_no_source_no_help_no_cmdhelpchk_mutation_contract",
+      "source_evidence": "FF-B boundary contract",
+      "authorization_state": "planned-not-authorized",
+      "active_apply_allowed_by_ff_b": "0",
+      "requires_explicit_next_authorization": "1",
+      "rationale": "FF-B is not an apply package and writes only report/manifest/CSV artifacts plus savepoint."
+    },
+    {
+      "row": "8",
+      "authorization_item": "prepare_fg_b_report_only_authorization_review",
+      "source_evidence": "FF-B next gate",
+      "authorization_state": "planned-not-authorized",
+      "active_apply_allowed_by_ff_b": "0",
+      "requires_explicit_next_authorization": "1",
+      "rationale": "FG-B should review this authorization plan before any active apply gate is packaged."
+    }
+  ],
+  "marker_checks": [
+    {
+      "name": "fe_green_status",
+      "passed": 1
+    },
+    {
+      "name": "fe_savepoint",
+      "passed": 1
+    },
+    {
+      "name": "fe_review_csv_present",
+      "passed": 1
+    },
+    {
+      "name": "fe_review_rows_present",
+      "passed": 1
+    },
+    {
+      "name": "fe_execution_staging_review_accepted",
+      "passed": 1
+    },
+    {
+      "name": "fe_recommend_next_gate_report_only",
+      "passed": 1
+    },
+    {
+      "name": "fe_marker_checks_present",
+      "passed": 1
+    },
+    {
+      "name": "registration_execution_zero",
+      "passed": 1
+    },
+    {
+      "name": "source_files_written_zero",
+      "passed": 1
+    },
+    {
+      "name": "active_help_dbf_write_zero",
+      "passed": 1
+    },
+    {
+      "name": "help_data_apply_zero",
+      "passed": 1
+    },
+    {
+      "name": "cmdhelpchk_apply_zero",
+      "passed": 1
+    },
+    {
+      "name": "latest_pointer_changed_zero",
+      "passed": 1
+    },
+    {
+      "name": "active_cdx_lmdb_rebuild_zero",
+      "passed": 1
+    },
+    {
+      "name": "cpp_behavior_changed_zero",
+      "passed": 1
+    },
+    {
+      "name": "accepted_review_rows_present",
+      "passed": 1
+    },
+    {
+      "name": "held_warning_rows_present",
+      "passed": 1
+    },
+    {
+      "name": "recommend_report_only_rows_present",
+      "passed": 1
+    }
+  ],
+  "validation_warnings": [
+    "FE-B reported validation warnings: 2; carry them forward into FF-B authorization plan.",
+    "EY-B staging-review accepted detector remains not 1; FF-B creates an authorization plan only and keeps apply held."
+  ],
+  "validation_issues": []
+}

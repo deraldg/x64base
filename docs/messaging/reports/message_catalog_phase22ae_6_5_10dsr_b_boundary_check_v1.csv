@@ -1,0 +1,11 @@
+boundary,value,status
+active HELP key convention repair plan created,1,PASS
+old DT-B package held/superseded if not run,1,PASS
+rebuild DT-B required with active key policy,1,PASS
+active DBF/CDX/LMDB write authorized now,0,PASS
+active DBF/CDX/LMDB write executed now,0,PASS
+dry-run authorized now,0,PASS
+apply execution authorized now,0,PASS
+source mutation authorized now,0,PASS
+permanent Python/tool promotion authorized now,0,PASS
+latest pointer changed by DSR-B,0,PASS

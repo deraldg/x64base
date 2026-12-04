@@ -1,0 +1,102 @@
+{
+  "files": [
+    {
+      "after_sha256": "84367161d82de80322c7bc69f686d3e629469b364af45dab5673fc2ebdea9756",
+      "backup_path": "D:\\code\\ccode\\docs\\messaging\\backups\\MSG-022AE_6_5_10EN_V1_1_SOURCE_TOOLING_REPAIR_20260610T154115Z\\docs\\messaging\\GENERATED_HELP_MAINTENANCE.md",
+      "before_sha256": "d3a5b2c887d0a3a8b482e5c7e3fc30d454d3e14d978e5bb4370236340f3f391c",
+      "existed_before": 1,
+      "path": "docs/messaging/GENERATED_HELP_MAINTENANCE.md"
+    },
+    {
+      "after_sha256": "a9723a64e2b4279da22519b1917370c9363aaddd753a681d07445a5d3857e0ff",
+      "backup_path": "D:\\code\\ccode\\docs\\messaging\\backups\\MSG-022AE_6_5_10EN_V1_1_SOURCE_TOOLING_REPAIR_20260610T154115Z\\docs\\messaging\\contracts\\generated_help_schema_contract.json",
+      "before_sha256": "3e68b453fbe649f6d9746e7515c5fccec07823cdfd09ffb55ffc632a85a14766",
+      "existed_before": 1,
+      "path": "docs/messaging/contracts/generated_help_schema_contract.json"
+    },
+    {
+      "after_sha256": "52e847960bd7464a2a9075372dcb5fc74ef331d9936f360574111bfa4ce5d131",
+      "backup_path": "D:\\code\\ccode\\docs\\messaging\\backups\\MSG-022AE_6_5_10EN_V1_1_SOURCE_TOOLING_REPAIR_20260610T154115Z\\docs\\messaging\\contracts\\generated_help_runtime_smoke_contract.md",
+      "before_sha256": "0a041976fb3d31c9452429d22c8cb20a1eb453f26f2beab8cb64270cd2c308bf",
+      "existed_before": 1,
+      "path": "docs/messaging/contracts/generated_help_runtime_smoke_contract.md"
+    },
+    {
+      "after_sha256": "20f6933effe33b1283ae84bfbbe03b8379c32615ae1308a51998b97e17e2f738",
+      "backup_path": "D:\\code\\ccode\\docs\\messaging\\backups\\MSG-022AE_6_5_10EN_V1_1_SOURCE_TOOLING_REPAIR_20260610T154115Z\\tools\\messaging\\help_generator\\__init__.py",
+      "before_sha256": "adc7696a5402d7a066d5c78fae443249c3c4391043d1828d34d80789dbee0ce2",
+      "existed_before": 1,
+      "path": "tools/messaging/help_generator/__init__.py"
+    },
+    {
+      "after_sha256": "59ef50c4fb3c1c3536af0179d395f30a01664ac994245e78765c66feaa52a14c",
+      "backup_path": "D:\\code\\ccode\\docs\\messaging\\backups\\MSG-022AE_6_5_10EN_V1_1_SOURCE_TOOLING_REPAIR_20260610T154115Z\\tools\\messaging\\help_generator\\status.py",
+      "before_sha256": "59ef50c4fb3c1c3536af0179d395f30a01664ac994245e78765c66feaa52a14c",
+      "existed_before": 1,
+      "path": "tools/messaging/help_generator/status.py"
+    },
+    {
+      "after_sha256": "cc0a198d3b3aa27e8da1526ebbd9e03b4928810c6f36323a74def887c1a51785",
+      "backup_path": "D:\\code\\ccode\\docs\\messaging\\backups\\MSG-022AE_6_5_10EN_V1_1_SOURCE_TOOLING_REPAIR_20260610T154115Z\\tools\\messaging\\help_generator\\schema.py",
+      "before_sha256": "cc0a198d3b3aa27e8da1526ebbd9e03b4928810c6f36323a74def887c1a51785",
+      "existed_before": 1,
+      "path": "tools/messaging/help_generator/schema.py"
+    },
+    {
+      "after_sha256": "bff021d54e6fc5b9246e241bd27db8dc0d2a45665f5c383609f7295f11b8b880",
+      "backup_path": "D:\\code\\ccode\\docs\\messaging\\backups\\MSG-022AE_6_5_10EN_V1_1_SOURCE_TOOLING_REPAIR_20260610T154115Z\\tools\\messaging\\help_generator\\candidate_rows.py",
+      "before_sha256": "0afa7362e32799197935417ef5b74e47d9ebf8c771e2301f4de343e54a69025c",
+      "existed_before": 1,
+      "path": "tools/messaging/help_generator/candidate_rows.py"
+    },
+    {
+      "after_sha256": "b503f8af0a934c94ca04f3ba62204ba26757d8ec4a0274bdd4a5abc3da266348",
+      "backup_path": "D:\\code\\ccode\\docs\\messaging\\backups\\MSG-022AE_6_5_10EN_V1_1_SOURCE_TOOLING_REPAIR_20260610T154115Z\\tools\\messaging\\help_generator\\runtime_smoke.py",
+      "before_sha256": "a7fb987e59d3ba03deb69eb1474b89dece7dbeffd647e875cefe885460a0b9d2",
+      "existed_before": 1,
+      "path": "tools/messaging/help_generator/runtime_smoke.py"
+    },
+    {
+      "after_sha256": "c5a1d5de200882db641590d939e39b74d41f91025c8dd8f0867f4053556c38ef",
+      "backup_path": "D:\\code\\ccode\\docs\\messaging\\backups\\MSG-022AE_6_5_10EN_V1_1_SOURCE_TOOLING_REPAIR_20260610T154115Z\\tools\\messaging\\help_generator\\transcript_review.py",
+      "before_sha256": "8670c08b9b165c15e68f7d2fae494066bfa26aef24426d930053b5495ecfe611",
+      "existed_before": 1,
+      "path": "tools/messaging/help_generator/transcript_review.py"
+    },
+    {
+      "after_sha256": "61373163900794403d1bcee94473c62a702f514801fb9ba94d8de2b4fd307f0d",
+      "backup_path": "D:\\code\\ccode\\docs\\messaging\\backups\\MSG-022AE_6_5_10EN_V1_1_SOURCE_TOOLING_REPAIR_20260610T154115Z\\tools\\messaging\\help_generator\\cli.py",
+      "before_sha256": "f1157c5a3abc76c7ba6f414c9dd98377942ce550f7bfd3ebb0e99dc95c881472",
+      "existed_before": 1,
+      "path": "tools/messaging/help_generator/cli.py"
+    }
+  ],
+  "metrics": {
+    "active_cdx_lmdb_rebuild_by_en_b_v1_1": 0,
+    "active_help_dbf_write_by_en_b_v1_1": 0,
+    "backup_files_created": 10,
+    "cmdhelpchk_apply_by_en_b_v1_1": 0,
+    "created_at_utc": "2026-06-10T15:41:17Z",
+    "cxx_behavior_changed_by_en_b_v1_1": 0,
+    "em_b_green_status_found": 1,
+    "em_b_savepoint_present": 1,
+    "en_b_v1_blocked_status_found": 1,
+    "execute_authorized_repair_flag": 1,
+    "failures": [],
+    "help_data_apply_by_en_b_v1_1": 0,
+    "implementation_executed_by_en_b_v1_1": 1,
+    "latest_pointer_changed_by_en_b_v1_1": 0,
+    "next_gate": "HOLD_OR_RUN_PHASE22AE_6_5_10EO_B_CROSS_PLATFORM_HELP_GENERATOR_SOURCE_PATCH_VALIDATION",
+    "python_py_compile_passed": 1,
+    "python_py_compile_run": 1,
+    "python_selftest_passed": 1,
+    "python_selftest_run": 1,
+    "repo_root": "D:\\code\\ccode",
+    "source_tooling_files_planned": 10,
+    "source_tooling_files_written_by_en_b_v1_1": 10,
+    "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10EN_B_SOURCE_TOOLING_REPAIR_V1_1_GREEN_SELFTEST_PASSED_ACTIVE_DATA_HELD",
+    "validation_failures": 0,
+    "validation_issues": 0,
+    "validation_warnings": 0
+  }
+}

@@ -1,0 +1,196 @@
+{
+  "created_at_utc": "2026-06-10T14:45:36.131088+00:00",
+  "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10EJ_B_MESSAGE_CATALOG_HELP_LANE_CLOSEOUT_REPORT_GREEN_LANE_CLOSED_SUPPORT_RULES_CAPTURED",
+  "validation_issues": [],
+  "validation_failures": 0,
+  "validation_warnings": 0,
+  "step_rows": [
+    {
+      "step": "EB-B",
+      "name": "Guarded active HELP apply execution",
+      "green_status_found": 1,
+      "green_status_evidence": "D:\\code\\ccode\\docs\\messaging\\apply\\phase22ae_6_5_10eb_b_guarded_active_help_apply_execution_v1\\reports\\MESSAGE_LOCALE_PHASE22AE_6_5_10EB_B_GUARDED_ACTIVE_HELP_APPLY_EXECUTION.md",
+      "savepoint_present": 1,
+      "meaning": "Applied the 12 reviewed active HELP rows across HELP_TOPIC, HELP_ARTIFACTS, HELP_SECTION, and HELP_LINE."
+    },
+    {
+      "step": "EG-B",
+      "name": "Generated-candidate in-place repair execution",
+      "green_status_found": 1,
+      "green_status_evidence": "D:\\code\\ccode\\docs\\messaging\\apply\\phase22ae_6_5_10eg_b_generated_candidate_in_place_repair_execution_v1\\transcripts\\MESSAGE_LOCALE_PHASE22AE_6_5_10EG_B_GENERATED_CANDIDATE_IN_PLACE_REPAIR_EXECUTION_TRANSCRIPT.txt",
+      "savepoint_present": 1,
+      "meaning": "Repaired exactly the planned malformed generated-candidate fields in place; no rows appended."
+    },
+    {
+      "step": "EH-B",
+      "name": "Post-repair active HELP DBF readback validation",
+      "green_status_found": 1,
+      "green_status_evidence": "D:\\code\\ccode\\docs\\messaging\\apply\\phase22ae_6_5_10eh_b_post_repair_active_help_readback_validation_v1\\transcripts\\MESSAGE_LOCALE_PHASE22AE_6_5_10EH_B_POST_REPAIR_ACTIVE_HELP_READBACK_VALIDATION_TRANSCRIPT.txt",
+      "savepoint_present": 1,
+      "meaning": "Confirmed all target rows and repaired fields at DBF/readback level."
+    },
+    {
+      "step": "EI-B",
+      "name": "Active HELP runtime smoke validation",
+      "green_status_found": 1,
+      "green_status_evidence": "D:\\code\\ccode\\docs\\messaging\\apply\\phase22ae_6_5_10ei_b_active_help_runtime_smoke_validation_v1_2\\transcripts\\MESSAGE_LOCALE_PHASE22AE_6_5_10EI_B_V1_2_RUNTIME_SMOKE_REVIEW_TRANSCRIPT.txt",
+      "savepoint_present": 1,
+      "meaning": "Confirmed repaired rows are visible through DotTalk++ runtime using active HELP workspace."
+    }
+  ],
+  "marker_rows": [
+    {
+      "marker": "EI target keys 3/3",
+      "expected_text": "target keys seen in runtime: 3 / 3",
+      "found": 1,
+      "evidence": "D:\\code\\ccode\\docs\\messaging\\apply\\phase22ae_6_5_10ei_b_active_help_runtime_smoke_validation_v1_1\\transcripts\\MESSAGE_LOCALE_PHASE22AE_6_5_10EI_B_ACTIVE_HELP_RUNTIME_SMOKE_VALIDATION_TRANSCRIPT.txt"
+    },
+    {
+      "marker": "EI target recnos 12/12",
+      "expected_text": "target recno markers seen in runtime: 12 / 12",
+      "found": 1,
+      "evidence": "D:\\code\\ccode\\docs\\messaging\\apply\\phase22ae_6_5_10ei_b_active_help_runtime_smoke_validation_v1_2\\transcripts\\MESSAGE_LOCALE_PHASE22AE_6_5_10EI_B_V1_2_RUNTIME_SMOKE_REVIEW_TRANSCRIPT.txt"
+    },
+    {
+      "marker": "EI active HELP workspace",
+      "expected_text": "active HELP workspace/open marker seen: 1",
+      "found": 1,
+      "evidence": "D:\\code\\ccode\\docs\\messaging\\apply\\phase22ae_6_5_10ei_b_active_help_runtime_smoke_validation_v1_1\\transcripts\\MESSAGE_LOCALE_PHASE22AE_6_5_10EI_B_ACTIVE_HELP_RUNTIME_SMOKE_VALIDATION_TRANSCRIPT.txt"
+    },
+    {
+      "marker": "EI no old blank pattern",
+      "expected_text": "old blank generated-candidate pattern seen: 0",
+      "found": 1,
+      "evidence": "D:\\code\\ccode\\docs\\messaging\\apply\\phase22ae_6_5_10ei_b_active_help_runtime_smoke_validation_v1_1\\transcripts\\MESSAGE_LOCALE_PHASE22AE_6_5_10EI_B_ACTIVE_HELP_RUNTIME_SMOKE_VALIDATION_TRANSCRIPT.txt"
+    },
+    {
+      "marker": "EI no bad GOTO marker",
+      "expected_text": "bad GOTO marker seen: 0",
+      "found": 1,
+      "evidence": "D:\\code\\ccode\\docs\\messaging\\apply\\phase22ae_6_5_10ei_b_active_help_runtime_smoke_validation_v1_2\\transcripts\\MESSAGE_LOCALE_PHASE22AE_6_5_10EI_B_V1_2_RUNTIME_SMOKE_REVIEW_TRANSCRIPT.txt"
+    },
+    {
+      "marker": "EG field repairs 48/48",
+      "expected_text": "field repairs readback OK: 48 / 48",
+      "found": 1,
+      "evidence": "D:\\code\\ccode\\docs\\messaging\\apply\\phase22ae_6_5_10eg_b_generated_candidate_in_place_repair_execution_v1\\transcripts\\MESSAGE_LOCALE_PHASE22AE_6_5_10EG_B_GENERATED_CANDIDATE_IN_PLACE_REPAIR_EXECUTION_TRANSCRIPT.txt"
+    },
+    {
+      "marker": "EH field repairs confirmed 48/48",
+      "expected_text": "field repairs confirmed: 48 / 48",
+      "found": 1,
+      "evidence": "D:\\code\\ccode\\docs\\messaging\\apply\\phase22ae_6_5_10eh_b_post_repair_active_help_readback_validation_v1\\transcripts\\MESSAGE_LOCALE_PHASE22AE_6_5_10EH_B_POST_REPAIR_ACTIVE_HELP_READBACK_VALIDATION_TRANSCRIPT.txt"
+    },
+    {
+      "marker": "EH target rows confirmed 12/12",
+      "expected_text": "target rows confirmed: 12 / 12",
+      "found": 1,
+      "evidence": "D:\\code\\ccode\\docs\\messaging\\apply\\phase22ae_6_5_10eh_b_post_repair_active_help_readback_validation_v1\\transcripts\\MESSAGE_LOCALE_PHASE22AE_6_5_10EH_B_POST_REPAIR_ACTIVE_HELP_READBACK_VALIDATION_TRANSCRIPT.txt"
+    }
+  ],
+  "target_rows": [
+    {
+      "table": "HELP_TOPIC",
+      "recno": "482",
+      "topickey": "DOT|CTB_NATIVE_CREATE"
+    },
+    {
+      "table": "HELP_TOPIC",
+      "recno": "483",
+      "topickey": "DOT|CTB_NATIVE_IMPORT"
+    },
+    {
+      "table": "HELP_TOPIC",
+      "recno": "484",
+      "topickey": "DOT|CTB_NATIVE_READBACK"
+    },
+    {
+      "table": "HELP_ARTIFACTS",
+      "recno": "5485",
+      "topickey": "DOT|CTB_NATIVE_CREATE"
+    },
+    {
+      "table": "HELP_ARTIFACTS",
+      "recno": "5486",
+      "topickey": "DOT|CTB_NATIVE_IMPORT"
+    },
+    {
+      "table": "HELP_ARTIFACTS",
+      "recno": "5487",
+      "topickey": "DOT|CTB_NATIVE_READBACK"
+    },
+    {
+      "table": "HELP_SECTION",
+      "recno": "5485",
+      "topickey": "DOT|CTB_NATIVE_CREATE"
+    },
+    {
+      "table": "HELP_SECTION",
+      "recno": "5486",
+      "topickey": "DOT|CTB_NATIVE_IMPORT"
+    },
+    {
+      "table": "HELP_SECTION",
+      "recno": "5487",
+      "topickey": "DOT|CTB_NATIVE_READBACK"
+    },
+    {
+      "table": "HELP_LINE",
+      "recno": "8229",
+      "topickey": "DOT|CTB_NATIVE_CREATE"
+    },
+    {
+      "table": "HELP_LINE",
+      "recno": "8230",
+      "topickey": "DOT|CTB_NATIVE_IMPORT"
+    },
+    {
+      "table": "HELP_LINE",
+      "recno": "8231",
+      "topickey": "DOT|CTB_NATIVE_READBACK"
+    }
+  ],
+  "support_rules": [
+    "Temporary runtime proof packages should be self-contained and use explicit SETPATH DBF/INDEXES to the target workspace.",
+    "Do not copy, modify, or depend on system DotScript files such as cmdhelp.dts for temporary smoke runs.",
+    "Do not require nested DotScript for HELP workspace setup in temporary validation packages.",
+    "Do not pipe Get-Content into datarun as a green-path runtime proof unless that execution mode is separately proven.",
+    "Prefer: package prepares .dts, user runs DOTSCRIPT ... OUT, package reviews captured transcript.",
+    "Generated runtime smoke scripts must never contain placeholder commands such as GOTO <n>.",
+    "Runtime smoke review should require active workspace marker, target keys, target recnos, and absence of old blank generated-candidate patterns.",
+    "Startup/banner markers are optional for DOTSCRIPT OUT transcripts because the transcript may begin at script execution.",
+    "Any active HELP apply must be followed by active DBF readback and runtime-visible proof before the lane can close.",
+    "CMDHELPCHK, source, latest pointer, CDX, and LMDB remain separate gates and must not be silently advanced by HELP apply packages."
+  ],
+  "closeout_facts": {
+    "target_commands": [
+      "CTB_NATIVE_CREATE",
+      "CTB_NATIVE_IMPORT",
+      "CTB_NATIVE_READBACK"
+    ],
+    "active_help_tables_touched_by_apply_repair": [
+      "HELP_TOPIC",
+      "HELP_ARTIFACTS",
+      "HELP_SECTION",
+      "HELP_LINE"
+    ],
+    "active_help_rows_added_by_EB_B": 12,
+    "field_repairs_planned_by_EF_B": 48,
+    "field_repairs_executed_by_EG_B": 48,
+    "target_rows_confirmed_by_EH_B": "12 / 12",
+    "target_recno_markers_seen_by_EI_B": "12 / 12",
+    "target_keys_seen_by_EI_B": "3 / 3",
+    "old_blank_generated_candidate_pattern_seen_by_EI_B": 0,
+    "CMDHELPCHK_apply_authorized": 0,
+    "source_mutation_authorized": 0,
+    "latest_pointer_mutation_authorized": 0,
+    "active_CDX_LMDB_rebuild_authorized": 0
+  },
+  "active_HELP_DBF_write_by_EJ_B": 0,
+  "HELP_DATA_apply_by_EJ_B": 0,
+  "CMDHELPCHK_apply_by_EJ_B": 0,
+  "source_mutation_by_EJ_B": 0,
+  "latest_pointer_changed_by_EJ_B": 0,
+  "active_CDX_LMDB_rebuild_by_EJ_B": 0,
+  "next_gate": "HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10EK_B_REPEATABLE_HELP_GENERATOR_HARDENING_PLAN_REPORT_ONLY"
+}

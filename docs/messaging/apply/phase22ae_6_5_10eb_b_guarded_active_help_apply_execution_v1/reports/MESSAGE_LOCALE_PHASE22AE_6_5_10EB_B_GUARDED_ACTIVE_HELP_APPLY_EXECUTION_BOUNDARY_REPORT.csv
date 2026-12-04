@@ -1,0 +1,11 @@
+boundary,value,required_value,pass
+explicit_execute_authorized_apply_switch,1,1,1
+active_dbf_write_authorized_now,1,1,1
+active_dbf_write_executed_now,1,1,1
+active_cdx_lmdb_rebuild_executed_now,0,0,1
+help_data_apply_executed,1,1,1
+cmdhelpchk_apply_authorized_now,0,0,1
+cmdhelpchk_apply_executed,0,0,1
+cmdhelpchk_hash_unchanged,1,1,1
+source_mutation_executed_now,0,0,1
+latest_pointer_changed_by_eb_b,0,0,1

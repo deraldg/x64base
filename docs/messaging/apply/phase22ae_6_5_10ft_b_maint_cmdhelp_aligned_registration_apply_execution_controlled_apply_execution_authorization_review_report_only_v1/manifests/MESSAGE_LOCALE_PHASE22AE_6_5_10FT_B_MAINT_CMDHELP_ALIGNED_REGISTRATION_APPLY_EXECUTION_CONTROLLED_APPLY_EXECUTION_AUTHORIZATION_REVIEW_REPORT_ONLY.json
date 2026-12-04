@@ -1,0 +1,253 @@
+{
+  "stage": "PHASE22AE_6_5_10FT_B",
+  "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10FT_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_AUTHORIZATION_REVIEW_REPORT_ONLY_GREEN_AUTHORIZATION_REVIEW_ACCEPTED_APPLY_HELD",
+  "created_utc": "2026-06-11T00:00:13.683939+00:00",
+  "report_only": true,
+  "validation_issues": 0,
+  "validation_failures": 0,
+  "validation_warnings": 2,
+  "preconditions": [
+    {
+      "name": "FS-B green status found",
+      "ok": true
+    },
+    {
+      "name": "FS-B savepoint present",
+      "ok": true
+    },
+    {
+      "name": "FS-B controlled apply execution authorization plan ready",
+      "ok": true
+    },
+    {
+      "name": "FS-B active apply authorized",
+      "ok": true
+    },
+    {
+      "name": "FR-B controlled apply execution staging review accepted",
+      "ok": true
+    },
+    {
+      "name": "FR-B active apply authorized",
+      "ok": true
+    },
+    {
+      "name": "FQ-B controlled apply execution staging ready",
+      "ok": true
+    },
+    {
+      "name": "FQ-B active apply authorized",
+      "ok": true
+    },
+    {
+      "name": "FP-B controlled apply execution plan review accepted",
+      "ok": true
+    },
+    {
+      "name": "FP-B active apply authorized",
+      "ok": true
+    },
+    {
+      "name": "FO-B controlled apply execution plan ready",
+      "ok": true
+    },
+    {
+      "name": "FK-B final authorization review accepted",
+      "ok": true
+    },
+    {
+      "name": "FK-B active apply authorized",
+      "ok": true
+    },
+    {
+      "name": "FS-B authorization plan CSV rows found",
+      "ok": true
+    },
+    {
+      "name": "FS-B mutation counters zero",
+      "ok": true
+    }
+  ],
+  "fs_authorization_plan_rows": 14,
+  "fs_authorization_plan_rows_reviewed": 14,
+  "review_rows": 16,
+  "review_accept_rows": 14,
+  "review_hold_rows": 0,
+  "review_warn_rows": 2,
+  "maint_cmdhelp_controlled_apply_execution_authorization_review_accepted": 1,
+  "active_apply_authorized_by_ft_b": 0,
+  "next_gate": "HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10FU_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_FINAL_PRECHECK_REPORT_ONLY",
+  "mutation_counters": {
+    "authorization_execution_by_ft_b": 0,
+    "registration_execution_by_ft_b": 0,
+    "source_files_written_by_ft_b": 0,
+    "active_help_dbf_write_by_ft_b": 0,
+    "help_data_apply_by_ft_b": 0,
+    "cmdhelpchk_apply_by_ft_b": 0,
+    "latest_pointer_changed_by_ft_b": 0,
+    "active_cdx_lmdb_rebuild_by_ft_b": 0,
+    "cpp_behavior_changed_by_ft_b": 0
+  },
+  "review_rows_data": [
+    {
+      "row_id": "FT_REVIEW_001",
+      "reviewed_item": "Confirm FR-B staging review gate",
+      "source_evidence": "FS-B controlled apply execution authorization plan CSV",
+      "authorization_plan_row_id": "FS-B-001",
+      "review_disposition": "accept",
+      "active_apply_authorized": "0",
+      "marker": "FT_REVIEW_FR_B_STAGING_REVIEW_ACCEPTED",
+      "note": "FR-B controlled apply execution staging review is green and accepted; apply remains held. Review-only: no active apply authorization granted."
+    },
+    {
+      "row_id": "FT_REVIEW_002",
+      "reviewed_item": "Confirm prior controlled apply staging",
+      "source_evidence": "FS-B controlled apply execution authorization plan CSV",
+      "authorization_plan_row_id": "FS-B-002",
+      "review_disposition": "accept",
+      "active_apply_authorized": "0",
+      "marker": "FT_REVIEW_FQ_B_STAGING_READY",
+      "note": "FQ-B staging artifacts are ready and reviewed by FR-B. Review-only: no active apply authorization granted."
+    },
+    {
+      "row_id": "FT_REVIEW_003",
+      "reviewed_item": "Confirm execution plan review",
+      "source_evidence": "FS-B controlled apply execution authorization plan CSV",
+      "authorization_plan_row_id": "FS-B-003",
+      "review_disposition": "accept",
+      "active_apply_authorized": "0",
+      "marker": "FT_REVIEW_FP_B_PLAN_REVIEW_ACCEPTED",
+      "note": "FP-B accepted the controlled apply execution plan while active apply stayed unauthorized. Review-only: no active apply authorization granted."
+    },
+    {
+      "row_id": "FT_REVIEW_004",
+      "reviewed_item": "Confirm final authorization review inheritance",
+      "source_evidence": "FS-B controlled apply execution authorization plan CSV",
+      "authorization_plan_row_id": "FS-B-004",
+      "review_disposition": "accept",
+      "active_apply_authorized": "0",
+      "marker": "FT_REVIEW_FK_B_FINAL_AUTHORIZATION_REVIEW_ACCEPTED",
+      "note": "Final authorization review evidence is present as upstream guardrail context. Review-only: no active apply authorization granted."
+    },
+    {
+      "row_id": "FT_REVIEW_005",
+      "reviewed_item": "Confirm active apply remains held",
+      "source_evidence": "FS-B controlled apply execution authorization plan CSV",
+      "authorization_plan_row_id": "FS-B-005",
+      "review_disposition": "accept",
+      "active_apply_authorized": "0",
+      "marker": "FT_REVIEW_ACTIVE_APPLY_HELD",
+      "note": "All observed upstream active-apply authorization metrics remain zero. Review-only: no active apply authorization granted."
+    },
+    {
+      "row_id": "FT_REVIEW_006",
+      "reviewed_item": "Confirm mutation counters remain zero",
+      "source_evidence": "FS-B controlled apply execution authorization plan CSV",
+      "authorization_plan_row_id": "FS-B-006",
+      "review_disposition": "accept",
+      "active_apply_authorized": "0",
+      "marker": "FT_REVIEW_MUTATION_COUNTERS_ZERO",
+      "note": "No source, HELP DATA, CMDHELPCHK, latest-pointer, CDX/LMDB, or C++ behavior mutation is authorized by this package. Review-only: no active apply authorization granted."
+    },
+    {
+      "row_id": "FT_REVIEW_007",
+      "reviewed_item": "Count FR-B reviewed staging rows",
+      "source_evidence": "FS-B controlled apply execution authorization plan CSV",
+      "authorization_plan_row_id": "FS-B-007",
+      "review_disposition": "accept",
+      "active_apply_authorized": "0",
+      "marker": "FT_REVIEW_FR_B_REVIEW_ROWS_OBSERVED",
+      "note": "FR-B review rows available for authorization planning: 15. Review-only: no active apply authorization granted."
+    },
+    {
+      "row_id": "FT_REVIEW_008",
+      "reviewed_item": "Count FQ-B staged execution rows",
+      "source_evidence": "FS-B controlled apply execution authorization plan CSV",
+      "authorization_plan_row_id": "FS-B-008",
+      "review_disposition": "accept",
+      "active_apply_authorized": "0",
+      "marker": "FT_REVIEW_FQ_B_STAGING_ROWS_OBSERVED",
+      "note": "FQ-B staging rows available for authorization planning: 13. Review-only: no active apply authorization granted."
+    },
+    {
+      "row_id": "FT_REVIEW_009",
+      "reviewed_item": "Carry aggregate marker evidence",
+      "source_evidence": "FS-B controlled apply execution authorization plan CSV",
+      "authorization_plan_row_id": "FS-B-009",
+      "review_disposition": "accept",
+      "active_apply_authorized": "0",
+      "marker": "FT_REVIEW_AGGREGATE_MARKER_CHECKS_OBSERVED",
+      "note": "aggregate prior marker checks observed 104 / 104. Review-only: no active apply authorization granted."
+    },
+    {
+      "row_id": "FT_REVIEW_010",
+      "reviewed_item": "Define controlled authorization review handoff",
+      "source_evidence": "FS-B controlled apply execution authorization plan CSV",
+      "authorization_plan_row_id": "FS-B-010",
+      "review_disposition": "accept",
+      "active_apply_authorized": "0",
+      "marker": "FT_REVIEW_NEXT_GATE_REPORT_ONLY",
+      "note": "Next gate remains report-only and must review this authorization plan before any active apply package is considered. Review-only: no active apply authorization granted."
+    },
+    {
+      "row_id": "FT_REVIEW_011",
+      "reviewed_item": "Hold execution command materialization",
+      "source_evidence": "FS-B controlled apply execution authorization plan CSV",
+      "authorization_plan_row_id": "FS-B-011",
+      "review_disposition": "accept",
+      "active_apply_authorized": "0",
+      "marker": "FT_REVIEW_EXECUTION_MATERIALIZATION_HELD",
+      "note": "No runnable apply execution command is emitted here; this is authorization planning only. Review-only: no active apply authorization granted."
+    },
+    {
+      "row_id": "FT_REVIEW_012",
+      "reviewed_item": "Require explicit future apply authorization",
+      "source_evidence": "FS-B controlled apply execution authorization plan CSV",
+      "authorization_plan_row_id": "FS-B-012",
+      "review_disposition": "accept",
+      "active_apply_authorized": "0",
+      "marker": "FT_REVIEW_EXPLICIT_AUTHORIZATION_REQUIRED",
+      "note": "A later package must be explicitly authorized before any write/apply behavior can occur. Review-only: no active apply authorization granted."
+    },
+    {
+      "row_id": "FT_REVIEW_013",
+      "reviewed_item": "Preserve rollback and audit boundary",
+      "source_evidence": "FS-B controlled apply execution authorization plan CSV",
+      "authorization_plan_row_id": "FS-B-013",
+      "review_disposition": "accept",
+      "active_apply_authorized": "0",
+      "marker": "FT_REVIEW_ROLLBACK_AUDIT_BOUNDARY_PRESERVED",
+      "note": "Any future controlled apply must preserve report, manifest, transcript, and savepoint evidence. Review-only: no active apply authorization granted."
+    },
+    {
+      "row_id": "FT_REVIEW_014",
+      "reviewed_item": "Carry warning visibility",
+      "source_evidence": "FS-B controlled apply execution authorization plan CSV",
+      "authorization_plan_row_id": "FS-B-014",
+      "review_disposition": "warn",
+      "active_apply_authorized": "0",
+      "marker": "FT_REVIEW_WARNING_VISIBILITY_CARRIED",
+      "note": "Two warning notes remain visible in this lane; they are not converted into authorization. Review-only: no active apply authorization granted."
+    },
+    {
+      "row_id": "FT_REVIEW_015",
+      "reviewed_item": "FS-B green/savepoint precondition",
+      "source_evidence": "FS-B report and savepoint journal",
+      "authorization_plan_row_id": "FS_PRECONDITION_GREEN_SAVEPOINT",
+      "review_disposition": "accept",
+      "active_apply_authorized": "0",
+      "marker": "FT_REVIEW_FS_GREEN_SAVEPOINT",
+      "note": "FS-B must be green and savepointed before final precheck planning."
+    },
+    {
+      "row_id": "FT_REVIEW_016",
+      "reviewed_item": "warning visibility carried forward",
+      "source_evidence": "FS-B validation warnings",
+      "authorization_plan_row_id": "FS_WARNING_VISIBILITY",
+      "review_disposition": "warn",
+      "active_apply_authorized": "0",
+      "marker": "FT_REVIEW_WARNING_VISIBILITY",
+      "note": "Warnings remain visible; they are not converted into active apply authorization."
+    }
+  ]
+}

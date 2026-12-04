@@ -1,0 +1,12 @@
+row_id,artifact,source_evidence,staged_action,execution_authorized,mutation_scope,disposition,marker,note
+FM_STAGE_001,fl_controlled_apply_plan_report,FL-B report green,Stage FL-B report as final planning input,0,report-only,accept,FM_MARKER_FL_GREEN,No apply execution allowed.
+FM_STAGE_002,fl_savepoint,FL-B savepoint journal entry,Stage savepoint evidence,0,report-only,accept,FM_MARKER_FL_SAVEPOINT,Proves FL-B closure before staging.
+FM_STAGE_003,fl_plan_rows,FL-B controlled apply plan CSV,Stage controlled apply plan rows,0,report-only,accept,FM_MARKER_FL_PLAN_ROWS,"Rows are copied conceptually, not applied."
+FM_STAGE_004,final_authorization_review,FK-B final authorization review accepted,Carry FK-B final review evidence,0,report-only,accept,FM_MARKER_FK_REVIEW,No authorization execution occurs here.
+FM_STAGE_005,apply_held_guard,FL/FK active apply authorized counters are zero,Stage active-apply-held proof,0,report-only,accept,FM_MARKER_APPLY_HELD,Controlled apply remains unauthorized.
+FM_STAGE_006,marker_integrity,Aggregate marker checks complete,Carry marker-integrity proof,0,report-only,accept,FM_MARKER_AGGREGATE_MARKERS,Prior marker chain remains intact.
+FM_STAGE_007,future_backup_requirement,FL-B plan requires backup evidence,Stage future backup requirement,0,report-only,accept,FM_MARKER_BACKUP_REQUIREMENT,No backup is taken here because no active file is changed.
+FM_STAGE_008,future_readback_requirement,FL-B plan requires post-apply readback,Stage future readback requirement,0,report-only,accept,FM_MARKER_READBACK_REQUIREMENT,Readback remains a future gate.
+FM_STAGE_009,protected_boundary_guard,No HELP/CMDHELPCHK/source writes authorized,Stage protected-boundary guard,0,report-only,accept,FM_MARKER_BOUNDARY_ZERO,All FL-B mutation counters must be zero.
+FM_STAGE_010,warning_visibility,Carried warnings remain visible,Carry warning notes forward,0,report-only,warn,FM_MARKER_WARNING_VISIBILITY,Warnings do not authorize active apply.
+FM_STAGE_011,next_gate,Next gate remains report-only,Recommend FN-B staging review report-only,0,report-only,accept,FM_MARKER_NEXT_GATE_FN_B,Do not jump directly to active apply.

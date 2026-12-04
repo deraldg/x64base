@@ -1,0 +1,15 @@
+area,item,action,mutation
+Python maintenance,Keep tools/messaging/help_generator as canonical cross-platform maintenance engine,preserve and validate,none
+Python maintenance,candidate row generator must fully populate HELP_TOPIC/ARTIFACTS/SECTION/LINE fields,enforce before apply,none
+Python maintenance,runtime_smoke generates self-contained DotScript with SETPATH DBF/INDEXES,preserve,none
+Python maintenance,transcript_review accepts DOTSCRIPT OUT transcript without startup banner,preserve,none
+C++ runtime,consider stable read-only HELP workspace open/readback command,plan only,held
+C++ runtime,consider machine-readable command for current SETPATH/WORKSPACE state,plan only,held
+C++ runtime,consider native generated HELP smoke command that reports target rows by key,plan only,held
+C++ runtime,preserve DotScript OUT behavior; do not require startup banner in transcript,contract,held
+DotScript,temporary maintenance scripts must not call DO cmdhelp or copy system scripts,contract,none
+DotScript,temporary maintenance scripts must not contain GOTO <n> placeholders,contract,none
+Source contracts,future C++ command changes must update @dottalk.usage/source-comment contracts,required for later patch,held
+Boundaries,"CMDHELPCHK, latest pointer, CDX/LMDB rebuild remain separate gates",preserve,none
+Validation,future EP/implementation validation must build/run on Windows and non-Windows where runtime is available,plan,none
+Validation,Python timestamps must use datetime.now(datetime.UTC),preserve,none

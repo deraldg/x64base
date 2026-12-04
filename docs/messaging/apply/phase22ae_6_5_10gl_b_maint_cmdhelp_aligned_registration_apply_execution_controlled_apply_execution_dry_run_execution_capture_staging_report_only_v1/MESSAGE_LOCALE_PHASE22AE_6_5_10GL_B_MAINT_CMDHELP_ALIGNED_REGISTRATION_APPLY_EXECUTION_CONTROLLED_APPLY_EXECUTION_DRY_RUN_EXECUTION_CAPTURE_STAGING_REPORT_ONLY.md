@@ -1,0 +1,55 @@
+# MESSAGE_LOCALE_PHASE22AE_6_5_10GL_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_DRY_RUN_EXECUTION_CAPTURE_STAGING_REPORT_ONLY
+
+Status: MESSAGE_CATALOG_PHASE22AE_6_5_10GL_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_DRY_RUN_EXECUTION_CAPTURE_STAGING_REPORT_ONLY_GREEN_STAGING_READY_APPLY_HELD
+
+- validation issues: 0
+- validation failures: 0
+- validation warnings: 2
+- GK-B green status found: 1
+- GK-B savepoint present: 1
+- GK-B controlled apply execution dry-run execution capture plan ready: 1
+- GK-B active apply authorized: 0
+- GK-B dry-run execution: 0
+- GJ-B controlled apply execution dry-run execution final authorization review accepted: 1
+- GJ-B active apply authorized: 0
+- GJ-B dry-run execution: 0
+- GI-B controlled apply execution dry-run execution final authorization ready: 1
+- GI-B active apply authorized: 0
+- GI-B dry-run execution: 0
+- GH-B controlled apply execution dry-run execution final precheck review accepted: 1
+- GG-B controlled apply execution dry-run execution final precheck ready: 1
+- GF-B controlled apply execution dry-run execution authorization review accepted: 1
+- GE-B controlled apply execution dry-run execution authorization plan ready: 1
+- GD-B controlled apply execution dry-run execution staging review accepted: 1
+- GC-B controlled apply execution dry-run execution staging ready: 1
+- GB-B controlled apply execution dry-run execution plan ready: 1
+- GA-B controlled apply execution dry-run staging review accepted: 1
+- FX-B controlled apply execution final authorization review accepted: 1
+- FX-B active apply authorized: 0
+- GK-B capture plan rows: 18
+- GJ-B review rows observed: 25
+- GI-B final authorization rows observed: 25
+- GH-B review rows observed: 26
+- staged artifact marker checks passed: 13 / 13
+- aggregate prior marker checks passed: 104 / 104
+- controlled apply execution dry-run execution capture staging rows: 19
+- controlled apply execution dry-run execution capture staging accept/hold/warn rows: 18 / 0 / 1
+- controlled apply execution dry-run execution capture staging ready: 1
+- active apply authorized by GL-B: 0
+- staged artifact marker checks passed: 19 / 19
+- staged artifacts written: 3
+- recommend next gate report-only: 1
+- dry-run execution by GL-B: 0
+- authorization execution by GL-B: 0
+- registration execution by GL-B: 0
+- source files written by GL-B: 0
+- active HELP DBF write by GL-B: 0
+- HELP DATA apply by GL-B: 0
+- CMDHELPCHK apply by GL-B: 0
+- latest pointer changed by GL-B: 0
+- active CDX/LMDB rebuild by GL-B: 0
+- C++ behavior changed by GL-B: 0
+- manifest: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10gl_b_maint_cmdhelp_aligned_registration_apply_execution_controlled_apply_execution_dry_run_execution_capture_staging_report_only_v1\manifests\MESSAGE_LOCALE_PHASE22AE_6_5_10GL_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_DRY_RUN_EXECUTION_CAPTURE_STAGING_REPORT_ONLY.json
+- staging csv: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10gl_b_maint_cmdhelp_aligned_registration_apply_execution_controlled_apply_execution_dry_run_execution_capture_staging_report_only_v1\manifests\MESSAGE_LOCALE_PHASE22AE_6_5_10GL_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_DRY_RUN_EXECUTION_CAPTURE_STAGING_ROWS.csv
+- staged capture contract: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10gl_b_maint_cmdhelp_aligned_registration_apply_execution_controlled_apply_execution_dry_run_execution_capture_staging_report_only_v1\staged_capture\MESSAGE_LOCALE_PHASE22AE_6_5_10GL_B_CAPTURE_CONTRACT.md
+- next gate: HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10GM_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_DRY_RUN_EXECUTION_CAPTURE_STAGING_REVIEW_REPORT_ONLY

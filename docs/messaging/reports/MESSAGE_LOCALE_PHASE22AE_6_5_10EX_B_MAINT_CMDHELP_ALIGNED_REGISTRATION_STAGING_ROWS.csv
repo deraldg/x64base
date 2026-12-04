@@ -1,0 +1,17 @@
+registration_item,staging_decision,staging_note
+MAINT_LANE_VISIBILITY,stage_adopt,"MAINT should expose generated HELP maintenance as a messaging/help maintenance lane, read-only first wave."
+MAINT_STATUS_SUMMARY,stage_adopt,Candidate future MAINT STATUS wording should report Python engine adoption and held runtime wiring.
+MAINT_COOKBOOK_POINTER,stage_adopt,Candidate future MAINT COOKBOOK should point to docs/messaging/GENERATED_HELP_MAINTENANCE.md.
+PYTHON_ENGINE_CANONICAL_LOGIC,stage_adopt,Register tools/messaging/help_generator as canonical Python 3.12 generated HELP maintenance logic.
+POWERSHELL_WRAPPER_POLICY,stage_adopt,"Register PowerShell launchers as convenience wrappers only, not canonical logic."
+CMDHELP_OWNER_BOUNDARY,stage_adopt,Register CMDHELP as current HELP DATA build/report owner; Python supports validation and proof.
+HELPDATA_BRIDGE_SOURCE_EVIDENCE,stage_adopt,Register helpdata_cmdhelp_bridge and @dottalk.usage v1 as source-evidence path into HELP DATA.
+CXX_CONTRACT_BEHAVIOR_HELD,stage_adopt,Register generated_help_runtime_contract.* as behavior-held contract evidence.
+DOTSCRIPT_SMOKE_RULE,stage_adopt,Register self-contained SETPATH DBF/INDEXES smoke scripts; ban DO cmdhelp and GOTO <n>.
+TRANSCRIPT_REVIEW_RULE,stage_adopt,Register transcript review as required runtime visibility proof.
+CMDHELPCHK_APPLY,stage_hold,CMDHELPCHK integration/apply remains a separate explicit gate.
+ACTIVE_HELP_WRITE,stage_hold,Active HELP DBF writes and HELP DATA apply remain separate explicit authorization gates.
+LATEST_CDX_LMDB,stage_hold,Latest pointer updates and CDX/LMDB rebuild automation remain held.
+CMAKE_RUNTIME_WIRING,stage_hold,C++ build/runtime wiring remains held until a separate source patch gate.
+MAINT_SOURCE_PATCH,stage_provisional,Future source patch may update MAINT output and @dottalk.usage only after review.
+REGISTRY_ARTIFACT_SELECTION,stage_provisional,Final persistent registration artifact/table choice remains provisional until staging review.

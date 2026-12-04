@@ -1,0 +1,10 @@
+* DW-B staged active HELP collision/readback probe placeholder
+* This DotScript is intentionally a placeholder because active HELP table paths
+* and key fields must be confirmed from DU-B/DW-B reports before runtime readback.
+* No HELP DATA apply.
+* No CMDHELPCHK apply.
+* No active DBF/CDX/LMDB write.
+ECHO ON
+? "DW-B staged probe placeholder - read-only gate"
+? "Inspect proposed key candidates and active HELP table paths before DX-B run"
+ECHO OFF

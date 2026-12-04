@@ -1,0 +1,13 @@
+row_id,area,target,decision,status,mutation_now,notes
+EV-REG-001,MAINT governance,docs/messaging/MAINTENANCE_ENGINE_ADOPTION.md,plan registration document,planned_report_only,0,Document Python 3.12 generated-HELP engine as canonical logic for this lane.
+EV-REG-002,Python tooling,tools/messaging/help_generator,register as canonical maintenance implementation path,adopted_by_decision_not_pointer,0,No pointer/latest update in EV-B.
+EV-REG-003,PowerShell wrappers,docs/messaging/MAINTENANCE_ENGINE_ADOPTION.md,convenience launcher only,planned_report_only,0,PowerShell must not hold canonical business logic.
+EV-REG-004,C++ contract,src/maintenance/generated_help_runtime_contract.*,behavior-held contract surface,registered_as_contract_preview_only,0,"No CMake wiring, no command registration, no behavior change."
+EV-REG-005,DotScript smoke,generated runtime smoke DTS,self-contained SETPATH contract,planned_report_only,0,"Use SETPATH DBF/INDEXES, not DO cmdhelp or copied system scripts."
+EV-REG-006,Transcript review,tools/messaging/help_generator/transcript_review.py,required runtime proof reviewer,adopted_by_decision,0,Startup banner optional for DOTSCRIPT OUT transcripts when workspace/key/recno proof passes.
+EV-REG-007,HELP apply,active HELP DBFs,remain explicitly authorized per apply lane,held,0,No active data mutation by EV-B.
+EV-REG-008,CMDHELPCHK,CMDHELPCHK artifacts,separate adoption gate,held,0,No CMDHELPCHK apply by EV-B.
+EV-REG-009,CDX/LMDB,active indexes/lmdb,separate rebuild gate,held,0,No active index rebuild by EV-B.
+EV-REG-010,latest pointer,messaging latest pointers,separate promotion gate,held,0,No latest pointer mutation by EV-B.
+EV-REG-011,SelfDoc/Data Dictionary/Manualgen handoff,future cross-lane registration,plan only,provisional,0,Coordinate later; do not derive Data Dictionary from manuals.
+EV-REG-012,Audit closeout,docs/messaging/reports,produce registration plan reports,executed_report_only,0,This EV-B output is the registration plan artifact.

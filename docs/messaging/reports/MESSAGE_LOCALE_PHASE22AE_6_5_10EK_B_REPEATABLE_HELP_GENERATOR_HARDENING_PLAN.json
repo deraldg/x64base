@@ -1,0 +1,139 @@
+{
+  "created_at_utc": "2026-06-10T14:48:57.862164+00:00",
+  "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10EK_B_REPEATABLE_HELP_GENERATOR_HARDENING_PLAN_REPORT_ONLY_GREEN_SUPPORT_PLAN_CAPTURED_IMPLEMENTATION_HELD",
+  "validation_issues": [],
+  "validation_failures": 0,
+  "validation_warnings": 0,
+  "ej_b_green_status_found": 1,
+  "ej_b_green_status_evidence": "D:\\code\\ccode\\docs\\messaging\\apply\\phase22ae_6_5_10ej_b_message_catalog_help_lane_closeout_report_v1\\transcripts\\MESSAGE_LOCALE_PHASE22AE_6_5_10EJ_B_HELP_LANE_CLOSEOUT_REPORT_TRANSCRIPT.txt",
+  "ej_b_savepoint_present": 1,
+  "hardening_rows": [
+    {
+      "id": "EK-001",
+      "area": "candidate-row generator",
+      "problem": "EB-B apply exposed malformed generated-candidate numeric/link/count/text fields requiring 48 in-place field repairs.",
+      "required_change": "Add pre-apply structural validation that verifies all HELP_TOPIC, HELP_ARTIFACTS, HELP_SECTION, and HELP_LINE candidate fields are populated according to active table schemas before any active append is allowed.",
+      "acceptance": "Report-only preview shows 12/12 proposed rows valid and 0 planned in-place repairs before guarded apply staging.",
+      "mutation_now": 0
+    },
+    {
+      "id": "EK-002",
+      "area": "apply staging",
+      "problem": "Apply packages must distinguish row append, field update, HELP DATA apply, CMDHELPCHK apply, and index rebuild boundaries.",
+      "required_change": "Emit an explicit mutation matrix for every package and refuse execution when unauthorized mutation categories are nonzero.",
+      "acceptance": "Each package report lists active HELP DBF write, HELP DATA apply, CMDHELPCHK apply, source mutation, latest pointer mutation, and CDX/LMDB rebuild flags.",
+      "mutation_now": 0
+    },
+    {
+      "id": "EK-003",
+      "area": "runtime smoke generation",
+      "problem": "EI-B v1 depended on DO cmdhelp, causing package-local DotScript resolution failure.",
+      "required_change": "Temporary smoke scripts must use explicit SETPATH DBF/INDEXES and WORKSPACE OPEN DBF rather than nested system DotScript dependencies.",
+      "acceptance": "Generated smoke scripts contain SETPATH DBF <repo>\\dottalkpp\\data\\HELP and SETPATH INDEXES <repo>\\dottalkpp\\data\\INDEXES\\HELP, and contain no DO cmdhelp.",
+      "mutation_now": 0
+    },
+    {
+      "id": "EK-004",
+      "area": "runtime execution model",
+      "problem": "Piping Get-Content into datarun is brittle and can hang or leave runtime proof ambiguous.",
+      "required_change": "Split runtime smoke into prepare-script and review-transcript phases; user or harness runs DOTSCRIPT ... OUT explicitly.",
+      "acceptance": "Package run does not pipe stdin into datarun; green review requires an existing DOTSCRIPT OUT transcript.",
+      "mutation_now": 0
+    },
+    {
+      "id": "EK-005",
+      "area": "runtime script concrete targets",
+      "problem": "EI-B v1.1 generated GOTO <n> placeholders, so runtime readback showed record 1/DOT|ABOUT.",
+      "required_change": "Runtime smoke scripts must substitute concrete target recnos or use a proven runtime search/index expression; placeholder tokens are fatal.",
+      "acceptance": "Validation refuses scripts containing <n>, <recno>, TODO, or PLACEHOLDER tokens and reports target recnos 12/12.",
+      "mutation_now": 0
+    },
+    {
+      "id": "EK-006",
+      "area": "runtime transcript review",
+      "problem": "EI-B v1.1 required a startup/banner marker that DOTSCRIPT OUT does not capture.",
+      "required_change": "Treat startup/banner markers as optional for DOTSCRIPT OUT transcript review when active workspace and target row markers are present.",
+      "acceptance": "Green review requires active HELP workspace marker, target keys, target recnos, MSG22AE/CANDIDATE markers, and absence of old blank/bad GOTO patterns.",
+      "mutation_now": 0
+    },
+    {
+      "id": "EK-007",
+      "area": "post-apply validation",
+      "problem": "Initial active apply appeared green but post-apply validation detected incomplete confirmation.",
+      "required_change": "Make post-apply DBF readback and runtime smoke mandatory before lane closeout; apply status alone cannot close a HELP lane.",
+      "acceptance": "Closeout refuses unless active DBF readback and runtime smoke are both green and savepointed.",
+      "mutation_now": 0
+    },
+    {
+      "id": "EK-008",
+      "area": "repair path",
+      "problem": "Repair needed field-level update but should not append rows or rerun broad HELP DATA apply.",
+      "required_change": "Define in-place repair packages as targeted field-update only, with row counts and file sizes monitored and no append allowed.",
+      "acceptance": "Repair report shows planned/attempted/readback field updates match, row counts unchanged, file sizes unchanged, rows appended 0.",
+      "mutation_now": 0
+    },
+    {
+      "id": "EK-009",
+      "area": "support documentation",
+      "problem": "The lane required manual diagnosis of DotScript resolution, path setup, runtime transcript semantics, and placeholder substitution.",
+      "required_change": "Promote EJ-B support rules into a stable support note under docs/messaging before future active HELP apply lanes.",
+      "acceptance": "Support note includes no system DTS copying, no nested temporary setup, no stdin-pipe proof, concrete recnos, optional startup marker, and separate CMDHELPCHK/source/latest gates.",
+      "mutation_now": 0
+    },
+    {
+      "id": "EK-010",
+      "area": "future implementation gate",
+      "problem": "Hardening is design/planning work and must not silently become active tooling or source mutation.",
+      "required_change": "Separate this report-only plan from any future implementation package; future generator or source/tool patch must be separately authorized.",
+      "acceptance": "EK-B green status sets next gate to implementation-preview/staging report-only, not active mutation.",
+      "mutation_now": 0
+    }
+  ],
+  "support_rules": [
+    "Temporary validation scripts should set target paths explicitly with SETPATH DBF and SETPATH INDEXES.",
+    "Temporary validation packages should not copy, modify, or depend on system .dts scripts.",
+    "Nested DotScript should not be required for HELP workspace setup in package smoke tests.",
+    "Runtime proof should prefer package-prepared DotScript plus manual or harnessed DOTSCRIPT ... OUT transcript capture.",
+    "Do not pipe Get-Content into datarun as the assumed green path unless that mode is separately proven.",
+    "Generated runtime scripts must contain concrete target recnos or proven search/index logic, never placeholders.",
+    "DOTSCRIPT OUT transcript review should treat startup/banner markers as optional.",
+    "Active HELP apply is not closed until both DBF readback and DotTalk++ runtime smoke are green.",
+    "Field repair packages must be in-place and row-count guarded unless append is explicitly authorized.",
+    "CMDHELPCHK, source, latest pointer, CDX, and LMDB remain separate gates."
+  ],
+  "marker_rows": [
+    {
+      "marker": "active HELP rows in closeout scope: 12",
+      "found": 1,
+      "evidence": "D:\\code\\ccode\\docs\\messaging\\apply\\phase22ae_6_5_10ej_b_message_catalog_help_lane_closeout_report_v1\\transcripts\\MESSAGE_LOCALE_PHASE22AE_6_5_10EJ_B_HELP_LANE_CLOSEOUT_REPORT_TRANSCRIPT.txt"
+    },
+    {
+      "marker": "field repairs planned/executed/readback: 48 / 48 / 48",
+      "found": 1,
+      "evidence": "D:\\code\\ccode\\docs\\messaging\\apply\\phase22ae_6_5_10ej_b_message_catalog_help_lane_closeout_report_v1\\transcripts\\MESSAGE_LOCALE_PHASE22AE_6_5_10EJ_B_HELP_LANE_CLOSEOUT_REPORT_TRANSCRIPT.txt"
+    },
+    {
+      "marker": "runtime target keys proven: 3 / 3",
+      "found": 1,
+      "evidence": "D:\\code\\ccode\\docs\\messaging\\apply\\phase22ae_6_5_10ej_b_message_catalog_help_lane_closeout_report_v1\\transcripts\\MESSAGE_LOCALE_PHASE22AE_6_5_10EJ_B_HELP_LANE_CLOSEOUT_REPORT_TRANSCRIPT.txt"
+    },
+    {
+      "marker": "runtime target recnos proven: 12 / 12",
+      "found": 1,
+      "evidence": "D:\\code\\ccode\\docs\\messaging\\apply\\phase22ae_6_5_10ej_b_message_catalog_help_lane_closeout_report_v1\\transcripts\\MESSAGE_LOCALE_PHASE22AE_6_5_10EJ_B_HELP_LANE_CLOSEOUT_REPORT_TRANSCRIPT.txt"
+    },
+    {
+      "marker": "support rules captured: 10",
+      "found": 1,
+      "evidence": "D:\\code\\ccode\\docs\\messaging\\apply\\phase22ae_6_5_10ej_b_message_catalog_help_lane_closeout_report_v1\\transcripts\\MESSAGE_LOCALE_PHASE22AE_6_5_10EJ_B_HELP_LANE_CLOSEOUT_REPORT_TRANSCRIPT.txt"
+    }
+  ],
+  "active_HELP_DBF_write_by_EK_B": 0,
+  "HELP_DATA_apply_by_EK_B": 0,
+  "CMDHELPCHK_apply_by_EK_B": 0,
+  "source_mutation_by_EK_B": 0,
+  "latest_pointer_changed_by_EK_B": 0,
+  "active_CDX_LMDB_rebuild_by_EK_B": 0,
+  "implementation_executed_by_EK_B": 0,
+  "next_gate": "HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10EL_B_REPEATABLE_HELP_GENERATOR_HARDENING_IMPLEMENTATION_PREVIEW_REPORT_ONLY"
+}

@@ -1,0 +1,101 @@
+{
+  "files": [
+    {
+      "after_sha256": "adc7696a5402d7a066d5c78fae443249c3c4391043d1828d34d80789dbee0ce2",
+      "backup_path": "",
+      "before_sha256": "",
+      "existed_before": 0,
+      "path": "tools/messaging/help_generator/__init__.py"
+    },
+    {
+      "after_sha256": "59ef50c4fb3c1c3536af0179d395f30a01664ac994245e78765c66feaa52a14c",
+      "backup_path": "",
+      "before_sha256": "",
+      "existed_before": 0,
+      "path": "tools/messaging/help_generator/status.py"
+    },
+    {
+      "after_sha256": "cc0a198d3b3aa27e8da1526ebbd9e03b4928810c6f36323a74def887c1a51785",
+      "backup_path": "",
+      "before_sha256": "",
+      "existed_before": 0,
+      "path": "tools/messaging/help_generator/schema.py"
+    },
+    {
+      "after_sha256": "0afa7362e32799197935417ef5b74e47d9ebf8c771e2301f4de343e54a69025c",
+      "backup_path": "",
+      "before_sha256": "",
+      "existed_before": 0,
+      "path": "tools/messaging/help_generator/candidate_rows.py"
+    },
+    {
+      "after_sha256": "a7fb987e59d3ba03deb69eb1474b89dece7dbeffd647e875cefe885460a0b9d2",
+      "backup_path": "",
+      "before_sha256": "",
+      "existed_before": 0,
+      "path": "tools/messaging/help_generator/runtime_smoke.py"
+    },
+    {
+      "after_sha256": "8670c08b9b165c15e68f7d2fae494066bfa26aef24426d930053b5495ecfe611",
+      "backup_path": "",
+      "before_sha256": "",
+      "existed_before": 0,
+      "path": "tools/messaging/help_generator/transcript_review.py"
+    },
+    {
+      "after_sha256": "f1157c5a3abc76c7ba6f414c9dd98377942ce550f7bfd3ebb0e99dc95c881472",
+      "backup_path": "",
+      "before_sha256": "",
+      "existed_before": 0,
+      "path": "tools/messaging/help_generator/cli.py"
+    },
+    {
+      "after_sha256": "3e68b453fbe649f6d9746e7515c5fccec07823cdfd09ffb55ffc632a85a14766",
+      "backup_path": "",
+      "before_sha256": "",
+      "existed_before": 0,
+      "path": "docs/messaging/contracts/generated_help_schema_contract.json"
+    },
+    {
+      "after_sha256": "0a041976fb3d31c9452429d22c8cb20a1eb453f26f2beab8cb64270cd2c308bf",
+      "backup_path": "",
+      "before_sha256": "",
+      "existed_before": 0,
+      "path": "docs/messaging/contracts/generated_help_runtime_smoke_contract.md"
+    },
+    {
+      "after_sha256": "d3a5b2c887d0a3a8b482e5c7e3fc30d454d3e14d978e5bb4370236340f3f391c",
+      "backup_path": "",
+      "before_sha256": "",
+      "existed_before": 0,
+      "path": "docs/messaging/GENERATED_HELP_MAINTENANCE.md"
+    }
+  ],
+  "metrics": {
+    "active_cdx_lmdb_rebuild_by_en_b": 0,
+    "active_help_dbf_write_by_en_b": 0,
+    "backup_files_created": 0,
+    "cmdhelpchk_apply_by_en_b": 0,
+    "created_at_utc": "2026-06-10T15:09:11Z",
+    "cxx_behavior_changed_by_en_b": 0,
+    "em_b_green_status_found": 1,
+    "em_b_savepoint_present": 1,
+    "execute_authorized_patch_flag": 1,
+    "failures": [
+      "Python generated HELP selftest failed with exit code 1"
+    ],
+    "help_data_apply_by_en_b": 0,
+    "implementation_executed_by_en_b": 1,
+    "latest_pointer_changed_by_en_b": 0,
+    "next_gate": "HOLD_FOR_EN_B_SOURCE_PATCH_STAGING_REVIEW",
+    "python_selftest_passed": 0,
+    "python_selftest_run": 1,
+    "repo_root": "D:\\code\\ccode",
+    "source_tooling_files_planned": 10,
+    "source_tooling_files_written_by_en_b": 10,
+    "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10EN_B_CROSS_PLATFORM_HELP_GENERATOR_SOURCE_PATCH_STAGING_PACKAGE_BLOCKED_REVIEW_REQUIRED",
+    "validation_failures": 1,
+    "validation_issues": 1,
+    "validation_warnings": 0
+  }
+}

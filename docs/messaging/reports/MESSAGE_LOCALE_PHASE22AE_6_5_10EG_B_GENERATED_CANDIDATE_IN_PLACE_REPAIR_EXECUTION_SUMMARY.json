@@ -1,0 +1,40 @@
+{
+  "active_cdx_lmdb_rebuild_by_eg_b": 0,
+  "active_help_dbf_write_by_eg_b": 1,
+  "backup_manifest_rows": 12,
+  "backup_root": "D:\\code\\ccode\\docs\\messaging\\backups\\MSG-022AE_6_5_10EG_IN_PLACE_REPAIR_20260610T133325Z",
+  "cmdhelpchk_apply_by_eg_b": 0,
+  "cmdhelpchk_hash_unchanged": 1,
+  "created_at_utc": "2026-06-10T13:33:25+00:00",
+  "ef_b_plan_rows_loaded": 48,
+  "ef_b_savepoint_present": 1,
+  "ef_b_status_green": 1,
+  "execute_authorized_repair_flag": 1,
+  "expected_field_repairs": 48,
+  "field_repairs_attempted": 48,
+  "field_repairs_planned": 48,
+  "field_repairs_readback_ok": 48,
+  "help_data_apply_by_eg_b": 0,
+  "help_rows_appended_by_eg_b": 0,
+  "latest_pointer_changed_by_eg_b": 0,
+  "next_gate": "HOLD_OR_RUN_PHASE22AE_6_5_10EH_B_POST_REPAIR_ACTIVE_HELP_READBACK_VALIDATION",
+  "repair_mode": "IN_PLACE_ONLY_NO_APPEND",
+  "repo_root": "D:\\code\\ccode",
+  "source_mutation_by_eg_b": 0,
+  "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10EG_B_GENERATED_CANDIDATE_IN_PLACE_REPAIR_EXECUTION_GREEN_48_FIELDS_REPAIRED_NO_APPEND_CMDHELPCHK_SOURCE_LATEST_HELD",
+  "target_dbf_file_sizes_unchanged": 1,
+  "target_dbf_row_counts_unchanged": 1,
+  "target_keys": [
+    "DOT|CTB_NATIVE_CREATE",
+    "DOT|CTB_NATIVE_IMPORT",
+    "DOT|CTB_NATIVE_READBACK"
+  ],
+  "target_tables": [
+    "HELP_ARTIFACTS",
+    "HELP_LINE",
+    "HELP_SECTION",
+    "HELP_TOPIC"
+  ],
+  "validation_failures": 0,
+  "validation_warnings": 0
+}

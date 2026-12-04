@@ -1,0 +1,166 @@
+{
+  "summary": {
+    "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10FB_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_STAGING_REVIEW_REPORT_ONLY_GREEN_STAGING_REVIEW_ACCEPTED_APPLY_HELD",
+    "created_at_utc": "2026-06-10T22:37:13Z",
+    "repo_root": "D:\\code\\ccode",
+    "fa_b_report": "D:\\code\\ccode\\docs\\messaging\\reports\\MESSAGE_LOCALE_PHASE22AE_6_5_10FA_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_STAGING_REPORT_ONLY.md",
+    "fa_b_staging_csv": "D:\\code\\ccode\\docs\\messaging\\apply\\phase22ae_6_5_10fa_b_maint_cmdhelp_aligned_registration_apply_staging_report_only_v1\\manifests\\MESSAGE_LOCALE_PHASE22AE_6_5_10FA_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_STAGING_ROWS.csv",
+    "validation_issues": 0,
+    "validation_failures": 0,
+    "validation_warnings": 2,
+    "fa_b_green_status_found": 1,
+    "fa_b_savepoint_present": 1,
+    "ez_b_green_status_found": 1,
+    "ez_b_savepoint_present": 1,
+    "ey_b_green_status_found": 1,
+    "ey_b_savepoint_present": 1,
+    "fa_b_warning_count_carried_forward": 2,
+    "ez_b_warning_count_carried_forward": 1,
+    "ey_b_staging_review_accepted": 0,
+    "fa_b_staging_rows": 6,
+    "staged_artifacts_reviewed": 6,
+    "staged_artifacts_accepted": 6,
+    "staged_artifact_marker_checks_passed": 13,
+    "staged_artifact_marker_checks_total": 13,
+    "review_rows": 8,
+    "review_accept_rows": 6,
+    "review_hold_rows": 1,
+    "review_recommend_report_only_rows": 1,
+    "maint_cmdhelp_apply_staging_review_accepted": 1,
+    "recommend_next_gate_report_only": 1,
+    "registration_execution_by_fb_b": 0,
+    "source_files_written_by_fb_b": 0,
+    "active_help_dbf_write_by_fb_b": 0,
+    "help_data_apply_by_fb_b": 0,
+    "cmdhelpchk_apply_by_fb_b": 0,
+    "latest_pointer_changed_by_fb_b": 0,
+    "active_cdx_lmdb_rebuild_by_fb_b": 0,
+    "cpp_behavior_changed_by_fb_b": 0,
+    "next_gate": "HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10FC_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_PLAN_REPORT_ONLY"
+  },
+  "review_rows": [
+    {
+      "row": 1,
+      "review_item": "precondition_snapshot",
+      "source_stage_row": "1",
+      "verdict": "accept",
+      "rationale": "Report-only staging row keeps mutation boundary at zero.",
+      "purpose": "Capture EZ-B green/savepoint and carry forward EY-B warning state."
+    },
+    {
+      "row": 2,
+      "review_item": "registration_scope_candidates",
+      "source_stage_row": "2",
+      "verdict": "accept",
+      "rationale": "Report-only staging row keeps mutation boundary at zero.",
+      "purpose": "Stage adopted MAINT/CMDHELP registration scope for review without executing registration."
+    },
+    {
+      "row": 3,
+      "review_item": "held_and_provisional_non_apply_list",
+      "source_stage_row": "3",
+      "verdict": "accept",
+      "rationale": "Report-only staging row keeps mutation boundary at zero.",
+      "purpose": "Carry held/provisional registration rows as explicit non-apply rows until separately authorized."
+    },
+    {
+      "row": 4,
+      "review_item": "active_help_boundary_guard",
+      "source_stage_row": "4",
+      "verdict": "accept",
+      "rationale": "Report-only staging row keeps mutation boundary at zero.",
+      "purpose": "Document that FA-B does not write active HELP DBF, HELP DATA, CDX, LMDB, or latest pointers."
+    },
+    {
+      "row": 5,
+      "review_item": "cmdhelpchk_boundary_guard",
+      "source_stage_row": "5",
+      "verdict": "accept",
+      "rationale": "Report-only staging row keeps mutation boundary at zero.",
+      "purpose": "Document that FA-B does not apply CMDHELPCHK changes or alter command behavior."
+    },
+    {
+      "row": 6,
+      "review_item": "rollback_and_apply_hold_notes",
+      "source_stage_row": "6",
+      "verdict": "accept",
+      "rationale": "Report-only staging row keeps mutation boundary at zero.",
+      "purpose": "Stage notes for later apply package: backups and rollback evidence must exist before any active write gate."
+    },
+    {
+      "row": 7,
+      "review_item": "ey_b_acceptance_detector_warning",
+      "source_stage_row": "carry-forward",
+      "verdict": "hold",
+      "rationale": "The EY-B accepted detector mismatch is kept visible and blocks any direct active apply jump.",
+      "purpose": "Carry-forward warning review."
+    },
+    {
+      "row": 8,
+      "review_item": "next_gate_policy",
+      "source_stage_row": "FB-B",
+      "verdict": "recommend-report-only",
+      "rationale": "Next gate should remain a report-only execution plan, with explicit authorization required before active writes.",
+      "purpose": "Gate policy review."
+    }
+  ],
+  "marker_checks": [
+    {
+      "name": "fa_green_status",
+      "passed": 1
+    },
+    {
+      "name": "fa_savepoint",
+      "passed": 1
+    },
+    {
+      "name": "fa_staging_csv_present",
+      "passed": 1
+    },
+    {
+      "name": "fa_rows_present",
+      "passed": 1
+    },
+    {
+      "name": "registration_execution_zero",
+      "passed": 1
+    },
+    {
+      "name": "source_files_written_zero",
+      "passed": 1
+    },
+    {
+      "name": "active_help_dbf_write_zero",
+      "passed": 1
+    },
+    {
+      "name": "help_data_apply_zero",
+      "passed": 1
+    },
+    {
+      "name": "cmdhelpchk_apply_zero",
+      "passed": 1
+    },
+    {
+      "name": "latest_pointer_changed_zero",
+      "passed": 1
+    },
+    {
+      "name": "active_cdx_lmdb_rebuild_zero",
+      "passed": 1
+    },
+    {
+      "name": "cpp_behavior_changed_zero",
+      "passed": 1
+    },
+    {
+      "name": "recommend_next_gate_report_only",
+      "passed": 1
+    }
+  ],
+  "validation_warnings": [
+    "FA-B reported validation warnings: 2; carry them forward into FC-B planning.",
+    "EY-B staging-review accepted detector remains not 1; do not proceed to active apply without a separate report-only execution plan and explicit authorization."
+  ],
+  "validation_issues": []
+}

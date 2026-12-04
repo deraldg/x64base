@@ -1,0 +1,3 @@
+issue_id,severity,detail
+NON_HELP_LINE_BLOCKERS_PRESENT,FAIL,3 blockers are not HELP_LINE; this EE-B package only plans HELP_LINE repair.
+HELP_LINE_BLOCKER_COUNT_NOT_3,FAIL,Expected 3 HELP_LINE blockers from EC-B/ED-B; observed 0.

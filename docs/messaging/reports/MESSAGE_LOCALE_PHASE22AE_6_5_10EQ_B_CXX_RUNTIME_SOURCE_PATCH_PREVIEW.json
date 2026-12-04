@@ -1,0 +1,215 @@
+{
+  "result": {
+    "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10EQ_B_CROSS_PLATFORM_HELP_GENERATOR_CXX_RUNTIME_INTEGRATION_SOURCE_PATCH_PREVIEW_GREEN_REPORT_ONLY_PATCH_PREVIEW_CAPTURED_IMPLEMENTATION_HELD",
+    "created_at_utc": "2026-06-10T16:16:04Z",
+    "repo_root": "D:\\code\\ccode",
+    "validation_issues": 0,
+    "validation_failures": 0,
+    "validation_warnings": 0,
+    "ep_b_green_status_found": 1,
+    "ep_b_savepoint_present": 1,
+    "cxx_runtime_patch_preview_rows": 8,
+    "cxx_source_candidates_observed": 25,
+    "implementation_executed_by_eq_b": 0,
+    "source_files_written_by_eq_b": 0,
+    "active_help_dbf_write_by_eq_b": 0,
+    "help_data_apply_by_eq_b": 0,
+    "cmdhelpchk_apply_by_eq_b": 0,
+    "latest_pointer_changed_by_eq_b": 0,
+    "active_cdx_lmdb_rebuild_by_eq_b": 0,
+    "cxx_behavior_changed_by_eq_b": 0,
+    "next_gate": "HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10ER_B_CROSS_PLATFORM_HELP_GENERATOR_CXX_RUNTIME_SOURCE_PATCH_STAGING",
+    "failures": [],
+    "reports": {
+      "preview_md": "D:\\code\\ccode\\docs\\messaging\\reports\\MESSAGE_LOCALE_PHASE22AE_6_5_10EQ_B_CXX_RUNTIME_SOURCE_PATCH_PREVIEW.md",
+      "preview_json": "D:\\code\\ccode\\docs\\messaging\\reports\\MESSAGE_LOCALE_PHASE22AE_6_5_10EQ_B_CXX_RUNTIME_SOURCE_PATCH_PREVIEW.json",
+      "preview_rows_csv": "D:\\code\\ccode\\docs\\messaging\\reports\\MESSAGE_LOCALE_PHASE22AE_6_5_10EQ_B_CXX_RUNTIME_SOURCE_PATCH_PREVIEW_ROWS.csv",
+      "source_candidates_csv": "D:\\code\\ccode\\docs\\messaging\\reports\\MESSAGE_LOCALE_PHASE22AE_6_5_10EQ_B_CXX_SOURCE_CANDIDATES.csv"
+    }
+  },
+  "preview_rows": [
+    {
+      "row_id": "EQ001",
+      "area": "CXX_RUNTIME",
+      "target": "DotScript transcript contract",
+      "intent": "Document or expose DOTSCRIPT OUT transcript semantics so startup banner markers are optional when script-output proof is complete.",
+      "mutation_now": 0
+    },
+    {
+      "row_id": "EQ002",
+      "area": "CXX_RUNTIME",
+      "target": "SETPATH/WORKSPACE smoke contract",
+      "intent": "Preserve explicit SETPATH DBF/INDEXES plus WORKSPACE OPEN DBF as supported temp-smoke pattern.",
+      "mutation_now": 0
+    },
+    {
+      "row_id": "EQ003",
+      "area": "CXX_RUNTIME",
+      "target": "Runtime row readback surface",
+      "intent": "Preview a future maintenance command/API to read HELP rows by table and recno/key without Python guessing display format.",
+      "mutation_now": 0
+    },
+    {
+      "row_id": "EQ004",
+      "area": "CXX_RUNTIME",
+      "target": "DotScript nesting/resolution note",
+      "intent": "Avoid nested DO cmdhelp in temp runs; clarify package-local resolution behavior in contracts.",
+      "mutation_now": 0
+    },
+    {
+      "row_id": "EQ005",
+      "area": "SOURCE_CONTRACT",
+      "target": "@dottalk.usage comments",
+      "intent": "Any future command-surface source patch must update source-comment usage contracts in the same package.",
+      "mutation_now": 0
+    },
+    {
+      "row_id": "EQ006",
+      "area": "PYTHON_CPP_BOUNDARY",
+      "target": "Python prepares/reviews, C++ proves runtime",
+      "intent": "Keep Python 3.12 as maintenance orchestrator while C++ exposes stable runtime evidence surfaces.",
+      "mutation_now": 0
+    },
+    {
+      "row_id": "EQ007",
+      "area": "TEST",
+      "target": "Runtime smoke transcript fixture",
+      "intent": "Use EI-B real transcript as fixture for Python reviewer and future C++ readback comparisons.",
+      "mutation_now": 0
+    },
+    {
+      "row_id": "EQ008",
+      "area": "GATE",
+      "target": "Separate C++ patch authorization",
+      "intent": "Hold C++ source writes until ER/ES staging with explicit authorization and build/smoke proof.",
+      "mutation_now": 0
+    }
+  ],
+  "cxx_source_candidates": [
+    {
+      "path": "src/cli/cmd_dotscript.cpp",
+      "signals": "DOTSCRIPT;WORKSPACE;CMDHELPCHK;HELP",
+      "sha256": "3ccf28c2d975445c57c9f4614f68291060075219b3f1197081868f9708ef1d03"
+    },
+    {
+      "path": "src/cli/cmd_maint.cpp",
+      "signals": "CMDHELPCHK;HELP;MAINT",
+      "sha256": "adacd1f20e4cdebfc40ea975e7e8c61d0bcbe00ee95570911ccc9365784e5706"
+    },
+    {
+      "path": "src/cli/cmd_workspace.cpp",
+      "signals": "WORKSPACE;SETPATH;HELP",
+      "sha256": "a83ed6f1b556df63bdb38c8e80e7ae8299e23a6b4d38610c5029c76ebbc4acda"
+    },
+    {
+      "path": "src/cli/cmdhelp.cpp",
+      "signals": "SETPATH;CMDHELPCHK;HELP",
+      "sha256": "e459909723260e4add7bd8aea3f865340605b718032ba49445f78ba00e52a8a0"
+    },
+    {
+      "path": "src/cli/cmdhelp.hpp",
+      "signals": "HELP",
+      "sha256": "74d47dc51c79093ff239aa36ddb47aeb632893abf7fc566f76b497c07c398a8c"
+    },
+    {
+      "path": "src/cli/dotscript_var_name.cpp",
+      "signals": "DOTSCRIPT",
+      "sha256": "225d621f8d034acaf3468a5fe7c53d47d841bb18ecbd69280a95d951d5225ff9"
+    },
+    {
+      "path": "src/cli/dotscript_var_name.hpp",
+      "signals": "DOTSCRIPT",
+      "sha256": "082a3ee4b0c50fa144eb52f20c3ee1619af6b3efcec2e71bbf93daf7cc155911"
+    },
+    {
+      "path": "src/cli/helpdata_cmdhelp_bridge.cpp",
+      "signals": "SETPATH;HELP",
+      "sha256": "5f5e4bd258682be97a5c4f81528dfd6daaa28765ec7bad56ace8765bf177915e"
+    },
+    {
+      "path": "src/cli/helpdata_cmdhelp_bridge.hpp",
+      "signals": "CMDHELPCHK;HELP",
+      "sha256": "2f178cda524f05e14eb4ab9cc24bbbd9726bd69a7ef41f1a6381e4336f7447f2"
+    },
+    {
+      "path": "src/tv/foxtalk_workspace_view.cpp",
+      "signals": "WORKSPACE",
+      "sha256": "770f2d43bc7aedadbc1c09134c9be6a586705b236bcba3a6b67328830d165bc4"
+    },
+    {
+      "path": "src/tv/foxtalk_workspace_window.cpp",
+      "signals": "WORKSPACE",
+      "sha256": "db31d3ee7da2f2a5a8e4a41788cb6ec01c1d6a20eba73f2f155c1455c9fe0086"
+    },
+    {
+      "path": "src/workspace/schema_area_state.cpp",
+      "signals": "WORKSPACE",
+      "sha256": "ab745a9796fd079b9fd1dbe75bd7259ce5efb5cad24cd83faa51b207ef1552c7"
+    },
+    {
+      "path": "src/workspace/schema_workspace.cpp",
+      "signals": "WORKSPACE",
+      "sha256": "456c027123d8b4931da111d1e85f89bc27e8edcaa5c81234a23bef5e76d3075b"
+    },
+    {
+      "path": "src/workspace/workarea_manager.cpp",
+      "signals": "WORKSPACE",
+      "sha256": "c178ebe8d674c0826de6192160250b566dbb1522f31fd426046561f67fb66bb2"
+    },
+    {
+      "path": "src/workspace/workarea_slot.cpp",
+      "signals": "WORKSPACE",
+      "sha256": "05c7be148e8b847e3b1609de5fc87e0173b4b20e65f97034daaa3d39506179d8"
+    },
+    {
+      "path": "src/workspace/workarea_utils.cpp",
+      "signals": "WORKSPACE",
+      "sha256": "ee7fb06638da1f5b20787e139bf3cfbc7a3c3a2946e09d4cdc0a14c279c76cf3"
+    },
+    {
+      "path": "src/bindings/pydottalk.cpp",
+      "signals": "HELP",
+      "sha256": "9bafc407d5ee8f4c315429b6fdaaacde69ba81debfff3d4049342d4669d679f5"
+    },
+    {
+      "path": "src/cli/append_support.cpp",
+      "signals": "MAINT",
+      "sha256": "7ab3f2cb893dd272e21a5e036c63614303f593fce7b5a205c9226e90e71ba892"
+    },
+    {
+      "path": "src/cli/area_banner.hpp",
+      "signals": "HELP",
+      "sha256": "4c8962e3f208653ca9808a13689b033964be5fa139fab39d81546fda15115fa0"
+    },
+    {
+      "path": "src/cli/browse/browse_io.cpp",
+      "signals": "HELP",
+      "sha256": "b2d92e8770f5af99a8fab9a6e1e70d56e73a10d0df6b1fdb3b47d4f5a8568a0c"
+    },
+    {
+      "path": "src/cli/browse/browse_io.hpp",
+      "signals": "HELP",
+      "sha256": "a4e854e76e559838624924cb006380e6e5b6bdd37371212ee0d587e3fa9e2405"
+    },
+    {
+      "path": "src/cli/browse/browse_order.hpp",
+      "signals": "HELP",
+      "sha256": "bd816bbea45b340128658dba861e8c58edcb7b7dcd7a5f67bd13d848152178e9"
+    },
+    {
+      "path": "src/cli/browse/browse_session.cpp",
+      "signals": "HELP",
+      "sha256": "d5c45bd9211dc169f83b6c1e4c4adc0804db0abdab409a762790a6cbf41f6a54"
+    },
+    {
+      "path": "src/cli/browse/browse_session.hpp",
+      "signals": "HELP",
+      "sha256": "63e21bf6eab572316b55c4dc1e4b43cced2dacf8277d8903925373b84494b2e3"
+    },
+    {
+      "path": "src/cli/browse_lines.cpp",
+      "signals": "HELP",
+      "sha256": "2d3e7d73066f4494562982d335f5195e5afb322b7f980fdb80c9d4e3d7f70152"
+    }
+  ]
+}

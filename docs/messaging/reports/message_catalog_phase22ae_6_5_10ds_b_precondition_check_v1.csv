@@ -1,0 +1,9 @@
+check_id,value,expected,status
+ds0_b_status_green,1,1,PASS
+ds0_b_savepoint_present,1,1,PASS
+active_help_infusion_not_authorized,1,1,PASS
+permanent_python_tool_promotion_not_authorized,1,1,PASS
+ds_b_allowed_policy_only,1,1,PASS
+source_locale_help_scope_eligible_for_policy_plan,1,1,PASS
+source_locale_help_rows_exist,3,>0,PASS
+ds_b_root_absent_or_replace_authorized,0,0,PASS

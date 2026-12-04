@@ -1,0 +1,13 @@
+boundary,value,status
+source-locale HELP row-shape/key policy plan created,1,PASS
+package-local tooling used,1,PASS
+permanent Python/tool promotion authorized now,0,PASS
+dry-run delta generated now,0,PASS
+dry-run authorized now,0,PASS
+active HELP DATA apply executed,0,PASS
+active CMDHELPCHK apply executed,0,PASS
+active DBF/CDX/LMDB write authorized now,0,PASS
+source mutation authorized now,0,PASS
+active catalog mutation observed by policy plan,0,PASS
+workspace mutation observed by policy plan,0,PASS
+latest pointer changed by DS-B,0,PASS

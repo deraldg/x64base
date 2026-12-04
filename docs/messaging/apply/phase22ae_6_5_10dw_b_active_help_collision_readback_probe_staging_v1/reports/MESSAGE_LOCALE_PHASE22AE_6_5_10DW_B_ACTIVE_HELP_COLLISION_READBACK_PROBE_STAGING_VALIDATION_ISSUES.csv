@@ -1,0 +1,2 @@
+issue_id,severity,detail
+DV_B_SAVEPOINT_NOT_FOUND,FAIL,Could not find DV-B savepoint in docs/messaging/MESSAGE_CATALOG_SAVEPOINT_JOURNAL.md.

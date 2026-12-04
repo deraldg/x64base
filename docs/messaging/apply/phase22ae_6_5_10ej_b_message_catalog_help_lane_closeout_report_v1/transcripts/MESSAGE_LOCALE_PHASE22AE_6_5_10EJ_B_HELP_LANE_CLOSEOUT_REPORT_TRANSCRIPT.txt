@@ -1,0 +1,28 @@
+MESSAGE_CATALOG_PHASE22AE_6_5_10EJ_B_MESSAGE_CATALOG_HELP_LANE_CLOSEOUT_REPORT_GREEN_LANE_CLOSED_SUPPORT_RULES_CAPTURED
+  validation issues: 0
+  validation failures: 0
+  validation warnings: 0
+  EB-B green status found: 1
+  EB-B savepoint present: 1
+  EG-B green status found: 1
+  EG-B savepoint present: 1
+  EH-B green status found: 1
+  EH-B savepoint present: 1
+  EI-B green status found: 1
+  EI-B savepoint present: 1
+  active HELP rows in closeout scope: 12
+  target commands: CTB_NATIVE_CREATE, CTB_NATIVE_IMPORT, CTB_NATIVE_READBACK
+  field repairs planned/executed/readback: 48 / 48 / 48
+  runtime target keys proven: 3 / 3
+  runtime target recnos proven: 12 / 12
+  support rules captured: 10
+  active HELP DBF write by EJ-B: 0
+  HELP DATA apply by EJ-B: 0
+  CMDHELPCHK apply by EJ-B: 0
+  source mutation by EJ-B: 0
+  latest pointer changed by EJ-B: 0
+  active CDX/LMDB rebuild by EJ-B: 0
+  transcript captured: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10ej_b_message_catalog_help_lane_closeout_report_v1\transcripts\MESSAGE_LOCALE_PHASE22AE_6_5_10EJ_B_HELP_LANE_CLOSEOUT_REPORT_TRANSCRIPT.txt
+  closeout report: D:\code\ccode\docs\messaging\reports\MESSAGE_LOCALE_PHASE22AE_6_5_10EJ_B_HELP_LANE_CLOSEOUT_REPORT.md
+  next gate: HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10EK_B_REPEATABLE_HELP_GENERATOR_HARDENING_PLAN_REPORT_ONLY
+  reports: D:\code\ccode\docs\messaging\reports

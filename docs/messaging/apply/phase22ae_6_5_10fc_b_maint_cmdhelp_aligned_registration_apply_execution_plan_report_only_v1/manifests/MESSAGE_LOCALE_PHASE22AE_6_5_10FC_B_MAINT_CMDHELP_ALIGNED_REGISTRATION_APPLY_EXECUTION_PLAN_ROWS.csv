@@ -1,0 +1,9 @@
+row,execution_step,source_evidence,planned_action,authorization_required,mutation_by_fc_b,guard
+1,plan_apply_for_precondition_snapshot,FB-B accepted staging-review row,stage explicit active-apply instruction for later authorization only,1,0,do not execute in FC-B; require next gate package and explicit user authorization
+2,plan_apply_for_registration_scope_candidates,FB-B accepted staging-review row,stage explicit active-apply instruction for later authorization only,1,0,do not execute in FC-B; require next gate package and explicit user authorization
+3,plan_apply_for_held_and_provisional_non_apply_list,FB-B accepted staging-review row,stage explicit active-apply instruction for later authorization only,1,0,do not execute in FC-B; require next gate package and explicit user authorization
+4,plan_apply_for_active_help_boundary_guard,FB-B accepted staging-review row,stage explicit active-apply instruction for later authorization only,1,0,do not execute in FC-B; require next gate package and explicit user authorization
+5,plan_apply_for_cmdhelpchk_boundary_guard,FB-B accepted staging-review row,stage explicit active-apply instruction for later authorization only,1,0,do not execute in FC-B; require next gate package and explicit user authorization
+6,plan_apply_for_rollback_and_apply_hold_notes,FB-B accepted staging-review row,stage explicit active-apply instruction for later authorization only,1,0,do not execute in FC-B; require next gate package and explicit user authorization
+7,carry_forward_ey_b_acceptance_detector_warning,EY-B/FA-B/FB-B warning chain,keep detector mismatch visible and require review before any active apply,1,0,warning does not block report-only planning; it blocks direct active apply
+8,next_gate_policy,FB-B recommend next gate report-only,"authorize FD-B apply-execution staging report-only, not active writes",1,0,FD-B must remain report-only unless separately rebuilt as an explicitly authorized active-apply package

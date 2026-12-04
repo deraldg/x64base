@@ -1,0 +1,14 @@
+{
+  "DBF_contract_field_readback_OK": 48,
+  "DBF_contract_target_rows_confirmed": 12,
+  "EH_B_savepoint_present": 1,
+  "EH_B_status_green": 1,
+  "created_at_utc": "2026-06-10T14:34:02+00:00",
+  "next_gate": "RUN_DOTTALK_RUNTIME_SMOKE_AND_REVIEW_TRANSCRIPT",
+  "repo_root": "D:\\code\\ccode",
+  "runtime_commands": "D:\\code\\ccode\\docs\\messaging\\apply\\phase22ae_6_5_10ei_b_active_help_runtime_smoke_validation_v1_1\\runtime\\MESSAGE_LOCALE_PHASE22AE_6_5_10EI_B_ACTIVE_HELP_RUNTIME_SMOKE_VALIDATION_COMMANDS.dts",
+  "runtime_smoke_plan_rows": 12,
+  "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10EI_B_ACTIVE_HELP_RUNTIME_SMOKE_VALIDATION_PREPARED_RUNTIME_COMMANDS_REVIEW_PENDING",
+  "validation_failures": 0,
+  "validation_warnings": 0
+}

@@ -1,0 +1,14 @@
+COMMAND: D:\code\ccode\build\vcpkg_installed\x64-windows\tools\python3\python.exe D:\code\ccode\tools\messaging\help_generator\cli.py review-transcript --transcript D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10ei_b_active_help_runtime_smoke_validation_v1_1\transcripts\MESSAGE_LOCALE_PHASE22AE_6_5_10EI_B_ACTIVE_HELP_RUNTIME_SMOKE_VALIDATION_DOTTALK_RUNTIME_TRANSCRIPT.txt --expected-key DOT|CTB_NATIVE_CREATE --expected-key DOT|CTB_NATIVE_IMPORT --expected-key DOT|CTB_NATIVE_READBACK --expected-recno 5485 --expected-recno 5486 --expected-recno 5487 --expected-recno 8229 --expected-recno 8230 --expected-recno 8231 --expected-recno 5485 --expected-recno 5486 --expected-recno 5487 --expected-recno 482 --expected-recno 483 --expected-recno 484
+{
+  "active_help_workspace_open_marker_seen": 1,
+  "bad_goto_placeholder_seen": 0,
+  "candidate_marker_seen": 1,
+  "green": 0,
+  "msg22ae_marker_seen": 1,
+  "old_blank_generated_candidate_pattern_seen": 1,
+  "runtime_started_marker_seen_optional": 0,
+  "target_keys_expected": 3,
+  "target_keys_seen": 3,
+  "target_recnos_expected": 12,
+  "target_recnos_seen": 12
+}

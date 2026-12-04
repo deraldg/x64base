@@ -1,0 +1,49 @@
+source_row,table,field,target_key,recno,proposed_value,basis,current_value_before,precheck_needs_repair
+1,HELP_TOPIC,TOPICID,DOT|CTB_NATIVE_CREATE,482,482,physical recno matches active HELP_TOPIC identity pattern,,1
+2,HELP_TOPIC,IMPLEMENT,DOT|CTB_NATIVE_CREATE,482,F,candidate topic should be non-implemented until promoted,,1
+3,HELP_TOPIC,SUPPORTED,DOT|CTB_NATIVE_CREATE,482,F,candidate topic should be non-supported until promoted,,1
+4,HELP_TOPIC,SECTIONS,DOT|CTB_NATIVE_CREATE,482,1,one generated section row exists for this topic,,1
+5,HELP_TOPIC,LINES,DOT|CTB_NATIVE_CREATE,482,1,one generated line row exists for this topic,,1
+6,HELP_ARTIFACTS,ID,DOT|CTB_NATIVE_CREATE,5485,5485,physical recno matches active HELP_ARTIFACTS identity pattern,,1
+7,HELP_ARTIFACTS,ORD,DOT|CTB_NATIVE_CREATE,5485,1,one generated artifact per target key,,1
+8,HELP_SECTION,SECTID,DOT|CTB_NATIVE_CREATE,5485,5485,physical recno matches active HELP_SECTION identity pattern,,1
+9,HELP_SECTION,ARTID,DOT|CTB_NATIVE_CREATE,5485,5485,link to matching generated HELP_ARTIFACTS row,,1
+10,HELP_SECTION,TOPICID,DOT|CTB_NATIVE_CREATE,5485,482,link to matching generated HELP_TOPIC row,,1
+11,HELP_SECTION,ORD,DOT|CTB_NATIVE_CREATE,5485,1,one generated section per target key,,1
+12,HELP_SECTION,NLINES,DOT|CTB_NATIVE_CREATE,5485,1,one generated line per target key,,1
+13,HELP_LINE,LINEID,DOT|CTB_NATIVE_CREATE,8229,8229,physical recno matches active HELP_LINE identity pattern,,1
+14,HELP_LINE,ARTID,DOT|CTB_NATIVE_CREATE,8229,5485,link to matching generated HELP_ARTIFACTS row,,1
+15,HELP_LINE,PART_NO,DOT|CTB_NATIVE_CREATE,8229,1,single text part,,1
+16,HELP_LINE,TEXT,DOT|CTB_NATIVE_CREATE,8229,Generated source-locale HELP candidate for CTB.NATIVE.CREATE; dry-run only.,use active HELP_TOPIC SUMMARY as source text for generated HELP_LINE.TEXT C(240),,1
+17,HELP_TOPIC,TOPICID,DOT|CTB_NATIVE_IMPORT,483,483,physical recno matches active HELP_TOPIC identity pattern,,1
+18,HELP_TOPIC,IMPLEMENT,DOT|CTB_NATIVE_IMPORT,483,F,candidate topic should be non-implemented until promoted,,1
+19,HELP_TOPIC,SUPPORTED,DOT|CTB_NATIVE_IMPORT,483,F,candidate topic should be non-supported until promoted,,1
+20,HELP_TOPIC,SECTIONS,DOT|CTB_NATIVE_IMPORT,483,1,one generated section row exists for this topic,,1
+21,HELP_TOPIC,LINES,DOT|CTB_NATIVE_IMPORT,483,1,one generated line row exists for this topic,,1
+22,HELP_ARTIFACTS,ID,DOT|CTB_NATIVE_IMPORT,5486,5486,physical recno matches active HELP_ARTIFACTS identity pattern,,1
+23,HELP_ARTIFACTS,ORD,DOT|CTB_NATIVE_IMPORT,5486,1,one generated artifact per target key,,1
+24,HELP_SECTION,SECTID,DOT|CTB_NATIVE_IMPORT,5486,5486,physical recno matches active HELP_SECTION identity pattern,,1
+25,HELP_SECTION,ARTID,DOT|CTB_NATIVE_IMPORT,5486,5486,link to matching generated HELP_ARTIFACTS row,,1
+26,HELP_SECTION,TOPICID,DOT|CTB_NATIVE_IMPORT,5486,483,link to matching generated HELP_TOPIC row,,1
+27,HELP_SECTION,ORD,DOT|CTB_NATIVE_IMPORT,5486,1,one generated section per target key,,1
+28,HELP_SECTION,NLINES,DOT|CTB_NATIVE_IMPORT,5486,1,one generated line per target key,,1
+29,HELP_LINE,LINEID,DOT|CTB_NATIVE_IMPORT,8230,8230,physical recno matches active HELP_LINE identity pattern,,1
+30,HELP_LINE,ARTID,DOT|CTB_NATIVE_IMPORT,8230,5486,link to matching generated HELP_ARTIFACTS row,,1
+31,HELP_LINE,PART_NO,DOT|CTB_NATIVE_IMPORT,8230,1,single text part,,1
+32,HELP_LINE,TEXT,DOT|CTB_NATIVE_IMPORT,8230,Generated source-locale HELP candidate for CTB.NATIVE.IMPORT; dry-run only.,use active HELP_TOPIC SUMMARY as source text for generated HELP_LINE.TEXT C(240),,1
+33,HELP_TOPIC,TOPICID,DOT|CTB_NATIVE_READBACK,484,484,physical recno matches active HELP_TOPIC identity pattern,,1
+34,HELP_TOPIC,IMPLEMENT,DOT|CTB_NATIVE_READBACK,484,F,candidate topic should be non-implemented until promoted,,1
+35,HELP_TOPIC,SUPPORTED,DOT|CTB_NATIVE_READBACK,484,F,candidate topic should be non-supported until promoted,,1
+36,HELP_TOPIC,SECTIONS,DOT|CTB_NATIVE_READBACK,484,1,one generated section row exists for this topic,,1
+37,HELP_TOPIC,LINES,DOT|CTB_NATIVE_READBACK,484,1,one generated line row exists for this topic,,1
+38,HELP_ARTIFACTS,ID,DOT|CTB_NATIVE_READBACK,5487,5487,physical recno matches active HELP_ARTIFACTS identity pattern,,1
+39,HELP_ARTIFACTS,ORD,DOT|CTB_NATIVE_READBACK,5487,1,one generated artifact per target key,,1
+40,HELP_SECTION,SECTID,DOT|CTB_NATIVE_READBACK,5487,5487,physical recno matches active HELP_SECTION identity pattern,,1
+41,HELP_SECTION,ARTID,DOT|CTB_NATIVE_READBACK,5487,5487,link to matching generated HELP_ARTIFACTS row,,1
+42,HELP_SECTION,TOPICID,DOT|CTB_NATIVE_READBACK,5487,484,link to matching generated HELP_TOPIC row,,1
+43,HELP_SECTION,ORD,DOT|CTB_NATIVE_READBACK,5487,1,one generated section per target key,,1
+44,HELP_SECTION,NLINES,DOT|CTB_NATIVE_READBACK,5487,1,one generated line per target key,,1
+45,HELP_LINE,LINEID,DOT|CTB_NATIVE_READBACK,8231,8231,physical recno matches active HELP_LINE identity pattern,,1
+46,HELP_LINE,ARTID,DOT|CTB_NATIVE_READBACK,8231,5487,link to matching generated HELP_ARTIFACTS row,,1
+47,HELP_LINE,PART_NO,DOT|CTB_NATIVE_READBACK,8231,1,single text part,,1
+48,HELP_LINE,TEXT,DOT|CTB_NATIVE_READBACK,8231,Generated source-locale HELP candidate for CTB.NATIVE.READBACK; dry-run only.,use active HELP_TOPIC SUMMARY as source text for generated HELP_LINE.TEXT C(240),,1

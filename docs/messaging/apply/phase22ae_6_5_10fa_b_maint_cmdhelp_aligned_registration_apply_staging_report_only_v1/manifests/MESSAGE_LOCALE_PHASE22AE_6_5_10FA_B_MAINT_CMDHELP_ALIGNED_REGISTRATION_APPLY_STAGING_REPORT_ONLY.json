@@ -1,0 +1,91 @@
+{
+  "summary": {
+    "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10FA_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_STAGING_REPORT_ONLY_GREEN_STAGING_READY_APPLY_HELD",
+    "created_at_utc": "2026-06-10T22:30:56Z",
+    "repo_root": "D:\\code\\ccode",
+    "ez_b_report": "D:\\code\\ccode\\docs\\messaging\\reports\\MESSAGE_LOCALE_PHASE22AE_6_5_10EZ_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_PLAN_REPORT_ONLY.md",
+    "ey_b_report": "D:\\code\\ccode\\docs\\messaging\\reports\\MESSAGE_LOCALE_PHASE22AE_6_5_10EY_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_STAGING_REVIEW.md",
+    "validation_issues": 0,
+    "validation_failures": 0,
+    "validation_warnings": 2,
+    "ez_b_green_status_found": 1,
+    "ez_b_savepoint_present": 1,
+    "ey_b_green_status_found": 1,
+    "ey_b_savepoint_present": 1,
+    "ez_b_warning_count_carried_forward": 1,
+    "ey_b_staging_review_accepted": 0,
+    "staging_rows": 6,
+    "staged_artifacts_written": 3,
+    "registration_execution_by_fa_b": 0,
+    "source_files_written_by_fa_b": 0,
+    "active_help_dbf_write_by_fa_b": 0,
+    "help_data_apply_by_fa_b": 0,
+    "cmdhelpchk_apply_by_fa_b": 0,
+    "latest_pointer_changed_by_fa_b": 0,
+    "active_cdx_lmdb_rebuild_by_fa_b": 0,
+    "cpp_behavior_changed_by_fa_b": 0,
+    "recommend_next_gate_report_only": 1,
+    "next_gate": "HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10FB_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_STAGING_REVIEW_REPORT_ONLY"
+  },
+  "staging_rows": [
+    {
+      "row": 1,
+      "stage_artifact": "precondition_snapshot",
+      "purpose": "Capture EZ-B green/savepoint and carry forward EY-B warning state.",
+      "source_gate": "EZ-B",
+      "apply_action": "none",
+      "mutation_allowed": 0,
+      "review_required_next": 1
+    },
+    {
+      "row": 2,
+      "stage_artifact": "registration_scope_candidates",
+      "purpose": "Stage adopted MAINT/CMDHELP registration scope for review without executing registration.",
+      "source_gate": "EX-B/EY-B/EZ-B",
+      "apply_action": "candidate-only staging",
+      "mutation_allowed": 0,
+      "review_required_next": 1
+    },
+    {
+      "row": 3,
+      "stage_artifact": "held_and_provisional_non_apply_list",
+      "purpose": "Carry held/provisional registration rows as explicit non-apply rows until separately authorized.",
+      "source_gate": "EX-B/EY-B",
+      "apply_action": "hold",
+      "mutation_allowed": 0,
+      "review_required_next": 1
+    },
+    {
+      "row": 4,
+      "stage_artifact": "active_help_boundary_guard",
+      "purpose": "Document that FA-B does not write active HELP DBF, HELP DATA, CDX, LMDB, or latest pointers.",
+      "source_gate": "EZ-B",
+      "apply_action": "guard only",
+      "mutation_allowed": 0,
+      "review_required_next": 1
+    },
+    {
+      "row": 5,
+      "stage_artifact": "cmdhelpchk_boundary_guard",
+      "purpose": "Document that FA-B does not apply CMDHELPCHK changes or alter command behavior.",
+      "source_gate": "EZ-B",
+      "apply_action": "guard only",
+      "mutation_allowed": 0,
+      "review_required_next": 1
+    },
+    {
+      "row": 6,
+      "stage_artifact": "rollback_and_apply_hold_notes",
+      "purpose": "Stage notes for later apply package: backups and rollback evidence must exist before any active write gate.",
+      "source_gate": "EZ-B",
+      "apply_action": "plan only",
+      "mutation_allowed": 0,
+      "review_required_next": 1
+    }
+  ],
+  "validation_warnings": [
+    "EY-B staging-review accepted detector is not 1 in EZ-B; keep FA-B report-only and require FB-B review before any apply execution.",
+    "EZ-B reported validation warnings: 1; carry them forward into FA-B review."
+  ],
+  "validation_issues": []
+}

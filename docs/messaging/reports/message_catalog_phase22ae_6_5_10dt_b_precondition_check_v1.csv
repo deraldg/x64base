@@ -1,0 +1,8 @@
+check_id,value,expected,status
+dsr_b_status_green,1,1,PASS
+dsr_b_savepoint_present,1,1,PASS
+rebuild_dt_b_required_with_active_key_policy,1,1,PASS
+old_dt_b_held_or_superseded,1,1,PASS
+corrected_candidate_key_shapes_available,3,>0,PASS
+line_shapes_available,3,>0,PASS
+dt_b_root_absent_or_replace_authorized,0,0,PASS

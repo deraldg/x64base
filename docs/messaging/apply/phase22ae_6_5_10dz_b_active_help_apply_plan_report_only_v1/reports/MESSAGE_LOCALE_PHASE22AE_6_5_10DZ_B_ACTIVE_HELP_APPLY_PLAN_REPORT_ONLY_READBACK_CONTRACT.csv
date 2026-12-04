@@ -1,0 +1,17 @@
+table_name,contract,required,pass_condition,mutation_allowed
+HELP_TOPIC,pre_apply_readback,1,active table readable; baseline row count/hash captured; proposed keys absent or explicitly reviewed non-blocking,0
+HELP_TOPIC,future_apply_delta_check,1,rows added exactly 3; no unexpected rows changed,0
+HELP_TOPIC,future_post_apply_help_readback,1,new HELP rows visible through active HELP table/readback surface,0
+HELP_TOPIC,future_cmdhelpchk_separation,1,CMDHELPCHK unchanged unless separately authorized,0
+HELP_ARTIFACTS,pre_apply_readback,1,active table readable; baseline row count/hash captured; proposed keys absent or explicitly reviewed non-blocking,0
+HELP_ARTIFACTS,future_apply_delta_check,1,rows added exactly 3; no unexpected rows changed,0
+HELP_ARTIFACTS,future_post_apply_help_readback,1,new HELP rows visible through active HELP table/readback surface,0
+HELP_ARTIFACTS,future_cmdhelpchk_separation,1,CMDHELPCHK unchanged unless separately authorized,0
+HELP_SECTION,pre_apply_readback,1,active table readable; baseline row count/hash captured; proposed keys absent or explicitly reviewed non-blocking,0
+HELP_SECTION,future_apply_delta_check,1,rows added exactly 3; no unexpected rows changed,0
+HELP_SECTION,future_post_apply_help_readback,1,new HELP rows visible through active HELP table/readback surface,0
+HELP_SECTION,future_cmdhelpchk_separation,1,CMDHELPCHK unchanged unless separately authorized,0
+HELP_LINE,pre_apply_readback,1,active table readable; baseline row count/hash captured; proposed keys absent or explicitly reviewed non-blocking,0
+HELP_LINE,future_apply_delta_check,1,rows added exactly 3; no unexpected rows changed,0
+HELP_LINE,future_post_apply_help_readback,1,new HELP rows visible through active HELP table/readback surface,0
+HELP_LINE,future_cmdhelpchk_separation,1,CMDHELPCHK unchanged unless separately authorized,0

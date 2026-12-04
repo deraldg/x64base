@@ -1,0 +1,34 @@
+MESSAGE_CATALOG_PHASE22AE_6_5_10EX_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_STAGING_PACKAGE_GREEN_REGISTRATION_STAGING_CAPTURED_APPLY_HELD
+  validation issues: 0
+  validation failures: 0
+  validation warnings: 0
+  EU-B green status found: 1
+  EV-B green status found: 1
+  EW-B v1.1 green status found: 1
+  EV-B savepoint present: 1
+  EW-B v1.1 savepoint present: 1
+  registration staging rows: 16
+  staged adopted items: 10
+  staged held items: 4
+  staged provisional items: 2
+  expected maintenance files present: 14 / 14
+  MAINT/CMDHELP alignment source files found: 5 / 5
+  source marker checks passed: 28 / 28
+  MAINT surface registration staged: 1
+  CMDHELP boundary registration staged: 1
+  helpdata bridge registration staged: 1
+  C++ contract registration staged behavior-held: 1
+  staged artifacts written by EX-B: 6
+  registration execution by EX-B: 0
+  source files written by EX-B: 0
+  active HELP DBF write by EX-B: 0
+  HELP DATA apply by EX-B: 0
+  CMDHELPCHK apply by EX-B: 0
+  latest pointer changed by EX-B: 0
+  active CDX/LMDB rebuild by EX-B: 0
+  C++ behavior changed by EX-B: 0
+  transcript captured: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10ex_b_maint_cmdhelp_aligned_registration_staging_package_v1\transcripts\MESSAGE_LOCALE_PHASE22AE_6_5_10EX_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_STAGING_TRANSCRIPT.txt
+  registration staging report: D:\code\ccode\docs\messaging\reports\MESSAGE_LOCALE_PHASE22AE_6_5_10EX_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_STAGING.md
+  staged artifacts root: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10ex_b_maint_cmdhelp_aligned_registration_staging_package_v1\staged
+  next gate: HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10EY_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_STAGING_REVIEW_REPORT_ONLY
+  reports: D:\code\ccode\docs\messaging\reports

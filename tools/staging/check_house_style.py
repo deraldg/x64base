@@ -89,6 +89,11 @@ GENERATED_PREFIXES = (
     "docs/manuals/developer/manualgen/generated/",
     "docs/manuals/developer/manualgen/harvested/",
     "docs/manuals/developer/manualgen/backups/",
+    # Script output of the messaging lane (owner ruling 2026-12-04, OI-036).
+    # Most of it is ignored; what is tracked here is FROZEN -- run records whose
+    # producer script was never committed -- so an edit would rewrite evidence.
+    "docs/messaging/reports/",
+    "docs/messaging/apply/",
 )
 
 

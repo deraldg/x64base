@@ -1,0 +1,7 @@
+active_table,relative_path,exists_now,bytes_now,sha256_now,active_write_now
+HELP_TOPIC,dottalkpp/data/HELP/help_topic.dbf,1,224574,a448a073b411f942c4dcd2cba98c8a735289607cf83652580a09edb18fd19172,0
+HELP_ARTIFACTS,dottalkpp/data/HELP/help_artifacts.dbf,1,1399667,c5a6d351b62e4a973ac53605787d83d02530de1c40ee45ba5d128158c282cb86,0
+HELP_SECTION,dottalkpp/data/HELP/help_section.dbf,1,1026455,ba49c867bbc2b12addd206f05ef86a694f80013670b8c4e0e7cc91937e16c7be,0
+HELP_LINE,dottalkpp/data/HELP/help_line.dbf,1,3910207,da03de7e220dfcc241d5d973051fc85fe79ba23e773bb2a4fc1119c8ea1811ca,0
+COMMANDS,dottalkpp/data/HELP/commands.dbf,1,43025,07760ba203e6dc9a7bd89469322c2451091e67db7bada75cefcb4124e3d673f7,0
+CMD_ARGS,dottalkpp/data/HELP/cmd_args.dbf,1,264926,0a06790d838d999ffb2f33766d9b60052d798f1e5866b6e881926be3084d745b,0

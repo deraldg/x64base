@@ -1,0 +1,13 @@
+source,backup,bytes,sha256
+D:\code\ccode\dottalkpp\data\help\cmd_args.dbf,D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10EG_IN_PLACE_REPAIR_20260610T133325Z\cmd_args.dbf,264926,0a06790d838d999ffb2f33766d9b60052d798f1e5866b6e881926be3084d745b
+D:\code\ccode\dottalkpp\data\help\cmd_args.dtx,D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10EG_IN_PLACE_REPAIR_20260610T133325Z\cmd_args.dtx,4096,06e393c255e0f0dfd027f43de6bf672ab3626828cdf2be44c15ab66433d271a5
+D:\code\ccode\dottalkpp\data\help\cmd_args.dbt,D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10EG_IN_PLACE_REPAIR_20260610T133325Z\cmd_args.dbt,2208256,d9c1fa34959a22828e5b21ab4cdd4ae2a762187d8e43754e791453baade94169
+D:\code\ccode\dottalkpp\data\help\commands.dbf,D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10EG_IN_PLACE_REPAIR_20260610T133325Z\commands.dbf,43025,07760ba203e6dc9a7bd89469322c2451091e67db7bada75cefcb4124e3d673f7
+D:\code\ccode\dottalkpp\data\help\commands.dtx,D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10EG_IN_PLACE_REPAIR_20260610T133325Z\commands.dtx,4096,06e393c255e0f0dfd027f43de6bf672ab3626828cdf2be44c15ab66433d271a5
+D:\code\ccode\dottalkpp\data\help\commands.dbt,D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10EG_IN_PLACE_REPAIR_20260610T133325Z\commands.dbt,434176,4cba1d65bfa9ac9329b8afe55d1c75161583f2fef088808b9393753603a93a8d
+D:\code\ccode\dottalkpp\data\help\help_artifacts.dbf,D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10EG_IN_PLACE_REPAIR_20260610T133325Z\help_artifacts.dbf,1399667,cc13edf24f67769b0e55084b83c3596744f9f35ba2fdf68357f9154ea48e7be8
+D:\code\ccode\dottalkpp\data\help\help_artifacts.dtx,D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10EG_IN_PLACE_REPAIR_20260610T133325Z\help_artifacts.dtx,4096,06e393c255e0f0dfd027f43de6bf672ab3626828cdf2be44c15ab66433d271a5
+D:\code\ccode\dottalkpp\data\help\help_artifacts.dbt,D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10EG_IN_PLACE_REPAIR_20260610T133325Z\help_artifacts.dbt,3401216,f5b513b3f540127185d9ea721d589feeb439d68bbf339d6749ed628042504220
+D:\code\ccode\dottalkpp\data\help\help_line.dbf,D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10EG_IN_PLACE_REPAIR_20260610T133325Z\help_line.dbf,3910207,e11b41f00d48245cb50a0869790f1be8d058108d717d414253c085fe6dade173
+D:\code\ccode\dottalkpp\data\help\help_section.dbf,D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10EG_IN_PLACE_REPAIR_20260610T133325Z\help_section.dbf,1026455,798f549869f6d99f84026ef4832cc79ab9023cca82c3dea6a0e29d6492cd16a9
+D:\code\ccode\dottalkpp\data\help\help_topic.dbf,D:\code\ccode\docs\messaging\backups\MSG-022AE_6_5_10EG_IN_PLACE_REPAIR_20260610T133325Z\help_topic.dbf,224574,6e98e05760ec07499db02334eac581b2e84105165e26ab1cc1d5c3d2bb03dfcf

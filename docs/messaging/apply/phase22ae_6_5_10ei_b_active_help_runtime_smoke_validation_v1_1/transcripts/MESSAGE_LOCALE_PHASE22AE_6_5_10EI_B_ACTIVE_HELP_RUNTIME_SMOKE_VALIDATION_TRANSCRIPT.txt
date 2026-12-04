@@ -1,0 +1,40 @@
+MESSAGE_LOCALE_PHASE22AE_6_5_10EI_B_ACTIVE_HELP_RUNTIME_SMOKE_VALIDATION transcript
+created_at_utc: 2026-06-10T14:34:03+00:00
+status: MESSAGE_CATALOG_PHASE22AE_6_5_10EI_B_ACTIVE_HELP_RUNTIME_SMOKE_VALIDATION_BLOCKED_REVIEW_REQUIRED
+repo_root: D:\code\ccode
+
+Preconditions:
+  EH-B status green: 1
+  EH-B savepoint present: 1
+
+Runtime smoke:
+  runtime transcript: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10ei_b_active_help_runtime_smoke_validation_v1_1\transcripts\MESSAGE_LOCALE_PHASE22AE_6_5_10EI_B_ACTIVE_HELP_RUNTIME_SMOKE_VALIDATION_DOTTALK_RUNTIME_TRANSCRIPT.txt
+  runtime started marker seen: 0
+  active HELP workspace/open marker seen: 1
+  target keys seen in runtime: 3 / 3
+  key hits: {'DOT|CTB_NATIVE_CREATE': 4, 'DOT|CTB_NATIVE_IMPORT': 4, 'DOT|CTB_NATIVE_READBACK': 4}
+  MSG22AE marker seen: 1
+  CANDIDATE marker seen: 1
+  old blank generated-candidate pattern seen: 0
+
+DBF contract readback:
+  DBF load failures: 0
+  field repairs confirmed: 48 / 48
+  target rows confirmed: 12 / 12
+  target DBF row counts unchanged by EI-B: 1
+  target DBF file sizes unchanged by EI-B: 1
+
+Boundary:
+  active HELP DBF write by EI-B: 0
+  HELP DATA apply by EI-B: 0
+  CMDHELPCHK apply by EI-B: 0
+  CMDHELPCHK hash unchanged during EI-B: 1
+  source mutation by EI-B: 0
+  latest pointer changed by EI-B: 0
+  active CDX/LMDB rebuild by EI-B: 0
+
+next_gate: HOLD_FOR_EI_B_RUNTIME_SMOKE_REVIEW
+reports: D:\code\ccode\docs\messaging\reports
+
+Validation failures:
+  - DotTalk++ runtime marker not found in transcript

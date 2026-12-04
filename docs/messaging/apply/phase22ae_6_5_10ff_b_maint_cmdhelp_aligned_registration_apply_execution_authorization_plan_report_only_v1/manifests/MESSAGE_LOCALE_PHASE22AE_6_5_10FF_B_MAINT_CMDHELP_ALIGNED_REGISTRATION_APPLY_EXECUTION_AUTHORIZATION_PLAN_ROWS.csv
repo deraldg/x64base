@@ -1,0 +1,9 @@
+row,authorization_item,source_evidence,authorization_state,active_apply_allowed_by_ff_b,requires_explicit_next_authorization,rationale
+1,confirm_fe_b_green_savepoint_and_execution_staging_review,FE-B report and savepoint journal,planned-not-authorized,0,1,FE-B is green and savepointed; FF-B only plans the future authorization decision.
+2,confirm_zero_mutation_boundary_before_any_apply,FE-B mutation counters,planned-not-authorized,0,1,All FE-B mutation counters must remain zero before any later active-apply package is considered.
+3,carry_forward_ey_b_acceptance_detector_warning,EY-B acceptance detector metric carried through FE-B,hold-warning-visible,0,1,The EY-B detector mismatch remains a warning and blocks any direct jump to active apply.
+4,review_fe_b_accepted_execution_staging_rows,FE-B review CSV accepted rows,planned-not-authorized,0,1,FE-B accepted 9 execution staging review rows; FF-B only plans review of authorization policy.
+5,preserve_report_only_next_gate,FE-B recommend next gate report-only,planned-not-authorized,0,1,"The next gate remains a report-only authorization review, not active apply execution."
+6,require_manual_authorization_phrase_for_any_later_active_apply,FF-B authorization plan policy row,planned-not-authorized,0,1,Future active apply must be separately authorized after a report-only review package validates this plan.
+7,keep_no_source_no_help_no_cmdhelpchk_mutation_contract,FF-B boundary contract,planned-not-authorized,0,1,FF-B is not an apply package and writes only report/manifest/CSV artifacts plus savepoint.
+8,prepare_fg_b_report_only_authorization_review,FF-B next gate,planned-not-authorized,0,1,FG-B should review this authorization plan before any active apply gate is packaged.

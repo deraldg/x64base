@@ -1,0 +1,35 @@
+MESSAGE_CATALOG_PHASE22AE_6_5_10FB_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_STAGING_REVIEW_REPORT_ONLY_GREEN_STAGING_REVIEW_ACCEPTED_APPLY_HELD
+  validation issues: 0
+  validation failures: 0
+  validation warnings: 2
+  FA-B green status found: 1
+  FA-B savepoint present: 1
+  EZ-B green status found: 1
+  EZ-B savepoint present: 1
+  EY-B green status found: 1
+  EY-B savepoint present: 1
+  FA-B warning count carried forward: 2
+  EZ-B warning count carried forward: 1
+  EY-B staging review accepted: 0
+  FA-B staging rows: 6
+  staged artifacts reviewed: 6
+  staged artifacts accepted: 6 / 6
+  staged artifact marker checks passed: 13 / 13
+  review rows: 8
+  review accept/hold/recommend-report-only rows: 6 / 1 / 1
+  MAINT/CMDHELP apply staging review accepted: 1
+  recommend next gate report-only: 1
+  registration execution by FB-B: 0
+  source files written by FB-B: 0
+  active HELP DBF write by FB-B: 0
+  HELP DATA apply by FB-B: 0
+  CMDHELPCHK apply by FB-B: 0
+  latest pointer changed by FB-B: 0
+  active CDX/LMDB rebuild by FB-B: 0
+  C++ behavior changed by FB-B: 0
+  report: D:\code\ccode\docs\messaging\reports\MESSAGE_LOCALE_PHASE22AE_6_5_10FB_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_STAGING_REVIEW_REPORT_ONLY.md
+  apply report copy: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10fb_b_maint_cmdhelp_aligned_registration_staging_review_report_only_v1\MESSAGE_LOCALE_PHASE22AE_6_5_10FB_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_STAGING_REVIEW_REPORT_ONLY.md
+  manifest: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10fb_b_maint_cmdhelp_aligned_registration_staging_review_report_only_v1\manifests\MESSAGE_LOCALE_PHASE22AE_6_5_10FB_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_STAGING_REVIEW_REPORT_ONLY.json
+  review csv: D:\code\ccode\docs\messaging\apply\phase22ae_6_5_10fb_b_maint_cmdhelp_aligned_registration_staging_review_report_only_v1\manifests\MESSAGE_LOCALE_PHASE22AE_6_5_10FB_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_STAGING_REVIEW_ROWS.csv
+  next gate: HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10FC_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_PLAN_REPORT_ONLY
+  reports: D:\code\ccode\docs\messaging\reports

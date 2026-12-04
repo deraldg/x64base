@@ -1,0 +1,222 @@
+{
+  "stage": "PHASE22AE_6_5_10FS_B",
+  "status": "MESSAGE_CATALOG_PHASE22AE_6_5_10FS_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_AUTHORIZATION_PLAN_REPORT_ONLY_GREEN_AUTHORIZATION_PLAN_READY_APPLY_HELD",
+  "created_utc": "2026-06-10T23:58:14.887723+00:00",
+  "report_only": true,
+  "active_apply_authorized_by_fs_b": 0,
+  "validation_issues": 0,
+  "validation_failures": 0,
+  "validation_warnings": 2,
+  "preconditions": [
+    {
+      "name": "FR-B green status found",
+      "ok": true
+    },
+    {
+      "name": "FR-B savepoint present",
+      "ok": true
+    },
+    {
+      "name": "FR-B controlled apply execution staging review accepted",
+      "ok": true
+    },
+    {
+      "name": "FR-B active apply authorized",
+      "ok": true
+    },
+    {
+      "name": "FQ-B controlled apply execution staging ready",
+      "ok": true
+    },
+    {
+      "name": "FQ-B active apply authorized",
+      "ok": true
+    },
+    {
+      "name": "FP-B controlled apply execution plan review accepted",
+      "ok": true
+    },
+    {
+      "name": "FP-B active apply authorized",
+      "ok": true
+    },
+    {
+      "name": "FO-B controlled apply execution plan ready",
+      "ok": true
+    },
+    {
+      "name": "FN-B controlled apply staging review accepted",
+      "ok": true
+    },
+    {
+      "name": "FM-B controlled apply staging ready",
+      "ok": true
+    },
+    {
+      "name": "FL-B controlled apply plan ready",
+      "ok": true
+    },
+    {
+      "name": "FK-B final authorization review accepted",
+      "ok": true
+    },
+    {
+      "name": "FK-B active apply authorized",
+      "ok": true
+    }
+  ],
+  "authorization_plan_rows": [
+    {
+      "row_id": "FS-B-001",
+      "authorization_item": "Confirm FR-B staging review gate",
+      "source_evidence": "FR-B report and savepoint",
+      "execution_authorized": "0",
+      "mutation_scope": "none",
+      "disposition": "ACCEPT",
+      "marker": "FR_B_STAGING_REVIEW_ACCEPTED",
+      "note": "FR-B controlled apply execution staging review is green and accepted; apply remains held."
+    },
+    {
+      "row_id": "FS-B-002",
+      "authorization_item": "Confirm prior controlled apply staging",
+      "source_evidence": "FQ-B report",
+      "execution_authorized": "0",
+      "mutation_scope": "none",
+      "disposition": "ACCEPT",
+      "marker": "FQ_B_STAGING_READY",
+      "note": "FQ-B staging artifacts are ready and reviewed by FR-B."
+    },
+    {
+      "row_id": "FS-B-003",
+      "authorization_item": "Confirm execution plan review",
+      "source_evidence": "FP-B report",
+      "execution_authorized": "0",
+      "mutation_scope": "none",
+      "disposition": "ACCEPT",
+      "marker": "FP_B_PLAN_REVIEW_ACCEPTED",
+      "note": "FP-B accepted the controlled apply execution plan while active apply stayed unauthorized."
+    },
+    {
+      "row_id": "FS-B-004",
+      "authorization_item": "Confirm final authorization review inheritance",
+      "source_evidence": "FK-B report",
+      "execution_authorized": "0",
+      "mutation_scope": "none",
+      "disposition": "ACCEPT",
+      "marker": "FK_B_FINAL_AUTHORIZATION_REVIEW_ACCEPTED",
+      "note": "Final authorization review evidence is present as upstream guardrail context."
+    },
+    {
+      "row_id": "FS-B-005",
+      "authorization_item": "Confirm active apply remains held",
+      "source_evidence": "FR-B/FQ-B/FP-B/FK-B active apply metrics",
+      "execution_authorized": "0",
+      "mutation_scope": "none",
+      "disposition": "ACCEPT",
+      "marker": "ACTIVE_APPLY_HELD",
+      "note": "All observed upstream active-apply authorization metrics remain zero."
+    },
+    {
+      "row_id": "FS-B-006",
+      "authorization_item": "Confirm mutation counters remain zero",
+      "source_evidence": "FR-B output metrics",
+      "execution_authorized": "0",
+      "mutation_scope": "none",
+      "disposition": "ACCEPT",
+      "marker": "MUTATION_COUNTERS_ZERO",
+      "note": "No source, HELP DATA, CMDHELPCHK, latest-pointer, CDX/LMDB, or C++ behavior mutation is authorized by this package."
+    },
+    {
+      "row_id": "FS-B-007",
+      "authorization_item": "Count FR-B reviewed staging rows",
+      "source_evidence": "FR-B review CSV",
+      "execution_authorized": "0",
+      "mutation_scope": "none",
+      "disposition": "ACCEPT",
+      "marker": "FR_B_REVIEW_ROWS_OBSERVED",
+      "note": "FR-B review rows available for authorization planning: 15."
+    },
+    {
+      "row_id": "FS-B-008",
+      "authorization_item": "Count FQ-B staged execution rows",
+      "source_evidence": "FQ-B staging CSV",
+      "execution_authorized": "0",
+      "mutation_scope": "none",
+      "disposition": "ACCEPT",
+      "marker": "FQ_B_STAGING_ROWS_OBSERVED",
+      "note": "FQ-B staging rows available for authorization planning: 13."
+    },
+    {
+      "row_id": "FS-B-009",
+      "authorization_item": "Carry aggregate marker evidence",
+      "source_evidence": "Prior reports",
+      "execution_authorized": "0",
+      "mutation_scope": "none",
+      "disposition": "ACCEPT",
+      "marker": "AGGREGATE_MARKER_CHECKS_OBSERVED",
+      "note": "aggregate prior marker checks observed 104 / 104."
+    },
+    {
+      "row_id": "FS-B-010",
+      "authorization_item": "Define controlled authorization review handoff",
+      "source_evidence": "This FS-B plan",
+      "execution_authorized": "0",
+      "mutation_scope": "none",
+      "disposition": "ACCEPT",
+      "marker": "NEXT_GATE_REPORT_ONLY",
+      "note": "Next gate remains report-only and must review this authorization plan before any active apply package is considered."
+    },
+    {
+      "row_id": "FS-B-011",
+      "authorization_item": "Hold execution command materialization",
+      "source_evidence": "This FS-B plan",
+      "execution_authorized": "0",
+      "mutation_scope": "none",
+      "disposition": "ACCEPT",
+      "marker": "EXECUTION_MATERIALIZATION_HELD",
+      "note": "No runnable apply execution command is emitted here; this is authorization planning only."
+    },
+    {
+      "row_id": "FS-B-012",
+      "authorization_item": "Require explicit future apply authorization",
+      "source_evidence": "This FS-B plan",
+      "execution_authorized": "0",
+      "mutation_scope": "none",
+      "disposition": "ACCEPT",
+      "marker": "EXPLICIT_AUTHORIZATION_REQUIRED",
+      "note": "A later package must be explicitly authorized before any write/apply behavior can occur."
+    },
+    {
+      "row_id": "FS-B-013",
+      "authorization_item": "Preserve rollback and audit boundary",
+      "source_evidence": "Controlled apply doctrine",
+      "execution_authorized": "0",
+      "mutation_scope": "none",
+      "disposition": "ACCEPT",
+      "marker": "ROLLBACK_AUDIT_BOUNDARY_PRESERVED",
+      "note": "Any future controlled apply must preserve report, manifest, transcript, and savepoint evidence."
+    },
+    {
+      "row_id": "FS-B-014",
+      "authorization_item": "Carry warning visibility",
+      "source_evidence": "Upstream warning count",
+      "execution_authorized": "0",
+      "mutation_scope": "none",
+      "disposition": "WARN",
+      "marker": "WARNING_VISIBILITY_CARRIED",
+      "note": "Two warning notes remain visible in this lane; they are not converted into authorization."
+    }
+  ],
+  "next_gate": "HOLD_OR_AUTHORIZE_PHASE22AE_6_5_10FT_B_MAINT_CMDHELP_ALIGNED_REGISTRATION_APPLY_EXECUTION_CONTROLLED_APPLY_EXECUTION_AUTHORIZATION_REVIEW_REPORT_ONLY",
+  "mutation_counters": {
+    "authorization_execution_by_fs_b": 0,
+    "registration_execution_by_fs_b": 0,
+    "source_files_written_by_fs_b": 0,
+    "active_help_dbf_write_by_fs_b": 0,
+    "help_data_apply_by_fs_b": 0,
+    "cmdhelpchk_apply_by_fs_b": 0,
+    "latest_pointer_changed_by_fs_b": 0,
+    "active_cdx_lmdb_rebuild_by_fs_b": 0,
+    "cpp_behavior_changed_by_fs_b": 0
+  }
+}
