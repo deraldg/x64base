@@ -31,6 +31,16 @@ cd D:\code\ccode
   default `pwsh` on Grimwood is the 32-bit build, which cannot load an x64
   driver (IM003, system error 193). The script relaunches itself in 64-bit
   PowerShell if started from 32-bit.
+- **From Explorer, double-click `Run-OdbcInspection.cmd`**, not the `.ps1`. It
+  runs the harness in 64-bit PowerShell 7 with no profile, from any folder, and
+  keeps the window open until you press a key. Arguments pass through
+  (`Run-OdbcInspection.cmd -Label ODBC-012`). Opening the `.ps1` itself from
+  Explorer ("Open with PowerShell 7") also works now: the script notices it was
+  started by Explorer, relaunches itself and waits for Enter. Before that fix
+  the window closed the moment the run ended, so any result or error vanished
+  (2026-12-03, run `run-20261203-185607`: its probes completed with the same
+  results as the good runs, then it stopped before writing a report; the error,
+  if any, was lost with the window, and a rerun from the CLI passed).
 - First run builds in about 1-2 minutes; later runs are incremental.
 - Report: `tools/odbc_inspect/reports/ODBC_INSPECTION_<yyyyMMdd-HHmmss>.md`
   (read this one) plus a `.json` twin (the next run compares against it).

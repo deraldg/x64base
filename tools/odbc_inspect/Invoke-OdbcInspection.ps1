@@ -41,17 +41,28 @@ param(
 $ErrorActionPreference = 'Stop'
 $pwsh64 = 'C:\Program Files\PowerShell\7\pwsh.exe'
 
-# ---- 64-bit or relaunch ----------------------------------------------------
-if (-not [Environment]::Is64BitProcess) {
-  if (-not (Test-Path $pwsh64)) { Write-Error "32-bit PowerShell cannot load the x64 driver and $pwsh64 was not found."; exit 2 }
-  Write-Host "32-bit PowerShell detected; relaunching in $pwsh64"
+# ---- 64-bit, clean host, or relaunch ----------------------------------------
+# Relaunch in 64-bit PowerShell 7 with no profile when this is 32-bit PowerShell,
+# or when it was opened from Explorer ("Open with PowerShell 7", a double-click):
+# that window closes the moment the script ends, so the relaunching window waits
+# for Enter and the result stays on screen. Run-OdbcInspection.cmd does the same.
+$fromExplorer = try { (Get-Process -Id $PID).Parent.ProcessName -eq 'explorer' } catch { $false }
+if (-not [Environment]::Is64BitProcess -or $fromExplorer) {
+  if (-not (Test-Path $pwsh64)) {
+    Write-Host "This harness needs 64-bit PowerShell 7 and $pwsh64 was not found."
+    if ($fromExplorer) { [void](Read-Host 'Press Enter to close') }
+    exit 2
+  }
+  if (-not [Environment]::Is64BitProcess) { Write-Host "32-bit PowerShell detected; relaunching in $pwsh64" }
   $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath)
   foreach ($k in $PSBoundParameters.Keys) {
     $v = $PSBoundParameters[$k]
     if ($v -is [System.Management.Automation.SwitchParameter]) { if ($v.IsPresent) { $argList += "-$k" } } else { $argList += "-$k"; $argList += "$v" }
   }
   & $pwsh64 @argList
-  exit $LASTEXITCODE
+  $rc = $LASTEXITCODE
+  if ($fromExplorer) { Write-Host ''; [void](Read-Host "Exit code $rc (0 = gate passed). Press Enter to close") }
+  exit $rc
 }
 
 $here = $PSScriptRoot
