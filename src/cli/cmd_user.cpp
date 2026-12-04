@@ -579,6 +579,7 @@ void user_token(std::istringstream& iss) {
         std::string tok;
         AdminResult res = issue_token(member, tok);
         std::cout << "USER TOKEN: " << res.message << "\n";
+        if (res.ok) std::cout << "  (store it now; it is shown only once)\n";
         if (res.ok) std::cout << "  token: " << tok << "   (login: USER LOGIN " << member << " " << tok << ")\n";
         return;
     }

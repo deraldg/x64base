@@ -353,7 +353,7 @@ AdminResult issue_token(const std::string& member_key, std::string& out_token) {
     std::string err;
     if (!persist_identity_store(err)) return AdminResult::fail("issued but not persisted: " + err);
     out_token = token;
-    return AdminResult::good("issued token for '" + member_key + "' (store it now; it is shown only once)");
+    return AdminResult::good("issued token for '" + member_key + "' (any earlier token for it no longer works)");
 }
 
 AdminResult remove_member(const std::string& member_key) {
