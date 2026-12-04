@@ -27,6 +27,7 @@
 //   COPY TO <DBFNAME> AS <MSDOS|DBASE|FOX26|FOXPRO|VFP|X64> [KEY DROP] [OVERWRITE]
 //   COPY TO <DBFNAME> AS X64 VECTOR [KEY DROP] [OVERWRITE]
 //   COPY FILE <SRC> TO <DST> [OVERWRITE]
+//   COPY MEMO <FIELD> TO <FILE> [RAW] [OVERWRITE]   (FoxPro/VFP .fpt; G unwraps)
 //   COPY TABLE TO <WS> [WITH INDEXES] [OVERWRITE]
 //   COPY TABLE FROM <WS> [WITH INDEXES] [OVERWRITE]
 //   COPY TABLE <STEM> TO <WS> [WITH INDEXES] [OVERWRITE]
@@ -160,6 +161,7 @@
 #include "xbase_cli.hpp"
 #include "xbase/field_name_policy.hpp"
 #include "cli/command_output.hpp"
+#include "cli/cmd_copy_memo.hpp"
 #include "xbase/workspace_membership.hpp"
 #include "xbase/ramfs.hpp"
 #include "cli/cmd_setpath.hpp"
@@ -1291,6 +1293,12 @@ void cmd_COPY(DbArea& a, std::istringstream& iss) {
     }
 
     // COPY FILE <src> TO <dst>
+    // COPY MEMO <field> TO <file> [RAW] -- FoxPro/VFP .fpt memos (AIF-070, G-d).
+    if (token_is(tok[0], "MEMO")) {
+        ::cli::copy_memo(a, tok, overwrite);
+        return;
+    }
+
     if (token_is(tok[0], "FILE")) {
         if (tok.size() < 4 || !token_is(tok[2], "TO")) { usage_copy(); return; }
 

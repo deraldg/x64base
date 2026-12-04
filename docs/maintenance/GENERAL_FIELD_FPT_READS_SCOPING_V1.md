@@ -331,7 +331,7 @@ ODBC harness `ODBC-FPT` gate PASS 93/0 FAIL, bindings ctest 3/3, main CTest
 46/46, curated suite 39/39. The CLI still prints stored bytes untranslated.
 No unwrap command (C), no x64 conversion (D), no writes (E).
 
-## 8b. Proposed unwrap command (G-d), not built
+## 8b. Unwrap command (G-d) -- approved and BUILT 2026-12-04
 
 `COPY MEMO <field> TO <file> [RAW]`, current record. `COPY MEMO` is the
 FoxPro command name and is already in the catalogue
@@ -355,6 +355,25 @@ FoxPro command name and is already in the catalogue
 - Proof: unit tests on hand-built OLE1 PBrush and Package payloads; the
   corpus BMPs byte-equal to an independent extraction; a VFP 9 `.prg` that
   embeds a known BMP and a packaged file.
+
+**Built as proposed** (owner "yes", 2026-12-04), with one addition matching
+COPY FILE: an explicit `OVERWRITE` replaces an existing target. Code:
+`src/xbase/ole_unwrap.cpp` (pure function over the G bytes),
+`src/cli/cmd_copy_memo.cpp`, branch in `src/cli/cmd_copy.cpp`. Unit tests in
+`src/tests/test_fpt_reader.cpp` (PBrush with trailing native padding, Package
+with and without a leading size word, MSGraph/linked/truncated refusals).
+
+Runtime-proven, Windows host, MSVC Release:
+- PBrush, VFPX corpus (scratch copies): Northwind `categories` row 1 ->
+  10,648-byte BMP, employee row 3 -> 21,526 B, Tastrade `category` row 2 ->
+  10,678 B; all three byte-equal to an independent Python extraction, and the
+  employee BMP opens as a 192x223 photograph. `RAW` byte-equals the stored
+  block. MSGraph (`MSGraph.Chart.5`) refuses and names its class.
+- Package, VFP-written: `tools/vfp/make_general_fixture.prg` run under VFP 9.
+  A text file and a BMP both embed as class `Package` on this Windows (Paint
+  is not a registered OLE server), and both unwrap byte-equal to the files
+  VFP was given (47 B and 70 B).
+- Curated suite 39/39, main CTest 46/46.
 
 ## 9. What this does not claim
 

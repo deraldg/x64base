@@ -13,6 +13,7 @@
 // docs/maintenance/GENERAL_FIELD_FPT_READS_SCOPING_V1.md.
 
 #include "xbase/fpt_reader.hpp"
+#include "xbase/ole_unwrap.hpp"
 
 #include <cstdint>
 #include <cstdio>
@@ -58,7 +59,68 @@ static fs::path write_file(const fs::path& p, const std::vector<unsigned char>& 
     return p;
 }
 
+// ---- OLE General value builders (layout measured on VFPX samples) ---------
+static void le16(std::string& s, std::uint32_t v) { s.push_back(char(v)); s.push_back(char(v >> 8)); }
+static void le32(std::string& s, std::uint32_t v) { for (int i = 0; i < 4; ++i) s.push_back(char(v >> (8 * i))); }
+static void lpas(std::string& s, const std::string& v) {
+    le32(s, std::uint32_t(v.size() + 1)); s += v; s.push_back('\0');
+}
+static std::string general(const std::string& cls, const std::string& native, std::uint32_t format = 2) {
+    std::string hdr;                       // Access-style header, 0x1C15
+    le16(hdr, 0x1C15); le16(hdr, 0);       // size patched below
+    le16(hdr, 2); le16(hdr, 0); le16(hdr, 0);
+    hdr += "Picture"; hdr.push_back('\0');
+    hdr[2] = char(hdr.size()); hdr[3] = char(hdr.size() >> 8);
+    std::string s = hdr;
+    le32(s, 0x00000501); le32(s, format);
+    lpas(s, cls); le32(s, 0); le32(s, 0);  // empty topic and item
+    le32(s, std::uint32_t(native.size())); s += native;
+    s += "PRESENTATION-DATA-IGNORED";
+    return s;
+}
+static std::string bmp(std::size_t total) {
+    std::string b = "BM"; le32(b, std::uint32_t(total));
+    while (b.size() < total) b.push_back(char(b.size() * 7));
+    return b;
+}
+
+static void ole_checks() {
+    using xbase::ole::unwrap_general;
+    // PBrush: BMP by its own size field; trailing native padding is dropped,
+    // as measured (10,648-byte BMP in a 10,656-byte native block).
+    const std::string pic = bmp(70);
+    auto u = unwrap_general(general("PBrush", pic + std::string(8, '\0')));
+    CHECK(u.ok && u.bytes == pic && u.kind == "BMP" && u.class_name == "PBrush");
+
+    // Package, with and without a leading size word.
+    const std::string payload = std::string("hello\0world", 11);
+    std::string pkg; le16(pkg, 2);
+    pkg += std::string("notes.txt\0C:\\docs\\notes.txt\0", 28);
+    le32(pkg, 0x00030000);
+    const std::string temp = std::string("C:\\tmp\\notes.txt\0", 17);
+    le32(pkg, std::uint32_t(temp.size())); pkg += temp;
+    le32(pkg, std::uint32_t(payload.size())); pkg += payload;
+    u = unwrap_general(general("Package", pkg));
+    CHECK(u.ok && u.bytes == payload && u.file_name == "notes.txt");
+    std::string sized; le32(sized, std::uint32_t(pkg.size())); sized += pkg;
+    u = unwrap_general(general("Package", sized));
+    CHECK(u.ok && u.bytes == payload);
+
+    // Refusals.
+    u = unwrap_general(general("MSGraph", "whatever"));
+    CHECK(!u.ok && u.class_name == "MSGraph" && u.error.find("RAW") != std::string::npos);
+    CHECK(!unwrap_general(general("PBrush", "notabmp-at-all")).ok);
+    CHECK(!unwrap_general(general("PBrush", bmp(70).substr(0, 40))).ok);   // size > native
+    CHECK(!unwrap_general(general("PBrush", pic, 1)).ok);                 // linked, not embedded
+    CHECK(!unwrap_general("plain bytes").ok);
+    const std::string g = general("PBrush", pic);
+    CHECK(!unwrap_general(g.substr(0, g.size() / 3)).ok);                  // truncated
+    CHECK(!unwrap_general(general("Package", pkg.substr(0, 20))).ok);
+}
+
 int main() {
+    ole_checks();
+
     const fs::path dir = fs::temp_directory_path() / "dottalk_fpt_reader_test";
     fs::create_directories(dir);
 
