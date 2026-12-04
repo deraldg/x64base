@@ -17,6 +17,8 @@ EXPORTS
     SQLGetInfoW
     SQLGetFunctions
     SQLExecDirectW
+    SQLPrepareW
+    SQLExecute
     SQLNumResultCols
     SQLDescribeColW
     SQLFetch

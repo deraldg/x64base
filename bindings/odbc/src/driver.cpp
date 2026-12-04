@@ -15,6 +15,7 @@
 #include <climits>
 #include <charconv>
 #include <cmath>
+#include <chrono>
 #include <map>
 #include <cstring>
 #include <cwctype>
@@ -28,6 +29,8 @@
 #include <vector>
 
 namespace {
+// Experimental driver-specific connection attribute: 0=ERROR, 1=NULL_WITH_INFO.
+constexpr SQLINTEGER X64_ATTR_BLANK_AS_NULL = 12001;
 // Opt-in developer trace: API names and opaque IDs only, never input strings.
 struct DriverTrace {
     const char* function;
@@ -48,6 +51,8 @@ struct DriverTrace {
 };
 struct Binding { SQLSMALLINT type; SQLPOINTER data; SQLLEN capacity; SQLLEN* indicator; };
 struct Handle {
+    bool blank_as_null = false;
+    std::wstring prepared_sql;
     sqlsel::QueryResult result;
     size_t next_row = 0;
     size_t current_row = static_cast<size_t>(-1);
@@ -73,6 +78,9 @@ Handle* find(SQLHANDLE h, SQLSMALLINT type) {
 void clear(Handle* h) { if (h) { h->state[0] = 0; h->message[0] = 0; h->diagnostics.clear(); h->returned = SQL_SUCCESS; } }
 SQLRETURN fail(Handle* h, const char* state, const wchar_t* message) {
     if (!h) return SQL_INVALID_HANDLE;
+    if(state[0]!='0' || state[1]!='1') {
+        if(!h->diagnostics.empty() && h->diagnostics.front().first.substr(0,2)=="01") h->diagnostics.clear();
+    }
     h->returned = SQL_ERROR;
     std::copy_n(state, 5, h->state); h->state[5] = 0;
     std::wcsncpy(h->message, message, 255); h->message[255] = 0;
@@ -162,6 +170,7 @@ bool supported(SQLUSMALLINT id) {
     case SQL_API_SQLSETCONNECTATTR: case SQL_API_SQLGETCONNECTATTR:
     case SQL_API_SQLGETDIAGREC: case SQL_API_SQLGETDIAGFIELD: case SQL_API_SQLGETINFO: case SQL_API_SQLGETFUNCTIONS:
     case SQL_API_SQLEXECDIRECT: case SQL_API_SQLNUMRESULTCOLS: case SQL_API_SQLDESCRIBECOL:
+    case SQL_API_SQLPREPARE: case SQL_API_SQLEXECUTE:
     case SQL_API_SQLFETCH: case SQL_API_SQLGETDATA: case SQL_API_SQLBINDCOL:
     case SQL_API_SQLCLOSECURSOR: case SQL_API_SQLROWCOUNT: case SQL_API_SQLMORERESULTS:
     case SQL_API_SQLGETSTMTATTR: case SQL_API_SQLGETDESCFIELD:
@@ -341,6 +350,10 @@ X64_ODBC_API SQLSetConnectAttrW(SQLHDBC id, SQLINTEGER attr, SQLPOINTER value, S
     DriverTrace trace("SQLSetConnectAttrW",SQL_HANDLE_DBC,id);
     return call(id, SQL_HANDLE_DBC, [&](Handle& h) -> SQLRETURN {
         const auto v = reinterpret_cast<std::uintptr_t>(value);
+        if(attr==X64_ATTR_BLANK_AS_NULL) {
+            if(v>1) return fail(&h,"HY024",L"Blank policy must be 0 or 1");
+            h.blank_as_null=v!=0; return SQL_SUCCESS;
+        }
         if (attr == SQL_ATTR_ACCESS_MODE) {
             if (v == SQL_MODE_READ_ONLY) return SQL_SUCCESS;
             if (v != SQL_MODE_READ_WRITE) return fail(&h,"HY024",L"Invalid access mode");
@@ -359,7 +372,8 @@ X64_ODBC_API SQLGetConnectAttrW(SQLHDBC id, SQLINTEGER attr, SQLPOINTER value, S
     return call(id, SQL_HANDLE_DBC, [&](Handle& h) -> SQLRETURN {
         if (!value) return fail(&h, "HY009", L"Null attribute output");
         SQLUINTEGER result{};
-        if (attr == SQL_ATTR_ACCESS_MODE) result = SQL_MODE_READ_ONLY;
+        if (attr == X64_ATTR_BLANK_AS_NULL) result=h.blank_as_null ? 1 : 0;
+        else if (attr == SQL_ATTR_ACCESS_MODE) result = SQL_MODE_READ_ONLY;
         else if (attr == SQL_ATTR_AUTOCOMMIT) result = SQL_AUTOCOMMIT_ON;
         else if (attr == SQL_ATTR_CONNECTION_DEAD) result = h.session ? SQL_CD_FALSE : SQL_CD_TRUE;
         else if (attr != SQL_ATTR_LOGIN_TIMEOUT) return fail(&h, "HYC00", L"Unsupported connection attribute");
@@ -463,7 +477,15 @@ X64_ODBC_API SQLGetFunctions(SQLHDBC id, SQLUSMALLINT function, SQLUSMALLINT* re
 
 namespace {
 SQLSMALLINT sql_type(const dottalk::TupleColumn& c) {
-    return c.ftype == 'N' ? (c.fdec ? SQL_DOUBLE : SQL_BIGINT) : SQL_CHAR;
+    switch(c.ftype) {
+    case 'N': return !c.fdec && c.flen<=18 ? SQL_BIGINT : SQL_DECIMAL;
+    case 'F': return SQL_DOUBLE;
+    case 'I': return SQL_INTEGER;
+    case 'Y': return SQL_DECIMAL;
+    case 'D': return SQL_TYPE_DATE;
+    case 'L': return SQL_BIT;
+    default: return SQL_CHAR;
+    }
 }
 SQLRETURN copy_cell(Handle& h, SQLUSMALLINT column, SQLSMALLINT type,
                     SQLPOINTER output, SQLLEN capacity, SQLLEN* indicator, bool chunks) {
@@ -479,8 +501,31 @@ SQLRETURN copy_cell(Handle& h, SQLUSMALLINT column, SQLSMALLINT type,
         *indicator=SQL_NULL_DATA; if(chunks) offset=size_t(-1); return SQL_SUCCESS;
     }
     const auto& value=row.values[column-1];
-    if (type==SQL_C_DEFAULT) type=sql_type(h.result.columns[column-1])==SQL_CHAR ? SQL_C_CHAR :
-        sql_type(h.result.columns[column-1])==SQL_BIGINT ? SQL_C_SBIGINT : SQL_C_DOUBLE;
+    const auto source=h.result.columns[column-1].ftype;
+    if (type==SQL_C_DEFAULT) {
+        const auto st=sql_type(h.result.columns[column-1]);
+        type=st==SQL_BIGINT ? SQL_C_SBIGINT : st==SQL_INTEGER ? SQL_C_SLONG :
+            st==SQL_DOUBLE ? SQL_C_DOUBLE : st==SQL_TYPE_DATE ? SQL_C_TYPE_DATE :
+            st==SQL_BIT ? SQL_C_BIT : SQL_C_CHAR; // decimal text preserves all digits
+    }
+    if(type==SQL_C_TYPE_DATE) {
+        if(source!='D' || value.size()!=8 || value.find_first_not_of("0123456789")!=std::string::npos)
+            return fail(&h,"22007",L"Invalid date value");
+        const int y=std::stoi(value.substr(0,4)),m=std::stoi(value.substr(4,2)),d=std::stoi(value.substr(6,2));
+        if(y<1 || !std::chrono::year_month_day{std::chrono::year{y},std::chrono::month{unsigned(m)},std::chrono::day{unsigned(d)}}.ok())
+            return fail(&h,"22007",L"Invalid calendar date");
+        *static_cast<SQL_DATE_STRUCT*>(output)={SQLSMALLINT(y),SQLUSMALLINT(m),SQLUSMALLINT(d)};
+        if(indicator) *indicator=sizeof(SQL_DATE_STRUCT);
+        if(chunks) offset=size_t(-1); return SQL_SUCCESS;
+    }
+    if(type==SQL_C_BIT) {
+        const bool yes=value=="T" || value==".T." || value=="1";
+        const bool no=value=="F" || value==".F." || value=="0";
+        if(!yes && !no) return fail(&h,"22018",L"Invalid logical value");
+        *static_cast<unsigned char*>(output)=yes ? 1 : 0;
+        if(indicator) *indicator=1;
+        if(chunks) offset=size_t(-1); return SQL_SUCCESS;
+    }
     if (type==SQL_C_CHAR || type==SQL_C_WCHAR) {
         if(type==SQL_C_WCHAR && std::any_of(value.begin(),value.end(),[](unsigned char c){return c>127;}))
             return fail(&h,"22018",L"Non-ASCII text encoding is not defined by this slice");
@@ -521,6 +566,7 @@ SQLRETURN copy_cell(Handle& h, SQLUSMALLINT column, SQLSMALLINT type,
 }
 X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
     return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
+        h.prepared_sql.clear();
         auto* dbc=find(h.parent,SQL_HANDLE_DBC);
         if(!dbc || !dbc->session) return fail(&h,"08003",L"Connection is not open");
         if(h.result.ok) return fail(&h,"24000",L"Close the active cursor before executing again");
@@ -540,9 +586,43 @@ X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
             return fail(&h,h.diagnostics.front().first.c_str(),h.diagnostics.front().second.c_str());
         }
         for(const auto& c:result.rows.columns)
-            if(c.ftype!='C' && c.ftype!='N') return fail(&h,"0A000",L"Result type is unsupported by this read-only slice");
+            if(std::string("CNFDLIY").find(c.ftype)==std::string::npos) return fail(&h,"0A000",L"Result type is unsupported by this read-only slice");
         h.result=std::move(result.rows); h.next_row=0; h.current_row=size_t(-1); h.offsets.clear();
-        return SQL_SUCCESS;
+        for(const auto& d:result.diagnostics) if(!d.is_error())
+            h.diagnostics.push_back({d.sqlstate(),std::wstring(d.text.begin(),d.text.end())});
+        return h.diagnostics.empty() ? SQL_SUCCESS : SQL_SUCCESS_WITH_INFO;
+    });
+}
+X64_ODBC_API SQLPrepareW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
+    return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
+        if(h.result.ok) return fail(&h,"24000",L"Close the active cursor before preparing");
+        h.prepared_sql.clear();
+        if(!input) return fail(&h,"HY009",L"Null SQL text");
+        if(length<0 && length!=SQL_NTS) return fail(&h,"HY090",L"Invalid SQL length");
+        std::wstring sql(input,length==SQL_NTS ? std::wcslen(input) : size_t(length));
+        if(std::any_of(sql.begin(),sql.end(),[](wchar_t c){return c==0 || c>127;}))
+            return fail(&h,"HYC00",L"ASCII SQL text required");
+        auto leading=trim(sql);
+        for(auto& c:leading) c=wchar_t(towupper(c));
+        if(leading.size()<6 || leading.substr(0,6)!=L"SELECT" || (leading.size()>6 && !iswspace(leading[6])))
+            return fail(&h,"0A000",L"Only SELECT preparation is supported");
+        // Syntax and resolver validation are deferred to the shared executor.
+        // Parameter binding is deliberately unavailable in this slice.
+        bool quoted=false;
+        for(size_t i=0;i<sql.size();++i) {
+            if(sql[i]==L'\'') { if(quoted && i+1<sql.size() && sql[i+1]==L'\'') ++i; else quoted=!quoted; }
+            else if(!quoted && sql[i]==L'?') return fail(&h,"HYC00",L"Parameter markers are unsupported");
+        }
+        h.prepared_sql=std::move(sql); return SQL_SUCCESS;
+    });
+}
+X64_ODBC_API SQLExecute(SQLHSTMT id) {
+    return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
+        if(h.prepared_sql.empty()) return fail(&h,"HY010",L"No prepared statement");
+        auto sql=h.prepared_sql;
+        const auto rc=SQLExecDirectW(id,sql.data(),SQLINTEGER(sql.size()));
+        h.prepared_sql=std::move(sql);
+        return rc;
     });
 }
 X64_ODBC_API SQLNumResultCols(SQLHSTMT id, SQLSMALLINT* count) {
@@ -557,8 +637,12 @@ X64_ODBC_API SQLDescribeColW(SQLHSTMT id, SQLUSMALLINT column, SQLWCHAR* name, S
     return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
         if(!column || column>h.result.columns.size()) return fail(&h,"07009",L"Invalid column number");
         const auto& c=h.result.columns[column-1];
-        if(type) *type=sql_type(c); if(size) *size=c.ftype=='N' ? (c.fdec ? 15 : 19) : std::max(1,c.flen);
-        if(scale) *scale=static_cast<SQLSMALLINT>(c.fdec);
+        if(type) *type=sql_type(c);
+        SQLULEN width=c.ftype=='Y' ? 19 : c.ftype=='D' ? 10 : c.ftype=='L' ? 1 :
+            c.ftype=='I' ? 10 : c.ftype=='F' ? 15 : std::max(1,c.flen);
+        if(c.ftype=='C' && !c.flen) for(const auto& row:h.result.rows) width=std::max(width,SQLULEN(row.values[column-1].size()));
+        if(size) *size=width;
+        if(scale) *scale=static_cast<SQLSMALLINT>(c.ftype=='Y' ? 4 : c.fdec);
         if(nullable) *nullable=c.nullable ? SQL_NULLABLE : SQL_NULLABLE_UNKNOWN;
         return text(&h,std::wstring(c.name.begin(),c.name.end()),name,capacity,length);
     });
@@ -567,7 +651,7 @@ X64_ODBC_API SQLBindCol(SQLHSTMT id, SQLUSMALLINT column, SQLSMALLINT type, SQLP
     return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
         if(!column) return fail(&h,"07009",L"Bookmarks are unsupported");
         if(capacity<0) return fail(&h,"HY090",L"Negative buffer length");
-        if(data && type!=SQL_C_CHAR && type!=SQL_C_WCHAR && type!=SQL_C_SBIGINT && type!=SQL_C_SLONG && type!=SQL_C_DOUBLE && type!=SQL_C_DEFAULT)
+        if(data && type!=SQL_C_CHAR && type!=SQL_C_WCHAR && type!=SQL_C_SBIGINT && type!=SQL_C_SLONG && type!=SQL_C_DOUBLE && type!=SQL_C_DEFAULT && type!=SQL_C_BIT && type!=SQL_C_TYPE_DATE)
             return fail(&h,"HYC00",L"C target type is not implemented");
         if(!data) h.bindings.erase(column); else h.bindings[column]={type,data,capacity,indicator};
         return SQL_SUCCESS;
@@ -580,6 +664,22 @@ X64_ODBC_API SQLFetch(SQLHSTMT id) {
         if(h.next_row>=h.result.rows.size()) return SQL_NO_DATA;
         h.current_row=h.next_row++;
         SQLRETURN rc=SQL_SUCCESS;
+        auto& row=h.result.rows[h.current_row];
+        const auto* dbc=find(h.parent,SQL_HANDLE_DBC);
+        for(size_t i=0;i<h.result.columns.size();++i) {
+            const auto type=h.result.columns[i].ftype;
+            if((type=='D' || type=='L') && row.cell_kind(i)==dottalk::TupleCellKind::Present &&
+                row.values[i].find_first_not_of(' ')==std::string::npos) {
+                if(!dbc || !dbc->blank_as_null) {
+                    h.current_row=size_t(-1);
+                    return fail(&h,type=='D' ? "22007" : "22018",L"Blank date/logical is not NULL; explicit blank policy required");
+                }
+                if(row.cell_kinds.empty()) row.cell_kinds.resize(row.values.size(),dottalk::TupleCellKind::Present);
+                row.cell_kinds[i]=dottalk::TupleCellKind::Null;
+                h.diagnostics.push_back({"01000",L"Blank date/logical returned as NULL by connection policy"});
+                rc=SQL_SUCCESS_WITH_INFO;
+            }
+        }
         for(const auto& [column,b]:h.bindings) {
             auto r=copy_cell(h,column,b.type,b.data,b.capacity,b.indicator,false);
             if(r==SQL_ERROR) return r;

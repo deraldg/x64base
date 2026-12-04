@@ -52,6 +52,9 @@ Session::Session(const fs::path& root) : impl_(std::make_unique<Impl>()) {
 }
 Session::~Session() = default;
 Cursor Session::open_table(const std::string& name) {
+    return open_table_impl(name,false);
+}
+Cursor Session::open_table_impl(const std::string& name, bool sql_types) {
     impl_->require_connected();
     if (name.empty() || name.size() > 128 || name.find_first_not_of(
         "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_") != std::string::npos)
@@ -66,8 +69,9 @@ Cursor Session::open_table(const std::string& name) {
     // This spike intentionally rejects types whose binding contract is not yet
     // implemented. In particular, no memo sidecar resolution is exercised.
     for (const auto& f : scan->area.fields()) {
-        if (f.type != 'C' && !(f.type == 'N' && f.decimals == 0))
-            throw Error(Code::unsupported, "Spike supports C and integral N fields only");
+        if (sql_types ? std::string("CNFDLIY").find(f.type)==std::string::npos :
+            f.type!='C' && !(f.type=='N' && f.decimals==0))
+            throw Error(Code::unsupported, "Field needs a lossless session-owned ODBC decoder");
     }
     const auto id = allocate_cursor();
     impl_->scans.emplace(id, std::move(scan));
@@ -81,7 +85,7 @@ sqlsel::SelectResult Session::execute_select(const std::string& sql) {
         for (auto& c : key) if (c >= 'a' && c <= 'z') c -= 'a'-'A';
         auto it = impl_->query_tables.find(key);
         if (it == impl_->query_tables.end()) {
-            try { it = impl_->query_tables.emplace(key, open_table(name)).first; }
+            try { it = impl_->query_tables.emplace(key, open_table_impl(name,true)).first; }
             catch (const Error& e) {
                 if (e.code == Code::invalid_path) return nullptr;
                 resolution_error=e.code;

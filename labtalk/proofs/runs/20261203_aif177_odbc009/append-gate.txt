@@ -1,0 +1,3 @@
+append-callers: 2 direct appendBlank() call site(s) in 1 file(s)
+  the primitive takes no lock and records no allocation (OI-043, OI-045)
+  PASS -- append-caller set matches the baseline exactly.

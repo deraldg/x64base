@@ -168,7 +168,16 @@ int wmain(int argc, wchar_t** argv) {
         require(SQLFetch(stmt)==SQL_NO_DATA && SQLFetch(stmt)==SQL_NO_DATA,"End cursor");
         require(SQLGetData(stmt,2,SQL_C_CHAR,label,sizeof(label),&label_len)==SQL_ERROR,"GetData without row");
         ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close cursor");ok(SQLFreeStmt(stmt,SQL_UNBIND),SQL_HANDLE_STMT,stmt,"Unbind");
-        execute(stmt,L"SELECT a.ID FROM rows a INNER JOIN rows b ON a.ID = b.ID");
+        require(SQLExecDirectW(stmt,const_cast<SQLWCHAR*>(L"SELECT a.ID FROM rows a INNER JOIN rows b ON a.ID = b.ID"),SQL_NTS)==SQL_SUCCESS_WITH_INFO,"JOIN information not signaled");
+        require(diag(SQL_HANDLE_STMT,stmt).substr(0,5)==L"01000","JOIN information SQLSTATE");
+        SQLINTEGER info_count{};
+        ok(SQLGetDiagFieldW(SQL_HANDLE_STMT,stmt,0,SQL_DIAG_NUMBER,&info_count,0,nullptr),SQL_HANDLE_STMT,stmt,"Information count");
+        require(info_count>=2,"JOIN information records lost");
+        SQLWCHAR info_state[6]{},info_message[512]{};
+        for(SQLSMALLINT record=1;record<=info_count;++record) {
+            ok(SQLGetDiagRecW(SQL_HANDLE_STMT,stmt,record,info_state,nullptr,info_message,512,nullptr),SQL_HANDLE_STMT,stmt,"Information record");
+            require(std::wstring(info_state)==L"01000" && info_message[0],"Invalid information record");
+        }
         ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Read-only JOIN");ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close JOIN");
         execute(stmt,L"SELECT ID, LABEL FROM rows WHERE ID = 101");ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"NULL indicator fixture");
         require(SQLGetData(stmt,2,SQL_C_CHAR,label,sizeof(label),nullptr)==SQL_ERROR && diag(SQL_HANDLE_STMT,stmt).substr(0,5)==L"22002","NULL without indicator accepted");
@@ -200,6 +209,46 @@ int wmain(int argc, wchar_t** argv) {
         ok(SQLFreeHandle(SQL_HANDLE_STMT,other),SQL_HANDLE_STMT,other,"Free second statement");
         require(sql_bytes(root/L"a/rows.dbf")==before_a && sql_bytes(root/L"b/rows.dbf")==before_b,"Read/DML refusal changed table bytes");
         std::cout << "Driver Manager read-only SQL metadata, fetch, chunks, NULLs, JOIN, isolation: PASS\n";
+        typed_fixture(root/L"a");
+        const auto typed_before=sql_bytes(root/L"a/typed.dbf");
+        execute(stmt,L"SELECT AMOUNT, DAY, FLAG FROM typed");
+        ok(SQLDescribeColW(stmt,1,cname,40,&cn,&ctype,&width,&scale,&nullable),SQL_HANDLE_STMT,stmt,"Decimal metadata");
+        require(ctype==SQL_DECIMAL && width==20 && scale==4,"Decimal metadata lost");
+        ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Typed fetch");
+        char exact_decimal[32]{}; SQL_DATE_STRUCT date{}; unsigned char bit{};
+        ok(SQLGetData(stmt,1,SQL_C_DEFAULT,exact_decimal,sizeof(exact_decimal),&label_len),SQL_HANDLE_STMT,stmt,"Exact decimal");
+        require(std::string(exact_decimal)=="12345678901234.5678","Decimal precision lost");
+        ok(SQLGetData(stmt,2,SQL_C_TYPE_DATE,&date,sizeof(date),&label_len),SQL_HANDLE_STMT,stmt,"Date conversion");
+        require(date.year==2024 && date.month==2 && date.day==29,"Date conversion incorrect");
+        ok(SQLGetData(stmt,3,SQL_C_BIT,&bit,sizeof(bit),&label_len),SQL_HANDLE_STMT,stmt,"Logical conversion");
+        require(bit==1,"Logical conversion incorrect");
+        require(SQLFetch(stmt)==SQL_ERROR && diag(SQL_HANDLE_STMT,stmt).substr(0,5)==L"22007","Blank date must fail fetch by default");
+        ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close typed");
+        ok(SQLSetConnectAttrW(a,12001,reinterpret_cast<SQLPOINTER>(1),0),SQL_HANDLE_DBC,a,"Blank opt-in");
+        SQLUINTEGER blank_policy=9;
+        ok(SQLGetConnectAttrW(b,12001,&blank_policy,0,nullptr),SQL_HANDLE_DBC,b,"Other blank policy");
+        require(blank_policy==0,"Blank policy leaked across connections");
+        execute(stmt,L"SELECT DAY, FLAG FROM typed");
+        ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Typed first row");
+        require(SQLFetch(stmt)==SQL_SUCCESS_WITH_INFO && diag(SQL_HANDLE_STMT,stmt).substr(0,5)==L"01000","Blank opt-in diagnostic");
+        for(SQLUSMALLINT col:{1,2}) {
+            ok(SQLGetData(stmt,col,SQL_C_CHAR,label,sizeof(label),&label_len),SQL_HANDLE_STMT,stmt,"Blank mapped NULL");
+            require(label_len==SQL_NULL_DATA,"Blank mapped to sentinel");
+        }
+        ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close blank opt-in");
+        require(sql_bytes(root/L"a/typed.dbf")==typed_before,"Typed read changed DBF bytes");
+        require(SQLExecute(stmt)==SQL_ERROR,"Execute without prepare accepted");
+        ok(SQLPrepareW(stmt,const_cast<SQLWCHAR*>(L"SELECT ID FROM rows WHERE ID=100"),SQL_NTS),SQL_HANDLE_STMT,stmt,"Prepare SELECT");
+        for(int repeat=0;repeat<2;++repeat) {
+            ok(SQLExecute(stmt),SQL_HANDLE_STMT,stmt,"Execute prepared SELECT");
+            ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Prepared fetch");
+            ok(SQLGetData(stmt,1,SQL_C_SBIGINT,&id_value,sizeof(id_value),nullptr),SQL_HANDLE_STMT,stmt,"Prepared value");
+            require(id_value==100,"Prepared query returned wrong root/value");
+            require(SQLExecute(stmt)==SQL_ERROR,"Prepared execute accepted open cursor");
+            ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close prepared cursor");
+        }
+        require(SQLPrepareW(stmt,const_cast<SQLWCHAR*>(L"DELETE FROM rows WHERE ID=100"),SQL_NTS)==SQL_ERROR,"Prepared DML accepted");
+        require(SQLPrepareW(stmt,const_cast<SQLWCHAR*>(L"SELECT ID FROM rows WHERE ID=?"),SQL_NTS)==SQL_ERROR,"Parameter marker accepted");
         ok(SQLDisconnect(a), SQL_HANDLE_DBC,a,"Disconnect A failed");
         stmt = nullptr; // SQLDisconnect automatically drops its statements.
         ok(SQLGetConnectAttrW(b,SQL_ATTR_ACCESS_MODE,&access,sizeof(access),nullptr),SQL_HANDLE_DBC,b,"A disconnect damaged B");

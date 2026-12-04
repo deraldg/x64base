@@ -1,0 +1,7 @@
+id: proof.x64base.odbc.readonly009
+label: ODBC-009 read-only diagnostics types and preparation
+state: runtime_observed
+source: D:/code/ccode/tools/odbc_inspect/reports/ODBC_INSPECTION_20261203-175338.md
+related:
+  - D:/code/ccode/docs/maintenance/SESSION_CLOSEOUT_ODBC009_2026-12-03.md
+notes: Inspection 34 PASS, 9 KNOWN-GAP, zero FAIL; ODBC 3/3, full CTest 44/44, exact SQLSEL 18/18. Local only.

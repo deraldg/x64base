@@ -215,3 +215,22 @@ specs; native standalone tests must prove resolver isolation and shared locks.
 Driver tests must use Windows Driver Manager, typed metadata/fetch, NULL versus
 blank, truncation, cursor lifecycle, diagnostics, rejected DML and two roots.
 Start with current C/integral-N type gate; report unsupported surfaces honestly.
+
+## ODBC-009 read-only completeness preflight
+
+Authorization: owner 2026-12-03, section 12 order, no push. Baseline ODBC
+3/3 and main CTest 44/44 pass after AIF-178. Targets are bindings/odbc
+driver, session and tests. Preserve the shared SQLsel executor and 18 specs.
+First preserve successful query informational diagnostics as ordered 01000
+records and SQL_SUCCESS_WITH_INFO; subsequent calls replace the diagnostic
+area normally. Test through the Windows Driver Manager, including multiple
+records and continued fetch. Wider types with D1/D5 and reparse preparation
+follow in that order. Owner split 2026-12-03: SQLColAttribute and catalogs
+belong to Claude after this commit; the incomplete catalog code and capability
+advertisements were removed. DML and AUTOCOMMIT_OFF stay refused.
+Experimental connection attribute 12001 takes SQLUINTEGER values 0 (default,
+blank D/L fetch error) or 1 (NULL_WITH_INFO); it is private to each connection.
+N maps to DECIMAL except integral widths <=18 map to BIGINT; F maps to DOUBLE,
+I to INTEGER, Y to DECIMAL(19,4), D to DATE, L to BIT, C remains CHAR.
+SQLPrepare stores SELECT text; SQLExecute reparses through the shared executor.
+Parameter markers remain refused and are not assigned to this step.

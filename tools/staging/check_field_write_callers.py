@@ -86,6 +86,9 @@ SKIP_DIRS = {
 }
 
 EXEMPT_FILES = {
+    # REGRESSION SQLCONTEXT builds and fills private temp-directory DBFs before
+    # running the read-only standalone context; it never writes a user table.
+    os.path.join("src", "cli", "sqlsel_context_regression.cpp"),
     os.path.join("src", "cli", "xbase_cli_write.cpp"),      # is the funnel
     os.path.join("src", "cli", "append_support.cpp"),       # the generator
     os.path.join("src", "cli", "cmd_validate_unique.cpp"),  # REPAIR

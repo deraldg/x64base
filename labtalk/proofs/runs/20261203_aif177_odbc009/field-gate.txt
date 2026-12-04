@@ -1,0 +1,9 @@
+field-write-callers: 9 direct call site(s) in 5 file(s) outside the engine
+  6 `set(` call(s) excluded -- the receiver is not a DbArea in that file:
+    src/tv/cmd_recordview.cpp:328  (view_ is not a DbArea here)
+    src/tv/cmd_recordview.cpp:407  (view_ is not a DbArea here)
+    src/tv/cmd_recordview.cpp:601  (view_ is not a DbArea here)
+    src/tv/cmd_recordview.cpp:614  (view_ is not a DbArea here)
+    src/tv/cmd_recordview.cpp:655  (view_ is not a DbArea here)
+    src/tv/foxtalk_command_window.cpp:92  (msgLine_ is not a DbArea here)
+  PASS -- direct-write set matches the baseline exactly.

@@ -1,4 +1,13 @@
-// AIF-177: real standalone consumer; no shell engine, workareas or CLI stubs.
+// @dottalk.file v1
+// subsystem: bindings
+// layer: test
+// owns: standalone SQLsel read-only connection isolation proof
+// project: project.x64base.odbc
+// lane: AIF-177
+// owner: member.derald
+// status: experimental
+// @dottalk.contract X64BASE_ODBC_SPIKE_CONTRACT_V1
+// Real standalone consumer; no shell engine, workareas or CLI stubs.
 #include "session.hpp"
 #include "fixture.hpp"
 #include <chrono>

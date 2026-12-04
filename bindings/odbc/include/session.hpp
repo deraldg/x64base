@@ -42,6 +42,7 @@ public:
     void close_cursor(Cursor cursor);
     void disconnect() noexcept;
 private:
+    Cursor open_table_impl(const std::string& name, bool sql_types);
     struct Impl;
     std::unique_ptr<Impl> impl_;
 };

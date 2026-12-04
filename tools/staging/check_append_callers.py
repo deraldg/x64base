@@ -81,6 +81,9 @@ SKIP_DIRS = {
 }
 
 EXEMPT_FILES = {
+    # REGRESSION SQLCONTEXT builds and fills private temp-directory DBFs before
+    # running the read-only standalone context; it never writes a user table.
+    os.path.join("src", "cli", "sqlsel_context_regression.cpp"),
     # DEFINES appendBlank(). Counting the definition's own file would make the
     # gate report the thing it is measuring.
     os.path.join("src", "xbase", "dbf_file.cpp"),
