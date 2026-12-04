@@ -1,0 +1,587 @@
+# x64base ODBC write mode -- scoping and rulings V1 (AIF-177)
+
+Status: **design and scoping only, review-needed. No code changed.**
+Rulings OW1-OW12: **proposed 2026-12-04**, section 3. Five are on decision cards
+in the project thread; the other seven are recommendations that stand unless the
+owner objects.
+Owner: `member.derald`. Author: `member.ai.claude` (project thread "Scope ODBC
+write mode"). Date: 2026-12-04 (PT).
+Baseline: `development` at `7b4dcb6d2`, working tree on Grimwood as of this date.
+Lane: AIF-177 (steward `member.ai.codex`). Builder: Codex.
+Read with: `X64BASE_ODBC_SQLSEL_SEAM_HANDOFF_V1.md` (rulings D1-D7, sections
+5.2, 5.5, 6, 12), `X64BASE_WAL_SNAPSHOT_READS_SCOPING_V1.md` (AIF-178, rulings
+R-a..R-i), `X64BASE_WAL_S0_AIF178_CLOSEOUT_V1.md`, `X64BASE_ODBC_PDLC_V1.md`.
+
+## How to read the marks
+
+- **[V]** verified by reading the cited `file:line` at the baseline.
+- **[I]** inferred from verified lines; not run.
+- **[DOC]** stated by a tree document, not re-checked in source.
+- **[RULED]** an existing owner ruling (D1-D7, R-a..R-i, W-a..W-g).
+- **[REC]** a recommendation of this document.
+
+Nothing here was compiled or run. Line numbers drift; re-anchor before citing.
+
+---
+
+## 0. Summary
+
+ODBC write mode means a client (a .NET program, Access, DBeaver, a script)
+sends `INSERT`, `UPDATE` and `DELETE` through the driver, in autocommit or in a
+manual-commit transaction, and the change lands in an x64base table with the
+same guarantees the CLI's SQLsel DML has today: write-ahead journal, one group
+decision for a multi-table transaction, no silent truncation, NULL only where a
+field is declared NULL.
+
+The SQL side already exists. The problem is where it lives: the whole DML path
+(SQLsel INSERT/UPDATE/DELETE, the table buffer, group commit, the journal) is
+compiled only into the CLI and keeps its state per process. The driver compiles
+none of it. So most of the work is extraction, not new SQL.
+
+The shape recommended here:
+
+1. **One DML implementation, per-connection state** (OW1). Extract the DML core
+   from the CLI the way ODBC-008 extracted SELECT. Each ODBC connection owns its
+   transaction, its buffers and its lock owner (OW3). The CLI keeps one default
+   context and its transcripts stay byte-identical.
+2. **Write access is opt-in per connection** for the first release (OW2).
+3. **x64 tables only** (OW10). dBASE/FoxPro/VFP tables stay read-only over ODBC.
+4. **Readers keep working while a writer stages** (OW4). The writer's table lock
+   becomes a write-intent lock; readers are shut out only for the short
+   prepare-apply window at commit. No reader ever sees a half-applied commit.
+5. **ODBC transaction semantics follow the ODBC/SQL standard** where the CLI
+   differs: a failed commit is rolled back and reported (OW5); a failed statement
+   undoes only itself (OW6).
+6. **Never a silent wrong index or memo.** Indexes are maintained inside the
+   commit, and until that lands, writes to indexed tables are refused (OW7). Memo
+   columns are refused in the first slice, then written copy-on-write (OW8).
+7. **Network shares wait for host-aware lock reclamation** (OW12, AIF-178 F-4).
+
+Section 15 orders the work into thirteen steps; section 14 is the proof plan.
+
+---
+
+## 1. Starting point (measured)
+
+| # | Fact | Evidence |
+| --- | --- | --- |
+| F1 | The DML path is compiled only for the CLI. Everything from `SqlEnlistment` to the BEGIN/COMMIT/ROLLBACK dispatch sits inside `#ifndef SQLSEL_CORE_ONLY`; the driver's `sqlsel_native` library is built with `SQLSEL_CORE_ONLY=1`. The driver's `Session` says "No mutations are exposed". | `src/cli/sqlsel_statement.cpp:4324`, `:5362-5404`; `bindings/odbc/CMakeLists.txt` (`target_compile_definitions(sqlsel_native PRIVATE SQLSEL_CORE_ONLY=1)`); `bindings/odbc/include/session.hpp` [V] |
+| F2 | The driver declares itself read-only: `SQL_ATTR_ACCESS_MODE` accepts only `SQL_MODE_READ_ONLY`; `SQL_ATTR_AUTOCOMMIT` other than ON is HYC00 "Transactions are unsupported"; `SQL_TXN_CAPABLE` is `SQL_TC_NONE`; `SQL_DATA_SOURCE_READ_ONLY` is `Y`; preparation is SELECT-only. | `bindings/odbc/src/driver.cpp:469-474`, `:584`, `:598`, `:1554` [V] |
+| F3 | Process-global state: one `static SqlTransactionState` per process; table-buffer state keyed by work-area slot; one lock owner per process ("singleton per process"). The owner-aware lock API already exists: `try_lock_table(area, Owner)`, `try_lock_record(area, recno, Owner)`, `new_owner()`. | `sqlsel_statement.cpp:4335-4382`; hand-off s7; `include/xbase_locks.hpp:48-49`, `:94`, `:125`, `:138` [V] |
+| F4 | A table enlists lazily on its first DML statement and takes a non-blocking table lock then, held to COMMIT/ROLLBACK. Locks never wait; opposite acquisition orders give a refusal, not a deadlock. | `sqlsel_statement.cpp:4537-4605` (lock at `:4574`), comment `:4357-4374` [V] |
+| F5 | D6 reader files: JOIN readers are refused while a foreign table lock exists, and writers are refused while a foreign reader exists. Single-table SELECT takes no lock. | hand-off s10 D6 [RULED]; `include/xbase_locks.hpp:98-100` [V] |
+| F6 | The commit applies record by record. An unlocked single-table reader can therefore see part of a multi-row commit. | `src/cli/cmd_commit.cpp:363-530` (per-record apply) [V]; the torn read itself [I, not measured] |
+| F7 | The driver is built with indexes OFF. COMMIT maintains CDX/LMDB per record only under `SET INDEXTXN ON` (default OFF). Otherwise it marks the area stale and rebuilds CNX/INX for the **active order only**. The stale mark lives in process memory. | `bindings/odbc/CMakeLists.txt:9-10`; `cmd_commit.cpp:17-24`, `:156-160`, `:431-492`, `:537-600`; `include/cli/table_state.hpp:171-205` [V] |
+| F8 | SQLsel refuses memo-field DML "until the memo store joins the DBF WAL atomicity boundary". AIF-061 (memo/WAL atomicity) is design-intended, not started. AIF-178 M2 syncs the memo before the DBF. Non-x64 memo writes are refused everywhere. | `sqlsel_statement.cpp:4762-4763`; `docs/maintenance/AI_MEMO_WAL_ATOMICITY_LANE_V1.md:3`; AIF-178 closeout; commit `b82238c60` [V] |
+| F9 | NULL: stored only in a field declared NULL, otherwise refused naming the field. An INSERT that omits a nullable column stores NULL (R2); a non-nullable omitted column stays blank. | `sqlsel_statement.cpp:4736-4770`, `:5085-5094` [V] |
+| F10 | A statement that fails **validation** leaves an explicit transaction open. A statement that fails **while staging** (capacity, buffer, journal) rolls back the whole transaction, explicit or not. Journal lines are appended per staged change, so a half-staged statement has already written lines to the `.tbj`. | `sqlsel_statement.cpp:5097-5106` (INSERT; UPDATE `:5222-5230`, DELETE `:5288-5296`), `:4812-4860` (`journal_note_change` at `:4849`) [V] |
+| F11 | A failed autocommit is held open and further DML is refused until SQL COMMIT/ROLLBACK (the 2026-12-02 fix). | `sqlsel_statement.cpp:4942-4967`, `:4976-4979`; hand-off s5.2 [V] |
+| F12 | The 5.5 journal refusal categories are not built: no category type exists, and enlistment still reports the generic "could not open the table-buffer write-ahead journal". | `sqlsel_statement.cpp:4596-4603`; no `JournalOpenRefusal` in `include/` or `table_state.cpp` [V absence] |
+| F13 | D3 is not built: SELECT still reads committed truth inside a transaction. | `sqlsel_statement.cpp:3664` (`opts.overlay_table_buffer = false`) [V] |
+| F14 | Journal recovery runs on CLI `USE` only. The driver's session never calls it, so an ODBC reader opening a table whose decided transaction was not yet applied (crash after the decision row) reads the pre-commit rows and is not told. | `src/cli/cmd_use.cpp:1112`; no call in `bindings/odbc` [V absence; consequence I] |
+| F15 | The stale-lock rule reclaims by pid liveness and records the host without comparing it, so two machines on one share could reclaim each other's live locks (AIF-178 F-4). | `src/xbase/xbase_locks.cpp:405`, `:442`; host written at `:47-67` [V] |
+| F16 | Durability under the SQL path: enlistment selects `RamJournal`, so a commit writes and syncs the redo log, writes the group decision row, applies, then syncs the DBF before the log is deleted. | `sqlsel_statement.cpp:4590-4595`; `cmd_commit.cpp:78-86` [V] |
+| F17 | Parameter markers render as safe literals; preparation and execution are SELECT-only. | hand-off s12.8; `driver.cpp:1554` [V] |
+
+---
+
+## 2. The central choice: where ODBC DML runs (OW1)
+
+ODBC clients expect independent connections, possibly on different threads, in
+one process (Excel, a .NET service, a linked server). F3 makes that impossible
+today: two connections in one process would share one transaction, and because
+they share one lock owner each would "borrow" the other's table lock (hand-off
+s7). The only thing that currently stops two connections buffering one table is
+the journal's R1 check, by accident.
+
+| Option | What it means | Cost | Verdict |
+| --- | --- | --- | --- |
+| **A. Extract a per-connection DML core** | A `DmlContext` (or the hand-off's `sqlsel::Session`) owns the transaction state, the enlisted areas, their buffers and journals, the lock `Owner` and a diagnostics sink. `commit_group`, the table buffer and the journal take the context and the area, not a slot and a process global. The CLI holds one default context. The driver holds one per connection. | L (the biggest step here; WM-3) | **Recommended (gold).** One implementation, the CLI suites stay the net, connections are truly independent, and AIF-178's WAL work later plugs into the same seam. |
+| B. Embed the CLI engine in the driver, one writer per process | Link the shell engine; DML from any connection is serialized through it; a second connection that writes while another holds a transaction is refused. | M | Not recommended. It ships sooner, but the restriction is invisible to clients (two pooled connections in one .NET app collide), stdout and global settings come along, and the extraction has to happen later anyway. |
+| C. Out-of-process server | The driver forwards DML to a long-running x64base process. | XL | Parked. This changes the product from a file-based driver into a client/server one. |
+
+**OW1 [REC, decision card]: option A.**
+
+---
+
+## 3. Rulings
+
+| # | Topic | Proposal | How decided |
+| --- | --- | --- | --- |
+| OW1 | Architecture | Extract the DML core with per-connection state (section 2). | **Card** |
+| OW2 | Write access | Off by default. The connection string opts in (`ACCESS=READWRITE`). DML on a read-only connection gets `25006`. (Section 4.1.) | **Card** |
+| OW3 | Lock owner, granularity | Each ODBC connection is its own lock owner (`new_owner()`). Writers stay **table-level**; record-level writer concurrency is parked (section 5.3). | REC |
+| OW4 | Readers vs writer | A write-intent lock at enlistment, with readers allowed. Commit-time exclusivity with a "pending" flag. Single-table SELECT also takes the D6 reader file. (Section 5.2.) | **Card** |
+| OW5 | Failed commit over ODBC | Roll back and report. A `40001` always means the whole transaction was rolled back. The CLI keeps its hold-open rule. (Section 4.3.) | **Card** |
+| OW6 | Failed statement in a transaction | Statement-level atomicity: the failing statement leaves no trace and the transaction continues. (Section 4.4.) | REC |
+| OW7 | Indexes | Every index the table has is maintained inside the commit. Until a family is maintained, writes to tables carrying that family are refused `0A000`. Never silently stale. (Section 7.) | REC |
+| OW8 | Memo | First slice refuses memo-column writes (`0A000`). Then measure the x64 memo store and write memos copy-on-write if it never overwrites in place; otherwise wait for AIF-061. (Section 8.) | REC |
+| OW9 | NULL vs blank | Same rules as SQLsel DML. With the D1 blank-as-NULL opt-in on, a NULL written to a non-nullable D or L field stores blank, so a read-modify-write round-trips. (Section 9.) | REC |
+| OW10 | Writable formats | x64 tables only. dBASE / FoxPro 2.6 / VFP tables are read-only over ODBC: `0A000`. (Section 11.) | **Card** |
+| OW11 | Transaction-control text | `BEGIN` / `COMMIT` / `ROLLBACK` sent as SQL text are refused `0A000`; use `SQLEndTran` and `SQL_ATTR_AUTOCOMMIT`. (Section 4.2.) | REC |
+| OW12 | Network shares | Writes are refused when the data root is on a remote drive or UNC path, until AIF-178 F-4 (host-aware stale rule) is fixed and SMB behaviour is measured. (Section 5.5.) | REC |
+
+Existing rulings this design depends on, unchanged: D2 (refused lock = `40001`),
+D3 (SELECT inside a transaction sees its own staged rows), D4 (UPDATE/DELETE
+without WHERE = `0A000`), hand-off s5.5 (R1/R2 = `40001`, R3/R4 = `HY000`), D6
+(shared reader lock files; a read-only connection may create lock sidecars), D1
+(blank date/logical opt-in), R-a..R-i (WAL), W-a..W-g (VFP memo writer, AIF-180).
+
+---
+
+## 4. Connection, autocommit and manual commit
+
+### 4.1 Access mode (OW2)
+
+- New connection-string key `ACCESS=READONLY|READWRITE`, default `READONLY` for
+  the first write release. A DSN can carry it.
+- `SQL_ATTR_ACCESS_MODE`: `SQL_MODE_READ_ONLY` is always accepted (a client may
+  tighten). `SQL_MODE_READ_WRITE` is accepted only when the connection string
+  allowed it; otherwise `01S02`, substituted with read-only.
+- DML, or a manual-commit transaction that reaches DML, on a read-only
+  connection: `25006` (read-only SQL transaction). Nothing is locked or staged.
+- `SQL_DATA_SOURCE_READ_ONLY` answers per connection.
+- Why opt-in [REC]: the driver is already registered for Excel and Power Query
+  as read-only, and a data folder on Grimwood holds working tables. Opt-in means
+  no existing registration silently becomes a writer. Flip the default after a
+  release of soak if the owner wants ODBC's normal read-write default.
+- Rejected for now: gating writes on x64base member identity (UID/PWD checked
+  against SYSUSER.CRED). File permissions are the gate, as for every file-based
+  ODBC driver. Identity-gated writes can be a later lane (`identity-security`).
+
+### 4.2 Mapping onto SQLsel transactions
+
+| ODBC | SQLsel / core behaviour |
+| --- | --- |
+| `SQL_AUTOCOMMIT_ON` (default) | Each DML statement opens an implicit scope, enlists, stages, commits at statement end (`prepare_dml_table` / `finish_dml_statement`, F11). SELECT reads committed truth. |
+| `SQLSetConnectAttr(SQL_ATTR_AUTOCOMMIT, OFF)` | Turns on manual mode. No transaction starts yet; the first DML statement begins one in the connection's context (`begin_dml_scope(true)` semantics, without the process-global `SET MODE SQL` gate; hand-off s5.1 [REC]). SELECTs before the first DML read committed truth. |
+| DML in manual mode | Enlists the table on first touch (lock per OW4), stages, journals. `SQLRowCount` = rows staged by that statement. |
+| SELECT in manual mode, after DML | D3: overlays this connection's staged rows (WM-5). |
+| `SQLEndTran(SQL_COMMIT)` | `commit_sql_transaction` on the context. Success: `SQL_SUCCESS`. Decided but a member's apply did not finish: `SQL_SUCCESS_WITH_INFO` `01000` (the transaction happened; hand-off s5.2). Not decided: rolled back per OW5, `SQL_ERROR`. |
+| `SQLEndTran(SQL_ROLLBACK)` | `rollback_sql_transaction` on the context (section 10). |
+| `SQLEndTran` with no open transaction | `SQL_SUCCESS`, a no-op (ODBC spec). |
+| Autocommit OFF -> ON with a transaction open | Commits it (ODBC spec); a failure follows OW5 and `SQLSetConnectAttr` returns the error. |
+| `SQLDisconnect` with a transaction open | `25000`; the connection stays connected (ODBC spec). |
+| `SQLFreeHandle` / process exit / crash with a transaction open | Rolled back; presumed abort for any prepare without a decision row. |
+| `SQL_ATTR_TXN_ISOLATION` | Only `SQL_TXN_READ_COMMITTED`. A `READ_UNCOMMITTED` request is substituted (`01S02`); `REPEATABLE_READ` / `SERIALIZABLE` are `HYC00`. |
+| SQL text `BEGIN` / `COMMIT` / `ROLLBACK` (OW11) | `0A000` "use SQLEndTran or SQL_ATTR_AUTOCOMMIT". Accepting the text would let the server state and the Driver Manager's idea of the transaction disagree. |
+
+The CLI is unchanged: `BEGIN` still requires `SET MODE SQL` there.
+
+### 4.3 A failed commit (OW5)
+
+The CLI rule (F11) holds a failed autocommit open, because a refused commit
+must never throw away work the user typed. Over ODBC that rule turns into a
+trap. A client in autocommit mode never calls `SQLEndTran`, so it would meet
+refusals on every later statement for a transaction it never opened. And
+`40001` by definition (SQL class 40, "transaction rollback") tells the client
+the transaction **was rolled back** and should be retried from the start.
+Every ODBC client library and ORM retry loop is written to that meaning.
+
+| Option | Behaviour | Verdict |
+| --- | --- | --- |
+| **A. Roll back and report** | A commit that reaches no decision (lock/reader contention, journal refusal, I/O) is rolled back through `rollback_sql_transaction`. `SQL_ERROR` with `40001` (retryable: contention, R1/R2) or `HY000` (not retryable: R3/R4, I/O; message says the transaction was rolled back). A refused enlistment lock in a manual transaction (D2) also rolls the whole transaction back, so `40001` keeps one meaning. Nothing is lost that the client does not still hold: it has its statements. | **Recommended (gold, ODBC standard).** |
+| B. Hold open (CLI parity) | Failed commit leaves the transaction open; further DML is `25000` until `SQLEndTran`. | Not recommended: it contradicts `40001`'s meaning and strands autocommit clients. |
+
+The policy is a property of the context (`on_commit_failure = RollBack | Hold`).
+ODBC contexts choose RollBack, and the CLI keeps Hold. Its specs do not change.
+
+### 4.4 A failed statement inside a transaction (OW6)
+
+Standard SQL: a statement that fails has no effect, and the transaction goes
+on. Today a staging failure kills the whole transaction (F10). For ODBC that is
+both non-standard and surprising: a client that catches `22001` on its 40th
+INSERT and fixes the value finds its 39 earlier rows gone.
+
+[REC] **Statement savepoint in the core**: before a DML statement stages, record
+each enlisted member's buffer state and journal length. On any failure in that
+statement (validation, capacity, buffer, journal note), restore the buffer to
+the mark and **truncate the journal back to the recorded length**. Truncation is
+required, not tidiness: recovery replays every line under a decision. Then
+report the statement's error. The transaction continues. Exception: a failure
+that rolled the transaction back by OW5 (a `40001` enlistment refusal) is not a
+statement failure.
+
+The CLI gets the same behaviour through the same core [REC]. It is the better
+rule there too. If any SQLSEL spec grades the old whole-transaction rollback
+text, the step must say so and update the spec with the owner's agreement.
+
+Capacity (`TableBuffer::kMaxChanges`, `sqlsel_statement.cpp:4836`) becomes a
+statement failure: `HY000` "transaction would exceed N buffered changes for
+<table>; commit and continue in a new transaction", with the transaction intact.
+
+---
+
+## 5. Locking and multi-user behaviour
+
+### 5.1 Who is an owner (OW3)
+
+Each ODBC connection mints its own `Owner` with `new_owner()` (F3) and passes it
+to every lock call: table, record, reader, journal (`<table>.dbf.tbj.lock`).
+Two connections in one process then refuse each other exactly as two processes
+do (`40001`), and the "borrowed lock" path in enlistment
+(`sqlsel_statement.cpp:4570-4573`) only ever matches the same connection. `LOCK
+WHO` shows the connection's owner string; the owner body should carry
+`member=` when a member is known (WAL doc s13.2).
+
+### 5.2 Readers and the writer (OW4)
+
+Today (F4, F5) a writer's table lock, taken at its first DML, shuts out every
+JOIN reader until it commits or rolls back. A client that opens a manual
+transaction and walks away blocks every ODBC JOIN on that table. Single-table
+SELECT is not blocked, but it can read a commit half-applied (F6).
+
+| Option | Readers during staging | Readers during commit apply | Cost | Verdict |
+| --- | --- | --- | --- | --- |
+| **A. Write-intent lock with commit-time exclusivity** (the SQLite RESERVED / PENDING / EXCLUSIVE ladder, without waiting) | allowed | refused `40001` | M | **Recommended (gold short of WAL).** |
+| B. Today's protocol, plus single-table SELECT takes a reader file | refused `40001` for the whole transaction | refused | S | Fallback: correct but harsh on long transactions. |
+| C. Today's protocol unchanged | JOIN refused, single-table SELECT allowed | single-table SELECT may see a torn commit | 0 | Not acceptable once writes arrive. |
+| D. WAL snapshots first (AIF-178 S2-S4) | allowed | allowed (snapshot) | L+L | The destination, not the first write release (R-e: readers first, writer isolation later). |
+
+Option A in detail [REC]:
+
+1. **Enlistment** takes the table lock as today, with `kind=intent` in the lock
+   body. Toward **writers** it is exactly today's table lock: another writer's
+   enlistment, CLI record locks, CLI `COMMIT`, `APPEND`, `PACK` and `ZAP` are
+   refused (`40001` over ODBC). Toward **readers** it is new: D6 reader files may
+   still be created while only an intent lock exists.
+2. **Commit, before the prepare markers**: the writer sets `pending=1` in its
+   lock body. From then on new reader files are refused (`40001`), so readers
+   drain and cannot starve the writer. It then checks for foreign reader files.
+   If any remain, the commit is refused with `40001` and rolled back (OW5). The
+   pending flag clears when the transaction ends.
+3. **Prepare, decision, apply, sync** run with no reader present. Readers see the
+   table entirely before or entirely after the commit.
+4. **Single-table SELECT** over ODBC and SQLsel now takes the D6 reader file for
+   the statement, as JOIN does. That closes F6. The cost is one sidecar create
+   and delete per statement; D6 already allows a read-only connection to do it.
+5. **No waiting**, the house contract (F4). A client retries on `40001`. A bounded
+   busy-wait (a connection attribute in milliseconds, default 0) can be a later
+   ruling if clients need it.
+6. On WAL-mode tables (AIF-178 S3), reader marks replace reader files and
+   readers stop blocking at all. The intent/pending ladder still orders writers.
+7. **CLI xBase navigation** (`LIST`, `BROWSE`, `SEEK`, `SKIP`) still takes no
+   reader lock and can see a commit land record by record, as it can with any
+   CLI COMMIT today. Changing that is S6 of the WAL lane (platinum, parked).
+
+This changes `xbase_locks` (AIF-150 lock protocol, owner `member.derald`). The
+step must keep the AIF-150 multi-process tests green and extend them (s14).
+
+### 5.3 Granularity (OW3, second half)
+
+Writers stay table-level. Record-level writer concurrency would need a journal
+per transaction instead of per table (R1/R2 make the `.tbj` single-owner),
+record-lock bookkeeping for staged rows, and phantom rules for INSERT. That is
+WAL S5 territory (first-committer-wins). Parked.
+
+### 5.4 Mixed CLI and ODBC writers
+
+- An ODBC writer holds the table lock (intent) from its first DML. A CLI
+  `REPLACE` (record lock), `APPEND`, `COMMIT` of buffered changes, or a CLI SQLsel
+  transaction on that table is refused while it is held.
+- A CLI session with `TABLE ON` buffering holds no lock until its COMMIT. If it
+  read rows, then an ODBC transaction committed changes to them, then the CLI
+  commits, the CLI's values win (last writer wins). That is today's optimistic-free
+  buffering between any two writers, not new with ODBC. [I] It is recorded here
+  because ODBC makes it more likely. The fix is WAL S5 or a commit-time
+  version check; parked.
+- An ODBC enlistment is refused (`40001`) while a CLI session holds the table or
+  record locks, or while its journal is live (R2).
+
+### 5.5 Network shares (OW12)
+
+Until AIF-178 F-4 is fixed, a dead-looking pid on another machine can make one
+host reclaim another host's live lock (F15). With writers that means two
+writers in one table. So [REC]: when the data root resolves to a remote drive
+(`GetDriveTypeW == DRIVE_REMOTE`) or a UNC path, DML is refused `HY000` "writes
+to a network share are not yet supported (host-aware lock reclamation pending)".
+Reads stay allowed. Lift it in WM-12, after F-4 is fixed and SMB create-exclusive
+and append semantics are measured (R-f already requires that measurement).
+
+---
+
+## 6. What other connections and CLI work areas can see
+
+READ COMMITTED, with commit atomicity for every SQLsel/ODBC reader after OW4.
+
+| Observer | This transaction's staged rows | While it commits | After it commits |
+| --- | --- | --- | --- |
+| Same connection, SELECT | **sees them** (D3, WM-5) | n/a | sees |
+| Same connection, UPDATE/DELETE source | sees them (`materialize_dml_source`, `sqlsel_statement.cpp:4881-4940`) | n/a | sees |
+| Another ODBC connection, same or other process | never | refused `40001` (pending/exclusive), never torn | sees, from its next statement |
+| CLI SQLsel SELECT / JOIN (other process) | never | refused `40001`, never torn (after OW4 point 4) | sees |
+| CLI xBase work area: LIST, BROWSE, SEEK (other process) | never | may see some records applied and others not (5.2 point 7) | sees. Record count and header refresh across processes must be measured (s14 `vis.cli-sees-append`), not assumed. |
+| CLI writer on the same table | refused | refused | allowed |
+| Foreign program (VFP, another DBF driver) | never | may see a torn commit; does not honour x64base lock files | sees. This is why OW10 keeps foreign formats read-only. |
+
+Inserted rows have no record number until COMMIT (OI-043 option A, hand-off
+s5.3). A client must not use a staged row's position as an identity. The
+driver returns no "last insert id" in v1.
+
+---
+
+## 7. Index guarantees (OW7)
+
+F7 means an ODBC commit today would leave every index stale with no persistent
+trace: another process's `SEEK` would then return wrong answers silently.
+
+[REC] Rules:
+
+1. **Every index bound to the table is maintained inside the commit**, every
+   tag, not only the active order. The write build of the driver links
+   `xindex` and runs the `SET INDEXTXN ON` path unconditionally for ODBC
+   commits (CDX/LMDB via `index_hooks`; CNX through its realtime maintenance,
+   `SESSION_CLOSEOUT_CNX_REALTIME_INDEX_MAINTENANCE_2026-07-31.md`; INX through
+   rebuild before the table lock drops).
+2. **An index that fails to update after the decision row** leaves the data
+   committed. The client gets `01000` with `SQL_SUCCESS_WITH_INFO`, and the index
+   must carry a **persistent** "needs rebuild" mark that every opener honours by
+   rebuilding or refusing ordered access. The in-memory stale flag (F7) is not
+   enough across processes. If no persistent mark exists for a family, that
+   family stays fail-closed (rule 3).
+3. **Fail-closed until then.** While a family is not yet maintained by the
+   driver (rules 1 and 2 proven by a probe), DML on a table that has an index
+   file of that family, found by the engine's own naming rules for the table, is
+   refused `0A000` "table <t> has a <family> index that ODBC writes cannot
+   maintain yet". Index-free x64 tables are writable from the first slice.
+4. A standalone index the engine does not bind to the table cannot be found
+   and is not maintained, as in every xBase engine. Document it; do not guess.
+5. LMDB is not portable between 32- and 64-bit processes (PDLC open item
+   ODBC-X86). The write release is 64-bit only.
+
+---
+
+## 8. Memo (OW8)
+
+- **First slice:** an INSERT or UPDATE that names a memo column, or a binary
+  memo / General column, is refused `0A000`. This is the CLI's own SQLsel rule
+  (F8). DELETE of a row with a memo is allowed: it is logical and leaves the
+  memo where it is.
+- **Second stage (WM-10)**: measure whether the x64 memo store ever overwrites a
+  stored object in place. If every write creates a new object, memo writes can
+  be **copy-on-write**:
+  1. write the new memo object and sync it (AIF-178 M2 ordering) before the
+     group decision;
+  2. the field's new object id goes through the table buffer and journal like any
+     field value;
+  3. rollback or a crash before the decision leaves an orphan object, never a
+     torn pointer. AIF-163's reclamation lane collects orphans.
+  If the store overwrites in place, memo writes wait for AIF-061.
+- Clients write long data with `SQLPutData` / `SQL_DATA_AT_EXEC` (ODBC's chunked
+  input, the twin of D7's chunked reads). That is part of WM-10.
+- Non-x64 memo writes stay refused (b82238c60, AIF-180). OW10 makes that moot
+  for ODBC anyway.
+
+---
+
+## 9. NULL vs blank on write (OW9)
+
+| Client sends | Field | Result |
+| --- | --- | --- |
+| SQL NULL (`NULL` literal, or a parameter with `SQL_NULL_DATA`) | declared NULL | stored NULL |
+| SQL NULL | not declared NULL | `23000`, naming the field (F9) |
+| SQL NULL, connection has the D1 blank-as-NULL opt-in on | non-nullable **D or L** | stores **blank**, `01000` info. This is the mirror of D1: a client that read a blank date as NULL and writes the row back unchanged gets the same bytes. Not extended to other types, because D1 covers only D and L. |
+| column omitted from INSERT | nullable / not nullable | NULL (R2) / blank |
+| `''` | C | blank (spaces). Not NULL (R3). |
+| `''` | N, F, I, B, Y | `22018`. A blank number is written only by omitting the column. |
+| `''` | D | `22007`. A blank date is written only by omission or the D1 opt-in. |
+| C value wider than the field | C | `22001`, no truncation (`sqlsel_statement.cpp:4566-4570` area) |
+| number too large for N(n,d) / I / Y | numeric | `22003` |
+| more decimals than N(n,d) holds | numeric | rounded to the field's decimals, `01S07` (fractional truncation). Measure what SQLsel does today first, and align with the engine's REPLACE rounding. |
+| non-ASCII text (`SQL_C_WCHAR`) | C | `22018`, the same as parameters and reads today, until the code-page ruling. |
+
+Trailing spaces in C are not preserved on read (`rtrim_copy`), so `'abc '`
+reads back as `'abc'`. That is the DBF fixed-width rule. Document it in the
+contract.
+
+---
+
+## 10. Rollback, crash and recovery
+
+- **`SQLEndTran(SQL_ROLLBACK)`**: buffers discarded, journals deleted (a decided
+  journal refuses deletion by design, `journal_note_rollback`), locks this
+  context acquired released, prior buffer policy restored
+  (`release_sql_transaction`, `sqlsel_statement.cpp:4471-4516`). DBF, index and
+  memo bytes are unchanged. With OW8's second stage, a rolled-back memo write
+  leaves an orphan object, collected by AIF-163.
+- **Statement failure**: OW6. **Commit failure**: OW5.
+- **Crash before the decision row**: presumed abort. The next opener discards
+  the journal; AIF-178 M1 makes recovery skip a log whose owner is alive.
+- **Crash after the decision row**: the next `USE` replays it (CLI). **The
+  driver must do the same (F14)** [REC]:
+  - a read-write connection opening such a table runs
+    `recover_table_buffer_journal` before its first read or write;
+  - a read-only connection may not replay (it never writes table bytes, D6). It
+    refuses the table with `HY000` "table <t> has a committed transaction not yet
+    applied; open it once read-write or in the CLI to recover", and never
+    returns the pre-commit rows as current.
+- **Durability**: `SQL_SUCCESS` from a commit means the redo log and decision
+  row were synced, then the DBF was synced before the log was deleted (F16).
+  Advertise nothing weaker or stronger.
+
+---
+
+## 11. Which table formats are writable (OW10)
+
+| Option | Writable over ODBC | Verdict |
+| --- | --- | --- |
+| **A. x64 only** | x64 (DBF64). dBASE III, FoxPro 2.6 and VFP tables return `0A000` "table format is read-only over ODBC" on DML. | **Recommended.** |
+| B. x64, plus dBASE/FoxPro/VFP tables with no index file, no memo column written and (VFP) no nullable field | as A, plus those | Possible later. Each condition is a guard someone must keep true. |
+
+Why A:
+
+- x64base has no writer for the other products' index files (`.cdx` as VFP
+  means it, `.idx`, `.mdx`, `.ndx`). x64base's own CDX is an LMDB container, a
+  different thing (knowledge `FACT_CDX_AND_CNX_ARE_CONTAINERS_NOT_THE_INDEX`). A
+  write would leave the product's own index stale for every VFP or dBASE program
+  that opens it.
+- VFP and dBASE programs lock with OS byte-range locks and do not see x64base
+  lock files, and x64base does not see theirs. Two writers could overwrite each
+  other with no refusal on either side. That is real corruption, not a
+  staleness.
+- The x64 writer does not emit VFP `_NullFlags` (open design question), and
+  memo writes into FPT/DBT are AIF-180's background lane (W-a..W-g).
+- Reads of all formats stay as they are.
+
+Revisit B when AIF-180 lands an FPT writer and someone owns foreign-index
+detection.
+
+---
+
+## 12. SQLSTATE map for write mode
+
+Adds to hand-off section 6; categories come from the seam (WM-2), never from
+parsing text.
+
+| Cause | SQLSTATE | Transaction afterwards |
+| --- | --- | --- |
+| DML on a read-only connection (OW2) | `25006` | unchanged |
+| table lock / reader / pending refused at enlistment (D2, OW4) | `40001` | **rolled back** (OW5) |
+| journal refused R1 / R2 (s5.5) | `40001` | rolled back |
+| journal refused R3 (kept committed log) / R4 (I/O) | `HY000`, no retry advice for R3 | rolled back |
+| commit not decided: contention / other | `40001` / `HY000` | rolled back (OW5) |
+| committed, a member's apply or an index update unfinished | `01000` with `SQL_SUCCESS_WITH_INFO` | committed |
+| UPDATE/DELETE without WHERE (D4); memo write (OW8); foreign format (OW10); index family not maintained (OW7); transaction-control text (OW11) | `0A000` | statement failed, transaction continues (OW6) |
+| NULL into non-nullable | `23000` | statement failed, continues |
+| too wide / out of range / not a number / bad date | `22001` / `22003` / `22018` / `22007` | statement failed, continues |
+| buffer capacity | `HY000` with the limit | statement failed, continues |
+| network share (OW12) | `HY000` | statement failed, continues |
+| table needs recovery, read-only connection (s10) | `HY000` | n/a |
+| `SQLDisconnect` with a transaction open | `25000` | unchanged |
+
+`SQLRowCount` after DML is the number of rows inserted, updated or deleted by
+that statement. Access and .NET use a row count of 0 to detect a write
+conflict, so it must be exact.
+
+### 12.1 What the driver advertises once writes land
+
+`SQL_TXN_CAPABLE` = `SQL_TC_DML`; `SQL_DEFAULT_TXN_ISOLATION` and
+`SQL_TXN_ISOLATION_OPTION` = `SQL_TXN_READ_COMMITTED`;
+`SQL_MULTIPLE_ACTIVE_TXN` = `Y` (after OW1/OW3); `SQL_DATA_SOURCE_READ_ONLY`
+per connection; `SQL_CURSOR_COMMIT_BEHAVIOR` and `..._ROLLBACK_BEHAVIOR` =
+`SQL_CB_PRESERVE` (results are fully materialized and statements re-parse;
+prove it with a probe); `SQL_INSERT_STATEMENT` = `SQL_IS_INSERT_LITERAL`. No
+change to: `SQL_ROW_UPDATES` (N), `SQL_POS_OPERATIONS` (0), read-only
+concurrency, DDL (none), batch support (0), `SQL_PARAM_ARRAY_*` (no arrays in
+v1: `SQL_ATTR_PARAMSET_SIZE` > 1 is `HYC00`). Same principle as ODBC-013:
+advertise only what a probe proves.
+
+---
+
+## 13. Not in this design (parked)
+
+Positioned updates (`SQLSetPos`, `SQLBulkOperations`, `WHERE CURRENT OF`) and
+keyset cursors; parameter arrays; DDL (`CREATE`/`DROP`/`ALTER`); `INSERT ...
+SELECT`; last-insert-id / generated keys (keys are minted at append);
+record-level writer concurrency and writer snapshot isolation (WAL S5, R-e);
+non-ASCII text writes (code page); a busy-wait timeout; identity-gated writes;
+dBASE/VFP writes (OW10 B); out-of-process server (OW1 C).
+
+Unknown to check during WM-3 [I]: whether BEFORE/AFTER triggers registered in a
+CLI session are stored with the table or live only in that session. If the
+latter, they do not fire for ODBC writes (nor for another CLI process).
+Document whichever is true.
+
+---
+
+## 14. Test and proof plan
+
+**Every step keeps the engine net green**: `REGRESSION CURATED SUITE` (39/39),
+the 18 SQLSEL specs, the journal version gate (102/102), full main CTest, the
+binding CTest, and the inspection harness (`Invoke-OdbcInspection.ps1`, exit 0)
+with its report committed. WM-3 changes CLI code, so CLI transcripts graded by
+exact text must stay byte-identical.
+
+**Byte discipline.** Read probes keep their byte-identical guard. Every write
+probe states the exact expected difference (the records touched and the header
+count) and fails on any other byte change in the DBF, memo or index files.
+
+**New harness probe kinds** (`tools/odbc_inspect/probes.psd1`): `dml`, `txn`,
+`concurrency` (two connections in one process; two processes), `crash`, `cli`
+(drives `dottalkpp.exe` beside the driver).
+
+| Group | Probes |
+| --- | --- |
+| Access mode | `write.readonly-default` (`25006`), `write.access-readwrite`, `write.access-attr-substituted` (`01S02`) |
+| Autocommit DML | `write.insert` (row count 1; a second connection sees it), `write.update-param`, `write.delete-param`, `write.multi-row-values`, `write.no-where` (`0A000`, D4), `write.rowcount-zero` |
+| Values (OW9) | `write.null-nullable`, `write.null-not-nullable` (`23000`), `write.blank-as-null-roundtrip` (D/L with opt-in), `write.empty-string-c`, `write.empty-numeric` (`22018`), `write.overwide` (`22001`), `write.overflow` (`22003`), `write.decimals` (`01S07`) |
+| Gates | `write.foreign-format` (VFP and dBASE fixtures, `0A000`), `write.memo` (`0A000`, first slice), `write.indexed-table` (`0A000` until WM-8, then GAP-CLOSED), `write.txn-text` (`0A000`), `write.network-share` (UNC root, `HY000`) |
+| Transactions | `txn.commit`, `txn.rollback` (all files byte-identical to before), `txn.read-own-writes` (D3), `txn.no-dirty-read` (second connection), `txn.statement-atomic` (third INSERT fails, first two survive, transaction alive, journal length restored), `txn.multi-table` (one group decision), `txn.autocommit-on-commits`, `txn.disconnect-open` (`25000`), `txn.capacity` |
+| Locking (OW3/OW4) | `lock.two-conn-one-process` (second writer gets `40001` and is rolled back; the first is untouched), `lock.two-processes`, `lock.reader-during-staging` (allowed), `lock.commit-with-reader` (`40001`, rolled back), `lock.pending-blocks-new-reader`, `lock.single-select-not-torn`, `lock.cli-replace-refused`, `lock.cli-holds-odbc-refused` |
+| Journal (s5.5) | `journal.r2-foreign-owner` (`40001`, no table bytes changed), `journal.r3-kept-log` (`HY000`, not retryable) |
+| Crash (s10) | test-only hook `X64BASE_ODBC_TEST_CRASH_AT=prepare|decision|apply-1`, compiled in test builds only: `crash.before-decision` (nothing applied after reopen), `crash.after-decision` (replayed by a read-write connection; read-only connection refuses), `crash.stale-lock-reclaimed` |
+| Visibility (s6) | `vis.cli-sees-commit` (CLI `LIST` in another process), `vis.cli-sees-append` (record count refresh), `vis.cli-seek-after-insert` (after WM-8) |
+| Clients | `.NET` `OdbcTransaction` commit/rollback and `ExecuteNonQuery` row counts; Access linked table update (manual, WM-11); DBeaver or LibreOffice Base if available |
+
+**Oracle.** Run each DML probe's script through SQLite as well and compare the
+final table contents (AIF-169 cascade prior art,
+`validate_sqlsel_oracle_rows`). This catches wrong answers that a
+"did it error" probe cannot see.
+
+**Multi-process harness.** Extend the AIF-150 lock-protocol test
+(`src/tests/test_lock_protocol.cpp`, G6 pattern) for intent/pending/reader
+interleavings, so OW4 is proven below the driver, not only through it.
+
+---
+
+## 15. Ordered implementation steps
+
+Sizes: S under a day, M one to three, L more. Each step: harness run, closeout
+with a Good Neighbor block, commit of own hunks only. ODBC step numbers
+(ODBC-019 onward) are Codex's to assign.
+
+| Step | What | Depends on | Size |
+| --- | --- | --- | --- |
+| WM-0 | Owner rulings on OW1-OW12 recorded in this file and in the hand-off s10. | cards | - |
+| WM-1 | Journal refusal categories and SQLSTATE hints (hand-off s5.5 items 1-4). Touches AIF-178's `table_state.cpp`: signature and the four return sites only; run the journal gate. | - | S |
+| WM-2 | Statement result seam for DML and transaction control: `StatementResult { RowCount, Diagnostics with categories }` (hand-off s2.3). The CLI renders it byte-identically. | WM-1 | M |
+| WM-3 | **Per-connection DML core (OW1, OW3).** Move `SqlTransactionState` and enlistment into a context. Key buffer and journal state by area within the context, not by process slot. Pass `Owner` explicitly. Decouple `commit_group` from CLI output (sink) and settings. A `sqlsel_dml` library the driver can link. The CLI uses one default context. Do this as several commits. | WM-2 | L |
+| WM-4 | Statement savepoint (OW6), commit-failure policy per context (OW5). | WM-3 | M |
+| WM-5 | D3: SELECT overlays the context's staged rows inside a transaction; `SQLSEL_BUFFER_VIS` stays green outside. | WM-3 | M |
+| WM-6 | Lock ladder (OW4) in `xbase_locks`: intent kind, pending flag, commit-time reader check; single-table SELECT reader file; `LOCK WHO` shows intent/pending; multi-process tests. | WM-3 | M |
+| WM-7 | **Driver write mode, index-free x64 tables**: OW2 access, autocommit attribute, `SQLEndTran`, DML through `SQLExecDirect`/`SQLPrepare` (markers rendered as today), `SQLRowCount`, isolation attribute, `SQLGetInfo` (12.1), gates OW7-interim/OW8/OW10/OW11/OW12, D4, recovery-on-open (s10). All `write.*`, `txn.*`, `lock.*`, `journal.*` probes. | WM-4, WM-5, WM-6 | L |
+| WM-8 | Index maintenance in the commit (OW7 rules 1-2): write build links `xindex`; persistent needs-rebuild mark; lift the fail-closed gate per family as its probe passes. | WM-7 | M-L |
+| WM-9 | Crash probes and the test-only crash hook. | WM-7 | M |
+| WM-10 | Memo store measurement, then copy-on-write memo writes and `SQLPutData` (OW8), or a recorded hand-off to AIF-061. | WM-7 | M |
+| WM-11 | Client matrix: .NET transactions, Access linked tables (needs `SQLStatistics` with a unique index), DBeaver/LibreOffice; each finding becomes a probe. | WM-8 | M |
+| WM-12 | Network shares: AIF-178 F-4 host-aware stale rule, SMB measurement, lift OW12. | WM-7 | M |
+| WM-13 | Contract doc section, hand-off update, user manual page, release note. First write release = WM-1..WM-9 plus WM-13. | - | S |
+
+Critical path to a first write release: WM-1, WM-2, WM-3, then WM-4/5/6 in any
+order, then WM-7, WM-8, WM-9, WM-13.
+
+---
+
+## Good Neighbor / ownership
+
+WHAT_CHANGED: one new documentation file, this one. No source, spec, registry,
+build or website file was changed.
+WHOSE_AREA: AIF-177 (steward member.ai.codex). The design reaches into AIF-074
+(SQLsel), AIF-178 (`table_state.cpp`, WAL), AIF-150 (lock protocol) and AIF-061
+/ AIF-163 (memo). Each step that edits those names it in its own Good Neighbor
+block.
+AUTHORIZATION: Derald, project thread 2026-12-04 ("next"; ODBC write mode is the
+agreed next ODBC step; documentation only, Codex implements).
+VERIFY: re-read the `file:line` citations in section 1 at the current HEAD.
+UNDO: delete this file.
+RESIDUE: none.
