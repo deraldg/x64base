@@ -263,6 +263,12 @@ dottalkpp/data/schemas/*.txt
 dottalkpp/data/schemas/help/**
 dottalkpp/data/schemas/locale/**
 dottalkpp/data/schemas/tables/**
+# NULL_CONVERT (curated suite) reads these three fixtures. Missed by the
+# 2026-12-04 promotion and caught by the staging suite run, not by the
+# closure check, which only covers the .dts files the registry names.
+dottalkpp/data/null_convert_import.psv
+dottalkpp/data/schemas/null_convert_ddl.schema.json
+dottalkpp/data/schemas/null_convert_ddlx.schema.json
 dottalkpp/data/scripts/*.dts
 dottalkpp/data/scripts/*.DTS
 dottalkpp/data/scripts/*.txt
