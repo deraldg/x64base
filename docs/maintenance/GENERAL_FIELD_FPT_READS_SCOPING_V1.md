@@ -2,7 +2,7 @@
 
 Status: **design and scoping only, review-needed. No source changed.**
 Rulings: G-e **decided** 2026-12-04; G-0 and G-a, G-b, G-c, G-f taken by
-default in section 8a (reversible); G-g **decided** (AIF-070); G-d **decided** (unwrap yes, x64 conversion later).
+default in section 8a (reversible); G-g **decided** (AIF-070); G-d **decided** (unwrap yes, x64 conversion later); W-a..W-g **decided** (8e, lane AIF-180).
 **PARKED, then RESUMED 2026-12-04** ("if it is a short job proceed"); the
 quick reader is built, see section 8a. Earlier note: No AIF claimed. Pick up on
 his ask. He would like a quick FPT reader when it resumes: the fast path is a
@@ -15,9 +15,13 @@ framed below as a NEW capability to decide on, not a missing piece.
 Owner: `member.derald`. Author: `member.ai.claude` (Claude, project thread
 "Scope General field reads"). Date: 2026-12-04.
 Baseline: `development` at `231fc011d`.
-Lane: **AIF-070, the memo lane** (Virtual Workspaces & Memo-Resident
-Mini-Databases). Ruled G-g 2026-12-04, no new AIF (owner rule 2026-08-30,
-R133: subsets are grandfathered).
+Lane: **AIF-180, VFP and dBASE memo files** (claimed 2026-12-04, claim
+`coordination/aif/AIF-180.claim`; owner: "it needs it's own aif -- vfp and
+dbase memos are new territory"). AIF-180 owns the `.fpt` reader, the `.dbt`
+slot, W0 and the writer plan (sections 8a, 8c, 8d, 8e). **G content as a DTX
+object type stays in AIF-070**, the memo lane, per G-g (section 8, 5a of
+`MEMO_RESIDENT_MINIDB_V1.md`). Sections written before the split still say
+AIF-070; read them as AIF-180 except where they speak of the DTX object type.
 
 Evidence tiers: `source-evidenced` (read in source, cited `file:line`),
 `runtime-proven` (run here, platform named), `planned` (this design).
@@ -377,7 +381,7 @@ Runtime-proven, Windows host, MSVC Release:
 
 ## 8c. FPT writes -- scoping, design only, NOT BUILT (owner "yes", 2026-12-04)
 
-Lane AIF-070. Asked for: REPLACE/APPEND into M, creating VFP tables with memo
+Lane AIF-180 (was filed under AIF-070 until the split, 8e). Asked for: REPLACE/APPEND into M, creating VFP tables with memo
 fields, block allocation and reuse, PACK, locking, the journal and AIF-178
 durable sync, plus P fields, VFP binary M, and code pages beyond cp1252.
 Everything below was measured on scratch copies (Windows host, MSVC Release
@@ -598,6 +602,34 @@ later (CDX/IDX for FoxPro, NDX/MDX for dBASE); none of those is in scope here.
   It still displays as it always did, so no existing data is hidden.
 
 Writes to `.dbt` memo fields were already refused by W0.
+
+## 8e. W rulings DECIDED and the lane split (owner, 2026-12-04)
+
+Owner, project chat 2026-12-04, on the seven questions in 8c.5: "We can go with
+these recommendations but as a background project, when we are idle -- waiting
+or other results. it needs it's own aif -- vfp and dbase memos are new
+territory".
+
+| Id | Ruling |
+|---|---|
+| W-a | **Match VFP**: rewrite in place when it fits, else append and abandon; PACK reclaims. No free list. |
+| W-b | **Refuse BUFFER ON** for tables with FPT memo fields in the first cut; TBJ support later. |
+| W-c | Built (W0, `b82238c60`). |
+| W-d | Built (W0, `b82238c60`); COPY carries memo text once the writer exists. |
+| W-e | **Single-byte Windows code pages plus DOS 437/850**, read and write; double-byte refuses. |
+| W-f | **G and P writes stay refused**; reads and COPY MEMO stay. |
+| W-g | **Refuse** a character the code page cannot hold, naming it; never substitute. |
+
+**Schedule: background.** W1-W4 (8c.6, about five and a half days) are worked
+only when the owner says there is idle time -- while waiting on other results
+-- and never ahead of foreground work. Nothing of W1-W4 is started.
+
+**Lane.** New AIF-180 for VFP and dBASE memo files (reader, `.dbt` slot,
+writer, PACK/ZAP, code pages). G content as a DTX object type stays in
+AIF-070. Pending, not done here: the AIF-180 intake-queue row and its
+`projects.yaml` lane entry. Both files carry other sessions' uncommitted edits
+today, so the row waits until they are clean. The claim file is the
+allocation of record until then.
 
 ## 9. What this does not claim
 
