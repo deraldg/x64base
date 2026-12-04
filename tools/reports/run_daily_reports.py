@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """run_daily_reports.py -- the one entry point the daily scheduled task calls.
 
-Runs each private daily report with --daily: the open-items + R backlog view and
-the command contract inventory. Each writes its live page to docs/reports/, a
+Runs each private daily report with --daily: the open-items + R backlog view,
+the command contract inventory, and the check on Codex's 06:00 project-tracker
+run (check_codex_tracker.py; the task runs at 06:30 so Codex has posted first).
+Each writes its live page (or dated note) to docs/reports/, a
 dated snapshot and one history row to docs/reports/daily/ (gitignored). Output
 of every run is appended to docs/reports/daily/run.log, because a scheduled task
 has no console and a failure nobody can read is a failure nobody fixes.
@@ -25,7 +27,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 DAILY = ROOT / 'docs' / 'reports' / 'daily'
-REPORTS = ['build_open_items_report.py', 'build_contract_inventory_report.py']
+REPORTS = ['build_open_items_report.py', 'build_contract_inventory_report.py',
+           'check_codex_tracker.py']
 
 
 def main() -> int:

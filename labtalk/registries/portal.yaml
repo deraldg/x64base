@@ -281,7 +281,7 @@ sections:
         generator: ../tools/reports/build_open_items_report.py
         source: coordination/OPEN_ITEMS.md + docs/ai-friendly/R_RULING_REGISTER_V1.md
         schedule: >-
-          Daily 06:15 local via the DotTalkDailyReports scheduled task
+          Daily 06:30 local via the DotTalkDailyReports scheduled task
           (tools/reports/run_daily_reports.py). Dated snapshots and the history file land
           in docs/reports/daily/ (gitignored). Live view: http://localhost:3000/AI/open-items
       - id: report.contract_inventory
@@ -295,7 +295,7 @@ sections:
           @dottalk.usage v1 blocks via tools/fullstack_docs/contract_inventory.py (git ls-files
           census, git log --since window) + @dottalk.file headers via source_census.py
         schedule: >-
-          Daily 06:15 local via the DotTalkDailyReports scheduled task, window "7 days ago".
+          Daily 06:30 local via the DotTalkDailyReports scheduled task, window "7 days ago".
           Live view: http://localhost:3000/AI/contracts
     local_server: ../tools/reports/serve_dynamic_reports.py
     generator: ../tools/reports/build_reports.py
