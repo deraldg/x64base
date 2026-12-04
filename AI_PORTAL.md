@@ -8,6 +8,21 @@
 > `development`. Full rule + the recorded failure it prevents: the "Baseline
 > branch -- enumerate first" section under the Outside-AI Delivery Rule below.
 
+> **Hosted AI with web access only (no clone, no mount).** If GitHub's rendered
+> `blob/development/...` pages do not load for you, fetch the raw files. Start
+> with these four, in order:
+>
+> ```
+> https://raw.githubusercontent.com/deraldg/x64base/development/AI_README.md
+> https://raw.githubusercontent.com/deraldg/x64base/development/labtalk/ai_portal/AI_TIER1_SEED_V1.md
+> https://raw.githubusercontent.com/deraldg/x64base/development/labtalk/ai_portal/TIER0_STATE.md
+> https://raw.githubusercontent.com/deraldg/x64base/development/AI_PORTAL.md
+> ```
+>
+> The raw URLs for the rest of the start order are listed once, at the top of
+> `AI_README.md`, so they cannot drift between two copies. You deliver a
+> reviewable change package, not edits (the Outside-AI Delivery Rule below).
+
 Status: **Alpha/Experimental**
 Audience: AI development partners and maintainers
 Published location: repository root as `AI_PORTAL.md`

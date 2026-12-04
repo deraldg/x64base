@@ -2,6 +2,52 @@
 
 Root start point for a new AI assistant working in this repo.
 
+## Hosted AI with web access only (no clone, no mount)
+
+If you reach this repo only through a browser or a fetch tool, GitHub's
+rendered `blob/development/...` pages may not load for you. Fetch the RAW
+files below instead. **`development` is the baseline.** `main` is a lagging
+public snapshot: do not derive current state from it (AI_PORTAL.md, "Baseline
+branch -- enumerate first"). Record which of these you actually fetched.
+
+Core four, in this order:
+
+```
+https://raw.githubusercontent.com/deraldg/x64base/development/AI_README.md
+https://raw.githubusercontent.com/deraldg/x64base/development/labtalk/ai_portal/AI_TIER1_SEED_V1.md
+https://raw.githubusercontent.com/deraldg/x64base/development/labtalk/ai_portal/TIER0_STATE.md
+https://raw.githubusercontent.com/deraldg/x64base/development/AI_PORTAL.md
+```
+
+The rest of the start order (step numbers match the table in "THIS FILE IS THE ONE FRONT DOOR" below):
+
+```
+0b https://raw.githubusercontent.com/deraldg/x64base/development/labtalk/ai_portal/AI_AGENT_LAWS_SEED_V1.md
+2  https://raw.githubusercontent.com/deraldg/x64base/development/docs/agents/CURRENT_TARGET.md
+3  https://raw.githubusercontent.com/deraldg/x64base/development/labtalk/ai_portal/DEVELOPMENT_FLOW_AUTHORITY_SEEDS_V1.md
+5  https://raw.githubusercontent.com/deraldg/x64base/development/labtalk/ai_portal/SDLC_FAST_START_SEED_V1.md
+6  https://raw.githubusercontent.com/deraldg/x64base/development/labtalk/ai_portal/SCOPE_CALIBRATION_SEED_V1.md
+7  https://raw.githubusercontent.com/deraldg/x64base/development/labtalk/ai_portal/AI_ENGINEERING_STANDARDS_SEED_V1.md
+8  https://raw.githubusercontent.com/deraldg/x64base/development/labtalk/ai_portal/SOURCE_MUTATION_CONTRACT_GATE_SEED_V1.md
+9  https://raw.githubusercontent.com/deraldg/x64base/development/labtalk/ai_portal/DOTTALKPP_DOTSCRIPT_READINESS_SEEDS_V1.md
+   https://raw.githubusercontent.com/deraldg/x64base/development/labtalk/ai_portal/RECALL_FALLBACK_TABLE_V1.md
+```
+
+Step 4 (the local-access checklist) is for agents that write to the tree; a
+hosted agent skips it. The **latest closeout** has no fixed name: `TIER0_STATE.md`
+names it under "Latest dated closeout filename"; fetch it from
+`https://raw.githubusercontent.com/deraldg/x64base/development/docs/maintenance/`
+plus that filename. raw.githubusercontent caches, so append a query string such
+as `?cb=1` and compare Tier 0's recorded HEAD with the development ref.
+
+**What you deliver.** A hosted AI does not change the tree. It returns a
+reviewable change package tied to the development commit it read (AI_PORTAL.md,
+"Outside-AI Delivery Rule"), using:
+
+```
+https://raw.githubusercontent.com/deraldg/x64base/development/docs/maintenance/OUTSIDE_AI_DELIVERY_PACKAGE_TEMPLATE_V1.md
+```
+
 **If you can mount `D:\code\ccode`, do it BEFORE reading anything else** --
 `CLAUDE.md` is injected on mount, carries the newest corrections with full
 authority, and supersedes anything you read remotely (added 2026-09-23,
