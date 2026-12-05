@@ -1,0 +1,66 @@
+MSBuild version 17.14.60+43b635718 for .NET Framework
+
+  Checking File Globs
+  memo.vcxproj -> D:\code\ccode\build\src\memo\Release\memo.lib
+  xindex.vcxproj -> D:\code\ccode\build\src\xindex\Release\xindex.lib
+  xbase.vcxproj -> D:\code\ccode\build\src\xbase\Release\xbase.lib
+  dottalk_tvui.vcxproj -> D:\code\ccode\build\src\tv\Release\dottalk_tvui.lib
+  dottalk_value.vcxproj -> D:\code\ccode\build\src\Release\dottalk_value.lib
+  xexpr.vcxproj -> D:\code\ccode\build\src\xexpr\Release\xexpr.lib
+  sqlsel_statement.cpp
+  sqlsel.vcxproj -> D:\code\ccode\build\src\sqlsel\Release\sqlsel.lib
+  bbs_store.cpp
+  append_support.cpp
+  build_stamp.cpp
+  cmd_autodbf.cpp
+  cmd_calcwrite.cpp
+  cmd_commit.cpp
+  cmd_delete.cpp
+  cmd_import.cpp
+  cmd_importsql.cpp
+  cmd_lock.cpp
+  cmd_recall.cpp
+  cmd_regression.cpp
+  cmd_replace.cpp
+  cmd_replace_multi.cpp
+  cmd_rollback.cpp
+  cmd_set.cpp
+  cmd_sql_help.cpp
+  cmd_sql_insert.cpp
+  cmd_sql_select.cpp
+  cmd_unlock.cpp
+  cmd_version.cpp
+  cmd_workspace.cpp
+  group_log.cpp
+  sqlsel_context_regression.cpp
+  table_commit_core.cpp
+  table_state.cpp
+  hierarchy_service.cpp
+  identity_admin.cpp
+  identity_dbf_store.cpp
+  message_catalog.cpp
+  dottalkpp.vcxproj -> D:\code\ccode\build\src\Release\dottalkpp.exe
+MSBuild version 17.14.60+43b635718 for .NET Framework
+
+  Checking File Globs
+  memo.vcxproj -> D:\code\ccode\build\src\memo\Release\memo.lib
+  xindex.vcxproj -> D:\code\ccode\build\src\xindex\Release\xindex.lib
+  xbase.vcxproj -> D:\code\ccode\build\src\xbase\Release\xbase.lib
+  group_log.cpp
+  table_state.cpp
+  test_journal_version_gate.cpp
+  Generating Code...
+  dottalkpp_journal_version_gate_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_journal_version_gate_test.exe
+MSBuild version 17.14.60+43b635718 for .NET Framework
+
+  Checking File Globs
+  memo.vcxproj -> D:\code\ccode\build\src\memo\Release\memo.lib
+  xindex.vcxproj -> D:\code\ccode\build\src\xindex\Release\xindex.lib
+  xbase.vcxproj -> D:\code\ccode\build\src\xbase\Release\xbase.lib
+  group_log.cpp
+  table_state.cpp
+  test_table_state_store.cpp
+  Generating Code...
+  dottalkpp_table_state_store_test.vcxproj -> D:\code\ccode\build\src\Release\dottalkpp_table_state_store_test.exe
+build exit 0
+GATES DONE

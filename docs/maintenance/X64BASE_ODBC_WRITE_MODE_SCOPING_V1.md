@@ -76,8 +76,8 @@ Section 15 orders the work into fourteen steps; section 14 is the proof plan.
 | F2 | The driver declares itself read-only: `SQL_ATTR_ACCESS_MODE` accepts only `SQL_MODE_READ_ONLY`; `SQL_ATTR_AUTOCOMMIT` other than ON is HYC00 "Transactions are unsupported"; `SQL_TXN_CAPABLE` is `SQL_TC_NONE`; `SQL_DATA_SOURCE_READ_ONLY` is `Y`; preparation is SELECT-only. | `bindings/odbc/src/driver.cpp:469-474`, `:584`, `:598`, `:1554` [V] |
 | F3 | Process-global state: one `static SqlTransactionState` per process; table-buffer state keyed by work-area slot; one lock owner per process ("singleton per process"). The owner-aware lock API already exists: `try_lock_table(area, Owner)`, `try_lock_record(area, recno, Owner)`, `new_owner()`. | `sqlsel_statement.cpp:4335-4382`; hand-off s7; `include/xbase_locks.hpp:48-49`, `:94`, `:125`, `:138` [V] |
 | F4 | A table enlists lazily on its first DML statement and takes a non-blocking table lock then, held to COMMIT/ROLLBACK. Locks never wait; opposite acquisition orders give a refusal, not a deadlock. | `sqlsel_statement.cpp:4537-4605` (lock at `:4574`), comment `:4357-4374` [V] |
-| F5 | D6 reader files: JOIN readers are refused while a foreign table lock exists, and writers are refused while a foreign reader exists. Single-table SELECT takes no lock. | hand-off s10 D6 [RULED]; `include/xbase_locks.hpp:98-100` [V] |
-| F6 | The commit applies record by record. An unlocked single-table reader can therefore see part of a multi-row commit. | `src/cli/cmd_commit.cpp:363-530` (per-record apply) [V]; the torn read itself [I, not measured] |
+| F5 | D6 reader files: JOIN readers are refused while a foreign table lock exists, and writers are refused while a foreign reader exists. Single-table SELECT takes no lock. **Changed in WM-6** (s15.1): a write-intent lock admits readers, and single-table SELECT takes a lease. | hand-off s10 D6 [RULED]; `include/xbase_locks.hpp:98-100` [V] |
+| F6 | The commit applies record by record. An unlocked single-table reader can therefore see part of a multi-row commit. **Fixed in WM-6** for SQL transactions (s15.1). | `src/cli/cmd_commit.cpp:363-530` (per-record apply) [V]; the torn read itself [I, not measured] |
 | F7 | The driver is built with indexes OFF. COMMIT maintains CDX/LMDB per record only under `SET INDEXTXN ON` (default OFF). Otherwise it marks the area stale and rebuilds CNX/INX for the **active order only**. The stale mark lives in process memory. | `bindings/odbc/CMakeLists.txt:9-10`; `cmd_commit.cpp:17-24`, `:156-160`, `:431-492`, `:537-600`; `include/cli/table_state.hpp:171-205` [V] |
 | F7a | The pieces for an LMDB-free index build exist. `DOTTALK_INDEX_MODE=LEGACY` builds `xindex` without LMDB. The native CDX-V64 backend (`CdxNativeBackend`) serves a `.cdx` with no LMDB, but only a `.cdx` under a mounted ramfs root is routed to it; a disk `.cdx` always goes to the LMDB `CdxBackend` and fails without an LMDB env. Native CDX does not maintain incrementally: `upsert`/`erase` only set `stale_` ("batch-family contract"), and `rebuild()` rewrites the container. CNX has realtime maintenance (XIDX-TXN-02 M1). The index manager already reports a false-to-true `wasStale()` transition across an apply as "not maintained". | `CMakeLists.txt:220-245`; `src/xindex/index_manager.cpp:111-125` (ramfs route), `:200-230` (disk route, LMDB env gate), `:700-708`; `src/xindex/cdx_native_backend.cpp:381-420`, `:523-537`; knowledge `FACT_CDX_FALLS_BACK_TO_CNX_MODE_IN_A_VDISK`; `SESSION_CLOSEOUT_CNX_REALTIME_INDEX_MAINTENANCE_2026-07-31.md` [V] |
 | F8 | SQLsel refuses memo-field DML "until the memo store joins the DBF WAL atomicity boundary". AIF-061 (memo/WAL atomicity) is design-intended, not started. AIF-178 M2 syncs the memo before the DBF. Non-x64 memo writes are refused everywhere. | `sqlsel_statement.cpp:4762-4763`; `docs/maintenance/AI_MEMO_WAL_ATOMICITY_LANE_V1.md:3`; AIF-178 closeout; commit `b82238c60` [V] |
@@ -1170,6 +1170,79 @@ order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when 
     SQLSEL_DML's oracle 6/6 (transcript identical to `_wm4c` apart from
     banner, verse, and the S2 / O2 rows above), date-forms probe identical,
     curated PASS, CTest 50/50, driver ctest 5/5, ODBC inspection 93 PASS.
+- **WM-6 done** (2026-12-05 PT, review-needed until committed; owner "green -
+  go"). The lock ladder, OW4 option A (s5.2). Changes `xbase_locks` (AIF-150
+  protocol, owner `member.derald`).
+  - Enlistment takes a **write-intent** table lock
+    (`try_lock_table_intent`): the lock body carries `kind=intent`, written
+    before the `owner=` line so a reader that catches the file half written
+    and still finds an owner has seen the kind too. Toward writers it is the
+    table lock it was: another owner's table lock, intent lock or record lock
+    is refused. Toward readers it is new: reader leases may still be taken,
+    and leases already held do not stop the intent lock. An own lock of
+    either kind is re-entrant and keeps its kind, so a table the CLI fenced
+    with LOCK TABLE before BEGIN stays fenced from readers.
+  - **Commit-pending is a sidecar, not a rewritten body** (a deviation from
+    s5.2's "pending=1 in its lock body", recorded here). `commit_sql_transaction`
+    calls `try_mark_commit_pending` for every member BEFORE `commit_group`,
+    so before any prepare marker. It publishes `<table>.lock.pending`, then
+    looks for foreign reader leases. A sidecar is created atomically
+    (CREATE_NEW / O_EXCL); rewriting a live lock body in place could be read
+    half written. The name sits in the `<table>.lock.` namespace on purpose:
+    reader leases already refuse any foreign sidecar there that is not a
+    lease, so the reader side needed no new check, and `lock_cleanup` already
+    reclaims a dead owner's sidecar there. Publish-then-check on both sides
+    means a reader and a committer can both be refused, never both admitted.
+  - A lease found: the pending sidecar is removed, and the commit is refused
+    with 40001. A created context (RollBack) rolls the transaction back and
+    says so; the CLI (Hold) keeps it open, as every other refused commit does.
+    Another owner holding the table lock is also 40001 (WM-4c's D11 shape);
+    a lock that is gone or unreadable is HY000. The marks are cleared however
+    `commit_sql_transaction` leaves, and `unlock_table` removes an owner's
+    pending sidecar before its table lock.
+  - Single-table SELECT holds a reader lease for the statement, as a JOIN does
+    (closes F6). A writer that has started to commit refuses it (40001,
+    "SQLSEL: read refused -- ..."); a writer that is only staging admits it;
+    another owner's plain table lock (LOCK TABLE, APPEND's fence) refuses it,
+    where before the SELECT read under it. Nothing is printed when the lease
+    is granted, so every SQLSEL transcript is unchanged. Cost: one sidecar
+    create and delete and one directory scan per statement, as a JOIN already
+    pays. `select_context.hpp`'s "single-table SELECT remains unlocked" is
+    corrected.
+  - `LOCK STATUS` appends " -- write intent", " -- commit pending" or both to
+    the table owner; `LOCK WHO` prints a `LOCK table:` line above the reader
+    lines when the table lock is an intent lock. An ordinary table lock
+    prints exactly as before.
+  - NOT CHANGED, and still open: a native CLI `COMMIT` outside a SQL
+    transaction takes record locks one at a time and no pending mark, so a
+    JOIN reader can still arrive between two records, and the next record
+    lock is then refused (a partial commit). CLI xBase navigation takes no
+    lease at all (s5.2 item 7). Both belong to the WAL lane, not to this step.
+  - Tests. `dottalkpp_lock_protocol_test`: G7, the ladder in one process with
+    separate owners (intent admits readers and refuses three writer paths;
+    pending refused while a lease is held and leaves no sidecar; granted, it
+    refuses a new reader as contention; clearing admits readers again; unlock
+    removes both files), and G8, two processes released by one start gate for
+    16 rounds, a reader against a committer that holds an intent lock and
+    marks it pending: never both admitted, no sidecar left. 25 consecutive
+    runs green. `odbc_dml_context` 15/15: D12 a SELECT under another owner is
+    admitted while A stages in the same table; D13 a lease held when A
+    commits refuses the commit 40001, rolled back, nothing on disk, no
+    sidecar left; D14 with no reader the commit lands and leaves no sidecar;
+    D15 a plain foreign table lock refuses a single-table SELECT 40001.
+  - Proof: `20261205_aif177_wm6/wm6_lock_ladder_probe.dts`
+    (`run1_lock_ladder.txt`): inside BEGIN, LOCK STATUS and LOCK WHO show the
+    write-intent lock; the SELECT sees the staged row; after COMMIT the table
+    is unlocked.
+  - Gates, `20261205_aif177_wm6/`: journal 121/121, SQLSEL 18 pass
+    (transcript identical to `_wm5` apart from the build header and verse),
+    date-forms probe identical, curated 39 run 0 failed, CTest 50/50, driver
+    ctest 5/5, ODBC inspection 93 PASS.
+  - Next on the critical path: WM-7, driver write mode. It must run the
+    driver's SELECT inside the connection's `DmlContextScope` (WM-5 note) so
+    that SELECT sees its own staged rows; its reader lease then belongs to
+    the connection's owner and is "mine" against that connection's intent
+    lock.
 
 ### 15.2 T-field time zone: what is measured today, and the ruling
 

@@ -1,0 +1,106 @@
+datarun: staging D:\code\ccode\build\src\Release\dottalkpp.exe
+         chosen by timestamp from 7 candidate(s); built 6.9 min ago.
+         other candidate(s), newest first:
+           D:\code\ccode\build\test-work\inx_commit_routing\bin\dottalkpp.exe  (12/5/2026 8:47:54 AM)
+           D:\code\ccode\build\test-work\sqlsel_statement_result_seam\bin\dottalkpp.exe  (12/5/2026 8:47:54 AM)
+           D:\code\ccode\build\uidef-native\src\Release\dottalkpp.exe  (9/18/2026 11:05:01 AM)
+           D:\code\ccode\build\core-vcpkg\src\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\core-vcpkg\stage-proof\bin\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\src\Debug\dottalkpp.exe  (7/27/2026 2:04:15 PM)
+[32mINIT: Paths
+  BIN        : D:\code\ccode\dottalkpp\bin
+  DATA       : D:\code\ccode\dottalkpp\data
+  DBF        : D:\code\ccode\dottalkpp\data\dbf
+  INDEXES    : D:\code\ccode\dottalkpp\data\indexes
+  LMDB       : D:\code\ccode\dottalkpp\data\lmdb
+  WORKSPACES : D:\code\ccode\dottalkpp\data\workspaces
+  SCHEMAS    : D:\code\ccode\dottalkpp\data\schemas
+  PROJECTS   : D:\code\ccode\dottalkpp\data\projects
+  SCRIPTS    : D:\code\ccode\dottalkpp\data\scripts
+  TESTS      : D:\code\ccode\dottalkpp\data\tests
+  HELP       : D:\code\ccode\dottalkpp\data\help
+  LOGS       : D:\code\ccode\dottalkpp\data\logs
+  SYS        : D:\code\ccode\dottalkpp\data\sys
+  TMP        : D:\code\ccode\dottalkpp\data\tmp
+INIT: processing system .ini D:\code\ccode\dottalkpp\bin\dottalkpp.ini
+INIT: processing user .ini D:\code\ccode\dottalkpp\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+dottalk++ beta 1.c, bd7316d4  (Dec 05 2026 08:47:54)
+DotTalk++ build Dec 05 2026 08:47:54
+SQLite available: 1, version: 3.50.4
+[0m         [33m*[0m
+[0m         [32m^[0m
+[0m        [32m^[31mo[32m^[0m
+[0m       [32m^^[36m#[32m^^[0m
+[0m      [32m^^^[33m*[32m^^^[0m
+[0m     [32m^^[33m+[32m^^^^^^[0m
+[0m    [32m^^^^^[31mo[32m^^^^^[0m
+[0m   [32m^^^[36m#[32m^^^^^[33m+[32m^^^[0m
+[0m  [32m^^[31mo[32m^^^^[33m*[32m^^^^^^^[0m
+[0m [32m^^^^^[33m+[32m^^^^^^[31mo[32m^^^^[0m
+[32m^^^^[36m#[32m^^^^[31mo[32m^^^^[33m+[32m^^^^[0m
+[0m         [37m|||[0m
+[0m         [37m|||[0m
+EDU_BIBLETALK: opened BibleTalk seed biblebase\bible_kjv_x64.sqlite
+BibleTalk Quote
+  2 Chronicles 1:14
+  And Solomon gathered chariots and horsemen: and he had a thousand and four hundred chariots, and twelve thousand horsemen, which he placed in the chariot cities, and with the king at Jerusalem.
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. Echo is ON
+. STOP_ON_ERROR: threshold set to OFF
+. SETPATH: DBF = D:\code\ccode\dottalkpp\data\DBF\SANDBOX
+. SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\INDEXES\SANDBOX
+. SETPATH: LMDB = D:\code\ccode\dottalkpp\data\LMDB\SANDBOX
+. REL: cleared all
+Closed.
+. ERASE: Table not found: WM6A.dbf
+. Created D:\code\ccode\dottalkpp\data\DBF\SANDBOX\WM6A.dbf [X64]
+Opened D:\code\ccode\dottalkpp\data\dbf\sandbox\WM6A.dbf with 0 records.
+. Closed.
+. Selected area 1.
+Current area: 1
+. Opened WM6A (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+. SQLSEL: INSERT affected 2 row(s); committed through table buffer + WAL.
+. Table: unlocked
+Record 2: unlocked
+. MODE: SQL (session only; prompt and aliases updated).
+sql> SQLSEL: transaction begun; the first DML statement will take its table fence.
+sql> SQLSEL: INSERT staged 1 row(s) in the active transaction.
+sql> SET MODE: COMMIT or ROLLBACK the active SQL transaction first.
+sql> WM6-STAGING-BEGIN
+sql> Table: LOCKED (owner GRIMWOOD:15852:1796489686464 (no member recorded) -- write intent)
+Record 2: unlocked
+sql> LOCK table: GRIMWOOD:15852:1796489686464 (no member recorded) -- write intent
+sql> WM6-STAGING-END
+sql> MODE: SQL (session only; prompt and aliases updated).
+sql> ID | NAME
+1 | ONE
+2 | TWO
+3 | THREE
+3 row(s) selected.
+SQLSEL: ORDER BY ID ASC -- materialized sort over 3 matching row(s).
+sql> SQLSEL: transaction committed.
+sql> MODE: NATIVE (session only; prompt and aliases updated).
+. WM6-AFTER-BEGIN
+. Table: unlocked
+Record 2: unlocked
+. . WM6-AFTER-END
+. ID | NAME
+1 | ONE
+2 | TWO
+3 | THREE
+3 row(s) selected.
+SQLSEL: ORDER BY ID ASC -- materialized sort over 3 matching row(s).
+. REL: cleared all
+Closed.
+. ERASE: deleting 1 file(s) for table: WM6A
+  Deleted: WM6A.dbf
+ERASE complete. Deleted: 1, Failed: 0
+. SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini

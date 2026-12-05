@@ -36,8 +36,21 @@
 //       earlier INSERT into the connection's own table is gone, nothing active
 //   D11 a COMMIT whose table fence is refused (another owner took the table)
 //       reports 40001, the transaction is over, and nothing reached disk
+//
+// WM-6 (AIF-177, OW4 option A): the write-intent ladder.
+//
+//   D12 while A's transaction stages rows in S, a SELECT on S under another
+//       owner is admitted (an intent lock admits readers), and the statement's
+//       reader lease is gone when it returns
+//   D13 a reader lease held on S when A commits: COMMIT is refused 40001 and
+//       rolled back, nothing reached disk, no pending sidecar is left
+//   D14 with no reader, COMMIT lands; neither the table lock nor the pending
+//       sidecar is left behind
+//   D15 a SELECT on a table another owner holds with a plain table lock is
+//       refused 40001 (single-table SELECT now takes a reader lease, F6)
 
 #include "sqlsel/dml_context.hpp"
+#include "sqlsel/select_context.hpp"
 #include "sqlsel/statement_result.hpp"
 #include "common/path_state.hpp"
 #include "xbase.hpp"
@@ -280,6 +293,72 @@ int main() {
              d11_text + " released " + (released ? "yes" : "no") + " taken " +
                  (taken ? "yes" : "no") + " over " + (a_over ? "yes" : "no") + " A='" +
                  rows_on_disk(ta) + "'");
+
+        // ---- D12 --------------------------------------------------------------
+        sqlsel::SelectContext reader_ctx;
+        reader_ctx.resolve_table = [&b](const std::string& name) -> xbase::DbArea* {
+            auto it = b.tables.find(name == "s" ? std::string("S") : name);
+            return it == b.tables.end() ? nullptr : it->second.get();
+        };
+        xbase::DbArea& bs = *b.tables["S"];
+        const std::string s_before = rows_on_disk(shared);
+        const fs::path s_lock(shared.string() + ".lock");
+        const fs::path s_pending(shared.string() + ".lock.pending");
+        a.run("BEGIN");
+        r = a.run("INSERT INTO S (ID) VALUES (12)");
+        const bool d12_staged = r.kind == sqlsel::StatementKind::RowCount;
+        xbase::locks::LockHolder d12_holder;
+        const bool d12_intent = xbase::locks::table_lock_holder(bs, &d12_holder) &&
+                                d12_holder.intent && !d12_holder.pending;
+        auto sel = sqlsel::execute_select(reader_ctx, "SELECT ID FROM S");
+        std::string d12_text;
+        bool d12_clean = sel.rows.ok;
+        for (const auto& d : sel.diagnostics) {
+            if (d.is_error()) d12_clean = false;
+            d12_text += std::string(d.sqlstate()) + " " + d.text + " | ";
+        }
+        mark(d12_staged && d12_intent && d12_clean &&
+                 xbase::locks::reader_lock_holders(bs).empty(),
+             "WM6_D12_reader_admitted_while_staging",
+             d12_text + " intent " + (d12_intent ? "yes" : "no"));
+
+        // ---- D13 --------------------------------------------------------------
+        const xbase::locks::Owner reader = xbase::locks::new_owner("reader.d13");
+        const bool leased = xbase::locks::try_lock_read(bs, reader, &lock_err);
+        r = a.run("COMMIT");
+        const std::string d13_text = text_of(r);
+        const bool d13_40001 = !r.diagnostics.empty() &&
+                               std::string(r.diagnostics.front().sqlstate()) == "40001";
+        const bool d13_over = !sqlsel::dml_context_transaction_active(*a.context);
+        (void)xbase::locks::unlock_read(bs, reader, &lock_err);
+        mark(leased && d13_40001 && d13_over && rows_on_disk(shared) == s_before &&
+                 !fs::exists(s_pending) && !fs::exists(s_lock) &&
+                 d13_text.find("rolled back") != std::string::npos,
+             "WM6_D13_reader_refuses_commit",
+             d13_text + " leased " + (leased ? "yes" : "no") + " over " +
+                 (d13_over ? "yes" : "no") + " S='" + rows_on_disk(shared) + "'");
+
+        // ---- D14 --------------------------------------------------------------
+        a.run("BEGIN");
+        a.run("INSERT INTO S (ID) VALUES (13)");
+        r = a.run("COMMIT");
+        const std::string d14_rows = rows_on_disk(shared);
+        mark(r.kind == sqlsel::StatementKind::TransactionControl &&
+                 d14_rows == (s_before.empty() ? std::string("13") : s_before + ",13") &&
+                 !fs::exists(s_pending) && !fs::exists(s_lock),
+             "WM6_D14_commit_without_readers",
+             text_of(r) + " S='" + d14_rows + "'");
+
+        // ---- D15 --------------------------------------------------------------
+        const xbase::locks::Owner fencer = xbase::locks::new_owner("fencer.d15");
+        const bool fenced = xbase::locks::try_lock_table(bs, fencer, &lock_err);
+        sel = sqlsel::execute_select(reader_ctx, "SELECT ID FROM S");
+        std::string d15_text;
+        for (const auto& d : sel.diagnostics) d15_text += std::string(d.sqlstate()) + " " + d.text + " | ";
+        (void)xbase::locks::unlock_table(bs, fencer, &lock_err);
+        mark(fenced && d15_text.find("40001") != std::string::npos &&
+                 xbase::locks::reader_lock_holders(bs).empty(),
+             "WM6_D15_plain_table_lock_refuses_select", d15_text);
 
         dump = "A:\n" + a.sink.str() + "\nB:\n" + b.sink.str();
     }

@@ -1,0 +1,16 @@
+Test project D:/code/ccode/build/odbc-check
+    Start 1: odbc_native_session_isolation
+1/5 Test #1: odbc_native_session_isolation ....   Passed    0.30 sec
+    Start 2: odbc_driver_manager_connection
+2/5 Test #2: odbc_driver_manager_connection ...   Passed    0.68 sec
+    Start 3: odbc_standalone_sqlsel
+3/5 Test #3: odbc_standalone_sqlsel ...........   Passed    0.89 sec
+    Start 4: odbc_commit_core
+4/5 Test #4: odbc_commit_core .................   Passed    0.39 sec
+    Start 5: odbc_dml_context
+5/5 Test #5: odbc_dml_context .................   Passed   37.48 sec
+
+100% tests passed, 0 tests failed out of 5
+
+Total Test time (real) =  39.78 sec
+exit 0

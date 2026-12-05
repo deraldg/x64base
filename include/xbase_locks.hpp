@@ -95,6 +95,11 @@ struct LockHolder {
     std::string owner_id;
     std::string member;
     bool        has_member{false};
+    // WM-6 (AIF-177, OW4 option A). Table locks only: `intent` is a write-intent
+    // lock (the body says kind=intent), `pending` means its owner has started
+    // to commit (the `<table>.lock.pending` sidecar exists).
+    bool        intent{false};
+    bool        pending{false};
 };
 
 bool table_lock_holder (const DbArea& a, LockHolder* out);
@@ -140,6 +145,23 @@ bool path_lock_holder(const std::string& lock_path, LockHolder* out);
 // New owner-aware API:
 bool try_lock_table(DbArea& a, const Owner& owner, std::string* err = nullptr);
 bool unlock_table   (DbArea& a, const Owner& owner, std::string* err = nullptr);
+
+// -------- The write-intent ladder (WM-6, AIF-177, OW4 option A) ---------------
+// A SQL transaction's table lock. Toward WRITERS it is the table lock: another
+// owner's table lock, record lock or intent lock is refused while it is held.
+// Toward READERS it is new: reader leases (try_lock_read) may still be taken,
+// so a transaction left open does not shut out every reader. Readers already
+// present do not stop it either. Unlocked with unlock_table.
+bool try_lock_table_intent(DbArea& a, const Owner& owner, std::string* err = nullptr);
+// Commit step one, before any write-ahead marker. The owner must hold the
+// table lock. Publishes `<table>.lock.pending` FIRST, so no new reader lease
+// can be taken, THEN looks for foreign reader leases. Any found: the pending
+// sidecar is removed again and the call fails (Conflict -- the commit is
+// refused, 40001). Success means no foreign reader holds a lease and none can
+// take one until clear_commit_pending or unlock_table. No waiting either way.
+bool try_mark_commit_pending(DbArea& a, const Owner& owner, std::string* err = nullptr,
+                             ReadLockFailure* failure = nullptr);
+bool clear_commit_pending(DbArea& a, const Owner& owner, std::string* err = nullptr);
 bool is_table_locked(const DbArea& a, std::string* owner_out); // owner string if locked
 
 // Back-compat shims (behave as "current_owner"):

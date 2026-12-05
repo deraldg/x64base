@@ -71,6 +71,7 @@ struct SelectResult {
 // SELECT only, explicit keyword required. No DML/transaction dispatch. The
 // result is fully materialized; no output is rendered. Memo resolution may be
 // supplied by decode_field; external parallel workers are not supplied. JOIN uses shared native
-// reader leases owned by this context; single-table SELECT remains unlocked.
+// reader leases owned by this context, and so does single-table SELECT (WM-6,
+// AIF-177): a writer's commit in progress refuses it with 40001.
 SelectResult execute_select(const SelectContext& context, const std::string& statement);
 } // namespace sqlsel

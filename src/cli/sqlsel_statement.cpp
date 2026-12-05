@@ -3546,6 +3546,22 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
         return true;
     }
 
+    // WM-6 (AIF-177, OW4 option A, step 4; closes F6). A single-table SELECT
+    // holds a reader lease for the statement, as a JOIN does, so it can never
+    // read a commit half applied: a writer that has started to commit refuses
+    // the lease (40001), and a lease held refuses the writer's commit. A
+    // transaction that is only staging (a write-intent lock) admits it. Held to
+    // the end of the statement; nothing is printed when it is granted.
+    MultiJoinReadTransaction read_lease({TableRef{table_name, single_table.alias, area}},
+                                        execution.context.lock_owner);
+    if (!read_lease.ready) {
+        diagnostic(execution, read_lease.failure == xbase::locks::ReadLockFailure::Conflict
+                                  ? DiagnosticCode::LockConflict
+                                  : DiagnosticCode::AccessDenied)
+            << "SQLSEL: read refused -- " << read_lease.error << ".\n";
+        return true;
+    }
+
     // --- build the projection spec ------------------------------------------
     // The statement resolver has already selected the table inside the current
     // workspace. Feed that exact handle to the house tuple builder. Repeating a
@@ -4911,7 +4927,11 @@ bool enlist_sql_transaction(xbase::DbArea& area, DmlPreparationError& failure) {
     const bool borrowed = xbase::locks::table_lock_holder(area, &holder) &&
                           holder.owner_id == owner.id;
     std::string lock_error;
-    if (!xbase::locks::try_lock_table(area, owner, &lock_error)) {
+    // WM-6 (AIF-177, OW4 option A): a WRITE-INTENT lock. To writers it is the
+    // table lock it always was; readers may still take leases while the
+    // transaction stages. commit_sql_transaction fences them out before the
+    // first write-ahead marker (try_mark_commit_pending).
+    if (!xbase::locks::try_lock_table_intent(area, owner, &lock_error)) {
         failure.code = DiagnosticCode::LockConflict;   // owner ruling D2
         error = lock_error.empty() ? "table lock refused" : lock_error;
         return false;
@@ -4987,6 +5007,50 @@ bool commit_sql_transaction(std::string& error,
     // WM-3e-3: SET INDEXTXN read through the context, as the CLI's
     // commit_group overload read it; a connection's lines go to its sink.
     DmlContext& context = current_dml_context();
+
+    // WM-6 (AIF-177, OW4 option A, step 2). BEFORE the first prepare marker,
+    // every member is marked commit-pending: from here no reader can take a
+    // lease on it, and a reader that already holds one refuses the commit
+    // (40001) -- no waiting, the house contract. Prepare, decision, apply and
+    // sync then run with no reader present, so a reader sees each table whole,
+    // before or after. The marks are cleared however this function leaves;
+    // release_sql_transaction's unlock would clear them too, but a borrowed
+    // table lock is not unlocked there.
+    struct PendingMarks {
+        const xbase::locks::Owner& owner;
+        std::vector<xbase::DbArea*> marked;
+        ~PendingMarks() {
+            for (xbase::DbArea* area : marked) {
+                std::string ignored;
+                (void)xbase::locks::clear_commit_pending(*area, owner, &ignored);
+            }
+        }
+    } pending{context.owner(), {}};
+    for (const auto& m : state.members) {
+        std::string lock_error;
+        xbase::locks::ReadLockFailure lock_failure = xbase::locks::ReadLockFailure::None;
+        if (xbase::locks::try_mark_commit_pending(*m.area, context.owner(), &lock_error,
+                                                  &lock_failure)) {
+            pending.marked.push_back(m.area);
+            continue;
+        }
+        if (failure_code) {
+            *failure_code = lock_failure == xbase::locks::ReadLockFailure::Conflict
+                                ? DiagnosticCode::LockConflict
+                                : DiagnosticCode::AccessDenied;
+        }
+        error = std::filesystem::path(m.area->filename()).stem().string() +
+                ": commit refused -- " +
+                (lock_error.empty() ? std::string("readers hold the table") : lock_error);
+        if (context.on_commit_failure == DmlContext::CommitFailure::RollBack) {
+            error += "; the transaction was rolled back";
+            rollback_sql_transaction();
+        } else {
+            error += "; the transaction is still open -- retry it with COMMIT or "
+                     "discard it with ROLLBACK, in SQL mode";
+        }
+        return false;
+    }
     cli::commit::CommitOptions options;
     options.index_txn = context.cli ? context.cli->index_txn() : false;
     options.out       = context.cli ? nullptr : context.out;
