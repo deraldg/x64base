@@ -72,3 +72,10 @@ include/xbase_security_signatures.hpp
 include/xindex/bptree.hpp
 include/xindex/dbarea_config.hpp
 include/xindex/snx_backend.hpp
+# 2026-12-04: the walk now follows a quoted include beside its includer first, as
+# the compiler does. These three were counted reachable only by basename guess;
+# each is SHADOWED by a same-named header next to its sources (src/palette/,
+# src/cli/expr/, src/cli/), so no build reads the include/ copy.
+include/palette.h
+include/parse.hpp
+include/runtime/cmd_polling.hpp

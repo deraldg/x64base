@@ -160,15 +160,25 @@ def main(argv):
     seeds = [p for base in SOURCE_DIRS if os.path.isdir(base)
              for p in walk(base) if p.endswith(SRC_EXT)]
 
-    reach, stack = set(), []
-    for s in seeds:
-        for sp in INCLUDE_RE.findall(read(s)):
-            r = resolve(sp)
-            if r and r not in reach:
-                reach.add(r)
-                stack.append(r)
+    # A quoted include is first looked up beside the file that includes it,
+    # as the compiler does. A header that lives next to its sources (src/cli/
+    # sqlsel_statement.hpp) is walked THROUGH but not counted: only include/
+    # headers are in the set. Before 2026-12-04 the walk stopped at such a
+    # header, so include/sqlsel/statement_result.hpp -- included only by
+    # src/cli/sqlsel_statement.hpp, which a dozen .cpp files include -- was
+    # reported unreachable while it was compiled in every build.
+    reach, local_seen, stack = set(), set(), list(seeds)
     while stack:
-        for sp in INCLUDE_RE.findall(read(stack.pop())):
+        cur = stack.pop()
+        here = os.path.dirname(cur)
+        for sp in INCLUDE_RE.findall(read(cur)):
+            beside = os.path.normpath(os.path.join(here, sp)).replace("\\", "/")
+            if (not beside.startswith(INCLUDE_DIR + "/") and beside.endswith(HDR_EXT)
+                    and os.path.isfile(beside)):
+                if beside not in local_seen:
+                    local_seen.add(beside)
+                    stack.append(beside)
+                continue
             r = resolve(sp)
             if r and r not in reach:
                 reach.add(r)
