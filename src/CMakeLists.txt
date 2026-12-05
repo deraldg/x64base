@@ -615,3 +615,24 @@ if (BUILD_TESTING AND TARGET dottalkpp)
             "-DWORK=${CMAKE_BINARY_DIR}/test-work/inx_commit_routing"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/inx_commit_routing_test.cmake")
 endif()
+
+# AIF-177 WM-3 drift gate. The ODBC driver (bindings/odbc) is its own CMake
+# project that compiles engine sources out of THIS tree by path, and until now
+# only the ODBC inspection harness built it -- so a commit could break the
+# driver with every CLI gate green. This builds the driver from the same commit
+# into the build tree and runs the driver's own tests, so one CTest run proves
+# both. Windows x64 only, because the driver is.
+if (BUILD_TESTING AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 8)
+  add_test(NAME odbc_driver_build_and_test
+    COMMAND "${CMAKE_CTEST_COMMAND}"
+            --build-and-test
+            "${CMAKE_SOURCE_DIR}/bindings/odbc"
+            "${CMAKE_BINARY_DIR}/odbc-check"
+            --build-generator "${CMAKE_GENERATOR}"
+            --build-generator-platform x64
+            --build-config $<CONFIG>
+            --build-noclean
+            --test-command "${CMAKE_CTEST_COMMAND}" -C $<CONFIG> --output-on-failure)
+  set_tests_properties(odbc_driver_build_and_test PROPERTIES
+    LABELS "odbc" TIMEOUT 1800)
+endif()
