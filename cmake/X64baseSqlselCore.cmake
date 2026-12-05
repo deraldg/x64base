@@ -37,6 +37,7 @@ set(X64BASE_SQLSEL_CORE_SOURCES
   src/cli/expr/fn_date.cpp
   src/cli/expr/date/date_arith.cpp
   src/cli/expr/date/date_utils.cpp
+  src/cli/field_store_validation.cpp
 )
 
 # The absolute paths of the list under `root`, in `out_var`.

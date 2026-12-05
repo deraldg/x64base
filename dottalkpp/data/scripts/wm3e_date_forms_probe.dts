@@ -1,0 +1,96 @@
+; ============================================================================
+; wm3e_date_forms_probe.dts
+; AIF-177 WM-3e-2 -- what date forms each write path accepts, recorded before
+; the three field validators (REPLACE, MULTIREP, CALCWRITE) are merged, and run
+; again after, so any change in the forms SQL or the native commands accept
+; shows as a transcript diff. Owner instruction 2026-12-04: "date formats
+; matter in sql".
+;
+; Status: PROBE / explicit-run. Owner: member.derald.
+;   authored_by: member.ai.claude.cowork (2026-12-04).
+; Disposable SANDBOX table, rebuilt every run; mints no catalog rows.
+; ============================================================================
+
+SET ECHO ON
+STOP_ON_ERROR OFF
+SET PATH DBF DBF/SANDBOX
+SET PATH INDEXES INDEXES/SANDBOX
+SET PATH LMDB LMDB/SANDBOX
+
+CLOSE ALL
+ERASE TABLE WM3EDT CONFIRM
+CREATE X64 WM3EDT (ID N(4,0), D1 D NULL, N1 N(3,1))
+CLOSE
+USE WM3EDT
+
+; --- SQL INSERT: one row per date form ---------------------------------------
+SQLSEL INSERT INTO WM3EDT (ID,D1) VALUES (1,'20240115')
+SQLSEL INSERT INTO WM3EDT (ID,D1) VALUES (2,'2024-01-15')
+SQLSEL INSERT INTO WM3EDT (ID,D1) VALUES (3,'01/15/2024')
+SQLSEL INSERT INTO WM3EDT (ID,D1) VALUES (4,'15/01/2024')
+SQLSEL INSERT INTO WM3EDT (ID,D1) VALUES (5,'02/03/2024')
+SQLSEL INSERT INTO WM3EDT (ID,D1) VALUES (6,'2024-02-30')
+SQLSEL INSERT INTO WM3EDT (ID,D1) VALUES (7,'20240230')
+SQLSEL INSERT INTO WM3EDT (ID,D1) VALUES (8,'')
+SQLSEL INSERT INTO WM3EDT (ID,D1) VALUES (9,NULL)
+SQLSEL INSERT INTO WM3EDT (ID) VALUES (10)
+SQLSEL INSERT INTO WM3EDT (ID,D1) VALUES (11,CTOD('01/15/2024'))
+SQLSEL INSERT INTO WM3EDT (ID,D1) VALUES (12,CTOD('15/01/2024'))
+SQLSEL INSERT INTO WM3EDT (ID,D1) VALUES (13,'1/5/2024')
+SQLSEL INSERT INTO WM3EDT (ID,D1) VALUES (14,'2024/01/15')
+SQLSEL INSERT INTO WM3EDT (ID,D1) VALUES (15,'Jan 15 2024')
+SQLSEL INSERT INTO WM3EDT (ID,D1) VALUES (16,'   ')
+SQLSEL INSERT INTO WM3EDT (ID,N1) VALUES (17,'123')
+SQLSEL INSERT INTO WM3EDT (ID,N1) VALUES (18,'12.3')
+
+; --- SQL UPDATE over row 1 ----------------------------------------------------
+SQLSEL UPDATE WM3EDT SET D1 = '2024-03-01' WHERE ID = 1
+SQLSEL UPDATE WM3EDT SET D1 = '03/01/2024' WHERE ID = 1
+SQLSEL UPDATE WM3EDT SET D1 = '' WHERE ID = 3
+SQLSEL SELECT ID, D1, N1 FROM WM3EDT ORDER BY ID
+
+; --- Native REPLACE on row ID=1 ----------------------------------------------
+GO TOP
+REPLACE D1 WITH 2024-04-01
+? DTOS(D1)
+REPLACE D1 WITH 04/02/2024
+? DTOS(D1)
+REPLACE D1 WITH 20240403
+? DTOS(D1)
+REPLACE D1 WITH 20240231
+? DTOS(D1)
+REPLACE D1 WITH ""
+? DTOS(D1)
+REPLACE N1 WITH 123
+? N1
+
+; --- Native MULTIREP on row ID=1 ---------------------------------------------
+MULTIREP D1 WITH 2024-05-01
+? DTOS(D1)
+MULTIREP D1 WITH 05/02/2024
+? DTOS(D1)
+MULTIREP D1 WITH 20240503
+? DTOS(D1)
+MULTIREP D1 WITH 20240231
+? DTOS(D1)
+MULTIREP N1 WITH 123
+? N1
+
+; --- Native CALCWRITE on row ID=1 --------------------------------------------
+CALCWRITE D1 = "2024-06-01"
+? DTOS(D1)
+CALCWRITE D1 = "06/02/2024"
+? DTOS(D1)
+CALCWRITE D1 = "20240603"
+? DTOS(D1)
+CALCWRITE D1 = "20240231"
+? DTOS(D1)
+CALCWRITE D1 = ""
+? DTOS(D1)
+CALCWRITE N1 = 123
+? N1
+CALCWRITE N1 = 12.3
+? N1
+
+CLOSE ALL
+ERASE TABLE WM3EDT CONFIRM

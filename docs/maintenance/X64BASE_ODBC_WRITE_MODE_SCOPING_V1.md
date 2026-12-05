@@ -872,6 +872,28 @@ order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when 
   keeping its own wording through a cause out-parameter; SQL date forms must
   not change (the SQL path already uses REPLACE's copy, and none of the three
   reads SET DATE); the 22003/22018/22007 split follows as its own commit.
+- **WM-3e-2a done** (2026-12-04 PT, review-needed until committed). One
+  field-store type gate, `src/cli/field_store_validation.cpp`, shell-free and
+  in the SQL core list. REPLACE, MULTIREP, CALCWRITE and SQLsel DML all call
+  it; the three private copies and their normalize helpers are gone. It
+  reports a cause (`StoreRefusal`: the field type, and Format or Range) beside
+  REPLACE's wording; MULTIREP maps the cause to its own catalogue lines and
+  CALCWRITE keeps its detail line, so no message text changed.
+  - Date forms, measured before and after with
+    `dottalkpp/data/scripts/wm3e_date_forms_probe.dts` (18 SQL INSERT forms, 3
+    SQL UPDATEs, and the same edges through REPLACE, MULTIREP and CALCWRITE).
+    Every SQL line is identical. SQL accepts `YYYYMMDD`, `MM/DD/YYYY` (fixed
+    MDY, never SET DATE), `TODAY`, blank and NULL; it refuses ISO
+    `YYYY-MM-DD`, DMY, `1/5/2024`, `2024/01/15`, month names and impossible
+    dates. The only differences are the two ruled CALCWRITE edges: a blank
+    date now clears the field, and `123` into N(3,1) is now refused.
+  - Found while measuring, not changed: `CTOD('01/15/2024')` in a SQL INSERT
+    stores a blank date; CALCWRITE truncates `12.3` to `12.` for N(3,1)
+    before the gate sees it.
+  - `dottalkpp_lock_protocol_test` went red once in the full CTest run
+    ("race winner did not remove its table sidecar") and 1 in 15 on rerun. It
+    links only `xbase` and `memo`, none of the files this step touches: a
+    standing race flake, the same shape as the journal gate's churn race.
 
 ---
 
