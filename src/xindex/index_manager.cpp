@@ -622,7 +622,31 @@ IndexManager::capture_delete_snapshot_for_current_record() const
             return out;
         }
 
-        // CNX / other single-active-tag backend: snapshot only active tag.
+        // CNX: every tag in the container, not only the active order (WM-8a,
+        // AIF-177, owner ruling OW7 "gold" 2026-12-04). CnxBackend::upsert and
+        // erase work on whichever tag is selected, so switching to each tag in
+        // turn maintains them all. Capturing only the active tag left every
+        // other tag wrong after a direct REPLACE, and after a buffered COMMIT
+        // with SET INDEXTXN ON, which then skipped the rebuild because the
+        // index reported itself maintained. An ODBC connection usually has no
+        // active order at all, so there it would have maintained nothing.
+        if (dynamic_cast<const CnxBackend*>(backend_.get()) != nullptr) {
+            auto& self = const_cast<IndexManager&>(*this);
+            for (const std::string& name : listTags()) {
+                const std::string tag = to_upper_copy_ascii_(name);
+                if (tag.empty()) continue;
+
+                with_tag_switched_(self, tag, [&]() {
+                    Key key = self.buildActiveTagBaseKeyFromCurrentRecord();
+                    if (!key.empty()) {
+                        out.push_back(DeleteSnapshotEntry{tag, std::move(key)});
+                    }
+                });
+            }
+            return out;
+        }
+
+        // Any other single-active-tag backend: snapshot only the active tag.
         const std::string tag = activeTag();
         const Key key = buildActiveTagBaseKeyFromCurrentRecord();
         if (!tag.empty() && !key.empty()) {

@@ -442,6 +442,8 @@ What the ruling means, and supersedes below where they differ:
      `maintainsIncrementally()`, so COMMIT maintains per record (active tag
      only) and then skips the rebuild because `index_maintained` is true.
      Pre-existing defect, same root cause as this item.
+     **FIXED 2026-12-05 in WM-8a** (s15.1): every CNX tag is maintained per
+     record, on direct and buffered writes alike.
    So buffered writes are safe today only through the full rebuild. Gold OW7
    (per record, every tag) needs CnxBackend to maintain all tags; the buffer's
    changed-field bits tell it which tags a record actually touched, and the
@@ -1435,6 +1437,35 @@ order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when 
     lock; covered by WM-1's journal gate arms) and the crash probes, which
     are WM-9's with the test-only crash hook.
   - Gates, `20261205_aif177_wm7c/`: journal 121/121, SQLSEL 18 pass (transcript identical to `_wm7b` apart from the build header and verse), date-forms probe identical, curated 39 run 0 failed, CTest 50/50, driver ctest 5/5, ODBC inspection 145 PASS (140 before, plus 5 `journal.*`).
+- **WM-8a done** (2026-12-05 PT, review-needed until committed; owner "wm-8").
+  CNX keeps every tag current on a record write (s7.0 item 2, OW7 "gold"). A
+  CLI fix the ODBC work found; the driver needs it because an ODBC connection
+  usually has no active order.
+  - Cause: `IndexManager::capture_delete_snapshot_for_current_record`
+    (`src/xindex/index_manager.cpp`) captured every tag for CDX/LMDB but only
+    the ACTIVE tag for CNX, so `apply_replace_snapshot` maintained one tag and
+    left the rest wrong with no message. `CnxBackend::upsert`/`erase` already
+    work on whichever tag is selected.
+  - Fix: for a CNX backend the capture walks `listTags()`, switching to each
+    tag in turn as the CDX arm does. Every caller of the snapshot pair gets it
+    at once: direct REPLACE and CALCWRITE (through `index_hooks`), REPLACE_MULTI,
+    and the buffered COMMIT apply. Only tags whose key moved are written (the
+    existing diff). No other file changed.
+  - Measured before and after on the OW7 probes (Windows MSVC Release):
+    `wm_cnx_two_tag_indextxn_probe.dts` D1 (direct REPLACE of a non-active tag)
+    and B2 (buffered COMMIT, SET INDEXTXN ON, non-active tag) were `.F.` and are
+    `.T.`; `wm_cnx_two_tag_probe.dts` and `wm_index_realtime_probe.dts` are
+    otherwise unchanged (INX keeps its per-session re-sort, as ruled).
+  - Guard: CTest `dottalkpp_cnx_every_tag_test`
+    (`src/tests/cnx_every_tag_test.cmake`), x64 and VFP, two tags, each edit
+    on the tag that is not the order: direct REPLACE, buffered UPDATE and APPEND
+    with SET INDEXTXN ON, then a reopen that reads the saved container. 12 of 12
+    green; red on the build before the fix (first failure at the direct edit,
+    10 of 12 `.F.`).
+  - Not changed: a CNX tag over an expression (no single field) gets an empty
+    key and is skipped, as the active tag already was. CNX tags are field tags
+    today (`CNX ADDTAG <field>`).
+  - Gates, `20261205_aif177_wm8a/`: journal 121/121, SQLSEL 18 pass (transcript identical to `_wm7c` apart from the build header and verse), curated 39 run 0 failed, CTest 51/51 (50 before, plus `dottalkpp_cnx_every_tag_test`), driver ctest 5/5, ODBC inspection 145 PASS.
 
 ### 15.2 T-field time zone: what is measured today, and the ruling
 

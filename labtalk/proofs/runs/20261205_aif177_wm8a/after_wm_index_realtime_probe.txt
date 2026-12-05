@@ -1,0 +1,322 @@
+datarun: staging D:\code\ccode\build\src\Release\dottalkpp.exe
+         chosen by timestamp from 7 candidate(s); built 0.3 min ago.
+         other candidate(s), newest first:
+           D:\code\ccode\build\test-work\inx_commit_routing\bin\dottalkpp.exe  (12/5/2026 9:43:09 AM)
+           D:\code\ccode\build\test-work\sqlsel_statement_result_seam\bin\dottalkpp.exe  (12/5/2026 9:43:09 AM)
+           D:\code\ccode\build\uidef-native\src\Release\dottalkpp.exe  (9/18/2026 11:05:01 AM)
+           D:\code\ccode\build\core-vcpkg\src\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\core-vcpkg\stage-proof\bin\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\src\Debug\dottalkpp.exe  (7/27/2026 2:04:15 PM)
+[32mINIT: Paths
+  BIN        : D:\code\ccode\dottalkpp\bin
+  DATA       : D:\code\ccode\dottalkpp\data
+  DBF        : D:\code\ccode\dottalkpp\data\dbf
+  INDEXES    : D:\code\ccode\dottalkpp\data\indexes
+  LMDB       : D:\code\ccode\dottalkpp\data\lmdb
+  WORKSPACES : D:\code\ccode\dottalkpp\data\workspaces
+  SCHEMAS    : D:\code\ccode\dottalkpp\data\schemas
+  PROJECTS   : D:\code\ccode\dottalkpp\data\projects
+  SCRIPTS    : D:\code\ccode\dottalkpp\data\scripts
+  TESTS      : D:\code\ccode\dottalkpp\data\tests
+  HELP       : D:\code\ccode\dottalkpp\data\help
+  LOGS       : D:\code\ccode\dottalkpp\data\logs
+  SYS        : D:\code\ccode\dottalkpp\data\sys
+  TMP        : D:\code\ccode\dottalkpp\data\tmp
+INIT: processing system .ini D:\code\ccode\dottalkpp\bin\dottalkpp.ini
+INIT: processing user .ini D:\code\ccode\dottalkpp\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+dottalk++ beta 1.c, fe9c9e67  (Dec 05 2026 10:14:11)
+DotTalk++ build Dec 05 2026 10:14:11
+SQLite available: 1, version: 3.50.4
+[0m         [33m*[0m
+[0m         [32m^[0m
+[0m        [32m^[31mo[32m^[0m
+[0m       [32m^^[36m#[32m^^[0m
+[0m      [32m^^^[33m*[32m^^^[0m
+[0m     [32m^^[33m+[32m^^^^^^[0m
+[0m    [32m^^^^^[31mo[32m^^^^^[0m
+[0m   [32m^^^[36m#[32m^^^^^[33m+[32m^^^[0m
+[0m  [32m^^[31mo[32m^^^^[33m*[32m^^^^^^^[0m
+[0m [32m^^^^^[33m+[32m^^^^^^[31mo[32m^^^^[0m
+[32m^^^^[36m#[32m^^^^[31mo[32m^^^^[33m+[32m^^^^[0m
+[0m         [37m|||[0m
+[0m         [37m|||[0m
+EDU_BIBLETALK: opened BibleTalk seed biblebase\bible_kjv_x64.sqlite
+BibleTalk Quote
+  2 Kings 15:18
+  And he did that which was evil in the sight of the LORD: he departed not all his days from the sins of Jeroboam the son of Nebat, who made Israel to sin.
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. DOTSCRIPT: running D:\code\ccode\labtalk\proofs\runs\20261205_aif177_wm8a\wm_index_realtime_probe.dts
+Echo is OFF
+STOP_ON_ERROR: threshold set to OFF
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\DBF\SANDBOX
+SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\INDEXES\SANDBOX
+SETPATH: LMDB = D:\code\ccode\dottalkpp\data\LMDB\SANDBOX
+REL: cleared all
+Closed.
+ERASE: Table not found: WMIX_XC.dbf
+ERASE: Table not found: WMIX_VC.dbf
+ERASE: Table not found: WMIX_VI.dbf
+ERASE: Table not found: WMIX_DI.dbf
+CASE-WMIX_XC-BEGIN
+REL: cleared all
+Closed.
+Selected area 0.
+Current area: 0
+Created D:\code\ccode\dottalkpp\data\DBF\SANDBOX\WMIX_XC.dbf [X64]
+Opened D:\code\ccode\dottalkpp\data\dbf\sandbox\WMIX_XC.dbf with 0 records.
+CNX: created: "D:\code\ccode\dottalkpp\data\INDEXES\SANDBOX\WMIX_XC.cnx"
+CNX ADDTAG: added 'LNAME'.
+REINDEX CNX -> REBUILD
+CNX container: D:\code\ccode\dottalkpp\data\INDEXES\SANDBOX\WMIX_XC.cnx
+[CNX NO ROOT] tag=LNAME
+[VERIFY WRITE] tag=LNAME root=4192 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=LNAME recs=4 root=4192
+[CNX READ RUN1] tag=LNAME entries=4
+[CNX REBUILD COMPLETE]
+  [1] LNAME : OK
+REBUILD: done  OK=1  SKIP=0  FAIL=0
+SET ORDER: advisory -- no .cdx container found; using existing CNX (LMDB-backed CDX is the preferred x64 index).
+[CNX READ RUN1] tag=LNAME entries=4
+SET ORDER: CNX TAG 'LNAME' (ASC)
+Found at 1.
+XC_G0_seek_before_edits:.T.
+XC_G1_top_is_ANDERSON:.T.
+XC_R1_replace_top_is_AAAAA:.T.
+XC_R2_replace_second_is_ANDERSON:.T.
+Found at 1.
+XC_R3_seek_new_key:.T.
+Not found.
+XC_R4_seek_old_key_misses:.T.
+XC_A1_append_third_is_BAKER:.T.
+XC_A2_append_fourth_is_YOUNG:.T.
+XC_A3_bottom_is_ZEBRA:.T.
+Found at 5.
+XC_A4_seek_appended_key:.T.
+Found at 4.
+1 deleted
+Deleted visibility: HIDE (ON)
+XC_D1_after_delete_fourth_is_ZEBRA:.T.
+XC_D2_after_delete_third_is_BAKER:.T.
+Deleted visibility: SHOW (OFF)
+CASE-WMIX_XC-END
+CASE-WMIX_VC-BEGIN
+REL: cleared all
+[CNX SAVE] tag=LNAME recs=4 root=4240
+Closed.
+Selected area 0.
+Current area: 0
+Created D:\code\ccode\dottalkpp\data\DBF\SANDBOX\WMIX_VC.dbf [VFP]
+Opened D:\code\ccode\dottalkpp\data\dbf\sandbox\WMIX_VC.dbf with 0 records.
+CNX: created: "D:\code\ccode\dottalkpp\data\INDEXES\SANDBOX\WMIX_VC.cnx"
+CNX ADDTAG: added 'LNAME'.
+REINDEX CNX -> REBUILD
+CNX container: D:\code\ccode\dottalkpp\data\INDEXES\SANDBOX\WMIX_VC.cnx
+[CNX NO ROOT] tag=LNAME
+[VERIFY WRITE] tag=LNAME root=4192 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=LNAME recs=4 root=4192
+[CNX READ RUN1] tag=LNAME entries=4
+[CNX REBUILD COMPLETE]
+  [1] LNAME : OK
+REBUILD: done  OK=1  SKIP=0  FAIL=0
+[CNX READ RUN1] tag=LNAME entries=4
+SET ORDER: CNX TAG 'LNAME' (ASC)
+Found at 1.
+VC_G0_seek_before_edits:.T.
+VC_G1_top_is_ANDERSON:.T.
+VC_R1_replace_top_is_AAAAA:.T.
+VC_R2_replace_second_is_ANDERSON:.T.
+Found at 1.
+VC_R3_seek_new_key:.T.
+Not found.
+VC_R4_seek_old_key_misses:.T.
+VC_A1_append_third_is_BAKER:.T.
+VC_A2_append_fourth_is_YOUNG:.T.
+VC_A3_bottom_is_ZEBRA:.T.
+Found at 5.
+VC_A4_seek_appended_key:.T.
+Found at 4.
+1 deleted
+Deleted visibility: HIDE (ON)
+VC_D1_after_delete_fourth_is_ZEBRA:.T.
+VC_D2_after_delete_third_is_BAKER:.T.
+Deleted visibility: SHOW (OFF)
+CASE-WMIX_VC-END
+CASE-WMIX_VI-BEGIN
+REL: cleared all
+[CNX SAVE] tag=LNAME recs=4 root=4240
+Closed.
+Selected area 0.
+Current area: 0
+Created D:\code\ccode\dottalkpp\data\DBF\SANDBOX\WMIX_VI.dbf [VFP]
+Opened D:\code\ccode\dottalkpp\data\dbf\sandbox\WMIX_VI.dbf with 0 records.
+INDEX: written: wmix_vi.inx (2INX, expr: LNAME, ASC)
+SET INDEX: INX attached
+  wmix_vi.inx
+Usage:
+  SEEK USAGE
+  SEEK <value> IN <field> [TRACE ON|OFF]
+  SEEK <field> = <value> [TRACE ON|OFF]
+  SEEK <field> <value>   [TRACE ON|OFF]
+  SEEK <value>           (uses active order/tag when set)
+  SEEK TRACE ON|OFF
+Notes:
+  SEEK requires an open table except for SEEK USAGE.
+  SEEK <value> uses the active order/tag when one is set.
+VI_G0_seek_before_edits:.F.
+VI_G1_top_is_ANDERSON:.T.
+VI_R1_replace_top_is_AAAAA:.F.
+VI_R2_replace_second_is_ANDERSON:.F.
+Usage:
+  SEEK USAGE
+  SEEK <value> IN <field> [TRACE ON|OFF]
+  SEEK <field> = <value> [TRACE ON|OFF]
+  SEEK <field> <value>   [TRACE ON|OFF]
+  SEEK <value>           (uses active order/tag when set)
+  SEEK TRACE ON|OFF
+Notes:
+  SEEK requires an open table except for SEEK USAGE.
+  SEEK <value> uses the active order/tag when one is set.
+VI_R3_seek_new_key:.F.
+Usage:
+  SEEK USAGE
+  SEEK <value> IN <field> [TRACE ON|OFF]
+  SEEK <field> = <value> [TRACE ON|OFF]
+  SEEK <field> <value>   [TRACE ON|OFF]
+  SEEK <value>           (uses active order/tag when set)
+  SEEK TRACE ON|OFF
+Notes:
+  SEEK requires an open table except for SEEK USAGE.
+  SEEK <value> uses the active order/tag when one is set.
+VI_R4_seek_old_key_misses:.T.
+VI_A1_append_third_is_BAKER:.F.
+VI_A2_append_fourth_is_YOUNG:.F.
+VI_A3_bottom_is_ZEBRA:.T.
+Usage:
+  SEEK USAGE
+  SEEK <value> IN <field> [TRACE ON|OFF]
+  SEEK <field> = <value> [TRACE ON|OFF]
+  SEEK <field> <value>   [TRACE ON|OFF]
+  SEEK <value>           (uses active order/tag when set)
+  SEEK TRACE ON|OFF
+Notes:
+  SEEK requires an open table except for SEEK USAGE.
+  SEEK <value> uses the active order/tag when one is set.
+VI_A4_seek_appended_key:.F.
+Usage:
+  SEEK USAGE
+  SEEK <value> IN <field> [TRACE ON|OFF]
+  SEEK <field> = <value> [TRACE ON|OFF]
+  SEEK <field> <value>   [TRACE ON|OFF]
+  SEEK <value>           (uses active order/tag when set)
+  SEEK TRACE ON|OFF
+Notes:
+  SEEK requires an open table except for SEEK USAGE.
+  SEEK <value> uses the active order/tag when one is set.
+1 deleted
+Deleted visibility: HIDE (ON)
+VI_D1_after_delete_fourth_is_ZEBRA:.T.
+VI_D2_after_delete_third_is_BAKER:.F.
+Deleted visibility: SHOW (OFF)
+CASE-WMIX_VI-END
+CASE-WMIX_DI-BEGIN
+REL: cleared all
+Closed.
+Selected area 0.
+Current area: 0
+Created D:\code\ccode\dottalkpp\data\DBF\SANDBOX\WMIX_DI.dbf [MSDOS/DBASE]
+Opened D:\code\ccode\dottalkpp\data\dbf\sandbox\WMIX_DI.dbf with 0 records.
+INDEX: written: wmix_di.inx (2INX, expr: LNAME, ASC)
+SET INDEX: INX attached
+  wmix_di.inx
+Usage:
+  SEEK USAGE
+  SEEK <value> IN <field> [TRACE ON|OFF]
+  SEEK <field> = <value> [TRACE ON|OFF]
+  SEEK <field> <value>   [TRACE ON|OFF]
+  SEEK <value>           (uses active order/tag when set)
+  SEEK TRACE ON|OFF
+Notes:
+  SEEK requires an open table except for SEEK USAGE.
+  SEEK <value> uses the active order/tag when one is set.
+DI_G0_seek_before_edits:.F.
+DI_G1_top_is_ANDERSON:.T.
+DI_R1_replace_top_is_AAAAA:.F.
+DI_R2_replace_second_is_ANDERSON:.F.
+Usage:
+  SEEK USAGE
+  SEEK <value> IN <field> [TRACE ON|OFF]
+  SEEK <field> = <value> [TRACE ON|OFF]
+  SEEK <field> <value>   [TRACE ON|OFF]
+  SEEK <value>           (uses active order/tag when set)
+  SEEK TRACE ON|OFF
+Notes:
+  SEEK requires an open table except for SEEK USAGE.
+  SEEK <value> uses the active order/tag when one is set.
+DI_R3_seek_new_key:.F.
+Usage:
+  SEEK USAGE
+  SEEK <value> IN <field> [TRACE ON|OFF]
+  SEEK <field> = <value> [TRACE ON|OFF]
+  SEEK <field> <value>   [TRACE ON|OFF]
+  SEEK <value>           (uses active order/tag when set)
+  SEEK TRACE ON|OFF
+Notes:
+  SEEK requires an open table except for SEEK USAGE.
+  SEEK <value> uses the active order/tag when one is set.
+DI_R4_seek_old_key_misses:.T.
+DI_A1_append_third_is_BAKER:.F.
+DI_A2_append_fourth_is_YOUNG:.F.
+DI_A3_bottom_is_ZEBRA:.T.
+Usage:
+  SEEK USAGE
+  SEEK <value> IN <field> [TRACE ON|OFF]
+  SEEK <field> = <value> [TRACE ON|OFF]
+  SEEK <field> <value>   [TRACE ON|OFF]
+  SEEK <value>           (uses active order/tag when set)
+  SEEK TRACE ON|OFF
+Notes:
+  SEEK requires an open table except for SEEK USAGE.
+  SEEK <value> uses the active order/tag when one is set.
+DI_A4_seek_appended_key:.F.
+Usage:
+  SEEK USAGE
+  SEEK <value> IN <field> [TRACE ON|OFF]
+  SEEK <field> = <value> [TRACE ON|OFF]
+  SEEK <field> <value>   [TRACE ON|OFF]
+  SEEK <value>           (uses active order/tag when set)
+  SEEK TRACE ON|OFF
+Notes:
+  SEEK requires an open table except for SEEK USAGE.
+  SEEK <value> uses the active order/tag when one is set.
+1 deleted
+Deleted visibility: HIDE (ON)
+DI_D1_after_delete_fourth_is_ZEBRA:.T.
+DI_D2_after_delete_third_is_BAKER:.F.
+Deleted visibility: SHOW (OFF)
+CASE-WMIX_DI-END
+REL: cleared all
+Closed.
+ERASE: deleting 2 file(s) for table: WMIX_XC
+  Deleted: WMIX_XC.dbf
+  Deleted: WMIX_XC.cnx
+ERASE complete. Deleted: 2, Failed: 0
+ERASE: deleting 2 file(s) for table: WMIX_VC
+  Deleted: WMIX_VC.dbf
+  Deleted: WMIX_VC.cnx
+ERASE complete. Deleted: 2, Failed: 0
+ERASE: deleting 2 file(s) for table: WMIX_VI
+  Deleted: WMIX_VI.dbf
+  Deleted: WMIX_VI.inx
+ERASE complete. Deleted: 2, Failed: 0
+ERASE: deleting 2 file(s) for table: WMIX_DI
+  Deleted: WMIX_DI.dbf
+  Deleted: WMIX_DI.inx
+ERASE complete. Deleted: 2, Failed: 0
+. SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini

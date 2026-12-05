@@ -629,6 +629,12 @@ if (BUILD_TESTING AND TARGET dottalkpp)
             "-DDOTTALKPP=$<TARGET_FILE:dottalkpp>"
             "-DWORK=${CMAKE_BINARY_DIR}/test-work/inx_commit_routing"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/inx_commit_routing_test.cmake")
+  # AIF-177 WM-8a: a CNX record write keeps every tag current (x64 and VFP).
+  add_test(NAME dottalkpp_cnx_every_tag_test
+    COMMAND "${CMAKE_COMMAND}"
+            "-DDOTTALKPP=$<TARGET_FILE:dottalkpp>"
+            "-DWORK=${CMAKE_BINARY_DIR}/test-work/cnx_every_tag"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/cnx_every_tag_test.cmake")
 endif()
 
 # AIF-177 WM-3 drift gate. The ODBC driver (bindings/odbc) is its own CMake
