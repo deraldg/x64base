@@ -7,67 +7,22 @@
 // owner: member.derald
 // status: supported
 
+
+// WM-12 (AIF-177; AIF-178 F-4). Both sweeps now ask the lock code's own stale
+// rule instead of keeping a copy of it. The copy here was host-blind -- it
+// tested the pid in the owner token on THIS machine whatever machine wrote the
+// lock -- and it deleted any lock it could not parse, which is the fail-open
+// AIF-116 closed everywhere else. A lock from another host (a network share)
+// or one that cannot be read is now left alone; INIT says how many it kept.
+
 #include "lock_cleanup.hpp"
+#include "xbase_locks.hpp"
 
 #include <filesystem>
-#include <fstream>
 #include <iostream>
 #include <string>
 
-#ifdef _WIN32
-#include <windows.h>
-#else
-#include <signal.h>
-#include <sys/types.h>
-#include <unistd.h>
-#endif
-
 namespace fs = std::filesystem;
-
-namespace {
-
-bool process_alive(int pid)
-{
-#ifdef _WIN32
-    HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
-    if (!h) return false;
-    DWORD code = 0;
-    bool alive = GetExitCodeProcess(h, &code) && code == STILL_ACTIVE;
-    CloseHandle(h);
-    return alive;
-#else
-    return (::kill(pid, 0) == 0);
-#endif
-}
-
-bool parse_owner(const fs::path& p, int& pid_out)
-{
-    std::ifstream in(p);
-    if (!in) return false;
-
-    std::string line;
-    while (std::getline(in, line)) {
-        if (line.rfind("owner=", 0) == 0) {
-            auto pos = line.find(':');
-            if (pos != std::string::npos) {
-                pid_out = std::stoi(line.substr(pos + 1));
-                return true;
-            }
-        }
-    }
-    return false;
-}
-
-int current_pid()
-{
-#ifdef _WIN32
-    return (int)GetCurrentProcessId();
-#else
-    return (int)getpid();
-#endif
-}
-
-}
 
 namespace dottalk::locks {
 
@@ -77,6 +32,7 @@ void cleanup_stale_locks(const fs::path& root)
         return;
 
     int removed = 0;
+    int kept = 0;
 
     for (auto& e : fs::recursive_directory_iterator(root))
     {
@@ -88,23 +44,19 @@ void cleanup_stale_locks(const fs::path& root)
         if (name.find(".lock.") == std::string::npos)
             continue;
 
-        int pid = 0;
-        if (!parse_owner(e.path(), pid))
+        if (xbase::locks::sidecar_owner_provably_dead(e.path().string()))
         {
-            fs::remove(e.path());
-            removed++;
-            continue;
+            std::error_code ec;
+            if (fs::remove(e.path(), ec)) { removed++; continue; }
         }
-
-        if (!process_alive(pid))
-        {
-            fs::remove(e.path());
-            removed++;
-        }
+        kept++;
     }
 
     if (removed)
         std::cout << "INIT: removed " << removed << " stale lock(s)\n";
+    if (kept)
+        std::cout << "INIT: kept " << kept
+                  << " lock(s) held by a live process, by another host, or unreadable\n";
 }
 
 void cleanup_owned_locks(const fs::path& root)
@@ -113,7 +65,6 @@ void cleanup_owned_locks(const fs::path& root)
         return;
 
     int removed = 0;
-    int mypid = current_pid();
 
     for (auto& e : fs::recursive_directory_iterator(root))
     {
@@ -125,14 +76,10 @@ void cleanup_owned_locks(const fs::path& root)
         if (name.find(".lock.") == std::string::npos)
             continue;
 
-        int pid = 0;
-        if (!parse_owner(e.path(), pid))
-            continue;
-
-        if (pid == mypid)
+        if (xbase::locks::sidecar_from_this_process(e.path().string()))
         {
-            fs::remove(e.path());
-            removed++;
+            std::error_code ec;
+            if (fs::remove(e.path(), ec)) removed++;
         }
     }
 

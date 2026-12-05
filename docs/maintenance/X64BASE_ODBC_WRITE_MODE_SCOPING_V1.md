@@ -130,7 +130,7 @@ into the driver once, not twice.
 | OW9 | NULL vs blank | Same rules as SQLsel DML. With the D1 blank-as-NULL opt-in on, a NULL written to a non-nullable D or L field stores blank, so a read-modify-write round-trips. (Section 9.) | REC |
 | OW10 | Writable formats | x64 tables only. dBASE / FoxPro 2.6 / VFP tables are read-only over ODBC: `0A000`. (Section 11.) | **RULED** (owner, card, 2026-12-04 PT): option A |
 | OW11 | Transaction-control text | `BEGIN` / `COMMIT` / `ROLLBACK` sent as SQL text are refused `0A000`; use `SQLEndTran` and `SQL_ATTR_AUTOCOMMIT`. (Section 4.2.) | REC |
-| OW12 | Network shares | Writes are refused when the data root is on a remote drive or UNC path, until AIF-178 F-4 (host-aware stale rule) is fixed and SMB behaviour is measured. (Section 5.5.) | REC |
+| OW12 | Network shares | Writes are refused when the data root is on a remote drive or UNC path, until AIF-178 F-4 (host-aware stale rule) is fixed and SMB behaviour is measured. (Section 5.5.) | REC; **LIFTED in WM-12** (2026-12-05): F-4 fixed, SMB measured on a loopback share, two-machine run pending |
 | OW13 | Versioned field edits in the table buffer | The buffer already has a versioned mode (`TABLE BUFFER HISTORY ON`). Make it sound (a 64-bit write sequence instead of the 1..255 wrap, a statement mark per write), then use it for OW6 savepoints. Last-edit-wins stays the default and stays enough for indexes. (Section 4.5.) | **RULED** (owner, project thread, 2026-12-04 PT): option B |
 
 Existing rulings this design depends on, unchanged: D2 (refused lock = `40001`),
@@ -368,6 +368,10 @@ writers in one table. So [REC]: when the data root resolves to a remote drive
 to a network share are not yet supported (host-aware lock reclamation pending)".
 Reads stay allowed. Lift it in WM-12, after F-4 is fixed and SMB create-exclusive
 and append semantics are measured (R-f already requires that measurement).
+
+**Lifted in WM-12 (2026-12-05).** See s15.1, "WM-12": the stale rule is
+host-aware, the semantics were measured over SMB, and a share is written like
+a local folder.
 
 ---
 
@@ -1840,6 +1844,84 @@ order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when 
     but is not listed; DBeaver Community has no ODBC (paid editions or a
     commercial JDBC-ODBC bridge; owner asked about using it beside SQLite).
   - Gates, `20261205_aif177_wm11_gates/`: journal 121/121, SQLSEL 22 pass, curated 39 run 0 failed, CTest 51/51, driver ctest 5/5, ODBC inspection 192 PASS (180 before; twelve new `wm11.*`). Report `ODBC_INSPECTION_20261205-144353`. `mint-key.txt` is the CLI minting transcript (KID 1 to 5).
+- **WM-12 network shares (2026-12-05).** OW12 lifted; AIF-178 F-4 fixed.
+  Evidence in `labtalk/proofs/runs/20261205_aif177_wm12_gates/`; tools in
+  `tools/odbc_inspect/smb/`.
+  - **F-4 reproduced first** (`f4-repro-before.txt`). A Windows `dottalkpp`
+    held a table lock; the WSL build from before this step, on the same
+    machine, judged its pid dead (no such pid in Linux), deleted the live
+    lock and wrote its own. Two holders of one lock. WSL reports the same host
+    name as Windows ("Grimwood"), so a host-name check alone would not have
+    stopped it.
+  - **The fix** (`src/xbase/xbase_locks.cpp`). Every sidecar now records
+    `host=` and `hostid=` before `pid=`. The host id is FNV-1a 64 of the
+    machine identity: on Windows the computer name with the system volume's
+    serial number, on Linux `/etc/machine-id` (WSL has its own), the host
+    name when neither can be read. One
+    predicate, `owner_provably_dead`, replaces the three copies of the stale
+    test: a lock is reclaimed only when its pid parsed cleanly (AIF-116), it
+    was written on this host, and the pid is dead here. A sidecar with no
+    `hostid=` (an older writer) is judged by the host name in its owner
+    token, case-insensitively: exactly the old rule, never looser. Another
+    host's lock is presumed alive and refused; the message names the host
+    ("lock exists (held from host SURFACE)"). Recovery of a crashed remote
+    host's lock is by that host, or by deleting the `.lock` file by hand.
+  - **INIT's sweep** (`src/xbase/lock_cleanup.cpp`) now asks the same
+    predicate (`sidecar_owner_provably_dead`) instead of its own host-blind
+    copy. BEHAVIOUR CHANGE: it no longer deletes a lock it cannot parse
+    (the fail-open AIF-116 closed elsewhere), and it reports how many it
+    kept. `cleanup_owned_locks` (no callers) is host-aware too.
+  - **After the fix, WSL as the second host** (`wsl-after.txt`, a 20-line
+    holder `wsl-lockhold.cpp` linked to the new `libxbase.a`): WSL holds,
+    Windows is refused naming host Grimwood; Windows holds, WSL is refused
+    naming GRIMWOOD; WSL holds and is killed, Windows is still refused, and
+    WSL itself then reclaims its own dead lock.
+  - **SMB measured** (`smb-loopback.txt`, `Measure-SmbSemantics.ps1`), one
+    folder by its local path and through `\\localhost\C$`: 500 of 500
+    exclusive-create races had exactly one winner, the loser always
+    `ERROR_FILE_EXISTS`; a lock body written on one side was read whole on
+    the other 400 of 400 times; an append with `FlushFileBuffers` was visible
+    on the other side at once 400 of 400 times; a delete over SMB while the
+    local side held a read handle left the file delete-pending (creates
+    `ERROR_ACCESS_DENIED`, the WM-1 contention case); a local delete while
+    the SMB side held a handle let a local create through at once and a
+    create over SMB got `ERROR_FILE_EXISTS` (contention, fail-closed). A
+    loopback share is real SMB but one machine: the client and the server
+    share a cache.
+  - **Driver** (`bindings/odbc/src/session.cpp`): the OW12 refusal is gone;
+    a read-write connection also recovers a journal on a share.
+    `write.network-share` is REGRADED: it writes and reads the row back
+    (was `HY000`). New probes `wm12.remote-lock-respected` (and `-unc`),
+    `wm12.legacy-remote-lock-respected`, `wm12.local-dead-lock-reclaimed`,
+    `wm12.legacy-local-dead-lock-reclaimed` plant the first table's lock
+    file (runner key `PlantLock`, graded `PlantedLock` kept / gone).
+  - **Found in the gates, fixed before commit:** the first cut hashed the
+    Windows MachineGuid from the registry. Inside the inspection runner the
+    driver cannot read it (the runner redirects HKLM to a private view before
+    the driver loads), so the driver fell back to a name-only id while its
+    crash child, a normal process, used the GUID: six `crash.*` probes went
+    red because the driver judged the child's dead lock to be another host's
+    (fail-closed, but wrong). Every process on one host must compute the same
+    id, so the Windows id now uses no registry: computer name plus the
+    system volume serial (`GetVolumeInformationA`). The probe runner computes
+    the same id by P/Invoke (WMI fails under the redirected HKLM too).
+  - **Found in passing, not fixed:** the WSL `DEVELOPMENT` build with
+    `DOTTALK_INDEX_MODE=LEGACY` fails in `src/cli/order_iterator.cpp`
+    (`MDB_val` redefined: `cdx_backend.hpp:46` against vcpkg's `lmdb.h`),
+    and the `LEAN` build with `INDEX_MODE=NONE` fails in
+    `src/cli/cmd_use.cpp:1160` (`cnxfile` not declared). Both predate WM-12;
+    the `xbase` library builds on WSL in both.
+  - **NOT CLAIMED:** two physical machines. The run on the Surface
+    (`tools/odbc_inspect/smb/README.md`, "The two-machine run") is the
+    proof; until it is in, the cross-host evidence is WSL on one machine and
+    a loopback share.
+  - Gates, `20261205_aif177_wm12_gates/`: journal 121/121, SQLSEL 18 of 18
+    specs PASS, curated 39 run 0 failed, CTest 51/51, driver ctest 5/5, ODBC
+    inspection 197 PASS (192 before; five new `wm12.*`, `write.network-share`
+    regraded). Report `ODBC_INSPECTION_20261205-154822`. The inspection was
+    rerun on its own after the runner's host-id helper moved off WMI, which
+    also fails once HKLM is redirected; the engine and driver were unchanged
+    between that run and the rest.
 ### 15.2 T-field time zone: what is measured today, and the ruling
 
 Asked 2026-12-04 before SQL datetime literals are coded (owner: "utc i would

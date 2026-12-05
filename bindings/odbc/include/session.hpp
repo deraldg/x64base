@@ -63,8 +63,8 @@ public:
     // (its own lock owner, buffers, journals and transaction). The statement's
     // own diagnostics come back; affected is the exact row count.
     // Refusals the session adds: a read-only session (TransactionState, the
-    // driver reports 25006 before calling), a data root on a network share
-    // (AccessDenied, OW12), a table that is not x64 (Unsupported, OW10).
+    // driver reports 25006 before calling), a table that is not x64 (Unsupported,
+    // OW10). A data root on a network share is written like a local one (WM-12).
     sqlsel::StatementResult execute_dml(const std::string& sql);
     // WM-7b (AIF-177, s4.2). Manual-commit mode: the first DML statement with
     // no transaction open begins one in this connection's context; SELECTs
@@ -76,7 +76,8 @@ public:
     // success (ODBC: SQLEndTran with nothing open is a no-op).
     sqlsel::StatementResult end_transaction(bool commit);
     bool read_write() const noexcept;
-    // True when the data root is a UNC path or a remote drive (OW12).
+    // True when the data root is a UNC path or a remote drive (OW12; a fact,
+    // no longer a refusal since WM-12).
     bool remote_root() const noexcept;
     Cursor open_table(const std::string& name);
     bool fetch(Cursor cursor, Row& row);

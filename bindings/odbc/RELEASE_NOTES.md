@@ -2,6 +2,24 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
+## 2026-12-05 -- network shares (AIF-177, WM-12)
+
+**Changed**
+
+- A data root on a network share (a UNC path or a mapped drive) is written
+  like a local one. It used to be refused `HY000`.
+- Lock files record the host that wrote them. A lock whose process has died
+  is cleared automatically only on that host; from any other machine it is
+  refused `40001`, naming the host ("held from host NAME"). WSL counts as its
+  own host. Fixes AIF-178 F-4, where one machine could take another's live
+  lock. The CLI has the same rule, and its start-up sweep no longer deletes a
+  lock file it cannot read.
+
+**Not yet claimed**
+
+- A run between two physical machines (measured so far: WSL beside Windows,
+  and SMB through the local admin share).
+
 ## 2026-12-05 -- the client matrix: .NET, Access, LibreOffice (AIF-177, WM-11)
 
 **New**

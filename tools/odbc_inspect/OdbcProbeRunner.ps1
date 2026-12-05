@@ -62,7 +62,28 @@ public static class OdbcRegView {
 $null = [System.Data.Odbc.OdbcConnection]::new()   # load .NET ODBC types before the view moves
 
 $driverName = 'x64base-odbc-inspection'
-function ConnStr([string]$root) { "DRIVER={$driverName};DATABASE={$root};" }
+# WM-12: this host's lock host id, as xbase_locks.cpp computes it: "win-" +
+# FNV-1a 64 (lower-case hex) of "name:<COMPUTERNAME>|vol:<system volume
+# serial, lower-case hex>". No registry: the runner redirects HKLM before the
+# driver loads, and an id read from the registry differed between the driver
+# and its own crash child (measured 2026-12-05).
+function Get-FnvHex([string]$s) {
+  $h = [System.Numerics.BigInteger]::Parse('14695981039346656037')
+  $mod = [System.Numerics.BigInteger]::Pow(2, 64)
+  $prime = [System.Numerics.BigInteger]::Parse('1099511628211')
+  foreach ($c in [Text.Encoding]::ASCII.GetBytes($s)) { $h = (($h -bxor $c) * $prime) % $mod }
+  $h.ToString('x').TrimStart('0')
+}
+function Get-ThisHostId {
+  # GetVolumeInformationW directly: WMI does not work once HKLM is redirected.
+  if (-not ('WmVol' -as [type])) {
+    Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class WmVol { [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern bool GetVolumeInformationW(string root, IntPtr name, int nameLen, out uint serial, IntPtr maxComp, IntPtr flags, IntPtr fs, int fsLen); }'
+  }
+  $serial = [uint32]0
+  [void][WmVol]::GetVolumeInformationW("$($env:SystemDrive)\", [IntPtr]::Zero, 0, [ref]$serial, [IntPtr]::Zero, [IntPtr]::Zero, [IntPtr]::Zero, 0)
+  $vol = $serial.ToString('x')
+  'win-' + (Get-FnvHex ("name:$($env:COMPUTERNAME)|vol:$vol"))
+}function ConnStr([string]$root) { "DRIVER={$driverName};DATABASE={$root};" }
 $probes = (Import-PowerShellDataFile $ProbeFile).Probes
 if ($Only) { $probes = $probes | Where-Object { $_.Id -like $Only } }
 $present = @{}; Get-ChildItem $Data -Filter *.dbf | ForEach-Object { $present[$_.BaseName.ToLowerInvariant()] = $true }
@@ -158,6 +179,24 @@ function Invoke-Dml($p) {
     try { $null = & $FixtureExe --crash-write $scratch $p.CrashSql 2>&1; $childExit = $LASTEXITCODE }
     finally { Remove-Item Env:X64BASE_ODBC_TEST_CRASH_AT -ErrorAction SilentlyContinue }
   }
+  # WM-12: PlantLock = @{ Host='remote'|'here'|'legacy-remote'|'legacy-here' }
+  # writes the first table's lock sidecar as another process would: from
+  # another host, or from this host, always with a pid that is not alive.
+  # 'legacy-*' omits the host lines, as a build before WM-12 wrote it.
+  $planted = $null; $plantBody = $null
+  if ($p.PlantLock) {
+    $planted = Join-Path $scratch "$(@($p.Tables)[0]).dbf.lock"
+    $deadPid = 4000000 + (Get-Random -Maximum 100000)   # above any live Windows pid
+    $hostName = switch -Wildcard ($p.PlantLock.Host) { '*remote' { 'OTHERHOST' } default { $env:COMPUTERNAME } }
+    $lines = @('DotTalk++ lock', "owner=${hostName}:${deadPid}:1")
+    if ($p.PlantLock.Host -notlike 'legacy-*') {
+      $id = if ($p.PlantLock.Host -eq 'here') { Get-ThisHostId } else { 'nix-0123456789abcdef' }
+      $lines += "host=$hostName", "hostid=$id"
+    }
+    $lines += "pid=$deadPid", 'ms=1'
+    $plantBody = ($lines -join "`n") + "`n"
+    [IO.File]::WriteAllText($planted, $plantBody)
+  }
   $access = if ($p.ContainsKey('Access')) { $p.Access } else { 'READWRITE' }
   $cs = "DRIVER={$driverName};DATABASE={$root};" + $(if ($access -ne 'none') { "ACCESS=$access;" } else { '' })
   $before = @{}; Get-ChildItem $scratch -File | ForEach-Object { $before[$_.Name] = (Get-FileHash $_.FullName).Hash }
@@ -172,6 +211,14 @@ function Invoke-Dml($p) {
   [OdbcProbe]::Disconnect()
   $after = @{}; Get-ChildItem $scratch -File | ForEach-Object { $after[$_.Name] = (Get-FileHash $_.FullName).Hash }
   $diff = @($before.Keys + $after.Keys | Sort-Object -Unique | Where-Object { $before[$_] -ne $after[$_] })
+  if ($planted) {
+    $state = if (-not (Test-Path -LiteralPath $planted)) { 'gone' }
+             elseif ([IO.File]::ReadAllText($planted) -ceq $plantBody) { 'kept' } else { 'replaced' }
+    $x = $x | Add-Member -NotePropertyName PlantedLock -NotePropertyValue $state -Force -PassThru
+    $x.Calls.Add("planted lock ($($p.PlantLock.Host)): $state")
+    # The planted file is the probe's own setup, not a table byte.
+    $diff = @($diff | Where-Object { $_ -ne (Split-Path $planted -Leaf) })
+  }
   $x.TableBytes = if ($diff.Count) { 'changed' } else { 'unchanged' }
   $x.ChildExit = $childExit
   if ($dtxBefore) {
@@ -232,7 +279,7 @@ try {
       default     { throw "Unknown probe kind '$($p.Kind)' in $($p.Id)" }
     }
     if ($r -is [hashtable] -and $r.Skipped) { $results.Add(@{ Id=$p.Id; Skipped=$r.Skipped }); continue }
-    $results.Add(@{ Id=$p.Id; Rc=$r.Rc; CheckRowCount=$r.CheckRowCount; TableBytes=$r.TableBytes; IndexOrder=$r.IndexOrder; ChildExit=$r.ChildExit; Cow=$r.Cow; Note=$r.Note; FetchRc=$r.FetchRc; Calls=@($r.Calls); RowCount=$r.RowCount
+    $results.Add(@{ Id=$p.Id; Rc=$r.Rc; CheckRowCount=$r.CheckRowCount; TableBytes=$r.TableBytes; PlantedLock=$r.PlantedLock; IndexOrder=$r.IndexOrder; ChildExit=$r.ChildExit; Cow=$r.Cow; Note=$r.Note; FetchRc=$r.FetchRc; Calls=@($r.Calls); RowCount=$r.RowCount
       Columns=@($r.Columns); Rows=@($r.Rows | ForEach-Object { ,@($_) }); ExecutionRowCounts=@($r.ExecutionRowCounts)
       Diags=@($r.Diags | ForEach-Object { @{ Phase=$_.Phase; State=$_.State; Message=$_.Message } }) })
   }

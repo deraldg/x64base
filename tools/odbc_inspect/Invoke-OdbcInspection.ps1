@@ -194,12 +194,13 @@ function Test-Want($w, $r, $p) {
   if ($w['IndexOrder'] -and $r.IndexOrder -ne $w['IndexOrder']) { $why.Add("index order '$($r.IndexOrder)', wanted '$($w['IndexOrder'])'") }
   if ($null -ne $w['ChildExit'] -and $r.ChildExit -ne $w['ChildExit']) { $why.Add("crash child exit $($r.ChildExit), wanted $($w['ChildExit'])") }
   if ($w['Cow'] -and $r.Cow -ne $w['Cow']) { $why.Add("memo census '$($r.Cow)', wanted '$($w['Cow'])'") }
+  if ($w['PlantedLock'] -and $r.PlantedLock -ne $w['PlantedLock']) { $why.Add("planted lock '$($r.PlantedLock)', wanted '$($w['PlantedLock'])'") }
   if ($r.Note) { $why.Add($r.Note) }
   if ($w['ReadBack'] -and ((@($r.Rows)[0] | Select-Object -First 1) -ne $w['ReadBack'])) { $why.Add("readback '$(@($r.Rows)[0] | Select-Object -First 1)', wanted '$($w['ReadBack'])'") }
   return $why.ToArray()
 }
 function Format-Want($w) {
-  $parts = foreach ($k in 'Rc','State','NoState','Rows','Columns','First','Contains','Like','NoFetchError','SameEachRun','ReadBack','CheckRows','TableBytes','IndexOrder','ChildExit','Cow') {
+  $parts = foreach ($k in 'Rc','State','NoState','Rows','Columns','First','Contains','Like','NoFetchError','SameEachRun','ReadBack','CheckRows','TableBytes','IndexOrder','ChildExit','Cow','PlantedLock') {
     if ($w.ContainsKey($k)) { $v = $w[$k]; if ($v -is [array]) { $v = ($v -join ' | ') }; "$k=$v" }
   }
   $parts -join '; '

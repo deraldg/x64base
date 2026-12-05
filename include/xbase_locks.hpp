@@ -141,6 +141,15 @@ bool unlock_path  (const std::string& lock_path, const Owner& owner, std::string
 // True when the sidecar exists; `out` receives what the file records.
 bool path_lock_holder(const std::string& lock_path, LockHolder* out);
 
+// -------- The stale rule, for sweeps (WM-12, AIF-178 F-4) ---------------------
+// True only when the sidecar is readable, was written on THIS host (by host id,
+// or for an older writer by the host name in its owner token), and its pid is
+// not alive here. A lock from another host -- a network share -- or one that
+// cannot be read is never stale to this process.
+bool sidecar_owner_provably_dead(const std::string& lock_path);
+// True when the sidecar was written on this host by this process's pid.
+bool sidecar_from_this_process(const std::string& lock_path);
+
 // -------- Table locks --------------------------------------------------------
 // New owner-aware API:
 bool try_lock_table(DbArea& a, const Owner& owner, std::string* err = nullptr);

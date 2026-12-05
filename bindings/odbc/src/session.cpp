@@ -227,8 +227,8 @@ Session::Session(const fs::path& root, bool read_write) : impl_(std::make_unique
         throw Error(Code::invalid_path, "Data root must be an existing directory");
     impl_->read_write = read_write;
 #ifdef _WIN32
-    // OW12: a UNC root, or a drive letter mapped to a share. Until AIF-178 F-4
-    // (host-aware stale-lock rule) another host's live lock can look dead.
+    // OW12: a UNC root, or a drive letter mapped to a share. Recorded, no
+    // longer refused (WM-12).
     const auto native = impl_->root.native();
     if (native.rfind(L"\\\\", 0) == 0) impl_->remote = true;
     else {
@@ -425,7 +425,7 @@ bool Session::settle_journal(const fs::path& path, const std::string& name) {
     using dottalk::table::JournalOnOpen;
     const SysScope sys(impl_->sys_root);
     if (dottalk::table::inspect_table_buffer_journal(path.string()) != JournalOnOpen::NeedsRecovery) return true;
-    if (impl_->read_write && !impl_->remote) {
+    if (impl_->read_write) {   // WM-12: on a share too (the journal owner lock is host-aware)
         // Recovery reports on std::cout, for the CLI. In a driver that is the
         // host application's stdout: keep it, and put it in the trace.
         const QuietStdout quiet;
@@ -494,11 +494,9 @@ sqlsel::StatementResult Session::execute_dml(const std::string& sql) {
             "The connection is read-only; ACCESS=READWRITE in the connection string allows writes");
         return result;
     }
-    if (impl_->remote) {
-        result.diagnostics.emplace_back(sqlsel::DiagnosticCode::AccessDenied,
-            "Writes to a network share are not yet supported (host-aware lock reclamation pending)");
-        return result;
-    }
+    // WM-12 lifted OW12: a share is written like a local folder. The lock
+    // code's stale rule is host-aware (AIF-178 F-4), so another host's live
+    // lock is respected, never reclaimed. remote_root() stays as a fact.
     refresh_tables();
     impl_->refusal = Impl::Refusal::none;
     impl_->refused_table.clear();

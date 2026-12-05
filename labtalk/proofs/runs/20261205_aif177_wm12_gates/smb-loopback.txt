@@ -1,0 +1,13 @@
+WM-12 SMB semantics, 2026-12-05T15:12:49, host GRIMWOOD, pwsh 7.6.10
+A = C:\Users\deral\AppData\Local\Temp\claude\s\997713085425\scratchpad\wm12\smb
+B = \\localhost\C$\Users\deral\AppData\Local\Temp\claude\s\997713085425\scratchpad\wm12\smb
+Error codes: 80 FILE_EXISTS, 183 ALREADY_EXISTS, 5 ACCESS_DENIED, 32 SHARING_VIOLATION.
+race: rounds 500; exactly one winner 500; none 0; two or overwritten 0; A won 476, B won 24; loser errors: 80x500
+body A writes, B reads: rounds 200; whole body read 200; partial 0; not found 0
+body B writes, A reads: rounds 200; whole body read 200; partial 0; not found 0
+pending delete on A, B holds: read handle held on B True; delete on A True (err 0); exists A False B False; create again on A err 0; on B err 80; after B closes, create on A err 0
+pending delete on B, A holds: read handle held on B True; delete on A True (err 0); exists A True B True; create again on A err 5; on B err 5; after B closes, create on A err 0
+append A writes, B reads: writes 200; reader saw the flushed write 200; length short 0; wrong bytes 0
+append B writes, A reads: writes 200; reader saw the flushed write 200; length short 0; wrong bytes 0
+lockfile A then B: A holds CREATE_NEW handle (err 0); B CREATE_NEW err 80; B read while held: IOException
+lockfile B then A: A holds CREATE_NEW handle (err 0); B CREATE_NEW err 80; B read while held: IOException

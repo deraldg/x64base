@@ -1,0 +1,27 @@
+AIF-178 F-4 reproduced, 2026-12-05 15:15 PT, Windows host GRIMWOOD + WSL (Ubuntu) on the same machine.
+Before the fix, from the WSL side: dottalkpp/bin-wsl-lean/dottalkpp, built 2026-09-03 (lock code before WM-12).
+Table: a copy of t_primary as T12.dbf in a scratch folder on C:, reached from WSL as /mnt/c/...
+
+1. Windows dottalkpp (WM-12 build) USE T12, LOCK TABLE, holds it 15 s. The lock file while held:
+pid 51860
+DotTalk++ build Dec 05 2026 15:12:49
+EDU_BIBLETALK: opened BibleTalk seed biblebase\bible_kjv_x64.sqlite
+. Opened T12 (v64) : Record count 3
+. LOCK: table locked.
+. . . UNLOCK: record 1 unlocked.
+
+
+   (the holder's lock file, captured while it held:)
+   owner=GRIMWOOD:51860:1796512528757 | host=GRIMWOOD | hostid=win-b8738c841e351f9d | pid=51860
+   (hostid from the build before the FNV constant fix; same rule)
+2. While pid 51860 was alive and holding, the OLD WSL build ran USE T12, LOCK TABLE:
+. Opened T12 (v64) : Record count 3
+. LOCK: table locked.
+exit 0
+
+3. The lock file afterwards: owner=Grimwood:1479:1796512532541 | pid=1479
+   The WSL process judged pid 51860 dead (it does not exist in Linux), deleted the live
+   Windows lock and wrote its own: two holders of one table lock. This is F-4.
+   WSL reports the same host name as Windows ("Grimwood" / "GRIMWOOD"), so comparing host
+   names alone would not have stopped it; the host id does.
+

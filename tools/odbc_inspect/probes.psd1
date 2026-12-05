@@ -528,8 +528,9 @@
     @{ Id='write.network-share'; Group='write'; Kind='dml'; Tables='customers'
        Steps=@("INSERT INTO customers (CUST_ID,NAME) VALUES (9,'Nine')")
        Unc=$true
-       Want=@{ Rc='SQL_ERROR'; State='HY000'; TableBytes='unchanged' }
-       Why='Writes to a data root on a network share are refused HY000 until host-aware lock reclamation lands (OW12). Uses the local admin share.' }
+       CheckSql='SELECT CUST_ID, NAME FROM customers WHERE CUST_ID = 9'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; TableBytes='changed' }
+       Why='WM-12 lifted OW12: a data root on a network share is written like a local one; the stale-lock rule is host-aware (AIF-178 F-4). Uses the local admin share. Until WM-12 this was refused HY000.' }
 
     # ---- write mode (WM-7b): manual transactions -------------------------
     @{ Id='txn.commit'; Group='txn'; Kind='dml'; Tables='customers'
@@ -883,5 +884,29 @@
        Steps=@("INSERT INTO t_stamp (ID, NAME, STAMP) VALUES (9, 'param', ?)")
        Want=@{ Rc='SQL_ERROR'; State='22008'; TableBytes='unchanged' }
        Why='Fractional seconds are not stored; refused rather than dropped.' }
+    # --- WM-12: network shares and the host-aware stale-lock rule (AIF-178 F-4) ---
+    # Each planted lock has a pid that is alive on no host this run can see.
+    @{ Id='wm12.remote-lock-respected'; Group='write'; Kind='dml'; Tables='customers'; PlantLock=@{ Host='remote' }
+       Steps=@("UPDATE customers SET NAME = 'Taken' WHERE CUST_ID = 1")
+       Want=@{ Rc='SQL_ERROR'; State='40001'; TableBytes='unchanged'; PlantedLock='kept' }
+       Why='A table lock written by another host (its host id is not ours) is presumed alive whatever its pid: refused 40001 and the lock is left in place. Before WM-12 a dead-looking pid from any host was reclaimed.' }
+    @{ Id='wm12.remote-lock-respected-unc'; Group='write'; Kind='dml'; Tables='customers'; PlantLock=@{ Host='remote' }; Unc=$true
+       Steps=@("UPDATE customers SET NAME = 'Taken' WHERE CUST_ID = 1")
+       Want=@{ Rc='SQL_ERROR'; State='40001'; TableBytes='unchanged'; PlantedLock='kept' }
+       Why='The same through the admin share: another host''s lock on a share is respected.' }
+    @{ Id='wm12.legacy-remote-lock-respected'; Group='write'; Kind='dml'; Tables='customers'; PlantLock=@{ Host='legacy-remote' }
+       Steps=@("UPDATE customers SET NAME = 'Taken' WHERE CUST_ID = 1")
+       Want=@{ Rc='SQL_ERROR'; State='40001'; TableBytes='unchanged'; PlantedLock='kept' }
+       Why='A lock from a build before WM-12 (no host id): its owner token names another host, so it is respected.' }
+    @{ Id='wm12.local-dead-lock-reclaimed'; Group='write'; Kind='dml'; Tables='customers'; PlantLock=@{ Host='here' }
+       Steps=@("UPDATE customers SET NAME = 'Reclaimed' WHERE CUST_ID = 1")
+       CheckSql="SELECT CUST_ID FROM customers WHERE NAME = 'Reclaimed'"
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; TableBytes='changed'; PlantedLock='gone' }
+       Why='A lock written on this host whose pid is dead is still stale: reclaimed, the write lands, the lock is released after it.' }
+    @{ Id='wm12.legacy-local-dead-lock-reclaimed'; Group='write'; Kind='dml'; Tables='customers'; PlantLock=@{ Host='legacy-here' }
+       Steps=@("UPDATE customers SET NAME = 'Reclaimed' WHERE CUST_ID = 1")
+       CheckSql="SELECT CUST_ID FROM customers WHERE NAME = 'Reclaimed'"
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; TableBytes='changed'; PlantedLock='gone' }
+       Why='A lock from a build before WM-12 whose owner token names this host, pid dead: reclaimed, as before.' }
   )
 }

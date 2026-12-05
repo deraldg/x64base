@@ -57,6 +57,10 @@ the measurements doc.
   network share whose pid is not alive here would be judged stale. Matters for
   R-f (WAL on network shares) and must be settled in S3. Pre-existing, applies
   to all lock sidecars.
+  **Fixed 2026-12-05 in AIF-177 WM-12** (host id in every sidecar, one stale
+  predicate; reproduced first with WSL beside Windows). Record:
+  `X64BASE_ODBC_WRITE_MODE_SCOPING_V1.md` s15.1 "WM-12". The SMB measurement
+  there is loopback only; S3's two-machine obligation stands.
 - RECALL is still unbuffered under `TABLE ON` (unchanged semantics, stated).
 - `MEMO_RAM_HELLO` regression is UNMEASURED (RAM table reopen fails before the
   memo check). Looks like a RAM-mount fixture problem; not shown to be caused

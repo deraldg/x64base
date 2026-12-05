@@ -241,8 +241,15 @@ finishes it the next time the table is opened.
 - The CLI sees an ODBC commit from its next statement, and the driver sees a
   CLI commit the same way.
 - A table on a network share (a UNC path, or a drive Windows reports as
-  remote) can be read but not written: `HY000`. Lock files are not reliable
-  across machines.
+  remote) is read and written like a local one (since WM-12). Every lock file
+  records the host that wrote it, by name and by a host id derived from the
+  machine's own identity. A lock whose owner process has died is cleared
+  automatically only on the host that wrote it; from any other machine it is
+  presumed alive and refused `40001`, with the message naming the host
+  ("held from host NAME"). If that machine crashed and will not come back,
+  delete the `.lock` file beside the table by hand, after making sure nothing
+  on that machine still has the table open. WSL counts as its own host, even
+  though it reports the same host name as Windows.
 
 ## 8. Indexes
 
@@ -279,9 +286,8 @@ If a program dies in the middle of a commit:
 
 Positioned updates (`SQLSetPos`, `WHERE CURRENT OF`), parameter arrays,
 `CREATE` / `DROP` / `ALTER`, `INSERT ... SELECT`, a last-inserted-id,
-binary memo writes from SQL text, writes to non-x64 tables or LMDB-indexed tables, non-ASCII text
-writes, and writes over a network share. Each is refused with a message, never
-ignored.
+binary memo writes from SQL text, writes to non-x64 tables or LMDB-indexed tables, and non-ASCII text
+writes. Each is refused with a message, never ignored.
 
 ## 11. Where the evidence is
 

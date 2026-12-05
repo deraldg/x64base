@@ -1,0 +1,29 @@
+### A: WSL (new lock code) holds, Windows tries
+=== 2026-12-05T15:39:41 GRIMWOOD Mode=Try Table=C:\Users\deral\AppData\Local\Temp\claude\s\997713085425\scratchpad\wm12\share\T12.dbf
+  lock file before : DotTalk++ lock | owner=Grimwood:4780:1796513977468 | host=Grimwood | hostid=nix-aac726c5fb127d08 | pid=4780 | ms=1796513977482
+  dottalkpp pid 96396
+  lock file after LOCK TABLE : DotTalk++ lock | owner=Grimwood:4780:1796513977468 | host=Grimwood | hostid=nix-aac726c5fb127d08 | pid=4780 | ms=1796513977482
+  | . Opened T12 (v64) : Record count 3
+  | . . LOCK: failed (lock exists (held from host Grimwood)).
+WSL: hold owner=Grimwood:4780:1796513977468 -> LOCKED
+### B: Windows holds, WSL tries
+WSL: try owner=Grimwood:4858:1796513998973 -> REFUSED: lock exists (held from host GRIMWOOD)
+=== 2026-12-05T15:39:54 GRIMWOOD Mode=Hold Table=C:\Users\deral\AppData\Local\Temp\claude\s\997713085425\scratchpad\wm12\share\T12.dbf
+  lock file before : (no lock file)
+  dottalkpp pid 15728
+  lock file while held : DotTalk++ lock | owner=GRIMWOOD:15728:1796513994115 | host=GRIMWOOD | hostid=win-db8736e2bd4fa475 | pid=15728 | ms=1796513994120
+  lock file at the end : (no lock file)
+  | . Opened T12 (v64) : Record count 3
+  | . LOCK: table locked.
+### C: WSL holds and is killed; Windows tries, then WSL tries
+hold owner=Grimwood:4917:1796514009515 -> LOCKED
+killed
+lock file: DotTalk++ lock | owner=Grimwood:4917:1796514009515 | host=Grimwood | hostid=nix-aac726c5fb127d08 | pid=4917 | ms=1796514009528
+=== 2026-12-05T15:40:14 GRIMWOOD Mode=Try Table=C:\Users\deral\AppData\Local\Temp\claude\s\997713085425\scratchpad\wm12\share\T12.dbf
+  lock file before : DotTalk++ lock | owner=Grimwood:4917:1796514009515 | host=Grimwood | hostid=nix-aac726c5fb127d08 | pid=4917 | ms=1796514009528
+  dottalkpp pid 46752
+  lock file after LOCK TABLE : DotTalk++ lock | owner=Grimwood:4917:1796514009515 | host=Grimwood | hostid=nix-aac726c5fb127d08 | pid=4917 | ms=1796514009528
+  | . Opened T12 (v64) : Record count 3
+  | . . LOCK: failed (lock exists (held from host Grimwood)).
+WSL: try owner=Grimwood:4951:1796514019222 -> LOCKED
+lock file at end: (none)

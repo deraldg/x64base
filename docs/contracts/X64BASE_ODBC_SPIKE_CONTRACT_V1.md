@@ -357,8 +357,17 @@ Probes `txn.*`, `lock.*`; tests `odbc_dml_context` D1-D15.
 refuses other writers and admits readers; the commit publishes a
 commit-pending mark that refuses new readers and is refused by held reader
 leases. A reader and a committer can both be refused, never both admitted
-(`dottalkpp_lock_protocol_test` G7, G8). A UNC or remote-drive data root
-refuses DML `HY000` (OW12, `write.network-share`).
+(`dottalkpp_lock_protocol_test` G7, G8).
+
+**Network shares (WM-12).** A UNC or remote-drive data root is written like a
+local one (OW12 lifted; `write.network-share`). The stale-lock rule is
+host-aware (AIF-178 F-4): each sidecar records `host=` and `hostid=` (FNV-1a
+64 of the machine identity: on Windows the computer name and the system
+volume serial, no registry; Linux `/etc/machine-id`; the host name when
+neither can be read), and a lock is reclaimed only when it
+was written on this host and its pid is dead. A sidecar without `hostid=`
+(an older writer) is judged by the host name in its owner token. Another
+host's lock is `40001`, never reclaimed (`wm12.*`).
 
 **Formats and values.** Only x64 tables are writable; dBASE, FoxPro and VFP
 are `0A000` and are opened read-only to decide it (OW10). Text memo columns on

@@ -22,6 +22,8 @@
 #include <atomic>
 #include <mutex>
 #include <thread>
+#include <cctype>
+#include <cstdint>
 #include <locale>   // AIF-116: imbue(classic) on the owner-string and sidecar writers
 
 #ifdef _WIN32
@@ -39,19 +41,90 @@ namespace fs = std::filesystem;
 
 namespace xbase::locks {
 
-// ---------------- process/session owner --------------------------------------
+// ---------------- this host ---------------------------------------------------
+//
+// WM-12 (AIF-177; AIF-178 F-4). A pid means something only on the machine that
+// issued it. The stale rule used to test a lock's recorded pid HERE whatever
+// machine wrote the lock, so on a network share a live lock written by another
+// host -- whose pid does not exist here -- was judged stale and taken: two
+// writers in one table. A host name is not enough to tell machines apart:
+// measured 2026-12-05, WSL reports the same host name as the Windows host it
+// runs on ("Grimwood"), and the two have separate pid spaces on one shared
+// D: drive. So each lock now records a HOST ID derived from the machine's own
+// identity, and a pid is tested only when the lock was written on this host.
+//
+//   Windows: "win-" + hash of the computer name and the serial number of the
+//            Windows system volume. NOT the registry MachineGuid: every process
+//            on one host must compute the same id, and a process whose HKLM is
+//            redirected (RegOverridePredefKey, which the ODBC inspection runner
+//            uses to register the driver privately) cannot read it. Measured
+//            2026-12-05: with the GUID, the driver in that runner judged a
+//            crashed child process's lock on the same host to be another
+//            host's, and six crash-recovery probes went red.
+//   Linux:   "nix-" + hash of /etc/machine-id (WSL distributions have their
+//            own), else of the host name.
+//
+// The id is a hash of the machine identity, not the identity itself: lock
+// files sit beside the data, on shares other people read.
+struct HostIdentity { std::string name; std::string id; };
 
-static std::string make_owner_string() {
+static std::string fnv64_hex(const std::string& s) {
+    std::uint64_t h = 14695981039346656037ull;   // FNV-1a 64 offset basis
+    for (unsigned char c : s) { h ^= c; h *= 1099511628211ull; }
+    std::ostringstream os;
+    os.imbue(std::locale::classic());
+    os << std::hex << h;
+    return os.str();
+}
+
+static HostIdentity make_host_identity() {
+    HostIdentity hi;
+    std::string machine;
 #ifdef _WIN32
     char cname[MAX_COMPUTERNAME_LENGTH + 1]{0};
     DWORD sz = MAX_COMPUTERNAME_LENGTH + 1;
-    std::string host;
-    if (::GetComputerNameA(cname, &sz)) host.assign(cname, sz); else host = "winhost";
-    const unsigned long pid = static_cast<unsigned long>(::GetCurrentProcessId());
+    if (::GetComputerNameA(cname, &sz)) hi.name.assign(cname, sz); else hi.name = "winhost";
+    char windir[MAX_PATH + 1]{0};
+    DWORD serial = 0;
+    const UINT n = ::GetSystemWindowsDirectoryA(windir, MAX_PATH);
+    if (n >= 3 && n < MAX_PATH) {
+        const char root[4] = { windir[0], ':', '\\', '\0' };
+        if (::GetVolumeInformationA(root, nullptr, 0, &serial, nullptr, nullptr, nullptr, 0) && serial) {
+            std::ostringstream os;
+            os.imbue(std::locale::classic());
+            os << "name:" << hi.name << "|vol:" << std::hex << serial;
+            machine = os.str();
+        }
+    }
+    const std::string kind = "win";
 #else
     utsname u{};
-    std::string host;
-    if (::uname(&u) == 0) host = u.nodename; else host = "unixhost";
+    if (::uname(&u) == 0) hi.name = u.nodename; else hi.name = "unixhost";
+    for (const char* f : {"/etc/machine-id", "/var/lib/dbus/machine-id"}) {
+        std::ifstream in(f);
+        if (in && std::getline(in, machine) && !machine.empty()) break;
+        machine.clear();
+    }
+    const std::string kind = "nix";
+#endif
+    // No machine identity readable: fall back to the host name, so the rule is
+    // never looser than comparing names.
+    hi.id = kind + "-" + fnv64_hex(machine.empty() ? "name:" + hi.name : machine);
+    return hi;
+}
+
+static const HostIdentity& this_host() {
+    static const HostIdentity g = make_host_identity();
+    return g;
+}
+
+// ---------------- process/session owner --------------------------------------
+
+static std::string make_owner_string() {
+    const std::string host = this_host().name;
+#ifdef _WIN32
+    const unsigned long pid = static_cast<unsigned long>(::GetCurrentProcessId());
+#else
     const unsigned long pid = static_cast<unsigned long>(::getpid());
 #endif
 
@@ -153,6 +226,8 @@ struct LockMeta {
     std::string member;              // AIF-144 stage 1; empty means none recorded
     bool has_member{false};
     std::string kind;                // WM-6: "intent" for a write-intent table lock
+    std::string host;                // WM-12: the writer's host name (display)
+    std::string hostid;              // WM-12: the writer's host id; empty from older writers
 };
 
 // Trailing CR / stray whitespace tolerated; anything else is a parse failure.
@@ -216,6 +291,11 @@ static bool read_lock_meta(const std::string& path, LockMeta& meta,
             // reader skips the line and sees an ordinary table lock, which
             // refuses its readers -- the stricter answer, never a looser one.
             meta.kind = trim_ascii_ws(line.substr(5));
+        } else if (line.rfind("host=", 0) == 0) {
+            // WM-12. Tolerate-unknown again: an older reader skips both lines.
+            meta.host = trim_ascii_ws(line.substr(5));
+        } else if (line.rfind("hostid=", 0) == 0) {
+            meta.hostid = trim_ascii_ws(line.substr(7));
         } else if (line.rfind("pid=", 0) == 0) {
             // AIF-116: parse STRICTLY, and require the WHOLE field to be
             // consumed. std::stoul takes the longest valid prefix and does
@@ -287,6 +367,9 @@ static std::string lock_file_body(const Owner& owner, const char* kind = nullptr
     // Written ONLY when non-empty, so a reader can tell "no member recorded"
     // from "a member whose name is blank". R6 at the file format.
     if (!owner.member.empty()) out << "member=" << owner.member << "\n";
+    // WM-12: before pid=, so a reader that finds the pid has found the host.
+    out << "host="   << this_host().name << "\n";
+    out << "hostid=" << this_host().id   << "\n";
     out << "pid="   << pid      << "\n";
     out << "ms="    << ms       << "\n";
     return out.str();
@@ -424,6 +507,41 @@ static bool is_pid_alive(unsigned long pid) {
 #endif
 }
 
+// WM-12 (AIF-178 F-4). Was this lock written on this host? A lock carrying a
+// host id is compared by id. One from an older writer has none; its owner token
+// still begins "<host name>:", and that is compared case-insensitively, which is
+// exactly as loose as the old rule and no looser for anything written from now
+// on. An owner with no host part is not provably local.
+static bool written_here(const LockMeta& meta) {
+    if (!meta.hostid.empty()) return meta.hostid == this_host().id;
+    const auto colon = meta.owner.find(':');
+    if (colon == std::string::npos || colon == 0) return false;
+    const std::string a = meta.owner.substr(0, colon);
+    const std::string& b = this_host().name;
+    return a.size() == b.size() &&
+           std::equal(a.begin(), a.end(), b.begin(), [](char x, char y) {
+               return std::tolower(static_cast<unsigned char>(x)) ==
+                      std::tolower(static_cast<unsigned char>(y));
+           });
+}
+
+// THE STALE RULE, in one place (it was three copies). A lock may be reclaimed
+// only when its owner is PROVABLY gone: the pid was parsed cleanly (AIF-116),
+// the lock was written on THIS host (WM-12), and that pid is not alive here.
+// Anything else -- unreadable, or written elsewhere -- is presumed alive. A
+// remote host's crashed lock is therefore cleared by that host, or by hand.
+static bool owner_provably_dead(const LockMeta& meta) {
+    return meta.pid_valid && written_here(meta) && !is_pid_alive(meta.pid);
+}
+
+static std::string held_elsewhere_note(const LockMeta& meta) {
+    if (written_here(meta)) return std::string();
+    const auto colon = meta.owner.find(':');
+    const std::string host = !meta.host.empty() ? meta.host
+                           : colon == std::string::npos ? std::string("unknown") : meta.owner.substr(0, colon);
+    return " (held from host " + host + ")";
+}
+
 // AIF-144 stage 1b. ONE PLACE DECIDES WHETHER A LOCK IS MINE.
 //
 // Four sites used to compare the recorded owner field against this process's
@@ -505,7 +623,8 @@ static bool create_or_validate_owned(const std::string& path, const Owner& me, s
     // declared stale. An unreadable or malformed owner is presumed ALIVE and
     // its lock is respected. The old test treated "cannot tell" as "go ahead",
     // which is how a grouped pid turned every live lock into a free one.
-    if (meta.pid_valid && !is_pid_alive(meta.pid)) {
+    // WM-12: and only a lock written on this host (owner_provably_dead).
+    if (owner_provably_dead(meta)) {
         std::string ignored;
         if (!force_remove(path, &ignored)) {
             if (failure) *failure = PathLockFailure::Io;
@@ -516,7 +635,7 @@ static bool create_or_validate_owned(const std::string& path, const Owner& me, s
     }
 
     if (failure) *failure = PathLockFailure::Contended;
-    if (err) *err = "lock exists";
+    if (err) *err = "lock exists" + held_elsewhere_note(meta);
     return false;
 }
 
@@ -545,7 +664,7 @@ static bool foreign_sidecar(const std::string& path, const Owner& me,
         return true;
     }
     if (lock_is_mine(meta, me)) return false;
-    if (meta.pid_valid && !is_pid_alive(meta.pid)) {
+    if (owner_provably_dead(meta)) {
         if (force_remove(path, err)) return false;
         if (failure) *failure = ReadLockFailure::Access;
         return true;
@@ -553,7 +672,7 @@ static bool foreign_sidecar(const std::string& path, const Owner& me,
     // WM-6 (AIF-177, OW4 option A): a write-intent table lock admits readers.
     // Its commit is fenced from them by the pending sidecar instead.
     if (intent_admits_readers && meta.kind == "intent") return false;
-    if (err) *err = std::string(kind) + " locked";
+    if (err) *err = std::string(kind) + " locked" + held_elsewhere_note(meta);
     if (failure) *failure = ReadLockFailure::Conflict;
     return true;
 }
@@ -749,7 +868,7 @@ bool try_mark_commit_pending(DbArea& a, const Owner& me, std::string* err,
         // Another live owner holds the table: contention, as the commit
         // fence would have reported it. No lock, or one that cannot be read:
         // the caller's lock is gone, which is not a retryable conflict.
-        const bool foreign = readable && !(table.pid_valid && !is_pid_alive(table.pid));
+        const bool foreign = readable && !owner_provably_dead(table);
         if (err) *err = foreign ? "table locked" : "the table lock is not held";
         if (failure) *failure = foreign ? ReadLockFailure::Conflict : ReadLockFailure::Access;
         return false;
@@ -938,6 +1057,22 @@ bool unlock_path(const std::string& lock_path, const Owner& me, std::string* err
     std::lock_guard<std::recursive_mutex> guard(lock_mutex);
     if (lock_path.empty()) return true;
     return remove_if_owned(lock_path, me, err);
+}
+
+// WM-12: the stale rule for callers outside this file (INIT's sweep).
+bool sidecar_owner_provably_dead(const std::string& lock_path) {
+    LockMeta meta;
+    return read_lock_meta(lock_path, meta) && owner_provably_dead(meta);
+}
+
+bool sidecar_from_this_process(const std::string& lock_path) {
+    LockMeta meta;
+    if (!read_lock_meta(lock_path, meta) || !meta.pid_valid || !written_here(meta)) return false;
+#ifdef _WIN32
+    return meta.pid == static_cast<unsigned long>(::GetCurrentProcessId());
+#else
+    return meta.pid == static_cast<unsigned long>(::getpid());
+#endif
 }
 
 bool path_lock_holder(const std::string& lock_path, LockHolder* out) {
