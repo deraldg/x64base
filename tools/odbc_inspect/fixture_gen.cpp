@@ -10,7 +10,11 @@
 // Writes the disposable X64 tables the ODBC inspection probe matrix reads.
 // Usage: odbc_inspect_fixture <empty-output-dir>
 //        odbc_inspect_fixture --cnx-order <table.dbf> <index.cnx> <TAG> <FIELD>
-//          (WM-8b) prints FIELD's values in TAG's order as read from the CNX
+//        odbc_inspect_fixture --crash-write <data-root> <sql>
+//          (WM-9) one autocommit write through the driver's session layer,
+//          read-write. With X64BASE_ODBC_TEST_CRASH_AT set it dies at that
+//          point (exit 86); if it returns, prints "SURVIVED" and exits 0.
+//          (WM-8b) --cnx-order prints FIELD's values in TAG's order as read from the CNX
 //          file: "ORDER v1,v2,...", or "DIRTY" when the container's dirty mark
 //          is set (an interrupted save; an opener rebuilds it, so the order
 //          read here would not be the one the writer left).
@@ -23,6 +27,7 @@
 #include "cnx/cnx.hpp"
 #include "xindex/attach.hpp"
 #include "xindex/index_manager.hpp"
+#include "session.hpp"
 #include <sstream>
 #include <filesystem>
 #include <fstream>
@@ -198,6 +203,22 @@ static int cnx_order(const std::string& dbf, const std::string& cnx, const std::
 
 int main(int argc, char** argv) {
     if (argc == 6 && std::string(argv[1]) == "--cnx-order") return cnx_order(argv[2], argv[3], argv[4], argv[5]);
+    if (argc == 4 && std::string(argv[1]) == "--crash-write") {
+        std::ostringstream quiet;
+        std::streambuf* prior = std::cout.rdbuf(quiet.rdbuf());
+        int rc = 0;   // 0 clean, 1 error, 2 warning (a decided commit that did not finish)
+        try {
+            x64odbc::Session s(argv[2], true);
+            const auto r = s.execute_dml(argv[3]);
+            if (r.has_error()) rc = 1;
+            else for (const auto& d : r.diagnostics)
+                if (d.severity == sqlsel::DiagnosticSeverity::Warning) rc = 2;
+            s.disconnect();
+        } catch (...) { rc = 1; }
+        std::cout.rdbuf(prior);
+        std::cout << (rc == 1 ? "SURVIVED with an error\n" : rc == 2 ? "SURVIVED with a warning\n" : "SURVIVED\n");
+        return rc;
+    }
     if (argc != 2) { std::cerr << "usage: odbc_inspect_fixture <output-dir>\n"; return 2; }
     const fs::path dir = argv[1];
     std::error_code ec;

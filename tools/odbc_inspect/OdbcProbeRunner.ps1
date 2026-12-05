@@ -141,6 +141,14 @@ function Invoke-Dml($p) {
     $root = '\\localhost\' + $scratch.Substring(0, 1) + '$' + $scratch.Substring(2)
     if (-not (Test-Path $root)) { return @{ Skipped = "UNC path $root not reachable (admin share off)" } }
   }
+  # WM-9 (crash kind): before any connection, a child process writes through
+  # the driver's session layer and dies at $p.CrashAt (test-only hook).
+  $childExit = -1
+  if ($p.CrashAt) {
+    $env:X64BASE_ODBC_TEST_CRASH_AT = $p.CrashAt
+    try { $null = & $FixtureExe --crash-write $scratch $p.CrashSql 2>&1; $childExit = $LASTEXITCODE }
+    finally { Remove-Item Env:X64BASE_ODBC_TEST_CRASH_AT -ErrorAction SilentlyContinue }
+  }
   $access = if ($p.ContainsKey('Access')) { $p.Access } else { 'READWRITE' }
   $cs = "DRIVER={$driverName};DATABASE={$root};" + $(if ($access -ne 'none') { "ACCESS=$access;" } else { '' })
   $before = @{}; Get-ChildItem $scratch -File | ForEach-Object { $before[$_.Name] = (Get-FileHash $_.FullName).Hash }
@@ -156,6 +164,7 @@ function Invoke-Dml($p) {
   $after = @{}; Get-ChildItem $scratch -File | ForEach-Object { $after[$_.Name] = (Get-FileHash $_.FullName).Hash }
   $diff = @($before.Keys + $after.Keys | Sort-Object -Unique | Where-Object { $before[$_] -ne $after[$_] })
   $x.TableBytes = if ($diff.Count) { 'changed' } else { 'unchanged' }
+  $x.ChildExit = $childExit
   if ($diff.Count) { $x.Calls.Add("files changed: $($diff -join ', ')") }
   # WM-8b: each 'TAG:FIELD' reads FIELD's values in TAG's order from the first
   # table's CNX, as the file stands after the connection closed.
@@ -201,10 +210,11 @@ try {
       'dotnet-schema' { Invoke-DotNetSchema $p }
       'dotnet'    { Invoke-DotNet $p }
       'dml'       { Invoke-Dml $p }
+      'crash'     { Invoke-Dml $p }
       default     { throw "Unknown probe kind '$($p.Kind)' in $($p.Id)" }
     }
     if ($r -is [hashtable] -and $r.Skipped) { $results.Add(@{ Id=$p.Id; Skipped=$r.Skipped }); continue }
-    $results.Add(@{ Id=$p.Id; Rc=$r.Rc; CheckRowCount=$r.CheckRowCount; TableBytes=$r.TableBytes; IndexOrder=$r.IndexOrder; Note=$r.Note; FetchRc=$r.FetchRc; Calls=@($r.Calls); RowCount=$r.RowCount
+    $results.Add(@{ Id=$p.Id; Rc=$r.Rc; CheckRowCount=$r.CheckRowCount; TableBytes=$r.TableBytes; IndexOrder=$r.IndexOrder; ChildExit=$r.ChildExit; Note=$r.Note; FetchRc=$r.FetchRc; Calls=@($r.Calls); RowCount=$r.RowCount
       Columns=@($r.Columns); Rows=@($r.Rows | ForEach-Object { ,@($_) }); ExecutionRowCounts=@($r.ExecutionRowCounts)
       Diags=@($r.Diags | ForEach-Object { @{ Phase=$_.Phase; State=$_.State; Message=$_.Message } }) })
   }

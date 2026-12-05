@@ -1562,12 +1562,71 @@ order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when 
     `CNX_HDRF_DIRTY` flag, and every opener rebuilds a dirty CNX before it
     serves an order. Not reachable without a fault inside the apply, so not
     probed here; WM-9's test-only crash hook is what can drive it, and a probe
-    for it belongs there.
+    for it belongs there. **Probed in WM-9**: `index.rebuild-fails-after-decision`.
   - Probes: `index.lmdb-refused` (0A000, table bytes unchanged) and
     `index.lmdb-readable` (a read-write connection still reads it), on fixture
     `t_ixlmdb` (a table with a `.cdx` beside it).
   - Code landed in commit 36ce8405d together with WM-8b; this entry and the proof run follow it.
   - Gates, `20261205_aif177_wm8c/`: journal 121/121, SQLSEL 18 pass (transcript identical to `_wm8b` apart from the build header, verse and timings), curated 39 run 0 failed, CTest 51/51, driver ctest 5/5, ODBC inspection 154 PASS (152 before, plus 2 `index.lmdb-*`).
+- **WM-9 done** (2026-12-05 PT, review-needed until committed; owner "wm-9
+  go"). Crash probes and the test-only crash hook (s10, s14 "Crash"). The
+  probes found two CLI defects and one driver defect, all on the recovery
+  path, all silent.
+  - The hook. `src/cli/table_commit_core.cpp` has four test points, compiled
+    only when `X64BASE_TEST_CRASH_HOOKS` is defined; everywhere else they are
+    empty inlines. `X64BASE_ODBC_TEST_CRASH_AT` names one: `prepare` (every
+    member's P record durable, no decision row), `decision` (decided, nothing
+    applied), `apply-1` (the first record of the first member applied, the
+    rest not), and `fail-index-save` (not a crash: the CNX save after the
+    apply fails, s7.3 rule 3). A crash is `std::_Exit(86)`: no destructors, no
+    flush, no lock release. `bindings/odbc` gets option
+    `X64BASE_ODBC_TEST_HOOKS` (OFF); only the inspection harness's build turns
+    it on. The shipped driver, `build/odbc-check` and the CLI carry none of it.
+  - The crash child: `odbc_inspect_fixture --crash-write <database> <sql>`
+    writes once through the driver's session layer, read-write, and dies at
+    the armed point (exit 86), or exits 0 clean, 1 error, 2 warning. The
+    harness kind `crash` runs it before the probe connects and records
+    `ChildExit`.
+  - Probes (fixture `t_ix`; the child renames rows 2 and 3 to `zulu`, which
+    moves both in the NAME tag): `crash.before-decision` (presumed abort; the
+    next connection sees the old rows and the old order),
+    `crash.after-decision-readonly` (`HY000`, no replay),
+    `crash.after-decision-recovers` (a read-write connection replays both rows
+    and the CNX is marked for rebuild), `crash.mid-apply` (one row applied,
+    one not; the whole transaction replays, and the next write rebuilds the
+    CNX and then maintains it), `crash.stale-lock-reclaimed` (a writer that
+    died holding its locks does not block the next one) and
+    `index.rebuild-fails-after-decision` (child exit 2 = `01000`; the CNX is
+    left DIRTY; the next write rebuilds it).
+  - **Defect 1, driver: recovery left the CNX stale.** Measured red
+    (`crash.after-decision-recovers`, NAME order `zulu,zulu,delta`, wanted
+    `delta,zulu,zulu`). `settle_journal` replays rows with no index attached,
+    so the bound CNX served the pre-commit positions, and nothing said so.
+    Fix: a replay that applied rows sets the bound CNX's dirty flag (the WM-8c
+    mark, reached by a crash).
+  - **Defect 2, CLI: a committed driver transaction deleted by `USE`.**
+    Measured red (`20261205_aif177_wm9/run1_run2_cli_after_driver_crash_RED.txt`,
+    run1). A database folder outside the CLI's data root: the driver keeps its
+    group log in that folder's `sys/` (s15.1 WM-7a, "Where the commit decision is
+    recorded"), the CLI asked only its own SYS slot, found no decision row, and
+    presumed abort deleted the journal. The committed rows were gone, with no
+    message. Fix (`group_log` `is_committed(key, dbf_path)`): ask the SYS slot,
+    then the catalog of the table's own data root, by the driver's rule. A key
+    is minted from the writer's owner id and a counter, so a row found in
+    either is that decision; absent from both is still presumed abort. Used by
+    recovery and by `inspect_table_buffer_journal`. Still open: a CLI group
+    commit on a table outside its data root writes its decision to the CLI's
+    SYS, which the driver does not read; the same shape the other way round.
+  - **Defect 3, CLI: `USE` recovery left the CNX stale.** Measured red (run2:
+    recovered, then `SET ORDER TAG NAME` listed `zulu,zulu,delta`). The CLI's
+    replay has the same no-index shape as the driver's. Fix in `cmd_use.cpp`:
+    after a replay that applied rows, every `<table>.cnx` beside the table,
+    in its `indexes/` folder, or under the INDEXES slots is marked for rebuild,
+    and USE says so (`USE: t_ix.cnx marked for rebuild -- the recovered rows
+    were written without it.`). Attaching it then prints `[CNX DIRTY] ...
+    rebuilding` and the order is right (run3). An LMDB-backed CDX has the same
+    exposure; it is refused for ODBC writes (WM-8c) and is WM-14's.
+  - Gates, `20261205_aif177_wm9/`: journal 121/121, SQLSEL 18 pass (transcript identical to `_wm8c` apart from the verse and the scratch catalog name), curated 39 run 0 failed, CTest 51/51, driver ctest 5/5, ODBC inspection 160 PASS (154 before, plus 5 `crash.*` and `index.rebuild-fails-after-decision`). Report `ODBC_INSPECTION_20261205-114436`.
 
 ### 15.2 T-field time zone: what is measured today, and the ruling
 

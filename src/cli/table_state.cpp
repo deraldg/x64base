@@ -1202,7 +1202,7 @@ JournalOnOpen inspect_table_buffer_journal(const std::string& dbf_path) {
         std::string tag, key;
         is >> tag >> key;
         // Presumed abort, as recovery reads it: no decision row, nothing applied.
-        if (is && !key.empty() && !dottalk::group::is_committed(key)) return JournalOnOpen::None;
+        if (is && !key.empty() && !dottalk::group::is_committed(key, dbf_path)) return JournalOnOpen::None;
     }
     // Committed (C, or a decided P) -- or a shape recovery refuses (both
     // markers, several P, a malformed P): either way the DBF cannot be trusted.
@@ -1465,7 +1465,7 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
     // guard, and it holds even if the first ever stops being true.
     bool committed = has_commit;
     if (!committed) {
-        committed = dottalk::group::is_committed(prepare_key);
+        committed = dottalk::group::is_committed(prepare_key, area.filename());
     }
 
     if (!committed) {

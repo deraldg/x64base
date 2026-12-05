@@ -34,6 +34,8 @@ public sealed class ProbeResult {
     public string TableBytes = "";
     // WM-8b: a dml probe's IndexCheck results, read from the CNX after the write.
     public string IndexOrder = "";
+    // WM-9: a crash probe's child exit code (86 = died at the crash point).
+    public int ChildExit = -1;
 }
 
 public static class OdbcProbe {

@@ -11,6 +11,8 @@ cmake_minimum_required(VERSION 3.21)
 project(x64base_odbc_inspect LANGUAGES CXX)
 enable_testing()
 get_filename_component(ODBC_INSPECT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
+# WM-9: this build's driver carries the commit's test-only crash points.
+set(X64BASE_ODBC_TEST_HOOKS ON CACHE BOOL "Compile the commit's test-only crash points" FORCE)
 add_subdirectory("${ODBC_INSPECT_ROOT}/bindings/odbc" "${CMAKE_BINARY_DIR}/odbc")
 
 add_executable(odbc_inspect_fixture fixture_gen.cpp)

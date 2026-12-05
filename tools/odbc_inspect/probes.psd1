@@ -682,6 +682,54 @@
        Sql='SELECT CUST_ID, SUM(TOTAL) AS SPENT, COUNT(*) AS N FROM orders GROUP BY CUST_ID ORDER BY CUST_ID'
        Want=@{ Rc='OK' }
        Why='SUM over a decimal column and COUNT(*) read in .NET as numbers.' }
+    # ---- write mode (WM-9): crash points (s10, s14 "Crash") -----------------
+    # Kind 'crash': before the probe connects, the fixture tool writes CrashSql
+    # through the driver's session layer, read-write, with
+    # X64BASE_ODBC_TEST_CRASH_AT=CrashAt, and dies there (exit 86, std::_Exit:
+    # no destructors, no lock release). The crash points exist only in the
+    # harness build (X64BASE_ODBC_TEST_HOOKS). Then Steps run through the driver.
+    # CrashSql renames rows 2 and 3 (alpha, charlie) to zulu, which moves both in the NAME tag: two records, so
+    # apply-1 leaves one applied and one not.
+    @{ Id='crash.before-decision'; Group='crash'; Kind='crash'; Tables='t_ix'
+       CrashAt='prepare'; CrashSql="UPDATE t_ix SET NAME = 'zulu' WHERE ID >= 2"
+       Steps=@('SELECT NAME FROM t_ix')
+       CheckSql="SELECT ID FROM t_ix WHERE NAME = 'zulu'"
+       IndexCheck=@('NAME:NAME')
+       Want=@{ ChildExit=86; Rc='SQL_SUCCESS'; Rows=3; CheckRows=0; IndexOrder='alpha,charlie,delta' }
+       Why='Every member prepared, no decision row: presumed abort. The next connection sees the table as it was, and the index with it.' }
+    @{ Id='crash.after-decision-readonly'; Group='crash'; Kind='crash'; Tables='t_ix'; Access='none'
+       CrashAt='decision'; CrashSql="UPDATE t_ix SET NAME = 'zulu' WHERE ID >= 2"
+       Steps=@('SELECT NAME FROM t_ix')
+       Want=@{ ChildExit=86; Rc='SQL_ERROR'; State='HY000' }
+       Why='Decided, nothing applied. A read-only connection does not replay and does not return the pre-commit rows as current: HY000.' }
+    @{ Id='crash.after-decision-recovers'; Group='crash'; Kind='crash'; Tables='t_ix'
+       CrashAt='decision'; CrashSql="UPDATE t_ix SET NAME = 'zulu' WHERE ID >= 2"
+       Steps=@('SELECT NAME FROM t_ix')
+       CheckSql="SELECT ID FROM t_ix WHERE NAME = 'zulu'"
+       IndexCheck=@('NAME:NAME','ID:NAME')
+       Want=@{ ChildExit=86; Rc='SQL_SUCCESS'; Rows=3; CheckRows=2; IndexOrder='DIRTY|DIRTY' }
+       Why='Decided, nothing applied. A read-write connection replays both rows before its first read, and marks the CNX for rebuild, since recovery writes rows without index maintenance. A read leaves the mark for the next writer.' }
+    @{ Id='crash.mid-apply'; Group='crash'; Kind='crash'; Tables='t_ix'
+       CrashAt='apply-1'; CrashSql="UPDATE t_ix SET NAME = 'zulu' WHERE ID >= 2"
+       Steps=@("UPDATE t_ix SET NAME = 'echo' WHERE ID = 1")
+       CheckSql="SELECT ID FROM t_ix WHERE NAME = 'zulu'"
+       IndexCheck=@('NAME:NAME','ID:NAME')
+       Want=@{ ChildExit=86; Rc='SQL_SUCCESS'; Rows=1; CheckRows=2; IndexOrder='echo,zulu,zulu|echo,zulu,zulu' }
+       Why='One record applied, one not. Recovery replays the whole transaction (the applied row again, idempotently), never half of it. The next write rebuilds the CNX it marked, then maintains it: an index rebuilt over the stale order would read zulu,zulu,echo.' }
+    @{ Id='crash.stale-lock-reclaimed'; Group='crash'; Kind='crash'; Tables='t_ix'
+       CrashAt='apply-1'; CrashSql="UPDATE t_ix SET NAME = 'zulu' WHERE ID >= 2"
+       Steps=@("UPDATE t_ix SET NAME = 'echo' WHERE ID = 1")
+       CheckSql="SELECT ID FROM t_ix WHERE NAME = 'echo'"
+       Want=@{ ChildExit=86; Rc='SQL_SUCCESS'; Rows=1; CheckRows=1 }
+       Why='A writer that died holding its locks does not block the next one: the lock sidecars name a dead process and are reclaimed.' }
+    @{ Id='index.rebuild-fails-after-decision'; Group='index'; Kind='crash'; Tables='t_ix'
+       CrashAt='fail-index-save'; CrashSql="UPDATE t_ix SET NAME = 'zulu' WHERE ID >= 2"
+       Steps=@("UPDATE t_ix SET NAME = 'echo' WHERE ID = 1")
+       CheckSql="SELECT ID FROM t_ix WHERE NAME = 'zulu'"
+       IndexCheck=@('NAME:NAME','ID:NAME')
+       Want=@{ ChildExit=2; Rc='SQL_SUCCESS'; Rows=1; CheckRows=2; IndexOrder='echo,zulu,zulu|echo,zulu,zulu' }
+       Why='Not a crash: the index save after the decision fails (s7.3 rule 3). The writer gets a warning (child exit 2 = 01000), the CNX is marked for rebuild, and the next writer rebuilds it before maintaining it.' }
+
     @{ Id='dotnet.typed-values'; Group='client'; Kind='dotnet'; Tables='t_decimal'
        Sql='SELECT ID, AMOUNT FROM t_decimal'
        Want=@{ Rc='OK'; Rows=1; First=@('1','12345678901234.5678') }

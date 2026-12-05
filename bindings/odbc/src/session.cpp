@@ -406,6 +406,19 @@ bool Session::settle_journal(const fs::path& path, const std::string& name) {
                 dottalk::table::RecoverStats stats;
                 (void)dottalk::table::recover_table_buffer_journal(area, &stats);
                 area.close();
+                // WM-9 (measured, crash.after-decision-recovers): recovery
+                // writes rows only, with no index attached, so a CNX bound to
+                // this table now disagrees with it and nothing says so. Mark it
+                // for rebuild; every opener rebuilds a dirty CNX before it
+                // serves an order (the WM-8c mark, reached here by a crash).
+                if (stats.applied > 0) {
+                    const auto cnx = bound_index(path, impl_->sys_root.parent_path(), ".cnx");
+                    cnxfile::CNXHandle* h = nullptr;
+                    if (cnx && cnxfile::open(cnx->string(), h) && h) {
+                        (void)cnxfile::set_dirty(h, true);
+                        cnxfile::close(h);
+                    }
+                }
             }
         } catch (...) {}
         if (dottalk::table::inspect_table_buffer_journal(path.string()) != JournalOnOpen::NeedsRecovery) return true;

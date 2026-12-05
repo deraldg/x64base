@@ -1,0 +1,27 @@
+MSBuild version 17.14.60+43b635718 for .NET Framework
+
+  Checking File Globs
+  The vcpkg manifest was disabled, but we found a manifest file in D:\code\ccode\. You may want to enable vcpkg manifests in your properties page or pass /p:VcpkgEnableManifest=true to the msbuild invocation.
+  xbase.vcxproj -> D:\code\ccode\build\odbc-check\_xbase\Release\xbase.lib
+  The vcpkg manifest was disabled, but we found a manifest file in D:\code\ccode\. You may want to enable vcpkg manifests in your properties page or pass /p:VcpkgEnableManifest=true to the msbuild invocation.
+  memo.vcxproj -> D:\code\ccode\build\odbc-check\_memo\Release\memo.lib
+  The vcpkg manifest was disabled, but we found a manifest file in D:\code\ccode\. You may want to enable vcpkg manifests in your properties page or pass /p:VcpkgEnableManifest=true to the msbuild invocation.
+  memo_zoo.vcxproj -> D:\code\ccode\build\odbc-check\_memo\Release\memo_zoo.exe
+  The vcpkg manifest was disabled, but we found a manifest file in D:\code\ccode\. You may want to enable vcpkg manifests in your properties page or pass /p:VcpkgEnableManifest=true to the msbuild invocation.
+  xindex.vcxproj -> D:\code\ccode\build\odbc-check\_xindex\Release\xindex.lib
+  The vcpkg manifest was disabled, but we found a manifest file in D:\code\ccode\. You may want to enable vcpkg manifests in your properties page or pass /p:VcpkgEnableManifest=true to the msbuild invocation.
+  sqlsel_native.vcxproj -> D:\code\ccode\build\odbc-check\Release\sqlsel_native.lib
+  The vcpkg manifest was disabled, but we found a manifest file in D:\code\ccode\. You may want to enable vcpkg manifests in your properties page or pass /p:VcpkgEnableManifest=true to the msbuild invocation.
+  odbc_session_spike.vcxproj -> D:\code\ccode\build\odbc-check\Release\odbc_session_spike.lib
+  The vcpkg manifest was disabled, but we found a manifest file in D:\code\ccode\. You may want to enable vcpkg manifests in your properties page or pass /p:VcpkgEnableManifest=true to the msbuild invocation.
+  odbc_commit_core_test.vcxproj -> D:\code\ccode\build\odbc-check\Release\odbc_commit_core_test.exe
+  The vcpkg manifest was disabled, but we found a manifest file in D:\code\ccode\. You may want to enable vcpkg manifests in your properties page or pass /p:VcpkgEnableManifest=true to the msbuild invocation.
+  odbc_connection_test.vcxproj -> D:\code\ccode\build\odbc-check\Release\odbc_connection_test.exe
+  The vcpkg manifest was disabled, but we found a manifest file in D:\code\ccode\. You may want to enable vcpkg manifests in your properties page or pass /p:VcpkgEnableManifest=true to the msbuild invocation.
+  odbc_dml_context_test.vcxproj -> D:\code\ccode\build\odbc-check\Release\odbc_dml_context_test.exe
+  The vcpkg manifest was disabled, but we found a manifest file in D:\code\ccode\. You may want to enable vcpkg manifests in your properties page or pass /p:VcpkgEnableManifest=true to the msbuild invocation.
+  odbc_session_test.vcxproj -> D:\code\ccode\build\odbc-check\Release\odbc_session_test.exe
+  The vcpkg manifest was disabled, but we found a manifest file in D:\code\ccode\. You may want to enable vcpkg manifests in your properties page or pass /p:VcpkgEnableManifest=true to the msbuild invocation.
+  odbc_sqlsel_test.vcxproj -> D:\code\ccode\build\odbc-check\Release\odbc_sqlsel_test.exe
+  The vcpkg manifest was disabled, but we found a manifest file in D:\code\ccode\. You may want to enable vcpkg manifests in your properties page or pass /p:VcpkgEnableManifest=true to the msbuild invocation.
+  x64base_odbc.vcxproj -> D:\code\ccode\build\odbc-check\Release\x64base_odbc.dll

@@ -230,8 +230,12 @@
 # is the cost the seventh entry priced only as "noise a reader has to
 # recognise". STILL NOT PROPOSED AS A CHANGE HERE -- the checker belongs to
 # AIF-156 -- but the evidence has moved again and this is the ninth time it has.
+# 2026-12-05, AIF-177: COMMIT's apply_one_recno moved from cmd_commit.cpp to
+# table_commit_core.cpp in WM-3e-2b (the commit body the CLI and the ODBC
+# driver share). Same function, same three writers, renamed file: the two
+# set/setFieldNull entries below follow it. Not a new writer.
 src/cli/cmd_autodbf.cpp :: import_rows :: if (!area.set(static_cast<int>(i + 1), converted[i])) { :: set
-src/cli/cmd_commit.cpp :: apply_one_recno :: if (!A.set(f1, v)) { :: set
+src/cli/table_commit_core.cpp :: apply_one_recno :: if (!A.set(f1, v)) { :: set
 src/cli/cmd_copy.cpp :: logical_copy_to_as :: if (!dst.set(i, s.get(i))) { :: set
 src/cli/cmd_sort.cpp :: cmd_SORT :: (void)out.set(out_i + 1, v); :: set
 src/cli/cmd_workspace.cpp :: set_by_name :: if (!a.set(i + 1, v)) { err = std::string(" ") + col; return false; } :: set
@@ -241,7 +245,7 @@ src/cli/cmd_workspace.cpp :: set_by_name :: if (!a.set(i + 1, v)) { err = std::s
 # a buffered NULL (and clearing the bit for a value), COPY TO ... AS and SORT
 # carrying a source NULL into their new table. IMPORTSQL and table_state are
 # already exempt as whole files above.
-src/cli/cmd_commit.cpp :: apply_one_recno :: if (!nullable || !A.setFieldNull(f1, true)) { :: setFieldNull
-src/cli/cmd_commit.cpp :: apply_one_recno :: if (nullable) A.setFieldNull(f1, false); :: setFieldNull
+src/cli/table_commit_core.cpp :: apply_one_recno :: if (!nullable || !A.setFieldNull(f1, true)) { :: setFieldNull
+src/cli/table_commit_core.cpp :: apply_one_recno :: if (nullable) A.setFieldNull(f1, false); :: setFieldNull
 src/cli/cmd_copy.cpp :: logical_copy_to_as :: if (!dst.setFieldNull(i, true)) { :: setFieldNull
 src/cli/cmd_sort.cpp :: cmd_SORT :: if (!out.setFieldNull(out_i + 1, true)) { :: setFieldNull

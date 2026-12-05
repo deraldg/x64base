@@ -1,0 +1,43 @@
+WM-9 (AIF-177) red runs, Windows MSVC Release, 2026-12-05 PT. Captured from the
+session's tool output before each fix; the script is cli_after_driver_crash_probe.ps1
+in this folder (fixture t_ix from the harness: 1 delta, 2 alpha, 3 charlie, CNX tags
+NAME and ID). The crash child runs UPDATE t_ix SET NAME = 'zulu' WHERE ID >= 2
+through the driver's session layer with X64BASE_ODBC_TEST_CRASH_AT=decision and
+exits 86. The database folder is outside the CLI's data root, so the driver wrote
+its decision row to <database>/sys/GROUPS.dbf.
+
+---- run1: before any WM-9 fix (CLI asks only its own SYS slot) ----------------
+crash child exit 86 (at decision)
+files after crash: t_ix.cnx, t_ix.dbf, t_ix.dbf.lock, t_ix.dbf.lock.pending, t_ix.dbf.tbj, t_ix.dbf.tbj.lock
+. Opened t_ix (v64) : Record count 3
+SET INDEX: CNX attached
+SET ORDER: CNX TAG 'NAME' (ASC)
+. . CLI_after_crash_name_top: alpha
+     2 2    alpha
+     3 3    charlie
+     1 1    delta
+files after CLI: t_ix.cnx, t_ix.dbf, t_ix.dbf.lock, t_ix.dbf.lock.pending
+-> No "USE: recovered" line. The journal (t_ix.dbf.tbj) is gone and the rows are
+   the pre-commit ones: presumed abort found no decision row in the CLI's own
+   SYS catalog and deleted the journal of a COMMITTED transaction. No message.
+
+---- run2: decision lookup fixed, index marking not yet ------------------------
+crash child exit 86 (at decision)
+. USE: recovered a committed table-buffer journal (.tbj).
+. Opened t_ix (v64) : Record count 3
+SET ORDER: CNX TAG 'NAME' (ASC)
+. . CLI_after_crash_name_top: zulu
+     2 2    zulu
+     3 3    zulu
+     1 1    delta
+files after CLI: t_ix.cnx, t_ix.dbf, t_ix.dbf.lock, t_ix.dbf.lock.pending
+-> The committed rows are back, but the NAME order is the stale pre-commit one
+   (zulu sorts after delta). Recovery wrote the rows with no index attached and
+   the CNX still served alpha/charlie positions. No message.
+
+---- driver side, same defect (harness run-20261205-112956) ---------------------
+crash.after-decision-recovers: rc=SQL_SUCCESS child=86 ix=zulu,zulu,delta|delta,zulu,zulu
+-> the driver's own read-write recovery replayed the rows and left the CNX's NAME
+   tag stale in the same way (wanted delta,zulu,zulu).
+
+run3_cli_after_driver_crash_fixed.txt is the same script after both fixes.

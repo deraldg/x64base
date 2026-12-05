@@ -62,6 +62,35 @@ void cmd_REBUILD(xbase::DbArea& A, std::istringstream& args);
 #include "cli/order_hooks.hpp"        // orderhooks::reconcile_after_mutation
 #endif
 #endif
+#include <cstdlib>   // WM-9: std::getenv, std::_Exit
+#include <cstring>
+
+// ---------------------------------------------------------------------------
+// WM-9 (AIF-177, s10, s14 "Crash"): test-only fault points. Compiled only when
+// X64BASE_TEST_CRASH_HOOKS is defined -- the ODBC inspection harness's build
+// defines it; the CLI and the shipped driver do not, and there every call
+// below is an empty inline. X64BASE_ODBC_TEST_CRASH_AT names one point:
+//   prepare          after every member's P record, before the decision row
+//   decision         after the decision row, before any member applies
+//   apply-1          after the first record of the first member is applied
+//   fail-index-save  not a crash: the index save after the apply fails, so
+//                    a decided commit does not finish (s7.3 rule 3)
+// A crash is std::_Exit(86): no destructors, no stream flush, no lock release,
+// which is what a killed process leaves behind.
+namespace {
+#if defined(X64BASE_TEST_CRASH_HOOKS)
+bool test_point_armed(const char* name) {
+    const char* at = std::getenv("X64BASE_ODBC_TEST_CRASH_AT");
+    return at && std::strcmp(at, name) == 0;
+}
+void test_crash_point(const char* name) {
+    if (test_point_armed(name)) std::_Exit(86);
+}
+#else
+inline bool test_point_armed(const char*) { return false; }
+inline void test_crash_point(const char*) {}
+#endif
+} // namespace
 
 // ---------------------------------------------------------------------------
 // WM-3c (AIF-177): where the commit's own lines go. Null means the CLI, which
@@ -763,6 +792,7 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
 
         if (ok) {
             ++applied_ok;
+            test_crash_point("apply-1");   // WM-9: one record applied, the rest not
             it = tb.changes.erase(range.first, range.second);
         } else {
             ++applied_fail;
@@ -855,7 +885,7 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
     // for retry exactly as the other finalize failures do.
     if (maintain_index) {
         std::string serr;
-        if (!im->saveIndex(&serr)) {
+        if (test_point_armed("fail-index-save") || !im->saveIndex(&serr)) {
             dottalk::table::set_stale(area0, true);
             tb.changes = pending_before;
             dottalk::table::set_dirty(area0, true);
@@ -1155,6 +1185,8 @@ GroupCommitResult commit_group(const std::vector<GroupMember>& members,
         return out;
     }
 
+    test_crash_point("prepare");   // WM-9: every P durable, no decision
+
     // ---- THE DECISION. One row, one fsync, one instant. -------------------
     std::string derr;
     if (!dottalk::group::decide_committed(key, static_cast<int>(live.size()), &derr)) {
@@ -1181,6 +1213,7 @@ GroupCommitResult commit_group(const std::vector<GroupMember>& members,
     for (const std::size_t i : live) {
         (void)dottalk::table::journal_note_decided(ctxs[i].area0);
     }
+    test_crash_point("decision");   // WM-9: decided, nothing applied
 
     // ---- PASS 3: from here the group IS committed -------------------------
     // A failure below is a member that has not yet APPLIED a transaction that

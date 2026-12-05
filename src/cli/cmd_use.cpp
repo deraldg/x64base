@@ -1127,6 +1127,45 @@ void cmd_USE(DbArea& current_area, std::istringstream& iss)
             // records to place. Nothing was recovered and nothing was lost, so
             // there is nothing to announce.
         }
+        // WM-9 (AIF-177, measured 2026-12-05). The replay writes rows with no
+        // index attached, so a CNX built over the old rows now serves the old
+        // order -- and nothing said so: after a crash between the decision and
+        // the apply, SET ORDER TAG NAME listed the recovered rows in their
+        // pre-commit positions. Mark every CNX for this table where the engine
+        // looks for one (beside the table, and under the INDEXES slots) for
+        // rebuild; attaching a dirty CNX rebuilds it before it serves an order.
+        if (rec.applied > 0) {
+            const fs::path stem = dbf_path.stem();
+            std::vector<fs::path> where{dbf_path.parent_path(), dbf_path.parent_path() / "indexes"};
+            for (const auto slot : {dottalk::paths::Slot::INDEXES, dottalk::paths::Slot::INDEXES_X64}) {
+                try {
+                    const fs::path ix = dottalk::paths::get_slot(slot);
+                    if (ix.empty()) continue;
+                    where.push_back(ix);
+                    std::error_code ec;
+                    const fs::path dbfs = dottalk::paths::get_slot(dottalk::paths::Slot::DBF);
+                    const fs::path rel = dbfs.empty() ? fs::path{}
+                        : fs::relative(dbf_path.parent_path(), dbfs, ec);
+                    if (!ec && !rel.empty() && rel != "." && *rel.begin() != "..") where.push_back(ix / rel);
+                } catch (...) {}
+            }
+            std::vector<std::string> seen;
+            for (const auto& dir : where) {
+                const fs::path cnx = dir / (stem.string() + ".cnx");
+                std::error_code ec;
+                if (!fs::exists(cnx, ec)) continue;
+                const std::string key = fs::weakly_canonical(cnx, ec).string();
+                if (std::find(seen.begin(), seen.end(), key) != seen.end()) continue;
+                seen.push_back(key);
+                cnxfile::CNXHandle* h = nullptr;
+                if (cnxfile::open(cnx.string(), h) && h) {
+                    if (cnxfile::set_dirty(h, true))
+                        cli::cmdout::print_line("USE: " + cnx.filename().string() +
+                            " marked for rebuild -- the recovered rows were written without it.");
+                    cnxfile::close(h);
+                }
+            }
+        }
     }
 
     // Memo auto-attach (best-effort, never fatal)

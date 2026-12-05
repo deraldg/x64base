@@ -48,6 +48,12 @@ set_tests_properties(odbc_driver_manager_connection PROPERTIES
 # adapters and the transaction dispatch.
 include("${DOTTALK_ROOT}/cmake/X64baseSqlselCore.cmake")
 x64base_add_sqlsel_core(sqlsel_native "${DOTTALK_ROOT}")
+# WM-9 (AIF-177): the commit's test-only fault points (X64BASE_ODBC_TEST_CRASH_AT).
+# OFF for the shipped driver; the inspection harness turns it on for its build.
+option(X64BASE_ODBC_TEST_HOOKS "Compile the commit's test-only crash points" OFF)
+if(X64BASE_ODBC_TEST_HOOKS)
+  target_compile_definitions(sqlsel_native PRIVATE X64BASE_TEST_CRASH_HOOKS=1)
+endif()
 target_link_libraries(sqlsel_native PUBLIC xbase memo xindex)
 add_executable(odbc_sqlsel_test tests/sqlsel_test.cpp)
 target_link_libraries(odbc_sqlsel_test PRIVATE sqlsel_native odbc_session_spike)

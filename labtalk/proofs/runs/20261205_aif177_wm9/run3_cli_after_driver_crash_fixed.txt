@@ -1,0 +1,29 @@
+crash child exit 86 (at decision)
+files after crash: t_ix.cnx, t_ix.dbf, t_ix.dbf.lock, t_ix.dbf.lock.pending, t_ix.dbf.tbj, t_ix.dbf.tbj.lock
+. Echo is OFF
+. STOP_ON_ERROR: threshold set to OFF
+. USE: recovered a committed table-buffer journal (.tbj).
+USE: t_ix.cnx marked for rebuild -- the recovered rows were written without it.
+Opened t_ix (v64) : Record count 3
+Valid Index/Indices   : CDX, CNX
+. SET INDEX: advisory -- LMDB-backed CDX is the preferred index for x64 tables; attaching CNX as explicitly requested.
+SET INDEX: CNX attached
+  Container: t_ix.cnx
+Use SET ORDER TO TAG <tag>
+. [CNX READ RUN1] tag=NAME entries=3
+[CNX READ RUN1] tag=ID entries=3
+[CNX REBUILD] tag=NAME recs=3 root=4376
+[CNX REBUILD] tag=ID recs=3 root=4420
+[CNX READ RUN1] tag=NAME entries=3
+[CNX READ RUN1] tag=ID entries=3
+[CNX REBUILD COMPLETE]
+SET ORDER: CNX TAG 'NAME' (ASC)
+. . CLI_after_crash_name_top: delta
+.       ID   NAME       
+     1 1    delta      
+     2 2    zulu       
+     3 3    zulu       
+3 cnx indexed record(s) (tag=NAME) listed (limit 20). Use LIST ALL to show more.
+. REL: cleared all
+. SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini
+files after CLI: t_ix.cnx, t_ix.dbf, t_ix.dbf.lock, t_ix.dbf.lock.pending
