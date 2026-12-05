@@ -987,6 +987,39 @@ order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when 
   `20261204_aif177_wm3e2b/`: journal 121/121, SQLSEL 18 pass (identical to
   `_isodate` apart from banner), date-forms probe identical to `_isodate`,
   curated PASS, CTest 50/50 (driver sub-build 4/4), ODBC inspection 93 PASS.
+- **WM-3e-3 done** (2026-12-04 PT, review-needed until committed; owner
+  "go"). The SQL DML and transaction path in `sqlsel_statement.cpp` is no
+  longer `#ifndef SQLSEL_CORE_ONLY`: the driver compiles it. What it reached
+  outside itself now goes through the current `DmlContext`: the default
+  context carries the CLI's hook table and workspace resolver, exactly as
+  before; a context made with the new
+  `sqlsel::create_dml_context(resolver, out)` resolves table names with its
+  caller's resolver, prints its SQLSEL and commit lines to `out` (null:
+  recorded in the StatementResult only), and is run with the new
+  `sqlsel::execute_dml_statement(context, statement)`. Two hooks join the CLI
+  table (`sql_mode`, `index_txn`); BEGIN needs SET MODE SQL only in the CLI.
+  The core list gains `field_constraints.cpp`, `rule_catalog.cpp` and
+  `unique_registry.cpp`.
+  - Found while writing the test: the commit's table fence and record locks
+    were taken as the PROCESS owner while the DML had fenced the table as the
+    CONTEXT's owner, so every commit from a created context refused itself
+    ("insert table lock refused (lock exists)"). New
+    `xbase::locks::set_acting_owner` (thread-local; null = the process owner):
+    `DmlContextScope` makes a created context's owner the thread's acting
+    owner for the statement. The CLI never sets it.
+  - New driver test `odbc_dml_context` (`bindings/odbc/tests/
+    dml_context_test.cpp`): two contexts as two connections, no shell, 7/7 --
+    autocommit lands in its own table only; BEGIN stages in its own context;
+    COMMIT lands; ROLLBACK discards; an unknown table is refused; on ONE table
+    the second context's write is refused while the first holds it, and the
+    first's COMMIT then lands; nothing reaches stdout.
+  - Not changed, named: a created context's unknown-table refusal still says
+    "not open in the current workspace"; the driver does not yet call
+    `execute_dml_statement` (its SQLExecDirect path is read-only until WM-4);
+    each connection must name a SYS directory for group commits.
+  - Gates, `20261204_aif177_wm3e3/`: journal 121/121, SQLSEL 18 pass
+    (identical to `_wm3e2b` apart from banner), date-forms probe identical,
+    curated PASS, CTest 50/50, driver ctest 5/5, ODBC inspection 93 PASS.
 
 ### 15.2 T-field time zone: what is measured today, and the ruling
 

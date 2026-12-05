@@ -15,6 +15,8 @@
 #include "xbase.hpp"
 #include "workarea_util.hpp"
 #include "cli/workarea_cursor_restore.hpp"
+#include "cli/settings.hpp"      // WM-3e-3: SET INDEXTXN
+#include "sqlsel/mode.hpp"       // WM-3e-3: SET MODE SQL
 
 extern "C" xbase::XBaseEngine* shell_engine();
 
@@ -39,6 +41,8 @@ CliScopePtr focus_area(xbase::DbArea& area) { return std::make_unique<FocusScope
 CliScopePtr restore_cursors() { return std::make_unique<RestoreScope>(); }
 CliScopePtr keep_current_area() { return std::make_unique<KeepAreaScope>(); }
 int slot_of_area(const xbase::DbArea* area) { return cli::slot_of_area(area); }
+bool sql_mode_on() { return ::sqlsel::sql_mode(); }
+bool index_txn_on() { return cli::Settings::indexTxnOn(); }
 
 } // namespace
 
@@ -50,6 +54,8 @@ const CliHooks& cli_hooks() {
         &slot_of_area,
         &dottalk::build_tuple_from_plan,
         &dottalk::refill_tuple_from_plan,
+        &sql_mode_on,
+        &index_txn_on,
     };
     return hooks;
 }

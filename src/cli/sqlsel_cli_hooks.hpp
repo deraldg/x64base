@@ -39,6 +39,12 @@ struct CliHooks {
     int (*slot_of_area)(const xbase::DbArea* area);
     dottalk::TupleBuildResult (*build_tuple)(const dottalk::TupleBuildPlan& plan);
     void (*refill_tuple)(const dottalk::TupleBuildPlan& plan, dottalk::TupleRow& row);
+    // WM-3e-3: the two CLI settings the DML path reads. SET MODE SQL gates BEGIN
+    // (a native COMMIT could otherwise bypass the scope); SET INDEXTXN is
+    // handed to the commit. A connection has neither: no native commands to
+    // bypass, and no index manager in the driver build.
+    bool (*sql_mode)();
+    bool (*index_txn)();
 };
 
 const CliHooks& cli_hooks();

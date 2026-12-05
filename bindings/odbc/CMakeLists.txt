@@ -51,5 +51,9 @@ add_test(NAME odbc_standalone_sqlsel COMMAND odbc_sqlsel_test)
 add_executable(odbc_commit_core_test tests/commit_core_test.cpp)
 target_link_libraries(odbc_commit_core_test PRIVATE sqlsel_native odbc_session_spike)
 add_test(NAME odbc_commit_core COMMAND odbc_commit_core_test)
+# WM-3e-3: SQL DML in caller-created contexts -- two connections, no shell.
+add_executable(odbc_dml_context_test tests/dml_context_test.cpp)
+target_link_libraries(odbc_dml_context_test PRIVATE sqlsel_native odbc_session_spike)
+add_test(NAME odbc_dml_context COMMAND odbc_dml_context_test)
 
 target_link_libraries(odbc_session_spike PUBLIC sqlsel_native)

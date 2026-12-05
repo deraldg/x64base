@@ -4276,7 +4276,11 @@ std::string after_leading_word(const std::string& text) {
 }
 
 
-#ifndef SQLSEL_CORE_ONLY
+// WM-3e-3 (AIF-177): THE DML AND TRANSACTION PATH IS SHARED. Until here this
+// block was #ifndef SQLSEL_CORE_ONLY; the driver now compiles it too. What it
+// reaches outside itself goes through the current DmlContext: the CLI's
+// hook table and workspace resolver in the default context, the caller's
+// resolver and sink in a context a connection creates.
 // WM-2 (AIF-177): the DML statement result seam. Every SQLSEL line on the DML
 // and transaction-control paths goes through dml_message: it prints exactly
 // what std::cout printed before (same text, same moment, so transcripts stay
@@ -4291,6 +4295,8 @@ StatementResult*& current_dml_result() noexcept {
     return result;
 }
 
+std::ostream& dml_out();   // WM-3e-3: the context's console, defined below
+
 class DmlMessage {
     DiagnosticCode code_;
     DiagnosticSeverity severity_;
@@ -4301,7 +4307,7 @@ public:
     template<class T> DmlMessage& operator<<(const T& value) { text_ << value; return *this; }
     ~DmlMessage() {
         std::string text = text_.str();
-        std::cout << text;
+        dml_out() << text;
         if (auto* result = current_dml_result()) {
             while (!text.empty() && (text.back() == '\n' || text.back() == '\r')) text.pop_back();
             result->diagnostics.emplace_back(code_, std::move(text), severity_);
@@ -4389,6 +4395,16 @@ public:
         : owner_(std::move(owner)),
           store_(own_store ? dottalk::table::create_table_state_store(owner_) : nullptr) {}
     SqlTransactionState transaction;
+
+    // WM-3e-3 (AIF-177): what the shared DML path reaches outside itself.
+    // The default context is the CLI's: `cli` is its hook table and `resolve`
+    // names a table in the current workspace, exactly as before. A context a
+    // caller creates has no CLI (`cli` null): it resolves table names with its
+    // caller's resolver, and its SQLSEL lines -- the statement's own and the
+    // commit's -- go to `out` (null: recorded in the StatementResult only).
+    const detail::CliHooks* cli = nullptr;
+    DmlTableResolver resolve;
+    std::ostream* out = nullptr;
     const xbase::locks::Owner& owner() const noexcept { return owner_; }
     // WM-3d: null for the default context, which uses the CLI's store.
     dottalk::table::TableStateStore* store() const noexcept { return store_.get(); }
@@ -4415,8 +4431,22 @@ DmlContextPtr create_dml_context() {
     return DmlContextPtr(new DmlContext(xbase::locks::new_owner(), true));
 }
 
+DmlContextPtr create_dml_context(DmlTableResolver resolver, std::ostream* out) {
+    DmlContextPtr context(new DmlContext(xbase::locks::new_owner(), true));
+    context->resolve = std::move(resolver);
+    context->out = out;
+    return context;
+}
+
 DmlContext& default_dml_context() {
-    static DmlContext context(xbase::locks::current_owner(), false);
+    static DmlContext context = [] {
+        DmlContext c(xbase::locks::current_owner(), false);
+#ifndef SQLSEL_CORE_ONLY
+        c.cli = &detail::cli_hooks();
+        c.resolve = &detail::resolve_sqlsel_area;
+#endif
+        return c;
+    }();
     return context;
 }
 
@@ -4438,7 +4468,7 @@ bool dml_context_transaction_active(const DmlContext& context) noexcept {
 
 int dml_context_area_index(xbase::DbArea& area) {
     DmlContext& context = current_dml_context();
-    if (!context.store()) return cli::slot_of_area(&area);
+    if (!context.store()) return context.cli ? context.cli->slot_of_area(&area) : -1;
     return context.index_of(area);
 }
 
@@ -4448,7 +4478,12 @@ int dml_context_area_index(xbase::DbArea& area) {
 static thread_local dottalk::table::TableStateStore* t_dml_store = nullptr;
 
 DmlContextScope::DmlContextScope(DmlContext& context) noexcept
-    : prior_(t_current_dml_context), prior_store_(t_dml_store) {
+    : prior_(t_current_dml_context), prior_store_(t_dml_store),
+      // WM-3e-3: a created context ACTS AS its owner on this thread, so the
+      // commit's table fence and record locks are taken as the connection that
+      // enlisted the tables. The default context acts as the process, as ever.
+      prior_owner_(xbase::locks::set_acting_owner(
+          context.store() ? &context.owner() : nullptr)) {
     t_current_dml_context = &context;
     t_dml_store = context.store();
     dottalk::table::set_current_table_state_store(t_dml_store);
@@ -4458,10 +4493,42 @@ DmlContextScope::~DmlContextScope() {
     t_current_dml_context = prior_;
     t_dml_store = prior_store_;
     dottalk::table::set_current_table_state_store(t_dml_store);
+    (void)xbase::locks::set_acting_owner(prior_owner_);
 }
 
 SqlTransactionState& sql_transaction_state() {
     return current_dml_context().transaction;
+}
+
+// WM-3e-3: the four places the DML path used to reach the CLI directly.
+std::ostream& dml_out() {
+    DmlContext& context = current_dml_context();
+    if (context.cli) return std::cout;
+    if (context.out) return *context.out;
+    static thread_local std::ostringstream discard;
+    discard.str(std::string{});
+    return discard;
+}
+
+xbase::DbArea* dml_resolve_table(const std::string& name) {
+    DmlContext& context = current_dml_context();
+    return context.resolve ? context.resolve(name) : nullptr;
+}
+
+detail::CliScopePtr dml_restore_cursors() {
+    DmlContext& context = current_dml_context();
+    return context.cli ? context.cli->restore_cursors() : nullptr;
+}
+
+QueryExecution dml_execution() {
+    DmlContext& context = current_dml_context();
+#ifndef SQLSEL_CORE_ONLY
+    if (context.cli) return cli_execution();
+#endif
+    QueryExecution result;
+    result.context.resolve_table = context.resolve;
+    result.context.lock_owner = context.owner();
+    return result;
 }
 
 // AIF-177: the one refusal text for a scope held by a failed autocommit.
@@ -4608,9 +4675,14 @@ void rollback_sql_transaction(const char* reason = nullptr) {
         // AIF-159 s7.6: call the SHARED BODY, not cmd_ROLLBACK. The command now
         // refuses while a SQL transaction is active, and this is the SQL path --
         // it must reach the buffer, not be turned away by its own guard.
-        cli::ScopedAreaSelect focus(m.area);
+        //
+        // WM-3e-3: by the enlistment's own slot, which is what rollback_area
+        // looked up for the CLI and is the context's numbering for a
+        // connection. The CLI still focuses the area first, as it always did.
+        DmlContext& context = current_dml_context();
+        const auto focus = context.cli ? context.cli->focus_area(*m.area) : nullptr;
         cli::rollback::Outcome discarded;
-        cli::rollback::rollback_area(*m.area, discarded);
+        cli::rollback::rollback_slot(m.area0, discarded, context.cli ? nullptr : context.out);
     }
     release_sql_transaction(true);
     if (reason && *reason) dml_info() << "SQLSEL: transaction rolled back -- " << reason << ".\n";
@@ -4734,8 +4806,14 @@ bool commit_sql_transaction(std::string& error) {
         group.push_back(gm);
     }
 
+    // WM-3e-3: SET INDEXTXN read through the context, as the CLI's
+    // commit_group overload read it; a connection's lines go to its sink.
+    DmlContext& context = current_dml_context();
+    cli::commit::CommitOptions options;
+    options.index_txn = context.cli ? context.cli->index_txn() : false;
+    options.out       = context.cli ? nullptr : context.out;
     const cli::commit::GroupCommitResult result =
-        cli::commit::commit_group(group, false, false);
+        cli::commit::commit_group(group, options);
 
     // AIF-159: READ the verdict, do not infer it.
     //
@@ -5160,7 +5238,7 @@ bool materialize_dml_source(const TableRef& table,
                             std::vector<dottalk::TupleRow>& rows,
                             std::string& error) {
     const auto columns = join_source_columns(table);
-    auto execution = cli_execution();
+    auto execution = dml_execution();
     if (!materialize_join_source(execution, table, columns, rows, error)) return false;
     // READ-YOUR-OWN-WRITES, PER TABLE. This used to ask whether the ONE
     // enlisted area was this one. With N enlisted it has to ask which -- and a
@@ -5297,7 +5375,7 @@ bool execute_insert_statement(const std::string& statement) {
         dml_error(DiagnosticCode::Syntax) << "SQLSEL: INSERT target must be one unaliased table.\n";
         return true;
     }
-    table.area = ::sqlsel::detail::resolve_sqlsel_area(table.name);
+    table.area = dml_resolve_table(table.name);
     if (!table.area) {
         dml_error(DiagnosticCode::UnknownTable) << "SQLSEL: table '" << table.name << "' is not open in the current workspace.\n";
         return true;
@@ -5340,7 +5418,7 @@ bool execute_insert_statement(const std::string& statement) {
             dml_record(preparation_error.diagnostic->code, preparation_error.diagnostic->text);
         return true;
     }
-    dottalk::tupleaugment::WorkAreaCursorRestore restore;
+    const auto restore = dml_restore_cursors();
     dottalk::TupleRow empty_row;
     std::vector<PendingDmlRow> changes;
     // THE KEY RULE MOVED, IT DID NOT CHANGE (OI-043, 2026-09-20). These four
@@ -5418,7 +5496,7 @@ bool execute_update_statement(const std::string& statement) {
         dml_error(DiagnosticCode::Syntax) << "SQLSEL: UPDATE " << error << ".\n";
         return true;
     }
-    table.area = ::sqlsel::detail::resolve_sqlsel_area(table.name);
+    table.area = dml_resolve_table(table.name);
     if (!table.area) {
         dml_error(DiagnosticCode::UnknownTable) << "SQLSEL: table '" << table.name << "' is not open in the current workspace.\n";
         return true;
@@ -5482,7 +5560,7 @@ bool execute_update_statement(const std::string& statement) {
             dml_record(preparation_error.diagnostic->code, preparation_error.diagnostic->text);
         return true;
     }
-    dottalk::tupleaugment::WorkAreaCursorRestore restore;
+    const auto restore = dml_restore_cursors();
     std::vector<dottalk::TupleRow> rows;
     if (!materialize_dml_source(table, rows, error)) {
         if (implicit_scope) rollback_sql_transaction(error.c_str());
@@ -5546,7 +5624,7 @@ bool execute_delete_statement(const std::string& statement) {
         dml_error(DiagnosticCode::Syntax) << "SQLSEL: DELETE " << error << ".\n";
         return true;
     }
-    table.area = ::sqlsel::detail::resolve_sqlsel_area(table.name);
+    table.area = dml_resolve_table(table.name);
     if (!table.area) {
         dml_error(DiagnosticCode::UnknownTable) << "SQLSEL: table '" << table.name << "' is not open in the current workspace.\n";
         return true;
@@ -5565,7 +5643,7 @@ bool execute_delete_statement(const std::string& statement) {
             dml_record(preparation_error.diagnostic->code, preparation_error.diagnostic->text);
         return true;
     }
-    dottalk::tupleaugment::WorkAreaCursorRestore restore;
+    const auto restore = dml_restore_cursors();
     std::vector<dottalk::TupleRow> rows;
     if (!materialize_dml_source(table, rows, error)) {
         if (implicit_scope) rollback_sql_transaction(error.c_str());
@@ -5598,7 +5676,7 @@ bool execute_delete_statement(const std::string& statement) {
     return finish_dml_statement(implicit_scope, "DELETE", changes.size());
 }
 
-#endif
+// (end of the shared DML block)
 
 bool try_execute_select(QueryExecution& execution, const std::string& tail_in, QueryResult* result_out) {
     std::vector<std::string> terms;
@@ -5692,6 +5770,7 @@ bool try_execute_select(const std::string& statement) {
     auto execution = cli_execution();
     return try_execute_select(execution, statement, nullptr);
 }
+#endif
 
 bool transaction_active() noexcept {
     return sql_transaction_state().active;
@@ -5705,7 +5784,7 @@ bool run_dml_statement(const std::string& statement, const std::string& verb) {
     if (verb == "DELETE") return execute_delete_statement(statement);
 
     if (verb == "BEGIN") {
-        if (!sql_mode()) {
+        if (current_dml_context().cli && !current_dml_context().cli->sql_mode()) {
             dml_error(DiagnosticCode::TransactionState) << "SQLSEL: BEGIN requires SET MODE SQL so native COMMIT cannot bypass its state.\n";
             return true;
         }
@@ -5801,6 +5880,14 @@ StatementResult execute_dml_statement(const std::string& statement_in) {
     return result;
 }
 
+// WM-3e-3 (AIF-177): the same statement in a context the caller created --
+// its own table resolver, its own buffers and journals, its own transaction.
+StatementResult execute_dml_statement(DmlContext& context, const std::string& statement) {
+    const DmlContextScope scope(context);
+    return execute_dml_statement(statement);
+}
+
+#ifndef SQLSEL_CORE_ONLY
 bool try_execute_statement(const std::string& statement_in) {
     StatementResult result = execute_dml_statement(statement_in);
     if (result.kind == StatementKind::NotAStatement) return try_execute_select(statement_in);

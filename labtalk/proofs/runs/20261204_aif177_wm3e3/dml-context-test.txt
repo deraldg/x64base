@@ -1,0 +1,8 @@
+WM3E3_D1_autocommit_in_own_table:.T.
+WM3E3_D2_begin_stages_in_own_context:.T.
+WM3E3_D3_commit_lands:.T.
+WM3E3_D4_rollback_discards:.T.
+WM3E3_D5_unknown_table_refused:.T.
+WM3E3_D6_one_table_two_contexts:.T.
+WM3E3_D7_nothing_on_stdout:.T.
+WM3E3 DML CONTEXT: PASS

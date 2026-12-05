@@ -9,7 +9,12 @@
 // @dottalk.contract X64BASE_ODBC_SPIKE_CONTRACT_V1
 #pragma once
 
+#include <functional>
+#include <iosfwd>
 #include <memory>
+#include <string>
+
+#include "sqlsel/statement_result.hpp"
 
 namespace xbase { class DbArea; namespace locks { struct Owner; } }
 namespace dottalk { namespace table { class TableStateStore; } }
@@ -41,6 +46,18 @@ using DmlContextPtr = std::unique_ptr<DmlContext, DmlContextDeleter>;
 // A new context with its own lock owner and no transaction.
 DmlContextPtr create_dml_context();
 
+// WM-3e-3 (AIF-177): a new context for a caller that is not the CLI -- an
+// ODBC connection. DML in it resolves table names with `resolver` (the
+// caller's own open tables; never the CLI workspace), keeps its buffers and
+// journals in its own store, and sends its SQLSEL lines, the statement's and
+// the commit's, to `out` (null: recorded in the StatementResult only).
+using DmlTableResolver = std::function<xbase::DbArea*(const std::string& name)>;
+DmlContextPtr create_dml_context(DmlTableResolver resolver, std::ostream* out = nullptr);
+
+// Run one INSERT / UPDATE / DELETE / BEGIN / COMMIT / ROLLBACK in `context`.
+// Anything else returns NotAStatement and runs nothing.
+StatementResult execute_dml_statement(DmlContext& context, const std::string& statement);
+
 // The CLI's context. Its lock owner is the process owner.
 DmlContext& default_dml_context();
 
@@ -67,6 +84,7 @@ public:
 private:
     DmlContext* prior_;
     dottalk::table::TableStateStore* prior_store_;
+    const xbase::locks::Owner* prior_owner_;   // WM-3e-3: the thread's acting owner
 };
 
 } // namespace sqlsel

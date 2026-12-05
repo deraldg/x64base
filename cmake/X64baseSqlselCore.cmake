@@ -47,6 +47,10 @@ set(X64BASE_SQLSEL_CORE_SOURCES
   src/cli/table_state.cpp
   src/cli/group_log.cpp
   src/help/helpdata_messages.cpp
+  # WM-3e-3: the DML path itself, and the field constraints it checks.
+  src/cli/field_constraints.cpp
+  src/cli/rule_catalog.cpp
+  src/cli/unique_registry.cpp
 )
 
 # The absolute paths of the list under `root`, in `out_var`.

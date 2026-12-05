@@ -45,8 +45,18 @@ struct Owner {
     bool operator!=(const Owner& o) const noexcept { return id != o.id; }
 };
 
-// Returns the process/session owner token (singleton per process).
+// Returns the process/session owner token (singleton per process) -- or, on a
+// thread that has set an acting owner below, that owner.
 const Owner& current_owner();
+
+// WM-3e-3 (AIF-177): the owner THIS THREAD acts as, for every call that takes
+// the default owner (try_lock_table(a), the commit's table fence and record
+// locks, release_held). An ODBC connection's DML context sets its own owner
+// while one of its statements runs, so the commit it drives fences and locks
+// the tables as the connection that took them, not as the process. Null
+// restores the process owner. Returns the prior value, for the caller to put
+// back. The CLI never sets it.
+const Owner* set_acting_owner(const Owner* owner) noexcept;
 
 // Set the member recorded on this process's owner token.
 //

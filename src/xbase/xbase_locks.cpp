@@ -77,7 +77,18 @@ static Owner& mutable_current_owner() {
     return g_owner;
 }
 
-const Owner& current_owner() { return mutable_current_owner(); }
+// WM-3e-3 (AIF-177): see set_acting_owner in xbase_locks.hpp.
+static thread_local const Owner* t_acting_owner = nullptr;
+
+const Owner& current_owner() {
+    return t_acting_owner ? *t_acting_owner : mutable_current_owner();
+}
+
+const Owner* set_acting_owner(const Owner* owner) noexcept {
+    const Owner* prior = t_acting_owner;
+    t_acting_owner = owner;
+    return prior;
+}
 static std::atomic<unsigned long long> lease_sequence{0};
 static std::recursive_mutex lock_mutex;
 Owner new_owner(std::string member) {
