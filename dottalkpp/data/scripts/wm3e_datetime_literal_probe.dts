@@ -1,0 +1,61 @@
+; ============================================================================
+; wm3e_datetime_literal_probe.dts
+; AIF-177 WM-3e -- SQL datetime literals into a T field, under the owner's
+; ruling of 2026-12-04 ("y all 5"; X64BASE_ODBC_WRITE_MODE_SCOPING_V1.md
+; s15.2): a T field holds UTC; Z and no-zone are stored as written, an offset
+; is converted to UTC, '.000' is accepted, a non-zero fraction is refused, a
+; datetime into a D field is refused. Run with X64BASE_SQLSEL_RESULT_TRACE set
+; to see the SQLSTATE of each refusal.
+;
+; Status: PROBE / explicit-run. Owner: member.derald.
+;   authored_by: member.ai.claude.cowork (2026-12-04).
+; Disposable SANDBOX table, rebuilt every run; mints no catalog rows.
+; ============================================================================
+
+SET ECHO ON
+STOP_ON_ERROR OFF
+SET PATH DBF DBF/SANDBOX
+SET PATH INDEXES INDEXES/SANDBOX
+SET PATH LMDB LMDB/SANDBOX
+
+CLOSE ALL
+ERASE TABLE WM3EDL CONFIRM
+CREATE X64 WM3EDL (ID N(4,0), T1 T NULL, D1 D NULL)
+CLOSE
+USE WM3EDL
+
+; --- accepted ----------------------------------------------------------------
+SQLSEL INSERT INTO WM3EDL (ID,T1) VALUES (1,'2024-01-15T13:45:00')
+SQLSEL INSERT INTO WM3EDL (ID,T1) VALUES (2,'2024-01-15 13:45:00')
+SQLSEL INSERT INTO WM3EDL (ID,T1) VALUES (3,'2024-01-15T13:45:00Z')
+SQLSEL INSERT INTO WM3EDL (ID,T1) VALUES (4,'2024-01-15T13:45:00.000')
+SQLSEL INSERT INTO WM3EDL (ID,T1) VALUES (5,'2024-01-15 13:45:00.000Z')
+SQLSEL INSERT INTO WM3EDL (ID,T1) VALUES (6,'2024-01-15T13:45:00+05:00')
+SQLSEL INSERT INTO WM3EDL (ID,T1) VALUES (7,'2024-01-15T23:30:00-08:00')
+SQLSEL INSERT INTO WM3EDL (ID,T1) VALUES (8,'2024-03-01T01:00:00+0200')
+SQLSEL INSERT INTO WM3EDL (ID,T1) VALUES (9,'2024-01-15T13:45:00+05')
+SQLSEL INSERT INTO WM3EDL (ID,T1) VALUES (10,'2024-01-15')
+SQLSEL INSERT INTO WM3EDL (ID,T1) VALUES (11,'20240115134500')
+SQLSEL INSERT INTO WM3EDL (ID,T1) VALUES (12,NULL)
+
+; --- refused -----------------------------------------------------------------
+SQLSEL INSERT INTO WM3EDL (ID,T1) VALUES (20,'2024-01-15T13:45:00.500')
+SQLSEL INSERT INTO WM3EDL (ID,T1) VALUES (21,'2024-01-15T13:45:00+5:00')
+SQLSEL INSERT INTO WM3EDL (ID,T1) VALUES (22,'2024-02-30T10:00:00')
+SQLSEL INSERT INTO WM3EDL (ID,T1) VALUES (23,'2024-01-15T24:00:00')
+SQLSEL INSERT INTO WM3EDL (ID,T1) VALUES (24,'2024-01-15T13:45')
+SQLSEL INSERT INTO WM3EDL (ID,T1) VALUES (25,'0001-01-01T00:30:00+01:00')
+SQLSEL INSERT INTO WM3EDL (ID,T1) VALUES (26,'2024-01-15T13:45:00+15:00')
+SQLSEL INSERT INTO WM3EDL (ID,D1) VALUES (27,'2024-01-15T13:45:00')
+
+; --- UPDATE converts the same way -------------------------------------------
+SQLSEL UPDATE WM3EDL SET T1 = '2024-06-30T20:00:00-05:00' WHERE ID = 1
+SQLSEL SELECT ID, T1, D1 FROM WM3EDL ORDER BY ID
+
+; --- native REPLACE is unchanged: the ISO form is still refused there --------
+GO TOP
+REPLACE T1 WITH "2024-01-15T13:45:00Z"
+? T1
+
+CLOSE ALL
+ERASE TABLE WM3EDL CONFIRM

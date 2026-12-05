@@ -40,6 +40,7 @@
 #include <filesystem>
 #include <iomanip>
 #include <cstdlib>
+#include <cstdio>   // WM-3e: std::snprintf for SQL datetime literals
 #include <iostream>
 #include <memory>
 #include <optional>
@@ -4863,6 +4864,136 @@ std::string iso_date_to_dtos(const std::string& value) {
     return s.substr(0, 4) + s.substr(5, 2) + s.substr(8, 2);
 }
 
+// WM-3e (AIF-177): SQL datetime literals into a T field, under the owner's
+// T-field ruling of 2026-12-04 ("y all 5"; scoping doc s15.2): a T field holds
+// UTC. Accepted shape, after trimming:
+//
+//   YYYY-MM-DD                        midnight (the gate stores YYYYMMDD)
+//   YYYY-MM-DD[T| ]hh:mm:ss[.fff][zone]
+//
+// zone is nothing (taken as UTC, stored as written), `Z` (stored as written),
+// or an offset `+hh:mm`, `+hhmm` or `+hh` (either sign), converted to UTC. A
+// fraction must be all zeros ('.000', which ODBC tools send): the field holds
+// whole seconds, so a non-zero fraction is refused rather than dropped.
+// Anything not of this shape passes through unchanged for the gate, so the
+// compact YYYYMMDDhhmmss form is untouched.
+enum class IsoDatetime { NotIso, Converted, Refused };
+
+namespace {
+long long iso_days_from_civil(int y, int m, int d) {
+    // Howard Hinnant's days_from_civil: days since 1970-01-01, proleptic
+    // Gregorian, exact for every year the field can hold.
+    y -= m <= 2 ? 1 : 0;
+    const long long era = (y >= 0 ? y : y - 399) / 400;
+    const unsigned yoe = static_cast<unsigned>(y - era * 400);
+    const unsigned doy = (153u * static_cast<unsigned>(m + (m > 2 ? -3 : 9)) + 2u) / 5u +
+                         static_cast<unsigned>(d) - 1u;
+    const unsigned doe = yoe * 365u + yoe / 4u - yoe / 100u + doy;
+    return era * 146097LL + static_cast<long long>(doe) - 719468LL;
+}
+
+void iso_civil_from_days(long long z, int& y, int& m, int& d) {
+    z += 719468;
+    const long long era = (z >= 0 ? z : z - 146096) / 146097;
+    const unsigned doe = static_cast<unsigned>(z - era * 146097);
+    const unsigned yoe = (doe - doe / 1460u + doe / 36524u - doe / 146096u) / 365u;
+    const unsigned doy = doe - (365u * yoe + yoe / 4u - yoe / 100u);
+    const unsigned mp = (5u * doy + 2u) / 153u;
+    d = static_cast<int>(doy - (153u * mp + 2u) / 5u + 1u);
+    m = static_cast<int>(mp < 10u ? mp + 3u : mp - 9u);
+    y = static_cast<int>(static_cast<long long>(yoe) + era * 400 + (m <= 2 ? 1 : 0));
+}
+
+bool iso_digits(const std::string& s, std::size_t at, std::size_t n, int& out) {
+    if (at + n > s.size()) return false;
+    out = 0;
+    for (std::size_t i = at; i < at + n; ++i) {
+        if (s[i] < '0' || s[i] > '9') return false;
+        out = out * 10 + (s[i] - '0');
+    }
+    return true;
+}
+} // namespace
+
+IsoDatetime iso_datetime_to_stamp(std::string& value, std::string& why) {
+    const std::string s = trim(value);
+    int y = 0, mo = 0, d = 0;
+    if (s.size() < 10 || s[4] != '-' || s[7] != '-' ||
+        !iso_digits(s, 0, 4, y) || !iso_digits(s, 5, 2, mo) || !iso_digits(s, 8, 2, d))
+        return IsoDatetime::NotIso;
+    if (s.size() == 10) {
+        value = s.substr(0, 4) + s.substr(5, 2) + s.substr(8, 2);
+        return IsoDatetime::Converted;
+    }
+    int hh = 0, mi = 0, ss = 0;
+    if (s.size() < 19 || (s[10] != 'T' && s[10] != 't' && s[10] != ' ') ||
+        s[13] != ':' || s[16] != ':' ||
+        !iso_digits(s, 11, 2, hh) || !iso_digits(s, 14, 2, mi) || !iso_digits(s, 17, 2, ss))
+        return IsoDatetime::NotIso;
+
+    std::size_t at = 19;
+    if (at < s.size() && s[at] == '.') {
+        ++at;
+        const std::size_t start = at;
+        bool nonzero = false;
+        while (at < s.size() && s[at] >= '0' && s[at] <= '9') {
+            if (s[at] != '0') nonzero = true;
+            ++at;
+        }
+        if (at == start) { why = "malformed fractional seconds"; return IsoDatetime::Refused; }
+        if (nonzero) {
+            why = "the field holds whole seconds; a non-zero fraction is not stored";
+            return IsoDatetime::Refused;
+        }
+    }
+
+    int offset_minutes = 0;
+    if (at < s.size()) {
+        const char z = s[at];
+        if ((z == 'Z' || z == 'z') && at + 1 == s.size()) {
+            // UTC, stored as written.
+        } else if (z == '+' || z == '-') {
+            const std::string off = s.substr(at + 1);
+            int oh = 0, om = 0;
+            bool ok = false;
+            if (off.size() == 2) ok = iso_digits(off, 0, 2, oh);
+            else if (off.size() == 4) ok = iso_digits(off, 0, 2, oh) && iso_digits(off, 2, 2, om);
+            else if (off.size() == 5 && off[2] == ':')
+                ok = iso_digits(off, 0, 2, oh) && iso_digits(off, 3, 2, om);
+            if (!ok || oh > 14 || om > 59) { why = "malformed zone offset"; return IsoDatetime::Refused; }
+            offset_minutes = (oh * 60 + om) * (z == '-' ? -1 : 1);
+        } else {
+            return IsoDatetime::NotIso;
+        }
+    }
+
+    // The clock must be valid as written, before any conversion moves it.
+    static const int mdays[] = { 31,28,31,30,31,30,31,31,30,31,30,31 };
+    const bool leap = (y % 4 == 0 && y % 100 != 0) || (y % 400 == 0);
+    const int maxd = (mo >= 1 && mo <= 12) ? (mo == 2 && leap ? 29 : mdays[mo - 1]) : 0;
+    if (mo < 1 || mo > 12 || d < 1 || d > maxd || hh > 23 || mi > 59 || ss > 59) {
+        why = "not a valid date and time";
+        return IsoDatetime::Refused;
+    }
+
+    if (offset_minutes != 0) {
+        long long minutes = iso_days_from_civil(y, mo, d) * 1440LL + hh * 60LL + mi -
+                            offset_minutes;
+        long long days = minutes / 1440;
+        long long rem = minutes % 1440;
+        if (rem < 0) { rem += 1440; --days; }
+        iso_civil_from_days(days, y, mo, d);
+        hh = static_cast<int>(rem / 60);
+        mi = static_cast<int>(rem % 60);
+        if (y < 1 || y > 9999) { why = "outside the field's year range after conversion to UTC"; return IsoDatetime::Refused; }
+    }
+
+    char buf[16];
+    std::snprintf(buf, sizeof(buf), "%04d%02d%02d%02d%02d%02d", y, mo, d, hh, mi, ss);
+    value = buf;
+    return IsoDatetime::Converted;
+}
+
 bool evaluate_store_expression(const std::string& expression,
                                const dottalk::TupleRow& row,
                                xbase::DbArea& area,
@@ -4916,6 +5047,13 @@ bool evaluate_store_expression(const std::string& expression,
     }
     if (type == 'D') {
         value = iso_date_to_dtos(value);
+    } else if (type == 'T') {
+        std::string why;
+        if (iso_datetime_to_stamp(value, why) == IsoDatetime::Refused) {
+            out_code = DiagnosticCode::InvalidDatetimeFormat;
+            error = field.name + ": invalid datetime for field (" + why + ")";
+            return false;
+        }
     }
     dottalk::fieldstore::StoreRefusal refusal;
     if (!dottalk::fieldstore::validate_and_normalize(area, field1, value, error, &refusal)) {
