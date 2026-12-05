@@ -134,7 +134,7 @@ if(UIDEF_STANDALONE)
   add_subdirectory("${DOTTALK_ROOT}/src/help"  "${CMAKE_BINARY_DIR}/help")
 endif()
 
-# ---- The 29 files no library owns -------------------------------------------
+# ---- The 31 files no library owns -------------------------------------------
 set(UIDEF_CLI_SOURCES
   src/cli/command_catalog.cpp      src/cli/command_output.cpp
   src/cli/db_tuple_stream.cpp      src/cli/memo_display.cpp
@@ -152,6 +152,7 @@ set(UIDEF_CLI_SOURCES
   src/cli/expr/date/date_arith.cpp src/cli/expr/date/date_utils.cpp
   src/common/path_resolver.cpp     src/common/path_state.cpp
   src/sqlsel/mode.cpp              src/cli/group_log.cpp
+  src/cli/row_key_plan.cpp         src/cli/unique_registry.cpp
 )
 list(TRANSFORM UIDEF_CLI_SOURCES PREPEND "${DOTTALK_ROOT}/")
 foreach(_s IN LISTS UIDEF_CLI_SOURCES)

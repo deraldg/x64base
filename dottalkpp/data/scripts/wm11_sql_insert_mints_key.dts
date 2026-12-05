@@ -1,0 +1,54 @@
+; ============================================================================
+; wm11_sql_insert_mints_key.dts
+; AIF-177 WM-11 -- a SQL INSERT that leaves out a PRIMARY (or registered
+; unique) field gets it minted at row creation, exactly as APPEND does: the
+; column's highest value plus one. Found through ODBC clients (.NET
+; CommandBuilder, Access) that insert without the key; the fix is in the
+; shared commit (table_commit_core.cpp) and journal replay (table_state.cpp),
+; so the CLI's SQLSEL INSERT gets it too.
+;
+; Status: PROBE / explicit-run. Owner: member.derald.
+;   authored_by: member.ai.claude.cowork (2026-12-05).
+; Disposable SANDBOX table, rebuilt every run.
+; Read rule: the final LIST shows KID 1, 2, 3, 4, 5 with no blank KID; the
+; INSERT that names KID 9 is refused (the engine's rule: a PRIMARY key is
+; minted at row creation and never written).
+; ============================================================================
+
+SET ECHO ON
+STOP_ON_ERROR OFF
+SET PATH DBF DBF/SANDBOX
+SET PATH INDEXES INDEXES/SANDBOX
+SET PATH LMDB LMDB/SANDBOX
+
+CLOSE ALL
+ERASE TABLE WM11PK CONFIRM
+CREATE X64 WM11PK (KID N(6,0), KLBL C(10))
+CLOSE
+USE WM11PK
+SET UNIQUE FIELD KID PRIMARY
+
+; --- APPEND mints, as it always has ------------------------------------------
+APPEND
+REPLACE KLBL WITH "APPEND1"
+APPEND
+REPLACE KLBL WITH "APPEND2"
+
+; --- SQL INSERT without the key: minted 3 ------------------------------------
+SQLSEL INSERT INTO WM11PK (KLBL) VALUES ('SQL3')
+
+; --- two INSERTs in one transaction: minted 4 and 5 --------------------------
+SET MODE SQL
+SQLSEL BEGIN TRANSACTION
+SQLSEL INSERT INTO WM11PK (KLBL) VALUES ('TX4')
+SQLSEL INSERT INTO WM11PK (KLBL) VALUES ('TX5')
+SQLSEL COMMIT
+SET MODE NATIVE
+
+; --- a supplied key is refused: the file mints it, nobody writes it ---------
+SQLSEL INSERT INTO WM11PK (KID, KLBL) VALUES (9, 'GIVEN9')
+
+GO TOP
+LIST
+CLOSE ALL
+ERASE TABLE WM11PK CONFIRM

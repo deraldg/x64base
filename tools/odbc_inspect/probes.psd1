@@ -838,5 +838,50 @@
     @{ Id='dotnet.schema-columns'; Group='client'; Kind='dotnet-schema'; Collection='Columns'; Tables='customers'
        Want=@{ Rc='OK'; Contains='CREDIT' }
        Why='.NET OdbcConnection.GetSchema("Columns") lists the columns.' }
+    # ---- WM-11 (AIF-177): the client matrix (.NET, Access, LibreOffice) ----
+    @{ Id='wm11.n-integer'; Group='client'; Kind='columns'; Table='t_primary'; Tables='t_primary'
+       Want=@{ Rc='OK'; Contains='INTEGER'; NoFetchError=$true }
+       Why='Owner ruling 2026-12-05: an integral N is typed by its width; N(6,0) is INTEGER (Access links BIGINT as Text(255)).' }
+    @{ Id='wm11.n-smallint'; Group='client'; Kind='columns'; Table='t_text'; Tables='t_text'
+       Want=@{ Rc='OK'; Contains='SMALLINT'; NoFetchError=$true }
+       Why='Owner ruling 2026-12-05: N(4,0) is SMALLINT.' }
+    @{ Id='wm11.dotnet-int32'; Group='client'; Kind='dotnet'; Tables='t_primary'
+       Sql='SELECT ID FROM t_primary ORDER BY ID'
+       Want=@{ Rc='OK'; Rows=2; Columns=@('ID Int32'); First=@('1') }
+       Why='.NET reads N(6,0) as Int32 under the width rule.' }
+    @{ Id='wm11.special-columns'; Group='client'; Kind='specialcolumns'; SpecialKind=1; Table='t_primary'; Tables='t_primary'
+       Want=@{ Rc='OK'; Rows=1; First=@('2','ID','4','INTEGER','10','4','0','1'); NoFetchError=$true }
+       Why='SQLSpecialColumns (SQL_BEST_ROWID) names the declared PRIMARY key; Access asks before it lets a linked table be edited.' }
+    @{ Id='wm11.special-columns-rowver'; Group='client'; Kind='specialcolumns'; SpecialKind=2; Table='t_primary'; Tables='t_primary'
+       Want=@{ Rc='OK'; Rows=0 }
+       Why='SQL_ROWVER: no column changes on its own when a row is written.' }
+    @{ Id='wm11.special-columns-none'; Group='client'; Kind='specialcolumns'; SpecialKind=1; Table='customers'; Tables='customers'
+       Want=@{ Rc='OK'; Rows=0 }
+       Why='A table with no PRIMARY designation has no best row identifier.' }
+    @{ Id='wm11.statistics'; Group='client'; Kind='statistics'; Table='t_primary'; Tables='t_primary'
+       Want=@{ Rc='OK'; Rows=1; First=@('NULL','NULL','t_primary','0','NULL','PRIMARY','3','1','ID','A','NULL','NULL','NULL'); NoFetchError=$true }
+       Why='SQLStatistics reports the PRIMARY key as a unique index named PRIMARY; Access links it as the table key.' }
+    @{ Id='wm11.insert-mints-key'; Group='client'; Kind='dml'; Tables='t_primary'
+       Steps=@("INSERT INTO t_primary (CODE) VALUES ('C')")
+       CheckSql="SELECT CODE, ID FROM t_primary WHERE CODE = 'C'"
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; First=@('C','3') }
+       Why='A SQL INSERT without the PRIMARY column gets it minted at row creation, as APPEND does (Access and .NET insert without the key).' }
+    @{ Id='wm11.timestamp-into-date'; Group='client'; Kind='dml'; Tables='t_date'; Params='timestamp:2024-01-15 00:00:00'
+       Steps=@("INSERT INTO t_date (ID, DAY) VALUES (5, ?)")
+       CheckSql='SELECT ID, DAY FROM t_date WHERE ID = 5'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; First=@('5','2024-01-15') }
+       Why='A midnight timestamp parameter (.NET DateTime) writes a D field.' }
+    @{ Id='wm11.timestamp-time-into-date'; Group='client'; Kind='dml'; Tables='t_date'; Params='timestamp:2024-01-15 10:30:00'
+       Steps=@("INSERT INTO t_date (ID, DAY) VALUES (5, ?)")
+       Want=@{ Rc='SQL_ERROR'; State='22007'; TableBytes='unchanged' }
+       Why='A timestamp with a time of day is not a date; refused rather than truncated: 22007 from the SQL datetime rule, as the same text in a literal is (a SQL_TYPE_TIMESTAMP marker does not know its column is a date).' }
+    @{ Id='wm11.timestamp-into-t'; Group='client'; Kind='dml'; Tables='t_stamp'; Params='timestamp:2024-01-15 10:30:00'
+       Steps=@("INSERT INTO t_stamp (ID, NAME, STAMP) VALUES (9, 'param', ?)")
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; TableBytes='changed' }
+       Why='A timestamp parameter writes a T field (no zone: UTC, s15.2).' }
+    @{ Id='wm11.timestamp-fraction'; Group='client'; Kind='dml'; Tables='t_stamp'; Params='timestamp:2024-01-15 10:30:00.5'
+       Steps=@("INSERT INTO t_stamp (ID, NAME, STAMP) VALUES (9, 'param', ?)")
+       Want=@{ Rc='SQL_ERROR'; State='22008'; TableBytes='unchanged' }
+       Why='Fractional seconds are not stored; refused rather than dropped.' }
   )
 }

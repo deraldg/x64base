@@ -1,0 +1,9 @@
+connected
+driver: x64base_odbc.dll 03.80
+tables: 31 (customers, items, lines, nulls, orders, t_badlog)
+t_primary: AA|1 ; B|2
+t_date: 2024-02-29, 2024-02-29, 2024-03-01, 2024-03-01
+update rows: 1
+insert rows: 1
+minted ID: 4
+resultset concurrency asked 1008

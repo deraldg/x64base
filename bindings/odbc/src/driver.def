@@ -34,6 +34,8 @@ EXPORTS
     SQLTablesW
     SQLColumnsW
     SQLPrimaryKeysW
+    SQLSpecialColumnsW
+    SQLStatisticsW
     SQLBindParameter
     SQLNumParams
     SQLGetTypeInfoW

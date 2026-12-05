@@ -103,6 +103,7 @@ std::optional<fs::path> bound_index(const fs::path& dbf, const fs::path& data_ro
 }
 struct Session::Impl {
     struct Scan { xbase::DbArea area; std::uint64_t next{1}; };
+    std::vector<std::string> last_base_tables;   // WM-11, per result column
     sqlsel::SelectContext query_context;
     std::unordered_map<std::string, Cursor> query_tables;
     fs::path root;
@@ -648,7 +649,9 @@ sqlsel::SelectResult Session::execute_select(const std::string& sql) {
         } catch(const Error& e) { resolution_error=e.code; throw; }
     };
     std::vector<xbase::DbArea*> touched;
-    impl_->query_context.resolve_table = [this,&resolution_error,&touched](const std::string& name)->xbase::DbArea* {
+    std::vector<std::string> touched_names;   // WM-11: parallel to touched
+    impl_->last_base_tables.clear();
+    impl_->query_context.resolve_table = [this,&resolution_error,&touched,&touched_names](const std::string& name)->xbase::DbArea* {
         const std::string key = upper(name);
         // WM-7: a table this connection's open transaction has touched is read
         // through the same DbArea, so the SELECT sees its staged rows (D3).
@@ -656,7 +659,7 @@ sqlsel::SelectResult Session::execute_select(const std::string& sql) {
         if (const auto written = impl_->write_tables.find(key);
             written != impl_->write_tables.end() && transaction_active() && impl_->fresh.count(key)) {
             auto* area = written->second.get();
-            if (std::find(touched.begin(),touched.end(),area)==touched.end()) touched.push_back(area);
+            if (std::find(touched.begin(),touched.end(),area)==touched.end()) { touched.push_back(area); touched_names.push_back(name); }
             return area;
         }
         auto it = impl_->query_tables.find(key);
@@ -669,7 +672,7 @@ sqlsel::SelectResult Session::execute_select(const std::string& sql) {
             }
         }
         auto* area=&impl_->scans.at(it->second)->area;
-        if (std::find(touched.begin(),touched.end(),area)==touched.end()) touched.push_back(area);
+        if (std::find(touched.begin(),touched.end(),area)==touched.end()) { touched.push_back(area); touched_names.push_back(name); }
         return area;
     };
     // WM-7: in the connection's DML context, so staged rows are folded in and
@@ -708,11 +711,27 @@ sqlsel::SelectResult Session::execute_select(const std::string& sql) {
         result.diagnostics.clear();
         result.diagnostics.emplace_back(sqlsel::DiagnosticCode::AccessDenied, impl_->journal_refusal);
     }
+    // WM-11: a column of a one-table SELECT that names one of that table's
+    // fields has it as its base table. Anything else (an expression, a
+    // join) has none, so a client does not write through it.
+    if (result.rows.ok) {
+        impl_->last_base_tables.assign(result.rows.columns.size(), std::string());
+        if (touched.size()==1) {
+            for (size_t i=0;i<result.rows.columns.size();++i) {
+                const auto field=upper(result.rows.columns[i].field);
+                for (const auto& f : touched.front()->fields())
+                    if (upper(f.name)==field) { impl_->last_base_tables[i]=touched_names.front(); break; }
+            }
+        }
+    }
     // Do not retain a callback borrowing this invocation's error slot.
     impl_->query_context.resolve_table={};
     impl_->query_context.decode_field={};
     impl_->memos.clear();
     return result;
+}
+const std::vector<std::string>& Session::last_select_base_tables() const noexcept {
+    return impl_->last_base_tables;
 }
 bool Session::fetch(Cursor cursor, Row& row) {
     impl_->require_connected();

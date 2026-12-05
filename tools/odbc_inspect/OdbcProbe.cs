@@ -73,6 +73,9 @@ public static class OdbcProbe {
     [DllImport(DM)] static extern short SQLEndTran(short type, IntPtr h, short completion);
     [DllImport(DM, EntryPoint = "SQLGetInfoW")] static extern short SQLGetInfoRaw(IntPtr dbc, ushort info, byte[] buf, short cap, out short len);
     [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLPrimaryKeysW(IntPtr st, string c, short cl, string s, short sl, string t, short tl);
+    // WM-11: what Access asks before it lets a linked table be edited.
+    [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLSpecialColumnsW(IntPtr st, ushort kind, string c, short cl, string s, short sl, string t, short tl, ushort scope, ushort nullable);
+    [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLStatisticsW(IntPtr st, string c, short cl, string s, short sl, string t, short tl, ushort unique, ushort reserved);
     [DllImport(DM)] static extern short SQLGetTypeInfoW(IntPtr st, short type);
     [DllImport(DM)] static extern short SQLSetStmtAttrW(IntPtr st, int attr, IntPtr val, int len);
     [DllImport(DM)] static extern short SQLGetStmtAttrW(IntPtr st, int attr, out long val, int cap, out int len);
@@ -305,6 +308,17 @@ public static class OdbcProbe {
                         BitConverter.GetBytes((ushort)d.Month).CopyTo(bytes, 2); BitConverter.GetBytes((ushort)d.Day).CopyTo(bytes, 4);
                         ctype = 91; sqltype = 91; ind = 6; break;
                     }
+                    // WM-11: "timestamp:yyyy-MM-dd HH:mm:ss[.fffffff]" as SQL_C_TYPE_TIMESTAMP
+                    // to SQL_TYPE_TIMESTAMP, what .NET binds for a DateTime.
+                    case "timestamp": {
+                        var d = DateTime.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
+                        bytes = new byte[16]; BitConverter.GetBytes((short)d.Year).CopyTo(bytes, 0);
+                        BitConverter.GetBytes((ushort)d.Month).CopyTo(bytes, 2); BitConverter.GetBytes((ushort)d.Day).CopyTo(bytes, 4);
+                        BitConverter.GetBytes((ushort)d.Hour).CopyTo(bytes, 6); BitConverter.GetBytes((ushort)d.Minute).CopyTo(bytes, 8);
+                        BitConverter.GetBytes((ushort)d.Second).CopyTo(bytes, 10);
+                        BitConverter.GetBytes((uint)((d.Ticks % TimeSpan.TicksPerSecond) * 100)).CopyTo(bytes, 12);
+                        ctype = 93; sqltype = 93; ind = 16; break;
+                    }
                     case "null": ctype = 1; sqltype = 12; bytes = new byte[1]; ind = -1; break;
                     // WM-10b: "binary:<hex>" bytes, "binlong:<n>" n bytes (byte k = k % 256,
                     // so NULs included), both SQL_C_BINARY to SQL_LONGVARBINARY in one buffer.
@@ -486,6 +500,28 @@ public static class OdbcProbe {
         IntPtr st; SQLAllocHandle(STMT, dbc, out st);
         try {
             short rc = Note(r, "SQLPrimaryKeysW", SQLPrimaryKeysW(st, null, 0, null, 0, table, -3), STMT, st); r.Rc = RcName(rc);
+            if (rc == 0 || rc == 1) r.RowCount = Fetch(r, st, "wchar", true);
+        } finally { SQLFreeHandle(STMT, st); }
+        return r;
+    }
+
+    // WM-11: kind 1 = SQL_BEST_ROWID, 2 = SQL_ROWVER; scope 1 = transaction, nullable 1.
+    public static ProbeResult SpecialColumnsOf(string table, ushort kind) {
+        var r = new ProbeResult();
+        IntPtr st; SQLAllocHandle(STMT, dbc, out st);
+        try {
+            short rc = Note(r, "SQLSpecialColumnsW", SQLSpecialColumnsW(st, kind, null, 0, null, 0, table, -3, 1, 1), STMT, st); r.Rc = RcName(rc);
+            if (rc == 0 || rc == 1) r.RowCount = Fetch(r, st, "wchar", true);
+        } finally { SQLFreeHandle(STMT, st); }
+        return r;
+    }
+
+    // WM-11: SQL_INDEX_ALL (1), SQL_QUICK (0), as Access asks.
+    public static ProbeResult StatisticsOf(string table) {
+        var r = new ProbeResult();
+        IntPtr st; SQLAllocHandle(STMT, dbc, out st);
+        try {
+            short rc = Note(r, "SQLStatisticsW", SQLStatisticsW(st, null, 0, null, 0, table, -3, 1, 0), STMT, st); r.Rc = RcName(rc);
             if (rc == 0 || rc == 1) r.RowCount = Fetch(r, st, "wchar", true);
         } finally { SQLFreeHandle(STMT, st); }
         return r;

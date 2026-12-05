@@ -1778,6 +1778,62 @@ order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when 
   an impossible date that evaluates blank, is now refused rather than stored
   blank.
   - Gates, `20261205_aif177_clidate_gates/`: journal 121/121, SQLSEL 22 pass, curated 39 run 0 failed, CTest 51/51, driver ctest 5/5, ODBC inspection 180 PASS. Report `ODBC_INSPECTION_20261205-140334`. The tree also held WM-11 work in progress (key minting on SQL INSERT, driver column attributes) when this ran; that lands in its own commit with its own gates. `date-forms.txt` is the WM-3e date-forms transcript after the change.
+- **WM-11 client matrix (2026-12-05).** .NET, Access linked tables and
+  LibreOffice Base run against the driver; DBeaver is out (below). Each
+  finding became a fix with a probe, or a recorded gap. Scripts in
+  `tools/odbc_inspect/clients/`, results in `20261205_aif177_wm11_clients/`.
+  - **Engine: a SQL INSERT now mints the PRIMARY key.** Found through .NET
+    `OdbcCommandBuilder`, which generates `INSERT INTO t_primary (CODE)`: the
+    row was stored with a blank key, because SQL INSERT appends through the
+    shared commit (`table_commit_core.cpp`), which minted nothing, while
+    APPEND mints in `append_support.cpp`. The planners moved, unchanged but
+    for a trace switch, to `src/cli/row_key_plan.cpp` (in the SQL core, so
+    the driver links them without APPEND's console output); the commit and
+    journal replay (`table_state.cpp`) call them for a newly appended row
+    and keep a staged non-blank value. Affects the CLI too (transcript
+    `dottalkpp/data/scripts/wm11_sql_insert_mints_key.dts`: 3, then 4 and 5
+    in one transaction). Probe `wm11.insert-mints-key`. Test targets that
+    compile `table_state.cpp` directly now also compile `row_key_plan.cpp`
+    and `unique_registry.cpp` (`src/tests/CMakeLists.txt`,
+    `src/CMakeLists.txt`, `gui/uidef/CMakeLists.txt`).
+  - **Integer N typed by width (owner ruling 2026-12-05).** Access links
+    BIGINT as Text(255) (unless a per-database option is on), which broke
+    criteria on the key (`3464`) and made deletes look like write conflicts
+    (`3197`). N(<=4,0) is SMALLINT, N(<=9,0) INTEGER, N(<=18,0) BIGINT.
+    A GRADED-BEHAVIOUR CHANGE for every client: N(5..9,0) read as BIGINT
+    before. No existing probe graded the old type of a narrow N (inspection
+    stayed 180 PASS with the change). Probes `wm11.n-integer`,
+    `wm11.n-smallint`, `wm11.dotnet-int32`.
+  - **Driver, for .NET:** `SQL_DESC_BASE_TABLE_NAME` / `TABLE_NAME` for a
+    one-table SELECT, `SQL_DESC_UPDATABLE`, `SQL_DESC_AUTO_UNIQUE_VALUE` for
+    the PRIMARY key, and a prepared SELECT described before execution (run
+    once, rows dropped), which `CommandBehavior.SchemaOnly` needs. With them
+    `OdbcCommandBuilder` generates UPDATE / INSERT / DELETE on a keyed table
+    and `da.Update` works. Timestamp parameters (`SQL_C_TYPE_TIMESTAMP`,
+    what `AddWithValue(DateTime)` binds): midnight into D stored, a time of
+    day into D `22007`, into T stored as UTC, fractional seconds `22008`.
+    Probes `wm11.timestamp-*`.
+  - **Driver, for Access:** ODBC 2 environments (`SQL_OV_ODBC2`) accepted,
+    with the 2.x date type codes and `SQL_C_DATE` / `SQL_C_TIMESTAMP`
+    fetches; `SQLSpecialColumns` and `SQLStatistics` (probes
+    `wm11.special-columns*`, `wm11.statistics`). Measured through DAO:
+    link (key found as PRIMARY), edit, add (ID minted), delete, date, memo,
+    pass-through UPDATE, rollback.
+  - **Driver, for LibreOffice:** named DSNs (`DSN=`, `SQLConnect`, keys read
+    with `SQLGetPrivateProfileStringW`; the driver links `odbccp32` and
+    `legacy_stdio_definitions`). A per-user DSN needs no elevation.
+    Measured headless through `sdbc:odbc:x64dev`: tables, reads, UPDATE,
+    INSERT with the key minted. Editing in the Base table view is checked by
+    hand.
+  - **Gaps recorded, not fixed:** isolation other than READ COMMITTED
+    (`HYC00`, RepeatableRead / Serializable / Snapshot); a table with no
+    PRIMARY key has no key for `OdbcCommandBuilder` and links read-only in
+    Access until a pseudo-index is declared; `SQLStatistics` lists no index
+    tags; no `ConfigDSN` setup dialog (`Get-OdbcDsn` warns "Registry is
+    corrupt" for the DSN); a DSN whose driver name is not registered connects
+    but is not listed; DBeaver Community has no ODBC (paid editions or a
+    commercial JDBC-ODBC bridge; owner asked about using it beside SQLite).
+  - Gates, `20261205_aif177_wm11_gates/`: journal 121/121, SQLSEL 22 pass, curated 39 run 0 failed, CTest 51/51, driver ctest 5/5, ODBC inspection 192 PASS (180 before; twelve new `wm11.*`). Report `ODBC_INSPECTION_20261205-144353`. `mint-key.txt` is the CLI minting transcript (KID 1 to 5).
 ### 15.2 T-field time zone: what is measured today, and the ruling
 
 Asked 2026-12-04 before SQL datetime literals are coded (owner: "utc i would

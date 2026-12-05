@@ -80,9 +80,11 @@ function Invoke-DotNet($p) {
       $prm = switch ($kind) {
         'int'  { [System.Data.Odbc.OdbcParameter]::new('', [System.Data.Odbc.OdbcType]::Int) }
         'char' { [System.Data.Odbc.OdbcParameter]::new('', [System.Data.Odbc.OdbcType]::VarChar) }
+        # WM-11: what AddWithValue(DateTime) binds (SQL_C_TYPE_TIMESTAMP).
+        'datetime' { [System.Data.Odbc.OdbcParameter]::new('', [System.Data.Odbc.OdbcType]::DateTime) }
         default { throw "unknown .NET parameter kind '$kind'" }
       }
-      $prm.Value = if ($kind -eq 'int') { [int]$text } else { $text }
+      $prm.Value = switch ($kind) { 'int' { [int]$text } 'datetime' { [datetime]::Parse($text, [Globalization.CultureInfo]::InvariantCulture) } default { $text } }
       $null = $cmd.Parameters.Add($prm)
     }
     $rd = $cmd.ExecuteReader(); $r.Calls.Add('ExecuteReader -> OK'); $r.Rc = 'SQL_SUCCESS'
@@ -217,6 +219,8 @@ try {
       'tables'    { [OdbcProbe]::Tables($(if ($p.Pattern) { $p.Pattern } else { '%' })) }
       'columns'   { [OdbcProbe]::ColumnsOf($p.Table) }
       'primarykeys' { [OdbcProbe]::PrimaryKeysOf($p.Table) }
+      'specialcolumns' { [OdbcProbe]::SpecialColumnsOf($p.Table, [uint16]$p.SpecialKind) }
+      'statistics' { [OdbcProbe]::StatisticsOf($p.Table) }
       'infosweep' { [OdbcProbe]::InfoSweep([uint16[]]@($p.InfoIds)) }
       'typeinfo'  { [OdbcProbe]::TypeInfo([int16]$p.DataType) }
       'stmtattr'  { [OdbcProbe]::StmtAttr([int]$p.Attr, [long]$p.Value, [string]$p.Sql) }

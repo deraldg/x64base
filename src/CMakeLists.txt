@@ -674,7 +674,11 @@ if (BUILD_TESTING AND TARGET xbase)
     ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_table_state_store.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/cli/table_state.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/common/path_state.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/cli/group_log.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/group_log.cpp
+    # AIF-177 WM-11: journal replay mints a SQL-inserted row's keys
+    # (row_key_plan.cpp, which reads the unique registry).
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/row_key_plan.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/unique_registry.cpp)
   target_link_libraries(dottalkpp_table_state_store_test PRIVATE xbase memo)
   target_include_directories(dottalkpp_table_state_store_test PRIVATE
     ${CMAKE_SOURCE_DIR}/include

@@ -20,6 +20,7 @@
 
 #include "xbase.hpp"
 #include "cli/append_fence.hpp"
+#include "cli/row_key_plan.hpp"  // WM-11: the keys a new row is given
 #include "xbase/durable.hpp"   // AIF-161: durable_sync before the log dies
 #include "common/path_state.hpp"  // AIF-160: the SYS slot, and what it exempts
 #include "cli/group_log.hpp"      // AIF-160: the P marker asks the group log
@@ -1485,6 +1486,7 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
     // or `D` -- addresses the row it appended, because the key is not an
     // address (OI-043) and the row it names exists only here.
     std::map<std::uint64_t, std::uint64_t> inserted_row;   // buffer key -> recno
+    std::vector<std::pair<int, std::string>> minted_keys;   // WM-11, per "I" record
     for (const auto& ln : lines) {
         if (ln.empty()) continue;
         const std::string rec_tag = journal_record_tag(ln);
@@ -1537,6 +1539,11 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
                 // requires a journal's rows to be adjacent -- there is none.
                 if (!cli::fence::append_fenced(area) || !area.readCurrent()) { ++stats.skipped; continue; }
                 inserted_row[recno] = area.recno64();
+                // WM-11 (AIF-177): the keys the live commit mints for a new
+                // row (table_commit_core.cpp, apply). Planned now, while the
+                // row is blank; set after the journalled fields, and only
+                // where those left the field blank.
+                minted_keys = dottalk::rowkeys::plan_new_row_keys(area, false);
             } else if (mapped != inserted_row.end()) {
                 if (!area.gotoRec64(mapped->second) || !area.readCurrent()) { ++stats.skipped; continue; }
             } else {
@@ -1562,6 +1569,14 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
                     if (apply_staged_field(area, field, val, false)) wrote = true;
                 }
             }
+            for (const auto& [f1, minted] : minted_keys) {
+                std::string now;
+                try { now = area.get(f1); } catch (...) { continue; }
+                if (now.find_first_not_of(' ') == std::string::npos &&
+                    apply_staged_field(area, f1, minted, false))
+                    wrote = true;
+            }
+            minted_keys.clear();
             if (wrote) {
                 if (area.writeCurrent()) ++stats.applied; else ++stats.skipped;
             } else {

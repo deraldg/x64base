@@ -10,6 +10,7 @@
 #include <windows.h>
 #include <sql.h>
 #include <sqlext.h>
+#include <odbcinst.h>   // WM-11: a named DSN's keys (SQLGetPrivateProfileStringW)
 #include "session.hpp"
 #include "sqlsel/dml_context.hpp"   // WM-10b: byte values beside the SQL text
 #include <algorithm>
@@ -76,6 +77,11 @@ struct Handle {
     // SQL_ATTR_ACCESS_MODE = SQL_MODE_READ_ONLY. Writes need the connection
     // string's ACCESS=READWRITE AND this false.
     bool access_read_only = false;
+    // WM-11: on a statement, each result column's base table (SELECT only).
+    std::vector<std::string> base_tables;
+    // WM-11: h.result holds only the description of a prepared SELECT that
+    // has not been executed (describe_prepared); no cursor is open.
+    bool described_only = false;
     // On a statement: SQLRowCount. The exact rows of the last DML; -1 after a
     // SELECT, whose count ODBC leaves unspecified.
     SQLLEN row_count = -1;
@@ -126,6 +132,27 @@ Handle* find(SQLHANDLE h, SQLSMALLINT type) {
     return it != handles.end() && it->second->type == type ? it->second.get() : nullptr;
 }
 void clear(Handle* h) { if (h) { h->state[0] = 0; h->message[0] = 0; h->diagnostics.clear(); h->returned = SQL_SUCCESS; } }
+// WM-11: the environment above `h` declared SQL_OV_ODBC2.
+bool odbc2_app(const Handle& h) {
+    const Handle* p=&h;
+    for (int depth=0; p && depth<3; ++depth) {
+        if (p->type==SQL_HANDLE_ENV) return p->version==SQL_OV_ODBC2;
+        auto it=handles.find(p->parent);
+        p=it!=handles.end() ? it->second.get() : nullptr;
+    }
+    return false;
+}
+// WM-11: a type code as the application's ODBC version spells it. ODBC 3
+// renamed the datetime types; an ODBC 2 application knows only the old codes.
+SQLSMALLINT app_type(const Handle& h, SQLSMALLINT t) {
+    if (!odbc2_app(h)) return t;
+    switch (t) {
+    case SQL_TYPE_DATE: return SQL_DATE;
+    case SQL_TYPE_TIME: return SQL_TIME;
+    case SQL_TYPE_TIMESTAMP: return SQL_TIMESTAMP;
+    default: return t;
+    }
+}
 SQLRETURN fail(Handle* h, const char* state, const wchar_t* message) {
     if (!h) return SQL_INVALID_HANDLE;
     if(state[0]!='0' || state[1]!='1') {
@@ -167,8 +194,10 @@ std::wstring trim(std::wstring s) {
     if (first == std::wstring::npos) return {};
     return s.substr(first, s.find_last_not_of(L" \t\r\n") - first + 1);
 }
-bool parse(const std::wstring& input, std::wstring& root, std::wstring& driver, bool& read_write) {
-    bool seen_root = false, seen_driver = false, seen_access = false;
+bool parse(const std::wstring& input, std::wstring& root, std::wstring& driver, bool& read_write,
+           std::wstring& dsn, bool& seen_access) {
+    bool seen_root = false, seen_driver = false, seen_dsn = false;
+    seen_access = false;
     read_write = false;
     if (input.find(L'\0') != std::wstring::npos) return false;
     size_t pos = 0;
@@ -210,9 +239,35 @@ bool parse(const std::wstring& input, std::wstring& root, std::wstring& driver, 
             for (auto& c : value) c = static_cast<wchar_t>(towupper(c));
             if (value != L"READONLY" && value != L"READWRITE") return false;
             seen_access = true; read_write = value == L"READWRITE";
+        } else if (key == L"DSN") {
+            // WM-11 (AIF-177): LibreOffice Base connects by DSN name; its keys
+            // are read from ODBC.INI after the parse (resolve_dsn).
+            if (seen_dsn || value.empty()) return false;
+            seen_dsn = true; dsn = std::move(value);
+        } else if (key == L"UID" || key == L"PWD") {
+            // Clients append empty credentials; a non-empty one would be
+            // ignored, and credentials are not ignored, so it is refused.
+            if (!value.empty()) return false;
         } else if (key != L"APP") return false; // APP is descriptive; credentials are not ignored
     }
-    return seen_root && seen_driver;
+    return seen_dsn || (seen_root && seen_driver);
+}
+// WM-11: a named DSN supplies DATABASE and, unless the connection string set
+// it, ACCESS. The connection string wins over the DSN for ACCESS; DATABASE
+// may come from either, not both.
+bool resolve_dsn(const std::wstring& dsn, std::wstring& root, bool& read_write, bool seen_access) {
+    wchar_t buf[4096];
+    const int n = SQLGetPrivateProfileStringW(dsn.c_str(), L"DATABASE", L"", buf, 4096, L"ODBC.INI");
+    if (n > 0) { if (!root.empty()) return false; root.assign(buf, static_cast<size_t>(n)); }
+    if (root.empty()) return false;
+    if (!seen_access) {
+        const int a = SQLGetPrivateProfileStringW(dsn.c_str(), L"ACCESS", L"", buf, 4096, L"ODBC.INI");
+        std::wstring v(buf, a > 0 ? static_cast<size_t>(a) : 0);
+        for (auto& c : v) c = static_cast<wchar_t>(towupper(c));
+        if (!v.empty() && v != L"READONLY" && v != L"READWRITE") return false;
+        read_write = v == L"READWRITE";
+    }
+    return true;
 }
 std::wstring brace(const std::wstring& s) {
     std::wstring out = L"{";
@@ -223,7 +278,7 @@ bool supported(SQLUSMALLINT id) {
     switch (id) {
     case SQL_API_SQLALLOCHANDLE: case SQL_API_SQLFREEHANDLE: case SQL_API_SQLFREESTMT:
     case SQL_API_SQLSETENVATTR: case SQL_API_SQLGETENVATTR:
-    case SQL_API_SQLDRIVERCONNECT: case SQL_API_SQLDISCONNECT:
+    case SQL_API_SQLDRIVERCONNECT: case SQL_API_SQLCONNECT: case SQL_API_SQLDISCONNECT:
     case SQL_API_SQLSETCONNECTATTR: case SQL_API_SQLGETCONNECTATTR:
     case SQL_API_SQLGETDIAGREC: case SQL_API_SQLGETDIAGFIELD: case SQL_API_SQLGETINFO: case SQL_API_SQLGETFUNCTIONS:
     case SQL_API_SQLEXECDIRECT: case SQL_API_SQLNUMRESULTCOLS: case SQL_API_SQLDESCRIBECOL:
@@ -231,7 +286,7 @@ bool supported(SQLUSMALLINT id) {
     case SQL_API_SQLFETCH: case SQL_API_SQLGETDATA: case SQL_API_SQLBINDCOL:
     case SQL_API_SQLCLOSECURSOR: case SQL_API_SQLROWCOUNT: case SQL_API_SQLMORERESULTS:
     case SQL_API_SQLGETSTMTATTR: case SQL_API_SQLGETDESCFIELD:
-    case SQL_API_SQLCOLATTRIBUTE: case SQL_API_SQLTABLES: case SQL_API_SQLCOLUMNS: case SQL_API_SQLPRIMARYKEYS:
+    case SQL_API_SQLCOLATTRIBUTE: case SQL_API_SQLTABLES: case SQL_API_SQLCOLUMNS: case SQL_API_SQLPRIMARYKEYS: case SQL_API_SQLSPECIALCOLUMNS: case SQL_API_SQLSTATISTICS:
     case SQL_API_SQLBINDPARAMETER: case SQL_API_SQLNUMPARAMS:
     case SQL_API_SQLPARAMDATA: case SQL_API_SQLPUTDATA: case SQL_API_SQLCANCEL:
     case SQL_API_SQLGETTYPEINFO: case SQL_API_SQLSETSTMTATTR:
@@ -243,14 +298,33 @@ bool supported(SQLUSMALLINT id) {
 }
 #define X64_ODBC_API SQLRETURN SQL_API
 
-// Required Unicode-driver discovery export. Named DSNs are not implemented in
-// this development slice; advertise SQLConnect as unsupported in GetFunctions.
-X64_ODBC_API SQLConnectW(SQLHDBC id, SQLWCHAR*, SQLSMALLINT, SQLWCHAR*, SQLSMALLINT,
-                        SQLWCHAR*, SQLSMALLINT) {
-    DriverTrace trace("SQLConnectW",SQL_HANDLE_DBC,id);
-    return call(id, SQL_HANDLE_DBC, [&](Handle& h) -> SQLRETURN {
-        return fail(&h, "HYC00", L"Use DSN-less SQLDriverConnectW with DATABASE");
-    });
+// WM-11 (AIF-177): connect by DSN name; the DSN's keys are read as
+// SQLDriverConnectW reads a DSN= connection string. Credentials are refused,
+// not ignored.
+X64_ODBC_API SQLDriverConnectW(SQLHDBC, SQLHWND, SQLWCHAR*, SQLSMALLINT, SQLWCHAR*, SQLSMALLINT,
+                               SQLSMALLINT*, SQLUSMALLINT);
+X64_ODBC_API SQLConnectW(SQLHDBC id, SQLWCHAR* name, SQLSMALLINT name_len, SQLWCHAR* uid, SQLSMALLINT uid_len,
+                        SQLWCHAR* pwd, SQLSMALLINT pwd_len) {
+    std::wstring dsn;
+    {
+        DriverTrace trace("SQLConnectW",SQL_HANDLE_DBC,id);
+        auto text_of = [](SQLWCHAR* p, SQLSMALLINT n) -> std::wstring {
+            if (!p) return {};
+            return n == SQL_NTS ? std::wstring(reinterpret_cast<wchar_t*>(p))
+                                : std::wstring(reinterpret_cast<wchar_t*>(p), n > 0 ? static_cast<size_t>(n) : 0);
+        };
+        const auto r = call(id, SQL_HANDLE_DBC, [&](Handle& h) -> SQLRETURN {
+            dsn = trim(text_of(name, name_len));
+            if (dsn.empty()) return fail(&h, "IM002", L"No DSN name");
+            if (!trim(text_of(uid, uid_len)).empty() || !trim(text_of(pwd, pwd_len)).empty())
+                return fail(&h, "28000", L"The driver takes no credentials");
+            return SQL_SUCCESS;
+        });
+        if (r != SQL_SUCCESS) return r;
+    }
+    std::wstring cs = L"DSN=" + brace(dsn) + L";";
+    return SQLDriverConnectW(id, nullptr, reinterpret_cast<SQLWCHAR*>(cs.data()), SQL_NTS,
+                             nullptr, 0, nullptr, SQL_DRIVER_NOPROMPT);
 }
 
 X64_ODBC_API SQLAllocHandle(SQLSMALLINT type, SQLHANDLE parent, SQLHANDLE* out) {
@@ -312,7 +386,7 @@ X64_ODBC_API SQLFreeStmt(SQLHSTMT id, SQLUSMALLINT option) {
     DriverTrace trace("SQLFreeStmt",SQL_HANDLE_STMT,id);
     if (option == SQL_DROP) return SQLFreeHandle(SQL_HANDLE_STMT,id);
     return call(id,SQL_HANDLE_STMT,[&](Handle& h) -> SQLRETURN {
-        if (option == SQL_CLOSE) { h.result={}; h.next_row=0; h.current_row=size_t(-1); h.offsets.clear(); h.need_data=false; return SQL_SUCCESS; }
+        if (option == SQL_CLOSE) { h.result={}; h.base_tables.clear(); h.described_only=false; h.next_row=0; h.current_row=size_t(-1); h.offsets.clear(); h.need_data=false; return SQL_SUCCESS; }
         if (option == SQL_UNBIND) { h.bindings.clear(); return SQL_SUCCESS; }
         if (option == SQL_RESET_PARAMS) { h.params.clear(); h.need_data=false; return SQL_SUCCESS; }
         return fail(&h,"HY092",L"Invalid statement cleanup option");
@@ -444,7 +518,12 @@ X64_ODBC_API SQLSetEnvAttr(SQLHENV id, SQLINTEGER attr, SQLPOINTER value, SQLINT
     return call(id, SQL_HANDLE_ENV, [&](Handle& h) -> SQLRETURN {
         if (attr != SQL_ATTR_ODBC_VERSION) return fail(&h, "HYC00", L"Unsupported environment attribute");
         const auto v = reinterpret_cast<std::uintptr_t>(value);
-        if (v != SQL_OV_ODBC3 && v != SQL_OV_ODBC3_80) return fail(&h, "HYC00", L"ODBC 3.x required");
+        // WM-11 (AIF-177): Access (the ACE engine behind linked tables) is an
+        // ODBC 2 application and declares SQL_OV_ODBC2. The Driver Manager
+        // maps SQLSTATEs and the 2.x entry points; the driver's one duty is
+        // the date type codes (app_type below).
+        if (v != SQL_OV_ODBC3 && v != SQL_OV_ODBC3_80 && v != SQL_OV_ODBC2)
+            return fail(&h, "HYC00", L"Unsupported ODBC version");
         h.version = static_cast<SQLINTEGER>(v); return SQL_SUCCESS;
     });
 }
@@ -468,14 +547,17 @@ X64_ODBC_API SQLDriverConnectW(SQLHDBC id, SQLHWND, SQLWCHAR* input, SQLSMALLINT
         if ((length < 0 && length != SQL_NTS) || capacity < 0) return fail(&h, "HY090", L"Invalid string length");
         const auto n = length == SQL_NTS ? wcsnlen_s(input, 8193) : static_cast<size_t>(length);
         if (n > 8192) return fail(&h, "HY090", L"Connection string exceeds development limit");
-        std::wstring root, driver;
-        bool read_write = false;
-        if (!parse(std::wstring(input, n), root, driver, read_write))
-            return fail(&h, "HY000", L"Expected DRIVER and one DATABASE, optionally ACCESS=READONLY|READWRITE; unknown options are refused");
+        std::wstring root, driver, dsn;
+        bool read_write = false, seen_access = false;
+        if (!parse(std::wstring(input, n), root, driver, read_write, dsn, seen_access))
+            return fail(&h, "HY000", L"Expected DRIVER and one DATABASE, or DSN, optionally ACCESS=READONLY|READWRITE; unknown options are refused");
+        if (!dsn.empty() && !resolve_dsn(dsn, root, read_write, seen_access))
+            return fail(&h, "HY000", L"The DSN must name one DATABASE, and ACCESS (if set) must be READONLY or READWRITE");
         std::unique_ptr<x64odbc::Session> session;
         try { session = std::make_unique<x64odbc::Session>(std::filesystem::path(root), read_write); }
         catch (const x64odbc::Error&) { return fail(&h, "08001", L"Cannot open data root"); }
-        const auto result = text(&h, L"DRIVER=" + brace(driver) + L";DATABASE=" + brace(root) + L";" +
+        const auto result = text(&h, (dsn.empty() ? L"DRIVER=" + brace(driver) : L"DSN=" + brace(dsn)) +
+                                     L";DATABASE=" + brace(root) + L";" +
                                      (read_write ? L"ACCESS=READWRITE;" : L""), output, capacity, output_length);
         if (result == SQL_ERROR) return result;
         session->set_manual_commit(!h.autocommit);
@@ -834,7 +916,11 @@ SQLSMALLINT sql_type(const dottalk::TupleColumn& c) {
     // D7 (ODBC-018): the session reports a binary-flagged memo as 'W'. G reads
     // as raw bytes from a FoxPro/VFP .fpt; x64 has no G storage and refuses it.
     case 'W': case 'G': return SQL_LONGVARBINARY;
-    case 'N': return !c.fdec && c.flen<=18 ? SQL_BIGINT : SQL_DECIMAL;
+    // Owner ruling 2026-12-05 (AIF-177, WM-11): an integral N is typed by its
+    // width, the narrowest exact integer that holds every value it can store.
+    // Access links BIGINT as Text(255) unless a per-database option is on.
+    case 'N': return c.fdec ? SQL_DECIMAL : c.flen<=4 ? SQL_SMALLINT : c.flen<=9 ? SQL_INTEGER :
+                     c.flen<=18 ? SQL_BIGINT : SQL_DECIMAL;
     case 'F': case 'B': return SQL_DOUBLE;
     case 'I': return SQL_INTEGER;
     case 'Y': return SQL_DECIMAL;
@@ -883,6 +969,19 @@ SQLRETURN copy_cell(Handle& h, SQLUSMALLINT column, SQLSMALLINT type,
         std::string hex; hex.reserve(value.size()*2);
         for(unsigned char b:value) { hex.push_back(digits[b>>4]); hex.push_back(digits[b&15]); }
         value=std::move(hex);
+    }
+    // WM-11: an ODBC 2 application (Access) asks with the old codes,
+    // SQL_C_DATE and SQL_C_TIMESTAMP; a date read as a timestamp is midnight.
+    if(type==SQL_C_DATE) type=SQL_C_TYPE_DATE;
+    if((type==SQL_C_TIMESTAMP || type==SQL_C_TYPE_TIMESTAMP) && source=='D') {
+        if(value.size()!=8 || value.find_first_not_of("0123456789")!=std::string::npos)
+            return fail(&h,"22007",L"Invalid date value");
+        const int y=std::stoi(value.substr(0,4)),m=std::stoi(value.substr(4,2)),d=std::stoi(value.substr(6,2));
+        if(y<1 || !std::chrono::year_month_day{std::chrono::year{y},std::chrono::month{unsigned(m)},std::chrono::day{unsigned(d)}}.ok())
+            return fail(&h,"22007",L"Invalid calendar date");
+        *static_cast<SQL_TIMESTAMP_STRUCT*>(output)={SQLSMALLINT(y),SQLUSMALLINT(m),SQLUSMALLINT(d),0,0,0,0};
+        if(indicator) *indicator=sizeof(SQL_TIMESTAMP_STRUCT);
+        if(chunks) offset=size_t(-1); return SQL_SUCCESS;
     }
     if(type==SQL_C_TYPE_DATE) {
         if(source!='D' || value.size()!=8 || value.find_first_not_of("0123456789")!=std::string::npos)
@@ -1002,6 +1101,8 @@ ColumnFacts facts(const dottalk::TupleColumn& c, SQLULEN longest_text = 0) {
         c.ftype=='I' ? 10 : (c.ftype=='F' || c.ftype=='B') ? 15 : c.ftype==CATALOG_SMALLINT ? 5 :
         (c.ftype=='M' || c.ftype=='W' || c.ftype=='G') ? 2147483647 : std::max<SQLULEN>(1,SQLULEN(std::max(0,c.flen)));
     if (c.ftype=='C' && !c.flen) f.size = std::max<SQLULEN>(1,longest_text);
+    if (c.ftype=='N' && f.concise==SQL_INTEGER) f.size = 10;
+    if (c.ftype=='N' && f.concise==SQL_SMALLINT) f.size = 5;
     f.scale = static_cast<SQLSMALLINT>(c.ftype=='Y' ? 4 : f.concise==SQL_DECIMAL ? c.fdec : 0);
     switch (f.concise) {
     case SQL_BIGINT:   f.octet=8; f.display=20; f.precision=SQLSMALLINT(f.size); f.radix=10; f.type_name=L"BIGINT"; break;
@@ -1106,7 +1207,7 @@ void catalog_row(sqlsel::QueryResult& r, std::vector<CatalogCell> cells) {
 }
 SQLRETURN open_catalog(Handle& h, sqlsel::QueryResult&& r) {
     r.ok=true;
-    h.result=std::move(r); h.next_row=0; h.current_row=size_t(-1); h.offsets.clear();
+    h.result=std::move(r); h.base_tables.clear(); h.next_row=0; h.current_row=size_t(-1); h.offsets.clear();
     return h.diagnostics.empty() ? SQL_SUCCESS : SQL_SUCCESS_WITH_INFO;
 }
 x64odbc::Session* catalog_session(Handle& h) {
@@ -1125,6 +1226,27 @@ std::vector<std::string> sorted_tables(x64odbc::Session& s) {
 }
 std::string number(long long v) { return std::to_string(v); }
 }
+void describe_prepared(SQLHSTMT id, Handle& h);   // WM-11, below SQLExecute
+// WM-11: the base table of result column `column` (1-based), or empty.
+std::string base_table(const Handle& h, SQLUSMALLINT column) {
+    return column>=1 && column<=h.base_tables.size() ? h.base_tables[column-1] : std::string();
+}
+// WM-11: the column is its base table's x64 PRIMARY field. The engine mints
+// that value when a row is created and refuses any write to it (23000), so a
+// client must treat it as auto-unique and read-only: .NET's OdbcCommandBuilder
+// then leaves it out of INSERT and of UPDATE's SET list, and keys on it.
+bool column_is_primary(const Handle& h, SQLUSMALLINT column) {
+    const auto table=base_table(h,column);
+    if (table.empty() || column>h.result.columns.size()) return false;
+    const auto* dbc=find(h.parent,SQL_HANDLE_DBC);
+    if (!dbc || !dbc->session) return false;
+    const auto& field=h.result.columns[column-1].field;
+    try {
+        for (const auto& fi:dbc->session->describe_table(table))
+            if (fi.primary && same_name(fi.name,field)) return true;
+    } catch (const x64odbc::Error&) {}
+    return false;
+}
 X64_ODBC_API SQLColAttributeW(SQLHSTMT id, SQLUSMALLINT column, SQLUSMALLINT field, SQLPOINTER text_out,
                               SQLSMALLINT capacity, SQLSMALLINT* length, SQLLEN* numeric) {
     DriverTrace trace("SQLColAttributeW",SQL_HANDLE_STMT,id);
@@ -1137,6 +1259,7 @@ X64_ODBC_API SQLColAttributeW(SQLHSTMT id, SQLUSMALLINT column, SQLUSMALLINT fie
             if (length) *length=SQLSMALLINT(chars*sizeof(SQLWCHAR));
             return rc;
         };
+        describe_prepared(id,h);
         if (field==SQL_DESC_COUNT || field==SQL_COLUMN_COUNT) return put(SQLLEN(h.result.columns.size()));
         if (!h.result.ok && h.result.columns.empty()) return fail(&h,"HY010",L"No result set is described");
         if (!column) return fail(&h,"07009",L"Bookmarks are unsupported");
@@ -1146,11 +1269,11 @@ X64_ODBC_API SQLColAttributeW(SQLHSTMT id, SQLUSMALLINT column, SQLUSMALLINT fie
         switch (field) {
         case SQL_DESC_NAME: case SQL_COLUMN_NAME: case SQL_DESC_LABEL: return put_text(result_label(c));
         case SQL_DESC_BASE_COLUMN_NAME: return put_text(widen(c.field.empty() ? c.name : c.field));
-        case SQL_DESC_TABLE_NAME: case SQL_DESC_BASE_TABLE_NAME:
+        case SQL_DESC_TABLE_NAME: case SQL_DESC_BASE_TABLE_NAME: return put_text(widen(base_table(h,column)));
         case SQL_DESC_SCHEMA_NAME: case SQL_DESC_CATALOG_NAME: return put_text(L"");
         case SQL_DESC_TYPE_NAME: case SQL_DESC_LOCAL_TYPE_NAME: return put_text(f.type_name);
         case SQL_DESC_LITERAL_PREFIX: case SQL_DESC_LITERAL_SUFFIX: return put_text(f.character ? L"'" : L"");
-        case SQL_DESC_CONCISE_TYPE: return put(f.concise);
+        case SQL_DESC_CONCISE_TYPE: return put(app_type(h,f.concise));   // == SQL_COLUMN_TYPE (2)
         case SQL_DESC_TYPE: return put(f.verbose);
         case SQL_DESC_DATETIME_INTERVAL_CODE: return put(f.datetime_sub);
         case SQL_DESC_LENGTH: return put(SQLLEN(f.size));
@@ -1165,8 +1288,13 @@ X64_ODBC_API SQLColAttributeW(SQLHSTMT id, SQLUSMALLINT column, SQLUSMALLINT fie
         case SQL_DESC_UNSIGNED: return put(f.is_unsigned ? SQL_TRUE : SQL_FALSE);
         case SQL_DESC_FIXED_PREC_SCALE: return put(c.ftype=='Y' ? SQL_TRUE : SQL_FALSE);
         case SQL_DESC_CASE_SENSITIVE: return put(f.character ? SQL_TRUE : SQL_FALSE);
-        case SQL_DESC_AUTO_UNIQUE_VALUE: return put(SQL_FALSE);
-        case SQL_DESC_UPDATABLE: return put(SQL_ATTR_READONLY);
+        case SQL_DESC_AUTO_UNIQUE_VALUE: return put(column_is_primary(h,column) ? SQL_TRUE : SQL_FALSE);
+        case SQL_DESC_UPDATABLE: {
+            // WM-11: a plain field of one table, on a connection that may write.
+            const auto* dbc=find(h.parent,SQL_HANDLE_DBC);
+            const bool writes=dbc && dbc->session && dbc->session->read_write() && !dbc->access_read_only;
+            return put(writes && !base_table(h,column).empty() && !column_is_primary(h,column) ? SQL_ATTR_READWRITE_UNKNOWN : SQL_ATTR_READONLY);
+        }
         case SQL_DESC_SEARCHABLE: return put(f.concise==SQL_LONGVARCHAR || f.concise==SQL_LONGVARBINARY ? SQL_PRED_NONE : f.character ? SQL_PRED_SEARCHABLE : SQL_PRED_BASIC);
         default: return fail(&h,"HY091",L"Column attribute is not implemented");
         }
@@ -1247,7 +1375,7 @@ X64_ODBC_API SQLColumnsW(SQLHSTMT id, SQLWCHAR* catalog, SQLSMALLINT catalog_len
                 const auto f=facts(tc);
                 const bool numeric=f.radix!=0;
                 catalog_row(r,{std::nullopt,std::nullopt,name,fi.name,
-                    number(known ? f.concise : SQL_UNKNOWN_TYPE),
+                    number(known ? app_type(h,f.concise) : SQL_UNKNOWN_TYPE),
                     known ? std::string(f.type_name,f.type_name+std::wcslen(f.type_name)) : std::string("X64_")+fi.type,
                     number(known ? SQLLEN(f.size) : SQLLEN(fi.length)), number(known ? f.octet : SQLLEN(fi.length)),
                     numeric ? CatalogCell(number(f.scale)) : std::nullopt,
@@ -1282,6 +1410,92 @@ X64_ODBC_API SQLPrimaryKeysW(SQLHSTMT id, SQLWCHAR* catalog, SQLSMALLINT catalog
             try {
                 for (const auto& fi:session->describe_table(name))
                     if (fi.primary) catalog_row(r,{std::nullopt,std::nullopt,name,fi.name,std::string("1"),std::nullopt});
+            } catch (const x64odbc::Error&) {
+                h.diagnostics.push_back({"01000",L"Table could not be described: "+widen(name)});
+            }
+            break;
+        }
+        return open_catalog(h,std::move(r));
+    });
+}
+
+// WM-11 (AIF-177): Access asks which columns identify a row before it lets a
+// linked table be edited. SQL_BEST_ROWID: the table's declared PRIMARY key,
+// valid for the session (the file mints it once and refuses writes to it).
+// SQL_ROWVER: none; nothing changes a column on its own when a row is written.
+X64_ODBC_API SQLSpecialColumnsW(SQLHSTMT id, SQLUSMALLINT kind, SQLWCHAR* catalog, SQLSMALLINT catalog_len,
+                                SQLWCHAR* schema, SQLSMALLINT schema_len, SQLWCHAR* table, SQLSMALLINT table_len,
+                                SQLUSMALLINT scope, SQLUSMALLINT nullable) {
+    DriverTrace trace("SQLSpecialColumnsW",SQL_HANDLE_STMT,id);
+    return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
+        auto* session=catalog_session(h); if (!session) return SQL_ERROR;
+        if (kind!=SQL_BEST_ROWID && kind!=SQL_ROWVER) return fail(&h,"HY097",L"Column type out of range");
+        if (scope!=SQL_SCOPE_CURROW && scope!=SQL_SCOPE_TRANSACTION && scope!=SQL_SCOPE_SESSION)
+            return fail(&h,"HY098",L"Scope out of range");
+        if (nullable!=SQL_NO_NULLS && nullable!=SQL_NULLABLE) return fail(&h,"HY099",L"Nullable type out of range");
+        if (!table) return fail(&h,"HY009",L"SQLSpecialColumns requires a table name");
+        CatalogArg cat, sch, tab;
+        if (!catalog_arg(h,catalog,catalog_len,cat) || !catalog_arg(h,schema,schema_len,sch) ||
+            !catalog_arg(h,table,table_len,tab)) return SQL_ERROR;
+        sqlsel::QueryResult r;
+        r.columns={catalog_column("SCOPE",CATALOG_SMALLINT,0,true), catalog_column("COLUMN_NAME",'C',128,false),
+                   catalog_column("DATA_TYPE",CATALOG_SMALLINT,0,false), catalog_column("TYPE_NAME",'C',32,false),
+                   catalog_column("COLUMN_SIZE",'I',4,true), catalog_column("BUFFER_LENGTH",'I',4,true),
+                   catalog_column("DECIMAL_DIGITS",CATALOG_SMALLINT,0,true), catalog_column("PSEUDO_COLUMN",CATALOG_SMALLINT,0,true)};
+        if (kind==SQL_ROWVER || !no_catalog_filter(cat) || !no_catalog_filter(sch) || !tab.given || !tab.ascii)
+            return open_catalog(h,std::move(r));
+        for (const auto& name:sorted_tables(*session)) {
+            if (!same_name(name,tab.text)) continue;
+            try {
+                for (const auto& fi:session->describe_table(name)) {
+                    if (!fi.primary) continue;
+                    dottalk::TupleColumn tc=catalog_column(fi.name.c_str(),fi.type,int(fi.length),fi.nullable);
+                    tc.fdec=fi.decimals;
+                    const auto f=facts(tc);
+                    catalog_row(r,{number(SQL_SCOPE_SESSION),fi.name,number(app_type(h,f.concise)),
+                        std::string(f.type_name,f.type_name+std::wcslen(f.type_name)),
+                        number(SQLLEN(f.size)),number(f.octet),
+                        f.radix ? CatalogCell(number(f.scale)) : std::nullopt,number(SQL_PC_NOT_PSEUDO)});
+                }
+            } catch (const x64odbc::Error&) {
+                h.diagnostics.push_back({"01000",L"Table could not be described: "+widen(name)});
+            }
+            break;
+        }
+        return open_catalog(h,std::move(r));
+    });
+}
+
+// WM-11 (AIF-177): Access reads a linked table's indexes to find its unique
+// key. Reported: the declared PRIMARY key, as a unique index named PRIMARY.
+// Index tags (CNX/CDX/INX) are not reported yet; a gap, not a refusal.
+X64_ODBC_API SQLStatisticsW(SQLHSTMT id, SQLWCHAR* catalog, SQLSMALLINT catalog_len, SQLWCHAR* schema, SQLSMALLINT schema_len,
+                            SQLWCHAR* table, SQLSMALLINT table_len, SQLUSMALLINT unique, SQLUSMALLINT reserved) {
+    DriverTrace trace("SQLStatisticsW",SQL_HANDLE_STMT,id);
+    return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
+        auto* session=catalog_session(h); if (!session) return SQL_ERROR;
+        if (unique!=SQL_INDEX_UNIQUE && unique!=SQL_INDEX_ALL) return fail(&h,"HY100",L"Uniqueness option type out of range");
+        if (reserved!=SQL_ENSURE && reserved!=SQL_QUICK) return fail(&h,"HY101",L"Accuracy option type out of range");
+        if (!table) return fail(&h,"HY009",L"SQLStatistics requires a table name");
+        CatalogArg cat, sch, tab;
+        if (!catalog_arg(h,catalog,catalog_len,cat) || !catalog_arg(h,schema,schema_len,sch) ||
+            !catalog_arg(h,table,table_len,tab)) return SQL_ERROR;
+        sqlsel::QueryResult r;
+        r.columns={catalog_column("TABLE_CAT",'C',128,true), catalog_column("TABLE_SCHEM",'C',128,true),
+                   catalog_column("TABLE_NAME",'C',128,false), catalog_column("NON_UNIQUE",CATALOG_SMALLINT,0,true),
+                   catalog_column("INDEX_QUALIFIER",'C',128,true), catalog_column("INDEX_NAME",'C',128,true),
+                   catalog_column("TYPE",CATALOG_SMALLINT,0,false), catalog_column("ORDINAL_POSITION",CATALOG_SMALLINT,0,true),
+                   catalog_column("COLUMN_NAME",'C',128,true), catalog_column("ASC_OR_DESC",'C',1,true),
+                   catalog_column("CARDINALITY",'I',4,true), catalog_column("PAGES",'I',4,true),
+                   catalog_column("FILTER_CONDITION",'C',128,true)};
+        if (!no_catalog_filter(cat) || !no_catalog_filter(sch) || !tab.given || !tab.ascii) return open_catalog(h,std::move(r));
+        for (const auto& name:sorted_tables(*session)) {
+            if (!same_name(name,tab.text)) continue;
+            try {
+                for (const auto& fi:session->describe_table(name))
+                    if (fi.primary)
+                        catalog_row(r,{std::nullopt,std::nullopt,name,number(SQL_FALSE),std::nullopt,std::string("PRIMARY"),
+                            number(SQL_INDEX_OTHER),number(1),fi.name,std::string("A"),std::nullopt,std::nullopt,std::nullopt});
             } catch (const x64odbc::Error&) {
                 h.diagnostics.push_back({"01000",L"Table could not be described: "+widen(name)});
             }
@@ -1334,7 +1548,7 @@ X64_ODBC_API SQLGetTypeInfoW(SQLHSTMT id, SQLSMALLINT data_type) {
         for (const auto& t:rows) {
             if (wanted!=SQL_ALL_TYPES && wanted!=t.type) continue;
             const bool date=t.type==SQL_TYPE_DATE;
-            catalog_row(r,{std::string(t.name), number(t.type), number(t.size), opt(t.quote), opt(t.quote), opt(t.create),
+            catalog_row(r,{std::string(t.name), number(app_type(h,SQLSMALLINT(t.type))), number(t.size), opt(t.quote), opt(t.quote), opt(t.create),
                            number(SQL_NULLABLE), number(t.quote ? SQL_TRUE : SQL_FALSE), number(t.searchable),
                            t.numeric ? CatalogCell(number(SQL_FALSE)) : std::nullopt, number(t.fixed ? SQL_TRUE : SQL_FALSE),
                            t.numeric ? CatalogCell(number(SQL_FALSE)) : std::nullopt, std::string(t.name),
@@ -1375,6 +1589,8 @@ bool numeric_sql_type(SQLSMALLINT t) {
            t==SQL_NUMERIC || t==SQL_FLOAT || t==SQL_REAL || t==SQL_DOUBLE;
 }
 bool date_sql_type(SQLSMALLINT t) { return t==SQL_TYPE_DATE || t==SQL_DATE; }
+// WM-11: .NET binds every DateTime as a timestamp (AddWithValue).
+bool timestamp_sql_type(SQLSMALLINT t) { return t==SQL_TYPE_TIMESTAMP || t==SQL_TIMESTAMP; }
 // WM-10b: bytes for a binary memo column.
 bool binary_sql_type(SQLSMALLINT t) { return t==SQL_BINARY || t==SQL_VARBINARY || t==SQL_LONGVARBINARY; }
 bool data_at_exec(const ParamBinding& b) {
@@ -1387,7 +1603,8 @@ bool supported_param_c_type(SQLSMALLINT c) {
     case SQL_C_CHAR: case SQL_C_WCHAR: case SQL_C_SLONG: case SQL_C_LONG: case SQL_C_ULONG:
     case SQL_C_SSHORT: case SQL_C_SHORT: case SQL_C_USHORT: case SQL_C_STINYINT: case SQL_C_UTINYINT:
     case SQL_C_TINYINT: case SQL_C_SBIGINT: case SQL_C_UBIGINT: case SQL_C_DOUBLE: case SQL_C_FLOAT:
-    case SQL_C_TYPE_DATE: case SQL_C_DATE: case SQL_C_BIT: case SQL_C_BINARY: return true;
+    case SQL_C_TYPE_DATE: case SQL_C_DATE: case SQL_C_BIT: case SQL_C_BINARY:
+    case SQL_C_TYPE_TIMESTAMP: case SQL_C_TIMESTAMP: return true;
     default: return false;
     }
 }
@@ -1398,13 +1615,15 @@ SQLSMALLINT default_c_type(SQLSMALLINT sql) {
     case SQL_INTEGER: return SQL_C_SLONG; case SQL_BIGINT: return SQL_C_SBIGINT;
     case SQL_FLOAT: case SQL_DOUBLE: return SQL_C_DOUBLE; case SQL_REAL: return SQL_C_FLOAT;
     case SQL_TYPE_DATE: case SQL_DATE: return SQL_C_TYPE_DATE; case SQL_BIT: return SQL_C_BIT;
+    case SQL_TYPE_TIMESTAMP: case SQL_TIMESTAMP: return SQL_C_TYPE_TIMESTAMP;
     case SQL_BINARY: case SQL_VARBINARY: case SQL_LONGVARBINARY: return SQL_C_BINARY;
     default: return SQL_C_CHAR; // DECIMAL / NUMERIC travel as text, keeping every digit
     }
 }
 struct ParamValue {
-    enum Kind { Null, Text, Integer, Real, Date, Bit, Bytes } kind=Null;
+    enum Kind { Null, Text, Integer, Real, Date, Bit, Bytes, Timestamp } kind=Null;
     std::string text; long long integer=0; double real=0; int y=0,m=0,d=0; bool bit=false;
+    int hh=0,mi=0,ss=0; unsigned long fraction=0;   // WM-11: Timestamp
 };
 // A failure returns false after fail() has recorded the diagnostic.
 bool read_param(Handle& h, SQLUSMALLINT number, const ParamBinding& b, ParamValue& v) {
@@ -1468,6 +1687,11 @@ bool read_param(Handle& h, SQLUSMALLINT number, const ParamBinding& b, ParamValu
         const auto& s=*static_cast<const SQL_DATE_STRUCT*>(value);
         v.kind=ParamValue::Date; v.y=s.year; v.m=s.month; v.d=s.day; break;
     }
+    case SQL_C_TYPE_TIMESTAMP: case SQL_C_TIMESTAMP: {
+        const auto& s=*static_cast<const SQL_TIMESTAMP_STRUCT*>(value);
+        v.kind=ParamValue::Timestamp; v.y=s.year; v.m=s.month; v.d=s.day;
+        v.hh=s.hour; v.mi=s.minute; v.ss=s.second; v.fraction=s.fraction; break;
+    }
     case SQL_C_BIT: {
         const auto c=*static_cast<const unsigned char*>(value);
         if (c>1) { fail(&h,"22018",(L"Bit value must be 0 or 1"+where).c_str()); return false; }
@@ -1513,6 +1737,19 @@ bool decimal_text(std::string s, std::string& out) {
     return true;
 }
 std::string number_literal(const std::string& n) { return n[0]=='-' ? "("+n+")" : n; }
+// WM-11: a Date or Timestamp value as ISO text: YYYY-MM-DD at midnight, else
+// YYYY-MM-DD hh:mm:ss. The fraction is the caller's to judge.
+bool timestamp_text(const ParamValue& v, std::string& out) {
+    if (!valid_date(v.y,v.m,v.d)) return false;
+    char buf[32];
+    if (v.kind==ParamValue::Date || (!v.hh && !v.mi && !v.ss)) {
+        std::snprintf(buf,sizeof buf,"%04d-%02d-%02d",v.y,v.m,v.d);
+    } else {
+        if (v.hh<0 || v.hh>23 || v.mi<0 || v.mi>59 || v.ss<0 || v.ss>59) return false;
+        std::snprintf(buf,sizeof buf,"%04d-%02d-%02d %02d:%02d:%02d",v.y,v.m,v.d,v.hh,v.mi,v.ss);
+    }
+    out=buf; return true;
+}
 // Renders one value for the marker's declared SQL type. Returns false after fail().
 // WM-10b: bytes do not become a literal. They are kept in `bytes` and the
 // SQL gets the core's token for them (sqlsel::byte_value_token).
@@ -1538,6 +1775,11 @@ bool render_param(Handle& h, SQLUSMALLINT number, SQLSMALLINT sql, const ParamVa
         case ParamValue::Date:
             if (!valid_date(v.y,v.m,v.d)) return refuse("22007",L"Invalid calendar date");
             std::snprintf(date_text,sizeof date_text,"%04d-%02d-%02d",v.y,v.m,v.d); out=text_literal(date_text); return true;
+        case ParamValue::Timestamp: {
+            std::string iso;
+            if (!timestamp_text(v,iso)) return refuse("22007",L"Invalid date or time of day");
+            out=text_literal(iso); return true;
+        }
         default: break;
         }
         if (!std::isfinite(v.real)) return refuse("22003",L"Numeric value out of range");
@@ -1556,7 +1798,7 @@ bool render_param(Handle& h, SQLUSMALLINT number, SQLSMALLINT sql, const ParamVa
             if (r.ec!=std::errc{}) return refuse("22003",L"Numeric value out of range");
             n.assign(buf,r.ptr); break;
         }
-        default: return refuse("07006",L"A date cannot be bound to a numeric parameter");
+        default: return refuse("07006",L"A date or timestamp cannot be bound to a numeric parameter");
         }
         out=number_literal(n); return true;
     }
@@ -1568,10 +1810,31 @@ bool render_param(Handle& h, SQLUSMALLINT number, SQLSMALLINT sql, const ParamVa
             if (t.size()!=10 || t[4]!='-' || t[7]!='-' || (t.substr(0,4)+t.substr(5,2)+t.substr(8,2)).find_first_not_of("0123456789")!=std::string::npos)
                 return refuse("22007",L"Date text must be yyyy-mm-dd");
             y=std::stoi(t.substr(0,4)); m=std::stoi(t.substr(5,2)); d=std::stoi(t.substr(8,2));
+        } else if (v.kind==ParamValue::Timestamp) {
+            // WM-11: a timestamp at midnight is a date; any time of day would be
+            // lost, so it is refused, never cut.
+            if (v.hh || v.mi || v.ss || v.fraction)
+                return refuse("22008",L"A date parameter does not hold a time of day");
         } else if (v.kind!=ParamValue::Date) return refuse("07006",L"Only a date or yyyy-mm-dd text binds to a date parameter");
         if (!valid_date(y,m,d)) return refuse("22007",L"Invalid calendar date");
         std::snprintf(date_text,sizeof date_text,"%04d%02d%02d",y,m,d);
         out="('"+std::string(date_text)+"')"; return true;
+    }
+    if (timestamp_sql_type(sql)) {
+        // WM-11: rendered as the ISO text the SQL datetime rule reads (scoping
+        // s15.2): midnight as YYYY-MM-DD, which a D field and a T field both
+        // take; else YYYY-MM-DD hh:mm:ss, which a T field takes as UTC and a D
+        // field refuses 22007. A T field holds whole seconds, so a fraction is
+        // refused here rather than dropped.
+        std::string iso;
+        if (v.kind==ParamValue::Timestamp || v.kind==ParamValue::Date) {
+            if (!timestamp_text(v,iso)) return refuse("22007",L"Invalid date or time of day");
+            if (v.kind==ParamValue::Timestamp && v.fraction)
+                return refuse("22008",L"Fractional seconds are not stored; round the value to whole seconds");
+        } else if (v.kind==ParamValue::Text) {
+            iso=v.text;
+        } else return refuse("07006",L"Only a date, a timestamp or text binds to a timestamp parameter");
+        out=text_literal(iso); return true;
     }
     if (sql==SQL_BIT) {
         bool b{};
@@ -1643,7 +1906,7 @@ X64_ODBC_API SQLBindParameter(SQLHSTMT id, SQLUSMALLINT number, SQLSMALLINT io, 
         if (buffer_length<0) return fail(&h,"HY090",L"Negative buffer length");
         if (!value && !indicator) return fail(&h,"HY009",L"Value and indicator are both null");
         if (!char_sql_type(sql_type) && !numeric_sql_type(sql_type) && !date_sql_type(sql_type) && sql_type!=SQL_BIT &&
-            !binary_sql_type(sql_type))
+            !binary_sql_type(sql_type) && !timestamp_sql_type(sql_type))
             return fail(&h,"HYC00",L"SQL parameter type is not implemented");
         if (c_type==SQL_C_DEFAULT) c_type=default_c_type(sql_type);
         if (!supported_param_c_type(c_type)) return fail(&h,"HYC00",L"C parameter type is not implemented");
@@ -1738,6 +2001,7 @@ size_t fixed_c_size(SQLSMALLINT c) {
     case SQL_C_STINYINT: case SQL_C_TINYINT: case SQL_C_UTINYINT: case SQL_C_BIT: return 1;
     case SQL_C_SBIGINT: case SQL_C_UBIGINT: case SQL_C_DOUBLE: return 8;
     case SQL_C_TYPE_DATE: case SQL_C_DATE: return sizeof(SQL_DATE_STRUCT);
+    case SQL_C_TYPE_TIMESTAMP: case SQL_C_TIMESTAMP: return sizeof(SQL_TIMESTAMP_STRUCT);
     default: return 0;
     }
 }
@@ -1749,7 +2013,8 @@ X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
         h.row_count=-1;
         auto* dbc=find(h.parent,SQL_HANDLE_DBC);
         if(!dbc || !dbc->session) return fail(&h,"08003",L"Connection is not open");
-        if(h.result.ok) return fail(&h,"24000",L"Close the active cursor before executing again");
+        if(h.result.ok && !h.described_only) return fail(&h,"24000",L"Close the active cursor before executing again");
+        if(h.described_only) { h.result={}; h.base_tables.clear(); h.described_only=false; }
         if(!input) return fail(&h,"HY009",L"Null SQL text");
         if(length<0 && length!=SQL_NTS) return fail(&h,"HY090",L"Invalid SQL length");
         const size_t n=length==SQL_NTS ? std::wcslen(input) : static_cast<size_t>(length);
@@ -1813,6 +2078,7 @@ X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
             if(std::string("CNFDLIYBMW").find(c.ftype)==std::string::npos) return fail(&h,"0A000",L"Result type is unsupported by this read-only slice");
         fit_numeric_columns(result.rows);
         h.result=std::move(result.rows); h.next_row=0; h.current_row=size_t(-1); h.offsets.clear();
+        h.base_tables=dbc->session->last_select_base_tables();
         for(const auto& d:result.diagnostics) if(!d.is_error())
             h.diagnostics.push_back({d.sqlstate(),std::wstring(d.text.begin(),d.text.end())});
         return h.diagnostics.empty() ? SQL_SUCCESS : SQL_SUCCESS_WITH_INFO;
@@ -1820,7 +2086,8 @@ X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
 }
 X64_ODBC_API SQLPrepareW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
     return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
-        if(h.result.ok) return fail(&h,"24000",L"Close the active cursor before preparing");
+        if(h.result.ok && !h.described_only) return fail(&h,"24000",L"Close the active cursor before preparing");
+        if(h.described_only) { h.result={}; h.base_tables.clear(); h.described_only=false; }
         h.prepared_sql.clear();
         if(!input) return fail(&h,"HY009",L"Null SQL text");
         if(length<0 && length!=SQL_NTS) return fail(&h,"HY090",L"Invalid SQL length");
@@ -1917,9 +2184,33 @@ X64_ODBC_API SQLCancel(SQLHSTMT id) {
         return SQL_SUCCESS;
     });
 }
+// WM-11 (AIF-177): ODBC lets a client describe a prepared SELECT before it
+// executes it, and .NET's OdbcCommandBuilder does exactly that (SchemaOnly).
+// Run the SELECT to learn its columns and keep only the description: no rows,
+// no open cursor. A SELECT that cannot run yet (a marker not bound, data at
+// execution) stays undescribed, as before: 0 columns.
+void describe_prepared(SQLHSTMT id, Handle& h) {
+    if (h.result.ok || h.prepared_sql.empty() || h.need_data) return;
+    std::wstring lead=trim(h.prepared_sql);
+    for (auto& c:lead) c=wchar_t(towupper(c));
+    if (lead.compare(0,6,L"SELECT")!=0) return;
+    auto saved=h.prepared_sql;
+    auto diagnostics=h.diagnostics;
+    std::wstring text=saved;
+    const auto rc=SQLExecDirectW(id,text.data(),SQLINTEGER(text.size()));
+    h.prepared_sql=std::move(saved);
+    h.diagnostics=std::move(diagnostics);
+    if (rc==SQL_SUCCESS || rc==SQL_SUCCESS_WITH_INFO) {
+        h.result.rows.clear(); h.next_row=0; h.current_row=size_t(-1); h.offsets.clear();
+        h.described_only=true;
+    } else {
+        h.result={}; h.base_tables.clear();
+    }
+}
 X64_ODBC_API SQLNumResultCols(SQLHSTMT id, SQLSMALLINT* count) {
     return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
         if(!count) return fail(&h,"HY009",L"Null column count");
+        describe_prepared(id,h);
         if(h.result.columns.size()>SHRT_MAX) return fail(&h,"HY000",L"Too many columns");
         *count=static_cast<SQLSMALLINT>(h.result.columns.size()); return SQL_SUCCESS;
     });
@@ -1927,10 +2218,11 @@ X64_ODBC_API SQLNumResultCols(SQLHSTMT id, SQLSMALLINT* count) {
 X64_ODBC_API SQLDescribeColW(SQLHSTMT id, SQLUSMALLINT column, SQLWCHAR* name, SQLSMALLINT capacity,
     SQLSMALLINT* length, SQLSMALLINT* type, SQLULEN* size, SQLSMALLINT* scale, SQLSMALLINT* nullable) {
     return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
+        describe_prepared(id,h);
         if(!column || column>h.result.columns.size()) return fail(&h,"07009",L"Invalid column number");
         const auto& c=h.result.columns[column-1];
         const auto f=result_facts(h,column-1);
-        if(type) *type=f.concise;
+        if(type) *type=app_type(h,f.concise);
         if(size) *size=f.size;
         if(scale) *scale=static_cast<SQLSMALLINT>(c.ftype=='Y' ? 4 : c.fdec);
         if(nullable) *nullable=c.nullable ? SQL_NULLABLE : SQL_NULLABLE_UNKNOWN;
@@ -1943,7 +2235,7 @@ X64_ODBC_API SQLBindCol(SQLHSTMT id, SQLUSMALLINT column, SQLSMALLINT type, SQLP
         if(capacity<0) return fail(&h,"HY090",L"Negative buffer length");
         if(data && type!=SQL_C_CHAR && type!=SQL_C_WCHAR && type!=SQL_C_SBIGINT && type!=SQL_C_SLONG && type!=SQL_C_DOUBLE && type!=SQL_C_DEFAULT && type!=SQL_C_BIT && type!=SQL_C_TYPE_DATE &&
            type!=SQL_C_LONG && type!=SQL_C_ULONG && type!=SQL_C_SSHORT && type!=SQL_C_SHORT && type!=SQL_C_USHORT &&
-           type!=SQL_C_BINARY)
+           type!=SQL_C_BINARY && type!=SQL_C_DATE && type!=SQL_C_TIMESTAMP && type!=SQL_C_TYPE_TIMESTAMP)   // WM-11: Access
             return fail(&h,"HYC00",L"C target type is not implemented");
         if(!data) h.bindings.erase(column); else h.bindings[column]={type,data,capacity,indicator};
         return SQL_SUCCESS;
@@ -1993,7 +2285,7 @@ X64_ODBC_API SQLGetData(SQLHSTMT id, SQLUSMALLINT column, SQLSMALLINT type, SQLP
 X64_ODBC_API SQLCloseCursor(SQLHSTMT id) {
     return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
         if(!h.result.ok) return fail(&h,"24000",L"No open cursor");
-        h.result={}; h.current_row=size_t(-1); h.next_row=0; h.offsets.clear(); return SQL_SUCCESS;
+        h.result={}; h.base_tables.clear(); h.current_row=size_t(-1); h.next_row=0; h.offsets.clear(); return SQL_SUCCESS;
     });
 }
 X64_ODBC_API SQLRowCount(SQLHSTMT id, SQLLEN* count) {
@@ -2006,6 +2298,6 @@ X64_ODBC_API SQLRowCount(SQLHSTMT id, SQLLEN* count) {
 }
 X64_ODBC_API SQLMoreResults(SQLHSTMT id) {
     return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
-        h.result={}; h.current_row=size_t(-1); h.next_row=0; h.offsets.clear(); return SQL_NO_DATA;
+        h.result={}; h.base_tables.clear(); h.current_row=size_t(-1); h.next_row=0; h.offsets.clear(); return SQL_NO_DATA;
     });
 }

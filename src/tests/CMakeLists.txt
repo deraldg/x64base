@@ -594,6 +594,10 @@ if(TARGET xbase)
     # nothing re-enters. dottalkpp_group_log_test already compiles this exact
     # trio; this target is now the second of the pair.
     ${CMAKE_SOURCE_DIR}/src/cli/group_log.cpp
+    # AIF-177, WM-11: journal replay now mints a SQL-inserted row's keys as
+    # APPEND does, through row_key_plan.cpp, which reads the unique registry.
+    ${CMAKE_SOURCE_DIR}/src/cli/row_key_plan.cpp
+    ${CMAKE_SOURCE_DIR}/src/cli/unique_registry.cpp
   )
   target_link_libraries(dottalkpp_journal_version_gate_test PRIVATE xbase memo)
   target_include_directories(dottalkpp_journal_version_gate_test PRIVATE
@@ -624,6 +628,9 @@ if(TARGET xbase)
     ${CMAKE_SOURCE_DIR}/src/cli/group_log.cpp
     ${CMAKE_SOURCE_DIR}/src/cli/table_state.cpp
     ${CMAKE_SOURCE_DIR}/src/common/path_state.cpp
+    # AIF-177, WM-11: table_state.cpp mints keys on replay (row_key_plan.cpp).
+    ${CMAKE_SOURCE_DIR}/src/cli/row_key_plan.cpp
+    ${CMAKE_SOURCE_DIR}/src/cli/unique_registry.cpp
   )
   target_link_libraries(dottalkpp_group_log_test PRIVATE xbase memo)
   target_include_directories(dottalkpp_group_log_test PRIVATE

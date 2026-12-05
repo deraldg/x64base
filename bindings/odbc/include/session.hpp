@@ -53,6 +53,12 @@ public:
     Session(const Session&) = delete;
     Session& operator=(const Session&) = delete;
     sqlsel::SelectResult execute_select(const std::string& sql);
+    // WM-11 (AIF-177): for the last execute_select, one entry per result
+    // column: the table the column is a plain field of, or empty (an
+    // expression, a constant, or a statement over more than one table).
+    // SQLColAttribute's SQL_DESC_BASE_TABLE_NAME, which .NET's
+    // OdbcCommandBuilder and Access need to write a row back.
+    const std::vector<std::string>& last_select_base_tables() const noexcept;
     // WM-7: one INSERT, UPDATE or DELETE in this connection's own DML context
     // (its own lock owner, buffers, journals and transaction). The statement's
     // own diagnostics come back; affected is the exact row count.

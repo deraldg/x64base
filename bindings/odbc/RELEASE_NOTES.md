@@ -2,6 +2,40 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
+## 2026-12-05 -- the client matrix: .NET, Access, LibreOffice (AIF-177, WM-11)
+
+**New**
+
+- Named data sources: `DSN=` in a connection string and `SQLConnect`. A
+  per-user DSN works without an administrator (`docs/manuals/user/odbc.md`,
+  section 3).
+- `SQLSpecialColumns` (the PRIMARY key as the best row identifier) and
+  `SQLStatistics` (the PRIMARY key as a unique index named PRIMARY), which
+  Access needs before it lets a linked table be edited.
+- ODBC 2 applications (Access declares `SQL_OV_ODBC2`): the old date type
+  codes, and dates fetched as `SQL_C_DATE` or `SQL_C_TIMESTAMP`.
+- Timestamp parameters (`SQL_C_TYPE_TIMESTAMP`, what .NET binds for a
+  `DateTime`): into a date at midnight, into a datetime (T) as UTC; a time of
+  day into a date is refused `22007`, fractional seconds `22008`.
+- Column attributes a client needs to generate its own UPDATE and DELETE
+  (.NET `OdbcCommandBuilder`): the base table name, updatable, auto-unique for
+  the PRIMARY key; and a prepared SELECT can be described before it runs.
+
+**Changed**
+
+- Integer N fields are typed by width: N(<=4,0) SMALLINT, N(<=9,0) INTEGER,
+  N(<=18,0) BIGINT (was BIGINT for all). Owner ruling 2026-12-05.
+- An INSERT that leaves out the PRIMARY key now gets it minted, as APPEND
+  does (it used to store a blank key). Fixed in the engine, so the CLI's
+  `SQLSEL INSERT` too.
+
+**Not supported (recorded)**
+
+- Isolation levels other than READ COMMITTED (`HYC00`).
+- `SQLStatistics` does not list index tags (CNX, CDX, INX) yet.
+- No setup dialog (`ConfigDSN`): a DSN is written in the registry.
+- DBeaver Community has no ODBC.
+
 ## 2026-12-05 -- empty string into a date column refused (AIF-177)
 
 - `''` into a date column, literal or parameter, is now refused `22007`, the

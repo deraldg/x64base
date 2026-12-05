@@ -122,6 +122,7 @@ reviewed step; this harness deliberately leaves bindings/odbc untouched.
 | `CMakeLists.txt` | separate build project and the `odbc_inspection_matrix` ctest |
 | `reports/` | dated reports; commit the ones that mark an ODBC-0xx step |
 | `Test-ExcelPowerQuery.ps1` | drives a hidden Excel through COM over the INSTALLED driver: a Power Query query, refresh, saved workbook (not part of the gate) |
+| `clients/` | WM-11: .NET, Access (DAO) and LibreOffice (headless) driven against the driver; see `clients/README.md` (not part of the gate) |
 
 ## Residue per run
 

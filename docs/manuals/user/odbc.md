@@ -38,6 +38,10 @@ with its DLL at `C:\ProgramData\x64base\odbc\x64base_odbc.dll`.
 - The driver is 64-bit. A 32-bit program cannot load it (`IM003`, system error
   193). On Grimwood the default `pwsh` is the 32-bit one; use
   `C:\Program Files\PowerShell\7\pwsh.exe`.
+- A development build can be registered beside the installed one, under its
+  own name, without touching it. On Grimwood `x64base ODBC (dev)` names
+  `D:\code\ccode\build\odbc-check\Release\x64base_odbc.dll` (registered
+  2026-12-05, elevated).
 
 ## 3. Connecting
 
@@ -56,6 +60,48 @@ read-only connection INSERT, UPDATE and DELETE are refused `25006`
 (`write.readonly-default`). `SQL_ATTR_ACCESS_MODE` can always make a
 connection read-only, but can make it read-write only if the connection
 string allowed it (otherwise `01S02`).
+
+### A named data source (DSN)
+
+LibreOffice Base connects only by DSN name, and Access can use one too. A DSN
+holds the same keys: `DATABASE`, and optionally `ACCESS`. A per-user DSN needs
+no administrator; its `Driver` value is the DLL's full path:
+
+```powershell
+$k = 'HKCU:\Software\ODBC\ODBC.INI\x64dev'
+if (-not (Test-Path $k)) { New-Item $k | Out-Null }
+Set-ItemProperty $k -Name Driver -Value 'D:\code\ccode\build\odbc-check\Release\x64base_odbc.dll'
+Set-ItemProperty $k -Name DATABASE -Value 'D:\code\ccode\dottalkpp\data\DBF'
+Set-ItemProperty $k -Name ACCESS -Value 'READWRITE'
+Set-ItemProperty 'HKCU:\Software\ODBC\ODBC.INI\ODBC Data Sources' -Name x64dev -Value 'x64base ODBC (dev)'
+```
+
+**Trap: never `New-Item -Force` the `ODBC Data Sources` key.** It recreates
+the key and drops every other DSN listed in it (measured 2026-12-05: it hid the
+Office DSNs; restored by hand). Add a value to the key that is there.
+
+**Trap: a DSN whose driver name is not registered connects but does not
+list.** The connection works by name (`DSN=x64dev`), but Windows' listing, the
+one LibreOffice's Browse button and `Get-OdbcDsn` use, leaves it out. Register
+the driver name (section 2), or type the name. `Get-OdbcDsn` still warns
+"Registry is corrupt" for an x64base DSN: the driver has no setup dialog
+(`ConfigDSN`) yet.
+
+`DSN=` in a connection string reads the DSN's keys; `ACCESS` in the connection
+string wins over the DSN's, and `DATABASE` may come from one or the other, not
+both. `SQLConnect` takes a DSN name. Empty `UID` and `PWD` are accepted (clients
+send them); a non-empty one is refused, never ignored.
+
+### Clients measured (WM-11, 2026-12-05)
+
+| Client | How it connects | What works | Limits |
+| --- | --- | --- | --- |
+| .NET `System.Data.Odbc` | `DRIVER=` or `DSN=` | queries, parameters (DateTime, decimal, byte[], long text), transactions, `OdbcCommandBuilder` on a keyed table | isolation other than ReadCommitted is `HYC00`; a table with no PRIMARY key has no key for CommandBuilder |
+| Access (linked tables, 64-bit) | `ODBC;DSN=x64dev;` | link, edit, add (key minted), delete, dates, memos, pass-through SQL, rollback | a table with no PRIMARY key links read-only until Access is told a unique column (a pseudo-index) |
+| LibreOffice Base | ODBC, DSN `x64dev` | connect, list tables, read, UPDATE, INSERT (key minted) | measured headless; editing in the table view is being checked |
+| DBeaver Community | none | | no ODBC in the Community edition (paid editions, or a commercial JDBC-ODBC bridge); recorded as a gap |
+
+Scripts: `tools\odbc_inspect\clients\` (see the README there).
 
 **Point `DATABASE` inside the CLI's data tree** (for example
 `dottalkpp\data\DBF`) when the CLI uses the same tables. A commit records its
@@ -112,6 +158,18 @@ Measured through the driver (probe ids in brackets):
 | `'2024-01-15'` (ISO) | date | stored [`write.iso-date`]. `'01/15/2024'` (always month first) is the other accepted form, the same SQL rule as in the CLI |
 | `''` | date | refused `22007`, literal or parameter [`write.empty-date`, `write.empty-date-param`] |
 | `'2024-01-15T23:30:00-08:00'` | datetime (T) | stored, converted to UTC [`write.iso-datetime`] |
+| a timestamp parameter at midnight (.NET `DateTime`) | date | stored [`wm11.timestamp-into-date`] |
+| a timestamp parameter with a time of day | date | refused `22007`, never cut [`wm11.timestamp-time-into-date`] |
+| a timestamp parameter | datetime (T) | stored, read as UTC [`wm11.timestamp-into-t`] |
+| a timestamp parameter with fractional seconds | datetime (T) | refused `22008`; T holds whole seconds [`wm11.timestamp-fraction`] |
+
+**A row's PRIMARY key is minted when the row is created**, the highest value
+plus one, as APPEND does, so an INSERT leaves it out [`wm11.insert-mints-key`];
+naming it is refused `23000`. The CLI's `SQLSEL INSERT` does the same.
+
+**Integer N fields are typed by width** (owner ruling 2026-12-05): N(1..4,0)
+SMALLINT, N(5..9,0) INTEGER, N(10..18,0) BIGINT, wider or with decimals DECIMAL
+[`wm11.n-integer`, `wm11.n-smallint`]. Access links a BIGINT as Text(255).
 
 Text loses trailing spaces when read back (`'abc '` reads as `'abc'`): the
 fixed-width DBF rule.

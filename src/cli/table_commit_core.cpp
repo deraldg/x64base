@@ -40,6 +40,7 @@
 
 #include "cli/table_core_output.hpp" // WM-3e-2b: catalogue lines without the shell
 #include "cli/table_state.hpp"
+#include "cli/row_key_plan.hpp"  // WM-11: the keys a new row is given
 #include "cli/table_buffer.hpp"   // AIF-159: the verdict type this file fills in
 #include "cli/order_state.hpp"
 #include "memo/memo_manager.hpp"
@@ -392,9 +393,27 @@ static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
     bool ok = true;
     bool index_failed = false;
 
+    // WM-11 (AIF-177): a new row gets the keys the file mints -- its declared
+    // PRIMARY field, a registered unique field, SID -- exactly as APPEND
+    // gives them, where the staged row left that field out or blank. Minted
+    // here, under the append fence, because only here does the row exist: a
+    // value planned at staging would repeat across the rows of one
+    // transaction. Measured before this: SQL INSERT omitting the PRIMARY field
+    // stored it blank, CLI and ODBC alike, and the write funnel then refuses
+    // every attempt to fill it.
+    auto values = agg.field_values;
+    if (appended_now) {
+        for (auto& [f1, minted] : dottalk::rowkeys::plan_new_row_keys(A, false)) {
+            const auto staged = values.find(f1);
+            if (staged == values.end() ||
+                staged->second.find_first_not_of(' ') == std::string::npos)
+                values[f1] = minted;
+        }
+    }
+
     if (agg.flags & (dottalk::table::CHANGE_INSERT |
                      dottalk::table::CHANGE_UPDATE)) {
-        for (const auto& kv : agg.field_values) {
+        for (const auto& kv : values) {
             const int f1 = kv.first;
             const std::string& v = kv.second;
             // AIF-169 P3b: set() never touches the null bit, so a value

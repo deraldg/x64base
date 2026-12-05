@@ -1,0 +1,39 @@
+=== access.link-t_primary
+  fields: CODE:10:8, ID:4:4
+  indexes: PRIMARY primary=True unique=True
+  updatable: True
+  rows read: 2
+=== access.link-t_text
+  fields: ID:3:2, NAME:10:16
+  indexes: (none)
+  updatable: False
+  rows read: 3
+=== access.link-t_date
+  fields: ID:3:2, DAY:8:8
+  indexes: (none)
+  updatable: False
+  rows read: 4
+=== access.link-t_memo
+  fields: ID:3:2, NOTES:12:0
+  indexes: (none)
+  updatable: False
+  rows read: 1
+=== access.edit-keyed
+  after edit: AX|1 ; B|2
+=== access.addnew-keyed
+  after addnew: AX|1 ; B|2 ; NEW|4
+=== access.delete-keyed
+  count after delete: 2
+=== access.pseudo-index
+  pseudo-indexes created on ID
+=== access.edit-unkeyed
+  updatable: True
+=== access.edit-date
+  read: 06/30/2025 00:00:00
+=== access.edit-memo
+  read length: 6800
+=== access.passthrough-update
+  RecordsAffected: 0
+  NAME now: passthru
+=== access.transaction-rollback
+  after rollback: B

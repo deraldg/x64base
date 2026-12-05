@@ -239,7 +239,9 @@ belong to Claude after this commit; the incomplete catalog code and capability
 advertisements were removed. DML and AUTOCOMMIT_OFF stay refused.
 Experimental connection attribute 12001 takes SQLUINTEGER values 0 (default,
 blank D/L fetch error) or 1 (NULL_WITH_INFO); it is private to each connection.
-N maps to DECIMAL except integral widths <=18 map to BIGINT; F maps to DOUBLE,
+N maps to DECIMAL except integral widths: <=4 SMALLINT, <=9 INTEGER, <=18
+BIGINT (owner ruling 2026-12-05, WM-11; until then every integral width <=18
+was BIGINT, which Access links as Text(255)); F maps to DOUBLE,
 I to INTEGER, Y to DECIMAL(19,4), D to DATE, L to BIT, C remains CHAR.
 SQLPrepare stores SELECT text; SQLExecute reparses through the shared executor.
 Parameter markers remain refused and are not assigned to this step.
@@ -374,6 +376,27 @@ refusal; `write.empty-date`, `write.empty-date-param`), and CLI SQL refuses it
 the same way (second ruling the same day: SQL is consistent everywhere). A
 blank date is written in SQL only by omitting the column; native xBase
 commands (REPLACE, CALCWRITE) still write blank dates. Bootstrap field constraints apply by field name.
+
+**Keys (WM-11).** A row's PRIMARY or registered-unique key and a blank SID
+are minted when the row is created, the column's highest value plus one, by
+the same planner APPEND uses (`src/cli/row_key_plan.cpp`), in the shared
+commit and in journal replay; a value staged for the key is kept only if not
+blank, and naming a PRIMARY key in DML is still `23000`. Probe
+`wm11.insert-mints-key`; CLI transcript `wm11_sql_insert_mints_key.dts`.
+
+**Clients (WM-11).** Connection by DSN (`DSN=`, `SQLConnect`) reads `DATABASE`
+and `ACCESS` from the DSN; the connection string's `ACCESS` wins, `DATABASE`
+comes from one place only, and a non-empty `UID`/`PWD` is refused. ODBC 2
+applications get the 2.x date type codes and may fetch dates as `SQL_C_DATE`
+/ `SQL_C_TIMESTAMP`. `SQLSpecialColumns` returns the PRIMARY key for
+`SQL_BEST_ROWID` and nothing for `SQL_ROWVER`; `SQLStatistics` returns it as a
+unique index named PRIMARY (index tags are not listed). For a one-table
+SELECT, `SQL_DESC_BASE_TABLE_NAME` names the table, `SQL_DESC_UPDATABLE` is
+READWRITE_UNKNOWN for a non-key field on a writable connection, and
+`SQL_DESC_AUTO_UNIQUE_VALUE` is true for the PRIMARY key. A prepared SELECT
+is described before execution by running it once. Timestamp parameters
+render as ISO text under the s15.2 rule; fractional seconds are `22008`.
+Probes `wm11.*`; client scripts `tools/odbc_inspect/clients/`.
 
 **Indexes (OW7).** The driver builds xindex LEGACY (no LMDB; the DLL imports
 no `lmdb.dll`). A CNX bound to a written table (beside it, its `indexes`

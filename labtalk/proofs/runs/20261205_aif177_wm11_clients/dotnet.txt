@@ -1,0 +1,71 @@
+=== net.connect
+  ServerVersion=00.01.0000 Driver=x64base_odbc.dll Database= DataSource=
+=== net.schema-tables
+  Tables rows: 31; first: customers,items,lines
+=== net.nonquery-rowcount
+  UPDATE 1 row -> 1
+  UPDATE 0 rows -> 0
+  read back: 1|net1
+=== net.tx-commit
+  IsolationLevel=ReadCommitted
+  UPDATE -> 1
+  other connection before commit: net1
+  after commit, new connection: committed
+=== net.tx-rollback
+  UPDATE -> 1
+  own view inside tx: rolledback
+  after rollback, same connection: committed
+=== net.tx-dispose-uncommitted
+  after dispose+close: committed
+=== net.tx-isolation-ReadUncommitted
+  began, IsolationLevel=ReadCommitted
+=== net.tx-isolation-ReadCommitted
+  began, IsolationLevel=ReadCommitted
+=== net.tx-isolation-RepeatableRead
+  EXCEPTION [HYC00] OdbcException: ERROR [HYC00] Only SQL_TXN_READ_COMMITTED is supported
+=== net.tx-isolation-Serializable
+  EXCEPTION [HYC00] OdbcException: ERROR [HYC00] Only SQL_TXN_READ_COMMITTED is supported
+=== net.tx-isolation-Snapshot
+  EXCEPTION [HYC00] OdbcException: ERROR [HYC00] Connection attribute 1227 is not implemented
+=== net.params-typed
+  INSERT date param -> 1
+  read: 50|02/29/2024 00:00:00 50|02/29/2024 00:00:00
+  INSERT AddWithValue(DateTime) -> 1
+  read: 51|03/01/2024 00:00:00 51|03/01/2024 00:00:00
+=== net.params-decimal
+  UPDATE decimal param -> 1
+  read: 1|12.34
+=== net.params-binary-memo
+  UPDATE Image param -> 1
+  read: 1|bytes:00010200FF
+=== net.params-long-text
+  UPDATE NText 50000 -> 1
+  read length: 50000
+=== net.adapter-commandbuilder
+  filled 3 rows; PK columns: 0
+  GetUpdateCommand: Dynamic SQL generation for the UpdateCommand is not supported against a SelectCommand that does not return any key column information.
+  EXCEPTION [] InvalidOperationException: Dynamic SQL generation for the UpdateCommand is not supported against a SelectCommand that does not return any key column information.
+=== net.adapter-fill-schema-key
+  t_primary rows 2; PrimaryKey: ID
+=== net.datetime-midnight-into-date
+  AddWithValue(DateTime midnight) into D -> 1
+  read: 52|03/01/2024 00:00:00 52|03/01/2024 00:00:00
+=== net.datetime-time-into-date
+  EXCEPTION [22007] OdbcException: ERROR [22007] SQLSEL: INSERT refused -- DAY: invalid date for field.
+=== net.datetime-into-stamp
+  AddWithValue(DateTime 10:30:15) into T -> 1
+=== net.datetime-fraction-into-stamp
+  EXCEPTION [22008] OdbcException: ERROR [22008] Fractional seconds are not stored; round the value to whole seconds (parameter 1)
+=== net.commandbuilder-keyed
+  update command: UPDATE t_primary SET CODE = ? WHERE ((CODE = ?) AND (ID = ?))
+  insert command: INSERT INTO t_primary (CODE) VALUES (?)
+  delete command: DELETE FROM t_primary WHERE ((CODE = ?) AND (ID = ?))
+  da.Update (1 change, 1 new) -> 2
+  read: AA|1 ; B|2 ; C|4
+  da.Update (1 delete) -> 1
+  read: AA|1 ; B|2
+=== net.commandbuilder-expression-column
+  ID: BaseTable=t_text BaseColumn=ID ReadOnly=False Key=False
+  UNAME: BaseTable= BaseColumn=UNAME ReadOnly=True Key=False
+=== net.pooling-reopen
+  three open/close cycles with pooling on
