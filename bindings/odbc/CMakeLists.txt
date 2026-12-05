@@ -47,5 +47,9 @@ target_link_libraries(sqlsel_native PUBLIC xbase memo)
 add_executable(odbc_sqlsel_test tests/sqlsel_test.cpp)
 target_link_libraries(odbc_sqlsel_test PRIVATE sqlsel_native odbc_session_spike)
 add_test(NAME odbc_standalone_sqlsel COMMAND odbc_sqlsel_test)
+# WM-3e-2b: the commit and rollback bodies, linked and run with no shell.
+add_executable(odbc_commit_core_test tests/commit_core_test.cpp)
+target_link_libraries(odbc_commit_core_test PRIVATE sqlsel_native odbc_session_spike)
+add_test(NAME odbc_commit_core COMMAND odbc_commit_core_test)
 
 target_link_libraries(odbc_session_spike PUBLIC sqlsel_native)

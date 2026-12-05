@@ -1,0 +1,7 @@
+WM3E2B_C1_commit_one_complete:.T.
+WM3E2B_C1_value_on_disk:.T.
+WM3E2B_C2_commit_lines_to_sink:.T.
+WM3E2B_R1_rollback_discards:.T.
+WM3E2B_R2_rollback_line_to_sink:.T.
+WM3E2B_G1_group_commit:.T.
+WM3E2B COMMIT CORE: PASS

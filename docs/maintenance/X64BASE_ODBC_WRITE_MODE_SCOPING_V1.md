@@ -946,6 +946,47 @@ order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when 
   `20261204_aif177_isodate/`: journal 121/121, SQLSEL 18 pass (transcripts
   identical apart from banner), curated PASS, CTest 50/50, ODBC inspection
   93 PASS.
+- **SQL datetime literals into a T field** (2026-12-04 PT, review-needed
+  until committed; owner "yes do so", under the s15.2 ruling).
+  `iso_datetime_to_stamp` in `src/cli/sqlsel_statement.cpp`, called for T
+  fields before the type gate. Accepts `YYYY-MM-DD`, and `YYYY-MM-DD` then `T`
+  or a space then `hh:mm:ss`, an optional all-zero fraction, and an optional
+  zone: none or `Z` is stored as written, `+hh:mm` / `+hhmm` / `+hh` (either
+  sign, up to 14 hours) is converted to UTC across day, month and leap-day
+  boundaries. Refused with 22007 and a reason: a non-zero fraction, a
+  malformed or over-range offset, an impossible date or hour, a result outside
+  years 1-9999. Anything not of the ISO shape goes to the gate unchanged, so
+  the compact `YYYYMMDDhhmmss` form behaves as before and `2024-01-15T13:45`
+  (no seconds) is refused by the gate. A datetime into a D field is refused
+  22007. SQL only: REPLACE still refuses the ISO form. Probe
+  `dottalkpp/data/scripts/wm3e_datetime_literal_probe.dts`, transcript
+  `20261204_aif177_dtlit/datetime-literals.txt` (12 accepted, 8 refused, each
+  with its SQLSTATE; `-08:00` at 23:30 lands on the next day, `+0200` at
+  01:00 on 1 March lands on 29 February). Gates shared with 3e-2b below.
+- **WM-3e-2b done** (2026-12-04 PT, review-needed until committed). The commit
+  protocol and the rollback discard moved out of the command files into
+  shell-free core files the driver compiles: `src/cli/table_commit_core.cpp`
+  (prepare, write-ahead marker, apply, `commit_group`, and a new
+  `cli::commit::commit_one` taking `CommitOptions`) and
+  `src/cli/table_rollback_core.cpp` (`discard_slot`, and `rollback_slot`
+  taking the slot and a sink). Their catalogue lines go through
+  `cli::coreout` (`include/cli/table_core_output.hpp`): to the caller's sink
+  when given, else to a host the CLI registers in `cmd_commit.cpp` (cmdout,
+  so the console is unchanged), else `std::cout` in the default locale.
+  `cmd_commit.cpp` and `cmd_rollback.cpp` keep argument parsing, the
+  work-area lookup and the SET TALK / SET INDEXTXN reads. The core list gains
+  those three files plus `table_state.cpp`, `group_log.cpp` and
+  `help/helpdata_messages.cpp`; `common/path_state.cpp` stays in the driver's
+  session library. New driver test `odbc_commit_core`
+  (`bindings/odbc/tests/commit_core_test.cpp`), the first program with no
+  shell to link and run these bodies: commit_one, rollback_slot and a
+  one-member commit_group, every line to the sink and none to stdout, 6/6.
+  Found while writing it: `commit_group` needs the SYS path slot for the
+  group log and aborts at the decision without it; the test sets one, and the
+  driver connection needs its own in 3e-3. Gates over both steps,
+  `20261204_aif177_wm3e2b/`: journal 121/121, SQLSEL 18 pass (identical to
+  `_isodate` apart from banner), date-forms probe identical to `_isodate`,
+  curated PASS, CTest 50/50 (driver sub-build 4/4), ODBC inspection 93 PASS.
 
 ### 15.2 T-field time zone: what is measured today, and the ruling
 
