@@ -21,6 +21,14 @@
 //       a FOREIGN owner (40001), not let in as the same process
 //   S5  destroying a store closes its journal and returns its lock, so the
 //       other store can then open it
+//
+// WM-4a (AIF-177) adds history mode's two counting rules:
+//
+//   H1  the write sequence does not wrap: 300 writes to one record get 1..300,
+//       and the newest write is the one ranked highest (it used to wrap at 255)
+//   H2  capacity counts records, not writes: one record takes more writes than
+//       the buffer's record limit
+//   H3  at the record limit a NEW record is refused and a known one is not
 
 #include "cli/table_state.hpp"
 #include "xbase.hpp"
@@ -39,7 +47,7 @@ namespace {
 
 int g_checks = 0;
 int g_failed = 0;
-constexpr int kDeclaredMarkers = 12;
+constexpr int kDeclaredMarkers = 15;
 
 void check(bool ok, const std::string& marker, const std::string& detail) {
     ++g_checks;
@@ -151,6 +159,52 @@ int main() {
         (void)tbl::journal_note_rollback(1);
     }
     b.reset();
+
+    // ---- H1..H3: history mode's sequence and capacity (WM-4a) ---------------
+    auto h = tbl::create_table_state_store(xbase::locks::new_owner());
+    {
+        tbl::TableStateStoreScope in_h(h.get());
+        tbl::set_enabled(0, true);
+        auto& tb = tbl::get_tb(0);
+        tb.history_enabled = true;
+
+        std::uint64_t last = 0;
+        bool rising = true;
+        for (int i = 1; i <= 300; ++i) {
+            const std::uint64_t seq =
+                tb.add_change(1, tbl::CHANGE_UPDATE, nullptr, 1, std::to_string(i));
+            if (seq <= last) rising = false;
+            last = seq;
+        }
+        const tbl::ChangeEntry* newest = nullptr;
+        for (const auto& kv : tb.changes) {
+            if (!newest || kv.second.priority > newest->priority) newest = &kv.second;
+        }
+        const std::string newest_value =
+            newest && newest->new_values.count(1) ? newest->new_values.at(1) : "<none>";
+        check(rising && last == 300 && newest_value == "300", "WM4A_H1_sequence_does_not_wrap",
+              "last sequence " + std::to_string(last) + ", newest value '" + newest_value + "'");
+
+        const std::size_t limit = tbl::TableBuffer::kMaxChanges;
+        bool all_taken = true;
+        for (std::size_t i = 300; i < limit + 5; ++i) {
+            if (tb.add_change(1, tbl::CHANGE_UPDATE, nullptr, 1, "x") == 0) { all_taken = false; break; }
+        }
+        check(all_taken && tb.changes.size() == limit + 5, "WM4A_H2_capacity_counts_records",
+              "one record took " + std::to_string(tb.changes.size()) + " writes of " +
+                  std::to_string(limit + 5));
+
+        for (std::uint64_t r = 2; r <= limit; ++r) {
+            (void)tb.add_change(r, tbl::CHANGE_UPDATE, nullptr, 1, "y");
+        }
+        const bool new_refused = tb.add_change(limit + 1, tbl::CHANGE_UPDATE, nullptr, 1, "z") == 0;
+        const bool known_taken = tb.add_change(2, tbl::CHANGE_UPDATE, nullptr, 1, "w") != 0;
+        std::cout << "\n";   // the refusal warning ends without one
+        check(new_refused && known_taken, "WM4A_H3_limit_refuses_only_new_records",
+              std::string("new refused ") + (new_refused ? "yes" : "no") + ", known taken " +
+                  (known_taken ? "yes" : "no"));
+    }
+    h.reset();
 
     tbl::reset_all();
     fs::remove_all(root, ec);

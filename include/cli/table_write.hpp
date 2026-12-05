@@ -70,7 +70,7 @@ bool write_field(xbase::DbArea& area, int field1, const std::string& new_value,
         int bit  = idx0 % 64;
         field_mask[word] |= (std::uint64_t{1} << bit);
 
-        const int assigned_priority = tb.add_change(
+        const auto assigned_priority = tb.add_change(
             static_cast<int>(rn), dottalk::table::CHANGE_UPDATE,
             field_mask, field1, new_value);
 

@@ -239,7 +239,7 @@ static bool insert_one_row(xbase::DbArea& A,
             }
             bits[index0 / 64] |= (std::uint64_t{1} << (index0 % 64));
 
-            const int priority = tb.add_change(
+            const auto priority = tb.add_change(
                 key, dottalk::table::CHANGE_INSERT, bits, w.first, w.second);
             if (priority == 0) { err = "table buffer refused a change"; return false; }
 
@@ -266,7 +266,7 @@ static bool insert_one_row(xbase::DbArea& A,
         // today -- both refuse a mismatched count long before here -- and it is
         // handled anyway, because "cannot happen" is how a row goes missing.
         if (writes.empty()) {
-            const int priority = tb.add_change(key, dottalk::table::CHANGE_INSERT);
+            const auto priority = tb.add_change(key, dottalk::table::CHANGE_INSERT);
             if (priority == 0) { err = "table buffer refused a change"; return false; }
             if (dottalk::table::is_persistent_enabled(area0)) {
                 dottalk::table::ChangeEntry je;

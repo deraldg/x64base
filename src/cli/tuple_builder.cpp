@@ -121,7 +121,7 @@ bool get_buffer_override(int area0, dottalk::RecordNo recno, int field1, std::st
     if (range.first == range.second) return false;
 
     bool found = false;
-    int best_prio = -2147483647;
+    std::uint64_t best_prio = 0;
     std::string best;
     bool best_null = false;
 

@@ -164,7 +164,7 @@ static Agg aggregate_for_recno(const dottalk::table::TableBuffer& tb, std::uint6
     auto range = tb.changes.equal_range(recno);
 
     // For history mode, choose highest priority per field.
-    std::unordered_map<int, int> best_prio;
+    std::unordered_map<int, std::uint64_t> best_prio;
 
     for (auto it = range.first; it != range.second; ++it) {
         const auto& e = it->second;
@@ -178,7 +178,7 @@ static Agg aggregate_for_recno(const dottalk::table::TableBuffer& tb, std::uint6
                 a.field_values[f1] = v;
                 a.field_null[f1] = e.is_null(f1);
             } else {
-                const int pr = e.priority;
+                const std::uint64_t pr = e.priority;
                 auto bp = best_prio.find(f1);
                 if (bp == best_prio.end() || pr >= bp->second) {
                     best_prio[f1] = pr;

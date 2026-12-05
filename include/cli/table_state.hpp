@@ -50,7 +50,7 @@ enum ChangeType : std::uint64_t {
 struct ChangeEntry {
     std::uint64_t              recno         = 0;   // RECNO64: 1-based; 0 = unset
     std::uint64_t              dirty_flags   = 0;
-    int                        priority      = 0;       // higher = newer
+    std::uint64_t              priority      = 0;       // write sequence: higher = newer; 0 = unset (WM-4a)
     std::uint64_t              field_bits[kWords]{};
     std::map<int, std::string> new_values;              // field1 → new value
     // AIF-169 P3b: fields staged as SQL NULL. A field here ALSO has a
@@ -69,7 +69,7 @@ public:
 
     bool                            history_enabled = false;  // true = keep full history, false = keep only latest
     std::multimap<std::uint64_t, ChangeEntry> changes;
-    int                             next_priority = 0;
+    std::uint64_t                   next_priority = 0;   // next write sequence; never wraps (WM-4a)
 
     bool empty() const { return changes.empty(); }
 
@@ -79,10 +79,11 @@ public:
     }
 
     // Returns the priority assigned to the resulting entry: in history mode the
-    // new per-write priority (1..255), in non-history mode 1. 0 means "not added"
+    // new per-write sequence (1, 2, 3, ... a 64-bit count that does not wrap;
+    // WM-4a, AIF-177), in non-history mode 1. 0 means "not added"
     // (buffer full). Callers use this to journal full-fidelity retained edits.
     // make_null (AIF-169 P3b) stages field1 as SQL NULL; new_value is ignored.
-    int add_change(std::uint64_t recno, std::uint64_t flags,
+    std::uint64_t add_change(std::uint64_t recno, std::uint64_t flags,
                    const std::uint64_t* source_field_bits = nullptr,
                    int field1 = 0, const std::string& new_value = "",
                    bool make_null = false);

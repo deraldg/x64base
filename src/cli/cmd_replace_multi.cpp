@@ -624,7 +624,7 @@ bool cmd_REPLACE_MULTI(xbase::DbArea& A,
                 field_mask[word] |= (std::uint64_t{1} << bit);
             }
 
-            const int je_priority = tb.add_change(
+            const auto je_priority = tb.add_change(
                 rn, dottalk::table::CHANGE_UPDATE, field_mask, r.field1, r.storeValue);
 
             // Write-ahead redo, only under RamJournal. Journal the exact buffered

@@ -255,8 +255,10 @@ buffer, right now it's last edit wins". Asked to scope it beside OW6.
    COMMIT, stored **255**, not 300 (`ow13_history_wrap_probe.dts`,
    `run5_ow13_history_wrap.txt` in `labtalk/proofs/runs/20261204_aif177_ow7_index/`).
    Pre-existing; silent data loss for anyone using history mode today.
+   **Fixed in WM-4a** (s15.1): the same probe stores 300.
 2. Every write uses one slot of `kMaxChanges`, not one slot per record, so a
    history transaction reaches the capacity refusal much sooner.
+   **Fixed in WM-4a** (s15.1): capacity counts records.
 3. There is no statement or savepoint mark, so nothing can say "undo back to
    here".
 
@@ -1015,11 +1017,39 @@ order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when 
     first's COMMIT then lands; nothing reaches stdout.
   - Not changed, named: a created context's unknown-table refusal still says
     "not open in the current workspace"; the driver does not yet call
-    `execute_dml_statement` (its SQLExecDirect path is read-only until WM-4);
+    `execute_dml_statement` (its SQLExecDirect path stays read-only until
+    WM-7, driver write mode, which follows WM-4/5/6);
     each connection must name a SYS directory for group commits.
   - Gates, `20261204_aif177_wm3e3/`: journal 121/121, SQLSEL 18 pass
     (identical to `_wm3e2b` apart from banner), date-forms probe identical,
     curated PASS, CTest 50/50, driver ctest 5/5, ODBC inspection 93 PASS.
+- **WM-4a done** (2026-12-04 PT, review-needed until committed; owner "1":
+  WM-4 in the order this doc gives). History mode made sound (s4.5 defects 1
+  and 2; defect 3, the statement mark, is WM-4b).
+  - The buffer's write priority is now a 64-bit write sequence
+    (`ChangeEntry::priority`, `TableBuffer::next_priority` and
+    `add_change`'s return are `std::uint64_t`). It counts 1, 2, 3, ... and
+    does not wrap; 0 still means unset. Every reader that ranks entries
+    (COMMIT's fold in `table_commit_core.cpp`, read-your-own-writes in
+    `tuple_builder.cpp`, `table_object.cpp`) and every caller that journals
+    the assigned value takes the wider type.
+  - Capacity counts records, not writes: a write to a record the buffer
+    already holds consumes no capacity in either mode. The distinct-record
+    count is taken only once the entry count reaches the limit.
+  - No journal format change: the redo line already wrote the priority as a
+    decimal number, and recovery replays in append order.
+  - Proof: the OW13 probe, rerun as
+    `20261204_aif177_wm4a/wm4a_history_300_probe.dts`, now commits **300**
+    (255 before; `run1_history_300.txt`). Three markers join
+    `dottalkpp_table_state_store_test` (15/15): 300 writes get sequences
+    1..300 with the newest ranked highest; one record takes more writes than
+    the record limit; at the limit a new record is refused and a known one is
+    not.
+  - Gates, `20261204_aif177_wm4a/`: journal 121/121, SQLSEL 18 pass
+    (identical to `_wm3e3` apart from banner and verse), date-forms probe
+    identical, curated PASS, CTest 50/50, driver ctest 5/5, ODBC inspection
+    93 PASS. No spec grades the `TABLE BUFFER DUMP` `seq=` or `next_seq:`
+    lines.
 
 ### 15.2 T-field time zone: what is measured today, and the ruling
 

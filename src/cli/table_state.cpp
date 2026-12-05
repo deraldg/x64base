@@ -1627,27 +1627,37 @@ bool apply_staged_field(xbase::DbArea& area, int field1,
     return area.set(field1, value);
 }
 
-int TableBuffer::add_change(std::uint64_t recno, std::uint64_t flags,
-                            const std::uint64_t* source_field_bits,
-                            int field1, const std::string& new_value,
-                            bool make_null) {
-    // In snapshot mode, a second field for an already-buffered record merges
-    // into that record and consumes no capacity. Test capacity only when this
-    // call would create a new entry; otherwise the final record at the limit
-    // could accept its first field and incorrectly reject all remaining fields.
-    const bool existing_snapshot = !history_enabled && changes.find(recno) != changes.end();
-    if (!existing_snapshot && changes.size() >= kMaxChanges) {
-        std::cout << "Warning: TableBuffer max changes reached (" << kMaxChanges << ").";
-        return 0;
+std::uint64_t TableBuffer::add_change(std::uint64_t recno, std::uint64_t flags,
+                                      const std::uint64_t* source_field_bits,
+                                      int field1, const std::string& new_value,
+                                      bool make_null) {
+    // CAPACITY COUNTS RECORDS, NOT WRITES (WM-4a, AIF-177). A write to a record
+    // the buffer already holds consumes no capacity, in either mode: in
+    // snapshot mode it merges into that record's entry, and in history mode it
+    // appends a further entry for the same record. Counting entries instead
+    // meant history mode refused the 10001st REPLACE of ONE record. The
+    // distinct-record count is only taken when the entry count is already at
+    // the limit, so the common path stays O(log n).
+    const bool known_record = changes.find(recno) != changes.end();
+    if (!known_record && changes.size() >= kMaxChanges) {
+        std::size_t records = 0;
+        for (auto it = changes.begin(); it != changes.end(); it = changes.upper_bound(it->first)) {
+            ++records;
+        }
+        if (records >= kMaxChanges) {
+            std::cout << "Warning: TableBuffer max changes reached (" << kMaxChanges << ").";
+            return 0;
+        }
     }
 
-    auto next_prio = [&]() -> int {
-        // Priority 0 is reserved ("null"/unset). We keep 1..255 and wrap.
-        if (next_priority <= 0) next_priority = 1;
-        const int p = next_priority;
-        ++next_priority;
-        if (next_priority > 255) next_priority = 1;
-        return p;
+    // THE WRITE SEQUENCE DOES NOT WRAP (WM-4a, AIF-177). It used to run 1..255
+    // and start again at 1, so the 256th write to a record ranked BELOW the
+    // first and COMMIT's highest-wins fold kept a stale value: 300 REPLACEs
+    // under TABLE BUFFER HISTORY ON committed 255 (measured, OW13). A 64-bit
+    // count reaches its end after 1.8e19 writes. 0 stays reserved for "unset".
+    auto next_prio = [&]() -> std::uint64_t {
+        if (next_priority == 0) next_priority = 1;
+        return next_priority++;
     };
 
     // Non-history mode: keep exactly ONE merged snapshot per recno.
@@ -1722,7 +1732,7 @@ int TableBuffer::add_change(std::uint64_t recno, std::uint64_t flags,
         stage_field(entry, field1, new_value, make_null);
     }
 
-    const int assigned = entry.priority;   // capture before the move
+    const std::uint64_t assigned = entry.priority;   // capture before the move
     changes.emplace(recno, std::move(entry));
     return assigned;                        // history: the per-write priority
 }

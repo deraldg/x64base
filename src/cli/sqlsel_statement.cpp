@@ -5196,7 +5196,7 @@ bool stage_dml_rows(xbase::DbArea& area,
 
     for (const auto& row : rows) {
         if (row.fields.empty()) {
-            const int priority = buffer.add_change(row.recno, row.flags);
+            const auto priority = buffer.add_change(row.recno, row.flags);
             if (priority == 0) { error = "table buffer refused a change"; return false; }
             dottalk::table::ChangeEntry journal;
             journal.recno = row.recno;
@@ -5214,7 +5214,7 @@ bool stage_dml_rows(xbase::DbArea& area,
             const int index0 = field1 - 1;
             bits[index0 / 64] |= (std::uint64_t{1} << (index0 % 64));
             const bool make_null = row.nulls.count(field1) != 0;
-            const int priority = buffer.add_change(
+            const auto priority = buffer.add_change(
                 row.recno, row.flags, bits, field1, value, make_null);
             if (priority == 0) { error = "table buffer refused a change"; return false; }
             dottalk::table::ChangeEntry journal;
