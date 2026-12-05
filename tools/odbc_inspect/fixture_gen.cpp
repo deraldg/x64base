@@ -9,12 +9,21 @@
 //
 // Writes the disposable X64 tables the ODBC inspection probe matrix reads.
 // Usage: odbc_inspect_fixture <empty-output-dir>
+//        odbc_inspect_fixture --cnx-order <table.dbf> <index.cnx> <TAG> <FIELD>
+//          (WM-8b) prints FIELD's values in TAG's order as read from the CNX
+//          file: "ORDER v1,v2,...", or "DIRTY" when the container's dirty mark
+//          is set (an interrupted save; an opener rebuilds it, so the order
+//          read here would not be the one the writer left).
 // One line per table on stdout: "OK <table>" or "SKIP <table>: <reason>".
 // A type the engine cannot create or write is SKIPPED, never fatal, so the
 // matrix reports it as a missing fixture instead of hiding every other probe.
 #include "xbase.hpp"
 #include "xbase/dbf_create.hpp"
 #include "memo/memostore.hpp"
+#include "cnx/cnx.hpp"
+#include "xindex/attach.hpp"
+#include "xindex/index_manager.hpp"
+#include <sstream>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -116,7 +125,79 @@ static std::string hex_of(const std::string& raw) {
     return out;
 }
 
+// WM-8b (s7.3): a table with a CNX beside it, tags NAME and ID, built the
+// way the CLI's CNX CREATE / ADDTAG / REBUILD builds one.
+static void with_cnx(const fs::path& dir, const std::string& name) {
+    if (!make(dir, name, {{"ID", 'N', 4, 0}, {"NAME", 'C', 10, 0}},
+              {{"1", "delta"}, {"2", "alpha"}, {"3", "charlie"}})) return;
+    const std::string cnx = (dir / (name + ".cnx")).string();
+    bool ok = false;
+    std::ostringstream quiet;   // the CNX code reports on stdout, for the CLI
+    std::streambuf* prior = std::cout.rdbuf(quiet.rdbuf());
+    try {
+        cnxfile::CNXHandle* h = nullptr;
+        if (cnxfile::open(cnx, h) && h) {
+            ok = cnxfile::add_tag(h, "NAME") && cnxfile::add_tag(h, "ID");
+            cnxfile::close(h);
+        }
+        if (ok) {
+            xbase::DbArea a;
+            a.open((dir / (name + ".dbf")).string());
+            auto& im = xindex::ensure_manager(a);
+            ok = im.openCnx(cnx, "NAME") && im.backend();
+            if (ok) im.backend()->rebuild();
+            a.close();
+        }
+    } catch (...) { ok = false; }
+    std::cout.rdbuf(prior);
+    std::cout << (ok ? "OK " : "SKIP ") << name << " cnx\n";
+}
+
+static int cnx_order(const std::string& dbf, const std::string& cnx, const std::string& tag,
+                     const std::string& field) {
+    cnxfile::CNXHandle* h = nullptr;
+    if (!cnxfile::open(cnx, h) || !h) { std::cout << "ERROR open\n"; return 1; }
+    cnxfile::CNXHeader hdr{};
+    const bool read = cnxfile::read_header(h, hdr);
+    cnxfile::close(h);
+    if (!read) { std::cout << "ERROR header\n"; return 1; }
+    if (hdr.flags & cnxfile::CNX_HDRF_DIRTY) { std::cout << "DIRTY\n"; return 0; }
+    std::ostringstream quiet;
+    std::streambuf* prior = std::cout.rdbuf(quiet.rdbuf());
+    std::string out;
+    bool ok = false;
+    try {
+        xbase::DbArea a;
+        a.open(dbf, xbase::DbArea::OpenMode::ReadOnly);
+        auto& im = xindex::ensure_manager(a);
+        std::string err;
+        if (im.openCnx(cnx, tag, &err)) {
+            int f = 0;
+            const auto defs = a.fields();
+            for (std::size_t i = 0; i < defs.size(); ++i)
+                if (defs[i].name == field) f = static_cast<int>(i) + 1;
+            auto cur = im.scan(xindex::Key{}, xindex::Key{});
+            xindex::Key k;
+            xindex::RecNo rn = 0;
+            ok = f > 0 && cur;
+            for (bool more = ok && cur->first(k, rn); more; more = cur->next(k, rn)) {
+                if (!a.gotoRec64(rn) || !a.readCurrent()) { ok = false; break; }
+                std::string v = a.get(f);
+                while (!v.empty() && v.back() == ' ') v.pop_back();
+                while (!v.empty() && v.front() == ' ') v.erase(v.begin());
+                if (!out.empty()) out += ",";
+                out += v;
+            }
+        }
+        a.close();
+    } catch (...) { ok = false; }
+    std::cout.rdbuf(prior);
+    std::cout << (ok ? "ORDER " + out : std::string("ERROR read")) << "\n";
+    return ok ? 0 : 1;
+}
+
 int main(int argc, char** argv) {
+    if (argc == 6 && std::string(argv[1]) == "--cnx-order") return cnx_order(argv[2], argv[3], argv[4], argv[5]);
     if (argc != 2) { std::cerr << "usage: odbc_inspect_fixture <output-dir>\n"; return 2; }
     const fs::path dir = argv[1];
     std::error_code ec;
@@ -208,5 +289,20 @@ int main(int argc, char** argv) {
     with_journal(dir, "t_recover", "TBJ1 FIXTURE", after + "C 1\n");
     with_journal(dir, "t_prepared", "TBJ2 FIXTURE", after + "P wm7c-never-decided 1\n");
     with_journal(dir, "t_badlog", "TBJ9 FIXTURE", after + "C 1\n");
+    // WM-8b (s7.3): an x64 table with a bound CNX, and one whose CNX is not a
+    // CNX container at all (it cannot be opened, so it cannot be maintained).
+    with_cnx(dir, "t_ix");
+    if (make(dir, "t_ixbad", {{"ID", 'N', 4, 0}, {"NAME", 'C', 10, 0}}, {{"1", "delta"}})) {
+        std::ofstream bad(dir / "t_ixbad.cnx", std::ios::binary);
+        bad << "this is not a CNX container";
+        std::cout << (bad ? "OK " : "SKIP ") << "t_ixbad cnx\n";
+    }
+    // WM-8c (s7.4): a table indexed in LMDB. Only the .cdx is needed: it is the
+    // bound tag directory, and its LMDB env is what this build cannot open.
+    if (make(dir, "t_ixlmdb", {{"ID", 'N', 4, 0}, {"NAME", 'C', 10, 0}}, {{"1", "delta"}})) {
+        std::ofstream cdx(dir / "t_ixlmdb.cdx", std::ios::binary);
+        cdx << "CDX tag directory stand-in";
+        std::cout << (cdx ? "OK " : "SKIP ") << "t_ixlmdb cdx\n";
+    }
     return 0;
 }

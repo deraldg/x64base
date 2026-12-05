@@ -32,6 +32,8 @@ public sealed class ProbeResult {
     // whether the scratch table's files changed ("changed" / "unchanged").
     public int CheckRowCount = -1;
     public string TableBytes = "";
+    // WM-8b: a dml probe's IndexCheck results, read from the CNX after the write.
+    public string IndexOrder = "";
 }
 
 public static class OdbcProbe {

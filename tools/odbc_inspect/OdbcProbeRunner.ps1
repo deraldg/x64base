@@ -21,7 +21,8 @@ param(
   [Parameter(Mandatory)][string]$Data,
   [Parameter(Mandatory)][string]$ProbeFile,
   [Parameter(Mandatory)][string]$OutJson,
-  [string]$Only = ''
+  [string]$Only = '',
+  [string]$FixtureExe = ''   # WM-8b: reads a CNX order back (IndexCheck)
 )
 $ErrorActionPreference = 'Stop'
 if (-not [Environment]::Is64BitProcess) { throw 'OdbcProbeRunner.ps1 must run in 64-bit PowerShell (the driver is x64).' }
@@ -156,6 +157,16 @@ function Invoke-Dml($p) {
   $diff = @($before.Keys + $after.Keys | Sort-Object -Unique | Where-Object { $before[$_] -ne $after[$_] })
   $x.TableBytes = if ($diff.Count) { 'changed' } else { 'unchanged' }
   if ($diff.Count) { $x.Calls.Add("files changed: $($diff -join ', ')") }
+  # WM-8b: each 'TAG:FIELD' reads FIELD's values in TAG's order from the first
+  # table's CNX, as the file stands after the connection closed.
+  if ($p.IndexCheck -and $FixtureExe) {
+    $t = @($p.Tables)[0]
+    $x.IndexOrder = (@($p.IndexCheck) | ForEach-Object {
+      $tag, $field = $_ -split ':', 2
+      $line = & $FixtureExe --cnx-order (Join-Path $scratch "$t.dbf") (Join-Path $scratch "$t.cnx") $tag $field 2>&1 | Select-Object -Last 1
+      "$line" -replace '^ORDER ', ''
+    }) -join '|'
+  }
   $null = [OdbcProbe]::Connect((ConnStr $Data))
   $x
 }
@@ -193,7 +204,7 @@ try {
       default     { throw "Unknown probe kind '$($p.Kind)' in $($p.Id)" }
     }
     if ($r -is [hashtable] -and $r.Skipped) { $results.Add(@{ Id=$p.Id; Skipped=$r.Skipped }); continue }
-    $results.Add(@{ Id=$p.Id; Rc=$r.Rc; CheckRowCount=$r.CheckRowCount; TableBytes=$r.TableBytes; Note=$r.Note; FetchRc=$r.FetchRc; Calls=@($r.Calls); RowCount=$r.RowCount
+    $results.Add(@{ Id=$p.Id; Rc=$r.Rc; CheckRowCount=$r.CheckRowCount; TableBytes=$r.TableBytes; IndexOrder=$r.IndexOrder; Note=$r.Note; FetchRc=$r.FetchRc; Calls=@($r.Calls); RowCount=$r.RowCount
       Columns=@($r.Columns); Rows=@($r.Rows | ForEach-Object { ,@($_) }); ExecutionRowCounts=@($r.ExecutionRowCounts)
       Diags=@($r.Diags | ForEach-Object { @{ Phase=$_.Phase; State=$_.State; Message=$_.Message } }) })
   }

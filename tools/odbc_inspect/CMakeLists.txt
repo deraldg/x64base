@@ -14,12 +14,12 @@ get_filename_component(ODBC_INSPECT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABS
 add_subdirectory("${ODBC_INSPECT_ROOT}/bindings/odbc" "${CMAKE_BINARY_DIR}/odbc")
 
 add_executable(odbc_inspect_fixture fixture_gen.cpp)
-target_link_libraries(odbc_inspect_fixture PRIVATE xbase memo)
+target_link_libraries(odbc_inspect_fixture PRIVATE xbase memo xindex odbc_session_spike)
 # Same ABI-relevant settings bindings/odbc applies directory-wide (DbArea layout
 # depends on them); repeated here because directory settings do not propagate up.
 target_compile_features(odbc_inspect_fixture PRIVATE cxx_std_20)
 target_include_directories(odbc_inspect_fixture PRIVATE "${CMAKE_BINARY_DIR}/generated" "${ODBC_INSPECT_ROOT}/include")
-target_compile_definitions(odbc_inspect_fixture PRIVATE DOTTALK_HAS_XINDEX=0 DOTTALK_WITH_INDEX=0
+target_compile_definitions(odbc_inspect_fixture PRIVATE DOTTALK_HAS_XINDEX=1 DOTTALK_WITH_INDEX=0
   DOTTALK_COMPONENT_EDU_ESSENTIALS=0 DOTTALK_COMPONENT_LABTALK=0
   DOTTALK_COMPONENT_MAINTENANCE=0 DOTTALK_COMPONENT_EXTERNAL=0 DOTTALK_COMPONENT_DEV=0
   NOMINMAX _CRT_SECURE_NO_WARNINGS)

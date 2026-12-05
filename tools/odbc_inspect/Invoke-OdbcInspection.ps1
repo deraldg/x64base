@@ -144,7 +144,7 @@ $probeFile = Join-Path $here 'probes.psd1'
 $rawJson = Join-Path $run 'raw.json'
 Say '  running probe matrix ...'
 $childArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $here 'OdbcProbeRunner.ps1'),
-  '-Dll', $Dll, '-Data', $data, '-ProbeFile', $probeFile, '-OutJson', $rawJson)
+  '-Dll', $Dll, '-Data', $data, '-ProbeFile', $probeFile, '-OutJson', $rawJson, '-FixtureExe', $FixtureExe)
 if ($Only) { $childArgs += @('-Only', $Only) }
 $childOut = & $pwsh64 @childArgs 2>&1
 $childOut | Set-Content (Join-Path $run 'runner.log')
@@ -191,12 +191,13 @@ function Test-Want($w, $r, $p) {
   }
   if ($null -ne $w['CheckRows'] -and $r.CheckRowCount -ne $w['CheckRows']) { $why.Add("check rows $($r.CheckRowCount), wanted $($w['CheckRows'])") }
   if ($w['TableBytes'] -and $r.TableBytes -ne $w['TableBytes']) { $why.Add("table files $($r.TableBytes), wanted $($w['TableBytes'])") }
+  if ($w['IndexOrder'] -and $r.IndexOrder -ne $w['IndexOrder']) { $why.Add("index order '$($r.IndexOrder)', wanted '$($w['IndexOrder'])'") }
   if ($r.Note) { $why.Add($r.Note) }
   if ($w['ReadBack'] -and ((@($r.Rows)[0] | Select-Object -First 1) -ne $w['ReadBack'])) { $why.Add("readback '$(@($r.Rows)[0] | Select-Object -First 1)', wanted '$($w['ReadBack'])'") }
   return $why.ToArray()
 }
 function Format-Want($w) {
-  $parts = foreach ($k in 'Rc','State','NoState','Rows','Columns','First','Contains','Like','NoFetchError','SameEachRun','ReadBack','CheckRows','TableBytes') {
+  $parts = foreach ($k in 'Rc','State','NoState','Rows','Columns','First','Contains','Like','NoFetchError','SameEachRun','ReadBack','CheckRows','TableBytes','IndexOrder') {
     if ($w.ContainsKey($k)) { $v = $w[$k]; if ($v -is [array]) { $v = ($v -join ' | ') }; "$k=$v" }
   }
   $parts -join '; '
@@ -210,6 +211,7 @@ function Format-Observed($r) {
   if ($r.Rows -and $r.Rows.Count -and $r.Rc -ne 'SQL_ERROR') { $o += "; first=" + ((@($r.Rows[0]) | ForEach-Object { "$_".Trim() }) -join ' | ') }
   if ($r.FetchRc) { $o += "; fetch $($r.FetchRc)" }
   if ($r.TableBytes) { $o += "; check=$($r.CheckRowCount); files $($r.TableBytes)" }
+  if ($r.IndexOrder) { $o += "; index $($r.IndexOrder)" }
   $o
 }
 

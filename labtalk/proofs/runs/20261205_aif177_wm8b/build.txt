@@ -1,0 +1,60 @@
+MSBuild version 17.14.60+43b635718 for .NET Framework
+
+  Checking File Globs
+  memo.vcxproj -> D:\code\ccode\build\src\memo\Release\memo.lib
+  attach.cpp
+  cdx_backend.cpp
+  cdx_native_backend.cpp
+  cli_wrappers.cpp
+  cnx_backend.cpp
+  index_manager.cpp
+  xindex.vcxproj -> D:\code\ccode\build\src\xindex\Release\xindex.lib
+  fields_mgr.cpp
+  xbase.vcxproj -> D:\code\ccode\build\src\xbase\Release\xbase.lib
+  dottalk_tvui.vcxproj -> D:\code\ccode\build\src\tv\Release\dottalk_tvui.lib
+  dottalk_value.vcxproj -> D:\code\ccode\build\src\Release\dottalk_value.lib
+  xexpr.vcxproj -> D:\code\ccode\build\src\xexpr\Release\xexpr.lib
+  sqlsel_statement.cpp
+  sqlsel.vcxproj -> D:\code\ccode\build\src\sqlsel\Release\sqlsel.lib
+  append_support.cpp
+  cmd_buildlmdb.cpp
+  cmd_commit.cpp
+  cmd_delete.cpp
+  cmd_find.cpp
+  cmd_indexseek.cpp
+  cmd_list_lmdb.cpp
+  cmd_lmdb.cpp
+  cmd_locate.cpp
+  cmd_rebuild.cpp
+  cmd_recall.cpp
+  cmd_reindex.cpp
+  cmd_replace_multi.cpp
+  cmd_seek.cpp
+  cmd_setindex.cpp
+  cmd_setlmdb.cpp
+  cmd_setorder.cpp
+  cmd_status.cpp
+  cmd_use.cpp
+  cmd_workspace.cpp
+  cmd_wsreport.cpp
+  db_adapter.cpp
+  index_summary.cpp
+  order_iterator.cpp
+  table_commit_core.cpp
+  dottalkpp.vcxproj -> D:\code\ccode\build\src\Release\dottalkpp.exe
+MSBuild version 17.14.60+43b635718 for .NET Framework
+
+  Checking File Globs
+  memo.vcxproj -> D:\code\ccode\build\src\memo\Release\memo.lib
+  xindex.vcxproj -> D:\code\ccode\build\src\xindex\Release\xindex.lib
+  xbase.vcxproj -> D:\code\ccode\build\src\xbase\Release\xbase.lib
+  dottalkpp_journal_version_gate_test.vcxproj -> D:\code\ccode\build\src\tests\Release\dottalkpp_journal_version_gate_test.exe
+MSBuild version 17.14.60+43b635718 for .NET Framework
+
+  Checking File Globs
+  memo.vcxproj -> D:\code\ccode\build\src\memo\Release\memo.lib
+  xindex.vcxproj -> D:\code\ccode\build\src\xindex\Release\xindex.lib
+  xbase.vcxproj -> D:\code\ccode\build\src\xbase\Release\xbase.lib
+  dottalkpp_table_state_store_test.vcxproj -> D:\code\ccode\build\src\Release\dottalkpp_table_state_store_test.exe
+build exit 0
+GATES DONE

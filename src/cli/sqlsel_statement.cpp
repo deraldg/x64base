@@ -4587,6 +4587,13 @@ public:
     enum class CommitFailure { Hold, RollBack };
     CommitFailure on_commit_failure = CommitFailure::Hold;
 
+    // WM-8b (AIF-177, s7.3): whether a commit maintains the indexes attached
+    // to its areas record by record. The CLI context asks SET INDEXTXN, as it
+    // always has. A created context has no such setting and its caller binds
+    // the indexes it wants kept current, so it maintains them: an ODBC write
+    // that left a bound CNX unmaintained would be F7.
+    bool maintain_indexes = false;
+
     const xbase::locks::Owner& owner() const noexcept { return owner_; }
     // WM-3d: null for the default context, which uses the CLI's store.
     dottalk::table::TableStateStore* store() const noexcept { return store_.get(); }
@@ -4612,12 +4619,14 @@ void DmlContextDeleter::operator()(DmlContext* context) const noexcept { delete 
 DmlContextPtr create_dml_context() {
     DmlContextPtr context(new DmlContext(xbase::locks::new_owner(), true));
     context->on_commit_failure = DmlContext::CommitFailure::RollBack;   // WM-4c
+    context->maintain_indexes = true;                                     // WM-8b
     return context;
 }
 
 DmlContextPtr create_dml_context(DmlTableResolver resolver, std::ostream* out) {
     DmlContextPtr context(new DmlContext(xbase::locks::new_owner(), true));
     context->on_commit_failure = DmlContext::CommitFailure::RollBack;   // WM-4c
+    context->maintain_indexes = true;                                     // WM-8b
     context->resolve = std::move(resolver);
     context->out = out;
     return context;
@@ -5052,7 +5061,7 @@ bool commit_sql_transaction(std::string& error,
         return false;
     }
     cli::commit::CommitOptions options;
-    options.index_txn = context.cli ? context.cli->index_txn() : false;
+    options.index_txn = context.cli ? context.cli->index_txn() : context.maintain_indexes;
     options.out       = context.cli ? nullptr : context.out;
     const cli::commit::GroupCommitResult result =
         cli::commit::commit_group(group, options);

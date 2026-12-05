@@ -30,7 +30,11 @@
 #include <unordered_map>
 #include <vector>
 
-#if __has_include(<lmdb.h>)
+// WM-8b (AIF-177): the build mode decides, not whether the header happens to
+// be visible. A machine-wide vcpkg integration puts lmdb.h on every MSBuild
+// include path and auto-links lmdb.lib, so a LEGACY build (the ODBC driver)
+// silently compiled the LMDB backend and then could not load without lmdb.dll.
+#if DOTTALK_WITH_INDEX && __has_include(<lmdb.h>)
   #include <lmdb.h>
   #define XINDEX_HAVE_LMDB 1
 #else

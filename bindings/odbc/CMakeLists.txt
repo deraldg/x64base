@@ -6,8 +6,12 @@ endif()
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 get_filename_component(DOTTALK_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
+# WM-8b (AIF-177, s7.1): the index layer the way DOTTALK_INDEX_MODE=LEGACY
+# builds it -- IndexManager and the file-backed providers (CNX, INX, native
+# CDX), no LMDB. src/xindex drops lmdb_backend.cpp when DOTTALK_WITH_INDEX is
+# off, and nothing here links LMDB.
 set(DOTTALK_WITH_INDEX OFF)
-add_compile_definitions(DOTTALK_HAS_XINDEX=0 DOTTALK_WITH_INDEX=0
+add_compile_definitions(DOTTALK_HAS_XINDEX=1 DOTTALK_WITH_INDEX=0
   DOTTALK_COMPONENT_EDU_ESSENTIALS=0 DOTTALK_COMPONENT_LABTALK=0
   DOTTALK_COMPONENT_MAINTENANCE=0 DOTTALK_COMPONENT_EXTERNAL=0 DOTTALK_COMPONENT_DEV=0)
 if(MSVC)
@@ -20,12 +24,13 @@ configure_file("${DOTTALK_ROOT}/config/build_vectors.hpp.in"
 include_directories("${CMAKE_BINARY_DIR}/generated" "${DOTTALK_ROOT}/include")
 add_subdirectory("${DOTTALK_ROOT}/src/xbase" "${CMAKE_BINARY_DIR}/_xbase")
 add_subdirectory("${DOTTALK_ROOT}/src/memo" "${CMAKE_BINARY_DIR}/_memo")
+add_subdirectory("${DOTTALK_ROOT}/src/xindex" "${CMAKE_BINARY_DIR}/_xindex")
 add_library(odbc_session_spike STATIC src/session.cpp
   "${DOTTALK_ROOT}/src/cli/order_state.cpp"
   "${DOTTALK_ROOT}/src/common/path_resolver.cpp"
   "${DOTTALK_ROOT}/src/common/path_state.cpp")
 target_include_directories(odbc_session_spike PUBLIC include)
-target_link_libraries(odbc_session_spike PUBLIC xbase memo)
+target_link_libraries(odbc_session_spike PUBLIC xbase memo xindex)
 add_executable(odbc_session_test tests/session_test.cpp)
 target_link_libraries(odbc_session_test PRIVATE odbc_session_spike)
 enable_testing()
@@ -43,7 +48,7 @@ set_tests_properties(odbc_driver_manager_connection PROPERTIES
 # adapters and the transaction dispatch.
 include("${DOTTALK_ROOT}/cmake/X64baseSqlselCore.cmake")
 x64base_add_sqlsel_core(sqlsel_native "${DOTTALK_ROOT}")
-target_link_libraries(sqlsel_native PUBLIC xbase memo)
+target_link_libraries(sqlsel_native PUBLIC xbase memo xindex)
 add_executable(odbc_sqlsel_test tests/sqlsel_test.cpp)
 target_link_libraries(odbc_sqlsel_test PRIVATE sqlsel_native odbc_session_spike)
 add_test(NAME odbc_standalone_sqlsel COMMAND odbc_sqlsel_test)

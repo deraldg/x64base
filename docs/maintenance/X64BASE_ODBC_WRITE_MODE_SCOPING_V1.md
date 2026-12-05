@@ -1466,6 +1466,66 @@ order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when 
     key and is skipped, as the active tag already was. CNX tags are field tags
     today (`CNX ADDTAG <field>`).
   - Gates, `20261205_aif177_wm8a/`: journal 121/121, SQLSEL 18 pass (transcript identical to `_wm7c` apart from the build header and verse), curated 39 run 0 failed, CTest 51/51 (50 before, plus `dottalkpp_cnx_every_tag_test`), driver ctest 5/5, ODBC inspection 145 PASS.
+- **WM-8b done** (2026-12-05 PT, review-needed until committed; owner "green"
+  on WM-8a). The driver maintains an x64 table's bound CNX (s7.1, s7.0 item 1,
+  s7.3).
+  - Build (s7.1): `bindings/odbc/CMakeLists.txt` builds `src/xindex` the
+    LEGACY way, `DOTTALK_HAS_XINDEX=1 DOTTALK_WITH_INDEX=0`, so
+    `lmdb_backend.cpp` drops out and nothing links LMDB. In the core-only
+    build (`SQLSEL_CORE_ONLY`) `table_commit_core.cpp` leaves out the shell's
+    REBUILD and REINDEX commands and the order-navigation reconcile; the
+    driver has no order state, and an active order the commit did not maintain
+    there is reported as the finalize failure it is, never as success.
+  - Found on the way: `include/xindex/cdx_backend.hpp` switched the LMDB
+    backend on whenever `lmdb.h` was visible. A machine-wide vcpkg MSBuild
+    integration makes it visible to every project and auto-links `lmdb.lib`,
+    so the first LEGACY driver build linked LMDB and then failed to load
+    ("lmdb.dll is not found", every driver test 0xc0000135). The header now
+    asks `DOTTALK_WITH_INDEX && __has_include(<lmdb.h>)`: the build mode
+    decides. The CLI's LMDB mode defines it as 1, so nothing changes there;
+    the driver DLL's import table no longer names `lmdb.dll` (`dumpbin
+    /dependents`).
+  - Maintenance: a created DML context (every ODBC connection's) maintains the
+    indexes attached to its areas at commit (`DmlContext::maintain_indexes`,
+    the CLI context still asks SET INDEXTXN). That is the CLI's INDEXTXN ON
+    path: before and after snapshots per record, every CNX tag (WM-8a), then
+    `saveIndex` before the decision row. An interrupted save leaves
+    `CNX_HDRF_DIRTY` set and every opener rebuilds before trusting it, which is
+    the persistent mark of s7.3 rule 3 for CNX.
+  - Binding (s7.3 rule 5): when the driver opens a table for writing, it
+    attaches `<table>.cnx` from, in order, the table's folder, an `indexes`
+    folder beside it, `<data root>/indexes`, and `<data root>/indexes/<the
+    table's folder below <data root>/dbf>` (the CLI's INDEXES slot and its SET
+    PATH mirror). First found wins, as USE's auto-attach does. A CNX anywhere
+    else is not bound and is not maintained. Reopening a table for a new
+    statement or transaction reads its CNX again.
+  - A bound CNX that cannot be opened is refused `HY000` "Table <t> has an
+    index that could not be opened for maintenance (<file>); rebuild it in the
+    CLI", and nothing is written: rows written past it would leave another
+    process's SEEK wrong with no message (F7).
+  - The engine's index code reports on stdout, for the CLI. The driver keeps
+    that output (`QuietStdout`, under the driver's global lock) so it never
+    reaches the host application.
+  - Harness: the fixture generator builds `t_ix` (ID, NAME; `t_ix.cnx` beside
+    it, tags NAME and ID, made as CNX CREATE / ADDTAG / REBUILD make one) and
+    `t_ixbad` (a `.cnx` that is not a container), and gains
+    `--cnx-order <dbf> <cnx> <TAG> <FIELD>`, which reads a tag's order from
+    the file (or says DIRTY). A dml probe's `IndexCheck=@('TAG:FIELD', ...)`
+    runs it after the connection closes; Want key `IndexOrder`.
+  - Probes: `index.insert-every-tag`, `index.update-key`,
+    `index.update-other-tag`, `index.delete`, `index.manual-commit` (one
+    maintenance at SQLEndTran for every statement), `index.manual-rollback`
+    (table and index unchanged), `index.unopenable-refused`. Red with
+    maintenance switched off (created contexts not maintaining): the five
+    that move a key FAIL; the rollback and refusal probes do not depend on it.
+  - Known, not changed: (1) a CLI session that already holds the same CNX in
+    memory does not see the driver's edits until it reopens it, and its own
+    save on close would write its older ordering over them. That is the
+    existing rule for two processes on one CNX, not new with ODBC; s7.4's
+    measurement and WM-9 take it further. (2) REBUILD keeps deleted records in
+    a CNX order while per-record maintenance removes them (CLI and driver
+    alike); SET DELETED hides them either way.
+  - Gates, `20261205_aif177_wm8b/`: journal 121/121, SQLSEL 18 pass (transcript identical to `_wm8a` apart from the build header and verse), curated 39 run 0 failed, CTest 51/51, driver ctest 5/5, ODBC inspection 152 PASS (145 before, plus 7 `index.*`).
 
 ### 15.2 T-field time zone: what is measured today, and the ruling
 

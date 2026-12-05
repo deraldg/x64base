@@ -555,6 +555,57 @@
        Want=@{ Rc='SQL_ERROR'; State='HY000'; TableBytes='unchanged' }
        Why='A committed journal this build cannot read is kept, not replayed and not discarded; the read-write connection refuses the table HY000.' }
 
+    # ---- write mode (WM-8b): a bound CNX is maintained (s7.0, s7.3) -------
+    # t_ix: ID, NAME = 1 delta, 2 alpha, 3 charlie; t_ix.cnx beside it, tags
+    # NAME and ID. IndexCheck reads NAME in each tag's order from the file.
+    @{ Id='index.insert-every-tag'; Group='index'; Kind='dml'; Tables='t_ix'
+       Steps=@("INSERT INTO t_ix (ID, NAME) VALUES (0, 'bravo')")
+       IndexCheck=@('NAME:NAME','ID:NAME')
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; IndexOrder='alpha,bravo,charlie,delta|bravo,delta,alpha,charlie' }
+       Why='An ODBC INSERT keeps every tag of the bound CNX current, with no active order: the new row sorts into both tags, and the file says so after the connection closes.' }
+    @{ Id='index.update-key'; Group='index'; Kind='dml'; Tables='t_ix'
+       Steps=@("UPDATE t_ix SET NAME = 'zulu' WHERE ID = 2")
+       IndexCheck=@('NAME:NAME','ID:NAME')
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; IndexOrder='charlie,delta,zulu|delta,zulu,charlie' }
+       Why='An UPDATE that moves a key moves the row in that tag and leaves the other tag as it was.' }
+    @{ Id='index.update-other-tag'; Group='index'; Kind='dml'; Tables='t_ix'
+       Steps=@("UPDATE t_ix SET ID = 9 WHERE NAME = 'delta'")
+       IndexCheck=@('NAME:NAME','ID:NAME')
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; IndexOrder='alpha,charlie,delta|alpha,charlie,delta' }
+       Why='Moving the ID key reorders the ID tag; the NAME tag is unchanged.' }
+    @{ Id='index.delete'; Group='index'; Kind='dml'; Tables='t_ix'
+       Steps=@("DELETE FROM t_ix WHERE NAME = 'alpha'")
+       IndexCheck=@('NAME:NAME','ID:NAME')
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; IndexOrder='charlie,delta|delta,charlie' }
+       Why='A deleted row leaves every tag, as a direct DELETE in the CLI does.' }
+    @{ Id='index.manual-commit'; Group='index'; Kind='dml'; Tables='t_ix'
+       Steps=@('ATTR:102=0', "INSERT INTO t_ix (ID, NAME) VALUES (5, 'echo')", "UPDATE t_ix SET ID = 0 WHERE NAME = 'charlie'", 'ENDTRAN:COMMIT')
+       Judged=2
+       IndexCheck=@('NAME:NAME','ID:NAME')
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; IndexOrder='alpha,charlie,delta,echo|charlie,delta,alpha,echo' }
+       Why='A manual transaction maintains the index once, at SQLEndTran commit, for every statement in it.' }
+    @{ Id='index.manual-rollback'; Group='index'; Kind='dml'; Tables='t_ix'
+       Steps=@('ATTR:102=0', "INSERT INTO t_ix (ID, NAME) VALUES (5, 'echo')", 'ENDTRAN:ROLLBACK')
+       Judged=2
+       IndexCheck=@('NAME:NAME','ID:NAME')
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; TableBytes='unchanged'; IndexOrder='alpha,charlie,delta|delta,alpha,charlie' }
+       Why='A rolled-back transaction changes neither the table nor its index.' }
+    @{ Id='index.unopenable-refused'; Group='index'; Kind='dml'; Tables='t_ixbad'
+       Steps=@("INSERT INTO t_ixbad (ID, NAME) VALUES (2, 'alpha')")
+       Want=@{ Rc='SQL_ERROR'; State='HY000'; TableBytes='unchanged' }
+       Why='A bound CNX that cannot be opened cannot be maintained; writing past it would leave another process SEEK wrong with no message (F7), so the write is refused and nothing changes.' }
+
+    # ---- write mode (WM-8c): a table indexed in LMDB (s7.4) ---------------
+    # t_ixlmdb has a t_ixlmdb.cdx beside it (the tag directory of an LMDB index).
+    @{ Id='index.lmdb-refused'; Group='index'; Kind='dml'; Tables='t_ixlmdb'
+       Steps=@("INSERT INTO t_ixlmdb (ID, NAME) VALUES (2, 'alpha')")
+       Want=@{ Rc='SQL_ERROR'; State='0A000'; TableBytes='unchanged' }
+       Why='Measured (s7.4, probe index.lmdb-cli-after-odbc-write): the LMDB CLI serves its old order and SEEK after an LMDB-free writer changes rows, with no message. So DML on a table with a bound .cdx is refused 0A000 until LMDB is on in the driver (WM-14), and nothing is written.' }
+    @{ Id='index.lmdb-readable'; Group='index'; Kind='dml'; Tables='t_ixlmdb'
+       Steps=@('SELECT NAME FROM t_ixlmdb')
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; TableBytes='unchanged' }
+       Why='The LMDB guard is on writes only: a read-write connection still reads the table.' }
+
     # ---- error mapping ---------------------------------------------------
     @{ Id='error.missing-table'; Group='errors'; Kind='exec'
        Sql='SELECT X FROM no_such_table'

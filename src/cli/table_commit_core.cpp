@@ -46,15 +46,21 @@
 #include "memo/memo_auto.hpp"        // AIF-178 M2: the bound memo backend, to sync it
 
 #if DOTTALK_HAS_XINDEX
+#if !defined(SQLSEL_CORE_ONLY)
 // Legacy index rebuild commands. CDX/LMDB is not rebuilt by COMMIT.
+// WM-8b: shell commands, so the core-only build (the ODBC driver) has none.
+// It has no order state either, so nothing there reaches them.
 void cmd_REINDEX(xbase::DbArea& A, std::istringstream& args);
 void cmd_REBUILD(xbase::DbArea& A, std::istringstream& args);
+#endif
 
 // SET INDEXTXN (default OFF): transactional in-COMMIT index maintenance.
 #include "xindex/attach.hpp"          // xindex::ensure_manager
 #include "xindex/index_manager.hpp"   // IndexManager::{isCdx,beginBulkWrite,commitBulkWrite,abortBulkWrite}
 #include "xbase/index_hooks.hpp"      // xbase::index_hooks::{capture,apply_replace}
+#if !defined(SQLSEL_CORE_ONLY)
 #include "cli/order_hooks.hpp"        // orderhooks::reconcile_after_mutation
+#endif
 #endif
 
 // ---------------------------------------------------------------------------
@@ -501,6 +507,15 @@ static bool auto_reindex_if_needed(xbase::DbArea& A,
         return true;
     }
 
+#if defined(SQLSEL_CORE_ONLY)
+    // WM-8b: a frontend without the shell cannot run REBUILD or REINDEX. It
+    // maintains per record instead (index_txn), so an active order that was
+    // NOT maintained here is a stale index this build cannot repair: report
+    // it as the finalize failure it is rather than claim success.
+    commit_msg(
+        "COMMIT", dottalk::helpdata::MessageId::CommitCnxNotClearedText);
+    return false;
+#else
     if (orderstate::isCnx(A)) {
         if (talk) commit_msg(
             "COMMIT", dottalk::helpdata::MessageId::CommitRebuildingCnxText);
@@ -524,6 +539,7 @@ static bool auto_reindex_if_needed(xbase::DbArea& A,
         return false;
     }
     return true;
+#endif
 #endif
 }
 
@@ -955,7 +971,9 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
 #if DOTTALK_HAS_XINDEX
     // Invalidate CLI order/nav caches so ordered browsers/relations rebuild from
     // the maintained index (DbTupleStream materializes from it). Best-effort.
+#if !defined(SQLSEL_CORE_ONLY)
     if (maintain_index) orderhooks::reconcile_after_mutation(A);
+#endif
 #endif
 
     tb.clear();

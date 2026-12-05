@@ -88,6 +88,12 @@ private:
     // WM-7c (s10): before a table is first read or written. False, with the
     // refusal text kept for the statement, when the table may not be used.
     bool settle_journal(const std::filesystem::path& path, const std::string& name);
+    // WM-8b (s7.3): after a write table is opened. False, with the refusal
+    // kept for the statement, when a bound index cannot be maintained.
+    bool attach_indexes(xbase::DbArea& area, const std::string& name);
+    // WM-8c (s7.3 rule 3): after a commit that reached its decision but did
+    // not finish applying, mark every bound CNX for rebuild on its next open.
+    void mark_indexes_after_partial_commit(const sqlsel::StatementResult& result);
     struct SysScope {
         explicit SysScope(const std::filesystem::path& sys);
         ~SysScope();

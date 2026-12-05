@@ -16,6 +16,9 @@
 #include "sqlsel/dml_context.hpp"
 #include "common/path_state.hpp"
 #include "cli/table_state.hpp"
+#include "xindex/attach.hpp"
+#include "xindex/index_manager.hpp"
+#include "cnx/cnx.hpp"
 #include <iostream>
 #include <sstream>
 #include <algorithm>
@@ -65,6 +68,37 @@ std::string upper(std::string s) {
     for (auto& c : s) if (c >= 'a' && c <= 'z') c -= 'a'-'A';
     return s;
 }
+// The engine's index and recovery code reports on std::cout, for the CLI. In
+// a driver that is the host application's stdout, so it is kept here instead.
+// The driver's global lock serializes connections, so one statement at a time
+// holds the stream.
+struct QuietStdout {
+    std::ostringstream said;
+    std::streambuf* prior;
+    QuietStdout() : prior(std::cout.rdbuf(said.rdbuf())) {}
+    ~QuietStdout() { std::cout.rdbuf(prior); }
+    QuietStdout(const QuietStdout&) = delete;
+    QuietStdout& operator=(const QuietStdout&) = delete;
+};
+// WM-8b (s7.0 item 1, s7.3 rule 5): the index of kind `ext` (".cnx", ".cdx")
+// bound to an x64 table, found where the CLI puts it. The CLI's INDEXES slot is <data root>/indexes, and SET PATH
+// may mirror the table's folder below DBF there; a CNX may also sit beside the
+// table or in an indexes folder beside it. First found wins, as USE's
+// auto-attach does. A CNX anywhere else is not bound and is not maintained.
+std::optional<fs::path> bound_index(const fs::path& dbf, const fs::path& data_root, const char* ext) {
+    const fs::path dir = dbf.parent_path();
+    const std::string file = dbf.stem().string() + ext;
+    std::vector<fs::path> where{dir / file, dir / "indexes" / file, data_root / "indexes" / file};
+    std::error_code ec;
+    const fs::path rel = fs::relative(dir, data_root / "dbf", ec);
+    if (!ec && !rel.empty() && *rel.begin() != ".." && rel != ".")
+        where.push_back(data_root / "indexes" / rel / file);
+    for (const auto& p : where) {
+        std::error_code e;
+        if (fs::is_regular_file(p, e)) return p;
+    }
+    return std::nullopt;
+}
 }
 struct Session::Impl {
     struct Scan { xbase::DbArea area; std::uint64_t next{1}; };
@@ -83,10 +117,12 @@ struct Session::Impl {
     std::unordered_map<std::string, std::unique_ptr<xbase::DbArea>> write_tables;
     sqlsel::DmlContextPtr dml;
     // Set by the DML resolver when it refused a table; read after the statement.
-    enum class Refusal { none, format, io, journal } refusal{Refusal::none};
+    enum class Refusal { none, format, io, journal, index, lmdb } refusal{Refusal::none};
     // WM-7c (s10): set when a table was refused because of its journal; the
     // statement reports it as HY000 in place of whatever the core said.
     std::string journal_refusal;
+    // WM-8b: set when a bound index could not be opened; reported HY000.
+    std::string index_refusal;
     std::string refused_table;
     // The SYS folder whose group log (GROUPS.dbf, GROUPMEM.dbf) records this
     // connection's commit decisions. It must be the one the CLI uses for the
@@ -233,6 +269,12 @@ xbase::DbArea* Session::writable_table(const std::string& name) {
                 impl_->fresh.erase(key);
                 return nullptr;
             }
+            // open() detached whatever index the area had (dbf_file.cpp), so
+            // the CNX is read again: another writer may have changed it.
+            if (!attach_indexes(*found->second, name)) {
+                impl_->fresh.erase(key);
+                return nullptr;
+            }
         }
         return found->second.get();
     }
@@ -257,6 +299,7 @@ xbase::DbArea* Session::writable_table(const std::string& name) {
         }
         auto area = std::make_unique<xbase::DbArea>();
         area->open(path.string());
+        if (!attach_indexes(*area, name)) return nullptr;
         auto* raw = area.get();
         impl_->write_tables.emplace(key, std::move(area));
         impl_->fresh.insert(key);
@@ -278,6 +321,66 @@ void Session::refresh_tables() {
     if (!transaction_active()) impl_->fresh.clear();
 }
 void Session::set_manual_commit(bool manual) noexcept { impl_->manual = manual; }
+// WM-8c (s7.3 rule 3). A commit whose decision row landed but whose apply did
+// not finish reports 01000 (the core's warning). Its rows are committed: the
+// table's journal keeps the rest, and the next opener replays them -- with no
+// index maintenance, because recovery writes rows only. The in-process stale
+// flag is not visible to that opener, so the mark has to be in the container:
+// each bound CNX is closed (which saves what it holds) and then marked dirty,
+// and every opener, the CLI and this driver alike, rebuilds a dirty CNX before
+// it serves an order. Not reachable without a fault in the apply; WM-9's
+// crash hook is what can drive it.
+void Session::mark_indexes_after_partial_commit(const sqlsel::StatementResult& result) {
+    bool partial = false;
+    for (const auto& d : result.diagnostics)
+        if (d.severity == sqlsel::DiagnosticSeverity::Warning) partial = true;
+    if (!partial) return;
+    const fs::path data_root = impl_->sys_root.parent_path();
+    const QuietStdout quiet;
+    for (auto& [key, area] : impl_->write_tables) {
+        const auto cnx = bound_index(fs::path(area->filename()), data_root, ".cnx");
+        if (!cnx) continue;
+        try { area->close(); } catch (...) {}
+        impl_->fresh.erase(key);   // reopened, and its CNX rebuilt, on next use
+        cnxfile::CNXHandle* h = nullptr;
+        if (cnxfile::open(cnx->string(), h) && h) {
+            (void)cnxfile::set_dirty(h, true);
+            cnxfile::close(h);
+        }
+    }
+}
+// WM-8b (s7.3). A write keeps the table's bound CNX current: the commit
+// maintains every tag per record (WM-8a) and saves the container before the
+// decision row, because the DML context maintains the indexes attached to its
+// areas. A CNX that cannot be opened cannot be maintained, and writing rows
+// past it would leave another process's SEEK wrong with no message (F7), so
+// the write is refused. An interrupted save leaves CNX_HDRF_DIRTY set, and
+// every opener, the driver included, rebuilds before trusting it.
+bool Session::attach_indexes(xbase::DbArea& area, const std::string& name) {
+    fs::path data_root = impl_->sys_root.parent_path();
+    // WM-8c (s7.4, measured): a disk .cdx is the tag directory of an index whose
+    // sorted data lives in an LMDB env this build cannot open. The CLI does not
+    // notice rows written past it -- its order and SEEK stay wrong, with no
+    // message -- so the write is refused until LMDB is on in the driver (WM-14).
+    if (bound_index(fs::path(area.filename()), data_root, ".cdx")) {
+        impl_->refusal = Impl::Refusal::lmdb;
+        impl_->refused_table = name;
+        return false;
+    }
+    const auto cnx = bound_index(fs::path(area.filename()), data_root, ".cnx");
+    if (!cnx) return true;
+    const QuietStdout quiet;
+    bool ok = false;
+    try { ok = xindex::ensure_manager(area).openCnx(cnx->string(), {}); }
+    catch (...) {}
+    if (ok) return true;
+    try { xindex::detach_manager(area); } catch (...) {}
+    impl_->refusal = Impl::Refusal::index;
+    impl_->refused_table = name;
+    impl_->index_refusal = "Table " + name + " has an index that could not be opened for maintenance (" +
+        cnx->filename().string() + "); rebuild it in the CLI";
+    return false;
+}
 // WM-7c (s10). A table whose journal records a decided transaction that no
 // live writer will finish holds stale rows. A read-write connection replays it
 // first, as the CLI's USE does; a read-only one never writes table bytes, so
@@ -289,11 +392,7 @@ bool Session::settle_journal(const fs::path& path, const std::string& name) {
     if (impl_->read_write && !impl_->remote) {
         // Recovery reports on std::cout, for the CLI. In a driver that is the
         // host application's stdout: keep it, and put it in the trace.
-        std::ostringstream said;
-        struct Restore {
-            std::streambuf* prior;
-            ~Restore() { std::cout.rdbuf(prior); }
-        } restore{std::cout.rdbuf(said.rdbuf())};
+        const QuietStdout quiet;
         try {
             std::optional<sqlsel::DmlContextScope> as_connection;
             if (impl_->dml) as_connection.emplace(*impl_->dml);
@@ -330,8 +429,10 @@ sqlsel::StatementResult Session::end_transaction(bool commit) {
     }
     {
         const SysScope sys(impl_->sys_root);
+        const QuietStdout quiet;
         result = sqlsel::execute_dml_statement(*impl_->dml, commit ? "COMMIT" : "ROLLBACK");
     }
+    if (commit) mark_indexes_after_partial_commit(result);
     if (!transaction_active()) impl_->fresh.clear();
     return result;
 }
@@ -353,10 +454,12 @@ sqlsel::StatementResult Session::execute_dml(const std::string& sql) {
     impl_->refusal = Impl::Refusal::none;
     impl_->refused_table.clear();
     impl_->journal_refusal.clear();
+    impl_->index_refusal.clear();
     {
         // The SYS slot is process-wide; the driver's global lock serializes
         // connections, so each statement points it at its own data tree.
         const SysScope sys(impl_->sys_root);
+        const QuietStdout quiet;   // WM-8b: index maintenance reports on stdout
         // WM-7b (s4.2): in manual-commit mode the first DML statement begins
         // the transaction; it is open from here until SQLEndTran.
         if (impl_->manual && !transaction_active()) {
@@ -365,11 +468,24 @@ sqlsel::StatementResult Session::execute_dml(const std::string& sql) {
         }
         result = sqlsel::execute_dml_statement(*impl_->dml, sql);
     }
+    if (!transaction_active()) mark_indexes_after_partial_commit(result);
     if (impl_->refusal == Impl::Refusal::journal) {
         result.kind = sqlsel::StatementKind::Refused;
         result.affected = 0;
         result.diagnostics.clear();
         result.diagnostics.emplace_back(sqlsel::DiagnosticCode::AccessDenied, impl_->journal_refusal);
+    } else if (impl_->refusal == Impl::Refusal::lmdb) {
+        result.kind = sqlsel::StatementKind::Refused;
+        result.affected = 0;
+        result.diagnostics.clear();
+        result.diagnostics.emplace_back(sqlsel::DiagnosticCode::Unsupported,
+            "Table " + impl_->refused_table +
+            " is indexed in LMDB; ODBC writes will maintain it once LMDB is on in the driver");
+    } else if (impl_->refusal == Impl::Refusal::index) {
+        result.kind = sqlsel::StatementKind::Refused;
+        result.affected = 0;
+        result.diagnostics.clear();
+        result.diagnostics.emplace_back(sqlsel::DiagnosticCode::AccessDenied, impl_->index_refusal);
     } else if (impl_->refusal != Impl::Refusal::none) {
         const bool format = impl_->refusal == Impl::Refusal::format;
         result.kind = sqlsel::StatementKind::Refused;
@@ -600,7 +716,10 @@ void Session::disconnect() noexcept {
         } catch (...) {}
     }
     impl_->dml.reset();   // before the tables it may name
-    impl_->write_tables.clear();
+    try {
+        const QuietStdout quiet;   // closing an area saves its CNX
+        impl_->write_tables.clear();
+    } catch (...) {}
     impl_->memos.clear();
     impl_->query_tables.clear();
     impl_->scans.clear();
