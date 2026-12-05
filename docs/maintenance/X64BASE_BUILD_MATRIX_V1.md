@@ -2,7 +2,8 @@
 
 Status: proposal (owner decisions open in section 8)
 Measured: 2026-12-05 against D:\code\ccode at b5320f4ed (WM-3c), read-only. No build was run.
-Registries: `dottalkpp/data/metadata/SYSBUILDOPT` and `SYSBUILDMX` (x64), seeded by
+Registries: `dottalkpp/data/metadata/SYSBUILDOPT.dbf` and `SYSBUILDMX.dbf` (x64, tracked like
+SYSCMD.dbf; their .cdx and LMDB files are rebuilt by the seed and stay untracked), seeded by
 `dottalkpp/data/scripts/metadata/SYSBUILD_SEED_v1.dts` from the two `*_IMPORT_v1.csv` files beside it.
 
 ## 1. Why this exists
@@ -103,11 +104,11 @@ Each finding is measured from the files unless marked **predicted**.
    WITH_INDEX is FORCE-overwritten to match. build.ps1 wipes the dir for generator, WSL-path
    and pydottalk mismatches but not for an index change. Same for PRODUCT: build.ps1 never
    passes it, so every build.ps1 build is DEVELOPMENT.
-2. **The new ODBC CTest gate will probably fail on the CI Windows job (predicted).**
-   `odbc_driver_build_and_test` passes `--build-generator-platform x64` with the parent
-   generator. ci.yml's Windows job uses the `core-vcpkg` preset, which is Ninja, and CMake
-   rejects a platform for Ninja. Locally (VS generator) it is fine. Fix: pass the platform only
-   when the generator is Visual Studio.
+2. **FIXED in bad7001b0: the ODBC CTest gate under Ninja.** As committed in 23f760c7a,
+   `odbc_driver_build_and_test` passed `--build-generator-platform x64` with the parent
+   generator, which CMake rejects for Ninja (ci.yml's Windows `core-vcpkg` job). bad7001b0
+   (WM-3d) passes the platform only to Visual Studio generators. The CI run itself is still
+   unconfirmed.
 3. **Four inert switches.** `DOTTALK_WITH_EDUCATION` (FORCE-set, no readers),
    `DOTTALK_MAX_AREA` (superseded by build vector `DOTTALK_MAX_AREAS`; build_vectors.cmake
    already says so), `DOTTALK_COMPONENT_EDU_ESSENTIALS` and `DOTTALK_XEXPR_AVAILABLE` (defined
@@ -166,7 +167,8 @@ CMakePresets.json. Nothing here is platinum.
 
 Following the house rule from generate_syscmd.py (derive, do not type):
 
-1. `tools/build_matrix/generate_sysbuild.py` derives SYSBUILDOPT rows from `option()` and
+1. A generator script (planned, not yet written; it would sit beside
+   generate_syscmd.py's pattern) derives SYSBUILDOPT rows from `option()` and
    `CACHE` lines in every CMakeLists.txt and `config/build_vectors.cmake`, and SRC_USES from
    the source `#if` sweep. Only EFFECT, COVERED and NOTE stay declared. It also derives one
    SYSBUILDMX row per preset and per workflow job.
@@ -185,5 +187,5 @@ Following the house rule from generate_syscmd.py (derive, do not type):
 3. LEGACY index mode: test it (add to P2) or remove it and make NONE or LMDB the default.
 4. macOS: claim it (add a P4 job) or remove the `__APPLE__` branches.
 5. Release profile: should 1.2 final ship PROD with diagnostics off?
-6. Fix order for the two real bugs once WM-3c is done: finding 2 (ODBC gate under Ninja) and
-   finding 1 (build.ps1 should pass INDEX_MODE and PRODUCT explicitly).
+6. Fix finding 1 (build.ps1 should pass INDEX_MODE and PRODUCT explicitly). Finding 2 is
+   already fixed in bad7001b0.

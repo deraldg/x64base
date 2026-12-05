@@ -1,5 +1,5 @@
 MX_ID,OS,COMPILER,ARCH,CONFIG,PRESET,INDEX_MODE,PRODUCT,PROFILE,TV,GUI,WX,PYDT,ODBC,TIER,RUNS_ON,STATE,EVIDENCE
-CI_WIN_CORE,Windows,MSVC Ninja,x64,Release,core-vcpkg,NONE,LEAN,PROD,F,F,F,F,T,push,GitHub ci.yml on push/PR main,configured,.github/workflows/ci.yml. Run status not checked. odbc gate predicted to fail here (Ninja + platform x64)
+CI_WIN_CORE,Windows,MSVC Ninja,x64,Release,core-vcpkg,NONE,LEAN,PROD,F,F,F,F,T,push,GitHub ci.yml on push/PR main,configured,.github/workflows/ci.yml. Run status not checked. Ninja platform issue in the odbc gate fixed in bad7001b0
 CI_LINUX_CORE,Linux,GCC Ninja,x64,Release,core-vcpkg,NONE,LEAN,PROD,F,F,F,F,F,push,GitHub ci.yml on push/PR main,configured,.github/workflows/ci.yml. Run status not checked
 CI_WIN_MSVC,Windows,MSVC VS2022,x64,Release,(inline -D),LMDB,DEVELOPMENT,DEV,T,F,F,F,T,push,GitHub build-windows.yml main,configured,.github/workflows/build-windows.yml target dottalkpp only
 REL_WIN_PROMD,Windows,MSVC VS2022,x64,Release,pro-md +sqlite-tool,LMDB,DEVELOPMENT,DEV,T,F,F,F,T,release,GitHub release.yml on tag,configured,Shipped v1.2.0-beta. Ships EXTRA_DIAGNOSTICS=ON and DEV surface
@@ -26,7 +26,7 @@ GAP_X86,Windows,MSVC,x86,Release,(none),any,any,any,F,F,F,F,F,none,never,dead,OD
 GAP_MACOS,macOS,Clang,arm64,Release,(none),any,any,any,F,F,F,F,F,none,never,dead,16 __APPLE__ branches never compiled
 GAP_SANITIZERS,Linux,GCC/Clang,x64,Debug,(none),LMDB,DEVELOPMENT,DEV,F,F,F,F,F,none,never,dead,No ASan/UBSan and MEMORYCHECK_COMMAND empty
 P1_PUSH_WIN_DEV_ODBC,Windows,MSVC VS2022,x64,Release,windows-development-lmdb,LMDB,DEVELOPMENT,DEV,F,F,F,F,T,push,GitHub CI (required check),proposed,Replaces build-windows.yml inline flags; includes odbc_driver_build_and_test
-P1_PUSH_WIN_CORE,Windows,MSVC Ninja,x64,Release,core-vcpkg,NONE,LEAN,PROD,F,F,F,F,T,push,GitHub CI ci.yml (keep),proposed,Needs the odbc gate to drop --build-generator-platform under Ninja
+P1_PUSH_WIN_CORE,Windows,MSVC Ninja,x64,Release,core-vcpkg,NONE,LEAN,PROD,F,F,F,F,T,push,GitHub CI ci.yml (keep),proposed,odbc gate platform fix landed in bad7001b0
 P1_PUSH_LINUX_CORE,Linux,GCC Ninja,x64,Release,core-vcpkg,NONE,LEAN,PROD,F,F,F,F,F,push,GitHub CI ci.yml (keep),proposed,
 P1_PUSH_LINUX_LMDB,Linux,GCC Ninja,x64,Release,wsl-lean,LMDB,DEVELOPMENT,DEV,F,F,F,F,F,push,GitHub CI + local dual_build_check,proposed,Same build Derald already runs last before push
 P2_NIGHTLY_WIN_DEBUG,Windows,MSVC VS2022,x64,Debug,windows-development-lmdb-debug (new),LMDB,DEVELOPMENT,DEV,F,F,F,F,T,nightly,GitHub schedule cron,proposed,Debug CRT asserts + ctest

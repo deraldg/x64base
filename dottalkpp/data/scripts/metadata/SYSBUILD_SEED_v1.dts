@@ -8,7 +8,11 @@
 && reviewable source; the x64 tables are what DotTalk++ and SQLsel query.
 && Phase 2 replaces hand entry with a generator plus a drift gate (doc section 7).
 &&
-&& Canonical order: CREATE -> USE -> CDX CREATE -> CDX ADDTAG -> IMPORT -> BUILDLMDB
+&& Canonical order, per table: CREATE -> USE -> CDX CREATE -> CDX ADDTAG -> IMPORT -> BUILDLMDB
+&& BUILDLMDB acts on the selected table, so it runs once after each IMPORT.
+&&
+&& Tracked: the two .dbf files (as SYSCMD.dbf is). Not tracked: .cdx, .cdx.meta and
+&& the LMDB .cdx.d directories; this script rebuilds them.
 &&
 && EXPECTED AFTER RUN: SYSBUILDOPT 70 records, SYSBUILDMX 39 records.
 &&
@@ -36,6 +40,8 @@ CDX ADDTAG KIND
 CDX ADDTAG STATE
 
 IMPORT scripts/metadata/SYSBUILDOPT_IMPORT_v1.csv
+
+BUILDLMDB CLEAN SMALL YES
 
 WORKSPACE CLOSE
 SELECT 0
