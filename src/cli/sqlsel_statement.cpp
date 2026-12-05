@@ -26,6 +26,7 @@
 #include "sqlsel_statement.hpp"
 #include "sqlsel/select_context.hpp"
 #include "sqlsel/journal_diagnostic.hpp"
+#include "sqlsel/dml_context.hpp"
 
 #include <algorithm>
 #include <array>
@@ -115,7 +116,9 @@ QueryExecution cli_execution() {
     QueryExecution result;
     result.cli = true;
     result.context.resolve_table = resolve_sqlsel_area;
-    result.context.lock_owner = xbase::locks::current_owner();
+    // WM-3b: reads lock under the DML context's owner, so a SELECT inside a
+    // transaction is recognised as the holder of that transaction's tables.
+    result.context.lock_owner = ::sqlsel::dml_context_owner(::sqlsel::current_dml_context());
     result.parallel_workers = cli::Settings::parallelWorkers();
     return result;
 }
@@ -4427,9 +4430,55 @@ struct SqlTransactionState {
     std::vector<SqlEnlistment> members;
 };
 
+// WM-3a/3b (AIF-177): the transaction lives in a DmlContext, one per SQL
+// connection, instead of one process-wide static. The CLI runs in the default
+// context, whose owner is the process owner, so nothing it does changes.
+class DmlContext {
+public:
+    explicit DmlContext(xbase::locks::Owner owner) : owner_(std::move(owner)) {}
+    SqlTransactionState transaction;
+    const xbase::locks::Owner& owner() const noexcept { return owner_; }
+
+private:
+    xbase::locks::Owner owner_;
+};
+
+void DmlContextDeleter::operator()(DmlContext* context) const noexcept { delete context; }
+
+DmlContextPtr create_dml_context() {
+    return DmlContextPtr(new DmlContext(xbase::locks::new_owner()));
+}
+
+DmlContext& default_dml_context() {
+    static DmlContext context(xbase::locks::current_owner());
+    return context;
+}
+
+// One current context per THREAD: two connections on two threads must not
+// see each other's. Null means the default.
+static thread_local DmlContext* t_current_dml_context = nullptr;
+
+DmlContext& current_dml_context() {
+    return t_current_dml_context ? *t_current_dml_context : default_dml_context();
+}
+
+const xbase::locks::Owner& dml_context_owner(const DmlContext& context) {
+    return context.owner();
+}
+
+bool dml_context_transaction_active(const DmlContext& context) noexcept {
+    return context.transaction.active;
+}
+
+DmlContextScope::DmlContextScope(DmlContext& context) noexcept
+    : prior_(t_current_dml_context) {
+    t_current_dml_context = &context;
+}
+
+DmlContextScope::~DmlContextScope() { t_current_dml_context = prior_; }
+
 SqlTransactionState& sql_transaction_state() {
-    static SqlTransactionState state;
-    return state;
+    return current_dml_context().transaction;
 }
 
 // AIF-177: the one refusal text for a scope held by a failed autocommit.
@@ -4559,7 +4608,7 @@ void release_sql_transaction(bool restore_buffer_policy) noexcept {
         if (m.lock_acquired_here) {
             std::string ignored;
             (void)xbase::locks::unlock_table(
-                *m.area, xbase::locks::current_owner(), &ignored);
+                *m.area, current_dml_context().owner(), &ignored);
         }
     }
     state = SqlTransactionState{};
@@ -4631,11 +4680,14 @@ bool enlist_sql_transaction(xbase::DbArea& area, DmlPreparationError& failure) {
         return false;
     }
 
+    // WM-3b: "borrowed" means held by THIS context's owner (the CLI's default
+    // context owns as the process). Another connection's lock is a refusal.
+    const xbase::locks::Owner& owner = current_dml_context().owner();
     xbase::locks::LockHolder holder;
     const bool borrowed = xbase::locks::table_lock_holder(area, &holder) &&
-                          holder.owner_id == xbase::locks::current_owner().id;
+                          holder.owner_id == owner.id;
     std::string lock_error;
-    if (!xbase::locks::try_lock_table(area, &lock_error)) {
+    if (!xbase::locks::try_lock_table(area, owner, &lock_error)) {
         failure.code = DiagnosticCode::LockConflict;   // owner ruling D2
         error = lock_error.empty() ? "table lock refused" : lock_error;
         return false;

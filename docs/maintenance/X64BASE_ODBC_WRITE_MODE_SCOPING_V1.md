@@ -788,6 +788,27 @@ order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when 
     WM-3 gives them the sink. The run pointer is process-global like
     `SqlTransactionState`; WM-3 moves both into the per-connection context.
   - DML is still outside the driver's `SQLSEL_CORE_ONLY` build (WM-3).
+- **WM-3 drift gate done** (2026-12-04 PT, owner "go" on the WM-3 plan). CTest
+  `odbc_driver_build_and_test` (`src/CMakeLists.txt`, Windows x64) builds
+  `bindings/odbc` from the same commit into `build/odbc-check` and runs the
+  driver's three tests. Measured: about 110 s cold, 4-25 s incremental; red on
+  an injected `#error` under `SQLSEL_CORE_ONLY` in `tuple_builder.cpp`, green
+  again once removed. Before it, only the inspection harness built the driver.
+  Owner question behind it: how the CLI and the driver stay in step. Answer
+  agreed: one tree, no copies; this gate first; 3c shrinks the 21
+  `SQLSEL_CORE_ONLY` blocks by a file split; 3e defines the SQL/DML library
+  once for both and retires `build-odbc-spike`.
+- **WM-3a/3b done** (2026-12-04 PT, review-needed until committed). The SQL
+  transaction moved into `sqlsel::DmlContext` (`include/sqlsel/dml_context.hpp`):
+  transaction, enlisted tables, lock owner. `default_dml_context()` is the CLI's
+  and owns as the process (`current_owner()`), so CLI output is unchanged
+  (SQLSEL 18 transcripts identical apart from timestamps). `create_dml_context()`
+  gives a fresh owner; `DmlContextScope` makes one current per thread.
+  Enlistment, the borrowed-lock test, the table lock and its release, and the
+  CLI SELECT read lock now use the context's owner. Still process-wide until
+  3c/3d: the table buffer and journal (slot-keyed), and the owner the journal
+  and `commit_group` lock under. A test with two contexts in one process waits
+  for 3e, the first point the DML core links without the shell.
 
 ---
 
