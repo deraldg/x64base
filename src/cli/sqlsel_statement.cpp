@@ -4848,6 +4848,21 @@ bool store_null_into(xbase::DbArea& area, int field1, bool& is_null,
     return true;
 }
 
+// WM-3e (AIF-177; owner 2026-12-04, "do it"): SQL takes the ISO date literal
+// 'YYYY-MM-DD' into a D field, the form ODBC tools and every other SQL engine
+// send. Exactly that shape -- four digits, dash, two digits, dash, two digits,
+// nothing else -- becomes YYYYMMDD; the field gate then refuses an impossible
+// one ('2024-02-30') as it refuses '20240230'. Anything else is passed through
+// unchanged. SQL only: REPLACE, MULTIREP and CALCWRITE are not touched.
+std::string iso_date_to_dtos(const std::string& value) {
+    const std::string s = trim(value);
+    if (s.size() != 10 || s[4] != '-' || s[7] != '-') return value;
+    for (std::size_t i : {0u, 1u, 2u, 3u, 5u, 6u, 8u, 9u}) {
+        if (s[i] < '0' || s[i] > '9') return value;
+    }
+    return s.substr(0, 4) + s.substr(5, 2) + s.substr(8, 2);
+}
+
 bool evaluate_store_expression(const std::string& expression,
                                const dottalk::TupleRow& row,
                                xbase::DbArea& area,
@@ -4898,6 +4913,9 @@ bool evaluate_store_expression(const std::string& expression,
         error = "value for '" + field.name + "' exceeds its declared width " +
                 std::to_string(field.length);
         return false;
+    }
+    if (type == 'D') {
+        value = iso_date_to_dtos(value);
     }
     dottalk::fieldstore::StoreRefusal refusal;
     if (!dottalk::fieldstore::validate_and_normalize(area, field1, value, error, &refusal)) {

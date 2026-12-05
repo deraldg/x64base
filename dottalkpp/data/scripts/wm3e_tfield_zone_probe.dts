@@ -1,0 +1,65 @@
+; ============================================================================
+; wm3e_tfield_zone_probe.dts
+; AIF-177 WM-3e -- what clock each native path writes into a T (datetime)
+; field today, local or UTC, measured before the owner rules on T-field zone
+; semantics (owner 2026-12-04: "utc i would think local time is calculatable").
+; Read the transcript against the machine's UTC offset: a local stamp and a
+; UTC stamp of the same instant differ by exactly that offset.
+;
+; Status: PROBE / explicit-run. Owner: member.derald.
+;   authored_by: member.ai.claude.cowork (2026-12-04).
+; Disposable SANDBOX table, rebuilt every run; mints no catalog rows.
+; ============================================================================
+
+SET ECHO ON
+STOP_ON_ERROR OFF
+SET PATH DBF DBF/SANDBOX
+SET PATH INDEXES INDEXES/SANDBOX
+SET PATH LMDB LMDB/SANDBOX
+
+CLOSE ALL
+ERASE TABLE WM3ETZ CONFIRM
+CREATE X64 WM3ETZ (ID N(4,0), T1 T NULL, D1 D NULL)
+CLOSE
+USE WM3ETZ
+
+; --- the clocks themselves ----------------------------------------------------
+? DATETIME()
+? DATETIME("UTC")
+? NOW()
+? UNOW()
+? DATE()
+? UDATE()
+
+; --- native writes into T ----------------------------------------------------
+APPEND BLANK
+REPLACE ID WITH 1
+REPLACE T1 WITH DATETIME()
+? T1
+REPLACE T1 WITH UNOW()
+? T1
+REPLACE T1 WITH DATETIME("UTC")
+? T1
+MULTIREP T1 WITH NOW()
+? T1
+CALCWRITE T1 = UNOW()
+? T1
+REPLACE D1 WITH DATE()
+? DTOS(D1)
+
+; --- SQL writes into T today (before datetime literals) ---------------------
+SQLSEL INSERT INTO WM3ETZ (ID,T1) VALUES (2,'20240115134500')
+SQLSEL INSERT INTO WM3ETZ (ID,T1) VALUES (3,'2024-01-15T13:45:00Z')
+SQLSEL INSERT INTO WM3ETZ (ID,T1) VALUES (4,'2024-01-15 13:45:00')
+SQLSEL INSERT INTO WM3ETZ (ID,T1) VALUES (5,DATETIME())
+SQLSEL INSERT INTO WM3ETZ (ID,T1) VALUES (6,UNOW())
+SQLSEL SELECT ID, T1 FROM WM3ETZ ORDER BY ID
+
+; --- conversion/display functions: do any exist? ----------------------------
+? TTOC(T1)
+? CTOT("01/15/2024 01:45:00 PM")
+? TTOD(T1)
+? HOUR(T1)
+
+CLOSE ALL
+ERASE TABLE WM3ETZ CONFIRM

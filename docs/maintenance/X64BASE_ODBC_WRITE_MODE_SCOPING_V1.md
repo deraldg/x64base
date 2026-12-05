@@ -932,6 +932,72 @@ order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when 
     `06/02/20`. N, F, I, B, Y, D, L and T values now go to the gate whole;
     only C-like fields are still cut. `12.3` into N(3,1) is now refused (as
     REPLACE refuses it), `"06/02/2024"` stores 20240602.
+- **SQL takes ISO `YYYY-MM-DD` into a D field** (2026-12-04 PT,
+  review-needed until committed; owner "do it"). `iso_date_to_dtos` in
+  `src/cli/sqlsel_statement.cpp`, called for D fields just before the type
+  gate: exactly four digits, dash, two digits, dash, two digits becomes
+  `YYYYMMDD`; anything else passes through unchanged, so the gate still
+  refuses an impossible date (`'2024-02-30'`, 22007). SQL INSERT and UPDATE
+  only; REPLACE, MULTIREP and CALCWRITE are not touched, and a WHERE
+  comparison against an ISO literal is not part of this step. Date-forms
+  probe diffed against `20261204_aif177_fixes/`: the only changes are case 2
+  (INSERT `'2024-01-15'`) and the first UPDATE (`'2024-03-01'`) going from
+  refused to accepted, and the SELECT gaining row 2 (`20240115`). Gates in
+  `20261204_aif177_isodate/`: journal 121/121, SQLSEL 18 pass (transcripts
+  identical apart from banner), curated PASS, CTest 50/50, ODBC inspection
+  93 PASS.
+
+### 15.2 T-field time zone: what is measured today, and the ruling
+
+Asked 2026-12-04 before SQL datetime literals are coded (owner: "utc i would
+think local time is calculatable"). Probe
+`dottalkpp/data/scripts/wm3e_tfield_zone_probe.dts`, transcript
+`labtalk/proofs/runs/20261204_aif177_tzone/tfield-zone-probe.txt`, Windows
+host, local offset -08:00.
+
+**Measured.**
+
+- There is no zone convention for T fields today. The field stores 14 digits
+  and nothing records which clock they came from.
+  `DATETIME()` and `NOW()` with no argument are local (20261204201602);
+  `UNOW()` and `DATETIME("UTC")` are UTC (20261205041602), the same instant
+  8 hours on. REPLACE, MULTIREP, CALCWRITE and SQL INSERT each stored
+  whichever one they were given, side by side in one field.
+- No conversion or display function exists: `TTOC`, `CTOT`, `TTOD` and
+  `HOUR` are all "function evaluation failed".
+- SQL takes only the compact `YYYYMMDDhhmmss` (or `YYYYMMDD`) into T;
+  `'2024-01-15T13:45:00Z'` and `'2024-01-15 13:45:00'` are refused.
+- In the data root, three T fields exist and all are fixtures: `EXTVFP.TS`
+  and `VFPTYPES.TS` (VFP binary datetime) and the backup
+  `x64/FMGRTST.__fldbak.dbf` `WHEN`. The engine's own stamps are not in T
+  fields: BBS and identity keep epoch seconds (UTC by definition), DDL
+  manifests and workspace file ids write UTC ISO text, and the group log,
+  workspace save stamp, PACK/ZAP backups and BUILDLMDB names use local time.
+- A VFP-format T value written by Visual FoxPro is local by VFP's own
+  convention.
+
+**Ruling (owner, 2026-12-04 PT: "y all 5", accepting all five points as
+proposed).**
+
+1. A T field holds UTC. Local time is computed for display, never stored.
+2. SQL datetime literals: `Z` is stored as written; an offset (`+05:00`,
+   `-0800`) is converted to UTC; a literal with no zone is taken as UTC and
+   stored as written (deterministic, independent of the machine). `.000`
+   accepted; a non-zero fraction refused 22007; a datetime into a D field
+   refused 22007.
+3. `DATETIME()` and `NOW()` keep their local default (xBase scripts and
+   proofs depend on it). Writers into a T field use `UNOW()` or
+   `DATETIME("UTC")`; the manual says so where it describes T fields.
+4. Add display conversion as its own step: `TTOC(t)` local by default,
+   `TTOC(t, "UTC")` as stored.
+5. VFP-format T values read from foreign files are local by VFP's
+   convention: either converted at import or marked; a separate ruling.
+
+**Migration risk.** Small in this tree (three fixture fields). Any user data
+written with `REPLACE T WITH DATETIME()` holds local time and would read 8
+hours off under rule 1; no tool can tell such rows apart afterwards, which is
+why rule 3 is documentation plus a writer convention and not a silent change
+of the default.
 
 ---
 
