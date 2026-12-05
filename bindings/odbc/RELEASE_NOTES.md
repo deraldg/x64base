@@ -6,8 +6,9 @@ Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
 - `''` into a date column, literal or parameter, is now refused `22007`, the
   mirror of reading a blank date. It used to store a blank date that could
-  not then be read back. The CLI is unchanged: there `''` still stores a
-  blank date.
+  not then be read back. CLI SQL (`SQLSEL INSERT` / `UPDATE`) refuses it
+  the same way, so SQL behaves the same in both; native xBase commands still
+  write blank dates.
 
 ## 2026-12-05 -- binary memos and data-at-execution (AIF-177, WM-10b)
 

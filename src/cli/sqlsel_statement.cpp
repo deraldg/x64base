@@ -5504,13 +5504,14 @@ bool evaluate_store_expression(const std::string& expression,
         return false;
     }
     if (type == 'D') {
-        // Owner ruling 2026-12-05 (AIF-177, s9 OW9): outside the CLI (an ODBC
-        // connection) an empty or blank value into a D field is refused 22007,
-        // the mirror of the read side, where D1's default refuses a blank date
-        // 22007. A blank date is written only by omitting the column. The CLI
-        // keeps its xBase rule: '' stores a blank date (WM-3e-2a).
-        if (!current_dml_context().cli &&
-            value.find_first_not_of(' ') == std::string::npos) {
+        // Owner rulings 2026-12-05 (AIF-177, s9 OW9): in SQL an empty or blank
+        // value into a D field is refused 22007, the mirror of the ODBC read
+        // side, where D1's default refuses a blank date 22007. First for ODBC,
+        // then for CLI SQL too ("i would think we want them consistant"), so
+        // SQL behaves the same everywhere. A blank date is written in SQL only
+        // by omitting the column. Native xBase commands (REPLACE, CALCWRITE)
+        // do not come through here and keep writing blank dates.
+        if (value.find_first_not_of(' ') == std::string::npos) {
             out_code = DiagnosticCode::InvalidDatetimeFormat;
             error = field.name + ": an empty value is not a date; a blank date is "
                     "written by omitting the column";

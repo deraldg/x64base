@@ -591,7 +591,7 @@ builds.
 | column omitted from INSERT | nullable / not nullable | NULL (R2) / blank |
 | `''` | C | blank (spaces). Not NULL (R3). |
 | `''` | N, F, I, B, Y | `22018`. A blank number is written only by omitting the column. |
-| `''` | D | `22007`. A blank date is written only by omission or the D1 opt-in. **Ruled 2026-12-05 and built** (s15.1, "Empty date refused"); outside the CLI only. |
+| `''` | D | `22007`. A blank date is written only by omission or the D1 opt-in. **Ruled 2026-12-05 and built** (s15.1, "Empty date refused"), for ODBC and then for CLI SQL too. |
 | C value wider than the field | C | `22001`, no truncation (`sqlsel_statement.cpp:4566-4570` area) |
 | number too large for N(n,d) / I / Y | numeric | `22003` |
 | more decimals than N(n,d) holds | numeric | rounded to the field's decimals, `01S07` (fractional truncation). Measure what SQLsel does today first, and align with the engine's REPLACE rounding. |
@@ -1759,14 +1759,25 @@ order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when 
   the D1 read refusal, as s9 proposed. `sqlsel_statement.cpp`
   `evaluate_store_expression`: in a context that is not the CLI's (no CLI
   hooks; an ODBC connection) an empty or all-blank value into a D field is
-  refused before the field-store gate. The CLI keeps its xBase rule (`''`
-  stores a blank date, WM-3e-2a), so no CLI spec changes. T fields are not
+  refused before the field-store gate. At first the CLI kept its xBase
+  rule (`''` stored a blank date, WM-3e-2a); see "CLI SQL too" below. T fields are not
   covered by the ruling and are unchanged. A blank date is written over ODBC
   only by omitting the column (NULL in a field declared NULL).
   - Probes: `write.empty-date` (was SQL_SUCCESS, now `22007`, table bytes
     unchanged), new `write.empty-date-param` (an empty `SQL_C_WCHAR`
     parameter, `22007`) and `write.empty-date-omitted` (SQL_SUCCESS).
   - Gates, `20261205_aif177_emptydate_gates/`: journal 121/121, SQLSEL 18 pass, curated 39 run 0 failed, CTest 51/51, driver ctest 5/5, ODBC inspection 180 PASS (178 before; two new, `write.empty-date` changed). Report `ODBC_INSPECTION_20261205-132650`.
+- **CLI SQL too (owner ruling 2026-12-05, second).** "i would think we want
+  them consistant": `SQLSEL INSERT` / `UPDATE` in the CLI refuse `''` (or
+  blanks) into a D field `22007`, like ODBC; the check no longer asks whose
+  context it is. Native xBase commands (REPLACE, MULTIREP, CALCWRITE) do not
+  pass through SQL and still write blank dates. A GRADED-BEHAVIOUR CHANGE
+  for CLI SQL: before it `''` stored a blank date. No graded spec wrote
+  one; the ungraded transcript `wm3e_date_forms_probe.dts` changes on rows
+  8 and 16 and on `UPDATE ... SET D1 = ''` (now refused). `CTOD('15/01/2024')`,
+  an impossible date that evaluates blank, is now refused rather than stored
+  blank.
+  - Gates, `20261205_aif177_clidate_gates/`: journal 121/121, SQLSEL 22 pass, curated 39 run 0 failed, CTest 51/51, driver ctest 5/5, ODBC inspection 180 PASS. Report `ODBC_INSPECTION_20261205-140334`. The tree also held WM-11 work in progress (key minting on SQL INSERT, driver column attributes) when this ran; that lands in its own commit with its own gates. `date-forms.txt` is the WM-3e date-forms transcript after the change.
 ### 15.2 T-field time zone: what is measured today, and the ruling
 
 Asked 2026-12-04 before SQL datetime literals are coded (owner: "utc i would
