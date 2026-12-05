@@ -369,8 +369,9 @@ Container memos and container values are `0A000`. Values go through the shared f
 `23000` NULL into a field not declared NULL, `22001` too wide (never
 truncated), `22003` out of range or too many decimals, `22018` not a value of
 the type, `22007` a date or datetime it cannot read. `''` into a D field
-stores a blank date, which a read then refuses `22007` under D1's default
-(`write.empty-date`). Bootstrap field constraints apply by field name.
+is refused `22007` (owner ruling 2026-12-05, the mirror of D1's read
+refusal; `write.empty-date`, `write.empty-date-param`); the CLI still stores a
+blank date. A blank date is written over ODBC only by omitting the column. Bootstrap field constraints apply by field name.
 
 **Indexes (OW7).** The driver builds xindex LEGACY (no LMDB; the DLL imports
 no `lmdb.dll`). A CNX bound to a written table (beside it, its `indexes`

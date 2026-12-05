@@ -110,17 +110,19 @@ Measured through the driver (probe ids in brackets):
 | a number too large | number | refused `22003` [`write.overflow`] |
 | more decimals than the field holds | number | refused `22003`, row unchanged; not rounded [`write.decimals-over`] |
 | `'2024-01-15'` (ISO) | date | stored [`write.iso-date`]. `'01/15/2024'` (always month first) is the other accepted form, the same SQL rule as in the CLI |
-| `''` | date | **stored as a blank date** [`write.empty-date`]; see the trap below |
+| `''` | date | refused `22007`, literal or parameter [`write.empty-date`, `write.empty-date-param`] |
 | `'2024-01-15T23:30:00-08:00'` | datetime (T) | stored, converted to UTC [`write.iso-datetime`] |
 
 Text loses trailing spaces when read back (`'abc '` reads as `'abc'`): the
 fixed-width DBF rule.
 
-**Trap: a blank date you write, you cannot read back.** Reading a blank date
-over ODBC is refused `22007` "Blank date/logical is not NULL" (owner ruling D1:
-the driver does not guess whether a blank means NULL). So `''` into a date
-column makes that row unreadable over ODBC until the date is filled in. Use
-NULL for "no date" in a field declared NULL.
+**Blank dates.** Reading a blank date over ODBC is refused `22007` "Blank
+date/logical is not NULL" (owner ruling D1: the driver does not guess whether
+a blank means NULL), and writing `''` into a date column is refused `22007` the
+same way (owner ruling 2026-12-05). Use NULL for "no date" in a field declared
+NULL. Omitting the column writes NULL in a field declared NULL and a blank date
+otherwise [`write.empty-date-omitted`]; a blank date written that way, or by the
+CLI, is still unreadable over ODBC until it is filled in.
 
 **Trap: datetime columns are write-only over ODBC for now.** A T column can be
 written, but selecting it is refused `0A000` until the driver has a datetime

@@ -1,0 +1,203 @@
+32-bit PowerShell detected; relaunching in C:\Program Files\PowerShell\7\pwsh.exe
+ODBC inspection 20261205-132650  label=''
+  repo     D:\code\ccode
+  build    D:\code\ccode\build-odbc-inspect
+  building (cmake configure + Release build) ...
+  build ok (3s)
+  ctest (bindings/odbc suite) ...
+    1/5 Test #1: odbc_native_session_isolation ....   Passed    0.40 sec
+    2/5 Test #2: odbc_driver_manager_connection ...   Passed    0.57 sec
+    3/5 Test #3: odbc_standalone_sqlsel ...........   Passed    0.66 sec
+    4/5 Test #4: odbc_commit_core .................   Passed    0.28 sec
+    5/5 Test #5: odbc_dml_context .................   Passed   35.42 sec
+    100% tests passed, 0 tests failed out of 5
+  source   development @ c6ce577ce, 10 uncommitted file(s) in the driver's sources
+  driver   D:\code\ccode\build-odbc-inspect\odbc\Release\x64base_odbc.dll  sha256:6c2a27d603a3fb37
+  fixtures 40 created, 0 skipped
+  running probe matrix ...
+  report   D:\code\ccode\tools\odbc_inspect\reports\ODBC_INSPECTION_20261205-132650.md
+
+  PASS       conn.open
+  PASS       conn.missing-root
+  PASS       info.read-only
+  PASS       attr.read-write-downgraded
+  PASS       attr.autocommit-off-refused
+  PASS       info.client-sweep
+  PASS       info.unknown-id-named
+  PASS       typeinfo.all
+  PASS       typeinfo.longvarbinary
+  PASS       typeinfo.date-odbc2
+  PASS       typeinfo.none
+  PASS       stmtattr.query-timeout
+  PASS       stmtattr.max-rows
+  PASS       stmtattr.scrollable-refused
+  PASS       select.not-comparison
+  PASS       select.not-is-null
+  PASS       client.powerquery-filter
+  PASS       functions.truthful
+  PASS       select.where-order
+  PASS       select.order-desc
+  PASS       select.empty
+  PASS       select.info-diagnostic
+  PASS       join.two-table
+  PASS       join.three-table
+  PASS       select.subquery-in
+  PASS       select.null-vs-blank
+  PASS       select.bigint-above-32bit
+  PASS       type.decimal
+  PASS       type.date-struct
+  PASS       type.date-as-text
+  PASS       type.date-blank-default
+  PASS       type.logical-bit
+  PASS       type.logical-as-text
+  PASS       type.integer
+  PASS       type.currency
+  PASS       type.float
+  PASS       type.double
+  PASS       type.memo
+  PASS       type.memo-not-selected
+  PASS       type.memo-long
+  PASS       type.blob-long
+  PASS       type.blob-hex
+  PASS       type.blob-describe
+  PASS       type.general-not-selected
+  PASS       type.general-selected
+  PASS       type.join-unused-undecodable
+  PASS       type.join-selected-undecodable
+  PASS       prepare.repeat
+  PASS       prepare.parameter-marker
+  PASS       params.two-markers
+  PASS       params.null
+  PASS       params.type-mismatch
+  PASS       params.unbound
+  PASS       params.injection-quote
+  PASS       params.injection-backslash
+  PASS       params.marker-in-string
+  PASS       params.apostrophe-match
+  PASS       params.backslash-match
+  PASS       params.wchar
+  PASS       params.date
+  PASS       params.bit
+  PASS       params.negative-double
+  PASS       prepare.dml-refused
+  PASS       guard.insert
+  PASS       guard.update
+  PASS       guard.delete
+  PASS       guard.stacked
+  PASS       write.readonly-default
+  PASS       write.access-readwrite
+  PASS       write.access-attr-substituted
+  PASS       write.access-attr-tightened
+  PASS       write.insert
+  PASS       write.insert-prepared
+  PASS       write.update-param
+  PASS       write.delete-param
+  PASS       write.multi-row-values
+  PASS       write.second-statement
+  PASS       write.no-where
+  PASS       write.rowcount-zero
+  PASS       write.stacked
+  PASS       write.null-nullable
+  PASS       write.null-not-nullable
+  PASS       write.empty-string-c
+  PASS       write.empty-numeric
+  PASS       write.overwide
+  PASS       write.overflow
+  PASS       write.decimals-over
+  PASS       write.empty-date
+  PASS       write.empty-date-param   (new probe)
+  PASS       write.empty-date-omitted   (new probe)
+  PASS       write.iso-date
+  PASS       write.iso-datetime
+  PASS       write.foreign-format-dbase
+  PASS       write.foreign-format-vfp
+  PASS       write.memo
+  PASS       write.memo-insert
+  PASS       write.memo-param
+  PASS       write.memo-long-param
+  PASS       write.memo-rollback
+  PASS       write.memo-container-value
+  PASS       write.memo-container-row
+  PASS       write.memo-binary
+  PASS       write.memo-binary-param
+  PASS       write.memo-binary-insert-long
+  PASS       write.memo-dae-binary
+  PASS       write.memo-dae-text
+  PASS       write.memo-binary-into-text
+  PASS       write.memo-binary-in-where
+  PASS       crash.memo-after-decision
+  PASS       write.memo-row-delete
+  PASS       write.txn-text
+  PASS       write.txn-text-commit
+  PASS       write.network-share
+  PASS       txn.commit
+  PASS       txn.rollback
+  PASS       txn.nothing-open
+  PASS       txn.read-own-writes
+  PASS       txn.no-dirty-read
+  PASS       txn.statement-atomic
+  PASS       txn.multi-table
+  PASS       txn.autocommit-on-commits
+  PASS       txn.disconnect-open
+  PASS       txn.isolation-read-committed
+  PASS       txn.isolation-uncommitted-substituted
+  PASS       txn.isolation-serializable-refused
+  PASS       txn.info-capable
+  PASS       txn.info-default-isolation
+  PASS       txn.info-isolation-option
+  PASS       txn.info-multiple-active
+  PASS       txn.info-insert-statement
+  PASS       txn.cursor-preserved
+  PASS       lock.two-conn-one-process
+  PASS       lock.first-writer-untouched
+  PASS       lock.reader-during-staging
+  PASS       journal.readonly-refused
+  PASS       journal.readwrite-recovers
+  PASS       journal.recovered-before-write
+  PASS       journal.presumed-abort-readable
+  PASS       journal.r3-kept-log
+  PASS       index.insert-every-tag
+  PASS       index.update-key
+  PASS       index.update-other-tag
+  PASS       index.delete
+  PASS       index.manual-commit
+  PASS       index.manual-rollback
+  PASS       index.unopenable-refused
+  PASS       index.lmdb-refused
+  PASS       index.lmdb-readable
+  PASS       error.missing-table
+  PASS       error.missing-column
+  PASS       error.syntax
+  PASS       catalog.tables
+  PASS       catalog.tables-pattern
+  PASS       catalog.columns
+  PASS       catalog.columns-decimal
+  PASS       catalog.columns-memo
+  PASS       catalog.columns-blob
+  PASS       catalog.columns-general
+  PASS       catalog.primary-keys
+  PASS       catalog.primary-keys-none
+  PASS       dotnet.memo
+  PASS       dotnet.blob
+  PASS       dotnet.join-labels
+  PASS       dotnet.explicit-labels
+  PASS       dotnet.read-values
+  PASS       dotnet.parameter
+  PASS       dotnet.computed-number
+  PASS       dotnet.projected-aggregate
+  PASS       crash.before-decision
+  PASS       crash.after-decision-readonly
+  PASS       crash.after-decision-recovers
+  PASS       crash.mid-apply
+  PASS       crash.stale-lock-reclaimed
+  PASS       index.rebuild-fails-after-decision
+  PASS       dotnet.typed-values
+  PASS       dotnet.schema-tables
+  PASS       dotnet.schema-columns
+  PASS       guard.fixture-bytes-unchanged
+  PASS       guard.registry-view-removed
+  PASS       ctest.bindings-odbc
+
+  gate PASS -- PASS 180, KNOWN-GAP 0, GAP-CLOSED 0, FAIL 0, SKIP 0
+  work dir D:\code\ccode\build-odbc-inspect\inspection-work\run-20261205-132650
+exit 0

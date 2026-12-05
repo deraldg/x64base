@@ -2,6 +2,13 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
+## 2026-12-05 -- empty string into a date column refused (AIF-177)
+
+- `''` into a date column, literal or parameter, is now refused `22007`, the
+  mirror of reading a blank date. It used to store a blank date that could
+  not then be read back. The CLI is unchanged: there `''` still stores a
+  blank date.
+
 ## 2026-12-05 -- binary memos and data-at-execution (AIF-177, WM-10b)
 
 - `SQLParamData`, `SQLPutData` and `SQLCancel`: a parameter bound
@@ -53,7 +60,8 @@ SQL-text BEGIN/COMMIT/ROLLBACK. UPDATE or DELETE without WHERE.
 **Known limits**
 
 - A blank date written with `''` cannot be read back over ODBC (`22007`). Use
-  NULL in a nullable field.
+  NULL in a nullable field. (Since the later 2026-12-05 release `''` into a
+  date column is refused `22007` instead.)
 - Datetime (T) columns can be written but not yet read.
 - Field names STATUS, STATE, PRICE, AMOUNT, BALANCE, GPA, AGE and DRIVER_AGE
   carry engine-wide value rules (`23000`).

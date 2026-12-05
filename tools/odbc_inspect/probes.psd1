@@ -411,9 +411,17 @@
        Why='More decimals than N(12,2) holds is refused 22003 and the row is unchanged: the shared type gate refuses it, as REPLACE does. Not rounded with 01S07 (s9 had proposed that).' }
     @{ Id='write.empty-date'; Group='write'; Kind='dml'; Tables='t_date'
        Steps=@("INSERT INTO t_date (ID, DAY) VALUES (2, '')")
-       CheckSql='SELECT ID, DAY FROM t_date WHERE ID = 2'
-       Want=@{ Rc='SQL_SUCCESS'; Rows=1; TableBytes='changed' }
-       Why='An empty string into a D field stores a blank date (the SQL date rule, unchanged since WM-3e-2a). Reading that row back over ODBC is then refused 22007: a blank date is not NULL, and the driver has no blank-policy option yet (D1).' }
+       Want=@{ Rc='SQL_ERROR'; State='22007'; TableBytes='unchanged' }
+       Why='Owner ruling 2026-12-05: an empty string into a D field is refused 22007 over ODBC, the mirror of the read side (D1 refuses a blank date 22007). A blank date is written only by omitting the column. The CLI keeps storing a blank date (WM-3e-2a).' }
+    @{ Id='write.empty-date-param'; Group='write'; Kind='dml'; Tables='t_date'; Params='wchar:'
+       Steps=@("INSERT INTO t_date (ID, DAY) VALUES (2, ?)")
+       Want=@{ Rc='SQL_ERROR'; State='22007'; TableBytes='unchanged' }
+       Why='Owner ruling 2026-12-05: an empty string bound as a parameter into a D field is refused 22007, like the literal.' }
+    @{ Id='write.empty-date-omitted'; Group='write'; Kind='dml'; Tables='t_date'
+       Steps=@("INSERT INTO t_date (ID) VALUES (2)")
+       CheckSql='SELECT ID FROM t_date WHERE ID = 2'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; TableBytes='changed' }
+       Why='Owner ruling 2026-12-05: omitting a D column is the way to write a blank date over ODBC.' }
     @{ Id='write.iso-date'; Group='write'; Kind='dml'; Tables='t_date'
        Steps=@("INSERT INTO t_date (ID, DAY) VALUES (3, '2024-01-15')")
        CheckSql='SELECT ID, DAY FROM t_date WHERE ID = 3'
