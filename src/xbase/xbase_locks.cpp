@@ -337,12 +337,36 @@ static bool write_lock_file(const std::string& path, const Owner& owner, std::st
 #endif
 }
 
+// Remove a lock sidecar, riding out a brief sharing violation.
+//
+// On Windows a delete FAILS while another process has the file open without
+// FILE_SHARE_DELETE, and std::ifstream opens that way. Another process reads a
+// sidecar for a few microseconds every time it checks whether a table is
+// locked, so a release that lands in that window used to fail -- and the
+// rollback in try_lock_table ignores the result, so a lock refused in a race
+// LEFT ITS SIDECAR BEHIND, owned by a live process, until that process exited.
+// Measured 2026-12-04: dottalkpp_lock_protocol_test red 4 of 30 runs ("race
+// winner did not remove its table sidecar"). The reader closes the file at
+// once, so a short bounded retry is enough; a file still present after it is
+// reported as before. A sidecar already gone counts as removed.
+static void remove_lock_file(const std::string& path, std::error_code& ec) {
+    for (int attempt = 0; ; ++attempt) {
+        ec.clear();
+        fs::remove(path, ec);
+        if (!ec) return;
+        std::error_code exists_ec;
+        if (!fs::exists(path, exists_ec) && !exists_ec) { ec.clear(); return; }
+        if (attempt >= 50) return;   // about 50 ms in all
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+}
+
 static bool force_remove(const std::string& path, std::string* err) {
     // In-memory tables (AIF-043 V3): a RAM table is process-local/single-area --
     // there is no OS lock file to touch, so locking is a no-op success.
     if (xbase::ramfs::is_virtual(path)) return true;
     std::error_code ec;
-    fs::remove(path, ec);
+    remove_lock_file(path, ec);
     if (ec && fs::exists(path)) {
         if (err) *err = "force unlock failed";
         return false;
@@ -414,7 +438,7 @@ static bool remove_if_owned(const std::string& path, const Owner& me, std::strin
     }
 
     std::error_code ec;
-    fs::remove(path, ec);
+    remove_lock_file(path, ec);
     if (ec && fs::exists(path)) {
         if (err) *err = "unlock failed";
         return false;

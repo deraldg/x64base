@@ -1,0 +1,30 @@
+PASS
+PASS
+FAIL FAIL: race winner did not remove its table sidecar
+PASS
+PASS
+PASS
+PASS
+FAIL FAIL: race winner did not remove its table sidecar
+FAIL FAIL: race winner did not remove its table sidecar
+PASS
+PASS
+PASS
+PASS
+PASS
+PASS
+PASS
+PASS
+PASS
+PASS
+PASS
+FAIL FAIL: race winner did not remove its table sidecar
+PASS
+PASS
+PASS
+PASS
+PASS
+PASS
+PASS
+PASS
+PASS
