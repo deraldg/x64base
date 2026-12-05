@@ -15,6 +15,9 @@
 #include "memo/memostore.hpp"
 #include "sqlsel/dml_context.hpp"
 #include "common/path_state.hpp"
+#include "cli/table_state.hpp"
+#include <iostream>
+#include <sstream>
 #include <algorithm>
 #include <atomic>
 #include <charconv>
@@ -80,7 +83,10 @@ struct Session::Impl {
     std::unordered_map<std::string, std::unique_ptr<xbase::DbArea>> write_tables;
     sqlsel::DmlContextPtr dml;
     // Set by the DML resolver when it refused a table; read after the statement.
-    enum class Refusal { none, format, io } refusal{Refusal::none};
+    enum class Refusal { none, format, io, journal } refusal{Refusal::none};
+    // WM-7c (s10): set when a table was refused because of its journal; the
+    // statement reports it as HY000 in place of whatever the core said.
+    std::string journal_refusal;
     std::string refused_table;
     // The SYS folder whose group log (GROUPS.dbf, GROUPMEM.dbf) records this
     // connection's commit decisions. It must be the one the CLI uses for the
@@ -176,11 +182,11 @@ Session::Session(const fs::path& root, bool read_write) : impl_(std::make_unique
         impl_->remote = ::GetDriveTypeW(drive.c_str()) == DRIVE_REMOTE;
     }
 #endif
-    if (!read_write) return;
     // The CLI's SYS is <data root>/sys, and its tables sit below the data root
     // (DBF/...). So: the nearest folder at or above DATABASE whose sys holds an
     // engine SYS table is that data root. None: DATABASE/sys, created on the
-    // first commit.
+    // first commit. A read-only connection needs it too (WM-7c): whether a
+    // prepared journal was decided is in that SYS's group log.
     impl_->sys_root = impl_->root / "sys";
     for (fs::path at = impl_->root; !at.empty(); at = at.parent_path()) {
         std::error_code e1, e2;
@@ -190,6 +196,7 @@ Session::Session(const fs::path& root, bool read_write) : impl_(std::make_unique
         }
         if (at == at.parent_path()) break;
     }
+    if (!read_write) return;
     impl_->dml = sqlsel::create_dml_context(
         [this](const std::string& name) -> xbase::DbArea* { return writable_table(name); });
     // One owner for the connection: its SELECT reader leases and its write
@@ -213,6 +220,11 @@ xbase::DbArea* Session::writable_table(const std::string& name) {
             // DML context numbers areas by address), so the record count and
             // rows are what is on disk now.
             const std::string file = found->second->filename();
+            if (!settle_journal(file, name)) {
+                impl_->refusal = Impl::Refusal::journal;
+                impl_->fresh.erase(key);
+                return nullptr;
+            }
             try { found->second->close(); found->second->open(file); }
             catch (const std::exception&) {
                 impl_->refusal = Impl::Refusal::io;
@@ -227,6 +239,10 @@ xbase::DbArea* Session::writable_table(const std::string& name) {
     fs::path path;
     try { path = table_path(name); }
     catch (const Error&) { return nullptr; }   // unknown table: the core says 42S02
+    if (!settle_journal(path, name)) {
+        impl_->refusal = Impl::Refusal::journal;
+        return nullptr;
+    }
     // OW10: x64 tables only. Read the version through a read-only open first,
     // so a foreign table is never opened for writing at all.
     try {
@@ -262,6 +278,46 @@ void Session::refresh_tables() {
     if (!transaction_active()) impl_->fresh.clear();
 }
 void Session::set_manual_commit(bool manual) noexcept { impl_->manual = manual; }
+// WM-7c (s10). A table whose journal records a decided transaction that no
+// live writer will finish holds stale rows. A read-write connection replays it
+// first, as the CLI's USE does; a read-only one never writes table bytes, so
+// it refuses the table rather than return pre-commit rows as current.
+bool Session::settle_journal(const fs::path& path, const std::string& name) {
+    using dottalk::table::JournalOnOpen;
+    const SysScope sys(impl_->sys_root);
+    if (dottalk::table::inspect_table_buffer_journal(path.string()) != JournalOnOpen::NeedsRecovery) return true;
+    if (impl_->read_write && !impl_->remote) {
+        // Recovery reports on std::cout, for the CLI. In a driver that is the
+        // host application's stdout: keep it, and put it in the trace.
+        std::ostringstream said;
+        struct Restore {
+            std::streambuf* prior;
+            ~Restore() { std::cout.rdbuf(prior); }
+        } restore{std::cout.rdbuf(said.rdbuf())};
+        try {
+            std::optional<sqlsel::DmlContextScope> as_connection;
+            if (impl_->dml) as_connection.emplace(*impl_->dml);
+            xbase::DbArea probe;
+            probe.open(path.string(), xbase::DbArea::OpenMode::ReadOnly);
+            const bool x64 = probe.versionByte() == xbase::DBF_VERSION_64;   // OW10
+            probe.close();
+            if (x64) {
+                xbase::DbArea area;
+                area.open(path.string());
+                dottalk::table::RecoverStats stats;
+                (void)dottalk::table::recover_table_buffer_journal(area, &stats);
+                area.close();
+            }
+        } catch (...) {}
+        if (dottalk::table::inspect_table_buffer_journal(path.string()) != JournalOnOpen::NeedsRecovery) return true;
+        impl_->journal_refusal = "Table " + name +
+            " has a committed transaction that could not be applied here; open it in the CLI to see why";
+        return false;
+    }
+    impl_->journal_refusal = "Table " + name +
+        " has a committed transaction not yet applied; open it once read-write or in the CLI to recover";
+    return false;
+}
 bool Session::transaction_active() const noexcept {
     return impl_->dml && sqlsel::dml_context_transaction_active(*impl_->dml);
 }
@@ -296,6 +352,7 @@ sqlsel::StatementResult Session::execute_dml(const std::string& sql) {
     refresh_tables();
     impl_->refusal = Impl::Refusal::none;
     impl_->refused_table.clear();
+    impl_->journal_refusal.clear();
     {
         // The SYS slot is process-wide; the driver's global lock serializes
         // connections, so each statement points it at its own data tree.
@@ -308,7 +365,12 @@ sqlsel::StatementResult Session::execute_dml(const std::string& sql) {
         }
         result = sqlsel::execute_dml_statement(*impl_->dml, sql);
     }
-    if (impl_->refusal != Impl::Refusal::none) {
+    if (impl_->refusal == Impl::Refusal::journal) {
+        result.kind = sqlsel::StatementKind::Refused;
+        result.affected = 0;
+        result.diagnostics.clear();
+        result.diagnostics.emplace_back(sqlsel::DiagnosticCode::AccessDenied, impl_->journal_refusal);
+    } else if (impl_->refusal != Impl::Refusal::none) {
         const bool format = impl_->refusal == Impl::Refusal::format;
         result.kind = sqlsel::StatementKind::Refused;
         result.affected = 0;
@@ -370,6 +432,7 @@ std::vector<FieldInfo> Session::describe_table(const std::string& name) {
 }
 Cursor Session::open_table_impl(const std::string& name, bool sql_types) {
     const auto path = table_path(name);
+    if (!settle_journal(path, name)) throw Error(Code::io, impl_->journal_refusal);
     auto scan = std::make_unique<Impl::Scan>();
     try { scan->area.open(path.string(), xbase::DbArea::OpenMode::ReadOnly); }
     catch (const std::exception&) { throw Error(Code::io, "Native table open failed"); }
@@ -390,6 +453,7 @@ sqlsel::SelectResult Session::execute_select(const std::string& sql) {
     // when this connection first opened them (another connection's commit
     // moves the record count). Enlisted tables keep their DbArea.
     refresh_tables();
+    impl_->journal_refusal.clear();
     Code resolution_error=Code::closed;
     impl_->query_context.decode_field=[this,&resolution_error](xbase::DbArea& area,int field,const std::string& native) {
         try {
@@ -474,6 +538,12 @@ sqlsel::SelectResult Session::execute_select(const std::string& sql) {
     }
     if(resolution_error!=Code::closed) for(auto& d:result.diagnostics) if(d.is_error())
         d.code=resolution_error==Code::unsupported ? sqlsel::DiagnosticCode::Unsupported : sqlsel::DiagnosticCode::AccessDenied;
+    if(!impl_->journal_refusal.empty()) {
+        // WM-7c: the table's own reason, not the core's generic one.
+        result.rows={};
+        result.diagnostics.clear();
+        result.diagnostics.emplace_back(sqlsel::DiagnosticCode::AccessDenied, impl_->journal_refusal);
+    }
     // Do not retain a callback borrowing this invocation's error slot.
     impl_->query_context.resolve_table={};
     impl_->query_context.decode_field={};

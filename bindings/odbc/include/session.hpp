@@ -85,6 +85,9 @@ private:
     Cursor open_table_impl(const std::string& name, bool sql_types);
     xbase::DbArea* writable_table(const std::string& name);
     void refresh_tables();
+    // WM-7c (s10): before a table is first read or written. False, with the
+    // refusal text kept for the statement, when the table may not be used.
+    bool settle_journal(const std::filesystem::path& path, const std::string& name);
     struct SysScope {
         explicit SysScope(const std::filesystem::path& sys);
         ~SysScope();

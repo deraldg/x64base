@@ -530,6 +530,31 @@
        Want=@{ Rc='SQL_SUCCESS'; Rows=1; First=@('Alpha Robotics') }
        Why='A reader is admitted while another connection stages (the write-intent lock admits readers) and sees the committed value.' }
 
+    # ---- write mode (WM-7c): recovery on open (s10) ----------------------
+    # t_recover carries a committed, unapplied journal (NAME before -> after);
+    # t_prepared a prepared one no group log decided; t_badlog a TBJ9 log.
+    @{ Id='journal.readonly-refused'; Group='journal'; Kind='exec'; Tables='t_recover'
+       Sql='SELECT ID, NAME FROM t_recover'
+       Want=@{ Rc='SQL_ERROR'; State='HY000' }
+       Why='A read-only connection never replays a journal (it writes no table bytes) and never returns pre-commit rows as current: the table is refused HY000. The fixture guard proves it changed nothing.' }
+    @{ Id='journal.readwrite-recovers'; Group='journal'; Kind='dml'; Tables='t_recover'
+       Steps=@('SELECT NAME FROM t_recover')
+       CheckSql='SELECT NAME FROM t_recover'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; First=@('after'); CheckRows=1; TableBytes='changed' }
+       Why='A read-write connection replays the committed journal before its first read, as the CLI USE does; a read-only connection then reads the committed row.' }
+    @{ Id='journal.recovered-before-write'; Group='journal'; Kind='dml'; Tables='t_recover'
+       Steps=@("UPDATE t_recover SET ID = 2 WHERE NAME = 'after'")
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1 }
+       Why='Recovery runs before the first write too: the UPDATE finds the replayed value.' }
+    @{ Id='journal.presumed-abort-readable'; Group='journal'; Kind='exec'; Tables='t_prepared'
+       Sql='SELECT NAME FROM t_prepared'
+       Want=@{ Rc='OK'; Rows=1; First=@('before') }
+       Why='A prepared journal with no decision row is presumed aborted: the table holds committed truth and a read-only connection reads it.' }
+    @{ Id='journal.r3-kept-log'; Group='journal'; Kind='dml'; Tables='t_badlog'
+       Steps=@('SELECT NAME FROM t_badlog')
+       Want=@{ Rc='SQL_ERROR'; State='HY000'; TableBytes='unchanged' }
+       Why='A committed journal this build cannot read is kept, not replayed and not discarded; the read-write connection refuses the table HY000.' }
+
     # ---- error mapping ---------------------------------------------------
     @{ Id='error.missing-table'; Group='errors'; Kind='exec'
        Sql='SELECT X FROM no_such_table'

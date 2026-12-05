@@ -1392,6 +1392,49 @@ order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when 
     connection commits needs two processes; that interleaving is proven
     below the driver by WM-6's G8 and D13, not by a probe yet.
   - Gates, `20261205_aif177_wm7b/`: journal 121/121, SQLSEL 18 pass (transcript identical to `_wm7a` apart from the build header and verse), date-forms probe identical, curated 39 run 0 failed, CTest 50/50, driver ctest 5/5, ODBC inspection 140 PASS (119 before, plus 21 `txn.*` and `lock.*`).
+- **WM-7c done** (2026-12-05 PT, review-needed until committed; owner "green,
+  go"). Recovery on open, s10 (F14). WM-7 is complete with this step.
+  - New in the core, read-only: `inspect_table_buffer_journal(dbf_path)`
+    (`table_state.cpp`, AIF-178's file; no existing path changed) says what
+    an opener that must not replay needs to know about `<dbf>.tbj`. None: no
+    log, or one that never reached a decision (no C; a P the group log did
+    not decide, which recovery would discard as presumed abort). InProgress:
+    the log's writer is alive (this process, or another whose journal lock
+    is live), so its transaction is still staging or applying and the WM-6
+    locks govern readers. NeedsRecovery: a decided transaction no live
+    writer will finish, or a log shape recovery refuses. Liveness is tested
+    the way recovery tests it, by taking the journal's owner lock and giving
+    it back.
+  - The session settles a table before its first read or write in a
+    statement (catalog calls read the header only and are not gated). A
+    read-write connection replays a NeedsRecovery journal with
+    `recover_table_buffer_journal`, as the CLI's `USE` does, in the
+    connection's context and SYS; recovery's own report lines (written to
+    stdout for the CLI) are captured, not sent to the host application. A
+    foreign-format table is not replayed (OW10). If the log is still there
+    afterwards (a version this build refuses, a partial replay), the
+    statement is refused `HY000` "has a committed transaction that could not
+    be applied here; open it in the CLI to see why".
+  - A read-only connection refuses a NeedsRecovery table with `HY000` "Table
+    <t> has a committed transaction not yet applied; open it once read-write
+    or in the CLI to recover". It never returns the pre-commit rows as
+    current and writes no table bytes (the fixture byte guard covers it).
+  - A read-only connection now finds its data tree's SYS as a read-write one
+    does (WM-7a's rule), because whether a P journal was decided is in that
+    SYS's group log.
+  - Cost: one `exists` check per table per statement when no journal is
+    present, the common case.
+  - Probes, on three new fixtures that carry a journal written the way the
+    journal version gate forges them: `journal.readonly-refused`,
+    `journal.readwrite-recovers` (and a fresh read-only connection then reads
+    the committed row), `journal.recovered-before-write`,
+    `journal.presumed-abort-readable` (a P with no decision row) and
+    `journal.r3-kept-log` (a TBJ9 log: kept, refused `HY000`). A live writer's
+    journal not refusing a reader is already shown by `txn.no-dirty-read`.
+    Not probed: `journal.r2-foreign-owner` (needs a live foreign journal
+    lock; covered by WM-1's journal gate arms) and the crash probes, which
+    are WM-9's with the test-only crash hook.
+  - Gates, `20261205_aif177_wm7c/`: journal 121/121, SQLSEL 18 pass (transcript identical to `_wm7b` apart from the build header and verse), date-forms probe identical, curated 39 run 0 failed, CTest 50/50, driver ctest 5/5, ODBC inspection 145 PASS (140 before, plus 5 `journal.*`).
 
 ### 15.2 T-field time zone: what is measured today, and the ruling
 

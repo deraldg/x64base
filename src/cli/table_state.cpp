@@ -1154,6 +1154,61 @@ bool journal_note_rollback(int area0) {
     return true;
 }
 
+// WM-7c (AIF-177): see table_state.hpp. Mirrors the first half of
+// recover_table_buffer_journal below and stops before anything it would write.
+JournalOnOpen inspect_table_buffer_journal(const std::string& dbf_path) {
+    if (is_engine_state_file(dbf_path)) return JournalOnOpen::None;
+    const std::string path = dbf_path + ".tbj";
+    {
+        std::error_code ec;
+        if (!std::filesystem::exists(path, ec)) return JournalOnOpen::None;
+    }
+    if (area_writing_log(path, -1) >= 0) return JournalOnOpen::InProgress;
+    const std::string lock = path + ".lock";
+    const xbase::locks::Owner probe = xbase::locks::new_owner("journal.inspect");
+    if (!xbase::locks::try_lock_path(lock, probe)) return JournalOnOpen::InProgress;
+    struct LockReturn {
+        std::string p; const xbase::locks::Owner& o;
+        ~LockReturn() { std::string ignored; (void)xbase::locks::unlock_path(p, o, &ignored); }
+    } lock_return{lock, probe};
+
+    std::FILE* fp = std::fopen(path.c_str(), "rb");
+    if (!fp) return JournalOnOpen::None;
+    std::vector<std::string> lines;
+    {
+        std::string cur;
+        int ch;
+        while ((ch = std::fgetc(fp)) != EOF) {
+            if (ch == '\n') { lines.push_back(cur); cur.clear(); }
+            else if (ch != '\r') cur.push_back(static_cast<char>(ch));
+        }
+        if (!cur.empty()) lines.push_back(cur);
+    }
+    std::fclose(fp);
+    if (lines.empty()) return JournalOnOpen::None;
+
+    bool has_commit = false;
+    std::size_t prepares = 0;
+    std::string prepare_line;
+    for (const auto& ln : lines) {
+        if (ln.empty()) continue;
+        const std::string tag = journal_record_tag(ln);
+        if (tag == "C") has_commit = true;
+        else if (tag == "P") { ++prepares; if (prepare_line.empty()) prepare_line = ln; }
+    }
+    if (!has_commit && prepares == 0) return JournalOnOpen::None;   // never decided
+    if (!has_commit && prepares == 1) {
+        std::istringstream is(prepare_line);
+        std::string tag, key;
+        is >> tag >> key;
+        // Presumed abort, as recovery reads it: no decision row, nothing applied.
+        if (is && !key.empty() && !dottalk::group::is_committed(key)) return JournalOnOpen::None;
+    }
+    // Committed (C, or a decided P) -- or a shape recovery refuses (both
+    // markers, several P, a malformed P): either way the DBF cannot be trusted.
+    return JournalOnOpen::NeedsRecovery;
+}
+
 // Crash recovery: replay a committed <dbf>.tbj on open, else discard it.
 bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
     RecoverStats local;

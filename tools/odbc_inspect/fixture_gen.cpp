@@ -99,6 +99,23 @@ static void mark_binary_memo(const fs::path& dir, const std::string& name) {
     }
 }
 
+// WM-7c (s10): a table left with a table-buffer journal beside it, as a
+// crash would leave one. `body` follows the header; the shapes are the ones
+// src/tests/test_journal_version_gate.cpp forges. NAME is field 2, C(10).
+static void with_journal(const fs::path& dir, const std::string& name, const std::string& header,
+                         const std::string& body) {
+    if (!make(dir, name, {{"ID", 'N', 4, 0}, {"NAME", 'C', 10, 0}}, {{"1", "before"}})) return;
+    std::ofstream out(dir / (name + ".dbf.tbj"), std::ios::binary);
+    out << header << "\n" << body;
+    std::cout << (out ? "OK " : "SKIP ") << name << " journal\n";
+}
+static std::string hex_of(const std::string& raw) {
+    static const char* const H = "0123456789ABCDEF";
+    std::string out;
+    for (unsigned char c : raw) { out.push_back(H[(c >> 4) & 0xF]); out.push_back(H[c & 0xF]); }
+    return out;
+}
+
 int main(int argc, char** argv) {
     if (argc != 2) { std::cerr << "usage: odbc_inspect_fixture <output-dir>\n"; return 2; }
     const fs::path dir = argv[1];
@@ -184,5 +201,12 @@ int main(int argc, char** argv) {
          xbase::dbf_create::Flavor::MSDOS);
     make(dir, "t_vfp", {{"ID", 'N', 4, 0}, {"NAME", 'C', 10, 0}}, {{"1", "vfp"}}, 0,
          xbase::dbf_create::Flavor::VFP);
+    // WM-7c (s10): committed and not applied (C marker); prepared and never
+    // decided (P marker, no group-log row: presumed abort); committed but in a
+    // journal version this build refuses (kept, never replayed).
+    const std::string after = "U 1 1 S 2:" + hex_of("after     ") + "\n";
+    with_journal(dir, "t_recover", "TBJ1 FIXTURE", after + "C 1\n");
+    with_journal(dir, "t_prepared", "TBJ2 FIXTURE", after + "P wm7c-never-decided 1\n");
+    with_journal(dir, "t_badlog", "TBJ9 FIXTURE", after + "C 1\n");
     return 0;
 }

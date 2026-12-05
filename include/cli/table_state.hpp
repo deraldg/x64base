@@ -393,6 +393,20 @@ struct RecoverStats {
 
 bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out = nullptr);
 
+// WM-7c (AIF-177, s10). What an opener that must not replay (a read-only ODBC
+// connection) needs to know about `<dbf>.tbj`, without replaying or removing
+// it. The journal's owner lock is taken and given back to test liveness, as
+// recovery does; nothing else is written.
+//   None           no log, or one that never reached a decision (no C, or a P
+//                  the group log did not decide): the DBF holds committed truth
+//   InProgress     the log's writer is alive (this process or another): its
+//                  transaction is still staging or applying, and readers are
+//                  governed by the table locks (WM-6), not by this log
+//   NeedsRecovery  a decided transaction that no live writer will finish (or
+//                  a log this build cannot judge): the DBF may be stale
+enum class JournalOnOpen { None, InProgress, NeedsRecovery };
+JournalOnOpen inspect_table_buffer_journal(const std::string& dbf_path);
+
 // Write one staged field into the CURRENT record of `area` (AIF-169 P3b). The
 // rule WAL replay uses (COMMIT writes the same rule out inline in
 // cmd_commit.cpp, so the field-write gate still sees COMMIT's own set(); this
