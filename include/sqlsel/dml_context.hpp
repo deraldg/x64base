@@ -11,7 +11,8 @@
 
 #include <memory>
 
-namespace xbase { namespace locks { struct Owner; } }
+namespace xbase { class DbArea; namespace locks { struct Owner; } }
+namespace dottalk { namespace table { class TableStateStore; } }
 
 namespace sqlsel {
 
@@ -26,9 +27,10 @@ namespace sqlsel {
 // driver connection creates its own context, which gets a fresh owner, and
 // makes it current with DmlContextScope for the length of a call.
 //
-// NOT YET PER CONTEXT (WM-3d): the table buffer and the journal are still keyed
-// by work-area slot, and the journal and commit_group still lock under the
-// process owner. Until 3d lands, only the default context is used.
+// WM-3d: a created context also owns its table buffers and journals (a
+// dottalk::table store of its own, locked as the context's owner), and numbers
+// the tables it enlists itself, 0 upward, in place of CLI work-area slots. The
+// default context keeps the CLI's store and its slots.
 class DmlContext;
 
 struct DmlContextDeleter {
@@ -49,6 +51,11 @@ DmlContext& current_dml_context();
 const xbase::locks::Owner& dml_context_owner(const DmlContext& context);
 bool dml_context_transaction_active(const DmlContext& context) noexcept;
 
+// The index `area` has in the CURRENT context's table store: its CLI work-area
+// slot in the default context, and in a created context the number that
+// context gave it on first use (-1 when the context is full).
+int dml_context_area_index(xbase::DbArea& area);
+
 // Makes `context` current on this thread until the scope ends.
 class DmlContextScope {
 public:
@@ -59,6 +66,7 @@ public:
 
 private:
     DmlContext* prior_;
+    dottalk::table::TableStateStore* prior_store_;
 };
 
 } // namespace sqlsel

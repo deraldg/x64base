@@ -623,16 +623,41 @@ endif()
 # into the build tree and runs the driver's own tests, so one CTest run proves
 # both. Windows x64 only, because the driver is.
 if (BUILD_TESTING AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 8)
+  # Only Visual Studio generators take a platform; Ninja (the CI Windows job)
+  # refuses one, and gets x64 from the developer prompt it runs in instead.
+  set(_odbc_check_generator_args)
+  if (CMAKE_GENERATOR MATCHES "^Visual Studio")
+    set(_odbc_check_generator_args --build-generator-platform x64)
+  elseif (CMAKE_MAKE_PROGRAM)
+    set(_odbc_check_generator_args --build-makeprogram "${CMAKE_MAKE_PROGRAM}")
+  endif()
   add_test(NAME odbc_driver_build_and_test
     COMMAND "${CMAKE_CTEST_COMMAND}"
             --build-and-test
             "${CMAKE_SOURCE_DIR}/bindings/odbc"
             "${CMAKE_BINARY_DIR}/odbc-check"
             --build-generator "${CMAKE_GENERATOR}"
-            --build-generator-platform x64
+            ${_odbc_check_generator_args}
             --build-config $<CONFIG>
             --build-noclean
             --test-command "${CMAKE_CTEST_COMMAND}" -C $<CONFIG> --output-on-failure)
   set_tests_properties(odbc_driver_build_and_test PROPERTIES
     LABELS "odbc" TIMEOUT 1800)
+endif()
+
+# AIF-177 WM-3d: per-connection table-state stores. Same trio of translation
+# units as dottalkpp_journal_version_gate_test (src/tests/CMakeLists.txt),
+# declared here because that file is being edited by another lane.
+if (BUILD_TESTING AND TARGET xbase)
+  add_executable(dottalkpp_table_state_store_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_table_state_store.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/table_state.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/common/path_state.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/group_log.cpp)
+  target_link_libraries(dottalkpp_table_state_store_test PRIVATE xbase memo)
+  target_include_directories(dottalkpp_table_state_store_test PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/src
+    ${CMAKE_SOURCE_DIR}/src/cli)
+  add_test(NAME dottalkpp_table_state_store_test COMMAND dottalkpp_table_state_store_test)
 endif()

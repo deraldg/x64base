@@ -26,6 +26,7 @@
 #include "xbase_locks.hpp"        // AIF-178 M1: the journal's owner lock
 
 #include <filesystem>
+#include <optional>      // WM-3d: a created store's owner
 #include <vector>
 
 #ifdef _WIN32
@@ -86,10 +87,72 @@ static bool wal_hex_decode(const std::string& hex, std::string& out) {
 // Static Data
 // ─────────────────────────────────────────────────────────────────────────────
 
-static std::array<AreaState, xbase::MAX_AREA>& state_store() {
-    static std::array<AreaState, xbase::MAX_AREA> state{};
-    return state;
+// WM-3d (AIF-177): one store per SQL connection. See TableStateStore in the
+// header. The default store is the one every CLI path has always used.
+class TableStateStore {
+public:
+    TableStateStore() = default;   // the default store: the process owner
+    explicit TableStateStore(const xbase::locks::Owner& owner) : owner_(owner) {}
+
+    std::array<AreaState, xbase::MAX_AREA> areas{};
+
+    const xbase::locks::Owner& owner() const {
+        // Read through, never copied, for the default store: the process
+        // owner's member can be set after start-up.
+        return owner_ ? *owner_ : xbase::locks::current_owner();
+    }
+    bool is_default() const noexcept { return !owner_; }
+
+private:
+    std::optional<xbase::locks::Owner> owner_;
+};
+
+static TableStateStore& default_table_state_store() {
+    static TableStateStore* store = new TableStateStore();   // never destroyed: used at exit
+    return *store;
 }
+
+static thread_local TableStateStore* t_table_state_store = nullptr;
+
+static TableStateStore& current_table_state_store() {
+    return t_table_state_store ? *t_table_state_store : default_table_state_store();
+}
+
+static std::array<AreaState, xbase::MAX_AREA>& state_store() {
+    return current_table_state_store().areas;
+}
+
+void TableStateStoreDeleter::operator()(TableStateStore* store) const noexcept {
+    if (!store) return;
+    // A connection that goes away releases what it holds: open logs close and
+    // their owner locks are returned, exactly as clear_journal_state does.
+    TableStateStore* prior = t_table_state_store;
+    t_table_state_store = store;
+    for (int i = 0; i < xbase::MAX_AREA; ++i) {
+        try { clear_journal_state(i); } catch (...) {}
+    }
+    t_table_state_store = prior;
+    delete store;
+}
+
+TableStateStorePtr create_table_state_store(const xbase::locks::Owner& owner) {
+    return TableStateStorePtr(new TableStateStore(owner));
+}
+
+const xbase::locks::Owner& store_lock_owner() {
+    return current_table_state_store().owner();
+}
+
+void set_current_table_state_store(TableStateStore* store) noexcept {
+    t_table_state_store = store;
+}
+
+TableStateStoreScope::TableStateStoreScope(TableStateStore* store) noexcept
+    : prior_(t_table_state_store) {
+    if (store) t_table_state_store = store;
+}
+
+TableStateStoreScope::~TableStateStoreScope() { t_table_state_store = prior_; }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Helpers
@@ -276,7 +339,7 @@ void set_journal_path(int area0, const std::string& path) {
 static void release_journal_lock(BufferJournalInfo& j) {
     if (j.owns_log && !j.lock_path.empty()) {
         std::string ignored;
-        (void)xbase::locks::unlock_path(j.lock_path, xbase::locks::current_owner(), &ignored);
+        (void)xbase::locks::unlock_path(j.lock_path, store_lock_owner(), &ignored);
     }
     j.owns_log = false;
     j.lock_path.clear();
@@ -682,7 +745,7 @@ bool journal_note_buffer_on(int area0, const std::string& table_name, JournalOpe
         want = table_name + ".tbj";
     } else if (!j.path.empty()) {
         want = j.path;
-    } else if (g_area_file_resolver) {
+    } else if (g_area_file_resolver && current_table_state_store().is_default()) {
         const std::string file = g_area_file_resolver(area0);
         if (!file.empty()) { want = file + ".tbj"; header_name = file; }
     }
@@ -714,7 +777,7 @@ bool journal_note_buffer_on(int area0, const std::string& table_name, JournalOpe
     std::string lock_err;
     xbase::locks::PathLockFailure lock_failure;
     if (!held_here &&
-        !xbase::locks::try_lock_path(lock, xbase::locks::current_owner(), &lock_err, &lock_failure)) {
+        !xbase::locks::try_lock_path(lock, store_lock_owner(), &lock_err, &lock_failure)) {
         if (lock_failure == xbase::locks::PathLockFailure::Io)
             return journal_refuse_open(j, want,
                 "  Journal owner lock I/O failure: " + lock_err + ".\n",
@@ -734,7 +797,7 @@ bool journal_note_buffer_on(int area0, const std::string& table_name, JournalOpe
         const bool keep_lock = held_here;
         if (!keep_lock) {
             std::string ignored;
-            (void)xbase::locks::unlock_path(lock, xbase::locks::current_owner(), &ignored);
+            (void)xbase::locks::unlock_path(lock, store_lock_owner(), &ignored);
         }
         return journal_refuse_open(j, want,
             "  It holds a COMMITTED transaction that has not been recovered yet (a\n"
@@ -751,7 +814,7 @@ bool journal_note_buffer_on(int area0, const std::string& table_name, JournalOpe
         j.open = false;
         if (!held_here) {
             std::string ignored;
-            (void)xbase::locks::unlock_path(lock, xbase::locks::current_owner(), &ignored);
+            (void)xbase::locks::unlock_path(lock, store_lock_owner(), &ignored);
         }
         return false;
     }
@@ -1096,7 +1159,7 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
     const std::string lock = path + ".lock";
     {
         std::string lock_err;
-        if (!xbase::locks::try_lock_path(lock, xbase::locks::current_owner(), &lock_err)) {
+        if (!xbase::locks::try_lock_path(lock, store_lock_owner(), &lock_err)) {
             std::cout << "RECOVER: " << path << " belongs to a live session ("
                       << describe_lock_holder(lock) << "); not replayed, not removed.\n"
                          "  It is recovered at the next USE after that session ends.\n";
@@ -1110,7 +1173,7 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
         std::string p;
         ~LockReturn() {
             std::string ignored;
-            (void)xbase::locks::unlock_path(p, xbase::locks::current_owner(), &ignored);
+            (void)xbase::locks::unlock_path(p, store_lock_owner(), &ignored);
         }
     } lock_return{lock};
 

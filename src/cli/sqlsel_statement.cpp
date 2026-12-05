@@ -4384,22 +4384,38 @@ struct SqlTransactionState {
 // context, whose owner is the process owner, so nothing it does changes.
 class DmlContext {
 public:
-    explicit DmlContext(xbase::locks::Owner owner) : owner_(std::move(owner)) {}
+    explicit DmlContext(xbase::locks::Owner owner, bool own_store)
+        : owner_(std::move(owner)),
+          store_(own_store ? dottalk::table::create_table_state_store(owner_) : nullptr) {}
     SqlTransactionState transaction;
     const xbase::locks::Owner& owner() const noexcept { return owner_; }
+    // WM-3d: null for the default context, which uses the CLI's store.
+    dottalk::table::TableStateStore* store() const noexcept { return store_.get(); }
+
+    // WM-3d: a created context numbers its own tables. A linear search, as
+    // enlistment_for is: a connection enlists a handful of tables.
+    int index_of(xbase::DbArea& area) {
+        for (std::size_t i = 0; i < areas_.size(); ++i)
+            if (areas_[i] == &area) return static_cast<int>(i);
+        if (static_cast<int>(areas_.size()) >= xbase::MAX_AREA) return -1;
+        areas_.push_back(&area);
+        return static_cast<int>(areas_.size()) - 1;
+    }
 
 private:
     xbase::locks::Owner owner_;
+    dottalk::table::TableStateStorePtr store_;
+    std::vector<xbase::DbArea*> areas_;
 };
 
 void DmlContextDeleter::operator()(DmlContext* context) const noexcept { delete context; }
 
 DmlContextPtr create_dml_context() {
-    return DmlContextPtr(new DmlContext(xbase::locks::new_owner()));
+    return DmlContextPtr(new DmlContext(xbase::locks::new_owner(), true));
 }
 
 DmlContext& default_dml_context() {
-    static DmlContext context(xbase::locks::current_owner());
+    static DmlContext context(xbase::locks::current_owner(), false);
     return context;
 }
 
@@ -4419,12 +4435,29 @@ bool dml_context_transaction_active(const DmlContext& context) noexcept {
     return context.transaction.active;
 }
 
-DmlContextScope::DmlContextScope(DmlContext& context) noexcept
-    : prior_(t_current_dml_context) {
-    t_current_dml_context = &context;
+int dml_context_area_index(xbase::DbArea& area) {
+    DmlContext& context = current_dml_context();
+    if (!context.store()) return cli::slot_of_area(&area);
+    return context.index_of(area);
 }
 
-DmlContextScope::~DmlContextScope() { t_current_dml_context = prior_; }
+// The table store follows the context: entering a created context makes its
+// buffers and journals current; entering the default context restores the
+// CLI's, even inside a created one.
+static thread_local dottalk::table::TableStateStore* t_dml_store = nullptr;
+
+DmlContextScope::DmlContextScope(DmlContext& context) noexcept
+    : prior_(t_current_dml_context), prior_store_(t_dml_store) {
+    t_current_dml_context = &context;
+    t_dml_store = context.store();
+    dottalk::table::set_current_table_state_store(t_dml_store);
+}
+
+DmlContextScope::~DmlContextScope() {
+    t_current_dml_context = prior_;
+    t_dml_store = prior_store_;
+    dottalk::table::set_current_table_state_store(t_dml_store);
+}
 
 SqlTransactionState& sql_transaction_state() {
     return current_dml_context().transaction;
@@ -4618,7 +4651,7 @@ bool enlist_sql_transaction(xbase::DbArea& area, DmlPreparationError& failure) {
     // cli::commit::commit_group is the answer that replaces it: N journals, one
     // decision row, and presumed abort for everything that does not reach it.
     // Enlisting a second table is now an APPEND.
-    const int area0 = cli::slot_of_area(&area);
+    const int area0 = dml_context_area_index(area);   // WM-3d: the context's numbering
     if (area0 < 0) {
         error = "could not determine the target work area";
         return false;
@@ -5152,7 +5185,7 @@ bool execute_insert_statement(const std::string& statement) {
     // that decides record identity is the shape this tree keeps consolidating,
     // so it is one function now and this call is the same arithmetic.
     std::uint64_t next_recno = dottalk::table::next_insert_key(
-        cli::slot_of_area(table.area), table.area->recCount64());
+        dml_context_area_index(*table.area), table.area->recCount64());
     for (const auto& group : groups) {
         const auto expressions = split_csv(group);
         if (expressions.size() != fields.size()) {

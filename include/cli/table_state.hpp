@@ -20,6 +20,9 @@
 #include <string>
 
 #include "xbase.hpp"  // for xbase::MAX_AREA
+#include <memory>     // WM-3d: TableStateStorePtr
+
+namespace xbase { namespace locks { struct Owner; } }
 
 namespace dottalk::table {
 
@@ -402,6 +405,51 @@ std::uint64_t next_insert_key(int area0, std::uint64_t rec_count);
 inline bool in_range(int area0) {
     return area0 >= 0 && area0 < xbase::MAX_AREA;
 }
+
+// ---------------------------------------------------------------------------
+// WM-3d (AIF-177): WHOSE buffers and journals.
+//
+// Every function above takes an area index and reads one store of AreaState.
+// There used to be exactly one, so a second SQL connection in the same process
+// would have staged into the CLI's work areas. Now there is a store per
+// connection: the CLI's default store (indexes are its work-area slots, locks
+// are taken as the process owner, exactly as before) and any number made by
+// create_table_state_store(), each with its own lock owner and its own index
+// space. TableStateStoreScope makes one current on this thread; with none, the
+// default is current. Nothing that runs under the default store changes.
+//
+// Index meaning in a created store is the creator's: an ODBC connection hands
+// out its own 0..MAX_AREA-1. The work-area resolver (set_area_file_resolver)
+// is the CLI's and serves only the default store; a created store resolves a
+// journal's table through the path journal_note_buffer_on was given.
+class TableStateStore;
+struct TableStateStoreDeleter {
+    void operator()(TableStateStore* store) const noexcept;
+};
+using TableStateStorePtr = std::unique_ptr<TableStateStore, TableStateStoreDeleter>;
+
+// A new, empty store whose journal locks are taken as `owner`.
+TableStateStorePtr create_table_state_store(const xbase::locks::Owner& owner);
+
+// The owner the CURRENT store locks its journals under: the process owner for
+// the default store.
+const xbase::locks::Owner& store_lock_owner();
+
+// Makes `store` current on this thread (null = the default store). The
+// low-level form of TableStateStoreScope, for a caller that keeps its own
+// prior value (sqlsel::DmlContextScope).
+void set_current_table_state_store(TableStateStore* store) noexcept;
+
+class TableStateStoreScope {
+public:
+    explicit TableStateStoreScope(TableStateStore* store) noexcept;  // null = no change
+    ~TableStateStoreScope();
+    TableStateStoreScope(const TableStateStoreScope&) = delete;
+    TableStateStoreScope& operator=(const TableStateStoreScope&) = delete;
+
+private:
+    TableStateStore* prior_;
+};
 
 // Debug helper
 void test_add_change(int area0, std::uint64_t recno, std::uint64_t flags = CHANGE_UPDATE,

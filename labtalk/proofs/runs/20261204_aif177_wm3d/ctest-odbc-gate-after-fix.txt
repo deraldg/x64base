@@ -1,0 +1,75 @@
+UpdateCTestConfiguration  from :D:/code/ccode/build/DartConfiguration.tcl
+Parse Config file:D:/code/ccode/build/DartConfiguration.tcl
+Test project D:/code/ccode/build
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 9
+    Start 9: odbc_driver_build_and_test
+
+9: Test command: "C:\Program Files\CMake\bin\ctest.exe" "--build-and-test" "D:/code/ccode/bindings/odbc" "D:/code/ccode/build/odbc-check" "--build-generator" "Visual Studio 17 2022" "--build-generator-platform" "x64" "--build-config" "Release" "--build-noclean" "--test-command" "C:/Program Files/CMake/bin/ctest.exe" "-C" "Release" "--output-on-failure"
+9: Working Directory: D:/code/ccode/build/src
+9: Test timeout computed to be: 1800
+9: Internal cmake changing into directory: D:/code/ccode/build/odbc-check
+9: ======== CMake output     ======
+9: Selecting Windows SDK version 10.0.26100.0 to target Windows 10.0.26300.
+9: == Build vectors (AIF-044) ==
+9:    areas=512 fields=256 rows=9223372036854775807 index_slots=5
+9:    x64 record hard=16777216 advisory=65536
+9:    depth caps relation=24 workspace=32
+9:    x64 names default=128/128 max=256/256 table-buffer changes=10000 prompt='.'
+9: Configuring done (0.1s)
+9: Generating done (0.2s)
+9: Build files have been written to: D:/code/ccode/build/odbc-check
+9: ======== End CMake output ======
+9: Change Dir: 'D:/code/ccode/build/odbc-check'
+9: 
+9: Run Build Command(s): "C:/Program Files/Microsoft Visual Studio/2022/Community/MSBuild/Current/Bin/amd64/MSBuild.exe" ALL_BUILD.vcxproj /p:Configuration=Release /p:Platform=x64 /p:VisualStudioVersion=17.0 /v:m
+9: MSBuild version 17.14.60+43b635718 for .NET Framework
+9: 
+9:   Checking File Globs
+9:   The vcpkg manifest was disabled, but we found a manifest file in D:\code\ccode\. You may want to enable vcpkg manifests in your properties page or pass /p:VcpkgEnableManifest=true to the msbuild invocation.
+9:   xbase.vcxproj -> D:\code\ccode\build\odbc-check\_xbase\Release\xbase.lib
+9:   The vcpkg manifest was disabled, but we found a manifest file in D:\code\ccode\. You may want to enable vcpkg manifests in your properties page or pass /p:VcpkgEnableManifest=true to the msbuild invocation.
+9:   memo.vcxproj -> D:\code\ccode\build\odbc-check\_memo\Release\memo.lib
+9:   The vcpkg manifest was disabled, but we found a manifest file in D:\code\ccode\. You may want to enable vcpkg manifests in your properties page or pass /p:VcpkgEnableManifest=true to the msbuild invocation.
+9:   memo_zoo.vcxproj -> D:\code\ccode\build\odbc-check\_memo\Release\memo_zoo.exe
+9:   The vcpkg manifest was disabled, but we found a manifest file in D:\code\ccode\. You may want to enable vcpkg manifests in your properties page or pass /p:VcpkgEnableManifest=true to the msbuild invocation.
+9:   sqlsel_native.vcxproj -> D:\code\ccode\build\odbc-check\Release\sqlsel_native.lib
+9:   The vcpkg manifest was disabled, but we found a manifest file in D:\code\ccode\. You may want to enable vcpkg manifests in your properties page or pass /p:VcpkgEnableManifest=true to the msbuild invocation.
+9:   odbc_session_spike.vcxproj -> D:\code\ccode\build\odbc-check\Release\odbc_session_spike.lib
+9:   The vcpkg manifest was disabled, but we found a manifest file in D:\code\ccode\. You may want to enable vcpkg manifests in your properties page or pass /p:VcpkgEnableManifest=true to the msbuild invocation.
+9:   odbc_connection_test.vcxproj -> D:\code\ccode\build\odbc-check\Release\odbc_connection_test.exe
+9:   The vcpkg manifest was disabled, but we found a manifest file in D:\code\ccode\. You may want to enable vcpkg manifests in your properties page or pass /p:VcpkgEnableManifest=true to the msbuild invocation.
+9:   odbc_session_test.vcxproj -> D:\code\ccode\build\odbc-check\Release\odbc_session_test.exe
+9:   The vcpkg manifest was disabled, but we found a manifest file in D:\code\ccode\. You may want to enable vcpkg manifests in your properties page or pass /p:VcpkgEnableManifest=true to the msbuild invocation.
+9:   odbc_sqlsel_test.vcxproj -> D:\code\ccode\build\odbc-check\Release\odbc_sqlsel_test.exe
+9:   The vcpkg manifest was disabled, but we found a manifest file in D:\code\ccode\. You may want to enable vcpkg manifests in your properties page or pass /p:VcpkgEnableManifest=true to the msbuild invocation.
+9:   x64base_odbc.vcxproj -> D:\code\ccode\build\odbc-check\Release\x64base_odbc.dll
+9: 
+9: Running test command: "C:/Program Files/CMake/bin/ctest.exe" "-C" "Release" "--output-on-failure"
+9: Test project D:/code/ccode/build/odbc-check
+9:     Start 1: odbc_native_session_isolation
+9: 1/3 Test #1: odbc_native_session_isolation ....   Passed    0.11 sec
+9:     Start 2: odbc_driver_manager_connection
+9: 2/3 Test #2: odbc_driver_manager_connection ...   Passed    0.42 sec
+9:     Start 3: odbc_standalone_sqlsel
+9: 3/3 Test #3: odbc_standalone_sqlsel ...........   Passed    0.24 sec
+9: 
+9: 100% tests passed, 0 tests failed out of 3
+9: 
+9: Total Test time (real) =   0.79 sec
+1/1 Test #9: odbc_driver_build_and_test .......   Passed    3.29 sec
+
+The following tests passed:
+	odbc_driver_build_and_test
+
+100% tests passed, 0 tests failed out of 1
+
+Label Time Summary:
+odbc    =   3.29 sec*proc (1 test)
+
+Total Test time (real) =   3.31 sec

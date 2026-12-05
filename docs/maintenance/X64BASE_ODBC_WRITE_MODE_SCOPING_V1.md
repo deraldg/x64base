@@ -829,6 +829,33 @@ order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when 
     wrapper, `transaction_active`, the dispatch). 3e moves the DML into the
     shared library and removes the last two. `tuple_builder.cpp` carries 10
     more blocks of its own; not touched here.
+- **WM-3d done** (2026-12-04 PT, review-needed until committed).
+  - Table buffers and journals now live in a `dottalk::table::TableStateStore`
+    (`include/cli/table_state.hpp`). The CLI keeps the default store: its
+    indexes are work-area slots and it locks as the process owner, so nothing
+    the CLI does changes (SQLSEL 18 transcripts identical apart from
+    timestamps). `create_table_state_store(owner)` makes a store with its own
+    lock owner; `TableStateStoreScope` makes one current on a thread. All seven
+    journal-lock sites take `store_lock_owner()`.
+  - A created `DmlContext` owns a store and numbers the tables it enlists 0
+    upward (`dml_context_area_index`) in place of CLI slots; `DmlContextScope`
+    switches the store with the context. Destroying a store closes its
+    journals and returns their locks.
+  - Test `dottalkpp_table_state_store_test` (12 markers): a new store starts
+    empty, stores do not see each other's buffers, scopes nest, a store locks
+    as its own owner, a second store (and the CLI's) is refused a journal
+    another store holds as a FOREIGN owner, and the journal opens again once
+    the holder is destroyed.
+  - Known limits, each for a later step: the CLI's work-area resolver serves
+    the default store only, so a created store reopens a journal from the path
+    it was given; the group-commit decision log and its row key stay
+    process-wide; the INX/CNX re-sort during COMMIT still runs CLI commands on
+    CLI slots (WM-8); the driver's SELECT overlay of its own buffer is WM-5.
+  - Drift gate fix, same commit: `odbc_driver_build_and_test` passed
+    `--build-generator-platform x64` to every generator, and Ninja (the CI
+    Windows job) refuses a platform. Now only Visual Studio generators get it;
+    others get `--build-makeprogram`. Re-measured green on Visual Studio; the
+    Ninja path is a code-read fix, not yet run.
 
 ---
 

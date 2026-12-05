@@ -1,0 +1,25 @@
+WM3D_S0_new_store_is_empty:.T.
+WM3D_S1_default_store_unchanged:.T.
+WM3D_S1_store_keeps_its_own_buffer:.T.
+WM3D_S2_nested_scope_switches:.T.
+WM3D_S2_inner_scope_restores_outer:.T.
+WM3D_S3_store_has_its_own_owner:.T.
+WM3D_S3_default_store_is_the_process:.T.
+WM3D_S4_first_store_opens_the_journal:.T.
+TABLE BUFFER: journal NOT opened -- C:\Users\deral\AppData\Local\Temp\dottalkpp_wm3d_store\WM3D.dbf.tbj
+  Another session owns this journal (GRIMWOOD:70124:1796440590614:session:1).
+  Its transaction is still open; this one cannot share the log.
+  Buffered changes are still held in memory, but COMMIT will refuse
+  until this is resolved, because a commit with no write-ahead log
+  is exactly what TABLE BUFFER PERSISTENT promises not to do.
+WM3D_S4_second_store_is_refused:.T.
+WM3D_S4_refused_as_foreign_owner:.T.
+TABLE BUFFER: journal NOT opened -- C:\Users\deral\AppData\Local\Temp\dottalkpp_wm3d_store\WM3D.dbf.tbj
+  Another session owns this journal (GRIMWOOD:70124:1796440590614:session:1).
+  Its transaction is still open; this one cannot share the log.
+  Buffered changes are still held in memory, but COMMIT will refuse
+  until this is resolved, because a commit with no write-ahead log
+  is exactly what TABLE BUFFER PERSISTENT promises not to do.
+WM3D_S4_cli_store_is_refused_too:.T.
+WM3D_S5_freed_journal_opens_for_another_store:.T.
+TABLE STATE STORE: PASS -- 12 of 12 marker(s)
