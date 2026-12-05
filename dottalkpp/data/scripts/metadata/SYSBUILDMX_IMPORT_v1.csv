@@ -1,0 +1,40 @@
+MX_ID,OS,COMPILER,ARCH,CONFIG,PRESET,INDEX_MODE,PRODUCT,PROFILE,TV,GUI,WX,PYDT,ODBC,TIER,RUNS_ON,STATE,EVIDENCE
+CI_WIN_CORE,Windows,MSVC Ninja,x64,Release,core-vcpkg,NONE,LEAN,PROD,F,F,F,F,T,push,GitHub ci.yml on push/PR main,configured,.github/workflows/ci.yml. Run status not checked. odbc gate predicted to fail here (Ninja + platform x64)
+CI_LINUX_CORE,Linux,GCC Ninja,x64,Release,core-vcpkg,NONE,LEAN,PROD,F,F,F,F,F,push,GitHub ci.yml on push/PR main,configured,.github/workflows/ci.yml. Run status not checked
+CI_WIN_MSVC,Windows,MSVC VS2022,x64,Release,(inline -D),LMDB,DEVELOPMENT,DEV,T,F,F,F,T,push,GitHub build-windows.yml main,configured,.github/workflows/build-windows.yml target dottalkpp only
+REL_WIN_PROMD,Windows,MSVC VS2022,x64,Release,pro-md +sqlite-tool,LMDB,DEVELOPMENT,DEV,T,F,F,F,T,release,GitHub release.yml on tag,configured,Shipped v1.2.0-beta. Ships EXTRA_DIAGNOSTICS=ON and DEV surface
+LOCAL_WIN_DEV,Windows,MSVC VS2022,x64,Release,build.ps1 (pro-md-like),LMDB,DEVELOPMENT,DEV,T,T,F,F,T,manual,Grimwood D:\code\ccode\build,running,CMakeCache 2026-12-04
+LOCAL_WSL_LEAN,Linux (WSL),GCC Ninja,x64,Release,wsl-lean,LMDB,DEVELOPMENT,DEV,F,F,F,F,F,prepush,Grimwood wslbuild.sh via dual_build_check.ps1,running,Derald's last gate before push (manual)
+LOCAL_ODBC_SPIKE,Windows,MSVC VS2022,x64,Release,bindings/odbc,NONE,LEAN,n/a,F,F,F,F,T,manual,build-odbc-spike,running,CMakeCache 2026-12-01; now also built by CTest odbc_driver_build_and_test
+LOCAL_ODBC_INSPECT,Windows,MSVC VS2022,x64,Release,tools/odbc_inspect,NONE,LEAN,n/a,F,F,F,F,T,manual,build-odbc-inspect,running,CMakeCache 2026-12-03
+PRESET_WIN_CORE,Windows,MSVC VS2022,x64,Release,windows-core,NONE,LEAN,PROD,F,F,F,F,F,none,no runner,unrun,Preset defined only
+PRESET_WIN_LEAN_TABLE,Windows,MSVC VS2022,x64,Release,windows-lean-table,NONE,LEAN,PROD,F,F,F,T,F,none,no runner,unrun,Only preset with pydottalk
+PRESET_WIN_LEAN_LMDB,Windows,MSVC VS2022,x64,Release,windows-lean-lmdb,LMDB,LEAN,PROD,F,F,F,F,F,none,no runner,unrun,
+PRESET_WIN_EDU_LMDB,Windows,MSVC VS2022,x64,Release,windows-educational-lmdb,LMDB,EDUCATIONAL,PROD,F,F,F,F,F,none,no runner,unrun,Only EDUCATIONAL build
+PRESET_WIN_DEV_LMDB,Windows,MSVC VS2022,x64,Release,windows-development-lmdb,LMDB,DEVELOPMENT,DEV,F,F,F,F,F,none,no runner,unrun,
+PRESET_INDEX_VCPKG,any,Ninja,x64,Release,index-vcpkg,LMDB,LEAN,PROD,F,F,F,F,F,none,no runner,unrun,
+PRESET_PROMD_LABTALK,Windows,MSVC VS2022,x64,Release,pro-md-labtalk,LMDB,DEVELOPMENT,DEV,T,F,F,T,F,none,no runner,unrun,
+PRESET_ANSI_MT,Windows,MSVC VS2022,x64,Release,ansi-mt,LMDB,DEVELOPMENT,DEV,F,F,F,F,F,none,no runner,unrun,Only /MT build
+PRESET_WSL_OLD,Linux,GCC Ninja,x64,Release,wsl,LMDB,DEVELOPMENT,DEV,F,F,F,F,F,none,superseded by wsl-lean,dead,
+PRESET_WSL_GUI_CORE,Linux,GCC Ninja,x64,Release,wsl-gui-core,LMDB,DEVELOPMENT,DEV,F,T,F,F,F,none,no runner,unrun,
+PRESET_CORE,any,Ninja,x64,Release,core,NONE,LEAN,PROD,F,F,F,F,F,none,no runner,unrun,System deps variant of core-vcpkg
+GAP_DEBUG,Windows,MSVC VS2022,x64,Debug,(none),LMDB,DEVELOPMENT,DEV,T,T,F,F,T,none,never automated,dead,No Debug build in any CI or gate
+GAP_LEGACY_INDEX,any,any,x64,Release,(none),LEGACY,any,any,F,F,F,F,F,none,only a bare cmake -S . -B build,dead,LEGACY is the CMake default yet no preset or CI selects it
+GAP_PROFESSIONAL,any,any,x64,Release,(none),any,PROFESSIONAL,PROD,F,F,F,F,F,none,never,dead,Product value with no preset
+GAP_WX,Windows,MSVC VS2022,x64,Release,(none),LMDB,DEVELOPMENT,DEV,T,T,T,F,F,none,manual build.ps1 -WithWx,unrun,wx GUI has no preset and no CI
+GAP_X86,Windows,MSVC,x86,Release,(none),any,any,any,F,F,F,F,F,none,never,dead,ODBC-X86 open item; ODBC CMake refuses x86
+GAP_MACOS,macOS,Clang,arm64,Release,(none),any,any,any,F,F,F,F,F,none,never,dead,16 __APPLE__ branches never compiled
+GAP_SANITIZERS,Linux,GCC/Clang,x64,Debug,(none),LMDB,DEVELOPMENT,DEV,F,F,F,F,F,none,never,dead,No ASan/UBSan and MEMORYCHECK_COMMAND empty
+P1_PUSH_WIN_DEV_ODBC,Windows,MSVC VS2022,x64,Release,windows-development-lmdb,LMDB,DEVELOPMENT,DEV,F,F,F,F,T,push,GitHub CI (required check),proposed,Replaces build-windows.yml inline flags; includes odbc_driver_build_and_test
+P1_PUSH_WIN_CORE,Windows,MSVC Ninja,x64,Release,core-vcpkg,NONE,LEAN,PROD,F,F,F,F,T,push,GitHub CI ci.yml (keep),proposed,Needs the odbc gate to drop --build-generator-platform under Ninja
+P1_PUSH_LINUX_CORE,Linux,GCC Ninja,x64,Release,core-vcpkg,NONE,LEAN,PROD,F,F,F,F,F,push,GitHub CI ci.yml (keep),proposed,
+P1_PUSH_LINUX_LMDB,Linux,GCC Ninja,x64,Release,wsl-lean,LMDB,DEVELOPMENT,DEV,F,F,F,F,F,push,GitHub CI + local dual_build_check,proposed,Same build Derald already runs last before push
+P2_NIGHTLY_WIN_DEBUG,Windows,MSVC VS2022,x64,Debug,windows-development-lmdb-debug (new),LMDB,DEVELOPMENT,DEV,F,F,F,F,T,nightly,GitHub schedule cron,proposed,Debug CRT asserts + ctest
+P2_NIGHTLY_LINUX_ASAN,Linux,Clang Ninja,x64,Debug,linux-asan (new),LMDB,DEVELOPMENT,DEV,F,F,F,F,F,nightly,GitHub schedule cron,proposed,ASan + UBSan; full ctest
+P2_NIGHTLY_WIN_WX,Windows,MSVC VS2022,x64,Release,windows-wx (new),LMDB,DEVELOPMENT,DEV,T,T,T,F,F,nightly,GitHub schedule cron,proposed,Build-only plus gui core tests
+P2_NIGHTLY_PRODUCTS,Windows,MSVC VS2022,x64,Release,lean-lmdb; educational-lmdb; professional (new),LMDB,each,PROD,F,F,F,F,F,nightly,GitHub schedule cron (matrix),proposed,Build-only per product; proves COMPONENT_* off paths compile
+P2_NIGHTLY_PYDT,Windows,MSVC VS2022,x64,Release,windows-lean-table,NONE,LEAN,PROD,F,F,F,T,F,nightly,GitHub schedule cron,proposed,pydottalk smoke
+P2_NIGHTLY_GUI_CORE,Linux,GCC Ninja,x64,Release,wsl-gui-core,LMDB,DEVELOPMENT,DEV,F,T,F,F,F,nightly,GitHub schedule cron,proposed,
+P3_RELEASE_PROMD,Windows,MSVC VS2022,x64,Release,pro-md +sqlite-tool,LMDB,DEVELOPMENT,DEV,T,F,F,F,T,release,release.yml (keep) + ctest -L odbc,proposed,Also require P1 and P2 green on the tagged commit
+P4_WEEKLY_CLANG_CL,Windows,clang-cl,x64,Release,windows-clang (new),LMDB,DEVELOPMENT,DEV,F,F,F,F,F,weekly,GitHub schedule cron,proposed,Second compiler for warnings and conformance
+P4_ONDEMAND_X86_ODBC,Windows,MSVC VS2022,x86,Release,bindings/odbc x86 (new),NONE,LEAN,n/a,F,F,F,F,T,manual,workflow_dispatch,proposed,Only if ODBC-X86 is ruled in

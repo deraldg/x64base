@@ -1,0 +1,71 @@
+OPT_ID,KIND,SCOPE,DEFLT,CHOICES,SET_BY,EFFECT,SRC_USES,STATE,COVERED,NOTE
+DOTTALK_INDEX_MODE,cache,root,LEGACY (derived),NONE;LEGACY;LMDB,presets; cmake -D,Authoritative index engine; sets DOTTALK_HAS_XINDEX and forces DOTTALK_WITH_INDEX,0,live,NONE: ci core-vcpkg win+linux. LMDB: local build; release pro-md; wsl-lean. LEGACY: no preset or CI,Empty on first configure: LMDB if WITH_INDEX=ON else LEGACY. Cached after that
+DOTTALK_WITH_INDEX,option,root,OFF,ON;OFF,build.ps1 -NoIndex; compat,Compat output of INDEX_MODE. Macro read by memo and xindex (PUBLIC),21,forced,same as INDEX_MODE,FORCE-overwritten from INDEX_MODE. build.ps1 -NoIndex on an already configured dir is silently ignored
+DOTTALK_HAS_XINDEX,derived,root,1,0;1,INDEX_MODE,Compiles xindex (CDX/INX) paths; 0 only when INDEX_MODE=NONE,79,derived,1: local build; release. 0: ci core-vcpkg; ODBC driver,Most-read build macro in the tree
+DOTTALK_PRODUCT,cache,root,DEVELOPMENT,LEAN;PROFESSIONAL;EDUCATIONAL;DEVELOPMENT,presets; cmake -D,Selects the DOTTALK_COMPONENT_* set and the package manifest,0,live,LEAN: ci core. DEVELOPMENT: local; release; wsl-lean. EDUCATIONAL: preset only. PROFESSIONAL: never,build.ps1 never passes it so build.ps1 builds are always DEVELOPMENT
+DOTTALK_COMPONENT_EDU_ESSENTIALS,derived,root,1,1,always ON,Defined for every build,0,inert,n/a,No source reads it
+DOTTALK_COMPONENT_LABTALK,derived,root,0/1 by product,0;1,PRODUCT,LabTalk education surface,6,derived,1: local; release. 0: ci core; ODBC,ON for EDUCATIONAL and DEVELOPMENT
+DOTTALK_COMPONENT_MAINTENANCE,derived,root,0/1 by product,0;1,PRODUCT,Maintenance command surface,1,derived,as LABTALK,DEVELOPMENT only
+DOTTALK_COMPONENT_EXTERNAL,derived,root,0/1 by product,0;1,PRODUCT,External-tool command surface,4,derived,as LABTALK,DEVELOPMENT only
+DOTTALK_COMPONENT_DEV,derived,root,0/1 by product,0;1,PRODUCT,Developer component flag; feeds WITH_DEV,0,derived,as LABTALK,Read via DOTTALK_WITH_DEV
+DOTTALK_WITH_EDUCATION,option,root,ON,ON;OFF,compat,None: FORCE-set from PRODUCT,0,inert,n/a,A -D value is overwritten. No source reads it
+DOTTALK_WITH_DEV,option,root+src,ON (DEV) / OFF (PROD),ON;OFF,PRODUCT (forced); wsl-lean preset,Developer tools and transitional aliases,7,forced,1: local; release; wsl-lean. 0: ci core,FORCE-set from PRODUCT so the profile default and -D are ignored. Declared twice (root and src)
+DOTTALK_PROFILE,cache,root,DEV,DEV;PROD,presets; build.ps1 (DEV),Defaults for EXTRA_DIAGNOSTICS and MAX_AREA; defines DOTTALK_PROFILE_<P>=1,0,live,PROD: ci core. DEV: everything else,DOTTALK_PROFILE_DEV/PROD macros have no source readers
+DOTTALK_EXTRA_DIAGNOSTICS,option,root,ON (DEV) / OFF (PROD),ON;OFF,PROFILE,Extra internal diagnostics and logging,9,live,ON: local; release. OFF: ci core,Release artifact (pro-md) ships with diagnostics ON
+DOTTALK_MAX_AREA,cache,root,256 DEV / 128 PROD,int,PROFILE,Defined on every target,0,inert,n/a,Superseded by DOTTALK_MAX_AREAS (build vectors). No source reads it
+DOTTALK_WITH_TV,option,root+src,OFF,ON;OFF,presets; build.ps1 (default ON; -NoTV),Requests Turbo Vision; real gate is tvision found,16,live,ON: local build; release; pro-md. OFF: ci core; wsl*,Source tests defined(DOTTALK_WITH_TV) or defined(DOTTALK_TV_AVAILABLE)
+DOTTALK_TV_AVAILABLE,derived,root,0/1,0;1,tvision found,Turbo Vision UI code,38,derived,as WITH_TV,Always defined (0 or 1) so the defined() tests in include/test.h palette_test.h src/tv/* are always true. Latent: only safe while those files build only with TV
+DOTTALK_TV_TESTS,option,root,ON,ON;OFF,default,Builds the tv_probe test,0,live,local build,No CI build has TV
+DOTTALK_WITH_GUI,option,root+src,OFF,ON;OFF,build.ps1 (default ON; -NoGui); wsl-gui-core,GUI-neutral services (dottalk_gui_core),0,live,local build (ON). wsl-gui-core preset has no known runner,Not in CI
+DOTTALK_WITH_WX,option,root+src,OFF,ON;OFF,build.ps1 -WithWx,wxWidgets GUI frontend (dottalk_wb; wb_next),0,live,none automated; manual -WithWx only,Windows MSVC only. Not in any preset or CI
+BUILD_PYDOTTALK,option,root,OFF,ON;OFF,build.ps1 -WithPyDotTalk; pro-md-labtalk; windows-lean-table,Python bindings,0,live,none automated,build.ps1 wipes the build dir when this flips
+DOTTALK_WITH_RELATIONS,option,root,ON,ON;OFF,default,One block in shell_commands.cpp,1,live,ON everywhere,Relations are really gated by __has_include probe HAVE_RELATIONS. OFF never built
+DOTTALK_BUILD_METACOLLECT,option,root,OFF,ON;OFF,manual,Builds metacollect tool,0,live,manual,Tool target
+DOTTALK_BUILD_UIDEF_WORKBENCH,option,root,OFF,ON;OFF,manual,Generated uidef Workbench,0,live,manual,Tool target
+DOTTALK_BUILD_BBSD,option,root,ON,ON;OFF,default,Builds dottalk_bbsd daemon,0,live,local build; release,
+DOTTALK_SKIP_PACKAGE_INVENTORY,option,root,OFF,ON;OFF,wsl-lean,Skips package inventory and install rules,0,live,ON: wsl-lean,
+DOTTALK_BUILD_SCHEMA_INVENTORY,option,root,OFF,ON;OFF,manual,schema_inventory tool,0,live,manual,Tool target
+DOTTALK_BUILD_SLOT_COST_PROBE,option,root,OFF,ON;OFF,manual,AIF-078 g0_slot_cost_probe,0,live,manual,Probe target
+DOTTALK_BUILD_GROUP_COST_PROBE,option,root,OFF,ON;OFF,manual,AIF-160 group_commit_cost_probe,0,live,manual,Probe target
+DOTTALK_BUILD_OLD_PALETTE,option,src,OFF,ON;OFF,manual,Legacy palette demo,0,live,never,Marked deprecated
+DOTTALK_BUILD_PALETTE_EXE,option,src,OFF,ON;OFF,manual,fox_palette.exe,0,live,never,
+DOTTALKPP_MATURITY,cache,root,beta,alpha;beta;rc;release,release process,Version label word,0,live,all,
+DOTTALK_SQLITE_AVAILABLE,derived,root,0/1,0;1,SQLite found (vcpkg sqlite-tool),SQLite-backed tooling,12,derived,1: release (sqlite-tool feature); local if installed,
+DOTTALK_XEXPR_AVAILABLE,derived,root,1,0;1,xexpr target exists,Defined on every target,0,inert,n/a,No source reads it
+DOTTALK_MAX_AREAS,vector,root+odbc,512,int>=1,config/build_vectors.cmake,Work-area capacity (generated build_vectors.hpp),0,live,default only,Build vectors are read as values via the generated header
+DOTTALK_MAX_FIELDS,vector,root+odbc,256,int>=1,build_vectors.cmake,Field capacity,0,live,default only,
+DOTTALK_MAX_ROWS,vector,root+odbc,9223372036854775807,uint64,build_vectors.cmake,Row cap,0,live,default only,
+DOTTALK_LEGACY_MAX_INDEX_SLOTS,vector,root+odbc,5,int>=1,build_vectors.cmake,Legacy per-area index slots,0,live,default only,
+DOTTALK_X64_MAX_RECORD_BYTES,vector,root+odbc,16777216,int,build_vectors.cmake,x64 hard record ceiling,0,live,default only,
+DOTTALK_X64_RECORD_ADVISORY_BYTES,vector,root+odbc,65536,int,build_vectors.cmake,Advisory move-to-memo point,0,live,default only,
+DOTTALK_X64_TABLE_NAME_DEFAULT,vector,root+odbc,128,int,build_vectors.cmake,x64 table-name default length,0,live,default only,
+DOTTALK_X64_TABLE_NAME_MAX,vector,root+odbc,256,int<=65535,build_vectors.cmake,x64 table-name max,0,live,default only,
+DOTTALK_X64_FIELD_NAME_DEFAULT,vector,root+odbc,128,int,build_vectors.cmake,x64 field-name default length,0,live,default only,
+DOTTALK_X64_FIELD_NAME_MAX,vector,root+odbc,256,int<=65535,build_vectors.cmake,x64 field-name max,0,live,default only,
+DOTTALK_TABLE_BUFFER_MAX_CHANGES,vector,root+odbc,10000,int,build_vectors.cmake,Buffered changes per area,0,live,default only,
+DOTTALK_MAX_RELATION_DEPTH,vector,root+odbc,24,int>=1,build_vectors.cmake,Relation traversal depth,0,live,default only,
+DOTTALK_MAX_WORKSPACE_DEPTH,vector,root+odbc,32,int>=1,build_vectors.cmake,Workspace nesting depth,0,live,default only,
+DOTTALK_PROMPT_CHAR,vector,root+odbc,.,1 char,build_vectors.cmake,Default shell prompt,0,live,default only,
+CMAKE_BUILD_TYPE,cmake,all,RelWithDebInfo (single-config),Debug;Release;RelWithDebInfo,presets (Release); build.ps1 -Config,Optimization and debug info,3,live,Release only in CI and release. Debug: manual only,NDEBUG read in 3 places
+CMAKE_MSVC_RUNTIME_LIBRARY,cmake,root+odbc,/MD (static if triplet is static),/MD;/MT,ansi-mt preset; triplet,CRT linkage,0,live,/MD everywhere automated. /MT: ansi-mt preset has no runner,
+VCPKG_MANIFEST_FEATURES,vcpkg,root,per preset,index;tv;python;wx;sqlite-tool,presets; build.ps1,Which dependencies vcpkg installs,0,live,see matrix,Must agree with the DOTTALK_* switches or configure picks fallbacks
+GENERATOR_ARCH,cmake,all,VS 17 2022 x64,VS2022 x64;Ninja,presets; build.ps1 -UseNinja,Toolchain and target arch,0,live,VS: local; release; build-windows. Ninja: ci core win+linux; wsl,x86 never built. ODBC CMake refuses non-x64 (FATAL_ERROR)
+BUILD_TESTING,cmake,root,ON,ON;OFF,CTest; build.ps1 -NoTests,Registers CTest tests incl. odbc_driver_build_and_test,0,live,ON in all presets,
+MEMORYCHECK_COMMAND,cmake,root,empty,path,manual,ctest -T memcheck,0,live,never,No memcheck or sanitizer configured anywhere
+SQLSEL_CORE_ONLY,macro,odbc,1 in sqlsel_native,0;1,bindings/odbc CMakeLists,Strips shell adapters and transaction dispatch from SQLsel,25,live,odbc_driver_build_and_test (local CTest); build-odbc-spike; build-odbc-inspect,Not set in the CLI build
+ODBC_FIXED_DEFS,macro,odbc,HAS_XINDEX=0 WITH_INDEX=0 COMPONENT_*=0,fixed,bindings/odbc and tools/odbc_inspect,Driver is always index-off lean,0,live,as SQLSEL_CORE_ONLY,WITH_DEV WITH_RELATIONS EXTRA_DIAGNOSTICS are NOT defined; #if on them reads 0 silently
+UIDEF_DOCUMENT,cache,gui/uidef,FRAMEDEMO,doc name,manual,Which uidef document the demo compiles,0,local,manual,Separate CMake project with its own DOTTALK_WITH_INDEX option
+UIDEF_BUILD_WORKBENCH,option,gui/uidef,OFF,ON;OFF,manual,Generated Workbench,0,local,manual,
+ODBC_INSPECT_PWSH,cache,odbc_inspect,pwsh 7 path,path,manual,Probe-matrix runner,0,local,build-odbc-inspect,
+HAVE_RELATIONS,probe,src,1,0;1,__has_include in .cpp,Relation code in close dbareas workspace,13,probe,1 everywhere,The 0 branch can never build in-tree: dead code
+HAVE_PATHS,probe,src,1,0;1,__has_include,Path helpers in 7 commands,5,probe,1 everywhere,0 branch dead
+HAVE_SETPATH,probe,src,1,0;1,__has_include,SETPATH use in create pack zap,3,probe,1 everywhere,0 branch dead
+HAVE_CNX,probe,src,1,0;1,__has_include,CNX use in pack zap,2,probe,1 everywhere,0 branch dead
+HAVE_TABLE,probe,src,1,0;1,__has_include,workspace table,6,probe,1 everywhere,0 branch dead
+HAVE_ORDER_ITERATOR,probe,src,1,0;1,__has_include,workspace order iteration,1,probe,1 everywhere,0 branch dead
+DOTTALK_ENABLE_VT_OUTPUT,local,include,0,0;1,header default,VT escape output in utf8_init,2,local,0 everywhere,Never set by any build
+DOTTALK_FOXPRO_PALETTE,local,src/tv,1,0;1,header default,FoxPro palette in TV,5,local,1 with TV,
+DOTTALK_WB_NEXT,macro,src/gui/wx,1 on dottalk_wb_next,0;1,target,Next-gen Workbench,2,live,manual -WithWx,
+__APPLE__,platform,src,n/a,n/a,compiler,macOS branches,16,live,never built,No macOS build anywhere: 16 untested branches
+__linux__,platform,src,n/a,n/a,compiler,Linux branches,13,live,ci ubuntu core; wsl-lean,
+_WIN32,platform,src,n/a,n/a,compiler,Windows branches,237,live,all Windows builds,

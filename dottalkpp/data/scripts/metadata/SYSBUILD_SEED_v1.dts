@@ -1,0 +1,65 @@
+&& SYSBUILD_SEED_v1.dts
+&&
+&& Seeds the two build-matrix registries (docs/maintenance/X64BASE_BUILD_MATRIX_V1.md):
+&&     SYSBUILDOPT  one row per build switch, macro, vector or probe
+&&     SYSBUILDMX   one row per build combination (running, unrun, dead, proposed)
+&&
+&& V1 is hand-measured from the tree at b5320f4ed (2026-12-05). The CSVs are the
+&& reviewable source; the x64 tables are what DotTalk++ and SQLsel query.
+&& Phase 2 replaces hand entry with a generator plus a drift gate (doc section 7).
+&&
+&& Canonical order: CREATE -> USE -> CDX CREATE -> CDX ADDTAG -> IMPORT -> BUILDLMDB
+&&
+&& EXPECTED AFTER RUN: SYSBUILDOPT 70 records, SYSBUILDMX 39 records.
+&&
+&& Run:  ./datarun.ps1 -CommandLines 'DOTSCRIPT <abs path to this file>'
+
+SET TALK OFF
+
+; ===== SYSBUILD SEED START =====
+
+SETPATH DBF metadata
+SETPATH INDEXES INDEXES/metadata
+SETPATH LMDB LMDB/metadata
+
+WORKSPACE CLOSE
+SELECT 0
+
+CREATE X64 SYSBUILDOPT ( OPT_ID C(40), KIND C(10), SCOPE C(16), DEFLT C(48), CHOICES C(48), SET_BY C(80), EFFECT C(120), SRC_USES N(5,0), STATE C(10), COVERED C(120), NOTE C(200) )
+
+USE SYSBUILDOPT
+STRUCT
+
+CDX CREATE
+CDX ADDTAG OPT_ID
+CDX ADDTAG KIND
+CDX ADDTAG STATE
+
+IMPORT scripts/metadata/SYSBUILDOPT_IMPORT_v1.csv
+
+WORKSPACE CLOSE
+SELECT 0
+
+CREATE X64 SYSBUILDMX ( MX_ID C(32), OS C(16), COMPILER C(16), ARCH C(8), CONFIG C(10), PRESET C(60), INDEX_MODE C(8), PRODUCT C(16), PROFILE C(6), TV L, GUI L, WX L, PYDT L, ODBC L, TIER C(10), RUNS_ON C(60), STATE C(12), EVIDENCE C(160) )
+
+USE SYSBUILDMX
+STRUCT
+
+CDX CREATE
+CDX ADDTAG MX_ID
+CDX ADDTAG TIER
+CDX ADDTAG STATE
+
+IMPORT scripts/metadata/SYSBUILDMX_IMPORT_v1.csv
+
+BUILDLMDB CLEAN SMALL YES
+
+; ===== READBACK =====
+USE SYSBUILDOPT
+COUNT
+USE SYSBUILDMX
+COUNT
+SQLSEL SELECT MX_ID,RUNS_ON FROM SYSBUILDMX WHERE STATE = "dead"
+
+; ===== SYSBUILD SEED END =====
+QUIT
