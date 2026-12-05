@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <string>
 #include <vector>   // AIF-160: commit_group takes N members
+#include <iosfwd>   // WM-3c: CommitOptions::out
 
 namespace xbase { class DbArea; }
 
@@ -123,6 +124,26 @@ struct GroupCommitResult {
 GroupCommitResult commit_group(const std::vector<GroupMember>& members,
                                bool talk,
                                bool interactive_rebuild);
+
+// WM-3c (AIF-177): the same commit with its inputs stated instead of read from
+// the CLI. `index_txn` replaces the SET INDEXTXN read; `out`, when set,
+// receives every line the commit itself prints (COMMIT: ... and GROUPCOMMIT
+// internals), so a caller with no console -- an ODBC connection -- can keep or
+// drop them. Null `out` prints exactly as the CLI always has. The overload
+// above is this one with talk/interactive_rebuild as given, index_txn from
+// SET INDEXTXN, and out null.
+//
+// NOT YET ROUTED: an INX/CNX re-sort at commit runs the CLI's own REINDEX /
+// REBUILD commands, which print through the CLI output router. The driver does
+// not reach them until it links xindex (WM-8).
+struct CommitOptions {
+    bool          talk                = false;
+    bool          interactive_rebuild = false;
+    bool          index_txn           = false;
+    std::ostream* out                 = nullptr;
+};
+GroupCommitResult commit_group(const std::vector<GroupMember>& members,
+                               const CommitOptions& options);
 
 }} // namespace cli::commit
 

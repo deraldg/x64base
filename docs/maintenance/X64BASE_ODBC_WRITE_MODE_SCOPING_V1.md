@@ -809,6 +809,26 @@ order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when 
   3c/3d: the table buffer and journal (slot-keyed), and the owner the journal
   and `commit_group` lock under. A test with two contexts in one process waits
   for 3e, the first point the DML core links without the shell.
+- **WM-3c done** (2026-12-04 PT, review-needed until committed).
+  - `commit_group(members, CommitOptions)` (`include/cli/table_buffer.hpp`):
+    talk, interactive rebuild and SET INDEXTXN arrive as arguments, and
+    `CommitOptions::out`, when set, receives every line the commit itself
+    prints (20 catalogue lines and 6 direct lines in `cmd_commit.cpp`). Null
+    prints exactly as before; the old signature forwards with the CLI's
+    values. Not yet routed: the INX/CNX re-sort runs the CLI's REINDEX /
+    REBUILD commands, which print through the output router (WM-8, with
+    xindex). The sink path has no test of its own yet; it gets one with the
+    two-context test in 3e.
+  - `SQLSEL_CORE_ONLY` blocks in `sqlsel_statement.cpp`: **21 -> 3**. The
+    14 inline work-area guards and the CLI tuple calls go through
+    `sqlsel::detail::CliHooks` (`src/cli/sqlsel_cli_hooks.hpp`), a table a CLI
+    execution points at and the driver leaves null; `if (execution.cli)` reads
+    as before. The table and `resolve_sqlsel_area` live in
+    `src/cli/sqlsel_statement_cli.cpp`, which only the CLI compiles. The three
+    left: `cli_execution()`, the DML block, and one tail block (the CLI SELECT
+    wrapper, `transaction_active`, the dispatch). 3e moves the DML into the
+    shared library and removes the last two. `tuple_builder.cpp` carries 10
+    more blocks of its own; not touched here.
 
 ---
 

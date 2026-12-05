@@ -164,6 +164,39 @@ extern "C" xbase::XBaseEngine* shell_engine();
 
 using cli::Settings;
 
+// ---------------------------------------------------------------------------
+// WM-3c (AIF-177): where the commit's own lines go. Null means the CLI, which
+// prints exactly as before: the catalogue lines through cmdout, the rest to
+// std::cout. A caller that passes CommitOptions::out gets every one of those
+// lines on its stream instead. Per thread, because two connections may commit
+// on two threads.
+// ---------------------------------------------------------------------------
+namespace {
+thread_local std::ostream* t_commit_sink = nullptr;
+
+struct CommitSinkScope {
+    std::ostream* prior;
+    explicit CommitSinkScope(std::ostream* out) : prior(t_commit_sink) {
+        if (out) t_commit_sink = out;
+    }
+    ~CommitSinkScope() { t_commit_sink = prior; }
+    CommitSinkScope(const CommitSinkScope&) = delete;
+    CommitSinkScope& operator=(const CommitSinkScope&) = delete;
+};
+
+std::ostream& commit_out() { return t_commit_sink ? *t_commit_sink : std::cout; }
+
+void commit_msg(const char* cmd, dottalk::helpdata::MessageId id,
+                const std::unordered_map<std::string, std::string>& vars = {}) {
+    if (!t_commit_sink) {
+        cli::cmdout::print_prefixed_message(cmd, id, vars);
+        return;
+    }
+    if (cmd && *cmd) *t_commit_sink << cmd << ": ";
+    *t_commit_sink << cli::cmdout::message_text(id, vars) << '\n';
+}
+} // namespace
+
 namespace {
 
 enum class CommitStatus {
@@ -422,7 +455,7 @@ static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
     std::string lock_err;
     RecordLockGuard rec_lock(A, rn, &lock_err);
     if (!rec_lock.ok()) {
-        if (talk) cli::cmdout::print_prefixed_message(
+        if (talk) commit_msg(
             "COMMIT", dottalk::helpdata::MessageId::CommitRecLockedText,
             {{"rn", std::to_string(rn)}, {"detail", lock_err}});
         return false;   // never acquired; the guard releases nothing
@@ -488,7 +521,7 @@ static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
         }
         if (!xbase::index_hooks::apply_replace(A, before_snap, after_snap, rn)) {
             index_failed = true;
-            if (talk) cli::cmdout::print_prefixed_message(
+            if (talk) commit_msg(
                 "COMMIT", dottalk::helpdata::MessageId::CommitIndexFinalizeFailedText);
         }
     }
@@ -553,7 +586,7 @@ static bool auto_reindex_if_needed(xbase::DbArea& A,
     // - INX/IDX remains reindex-based.
     // - No active order means no index rebuild.
     if (!orderstate::hasOrder(A)) {
-        if (talk) cli::cmdout::print_prefixed_message(
+        if (talk) commit_msg(
             "COMMIT", dottalk::helpdata::MessageId::CommitNoActiveOrderText);
         return true;
     }
@@ -577,7 +610,7 @@ static bool auto_reindex_if_needed(xbase::DbArea& A,
     if (orderstate::isCdx(A)) {
         if (talk) {
             const std::string tag = orderstate::activeTag(A);
-            cli::cmdout::print_prefixed_message(
+            commit_msg(
                 "COMMIT", dottalk::helpdata::MessageId::CommitCdxSkippedText,
                 {{"tag", tag.empty() ? std::string() : (" (tag " + tag + ")")}});
         }
@@ -585,24 +618,24 @@ static bool auto_reindex_if_needed(xbase::DbArea& A,
     }
 
     if (orderstate::isCnx(A)) {
-        if (talk) cli::cmdout::print_prefixed_message(
+        if (talk) commit_msg(
             "COMMIT", dottalk::helpdata::MessageId::CommitRebuildingCnxText);
         std::istringstream args("");
         cmd_REBUILD(A, args);
         if (dottalk::table::is_stale(area0)) {
-            cli::cmdout::print_prefixed_message(
+            commit_msg(
                 "COMMIT", dottalk::helpdata::MessageId::CommitCnxNotClearedText);
             return false;
         }
         return true;
     }
 
-    if (talk) cli::cmdout::print_prefixed_message(
+    if (talk) commit_msg(
         "COMMIT", dottalk::helpdata::MessageId::CommitReindexingText);
     std::istringstream args("");
     cmd_REINDEX(A, args);
     if (dottalk::table::is_stale(area0)) {
-        cli::cmdout::print_prefixed_message(
+        commit_msg(
             "COMMIT", dottalk::helpdata::MessageId::CommitReindexNotClearedText);
         return false;
     }
@@ -643,6 +676,7 @@ struct AreaCommitContext {
     int            area0               = -1;
     bool           talk                = false;
     bool           interactive_rebuild = false;
+    bool           index_txn           = false;   // WM-3c: SET INDEXTXN, as the caller passed it
 
     std::optional<InsertTableLockGuard> insert_lock;   // released LAST
     std::optional<CursorRestore>        restore;       // released FIRST
@@ -668,7 +702,7 @@ static CommitResult commit_prepare_area(AreaCommitContext& ctx)
     auto& tb = dottalk::table::get_tb(area0);
 
     if (tb.empty()) {
-        if (talk) cli::cmdout::print_prefixed_message(
+        if (talk) commit_msg(
             "COMMIT", dottalk::helpdata::MessageId::CommitNoChangesText);
         return {};
     }
@@ -682,10 +716,10 @@ static CommitResult commit_prepare_area(AreaCommitContext& ctx)
     // to be movable.
     ctx.insert_lock.emplace(A, has_insert);
     if (!ctx.insert_lock->ready) {
-        std::cout << "COMMIT: insert table lock refused";
+        commit_out() << "COMMIT: insert table lock refused";
         if (!ctx.insert_lock->error.empty())
-            std::cout << " (" << ctx.insert_lock->error << ")";
-        std::cout << ".\n";
+            commit_out() << " (" << ctx.insert_lock->error << ")";
+        commit_out() << ".\n";
         return {CommitStatus::PartialRecordFailure, 0, 1};
     }
 
@@ -753,7 +787,7 @@ static CommitResult commit_prepare_area(AreaCommitContext& ctx)
             if (reason != xbase::trigger_hooks::kNoReason) {
                 detail = " (reason " + std::to_string(reason) + ")";
             }
-            cli::cmdout::print_prefixed_message(
+            commit_msg(
                 "COMMIT", dottalk::helpdata::MessageId::CommitRefusedByTriggerText,
                 {{"rn", std::to_string(refused_recno)}, {"detail", detail}});
             // Nothing applied and nothing attempted: the veto ran before any
@@ -801,7 +835,7 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
     bool maintain_index = false;
 #if DOTTALK_HAS_XINDEX
     xindex::IndexManager* im = nullptr;
-    if (cli::Settings::indexTxnOn()) {
+    if (ctx.index_txn) {
         im = &xindex::ensure_manager(A);
         maintain_index = im->maintainsIncrementally();
     }
@@ -809,7 +843,7 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
         std::string berr;
         if (!im->beginBulkWrite(&berr)) {
             dottalk::table::set_dirty(area0, true);
-            cli::cmdout::print_prefixed_message(
+            commit_msg(
                 "COMMIT", dottalk::helpdata::MessageId::CommitIndexFinalizeFailedText);
             return {CommitStatus::FinalizeFailure, 0, 1};
         }
@@ -849,11 +883,11 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
         // Keep dirty/stale; buffer still contains remaining failed recnos.
         dottalk::table::set_dirty(area0, true);
         if (talk) {
-            cli::cmdout::print_prefixed_message(
+            commit_msg(
                 "COMMIT", dottalk::helpdata::MessageId::CommitPartialRemainingText,
                 {{"ok", std::to_string(applied_ok)}, {"fail", std::to_string(applied_fail)}});
         } else {
-            cli::cmdout::print_prefixed_message(
+            commit_msg(
                 "COMMIT", dottalk::helpdata::MessageId::CommitPartialText,
                 {{"ok", std::to_string(applied_ok)}, {"fail", std::to_string(applied_fail)}});
         }
@@ -871,7 +905,7 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
 #endif
             tb.changes = pending_before;
             dottalk::table::set_dirty(area0, true);
-            cli::cmdout::print_prefixed_message(
+            commit_msg(
                 "COMMIT", dottalk::helpdata::MessageId::CommitMemoFlushFailedText,
                 {{"detail", memo_err.empty() ? std::string{} : std::string(" (" + memo_err + ")")}});
             return {CommitStatus::FinalizeFailure, applied_ok, 1};
@@ -888,7 +922,7 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
 #endif
         tb.changes = pending_before;
         dottalk::table::set_dirty(area0, true);
-        cli::cmdout::print_prefixed_message(
+        commit_msg(
             "COMMIT", dottalk::helpdata::MessageId::CommitIndexFinalizeFailedText);
         return {CommitStatus::FinalizeFailure, applied_ok, 1};
     }
@@ -902,7 +936,7 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
             dottalk::table::set_stale(area0, true);
             tb.changes = pending_before;
             dottalk::table::set_dirty(area0, true);
-            cli::cmdout::print_prefixed_message(
+            commit_msg(
                 "COMMIT", dottalk::helpdata::MessageId::CommitIndexFinalizeFailedText);
             return {CommitStatus::FinalizeFailure, applied_ok, 1};
         }
@@ -925,7 +959,7 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
             dottalk::table::set_stale(area0, true);
             tb.changes = pending_before;
             dottalk::table::set_dirty(area0, true);
-            cli::cmdout::print_prefixed_message(
+            commit_msg(
                 "COMMIT", dottalk::helpdata::MessageId::CommitIndexFinalizeFailedText);
             return {CommitStatus::FinalizeFailure, applied_ok, 1};
         }
@@ -998,7 +1032,7 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
             if (!memo_err.empty()) {
                 dbf_durable = false;
                 dottalk::table::set_stale(area0, true);
-                std::cout << "COMMIT: warning -- " << applied_ok
+                commit_out() << "COMMIT: warning -- " << applied_ok
                           << " record(s) applied but the memo store could not be"
                              " flushed (" << memo_err << "); the redo log is KEPT"
                              " and replays at the next USE\n";
@@ -1007,7 +1041,7 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
             if (!mp.empty() && !xbase::durable_sync(mp, &memo_err)) {
                 dbf_durable = false;
                 dottalk::table::set_stale(area0, true);
-                std::cout << "COMMIT: warning -- " << applied_ok
+                commit_out() << "COMMIT: warning -- " << applied_ok
                           << " record(s) applied but the memo store was not"
                              " synced to durable media (" << memo_err << "); the"
                              " redo log is KEPT and replays at the next USE\n";
@@ -1017,7 +1051,7 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
         if (dbf_durable && !xbase::durable_sync(A.filename(), &sync_err)) {
             dbf_durable = false;
             dottalk::table::set_stale(area0, true);
-            std::cout << "COMMIT: warning -- " << applied_ok
+            commit_out() << "COMMIT: warning -- " << applied_ok
                       << " record(s) applied but the table was not synced to"
                          " durable media (" << sync_err << "); the redo log is"
                          " KEPT and replays at the next USE\n";
@@ -1029,7 +1063,7 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
     if (dbf_durable && !dottalk::table::journal_note_commit(area0)) {
         tb.changes = pending_before;
         dottalk::table::set_dirty(area0, true);
-        cli::cmdout::print_prefixed_message(
+        commit_msg(
             "COMMIT", dottalk::helpdata::MessageId::CommitJournalFinalizeFailedText);
         return {CommitStatus::FinalizeFailure, applied_ok, 1};
     }
@@ -1045,7 +1079,7 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
     dottalk::table::set_stale(area0, false);
     dottalk::table::clear_stale_fields(area0);
 
-    if (talk) cli::cmdout::print_prefixed_message(
+    if (talk) commit_msg(
         "COMMIT", dottalk::helpdata::MessageId::CommitCompleteText,
         {{"ok", std::to_string(applied_ok)}});
     return {CommitStatus::Complete, applied_ok, 0};
@@ -1065,6 +1099,7 @@ static CommitResult commit_one_area(xbase::DbArea& A,
     ctx.area0               = area0;
     ctx.talk                = talk;
     ctx.interactive_rebuild = interactive_rebuild;
+    ctx.index_txn           = cli::Settings::indexTxnOn();
 
     const CommitResult prep = commit_prepare_area(ctx);
     if (!ctx.prepared) return prep;
@@ -1074,7 +1109,7 @@ static CommitResult commit_one_area(xbase::DbArea& A,
     // keep the buffer intact (RamOnly mode returns true and is unaffected).
     if (!dottalk::table::journal_begin_commit(area0)) {
         dottalk::table::set_dirty(area0, true);
-        cli::cmdout::print_prefixed_message(
+        commit_msg(
             "COMMIT", dottalk::helpdata::MessageId::CommitJournalFinalizeFailedText);
         return {CommitStatus::FinalizeFailure, 0, 1};
     }
@@ -1114,6 +1149,19 @@ GroupCommitResult commit_group(const std::vector<GroupMember>& members,
                                bool talk,
                                bool interactive_rebuild)
 {
+    CommitOptions options;
+    options.talk                = talk;
+    options.interactive_rebuild = interactive_rebuild;
+    options.index_txn           = cli::Settings::indexTxnOn();
+    return commit_group(members, options);
+}
+
+GroupCommitResult commit_group(const std::vector<GroupMember>& members,
+                               const CommitOptions& options)
+{
+    const bool talk                = options.talk;
+    const bool interactive_rebuild = options.interactive_rebuild;
+    const CommitSinkScope sink(options.out);
     GroupCommitResult out;
 
     // ---- PASS 1: locks, snapshots, and EVERY before-trigger ---------------
@@ -1123,6 +1171,7 @@ GroupCommitResult commit_group(const std::vector<GroupMember>& members,
         ctxs[i].area0               = members[i].area0;
         ctxs[i].talk                = talk;
         ctxs[i].interactive_rebuild = interactive_rebuild;
+        ctxs[i].index_txn           = options.index_txn;
 
         const CommitResult r = commit_prepare_area(ctxs[i]);
         if (ctxs[i].prepared) continue;

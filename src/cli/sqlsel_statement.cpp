@@ -27,6 +27,7 @@
 #include "sqlsel/select_context.hpp"
 #include "sqlsel/journal_diagnostic.hpp"
 #include "sqlsel/dml_context.hpp"
+#include "sqlsel_cli_hooks.hpp"   // WM-3c: CLI-only operations, by table
 
 #include <algorithm>
 #include <array>
@@ -75,15 +76,12 @@ extern "C" xbase::XBaseEngine* shell_engine();
 namespace {
 
 using sqlsel::DiagnosticCode;
-xbase::DbArea* resolve_sqlsel_area(const std::string&);
 struct UnsupportedSelect : std::runtime_error { using std::runtime_error::runtime_error; };
 struct QueryExecution {
     sqlsel::SelectContext context;
-#ifdef SQLSEL_CORE_ONLY
-    static constexpr bool cli = false;
-#else
-    bool cli = false;
-#endif
+    // WM-3c: the CLI's work-area operations, or null (the ODBC driver, and any
+    // context-built execution). `if (execution.cli)` reads as it always did.
+    const sqlsel::detail::CliHooks* cli = nullptr;
     int parallel_workers = 0;
     std::vector<sqlsel::Diagnostic> diagnostics;
     std::unordered_map<xbase::DbArea*, std::uint64_t> cursors;
@@ -114,8 +112,8 @@ struct QueryExecution {
 #ifndef SQLSEL_CORE_ONLY
 QueryExecution cli_execution() {
     QueryExecution result;
-    result.cli = true;
-    result.context.resolve_table = resolve_sqlsel_area;
+    result.cli = &sqlsel::detail::cli_hooks();
+    result.context.resolve_table = sqlsel::detail::resolve_sqlsel_area;
     // WM-3b: reads lock under the DML context's owner, so a SELECT inside a
     // transaction is recognised as the holder of that transaction's tables.
     result.context.lock_owner = ::sqlsel::dml_context_owner(::sqlsel::current_dml_context());
@@ -131,9 +129,7 @@ void execution_decode(QueryExecution& execution, const dottalk::TupleBuildPlan& 
         row.values[i]=execution.context.decode_field(area,plan.items[i].field1,row.values[i]);
 }
 dottalk::TupleBuildResult execution_build(QueryExecution& execution, const dottalk::TupleBuildPlan& plan, xbase::DbArea& area) {
-#ifndef SQLSEL_CORE_ONLY
-    if (execution.cli) return dottalk::build_tuple_from_plan(plan);
-#endif
+    if (execution.cli) return execution.cli->build_tuple(plan);
     auto result=dottalk::build_tuple_for_area(plan, area);
     if(result.ok) execution_decode(execution,plan,area,result.row);
     return result;
@@ -398,16 +394,6 @@ struct TableRef {
     xbase::DbArea* area = nullptr;
 };
 
-#ifndef SQLSEL_CORE_ONLY
-xbase::DbArea* resolve_sqlsel_area(const std::string& name) {
-    auto* engine = shell_engine();
-    if (!engine) return nullptr;
-    const int current = engine->currentArea();
-    if (current < 0 || current >= xbase::MAX_AREA) return nullptr;
-    const std::uint64_t workspace = engine->area(current).wsHandle();
-    return cli::find_open_area_in_workspace_ci(name, workspace, "SQLSEL table");
-}
-#endif
 
 
 bool parse_table_ref(const std::string& text, TableRef& out, std::string& error) {
@@ -919,10 +905,7 @@ bool materialize_join_source(QueryExecution& execution, const TableRef& table,
     for (std::uint64_t recno = 1; recno <= count; ++recno) {
         std::vector<std::string> values;
         std::vector<bool> nulls;
-        #ifndef SQLSEL_CORE_ONLY
-std::optional<cli::ScopedAreaSelect> focus;
-        if (execution.cli) focus.emplace(table.area);
-#endif
+        const auto focus = execution.cli ? execution.cli->focus_area(*table.area) : nullptr;
         try { table.area->gotoRec64(recno); } catch (...) { continue; }
         if (!read_area_row(execution, *table.area, values, &nulls) || table.area->isDeleted()) continue;
         dottalk::TupleRow row;
@@ -1070,14 +1053,8 @@ bool execute_multi_join(QueryExecution& execution, const std::string& select_lis
                   << transaction.error << ".\n";
         return true;
     }
-    #ifndef SQLSEL_CORE_ONLY
-std::optional<dottalk::tupleaugment::WorkAreaCursorRestore> restore;
-    if (execution.cli) restore.emplace();
-#endif
-    #ifndef SQLSEL_CORE_ONLY
-std::optional<cli::ScopedEngineArea> keep_current_area;
-    if (execution.cli) keep_current_area.emplace();
-#endif
+    const auto restore = execution.cli ? execution.cli->restore_cursors() : nullptr;
+    const auto keep_current_area = execution.cli ? execution.cli->keep_current_area() : nullptr;
     diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: multi-join read transaction -- table fence ("
               << transaction.fence << ").\n";
 
@@ -1447,14 +1424,8 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
                   << read_transaction.error << ".\n";
         return true;
     }
-    #ifndef SQLSEL_CORE_ONLY
-std::optional<dottalk::tupleaugment::WorkAreaCursorRestore> restore;
-    if (execution.cli) restore.emplace();
-#endif
-    #ifndef SQLSEL_CORE_ONLY
-std::optional<cli::ScopedEngineArea> keep_current_area;
-    if (execution.cli) keep_current_area.emplace();
-#endif
+    const auto restore = execution.cli ? execution.cli->restore_cursors() : nullptr;
+    const auto keep_current_area = execution.cli ? execution.cli->keep_current_area() : nullptr;
 
     diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: " << join_name << " JOIN read transaction -- table fence ("
               << read_transaction.first_name << " -> "
@@ -1488,10 +1459,7 @@ std::optional<cli::ScopedEngineArea> keep_current_area;
         std::vector<std::string> lv;
         std::vector<bool> lnull;
         {
-            #ifndef SQLSEL_CORE_ONLY
-std::optional<cli::ScopedAreaSelect> focus;
-        if (execution.cli) focus.emplace(left.area);
-#endif
+        const auto focus = execution.cli ? execution.cli->focus_area(*left.area) : nullptr;
             left.area->gotoRec64(li);
             if (!read_area_row(execution, *left.area, lv, &lnull) || left.area->isDeleted()) continue;
         }
@@ -1564,10 +1532,7 @@ std::optional<cli::ScopedAreaSelect> focus;
                             std::vector<std::string> rv;
                             std::vector<bool> rnull;
                             {
-                                #ifndef SQLSEL_CORE_ONLY
-std::optional<cli::ScopedAreaSelect> focus;
-        if (execution.cli) focus.emplace(right.area);
-#endif
+        const auto focus = execution.cli ? execution.cli->focus_area(*right.area) : nullptr;
                                 if (!right.area->gotoRec64(ri) ||
                                     !read_area_row(execution, *right.area, rv, &rnull)) {
                                     probe_usable = false;
@@ -1616,10 +1581,7 @@ std::optional<cli::ScopedAreaSelect> focus;
             std::vector<std::string> rv;
             std::vector<bool> rnull;
             {
-                #ifndef SQLSEL_CORE_ONLY
-std::optional<cli::ScopedAreaSelect> focus;
-        if (execution.cli) focus.emplace(right.area);
-#endif
+        const auto focus = execution.cli ? execution.cli->focus_area(*right.area) : nullptr;
                 right.area->gotoRec64(ri);
                 if (!read_area_row(execution, *right.area, rv, &rnull) || right.area->isDeleted()) continue;
             }
@@ -1641,10 +1603,7 @@ std::optional<cli::ScopedAreaSelect> focus;
             std::vector<std::string> rv;
             std::vector<bool> rnull;
             {
-                #ifndef SQLSEL_CORE_ONLY
-std::optional<cli::ScopedAreaSelect> focus;
-        if (execution.cli) focus.emplace(right.area);
-#endif
+        const auto focus = execution.cli ? execution.cli->focus_area(*right.area) : nullptr;
                 right.area->gotoRec64(ri);
                 if (!read_area_row(execution, *right.area, rv, &rnull) || right.area->isDeleted()) continue;
             }
@@ -3550,9 +3509,7 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
     // logical-name lookup here would throw the workspace decision away and
     // become ambiguous when another workspace has the same table name.
     int resolved_slot = 0;
-#ifndef SQLSEL_CORE_ONLY
-    if (execution.cli) resolved_slot = cli::slot_of_area(area);
-#endif
+    if (execution.cli) resolved_slot = execution.cli->slot_of_area(area);
     if (resolved_slot < 0) {
         diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: could not determine the resolved table's work-area slot.\n";
         return true;
@@ -3656,10 +3613,7 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
 
     // --- scan, projecting each surviving row ---------------------------------
     // Cursor neutrality (R16b): remember where every cursor was and put it back.
-    #ifndef SQLSEL_CORE_ONLY
-std::optional<cli::ScopedEngineArea> keep_current_area;
-    if (execution.cli) keep_current_area.emplace();
-#endif
+    const auto keep_current_area = execution.cli ? execution.cli->keep_current_area() : nullptr;
     const int64_t saved_recno = static_cast<int64_t>(area->recno());
 
     dottalk::TupleBuildOptions opts;
@@ -3678,10 +3632,7 @@ std::optional<cli::ScopedEngineArea> keep_current_area;
     std::string scan_error;
 
     {
-        #ifndef SQLSEL_CORE_ONLY
-std::optional<cli::ScopedAreaSelect> focus;
-        if (execution.cli) focus.emplace(area);
-#endif
+        const auto focus = execution.cli ? execution.cli->focus_area(*area) : nullptr;
         // PERF-1b (AIF-168): compile the predicate-row plan ONCE. The old
         // per-row build_tuple_from_spec call re-parsed the spec, re-resolved
         // the area, and resolved every field name three times per column on
@@ -3960,10 +3911,8 @@ std::optional<cli::ScopedAreaSelect> focus;
                         }
                         serial_row_built = true;
                     } else {
-                        #ifndef SQLSEL_CORE_ONLY
-                        if (execution.cli) dottalk::refill_tuple_from_plan(predicate_plan, serial_row_holder.row);
+                        if (execution.cli) execution.cli->refill_tuple(predicate_plan, serial_row_holder.row);
                         else
-#endif
                         dottalk::refill_tuple_for_area(predicate_plan, *area, serial_row_holder.row);
                         execution_decode(execution,predicate_plan,*area,serial_row_holder.row);
                     }
@@ -5151,7 +5100,7 @@ bool execute_insert_statement(const std::string& statement) {
         dml_error(DiagnosticCode::Syntax) << "SQLSEL: INSERT target must be one unaliased table.\n";
         return true;
     }
-    table.area = resolve_sqlsel_area(table.name);
+    table.area = ::sqlsel::detail::resolve_sqlsel_area(table.name);
     if (!table.area) {
         dml_error(DiagnosticCode::UnknownTable) << "SQLSEL: table '" << table.name << "' is not open in the current workspace.\n";
         return true;
@@ -5272,7 +5221,7 @@ bool execute_update_statement(const std::string& statement) {
         dml_error(DiagnosticCode::Syntax) << "SQLSEL: UPDATE " << error << ".\n";
         return true;
     }
-    table.area = resolve_sqlsel_area(table.name);
+    table.area = ::sqlsel::detail::resolve_sqlsel_area(table.name);
     if (!table.area) {
         dml_error(DiagnosticCode::UnknownTable) << "SQLSEL: table '" << table.name << "' is not open in the current workspace.\n";
         return true;
@@ -5400,7 +5349,7 @@ bool execute_delete_statement(const std::string& statement) {
         dml_error(DiagnosticCode::Syntax) << "SQLSEL: DELETE " << error << ".\n";
         return true;
     }
-    table.area = resolve_sqlsel_area(table.name);
+    table.area = ::sqlsel::detail::resolve_sqlsel_area(table.name);
     if (!table.area) {
         dml_error(DiagnosticCode::UnknownTable) << "SQLSEL: table '" << table.name << "' is not open in the current workspace.\n";
         return true;
@@ -5512,13 +5461,6 @@ bool try_execute_select(QueryExecution& execution, const std::string& tail_in, Q
     return true;
 }
 
-#ifndef SQLSEL_CORE_ONLY
-bool try_execute_select(const std::string& statement) {
-    auto execution = cli_execution();
-    return try_execute_select(execution, statement, nullptr);
-}
-#endif
-
 SelectResult execute_select(const SelectContext& context, const std::string& statement) {
     QueryExecution execution;
     execution.context = context;
@@ -5549,12 +5491,15 @@ SelectResult execute_select(const SelectContext& context, const std::string& sta
 }
 
 #ifndef SQLSEL_CORE_ONLY
+bool try_execute_select(const std::string& statement) {
+    auto execution = cli_execution();
+    return try_execute_select(execution, statement, nullptr);
+}
+
 bool transaction_active() noexcept {
     return sql_transaction_state().active;
 }
-#endif
 
-#ifndef SQLSEL_CORE_ONLY
 namespace {
 bool run_dml_statement(const std::string& statement, const std::string& verb) {
 
