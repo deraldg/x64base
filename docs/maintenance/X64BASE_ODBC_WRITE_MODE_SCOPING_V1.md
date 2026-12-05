@@ -894,6 +894,18 @@ order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when 
     ("race winner did not remove its table sidecar") and 1 in 15 on rerun. It
     links only `xbase` and `memo`, none of the files this step touches: a
     standing race flake, the same shape as the journal gate's churn race.
+- **WM-3e-2c done** (2026-12-04 PT, review-needed until committed). SQL DML
+  refusals from the type gate now carry their own SQLSTATE instead of 22000:
+  a date or datetime the gate cannot read is **22007**, a number that does
+  not fit the field (too wide, too many decimals, outside the type) is
+  **22003**, and any other text that is not a value of the field's type is
+  **22018**. New `DiagnosticCode` values `InvalidDatetimeFormat`,
+  `NumericOutOfRange`, `InvalidCharacterValue`, appended. Printed text is
+  unchanged (date-forms probe stdout identical); the codes are measured with
+  `X64BASE_SQLSEL_RESULT_TRACE` in `20261204_aif177_wm3e2c/`
+  (`date-forms-trace.txt`, `sqlstate-cases.txt`: 22018 for `'abc'` into N and
+  `'maybe'` into L and `'12x'` into I; 22003 for `'12345'` and `'1.25'` into
+  N(5,1) and `'99999999999'` into I; 22007 for every refused date).
 
 ---
 

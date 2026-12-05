@@ -20,7 +20,9 @@ enum class DiagnosticCode { Information, Syntax, UnknownTable, UnknownColumn,
     Unsupported, LockConflict, AccessDenied, Evaluation, Internal,
     // WM-2 (AIF-177 scoping s12): DML categories. Appended so existing values
     // keep their numbers.
-    ConstraintViolation, StringTruncation, TransactionState };
+    ConstraintViolation, StringTruncation, TransactionState,
+    // WM-3e (AIF-177): the type gate's cause, split by SQLSTATE. Appended.
+    NumericOutOfRange, InvalidCharacterValue, InvalidDatetimeFormat };
 struct Diagnostic {
     DiagnosticCode code;
     std::string text;
@@ -44,6 +46,9 @@ struct Diagnostic {
         case DiagnosticCode::ConstraintViolation: return "23000";
         case DiagnosticCode::StringTruncation: return "22001";
         case DiagnosticCode::TransactionState: return "25000";
+        case DiagnosticCode::NumericOutOfRange: return "22003";
+        case DiagnosticCode::InvalidCharacterValue: return "22018";
+        case DiagnosticCode::InvalidDatetimeFormat: return "22007";
         default: return "HY000";
         }
     }

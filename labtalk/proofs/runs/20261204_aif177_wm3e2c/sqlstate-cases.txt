@@ -1,0 +1,121 @@
+datarun: staging D:\code\ccode\build\src\Release\dottalkpp.exe
+         chosen by timestamp from 7 candidate(s); built 0.3 min ago.
+         other candidate(s), newest first:
+           D:\code\ccode\build\test-work\inx_commit_routing\bin\dottalkpp.exe  (12/4/2026 7:42:44 PM)
+           D:\code\ccode\build\test-work\sqlsel_statement_result_seam\bin\dottalkpp.exe  (12/4/2026 7:42:44 PM)
+           D:\code\ccode\build\uidef-native\src\Release\dottalkpp.exe  (9/18/2026 11:05:01 AM)
+           D:\code\ccode\build\core-vcpkg\src\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\core-vcpkg\stage-proof\bin\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\src\Debug\dottalkpp.exe  (7/27/2026 2:04:15 PM)
+[32mINIT: Paths
+  BIN        : D:\code\ccode\dottalkpp\bin
+  DATA       : D:\code\ccode\dottalkpp\data
+  DBF        : D:\code\ccode\dottalkpp\data\dbf
+  INDEXES    : D:\code\ccode\dottalkpp\data\indexes
+  LMDB       : D:\code\ccode\dottalkpp\data\lmdb
+  WORKSPACES : D:\code\ccode\dottalkpp\data\workspaces
+  SCHEMAS    : D:\code\ccode\dottalkpp\data\schemas
+  PROJECTS   : D:\code\ccode\dottalkpp\data\projects
+  SCRIPTS    : D:\code\ccode\dottalkpp\data\scripts
+  TESTS      : D:\code\ccode\dottalkpp\data\tests
+  HELP       : D:\code\ccode\dottalkpp\data\help
+  LOGS       : D:\code\ccode\dottalkpp\data\logs
+  SYS        : D:\code\ccode\dottalkpp\data\sys
+  TMP        : D:\code\ccode\dottalkpp\data\tmp
+INIT: processing system .ini D:\code\ccode\dottalkpp\bin\dottalkpp.ini
+INIT: processing user .ini D:\code\ccode\dottalkpp\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+dottalk++ beta 1.c, 1abcc804  (Dec 04 2026 19:51:15)
+DotTalk++ build Dec 04 2026 19:51:15
+SQLite available: 1, version: 3.50.4
+[0m         [33m*[0m
+[0m         [32m^[0m
+[0m        [32m^[31mo[32m^[0m
+[0m       [32m^^[36m#[32m^^[0m
+[0m      [32m^^^[33m*[32m^^^[0m
+[0m     [32m^^[33m+[32m^^^^^^[0m
+[0m    [32m^^^^^[31mo[32m^^^^^[0m
+[0m   [32m^^^[36m#[32m^^^^^[33m+[32m^^^[0m
+[0m  [32m^^[31mo[32m^^^^[33m*[32m^^^^^^^[0m
+[0m [32m^^^^^[33m+[32m^^^^^^[31mo[32m^^^^[0m
+[32m^^^^[36m#[32m^^^^[31mo[32m^^^^[33m+[32m^^^^[0m
+[0m         [37m|||[0m
+[0m         [37m|||[0m
+EDU_BIBLETALK: opened BibleTalk seed biblebase\bible_kjv_x64.sqlite
+BibleTalk Quote
+  2 Kings 19:12
+  Have the gods of the nations delivered them which my fathers have destroyed; as Gozan, and Haran, and Rezeph, and the children of Eden which were in Thelasar?
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. Echo is ON
+. STOP_ON_ERROR: threshold set to OFF
+. SETPATH: DBF = D:\code\ccode\dottalkpp\data\DBF\SANDBOX
+. SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\INDEXES\SANDBOX
+. SETPATH: LMDB = D:\code\ccode\dottalkpp\data\LMDB\SANDBOX
+. REL: cleared all
+Closed.
+. ERASE: Table not found: WM3EST.dbf
+. Created D:\code\ccode\dottalkpp\data\DBF\SANDBOX\WM3EST.dbf [X64]
+Opened D:\code\ccode\dottalkpp\data\dbf\sandbox\WM3EST.dbf with 0 records.
+. Closed.
+. Opened WM3EST (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+. ROLLBACK: discarded 0 change(s).
+SQLSEL: transaction rolled back -- N1: invalid numeric for field.
+SQLSEL: INSERT refused -- N1: invalid numeric for field.
+SQLSEL RESULT: kind=Refused affected=0
+SQLSEL RESULT:   01000 info SQLSEL: transaction rolled back -- N1: invalid numeric for field.
+SQLSEL RESULT:   22018 error SQLSEL: INSERT refused -- N1: invalid numeric for field.
+. ROLLBACK: discarded 0 change(s).
+SQLSEL: transaction rolled back -- N1: invalid numeric for field.
+SQLSEL: INSERT refused -- N1: invalid numeric for field.
+SQLSEL RESULT: kind=Refused affected=0
+SQLSEL RESULT:   01000 info SQLSEL: transaction rolled back -- N1: invalid numeric for field.
+SQLSEL RESULT:   22003 error SQLSEL: INSERT refused -- N1: invalid numeric for field.
+. ROLLBACK: discarded 0 change(s).
+SQLSEL: transaction rolled back -- N1: invalid numeric for field.
+SQLSEL: INSERT refused -- N1: invalid numeric for field.
+SQLSEL RESULT: kind=Refused affected=0
+SQLSEL RESULT:   01000 info SQLSEL: transaction rolled back -- N1: invalid numeric for field.
+SQLSEL RESULT:   22003 error SQLSEL: INSERT refused -- N1: invalid numeric for field.
+. ROLLBACK: discarded 0 change(s).
+SQLSEL: transaction rolled back -- L1: invalid logical for field.
+SQLSEL: INSERT refused -- L1: invalid logical for field.
+SQLSEL RESULT: kind=Refused affected=0
+SQLSEL RESULT:   01000 info SQLSEL: transaction rolled back -- L1: invalid logical for field.
+SQLSEL RESULT:   22018 error SQLSEL: INSERT refused -- L1: invalid logical for field.
+. ROLLBACK: discarded 0 change(s).
+SQLSEL: transaction rolled back -- I1: invalid int32 for field.
+SQLSEL: INSERT refused -- I1: invalid int32 for field.
+SQLSEL RESULT: kind=Refused affected=0
+SQLSEL RESULT:   01000 info SQLSEL: transaction rolled back -- I1: invalid int32 for field.
+SQLSEL RESULT:   22003 error SQLSEL: INSERT refused -- I1: invalid int32 for field.
+. ROLLBACK: discarded 0 change(s).
+SQLSEL: transaction rolled back -- I1: invalid int32 for field.
+SQLSEL: INSERT refused -- I1: invalid int32 for field.
+SQLSEL RESULT: kind=Refused affected=0
+SQLSEL RESULT:   01000 info SQLSEL: transaction rolled back -- I1: invalid int32 for field.
+SQLSEL RESULT:   22018 error SQLSEL: INSERT refused -- I1: invalid int32 for field.
+. ROLLBACK: discarded 0 change(s).
+SQLSEL: transaction rolled back -- D1: invalid date for field.
+SQLSEL: INSERT refused -- D1: invalid date for field.
+SQLSEL RESULT: kind=Refused affected=0
+SQLSEL RESULT:   01000 info SQLSEL: transaction rolled back -- D1: invalid date for field.
+SQLSEL RESULT:   22007 error SQLSEL: INSERT refused -- D1: invalid date for field.
+. SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+SQLSEL RESULT: kind=RowCount affected=1
+SQLSEL RESULT:   01000 info SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+. ID | N1 | L1 | I1 | D1
+8 | 12.5 | T | 42 | 20240115
+1 row(s) selected.
+. REL: cleared all
+Closed.
+. ERASE: deleting 1 file(s) for table: WM3EST
+  Deleted: WM3EST.dbf
+ERASE complete. Deleted: 1, Failed: 0
+. SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini

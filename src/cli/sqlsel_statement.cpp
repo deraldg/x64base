@@ -4899,10 +4899,18 @@ bool evaluate_store_expression(const std::string& expression,
                 std::to_string(field.length);
         return false;
     }
-    if (!dottalk::fieldstore::validate_and_normalize(area, field1, value, error)) {
-        // 22000 for now: 22003/22018/22007 need a cause from the REPLACE type
-        // gate this shares (deferred until the owner OKs touching it).
-        out_code = DiagnosticCode::Evaluation;
+    dottalk::fieldstore::StoreRefusal refusal;
+    if (!dottalk::fieldstore::validate_and_normalize(area, field1, value, error, &refusal)) {
+        // WM-3e (AIF-177): the shared gate says why. A date or datetime the
+        // gate cannot read is 22007; a number that does not fit is 22003;
+        // anything else that is not a value of the field's type is 22018.
+        using Reason = dottalk::fieldstore::StoreRefusal::Reason;
+        if (refusal.type == 'D' || refusal.type == 'T')
+            out_code = DiagnosticCode::InvalidDatetimeFormat;
+        else if (refusal.reason == Reason::Range)
+            out_code = DiagnosticCode::NumericOutOfRange;
+        else
+            out_code = DiagnosticCode::InvalidCharacterValue;
         error = field.name + ": " + error;
         return false;
     }
