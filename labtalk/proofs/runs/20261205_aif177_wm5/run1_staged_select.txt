@@ -1,0 +1,135 @@
+datarun: staging D:\code\ccode\build\src\Release\dottalkpp.exe
+         chosen by timestamp from 7 candidate(s); built 0.5 min ago.
+         other candidate(s), newest first:
+           D:\code\ccode\build\test-work\inx_commit_routing\bin\dottalkpp.exe  (12/5/2026 12:09:02 AM)
+           D:\code\ccode\build\test-work\sqlsel_statement_result_seam\bin\dottalkpp.exe  (12/5/2026 12:09:02 AM)
+           D:\code\ccode\build\uidef-native\src\Release\dottalkpp.exe  (9/18/2026 11:05:01 AM)
+           D:\code\ccode\build\core-vcpkg\src\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\core-vcpkg\stage-proof\bin\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\src\Debug\dottalkpp.exe  (7/27/2026 2:04:15 PM)
+[32mINIT: Paths
+  BIN        : D:\code\ccode\dottalkpp\bin
+  DATA       : D:\code\ccode\dottalkpp\data
+  DBF        : D:\code\ccode\dottalkpp\data\dbf
+  INDEXES    : D:\code\ccode\dottalkpp\data\indexes
+  LMDB       : D:\code\ccode\dottalkpp\data\lmdb
+  WORKSPACES : D:\code\ccode\dottalkpp\data\workspaces
+  SCHEMAS    : D:\code\ccode\dottalkpp\data\schemas
+  PROJECTS   : D:\code\ccode\dottalkpp\data\projects
+  SCRIPTS    : D:\code\ccode\dottalkpp\data\scripts
+  TESTS      : D:\code\ccode\dottalkpp\data\tests
+  HELP       : D:\code\ccode\dottalkpp\data\help
+  LOGS       : D:\code\ccode\dottalkpp\data\logs
+  SYS        : D:\code\ccode\dottalkpp\data\sys
+  TMP        : D:\code\ccode\dottalkpp\data\tmp
+INIT: processing system .ini D:\code\ccode\dottalkpp\bin\dottalkpp.ini
+INIT: processing user .ini D:\code\ccode\dottalkpp\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+dottalk++ beta 1.c, 98263eb2  (Dec 05 2026 07:40:28)
+DotTalk++ build Dec 05 2026 07:40:28
+SQLite available: 1, version: 3.50.4
+[0m         [33m*[0m
+[0m         [32m^[0m
+[0m        [32m^[31mo[32m^[0m
+[0m       [32m^^[36m#[32m^^[0m
+[0m      [32m^^^[33m*[32m^^^[0m
+[0m     [32m^^[33m+[32m^^^^^^[0m
+[0m    [32m^^^^^[31mo[32m^^^^^[0m
+[0m   [32m^^^[36m#[32m^^^^^[33m+[32m^^^[0m
+[0m  [32m^^[31mo[32m^^^^[33m*[32m^^^^^^^[0m
+[0m [32m^^^^^[33m+[32m^^^^^^[31mo[32m^^^^[0m
+[32m^^^^[36m#[32m^^^^[31mo[32m^^^^[33m+[32m^^^^[0m
+[0m         [37m|||[0m
+[0m         [37m|||[0m
+EDU_BIBLETALK: opened BibleTalk seed biblebase\bible_kjv_x64.sqlite
+BibleTalk Quote
+  Job 31:31
+  If the men of my tabernacle said not, Oh that we had of his flesh! we cannot be satisfied.
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. Echo is ON
+. STOP_ON_ERROR: threshold set to OFF
+. SETPATH: DBF = D:\code\ccode\dottalkpp\data\DBF\SANDBOX
+. SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\INDEXES\SANDBOX
+. SETPATH: LMDB = D:\code\ccode\dottalkpp\data\LMDB\SANDBOX
+. REL: cleared all
+Closed.
+. ERASE: Table not found: WM5A.dbf
+. ERASE: Table not found: WM5B.dbf
+. Created D:\code\ccode\dottalkpp\data\DBF\SANDBOX\WM5A.dbf [X64]
+Opened D:\code\ccode\dottalkpp\data\dbf\sandbox\WM5A.dbf with 0 records.
+. Closed.
+. Created D:\code\ccode\dottalkpp\data\DBF\SANDBOX\WM5B.dbf [X64]
+Opened D:\code\ccode\dottalkpp\data\dbf\sandbox\WM5B.dbf with 0 records.
+. Closed.
+. Selected area 1.
+Current area: 1
+. Opened WM5A (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+. Selected area 2.
+Current area: 2
+. Opened WM5B (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+. Selected area 1.
+Current area: 1
+  File: D:\code\ccode\dottalkpp\data\dbf\sandbox\WM5A.dbf  Recs: 0  Recno: 0
+. SQLSEL: INSERT affected 2 row(s); committed through table buffer + WAL.
+. SQLSEL: INSERT affected 2 row(s); committed through table buffer + WAL.
+. MODE: SQL (session only; prompt and aliases updated).
+sql> SQLSEL: transaction begun; the first DML statement will take its table fence.
+sql> SQLSEL: UPDATE staged 1 row(s) in the active transaction.
+sql> SQLSEL: INSERT staged 1 row(s) in the active transaction.
+sql> SQLSEL: DELETE staged 1 row(s) in the active transaction.
+sql> WM5-S2-BEGIN
+sql> ID | NAME | AMT | ACTIVE | STAMP
+1 | ROLLED | 12.5 | F | 20240101
+4 | TEMP | 40 | T | 20240104
+2 row(s) selected.
+SQLSEL: ORDER BY ID ASC -- materialized sort over 2 matching row(s).
+sql> WM5-S2-END
+sql> ID | NAME | AMT | ACTIVE | STAMP
+4 | TEMP | 40 | T | 20240104
+1 row(s) selected.
+sql> COUNT(*)
+2
+1 row(s) selected.
+sql> SQLSEL: aggregation produced 1 group row(s) from 2 source row(s).
+SUM(AMT)
+52.50
+1 row(s) selected.
+sql> SQLSEL: multi-join read transaction -- table fence (WM5A -> WM5B).
+SQLSEL: INNER JOIN stage 1 access path -- nested-loop scan (outer=2 row(s), inner=2 row(s), output=2).
+A.ID | A.NAME | B.TAG
+1 | ROLLED | ONE
+4 | TEMP | FOUR
+2 row(s) selected.
+sql> SQLSEL: RIGHT JOIN over a table with rows staged in this transaction is not supported yet; use INNER, LEFT or CROSS, or COMMIT first.
+sql> ID
+1
+4
+2 row(s) selected.
+SQLSEL: ORDER BY ID ASC -- materialized sort over 2 matching row(s).
+sql> ROLLBACK: discarded 3 change(s).
+SQLSEL: transaction rolled back.
+sql> WM5-S3-BEGIN
+sql> ID | NAME | AMT | ACTIVE | STAMP
+1 | ALPHA2 | 12.5 | F | 20240101
+3 | GAMMA | 30 | T | 20240103
+2 row(s) selected.
+SQLSEL: ORDER BY ID ASC -- materialized sort over 2 matching row(s).
+sql> WM5-S3-END
+sql> MODE: NATIVE (session only; prompt and aliases updated).
+. REL: cleared all
+Closed.
+. ERASE: deleting 1 file(s) for table: WM5A
+  Deleted: WM5A.dbf
+ERASE complete. Deleted: 1, Failed: 0
+. ERASE: deleting 1 file(s) for table: WM5B
+  Deleted: WM5B.dbf
+ERASE complete. Deleted: 1, Failed: 0
+. SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini

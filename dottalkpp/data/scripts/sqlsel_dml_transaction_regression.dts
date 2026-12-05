@@ -8,8 +8,11 @@
 ;   D1 INSERT/UPDATE/DELETE route through table buffer + TBJ1 WAL.
 ;   D2 values retain DBF/tuple types; incompatible logical, NULL, width,
 ;      unknown-column, and unsafe DELETE forms refuse before storage.
-;   D3 BEGIN/ROLLBACK and BEGIN/COMMIT differ; DML reads its own buffered
-;      INSERT/UPDATE state while SELECT continues to report committed truth.
+;   D3 BEGIN/ROLLBACK and BEGIN/COMMIT differ; DML and SELECT both read the
+;      transaction's own buffered INSERT/UPDATE/DELETE state (WM-5, AIF-177,
+;      owner ruling 2026-12-05). Until then SELECT reported committed truth
+;      inside a transaction, and S2 pinned that; S2 now pins read-your-own-
+;      writes, and S3, after the ROLLBACK, still pins the committed rows.
 ;   D4 ONE TRANSACTION MAY SPAN SEVERAL TABLES, and does so atomically: every
 ;      table prepares, ONE group-log row decides them all, and a crash before
 ;      that row lands leaves none of them applied (AIF-160, 2026-09-11). This
@@ -72,7 +75,7 @@ FORMULA "SQLSEL-DML-S1-END"
 ? "DML_C1_autocommit_cursor_restored:" + (ID = 2 AND ALLTRIM(NAME) = "BETA")
 ? "DML_W1_autocommit_wal_closed:" + NOT FILE("DBF/SANDBOX/SQLDML.dbf.tbj")
 
-; D2 -- rollback and committed-view SELECT while writes are pending.
+; D2 -- rollback, and a SELECT that sees its own pending writes (WM-5).
 SET MODE SQL
 BEGIN
 UPDATE SQLDML SET NAME = 'ROLLED' WHERE ID = 1
@@ -145,8 +148,10 @@ UPDATE SQLDML SET NOSUCH = 'X' WHERE ID = 1
 DELETE FROM SQLDML
 ? "DML_C2_final_cursor_restored:" + (ID = 2 AND ALLTRIM(NAME) = "BETA")
 
-; SQLite oracle follows only committed effects. Its transaction S2 is rolled
-; back; S3 deliberately models SQLsel's committed-view SELECT during that span.
+; SQLite oracle. O2 runs the same transaction inside SQLite -- BEGIN, the
+; three writes, the SELECT, ROLLBACK -- so SQLite's own read-your-own-writes is
+; the reference for S2 (WM-5, AIF-177). O3, after the rollback, is committed
+; truth again.
 FORMULA "SQLSEL-DML-ORACLE-BEGIN"
 SQLITE OPEN :memory:
 SQLITE EXEC CREATE TABLE SQLDML (ID INTEGER,NAME TEXT,AMT NUMERIC,ACTIVE TEXT,STAMP TEXT);
@@ -157,9 +162,14 @@ SQLITE EXEC DELETE FROM SQLDML WHERE ID=2;
 FORMULA "SQLSEL-DML-O1-BEGIN"
 SQLITE SELECT SELECT ID,NAME,AMT,ACTIVE,STAMP FROM SQLDML ORDER BY ID;
 FORMULA "SQLSEL-DML-O1-END"
+SQLITE EXEC BEGIN;
+SQLITE EXEC UPDATE SQLDML SET NAME='ROLLED' WHERE ID=1;
+SQLITE EXEC INSERT INTO SQLDML VALUES (4,'TEMP',40.00,'T','20240104');
+SQLITE EXEC DELETE FROM SQLDML WHERE ID=3;
 FORMULA "SQLSEL-DML-O2-BEGIN"
 SQLITE SELECT SELECT ID,NAME,AMT,ACTIVE,STAMP FROM SQLDML ORDER BY ID;
 FORMULA "SQLSEL-DML-O2-END"
+SQLITE EXEC ROLLBACK;
 FORMULA "SQLSEL-DML-O3-BEGIN"
 SQLITE SELECT SELECT ID,NAME,AMT,ACTIVE,STAMP FROM SQLDML ORDER BY ID;
 FORMULA "SQLSEL-DML-O3-END"

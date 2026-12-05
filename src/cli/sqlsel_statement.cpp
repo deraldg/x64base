@@ -830,7 +830,8 @@ private:
 bool parse_multi_join_clause(const std::string& clause,
                              TableRef& first,
                              std::vector<MultiJoinStage>& stages,
-                             std::string& error) {
+                             std::string& error,
+                             std::size_t min_joins = 2) {
     std::vector<std::size_t> joins;
     for (std::size_t from = 0;;) {
         const std::size_t pos = find_kw(clause, "JOIN", from);
@@ -838,7 +839,9 @@ bool parse_multi_join_clause(const std::string& clause,
         joins.push_back(pos);
         from = pos + 4;
     }
-    if (joins.size() < 2) return false;
+    // WM-5: a two-table JOIN over a table with staged rows runs here too
+    // (min_joins 1), because this executor reads through materialize_join_source.
+    if (joins.empty() || joins.size() < min_joins) return false;
 
     std::vector<std::size_t> modifier_starts(joins.size());
     std::vector<JoinKind> kinds(joins.size(), JoinKind::Inner);
@@ -897,6 +900,22 @@ std::vector<dottalk::TupleColumn> join_source_columns(const TableRef& table) {
     return columns;
 }
 
+// WM-5 (AIF-177, D3). Defined beside the transaction state, further down.
+// table_has_staged_changes: the table is enlisted in the CURRENT context's SQL
+// transaction and its buffer holds something. overlay_staged_rows: fold that
+// buffer into rows read from the file -- staged values replace stored ones,
+// staged deletes drop the row, staged inserts are appended.
+} // namespace
+namespace sqlsel {
+bool table_has_staged_changes(const xbase::DbArea* area);
+void overlay_staged_rows(QueryExecution& execution, const TableRef& table,
+                         const std::vector<dottalk::TupleColumn>& columns,
+                         std::vector<dottalk::TupleRow>& rows);
+} // namespace sqlsel
+namespace {
+using sqlsel::table_has_staged_changes;
+using sqlsel::overlay_staged_rows;
+
 bool materialize_join_source(QueryExecution& execution, const TableRef& table,
                              const std::vector<dottalk::TupleColumn>& columns,
                              std::vector<dottalk::TupleRow>& rows,
@@ -917,6 +936,11 @@ bool materialize_join_source(QueryExecution& execution, const TableRef& table,
                                  false, "SQLSEL:" + table.alias});
         rows.push_back(std::move(row));
     }
+    // WM-5 (D3): every reader that materializes a table -- DML sources,
+    // multi-join chains, and a SELECT over a table this transaction has
+    // written -- sees the transaction's own staged rows. A table that is not
+    // enlisted (every read outside a SQL transaction) is returned untouched.
+    overlay_staged_rows(execution, table, columns, rows);
     return true;
 }
 
@@ -1021,11 +1045,12 @@ bool execute_multi_join(QueryExecution& execution, const std::string& select_lis
                         bool order_desc,
                         NullsOrder order_nulls,
                         long long limit_n,
-                        QueryResult* result_out) {
+                        QueryResult* result_out,
+                        std::size_t min_joins = 2) {
     TableRef first;
     std::vector<MultiJoinStage> stages;
     std::string error;
-    if (!parse_multi_join_clause(from_clause, first, stages, error)) {
+    if (!parse_multi_join_clause(from_clause, first, stages, error, min_joins)) {
         diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << error << ".\n";
         return true;
     }
@@ -1277,6 +1302,23 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
         diagnostic(execution, DiagnosticCode::UnknownTable) << "SQLSEL: table '" << missing << "' is not open.\n";
         diagnostic(execution, DiagnosticCode::Syntax) << "        Open both joined tables first -- SQLSEL reads open work areas.\n";
         return true;
+    }
+    // WM-5 (AIF-177, D3). This two-table executor reads each table straight
+    // from its file. When either table holds rows staged by the current
+    // transaction, the join runs through the multi-join executor instead,
+    // which materializes each side with those rows folded in. RIGHT and FULL
+    // exist only here, so over staged rows they are refused rather than
+    // answered from the committed file.
+    if (table_has_staged_changes(left.area) || table_has_staged_changes(right.area)) {
+        if (join_kind == JoinKind::Right || join_kind == JoinKind::Full) {
+            diagnostic(execution, DiagnosticCode::Unsupported) << "SQLSEL: " << join_name
+                      << " JOIN over a table with rows staged in this transaction is not"
+                         " supported yet; use INNER, LEFT or CROSS, or COMMIT first.\n";
+            return true;
+        }
+        return execute_multi_join(execution, select_list, from_clause, where_text,
+                                  order_token, order_desc, order_nulls, limit_n,
+                                  result_out, 1);
     }
     std::unique_ptr<dottalk::expr::Expr> where_program;
     if (!where_text.empty()) {
@@ -3632,7 +3674,118 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
     long long matched_total = 0;
     std::string scan_error;
 
-    {
+    // WM-5 (AIF-177, D3; owner ruling 2026-12-05, option 1: the CLI too).
+    // A SELECT inside a SQL transaction sees that transaction's own staged
+    // rows. The scan below reads the file record by record and re-reads each
+    // match to project it, which cannot show a staged insert (it has no
+    // record yet) and would show a staged update's old value. So a table this
+    // transaction has written is read once, whole, with its staged rows
+    // folded in (materialize_join_source), and the same WHERE, ORDER BY,
+    // LIMIT, DISTINCT and COUNT(*) run over those rows. Everything after the
+    // two branches -- the result, the LIMIT and ORDER BY lines -- is shared.
+    // A table with nothing staged, which is every SELECT outside a
+    // transaction, takes the file scan exactly as before.
+    if (table_has_staged_changes(area)) {
+        TableRef visible = single_table;
+        visible.area = area;
+        const auto visible_columns = join_source_columns(visible);
+        std::vector<dottalk::TupleRow> visible_rows;
+        {
+            const auto focus = execution.cli ? execution.cli->focus_area(*area) : nullptr;
+            (void)materialize_join_source(execution, visible, visible_columns, visible_rows,
+                                          scan_error);
+        }
+        const auto field_slot = [&](const std::string& name) -> long long {
+            const std::string want = up(name);
+            std::size_t i = 0;
+            for (const auto& fd : area->fields()) {
+                if (up(fd.name) == want) return static_cast<long long>(i);
+                ++i;
+            }
+            return -1;
+        };
+        long long order_slot = -1;
+        if (!count_star && !order_field.empty()) {
+            order_slot = field_slot(order_field);
+            if (order_slot < 0) {
+                scan_error = "ORDER BY field '" + order_field + "' is not in " + table_name + ".";
+            }
+        }
+        for (std::size_t i = 0; scan_error.empty() && i < visible_rows.size(); ++i) {
+            const dottalk::TupleRow& row = visible_rows[i];
+            bool keep = true;
+            if (subquery_where) {
+                PredicateState verdict = PredicateState::Error;
+                std::string predicate_error;
+                if (!evaluate_sql_predicate(execution, where_text, row, subquery_runtime,
+                                            verdict, predicate_error)) {
+                    scan_error = "subquery predicate failed: " + predicate_error;
+                    break;
+                }
+                keep = verdict == PredicateState::True;
+            } else if (pred) {
+                const auto verdict = evaluate_tuple_predicate(pred.get(), row, scan_view_ctx);
+                if (verdict.state == PredicateState::Error) {
+                    scan_error = "predicate evaluation failed: " + verdict.error;
+                    break;
+                }
+                keep = verdict.state == PredicateState::True;
+            }
+            if (!keep) continue;
+            ++matched_total;
+            if (count_star) continue;
+            MatchRow m;
+            m.recno = static_cast<int64_t>(i);   // an index into visible_rows here
+            if (order_slot >= 0) {
+                const auto slot = static_cast<std::size_t>(order_slot);
+                m.key = trim(row.values[slot]);
+                m.key_null = row.cell_kind(slot) == dottalk::TupleCellKind::Null;
+            }
+            matches.push_back(std::move(m));
+        }
+        if (scan_error.empty() && order_slot >= 0) {
+            const auto kind_of = [](bool is_null) {
+                return is_null ? dottalk::TupleCellKind::Null : dottalk::TupleCellKind::Present;
+            };
+            std::stable_sort(matches.begin(), matches.end(),
+                [&](const MatchRow& a, const MatchRow& b) {
+                    return sql_order_before(a.key, kind_of(a.key_null),
+                                            b.key, kind_of(b.key_null),
+                                            order_desc, order_nulls);
+                });
+        }
+        if (scan_error.empty() && !count_star) {
+            std::vector<long long> slots;
+            for (const auto& column : result.columns) slots.push_back(field_slot(column.field));
+            const long long projection_limit = select_distinct ? -1 : limit_n;
+            std::size_t shown = 0;
+            for (const auto& m : matches) {
+                if (projection_limit >= 0 && static_cast<long long>(shown) >= projection_limit) break;
+                const dottalk::TupleRow& source = visible_rows[static_cast<std::size_t>(m.recno)];
+                dottalk::TupleRow projected;
+                projected.columns = result.columns;
+                for (const long long slot : slots) {
+                    if (slot < 0) {
+                        projected.values.emplace_back();
+                        projected.cell_kinds.push_back(dottalk::TupleCellKind::Present);
+                        continue;
+                    }
+                    const auto s = static_cast<std::size_t>(slot);
+                    projected.values.push_back(source.values[s]);
+                    projected.cell_kinds.push_back(source.cell_kind(s));
+                }
+                projected.fragments = source.fragments;
+                result.rows.push_back(std::move(projected));
+                ++shown;
+            }
+        }
+        try {
+            if (saved_recno >= 1) {
+                area->gotoRec64(static_cast<std::uint64_t>(saved_recno));
+                area->readCurrent();
+            }
+        } catch (...) {}
+    } else {
         const auto focus = execution.cli ? execution.cli->focus_area(*area) : nullptr;
         // PERF-1b (AIF-168): compile the predicate-row plan ONCE. The old
         // per-row build_tuple_from_spec call re-parsed the spec, re-resolved
@@ -5332,13 +5485,33 @@ bool materialize_dml_source(const TableRef& table,
                             std::string& error) {
     const auto columns = join_source_columns(table);
     auto execution = dml_execution();
-    if (!materialize_join_source(execution, table, columns, rows, error)) return false;
+    // WM-5: materialize_join_source now folds this transaction's staged rows
+    // in itself (overlay_staged_rows, below), for SELECT as well as for DML.
+    return materialize_join_source(execution, table, columns, rows, error);
+}
+
+bool table_has_staged_changes(const xbase::DbArea* area) {
+    const SqlEnlistment* enlisted = area ? enlistment_for(area) : nullptr;
+    return enlisted && enlisted->area0 >= 0 &&
+           !dottalk::table::get_tb_const(enlisted->area0).empty();
+}
+
+void overlay_staged_rows(QueryExecution& execution, const TableRef& table,
+                         const std::vector<dottalk::TupleColumn>& columns,
+                         std::vector<dottalk::TupleRow>& rows) {
     // READ-YOUR-OWN-WRITES, PER TABLE. This used to ask whether the ONE
     // enlisted area was this one. With N enlisted it has to ask which -- and a
     // table that is not enlisted has no staged changes to fold in, which is the
     // same answer the single-table form gave.
     const SqlEnlistment* enlisted = enlistment_for(table.area);
-    if (!enlisted || enlisted->area0 < 0) return true;
+    if (!enlisted || enlisted->area0 < 0) return;
+    // A staged value is in stored form. A host that decodes what it reads
+    // (the driver) decodes it the same way, so a staged cell and a read cell
+    // in one result look alike.
+    const auto decoded = [&](int field1, const std::string& value) {
+        if (execution.cli || !execution.context.decode_field) return value;
+        return execution.context.decode_field(*table.area, field1, value);
+    };
 
     // WM-4b: a record can hold several entries (history ON), so each is read
     // through fold_record, the merge COMMIT applies.
@@ -5353,7 +5526,8 @@ bool materialize_dml_source(const TableRef& table,
             if (change.dirty_flags & dottalk::table::CHANGE_DELETE) continue;
             for (const auto& [field1, value] : change.new_values) {
                 if (field1 > 0 && static_cast<std::size_t>(field1) <= row.values.size()) {
-                    row.values[static_cast<std::size_t>(field1 - 1)] = value;
+                    row.values[static_cast<std::size_t>(field1 - 1)] =
+                        change.is_null(field1) ? std::string{} : decoded(field1, value);
                     // A buffered write decides the cell's kind: a value replaces
                     // a stored NULL (P3a), a staged NULL makes it NULL (P3b).
                     if (static_cast<std::size_t>(field1) <= row.cell_kinds.size()) {
@@ -5380,7 +5554,8 @@ bool materialize_dml_source(const TableRef& table,
                                  false, "SQLSEL:" + table.alias + ":buffer"});
         for (const auto& [field1, value] : change.new_values) {
             if (field1 > 0 && static_cast<std::size_t>(field1) <= row.values.size()) {
-                row.values[static_cast<std::size_t>(field1 - 1)] = value;
+                row.values[static_cast<std::size_t>(field1 - 1)] =
+                    change.is_null(field1) ? std::string{} : decoded(field1, value);
                 if (change.is_null(field1)) {
                     row.cell_kinds[static_cast<std::size_t>(field1 - 1)] =
                         dottalk::TupleCellKind::Null;
@@ -5390,7 +5565,6 @@ bool materialize_dml_source(const TableRef& table,
         visible.push_back(std::move(row));
     }
     rows = std::move(visible);
-    return true;
 }
 
 bool finish_dml_statement(bool implicit_scope,

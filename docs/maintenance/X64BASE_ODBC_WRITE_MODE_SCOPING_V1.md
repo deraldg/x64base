@@ -85,7 +85,7 @@ Section 15 orders the work into fourteen steps; section 14 is the proof plan.
 | F10 | A statement that fails **validation** leaves an explicit transaction open. A statement that fails **while staging** (capacity, buffer, journal) rolls back the whole transaction, explicit or not. Journal lines are appended per staged change, so a half-staged statement has already written lines to the `.tbj`. | `sqlsel_statement.cpp:5097-5106` (INSERT; UPDATE `:5222-5230`, DELETE `:5288-5296`), `:4812-4860` (`journal_note_change` at `:4849`) [V] |
 | F11 | A failed autocommit is held open and further DML is refused until SQL COMMIT/ROLLBACK (the 2026-12-02 fix). | `sqlsel_statement.cpp:4942-4967`, `:4976-4979`; hand-off s5.2 [V] |
 | F12 | The 5.5 journal refusal categories are not built: no category type exists, and enlistment still reports the generic "could not open the table-buffer write-ahead journal". | `sqlsel_statement.cpp:4596-4603`; no `JournalOpenRefusal` in `include/` or `table_state.cpp` [V absence] |
-| F13 | D3 is not built: SELECT still reads committed truth inside a transaction. | `sqlsel_statement.cpp:3664` (`opts.overlay_table_buffer = false`) [V] |
+| F13 | D3 is not built: SELECT still reads committed truth inside a transaction. **Fixed in WM-5** (s15.1). | `sqlsel_statement.cpp:3664` (`opts.overlay_table_buffer = false`) [V] |
 | F14 | Journal recovery runs on CLI `USE` only. The driver's session never calls it, so an ODBC reader opening a table whose decided transaction was not yet applied (crash after the decision row) reads the pre-commit rows and is not told. | `src/cli/cmd_use.cpp:1112`; no call in `bindings/odbc` [V absence; consequence I] |
 | F15 | The stale-lock rule reclaims by pid liveness and records the host without comparing it, so two machines on one share could reclaim each other's live locks (AIF-178 F-4). | `src/xbase/xbase_locks.cpp:405`, `:442`; host written at `:47-67` [V] |
 | F16 | Durability under the SQL path: enlistment selects `RamJournal`, so a commit writes and syncs the redo log, writes the group decision row, applies, then syncs the DBF before the log is deleted. | `sqlsel_statement.cpp:4590-4595`; `cmd_commit.cpp:78-86` [V] |
@@ -1119,6 +1119,57 @@ order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when 
     93 PASS.
   - WM-4 is complete. Next on the critical path: WM-5 and WM-6, then WM-7
     (driver write mode).
+- **WM-5 done** (2026-12-05 PT, review-needed until committed; owner "green -
+  go", then option 1 on the spec question). D3: a SELECT inside a SQL
+  transaction sees that transaction's own staged rows, in the CLI as well as
+  in a created context (owner ruling, option 1: one rule, as standard SQL;
+  option 2, driver only, was declined). Closes F13.
+  - One reader, `materialize_join_source`, now folds the current context's
+    staged rows into what it reads (new `overlay_staged_rows`, the fold
+    `materialize_dml_source` used to do alone): staged values replace stored
+    ones, staged deletes drop the row, staged inserts are appended. A table
+    not enlisted in the current context's transaction -- every read outside
+    one -- is returned untouched, so `SQLSEL_BUFFER_VIS` and every other
+    spec outside a transaction are unchanged. For a host that decodes what
+    it reads (the driver) the staged value is decoded the same way.
+  - Single-table SELECT: when its table has staged rows
+    (`table_has_staged_changes`), it reads that table once through the
+    reader above and runs the same WHERE (subqueries included), ORDER BY,
+    LIMIT, DISTINCT and COUNT(*) over those rows; the result and its LIMIT /
+    ORDER BY lines are shared with the file scan. Aggregates, expression
+    projections, subqueries and set operations all start from this SELECT,
+    so they see the rows too.
+  - JOIN: multi-join chains already read through `materialize_join_source`.
+    A two-table INNER, LEFT or CROSS JOIN over a table with staged rows now
+    runs through the multi-join executor (it accepts one JOIN for this).
+    RIGHT and FULL exist only in the two-table executor, which reads the
+    file, so over staged rows they are refused (0A000, "use INNER, LEFT or
+    CROSS, or COMMIT first") rather than answered from committed data.
+  - The spec change the owner approved: SQLSEL_DML block S2 (a SELECT
+    between BEGIN and ROLLBACK) pinned the committed view. Its SQLite
+    reference O2 now runs the same transaction inside SQLite (BEGIN, the
+    three writes, the SELECT, ROLLBACK), so SQLite's own read-your-own-writes
+    is the reference; S2 now shows `1 ROLLED` and `4 TEMP`, and S3, after the
+    rollback, still shows committed rows. The script's header and comments
+    say so. NOT YET CHANGED: the spec's catalogue entry in
+    `src/cli/cmd_regression.cpp` still lists "committed-view SELECT during a
+    transaction" among what the validator pins. That file carries another
+    session's uncommitted edits, and a whole-file `git add` would take them;
+    the wording fix waits until that work is committed.
+  - For WM-7: the driver's SELECT runs through `sqlsel::execute_select`
+    (`bindings/odbc/src/session.cpp`), not under the connection's
+    `DmlContextScope`, so it would not see that connection's staged rows.
+    WM-7 must run the SELECT inside the scope, as `execute_dml_statement`
+    runs DML.
+  - Proof: `20261205_aif177_wm5/wm5_staged_select_probe.dts`
+    (`run1_staged_select.txt`): inside BEGIN, the S2 shape shows the staged
+    update, insert and delete; WHERE, COUNT(*), SUM, an INNER JOIN and an
+    unrelated table all see them; RIGHT JOIN is refused; after ROLLBACK the
+    committed rows return.
+  - Gates, `20261205_aif177_wm5/`: journal 121/121, SQLSEL 18 pass with
+    SQLSEL_DML's oracle 6/6 (transcript identical to `_wm4c` apart from
+    banner, verse, and the S2 / O2 rows above), date-forms probe identical,
+    curated PASS, CTest 50/50, driver ctest 5/5, ODBC inspection 93 PASS.
 
 ### 15.2 T-field time zone: what is measured today, and the ruling
 
