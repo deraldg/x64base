@@ -128,6 +128,38 @@ function Invoke-DotNetSchema($p) {
   $r
 }
 
+# dml kind (WM-7, AIF-177): a write never touches $Data. The probe's Tables
+# (with every sidecar of the same base name) are copied to a scratch folder of
+# their own beside it, so the fixture byte guard still covers every read probe.
+function Invoke-Dml($p) {
+  $scratch = Join-Path "$Data-write" $p.Id
+  New-Item -ItemType Directory -Force $scratch | Out-Null
+  foreach ($t in @($p.Tables)) { Get-ChildItem $Data -File | Where-Object { $_.Name -like "$t.*" } | Copy-Item -Destination $scratch }
+  $root = $scratch
+  if ($p.Unc) {
+    $root = '\\localhost\' + $scratch.Substring(0, 1) + '$' + $scratch.Substring(2)
+    if (-not (Test-Path $root)) { return @{ Skipped = "UNC path $root not reachable (admin share off)" } }
+  }
+  $access = if ($p.ContainsKey('Access')) { $p.Access } else { 'READWRITE' }
+  $cs = "DRIVER={$driverName};DATABASE={$root};" + $(if ($access -ne 'none') { "ACCESS=$access;" } else { '' })
+  $before = @{}; Get-ChildItem $scratch -File | ForEach-Object { $before[$_.Name] = (Get-FileHash $_.FullName).Hash }
+  $c = [OdbcProbe]::Connect($cs)
+  if ($c.Rc -notin 'SQL_SUCCESS', 'SQL_SUCCESS_WITH_INFO') { $x = $c }
+  else {
+    $steps = [string[]]@($p.Steps)
+    $judged = if ($p.Judged) { [int]$p.Judged } else { $steps.Count }
+    $check = if ($p.CheckSql) { ConnStr $scratch } else { '' }
+    $x = [OdbcProbe]::Dml($steps, $judged, [string[]]@($p.Params | Where-Object { $_ }), $check, [string]$p.CheckSql)
+  }
+  [OdbcProbe]::Disconnect()
+  $after = @{}; Get-ChildItem $scratch -File | ForEach-Object { $after[$_.Name] = (Get-FileHash $_.FullName).Hash }
+  $diff = @($before.Keys + $after.Keys | Sort-Object -Unique | Where-Object { $before[$_] -ne $after[$_] })
+  $x.TableBytes = if ($diff.Count) { 'changed' } else { 'unchanged' }
+  if ($diff.Count) { $x.Calls.Add("files changed: $($diff -join ', ')") }
+  $null = [OdbcProbe]::Connect((ConnStr $Data))
+  $x
+}
+
 $results = [System.Collections.Generic.List[object]]::new()
 [OdbcRegView]::Install($driverName, $Dll)
 try {
@@ -157,9 +189,11 @@ try {
       'params'    { [OdbcProbe]::Params($p.Sql, [string[]]@($p.Params), $getAs) }
       'dotnet-schema' { Invoke-DotNetSchema $p }
       'dotnet'    { Invoke-DotNet $p }
+      'dml'       { Invoke-Dml $p }
       default     { throw "Unknown probe kind '$($p.Kind)' in $($p.Id)" }
     }
-    $results.Add(@{ Id=$p.Id; Rc=$r.Rc; FetchRc=$r.FetchRc; Calls=@($r.Calls); RowCount=$r.RowCount
+    if ($r -is [hashtable] -and $r.Skipped) { $results.Add(@{ Id=$p.Id; Skipped=$r.Skipped }); continue }
+    $results.Add(@{ Id=$p.Id; Rc=$r.Rc; CheckRowCount=$r.CheckRowCount; TableBytes=$r.TableBytes; Note=$r.Note; FetchRc=$r.FetchRc; Calls=@($r.Calls); RowCount=$r.RowCount
       Columns=@($r.Columns); Rows=@($r.Rows | ForEach-Object { ,@($_) }); ExecutionRowCounts=@($r.ExecutionRowCounts)
       Diags=@($r.Diags | ForEach-Object { @{ Phase=$_.Phase; State=$_.State; Message=$_.Message } }) })
   }

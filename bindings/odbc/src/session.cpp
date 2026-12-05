@@ -13,6 +13,8 @@
 #include "xbase/fpt_reader.hpp"
 #include "xbase_64.hpp"
 #include "memo/memostore.hpp"
+#include "sqlsel/dml_context.hpp"
+#include "common/path_state.hpp"
 #include <algorithm>
 #include <atomic>
 #include <charconv>
@@ -20,7 +22,11 @@
 #include <cmath>
 #include <fstream>
 #include <limits>
+#include <optional>
 #include <unordered_map>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 namespace x64odbc {
 namespace fs = std::filesystem;
@@ -62,6 +68,24 @@ struct Session::Impl {
     std::unordered_map<std::string, Cursor> query_tables;
     fs::path root;
     bool connected{true};
+    // WM-7 (AIF-177). A read-write session's tables are opened for writing,
+    // once, and kept: a table enlisted in a transaction must be the same
+    // DbArea for every statement of it, and the DML context numbers areas by
+    // address. Between transactions each is reopened IN PLACE (same address)
+    // so it sees what other connections committed. Declared BEFORE `dml`, so
+    // the context, which may still name them, is destroyed first.
+    bool read_write{false};
+    bool remote{false};
+    std::unordered_map<std::string, std::unique_ptr<xbase::DbArea>> write_tables;
+    sqlsel::DmlContextPtr dml;
+    // Set by the DML resolver when it refused a table; read after the statement.
+    enum class Refusal { none, format, io } refusal{Refusal::none};
+    std::string refused_table;
+    // The SYS folder whose group log (GROUPS.dbf, GROUPMEM.dbf) records this
+    // connection's commit decisions. It must be the one the CLI uses for the
+    // same tables, or CLI recovery of a crashed driver commit finds no
+    // decision and discards it as presumed abort (table_state.cpp).
+    fs::path sys_root;
     std::unordered_map<Cursor, std::unique_ptr<Scan>> scans;
     std::unordered_map<std::string, std::unique_ptr<dottalk::memo::MemoStore>> memos;
     // D7 (ODBC-018): a binary-flagged memo returns its payload bytes whatever
@@ -128,13 +152,130 @@ struct Session::Impl {
         if (!connected) throw Error(Code::closed, "Session is disconnected");
     }
 };
-Session::Session(const fs::path& root) : impl_(std::make_unique<Impl>()) {
+Session::Session(const fs::path& root, bool read_write) : impl_(std::make_unique<Impl>()) {
     std::error_code ec;
     impl_->root = fs::canonical(root, ec);
     if (ec || !fs::is_directory(impl_->root, ec))
         throw Error(Code::invalid_path, "Data root must be an existing directory");
+    impl_->read_write = read_write;
+#ifdef _WIN32
+    // OW12: a UNC root, or a drive letter mapped to a share. Until AIF-178 F-4
+    // (host-aware stale-lock rule) another host's live lock can look dead.
+    const auto native = impl_->root.native();
+    if (native.rfind(L"\\\\", 0) == 0) impl_->remote = true;
+    else {
+        const auto drive = impl_->root.root_name().native() + L"\\";
+        impl_->remote = ::GetDriveTypeW(drive.c_str()) == DRIVE_REMOTE;
+    }
+#endif
+    if (!read_write) return;
+    // The CLI's SYS is <data root>/sys, and its tables sit below the data root
+    // (DBF/...). So: the nearest folder at or above DATABASE whose sys holds an
+    // engine SYS table is that data root. None: DATABASE/sys, created on the
+    // first commit.
+    impl_->sys_root = impl_->root / "sys";
+    for (fs::path at = impl_->root; !at.empty(); at = at.parent_path()) {
+        std::error_code e1, e2;
+        if (fs::exists(at / "sys" / "GROUPS.dbf", e1) || fs::exists(at / "sys" / "WORKSPACES.dbf", e2)) {
+            impl_->sys_root = at / "sys";
+            break;
+        }
+        if (at == at.parent_path()) break;
+    }
+    impl_->dml = sqlsel::create_dml_context(
+        [this](const std::string& name) -> xbase::DbArea* { return writable_table(name); });
+    // One owner for the connection: its SELECT reader leases and its write
+    // locks are the same owner's, so its own intent lock never refuses it.
+    impl_->query_context.lock_owner = sqlsel::dml_context_owner(*impl_->dml);
 }
 Session::~Session() = default;
+Session::SysScope::SysScope(const fs::path& sys)
+    : saved_(dottalk::paths::get_slot(dottalk::paths::Slot::SYS)) {
+    dottalk::paths::set_slot(dottalk::paths::Slot::SYS, sys);
+}
+Session::SysScope::~SysScope() { dottalk::paths::set_slot(dottalk::paths::Slot::SYS, saved_); }
+bool Session::read_write() const noexcept { return impl_->read_write; }
+bool Session::remote_root() const noexcept { return impl_->remote; }
+xbase::DbArea* Session::writable_table(const std::string& name) {
+    const std::string key = upper(name);
+    auto found = impl_->write_tables.find(key);
+    if (found != impl_->write_tables.end()) return found->second.get();
+    fs::path path;
+    try { path = table_path(name); }
+    catch (const Error&) { return nullptr; }   // unknown table: the core says 42S02
+    // OW10: x64 tables only. Read the version through a read-only open first,
+    // so a foreign table is never opened for writing at all.
+    try {
+        xbase::DbArea probe;
+        probe.open(path.string(), xbase::DbArea::OpenMode::ReadOnly);
+        const bool x64 = probe.versionByte() == xbase::DBF_VERSION_64;
+        probe.close();
+        if (!x64) {
+            impl_->refusal = Impl::Refusal::format;
+            impl_->refused_table = name;
+            return nullptr;
+        }
+        auto area = std::make_unique<xbase::DbArea>();
+        area->open(path.string());
+        auto* raw = area.get();
+        impl_->write_tables.emplace(key, std::move(area));
+        return raw;
+    } catch (const std::exception&) {
+        impl_->refusal = Impl::Refusal::io;
+        impl_->refused_table = name;
+        return nullptr;
+    }
+}
+// Between transactions only: reopen every write table in place, and forget
+// the read-only scans, so the next statement reads what is on disk now.
+void Session::refresh_tables() {
+    for (auto it = impl_->query_tables.begin(); it != impl_->query_tables.end(); ) {
+        impl_->scans.erase(it->second);
+        it = impl_->query_tables.erase(it);
+    }
+    if (!impl_->dml || sqlsel::dml_context_transaction_active(*impl_->dml)) return;
+    for (auto& [key, area] : impl_->write_tables) {
+        const std::string path = area->filename();
+        try { area->close(); area->open(path); }
+        catch (const std::exception&) { throw Error(Code::io, "Table reopen failed: " + key); }
+    }
+}
+sqlsel::StatementResult Session::execute_dml(const std::string& sql) {
+    impl_->require_connected();
+    sqlsel::StatementResult result;
+    result.kind = sqlsel::StatementKind::Refused;
+    if (!impl_->read_write || !impl_->dml) {
+        result.diagnostics.emplace_back(sqlsel::DiagnosticCode::TransactionState,
+            "The connection is read-only; ACCESS=READWRITE in the connection string allows writes");
+        return result;
+    }
+    if (impl_->remote) {
+        result.diagnostics.emplace_back(sqlsel::DiagnosticCode::AccessDenied,
+            "Writes to a network share are not yet supported (host-aware lock reclamation pending)");
+        return result;
+    }
+    refresh_tables();
+    impl_->refusal = Impl::Refusal::none;
+    impl_->refused_table.clear();
+    {
+        // The SYS slot is process-wide; the driver's global lock serializes
+        // connections, so each statement points it at its own data tree.
+        const SysScope sys(impl_->sys_root);
+        result = sqlsel::execute_dml_statement(*impl_->dml, sql);
+    }
+    if (impl_->refusal != Impl::Refusal::none) {
+        const bool format = impl_->refusal == Impl::Refusal::format;
+        result.kind = sqlsel::StatementKind::Refused;
+        result.affected = 0;
+        result.diagnostics.clear();
+        result.diagnostics.emplace_back(
+            format ? sqlsel::DiagnosticCode::Unsupported : sqlsel::DiagnosticCode::AccessDenied,
+            format ? "Table " + impl_->refused_table +
+                         " is not an x64 table; dBASE, FoxPro and VFP tables are read-only over ODBC"
+                   : "Table " + impl_->refused_table + " could not be opened for writing");
+    }
+    return result;
+}
 Cursor Session::open_table(const std::string& name) {
     return open_table_impl(name,false);
 }
@@ -200,6 +341,10 @@ Cursor Session::open_table_impl(const std::string& name, bool sql_types) {
 sqlsel::SelectResult Session::execute_select(const std::string& sql) {
     impl_->require_connected();
     impl_->memos.clear(); // A new statement observes current sidecar contents.
+    // WM-7: a statement reads the tables as they are now, not as they were
+    // when this connection first opened them (another connection's commit
+    // moves the record count). Enlisted tables keep their DbArea.
+    refresh_tables();
     Code resolution_error=Code::closed;
     impl_->query_context.decode_field=[this,&resolution_error](xbase::DbArea& area,int field,const std::string& native) {
         try {
@@ -232,6 +377,13 @@ sqlsel::SelectResult Session::execute_select(const std::string& sql) {
     std::vector<xbase::DbArea*> touched;
     impl_->query_context.resolve_table = [this,&resolution_error,&touched](const std::string& name)->xbase::DbArea* {
         const std::string key = upper(name);
+        // WM-7: a table this connection has written is read through the same
+        // DbArea, so a SELECT inside its transaction sees its staged rows (D3).
+        if (const auto written = impl_->write_tables.find(key); written != impl_->write_tables.end()) {
+            auto* area = written->second.get();
+            if (std::find(touched.begin(),touched.end(),area)==touched.end()) touched.push_back(area);
+            return area;
+        }
         auto it = impl_->query_tables.find(key);
         if (it == impl_->query_tables.end()) {
             try { it = impl_->query_tables.emplace(key, open_table_impl(name,true)).first; }
@@ -245,7 +397,12 @@ sqlsel::SelectResult Session::execute_select(const std::string& sql) {
         if (std::find(touched.begin(),touched.end(),area)==touched.end()) touched.push_back(area);
         return area;
     };
+    // WM-7: in the connection's DML context, so staged rows are folded in and
+    // its reader leases are taken as the connection's owner.
+    std::optional<sqlsel::DmlContextScope> in_context;
+    if (impl_->dml) in_context.emplace(*impl_->dml);
     auto result=sqlsel::execute_select(impl_->query_context, sql);
+    in_context.reset();
     // D7 (ODBC-018): SQLSEL reports a memo column as 'M'. Report a binary-flagged
     // source as 'W' by its field name; refuse rather than guess when same-named
     // memo fields in this statement disagree on the flag.
@@ -316,6 +473,8 @@ void Session::close_cursor(Cursor cursor) {
     if (impl_->scans.erase(cursor) == 0) throw Error(Code::invalid_handle, "Unknown cursor");
 }
 void Session::disconnect() noexcept {
+    impl_->dml.reset();   // before the tables it may name
+    impl_->write_tables.clear();
     impl_->memos.clear();
     impl_->query_tables.clear();
     impl_->scans.clear();

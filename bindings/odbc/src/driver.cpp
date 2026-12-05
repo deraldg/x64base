@@ -70,6 +70,13 @@ struct ParamBinding { SQLSMALLINT c_type; SQLSMALLINT sql_type; SQLULEN column_s
                       SQLPOINTER value; SQLLEN buffer_length; SQLLEN* indicator; };
 struct Handle {
     bool blank_as_null = false;
+    // WM-7 (AIF-177, OW2). On a connection: the client tightened access with
+    // SQL_ATTR_ACCESS_MODE = SQL_MODE_READ_ONLY. Writes need the connection
+    // string's ACCESS=READWRITE AND this false.
+    bool access_read_only = false;
+    // On a statement: SQLRowCount. The exact rows of the last DML; -1 after a
+    // SELECT, whose count ODBC leaves unspecified.
+    SQLLEN row_count = -1;
     std::wstring prepared_sql;
     sqlsel::QueryResult result;
     size_t next_row = 0;
@@ -142,8 +149,9 @@ std::wstring trim(std::wstring s) {
     if (first == std::wstring::npos) return {};
     return s.substr(first, s.find_last_not_of(L" \t\r\n") - first + 1);
 }
-bool parse(const std::wstring& input, std::wstring& root, std::wstring& driver) {
-    bool seen_root = false, seen_driver = false;
+bool parse(const std::wstring& input, std::wstring& root, std::wstring& driver, bool& read_write) {
+    bool seen_root = false, seen_driver = false, seen_access = false;
+    read_write = false;
     if (input.find(L'\0') != std::wstring::npos) return false;
     size_t pos = 0;
     while (pos < input.size()) {
@@ -178,6 +186,12 @@ bool parse(const std::wstring& input, std::wstring& root, std::wstring& driver) 
         } else if (key == L"DRIVER") {
             if (seen_driver || value.empty()) return false;
             seen_driver = true; driver = std::move(value);
+        } else if (key == L"ACCESS") {
+            // WM-7 (AIF-177, OW2): writes are opt-in. READONLY is the default.
+            if (seen_access) return false;
+            for (auto& c : value) c = static_cast<wchar_t>(towupper(c));
+            if (value != L"READONLY" && value != L"READWRITE") return false;
+            seen_access = true; read_write = value == L"READWRITE";
         } else if (key != L"APP") return false; // APP is descriptive; credentials are not ignored
     }
     return seen_root && seen_driver;
@@ -435,11 +449,14 @@ X64_ODBC_API SQLDriverConnectW(SQLHDBC id, SQLHWND, SQLWCHAR* input, SQLSMALLINT
         const auto n = length == SQL_NTS ? wcsnlen_s(input, 8193) : static_cast<size_t>(length);
         if (n > 8192) return fail(&h, "HY090", L"Connection string exceeds development limit");
         std::wstring root, driver;
-        if (!parse(std::wstring(input, n), root, driver)) return fail(&h, "HY000", L"Expected DRIVER and one DATABASE; unknown options are refused");
+        bool read_write = false;
+        if (!parse(std::wstring(input, n), root, driver, read_write))
+            return fail(&h, "HY000", L"Expected DRIVER and one DATABASE, optionally ACCESS=READONLY|READWRITE; unknown options are refused");
         std::unique_ptr<x64odbc::Session> session;
-        try { session = std::make_unique<x64odbc::Session>(std::filesystem::path(root)); }
+        try { session = std::make_unique<x64odbc::Session>(std::filesystem::path(root), read_write); }
         catch (const x64odbc::Error&) { return fail(&h, "08001", L"Cannot open data root"); }
-        const auto result = text(&h, L"DRIVER=" + brace(driver) + L";DATABASE=" + brace(root) + L";", output, capacity, output_length);
+        const auto result = text(&h, L"DRIVER=" + brace(driver) + L";DATABASE=" + brace(root) + L";" +
+                                     (read_write ? L"ACCESS=READWRITE;" : L""), output, capacity, output_length);
         if (result == SQL_ERROR) return result;
         h.session = std::move(session); return result;
     });
@@ -467,9 +484,14 @@ X64_ODBC_API SQLSetConnectAttrW(SQLHDBC id, SQLINTEGER attr, SQLPOINTER value, S
             h.blank_as_null=v!=0; return SQL_SUCCESS;
         }
         if (attr == SQL_ATTR_ACCESS_MODE) {
-            if (v == SQL_MODE_READ_ONLY) return SQL_SUCCESS;
+            // WM-7 (OW2): a client may always tighten. It may loosen only as
+            // far as the connection string allowed (ACCESS=READWRITE); before
+            // connecting, the connection string decides.
+            if (v == SQL_MODE_READ_ONLY) { h.access_read_only = true; return SQL_SUCCESS; }
             if (v != SQL_MODE_READ_WRITE) return fail(&h,"HY024",L"Invalid access mode");
-            fail(&h,"01S02",L"Access mode substituted with read-only"); return SQL_SUCCESS_WITH_INFO;
+            if (!h.session || h.session->read_write()) { h.access_read_only = false; return SQL_SUCCESS; }
+            fail(&h,"01S02",L"Access mode substituted with read-only; ACCESS=READWRITE in the connection string allows writes");
+            return SQL_SUCCESS_WITH_INFO;
         }
         if (attr == SQL_ATTR_AUTOCOMMIT) return v == SQL_AUTOCOMMIT_ON ? SQL_SUCCESS : fail(&h, "HYC00", L"Transactions are unsupported");
         if (attr == SQL_ATTR_LOGIN_TIMEOUT) {
@@ -490,7 +512,8 @@ X64_ODBC_API SQLGetConnectAttrW(SQLHDBC id, SQLINTEGER attr, SQLPOINTER value, S
         if (!value) return fail(&h, "HY009", L"Null attribute output");
         SQLUINTEGER result{};
         if (attr == X64_ATTR_BLANK_AS_NULL) result=h.blank_as_null ? 1 : 0;
-        else if (attr == SQL_ATTR_ACCESS_MODE) result = SQL_MODE_READ_ONLY;
+        else if (attr == SQL_ATTR_ACCESS_MODE)
+            result = h.session && h.session->read_write() && !h.access_read_only ? SQL_MODE_READ_WRITE : SQL_MODE_READ_ONLY;
         else if (attr == SQL_ATTR_AUTOCOMMIT) result = SQL_AUTOCOMMIT_ON;
         else if (attr == SQL_ATTR_CONNECTION_DEAD) result = h.session ? SQL_CD_FALSE : SQL_CD_TRUE;
         else if (attr != SQL_ATTR_LOGIN_TIMEOUT && attr != SQL_ATTR_CONNECTION_TIMEOUT) {
@@ -581,7 +604,8 @@ X64_ODBC_API SQLGetInfoW(SQLHDBC id, SQLUSMALLINT info, SQLPOINTER value, SQLSMA
         case SQL_DBMS_VER: answer = L"00.01.0000"; break;
         case SQL_SEARCH_PATTERN_ESCAPE: answer = L"\\"; break;   // catalog patterns honour a backslash escape
         case SQL_CATALOG_NAME: answer = L"N"; break;
-        case SQL_DATA_SOURCE_READ_ONLY: answer = L"Y"; break;
+        case SQL_DATA_SOURCE_READ_ONLY:   // WM-7 (OW2): per connection
+            answer = h.session && h.session->read_write() && !h.access_read_only ? L"N" : L"Y"; break;
         case SQL_ACCESSIBLE_PROCEDURES: case SQL_ACCESSIBLE_TABLES: answer = info==SQL_ACCESSIBLE_TABLES ? L"Y" : L"N"; break;
         case SQL_IDENTIFIER_QUOTE_CHAR: answer = L" "; break;    // no quoted identifiers: SQLsel reads "x" as text
         case SQL_CATALOG_NAME_SEPARATOR: case SQL_CATALOG_TERM: case SQL_SCHEMA_TERM: case SQL_PROCEDURE_TERM:
@@ -1505,10 +1529,38 @@ void fit_numeric_columns(sqlsel::QueryResult& r) {
     }
 }
 }
+namespace {
+std::string leading_verb(const std::string& sql) {
+    size_t i=0; while(i<sql.size() && std::isspace(static_cast<unsigned char>(sql[i]))) ++i;
+    std::string word;
+    while(i<sql.size() && std::isalpha(static_cast<unsigned char>(sql[i])))
+        word+=static_cast<char>(std::toupper(static_cast<unsigned char>(sql[i++])));
+    return word;
+}
+bool dml_verb(const std::string& w) { return w=="INSERT" || w=="UPDATE" || w=="DELETE"; }
+// OW11: transaction control is the API's, never SQL text.
+bool transaction_verb(const std::string& w) {
+    return w=="BEGIN" || w=="COMMIT" || w=="ROLLBACK" || w=="START" || w=="END" ||
+           w=="SAVEPOINT" || w=="RELEASE";
+}
+// A ';' outside quotes that is not trailing: a second statement.
+bool stacked(const std::string& sql) {
+    bool in_s=false, in_d=false;
+    for (size_t i=0;i<sql.size();++i) {
+        const char c=sql[i];
+        if (c=='\'' && !in_d) { in_s=!in_s; continue; }
+        if (c=='"' && !in_s) { in_d=!in_d; continue; }
+        if (c==';' && !in_s && !in_d)
+            return sql.find_first_not_of(" \t\r\n;",i)!=std::string::npos;
+    }
+    return false;
+}
+}
 X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
     DriverTrace trace("SQLExecDirectW",SQL_HANDLE_STMT,id);
     return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
         h.prepared_sql.clear();
+        h.row_count=-1;
         auto* dbc=find(h.parent,SQL_HANDLE_DBC);
         if(!dbc || !dbc->session) return fail(&h,"08003",L"Connection is not open");
         if(h.result.ok) return fail(&h,"24000",L"Close the active cursor before executing again");
@@ -1522,6 +1574,29 @@ X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
         }
         if(!bind_markers(h,sql)) return SQL_ERROR;
         DriverTrace::note("sql",sql);
+        const auto verb=leading_verb(sql);
+        if(transaction_verb(verb))
+            return fail(&h,"0A000",L"Transaction control is not accepted as SQL text; use SQLEndTran or SQL_ATTR_AUTOCOMMIT");
+        if(dml_verb(verb)) {
+            // WM-7 (AIF-177): INSERT, UPDATE and DELETE run in the connection's
+            // own DML context. Autocommit: each statement commits on its own.
+            if(!dbc->session->read_write() || dbc->access_read_only)
+                return fail(&h,"25006",L"The connection is read-only; ACCESS=READWRITE in the connection string allows writes");
+            if(stacked(sql)) return fail(&h,"0A000",L"One statement per call");
+            auto dml=dbc->session->execute_dml(sql);
+            DriverTrace::note("result",dml.has_error() ? std::string("error") : std::to_string(dml.affected)+" rows");
+            for(const auto& d:dml.diagnostics) if(d.is_error())
+                h.diagnostics.push_back({d.sqlstate(),std::wstring(d.text.begin(),d.text.end())});
+            if(!h.diagnostics.empty())
+                return fail(&h,h.diagnostics.front().first.c_str(),h.diagnostics.front().second.c_str());
+            if(dml.has_error()) return fail(&h,"HY000",L"Statement failed without diagnostics");
+            h.row_count=static_cast<SQLLEN>(dml.affected);
+            // Warnings only (a committed transaction whose apply did not
+            // finish, 01000); the core's progress lines are not diagnostics.
+            for(const auto& d:dml.diagnostics) if(d.severity==sqlsel::DiagnosticSeverity::Warning)
+                h.diagnostics.push_back({"01000",std::wstring(d.text.begin(),d.text.end())});
+            return h.diagnostics.empty() ? SQL_SUCCESS : SQL_SUCCESS_WITH_INFO;
+        }
         auto result=dbc->session->execute_select(sql);
         DriverTrace::note("result",result.rows.ok ? std::to_string(result.rows.rows.size())+" rows" : std::string("error"));
         if(!result.rows.ok) {
@@ -1550,8 +1625,14 @@ X64_ODBC_API SQLPrepareW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
             return fail(&h,"HYC00",L"ASCII SQL text required");
         auto leading=trim(sql);
         for(auto& c:leading) c=wchar_t(towupper(c));
-        if(leading.size()<6 || leading.substr(0,6)!=L"SELECT" || (leading.size()>6 && !iswspace(leading[6])))
-            return fail(&h,"0A000",L"Only SELECT preparation is supported");
+        // WM-7: INSERT, UPDATE and DELETE prepare too; the access check is at
+        // execution, where the statement runs.
+        const auto starts=[&](const wchar_t* w) {
+            const size_t n=std::wcslen(w);
+            return leading.size()>=n && leading.compare(0,n,w)==0 && (leading.size()==n || iswspace(leading[n]));
+        };
+        if(!starts(L"SELECT") && !starts(L"INSERT") && !starts(L"UPDATE") && !starts(L"DELETE"))
+            return fail(&h,"0A000",L"Only SELECT, INSERT, UPDATE and DELETE can be prepared");
         // Syntax and resolver validation are deferred to the shared executor.
         // Parameter markers are bound at SQLExecute (ODBC-012, bind_markers).
         h.prepared_sql=std::move(sql); return SQL_SUCCESS;
@@ -1648,7 +1729,9 @@ X64_ODBC_API SQLCloseCursor(SQLHSTMT id) {
 X64_ODBC_API SQLRowCount(SQLHSTMT id, SQLLEN* count) {
     return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
         if(!count) return fail(&h,"HY009",L"Null row count");
-        *count=-1; return SQL_SUCCESS; // SELECT row count is unspecified, not a DML count.
+        // WM-7: the exact rows of the last INSERT, UPDATE or DELETE (Access and
+        // .NET read 0 as a write conflict); -1 after a SELECT, as before.
+        *count=h.row_count; return SQL_SUCCESS;
     });
 }
 X64_ODBC_API SQLMoreResults(SQLHSTMT id) {

@@ -28,6 +28,10 @@ public sealed class ProbeResult {
     public List<int> ExecutionRowCounts = new List<int>();
     public string Note = "";
     public string FetchRc = "";
+    // dml kind (WM-7): rows the CheckSql read back on a fresh connection, and
+    // whether the scratch table's files changed ("changed" / "unchanged").
+    public int CheckRowCount = -1;
+    public string TableBytes = "";
 }
 
 public static class OdbcProbe {
@@ -53,6 +57,7 @@ public static class OdbcProbe {
     [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLColumnsW(IntPtr st, string c, short cl, string s, short sl, string t, short tl, string col, short coll);
     [DllImport(DM)] static extern short SQLBindParameter(IntPtr st, ushort num, short io, short ctype, short sqltype, ulong size, short digits, IntPtr value, long buflen, IntPtr ind);
     [DllImport(DM)] static extern short SQLNumParams(IntPtr st, out short n);
+    [DllImport(DM)] static extern short SQLRowCount(IntPtr st, out long n);
     [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLPrimaryKeysW(IntPtr st, string c, short cl, string s, short sl, string t, short tl);
     [DllImport(DM)] static extern short SQLGetTypeInfoW(IntPtr st, short type);
     [DllImport(DM)] static extern short SQLSetStmtAttrW(IntPtr st, int attr, IntPtr val, int len);
@@ -243,6 +248,19 @@ public static class OdbcProbe {
         try {
             short p = Note(r, "SQLPrepareW", SQLPrepareW(st, sql, -3), STMT, st);
             r.Rc = RcName(p); if (p != 0 && p != 1) return r;
+            if (!BindAll(r, st, specs, owned)) return r;
+            short rc = Note(r, "SQLExecute", SQLExecute(st), STMT, st); r.Rc = RcName(rc);
+            if (rc == 0 || rc == 1) { r.RowCount = Fetch(r, st, getAs, true); SQLCloseCursor(st); }
+        } finally {
+            SQLFreeHandle(STMT, st);
+            foreach (var m in owned) Marshal.FreeHGlobal(m);
+        }
+        return r;
+    }
+
+    // Bind every "kind:value" spec as an input parameter of a prepared statement.
+    // False (with r.Rc set) when a bind fails.
+    static bool BindAll(ProbeResult r, IntPtr st, string[] specs, List<IntPtr> owned) {
             short count; short c = SQLNumParams(st, out count);
             r.Calls.Add("SQLNumParams -> " + RcName(c) + (c == 0 ? " (" + count + ")" : ""));
             for (int i = 0; i < specs.Length; i++) {
@@ -272,15 +290,81 @@ public static class OdbcProbe {
                 IntPtr indPtr = Marshal.AllocHGlobal(8); owned.Add(indPtr); Marshal.WriteInt64(indPtr, ind);
                 short b = Note(r, "SQLBindParameter(" + (i + 1) + "," + kind + ")",
                     SQLBindParameter(st, (ushort)(i + 1), 1 /*INPUT*/, ctype, sqltype, (ulong)Math.Max(text.Length, 1), 0, value, bytes.Length, indPtr), STMT, st);
-                if (b != 0 && b != 1) { r.Rc = RcName(b); return r; }
+                if (b != 0 && b != 1) { r.Rc = RcName(b); return false; }
             }
-            short rc = Note(r, "SQLExecute", SQLExecute(st), STMT, st); r.Rc = RcName(rc);
-            if (rc == 0 || rc == 1) { r.RowCount = Fetch(r, st, getAs, true); SQLCloseCursor(st); }
-        } finally {
-            SQLFreeHandle(STMT, st);
-            foreach (var m in owned) Marshal.FreeHGlobal(m);
+            return true;
+    }
+
+    // ---- writes (WM-7, AIF-177) --------------------------------------------
+    // Run steps in order on the current connection. A step is SQL (executed
+    // directly, or prepared with specs bound when it is the judged step and
+    // specs are given), "ATTR:<attr>=<value>" (SQLSetConnectAttr) or
+    // "INFO:<id>" (SQLGetInfo, the answer kept as a row). After each SQL step
+    // SQLRowCount is recorded in ExecutionRowCounts. Rc and RowCount come from
+    // the judged step (1-based); a step before it that fails ends the probe
+    // with that step's Rc. With checkSql, a FRESH read-only connection reads
+    // the result back into Rows (CheckRowCount = its row count).
+    public static ProbeResult Dml(string[] steps, int judged, string[] specs, string checkCs, string checkSql) {
+        var r = new ProbeResult();
+        for (int i = 1; i <= steps.Length; i++) {
+            string step = steps[i - 1];
+            bool isJudged = i == judged;
+            short rc;
+            if (step.StartsWith("ATTR:")) {
+                var kv = step.Substring(5).Split('=');
+                rc = Note(r, "SQLSetConnectAttrW(" + kv[0] + "," + kv[1] + ")",
+                          SQLSetConnectAttrW(dbc, int.Parse(kv[0]), new IntPtr(long.Parse(kv[1])), 0), DBC, dbc);
+            } else if (step.StartsWith("INFO:")) {
+                var b = new StringBuilder(512); short l;
+                rc = Note(r, "SQLGetInfoW(" + step.Substring(5) + ")", SQLGetInfoW(dbc, ushort.Parse(step.Substring(5)), b, 1024, out l), DBC, dbc);
+                if (isJudged) { r.Columns.Clear(); r.Columns.Add("value"); r.Rows.Add(new List<string> { (rc == 0 || rc == 1) ? b.ToString() : RcName(rc) }); }
+            } else {
+                var owned = new List<IntPtr>();
+                IntPtr st; SQLAllocHandle(STMT, dbc, out st);
+                try {
+                    if (isJudged && specs != null && specs.Length > 0) {
+                        rc = Note(r, "SQLPrepareW#" + i, SQLPrepareW(st, step, -3), STMT, st);
+                        if ((rc == 0 || rc == 1) && !BindAll(r, st, specs, owned)) return r;
+                        if (rc == 0 || rc == 1) rc = Note(r, "SQLExecute#" + i, SQLExecute(st), STMT, st);
+                    } else rc = Note(r, "SQLExecDirectW#" + i, SQLExecDirectW(st, step, -3), STMT, st);
+                    if (rc == 0 || rc == 1) {
+                        long n; short c = SQLRowCount(st, out n);
+                        r.Calls.Add("SQLRowCount#" + i + " -> " + RcName(c) + " (" + n + ")");
+                        r.ExecutionRowCounts.Add((int)n);
+                        if (isJudged) r.RowCount = (int)n;
+                        short cols; SQLNumResultCols(st, out cols);
+                        if (cols > 0) SQLCloseCursor(st);
+                    }
+                } finally {
+                    SQLFreeHandle(STMT, st);
+                    foreach (var m in owned) Marshal.FreeHGlobal(m);
+                }
+            }
+            if (isJudged) r.Rc = RcName(rc);
+            else if (rc != 0 && rc != 1) { r.Rc = RcName(rc); r.Note = "setup step " + i + " failed"; return r; }
         }
+        if (!string.IsNullOrEmpty(checkSql)) Check(r, checkCs, checkSql);
         return r;
+    }
+
+    // A second connection with its own handles: what another client sees now.
+    static void Check(ProbeResult r, string cs, string sql) {
+        IntPtr e, d = IntPtr.Zero, st = IntPtr.Zero;
+        SQLAllocHandle(ENV, IntPtr.Zero, out e);
+        try {
+            SQLSetEnvAttr(e, 200, new IntPtr(3), 0);
+            SQLAllocHandle(DBC, e, out d);
+            var o = new StringBuilder(2048); short ol;
+            short c = Note(r, "check SQLDriverConnectW", SQLDriverConnectW(d, IntPtr.Zero, cs, -3, o, 2048, out ol, 0), DBC, d);
+            if (c != 0 && c != 1) return;
+            SQLAllocHandle(STMT, d, out st);
+            short x = Note(r, "check SQLExecDirectW", SQLExecDirectW(st, sql, -3), STMT, st);
+            if (x == 0 || x == 1) { r.Rows.Clear(); r.CheckRowCount = Fetch(r, st, "wchar", true); }
+        } finally {
+            if (st != IntPtr.Zero) SQLFreeHandle(STMT, st);
+            if (d != IntPtr.Zero) { SQLDisconnect(d); SQLFreeHandle(DBC, d); }
+            SQLFreeHandle(ENV, e);
+        }
     }
 
     public static ProbeResult PrimaryKeysOf(string table) {

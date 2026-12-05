@@ -29,11 +29,12 @@ static const std::string kNull = "\x01";
 
 // primary: 1-based field to stamp as the table's durable PRIMARY key, 0 = none.
 static bool make(const fs::path& dir, const std::string& name, const std::vector<FieldSpec>& fields,
-                 const std::vector<Row>& rows, int primary = 0) {
+                 const std::vector<Row>& rows, int primary = 0,
+                 xbase::dbf_create::Flavor flavor = xbase::dbf_create::Flavor::X64) {
     std::string error;
     const auto path = (dir / (name + ".dbf")).string();
     try {
-        if (!xbase::dbf_create::create_dbf(path, fields, xbase::dbf_create::Flavor::X64, error)) {
+        if (!xbase::dbf_create::create_dbf(path, fields, flavor, error)) {
             std::cout << "SKIP " << name << ": create failed: " << error << "\n";
             return false;
         }
@@ -177,5 +178,11 @@ int main(int argc, char** argv) {
     make(dir, "t_text", {{"ID", 'N', 4, 0}, {"NAME", 'C', 16, 0}},
          {{"1", "O'Brien"}, {"2", "back\\slash"}, {"3", "plain"}});
     make(dir, "t_primary", {{"CODE", 'C', 8, 0}, {"ID", 'N', 6, 0}}, {{"A", "1"}, {"B", "2"}}, 2);
+    // WM-7 (OW10): tables in the other products' formats. Readable over ODBC;
+    // DML on them is refused 0A000, and their bytes must not change.
+    make(dir, "t_dbase", {{"ID", 'N', 4, 0}, {"NAME", 'C', 10, 0}}, {{"1", "dbase"}}, 0,
+         xbase::dbf_create::Flavor::MSDOS);
+    make(dir, "t_vfp", {{"ID", 'N', 4, 0}, {"NAME", 'C', 10, 0}}, {{"1", "vfp"}}, 0,
+         xbase::dbf_create::Flavor::VFP);
     return 0;
 }

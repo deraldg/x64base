@@ -13,7 +13,14 @@
 #            SKIP        a fixture table could not be created  (gate passes, flagged)
 #
 # Kind:   connect | info | functions | attr | exec | prepare | params | tables | columns
-#         | primarykeys | dotnet | dotnet-schema | infosweep | typeinfo | stmtattr
+#         | primarykeys | dotnet | dotnet-schema | infosweep | typeinfo | stmtattr | dml
+# dml (WM-7): copies Tables (with sidecars) to a scratch folder outside the fixtures,
+#   connects there with ACCESS=READWRITE (Access='none' | 'READONLY' to change it;
+#   Unc=$true reaches the folder through \\localhost\<drive>$) and runs Steps in
+#   order: SQL, 'ATTR:<attr>=<value>' or 'INFO:<id>'. Judged (default: the last)
+#   gives Rc and Rows (= SQLRowCount); Params bind to the judged step. CheckSql
+#   then runs on a fresh read-only connection and fills the rows.
+#   Extra Want keys: CheckRows (rows CheckSql returned), TableBytes changed|unchanged.
 # infosweep: InfoIds = the SQLGetInfo ids to ask; Rc is the worst return seen.
 # typeinfo:  DataType = the SQLGetTypeInfo argument (0 = all types).
 # stmtattr:  Attr/Value set on a statement and read back; with Sql, then executed there.
@@ -280,26 +287,148 @@
        Why='A negative value cannot fuse with the minus before it: 0 - (-1.5) is 1.5, and every CREDIT exceeds it.' }
     @{ Id='prepare.dml-refused'; Group='guard'; Kind='prepare'; Repeat=1; Tables='orders'
        Sql='DELETE FROM orders WHERE ORDER_ID = 101'
-       Want=@{ Rc='SQL_ERROR' }
-       Why='DML cannot be prepared.' }
+       Want=@{ Rc='SQL_ERROR'; State='25006' }
+       Why='DML prepares since WM-7, but on a read-only connection (the default) its execution is refused 25006 (OW2).' }
 
     # ---- write refusals --------------------------------------------------
     @{ Id='guard.insert'; Group='guard'; Kind='exec'; Tables='customers'
        Sql="INSERT INTO customers (CUST_ID) VALUES (9)"
-       Want=@{ Rc='SQL_ERROR'; State='0A000' }
-       Why='INSERT refused.' }
+       Want=@{ Rc='SQL_ERROR'; State='25006' }
+       Why='INSERT refused 25006 on a read-only connection (OW2).' }
     @{ Id='guard.update'; Group='guard'; Kind='exec'; Tables='customers'
        Sql='UPDATE customers SET CREDIT = 0'
-       Want=@{ Rc='SQL_ERROR'; State='0A000' }
-       Why='UPDATE refused.' }
+       Want=@{ Rc='SQL_ERROR'; State='25006' }
+       Why='UPDATE refused 25006 on a read-only connection (OW2).' }
     @{ Id='guard.delete'; Group='guard'; Kind='exec'; Tables='customers'
        Sql='DELETE FROM customers WHERE CUST_ID = 1'
-       Want=@{ Rc='SQL_ERROR'; State='0A000' }
-       Why='DELETE refused.' }
+       Want=@{ Rc='SQL_ERROR'; State='25006' }
+       Why='DELETE refused 25006 on a read-only connection (OW2).' }
     @{ Id='guard.stacked'; Group='guard'; Kind='exec'; Tables='customers'
        Sql='SELECT CUST_ID FROM customers; DELETE FROM customers'
        Want=@{ Rc='SQL_ERROR' }
        Why='A second, stacked statement is never executed.' }
+
+    # ---- write mode (WM-7a, AIF-177): autocommit DML ---------------------
+    # Each dml probe writes to its own scratch copy of its Tables, never to the
+    # shared fixtures. Default connection: ACCESS=READWRITE.
+    @{ Id='write.readonly-default'; Group='write'; Kind='dml'; Tables='customers'
+       Steps=@("INSERT INTO customers (CUST_ID,NAME) VALUES (9,'Nine')")
+       Access='none'
+       Want=@{ Rc='SQL_ERROR'; State='25006'; TableBytes='unchanged' }
+       Why='Without ACCESS=READWRITE a connection is read-only: DML is refused 25006 (OW2) and no byte changes.' }
+    @{ Id='write.access-readwrite'; Group='write'; Kind='dml'; Tables='customers'
+       Steps=@("INFO:25")
+       Want=@{ Rc='OK'; First=@('N') }
+       Why='ACCESS=READWRITE opts the connection in: SQL_DATA_SOURCE_READ_ONLY answers N for it.' }
+    @{ Id='write.access-attr-substituted'; Group='write'; Kind='dml'; Tables='customers'
+       Steps=@("ATTR:101=0")
+       Access='none'
+       Want=@{ Rc='SQL_SUCCESS_WITH_INFO'; State='01S02' }
+       Why='SQL_ATTR_ACCESS_MODE = READ_WRITE on a connection opened without ACCESS=READWRITE is substituted (01S02); the connection string decides.' }
+    @{ Id='write.access-attr-tightened'; Group='write'; Kind='dml'; Tables='customers'
+       Steps=@("ATTR:101=1", "INSERT INTO customers (CUST_ID,NAME) VALUES (9,'Nine')")
+       Want=@{ Rc='SQL_ERROR'; State='25006'; TableBytes='unchanged' }
+       Why='A read-write connection the client set to SQL_MODE_READ_ONLY refuses DML 25006.' }
+    @{ Id='write.insert'; Group='write'; Kind='dml'; Tables='customers'
+       Steps=@("INSERT INTO customers (CUST_ID,NAME,STATE,CREDIT) VALUES (5,'Echo Labs','ID',1000.00)")
+       CheckSql='SELECT CUST_ID, NAME FROM customers WHERE CUST_ID = 5'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; First=@('5','Echo Labs'); TableBytes='changed' }
+       Why='An autocommit INSERT reports SQLRowCount 1 and a second connection sees the row at once.' }
+    @{ Id='write.insert-prepared'; Group='write'; Kind='dml'; Tables='customers'
+       Steps=@("INSERT INTO customers (CUST_ID,NAME) VALUES (?,?)")
+       Params=@('int:8','char:Eight'); CheckSql='SELECT CUST_ID, NAME FROM customers WHERE CUST_ID = 8'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; First=@('8','Eight') }
+       Why='A prepared INSERT with bound parameters writes the bound values.' }
+    @{ Id='write.update-param'; Group='write'; Kind='dml'; Tables='customers'
+       Steps=@("UPDATE customers SET CREDIT = ? WHERE STATE = ?")
+       Params=@('decimal:1.00','char:OR'); CheckSql='SELECT CUST_ID FROM customers WHERE CREDIT = 1'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=2; CheckRows=2 }
+       Why='A parameterized UPDATE reports the exact rows it changed (two OR customers).' }
+    @{ Id='write.delete-param'; Group='write'; Kind='dml'; Tables='customers'
+       Steps=@("DELETE FROM customers WHERE CUST_ID = ?")
+       Params=@('int:4'); CheckSql='SELECT CUST_ID FROM customers'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=3 }
+       Why='A parameterized DELETE reports 1, and the row is gone for another connection.' }
+    @{ Id='write.multi-row-values'; Group='write'; Kind='dml'; Tables='customers'
+       Steps=@("INSERT INTO customers (CUST_ID,NAME) VALUES (5,'Five'),(6,'Six'),(7,'Seven')")
+       CheckSql='SELECT CUST_ID FROM customers'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=3; CheckRows=7 }
+       Why='A multi-row VALUES list reports its full row count.' }
+    @{ Id='write.second-statement'; Group='write'; Kind='dml'; Tables='customers'
+       Steps=@("INSERT INTO customers (CUST_ID,NAME) VALUES (5,'Five')", "UPDATE customers SET NAME = 'Fifth' WHERE CUST_ID = 5")
+       CheckSql='SELECT NAME FROM customers WHERE CUST_ID = 5'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; First=@('Fifth') }
+       Why='A second statement on the same connection sees the first one autocommitted.' }
+    @{ Id='write.no-where'; Group='write'; Kind='dml'; Tables='customers'
+       Steps=@("UPDATE customers SET CREDIT = 0")
+       Want=@{ Rc='SQL_ERROR'; State='0A000'; TableBytes='unchanged' }
+       Why='UPDATE without WHERE is refused 0A000 (D4).' }
+    @{ Id='write.rowcount-zero'; Group='write'; Kind='dml'; Tables='customers'
+       Steps=@("UPDATE customers SET CREDIT = 1 WHERE CUST_ID = 999")
+       Want=@{ Rc='SQL_SUCCESS'; Rows=0; TableBytes='unchanged' }
+       Why='An UPDATE that matches nothing succeeds with SQLRowCount 0 and changes no byte.' }
+    @{ Id='write.stacked'; Group='write'; Kind='dml'; Tables='customers'
+       Steps=@("INSERT INTO customers (CUST_ID,NAME) VALUES (9,'Nine'); DELETE FROM customers WHERE CUST_ID = 1")
+       Want=@{ Rc='SQL_ERROR'; State='0A000'; TableBytes='unchanged' }
+       Why='One statement per call: a stacked second statement refuses the whole call.' }
+    # values (OW9)
+    @{ Id='write.null-nullable'; Group='write'; Kind='dml'; Tables='nulls'
+       Steps=@("INSERT INTO nulls (ID,LABEL) VALUES (5,NULL)")
+       CheckSql='SELECT ID, LABEL FROM nulls WHERE ID = 5'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; First=@('5','NULL') }
+       Why='NULL into a declared-NULL field is stored NULL.' }
+    @{ Id='write.null-not-nullable'; Group='write'; Kind='dml'; Tables='nulls'
+       Steps=@("INSERT INTO nulls (ID,LABEL) VALUES (NULL,'x')")
+       Want=@{ Rc='SQL_ERROR'; State='23000'; TableBytes='unchanged' }
+       Why='NULL into a field not declared NULL is refused 23000.' }
+    @{ Id='write.empty-string-c'; Group='write'; Kind='dml'; Tables='customers'
+       Steps=@("INSERT INTO customers (CUST_ID,NAME) VALUES (6,'')")
+       CheckSql='SELECT CUST_ID, NAME FROM customers WHERE CUST_ID = 6'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; First=@('6','') }
+       Why='An empty string into C stores blank, not NULL (R3).' }
+    @{ Id='write.empty-numeric'; Group='write'; Kind='dml'; Tables='customers'
+       Steps=@("INSERT INTO customers (CUST_ID,NAME,CREDIT) VALUES (7,'Seven','')")
+       Want=@{ Rc='SQL_ERROR'; State='22018'; TableBytes='unchanged' }
+       Why='An empty string into N is refused 22018; a blank number is written only by omitting the column.' }
+    @{ Id='write.overwide'; Group='write'; Kind='dml'; Tables='customers'
+       Steps=@("INSERT INTO customers (CUST_ID,NAME) VALUES (7,'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123')")
+       Want=@{ Rc='SQL_ERROR'; State='22001'; TableBytes='unchanged' }
+       Why='Text wider than the field is refused 22001, never truncated.' }
+    @{ Id='write.overflow'; Group='write'; Kind='dml'; Tables='customers'
+       Steps=@("INSERT INTO customers (CUST_ID,NAME,CREDIT) VALUES (7,'Seven',99999999999999)")
+       Want=@{ Rc='SQL_ERROR'; State='22003'; TableBytes='unchanged' }
+       Why='A number too large for N(12,2) is refused 22003.' }
+    # gates (OW8, OW10, OW11, OW12)
+    @{ Id='write.foreign-format-dbase'; Group='write'; Kind='dml'; Tables='t_dbase'
+       Steps=@("INSERT INTO t_dbase (ID,NAME) VALUES (2,'two')")
+       Want=@{ Rc='SQL_ERROR'; State='0A000'; TableBytes='unchanged' }
+       Why='A dBASE table is read-only over ODBC (OW10): 0A000, no byte changed.' }
+    @{ Id='write.foreign-format-vfp'; Group='write'; Kind='dml'; Tables='t_vfp'
+       Steps=@("UPDATE t_vfp SET NAME = 'x' WHERE ID = 1")
+       Want=@{ Rc='SQL_ERROR'; State='0A000'; TableBytes='unchanged' }
+       Why='A VFP table is read-only over ODBC (OW10): 0A000, no byte changed.' }
+    @{ Id='write.memo'; Group='write'; Kind='dml'; Tables='t_memo'
+       Steps=@("UPDATE t_memo SET NOTES = 'new' WHERE ID = 1")
+       Want=@{ Rc='SQL_ERROR'; State='0A000'; TableBytes='unchanged' }
+       Why='A write that names a memo column is refused 0A000 (OW8 first slice).' }
+    @{ Id='write.memo-row-delete'; Group='write'; Kind='dml'; Tables='t_memo'
+       Steps=@("DELETE FROM t_memo WHERE ID = 1")
+       CheckSql='SELECT ID FROM t_memo'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=0 }
+       Why='DELETE of a row with a memo is allowed (OW8): it is logical and leaves the memo.' }
+    @{ Id='write.txn-text'; Group='write'; Kind='dml'; Tables='customers'
+       Steps=@("BEGIN")
+       Want=@{ Rc='SQL_ERROR'; State='0A000' }
+       Why='Transaction control is the API (SQLEndTran, SQL_ATTR_AUTOCOMMIT), never SQL text (OW11).' }
+    @{ Id='write.txn-text-commit'; Group='write'; Kind='dml'; Tables='customers'
+       Steps=@("COMMIT")
+       Want=@{ Rc='SQL_ERROR'; State='0A000' }
+       Why='COMMIT as SQL text is refused 0A000 (OW11).' }
+    @{ Id='write.network-share'; Group='write'; Kind='dml'; Tables='customers'
+       Steps=@("INSERT INTO customers (CUST_ID,NAME) VALUES (9,'Nine')")
+       Unc=$true
+       Want=@{ Rc='SQL_ERROR'; State='HY000'; TableBytes='unchanged' }
+       Why='Writes to a data root on a network share are refused HY000 until host-aware lock reclamation lands (OW12). Uses the local admin share.' }
 
     # ---- error mapping ---------------------------------------------------
     @{ Id='error.missing-table'; Group='errors'; Kind='exec'

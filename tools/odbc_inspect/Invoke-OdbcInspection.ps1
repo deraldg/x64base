@@ -189,11 +189,14 @@ function Test-Want($w, $r, $p) {
     $counts = @($r.ExecutionRowCounts)
     if ($counts.Count -ne [int]$p.Repeat -or @($counts | Sort-Object -Unique).Count -ne 1) { $why.Add("per-execution rows [$($counts -join ',')], wanted $($p.Repeat) equal runs") }
   }
+  if ($null -ne $w['CheckRows'] -and $r.CheckRowCount -ne $w['CheckRows']) { $why.Add("check rows $($r.CheckRowCount), wanted $($w['CheckRows'])") }
+  if ($w['TableBytes'] -and $r.TableBytes -ne $w['TableBytes']) { $why.Add("table files $($r.TableBytes), wanted $($w['TableBytes'])") }
+  if ($r.Note) { $why.Add($r.Note) }
   if ($w['ReadBack'] -and ((@($r.Rows)[0] | Select-Object -First 1) -ne $w['ReadBack'])) { $why.Add("readback '$(@($r.Rows)[0] | Select-Object -First 1)', wanted '$($w['ReadBack'])'") }
   return $why.ToArray()
 }
 function Format-Want($w) {
-  $parts = foreach ($k in 'Rc','State','NoState','Rows','Columns','First','Contains','Like','NoFetchError','SameEachRun','ReadBack') {
+  $parts = foreach ($k in 'Rc','State','NoState','Rows','Columns','First','Contains','Like','NoFetchError','SameEachRun','ReadBack','CheckRows','TableBytes') {
     if ($w.ContainsKey($k)) { $v = $w[$k]; if ($v -is [array]) { $v = ($v -join ' | ') }; "$k=$v" }
   }
   $parts -join '; '
@@ -206,6 +209,7 @@ function Format-Observed($r) {
   if ($r.RowCount -ge 0 -and $r.Rc -ne 'SQL_ERROR') { $o += "; rows=$($r.RowCount)" }
   if ($r.Rows -and $r.Rows.Count -and $r.Rc -ne 'SQL_ERROR') { $o += "; first=" + ((@($r.Rows[0]) | ForEach-Object { "$_".Trim() }) -join ' | ') }
   if ($r.FetchRc) { $o += "; fetch $($r.FetchRc)" }
+  if ($r.TableBytes) { $o += "; check=$($r.CheckRowCount); files $($r.TableBytes)" }
   $o
 }
 

@@ -1,0 +1,141 @@
+ODBC inspection 20261205-091821  label=''
+  repo     D:\code\ccode
+  build    D:\code\ccode\build-odbc-inspect
+  building (cmake configure + Release build) ...
+  build ok (2s)
+  ctest (bindings/odbc suite) ...
+    1/5 Test #1: odbc_native_session_isolation ....   Passed    0.43 sec
+    2/5 Test #2: odbc_driver_manager_connection ...   Passed    0.66 sec
+    3/5 Test #3: odbc_standalone_sqlsel ...........   Passed    0.53 sec
+    4/5 Test #4: odbc_commit_core .................   Passed    0.29 sec
+    5/5 Test #5: odbc_dml_context .................   Passed   30.49 sec
+    100% tests passed, 0 tests failed out of 5
+  source   development @ 162bc935c, 16 uncommitted file(s) in the driver's sources
+  driver   D:\code\ccode\build-odbc-inspect\odbc\Release\x64base_odbc.dll  sha256:988df2e48446e1c6
+  fixtures 27 created, 0 skipped
+  running probe matrix ...
+  report   D:\code\ccode\tools\odbc_inspect\reports\ODBC_INSPECTION_20261205-091821.md
+
+  PASS       conn.open
+  PASS       conn.missing-root
+  PASS       info.read-only
+  PASS       attr.read-write-downgraded
+  PASS       attr.autocommit-off-refused
+  PASS       info.client-sweep
+  PASS       info.unknown-id-named
+  PASS       typeinfo.all
+  PASS       typeinfo.longvarbinary
+  PASS       typeinfo.date-odbc2
+  PASS       typeinfo.none
+  PASS       stmtattr.query-timeout
+  PASS       stmtattr.max-rows
+  PASS       stmtattr.scrollable-refused
+  PASS       select.not-comparison
+  PASS       select.not-is-null
+  PASS       client.powerquery-filter
+  PASS       functions.truthful
+  PASS       select.where-order
+  PASS       select.order-desc
+  PASS       select.empty
+  PASS       select.info-diagnostic
+  PASS       join.two-table
+  PASS       join.three-table
+  PASS       select.subquery-in
+  PASS       select.null-vs-blank
+  PASS       select.bigint-above-32bit
+  PASS       type.decimal
+  PASS       type.date-struct
+  PASS       type.date-as-text
+  PASS       type.date-blank-default
+  PASS       type.logical-bit
+  PASS       type.logical-as-text
+  PASS       type.integer
+  PASS       type.currency
+  PASS       type.float
+  PASS       type.double
+  PASS       type.memo
+  PASS       type.memo-not-selected
+  PASS       type.memo-long
+  PASS       type.blob-long
+  PASS       type.blob-hex
+  PASS       type.blob-describe
+  PASS       type.general-not-selected
+  PASS       type.general-selected
+  PASS       type.join-unused-undecodable
+  PASS       type.join-selected-undecodable
+  PASS       prepare.repeat
+  PASS       prepare.parameter-marker
+  PASS       params.two-markers
+  PASS       params.null
+  PASS       params.type-mismatch
+  PASS       params.unbound
+  PASS       params.injection-quote
+  PASS       params.injection-backslash
+  PASS       params.marker-in-string
+  PASS       params.apostrophe-match
+  PASS       params.backslash-match
+  PASS       params.wchar
+  PASS       params.date
+  PASS       params.bit
+  PASS       params.negative-double
+  PASS       prepare.dml-refused
+  PASS       guard.insert
+  PASS       guard.update
+  PASS       guard.delete
+  PASS       guard.stacked
+  PASS       write.readonly-default   (new probe)
+  PASS       write.access-readwrite   (new probe)
+  PASS       write.access-attr-substituted   (new probe)
+  PASS       write.access-attr-tightened   (new probe)
+  PASS       write.insert   (new probe)
+  PASS       write.insert-prepared   (new probe)
+  PASS       write.update-param   (new probe)
+  PASS       write.delete-param   (new probe)
+  PASS       write.multi-row-values   (new probe)
+  PASS       write.second-statement   (new probe)
+  PASS       write.no-where   (new probe)
+  PASS       write.rowcount-zero   (new probe)
+  PASS       write.stacked   (new probe)
+  PASS       write.null-nullable   (new probe)
+  PASS       write.null-not-nullable   (new probe)
+  PASS       write.empty-string-c   (new probe)
+  PASS       write.empty-numeric   (new probe)
+  PASS       write.overwide   (new probe)
+  PASS       write.overflow   (new probe)
+  PASS       write.foreign-format-dbase   (new probe)
+  PASS       write.foreign-format-vfp   (new probe)
+  PASS       write.memo   (new probe)
+  PASS       write.memo-row-delete   (new probe)
+  PASS       write.txn-text   (new probe)
+  PASS       write.txn-text-commit   (new probe)
+  PASS       write.network-share   (new probe)
+  PASS       error.missing-table
+  PASS       error.missing-column
+  PASS       error.syntax
+  PASS       catalog.tables
+  PASS       catalog.tables-pattern
+  PASS       catalog.columns
+  PASS       catalog.columns-decimal
+  PASS       catalog.columns-memo
+  PASS       catalog.columns-blob
+  PASS       catalog.columns-general
+  PASS       catalog.primary-keys
+  PASS       catalog.primary-keys-none
+  PASS       dotnet.memo
+  PASS       dotnet.blob
+  PASS       dotnet.join-labels
+  PASS       dotnet.explicit-labels
+  PASS       dotnet.read-values
+  PASS       dotnet.parameter
+  PASS       dotnet.computed-number
+  PASS       dotnet.projected-aggregate
+  PASS       dotnet.typed-values
+  PASS       dotnet.schema-tables
+  PASS       dotnet.schema-columns
+  PASS       guard.fixture-bytes-unchanged
+  PASS       guard.registry-view-removed
+  PASS       ctest.bindings-odbc
+
+  gate PASS -- PASS 119, KNOWN-GAP 0, GAP-CLOSED 0, FAIL 0, SKIP 0
+  work dir D:\code\ccode\build-odbc-inspect\inspection-work\run-20261205-091821
+exit 0

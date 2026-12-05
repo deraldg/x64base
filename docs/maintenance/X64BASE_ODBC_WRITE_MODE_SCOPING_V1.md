@@ -1243,6 +1243,90 @@ order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when 
     that SELECT sees its own staged rows; its reader lease then belongs to
     the connection's owner and is "mine" against that connection's intent
     lock.
+- **WM-7a done** (2026-12-05 PT, review-needed until committed; owner "green
+  go"). Driver write mode, first of three commits: autocommit writes. WM-7b
+  (manual transactions) and WM-7c (recovery on open, s10) follow.
+  - **Access (OW2).** The connection string takes `ACCESS=READONLY|READWRITE`
+    (default READONLY; any other value, or the key twice, is refused like any
+    unknown option). The completed connection string echoes
+    `ACCESS=READWRITE;`. `SQL_ATTR_ACCESS_MODE` may always tighten a
+    connection to read-only; it may loosen only as far as the connection
+    string allowed, otherwise `01S02` as before. `SQL_DATA_SOURCE_READ_ONLY`
+    answers per connection (N only when it is effectively read-write).
+  - **DML on a read-only connection is `25006`** (s12), checked before the
+    statement reaches the core. **This changes graded behaviour**: before
+    WM-7 the driver refused all DML with `0A000`. Changed to the ruled state:
+    `connection_test.cpp` (the DML diagnostic, and "prepared DML": a DELETE
+    now prepares and its execution is refused `25006`), and the inspection
+    probes `guard.insert`, `guard.update`, `guard.delete` (now `25006`) and
+    `prepare.dml-refused` (now `SQL_ERROR` with `25006` at execute).
+  - **DML through `SQLExecDirect` and `SQLPrepare`.** `SQLPrepare` accepts
+    SELECT, INSERT, UPDATE and DELETE; markers are rendered as for SELECT.
+    `SQLRowCount` is the exact count of the last INSERT, UPDATE or DELETE on
+    that statement, and stays -1 after a SELECT. A core warning (a committed
+    transaction whose apply did not finish) becomes `01000` with
+    `SQL_SUCCESS_WITH_INFO`; the core's progress lines are not diagnostics.
+  - **One DML context per read-write connection** (OW1, OW3): its own lock
+    owner, buffers, journals and transaction. Outside a transaction each
+    statement is its own (autocommit). The connection's SELECT runs inside
+    the same context (`DmlContextScope`) and its reader leases are taken as
+    the connection's owner, so the WM-6 intent lock never refuses its own
+    connection, and a SELECT inside a WM-7b transaction will see staged rows
+    (D3).
+  - **Tables are reopened per statement.** `DbArea` has no header refresh, so
+    a table this connection opened would keep the record count it saw first
+    and miss another connection's appends. Each statement now drops the
+    connection's cached read-only scans, and, between transactions, closes
+    and reopens each table it holds for writing **in place** (the DML
+    context numbers areas by address, so the `DbArea` must not move). Cost:
+    one reopen per held table per statement. Inside a transaction (WM-7b)
+    enlisted tables are left alone.
+  - **Gates.** OW10: a table whose version byte is not x64 is refused `0A000`
+    "Table <t> is not an x64 table; dBASE, FoxPro and VFP tables are
+    read-only over ODBC"; the version is read through a read-only open, so a
+    foreign table is never opened for writing at all. OW8 (memo column named
+    by INSERT or UPDATE, `0A000`) and D4 (UPDATE or DELETE without WHERE,
+    `0A000`) come from the core unchanged; DELETE of a row with a memo is
+    allowed. OW11: BEGIN, COMMIT, ROLLBACK, START, END, SAVEPOINT and RELEASE
+    as SQL text are `0A000` "use SQLEndTran or SQL_ATTR_AUTOCOMMIT". OW12: a
+    data root that is a UNC path or a drive the OS reports as remote refuses
+    DML with `HY000` (reads unchanged). A second statement stacked after `;`
+    is `0A000` "One statement per call".
+  - **Where the commit decision is recorded (a choice made here, needs the
+    owner's review).** A commit's group decision is a row in `GROUPS.dbf`
+    under the engine's SYS slot, and recovery of a P-marked journal asks that
+    log (`table_state.cpp`): absent means presumed abort, and the journal is
+    discarded. The driver never set SYS, so every commit failed at the
+    decision ("the SYS path slot is not set"). Rule chosen: the nearest
+    folder at or above DATABASE whose `sys` holds an engine SYS table
+    (`GROUPS.dbf` or `WORKSPACES.dbf`) is the data root, and its `sys` is
+    used; with none, `DATABASE/sys` is created on the first commit. So a
+    driver pointed at `dottalkpp/data/DBF` and the CLI running over
+    `dottalkpp/data` record decisions in the same log, and CLI recovery of a
+    crashed driver commit finds them. The slot is process-wide; the driver's
+    global lock serializes connections, and each statement sets it for its
+    own tree and restores it afterwards.
+  - **Values (OW9), measured through the driver:** NULL into a declared-NULL
+    field stores NULL; NULL into a field not declared NULL is `23000`; `''`
+    into C stores blank; `''` into N is `22018`; text wider than the field
+    is `22001` with no truncation; a number too large for N(12,2) is `22003`.
+    Not yet probed: more decimals than the field (`01S07`), `''` into D
+    (`22007`), the D1 blank-as-NULL round trip.
+  - **Still advertised as before, fixed in WM-7b:** `SQL_DBMS_NAME` still
+    says "read-only", `SQL_TXN_CAPABLE` is still `SQL_TC_NONE`, and
+    `SQL_ATTR_AUTOCOMMIT` off is still refused (`attr.autocommit-off-refused`).
+    s12.1 lands with the transactions it describes.
+  - **Harness.** A new probe kind `dml`: it copies the probe's tables, with
+    every sidecar, to a scratch folder of its own beside the fixtures (so
+    the fixture byte guard still covers every read probe), connects there
+    with `ACCESS=READWRITE`, runs `Steps` in order (SQL, `ATTR:` or `INFO:`),
+    judges the last one by its return code and `SQLRowCount`, then reads the
+    result back on a fresh read-only connection (`CheckSql`). New Want keys
+    `CheckRows` and `TableBytes` (changed / unchanged). New fixtures
+    `t_dbase` (dBASE III) and `t_vfp` (VFP). 26 `write.*` probes;
+    `write.network-share` reaches the scratch folder through the local admin
+    share (`\\localhost\D$\...`) and skips when that share is off.
+  - Gates, `20261205_aif177_wm7a/`: journal 121/121, SQLSEL 18 pass (transcript identical to `_wm6` apart from the build header and verse), date-forms probe identical, curated 39 run 0 failed, CTest 50/50, driver ctest 5/5, ODBC inspection 119 PASS (93 before, plus 26 `write.*`).
 
 ### 15.2 T-field time zone: what is measured today, and the ruling
 

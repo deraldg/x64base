@@ -261,7 +261,7 @@ int wmain(int argc, wchar_t** argv) {
         xbase::locks::unlock_table(writer,foreign,&lock_error);writer.close();
         for(const wchar_t* query:{L"DELETE FROM rows WHERE ID = 100",L"UPDATE rows SET ID = 1 WHERE ID = 100",L"INSERT INTO rows (ID) VALUES (1)"}) {
             require(SQLExecDirectW(stmt,const_cast<SQLWCHAR*>(query),SQL_NTS)==SQL_ERROR,"DML accepted");
-            require(diag(SQL_HANDLE_STMT,stmt).substr(0,5)==L"0A000","DML diagnostic");
+            require(diag(SQL_HANDLE_STMT,stmt).substr(0,5)==L"25006","DML diagnostic");   // WM-7 (OW2): read-only connection
         }
         require(SQLExecDirectW(stmt,const_cast<SQLWCHAR*>(L"SELECT ID FROM missing"),SQL_NTS)==SQL_ERROR,"Missing table accepted");
         require(diag(SQL_HANDLE_STMT,stmt).substr(0,5)==L"42S02","Missing table state");
@@ -313,7 +313,9 @@ int wmain(int argc, wchar_t** argv) {
             require(SQLExecute(stmt)==SQL_ERROR,"Prepared execute accepted open cursor");
             ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close prepared cursor");
         }
-        require(SQLPrepareW(stmt,const_cast<SQLWCHAR*>(L"DELETE FROM rows WHERE ID=100"),SQL_NTS)==SQL_ERROR,"Prepared DML accepted");
+        // WM-7 (AIF-177): DML prepares; on this read-only connection it executes as 25006.
+        ok(SQLPrepareW(stmt,const_cast<SQLWCHAR*>(L"DELETE FROM rows WHERE ID=100"),SQL_NTS),SQL_HANDLE_STMT,stmt,"Prepare DML");
+        require(SQLExecute(stmt)==SQL_ERROR && diag(SQL_HANDLE_STMT,stmt).substr(0,5)==L"25006","Prepared DML on a read-only connection");
         // ODBC-012: a ? marker prepares; executing it unbound is 07002, bound it runs.
         ok(SQLPrepareW(stmt,const_cast<SQLWCHAR*>(L"SELECT ID FROM rows WHERE ID=?"),SQL_NTS),SQL_HANDLE_STMT,stmt,"Prepare parameter marker");
         SQLSMALLINT markers{};
