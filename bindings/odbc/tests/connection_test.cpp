@@ -119,8 +119,18 @@ int wmain(int argc, wchar_t** argv) {
             "Missing login-timeout substitution warning");
         ok(SQLGetConnectAttrW(a,SQL_ATTR_LOGIN_TIMEOUT,&access,sizeof(access),nullptr),SQL_HANDLE_DBC,a,"Timeout query failed");
         require(access==0,"Timeout readback contradicted substitution");
-        require(SQLSetConnectAttrW(a,SQL_ATTR_AUTOCOMMIT,reinterpret_cast<SQLPOINTER>(SQL_AUTOCOMMIT_OFF),0)==SQL_ERROR,
-            "Transactions unexpectedly enabled");
+        // WM-7b (AIF-177, s4.2): manual-commit mode is offered; read-only
+        // connections may use it (DML is still 25006). Stronger isolation than
+        // read committed is refused HYC00, the HY-class error checked next.
+        ok(SQLSetConnectAttrW(a,SQL_ATTR_AUTOCOMMIT,reinterpret_cast<SQLPOINTER>(SQL_AUTOCOMMIT_OFF),0),SQL_HANDLE_DBC,a,
+            "Manual commit refused");
+        SQLUINTEGER autocommit=99;
+        ok(SQLGetConnectAttrW(a,SQL_ATTR_AUTOCOMMIT,&autocommit,sizeof(autocommit),nullptr),SQL_HANDLE_DBC,a,"Autocommit query failed");
+        require(autocommit==SQL_AUTOCOMMIT_OFF,"Autocommit readback wrong");
+        ok(SQLSetConnectAttrW(a,SQL_ATTR_AUTOCOMMIT,reinterpret_cast<SQLPOINTER>(SQL_AUTOCOMMIT_ON),0),SQL_HANDLE_DBC,a,
+            "Autocommit restore failed");
+        require(SQLSetConnectAttrW(a,SQL_ATTR_TXN_ISOLATION,reinterpret_cast<SQLPOINTER>(SQL_TXN_SERIALIZABLE),0)==SQL_ERROR,
+            "Serializable isolation unexpectedly accepted");
         SQLWCHAR origin[32]{};
         ok(SQLGetDiagFieldW(SQL_HANDLE_DBC,a,1,SQL_DIAG_CLASS_ORIGIN,origin,sizeof(origin),nullptr),SQL_HANDLE_DBC,a,"Class origin failed");
         require(std::wstring(origin)==L"ISO 9075","HY class origin is not ISO");

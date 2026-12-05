@@ -148,7 +148,7 @@ function Invoke-Dml($p) {
   else {
     $steps = [string[]]@($p.Steps)
     $judged = if ($p.Judged) { [int]$p.Judged } else { $steps.Count }
-    $check = if ($p.CheckSql) { ConnStr $scratch } else { '' }
+    $check = ConnStr $scratch   # CheckSql, and PEEK: / OTHER: steps
     $x = [OdbcProbe]::Dml($steps, $judged, [string[]]@($p.Params | Where-Object { $_ }), $check, [string]$p.CheckSql)
   }
   [OdbcProbe]::Disconnect()

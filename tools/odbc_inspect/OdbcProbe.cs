@@ -58,6 +58,8 @@ public static class OdbcProbe {
     [DllImport(DM)] static extern short SQLBindParameter(IntPtr st, ushort num, short io, short ctype, short sqltype, ulong size, short digits, IntPtr value, long buflen, IntPtr ind);
     [DllImport(DM)] static extern short SQLNumParams(IntPtr st, out short n);
     [DllImport(DM)] static extern short SQLRowCount(IntPtr st, out long n);
+    [DllImport(DM)] static extern short SQLEndTran(short type, IntPtr h, short completion);
+    [DllImport(DM, EntryPoint = "SQLGetInfoW")] static extern short SQLGetInfoRaw(IntPtr dbc, ushort info, byte[] buf, short cap, out short len);
     [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLPrimaryKeysW(IntPtr st, string c, short cl, string s, short sl, string t, short tl);
     [DllImport(DM)] static extern short SQLGetTypeInfoW(IntPtr st, short type);
     [DllImport(DM)] static extern short SQLSetStmtAttrW(IntPtr st, int attr, IntPtr val, int len);
@@ -113,7 +115,11 @@ public static class OdbcProbe {
     }
     public static bool Connected { get { return dbc != IntPtr.Zero; } }
     public static void Disconnect() {
-        if (dbc != IntPtr.Zero) { SQLDisconnect(dbc); SQLFreeHandle(DBC, dbc); dbc = IntPtr.Zero; }
+        if (dbc != IntPtr.Zero) {
+            // A probe may leave a transaction open on purpose (25000): roll it back.
+            if (SQLDisconnect(dbc) == -1) { SQLEndTran(DBC, dbc, 1 /*ROLLBACK*/); SQLDisconnect(dbc); }
+            SQLFreeHandle(DBC, dbc); dbc = IntPtr.Zero;
+        }
         if (env != IntPtr.Zero) { SQLFreeHandle(ENV, env); env = IntPtr.Zero; }
     }
 
@@ -298,19 +304,43 @@ public static class OdbcProbe {
     // ---- writes (WM-7, AIF-177) --------------------------------------------
     // Run steps in order on the current connection. A step is SQL (executed
     // directly, or prepared with specs bound when it is the judged step and
-    // specs are given), "ATTR:<attr>=<value>" (SQLSetConnectAttr) or
-    // "INFO:<id>" (SQLGetInfo, the answer kept as a row). After each SQL step
-    // SQLRowCount is recorded in ExecutionRowCounts. Rc and RowCount come from
-    // the judged step (1-based); a step before it that fails ends the probe
-    // with that step's Rc. With checkSql, a FRESH read-only connection reads
-    // the result back into Rows (CheckRowCount = its row count).
+    // specs are given), "ATTR:<attr>=<value>" (SQLSetConnectAttr),
+    // "INFO:<id>" / "INFO16:<id>" / "INFO32:<id>" (SQLGetInfo as text or a
+    // number, the answer kept as a row), "ENDTRAN:COMMIT|ROLLBACK" (SQLEndTran
+    // on the connection), "DISCONNECT" (SQLDisconnect; a success reconnects
+    // nothing, so it should be last), "PEEK:<sql>" (a SELECT on a second,
+    // read-only connection) or "OTHER:<sql>" (a statement on a second,
+    // read-write connection). "TRY:" before a step lets it fail without ending
+    // the probe. After each SQL step SQLRowCount is recorded in
+    // ExecutionRowCounts; a SELECT records the rows it fetched. Rc and RowCount
+    // come from the judged step (1-based); any other step that fails ends the
+    // probe with that step's Rc. With checkSql, a FRESH read-only connection
+    // reads the result back into Rows (CheckRowCount = its row count).
     public static ProbeResult Dml(string[] steps, int judged, string[] specs, string checkCs, string checkSql) {
         var r = new ProbeResult();
         for (int i = 1; i <= steps.Length; i++) {
             string step = steps[i - 1];
             bool isJudged = i == judged;
+            bool mayFail = step.StartsWith("TRY:");
+            if (mayFail) step = step.Substring(4);
             short rc;
-            if (step.StartsWith("ATTR:")) {
+            if (step.StartsWith("ENDTRAN:")) {
+                rc = Note(r, "SQLEndTran(" + step.Substring(8) + ")#" + i,
+                          SQLEndTran(DBC, dbc, (short)(step.Substring(8) == "COMMIT" ? 0 : 1)), DBC, dbc);
+            } else if (step == "DISCONNECT") {
+                rc = Note(r, "SQLDisconnect#" + i, SQLDisconnect(dbc), DBC, dbc);
+            } else if (step.StartsWith("PEEK:") || step.StartsWith("OTHER:")) {
+                bool other = step.StartsWith("OTHER:");
+                string sql = step.Substring(other ? 6 : 5);
+                int rows = Side(r, other ? checkCs + "ACCESS=READWRITE;" : checkCs, sql, isJudged, "#" + i, out rc);
+                r.ExecutionRowCounts.Add(rows);
+                if (isJudged) r.RowCount = rows;
+            } else if (step.StartsWith("INFO16:") || step.StartsWith("INFO32:")) {
+                var buf = new byte[8]; short l; ushort id = ushort.Parse(step.Substring(7));
+                rc = Note(r, "SQLGetInfoW(" + id + ")#" + i, SQLGetInfoRaw(dbc, id, buf, 8, out l), DBC, dbc);
+                string v = step.StartsWith("INFO16:") ? BitConverter.ToUInt16(buf, 0).ToString() : BitConverter.ToUInt32(buf, 0).ToString();
+                if (isJudged) { r.Columns.Clear(); r.Columns.Add("value"); r.Rows.Add(new List<string> { (rc == 0 || rc == 1) ? v : RcName(rc) }); }
+            } else if (step.StartsWith("ATTR:")) {
                 var kv = step.Substring(5).Split('=');
                 rc = Note(r, "SQLSetConnectAttrW(" + kv[0] + "," + kv[1] + ")",
                           SQLSetConnectAttrW(dbc, int.Parse(kv[0]), new IntPtr(long.Parse(kv[1])), 0), DBC, dbc);
@@ -330,10 +360,10 @@ public static class OdbcProbe {
                     if (rc == 0 || rc == 1) {
                         long n; short c = SQLRowCount(st, out n);
                         r.Calls.Add("SQLRowCount#" + i + " -> " + RcName(c) + " (" + n + ")");
+                        short cols; SQLNumResultCols(st, out cols);
+                        if (cols > 0) { n = Fetch(r, st, "wchar", isJudged); SQLCloseCursor(st); }
                         r.ExecutionRowCounts.Add((int)n);
                         if (isJudged) r.RowCount = (int)n;
-                        short cols; SQLNumResultCols(st, out cols);
-                        if (cols > 0) SQLCloseCursor(st);
                     }
                 } finally {
                     SQLFreeHandle(STMT, st);
@@ -341,7 +371,7 @@ public static class OdbcProbe {
                 }
             }
             if (isJudged) r.Rc = RcName(rc);
-            else if (rc != 0 && rc != 1) { r.Rc = RcName(rc); r.Note = "setup step " + i + " failed"; return r; }
+            else if (rc != 0 && rc != 1 && !mayFail) { r.Rc = RcName(rc); r.Note = "step " + i + " failed"; return r; }
         }
         if (!string.IsNullOrEmpty(checkSql)) Check(r, checkCs, checkSql);
         return r;
@@ -349,17 +379,29 @@ public static class OdbcProbe {
 
     // A second connection with its own handles: what another client sees now.
     static void Check(ProbeResult r, string cs, string sql) {
+        short rc;
+        r.CheckRowCount = Side(r, cs, sql, true, " (check)", out rc);
+    }
+    // One statement on a fresh connection. Returns the rows fetched, or for a
+    // statement without a result, its SQLRowCount (-1 on failure).
+    static int Side(ProbeResult r, string cs, string sql, bool keep, string tag, out short rc) {
         IntPtr e, d = IntPtr.Zero, st = IntPtr.Zero;
+        int rows = -1;
         SQLAllocHandle(ENV, IntPtr.Zero, out e);
         try {
             SQLSetEnvAttr(e, 200, new IntPtr(3), 0);
             SQLAllocHandle(DBC, e, out d);
             var o = new StringBuilder(2048); short ol;
-            short c = Note(r, "check SQLDriverConnectW", SQLDriverConnectW(d, IntPtr.Zero, cs, -3, o, 2048, out ol, 0), DBC, d);
-            if (c != 0 && c != 1) return;
+            rc = Note(r, "side SQLDriverConnectW" + tag, SQLDriverConnectW(d, IntPtr.Zero, cs, -3, o, 2048, out ol, 0), DBC, d);
+            if (rc != 0 && rc != 1) return rows;
             SQLAllocHandle(STMT, d, out st);
-            short x = Note(r, "check SQLExecDirectW", SQLExecDirectW(st, sql, -3), STMT, st);
-            if (x == 0 || x == 1) { r.Rows.Clear(); r.CheckRowCount = Fetch(r, st, "wchar", true); }
+            rc = Note(r, "side SQLExecDirectW" + tag, SQLExecDirectW(st, sql, -3), STMT, st);
+            if (rc == 0 || rc == 1) {
+                short cols; SQLNumResultCols(st, out cols);
+                if (cols > 0) { if (keep) r.Rows.Clear(); rows = Fetch(r, st, "wchar", keep); }
+                else { long n; SQLRowCount(st, out n); rows = (int)n; }
+            }
+            return rows;
         } finally {
             if (st != IntPtr.Zero) SQLFreeHandle(STMT, st);
             if (d != IntPtr.Zero) { SQLDisconnect(d); SQLFreeHandle(DBC, d); }

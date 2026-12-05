@@ -35,3 +35,4 @@ EXPORTS
     SQLNumParams
     SQLGetTypeInfoW
     SQLSetStmtAttrW
+    SQLEndTran

@@ -1327,6 +1327,71 @@ order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when 
     `write.network-share` reaches the scratch folder through the local admin
     share (`\\localhost\D$\...`) and skips when that share is off.
   - Gates, `20261205_aif177_wm7a/`: journal 121/121, SQLSEL 18 pass (transcript identical to `_wm6` apart from the build header and verse), date-forms probe identical, curated 39 run 0 failed, CTest 50/50, driver ctest 5/5, ODBC inspection 119 PASS (93 before, plus 26 `write.*`).
+- **WM-7b done** (2026-12-05 PT, review-needed until committed; owner "green
+  -- go"). Manual transactions over ODBC, s4.2 as written.
+  - `SQL_ATTR_AUTOCOMMIT` off is accepted (before or after connecting) and
+    reads back. No transaction starts then; the first DML statement begins
+    one in the connection's context, and SELECTs before it read committed
+    truth. Back on with a transaction open commits it first; a commit that
+    fails was rolled back (OW5) and `SQLSetConnectAttr` returns the error.
+    A read-only connection may switch to manual mode; its DML is still
+    `25006`.
+  - `SQLEndTran` is exported and advertised. On a connection: COMMIT or
+    ROLLBACK through the context, with the commit's own diagnostics (`40001`
+    or `HY000` after OW5's rollback, `01000` with `SQL_SUCCESS_WITH_INFO`
+    when a decided commit's apply did not finish); nothing open is a
+    successful no-op. On an environment: each connected connection in it,
+    each its own transaction (no two-phase commit across connections); any
+    failure makes the call `SQL_ERROR` with that connection's diagnostic.
+  - `SQLDisconnect` with a transaction open is `25000` and the connection
+    stays. A session destroyed with a transaction open (the driver unloading,
+    an environment torn down) rolls it back: a created context does not do
+    that itself, and its intent locks and journals would otherwise outlive it
+    in the process. A crash is presumed abort, as before.
+  - `SQL_ATTR_TXN_ISOLATION`: reads `SQL_TXN_READ_COMMITTED`; setting it is
+    accepted, `READ_UNCOMMITTED` is substituted (`01S02`), `REPEATABLE_READ`
+    and `SERIALIZABLE` are `HYC00`, and any change while a transaction is
+    open is `HY011`.
+  - s12.1 advertised: `SQL_TXN_CAPABLE` = `SQL_TC_DML`;
+    `SQL_DEFAULT_TXN_ISOLATION` and `SQL_TXN_ISOLATION_OPTION` =
+    `SQL_TXN_READ_COMMITTED`; `SQL_MULTIPLE_ACTIVE_TXN` = Y;
+    `SQL_INSERT_STATEMENT` = `SQL_IS_INSERT_LITERALS`; `SQL_DBMS_NAME` loses
+    "read-only" ("x64base experimental SQL"). Cursor commit and rollback
+    behaviour stays `SQL_CB_PRESERVE`, now proven by `txn.cursor-preserved`.
+  - **Tables reopen lazily now** (changes WM-7a's eager reopen). A write
+    table is reopened in place the first time a statement, or a transaction,
+    names it, and not again inside that transaction: once enlisted it must
+    keep its state. WM-7a reopened every held table between statements but
+    none inside a transaction, so a table first touched in the middle of a
+    transaction would have kept a stale record count. A connection's SELECT
+    reads a write table through its `DbArea` (and so sees staged rows) only
+    when the open transaction has touched it; otherwise it reads fresh, as a
+    read-only connection does.
+  - **Changes graded behaviour:** `connection_test.cpp` asserted that
+    autocommit off is refused; it now asserts that it is accepted, reads
+    back OFF and switches back on, and takes its HY-class diagnostic from a
+    SERIALIZABLE request instead. Probe `attr.autocommit-off-refused` (id
+    kept so the report shows the change) now wants `SQL_SUCCESS` and readback
+    0.
+  - **Found, not changed:** writes are subject to the engine's bootstrap
+    field constraints (`field_constraints.cpp`), which apply by field NAME to
+    every table: STATUS must be A, I or S; STATE two upper-case letters;
+    PRICE, AMOUNT and BALANCE at least 0; GPA 0 to 4; AGE and DRIVER_AGE at
+    least 16. Over ODBC a violation is `23000`. The fixture `orders` holds
+    STATUS values such as CONFIRMED, which no write could now store. The CLI
+    behaves the same; this belongs to whoever owns that catalog, and the
+    contract doc (WM-13) must say it.
+  - Harness: `dml` steps gained `ENDTRAN:`, `DISCONNECT`, `PEEK:` (a second,
+    read-only connection), `OTHER:` (a second, read-write connection),
+    `INFO16:` / `INFO32:` and a `TRY:` prefix; a SELECT step's row count is
+    the rows it fetched. The harness rolls back a transaction a probe left
+    open before disconnecting. 18 `txn.*` probes and 3 `lock.*` probes:
+    `lock.two-conn-one-process` (the second writer gets `40001`, its
+    autocommit statement rolled back), `lock.first-writer-untouched`,
+    `lock.reader-during-staging`. A reader that holds a lease while another
+    connection commits needs two processes; that interleaving is proven
+    below the driver by WM-6's G8 and D13, not by a probe yet.
+  - Gates, `20261205_aif177_wm7b/`: journal 121/121, SQLSEL 18 pass (transcript identical to `_wm7a` apart from the build header and verse), date-forms probe identical, curated 39 run 0 failed, CTest 50/50, driver ctest 5/5, ODBC inspection 140 PASS (119 before, plus 21 `txn.*` and `lock.*`).
 
 ### 15.2 T-field time zone: what is measured today, and the ruling
 

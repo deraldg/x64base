@@ -24,6 +24,7 @@
 #include <limits>
 #include <optional>
 #include <unordered_map>
+#include <unordered_set>
 #ifdef _WIN32
 #include <windows.h>
 #endif
@@ -86,6 +87,13 @@ struct Session::Impl {
     // same tables, or CLI recovery of a crashed driver commit finds no
     // decision and discards it as presumed abort (table_state.cpp).
     fs::path sys_root;
+    // WM-7b: manual-commit mode (SQL_ATTR_AUTOCOMMIT off).
+    bool manual{false};
+    // Write tables reopened for the current statement or transaction. A table
+    // is reopened in place the first time a statement or transaction names it,
+    // so it sees other connections' commits; after that, inside a transaction,
+    // it is enlisted and must keep its state. Cleared between transactions.
+    std::unordered_set<std::string> fresh;
     std::unordered_map<Cursor, std::unique_ptr<Scan>> scans;
     std::unordered_map<std::string, std::unique_ptr<dottalk::memo::MemoStore>> memos;
     // D7 (ODBC-018): a binary-flagged memo returns its payload bytes whatever
@@ -188,7 +196,7 @@ Session::Session(const fs::path& root, bool read_write) : impl_(std::make_unique
     // locks are the same owner's, so its own intent lock never refuses it.
     impl_->query_context.lock_owner = sqlsel::dml_context_owner(*impl_->dml);
 }
-Session::~Session() = default;
+Session::~Session() { disconnect(); }
 Session::SysScope::SysScope(const fs::path& sys)
     : saved_(dottalk::paths::get_slot(dottalk::paths::Slot::SYS)) {
     dottalk::paths::set_slot(dottalk::paths::Slot::SYS, sys);
@@ -199,7 +207,23 @@ bool Session::remote_root() const noexcept { return impl_->remote; }
 xbase::DbArea* Session::writable_table(const std::string& name) {
     const std::string key = upper(name);
     auto found = impl_->write_tables.find(key);
-    if (found != impl_->write_tables.end()) return found->second.get();
+    if (found != impl_->write_tables.end()) {
+        if (impl_->fresh.insert(key).second) {
+            // First use in this statement or transaction: reopen in place (the
+            // DML context numbers areas by address), so the record count and
+            // rows are what is on disk now.
+            const std::string file = found->second->filename();
+            try { found->second->close(); found->second->open(file); }
+            catch (const std::exception&) {
+                impl_->refusal = Impl::Refusal::io;
+                impl_->refused_table = name;
+                impl_->write_tables.erase(found);
+                impl_->fresh.erase(key);
+                return nullptr;
+            }
+        }
+        return found->second.get();
+    }
     fs::path path;
     try { path = table_path(name); }
     catch (const Error&) { return nullptr; }   // unknown table: the core says 42S02
@@ -219,6 +243,7 @@ xbase::DbArea* Session::writable_table(const std::string& name) {
         area->open(path.string());
         auto* raw = area.get();
         impl_->write_tables.emplace(key, std::move(area));
+        impl_->fresh.insert(key);
         return raw;
     } catch (const std::exception&) {
         impl_->refusal = Impl::Refusal::io;
@@ -226,19 +251,33 @@ xbase::DbArea* Session::writable_table(const std::string& name) {
         return nullptr;
     }
 }
-// Between transactions only: reopen every write table in place, and forget
-// the read-only scans, so the next statement reads what is on disk now.
+// Forget the read-only scans, so the next statement reads what is on disk
+// now. Between transactions, every write table is due a reopen on its next
+// use (writable_table); inside one, the tables it touched keep their state.
 void Session::refresh_tables() {
     for (auto it = impl_->query_tables.begin(); it != impl_->query_tables.end(); ) {
         impl_->scans.erase(it->second);
         it = impl_->query_tables.erase(it);
     }
-    if (!impl_->dml || sqlsel::dml_context_transaction_active(*impl_->dml)) return;
-    for (auto& [key, area] : impl_->write_tables) {
-        const std::string path = area->filename();
-        try { area->close(); area->open(path); }
-        catch (const std::exception&) { throw Error(Code::io, "Table reopen failed: " + key); }
+    if (!transaction_active()) impl_->fresh.clear();
+}
+void Session::set_manual_commit(bool manual) noexcept { impl_->manual = manual; }
+bool Session::transaction_active() const noexcept {
+    return impl_->dml && sqlsel::dml_context_transaction_active(*impl_->dml);
+}
+sqlsel::StatementResult Session::end_transaction(bool commit) {
+    impl_->require_connected();
+    sqlsel::StatementResult result;
+    if (!transaction_active()) {
+        result.kind = sqlsel::StatementKind::TransactionControl;
+        return result;
     }
+    {
+        const SysScope sys(impl_->sys_root);
+        result = sqlsel::execute_dml_statement(*impl_->dml, commit ? "COMMIT" : "ROLLBACK");
+    }
+    if (!transaction_active()) impl_->fresh.clear();
+    return result;
 }
 sqlsel::StatementResult Session::execute_dml(const std::string& sql) {
     impl_->require_connected();
@@ -261,6 +300,12 @@ sqlsel::StatementResult Session::execute_dml(const std::string& sql) {
         // The SYS slot is process-wide; the driver's global lock serializes
         // connections, so each statement points it at its own data tree.
         const SysScope sys(impl_->sys_root);
+        // WM-7b (s4.2): in manual-commit mode the first DML statement begins
+        // the transaction; it is open from here until SQLEndTran.
+        if (impl_->manual && !transaction_active()) {
+            auto begun = sqlsel::execute_dml_statement(*impl_->dml, "BEGIN");
+            if (begun.has_error()) return begun;
+        }
         result = sqlsel::execute_dml_statement(*impl_->dml, sql);
     }
     if (impl_->refusal != Impl::Refusal::none) {
@@ -377,9 +422,11 @@ sqlsel::SelectResult Session::execute_select(const std::string& sql) {
     std::vector<xbase::DbArea*> touched;
     impl_->query_context.resolve_table = [this,&resolution_error,&touched](const std::string& name)->xbase::DbArea* {
         const std::string key = upper(name);
-        // WM-7: a table this connection has written is read through the same
-        // DbArea, so a SELECT inside its transaction sees its staged rows (D3).
-        if (const auto written = impl_->write_tables.find(key); written != impl_->write_tables.end()) {
+        // WM-7: a table this connection's open transaction has touched is read
+        // through the same DbArea, so the SELECT sees its staged rows (D3).
+        // Any other table is read fresh, as on a read-only connection.
+        if (const auto written = impl_->write_tables.find(key);
+            written != impl_->write_tables.end() && transaction_active() && impl_->fresh.count(key)) {
             auto* area = written->second.get();
             if (std::find(touched.begin(),touched.end(),area)==touched.end()) touched.push_back(area);
             return area;
@@ -473,6 +520,15 @@ void Session::close_cursor(Cursor cursor) {
     if (impl_->scans.erase(cursor) == 0) throw Error(Code::invalid_handle, "Unknown cursor");
 }
 void Session::disconnect() noexcept {
+    // WM-7b (s4.2): a connection that goes away with a transaction open rolls
+    // it back. A created context does not do this itself, and its intent
+    // locks and journals would otherwise outlive it in this process.
+    if (impl_->connected && transaction_active()) {
+        try {
+            const SysScope sys(impl_->sys_root);
+            (void)sqlsel::execute_dml_statement(*impl_->dml, "ROLLBACK");
+        } catch (...) {}
+    }
     impl_->dml.reset();   // before the tables it may name
     impl_->write_tables.clear();
     impl_->memos.clear();

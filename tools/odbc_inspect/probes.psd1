@@ -17,8 +17,11 @@
 # dml (WM-7): copies Tables (with sidecars) to a scratch folder outside the fixtures,
 #   connects there with ACCESS=READWRITE (Access='none' | 'READONLY' to change it;
 #   Unc=$true reaches the folder through \\localhost\<drive>$) and runs Steps in
-#   order: SQL, 'ATTR:<attr>=<value>' or 'INFO:<id>'. Judged (default: the last)
-#   gives Rc and Rows (= SQLRowCount); Params bind to the judged step. CheckSql
+#   order: SQL, 'ATTR:<attr>=<value>', 'INFO:<id>' (INFO16: / INFO32: for numbers),
+#   'ENDTRAN:COMMIT|ROLLBACK', 'DISCONNECT', 'PEEK:<sql>' (a second, read-only
+#   connection) or 'OTHER:<sql>' (a second, read-write connection); 'TRY:' before
+#   a step lets it fail. Judged (default: the last) gives Rc and Rows (SQLRowCount,
+#   or the rows a SELECT fetched); Params bind to the judged step. CheckSql
 #   then runs on a fresh read-only connection and fills the rows.
 #   Extra Want keys: CheckRows (rows CheckSql returned), TableBytes changed|unchanged.
 # infosweep: InfoIds = the SQLGetInfo ids to ask; Rc is the worst return seen.
@@ -57,8 +60,8 @@
        Want=@{ Rc='SQL_SUCCESS_WITH_INFO'; State='01S02'; ReadBack='1' }
        Why='Asking for read/write access is substituted with read-only (01S02).' }
     @{ Id='attr.autocommit-off-refused'; Group='guard'; Kind='attr'; Attr=102; Value=0
-       Want=@{ Rc='SQL_ERROR' }
-       Why='Manual-commit transactions are not offered.' }
+       Want=@{ Rc='SQL_SUCCESS'; ReadBack='0' }
+       Why='Manual-commit mode is offered since WM-7b, read-only connections included (their DML is still 25006). The id is kept so the report shows the change.' }
     @{ Id='info.client-sweep'; Group='connect'; Kind='infosweep'
        InfoIds=@(0,1,2,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,10000,10001,10002,10003,10004,10005)
        Want=@{ Rc='OK'; NoState='HYC00' }
@@ -429,6 +432,103 @@
        Unc=$true
        Want=@{ Rc='SQL_ERROR'; State='HY000'; TableBytes='unchanged' }
        Why='Writes to a data root on a network share are refused HY000 until host-aware lock reclamation lands (OW12). Uses the local admin share.' }
+
+    # ---- write mode (WM-7b): manual transactions -------------------------
+    @{ Id='txn.commit'; Group='txn'; Kind='dml'; Tables='customers'
+       Steps=@("ATTR:102=0", "INSERT INTO customers (CUST_ID,NAME) VALUES (5,'Five')", "INSERT INTO customers (CUST_ID,NAME) VALUES (6,'Six')", "ENDTRAN:COMMIT")
+       CheckSql='SELECT CUST_ID FROM customers'
+       Want=@{ Rc='SQL_SUCCESS'; CheckRows=6; TableBytes='changed' }
+       Why='Autocommit off: two INSERTs commit together at SQLEndTran(SQL_COMMIT).' }
+    @{ Id='txn.rollback'; Group='txn'; Kind='dml'; Tables='customers'
+       Steps=@("ATTR:102=0", "INSERT INTO customers (CUST_ID,NAME) VALUES (5,'Five')", "UPDATE customers SET NAME = 'X' WHERE CUST_ID = 1", "ENDTRAN:ROLLBACK")
+       CheckSql='SELECT CUST_ID FROM customers'
+       Want=@{ Rc='SQL_SUCCESS'; CheckRows=4; TableBytes='unchanged' }
+       Why='SQLEndTran(SQL_ROLLBACK) leaves every table file byte-identical to before (s10).' }
+    @{ Id='txn.nothing-open'; Group='txn'; Kind='dml'; Tables='customers'
+       Steps=@("ATTR:102=0", "ENDTRAN:COMMIT")
+       Want=@{ Rc='SQL_SUCCESS'; TableBytes='unchanged' }
+       Why='SQLEndTran with no transaction open is a successful no-op (ODBC spec).' }
+    @{ Id='txn.read-own-writes'; Group='txn'; Kind='dml'; Tables='customers'
+       Steps=@("ATTR:102=0", "INSERT INTO customers (CUST_ID,NAME) VALUES (5,'Five')", "SELECT CUST_ID FROM customers", "ENDTRAN:ROLLBACK")
+       Judged=3
+       Want=@{ Rc='SQL_SUCCESS'; Rows=5; TableBytes='unchanged' }
+       Why='Inside its transaction a connection reads its own staged rows (D3).' }
+    @{ Id='txn.no-dirty-read'; Group='txn'; Kind='dml'; Tables='customers'
+       Steps=@("ATTR:102=0", "INSERT INTO customers (CUST_ID,NAME) VALUES (5,'Five')", "PEEK:SELECT CUST_ID FROM customers", "ENDTRAN:ROLLBACK")
+       Judged=3
+       Want=@{ Rc='SQL_SUCCESS'; Rows=4 }
+       Why='A second connection does not see rows staged by an open transaction (read committed).' }
+    @{ Id='txn.statement-atomic'; Group='txn'; Kind='dml'; Tables='customers'
+       Steps=@("ATTR:102=0", "INSERT INTO customers (CUST_ID,NAME) VALUES (5,'Five')", "INSERT INTO customers (CUST_ID,NAME) VALUES (6,'Six')", "TRY:INSERT INTO customers (CUST_ID,NAME) VALUES (7,'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123')", "INSERT INTO customers (CUST_ID,NAME) VALUES (8,'Eight')", "ENDTRAN:COMMIT")
+       CheckSql='SELECT CUST_ID FROM customers'
+       Want=@{ Rc='SQL_SUCCESS'; State='22001'; CheckRows=7 }
+       Why='A failed statement has no effect and the transaction goes on (OW6): the overwide INSERT is refused 22001, the other three commit.' }
+    @{ Id='txn.multi-table'; Group='txn'; Kind='dml'; Tables=@('customers','orders')
+       Steps=@("ATTR:102=0", "INSERT INTO customers (CUST_ID,NAME) VALUES (5,'Five')", "INSERT INTO orders (ORDER_ID,CUST_ID,STATUS) VALUES (104,5,'A')", "ENDTRAN:COMMIT")
+       CheckSql='SELECT o.ORDER_ID, c.NAME FROM orders o INNER JOIN customers c ON o.CUST_ID = c.CUST_ID WHERE o.ORDER_ID = 104'
+       Want=@{ Rc='SQL_SUCCESS'; CheckRows=1; First=@('104','Five') }
+       Why='One transaction over two tables commits as one group decision.' }
+    @{ Id='txn.autocommit-on-commits'; Group='txn'; Kind='dml'; Tables='customers'
+       Steps=@("ATTR:102=0", "INSERT INTO customers (CUST_ID,NAME) VALUES (5,'Five')", "ATTR:102=1")
+       CheckSql='SELECT CUST_ID FROM customers'
+       Want=@{ Rc='SQL_SUCCESS'; CheckRows=5 }
+       Why='Turning autocommit back on with a transaction open commits it (ODBC spec).' }
+    @{ Id='txn.disconnect-open'; Group='txn'; Kind='dml'; Tables='customers'
+       Steps=@("ATTR:102=0", "INSERT INTO customers (CUST_ID,NAME) VALUES (5,'Five')", "DISCONNECT")
+       Want=@{ Rc='SQL_ERROR'; State='25000'; TableBytes='unchanged' }
+       Why='SQLDisconnect with a transaction open is refused 25000 and the connection stays; the harness then rolls back.' }
+    @{ Id='txn.isolation-read-committed'; Group='txn'; Kind='dml'; Tables='customers'
+       Steps=@("ATTR:108=2")
+       Want=@{ Rc='SQL_SUCCESS' }
+       Why='SQL_TXN_READ_COMMITTED is the isolation level offered.' }
+    @{ Id='txn.isolation-uncommitted-substituted'; Group='txn'; Kind='dml'; Tables='customers'
+       Steps=@("ATTR:108=1")
+       Want=@{ Rc='SQL_SUCCESS_WITH_INFO'; State='01S02' }
+       Why='A read-uncommitted request is substituted with read committed (01S02).' }
+    @{ Id='txn.isolation-serializable-refused'; Group='txn'; Kind='dml'; Tables='customers'
+       Steps=@("ATTR:108=8")
+       Want=@{ Rc='SQL_ERROR'; State='HYC00' }
+       Why='Serializable is not offered (HYC00).' }
+    @{ Id='txn.info-capable'; Group='txn'; Kind='dml'; Tables='customers'
+       Steps=@("INFO16:46")
+       Want=@{ Rc='OK'; First=@('1') }
+       Why='SQL_TXN_CAPABLE is SQL_TC_DML (s12.1).' }
+    @{ Id='txn.info-default-isolation'; Group='txn'; Kind='dml'; Tables='customers'
+       Steps=@("INFO32:26")
+       Want=@{ Rc='OK'; First=@('2') }
+       Why='SQL_DEFAULT_TXN_ISOLATION is SQL_TXN_READ_COMMITTED (s12.1).' }
+    @{ Id='txn.info-isolation-option'; Group='txn'; Kind='dml'; Tables='customers'
+       Steps=@("INFO32:72")
+       Want=@{ Rc='OK'; First=@('2') }
+       Why='SQL_TXN_ISOLATION_OPTION is SQL_TXN_READ_COMMITTED only (s12.1).' }
+    @{ Id='txn.info-multiple-active'; Group='txn'; Kind='dml'; Tables='customers'
+       Steps=@("INFO:37")
+       Want=@{ Rc='OK'; First=@('Y') }
+       Why='SQL_MULTIPLE_ACTIVE_TXN is Y: each connection has its own transaction (s12.1).' }
+    @{ Id='txn.info-insert-statement'; Group='txn'; Kind='dml'; Tables='customers'
+       Steps=@("INFO32:172")
+       Want=@{ Rc='OK'; First=@('1') }
+       Why='SQL_INSERT_STATEMENT is SQL_IS_INSERT_LITERALS (s12.1).' }
+    @{ Id='txn.cursor-preserved'; Group='txn'; Kind='dml'; Tables='customers'
+       Steps=@("ATTR:102=0", "INSERT INTO customers (CUST_ID,NAME) VALUES (5,'Five')", "ENDTRAN:COMMIT", "SELECT CUST_ID FROM customers")
+       Want=@{ Rc='SQL_SUCCESS'; Rows=5 }
+       Why='After SQLEndTran the connection keeps working: statements re-parse and results are materialized (SQL_CB_PRESERVE).' }
+    # ---- write mode (WM-7b): locking between connections (OW3, OW4) --------
+    @{ Id='lock.two-conn-one-process'; Group='lock'; Kind='dml'; Tables='customers'
+       Steps=@("ATTR:102=0", "INSERT INTO customers (CUST_ID,NAME) VALUES (5,'Five')", "OTHER:INSERT INTO customers (CUST_ID,NAME) VALUES (6,'Six')", "ENDTRAN:COMMIT")
+       Judged=3
+       Want=@{ Rc='SQL_ERROR'; State='40001' }
+       Why='A second writer on a table another connection has enlisted is refused 40001; its autocommit statement is rolled back.' }
+    @{ Id='lock.first-writer-untouched'; Group='lock'; Kind='dml'; Tables='customers'
+       Steps=@("ATTR:102=0", "INSERT INTO customers (CUST_ID,NAME) VALUES (5,'Five')", "TRY:OTHER:INSERT INTO customers (CUST_ID,NAME) VALUES (6,'Six')", "ENDTRAN:COMMIT")
+       CheckSql='SELECT CUST_ID FROM customers'
+       Want=@{ Rc='SQL_SUCCESS'; CheckRows=5; First=@('1') }
+       Why='The refused second writer does not disturb the first: its commit lands, without the refused row.' }
+    @{ Id='lock.reader-during-staging'; Group='lock'; Kind='dml'; Tables='customers'
+       Steps=@("ATTR:102=0", "UPDATE customers SET NAME = 'Changed' WHERE CUST_ID = 1", "PEEK:SELECT NAME FROM customers WHERE CUST_ID = 1", "ENDTRAN:ROLLBACK")
+       Judged=3
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; First=@('Alpha Robotics') }
+       Why='A reader is admitted while another connection stages (the write-intent lock admits readers) and sees the committed value.' }
 
     # ---- error mapping ---------------------------------------------------
     @{ Id='error.missing-table'; Group='errors'; Kind='exec'

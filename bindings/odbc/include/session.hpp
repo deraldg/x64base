@@ -60,6 +60,15 @@ public:
     // driver reports 25006 before calling), a data root on a network share
     // (AccessDenied, OW12), a table that is not x64 (Unsupported, OW10).
     sqlsel::StatementResult execute_dml(const std::string& sql);
+    // WM-7b (AIF-177, s4.2). Manual-commit mode: the first DML statement with
+    // no transaction open begins one in this connection's context; SELECTs
+    // before it read committed truth. Turning manual mode off is the driver's
+    // business (it commits first).
+    void set_manual_commit(bool manual) noexcept;
+    bool transaction_active() const noexcept;
+    // Commit or roll back the open transaction. No transaction: an empty
+    // success (ODBC: SQLEndTran with nothing open is a no-op).
+    sqlsel::StatementResult end_transaction(bool commit);
     bool read_write() const noexcept;
     // True when the data root is a UNC path or a remote drive (OW12).
     bool remote_root() const noexcept;

@@ -77,6 +77,9 @@ struct Handle {
     // On a statement: SQLRowCount. The exact rows of the last DML; -1 after a
     // SELECT, whose count ODBC leaves unspecified.
     SQLLEN row_count = -1;
+    // WM-7b (s4.2), on a connection: SQL_ATTR_AUTOCOMMIT. Kept here so it can
+    // be set before connecting; handed to the session at connect.
+    bool autocommit = true;
     std::wstring prepared_sql;
     sqlsel::QueryResult result;
     size_t next_row = 0;
@@ -216,6 +219,7 @@ bool supported(SQLUSMALLINT id) {
     case SQL_API_SQLCOLATTRIBUTE: case SQL_API_SQLTABLES: case SQL_API_SQLCOLUMNS: case SQL_API_SQLPRIMARYKEYS:
     case SQL_API_SQLBINDPARAMETER: case SQL_API_SQLNUMPARAMS:
     case SQL_API_SQLGETTYPEINFO: case SQL_API_SQLSETSTMTATTR:
+    case SQL_API_SQLENDTRAN:
         return true;
     default: return false;
     }
@@ -458,6 +462,7 @@ X64_ODBC_API SQLDriverConnectW(SQLHDBC id, SQLHWND, SQLWCHAR* input, SQLSMALLINT
         const auto result = text(&h, L"DRIVER=" + brace(driver) + L";DATABASE=" + brace(root) + L";" +
                                      (read_write ? L"ACCESS=READWRITE;" : L""), output, capacity, output_length);
         if (result == SQL_ERROR) return result;
+        session->set_manual_commit(!h.autocommit);
         h.session = std::move(session); return result;
     });
 }
@@ -465,6 +470,9 @@ X64_ODBC_API SQLDisconnect(SQLHDBC id) {
     DriverTrace trace("SQLDisconnect",SQL_HANDLE_DBC,id);
     return call(id, SQL_HANDLE_DBC, [&](Handle& h) -> SQLRETURN {
         if (!h.session) return fail(&h, "08003", L"Connection not open");
+        // WM-7b (s4.2, ODBC spec): a transaction is open; the connection stays.
+        if (h.session->transaction_active())
+            return fail(&h, "25000", L"A transaction is open; commit or roll it back with SQLEndTran before disconnecting");
         for (auto child = handles.begin(); child != handles.end(); ) {
             if (child->second->parent == id) {
                 for (auto descriptor : child->second->descriptors) handles.erase(descriptor);
@@ -473,6 +481,51 @@ X64_ODBC_API SQLDisconnect(SQLHDBC id) {
             else ++child;
         }
         h.session.reset(); return SQL_SUCCESS;
+    });
+}
+namespace {
+// WM-7b: commit or roll back one connection's transaction and turn the core's
+// diagnostics into the connection's (40001 / HY000 after OW5's rollback;
+// 01000 when a decided commit's apply did not finish).
+SQLRETURN end_transaction(Handle& h, bool commit) {
+    if (!h.session) return fail(&h, "08003", L"Connection not open");
+    auto r = h.session->end_transaction(commit);
+    for (const auto& d : r.diagnostics) if (d.is_error())
+        h.diagnostics.push_back({d.sqlstate(), std::wstring(d.text.begin(), d.text.end())});
+    if (!h.diagnostics.empty())
+        return fail(&h, h.diagnostics.front().first.c_str(), h.diagnostics.front().second.c_str());
+    if (r.has_error()) return fail(&h, "HY000", L"Transaction end failed without diagnostics");
+    for (const auto& d : r.diagnostics) if (d.severity == sqlsel::DiagnosticSeverity::Warning)
+        h.diagnostics.push_back({"01000", std::wstring(d.text.begin(), d.text.end())});
+    return h.diagnostics.empty() ? SQL_SUCCESS : SQL_SUCCESS_WITH_INFO;
+}
+}
+X64_ODBC_API SQLEndTran(SQLSMALLINT type, SQLHANDLE id, SQLSMALLINT completion) {
+    DriverTrace trace("SQLEndTran",type,id);
+    if (type != SQL_HANDLE_ENV && type != SQL_HANDLE_DBC) return SQL_INVALID_HANDLE;
+    return call(id, type, [&](Handle& h) -> SQLRETURN {
+        if (completion != SQL_COMMIT && completion != SQL_ROLLBACK) return fail(&h, "HY012", L"Invalid transaction operation code");
+        const bool commit = completion == SQL_COMMIT;
+        if (type == SQL_HANDLE_DBC) return end_transaction(h, commit);
+        // An environment: every connected connection in it, each its own
+        // transaction (there is no two-phase commit across connections).
+        SQLRETURN worst = SQL_SUCCESS;
+        for (auto& item : handles) {
+            Handle& c = *item.second;
+            if (c.type != SQL_HANDLE_DBC || c.parent != id || !c.session) continue;
+            clear(&c);
+            const SQLRETURN rc = end_transaction(c, commit);
+            if (rc == SQL_ERROR) {
+                worst = SQL_ERROR;
+                for (const auto& d : c.diagnostics) h.diagnostics.push_back(d);
+            } else if (rc == SQL_SUCCESS_WITH_INFO && worst == SQL_SUCCESS) worst = rc;
+        }
+        if (worst == SQL_ERROR) {
+            if (h.diagnostics.empty()) return fail(&h, "HY000", L"A connection's transaction did not end");
+            const auto first = h.diagnostics.front();
+            return fail(&h, first.first.c_str(), first.second.c_str());
+        }
+        return worst;
     });
 }
 X64_ODBC_API SQLSetConnectAttrW(SQLHDBC id, SQLINTEGER attr, SQLPOINTER value, SQLINTEGER) {
@@ -493,7 +546,31 @@ X64_ODBC_API SQLSetConnectAttrW(SQLHDBC id, SQLINTEGER attr, SQLPOINTER value, S
             fail(&h,"01S02",L"Access mode substituted with read-only; ACCESS=READWRITE in the connection string allows writes");
             return SQL_SUCCESS_WITH_INFO;
         }
-        if (attr == SQL_ATTR_AUTOCOMMIT) return v == SQL_AUTOCOMMIT_ON ? SQL_SUCCESS : fail(&h, "HYC00", L"Transactions are unsupported");
+        if (attr == SQL_ATTR_AUTOCOMMIT) {
+            // WM-7b (s4.2). Off: the next DML begins a transaction. Back on with
+            // one open: it is committed first (ODBC spec); a failed commit was
+            // rolled back (OW5), and the error is this call's.
+            if (v != SQL_AUTOCOMMIT_ON && v != SQL_AUTOCOMMIT_OFF) return fail(&h,"HY024",L"Invalid autocommit value");
+            const bool on = v == SQL_AUTOCOMMIT_ON;
+            SQLRETURN rc = SQL_SUCCESS;
+            if (on && h.session && h.session->transaction_active()) rc = end_transaction(h, true);
+            h.autocommit = on;
+            if (h.session) h.session->set_manual_commit(!on);
+            return rc;
+        }
+        if (attr == SQL_ATTR_TXN_ISOLATION) {
+            // s4.2: read committed is the one level. Read uncommitted is a
+            // weaker request and is substituted; stronger ones are refused.
+            if (h.session && h.session->transaction_active())
+                return fail(&h,"HY011",L"The isolation level cannot change while a transaction is open");
+            if (v == SQL_TXN_READ_COMMITTED) return SQL_SUCCESS;
+            if (v == SQL_TXN_READ_UNCOMMITTED) {
+                fail(&h,"01S02",L"Isolation substituted with SQL_TXN_READ_COMMITTED"); return SQL_SUCCESS_WITH_INFO;
+            }
+            if (v == SQL_TXN_REPEATABLE_READ || v == SQL_TXN_SERIALIZABLE)
+                return fail(&h,"HYC00",L"Only SQL_TXN_READ_COMMITTED is supported");
+            return fail(&h,"HY024",L"Invalid isolation level");
+        }
         if (attr == SQL_ATTR_LOGIN_TIMEOUT) {
             if (v == 0) return SQL_SUCCESS;
             fail(&h,"01S02",L"Login timeout substituted with zero"); return SQL_SUCCESS_WITH_INFO;
@@ -514,7 +591,8 @@ X64_ODBC_API SQLGetConnectAttrW(SQLHDBC id, SQLINTEGER attr, SQLPOINTER value, S
         if (attr == X64_ATTR_BLANK_AS_NULL) result=h.blank_as_null ? 1 : 0;
         else if (attr == SQL_ATTR_ACCESS_MODE)
             result = h.session && h.session->read_write() && !h.access_read_only ? SQL_MODE_READ_WRITE : SQL_MODE_READ_ONLY;
-        else if (attr == SQL_ATTR_AUTOCOMMIT) result = SQL_AUTOCOMMIT_ON;
+        else if (attr == SQL_ATTR_AUTOCOMMIT) result = h.autocommit ? SQL_AUTOCOMMIT_ON : SQL_AUTOCOMMIT_OFF;
+        else if (attr == SQL_ATTR_TXN_ISOLATION) result = SQL_TXN_READ_COMMITTED;
         else if (attr == SQL_ATTR_CONNECTION_DEAD) result = h.session ? SQL_CD_FALSE : SQL_CD_TRUE;
         else if (attr != SQL_ATTR_LOGIN_TIMEOUT && attr != SQL_ATTR_CONNECTION_TIMEOUT) {
             const auto message=L"Connection attribute "+std::to_wstring(attr)+L" is not implemented";
@@ -600,7 +678,7 @@ X64_ODBC_API SQLGetInfoW(SQLHDBC id, SQLUSMALLINT info, SQLPOINTER value, SQLSMA
         case SQL_DRIVER_ODBC_VER: answer = L"03.80"; break;
         case SQL_DRIVER_VER: answer = L"00.01.0000"; break;
         case SQL_DRIVER_NAME: answer = L"x64base_odbc.dll"; break;
-        case SQL_DBMS_NAME: answer = L"x64base experimental read-only SQL"; break;
+        case SQL_DBMS_NAME: answer = L"x64base experimental SQL"; break;
         case SQL_DBMS_VER: answer = L"00.01.0000"; break;
         case SQL_SEARCH_PATTERN_ESCAPE: answer = L"\\"; break;   // catalog patterns honour a backslash escape
         case SQL_CATALOG_NAME: answer = L"N"; break;
@@ -615,11 +693,16 @@ X64_ODBC_API SQLGetInfoW(SQLHDBC id, SQLUSMALLINT info, SQLPOINTER value, SQLSMA
         case SQL_XOPEN_CLI_YEAR: answer = L"1995"; break;
         case SQL_COLUMN_ALIAS: case SQL_DESCRIBE_PARAMETER: case SQL_EXPRESSIONS_IN_ORDERBY: case SQL_INTEGRITY:
         case SQL_LIKE_ESCAPE_CLAUSE: case SQL_MAX_ROW_SIZE_INCLUDES_LONG: case SQL_MULT_RESULT_SETS:
-        case SQL_MULTIPLE_ACTIVE_TXN: case SQL_NEED_LONG_DATA_LEN: case SQL_ORDER_BY_COLUMNS_IN_SELECT:
+        case SQL_MULTIPLE_ACTIVE_TXN:   // WM-7b (s12.1): one transaction per connection, many connections
+            answer = L"Y"; break;
+        case SQL_NEED_LONG_DATA_LEN: case SQL_ORDER_BY_COLUMNS_IN_SELECT:
         case SQL_PROCEDURES: case SQL_ROW_UPDATES: case SQL_OUTER_JOINS:
             answer = L"N"; break;
         // ---- SQLUSMALLINT ------------------------------------------------------
-        case SQL_TXN_CAPABLE: return put16(SQL_TC_NONE);
+        // WM-7b (s12.1): DML in transactions; no DDL exists.
+        case SQL_TXN_CAPABLE: return put16(SQL_TC_DML);
+        case SQL_DEFAULT_TXN_ISOLATION: case SQL_TXN_ISOLATION_OPTION: return put32(SQL_TXN_READ_COMMITTED);
+        case SQL_INSERT_STATEMENT: return put32(SQL_IS_INSERT_LITERALS);
         case SQL_ACTIVE_ENVIRONMENTS: case SQL_CATALOG_LOCATION: case SQL_MAX_CATALOG_NAME_LEN:
         case SQL_MAX_COLUMNS_IN_GROUP_BY: case SQL_MAX_COLUMNS_IN_INDEX: case SQL_MAX_COLUMNS_IN_ORDER_BY:
         case SQL_MAX_COLUMNS_IN_SELECT: case SQL_MAX_COLUMNS_IN_TABLE: case SQL_MAX_CONCURRENT_ACTIVITIES:
@@ -681,10 +764,10 @@ X64_ODBC_API SQLGetInfoW(SQLHDBC id, SQLUSMALLINT info, SQLPOINTER value, SQLSMA
 #endif
         case SQL_CREATE_ASSERTION: case SQL_CREATE_CHARACTER_SET: case SQL_CREATE_COLLATION: case SQL_CREATE_DOMAIN:
         case SQL_CREATE_SCHEMA: case SQL_CREATE_TABLE: case SQL_CREATE_TRANSLATION: case SQL_CREATE_VIEW:
-        case SQL_DATETIME_LITERALS: case SQL_DDL_INDEX: case SQL_DEFAULT_TXN_ISOLATION: case SQL_DROP_ASSERTION:
+        case SQL_DATETIME_LITERALS: case SQL_DDL_INDEX: case SQL_DROP_ASSERTION:
         case SQL_DROP_CHARACTER_SET: case SQL_DROP_COLLATION: case SQL_DROP_DOMAIN: case SQL_DROP_SCHEMA:
         case SQL_DROP_TABLE: case SQL_DROP_TRANSLATION: case SQL_DROP_VIEW: case SQL_DYNAMIC_CURSOR_ATTRIBUTES1:
-        case SQL_DYNAMIC_CURSOR_ATTRIBUTES2: case SQL_INFO_SCHEMA_VIEWS: case SQL_INSERT_STATEMENT:
+        case SQL_DYNAMIC_CURSOR_ATTRIBUTES2: case SQL_INFO_SCHEMA_VIEWS:
         case SQL_KEYSET_CURSOR_ATTRIBUTES1: case SQL_KEYSET_CURSOR_ATTRIBUTES2: case SQL_LOCK_TYPES:
         case SQL_MAX_ASYNC_CONCURRENT_STATEMENTS: case SQL_MAX_BINARY_LITERAL_LEN: case SQL_MAX_CHAR_LITERAL_LEN:
         case SQL_MAX_INDEX_SIZE: case SQL_MAX_ROW_SIZE: case SQL_MAX_STATEMENT_LEN: case SQL_NUMERIC_FUNCTIONS:
@@ -695,7 +778,7 @@ X64_ODBC_API SQLGetInfoW(SQLHDBC id, SQLUSMALLINT info, SQLPOINTER value, SQLSMA
         case SQL_SQL92_VALUE_EXPRESSIONS: case SQL_STANDARD_CLI_CONFORMANCE: case SQL_STATIC_CURSOR_ATTRIBUTES1:
         case SQL_STATIC_CURSOR_ATTRIBUTES2: case SQL_STATIC_SENSITIVITY: case SQL_STRING_FUNCTIONS:
         case SQL_SYSTEM_FUNCTIONS: case SQL_TIMEDATE_ADD_INTERVALS: case SQL_TIMEDATE_DIFF_INTERVALS:
-        case SQL_TIMEDATE_FUNCTIONS: case SQL_TXN_ISOLATION_OPTION: case SQL_UNION:
+        case SQL_TIMEDATE_FUNCTIONS: case SQL_UNION:
             return put32(0);
         default: {
             // Name the number, so a client's error message says what to add next.
