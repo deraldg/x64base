@@ -9,6 +9,7 @@
 
 // src/cli/expr/date/date_utils.cpp
 #include "date_utils.hpp"
+#include <cstdio>
 
 #include <sstream>
 #include <iomanip>
@@ -98,6 +99,38 @@ bool is_valid_ymd(int y, int m, int d) {
 Date8 parse_ctod(const std::string& s) {
     std::string t = textio::trim(s);
     if (t.empty()) return "";
+
+    // AMERICAN ORDER, M/D/YYYY (fixed 2026-12-04). The digits-only reading
+    // below is year-first, so "01/15/2024" became year 0115, month 20, and
+    // came back blank: every MM/DD/YYYY string failed, in CTOD, DTOS, YEAR
+    // and date arithmetic alike, and a SQL INSERT of CTOD('01/15/2024')
+    // stored a blank date. Month and day of one or two digits, a four-digit
+    // year, slashes only -- VFP's CTOD under its default SET DATE AMERICAN.
+    // SET DATE is still NOT read (ruling Q-D1, 2026-11-28); year-first forms
+    // keep going through the reading below.
+    {
+        const std::size_t a = t.find('/');
+        const std::size_t b = a == std::string::npos ? a : t.find('/', a + 1);
+        if (a != std::string::npos && b != std::string::npos &&
+            t.find('/', b + 1) == std::string::npos) {
+            const std::string ms = t.substr(0, a);
+            const std::string ds = t.substr(a + 1, b - a - 1);
+            const std::string ys = t.substr(b + 1);
+            auto all_digits = [](const std::string& x) {
+                if (x.empty()) return false;
+                for (char c : x) if (!std::isdigit(static_cast<unsigned char>(c))) return false;
+                return true;
+            };
+            if (all_digits(ms) && all_digits(ds) && all_digits(ys) &&
+                ms.size() <= 2 && ds.size() <= 2 && ys.size() == 4) {
+                const int m = std::stoi(ms), dd = std::stoi(ds), y = std::stoi(ys);
+                if (!is_valid_ymd(y, m, dd)) return "";
+                char buf[9];
+                std::snprintf(buf, sizeof(buf), "%04d%02d%02d", y, m, dd);
+                return std::string(buf);
+            }
+        }
+    }
 
     // Extract only digits (handles YYYY-MM-DD, YYYY/MM/DD, YYYYMMDD, etc.)
     std::string digits;
