@@ -17,7 +17,10 @@ namespace xbase { class DbArea; }
 namespace sqlsel {
 enum class DiagnosticSeverity { Information, Warning, Error };
 enum class DiagnosticCode { Information, Syntax, UnknownTable, UnknownColumn,
-    Unsupported, LockConflict, AccessDenied, Evaluation, Internal };
+    Unsupported, LockConflict, AccessDenied, Evaluation, Internal,
+    // WM-2 (AIF-177 scoping s12): DML categories. Appended so existing values
+    // keep their numbers.
+    ConstraintViolation, StringTruncation, TransactionState };
 struct Diagnostic {
     DiagnosticCode code;
     std::string text;
@@ -38,6 +41,9 @@ struct Diagnostic {
         case DiagnosticCode::LockConflict: return "40001";
         case DiagnosticCode::AccessDenied: return "HY000";
         case DiagnosticCode::Evaluation: return "22000";
+        case DiagnosticCode::ConstraintViolation: return "23000";
+        case DiagnosticCode::StringTruncation: return "22001";
+        case DiagnosticCode::TransactionState: return "25000";
         default: return "HY000";
         }
     }

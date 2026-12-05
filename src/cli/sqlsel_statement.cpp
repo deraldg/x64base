@@ -37,6 +37,7 @@
 #include <deque>
 #include <filesystem>
 #include <iomanip>
+#include <cstdlib>
 #include <iostream>
 #include <memory>
 #include <optional>
@@ -4323,6 +4324,54 @@ std::string after_leading_word(const std::string& text) {
 
 
 #ifndef SQLSEL_CORE_ONLY
+// WM-2 (AIF-177): the DML statement result seam. Every SQLSEL line on the DML
+// and transaction-control paths goes through dml_message: it prints exactly
+// what std::cout printed before (same text, same moment, so transcripts stay
+// byte-identical) and, while execute_dml_statement is running, also records
+// it in the StatementResult with its category. Outside a run (a caller this
+// seam does not know) it only prints, which is the old behaviour.
+//
+// The run pointer is process-global, like SqlTransactionState beside it.
+// WM-3 moves both into a per-connection context.
+StatementResult*& current_dml_result() noexcept {
+    static StatementResult* result = nullptr;
+    return result;
+}
+
+class DmlMessage {
+    DiagnosticCode code_;
+    DiagnosticSeverity severity_;
+    std::ostringstream text_;
+public:
+    DmlMessage(DiagnosticCode code, DiagnosticSeverity severity)
+        : code_(code), severity_(severity) {}
+    template<class T> DmlMessage& operator<<(const T& value) { text_ << value; return *this; }
+    ~DmlMessage() {
+        std::string text = text_.str();
+        std::cout << text;
+        if (auto* result = current_dml_result()) {
+            while (!text.empty() && (text.back() == '\n' || text.back() == '\r')) text.pop_back();
+            result->diagnostics.emplace_back(code_, std::move(text), severity_);
+        }
+    }
+};
+DmlMessage dml_error(DiagnosticCode code) { return DmlMessage(code, DiagnosticSeverity::Error); }
+DmlMessage dml_info() {
+    return DmlMessage(DiagnosticCode::Information, DiagnosticSeverity::Information);
+}
+// 01000 with SQL_SUCCESS_WITH_INFO: the statement did what it said, with a caveat.
+DmlMessage dml_warning() {
+    return DmlMessage(DiagnosticCode::Information, DiagnosticSeverity::Warning);
+}
+// A diagnostic the CLI never printed on this line (the CLI already printed it
+// elsewhere, e.g. the journal refusal reason from table_state). Recorded only.
+void dml_record(DiagnosticCode code, const std::string& text) {
+    if (auto* result = current_dml_result()) result->diagnostics.emplace_back(code, text);
+}
+void dml_note_affected(std::uint64_t affected) {
+    if (auto* result = current_dml_result()) result->affected = affected;
+}
+
 struct SqlEnlistment {
     xbase::DbArea* area = nullptr;
     int area0 = -1;
@@ -4532,7 +4581,7 @@ void rollback_sql_transaction(const char* reason = nullptr) {
         cli::rollback::rollback_area(*m.area, discarded);
     }
     release_sql_transaction(true);
-    if (reason && *reason) std::cout << "SQLSEL: transaction rolled back -- " << reason << ".\n";
+    if (reason && *reason) dml_info() << "SQLSEL: transaction rolled back -- " << reason << ".\n";
 }
 
 // Kept outside transaction state so release/rollback cannot erase the cause.
@@ -4540,6 +4589,9 @@ void rollback_sql_transaction(const char* reason = nullptr) {
 // rendering continues to use message, preserving its existing transcripts.
 struct DmlPreparationError {
     std::string message;
+    // WM-2: the category of `message`. A journal refusal's own category is in
+    // `diagnostic` and wins over this one.
+    DiagnosticCode code = DiagnosticCode::Internal;
     dottalk::table::JournalOpenRefusal journal;
     std::optional<sqlsel::Diagnostic> diagnostic;
 };
@@ -4574,6 +4626,7 @@ bool enlist_sql_transaction(xbase::DbArea& area, DmlPreparationError& failure) {
         return false;
     }
     if (!dottalk::table::get_tb_const(area0).empty() || dottalk::table::is_dirty(area0)) {
+        failure.code = DiagnosticCode::TransactionState;
         error = "target table already has buffered changes outside this SQL transaction";
         return false;
     }
@@ -4583,6 +4636,7 @@ bool enlist_sql_transaction(xbase::DbArea& area, DmlPreparationError& failure) {
                           holder.owner_id == xbase::locks::current_owner().id;
     std::string lock_error;
     if (!xbase::locks::try_lock_table(area, &lock_error)) {
+        failure.code = DiagnosticCode::LockConflict;   // owner ruling D2
         error = lock_error.empty() ? "table lock refused" : lock_error;
         return false;
     }
@@ -4606,6 +4660,7 @@ bool enlist_sql_transaction(xbase::DbArea& area, DmlPreparationError& failure) {
         area0, dottalk::table::BufferPersistenceMode::RamJournal);
     if (!dottalk::table::journal_note_buffer_on(area0, area.filename(), &failure.journal)) {
         failure.diagnostic = sqlsel::journal_open_diagnostic(failure.journal);
+        if (failure.diagnostic) failure.code = failure.diagnostic->code;
         // THE WHOLE TRANSACTION DIES, not just this member, and that is not a
         // change: a member that cannot open its journal can never be part of a
         // decision, so there is nothing to keep the others open for. What IS
@@ -4685,7 +4740,7 @@ bool commit_sql_transaction(std::string& error) {
     // table replays it. Returning false here would tell the user to retry a
     // transaction that has already happened.
     if (!result.error.empty()) {
-        std::cout << "SQLSEL: the transaction COMMITTED; " << result.error
+        dml_warning() << "SQLSEL: the transaction COMMITTED; " << result.error
                   << ".\n";
     }
 
@@ -4705,7 +4760,7 @@ bool commit_sql_transaction(std::string& error) {
     // than appended to "transaction committed." because that sentence is
     // counted elsewhere by exact text.
     if (result.members > 1) {
-        std::cout << "SQLSEL: " << result.members
+        dml_info() << "SQLSEL: " << result.members
                   << " tables committed as ONE decision (group commit).\n";
     }
 
@@ -4765,18 +4820,25 @@ bool evaluate_store_expression(const std::string& expression,
                                int field1,
                                std::string& value,
                                bool& is_null,
-                               std::string& error) {
+                               std::string& error,
+                               DiagnosticCode* code = nullptr) {
+    // WM-2: every refusal below names its category for the statement result.
+    DiagnosticCode ignored_code = DiagnosticCode::Internal;
+    DiagnosticCode& out_code = code ? *code : ignored_code;
+    out_code = DiagnosticCode::ConstraintViolation;   // the two NULL refusals
     is_null = false;
     if (up(trim(expression)) == "NULL") {
         // Before P3b this refused for every field: the buffer could not say NULL.
         return store_null_into(area, field1, is_null, value, error);
     }
     if (field_is_memo(area, field1)) {
+        out_code = DiagnosticCode::Unsupported;
         error = "memo-field DML is refused until the memo store joins the DBF WAL atomicity boundary";
         return false;
     }
     auto compiled = dottalk::expr::compile_where(expression);
     if (!compiled) {
+        out_code = DiagnosticCode::Syntax;
         error = "could not compile value expression '" + expression + "': " + compiled.error;
         return false;
     }
@@ -4788,6 +4850,7 @@ bool evaluate_store_expression(const std::string& expression,
         // satisfies every value constraint, so none is consulted.
         return store_null_into(area, field1, is_null, value, error);
     } catch (const std::exception& ex) {
+        out_code = DiagnosticCode::Evaluation;
         error = "value expression '" + expression + "' failed: " + ex.what();
         return false;
     }
@@ -4797,17 +4860,22 @@ bool evaluate_store_expression(const std::string& expression,
         value = trim_generated_numeric(value);
     }
     if (type == 'C' && value.size() > static_cast<std::size_t>(field.length)) {
+        out_code = DiagnosticCode::StringTruncation;
         error = "value for '" + field.name + "' exceeds its declared width " +
                 std::to_string(field.length);
         return false;
     }
     if (!dottalk::fieldstore::validate_and_normalize(area, field1, value, error)) {
+        // 22000 for now: 22003/22018/22007 need a cause from the REPLACE type
+        // gate this shares (deferred until the owner OKs touching it).
+        out_code = DiagnosticCode::Evaluation;
         error = field.name + ": " + error;
         return false;
     }
     std::string constraint_error;
     if (!dottalk::constraints::validate_field_constraint_for_store(
             area, field1, value, constraint_error)) {
+        out_code = DiagnosticCode::ConstraintViolation;
         error = constraint_error;
         return false;
     }
@@ -4955,25 +5023,27 @@ bool finish_dml_statement(bool implicit_scope,
                           const char* verb,
                           std::size_t affected) {
     if (!implicit_scope) {
-        std::cout << "SQLSEL: " << verb << " staged " << affected
+        dml_note_affected(affected);
+        dml_info() << "SQLSEL: " << verb << " staged " << affected
                   << " row(s) in the active transaction.\n";
         return true;
     }
     std::string error;
     if (!commit_sql_transaction(error)) {
-        std::cout << "SQLSEL: " << verb << " commit failed -- " << error << ".\n";
+        dml_error(DiagnosticCode::Internal) << "SQLSEL: " << verb << " commit failed -- " << error << ".\n";
         // AIF-177: name the held scope, so the refusal the NEXT DML meets is
         // not the first the user hears of it.
         auto& state = sql_transaction_state();
         if (state.active) {
             state.held_after_failed_autocommit = true;
-            std::cout << "SQLSEL: the failed autocommit is held open; further "
+            dml_info() << "SQLSEL: the failed autocommit is held open; further "
                          "INSERT/UPDATE/DELETE is refused until it is ended "
                          "with COMMIT (retries it) or ROLLBACK in SQL mode.\n";
         }
         return true;
     }
-    std::cout << "SQLSEL: " << verb << " affected " << affected
+    dml_note_affected(affected);
+    dml_info() << "SQLSEL: " << verb << " affected " << affected
               << " row(s); committed through table buffer + WAL.\n";
     return true;
 }
@@ -4988,6 +5058,7 @@ bool prepare_dml_table(const TableRef& table,
     // (not auto-retrying, not discarding) keeps the held work intact and puts
     // the decision with the user, who alone knows whether to retry it.
     if (state.active && state.held_after_failed_autocommit) {
+        failure.code = DiagnosticCode::TransactionState;
         error = kHeldAutocommitRefusal;
         return false;
     }
@@ -5003,13 +5074,13 @@ bool prepare_dml_table(const TableRef& table,
 bool execute_insert_statement(const std::string& statement) {
     const std::string body0 = after_leading_word(statement);
     if (leading_word(body0) != "INTO") {
-        std::cout << "SQLSEL: INSERT requires INTO <table> (<fields>) VALUES (...).\n";
+        dml_error(DiagnosticCode::Syntax) << "SQLSEL: INSERT requires INTO <table> (<fields>) VALUES (...).\n";
         return true;
     }
     const std::string body = after_leading_word(body0);
     const std::size_t values_pos = find_kw(body, "VALUES");
     if (values_pos == std::string::npos) {
-        std::cout << "SQLSEL: INSERT requires a VALUES clause.\n";
+        dml_error(DiagnosticCode::Syntax) << "SQLSEL: INSERT requires a VALUES clause.\n";
         return true;
     }
     const std::string target = trim(body.substr(0, values_pos));
@@ -5017,55 +5088,58 @@ bool execute_insert_statement(const std::string& statement) {
     const std::size_t close = target.rfind(')');
     if (open == std::string::npos || close == std::string::npos || close < open ||
         !trim(target.substr(close + 1)).empty()) {
-        std::cout << "SQLSEL: INSERT requires an explicit parenthesized field list.\n";
+        dml_error(DiagnosticCode::Syntax) << "SQLSEL: INSERT requires an explicit parenthesized field list.\n";
         return true;
     }
     TableRef table;
     std::string error;
+    DiagnosticCode error_code = DiagnosticCode::Internal;
     if (!parse_table_ref(trim(target.substr(0, open)), table, error) ||
         up(table.name) != up(table.alias)) {
-        std::cout << "SQLSEL: INSERT target must be one unaliased table.\n";
+        dml_error(DiagnosticCode::Syntax) << "SQLSEL: INSERT target must be one unaliased table.\n";
         return true;
     }
     table.area = resolve_sqlsel_area(table.name);
     if (!table.area) {
-        std::cout << "SQLSEL: table '" << table.name << "' is not open in the current workspace.\n";
+        dml_error(DiagnosticCode::UnknownTable) << "SQLSEL: table '" << table.name << "' is not open in the current workspace.\n";
         return true;
     }
 
     const std::vector<std::string> names = split_csv(target.substr(open + 1, close - open - 1));
     if (names.empty()) {
-        std::cout << "SQLSEL: INSERT field list is empty.\n";
+        dml_error(DiagnosticCode::Syntax) << "SQLSEL: INSERT field list is empty.\n";
         return true;
     }
     std::vector<int> fields;
     for (const auto& name : names) {
         if (!is_identifier(name)) {
-            std::cout << "SQLSEL: INSERT field '" << name << "' is not an identifier.\n";
+            dml_error(DiagnosticCode::Syntax) << "SQLSEL: INSERT field '" << name << "' is not an identifier.\n";
             return true;
         }
         const auto index = field_index_ci(*table.area, name);
         if (!index) {
-            std::cout << "SQLSEL: INSERT column '" << name << "' was not found.\n";
+            dml_error(DiagnosticCode::UnknownColumn) << "SQLSEL: INSERT column '" << name << "' was not found.\n";
             return true;
         }
         const int field1 = static_cast<int>(*index) + 1;
         if (std::find(fields.begin(), fields.end(), field1) != fields.end()) {
-            std::cout << "SQLSEL: INSERT column '" << name << "' appears more than once.\n";
+            dml_error(DiagnosticCode::Syntax) << "SQLSEL: INSERT column '" << name << "' appears more than once.\n";
             return true;
         }
         fields.push_back(field1);
     }
     std::vector<std::string> groups;
     if (!split_value_groups(trim(body.substr(values_pos + 6)), groups, error)) {
-        std::cout << "SQLSEL: " << error << ".\n";
+        dml_error(DiagnosticCode::Syntax) << "SQLSEL: " << error << ".\n";
         return true;
     }
 
     bool implicit_scope = false;
     DmlPreparationError preparation_error;
     if (!prepare_dml_table(table, implicit_scope, preparation_error)) {
-        std::cout << "SQLSEL: INSERT refused -- " << preparation_error.message << ".\n";
+        dml_error(preparation_error.code) << "SQLSEL: INSERT refused -- " << preparation_error.message << ".\n";
+        if (preparation_error.diagnostic)
+            dml_record(preparation_error.diagnostic->code, preparation_error.diagnostic->text);
         return true;
     }
     dottalk::tupleaugment::WorkAreaCursorRestore restore;
@@ -5082,6 +5156,7 @@ bool execute_insert_statement(const std::string& statement) {
         const auto expressions = split_csv(group);
         if (expressions.size() != fields.size()) {
             error = "INSERT field/value counts differ";
+            error_code = DiagnosticCode::Syntax;
             break;
         }
         PendingDmlRow change;
@@ -5092,7 +5167,7 @@ bool execute_insert_statement(const std::string& statement) {
             bool is_null = false;
             if (!evaluate_store_expression(
                     expressions[i], empty_row, *table.area, fields[i], value, is_null,
-                    error)) break;
+                    error, &error_code)) break;
             if (is_null) change.nulls.insert(fields[i]);
             change.fields.push_back({fields[i], std::move(value)});
         }
@@ -5112,12 +5187,12 @@ bool execute_insert_statement(const std::string& statement) {
     }
     if (!error.empty()) {
         if (implicit_scope) rollback_sql_transaction(error.c_str());
-        std::cout << "SQLSEL: INSERT refused -- " << error << ".\n";
+        dml_error(error_code) << "SQLSEL: INSERT refused -- " << error << ".\n";
         return true;
     }
     if (!stage_dml_rows(*table.area, changes, error)) {
         rollback_sql_transaction(error.c_str());
-        std::cout << "SQLSEL: INSERT refused -- " << error << ".\n";
+        dml_error(error_code) << "SQLSEL: INSERT refused -- " << error << ".\n";
         return true;
     }
     return finish_dml_statement(implicit_scope, "INSERT", changes.size());
@@ -5134,28 +5209,30 @@ bool execute_update_statement(const std::string& statement) {
     const std::size_t set_pos = find_kw(body, "SET");
     const std::size_t where_pos = find_kw(body, "WHERE");
     if (set_pos == std::string::npos || where_pos == std::string::npos || where_pos < set_pos) {
-        std::cout << "SQLSEL: UPDATE requires SET assignments and an explicit WHERE predicate.\n";
+        dml_error(where_pos == std::string::npos ? DiagnosticCode::Unsupported : DiagnosticCode::Syntax)
+            << "SQLSEL: UPDATE requires SET assignments and an explicit WHERE predicate.\n";
         return true;
     }
     TableRef table;
     std::string error;
+    DiagnosticCode error_code = DiagnosticCode::Internal;
     if (!parse_table_ref(trim(body.substr(0, set_pos)), table, error)) {
-        std::cout << "SQLSEL: UPDATE " << error << ".\n";
+        dml_error(DiagnosticCode::Syntax) << "SQLSEL: UPDATE " << error << ".\n";
         return true;
     }
     table.area = resolve_sqlsel_area(table.name);
     if (!table.area) {
-        std::cout << "SQLSEL: table '" << table.name << "' is not open in the current workspace.\n";
+        dml_error(DiagnosticCode::UnknownTable) << "SQLSEL: table '" << table.name << "' is not open in the current workspace.\n";
         return true;
     }
     const std::string predicate_text = trim(body.substr(where_pos + 5));
     if (predicate_text.empty()) {
-        std::cout << "SQLSEL: UPDATE requires a non-empty WHERE predicate.\n";
+        dml_error(DiagnosticCode::Unsupported) << "SQLSEL: UPDATE requires a non-empty WHERE predicate.\n";
         return true;
     }
     auto predicate = dottalk::expr::compile_where(predicate_text);
     if (!predicate) {
-        std::cout << "SQLSEL: could not compile UPDATE WHERE: " << predicate.error << ".\n";
+        dml_error(DiagnosticCode::Syntax) << "SQLSEL: could not compile UPDATE WHERE: " << predicate.error << ".\n";
         return true;
     }
     std::vector<UpdatePlan> plans;
@@ -5163,14 +5240,14 @@ bool execute_update_statement(const std::string& statement) {
              body.substr(set_pos + 3, where_pos - (set_pos + 3)))) {
         const std::size_t equals = top_level_equal(assignment);
         if (equals == std::string::npos) {
-            std::cout << "SQLSEL: UPDATE assignment '" << assignment << "' needs '='.\n";
+            dml_error(DiagnosticCode::Syntax) << "SQLSEL: UPDATE assignment '" << assignment << "' needs '='.\n";
             return true;
         }
         std::string name = trim(assignment.substr(0, equals));
         const std::size_t dot = name.find('.');
         if (dot != std::string::npos) {
             if (!qualifier_matches(table, name.substr(0, dot))) {
-                std::cout << "SQLSEL: UPDATE qualifier '" << name.substr(0, dot)
+                dml_error(DiagnosticCode::Syntax) << "SQLSEL: UPDATE qualifier '" << name.substr(0, dot)
                           << "' does not name the target table.\n";
                 return true;
             }
@@ -5178,38 +5255,40 @@ bool execute_update_statement(const std::string& statement) {
         }
         const auto index = field_index_ci(*table.area, name);
         if (!index) {
-            std::cout << "SQLSEL: UPDATE column '" << name << "' was not found.\n";
+            dml_error(DiagnosticCode::UnknownColumn) << "SQLSEL: UPDATE column '" << name << "' was not found.\n";
             return true;
         }
         const int field1 = static_cast<int>(*index) + 1;
         if (std::any_of(plans.begin(), plans.end(),
                         [field1](const UpdatePlan& p) { return p.field1 == field1; })) {
-            std::cout << "SQLSEL: UPDATE column '" << name << "' appears more than once.\n";
+            dml_error(DiagnosticCode::Syntax) << "SQLSEL: UPDATE column '" << name << "' appears more than once.\n";
             return true;
         }
         const std::string expression = trim(assignment.substr(equals + 1));
         if (expression.empty()) {
-            std::cout << "SQLSEL: UPDATE value for '" << name << "' is empty.\n";
+            dml_error(DiagnosticCode::Syntax) << "SQLSEL: UPDATE value for '" << name << "' is empty.\n";
             return true;
         }
         plans.push_back({field1, name, expression});
     }
     if (plans.empty()) {
-        std::cout << "SQLSEL: UPDATE assignment list is empty.\n";
+        dml_error(DiagnosticCode::Syntax) << "SQLSEL: UPDATE assignment list is empty.\n";
         return true;
     }
 
     bool implicit_scope = false;
     DmlPreparationError preparation_error;
     if (!prepare_dml_table(table, implicit_scope, preparation_error)) {
-        std::cout << "SQLSEL: UPDATE refused -- " << preparation_error.message << ".\n";
+        dml_error(preparation_error.code) << "SQLSEL: UPDATE refused -- " << preparation_error.message << ".\n";
+        if (preparation_error.diagnostic)
+            dml_record(preparation_error.diagnostic->code, preparation_error.diagnostic->text);
         return true;
     }
     dottalk::tupleaugment::WorkAreaCursorRestore restore;
     std::vector<dottalk::TupleRow> rows;
     if (!materialize_dml_source(table, rows, error)) {
         if (implicit_scope) rollback_sql_transaction(error.c_str());
-        std::cout << "SQLSEL: UPDATE refused -- " << error << ".\n";
+        dml_error(error_code) << "SQLSEL: UPDATE refused -- " << error << ".\n";
         return true;
     }
     dottalk::exprglue::TupleViewContext dml_view_ctx;   // PERF-1a
@@ -5218,6 +5297,7 @@ bool execute_update_statement(const std::string& statement) {
         const auto verdict = evaluate_tuple_predicate(predicate.program.get(), row, dml_view_ctx);
         if (verdict.state == PredicateState::Error) {
             error = verdict.error;
+            error_code = DiagnosticCode::Evaluation;
             break;
         }
         if (verdict.state != PredicateState::True) continue;
@@ -5229,7 +5309,7 @@ bool execute_update_statement(const std::string& statement) {
             bool is_null = false;
             if (!evaluate_store_expression(
                     plan.expression, row, *table.area, plan.field1, value, is_null,
-                    error)) break;
+                    error, &error_code)) break;
             if (is_null) change.nulls.insert(plan.field1);
             change.fields.push_back({plan.field1, std::move(value)});
         }
@@ -5238,12 +5318,12 @@ bool execute_update_statement(const std::string& statement) {
     }
     if (!error.empty()) {
         if (implicit_scope) rollback_sql_transaction(error.c_str());
-        std::cout << "SQLSEL: UPDATE refused -- " << error << ".\n";
+        dml_error(error_code) << "SQLSEL: UPDATE refused -- " << error << ".\n";
         return true;
     }
     if (!stage_dml_rows(*table.area, changes, error)) {
         rollback_sql_transaction(error.c_str());
-        std::cout << "SQLSEL: UPDATE refused -- " << error << ".\n";
+        dml_error(error_code) << "SQLSEL: UPDATE refused -- " << error << ".\n";
         return true;
     }
     return finish_dml_statement(implicit_scope, "UPDATE", changes.size());
@@ -5252,43 +5332,46 @@ bool execute_update_statement(const std::string& statement) {
 bool execute_delete_statement(const std::string& statement) {
     const std::string body0 = after_leading_word(statement);
     if (leading_word(body0) != "FROM") {
-        std::cout << "SQLSEL: DELETE requires FROM <table> WHERE <predicate>.\n";
+        dml_error(DiagnosticCode::Syntax) << "SQLSEL: DELETE requires FROM <table> WHERE <predicate>.\n";
         return true;
     }
     const std::string body = after_leading_word(body0);
     const std::size_t where_pos = find_kw(body, "WHERE");
     if (where_pos == std::string::npos) {
-        std::cout << "SQLSEL: DELETE without WHERE is refused.\n";
+        dml_error(DiagnosticCode::Unsupported) << "SQLSEL: DELETE without WHERE is refused.\n";
         return true;
     }
     TableRef table;
     std::string error;
+    DiagnosticCode error_code = DiagnosticCode::Internal;
     if (!parse_table_ref(trim(body.substr(0, where_pos)), table, error)) {
-        std::cout << "SQLSEL: DELETE " << error << ".\n";
+        dml_error(DiagnosticCode::Syntax) << "SQLSEL: DELETE " << error << ".\n";
         return true;
     }
     table.area = resolve_sqlsel_area(table.name);
     if (!table.area) {
-        std::cout << "SQLSEL: table '" << table.name << "' is not open in the current workspace.\n";
+        dml_error(DiagnosticCode::UnknownTable) << "SQLSEL: table '" << table.name << "' is not open in the current workspace.\n";
         return true;
     }
     const std::string predicate_text = trim(body.substr(where_pos + 5));
     auto predicate = dottalk::expr::compile_where(predicate_text);
     if (!predicate) {
-        std::cout << "SQLSEL: could not compile DELETE WHERE: " << predicate.error << ".\n";
+        dml_error(DiagnosticCode::Syntax) << "SQLSEL: could not compile DELETE WHERE: " << predicate.error << ".\n";
         return true;
     }
     bool implicit_scope = false;
     DmlPreparationError preparation_error;
     if (!prepare_dml_table(table, implicit_scope, preparation_error)) {
-        std::cout << "SQLSEL: DELETE refused -- " << preparation_error.message << ".\n";
+        dml_error(preparation_error.code) << "SQLSEL: DELETE refused -- " << preparation_error.message << ".\n";
+        if (preparation_error.diagnostic)
+            dml_record(preparation_error.diagnostic->code, preparation_error.diagnostic->text);
         return true;
     }
     dottalk::tupleaugment::WorkAreaCursorRestore restore;
     std::vector<dottalk::TupleRow> rows;
     if (!materialize_dml_source(table, rows, error)) {
         if (implicit_scope) rollback_sql_transaction(error.c_str());
-        std::cout << "SQLSEL: DELETE refused -- " << error << ".\n";
+        dml_error(error_code) << "SQLSEL: DELETE refused -- " << error << ".\n";
         return true;
     }
     dottalk::exprglue::TupleViewContext dml_view_ctx;   // PERF-1a
@@ -5297,6 +5380,7 @@ bool execute_delete_statement(const std::string& statement) {
         const auto verdict = evaluate_tuple_predicate(predicate.program.get(), row, dml_view_ctx);
         if (verdict.state == PredicateState::Error) {
             error = verdict.error;
+            error_code = DiagnosticCode::Evaluation;
             break;
         }
         if (verdict.state != PredicateState::True) continue;
@@ -5305,12 +5389,12 @@ bool execute_delete_statement(const std::string& statement) {
     }
     if (!error.empty()) {
         if (implicit_scope) rollback_sql_transaction(error.c_str());
-        std::cout << "SQLSEL: DELETE refused -- " << error << ".\n";
+        dml_error(error_code) << "SQLSEL: DELETE refused -- " << error << ".\n";
         return true;
     }
     if (!stage_dml_rows(*table.area, changes, error)) {
         rollback_sql_transaction(error.c_str());
-        std::cout << "SQLSEL: DELETE refused -- " << error << ".\n";
+        dml_error(error_code) << "SQLSEL: DELETE refused -- " << error << ".\n";
         return true;
     }
     return finish_dml_statement(implicit_scope, "DELETE", changes.size());
@@ -5419,9 +5503,8 @@ bool transaction_active() noexcept {
 #endif
 
 #ifndef SQLSEL_CORE_ONLY
-bool try_execute_statement(const std::string& statement_in) {
-    const std::string statement = statement_without_semicolon(statement_in);
-    const std::string verb = leading_word(statement);
+namespace {
+bool run_dml_statement(const std::string& statement, const std::string& verb) {
 
     if (verb == "INSERT") return execute_insert_statement(statement);
     if (verb == "UPDATE") return execute_update_statement(statement);
@@ -5429,56 +5512,106 @@ bool try_execute_statement(const std::string& statement_in) {
 
     if (verb == "BEGIN") {
         if (!sql_mode()) {
-            std::cout << "SQLSEL: BEGIN requires SET MODE SQL so native COMMIT cannot bypass its state.\n";
+            dml_error(DiagnosticCode::TransactionState) << "SQLSEL: BEGIN requires SET MODE SQL so native COMMIT cannot bypass its state.\n";
             return true;
         }
         const std::string tail = after_leading_word(statement);
         if (!tail.empty() && up(tail) != "TRANSACTION") {
-            std::cout << "SQLSEL: BEGIN accepts only optional TRANSACTION.\n";
+            dml_error(DiagnosticCode::Syntax) << "SQLSEL: BEGIN accepts only optional TRANSACTION.\n";
             return true;
         }
         std::string error;
         if (!begin_dml_scope(true, error)) {
-            std::cout << "SQLSEL: BEGIN refused -- " << error << ".\n";
+            dml_error(DiagnosticCode::TransactionState) << "SQLSEL: BEGIN refused -- " << error << ".\n";
             return true;
         }
-        std::cout << "SQLSEL: transaction begun; the first DML statement will take its table fence.\n";
+        dml_info() << "SQLSEL: transaction begun; the first DML statement will take its table fence.\n";
         return true;
     }
 
     if (verb == "COMMIT") {
         if (!after_leading_word(statement).empty()) {
-            std::cout << "SQLSEL: COMMIT takes no trailing input.\n";
+            dml_error(DiagnosticCode::Syntax) << "SQLSEL: COMMIT takes no trailing input.\n";
             return true;
         }
         if (!sql_transaction_state().active) {
-            std::cout << "SQLSEL: no SQL transaction is active.\n";
+            dml_error(DiagnosticCode::TransactionState) << "SQLSEL: no SQL transaction is active.\n";
             return true;
         }
         std::string error;
         if (!commit_sql_transaction(error)) {
-            std::cout << "SQLSEL: COMMIT failed -- " << error << ".\n";
+            dml_error(DiagnosticCode::Internal) << "SQLSEL: COMMIT failed -- " << error << ".\n";
             return true;
         }
-        std::cout << "SQLSEL: transaction committed.\n";
+        dml_info() << "SQLSEL: transaction committed.\n";
         return true;
     }
 
     if (verb == "ROLLBACK") {
         if (!after_leading_word(statement).empty()) {
-            std::cout << "SQLSEL: ROLLBACK takes no trailing input.\n";
+            dml_error(DiagnosticCode::Syntax) << "SQLSEL: ROLLBACK takes no trailing input.\n";
             return true;
         }
         if (!sql_transaction_state().active) {
-            std::cout << "SQLSEL: no SQL transaction is active.\n";
+            dml_error(DiagnosticCode::TransactionState) << "SQLSEL: no SQL transaction is active.\n";
             return true;
         }
         rollback_sql_transaction();
-        std::cout << "SQLSEL: transaction rolled back.\n";
+        dml_info() << "SQLSEL: transaction rolled back.\n";
         return true;
     }
 
-    return try_execute_select(statement_in);
+    return false;
+}
+
+// Opt-in trace for the WM-2 seam test: one stderr block per statement. stderr,
+// and only when the variable is set, so no graded transcript can change.
+void trace_statement_result(const StatementResult& result) {
+    static const bool enabled = [] {
+        const char* v = std::getenv("X64BASE_SQLSEL_RESULT_TRACE");
+        return v && *v && std::string(v) != "0";
+    }();
+    if (!enabled) return;
+    static const char* const kinds[] = {"NotAStatement", "RowCount", "TransactionControl", "Refused"};
+    std::cerr << "SQLSEL RESULT: kind=" << kinds[static_cast<int>(result.kind)]
+              << " affected=" << result.affected << "\n";
+    for (const auto& d : result.diagnostics) {
+        const char* level = d.severity == DiagnosticSeverity::Error ? "error"
+                          : d.severity == DiagnosticSeverity::Warning ? "warning" : "info";
+        std::cerr << "SQLSEL RESULT:   " << d.sqlstate() << " " << level << " " << d.text << "\n";
+    }
+    std::cerr.flush();
+}
+} // namespace
+
+StatementResult execute_dml_statement(const std::string& statement_in) {
+    const std::string statement = statement_without_semicolon(statement_in);
+    const std::string verb = leading_word(statement);
+    StatementResult result;
+    const bool dml = verb == "INSERT" || verb == "UPDATE" || verb == "DELETE";
+    if (!dml && verb != "BEGIN" && verb != "COMMIT" && verb != "ROLLBACK") return result;
+
+    struct Scope {
+        StatementResult* prior;
+        explicit Scope(StatementResult& r) : prior(current_dml_result()) { current_dml_result() = &r; }
+        ~Scope() { current_dml_result() = prior; }
+    } scope(result);
+    (void)run_dml_statement(statement, verb);
+
+    if (result.has_error()) {
+        result.kind = StatementKind::Refused;
+        result.affected = 0;
+    } else {
+        result.kind = dml ? StatementKind::RowCount : StatementKind::TransactionControl;
+    }
+    return result;
+}
+
+bool try_execute_statement(const std::string& statement_in) {
+    StatementResult result = execute_dml_statement(statement_in);
+    if (result.kind == StatementKind::NotAStatement) return try_execute_select(statement_in);
+    trace_statement_result(result);
+    return true;
 }
 #endif
 
