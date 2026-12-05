@@ -1060,6 +1060,9 @@ GroupCommitResult commit_group(const std::vector<GroupMember>& members,
         // ctxs unwinds.
         out.error = "group aborted in pass 1 -- a member refused before any"
                     " durable write";
+        // WM-4c: a refused commit fence is contention, the one retryable
+        // pass-1 refusal. A trigger veto or a failed snapshot is not.
+        out.contention = ctxs[i].insert_lock.has_value() && !ctxs[i].insert_lock->ready;
         return out;
     }
 

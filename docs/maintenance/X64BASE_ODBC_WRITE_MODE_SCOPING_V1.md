@@ -1089,6 +1089,36 @@ order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when 
     it; D9 two UPDATEs of one row in a transaction, the second reading the
     first, commit the final value).
   - Gates, `20261204_aif177_wm4b/`: journal 121/121, SQLSEL 18 pass (identical to `_wm4a` apart from banner and verse, after the count fix), date-forms probe identical, curated PASS, CTest 50/50, driver ctest 5/5, ODBC inspection 93 PASS.
+- **WM-4c done** (2026-12-05 PT, review-needed until committed; owner
+  "done" on 4b, which opened 4c). The commit-failure policy (OW5, s4.3) is a property of
+  the context: `DmlContext::on_commit_failure`, `Hold` or `RollBack`. The
+  default (CLI) context holds, as F11 always did, and its specs are
+  unchanged. Every created context rolls back.
+  - Under RollBack, a commit that reaches no decision rolls the transaction
+    back and reports "...; the transaction was rolled back". The SQLSTATE is
+    40001 when the group stopped because a member's commit fence was refused
+    (new `GroupCommitResult::contention`, set in pass 1 when the insert table
+    lock is refused), and HY000 for anything else (a trigger veto, a journal
+    or decision-row failure). So 40001 from a created context always means
+    rolled back and retryable.
+  - Ruling D2: in a manual transaction under RollBack, a refused enlistment
+    lock (another context holds the table) rolls the whole transaction back
+    too, and says so.
+  - The CLI's COMMIT and autocommit refusals now carry the code
+    `commit_sql_transaction` reports instead of a fixed HY000. Under Hold the
+    group's contention flag is not read, so CLI codes and text are unchanged.
+  - Tests: `odbc_dml_context` 11/11. D10: B stages a row in its own table,
+    then its INSERT into a table A holds is refused 40001 with "the
+    transaction was rolled back", B's transaction is over and its own row
+    never reached disk. D11: A's COMMIT meets a table fence held by a foreign
+    owner, is refused 40001, the transaction is over, and nothing reached
+    disk.
+  - Gates, `20261205_aif177_wm4c/`: journal 121/121, SQLSEL 18 pass
+    (identical to `_wm4b` apart from banner and verse), date-forms probe
+    identical, curated PASS, CTest 50/50, driver ctest 5/5, ODBC inspection
+    93 PASS.
+  - WM-4 is complete. Next on the critical path: WM-5 and WM-6, then WM-7
+    (driver write mode).
 
 ### 15.2 T-field time zone: what is measured today, and the ruling
 

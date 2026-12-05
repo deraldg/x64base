@@ -4405,6 +4405,19 @@ public:
     const detail::CliHooks* cli = nullptr;
     DmlTableResolver resolve;
     std::ostream* out = nullptr;
+
+    // WM-4c (AIF-177; OW5, s4.3): what a commit that reaches no decision does.
+    // Hold is the CLI rule (F11): the work stays staged and the transaction
+    // open, because a refused commit must never throw away work the user
+    // typed. RollBack is the ODBC rule: 40001 means "was rolled back, retry
+    // from the start" to every client library, and an autocommit client never
+    // calls SQLEndTran, so a held scope would strand it. RollBack also rolls a
+    // manual transaction back when a later table's enlistment lock is refused
+    // (ruling D2), so 40001 keeps one meaning. The default (CLI) context
+    // holds; every created context rolls back.
+    enum class CommitFailure { Hold, RollBack };
+    CommitFailure on_commit_failure = CommitFailure::Hold;
+
     const xbase::locks::Owner& owner() const noexcept { return owner_; }
     // WM-3d: null for the default context, which uses the CLI's store.
     dottalk::table::TableStateStore* store() const noexcept { return store_.get(); }
@@ -4428,11 +4441,14 @@ private:
 void DmlContextDeleter::operator()(DmlContext* context) const noexcept { delete context; }
 
 DmlContextPtr create_dml_context() {
-    return DmlContextPtr(new DmlContext(xbase::locks::new_owner(), true));
+    DmlContextPtr context(new DmlContext(xbase::locks::new_owner(), true));
+    context->on_commit_failure = DmlContext::CommitFailure::RollBack;   // WM-4c
+    return context;
 }
 
 DmlContextPtr create_dml_context(DmlTableResolver resolver, std::ostream* out) {
     DmlContextPtr context(new DmlContext(xbase::locks::new_owner(), true));
+    context->on_commit_failure = DmlContext::CommitFailure::RollBack;   // WM-4c
     context->resolve = std::move(resolver);
     context->out = out;
     return context;
@@ -4786,7 +4802,9 @@ bool enlist_sql_transaction(xbase::DbArea& area, DmlPreparationError& failure) {
     return true;
 }
 
-bool commit_sql_transaction(std::string& error) {
+bool commit_sql_transaction(std::string& error,
+                            DiagnosticCode* failure_code = nullptr) {
+    if (failure_code) *failure_code = DiagnosticCode::Internal;
     auto& state = sql_transaction_state();
     if (state.members.empty()) {
         release_sql_transaction(false);
@@ -4833,6 +4851,18 @@ bool commit_sql_transaction(std::string& error) {
     //
     // GroupCommitResult::committed IS that verdict, and it is narrower than
     // "everything worked": it means the decision row landed, and nothing else.
+    if (!result.committed && context.on_commit_failure == DmlContext::CommitFailure::RollBack) {
+        // WM-4c (OW5): roll back and report. Nothing is lost that the caller
+        // does not still hold -- it has its statements -- and the transaction
+        // is over, which is what 40001 promises.
+        if (failure_code && result.contention) *failure_code = DiagnosticCode::LockConflict;
+        error = (result.error.empty()
+                     ? std::string("the group did not reach a decision")
+                     : result.error) +
+                "; the transaction was rolled back";
+        rollback_sql_transaction();
+        return false;
+    }
     if (!result.committed) {
         // Option (3) of the finding: name the exit. Only the SQL-mode forms
         // route through commit_sql_transaction / rollback_sql_transaction and
@@ -5373,8 +5403,9 @@ bool finish_dml_statement(bool implicit_scope,
         return true;
     }
     std::string error;
-    if (!commit_sql_transaction(error)) {
-        dml_error(DiagnosticCode::Internal) << "SQLSEL: " << verb << " commit failed -- " << error << ".\n";
+    DiagnosticCode commit_code = DiagnosticCode::Internal;
+    if (!commit_sql_transaction(error, &commit_code)) {
+        dml_error(commit_code) << "SQLSEL: " << verb << " commit failed -- " << error << ".\n";
         // AIF-177: name the held scope, so the refusal the NEXT DML meets is
         // not the first the user hears of it.
         auto& state = sql_transaction_state();
@@ -5409,7 +5440,16 @@ bool prepare_dml_table(const TableRef& table,
     implicit_scope = !state.active;
     if (implicit_scope && !begin_dml_scope(false, error)) return false;
     if (!enlist_sql_transaction(*table.area, failure)) {
-        if (implicit_scope) release_sql_transaction(false);
+        if (implicit_scope) {
+            release_sql_transaction(false);
+        } else if (failure.code == DiagnosticCode::LockConflict && state.active &&
+                   current_dml_context().on_commit_failure ==
+                       DmlContext::CommitFailure::RollBack) {
+            // WM-4c (OW5, ruling D2): in a manual transaction a refused
+            // enlistment lock is 40001, and 40001 means rolled back.
+            rollback_sql_transaction();
+            failure.message += "; the transaction was rolled back";
+        }
         return false;
     }
     return true;
@@ -5880,8 +5920,9 @@ bool run_dml_statement(const std::string& statement, const std::string& verb) {
             return true;
         }
         std::string error;
-        if (!commit_sql_transaction(error)) {
-            dml_error(DiagnosticCode::Internal) << "SQLSEL: COMMIT failed -- " << error << ".\n";
+        DiagnosticCode commit_code = DiagnosticCode::Internal;
+        if (!commit_sql_transaction(error, &commit_code)) {
+            dml_error(commit_code) << "SQLSEL: COMMIT failed -- " << error << ".\n";
             return true;
         }
         dml_info() << "SQLSEL: transaction committed.\n";

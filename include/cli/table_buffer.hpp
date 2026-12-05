@@ -118,6 +118,10 @@ struct GroupCommitResult {
     int         applied_ok  = 0;
     int         applied_bad = 0;
     std::string error;
+    // WM-4c (AIF-177): the group did not decide because a member's commit
+    // table fence was refused -- another owner holds the table. Retryable, so a
+    // SQL caller reports it as 40001; every other undecided group is not.
+    bool        contention  = false;
 };
 
 // Commit N areas as ONE decision. Two-pass: every BEFORE trigger fires before

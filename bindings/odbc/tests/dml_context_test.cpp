@@ -28,12 +28,21 @@
 //       lands it (the failure is the buffer's capacity, 10001 rows at once)
 //   D9  two UPDATEs of one row in a transaction: the second reads the first's
 //       value (read-your-own-writes folds the history entries), COMMIT lands it
+//
+// WM-4c (AIF-177, OW5): a created context's commit-failure policy is RollBack.
+//
+//   D10 in a manual transaction, a refused enlistment lock (another context
+//       holds the table) is 40001 AND rolls the whole transaction back: the
+//       earlier INSERT into the connection's own table is gone, nothing active
+//   D11 a COMMIT whose table fence is refused (another owner took the table)
+//       reports 40001, the transaction is over, and nothing reached disk
 
 #include "sqlsel/dml_context.hpp"
 #include "sqlsel/statement_result.hpp"
 #include "common/path_state.hpp"
 #include "xbase.hpp"
 #include "xbase/dbf_create.hpp"
+#include "xbase_locks.hpp"
 
 #include <chrono>
 #include <cstdlib>
@@ -229,6 +238,48 @@ int main() {
              "WM4B_D9_history_read_your_own_writes",
              "u1 " + std::to_string(u1.affected) + " u2 " + std::to_string(u2.affected) +
                  " B='" + rows_on_disk(tb) + "' " + text_of(r));
+
+        // ---- D10 --------------------------------------------------------------
+        a.run("BEGIN");
+        a.run("INSERT INTO S (ID) VALUES (11)");          // A holds S
+        b.run("BEGIN");
+        r = b.run("INSERT INTO T (ID) VALUES (8)");
+        const bool b_staged = r.kind == sqlsel::StatementKind::RowCount;
+        r = b.run("INSERT INTO S (ID) VALUES (21)");      // refused: A holds S
+        const std::string d10_text = text_of(r);
+        const bool d10_40001 = !r.diagnostics.empty() &&
+                               std::string(r.diagnostics.front().sqlstate()) == "40001";
+        const bool b_over = !sqlsel::dml_context_transaction_active(*b.context);
+        r = b.run("COMMIT");                               // nothing to commit now
+        const bool b_nothing = r.kind == sqlsel::StatementKind::Refused;
+        mark(b_staged && d10_40001 && b_over && b_nothing && rows_on_disk(tb) == "2,7" &&
+                 d10_text.find("rolled back") != std::string::npos,
+             "WM4C_D10_refused_enlistment_rolls_back",
+             d10_text + " over " + (b_over ? "yes" : "no") + " B='" + rows_on_disk(tb) + "'");
+        a.run("ROLLBACK");
+
+        // ---- D11 --------------------------------------------------------------
+        a.run("BEGIN");
+        r = a.run("INSERT INTO T (ID) VALUES (12)");
+        const bool a_staged = r.kind == sqlsel::StatementKind::RowCount;
+        xbase::DbArea& at = *a.tables["T"];
+        std::string lock_err;
+        const bool released = xbase::locks::unlock_table(
+            at, sqlsel::dml_context_owner(*a.context), &lock_err);
+        const xbase::locks::Owner foreign = xbase::locks::new_owner();
+        const bool taken = xbase::locks::try_lock_table(at, foreign, &lock_err);
+        r = a.run("COMMIT");
+        const std::string d11_text = text_of(r);
+        const bool d11_40001 = !r.diagnostics.empty() &&
+                               std::string(r.diagnostics.front().sqlstate()) == "40001";
+        const bool a_over = !sqlsel::dml_context_transaction_active(*a.context);
+        (void)xbase::locks::unlock_table(at, foreign, &lock_err);
+        mark(a_staged && released && taken && d11_40001 && a_over && rows_on_disk(ta) == "1,3" &&
+                 d11_text.find("rolled back") != std::string::npos,
+             "WM4C_D11_refused_commit_rolls_back",
+             d11_text + " released " + (released ? "yes" : "no") + " taken " +
+                 (taken ? "yes" : "no") + " over " + (a_over ? "yes" : "no") + " A='" +
+                 rows_on_disk(ta) + "'");
 
         dump = "A:\n" + a.sink.str() + "\nB:\n" + b.sink.str();
     }
