@@ -21,6 +21,7 @@
 #include <sstream>
 #include <atomic>
 #include <mutex>
+#include <thread>
 #include <locale>   // AIF-116: imbue(classic) on the owner-string and sidecar writers
 
 #ifdef _WIN32
@@ -144,9 +145,38 @@ static std::string trim_ascii_ws(std::string s) {
     return s;
 }
 
-static bool read_lock_meta(const std::string& path, LockMeta& meta) {
+// WM-1 (owner ruling 2026-12-04): a lock its owner is releasing is contention,
+// not I/O. On Windows a lock deleted while another handle is open lingers
+// "delete pending": exists() may say yes or fail, and opening or creating it
+// is ACCESS_DENIED, for a few milliseconds. So this is true only if the path
+// is (or was already) seen and then goes away within a short bound. A path
+// never seen (missing parent, ACL denial on create) or one that stays put
+// (an unreadable lock) is false, and the caller keeps reporting Io. Called on
+// error paths only, so the bounded wait never touches a successful lock.
+static bool lock_was_released(const std::string& path, bool already_seen) {
+    bool seen = already_seen;
+    for (int i = 0; i < 50; ++i) {
+        std::error_code ec;
+        const bool exists = fs::exists(path, ec);
+        if (!ec && !exists) return seen;
+        seen = true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    return false;
+}
+
+static bool read_lock_meta(const std::string& path, LockMeta& meta,
+                           PathLockFailure* failure = nullptr) {
     std::ifstream f(path, std::ios::binary);
-    if (!f) return false;
+    if (!f) {
+        // WM-1 (owner ruling 2026-12-04): a lock that is GONE by the time we
+        // open it was released by its owner after the caller's exists check.
+        // That is contention (retryable 40001), not I/O. A lock that is still
+        // there but cannot be read stays Io.
+        if (failure) *failure = lock_was_released(path, true) ? PathLockFailure::Contended
+                                                              : PathLockFailure::Io;
+        return false;
+    }
 
     std::string line;
     while (std::getline(f, line)) {
@@ -189,6 +219,11 @@ static bool read_lock_meta(const std::string& path, LockMeta& meta) {
         }
     }
 
+    if (failure && f.bad()) {
+        *failure = PathLockFailure::Io;
+        return false;
+    }
+    if (failure && meta.owner.empty()) *failure = PathLockFailure::Contended;
     return !meta.owner.empty();
 }
 
@@ -234,7 +269,8 @@ static std::string lock_file_body(const Owner& owner) {
 // CREATE_NEW / O_EXCL makes exactly one creator win. The payload is complete
 // before the handle closes, and a failed write removes only the file this call
 // created.
-static bool write_lock_file(const std::string& path, const Owner& owner, std::string* err) {
+static bool write_lock_file(const std::string& path, const Owner& owner, std::string* err,
+                            PathLockFailure* failure = nullptr) {
     if (xbase::ramfs::is_virtual(path)) return true;
     const std::string body = lock_file_body(owner);
 
@@ -244,6 +280,9 @@ static bool write_lock_file(const std::string& path, const Owner& owner, std::st
                              nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (h == INVALID_HANDLE_VALUE) {
         const DWORD e = ::GetLastError();
+        if (failure) *failure = (e == ERROR_FILE_EXISTS || e == ERROR_ALREADY_EXISTS ||
+                                 (e == ERROR_ACCESS_DENIED && lock_was_released(path, false)))
+            ? PathLockFailure::Contended : PathLockFailure::Io;
         if (err) *err = (e == ERROR_FILE_EXISTS || e == ERROR_ALREADY_EXISTS)
                      ? "lock exists" : "cannot create lock";
         return false;
@@ -265,12 +304,14 @@ static bool write_lock_file(const std::string& path, const Owner& owner, std::st
     ::CloseHandle(h);
     if (!ok) {
         ::DeleteFileW(lock_path.c_str());
+        if (failure) *failure = PathLockFailure::Io;
         if (err) *err = "write failed";
     }
     return ok;
 #else
     const int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0666);
     if (fd < 0) {
+        if (failure) *failure = errno == EEXIST ? PathLockFailure::Contended : PathLockFailure::Io;
         if (err) *err = (errno == EEXIST) ? "lock exists" : "cannot create lock";
         return false;
     }
@@ -289,6 +330,7 @@ static bool write_lock_file(const std::string& path, const Owner& owner, std::st
     if (::close(fd) != 0) ok = false;
     if (!ok) {
         (void)::unlink(path.c_str());
+        if (failure) *failure = PathLockFailure::Io;
         if (err) *err = "write failed";
     }
     return ok;
@@ -380,14 +422,21 @@ static bool remove_if_owned(const std::string& path, const Owner& me, std::strin
     return true;
 }
 
-static bool create_or_validate_owned(const std::string& path, const Owner& me, std::string* err) {
+static bool create_or_validate_owned(const std::string& path, const Owner& me, std::string* err,
+                                     PathLockFailure* failure = nullptr) {
     if (xbase::ramfs::is_virtual(path)) return true;  // RAM table: lock is a no-op success
-    if (!fs::exists(path)) {
-        return write_lock_file(path, me, err);
+    std::error_code ec;
+    const bool exists = fs::exists(path, ec);
+    if (ec) {
+        if (failure) *failure = lock_was_released(path, true) ? PathLockFailure::Contended
+                                                              : PathLockFailure::Io;
+        if (err) *err = "cannot inspect lock";
+        return false;
     }
+    if (!exists) return write_lock_file(path, me, err, failure);
 
     LockMeta meta;
-    if (!read_lock_meta(path, meta)) {
+    if (!read_lock_meta(path, meta, failure)) {
         if (err) *err = "lock exists";
         return false;
     }
@@ -405,12 +454,14 @@ static bool create_or_validate_owned(const std::string& path, const Owner& me, s
     if (meta.pid_valid && !is_pid_alive(meta.pid)) {
         std::string ignored;
         if (!force_remove(path, &ignored)) {
+            if (failure) *failure = PathLockFailure::Io;
             if (err) *err = "stale lock exists";
             return false;
         }
-        return write_lock_file(path, me, err);
+        return write_lock_file(path, me, err, failure);
     }
 
+    if (failure) *failure = PathLockFailure::Contended;
     if (err) *err = "lock exists";
     return false;
 }
@@ -716,13 +767,16 @@ bool record_lock_holder(const DbArea& a, std::uint64_t recno, LockHolder* out) {
 
 // AIF-178 M1. Path sidecar locks: the table lock's rules, applied to a path
 // the caller names. See the header for why the journal needs one.
-bool try_lock_path(const std::string& lock_path, const Owner& me, std::string* err) {
+bool try_lock_path(const std::string& lock_path, const Owner& me, std::string* err,
+                   PathLockFailure* failure) {
+    if (failure) *failure = PathLockFailure::None;
     std::lock_guard<std::recursive_mutex> guard(lock_mutex);
     if (lock_path.empty()) {
+        if (failure) *failure = PathLockFailure::Io;
         if (err) *err = "empty lock path";
         return false;
     }
-    return create_or_validate_owned(lock_path, me, err);
+    return create_or_validate_owned(lock_path, me, err, failure);
 }
 
 bool unlock_path(const std::string& lock_path, const Owner& me, std::string* err) {

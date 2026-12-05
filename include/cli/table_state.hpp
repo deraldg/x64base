@@ -244,7 +244,14 @@ void set_area_file_resolver(AreaFileResolver resolver);
 // Implemented WAL hooks. Each is a no-op returning true when persistence mode is
 // not RamJournal, so callers can invoke them unconditionally; when RamJournal is
 // active they do real durable work. (These were placeholders once; they are not now.)
-bool journal_note_buffer_on(int area0, const std::string& table_name = std::string{});
+enum class JournalOpenCause { None, SameProcessArea, ForeignOwner, UnrecoveredCommit, Io };
+struct JournalOpenRefusal {
+    JournalOpenCause cause = JournalOpenCause::None;
+    std::string reason;
+};
+// Optional structured refusal is reset on every call, including persistence-off.
+bool journal_note_buffer_on(int area0, const std::string& table_name = std::string{},
+                            JournalOpenRefusal* refusal = nullptr);
 bool journal_note_change(int area0, const ChangeEntry& entry);
 // Write-ahead: append the COMMIT marker and durably fsync the redo log BEFORE the
 // buffered changes are applied to the DBF. Returns false if the durable sync

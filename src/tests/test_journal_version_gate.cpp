@@ -58,6 +58,7 @@
 //     and is NOT exercised here; this target deliberately links no shell.
 
 #include "cli/group_log.hpp"
+#include "sqlsel/journal_diagnostic.hpp"
 #include "cli/table_state.hpp"
 #include "common/path_state.hpp"
 #include "xbase.hpp"
@@ -65,6 +66,14 @@
 #include "xbase_locks.hpp"
 
 #include <cstdio>
+#include <chrono>
+#include <thread>
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <sys/wait.h>
+#include <unistd.h>
+#endif
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -97,9 +106,10 @@ int g_checks   = 0;
 //
 // Adding a marker means editing this number. That cost is paid in the file
 // being edited, and forgetting it fails loudly rather than quietly.
-constexpr int kDeclaredMarkers = 102;  // 44 reader + 12 writer (W0-W3) + 8 teardown (D0-D3)
+constexpr int kDeclaredMarkers = 121;  // 44 reader + 12 writer (W0-W3) + 8 teardown (D0-D3)
                                        // + 16 AIF-169 P3b (N0-N6)
                                        // + 21 AIF-178 M1 owner (L0-L5) + 1 F-1 (R0)
+                                       // + 19 WM-1 structured refusals (2 vanished-lock race)
 
 void check(bool condition, const std::string& marker, const std::string& detail) {
     ++g_checks;
@@ -245,9 +255,98 @@ std::string first_line_of(const std::filesystem::path& path, std::string* body =
     return header;
 }
 
+// A real second process publishes its lock before signalling ready. Its
+// bounded wait guarantees a failed parent assertion cannot leave it alive.
+bool wait_for_path(const std::filesystem::path& path) {
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    while (std::chrono::steady_clock::now() < deadline) {
+        if (std::filesystem::exists(path)) return true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    return false;
+}
+
+int hold_journal_lock(const std::string& log) {
+    const auto owner = xbase::locks::new_owner();
+    if (!xbase::locks::try_lock_path(log + ".lock", owner)) return 2;
+    write_text(log + ".ready", "ready");
+    const bool released = wait_for_path(log + ".release");
+    const bool unlocked = xbase::locks::unlock_path(log + ".lock", owner);
+    return released && unlocked ? 0 : 3;
+}
+
+// WM-1 vanished-lock race: lock and unlock as fast as possible until the
+// parent writes <log>.release, so the parent's exists-then-open window keeps
+// landing on a lock that has just been released. Unlock may fail while the
+// parent holds a read handle; the next lock is re-entrant, so keep going.
+int churn_journal_lock(const std::string& log) {
+    const auto owner = xbase::locks::new_owner();
+    write_text(log + ".ready", "ready");
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(20);
+    while (!std::filesystem::exists(log + ".release") &&
+           std::chrono::steady_clock::now() < deadline) {
+        if (xbase::locks::try_lock_path(log + ".lock", owner))
+            (void)xbase::locks::unlock_path(log + ".lock", owner);
+    }
+    for (int i = 0; i < 100; ++i) {
+        if (!std::filesystem::exists(log + ".lock") ||
+            xbase::locks::unlock_path(log + ".lock", owner)) return 0;
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    return 3;
+}
+
+struct JournalLockChild {
+#ifdef _WIN32
+    PROCESS_INFORMATION info{};
+#else
+    pid_t pid = -1;
+#endif
+    bool start(const std::string& exe, const std::string& log,
+               const std::string& mode = "--hold-journal-lock") {
+#ifdef _WIN32
+        std::string command = "\"" + exe + "\" " + mode + " \"" + log + "\"";
+        STARTUPINFOA startup{};
+        startup.cb = sizeof(startup);
+        return ::CreateProcessA(nullptr, command.data(), nullptr, nullptr, FALSE,
+            CREATE_NO_WINDOW, nullptr, nullptr, &startup, &info) != FALSE;
+#else
+        pid = ::fork();
+        if (pid == 0) {
+            ::execl(exe.c_str(), exe.c_str(), mode.c_str(), log.c_str(),
+                    static_cast<char*>(nullptr));
+            _exit(127);
+        }
+        return pid > 0;
+#endif
+    }
+    bool finish() {
+#ifdef _WIN32
+        const DWORD waited = ::WaitForSingleObject(info.hProcess, 15000);
+        DWORD code = 1;
+        const bool ok = waited == WAIT_OBJECT_0 &&
+            ::GetExitCodeProcess(info.hProcess, &code) && code == 0;
+        if (waited != WAIT_OBJECT_0) {
+            ::TerminateProcess(info.hProcess, 4);
+            ::WaitForSingleObject(info.hProcess, 5000);
+        }
+        ::CloseHandle(info.hThread);
+        ::CloseHandle(info.hProcess);
+        return ok;
+#else
+        int status = 0;
+        return ::waitpid(pid, &status, 0) == pid && WIFEXITED(status) && WEXITSTATUS(status) == 0;
+#endif
+    }
+};
+
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    if (argc == 3 && std::string(argv[1]) == "--hold-journal-lock")
+        return hold_journal_lock(argv[2]);
+    if (argc == 3 && std::string(argv[1]) == "--churn-journal-lock")
+        return churn_journal_lock(argv[2]);
     namespace fs = std::filesystem;
     std::error_code ec;
     const fs::path root = fs::temp_directory_path(ec) / "dottalkpp_tbjver";
@@ -1297,7 +1396,13 @@ int main() {
 
         dottalk::table::set_persistence_mode(
             area0, dottalk::table::BufferPersistenceMode::RamJournal);
-        const bool opened = dottalk::table::journal_note_buffer_on(area0, dbf.string());
+        dottalk::table::JournalOpenRefusal refusal;
+        const bool opened = dottalk::table::journal_note_buffer_on(area0, dbf.string(), &refusal);
+        const auto diagnostic = sqlsel::journal_open_diagnostic(refusal);
+        check(refusal.cause == dottalk::table::JournalOpenCause::ForeignOwner &&
+              diagnostic && diagnostic->text == refusal.reason && !refusal.reason.empty() &&
+              std::string(diagnostic->sqlstate()) == "40001",
+              "JVG_WM1_L1_structured_refusal", "wrong cause, reason or SQLSTATE");
         check(!opened, "JVG_L1_buffer_on_refuses_a_log_another_session_owns",
               "journal_note_buffer_on opened a log a live foreign owner holds");
 
@@ -1348,7 +1453,13 @@ int main() {
 
         dottalk::table::set_persistence_mode(
             area0, dottalk::table::BufferPersistenceMode::RamJournal);
-        const bool opened = dottalk::table::journal_note_buffer_on(area0, dbf.string());
+        dottalk::table::JournalOpenRefusal refusal;
+        const bool opened = dottalk::table::journal_note_buffer_on(area0, dbf.string(), &refusal);
+        const auto diagnostic = sqlsel::journal_open_diagnostic(refusal);
+        check(refusal.cause == dottalk::table::JournalOpenCause::UnrecoveredCommit &&
+              diagnostic && diagnostic->text == refusal.reason && !refusal.reason.empty() &&
+              std::string(diagnostic->sqlstate()) == "HY000",
+              "JVG_WM1_L2_structured_refusal", "wrong cause, reason or SQLSTATE");
         check(!opened, "JVG_L2_buffer_on_refuses_over_a_committed_log",
               "journal_note_buffer_on opened a log that still holds a C marker");
         check(slurp(log) == kept, "JVG_L2_the_committed_log_is_intact",
@@ -1385,7 +1496,12 @@ int main() {
         entry.recno = 1; entry.dirty_flags = dottalk::table::CHANGE_UPDATE;
         entry.priority = 1; entry.new_values[2] = "FIRST   ";
         dottalk::table::journal_note_change(0, entry);
-        const bool second = dottalk::table::journal_note_buffer_on(1, dbf.string());
+        dottalk::table::JournalOpenRefusal refusal;
+        const bool second = dottalk::table::journal_note_buffer_on(1, dbf.string(), &refusal);
+        const auto diagnostic = sqlsel::journal_open_diagnostic(refusal);
+        check(refusal.cause == dottalk::table::JournalOpenCause::SameProcessArea &&
+              diagnostic && std::string(diagnostic->sqlstate()) == "40001",
+              "JVG_WM1_L3_structured_refusal", "same-process contention lost");
         // The writer's stdio buffer is only pushed to disk at COMMIT (the C
         // marker and its durable sync), so commit area 0's log before reading
         // it back. Area 1 was refused before it touched the file.
@@ -1495,6 +1611,133 @@ int main() {
               "deleted_then=" + std::string(deleted_then ? "yes" : "no") + " recalled="
               + (recalled ? "yes" : "no") + " deleted_after=" + (deleted_after ? "yes" : "no")
               + " MARK='" + read_mark(dbf) + "'");
+    }
+
+    // WM-1 R2: a separate live process must keep both files byte-identical.
+    {
+        const fs::path dbf = root / "WM1_process.dbf";
+        std::string error;
+        if (!make_table(dbf, error) || !seed_row(dbf)) return 1;
+        const std::string log = dbf.string() + ".tbj";
+        const std::string journal = "TBJ1 WM1_process\n";
+        write_text(log, journal);
+        const std::string before = slurp(dbf);
+        JournalLockChild child;
+        const bool started = child.start(fs::absolute(argv[0]).string(), log);
+        const bool ready = started && wait_for_path(log + ".ready");
+        check(ready, "JVG_WM1_second_process_ready", "child did not acquire journal lock");
+        dottalk::table::set_persistence_mode(0, dottalk::table::BufferPersistenceMode::RamJournal);
+        dottalk::table::JournalOpenRefusal refusal;
+        const bool opened = ready && dottalk::table::journal_note_buffer_on(0, dbf.string(), &refusal);
+        const auto diagnostic = sqlsel::journal_open_diagnostic(refusal);
+        check(ready && !opened && refusal.cause == dottalk::table::JournalOpenCause::ForeignOwner &&
+              diagnostic && std::string(diagnostic->sqlstate()) == "40001",
+              "JVG_WM1_second_process_40001", refusal.reason);
+        dottalk::table::journal_note_rollback(0);
+        dottalk::table::clear_journal_state(0);
+        check(ready && slurp(dbf) == before && slurp(log) == journal && fs::exists(log + ".lock"),
+              "JVG_WM1_second_process_bytes_unchanged", "DBF, journal or foreign lock changed");
+        write_text(log + ".release", "release");
+        check(started && child.finish(), "JVG_WM1_second_process_exits", "child failed to release cleanly");
+    }
+
+    // WM-1: real filesystem failures, plus reset of caller-owned results.
+    {
+        using namespace dottalk::table;
+        using xbase::locks::PathLockFailure;
+        const auto owner = xbase::locks::current_owner();
+        PathLockFailure failure = PathLockFailure::Contended;
+        std::string error;
+        check(!xbase::locks::try_lock_path("", owner, &error, &failure) &&
+              failure == PathLockFailure::Io, "JVG_WM1_empty_path_is_io", error);
+        const std::string missing = (root / "absent" / "test.dbf").string();
+        check(!xbase::locks::try_lock_path(missing + ".tbj.lock", owner, &error, &failure) &&
+              failure == PathLockFailure::Io, "JVG_WM1_missing_parent_is_io", error);
+        JournalOpenRefusal refusal;
+        set_persistence_mode(0, BufferPersistenceMode::RamJournal);
+        const bool opened = journal_note_buffer_on(0, missing, &refusal);
+        const auto diagnostic = sqlsel::journal_open_diagnostic(refusal);
+        check(!opened && refusal.cause == JournalOpenCause::Io && diagnostic &&
+              std::string(diagnostic->sqlstate()) == "HY000" &&
+              diagnostic->text.find("Another session") == std::string::npos,
+              "JVG_WM1_lock_io_is_not_contention", refusal.reason);
+        clear_journal_state(0);
+        // A directory at the journal pathname allows its lock to be created
+        // but makes fopen(wb) fail, distinguishing it from lock creation I/O.
+        const std::string dbf = (root / "WM1.dbf").string();
+        fs::create_directory(dbf + ".tbj");
+        check(!journal_note_buffer_on(0, dbf, &refusal) &&
+              refusal.cause == JournalOpenCause::Io && !refusal.reason.empty() &&
+              !fs::exists(dbf + ".tbj.lock"),
+              "JVG_WM1_fopen_io_releases_lock", refusal.reason);
+        clear_journal_state(0);
+        set_persistence_mode(0, BufferPersistenceMode::RamOnly);
+        check(journal_note_buffer_on(0, dbf, &refusal) &&
+              refusal.cause == JournalOpenCause::None && refusal.reason.empty() &&
+              !sqlsel::journal_open_diagnostic(refusal),
+              "JVG_WM1_noop_clears_refusal", "stale refusal on no-op success");
+        const std::string lock = (root / "WM1.lock").string();
+        check(xbase::locks::try_lock_path(lock, owner, &error, &failure) &&
+              failure == PathLockFailure::None,
+              "JVG_WM1_lock_success_clears_failure", error);
+        failure = PathLockFailure::Io;
+        check(xbase::locks::try_lock_path(lock, owner, &error, &failure) &&
+              failure == PathLockFailure::None,
+              "JVG_WM1_reentrant_clears_failure", error);
+        (void)xbase::locks::unlock_path(lock, owner);
+        fs::create_directory(lock);
+        check(!xbase::locks::try_lock_path(lock, owner, &error, &failure) &&
+              failure == PathLockFailure::Io && fs::is_directory(lock),
+              "JVG_WM1_lock_read_io", "unreadable lock was removed or reported as contention");
+        fs::remove(lock);
+        write_text(lock, "malformed owner\n");
+        check(!xbase::locks::try_lock_path(lock, owner, &error, &failure) &&
+              failure == PathLockFailure::Contended && slurp(lock) == "malformed owner\n",
+              "JVG_WM1_malformed_owner_preserved", "unknown owner was reclaimed or misclassified");
+        const std::string success_dbf = (root / "WM1_success.dbf").string();
+        set_persistence_mode(0, BufferPersistenceMode::RamJournal);
+        refusal = {JournalOpenCause::Io, "stale"};
+        check(journal_note_buffer_on(0, success_dbf, &refusal) &&
+              refusal.cause == JournalOpenCause::None && refusal.reason.empty(),
+              "JVG_WM1_open_success_clears_refusal", "stale refusal after real journal open");
+        journal_note_rollback(0);
+    }
+
+    // WM-1 owner ruling 2026-12-04: a lock released by its owner between our
+    // exists check and our open is contention (40001, retry), never Io. A
+    // second process churns the lock; every refusal we see must be Contended.
+    // The race is timing-dependent, so the window is crossed many times, and
+    // the test also requires that real contention was seen at least once.
+    {
+        using xbase::locks::PathLockFailure;
+        const std::string log = (root / "WM1_churn.dbf.tbj").string();
+        JournalLockChild child;
+        const bool started = child.start(fs::absolute(argv[0]).string(), log,
+                                         "--churn-journal-lock");
+        const bool ready = started && wait_for_path(log + ".ready");
+        int contended = 0, io = 0, acquired = 0;
+        std::string last_io;
+        const auto owner = xbase::locks::current_owner();
+        const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(1500);
+        while (ready && std::chrono::steady_clock::now() < until) {
+            std::string error;
+            PathLockFailure failure = PathLockFailure::None;
+            if (xbase::locks::try_lock_path(log + ".lock", owner, &error, &failure)) {
+                ++acquired;
+                (void)xbase::locks::unlock_path(log + ".lock", owner);
+            } else if (failure == PathLockFailure::Contended) {
+                ++contended;
+            } else {
+                ++io;
+                last_io = error;
+            }
+        }
+        write_text(log + ".release", "release");
+        check(ready && io == 0 && contended > 0, "JVG_WM1_vanished_lock_is_contention",
+              "io=" + std::to_string(io) + " contended=" + std::to_string(contended)
+              + " acquired=" + std::to_string(acquired) + " last_io='" + last_io + "'");
+        check(started && child.finish(), "JVG_WM1_churn_child_exits",
+              "churn child failed to release cleanly");
     }
 
     fs::remove_all(root, ec);

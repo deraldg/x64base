@@ -653,7 +653,9 @@ static std::string describe_lock_holder(const std::string& lock_path) {
 }
 
 static bool journal_refuse_open(BufferJournalInfo& j, const std::string& log_path,
-                                const std::string& why) {
+                                const std::string& why, JournalOpenCause cause,
+                                JournalOpenRefusal* refusal) {
+    if (refusal) *refusal = {cause, why};
     std::cout << "TABLE BUFFER: journal NOT opened -- " << log_path << "\n"
               << why
               << "  Buffered changes are still held in memory, but COMMIT will refuse\n"
@@ -665,7 +667,8 @@ static bool journal_refuse_open(BufferJournalInfo& j, const std::string& log_pat
     return false;
 }
 
-bool journal_note_buffer_on(int area0, const std::string& table_name) {
+bool journal_note_buffer_on(int area0, const std::string& table_name, JournalOpenRefusal* refusal) {
+    if (refusal) *refusal = {};
     if (!is_persistent_enabled(area0)) return true;
 
     auto& j = state_store()[area0].journal;
@@ -701,18 +704,25 @@ bool journal_note_buffer_on(int area0, const std::string& table_name) {
     if (other >= 0) {
         return journal_refuse_open(j, want,
             "  Work area " + std::to_string(other) + " of this session already has an open\n"
-            "  transaction journaled in it. Commit or roll that one back first.\n");
+            "  transaction journaled in it. Commit or roll that one back first.\n",
+            JournalOpenCause::SameProcessArea, refusal);
     }
 
     // (2) ANOTHER SESSION owns it. Atomic create, re-entrant for this process,
     // and a lock whose recorded process is provably dead is reclaimed.
     const std::string lock = want + ".lock";
     std::string lock_err;
+    xbase::locks::PathLockFailure lock_failure;
     if (!held_here &&
-        !xbase::locks::try_lock_path(lock, xbase::locks::current_owner(), &lock_err)) {
+        !xbase::locks::try_lock_path(lock, xbase::locks::current_owner(), &lock_err, &lock_failure)) {
+        if (lock_failure == xbase::locks::PathLockFailure::Io)
+            return journal_refuse_open(j, want,
+                "  Journal owner lock I/O failure: " + lock_err + ".\n",
+                JournalOpenCause::Io, refusal);
         return journal_refuse_open(j, want,
             "  Another session owns this journal (" + describe_lock_holder(lock) + ").\n"
-            "  Its transaction is still open; this one cannot share the log.\n");
+            "  Its transaction is still open; this one cannot share the log.\n",
+            JournalOpenCause::ForeignOwner, refusal);
     }
 
     // (3) A COMMITTED LOG IS WAITING TO BE RECOVERED. This closes the bound
@@ -729,13 +739,15 @@ bool journal_note_buffer_on(int area0, const std::string& table_name) {
         return journal_refuse_open(j, want,
             "  It holds a COMMITTED transaction that has not been recovered yet (a\n"
             "  commit or prepare marker is on disk). Starting a new transaction would\n"
-            "  truncate it. Close the table and USE it again to replay the log.\n");
+            "  truncate it. Close the table and USE it again to replay the log.\n",
+            JournalOpenCause::UnrecoveredCommit, refusal);
     }
 
     if (j.fp) { std::fclose(j.fp); j.fp = nullptr; }
     j.path = want;
     j.fp = std::fopen(j.path.c_str(), "wb");   // truncate: one log per transaction
     if (!j.fp) {
+        if (refusal) *refusal = {JournalOpenCause::Io, "Cannot open journal for writing: " + want};
         j.open = false;
         if (!held_here) {
             std::string ignored;
@@ -756,6 +768,7 @@ bool journal_note_buffer_on(int area0, const std::string& table_name) {
         "TBJ" + std::to_string(kJournalVersionWritten) + " "
         + header_name + "\n";
     if (std::fwrite(hdr.data(), 1, hdr.size(), j.fp) != hdr.size()) {
+        if (refusal) *refusal = {JournalOpenCause::Io, "Cannot write journal header: " + want};
         std::fclose(j.fp); j.fp = nullptr; j.open = false;
         return false;
     }

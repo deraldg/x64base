@@ -25,6 +25,7 @@
 
 #include "sqlsel_statement.hpp"
 #include "sqlsel/select_context.hpp"
+#include "sqlsel/journal_diagnostic.hpp"
 
 #include <algorithm>
 #include <array>
@@ -4534,7 +4535,17 @@ void rollback_sql_transaction(const char* reason = nullptr) {
     if (reason && *reason) std::cout << "SQLSEL: transaction rolled back -- " << reason << ".\n";
 }
 
-bool enlist_sql_transaction(xbase::DbArea& area, std::string& error) {
+// Kept outside transaction state so release/rollback cannot erase the cause.
+// WM-2 will expose the diagnostic through the statement-result seam. CLI
+// rendering continues to use message, preserving its existing transcripts.
+struct DmlPreparationError {
+    std::string message;
+    dottalk::table::JournalOpenRefusal journal;
+    std::optional<sqlsel::Diagnostic> diagnostic;
+};
+
+bool enlist_sql_transaction(xbase::DbArea& area, DmlPreparationError& failure) {
+    auto& error = failure.message;
     auto& state = sql_transaction_state();
     if (!state.active) {
         error = "internal transaction state was not started";
@@ -4593,7 +4604,8 @@ bool enlist_sql_transaction(xbase::DbArea& area, std::string& error) {
     dottalk::table::set_history_enabled(area0, false);
     dottalk::table::set_persistence_mode(
         area0, dottalk::table::BufferPersistenceMode::RamJournal);
-    if (!dottalk::table::journal_note_buffer_on(area0, area.filename())) {
+    if (!dottalk::table::journal_note_buffer_on(area0, area.filename(), &failure.journal)) {
+        failure.diagnostic = sqlsel::journal_open_diagnostic(failure.journal);
         // THE WHOLE TRANSACTION DIES, not just this member, and that is not a
         // change: a member that cannot open its journal can never be part of a
         // decision, so there is nothing to keep the others open for. What IS
@@ -4968,7 +4980,9 @@ bool finish_dml_statement(bool implicit_scope,
 
 bool prepare_dml_table(const TableRef& table,
                        bool& implicit_scope,
-                       std::string& error) {
+                       DmlPreparationError& failure) {
+    failure = {};
+    auto& error = failure.message;
     auto& state = sql_transaction_state();
     // AIF-177: never join a scope held open by a refused autocommit. Refusing
     // (not auto-retrying, not discarding) keeps the held work intact and puts
@@ -4979,7 +4993,7 @@ bool prepare_dml_table(const TableRef& table,
     }
     implicit_scope = !state.active;
     if (implicit_scope && !begin_dml_scope(false, error)) return false;
-    if (!enlist_sql_transaction(*table.area, error)) {
+    if (!enlist_sql_transaction(*table.area, failure)) {
         if (implicit_scope) release_sql_transaction(false);
         return false;
     }
@@ -5049,8 +5063,9 @@ bool execute_insert_statement(const std::string& statement) {
     }
 
     bool implicit_scope = false;
-    if (!prepare_dml_table(table, implicit_scope, error)) {
-        std::cout << "SQLSEL: INSERT refused -- " << error << ".\n";
+    DmlPreparationError preparation_error;
+    if (!prepare_dml_table(table, implicit_scope, preparation_error)) {
+        std::cout << "SQLSEL: INSERT refused -- " << preparation_error.message << ".\n";
         return true;
     }
     dottalk::tupleaugment::WorkAreaCursorRestore restore;
@@ -5185,8 +5200,9 @@ bool execute_update_statement(const std::string& statement) {
     }
 
     bool implicit_scope = false;
-    if (!prepare_dml_table(table, implicit_scope, error)) {
-        std::cout << "SQLSEL: UPDATE refused -- " << error << ".\n";
+    DmlPreparationError preparation_error;
+    if (!prepare_dml_table(table, implicit_scope, preparation_error)) {
+        std::cout << "SQLSEL: UPDATE refused -- " << preparation_error.message << ".\n";
         return true;
     }
     dottalk::tupleaugment::WorkAreaCursorRestore restore;
@@ -5263,8 +5279,9 @@ bool execute_delete_statement(const std::string& statement) {
         return true;
     }
     bool implicit_scope = false;
-    if (!prepare_dml_table(table, implicit_scope, error)) {
-        std::cout << "SQLSEL: DELETE refused -- " << error << ".\n";
+    DmlPreparationError preparation_error;
+    if (!prepare_dml_table(table, implicit_scope, preparation_error)) {
+        std::cout << "SQLSEL: DELETE refused -- " << preparation_error.message << ".\n";
         return true;
     }
     dottalk::tupleaugment::WorkAreaCursorRestore restore;

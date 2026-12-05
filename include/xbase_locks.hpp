@@ -115,7 +115,13 @@ std::vector<LockHolder> reader_lock_holders(const DbArea&);
 // The name must NOT start with "<table>.dbf.lock." -- that prefix is the record
 // and reader sidecar namespace scanned by the table fence, and a journal lock
 // there would read as a foreign record lock.
-bool try_lock_path(const std::string& lock_path, const Owner& owner, std::string* err = nullptr);
+// Optional structured cause; never infer contention from the human-readable err.
+// Malformed owners remain fail-closed contention; filesystem read errors are Io,
+// except a lock its owner releases mid-check (gone, or Windows delete-pending),
+// which is Contended (WM-1 owner ruling 2026-12-04).
+enum class PathLockFailure { None, Contended, Io };
+bool try_lock_path(const std::string& lock_path, const Owner& owner,
+                   std::string* err = nullptr, PathLockFailure* failure = nullptr);
 bool unlock_path  (const std::string& lock_path, const Owner& owner, std::string* err = nullptr);
 // True when the sidecar exists; `out` receives what the file records.
 bool path_lock_holder(const std::string& lock_path, LockHolder* out);
