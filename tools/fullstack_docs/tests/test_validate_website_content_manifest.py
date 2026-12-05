@@ -74,6 +74,53 @@ publication_check:
             self.assertTrue(any("must be hard" in finding for finding in findings))
             self.assertTrue(any("missing publication gates" in finding for finding in findings))
 
+    def test_private_pages_are_excluded_and_cannot_be_classified(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            content = root / "content"
+            (content / "portal").mkdir(parents=True)
+            (content / "one.mdx").write_text("one", encoding="utf-8")
+            (content / "portal" / "preview.mdx").write_text("p", encoding="utf-8")
+            gates = """publication_check:
+  required_gates:
+    - {id: content_inventory, mode: hard}
+    - {id: fullstack_publication_entry, mode: hard}
+    - {id: function_catalog, mode: hard}
+    - {id: error_codes, mode: hard}
+    - {id: locales, mode: hard}
+"""
+            manifest = root / "manifest.yaml"
+            manifest.write_text(
+                """private: [portal/preview]
+classes:
+  generated: {pages: []}
+  derived: {pages: []}
+  maintained: {pages: [one]}
+  maintained_current: {pages: []}
+  reported: {pages: []}
+  static: {pages: []}
+totals: {generated: 0, derived: 0, maintained: 1, maintained_current: 0, reported: 0, static: 0, total: 1}
+""" + gates,
+                encoding="utf-8",
+            )
+            self.assertEqual([], MODULE.validate(manifest, content))
+
+            manifest.write_text(
+                """private: [portal/preview]
+classes:
+  generated: {pages: []}
+  derived: {pages: []}
+  maintained: {pages: [one, portal/preview]}
+  maintained_current: {pages: []}
+  reported: {pages: []}
+  static: {pages: []}
+totals: {generated: 0, derived: 0, maintained: 2, maintained_current: 0, reported: 0, static: 0, total: 2}
+""" + gates,
+                encoding="utf-8",
+            )
+            findings = MODULE.validate(manifest, content)
+            self.assertTrue(any("private pages declared in a class" in f for f in findings))
+
 
 if __name__ == "__main__":
     unittest.main()

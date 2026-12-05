@@ -212,3 +212,19 @@ AIF-079 shape -- a declared capability narrower than it reads.
     git grep -l 'interactive_prompt: yes' -- 'src/cli/*.cpp'   # one file
     sed -n '44,57p' src/cli/dirty_prompt.cpp                   # default No
     sed -n '132,142p' src/cli/cmd_rebuild.cpp                  # c == 'Y'
+
+## Promoted from OI-041 (owner ruling 2026-12-04)
+
+This document is now the home of open item OI-041, which was deleted from
+`coordination/OPEN_ITEMS.md` on promotion; its last full text is in git
+(`git log -p -- coordination/OPEN_ITEMS.md`). Status at promotion, measured
+2026-12-04 on development:
+
+- DONE: the answer parsers are unified (`2a8f191e9`, `cli::ask`); owner
+  rulings (1)-(3) of 2026-09-25 are recorded in section 0-R of
+  `AIF120_COMMIT_PRECONDITION_WORKED_EXAMPLE_V1.md`.
+- DEFERRED BY THE OWNER: ruling (4), the transport. Reconnaissance is in
+  `AIF120_THREE_DRIVERS_AND_ONE_PIPE_V1.md`.
+- STILL OPEN, user-visible: an interactive command run from the Workbench
+  still eats the sentinel, so the shell waits the full 60 seconds
+  (`src/gui/core/gui_shell_runtime.cpp:179`, `wait_for(..., seconds(60))`).

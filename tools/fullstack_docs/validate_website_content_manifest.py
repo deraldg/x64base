@@ -65,11 +65,30 @@ def validate(manifest: Path, content_root: Path) -> list[str]:
     if duplicates:
         findings.append("duplicate declarations: " + ", ".join(duplicates))
 
+    # PRIVATE pages exist on the maintainer's disk and must NOT be published
+    # (owner ruling 2026-12-04, OI-040). They are named here, in the tracked
+    # manifest, rather than only in a per-clone exclude file, and they are
+    # removed from the inventory before classification -- so a private page
+    # can never also be declared in a class.
+    private = data.get("private") or []
+    if not isinstance(private, list):
+        findings.append("private must be a list")
+        private = []
+    private_set = set()
+    for value in private:
+        try:
+            private_set.add(page_path(value))
+        except ValueError as exc:
+            findings.append(str(exc))
+    leaked = sorted(private_set & set(counts))
+    if leaked:
+        findings.append("private pages declared in a class: " + ", ".join(leaked))
+
     actual = {
         path.relative_to(content_root).as_posix()[:-4]
         for path in content_root.rglob("*.mdx")
-    }
-    declared_set = set(counts)
+    } - private_set
+    declared_set = set(counts) - private_set
     missing = sorted(actual - declared_set)
     phantom = sorted(declared_set - actual)
     if missing:

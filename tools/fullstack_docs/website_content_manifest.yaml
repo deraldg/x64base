@@ -15,7 +15,7 @@ candidate_feeds:
 generated_at: "2026-08-26"
 spine: simplex_duplex_direction_gates   # S-impl | S-rep | D-man | WO
 site_root: x64base-site/content
-totals: {generated: 8, derived: 32, maintained: 79, maintained_current: 9, reported: 5, static: 19, total: 152}
+totals: {generated: 8, derived: 32, maintained: 77, maintained_current: 9, reported: 5, static: 19, total: 150}
 publication_check:
   runner: tools/fullstack_docs/website_matrix_check.py
   required_gates:
@@ -24,6 +24,11 @@ publication_check:
     - {id: function_catalog, mode: hard, proves: "website function catalog matches current source"}
     - {id: error_codes, mode: hard, proves: "website error-code rows match current source"}
     - {id: locales, mode: hard, proves: "website locale table matches current source"}
+# Maintainer-only previews: on disk, never published, never classified.
+# Owner ruling 2026-12-04 (OI-040). The site clone also excludes them.
+private:
+  - portal/overview
+  - portal/schemas
 classes:
   generated:
     direction: S-impl
@@ -175,8 +180,6 @@ classes:
       - news/announcements/the-sweep-was-never-told
       - news/announcements/website-local-preview-navigation-fixed
       - news/announcements/workspaces-in-memos-and-the-zoo
-      - portal/overview
-      - portal/schemas
   maintained_current:
     direction: S-rep
     rule: "permanent route with a replaceable present-state region; refresh from named authorities and expose as-of date, evidence state, and next gate"
