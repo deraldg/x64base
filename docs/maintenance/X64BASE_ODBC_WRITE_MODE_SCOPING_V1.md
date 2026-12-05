@@ -1,9 +1,10 @@
 # x64base ODBC write mode -- scoping and rulings V1 (AIF-177)
 
 Status: **design and scoping only, review-needed. No code changed.**
-Rulings OW1-OW12: **proposed 2026-12-04**, section 3. Five are on decision cards
-in the project thread; the other seven are recommendations that stand unless the
-owner objects.
+Rulings OW1-OW12: section 3. **OW1, OW2, OW4, OW5, OW7 and OW10 ruled by the
+owner 2026-12-04 PT** (five decision cards, each the recommended option, and OW7
+in the project thread). OW3, OW6, OW8, OW9, OW11 and OW12 are recommendations
+that stand unless the owner objects.
 Owner: `member.derald`. Author: `member.ai.claude` (project thread "Scope ODBC
 write mode"). Date: 2026-12-04 (PT).
 Baseline: `development` at `7b4dcb6d2`, working tree on Grimwood as of this date.
@@ -33,6 +34,10 @@ same guarantees the CLI's SQLsel DML has today: write-ahead journal, one group
 decision for a multi-table transaction, no silent truncation, NULL only where a
 field is declared NULL.
 
+Owner framing (2026-12-04): **the ODBC driver must carry most of the CLI's
+engine functionality, without the bells and whistles.** Indexing, the table
+buffer, the journal, group commit and locking are engine, not bells.
+
 The SQL side already exists. The problem is where it lives: the whole DML path
 (SQLsel INSERT/UPDATE/DELETE, the table buffer, group commit, the journal) is
 compiled only into the CLI and keeps its state per process. The driver compiles
@@ -52,12 +57,14 @@ The shape recommended here:
 5. **ODBC transaction semantics follow the ODBC/SQL standard** where the CLI
    differs: a failed commit is rolled back and reported (OW5); a failed statement
    undoes only itself (OW6).
-6. **Never a silent wrong index or memo.** Indexes are maintained inside the
-   commit, and until that lands, writes to indexed tables are refused (OW7). Memo
-   columns are refused in the first slice, then written copy-on-write (OW8).
+6. **Never a silent wrong index or memo.** The driver builds with indexing on and
+   LMDB off: a disk `.cdx` falls back to native CDX-V64 sorted indexing, as in a
+   vRAM workspace, and every index of a written table is brought up to date
+   inside the commit (OW7, owner ruling). LMDB is turned on later. Memo columns
+   are refused in the first slice, then written copy-on-write (OW8).
 7. **Network shares wait for host-aware lock reclamation** (OW12, AIF-178 F-4).
 
-Section 15 orders the work into thirteen steps; section 14 is the proof plan.
+Section 15 orders the work into fourteen steps; section 14 is the proof plan.
 
 ---
 
@@ -72,6 +79,7 @@ Section 15 orders the work into thirteen steps; section 14 is the proof plan.
 | F5 | D6 reader files: JOIN readers are refused while a foreign table lock exists, and writers are refused while a foreign reader exists. Single-table SELECT takes no lock. | hand-off s10 D6 [RULED]; `include/xbase_locks.hpp:98-100` [V] |
 | F6 | The commit applies record by record. An unlocked single-table reader can therefore see part of a multi-row commit. | `src/cli/cmd_commit.cpp:363-530` (per-record apply) [V]; the torn read itself [I, not measured] |
 | F7 | The driver is built with indexes OFF. COMMIT maintains CDX/LMDB per record only under `SET INDEXTXN ON` (default OFF). Otherwise it marks the area stale and rebuilds CNX/INX for the **active order only**. The stale mark lives in process memory. | `bindings/odbc/CMakeLists.txt:9-10`; `cmd_commit.cpp:17-24`, `:156-160`, `:431-492`, `:537-600`; `include/cli/table_state.hpp:171-205` [V] |
+| F7a | The pieces for an LMDB-free index build exist. `DOTTALK_INDEX_MODE=LEGACY` builds `xindex` without LMDB. The native CDX-V64 backend (`CdxNativeBackend`) serves a `.cdx` with no LMDB, but only a `.cdx` under a mounted ramfs root is routed to it; a disk `.cdx` always goes to the LMDB `CdxBackend` and fails without an LMDB env. Native CDX does not maintain incrementally: `upsert`/`erase` only set `stale_` ("batch-family contract"), and `rebuild()` rewrites the container. CNX has realtime maintenance (XIDX-TXN-02 M1). The index manager already reports a false-to-true `wasStale()` transition across an apply as "not maintained". | `CMakeLists.txt:220-245`; `src/xindex/index_manager.cpp:111-125` (ramfs route), `:200-230` (disk route, LMDB env gate), `:700-708`; `src/xindex/cdx_native_backend.cpp:381-420`, `:523-537`; knowledge `FACT_CDX_FALLS_BACK_TO_CNX_MODE_IN_A_VDISK`; `SESSION_CLOSEOUT_CNX_REALTIME_INDEX_MAINTENANCE_2026-07-31.md` [V] |
 | F8 | SQLsel refuses memo-field DML "until the memo store joins the DBF WAL atomicity boundary". AIF-061 (memo/WAL atomicity) is design-intended, not started. AIF-178 M2 syncs the memo before the DBF. Non-x64 memo writes are refused everywhere. | `sqlsel_statement.cpp:4762-4763`; `docs/maintenance/AI_MEMO_WAL_ATOMICITY_LANE_V1.md:3`; AIF-178 closeout; commit `b82238c60` [V] |
 | F9 | NULL: stored only in a field declared NULL, otherwise refused naming the field. An INSERT that omits a nullable column stores NULL (R2); a non-nullable omitted column stays blank. | `sqlsel_statement.cpp:4736-4770`, `:5085-5094` [V] |
 | F10 | A statement that fails **validation** leaves an explicit transaction open. A statement that fails **while staging** (capacity, buffer, journal) rolls back the whole transaction, explicit or not. Journal lines are appended per staged change, so a half-staged statement has already written lines to the `.tbj`. | `sqlsel_statement.cpp:5097-5106` (INSERT; UPDATE `:5222-5230`, DELETE `:5288-5296`), `:4812-4860` (`journal_note_change` at `:4849`) [V] |
@@ -100,7 +108,10 @@ the journal's R1 check, by accident.
 | B. Embed the CLI engine in the driver, one writer per process | Link the shell engine; DML from any connection is serialized through it; a second connection that writes while another holds a transaction is refused. | M | Not recommended. It ships sooner, but the restriction is invisible to clients (two pooled connections in one .NET app collide), stdout and global settings come along, and the extraction has to happen later anyway. |
 | C. Out-of-process server | The driver forwards DML to a long-running x64base process. | XL | Parked. This changes the product from a file-based driver into a client/server one. |
 
-**OW1 [REC, decision card]: option A.**
+**OW1 RULED (owner, decision card, 2026-12-04 PT): option A.** It is also the owner's framing: the
+driver carries most of the CLI engine, minus the bells and whistles (shell
+verbs, help, browsers, LabTalk, reports). Option A is how that engine gets
+into the driver once, not twice.
 
 ---
 
@@ -108,16 +119,16 @@ the journal's R1 check, by accident.
 
 | # | Topic | Proposal | How decided |
 | --- | --- | --- | --- |
-| OW1 | Architecture | Extract the DML core with per-connection state (section 2). | **Card** |
-| OW2 | Write access | Off by default. The connection string opts in (`ACCESS=READWRITE`). DML on a read-only connection gets `25006`. (Section 4.1.) | **Card** |
+| OW1 | Architecture | Extract the DML core with per-connection state (section 2). | **RULED** (owner, card, 2026-12-04 PT): option A |
+| OW2 | Write access | Off by default. The connection string opts in (`ACCESS=READWRITE`). DML on a read-only connection gets `25006`. (Section 4.1.) | **RULED** (owner, card, 2026-12-04 PT): opt-in, default read-only |
 | OW3 | Lock owner, granularity | Each ODBC connection is its own lock owner (`new_owner()`). Writers stay **table-level**; record-level writer concurrency is parked (section 5.3). | REC |
-| OW4 | Readers vs writer | A write-intent lock at enlistment, with readers allowed. Commit-time exclusivity with a "pending" flag. Single-table SELECT also takes the D6 reader file. (Section 5.2.) | **Card** |
-| OW5 | Failed commit over ODBC | Roll back and report. A `40001` always means the whole transaction was rolled back. The CLI keeps its hold-open rule. (Section 4.3.) | **Card** |
+| OW4 | Readers vs writer | A write-intent lock at enlistment, with readers allowed. Commit-time exclusivity with a "pending" flag. Single-table SELECT also takes the D6 reader file. (Section 5.2.) | **RULED** (owner, card, 2026-12-04 PT): option A |
+| OW5 | Failed commit over ODBC | Roll back and report. A `40001` always means the whole transaction was rolled back. The CLI keeps its hold-open rule. (Section 4.3.) | **RULED** (owner, card, 2026-12-04 PT): option A |
 | OW6 | Failed statement in a transaction | Statement-level atomicity: the failing statement leaves no trace and the transaction continues. (Section 4.4.) | REC |
-| OW7 | Indexes | Every index the table has is maintained inside the commit. Until a family is maintained, writes to tables carrying that family are refused `0A000`. Never silently stale. (Section 7.) | REC |
+| OW7 | Indexes | Driver builds with indexing ON and LMDB OFF; a disk `.cdx` falls back to native CDX-V64 sorted indexing (the vRAM path). Every index of a written table is up to date before the commit releases the table. LMDB is turned on later, when the rest is smooth. Never silently stale. (Section 7.) | **RULED** (owner, 2026-12-04) |
 | OW8 | Memo | First slice refuses memo-column writes (`0A000`). Then measure the x64 memo store and write memos copy-on-write if it never overwrites in place; otherwise wait for AIF-061. (Section 8.) | REC |
 | OW9 | NULL vs blank | Same rules as SQLsel DML. With the D1 blank-as-NULL opt-in on, a NULL written to a non-nullable D or L field stores blank, so a read-modify-write round-trips. (Section 9.) | REC |
-| OW10 | Writable formats | x64 tables only. dBASE / FoxPro 2.6 / VFP tables are read-only over ODBC: `0A000`. (Section 11.) | **Card** |
+| OW10 | Writable formats | x64 tables only. dBASE / FoxPro 2.6 / VFP tables are read-only over ODBC: `0A000`. (Section 11.) | **RULED** (owner, card, 2026-12-04 PT): option A |
 | OW11 | Transaction-control text | `BEGIN` / `COMMIT` / `ROLLBACK` sent as SQL text are refused `0A000`; use `SQLEndTran` and `SQL_ATTR_AUTOCOMMIT`. (Section 4.2.) | REC |
 | OW12 | Network shares | Writes are refused when the data root is on a remote drive or UNC path, until AIF-178 F-4 (host-aware stale rule) is fixed and SMB behaviour is measured. (Section 5.5.) | REC |
 
@@ -320,36 +331,95 @@ driver returns no "last insert id" in v1.
 
 ---
 
-## 7. Index guarantees (OW7)
+## 7. Index guarantees (OW7, owner ruling 2026-12-04)
 
-F7 means an ODBC commit today would leave every index stale with no persistent
-trace: another process's `SEEK` would then return wrong answers silently.
+Owner, verbatim: "It is simpler than you think to add the indexing since we have
+tried to stay orthogonal about so much of our design. Fold in CDX without LMDB
+to start. It will fall back to simple sorted indexing like when we run a
+database in vRAM. When everything is smooth - we turn on LMDB."
 
-[REC] Rules:
+F7 is the reason it is needed: an ODBC commit with no index code would leave
+every index stale, and another process's `SEEK` would return wrong answers with
+no message. F7a is why it is cheap: the LMDB-free index family is already built
+and in use for vRAM workspaces.
 
-1. **Every index bound to the table is maintained inside the commit**, every
-   tag, not only the active order. The write build of the driver links
-   `xindex` and runs the `SET INDEXTXN ON` path unconditionally for ODBC
-   commits (CDX/LMDB via `index_hooks`; CNX through its realtime maintenance,
-   `SESSION_CLOSEOUT_CNX_REALTIME_INDEX_MAINTENANCE_2026-07-31.md`; INX through
-   rebuild before the table lock drops).
-2. **An index that fails to update after the decision row** leaves the data
-   committed. The client gets `01000` with `SQL_SUCCESS_WITH_INFO`, and the index
-   must carry a **persistent** "needs rebuild" mark that every opener honours by
-   rebuilding or refusing ordered access. The in-memory stale flag (F7) is not
-   enough across processes. If no persistent mark exists for a family, that
-   family stays fail-closed (rule 3).
-3. **Fail-closed until then.** While a family is not yet maintained by the
-   driver (rules 1 and 2 proven by a probe), DML on a table that has an index
-   file of that family, found by the engine's own naming rules for the table, is
-   refused `0A000` "table <t> has a <family> index that ODBC writes cannot
-   maintain yet". Index-free x64 tables are writable from the first slice.
-4. A standalone index the engine does not bind to the table cannot be found
+### 7.1 Build
+
+- The driver (and the `sqlsel_dml` core it links, WM-3) builds `xindex` the way
+  `DOTTALK_INDEX_MODE=LEGACY` does: `DOTTALK_HAS_XINDEX=1`, `DOTTALK_WITH_INDEX=0`,
+  `lmdb_backend.cpp` excluded, no LMDB link. Replace the spike's
+  `DOTTALK_HAS_XINDEX=0 DOTTALK_WITH_INDEX=0` (`bindings/odbc/CMakeLists.txt:9-10`).
+- A 32-bit driver build becomes possible with the same switch, since LMDB's
+  32/64-bit portability problem (PDLC open item ODBC-X86) does not arise.
+
+### 7.2 Routing a disk `.cdx` without LMDB
+
+- When the build has no LMDB, `IndexManager::openCdx` routes a **disk** `.cdx` to
+  `CdxNativeBackend`, exactly as it routes a ramfs `.cdx` today
+  (`index_manager.cpp:111-125`), instead of reaching the LMDB env gate
+  (`:200-230`). It is a build-time choice in the orthogonal index layer, not an
+  ODBC special case. The CLI's own LEGACY build gets the same behaviour for free.
+- Keep the AIF-110/AIF-157 fingerprint checks that apply to the container
+  (`cdx_meta`), so a container whose table layout changed is refused, not served.
+- CNX and INX open as they do today.
+
+### 7.3 What a write does to each family
+
+| Family | During the transaction | At commit, after apply, before the table lock is released |
+| --- | --- | --- |
+| CNX | nothing (rows are staged in the buffer) | realtime per-record maintenance (XIDX-TXN-02 M1), as `SET INDEXTXN ON` does in the CLI |
+| native CDX-V64 (disk or vRAM) | nothing | `upsert`/`erase` only mark it stale (F7a), so the commit **rebuilds every stale tag of every container bound to the table** |
+| INX (legacy) | nothing | reindex |
+
+Rules:
+
+1. **Every tag of every index bound to the table**, not only the active order.
+   The CLI's `auto_reindex_if_needed` rebuilds only for the active order
+   (`cmd_commit.cpp:555-560`). The ODBC commit must not inherit that limit,
+   because an ODBC connection usually has no active order at all.
+2. **Inside the lock window.** The rebuild runs while the writer still holds
+   the exclusive (pending) state of OW4. No reader can open the table between
+   "rows applied" and "index current". If OW4 is not taken, it runs before the
+   table lock is released, with the same effect.
+3. **Failure after the decision row.** The data is committed. The client gets
+   `SQL_SUCCESS_WITH_INFO` with `01000`, and the container gets a **persistent**
+   needs-rebuild mark (in the `cdx_meta` sidecar or the container header) that
+   every opener honours by rebuilding before ordered access, or by refusing
+   ordered access. The in-process stale flag (F7) is not visible to other
+   processes, so it is not enough.
+4. **Cost and the later speed-up.** A rebuild per commit is O(table) per
+   container. That is acceptable for the first write release and matches how
+   vRAM workspaces already work. [REC] The follow-up is realtime upsert/erase
+   for native CDX, the same change CNX got in XIDX-TXN-02 M1. It is a
+   performance step, not a correctness step.
+5. **A standalone index the engine does not bind to the table** cannot be found
    and is not maintained, as in every xBase engine. Document it; do not guess.
-5. LMDB is not portable between 32- and 64-bit processes (PDLC open item
-   ODBC-X86). The write release is 64-bit only.
 
----
+### 7.4 Tables whose index data lives in LMDB (the one guard)
+
+A table indexed by an LMDB-built CLI keeps its sorted data in an LMDB env
+(`lmdb/.../<name>.cdx.d`), and the `.cdx` holds the tag definitions (knowledge
+`FACT_CDX_AND_CNX_ARE_CONTAINERS_NOT_THE_INDEX`). An LMDB-free driver that
+writes rows maintains its native index but cannot touch that env, so the CLI's
+LMDB index would be stale.
+
+- **Measure first (WM-8):** does the CLI's LMDB open path (the AIF-110/AIF-157
+  fingerprint guard) detect a table changed by another writer, and then rebuild
+  (`BUILDLMDB`) or refuse ordered access? Probe
+  `index.lmdb-cli-after-odbc-write`.
+- **If it does:** writes are allowed. The driver also marks the LMDB store
+  needs-rebuild through the same persistent mark as 7.3 rule 3.
+- **If it does not:** DML on a table that has an LMDB env is refused `0A000`
+  "table <t> is indexed in LMDB; ODBC writes will maintain it once LMDB is on in
+  the driver", until WM-14. This is the only index refusal left.
+
+### 7.5 Turning on LMDB (WM-14)
+
+When the write path is smooth: build the driver with `DOTTALK_INDEX_MODE=LMDB`,
+restore the disk `.cdx` LMDB route, maintain LMDB inside the commit through
+`index_hooks` (the `SET INDEXTXN ON` path), lift the 7.4 guard, and keep the
+LEGACY build as the 32-bit and vRAM configuration. The harness then runs both
+builds.
 
 ## 8. Memo (OW8)
 
@@ -461,7 +531,7 @@ parsing text.
 | journal refused R3 (kept committed log) / R4 (I/O) | `HY000`, no retry advice for R3 | rolled back |
 | commit not decided: contention / other | `40001` / `HY000` | rolled back (OW5) |
 | committed, a member's apply or an index update unfinished | `01000` with `SQL_SUCCESS_WITH_INFO` | committed |
-| UPDATE/DELETE without WHERE (D4); memo write (OW8); foreign format (OW10); index family not maintained (OW7); transaction-control text (OW11) | `0A000` | statement failed, transaction continues (OW6) |
+| UPDATE/DELETE without WHERE (D4); memo write (OW8); foreign format (OW10); LMDB-indexed table while LMDB is off, only if 7.4's measurement requires it (OW7); transaction-control text (OW11) | `0A000` | statement failed, transaction continues (OW6) |
 | NULL into non-nullable | `23000` | statement failed, continues |
 | too wide / out of range / not a number / bad date | `22001` / `22003` / `22018` / `22007` | statement failed, continues |
 | buffer capacity | `HY000` with the limit | statement failed, continues |
@@ -525,12 +595,13 @@ count) and fails on any other byte change in the DBF, memo or index files.
 | Access mode | `write.readonly-default` (`25006`), `write.access-readwrite`, `write.access-attr-substituted` (`01S02`) |
 | Autocommit DML | `write.insert` (row count 1; a second connection sees it), `write.update-param`, `write.delete-param`, `write.multi-row-values`, `write.no-where` (`0A000`, D4), `write.rowcount-zero` |
 | Values (OW9) | `write.null-nullable`, `write.null-not-nullable` (`23000`), `write.blank-as-null-roundtrip` (D/L with opt-in), `write.empty-string-c`, `write.empty-numeric` (`22018`), `write.overwide` (`22001`), `write.overflow` (`22003`), `write.decimals` (`01S07`) |
-| Gates | `write.foreign-format` (VFP and dBASE fixtures, `0A000`), `write.memo` (`0A000`, first slice), `write.indexed-table` (`0A000` until WM-8, then GAP-CLOSED), `write.txn-text` (`0A000`), `write.network-share` (UNC root, `HY000`) |
+| Gates | `write.foreign-format` (VFP and dBASE fixtures, `0A000`), `write.memo` (`0A000`, first slice), `write.txn-text` (`0A000`), `write.network-share` (UNC root, `HY000`) |
 | Transactions | `txn.commit`, `txn.rollback` (all files byte-identical to before), `txn.read-own-writes` (D3), `txn.no-dirty-read` (second connection), `txn.statement-atomic` (third INSERT fails, first two survive, transaction alive, journal length restored), `txn.multi-table` (one group decision), `txn.autocommit-on-commits`, `txn.disconnect-open` (`25000`), `txn.capacity` |
 | Locking (OW3/OW4) | `lock.two-conn-one-process` (second writer gets `40001` and is rolled back; the first is untouched), `lock.two-processes`, `lock.reader-during-staging` (allowed), `lock.commit-with-reader` (`40001`, rolled back), `lock.pending-blocks-new-reader`, `lock.single-select-not-torn`, `lock.cli-replace-refused`, `lock.cli-holds-odbc-refused` |
+| Indexes (OW7) | `index.cnx-maintained`, `index.native-cdx-maintained` (disk `.cdx`, no LMDB: after an ODBC INSERT/UPDATE/DELETE, CLI `SEEK` in another process finds the new key and not the old one), `index.all-tags` (a non-active tag is current too), `index.reader-never-stale` (reader during commit refused, after commit current), `index.rebuild-fails-after-decision` (`01000`, persistent mark, next opener rebuilds), `index.lmdb-cli-after-odbc-write` (7.4 measurement) |
 | Journal (s5.5) | `journal.r2-foreign-owner` (`40001`, no table bytes changed), `journal.r3-kept-log` (`HY000`, not retryable) |
 | Crash (s10) | test-only hook `X64BASE_ODBC_TEST_CRASH_AT=prepare|decision|apply-1`, compiled in test builds only: `crash.before-decision` (nothing applied after reopen), `crash.after-decision` (replayed by a read-write connection; read-only connection refuses), `crash.stale-lock-reclaimed` |
-| Visibility (s6) | `vis.cli-sees-commit` (CLI `LIST` in another process), `vis.cli-sees-append` (record count refresh), `vis.cli-seek-after-insert` (after WM-8) |
+| Visibility (s6) | `vis.cli-sees-commit` (CLI `LIST` in another process), `vis.cli-sees-append` (record count refresh), `vis.cli-seek-after-insert` |
 | Clients | `.NET` `OdbcTransaction` commit/rollback and `ExecuteNonQuery` row counts; Access linked table update (manual, WM-11); DBeaver or LibreOffice Base if available |
 
 **Oracle.** Run each DML probe's script through SQLite as well and compare the
@@ -559,16 +630,17 @@ with a Good Neighbor block, commit of own hunks only. ODBC step numbers
 | WM-4 | Statement savepoint (OW6), commit-failure policy per context (OW5). | WM-3 | M |
 | WM-5 | D3: SELECT overlays the context's staged rows inside a transaction; `SQLSEL_BUFFER_VIS` stays green outside. | WM-3 | M |
 | WM-6 | Lock ladder (OW4) in `xbase_locks`: intent kind, pending flag, commit-time reader check; single-table SELECT reader file; `LOCK WHO` shows intent/pending; multi-process tests. | WM-3 | M |
-| WM-7 | **Driver write mode, index-free x64 tables**: OW2 access, autocommit attribute, `SQLEndTran`, DML through `SQLExecDirect`/`SQLPrepare` (markers rendered as today), `SQLRowCount`, isolation attribute, `SQLGetInfo` (12.1), gates OW7-interim/OW8/OW10/OW11/OW12, D4, recovery-on-open (s10). All `write.*`, `txn.*`, `lock.*`, `journal.*` probes. | WM-4, WM-5, WM-6 | L |
-| WM-8 | Index maintenance in the commit (OW7 rules 1-2): write build links `xindex`; persistent needs-rebuild mark; lift the fail-closed gate per family as its probe passes. | WM-7 | M-L |
+| WM-7 | **Driver write mode**: OW2 access, autocommit attribute, `SQLEndTran`, DML through `SQLExecDirect`/`SQLPrepare` (markers rendered as today), `SQLRowCount`, isolation attribute, `SQLGetInfo` (12.1), gates OW8/OW10/OW11/OW12, D4, recovery-on-open (s10). All `write.*`, `txn.*`, `lock.*`, `journal.*` probes, first on index-free x64 fixtures. | WM-4, WM-5, WM-6 | L |
+| WM-8 | **Indexes without LMDB (OW7, ruled)**: driver and core build LEGACY-style `xindex` (7.1); disk `.cdx` routes to native CDX-V64 when LMDB is not built (7.2); commit maintains CNX realtime and rebuilds every stale native CDX / INX tag inside the lock window (7.3); persistent needs-rebuild mark; the 7.4 LMDB measurement and, only if needed, its guard. All `index.*` probes. Can be built in parallel with WM-7 once WM-3 lands. | WM-3 (WM-7 for the probes) | M |
 | WM-9 | Crash probes and the test-only crash hook. | WM-7 | M |
 | WM-10 | Memo store measurement, then copy-on-write memo writes and `SQLPutData` (OW8), or a recorded hand-off to AIF-061. | WM-7 | M |
 | WM-11 | Client matrix: .NET transactions, Access linked tables (needs `SQLStatistics` with a unique index), DBeaver/LibreOffice; each finding becomes a probe. | WM-8 | M |
 | WM-12 | Network shares: AIF-178 F-4 host-aware stale rule, SMB measurement, lift OW12. | WM-7 | M |
 | WM-13 | Contract doc section, hand-off update, user manual page, release note. First write release = WM-1..WM-9 plus WM-13. | - | S |
+| WM-14 | **Turn on LMDB** in the driver when the rest is smooth (7.5): LMDB build, disk `.cdx` LMDB route, in-commit LMDB maintenance, lift the 7.4 guard, keep LEGACY as the 32-bit/vRAM build. Optional before it: realtime upsert/erase for native CDX (7.3 rule 4). | owner's go | M |
 
 Critical path to a first write release: WM-1, WM-2, WM-3, then WM-4/5/6 in any
-order, then WM-7, WM-8, WM-9, WM-13.
+order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when the owner says it is smooth.
 
 ---
 
@@ -585,3 +657,11 @@ agreed next ODBC step; documentation only, Codex implements).
 VERIFY: re-read the `file:line` citations in section 1 at the current HEAD.
 UNDO: delete this file.
 RESIDUE: none.
+
+UPDATE 2026-12-04 (follow-up to c2cbda8a1): OW7 rewritten to the owner's
+ruling (build with CDX indexing and without LMDB; disk `.cdx` falls back to
+native CDX-V64 sorted indexing as in vRAM; maintain, do not refuse; LMDB later).
+Added F7a, section 7.1-7.5, the index probes, WM-8 rewritten, WM-14 added, and
+the owner's "most of the CLI without the bells and whistles" framing.
+The same day the owner ruled OW1, OW2, OW4, OW5 and OW10 on decision cards
+(all option A); section 3 records them.
