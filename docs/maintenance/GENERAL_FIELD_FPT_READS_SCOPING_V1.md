@@ -631,10 +631,9 @@ an ODBC commit.
 
 **Lane.** New AIF-180 for VFP and dBASE memo files (reader, `.dbt` slot,
 writer, PACK/ZAP, code pages). G content as a DTX object type stays in
-AIF-070. Pending, not done here: the AIF-180 intake-queue row and its
-`projects.yaml` lane entry. Both files carry other sessions' uncommitted edits
-today, so the row waits until they are clean. The claim file is the
-allocation of record until then.
+AIF-070. The AIF-180 intake-queue row and its `projects.yaml` entry (under
+`project.x64base.runtime`, with the W0 and reader proofs) were added
+2026-12-05.
 
 ## 9. What this does not claim
 

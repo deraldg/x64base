@@ -108,8 +108,9 @@ Run from `D:\code\ccode` unless noted.
    justify a separate source lane. It is the step that gets forgotten -- it was
    forgotten on the 2026-09-12 promotion itself and caught only by the owner
    afterwards -- which is precisely why it is now gating rather than advisory.
-3a. **Run the suite in staging. GATING.** `./datarun` then `REGRESSION ALL` in
-   `C:\x64base`. A CLEAN BUILD PROVES NOTHING ABOUT THE PUBLISHED DATA, and on
+3a. **Run the suite in staging. GATING.** `./datarun` then
+   `REGRESSION CURATED SUITE` in `C:\x64base` (`REGRESSION ALL` is retired and
+   refuses, AIF-174). A CLEAN BUILD PROVES NOTHING ABOUT THE PUBLISHED DATA, and on
    2026-09-12 that gap was measured: staging built the 1.1 engine and then four
    specs reported "script not found", INDEX_X64 ran against a fixture that is
    deliberately never published and reported no failure at all, and three

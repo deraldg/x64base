@@ -2,7 +2,7 @@
 
     GENERATED FILE. Do not edit; edits are overwritten.
     generator   : labtalk/ai_portal/generate_tier0_state.py
-    generated_utc : 2026-12-05T00:04:34Z
+    generated_utc : 2026-12-05T00:24:28Z
     lane        : AIF-082 (6.1)
 
 Before relying on this snapshot, run the generator with --check.
@@ -10,8 +10,8 @@ Before relying on this snapshot, run the generator with --check.
 ## Tree
 
     branch        : development
-    HEAD          : 83dbe5e85  (2026-12-04)
-    upstream      : 83dbe5e85
+    HEAD          : 27900da97  (2026-12-04)
+    upstream      : 27900da97
     unpushed      : 0 commit(s) ahead of upstream
 
 ## Declared target
@@ -26,19 +26,18 @@ Before relying on this snapshot, run the generator with --check.
 ### Latest dated closeout filename (all lanes; context only)
 
     file          : SESSION_CLOSEOUT_ODBC018_2026-12-04.md
-    commits behind HEAD : 21
+    commits behind HEAD : 22
 
 ## Staleness warnings
 
 - Untracked closeout(s): SESSION_CLOSEOUT_AIF171_PHASE8_REPAIR_PLAN_2026-10-15.md, SESSION_CLOSEOUT_AIF171_PHASE8_M4_PLAN_2026-10-15.md (+16 more).
-- The global dated closeout is 21 commit(s) behind HEAD. Read the assigned lane's handoff and `git log` for its actual state.
-- Claim(s) with no intake row, so they read as ABANDONED from HEAD: AIF-180. Same shape as AIF-062/078/080.
+- The global dated closeout is 22 commit(s) behind HEAD. Read the assigned lane's handoff and `git log` for its actual state.
 
 ## Claimed lanes (newest first)
 
 | AIF | lane | steward | intake row |
 | --- | --- | --- | --- |
-| AIF-180 | legacy_memo_files_vfp_dbase | member.ai.claude.cowork | **MISSING** |
+| AIF-180 | legacy_memo_files_vfp_dbase | member.ai.claude.cowork | yes |
 | AIF-179 | identity-catalog-write-gate | member.ai.claude.cowork | yes |
 | AIF-178 | wal-snapshot-s0 | member.derald | yes |
 | AIF-177 | x64base-odbc | member.ai.codex | yes |

@@ -38,7 +38,7 @@ projects:
     status: active_beta
     root: D:/code/ccode
     owner_repo: deraldg/x64base
-    lanes: [engine, cli, export_sdf, ddl_schema_pdlc, sql_family, x32_traditional_xbase_support, dotscript, help, selfdoc, contracts, gui, arctictalk_tui_workbench, retro_launchpad, maintenance, memo]
+    lanes: [engine, cli, export_sdf, ddl_schema_pdlc, sql_family, x32_traditional_xbase_support, dotscript, help, selfdoc, contracts, gui, arctictalk_tui_workbench, retro_launchpad, maintenance, memo, legacy_memo_files_vfp_dbase]
     docs:
       - README.md
       - AI_PORTAL.md
@@ -60,6 +60,28 @@ projects:
       - docs/maintenance/RAM_MINIDB_MEMO_WORKSPACE_OPERATIONS_V1.md
       - docs/maintenance/AI_MEMO_WAL_ATOMICITY_LANE_V1.md
       - docs/maintenance/WORKSPACE_MEMO_RESIDENCE_PLAN_V1.md
+      - docs/maintenance/GENERAL_FIELD_FPT_READS_SCOPING_V1.md
+    related_aif_legacy_memo_files: >-
+      AIF-180 (claimed 2026-12-04, lane legacy_memo_files_vfp_dbase): VFP and
+      dBASE memo files -- .fpt reader, .dbt slot, writer, PACK/ZAP, code pages.
+      Rulings W-a..W-g accepted 2026-12-04. BACKGROUND ONLY, worked when the
+      owner says there is idle time; never ahead of ODBC (AIF-177), which has
+      any shared file first. G content as a DTX object type stays in AIF-070.
+      Design and rulings: docs/maintenance/GENERAL_FIELD_FPT_READS_SCOPING_V1.md
+      sections 8c and 8e.
+    proofs:
+      - >-
+        AIF-180 W0 (b82238c60): every write into an M/G/P field of a non-x64
+        table refused until an FPT writer exists (VFPX categories, also under
+        TABLE BUFFER ON, .fpt byte-equal after); CREATE VFP table opened in
+        VFP 9, VFP wrote a memo, DotTalk++ read it back; COPY TO AS refusals;
+        seed unit-tested. Main CTest 46/46, curated suite 39/39. Windows, MSVC
+        Release.
+      - >-
+        AIF-180 read-only .fpt reader (6f212aeb6): DISPLAY, LIST and
+        expressions show VFP text memos and refuse unreadable ones by reason;
+        unit test added. ODBC consumer (c0a094eac, AIF-177): ODBC-FPT gate PASS
+        93/0 FAIL, bindings ctest 3/3.
     publication_staging: C:/x64base
     publication_target: github.com/deraldg/x64base
     notes: Authoritative active development source and runtime truth for DotTalk++ / x64base. The current workspace branch is inspected, not invented per AI chat. Clean relevant work is selectively promoted to C:/x64base for publication.
