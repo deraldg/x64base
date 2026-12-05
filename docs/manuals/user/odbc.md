@@ -87,6 +87,13 @@ the driver name (section 2), or type the name. `Get-OdbcDsn` still warns
 "Registry is corrupt" for an x64base DSN: the driver has no setup dialog
 (`ConfigDSN`) yet.
 
+**If LibreOffice says "Data source name not found" (IM002) after you set up
+the DSN,** close every LibreOffice window, including the Quickstarter, and
+open the `.odb` again. Measured 2026-12-05: a LibreOffice running while the
+DSN and driver name were being registered kept reporting IM002; a LibreOffice
+started later opened the same document and connected. Which step cleared it
+was not pinned down.
+
 `DSN=` in a connection string reads the DSN's keys; `ACCESS` in the connection
 string wins over the DSN's, and `DATABASE` may come from one or the other, not
 both. `SQLConnect` takes a DSN name. Empty `UID` and `PWD` are accepted (clients
@@ -98,7 +105,7 @@ send them); a non-empty one is refused, never ignored.
 | --- | --- | --- | --- |
 | .NET `System.Data.Odbc` | `DRIVER=` or `DSN=` | queries, parameters (DateTime, decimal, byte[], long text), transactions, `OdbcCommandBuilder` on a keyed table | isolation other than ReadCommitted is `HYC00`; a table with no PRIMARY key has no key for CommandBuilder |
 | Access (linked tables, 64-bit) | `ODBC;DSN=x64dev;` | link, edit, add (key minted), delete, dates, memos, pass-through SQL, rollback | a table with no PRIMARY key links read-only until Access is told a unique column (a pseudo-index) |
-| LibreOffice Base | ODBC, DSN `x64dev` | connect, list tables, read, UPDATE, INSERT (key minted) | measured headless; editing in the table view is being checked |
+| LibreOffice Base | ODBC, DSN `x64dev` | connect, list tables, read, UPDATE, INSERT (key minted) | measured headless, and in the Base table view: edit a cell, add a row (ID shown as AutoField, minted on save) |
 | DBeaver Community | none | | no ODBC in the Community edition (paid editions, or a commercial JDBC-ODBC bridge); recorded as a gap |
 
 Scripts: `tools\odbc_inspect\clients\` (see the README there).

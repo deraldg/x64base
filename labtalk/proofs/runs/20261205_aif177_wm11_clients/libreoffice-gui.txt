@@ -1,0 +1,16 @@
+LibreOffice Base GUI, table data view, 2026-12-05 15:01 PT (Windows host, LibreOffice 26.8, 64-bit)
+Document: x64base-test.odb, data source sdbc:odbc:x64dev (per-user DSN, ACCESS=READWRITE,
+DATABASE = a scratch copy of the inspection fixtures).
+Driven by Claude through desktop control (keyboard, plus a click with the buttons swapped).
+
+Connect: the ODBC trace shows soffice.bin (pid 94492 = 0x1711c) calling SQLDriverConnectW,
+  SQL_SUCCESS. The earlier "Data source name not found" (IM002) no longer reproduces:
+  this LibreOffice was started after the DSN and driver name were registered; which step cleared it is not pinned down.
+Tables: the list shows every fixture table.
+t_primary opened in the data view: CODE/ID, ID shown as <AutoField> on the new-row line.
+Edit:   row ID 2, CODE B -> GUI, saved on leaving the row, no error.
+Insert: new row CODE NEW, ID left blank -> stored with ID 5 (minted; 3 was never used, 4 was the
+  headless run's LO row).
+Read back through a separate .NET System.Data.Odbc connection (DSN=x64dev):
+  1 AA / 2 GUI / 4 LO / 5 NEW
+Screenshot: libreoffice-gui-table-view.jpg

@@ -1823,8 +1823,14 @@ order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when 
     with `SQLGetPrivateProfileStringW`; the driver links `odbccp32` and
     `legacy_stdio_definitions`). A per-user DSN needs no elevation.
     Measured headless through `sdbc:odbc:x64dev`: tables, reads, UPDATE,
-    INSERT with the key minted. Editing in the Base table view is checked by
-    hand.
+    INSERT with the key minted. Measured in the Base GUI the same day
+    (`libreoffice-gui.txt`, with a screenshot): the table view of
+    `t_primary` edits a cell and inserts a row with the ID minted (shown as
+    `<AutoField>`), both read back through a separate .NET connection. The
+    GUI's earlier IM002 ("data source name not found") did not reproduce in
+    a LibreOffice started after the DSN and driver name were registered
+    (which step cleared it is not pinned down); the ODBC trace shows
+    `soffice.bin` connecting with `SQL_SUCCESS`.
   - **Gaps recorded, not fixed:** isolation other than READ COMMITTED
     (`HYC00`, RepeatableRead / Serializable / Snapshot); a table with no
     PRIMARY key has no key for `OdbcCommandBuilder` and links read-only in
