@@ -402,6 +402,28 @@
        Want=@{ Rc='SQL_ERROR'; State='22003'; TableBytes='unchanged' }
        Why='A number too large for N(12,2) is refused 22003.' }
     # gates (OW8, OW10, OW11, OW12)
+    # WM-13: the three OW9 cases WM-7a left unprobed, plus the SQL date and
+    # datetime literal forms, measured through the driver for the user page.
+    @{ Id='write.decimals-over'; Group='write'; Kind='dml'; Tables='customers'
+       Steps=@("UPDATE customers SET CREDIT = 1.257 WHERE CUST_ID = 1")
+       CheckSql='SELECT CREDIT FROM customers WHERE CUST_ID = 1'
+       Want=@{ Rc='SQL_ERROR'; State='22003'; CheckRows=1; First=@('75000.00') }
+       Why='More decimals than N(12,2) holds is refused 22003 and the row is unchanged: the shared type gate refuses it, as REPLACE does. Not rounded with 01S07 (s9 had proposed that).' }
+    @{ Id='write.empty-date'; Group='write'; Kind='dml'; Tables='t_date'
+       Steps=@("INSERT INTO t_date (ID, DAY) VALUES (2, '')")
+       CheckSql='SELECT ID, DAY FROM t_date WHERE ID = 2'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; TableBytes='changed' }
+       Why='An empty string into a D field stores a blank date (the SQL date rule, unchanged since WM-3e-2a). Reading that row back over ODBC is then refused 22007: a blank date is not NULL, and the driver has no blank-policy option yet (D1).' }
+    @{ Id='write.iso-date'; Group='write'; Kind='dml'; Tables='t_date'
+       Steps=@("INSERT INTO t_date (ID, DAY) VALUES (3, '2024-01-15')")
+       CheckSql='SELECT ID, DAY FROM t_date WHERE ID = 3'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; First=@('3','2024-01-15') }
+       Why='ISO YYYY-MM-DD into a D field is stored and reads back as a date.' }
+    @{ Id='write.iso-datetime'; Group='write'; Kind='dml'; Tables='t_stamp'
+       Steps=@("INSERT INTO t_stamp (ID, NAME, STAMP) VALUES (9, 'zone', '2024-01-15T23:30:00-08:00')")
+       CheckSql='SELECT ID, NAME, STAMP FROM t_stamp WHERE ID = 9'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; TableBytes='changed' }
+       Why='An ISO datetime with an offset into a T field is accepted (converted to UTC, s15.2). A T field cannot yet be read back over ODBC (0A000, no decoder), so this checks the write only.' }
     @{ Id='write.foreign-format-dbase'; Group='write'; Kind='dml'; Tables='t_dbase'
        Steps=@("INSERT INTO t_dbase (ID,NAME) VALUES (2,'two')")
        Want=@{ Rc='SQL_ERROR'; State='0A000'; TableBytes='unchanged' }

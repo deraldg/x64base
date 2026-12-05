@@ -1,0 +1,216 @@
+# Writing to x64base Tables over ODBC
+
+```yaml
+page_id: USER-ODBC-01
+title: ODBC write mode
+audience: uses a database client (Excel, .NET, a script) and knows SQL; may not know xBase
+status: DEVELOPMENT-RUNTIME-VERIFIED
+last_verified: 2026-12-05
+runtime_scope: development, Windows x64
+```
+
+> Experimental. This page describes the first write release of the x64base
+> ODBC driver (AIF-177, steps WM-1 to WM-9). Every behaviour below is checked
+> by a probe in the ODBC inspection harness (`tools/odbc_inspect/probes.psd1`,
+> 160 probes plus the 4 added for this page); the probe id is given where it
+> helps. Nothing here is a promise about a build older than 2026-12-05.
+
+## 1. What it is
+
+The x64base ODBC driver lets an ordinary database client read and write
+x64base tables: Excel and Power Query, .NET `System.Data.Odbc`, Python
+`pyodbc`, or anything else that speaks ODBC. It is not a second database. A
+write goes through the same SQL engine (SQLsel), table buffer, write-ahead
+journal, group commit, locks and index maintenance as the same statement typed
+in the DotTalk++ CLI. See [SQLsel](sqlsel.md) for the SQL itself.
+
+## 2. Installing it (development only)
+
+There is no installer yet. On the development machine the driver is
+registered by hand, 64-bit, under the name **`x64base ODBC (experimental)`**,
+with its DLL at `C:\ProgramData\x64base\odbc\x64base_odbc.dll`.
+
+- To update it, build the driver (`ctest --test-dir build -C Release -R
+  odbc_driver_build_and_test` builds it into `build\odbc-check`), close every
+  program that has it loaded (Excel holds it), and copy the new
+  `x64base_odbc.dll` over the old one **from an elevated shell**: the folder
+  belongs to Administrators.
+- The driver is 64-bit. A 32-bit program cannot load it (`IM003`, system error
+  193). On Grimwood the default `pwsh` is the 32-bit one; use
+  `C:\Program Files\PowerShell\7\pwsh.exe`.
+
+## 3. Connecting
+
+```text
+DRIVER={x64base ODBC (experimental)};DATABASE=D:\code\ccode\dottalkpp\data\DBF;ACCESS=READWRITE;
+```
+
+| Key | Meaning |
+| --- | --- |
+| `DRIVER` | the registered name above |
+| `DATABASE` (or `DBQ`) | the folder that holds the tables |
+| `ACCESS` | `READONLY` (the default) or `READWRITE`. Anything else, or the key twice, is refused, as is any other key. |
+
+**A connection is read-only unless it says `ACCESS=READWRITE`.** On a
+read-only connection INSERT, UPDATE and DELETE are refused `25006`
+(`write.readonly-default`). `SQL_ATTR_ACCESS_MODE` can always make a
+connection read-only, but can make it read-write only if the connection
+string allowed it (otherwise `01S02`).
+
+**Point `DATABASE` inside the CLI's data tree** (for example
+`dottalkpp\data\DBF`) when the CLI uses the same tables. A commit records its
+decision in a `sys` folder: the driver uses the nearest `sys` above `DATABASE`
+that already holds engine tables, and the CLI uses its own. With both under one
+data root they share one, and each can finish the other's interrupted commit.
+A folder outside any data root gets its own `DATABASE\sys` on the first commit.
+
+## 4. What you can write
+
+- `INSERT INTO t (a, b) VALUES (...)`, several rows in one VALUES list.
+- `UPDATE t SET ... WHERE ...` and `DELETE FROM t WHERE ...`. **A WHERE clause
+  is required**: without one the statement is refused `0A000`
+  (`write.no-where`). Write `WHERE 1 = 1` if you mean every row.
+- Parameter markers (`?`) with `SQLBindParameter` work for writes as for reads.
+- `SQLRowCount` after a write is the exact number of rows it inserted, updated
+  or deleted. 0 means none matched (`write.rowcount-zero`).
+- One statement per call. A second statement after `;` is refused `0A000`.
+
+**Only x64 tables are writable.** A dBASE, FoxPro or VFP table is refused
+`0A000` "is not an x64 table; dBASE, FoxPro and VFP tables are read-only over
+ODBC" (`write.foreign-format-*`). Those programs do not see x64base locks and
+x64base cannot maintain their index files, so a write could corrupt them.
+Reading them is unaffected.
+
+**Memo columns cannot be written yet.** An INSERT or UPDATE that names a memo
+column is refused `0A000` (`write.memo`). Deleting a row that has a memo is
+allowed.
+
+## 5. Values
+
+Measured through the driver (probe ids in brackets):
+
+| You send | Into | Result |
+| --- | --- | --- |
+| `NULL` | a field declared NULL | stored NULL [`write.null-nullable`] |
+| `NULL` | a field not declared NULL | refused `23000` [`write.null-not-nullable`] |
+| `''` | character | stored blank (spaces), not NULL [`write.empty-string-c`] |
+| `''` | number | refused `22018` [`write.empty-numeric`] |
+| text wider than the field | character | refused `22001`, never cut [`write.overwide`] |
+| a number too large | number | refused `22003` [`write.overflow`] |
+| more decimals than the field holds | number | refused `22003`, row unchanged; not rounded [`write.decimals-over`] |
+| `'2024-01-15'` (ISO) | date | stored [`write.iso-date`]. `'01/15/2024'` (always month first) is the other accepted form, the same SQL rule as in the CLI |
+| `''` | date | **stored as a blank date** [`write.empty-date`]; see the trap below |
+| `'2024-01-15T23:30:00-08:00'` | datetime (T) | stored, converted to UTC [`write.iso-datetime`] |
+
+Text loses trailing spaces when read back (`'abc '` reads as `'abc'`): the
+fixed-width DBF rule.
+
+**Trap: a blank date you write, you cannot read back.** Reading a blank date
+over ODBC is refused `22007` "Blank date/logical is not NULL" (owner ruling D1:
+the driver does not guess whether a blank means NULL). So `''` into a date
+column makes that row unreadable over ODBC until the date is filled in. Use
+NULL for "no date" in a field declared NULL.
+
+**Trap: datetime columns are write-only over ODBC for now.** A T column can be
+written, but selecting it is refused `0A000` until the driver has a datetime
+decoder.
+
+**Trap: some field names carry rules on every table.** The engine applies
+bootstrap constraints by field NAME, in the CLI and over ODBC alike: `STATUS`
+must be `A`, `I` or `S`; `STATE` two upper-case letters; `PRICE`, `AMOUNT` and
+`BALANCE` at least 0; `GPA` 0 to 4; `AGE` and `DRIVER_AGE` at least 16. A
+violation is `23000`.
+
+## 6. Transactions
+
+**Autocommit (the default).** Each statement is its own transaction: it is
+committed, or nothing of it lands.
+
+**Manual commit.** Turn autocommit off (`SQL_ATTR_AUTOCOMMIT` =
+`SQL_AUTOCOMMIT_OFF`, or `OdbcTransaction` in .NET). The first write starts a
+transaction; end it with `SQLEndTran` (COMMIT or ROLLBACK). Turning autocommit
+back on with a transaction open commits it.
+
+- Writing `BEGIN`, `COMMIT` or `ROLLBACK` as SQL text is refused `0A000`
+  "use SQLEndTran or SQL_ATTR_AUTOCOMMIT".
+- A transaction may span several tables. They commit together: one decision,
+  all or none.
+- **A SELECT inside your transaction sees your own uncommitted rows.** Other
+  connections never do.
+- **A failed statement does not end the transaction.** A refused INSERT (a
+  bad value, a NULL where none is allowed) is undone by itself and the rest of
+  the transaction stays open.
+- **A failed commit, or a lock conflict, rolls the whole transaction back** and
+  says so. `40001` means "someone else had the table; retry the transaction".
+  `HY000` means something else stopped it.
+- `SQLDisconnect` with a transaction open is refused `25000`; end the
+  transaction first.
+- Isolation is READ COMMITTED. `SQL_TXN_READ_UNCOMMITTED` is raised to it
+  (`01S02`); REPEATABLE READ and SERIALIZABLE are `HYC00`.
+
+**`01000` on a commit means it DID commit.** If the commit's decision was
+recorded but a table or index could not be finished, you get
+`SQL_SUCCESS_WITH_INFO` with `01000`. The data is committed; the engine
+finishes it the next time the table is opened.
+
+## 7. Other users at the same time
+
+- Two writers on the same table: the second is refused `40001` while the
+  first holds it, in another connection, another process, or the CLI.
+- A reader can read a table that a writer is still staging (it sees the
+  committed rows only). Once the writer starts its commit, a reader is
+  refused `40001` for that moment rather than shown half a commit.
+- The CLI sees an ODBC commit from its next statement, and the driver sees a
+  CLI commit the same way.
+- A table on a network share (a UNC path, or a drive Windows reports as
+  remote) can be read but not written: `HY000`. Lock files are not reliable
+  across machines.
+
+## 8. Indexes
+
+- A table's **CNX** index is kept current by every ODBC write, every tag at
+  once, when the CNX is where the engine looks for it: beside the table, in an
+  `indexes` folder beside it, or under the data root's `indexes` folder. A CNX
+  anywhere else is not maintained.
+- A CNX that cannot be opened stops the write (`HY000`), so a write never
+  leaves an index silently wrong.
+- **A table indexed with an LMDB-backed CDX cannot be written over ODBC yet**:
+  `0A000` "Table <t> is indexed in LMDB; ODBC writes will maintain it once LMDB
+  is on in the driver". Reading it is fine. (Measured: the CLI does not notice
+  rows written past its LMDB index, so allowing the write would leave its
+  SEEK wrong with no message.)
+
+## 9. Crashes and recovery
+
+If a program dies in the middle of a commit:
+
+- **before the decision**: nothing happened. The next opener sees the table as
+  it was (`crash.before-decision`).
+- **after the decision**: the transaction happened. The next **read-write**
+  connection (or CLI `USE`) finishes it before it reads anything
+  (`crash.after-decision-recovers`, `crash.mid-apply`). A **read-only**
+  connection refuses that table with `HY000` "has a committed transaction not
+  yet applied; open it once read-write or in the CLI to recover" rather than
+  show you the old rows (`crash.after-decision-readonly`).
+- An index the recovery could not maintain is marked, and rebuilt by whoever
+  opens it next. The CLI prints `USE: <table>.cnx marked for rebuild`.
+- Locks left by the dead program do not block the next writer
+  (`crash.stale-lock-reclaimed`).
+
+## 10. Not supported
+
+Positioned updates (`SQLSetPos`, `WHERE CURRENT OF`), parameter arrays,
+`CREATE` / `DROP` / `ALTER`, `INSERT ... SELECT`, a last-inserted-id, memo
+writes, writes to non-x64 tables or LMDB-indexed tables, non-ASCII text
+writes, and writes over a network share. Each is refused with a message, never
+ignored.
+
+## 11. Where the evidence is
+
+- Design and the record of every step:
+  `docs/maintenance/X64BASE_ODBC_WRITE_MODE_SCOPING_V1.md` (s15.1).
+- Driver contract: `docs/contracts/X64BASE_ODBC_SPIKE_CONTRACT_V1.md`,
+  section "Write mode".
+- Run the probes yourself:
+  `pwsh -File tools\odbc_inspect\Invoke-OdbcInspection.ps1` (64-bit pwsh);
+  a dated report lands in `tools\odbc_inspect\reports\`.

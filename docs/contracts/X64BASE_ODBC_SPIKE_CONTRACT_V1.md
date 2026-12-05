@@ -3,6 +3,15 @@
 Status: experimental, source-defined, review-needed. Owner: member.derald.
 Lane: AIF-177. Scope: bindings/odbc and additive native read-only open; no distribution.
 
+> **Superseded in part, 2026-12-05 (WM-13).** The paragraphs below describe the
+> read-only spike as it was built. Since WM-1..WM-9 the driver also writes:
+> read-write connections, SQL DML, transactions and index maintenance. Where
+> they disagree, section "Write mode (WM-1..WM-9)" at the end governs. In
+> particular "no mutating method is exposed", "calls are serialized;
+> concurrent calls and SQL transaction isolation are not implemented" and "no
+> SQL parser" are no longer true of the driver as a whole; the native adapter
+> statements about read-only opens still hold for read-only connections.
+
 This first executable spike owns native DbArea cursors per Session. Handles
 belong to exactly one session and are not reused. Disconnect destroys only that
 session's cursors. No engine handle or mutating method is exposed to callers.
@@ -301,3 +310,95 @@ name-indirect function (FIELD, EVAL, EVALUATE) keeps every field. An
 unreferenced field keeps its native text and no consumer reads it. CLI
 execution is unchanged. A table or alias that shares a field's name makes that
 field referenced; this costs a decode, never a wrong answer.
+
+## Write mode (WM-1..WM-9, 2026-12-05)
+
+Design, rulings OW1-OW13 and the per-step record:
+`docs/maintenance/X64BASE_ODBC_WRITE_MODE_SCOPING_V1.md` (s3 rulings, s15.1
+progress). User-facing page: `docs/manuals/user/odbc.md`. This section states
+the contract; each clause names the probe or test that holds it.
+
+**Access (OW2).** `ACCESS=READONLY|READWRITE` in the connection string,
+default READONLY; any other value, a repeated key or an unknown key is refused.
+`SQL_ATTR_ACCESS_MODE` may tighten to read-only, and loosen only as far as the
+connection string allowed (`01S02`). DML on a read-only connection is `25006`
+before it reaches the engine. A read-only connection never writes table bytes
+(fixture byte guard). Probes `write.readonly-default`, `write.access-*`.
+
+**One engine (OW1).** DML runs through the shared SQL core
+(`cmake/X64baseSqlselCore.cmake`, compiled by the CLI and the driver from one
+list; CTest `odbc_driver_build_and_test` builds the driver from the same
+commit). Each read-write connection owns one `sqlsel::DmlContext`: its own lock
+owner, table-state store, buffers, journals and transaction (OW3). No second
+SQL implementation exists in the driver.
+
+**Statements.** `SQLExecDirect` and `SQLPrepare` accept SELECT, INSERT, UPDATE
+and DELETE, one statement per call. `SQLRowCount` after DML is exact. UPDATE
+and DELETE require WHERE (`0A000`, D4). Transaction-control text (BEGIN,
+COMMIT, ROLLBACK, START, END, SAVEPOINT, RELEASE) is `0A000` (OW11).
+
+**Transactions.** Autocommit by default. `SQL_ATTR_AUTOCOMMIT` off begins a
+transaction at the first DML; `SQLEndTran` on a connection or environment
+ends it (no two-phase commit across connections). A multi-table transaction
+commits under one group decision. A failed statement is undone to its mark
+and the transaction continues (OW6). A commit that reaches no decision, and
+any refused enlistment lock, roll the transaction back: `40001` for
+contention, `HY000` otherwise (OW5). A decided commit whose apply or index
+save did not finish returns `SQL_SUCCESS_WITH_INFO` `01000`; it is committed.
+`SQLDisconnect` with a transaction open is `25000`; a session destroyed with
+one open rolls it back. Isolation READ COMMITTED; a SELECT inside a
+transaction sees that transaction's staged rows (D3). Advertised per s12.1:
+`SQL_TC_DML`, READ COMMITTED, `SQL_MULTIPLE_ACTIVE_TXN` Y, `SQL_CB_PRESERVE`.
+Probes `txn.*`, `lock.*`; tests `odbc_dml_context` D1-D15.
+
+**Locks (OW4, ruling A).** Enlistment takes a write-intent table lock: it
+refuses other writers and admits readers; the commit publishes a
+commit-pending mark that refuses new readers and is refused by held reader
+leases. A reader and a committer can both be refused, never both admitted
+(`dottalkpp_lock_protocol_test` G7, G8). A UNC or remote-drive data root
+refuses DML `HY000` (OW12, `write.network-share`).
+
+**Formats and values.** Only x64 tables are writable; dBASE, FoxPro and VFP
+are `0A000` and are opened read-only to decide it (OW10). Memo columns are not
+writable (`0A000`, OW8; WM-10). Values go through the shared field-store gate:
+`23000` NULL into a field not declared NULL, `22001` too wide (never
+truncated), `22003` out of range or too many decimals, `22018` not a value of
+the type, `22007` a date or datetime it cannot read. `''` into a D field
+stores a blank date, which a read then refuses `22007` under D1's default
+(`write.empty-date`). Bootstrap field constraints apply by field name.
+
+**Indexes (OW7).** The driver builds xindex LEGACY (no LMDB; the DLL imports
+no `lmdb.dll`). A CNX bound to a written table (beside it, its `indexes`
+folder, `<data root>/indexes`, or that folder's mirror of the table's place
+under `<data root>/dbf`) is maintained at commit for every tag and saved
+before the decision row. An unopenable bound CNX refuses the write `HY000`. A
+bound `.cdx` (LMDB) refuses the write `0A000` until WM-14. A commit decided but
+not fully applied, and any recovery replay that writes rows, marks each bound
+CNX dirty; every opener rebuilds a dirty CNX. Probes `index.*`.
+
+**Recovery (s10).** The commit decision is a row in `GROUPS.dbf` under the
+nearest `sys` at or above DATABASE holding an engine SYS table, else
+`DATABASE/sys`. A read-write connection replays a decided, unapplied journal
+before its first use of the table; a read-only connection refuses that table
+`HY000` and writes nothing. CLI recovery asks its SYS slot and then the
+table's own catalog by the same rule. Probes `journal.*`, `crash.*`.
+
+**Test-only fault points.** `src/cli/table_commit_core.cpp` carries crash
+points (`prepare`, `decision`, `apply-1`, `fail-index-save`, chosen by
+`X64BASE_ODBC_TEST_CRASH_AT`) compiled only with `X64BASE_TEST_CRASH_HOOKS`,
+which only the inspection harness build (`X64BASE_ODBC_TEST_HOOKS=ON`)
+defines. The shipped driver, `build/odbc-check` and the CLI contain none.
+
+**Not provided.** Positioned updates, parameter arrays, DDL, `INSERT ...
+SELECT`, generated keys, memo writes, non-ASCII text writes, writes to
+LMDB-indexed or foreign-format tables, a busy-wait timeout, an installer.
+
+**Open.** A CLI group commit on a table outside the CLI's data root records
+its decision in the CLI's SYS, which a driver over that table does not read
+(WM-9). T fields are writable but not readable over ODBC. D1's blank-as-NULL
+write mirror is not implemented.
+
+Proof: `labtalk/proofs/runs/2026120{4,5}_aif177_wm*`; latest full gate
+`20261205_aif177_wm9/` (journal 121/121, SQLSEL 18, curated 0 failed, CTest
+51/51, driver 5/5, inspection 160 PASS) plus WM-13's four `write.*`
+measurements.

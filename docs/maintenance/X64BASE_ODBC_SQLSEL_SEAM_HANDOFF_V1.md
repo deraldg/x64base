@@ -1127,6 +1127,39 @@ ownership: `docs/maintenance/SESSION_CLOSEOUT_ODBC018_2026-12-04.md`.
 
 Still open after D7: VFP-flavour memo/General (FPT) over ODBC; the ODBC-016
 empty-result qualified-AS finding; T (datetime) has no ODBC decoder yet.
+### 12.14 Write mode landed: WM-1..WM-9 (Claude, 2026-12-04..05)
+
+The read-only next steps in 12.3 are done, and the driver now writes. The
+scoping and the record of every step are in
+`docs/maintenance/X64BASE_ODBC_WRITE_MODE_SCOPING_V1.md` (rulings OW1-OW13 in
+s3, progress in s15.1); the contract is
+`docs/contracts/X64BASE_ODBC_SPIKE_CONTRACT_V1.md`, "Write mode"; the user
+page is `docs/manuals/user/odbc.md`. What changed in THIS document's facts:
+
+- s2 (entry points): `execute_dml_statement` returns a `StatementResult`
+  (WM-2); a created `sqlsel::DmlContext` carries its own resolver, sink, lock
+  owner and table-state store (WM-3a..3e-3). s2.3's recommended seam exists.
+- s5.1 / s5.2: autocommit and manual commit map onto the context (WM-7b); a
+  commit that reaches no decision rolls back in a created context and holds in
+  the CLI (WM-4c); `01000` means decided but not fully applied.
+- s5.4 (read-your-own-writes asymmetric): closed by WM-5; a SELECT in a
+  transaction sees its own staged rows, CLI and driver alike.
+- s6 (error reporting): SQLSTATEs come from diagnostic categories, never
+  from text; `22007` / `22003` / `22018` split (WM-3e-2c); `25006`, `25000`,
+  `40001` for contention.
+- s7 (process-global state, the isolation blockers): resolved. Buffers,
+  journals, the transaction and the lock owner are per context; the SYS slot
+  is set per statement under the driver's global lock.
+- s8 (not in SQLsel): memo writes remain refused (WM-10 owns them); the rest
+  is the scoping doc's s13.
+- The harness grew to 164 probes (`write.*`, `txn.*`, `lock.*`, `journal.*`,
+  `index.*`, `crash.*`); the crash points exist only in its build.
+
+Next steps in the lane, in the scoping doc's order: WM-10 (memo writes),
+WM-11 and WM-12 as ruled there, then LMDB in the driver (WM-14) when the
+owner says the write release is smooth. The CLI gains this work produced are
+listed in `docs/maintenance/X64BASE_ODBC_CODEVELOPMENT_CLI_GAINS_V1.md`.
+
 ## Good Neighbor / ownership
 
 WHAT_CHANGED: one new documentation file, this one. No source, registry, spec,
@@ -1195,3 +1228,7 @@ project thread "can you do this" for the Excel test), added SQL text to the
 driver trace, added three probes and `tools/odbc_inspect/Test-ExcelPowerQuery.ps1`,
 and added 12.10. UNDO: revert those files to the ODBC-013 commit and remove
 12.10 and this paragraph.
+
+UPDATE 2026-12-05 (WM-13): member.ai.claude added section 12.14 (the write
+release, WM-1..WM-9) on Derald's "green -- go" for WM-13. Docs only. UNDO:
+remove 12.14 and this paragraph.

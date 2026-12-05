@@ -8,8 +8,12 @@ Generated HELP/CMDHELP owns command existence and syntax. The User Manual explai
 
 ## Available chapters
 
+- [Data dictionary and metadata recipe book](../../datadict/DDICT_METADATA_RECIPE_BOOK_V1.md) -- builds, native long-name regression, catalog reports, candidate generation and reviewed updates.
 - [SQLsel: typed SQL over x64base work areas](sqlsel.md) -- queries, joins,
   sets, aggregates, subqueries, DML, transactions, and safety boundaries.
+- [ODBC write mode](odbc.md) -- reading and writing x64base tables from Excel,
+  .NET or any ODBC client: connecting, values, transactions, other users,
+  indexes, crash recovery, and what is refused (experimental, 2026-12).
 - [Workspaces and MiniDBs](workspaces-and-minidbs.md) -- workspace membership,
   durable identity, nesting, and MiniDB lifecycle.
 - [Performance](performance.md) -- where the time goes, SET PARALLEL and the

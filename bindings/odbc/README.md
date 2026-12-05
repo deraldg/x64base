@@ -1,8 +1,15 @@
-# x64base ODBC native-session spike (AIF-177)
+# x64base ODBC driver (AIF-177)
 
-Experimental native adapter and development ODBC DLL. Native tests exercise
-disposable x64-format tables; the Driver Manager test exercises connections and
-handles. There is no SQL execution, query result binding, installer or release.
+Experimental ODBC driver for x64base tables: SQL SELECT over every supported
+format, and since the first write release (2026-12-05, WM-1..WM-9) INSERT,
+UPDATE and DELETE on x64 tables, autocommit or manual transactions, with index
+maintenance and crash recovery. There is no installer. What it does for a
+user: `docs/manuals/user/odbc.md`. What changed in each release:
+`RELEASE_NOTES.md`. The contract: `docs/contracts/X64BASE_ODBC_SPIKE_CONTRACT_V1.md`.
+
+The paragraphs below describe how to build and test it. Some of them date from
+the read-only spike; where they say "read-only" they mean a read-only
+connection, which is still the default.
 
 Build target: standalone Windows x64, index NONE, native xbase/memo libraries.
 Uses the repository's source lists and generated build-vector authority. The
@@ -52,8 +59,8 @@ and do not establish security against racing path/reparse-point changes. Use
 only disposable fixtures. See the complete experimental contract:
 `docs/contracts/X64BASE_ODBC_SPIKE_CONTRACT_V1.md`.
 
-Next: SQLsel's explicit context/result seam and read-only ODBC execution.
-SQL transaction isolation,
-same-file write lock lifetime, production security and client compatibility
-remain open gates. Existing CLI source was not changed; shared engine consumers
-must rebuild because the additive access-mode field changes DbArea's layout.
+Write mode (2026-12-05): a connection with `ACCESS=READWRITE` writes through
+the same SQL core, buffer, journal and locks as the CLI; the read-only
+statements above hold for every other connection. Production security,
+an installer and wider client compatibility remain open gates. The full probe
+matrix is `tools/odbc_inspect/Invoke-OdbcInspection.ps1` (64-bit pwsh).

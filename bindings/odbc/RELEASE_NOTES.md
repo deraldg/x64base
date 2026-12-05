@@ -1,0 +1,66 @@
+# x64base ODBC driver: release notes
+
+Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
+
+## 2026-12-05 -- first write release (AIF-177, WM-1..WM-9, WM-13)
+
+The driver can now change data. Until this release it was read-only.
+
+**New**
+
+- `ACCESS=READWRITE` in the connection string makes a connection writable.
+  Read-only stays the default; DML there is refused `25006`.
+- INSERT (several rows per VALUES), UPDATE and DELETE (WHERE required) on x64
+  tables, through `SQLExecDirect` or `SQLPrepare`, with parameters.
+  `SQLRowCount` is exact.
+- Transactions: autocommit, or `SQL_ATTR_AUTOCOMMIT` off and `SQLEndTran`.
+  Several tables commit together. A SELECT in a transaction sees its own
+  rows. A failed statement does not end the transaction; a failed commit or a
+  lock conflict rolls it back (`40001` = retry). Isolation READ COMMITTED.
+- Two writers, readers during a commit and the CLI are coordinated by the
+  engine's locks: never a torn read, never two writers on one table.
+- CNX indexes are kept current for every tag on every write.
+- Crash recovery: a commit interrupted after its decision is finished by the
+  next read-write connection or CLI `USE`; a read-only connection refuses
+  that table rather than show stale rows.
+
+**Refused, on purpose** (each with a message): writes to dBASE, FoxPro and VFP
+tables, to tables indexed in LMDB, to memo columns, on a network share, and
+SQL-text BEGIN/COMMIT/ROLLBACK. UPDATE or DELETE without WHERE.
+
+**Known limits**
+
+- A blank date written with `''` cannot be read back over ODBC (`22007`). Use
+  NULL in a nullable field.
+- Datetime (T) columns can be written but not yet read.
+- Field names STATUS, STATE, PRICE, AMOUNT, BALANCE, GPA, AGE and DRIVER_AGE
+  carry engine-wide value rules (`23000`).
+- The copy of the driver Excel loads (`C:\ProgramData\x64base\odbc`) is not
+  updated by a build; copy the new DLL there from an elevated shell with
+  Excel closed.
+
+**Changed behaviour a client might notice**
+
+- DML used to be refused `0A000` on every connection; it is now `25006` on a
+  read-only connection.
+- `SQL_ATTR_AUTOCOMMIT` off used to be refused; it is now accepted.
+- `SQL_DBMS_NAME` no longer says "read-only"; `SQL_TXN_CAPABLE` is
+  `SQL_TC_DML`.
+
+**Fixed in the engine along the way** (these affect the CLI too; list and
+evidence in `docs/maintenance/X64BASE_ODBC_CODEVELOPMENT_CLI_GAINS_V1.md`):
+CNX tags other than the active order went stale on writes; a committed
+transaction could be deleted by `USE` when its decision lived in another data
+root; recovery left CNX indexes stale; history-mode buffers wrapped at 255
+writes; `CTOD('01/15/2024')` returned blank; CALCWRITE cut values before
+checking them; VFP and dBASE INX re-sort at COMMIT; a Windows lock-sidecar leak.
+
+**Verified** on Windows x64, MSVC Release: inspection harness 164 PASS,
+driver CTest 5/5, full CTest 51/51, journal version gate 121/121, the 18
+SQLSEL specs and the curated regression suite.
+
+## Before 2026-12-05 -- read-only releases (ODBC-004..ODBC-018)
+
+SELECT over x64, dBASE, FoxPro and VFP tables; catalog functions; parameter
+markers; Excel and Power Query; text and binary memo reads. Recorded in
+`docs/maintenance/X64BASE_ODBC_SQLSEL_SEAM_HANDOFF_V1.md`, section 12.

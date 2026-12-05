@@ -1628,6 +1628,25 @@ order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when 
     exposure; it is refused for ODBC writes (WM-8c) and is WM-14's.
   - Gates, `20261205_aif177_wm9/`: journal 121/121, SQLSEL 18 pass (transcript identical to `_wm8c` apart from the verse and the scratch catalog name), curated 39 run 0 failed, CTest 51/51, driver ctest 5/5, ODBC inspection 160 PASS (154 before, plus 5 `crash.*` and `index.rebuild-fails-after-decision`). Report `ODBC_INSPECTION_20261205-114436`.
 
+- **WM-13 done** (2026-12-05 PT, review-needed until committed; owner "green
+  -- go"). The first write release's documents: the contract section "Write
+  mode (WM-1..WM-9)" in `docs/contracts/X64BASE_ODBC_SPIKE_CONTRACT_V1.md`
+  (with a superseded-in-part note over the spike's read-only text), hand-off
+  section 12.14, the user page `docs/manuals/user/odbc.md` (indexed in the
+  user manual README), `bindings/odbc/RELEASE_NOTES.md`, and the driver
+  README's stale opening and closing paragraphs.
+  - Four write cases the user page needed and no probe covered, measured
+    through the driver: more decimals than N(12,2) holds is refused `22003`,
+    not rounded with `01S07` as s9 proposed (`write.decimals-over`); `''`
+    into a D field stores a blank date, where s9 proposed `22007`, and a
+    read of that row is then refused `22007` under D1's default
+    (`write.empty-date`; a finding, not changed: the SQL date rule was ruled
+    unchanged in WM-3e); ISO `YYYY-MM-DD` into D stores and reads back
+    (`write.iso-date`); an ISO datetime with an offset into T is accepted
+    (`write.iso-datetime`; T is not readable over ODBC yet).
+  - Inspection `ODBC_INSPECTION_20261205-115957`: 164 PASS (160 before, plus
+    the four). No engine or driver source changed, so the other gates stand at
+    `20261205_aif177_wm9/`.
 ### 15.2 T-field time zone: what is measured today, and the ruling
 
 Asked 2026-12-04 before SQL datetime literals are coded (owner: "utc i would
