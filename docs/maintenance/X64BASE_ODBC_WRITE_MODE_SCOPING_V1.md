@@ -539,6 +539,8 @@ LMDB index would be stale.
 - **If it does not:** DML on a table that has an LMDB env is refused `0A000`
   "table <t> is indexed in LMDB; ODBC writes will maintain it once LMDB is on in
   the driver", until WM-14. This is the only index refusal left.
+- **Measured 2026-12-05 (WM-8c): it does NOT.** The answer is the second
+  branch, and the guard is in. See s15.1 WM-8c.
 
 ### 7.5 Turning on LMDB (WM-14)
 
@@ -1526,6 +1528,46 @@ order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when 
     a CNX order while per-record maintenance removes them (CLI and driver
     alike); SET DELETED hides them either way.
   - Gates, `20261205_aif177_wm8b/`: journal 121/121, SQLSEL 18 pass (transcript identical to `_wm8a` apart from the build header and verse), curated 39 run 0 failed, CTest 51/51, driver ctest 5/5, ODBC inspection 152 PASS (145 before, plus 7 `index.*`).
+- **WM-8c done** (2026-12-05 PT, review-needed until committed). Tables
+  indexed in LMDB (s7.4), and the needs-rebuild mark (s7.3 rule 3). WM-8 is
+  complete with this step.
+  - Measured (`index.lmdb-cli-after-odbc-write`, Windows MSVC Release, the
+    LMDB-mode CLI; `20261205_aif177_wm8c/lmdb_cli_after_foreign_write_probe.dts`,
+    transcript `run1_lmdb_cli_after_foreign_write.txt`). An x64 table with an
+    LMDB-backed CDX (tags SID, LNAME; BUILDLMDB), then rows changed by a writer
+    that does not touch LMDB, then the LMDB CLI opens it again. The writer is
+    the CLI itself under `USE ... NOINDEX`, which opens the table with no index
+    attached and so writes exactly what the LEGACY driver wrote before this
+    step: rows, no index. Result: the CLI attached the container without
+    complaint, its LNAME order still started ANDERSON, MILLER (the new top
+    row AAAAA was missing), `SEEK "AAAAA"` said "Not found.", and the SID
+    order did not show the new SID 5. No message at any point. The AIF-110 /
+    AIF-157 fingerprint checks layout (kind, version, record length, fields,
+    schema hash), not content, so a row change passes it.
+  - So s7.4's second branch: DML on a table with a bound `.cdx` is refused
+    `0A000` "Table <t> is indexed in LMDB; ODBC writes will maintain it once
+    LMDB is on in the driver", before any byte is written. A bound `.cdx` is
+    found where WM-8b finds a CNX. Any disk `.cdx` counts: on disk it is the
+    tag directory of an LMDB index (native CDX-V64 is for vRAM only), and the
+    driver cannot see the LMDB slot to tell a built env from an unbuilt one.
+    Reads are unaffected. This is the only index refusal besides an unopenable
+    CNX (WM-8b), and WM-14 lifts it.
+  - s7.3 rule 3, failure after the decision. For a CNX the save is part of
+    each member's apply, after the group's decision row. A failure there
+    already reaches the client as `SQL_SUCCESS_WITH_INFO` `01000` (the core's
+    "the transaction COMMITTED; ..." warning, WM-4). What was missing is the
+    persistent mark: recovery replays the unapplied rows with no index
+    maintenance, so a CNX saved on close would be trusted and wrong. The
+    session now closes each bound CNX after such a commit and sets its
+    `CNX_HDRF_DIRTY` flag, and every opener rebuilds a dirty CNX before it
+    serves an order. Not reachable without a fault inside the apply, so not
+    probed here; WM-9's test-only crash hook is what can drive it, and a probe
+    for it belongs there.
+  - Probes: `index.lmdb-refused` (0A000, table bytes unchanged) and
+    `index.lmdb-readable` (a read-write connection still reads it), on fixture
+    `t_ixlmdb` (a table with a `.cdx` beside it).
+  - Code landed in commit 36ce8405d together with WM-8b; this entry and the proof run follow it.
+  - Gates, `20261205_aif177_wm8c/`: journal 121/121, SQLSEL 18 pass (transcript identical to `_wm8b` apart from the build header, verse and timings), curated 39 run 0 failed, CTest 51/51, driver ctest 5/5, ODBC inspection 154 PASS (152 before, plus 2 `index.lmdb-*`).
 
 ### 15.2 T-field time zone: what is measured today, and the ruling
 
