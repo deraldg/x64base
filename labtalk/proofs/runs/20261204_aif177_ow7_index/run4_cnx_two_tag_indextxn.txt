@@ -1,0 +1,118 @@
+datarun: staging D:\code\ccode\build\src\Release\dottalkpp.exe
+         chosen by timestamp from 6 candidate(s); built 36.6 min ago.
+         other candidate(s), newest first:
+           D:\code\ccode\build\test-work\sqlsel_statement_result_seam\bin\dottalkpp.exe  (12/4/2026 5:27:53 PM)
+           D:\code\ccode\build\uidef-native\src\Release\dottalkpp.exe  (9/18/2026 11:05:01 AM)
+           D:\code\ccode\build\core-vcpkg\src\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\core-vcpkg\stage-proof\bin\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\src\Debug\dottalkpp.exe  (7/27/2026 2:04:15 PM)
+[32mINIT: Paths
+  BIN        : D:\code\ccode\dottalkpp\bin
+  DATA       : D:\code\ccode\dottalkpp\data
+  DBF        : D:\code\ccode\dottalkpp\data\dbf
+  INDEXES    : D:\code\ccode\dottalkpp\data\indexes
+  LMDB       : D:\code\ccode\dottalkpp\data\lmdb
+  WORKSPACES : D:\code\ccode\dottalkpp\data\workspaces
+  SCHEMAS    : D:\code\ccode\dottalkpp\data\schemas
+  PROJECTS   : D:\code\ccode\dottalkpp\data\projects
+  SCRIPTS    : D:\code\ccode\dottalkpp\data\scripts
+  TESTS      : D:\code\ccode\dottalkpp\data\tests
+  HELP       : D:\code\ccode\dottalkpp\data\help
+  LOGS       : D:\code\ccode\dottalkpp\data\logs
+  SYS        : D:\code\ccode\dottalkpp\data\sys
+  TMP        : D:\code\ccode\dottalkpp\data\tmp
+INIT: processing system .ini D:\code\ccode\dottalkpp\bin\dottalkpp.ini
+INIT: processing user .ini D:\code\ccode\dottalkpp\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+dottalk++ beta 1.c, 891aea97  (Dec 04 2026 17:27:53)
+DotTalk++ build Dec 04 2026 17:27:53
+SQLite available: 1, version: 3.50.4
+[0m         [33m*[0m
+[0m         [32m^[0m
+[0m        [32m^[31mo[32m^[0m
+[0m       [32m^^[36m#[32m^^[0m
+[0m      [32m^^^[33m*[32m^^^[0m
+[0m     [32m^^[33m+[32m^^^^^^[0m
+[0m    [32m^^^^^[31mo[32m^^^^^[0m
+[0m   [32m^^^[36m#[32m^^^^^[33m+[32m^^^[0m
+[0m  [32m^^[31mo[32m^^^^[33m*[32m^^^^^^^[0m
+[0m [32m^^^^^[33m+[32m^^^^^^[31mo[32m^^^^[0m
+[32m^^^^[36m#[32m^^^^[31mo[32m^^^^[33m+[32m^^^^[0m
+[0m         [37m|||[0m
+[0m         [37m|||[0m
+EDU_BIBLETALK: opened BibleTalk seed biblebase\bible_kjv_x64.sqlite
+BibleTalk Quote
+  Nehemiah 9:23
+  Their children also multipliedst thou as the stars of heaven, and broughtest them into the land, concerning which thou hadst promised to their fathers, that they should go in to possess it.
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. DOTSCRIPT: running D:\code\ccode\labtalk\proofs\runs\20261204_aif177_ow7_index\wm_cnx_two_tag_indextxn_probe.dts
+Echo is OFF
+STOP_ON_ERROR: threshold set to OFF
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\DBF\SANDBOX
+SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\INDEXES\SANDBOX
+SETPATH: LMDB = D:\code\ccode\dottalkpp\data\LMDB\SANDBOX
+REL: cleared all
+Closed.
+ERASE: Table not found: WMIX_T2.dbf
+Selected area 0.
+Current area: 0
+Created D:\code\ccode\dottalkpp\data\DBF\SANDBOX\WMIX_T2.dbf [VFP]
+Opened D:\code\ccode\dottalkpp\data\dbf\sandbox\WMIX_T2.dbf with 0 records.
+CNX: created: "D:\code\ccode\dottalkpp\data\INDEXES\SANDBOX\WMIX_T2.cnx"
+CNX ADDTAG: added 'LNAME'.
+CNX ADDTAG: added 'SID'.
+REINDEX CNX -> REBUILD
+CNX container: D:\code\ccode\dottalkpp\data\INDEXES\SANDBOX\WMIX_T2.cnx
+[CNX NO ROOT] tag=LNAME
+[CNX NO ROOT] tag=SID
+[VERIFY WRITE] tag=LNAME root=4288 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=LNAME recs=4 root=4288
+[VERIFY WRITE] tag=SID root=4336 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=SID recs=4 root=4336
+[CNX READ RUN1] tag=LNAME entries=4
+[CNX READ RUN1] tag=SID entries=4
+[CNX REBUILD COMPLETE]
+  [1] LNAME : OK
+  [2] SID : OK
+REBUILD: done  OK=2  SKIP=0  FAIL=0
+[CNX READ RUN1] tag=LNAME entries=4
+[CNX READ RUN1] tag=SID entries=4
+SET ORDER: CNX TAG 'LNAME' (ASC)
+T2_G0_lname_top_ANDERSON:.T.
+[CNX READ RUN1] tag=LNAME entries=4
+[CNX READ RUN1] tag=SID entries=4
+SET ORDER: CNX TAG 'SID' (ASC)
+T2_G1_sid_top_is_10:.T.
+[CNX READ RUN1] tag=LNAME entries=4
+[CNX READ RUN1] tag=SID entries=4
+SET ORDER: CNX TAG 'LNAME' (ASC)
+[CNX READ RUN1] tag=LNAME entries=4
+[CNX READ RUN1] tag=SID entries=4
+SET ORDER: CNX TAG 'SID' (ASC)
+T2_D1_direct_nonactive_sid_top_is_5:.F.
+T2_D2_direct_active_sid_top_is_1:.T.
+[CNX SAVE] tag=SID recs=4 root=4384
+[CNX READ RUN1] tag=LNAME entries=4
+[CNX READ RUN1] tag=SID entries=4
+SET ORDER: CNX TAG 'LNAME' (ASC)
+SET INDEXTXN: ON
+TABLE BUFFER: 1 area(s) updated.
+TABLE BUFFER: 1 area(s) updated.
+SET INDEXTXN: OFF
+[CNX READ RUN1] tag=LNAME entries=4
+[CNX READ RUN1] tag=SID entries=4
+SET ORDER: CNX TAG 'SID' (ASC)
+T2_B2_indextxn_on_buffered_nonactive_sid_top_is_0:.F.
+REL: cleared all
+Closed.
+ERASE: deleting 2 file(s) for table: WMIX_T2
+  Deleted: WMIX_T2.dbf
+  Deleted: WMIX_T2.cnx
+ERASE complete. Deleted: 2, Failed: 0
+. SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini

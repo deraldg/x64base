@@ -237,6 +237,13 @@ static ReindexFamily default_family_for_area(const DbArea& A)
     if (orderstate::isCnx(A)) {
         return ReindexFamily::CNX;
     }
+    // AIF-177 s7.0 item 5 (2026-12-04): the same rule for an ACTIVE INX order.
+    // A VFP table (version byte != 0x03) with an INX order was routed to
+    // CDX/BUILDLMDB, so a buffered COMMIT never re-sorted its INX, reported
+    // "INX/IDX reindex did not clear stale state" and kept the buffer.
+    if (orderstate::isInx(A)) {
+        return ReindexFamily::INX;
+    }
     return looks_like_v64_table(A) ? ReindexFamily::CDX : ReindexFamily::INX;
 }
 
@@ -410,6 +417,14 @@ static bool build_inx(DbArea& A, const std::string& exprTok, const fs::path& out
 }
 
 static fs::path probe_default_inx_for_current(DbArea& A) {
+    // AIF-177 s7.0 item 5: a bare REINDEX rebuilds the INX the area is
+    // actually ordered by. Only the table-stem guess existed, so an index
+    // named apart from its table ("SET INDEX TO BYNAME") was never found.
+    if (orderstate::isInx(A)) {
+        fs::path attached(orderstate::orderName(A));
+        if (!attached.empty() && fs::exists(attached)) return attached;
+    }
+
     fs::path nm(A.name());
     std::string base = nm.stem().string();
     if (base.empty()) return {};

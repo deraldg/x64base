@@ -1,0 +1,76 @@
+datarun: staging D:\code\ccode\build\src\Release\dottalkpp.exe
+         chosen by timestamp from 6 candidate(s); built 40.4 min ago.
+         other candidate(s), newest first:
+           D:\code\ccode\build\test-work\sqlsel_statement_result_seam\bin\dottalkpp.exe  (12/4/2026 5:27:53 PM)
+           D:\code\ccode\build\uidef-native\src\Release\dottalkpp.exe  (9/18/2026 11:05:01 AM)
+           D:\code\ccode\build\core-vcpkg\src\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\core-vcpkg\stage-proof\bin\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\src\Debug\dottalkpp.exe  (7/27/2026 2:04:15 PM)
+[32mINIT: Paths
+  BIN        : D:\code\ccode\dottalkpp\bin
+  DATA       : D:\code\ccode\dottalkpp\data
+  DBF        : D:\code\ccode\dottalkpp\data\dbf
+  INDEXES    : D:\code\ccode\dottalkpp\data\indexes
+  LMDB       : D:\code\ccode\dottalkpp\data\lmdb
+  WORKSPACES : D:\code\ccode\dottalkpp\data\workspaces
+  SCHEMAS    : D:\code\ccode\dottalkpp\data\schemas
+  PROJECTS   : D:\code\ccode\dottalkpp\data\projects
+  SCRIPTS    : D:\code\ccode\dottalkpp\data\scripts
+  TESTS      : D:\code\ccode\dottalkpp\data\tests
+  HELP       : D:\code\ccode\dottalkpp\data\help
+  LOGS       : D:\code\ccode\dottalkpp\data\logs
+  SYS        : D:\code\ccode\dottalkpp\data\sys
+  TMP        : D:\code\ccode\dottalkpp\data\tmp
+INIT: processing system .ini D:\code\ccode\dottalkpp\bin\dottalkpp.ini
+INIT: processing user .ini D:\code\ccode\dottalkpp\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+dottalk++ beta 1.c, 891aea97  (Dec 04 2026 17:27:53)
+DotTalk++ build Dec 04 2026 17:27:53
+SQLite available: 1, version: 3.50.4
+[0m         [33m*[0m
+[0m         [32m^[0m
+[0m        [32m^[31mo[32m^[0m
+[0m       [32m^^[36m#[32m^^[0m
+[0m      [32m^^^[33m*[32m^^^[0m
+[0m     [32m^^[33m+[32m^^^^^^[0m
+[0m    [32m^^^^^[31mo[32m^^^^^[0m
+[0m   [32m^^^[36m#[32m^^^^^[33m+[32m^^^[0m
+[0m  [32m^^[31mo[32m^^^^[33m*[32m^^^^^^^[0m
+[0m [32m^^^^^[33m+[32m^^^^^^[31mo[32m^^^^[0m
+[32m^^^^[36m#[32m^^^^[31mo[32m^^^^[33m+[32m^^^^[0m
+[0m         [37m|||[0m
+[0m         [37m|||[0m
+EDU_BIBLETALK: opened BibleTalk seed biblebase\bible_kjv_x64.sqlite
+BibleTalk Quote
+  Psalms 122:4
+  Whither the tribes go up, the tribes of the LORD, unto the testimony of Israel, to give thanks unto the name of the LORD.
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. DOTSCRIPT: running D:\code\ccode\labtalk\proofs\runs\20261204_aif177_ow7_index\ow13_history_wrap_probe.dts
+Echo is OFF
+Talk is OFF
+STOP_ON_ERROR: threshold set to OFF
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\DBF\SANDBOX
+REL: cleared all
+Closed.
+ERASE: Table not found: WMH_T.dbf
+Selected area 0.
+Current area: 0
+Created D:\code\ccode\dottalkpp\data\DBF\SANDBOX\WMH_T.dbf [X64]
+Opened D:\code\ccode\dottalkpp\data\dbf\sandbox\WMH_T.dbf with 0 records.
+TABLE BUFFER: 1 area(s) updated.
+TABLE BUFFER: 1 area(s) updated.
+TABLE BUFFER: 1 area(s) updated.
+OW13_wrap_value_is_300:.F.
+OW13_value:   255
+REL: cleared all
+Closed.
+ERASE: deleting 1 file(s) for table: WMH_T
+  Deleted: WMH_T.dbf
+ERASE complete. Deleted: 1, Failed: 0
+. SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini

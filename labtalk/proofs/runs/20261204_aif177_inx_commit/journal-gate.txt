@@ -1,0 +1,235 @@
+JVG_G0_a_current_version_log_replays:.T.
+JVG_G0_the_replay_reached_the_row:.T.
+JVG_G0_a_replayed_log_is_removed:.T.
+RECOVER: REFUSED -- C:\Users\deral\AppData\Local\Temp\dottalkpp_tbjver\T1.dbf.tbj
+  it is TBJ9 and this build reads TBJ3 and older.
+  THE LOG IS KEPT, NOT DISCARDED, and NOTHING was replayed -- not even
+  the records this build does understand. A log this build cannot
+  resolve may still be a committed transaction that another build can;
+  deleting it would turn 'unreadable here' into 'gone'. This table is
+  open and usable; the journal is not applied.
+JVG_T1_a_newer_version_is_refused:.T.
+JVG_T1_the_row_was_not_touched:.T.
+JVG_T1_the_refused_log_was_preserved:.T.
+RECOVER: REFUSED -- C:\Users\deral\AppData\Local\Temp\dottalkpp_tbjver\T2.dbf.tbj
+  its first line is not a TBJ journal header, so this build cannot tell
+  what the rest of the file means.
+  THE LOG IS KEPT, NOT DISCARDED, and NOTHING was replayed -- not even
+  the records this build does understand. A log this build cannot
+  resolve may still be a committed transaction that another build can;
+  deleting it would turn 'unreadable here' into 'gone'. This table is
+  open and usable; the journal is not applied.
+JVG_T2_an_unreadable_header_is_refused:.T.
+JVG_T2_the_row_was_not_touched:.T.
+JVG_T2_the_refused_log_was_preserved:.T.
+JVG_T3_an_empty_log_replays_nothing:.T.
+JVG_T3_the_row_was_not_touched:.T.
+JVG_T3_an_empty_log_is_discarded:.T.
+RECOVER: REFUSED -- C:\Users\deral\AppData\Local\Temp\dottalkpp_tbjver\U1.dbf.tbj
+  it is TBJ1, which this build reads, but it carries a record
+  this build does not know: 'M'.
+  THE LOG IS KEPT, NOT DISCARDED, and NOTHING was replayed -- not even
+  the records this build does understand. A log this build cannot
+  resolve may still be a committed transaction that another build can;
+  deleting it would turn 'unreadable here' into 'gone'. This table is
+  open and usable; the journal is not applied.
+JVG_U1_an_unknown_record_is_refused:.T.
+JVG_U1_not_even_the_known_records_ran:.T.
+JVG_U1_the_refused_log_was_preserved:.T.
+RECOVER: REFUSED -- C:\Users\deral\AppData\Local\Temp\dottalkpp_tbjver\U2.dbf.tbj
+  it is TBJ1, which this build reads, but it carries a record
+  this build does not know: 'UPD'.
+  THE LOG IS KEPT, NOT DISCARDED, and NOTHING was replayed -- not even
+  the records this build does understand. A log this build cannot
+  resolve may still be a committed transaction that another build can;
+  deleting it would turn 'unreadable here' into 'gone'. This table is
+  open and usable; the journal is not applied.
+JVG_U2_a_prefix_collision_is_refused:.T.
+JVG_U2_the_row_was_not_written:.T.
+JVG_U2_the_refused_log_was_preserved:.T.
+JVG_U3_blank_lines_do_not_refuse:.T.
+JVG_U3_the_replay_reached_the_row:.T.
+JVG_U4_an_uncommitted_log_replays_nothing:.T.
+JVG_U4_the_row_was_not_touched:.T.
+JVG_U4_an_uncommitted_log_is_still_discarded:.T.
+JVG_S0_a_file_under_sys_is_engine_state:.T.
+JVG_S0_a_sys_prefixed_sibling_is_not:.T.
+JVG_S0_an_ordinary_table_is_not:.T.
+JVG_S1_recovery_skips_a_sys_table:.T.
+JVG_S1_the_sys_row_was_not_touched:.T.
+JVG_S1_the_sys_log_was_left_alone:.T.
+JVG_P0_a_decided_group_replays_its_member:.T.
+JVG_P0_the_replay_reached_the_row:.T.
+JVG_P0_a_replayed_log_is_removed:.T.
+JVG_P1_an_undecided_group_does_not_replay:.T.
+JVG_P1_the_row_was_not_touched:.T.
+JVG_P1_a_presumed_abort_is_discarded:.T.
+RECOVER: REFUSED -- C:\Users\deral\AppData\Local\Temp\dottalkpp_tbjver\P2.dbf.tbj
+  it is TBJ1, which this build reads, but it carries a record
+  this build does not know: 'P'.
+  THE LOG IS KEPT, NOT DISCARDED, and NOTHING was replayed -- not even
+  the records this build does understand. A log this build cannot
+  resolve may still be a committed transaction that another build can;
+  deleting it would turn 'unreadable here' into 'gone'. This table is
+  open and usable; the journal is not applied.
+JVG_P2_a_P_record_in_TBJ1_is_refused:.T.
+JVG_P2_the_row_was_not_touched:.T.
+JVG_P2_the_refused_log_was_preserved:.T.
+RECOVER: REFUSED -- C:\Users\deral\AppData\Local\Temp\dottalkpp_tbjver\P3.dbf.tbj
+  it carries BOTH a C commit marker and a P prepare marker. Those are
+  alternatives -- C says this transaction decided itself, P says a group
+  log decided it -- and no protocol in this tree writes both.
+  THE LOG IS KEPT, NOT DISCARDED, and NOTHING was replayed -- not even
+  the records this build does understand. A log this build cannot
+  resolve may still be a committed transaction that another build can;
+  deleting it would turn 'unreadable here' into 'gone'. This table is
+  open and usable; the journal is not applied.
+JVG_P3_both_markers_is_refused:.T.
+JVG_P3_the_row_was_not_touched:.T.
+RECOVER: REFUSED -- C:\Users\deral\AppData\Local\Temp\dottalkpp_tbjver\P4.dbf.tbj
+  it carries 2 P prepare markers. A journal belongs to at most one
+  group, and choosing among several group keys is guessing.
+  THE LOG IS KEPT, NOT DISCARDED, and NOTHING was replayed -- not even
+  the records this build does understand. A log this build cannot
+  resolve may still be a committed transaction that another build can;
+  deleting it would turn 'unreadable here' into 'gone'. This table is
+  open and usable; the journal is not applied.
+JVG_P4_two_prepare_markers_is_refused:.T.
+JVG_P4_the_row_was_not_touched:.T.
+RECOVER: REFUSED -- C:\Users\deral\AppData\Local\Temp\dottalkpp_tbjver\P5.dbf.tbj
+  its P prepare marker is malformed. The record is 'P <group-key> <members>',
+  and without a key there is no question this build can ask the group log.
+  THE LOG IS KEPT, NOT DISCARDED, and NOTHING was replayed -- not even
+  the records this build does understand. A log this build cannot
+  resolve may still be a committed transaction that another build can;
+  deleting it would turn 'unreadable here' into 'gone'. This table is
+  open and usable; the journal is not applied.
+JVG_P5_a_malformed_prepare_is_refused:.T.
+JVG_P5_the_malformed_log_was_preserved:.T.
+JVG_W0_the_writer_prepared:.T.
+JVG_W0_what_the_writer_wrote_replays:.T.
+JVG_W0_the_replay_reached_the_row:.T.
+JVG_W0_a_replayed_log_is_removed:.T.
+JVG_W1_the_header_was_promoted_to_TBJ2:.T.
+JVG_W1_the_promotion_left_the_table_name_intact:.T.
+JVG_W1_the_prepare_record_is_well_formed:.T.
+JVG_W2_an_ungrouped_commit_still_writes_TBJ1:.T.
+JVG_W3_a_key_with_whitespace_is_refused:.T.
+JVG_W3_an_empty_key_is_refused:.T.
+JVG_W3_a_zero_member_count_is_refused:.T.
+JVG_W3_a_refused_prepare_wrote_nothing_at_all:.T.
+JVG_D0_an_undecided_journal_rolls_back:.T.
+JVG_D0_and_the_log_is_deleted:.T.
+JVG_D1_a_decided_journal_refuses_rollback:.T.
+JVG_D1_the_decided_log_was_preserved:.T.
+JVG_D2_the_preserved_log_replays:.T.
+JVG_D2_the_replay_completed_the_member:.T.
+JVG_D3_a_second_prepare_is_refused:.T.
+JVG_D3_the_log_carries_exactly_one_P:.T.
+JVG_N0_a_TBJ3_null_log_replays:.T.
+JVG_N0_the_replay_set_the_null_bit:.T.
+JVG_N0_a_replayed_log_is_removed:.T.
+RECOVER: REFUSED -- C:\Users\deral\AppData\Local\Temp\dottalkpp_tbjver\N1.dbf.tbj
+  it is TBJ1 but carries a NULL token (<field>:~),
+  which exists only from TBJ3. The header and the body disagree.
+  THE LOG IS KEPT, NOT DISCARDED, and NOTHING was replayed -- not even
+  the records this build does understand. A log this build cannot
+  resolve may still be a committed transaction that another build can;
+  deleting it would turn 'unreadable here' into 'gone'. This table is
+  open and usable; the journal is not applied.
+JVG_N1_a_null_token_under_TBJ1_is_refused_and_kept:.T.
+RECOVER: REFUSED -- C:\Users\deral\AppData\Local\Temp\dottalkpp_tbjver\N1.dbf.tbj
+  it is TBJ2 but carries a NULL token (<field>:~),
+  which exists only from TBJ3. The header and the body disagree.
+  THE LOG IS KEPT, NOT DISCARDED, and NOTHING was replayed -- not even
+  the records this build does understand. A log this build cannot
+  resolve may still be a committed transaction that another build can;
+  deleting it would turn 'unreadable here' into 'gone'. This table is
+  open and usable; the journal is not applied.
+JVG_N1_a_null_token_under_TBJ2_is_refused_and_kept:.T.
+JVG_N2_the_seed_row_is_null:.T.
+JVG_N2_a_value_over_null_clears_the_bit:.T.
+JVG_N3_a_value_only_log_stays_TBJ1:.T.
+JVG_N3_the_first_null_promotes_to_TBJ3:.T.
+JVG_N3_the_null_token_is_written:.T.
+JVG_N3_what_the_writer_wrote_replays_as_null:.T.
+JVG_N4_a_prepare_keeps_a_TBJ3_log_at_TBJ3:.T.
+JVG_N5_two_I_lines_for_one_key_append_one_row:.T.
+JVG_N5_both_columns_land_on_that_row:.T.
+JVG_N6_the_update_did_not_touch_the_live_row:.T.
+JVG_N6_the_update_followed_its_insert:.T.
+JVG_L0_buffer_on_takes_the_owner_lock:.T.
+JVG_L0_rollback_removes_the_log_and_the_lock:.T.
+TABLE BUFFER: journal NOT opened -- C:\Users\deral\AppData\Local\Temp\dottalkpp_tbjver\L1.dbf.tbj
+  Another session owns this journal (GRIMWOOD:79448:1796436904591:session:1).
+  Its transaction is still open; this one cannot share the log.
+  Buffered changes are still held in memory, but COMMIT will refuse
+  until this is resolved, because a commit with no write-ahead log
+  is exactly what TABLE BUFFER PERSISTENT promises not to do.
+JVG_WM1_L1_structured_refusal:.T.
+JVG_L1_buffer_on_refuses_a_log_another_session_owns:.T.
+JVG_L1_a_refused_open_stays_refused_for_changes:.T.
+JVG_L1_a_refused_open_refuses_commit:.T.
+JVG_L1_teardown_did_not_touch_their_log:.T.
+RECOVER: C:\Users\deral\AppData\Local\Temp\dottalkpp_tbjver\L1.dbf.tbj belongs to a live session (GRIMWOOD:79448:1796436904591:session:1); not replayed, not removed.
+  It is recovered at the next USE after that session ends.
+JVG_L1_recovery_skips_a_live_foreign_log:.T.
+JVG_L1_the_row_was_not_touched:.T.
+JVG_L1_once_the_owner_is_gone_recovery_proceeds:.T.
+TABLE BUFFER: journal NOT opened -- C:\Users\deral\AppData\Local\Temp\dottalkpp_tbjver\L2.dbf.tbj
+  It holds a COMMITTED transaction that has not been recovered yet (a
+  commit or prepare marker is on disk). Starting a new transaction would
+  truncate it. Close the table and USE it again to replay the log.
+  Buffered changes are still held in memory, but COMMIT will refuse
+  until this is resolved, because a commit with no write-ahead log
+  is exactly what TABLE BUFFER PERSISTENT promises not to do.
+JVG_WM1_L2_structured_refusal:.T.
+JVG_L2_buffer_on_refuses_over_a_committed_log:.T.
+JVG_L2_the_committed_log_is_intact:.T.
+JVG_L2_the_refusal_left_no_lock_behind:.T.
+JVG_L2_and_the_kept_log_still_replays:.T.
+TABLE BUFFER: journal NOT opened -- C:\Users\deral\AppData\Local\Temp\dottalkpp_tbjver\L3.dbf.tbj
+  Work area 0 of this session already has an open
+  transaction journaled in it. Commit or roll that one back first.
+  Buffered changes are still held in memory, but COMMIT will refuse
+  until this is resolved, because a commit with no write-ahead log
+  is exactly what TABLE BUFFER PERSISTENT promises not to do.
+JVG_WM1_L3_structured_refusal:.T.
+JVG_L3_a_second_area_is_refused:.T.
+JVG_L3_the_first_areas_record_survived:.T.
+JVG_L3_the_second_areas_teardown_left_it_alone:.T.
+JVG_L4_the_lazy_open_uses_the_tables_sidecar:.T.
+JVG_L4_and_names_the_table_in_its_header:.T.
+RECOVER: C:\Users\deral\AppData\Local\Temp\dottalkpp_tbjver\L5.dbf.tbj is the open journal of work area 0 in this session; not replayed, not removed.
+JVG_L5_recovery_skips_this_sessions_open_log:.T.
+JVG_L5_the_row_was_left_to_the_writer:.T.
+JVG_L5_the_writers_commit_still_cleans_up:.T.
+JVG_R0_recallCurrent_clears_the_flag_on_disk:.T.
+JVG_WM1_second_process_ready:.T.
+TABLE BUFFER: journal NOT opened -- C:\Users\deral\AppData\Local\Temp\dottalkpp_tbjver\WM1_process.dbf.tbj
+  Another session owns this journal (GRIMWOOD:87684:1796436904801:session:1).
+  Its transaction is still open; this one cannot share the log.
+  Buffered changes are still held in memory, but COMMIT will refuse
+  until this is resolved, because a commit with no write-ahead log
+  is exactly what TABLE BUFFER PERSISTENT promises not to do.
+JVG_WM1_second_process_40001:.T.
+JVG_WM1_second_process_bytes_unchanged:.T.
+JVG_WM1_second_process_exits:.T.
+JVG_WM1_empty_path_is_io:.T.
+JVG_WM1_missing_parent_is_io:.T.
+TABLE BUFFER: journal NOT opened -- C:\Users\deral\AppData\Local\Temp\dottalkpp_tbjver\absent\test.dbf.tbj
+  Journal owner lock I/O failure: cannot create lock.
+  Buffered changes are still held in memory, but COMMIT will refuse
+  until this is resolved, because a commit with no write-ahead log
+  is exactly what TABLE BUFFER PERSISTENT promises not to do.
+JVG_WM1_lock_io_is_not_contention:.T.
+JVG_WM1_fopen_io_releases_lock:.T.
+JVG_WM1_noop_clears_refusal:.T.
+JVG_WM1_lock_success_clears_failure:.T.
+JVG_WM1_reentrant_clears_failure:.T.
+JVG_WM1_lock_read_io:.T.
+JVG_WM1_malformed_owner_preserved:.T.
+JVG_WM1_open_success_clears_refusal:.T.
+JVG_WM1_vanished_lock_is_contention:.T.
+JVG_WM1_churn_child_exits:.T.
+JOURNAL VERSION GATE: PASS -- 121 of 121 marker(s), 0 red.

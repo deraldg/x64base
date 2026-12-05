@@ -1724,7 +1724,11 @@ int main(int argc, char** argv) {
             PathLockFailure failure = PathLockFailure::None;
             if (xbase::locks::try_lock_path(log + ".lock", owner, &error, &failure)) {
                 ++acquired;
-                (void)xbase::locks::unlock_path(log + ".lock", owner);
+                // The child may be reading the sidecar at this instant, which makes the
+                // delete fail; a lock left behind is ours, and the child cannot
+                // release it, so it would exit nonzero (measured: 2 of 12 runs).
+                for (int i = 0; i < 200 && !xbase::locks::unlock_path(log + ".lock", owner); ++i)
+                    std::this_thread::sleep_for(std::chrono::milliseconds(1));
             } else if (failure == PathLockFailure::Contended) {
                 ++contended;
             } else {

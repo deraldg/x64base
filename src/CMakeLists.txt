@@ -599,3 +599,19 @@ if(TARGET dottalkpp)
     datadict/ddict_object_resolver.cpp
   )
 endif()
+
+# WM-2 (AIF-177): the DML statement result seam, end to end. Runs the built CLI
+# on a throwaway data root and grades the SQLSTATE categories it reports.
+if (BUILD_TESTING AND TARGET dottalkpp)
+  add_test(NAME dottalkpp_sqlsel_statement_result_seam_test
+    COMMAND "${CMAKE_COMMAND}"
+            "-DDOTTALKPP=$<TARGET_FILE:dottalkpp>"
+            "-DWORK=${CMAKE_BINARY_DIR}/test-work/sqlsel_statement_result_seam"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/sqlsel_statement_result_seam_test.cmake")
+  # AIF-177 s7.0 item 5: buffered COMMIT re-sorts the attached INX (VFP + dBASE).
+  add_test(NAME dottalkpp_inx_commit_routing_test
+    COMMAND "${CMAKE_COMMAND}"
+            "-DDOTTALKPP=$<TARGET_FILE:dottalkpp>"
+            "-DWORK=${CMAKE_BINARY_DIR}/test-work/inx_commit_routing"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/inx_commit_routing_test.cmake")
+endif()
