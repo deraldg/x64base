@@ -1,0 +1,3 @@
+D:\code\ccode\labtalk\proofs\runs\20261205_aif177_wm10_store_lock\s0_create.dtx: 4224 bytes; header next_id=3 live=2 dead=0 append=4224 flags=0x1
+  id    1  off     4096  live text          3 B  prev 2314885530818453536  sha 7692c3ad3540bb80
+  id    2  off     4160  live text          3 B  prev 2314885530818453536  sha 3fc4ccfe745870e2

@@ -1,0 +1,5 @@
+objects before 3, after 3, kept intact 2, new 0
+  header append: 4320 -> 4304
+  TAIL after: 16 trailing bytes after the last object
+  FAIL id 3 at 4224: rewritten (id 3, size 20, prev 1, sha c00f580c3ab8c561)
+COPY-ON-WRITE: FAIL

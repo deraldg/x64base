@@ -1,0 +1,4 @@
+D:\code\ccode\labtalk\proofs\runs\20261205_aif177_wm10_store_lock\t1_torn.dtx: 4204 bytes; header next_id=3 live=2 dead=0 append=4224 flags=0x1
+  id    1  off     4096  live text          3 B  prev 2314885530818453536  sha 7692c3ad3540bb80
+  TAIL: 44 trailing bytes after the last object
+  NOTE: header append offset is not the end of the last object

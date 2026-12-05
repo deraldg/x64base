@@ -1,0 +1,67 @@
+datarun: staging D:\code\ccode\build\src\Release\dottalkpp.exe
+         chosen by timestamp from 8 candidate(s); built 0.5 min ago.
+         other candidate(s), newest first:
+           D:\code\ccode\build\test-work\cnx_every_tag\bin\dottalkpp.exe  (12/5/2026 11:38:44 AM)
+           D:\code\ccode\build\test-work\inx_commit_routing\bin\dottalkpp.exe  (12/5/2026 11:38:44 AM)
+           D:\code\ccode\build\test-work\sqlsel_statement_result_seam\bin\dottalkpp.exe  (12/5/2026 11:38:44 AM)
+           D:\code\ccode\build\uidef-native\src\Release\dottalkpp.exe  (9/18/2026 11:05:01 AM)
+           D:\code\ccode\build\core-vcpkg\src\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\core-vcpkg\stage-proof\bin\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\src\Debug\dottalkpp.exe  (7/27/2026 2:04:15 PM)
+[32mINIT: Paths
+  BIN        : D:\code\ccode\dottalkpp\bin
+  DATA       : D:\code\ccode\dottalkpp\data
+  DBF        : D:\code\ccode\dottalkpp\data\dbf
+  INDEXES    : D:\code\ccode\dottalkpp\data\indexes
+  LMDB       : D:\code\ccode\dottalkpp\data\lmdb
+  WORKSPACES : D:\code\ccode\dottalkpp\data\workspaces
+  SCHEMAS    : D:\code\ccode\dottalkpp\data\schemas
+  PROJECTS   : D:\code\ccode\dottalkpp\data\projects
+  SCRIPTS    : D:\code\ccode\dottalkpp\data\scripts
+  TESTS      : D:\code\ccode\dottalkpp\data\tests
+  HELP       : D:\code\ccode\dottalkpp\data\help
+  LOGS       : D:\code\ccode\dottalkpp\data\logs
+  SYS        : D:\code\ccode\dottalkpp\data\sys
+  TMP        : D:\code\ccode\dottalkpp\data\tmp
+INIT: processing system .ini D:\code\ccode\dottalkpp\bin\dottalkpp.ini
+INIT: processing user .ini D:\code\ccode\dottalkpp\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+dottalk++ beta 1.c, 786a6f8f  (Dec 05 2026 12:18:38)
+DotTalk++ build Dec 05 2026 12:18:38
+SQLite available: 1, version: 3.50.4
+[0m         [33m*[0m
+[0m         [32m^[0m
+[0m        [32m^[31mo[32m^[0m
+[0m       [32m^^[36m#[32m^^[0m
+[0m      [32m^^^[33m*[32m^^^[0m
+[0m     [32m^^[33m+[32m^^^^^^[0m
+[0m    [32m^^^^^[31mo[32m^^^^^[0m
+[0m   [32m^^^[36m#[32m^^^^^[33m+[32m^^^[0m
+[0m  [32m^^[31mo[32m^^^^[33m*[32m^^^^^^^[0m
+[0m [32m^^^^^[33m+[32m^^^^^^[31mo[32m^^^^[0m
+[32m^^^^[36m#[32m^^^^[31mo[32m^^^^[33m+[32m^^^^[0m
+[0m         [37m|||[0m
+[0m         [37m|||[0m
+EDU_BIBLETALK: opened BibleTalk seed biblebase\bible_kjv_x64.sqlite
+BibleTalk Quote
+  Isaiah 47:15
+  Thus shall they be unto thee with whom thou hast laboured, even thy merchants, from thy youth: they shall wander every one to his quarter; none shall save thee.
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. Echo is OFF
+. STOP_ON_ERROR: threshold set to OFF
+. SETPATH: DBF = D:\code\ccode\dottalkpp\data\DBF\SANDBOX
+. SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\INDEXES\SANDBOX
+. Opened WM10M (v64) : Record count 2
+Valid Index/Indices   : CDX, CNX
+. TABLE BUFFER: 1 area(s) updated.
+. . . . TABLE BUFFER: 1 area(s) updated.
+. . S3_notes:two-v3
+. REL: cleared all
+Closed.
+. SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini

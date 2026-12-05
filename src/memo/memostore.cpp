@@ -23,12 +23,111 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
+#include <cstring>
 #include <filesystem>
+#include <thread>
 #include <utility>
+
+#if defined(_WIN32)
+#  ifndef NOMINMAX
+#    define NOMINMAX
+#  endif
+#  ifndef WIN32_LEAN_AND_MEAN
+#    define WIN32_LEAN_AND_MEAN
+#  endif
+#  include <windows.h>
+#else
+#  include <fcntl.h>
+#  include <sys/file.h>
+#  include <unistd.h>
+#endif
 
 namespace dottalk::memo {
 
 namespace {
+
+// ---------------------------------------------------------------------------
+// ONE WRITER AT A TIME, ACROSS PROCESSES (WM-10, AIF-177, measured 2026-12-05).
+//
+// Every process that opens a table with a memo field opens its DTX read-write
+// and keeps the header -- next id, append position -- in memory. Nothing told
+// one process that another had appended. Measured with two CLI processes on
+// one table (labtalk/proofs/runs/20261205_aif177_wm10_twoproc): A opened the
+// table, B replaced row 2's memo (object id 3), then A replaced row 1's memo
+// and wrote it AT THE SAME OFFSET WITH THE SAME ID. B's object was gone and
+// row 2 read back row 1's text. Copy-on-write was violated by the store
+// itself, with no crash involved.
+//
+// THE RULE NOW: every write to the sidecar (append, tombstone, header) holds
+// an OS lock on the file, and re-reads the header under it before deciding
+// where to write. The lock is the kernel's (LockFileEx / flock), so a process
+// that dies holding it releases it; there is no sidecar lock file to go
+// stale. It is held for one append, never across a statement or a commit.
+//
+// The locked range is one byte far past any data, so the lock never blocks a
+// reader's ReadFile on Windows, where byte-range locks are mandatory.
+class DtxWriteLock {
+public:
+    explicit DtxWriteLock(const std::string& path) {
+        using clock = std::chrono::steady_clock;
+        const auto deadline = clock::now() + std::chrono::seconds(10);
+#if defined(_WIN32)
+        const std::wstring wpath = std::filesystem::path(path).wstring();
+        _h = ::CreateFileW(wpath.c_str(), GENERIC_READ | GENERIC_WRITE,
+                           FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                           nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (_h == INVALID_HANDLE_VALUE) return;
+        for (;;) {
+            OVERLAPPED ov{};
+            ov.Offset = 0;
+            ov.OffsetHigh = 0x7FFFFFF0u;
+            if (::LockFileEx(_h, LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY,
+                             0, 1, 0, &ov)) {
+                _held = true;
+                return;
+            }
+            if (clock::now() >= deadline) return;
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+#else
+        _fd = ::open(path.c_str(), O_RDWR);
+        if (_fd < 0) return;
+        for (;;) {
+            if (::flock(_fd, LOCK_EX | LOCK_NB) == 0) {
+                _held = true;
+                return;
+            }
+            if (clock::now() >= deadline) return;
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+#endif
+    }
+    ~DtxWriteLock() {
+#if defined(_WIN32)
+        if (_held) {
+            OVERLAPPED ov{};
+            ov.OffsetHigh = 0x7FFFFFF0u;
+            (void)::UnlockFileEx(_h, 0, 1, 0, &ov);
+        }
+        if (_h != INVALID_HANDLE_VALUE) ::CloseHandle(_h);
+#else
+        if (_held) (void)::flock(_fd, LOCK_UN);
+        if (_fd >= 0) ::close(_fd);
+#endif
+    }
+    DtxWriteLock(const DtxWriteLock&) = delete;
+    DtxWriteLock& operator=(const DtxWriteLock&) = delete;
+    bool held() const noexcept { return _held; }
+
+private:
+    bool _held = false;
+#if defined(_WIN32)
+    HANDLE _h = INVALID_HANDLE_VALUE;
+#else
+    int _fd = -1;
+#endif
+};
 
 inline MemoOpResult ok_result() {
     return MemoOpResult{true, {}};
@@ -157,6 +256,13 @@ MemoOpResult MemoStore::flush()
     if (!_fp.is_open()) return ok_result();
     if (_read_only) return ok_result();
 
+    DtxWriteLock lock(_path);
+    if (!lock.held()) {
+        return err_result("MemoStore: the DTX sidecar is locked by another writer");
+    }
+    if (!refresh_if_changed_()) {
+        return err_result("MemoStore: could not re-read the DTX sidecar");
+    }
     if (!write_header_()) {
         return err_result("MemoStore: failed to write DTX header during flush");
     }
@@ -173,8 +279,18 @@ void MemoStore::close() noexcept
 {
     if (_fp.is_open()) {
         if (!_read_only) {
-            (void)write_header_();
-            _fp.flush();
+            // Never write a stale header over another process's: re-read under
+            // the lock first. If the lock cannot be had, write nothing -- the
+            // header is advisory on open (rebuild_index_ rescans), so leaving
+            // it is safe and overwriting it is not.
+            try {
+                DtxWriteLock lock(_path);
+                if (lock.held() && refresh_if_changed_()) {
+                    (void)write_header_();
+                    _fp.flush();
+                }
+            } catch (...) {
+            }
         }
         _fp.close();
     }
@@ -360,9 +476,12 @@ bool MemoStore::get_payload_id(std::uint64_t object_id, std::string& out,
     if (kind) *kind = MemoPayloadKind::Unknown;
     if (!_fp.is_open() || object_id == dtx::kInvalidObjectId) return false;
 
+    // Read first: an id another process wrote is found by the refresh inside
+    // read_object_payload_ (WM-10), which may rebuild the index -- so the
+    // lookup below must come after it, not before.
+    if (!read_object_payload_(object_id, out)) return false;
     const auto it = _live_index.find(object_id);
     if (it == _live_index.end()) return false;
-    if (!read_object_payload_(object_id, out)) return false;
     if (kind) {
         *kind = it->second.kind == static_cast<std::uint16_t>(dtx::PayloadKind::TextUtf8)
             ? MemoPayloadKind::TextUtf8
@@ -397,6 +516,29 @@ bool MemoStore::update_text_id(std::uint64_t old_object_id,
         return false;
     }
 
+    return true;
+}
+
+bool MemoStore::update_binary_id(std::uint64_t old_object_id,
+                                 std::string_view bytes,
+                                 std::uint64_t& new_object_id,
+                                 std::string* err)
+{
+    new_object_id = 0;
+    if (_read_only) {
+        if (err) *err = "MemoStore: sidecar is read-only";
+        return false;
+    }
+    if (!_fp.is_open()) {
+        if (err) *err = "MemoStore: sidecar is not open";
+        return false;
+    }
+    new_object_id = append_text_object_(bytes, old_object_id, dtx::PayloadKind::Binary);
+    if (new_object_id == dtx::kInvalidObjectId) {
+        new_object_id = 0;
+        if (err) *err = "MemoStore: failed to append binary memo object";
+        return false;
+    }
     return true;
 }
 
@@ -600,6 +742,9 @@ bool MemoStore::rebuild_index_()
 
     const std::uint64_t fsize = file_size_(_fp);
     std::uint64_t off = _hdr.first_object_offset;
+    // WM-10 (AIF-177, measured 2026-12-05): the highest id any object in the
+    // file carries, live or tombstoned. See the note after the loop.
+    std::uint64_t max_seen_id = 0;
 
     while (off + sizeof(dtx::DtxObjectHeader) <= fsize) {
         _fp.clear();
@@ -629,6 +774,8 @@ bool MemoStore::rebuild_index_()
         loc.state = oh.state;
         loc.kind = oh.kind;
 
+        if (oh.object_id > max_seen_id) max_seen_id = oh.object_id;
+
         if (state_is_live(oh.state)) {
             _live_index[oh.object_id] = loc;
         } else if (state_is_tombstone(oh.state)) {
@@ -639,6 +786,18 @@ bool MemoStore::rebuild_index_()
     }
 
     _hdr.append_offset = off;
+
+    // AN ID IS NEVER GIVEN OUT TWICE. The append position is taken from the
+    // scan above, so an object written after the last header write (a process
+    // that died between the payload and the header) is found and kept. Its id
+    // was not: next_object_id came from the stale header, and the next write
+    // was given the SAME id -- measured, two objects with id 3 in one file
+    // (labtalk/proofs/runs/20261205_aif177_wm10_measure/t2_*). A field that
+    // pointed at the first would then resolve to the second. The counter now
+    // moves past every id the file carries; it never moves back.
+    if (max_seen_id != dtx::kInvalidObjectId && _hdr.next_object_id <= max_seen_id) {
+        _hdr.next_object_id = max_seen_id + 1;
+    }
 
     std::uint64_t live = 0;
     std::uint64_t dead = 0;
@@ -652,6 +811,30 @@ bool MemoStore::rebuild_index_()
     return true;
 }
 
+bool MemoStore::refresh_if_changed_()
+{
+    if (!_fp.is_open()) return false;
+
+    dtx::DtxHeader disk{};
+    _fp.clear();
+    _fp.seekg(0, std::ios::beg);
+    _fp.read(reinterpret_cast<char*>(&disk), sizeof(disk));
+    if (!_fp) {
+        _fp.clear();
+        return false;
+    }
+    if (std::memcmp(&disk, &_hdr, sizeof(disk)) == 0) {
+        return true;   // nobody else has written since this process did
+    }
+
+    // Another process appended, tombstoned or flushed. Take its header and
+    // rescan: rebuild_index_ finds every object the file holds and moves the
+    // id counter past all of them, so this process continues from the true
+    // end with an id nobody has used.
+    if (!load_header_()) return false;
+    return rebuild_index_();
+}
+
 std::uint64_t MemoStore::allocate_object_id_()
 {
     const std::uint64_t id = _hdr.next_object_id;
@@ -663,10 +846,17 @@ std::uint64_t MemoStore::allocate_object_id_()
 }
 
 std::uint64_t MemoStore::append_text_object_(std::string_view text,
-                                             std::uint64_t previous_version_of)
+                                             std::uint64_t previous_version_of,
+                                             dtx::PayloadKind kind)
 {
     if (_read_only) return dtx::kInvalidObjectId;
     if (!_fp.is_open()) return dtx::kInvalidObjectId;
+
+    // Held until this function returns: the id, the bytes and the header that
+    // records them are one act with respect to every other process.
+    DtxWriteLock lock(_path);
+    if (!lock.held()) return dtx::kInvalidObjectId;
+    if (!refresh_if_changed_()) return dtx::kInvalidObjectId;
 
     const std::uint64_t object_id = allocate_object_id_();
     if (object_id == dtx::kInvalidObjectId) {
@@ -676,7 +866,7 @@ std::uint64_t MemoStore::append_text_object_(std::string_view text,
     const dtx::DtxObjectHeader oh_base =
         dtx::make_object_header(object_id,
                                 static_cast<std::uint64_t>(text.size()),
-                                dtx::PayloadKind::TextUtf8);
+                                kind);
 
     dtx::DtxObjectHeader oh = oh_base;
     oh.previous_version_of = previous_version_of;
@@ -715,7 +905,7 @@ std::uint64_t MemoStore::append_text_object_(std::string_view text,
     loc.payload_offset = payload_off;
     loc.payload_bytes = static_cast<std::uint64_t>(text.size());
     loc.state = static_cast<std::uint16_t>(dtx::ObjectState::Live);
-    loc.kind = static_cast<std::uint16_t>(dtx::PayloadKind::TextUtf8);
+    loc.kind = static_cast<std::uint16_t>(kind);
     _live_index[object_id] = loc;
 
     _hdr.append_offset += span;
@@ -740,7 +930,9 @@ bool MemoStore::read_object_text_(std::uint64_t object_id, std::string& out)
 
     auto it = _live_index.find(object_id);
     if (it == _live_index.end()) {
-        return false;
+        if (!refresh_if_changed_()) return false;   // WM-10, as below
+        it = _live_index.find(object_id);
+        if (it == _live_index.end()) return false;
     }
     if (it->second.kind != static_cast<std::uint16_t>(dtx::PayloadKind::TextUtf8)) {
         return false;
@@ -755,7 +947,12 @@ bool MemoStore::read_object_payload_(std::uint64_t object_id, std::string& out)
 
     auto it = _live_index.find(object_id);
     if (it == _live_index.end()) {
-        return false;
+        // WM-10: written by another process after this one opened the
+        // sidecar. Look again once; a header caught mid-write fails the
+        // shape check and the read reports not found, as before.
+        if (!refresh_if_changed_()) return false;
+        it = _live_index.find(object_id);
+        if (it == _live_index.end()) return false;
     }
 
     _fp.clear();
@@ -776,6 +973,9 @@ bool MemoStore::read_object_payload_(std::uint64_t object_id, std::string& out)
 bool MemoStore::tombstone_object_(std::uint64_t object_id)
 {
     if (_read_only) return false;
+    DtxWriteLock lock(_path);
+    if (!lock.held()) return false;
+    if (!refresh_if_changed_()) return false;
     auto it = _live_index.find(object_id);
     if (it == _live_index.end()) {
         return false;

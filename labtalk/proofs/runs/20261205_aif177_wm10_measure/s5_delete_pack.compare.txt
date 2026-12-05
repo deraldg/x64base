@@ -1,0 +1,10 @@
+objects before 5, after 1, kept intact 0, new 0
+  header next_id: 6 -> 2
+  header live: 5 -> 1
+  header append: 4432 -> 4160
+  FAIL id 1 at 4096: rewritten (id 1, size 6, prev 0, sha 75deeb07c339344e)
+  FAIL id 2 at 4160: gone
+  FAIL id 3 at 4224: gone
+  FAIL id 4 at 4288: gone
+  FAIL id 5 at 4368: gone
+COPY-ON-WRITE: FAIL

@@ -432,10 +432,78 @@
        Steps=@("UPDATE t_vfp SET NAME = 'x' WHERE ID = 1")
        Want=@{ Rc='SQL_ERROR'; State='0A000'; TableBytes='unchanged' }
        Why='A VFP table is read-only over ODBC (OW10): 0A000, no byte changed.' }
-    @{ Id='write.memo'; Group='write'; Kind='dml'; Tables='t_memo'
+    @{ Id='write.memo'; Group='write'; Kind='dml'; Tables='t_memo'; CowCheck=$true
        Steps=@("UPDATE t_memo SET NOTES = 'new' WHERE ID = 1")
+       CheckSql='SELECT ID, NOTES FROM t_memo'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; First=@('1','new'); Cow='PASS' }
+       Why='WM-10: UPDATE of a memo appends a new object (copy-on-write); the old object is still in the store byte for byte. Until WM-10 this was refused 0A000.' }
+    @{ Id='write.memo-insert'; Group='write'; Kind='dml'; Tables='t_memo'; CowCheck=$true
+       Steps=@("INSERT INTO t_memo (ID, NOTES) VALUES (2, 'second memo')")
+       CheckSql='SELECT ID, NOTES FROM t_memo WHERE ID = 2'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; First=@('2','second memo'); Cow='PASS' }
+       Why='WM-10: INSERT with a memo value appends one object and the row names it.' }
+    @{ Id='write.memo-param'; Group='write'; Kind='dml'; Tables='t_memo'; CowCheck=$true; Params='wchar:from a parameter'
+       Steps=@("UPDATE t_memo SET NOTES = ? WHERE ID = 1")
+       CheckSql='SELECT ID, NOTES FROM t_memo'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; First=@('1','from a parameter'); Cow='PASS' }
+       Why='WM-10: a bound parameter writes a memo like a literal does.' }
+    @{ Id='write.memo-long-param'; Group='write'; Kind='dml'; Tables='t_memo'; CowCheck=$true; Params='wlong:20000'
+       Steps=@("UPDATE t_memo SET NOTES = ? WHERE ID = 1")
+       CheckSql='SELECT ID, NOTES FROM t_memo'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; Cow='PASS' }
+       Why='WM-10: a 20,000-character value bound as SQL_WLONGVARCHAR in one buffer is written as one new memo object. Data-at-execution (SQLPutData) is still refused HYC00.' }
+    @{ Id='write.memo-rollback'; Group='write'; Kind='dml'; Tables='t_memo'; CowCheck=$true
+       Steps=@('ATTR:102=0', "UPDATE t_memo SET NOTES = 'rolled back' WHERE ID = 1", 'ENDTRAN:ROLLBACK')
+       CheckSql='SELECT ID, NOTES FROM t_memo'
+       Want=@{ Rc='SQL_SUCCESS'; CheckRows=1; First=@('1','memo text'); Cow='PASS' }
+       Why='WM-10: a rolled-back memo write leaves the row on its old object; the new object stays in the store as an orphan (as a CLI ROLLBACK leaves one), never a loss.' }
+    @{ Id='write.memo-container-value'; Group='write'; Kind='dml'; Tables='t_memo'
+       Steps=@("UPDATE t_memo SET NOTES = 'DTWSSNAP 1 forged' WHERE ID = 1")
        Want=@{ Rc='SQL_ERROR'; State='0A000'; TableBytes='unchanged' }
-       Why='A write that names a memo column is refused 0A000 (OW8 first slice).' }
+       Why='WM-10: a value that is an engine container header is refused 0A000 and nothing is written: containers belong to the catalog that owns them.' }
+    @{ Id='write.memo-container-row'; Group='write'; Kind='dml'; Tables='t_memo_minidb'
+       Steps=@("UPDATE t_memo_minidb SET NOTES = 'plain' WHERE ID = 1")
+       CheckSql='SELECT ID FROM t_memo_minidb'
+       Want=@{ Rc='SQL_ERROR'; State='0A000'; TableBytes='unchanged'; CheckRows=1 }
+       Why='WM-10: a row whose memo holds a MiniDB is not replaced by SQL (0A000), so the container is never detached; reading it is unchanged.' }
+    @{ Id='write.memo-binary'; Group='write'; Kind='dml'; Tables='t_blob_small'
+       Steps=@("UPDATE t_blob_small SET NOTES = 'text' WHERE ID = 1")
+       Want=@{ Rc='SQL_ERROR'; State='0A000'; TableBytes='unchanged' }
+       Why='WM-10b: a binary memo is written from a binary parameter only; a text literal is refused 0A000 and nothing is written (SQL text cannot carry its bytes).' }
+    @{ Id='write.memo-binary-param'; Group='write'; Kind='dml'; Tables='t_blob_small'; CowCheck=$true; Params='binary:00FF00AB10'
+       Steps=@("UPDATE t_blob_small SET NOTES = ? WHERE ID = 1")
+       CheckSql='SELECT ID, NOTES FROM t_blob_small'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; First=@('1','00FF00AB10'); Cow='PASS' }
+       Why='WM-10b: SQL_C_BINARY into a binary memo appends a new Binary object holding exactly those bytes, NULs included (read back as hex); the old object is kept.' }
+    @{ Id='write.memo-binary-insert-long'; Group='write'; Kind='dml'; Tables='t_blob'; CowCheck=$true; Params='binlong:100000'
+       Steps=@("INSERT INTO t_blob (ID, NOTES) VALUES (2, ?)")
+       CheckSql='SELECT ID FROM t_blob WHERE ID = 2'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; Cow='PASS' }
+       Why='WM-10b: 100,000 bytes bound in one buffer go into one Binary object; they never pass through the SQL text.' }
+    @{ Id='write.memo-dae-binary'; Group='write'; Kind='dml'; Tables='t_blob'; CowCheck=$true; Params='dae-binary:50000'
+       Steps=@("UPDATE t_blob SET NOTES = ? WHERE ID = 1")
+       CheckSql='SELECT ID FROM t_blob'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; Cow='PASS' }
+       Why='WM-10b: data-at-execution. SQLExecute returns SQL_NEED_DATA, SQLParamData names the parameter, 13 SQLPutData pieces send 50,000 bytes, and the last SQLParamData runs the UPDATE.' }
+    @{ Id='write.memo-dae-text'; Group='write'; Kind='dml'; Tables='t_memo'; CowCheck=$true; Params='dae-wchar:30000'
+       Steps=@("UPDATE t_memo SET NOTES = ? WHERE ID = 1")
+       CheckSql='SELECT ID FROM t_memo'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; Cow='PASS' }
+       Why='WM-10b: a 30,000-character text memo sent with SQLPutData in 1,000-character pieces is one new text object.' }
+    @{ Id='write.memo-binary-into-text'; Group='write'; Kind='dml'; Tables='t_memo'; Params='binary:414243'
+       Steps=@("UPDATE t_memo SET NOTES = ? WHERE ID = 1")
+       Want=@{ Rc='SQL_ERROR'; State='0A000'; TableBytes='unchanged' }
+       Why='WM-10b: a binary parameter is stored only as the whole value of a binary memo column; into a text memo it is refused 0A000.' }
+    @{ Id='write.memo-binary-in-where'; Group='write'; Kind='dml'; Tables='t_blob_small'; Params='binary:00010203'
+       Steps=@("UPDATE t_blob_small SET ID = 2 WHERE NOTES = ?")
+       Want=@{ Rc='SQL_ERROR'; State='07006'; TableBytes='unchanged' }
+       Why='WM-10b: a binary parameter in a WHERE clause is refused 07006 before anything runs: a comparison would not refuse it, so it could only be wrong.' }
+    @{ Id='crash.memo-after-decision'; Group='crash'; Kind='dml'; Tables='t_memo'; CowCheck=$true
+       CrashAt='apply-1'; CrashSql="UPDATE t_memo SET NOTES = 'survived the crash' WHERE ID = 1"
+       Steps=@('SELECT ID, NOTES FROM t_memo')
+       CheckSql='SELECT ID, NOTES FROM t_memo'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; First=@('1','survived the crash'); ChildExit=86; Cow='PASS' }
+       Why='WM-10: a process dies after the commit decision, before the row is written. The memo object was synced before the decision, so the next connection replays the row and its memo reads back.' }
     @{ Id='write.memo-row-delete'; Group='write'; Kind='dml'; Tables='t_memo'
        Steps=@("DELETE FROM t_memo WHERE ID = 1")
        CheckSql='SELECT ID FROM t_memo'

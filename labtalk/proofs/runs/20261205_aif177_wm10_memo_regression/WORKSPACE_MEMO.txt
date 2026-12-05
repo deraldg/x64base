@@ -1,0 +1,249 @@
+datarun: staging D:\code\ccode\build\src\Release\dottalkpp.exe
+         chosen by timestamp from 8 candidate(s); built 12.7 min ago.
+         other candidate(s), newest first:
+           D:\code\ccode\build\test-work\cnx_every_tag\bin\dottalkpp.exe  (12/5/2026 12:21:43 PM)
+           D:\code\ccode\build\test-work\inx_commit_routing\bin\dottalkpp.exe  (12/5/2026 12:21:43 PM)
+           D:\code\ccode\build\test-work\sqlsel_statement_result_seam\bin\dottalkpp.exe  (12/5/2026 12:21:43 PM)
+           D:\code\ccode\build\uidef-native\src\Release\dottalkpp.exe  (9/18/2026 11:05:01 AM)
+           D:\code\ccode\build\core-vcpkg\src\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\core-vcpkg\stage-proof\bin\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\src\Debug\dottalkpp.exe  (7/27/2026 2:04:15 PM)
+[32mINIT: Paths
+  BIN        : D:\code\ccode\dottalkpp\bin
+  DATA       : D:\code\ccode\dottalkpp\data
+  DBF        : D:\code\ccode\dottalkpp\data\dbf
+  INDEXES    : D:\code\ccode\dottalkpp\data\indexes
+  LMDB       : D:\code\ccode\dottalkpp\data\lmdb
+  WORKSPACES : D:\code\ccode\dottalkpp\data\workspaces
+  SCHEMAS    : D:\code\ccode\dottalkpp\data\schemas
+  PROJECTS   : D:\code\ccode\dottalkpp\data\projects
+  SCRIPTS    : D:\code\ccode\dottalkpp\data\scripts
+  TESTS      : D:\code\ccode\dottalkpp\data\tests
+  HELP       : D:\code\ccode\dottalkpp\data\help
+  LOGS       : D:\code\ccode\dottalkpp\data\logs
+  SYS        : D:\code\ccode\dottalkpp\data\sys
+  TMP        : D:\code\ccode\dottalkpp\data\tmp
+INIT: processing system .ini D:\code\ccode\dottalkpp\bin\dottalkpp.ini
+INIT: processing user .ini D:\code\ccode\dottalkpp\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+dottalk++ beta 1.c, 786a6f8f  (Dec 05 2026 12:21:43)
+DotTalk++ build Dec 05 2026 12:21:43
+SQLite available: 1, version: 3.50.4
+[0m         [33m*[0m
+[0m         [32m^[0m
+[0m        [32m^[31mo[32m^[0m
+[0m       [32m^^[36m#[32m^^[0m
+[0m      [32m^^^[33m*[32m^^^[0m
+[0m     [32m^^[33m+[32m^^^^^^[0m
+[0m    [32m^^^^^[31mo[32m^^^^^[0m
+[0m   [32m^^^[36m#[32m^^^^^[33m+[32m^^^[0m
+[0m  [32m^^[31mo[32m^^^^[33m*[32m^^^^^^^[0m
+[0m [32m^^^^^[33m+[32m^^^^^^[31mo[32m^^^^[0m
+[32m^^^^[36m#[32m^^^^[31mo[32m^^^^[33m+[32m^^^^[0m
+[0m         [37m|||[0m
+[0m         [37m|||[0m
+EDU_BIBLETALK: opened BibleTalk seed biblebase\bible_kjv_x64.sqlite
+BibleTalk Quote
+  2 Samuel 5:1
+  Then came all the tribes of Israel to David unto Hebron, and spake, saying, Behold, we are thy bone and thy flesh.
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. 
+REGRESSION: L3 CATALOG ISOLATION ARM -- BEFORE the suite
+  Script  : l3_catalog_isolation_arm.dts
+  Resolved: D:\code\ccode\dottalkpp\data\scripts\l3_catalog_isolation_arm.dts
+  READ RULE: six markers must PRINT and all six read .T.
+  An errored marker prints NOTHING rather than going red, so
+  COUNT them. If L3_D1 is .F. the detector is blind and L3_G1
+  means nothing -- never credit G1 without D1.
+DOTSCRIPT: running D:\code\ccode\dottalkpp\data\scripts\l3_catalog_isolation_arm.dts
+Echo is OFF
+STOP_ON_ERROR: threshold set to OFF
+L3_L0_arm_started:.T.
+Deleted visibility: SHOW (OFF)
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\workspaces
+Opened WORKSPACES (v64) : Record count 294
+Valid Index/Indices   : CDX, CNX
+VAR stored: prod_hw_before
+VAR stored: prod_name_before
+L3_L1_production_catalog_readable:.T.
+Closed.
+SETPATH: WORKSPACES = D:\code\ccode\dottalkpp\data\tmp\wscat_l3
+WORKSPACE DESTROY: no such workspace: L3DET2
+WORKSPACE DESTROY: no such workspace: L3DET1
+ERASE DIR: removed 'D:/code/ccode/dottalkpp/data/tmp/wscat_l3' (3 entrie(s)).
+WORKSPACE NEW: handle 2  name L3DET1  parent 0  depth 0  WS_ID 1
+  Current workspace: L3DET1; area 0 (no table open). New tables join this workspace.
+Opened WORKSPACES (v64) : Record count 1
+Valid Index/Indices   : CDX, CNX
+VAR stored: scr_hw_1
+L3_D0_scratch_catalog_minted:.T.
+Closed.
+WORKSPACE NEW: handle 3  name L3DET2  parent 0  depth 0  WS_ID 2
+  Current workspace: L3DET2; area 0 (no table open). New tables join this workspace.
+Opened WORKSPACES (v64) : Record count 2
+Valid Index/Indices   : CDX, CNX
+VAR stored: scr_hw_2
+L3_D1_detector_sees_a_mint:.T.
+Closed.
+WORKSPACE DESTROY: handle 3  name L3DET2
+  Durable identity RETIRED: WS_ID 2 -- its live catalog row is now SUPERSEDED, so the name has no live row and a future WORKSPACE NEW L3DET2 will mint a FRESH WS_ID rather than adopt this one.
+  History kept: every row in the chain is still there and still readable. A destroyed workspace leaves a record, not a hole.
+  Handle 3 is NOT reused: a stale handle held by an area must resolve to 'gone' and never to somebody else.
+WORKSPACE DESTROY: handle 2  name L3DET1
+  Durable identity RETIRED: WS_ID 1 -- its live catalog row is now SUPERSEDED, so the name has no live row and a future WORKSPACE NEW L3DET1 will mint a FRESH WS_ID rather than adopt this one.
+  History kept: every row in the chain is still there and still readable. A destroyed workspace leaves a record, not a hole.
+  Handle 2 is NOT reused: a stale handle held by an area must resolve to 'gone' and never to somebody else.
+SETPATH: WORKSPACES = D:\code\ccode\dottalkpp\data\workspaces
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\workspaces
+Opened WORKSPACES (v64) : Record count 294
+Valid Index/Indices   : CDX, CNX
+VAR stored: prod_hw_after
+L3_G1_production_high_water_unchanged:.T.
+L3_G2_production_bottom_row_is_the_same_row:.T.
+Closed.
+Deleted visibility: HIDE (ON)
+L3 CATALOG ISOLATION: PASS -- 6/6 markers true.
+REGRESSION: catalog restored to D:\code\ccode\dottalkpp\data\workspaces
+REGRESSION: running WORKSPACE_MEMO
+  Script: workspace_memo_regression.dts
+  Resolved: D:\code\ccode\dottalkpp\data\scripts\workspace_memo_regression.dts
+REGRESSION: catalog BRACKETED for WORKSPACE_MEMO
+  production catalog : D:\code\ccode\dottalkpp\data\workspaces  (untouched)
+  scratch catalog    : D:\code\ccode\dottalkpp\data\tmp\wscat_run_1198
+DOTSCRIPT: running D:\code\ccode\dottalkpp\data\scripts\workspace_memo_regression.dts
+Echo is OFF
+STOP_ON_ERROR: threshold set to OFF
+WORKSPACE-MEMO-PROOF-BEGIN
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\DBF\SANDBOX
+WORKSPACE CLOSE: closing workspace 1 (DEFAULT) and any nested workspaces...
+WORKSPACE: 0 area(s) closed.
+ERASE: deleting 1 file(s) for table: WMSO
+  Deleted: WMSO.dbf
+ERASE complete. Deleted: 1, Failed: 0
+ERASE: deleting 1 file(s) for table: WMSOL
+  Deleted: WMSOL.dbf
+ERASE complete. Deleted: 1, Failed: 0
+Selected area 21.
+Current area: 21
+Created D:\code\ccode\dottalkpp\data\DBF\SANDBOX\WMSO.dbf [X64]
+Opened D:\code\ccode\dottalkpp\data\dbf\sandbox\WMSO.dbf with 0 records.
+INDEX: written: SO_ID.inx (2INX, expr: SO_ID, ASC)
+Selected area 24.
+Current area: 24
+Created D:\code\ccode\dottalkpp\data\DBF\SANDBOX\WMSOL.dbf [X64]
+Opened D:\code\ccode\dottalkpp\data\dbf\sandbox\WMSOL.dbf with 0 records.
+INDEX: written: SO_ID.inx (2INX, expr: SO_ID, ASC)
+REL: WMSO -> WMSOL ON SO_ID
+OK
+WM_G1_fixture_child_has_order6_line11:.T.
+WORKSPACE SAVE: workspace 1 (DEFAULT) and any nested workspaces -- 2 area(s).
+WORKSPACE SAVE: wrote memo 'wm_regress' (203 B, oracle byte-compare OK) to D:\code\ccode\dottalkpp\data\tmp\wscat_run_1198\WORKSPACES.dbf
+  PAYLOAD_SHA: 4ee70092dd78e54c0624f39464b13d4baf042a1181a2c7fe6c0249af7b1bdc77
+WORKSPACE CLOSE: closing workspace 1 (DEFAULT) and any nested workspaces...
+WORKSPACE: 2 area(s) closed.
+WORKSPACE LOAD: memo 'wm_regress' (saved 2026-12-05 12:34:25, 203 B)
+  WSID: M1
+REL: WMSO -> WMSOL ON SO_ID
+WORKSPACE LOAD: restored 2 area(s) and 1 relation(s).
+WORKSPACE LOAD: 2 table(s) landed at an engine slot other than the number recorded in the posture. The posture's AREA numbers are KEYS, not addresses (R130); use WORKSPACE REGISTRY to see where they are.
+Selected area 0.
+Current area: 0
+  File: D:\code\ccode\dottalkpp\data\dbf\sandbox\WMSO.dbf  Recs: 2  Recno: 1
+OK
+Selected area 1.
+Current area: 1
+  File: D:\code\ccode\dottalkpp\data\dbf\sandbox\WMSOL.dbf  Recs: 4  Recno: 1
+WM_T1_child_follows_parent_top:.T.
+Selected area 0.
+Current area: 0
+  File: D:\code\ccode\dottalkpp\data\dbf\sandbox\WMSO.dbf  Recs: 2  Recno: 1
+OK
+Selected area 1.
+Current area: 1
+  File: D:\code\ccode\dottalkpp\data\dbf\sandbox\WMSOL.dbf  Recs: 4  Recno: 3
+WM_T2_child_follows_parent_bottom:.T.
+WM_T3_child_line_is_order6_line1:.T.
+SOLINE_ID | SO_ID
+11 | 6
+12 | 6
+2 row(s) selected.
+WM_T4_walkers_agree_over_memo_restored_graph:.T.
+WORKSPACE-MEMO-PROOF-END
+WORKSPACE CLOSE: closing workspace 1 (DEFAULT) and any nested workspaces...
+WORKSPACE: 2 area(s) closed.
+DOTSCRIPT: running D:\code\ccode\dottalkpp\data\scripts\x64.dts
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\DBF\x64
+SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\INDEXES\x64
+SETPATH: LMDB = D:\code\ccode\dottalkpp\data\LMDB\x64
+REGRESSION: catalog restored to D:\code\ccode\dottalkpp\data\workspaces
+REGRESSION: path slot DBF was left at D:\code\ccode\dottalkpp\data\DBF\x64 by WORKSPACE_MEMO; restored to D:\code\ccode\dottalkpp\data\workspaces
+REGRESSION: path slot INDEXES was left at D:\code\ccode\dottalkpp\data\INDEXES\x64 by WORKSPACE_MEMO; restored to D:\code\ccode\dottalkpp\data\indexes
+REGRESSION: path slot LMDB was left at D:\code\ccode\dottalkpp\data\LMDB\x64 by WORKSPACE_MEMO; restored to D:\code\ccode\dottalkpp\data\lmdb
+  Routed-channel capture: D:\code\ccode\dottalkpp\data\tmp\regression_WORKSPACE_MEMO.alt
+WORKSPACE PERSISTENCE WORKSPACE_MEMO: PASS -- 5 exact true assertions and operation evidence
+
+REGRESSION: L3 CATALOG ISOLATION ARM -- AFTER the suite
+  Script  : l3_catalog_isolation_arm.dts
+  Resolved: D:\code\ccode\dottalkpp\data\scripts\l3_catalog_isolation_arm.dts
+  READ RULE: six markers must PRINT and all six read .T.
+  An errored marker prints NOTHING rather than going red, so
+  COUNT them. If L3_D1 is .F. the detector is blind and L3_G1
+  means nothing -- never credit G1 without D1.
+DOTSCRIPT: running D:\code\ccode\dottalkpp\data\scripts\l3_catalog_isolation_arm.dts
+Echo is OFF
+STOP_ON_ERROR: threshold set to OFF
+L3_L0_arm_started:.T.
+Deleted visibility: SHOW (OFF)
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\workspaces
+Opened WORKSPACES (v64) : Record count 294
+Valid Index/Indices   : CDX, CNX
+VAR stored: prod_hw_before
+VAR stored: prod_name_before
+L3_L1_production_catalog_readable:.T.
+Closed.
+SETPATH: WORKSPACES = D:\code\ccode\dottalkpp\data\tmp\wscat_l3
+WORKSPACE DESTROY: no such workspace: L3DET2
+WORKSPACE DESTROY: no such workspace: L3DET1
+ERASE DIR: removed 'D:/code/ccode/dottalkpp/data/tmp/wscat_l3' (3 entrie(s)).
+WORKSPACE NEW: handle 4  name L3DET1  parent 0  depth 0  WS_ID 1
+  Current workspace: L3DET1; area 0 (no table open). New tables join this workspace.
+Opened WORKSPACES (v64) : Record count 1
+Valid Index/Indices   : CDX, CNX
+VAR stored: scr_hw_1
+L3_D0_scratch_catalog_minted:.T.
+Closed.
+WORKSPACE NEW: handle 5  name L3DET2  parent 0  depth 0  WS_ID 2
+  Current workspace: L3DET2; area 0 (no table open). New tables join this workspace.
+Opened WORKSPACES (v64) : Record count 2
+Valid Index/Indices   : CDX, CNX
+VAR stored: scr_hw_2
+L3_D1_detector_sees_a_mint:.T.
+Closed.
+WORKSPACE DESTROY: handle 5  name L3DET2
+  Durable identity RETIRED: WS_ID 2 -- its live catalog row is now SUPERSEDED, so the name has no live row and a future WORKSPACE NEW L3DET2 will mint a FRESH WS_ID rather than adopt this one.
+  History kept: every row in the chain is still there and still readable. A destroyed workspace leaves a record, not a hole.
+  Handle 5 is NOT reused: a stale handle held by an area must resolve to 'gone' and never to somebody else.
+WORKSPACE DESTROY: handle 4  name L3DET1
+  Durable identity RETIRED: WS_ID 1 -- its live catalog row is now SUPERSEDED, so the name has no live row and a future WORKSPACE NEW L3DET1 will mint a FRESH WS_ID rather than adopt this one.
+  History kept: every row in the chain is still there and still readable. A destroyed workspace leaves a record, not a hole.
+  Handle 4 is NOT reused: a stale handle held by an area must resolve to 'gone' and never to somebody else.
+SETPATH: WORKSPACES = D:\code\ccode\dottalkpp\data\workspaces
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\workspaces
+Opened WORKSPACES (v64) : Record count 294
+Valid Index/Indices   : CDX, CNX
+VAR stored: prod_hw_after
+L3_G1_production_high_water_unchanged:.T.
+L3_G2_production_bottom_row_is_the_same_row:.T.
+Closed.
+Deleted visibility: HIDE (ON)
+L3 CATALOG ISOLATION: PASS -- 6/6 markers true.
+REGRESSION: catalog restored to D:\code\ccode\dottalkpp\data\workspaces
+
+  WORKSPACE_MEMO: PASS
+. SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini

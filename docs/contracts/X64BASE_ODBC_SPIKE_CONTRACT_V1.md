@@ -359,8 +359,13 @@ leases. A reader and a committer can both be refused, never both admitted
 refuses DML `HY000` (OW12, `write.network-share`).
 
 **Formats and values.** Only x64 tables are writable; dBASE, FoxPro and VFP
-are `0A000` and are opened read-only to decide it (OW10). Memo columns are not
-writable (`0A000`, OW8; WM-10). Values go through the shared field-store gate:
+are `0A000` and are opened read-only to decide it (OW10). Text memo columns on
+x64 tables are writable since WM-10, copy-on-write (a new object per write,
+synced before the decision). Since WM-10b a binary memo is written from an
+`SQL_C_BINARY` parameter only (a new Binary object; a binary parameter
+elsewhere is `07006` in a WHERE, `0A000` into another column), and
+data-at-execution (`SQLParamData`, `SQLPutData`, `SQLCancel`) is provided.
+Container memos and container values are `0A000`. Values go through the shared field-store gate:
 `23000` NULL into a field not declared NULL, `22001` too wide (never
 truncated), `22003` out of range or too many decimals, `22018` not a value of
 the type, `22007` a date or datetime it cannot read. `''` into a D field
@@ -390,7 +395,7 @@ which only the inspection harness build (`X64BASE_ODBC_TEST_HOOKS=ON`)
 defines. The shipped driver, `build/odbc-check` and the CLI contain none.
 
 **Not provided.** Positioned updates, parameter arrays, DDL, `INSERT ...
-SELECT`, generated keys, memo writes, non-ASCII text writes, writes to
+SELECT`, generated keys, binary memo writes from SQL text, non-ASCII text writes, writes to
 LMDB-indexed or foreign-format tables, a busy-wait timeout, an installer.
 
 **Open.** A CLI group commit on a table outside the CLI's data root records

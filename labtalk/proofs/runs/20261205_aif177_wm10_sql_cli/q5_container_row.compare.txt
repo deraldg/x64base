@@ -1,0 +1,2 @@
+objects before 6, after 6, kept intact 6, new 0
+COPY-ON-WRITE: PASS

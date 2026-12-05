@@ -36,6 +36,9 @@ public sealed class ProbeResult {
     public string IndexOrder = "";
     // WM-9: a crash probe's child exit code (86 = died at the crash point).
     public int ChildExit = -1;
+    // WM-10: a dml probe's memo-object census (dtx_objects.py compare of the
+    // first table's .dtx before and after): "PASS", "FAIL", or "" (not asked).
+    public string Cow = "";
 }
 
 public static class OdbcProbe {
@@ -48,6 +51,11 @@ public static class OdbcProbe {
     [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLExecDirectW(IntPtr st, string sql, int len);
     [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLPrepareW(IntPtr st, string sql, int len);
     [DllImport(DM)] static extern short SQLExecute(IntPtr st);
+    [DllImport(DM)] static extern short SQLParamData(IntPtr st, out IntPtr token);
+    [DllImport(DM)] static extern short SQLPutData(IntPtr st, IntPtr data, long len);
+    // WM-10b: data-at-execution values by the token bound as the parameter's
+    // value pointer: the bytes, and the piece size SQLPutData sends them in.
+    static readonly Dictionary<long, Tuple<byte[], int>> Dae = new Dictionary<long, Tuple<byte[], int>>();
     [DllImport(DM)] static extern short SQLNumResultCols(IntPtr st, out short n);
     [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLDescribeColW(IntPtr st, ushort col, StringBuilder name, short cap, out short nameLen, out short type, out ulong size, out short scale, out short nullable);
     [DllImport(DM)] static extern short SQLFetch(IntPtr st);
@@ -77,7 +85,7 @@ public static class OdbcProbe {
     public static string RcName(short rc) {
         switch (rc) {
             case 0: return "SQL_SUCCESS"; case 1: return "SQL_SUCCESS_WITH_INFO"; case -1: return "SQL_ERROR";
-            case 100: return "SQL_NO_DATA"; case -2: return "SQL_INVALID_HANDLE"; case 2: return "SQL_STILL_EXECUTING";
+            case 100: return "SQL_NO_DATA"; case 99: return "SQL_NEED_DATA"; case -2: return "SQL_INVALID_HANDLE"; case 2: return "SQL_STILL_EXECUTING";
             default: return "rc=" + rc;
         }
     }
@@ -271,6 +279,7 @@ public static class OdbcProbe {
     // Bind every "kind:value" spec as an input parameter of a prepared statement.
     // False (with r.Rc set) when a bind fails.
     static bool BindAll(ProbeResult r, IntPtr st, string[] specs, List<IntPtr> owned) {
+            Dae.Clear();
             short count; short c = SQLNumParams(st, out count);
             r.Calls.Add("SQLNumParams -> " + RcName(c) + (c == 0 ? " (" + count + ")" : ""));
             for (int i = 0; i < specs.Length; i++) {
@@ -282,6 +291,10 @@ public static class OdbcProbe {
                     case "charint": ctype = 1; sqltype = 4; bytes = Encoding.ASCII.GetBytes(text + "\0"); ind = -3; break;
                     case "decimal": ctype = 1; sqltype = 3; bytes = Encoding.ASCII.GetBytes(text + "\0"); ind = -3; break;
                     case "wchar": ctype = -8; sqltype = -9; bytes = Encoding.Unicode.GetBytes(text); ind = bytes.Length; break;
+                    // WM-10: "wlong:<n>" -- n characters (a repeating 0-9 run ending "END") bound
+                    // as SQL_WLONGVARCHAR in one buffer: a long memo value from a client.
+                    case "wlong": { int n = int.Parse(text); var sb = new StringBuilder(n); for (int k = 0; k < n - 3; k++) sb.Append((char)('0' + k % 10)); sb.Append("END");
+                        ctype = -8; sqltype = -10; bytes = Encoding.Unicode.GetBytes(sb.ToString()); ind = bytes.Length; break; }
                     case "int": ctype = -16; sqltype = 4; bytes = BitConverter.GetBytes(int.Parse(text)); ind = 4; break;
                     case "bigint": ctype = -25; sqltype = -5; bytes = BitConverter.GetBytes(long.Parse(text)); ind = 8; break;
                     case "double": ctype = 8; sqltype = 8; bytes = BitConverter.GetBytes(double.Parse(text, System.Globalization.CultureInfo.InvariantCulture)); ind = 8; break;
@@ -293,6 +306,28 @@ public static class OdbcProbe {
                         ctype = 91; sqltype = 91; ind = 6; break;
                     }
                     case "null": ctype = 1; sqltype = 12; bytes = new byte[1]; ind = -1; break;
+                    // WM-10b: "binary:<hex>" bytes, "binlong:<n>" n bytes (byte k = k % 256,
+                    // so NULs included), both SQL_C_BINARY to SQL_LONGVARBINARY in one buffer.
+                    case "binary": bytes = FromHex(text); ctype = -2; sqltype = -4; ind = bytes.Length; break;
+                    case "binlong": bytes = Pattern(int.Parse(text)); ctype = -2; sqltype = -4; ind = bytes.Length; break;
+                    // WM-10b: "dae-wchar:<n>" n characters (the wlong pattern) and
+                    // "dae-binary:<n>" n bytes, bound SQL_LEN_DATA_AT_EXEC and sent
+                    // with SQLPutData in pieces (1000 characters / 4096 bytes).
+                    case "dae-wchar": case "dae-binary": {
+                        int n = int.Parse(text);
+                        byte[] payload;
+                        if (kind == "dae-wchar") {
+                            var sb = new StringBuilder(n); for (int k = 0; k < n - 3; k++) sb.Append((char)('0' + k % 10)); sb.Append("END");
+                            payload = Encoding.Unicode.GetBytes(sb.ToString()); ctype = -8; sqltype = -10;
+                        } else { payload = Pattern(n); ctype = -2; sqltype = -4; }
+                        long token = 1000 + i;
+                        Dae[token] = Tuple.Create(payload, kind == "dae-wchar" ? 2000 : 4096);
+                        IntPtr daeInd = Marshal.AllocHGlobal(8); owned.Add(daeInd); Marshal.WriteInt64(daeInd, -100 - payload.Length);
+                        short db = Note(r, "SQLBindParameter(" + (i + 1) + "," + kind + ")",
+                            SQLBindParameter(st, (ushort)(i + 1), 1, ctype, sqltype, (ulong)Math.Max(n, 1), 0, new IntPtr(token), 0, daeInd), STMT, st);
+                        if (db != 0 && db != 1) { r.Rc = RcName(db); return false; }
+                        continue;
+                    }
                     default: throw new ArgumentException("unknown parameter kind " + kind);
                 }
                 IntPtr value = Marshal.AllocHGlobal(Math.Max(bytes.Length, 1)); owned.Add(value);
@@ -303,6 +338,38 @@ public static class OdbcProbe {
                 if (b != 0 && b != 1) { r.Rc = RcName(b); return false; }
             }
             return true;
+    }
+
+    static byte[] FromHex(string h) {
+        var b = new byte[h.Length / 2];
+        for (int k = 0; k < b.Length; k++) b[k] = Convert.ToByte(h.Substring(2 * k, 2), 16);
+        return b;
+    }
+    static byte[] Pattern(int n) { var b = new byte[n]; for (int k = 0; k < n; k++) b[k] = (byte)(k % 256); return b; }
+
+    // WM-10b: answer SQL_NEED_DATA. Each SQLParamData names a bound token; its
+    // bytes go out in pieces. Returns the last SQLParamData's code.
+    static short SendDae(ProbeResult r, IntPtr st, short rc) {
+        int pieces = 0;
+        while (rc == 99) {
+            IntPtr tok;
+            rc = SQLParamData(st, out tok);
+            if (rc != 99) { rc = Note(r, "SQLParamData (runs the statement)", rc, STMT, st); break; }
+            Tuple<byte[], int> d;
+            if (!Dae.TryGetValue(tok.ToInt64(), out d)) { r.Calls.Add("SQLParamData named an unknown token " + tok); return -1; }
+            r.Calls.Add("SQLParamData -> SQL_NEED_DATA (token " + tok + ")");
+            for (int off = 0; off < d.Item1.Length; off += d.Item2) {
+                int len = Math.Min(d.Item2, d.Item1.Length - off);
+                IntPtr buf = Marshal.AllocHGlobal(len);
+                try {
+                    Marshal.Copy(d.Item1, off, buf, len);
+                    short p = SQLPutData(st, buf, len); pieces++;
+                    if (p != 0 && p != 1) return Note(r, "SQLPutData", p, STMT, st);
+                } finally { Marshal.FreeHGlobal(buf); }
+            }
+        }
+        r.Calls.Add("SQLPutData pieces: " + pieces);
+        return rc;
     }
 
     // ---- writes (WM-7, AIF-177) --------------------------------------------
@@ -360,6 +427,7 @@ public static class OdbcProbe {
                         rc = Note(r, "SQLPrepareW#" + i, SQLPrepareW(st, step, -3), STMT, st);
                         if ((rc == 0 || rc == 1) && !BindAll(r, st, specs, owned)) return r;
                         if (rc == 0 || rc == 1) rc = Note(r, "SQLExecute#" + i, SQLExecute(st), STMT, st);
+                        if (rc == 99) rc = SendDae(r, st, rc);
                     } else rc = Note(r, "SQLExecDirectW#" + i, SQLExecDirectW(st, step, -3), STMT, st);
                     if (rc == 0 || rc == 1) {
                         long n; short c = SQLRowCount(st, out n);

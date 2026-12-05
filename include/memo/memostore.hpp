@@ -93,6 +93,14 @@ public:
                         std::uint64_t& new_object_id,
                         std::string* err = nullptr);
 
+    // WM-10b (AIF-177): the same copy-on-write append for a Binary payload --
+    // the bytes of a binary-flagged memo, written by an ODBC SQL_C_BINARY
+    // parameter. old_object_id == 0 means "create fresh". Never rewrites.
+    bool update_binary_id(std::uint64_t old_object_id,
+                          std::string_view bytes,
+                          std::uint64_t& new_object_id,
+                          std::string* err = nullptr);
+
     // Tombstone by raw object id.
     bool erase_id(std::uint64_t object_id, std::string* err = nullptr);
 
@@ -149,11 +157,15 @@ private:
     bool load_header_();
     bool write_header_();
     bool rebuild_index_();
+    // WM-10 (AIF-177): another process may have written the sidecar since
+    // this one last looked. Re-read the header and, if it moved, rescan.
+    bool refresh_if_changed_();
 
     // object I/O
     std::uint64_t allocate_object_id_();
     std::uint64_t append_text_object_(std::string_view text,
-                                      std::uint64_t previous_version_of = 0);
+                                      std::uint64_t previous_version_of = 0,
+                                      dtx::PayloadKind kind = dtx::PayloadKind::TextUtf8);
     bool read_object_text_(std::uint64_t object_id, std::string& out);
     bool read_object_payload_(std::uint64_t object_id, std::string& out);
     bool tombstone_object_(std::uint64_t object_id);

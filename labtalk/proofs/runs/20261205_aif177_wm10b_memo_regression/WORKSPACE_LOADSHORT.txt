@@ -1,0 +1,407 @@
+datarun: staging D:\code\ccode\build\src\Release\dottalkpp.exe
+         chosen by timestamp from 8 candidate(s); built 14 min ago.
+         other candidate(s), newest first:
+           D:\code\ccode\build\test-work\cnx_every_tag\bin\dottalkpp.exe  (12/5/2026 12:47:45 PM)
+           D:\code\ccode\build\test-work\inx_commit_routing\bin\dottalkpp.exe  (12/5/2026 12:47:45 PM)
+           D:\code\ccode\build\test-work\sqlsel_statement_result_seam\bin\dottalkpp.exe  (12/5/2026 12:47:45 PM)
+           D:\code\ccode\build\uidef-native\src\Release\dottalkpp.exe  (9/18/2026 11:05:01 AM)
+           D:\code\ccode\build\core-vcpkg\src\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\core-vcpkg\stage-proof\bin\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\src\Debug\dottalkpp.exe  (7/27/2026 2:04:15 PM)
+[32mINIT: Paths
+  BIN        : D:\code\ccode\dottalkpp\bin
+  DATA       : D:\code\ccode\dottalkpp\data
+  DBF        : D:\code\ccode\dottalkpp\data\dbf
+  INDEXES    : D:\code\ccode\dottalkpp\data\indexes
+  LMDB       : D:\code\ccode\dottalkpp\data\lmdb
+  WORKSPACES : D:\code\ccode\dottalkpp\data\workspaces
+  SCHEMAS    : D:\code\ccode\dottalkpp\data\schemas
+  PROJECTS   : D:\code\ccode\dottalkpp\data\projects
+  SCRIPTS    : D:\code\ccode\dottalkpp\data\scripts
+  TESTS      : D:\code\ccode\dottalkpp\data\tests
+  HELP       : D:\code\ccode\dottalkpp\data\help
+  LOGS       : D:\code\ccode\dottalkpp\data\logs
+  SYS        : D:\code\ccode\dottalkpp\data\sys
+  TMP        : D:\code\ccode\dottalkpp\data\tmp
+INIT: processing system .ini D:\code\ccode\dottalkpp\bin\dottalkpp.ini
+INIT: processing user .ini D:\code\ccode\dottalkpp\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+dottalk++ beta 1.c, 786a6f8f  (Dec 05 2026 12:47:45)
+DotTalk++ build Dec 05 2026 12:47:45
+SQLite available: 1, version: 3.50.4
+[0m         [33m*[0m
+[0m         [32m^[0m
+[0m        [32m^[31mo[32m^[0m
+[0m       [32m^^[36m#[32m^^[0m
+[0m      [32m^^^[33m*[32m^^^[0m
+[0m     [32m^^[33m+[32m^^^^^^[0m
+[0m    [32m^^^^^[31mo[32m^^^^^[0m
+[0m   [32m^^^[36m#[32m^^^^^[33m+[32m^^^[0m
+[0m  [32m^^[31mo[32m^^^^[33m*[32m^^^^^^^[0m
+[0m [32m^^^^^[33m+[32m^^^^^^[31mo[32m^^^^[0m
+[32m^^^^[36m#[32m^^^^[31mo[32m^^^^[33m+[32m^^^^[0m
+[0m         [37m|||[0m
+[0m         [37m|||[0m
+EDU_BIBLETALK: opened BibleTalk seed biblebase\bible_kjv_x64.sqlite
+BibleTalk Quote
+  Psalms 89:23
+  And I will beat down his foes before his face, and plague them that hate him.
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. 
+REGRESSION: L3 CATALOG ISOLATION ARM -- BEFORE the suite
+  Script  : l3_catalog_isolation_arm.dts
+  Resolved: D:\code\ccode\dottalkpp\data\scripts\l3_catalog_isolation_arm.dts
+  READ RULE: six markers must PRINT and all six read .T.
+  An errored marker prints NOTHING rather than going red, so
+  COUNT them. If L3_D1 is .F. the detector is blind and L3_G1
+  means nothing -- never credit G1 without D1.
+DOTSCRIPT: running D:\code\ccode\dottalkpp\data\scripts\l3_catalog_isolation_arm.dts
+Echo is OFF
+STOP_ON_ERROR: threshold set to OFF
+L3_L0_arm_started:.T.
+Deleted visibility: SHOW (OFF)
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\workspaces
+Opened WORKSPACES (v64) : Record count 294
+Valid Index/Indices   : CDX, CNX
+VAR stored: prod_hw_before
+VAR stored: prod_name_before
+L3_L1_production_catalog_readable:.T.
+Closed.
+SETPATH: WORKSPACES = D:\code\ccode\dottalkpp\data\tmp\wscat_l3
+WORKSPACE DESTROY: no such workspace: L3DET2
+WORKSPACE DESTROY: no such workspace: L3DET1
+ERASE DIR: removed 'D:/code/ccode/dottalkpp/data/tmp/wscat_l3' (3 entrie(s)).
+WORKSPACE NEW: handle 2  name L3DET1  parent 0  depth 0  WS_ID 1
+  Current workspace: L3DET1; area 0 (no table open). New tables join this workspace.
+Opened WORKSPACES (v64) : Record count 1
+Valid Index/Indices   : CDX, CNX
+VAR stored: scr_hw_1
+L3_D0_scratch_catalog_minted:.T.
+Closed.
+WORKSPACE NEW: handle 3  name L3DET2  parent 0  depth 0  WS_ID 2
+  Current workspace: L3DET2; area 0 (no table open). New tables join this workspace.
+Opened WORKSPACES (v64) : Record count 2
+Valid Index/Indices   : CDX, CNX
+VAR stored: scr_hw_2
+L3_D1_detector_sees_a_mint:.T.
+Closed.
+WORKSPACE DESTROY: handle 3  name L3DET2
+  Durable identity RETIRED: WS_ID 2 -- its live catalog row is now SUPERSEDED, so the name has no live row and a future WORKSPACE NEW L3DET2 will mint a FRESH WS_ID rather than adopt this one.
+  History kept: every row in the chain is still there and still readable. A destroyed workspace leaves a record, not a hole.
+  Handle 3 is NOT reused: a stale handle held by an area must resolve to 'gone' and never to somebody else.
+WORKSPACE DESTROY: handle 2  name L3DET1
+  Durable identity RETIRED: WS_ID 1 -- its live catalog row is now SUPERSEDED, so the name has no live row and a future WORKSPACE NEW L3DET1 will mint a FRESH WS_ID rather than adopt this one.
+  History kept: every row in the chain is still there and still readable. A destroyed workspace leaves a record, not a hole.
+  Handle 2 is NOT reused: a stale handle held by an area must resolve to 'gone' and never to somebody else.
+SETPATH: WORKSPACES = D:\code\ccode\dottalkpp\data\workspaces
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\workspaces
+Opened WORKSPACES (v64) : Record count 294
+Valid Index/Indices   : CDX, CNX
+VAR stored: prod_hw_after
+L3_G1_production_high_water_unchanged:.T.
+L3_G2_production_bottom_row_is_the_same_row:.T.
+Closed.
+Deleted visibility: HIDE (ON)
+L3 CATALOG ISOLATION: PASS -- 6/6 markers true.
+REGRESSION: catalog restored to D:\code\ccode\dottalkpp\data\workspaces
+REGRESSION: running WORKSPACE_LOADSHORT
+  Script: workspace_load_shortfall.dts
+  Resolved: D:\code\ccode\dottalkpp\data\scripts\workspace_load_shortfall.dts
+REGRESSION: catalog BRACKETED for WORKSPACE_LOADSHORT
+  production catalog : D:\code\ccode\dottalkpp\data\workspaces  (untouched)
+  scratch catalog    : D:\code\ccode\dottalkpp\data\tmp\wscat_run_1218
+DOTSCRIPT: running D:\code\ccode\dottalkpp\data\scripts\workspace_load_shortfall.dts
+Echo is OFF
+STOP_ON_ERROR: threshold set to OFF
+ERASE DIR: 'DBF/lsfall' does not exist -- nothing to delete.
+WS-LOADSHORT-PROOF-BEGIN
+DOTSCRIPT: running D:\code\ccode\dottalkpp\data\scripts\x64.dts
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\DBF\x64
+SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\INDEXES\x64
+SETPATH: LMDB = D:\code\ccode\dottalkpp\data\LMDB\x64
+WORKSPACE CLOSE: closing workspace 1 (DEFAULT) and any nested workspaces...
+WORKSPACE: 0 area(s) closed.
+Selected area 1.
+Current area: 1
+Opened DEPT (v64) : Record count 10
+Valid Index/Indices   : CDX, CNX
+Auto-attached order: DEPT.cdx (tag: DEPT_ID)
+Selected area 2.
+Current area: 2
+Opened TEACHERS (v64) : Record count 20
+Valid Index/Indices   : CDX, CNX
+Auto-attached order: TEACHERS.cdx (tag: TID)
+Selected area 8.
+Current area: 8
+Opened STUDENTS (v64) : Record count 200
+Valid Index/Indices   : CDX, CNX
+Auto-attached order: STUDENTS.cdx (tag: SID)
+WORKSPACE SAVE: workspace 1 (DEFAULT) and any nested workspaces -- 3 area(s).
+WORKSPACE SAVE: wrote memo 'ls_src' (39984 B, oracle byte-compare OK) to D:\code\ccode\dottalkpp\data\tmp\wscat_run_1218\WORKSPACES.dbf
+  PAYLOAD_SHA: 469f633efe863dbb7db1de41282bca9baa4b722d39f8a3af53abe15b76ce28f8
+  MINIDB 1: 8 file(s), 39285 B of table+index bytes carried IN the memo (posture 475 B)
+WORKSPACE CLOSE: closing workspace 1 (DEFAULT) and any nested workspaces...
+WORKSPACE: 3 area(s) closed.
+DOTSCRIPT: running D:\code\ccode\dottalkpp\data\scripts\mem.dts
+VDISK: note: RAM disk mounted (in-process VFS): D:\code\ccode\dottalkpp\data\ram
+VDISK: note:   DBF     -> D:\code\ccode\dottalkpp\data\ram
+VDISK: note:   INDEXES -> D:\code\ccode\dottalkpp\data\ram\indexes
+VDISK: note:   LMDB    -> D:\code\ccode\dottalkpp\data\ram\lmdb
+  DBFROOT: D:\code\ccode\dottalkpp\data\ram
+  IDXROOT: D:\code\ccode\dottalkpp\data\ram\indexes
+  WSID: M1
+  FLAVOR: X64
+WORKSPACE LOAD: restored 3 area(s) and 0 relation(s) (+ 3 cursor(s)).
+WORKSPACE LOAD: 3 table(s) landed at an engine slot other than the number recorded in the posture. The posture's AREA numbers are KEYS, not addresses (R130); use WORKSPACE REGISTRY to see where they are.
+WORKSPACE MINIDB: hydrated 'ls_src' FROM THE MEMO: 8 file(s), 39285 B in 31.0399 ms
+  31093 B into the RAM disk, 8192 B of memo sidecar(s) onto REAL DISK under the mount dir -- the DTX layer bypasses the VFS, so those bytes are not RAM-resident and VDISK does not count them.
+  -> DEPT.dbf  703 B  [oracle OK]
+  -> TEACHERS.dbf  2640 B  [oracle OK]
+  -> TEACHERS.dtx  4096 B  [oracle OK]
+  -> STUDENTS.dbf  24078 B  [oracle OK]
+  -> STUDENTS.dtx  4096 B  [oracle OK]
+  -> DEPT.cdx  296 B  [oracle OK]
+  -> TEACHERS.cdx  1160 B  [oracle OK]
+  -> STUDENTS.cdx  2216 B  [oracle OK]
+WORKSPACE WRITEBACK: 8 file(s), 39285 B to D:\code\ccode\dottalkpp\data\DBF\lsfall in 31.9858 ms
+  manifest: 3 table(s) declared by the posture, all present.
+WORKSPACE CLOSE: closing workspace 1 (DEFAULT) and any nested workspaces...
+WORKSPACE: 3 area(s) closed.
+VDISK: note: RAM disk unmounted; all RAM files dropped
+DOTSCRIPT: running D:\code\ccode\dottalkpp\data\scripts\x64.dts
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\DBF\x64
+SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\INDEXES\x64
+SETPATH: LMDB = D:\code\ccode\dottalkpp\data\LMDB\x64
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\DBF\lsfall
+SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\DBF\lsfall\indexes
+SETPATH: LMDB = D:\code\ccode\dottalkpp\data\DBF\lsfall\lmdb
+warning: path does not exist
+WORKSPACE OPEN: opening into the CURRENT workspace 1 (DEFAULT).
+  Use WORKSPACE OPEN <dir> AS <name> for a workspace of its own.
+WORKSPACE OPEN: scanning directory: D:\code\ccode\dottalkpp\data\DBF\lsfall [AUTO INDEX]
+  Area 0: opened 'DEPT.dbf'  [index: DEPT.cdx, found (not attached)] (openCdx: LMDB env missing: D:\code\ccode\dottalkpp\data\DBF\lsfall\lmdb\DEPT.cdx.d)
+  Area 1: opened 'STUDENTS.dbf'  [index: STUDENTS.cdx, found (not attached)] (openCdx: LMDB env missing: D:\code\ccode\dottalkpp\data\DBF\lsfall\lmdb\STUDENTS.cdx.d)
+  Area 2: opened 'TEACHERS.dbf'  [index: TEACHERS.cdx, found (not attached)] (openCdx: LMDB env missing: D:\code\ccode\dottalkpp\data\DBF\lsfall\lmdb\TEACHERS.cdx.d)
+WORKSPACE: 3 table(s) opened into area(s) 0..2.
+WORKSPACE SAVE: workspace 1 (DEFAULT) and any nested workspaces -- 3 area(s).
+WORKSPACE SAVE: wrote memo 'ls_probe' (474 B, oracle byte-compare OK) to D:\code\ccode\dottalkpp\data\tmp\wscat_run_1218\WORKSPACES.dbf
+  PAYLOAD_SHA: ccaa29bf7be94f79dffba48525fbb4a1b68b6ba54a425d272fa09aacf4bea572
+WORKSPACE CLOSE: closing workspace 1 (DEFAULT) and any nested workspaces...
+WORKSPACE: 3 area(s) closed.
+ERASE: deleting 4 file(s) for table: STUDENTS
+  Deleted: STUDENTS.dbf
+  Deleted: STUDENTS.dtx
+  Deleted: STUDENTS.cdx
+  Deleted: STUDENTS.cdx.meta
+ERASE complete. Deleted: 4, Failed: 0
+L_T2_member_really_removed:.T.
+DOTSCRIPT: running D:\code\ccode\dottalkpp\data\scripts\x64.dts
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\DBF\x64
+SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\INDEXES\x64
+SETPATH: LMDB = D:\code\ccode\dottalkpp\data\LMDB\x64
+WORKSPACE OPEN: opening into the CURRENT workspace 1 (DEFAULT).
+  Use WORKSPACE OPEN <dir> AS <name> for a workspace of its own.
+WORKSPACE OPEN: scanning directory: D:\code\ccode\dottalkpp\data\DBF\x64 [AUTO INDEX]
+  Area 0: opened 'BUILDING.dbf'  [index: BUILDING.cdx, attached]
+  Area 1: opened 'CLASSES.dbf'  [index: CLASSES.cdx, attached]
+  Area 2: opened 'COURSES.dbf'  [index: COURSES.cdx, attached]
+  Area 3: opened 'DEPT.dbf'  [index: DEPT.cdx, attached]
+  Area 4: opened 'ENROLL.dbf'  [index: ENROLL.cdx, attached]
+  Area 5: opened 'MAJORS.dbf'  [index: MAJORS.cdx, attached]
+  Area 6: opened 'ROOMS.dbf'  [index: ROOMS.cdx, attached]
+  Area 7: opened 'STUD_MAJ.dbf'  [index: STUD_MAJ.cdx, attached]
+  Area 8: opened 'STUDENTS.dbf'  [index: STUDENTS.cdx, attached]
+  Area 9: opened 'TASSIGN.dbf'  [index: TASSIGN.cdx, attached]
+  Area 10: opened 'TEACHERS.dbf'  [index: TEACHERS.cdx, attached]
+  Area 11: opened 'TERMS.dbf'  [index: TERMS.cdx, attached]
+  Area 12: opened 'TEST64.dbf'
+WORKSPACE: 13 table(s) opened into area(s) 0..12.
+Selected area 8.
+Current area: 8
+  File: D:\code\ccode\dottalkpp\data\dbf\x64\STUDENTS.dbf  Recs: 200  Recno: 1
+L_G1_healthy_session_standing:.T.
+WORKSPACE LOAD: memo 'ls_probe' (saved 2026-12-05 13:01:44, 474 B)
+WORKSPACE LOAD: ABORTED -- the posture declares 3 table(s); 1 cannot be found:
+  ? D:\code\ccode\dottalkpp\data\dbf\lsfall\STUDENTS.dbf
+Nothing was closed and nothing was loaded; the current workspace is untouched.
+Fix the location (a v3 posture carries its own DBFROOT), or re-run with PARTIAL to restore only what exists.
+Selected area 8.
+Current area: 8
+  File: D:\code\ccode\dottalkpp\data\dbf\x64\STUDENTS.dbf  Recs: 200  Recno: 1
+L_T1_session_survived_refusal:.T.
+WORKSPACE LOAD: memo 'ls_probe' (saved 2026-12-05 13:01:44, 474 B)
+  WSID: M2
+  FLAVOR: X64
+  DBFROOT: D:\code\ccode\dottalkpp\data\DBF\lsfall
+  IDXROOT: D:\code\ccode\dottalkpp\data\DBF\lsfall\indexes
+  LMDBROOT: D:\code\ccode\dottalkpp\data\DBF\lsfall\lmdb (recorded, not applied)
+  ! AREA 1 (slot 14): open failed (DbArea: file does not exist: D:\code\ccode\dottalkpp\data\dbf\lsfall\STUDENTS.dbf)
+WORKSPACE LOAD: restored 2 area(s) and 0 relation(s) (+ 2 cursor(s)).
+WORKSPACE LOAD: 2 table(s) landed at an engine slot other than the number recorded in the posture. The posture's AREA numbers are KEYS, not addresses (R130); use WORKSPACE REGISTRY to see where they are.
+WORKSPACE LOAD: 1 CURSOR line(s) named an area this posture never restored; ignored rather than applied to whatever holds that slot.
+NAME: 'DEPT' is open in 2 areas (ws 1 area 3, ws 1 area 13); resolved to area 3 [REL refresh parent]. Qualify the name -- first-wins is a migration step (R112).
+Selected area 10.
+Current area: 10
+  File: D:\code\ccode\dottalkpp\data\dbf\x64\TEACHERS.dbf  Recs: 20  Recno: 1
+NAME: 'TEACHERS' is open in 2 areas (ws 1 area 10, ws 1 area 14); resolved to area 10 [REL refresh parent]. Qualify the name -- first-wins is a migration step (R112).
+L_T3_partial_restored_survivors:.T.
+WORKSPACE CLOSE: closing workspace 1 (DEFAULT) and any nested workspaces...
+WORKSPACE: 15 area(s) closed.
+DOTSCRIPT: running D:\code\ccode\dottalkpp\data\scripts\x64.dts
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\DBF\x64
+SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\INDEXES\x64
+SETPATH: LMDB = D:\code\ccode\dottalkpp\data\LMDB\x64
+WORKSPACE CLOSE: closing workspace 1 (DEFAULT) and any nested workspaces...
+WORKSPACE: 0 area(s) closed.
+Selected area 1.
+Current area: 1
+Opened DEPT (v64) : Record count 10
+Valid Index/Indices   : CDX, CNX
+Auto-attached order: DEPT.cdx (tag: DEPT_ID)
+Selected area 8.
+Current area: 8
+Opened STUDENTS (v64) : Record count 200
+Valid Index/Indices   : CDX, CNX
+Auto-attached order: STUDENTS.cdx (tag: SID)
+L_T4_healthy_posture_unaffected:.T.
+WORKSPACE CLOSE: closing workspace 1 (DEFAULT) and any nested workspaces...
+WORKSPACE: 2 area(s) closed.
+ERASE DIR: removed 'DBF/lsfall' (9 entrie(s)).
+DOTSCRIPT: running D:\code\ccode\dottalkpp\data\scripts\mem.dts
+VDISK: note: RAM disk mounted (in-process VFS): D:\code\ccode\dottalkpp\data\ram
+VDISK: note:   DBF     -> D:\code\ccode\dottalkpp\data\ram
+VDISK: note:   INDEXES -> D:\code\ccode\dottalkpp\data\ram\indexes
+VDISK: note:   LMDB    -> D:\code\ccode\dottalkpp\data\ram\lmdb
+  DBFROOT: D:\code\ccode\dottalkpp\data\ram
+  IDXROOT: D:\code\ccode\dottalkpp\data\ram\indexes
+  WSID: M1
+  FLAVOR: X64
+WORKSPACE LOAD: restored 3 area(s) and 0 relation(s) (+ 3 cursor(s)).
+WORKSPACE LOAD: 3 table(s) landed at an engine slot other than the number recorded in the posture. The posture's AREA numbers are KEYS, not addresses (R130); use WORKSPACE REGISTRY to see where they are.
+WORKSPACE MINIDB: hydrated 'ls_src' FROM THE MEMO: 8 file(s), 39285 B in 23.4384 ms
+  31093 B into the RAM disk, 8192 B of memo sidecar(s) onto REAL DISK under the mount dir -- the DTX layer bypasses the VFS, so those bytes are not RAM-resident and VDISK does not count them.
+  -> DEPT.dbf  703 B  [oracle OK]
+  -> TEACHERS.dbf  2640 B  [oracle OK]
+  -> TEACHERS.dtx  4096 B  [oracle OK]
+  -> STUDENTS.dbf  24078 B  [oracle OK]
+  -> STUDENTS.dtx  4096 B  [oracle OK]
+  -> DEPT.cdx  296 B  [oracle OK]
+  -> TEACHERS.cdx  1160 B  [oracle OK]
+  -> STUDENTS.cdx  2216 B  [oracle OK]
+WORKSPACE WRITEBACK: 8 file(s), 39285 B to D:\code\ccode\dottalkpp\data\DBF\lsfall in 28.6372 ms
+  manifest: 3 table(s) declared by the posture, all present.
+WORKSPACE CLOSE: closing workspace 1 (DEFAULT) and any nested workspaces...
+WORKSPACE: 3 area(s) closed.
+VDISK: note: RAM disk unmounted; all RAM files dropped
+DOTSCRIPT: running D:\code\ccode\dottalkpp\data\scripts\x64.dts
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\DBF\x64
+SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\INDEXES\x64
+SETPATH: LMDB = D:\code\ccode\dottalkpp\data\LMDB\x64
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\DBF\lsfall
+SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\DBF\lsfall\indexes
+SETPATH: LMDB = D:\code\ccode\dottalkpp\data\DBF\lsfall\lmdb
+warning: path does not exist
+WORKSPACE OPEN: opening into the CURRENT workspace 1 (DEFAULT).
+  Use WORKSPACE OPEN <dir> AS <name> for a workspace of its own.
+WORKSPACE OPEN: scanning directory: D:\code\ccode\dottalkpp\data\DBF\lsfall [AUTO INDEX]
+  Area 0: opened 'DEPT.dbf'  [index: DEPT.cdx, found (not attached)] (openCdx: LMDB env missing: D:\code\ccode\dottalkpp\data\DBF\lsfall\lmdb\DEPT.cdx.d)
+  Area 1: opened 'STUDENTS.dbf'  [index: STUDENTS.cdx, found (not attached)] (openCdx: LMDB env missing: D:\code\ccode\dottalkpp\data\DBF\lsfall\lmdb\STUDENTS.cdx.d)
+  Area 2: opened 'TEACHERS.dbf'  [index: TEACHERS.cdx, found (not attached)] (openCdx: LMDB env missing: D:\code\ccode\dottalkpp\data\DBF\lsfall\lmdb\TEACHERS.cdx.d)
+WORKSPACE: 3 table(s) opened into area(s) 0..2.
+WORKSPACE SAVE: workspace 1 (DEFAULT) and any nested workspaces -- 3 area(s).
+WORKSPACE SAVE: wrote memo 'ls_idxprobe' (474 B, oracle byte-compare OK) to D:\code\ccode\dottalkpp\data\tmp\wscat_run_1218\WORKSPACES.dbf
+  PAYLOAD_SHA: 732a6babb4d8ae53959debe18fa623e3f9381c13afc959fa28d280653e175701
+WORKSPACE CLOSE: closing workspace 1 (DEFAULT) and any nested workspaces...
+WORKSPACE: 3 area(s) closed.
+ERASE DIR: removed 'DBF/lsfall/indexes' (7 entrie(s)).
+WORKSPACE LOAD: memo 'ls_idxprobe' (saved 2026-12-05 13:01:44, 474 B)
+  WSID: M3
+  FLAVOR: X64
+  DBFROOT: D:\code\ccode\dottalkpp\data\DBF\lsfall
+  IDXROOT: D:\code\ccode\dottalkpp\data\DBF\lsfall\indexes
+  LMDBROOT: D:\code\ccode\dottalkpp\data\DBF\lsfall\lmdb (recorded, not applied)
+WORKSPACE LOAD: restored 3 area(s) and 0 relation(s) (+ 3 cursor(s)).
+Selected area 1.
+Current area: 1
+  File: D:\code\ccode\dottalkpp\data\dbf\lsfall\STUDENTS.dbf  Recs: 200  Recno: 1
+L_T5_missing_index_does_not_refuse:.T.
+WORKSPACE CLOSE: closing workspace 1 (DEFAULT) and any nested workspaces...
+WORKSPACE: 3 area(s) closed.
+WS-LOADSHORT-PROOF-END
+WORKSPACE CLOSE: closing workspace 1 (DEFAULT) and any nested workspaces...
+WORKSPACE: 0 area(s) closed.
+ERASE DIR: removed 'DBF/lsfall' (6 entrie(s)).
+DOTSCRIPT: running D:\code\ccode\dottalkpp\data\scripts\x64.dts
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\DBF\x64
+SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\INDEXES\x64
+SETPATH: LMDB = D:\code\ccode\dottalkpp\data\LMDB\x64
+REGRESSION: catalog restored to D:\code\ccode\dottalkpp\data\workspaces
+REGRESSION: path slot DBF was left at D:\code\ccode\dottalkpp\data\DBF\x64 by WORKSPACE_LOADSHORT; restored to D:\code\ccode\dottalkpp\data\workspaces
+REGRESSION: path slot INDEXES was left at D:\code\ccode\dottalkpp\data\INDEXES\x64 by WORKSPACE_LOADSHORT; restored to D:\code\ccode\dottalkpp\data\indexes
+REGRESSION: path slot LMDB was left at D:\code\ccode\dottalkpp\data\LMDB\x64 by WORKSPACE_LOADSHORT; restored to D:\code\ccode\dottalkpp\data\lmdb
+
+REGRESSION: L3 CATALOG ISOLATION ARM -- AFTER the suite
+  Script  : l3_catalog_isolation_arm.dts
+  Resolved: D:\code\ccode\dottalkpp\data\scripts\l3_catalog_isolation_arm.dts
+  READ RULE: six markers must PRINT and all six read .T.
+  An errored marker prints NOTHING rather than going red, so
+  COUNT them. If L3_D1 is .F. the detector is blind and L3_G1
+  means nothing -- never credit G1 without D1.
+DOTSCRIPT: running D:\code\ccode\dottalkpp\data\scripts\l3_catalog_isolation_arm.dts
+Echo is OFF
+STOP_ON_ERROR: threshold set to OFF
+L3_L0_arm_started:.T.
+Deleted visibility: SHOW (OFF)
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\workspaces
+Opened WORKSPACES (v64) : Record count 294
+Valid Index/Indices   : CDX, CNX
+VAR stored: prod_hw_before
+VAR stored: prod_name_before
+L3_L1_production_catalog_readable:.T.
+Closed.
+SETPATH: WORKSPACES = D:\code\ccode\dottalkpp\data\tmp\wscat_l3
+WORKSPACE DESTROY: no such workspace: L3DET2
+WORKSPACE DESTROY: no such workspace: L3DET1
+ERASE DIR: removed 'D:/code/ccode/dottalkpp/data/tmp/wscat_l3' (3 entrie(s)).
+WORKSPACE NEW: handle 4  name L3DET1  parent 0  depth 0  WS_ID 1
+  Current workspace: L3DET1; area 0 (no table open). New tables join this workspace.
+Opened WORKSPACES (v64) : Record count 1
+Valid Index/Indices   : CDX, CNX
+VAR stored: scr_hw_1
+L3_D0_scratch_catalog_minted:.T.
+Closed.
+WORKSPACE NEW: handle 5  name L3DET2  parent 0  depth 0  WS_ID 2
+  Current workspace: L3DET2; area 0 (no table open). New tables join this workspace.
+Opened WORKSPACES (v64) : Record count 2
+Valid Index/Indices   : CDX, CNX
+VAR stored: scr_hw_2
+L3_D1_detector_sees_a_mint:.T.
+Closed.
+WORKSPACE DESTROY: handle 5  name L3DET2
+  Durable identity RETIRED: WS_ID 2 -- its live catalog row is now SUPERSEDED, so the name has no live row and a future WORKSPACE NEW L3DET2 will mint a FRESH WS_ID rather than adopt this one.
+  History kept: every row in the chain is still there and still readable. A destroyed workspace leaves a record, not a hole.
+  Handle 5 is NOT reused: a stale handle held by an area must resolve to 'gone' and never to somebody else.
+WORKSPACE DESTROY: handle 4  name L3DET1
+  Durable identity RETIRED: WS_ID 1 -- its live catalog row is now SUPERSEDED, so the name has no live row and a future WORKSPACE NEW L3DET1 will mint a FRESH WS_ID rather than adopt this one.
+  History kept: every row in the chain is still there and still readable. A destroyed workspace leaves a record, not a hole.
+  Handle 4 is NOT reused: a stale handle held by an area must resolve to 'gone' and never to somebody else.
+SETPATH: WORKSPACES = D:\code\ccode\dottalkpp\data\workspaces
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\workspaces
+Opened WORKSPACES (v64) : Record count 294
+Valid Index/Indices   : CDX, CNX
+VAR stored: prod_hw_after
+L3_G1_production_high_water_unchanged:.T.
+L3_G2_production_bottom_row_is_the_same_row:.T.
+Closed.
+Deleted visibility: HIDE (ON)
+L3 CATALOG ISOLATION: PASS -- 6/6 markers true.
+REGRESSION: catalog restored to D:\code\ccode\dottalkpp\data\workspaces
+
+  WORKSPACE_LOADSHORT: not graded  (it ran, and NOTHING checked it)
+. SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini

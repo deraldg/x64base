@@ -263,6 +263,10 @@ int main(int argc, char** argv) {
     // A memo column that the probe does NOT select.
     make(dir, "t_memo_side", {{"ID", 'N', 4, 0}, {"NAME", 'C', 10, 0}, {"NOTES", 'M', 8, 0}},
          {{"1", "visible", "hidden memo"}});
+    // WM-10: a memo whose current object is an engine container (a MiniDB
+    // header), which SQL may read and must not replace.
+    make(dir, "t_memo_minidb", {{"ID", 'N', 4, 0}, {"NOTES", 'M', 8, 0}},
+         {{"1", "MINIDB 1\nPOSTURE 0\nEND\n"}});
     // D7 binary memo (ODBC-018): one small payload for hex and .NET, one long
     // payload (byte i = i % 256, so it holds NUL bytes) for chunked SQL_C_BINARY.
     {

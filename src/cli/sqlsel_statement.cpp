@@ -71,6 +71,9 @@
 #include "xindex/attach.hpp"
 #include "xindex/index_manager.hpp"
 #include "sqlsel/mode.hpp"
+#include "memo/memo_auto.hpp"          // WM-10: the area's bound memo store
+#include "memo/memostore.hpp"          // WM-10: payload kind of the current object
+#include "xbase/x64_memo_slot.hpp"     // WM-10: which memo slots SQL may write
 
 extern "C" xbase::XBaseEngine* shell_engine();
 
@@ -4671,6 +4674,27 @@ int dml_context_area_index(xbase::DbArea& area) {
 // CLI's, even inside a created one.
 static thread_local dottalk::table::TableStateStore* t_dml_store = nullptr;
 
+// WM-10b: the byte values of the statement running on this thread
+// (dml_context.hpp, ByteValueScope). Empty prefix: none.
+struct ByteValues {
+    std::string prefix;
+    std::vector<std::string> values;
+};
+thread_local const ByteValues* t_byte_values = nullptr;
+std::string byte_value_token(const std::string& prefix, std::size_t index) {
+    return prefix + std::to_string(index) + "\x1F";
+}
+
+ByteValueScope::ByteValueScope(std::string prefix, std::vector<std::string> values)
+    : prior_(t_byte_values) {
+    t_byte_values = new ByteValues{std::move(prefix), std::move(values)};
+}
+
+ByteValueScope::~ByteValueScope() {
+    delete t_byte_values;
+    t_byte_values = static_cast<const ByteValues*>(prior_);
+}
+
 DmlContextScope::DmlContextScope(DmlContext& context) noexcept
     : prior_(t_current_dml_context), prior_store_(t_dml_store),
       // WM-3e-3: a created context ACTS AS its owner on this thread, so the
@@ -5335,6 +5359,66 @@ IsoDatetime iso_datetime_to_stamp(std::string& value, std::string& why) {
     return IsoDatetime::Converted;
 }
 
+// ===================== WM-10: MEMO VALUES (AIF-177) ==========================
+//
+// COPY-ON-WRITE, ALWAYS. A memo value written by SQL becomes a NEW object in
+// the table's DTX store, appended exactly as CLI REPLACE appends one, and the
+// row is given the new object's id. No object is ever rewritten; the old one
+// stays live (and is linked as the new one's previous version), so a ROLLBACK
+// or a refused commit leaves an orphan, never a loss. That is the same
+// residue a buffered REPLACE has always left (cmd_replace_multi.cpp).
+//
+// WHAT SQL MAY WRITE, ruled with the owner 2026-12-05:
+//   - text into an x64 M(8) object-id memo: yes;
+//   - a binary-flagged memo: not yet (bytes need a byte parameter path);
+//   - an M(16) token memo -- the WORKSPACES catalog's kind -- no;
+//   - a value that IS an engine container, or a row whose current object is
+//     one (MiniDB, workspace snapshot): no. Those belong to the catalog that
+//     wrote them, and a SQL write would detach them from it.
+// Reading every one of these over SQL is unchanged.
+
+
+bool value_names_bytes(const std::string& value) {
+    return t_byte_values && !t_byte_values->prefix.empty() &&
+           value.find(t_byte_values->prefix) != std::string::npos;
+}
+
+// The bytes `value` names, when it is exactly one token of this statement.
+const std::string* resolve_byte_value(const std::string& value) {
+    if (!t_byte_values || t_byte_values->prefix.empty()) return nullptr;
+    const auto& b = *t_byte_values;
+    for (std::size_t i = 0; i < b.values.size(); ++i)
+        if (value == sqlsel::byte_value_token(b.prefix, i)) return &b.values[i];
+    return nullptr;
+}
+
+bool field_is_binary_memo(const xbase::DbArea& area, int field1) {
+    const auto& extras = area.fieldExtras();
+    return field_is_memo(area, field1) &&
+           field1 <= static_cast<int>(extras.size()) &&
+           extras[static_cast<std::size_t>(field1 - 1)].binary;
+}
+
+bool memo_text_is_container(const std::string& text) {
+    // The headers the engine writes: dottalk/minidb.hpp is_container,
+    // workspace/schema_workspace.cpp DTWSSNAP and DTSHEMA.
+    return text.rfind("MINIDB 1\n", 0) == 0 ||
+           text.rfind("DTWSSNAP 1", 0) == 0 ||
+           text.rfind("DTSHEMA 3", 0) == 0;
+}
+
+bool memo_field_writable(const xbase::DbArea& area, int field1, std::string& error) {
+    const auto& field = area.fields()[static_cast<std::size_t>(field1 - 1)];
+    const auto slot = xbase::x64_memo_slot_kind(area, field1);
+    if (slot != xbase::X64MemoSlotKind::ObjectId8) {
+        error = field.name + (slot == xbase::X64MemoSlotKind::RefToken16
+            ? ": a token memo (M(16), the workspace catalog's kind) is not written by SQL"
+            : ": SQL writes memo fields only on x64 tables (object-id memo, M(8))");
+        return false;
+    }
+    return true;
+}
+
 bool evaluate_store_expression(const std::string& expression,
                                const dottalk::TupleRow& row,
                                xbase::DbArea& area,
@@ -5352,9 +5436,9 @@ bool evaluate_store_expression(const std::string& expression,
         // Before P3b this refused for every field: the buffer could not say NULL.
         return store_null_into(area, field1, is_null, value, error);
     }
-    if (field_is_memo(area, field1)) {
+    const bool memo = field_is_memo(area, field1);
+    if (memo && !memo_field_writable(area, field1, error)) {
         out_code = DiagnosticCode::Unsupported;
-        error = "memo-field DML is refused until the memo store joins the DBF WAL atomicity boundary";
         return false;
     }
     auto compiled = dottalk::expr::compile_where(expression);
@@ -5374,6 +5458,39 @@ bool evaluate_store_expression(const std::string& expression,
         out_code = DiagnosticCode::Evaluation;
         error = "value expression '" + expression + "' failed: " + ex.what();
         return false;
+    }
+    // WM-10b: a byte value goes into a binary memo column, whole, and nowhere
+    // else; a binary memo takes nothing but a byte value.
+    const bool names_bytes = value_names_bytes(value);
+    if (memo && field_is_binary_memo(area, field1)) {
+        if (!names_bytes || !resolve_byte_value(value)) {
+            out_code = DiagnosticCode::Unsupported;
+            error = area.fields()[static_cast<std::size_t>(field1 - 1)].name +
+                    ": a binary memo is written from a binary parameter (SQL_C_BINARY) "
+                    "only; SQL text cannot carry its bytes";
+            return false;
+        }
+        return true;   // the token stays; append_memo_objects stores the bytes
+    }
+    if (names_bytes) {
+        out_code = DiagnosticCode::Unsupported;
+        error = area.fields()[static_cast<std::size_t>(field1 - 1)].name +
+                ": a binary parameter is stored only as the whole value of a binary memo column";
+        return false;
+    }
+    if (memo) {
+        // WM-10: the value stays TEXT here. It becomes an object only in
+        // append_memo_objects, after every value of the statement has been
+        // accepted, so a statement refused on its fifth column leaves no
+        // object behind for the first four.
+        if (memo_text_is_container(value)) {
+            out_code = DiagnosticCode::Unsupported;
+            error = area.fields()[static_cast<std::size_t>(field1 - 1)].name +
+                    ": the value is an engine container (MiniDB or workspace snapshot); "
+                    "SQL does not write containers -- use the CLI command that owns it";
+            return false;
+        }
+        return true;
     }
     const auto& field = area.fields()[static_cast<std::size_t>(field1 - 1)];
     const char type = static_cast<char>(std::toupper(static_cast<unsigned char>(field.type)));
@@ -5427,6 +5544,85 @@ struct PendingDmlRow {
     std::vector<std::pair<int, std::string>> fields;
     std::set<int> nulls;   // AIF-169 P3b: fields staged as SQL NULL
 };
+
+// WM-10: turn every staged memo TEXT of the statement into a new object, and
+// the staged value into that object's id. Runs once per statement, after
+// every value was accepted and before anything is staged.
+bool append_memo_objects(xbase::DbArea& area,
+                         std::vector<PendingDmlRow>& rows,
+                         std::string& error,
+                         DiagnosticCode& code) {
+    auto* store = dynamic_cast<dottalk::memo::MemoStore*>(cli_memo::memo_store_for(area));
+    for (auto& row : rows) {
+        for (auto& [field1, value] : row.fields) {
+            if (!field_is_memo(area, field1) || row.nulls.count(field1)) continue;
+            const std::string name =
+                area.fields()[static_cast<std::size_t>(field1 - 1)].name;
+            if (!store || !store->is_open()) {
+                code = DiagnosticCode::Unsupported;
+                error = name + ": the table's memo store is not open for writing";
+                return false;
+            }
+            // The object this row names now, for an UPDATE: refuse to replace
+            // a container, and link the new object to it as its previous
+            // version. The record decoder hands an M(8) slot over as the
+            // decimal object id (xbase/record_view.cpp).
+            std::uint64_t old_id = 0;
+            if ((row.flags & dottalk::table::CHANGE_UPDATE) != 0 && row.recno > 0) {
+                std::string native;
+                try {
+                    if (area.gotoRec64(row.recno)) native = area.get(field1);
+                } catch (...) {
+                    native.clear();
+                }
+                native = trim(native);
+                if (!native.empty()) {
+                    try { old_id = std::stoull(native); } catch (...) { old_id = 0; }
+                }
+                if (old_id != 0) {
+                    std::string payload;
+                    auto kind = dottalk::memo::MemoPayloadKind::Unknown;
+                    if (store->get_payload_id(old_id, payload, &kind)) {
+                        if (kind != dottalk::memo::MemoPayloadKind::TextUtf8 &&
+                            !field_is_binary_memo(area, field1)) {
+                            code = DiagnosticCode::Unsupported;
+                            error = name + ": record " + std::to_string(row.recno) +
+                                    " holds a binary memo object; SQL does not replace it";
+                            return false;
+                        }
+                        if (memo_text_is_container(payload)) {
+                            code = DiagnosticCode::Unsupported;
+                            error = name + ": record " + std::to_string(row.recno) +
+                                    " holds an engine container (MiniDB or workspace "
+                                    "snapshot); SQL does not replace it -- use the CLI "
+                                    "command that owns it";
+                            return false;
+                        }
+                    }
+                }
+            }
+            std::uint64_t new_id = 0;
+            std::string store_error;
+            bool stored = false;
+            if (field_is_binary_memo(area, field1)) {
+                // WM-10b: the token became bytes only here; a Binary object.
+                const std::string* bytes = resolve_byte_value(value);
+                stored = bytes && store->update_binary_id(old_id, *bytes, new_id, &store_error);
+                if (!bytes) store_error = "the binary parameter is not available";
+            } else {
+                stored = store->update_text_id(old_id, value, new_id, &store_error);
+            }
+            if (!stored || new_id == 0) {
+                code = DiagnosticCode::Internal;
+                error = name + ": the memo object could not be written" +
+                        (store_error.empty() ? std::string() : " (" + store_error + ")");
+                return false;
+            }
+            value = std::to_string(new_id);
+        }
+    }
+    return true;
+}
 
 bool stage_dml_rows_body(xbase::DbArea& area,
                          const std::vector<PendingDmlRow>& rows,
@@ -5821,6 +6017,12 @@ bool execute_insert_statement(const std::string& statement) {
         dml_error(error_code) << "SQLSEL: INSERT refused -- " << error << ".\n";
         return true;
     }
+    // WM-10: memo texts become objects only now, after every value passed.
+    if (!append_memo_objects(*table.area, changes, error, error_code)) {
+        if (implicit_scope) rollback_sql_transaction(error.c_str());
+        dml_error(error_code) << "SQLSEL: INSERT refused -- " << error << ".\n";
+        return true;
+    }
     bool undone = false;
     if (!stage_dml_rows(*table.area, changes, error, undone)) {
         refuse_staged_statement("INSERT", implicit_scope, undone, error_code, error);
@@ -5948,6 +6150,12 @@ bool execute_update_statement(const std::string& statement) {
         changes.push_back(std::move(change));
     }
     if (!error.empty()) {
+        if (implicit_scope) rollback_sql_transaction(error.c_str());
+        dml_error(error_code) << "SQLSEL: UPDATE refused -- " << error << ".\n";
+        return true;
+    }
+    // WM-10: memo texts become objects only now, after every value passed.
+    if (!append_memo_objects(*table.area, changes, error, error_code)) {
         if (implicit_scope) rollback_sql_transaction(error.c_str());
         dml_error(error_code) << "SQLSEL: UPDATE refused -- " << error << ".\n";
         return true;

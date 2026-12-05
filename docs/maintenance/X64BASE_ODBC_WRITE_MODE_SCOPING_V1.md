@@ -570,6 +570,14 @@ builds.
   input, the twin of D7's chunked reads). That is part of WM-10.
 - Non-x64 memo writes stay refused (b82238c60, AIF-180). OW10 makes that moot
   for ODBC anyway.
+- **Status (WM-10, 2026-12-05):** measured copy-on-write, and built that way;
+  see s15.1 WM-10. Text memos on x64 tables are written; binary memos,
+  M(16) token memos and engine containers are refused `0A000`;
+  data-at-execution is still refused `HYC00` (WM-10b).
+- **Status (WM-10b, 2026-12-05):** data-at-execution (`SQLParamData`,
+  `SQLPutData`, `SQLCancel`) is provided, and a binary memo is written from a
+  binary parameter (`SQL_C_BINARY`) as a new Binary object. M(16) token memos
+  and engine containers stay `0A000`. See s15.1 WM-10b.
 
 ---
 
@@ -1647,6 +1655,105 @@ order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when 
   - Inspection `ODBC_INSPECTION_20261205-115957`: 164 PASS (160 before, plus
     the four). No engine or driver source changed, so the other gates stand at
     `20261205_aif177_wm9/`.
+- **WM-10 done, first part** (2026-12-05 PT, review-needed until committed;
+  owner "go", then "make sure we don't destroy our object oriented memos" and
+  "our memo object can support standard odbc memo logic", then "continue"
+  on the store fixes). Memo writes through SQL, CLI and driver alike,
+  copy-on-write. Every step was measured with a census of the DTX objects
+  before and after (`tools/odbc_inspect/dtx_objects.py compare`: every old
+  object at the same offset with the same id, size, link and payload bytes;
+  only a state word may change).
+  - **What the store already did right** (`20261205_aif177_wm10_measure/`):
+    REPLACE, a buffered COMMIT and a ROLLBACK each append a new object linked
+    to the old one; nothing is rewritten. ROLLBACK leaves an orphan. PACK
+    compacts and renumbers (s5 there; existing, not touched).
+  - **Defect 1, store: an id given out twice after a crash.** Measured red
+    (`t2_*`): an object written past the header's append offset (a process
+    that died between payload and header) was found on open, but the id
+    counter came from the stale header, so the next write reused id 3. Fix
+    (`memostore.cpp` `rebuild_index_`): the counter moves past every id the
+    file carries (`20261205_aif177_wm10_store_fix/`).
+  - **Defect 2, store: two processes overwrote each other's objects.**
+    Measured red (`20261205_aif177_wm10_twoproc/`): CLI process A opened a
+    table, process B replaced row 2's memo (object 3), then A replaced row
+    1's memo and wrote it at the same offset with the same id. B's object was
+    gone and row 2 read back row 1's text. No crash, no ODBC: two CLI
+    sessions were enough. Fix: every write to the sidecar (append, tombstone,
+    header) holds a kernel lock on the file (LockFileEx / flock, one byte past
+    any data, released by the OS if the holder dies) and re-reads the header
+    under it; if another process moved it, the index is rebuilt first. A read
+    of an id this process has not seen looks again once. Green:
+    `20261205_aif177_wm10_twoproc_fixed/` (objects 3 and 4, both rows right).
+  - **Sync before the decision** (`table_commit_core.cpp`
+    `commit_prepare_area`): with persistence on, the memo store is flushed
+    and synced before the write-ahead marker, so a committed row never names
+    an object the store did not keep. Measured why: a torn tail is dropped
+    on open without a message (`t1_*`). A failure refuses the commit with
+    nothing written and the buffer kept. The AIF-178 M2 sync after apply is
+    unchanged.
+  - **SQL memo values** (`sqlsel_statement.cpp`): the old refusal is gone.
+    A value is checked with the others, and only once every value of the
+    statement passed does `append_memo_objects` turn each memo text into a
+    new object (`update_text_id`, linked to the row's current object) and
+    stage its id. Refused `0A000`: a binary-flagged memo (needs a byte
+    parameter path), an M(16) token memo (the WORKSPACES catalog's kind),
+    a non-x64 memo, a value that is an engine container header (MINIDB,
+    DTWSSNAP, DTSHEMA) and an UPDATE of a row whose current object is one.
+    Containers stay readable. CLI measured in
+    `20261205_aif177_wm10_sql_cli/` (q1..q7, every census PASS).
+  - **Driver** (`session.cpp`): a write table gets the same writable memo
+    store CLI USE binds (`memo_auto_on_use`), bound again at every reopen and
+    unbound before the area closes.
+  - **Probes** (eight new and `write.memo` changed; every write has `CowCheck`): `write.memo`
+    (was the refusal; now writes), `write.memo-insert`, `write.memo-param`,
+    `write.memo-long-param` (20,000 characters bound as SQL_WLONGVARCHAR in
+    one buffer; one 20,000-byte object), `write.memo-rollback` (row keeps
+    its old object, the new one is an orphan), `write.memo-container-value`,
+    `write.memo-container-row` (new fixture `t_memo_minidb`),
+    `write.memo-binary` and `crash.memo-after-decision` (child dies at
+    `apply-1`; the next connection replays the row and the memo reads back).
+  - **Not done (WM-10b, done since; see the WM-10b entry):** data-at-execution
+    (`SQLPutData`) and binary memo writes. **Reported, not changed:** the first REPLACE
+    on a blank memo records the blank field's spaces as its previous version
+    (`prev 0x2020202020202020` in every census).
+  - Gates, `20261205_aif177_wm10_gates/`: journal 121/121, SQLSEL 18 pass, curated 39 run 0 failed, CTest 51/51, driver ctest 5/5, ODBC inspection 172 PASS (164 before; `write.memo` changed from the refusal, eight new). Report `ODBC_INSPECTION_20261205-123250`. Memo set, `20261205_aif177_wm10_memo_regression/`: 13 REGRESSION specs with 0 `.F.` markers, `dottalkpp_fpt_reader_test` pass, memo zoo soak PASS (104044 operations, as recorded).
+- **WM-10b (2026-12-05): data-at-execution and binary memo writes.**
+  - **Store** (`memostore.cpp`): `update_binary_id` appends a Binary-kind
+    object (kind 2) linked to the row's current object, by the same
+    copy-on-write path and write lock as `update_text_id`.
+  - **Byte values beside the SQL text** (`dml_context.hpp`,
+    `sqlsel_statement.cpp`). SQL text cannot carry bytes (a NUL, or a
+    megabyte of `CHR()` terms), so a caller with byte values puts a token in
+    the SQL where each belongs and holds a `ByteValueScope` for the call. The
+    token prefix carries a per-statement random nonce, so SQL text cannot
+    forge one. A token is accepted only as the whole value of a
+    binary-flagged memo column in INSERT or UPDATE; anywhere else a store
+    refuses it `0A000`. A binary memo takes nothing but a token, so in the
+    CLI (no scope) it is still refused `0A000`, now with the reason.
+  - **Driver** (`driver.cpp`, `driver.def`): `SQL_C_BINARY` parameters to
+    `SQL_BINARY`, `SQL_VARBINARY` and `SQL_LONGVARBINARY`. A binary
+    parameter must meet a binary SQL type (else `07006`), and is refused
+    `07006` before anything runs unless the statement is an INSERT or it
+    sits in an UPDATE's SET list: in a WHERE a comparison would not refuse
+    it, so it could only be wrong. Data-at-execution: a parameter bound
+    with `SQL_DATA_AT_EXEC` or `SQL_LEN_DATA_AT_EXEC(n)` makes
+    `SQLExecute` / `SQLExecDirect` return `SQL_NEED_DATA`; each
+    `SQLParamData` returns the next such parameter's bound value pointer;
+    `SQLPutData` appends a piece (a fixed-length C type in one piece, else
+    `HY019`; `SQL_NTS` for character data, refused `HY090` for binary);
+    the last `SQLParamData` runs the statement. `SQLCancel` drops a waiting
+    statement. Another execute while one waits is `HY010`.
+  - **Probes** (six new, `write.memo-binary` reworded; every write has
+    `CowCheck`): `write.memo-binary` (a text literal into a binary memo,
+    still `0A000`), `write.memo-binary-param` (5 bytes with NULs, read back
+    `00FF00AB10`), `write.memo-binary-insert-long` (100,000 bytes in one
+    buffer, one Binary object), `write.memo-dae-binary` (50,000 bytes in 13
+    `SQLPutData` pieces), `write.memo-dae-text` (30,000 characters in 30
+    pieces, one text object), `write.memo-binary-into-text` (`0A000`),
+    `write.memo-binary-in-where` (`07006`). Memo group 24 PASS, every census
+    `COPY-ON-WRITE: PASS`.
+  - Gates, `20261205_aif177_wm10b_gates/`: journal 121/121, SQLSEL 18 pass, curated 39 run 0 failed, CTest 51/51, driver ctest 5/5, ODBC inspection 178 PASS (172 before; six new). Report `ODBC_INSPECTION_20261205-125938`. Memo set,
+    `20261205_aif177_wm10b_memo_regression/`: 13 REGRESSION specs with 0 `.F.` markers, `dottalkpp_fpt_reader_test` pass, memo zoo soak PASS (104044 operations, as recorded).
 ### 15.2 T-field time zone: what is measured today, and the ruling
 
 Asked 2026-12-04 before SQL datetime literals are coded (owner: "utc i would

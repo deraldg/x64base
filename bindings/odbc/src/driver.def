@@ -19,6 +19,9 @@ EXPORTS
     SQLExecDirectW
     SQLPrepareW
     SQLExecute
+    SQLParamData
+    SQLPutData
+    SQLCancel
     SQLNumResultCols
     SQLDescribeColW
     SQLFetch

@@ -81,8 +81,19 @@ ODBC" (`write.foreign-format-*`). Those programs do not see x64base locks and
 x64base cannot maintain their index files, so a write could corrupt them.
 Reading them is unaffected.
 
-**Memo columns cannot be written yet.** An INSERT or UPDATE that names a memo
-column is refused `0A000` (`write.memo`). Deleting a row that has a memo is
+**Memo columns.** A text memo on an x64 table is written like any other
+column: INSERT, UPDATE, literals or parameters, a value of any length bound in
+one buffer (`write.memo`, `write.memo-long-param`). Every write stores a NEW
+memo object and points the row at it; the old object is kept, so a rollback
+or a failed commit never loses a memo. A binary memo is written from a binary
+parameter (`SQL_C_BINARY`), never from SQL text; the bytes are stored exactly,
+NULs included (`write.memo-binary-param`). A binary parameter anywhere else (a
+text column, a WHERE clause) is refused before anything runs. A long value can
+be sent in pieces: bind it with `SQL_LEN_DATA_AT_EXEC`, answer `SQL_NEED_DATA`
+with `SQLParamData` and `SQLPutData` (`write.memo-dae-binary`,
+`write.memo-dae-text`). Refused `0A000`: a memo that holds an engine container
+(a MiniDB or a workspace snapshot), and a value that is one; those stay
+readable, and you change them in the CLI. Deleting a row that has a memo is
 allowed.
 
 ## 5. Values
@@ -200,8 +211,8 @@ If a program dies in the middle of a commit:
 ## 10. Not supported
 
 Positioned updates (`SQLSetPos`, `WHERE CURRENT OF`), parameter arrays,
-`CREATE` / `DROP` / `ALTER`, `INSERT ... SELECT`, a last-inserted-id, memo
-writes, writes to non-x64 tables or LMDB-indexed tables, non-ASCII text
+`CREATE` / `DROP` / `ALTER`, `INSERT ... SELECT`, a last-inserted-id,
+binary memo writes from SQL text, writes to non-x64 tables or LMDB-indexed tables, non-ASCII text
 writes, and writes over a network share. Each is refused with a message, never
 ignored.
 

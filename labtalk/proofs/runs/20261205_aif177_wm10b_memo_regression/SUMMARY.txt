@@ -1,0 +1,13 @@
+MEMO_RAM_HELLO         T=15   F=0    
+WORKSPACE_MEMO         T=17   F=0    
+WORKSPACE_V3           T=13   F=0    
+WORKSPACE_RAM          T=13   F=0    
+WORKSPACE_SESSION      T=16   F=0    
+WORKSPACE_MINIDB       T=16   F=0    
+WORKSPACE_WRITEBACK    T=24   F=0    
+WORKSPACE_LOADSHORT    T=18   F=0    
+FIELDMGR_APPEND        T=19   F=0    
+MEM                    T=15   F=0    
+SCRATCHTAB             T=15   F=0    
+WSPURGE                T=28   F=0    
+IDXSTALE               T=18   F=0    

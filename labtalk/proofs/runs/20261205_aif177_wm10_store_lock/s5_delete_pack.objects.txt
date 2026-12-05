@@ -1,0 +1,2 @@
+D:\code\ccode\labtalk\proofs\runs\20261205_aif177_wm10_store_lock\s5_delete_pack.dtx: 4160 bytes; header next_id=2 live=1 dead=0 append=4160 flags=0x1
+  id    1  off     4096  live text          6 B  prev    0  sha 75deeb07c339344e

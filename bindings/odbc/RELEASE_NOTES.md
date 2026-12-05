@@ -2,6 +2,28 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
+## 2026-12-05 -- binary memos and data-at-execution (AIF-177, WM-10b)
+
+- `SQLParamData`, `SQLPutData` and `SQLCancel`: a parameter bound
+  `SQL_DATA_AT_EXEC` / `SQL_LEN_DATA_AT_EXEC(n)` is sent in pieces after
+  `SQL_NEED_DATA`, text or binary.
+- `SQL_C_BINARY` parameters write binary memo columns, INSERT or UPDATE, as a
+  new Binary memo object holding exactly the bytes. A binary parameter
+  anywhere else is refused (`07006` in a WHERE, `0A000` into a text column).
+- A binary memo is still refused `0A000` from SQL text, which cannot carry
+  its bytes.
+
+## 2026-12-05 -- memo writes (AIF-177, WM-10)
+
+- INSERT and UPDATE write text memo columns on x64 tables, copy-on-write:
+  each write is a new memo object, synced to disk before the commit is
+  decided, and the old object is kept. Long values bound in one buffer work.
+- Refused `0A000`: binary memos, memos holding an engine container (MiniDB,
+  workspace snapshot), and container values. `SQLPutData` stays `HYC00`.
+- Fixed in the engine (the CLI too): two processes writing memos to one table
+  could overwrite each other's memo objects, and after a crash the memo store
+  could give out an id twice. Both measured, both fixed.
+
 ## 2026-12-05 -- first write release (AIF-177, WM-1..WM-9, WM-13)
 
 The driver can now change data. Until this release it was read-only.

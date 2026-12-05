@@ -1,0 +1,6 @@
+objects before 3, after 4, kept intact 3, new 1
+  new id 4 at 4320: text 20 B, prev 1, live
+  header next_id: 4 -> 5
+  header live: 3 -> 4
+  header append: 4320 -> 4400
+COPY-ON-WRITE: PASS

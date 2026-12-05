@@ -1,0 +1,5 @@
+D:\code\ccode\labtalk\proofs\runs\20261205_aif177_wm10_measure\t2_unannounced.dtx: 4288 bytes; header next_id=3 live=2 dead=0 append=4224 flags=0x1
+  id    1  off     4096  live text          3 B  prev 2314885530818453536  sha 7692c3ad3540bb80
+  id    2  off     4160  live text          3 B  prev 2314885530818453536  sha 3fc4ccfe745870e2
+  id    3  off     4224  live text          5 B  prev    0  sha ead6ef03d61ee60c
+  NOTE: header append offset is not the end of the last object

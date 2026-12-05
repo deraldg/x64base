@@ -144,6 +144,13 @@ function Invoke-Dml($p) {
   # WM-9 (crash kind): before any connection, a child process writes through
   # the driver's session layer and dies at $p.CrashAt (test-only hook).
   $childExit = -1
+  # WM-10: CowCheck keeps a copy of the first table's memo store, outside the
+  # scratch folder, for the copy-on-write census after the connection closes.
+  $dtxBefore = $null
+  if ($p.CowCheck) {
+    $dtx = Join-Path $scratch "$(@($p.Tables)[0]).dtx"
+    if (Test-Path $dtx) { $dtxBefore = "$scratch.dtx-before"; Copy-Item $dtx $dtxBefore -Force }
+  }
   if ($p.CrashAt) {
     $env:X64BASE_ODBC_TEST_CRASH_AT = $p.CrashAt
     try { $null = & $FixtureExe --crash-write $scratch $p.CrashSql 2>&1; $childExit = $LASTEXITCODE }
@@ -165,6 +172,13 @@ function Invoke-Dml($p) {
   $diff = @($before.Keys + $after.Keys | Sort-Object -Unique | Where-Object { $before[$_] -ne $after[$_] })
   $x.TableBytes = if ($diff.Count) { 'changed' } else { 'unchanged' }
   $x.ChildExit = $childExit
+  if ($dtxBefore) {
+    $py = Join-Path $PSScriptRoot '..\..\.venv312\Scripts\python.exe'
+    if (-not (Test-Path $py)) { $py = 'python' }
+    $census = & $py (Join-Path $PSScriptRoot 'dtx_objects.py') compare $dtxBefore (Join-Path $scratch "$(@($p.Tables)[0]).dtx") 2>&1
+    $x.Cow = if ("$census" -match 'COPY-ON-WRITE: PASS') { 'PASS' } else { 'FAIL' }
+    foreach ($line in @($census)) { $x.Calls.Add("census: $line") }
+  }
   if ($diff.Count) { $x.Calls.Add("files changed: $($diff -join ', ')") }
   # WM-8b: each 'TAG:FIELD' reads FIELD's values in TAG's order from the first
   # table's CNX, as the file stands after the connection closed.
@@ -214,7 +228,7 @@ try {
       default     { throw "Unknown probe kind '$($p.Kind)' in $($p.Id)" }
     }
     if ($r -is [hashtable] -and $r.Skipped) { $results.Add(@{ Id=$p.Id; Skipped=$r.Skipped }); continue }
-    $results.Add(@{ Id=$p.Id; Rc=$r.Rc; CheckRowCount=$r.CheckRowCount; TableBytes=$r.TableBytes; IndexOrder=$r.IndexOrder; ChildExit=$r.ChildExit; Note=$r.Note; FetchRc=$r.FetchRc; Calls=@($r.Calls); RowCount=$r.RowCount
+    $results.Add(@{ Id=$p.Id; Rc=$r.Rc; CheckRowCount=$r.CheckRowCount; TableBytes=$r.TableBytes; IndexOrder=$r.IndexOrder; ChildExit=$r.ChildExit; Cow=$r.Cow; Note=$r.Note; FetchRc=$r.FetchRc; Calls=@($r.Calls); RowCount=$r.RowCount
       Columns=@($r.Columns); Rows=@($r.Rows | ForEach-Object { ,@($_) }); ExecutionRowCounts=@($r.ExecutionRowCounts)
       Diags=@($r.Diags | ForEach-Object { @{ Phase=$_.Phase; State=$_.State; Message=$_.Message } }) })
   }

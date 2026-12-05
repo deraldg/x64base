@@ -11,6 +11,7 @@
 #include <sql.h>
 #include <sqlext.h>
 #include "session.hpp"
+#include "sqlsel/dml_context.hpp"   // WM-10b: byte values beside the SQL text
 #include <algorithm>
 #include <cctype>
 #include <climits>
@@ -26,6 +27,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <random>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -86,6 +88,19 @@ struct Handle {
     size_t current_row = static_cast<size_t>(-1);
     std::map<SQLUSMALLINT,Binding> bindings;
     std::map<SQLUSMALLINT,ParamBinding> params;
+    // WM-10b (AIF-177): data-at-execution. SQLExecute / SQLExecDirect found a
+    // parameter whose indicator is SQL_DATA_AT_EXEC or SQL_LEN_DATA_AT_EXEC(n)
+    // and returned SQL_NEED_DATA; SQLParamData walks those parameters in
+    // order, SQLPutData appends each one's pieces here, and the last
+    // SQLParamData runs the statement with them.
+    bool need_data = false;
+    std::string dae_sql;
+    std::vector<SQLUSMALLINT> dae_params;
+    size_t dae_next = 0;
+    int dae_current = -1;
+    std::map<SQLUSMALLINT,std::string> dae_data;
+    std::map<SQLUSMALLINT,bool> dae_null;
+    bool dae_running = false;   // the last SQLParamData is executing the statement
     // Statement options a general client sets (ODBC-013). Only what this
     // forward-only, single-row cursor can honour is stored.
     SQLULEN max_rows = 0;
@@ -218,6 +233,7 @@ bool supported(SQLUSMALLINT id) {
     case SQL_API_SQLGETSTMTATTR: case SQL_API_SQLGETDESCFIELD:
     case SQL_API_SQLCOLATTRIBUTE: case SQL_API_SQLTABLES: case SQL_API_SQLCOLUMNS: case SQL_API_SQLPRIMARYKEYS:
     case SQL_API_SQLBINDPARAMETER: case SQL_API_SQLNUMPARAMS:
+    case SQL_API_SQLPARAMDATA: case SQL_API_SQLPUTDATA: case SQL_API_SQLCANCEL:
     case SQL_API_SQLGETTYPEINFO: case SQL_API_SQLSETSTMTATTR:
     case SQL_API_SQLENDTRAN:
         return true;
@@ -296,9 +312,9 @@ X64_ODBC_API SQLFreeStmt(SQLHSTMT id, SQLUSMALLINT option) {
     DriverTrace trace("SQLFreeStmt",SQL_HANDLE_STMT,id);
     if (option == SQL_DROP) return SQLFreeHandle(SQL_HANDLE_STMT,id);
     return call(id,SQL_HANDLE_STMT,[&](Handle& h) -> SQLRETURN {
-        if (option == SQL_CLOSE) { h.result={}; h.next_row=0; h.current_row=size_t(-1); h.offsets.clear(); return SQL_SUCCESS; }
+        if (option == SQL_CLOSE) { h.result={}; h.next_row=0; h.current_row=size_t(-1); h.offsets.clear(); h.need_data=false; return SQL_SUCCESS; }
         if (option == SQL_UNBIND) { h.bindings.clear(); return SQL_SUCCESS; }
-        if (option == SQL_RESET_PARAMS) { h.params.clear(); return SQL_SUCCESS; }
+        if (option == SQL_RESET_PARAMS) { h.params.clear(); h.need_data=false; return SQL_SUCCESS; }
         return fail(&h,"HY092",L"Invalid statement cleanup option");
     });
 }
@@ -1359,12 +1375,19 @@ bool numeric_sql_type(SQLSMALLINT t) {
            t==SQL_NUMERIC || t==SQL_FLOAT || t==SQL_REAL || t==SQL_DOUBLE;
 }
 bool date_sql_type(SQLSMALLINT t) { return t==SQL_TYPE_DATE || t==SQL_DATE; }
+// WM-10b: bytes for a binary memo column.
+bool binary_sql_type(SQLSMALLINT t) { return t==SQL_BINARY || t==SQL_VARBINARY || t==SQL_LONGVARBINARY; }
+bool data_at_exec(const ParamBinding& b) {
+    if (!b.indicator) return false;
+    const SQLLEN ind=*b.indicator;
+    return ind==SQL_DATA_AT_EXEC || ind<=SQL_LEN_DATA_AT_EXEC_OFFSET;
+}
 bool supported_param_c_type(SQLSMALLINT c) {
     switch (c) {
     case SQL_C_CHAR: case SQL_C_WCHAR: case SQL_C_SLONG: case SQL_C_LONG: case SQL_C_ULONG:
     case SQL_C_SSHORT: case SQL_C_SHORT: case SQL_C_USHORT: case SQL_C_STINYINT: case SQL_C_UTINYINT:
     case SQL_C_TINYINT: case SQL_C_SBIGINT: case SQL_C_UBIGINT: case SQL_C_DOUBLE: case SQL_C_FLOAT:
-    case SQL_C_TYPE_DATE: case SQL_C_DATE: case SQL_C_BIT: return true;
+    case SQL_C_TYPE_DATE: case SQL_C_DATE: case SQL_C_BIT: case SQL_C_BINARY: return true;
     default: return false;
     }
 }
@@ -1375,23 +1398,39 @@ SQLSMALLINT default_c_type(SQLSMALLINT sql) {
     case SQL_INTEGER: return SQL_C_SLONG; case SQL_BIGINT: return SQL_C_SBIGINT;
     case SQL_FLOAT: case SQL_DOUBLE: return SQL_C_DOUBLE; case SQL_REAL: return SQL_C_FLOAT;
     case SQL_TYPE_DATE: case SQL_DATE: return SQL_C_TYPE_DATE; case SQL_BIT: return SQL_C_BIT;
+    case SQL_BINARY: case SQL_VARBINARY: case SQL_LONGVARBINARY: return SQL_C_BINARY;
     default: return SQL_C_CHAR; // DECIMAL / NUMERIC travel as text, keeping every digit
     }
 }
 struct ParamValue {
-    enum Kind { Null, Text, Integer, Real, Date, Bit } kind=Null;
+    enum Kind { Null, Text, Integer, Real, Date, Bit, Bytes } kind=Null;
     std::string text; long long integer=0; double real=0; int y=0,m=0,d=0; bool bit=false;
 };
 // A failure returns false after fail() has recorded the diagnostic.
 bool read_param(Handle& h, SQLUSMALLINT number, const ParamBinding& b, ParamValue& v) {
     const auto where=L" (parameter "+std::to_wstring(number)+L")";
-    const SQLLEN ind=b.indicator ? *b.indicator : SQL_NTS;
-    if (b.indicator && ind==SQL_NULL_DATA) { v.kind=ParamValue::Null; return true; }
-    if (ind==SQL_DATA_AT_EXEC || ind<=SQL_LEN_DATA_AT_EXEC_OFFSET) { fail(&h,"HYC00",(L"Data-at-execution parameters are unsupported"+where).c_str()); return false; }
-    if (!b.value) { fail(&h,"HY009",(L"Null parameter value without SQL_NULL_DATA"+where).c_str()); return false; }
+    SQLLEN ind=b.indicator ? *b.indicator : SQL_NTS;
+    const void* value=b.value;
+    if (data_at_exec(b)) {
+        // WM-10b: the value is what SQLPutData collected, read as a buffer of
+        // exactly that many bytes.
+        if (h.dae_null[number]) { v.kind=ParamValue::Null; return true; }
+        const auto it=h.dae_data.find(number);
+        if (it==h.dae_data.end()) { fail(&h,"HY000",(L"No data was sent for a data-at-execution parameter"+where).c_str()); return false; }
+        value=it->second.data(); ind=SQLLEN(it->second.size());
+        static const char empty=0;
+        if (!value) value=&empty;
+    } else {
+        if (b.indicator && ind==SQL_NULL_DATA) { v.kind=ParamValue::Null; return true; }
+        if (!value) { fail(&h,"HY009",(L"Null parameter value without SQL_NULL_DATA"+where).c_str()); return false; }
+    }
     switch (b.c_type) {
+    case SQL_C_BINARY: {
+        if (ind<0) { fail(&h,"HY090",(L"A binary parameter needs its length in bytes"+where).c_str()); return false; }
+        v.kind=ParamValue::Bytes; v.text.assign(static_cast<const char*>(value),size_t(ind)); break;
+    }
     case SQL_C_CHAR: {
-        const char* p=static_cast<const char*>(b.value);
+        const char* p=static_cast<const char*>(value);
         size_t n=0;
         if (ind==SQL_NTS) { const size_t cap=b.buffer_length>0 ? size_t(b.buffer_length) : size_t(INT32_MAX); while (n<cap && p[n]) ++n; }
         else if (ind<0) { fail(&h,"HY090",(L"Invalid parameter length"+where).c_str()); return false; }
@@ -1399,7 +1438,7 @@ bool read_param(Handle& h, SQLUSMALLINT number, const ParamBinding& b, ParamValu
         v.kind=ParamValue::Text; v.text.assign(p,n); break;
     }
     case SQL_C_WCHAR: {
-        const SQLWCHAR* p=static_cast<const SQLWCHAR*>(b.value);
+        const SQLWCHAR* p=static_cast<const SQLWCHAR*>(value);
         size_t n=0;
         if (ind==SQL_NTS) { const size_t cap=b.buffer_length>0 ? size_t(b.buffer_length)/sizeof(SQLWCHAR) : size_t(INT32_MAX); while (n<cap && p[n]) ++n; }
         else if (ind<0 || ind%SQLLEN(sizeof(SQLWCHAR))) { fail(&h,"HY090",(L"Invalid parameter length"+where).c_str()); return false; }
@@ -1411,26 +1450,26 @@ bool read_param(Handle& h, SQLUSMALLINT number, const ParamBinding& b, ParamValu
         }
         break;
     }
-    case SQL_C_SLONG: case SQL_C_LONG: v.kind=ParamValue::Integer; v.integer=*static_cast<const SQLINTEGER*>(b.value); break;
-    case SQL_C_ULONG: v.kind=ParamValue::Integer; v.integer=*static_cast<const SQLUINTEGER*>(b.value); break;
-    case SQL_C_SSHORT: case SQL_C_SHORT: v.kind=ParamValue::Integer; v.integer=*static_cast<const SQLSMALLINT*>(b.value); break;
-    case SQL_C_USHORT: v.kind=ParamValue::Integer; v.integer=*static_cast<const SQLUSMALLINT*>(b.value); break;
-    case SQL_C_STINYINT: case SQL_C_TINYINT: v.kind=ParamValue::Integer; v.integer=*static_cast<const SQLSCHAR*>(b.value); break;
-    case SQL_C_UTINYINT: v.kind=ParamValue::Integer; v.integer=*static_cast<const SQLCHAR*>(b.value); break;
-    case SQL_C_SBIGINT: v.kind=ParamValue::Integer; v.integer=*static_cast<const SQLBIGINT*>(b.value); break;
+    case SQL_C_SLONG: case SQL_C_LONG: v.kind=ParamValue::Integer; v.integer=*static_cast<const SQLINTEGER*>(value); break;
+    case SQL_C_ULONG: v.kind=ParamValue::Integer; v.integer=*static_cast<const SQLUINTEGER*>(value); break;
+    case SQL_C_SSHORT: case SQL_C_SHORT: v.kind=ParamValue::Integer; v.integer=*static_cast<const SQLSMALLINT*>(value); break;
+    case SQL_C_USHORT: v.kind=ParamValue::Integer; v.integer=*static_cast<const SQLUSMALLINT*>(value); break;
+    case SQL_C_STINYINT: case SQL_C_TINYINT: v.kind=ParamValue::Integer; v.integer=*static_cast<const SQLSCHAR*>(value); break;
+    case SQL_C_UTINYINT: v.kind=ParamValue::Integer; v.integer=*static_cast<const SQLCHAR*>(value); break;
+    case SQL_C_SBIGINT: v.kind=ParamValue::Integer; v.integer=*static_cast<const SQLBIGINT*>(value); break;
     case SQL_C_UBIGINT: {
-        const auto u=*static_cast<const SQLUBIGINT*>(b.value);
+        const auto u=*static_cast<const SQLUBIGINT*>(value);
         if (u>SQLUBIGINT(LLONG_MAX)) { fail(&h,"22003",(L"Unsigned value out of range"+where).c_str()); return false; }
         v.kind=ParamValue::Integer; v.integer=static_cast<long long>(u); break;
     }
-    case SQL_C_DOUBLE: v.kind=ParamValue::Real; v.real=*static_cast<const double*>(b.value); break;
-    case SQL_C_FLOAT: v.kind=ParamValue::Real; v.real=*static_cast<const float*>(b.value); break;
+    case SQL_C_DOUBLE: v.kind=ParamValue::Real; v.real=*static_cast<const double*>(value); break;
+    case SQL_C_FLOAT: v.kind=ParamValue::Real; v.real=*static_cast<const float*>(value); break;
     case SQL_C_TYPE_DATE: case SQL_C_DATE: {
-        const auto& s=*static_cast<const SQL_DATE_STRUCT*>(b.value);
+        const auto& s=*static_cast<const SQL_DATE_STRUCT*>(value);
         v.kind=ParamValue::Date; v.y=s.year; v.m=s.month; v.d=s.day; break;
     }
     case SQL_C_BIT: {
-        const auto c=*static_cast<const unsigned char*>(b.value);
+        const auto c=*static_cast<const unsigned char*>(value);
         if (c>1) { fail(&h,"22018",(L"Bit value must be 0 or 1"+where).c_str()); return false; }
         v.kind=ParamValue::Bit; v.bit=c!=0; break;
     }
@@ -1475,10 +1514,21 @@ bool decimal_text(std::string s, std::string& out) {
 }
 std::string number_literal(const std::string& n) { return n[0]=='-' ? "("+n+")" : n; }
 // Renders one value for the marker's declared SQL type. Returns false after fail().
-bool render_param(Handle& h, SQLUSMALLINT number, SQLSMALLINT sql, const ParamValue& v, std::string& out) {
+// WM-10b: bytes do not become a literal. They are kept in `bytes` and the
+// SQL gets the core's token for them (sqlsel::byte_value_token).
+struct ByteValues { std::string prefix; std::vector<std::string> values; };
+bool render_param(Handle& h, SQLUSMALLINT number, SQLSMALLINT sql, const ParamValue& v, std::string& out,
+                  ByteValues& bytes) {
     const auto where=L" (parameter "+std::to_wstring(number)+L")";
     const auto refuse=[&](const char* state, const wchar_t* what){ fail(&h,state,(what+where).c_str()); return false; };
     if (v.kind==ParamValue::Null) { out="NULL"; return true; }
+    if (binary_sql_type(sql) != (v.kind==ParamValue::Bytes))
+        return refuse("07006",L"A binary value binds only to a binary parameter (SQL_C_BINARY to BINARY, VARBINARY or LONGVARBINARY)");
+    if (v.kind==ParamValue::Bytes) {
+        out=text_literal(sqlsel::byte_value_token(bytes.prefix,bytes.values.size()));
+        bytes.values.push_back(v.text);
+        return true;
+    }
     char date_text[11];
     if (char_sql_type(sql)) {
         switch (v.kind) {
@@ -1534,16 +1584,45 @@ bool render_param(Handle& h, SQLUSMALLINT number, SQLSMALLINT sql, const ParamVa
     return refuse("HYC00",L"SQL parameter type is not implemented");
 }
 // Returns the SQL with every marker replaced, or false after fail().
-bool bind_markers(Handle& h, std::string& sql) {
+// The first WHERE keyword outside quotes, or npos.
+size_t top_level_where(const std::string& sql) {
+    bool in_s=false, in_d=false;
+    for (size_t i=0;i<sql.size();++i) {
+        const char c=sql[i];
+        if (c=='\'' && !in_d) { in_s=!in_s; continue; }
+        if (c=='"' && !in_s) { in_d=!in_d; continue; }
+        if (in_s || in_d || i+5>sql.size()) continue;
+        if ((i==0 || !std::isalnum(static_cast<unsigned char>(sql[i-1]))) &&
+            (i+5==sql.size() || !std::isalnum(static_cast<unsigned char>(sql[i+5])))) {
+            std::string w=sql.substr(i,5);
+            for (auto& ch:w) ch=char(std::toupper(static_cast<unsigned char>(ch)));
+            if (w=="WHERE") return i;
+        }
+    }
+    return std::string::npos;
+}
+std::string leading_verb(const std::string& sql);
+bool bind_markers(Handle& h, std::string& sql, ByteValues& bytes) {
     const auto markers=marker_positions(sql);
     if (markers.empty()) return true;
+    // WM-10b: a byte value is stored only as the whole value of a binary memo
+    // column. The core refuses it anywhere a value is stored; a comparison
+    // would not refuse it, so the marker must stand where values are stored:
+    // an INSERT, or an UPDATE's SET list before its WHERE.
+    const auto verb=leading_verb(sql);
+    const size_t where_at=verb=="UPDATE" ? top_level_where(sql) : std::string::npos;
     std::string out; size_t from=0;
     for (size_t i=0;i<markers.size();++i) {
         const auto number=static_cast<SQLUSMALLINT>(i+1);
         const auto it=h.params.find(number);
         if (it==h.params.end()) { fail(&h,"07002",(L"Parameter "+std::to_wstring(number)+L" is not bound").c_str()); return false; }
         ParamValue v; std::string literal;
-        if (!read_param(h,number,it->second,v) || !render_param(h,number,it->second.sql_type,v,literal)) return false;
+        if (!read_param(h,number,it->second,v)) return false;
+        if (v.kind==ParamValue::Bytes && !(verb=="INSERT" || (verb=="UPDATE" && markers[i]<where_at))) {
+            fail(&h,"07006",(L"A binary parameter is accepted only as a value INSERT or UPDATE stores (parameter "+std::to_wstring(number)+L")").c_str());
+            return false;
+        }
+        if (!render_param(h,number,it->second.sql_type,v,literal,bytes)) return false;
         out.append(sql,from,markers[i]-from); out+=' '; out+=literal; out+=' ';
         from=markers[i]+1;
     }
@@ -1563,7 +1642,8 @@ X64_ODBC_API SQLBindParameter(SQLHSTMT id, SQLUSMALLINT number, SQLSMALLINT io, 
         }
         if (buffer_length<0) return fail(&h,"HY090",L"Negative buffer length");
         if (!value && !indicator) return fail(&h,"HY009",L"Value and indicator are both null");
-        if (!char_sql_type(sql_type) && !numeric_sql_type(sql_type) && !date_sql_type(sql_type) && sql_type!=SQL_BIT)
+        if (!char_sql_type(sql_type) && !numeric_sql_type(sql_type) && !date_sql_type(sql_type) && sql_type!=SQL_BIT &&
+            !binary_sql_type(sql_type))
             return fail(&h,"HYC00",L"SQL parameter type is not implemented");
         if (c_type==SQL_C_DEFAULT) c_type=default_c_type(sql_type);
         if (!supported_param_c_type(c_type)) return fail(&h,"HYC00",L"C parameter type is not implemented");
@@ -1638,6 +1718,29 @@ bool stacked(const std::string& sql) {
     }
     return false;
 }
+// WM-10b: a per-statement prefix for byte-value tokens. The nonce makes a
+// token in the SQL text itself unguessable, so only this driver's own
+// substitutions name bytes.
+std::string new_byte_prefix() {
+    static std::mt19937_64 gen{std::random_device{}() ^ (std::uint64_t(::GetTickCount64()) << 20)};
+    static std::uint64_t counter = 0;
+    char buf[48];
+    std::snprintf(buf,sizeof buf,"%016llx%08llx",static_cast<unsigned long long>(gen()),
+                  static_cast<unsigned long long>(++counter));
+    return std::string("\x1F" "x64bytes:")+buf+":";
+}
+// WM-10b: the size SQLPutData copies for a fixed-length C type, 0 for a
+// variable-length one (CHAR, WCHAR, BINARY).
+size_t fixed_c_size(SQLSMALLINT c) {
+    switch (c) {
+    case SQL_C_SLONG: case SQL_C_LONG: case SQL_C_ULONG: case SQL_C_FLOAT: return 4;
+    case SQL_C_SSHORT: case SQL_C_SHORT: case SQL_C_USHORT: return 2;
+    case SQL_C_STINYINT: case SQL_C_TINYINT: case SQL_C_UTINYINT: case SQL_C_BIT: return 1;
+    case SQL_C_SBIGINT: case SQL_C_UBIGINT: case SQL_C_DOUBLE: return 8;
+    case SQL_C_TYPE_DATE: case SQL_C_DATE: return sizeof(SQL_DATE_STRUCT);
+    default: return 0;
+    }
+}
 }
 X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
     DriverTrace trace("SQLExecDirectW",SQL_HANDLE_STMT,id);
@@ -1655,7 +1758,24 @@ X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
             if(input[i]==0 || input[i]>127) return fail(&h,"HYC00",L"This slice accepts ASCII SQL text only");
             sql+=static_cast<char>(input[i]);
         }
-        if(!bind_markers(h,sql)) return SQL_ERROR;
+        if(h.need_data) return fail(&h,"HY010",L"A data-at-execution statement is waiting for SQLParamData");
+        // WM-10b: a parameter whose data comes later. Ask for it first; the
+        // last SQLParamData runs this statement with what SQLPutData sent.
+        if(!h.dae_running) {
+            std::vector<SQLUSMALLINT> later;
+            const auto markers=marker_positions(sql);
+            for(size_t i=0;i<markers.size();++i) {
+                const auto it=h.params.find(static_cast<SQLUSMALLINT>(i+1));
+                if(it!=h.params.end() && data_at_exec(it->second)) later.push_back(static_cast<SQLUSMALLINT>(i+1));
+            }
+            if(!later.empty()) {
+                h.need_data=true; h.dae_sql=sql; h.dae_params=std::move(later);
+                h.dae_next=0; h.dae_current=-1; h.dae_data.clear(); h.dae_null.clear();
+                return SQL_NEED_DATA;
+            }
+        }
+        ByteValues bytes; bytes.prefix=new_byte_prefix();
+        if(!bind_markers(h,sql,bytes)) return SQL_ERROR;
         DriverTrace::note("sql",sql);
         const auto verb=leading_verb(sql);
         if(transaction_verb(verb))
@@ -1666,6 +1786,7 @@ X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
             if(!dbc->session->read_write() || dbc->access_read_only)
                 return fail(&h,"25006",L"The connection is read-only; ACCESS=READWRITE in the connection string allows writes");
             if(stacked(sql)) return fail(&h,"0A000",L"One statement per call");
+            const sqlsel::ByteValueScope byte_scope(bytes.prefix,std::move(bytes.values));
             auto dml=dbc->session->execute_dml(sql);
             DriverTrace::note("result",dml.has_error() ? std::string("error") : std::to_string(dml.affected)+" rows");
             for(const auto& d:dml.diagnostics) if(d.is_error())
@@ -1728,6 +1849,72 @@ X64_ODBC_API SQLExecute(SQLHSTMT id) {
         const auto rc=SQLExecDirectW(id,sql.data(),SQLINTEGER(sql.size()));
         h.prepared_sql=std::move(sql);
         return rc;
+    });
+}
+// WM-10b (AIF-177): data-at-execution (ODBC's chunked input, the twin of D7's
+// chunked SQLGetData). SQLParamData names the next waiting parameter by the
+// value pointer the application bound; after the last one it runs the
+// statement. SQLPutData appends one piece to the named parameter.
+X64_ODBC_API SQLParamData(SQLHSTMT id, SQLPOINTER* value) {
+    DriverTrace trace("SQLParamData",SQL_HANDLE_STMT,id);
+    return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
+        if(!h.need_data) return fail(&h,"HY010",L"No data-at-execution parameter is waiting");
+        if(h.dae_next<h.dae_params.size()) {
+            const auto n=h.dae_params[h.dae_next++];
+            h.dae_current=n;
+            if(value) *value=h.params[n].value;
+            return SQL_NEED_DATA;
+        }
+        h.need_data=false; h.dae_current=-1;
+        const std::wstring sql(h.dae_sql.begin(),h.dae_sql.end());
+        auto saved=h.prepared_sql;
+        h.dae_running=true;
+        std::wstring text=sql;
+        const auto rc=SQLExecDirectW(id,text.data(),SQLINTEGER(text.size()));
+        h.dae_running=false;
+        h.prepared_sql=std::move(saved);
+        h.dae_data.clear(); h.dae_null.clear(); h.dae_params.clear();
+        return rc;
+    });
+}
+X64_ODBC_API SQLPutData(SQLHSTMT id, SQLPOINTER data, SQLLEN length) {
+    DriverTrace trace("SQLPutData",SQL_HANDLE_STMT,id);
+    return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
+        if(!h.need_data || h.dae_current<0) return fail(&h,"HY010",L"SQLParamData must name a parameter before SQLPutData");
+        const auto n=static_cast<SQLUSMALLINT>(h.dae_current);
+        const auto& b=h.params[n];
+        auto& buf=h.dae_data[n];
+        if(length==SQL_NULL_DATA) {
+            if(!buf.empty()) return fail(&h,"HY011",L"NULL cannot follow data already sent for this parameter");
+            h.dae_null[n]=true; return SQL_SUCCESS;
+        }
+        if(h.dae_null[n]) return fail(&h,"HY011",L"NULL was already sent for this parameter");
+        if(!data && length!=0) return fail(&h,"HY009",L"Null data pointer");
+        size_t bytes=0;
+        if(const size_t fixed=fixed_c_size(b.c_type)) {
+            if(!buf.empty()) return fail(&h,"HY019",L"A fixed-length value is sent in one piece");
+            bytes=fixed;
+        } else if(length==SQL_NTS) {
+            if(b.c_type==SQL_C_BINARY) return fail(&h,"HY090",L"A binary piece needs its length in bytes");
+            bytes=b.c_type==SQL_C_WCHAR ? std::wcslen(static_cast<const wchar_t*>(data))*sizeof(SQLWCHAR)
+                                        : std::strlen(static_cast<const char*>(data));
+        } else if(length<0) {
+            return fail(&h,"HY090",L"Invalid piece length");
+        } else {
+            bytes=size_t(length);
+        }
+        if(bytes) buf.append(static_cast<const char*>(data),bytes);
+        return SQL_SUCCESS;
+    });
+}
+X64_ODBC_API SQLCancel(SQLHSTMT id) {
+    DriverTrace trace("SQLCancel",SQL_HANDLE_STMT,id);
+    return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
+        // Nothing runs asynchronously; the one thing to cancel is a statement
+        // waiting for its data-at-execution values.
+        h.need_data=false; h.dae_running=false; h.dae_current=-1;
+        h.dae_data.clear(); h.dae_null.clear(); h.dae_params.clear();
+        return SQL_SUCCESS;
     });
 }
 X64_ODBC_API SQLNumResultCols(SQLHSTMT id, SQLSMALLINT* count) {

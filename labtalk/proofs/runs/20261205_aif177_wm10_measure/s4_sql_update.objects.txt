@@ -1,0 +1,6 @@
+D:\code\ccode\labtalk\proofs\runs\20261205_aif177_wm10_measure\s4_sql_update.dtx: 4432 bytes; header next_id=6 live=5 dead=0 append=4432 flags=0x1
+  id    1  off     4096  live text          3 B  prev 2314885530818453536  sha 7692c3ad3540bb80
+  id    2  off     4160  live text          3 B  prev 2314885530818453536  sha 3fc4ccfe745870e2
+  id    3  off     4224  live text          6 B  prev    1  sha c859fd1e20cb9c8d
+  id    4  off     4288  live text         14 B  prev    2  sha 755b804771599a99
+  id    5  off     4368  live text          6 B  prev    2  sha 75deeb07c339344e

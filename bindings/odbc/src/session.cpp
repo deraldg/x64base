@@ -13,6 +13,7 @@
 #include "xbase/fpt_reader.hpp"
 #include "xbase_64.hpp"
 #include "memo/memostore.hpp"
+#include "memo/memo_auto.hpp"   // WM-10: a write table's memo store, as CLI USE binds it
 #include "sqlsel/dml_context.hpp"
 #include "common/path_state.hpp"
 #include "cli/table_state.hpp"
@@ -202,6 +203,22 @@ struct Session::Impl {
         if (!connected) throw Error(Code::closed, "Session is disconnected");
     }
 };
+// WM-10 (AIF-177). A write table with a memo field gets the same writable memo
+// store CLI USE binds (cli_memo::memo_auto_on_use), because the SQL core
+// appends memo objects through it and the commit syncs it before its decision.
+// Bound again at every reopen: PACK in another process may have rewritten the
+// sidecar. Unbound before the area closes or is destroyed -- the binding is
+// keyed by the area's address, and a stale one would serve the next area
+// allocated there.
+namespace {
+bool bind_memo_store(xbase::DbArea& area) {
+    bool has_memo = false;
+    for (const auto& f : area.fields())
+        if (f.type == 'M' || f.type == 'm') has_memo = true;
+    std::string err;
+    return cli_memo::memo_auto_on_use(area, area.filename(), has_memo, err);
+}
+}
 Session::Session(const fs::path& root, bool read_write) : impl_(std::make_unique<Impl>()) {
     std::error_code ec;
     impl_->root = fs::canonical(root, ec);
@@ -261,8 +278,16 @@ xbase::DbArea* Session::writable_table(const std::string& name) {
                 impl_->fresh.erase(key);
                 return nullptr;
             }
-            try { found->second->close(); found->second->open(file); }
-            catch (const std::exception&) {
+            bool memo_bound = false;
+            try {
+                cli_memo::memo_auto_on_close(*found->second);
+                found->second->close();
+                found->second->open(file);
+                memo_bound = bind_memo_store(*found->second);
+            }
+            catch (const std::exception&) {}
+            if (!memo_bound) {
+                cli_memo::memo_auto_on_close(*found->second);
                 impl_->refusal = Impl::Refusal::io;
                 impl_->refused_table = name;
                 impl_->write_tables.erase(found);
@@ -299,7 +324,16 @@ xbase::DbArea* Session::writable_table(const std::string& name) {
         }
         auto area = std::make_unique<xbase::DbArea>();
         area->open(path.string());
-        if (!attach_indexes(*area, name)) return nullptr;
+        if (!bind_memo_store(*area)) {
+            cli_memo::memo_auto_on_close(*area);
+            impl_->refusal = Impl::Refusal::io;
+            impl_->refused_table = name;
+            return nullptr;
+        }
+        if (!attach_indexes(*area, name)) {
+            cli_memo::memo_auto_on_close(*area);
+            return nullptr;
+        }
         auto* raw = area.get();
         impl_->write_tables.emplace(key, std::move(area));
         impl_->fresh.insert(key);
@@ -340,6 +374,7 @@ void Session::mark_indexes_after_partial_commit(const sqlsel::StatementResult& r
     for (auto& [key, area] : impl_->write_tables) {
         const auto cnx = bound_index(fs::path(area->filename()), data_root, ".cnx");
         if (!cnx) continue;
+        cli_memo::memo_auto_on_close(*area);   // WM-10: rebound at the reopen
         try { area->close(); } catch (...) {}
         impl_->fresh.erase(key);   // reopened, and its CNX rebuilt, on next use
         cnxfile::CNXHandle* h = nullptr;
@@ -731,6 +766,7 @@ void Session::disconnect() noexcept {
     impl_->dml.reset();   // before the tables it may name
     try {
         const QuietStdout quiet;   // closing an area saves its CNX
+        for (auto& [key, area] : impl_->write_tables) cli_memo::memo_auto_on_close(*area);
         impl_->write_tables.clear();
     } catch (...) {}
     impl_->memos.clear();

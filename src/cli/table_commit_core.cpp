@@ -725,6 +725,41 @@ static CommitResult commit_prepare_area(AreaCommitContext& ctx)
         }
     }
 
+    // WM-10 (AIF-177, measured 2026-12-05). THE MEMO OBJECTS BEFORE THE
+    // DECISION. A memo change is copy-on-write: the new object was appended to
+    // the DTX when the value was staged, and the buffer carries only its id.
+    // The marker the caller writes next makes the transaction TRUE, and replay
+    // re-applies the row with that id -- so the object must already be on
+    // durable media, or a power cut can leave a committed row that names an
+    // object the store never kept. Measured: a torn tail is dropped without a
+    // message on the next open, and the row's memo then reads blank
+    // (labtalk/proofs/runs/20261205_aif177_wm10_measure/t1_*).
+    //
+    // A failure here costs nothing: no marker has been written, the buffer is
+    // intact, and the orphaned object is the same residue a ROLLBACK leaves.
+    // The post-apply sync in phase 3 stays: it is the AIF-178 M2 guard for
+    // the RamOnly-off path and costs one no-op fsync here.
+    if (dottalk::table::is_persistent_enabled(area0)) {
+        if (auto* be = cli_memo::memo_backend_for(A)) {
+            if (be->is_open()) {
+                std::string memo_err;
+                const auto fr = be->flush();
+                if (!fr.ok) memo_err = fr.error.empty() ? std::string("flush failed") : fr.error;
+                if (memo_err.empty() && !xbase::durable_sync(be->path(), &memo_err)
+                    && memo_err.empty()) {
+                    memo_err = "sync failed";
+                }
+                if (!memo_err.empty()) {
+                    dottalk::table::set_dirty(area0, true);
+                    commit_out() << "COMMIT: refused -- the memo store could not be made"
+                                    " durable before the commit decision (" << memo_err
+                                 << "); nothing was written and the buffer is kept.\n";
+                    return {CommitStatus::FinalizeFailure, 0, 1};
+                }
+            }
+        }
+    }
+
     // ===================== THE SEAM ========================================
     // Everything above decided WHETHER. Everything below DOES IT. Between the
     // two sits exactly one act -- the write-ahead marker -- and which marker to

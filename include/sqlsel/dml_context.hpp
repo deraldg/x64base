@@ -13,6 +13,7 @@
 #include <iosfwd>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "sqlsel/statement_result.hpp"
 
@@ -85,6 +86,30 @@ private:
     DmlContext* prior_;
     dottalk::table::TableStateStore* prior_store_;
     const xbase::locks::Owner* prior_owner_;   // WM-3e-3: the thread's acting owner
+};
+
+// WM-10b (AIF-177). BYTE VALUES BESIDE THE SQL TEXT. SQLsel parses text, and a
+// caller's bound values reach it as literals; bytes cannot (a NUL, or a
+// megabyte of CHR() terms). A caller with byte values -- the ODBC driver's
+// SQL_C_BINARY parameters -- puts byte_value_token(prefix, i) in the SQL as a
+// text literal where value i belongs, and holds a ByteValueScope for the call.
+// The prefix carries a per-statement nonce, so SQL text cannot forge a token.
+// A token is accepted in exactly one place: as the whole value of a
+// binary-flagged memo column in INSERT or UPDATE, where it becomes a Binary
+// memo object holding the bytes. Anywhere else a store refuses it 0A000.
+// Without a scope (the CLI) no token is recognised, so a binary memo has no
+// SQL write path there and is refused as before.
+std::string byte_value_token(const std::string& prefix, std::size_t index);
+
+class ByteValueScope {
+public:
+    ByteValueScope(std::string prefix, std::vector<std::string> values);
+    ~ByteValueScope();
+    ByteValueScope(const ByteValueScope&) = delete;
+    ByteValueScope& operator=(const ByteValueScope&) = delete;
+
+private:
+    const void* prior_;
 };
 
 } // namespace sqlsel
