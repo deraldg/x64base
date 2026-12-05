@@ -905,6 +905,44 @@ bool journal_note_change(int area0, const ChangeEntry& entry) {
     return true;
 }
 
+// WM-4b statement savepoint on the redo log (see the header).
+JournalMark journal_mark(int area0) {
+    JournalMark mark;
+    if (!is_persistent_enabled(area0)) { mark.valid = true; return mark; }
+    auto& j = state_store()[area0].journal;
+    if (j.open_refused || !j.fp || j.prepared) return mark;
+    if (std::fflush(j.fp) != 0) return mark;
+#ifdef _WIN32
+    const long long at = _ftelli64(j.fp);
+#else
+    const long long at = static_cast<long long>(ftello(j.fp));
+#endif
+    if (at < 0) return mark;
+    mark.valid = true;
+    mark.journaling = true;
+    mark.offset = at;
+    mark.change_count = j.change_count;
+    return mark;
+}
+
+bool journal_truncate_to(int area0, const JournalMark& mark) {
+    if (!mark.valid) return false;
+    if (!mark.journaling) return true;
+    if (!is_persistent_enabled(area0)) return false;
+    auto& j = state_store()[area0].journal;
+    if (!j.fp || j.prepared || j.decided) return false;
+    if (std::fflush(j.fp) != 0) return false;
+#ifdef _WIN32
+    if (_chsize_s(_fileno(j.fp), mark.offset) != 0) return false;
+    if (_fseeki64(j.fp, mark.offset, SEEK_SET) != 0) return false;
+#else
+    if (ftruncate(fileno(j.fp), static_cast<off_t>(mark.offset)) != 0) return false;
+    if (fseeko(j.fp, static_cast<off_t>(mark.offset), SEEK_SET) != 0) return false;
+#endif
+    j.change_count = mark.change_count;
+    return true;
+}
+
 // Write-ahead: durably commit the redo log BEFORE the DBF apply. Appends the
 // COMMIT marker and fsyncs. False -> caller must abort the commit.
 bool journal_begin_commit(int area0) {
@@ -1640,11 +1678,7 @@ std::uint64_t TableBuffer::add_change(std::uint64_t recno, std::uint64_t flags,
     // the limit, so the common path stays O(log n).
     const bool known_record = changes.find(recno) != changes.end();
     if (!known_record && changes.size() >= kMaxChanges) {
-        std::size_t records = 0;
-        for (auto it = changes.begin(); it != changes.end(); it = changes.upper_bound(it->first)) {
-            ++records;
-        }
-        if (records >= kMaxChanges) {
+        if (record_count() >= kMaxChanges) {
             std::cout << "Warning: TableBuffer max changes reached (" << kMaxChanges << ").";
             return 0;
         }
@@ -1735,6 +1769,47 @@ std::uint64_t TableBuffer::add_change(std::uint64_t recno, std::uint64_t flags,
     const std::uint64_t assigned = entry.priority;   // capture before the move
     changes.emplace(recno, std::move(entry));
     return assigned;                        // history: the per-write priority
+}
+
+std::size_t TableBuffer::record_count() const {
+    std::size_t records = 0;
+    for (auto it = changes.begin(); it != changes.end(); it = changes.upper_bound(it->first)) {
+        ++records;
+    }
+    return records;
+}
+
+bool TableBuffer::fold_record(std::uint64_t recno, ChangeEntry& out) const {
+    const auto range = changes.equal_range(recno);
+    if (range.first == range.second) return false;
+    std::vector<const ChangeEntry*> entries;
+    for (auto it = range.first; it != range.second; ++it) entries.push_back(&it->second);
+    std::stable_sort(entries.begin(), entries.end(),
+                     [](const ChangeEntry* a, const ChangeEntry* b) {
+                         return a->priority < b->priority;
+                     });
+    out = ChangeEntry{};
+    out.recno = recno;
+    for (const ChangeEntry* e : entries) {
+        out.dirty_flags |= e->dirty_flags;
+        out.priority = std::max(out.priority, e->priority);
+        for (int i = 0; i < kWords; ++i) out.field_bits[i] |= e->field_bits[i];
+        for (const auto& kv : e->new_values) {
+            out.new_values[kv.first] = kv.second;
+            if (e->is_null(kv.first)) out.null_fields.insert(kv.first);
+            else                      out.null_fields.erase(kv.first);
+        }
+    }
+    return true;
+}
+
+std::size_t TableBuffer::drop_from(std::uint64_t mark) {
+    std::size_t dropped = 0;
+    for (auto it = changes.begin(); it != changes.end(); ) {
+        if (it->second.priority >= mark) { it = changes.erase(it); ++dropped; }
+        else ++it;
+    }
+    return dropped;
 }
 
 

@@ -30,7 +30,13 @@ void discard_slot(int area0, std::size_t& total_changes, int& areas_touched) {
 
     auto& tb = dottalk::table::get_tb(area0);
     if (!tb.empty()) {
-        total_changes += tb.changes.size();
+        // RECORDS, NOT ENTRIES (WM-4b, AIF-177). SQL transactions now run
+        // history ON, where one row written in three fields holds three
+        // entries; counting entries turned "discarded 3 change(s)" for three
+        // staged rows into 7. A changed record is the unit the user staged,
+        // and the unit capacity counts (WM-4a). In snapshot mode the two
+        // counts are the same number.
+        total_changes += tb.record_count();
 
         // Persistent TABLE BUFFER stub hook. Future implementation should
         // append/mark ROLLBACK or delete the uncommitted journal here.

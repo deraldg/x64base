@@ -29,6 +29,12 @@
 //   H2  capacity counts records, not writes: one record takes more writes than
 //       the buffer's record limit
 //   H3  at the record limit a NEW record is refused and a known one is not
+//
+// WM-4b (AIF-177) adds the statement savepoint's two halves:
+//
+//   H4  drop_from(mark) removes exactly the writes made after the mark
+//   H5  journal_truncate_to cuts the redo log back to its marked length, and
+//       the next redo line lands after the cut
 
 #include "cli/table_state.hpp"
 #include "xbase.hpp"
@@ -47,7 +53,7 @@ namespace {
 
 int g_checks = 0;
 int g_failed = 0;
-constexpr int kDeclaredMarkers = 15;
+constexpr int kDeclaredMarkers = 17;
 
 void check(bool ok, const std::string& marker, const std::string& detail) {
     ++g_checks;
@@ -205,6 +211,57 @@ int main() {
                   (known_taken ? "yes" : "no"));
     }
     h.reset();
+
+    // ---- H4/H5: the statement savepoint (WM-4b) ------------------------------
+    const fs::path dbf2 = root / "WM4B.dbf";
+    if (!make_table(dbf2, err)) {
+        std::cerr << "FAIL: second fixture table could not be built (" << err << ")\n";
+        return 1;
+    }
+    auto sp = tbl::create_table_state_store(xbase::locks::new_owner());
+    {
+        tbl::TableStateStoreScope in_sp(sp.get());
+        tbl::set_enabled(0, true);
+        tbl::set_history_enabled(0, true);
+        tbl::set_persistence_mode(0, tbl::BufferPersistenceMode::RamJournal);
+        const bool opened = tbl::journal_note_buffer_on(0, dbf2.string());
+        auto& tb = tbl::get_tb(0);
+        auto write = [&](std::uint64_t recno, const std::string& v) {
+            tbl::ChangeEntry e;
+            e.recno = recno;
+            e.dirty_flags = tbl::CHANGE_UPDATE;
+            e.priority = tb.add_change(recno, tbl::CHANGE_UPDATE, nullptr, 1, v);
+            e.new_values[1] = v;
+            return tbl::journal_note_change(0, e);
+        };
+        const fs::path log = dbf2.string() + ".tbj";
+        bool ok = opened && write(1, "A") && write(2, "B");
+        const std::uint64_t mark = tb.next_priority;
+        const tbl::JournalMark jm = tbl::journal_mark(0);   // flushes the log
+        const auto size_at_mark = fs::file_size(log, ec);
+        ok = ok && write(1, "C") && write(3, "D");
+        const std::size_t dropped = tb.drop_from(mark);
+        tbl::ChangeEntry folded;
+        const bool r1 = tb.fold_record(1, folded);
+        check(ok && dropped == 2 && tb.changes.size() == 2 && r1 && folded.new_values[1] == "A" &&
+                  tb.changes.find(3) == tb.changes.end(),
+              "WM4B_H4_drop_from_removes_the_statement",
+              "dropped " + std::to_string(dropped) + ", left " + std::to_string(tb.changes.size()));
+
+        const bool cut = jm.valid && jm.journaling && tbl::journal_truncate_to(0, jm);
+        const auto size_after_cut = fs::file_size(log, ec);
+        const bool rewritten = write(4, "E");
+        (void)tbl::journal_mark(0);                         // flush the new line
+        const auto size_after_write = fs::file_size(log, ec);
+        (void)tbl::journal_note_rollback(0);
+        check(cut && size_at_mark > 0 && size_after_cut == size_at_mark && rewritten &&
+                  size_after_write > size_at_mark,
+              "WM4B_H5_journal_cut_to_its_mark",
+              "size at mark " + std::to_string(size_at_mark) + ", after cut " +
+                  std::to_string(size_after_cut) + ", after write " +
+                  std::to_string(size_after_write));
+    }
+    sp.reset();
 
     tbl::reset_all();
     fs::remove_all(root, ec);

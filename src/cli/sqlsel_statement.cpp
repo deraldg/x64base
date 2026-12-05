@@ -4762,7 +4762,14 @@ bool enlist_sql_transaction(xbase::DbArea& area, DmlPreparationError& failure) {
     state.members.push_back(m);
 
     if (!m.prior_buffer_enabled) dottalk::table::set_enabled(area0, true);
-    dottalk::table::set_history_enabled(area0, false);
+    // HISTORY ON, NOT OFF (WM-4b, AIF-177; OW13 option B). Each write keeps its
+    // own entry with its own sequence number, so a statement that fails half
+    // way can be cut back to where it began (stage_dml_rows) and the
+    // transaction goes on. Last-edit-wins merged the statement's writes into
+    // the earlier ones, and the only undo left was the whole transaction.
+    // COMMIT folds history entries by sequence; reads here fold the same way
+    // (TableBuffer::fold_record). The prior setting is restored on release.
+    dottalk::table::set_history_enabled(area0, true);
     dottalk::table::set_persistence_mode(
         area0, dottalk::table::BufferPersistenceMode::RamJournal);
     if (!dottalk::table::journal_note_buffer_on(area0, area.filename(), &failure.journal)) {
@@ -5165,9 +5172,9 @@ struct PendingDmlRow {
     std::set<int> nulls;   // AIF-169 P3b: fields staged as SQL NULL
 };
 
-bool stage_dml_rows(xbase::DbArea& area,
-                    const std::vector<PendingDmlRow>& rows,
-                    std::string& error) {
+bool stage_dml_rows_body(xbase::DbArea& area,
+                         const std::vector<PendingDmlRow>& rows,
+                         std::string& error) {
     // THE `area` PARAMETER IS THE ANSWER NOW, and until 2026-09-11 it was
     // `(void)area;` -- accepted, discarded, and every row staged into
     // state.area0 instead. That was invisible while a transaction could hold
@@ -5185,12 +5192,18 @@ bool stage_dml_rows(xbase::DbArea& area,
     }
     const int area0 = enlisted->area0;
     auto& buffer = dottalk::table::get_tb(area0);
-    std::size_t new_records = 0;
+    // RECORDS, NOT WRITES (WM-4a): with history ON a record written twice holds
+    // two entries and still one slot. Counted before anything stages, so this
+    // refusal is a statement failure with nothing to undo (OW6).
+    std::set<std::uint64_t> new_records;
     for (const auto& row : rows) {
-        if (buffer.changes.find(row.recno) == buffer.changes.end()) ++new_records;
+        if (buffer.changes.find(row.recno) == buffer.changes.end()) new_records.insert(row.recno);
     }
-    if (buffer.changes.size() + new_records > dottalk::table::TableBuffer::kMaxChanges) {
-        error = "table-buffer capacity would be exceeded";
+    if (buffer.record_count() + new_records.size() > dottalk::table::TableBuffer::kMaxChanges) {
+        error = "transaction would exceed " +
+                std::to_string(dottalk::table::TableBuffer::kMaxChanges) +
+                " buffered changes for " + area.filename() +
+                "; commit and continue in a new transaction";
         return false;
     }
 
@@ -5234,6 +5247,56 @@ bool stage_dml_rows(xbase::DbArea& area,
     return true;
 }
 
+// THE STATEMENT SAVEPOINT (WM-4b, AIF-177; OW6). Standard SQL: a statement
+// that fails has no effect, and the transaction goes on. Before this, any
+// staging failure rolled the whole transaction back, so a client that caught
+// an error on its 40th INSERT found its 39 earlier rows gone.
+//
+// A statement stages into ONE table, its target, so the mark is that member's:
+// the next write sequence and the redo log's length, read before the first
+// write. On failure the buffer drops every entry from the mark on and the log
+// is cut back to its length, then `undone` says the transaction is intact.
+//
+// `undone` stays false, and the caller rolls the transaction back as before,
+// when the mark cannot be honoured: the member is not in history mode (its
+// entries cannot be told apart), or the log gave no length or refused the cut.
+bool stage_dml_rows(xbase::DbArea& area,
+                    const std::vector<PendingDmlRow>& rows,
+                    std::string& error,
+                    bool& undone) {
+    undone = false;
+    const SqlEnlistment* enlisted = enlistment_for(&area);
+    if (!enlisted || enlisted->area0 < 0) return stage_dml_rows_body(area, rows, error);
+    const int area0 = enlisted->area0;
+    auto& buffer = dottalk::table::get_tb(area0);
+    const bool markable = buffer.history_enabled;
+    const std::uint64_t mark = buffer.next_priority == 0 ? 1 : buffer.next_priority;
+    const bool prior_dirty = dottalk::table::is_dirty(area0);
+    const dottalk::table::JournalMark journal_mark = dottalk::table::journal_mark(area0);
+
+    if (stage_dml_rows_body(area, rows, error)) return true;
+
+    if (markable && journal_mark.valid &&
+        dottalk::table::journal_truncate_to(area0, journal_mark)) {
+        (void)buffer.drop_from(mark);
+        dottalk::table::set_dirty(area0, prior_dirty);
+        undone = true;
+    }
+    return false;
+}
+
+// The refusal for a statement whose staging failed. In an explicit
+// transaction whose savepoint held, the transaction stays open and says so;
+// otherwise it is rolled back, which is the whole scope for an autocommit.
+void refuse_staged_statement(const char* verb, bool implicit_scope, bool undone,
+                             DiagnosticCode code, const std::string& error) {
+    if (implicit_scope || !undone) rollback_sql_transaction(error.c_str());
+    dml_error(code) << "SQLSEL: " << verb << " refused -- " << error << ".\n";
+    if (!implicit_scope && undone) {
+        dml_info() << "SQLSEL: the statement was undone; the transaction is still open.\n";
+    }
+}
+
 bool materialize_dml_source(const TableRef& table,
                             std::vector<dottalk::TupleRow>& rows,
                             std::string& error) {
@@ -5247,14 +5310,16 @@ bool materialize_dml_source(const TableRef& table,
     const SqlEnlistment* enlisted = enlistment_for(table.area);
     if (!enlisted || enlisted->area0 < 0) return true;
 
-    const auto& changes = dottalk::table::get_tb_const(enlisted->area0).changes;
+    // WM-4b: a record can hold several entries (history ON), so each is read
+    // through fold_record, the merge COMMIT applies.
+    const auto& buffer = dottalk::table::get_tb_const(enlisted->area0);
+    const auto& changes = buffer.changes;
     std::vector<dottalk::TupleRow> visible;
     visible.reserve(rows.size() + changes.size());
     for (auto row : rows) {
         const std::uint64_t recno = row.fragments.empty() ? 0 : row.fragments.front().recno;
-        const auto it = changes.find(recno);
-        if (it != changes.end()) {
-            const auto& change = it->second;
+        dottalk::table::ChangeEntry change;
+        if (buffer.fold_record(recno, change)) {
             if (change.dirty_flags & dottalk::table::CHANGE_DELETE) continue;
             for (const auto& [field1, value] : change.new_values) {
                 if (field1 > 0 && static_cast<std::size_t>(field1) <= row.values.size()) {
@@ -5271,7 +5336,10 @@ bool materialize_dml_source(const TableRef& table,
         }
         visible.push_back(std::move(row));
     }
-    for (const auto& [recno, change] : changes) {
+    for (auto it = changes.begin(); it != changes.end(); it = changes.upper_bound(it->first)) {
+        const std::uint64_t recno = it->first;
+        dottalk::table::ChangeEntry change;
+        (void)buffer.fold_record(recno, change);
         if (!(change.dirty_flags & dottalk::table::CHANGE_INSERT) ||
             (change.dirty_flags & dottalk::table::CHANGE_DELETE)) continue;
         dottalk::TupleRow row;
@@ -5466,9 +5534,9 @@ bool execute_insert_statement(const std::string& statement) {
         dml_error(error_code) << "SQLSEL: INSERT refused -- " << error << ".\n";
         return true;
     }
-    if (!stage_dml_rows(*table.area, changes, error)) {
-        rollback_sql_transaction(error.c_str());
-        dml_error(error_code) << "SQLSEL: INSERT refused -- " << error << ".\n";
+    bool undone = false;
+    if (!stage_dml_rows(*table.area, changes, error, undone)) {
+        refuse_staged_statement("INSERT", implicit_scope, undone, error_code, error);
         return true;
     }
     return finish_dml_statement(implicit_scope, "INSERT", changes.size());
@@ -5597,9 +5665,9 @@ bool execute_update_statement(const std::string& statement) {
         dml_error(error_code) << "SQLSEL: UPDATE refused -- " << error << ".\n";
         return true;
     }
-    if (!stage_dml_rows(*table.area, changes, error)) {
-        rollback_sql_transaction(error.c_str());
-        dml_error(error_code) << "SQLSEL: UPDATE refused -- " << error << ".\n";
+    bool undone = false;
+    if (!stage_dml_rows(*table.area, changes, error, undone)) {
+        refuse_staged_statement("UPDATE", implicit_scope, undone, error_code, error);
         return true;
     }
     return finish_dml_statement(implicit_scope, "UPDATE", changes.size());
@@ -5668,9 +5736,9 @@ bool execute_delete_statement(const std::string& statement) {
         dml_error(error_code) << "SQLSEL: DELETE refused -- " << error << ".\n";
         return true;
     }
-    if (!stage_dml_rows(*table.area, changes, error)) {
-        rollback_sql_transaction(error.c_str());
-        dml_error(error_code) << "SQLSEL: DELETE refused -- " << error << ".\n";
+    bool undone = false;
+    if (!stage_dml_rows(*table.area, changes, error, undone)) {
+        refuse_staged_statement("DELETE", implicit_scope, undone, error_code, error);
         return true;
     }
     return finish_dml_statement(implicit_scope, "DELETE", changes.size());

@@ -261,6 +261,7 @@ buffer, right now it's last edit wins". Asked to scope it beside OW6.
    **Fixed in WM-4a** (s15.1): capacity counts records.
 3. There is no statement or savepoint mark, so nothing can say "undo back to
    here".
+   **Fixed in WM-4b** (s15.1): a statement savepoint per staging call.
 
 **Options.**
 
@@ -1050,6 +1051,44 @@ order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when 
     identical, curated PASS, CTest 50/50, driver ctest 5/5, ODBC inspection
     93 PASS. No spec grades the `TABLE BUFFER DUMP` `seq=` or `next_seq:`
     lines.
+- **WM-4b done** (2026-12-05 PT, review-needed until committed; owner "green
+  go"). Statement savepoints (OW6, s4.4) on the history mode 4a made sound.
+  - SQL transactions run with history ON: enlistment sets it (it used to set
+    it OFF) and release restores the prior setting.
+  - `stage_dml_rows` takes the mark before the first write: the target
+    member's next write sequence and the redo log's length (new
+    `journal_mark` / `journal_truncate_to` in `table_state.cpp`; the cut is
+    `_chsize_s` on Windows, `ftruncate` elsewhere, and restores the log's
+    change count so the C marker stays right). On a staging failure the
+    buffer drops every entry from the mark on (`TableBuffer::drop_from`), the
+    log is cut back, the dirty flag is restored, and in an explicit
+    transaction the refusal is followed by "SQLSEL: the statement was undone;
+    the transaction is still open." An autocommit still rolls back its own
+    scope, as before. If the mark cannot be honoured (not history mode, no
+    log length, the cut refused) the transaction is rolled back as before.
+  - Capacity is now a statement failure counted in records: "transaction
+    would exceed 10000 buffered changes for <table path>; commit and continue
+    in a new transaction" (HY000), with the transaction intact.
+  - Read-your-own-writes in SQL DML folds a record's history entries the way
+    COMMIT does (new `TableBuffer::fold_record`). Without it the second of two
+    UPDATEs to one row read the first entry only and matched nothing.
+  - `ROLLBACK: discarded N change(s)` counts records, not entries
+    (`discard_slot`). With history ON one staged row in three fields holds
+    three entries, and the first gate run showed SQLSEL_DML's "discarded 3"
+    become 7. Counting records restores the CLI transcripts; in snapshot mode
+    the two counts were always equal. A native `TABLE BUFFER HISTORY ON`
+    session's ROLLBACK now reports records where it reported writes; no spec
+    grades that.
+  - No SQLSEL spec grades the old whole-transaction rollback inside an
+    explicit transaction: every graded "transaction rolled back --" line is an
+    autocommit refusal, and those are unchanged.
+  - Tests: `dottalkpp_table_state_store_test` 17/17 (H4 `drop_from` removes
+    exactly the statement's writes; H5 the log is cut to its marked length
+    and the next line lands after it). `odbc_dml_context` 9/9 (D8 a capacity
+    failure inside a transaction keeps the earlier INSERT and COMMIT lands
+    it; D9 two UPDATEs of one row in a transaction, the second reading the
+    first, commit the final value).
+  - Gates, `20261204_aif177_wm4b/`: journal 121/121, SQLSEL 18 pass (identical to `_wm4a` apart from banner and verse, after the count fix), date-forms probe identical, curated PASS, CTest 50/50, driver ctest 5/5, ODBC inspection 93 PASS.
 
 ### 15.2 T-field time zone: what is measured today, and the ruling
 

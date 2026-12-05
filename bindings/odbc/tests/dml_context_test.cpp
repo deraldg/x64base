@@ -20,6 +20,14 @@
 //   D6  two contexts on ONE table: while A holds it in a transaction, B's write
 //       is refused, and A's COMMIT then lands
 //   D7  nothing reached stdout; every line went to a context's sink
+//
+// WM-4b (AIF-177, OW6 statement savepoints; SQL transactions run history ON):
+//
+//   D8  a statement that fails to stage inside a transaction has no effect and
+//       the transaction goes on: the earlier INSERT stays staged and COMMIT
+//       lands it (the failure is the buffer's capacity, 10001 rows at once)
+//   D9  two UPDATEs of one row in a transaction: the second reads the first's
+//       value (read-your-own-writes folds the history entries), COMMIT lands it
 
 #include "sqlsel/dml_context.hpp"
 #include "sqlsel/statement_result.hpp"
@@ -194,6 +202,34 @@ int main() {
                  rows_on_disk(shared) == "10",
              "WM3E3_D6_one_table_two_contexts",
              "B: " + b_text + " A commit: " + text_of(r) + " S='" + rows_on_disk(shared) + "'");
+        // ---- D8 ---------------------------------------------------------------
+        a.run("BEGIN");
+        r = a.run("INSERT INTO T (ID) VALUES (3)");
+        const bool first_staged = r.kind == sqlsel::StatementKind::RowCount;
+        std::string big = "INSERT INTO T (ID) VALUES ";
+        for (int i = 0; i < 10001; ++i) big += (i ? ",(" : "(") + std::to_string(100000 + i) + ")";
+        r = a.run(big);
+        const bool big_refused = r.kind == sqlsel::StatementKind::Refused;
+        const std::string big_text = text_of(r);
+        const bool still_open = sqlsel::dml_context_transaction_active(*a.context);
+        r = a.run("COMMIT");
+        mark(first_staged && big_refused && still_open &&
+                 r.kind == sqlsel::StatementKind::TransactionControl && rows_on_disk(ta) == "1,3",
+             "WM4B_D8_failed_statement_keeps_transaction",
+             "big: " + big_text + " open " + (still_open ? "yes" : "no") + " commit: " +
+                 text_of(r) + " A='" + rows_on_disk(ta) + "'");
+
+        // ---- D9 ---------------------------------------------------------------
+        b.run("BEGIN");
+        b.run("INSERT INTO T (ID) VALUES (5)");
+        const auto u1 = b.run("UPDATE T SET ID = 6 WHERE ID = 5");
+        const auto u2 = b.run("UPDATE T SET ID = 7 WHERE ID = 6");
+        r = b.run("COMMIT");
+        mark(u1.affected == 1 && u2.affected == 1 && rows_on_disk(tb) == "2,7",
+             "WM4B_D9_history_read_your_own_writes",
+             "u1 " + std::to_string(u1.affected) + " u2 " + std::to_string(u2.affected) +
+                 " B='" + rows_on_disk(tb) + "' " + text_of(r));
+
         dump = "A:\n" + a.sink.str() + "\nB:\n" + b.sink.str();
     }
 

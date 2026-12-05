@@ -87,6 +87,20 @@ public:
                    const std::uint64_t* source_field_bits = nullptr,
                    int field1 = 0, const std::string& new_value = "",
                    bool make_null = false);
+
+    // WM-4b (AIF-177). The distinct records held: the capacity unit since WM-4a.
+    std::size_t record_count() const;
+
+    // WM-4b. One record's entries merged the way COMMIT folds them: flags and
+    // field bits OR'd, and per field the newest write wins (a NULL write and a
+    // value write displace each other). False when the record holds nothing.
+    bool fold_record(std::uint64_t recno, ChangeEntry& out) const;
+
+    // WM-4b statement savepoint. Drops every entry whose write sequence is at
+    // or after `mark` (a value of next_priority read before the statement
+    // staged anything). Meaningful in history mode only: snapshot entries all
+    // carry 1. Returns the number of entries dropped.
+    std::size_t drop_from(std::uint64_t mark);
 };
 
 // Per-area state
@@ -257,6 +271,24 @@ struct JournalOpenRefusal {
 bool journal_note_buffer_on(int area0, const std::string& table_name = std::string{},
                             JournalOpenRefusal* refusal = nullptr);
 bool journal_note_change(int area0, const ChangeEntry& entry);
+
+// WM-4b (AIF-177) statement savepoint on the redo log. journal_mark records
+// where the log ends now; journal_truncate_to cuts it back to that point, so a
+// statement that failed half way leaves no redo line behind. Truncation is
+// required, not tidiness: recovery replays every line under a decision.
+//
+// A mark on an area that is not journaling is valid and its truncation is a
+// no-op. A mark is INVALID when the log is refused or its handle is not open:
+// there is then no length to return to, and the caller must treat the
+// statement's failure as the transaction's. Truncation refuses a prepared log.
+struct JournalMark {
+    bool          valid {false};
+    bool          journaling {false};
+    long long     offset {0};
+    std::uint64_t change_count {0};
+};
+JournalMark journal_mark(int area0);
+bool journal_truncate_to(int area0, const JournalMark& mark);
 // Write-ahead: append the COMMIT marker and durably fsync the redo log BEFORE the
 // buffered changes are applied to the DBF. Returns false if the durable sync
 // fails (caller must abort the commit). No-op (true) unless RamJournal is active.
