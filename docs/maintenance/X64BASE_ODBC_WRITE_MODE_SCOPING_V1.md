@@ -856,6 +856,22 @@ order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when 
     Windows job) refuses a platform. Now only Visual Studio generators get it;
     others get `--build-makeprogram`. Re-measured green on Visual Studio; the
     Ninja path is a code-read fix, not yet run.
+- **WM-3e-1 done** (2026-12-04 PT, review-needed until committed). The SQL
+  core's source list is defined once, in `cmake/X64baseSqlselCore.cmake`. The
+  driver builds `sqlsel_native` from it (`x64base_add_sqlsel_core`) in place
+  of its hand-written list. The CLI checks at configure time that it compiles
+  every file in the list and stops with the missing file's name if not
+  (falsified: a listed file the CLI lacks stopped the configure; removing it
+  restored it). No source changed; SQLSEL 18 transcripts identical apart from
+  the banner. `bindings/odbc/README.md` now points at the CTest gate; the
+  standalone `build-odbc-spike` tree is retired there. The folder itself is
+  left on disk: older close-out and review documents cite logs inside it.
+  Owner rulings for 3e-2 (2026-12-04): extract commit, rollback and the
+  field-store check into shell-free core files; merge the three field
+  validators (REPLACE, MULTIREP, CALCWRITE) onto REPLACE's rule, each command
+  keeping its own wording through a cause out-parameter; SQL date forms must
+  not change (the SQL path already uses REPLACE's copy, and none of the three
+  reads SET DATE); the 22003/22018/22007 split follows as its own commit.
 
 ---
 

@@ -5,21 +5,24 @@ disposable x64-format tables; the Driver Manager test exercises connections and
 handles. There is no SQL execution, query result binding, installer or release.
 
 Build target: standalone Windows x64, index NONE, native xbase/memo libraries.
-Uses the repository's source lists and generated build-vector authority.
+Uses the repository's source lists and generated build-vector authority. The
+SQL core's sources come from `cmake/X64baseSqlselCore.cmake`, the one list the
+CLI build also checks against (WM-3e).
 Visual Studio 2022 C++ tools, Windows SDK and CMake are required. No downloads
 or external packages are required by this isolated target.
 
+The CLI build's CTest `odbc_driver_build_and_test` builds this project from the
+same commit into `build/odbc-check` and runs its three tests, so the usual way
+to build and test the driver is:
+
 ```powershell
-Push-Location D:/code/ccode
-try {
-  cmake -S bindings/odbc -B build-odbc-spike -G "Visual Studio 17 2022" -A x64
-  if ($LASTEXITCODE -ne 0) { throw 'Configure failed' }
-  cmake --build build-odbc-spike --config Release --target odbc_session_test x64base_odbc odbc_connection_test --parallel 4
-  if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
-  ctest --test-dir build-odbc-spike -C Release --output-on-failure
-  if ($LASTEXITCODE -ne 0) { throw 'ODBC tests failed' }
-} finally { Pop-Location }
+cd D:/code/ccode
+ctest --test-dir build -C Release -R odbc_driver_build_and_test --output-on-failure
 ```
+
+The older standalone `build-odbc-spike` tree is retired (WM-3e, 2026-12-04);
+configure `-S bindings/odbc` into a build folder of your own only to work on
+the driver alone.
 
 The test exclusively creates a uniquely named x64odbc-spike-* directory under
 the process temporary directory. It creates real X64 DBFs through native engine
@@ -38,7 +41,7 @@ The empty HKCU/Software/x64base/ODBCConnectionTests parent may remain.
 Connection syntax for the harness: DRIVER={x64base-connection-test};DATABASE={root};
 The name exists only in the harness's registry view. A normal external client
 cannot use it without a future reviewed installation step.
-CTest writes an opt-in API-entry trace to build-odbc-spike/odbc-driver-trace.log;
+CTest writes an opt-in API-entry trace to odbc-driver-trace.log in its build folder;
 only API names and opaque handles are logged, never connection strings.
 
 The session opens native disk DBFs with DbArea::OpenMode::ReadOnly and exposes

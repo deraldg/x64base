@@ -1,0 +1,112 @@
+ODBC inspection 20261204-193725  label=''
+  repo     D:\code\ccode
+  build    D:\code\ccode\build-odbc-inspect
+  building (cmake configure + Release build) ...
+  build ok (5s)
+  ctest (bindings/odbc suite) ...
+    1/3 Test #1: odbc_native_session_isolation ....   Passed    0.29 sec
+    2/3 Test #2: odbc_driver_manager_connection ...   Passed    0.84 sec
+    3/3 Test #3: odbc_standalone_sqlsel ...........   Passed    0.37 sec
+    100% tests passed, 0 tests failed out of 3
+  source   development @ 0806e9f3e, 9 uncommitted file(s) in the driver's sources
+  driver   D:\code\ccode\build-odbc-inspect\odbc\Release\x64base_odbc.dll  sha256:da6c33ce90b044a8
+  fixtures 25 created, 0 skipped
+  running probe matrix ...
+  report   D:\code\ccode\tools\odbc_inspect\reports\ODBC_INSPECTION_20261204-193725.md
+
+  PASS       conn.open
+  PASS       conn.missing-root
+  PASS       info.read-only
+  PASS       attr.read-write-downgraded
+  PASS       attr.autocommit-off-refused
+  PASS       info.client-sweep
+  PASS       info.unknown-id-named
+  PASS       typeinfo.all
+  PASS       typeinfo.longvarbinary
+  PASS       typeinfo.date-odbc2
+  PASS       typeinfo.none
+  PASS       stmtattr.query-timeout
+  PASS       stmtattr.max-rows
+  PASS       stmtattr.scrollable-refused
+  PASS       select.not-comparison
+  PASS       select.not-is-null
+  PASS       client.powerquery-filter
+  PASS       functions.truthful
+  PASS       select.where-order
+  PASS       select.order-desc
+  PASS       select.empty
+  PASS       select.info-diagnostic
+  PASS       join.two-table
+  PASS       join.three-table
+  PASS       select.subquery-in
+  PASS       select.null-vs-blank
+  PASS       select.bigint-above-32bit
+  PASS       type.decimal
+  PASS       type.date-struct
+  PASS       type.date-as-text
+  PASS       type.date-blank-default
+  PASS       type.logical-bit
+  PASS       type.logical-as-text
+  PASS       type.integer
+  PASS       type.currency
+  PASS       type.float
+  PASS       type.double
+  PASS       type.memo
+  PASS       type.memo-not-selected
+  PASS       type.memo-long
+  PASS       type.blob-long
+  PASS       type.blob-hex
+  PASS       type.blob-describe
+  PASS       type.general-not-selected
+  PASS       type.general-selected
+  PASS       type.join-unused-undecodable
+  PASS       type.join-selected-undecodable
+  PASS       prepare.repeat
+  PASS       prepare.parameter-marker
+  PASS       params.two-markers
+  PASS       params.null
+  PASS       params.type-mismatch
+  PASS       params.unbound
+  PASS       params.injection-quote
+  PASS       params.injection-backslash
+  PASS       params.marker-in-string
+  PASS       params.apostrophe-match
+  PASS       params.backslash-match
+  PASS       params.wchar
+  PASS       params.date
+  PASS       params.bit
+  PASS       params.negative-double
+  PASS       prepare.dml-refused
+  PASS       guard.insert
+  PASS       guard.update
+  PASS       guard.delete
+  PASS       guard.stacked
+  PASS       error.missing-table
+  PASS       error.missing-column
+  PASS       error.syntax
+  PASS       catalog.tables
+  PASS       catalog.tables-pattern
+  PASS       catalog.columns
+  PASS       catalog.columns-decimal
+  PASS       catalog.columns-memo
+  PASS       catalog.columns-blob
+  PASS       catalog.columns-general
+  PASS       catalog.primary-keys
+  PASS       catalog.primary-keys-none
+  PASS       dotnet.memo
+  PASS       dotnet.blob
+  PASS       dotnet.join-labels
+  PASS       dotnet.explicit-labels
+  PASS       dotnet.read-values
+  PASS       dotnet.parameter
+  PASS       dotnet.computed-number
+  PASS       dotnet.projected-aggregate
+  PASS       dotnet.typed-values
+  PASS       dotnet.schema-tables
+  PASS       dotnet.schema-columns
+  PASS       guard.fixture-bytes-unchanged
+  PASS       guard.registry-view-removed
+  PASS       ctest.bindings-odbc
+
+  gate PASS -- PASS 93, KNOWN-GAP 0, GAP-CLOSED 0, FAIL 0, SKIP 0
+  work dir D:\code\ccode\build-odbc-inspect\inspection-work\run-20261204-193725

@@ -438,6 +438,21 @@ if(_dottalk_shadows)
     "${_dottalk_shadows}")
 endif()
 
+# WM-3e (AIF-177): the SQL core's source list lives once, in
+# cmake/X64baseSqlselCore.cmake, and the ODBC driver builds from it. Check here
+# that the CLI compiles every file in it, so the two cannot build different cores.
+include("${CMAKE_SOURCE_DIR}/cmake/X64baseSqlselCore.cmake")
+set(_sqlsel_core_compiled ${DOTTALKPP_SOURCES})
+if (TARGET sqlsel)
+  get_target_property(_sqlsel_lib_srcs sqlsel SOURCES)
+  get_target_property(_sqlsel_lib_dir sqlsel SOURCE_DIR)
+  foreach(_s IN LISTS _sqlsel_lib_srcs)
+    get_filename_component(_s "${_s}" ABSOLUTE BASE_DIR "${_sqlsel_lib_dir}")
+    list(APPEND _sqlsel_core_compiled "${_s}")
+  endforeach()
+endif()
+x64base_check_sqlsel_core_in_cli("${CMAKE_SOURCE_DIR}" "${_sqlsel_core_compiled}")
+
 # 3) Define the main CLI executable
 add_executable(dottalkpp ${DOTTALKPP_SOURCES})
 

@@ -38,22 +38,11 @@ add_test(NAME odbc_driver_manager_connection COMMAND odbc_connection_test $<TARG
 set_tests_properties(odbc_driver_manager_connection PROPERTIES
   ENVIRONMENT "X64BASE_ODBC_TRACE=${CMAKE_BINARY_DIR}/odbc-driver-trace.log")
 
-# One SELECT implementation, excluding shell adapters and transaction dispatch.
-add_library(sqlsel_native STATIC
-  "${DOTTALK_ROOT}/src/cli/sqlsel_statement.cpp"
-  "${DOTTALK_ROOT}/src/cli/tuple_builder.cpp"
-  "${DOTTALK_ROOT}/src/cli/expr/api.cpp"
-  "${DOTTALK_ROOT}/src/cli/expr/lexer.cpp"
-  "${DOTTALK_ROOT}/src/cli/expr/parser.cpp"
-  "${DOTTALK_ROOT}/src/cli/expr/eval.cpp"
-  "${DOTTALK_ROOT}/src/cli/expr/text_compare.cpp"
-  "${DOTTALK_ROOT}/src/cli/expr/fn_string.cpp"
-  "${DOTTALK_ROOT}/src/cli/expr/fn_numeric.cpp"
-  "${DOTTALK_ROOT}/src/cli/expr/fn_date.cpp"
-  "${DOTTALK_ROOT}/src/cli/expr/date/date_arith.cpp"
-  "${DOTTALK_ROOT}/src/cli/expr/date/date_utils.cpp")
-target_compile_definitions(sqlsel_native PRIVATE SQLSEL_CORE_ONLY=1)
-target_include_directories(sqlsel_native PRIVATE "${DOTTALK_ROOT}/src" "${DOTTALK_ROOT}/src/cli" "${DOTTALK_ROOT}/src/cli/expr")
+# One SQL core, its source list kept once in cmake/X64baseSqlselCore.cmake and
+# shared with the CLI (WM-3e, AIF-177). SQLSEL_CORE_ONLY drops the shell
+# adapters and the transaction dispatch.
+include("${DOTTALK_ROOT}/cmake/X64baseSqlselCore.cmake")
+x64base_add_sqlsel_core(sqlsel_native "${DOTTALK_ROOT}")
 target_link_libraries(sqlsel_native PUBLIC xbase memo)
 add_executable(odbc_sqlsel_test tests/sqlsel_test.cpp)
 target_link_libraries(odbc_sqlsel_test PRIVATE sqlsel_native odbc_session_spike)
