@@ -390,7 +390,15 @@ static std::string build_candidate_for_field(char ftype, int flen, int fdec, con
         break;
     }
 
-    if (flen >= 0 && (int)out.size() > flen) out.resize((size_t)flen);
+    // Cut to the field width only where cutting is the field's own rule
+    // (character text). A number, date or logical that does not fit is the
+    // type gate's to refuse: cutting it first turned 12.3 into "12." for an
+    // N(3,1) field and stored a different number (fixed 2026-12-04, AIF-177).
+    const char cut_type = (char)std::toupper((unsigned char)ftype);
+    const bool gate_decides = cut_type == 'N' || cut_type == 'F' || cut_type == 'I' ||
+                              cut_type == 'B' || cut_type == 'Y' || cut_type == 'D' ||
+                              cut_type == 'L' || cut_type == 'T';
+    if (!gate_decides && flen >= 0 && (int)out.size() > flen) out.resize((size_t)flen);
     return out;
 }
 

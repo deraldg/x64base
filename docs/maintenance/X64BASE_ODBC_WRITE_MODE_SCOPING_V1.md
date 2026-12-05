@@ -906,6 +906,32 @@ order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when 
   (`date-forms-trace.txt`, `sqlstate-cases.txt`: 22018 for `'abc'` into N and
   `'maybe'` into L and `'12x'` into I; 22003 for `'12345'` and `'1.25'` into
   N(5,1) and `'99999999999'` into I; 22007 for every refused date).
+- **Three fixes found while measuring WM-3e-2** (2026-12-04 PT, review-needed
+  until committed; owner "yes", separate small commits, file-disjoint). One
+  gate run over all three, `20261204_aif177_fixes/`: journal gate 121/121,
+  SQLSEL 18 pass (transcripts identical to `_wm3e2c` apart from banner and
+  scratch name), curated suite PASS, CTest 50/50, ODBC inspection 93 PASS.
+  - **Lock sidecar delete retries** (`src/xbase/xbase_locks.cpp`). The losing
+    side of a table-lock race removed its own sidecar while the reader still
+    held it open; on Windows that delete fails with a sharing violation and
+    the sidecar leaked under a live pid. `remove_lock_file` retries the
+    delete up to 50 times, 1 ms apart, and counts an already-gone file as
+    removed. `dottalkpp_lock_protocol_test`: 4 of 30 red before, 40 of 40
+    green after (`20261204_aif177_lockflake/`).
+  - **CTOD reads M/D/YYYY** (`src/cli/expr/date/date_utils.cpp`).
+    `parse_ctod` read digits year-first, so every `MM/DD/YYYY` string gave a
+    blank date and SQL `CTOD('01/15/2024')` stored blank. It now reads
+    `M/D/YYYY` and `MM/DD/YYYY` first (fixed MDY, never SET DATE, per Q-D1),
+    returns blank for an impossible date, and falls through to the old
+    reading for anything else. `calcwrite-ctod-cases.txt`: 01/15/2024 ->
+    20240115, 1/5/2024 -> 20240105, 02/29/2024 -> 20240229, 13/01/2024 and
+    02/30/2024 and 01/15/24 -> blank, 2024-01-15 unchanged (20240115).
+  - **CALCWRITE does not cut typed values** (`src/cli/cmd_calcwrite.cpp`).
+    The candidate was truncated to the field length before the type gate, so
+    `12.3` reached N(3,1) as `12.` and `"06/02/2024"` reached a D field as
+    `06/02/20`. N, F, I, B, Y, D, L and T values now go to the gate whole;
+    only C-like fields are still cut. `12.3` into N(3,1) is now refused (as
+    REPLACE refuses it), `"06/02/2024"` stores 20240602.
 
 ---
 
