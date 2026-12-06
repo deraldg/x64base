@@ -2,6 +2,37 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
+## 0.3.1 nolmdb and lmdb -- 2026-12-06 (tags `odbc-v0.3.1-nolmdb`, `odbc-v0.3.1-lmdb`)
+
+**Fixed: LMDB numeric index order.** In 0.3.0 (and in the CLI before it) an
+LMDB index tag on a numeric field (N, F, I, B, Y) ordered its keys as text:
+40, 10, 30, 5, -3, 100, 2.5 walked -3, 10, 100, 2.5, 30, 40, 5. SEEK found
+the right rows, but GO TOP, SKIP and every ordered read did not follow the
+numbers. The engine now stores numeric keys in numeric order, negatives and
+decimals included, and the lmdb driver writes the same keys.
+
+**Rebuild your LMDB indexes.** An LMDB index built before this fix that has a
+numeric tag is refused, in the CLI and the driver, with "built before numeric
+keys were stored in numeric order ... run BUILDLMDB". Open the table in the
+CLI and run `BUILDLMDB AUTO` once. Indexes whose tags are all character or
+date fields are not affected. A numeric key is now 34 bytes whatever the
+field width, so an index with numeric tags grows: a 5.5 million row table
+with two N tags filled a 1100 MiB map and needed `BUILDLMDB MAPSIZE 3072M
+AUTO`. If BUILDLMDB reports `MDB_MAP_FULL`, rerun it with a larger MAPSIZE.
+
+**Also changed (engine and CLI):** SEEK on a numeric field compares numbers,
+so `SEEK 30` finds 30.00; a blank I, B or Y field keys as zero, which removes a
+stale index entry a Y tag could keep after APPEND.
+
+The nolmdb flavor changes only its version (`00.03.0001 nolmdb`).
+
+**Verified** on Windows x64, MSVC Release: inspection nolmdb 197 PASS
+(`tools/odbc_inspect/reports/ODBC_INSPECTION_20261205-175147.md`), lmdb 205
+PASS (`ODBC_INSPECTION_20261205-175359.md`); driver CTest 5/5 in each flavor;
+engine CTest 51/51, journal 121/121, the 18 SQLSEL specs, the curated suite
+39/39 and the numeric order probe 26/26
+(`labtalk/proofs/runs/20261206_lmdb_numeric_order/`).
+
 ## 0.3.0 nolmdb and lmdb -- 2026-12-06 (tags `odbc-v0.3.0-nolmdb`, `odbc-v0.3.0-lmdb`)
 
 Two flavors from one source, released together. Pre-release: no installer,
@@ -33,8 +64,9 @@ at `SET ORDER`, `USE` skips attaching it, and `BUILDLMDB` clears it. Only the
 driver sets the mark, in either flavor: when its recovery replays rows into a
 table with an LMDB index, or a decided commit was not fully applied.
 
-**Found, not fixed:** an LMDB tag on a numeric field orders its keys as text
+**Found:** an LMDB tag on a numeric field orders its keys as text
 (10, 30, 40, 5), in the CLI as well as through the driver. SEEK is correct.
+Fixed in 0.3.1.
 
 **Verified** on Windows x64, MSVC Release: inspection nolmdb 197 PASS
 (`tools/odbc_inspect/reports/ODBC_INSPECTION_20261205-171550.md`), lmdb 205

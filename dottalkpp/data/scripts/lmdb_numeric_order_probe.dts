@@ -1,0 +1,183 @@
+; ============================================================================
+; lmdb_numeric_order_probe.dts
+; LMDB numeric tag order (owner "priorty fix cli index bug", 2026-12-06).
+; Until xindex/lmdb_key.hpp an LMDB-backed CDX tag on a numeric field stored
+; the field's text, so 40, 10, -10, 30, 5, -3, 100, 2.5, 0 ordered as text:
+; -10, -3, 0, 10, 100, 2.5, 30, 40, 5. Every numeric type (N, N with decimals,
+; F, I, B, Y) now keys in numeric order, through BUILDLMDB and through the
+; per-row maintenance of APPEND and REPLACE.
+;
+; Status: PROBE / explicit-run. Owner: member.derald.
+;   authored_by: member.ai.claude.cowork (2026-12-06).
+; Disposable SANDBOX table, rebuilt every run.
+; Read rule: every line "<NAME>:" prints .T.; "Found at" for each SEEK.
+; Rows: 1:40 2:10 3:-10 4:30 5:5 6:-3 7:100 8:2.5 9:0 (I truncates 2.5 to 2).
+; Numeric order by record: 3 6 9 8 5 2 4 1 7.
+; ============================================================================
+
+SET ECHO ON
+STOP_ON_ERROR OFF
+SET PATH DBF DBF/SANDBOX
+SET PATH INDEXES INDEXES/SANDBOX
+SET PATH LMDB LMDB/SANDBOX
+
+CLOSE ALL
+ERASE TABLE NUMORD CONFIRM
+CREATE X64 NUMORD (NI N(8,0), ND N(10,2), FF F(10,2), II I, BB B, YY Y)
+APPEND
+REPLACE NI WITH 40
+REPLACE ND WITH 40
+REPLACE FF WITH 40
+REPLACE II WITH 40
+REPLACE BB WITH 40
+REPLACE YY WITH 40
+APPEND
+REPLACE NI WITH 10
+REPLACE ND WITH 10
+REPLACE FF WITH 10
+REPLACE II WITH 10
+REPLACE BB WITH 10
+REPLACE YY WITH 10
+APPEND
+REPLACE NI WITH -10
+REPLACE ND WITH -10
+REPLACE FF WITH -10
+REPLACE II WITH -10
+REPLACE BB WITH -10
+REPLACE YY WITH -10
+APPEND
+REPLACE NI WITH 30
+REPLACE ND WITH 30
+REPLACE FF WITH 30
+REPLACE II WITH 30
+REPLACE BB WITH 30
+REPLACE YY WITH 30
+APPEND
+REPLACE NI WITH 5
+REPLACE ND WITH 5
+REPLACE FF WITH 5
+REPLACE II WITH 5
+REPLACE BB WITH 5
+REPLACE YY WITH 5
+APPEND
+REPLACE NI WITH -3
+REPLACE ND WITH -3
+REPLACE FF WITH -3
+REPLACE II WITH -3
+REPLACE BB WITH -3
+REPLACE YY WITH -3
+APPEND
+REPLACE NI WITH 100
+REPLACE ND WITH 100
+REPLACE FF WITH 100
+REPLACE II WITH 100
+REPLACE BB WITH 100
+REPLACE YY WITH 100
+APPEND
+REPLACE NI WITH 2
+REPLACE ND WITH 2.5
+REPLACE FF WITH 2.5
+REPLACE II WITH 2
+REPLACE BB WITH 2.5
+REPLACE YY WITH 2.5
+APPEND
+REPLACE NI WITH 0
+REPLACE ND WITH 0
+REPLACE FF WITH 0
+REPLACE II WITH 0
+REPLACE BB WITH 0
+REPLACE YY WITH 0
+
+CDX CREATE
+CDX ADDTAG NI
+CDX ADDTAG ND
+CDX ADDTAG FF
+CDX ADDTAG II
+CDX ADDTAG BB
+CDX ADDTAG YY
+BUILDLMDB AUTO
+CLOSE
+USE NUMORD
+SET INDEX TO NUMORD
+
+; --- built order, every numeric type -----------------------------------------
+SET ORDER TO TAG NI
+GO TOP
+? "NI_TOP:" + (RECNO() = 3)
+SKIP 3
+? "NI_FOURTH:" + (RECNO() = 8)
+GO BOTTOM
+? "NI_BOTTOM:" + (RECNO() = 7)
+SET ORDER TO TAG ND
+GO TOP
+? "ND_TOP:" + (RECNO() = 3)
+SKIP 3
+? "ND_FOURTH:" + (RECNO() = 8)
+GO BOTTOM
+? "ND_BOTTOM:" + (RECNO() = 7)
+SET ORDER TO TAG FF
+GO TOP
+? "FF_TOP:" + (RECNO() = 3)
+GO BOTTOM
+? "FF_BOTTOM:" + (RECNO() = 7)
+SET ORDER TO TAG II
+GO TOP
+? "II_TOP:" + (RECNO() = 3)
+GO BOTTOM
+? "II_BOTTOM:" + (RECNO() = 7)
+SET ORDER TO TAG BB
+GO TOP
+? "BB_TOP:" + (RECNO() = 3)
+GO BOTTOM
+? "BB_BOTTOM:" + (RECNO() = 7)
+SET ORDER TO TAG YY
+GO TOP
+? "YY_TOP:" + (RECNO() = 3)
+SKIP 1
+? "YY_SECOND:" + (RECNO() = 6)
+GO BOTTOM
+? "YY_BOTTOM:" + (RECNO() = 7)
+
+; --- SEEK by number ----------------------------------------------------------
+SET ORDER TO TAG ND
+SEEK 2.5
+? "SEEK_ND_25:" + (RECNO() = 8)
+SEEK 2.50
+? "SEEK_ND_250:" + (RECNO() = 8)
+SET ORDER TO TAG NI
+SEEK -10
+? "SEEK_NI_NEG:" + (RECNO() = 3)
+SEEK 100
+? "SEEK_NI_100:" + (RECNO() = 7)
+
+; --- per-row maintenance keeps numeric order ---------------------------------
+APPEND
+REPLACE NI WITH -20
+REPLACE ND WITH -20
+REPLACE YY WITH -20
+GO 7
+REPLACE NI WITH 1
+SET ORDER TO TAG NI
+GO TOP
+? "MAINT_NI_TOP:" + (RECNO() = 10)
+GO BOTTOM
+? "MAINT_NI_BOTTOM:" + (RECNO() = 1)
+SEEK 1
+? "MAINT_NI_SEEK1:" + (RECNO() = 7)
+SET ORDER TO TAG YY
+GO TOP
+? "MAINT_YY_TOP:" + (RECNO() = 10)
+SKIP 1
+? "MAINT_YY_SECOND:" + (RECNO() = 3)
+; Row 10's I field was never replaced: I has no blank, so it is 0 and sorts
+; after -3 (record 6), not first. Before the fix APPEND keyed it blank and a
+; later REPLACE of another field left that stale key behind.
+SET ORDER TO TAG II
+GO TOP
+? "MAINT_II_TOP:" + (RECNO() = 3)
+SKIP 2
+? "MAINT_II_ZERO:" + (RECNO() = 9 .OR. RECNO() = 10)
+
+LMDB DUMP 12
+CLOSE ALL
+ERASE TABLE NUMORD CONFIRM

@@ -20,6 +20,7 @@
 #include "helpdata_messages.hpp"
 
 #include "cdx/cdx.hpp"
+#include "xindex/lmdb_key.hpp"   // numeric keys in numeric order
 #include "memo/memo_auto.hpp"
 #include "memo/memostore.hpp"
 #include "xbase.hpp"
@@ -910,7 +911,11 @@ bool build_tag_lmdb_from_field(xbase::DbArea& area,
     }
 
     const auto& def = defs[static_cast<std::size_t>(field1 - 1)];
-    const int keylen = static_cast<int>(def.length);
+    // xindex/lmdb_key.hpp: a numeric field keys in numeric order, the same
+    // bytes BUILDLMDB writes. MSGID is N(10,0).
+    const bool numeric = xindex::lmdbkey::is_numeric_type(def.type);
+    const int keylen = numeric ? static_cast<int>(xindex::lmdbkey::kNumericKeyLen)
+                               : static_cast<int>(def.length);
 
     MDB_txn* txn = nullptr;
     int rc = mdb_txn_begin(env, nullptr, 0, &txn);
@@ -949,7 +954,9 @@ bool build_tag_lmdb_from_field(xbase::DbArea& area,
         }
 
         key_text = area.get(field1);
-        if (def.type == 'C' || def.type == 'c') {
+        if (numeric) {
+            key_text = xindex::lmdbkey::numeric_key(key_text);
+        } else if (def.type == 'C' || def.type == 'c') {
             key_text = trim_copy(key_text);
             key_text = upper_copy(key_text);
         }

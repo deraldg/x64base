@@ -1,0 +1,115 @@
+Test project D:/code/ccode/build
+      Start  1: bbs_exchange_guard_smoke
+ 1/51 Test  #1: bbs_exchange_guard_smoke ......................   Passed    0.33 sec
+      Start  2: identity_catalog_gate_smoke
+ 2/51 Test  #2: identity_catalog_gate_smoke ...................   Passed    0.90 sec
+      Start  3: package_manifest_lean
+ 3/51 Test  #3: package_manifest_lean .........................   Passed    2.19 sec
+      Start  4: package_manifest_professional
+ 4/51 Test  #4: package_manifest_professional .................   Passed    2.06 sec
+      Start  5: package_manifest_educational
+ 5/51 Test  #5: package_manifest_educational ..................   Passed    2.70 sec
+      Start  6: package_manifest_development
+ 6/51 Test  #6: package_manifest_development ..................   Passed    2.61 sec
+      Start  7: dottalkpp_sqlsel_statement_result_seam_test
+ 7/51 Test  #7: dottalkpp_sqlsel_statement_result_seam_test ...   Passed    0.81 sec
+      Start  8: dottalkpp_inx_commit_routing_test
+ 8/51 Test  #8: dottalkpp_inx_commit_routing_test .............   Passed    0.84 sec
+      Start  9: dottalkpp_cnx_every_tag_test
+ 9/51 Test  #9: dottalkpp_cnx_every_tag_test ..................   Passed    0.89 sec
+      Start 10: odbc_driver_build_and_test
+10/51 Test #10: odbc_driver_build_and_test ....................   Passed  120.07 sec
+      Start 11: dottalkpp_table_state_store_test
+11/51 Test #11: dottalkpp_table_state_store_test ..............   Passed    3.29 sec
+      Start 12: dottalk_gui_core_async_smoke
+12/51 Test #12: dottalk_gui_core_async_smoke ..................   Passed    2.88 sec
+      Start 13: dottalkpp_regression_output_capture_test
+13/51 Test #13: dottalkpp_regression_output_capture_test ......   Passed    0.31 sec
+      Start 14: dottalkpp_pdlc_foundation_smoke
+14/51 Test #14: dottalkpp_pdlc_foundation_smoke ...............   Passed    0.07 sec
+      Start 15: dottalkpp_lmdb_backend_smoke
+15/51 Test #15: dottalkpp_lmdb_backend_smoke ..................   Passed    0.11 sec
+      Start 16: dottalkpp_workspace_membership_test
+16/51 Test #16: dottalkpp_workspace_membership_test ...........   Passed    0.07 sec
+      Start 17: dottalkpp_relation_merge_test
+17/51 Test #17: dottalkpp_relation_merge_test .................   Passed    0.07 sec
+      Start 18: dottalkpp_gui_match_count_test
+18/51 Test #18: dottalkpp_gui_match_count_test ................   Passed    0.72 sec
+      Start 19: dottalkpp_gui_area_membership_test
+19/51 Test #19: dottalkpp_gui_area_membership_test ............   Passed    0.72 sec
+      Start 20: dottalkpp_security_policy_test
+20/51 Test #20: dottalkpp_security_policy_test ................   Passed    0.07 sec
+      Start 21: dottalkpp_area_bound_view_test
+21/51 Test #21: dottalkpp_area_bound_view_test ................   Passed    0.08 sec
+      Start 22: dottalkpp_x64_record_limit_test
+22/51 Test #22: dottalkpp_x64_record_limit_test ...............   Passed    0.08 sec
+      Start 23: dottalkpp_x64_null_format_test
+23/51 Test #23: dottalkpp_x64_null_format_test ................   Passed    0.13 sec
+      Start 24: dottalkpp_recno64_boundary_test
+24/51 Test #24: dottalkpp_recno64_boundary_test ...............   Passed    0.08 sec
+      Start 25: dottalkpp_recno64_sparse_e2e_test
+25/51 Test #25: dottalkpp_recno64_sparse_e2e_test .............   Passed    0.07 sec
+      Start 26: dottalkpp_field_codec_test
+26/51 Test #26: dottalkpp_field_codec_test ....................   Passed    0.07 sec
+      Start 27: dottalkpp_fpt_reader_test
+27/51 Test #27: dottalkpp_fpt_reader_test .....................   Passed    0.09 sec
+      Start 28: dottalkpp_lock_protocol_test
+28/51 Test #28: dottalkpp_lock_protocol_test ..................   Passed   13.84 sec
+      Start 29: dottalkpp_profile_smoke
+29/51 Test #29: dottalkpp_profile_smoke .......................   Passed    0.80 sec
+      Start 30: dottalkpp_trigger_hooks_smoke
+30/51 Test #30: dottalkpp_trigger_hooks_smoke .................   Passed    0.06 sec
+      Start 31: dottalkpp_tracking_schema_test
+31/51 Test #31: dottalkpp_tracking_schema_test ................   Passed    0.07 sec
+      Start 32: dottalkpp_tuple_order_capacity_test
+32/51 Test #32: dottalkpp_tuple_order_capacity_test ...........   Passed    0.06 sec
+      Start 33: dottalkpp_area_alloc_test
+33/51 Test #33: dottalkpp_area_alloc_test .....................   Passed    0.07 sec
+      Start 34: dottalkpp_vfp_null_bits_test
+34/51 Test #34: dottalkpp_vfp_null_bits_test ..................   Passed    0.08 sec
+      Start 35: dottalkpp_vfp_field_descriptor_test
+35/51 Test #35: dottalkpp_vfp_field_descriptor_test ...........   Passed    0.06 sec
+      Start 36: dottalkpp_vfp_real_fixture_flags_test
+36/51 Test #36: dottalkpp_vfp_real_fixture_flags_test .........   Passed    0.08 sec
+      Start 37: dottalkpp_vfp_null_partition_test
+37/51 Test #37: dottalkpp_vfp_null_partition_test .............   Passed    0.07 sec
+      Start 38: dottalkpp_vfp_nullfix_r1a_test
+38/51 Test #38: dottalkpp_vfp_nullfix_r1a_test ................   Passed    0.07 sec
+      Start 39: dottalkpp_vfp_null_rowdecode_test
+39/51 Test #39: dottalkpp_vfp_null_rowdecode_test .............   Passed    0.08 sec
+      Start 40: dottalkpp_vfp_null_write_guard_test
+40/51 Test #40: dottalkpp_vfp_null_write_guard_test ...........   Passed    0.08 sec
+      Start 41: dottalkpp_vfp_varchar_roundtrip_test
+41/51 Test #41: dottalkpp_vfp_varchar_roundtrip_test ..........   Passed    0.09 sec
+      Start 42: dottalkpp_journal_version_gate_test
+42/51 Test #42: dottalkpp_journal_version_gate_test ...........   Passed    3.45 sec
+      Start 43: dottalkpp_group_log_test
+43/51 Test #43: dottalkpp_group_log_test ......................   Passed    0.15 sec
+      Start 44: dottalkpp_vfp_create_nullable_test
+44/51 Test #44: dottalkpp_vfp_create_nullable_test ............   Passed    0.09 sec
+      Start 45: dottalkpp_vfp_foreign_write_test
+45/51 Test #45: dottalkpp_vfp_foreign_write_test ..............   Passed    0.09 sec
+      Start 46: dottalkpp_vfp_set_null_test
+46/51 Test #46: dottalkpp_vfp_set_null_test ...................   Passed    0.15 sec
+      Start 47: dottalkpp_ddict_catalog_dir_test
+47/51 Test #47: dottalkpp_ddict_catalog_dir_test ..............   Passed    0.13 sec
+      Start 48: dottalkpp_ddict_catalog_view_test
+48/51 Test #48: dottalkpp_ddict_catalog_view_test .............   Passed    0.28 sec
+      Start 49: dottalkpp_workspace_catalog_order_test
+49/51 Test #49: dottalkpp_workspace_catalog_order_test ........   Passed    0.07 sec
+      Start 50: dottalkpp_help_router_test
+50/51 Test #50: dottalkpp_help_router_test ....................   Passed    0.07 sec
+      Start 51: dottalkpp_workspace_persistence_grader_test
+51/51 Test #51: dottalkpp_workspace_persistence_grader_test ...   Passed    0.12 sec
+
+100% tests passed, 0 tests failed out of 51
+
+Label Time Summary:
+odbc         = 120.07 sec*proc (1 test)
+packaging    =   9.56 sec*proc (4 tests)
+profile      =   0.80 sec*proc (1 test)
+runtime      =   0.80 sec*proc (1 test)
+xbase        =   0.80 sec*proc (1 test)
+
+Total Test time (real) = 162.58 sec
+exit 0

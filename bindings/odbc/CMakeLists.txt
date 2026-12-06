@@ -39,9 +39,9 @@ else()
 endif()
 # Driver version (AIF-177, after WM-12). Set here and nowhere else: the
 # driver reports it with the flavor through SQLGetInfo (SQL_DRIVER_VER,
-# SQL_DBMS_VER as "00.03.0000 nolmdb") and the DLL's file version resource.
+# SQL_DBMS_VER as "00.03.0001 nolmdb") and the DLL's file version resource.
 # Release notes: RELEASE_NOTES.md.
-set(X64BASE_ODBC_VERSION 0.3.0)
+set(X64BASE_ODBC_VERSION 0.3.1)
 string(REPLACE "." ";" _odbc_ver_parts "${X64BASE_ODBC_VERSION}")
 list(GET _odbc_ver_parts 0 X64BASE_ODBC_VER_MAJOR)
 list(GET _odbc_ver_parts 1 X64BASE_ODBC_VER_MINOR)

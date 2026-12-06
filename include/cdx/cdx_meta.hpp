@@ -35,6 +35,11 @@ struct MetaRecord {
     // container until BUILDLMDB rebuilds it and clears the mark. Written as
     // NEEDS_REBUILD=1 only while set, so an unmarked sidecar is unchanged.
     bool needs_rebuild{false};
+    // Key format of the LMDB env (xindex/lmdb_key.hpp kKeyFormat). 1 is every
+    // env built before numeric keys were stored in numeric order (2026-12-06);
+    // BUILDLMDB writes KEY_FORMAT=2 after rebuilding every tag. openCdx refuses
+    // a container below 2 that has a tag on a numeric field.
+    std::uint32_t key_format{1};
 };
 
 TableIdentity build_identity(const xbase::DbArea& area);
@@ -50,5 +55,9 @@ bool matches(const TableIdentity& a, const MetaRecord& b);
 // is written from the table's identity first. Clearing a sidecar that is not
 // marked (or absent) changes nothing.
 bool set_needs_rebuild(const xbase::DbArea& area, const std::string& cdx_path, bool on, std::string* err = nullptr);
+
+// Record the env's key format in <cdx>.meta (written from the table's identity
+// when absent). BUILDLMDB calls it after every tag was rebuilt.
+bool set_key_format(const xbase::DbArea& area, const std::string& cdx_path, std::uint32_t key_format, std::string* err = nullptr);
 
 } // namespace xindex::cdxmeta

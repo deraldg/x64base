@@ -97,6 +97,11 @@ public:
 #endif
     const std::string& envDir() const noexcept { return env_dir_; }
 
+    // True when the env holds a built tag of this name with at least one key.
+    // openCdx asks it of each numeric field before trusting an env whose
+    // sidecar predates numeric keys (cdx_meta.hpp key_format).
+    bool hasNonEmptyTag(const std::string& tag_upper) const;
+
     bool seekRecnoUserKey(const std::string& user_key, std::uint64_t& out_recno, std::string& out_err) const;
 
     // Ordered relative step. Locate the exact index entry (baseKey, fromRec) and

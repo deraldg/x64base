@@ -1,0 +1,176 @@
+
+Env                                                                                                                                                  Result
+---                                                                                                                                                  ------
+D:\code\ccode\dottalkpp\data\lmdb\adbf_cg_ok.cdx.d                                                                                                   skip: cdx=0 dbf=0
+D:\code\ccode\dottalkpp\data\lmdb\adbf_stillok.cdx.d                                                                                                 skip: cdx=0 dbf=0
+D:\code\ccode\dottalkpp\data\lmdb\BIGCHAR_TEST.cdx.d                                                                                                 skip: cdx=0 dbf=1
+D:\code\ccode\dottalkpp\data\lmdb\FMIDX.cdx.d                                                                                                        ok (tag CLBL)
+D:\code\ccode\dottalkpp\data\lmdb\HIERNODE.cdx.d                                                                                                     skip: cdx=0 dbf=4
+D:\code\ccode\dottalkpp\data\lmdb\M372E_ART.cdx.d                                                                                                    skip: cdx=1 dbf=0
+D:\code\ccode\dottalkpp\data\lmdb\MEMT.cdx.d                                                                                                         ok (tag LNAME)
+D:\code\ccode\dottalkpp\data\lmdb\STUDENTS.cdx.d                                                                                                     skip: cdx=3 dbf=10
+D:\code\ccode\dottalkpp\data\lmdb\SYSTEM_MESSAGE_TEXT.cdx.d                                                                                          NEEDS REBUILD (tag MSGID)
+D:\code\ccode\dottalkpp\data\lmdb\SYSTEM_MESSAGES.cdx.d                                                                                              NEEDS REBUILD (tag SYMBOL)
+D:\code\ccode\dottalkpp\data\lmdb\X64SAMPLE.cdx.d                                                                                                    NEEDS REBUILD (tag REC_ID)
+D:\code\ccode\dottalkpp\data\lmdb\COMMENTS\MEMO_LINES.cdx.d                                                                                          NEEDS REBUILD (tag MEMOKEY)
+D:\code\ccode\dottalkpp\data\lmdb\COMMENTS\SRCALIAS.cdx.d                                                                                            ok (tag ACTIVE)
+D:\code\ccode\dottalkpp\data\lmdb\COMMENTS\SRCBLOCK.cdx.d                                                                                            NEEDS REBUILD (tag BTYPE)
+D:\code\ccode\dottalkpp\data\lmdb\COMMENTS\SRCCLASS.cdx.d                                                                                            ok (tag COMMAND)
+D:\code\ccode\dottalkpp\data\lmdb\COMMENTS\SRCDISP.cdx.d                                                                                             ok (tag DISP)
+D:\code\ccode\dottalkpp\data\lmdb\COMMENTS\SRCFILE.cdx.d                                                                                             ok (tag DET_CMD)
+D:\code\ccode\dottalkpp\data\lmdb\COMMENTS\SRCLINE.cdx.d                                                                                             NEEDS REBUILD (tag BLOCKID)
+D:\code\ccode\dottalkpp\data\lmdb\COMMENTS\SRCUSAGE.cdx.d                                                                                            ok (tag COMMAND)
+D:\code\ccode\dottalkpp\data\lmdb\datadict\DATA_DICTIONARY_EVIDENCE_RECORDS.cdx.d                                                                    ok (tag CATALOG_OBJECT_ID)
+D:\code\ccode\dottalkpp\data\lmdb\datadict\DATA_DICTIONARY_GATE_RECORDS.cdx.d                                                                        ok (tag GATE_RECORD_ID)
+D:\code\ccode\dottalkpp\data\lmdb\datadict\DATA_DICTIONARY_OBJECT_ATTRIBUTES.cdx.d                                                                   ok (tag CATALOG_OBJECT_ID)
+D:\code\ccode\dottalkpp\data\lmdb\datadict\DATA_DICTIONARY_OBJECTS.cdx.d                                                                             ok (tag CATALOG_OBJECT_ID)
+D:\code\ccode\dottalkpp\data\lmdb\datadict\DATA_DICTIONARY_RELATION_EDGES.cdx.d                                                                      ok (tag RELATION_FROM_OBJECT_ID)
+D:\code\ccode\dottalkpp\data\lmdb\datadict\DATA_DICTIONARY_RUNS.cdx.d                                                                                ok (tag RUN_RECORD_ID)
+D:\code\ccode\dottalkpp\data\lmdb\datadict\DDARTIF.cdx.d                                                                                             ok (tag ARTID)
+D:\code\ccode\dottalkpp\data\lmdb\datadict\ddattr.cdx.d                                                                                              ok (tag ATTRID)
+D:\code\ccode\dottalkpp\data\lmdb\datadict\ddbase.cdx.d                                                                                              ok (tag BASEID)
+D:\code\ccode\dottalkpp\data\lmdb\datadict\ddedge.cdx.d                                                                                              ok (tag EDGEID)
+D:\code\ccode\dottalkpp\data\lmdb\datadict\ddevid.cdx.d                                                                                              ok (tag EVID)
+D:\code\ccode\dottalkpp\data\lmdb\datadict\ddgate.cdx.d                                                                                              ok (tag GATEID)
+D:\code\ccode\dottalkpp\data\lmdb\datadict\ddobject.cdx.d                                                                                            ok (tag OBJID)
+D:\code\ccode\dottalkpp\data\lmdb\datadict\ddprofile.cdx.d                                                                                           ok (tag PROFID)
+D:\code\ccode\dottalkpp\data\lmdb\datadict\ddreview.cdx.d                                                                                            ok (tag REVID)
+D:\code\ccode\dottalkpp\data\lmdb\datadict\ddrun.cdx.d                                                                                               ok (tag RUNID)
+D:\code\ccode\dottalkpp\data\lmdb\datadict\ddsource.cdx.d                                                                                            ok (tag SRCID)
+D:\code\ccode\dottalkpp\data\lmdb\datadict\MANANCHOR.cdx.d                                                                                           ok (tag ANCHOR_ID)
+D:\code\ccode\dottalkpp\data\lmdb\help\commands.cdx.d                                                                                                skip: cdx=1 dbf=2
+D:\code\ccode\dottalkpp\data\lmdb\help\HELP_ARTIFACT_LOCALE.cdx.d                                                                                    ok (tag RUN_ID)
+D:\code\ccode\dottalkpp\data\lmdb\help\help_artifacts.cdx.d                                                                                          skip: cdx=0 dbf=2
+D:\code\ccode\dottalkpp\data\lmdb\help\HELP_LINE_LOCALE.cdx.d                                                                                        ok (tag RUN_ID)
+D:\code\ccode\dottalkpp\data\lmdb\help\help_line.cdx.d                                                                                               skip: cdx=0 dbf=2
+D:\code\ccode\dottalkpp\data\lmdb\help\HELP_SECTION_LOCALE.cdx.d                                                                                     ok (tag RUN_ID)
+D:\code\ccode\dottalkpp\data\lmdb\help\help_section.cdx.d                                                                                            skip: cdx=0 dbf=2
+D:\code\ccode\dottalkpp\data\lmdb\help\HELP_TOPIC_LOCALE.cdx.d                                                                                       ok (tag TOPICKEY)
+D:\code\ccode\dottalkpp\data\lmdb\help\help_topic.cdx.d                                                                                              skip: cdx=0 dbf=2
+D:\code\ccode\dottalkpp\data\lmdb\locale\SYSTEM_LOCALE_FALLBACK.cdx.d                                                                                NEEDS REBUILD (tag FBID)
+D:\code\ccode\dottalkpp\data\lmdb\locale\SYSTEM_LOCALES.cdx.d                                                                                        ok (tag LOCALE_ID)
+D:\code\ccode\dottalkpp\data\lmdb\manuals\MANANCHOR.cdx.d                                                                                            ok (tag ANCHOR_ID)
+D:\code\ccode\dottalkpp\data\lmdb\manuals\MANAPPX.cdx.d                                                                                              NEEDS REBUILD (tag APPX_ID)
+D:\code\ccode\dottalkpp\data\lmdb\manuals\MANHASH.cdx.d                                                                                              ok (tag HASH_ID)
+D:\code\ccode\dottalkpp\data\lmdb\manuals\MANMEDIA.cdx.d                                                                                             ok (tag MEDIA_ID)
+D:\code\ccode\dottalkpp\data\lmdb\manuals\MANPUB.cdx.d                                                                                               ok (tag PUBLICATION_ID)
+D:\code\ccode\dottalkpp\data\lmdb\manuals\MANREVIEW.cdx.d                                                                                            ok (tag REVIEW_ID)
+D:\code\ccode\dottalkpp\data\lmdb\manuals\MANRUN.cdx.d                                                                                               ok (tag RUNID)
+D:\code\ccode\dottalkpp\data\lmdb\manuals\MANSECTION.cdx.d                                                                                           NEEDS REBUILD (tag SECTION_ID)
+D:\code\ccode\dottalkpp\data\lmdb\memo\MEMO_FOX26.cdx.d                                                                                              ok (tag BLDG)
+D:\code\ccode\dottalkpp\data\lmdb\memo\MEMO_MSDOS.cdx.d                                                                                              skip: cdx=0 dbf=1
+D:\code\ccode\dottalkpp\data\lmdb\memo\MEMO_X64.cdx.d                                                                                                skip: cdx=0 dbf=1
+D:\code\ccode\dottalkpp\data\lmdb\messaging\SYSTEM_MESSAGE_TEXT.cdx.d                                                                                NEEDS REBUILD (tag MSGID)
+D:\code\ccode\dottalkpp\data\lmdb\messaging\SYSTEM_MESSAGES.cdx.d                                                                                    NEEDS REBUILD (tag MSGID)
+D:\code\ccode\dottalkpp\data\lmdb\metadata\SYSARGS.cdx.d                                                                                             ok (tag ARG_ID)
+D:\code\ccode\dottalkpp\data\lmdb\metadata\SYSBUILDMX.cdx.d                                                                                          ok (tag MX_ID)
+D:\code\ccode\dottalkpp\data\lmdb\metadata\SYSBUILDOPT.cdx.d                                                                                         ok (tag OPT_ID)
+D:\code\ccode\dottalkpp\data\lmdb\metadata\SYSCMD.cdx.d                                                                                              ok (tag HELP)
+D:\code\ccode\dottalkpp\data\lmdb\metadata\SYSFUNC.cdx.d                                                                                             ok (tag FUNC_ID)
+D:\code\ccode\dottalkpp\data\lmdb\metadata\SYSSUBCMD.cdx.d                                                                                           ok (tag SUB_ID)
+D:\code\ccode\dottalkpp\data\lmdb\metadata\SOURCE_COMMENT\MEMO_LINES.cdx.d                                                                           NEEDS REBUILD (tag MEMOKEY)
+D:\code\ccode\dottalkpp\data\lmdb\metadata\SOURCE_COMMENT\SRCALIAS.cdx.d                                                                             ok (tag ACTIVE)
+D:\code\ccode\dottalkpp\data\lmdb\metadata\SOURCE_COMMENT\SRCBLOCK.cdx.d                                                                             NEEDS REBUILD (tag BTYPE)
+D:\code\ccode\dottalkpp\data\lmdb\metadata\SOURCE_COMMENT\SRCCLASS.cdx.d                                                                             ok (tag COMMAND)
+D:\code\ccode\dottalkpp\data\lmdb\metadata\SOURCE_COMMENT\SRCDISP.cdx.d                                                                              ok (tag DISP)
+D:\code\ccode\dottalkpp\data\lmdb\metadata\SOURCE_COMMENT\SRCFILE.cdx.d                                                                              ok (tag DET_CMD)
+D:\code\ccode\dottalkpp\data\lmdb\metadata\SOURCE_COMMENT\SRCLINE.cdx.d                                                                              NEEDS REBUILD (tag BLOCKID)
+D:\code\ccode\dottalkpp\data\lmdb\metadata\SOURCE_COMMENT\SRCUSAGE.cdx.d                                                                             ok (tag COMMAND)
+D:\code\ccode\dottalkpp\data\lmdb\pinocchio\CLASSES.cdx.d                                                                                            ok (tag CLS_ID)
+D:\code\ccode\dottalkpp\data\lmdb\pinocchio\COURSES.cdx.d                                                                                            ok (tag CID)
+D:\code\ccode\dottalkpp\data\lmdb\pinocchio\DEPT.cdx.d                                                                                               ok (tag DEPT_ID)
+D:\code\ccode\dottalkpp\data\lmdb\pinocchio\ENROLL.cdx.d                                                                                             NEEDS REBUILD (tag SID)
+D:\code\ccode\dottalkpp\data\lmdb\pinocchio\MAJORS.cdx.d                                                                                             ok (tag MAJOR)
+D:\code\ccode\dottalkpp\data\lmdb\pinocchio\ROOMS.cdx.d                                                                                              ok (tag ROOM)
+D:\code\ccode\dottalkpp\data\lmdb\pinocchio\STUD_MAJ.cdx.d                                                                                           NEEDS REBUILD (tag SID)
+D:\code\ccode\dottalkpp\data\lmdb\pinocchio\STUDENTS.cdx.d                                                                                           NEEDS REBUILD (tag SID)
+D:\code\ccode\dottalkpp\data\lmdb\pinocchio\TASSIGN.cdx.d                                                                                            ok (tag CLS_ID)
+D:\code\ccode\dottalkpp\data\lmdb\pinocchio\TEACHERS.cdx.d                                                                                           NEEDS REBUILD (tag TID)
+D:\code\ccode\dottalkpp\data\lmdb\pinocchio\TERMS.cdx.d                                                                                              ok (tag TERM)
+D:\code\ccode\dottalkpp\data\lmdb\sandbox\_WITHAVERYVERYVERYVERYLONGNAME1234567890QWERTYUIOP_WITHAVERYVERYVERYVERYLONGNAME1234567890QWERTYUIOP.cdx.d skip: cdx=0 dbf=1
+D:\code\ccode\dottalkpp\data\lmdb\sandbox\building.cdx.d                                                                                             ok (tag BLDG)
+D:\code\ccode\dottalkpp\data\lmdb\sandbox\classes.cdx.d                                                                                              NEEDS REBUILD (tag CLS_ID)
+D:\code\ccode\dottalkpp\data\lmdb\sandbox\courses.cdx.d                                                                                              ok (tag CID)
+D:\code\ccode\dottalkpp\data\lmdb\sandbox\DATA_DICTIONARY_EVIDENCE_RECORDS.cdx.d                                                                     ok (tag CATALOG_OBJECT_ID)
+D:\code\ccode\dottalkpp\data\lmdb\sandbox\DATA_DICTIONARY_GATE_RECORDS.cdx.d                                                                         ok (tag GATE_RECORD_ID)
+D:\code\ccode\dottalkpp\data\lmdb\sandbox\DEPT.cdx.d                                                                                                 ok (tag DEPT_ID)
+D:\code\ccode\dottalkpp\data\lmdb\sandbox\enroll.cdx.d                                                                                               NEEDS REBUILD (tag SID)
+D:\code\ccode\dottalkpp\data\lmdb\sandbox\hiernode.cdx.d                                                                                             skip: cdx=0 dbf=1
+D:\code\ccode\dottalkpp\data\lmdb\sandbox\majors.cdx.d                                                                                               ok (tag MAJOR)
+D:\code\ccode\dottalkpp\data\lmdb\sandbox\MEMO_FOX26.cdx.d                                                                                           ok (tag BLDG)
+D:\code\ccode\dottalkpp\data\lmdb\sandbox\PYDT_MEMO_DIAG_FOX26.cdx.d                                                                                 skip: cdx=0 dbf=1
+D:\code\ccode\dottalkpp\data\lmdb\sandbox\PYDT_MEMO_DIAG_MSDOS.cdx.d                                                                                 skip: cdx=0 dbf=1
+D:\code\ccode\dottalkpp\data\lmdb\sandbox\PYDT_MEMO_DIAG_VFP.cdx.d                                                                                   skip: cdx=0 dbf=1
+D:\code\ccode\dottalkpp\data\lmdb\sandbox\PYDT_MEMO_MUT_FOX26.cdx.d                                                                                  skip: cdx=0 dbf=1
+D:\code\ccode\dottalkpp\data\lmdb\sandbox\PYDT_MEMO_MUT_MSDOS.cdx.d                                                                                  skip: cdx=0 dbf=1
+D:\code\ccode\dottalkpp\data\lmdb\sandbox\rooms.cdx.d                                                                                                ok (tag ROOM)
+D:\code\ccode\dottalkpp\data\lmdb\sandbox\stud_maj.cdx.d                                                                                             NEEDS REBUILD (tag SID)
+D:\code\ccode\dottalkpp\data\lmdb\sandbox\students_x64.cdx.d                                                                                         skip: cdx=0 dbf=1
+D:\code\ccode\dottalkpp\data\lmdb\sandbox\STUDENTS.cdx.d                                                                                             NEEDS REBUILD (tag SID)
+D:\code\ccode\dottalkpp\data\lmdb\sandbox\T3_STUDENTS.cdx.d                                                                                          skip: cdx=0 dbf=1
+D:\code\ccode\dottalkpp\data\lmdb\sandbox\tassign.cdx.d                                                                                              NEEDS REBUILD (tag CLS_ID)
+D:\code\ccode\dottalkpp\data\lmdb\sandbox\teachers.cdx.d                                                                                             NEEDS REBUILD (tag TID)
+D:\code\ccode\dottalkpp\data\lmdb\sandbox\terms.cdx.d                                                                                                ok (tag TERM)
+D:\code\ccode\dottalkpp\data\lmdb\sandbox\test.cdx.d                                                                                                 skip: cdx=0 dbf=1
+D:\code\ccode\dottalkpp\data\lmdb\sandbox\X64_ALL_TYPES.cdx.d                                                                                        skip: cdx=0 dbf=1
+D:\code\ccode\dottalkpp\data\lmdb\sandbox\X64SAMPLE.cdx.d                                                                                            ok (tag REC_ID)
+D:\code\ccode\dottalkpp\data\lmdb\x64\BUILDING.cdx.d                                                                                                 ok (tag BLDG)
+D:\code\ccode\dottalkpp\data\lmdb\x64\CLASSES.cdx.d                                                                                                  NEEDS REBUILD (tag CLS_ID)
+D:\code\ccode\dottalkpp\data\lmdb\x64\COURSES.cdx.d                                                                                                  ok (tag CID)
+D:\code\ccode\dottalkpp\data\lmdb\x64\DEPT.cdx.d                                                                                                     ok (tag DEPT_ID)
+D:\code\ccode\dottalkpp\data\lmdb\x64\ENROLL.cdx.d                                                                                                   NEEDS REBUILD (tag SID)
+D:\code\ccode\dottalkpp\data\lmdb\x64\MAJORS.cdx.d                                                                                                   ok (tag MAJOR)
+D:\code\ccode\dottalkpp\data\lmdb\x64\ROOMS.cdx.d                                                                                                    ok (tag ROOM)
+D:\code\ccode\dottalkpp\data\lmdb\x64\STUD_MAJ.cdx.d                                                                                                 NEEDS REBUILD (tag SID)
+D:\code\ccode\dottalkpp\data\lmdb\x64\STUDENTS.cdx.d                                                                                                 NEEDS REBUILD (tag SID)
+D:\code\ccode\dottalkpp\data\lmdb\x64\TASSIGN.cdx.d                                                                                                  NEEDS REBUILD (tag CLS_ID)
+D:\code\ccode\dottalkpp\data\lmdb\x64\TEACHERS.cdx.d                                                                                                 NEEDS REBUILD (tag TID)
+D:\code\ccode\dottalkpp\data\lmdb\x64\TERMS.cdx.d                                                                                                    ok (tag TERM)
+D:\code\ccode\dottalkpp\data\metadata\portal\SYSPROOF.cdx.d                                                                                          skip: no lmdb segment
+D:\code\ccode\dottalkpp\data\metadata\portal\SYSRUN.cdx.d                                                                                            skip: no lmdb segment
+D:\code\ccode\dottalkpp\data\metadata\portal\SYSRUNLANE.cdx.d                                                                                        skip: no lmdb segment
+D:\code\ccode\dottalkpp\data\metadata\portal\SYSTASK.cdx.d                                                                                           skip: no lmdb segment
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_AP_Invoices.cdx.d                                                                      NEEDS REBUILD (tag AP_INVOICE)
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_AP_Payments.cdx.d                                                                      NEEDS REBUILD (tag PAYMENT_ID)
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_AR_Invoices.cdx.d                                                                      NEEDS REBUILD (tag AR_INVOICE)
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_AR_Payments.cdx.d                                                                      NEEDS REBUILD (tag PAYMENT_ID)
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_BOM_Details.cdx.d                                                                      NEEDS REBUILD (tag BOM_DETAIL)
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_BOM_Headers.cdx.d                                                                      NEEDS REBUILD (tag BOM_ID)
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_Customers.cdx.d                                                                        ok (tag CUSTOMER_I)
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_Departments.cdx.d                                                                      NEEDS REBUILD (tag DEPT_ID)
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_Employees.cdx.d                                                                        NEEDS REBUILD (tag EMPLOYEE_I)
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_GL_Accounts.cdx.d                                                                      NEEDS REBUILD (tag ACCOUNT_ID)
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_GL_Journal.cdx.d                                                                       NEEDS REBUILD (tag JOURNAL_ID)
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_Inventory_Movements.cdx.d                                                              NEEDS REBUILD (tag MOVEMENT_I)
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_Items.cdx.d                                                                            NEEDS REBUILD (tag ITEM_ID)
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_Payroll_Runs.cdx.d                                                                     NEEDS REBUILD (tag PAYROLL_ID)
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_PO_Lines.cdx.d                                                                         NEEDS REBUILD (tag POLINE_ID)
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_Price_Lists.cdx.d                                                                      NEEDS REBUILD (tag PRICE_ID)
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_Purchase_Orders.cdx.d                                                                  NEEDS REBUILD (tag PO_ID)
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_Quality_Results.cdx.d                                                                  NEEDS REBUILD (tag RESULT_ID)
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_Quality_Tests.cdx.d                                                                    NEEDS REBUILD (tag TEST_ID)
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_Receiving.cdx.d                                                                        NEEDS REBUILD (tag RECEIPT_ID)
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_Routings.cdx.d                                                                         NEEDS REBUILD (tag ROUTING_ID)
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_Sales_Orders.cdx.d                                                                     NEEDS REBUILD (tag SO_ID)
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_Shipment_Lines.cdx.d                                                                   NEEDS REBUILD (tag SHIP_LINE_)
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_Shipments.cdx.d                                                                        NEEDS REBUILD (tag SHIPMENT_I)
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_SO_Lines.cdx.d                                                                         NEEDS REBUILD (tag SOLINE_ID)
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_Stock_Levels.cdx.d                                                                     NEEDS REBUILD (tag STOCK_ID)
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_Time_Cards.cdx.d                                                                       NEEDS REBUILD (tag TIMECARD_I)
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_Vendor_Items.cdx.d                                                                     NEEDS REBUILD (tag VENDOR_ITE)
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_Vendors.cdx.d                                                                          NEEDS REBUILD (tag VENDOR_ID)
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_Warehouses.cdx.d                                                                       NEEDS REBUILD (tag WAREHOUSE_)
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_WO_Materials.cdx.d                                                                     NEEDS REBUILD (tag WO_MATERIA)
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_WO_Operations.cdx.d                                                                    NEEDS REBUILD (tag WO_OP_ID)
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_Work_Centers.cdx.d                                                                     NEEDS REBUILD (tag CENTER_ID)
+D:\code\ccode\dottalkpp\data\systems\cascade_erp\lmdb\CASCADE_Work_Orders.cdx.d                                                                      NEEDS REBUILD (tag WO_ID)
+
+
+
+Count Name
+----- ----
+   63 NEEDS
+   72 ok
+   28 skip
+
+

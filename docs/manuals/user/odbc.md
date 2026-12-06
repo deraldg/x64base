@@ -31,8 +31,8 @@ registered by hand, 64-bit, under the name **`x64base ODBC (experimental)`**,
 with its DLL at `C:\ProgramData\x64base\odbc\x64base_odbc.dll`.
 
 - Which one you have: the DLL's Properties > Details shows its version and
-  flavor, for example `0.3.0 nolmdb`, and a client sees the same through
-  `SQLGetInfo(SQL_DRIVER_VER)` as `00.03.0000 nolmdb`. There are two
+  flavor, for example `0.3.1 nolmdb`, and a client sees the same through
+  `SQLGetInfo(SQL_DRIVER_VER)` as `00.03.0001 nolmdb`. There are two
   flavors, and either can be installed, or both side by side:
   - `nolmdb` (`x64base_odbc.dll`) keeps indexes in files only and never
     loads LMDB. It reads a table with an LMDB-backed CDX but will not write it.
@@ -279,6 +279,10 @@ finishes it the next time the table is opened.
   (x64base_odbc_lmdb.dll) writes it". (Measured: the CLI does not notice rows
   written past its LMDB index, so a write that skipped it would leave its SEEK
   wrong with no message.)
+- An LMDB index built before 0.3.1 that has a tag on a numeric field is
+  refused ("built before numeric keys were stored in numeric order ... run
+  BUILDLMDB") by the CLI and by the lmdb flavor: it ordered numbers as text. Run
+  `BUILDLMDB AUTO` on the table once.
 - In the lmdb flavor, a missing LMDB index (the `.cdx` is there but its
   `lmdb\<table>.cdx.d` folder is not) stops the write `HY000` and says to
   run `BUILDLMDB`.

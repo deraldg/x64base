@@ -1,0 +1,189 @@
+[32mINIT: Paths
+  BIN        : D:\code\ccode\dottalkpp\bin
+  DATA       : D:\code\ccode\dottalkpp\data
+  DBF        : D:\code\ccode\dottalkpp\data\dbf
+  INDEXES    : D:\code\ccode\dottalkpp\data\indexes
+  LMDB       : D:\code\ccode\dottalkpp\data\lmdb
+  WORKSPACES : D:\code\ccode\dottalkpp\data\workspaces
+  SCHEMAS    : D:\code\ccode\dottalkpp\data\schemas
+  PROJECTS   : D:\code\ccode\dottalkpp\data\projects
+  SCRIPTS    : D:\code\ccode\dottalkpp\data\scripts
+  TESTS      : D:\code\ccode\dottalkpp\data\tests
+  HELP       : D:\code\ccode\dottalkpp\data\help
+  LOGS       : D:\code\ccode\dottalkpp\data\logs
+  SYS        : D:\code\ccode\dottalkpp\data\sys
+  TMP        : D:\code\ccode\dottalkpp\data\tmp
+INIT: processing system .ini D:\code\ccode\dottalkpp\bin\dottalkpp.ini
+INIT: processing user .ini D:\code\ccode\dottalkpp\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+dottalk++ beta 1.c, 59335e08  (Dec 05 2026 17:41:26)
+DotTalk++ build Dec 05 2026 17:41:26
+SQLite available: 1, version: 3.50.4
+[0m         [33m*[0m
+[0m         [32m^[0m
+[0m        [32m^[31mo[32m^[0m
+[0m       [32m^^[36m#[32m^^[0m
+[0m      [32m^^^[33m*[32m^^^[0m
+[0m     [32m^^[33m+[32m^^^^^^[0m
+[0m    [32m^^^^^[31mo[32m^^^^^[0m
+[0m   [32m^^^[36m#[32m^^^^^[33m+[32m^^^[0m
+[0m  [32m^^[31mo[32m^^^^[33m*[32m^^^^^^^[0m
+[0m [32m^^^^^[33m+[32m^^^^^^[31mo[32m^^^^[0m
+[32m^^^^[36m#[32m^^^^[31mo[32m^^^^[33m+[32m^^^^[0m
+[0m         [37m|||[0m
+[0m         [37m|||[0m
+EDU_BIBLETALK QUOTE failed: BibleTalk SQLite seed not found. Tried:
+  biblebase\biblebase.sqlite
+  data\biblebase\biblebase.sqlite
+  biblebase\bible_kjv_x64.sqlite
+  data\biblebase\bible_kjv_x64.sqlite
+  bible_kjv_x64_rdbms\bible_kjv_x64.sqlite
+  data\bible_kjv_x64_rdbms\bible_kjv_x64.sqlite
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. Echo is OFF
+. STOP_ON_ERROR: threshold set to OFF
+. SETPATH: DBF = C:\Users\deral\AppData\Local\Temp\claude\s\997713085425\scratchpad\numsort
+. SETPATH: INDEXES = C:\Users\deral\AppData\Local\Temp\claude\s\997713085425\scratchpad\numsort\indexes
+. SETPATH: LMDB = C:\Users\deral\AppData\Local\Temp\claude\s\997713085425\scratchpad\numsort\lmdb
+. Created C:\Users\deral\AppData\Local\Temp\claude\s\997713085425\scratchpad\numsort\NS.dbf [X64]
+Opened C:\Users\deral\AppData\Local\Temp\claude\s\997713085425\scratchpad\numsort\NS.dbf with 0 records.
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . CDX: created: "C:\Users\deral\AppData\Local\Temp\claude\s\997713085425\scratchpad\numsort\indexes\NS.cdx"
+. CDX ADDTAG: added 'NI'.
+. CDX ADDTAG: added 'ND'.
+. CDX ADDTAG: added 'FF'.
+. CDX ADDTAG: added 'II'.
+. CDX ADDTAG: added 'BB'.
+. CDX ADDTAG: added 'YY'.
+. CDX ADDTAG: added 'CC'.
+. BUILDLMDB: target container C:\Users\deral\AppData\Local\Temp\claude\s\997713085425\scratchpad\numsort\indexes\NS.cdx
+BUILDLMDB: LMDB env        C:\Users\deral\AppData\Local\Temp\claude\s\997713085425\scratchpad\numsort\lmdb\NS.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] NI : OK
+ [2] ND : OK
+ [3] FF : OK
+ [4] II : OK
+ [5] BB : OK
+ [6] YY : OK
+ [7] CC : OK
+BUILDLMDB: done OK=7 tags rebuilt.
+CDX container   : C:\Users\deral\AppData\Local\Temp\claude\s\997713085425\scratchpad\numsort\indexes\NS.cdx
+LMDB environment: C:\Users\deral\AppData\Local\Temp\claude\s\997713085425\scratchpad\numsort\lmdb\NS.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+. ORDER_NI
+. SET ORDER: CDX TAG 'NI' (ASC)
+. .       NI       ND       FF         II   BB       YY       CC     
+; ORDER: file 'C:\Users\deral\AppData\Local\Temp\claude\s\997713085425\scratchpad\numsort\indexes\NS.cdx'  TAG 'NI'  MODE LMDB  ASC
+     5 -3       -3       -3         -3   -3       -3       -3     
+     7 2        2.5      2.5        2    2.5      2.5      2.5    
+     4 5        5        5          5    5        5        5      
+     2 10       10       10         10   10       10       10     
+     3 30       30       30         30   30       30       30     
+     1 40       40       40         40   40       40       40     
+     6 100      100      100        100  100      100      100    
+7 cdx(lmdb) indexed record(s) (tag=NI) listed (limit 20). Use LIST ALL to show more.
+Cursor: Area 0 of 0 ... 511  Physical Recno 6, Logical Row 6
+. ORDER_ND
+. SET ORDER: CDX TAG 'ND' (ASC)
+. .       NI       ND       FF         II   BB       YY       CC     
+; ORDER: file 'C:\Users\deral\AppData\Local\Temp\claude\s\997713085425\scratchpad\numsort\indexes\NS.cdx'  TAG 'ND'  MODE LMDB  ASC
+     5 -3       -3       -3         -3   -3       -3       -3     
+     7 2        2.5      2.5        2    2.5      2.5      2.5    
+     4 5        5        5          5    5        5        5      
+     2 10       10       10         10   10       10       10     
+     3 30       30       30         30   30       30       30     
+     1 40       40       40         40   40       40       40     
+     6 100      100      100        100  100      100      100    
+7 cdx(lmdb) indexed record(s) (tag=ND) listed (limit 20). Use LIST ALL to show more.
+Cursor: Area 0 of 0 ... 511  Physical Recno 6, Logical Row 6
+. ORDER_FF
+. SET ORDER: CDX TAG 'FF' (ASC)
+. .       NI       ND       FF         II   BB       YY       CC     
+; ORDER: file 'C:\Users\deral\AppData\Local\Temp\claude\s\997713085425\scratchpad\numsort\indexes\NS.cdx'  TAG 'FF'  MODE LMDB  ASC
+     5 -3       -3       -3         -3   -3       -3       -3     
+     7 2        2.5      2.5        2    2.5      2.5      2.5    
+     4 5        5        5          5    5        5        5      
+     2 10       10       10         10   10       10       10     
+     3 30       30       30         30   30       30       30     
+     1 40       40       40         40   40       40       40     
+     6 100      100      100        100  100      100      100    
+7 cdx(lmdb) indexed record(s) (tag=FF) listed (limit 20). Use LIST ALL to show more.
+Cursor: Area 0 of 0 ... 511  Physical Recno 6, Logical Row 6
+. ORDER_II
+. SET ORDER: CDX TAG 'II' (ASC)
+. .       NI       ND       FF         II   BB       YY       CC     
+; ORDER: file 'C:\Users\deral\AppData\Local\Temp\claude\s\997713085425\scratchpad\numsort\indexes\NS.cdx'  TAG 'II'  MODE LMDB  ASC
+     5 -3       -3       -3         -3   -3       -3       -3     
+     7 2        2.5      2.5        2    2.5      2.5      2.5    
+     4 5        5        5          5    5        5        5      
+     2 10       10       10         10   10       10       10     
+     3 30       30       30         30   30       30       30     
+     1 40       40       40         40   40       40       40     
+     6 100      100      100        100  100      100      100    
+7 cdx(lmdb) indexed record(s) (tag=II) listed (limit 20). Use LIST ALL to show more.
+Cursor: Area 0 of 0 ... 511  Physical Recno 6, Logical Row 6
+. ORDER_BB
+. SET ORDER: CDX TAG 'BB' (ASC)
+. .       NI       ND       FF         II   BB       YY       CC     
+; ORDER: file 'C:\Users\deral\AppData\Local\Temp\claude\s\997713085425\scratchpad\numsort\indexes\NS.cdx'  TAG 'BB'  MODE LMDB  ASC
+     5 -3       -3       -3         -3   -3       -3       -3     
+     7 2        2.5      2.5        2    2.5      2.5      2.5    
+     4 5        5        5          5    5        5        5      
+     2 10       10       10         10   10       10       10     
+     3 30       30       30         30   30       30       30     
+     1 40       40       40         40   40       40       40     
+     6 100      100      100        100  100      100      100    
+7 cdx(lmdb) indexed record(s) (tag=BB) listed (limit 20). Use LIST ALL to show more.
+Cursor: Area 0 of 0 ... 511  Physical Recno 6, Logical Row 6
+. ORDER_YY
+. SET ORDER: CDX TAG 'YY' (ASC)
+. .       NI       ND       FF         II   BB       YY       CC     
+; ORDER: file 'C:\Users\deral\AppData\Local\Temp\claude\s\997713085425\scratchpad\numsort\indexes\NS.cdx'  TAG 'YY'  MODE LMDB  ASC
+     5 -3       -3       -3         -3   -3       -3       -3     
+     7 2        2.5      2.5        2    2.5      2.5      2.5    
+     4 5        5        5          5    5        5        5      
+     2 10       10       10         10   10       10       10     
+     3 30       30       30         30   30       30       30     
+     1 40       40       40         40   40       40       40     
+     6 100      100      100        100  100      100      100    
+7 cdx(lmdb) indexed record(s) (tag=YY) listed (limit 20). Use LIST ALL to show more.
+Cursor: Area 0 of 0 ... 511  Physical Recno 6, Logical Row 6
+. ORDER_CC
+. SET ORDER: CDX TAG 'CC' (ASC)
+. .       NI       ND       FF         II   BB       YY       CC     
+; ORDER: file 'C:\Users\deral\AppData\Local\Temp\claude\s\997713085425\scratchpad\numsort\indexes\NS.cdx'  TAG 'CC'  MODE LMDB  ASC
+     5 -3       -3       -3         -3   -3       -3       -3     
+     2 10       10       10         10   10       10       10     
+     6 100      100      100        100  100      100      100    
+     7 2        2.5      2.5        2    2.5      2.5      2.5    
+     3 30       30       30         30   30       30       30     
+     1 40       40       40         40   40       40       40     
+     4 5        5        5          5    5        5        5      
+7 cdx(lmdb) indexed record(s) (tag=CC) listed (limit 20). Use LIST ALL to show more.
+Cursor: Area 0 of 0 ... 511  Physical Recno 4, Logical Row 4
+. SEEKS
+. SET ORDER: CDX TAG 'NI' (ASC)
+. Found at 3.
+. Found at 5.
+. Found at 7.
+. Not found.
+. SET ORDER: CDX TAG 'ND' (ASC)
+. Found at 7.
+. Found at 3.
+. Found at 7.
+. SET ORDER: CDX TAG 'YY' (ASC)
+. Found at 6.
+. -3 -> 5
+2.5 -> 7
+5 -> 4
+10 -> 2
+30 -> 3
+40 -> 1
+100 -> 6
+LMDB: DUMP: printed 7
+. SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini

@@ -718,9 +718,9 @@
     @{ Id='lmdb.insert-maintained'; Group='lmdb'; Kind='dml'; Flavor='lmdb'
        CliSetup='T14'
        Steps=@("INSERT INTO T14 (SID, LNAME) VALUES (5, 'AAAAA')")
-       CliCheck=@('USE T14', 'SET INDEX TO T14', 'SET ORDER TO TAG LNAME', 'GO TOP', '? "L_TOP:" + (ALLTRIM(LNAME) = "AAAAA")', 'SEEK? L_SEEK "AAAAA"', 'SET ORDER TO TAG SID', 'SEEK? S_SEEK 5', '? "S_ROW:" + (ALLTRIM(LNAME) = "AAAAA")')
-       Want=@{ Rc='SQL_SUCCESS'; Rows=1; TableBytes='changed'; CliTrue=@('L_TOP','L_SEEK','S_SEEK','S_ROW') }
-       Why='WM-14: an ODBC INSERT adds its key to every LMDB tag inside the commit. The CLI, in another process, finds the new row first in the LNAME order and by SEEK in both, with no rebuild. (Not GO TOP on SID: an LMDB numeric tag orders its keys as left-aligned text, 10 30 40 5, in the CLI too; recorded in s15.1 WM-14.)' }
+       CliCheck=@('USE T14', 'SET INDEX TO T14', 'SET ORDER TO TAG LNAME', 'GO TOP', '? "L_TOP:" + (ALLTRIM(LNAME) = "AAAAA")', 'SEEK? L_SEEK "AAAAA"', 'SET ORDER TO TAG SID', 'SEEK? S_SEEK 5', '? "S_ROW:" + (ALLTRIM(LNAME) = "AAAAA")', 'GO TOP', '? "S_TOP:" + (ALLTRIM(LNAME) = "AAAAA")', 'GO BOTTOM', '? "S_BOTTOM:" + (ALLTRIM(LNAME) = "MILLER")')
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; TableBytes='changed'; CliTrue=@('L_TOP','L_SEEK','S_SEEK','S_ROW','S_TOP','S_BOTTOM') }
+       Why='WM-14: an ODBC INSERT adds its key to every LMDB tag inside the commit. The CLI, in another process, finds the new row first in the LNAME order and by SEEK in both, with no rebuild, and the numeric SID tag walks in numeric order: 5 first, 40 last (0.3.0 ordered it as text, 10 30 40 5; fixed in 0.3.1, xindex/lmdb_key.hpp).' }
     @{ Id='lmdb.update-maintained'; Group='lmdb'; Kind='dml'; Flavor='lmdb'
        CliSetup='T14'
        Steps=@("UPDATE T14 SET LNAME = 'BBBBB', SID = 1 WHERE SID = 30")

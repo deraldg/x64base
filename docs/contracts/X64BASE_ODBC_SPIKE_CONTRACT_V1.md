@@ -426,7 +426,10 @@ needs-rebuild (`NEEDS_REBUILD=1` in its `.meta`); while marked, the driver
 refuses writes `HY000` and the CLI refuses the index at `SET ORDER`, until
 `BUILDLMDB` rebuilds it and clears the mark. On a network share a table with
 a bound `.cdx` stays readable and refuses writes `0A000` in both flavors:
-LMDB is not used over SMB. Probes `lmdb.*`.
+LMDB is not used over SMB. Numeric fields key in numeric order
+(`xindex/lmdb_key.hpp`, from 0.3.1); an env whose `.meta` lacks `KEY_FORMAT=2`
+and has a non-empty numeric tag is refused `HY000` until `BUILDLMDB`. Probes
+`lmdb.*`.
 
 **Version and flavors (owner 2026-12-05).** `bindings/odbc/CMakeLists.txt`
 holds the driver version (`X64BASE_ODBC_VERSION`, first set to 0.2.0) and its

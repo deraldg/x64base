@@ -1,0 +1,155 @@
+datarun: staging D:\code\ccode\build\src\Release\dottalkpp.exe
+         chosen by timestamp from 8 candidate(s); built 0.5 min ago.
+         other candidate(s), newest first:
+           D:\code\ccode\build\test-work\cnx_every_tag\bin\dottalkpp.exe  (12/5/2026 5:01:24 PM)
+           D:\code\ccode\build\test-work\inx_commit_routing\bin\dottalkpp.exe  (12/5/2026 5:01:24 PM)
+           D:\code\ccode\build\test-work\sqlsel_statement_result_seam\bin\dottalkpp.exe  (12/5/2026 5:01:24 PM)
+           D:\code\ccode\build\uidef-native\src\Release\dottalkpp.exe  (9/18/2026 11:05:01 AM)
+           D:\code\ccode\build\core-vcpkg\src\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\core-vcpkg\stage-proof\bin\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\src\Debug\dottalkpp.exe  (7/27/2026 2:04:15 PM)
+[32mINIT: Paths
+  BIN        : D:\code\ccode\dottalkpp\bin
+  DATA       : D:\code\ccode\dottalkpp\data
+  DBF        : D:\code\ccode\dottalkpp\data\dbf
+  INDEXES    : D:\code\ccode\dottalkpp\data\indexes
+  LMDB       : D:\code\ccode\dottalkpp\data\lmdb
+  WORKSPACES : D:\code\ccode\dottalkpp\data\workspaces
+  SCHEMAS    : D:\code\ccode\dottalkpp\data\schemas
+  PROJECTS   : D:\code\ccode\dottalkpp\data\projects
+  SCRIPTS    : D:\code\ccode\dottalkpp\data\scripts
+  TESTS      : D:\code\ccode\dottalkpp\data\tests
+  HELP       : D:\code\ccode\dottalkpp\data\help
+  LOGS       : D:\code\ccode\dottalkpp\data\logs
+  SYS        : D:\code\ccode\dottalkpp\data\sys
+  TMP        : D:\code\ccode\dottalkpp\data\tmp
+INIT: processing system .ini D:\code\ccode\dottalkpp\bin\dottalkpp.ini
+INIT: processing user .ini D:\code\ccode\dottalkpp\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+dottalk++ beta 1.c, 59335e08  (Dec 05 2026 17:44:23)
+DotTalk++ build Dec 05 2026 17:44:23
+SQLite available: 1, version: 3.50.4
+[0m         [33m*[0m
+[0m         [32m^[0m
+[0m        [32m^[31mo[32m^[0m
+[0m       [32m^^[36m#[32m^^[0m
+[0m      [32m^^^[33m*[32m^^^[0m
+[0m     [32m^^[33m+[32m^^^^^^[0m
+[0m    [32m^^^^^[31mo[32m^^^^^[0m
+[0m   [32m^^^[36m#[32m^^^^^[33m+[32m^^^[0m
+[0m  [32m^^[31mo[32m^^^^[33m*[32m^^^^^^^[0m
+[0m [32m^^^^^[33m+[32m^^^^^^[31mo[32m^^^^[0m
+[32m^^^^[36m#[32m^^^^[31mo[32m^^^^[33m+[32m^^^^[0m
+[0m         [37m|||[0m
+[0m         [37m|||[0m
+EDU_BIBLETALK: opened BibleTalk seed biblebase\bible_kjv_x64.sqlite
+BibleTalk Quote
+  Job 11:12
+  For vain men would be wise, though man be born like a wild ass’s colt.
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. Echo is ON
+. STOP_ON_ERROR: threshold set to OFF
+. SETPATH: DBF = D:\code\ccode\dottalkpp\data\DBF\SANDBOX
+. SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\INDEXES\SANDBOX
+. SETPATH: LMDB = D:\code\ccode\dottalkpp\data\LMDB\SANDBOX
+. REL: cleared all
+Closed.
+. ERASE: Table not found: NUMORD.dbf
+. Created D:\code\ccode\dottalkpp\data\DBF\SANDBOX\NUMORD.dbf [X64]
+Opened D:\code\ccode\dottalkpp\data\dbf\sandbox\NUMORD.dbf with 0 records.
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . CDX: created: "D:\code\ccode\dottalkpp\data\INDEXES\SANDBOX\NUMORD.cdx"
+. CDX ADDTAG: added 'NI'.
+. CDX ADDTAG: added 'ND'.
+. CDX ADDTAG: added 'FF'.
+. CDX ADDTAG: added 'II'.
+. CDX ADDTAG: added 'BB'.
+. CDX ADDTAG: added 'YY'.
+. BUILDLMDB: target container D:\code\ccode\dottalkpp\data\INDEXES\SANDBOX\NUMORD.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\LMDB\SANDBOX\NUMORD.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] NI : OK
+ [2] ND : OK
+ [3] FF : OK
+ [4] II : OK
+ [5] BB : OK
+ [6] YY : OK
+BUILDLMDB: done OK=6 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\INDEXES\SANDBOX\NUMORD.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\LMDB\SANDBOX\NUMORD.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+. Closed.
+. Opened NUMORD (v64) : Record count 9
+Valid Index/Indices   : CDX, CNX
+Auto-attached order: NUMORD.cdx (tag: NI)
+. SET INDEX: CDX attached
+  Container: NUMORD.cdx
+  LMDB env : D:\code\ccode\dottalkpp\data\LMDB\SANDBOX\NUMORD.cdx.d
+Use SET ORDER TO TAG <tag>
+. SET ORDER: CDX TAG 'NI' (ASC)
+. . NI_TOP:.T.
+. . NI_FOURTH:.T.
+. . NI_BOTTOM:.T.
+. SET ORDER: CDX TAG 'ND' (ASC)
+. . ND_TOP:.T.
+. . ND_FOURTH:.T.
+. . ND_BOTTOM:.T.
+. SET ORDER: CDX TAG 'FF' (ASC)
+. . FF_TOP:.T.
+. . FF_BOTTOM:.T.
+. SET ORDER: CDX TAG 'II' (ASC)
+. . II_TOP:.T.
+. . II_BOTTOM:.T.
+. SET ORDER: CDX TAG 'BB' (ASC)
+. . BB_TOP:.T.
+. . BB_BOTTOM:.T.
+. SET ORDER: CDX TAG 'YY' (ASC)
+. . YY_TOP:.T.
+. . YY_SECOND:.T.
+. . YY_BOTTOM:.T.
+. SET ORDER: CDX TAG 'ND' (ASC)
+. Found at 8.
+. SEEK_ND_25:.T.
+. Found at 8.
+. SEEK_ND_250:.T.
+. SET ORDER: CDX TAG 'NI' (ASC)
+. Found at 3.
+. SEEK_NI_NEG:.T.
+. Found at 7.
+. SEEK_NI_100:.T.
+. . . . . . . SET ORDER: CDX TAG 'NI' (ASC)
+. . MAINT_NI_TOP:.T.
+. . MAINT_NI_BOTTOM:.T.
+. Found at 7.
+. MAINT_NI_SEEK1:.T.
+. SET ORDER: CDX TAG 'YY' (ASC)
+. . MAINT_YY_TOP:.T.
+. . MAINT_YY_SECOND:.T.
+. SET ORDER: CDX TAG 'II' (ASC)
+. . MAINT_II_TOP:.T.
+. . MAINT_II_ZERO:.T.
+. -10 -> 3
+-3 -> 6
+0 -> 9
+0 -> 10
+2 -> 8
+5 -> 5
+10 -> 2
+30 -> 4
+40 -> 1
+100 -> 7
+LMDB: DUMP: printed 10
+. REL: cleared all
+Closed.
+. ERASE: deleting 4 file(s) for table: NUMORD
+  Deleted: NUMORD.dbf
+  Deleted: NUMORD.cdx
+  Deleted: NUMORD.cdx.meta
+  Deleted: NUMORD.cdx.d  (3 entries)
+ERASE complete. Deleted: 4, Failed: 0
+. SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini

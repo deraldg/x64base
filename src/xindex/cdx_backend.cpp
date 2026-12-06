@@ -10,6 +10,7 @@
 // src/xindex/cdx_backend.cpp
 #include "xindex/cdx_backend.hpp"
 #include "xindex/null_key.hpp"   // AIF-169 P4: NULL in a key
+#include "xindex/lmdb_key.hpp"   // numeric keys in numeric order
 
 #include "xbase.hpp"
 
@@ -36,6 +37,7 @@ void CdxBackend::erase(const Key&, RecNo) {}
 std::unique_ptr<Cursor> CdxBackend::seek(const Key&) const { return {}; }
 std::unique_ptr<Cursor> CdxBackend::scan(const Key&, const Key&) const { return {}; }
 void CdxBackend::setTag(const std::string&) {}
+bool CdxBackend::hasNonEmptyTag(const std::string&) const { return false; }
 bool CdxBackend::seekRecnoUserKey(const std::string&, std::uint64_t&, std::string& out_err) const {
     out_err = "LMDB not available in this build";
     return false;
@@ -307,6 +309,22 @@ bool CdxBackend::open_dbi_for_tag_(MDB_txn* txn,
     return true;
 }
 
+bool CdxBackend::hasNonEmptyTag(const std::string& tag_upper) const {
+    if (!env_) return false;
+    MDB_txn* txn = nullptr;
+    if (mdb_txn_begin(env_, nullptr, MDB_RDONLY, &txn) != MDB_SUCCESS) return false;
+    bool result = false;
+    MDB_dbi dbi = 0;
+    unsigned int flags = 0;
+    std::string err;
+    if (open_dbi_for_tag_(txn, upper_copy_(trim_copy_(tag_upper)), dbi, flags, err)) {
+        MDB_stat st{};
+        if (mdb_stat(txn, dbi, &st) == MDB_SUCCESS) result = st.ms_entries > 0;
+    }
+    mdb_txn_abort(txn);
+    return result;
+}
+
 std::string CdxBackend::base_key_from_kv_(const MDB_val& k) const {
     if (!composite_mode_) return bytes_to_string_(k);
     if (k.mv_size <= 8) return {};
@@ -387,26 +405,24 @@ void CdxBackend::rebuild() {
             if (!area_.gotoRec64(rn) || !area_.readCurrent()) continue;
             if (area_.isDeleted()) continue;
 
-            std::string s = area_.get(fld);
-            if (is_char) {
-                for (char& c : s) {
-                    c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-                }
-            }
-
-            if (keylen > 0) {
-                if (static_cast<int>(s.size()) > keylen) s.resize(static_cast<std::size_t>(keylen));
-                if (static_cast<int>(s.size()) < keylen) s.append(static_cast<std::size_t>(keylen - static_cast<int>(s.size())), ' ');
-            }
-
+            // lmdb_key.hpp: the one key builder (numeric fields key in
+            // numeric order). A zero-length field keeps its text unpadded.
+            const std::string raw = area_.get(fld);
             Key base;
-            base.reserve(s.size());
-            base.insert(base.end(), s.begin(), s.end());
+            if (keylen > 0 || lmdbkey::is_numeric_type(fdef.type)) {
+                base = lmdbkey::base_key(fdef.type, static_cast<std::size_t>(keylen > 0 ? keylen : 0), raw);
+            } else {
+                std::string s = raw;
+                if (is_char) {
+                    for (char& c : s) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+                }
+                base.assign(s.begin(), s.end());
+            }
 
             // AIF-169 P4: the same rule IndexManager's seam keys follow, so a
             // rebuilt tag and an edited one agree byte for byte.
             if (nullkey::cell_is_null(area_, fld)) {
-                base = nullkey::null_key(static_cast<std::size_t>(keylen > 0 ? keylen : 0));
+                base = nullkey::null_key(lmdbkey::base_key_length(fdef.type, static_cast<std::size_t>(keylen > 0 ? keylen : 0)));
             } else {
                 base = nullkey::value_key(base, nullkey::field_keys_carry_class(area_, fld));
             }
@@ -770,10 +786,25 @@ bool CdxBackend::seekRecnoUserKey(const std::string& user_key, std::uint64_t& ou
         return false;
     }
 
-    const auto user_norm = norm_key_(user_key);
+    auto user_norm = norm_key_(user_key);
     if (user_norm.empty()) {
         out_err = "empty key";
         return false;
+    }
+
+    // A numeric tag stores lmdb_key.hpp's numeric form, so the probe is the
+    // whole numeric key of the user's number: 30, 30.0 and 30.00 all find 30.
+    // Text that is not a number cannot equal a stored value.
+    {
+        const int f1 = tag_field1_();
+        if (f1 > 0 && lmdbkey::is_numeric_type(area_.fields()[static_cast<std::size_t>(f1 - 1)].type)) {
+            bool neg = false; std::string digits; int e10 = 0;
+            if (!lmdbkey::parse_decimal(user_key, neg, digits, e10)) {
+                out_err = "not found";
+                return false;
+            }
+            user_norm = lmdbkey::numeric_key(user_key);
+        }
     }
 
     // AIF-169 P4: on a tag over a nullable field every value key starts with

@@ -1,0 +1,35 @@
+pinocchio ENROLL (5,501,358 rows, tags SID and CLS_ID), Windows x64 host, 2026-12-05.
+Attempt 1, MAPSIZE 1100M:
+Use SET ORDER TO TAG <tag>
+. BUILDLMDB: target container D:\code\ccode\dottalkpp\data\indexes\pinocchio\ENROLL.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\lmdb\pinocchio\ENROLL.cdx.d
+BUILDLMDB: mapsize         1153433600 bytes (1100 MiB)
+BUILDLMDB: auto-confirmed rebuild of existing env.
+BUILDLMDB: releasing active index/order before rebuild.
+BUILDLMDB: put failed for tag SID rec 4917866: -30792 (MDB_MAP_FULL: Environment mapsize limit reached)
+BUILDLMDB: put failed for tag CLS_ID rec 5471532: -30792 (MDB_MAP_FULL: Environment mapsize limit reached)
+BUILDLMDB: failed to build LMDB environment.
+Use SET ORDER TO TAG <tag>
+. SET ORDER: openCdx: the LMDB index of D:\code\ccode\dottalkpp\data\dbf\pinocchio\ENROLL.dbf was built before numeric keys were stored in numeric order (tag SID); run BUILDLMDB to rebuild it [container=D:\code\ccode\dottalkpp\data\indexes\pinocchio\ENROLL.cdx, env=D:\code\ccode\dottalkpp\data\lmdb\pinocchio\ENROLL.cdx.d]
+
+Attempt 2, MAPSIZE 3072M:
+NOINDEX: auto-attach skipped (physical order).
+Use SET ORDER TO TAG <tag>
+. BUILDLMDB: target container D:\code\ccode\dottalkpp\data\indexes\pinocchio\ENROLL.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\lmdb\pinocchio\ENROLL.cdx.d
+BUILDLMDB: mapsize         3221225472 bytes (3072 MiB)
+BUILDLMDB: auto-confirmed rebuild of existing env.
+BUILDLMDB: releasing active index/order before rebuild.
+BUILDLMDB: done OK=2 tags rebuilt.
+NOINDEX: auto-attach skipped (physical order).
+Use SET ORDER TO TAG <tag>
+. SET ORDER: CDX TAG 'SID' (ASC)
+. . 1
+
+Name         Length
+----         ------
+data.mdb 3221225472
+lock.mdb       8192
+
+
+[exited with code 0]

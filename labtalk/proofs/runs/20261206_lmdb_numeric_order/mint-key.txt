@@ -1,0 +1,93 @@
+datarun: staging D:\code\ccode\build\src\Release\dottalkpp.exe
+         chosen by timestamp from 8 candidate(s); built 1.4 min ago.
+         other candidate(s), newest first:
+           D:\code\ccode\build\test-work\cnx_every_tag\bin\dottalkpp.exe  (12/5/2026 5:01:24 PM)
+           D:\code\ccode\build\test-work\inx_commit_routing\bin\dottalkpp.exe  (12/5/2026 5:01:24 PM)
+           D:\code\ccode\build\test-work\sqlsel_statement_result_seam\bin\dottalkpp.exe  (12/5/2026 5:01:24 PM)
+           D:\code\ccode\build\uidef-native\src\Release\dottalkpp.exe  (9/18/2026 11:05:01 AM)
+           D:\code\ccode\build\core-vcpkg\src\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\core-vcpkg\stage-proof\bin\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\src\Debug\dottalkpp.exe  (7/27/2026 2:04:15 PM)
+[32mINIT: Paths
+  BIN        : D:\code\ccode\dottalkpp\bin
+  DATA       : D:\code\ccode\dottalkpp\data
+  DBF        : D:\code\ccode\dottalkpp\data\dbf
+  INDEXES    : D:\code\ccode\dottalkpp\data\indexes
+  LMDB       : D:\code\ccode\dottalkpp\data\lmdb
+  WORKSPACES : D:\code\ccode\dottalkpp\data\workspaces
+  SCHEMAS    : D:\code\ccode\dottalkpp\data\schemas
+  PROJECTS   : D:\code\ccode\dottalkpp\data\projects
+  SCRIPTS    : D:\code\ccode\dottalkpp\data\scripts
+  TESTS      : D:\code\ccode\dottalkpp\data\tests
+  HELP       : D:\code\ccode\dottalkpp\data\help
+  LOGS       : D:\code\ccode\dottalkpp\data\logs
+  SYS        : D:\code\ccode\dottalkpp\data\sys
+  TMP        : D:\code\ccode\dottalkpp\data\tmp
+INIT: processing system .ini D:\code\ccode\dottalkpp\bin\dottalkpp.ini
+INIT: processing user .ini D:\code\ccode\dottalkpp\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+dottalk++ beta 1.c, 59335e08  (Dec 05 2026 17:44:23)
+DotTalk++ build Dec 05 2026 17:44:23
+SQLite available: 1, version: 3.50.4
+[0m         [33m*[0m
+[0m         [32m^[0m
+[0m        [32m^[31mo[32m^[0m
+[0m       [32m^^[36m#[32m^^[0m
+[0m      [32m^^^[33m*[32m^^^[0m
+[0m     [32m^^[33m+[32m^^^^^^[0m
+[0m    [32m^^^^^[31mo[32m^^^^^[0m
+[0m   [32m^^^[36m#[32m^^^^^[33m+[32m^^^[0m
+[0m  [32m^^[31mo[32m^^^^[33m*[32m^^^^^^^[0m
+[0m [32m^^^^^[33m+[32m^^^^^^[31mo[32m^^^^[0m
+[32m^^^^[36m#[32m^^^^[31mo[32m^^^^[33m+[32m^^^^[0m
+[0m         [37m|||[0m
+[0m         [37m|||[0m
+EDU_BIBLETALK: opened BibleTalk seed biblebase\bible_kjv_x64.sqlite
+BibleTalk Quote
+  Psalms 33:17
+  An horse is a vain thing for safety: neither shall he deliver any by his great strength.
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. Echo is ON
+. STOP_ON_ERROR: threshold set to OFF
+. SETPATH: DBF = D:\code\ccode\dottalkpp\data\DBF\SANDBOX
+. SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\INDEXES\SANDBOX
+. SETPATH: LMDB = D:\code\ccode\dottalkpp\data\LMDB\SANDBOX
+. REL: cleared all
+Closed.
+. ERASE: Table not found: WM11PK.dbf
+. Created D:\code\ccode\dottalkpp\data\DBF\SANDBOX\WM11PK.dbf [X64]
+Opened D:\code\ccode\dottalkpp\data\dbf\sandbox\WM11PK.dbf with 0 records.
+. Closed.
+. Opened WM11PK (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+. UNIQUE PRIMARY for FIELD KID.
+. . . . . SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+. MODE: SQL (session only; prompt and aliases updated).
+sql> SQLSEL: transaction begun; the first DML statement will take its table fence.
+sql> SQLSEL: INSERT staged 1 row(s) in the active transaction.
+sql> SQLSEL: INSERT staged 1 row(s) in the active transaction.
+sql> SQLSEL: transaction committed.
+sql> MODE: NATIVE (session only; prompt and aliases updated).
+. ROLLBACK: discarded 0 change(s).
+SQLSEL: transaction rolled back -- KID: is the PRIMARY key and cannot be written. A primary key is minted when the row is created and never edited afterwards, which is what makes it unique without a duplicate search. Nothing was changed..
+SQLSEL: INSERT refused -- KID: is the PRIMARY key and cannot be written. A primary key is minted when the row is created and never edited afterwards, which is what makes it unique without a duplicate search. Nothing was changed..
+. .       KID    KLBL       
+     1 1      APPEND1    
+     2 2      APPEND2    
+     3 3      SQL3       
+     4 4      TX4        
+     5 5      TX5        
+5 record(s) listed (limit 20). Use LIST ALL to show more.
+Cursor: Area 0 of 0 ... 511  Physical Recno 5, Logical Row 5
+. REL: cleared all
+Closed.
+. ERASE: deleting 1 file(s) for table: WM11PK
+  Deleted: WM11PK.dbf
+ERASE complete. Deleted: 1, Failed: 0
+. SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini

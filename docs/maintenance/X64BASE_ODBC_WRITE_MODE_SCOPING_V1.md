@@ -1975,9 +1975,10 @@ order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when 
     and the old one is not); `lmdb.share-refused`. The runner gained
     `CliSetup` / `CliCheck` scripts (presets `T14`, `T14-ONE`) and the gradings
     `CliTrue`, `CliFalse` and `CliLike`.
-  - **Found, not fixed:** an LMDB tag on a numeric field orders its keys as
-    left-aligned text in the CLI too (10, 30, 40, 5), so the probes check
-    numeric tags with `SEEK`, not with GO TOP. And `openCdx` writes a `.meta`
+  - **Found:** an LMDB tag on a numeric field orders its keys as
+    left-aligned text in the CLI too (10, 30, 40, 5), so the probes checked
+    numeric tags with `SEEK`, not with GO TOP. Fixed the same day; see
+    "LMDB numeric key order" below. And `openCdx` writes a `.meta`
     sidecar before it learns the env is missing, which is why the driver
     checks the env directory first: otherwise a refused write would leave a
     new file behind.
@@ -1990,6 +1991,59 @@ order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when 
     (`ODBC_INSPECTION_20261205-171550`, `SQL_DRIVER_VER` `00.03.0000 nolmdb`),
     lmdb 205 PASS (`ODBC_INSPECTION_20261205-171748`, `00.03.0000 lmdb`),
     lmdb driver ctest 5/5.
+- **LMDB numeric key order (2026-12-06, review-needed until committed; owner
+  "priorty fix cli index bug", and "yes" to keeping a format check plus a
+  one-time BUILDLMDB sweep).** An engine fix found through WM-14; driver 0.3.1.
+  - **Measured, before:** an LMDB-backed CDX tag on N (with and without
+    decimals), F, I, B or Y ordered 40, 10, 30, 5, -3, 100, 2.5 as -3, 10,
+    100, 2.5, 30, 40, 5: text order. C fields holding digits order as text,
+    which is correct. CNX and the native CDX compare parsed numbers and were
+    never affected. Cause: every LMDB key builder stored the field's get() text,
+    trimmed and padded on the right.
+  - **Fix:** `include/xindex/lmdb_key.hpp`, one key builder for BUILDLMDB,
+    `CdxBackend::rebuild`, IndexManager's seam keys (per-row maintenance,
+    ordered stepping, the SQLSEL join probe), SEEK's keyed fast path, the help
+    catalog's own LMDB rebuild (`message_catalog.cpp`, MSGID is N(10,0)) and
+    LMDB SCAN bounds. A number keys as a fixed 34-byte decimal form whose byte
+    order is numeric order: sign class, decimal exponent, 32 significant
+    digits, complemented for a negative; built from the text, so no
+    floating-point rounding, and 30, 30.0 and 30.00 are one key. A blank N or
+    F keys below every value (the CNX rule). I, B and Y have no blank, so a
+    blank reads as zero: measured, a Y tag kept a stale blank entry when APPEND
+    keyed the new row blank and a later REPLACE of another field rewrote it as
+    0; the pre-fix binary does the same.
+  - **SEEK** on a numeric field compares numbers (`cmd_seek.cpp`), on every
+    backend: `SEEK 30` finds 30.00 and SET NEAR follows numeric order.
+    **Behaviour change**, previously a text compare. LMDB DUMP and SCAN show a
+    numeric key as its number.
+  - **Format check:** BUILDLMDB writes `KEY_FORMAT=2` to the container's `.meta`
+    after rebuilding every tag (MSGMGR SEED stamps the catalog containers it
+    rebuilds). `openCdx` refuses an env without it that has a non-empty tag on a
+    numeric field: "was built before numeric keys were stored in numeric order
+    (tag NI); run BUILDLMDB to rebuild it". Envs of character and date tags
+    open as before. **Behaviour change:** every existing LMDB index with a
+    numeric tag is refused until BUILDLMDB.
+  - **Proof,** `labtalk/proofs/runs/20261206_lmdb_numeric_order/`: before and
+    after over every numeric type; `dottalkpp/data/scripts/lmdb_numeric_order_probe.dts`
+    26 of 26 true (the pre-fix binary: 14 true, 12 false, the negative
+    control); the old-format refusal and its BUILDLMDB recovery. ODBC probe
+    `lmdb.insert-maintained` now also walks the SID tag: 5 first, 40 last.
+  - **Gates at 0.3.1,** same directory: journal 121/121, CTest 51/51, SQLSEL
+    18 specs PASS, driver ctest 5/5 in each flavor, inspection nolmdb 197 PASS
+    (`ODBC_INSPECTION_20261205-175147`), lmdb 205 PASS
+    (`ODBC_INSPECTION_20261205-175359`). Curated first ran 37/39: MWXSHAKE and
+    METAREPORT open x64 tables whose LMDB envs were old-format and refused.
+    After the sweep, `curated-after-sweep.txt`: 39 run, 0 failed.
+  - **One-time sweep** (`sweep-dryrun.txt`, `sweep-run.txt`): every `*.cdx.d`
+    under `dottalkpp/data` outside the promotion backups. 63 rebuilt (pinocchio
+    ENROLL by hand, `sweep-pinocchio-enroll.txt`: 5.5 million rows filled a 1100
+    MiB map with 34-byte keys and needed 3072 MiB), 72 opened as they were. The
+    28 skipped are envs with no `.cdx` container (orphans that nothing opens:
+    `adbf_*`, root `STUDENTS`, `HIERNODE`, sandbox `PYDT_*` and scratch), help
+    `commands` (a v32 table that never attaches a CDX) and the four
+    `metadata/portal` SYS tables, whose tags are on character fields and open
+    unchanged (checked by SET ORDER). Left stale on purpose:
+    `datadict_promotion_backups`, which are copies.
 ### 15.2 T-field time zone: what is measured today, and the ruling
 
 Asked 2026-12-04 before SQL datetime literals are coded (owner: "utc i would

@@ -1,0 +1,211 @@
+[32mINIT: Paths
+  BIN        : D:\code\ccode\build\test-work\cnx_every_tag\bin
+  DATA       : D:\code\ccode\build\test-work\cnx_every_tag\data
+  DBF        : D:\code\ccode\build\test-work\cnx_every_tag\data\dbf
+  INDEXES    : D:\code\ccode\build\test-work\cnx_every_tag\data\indexes
+  LMDB       : D:\code\ccode\build\test-work\cnx_every_tag\data\lmdb
+  WORKSPACES : D:\code\ccode\build\test-work\cnx_every_tag\data\workspaces
+  SCHEMAS    : D:\code\ccode\build\test-work\cnx_every_tag\data\schemas
+  PROJECTS   : D:\code\ccode\build\test-work\cnx_every_tag\data\projects
+  SCRIPTS    : D:\code\ccode\build\test-work\cnx_every_tag\data\scripts
+  TESTS      : D:\code\ccode\build\test-work\cnx_every_tag\data\tests
+  HELP       : D:\code\ccode\build\test-work\cnx_every_tag\data\help
+  LOGS       : D:\code\ccode\build\test-work\cnx_every_tag\data\logs
+  SYS        : D:\code\ccode\build\test-work\cnx_every_tag\data\sys
+  TMP        : D:\code\ccode\build\test-work\cnx_every_tag\data\tmp
+INIT: no .ini file found in D:\code\ccode\build\test-work\cnx_every_tag\bin
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. Echo is ON
+. STOP_ON_ERROR: threshold set to OFF
+. SETPATH: DBF = D:\code\ccode\build\test-work\cnx_every_tag\data\DBF\SANDBOX
+. SETPATH: INDEXES = D:\code\ccode\build\test-work\cnx_every_tag\data\INDEXES\SANDBOX
+. SETPATH: LMDB = D:\code\ccode\build\test-work\cnx_every_tag\data\LMDB\SANDBOX
+. REL: cleared all
+Closed.
+. ERASE: Table not found: NUMORD.dbf
+. Created D:\code\ccode\build\test-work\cnx_every_tag\data\DBF\SANDBOX\NUMORD.dbf [X64]
+Opened D:\code\ccode\build\test-work\cnx_every_tag\data\dbf\SANDBOX\NUMORD.dbf with 0 records.
+. Appended blank record 1
+. REPLACE: Replaced field #1 at rec 1.
+. REPLACE: Replaced field #2 at rec 1.
+. REPLACE: Replaced field #3 at rec 1.
+. REPLACE: Replaced field #4 at rec 1.
+. REPLACE: Replaced field #5 at rec 1.
+. REPLACE: Replaced field #6 at rec 1.
+. Appended blank record 2
+. REPLACE: Replaced field #1 at rec 2.
+. REPLACE: Replaced field #2 at rec 2.
+. REPLACE: Replaced field #3 at rec 2.
+. REPLACE: Replaced field #4 at rec 2.
+. REPLACE: Replaced field #5 at rec 2.
+. REPLACE: Replaced field #6 at rec 2.
+. Appended blank record 3
+. REPLACE: Replaced field #1 at rec 3.
+. REPLACE: Replaced field #2 at rec 3.
+. REPLACE: Replaced field #3 at rec 3.
+. REPLACE: Replaced field #4 at rec 3.
+. REPLACE: Replaced field #5 at rec 3.
+. REPLACE: Replaced field #6 at rec 3.
+. Appended blank record 4
+. REPLACE: Replaced field #1 at rec 4.
+. REPLACE: Replaced field #2 at rec 4.
+. REPLACE: Replaced field #3 at rec 4.
+. REPLACE: Replaced field #4 at rec 4.
+. REPLACE: Replaced field #5 at rec 4.
+. REPLACE: Replaced field #6 at rec 4.
+. Appended blank record 5
+. REPLACE: Replaced field #1 at rec 5.
+. REPLACE: Replaced field #2 at rec 5.
+. REPLACE: Replaced field #3 at rec 5.
+. REPLACE: Replaced field #4 at rec 5.
+. REPLACE: Replaced field #5 at rec 5.
+. REPLACE: Replaced field #6 at rec 5.
+. Appended blank record 6
+. REPLACE: Replaced field #1 at rec 6.
+. REPLACE: Replaced field #2 at rec 6.
+. REPLACE: Replaced field #3 at rec 6.
+. REPLACE: Replaced field #4 at rec 6.
+. REPLACE: Replaced field #5 at rec 6.
+. REPLACE: Replaced field #6 at rec 6.
+. Appended blank record 7
+. REPLACE: Replaced field #1 at rec 7.
+. REPLACE: Replaced field #2 at rec 7.
+. REPLACE: Replaced field #3 at rec 7.
+. REPLACE: Replaced field #4 at rec 7.
+. REPLACE: Replaced field #5 at rec 7.
+. REPLACE: Replaced field #6 at rec 7.
+. Appended blank record 8
+. REPLACE: Replaced field #1 at rec 8.
+. REPLACE: Replaced field #2 at rec 8.
+. REPLACE: Replaced field #3 at rec 8.
+. REPLACE: Replaced field #4 at rec 8.
+. REPLACE: Replaced field #5 at rec 8.
+. REPLACE: Replaced field #6 at rec 8.
+. Appended blank record 9
+. REPLACE: Replaced field #1 at rec 9.
+. REPLACE: Replaced field #2 at rec 9.
+. REPLACE: Replaced field #3 at rec 9.
+. REPLACE: Replaced field #4 at rec 9.
+. REPLACE: Replaced field #5 at rec 9.
+. REPLACE: Replaced field #6 at rec 9.
+. CDX: created: "D:\code\ccode\build\test-work\cnx_every_tag\data\INDEXES\SANDBOX\NUMORD.cdx"
+. CDX ADDTAG: added 'NI'.
+. CDX ADDTAG: added 'ND'.
+. CDX ADDTAG: added 'FF'.
+. CDX ADDTAG: added 'II'.
+. CDX ADDTAG: added 'BB'.
+. CDX ADDTAG: added 'YY'.
+. BUILDLMDB: target container D:\code\ccode\build\test-work\cnx_every_tag\data\INDEXES\SANDBOX\NUMORD.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\build\test-work\cnx_every_tag\data\LMDB\SANDBOX\NUMORD.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] NI : OK
+ [2] ND : OK
+ [3] FF : OK
+ [4] II : OK
+ [5] BB : OK
+ [6] YY : OK
+BUILDLMDB: done OK=6 tags rebuilt.
+CDX container   : D:\code\ccode\build\test-work\cnx_every_tag\data\INDEXES\SANDBOX\NUMORD.cdx
+LMDB environment: D:\code\ccode\build\test-work\cnx_every_tag\data\LMDB\SANDBOX\NUMORD.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+. Closed.
+. Opened NUMORD (v64) : Record count 9
+Valid Index/Indices   : CDX, CNX
+Auto-attached order: NUMORD.cdx (tag: NI)
+. SET INDEX: CDX attached
+  Container: NUMORD.cdx
+  LMDB env : D:\code\ccode\build\test-work\cnx_every_tag\data\LMDB\SANDBOX\NUMORD.cdx.d
+Use SET ORDER TO TAG <tag>
+. SET ORDER: CDX TAG 'NI' (ASC)
+. Recno: 3
+. NI_TOP:.T.
+. Recno: 2
+. NI_FOURTH:.F.
+. Recno: 5
+. NI_BOTTOM:.F.
+. SET ORDER: CDX TAG 'ND' (ASC)
+. Recno: 3
+. ND_TOP:.T.
+. Recno: 2
+. ND_FOURTH:.F.
+. Recno: 5
+. ND_BOTTOM:.F.
+. SET ORDER: CDX TAG 'FF' (ASC)
+. Recno: 3
+. FF_TOP:.T.
+. Recno: 5
+. FF_BOTTOM:.F.
+. SET ORDER: CDX TAG 'II' (ASC)
+. Recno: 3
+. II_TOP:.T.
+. Recno: 5
+. II_BOTTOM:.F.
+. SET ORDER: CDX TAG 'BB' (ASC)
+. Recno: 3
+. BB_TOP:.T.
+. Recno: 5
+. BB_BOTTOM:.F.
+. SET ORDER: CDX TAG 'YY' (ASC)
+. Recno: 3
+. YY_TOP:.T.
+. Recno: 6
+. YY_SECOND:.T.
+. Recno: 5
+. YY_BOTTOM:.F.
+. SET ORDER: CDX TAG 'ND' (ASC)
+. Found at 8.
+. SEEK_ND_25:.T.
+. Not found.
+. SEEK_ND_250:.T.
+. SET ORDER: CDX TAG 'NI' (ASC)
+. Found at 3.
+. SEEK_NI_NEG:.T.
+. Found at 7.
+. SEEK_NI_100:.T.
+. Appended blank record 10
+. REPLACE: Replaced field #1 at rec 10.
+. REPLACE: Replaced field #2 at rec 10.
+. REPLACE: Replaced field #6 at rec 10.
+. Recno: 7
+. REPLACE: Replaced field #1 at rec 7.
+. SET ORDER: CDX TAG 'NI' (ASC)
+. Recno: 3
+. MAINT_NI_TOP:.F.
+. Recno: 5
+. MAINT_NI_BOTTOM:.F.
+. Found at 7.
+. MAINT_NI_SEEK1:.T.
+. SET ORDER: CDX TAG 'YY' (ASC)
+. Recno: 10
+. MAINT_YY_TOP:.T.
+. Recno: 3
+. MAINT_YY_SECOND:.T.
+. SET ORDER: CDX TAG 'II' (ASC)
+. Recno: 10
+. MAINT_II_TOP:.F.
+. Recno: 6
+. MAINT_II_ZERO:.F.
+.  -> 10
+-10 -> 3
+-3 -> 6
+0 -> 9
+10 -> 2
+100 -> 7
+2 -> 8
+30 -> 4
+40 -> 1
+5 -> 5
+LMDB: DUMP: printed 10
+. REL: cleared all
+Closed.
+. ERASE: deleting 4 file(s) for table: NUMORD
+  Deleted: NUMORD.dbf
+  Deleted: NUMORD.cdx
+  Deleted: NUMORD.cdx.meta
+  Deleted: NUMORD.cdx.d  (3 entries)
+ERASE complete. Deleted: 4, Failed: 0
+. SHUTDOWN: no shutdown.ini found in D:\code\ccode\build\test-work\cnx_every_tag\bin
