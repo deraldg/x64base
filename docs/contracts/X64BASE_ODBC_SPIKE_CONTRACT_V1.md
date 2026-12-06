@@ -407,22 +407,34 @@ is described before execution by running it once. Timestamp parameters
 render as ISO text under the s15.2 rule; fractional seconds are `22008`.
 Probes `wm11.*`; client scripts `tools/odbc_inspect/clients/`.
 
-**Indexes (OW7).** The driver builds xindex LEGACY (no LMDB; the DLL imports
+**Indexes (OW7).** The nolmdb flavor builds xindex LEGACY (no LMDB; the DLL imports
 no `lmdb.dll`). A CNX bound to a written table (beside it, its `indexes`
 folder, `<data root>/indexes`, or that folder's mirror of the table's place
 under `<data root>/dbf`) is maintained at commit for every tag and saved
 before the decision row. An unopenable bound CNX refuses the write `HY000`. A
-bound `.cdx` (LMDB) refuses the write `0A000` until WM-14. A commit decided but
+bound `.cdx` (LMDB) refuses the write `0A000` in the nolmdb flavor. A commit decided but
 not fully applied, and any recovery replay that writes rows, marks each bound
 CNX dirty; every opener rebuilds a dirty CNX. Probes `index.*`.
+
+**LMDB indexes (WM-14, lmdb flavor only).** The lmdb flavor writes a table
+with a bound `.cdx`: it opens the LMDB env the CLI built (`<data root>/lmdb`,
+the engine's LMDB path slot) and maintains every tag inside the commit, in
+one LMDB transaction. A missing or unopenable env refuses the write `HY000`
+and changes no file; the message names `BUILDLMDB`. A recovery replay that
+writes rows, and a decided commit not fully applied, mark the container
+needs-rebuild (`NEEDS_REBUILD=1` in its `.meta`); while marked, the driver
+refuses writes `HY000` and the CLI refuses the index at `SET ORDER`, until
+`BUILDLMDB` rebuilds it and clears the mark. On a network share a table with
+a bound `.cdx` stays readable and refuses writes `0A000` in both flavors:
+LMDB is not used over SMB. Probes `lmdb.*`.
 
 **Version and flavors (owner 2026-12-05).** `bindings/odbc/CMakeLists.txt`
 holds the driver version (`X64BASE_ODBC_VERSION`, first set to 0.2.0) and its
 flavor (`X64BASE_ODBC_FLAVOR`), and nothing else does: a generated header feeds
-`SQL_DRIVER_VER` and `SQL_DBMS_VER` (`00.02.0000 nolmdb`, the ODBC form plus the
+`SQL_DRIVER_VER` and `SQL_DBMS_VER` (`00.03.0000 nolmdb` or `00.03.0000 lmdb`, the ODBC form plus the
 flavor) and a generated resource feeds the DLL's file version. Two flavors are
 permanent, built from the same source: `nolmdb` (this clause's OW7 build, no
-LMDB linked or imported) and `lmdb` (WM-14). A driver release is tagged
+LMDB linked or imported) and `lmdb` (WM-14: LMDB linked in statically, DLL `x64base_odbc_lmdb.dll`, so the two install side by side under different driver names). A driver release is tagged
 `odbc-v<version>-<flavor>`, never `v*`, which would trigger the product
 release workflow. Notes: `bindings/odbc/RELEASE_NOTES.md`.
 

@@ -554,6 +554,10 @@ restore the disk `.cdx` LMDB route, maintain LMDB inside the commit through
 LEGACY build as the 32-bit and vRAM configuration. The harness then runs both
 builds.
 
+- **Status (WM-14, 2026-12-06):** done as the `lmdb` flavor beside `nolmdb`,
+  which stays. The 7.4 guard is lifted in lmdb only; a crash marks the LMDB
+  container needs-rebuild until `BUILDLMDB`. See s15.1 WM-14.
+
 ## 8. Memo (OW8)
 
 - **First slice:** an INSERT or UPDATE that names a memo column, or a binary
@@ -1927,6 +1931,65 @@ order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when 
     rerun on its own after the runner's host-id helper moved off WMI, which
     also fails once HKLM is redirected; the engine and driver were unchanged
     between that run and the rest.
+- **WM-14 done: the lmdb flavor** (2026-12-06, review-needed until committed;
+  owner "agree" to the plan: every LMDB tag maintained inside the commit, a
+  needs-rebuild mark after a crash, CLI-in-another-process tests, one DLL
+  with its own name, LMDB tables read-only on a share, both flavors released
+  as 0.3.0). The s7.4 guard is lifted in the lmdb flavor and kept in nolmdb.
+  - **Build** (`bindings/odbc/CMakeLists.txt`, new `bindings/odbc/vcpkg.json`):
+    `X64BASE_ODBC_FLAVOR=lmdb` turns on the vcpkg manifest feature `lmdb` with
+    triplet `x64-windows-static-md`, defines `DOTTALK_WITH_INDEX=1`, and names
+    the DLL `x64base_odbc_lmdb.dll`. LMDB is linked in statically: the DLL
+    imports only system and CRT DLLs (no `lmdb.dll`), measured with `dumpbin
+    /imports`. nolmdb is unchanged (`DOTTALK_WITH_INDEX=0`, `x64base_odbc.dll`).
+    `SQL_DRIVER_NAME` reports the DLL name of the flavor.
+  - **Where the env is.** The driver points the engine's INDEXES and LMDB path
+    slots at `<data root>/indexes` and `<data root>/lmdb` for the life of a
+    statement (SysScope, restored after), so `resolve_lmdb_env_for_cdx` finds
+    the same env the CLI built with `SET PATH LMDB`.
+  - **Maintenance.** When a written table has a bound `.cdx`, the lmdb flavor
+    checks that its env directory exists and opens it through the index
+    manager; the commit core then maintains every tag through `index_hooks`
+    inside one LMDB transaction, as the CLI's `SET INDEXTXN ON` path does. A
+    missing or unopenable env refuses the write `HY000` naming BUILDLMDB, and
+    changes no file. A `.cdx` on a network share refuses `0A000` in both
+    flavors (LMDB is not used over SMB); the message says which flavor writes
+    it.
+  - **Needs-rebuild mark** (`include/cdx/cdx_meta.hpp`, `src/xindex/cdx_meta.cpp`):
+    `NEEDS_REBUILD=1` in the container's `.meta` sidecar, written by
+    `set_needs_rebuild`. The driver sets it when a recovery replay writes rows
+    and when a decided commit was not fully applied (the two places that mark a
+    CNX dirty). `IndexManager::openCdx` refuses a marked container ("rows were
+    recovered without index maintenance; run BUILDLMDB"), and `BUILDLMDB`
+    clears the mark after a good build. **Behaviour change, CLI included:** a
+    marked container is now refused at `SET ORDER` (the CLI's `SET INDEX`
+    attaches lazily, so that is where the message shows), and `USE` skips its
+    auto-attach for it. No graded spec covered a marked container (the mark is
+    new), and every gate stayed green.
+  - **Probes** (`lmdb.*`, run only with `-Flavor lmdb`): insert, update,
+    delete, transaction commit and rollback are each read back by a CLI in a
+    separate process (`SEEK` on both tags and the first row in tag order);
+    `lmdb.broken-index-refused`; `lmdb.crash-after-decision-marks` and
+    `lmdb.crash-mid-apply-marks` (the next write is refused `HY000`, the CLI
+    shows "needs a rebuild", and after `BUILDLMDB` the recovered row is found
+    and the old one is not); `lmdb.share-refused`. The runner gained
+    `CliSetup` / `CliCheck` scripts (presets `T14`, `T14-ONE`) and the gradings
+    `CliTrue`, `CliFalse` and `CliLike`.
+  - **Found, not fixed:** an LMDB tag on a numeric field orders its keys as
+    left-aligned text in the CLI too (10, 30, 40, 5), so the probes check
+    numeric tags with `SEEK`, not with GO TOP. And `openCdx` writes a `.meta`
+    sidecar before it learns the env is missing, which is why the driver
+    checks the env directory first: otherwise a refused write would leave a
+    new file behind.
+  - Gates, `20261206_aif177_wm14_gates/`: journal 121/121, SQLSEL 18 specs
+    PASS, curated 39 run 0 failed, CTest 51/51, driver ctest 5/5 in each
+    flavor, inspection nolmdb 197 PASS (`ODBC_INSPECTION_20261205-170928`),
+    lmdb 205 PASS (`ODBC_INSPECTION_20261205-171226`: the 196 shared probes,
+    nine `lmdb.*`; `index.lmdb-refused` runs in nolmdb only). Rerun at
+    version 0.3.0, `20261206_aif177_odbc_030/`: nolmdb 197 PASS
+    (`ODBC_INSPECTION_20261205-171550`, `SQL_DRIVER_VER` `00.03.0000 nolmdb`),
+    lmdb 205 PASS (`ODBC_INSPECTION_20261205-171748`, `00.03.0000 lmdb`),
+    lmdb driver ctest 5/5.
 ### 15.2 T-field time zone: what is measured today, and the ruling
 
 Asked 2026-12-04 before SQL datetime literals are coded (owner: "utc i would

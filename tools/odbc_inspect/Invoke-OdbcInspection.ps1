@@ -36,7 +36,12 @@ param(
   [string]$Only = '',
   [switch]$SkipBuild,
   [switch]$SkipCtest,
-  [switch]$NoReport
+  [switch]$NoReport,
+  # WM-14: which driver flavor to build and probe. lmdb builds into its own
+  # folder with the vcpkg toolchain (VCPKG_ROOT, or the main build's), and its
+  # CliSetup / CliCheck probes run the LMDB-mode CLI as another process.
+  [ValidateSet('nolmdb','lmdb')][string]$Flavor = 'nolmdb',
+  [string]$CliExe = ''
 )
 $ErrorActionPreference = 'Stop'
 $pwsh64 = 'C:\Program Files\PowerShell\7\pwsh.exe'
@@ -67,7 +72,8 @@ if (-not [Environment]::Is64BitProcess -or $fromExplorer) {
 
 $here = $PSScriptRoot
 $root = (& git -C $here rev-parse --show-toplevel).Trim() -replace '/', '\'
-if (-not $BuildDir)  { $BuildDir  = Join-Path $root 'build-odbc-inspect' }
+if (-not $BuildDir)  { $BuildDir  = Join-Path $root $(if ($Flavor -eq 'lmdb') { 'build-odbc-inspect-lmdb' } else { 'build-odbc-inspect' }) }
+if (-not $CliExe)    { $CliExe    = Join-Path $root 'dottalkpp\bin\dottalkpp.exe' }
 if (-not $ReportDir) { $ReportDir = Join-Path $here 'reports' }
 if (-not $WorkDir)   { $WorkDir   = Join-Path $BuildDir 'inspection-work' }
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
@@ -79,14 +85,24 @@ function ShortHash([string]$p) { (Get-FileHash $p -Algorithm SHA256).Hash.Substr
 
 Say "ODBC inspection $stamp  label='$Label'"
 Say "  repo     $root"
-Say "  build    $BuildDir"
+Say "  build    $BuildDir  (flavor $Flavor)"
 
 # ---- build -----------------------------------------------------------------
 $build = @{ Ran = $false; Ok = $true; Seconds = 0 }
 if (-not $SkipBuild) {
   $t = Get-Date
   Say '  building (cmake configure + Release build) ...'
-  & cmake -S $here -B $BuildDir -G 'Visual Studio 17 2022' -A x64 *> (Join-Path $run 'cmake-configure.log')
+  $cfg = @('-S', $here, '-B', $BuildDir, '-G', 'Visual Studio 17 2022', '-A', 'x64', "-DX64BASE_ODBC_FLAVOR=$Flavor")
+  if ($Flavor -eq 'lmdb') {
+    $vcpkg = $env:VCPKG_ROOT
+    if (-not $vcpkg) {
+      $cache = Join-Path $root 'build\CMakeCache.txt'
+      if (Test-Path $cache) { $vcpkg = ((Select-String -Path $cache -Pattern '^VCPKG_ROOT:PATH=(.*)$' | Select-Object -First 1).Matches.Groups[1].Value) }
+    }
+    if (-not $vcpkg) { Say '  the lmdb flavor needs vcpkg: set VCPKG_ROOT'; exit 2 }
+    $cfg += "-DCMAKE_TOOLCHAIN_FILE=$vcpkg/scripts/buildsystems/vcpkg.cmake"
+  }
+  & cmake @cfg *> (Join-Path $run 'cmake-configure.log')
   if ($LASTEXITCODE -ne 0) { Say "  CONFIGURE FAILED; see $run\cmake-configure.log"; exit 2 }
   & cmake --build $BuildDir --config Release --parallel 8 *> (Join-Path $run 'cmake-build.log')
   $build.Ran = $true; $build.Ok = ($LASTEXITCODE -eq 0); $build.Seconds = [int]((Get-Date) - $t).TotalSeconds
@@ -97,7 +113,7 @@ if (-not $SkipBuild) {
   }
   Say "  build ok ($($build.Seconds)s)"
 }
-if (-not $Dll)        { $Dll        = Join-Path $BuildDir 'odbc\Release\x64base_odbc.dll' }
+if (-not $Dll)        { $Dll        = Join-Path $BuildDir $(if ($Flavor -eq 'lmdb') { 'odbc\Release\x64base_odbc_lmdb.dll' } else { 'odbc\Release\x64base_odbc.dll' }) }
 if (-not $FixtureExe) { $FixtureExe = Join-Path $BuildDir 'Release\odbc_inspect_fixture.exe' }
 foreach ($p in $Dll, $FixtureExe) { if (-not (Test-Path $p)) { Say "  missing $p (build first, or drop -SkipBuild)"; exit 2 } }
 $Dll = (Resolve-Path $Dll).Path
@@ -144,7 +160,7 @@ $probeFile = Join-Path $here 'probes.psd1'
 $rawJson = Join-Path $run 'raw.json'
 Say '  running probe matrix ...'
 $childArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $here 'OdbcProbeRunner.ps1'),
-  '-Dll', $Dll, '-Data', $data, '-ProbeFile', $probeFile, '-OutJson', $rawJson, '-FixtureExe', $FixtureExe)
+  '-Dll', $Dll, '-Data', $data, '-ProbeFile', $probeFile, '-OutJson', $rawJson, '-FixtureExe', $FixtureExe, '-Flavor', $Flavor, '-CliExe', $CliExe)
 if ($Only) { $childArgs += @('-Only', $Only) }
 $childOut = & $pwsh64 @childArgs 2>&1
 $childOut | Set-Content (Join-Path $run 'runner.log')
@@ -195,12 +211,20 @@ function Test-Want($w, $r, $p) {
   if ($null -ne $w['ChildExit'] -and $r.ChildExit -ne $w['ChildExit']) { $why.Add("crash child exit $($r.ChildExit), wanted $($w['ChildExit'])") }
   if ($w['Cow'] -and $r.Cow -ne $w['Cow']) { $why.Add("memo census '$($r.Cow)', wanted '$($w['Cow'])'") }
   if ($w['PlantedLock'] -and $r.PlantedLock -ne $w['PlantedLock']) { $why.Add("planted lock '$($r.PlantedLock)', wanted '$($w['PlantedLock'])'") }
+  # WM-14: every CliTrue name printed .T. by the CLI's check, in another process.
+  foreach ($n in @($w['CliTrue'] | Where-Object { $_ })) {
+    if ("|$($r.Cli)|" -notlike "*|$n=.T.|*") { $why.Add("CLI $n not .T. (CLI saw: $($r.Cli))") }
+  }
+  if ($w['CliLike'] -and "$($r.CliText)" -notlike $w['CliLike']) { $why.Add("CLI output not like '$($w['CliLike'])'") }
+  foreach ($n in @($w['CliFalse'] | Where-Object { $_ })) {
+    if ("|$($r.Cli)|" -notlike "*|$n=.F.|*") { $why.Add("CLI $n not .F. (CLI saw: $($r.Cli))") }
+  }
   if ($r.Note) { $why.Add($r.Note) }
   if ($w['ReadBack'] -and ((@($r.Rows)[0] | Select-Object -First 1) -ne $w['ReadBack'])) { $why.Add("readback '$(@($r.Rows)[0] | Select-Object -First 1)', wanted '$($w['ReadBack'])'") }
   return $why.ToArray()
 }
 function Format-Want($w) {
-  $parts = foreach ($k in 'Rc','State','NoState','Rows','Columns','First','Contains','Like','NoFetchError','SameEachRun','ReadBack','CheckRows','TableBytes','IndexOrder','ChildExit','Cow','PlantedLock') {
+  $parts = foreach ($k in 'Rc','State','NoState','Rows','Columns','First','Contains','Like','NoFetchError','SameEachRun','ReadBack','CheckRows','TableBytes','IndexOrder','ChildExit','Cow','PlantedLock','CliTrue','CliFalse','CliLike') {
     if ($w.ContainsKey($k)) { $v = $w[$k]; if ($v -is [array]) { $v = ($v -join ' | ') }; "$k=$v" }
   }
   $parts -join '; '
@@ -217,11 +241,13 @@ function Format-Observed($r) {
   if ($r.IndexOrder) { $o += "; index $($r.IndexOrder)" }
   if ($null -ne $r.ChildExit -and $r.ChildExit -ge 0) { $o += "; child exit $($r.ChildExit)" }
   if ($r.Cow) { $o += "; memo census $($r.Cow)" }
+  if ($r.Cli) { $o += "; CLI $($r.Cli)" }
   $o
 }
 
 $probes = (Import-PowerShellDataFile $probeFile).Probes
 if ($Only) { $probes = @($probes | Where-Object { $_.Id -like $Only }) }
+$probes = @($probes | Where-Object { -not $_.Flavor -or $_.Flavor -eq $Flavor })   # WM-14
 $byId = @{}; foreach ($r in $raw.Results) { $byId[$r.Id] = $r }
 $rows = [System.Collections.Generic.List[object]]::new()
 foreach ($p in $probes) {

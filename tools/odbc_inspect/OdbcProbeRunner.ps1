@@ -22,7 +22,9 @@ param(
   [Parameter(Mandatory)][string]$ProbeFile,
   [Parameter(Mandatory)][string]$OutJson,
   [string]$Only = '',
-  [string]$FixtureExe = ''   # WM-8b: reads a CNX order back (IndexCheck)
+  [string]$FixtureExe = '',  # WM-8b: reads a CNX order back (IndexCheck)
+  [ValidateSet('nolmdb','lmdb')][string]$Flavor = 'nolmdb',   # WM-14: probes with Flavor= run only on that driver
+  [string]$CliExe = ''       # WM-14: the LMDB-mode CLI, for CliSetup / CliCheck
 )
 $ErrorActionPreference = 'Stop'
 if (-not [Environment]::Is64BitProcess) { throw 'OdbcProbeRunner.ps1 must run in 64-bit PowerShell (the driver is x64).' }
@@ -86,6 +88,7 @@ function Get-ThisHostId {
 }function ConnStr([string]$root) { "DRIVER={$driverName};DATABASE={$root};" }
 $probes = (Import-PowerShellDataFile $ProbeFile).Probes
 if ($Only) { $probes = $probes | Where-Object { $_.Id -like $Only } }
+$probes = @($probes | Where-Object { -not $_.Flavor -or $_.Flavor -eq $Flavor })
 $present = @{}; Get-ChildItem $Data -Filter *.dbf | ForEach-Object { $present[$_.BaseName.ToLowerInvariant()] = $true }
 
 function Invoke-DotNet($p) {
@@ -155,10 +158,63 @@ function Invoke-DotNetSchema($p) {
 # dml kind (WM-7, AIF-177): a write never touches $Data. The probe's Tables
 # (with every sidecar of the same base name) are copied to a scratch folder of
 # their own beside it, so the fixture byte guard still covers every read probe.
+# WM-14: CliSetup presets. T14: an x64 table with three rows (MILLER 40,
+# ANDERSON 10, ZEBRA 30), a CDX with tags SID and LNAME, built in LMDB.
+# T14-ONE: the same with the first row only.
+$CliPresets = @{
+  'T14' = @('CREATE X64 T14 (SID N(8,0), LNAME C(20))', 'APPEND', 'REPLACE SID WITH 40', 'REPLACE LNAME WITH "MILLER"',
+            'APPEND', 'REPLACE SID WITH 10', 'REPLACE LNAME WITH "ANDERSON"', 'APPEND', 'REPLACE SID WITH 30',
+            'REPLACE LNAME WITH "ZEBRA"', 'CDX CREATE', 'CDX ADDTAG SID', 'CDX ADDTAG LNAME', 'BUILDLMDB AUTO')
+  'T14-ONE' = @('CREATE X64 T14 (SID N(8,0), LNAME C(20))', 'APPEND', 'REPLACE SID WITH 40', 'REPLACE LNAME WITH "MILLER"',
+                'CDX CREATE', 'CDX ADDTAG SID', 'CDX ADDTAG LNAME', 'BUILDLMDB AUTO')
+}
+# WM-14: runs the CLI over a scratch folder, as another process. The folder is
+# its DBF, INDEXES and LMDB root the way the driver sees a data root: tables in
+# it, indexes\<t>.cdx, lmdb\<t>.cdx.d. Returns the output lines.
+function Invoke-Cli([string]$scratch, [string[]]$lines, [string]$name) {
+  if (-not $CliExe -or -not (Test-Path $CliExe)) { throw "CliExe not found: '$CliExe'" }
+  $dir = "$scratch-cli"
+  New-Item -ItemType Directory -Force $dir | Out-Null
+  $dts = Join-Path $dir "$name.dts"
+  $head = @('SET ECHO OFF', 'STOP_ON_ERROR OFF', "SET PATH DBF $scratch", "SET PATH INDEXES $scratch\indexes", "SET PATH LMDB $scratch\lmdb")
+  # 'SEEK? NAME <key>' asks whether the active order finds <key>: the CLI has no
+  # FOUND() and leaves EOF() alone on a miss, but SEEK prints "Found at N." or
+  # "Not found." Get-CliFlags reads that line after the NAME marker.
+  $body = foreach ($l in $lines) {
+    if ($l -match '^SEEK\?\s+([A-Z][A-Z0-9_]*)\s+(.+)$') { "? `"SEEKMARK_$($Matches[1])`""; "SEEK $($Matches[2])" } else { $l }
+  }
+  Set-Content -Path $dts -Value ($head + @($body) + @('CLOSE ALL', 'QUIT')) -Encoding ascii
+  Push-Location $dir
+  try { $out = @(& $CliExe --script $dts 2>&1 | ForEach-Object { "$_" }) } finally { Pop-Location }
+  Set-Content -Path (Join-Path $dir "$name.out.txt") -Value $out -Encoding utf8
+  return $out
+}
+# CliCheck lines print NAME:.T. or NAME:.F.; this collects them as NAME=.T.|...
+function Get-CliFlags([string[]]$out) {
+  $flags = [System.Collections.Generic.List[string]]::new()
+  $pending = $null
+  foreach ($line in $out) {
+    if ($pending) {
+      if ($line -match 'Found at \d+') { $flags.Add("$pending=.T."); $pending = $null; continue }
+      if ($line -match 'Not found') { $flags.Add("$pending=.F."); $pending = $null; continue }
+    }
+    if ($line -match 'SEEKMARK_([A-Z][A-Z0-9_]*)') { $pending = $Matches[1]; continue }
+    foreach ($m in [regex]::Matches($line, '\b([A-Z][A-Z0-9_]*):(\.[TF]\.)')) { $flags.Add("$($m.Groups[1].Value)=$($m.Groups[2].Value)") }
+  }
+  $flags -join '|'
+}
+
 function Invoke-Dml($p) {
   $scratch = Join-Path "$Data-write" $p.Id
   New-Item -ItemType Directory -Force $scratch | Out-Null
   foreach ($t in @($p.Tables)) { Get-ChildItem $Data -File | Where-Object { $_.Name -like "$t.*" } | Copy-Item -Destination $scratch }
+  $setupFlags = ''
+  if ($p.CliSetup) {
+    # A preset name, or the lines themselves. Presets keep probes.psd1 under
+    # Import-PowerShellDataFile's node limit (it refuses a file past it).
+    $setup = if ($p.CliSetup -is [string] -and $CliPresets.ContainsKey($p.CliSetup)) { $CliPresets[$p.CliSetup] } else { [string[]]@($p.CliSetup) }
+    $setupFlags = Get-CliFlags (Invoke-Cli $scratch $setup 'setup')
+  }
   $root = $scratch
   if ($p.Unc) {
     $root = '\\localhost\' + $scratch.Substring(0, 1) + '$' + $scratch.Substring(2)
@@ -221,6 +277,18 @@ function Invoke-Dml($p) {
   }
   $x.TableBytes = if ($diff.Count) { 'changed' } else { 'unchanged' }
   $x.ChildExit = $childExit
+  if ($p.CliCheck) {
+    $cliOut = Invoke-Cli $scratch ([string[]]@($p.CliCheck)) 'check'
+    $flags = Get-CliFlags $cliOut
+    $x = $x | Add-Member -NotePropertyName Cli -NotePropertyValue $flags -Force -PassThru
+    # The check's own output (after its SETPATH lines), for CliLike.
+    $from = [array]::FindLastIndex([string[]]$cliOut, [Predicate[string]]{ param($s) $s -match 'SETPATH: LMDB' })
+    $text = (@($cliOut | Select-Object -Skip ($from + 1)) -join ' / ')
+    if ($text.Length -gt 4000) { $text = $text.Substring(0, 4000) }
+    $x = $x | Add-Member -NotePropertyName CliText -NotePropertyValue $text -Force -PassThru
+    $x.Calls.Add("CLI setup: $setupFlags")
+    $x.Calls.Add("CLI check: $flags")
+  }
   if ($dtxBefore) {
     $py = Join-Path $PSScriptRoot '..\..\.venv312\Scripts\python.exe'
     if (-not (Test-Path $py)) { $py = 'python' }
@@ -279,7 +347,7 @@ try {
       default     { throw "Unknown probe kind '$($p.Kind)' in $($p.Id)" }
     }
     if ($r -is [hashtable] -and $r.Skipped) { $results.Add(@{ Id=$p.Id; Skipped=$r.Skipped }); continue }
-    $results.Add(@{ Id=$p.Id; Rc=$r.Rc; CheckRowCount=$r.CheckRowCount; TableBytes=$r.TableBytes; PlantedLock=$r.PlantedLock; IndexOrder=$r.IndexOrder; ChildExit=$r.ChildExit; Cow=$r.Cow; Note=$r.Note; FetchRc=$r.FetchRc; Calls=@($r.Calls); RowCount=$r.RowCount
+    $results.Add(@{ Id=$p.Id; Rc=$r.Rc; CheckRowCount=$r.CheckRowCount; TableBytes=$r.TableBytes; PlantedLock=$r.PlantedLock; Cli=$r.Cli; CliText=$r.CliText; IndexOrder=$r.IndexOrder; ChildExit=$r.ChildExit; Cow=$r.Cow; Note=$r.Note; FetchRc=$r.FetchRc; Calls=@($r.Calls); RowCount=$r.RowCount
       Columns=@($r.Columns); Rows=@($r.Rows | ForEach-Object { ,@($_) }); ExecutionRowCounts=@($r.ExecutionRowCounts)
       Diags=@($r.Diags | ForEach-Object { @{ Phase=$_.Phase; State=$_.State; Message=$_.Message } }) })
   }

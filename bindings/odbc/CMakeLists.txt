@@ -1,4 +1,23 @@
 cmake_minimum_required(VERSION 3.21)
+# Driver flavor (AIF-177): nolmdb or lmdb, two permanent builds from one
+# source. Chosen before project() because the lmdb flavor asks vcpkg (this
+# folder's vcpkg.json, feature "lmdb") for a STATIC LMDB, so the driver stays
+# one DLL with nothing beside it: Windows looks for a DLL's dependencies beside
+# the client program, not beside the driver. Configure the lmdb flavor with
+# the vcpkg toolchain, for example
+#   cmake -S bindings/odbc -B build/odbc-check-lmdb -A x64 -DX64BASE_ODBC_FLAVOR=lmdb
+#     -DCMAKE_TOOLCHAIN_FILE=%VCPKG_ROOT%/scripts/buildsystems/vcpkg.cmake
+set(X64BASE_ODBC_FLAVOR nolmdb CACHE STRING "Driver flavor: nolmdb (file-backed indexes only) or lmdb")
+set_property(CACHE X64BASE_ODBC_FLAVOR PROPERTY STRINGS nolmdb lmdb)
+if(NOT X64BASE_ODBC_FLAVOR MATCHES "^(nolmdb|lmdb)$")
+  message(FATAL_ERROR "X64BASE_ODBC_FLAVOR must be nolmdb or lmdb, not ${X64BASE_ODBC_FLAVOR}")
+endif()
+if(X64BASE_ODBC_FLAVOR STREQUAL "lmdb")
+  set(VCPKG_MANIFEST_FEATURES "lmdb" CACHE STRING "vcpkg manifest features for the lmdb flavor")
+  if(NOT DEFINED VCPKG_TARGET_TRIPLET)
+    set(VCPKG_TARGET_TRIPLET "x64-windows-static-md" CACHE STRING "static libraries, dynamic CRT")
+  endif()
+endif()
 project(x64base_odbc_spike LANGUAGES CXX)
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
   message(FATAL_ERROR "This spike requires native Windows x64")
@@ -6,22 +25,23 @@ endif()
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 get_filename_component(DOTTALK_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
-# WM-8b (AIF-177, s7.1): the index layer the way DOTTALK_INDEX_MODE=LEGACY
-# builds it -- IndexManager and the file-backed providers (CNX, INX, native
-# CDX), no LMDB. src/xindex drops lmdb_backend.cpp when DOTTALK_WITH_INDEX is
-# off, and nothing here links LMDB.
-set(DOTTALK_WITH_INDEX OFF)
-# Driver version and flavor (AIF-177, after WM-12). Set here and nowhere else:
-# the driver reports them through SQLGetInfo (SQL_DRIVER_VER, SQL_DBMS_VER as
-# "00.02.0000 nolmdb") and the DLL's file version resource. Two permanent
-# flavors from one source: nolmdb (this build: file-backed indexes only, no
-# LMDB linked) and lmdb (WM-14, not built yet). Release notes: RELEASE_NOTES.md.
-set(X64BASE_ODBC_VERSION 0.2.0)
-set(X64BASE_ODBC_FLAVOR nolmdb CACHE STRING "Driver flavor: nolmdb (lmdb arrives with WM-14)")
-set_property(CACHE X64BASE_ODBC_FLAVOR PROPERTY STRINGS nolmdb)
-if(NOT X64BASE_ODBC_FLAVOR STREQUAL "nolmdb")
-  message(FATAL_ERROR "X64BASE_ODBC_FLAVOR=${X64BASE_ODBC_FLAVOR}: only nolmdb is built until WM-14")
+# The index layer. nolmdb (WM-8b, s7.1) builds it the way
+# DOTTALK_INDEX_MODE=LEGACY does -- IndexManager and the file-backed providers
+# (CNX, INX, native CDX); src/xindex drops lmdb_backend.cpp and nothing links
+# LMDB. lmdb (WM-14, s7.5) builds it the way DOTTALK_INDEX_MODE=LMDB does: a
+# disk .cdx is an LMDB index again, and xindex links the static LMDB.
+if(X64BASE_ODBC_FLAVOR STREQUAL "lmdb")
+  set(DOTTALK_WITH_INDEX ON)
+  set(_odbc_with_index 1)
+else()
+  set(DOTTALK_WITH_INDEX OFF)
+  set(_odbc_with_index 0)
 endif()
+# Driver version (AIF-177, after WM-12). Set here and nowhere else: the
+# driver reports it with the flavor through SQLGetInfo (SQL_DRIVER_VER,
+# SQL_DBMS_VER as "00.03.0000 nolmdb") and the DLL's file version resource.
+# Release notes: RELEASE_NOTES.md.
+set(X64BASE_ODBC_VERSION 0.3.0)
 string(REPLACE "." ";" _odbc_ver_parts "${X64BASE_ODBC_VERSION}")
 list(GET _odbc_ver_parts 0 X64BASE_ODBC_VER_MAJOR)
 list(GET _odbc_ver_parts 1 X64BASE_ODBC_VER_MINOR)
@@ -38,7 +58,7 @@ foreach(_p IN ITEMS "MAJOR;2" "MINOR;2" "PATCH;4")
   endwhile()
   set(X64BASE_ODBC_VER_${_name}_PAD "${_v}")
 endforeach()
-add_compile_definitions(DOTTALK_HAS_XINDEX=1 DOTTALK_WITH_INDEX=0
+add_compile_definitions(DOTTALK_HAS_XINDEX=1 DOTTALK_WITH_INDEX=${_odbc_with_index}
   DOTTALK_COMPONENT_EDU_ESSENTIALS=0 DOTTALK_COMPONENT_LABTALK=0
   DOTTALK_COMPONENT_MAINTENANCE=0 DOTTALK_COMPONENT_EXTERNAL=0 DOTTALK_COMPONENT_DEV=0)
 if(MSVC)
@@ -62,10 +82,19 @@ add_executable(odbc_session_test tests/session_test.cpp)
 target_link_libraries(odbc_session_test PRIVATE odbc_session_spike)
 enable_testing()
 add_test(NAME odbc_native_session_isolation COMMAND odbc_session_test)
+if(X64BASE_ODBC_FLAVOR STREQUAL "lmdb")
+  set(X64BASE_ODBC_DLL_NAME x64base_odbc_lmdb.dll)
+else()
+  set(X64BASE_ODBC_DLL_NAME x64base_odbc.dll)
+endif()
 configure_file(src/driver_version.hpp.in "${CMAKE_BINARY_DIR}/generated/x64base_odbc_version.hpp" @ONLY)
 configure_file(src/driver_version.rc.in "${CMAKE_BINARY_DIR}/generated/x64base_odbc_version.rc" @ONLY)
 add_library(x64base_odbc SHARED src/driver.cpp src/driver.def
   "${CMAKE_BINARY_DIR}/generated/x64base_odbc_version.rc")
+# The lmdb flavor is its own file, so both can be installed side by side.
+if(X64BASE_ODBC_FLAVOR STREQUAL "lmdb")
+  set_target_properties(x64base_odbc PROPERTIES OUTPUT_NAME x64base_odbc_lmdb)
+endif()
 target_link_libraries(x64base_odbc PRIVATE odbc_session_spike odbccp32 legacy_stdio_definitions)   # WM-11: DSN keys (odbccp32 needs the legacy stdio)
 add_executable(odbc_connection_test tests/connection_test.cpp)
 target_link_libraries(odbc_connection_test PRIVATE odbc32 advapi32 odbc_session_spike)

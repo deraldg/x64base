@@ -1,0 +1,163 @@
+datarun: staging D:\code\ccode\build\src\Release\dottalkpp.exe
+         chosen by timestamp from 8 candidate(s); built 3.2 min ago.
+         other candidate(s), newest first:
+           D:\code\ccode\build\test-work\cnx_every_tag\bin\dottalkpp.exe  (12/5/2026 3:38:59 PM)
+           D:\code\ccode\build\test-work\inx_commit_routing\bin\dottalkpp.exe  (12/5/2026 3:38:59 PM)
+           D:\code\ccode\build\test-work\sqlsel_statement_result_seam\bin\dottalkpp.exe  (12/5/2026 3:38:59 PM)
+           D:\code\ccode\build\uidef-native\src\Release\dottalkpp.exe  (9/18/2026 11:05:01 AM)
+           D:\code\ccode\build\core-vcpkg\src\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\core-vcpkg\stage-proof\bin\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\src\Debug\dottalkpp.exe  (7/27/2026 2:04:15 PM)
+[32mINIT: Paths
+  BIN        : D:\code\ccode\dottalkpp\bin
+  DATA       : D:\code\ccode\dottalkpp\data
+  DBF        : D:\code\ccode\dottalkpp\data\dbf
+  INDEXES    : D:\code\ccode\dottalkpp\data\indexes
+  LMDB       : D:\code\ccode\dottalkpp\data\lmdb
+  WORKSPACES : D:\code\ccode\dottalkpp\data\workspaces
+  SCHEMAS    : D:\code\ccode\dottalkpp\data\schemas
+  PROJECTS   : D:\code\ccode\dottalkpp\data\projects
+  SCRIPTS    : D:\code\ccode\dottalkpp\data\scripts
+  TESTS      : D:\code\ccode\dottalkpp\data\tests
+  HELP       : D:\code\ccode\dottalkpp\data\help
+  LOGS       : D:\code\ccode\dottalkpp\data\logs
+  SYS        : D:\code\ccode\dottalkpp\data\sys
+  TMP        : D:\code\ccode\dottalkpp\data\tmp
+INIT: processing system .ini D:\code\ccode\dottalkpp\bin\dottalkpp.ini
+INIT: processing user .ini D:\code\ccode\dottalkpp\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+dottalk++ beta 1.c, da487dcf  (Dec 05 2026 17:01:24)
+DotTalk++ build Dec 05 2026 17:01:24
+SQLite available: 1, version: 3.50.4
+[0m         [33m*[0m
+[0m         [32m^[0m
+[0m        [32m^[31mo[32m^[0m
+[0m       [32m^^[36m#[32m^^[0m
+[0m      [32m^^^[33m*[32m^^^[0m
+[0m     [32m^^[33m+[32m^^^^^^[0m
+[0m    [32m^^^^^[31mo[32m^^^^^[0m
+[0m   [32m^^^[36m#[32m^^^^^[33m+[32m^^^[0m
+[0m  [32m^^[31mo[32m^^^^[33m*[32m^^^^^^^[0m
+[0m [32m^^^^^[33m+[32m^^^^^^[31mo[32m^^^^[0m
+[32m^^^^[36m#[32m^^^^[31mo[32m^^^^[33m+[32m^^^^[0m
+[0m         [37m|||[0m
+[0m         [37m|||[0m
+EDU_BIBLETALK: opened BibleTalk seed biblebase\bible_kjv_x64.sqlite
+BibleTalk Quote
+  Acts 17:17
+  Therefore disputed he in the synagogue with the Jews, and with the devout persons, and in the market daily with them that met with him.
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. Echo is ON
+. STOP_ON_ERROR: threshold set to OFF
+. SETPATH: DBF = D:\code\ccode\dottalkpp\data\DBF\SANDBOX
+. SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\INDEXES\SANDBOX
+. SETPATH: LMDB = D:\code\ccode\dottalkpp\data\LMDB\SANDBOX
+. REL: cleared all
+Closed.
+. ERASE: Table not found: WM3EDT.dbf
+. Created D:\code\ccode\dottalkpp\data\DBF\SANDBOX\WM3EDT.dbf [X64]
+Opened D:\code\ccode\dottalkpp\data\dbf\sandbox\WM3EDT.dbf with 0 records.
+. Closed.
+. Opened WM3EDT (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+. SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+. SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+. SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+. ROLLBACK: discarded 0 change(s).
+SQLSEL: transaction rolled back -- D1: invalid date for field.
+SQLSEL: INSERT refused -- D1: invalid date for field.
+. SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+. ROLLBACK: discarded 0 change(s).
+SQLSEL: transaction rolled back -- D1: invalid date for field.
+SQLSEL: INSERT refused -- D1: invalid date for field.
+. ROLLBACK: discarded 0 change(s).
+SQLSEL: transaction rolled back -- D1: invalid date for field.
+SQLSEL: INSERT refused -- D1: invalid date for field.
+. ROLLBACK: discarded 0 change(s).
+SQLSEL: transaction rolled back -- D1: an empty value is not a date; a blank date is written by omitting the column.
+SQLSEL: INSERT refused -- D1: an empty value is not a date; a blank date is written by omitting the column.
+. SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+. SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+. SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+. ROLLBACK: discarded 0 change(s).
+SQLSEL: transaction rolled back -- D1: an empty value is not a date; a blank date is written by omitting the column.
+SQLSEL: INSERT refused -- D1: an empty value is not a date; a blank date is written by omitting the column.
+. ROLLBACK: discarded 0 change(s).
+SQLSEL: transaction rolled back -- D1: invalid date for field.
+SQLSEL: INSERT refused -- D1: invalid date for field.
+. ROLLBACK: discarded 0 change(s).
+SQLSEL: transaction rolled back -- D1: invalid date for field.
+SQLSEL: INSERT refused -- D1: invalid date for field.
+. ROLLBACK: discarded 0 change(s).
+SQLSEL: transaction rolled back -- D1: invalid date for field.
+SQLSEL: INSERT refused -- D1: invalid date for field.
+. ROLLBACK: discarded 0 change(s).
+SQLSEL: transaction rolled back -- D1: an empty value is not a date; a blank date is written by omitting the column.
+SQLSEL: INSERT refused -- D1: an empty value is not a date; a blank date is written by omitting the column.
+. ROLLBACK: discarded 0 change(s).
+SQLSEL: transaction rolled back -- N1: invalid numeric for field.
+SQLSEL: INSERT refused -- N1: invalid numeric for field.
+. ROLLBACK: discarded 0 change(s).
+SQLSEL: transaction rolled back -- N1: invalid numeric for field.
+SQLSEL: INSERT refused -- N1: invalid numeric for field.
+. SQLSEL: UPDATE affected 1 row(s); committed through table buffer + WAL.
+. SQLSEL: UPDATE affected 1 row(s); committed through table buffer + WAL.
+. ROLLBACK: discarded 0 change(s).
+SQLSEL: transaction rolled back -- D1: an empty value is not a date; a blank date is written by omitting the column.
+SQLSEL: UPDATE refused -- D1: an empty value is not a date; a blank date is written by omitting the column.
+. ID | D1 | N1
+1 | 20240301 | 
+2 | 20240115 | 
+3 | 20240115 | 
+5 | 20240203 | 
+9 | .NULL. | 
+10 | .NULL. | 
+11 | 20240115 | 
+7 row(s) selected.
+SQLSEL: ORDER BY ID ASC -- materialized sort over 7 matching row(s).
+. . REPLACE: invalid date for field.
+. 20240301
+. REPLACE: invalid date for field.
+. 20240301
+. . 20240403
+. REPLACE: invalid date for field.
+. 20240403
+. . 
+. REPLACE: invalid numeric for field.
+. 
+. MULTIREP: invalid date for field.
+. 
+. MULTIREP: invalid date for field.
+. 
+. MULTIREP: updated 1 field(s).
+. 20240503
+. MULTIREP: invalid date for field.
+. 20240503
+. MULTIREP: invalid numeric for field.
+. 
+. CALCWRITE: invalid date for field.
+. 20240503
+. CALCWRITE: wrote D1 = 20240602
+. 20240602
+. CALCWRITE: wrote D1 = 20240603
+. 20240603
+. CALCWRITE: invalid date for field.
+. 20240603
+. CALCWRITE: wrote D1 = 
+. 
+. CALCWRITE: invalid numeric for field.
+. 
+. CALCWRITE: invalid numeric for field.
+. 
+. REL: cleared all
+Closed.
+. ERASE: deleting 1 file(s) for table: WM3EDT
+  Deleted: WM3EDT.dbf
+ERASE complete. Deleted: 1, Failed: 0
+. SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini

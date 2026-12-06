@@ -1,0 +1,15 @@
+MSBuild version 17.14.60+43b635718 for .NET Framework
+
+  Checking File Globs
+  xbase.vcxproj -> D:\code\ccode\build\odbc-check-lmdb\_xbase\Release\xbase.lib
+  memo.vcxproj -> D:\code\ccode\build\odbc-check-lmdb\_memo\Release\memo.lib
+  memo_zoo.vcxproj -> D:\code\ccode\build\odbc-check-lmdb\_memo\Release\memo_zoo.exe
+  xindex.vcxproj -> D:\code\ccode\build\odbc-check-lmdb\_xindex\Release\xindex.lib
+  sqlsel_native.vcxproj -> D:\code\ccode\build\odbc-check-lmdb\Release\sqlsel_native.lib
+  odbc_session_spike.vcxproj -> D:\code\ccode\build\odbc-check-lmdb\Release\odbc_session_spike.lib
+  odbc_commit_core_test.vcxproj -> D:\code\ccode\build\odbc-check-lmdb\Release\odbc_commit_core_test.exe
+  odbc_connection_test.vcxproj -> D:\code\ccode\build\odbc-check-lmdb\Release\odbc_connection_test.exe
+  odbc_dml_context_test.vcxproj -> D:\code\ccode\build\odbc-check-lmdb\Release\odbc_dml_context_test.exe
+  odbc_session_test.vcxproj -> D:\code\ccode\build\odbc-check-lmdb\Release\odbc_session_test.exe
+  odbc_sqlsel_test.vcxproj -> D:\code\ccode\build\odbc-check-lmdb\Release\odbc_sqlsel_test.exe
+  x64base_odbc.vcxproj -> D:\code\ccode\build\odbc-check-lmdb\Release\x64base_odbc_lmdb.dll

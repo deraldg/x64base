@@ -16,10 +16,12 @@
 #include "memo/memo_auto.hpp"   // WM-10: a write table's memo store, as CLI USE binds it
 #include "sqlsel/dml_context.hpp"
 #include "common/path_state.hpp"
+#include "common/path_resolver.hpp"   // WM-14: a .cdx's LMDB env
 #include "cli/table_state.hpp"
 #include "xindex/attach.hpp"
 #include "xindex/index_manager.hpp"
 #include "cnx/cnx.hpp"
+#include "cdx/cdx_meta.hpp"   // WM-14: an LMDB index's needs-rebuild mark
 #include <iostream>
 #include <sstream>
 #include <algorithm>
@@ -261,8 +263,22 @@ Session::~Session() { disconnect(); }
 Session::SysScope::SysScope(const fs::path& sys)
     : saved_(dottalk::paths::get_slot(dottalk::paths::Slot::SYS)) {
     dottalk::paths::set_slot(dottalk::paths::Slot::SYS, sys);
+#if DOTTALK_WITH_INDEX
+    // WM-14: <data root>/indexes and <data root>/lmdb, as init_defaults sets
+    // them for the CLI; resolve_lmdb_env_for_cdx reads both.
+    saved_indexes_ = dottalk::paths::get_slot(dottalk::paths::Slot::INDEXES);
+    saved_lmdb_ = dottalk::paths::get_slot(dottalk::paths::Slot::LMDB);
+    dottalk::paths::set_slot(dottalk::paths::Slot::INDEXES, sys.parent_path() / "indexes");
+    dottalk::paths::set_slot(dottalk::paths::Slot::LMDB, sys.parent_path() / "lmdb");
+#endif
 }
-Session::SysScope::~SysScope() { dottalk::paths::set_slot(dottalk::paths::Slot::SYS, saved_); }
+Session::SysScope::~SysScope() {
+    dottalk::paths::set_slot(dottalk::paths::Slot::SYS, saved_);
+#if DOTTALK_WITH_INDEX
+    dottalk::paths::set_slot(dottalk::paths::Slot::INDEXES, saved_indexes_);
+    dottalk::paths::set_slot(dottalk::paths::Slot::LMDB, saved_lmdb_);
+#endif
+}
 bool Session::read_write() const noexcept { return impl_->read_write; }
 bool Session::remote_root() const noexcept { return impl_->remote; }
 xbase::DbArea* Session::writable_table(const std::string& name) {
@@ -373,6 +389,13 @@ void Session::mark_indexes_after_partial_commit(const sqlsel::StatementResult& r
     const fs::path data_root = impl_->sys_root.parent_path();
     const QuietStdout quiet;
     for (auto& [key, area] : impl_->write_tables) {
+        // WM-14: an LMDB index (.cdx) gets its sidecar's needs-rebuild mark;
+        // the commit aborted its LMDB transaction, and recovery writes rows only.
+        if (const auto cdx = bound_index(fs::path(area->filename()), data_root, ".cdx")) {
+            (void)xindex::cdxmeta::set_needs_rebuild(*area, cdx->string(), true);
+            try { xindex::detach_manager(*area); } catch (...) {}
+            impl_->fresh.erase(key);
+        }
         const auto cnx = bound_index(fs::path(area->filename()), data_root, ".cnx");
         if (!cnx) continue;
         cli_memo::memo_auto_on_close(*area);   // WM-10: rebound at the reopen
@@ -398,7 +421,33 @@ bool Session::attach_indexes(xbase::DbArea& area, const std::string& name) {
     // sorted data lives in an LMDB env this build cannot open. The CLI does not
     // notice rows written past it -- its order and SEEK stay wrong, with no
     // message -- so the write is refused until LMDB is on in the driver (WM-14).
-    if (bound_index(fs::path(area.filename()), data_root, ".cdx")) {
+    if (const auto cdx = bound_index(fs::path(area.filename()), data_root, ".cdx")) {
+#if DOTTALK_WITH_INDEX
+        // WM-14 (s7.5), the lmdb flavor: attach the .cdx as the CLI's USE does
+        // (its LMDB env under <data root>/lmdb), and the commit maintains every
+        // tag in one LMDB transaction (index_txn, the SET INDEXTXN ON path).
+        // LMDB must not be used on a network file system (its documentation),
+        // so on a share the lmdb flavor refuses as nolmdb does.
+        if (!impl_->remote) {
+            const QuietStdout quiet;
+            std::string err;
+            bool ok = false;
+            // openCdx writes a .meta sidecar before it looks for the env; ask
+            // first, so a refused write leaves every file as it was.
+            std::error_code ec;
+            const fs::path env = dottalk::paths::resolve_lmdb_env_for_cdx(*cdx);
+            if (!fs::is_directory(env, ec)) err = "no LMDB env at " + env.string();
+            else try { ok = xindex::ensure_manager(area).openCdx(cdx->string(), {}, &err); }
+            catch (const std::exception& e) { err = e.what(); }
+            if (ok) return true;
+            try { xindex::detach_manager(area); } catch (...) {}
+            impl_->refusal = Impl::Refusal::index;
+            impl_->refused_table = name;
+            impl_->index_refusal = "Table " + name + " has an LMDB index that could not be opened for maintenance (" +
+                cdx->filename().string() + (err.empty() ? std::string() : ": " + err) + "); rebuild it in the CLI with BUILDLMDB";
+            return false;
+        }
+#endif
         impl_->refusal = Impl::Refusal::lmdb;
         impl_->refused_table = name;
         return false;
@@ -441,6 +490,13 @@ bool Session::settle_journal(const fs::path& path, const std::string& name) {
                 area.open(path.string());
                 dottalk::table::RecoverStats stats;
                 (void)dottalk::table::recover_table_buffer_journal(area, &stats);
+                // WM-14: the same holds for an LMDB index (.cdx), in either
+                // flavor: mark it in its sidecar, and every opener (the CLI,
+                // the lmdb driver) refuses it until BUILDLMDB rebuilds it.
+                if (stats.applied > 0) {
+                    if (const auto cdx = bound_index(path, impl_->sys_root.parent_path(), ".cdx"))
+                        (void)xindex::cdxmeta::set_needs_rebuild(area, cdx->string(), true);
+                }
                 area.close();
                 // WM-9 (measured, crash.after-decision-recovers): recovery
                 // writes rows only, with no index attached, so a CNX bound to
@@ -527,7 +583,9 @@ sqlsel::StatementResult Session::execute_dml(const std::string& sql) {
         result.diagnostics.clear();
         result.diagnostics.emplace_back(sqlsel::DiagnosticCode::Unsupported,
             "Table " + impl_->refused_table +
-            " is indexed in LMDB; ODBC writes will maintain it once LMDB is on in the driver");
+            (DOTTALK_WITH_INDEX
+                 ? " is indexed in LMDB, which is not used on a network share; it is read-only from here"
+                 : " is indexed in LMDB; this driver is the nolmdb flavor, and the lmdb flavor (x64base_odbc_lmdb.dll) writes it"));
     } else if (impl_->refusal == Impl::Refusal::index) {
         result.kind = sqlsel::StatementKind::Refused;
         result.affected = 0;

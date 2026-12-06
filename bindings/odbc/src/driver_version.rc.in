@@ -20,10 +20,10 @@ BEGIN
       VALUE "FileDescription", "x64base ODBC driver (@X64BASE_ODBC_FLAVOR@)\0"
       VALUE "FileVersion", "@X64BASE_ODBC_VERSION@ @X64BASE_ODBC_FLAVOR@\0"
       VALUE "InternalName", "x64base_odbc\0"
-      VALUE "OriginalFilename", "x64base_odbc.dll\0"
+      VALUE "OriginalFilename", "@X64BASE_ODBC_DLL_NAME@\0"
       VALUE "ProductName", "x64base ODBC driver\0"
       VALUE "ProductVersion", "@X64BASE_ODBC_VERSION@ @X64BASE_ODBC_FLAVOR@\0"
-      VALUE "Comments", "Pre-release. Flavor @X64BASE_ODBC_FLAVOR@: file-backed indexes (CNX, INX, CDX), no LMDB.\0"
+      VALUE "Comments", "Pre-release. Flavor @X64BASE_ODBC_FLAVOR@ (nolmdb: file-backed indexes only; lmdb: LMDB-backed CDX, LMDB linked in).\0"
     END
   END
   BLOCK "VarFileInfo"

@@ -2,6 +2,46 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
+## 0.3.0 nolmdb and lmdb -- 2026-12-06 (tags `odbc-v0.3.0-nolmdb`, `odbc-v0.3.0-lmdb`)
+
+Two flavors from one source, released together. Pre-release: no installer,
+Windows x64 only.
+
+**New: the lmdb flavor (WM-14).** `x64base_odbc_lmdb.dll` writes tables whose
+CDX index lives in LMDB, which 0.2.0 refused. Every tag is kept current inside
+the commit, in one LMDB transaction, and a CLI in another process sees each
+row in `SEEK` and `SET ORDER` as soon as the write is committed. LMDB is built
+into the DLL; there is no `lmdb.dll` to install. It has its own file name, so
+it registers beside the nolmdb flavor under its own driver name.
+`SQL_DRIVER_VER` answers `00.03.0000 lmdb`.
+
+- A missing LMDB index (the `.cdx` without its `lmdb\<table>.cdx.d`) refuses
+  the write `HY000` and names `BUILDLMDB`.
+- After a crash whose recovery wrote rows past the LMDB index, the index is
+  marked needs-rebuild: writes to that table are refused `HY000` and the CLI
+  refuses the index at `SET ORDER` until `BUILDLMDB` rebuilds it and clears
+  the mark.
+- On a network share, LMDB-indexed tables stay read-only (`0A000`).
+
+**nolmdb flavor.** Unchanged apart from the version (`00.03.0000 nolmdb`) and
+a clearer refusal on an LMDB-indexed table, which now says the lmdb flavor
+writes it.
+
+**Engine and CLI change.** The needs-rebuild mark is a new line,
+`NEEDS_REBUILD=1`, in the CDX `.meta` sidecar. The CLI refuses a marked index
+at `SET ORDER`, `USE` skips attaching it, and `BUILDLMDB` clears it. Only the
+driver sets the mark, in either flavor: when its recovery replays rows into a
+table with an LMDB index, or a decided commit was not fully applied.
+
+**Found, not fixed:** an LMDB tag on a numeric field orders its keys as text
+(10, 30, 40, 5), in the CLI as well as through the driver. SEEK is correct.
+
+**Verified** on Windows x64, MSVC Release: inspection nolmdb 197 PASS
+(`tools/odbc_inspect/reports/ODBC_INSPECTION_20261205-171550.md`), lmdb 205
+PASS (`ODBC_INSPECTION_20261205-171748.md`, nine new `lmdb.*` probes); driver
+CTest 5/5 in each flavor; engine gates CTest 51/51, journal 121/121, the 18
+SQLSEL specs and the curated suite (`labtalk/proofs/runs/20261206_aif177_wm14_gates/`).
+
 ## 0.2.0 nolmdb -- 2026-12-06, first versioned release (tag `odbc-v0.2.0-nolmdb`)
 
 The first release with a version number. It is everything in the 2026-12-05

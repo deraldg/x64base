@@ -31,11 +31,17 @@ registered by hand, 64-bit, under the name **`x64base ODBC (experimental)`**,
 with its DLL at `C:\ProgramData\x64base\odbc\x64base_odbc.dll`.
 
 - Which one you have: the DLL's Properties > Details shows its version and
-  flavor, for example `0.2.0 nolmdb`, and a client sees the same through
-  `SQLGetInfo(SQL_DRIVER_VER)` as `00.02.0000 nolmdb`. The `nolmdb` flavor
-  keeps indexes in files only and never loads LMDB; an `lmdb` flavor is
-  planned beside it (WM-14), not instead of it. Earlier builds said
-  `00.01.0000`.
+  flavor, for example `0.3.0 nolmdb`, and a client sees the same through
+  `SQLGetInfo(SQL_DRIVER_VER)` as `00.03.0000 nolmdb`. There are two
+  flavors, and either can be installed, or both side by side:
+  - `nolmdb` (`x64base_odbc.dll`) keeps indexes in files only and never
+    loads LMDB. It reads a table with an LMDB-backed CDX but will not write it.
+  - `lmdb` (`x64base_odbc_lmdb.dll`, 0.3.0 on) has LMDB built in and keeps
+    LMDB-backed CDX indexes current (section 8). Register it under its own
+    name, for example **`x64base ODBC lmdb (experimental)`**, with its DLL
+    at `C:\ProgramData\x64base\odbc\x64base_odbc_lmdb.dll`; it needs no
+    `lmdb.dll`.
+  Builds before 0.2.0 said `00.01.0000`.
 - To update it, build the driver (`ctest --test-dir build -C Release -R
   odbc_driver_build_and_test` builds it into `build\odbc-check`), close every
   program that has it loaded (Excel holds it), and copy the new
@@ -265,11 +271,19 @@ finishes it the next time the table is opened.
   anywhere else is not maintained.
 - A CNX that cannot be opened stops the write (`HY000`), so a write never
   leaves an index silently wrong.
-- **A table indexed with an LMDB-backed CDX cannot be written over ODBC yet**:
-  `0A000` "Table <t> is indexed in LMDB; ODBC writes will maintain it once LMDB
-  is on in the driver". Reading it is fine. (Measured: the CLI does not notice
-  rows written past its LMDB index, so allowing the write would leave its
-  SEEK wrong with no message.)
+- **A table indexed with an LMDB-backed CDX** (built in the CLI with
+  `BUILDLMDB`) is written only by the **lmdb flavor**, which keeps every tag
+  current inside the commit; the CLI's `SEEK` and `SET ORDER` see each row
+  as soon as the write is committed. The `nolmdb` flavor reads it and refuses
+  writes `0A000` "... this driver is the nolmdb flavor, and the lmdb flavor
+  (x64base_odbc_lmdb.dll) writes it". (Measured: the CLI does not notice rows
+  written past its LMDB index, so a write that skipped it would leave its SEEK
+  wrong with no message.)
+- In the lmdb flavor, a missing LMDB index (the `.cdx` is there but its
+  `lmdb\<table>.cdx.d` folder is not) stops the write `HY000` and says to
+  run `BUILDLMDB`.
+- On a network share a table with an LMDB-backed CDX is read-only in both
+  flavors (`0A000`): LMDB is not used over a share.
 
 ## 9. Crashes and recovery
 
@@ -285,6 +299,11 @@ If a program dies in the middle of a commit:
   show you the old rows (`crash.after-decision-readonly`).
 - An index the recovery could not maintain is marked, and rebuilt by whoever
   opens it next. The CLI prints `USE: <table>.cnx marked for rebuild`.
+- An **LMDB** index the recovery could not maintain is marked needs-rebuild
+  and is not rebuilt by itself: the driver refuses writes to that table
+  (`HY000` "... needs a rebuild ... run BUILDLMDB") and the CLI refuses the
+  index at `SET ORDER`. Open the table in the CLI and run `BUILDLMDB`; that
+  rebuilds the index and clears the mark.
 - Locks left by the dead program do not block the next writer
   (`crash.stale-lock-reclaimed`).
 
@@ -292,7 +311,7 @@ If a program dies in the middle of a commit:
 
 Positioned updates (`SQLSetPos`, `WHERE CURRENT OF`), parameter arrays,
 `CREATE` / `DROP` / `ALTER`, `INSERT ... SELECT`, a last-inserted-id,
-binary memo writes from SQL text, writes to non-x64 tables or LMDB-indexed tables, and non-ASCII text
+binary memo writes from SQL text, writes to non-x64 tables, writes to LMDB-indexed tables in the nolmdb flavor or on a network share, and non-ASCII text
 writes. Each is refused with a message, never ignored.
 
 ## 11. Where the evidence is

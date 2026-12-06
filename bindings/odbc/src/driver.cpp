@@ -776,7 +776,7 @@ X64_ODBC_API SQLGetInfoW(SQLHDBC id, SQLUSMALLINT info, SQLPOINTER value, SQLSMA
         // ---- strings -------------------------------------------------------
         case SQL_DRIVER_ODBC_VER: answer = L"03.80"; break;
         case SQL_DRIVER_VER: answer = X64BASE_ODBC_DRIVER_VER_W; break;   // e.g. "00.02.0000 nolmdb"
-        case SQL_DRIVER_NAME: answer = L"x64base_odbc.dll"; break;
+        case SQL_DRIVER_NAME: answer = X64BASE_ODBC_DLL_NAME_W; break;
         case SQL_DBMS_NAME: answer = L"x64base experimental SQL"; break;
         case SQL_DBMS_VER: answer = X64BASE_ODBC_DRIVER_VER_W; break;
         case SQL_SEARCH_PATTERN_ESCAPE: answer = L"\\"; break;   // catalog patterns honour a backslash escape

@@ -107,6 +107,10 @@ private:
         SysScope(const SysScope&) = delete;
         SysScope& operator=(const SysScope&) = delete;
         std::filesystem::path saved_;
+        // WM-14: the lmdb flavor also points INDEXES and LMDB at this data
+        // tree, where the CLI's init_defaults puts them, so a bound .cdx finds
+        // its LMDB env. Unused (and left alone) in the nolmdb flavor.
+        std::filesystem::path saved_indexes_, saved_lmdb_;
     };
     std::filesystem::path table_path(const std::string& name) const;
     struct Impl;

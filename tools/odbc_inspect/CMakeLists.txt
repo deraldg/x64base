@@ -8,6 +8,18 @@
 #
 # Normally driven by Invoke-OdbcInspection.ps1, which also writes the report.
 cmake_minimum_required(VERSION 3.21)
+# WM-14: the driver flavor (nolmdb | lmdb), decided before project() as in
+# bindings/odbc: the lmdb flavor takes a static LMDB from bindings/odbc's
+# vcpkg manifest. Configure it with the vcpkg toolchain and
+# -DX64BASE_ODBC_FLAVOR=lmdb (Invoke-OdbcInspection.ps1 -Flavor lmdb does).
+set(X64BASE_ODBC_FLAVOR nolmdb CACHE STRING "Driver flavor: nolmdb or lmdb")
+if(X64BASE_ODBC_FLAVOR STREQUAL "lmdb")
+  set(VCPKG_MANIFEST_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../bindings/odbc" CACHE PATH "the driver's vcpkg manifest")
+  set(VCPKG_MANIFEST_FEATURES "lmdb" CACHE STRING "vcpkg manifest features for the lmdb flavor")
+  if(NOT DEFINED VCPKG_TARGET_TRIPLET)
+    set(VCPKG_TARGET_TRIPLET "x64-windows-static-md" CACHE STRING "static libraries, dynamic CRT")
+  endif()
+endif()
 project(x64base_odbc_inspect LANGUAGES CXX)
 enable_testing()
 get_filename_component(ODBC_INSPECT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
@@ -21,7 +33,12 @@ target_link_libraries(odbc_inspect_fixture PRIVATE xbase memo xindex odbc_sessio
 # depends on them); repeated here because directory settings do not propagate up.
 target_compile_features(odbc_inspect_fixture PRIVATE cxx_std_20)
 target_include_directories(odbc_inspect_fixture PRIVATE "${CMAKE_BINARY_DIR}/generated" "${ODBC_INSPECT_ROOT}/include")
-target_compile_definitions(odbc_inspect_fixture PRIVATE DOTTALK_HAS_XINDEX=1 DOTTALK_WITH_INDEX=0
+if(X64BASE_ODBC_FLAVOR STREQUAL "lmdb")
+  set(_fixture_with_index 1)
+else()
+  set(_fixture_with_index 0)
+endif()
+target_compile_definitions(odbc_inspect_fixture PRIVATE DOTTALK_HAS_XINDEX=1 DOTTALK_WITH_INDEX=${_fixture_with_index}
   DOTTALK_COMPONENT_EDU_ESSENTIALS=0 DOTTALK_COMPONENT_LABTALK=0
   DOTTALK_COMPONENT_MAINTENANCE=0 DOTTALK_COMPONENT_EXTERNAL=0 DOTTALK_COMPONENT_DEV=0
   NOMINMAX _CRT_SECURE_NO_WARNINGS)
@@ -35,6 +52,7 @@ if(EXISTS "${ODBC_INSPECT_PWSH}")
     COMMAND "${ODBC_INSPECT_PWSH}" -NoProfile -ExecutionPolicy Bypass
       -File "${CMAKE_CURRENT_SOURCE_DIR}/Invoke-OdbcInspection.ps1"
       -SkipBuild -SkipCtest -NoReport
+      -Flavor ${X64BASE_ODBC_FLAVOR}
       -Dll $<TARGET_FILE:x64base_odbc>
       -FixtureExe $<TARGET_FILE:odbc_inspect_fixture>
       -WorkDir "${CMAKE_BINARY_DIR}/ctest-work")

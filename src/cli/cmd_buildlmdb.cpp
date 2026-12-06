@@ -114,6 +114,8 @@
 #include "xindex/index_manager.hpp"
 #include "xindex/attach.hpp"
 #include "xindex/null_key.hpp"   // AIF-169 P4: NULL in a key
+#include "cdx/cdx_meta.hpp"       // WM-14: clear the needs-rebuild mark
+#include <iostream>
 
 #include <algorithm>
 #include <cctype>
@@ -861,6 +863,14 @@ void cmd_BUILDLMDB(xbase::DbArea& area, std::istringstream& args)
 
     std::vector<std::string> built;
     if (build_lmdb_env_for_cdx(area, cdx_container, chosen_mapsize, &built)) {
+        // WM-14 (AIF-177): the index now matches the table again, so the
+        // needs-rebuild mark a crash recovery left (cdx_meta.hpp) is cleared.
+        {
+            std::string merr;
+            if (!xindex::cdxmeta::set_needs_rebuild(area, cdx_container.string(), false, &merr) && !quiet) {
+                std::cout << "BUILDLMDB: could not clear the needs-rebuild mark: " << merr << "\n";
+            }
+        }
         if (!quiet) {
             for (size_t i = 0; i < built.size(); ++i) {
                 cli::cmdout::print_message(

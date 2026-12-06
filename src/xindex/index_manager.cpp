@@ -204,6 +204,18 @@ bool IndexManager::openCdx(const std::string& cdx_container_path,
             }
             return false;
         }
+        // WM-14 (AIF-177, s7.3 rule 3): rows were written past this index
+        // (a crash recovery replays rows with no index maintenance), so its
+        // order and SEEK would answer from before them, with no message.
+        // Refuse until BUILDLMDB rebuilds it; BUILDLMDB clears the mark.
+        if (meta->needs_rebuild) {
+            if (err) {
+                *err = "openCdx: the LMDB index of " + area_.filename() +
+                       " needs a rebuild: rows were recovered without index maintenance;"
+                       " run BUILDLMDB";
+            }
+            return false;
+        }
     } else {
         cdxmeta::MetaRecord fresh{};
         fresh.table = identity;

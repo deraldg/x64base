@@ -696,14 +696,76 @@
 
     # ---- write mode (WM-8c): a table indexed in LMDB (s7.4) ---------------
     # t_ixlmdb has a t_ixlmdb.cdx beside it (the tag directory of an LMDB index).
-    @{ Id='index.lmdb-refused'; Group='index'; Kind='dml'; Tables='t_ixlmdb'
+    @{ Id='index.lmdb-refused'; Group='index'; Kind='dml'; Tables='t_ixlmdb'; Flavor='nolmdb'
        Steps=@("INSERT INTO t_ixlmdb (ID, NAME) VALUES (2, 'alpha')")
        Want=@{ Rc='SQL_ERROR'; State='0A000'; TableBytes='unchanged' }
-       Why='Measured (s7.4, probe index.lmdb-cli-after-odbc-write): the LMDB CLI serves its old order and SEEK after an LMDB-free writer changes rows, with no message. So DML on a table with a bound .cdx is refused 0A000 until LMDB is on in the driver (WM-14), and nothing is written.' }
+       Why='Measured (s7.4, probe index.lmdb-cli-after-odbc-write): the LMDB CLI serves its old order and SEEK after an LMDB-free writer changes rows, with no message. So the nolmdb driver refuses DML on a table with a bound .cdx 0A000, and nothing is written. The lmdb flavor (WM-14) writes it.' }
     @{ Id='index.lmdb-readable'; Group='index'; Kind='dml'; Tables='t_ixlmdb'
        Steps=@('SELECT NAME FROM t_ixlmdb')
        Want=@{ Rc='SQL_SUCCESS'; Rows=1; TableBytes='unchanged' }
        Why='The LMDB guard is on writes only: a read-write connection still reads the table.' }
+
+    # ---- WM-14: the lmdb flavor keeps LMDB indexes current --------------
+    # Each probe builds its table with the LMDB-mode CLI (CliSetup, a preset in
+    # OdbcProbeRunner.ps1 -- T14 is rows, a CDX
+    # with tags SID and LNAME, BUILDLMDB), writes through the driver, then
+    # opens the table in the CLI again, another process (CliCheck), and asks
+    # the LMDB index. Rows before: MILLER 40, ANDERSON 10, ZEBRA 30.
+    @{ Id='lmdb.broken-index-refused'; Group='lmdb'; Kind='dml'; Tables='t_ixlmdb'; Flavor='lmdb'
+       Steps=@("INSERT INTO t_ixlmdb (ID, NAME) VALUES (2, 'alpha')")
+       Want=@{ Rc='SQL_ERROR'; State='HY000'; TableBytes='unchanged' }
+       Why='A bound .cdx whose LMDB index cannot be opened (here a stand-in container with no env) cannot be maintained, so the write is refused before any byte is written, as an unopenable CNX is.' }
+    @{ Id='lmdb.insert-maintained'; Group='lmdb'; Kind='dml'; Flavor='lmdb'
+       CliSetup='T14'
+       Steps=@("INSERT INTO T14 (SID, LNAME) VALUES (5, 'AAAAA')")
+       CliCheck=@('USE T14', 'SET INDEX TO T14', 'SET ORDER TO TAG LNAME', 'GO TOP', '? "L_TOP:" + (ALLTRIM(LNAME) = "AAAAA")', 'SEEK? L_SEEK "AAAAA"', 'SET ORDER TO TAG SID', 'SEEK? S_SEEK 5', '? "S_ROW:" + (ALLTRIM(LNAME) = "AAAAA")')
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; TableBytes='changed'; CliTrue=@('L_TOP','L_SEEK','S_SEEK','S_ROW') }
+       Why='WM-14: an ODBC INSERT adds its key to every LMDB tag inside the commit. The CLI, in another process, finds the new row first in the LNAME order and by SEEK in both, with no rebuild. (Not GO TOP on SID: an LMDB numeric tag orders its keys as left-aligned text, 10 30 40 5, in the CLI too; recorded in s15.1 WM-14.)' }
+    @{ Id='lmdb.update-maintained'; Group='lmdb'; Kind='dml'; Flavor='lmdb'
+       CliSetup='T14'
+       Steps=@("UPDATE T14 SET LNAME = 'BBBBB', SID = 1 WHERE SID = 30")
+       CliCheck=@('USE T14', 'SET INDEX TO T14', 'SET ORDER TO TAG LNAME', 'SEEK? U_NEW "BBBBB"', 'SEEK? U_OLD "ZEBRA"', 'SET ORDER TO TAG SID', 'SEEK? U_SID_NEW 1', 'SEEK? U_SID_OLD 30')
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; TableBytes='changed'; CliTrue=@('U_NEW','U_SID_NEW'); CliFalse=@('U_OLD','U_SID_OLD') }
+       Why='WM-14: an UPDATE moves the row in every LMDB tag: the new keys are found and the old ones are not, in another process.' }
+    @{ Id='lmdb.delete-maintained'; Group='lmdb'; Kind='dml'; Flavor='lmdb'
+       CliSetup='T14'
+       Steps=@('DELETE FROM T14 WHERE SID = 10')
+       CliCheck=@('USE T14', 'SET INDEX TO T14', 'SET ORDER TO TAG LNAME', 'SEEK? D_NAME "ANDERSON"', 'GO TOP', '? "D_TOP_MILLER:" + (ALLTRIM(LNAME) = "MILLER")', 'SET ORDER TO TAG SID', 'SEEK? D_SID 10', 'SEEK? D_SID_KEPT 30')
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; TableBytes='changed'; CliTrue=@('D_TOP_MILLER','D_SID_KEPT'); CliFalse=@('D_NAME','D_SID') }
+       Why='WM-14: a deleted row leaves every LMDB tag (a CDX does not list deleted rows), as a CLI DELETE does.' }
+    @{ Id='lmdb.transaction-commit'; Group='lmdb'; Kind='dml'; Flavor='lmdb'
+       CliSetup='T14'
+       Steps=@('ATTR:102=0', "INSERT INTO T14 (SID, LNAME) VALUES (5, 'AAAAA')", "UPDATE T14 SET LNAME = 'CCCCC' WHERE SID = 40", 'ENDTRAN:COMMIT')
+       Judged=2
+       CliCheck=@('USE T14', 'SET INDEX TO T14', 'SET ORDER TO TAG LNAME', 'SEEK? T_INSERTED "AAAAA"', 'SEEK? T_UPDATED "CCCCC"', 'SEEK? T_OLD "MILLER"')
+       Want=@{ Rc='SQL_SUCCESS'; TableBytes='changed'; CliTrue=@('T_INSERTED','T_UPDATED'); CliFalse=@('T_OLD') }
+       Why='WM-14: two statements in one transaction reach the LMDB index at COMMIT, together.' }
+    @{ Id='lmdb.transaction-rollback'; Group='lmdb'; Kind='dml'; Flavor='lmdb'
+       CliSetup='T14'
+       Steps=@('ATTR:102=0', "INSERT INTO T14 (SID, LNAME) VALUES (5, 'AAAAA')", 'ENDTRAN:ROLLBACK')
+       Judged=2
+       CliCheck=@('USE T14', 'SET INDEX TO T14', 'SET ORDER TO TAG LNAME', 'SEEK? R_NEW "AAAAA"', 'GO TOP', '? "R_TOP_ANDERSON:" + (ALLTRIM(LNAME) = "ANDERSON")')
+       Want=@{ Rc='SQL_SUCCESS'; CliTrue=@('R_TOP_ANDERSON'); CliFalse=@('R_NEW') }
+       Why='WM-14: a rolled-back transaction never reaches the table or its LMDB index.' }
+    @{ Id='lmdb.crash-after-decision-marks'; Group='lmdb'; Kind='crash'; Flavor='lmdb'
+       CliSetup='T14'
+       CrashAt='decision'; CrashSql="UPDATE T14 SET LNAME = 'QQQQQ' WHERE SID = 30"
+       Steps=@('SELECT LNAME FROM T14', "UPDATE T14 SET LNAME = 'RRRRR' WHERE SID = 40")
+       CliCheck=@('USE T14', 'SET INDEX TO T14', 'SET ORDER TO TAG LNAME', 'BUILDLMDB AUTO', 'SET INDEX TO T14', 'SET ORDER TO TAG LNAME', 'SEEK? C_RECOVERED "QQQQQ"', 'SEEK? C_OLD "ZEBRA"', 'SEEK? C_REFUSED "RRRRR"')
+       Want=@{ ChildExit=86; Rc='SQL_ERROR'; State='HY000'; CliLike='*needs a rebuild*'; CliTrue=@('C_RECOVERED'); CliFalse=@('C_OLD','C_REFUSED') }
+       Why='WM-14, s7.3 rule 3: decided, nothing applied. The read-write connection replays the row with no index maintenance, so it marks the LMDB index needs-rebuild in its sidecar. The next write is refused HY000 (run BUILDLMDB), the CLI refuses the order with the same reason (SET ORDER; USE no longer auto-attaches it), and after BUILDLMDB the recovered row is found and the old key is not.' }
+    @{ Id='lmdb.crash-mid-apply-marks'; Group='lmdb'; Kind='crash'; Flavor='lmdb'
+       CliSetup='T14'
+       CrashAt='apply-1'; CrashSql="UPDATE T14 SET LNAME = 'QQQQQ' WHERE SID >= 30"
+       Steps=@('SELECT LNAME FROM T14')
+       CliCheck=@('USE T14', 'SET INDEX TO T14', 'SET ORDER TO TAG LNAME', 'BUILDLMDB AUTO', 'SET INDEX TO T14', 'SET ORDER TO TAG LNAME', 'SEEK? C_OLD_A "ZEBRA"', 'SEEK? C_OLD_B "MILLER"')
+       Want=@{ ChildExit=86; Rc='SQL_SUCCESS'; Rows=3; CliLike='*needs a rebuild*'; CliFalse=@('C_OLD_A','C_OLD_B') }
+       Why='WM-14: a crash after the first record of the apply. Recovery finishes both rows and marks the LMDB index; after BUILDLMDB neither old key is found.' }
+    @{ Id='lmdb.share-refused'; Group='lmdb'; Kind='dml'; Flavor='lmdb'; Unc=$true
+       CliSetup='T14-ONE'
+       Steps=@("INSERT INTO T14 (SID, LNAME) VALUES (5, 'AAAAA')")
+       Want=@{ Rc='SQL_ERROR'; State='0A000'; TableBytes='unchanged' }
+       Why='WM-14: LMDB is not to be used on a network file system (its documentation), so through a share the lmdb flavor refuses writes to an LMDB-indexed table 0A000, as nolmdb does everywhere. Local folders get the LMDB path.' }
 
     # ---- error mapping ---------------------------------------------------
     @{ Id='error.missing-table'; Group='errors'; Kind='exec'

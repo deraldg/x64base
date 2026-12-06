@@ -1,0 +1,122 @@
+CMake is re-running because D:/code/ccode/build/odbc-check-lmdb/CMakeFiles/generate.stamp is out-of-date.
+  the file 'D:/code/ccode/bindings/odbc/CMakeLists.txt'
+  is newer than 'D:/code/ccode/build/odbc-check-lmdb/CMakeFiles/generate.stamp.depend'
+  result='-1'
+-- Running vcpkg install
+Detecting compiler hash for triplet x64-windows...
+Compiler found: C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe
+Detecting compiler hash for triplet x64-windows-static-md...
+Compiler found: C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe
+The following packages are already installed:
+    lmdb:x64-windows-static-md@0.9.33
+  * vcpkg-cmake:x64-windows@2024-04-23
+  * vcpkg-cmake-config:x64-windows@2024-05-23
+lmdb provides CMake targets:
+
+  find_package(unofficial-lmdb CONFIG REQUIRED)
+  target_link_libraries(main PRIVATE unofficial::lmdb::lmdb)
+
+All requested installations completed successfully in: 3.14 ms
+-- Running vcpkg install - done
+-- Selecting Windows SDK version 10.0.26100.0 to target Windows 10.0.26300.
+-- == Build vectors (AIF-044) ==
+--    areas=512 fields=256 rows=9223372036854775807 index_slots=5
+--    x64 record hard=16777216 advisory=65536
+--    depth caps relation=24 workspace=32
+--    x64 names default=128/128 max=256/256 table-buffer changes=10000 prompt='.'
+-- Configuring done (16.3s)
+-- Generating done (0.4s)
+-- Build files have been written to: D:/code/ccode/build/odbc-check-lmdb
+MSBuild version 17.14.60+43b635718 for .NET Framework
+
+  Checking File Globs
+  1>Checking Build System
+  xbase.vcxproj -> D:\code\ccode\build\odbc-check-lmdb\_xbase\Release\xbase.lib
+  memo.vcxproj -> D:\code\ccode\build\odbc-check-lmdb\_memo\Release\memo.lib
+  memo_zoo.vcxproj -> D:\code\ccode\build\odbc-check-lmdb\_memo\Release\memo_zoo.exe
+  xindex.vcxproj -> D:\code\ccode\build\odbc-check-lmdb\_xindex\Release\xindex.lib
+  Building Custom Rule D:/code/ccode/bindings/odbc/CMakeLists.txt
+  sqlsel_native.vcxproj -> D:\code\ccode\build\odbc-check-lmdb\Release\sqlsel_native.lib
+  Building Custom Rule D:/code/ccode/bindings/odbc/CMakeLists.txt
+  odbc_session_spike.vcxproj -> D:\code\ccode\build\odbc-check-lmdb\Release\odbc_session_spike.lib
+  Building Custom Rule D:/code/ccode/bindings/odbc/CMakeLists.txt
+  odbc_commit_core_test.vcxproj -> D:\code\ccode\build\odbc-check-lmdb\Release\odbc_commit_core_test.exe
+  Building Custom Rule D:/code/ccode/bindings/odbc/CMakeLists.txt
+  odbc_connection_test.vcxproj -> D:\code\ccode\build\odbc-check-lmdb\Release\odbc_connection_test.exe
+  Building Custom Rule D:/code/ccode/bindings/odbc/CMakeLists.txt
+  odbc_dml_context_test.vcxproj -> D:\code\ccode\build\odbc-check-lmdb\Release\odbc_dml_context_test.exe
+  Building Custom Rule D:/code/ccode/bindings/odbc/CMakeLists.txt
+  odbc_session_test.vcxproj -> D:\code\ccode\build\odbc-check-lmdb\Release\odbc_session_test.exe
+  Building Custom Rule D:/code/ccode/bindings/odbc/CMakeLists.txt
+  odbc_sqlsel_test.vcxproj -> D:\code\ccode\build\odbc-check-lmdb\Release\odbc_sqlsel_test.exe
+  Building Custom Rule D:/code/ccode/bindings/odbc/CMakeLists.txt
+  driver.cpp
+C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\MSVC\14.44.35207\include\xutility(4813,18): warning C4244: '=': conversion from 'const wchar_t' to 'char', possible loss of data [D:\code\ccode\build\odbc-check-lmdb\x64base_odbc.vcxproj]
+  (compiling source file '../../bindings/odbc/src/driver.cpp')
+      C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\MSVC\14.44.35207\include\xutility(4813,18):
+      the template instantiation context (the oldest one first) is
+          D:\code\ccode\bindings\odbc\src\driver.cpp(1380,40):
+          see reference to function template instantiation 'std::basic_string<char,std::char_traits<char>,std::allocator<char>>::basic_string<const wchar_t*,0>(_Iter,_Iter,const _Alloc &)' being compiled
+          with
+          [
+              _Iter=const wchar_t *,
+              _Alloc=std::allocator<char>
+          ]
+              D:\code\ccode\bindings\odbc\src\driver.cpp(1378,28):
+              see the first reference to 'std::basic_string<char,std::char_traits<char>,std::allocator<char>>::basic_string' in 'SQLColumnsW::<lambda_1>::operator ()'
+          C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\MSVC\14.44.35207\include\xstring(812,17):
+          see reference to function template instantiation 'void std::basic_string<char,std::char_traits<char>,std::allocator<char>>::_Construct_from_iter<const wchar_t*,const wchar_t*,_Size_type>(_Iter,const _Sent,_Size)' being compiled
+          with
+          [
+              _Size_type=unsigned __int64,
+              _Iter=const wchar_t *,
+              _Sent=const wchar_t *,
+              _Size=unsigned __int64
+          ]
+          C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\MSVC\14.44.35207\include\xstring(968,18):
+          see reference to function template instantiation '_OutIt *std::_Copy_n_unchecked4<const wchar_t*,_Size,char*>(_InIt,_SizeTy,_OutIt)' being compiled
+          with
+          [
+              _OutIt=char *,
+              _Size=unsigned __int64,
+              _InIt=const wchar_t *,
+              _SizeTy=unsigned __int64
+          ]
+  
+C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\MSVC\14.44.35207\include\xutility(4813,18): warning C4244: '=': conversion from 'wchar_t' to 'char', possible loss of data [D:\code\ccode\build\odbc-check-lmdb\x64base_odbc.vcxproj]
+  (compiling source file '../../bindings/odbc/src/driver.cpp')
+      C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\MSVC\14.44.35207\include\xutility(4813,18):
+      the template instantiation context (the oldest one first) is
+          D:\code\ccode\bindings\odbc\src\driver.cpp(1922,30):
+          see reference to function template instantiation 'std::basic_string<char,std::char_traits<char>,std::allocator<char>>::basic_string<std::_String_iterator<std::_String_val<std::_Simple_types<_Elem>>>,0>(_Iter,_Iter,const _Alloc &)' being compiled
+          with
+          [
+              _Elem=wchar_t,
+              _Iter=std::_String_iterator<std::_String_val<std::_Simple_types<wchar_t>>>,
+              _Alloc=std::allocator<char>
+          ]
+              D:\code\ccode\bindings\odbc\src\driver.cpp(1922,30):
+              see the first reference to 'std::basic_string<char,std::char_traits<char>,std::allocator<char>>::basic_string' in 'SQLNumParams::<lambda_1>::operator ()'
+          C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\MSVC\14.44.35207\include\xstring(812,17):
+          see reference to function template instantiation 'void std::basic_string<char,std::char_traits<char>,std::allocator<char>>::_Construct_from_iter<wchar_t*,wchar_t*,_Size_type>(_Iter,const _Sent,_Size)' being compiled
+          with
+          [
+              _Size_type=unsigned __int64,
+              _Iter=wchar_t *,
+              _Sent=wchar_t *,
+              _Size=unsigned __int64
+          ]
+          C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\MSVC\14.44.35207\include\xstring(968,18):
+          see reference to function template instantiation '_OutIt *std::_Copy_n_unchecked4<wchar_t*,_Size,char*>(_InIt,_SizeTy,_OutIt)' being compiled
+          with
+          [
+              _OutIt=char *,
+              _Size=unsigned __int64,
+              _InIt=wchar_t *,
+              _SizeTy=unsigned __int64
+          ]
+  
+     Creating library D:/code/ccode/build/odbc-check-lmdb/Release/x64base_odbc_lmdb.lib and object D:/code/ccode/build/odbc-check-lmdb/Release/x64base_odbc_lmdb.exp
+x64base_odbc_lmdb.exp : warning LNK4070: /OUT:x64base_odbc.dll directive in .EXP differs from output filename 'D:\code\ccode\build\odbc-check-lmdb\Release\x64base_odbc_lmdb.dll'; ignoring directive [D:\code\ccode\build\odbc-check-lmdb\x64base_odbc.vcxproj]
+  x64base_odbc.vcxproj -> D:\code\ccode\build\odbc-check-lmdb\Release\x64base_odbc_lmdb.dll
+  Building Custom Rule D:/code/ccode/bindings/odbc/CMakeLists.txt
