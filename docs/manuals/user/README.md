@@ -8,6 +8,7 @@ Generated HELP/CMDHELP owns command existence and syntax. The User Manual explai
 
 ## Start here
 
+- [Installing DotTalk++](install.md) -- release zip or build from source, both proven on Windows x64.
 - [Getting started](getting-started.md) -- the sample database (DO X64, an
   LNAME order, SEEK, LOCATE), then a table of your own.
 - [Core commands](core-commands.md) -- move, change, delete, recall, pack.
@@ -45,7 +46,7 @@ Proof scripts and their console captures are in [proofs/](proofs/README.md).
 | Core commands (move, change, delete, pack) | M4 | -- |
 | Indexes and orders (x64 CDX) | M4 | -- |
 | Troubleshooting and known issues | M3 | remove OI-053/OI-054 when fixed; error-code coverage owed |
-| Installation (build, sample data, datarun) | M2 | owed: a proof of a clean build and `build_mcc_demo_bases.ps1` |
+| Installation (release zip, source build, sample data) | M4 | -- |
 | SET reference | M1 | owed: proofs per SET family |
 | Command reference | M1 | HELP/CMDHELP owns it; owed: a generated page |
 | HELP/CMDHELP guide | M1 | HELP gaps fixed in c53e59e04; guide page owed |

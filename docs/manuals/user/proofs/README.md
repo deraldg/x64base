@@ -37,6 +37,8 @@ foreach ($n in 'user_quickstart_v1','user_first_table_v1','user_change_delete_v1
 | `user_change_delete_v1.dts` | core-commands | REPLACE, DELETE, LIST DELETED, COUNT DELETED, RECALL ALL, DELETE FOR, SET DELETED, PACK |
 | `user_index_order_v1.dts` | indexes-and-orders | INDEX ON ... TAG, INDEX STATUS, CDX TAGS, SET ORDER TO TAG, SEEK, SET ORDER TO 0, reattach on reopen |
 | `user_known_issues_v1.dts` | troubleshooting | green check for KI-1..KI-7 after c53e59e04 |
+| `user_install_release_v1.dts` | install | release zip: hash check, unzip, start.ps1 -FirstRun, Anderson check |
+| (no .dts; console only) `user_install_source_v1.console.txt` | install | clean clone of main, pro-md configure and build, databuild -Yes, datarun quickstart |
 
 A capture is evidence only for the build that wrote it. After an engine
 change, rerun the scripts and compare before you update a page.

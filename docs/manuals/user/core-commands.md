@@ -13,6 +13,8 @@ proofs:
 
 # Core commands: change, delete, recall, pack
 
+> On release v1.2.0-beta, read [Which build these pages assume](getting-started.md#which-build-these-pages-assume) first.
+
 This page uses the USR_GS_V1 table from [Getting started](getting-started.md).
 For the syntax of any command, `HELP <command>` is the authority. This page
 shows the steps in order and what you should see.

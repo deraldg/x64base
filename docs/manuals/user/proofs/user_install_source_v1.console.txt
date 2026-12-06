@@ -1,0 +1,3007 @@
+* User manual proof capture: install from source (public main) v1
+* Platform: Windows 11 (GRIMWOOD), PowerShell 7.6.10 x64, VS 2022 generator, 2026-12-06
+* Scratch clone: D:\dev\x64base_source_proof_20261206\x64base
+* Environment: VCPKG_ROOT=C:\Users\deral\vcpkg (user scope); VCPKG_INSTALLATION_ROOT unset on purpose.
+*              vcpkg binary cache present (%LOCALAPPDATA%\vcpkg\archives), so packages were RESTORED, not built.
+* Trimming: clone, databuild and quickstart are complete. configure and build keep its first 40 and last 40 lines; every line
+*           matching warning/error/fail/Python is kept from the elided middle, with its line number.
+*           Untrimmed logs: D:\dev\x64base_source_proof_20261206\_logs\
+* Quickstart script: docs\manuals\user\proofs\user_quickstart_v1.dts (development copy) run on the main binary.
+
+
+########## 1_clone  (13 lines) ##########
+=== STEP 1_clone ===
+host: GRIMWOOD  pwsh 7.6.10 x64=True
+cwd: D:\dev\x64base_source_proof_20261206
+VCPKG_ROOT=C:\Users\deral\vcpkg  VCPKG_INSTALLATION_ROOT=
+start: 2026-12-06T09:34:24
+PS> git clone https://github.com/deraldg/x64base.git; git -C x64base log -1 --format="HEAD %H %cI %s"; git -C x64base branch --show-current
+
+HEAD db086d7981b210594ab05be5cec2e0c398769d30 2026-12-04T09:20:42-08:00 publish: release 1.2 beta (beta 1.c) -- VERSION 1.2 and release notes from development f2e809b36
+main
+
+exit: 0
+end: 2026-12-06T09:36:58
+elapsed: 00:02:33 (153.9 s)
+
+########## 2a_configure  (178 lines) ##########
+=== STEP 2a_configure ===
+host: GRIMWOOD  pwsh 7.6.10 x64=True
+cwd: D:\dev\x64base_source_proof_20261206\x64base
+VCPKG_ROOT=C:\Users\deral\vcpkg  VCPKG_INSTALLATION_ROOT=
+start: 2026-12-06T09:37:13
+PS> cmake --preset pro-md
+
+-- Running vcpkg install
+Detecting compiler hash for triplet x64-windows...
+Compiler found: C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe
+The following packages will be built and installed:
+    libsodium:x64-windows@1.0.20#3
+    lmdb:x64-windows@0.9.33
+    nlohmann-json:x64-windows@3.12.0#1
+  * pkgconf:x64-windows@2.5.1#1
+    sqlite3[core,json1]:x64-windows@3.50.4
+    tvision:x64-windows@2024-05-22
+  * vcpkg-cmake:x64-windows@2024-04-23
+  * vcpkg-cmake-config:x64-windows@2024-05-23
+  * vcpkg-cmake-get-vars:x64-windows@2025-05-29
+  * vcpkg-msbuild:x64-windows@2023-08-08
+  * vcpkg-pkgconfig-get-modules:x64-windows@2024-04-03
+  * vcpkg-tool-meson:x64-windows@1.9.0
+Additional packages (*) will be modified to complete this operation.
+Restored 12 package(s) from C:\Users\deral\AppData\Local\vcpkg\archives in 1.4 s. Use --debug to see more details.
+Installing 1/12 vcpkg-cmake:x64-windows@2024-04-23...
+Elapsed time to handle vcpkg-cmake:x64-windows: 26.3 ms
+vcpkg-cmake:x64-windows package ABI: 82cc04b049c925c17abea4d9c3771e9f8f5e7887aaaf58e6c84ccbcc2a7bb922
+Installing 2/12 vcpkg-cmake-get-vars:x64-windows@2025-05-29...
+Elapsed time to handle vcpkg-cmake-get-vars:x64-windows: 27.8 ms
+vcpkg-cmake-get-vars:x64-windows package ABI: e4e6c50bc8d4fbb7077b2c76cd4ab1818a95ef6fd4c9b31bd4555923ae3f46dc
+Installing 3/12 vcpkg-tool-meson:x64-windows@1.9.0...
+Elapsed time to handle vcpkg-tool-meson:x64-windows: 34.6 ms
+vcpkg-tool-meson:x64-windows package ABI: 750b6de2d0e8af2b2b98275cee93773967af0d4ea3897c610d37a254e4cb88b8
+Installing 4/12 pkgconf:x64-windows@2.5.1#1...
+Elapsed time to handle pkgconf:x64-windows: 62 ms
+pkgconf:x64-windows package ABI: c23d523317555a2de4d55834a40035bc6fc065baedf13f45c8e75c2aa58b5000
+Installing 5/12 vcpkg-pkgconfig-get-modules:x64-windows@2024-04-03...
+Elapsed time to handle vcpkg-pkgconfig-get-modules:x64-windows: 18.7 ms
+vcpkg-pkgconfig-get-modules:x64-windows package ABI: d612da7e2ea0d4e0d1cdd337517c6d2eff4e0496e1123ac8aaccd5674de4a087
+... [98 lines elided; 1 kept below by pattern] ...
+[ 126] -- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Failed
+... [end of elided region] ...
+-- Developer tools ENABLED for 'dottalkpp'.
+-- Relations ENABLED for 'dottalkpp'.
+-- dottalk_bbsd (standalone BBS daemon) ENABLED.
+-- Found Python3: C:/Users/deral/AppData/Local/Programs/Python/Python313/python.exe (found version "3.13.5") found components: Interpreter
+-- src/tests: 34 test executable(s) written to D:/dev/x64base_source_proof_20261206/x64base/build/test_targets.txt for build.ps1.
+-- Product package: DEVELOPMENT: 1137 tracked files, 84592808 bytes
+-- ==== DotTalk++ / Build summary ====
+--   CMAKE_BUILD_TYPE      : 
+--   DOTTALK_PROFILE       : DEV
+--   DOTTALK_MAX_AREA      : 256 (legacy/inert; engine uses build-vector areas=512)
+--   DOTTALK_WITH_DEV      : ON
+--   DOTTALK_EXTRA_DIAGN.  : ON
+--   DOTTALK_WITH_INDEX    : ON
+--   DOTTALK_INDEX_MODE    : LMDB
+--   DOTTALK_HAS_XINDEX    : ON
+--   DOTTALK_PRODUCT       : DEVELOPMENT
+--   DOTTALK_WITH_RELATIONS: ON
+--   DOTTALK_WITH_EDUCATION: ON
+--   xexpr found           : ON
+--   DOTTALK_WITH_TV       : ON
+--   DOTTALK_WITH_GUI      : OFF
+--   DOTTALK_WITH_WX       : OFF
+--   DOTTALK_TV_TESTS      : ON
+--   BUILD_PYDOTTALK       : OFF
+--   BUILD_TESTING         : ON
+--   version metadata      : beta 1.2 2026-12-04 db086d79 dirty=0
+--   TVISION_ROOT          : 
+--   VCPKG_ROOT            : C:/Users/deral/vcpkg
+--   sqlite found          : ON
+--   sqlite origin         : official
+--   tvision found         : ON
+--   tvision origin        : config-package
+-- ===================================
+-- Configuring done (46.2s)
+-- Generating done (1.3s)
+-- Build files have been written to: D:/dev/x64base_source_proof_20261206/x64base/build
+
+exit: 0
+end: 2026-12-06T09:38:01
+elapsed: 00:00:47 (47.6 s)
+
+########## 2b_build  (574 lines) ##########
+=== STEP 2b_build ===
+host: GRIMWOOD  pwsh 7.6.10 x64=True
+cwd: D:\dev\x64base_source_proof_20261206\x64base
+VCPKG_ROOT=C:\Users\deral\vcpkg  VCPKG_INSTALLATION_ROOT=
+start: 2026-12-06T09:38:25
+PS> cmake --build --preset pro-md-Release --target dottalkpp
+
+MSBuild version 17.14.60+43b635718 for .NET Framework
+
+  Checking File Globs
+  1>Checking Build System
+  Building Custom Rule D:/dev/x64base_source_proof_20261206/x64base/src/memo/CMakeLists.txt
+  memo_auto.cpp
+  memo_manager.cpp
+  memo_object.cpp
+  memo_ref.cpp
+  memo_smoke.cpp
+  memostore.cpp
+  memo.vcxproj -> D:\dev\x64base_source_proof_20261206\x64base\build\src\memo\Release\memo.lib
+  Building Custom Rule D:/dev/x64base_source_proof_20261206/x64base/src/xindex/CMakeLists.txt
+  attach.cpp
+  bpt_backend.cpp
+  bptree_backend.cpp
+  cdx_backend.cpp
+  cdx_meta.cpp
+  cdx_native_backend.cpp
+  cli_bridge.cpp
+  cli_wrapper.cpp
+  cli_wrappers.cpp
+  cnx_backend.cpp
+  common.cpp
+  dbarea_adapt.cpp
+  index_manager.cpp
+  index_tag.cpp
+  inx_payload.cpp
+  key_codec.cpp
+  lmdb_backend.cpp
+  local_index_stub.cpp
+  order_display.cpp
+  simple_index.cpp
+... [494 lines elided; 7 kept below by pattern] ...
+[ 197]   cmd_error_clear.cpp
+[ 198]   cmd_error_status.cpp
+[ 199]   cmd_error_test.cpp
+[ 305]   cmd_stop_on_error.cpp
+[ 400]   help_errors.cpp
+[ 403]   help_warnings.cpp
+[ 485]   xbase_error_codes.cpp
+... [end of elided region] ...
+  helpdata_model.cpp
+  helpdata_source_miner.cpp
+  locale_spine_catalog.cpp
+  identity_admin.cpp
+  identity_bootstrap.cpp
+  identity_dbf_store.cpp
+  import_profile.cpp
+  generated_help_runtime_contract.cpp
+  manual_catalog_reader.cpp
+  manual_catalog_resolver.cpp
+  manual_report_formatter.cpp
+  dot_talk_m365_integration.cpp
+  token_crypto.cpp
+  event_record.cpp
+  sqlite_adapter.cpp
+  cell_validate.cpp
+  root_recno_source.cpp
+  tuple_cell_adapter.cpp
+  tuple_command_spec.cpp
+  tuple_graph_cursor.cpp
+  tuple_validate.cpp
+  schema_area_state.cpp
+  schema_workspace.cpp
+  workarea_manager.cpp
+  workarea_slot.cpp
+  workarea_utils.cpp
+  about_info_win.cpp
+  path_state.cpp
+  path_resolver.cpp
+  browse_edit.cpp
+  message_catalog.cpp
+  recno_shim.cpp
+  browse_edit.cpp
+  recno_shim.cpp
+  message_catalog.cpp
+  dottalkpp.vcxproj -> D:\dev\x64base_source_proof_20261206\x64base\build\src\Release\dottalkpp.exe
+
+exit: 0
+end: 2026-12-06T09:43:26
+elapsed: 00:05:01 (301.6 s)
+
+########## 3_databuild  (2643 lines) ##########
+=== STEP 3_databuild ===
+host: GRIMWOOD  pwsh 7.6.10 x64=True
+cwd: D:\dev\x64base_source_proof_20261206\x64base
+VCPKG_ROOT=C:\Users\deral\vcpkg  VCPKG_INSTALLATION_ROOT=
+start: 2026-12-06T09:43:38
+PS> .\dottalkpp\scripts\mcc\build_mcc_demo_bases.ps1 -Yes
+
+Microsoft.PowerShell.Commands.Internal.Format.FormatStartData
+Microsoft.PowerShell.Commands.Internal.Format.GroupStartData
+Microsoft.PowerShell.Commands.Internal.Format.FormatEntryData
+Microsoft.PowerShell.Commands.Internal.Format.FormatEntryData
+Microsoft.PowerShell.Commands.Internal.Format.FormatEntryData
+Microsoft.PowerShell.Commands.Internal.Format.FormatEntryData
+Microsoft.PowerShell.Commands.Internal.Format.FormatEntryData
+Microsoft.PowerShell.Commands.Internal.Format.FormatEntryData
+Microsoft.PowerShell.Commands.Internal.Format.GroupEndData
+Microsoft.PowerShell.Commands.Internal.Format.FormatEndData
+Microsoft.PowerShell.Commands.Internal.Format.FormatStartData
+Microsoft.PowerShell.Commands.Internal.Format.GroupStartData
+Microsoft.PowerShell.Commands.Internal.Format.FormatEntryData
+Microsoft.PowerShell.Commands.Internal.Format.FormatEntryData
+Microsoft.PowerShell.Commands.Internal.Format.FormatEntryData
+Microsoft.PowerShell.Commands.Internal.Format.FormatEntryData
+Microsoft.PowerShell.Commands.Internal.Format.FormatEntryData
+Microsoft.PowerShell.Commands.Internal.Format.FormatEntryData
+Microsoft.PowerShell.Commands.Internal.Format.FormatEntryData
+Microsoft.PowerShell.Commands.Internal.Format.FormatEntryData
+Microsoft.PowerShell.Commands.Internal.Format.FormatEntryData
+Microsoft.PowerShell.Commands.Internal.Format.FormatEntryData
+Microsoft.PowerShell.Commands.Internal.Format.FormatEntryData
+Microsoft.PowerShell.Commands.Internal.Format.FormatEntryData
+Microsoft.PowerShell.Commands.Internal.Format.GroupEndData
+Microsoft.PowerShell.Commands.Internal.Format.FormatEndData
+[32mINIT: Paths
+  BIN        : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\bin
+  DATA       : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data
+  DBF        : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf
+  INDEXES    : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\indexes
+  LMDB       : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\lmdb
+  WORKSPACES : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\workspaces
+  SCHEMAS    : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\schemas
+  PROJECTS   : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\projects
+  SCRIPTS    : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts
+  TESTS      : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\tests
+  HELP       : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\help
+  LOGS       : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\logs
+  SYS        : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\sys
+  TMP        : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\tmp
+INIT: processing system .ini D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\bin\dottalkpp.ini
+INIT: processing user .ini D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+dottalk++ beta 1.c, db086d79  (Dec 06 2026 09:43:23)
+DotTalk++ build Dec 06 2026 09:43:23
+SQLite available: 1, version: 3.50.4
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. DOTSCRIPT TRACE: resolver search order:
+  1) <typed>
+  2) <typed>.dts (if no extension)
+  3) scripts/<typed>(.dts) (if no parent path)
+  4) tests/<typed>(.dts)   (if no parent path)
+DOTSCRIPT OUT: tmp\mcc_x32.log (write)
+DOTSCRIPT TRACE: resolved: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts
+DOTSCRIPT: running D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:48> SET ECHO OFF
+Echo is OFF
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:50> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:51> ECHO MCC STAGE 1/3 -- x32 / MS-DOS  (+ CNX indexes)
+; MCC STAGE 1/3 -- x32 / MS-DOS  (+ CNX indexes)
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:52> ECHO   og -> x32
+; og -> x32
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:53> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:59> WORKSPACE CLOSE
+WORKSPACE CLOSE: closing workspace 1 (DEFAULT) and any nested workspaces...
+WORKSPACE: 0 area(s) closed.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:60> SET PATH DBF DBF/og
+SETPATH: DBF = D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\DBF\og
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:61> SET PATH INDEXES INDEXES/x32
+SETPATH: INDEXES = D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x32
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:62> ECHO [SETUP] DBF -> DBF/og   INDEXES -> INDEXES/x32
+; [SETUP] DBF -> DBF/og   INDEXES -> INDEXES/x32
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:64> SELECT 0
+Selected area 0.
+Current area: 0
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:66> ECHO [1/12] BUILDING
+; [1/12] BUILDING
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:67> USE BUILDING NOINDEX
+Opened BUILDING (v32) : Record count 8
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:68> COPY TO DBF\x32\BUILDING AS MSDOS OVERWRITE
+Copied table to DBF\x32\BUILDING.dbf [MSDOS/DBASE]
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:70> ECHO [2/12] CLASSES
+; [2/12] CLASSES
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:71> USE CLASSES NOINDEX
+Opened CLASSES (v32) : Record count 200
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:72> COPY TO DBF\x32\CLASSES AS MSDOS OVERWRITE
+Copied table to DBF\x32\CLASSES.dbf [MSDOS/DBASE]
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:74> ECHO [3/12] COURSES
+; [3/12] COURSES
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:75> USE COURSES NOINDEX
+Opened COURSES (v32) : Record count 100
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:76> COPY TO DBF\x32\COURSES AS MSDOS OVERWRITE
+Copied table to DBF\x32\COURSES.dbf [MSDOS/DBASE]
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:78> ECHO [4/12] DEPT
+; [4/12] DEPT
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:79> USE DEPT NOINDEX
+Opened DEPT (v32) : Record count 10
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:80> COPY TO DBF\x32\DEPT AS MSDOS OVERWRITE
+Copied table to DBF\x32\DEPT.dbf [MSDOS/DBASE]
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:82> ECHO [5/12] ENROLL
+; [5/12] ENROLL
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:83> USE ENROLL NOINDEX
+Opened ENROLL (v32) : Record count 686
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:84> COPY TO DBF\x32\ENROLL AS MSDOS OVERWRITE
+Copied table to DBF\x32\ENROLL.dbf [MSDOS/DBASE]
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:86> ECHO [6/12] MAJORS
+; [6/12] MAJORS
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:87> USE MAJORS NOINDEX
+Opened MAJORS (v32) : Record count 12
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:88> COPY TO DBF\x32\MAJORS AS MSDOS OVERWRITE
+Copied table to DBF\x32\MAJORS.dbf [MSDOS/DBASE]
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:90> ECHO [7/12] ROOMS
+; [7/12] ROOMS
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:91> USE ROOMS NOINDEX
+Opened ROOMS (v32) : Record count 30
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:92> COPY TO DBF\x32\ROOMS AS MSDOS OVERWRITE
+Copied table to DBF\x32\ROOMS.dbf [MSDOS/DBASE]
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:94> ECHO [8/12] STUDENTS
+; [8/12] STUDENTS
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:95> USE STUDENTS NOINDEX
+Opened STUDENTS (v32) : Record count 200
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:96> COPY TO DBF\x32\STUDENTS AS MSDOS OVERWRITE
+Copied table to DBF\x32\STUDENTS.dbf [MSDOS/DBASE]
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:98> ECHO [9/12] STUD_MAJ
+; [9/12] STUD_MAJ
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:99> USE STUD_MAJ NOINDEX
+Opened STUD_MAJ (v32) : Record count 200
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:100> COPY TO DBF\x32\STUD_MAJ AS MSDOS OVERWRITE
+Copied table to DBF\x32\STUD_MAJ.dbf [MSDOS/DBASE]
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:102> ECHO [10/12] TASSIGN
+; [10/12] TASSIGN
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:103> USE TASSIGN NOINDEX
+Opened TASSIGN (v32) : Record count 200
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:104> COPY TO DBF\x32\TASSIGN AS MSDOS OVERWRITE
+Copied table to DBF\x32\TASSIGN.dbf [MSDOS/DBASE]
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:106> ECHO [11/12] TEACHERS
+; [11/12] TEACHERS
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:107> USE TEACHERS NOINDEX
+Opened TEACHERS (v32) : Record count 20
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:108> COPY TO DBF\x32\TEACHERS AS MSDOS OVERWRITE
+Copied table to DBF\x32\TEACHERS.dbf [MSDOS/DBASE]
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:110> ECHO [12/12] TERMS
+; [12/12] TERMS
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:111> USE TERMS NOINDEX
+Opened TERMS (v32) : Record count 3
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:112> COPY TO DBF\x32\TERMS AS MSDOS OVERWRITE
+Copied table to DBF\x32\TERMS.dbf [MSDOS/DBASE]
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:132> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:133> ECHO PHASE 2 -- CNX containers + batch REINDEX
+; PHASE 2 -- CNX containers + batch REINDEX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:134> ECHO Every CNX CREATE must report "created:".
+; Every CNX CREATE must report "created:".
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:135> ECHO "file already exists" means the reset did not run.
+; "file already exists" means the reset did not run.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:136> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:138> WORKSPACE CLOSE
+WORKSPACE CLOSE: closing workspace 1 (DEFAULT) and any nested workspaces...
+WORKSPACE: 1 area(s) closed.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:139> SET PATH DBF DBF/x32
+SETPATH: DBF = D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\DBF\x32
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:140> SET PATH INDEXES INDEXES/x32
+SETPATH: INDEXES = D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x32
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:141> ECHO [SETUP] DBF -> DBF/x32   INDEXES -> INDEXES/x32
+; [SETUP] DBF -> DBF/x32   INDEXES -> INDEXES/x32
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:143> ECHO --- BUILDING ---
+; --- BUILDING ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:144> SELECT 0
+Selected area 0.
+Current area: 0
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:145> USE BUILDING
+Opened BUILDING (v32) : Record count 8
+Valid Index/Indices   : CNX, INX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:146> CNX CREATE
+CNX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x32\BUILDING.cnx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:147> CNX ADDTAG BLDG
+CNX ADDTAG: added 'BLDG'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:148> REINDEX CNX
+REINDEX CNX
+REINDEX CNX -> REBUILD
+CNX container: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x32\BUILDING.cnx
+[CNX NO ROOT] tag=BLDG
+[VERIFY WRITE] tag=BLDG root=4192 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=BLDG recs=8 root=4192
+[CNX READ RUN1] tag=BLDG entries=8
+[CNX REBUILD COMPLETE]
+  [1] BLDG : OK
+REBUILD: done  OK=1  SKIP=0  FAIL=0
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:149> CNX TAGS
+  [1] BLDG
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:151> ECHO --- STUDENTS ---
+; --- STUDENTS ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:152> SELECT 1
+Selected area 1.
+Current area: 1
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:153> USE STUDENTS
+Opened STUDENTS (v32) : Record count 200
+Valid Index/Indices   : CNX, INX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:154> CNX CREATE
+CNX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x32\STUDENTS.cnx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:155> CNX ADDTAG SID
+CNX ADDTAG: added 'SID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:156> CNX ADDTAG MAJOR
+CNX ADDTAG: added 'MAJOR'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:157> CNX ADDTAG LNAME
+CNX ADDTAG: added 'LNAME'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:158> CNX ADDTAG FNAME
+CNX ADDTAG: added 'FNAME'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:159> CNX ADDTAG DOB
+CNX ADDTAG: added 'DOB'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:160> CNX ADDTAG GPA
+CNX ADDTAG: added 'GPA'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:161> REINDEX CNX
+REINDEX CNX
+REINDEX CNX -> REBUILD
+CNX container: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x32\STUDENTS.cnx
+[CNX NO ROOT] tag=SID
+[CNX NO ROOT] tag=MAJOR
+[CNX NO ROOT] tag=LNAME
+[CNX NO ROOT] tag=FNAME
+[CNX NO ROOT] tag=DOB
+[CNX NO ROOT] tag=GPA
+[VERIFY WRITE] tag=SID root=4672 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=SID recs=200 root=4672
+[VERIFY WRITE] tag=MAJOR root=5504 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=MAJOR recs=200 root=5504
+[VERIFY WRITE] tag=LNAME root=6336 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=LNAME recs=200 root=6336
+[VERIFY WRITE] tag=FNAME root=7168 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=FNAME recs=200 root=7168
+[VERIFY WRITE] tag=DOB root=8000 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=DOB recs=200 root=8000
+[VERIFY WRITE] tag=GPA root=8832 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=GPA recs=200 root=8832
+[CNX READ RUN1] tag=SID entries=200
+[CNX READ RUN1] tag=MAJOR entries=200
+[CNX READ RUN1] tag=LNAME entries=200
+[CNX READ RUN1] tag=FNAME entries=200
+[CNX READ RUN1] tag=DOB entries=200
+[CNX READ RUN1] tag=GPA entries=200
+[CNX REBUILD COMPLETE]
+  [1] SID : OK
+  [2] MAJOR : OK
+  [3] LNAME : OK
+  [4] FNAME : OK
+  [5] DOB : OK
+  [6] GPA : OK
+REBUILD: done  OK=6  SKIP=0  FAIL=0
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:162> CNX TAGS
+  [1] SID
+  [2] MAJOR
+  [3] LNAME
+  [4] FNAME
+  [5] DOB
+  [6] GPA
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:164> ECHO --- TEACHERS ---
+; --- TEACHERS ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:165> SELECT 2
+Selected area 2.
+Current area: 2
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:166> USE TEACHERS
+Opened TEACHERS (v32) : Record count 20
+Valid Index/Indices   : CNX, INX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:167> CNX CREATE
+CNX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x32\TEACHERS.cnx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:168> CNX ADDTAG TID
+CNX ADDTAG: added 'TID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:169> CNX ADDTAG DEPT_ID
+CNX ADDTAG: added 'DEPT_ID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:170> CNX ADDTAG LNAME
+CNX ADDTAG: added 'LNAME'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:171> CNX ADDTAG FNAME
+CNX ADDTAG: added 'FNAME'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:172> REINDEX CNX
+REINDEX CNX
+REINDEX CNX -> REBUILD
+CNX container: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x32\TEACHERS.cnx
+[CNX NO ROOT] tag=TID
+[CNX NO ROOT] tag=DEPT_ID
+[CNX NO ROOT] tag=LNAME
+[CNX NO ROOT] tag=FNAME
+[VERIFY WRITE] tag=TID root=4480 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=TID recs=20 root=4480
+[VERIFY WRITE] tag=DEPT_ID root=4592 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=DEPT_ID recs=20 root=4592
+[VERIFY WRITE] tag=LNAME root=4704 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=LNAME recs=20 root=4704
+[VERIFY WRITE] tag=FNAME root=4816 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=FNAME recs=20 root=4816
+[CNX READ RUN1] tag=TID entries=20
+[CNX READ RUN1] tag=DEPT_ID entries=20
+[CNX READ RUN1] tag=LNAME entries=20
+[CNX READ RUN1] tag=FNAME entries=20
+[CNX REBUILD COMPLETE]
+  [1] TID : OK
+  [2] DEPT_ID : OK
+  [3] LNAME : OK
+  [4] FNAME : OK
+REBUILD: done  OK=4  SKIP=0  FAIL=0
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:173> CNX TAGS
+  [1] TID
+  [2] DEPT_ID
+  [3] LNAME
+  [4] FNAME
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:175> ECHO --- COURSES ---
+; --- COURSES ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:176> SELECT 3
+Selected area 3.
+Current area: 3
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:177> USE COURSES
+Opened COURSES (v32) : Record count 100
+Valid Index/Indices   : CNX, INX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:178> CNX CREATE
+CNX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x32\COURSES.cnx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:179> CNX ADDTAG CID
+CNX ADDTAG: added 'CID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:180> CNX ADDTAG DEPT_ID
+CNX ADDTAG: added 'DEPT_ID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:181> REINDEX CNX
+REINDEX CNX
+REINDEX CNX -> REBUILD
+CNX container: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x32\COURSES.cnx
+[CNX NO ROOT] tag=CID
+[CNX NO ROOT] tag=DEPT_ID
+[VERIFY WRITE] tag=CID root=4288 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=CID recs=100 root=4288
+[VERIFY WRITE] tag=DEPT_ID root=4720 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=DEPT_ID recs=100 root=4720
+[CNX READ RUN1] tag=CID entries=100
+[CNX READ RUN1] tag=DEPT_ID entries=100
+[CNX REBUILD COMPLETE]
+  [1] CID : OK
+  [2] DEPT_ID : OK
+REBUILD: done  OK=2  SKIP=0  FAIL=0
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:182> CNX TAGS
+  [1] CID
+  [2] DEPT_ID
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:184> ECHO --- CLASSES ---
+; --- CLASSES ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:185> SELECT 4
+Selected area 4.
+Current area: 4
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:186> USE CLASSES
+Opened CLASSES (v32) : Record count 200
+Valid Index/Indices   : CNX, INX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:187> CNX CREATE
+CNX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x32\CLASSES.cnx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:188> CNX ADDTAG CLS_ID
+CNX ADDTAG: added 'CLS_ID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:189> CNX ADDTAG TERM
+CNX ADDTAG: added 'TERM'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:190> CNX ADDTAG CID
+CNX ADDTAG: added 'CID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:191> CNX ADDTAG ROOM
+CNX ADDTAG: added 'ROOM'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:192> CNX ADDTAG TID
+CNX ADDTAG: added 'TID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:193> REINDEX CNX
+REINDEX CNX
+REINDEX CNX -> REBUILD
+CNX container: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x32\CLASSES.cnx
+[CNX NO ROOT] tag=CLS_ID
+[CNX NO ROOT] tag=TERM
+[CNX NO ROOT] tag=CID
+[CNX NO ROOT] tag=ROOM
+[CNX NO ROOT] tag=TID
+[VERIFY WRITE] tag=CLS_ID root=4576 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=CLS_ID recs=200 root=4576
+[VERIFY WRITE] tag=TERM root=5408 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=TERM recs=200 root=5408
+[VERIFY WRITE] tag=CID root=6240 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=CID recs=200 root=6240
+[VERIFY WRITE] tag=ROOM root=7072 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=ROOM recs=200 root=7072
+[VERIFY WRITE] tag=TID root=7904 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=TID recs=200 root=7904
+[CNX READ RUN1] tag=CLS_ID entries=200
+[CNX READ RUN1] tag=TERM entries=200
+[CNX READ RUN1] tag=CID entries=200
+[CNX READ RUN1] tag=ROOM entries=200
+[CNX READ RUN1] tag=TID entries=200
+[CNX REBUILD COMPLETE]
+  [1] CLS_ID : OK
+  [2] TERM : OK
+  [3] CID : OK
+  [4] ROOM : OK
+  [5] TID : OK
+REBUILD: done  OK=5  SKIP=0  FAIL=0
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:194> CNX TAGS
+  [1] CLS_ID
+  [2] TERM
+  [3] CID
+  [4] ROOM
+  [5] TID
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:196> ECHO --- ENROLL ---
+; --- ENROLL ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:197> SELECT 5
+Selected area 5.
+Current area: 5
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:198> USE ENROLL
+Opened ENROLL (v32) : Record count 686
+Valid Index/Indices   : CNX, INX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:199> CNX CREATE
+CNX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x32\ENROLL.cnx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:200> CNX ADDTAG SID
+CNX ADDTAG: added 'SID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:201> CNX ADDTAG CLS_ID
+CNX ADDTAG: added 'CLS_ID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:202> REINDEX CNX
+REINDEX CNX
+REINDEX CNX -> REBUILD
+CNX container: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x32\ENROLL.cnx
+[CNX NO ROOT] tag=SID
+[CNX NO ROOT] tag=CLS_ID
+[VERIFY WRITE] tag=SID root=4288 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=SID recs=686 root=4288
+[VERIFY WRITE] tag=CLS_ID root=7064 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=CLS_ID recs=686 root=7064
+[CNX READ RUN1] tag=SID entries=686
+[CNX READ RUN1] tag=CLS_ID entries=686
+[CNX REBUILD COMPLETE]
+  [1] SID : OK
+  [2] CLS_ID : OK
+REBUILD: done  OK=2  SKIP=0  FAIL=0
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:203> CNX TAGS
+  [1] SID
+  [2] CLS_ID
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:205> ECHO --- ROOMS ---
+; --- ROOMS ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:206> SELECT 6
+Selected area 6.
+Current area: 6
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:207> USE ROOMS
+Opened ROOMS (v32) : Record count 30
+Valid Index/Indices   : CNX, INX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:208> CNX CREATE
+CNX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x32\ROOMS.cnx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:209> CNX ADDTAG ROOM
+CNX ADDTAG: added 'ROOM'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:210> CNX ADDTAG BLDG
+CNX ADDTAG: added 'BLDG'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:211> REINDEX CNX
+REINDEX CNX
+REINDEX CNX -> REBUILD
+CNX container: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x32\ROOMS.cnx
+[CNX NO ROOT] tag=ROOM
+[CNX NO ROOT] tag=BLDG
+[VERIFY WRITE] tag=ROOM root=4288 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=ROOM recs=30 root=4288
+[VERIFY WRITE] tag=BLDG root=4440 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=BLDG recs=30 root=4440
+[CNX READ RUN1] tag=ROOM entries=30
+[CNX READ RUN1] tag=BLDG entries=30
+[CNX REBUILD COMPLETE]
+  [1] ROOM : OK
+  [2] BLDG : OK
+REBUILD: done  OK=2  SKIP=0  FAIL=0
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:212> CNX TAGS
+  [1] ROOM
+  [2] BLDG
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:214> ECHO --- MAJORS ---
+; --- MAJORS ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:215> SELECT 7
+Selected area 7.
+Current area: 7
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:216> USE MAJORS
+Opened MAJORS (v32) : Record count 12
+Valid Index/Indices   : CNX, INX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:217> CNX CREATE
+CNX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x32\MAJORS.cnx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:218> CNX ADDTAG MAJOR
+CNX ADDTAG: added 'MAJOR'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:219> CNX ADDTAG DEPT_ID
+CNX ADDTAG: added 'DEPT_ID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:220> REINDEX CNX
+REINDEX CNX
+REINDEX CNX -> REBUILD
+CNX container: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x32\MAJORS.cnx
+[CNX NO ROOT] tag=MAJOR
+[CNX NO ROOT] tag=DEPT_ID
+[VERIFY WRITE] tag=MAJOR root=4288 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=MAJOR recs=12 root=4288
+[VERIFY WRITE] tag=DEPT_ID root=4368 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=DEPT_ID recs=12 root=4368
+[CNX READ RUN1] tag=MAJOR entries=12
+[CNX READ RUN1] tag=DEPT_ID entries=12
+[CNX REBUILD COMPLETE]
+  [1] MAJOR : OK
+  [2] DEPT_ID : OK
+REBUILD: done  OK=2  SKIP=0  FAIL=0
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:221> CNX TAGS
+  [1] MAJOR
+  [2] DEPT_ID
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:223> ECHO --- DEPT ---
+; --- DEPT ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:224> SELECT 8
+Selected area 8.
+Current area: 8
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:225> USE DEPT
+Opened DEPT (v32) : Record count 10
+Valid Index/Indices   : CNX, INX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:226> CNX CREATE
+CNX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x32\DEPT.cnx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:227> CNX ADDTAG DEPT_ID
+CNX ADDTAG: added 'DEPT_ID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:228> REINDEX CNX
+REINDEX CNX
+REINDEX CNX -> REBUILD
+CNX container: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x32\DEPT.cnx
+[CNX NO ROOT] tag=DEPT_ID
+[VERIFY WRITE] tag=DEPT_ID root=4192 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=DEPT_ID recs=10 root=4192
+[CNX READ RUN1] tag=DEPT_ID entries=10
+[CNX REBUILD COMPLETE]
+  [1] DEPT_ID : OK
+REBUILD: done  OK=1  SKIP=0  FAIL=0
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:229> CNX TAGS
+  [1] DEPT_ID
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:231> ECHO --- TERMS ---
+; --- TERMS ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:232> SELECT 9
+Selected area 9.
+Current area: 9
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:233> USE TERMS
+Opened TERMS (v32) : Record count 3
+Valid Index/Indices   : CNX, INX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:234> CNX CREATE
+CNX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x32\TERMS.cnx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:235> CNX ADDTAG TERM
+CNX ADDTAG: added 'TERM'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:236> REINDEX CNX
+REINDEX CNX
+REINDEX CNX -> REBUILD
+CNX container: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x32\TERMS.cnx
+[CNX NO ROOT] tag=TERM
+[VERIFY WRITE] tag=TERM root=4192 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=TERM recs=3 root=4192
+[CNX READ RUN1] tag=TERM entries=3
+[CNX REBUILD COMPLETE]
+  [1] TERM : OK
+REBUILD: done  OK=1  SKIP=0  FAIL=0
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:237> CNX TAGS
+  [1] TERM
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:239> ECHO --- STUD_MAJ ---
+; --- STUD_MAJ ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:240> SELECT 10
+Selected area 10.
+Current area: 10
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:241> USE STUD_MAJ
+Opened STUD_MAJ (v32) : Record count 200
+Valid Index/Indices   : CNX, INX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:242> CNX CREATE
+CNX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x32\STUD_MAJ.cnx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:243> CNX ADDTAG SID
+CNX ADDTAG: added 'SID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:244> CNX ADDTAG MAJOR
+CNX ADDTAG: added 'MAJOR'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:245> REINDEX CNX
+REINDEX CNX
+REINDEX CNX -> REBUILD
+CNX container: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x32\STUD_MAJ.cnx
+[CNX NO ROOT] tag=SID
+[CNX NO ROOT] tag=MAJOR
+[VERIFY WRITE] tag=SID root=4288 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=SID recs=200 root=4288
+[VERIFY WRITE] tag=MAJOR root=5120 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=MAJOR recs=200 root=5120
+[CNX READ RUN1] tag=SID entries=200
+[CNX READ RUN1] tag=MAJOR entries=200
+[CNX REBUILD COMPLETE]
+  [1] SID : OK
+  [2] MAJOR : OK
+REBUILD: done  OK=2  SKIP=0  FAIL=0
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:246> CNX TAGS
+  [1] SID
+  [2] MAJOR
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:248> ECHO --- TASSIGN ---
+; --- TASSIGN ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:249> SELECT 11
+Selected area 11.
+Current area: 11
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:250> USE TASSIGN
+Opened TASSIGN (v32) : Record count 200
+Valid Index/Indices   : CNX, INX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:251> CNX CREATE
+CNX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x32\TASSIGN.cnx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:252> CNX ADDTAG CLS_ID
+CNX ADDTAG: added 'CLS_ID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:253> CNX ADDTAG TID
+CNX ADDTAG: added 'TID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:254> REINDEX CNX
+REINDEX CNX
+REINDEX CNX -> REBUILD
+CNX container: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x32\TASSIGN.cnx
+[CNX NO ROOT] tag=CLS_ID
+[CNX NO ROOT] tag=TID
+[VERIFY WRITE] tag=CLS_ID root=4288 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=CLS_ID recs=200 root=4288
+[VERIFY WRITE] tag=TID root=5120 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=TID recs=200 root=5120
+[CNX READ RUN1] tag=CLS_ID entries=200
+[CNX READ RUN1] tag=TID entries=200
+[CNX REBUILD COMPLETE]
+  [1] CLS_ID : OK
+  [2] TID : OK
+REBUILD: done  OK=2  SKIP=0  FAIL=0
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:255> CNX TAGS
+  [1] CLS_ID
+  [2] TID
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:267> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:268> ECHO PROOF -- freshness assertion. DO NOT SKIM.
+; PROOF -- freshness assertion. DO NOT SKIM.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:269> ECHO
+;
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:270> ECHO   STUDENTS must be EXACTLY 200 records.
+; STUDENTS must be EXACTLY 200 records.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:271> ECHO   Record 1 under TAG SID must read: 50000000 Taylor Quinn
+; Record 1 under TAG SID must read: 50000000 Taylor Quinn
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:272> ECHO
+;
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:273> ECHO   201 records, or FNAME "Derald", means the COPY did not land
+; 201 records, or FNAME "Derald", means the COPY did not land
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:274> ECHO   and you are looking at a stale table. STOP.
+; and you are looking at a stale table. STOP.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:275> ECHO
+;
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:276> ECHO   All 12 areas must be under dbf\x32 -- NOT dbf\og.
+; All 12 areas must be under dbf\x32 -- NOT dbf\og.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:277> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:279> WORKSPACE CLOSE
+WORKSPACE CLOSE: closing workspace 1 (DEFAULT) and any nested workspaces...
+WORKSPACE: 12 area(s) closed.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:280> SET PATH DBF DBF/x32
+SETPATH: DBF = D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\DBF\x32
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:281> SET PATH INDEXES INDEXES/x32
+SETPATH: INDEXES = D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x32
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:282> WORKSPACE OPEN DBF
+WORKSPACE OPEN: opening into the CURRENT workspace 1 (DEFAULT).
+  Use WORKSPACE OPEN <dir> AS <name> for a workspace of its own.
+WORKSPACE OPEN: scanning directory: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\DBF\x32 [AUTO INDEX]
+[CNX READ RUN1] tag=BLDG entries=8
+[CNX READ RUN1] tag=CLS_ID entries=200
+[CNX READ RUN1] tag=TERM entries=200
+[CNX READ RUN1] tag=CID entries=200
+[CNX READ RUN1] tag=ROOM entries=200
+[CNX READ RUN1] tag=TID entries=200
+[CNX READ RUN1] tag=CID entries=100
+[CNX READ RUN1] tag=DEPT_ID entries=100
+[CNX READ RUN1] tag=DEPT_ID entries=10
+[CNX READ RUN1] tag=SID entries=686
+[CNX READ RUN1] tag=CLS_ID entries=686
+[CNX READ RUN1] tag=MAJOR entries=12
+[CNX READ RUN1] tag=DEPT_ID entries=12
+[CNX READ RUN1] tag=ROOM entries=30
+[CNX READ RUN1] tag=BLDG entries=30
+[CNX READ RUN1] tag=SID entries=200
+[CNX READ RUN1] tag=MAJOR entries=200
+[CNX READ RUN1] tag=SID entries=200
+[CNX READ RUN1] tag=MAJOR entries=200
+[CNX READ RUN1] tag=LNAME entries=200
+[CNX READ RUN1] tag=FNAME entries=200
+[CNX READ RUN1] tag=DOB entries=200
+[CNX READ RUN1] tag=GPA entries=200
+[CNX READ RUN1] tag=CLS_ID entries=200
+[CNX READ RUN1] tag=TID entries=200
+[CNX READ RUN1] tag=TID entries=20
+[CNX READ RUN1] tag=DEPT_ID entries=20
+[CNX READ RUN1] tag=LNAME entries=20
+[CNX READ RUN1] tag=FNAME entries=20
+[CNX READ RUN1] tag=TERM entries=3
+  Area 0: opened 'BUILDING.dbf'  [index: BUILDING.cnx, attached]
+  Area 1: opened 'CLASSES.dbf'  [index: CLASSES.cnx, attached]
+  Area 2: opened 'COURSES.dbf'  [index: COURSES.cnx, attached]
+  Area 3: opened 'DEPT.dbf'  [index: DEPT.cnx, attached]
+  Area 4: opened 'ENROLL.dbf'  [index: ENROLL.cnx, attached]
+  Area 5: opened 'MAJORS.dbf'  [index: MAJORS.cnx, attached]
+  Area 6: opened 'ROOMS.dbf'  [index: ROOMS.cnx, attached]
+  Area 7: opened 'STUD_MAJ.dbf'  [index: STUD_MAJ.cnx, attached]
+  Area 8: opened 'STUDENTS.dbf'  [index: STUDENTS.cnx, attached]
+  Area 9: opened 'STUDENTS64.dbf'
+  Area 10: opened 'TASSIGN.dbf'  [index: TASSIGN.cnx, attached]
+  Area 11: opened 'TEACHERS.dbf'  [index: TEACHERS.cnx, attached]
+  Area 12: opened 'TERMS.dbf'  [index: TERMS.cnx, attached]
+WORKSPACE: 13 table(s) opened into area(s) 0..12.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:283> WORKSPACE
+WORKSPACE: Listing open work areas...
+  Area 0: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x32\BUILDING.dbf
+  Area 1: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x32\CLASSES.dbf
+  Area 2: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x32\COURSES.dbf
+  Area 3: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x32\DEPT.dbf
+  Area 4: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x32\ENROLL.dbf
+  Area 5: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x32\MAJORS.dbf
+  Area 6: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x32\ROOMS.dbf
+  Area 7: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x32\STUD_MAJ.dbf
+  Area 8: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x32\STUDENTS.dbf
+  Area 9: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x32\STUDENTS64.dbf
+  Area 10: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x32\TASSIGN.dbf
+  Area 11: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x32\TEACHERS.dbf
+  Area 12: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x32\TERMS.dbf
+WORKSPACE: 13 area(s) open.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:285> SELECT STUDENTS
+Selected area 8.
+Current area: 8
+  File: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x32\STUDENTS.dbf  Recs: 200  Recno: 1
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:286> SHOW TABLE
+Table: STUDENTS
+Path : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x32\STUDENTS.dbf
+Recs : 200   Recno: 1
+Del  : 0
+Order: ASCEND
+Index: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x32\STUDENTS.cnx
+Tag  : SID
+Filter: OFF
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:287> SHOW COLUMNS
+Field  Name          Type Len Dec
+    1  SID           N    8    
+    2  LNAME         C    20    
+    3  FNAME         C    15    
+    4  DOB           D    8    
+    5  GENDER        C    1    
+    6  MAJOR         C    4    
+    7  ENROLL_D      D    8    
+    8  GPA           N    4   
+    9  EMAIL         C    40    
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:288> COUNT
+200
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:289> SET ORDER TO TAG SID
+[CNX READ RUN1] tag=SID entries=200
+[CNX READ RUN1] tag=MAJOR entries=200
+[CNX READ RUN1] tag=LNAME entries=200
+[CNX READ RUN1] tag=FNAME entries=200
+[CNX READ RUN1] tag=DOB entries=200
+[CNX READ RUN1] tag=GPA entries=200
+SET ORDER: CNX TAG 'SID' (ASC)
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:290> TOP
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:291> SMARTLIST SID,LNAME,FNAME NEXT 5
+RECNO SID      LNAME                FNAME           
+
+  1 50000000 Taylor               Quinn           
+  2 50000001 Martin               Mason           
+  3 50000002 Ramirez              Skyler          
+  4 50000003 Davis                Sophia          
+  5 50000004 Rodriguez            Evan            
+5 record(s) listed (limit 5). Use SMARTLIST ALL to show more.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:293> ECHO --- normal-use pattern: order by LNAME ---
+; --- normal-use pattern: order by LNAME ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:294> SET ORDER TO TAG LNAME
+[CNX READ RUN1] tag=SID entries=200
+[CNX READ RUN1] tag=MAJOR entries=200
+[CNX READ RUN1] tag=LNAME entries=200
+[CNX READ RUN1] tag=FNAME entries=200
+[CNX READ RUN1] tag=DOB entries=200
+[CNX READ RUN1] tag=GPA entries=200
+SET ORDER: CNX TAG 'LNAME' (ASC)
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:295> TOP
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:296> SMARTLIST SID,LNAME,FNAME NEXT 5
+RECNO SID      LNAME                FNAME           
+
+ 21 50000020 Anderson             Taylor          
+ 47 50000046 Anderson             Avery           
+ 79 50000078 Anderson             Noah            
+ 84 50000083 Anderson             Alex            
+ 86 50000085 Anderson             Olivia          
+5 record(s) listed (limit 5). Use SMARTLIST ALL to show more.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:298> ECHO --- ENROLL: must be 686 ---
+; --- ENROLL: must be 686 ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:299> SELECT ENROLL
+Selected area 4.
+Current area: 4
+  File: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x32\ENROLL.dbf  Recs: 686  Recno: 1
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:300> COUNT
+686
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:301> SET ORDER TO TAG SID
+[CNX READ RUN1] tag=SID entries=686
+[CNX READ RUN1] tag=CLS_ID entries=686
+SET ORDER: CNX TAG 'SID' (ASC)
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:302> TOP
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:303> SMARTLIST SID,CLS_ID NEXT 5
+RECNO SID      CLS_ID     
+
+  1 50000000 S26PHYS210 
+  2 50000000 W26CHEM200 
+  3 50000000 S26MATH140 
+  4 50000000 F25ARTS102 
+  5 50000001 W26CHEM200 
+5 record(s) listed (limit 5). Use SMARTLIST ALL to show more.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:305> ECHO --- TEACHERS: must be 20 ---
+; --- TEACHERS: must be 20 ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:306> SELECT TEACHERS
+Selected area 11.
+Current area: 11
+  File: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x32\TEACHERS.dbf  Recs: 20  Recno: 1
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:307> COUNT
+20
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:309> WORKSPACE SAVE mcc_x32
+WORKSPACE SAVE: workspace 1 (DEFAULT) and any nested workspaces -- 13 area(s).
+WORKSPACE SAVE: wrote D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\workspaces\mcc_x32.dtschema
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:311> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:312> ECHO STAGE 1/3 COMPLETE -- x32
+; STAGE 1/3 COMPLETE -- x32
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:313> ECHO
+;
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:314> ECHO A zero exit code is NOT proof. The runner reports unknown
+; A zero exit code is NOT proof. The runner reports unknown
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:315> ECHO commands and continues. Review the whole transcript.
+; commands and continues. Review the whole transcript.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:316> ECHO
+;
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:317> ECHO Reject on:
+; Reject on:
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:318> ECHO   - CNX CREATE saying "file already exists" (reset did not run)
+; - CNX CREATE saying "file already exists" (reset did not run)
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:319> ECHO   - STUDENTS reporting 201 records or FNAME "Derald"
+; - STUDENTS reporting 201 records or FNAME "Derald"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:320> ECHO   - WORKSPACE areas under dbf\og instead of dbf\x32
+; - WORKSPACE areas under dbf\og instead of dbf\x32
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:321> ECHO   - REINDEX FAIL count above zero
+; - REINDEX FAIL count above zero
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:322> ECHO   - SMARTLIST not in logical tag order
+; - SMARTLIST not in logical tag order
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:323> ECHO
+;
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:324> ECHO Next: DOTSCRIPT TRACE scripts\mcc\mcc_build_vfp.dts OUT tmp\mcc_vfp.log
+; Next: DOTSCRIPT TRACE scripts\mcc\mcc_build_vfp.dts OUT tmp\mcc_vfp.log
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x32.dts:325> ECHO ========================================================
+; ========================================================
+. DOTSCRIPT OUT: tmp\mcc_vfp.log (write)
+DOTSCRIPT TRACE: resolved: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts
+DOTSCRIPT: running D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:33> SET ECHO OFF
+Echo is OFF
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:35> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:36> ECHO MCC STAGE 2/3 -- VFP  (+ CNX indexes)
+; MCC STAGE 2/3 -- VFP  (+ CNX indexes)
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:37> ECHO   x32 -> vfp
+; x32 -> vfp
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:38> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:44> WORKSPACE CLOSE
+WORKSPACE CLOSE: closing workspace 1 (DEFAULT) and any nested workspaces...
+WORKSPACE: 13 area(s) closed.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:45> SET PATH DBF DBF/x32
+SETPATH: DBF = D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\DBF\x32
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:46> SET PATH INDEXES INDEXES/vfp
+SETPATH: INDEXES = D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\vfp
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:47> ECHO [SETUP] DBF -> DBF/x32 (source)   INDEXES -> INDEXES/vfp (target)
+; [SETUP] DBF -> DBF/x32 (source)   INDEXES -> INDEXES/vfp (target)
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:49> SELECT 0
+Selected area 0.
+Current area: 0
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:51> ECHO [1/12] BUILDING
+; [1/12] BUILDING
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:52> USE BUILDING NOINDEX
+Opened BUILDING (v32) : Record count 8
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:53> COPY TO DBF\vfp\BUILDING AS VFP OVERWRITE
+Copied table to DBF\vfp\BUILDING.dbf [VFP]
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:55> ECHO [2/12] CLASSES
+; [2/12] CLASSES
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:56> USE CLASSES NOINDEX
+Opened CLASSES (v32) : Record count 200
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:57> COPY TO DBF\vfp\CLASSES AS VFP OVERWRITE
+Copied table to DBF\vfp\CLASSES.dbf [VFP]
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:59> ECHO [3/12] COURSES
+; [3/12] COURSES
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:60> USE COURSES NOINDEX
+Opened COURSES (v32) : Record count 100
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:61> COPY TO DBF\vfp\COURSES AS VFP OVERWRITE
+Copied table to DBF\vfp\COURSES.dbf [VFP]
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:63> ECHO [4/12] DEPT
+; [4/12] DEPT
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:64> USE DEPT NOINDEX
+Opened DEPT (v32) : Record count 10
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:65> COPY TO DBF\vfp\DEPT AS VFP OVERWRITE
+Copied table to DBF\vfp\DEPT.dbf [VFP]
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:67> ECHO [5/12] ENROLL
+; [5/12] ENROLL
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:68> USE ENROLL NOINDEX
+Opened ENROLL (v32) : Record count 686
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:69> COPY TO DBF\vfp\ENROLL AS VFP OVERWRITE
+Copied table to DBF\vfp\ENROLL.dbf [VFP]
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:71> ECHO [6/12] MAJORS
+; [6/12] MAJORS
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:72> USE MAJORS NOINDEX
+Opened MAJORS (v32) : Record count 12
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:73> COPY TO DBF\vfp\MAJORS AS VFP OVERWRITE
+Copied table to DBF\vfp\MAJORS.dbf [VFP]
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:75> ECHO [7/12] ROOMS
+; [7/12] ROOMS
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:76> USE ROOMS NOINDEX
+Opened ROOMS (v32) : Record count 30
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:77> COPY TO DBF\vfp\ROOMS AS VFP OVERWRITE
+Copied table to DBF\vfp\ROOMS.dbf [VFP]
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:79> ECHO [8/12] STUDENTS
+; [8/12] STUDENTS
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:80> USE STUDENTS NOINDEX
+Opened STUDENTS (v32) : Record count 200
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:81> COPY TO DBF\vfp\STUDENTS AS VFP OVERWRITE
+Copied table to DBF\vfp\STUDENTS.dbf [VFP]
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:83> ECHO [9/12] STUD_MAJ
+; [9/12] STUD_MAJ
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:84> USE STUD_MAJ NOINDEX
+Opened STUD_MAJ (v32) : Record count 200
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:85> COPY TO DBF\vfp\STUD_MAJ AS VFP OVERWRITE
+Copied table to DBF\vfp\STUD_MAJ.dbf [VFP]
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:87> ECHO [10/12] TASSIGN
+; [10/12] TASSIGN
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:88> USE TASSIGN NOINDEX
+Opened TASSIGN (v32) : Record count 200
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:89> COPY TO DBF\vfp\TASSIGN AS VFP OVERWRITE
+Copied table to DBF\vfp\TASSIGN.dbf [VFP]
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:91> ECHO [11/12] TEACHERS
+; [11/12] TEACHERS
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:92> USE TEACHERS NOINDEX
+Opened TEACHERS (v32) : Record count 20
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:93> COPY TO DBF\vfp\TEACHERS AS VFP OVERWRITE
+Copied table to DBF\vfp\TEACHERS.dbf [VFP]
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:95> ECHO [12/12] TERMS
+; [12/12] TERMS
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:96> USE TERMS NOINDEX
+Opened TERMS (v32) : Record count 3
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:97> COPY TO DBF\vfp\TERMS AS VFP OVERWRITE
+Copied table to DBF\vfp\TERMS.dbf [VFP]
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:108> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:109> ECHO PHASE 2 -- CNX containers + batch REINDEX
+; PHASE 2 -- CNX containers + batch REINDEX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:110> ECHO Every CNX CREATE must report "created:".
+; Every CNX CREATE must report "created:".
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:111> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:113> WORKSPACE CLOSE
+WORKSPACE CLOSE: closing workspace 1 (DEFAULT) and any nested workspaces...
+WORKSPACE: 1 area(s) closed.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:114> SET PATH DBF DBF/vfp
+SETPATH: DBF = D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\DBF\vfp
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:115> SET PATH INDEXES INDEXES/vfp
+SETPATH: INDEXES = D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\vfp
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:116> ECHO [SETUP] DBF -> DBF/vfp   INDEXES -> INDEXES/vfp
+; [SETUP] DBF -> DBF/vfp   INDEXES -> INDEXES/vfp
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:118> ECHO --- BUILDING ---
+; --- BUILDING ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:119> SELECT 0
+Selected area 0.
+Current area: 0
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:120> USE BUILDING
+Opened BUILDING (vfp) : Record count 8
+Valid Index/Indices   : CNX, INX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:121> CNX CREATE
+CNX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\vfp\BUILDING.cnx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:122> CNX ADDTAG BLDG
+CNX ADDTAG: added 'BLDG'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:123> REINDEX CNX
+REINDEX CNX
+REINDEX CNX -> REBUILD
+CNX container: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\vfp\BUILDING.cnx
+[CNX NO ROOT] tag=BLDG
+[VERIFY WRITE] tag=BLDG root=4192 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=BLDG recs=8 root=4192
+[CNX READ RUN1] tag=BLDG entries=8
+[CNX REBUILD COMPLETE]
+  [1] BLDG : OK
+REBUILD: done  OK=1  SKIP=0  FAIL=0
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:124> CNX TAGS
+  [1] BLDG
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:126> ECHO --- STUDENTS ---
+; --- STUDENTS ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:127> SELECT 1
+Selected area 1.
+Current area: 1
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:128> USE STUDENTS
+Opened STUDENTS (vfp) : Record count 200
+Valid Index/Indices   : CNX, INX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:129> CNX CREATE
+CNX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\vfp\STUDENTS.cnx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:130> CNX ADDTAG SID
+CNX ADDTAG: added 'SID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:131> CNX ADDTAG MAJOR
+CNX ADDTAG: added 'MAJOR'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:132> CNX ADDTAG LNAME
+CNX ADDTAG: added 'LNAME'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:133> CNX ADDTAG FNAME
+CNX ADDTAG: added 'FNAME'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:134> CNX ADDTAG DOB
+CNX ADDTAG: added 'DOB'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:135> CNX ADDTAG GPA
+CNX ADDTAG: added 'GPA'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:136> REINDEX CNX
+REINDEX CNX
+REINDEX CNX -> REBUILD
+CNX container: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\vfp\STUDENTS.cnx
+[CNX NO ROOT] tag=SID
+[CNX NO ROOT] tag=MAJOR
+[CNX NO ROOT] tag=LNAME
+[CNX NO ROOT] tag=FNAME
+[CNX NO ROOT] tag=DOB
+[CNX NO ROOT] tag=GPA
+[VERIFY WRITE] tag=SID root=4672 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=SID recs=200 root=4672
+[VERIFY WRITE] tag=MAJOR root=5504 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=MAJOR recs=200 root=5504
+[VERIFY WRITE] tag=LNAME root=6336 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=LNAME recs=200 root=6336
+[VERIFY WRITE] tag=FNAME root=7168 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=FNAME recs=200 root=7168
+[VERIFY WRITE] tag=DOB root=8000 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=DOB recs=200 root=8000
+[VERIFY WRITE] tag=GPA root=8832 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=GPA recs=200 root=8832
+[CNX READ RUN1] tag=SID entries=200
+[CNX READ RUN1] tag=MAJOR entries=200
+[CNX READ RUN1] tag=LNAME entries=200
+[CNX READ RUN1] tag=FNAME entries=200
+[CNX READ RUN1] tag=DOB entries=200
+[CNX READ RUN1] tag=GPA entries=200
+[CNX REBUILD COMPLETE]
+  [1] SID : OK
+  [2] MAJOR : OK
+  [3] LNAME : OK
+  [4] FNAME : OK
+  [5] DOB : OK
+  [6] GPA : OK
+REBUILD: done  OK=6  SKIP=0  FAIL=0
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:137> CNX TAGS
+  [1] SID
+  [2] MAJOR
+  [3] LNAME
+  [4] FNAME
+  [5] DOB
+  [6] GPA
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:139> ECHO --- TEACHERS ---
+; --- TEACHERS ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:140> SELECT 2
+Selected area 2.
+Current area: 2
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:141> USE TEACHERS
+Opened TEACHERS (vfp) : Record count 20
+Valid Index/Indices   : CNX, INX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:142> CNX CREATE
+CNX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\vfp\TEACHERS.cnx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:143> CNX ADDTAG TID
+CNX ADDTAG: added 'TID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:144> CNX ADDTAG DEPT_ID
+CNX ADDTAG: added 'DEPT_ID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:145> CNX ADDTAG LNAME
+CNX ADDTAG: added 'LNAME'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:146> CNX ADDTAG FNAME
+CNX ADDTAG: added 'FNAME'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:147> REINDEX CNX
+REINDEX CNX
+REINDEX CNX -> REBUILD
+CNX container: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\vfp\TEACHERS.cnx
+[CNX NO ROOT] tag=TID
+[CNX NO ROOT] tag=DEPT_ID
+[CNX NO ROOT] tag=LNAME
+[CNX NO ROOT] tag=FNAME
+[VERIFY WRITE] tag=TID root=4480 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=TID recs=20 root=4480
+[VERIFY WRITE] tag=DEPT_ID root=4592 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=DEPT_ID recs=20 root=4592
+[VERIFY WRITE] tag=LNAME root=4704 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=LNAME recs=20 root=4704
+[VERIFY WRITE] tag=FNAME root=4816 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=FNAME recs=20 root=4816
+[CNX READ RUN1] tag=TID entries=20
+[CNX READ RUN1] tag=DEPT_ID entries=20
+[CNX READ RUN1] tag=LNAME entries=20
+[CNX READ RUN1] tag=FNAME entries=20
+[CNX REBUILD COMPLETE]
+  [1] TID : OK
+  [2] DEPT_ID : OK
+  [3] LNAME : OK
+  [4] FNAME : OK
+REBUILD: done  OK=4  SKIP=0  FAIL=0
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:148> CNX TAGS
+  [1] TID
+  [2] DEPT_ID
+  [3] LNAME
+  [4] FNAME
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:150> ECHO --- COURSES ---
+; --- COURSES ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:151> SELECT 3
+Selected area 3.
+Current area: 3
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:152> USE COURSES
+Opened COURSES (vfp) : Record count 100
+Valid Index/Indices   : CNX, INX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:153> CNX CREATE
+CNX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\vfp\COURSES.cnx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:154> CNX ADDTAG CID
+CNX ADDTAG: added 'CID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:155> CNX ADDTAG DEPT_ID
+CNX ADDTAG: added 'DEPT_ID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:156> REINDEX CNX
+REINDEX CNX
+REINDEX CNX -> REBUILD
+CNX container: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\vfp\COURSES.cnx
+[CNX NO ROOT] tag=CID
+[CNX NO ROOT] tag=DEPT_ID
+[VERIFY WRITE] tag=CID root=4288 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=CID recs=100 root=4288
+[VERIFY WRITE] tag=DEPT_ID root=4720 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=DEPT_ID recs=100 root=4720
+[CNX READ RUN1] tag=CID entries=100
+[CNX READ RUN1] tag=DEPT_ID entries=100
+[CNX REBUILD COMPLETE]
+  [1] CID : OK
+  [2] DEPT_ID : OK
+REBUILD: done  OK=2  SKIP=0  FAIL=0
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:157> CNX TAGS
+  [1] CID
+  [2] DEPT_ID
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:159> ECHO --- CLASSES ---
+; --- CLASSES ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:160> SELECT 4
+Selected area 4.
+Current area: 4
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:161> USE CLASSES
+Opened CLASSES (vfp) : Record count 200
+Valid Index/Indices   : CNX, INX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:162> CNX CREATE
+CNX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\vfp\CLASSES.cnx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:163> CNX ADDTAG CLS_ID
+CNX ADDTAG: added 'CLS_ID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:164> CNX ADDTAG TERM
+CNX ADDTAG: added 'TERM'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:165> CNX ADDTAG CID
+CNX ADDTAG: added 'CID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:166> CNX ADDTAG ROOM
+CNX ADDTAG: added 'ROOM'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:167> CNX ADDTAG TID
+CNX ADDTAG: added 'TID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:168> REINDEX CNX
+REINDEX CNX
+REINDEX CNX -> REBUILD
+CNX container: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\vfp\CLASSES.cnx
+[CNX NO ROOT] tag=CLS_ID
+[CNX NO ROOT] tag=TERM
+[CNX NO ROOT] tag=CID
+[CNX NO ROOT] tag=ROOM
+[CNX NO ROOT] tag=TID
+[VERIFY WRITE] tag=CLS_ID root=4576 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=CLS_ID recs=200 root=4576
+[VERIFY WRITE] tag=TERM root=5408 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=TERM recs=200 root=5408
+[VERIFY WRITE] tag=CID root=6240 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=CID recs=200 root=6240
+[VERIFY WRITE] tag=ROOM root=7072 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=ROOM recs=200 root=7072
+[VERIFY WRITE] tag=TID root=7904 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=TID recs=200 root=7904
+[CNX READ RUN1] tag=CLS_ID entries=200
+[CNX READ RUN1] tag=TERM entries=200
+[CNX READ RUN1] tag=CID entries=200
+[CNX READ RUN1] tag=ROOM entries=200
+[CNX READ RUN1] tag=TID entries=200
+[CNX REBUILD COMPLETE]
+  [1] CLS_ID : OK
+  [2] TERM : OK
+  [3] CID : OK
+  [4] ROOM : OK
+  [5] TID : OK
+REBUILD: done  OK=5  SKIP=0  FAIL=0
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:169> CNX TAGS
+  [1] CLS_ID
+  [2] TERM
+  [3] CID
+  [4] ROOM
+  [5] TID
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:171> ECHO --- ENROLL ---
+; --- ENROLL ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:172> SELECT 5
+Selected area 5.
+Current area: 5
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:173> USE ENROLL
+Opened ENROLL (vfp) : Record count 686
+Valid Index/Indices   : CNX, INX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:174> CNX CREATE
+CNX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\vfp\ENROLL.cnx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:175> CNX ADDTAG SID
+CNX ADDTAG: added 'SID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:176> CNX ADDTAG CLS_ID
+CNX ADDTAG: added 'CLS_ID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:177> REINDEX CNX
+REINDEX CNX
+REINDEX CNX -> REBUILD
+CNX container: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\vfp\ENROLL.cnx
+[CNX NO ROOT] tag=SID
+[CNX NO ROOT] tag=CLS_ID
+[VERIFY WRITE] tag=SID root=4288 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=SID recs=686 root=4288
+[VERIFY WRITE] tag=CLS_ID root=7064 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=CLS_ID recs=686 root=7064
+[CNX READ RUN1] tag=SID entries=686
+[CNX READ RUN1] tag=CLS_ID entries=686
+[CNX REBUILD COMPLETE]
+  [1] SID : OK
+  [2] CLS_ID : OK
+REBUILD: done  OK=2  SKIP=0  FAIL=0
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:178> CNX TAGS
+  [1] SID
+  [2] CLS_ID
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:180> ECHO --- ROOMS ---
+; --- ROOMS ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:181> SELECT 6
+Selected area 6.
+Current area: 6
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:182> USE ROOMS
+Opened ROOMS (vfp) : Record count 30
+Valid Index/Indices   : CNX, INX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:183> CNX CREATE
+CNX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\vfp\ROOMS.cnx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:184> CNX ADDTAG ROOM
+CNX ADDTAG: added 'ROOM'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:185> CNX ADDTAG BLDG
+CNX ADDTAG: added 'BLDG'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:186> REINDEX CNX
+REINDEX CNX
+REINDEX CNX -> REBUILD
+CNX container: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\vfp\ROOMS.cnx
+[CNX NO ROOT] tag=ROOM
+[CNX NO ROOT] tag=BLDG
+[VERIFY WRITE] tag=ROOM root=4288 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=ROOM recs=30 root=4288
+[VERIFY WRITE] tag=BLDG root=4440 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=BLDG recs=30 root=4440
+[CNX READ RUN1] tag=ROOM entries=30
+[CNX READ RUN1] tag=BLDG entries=30
+[CNX REBUILD COMPLETE]
+  [1] ROOM : OK
+  [2] BLDG : OK
+REBUILD: done  OK=2  SKIP=0  FAIL=0
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:187> CNX TAGS
+  [1] ROOM
+  [2] BLDG
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:189> ECHO --- MAJORS ---
+; --- MAJORS ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:190> SELECT 7
+Selected area 7.
+Current area: 7
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:191> USE MAJORS
+Opened MAJORS (vfp) : Record count 12
+Valid Index/Indices   : CNX, INX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:192> CNX CREATE
+CNX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\vfp\MAJORS.cnx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:193> CNX ADDTAG MAJOR
+CNX ADDTAG: added 'MAJOR'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:194> CNX ADDTAG DEPT_ID
+CNX ADDTAG: added 'DEPT_ID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:195> REINDEX CNX
+REINDEX CNX
+REINDEX CNX -> REBUILD
+CNX container: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\vfp\MAJORS.cnx
+[CNX NO ROOT] tag=MAJOR
+[CNX NO ROOT] tag=DEPT_ID
+[VERIFY WRITE] tag=MAJOR root=4288 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=MAJOR recs=12 root=4288
+[VERIFY WRITE] tag=DEPT_ID root=4368 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=DEPT_ID recs=12 root=4368
+[CNX READ RUN1] tag=MAJOR entries=12
+[CNX READ RUN1] tag=DEPT_ID entries=12
+[CNX REBUILD COMPLETE]
+  [1] MAJOR : OK
+  [2] DEPT_ID : OK
+REBUILD: done  OK=2  SKIP=0  FAIL=0
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:196> CNX TAGS
+  [1] MAJOR
+  [2] DEPT_ID
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:198> ECHO --- DEPT ---
+; --- DEPT ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:199> SELECT 8
+Selected area 8.
+Current area: 8
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:200> USE DEPT
+Opened DEPT (vfp) : Record count 10
+Valid Index/Indices   : CNX, INX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:201> CNX CREATE
+CNX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\vfp\DEPT.cnx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:202> CNX ADDTAG DEPT_ID
+CNX ADDTAG: added 'DEPT_ID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:203> REINDEX CNX
+REINDEX CNX
+REINDEX CNX -> REBUILD
+CNX container: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\vfp\DEPT.cnx
+[CNX NO ROOT] tag=DEPT_ID
+[VERIFY WRITE] tag=DEPT_ID root=4192 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=DEPT_ID recs=10 root=4192
+[CNX READ RUN1] tag=DEPT_ID entries=10
+[CNX REBUILD COMPLETE]
+  [1] DEPT_ID : OK
+REBUILD: done  OK=1  SKIP=0  FAIL=0
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:204> CNX TAGS
+  [1] DEPT_ID
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:206> ECHO --- TERMS ---
+; --- TERMS ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:207> SELECT 9
+Selected area 9.
+Current area: 9
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:208> USE TERMS
+Opened TERMS (vfp) : Record count 3
+Valid Index/Indices   : CNX, INX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:209> CNX CREATE
+CNX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\vfp\TERMS.cnx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:210> CNX ADDTAG TERM
+CNX ADDTAG: added 'TERM'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:211> REINDEX CNX
+REINDEX CNX
+REINDEX CNX -> REBUILD
+CNX container: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\vfp\TERMS.cnx
+[CNX NO ROOT] tag=TERM
+[VERIFY WRITE] tag=TERM root=4192 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=TERM recs=3 root=4192
+[CNX READ RUN1] tag=TERM entries=3
+[CNX REBUILD COMPLETE]
+  [1] TERM : OK
+REBUILD: done  OK=1  SKIP=0  FAIL=0
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:212> CNX TAGS
+  [1] TERM
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:214> ECHO --- STUD_MAJ ---
+; --- STUD_MAJ ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:215> SELECT 10
+Selected area 10.
+Current area: 10
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:216> USE STUD_MAJ
+Opened STUD_MAJ (vfp) : Record count 200
+Valid Index/Indices   : CNX, INX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:217> CNX CREATE
+CNX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\vfp\STUD_MAJ.cnx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:218> CNX ADDTAG SID
+CNX ADDTAG: added 'SID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:219> CNX ADDTAG MAJOR
+CNX ADDTAG: added 'MAJOR'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:220> REINDEX CNX
+REINDEX CNX
+REINDEX CNX -> REBUILD
+CNX container: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\vfp\STUD_MAJ.cnx
+[CNX NO ROOT] tag=SID
+[CNX NO ROOT] tag=MAJOR
+[VERIFY WRITE] tag=SID root=4288 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=SID recs=200 root=4288
+[VERIFY WRITE] tag=MAJOR root=5120 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=MAJOR recs=200 root=5120
+[CNX READ RUN1] tag=SID entries=200
+[CNX READ RUN1] tag=MAJOR entries=200
+[CNX REBUILD COMPLETE]
+  [1] SID : OK
+  [2] MAJOR : OK
+REBUILD: done  OK=2  SKIP=0  FAIL=0
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:221> CNX TAGS
+  [1] SID
+  [2] MAJOR
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:223> ECHO --- TASSIGN ---
+; --- TASSIGN ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:224> SELECT 11
+Selected area 11.
+Current area: 11
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:225> USE TASSIGN
+Opened TASSIGN (vfp) : Record count 200
+Valid Index/Indices   : CNX, INX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:226> CNX CREATE
+CNX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\vfp\TASSIGN.cnx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:227> CNX ADDTAG CLS_ID
+CNX ADDTAG: added 'CLS_ID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:228> CNX ADDTAG TID
+CNX ADDTAG: added 'TID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:229> REINDEX CNX
+REINDEX CNX
+REINDEX CNX -> REBUILD
+CNX container: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\vfp\TASSIGN.cnx
+[CNX NO ROOT] tag=CLS_ID
+[CNX NO ROOT] tag=TID
+[VERIFY WRITE] tag=CLS_ID root=4288 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=CLS_ID recs=200 root=4288
+[VERIFY WRITE] tag=TID root=5120 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=TID recs=200 root=5120
+[CNX READ RUN1] tag=CLS_ID entries=200
+[CNX READ RUN1] tag=TID entries=200
+[CNX REBUILD COMPLETE]
+  [1] CLS_ID : OK
+  [2] TID : OK
+REBUILD: done  OK=2  SKIP=0  FAIL=0
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:230> CNX TAGS
+  [1] CLS_ID
+  [2] TID
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:236> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:237> ECHO PROOF -- freshness assertion. DO NOT SKIM.
+; PROOF -- freshness assertion. DO NOT SKIM.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:238> ECHO
+;
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:239> ECHO   STUDENTS must be EXACTLY 200 records.
+; STUDENTS must be EXACTLY 200 records.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:240> ECHO   Record 1 under TAG SID must read: 50000000 Taylor Quinn
+; Record 1 under TAG SID must read: 50000000 Taylor Quinn
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:241> ECHO
+;
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:242> ECHO   201 records, or FNAME "Derald", means the COPY did not land
+; 201 records, or FNAME "Derald", means the COPY did not land
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:243> ECHO   and you are looking at the stale hand-edited table. STOP.
+; and you are looking at the stale hand-edited table. STOP.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:244> ECHO
+;
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:245> ECHO   All 12 areas must be under dbf\vfp.
+; All 12 areas must be under dbf\vfp.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:246> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:248> WORKSPACE CLOSE
+WORKSPACE CLOSE: closing workspace 1 (DEFAULT) and any nested workspaces...
+WORKSPACE: 12 area(s) closed.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:249> SET PATH DBF DBF/vfp
+SETPATH: DBF = D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\DBF\vfp
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:250> SET PATH INDEXES INDEXES/vfp
+SETPATH: INDEXES = D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\vfp
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:251> WORKSPACE OPEN DBF
+WORKSPACE OPEN: opening into the CURRENT workspace 1 (DEFAULT).
+  Use WORKSPACE OPEN <dir> AS <name> for a workspace of its own.
+WORKSPACE OPEN: scanning directory: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\DBF\vfp [AUTO INDEX]
+[CNX READ RUN1] tag=BLDG entries=8
+[CNX READ RUN1] tag=CLS_ID entries=200
+[CNX READ RUN1] tag=TERM entries=200
+[CNX READ RUN1] tag=CID entries=200
+[CNX READ RUN1] tag=ROOM entries=200
+[CNX READ RUN1] tag=TID entries=200
+[CNX READ RUN1] tag=CID entries=100
+[CNX READ RUN1] tag=DEPT_ID entries=100
+[CNX READ RUN1] tag=DEPT_ID entries=10
+[CNX READ RUN1] tag=SID entries=686
+[CNX READ RUN1] tag=CLS_ID entries=686
+[CNX READ RUN1] tag=MAJOR entries=12
+[CNX READ RUN1] tag=DEPT_ID entries=12
+[CNX READ RUN1] tag=ROOM entries=30
+[CNX READ RUN1] tag=BLDG entries=30
+[CNX READ RUN1] tag=SID entries=200
+[CNX READ RUN1] tag=MAJOR entries=200
+[CNX READ RUN1] tag=SID entries=200
+[CNX READ RUN1] tag=MAJOR entries=200
+[CNX READ RUN1] tag=LNAME entries=200
+[CNX READ RUN1] tag=FNAME entries=200
+[CNX READ RUN1] tag=DOB entries=200
+[CNX READ RUN1] tag=GPA entries=200
+[CNX READ RUN1] tag=CLS_ID entries=200
+[CNX READ RUN1] tag=TID entries=200
+[CNX READ RUN1] tag=TID entries=20
+[CNX READ RUN1] tag=DEPT_ID entries=20
+[CNX READ RUN1] tag=LNAME entries=20
+[CNX READ RUN1] tag=FNAME entries=20
+[CNX READ RUN1] tag=TERM entries=3
+  Area 0: opened 'BUILDING.dbf'  [index: BUILDING.cnx, attached]
+  Area 1: opened 'CLASSES.dbf'  [index: CLASSES.cnx, attached]
+  Area 2: opened 'COURSES.dbf'  [index: COURSES.cnx, attached]
+  Area 3: opened 'DEPT.dbf'  [index: DEPT.cnx, attached]
+  Area 4: opened 'ENROLL.dbf'  [index: ENROLL.cnx, attached]
+  Area 5: opened 'MAJORS.dbf'  [index: MAJORS.cnx, attached]
+  Area 6: opened 'ROOMS.dbf'  [index: ROOMS.cnx, attached]
+  Area 7: opened 'STUD_MAJ.dbf'  [index: STUD_MAJ.cnx, attached]
+  Area 8: opened 'STUDENTS.dbf'  [index: STUDENTS.cnx, attached]
+  Area 9: opened 'TASSIGN.dbf'  [index: TASSIGN.cnx, attached]
+  Area 10: opened 'TEACHERS.dbf'  [index: TEACHERS.cnx, attached]
+  Area 11: opened 'TERMS.dbf'  [index: TERMS.cnx, attached]
+WORKSPACE: 12 table(s) opened into area(s) 0..11.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:252> WORKSPACE
+WORKSPACE: Listing open work areas...
+  Area 0: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\vfp\BUILDING.dbf
+  Area 1: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\vfp\CLASSES.dbf
+  Area 2: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\vfp\COURSES.dbf
+  Area 3: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\vfp\DEPT.dbf
+  Area 4: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\vfp\ENROLL.dbf
+  Area 5: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\vfp\MAJORS.dbf
+  Area 6: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\vfp\ROOMS.dbf
+  Area 7: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\vfp\STUD_MAJ.dbf
+  Area 8: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\vfp\STUDENTS.dbf
+  Area 9: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\vfp\TASSIGN.dbf
+  Area 10: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\vfp\TEACHERS.dbf
+  Area 11: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\vfp\TERMS.dbf
+WORKSPACE: 12 area(s) open.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:254> SELECT STUDENTS
+Selected area 8.
+Current area: 8
+  File: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\vfp\STUDENTS.dbf  Recs: 200  Recno: 1
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:255> SHOW TABLE
+Table: STUDENTS
+Path : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\vfp\STUDENTS.dbf
+Recs : 200   Recno: 1
+Del  : 0
+Order: ASCEND
+Index: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\vfp\STUDENTS.cnx
+Tag  : SID
+Filter: OFF
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:256> SHOW COLUMNS
+Field  Name          Type Len Dec
+    1  SID           N    8    
+    2  LNAME         C    20    
+    3  FNAME         C    15    
+    4  DOB           D    8    
+    5  GENDER        C    1    
+    6  MAJOR         C    4    
+    7  ENROLL_D      D    8    
+    8  GPA           N    4   
+    9  EMAIL         C    40    
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:257> COUNT
+200
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:258> SET ORDER TO TAG SID
+[CNX READ RUN1] tag=SID entries=200
+[CNX READ RUN1] tag=MAJOR entries=200
+[CNX READ RUN1] tag=LNAME entries=200
+[CNX READ RUN1] tag=FNAME entries=200
+[CNX READ RUN1] tag=DOB entries=200
+[CNX READ RUN1] tag=GPA entries=200
+SET ORDER: CNX TAG 'SID' (ASC)
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:259> TOP
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:260> SMARTLIST SID,LNAME,FNAME NEXT 5
+RECNO SID      LNAME                FNAME           
+
+  1 50000000 Taylor               Quinn           
+  2 50000001 Martin               Mason           
+  3 50000002 Ramirez              Skyler          
+  4 50000003 Davis                Sophia          
+  5 50000004 Rodriguez            Evan            
+5 record(s) listed (limit 5). Use SMARTLIST ALL to show more.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:262> ECHO --- normal-use pattern: order by LNAME ---
+; --- normal-use pattern: order by LNAME ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:263> SET ORDER TO TAG LNAME
+[CNX READ RUN1] tag=SID entries=200
+[CNX READ RUN1] tag=MAJOR entries=200
+[CNX READ RUN1] tag=LNAME entries=200
+[CNX READ RUN1] tag=FNAME entries=200
+[CNX READ RUN1] tag=DOB entries=200
+[CNX READ RUN1] tag=GPA entries=200
+SET ORDER: CNX TAG 'LNAME' (ASC)
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:264> TOP
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:265> SMARTLIST SID,LNAME,FNAME NEXT 5
+RECNO SID      LNAME                FNAME           
+
+ 21 50000020 Anderson             Taylor          
+ 47 50000046 Anderson             Avery           
+ 79 50000078 Anderson             Noah            
+ 84 50000083 Anderson             Alex            
+ 86 50000085 Anderson             Olivia          
+5 record(s) listed (limit 5). Use SMARTLIST ALL to show more.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:267> ECHO --- ENROLL: must be 686 ---
+; --- ENROLL: must be 686 ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:268> SELECT ENROLL
+Selected area 4.
+Current area: 4
+  File: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\vfp\ENROLL.dbf  Recs: 686  Recno: 1
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:269> COUNT
+686
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:271> ECHO --- CLASSES: must be 200 ---
+; --- CLASSES: must be 200 ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:272> SELECT CLASSES
+Selected area 1.
+Current area: 1
+  File: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\vfp\CLASSES.dbf  Recs: 200  Recno: 1
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:273> COUNT
+200
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:275> ECHO --- TEACHERS: must be 20 ---
+; --- TEACHERS: must be 20 ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:276> SELECT TEACHERS
+Selected area 10.
+Current area: 10
+  File: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\vfp\TEACHERS.dbf  Recs: 20  Recno: 1
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:277> COUNT
+20
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:279> WORKSPACE SAVE mcc_vfp
+WORKSPACE SAVE: workspace 1 (DEFAULT) and any nested workspaces -- 12 area(s).
+WORKSPACE SAVE: wrote D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\workspaces\mcc_vfp.dtschema
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:281> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:282> ECHO STAGE 2/3 COMPLETE -- VFP
+; STAGE 2/3 COMPLETE -- VFP
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:283> ECHO
+;
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:284> ECHO Reject on:
+; Reject on:
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:285> ECHO   - CNX CREATE saying "file already exists"
+; - CNX CREATE saying "file already exists"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:286> ECHO   - STUDENTS reporting 201 records or FNAME "Derald"
+; - STUDENTS reporting 201 records or FNAME "Derald"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:287> ECHO   - a descriptor-name collision on COPY AS VFP
+; - a descriptor-name collision on COPY AS VFP
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:288> ECHO   - fewer than 12 areas
+; - fewer than 12 areas
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:289> ECHO
+;
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:290> ECHO Next: DOTSCRIPT TRACE scripts\mcc\mcc_build_x64.dts OUT tmp\mcc_x64.log
+; Next: DOTSCRIPT TRACE scripts\mcc\mcc_build_x64.dts OUT tmp\mcc_x64.log
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_vfp.dts:291> ECHO ========================================================
+; ========================================================
+. DOTSCRIPT OUT: tmp\mcc_x64.log (write)
+DOTSCRIPT TRACE: resolved: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts
+DOTSCRIPT: running D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:37> SET ECHO OFF
+Echo is OFF
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:39> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:40> ECHO MCC STAGE 3/3 -- x64  (+ CDX indexes + LMDB)
+; MCC STAGE 3/3 -- x64  (+ CDX indexes + LMDB)
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:41> ECHO   vfp -> x64
+; vfp -> x64
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:42> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:48> WORKSPACE CLOSE
+WORKSPACE CLOSE: closing workspace 1 (DEFAULT) and any nested workspaces...
+WORKSPACE: 12 area(s) closed.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:49> SET PATH DBF DBF/vfp
+SETPATH: DBF = D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\DBF\vfp
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:50> SET PATH INDEXES INDEXES/x64
+SETPATH: INDEXES = D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:51> SET PATH LMDB LMDB/x64
+SETPATH: LMDB = D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64
+warning: path does not exist
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:52> ECHO [SETUP] DBF -> DBF/vfp (source)   INDEXES -> INDEXES/x64   LMDB -> LMDB/x64
+; [SETUP] DBF -> DBF/vfp (source)   INDEXES -> INDEXES/x64   LMDB -> LMDB/x64
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:54> SELECT 0
+Selected area 0.
+Current area: 0
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:56> ECHO [1/12] BUILDING
+; [1/12] BUILDING
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:57> USE BUILDING NOINDEX
+Opened BUILDING (vfp) : Record count 8
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:58> COPY TO DBF\x64\BUILDING AS X64 VECTOR OVERWRITE
+COPY TO AS X64 VECTOR: using current x64 vector metadata policy.
+Copied table to DBF\x64\BUILDING.dbf [X64] VECTOR
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:60> ECHO [2/12] CLASSES
+; [2/12] CLASSES
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:61> USE CLASSES NOINDEX
+Opened CLASSES (vfp) : Record count 200
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:62> COPY TO DBF\x64\CLASSES AS X64 VECTOR OVERWRITE
+COPY TO AS X64 VECTOR: using current x64 vector metadata policy.
+Copied table to DBF\x64\CLASSES.dbf [X64] VECTOR
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:64> ECHO [3/12] COURSES
+; [3/12] COURSES
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:65> USE COURSES NOINDEX
+Opened COURSES (vfp) : Record count 100
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:66> COPY TO DBF\x64\COURSES AS X64 VECTOR OVERWRITE
+COPY TO AS X64 VECTOR: using current x64 vector metadata policy.
+Copied table to DBF\x64\COURSES.dbf [X64] VECTOR
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:68> ECHO [4/12] DEPT
+; [4/12] DEPT
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:69> USE DEPT NOINDEX
+Opened DEPT (vfp) : Record count 10
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:70> COPY TO DBF\x64\DEPT AS X64 VECTOR OVERWRITE
+COPY TO AS X64 VECTOR: using current x64 vector metadata policy.
+Copied table to DBF\x64\DEPT.dbf [X64] VECTOR
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:72> ECHO [5/12] ENROLL
+; [5/12] ENROLL
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:73> USE ENROLL NOINDEX
+Opened ENROLL (vfp) : Record count 686
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:74> COPY TO DBF\x64\ENROLL AS X64 VECTOR OVERWRITE
+COPY TO AS X64 VECTOR: using current x64 vector metadata policy.
+Copied table to DBF\x64\ENROLL.dbf [X64] VECTOR
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:76> ECHO [6/12] MAJORS
+; [6/12] MAJORS
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:77> USE MAJORS NOINDEX
+Opened MAJORS (vfp) : Record count 12
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:78> COPY TO DBF\x64\MAJORS AS X64 VECTOR OVERWRITE
+COPY TO AS X64 VECTOR: using current x64 vector metadata policy.
+Copied table to DBF\x64\MAJORS.dbf [X64] VECTOR
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:80> ECHO [7/12] ROOMS
+; [7/12] ROOMS
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:81> USE ROOMS NOINDEX
+Opened ROOMS (vfp) : Record count 30
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:82> COPY TO DBF\x64\ROOMS AS X64 VECTOR OVERWRITE
+COPY TO AS X64 VECTOR: using current x64 vector metadata policy.
+Copied table to DBF\x64\ROOMS.dbf [X64] VECTOR
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:84> ECHO [8/12] STUDENTS
+; [8/12] STUDENTS
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:85> USE STUDENTS NOINDEX
+Opened STUDENTS (vfp) : Record count 200
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:86> COPY TO DBF\x64\STUDENTS AS X64 VECTOR OVERWRITE
+COPY TO AS X64 VECTOR: using current x64 vector metadata policy.
+Copied table to DBF\x64\STUDENTS.dbf [X64] VECTOR
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:88> ECHO [9/12] STUD_MAJ
+; [9/12] STUD_MAJ
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:89> USE STUD_MAJ NOINDEX
+Opened STUD_MAJ (vfp) : Record count 200
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:90> COPY TO DBF\x64\STUD_MAJ AS X64 VECTOR OVERWRITE
+COPY TO AS X64 VECTOR: using current x64 vector metadata policy.
+Copied table to DBF\x64\STUD_MAJ.dbf [X64] VECTOR
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:92> ECHO [10/12] TASSIGN
+; [10/12] TASSIGN
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:93> USE TASSIGN NOINDEX
+Opened TASSIGN (vfp) : Record count 200
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:94> COPY TO DBF\x64\TASSIGN AS X64 VECTOR OVERWRITE
+COPY TO AS X64 VECTOR: using current x64 vector metadata policy.
+Copied table to DBF\x64\TASSIGN.dbf [X64] VECTOR
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:96> ECHO [11/12] TEACHERS
+; [11/12] TEACHERS
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:97> USE TEACHERS NOINDEX
+Opened TEACHERS (vfp) : Record count 20
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:98> COPY TO DBF\x64\TEACHERS AS X64 VECTOR OVERWRITE
+COPY TO AS X64 VECTOR: using current x64 vector metadata policy.
+Copied table to DBF\x64\TEACHERS.dbf [X64] VECTOR
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:100> ECHO [12/12] TERMS
+; [12/12] TERMS
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:101> USE TERMS NOINDEX
+Opened TERMS (vfp) : Record count 3
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:102> COPY TO DBF\x64\TERMS AS X64 VECTOR OVERWRITE
+COPY TO AS X64 VECTOR: using current x64 vector metadata policy.
+Copied table to DBF\x64\TERMS.dbf [X64] VECTOR
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:114> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:115> ECHO PHASE 2 -- CDX containers + tags, then BUILDLMDB
+; PHASE 2 -- CDX containers + tags, then BUILDLMDB
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:116> ECHO Every CDX CREATE must report "created:".
+; Every CDX CREATE must report "created:".
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:117> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:119> WORKSPACE CLOSE
+WORKSPACE CLOSE: closing workspace 1 (DEFAULT) and any nested workspaces...
+WORKSPACE: 1 area(s) closed.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:120> SET PATH DBF DBF/x64
+SETPATH: DBF = D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\DBF\x64
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:121> SET PATH INDEXES INDEXES/x64
+SETPATH: INDEXES = D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:122> SET PATH LMDB LMDB/x64
+SETPATH: LMDB = D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64
+warning: path does not exist
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:123> ECHO [SETUP] DBF -> DBF/x64   INDEXES -> INDEXES/x64   LMDB -> LMDB/x64
+; [SETUP] DBF -> DBF/x64   INDEXES -> INDEXES/x64   LMDB -> LMDB/x64
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:125> ECHO --- BUILDING ---
+; --- BUILDING ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:126> SELECT 0
+Selected area 0.
+Current area: 0
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:127> USE BUILDING
+Opened BUILDING (v64) : Record count 8
+Valid Index/Indices   : CDX, CNX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:128> CDX CREATE
+CDX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\BUILDING.cdx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:129> CDX ADDTAG BLDG
+CDX ADDTAG: added 'BLDG'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:130> BUILDLMDB CLEAN YES
+BUILDLMDB: target container D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\BUILDING.cdx
+BUILDLMDB: LMDB env        D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64\BUILDING.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] BLDG : OK
+BUILDLMDB: done OK=1 tags rebuilt.
+CDX container   : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\BUILDING.cdx
+LMDB environment: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64\BUILDING.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:131> CDX TAGS
+  [1] BLDG
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:133> ECHO --- STUDENTS ---
+; --- STUDENTS ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:134> SELECT 1
+Selected area 1.
+Current area: 1
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:135> USE STUDENTS
+Opened STUDENTS (v64) : Record count 200
+Valid Index/Indices   : CDX, CNX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:136> CDX CREATE
+CDX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\STUDENTS.cdx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:137> CDX ADDTAG SID
+CDX ADDTAG: added 'SID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:138> CDX ADDTAG MAJOR
+CDX ADDTAG: added 'MAJOR'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:139> CDX ADDTAG LNAME
+CDX ADDTAG: added 'LNAME'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:140> CDX ADDTAG FNAME
+CDX ADDTAG: added 'FNAME'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:141> CDX ADDTAG DOB
+CDX ADDTAG: added 'DOB'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:142> CDX ADDTAG GPA
+CDX ADDTAG: added 'GPA'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:143> BUILDLMDB CLEAN YES
+BUILDLMDB: target container D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\STUDENTS.cdx
+BUILDLMDB: LMDB env        D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64\STUDENTS.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] SID : OK
+ [2] MAJOR : OK
+ [3] LNAME : OK
+ [4] FNAME : OK
+ [5] DOB : OK
+ [6] GPA : OK
+BUILDLMDB: done OK=6 tags rebuilt.
+CDX container   : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\STUDENTS.cdx
+LMDB environment: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64\STUDENTS.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:144> CDX TAGS
+  [1] SID
+  [2] MAJOR
+  [3] LNAME
+  [4] FNAME
+  [5] DOB
+  [6] GPA
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:146> ECHO --- TEACHERS ---
+; --- TEACHERS ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:147> SELECT 2
+Selected area 2.
+Current area: 2
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:148> USE TEACHERS
+Opened TEACHERS (v64) : Record count 20
+Valid Index/Indices   : CDX, CNX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:149> CDX CREATE
+CDX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\TEACHERS.cdx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:150> CDX ADDTAG TID
+CDX ADDTAG: added 'TID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:151> CDX ADDTAG DEPT_ID
+CDX ADDTAG: added 'DEPT_ID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:152> CDX ADDTAG LNAME
+CDX ADDTAG: added 'LNAME'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:153> CDX ADDTAG FNAME
+CDX ADDTAG: added 'FNAME'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:154> BUILDLMDB CLEAN YES
+BUILDLMDB: target container D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\TEACHERS.cdx
+BUILDLMDB: LMDB env        D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64\TEACHERS.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] TID : OK
+ [2] DEPT_ID : OK
+ [3] LNAME : OK
+ [4] FNAME : OK
+BUILDLMDB: done OK=4 tags rebuilt.
+CDX container   : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\TEACHERS.cdx
+LMDB environment: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64\TEACHERS.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:155> CDX TAGS
+  [1] TID
+  [2] DEPT_ID
+  [3] LNAME
+  [4] FNAME
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:157> ECHO --- COURSES ---
+; --- COURSES ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:158> SELECT 3
+Selected area 3.
+Current area: 3
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:159> USE COURSES
+Opened COURSES (v64) : Record count 100
+Valid Index/Indices   : CDX, CNX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:160> CDX CREATE
+CDX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\COURSES.cdx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:161> CDX ADDTAG CID
+CDX ADDTAG: added 'CID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:162> CDX ADDTAG DEPT_ID
+CDX ADDTAG: added 'DEPT_ID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:163> BUILDLMDB CLEAN YES
+BUILDLMDB: target container D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\COURSES.cdx
+BUILDLMDB: LMDB env        D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64\COURSES.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] CID : OK
+ [2] DEPT_ID : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\COURSES.cdx
+LMDB environment: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64\COURSES.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:164> CDX TAGS
+  [1] CID
+  [2] DEPT_ID
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:166> ECHO --- CLASSES ---
+; --- CLASSES ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:167> SELECT 4
+Selected area 4.
+Current area: 4
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:168> USE CLASSES
+Opened CLASSES (v64) : Record count 200
+Valid Index/Indices   : CDX, CNX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:169> CDX CREATE
+CDX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\CLASSES.cdx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:170> CDX ADDTAG CLS_ID
+CDX ADDTAG: added 'CLS_ID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:171> CDX ADDTAG TERM
+CDX ADDTAG: added 'TERM'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:172> CDX ADDTAG CID
+CDX ADDTAG: added 'CID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:173> CDX ADDTAG ROOM
+CDX ADDTAG: added 'ROOM'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:174> CDX ADDTAG TID
+CDX ADDTAG: added 'TID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:175> BUILDLMDB CLEAN YES
+BUILDLMDB: target container D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\CLASSES.cdx
+BUILDLMDB: LMDB env        D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64\CLASSES.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] CLS_ID : OK
+ [2] TERM : OK
+ [3] CID : OK
+ [4] ROOM : OK
+ [5] TID : OK
+BUILDLMDB: done OK=5 tags rebuilt.
+CDX container   : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\CLASSES.cdx
+LMDB environment: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64\CLASSES.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:176> CDX TAGS
+  [1] CLS_ID
+  [2] TERM
+  [3] CID
+  [4] ROOM
+  [5] TID
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:178> ECHO --- ENROLL ---
+; --- ENROLL ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:179> SELECT 5
+Selected area 5.
+Current area: 5
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:180> USE ENROLL
+Opened ENROLL (v64) : Record count 686
+Valid Index/Indices   : CDX, CNX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:181> CDX CREATE
+CDX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\ENROLL.cdx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:182> CDX ADDTAG SID
+CDX ADDTAG: added 'SID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:183> CDX ADDTAG CLS_ID
+CDX ADDTAG: added 'CLS_ID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:184> BUILDLMDB CLEAN YES
+BUILDLMDB: target container D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\ENROLL.cdx
+BUILDLMDB: LMDB env        D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64\ENROLL.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] SID : OK
+ [2] CLS_ID : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\ENROLL.cdx
+LMDB environment: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64\ENROLL.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:185> CDX TAGS
+  [1] SID
+  [2] CLS_ID
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:187> ECHO --- ROOMS ---
+; --- ROOMS ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:188> SELECT 6
+Selected area 6.
+Current area: 6
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:189> USE ROOMS
+Opened ROOMS (v64) : Record count 30
+Valid Index/Indices   : CDX, CNX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:190> CDX CREATE
+CDX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\ROOMS.cdx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:191> CDX ADDTAG ROOM
+CDX ADDTAG: added 'ROOM'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:192> CDX ADDTAG BLDG
+CDX ADDTAG: added 'BLDG'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:193> BUILDLMDB CLEAN YES
+BUILDLMDB: target container D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\ROOMS.cdx
+BUILDLMDB: LMDB env        D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64\ROOMS.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] ROOM : OK
+ [2] BLDG : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\ROOMS.cdx
+LMDB environment: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64\ROOMS.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:194> CDX TAGS
+  [1] ROOM
+  [2] BLDG
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:196> ECHO --- MAJORS ---
+; --- MAJORS ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:197> SELECT 7
+Selected area 7.
+Current area: 7
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:198> USE MAJORS
+Opened MAJORS (v64) : Record count 12
+Valid Index/Indices   : CDX, CNX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:199> CDX CREATE
+CDX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\MAJORS.cdx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:200> CDX ADDTAG MAJOR
+CDX ADDTAG: added 'MAJOR'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:201> CDX ADDTAG DEPT_ID
+CDX ADDTAG: added 'DEPT_ID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:202> BUILDLMDB CLEAN YES
+BUILDLMDB: target container D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\MAJORS.cdx
+BUILDLMDB: LMDB env        D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64\MAJORS.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] MAJOR : OK
+ [2] DEPT_ID : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\MAJORS.cdx
+LMDB environment: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64\MAJORS.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:203> CDX TAGS
+  [1] MAJOR
+  [2] DEPT_ID
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:205> ECHO --- DEPT ---
+; --- DEPT ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:206> SELECT 8
+Selected area 8.
+Current area: 8
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:207> USE DEPT
+Opened DEPT (v64) : Record count 10
+Valid Index/Indices   : CDX, CNX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:208> CDX CREATE
+CDX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\DEPT.cdx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:209> CDX ADDTAG DEPT_ID
+CDX ADDTAG: added 'DEPT_ID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:210> BUILDLMDB CLEAN YES
+BUILDLMDB: target container D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\DEPT.cdx
+BUILDLMDB: LMDB env        D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64\DEPT.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] DEPT_ID : OK
+BUILDLMDB: done OK=1 tags rebuilt.
+CDX container   : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\DEPT.cdx
+LMDB environment: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64\DEPT.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:211> CDX TAGS
+  [1] DEPT_ID
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:213> ECHO --- TERMS ---
+; --- TERMS ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:214> SELECT 9
+Selected area 9.
+Current area: 9
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:215> USE TERMS
+Opened TERMS (v64) : Record count 3
+Valid Index/Indices   : CDX, CNX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:216> CDX CREATE
+CDX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\TERMS.cdx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:217> CDX ADDTAG TERM
+CDX ADDTAG: added 'TERM'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:218> BUILDLMDB CLEAN YES
+BUILDLMDB: target container D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\TERMS.cdx
+BUILDLMDB: LMDB env        D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64\TERMS.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] TERM : OK
+BUILDLMDB: done OK=1 tags rebuilt.
+CDX container   : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\TERMS.cdx
+LMDB environment: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64\TERMS.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:219> CDX TAGS
+  [1] TERM
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:221> ECHO --- STUD_MAJ ---
+; --- STUD_MAJ ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:222> SELECT 10
+Selected area 10.
+Current area: 10
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:223> USE STUD_MAJ
+Opened STUD_MAJ (v64) : Record count 200
+Valid Index/Indices   : CDX, CNX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:224> CDX CREATE
+CDX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\STUD_MAJ.cdx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:225> CDX ADDTAG SID
+CDX ADDTAG: added 'SID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:226> CDX ADDTAG MAJOR
+CDX ADDTAG: added 'MAJOR'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:227> BUILDLMDB CLEAN YES
+BUILDLMDB: target container D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\STUD_MAJ.cdx
+BUILDLMDB: LMDB env        D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64\STUD_MAJ.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] SID : OK
+ [2] MAJOR : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\STUD_MAJ.cdx
+LMDB environment: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64\STUD_MAJ.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:228> CDX TAGS
+  [1] SID
+  [2] MAJOR
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:230> ECHO --- TASSIGN ---
+; --- TASSIGN ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:231> SELECT 11
+Selected area 11.
+Current area: 11
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:232> USE TASSIGN
+Opened TASSIGN (v64) : Record count 200
+Valid Index/Indices   : CDX, CNX
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:233> CDX CREATE
+CDX: created: "D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\TASSIGN.cdx"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:234> CDX ADDTAG CLS_ID
+CDX ADDTAG: added 'CLS_ID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:235> CDX ADDTAG TID
+CDX ADDTAG: added 'TID'.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:236> BUILDLMDB CLEAN YES
+BUILDLMDB: target container D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\TASSIGN.cdx
+BUILDLMDB: LMDB env        D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64\TASSIGN.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] CLS_ID : OK
+ [2] TID : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\TASSIGN.cdx
+LMDB environment: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64\TASSIGN.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:237> CDX TAGS
+  [1] CLS_ID
+  [2] TID
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:245> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:246> ECHO PROOF -- freshness assertion. DO NOT SKIM.
+; PROOF -- freshness assertion. DO NOT SKIM.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:247> ECHO
+;
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:248> ECHO   STUDENTS must be EXACTLY 200 records.
+; STUDENTS must be EXACTLY 200 records.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:249> ECHO   Record 1 under TAG SID must read: 50000000 Taylor Quinn
+; Record 1 under TAG SID must read: 50000000 Taylor Quinn
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:250> ECHO
+;
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:251> ECHO   201 records, or FNAME "Derald", means the COPY did not land
+; 201 records, or FNAME "Derald", means the COPY did not land
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:252> ECHO   and you are looking at the stale hand-edited table. STOP.
+; and you are looking at the stale hand-edited table. STOP.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:253> ECHO
+;
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:254> ECHO   SHOW TABLE must report a v64 header, not dBase III.
+; SHOW TABLE must report a v64 header, not dBase III.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:255> ECHO   WORKSPACE reports 13 areas: TEST64.dbf is not part of MCC.
+; WORKSPACE reports 13 areas: TEST64.dbf is not part of MCC.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:256> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:258> WORKSPACE CLOSE
+WORKSPACE CLOSE: closing workspace 1 (DEFAULT) and any nested workspaces...
+WORKSPACE: 12 area(s) closed.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:259> SET PATH DBF DBF/x64
+SETPATH: DBF = D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\DBF\x64
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:260> SET PATH INDEXES INDEXES/x64
+SETPATH: INDEXES = D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:261> SET PATH LMDB LMDB/x64
+SETPATH: LMDB = D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:262> WORKSPACE OPEN DBF
+WORKSPACE OPEN: opening into the CURRENT workspace 1 (DEFAULT).
+  Use WORKSPACE OPEN <dir> AS <name> for a workspace of its own.
+WORKSPACE OPEN: scanning directory: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\DBF\x64 [AUTO INDEX]
+  Area 0: opened 'BUILDING.dbf'  [index: BUILDING.cdx, attached]
+  Area 1: opened 'CLASSES.dbf'  [index: CLASSES.cdx, attached]
+  Area 2: opened 'COURSES.dbf'  [index: COURSES.cdx, attached]
+  Area 3: opened 'DEPT.dbf'  [index: DEPT.cdx, attached]
+  Area 4: opened 'ENROLL.dbf'  [index: ENROLL.cdx, attached]
+  Area 5: opened 'MAJORS.dbf'  [index: MAJORS.cdx, attached]
+  Area 6: opened 'ROOMS.dbf'  [index: ROOMS.cdx, attached]
+  Area 7: opened 'STUD_MAJ.dbf'  [index: STUD_MAJ.cdx, attached]
+  Area 8: opened 'STUDENTS.dbf'  [index: STUDENTS.cdx, attached]
+  Area 9: opened 'TASSIGN.dbf'  [index: TASSIGN.cdx, attached]
+  Area 10: opened 'TEACHERS.dbf'  [index: TEACHERS.cdx, attached]
+  Area 11: opened 'TERMS.dbf'  [index: TERMS.cdx, attached]
+WORKSPACE: 12 table(s) opened into area(s) 0..11.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:263> WORKSPACE
+WORKSPACE: Listing open work areas...
+  Area 0: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\BUILDING.dbf
+  Area 1: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\CLASSES.dbf
+  Area 2: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\COURSES.dbf
+  Area 3: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\DEPT.dbf
+  Area 4: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\ENROLL.dbf
+  Area 5: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\MAJORS.dbf
+  Area 6: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\ROOMS.dbf
+  Area 7: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\STUD_MAJ.dbf
+  Area 8: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\STUDENTS.dbf
+  Area 9: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\TASSIGN.dbf
+  Area 10: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\TEACHERS.dbf
+  Area 11: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\TERMS.dbf
+WORKSPACE: 12 area(s) open.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:265> SELECT STUDENTS
+Selected area 8.
+Current area: 8
+  File: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\STUDENTS.dbf  Recs: 200  Recno: 1
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:266> SHOW TABLE
+Table: STUDENTS
+Path : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\STUDENTS.dbf
+Recs : 200   Recno: 1
+Del  : 0
+Order: PHYSICAL
+Index: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\STUDENTS.cdx
+Tag  : (none)
+Filter: OFF
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:267> SHOW COLUMNS
+Field  Name          Type Len Dec
+    1  SID           N    8    
+    2  LNAME         C    20    
+    3  FNAME         C    15    
+    4  DOB           D    8    
+    5  GENDER        C    1    
+    6  MAJOR         C    4    
+    7  ENROLL_D      D    8    
+    8  GPA           N    4   
+    9  EMAIL         C    40    
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:268> COUNT
+200
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:270> ECHO --- CDX tag order ---
+; --- CDX tag order ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:271> SET INDEX TO STUDENTS
+SET INDEX: CDX attached
+  Container: STUDENTS.cdx
+  LMDB env : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64\STUDENTS.cdx.d
+Use SET ORDER TO TAG <tag>
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:272> SET ORDER TO TAG SID
+SET ORDER: CDX TAG 'SID' (ASC)
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:273> TOP
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:274> SMARTLIST SID,LNAME,FNAME NEXT 5
+RECNO SID      LNAME                FNAME           
+
+  1 50000000 Taylor               Quinn           
+  2 50000001 Martin               Mason           
+  3 50000002 Ramirez              Skyler          
+  4 50000003 Davis                Sophia          
+  5 50000004 Rodriguez            Evan            
+5 record(s) listed (limit 5). Use SMARTLIST ALL to show more.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:276> ECHO --- normal-use pattern: order by LNAME ---
+; --- normal-use pattern: order by LNAME ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:277> SET ORDER TO TAG LNAME
+SET ORDER: CDX TAG 'LNAME' (ASC)
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:278> TOP
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:279> SMARTLIST SID,LNAME,FNAME NEXT 5
+RECNO SID      LNAME                FNAME           
+
+ 21 50000020 Anderson             Taylor          
+ 47 50000046 Anderson             Avery           
+ 79 50000078 Anderson             Noah            
+ 84 50000083 Anderson             Alex            
+ 86 50000085 Anderson             Olivia          
+5 record(s) listed (limit 5). Use SMARTLIST ALL to show more.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:281> ECHO --- LMDB-backed ordering: same tag, same order expected ---
+; --- LMDB-backed ordering: same tag, same order expected ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:282> SETLMDB STUDENTS SID
+SET LMDB: using CDX 'D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\STUDENTS.cdx' TAG 'SID' (ASC)
+  envdir: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64\STUDENTS.cdx.d
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:283> TOP
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:284> SMARTLIST SID,LNAME,FNAME NEXT 5
+RECNO SID      LNAME                FNAME           
+
+  1 50000000 Taylor               Quinn           
+  2 50000001 Martin               Mason           
+  3 50000002 Ramirez              Skyler          
+  4 50000003 Davis                Sophia          
+  5 50000004 Rodriguez            Evan            
+5 record(s) listed (limit 5). Use SMARTLIST ALL to show more.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:285> SETLMDB 0
+SET LMDB: cleared (physical order).
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:287> ECHO --- ENROLL: must be 686 ---
+; --- ENROLL: must be 686 ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:288> SELECT ENROLL
+Selected area 4.
+Current area: 4
+  File: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\ENROLL.dbf  Recs: 686  Recno: 1
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:289> COUNT
+686
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:290> SET INDEX TO ENROLL
+SET INDEX: CDX attached
+  Container: ENROLL.cdx
+  LMDB env : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64\ENROLL.cdx.d
+Use SET ORDER TO TAG <tag>
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:291> SET ORDER TO TAG SID
+SET ORDER: CDX TAG 'SID' (ASC)
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:292> TOP
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:293> SMARTLIST SID,CLS_ID NEXT 5
+RECNO SID      CLS_ID     
+
+  1 50000000 S26PHYS210 
+  2 50000000 W26CHEM200 
+  3 50000000 S26MATH140 
+  4 50000000 F25ARTS102 
+  5 50000001 W26CHEM200 
+5 record(s) listed (limit 5). Use SMARTLIST ALL to show more.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:295> ECHO --- TEACHERS: must be 20 ---
+; --- TEACHERS: must be 20 ---
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:296> SELECT TEACHERS
+Selected area 10.
+Current area: 10
+  File: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\TEACHERS.dbf  Recs: 20  Recno: 1
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:297> COUNT
+20
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:299> WORKSPACE SAVE mcc_x64
+WORKSPACE SAVE: workspace 1 (DEFAULT) and any nested workspaces -- 12 area(s).
+WORKSPACE SAVE: wrote D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\workspaces\mcc_x64.dtschema
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:301> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:302> ECHO STAGE 3/3 COMPLETE -- x64. THE SAMPLE FOUNDATION IS BUILT.
+; STAGE 3/3 COMPLETE -- x64. THE SAMPLE FOUNDATION IS BUILT.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:303> ECHO
+;
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:304> ECHO Reject on:
+; Reject on:
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:305> ECHO   - CDX CREATE saying "file already exists"
+; - CDX CREATE saying "file already exists"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:306> ECHO   - STUDENTS reporting 201 records or FNAME "Derald"
+; - STUDENTS reporting 201 records or FNAME "Derald"
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:307> ECHO   - BUILDLMDB prompting instead of proceeding
+; - BUILDLMDB prompting instead of proceeding
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:308> ECHO   - CDX and LMDB orderings DISAGREEING for the same tag
+; - CDX and LMDB orderings DISAGREEING for the same tag
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:309> ECHO   - SHOW TABLE reporting a dBase III header
+; - SHOW TABLE reporting a dBase III header
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:310> ECHO
+;
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:311> ECHO Commit:  data\dbf\{x32,vfp,x64}  and  data\indexes\{x32,vfp,x64}
+; Commit:  data\dbf\{x32,vfp,x64}  and  data\indexes\{x32,vfp,x64}
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:312> ECHO Ignore:  data\lmdb  (derived; rebuild with mcc_build_x64_lmdb.dts)
+; Ignore:  data\lmdb  (derived; rebuild with mcc_build_x64_lmdb.dts)
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:313> ECHO
+;
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:314> ECHO Next: DOTSCRIPT TRACE scripts\mcc\mcc_demo.dts OUT tmp\mcc_demo.log
+; Next: DOTSCRIPT TRACE scripts\mcc\mcc_demo.dts OUT tmp\mcc_demo.log
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:315> ECHO       (read-only tour of normal database operations)
+; (read-only tour of normal database operations)
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_build_x64.dts:316> ECHO ========================================================
+; ========================================================
+. DOTSCRIPT OUT: tmp\mcc_demo.log (write)
+DOTSCRIPT TRACE: resolved: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts
+DOTSCRIPT: running D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:45> SET ECHO OFF
+Echo is OFF
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:47> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:48> ECHO MCC DEMO -- normal database operations
+; MCC DEMO -- normal database operations
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:49> ECHO Read-only. Nothing here mutates anything.
+; Read-only. Nothing here mutates anything.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:50> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:54> WORKSPACE CLOSE
+WORKSPACE CLOSE: closing workspace 1 (DEFAULT) and any nested workspaces...
+WORKSPACE: 12 area(s) closed.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:55> SET PATH DBF DBF/x64
+SETPATH: DBF = D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\DBF\x64
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:56> SET PATH INDEXES INDEXES/x64
+SETPATH: INDEXES = D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:57> SET PATH LMDB LMDB/x64
+SETPATH: LMDB = D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:58> ECHO [SETUP] DBF -> DBF/x64   INDEXES -> INDEXES/x64   LMDB -> LMDB/x64
+; [SETUP] DBF -> DBF/x64   INDEXES -> INDEXES/x64   LMDB -> LMDB/x64
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:66> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:67> ECHO 1. OPEN THE SET
+; 1. OPEN THE SET
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:68> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:70> WORKSPACE OPEN DBF
+WORKSPACE OPEN: opening into the CURRENT workspace 1 (DEFAULT).
+  Use WORKSPACE OPEN <dir> AS <name> for a workspace of its own.
+WORKSPACE OPEN: scanning directory: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\DBF\x64 [AUTO INDEX]
+  Area 0: opened 'BUILDING.dbf'  [index: BUILDING.cdx, attached]
+  Area 1: opened 'CLASSES.dbf'  [index: CLASSES.cdx, attached]
+  Area 2: opened 'COURSES.dbf'  [index: COURSES.cdx, attached]
+  Area 3: opened 'DEPT.dbf'  [index: DEPT.cdx, attached]
+  Area 4: opened 'ENROLL.dbf'  [index: ENROLL.cdx, attached]
+  Area 5: opened 'MAJORS.dbf'  [index: MAJORS.cdx, attached]
+  Area 6: opened 'ROOMS.dbf'  [index: ROOMS.cdx, attached]
+  Area 7: opened 'STUD_MAJ.dbf'  [index: STUD_MAJ.cdx, attached]
+  Area 8: opened 'STUDENTS.dbf'  [index: STUDENTS.cdx, attached]
+  Area 9: opened 'TASSIGN.dbf'  [index: TASSIGN.cdx, attached]
+  Area 10: opened 'TEACHERS.dbf'  [index: TEACHERS.cdx, attached]
+  Area 11: opened 'TERMS.dbf'  [index: TERMS.cdx, attached]
+WORKSPACE: 12 table(s) opened into area(s) 0..11.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:71> WORKSPACE
+WORKSPACE: Listing open work areas...
+  Area 0: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\BUILDING.dbf
+  Area 1: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\CLASSES.dbf
+  Area 2: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\COURSES.dbf
+  Area 3: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\DEPT.dbf
+  Area 4: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\ENROLL.dbf
+  Area 5: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\MAJORS.dbf
+  Area 6: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\ROOMS.dbf
+  Area 7: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\STUD_MAJ.dbf
+  Area 8: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\STUDENTS.dbf
+  Area 9: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\TASSIGN.dbf
+  Area 10: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\TEACHERS.dbf
+  Area 11: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\TERMS.dbf
+WORKSPACE: 12 area(s) open.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:77> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:78> ECHO 2. USE / SET INDEX / SET ORDER
+; 2. USE / SET INDEX / SET ORDER
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:79> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:81> SELECT STUDENTS
+Selected area 8.
+Current area: 8
+  File: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\STUDENTS.dbf  Recs: 200  Recno: 1
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:82> USE STUDENTS
+USE: 'STUDENTS.dbf' is already open in current area 8.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:83> SET INDEX TO STUDENTS
+SET INDEX: CDX attached
+  Container: STUDENTS.cdx
+  LMDB env : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64\STUDENTS.cdx.d
+Use SET ORDER TO TAG <tag>
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:84> SET ORDER TO TAG LNAME
+SET ORDER: CDX TAG 'LNAME' (ASC)
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:86> SHOW TABLE
+Table: STUDENTS
+Path : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\STUDENTS.dbf
+Recs : 200   Recno: 21
+Del  : 0
+Order: ASCEND
+Index: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\STUDENTS.cdx
+Tag  : LNAME
+Filter: OFF
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:87> SHOW COLUMNS
+Field  Name          Type Len Dec
+    1  SID           N    8    
+    2  LNAME         C    20    
+    3  FNAME         C    15    
+    4  DOB           D    8    
+    5  GENDER        C    1    
+    6  MAJOR         C    4    
+    7  ENROLL_D      D    8    
+    8  GPA           N    4   
+    9  EMAIL         C    40    
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:95> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:96> ECHO 3. SMARTLIST -- ascending by LNAME
+; 3. SMARTLIST -- ascending by LNAME
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:97> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:99> TOP
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:100> SMARTLIST 10
+      SID      LNAME                FNAME           DOB      GENDER MAJOR ENROLL_D GPA  EMAIL                                    
+    21 50000020 Anderson             Taylor          20050612 M      ENGL  20240519 2.74 taylor.anderson20@student.mcc.edu        
+    47 50000046 Anderson             Avery           20030827 F      HIST  20250507 3.27 avery.anderson46@student.mcc.edu         
+    79 50000078 Anderson             Noah            20031112 F      ENGL  20240101 2.99 noah.anderson78@student.mcc.edu          
+    84 50000083 Anderson             Alex            20021231 X      HIST  20250306 3.95 alex.anderson83@student.mcc.edu          
+    86 50000085 Anderson             Olivia          20060729 X      MATH  20240929 3.23 olivia.anderson85@student.mcc.edu        
+   113 50000112 Anderson             Reese           20040514 X      CSCI  20240623 2.82 reese.anderson12@student.mcc.edu         
+   137 50000136 Anderson             Casey           20020418 M      ARTS  20250708 2.83 casey.anderson36@student.mcc.edu         
+   163 50000162 Anderson             Avery           19980818 X      MATH  20230807 2.00 avery.anderson62@student.mcc.edu         
+   180 50000179 Anderson             Rowan           20060929 F      BIOL  20231009 2.21 rowan.anderson79@student.mcc.edu         
+    17 50000016 Brown                Logan           20070209 X      COMM  20230712 3.39 logan.brown16@student.mcc.edu            
+10 record(s) listed (limit 10). Use SMARTLIST ALL to show more.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:102> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:103> ECHO 4. DESC -- reverse the order, same tag
+; 4. DESC -- reverse the order, same tag
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:104> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:106> DESC
+Order: DESCENDING.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:107> TOP
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:108> SMARTLIST 10
+      SID      LNAME                FNAME           DOB      GENDER MAJOR ENROLL_D GPA  EMAIL                                    
+   157 50000156 Wilson               Quinn           19970409 F      PSYC  20230317 3.47 quinn.wilson56@student.mcc.edu           
+   133 50000132 Wilson               Drew            20000629 X      CHEM  20230607 2.40 drew.wilson32@student.mcc.edu            
+   129 50000128 Wilson               Skyler          19901027 X      COMM  20250606 2.91 skyler.wilson28@student.mcc.edu          
+   108 50000107 Wilson               Liam            19910226 F      ENGL  20240730 3.34 liam.wilson7@student.mcc.edu             
+    76 50000075 Wilson               Sophia          20020225 M      CSCI  20230223 3.74 sophia.wilson75@student.mcc.edu          
+   185 50000184 Williams             Taylor          19900510 X      HIST  20250120 3.85 taylor.williams84@student.mcc.edu        
+   179 50000178 Williams             Skyler          20060125 X      HIST  20241202 3.54 skyler.williams78@student.mcc.edu        
+   139 50000138 Williams             Jordan          20010112 F      COMM  20241204 2.74 jordan.williams38@student.mcc.edu        
+   103 50000102 Williams             Adrien          19950807 F      HIST  20250515 3.73 adrien.williams2@student.mcc.edu         
+    83 50000082 Williams             Logan           19871226 F      ARTS  20240203 3.40 logan.williams82@student.mcc.edu         
+10 record(s) listed (limit 10). Use SMARTLIST ALL to show more.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:110> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:111> ECHO 5. TOP -- back to the first record in ASCENDING order
+; 5. TOP -- back to the first record in ASCENDING order
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:112> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:120> SET ORDER TO TAG LNAME
+SET ORDER: CDX TAG 'LNAME' (ASC)
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:121> TOP
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:122> SMARTLIST 5
+      SID      LNAME                FNAME           DOB      GENDER MAJOR ENROLL_D GPA  EMAIL                                    
+    21 50000020 Anderson             Taylor          20050612 M      ENGL  20240519 2.74 taylor.anderson20@student.mcc.edu        
+    47 50000046 Anderson             Avery           20030827 F      HIST  20250507 3.27 avery.anderson46@student.mcc.edu         
+    79 50000078 Anderson             Noah            20031112 F      ENGL  20240101 2.99 noah.anderson78@student.mcc.edu          
+    84 50000083 Anderson             Alex            20021231 X      HIST  20250306 3.95 alex.anderson83@student.mcc.edu          
+    86 50000085 Anderson             Olivia          20060729 X      MATH  20240929 3.23 olivia.anderson85@student.mcc.edu        
+5 record(s) listed (limit 5). Use SMARTLIST ALL to show more.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:128> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:129> ECHO 6. LIST FOR -- a predicate over the table
+; 6. LIST FOR -- a predicate over the table
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:130> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:132> LIST FOR LNAME = WHITE
+      SID      LNAME                FNAME           DOB      GENDER MAJOR ENROLL_D GPA  EMAIL                                    
+; ORDER: file 'D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\STUDENTS.cdx'  TAG 'LNAME'  MODE LMDB  ASC
+    12 50000011 White                Ava             19971017 M      MATH  20241104 2.45 ava.white11@student.mcc.edu              
+    55 50000054 White                Alex            20030607 X      CSCI  20240829 3.27 alex.white54@student.mcc.edu             
+    94 50000093 White                Reese           19970615 F      CSCI  20250513 2.61 reese.white93@student.mcc.edu            
+   101 50000100 White                Mia             19850815 X      BIOL  20241029 2.33 mia.white0@student.mcc.edu               
+   117 50000116 White                Quinn           19930520 X      BIOL  20241023 2.55 quinn.white16@student.mcc.edu            
+   149 50000148 White                Evan            20011120 F      BUSN  20240625 2.53 evan.white48@student.mcc.edu             
+   168 50000167 White                Ethan           20031024 F      ARTS  20250205 2.01 ethan.white67@student.mcc.edu            
+7 cdx(lmdb) indexed record(s) (tag=LNAME) listed (limit 20). Use LIST ALL to show more.
+Cursor: Area 8 of 0 ... 511  Physical Recno 157, Logical Row 157
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:149> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:150> ECHO 7. ENROLL -- the child side, ordered by SID
+; 7. ENROLL -- the child side, ordered by SID
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:151> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:153> SELECT ENROLL
+Selected area 4.
+Current area: 4
+  File: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\ENROLL.dbf  Recs: 686  Recno: 1
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:154> SET INDEX TO ENROLL
+SET INDEX: CDX attached
+  Container: ENROLL.cdx
+  LMDB env : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64\ENROLL.cdx.d
+Use SET ORDER TO TAG <tag>
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:155> SET ORDER TO TAG SID
+SET ORDER: CDX TAG 'SID' (ASC)
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:156> TOP
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:157> SMARTLIST SID,CLS_ID NEXT 10
+RECNO SID      CLS_ID     
+
+  1 50000000 S26PHYS210 
+  2 50000000 W26CHEM200 
+  3 50000000 S26MATH140 
+  4 50000000 F25ARTS102 
+  5 50000001 W26CHEM200 
+  6 50000001 W26ARTS120 
+  7 50000001 W26HIST100 
+  8 50000001 F25HIST150 
+  9 50000002 F25ENGL260 
+ 10 50000002 F25MATH160 
+10 record(s) listed (limit 10). Use SMARTLIST ALL to show more.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:159> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:160> ECHO 8. AREA REPORT -- where am I?
+; 8. AREA REPORT -- where am I?
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:161> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:163> WORKSPACE
+WORKSPACE: Listing open work areas...
+  Area 0: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\BUILDING.dbf
+  Area 1: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\CLASSES.dbf
+  Area 2: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\COURSES.dbf
+  Area 3: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\DEPT.dbf
+  Area 4: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\ENROLL.dbf
+  Area 5: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\MAJORS.dbf
+  Area 6: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\ROOMS.dbf
+  Area 7: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\STUD_MAJ.dbf
+  Area 8: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\STUDENTS.dbf
+  Area 9: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\TASSIGN.dbf
+  Area 10: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\TEACHERS.dbf
+  Area 11: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\TERMS.dbf
+WORKSPACE: 12 area(s) open.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:165> ECHO ========================================================
+; ========================================================
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:166> ECHO DEMO COMPLETE. Nothing was mutated.
+; DEMO COMPLETE. Nothing was mutated.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:167> ECHO
+;
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:168> ECHO ---------------------------------------------------------
+; ---------------------------------------------------------
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:169> ECHO DESTRUCTIVE OPERATIONS -- shown, NOT run.
+; DESTRUCTIVE OPERATIONS -- shown, NOT run.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:170> ECHO
+;
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:171> ECHO These change data. They are deliberately absent from this
+; These change data. They are deliberately absent from this
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:172> ECHO read-only demo. Run them only against a disposable fixture,
+; read-only demo. Run them only against a disposable fixture,
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:173> ECHO never against the sample foundation -- every help file and
+; never against the sample foundation -- every help file and
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:174> ECHO lesson downstream assumes this data is virgin.
+; lesson downstream assumes this data is virgin.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:175> ECHO
+;
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:176> ECHO     REPLACE LNAME WITH GRIMWOOD
+; REPLACE LNAME WITH GRIMWOOD
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:177> ECHO     CALC GPA = GPA + 1
+; CALC GPA = GPA + 1
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:178> ECHO
+;
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:179> ECHO If you do mutate the sample data, restore it:
+; If you do mutate the sample data, restore it:
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:180> ECHO     .\dottalkpp\scripts\mcc\reset_mcc_fixtures.ps1 -Execute
+; .\dottalkpp\scripts\mcc\reset_mcc_fixtures.ps1 -Execute
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:181> ECHO     then re-run stages 1..3.
+; then re-run stages 1..3.
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:182> ECHO ---------------------------------------------------------
+; ---------------------------------------------------------
+D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\mcc\mcc_demo.dts:183> ECHO ========================================================
+; ========================================================
+. SHUTDOWN: processing D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\bin\shutdown.ini
+
+exit: 0
+end: 2026-12-06T09:43:47
+elapsed: 00:00:08 (8.3 s)
+
+########## 4_quickstart  (159 lines) ##########
+=== STEP 4_quickstart ===
+host: GRIMWOOD  pwsh 7.6.10 x64=True
+cwd: D:\dev\x64base_source_proof_20261206\x64base
+VCPKG_ROOT=C:\Users\deral\vcpkg  VCPKG_INSTALLATION_ROOT=
+start: 2026-12-06T09:44:20
+PS> cmd /c """C:\Program Files\PowerShell\7\pwsh.exe"" -NoProfile -File .\datarun.ps1 --script D:\code\ccode\docs\manuals\user\proofs\user_quickstart_v1.dts < NUL"
+
+datarun: staging D:\dev\x64base_source_proof_20261206\x64base\build\src\Release\dottalkpp.exe
+         chosen by timestamp from 1 candidate(s); built 1 min ago.
+[32mINIT: Paths
+  BIN        : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\bin
+  DATA       : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data
+  DBF        : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf
+  INDEXES    : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\indexes
+  LMDB       : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\lmdb
+  WORKSPACES : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\workspaces
+  SCHEMAS    : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\schemas
+  PROJECTS   : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\projects
+  SCRIPTS    : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts
+  TESTS      : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\tests
+  HELP       : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\help
+  LOGS       : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\logs
+  SYS        : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\sys
+  TMP        : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\tmp
+INIT: processing system .ini D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\bin\dottalkpp.ini
+INIT: processing user .ini D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+dottalk++ beta 1.c, db086d79  (Dec 06 2026 09:43:23)
+DotTalk++ build Dec 06 2026 09:43:23
+SQLite available: 1, version: 3.50.4
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. . . . . . . . REL: cleared all
+Closed.
+. Echo is ON
+. Talk is ON
+. ===== USER QUICKSTART V1 START =====
+. dottalk++ beta 1.c, db086d79  (Dec 06 2026 09:43:23)
+DotTalk++ build Dec 06 2026 09:43:23
+. USE
+  USE <table> [ALIAS <name>] [NOINDEX]
+  Open a DBF table in the active DotTalk++ work area.
+. DOTSCRIPT: running D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\scripts\x64.dts
+SETPATH: DBF = D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\DBF\x64
+SETPATH: INDEXES = D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64
+SETPATH: LMDB = D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64
+. WORKSPACE OPEN: opening into the CURRENT workspace 1 (DEFAULT).
+  Use WORKSPACE OPEN <dir> AS <name> for a workspace of its own.
+WORKSPACE OPEN: scanning directory: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\DBF\x64 [CDX(LMDB)]
+  Area 0: opened 'BUILDING.dbf'  [index: BUILDING.cdx, attached]
+  Area 1: opened 'CLASSES.dbf'  [index: CLASSES.cdx, attached]
+  Area 2: opened 'COURSES.dbf'  [index: COURSES.cdx, attached]
+  Area 3: opened 'DEPT.dbf'  [index: DEPT.cdx, attached]
+  Area 4: opened 'ENROLL.dbf'  [index: ENROLL.cdx, attached]
+  Area 5: opened 'MAJORS.dbf'  [index: MAJORS.cdx, attached]
+  Area 6: opened 'ROOMS.dbf'  [index: ROOMS.cdx, attached]
+  Area 7: opened 'STUD_MAJ.dbf'  [index: STUD_MAJ.cdx, attached]
+  Area 8: opened 'STUDENTS.dbf'  [index: STUDENTS.cdx, attached]
+  Area 9: opened 'TASSIGN.dbf'  [index: TASSIGN.cdx, attached]
+  Area 10: opened 'TEACHERS.dbf'  [index: TEACHERS.cdx, attached]
+  Area 11: opened 'TERMS.dbf'  [index: TERMS.cdx, attached]
+WORKSPACE: 12 table(s) opened into area(s) 0..11.
+. Selected area 8.
+Current area: 8
+  File: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\STUDENTS.dbf  Recs: 200  Recno: 1
+. Area 8: D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\dbf\x64\STUDENTS.dbf  (STUDENTS.dbf) [current]
+Workspace : {0..11}
+  DBF Flavor   : v64
+Order       : NATURAL
+Index file  : D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\INDEXES\x64\STUDENTS.cdx
+Active tag  : (none)
+Sort        : (none)
+  Tags        : (none)
+  Records     : 200
+  LMDB        : envdir=D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\data\LMDB\x64\STUDENTS.cdx.d
+. SET ORDER: CDX TAG 'LNAME' (ASC)
+. Recno: 21
+.       SID      LNAME                FNAME           DOB      GENDER MAJOR ENROLL_D GPA  EMAIL                                    
+    21 50000020 Anderson             Taylor          20050612 M      ENGL  20240519 2.74 taylor.anderson20@student.mcc.edu        
+    47 50000046 Anderson             Avery           20030827 F      HIST  20250507 3.27 avery.anderson46@student.mcc.edu         
+    79 50000078 Anderson             Noah            20031112 F      ENGL  20240101 2.99 noah.anderson78@student.mcc.edu          
+    84 50000083 Anderson             Alex            20021231 X      HIST  20250306 3.95 alex.anderson83@student.mcc.edu          
+    86 50000085 Anderson             Olivia          20060729 X      MATH  20240929 3.23 olivia.anderson85@student.mcc.edu        
+   113 50000112 Anderson             Reese           20040514 X      CSCI  20240623 2.82 reese.anderson12@student.mcc.edu         
+   137 50000136 Anderson             Casey           20020418 M      ARTS  20250708 2.83 casey.anderson36@student.mcc.edu         
+   163 50000162 Anderson             Avery           19980818 X      MATH  20230807 2.00 avery.anderson62@student.mcc.edu         
+   180 50000179 Anderson             Rowan           20060929 F      BIOL  20231009 2.21 rowan.anderson79@student.mcc.edu         
+    17 50000016 Brown                Logan           20070209 X      COMM  20230712 3.39 logan.brown16@student.mcc.edu            
+10 record(s) listed (limit 10). Use SMARTLIST ALL to show more.
+. Found at 21.
+. Record 21
+  SID = 50000020
+  LNAME = Anderson
+  FNAME = Taylor
+  DOB = 20050612
+  GENDER = M
+  MAJOR = ENGL
+  ENROLL_D = 20240519
+  GPA = 2.74
+  EMAIL = taylor.anderson20@student.mcc.edu
+. Found at 17.
+. Record 17
+  SID = 50000016
+  LNAME = Brown
+  FNAME = Logan
+  DOB = 20070209
+  GENDER = X
+  MAJOR = COMM
+  ENROLL_D = 20230712
+  GPA = 3.39
+  EMAIL = logan.brown16@student.mcc.edu
+. 43
+. Located.
+. Record 5
+  SID = 50000004
+  LNAME = Rodriguez
+  FNAME = Evan
+  DOB = 19891127
+  GENDER = F
+  MAJOR = ARTS
+  ENROLL_D = 20240907
+  GPA = 2.37
+  EMAIL = evan.rodriguez4@student.mcc.edu
+. CONTINUE: not found.
+. Record 5
+  SID = 50000004
+  LNAME = Rodriguez
+  FNAME = Evan
+  DOB = 19891127
+  GENDER = F
+  MAJOR = ARTS
+  ENROLL_D = 20240907
+  GPA = 2.37
+  EMAIL = evan.rodriguez4@student.mcc.edu
+. SET ORDER: cleared (physical order).
+. Recno: 1
+. Record 1
+  SID = 50000000
+  LNAME = Taylor
+  FNAME = Quinn
+  DOB = 19921225
+  GENDER = X
+  MAJOR = CSCI
+  ENROLL_D = 20250220
+  GPA = 2.97
+  EMAIL = quinn.taylor0@student.mcc.edu
+. REL: cleared all
+Closed.
+. ===== USER QUICKSTART V1 END =====
+. SHUTDOWN: processing D:\dev\x64base_source_proof_20261206\x64base\dottalkpp\bin\shutdown.ini
+
+exit: 0
+end: 2026-12-06T09:44:22
+elapsed: 00:00:02 (2.9 s)
