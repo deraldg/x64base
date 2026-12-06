@@ -1,0 +1,176 @@
+[32mINIT: Paths
+  BIN        : D:\code\ccode\dottalkpp\bin
+  DATA       : D:\code\ccode\dottalkpp\data
+  DBF        : D:\code\ccode\dottalkpp\data\dbf
+  INDEXES    : D:\code\ccode\dottalkpp\data\indexes
+  LMDB       : D:\code\ccode\dottalkpp\data\lmdb
+  WORKSPACES : D:\code\ccode\dottalkpp\data\workspaces
+  SCHEMAS    : D:\code\ccode\dottalkpp\data\schemas
+  PROJECTS   : D:\code\ccode\dottalkpp\data\projects
+  SCRIPTS    : D:\code\ccode\dottalkpp\data\scripts
+  TESTS      : D:\code\ccode\dottalkpp\data\tests
+  HELP       : D:\code\ccode\dottalkpp\data\help
+  LOGS       : D:\code\ccode\dottalkpp\data\logs
+  SYS        : D:\code\ccode\dottalkpp\data\sys
+  TMP        : D:\code\ccode\dottalkpp\data\tmp
+INIT: processing system .ini D:\code\ccode\dottalkpp\bin\dottalkpp.ini
+INIT: processing user .ini D:\code\ccode\dottalkpp\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+dottalk++ beta 1.c, 23452b21  (Dec 06 2026 01:53:25)
+DotTalk++ build Dec 06 2026 01:53:25
+SQLite available: 1, version: 3.50.4
+[0m         [33m*[0m
+[0m         [32m^[0m
+[0m        [32m^[31mo[32m^[0m
+[0m       [32m^^[36m#[32m^^[0m
+[0m      [32m^^^[33m*[32m^^^[0m
+[0m     [32m^^[33m+[32m^^^^^^[0m
+[0m    [32m^^^^^[31mo[32m^^^^^[0m
+[0m   [32m^^^[36m#[32m^^^^^[33m+[32m^^^[0m
+[0m  [32m^^[31mo[32m^^^^[33m*[32m^^^^^^^[0m
+[0m [32m^^^^^[33m+[32m^^^^^^[31mo[32m^^^^[0m
+[32m^^^^[36m#[32m^^^^[31mo[32m^^^^[33m+[32m^^^^[0m
+[0m         [37m|||[0m
+[0m         [37m|||[0m
+EDU_BIBLETALK: opened BibleTalk seed biblebase\bible_kjv_x64.sqlite
+BibleTalk Quote
+  Genesis 31:5
+  And said unto them, I see your father’s countenance, that it is not toward me as before; but the God of my father hath been with me.
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. . . . . . . REL: cleared all
+Closed.
+. Echo is ON
+. Talk is ON
+. ===== USER FIRST TABLE V1 START =====
+. SETPATH: DBF = D:\code\ccode\dottalkpp\data\tmp\userproof\dbf
+. SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\tmp\userproof\indexes
+. SETPATH: LMDB = D:\code\ccode\dottalkpp\data\tmp\userproof\lmdb
+. ERASE: deleting 4 file(s) for table: USR_GS_V1
+  Deleted: USR_GS_V1.dbf
+  Deleted: USR_GS_V1.cdx
+  Deleted: USR_GS_V1.cdx.meta
+  Deleted: USR_GS_V1.cdx.d  (3 entries)
+ERASE complete. Deleted: 4, Failed: 0
+. Created D:\code\ccode\dottalkpp\data\tmp\userproof\dbf\USR_GS_V1.dbf [X64]
+Opened D:\code\ccode\dottalkpp\data\tmp\userproof\dbf\USR_GS_V1.dbf with 0 records.
+. Fields (5)
+  #  Name          Type   Len   Dec
+   1  SID           N        6     0
+   2  LNAME         C       20     0
+   3  FNAME         C       15     0
+   4  GPA           N        4     2
+   5  ACTIVE        L        1     0
+Dbfile      : D:\code\ccode\dottalkpp\data\tmp\userproof\dbf\USR_GS_V1.dbf  (USR_GS_V1.dbf)
+Index file  : (none)
+Tags        : (none)
+Active tag  : (none)
+. Appended blank record 1
+. REPLACE: Replaced field #2 at rec 1.
+. REPLACE: Replaced field #3 at rec 1.
+. REPLACE: Replaced field #4 at rec 1.
+. REPLACE: Replaced field #5 at rec 1.
+. Appended blank record 2
+. REPLACE: Replaced field #2 at rec 2.
+. REPLACE: Replaced field #3 at rec 2.
+. REPLACE: Replaced field #4 at rec 2.
+. REPLACE: Replaced field #5 at rec 2.
+. Appended blank record 3
+. REPLACE: Replaced field #2 at rec 3.
+. REPLACE: Replaced field #3 at rec 3.
+. REPLACE: Replaced field #4 at rec 3.
+. REPLACE: Replaced field #5 at rec 3.
+. Recno: 1
+.       SID    LNAME                FNAME           GPA  ACTIVE 
+     1 1      MARTIN               ADA             3.75 T      
+     2 2      ADAMS                BEN             2.9  T      
+     3 3      ZEKE                 CARA            3.4  F      
+3 record(s) listed.
+Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
+. 3
+. Recno: 1
+. Record 1
+  SID = 1
+  LNAME = MARTIN
+  FNAME = ADA
+  GPA = 3.75
+  ACTIVE = T
+. Recno: 2
+. Record 2
+  SID = 2
+  LNAME = ADAMS
+  FNAME = BEN
+  GPA = 2.9
+  ACTIVE = T
+. Recno: 3
+. Record 3
+  SID = 3
+  LNAME = ZEKE
+  FNAME = CARA
+  GPA = 3.4
+  ACTIVE = F
+. Recno: 2
+. Record 2
+  SID = 2
+  LNAME = ADAMS
+  FNAME = BEN
+  GPA = 2.9
+  ACTIVE = T
+. Recno: 1
+. Located.
+. Record 1
+  SID = 1
+  LNAME = MARTIN
+  FNAME = ADA
+  GPA = 3.75
+  ACTIVE = T
+. Found at 3.
+. Record 3
+  SID = 3
+  LNAME = ZEKE
+  FNAME = CARA
+  GPA = 3.4
+  ACTIVE = F
+. 2
+. Recno: 1
+.       SID    LNAME                FNAME           GPA  ACTIVE 
+     1 1      MARTIN               ADA             3.75 T      
+     3 3      ZEKE                 CARA            3.4  F      
+2 record(s) listed (limit 20). Use LIST ALL to show more.
+Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
+. Found at 2.
+. Record 2
+  SID = 2
+  LNAME = ADAMS
+  FNAME = BEN
+  GPA = 2.9
+  ACTIVE = T
+. Closed.
+. Opened USR_GS_V1 (v64) : Record count 3
+Valid Index/Indices   : CDX, CNX
+. Area 0: D:\code\ccode\dottalkpp\data\tmp\userproof\dbf\USR_GS_V1.dbf  (USR_GS_V1.dbf) [current]
+Workspace : {0}
+  DBF Flavor   : v64
+Order       : NATURAL
+Index file  : (none)
+Active tag  : 
+Sort        : 
+  Tags        : (none)
+  Records     : 3
+  LMDB        : (closed)
+. Recno: 1
+.       SID    LNAME                FNAME           GPA  ACTIVE 
+     1 1      MARTIN               ADA             3.75 T      
+     2 2      ADAMS                BEN             2.9  T      
+     3 3      ZEKE                 CARA            3.4  F      
+3 record(s) listed.
+Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
+. REL: cleared all
+Closed.
+. ===== USER FIRST TABLE V1 END =====
+. SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini

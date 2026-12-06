@@ -1,0 +1,137 @@
+---
+page_id: USER-CORE-01
+title: Core commands - change, delete, recall, pack
+audience: users who have done Getting started
+status: DEVELOPMENT-RUNTIME-VERIFIED
+maturity: M4
+last_verified: 2026-12-06
+runtime_scope: development, Windows x64, build beta 1.c 23452b21
+proofs:
+  - proofs/user_first_table_v1.dts
+  - proofs/user_change_delete_v1.dts
+---
+
+# Core commands: change, delete, recall, pack
+
+This page uses the USR_GS_V1 table from [Getting started](getting-started.md).
+For the syntax of any command, `HELP <command>` is the authority. This page
+shows the steps in order and what you should see.
+
+## Moving around (summary)
+
+| Command | Does | Proven output |
+| --- | --- | --- |
+| `GO TOP` / `GO BOTTOM` | first / last record in the current order | `Recno: 1` / `Recno: 3` |
+| `GO <n>` | goes to physical record n | `Recno: 2` |
+| `SKIP` | moves to the next record | `Recno: 2` |
+| `DISPLAY` | shows the current record, one field per line | `Record 2` / `SID = 2` ... |
+| `LIST ALL` | lists every record in the current order | `3 record(s) listed.` |
+| `LIST FOR <cond>` | lists the records that match | `2 record(s) listed (limit 20)` |
+| `COUNT` / `COUNT FOR <cond>` | counts records | `3` / `2` |
+
+> **Trap:** plain `LIST` starts at the current record and stops at 20 rows.
+> Put `GO TOP` before `LIST ALL`.
+
+## Change a value
+
+```text
+GO 2
+REPLACE GPA WITH 3.05
+DISPLAY
+```
+
+```text
+Record 2
+  SID = 2
+  LNAME = ADAMS
+  FNAME = BEN
+  GPA = 3.05
+  ACTIVE = T
+```
+
+REPLACE writes to the current record only, so move to the record first.
+
+## Delete, look, recall
+
+In DotTalk++, DELETE only marks a record. PACK removes marked records for
+good.
+
+```text
+SET DELETED OFF
+GO 3
+DELETE
+GO TOP
+LIST ALL
+LIST DELETED
+COUNT DELETED
+RECALL ALL
+```
+
+```text
+. 1 deleted
+      SID    LNAME                FNAME           GPA  ACTIVE
+     1 1      MARTIN               ADA             3.75 T
+     2 2      ADAMS                BEN             3.05 T
+ *   3 3      ZEKE                 CARA            3.4  F
+3 record(s) listed.
+ *   3 3      ZEKE                 CARA            3.4  F
+1 record(s) listed (limit 20). ...
+. 1
+. 1 recalled
+```
+
+A `*` marks a deleted record.
+
+> **Caveat: SET DELETED starts ON.** In DotTalk++, a new session hides
+> deleted records. Classic xBase starts with them shown. To see deleted
+> records in LIST ALL, run `SET DELETED OFF` first. `LIST DELETED` shows
+> them either way.
+
+## Delete by condition, hide deleted records
+
+```text
+DELETE FOR LNAME = "ZEKE"
+SET DELETED ON
+GO TOP
+LIST ALL
+```
+
+```text
+. 1 deleted
+. Deleted visibility: HIDE (ON)
+     1 1      MARTIN  ...
+     2 2      ADAMS   ...
+2 record(s) listed.
+```
+
+## Remove deleted records for good
+
+```text
+SET DELETED OFF
+PACK
+USE USR_GS_V1
+GO TOP
+LIST ALL
+COUNT
+```
+
+```text
+. PACK complete. Kept 2 record(s), removed 1 deleted record(s).
+USR_GS_V1.dbf ready for use.
+Sidecar(s): none.
+Table is closed. Reopen with: USE USR_GS_V1
+Rebuild/rebind indexes as needed.
+. Opened USR_GS_V1 (v64) : Record count 2
+...
+2 record(s) listed.
+. 2
+```
+
+**Caveats:**
+
+- PACK closes the table. Reopen it with `USE` before the next command.
+- PACK cannot be undone.
+- Never PACK the sample tables.
+
+**Proof:** `proofs/user_change_delete_v1.dts` and
+`proofs/user_change_delete_v1.console.txt`.

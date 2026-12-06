@@ -6,6 +6,15 @@ Purpose: help a knowledge worker operate DotTalk++ reliably.
 
 Generated HELP/CMDHELP owns command existence and syntax. The User Manual explains workflows, examples, context, traps, and recovery.
 
+## Start here
+
+- [Getting started](getting-started.md) -- the sample database (DO X64, an
+  LNAME order, SEEK, LOCATE), then a table of your own.
+- [Core commands](core-commands.md) -- move, change, delete, recall, pack.
+- [Indexes and orders](indexes-and-orders.md) -- CDX tags on x64 tables,
+  SET ORDER, SEEK, what reattaches on reopen.
+- [Troubleshooting and known issues](troubleshooting.md).
+
 ## Available chapters
 
 - [Data dictionary and metadata recipe book](../../datadict/DDICT_METADATA_RECIPE_BOOK_V1.md) -- builds, native long-name regression, catalog reports, candidate generation and reviewed updates.
@@ -23,4 +32,21 @@ Generated HELP/CMDHELP owns command existence and syntax. The User Manual explai
   a development clone on a removable drive, its role declaration, venv,
   hooks, build, local identity catalog, and the pre-pull identity backup.
 
-Blocked sections include SET, command reference, indexes/orders, HELP/CMDHELP, ERSATZ, and troubleshooting details until their review items are resolved.
+## Section maturity
+
+Owner ruling 2026-12-06: a workflow is taught only once it is runtime-proven
+(M3). A user-guide page needs M4: purpose, syntax, example, readback,
+caveats and proof. Levels are defined in `DOTTALKPP_MANUAL_MATURITY_MODEL_V1.md`.
+Proof scripts and their console captures are in [proofs/](proofs/README.md).
+
+| Section | Level | Next step |
+| --- | --- | --- |
+| Getting started | M4 | -- |
+| Core commands (move, change, delete, pack) | M4 | -- |
+| Indexes and orders (x64 CDX) | M4 | rerun once KI-3/KI-4 are fixed |
+| Troubleshooting and known issues | M3 | remove rows as fixes land |
+| Installation (build, sample data, datarun) | M2 | owed: a proof of a clean build and `build_mcc_demo_bases.ps1` |
+| SET reference | M1 | owed: proofs per SET family |
+| Command reference | M1 | HELP/CMDHELP owns it; owed: a generated page |
+| HELP/CMDHELP guide | M1 | waits on the KI-7 HELP fixes |
+| ERSATZ | M0 | not started |

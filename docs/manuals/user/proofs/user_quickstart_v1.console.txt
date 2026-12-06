@@ -1,0 +1,170 @@
+[32mINIT: Paths
+  BIN        : D:\code\ccode\dottalkpp\bin
+  DATA       : D:\code\ccode\dottalkpp\data
+  DBF        : D:\code\ccode\dottalkpp\data\dbf
+  INDEXES    : D:\code\ccode\dottalkpp\data\indexes
+  LMDB       : D:\code\ccode\dottalkpp\data\lmdb
+  WORKSPACES : D:\code\ccode\dottalkpp\data\workspaces
+  SCHEMAS    : D:\code\ccode\dottalkpp\data\schemas
+  PROJECTS   : D:\code\ccode\dottalkpp\data\projects
+  SCRIPTS    : D:\code\ccode\dottalkpp\data\scripts
+  TESTS      : D:\code\ccode\dottalkpp\data\tests
+  HELP       : D:\code\ccode\dottalkpp\data\help
+  LOGS       : D:\code\ccode\dottalkpp\data\logs
+  SYS        : D:\code\ccode\dottalkpp\data\sys
+  TMP        : D:\code\ccode\dottalkpp\data\tmp
+INIT: processing system .ini D:\code\ccode\dottalkpp\bin\dottalkpp.ini
+INIT: processing user .ini D:\code\ccode\dottalkpp\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+dottalk++ beta 1.c, 23452b21  (Dec 06 2026 01:53:25)
+DotTalk++ build Dec 06 2026 01:53:25
+SQLite available: 1, version: 3.50.4
+[0m         [33m*[0m
+[0m         [32m^[0m
+[0m        [32m^[31mo[32m^[0m
+[0m       [32m^^[36m#[32m^^[0m
+[0m      [32m^^^[33m*[32m^^^[0m
+[0m     [32m^^[33m+[32m^^^^^^[0m
+[0m    [32m^^^^^[31mo[32m^^^^^[0m
+[0m   [32m^^^[36m#[32m^^^^^[33m+[32m^^^[0m
+[0m  [32m^^[31mo[32m^^^^[33m*[32m^^^^^^^[0m
+[0m [32m^^^^^[33m+[32m^^^^^^[31mo[32m^^^^[0m
+[32m^^^^[36m#[32m^^^^[31mo[32m^^^^[33m+[32m^^^^[0m
+[0m         [37m|||[0m
+[0m         [37m|||[0m
+EDU_BIBLETALK: opened BibleTalk seed biblebase\bible_kjv_x64.sqlite
+BibleTalk Quote
+  Psalms 9:10
+  And they that know thy name will put their trust in thee: for thou, LORD, hast not forsaken them that seek thee.
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. . . . . . . . REL: cleared all
+Closed.
+. Echo is ON
+. Talk is ON
+. ===== USER QUICKSTART V1 START =====
+. dottalk++ beta 1.c, 23452b21  (Dec 06 2026 01:53:25)
+DotTalk++ build Dec 06 2026 01:53:25
+. USE
+  USE <table> [ALIAS <name>] [NOINDEX]
+  Open a DBF table in the active DotTalk++ work area.
+. DOTSCRIPT: running D:\code\ccode\dottalkpp\data\scripts\x64.dts
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\DBF\x64
+SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\INDEXES\x64
+SETPATH: LMDB = D:\code\ccode\dottalkpp\data\LMDB\x64
+. WORKSPACE OPEN: opening into the CURRENT workspace 1 (DEFAULT).
+  Use WORKSPACE OPEN <dir> AS <name> for a workspace of its own.
+WORKSPACE OPEN: scanning directory: D:\code\ccode\dottalkpp\data\DBF\x64 [CDX(LMDB)]
+  Area 0: opened 'BUILDING.dbf'  [index: BUILDING.cdx, attached]
+  Area 1: opened 'CLASSES.dbf'  [index: CLASSES.cdx, attached]
+  Area 2: opened 'COURSES.dbf'  [index: COURSES.cdx, attached]
+  Area 3: opened 'DEPT.dbf'  [index: DEPT.cdx, attached]
+  Area 4: opened 'ENROLL.dbf'  [index: ENROLL.cdx, attached]
+  Area 5: opened 'MAJORS.dbf'  [index: MAJORS.cdx, attached]
+  Area 6: opened 'ROOMS.dbf'  [index: ROOMS.cdx, attached]
+  Area 7: opened 'STUD_MAJ.dbf'  [index: STUD_MAJ.cdx, attached]
+  Area 8: opened 'STUDENTS.dbf'  [index: STUDENTS.cdx, attached]
+  Area 9: opened 'TASSIGN.dbf'  [index: TASSIGN.cdx, attached]
+  Area 10: opened 'TEACHERS.dbf'  [index: TEACHERS.cdx, attached]
+  Area 11: opened 'TERMS.dbf'  [index: TERMS.cdx, attached]
+  Area 12: opened 'TEST64.dbf'
+WORKSPACE: 13 table(s) opened into area(s) 0..12.
+. Selected area 8.
+Current area: 8
+  File: D:\code\ccode\dottalkpp\data\dbf\x64\STUDENTS.dbf  Recs: 200  Recno: 1
+. Area 8: D:\code\ccode\dottalkpp\data\dbf\x64\STUDENTS.dbf  (STUDENTS.dbf) [current]
+Workspace : {0..12}
+  DBF Flavor   : v64
+Order       : NATURAL
+Index file  : D:\code\ccode\dottalkpp\data\INDEXES\x64\STUDENTS.cdx
+Active tag  : (none)
+Sort        : (none)
+  Tags        : (none)
+  Records     : 200
+  LMDB        : envdir=D:\code\ccode\dottalkpp\data\LMDB\x64\STUDENTS.cdx.d
+. SET ORDER: CDX TAG 'LNAME' (ASC)
+. Recno: 21
+.       SID      LNAME                FNAME           DOB      GENDER MAJOR ENROLL_D GPA  EMAIL                                    NOTES    
+    21 50000020 Anderson             Taylor          20050612 M      ENGL  20240519 2.74 taylor.anderson20@student.mcc.edu                 
+    47 50000046 Anderson             Avery           20030827 F      HIST  20250507 3.27 avery.anderson46@student.mcc.edu                  
+    79 50000078 Anderson             Noah            20031112 F      ENGL  20240101 2.99 noah.anderson78@student.mcc.edu                   
+    84 50000083 Anderson             Alex            20021231 X      HIST  20250306 3.95 alex.anderson83@student.mcc.edu                   
+    86 50000085 Anderson             Olivia          20060729 X      MATH  20240929 3.23 olivia.anderson85@student.mcc.edu                 
+   113 50000112 Anderson             Reese           20040514 X      CSCI  20240623 2.82 reese.anderson12@student.mcc.edu                  
+   137 50000136 Anderson             Casey           20020418 M      ARTS  20250708 2.83 casey.anderson36@student.mcc.edu                  
+   163 50000162 Anderson             Avery           19980818 X      MATH  20230807 2.00 avery.anderson62@student.mcc.edu                  
+   180 50000179 Anderson             Rowan           20060929 F      BIOL  20231009 2.21 rowan.anderson79@student.mcc.edu                  
+    17 50000016 Brown                Logan           20070209 X      COMM  20230712 3.39 logan.brown16@student.mcc.edu                     
+10 record(s) listed (limit 10). Use SMARTLIST ALL to show more.
+. Found at 21.
+. Record 21
+  SID = 50000020
+  LNAME = Anderson
+  FNAME = Taylor
+  DOB = 20050612
+  GENDER = M
+  MAJOR = ENGL
+  ENROLL_D = 20240519
+  GPA = 2.74
+  EMAIL = taylor.anderson20@student.mcc.edu
+  NOTES = 
+. Found at 17.
+. Record 17
+  SID = 50000016
+  LNAME = Brown
+  FNAME = Logan
+  DOB = 20070209
+  GENDER = X
+  MAJOR = COMM
+  ENROLL_D = 20230712
+  GPA = 3.39
+  EMAIL = logan.brown16@student.mcc.edu
+  NOTES = 
+. 43
+. SET ORDER: cleared (physical order).
+. Recno: 1
+. Located.
+. Record 5
+  SID = 50000004
+  LNAME = Rodriguez
+  FNAME = Evan
+  DOB = 19891127
+  GENDER = F
+  MAJOR = ARTS
+  ENROLL_D = 20240907
+  GPA = 2.37
+  EMAIL = evan.rodriguez4@student.mcc.edu
+  NOTES = 
+. Found at 19.
+. Record 19
+  SID = 50000018
+  LNAME = Harris
+  FNAME = Drew
+  DOB = 19900913
+  GENDER = X
+  MAJOR = ARTS
+  ENROLL_D = 20241028
+  GPA = 2.52
+  EMAIL = drew.harris18@student.mcc.edu
+  NOTES = 
+. Recno: 1
+. Record 1
+  SID = 50000000
+  LNAME = Taylor
+  FNAME = Quinn
+  DOB = 19921225
+  GENDER = X
+  MAJOR = CSCI
+  ENROLL_D = 20250220
+  GPA = 2.97
+  EMAIL = quinn.taylor0@student.mcc.edu
+  NOTES = 
+. REL: cleared all
+Closed.
+. ===== USER QUICKSTART V1 END =====
+. SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini

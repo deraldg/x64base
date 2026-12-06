@@ -1,0 +1,82 @@
+* User manual proof: known issues KI-1 to KI-7 v1
+* Status: MUTATING_SANDBOX (erases and creates USR_KI_V1 under DATA\tmp\userproof only)
+* Purpose: Troubleshooting -- shows each known issue in its plain form, so the
+*          capture is the evidence for the KI table and, after a fix, the fix check.
+*          SET ECHO is deliberately NOT turned on before the KI-6 block.
+* Paths: the KI-5 block hardcodes absolute paths under
+*          D:\code\ccode\docs\manuals\user\proofs\ (DOTSCRIPT resolves relative
+*          paths against the data root). Edit them for another clone.
+* Run: see README.md in this folder. Rerun after the fix thread commits; the
+*          capture is then the green run for the gains doc's section A.
+
+CLOSE ALL
+SET TALK ON
+ECHO ===== USER KNOWN ISSUES V1 START =====
+SET PATH DBF tmp/userproof/dbf
+SET PATH INDEXES tmp/userproof/indexes
+SET PATH LMDB tmp/userproof/lmdb
+ERASE TABLE USR_KI_V1 CONFIRM
+CREATE X64 USR_KI_V1 (SID N(6,0), LNAME C(20), FNAME C(15), GPA N(4,2), ACTIVE L)
+APPEND
+REPLACE LNAME WITH "MARTIN"
+REPLACE FNAME WITH "ADA"
+REPLACE GPA WITH 3.75
+REPLACE ACTIVE WITH .T.
+APPEND
+REPLACE LNAME WITH "ADAMS"
+REPLACE FNAME WITH "BEN"
+REPLACE GPA WITH 2.90
+REPLACE ACTIVE WITH .T.
+APPEND
+REPLACE LNAME WITH "ZEKE"
+REPLACE FNAME WITH "CARA"
+REPLACE GPA WITH 3.40
+REPLACE ACTIVE WITH .F.
+APPEND
+REPLACE LNAME WITH "CLARK"
+REPLACE FNAME WITH "DAN"
+REPLACE GPA WITH 3.60
+REPLACE ACTIVE WITH .T.
+GO TOP
+LIST ALL
+ECHO ===== KI-1 =====
+GO TOP
+LOCATE FOR GPA > 3
+CONTINUE
+DISPLAY
+ECHO ===== KI-2 =====
+GO TOP
+LIST NEXT 2
+ECHO ===== KI-4 =====
+INDEX ON LNAME TAG LNX
+SET INDEX TO LNX.inx
+SET ORDER TO 1
+ECHO ===== KI-3 =====
+CDX CREATE
+CDX ADDTAG LNAME
+BUILDLMDB TINY YES
+SET ORDER TO TAG LNAME
+GO TOP
+SMARTLIST ALL
+GO TOP
+LOCATE FOR GPA > 3
+DISPLAY
+CONTINUE FOR GPA > 3
+DISPLAY
+ECHO ===== KI-5 =====
+DOTSCRIPT D:\code\ccode\docs\manuals\user\proofs\user_known_issues_ki5_inner_v1.dts OUT D:\code\ccode\docs\manuals\user\proofs\user_known_issues_ki5_out.txt
+ECHO ===== KI-6 =====
+USE USR_KI_V1
+SET ECHO ON
+GO TOP
+DISPLAY
+ECHO ===== KI-7 =====
+HELP CONTINUE
+HELP INDEX ON
+HELP SET ORDER
+HELP DOTSCRIPT
+HELP SET DELETED
+USE USR_KI_V1
+INDEX STATUS
+CLOSE ALL
+ECHO ===== USER KNOWN ISSUES V1 END =====

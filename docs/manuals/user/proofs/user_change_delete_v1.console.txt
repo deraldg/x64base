@@ -1,0 +1,113 @@
+[32mINIT: Paths
+  BIN        : D:\code\ccode\dottalkpp\bin
+  DATA       : D:\code\ccode\dottalkpp\data
+  DBF        : D:\code\ccode\dottalkpp\data\dbf
+  INDEXES    : D:\code\ccode\dottalkpp\data\indexes
+  LMDB       : D:\code\ccode\dottalkpp\data\lmdb
+  WORKSPACES : D:\code\ccode\dottalkpp\data\workspaces
+  SCHEMAS    : D:\code\ccode\dottalkpp\data\schemas
+  PROJECTS   : D:\code\ccode\dottalkpp\data\projects
+  SCRIPTS    : D:\code\ccode\dottalkpp\data\scripts
+  TESTS      : D:\code\ccode\dottalkpp\data\tests
+  HELP       : D:\code\ccode\dottalkpp\data\help
+  LOGS       : D:\code\ccode\dottalkpp\data\logs
+  SYS        : D:\code\ccode\dottalkpp\data\sys
+  TMP        : D:\code\ccode\dottalkpp\data\tmp
+INIT: processing system .ini D:\code\ccode\dottalkpp\bin\dottalkpp.ini
+INIT: processing user .ini D:\code\ccode\dottalkpp\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+dottalk++ beta 1.c, 23452b21  (Dec 06 2026 01:53:25)
+DotTalk++ build Dec 06 2026 01:53:25
+SQLite available: 1, version: 3.50.4
+[0m         [33m*[0m
+[0m         [32m^[0m
+[0m        [32m^[31mo[32m^[0m
+[0m       [32m^^[36m#[32m^^[0m
+[0m      [32m^^^[33m*[32m^^^[0m
+[0m     [32m^^[33m+[32m^^^^^^[0m
+[0m    [32m^^^^^[31mo[32m^^^^^[0m
+[0m   [32m^^^[36m#[32m^^^^^[33m+[32m^^^[0m
+[0m  [32m^^[31mo[32m^^^^[33m*[32m^^^^^^^[0m
+[0m [32m^^^^^[33m+[32m^^^^^^[31mo[32m^^^^[0m
+[32m^^^^[36m#[32m^^^^[31mo[32m^^^^[33m+[32m^^^^[0m
+[0m         [37m|||[0m
+[0m         [37m|||[0m
+EDU_BIBLETALK: opened BibleTalk seed biblebase\bible_kjv_x64.sqlite
+BibleTalk Quote
+  Matthew 2:11
+  And when they were come into the house, they saw the young child with Mary his mother, and fell down, and worshipped him: and when they had opened their treasures, they presented unto him gifts; gold, and frankincense and myrrh.
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. . . . . . REL: cleared all
+Closed.
+. Echo is ON
+. Talk is ON
+. ===== USER CHANGE DELETE V1 START =====
+. SETPATH: DBF = D:\code\ccode\dottalkpp\data\tmp\userproof\dbf
+. SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\tmp\userproof\indexes
+. SETPATH: LMDB = D:\code\ccode\dottalkpp\data\tmp\userproof\lmdb
+. Opened USR_GS_V1 (v64) : Record count 3
+Valid Index/Indices   : CDX, CNX
+. Deleted visibility: SHOW (OFF)
+. Recno: 2
+. REPLACE: Replaced field #4 at rec 2.
+. Record 2
+  SID = 2
+  LNAME = ADAMS
+  FNAME = BEN
+  GPA = 3.05
+  ACTIVE = T
+. Recno: 3
+. 1 deleted
+. Recno: 1
+.       SID    LNAME                FNAME           GPA  ACTIVE 
+     1 1      MARTIN               ADA             3.75 T      
+     2 2      ADAMS                BEN             3.05 T      
+ *   3 3      ZEKE                 CARA            3.4  F      
+3 record(s) listed.
+Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
+.       SID    LNAME                FNAME           GPA  ACTIVE 
+ *   3 3      ZEKE                 CARA            3.4  F      
+1 record(s) listed (limit 20). Use LIST ALL to show more.
+Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
+. 1
+. 1 recalled
+. Recno: 1
+.       SID    LNAME                FNAME           GPA  ACTIVE 
+     1 1      MARTIN               ADA             3.75 T      
+     2 2      ADAMS                BEN             3.05 T      
+     3 3      ZEKE                 CARA            3.4  F      
+3 record(s) listed.
+Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
+. 1 deleted
+. Deleted visibility: HIDE (ON)
+. Recno: 1
+.       SID    LNAME                FNAME           GPA  ACTIVE 
+     1 1      MARTIN               ADA             3.75 T      
+     2 2      ADAMS                BEN             3.05 T      
+2 record(s) listed.
+Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
+. Deleted visibility: SHOW (OFF)
+. PACK complete. Kept 2 record(s), removed 1 deleted record(s).
+USR_GS_V1.dbf ready for use.
+Sidecar(s): none.
+Table is closed. Reopen with: USE USR_GS_V1
+Rebuild/rebind indexes as needed.
+. Opened USR_GS_V1 (v64) : Record count 2
+Valid Index/Indices   : CDX, CNX
+. Recno: 1
+.       SID    LNAME                FNAME           GPA  ACTIVE 
+     1 1      MARTIN               ADA             3.75 T      
+     2 2      ADAMS                BEN             3.05 T      
+2 record(s) listed.
+Cursor: Area 0 of 0 ... 511  Physical Recno 2, Logical Row 2
+. 2
+. REL: cleared all
+Closed.
+. ===== USER CHANGE DELETE V1 END =====
+. SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini

@@ -1,0 +1,36 @@
+id: proof.user_manual_proofs_caught_engine_defects
+label: Writing the beginner's user manual at M3/M4 found seven engine and HELP defects that green builds and gates had not caught
+state: runtime_observed
+related:
+- D:/code/ccode/docs/maintenance/X64BASE_USER_MANUAL_CODEVELOPMENT_ENGINE_GAINS_V1.md
+- D:/code/ccode/docs/manuals/user/troubleshooting.md
+- D:/code/ccode/docs/manuals/user/proofs
+- D:/code/ccode/labtalk/docs/co-development/recursive_coproject_model_v1.md
+notes: 'THE MANUAL PROOFED THE ENGINE, 2026-12-06. The owner ruled that day that a user-manual
+  workflow is taught only once it is runtime-proven (M3) and that a user page needs M4: purpose,
+  syntax, example, readback, caveats and proof (DOTTALKPP_MANUAL_MATURITY_MODEL_V1.md). Writing four
+  beginner pages under that ruling -- getting started, core commands, indexes and orders,
+  troubleshooting -- meant running every command a newcomer would type, from a cold start, and reading
+  back what happened. On a green build with passing gates, that walk measured seven defects (KI-1 to
+  KI-7): plain CONTINUE after LOCATE reports not-found when a later record matches; LIST NEXT n ignores
+  n; under an active order LOCATE and CONTINUE FOR disagree and skip matches; INDEX ON ... TAG on an
+  x64 table writes an .inx the table then refuses; DOTSCRIPT OUT captures only part of the output; SET
+  ECHO ON echoes nothing under --script; and several HELP entries are wrong or missing. Six of the
+  seven are silent. It also surfaced one by-design gap: SET DELETED starts ON (include/cli/settings.hpp
+  line 104), the opposite of classic xBase, and HELP does not say so. WHY THE GATES MISSED THEM: the
+  suites run the forms their authors already knew worked, from fixtures, and none reads HELP as a
+  newcomer does. The manual asked a question no suite asked -- does the form a beginner would type do
+  what HELP says? -- and the M3 rule is what forced it to be asked by running, not by describing.
+  STRUCTURAL CHANGES the process made: user proofs moved to a tracked folder (docs/manuals/user/proofs;
+  developer/proofs is gitignored and cannot be cited); full console capture replaced DOTSCRIPT OUT as
+  the proof format; the user README gained a per-section maturity table; getting-started.md became the
+  single source for the website Quickstart. STATE: measured, none fixed; each defect is listed for
+  users with its working form in troubleshooting.md and handed to the fix thread "Fix engine bugs found
+  by manual proofs", and rows move to section A of the gains record as fixes land with a proof rerun.
+  EVIDENCE: red = triage runs on 23452b21, recorded in the gains doc''s evidence-note appendix; green =
+  a rerun of docs/manuals/user/proofs/user_known_issues_v1.dts after the fix commit. Public statement of
+  the thesis this demonstrates, x64base.com/docs/dev/recursive-co-development: "Source and runtime
+  remain authoritative, but documentation completeness is itself an engineering test." Sibling of the
+  ODBC record (X64BASE_ODBC_CODEVELOPMENT_CLI_GAINS_V1.md, AIF-177) and same family as
+  proof.owner_dogfood_caught_cross_slot_leak: there live use audited a green regression; here the
+  manual did.'

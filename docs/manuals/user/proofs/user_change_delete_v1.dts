@@ -1,0 +1,38 @@
+* User manual proof: changing, deleting and recovering records v1
+* Status: MUTATING_SANDBOX on USR_GS_V1 (created by user_first_table_v1.dts)
+* Purpose: core commands -- REPLACE, DELETE, LIST DELETED, COUNT DELETED,
+*          RECALL ALL, DELETE FOR, SET DELETED, PACK (which closes the table).
+
+CLOSE ALL
+SET ECHO ON
+SET TALK ON
+ECHO ===== USER CHANGE DELETE V1 START =====
+SET PATH DBF tmp/userproof/dbf
+SET PATH INDEXES tmp/userproof/indexes
+SET PATH LMDB tmp/userproof/lmdb
+USE USR_GS_V1
+SET DELETED OFF
+GO 2
+REPLACE GPA WITH 3.05
+DISPLAY
+GO 3
+DELETE
+GO TOP
+LIST ALL
+LIST DELETED
+COUNT DELETED
+RECALL ALL
+GO TOP
+LIST ALL
+DELETE FOR LNAME = "ZEKE"
+SET DELETED ON
+GO TOP
+LIST ALL
+SET DELETED OFF
+PACK
+USE USR_GS_V1
+GO TOP
+LIST ALL
+COUNT
+CLOSE ALL
+ECHO ===== USER CHANGE DELETE V1 END =====
