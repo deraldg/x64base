@@ -5,7 +5,7 @@ audience: new users on Windows x64
 status: DEVELOPMENT-RUNTIME-VERIFIED
 maturity: M4
 last_verified: 2026-12-06
-runtime_scope: Windows x64, PowerShell 7 x64; release v1.2.0-beta (beta 1.c, db086d79) and public main db086d798
+runtime_scope: "Windows x64, PowerShell 7 x64; release v1.3.0-beta (beta 1.d, 33674082) and public main 336740829"
 anchor: ANCHOR-USER-INSTALL
 proofs:
   - proofs/user_install_release_v1.dts
@@ -22,32 +22,28 @@ STUDENTS table in last-name order, with Anderson as record one.
 | Route | You need | Time measured |
 | --- | --- | --- |
 | A. Release zip | PowerShell 7 x64 | download, then about 3 s for the first run |
-| B. Build from source | VS 2022, CMake 3.21+, vcpkg, Python 3, Git | configure 48 s, build 5 min, sample data 8 s (with a warm vcpkg cache) |
+| B. Build from source | VS 2022, CMake 3.21+, vcpkg, Python 3, Git | configure 60 s, build 5 min, sample data 8.5 s (with a warm vcpkg cache) |
 
 > **Use 64-bit PowerShell.** On some machines the `pwsh` on PATH is the
 > 32-bit build (`C:\Program Files (x86)\PowerShell\7`). Start
 > `C:\Program Files\PowerShell\7\pwsh.exe` explicitly.
 
-> **Which build do the other pages assume?** Read the version note in
-> [Getting started](getting-started.md#which-build-these-pages-assume).
-> Release v1.2.0-beta predates the 2026-12-06 engine fixes.
-
 ## A. Release zip
 
 **Purpose:** run the released engine without building anything.
 
-1. Download `x64base-v1.2.0-beta-windows-x64.zip` and its `.sha256` file
-   from the GitHub release `v1.2.0-beta`.
+1. Download `x64base-v1.3.0-beta-windows-x64.zip` and its `.sha256` file
+   from the GitHub release `v1.3.0-beta`.
 2. Check the hash:
 
    ```powershell
-   ((Get-FileHash .\x64base-v1.2.0-beta-windows-x64.zip -Algorithm SHA256).Hash.ToLower()) -eq ((Get-Content .\x64base-v1.2.0-beta-windows-x64.zip.sha256) -split '\s+')[0]
+   ((Get-FileHash .\x64base-v1.3.0-beta-windows-x64.zip -Algorithm SHA256).Hash.ToLower()) -eq ((Get-Content .\x64base-v1.3.0-beta-windows-x64.zip.sha256) -split '\s+')[0]
    ```
 
    It prints `True` when the hash matches. In the proof the hash was
-   `73edd3b5d15066708ed676f3487d5acb34dd96368aa93d73300f50acbab17941`.
+   `3194bb341c9185e5c2248a911330327db59aa4fe41446daa200fd122da7c4c8d`.
 3. Unzip anywhere. There is no installer. The zip unpacks to a single folder,
-   `x64base-v1.2.0-beta-windows-x64\`, of 1,150 files (96.5 MB):
+   `x64base-v1.3.0-beta-windows-x64\`, of 1,158 files (96.7 MB):
    - `bin\` holds `dottalkpp.exe`, its DLLs, `sqlite3.exe` and the three
      `.ini` files.
    - `data\` holds the sample databases, scripts and HELP tables.
@@ -57,7 +53,7 @@ STUDENTS table in last-name order, with Anderson as record one.
 4. First run:
 
    ```powershell
-   cd x64base-v1.2.0-beta-windows-x64
+   cd x64base-v1.3.0-beta-windows-x64
    .\start.ps1 -FirstRun
    ```
 
@@ -65,7 +61,11 @@ STUDENTS table in last-name order, with Anderson as record one.
    environments for the x64 sample lane and 34 for Cascade ERP. It asks no
    questions. The index build is silent apart from two "building LMDB
    indexes" lines, and then the shell starts. Later runs use `.\start.ps1`
-   without `-FirstRun`.
+   without `-FirstRun`. In the proof the first run took 2.7 s.
+
+   **Upgrading from v1.2.0-beta:** run `.\start.ps1 -FirstRun` once in the new
+   folder. LMDB indexes with numeric keys built by older releases must be
+   rebuilt (RELEASE_NOTES.md).
 
    `start.cmd` skips the index build. If you use it, run
    `DO scripts\mcc\mcc_build_x64_lmdb.dts` and then `CLOSE ALL` once
@@ -118,15 +118,15 @@ cmake --build --preset pro-md-Release --target dottalkpp
 ```
 
 What each step did in the proof:
-- **Clone:** public main at `db086d798` (2026-12-04), 2.18 GB on disk after
-  the build and databuild, of which `build\` is 0.24 GB.
-- **Configure:** 48 s. vcpkg restored 12 packages from a warm binary cache. A
+- **Clone:** public main at `336740829` (2026-12-06), 2.35 GB on disk after
+  the build and databuild.
+- **Configure:** 60 s. vcpkg restored 12 packages from a warm binary cache. A
   machine with an empty cache spends much longer here, while vcpkg builds
   the dependencies.
-- **Build:** 5 min 2 s, 0 warnings, 0 errors.
+- **Build:** 5 min 0 s, 0 warnings, 0 errors.
 - **Sample data:** the sample tables are already in the clone. The databuild
   rebuilds all three lanes (MS-DOS, VFP and x64) and builds the 12 x64 LMDB
-  environments, in 8.3 s. Without `-Yes` it stops and waits for you to type
+  environments, in 8.5 s. Without `-Yes` it stops and waits for you to type
   `YES`.
 - **Start:** `datarun.ps1` stages the new exe into `dottalkpp\bin` and starts
   the shell with `dottalkpp\data` as the data root. Extra arguments go to the

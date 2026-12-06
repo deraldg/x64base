@@ -5,14 +5,12 @@ audience: users who have done Getting started
 status: DEVELOPMENT-RUNTIME-VERIFIED
 maturity: M4
 last_verified: 2026-12-06
-runtime_scope: "development, Windows x64, build beta 1.c 7b87b7fe3 (fixes c53e59e04)"
+runtime_scope: "Windows x64; release v1.3.0-beta (beta 1.d, 33674082), also development 7b87b7fe3"
 proofs:
   - proofs/user_index_order_v1.dts
 ---
 
 # Indexes and orders on x64 tables
-
-> On release v1.2.0-beta, read [Which build these pages assume](getting-started.md#which-build-these-pages-assume) first.
 
 An x64 table keeps its index tags in a **CDX** container. LMDB stores each
 tag's data. On disk, `indexes\<table>.cdx` holds the tag list and

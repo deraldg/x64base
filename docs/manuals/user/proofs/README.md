@@ -14,6 +14,20 @@ data root. This is the same setup `datarun.ps1` gives. The proof is the full
 console capture. Since c53e59e04 `DOTSCRIPT ... OUT` captures full output; the
 console capture stays the proof because it also records startup.
 
+The committed captures were taken on 2026-12-06 on the v1.3.0-beta release
+package (beta 1.d, 33674082), through `start.ps1 --script <file>` from the
+unzipped folder. `start.ps1` starts the exe from the package's `data\`, so the
+`tmp/userproof` paths resolve under the package's `data\`.
+
+Release package:
+
+```powershell
+cd <unzipped x64base-v1.3.0-beta-windows-x64 folder>
+foreach ($n in 'user_quickstart_v1','user_first_table_v1','user_change_delete_v1','user_index_order_v1','user_known_issues_v1') { .\start.ps1 --script D:\code\ccode\docs\manuals\user\proofs\$n.dts *> <scratch>\$n.console.txt }
+```
+
+Development tree:
+
 ```powershell
 cd D:\code\ccode\dottalkpp\data
 foreach ($n in 'user_quickstart_v1','user_first_table_v1','user_change_delete_v1','user_index_order_v1','user_known_issues_v1') { cmd /c "..\bin\dottalkpp.exe --script D:\code\ccode\docs\manuals\user\proofs\$n.dts > D:\code\ccode\docs\manuals\user\proofs\$n.console.txt 2>&1" }
@@ -25,8 +39,10 @@ foreach ($n in 'user_quickstart_v1','user_first_table_v1','user_change_delete_v1
   `dottalkpp\data\tmp\userproof\` (gitignored). `user_first_table_v1` erases
   and recreates the table, so a rerun starts from the same state.
 - **`user_known_issues_v1`** erases and recreates its own scratch table
-  `USR_KI_V1` there, and writes `user_known_issues_ki5_out.txt` into this
-  folder (its KI-5 block uses absolute paths).
+  `USR_KI_V1` there. Its KI-5 block writes the DOTSCRIPT OUT file to an
+  absolute path; for the committed captures that was a scratch path, and
+  `user_known_issues_ki5_out.txt` in this folder is the committed reference
+  copy. Point the OUT path at scratch when you rerun it.
 - **Console differences between runs:** `init.ini` prints a random verse, so
   two captures are never byte-identical. Compare from the `START` marker on.
 

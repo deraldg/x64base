@@ -5,7 +5,7 @@ audience: new DotTalk++ users, with or without xBase experience
 status: DEVELOPMENT-RUNTIME-VERIFIED
 maturity: M4
 last_verified: 2026-12-06
-runtime_scope: "development, Windows x64, build beta 1.c 7b87b7fe3 (fixes c53e59e04)"
+runtime_scope: "Windows x64; release v1.3.0-beta (beta 1.d, 33674082), also development 7b87b7fe3"
 anchor: ANCHOR-USER-GETTING-STARTED
 proofs:
   - proofs/user_quickstart_v1.dts
@@ -21,30 +21,11 @@ was run, and its output is saved in the transcript named in each section's
 
 The website's Quickstart is built from this page. Do not edit it separately.
 
-## Which build these pages assume
-
-These pages are proven on the development build `7b87b7fe3`. That build
-includes the engine fixes of 2026-12-06 (`c53e59e04`). Release v1.2.0-beta
-(beta 1.c, `db086d79`) and public main as of 2026-12-04 come before those
-fixes. On those builds, use these forms, which were proven on the earlier
-build `23452b21` (proofs at commit `103d8acb5`):
-
-| On this page | On v1.2.0-beta, use instead |
-| --- | --- |
-| `LOCATE ...` then `CONTINUE` | `CONTINUE FOR <same condition>`, with `SET ORDER TO 0` before LOCATE |
-| `LIST NEXT <n>` | `DISPLAY` with `SKIP` (LIST NEXT ignores n) |
-| `INDEX ON <field> TAG <field>` | `CDX CREATE`, `CDX ADDTAG <field>`, `BUILDLMDB TINY YES`, `SET ORDER TO TAG <field>` |
-| no trace lines | `[APPEND TRACE]` lines print on APPEND unless `DOTTALK_APPEND_TRACE=0` is set (`datarun.ps1` sets it) |
-
-A 1.2.x beta carrying the fixes is planned. When it ships, this section will
-be removed.
-
 ## 1. Build, sample data and the shell
 
 Build the engine, build the sample databases, then start the shell with
-`datarun.ps1`. The website Quickstart has the build and sample-data steps
-(`cmake --preset pro-md`, `build_mcc_demo_bases.ps1`). An Installation page
-that proves them is still owed (see the README maturity list).
+`datarun.ps1`. [Installing DotTalk++](install.md) covers both routes: the
+release zip, and building from source with the sample databases.
 
 ```powershell
 cd D:\code\ccode
@@ -81,18 +62,19 @@ SMARTLIST 10
   index.
 - `SELECT STUDENTS` makes STUDENTS the current table.
 
-**Readback** (excerpt):
+**Readback** (excerpt; 12 tables on the release, 13 in a development tree,
+which also has TEST64):
 
 ```text
-SETPATH: DBF = D:\code\ccode\dottalkpp\data\DBF\x64
+SETPATH: DBF = ...\data\DBF\x64
 ...
-  Area 8: opened 'STUDENTS.dbf'  [index: STUDENTS.cdx, attached]
+  Area 8: opened 'STUDENTS.DBF'  [index: STUDENTS.cdx, attached]
 ...
-WORKSPACE: 13 table(s) opened into area(s) 0..12.
+WORKSPACE: 12 table(s) opened into area(s) 0..11.
 . Selected area 8.
 ...
 . SET ORDER: CDX TAG 'LNAME' (ASC)
-      SID      LNAME                FNAME  ...
+.       SID      LNAME                FNAME  ...
     21 50000020 Anderson             Taylor ...
     47 50000046 Anderson             Avery  ...
 ...

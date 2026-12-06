@@ -5,6 +5,8 @@ for member.derald. Written 2026-12-06 PT, during the user-manual slice of the
 full-stack documentation run. Updated 2026-12-06 after the green run on build
 beta 1.c 7b87b7fe3: six of the seven defects and the HELP gap in C8 are fixed
 in c53e59e04 (section A); two items stay open as OI-053 and OI-054 (section C).
+The fixes shipped in release v1.3.0-beta (main 336740829); green captures
+retaken on the release package 2026-12-06.
 
 Sibling of `docs/maintenance/X64BASE_ODBC_CODEVELOPMENT_CLI_GAINS_V1.md`, which
 records the same thesis for the ODBC driver. This document uses the same

@@ -1,43 +1,26 @@
 [32mINIT: Paths
-  BIN        : D:\code\ccode\dottalkpp\bin
-  DATA       : D:\code\ccode\dottalkpp\data
-  DBF        : D:\code\ccode\dottalkpp\data\dbf
-  INDEXES    : D:\code\ccode\dottalkpp\data\indexes
-  LMDB       : D:\code\ccode\dottalkpp\data\lmdb
-  WORKSPACES : D:\code\ccode\dottalkpp\data\workspaces
-  SCHEMAS    : D:\code\ccode\dottalkpp\data\schemas
-  PROJECTS   : D:\code\ccode\dottalkpp\data\projects
-  SCRIPTS    : D:\code\ccode\dottalkpp\data\scripts
-  TESTS      : D:\code\ccode\dottalkpp\data\tests
-  HELP       : D:\code\ccode\dottalkpp\data\help
-  LOGS       : D:\code\ccode\dottalkpp\data\logs
-  SYS        : D:\code\ccode\dottalkpp\data\sys
-  TMP        : D:\code\ccode\dottalkpp\data\tmp
-INIT: processing system .ini D:\code\ccode\dottalkpp\bin\dottalkpp.ini
-INIT: processing user .ini D:\code\ccode\dottalkpp\bin\init.ini
+  BIN        : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\bin
+  DATA       : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data
+  DBF        : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\dbf
+  INDEXES    : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\indexes
+  LMDB       : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\lmdb
+  WORKSPACES : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\workspaces
+  SCHEMAS    : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\schemas
+  PROJECTS   : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\projects
+  SCRIPTS    : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\scripts
+  TESTS      : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tests
+  HELP       : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\help
+  LOGS       : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\logs
+  SYS        : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\sys
+  TMP        : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp
+INIT: processing system .ini D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\bin\dottalkpp.ini
+INIT: processing user .ini D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\bin\init.ini
 Echo is OFF
 Paging is OFF
 Talk is OFF
-dottalk++ beta 1.c, 7b87b7fe  (Dec 06 2026 09:14:37)
-DotTalk++ build Dec 06 2026 09:14:37
-SQLite available: 1, version: 3.50.4
-[0m         [33m*[0m
-[0m         [32m^[0m
-[0m        [32m^[31mo[32m^[0m
-[0m       [32m^^[36m#[32m^^[0m
-[0m      [32m^^^[33m*[32m^^^[0m
-[0m     [32m^^[33m+[32m^^^^^^[0m
-[0m    [32m^^^^^[31mo[32m^^^^^[0m
-[0m   [32m^^^[36m#[32m^^^^^[33m+[32m^^^[0m
-[0m  [32m^^[31mo[32m^^^^[33m*[32m^^^^^^^[0m
-[0m [32m^^^^^[33m+[32m^^^^^^[31mo[32m^^^^[0m
-[32m^^^^[36m#[32m^^^^[31mo[32m^^^^[33m+[32m^^^^[0m
-[0m         [37m|||[0m
-[0m         [37m|||[0m
-EDU_BIBLETALK: opened BibleTalk seed biblebase\bible_kjv_x64.sqlite
-BibleTalk Quote
-  Revelation 8:8
-  And the second angel sounded, and as it were a great mountain burning with fire was cast into the sea: and the third part of the sea became blood;
+dottalk++ beta 1.d, 33674082  (Dec 06 2026 19:36:10)
+DotTalk++ build Dec 06 2026 19:36:10
+SQLite available: 1, version: 3.54.1
 DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
 
 Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
@@ -48,17 +31,15 @@ Closed.
 . Echo is ON
 . Talk is ON
 . ===== USER FIRST TABLE V1 START =====
-. SETPATH: DBF = D:\code\ccode\dottalkpp\data\tmp\userproof\dbf
-. SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\tmp\userproof\indexes
-. SETPATH: LMDB = D:\code\ccode\dottalkpp\data\tmp\userproof\lmdb
-. ERASE: deleting 4 file(s) for table: USR_GS_V1
-  Deleted: USR_GS_V1.dbf
-  Deleted: USR_GS_V1.cdx
-  Deleted: USR_GS_V1.cdx.meta
-  Deleted: USR_GS_V1.cdx.d  (3 entries)
-ERASE complete. Deleted: 4, Failed: 0
-. Created D:\code\ccode\dottalkpp\data\tmp\userproof\dbf\USR_GS_V1.dbf [X64]
-Opened D:\code\ccode\dottalkpp\data\tmp\userproof\dbf\USR_GS_V1.dbf with 0 records.
+. SETPATH: DBF = D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp\userproof\dbf
+warning: path does not exist
+. SETPATH: INDEXES = D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp\userproof\indexes
+warning: path does not exist
+. SETPATH: LMDB = D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp\userproof\lmdb
+warning: path does not exist
+. ERASE: Table not found: USR_GS_V1.dbf
+. Created D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp\userproof\dbf\USR_GS_V1.dbf [X64]
+Opened D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp\userproof\dbf\USR_GS_V1.dbf with 0 records.
 . Fields (5)
   #  Name          Type   Len   Dec
    1  SID           N        6     0
@@ -66,7 +47,7 @@ Opened D:\code\ccode\dottalkpp\data\tmp\userproof\dbf\USR_GS_V1.dbf with 0 recor
    3  FNAME         C       15     0
    4  GPA           N        4     2
    5  ACTIVE        L        1     0
-Dbfile      : D:\code\ccode\dottalkpp\data\tmp\userproof\dbf\USR_GS_V1.dbf  (USR_GS_V1.dbf)
+Dbfile      : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp\userproof\dbf\USR_GS_V1.dbf  (USR_GS_V1.dbf)
 Index file  : (none)
 Tags        : (none)
 Active tag  : (none)
@@ -159,7 +140,7 @@ Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
 . Closed.
 . Opened USR_GS_V1 (v64) : Record count 3
 Valid Index/Indices   : CDX, CNX
-. Area 0: D:\code\ccode\dottalkpp\data\tmp\userproof\dbf\USR_GS_V1.dbf  (USR_GS_V1.dbf) [current]
+. Area 0: D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp\userproof\dbf\USR_GS_V1.dbf  (USR_GS_V1.dbf) [current]
 Workspace : {0}
   DBF Flavor   : v64
 Order       : NATURAL
@@ -179,4 +160,4 @@ Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
 . REL: cleared all
 Closed.
 . ===== USER FIRST TABLE V1 END =====
-. SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini
+. SHUTDOWN: processing D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\bin\shutdown.ini

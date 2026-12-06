@@ -5,13 +5,11 @@ audience: all users
 status: DEVELOPMENT-RUNTIME-VERIFIED
 maturity: M3
 last_verified: 2026-12-06
-runtime_scope: "development, Windows x64, build beta 1.c 7b87b7fe3 (fixes c53e59e04)"
+runtime_scope: "Windows x64; release v1.3.0-beta (beta 1.d, 33674082), also development 7b87b7fe3"
 anchor: ANCHOR-USER-TROUBLESHOOTING
 ---
 
 # Troubleshooting and known issues
-
-> On release v1.2.0-beta, read [Which build these pages assume](getting-started.md#which-build-these-pages-assume) first.
 
 The user-manual proof runs of 2026-12-06 measured each item below. **Known
 issues** are engine bugs being fixed (owner ruling 2026-12-06: pages teach
@@ -27,7 +25,7 @@ rerun. The two rows still open are tracked as open items OI-053 and OI-054.
 | OI-053 | `SET ECHO ON` does not echo commands in a `--script` run. | Add ECHO markers to the script |
 | OI-054 | Bare `SMARTLIST` prints its usage before the listing. | `SMARTLIST ALL` or `SMARTLIST <n>` |
 
-## Fixed (c53e59e04, 2026-12-06)
+## Fixed (c53e59e04, shipped in v1.3.0-beta)
 
 - **KI-1:** plain `CONTINUE` after `LOCATE` now finds the next match.
 - **KI-2:** `LIST NEXT <n>` lists n records.
@@ -41,7 +39,7 @@ rerun. The two rows still open are tracked as open items OI-053 and OI-054.
   KI-6 is still open as OI-053, and the bare-SMARTLIST part of KI-7 as OI-054.
 
 Green run: `proofs/user_known_issues_v1.dts` and
-`proofs/user_known_issues_v1.console.txt` (build beta 1.c 7b87b7fe3).
+`proofs/user_known_issues_v1.console.txt` (release v1.3.0-beta, beta 1.d 33674082).
 
 ## Common surprises (by design)
 
@@ -61,5 +59,8 @@ Green run: `proofs/user_known_issues_v1.dts` and
 - **A DOTSCRIPT relative path is not found.** DOTSCRIPT resolves relative
   paths against the data root, not the folder you started in. Give an
   absolute path.
+- **`SET PATH` warns `path does not exist`.** On a fresh install the scratch
+  folder does not exist until the first write creates it; the warning is
+  harmless.
 - **A Bible verse and a tree at startup.** `dottalkpp\bin\init.ini` prints
   them. Edit `init.ini` if you don't want them.

@@ -1,43 +1,26 @@
 [32mINIT: Paths
-  BIN        : D:\code\ccode\dottalkpp\bin
-  DATA       : D:\code\ccode\dottalkpp\data
-  DBF        : D:\code\ccode\dottalkpp\data\dbf
-  INDEXES    : D:\code\ccode\dottalkpp\data\indexes
-  LMDB       : D:\code\ccode\dottalkpp\data\lmdb
-  WORKSPACES : D:\code\ccode\dottalkpp\data\workspaces
-  SCHEMAS    : D:\code\ccode\dottalkpp\data\schemas
-  PROJECTS   : D:\code\ccode\dottalkpp\data\projects
-  SCRIPTS    : D:\code\ccode\dottalkpp\data\scripts
-  TESTS      : D:\code\ccode\dottalkpp\data\tests
-  HELP       : D:\code\ccode\dottalkpp\data\help
-  LOGS       : D:\code\ccode\dottalkpp\data\logs
-  SYS        : D:\code\ccode\dottalkpp\data\sys
-  TMP        : D:\code\ccode\dottalkpp\data\tmp
-INIT: processing system .ini D:\code\ccode\dottalkpp\bin\dottalkpp.ini
-INIT: processing user .ini D:\code\ccode\dottalkpp\bin\init.ini
+  BIN        : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\bin
+  DATA       : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data
+  DBF        : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\dbf
+  INDEXES    : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\indexes
+  LMDB       : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\lmdb
+  WORKSPACES : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\workspaces
+  SCHEMAS    : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\schemas
+  PROJECTS   : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\projects
+  SCRIPTS    : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\scripts
+  TESTS      : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tests
+  HELP       : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\help
+  LOGS       : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\logs
+  SYS        : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\sys
+  TMP        : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp
+INIT: processing system .ini D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\bin\dottalkpp.ini
+INIT: processing user .ini D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\bin\init.ini
 Echo is OFF
 Paging is OFF
 Talk is OFF
-dottalk++ beta 1.c, 7b87b7fe  (Dec 06 2026 09:14:37)
-DotTalk++ build Dec 06 2026 09:14:37
-SQLite available: 1, version: 3.50.4
-[0m         [33m*[0m
-[0m         [32m^[0m
-[0m        [32m^[31mo[32m^[0m
-[0m       [32m^^[36m#[32m^^[0m
-[0m      [32m^^^[33m*[32m^^^[0m
-[0m     [32m^^[33m+[32m^^^^^^[0m
-[0m    [32m^^^^^[31mo[32m^^^^^[0m
-[0m   [32m^^^[36m#[32m^^^^^[33m+[32m^^^[0m
-[0m  [32m^^[31mo[32m^^^^[33m*[32m^^^^^^^[0m
-[0m [32m^^^^^[33m+[32m^^^^^^[31mo[32m^^^^[0m
-[32m^^^^[36m#[32m^^^^[31mo[32m^^^^[33m+[32m^^^^[0m
-[0m         [37m|||[0m
-[0m         [37m|||[0m
-EDU_BIBLETALK: opened BibleTalk seed biblebase\bible_kjv_x64.sqlite
-BibleTalk Quote
-  Luke 11:52
-  Woe unto you, lawyers! for ye have taken away the key of knowledge: ye entered not in yourselves, and them that were entering in ye hindered.
+dottalk++ beta 1.d, 33674082  (Dec 06 2026 19:36:10)
+DotTalk++ build Dec 06 2026 19:36:10
+SQLite available: 1, version: 3.54.1
 DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
 
 Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
@@ -48,9 +31,11 @@ Closed.
 . Echo is ON
 . Talk is ON
 . ===== USER INDEX ORDER V1 START =====
-. SETPATH: DBF = D:\code\ccode\dottalkpp\data\tmp\userproof\dbf
-. SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\tmp\userproof\indexes
-. SETPATH: LMDB = D:\code\ccode\dottalkpp\data\tmp\userproof\lmdb
+. SETPATH: DBF = D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp\userproof\dbf
+. SETPATH: INDEXES = D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp\userproof\indexes
+warning: path does not exist
+. SETPATH: LMDB = D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp\userproof\lmdb
+warning: path does not exist
 . Opened USR_GS_V1 (v64) : Record count 2
 Valid Index/Indices   : CDX, CNX
 . Appended blank record 3
@@ -72,18 +57,18 @@ Valid Index/Indices   : CDX, CNX
 4 record(s) listed.
 Cursor: Area 0 of 0 ... 511  Physical Recno 4, Logical Row 4
 . INDEX: x64 table -- adding tag LNAME to the structural CDX.
-CDX: created: "D:\code\ccode\dottalkpp\data\tmp\userproof\indexes\USR_GS_V1.cdx"
+CDX: created: "D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp\userproof\indexes\USR_GS_V1.cdx"
 CDX ADDTAG: added 'LNAME'.
-BUILDLMDB: target container D:\code\ccode\dottalkpp\data\tmp\userproof\indexes\USR_GS_V1.cdx
-BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\tmp\userproof\lmdb\USR_GS_V1.cdx.d
+BUILDLMDB: target container D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp\userproof\indexes\USR_GS_V1.cdx
+BUILDLMDB: LMDB env        D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp\userproof\lmdb\USR_GS_V1.cdx.d
 BUILDLMDB: mapsize         134217728 bytes (128 MiB)
  [1] LNAME : OK
 BUILDLMDB: done OK=1 tags rebuilt.
-CDX container   : D:\code\ccode\dottalkpp\data\tmp\userproof\indexes\USR_GS_V1.cdx
-LMDB environment: D:\code\ccode\dottalkpp\data\tmp\userproof\lmdb\USR_GS_V1.cdx.d
+CDX container   : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp\userproof\indexes\USR_GS_V1.cdx
+LMDB environment: D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp\userproof\lmdb\USR_GS_V1.cdx.d
 Mapsize         : 134217728 bytes (128 MiB)
 SET ORDER: CDX TAG 'LNAME' (ASC)
-. SET ORDER: CDX 'D:\code\ccode\dottalkpp\data\tmp\userproof\indexes\USR_GS_V1.cdx' TAG 'LNAME' (ASC)
+. SET ORDER: CDX 'D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp\userproof\indexes\USR_GS_V1.cdx' TAG 'LNAME' (ASC)
 .   [1] LNAME
 . SET ORDER: CDX TAG 'LNAME' (ASC)
 . Recno: 2
@@ -120,16 +105,16 @@ Cursor: Area 0 of 0 ... 511  Physical Recno 4, Logical Row 4
 . Opened USR_GS_V1 (v64) : Record count 4
 Valid Index/Indices   : CDX, CNX
 Auto-attached order: USR_GS_V1.cdx (tag: LNAME)
-. Area 0: D:\code\ccode\dottalkpp\data\tmp\userproof\dbf\USR_GS_V1.dbf  (USR_GS_V1.dbf) [current]
+. Area 0: D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp\userproof\dbf\USR_GS_V1.dbf  (USR_GS_V1.dbf) [current]
 Workspace : {0}
   DBF Flavor   : v64
 Order       : ASCEND
-Index file  : D:\code\ccode\dottalkpp\data\tmp\userproof\indexes\USR_GS_V1.cdx (LNAME)
+Index file  : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp\userproof\indexes\USR_GS_V1.cdx (LNAME)
 Active tag  : LNAME
 Sort        : LNAME
   Tags        : LNAME
   Records     : 4
-  LMDB        : envdir=D:\code\ccode\dottalkpp\data\tmp\userproof\lmdb\USR_GS_V1.cdx.d  tag=LNAME
+  LMDB        : envdir=D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp\userproof\lmdb\USR_GS_V1.cdx.d  tag=LNAME
 . Recno: 2
 .       SID    LNAME                FNAME           GPA  ACTIVE 
      2 2      ADAMS                BEN             3.05 T      
@@ -140,4 +125,4 @@ Sort        : LNAME
 . REL: cleared all
 Closed.
 . ===== USER INDEX ORDER V1 END =====
-. SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini
+. SHUTDOWN: processing D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\bin\shutdown.ini

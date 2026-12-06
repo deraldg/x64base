@@ -1,8 +1,9 @@
 * User manual proof capture: install from the release zip v1
 * Platform: Windows 11 (GRIMWOOD), PowerShell 7.6.10 x64, 2026-12-06
-* Release: v1.2.0-beta (beta 1.c), asset x64base-v1.2.0-beta-windows-x64.zip, binary db086d79
-* Scratch: D:\dev\x64base_release_proof_20261206\
+* Release: v1.3.0-beta (beta 1.d), asset x64base-v1.3.0-beta-windows-x64.zip, binary 33674082
+* Scratch: D:\dev\x64base_release_proof_v130\ (deleted after the run)
 * Script: docs\manuals\user\proofs\user_install_release_v1.dts
+* Hash check: the install page one-liner, with the v1.3.0-beta file names.
 * Note: start.ps1 -FirstRun sends the two index-build runs to Out-Null; only its
 *       "building LMDB indexes" lines are visible. It checks each exit code.
 *       Result after the run: 12 LMDB envs in data\LMDB\x64, 34 in data\systems\cascade_erp\LMDB.
@@ -10,109 +11,111 @@
 
 ===== PART 1: download, hash check, unzip =====
 host: GRIMWOOD  pwsh 7.6.10 x64=True
-PS> gh release download v1.2.0-beta --repo deraldg/x64base --dir D:\dev\x64base_release_proof_20261206
+PS> gh release download v1.3.0-beta --repo deraldg/x64base --pattern x64base-v1.3.0-beta-windows-x64.zip --pattern x64base-v1.3.0-beta-windows-x64.zip.sha256 --dir D:\dev\x64base_release_proof_v130
+exit: 0
 
 Name                                         Length
 ----                                         ------
-x64base-v1.2.0-beta-windows-x64.zip        10657758
-x64base-v1.2.0-beta-windows-x64.zip.sha256      103
+x64base-v1.3.0-beta-windows-x64.zip        10750857
+x64base-v1.3.0-beta-windows-x64.zip.sha256      103
 
-
-sha256 file : 73edd3b5d15066708ed676f3487d5acb34dd96368aa93d73300f50acbab17941
-Get-FileHash: 73edd3b5d15066708ed676f3487d5acb34dd96368aa93d73300f50acbab17941
-hash match  : True
-PS> Expand-Archive D:\dev\x64base_release_proof_20261206\x64base-v1.2.0-beta-windows-x64.zip -DestinationPath D:\dev\x64base_release_proof_20261206
+PS> ((Get-FileHash .\x64base-v1.3.0-beta-windows-x64.zip -Algorithm SHA256).Hash.ToLower()) -eq ((Get-Content .\x64base-v1.3.0-beta-windows-x64.zip.sha256) -split '\s+')[0]
+True
+sha256 file : 3194bb341c9185e5c2248a911330327db59aa4fe41446daa200fd122da7c4c8d
+Get-FileHash: 3194bb341c9185e5c2248a911330327db59aa4fe41446daa200fd122da7c4c8d
+PS> Expand-Archive D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64.zip -DestinationPath D:\dev\x64base_release_proof_v130
+package folder: x64base-v1.3.0-beta-windows-x64
 --- top level
-bin                          <dir>       8 files    11,585,198 bytes
-data                         <dir>    1134 files    84,592,634 bytes
-CHANGELOG.md                                      1,113 bytes
-LICENSE                                          34,742 bytes
-product-inventory.json                          221,034 bytes
-product.manifest                                    252 bytes
-README.md                                        11,572 bytes
-RELEASE_NOTES.md                                  6,243 bytes
-start.cmd                                           583 bytes
-start.ps1                                         2,134 bytes
+bin                        <dir>       8 files       11,764,398 bytes
+data                       <dir>    1142 files       84,613,782 bytes
+CHANGELOG.md                                        1,659 bytes
+LICENSE                                            34,742 bytes
+product-inventory.json                            222,543 bytes
+product.manifest                                      252 bytes
+README.md                                          11,871 bytes
+RELEASE_NOTES.md                                    9,053 bytes
+start.cmd                                             583 bytes
+start.ps1                                           2,134 bytes
 --- bin\
-  dottalkpp.exe                               9,552,896 bytes
-  dottalkpp.ini                                       2 bytes
-  init.ini                                          172 bytes
-  libsodium.dll                                 462,848 bytes
-  lmdb.dll                                       99,328 bytes
-  shutdown.ini                                        0 bytes
-  sqlite3.dll                                 1,113,088 bytes
-  sqlite3.exe                                   356,864 bytes
+  dottalkpp.exe                                   9,732,096 bytes
+  dottalkpp.ini                                           2 bytes
+  init.ini                                              172 bytes
+  libsodium.dll                                     462,848 bytes
+  lmdb.dll                                           99,328 bytes
+  shutdown.ini                                            0 bytes
+  sqlite3.dll                                     1,113,088 bytes
+  sqlite3.exe                                       356,864 bytes
 --- data\
-  comments                   <dir>      11 files    22,430,084 bytes
-  datadict                   <dir>     116 files     1,588,862 bytes
-  dbf                        <dir>     110 files    10,603,759 bytes
-  help                       <dir>      39 files    43,126,576 bytes
-  indexes                    <dir>      70 files       193,791 bytes
-  locale                     <dir>       2 files         3,234 bytes
-  manuals                    <dir>       8 files        57,097 bytes
-  projects                   <dir>       1 files         3,250 bytes
-  schemas                    <dir>       6 files        12,088 bytes
-  scripts                    <dir>     307 files     1,661,969 bytes
-  systems                    <dir>     357 files     1,413,721 bytes
-  tests                      <dir>      32 files        82,422 bytes
-  workspaces                 <dir>      49 files     3,391,883 bytes
-  cascade_erp_build_indexes.dts                      4,327 bytes
-  cascade_erp.dts                                 2,769 bytes
-  cascades.dts                                      125 bytes
-  cmdhelp_v32.dts                                    78 bytes
-  cmdhelp.dts                                       122 bytes
-  comments.dts                                      217 bytes
-  datadict.dts                                      481 bytes
-  ddbase.dts                                         90 bytes
-  DDICT_HELP.dts                                    169 bytes
-  ersatz_browser.dts                              1,002 bytes
-  locale.dts                                        140 bytes
-  manuals.dts                                       143 bytes
-  memo.dts                                           77 bytes
-  messaging.dts                                     149 bytes
-  meta.dts                                          678 bytes
-  metadata.dts                                      356 bytes
-  null_convert_import.psv                            37 bytes
-  pydottalk_shakedown.dts                        11,965 bytes
-  sandbox.dts                                        86 bytes
-  selfhelp.dts                                       75 bytes
-  tracking.dts                                      491 bytes
-  vfp.dts                                            50 bytes
-  ws.dts                                             93 bytes
-  wsl.dts                                            52 bytes
-  x32.dts                                            50 bytes
-  x64.dts                                            76 bytes
-TOTAL unzipped: 1150 files, 96,455,505 bytes
+  comments                   <dir>      11 files       22,430,084 bytes
+  datadict                   <dir>     116 files        1,588,862 bytes
+  dbf                        <dir>     110 files       10,603,759 bytes
+  help                       <dir>      39 files       43,126,576 bytes
+  indexes                    <dir>      70 files          193,791 bytes
+  locale                     <dir>       2 files            3,234 bytes
+  manuals                    <dir>       8 files           57,097 bytes
+  projects                   <dir>       1 files            3,250 bytes
+  schemas                    <dir>       6 files           12,088 bytes
+  scripts                    <dir>     315 files        1,683,117 bytes
+  systems                    <dir>     357 files        1,413,721 bytes
+  tests                      <dir>      32 files           82,422 bytes
+  workspaces                 <dir>      49 files        3,391,883 bytes
+  cascade_erp_build_indexes.dts                       4,327 bytes
+  cascade_erp.dts                                     2,769 bytes
+  cascades.dts                                          125 bytes
+  cmdhelp_v32.dts                                        78 bytes
+  cmdhelp.dts                                           122 bytes
+  comments.dts                                          217 bytes
+  datadict.dts                                          481 bytes
+  ddbase.dts                                             90 bytes
+  DDICT_HELP.dts                                        169 bytes
+  ersatz_browser.dts                                  1,002 bytes
+  locale.dts                                            140 bytes
+  manuals.dts                                           143 bytes
+  memo.dts                                               77 bytes
+  messaging.dts                                         149 bytes
+  meta.dts                                              678 bytes
+  metadata.dts                                          356 bytes
+  null_convert_import.psv                                37 bytes
+  pydottalk_shakedown.dts                            11,965 bytes
+  sandbox.dts                                            86 bytes
+  selfhelp.dts                                           75 bytes
+  tracking.dts                                          491 bytes
+  vfp.dts                                                50 bytes
+  ws.dts                                                 93 bytes
+  wsl.dts                                                52 bytes
+  x32.dts                                                50 bytes
+  x64.dts                                                76 bytes
+TOTAL unzipped: 1158 files, 96,661,017 bytes
 
 ===== PART 2: .\start.ps1 -FirstRun --script <proof dts> =====
 host: GRIMWOOD
-cwd: D:\dev\x64base_release_proof_20261206\x64base-v1.2.0-beta-windows-x64
-start: Sun 12/06/2026  9:38:24.55
+cwd: D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64
+start: 2026-12-06T11:49:13
 PS> .\start.ps1 -FirstRun --script D:\code\ccode\docs\manuals\user\proofs\user_install_release_v1.dts
 start.ps1: building LMDB indexes: scripts\mcc\mcc_build_x64_lmdb.dts (first run only)...
 start.ps1: building LMDB indexes: systems\cascade_erp\scripts\cascade_erp_build_indexes.dts (first run only)...
-[32mINIT: Paths
-  BIN        : D:\dev\x64base_release_proof_20261206\x64base-v1.2.0-beta-windows-x64\bin
-  DATA       : D:\dev\x64base_release_proof_20261206\x64base-v1.2.0-beta-windows-x64\data
-  DBF        : D:\dev\x64base_release_proof_20261206\x64base-v1.2.0-beta-windows-x64\data\dbf
-  INDEXES    : D:\dev\x64base_release_proof_20261206\x64base-v1.2.0-beta-windows-x64\data\indexes
-  LMDB       : D:\dev\x64base_release_proof_20261206\x64base-v1.2.0-beta-windows-x64\data\lmdb
-  WORKSPACES : D:\dev\x64base_release_proof_20261206\x64base-v1.2.0-beta-windows-x64\data\workspaces
-  SCHEMAS    : D:\dev\x64base_release_proof_20261206\x64base-v1.2.0-beta-windows-x64\data\schemas
-  PROJECTS   : D:\dev\x64base_release_proof_20261206\x64base-v1.2.0-beta-windows-x64\data\projects
-  SCRIPTS    : D:\dev\x64base_release_proof_20261206\x64base-v1.2.0-beta-windows-x64\data\scripts
-  TESTS      : D:\dev\x64base_release_proof_20261206\x64base-v1.2.0-beta-windows-x64\data\tests
-  HELP       : D:\dev\x64base_release_proof_20261206\x64base-v1.2.0-beta-windows-x64\data\help
-  LOGS       : D:\dev\x64base_release_proof_20261206\x64base-v1.2.0-beta-windows-x64\data\logs
-  SYS        : D:\dev\x64base_release_proof_20261206\x64base-v1.2.0-beta-windows-x64\data\sys
-  TMP        : D:\dev\x64base_release_proof_20261206\x64base-v1.2.0-beta-windows-x64\data\tmp
-INIT: processing system .ini D:\dev\x64base_release_proof_20261206\x64base-v1.2.0-beta-windows-x64\bin\dottalkpp.ini
-INIT: processing user .ini D:\dev\x64base_release_proof_20261206\x64base-v1.2.0-beta-windows-x64\bin\init.ini
+INIT: Paths
+  BIN        : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\bin
+  DATA       : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data
+  DBF        : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\dbf
+  INDEXES    : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\indexes
+  LMDB       : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\lmdb
+  WORKSPACES : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\workspaces
+  SCHEMAS    : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\schemas
+  PROJECTS   : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\projects
+  SCRIPTS    : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\scripts
+  TESTS      : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tests
+  HELP       : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\help
+  LOGS       : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\logs
+  SYS        : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\sys
+  TMP        : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp
+INIT: processing system .ini D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\bin\dottalkpp.ini
+INIT: processing user .ini D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\bin\init.ini
 Echo is OFF
 Paging is OFF
 Talk is OFF
-dottalk++ beta 1.c, db086d79  (Dec 04 2026 17:36:54)
-DotTalk++ build Dec 04 2026 17:36:54
+dottalk++ beta 1.d, 33674082  (Dec 06 2026 19:36:10)
+DotTalk++ build Dec 06 2026 19:36:10
 SQLite available: 1, version: 3.54.1
 DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
 
@@ -121,15 +124,15 @@ Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
 Hello World!
 . . . . . . . . . . REL: cleared all
 Closed.
-. dottalk++ beta 1.c, db086d79  (Dec 04 2026 17:36:54)
-DotTalk++ build Dec 04 2026 17:36:54
-. DOTSCRIPT: running D:\dev\x64base_release_proof_20261206\x64base-v1.2.0-beta-windows-x64\data\scripts\x64.dts
-SETPATH: DBF = D:\dev\x64base_release_proof_20261206\x64base-v1.2.0-beta-windows-x64\data\DBF\x64
-SETPATH: INDEXES = D:\dev\x64base_release_proof_20261206\x64base-v1.2.0-beta-windows-x64\data\INDEXES\x64
-SETPATH: LMDB = D:\dev\x64base_release_proof_20261206\x64base-v1.2.0-beta-windows-x64\data\LMDB\x64
+. dottalk++ beta 1.d, 33674082  (Dec 06 2026 19:36:10)
+DotTalk++ build Dec 06 2026 19:36:10
+. DOTSCRIPT: running D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\scripts\x64.dts
+SETPATH: DBF = D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\DBF\x64
+SETPATH: INDEXES = D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\INDEXES\x64
+SETPATH: LMDB = D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\LMDB\x64
 . WORKSPACE OPEN: opening into the CURRENT workspace 1 (DEFAULT).
   Use WORKSPACE OPEN <dir> AS <name> for a workspace of its own.
-WORKSPACE OPEN: scanning directory: D:\dev\x64base_release_proof_20261206\x64base-v1.2.0-beta-windows-x64\data\DBF\x64 [CDX(LMDB)]
+WORKSPACE OPEN: scanning directory: D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\DBF\x64 [CDX(LMDB)]
   Area 0: opened 'BUILDING.DBF'  [index: BUILDING.cdx, attached]
   Area 1: opened 'CLASSES.DBF'  [index: CLASSES.cdx, attached]
   Area 2: opened 'COURSES.DBF'  [index: COURSES.cdx, attached]
@@ -145,7 +148,7 @@ WORKSPACE OPEN: scanning directory: D:\dev\x64base_release_proof_20261206\x64bas
 WORKSPACE: 12 table(s) opened into area(s) 0..11.
 . Selected area 8.
 Current area: 8
-  File: D:\dev\x64base_release_proof_20261206\x64base-v1.2.0-beta-windows-x64\data\dbf\x64\STUDENTS.DBF  Recs: 200  Recno: 1
+  File: D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\dbf\x64\STUDENTS.DBF  Recs: 200  Recno: 1
 . SET ORDER: CDX TAG 'LNAME' (ASC)
 . .       SID      LNAME                FNAME           DOB      GENDER MAJOR ENROLL_D GPA  EMAIL                                    NOTES    
     21 50000020 Anderson             Taylor          20050612 M      ENGL  20240519 2.74 taylor.anderson20@student.mcc.edu                 
@@ -161,8 +164,9 @@ Current area: 8
 10 record(s) listed (limit 10). Use SMARTLIST ALL to show more.
 . REL: cleared all
 Closed.
-. SHUTDOWN: processing D:\dev\x64base_release_proof_20261206\x64base-v1.2.0-beta-windows-x64\bin\shutdown.ini
+. SHUTDOWN: processing D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\bin\shutdown.ini
 
 exit: 0
-elapsed: 3.0 s
-end: Sun 12/06/2026  9:38:28.81
+elapsed: 2.7 s
+end: 2026-12-06T11:49:16
+LMDB envs after the run: 12 in data\LMDB\x64, 34 in data\systems\cascade_erp\LMDB

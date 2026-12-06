@@ -1,43 +1,26 @@
 [32mINIT: Paths
-  BIN        : D:\code\ccode\dottalkpp\bin
-  DATA       : D:\code\ccode\dottalkpp\data
-  DBF        : D:\code\ccode\dottalkpp\data\dbf
-  INDEXES    : D:\code\ccode\dottalkpp\data\indexes
-  LMDB       : D:\code\ccode\dottalkpp\data\lmdb
-  WORKSPACES : D:\code\ccode\dottalkpp\data\workspaces
-  SCHEMAS    : D:\code\ccode\dottalkpp\data\schemas
-  PROJECTS   : D:\code\ccode\dottalkpp\data\projects
-  SCRIPTS    : D:\code\ccode\dottalkpp\data\scripts
-  TESTS      : D:\code\ccode\dottalkpp\data\tests
-  HELP       : D:\code\ccode\dottalkpp\data\help
-  LOGS       : D:\code\ccode\dottalkpp\data\logs
-  SYS        : D:\code\ccode\dottalkpp\data\sys
-  TMP        : D:\code\ccode\dottalkpp\data\tmp
-INIT: processing system .ini D:\code\ccode\dottalkpp\bin\dottalkpp.ini
-INIT: processing user .ini D:\code\ccode\dottalkpp\bin\init.ini
+  BIN        : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\bin
+  DATA       : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data
+  DBF        : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\dbf
+  INDEXES    : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\indexes
+  LMDB       : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\lmdb
+  WORKSPACES : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\workspaces
+  SCHEMAS    : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\schemas
+  PROJECTS   : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\projects
+  SCRIPTS    : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\scripts
+  TESTS      : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tests
+  HELP       : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\help
+  LOGS       : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\logs
+  SYS        : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\sys
+  TMP        : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp
+INIT: processing system .ini D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\bin\dottalkpp.ini
+INIT: processing user .ini D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\bin\init.ini
 Echo is OFF
 Paging is OFF
 Talk is OFF
-dottalk++ beta 1.c, 7b87b7fe  (Dec 06 2026 09:14:37)
-DotTalk++ build Dec 06 2026 09:14:37
-SQLite available: 1, version: 3.50.4
-[0m         [33m*[0m
-[0m         [32m^[0m
-[0m        [32m^[31mo[32m^[0m
-[0m       [32m^^[36m#[32m^^[0m
-[0m      [32m^^^[33m*[32m^^^[0m
-[0m     [32m^^[33m+[32m^^^^^^[0m
-[0m    [32m^^^^^[31mo[32m^^^^^[0m
-[0m   [32m^^^[36m#[32m^^^^^[33m+[32m^^^[0m
-[0m  [32m^^[31mo[32m^^^^[33m*[32m^^^^^^^[0m
-[0m [32m^^^^^[33m+[32m^^^^^^[31mo[32m^^^^[0m
-[32m^^^^[36m#[32m^^^^[31mo[32m^^^^[33m+[32m^^^^[0m
-[0m         [37m|||[0m
-[0m         [37m|||[0m
-EDU_BIBLETALK: opened BibleTalk seed biblebase\bible_kjv_x64.sqlite
-BibleTalk Quote
-  Job 38:35
-  Canst thou send lightnings, that they may go and say unto thee, Here we are?
+dottalk++ beta 1.d, 33674082  (Dec 06 2026 19:36:10)
+DotTalk++ build Dec 06 2026 19:36:10
+SQLite available: 1, version: 3.54.1
 DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
 
 Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
@@ -48,45 +31,44 @@ Closed.
 . Echo is ON
 . Talk is ON
 . ===== USER QUICKSTART V1 START =====
-. dottalk++ beta 1.c, 7b87b7fe  (Dec 06 2026 09:14:37)
-DotTalk++ build Dec 06 2026 09:14:37
+. dottalk++ beta 1.d, 33674082  (Dec 06 2026 19:36:10)
+DotTalk++ build Dec 06 2026 19:36:10
 . USE
   USE <table> [ALIAS <name>] [NOINDEX]
   Open a DBF table in the active DotTalk++ work area.
-. DOTSCRIPT: running D:\code\ccode\dottalkpp\data\scripts\x64.dts
-SETPATH: DBF = D:\code\ccode\dottalkpp\data\DBF\x64
-SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\INDEXES\x64
-SETPATH: LMDB = D:\code\ccode\dottalkpp\data\LMDB\x64
+. DOTSCRIPT: running D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\scripts\x64.dts
+SETPATH: DBF = D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\DBF\x64
+SETPATH: INDEXES = D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\INDEXES\x64
+SETPATH: LMDB = D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\LMDB\x64
 . WORKSPACE OPEN: opening into the CURRENT workspace 1 (DEFAULT).
   Use WORKSPACE OPEN <dir> AS <name> for a workspace of its own.
-WORKSPACE OPEN: scanning directory: D:\code\ccode\dottalkpp\data\DBF\x64 [CDX(LMDB)]
-  Area 0: opened 'BUILDING.dbf'  [index: BUILDING.cdx, attached]
-  Area 1: opened 'CLASSES.dbf'  [index: CLASSES.cdx, attached]
-  Area 2: opened 'COURSES.dbf'  [index: COURSES.cdx, attached]
-  Area 3: opened 'DEPT.dbf'  [index: DEPT.cdx, attached]
-  Area 4: opened 'ENROLL.dbf'  [index: ENROLL.cdx, attached]
-  Area 5: opened 'MAJORS.dbf'  [index: MAJORS.cdx, attached]
-  Area 6: opened 'ROOMS.dbf'  [index: ROOMS.cdx, attached]
-  Area 7: opened 'STUD_MAJ.dbf'  [index: STUD_MAJ.cdx, attached]
-  Area 8: opened 'STUDENTS.dbf'  [index: STUDENTS.cdx, attached]
-  Area 9: opened 'TASSIGN.dbf'  [index: TASSIGN.cdx, attached]
-  Area 10: opened 'TEACHERS.dbf'  [index: TEACHERS.cdx, attached]
-  Area 11: opened 'TERMS.dbf'  [index: TERMS.cdx, attached]
-  Area 12: opened 'TEST64.dbf'
-WORKSPACE: 13 table(s) opened into area(s) 0..12.
+WORKSPACE OPEN: scanning directory: D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\DBF\x64 [CDX(LMDB)]
+  Area 0: opened 'BUILDING.DBF'  [index: BUILDING.cdx, attached]
+  Area 1: opened 'CLASSES.DBF'  [index: CLASSES.cdx, attached]
+  Area 2: opened 'COURSES.DBF'  [index: COURSES.cdx, attached]
+  Area 3: opened 'DEPT.DBF'  [index: DEPT.cdx, attached]
+  Area 4: opened 'ENROLL.DBF'  [index: ENROLL.cdx, attached]
+  Area 5: opened 'MAJORS.DBF'  [index: MAJORS.cdx, attached]
+  Area 6: opened 'ROOMS.DBF'  [index: ROOMS.cdx, attached]
+  Area 7: opened 'STUD_MAJ.DBF'  [index: STUD_MAJ.cdx, attached]
+  Area 8: opened 'STUDENTS.DBF'  [index: STUDENTS.cdx, attached]
+  Area 9: opened 'TASSIGN.DBF'  [index: TASSIGN.cdx, attached]
+  Area 10: opened 'TEACHERS.DBF'  [index: TEACHERS.cdx, attached]
+  Area 11: opened 'TERMS.DBF'  [index: TERMS.cdx, attached]
+WORKSPACE: 12 table(s) opened into area(s) 0..11.
 . Selected area 8.
 Current area: 8
-  File: D:\code\ccode\dottalkpp\data\dbf\x64\STUDENTS.dbf  Recs: 200  Recno: 1
-. Area 8: D:\code\ccode\dottalkpp\data\dbf\x64\STUDENTS.dbf  (STUDENTS.dbf) [current]
-Workspace : {0..12}
+  File: D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\dbf\x64\STUDENTS.DBF  Recs: 200  Recno: 1
+. Area 8: D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\dbf\x64\STUDENTS.DBF  (STUDENTS.DBF) [current]
+Workspace : {0..11}
   DBF Flavor   : v64
 Order       : NATURAL
-Index file  : D:\code\ccode\dottalkpp\data\INDEXES\x64\STUDENTS.cdx
+Index file  : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\INDEXES\x64\STUDENTS.cdx
 Active tag  : (none)
 Sort        : (none)
   Tags        : (none)
   Records     : 200
-  LMDB        : envdir=D:\code\ccode\dottalkpp\data\LMDB\x64\STUDENTS.cdx.d
+  LMDB        : envdir=D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\LMDB\x64\STUDENTS.cdx.d
 . SET ORDER: CDX TAG 'LNAME' (ASC)
 . Recno: 21
 .       SID      LNAME                FNAME           DOB      GENDER MAJOR ENROLL_D GPA  EMAIL                                    NOTES    
@@ -166,4 +148,4 @@ Sort        : (none)
 . REL: cleared all
 Closed.
 . ===== USER QUICKSTART V1 END =====
-. SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini
+. SHUTDOWN: processing D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\bin\shutdown.ini
