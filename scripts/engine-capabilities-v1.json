@@ -3,8 +3,8 @@
   "generated_by": "tools/reports/engine_capabilities.py",
   "generated_from": "src/cli/cmd_regression.cpp (kRegressionSpecs + explicit-run dispatch)",
   "spec_totals": {
-    "registered": 83,
-    "default_suite": 29
+    "registered": 94,
+    "default_suite": 37
   },
   "capabilities": [
     {
