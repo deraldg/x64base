@@ -1,0 +1,25 @@
+id: proof.ai.portal_live_fragment_maintenance
+label: AI Portal live fragment reports and guarded maintenance console
+state: runtime_observed
+source: D:/code/ccode/labtalk/proofs/runs/20260816_230404_ai_portal_live_maintenance.txt
+item_id: ai_portal.live_fragment_maintenance
+return_code: 0
+related:
+- D:/code/ccode/tools/reports/serve_dynamic_reports.py
+- D:/code/ccode/tools/reports/build_reports.py
+- D:/code/ccode/tools/registries/registry_fragments.py
+- D:/code/ccode/tools/dbf/crud.py
+- D:/code/ccode/tools/dbf/maint_server.py
+- D:/code/ccode/tools/dbf/maint_console.html
+- D:/code/ccode/start-ai.ps1
+- D:/code/ccode/docs/maintenance/SESSION_CLOSEOUT_AI_PORTAL_LIVE_MAINTENANCE_AIF086_2026-08-16.md
+notes: >-
+  AIF-086 continuation run AIPR-20260816-003. The development gateway rebuilt
+  reports from authoritative run and proof fragments without writing the
+  reviewed flat snapshot inputs. The local maintenance console exposed source
+  drift, DBF catalog health, typed fields, filtering, sorting, exports, record
+  drilldown, guarded previews, row-version conflict checks, and serialized
+  execution. Write-enabled HTTP paths are loopback-only, session-token guarded,
+  strict-JSON, and Origin checked. Direct DBF execution remained disabled in the observed deployment.
+  No persistent DBF table was created, modified, or deleted. Production website
+  snapshots were not regenerated or published.

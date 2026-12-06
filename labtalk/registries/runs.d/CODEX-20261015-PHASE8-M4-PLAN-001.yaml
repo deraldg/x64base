@@ -1,0 +1,34 @@
+run_id: CODEX-20261015-PHASE8-M4-PLAN-001
+member: member.ai.codex
+product: Codex
+project: project.x64base.runtime
+lanes:
+- AIF-171
+role: contributing_agent_phase8_m4_harvest_plan
+authored_by: member.ai.codex
+planned_by: member.derald
+owner: member.derald
+steward: member.ai.codex
+git:
+  branch: development
+  baseline: fbfb651ac967456efaf826d1d7aedc7dd52849d0
+chat_handle: CODEX-20261015-PHASE8-M4-PLAN-001
+handle_binding: SELF_REPORTED
+started: 2026-10-15
+continues_run: CODEX-20261015-PHASE8-M3-APPLY-001
+closeouts:
+- docs/maintenance/SESSION_CLOSEOUT_AIF171_PHASE8_M4_PLAN_2026-10-15.md
+reports:
+- AIPR-20261015-007
+artifacts:
+- docs/maintenance/SESSION_CLOSEOUT_AIF171_PHASE8_M4_PLAN_2026-10-15.md
+- docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/PHASE8_REPAIR_M4_APPROVAL_REQUEST_V1.md
+- docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/phase8_repair_m4/harvest_promotion_plan_v1/help_meta_harvest_promotion_plan.json
+- docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/phase8_repair_m4/harvest_promotion_plan_v1/help_meta_harvest_mutation_ledger.json
+- docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/phase8_repair_m4/harvest_promotion_plan_v1/HELP_META_HARVEST_PROMOTION_REVIEW.md
+- labtalk/registries/current_fullstack_doc_push.yaml
+status: complete
+notes: >-
+  M4 exported and validated a fresh engine-backed HELP/META candidate, then
+  built a seven-row report-only promotion plan and ledger. Canonical apply is
+  awaiting separate hash-bound owner authorization.

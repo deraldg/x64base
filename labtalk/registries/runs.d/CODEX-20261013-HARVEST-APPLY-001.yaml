@@ -1,0 +1,35 @@
+run_id: CODEX-20261013-HARVEST-APPLY-001
+member: member.ai.codex
+product: Codex
+project: project.x64base.runtime
+lanes:
+- AIF-171
+role: contributing_agent_canonical_help_meta_harvest_apply
+authored_by: member.ai.codex
+planned_by: member.derald
+owner: member.derald
+steward: member.ai.codex
+git:
+  branch: development
+  baseline: a48a709e968d8c208b6c19bd699028f0d25ade3e
+chat_handle: CODEX-20261013-HARVEST-APPLY-001
+handle_binding: SELF_REPORTED
+started: 2026-10-13
+continues_run: CODEX-20261013-HELP-REFRESH-001
+closeouts:
+- docs/maintenance/SESSION_CLOSEOUT_AIF171_CANONICAL_HARVEST_APPLY_2026-10-13.md
+reports:
+- AIPR-20261013-002
+artifacts:
+- docs/maintenance/SESSION_CLOSEOUT_AIF171_CANONICAL_HARVEST_APPLY_2026-10-13.md
+- docs/maintenance/AIF171_GUARDED_HELP_STORE_REFRESH_LANE_V1.md
+- docs/maintenance/lanes/full_stack_documentation/runs/CODEX-20261013-HELP-REFRESH-001/harvest_promotion_plan_v2/OWNER_AUTHORIZATION_CANONICAL_HARVEST_APPLY_2026-10-13.md
+- docs/maintenance/lanes/full_stack_documentation/runs/CODEX-20261013-HELP-REFRESH-001/harvest_promotion_plan_v2/help_meta_harvest_apply_result.json
+- labtalk/registries/current_fullstack_doc_push.yaml
+status: complete
+notes: >-
+  Maintainer authorized the exact AIF-171 plan and mutation-ledger hashes for
+  seven canonical HELP/META harvest replacements. Guarded apply status APPLIED,
+  rollback zero, all target/backup/staged hashes verified, and canonical E5
+  passes 14/14. Full-stack preflight steps 1 through 8 pass; downstream website
+  authority step 9 remains separate and correctly reports three stale fields.

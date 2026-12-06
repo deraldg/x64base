@@ -1,0 +1,39 @@
+run_id: CODEX-20261014-GATE4-PLAN-001
+member: member.ai.codex
+product: Codex
+project: project.x64base.runtime
+lanes:
+- AIF-171
+role: contributing_agent_manual_gate4_plan
+authored_by: member.ai.codex
+planned_by: member.derald
+owner: member.derald
+steward: member.ai.codex
+git:
+  branch: development
+  baseline: fbfb651ac967456efaf826d1d7aedc7dd52849d0
+chat_handle: CODEX-20261014-GATE4-PLAN-001
+handle_binding: SELF_REPORTED
+started: 2026-10-14
+continues_run: CODEX-20261013-MANUAL-GATE6-001
+closeouts:
+- docs/maintenance/SESSION_CLOSEOUT_AIF171_MANUAL_GATE4_PLAN_2026-10-14.md
+- docs/maintenance/SESSION_CLOSEOUT_AIF171_MANUAL_GATE4_APPLY_2026-10-14.md
+reports:
+- AIPR-20261014-002
+- AIPR-20261014-003
+artifacts:
+- docs/maintenance/SESSION_CLOSEOUT_AIF171_MANUAL_GATE4_PLAN_2026-10-14.md
+- docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/gate4_status_approval.json
+- docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/GATE4_APPLY_APPROVAL_REQUEST_V1.md
+- docs/manuals/developer/manualgen/generated/manualgen_gate4_acceptance_plans/MANRUN-20261015T022545Z-48908677/gate4_acceptance_plan_manifest.json
+- docs/manuals/developer/manualgen/generated/manualgen_gate4_acceptance_plans/MANRUN-20261015T022545Z-48908677/gate4_planned_mutations.csv
+- docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/gate4_apply_authorization.json
+- docs/manuals/developer/manualgen/backups/docflush_gate4_acceptance_MANRUN-20261015T022923Z-52388AF3/gate4_acceptance_execution_manifest.json
+- labtalk/registries/current_fullstack_doc_push.yaml
+status: complete
+notes: >-
+  The zero-row disposition, exact plan, owner authorization and guarded Gate 4
+  canonical apply are complete. All 168 rows applied with zero findings and
+  full before/after hash proof. Gate 7 development closeout remains next.
+

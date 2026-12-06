@@ -1,0 +1,41 @@
+run_id: AIPR-20260920-001
+member: member.ai.claude.cowork
+product: Cowork / Claude
+project: project.x64base.runtime
+lanes:
+- AIF-062
+- AIF-050
+role: contributing_agent_evidence_tracking_and_portal_repair
+authored_by: member.ai.claude.cowork
+planned_by: member.derald
+owner: member.derald
+steward: member.ai.claude.cowork
+git:
+  branch: development
+  baseline: 0b8446308
+chat_handle: claude-cowork-20260920-evidence-and-portal
+handle_binding: SELF_REPORTED
+started: 2026-09-20
+closeouts:
+- docs/maintenance/SESSION_CLOSEOUT_EVIDENCE_TRACKING_AND_PORTAL_2026-09-20.md
+reports:
+- AIPR-20260920-001
+artifacts:
+- docs/agents/GOOD_NEIGHBOR_WIDOWED_EVIDENCE_2026-09-20.md
+- docs/maintenance/SESSION_CLOSEOUT_EVIDENCE_TRACKING_AND_PORTAL_2026-09-20.md
+- labtalk/ai_portal/PORTAL_SEARCH_MAP_V1.md
+- labtalk/ai_portal/AI_ENGINEERING_STANDARDS_SEED_V1.md
+- docs/maintenance/BETA1_E1_GATE_FALSIFICATION_FINDINGS_2026-08-09.md
+- docs/ai-friendly/AI_FRIENDLY_DASHBOARD_V1.md
+notes: >-
+  Good Neighbor pass on 5 citations the strict drift gate reported untracked (4 files,
+  3 August sessions), committed unedited on their authors' behalf. Two further widows
+  found because committing pulls citations into cited-paths scope: one run fragment and
+  one governance file, each a single miss whose siblings were tracked. One false positive
+  retired with cite-check:ignore -- a path inside a reproduction script that creates and
+  deletes it. Portal: run_gates.py was absent from every portal surface and the standards
+  seed carried a perishable literal stale on both halves. Left open: AIPR-20260809-001 has
+  no run fragment, not filed on a guess. Method finding recorded: this session resumed
+  from a 2026-08-02 compaction summary and operated stale for several exchanges, caught by
+  the tree contradicting it rather than by the two instruments that exist for it.
+status: complete

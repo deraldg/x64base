@@ -1,0 +1,24 @@
+run_id: AIPR-20260810-002
+member: member.ai.codex.local
+product: Codex
+project: project.labtalk.historical_database_migration
+lanes:
+- AIF-105
+role: steward_implementer
+authored_by: member.ai.codex.local
+planned_by: member.derald
+owner: member.derald
+committer: member.derald
+git:
+  branch: development
+  baseline: ff5f50058
+  head: ff5f50058
+chat_handle: ''
+handle_binding: NOT_RESOLVABLE
+continues_run: null
+started: 2026-08-10
+closeouts:
+- docs/maintenance/SESSION_CLOSEOUT_CASCADE_ERP_GATE0_HOUSEKEEPING_2026-08-10.md
+reports:
+- AIPR-20260810-002
+status: closed

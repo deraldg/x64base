@@ -1,0 +1,24 @@
+run_id: AIPR-20260810-006
+member: member.ai.codex.local
+product: Codex
+project: project.x64base.website
+lanes:
+- AIF-106
+role: historical_evidence_web_curator
+authored_by: member.ai.codex.local
+planned_by: member.derald
+owner: member.derald
+committer: member.ai.codex.local
+git:
+  branch: codex/lean-sites-publish
+  baseline: 8ee1b4ba9c89085138bc1889982b02ea34a46a4e
+  head: f12001464ed87f354689dca3210088d95f837bff
+chat_handle: ''
+handle_binding: NOT_RESOLVABLE
+continues_run: AIPR-20260810-005
+started: 2026-08-10
+closeouts:
+- docs/maintenance/SESSION_CLOSEOUT_DOTTALK_AI_HISTORY_WEB_2026-08-10.md
+reports:
+- AIPR-20260810-006
+status: closed

@@ -1662,28 +1662,31 @@ proofs:
   notes: 'QUANTUM MEMO ZOO / memo zoo / memo_zoo -- also the MINIDB and memo-resident workspace surface.
     Retrieval names first, on purpose: consumers of this registry truncate notes, so a record whose identifying
     words sit in the last paragraph is a record nobody finds. M1 SOAKED 2026-08-11 -- 20,500 generations,
-    104,044 operations, four seeds, ZERO divergences; M2 concurrency UNRUN. Detail follows. Harness is
-    src/memo/memo_zoo.cpp (target memo_zoo) -- six driver personas plus a shadow oracle, embedded-NUL
-    and high-byte payloads, Temporal Collapse reopens, steady-state settle, final reopen sweep. Four seeds
-    green -- 20260811 (500 generations / 1,584 ops), 7 (5,000 / 22,353), 42 (5,000 / 29,648, genesis population
-    200), 1993 (10,000 / 50,459, reopen every 50). Totals -- 20,500 generations, 104,044 operations, about
-    215 reopen cycles, ZERO divergences. What that promotes to runtime-proven at the store level -- isolation
-    (no operation on memo A alters memo B), fidelity and agnosticism (every readback byte-matches the
-    last write, including corrupted, binary-ish and empty payloads), and reopen durability at scale. The
-    reframe that makes it rigorous -- the zoo describes memos WITH behavior, x64base memos have NONE,
-    so species are DRIVER PERSONAS and the store passes by remaining a passive byte-faithful cage no matter
-    what the animals do. Emergent ecology finding, replicated across all four seeds -- predation (Hawk
-    merge plus Otter erase) drives every population to the floor of 8, so Merge-Hawks are apex predators
-    in every world; a Turtle-bias rebalance is a tuning note, not a proof gap. STILL OPEN, and deliberately
-    not covered by this record -- M2 (Sentinel as a second process, FLOCK serialization) and the hibernation
-    window are UNRUN, so concurrency is claimed nowhere here. Provenance -- external stimulus, an AI-generated
-    stress spec titled "Quantum Memo Zoo" supplied by the owner 2026-08-11, MAPPED into house terms rather
-    than adopted verbatim (received ideas are source material, not authority). Why this record exists
-    at all -- registered 2026-08-13 after the work proved unfindable. The harness, the charter and the
-    four green seeds had been in the tree since 11 August and were reachable from no registry, so neither
-    the ecoschema map nor site search could see them; a search of the map data for "quantum", "minidb"
-    and "memo zoo" returned nothing. The evidence was never missing, only unregistered, which is the failure
-    the rapid-development curation rule names.'
+    104,044 operations, four seeds, ZERO divergences; M2 concurrency UNRUN. REPLAYED 2026-10-21 from the
+    tree with run-memo-zoo-soak.ps1 -- all four seeds identical, same op counts, same totals, zero divergences,
+    against an engine two months and ten days further on; the runner is tracked, so the soak is now reproducible
+    rather than merely recorded. Detail follows. Harness is src/memo/memo_zoo.cpp (target memo_zoo) --
+    six driver personas plus a shadow oracle, embedded-NUL and high-byte payloads, Temporal Collapse reopens,
+    steady-state settle, final reopen sweep. Four seeds green -- 20260811 (500 generations / 1,584 ops),
+    7 (5,000 / 22,353), 42 (5,000 / 29,648, genesis population 200), 1993 (10,000 / 50,459, reopen every
+    50). Totals -- 20,500 generations, 104,044 operations, about 215 reopen cycles, ZERO divergences.
+    What that promotes to runtime-proven at the store level -- isolation (no operation on memo A alters
+    memo B), fidelity and agnosticism (every readback byte-matches the last write, including corrupted,
+    binary-ish and empty payloads), and reopen durability at scale. The reframe that makes it rigorous
+    -- the zoo describes memos WITH behavior, x64base memos have NONE, so species are DRIVER PERSONAS
+    and the store passes by remaining a passive byte-faithful cage no matter what the animals do. Emergent
+    ecology finding, replicated across all four seeds -- predation (Hawk merge plus Otter erase) drives
+    every population to the floor of 8, so Merge-Hawks are apex predators in every world; a Turtle-bias
+    rebalance is a tuning note, not a proof gap. STILL OPEN, and deliberately not covered by this record
+    -- M2 (Sentinel as a second process, FLOCK serialization) and the hibernation window are UNRUN, so
+    concurrency is claimed nowhere here. Provenance -- external stimulus, an AI-generated stress spec
+    titled "Quantum Memo Zoo" supplied by the owner 2026-08-11, MAPPED into house terms rather than adopted
+    verbatim (received ideas are source material, not authority). Why this record exists at all -- registered
+    2026-08-13 after the work proved unfindable. The harness, the charter and the four green seeds had
+    been in the tree since 11 August and were reachable from no registry, so neither the ecoschema map
+    nor site search could see them; a search of the map data for "quantum", "minidb" and "memo zoo" returned
+    nothing. The evidence was never missing, only unregistered, which is the failure the rapid-development
+    curation rule names.'
 - id: proof.owner_dogfood_caught_cross_slot_leak
   label: A green seven-phase regression missed what two minutes of owner dogfood caught -- the proof environment
     could not express the failure
@@ -2057,6 +2060,42 @@ proofs:
     pictured, and the author pictured the machine described in the docs rather than the one under their
     feet. Same shape as proof.aside.diagnostic_removed_and_called_a_fix and proof.aside.rule_caught_its_own_author
     -- caught in the sitting that wrote it, by measuring the thing instead of restating it.'
+- id: proof.user_manual_proofs_caught_engine_defects
+  label: Writing the beginner's user manual at M3/M4 found seven engine and HELP defects that green builds
+    and gates had not caught
+  state: runtime_observed
+  related:
+  - D:/code/ccode/docs/maintenance/X64BASE_USER_MANUAL_CODEVELOPMENT_ENGINE_GAINS_V1.md
+  - D:/code/ccode/docs/manuals/user/troubleshooting.md
+  - D:/code/ccode/docs/manuals/user/proofs
+  - D:/code/ccode/labtalk/docs/co-development/recursive_coproject_model_v1.md
+  notes: 'THE MANUAL PROOFED THE ENGINE, 2026-12-06. The owner ruled that day that a user-manual workflow
+    is taught only once it is runtime-proven (M3) and that a user page needs M4: purpose, syntax, example,
+    readback, caveats and proof (DOTTALKPP_MANUAL_MATURITY_MODEL_V1.md). Writing four beginner pages under
+    that ruling -- getting started, core commands, indexes and orders, troubleshooting -- meant running
+    every command a newcomer would type, from a cold start, and reading back what happened. On a green
+    build with passing gates, that walk measured seven defects (KI-1 to KI-7): plain CONTINUE after LOCATE
+    reports not-found when a later record matches; LIST NEXT n ignores n; under an active order LOCATE
+    and CONTINUE FOR disagree and skip matches; INDEX ON ... TAG on an x64 table writes an .inx the table
+    then refuses; DOTSCRIPT OUT captures only part of the output; SET ECHO ON echoes nothing under --script;
+    and several HELP entries are wrong or missing. Six of the seven are silent. It also surfaced one by-design
+    gap: SET DELETED starts ON (include/cli/settings.hpp line 104), the opposite of classic xBase, and
+    HELP does not say so. WHY THE GATES MISSED THEM: the suites run the forms their authors already knew
+    worked, from fixtures, and none reads HELP as a newcomer does. The manual asked a question no suite
+    asked -- does the form a beginner would type do what HELP says? -- and the M3 rule is what forced
+    it to be asked by running, not by describing. STRUCTURAL CHANGES the process made: user proofs moved
+    to a tracked folder (docs/manuals/user/proofs; developer/proofs is gitignored and cannot be cited);
+    full console capture replaced DOTSCRIPT OUT as the proof format; the user README gained a per-section
+    maturity table; getting-started.md became the single source for the website Quickstart. STATE: measured,
+    none fixed; each defect is listed for users with its working form in troubleshooting.md and handed
+    to the fix thread "Fix engine bugs found by manual proofs", and rows move to section A of the gains
+    record as fixes land with a proof rerun. EVIDENCE: red = triage runs on 23452b21, recorded in the
+    gains doc''s evidence-note appendix; green = a rerun of docs/manuals/user/proofs/user_known_issues_v1.dts
+    after the fix commit. Public statement of the thesis this demonstrates, x64base.com/docs/dev/recursive-co-development:
+    "Source and runtime remain authoritative, but documentation completeness is itself an engineering
+    test." Sibling of the ODBC record (X64BASE_ODBC_CODEVELOPMENT_CLI_GAINS_V1.md, AIF-177) and same family
+    as proof.owner_dogfood_caught_cross_slot_leak: there live use audited a green regression; here the
+    manual did.'
 - id: proof.wal.dbf_record
   label: TABLE BUFFER write-ahead log -- DBF record atomicity + crash recovery
   state: runtime_observed
@@ -2191,6 +2230,16 @@ proofs:
     to runtime_observed requires two live worktrees with independent status, a finish that refuses dirty
     work, a refused duplicate lane number, and no prunable entries afterward; creating one worktree proves
     nothing, as that already happened twice and still decayed.'
+- id: proof.x64base.odbc.binary018
+  label: Binary memo, General refusal and JOIN-source field pruning over ODBC
+  state: runtime_observed
+  source: D:/code/ccode/tools/odbc_inspect/reports/ODBC_INSPECTION_20261204-115124.md
+  related:
+  - D:/code/ccode/bindings/odbc/tests/sqlsel_test.cpp
+  - D:/code/ccode/docs/maintenance/SESSION_CLOSEOUT_ODBC018_2026-12-04.md
+  notes: AIF-177 ODBC-018. Binary-flagged x64 memo read as SQL_LONGVARBINARY with chunked SQL_C_BINARY
+    and hex text; General described and refused only when selected; JOIN sources skip unreferenced undecodable
+    fields. Inspection 93 PASS, zero gaps; SQLSEL 18/18; full CTest 45/45.
 - id: proof.x64base.odbc.connection
   label: Windows x64 Driver Manager connection and peer-review corrections
   state: runtime_observed
@@ -2203,6 +2252,44 @@ proofs:
     disconnect and four implicit descriptors; reconnect; diagnostics; compatibility substitutions and
     DBQ/APP. Pre-fix B1 crash evidence retained. No SQL execution, installed DSN, full ODBC conformance
     or outside-client certification. Work remains local/uncommitted.
+- id: proof.x64base.odbc.frontline_defects
+  label: ODBC is the front-line lane -- real clients found three engine defects in one day
+  state: runtime_observed
+  source: docs/maintenance/X64BASE_ODBC_SQLSEL_SEAM_HANDOFF_V1.md
+  related:
+  - commit 396d8e92c (ODBC-014, NOT precedence in the shared expression parser)
+  - commit 49b9c7456 (ODBC-015, computed numeric columns typed and sized to their values)
+  - commit b82238c60 (AIF-070 W0, VFP memo pointer corruption stopped)
+  - tools/odbc_inspect/reports/ODBC_INSPECTION_20261203-214806.md
+  - docs/maintenance/SESSION_CLOSEOUT_ODBC018_2026-12-04.md
+  notes: 'Owner ruling 2026-12-04 (Derald): "ODBC stays the front-line lane." Driving Excel and ordinary
+    .NET clients through the ODBC driver proofed the engine, not only the driver. Excel Power Query surfaced
+    the NOT-precedence bug in the expression parser shared with the CLI (fixed in 396d8e92c) and the computed
+    numeric typing bug (fixed in 49b9c7456). Building real memo reads over ODBC (ODBC-017/018) surfaced
+    the VFP memo pointer corruption, where writes stored text in the pointer slot (fixed in b82238c60).
+    A client that is not ours exercises paths our own regression specs never chose to.'
+- id: proof.x64base.odbc.labels016
+  label: ODBC labels preserve aliases and internal resolution
+  state: runtime_observed
+  source: D:/code/ccode/tools/odbc_inspect/reports/ODBC_INSPECTION_20261204-081156.md
+  related:
+  - D:/code/ccode/bindings/odbc/tests/connection_test.cpp
+  - D:/code/ccode/bindings/odbc/tests/sqlsel_test.cpp
+  - D:/code/ccode/docs/maintenance/SESSION_CLOSEOUT_ODBC016_2026-12-04.md
+  notes: AIF-177 ODBC-016. Inspection 78 PASS, two known memo gaps, zero FAIL. Driver Manager metadata,
+    .NET labels, standalone qualified-name preservation; SQLSEL 18/18 and full CTest 45/45. Explicit AS
+    and expressions preserved.
+- id: proof.x64base.odbc.memo017
+  label: Read-only text memo resolution and ODBC chunks
+  state: runtime_observed
+  source: D:/code/ccode/tools/odbc_inspect/reports/ODBC_INSPECTION_20261204-111935.md
+  related:
+  - D:/code/ccode/bindings/odbc/tests/connection_test.cpp
+  - D:/code/ccode/bindings/odbc/tests/sqlsel_test.cpp
+  - D:/code/ccode/docs/maintenance/SESSION_CLOSEOUT_ODBC017_2026-12-04.md
+  notes: AIF-177 ODBC-017. Real DTX text, M8 and M16 references, UTF-8/wide chunks, NULL/empty, no write/create/repair,
+    missing/corrupt sidecars, text ORDER BY. Inspection 82 PASS with zero known gaps. Binary/General remains
+    unsupported.
 - id: proof.x64base.odbc.native_session
   label: Windows x64 native session/cursor isolation spike
   state: runtime_observed
@@ -2225,6 +2312,14 @@ proofs:
     attribute negative writable-open control; exact adapter reads; append/delete/write/replace/metadata/lock
     refusal; raw-write byte stability; sibling writer lock retained on reader close; writable reopen.
     SQL/ODBC ABI, RAM, memo/index sidecars and full CLI profiles are not certified.
+- id: proof.x64base.odbc.readonly009
+  label: ODBC-009 read-only diagnostics types and preparation
+  state: runtime_observed
+  source: D:/code/ccode/tools/odbc_inspect/reports/ODBC_INSPECTION_20261203-175338.md
+  related:
+  - D:/code/ccode/docs/maintenance/SESSION_CLOSEOUT_ODBC009_2026-12-03.md
+  notes: Inspection 34 PASS, 9 KNOWN-GAP, zero FAIL; ODBC 3/3, full CTest 44/44, exact SQLSEL 18/18. Local
+    only.
 - id: proof.x64base.odbc.sqlsel_carrier
   label: SQLsel shared carrier extraction and autocommit continuation reproduction
   state: runtime_observed

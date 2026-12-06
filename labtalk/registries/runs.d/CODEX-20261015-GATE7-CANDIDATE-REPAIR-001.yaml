@@ -1,0 +1,38 @@
+run_id: CODEX-20261015-GATE7-CANDIDATE-REPAIR-001
+member: member.ai.codex
+product: Codex
+project: project.x64base.runtime
+lanes:
+- AIF-171
+role: contributing_agent_gate7_candidate_repair
+authored_by: member.ai.codex
+planned_by: member.derald
+owner: member.derald
+steward: member.ai.codex
+git:
+  branch: development
+  baseline: fbfb651ac967456efaf826d1d7aedc7dd52849d0
+chat_handle: CODEX-20261015-GATE7-CANDIDATE-REPAIR-001
+handle_binding: SELF_REPORTED
+started: 2026-10-15
+continues_run: CODEX-20261014-GATE7-REVIEW-001
+closeouts:
+- docs/maintenance/SESSION_CLOSEOUT_AIF171_GATE7_CANDIDATE_REPAIR_2026-10-15.md
+reports:
+- AIPR-20261015-001
+artifacts:
+- docs/maintenance/SESSION_CLOSEOUT_AIF171_GATE7_CANDIDATE_REPAIR_2026-10-15.md
+- docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/GATE7_CLOSEOUT_V1.md
+- docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/GATE7_CANDIDATE_REPAIR_APPROVAL_REQUEST_V1.md
+- docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/gate7_candidate_repair/candidate_repair_execution_v1.json
+- docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/gate7_candidate_repair/candidate_before_restore_C1757C6A.md
+- docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/gate7_pointer_review/manual_documentation_pointer_audit_v1.json
+- docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/gate7_pointer_review/manual_publication_readiness_v1.json
+- labtalk/registries/current_fullstack_doc_push.yaml
+status: complete
+notes: >-
+  The approved rollback-first repair restored the historical candidate to its
+  declared 5C4533...F923A bytes. Both audits remain green except for the one
+  intentional publication-role separation REVIEW. Phase 8 and website work
+  were not entered.
+

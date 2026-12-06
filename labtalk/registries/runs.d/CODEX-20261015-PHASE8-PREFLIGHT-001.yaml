@@ -1,0 +1,33 @@
+run_id: CODEX-20261015-PHASE8-PREFLIGHT-001
+member: member.ai.codex
+product: Codex
+project: project.x64base.runtime
+lanes:
+- AIF-171
+role: contributing_agent_phase8_entry_preflight
+authored_by: member.ai.codex
+planned_by: member.derald
+owner: member.derald
+steward: member.ai.codex
+git:
+  branch: development
+  baseline: fbfb651ac967456efaf826d1d7aedc7dd52849d0
+chat_handle: CODEX-20261015-PHASE8-PREFLIGHT-001
+handle_binding: SELF_REPORTED
+started: 2026-10-15
+continues_run: CODEX-20261015-GATE7-CANDIDATE-REPAIR-001
+closeouts:
+- docs/maintenance/SESSION_CLOSEOUT_AIF171_PHASE8_ENTRY_PREFLIGHT_2026-10-15.md
+reports:
+- AIPR-20261015-002
+artifacts:
+- docs/maintenance/SESSION_CLOSEOUT_AIF171_PHASE8_ENTRY_PREFLIGHT_2026-10-15.md
+- docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/PHASE8_ENTRY_CHECK_V1.md
+- docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/phase8_entry_preflight/phase8_entry_result_v1.json
+- docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/phase8_entry_preflight/help_meta_harvest_freshness_v1.json
+- labtalk/registries/current_fullstack_doc_push.yaml
+status: complete
+notes: >-
+  Phase 8 remains closed. E2 and E3 fail currentness/coverage, E8 remains
+  unapproved, and the site present-state deriver selects the wrong run class.
+  The run was report-only and made no consumer or publication mutation.

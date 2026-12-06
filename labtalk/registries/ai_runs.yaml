@@ -965,10 +965,815 @@ runs:
     correction. Buffered append/recall and NULL representation remain engine follow-ups. Source/evidence
     remain local and uncommitted. No git mutation, promotion or publication. Original samples, catalog
     family and shared work preserved; existing user session left intact.
+- run_id: AIPR-20260920-001
+  member: member.ai.claude.cowork
+  product: Cowork / Claude
+  project: project.x64base.runtime
+  lanes:
+  - AIF-062
+  - AIF-050
+  role: contributing_agent_evidence_tracking_and_portal_repair
+  authored_by: member.ai.claude.cowork
+  planned_by: member.derald
+  owner: member.derald
+  steward: member.ai.claude.cowork
+  git:
+    branch: development
+    baseline: 0b8446308
+  chat_handle: claude-cowork-20260920-evidence-and-portal
+  handle_binding: SELF_REPORTED
+  started: 2026-09-20
+  closeouts:
+  - docs/maintenance/SESSION_CLOSEOUT_EVIDENCE_TRACKING_AND_PORTAL_2026-09-20.md
+  reports:
+  - AIPR-20260920-001
+  artifacts:
+  - docs/agents/GOOD_NEIGHBOR_WIDOWED_EVIDENCE_2026-09-20.md
+  - docs/maintenance/SESSION_CLOSEOUT_EVIDENCE_TRACKING_AND_PORTAL_2026-09-20.md
+  - labtalk/ai_portal/PORTAL_SEARCH_MAP_V1.md
+  - labtalk/ai_portal/AI_ENGINEERING_STANDARDS_SEED_V1.md
+  - docs/maintenance/BETA1_E1_GATE_FALSIFICATION_FINDINGS_2026-08-09.md
+  - docs/ai-friendly/AI_FRIENDLY_DASHBOARD_V1.md
+  notes: 'Good Neighbor pass on 5 citations the strict drift gate reported untracked (4 files, 3 August
+    sessions), committed unedited on their authors'' behalf. Two further widows found because committing
+    pulls citations into cited-paths scope: one run fragment and one governance file, each a single miss
+    whose siblings were tracked. One false positive retired with cite-check:ignore -- a path inside a
+    reproduction script that creates and deletes it. Portal: run_gates.py was absent from every portal
+    surface and the standards seed carried a perishable literal stale on both halves. Left open: AIPR-20260809-001
+    has no run fragment, not filed on a guess. Method finding recorded: this session resumed from a 2026-08-02
+    compaction summary and operated stale for several exchanges, caught by the tree contradicting it rather
+    than by the two instruments that exist for it.'
+  status: complete
+- run_id: CLAUDE-20261203-ODBC-INSPECT
+  member: member.ai.claude
+  product: Claude Code
+  project: project.x64base.odbc
+  lanes:
+  - AIF-177
+  role: odbc_inspection_harness
+  authored_by: member.ai.claude
+  planned_by: member.derald
+  owner: member.derald
+  steward: member.ai.codex
+  git:
+    branch: development
+    baseline: bd2b42d67
+  chat_handle: CLAUDE-20261203-ODBC-INSPECT
+  handle_binding: SELF_REPORTED
+  started: 2026-12-03
+  closeouts:
+  - docs/maintenance/SESSION_CLOSEOUT_ODBC_INSPECTION_HARNESS_2026-12-03.md
+  reports:
+  - AIPR-20261203-051
+  artifacts:
+  - tools/odbc_inspect/README.md
+  - tools/odbc_inspect/Invoke-OdbcInspection.ps1
+  - tools/odbc_inspect/OdbcProbeRunner.ps1
+  - tools/odbc_inspect/OdbcProbe.cs
+  - tools/odbc_inspect/probes.psd1
+  - tools/odbc_inspect/fixture_gen.cpp
+  - tools/odbc_inspect/CMakeLists.txt
+  - tools/odbc_inspect/reports/ODBC_INSPECTION_20261203-142130.md
+  - docs/maintenance/X64BASE_ODBC_SQLSEL_SEAM_HANDOFF_V1.md
+  - labtalk/ai_portal/PORTAL_SEARCH_MAP_V1.md
+  notes: 'Live demo of the AIF-177 ODBC driver through the Windows Driver Manager, then a repeatable inspection
+    harness (tools/odbc_inspect) that builds bindings/odbc unchanged into build-odbc-inspect, generates
+    fixtures, runs a probe matrix with PASS / KNOWN-GAP / GAP-CLOSED / FAIL verdicts, writes dated reports
+    compared with the previous one, and registers ctest odbc_inspection_matrix. Baseline on committed
+    ODBC-008 plus uncommitted ODBC-009: gate PASS, 34 pass, 9 known gaps. No file under bindings/odbc
+    was edited; Codex''s ODBC-009 working tree untouched.'
+  status: complete
+- run_id: CLAUDE-20261204-ODBC-018
+  member: member.ai.claude
+  product: Claude Code
+  project: project.x64base.odbc
+  owner: member.derald
+  steward: member.ai.codex
+  authored_by: member.ai.claude
+  planned_by: member.derald
+  role: readonly_odbc_completion
+  started: 2026-12-04
+  lanes:
+  - AIF-177
+  status: complete
+  closeouts:
+  - docs/maintenance/SESSION_CLOSEOUT_ODBC018_2026-12-04.md
+  reports:
+  - AIPR-20261204-018
+  notes: D7 binary memo, General refusal and JOIN-source pruning, done while Codex was out of usage. VFP
+    FPT reads remain a separate lane. No push.
+- run_id: CODEX-20261013-HARVEST-APPLY-001
+  member: member.ai.codex
+  product: Codex
+  project: project.x64base.runtime
+  lanes:
+  - AIF-171
+  role: contributing_agent_canonical_help_meta_harvest_apply
+  authored_by: member.ai.codex
+  planned_by: member.derald
+  owner: member.derald
+  steward: member.ai.codex
+  git:
+    branch: development
+    baseline: a48a709e968d8c208b6c19bd699028f0d25ade3e
+  chat_handle: CODEX-20261013-HARVEST-APPLY-001
+  handle_binding: SELF_REPORTED
+  started: 2026-10-13
+  continues_run: CODEX-20261013-HELP-REFRESH-001
+  closeouts:
+  - docs/maintenance/SESSION_CLOSEOUT_AIF171_CANONICAL_HARVEST_APPLY_2026-10-13.md
+  reports:
+  - AIPR-20261013-002
+  artifacts:
+  - docs/maintenance/SESSION_CLOSEOUT_AIF171_CANONICAL_HARVEST_APPLY_2026-10-13.md
+  - docs/maintenance/AIF171_GUARDED_HELP_STORE_REFRESH_LANE_V1.md
+  - docs/maintenance/lanes/full_stack_documentation/runs/CODEX-20261013-HELP-REFRESH-001/harvest_promotion_plan_v2/OWNER_AUTHORIZATION_CANONICAL_HARVEST_APPLY_2026-10-13.md
+  - docs/maintenance/lanes/full_stack_documentation/runs/CODEX-20261013-HELP-REFRESH-001/harvest_promotion_plan_v2/help_meta_harvest_apply_result.json
+  - labtalk/registries/current_fullstack_doc_push.yaml
+  status: complete
+  notes: Maintainer authorized the exact AIF-171 plan and mutation-ledger hashes for seven canonical HELP/META
+    harvest replacements. Guarded apply status APPLIED, rollback zero, all target/backup/staged hashes
+    verified, and canonical E5 passes 14/14. Full-stack preflight steps 1 through 8 pass; downstream website
+    authority step 9 remains separate and correctly reports three stale fields.
+- run_id: CODEX-20261013-MANUAL-GATE6-001
+  member: member.ai.codex
+  product: Codex
+  project: project.x64base.runtime
+  lanes:
+  - AIF-171
+  role: contributing_agent_manual_gate6_candidate
+  authored_by: member.ai.codex
+  planned_by: member.derald
+  owner: member.derald
+  steward: member.ai.codex
+  git:
+    branch: development
+    baseline: a48a709e968d8c208b6c19bd699028f0d25ade3e
+  chat_handle: CODEX-20261013-MANUAL-GATE6-001
+  handle_binding: SELF_REPORTED
+  started: 2026-10-13
+  continues_run: CODEX-20261013-HARVEST-APPLY-001
+  closeouts:
+  - docs/maintenance/SESSION_CLOSEOUT_AIF171_MANUAL_GATE6_CANDIDATE_2026-10-13.md
+  reports:
+  - AIPR-20261013-003
+  artifacts:
+  - docs/maintenance/SESSION_CLOSEOUT_AIF171_MANUAL_GATE6_CANDIDATE_2026-10-13.md
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/GATE4_STATUS_APPROVAL_REQUEST_V1.md
+  - docs/manuals/developer/manualgen/generated/manualgen_command_reference_candidates/MANRUN-20261013T133812Z-5BAD6CFF/command_reference_candidate_manifest.json
+  - docs/manuals/developer/manualgen/generated/manualgen_publication_structure_candidates/MANRUN-20261013T133816Z-7CEC97CA/manual_publication_structure_manifest.json
+  - labtalk/registries/current_fullstack_doc_push.yaml
+  status: awaiting_owner_decision
+  notes: Gate 6 entry and five-stage candidate chain pass against the canonical 14-file harvest. The command
+    candidate has 164/164 pages and the structure candidate is an ALREADY_NORMALIZED_NOOP with an empty
+    status ledger. No approval record was created; the exact zero-row owner decision is pending.
+- run_id: CODEX-20261014-DOTHELP-ROUTER-001
+  member: member.ai.codex
+  product: Codex
+  project: project.x64base.runtime
+  lanes:
+  - AIF-171
+  role: contributing_agent_dotref_router_parity
+  authored_by: member.ai.codex
+  planned_by: member.derald
+  owner: member.derald
+  steward: member.ai.codex
+  git:
+    branch: development
+    baseline: a48a709e968d8c208b6c19bd699028f0d25ade3e
+  chat_handle: CODEX-20261014-DOTHELP-ROUTER-001
+  handle_binding: SELF_REPORTED
+  started: 2026-10-14
+  continues_run: DOCFLUSH-20261013-002
+  closeouts:
+  - docs/maintenance/SESSION_CLOSEOUT_AIF171_DOTREF_ROUTER_PARITY_2026-10-14.md
+  reports:
+  - AIPR-20261014-001
+  artifacts:
+  - docs/maintenance/SESSION_CLOSEOUT_AIF171_DOTREF_ROUTER_PARITY_2026-10-14.md
+  - docs/maintenance/AIF171_GUARDED_HELP_STORE_REFRESH_LANE_V1.md
+  - docs/maintenance/lanes/full_stack_documentation/DOTREF_M3_DB_CATALOG_AND_EMITTER_SPEC_V1.md
+  - docs/maintenance/lanes/full_stack_documentation/runs/CODEX-20261014-DOTHELP-ROUTER-001/router_parity_v5/router_parity_summary.json
+  - tools/fullstack_docs/verify_dotref_router_parity_v1.py
+  status: complete
+  notes: The three post-M3E routing advisories are closed. The rebuilt runtime resolves all 268 approved
+    DOTREF members through both DOTHELP and HELP /DOT with zero exceptions while retaining usage, bare
+    predicate-help, and shell VAR behavior.
+- run_id: CODEX-20261014-GATE4-PLAN-001
+  member: member.ai.codex
+  product: Codex
+  project: project.x64base.runtime
+  lanes:
+  - AIF-171
+  role: contributing_agent_manual_gate4_plan
+  authored_by: member.ai.codex
+  planned_by: member.derald
+  owner: member.derald
+  steward: member.ai.codex
+  git:
+    branch: development
+    baseline: fbfb651ac967456efaf826d1d7aedc7dd52849d0
+  chat_handle: CODEX-20261014-GATE4-PLAN-001
+  handle_binding: SELF_REPORTED
+  started: 2026-10-14
+  continues_run: CODEX-20261013-MANUAL-GATE6-001
+  closeouts:
+  - docs/maintenance/SESSION_CLOSEOUT_AIF171_MANUAL_GATE4_PLAN_2026-10-14.md
+  - docs/maintenance/SESSION_CLOSEOUT_AIF171_MANUAL_GATE4_APPLY_2026-10-14.md
+  reports:
+  - AIPR-20261014-002
+  - AIPR-20261014-003
+  artifacts:
+  - docs/maintenance/SESSION_CLOSEOUT_AIF171_MANUAL_GATE4_PLAN_2026-10-14.md
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/gate4_status_approval.json
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/GATE4_APPLY_APPROVAL_REQUEST_V1.md
+  - docs/manuals/developer/manualgen/generated/manualgen_gate4_acceptance_plans/MANRUN-20261015T022545Z-48908677/gate4_acceptance_plan_manifest.json
+  - docs/manuals/developer/manualgen/generated/manualgen_gate4_acceptance_plans/MANRUN-20261015T022545Z-48908677/gate4_planned_mutations.csv
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/gate4_apply_authorization.json
+  - docs/manuals/developer/manualgen/backups/docflush_gate4_acceptance_MANRUN-20261015T022923Z-52388AF3/gate4_acceptance_execution_manifest.json
+  - labtalk/registries/current_fullstack_doc_push.yaml
+  status: complete
+  notes: The zero-row disposition, exact plan, owner authorization and guarded Gate 4 canonical apply
+    are complete. All 168 rows applied with zero findings and full before/after hash proof. Gate 7 development
+    closeout remains next.
+- run_id: CODEX-20261014-GATE7-REVIEW-001
+  member: member.ai.codex
+  product: Codex
+  project: project.x64base.runtime
+  lanes:
+  - AIF-171
+  role: contributing_agent_manual_gate7_review
+  authored_by: member.ai.codex
+  planned_by: member.derald
+  owner: member.derald
+  steward: member.ai.codex
+  git:
+    branch: development
+    baseline: fbfb651ac967456efaf826d1d7aedc7dd52849d0
+  chat_handle: CODEX-20261014-GATE7-REVIEW-001
+  handle_binding: SELF_REPORTED
+  started: 2026-10-14
+  continues_run: CODEX-20261014-GATE4-PLAN-001
+  closeouts:
+  - docs/maintenance/SESSION_CLOSEOUT_AIF171_MANUAL_GATE7_REVIEW_2026-10-14.md
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/GATE7_CLOSEOUT_V1.md
+  reports:
+  - AIPR-20261014-004
+  artifacts:
+  - docs/maintenance/SESSION_CLOSEOUT_AIF171_MANUAL_GATE7_REVIEW_2026-10-14.md
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/GATE7_CLOSEOUT_V1.md
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/GATE7_CANDIDATE_REPAIR_APPROVAL_REQUEST_V1.md
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/gate7_pointer_review/manual_documentation_pointer_audit_v1.json
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/gate7_pointer_review/manual_publication_readiness_v1.json
+  - labtalk/registries/current_fullstack_doc_push.yaml
+  status: complete_with_finding
+  notes: Gate 7 closed the development-tree review. The active reader chain is exact and publication-readiness
+    is 26/26 PASS. An untracked historical Python rebuild candidate has a physical hash that differs from
+    its manifest. Exact declared bytes were found in an ignored pre-promotion backup, and a guarded repair
+    now awaits explicit approval. Publication and website work were not entered.
+- run_id: CODEX-20261015-GATE7-CANDIDATE-REPAIR-001
+  member: member.ai.codex
+  product: Codex
+  project: project.x64base.runtime
+  lanes:
+  - AIF-171
+  role: contributing_agent_gate7_candidate_repair
+  authored_by: member.ai.codex
+  planned_by: member.derald
+  owner: member.derald
+  steward: member.ai.codex
+  git:
+    branch: development
+    baseline: fbfb651ac967456efaf826d1d7aedc7dd52849d0
+  chat_handle: CODEX-20261015-GATE7-CANDIDATE-REPAIR-001
+  handle_binding: SELF_REPORTED
+  started: 2026-10-15
+  continues_run: CODEX-20261014-GATE7-REVIEW-001
+  closeouts:
+  - docs/maintenance/SESSION_CLOSEOUT_AIF171_GATE7_CANDIDATE_REPAIR_2026-10-15.md
+  reports:
+  - AIPR-20261015-001
+  artifacts:
+  - docs/maintenance/SESSION_CLOSEOUT_AIF171_GATE7_CANDIDATE_REPAIR_2026-10-15.md
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/GATE7_CLOSEOUT_V1.md
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/GATE7_CANDIDATE_REPAIR_APPROVAL_REQUEST_V1.md
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/gate7_candidate_repair/candidate_repair_execution_v1.json
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/gate7_candidate_repair/candidate_before_restore_C1757C6A.md
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/gate7_pointer_review/manual_documentation_pointer_audit_v1.json
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/gate7_pointer_review/manual_publication_readiness_v1.json
+  - labtalk/registries/current_fullstack_doc_push.yaml
+  status: complete
+  notes: The approved rollback-first repair restored the historical candidate to its declared 5C4533...F923A
+    bytes. Both audits remain green except for the one intentional publication-role separation REVIEW.
+    Phase 8 and website work were not entered.
+- run_id: CODEX-20261015-PHASE8-M1-APPLY-001
+  member: member.ai.codex
+  product: Codex
+  project: project.x64base.runtime
+  lanes:
+  - AIF-171
+  role: contributing_agent_phase8_m1_apply
+  authored_by: member.ai.codex
+  planned_by: member.derald
+  owner: member.derald
+  steward: member.ai.codex
+  git:
+    branch: development
+    baseline: fbfb651ac967456efaf826d1d7aedc7dd52849d0
+  chat_handle: CODEX-20261015-PHASE8-M1-APPLY-001
+  handle_binding: SELF_REPORTED
+  started: 2026-10-15
+  continues_run: CODEX-20261015-PHASE8-REPAIR-PLAN-001
+  closeouts:
+  - docs/maintenance/SESSION_CLOSEOUT_AIF171_PHASE8_M1_APPLY_2026-10-15.md
+  reports:
+  - AIPR-20261015-004
+  artifacts:
+  - docs/maintenance/SESSION_CLOSEOUT_AIF171_PHASE8_M1_APPLY_2026-10-15.md
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/PHASE8_REPAIR_M1_RESULT_V1.md
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/phase8_repair_plan/phase8_repair_m1_result_v1.json
+  - src/tests/test_help_router.cpp
+  - tools/fullstack_docs/derive_documentation_progress.py
+  - tools/fullstack_docs/tests/test_derive_documentation_progress_run_selection.py
+  - labtalk/registries/current_fullstack_doc_push.yaml
+  status: complete
+  notes: 'M1 applied exactly and accepted: 20 tests pass, source coverage is 1126/1126, and governed site-run
+    selection emits a real verdict. M2 guarded HELP refresh planning is next; HELP, harvest, website,
+    publication, staging, commit, push, and deployment were not entered.'
+- run_id: CODEX-20261015-PHASE8-M2-PLAN-001
+  member: member.ai.codex
+  product: Codex
+  project: project.x64base.runtime
+  lanes:
+  - AIF-171
+  role: contributing_agent_phase8_m2_guarded_help_planner
+  authored_by: member.ai.codex
+  planned_by: member.derald
+  owner: member.derald
+  steward: member.ai.codex
+  git:
+    branch: development
+    baseline: fbfb651ac967456efaf826d1d7aedc7dd52849d0
+  chat_handle: CODEX-20261015-PHASE8-M2-PLAN-001
+  handle_binding: SELF_REPORTED
+  started: 2026-10-15
+  continues_run: CODEX-20261015-PHASE8-M1-APPLY-001
+  closeouts:
+  - docs/maintenance/SESSION_CLOSEOUT_AIF171_PHASE8_M2_PLAN_2026-10-15.md
+  reports:
+  - AIPR-20261015-005
+  artifacts:
+  - docs/maintenance/SESSION_CLOSEOUT_AIF171_PHASE8_M2_PLAN_2026-10-15.md
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/PHASE8_REPAIR_M2_APPROVAL_REQUEST_V1.md
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/phase8_repair_m2/HELP_REFRESH_M2_COMMANDS.dts
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/phase8_repair_m2/guarded_help_refresh_plan_v1.json
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/phase8_repair_m2/m2_plan_result_v1.json
+  - tools/fullstack_docs/guarded_help_refresh.py
+  - tools/fullstack_docs/tests/test_guarded_help_refresh.py
+  - labtalk/registries/current_fullstack_doc_push.yaml
+  status: complete
+  notes: Fresh runtime built; guarded control hardened to run the exact bound executable, use run-specific
+    markers, and keep semantic validation on the active interpreter. The 39-file HELP plan is ready for
+    separate M3 approval; no HELP or downstream consumer mutation occurred.
+- run_id: CODEX-20261015-PHASE8-M3-APPLY-001
+  member: member.ai.codex
+  product: Codex
+  project: project.x64base.runtime
+  lanes:
+  - AIF-171
+  role: contributing_agent_phase8_m3_guarded_help_apply
+  authored_by: member.ai.codex
+  planned_by: member.derald
+  owner: member.derald
+  steward: member.ai.codex
+  git:
+    branch: development
+    baseline: fbfb651ac967456efaf826d1d7aedc7dd52849d0
+  chat_handle: CODEX-20261015-PHASE8-M3-APPLY-001
+  handle_binding: SELF_REPORTED
+  started: 2026-10-15
+  continues_run: CODEX-20261015-PHASE8-M2-PLAN-001
+  closeouts:
+  - docs/maintenance/SESSION_CLOSEOUT_AIF171_PHASE8_M3_APPLY_2026-10-15.md
+  reports:
+  - AIPR-20261015-006
+  artifacts:
+  - docs/maintenance/SESSION_CLOSEOUT_AIF171_PHASE8_M3_APPLY_2026-10-15.md
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/PHASE8_REPAIR_M3_APPLY_RESULT_V1.md
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/PHASE8_REPAIR_M3_RETRY_APPROVAL_REQUEST_V1.md
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/PHASE8_REPAIR_M3_RESULT_V1.md
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/phase8_repair_m3/guarded_help_refresh_retry_plan_v1.json
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/phase8_repair_m3/guarded_help_refresh_retry_authorization_v1.json
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/phase8_repair_m3/guarded_help_refresh_retry_execution_v1.json
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/phase8_repair_m3/help_refresh_m3_retry_transcript.txt
+  - tools/fullstack_docs/guarded_help_refresh.py
+  - tools/fullstack_docs/tests/test_guarded_help_refresh.py
+  - labtalk/registries/current_fullstack_doc_push.yaml
+  status: complete
+  notes: M3 refreshed and independently validated the canonical HELP store after one safe failed-and-rolled-back
+    attempt and one newly authorized corrected retry. M4 harvest export and promotion require a separate
+    plan, ledger, and approval.
+- run_id: CODEX-20261015-PHASE8-M4-APPLY-M5-REMEASURE-001
+  member: member.ai.codex
+  product: Codex
+  project: project.x64base.runtime
+  lanes:
+  - AIF-171
+  role: contributing_agent_phase8_m4_apply_m5_remeasure
+  authored_by: member.ai.codex
+  planned_by: member.derald
+  owner: member.derald
+  steward: member.ai.codex
+  git:
+    branch: development
+    baseline: fbfb651ac967456efaf826d1d7aedc7dd52849d0
+  chat_handle: CODEX-20261015-PHASE8-M4-APPLY-M5-REMEASURE-001
+  handle_binding: SELF_REPORTED
+  started: 2026-10-15
+  continues_run: CODEX-20261015-PHASE8-M4-PLAN-001
+  closeouts:
+  - docs/maintenance/SESSION_CLOSEOUT_AIF171_PHASE8_M4_APPLY_M5_REMEASURE_2026-10-15.md
+  reports:
+  - AIPR-20261015-008
+  artifacts:
+  - docs/maintenance/SESSION_CLOSEOUT_AIF171_PHASE8_M4_APPLY_M5_REMEASURE_2026-10-15.md
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/PHASE8_REPAIR_M4_APPLY_RESULT_V1.md
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/PHASE8_REPAIR_M5_REMEASURE_RESULT_V1.md
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/FULL_STACK_DOC_PUSH_RECIPE_BOOK_REWRITE_READINESS_V1.md
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/phase8_repair_m4/harvest_promotion_plan_v1/OWNER_AUTHORIZATION_CANONICAL_HARVEST_APPLY_2026-10-15.md
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/phase8_repair_m4/harvest_promotion_plan_v1/help_meta_harvest_apply_result.json
+  - labtalk/registries/current_fullstack_doc_push.yaml
+  status: complete
+  notes: M4 applied and independently validated seven canonical HELP/META harvest replacements. Report-only
+    M5 found development inputs green and the website progress authority six fields stale. Recipe-book
+    rewrite readiness is recorded; the stable recipe was not rewritten.
+- run_id: CODEX-20261015-PHASE8-M4-PLAN-001
+  member: member.ai.codex
+  product: Codex
+  project: project.x64base.runtime
+  lanes:
+  - AIF-171
+  role: contributing_agent_phase8_m4_harvest_plan
+  authored_by: member.ai.codex
+  planned_by: member.derald
+  owner: member.derald
+  steward: member.ai.codex
+  git:
+    branch: development
+    baseline: fbfb651ac967456efaf826d1d7aedc7dd52849d0
+  chat_handle: CODEX-20261015-PHASE8-M4-PLAN-001
+  handle_binding: SELF_REPORTED
+  started: 2026-10-15
+  continues_run: CODEX-20261015-PHASE8-M3-APPLY-001
+  closeouts:
+  - docs/maintenance/SESSION_CLOSEOUT_AIF171_PHASE8_M4_PLAN_2026-10-15.md
+  reports:
+  - AIPR-20261015-007
+  artifacts:
+  - docs/maintenance/SESSION_CLOSEOUT_AIF171_PHASE8_M4_PLAN_2026-10-15.md
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/PHASE8_REPAIR_M4_APPROVAL_REQUEST_V1.md
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/phase8_repair_m4/harvest_promotion_plan_v1/help_meta_harvest_promotion_plan.json
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/phase8_repair_m4/harvest_promotion_plan_v1/help_meta_harvest_mutation_ledger.json
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/phase8_repair_m4/harvest_promotion_plan_v1/HELP_META_HARVEST_PROMOTION_REVIEW.md
+  - labtalk/registries/current_fullstack_doc_push.yaml
+  status: complete
+  notes: M4 exported and validated a fresh engine-backed HELP/META candidate, then built a seven-row report-only
+    promotion plan and ledger. Canonical apply is awaiting separate hash-bound owner authorization.
+- run_id: CODEX-20261015-PHASE8-PREFLIGHT-001
+  member: member.ai.codex
+  product: Codex
+  project: project.x64base.runtime
+  lanes:
+  - AIF-171
+  role: contributing_agent_phase8_entry_preflight
+  authored_by: member.ai.codex
+  planned_by: member.derald
+  owner: member.derald
+  steward: member.ai.codex
+  git:
+    branch: development
+    baseline: fbfb651ac967456efaf826d1d7aedc7dd52849d0
+  chat_handle: CODEX-20261015-PHASE8-PREFLIGHT-001
+  handle_binding: SELF_REPORTED
+  started: 2026-10-15
+  continues_run: CODEX-20261015-GATE7-CANDIDATE-REPAIR-001
+  closeouts:
+  - docs/maintenance/SESSION_CLOSEOUT_AIF171_PHASE8_ENTRY_PREFLIGHT_2026-10-15.md
+  reports:
+  - AIPR-20261015-002
+  artifacts:
+  - docs/maintenance/SESSION_CLOSEOUT_AIF171_PHASE8_ENTRY_PREFLIGHT_2026-10-15.md
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/PHASE8_ENTRY_CHECK_V1.md
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/phase8_entry_preflight/phase8_entry_result_v1.json
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/phase8_entry_preflight/help_meta_harvest_freshness_v1.json
+  - labtalk/registries/current_fullstack_doc_push.yaml
+  status: complete
+  notes: Phase 8 remains closed. E2 and E3 fail currentness/coverage, E8 remains unapproved, and the site
+    present-state deriver selects the wrong run class. The run was report-only and made no consumer or
+    publication mutation.
+- run_id: CODEX-20261015-PHASE8-REPAIR-PLAN-001
+  member: member.ai.codex
+  product: Codex
+  project: project.x64base.runtime
+  lanes:
+  - AIF-171
+  role: contributing_agent_phase8_repair_planner
+  authored_by: member.ai.codex
+  planned_by: member.derald
+  owner: member.derald
+  steward: member.ai.codex
+  git:
+    branch: development
+    baseline: fbfb651ac967456efaf826d1d7aedc7dd52849d0
+  chat_handle: CODEX-20261015-PHASE8-REPAIR-PLAN-001
+  handle_binding: SELF_REPORTED
+  started: 2026-10-15
+  continues_run: CODEX-20261015-PHASE8-PREFLIGHT-001
+  closeouts:
+  - docs/maintenance/SESSION_CLOSEOUT_AIF171_PHASE8_REPAIR_PLAN_2026-10-15.md
+  reports:
+  - AIPR-20261015-003
+  artifacts:
+  - docs/maintenance/SESSION_CLOSEOUT_AIF171_PHASE8_REPAIR_PLAN_2026-10-15.md
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/PHASE8_REPAIR_APPROVAL_REQUEST_V1.md
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/phase8_repair_plan/phase8_repair_plan_v1.json
+  - docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/phase8_repair_plan/phase8_repair_source_patch_v1.diff
+  - labtalk/registries/current_fullstack_doc_push.yaml
+  status: complete
+  notes: Hash-bound M1 repair plan is ready for owner review. It covers one source banner, governed run
+    selection, and selector tests only. HELP, harvest, website, publication, staging, commit, push, and
+    deployment remain excluded.
+- run_id: CODEX-20261121-REGRESSION
+  member: member.ai.codex
+  product: Codex
+  project: project.x64base.runtime
+  lanes:
+  - AIF-174
+  role: contributing_agent
+  authored_by: member.ai.codex
+  owner: member.derald
+  committer: member.derald
+  git:
+    branch: development
+    baseline: eef247ce425308f5fb9647b6c14e3001c38dc5dd
+    head: e6de8233f907855ab798fcc697150595ae4948da
+  chat_handle: CODEX-20261121-REGRESSION
+  handle_binding: SELF_REPORTED
+  started: 2026-11-21
+  closeouts:
+  - docs/maintenance/AIF174_GOOD_NEIGHBOR_CLOSEOUT_V1.md
+  status: closed
+- run_id: CODEX-20261201-ODBC-001
+  member: member.ai.codex
+  product: Codex
+  project: project.x64base.odbc
+  owner: member.derald
+  steward: member.ai.codex
+  authored_by: member.ai.codex
+  planned_by: member.derald
+  role: odbc_discovery
+  chat_handle: CODEX-20261201-ODBC-001
+  handle_binding: SELF_REPORTED
+  started: 2026-12-01
+  lanes:
+  - AIF-177
+  status: complete
+  closeouts:
+  - docs/maintenance/SESSION_CLOSEOUT_ODBC_DISCOVERY_2026-12-01.md
+  reports:
+  - AIPR-20261201-001
+  artifacts:
+  - docs/maintenance/X64BASE_ODBC_PDLC_V1.md
+  - docs/maintenance/X64BASE_ODBC_SESSION_SPIKE_V1.md
+  notes: 'Opening discovery slice only: durable Agile PDLC charter, source-evidenced session-boundary
+    findings and Portal registration. The program remains active. No driver build, runtime proof, DSN
+    installation or publication. Next slice: executable connection-context and typed-result adapter spike.'
+- run_id: CODEX-20261201-ODBC-002
+  member: member.ai.codex
+  product: Codex
+  project: project.x64base.odbc
+  owner: member.derald
+  steward: member.ai.codex
+  authored_by: member.ai.codex
+  planned_by: member.derald
+  role: odbc_native_session_spike
+  chat_handle: CODEX-20261201-ODBC-002
+  handle_binding: SELF_REPORTED
+  started: 2026-12-01
+  lanes:
+  - AIF-177
+  status: complete
+  closeouts:
+  - docs/maintenance/SESSION_CLOSEOUT_ODBC_NATIVE_SPIKE_2026-12-01.md
+  reports:
+  - AIPR-20261201-002
+  artifacts:
+  - bindings/odbc/README.md
+  - docs/contracts/X64BASE_ODBC_SPIKE_CONTRACT_V1.md
+  - labtalk/proofs/runs/20261201_aif177_native_session/ctest.txt
+  notes: Native ownership sub-spike passed; SQL and ODBC driver integration remain open.
+- run_id: CODEX-20261201-ODBC-003
+  member: member.ai.codex
+  product: Codex
+  project: project.x64base.odbc
+  owner: member.derald
+  steward: member.ai.codex
+  authored_by: member.ai.codex
+  planned_by: member.derald
+  role: odbc_native_readonly
+  chat_handle: CODEX-20261201-ODBC-003
+  handle_binding: SELF_REPORTED
+  started: 2026-12-01
+  lanes:
+  - AIF-177
+  status: complete
+  closeouts:
+  - docs/maintenance/SESSION_CLOSEOUT_ODBC_READONLY_2026-12-01.md
+  reports:
+  - AIPR-20261201-003
+  artifacts:
+  - bindings/odbc/README.md
+  - docs/contracts/X64BASE_ODBC_SPIKE_CONTRACT_V1.md
+  - labtalk/proofs/runs/20261201_aif177_readonly/ctest.txt
+  notes: Native disk read-only substep passed; SQL and ODBC driver surface remain open.
+- run_id: CODEX-20261201-ODBC-004
+  member: member.ai.codex
+  product: Codex
+  project: project.x64base.odbc
+  owner: member.derald
+  steward: member.ai.codex
+  authored_by: member.ai.codex
+  planned_by: member.derald
+  role: odbc_connection_peer_review
+  chat_handle: CODEX-20261201-ODBC-004
+  handle_binding: SELF_REPORTED
+  started: 2026-12-01
+  lanes:
+  - AIF-177
+  status: complete
+  closeouts:
+  - docs/maintenance/SESSION_CLOSEOUT_ODBC_CONNECTION_2026-12-01.md
+  reports:
+  - AIPR-20261201-004
+  artifacts:
+  - bindings/odbc/README.md
+  - docs/contracts/X64BASE_ODBC_SPIKE_CONTRACT_V1.md
+  - labtalk/proofs/runs/20261201_aif177_connection/ctest.txt
+  notes: Ordered peer-review steps complete; connection CTest 2/2 passed; SQL remains open.
+- run_id: CODEX-20261201-ODBC-005
+  member: member.ai.codex
+  product: Codex
+  project: project.x64base.odbc
+  owner: member.derald
+  steward: member.ai.codex
+  authored_by: member.ai.codex
+  planned_by: member.derald
+  role: odbc_commit_package
+  chat_handle: CODEX-20261201-ODBC-005
+  handle_binding: SELF_REPORTED
+  started: 2026-12-01
+  lanes:
+  - AIF-177
+  status: complete
+  closeouts:
+  - docs/maintenance/SESSION_CLOSEOUT_ODBC_COMMIT_PACKAGE_2026-12-01.md
+  reports:
+  - AIPR-20261201-005
+  artifacts:
+  - tools/odbc/prepare_commit.py
+  - docs/maintenance/X64BASE_ODBC_SQL_INTEGRATION_V1.md
+  notes: Scoped candidate validated; owner commit pending. SQLsel handoffs inspected; source unchanged.
+- run_id: CODEX-20261202-ODBC-006
+  member: member.ai.codex
+  product: Codex
+  project: project.x64base.odbc
+  owner: member.derald
+  steward: member.ai.codex
+  authored_by: member.ai.codex
+  planned_by: member.derald
+  role: sqlsel_carrier_extraction
+  chat_handle: CODEX-20261202-ODBC-006
+  handle_binding: SELF_REPORTED
+  started: 2026-12-02
+  lanes:
+  - AIF-177
+  status: complete
+  closeouts:
+  - docs/maintenance/SESSION_CLOSEOUT_ODBC_SQLSEL_EXTRACTION_2026-12-02.md
+  reports:
+  - AIPR-20261202-001
+  artifacts:
+  - include/sqlsel/query_result.hpp
+  - include/sqlsel/tuple_types.hpp
+  - tools/odbc/check_autocommit_failure.py
+  - labtalk/proofs/runs/20261202_aif177_sqlsel/verification.txt
+  notes: Prior 52-file package committed locally as 7c8925620; no push. Carrier extraction authorized
+    for local commit; 18/18 before-after. Autocommit probe RED; context remains next.
+- run_id: CODEX-20261202-ODBC-007
+  member: member.ai.codex
+  product: Codex
+  project: project.x64base.odbc
+  owner: member.derald
+  steward: member.ai.codex
+  authored_by: member.ai.codex
+  planned_by: member.derald
+  role: sqlsel_context_shared_readers
+  chat_handle: CODEX-20261202-ODBC-007
+  handle_binding: SELF_REPORTED
+  started: 2026-12-02
+  lanes:
+  - AIF-177
+  status: complete
+  closeouts:
+  - docs/maintenance/SESSION_CLOSEOUT_ODBC_SQLSEL_CONTEXT_2026-12-02.md
+  reports:
+  - AIPR-20261202-002
+  artifacts:
+  - include/sqlsel/select_context.hpp
+  - src/cli/sqlsel_context_regression.cpp
+  - labtalk/proofs/runs/20261202_aif177_context/verification.txt
+  notes: ODBC-006 committed locally as 255a04c23 after Curated 39/39. Context and shared readers local
+    candidate; exact SQLSEL 18/18, native lock and ODBC connection tests pass. No push.
+- run_id: CODEX-20261203-ODBC-009
+  member: member.ai.codex
+  product: Codex
+  project: project.x64base.odbc
+  owner: member.derald
+  steward: member.ai.codex
+  authored_by: member.ai.codex
+  planned_by: member.derald
+  role: readonly_odbc_completion
+  started: 2026-12-03
+  lanes:
+  - AIF-177
+  status: complete
+  closeouts:
+  - docs/maintenance/SESSION_CLOSEOUT_ODBC009_2026-12-03.md
+  reports:
+  - AIPR-20261203-052
+  notes: ODBC-009 inspected PASS with zero FAIL; catalogs assigned to Claude, remaining type and memo
+    gaps next for Codex. No push.
+- run_id: CODEX-20261203-ODBC-010
+  member: member.ai.codex
+  product: Codex
+  project: project.x64base.odbc
+  owner: member.derald
+  steward: member.ai.codex
+  authored_by: member.ai.codex
+  planned_by: member.derald
+  role: readonly_odbc_completion
+  started: 2026-12-03
+  lanes:
+  - AIF-177
+  status: complete
+  closeouts:
+  - docs/maintenance/SESSION_CLOSEOUT_ODBC010_2026-12-03.md
+  reports:
+  - AIPR-20261203-053
+  notes: Three type conversion gaps closed; inspection 37 PASS, zero FAIL; SQLSEL 18/18, full CTest 45/45.
+    No push.
+- run_id: CODEX-20261204-ODBC-016
+  member: member.ai.codex
+  product: Codex
+  project: project.x64base.odbc
+  owner: member.derald
+  steward: member.ai.codex
+  authored_by: member.ai.codex
+  planned_by: member.derald
+  role: readonly_odbc_completion
+  started: 2026-12-04
+  lanes:
+  - AIF-177
+  status: complete
+  closeouts:
+  - docs/maintenance/SESSION_CLOSEOUT_ODBC016_2026-12-04.md
+  reports:
+  - AIPR-20261204-016
+  notes: Client labels omit qualifiers; explicit AS and internal names preserved. Inspection 78 PASS and
+    two memo gaps; SQLSEL 18/18; full CTest 45/45. No push.
+- run_id: CODEX-20261204-ODBC-017
+  member: member.ai.codex
+  product: Codex
+  project: project.x64base.odbc
+  owner: member.derald
+  steward: member.ai.codex
+  authored_by: member.ai.codex
+  planned_by: member.derald
+  role: readonly_odbc_completion
+  started: 2026-12-04
+  lanes:
+  - AIF-177
+  status: complete
+  closeouts:
+  - docs/maintenance/SESSION_CLOSEOUT_ODBC017_2026-12-04.md
+  reports:
+  - AIPR-20261204-017
+  notes: D7 text memo acceptance; both original gaps closed. Binary/General and source-field dependency
+    pruning remain. No push.
 current_by_lane:
   AIF-045: AIPR-20260722-005
   AIF-046: AIPR-20260722-007
-  AIF-050: AIPR-20260725-001
+  AIF-050: AIPR-20260920-001
   AIF-052: AIPR-20260725-001
   AIF-053: AIPR-20260725-001
   AIF-054: AIPR-20260725-001
@@ -979,7 +1784,7 @@ current_by_lane:
   AIF-059: AIPR-20260725-001
   AIF-060: AIPR-20260725-001
   AIF-061: AIPR-20260725-001
-  AIF-062: AIPR-20260725-001
+  AIF-062: AIPR-20260920-001
   AIF-069: AIPR-20260727-001
   AIF-070: AIPR-20260812-002
   AIF-074: AIPR-20260729-001
@@ -991,11 +1796,15 @@ current_by_lane:
   AIF-105: AIPR-20260810-005
   AIF-106: AIPR-20260810-006
   AIF-120: AIPR-20260918-UIDEF-M3
+  AIF-171: CODEX-20261015-PHASE8-REPAIR-PLAN-001
+  AIF-174: CODEX-20261121-REGRESSION
+  AIF-177: CODEX-20261204-ODBC-017
 current_by_project:
   project.ai_friendly: AIPR-20260725-001
   project.ai_systems.integration: AIPR-20260816-003
   project.labtalk.historical_database_migration: AIPR-20260810-005
   project.x64base.gui: AIPR-20260918-UIDEF-M3
   project.x64base.identity: AIPR-20260722-005
-  project.x64base.runtime: AIPR-20260812-002
+  project.x64base.odbc: CODEX-20261204-ODBC-017
+  project.x64base.runtime: CODEX-20261121-REGRESSION
   project.x64base.website: AIPR-20260810-006

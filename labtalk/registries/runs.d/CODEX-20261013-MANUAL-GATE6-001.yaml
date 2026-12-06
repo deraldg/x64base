@@ -1,0 +1,34 @@
+run_id: CODEX-20261013-MANUAL-GATE6-001
+member: member.ai.codex
+product: Codex
+project: project.x64base.runtime
+lanes:
+- AIF-171
+role: contributing_agent_manual_gate6_candidate
+authored_by: member.ai.codex
+planned_by: member.derald
+owner: member.derald
+steward: member.ai.codex
+git:
+  branch: development
+  baseline: a48a709e968d8c208b6c19bd699028f0d25ade3e
+chat_handle: CODEX-20261013-MANUAL-GATE6-001
+handle_binding: SELF_REPORTED
+started: 2026-10-13
+continues_run: CODEX-20261013-HARVEST-APPLY-001
+closeouts:
+- docs/maintenance/SESSION_CLOSEOUT_AIF171_MANUAL_GATE6_CANDIDATE_2026-10-13.md
+reports:
+- AIPR-20261013-003
+artifacts:
+- docs/maintenance/SESSION_CLOSEOUT_AIF171_MANUAL_GATE6_CANDIDATE_2026-10-13.md
+- docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/GATE4_STATUS_APPROVAL_REQUEST_V1.md
+- docs/manuals/developer/manualgen/generated/manualgen_command_reference_candidates/MANRUN-20261013T133812Z-5BAD6CFF/command_reference_candidate_manifest.json
+- docs/manuals/developer/manualgen/generated/manualgen_publication_structure_candidates/MANRUN-20261013T133816Z-7CEC97CA/manual_publication_structure_manifest.json
+- labtalk/registries/current_fullstack_doc_push.yaml
+status: awaiting_owner_decision
+notes: >-
+  Gate 6 entry and five-stage candidate chain pass against the canonical 14-file
+  harvest. The command candidate has 164/164 pages and the structure candidate
+  is an ALREADY_NORMALIZED_NOOP with an empty status ledger. No approval record
+  was created; the exact zero-row owner decision is pending.

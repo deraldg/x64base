@@ -1,0 +1,24 @@
+run_id: AIPR-20260810-005
+member: member.ai.codex.local
+product: Codex
+project: project.labtalk.historical_database_migration
+lanes:
+- AIF-105
+role: public_schema_catalog_curator
+authored_by: member.ai.codex.local
+planned_by: member.derald
+owner: member.derald
+committer: member.derald
+git:
+  branch: development
+  baseline: ff5f50058bd4ee5b8c431c47f702836a174f43bf
+  head: ff5f50058bd4ee5b8c431c47f702836a174f43bf
+chat_handle: ''
+handle_binding: NOT_RESOLVABLE
+continues_run: AIPR-20260810-004
+started: 2026-08-10
+closeouts:
+- docs/maintenance/SESSION_CLOSEOUT_DATABASE_SCHEMA_CATALOG_2026-08-10.md
+reports:
+- AIPR-20260810-005
+status: closed

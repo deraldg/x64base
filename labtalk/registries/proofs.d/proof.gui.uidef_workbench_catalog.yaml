@@ -1,0 +1,10 @@
+id: proof.gui.uidef_workbench_catalog
+label: Generated native Workbench saved-catalog inspection
+state: source_defined
+source: docs/maintenance/AIF120_WORKBENCH_FIRST_SLICE_V1.md
+related:
+- gui/uidef/workbench_catalog_test.cpp
+- gui/uidef/verify_workbench.py
+- docs/maintenance/evidence/AIF120_workbench_20260917.txt
+- docs/maintenance/evidence/AIF120_workbench_20260917.png
+notes: Native MSVC build, reader fixtures, actual catalog, filtering/history/layout, shutdown and unchanged hashes passed locally on 2026-09-17. The evidence is uncommitted; do not promote this row to runtime_observed until those artifacts are versioned. Live sessions, hydration, editing, writeback and nested memo expansion remain outside this slice.
