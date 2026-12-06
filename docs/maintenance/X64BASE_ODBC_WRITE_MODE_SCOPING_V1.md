@@ -586,6 +586,9 @@ builds.
   `SQLPutData`, `SQLCancel`) is provided, and a binary memo is written from a
   binary parameter (`SQL_C_BINARY`) as a new Binary object. M(16) token memos
   and engine containers stay `0A000`. See s15.1 WM-10b.
+- **What is left (2026-12-05):** blank-slot reads, PACK/ZAP under a writer,
+  Unicode, growth and size bounds are scoped in
+  `X64BASE_ODBC_MEMO_WRITE_SCOPING_V1.md` (rulings MW1-MW10, steps MW-0..MW-5).
 
 ---
 

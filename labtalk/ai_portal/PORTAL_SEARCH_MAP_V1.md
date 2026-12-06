@@ -16,6 +16,10 @@ Continuation: `docs/maintenance/SESSION_CLOSEOUT_ODBC_CONNECTION_2026-12-01.md`.
 To see what the driver does NOW through the Driver Manager (what works, known
 gaps, refusals), run the inspection harness `tools/odbc_inspect/` (README there;
 dated reports in `tools/odbc_inspect/reports/`, ctest `odbc_inspection_matrix`).
+Memo writes over ODBC: built in WM-10/WM-10b (write-mode scoping s8, s15.1);
+what is left (blank slot, PACK/ZAP locking, Unicode, growth) is
+`docs/maintenance/X64BASE_ODBC_MEMO_WRITE_SCOPING_V1.md`. Callers of
+`xbase::locks`: `grep -l "locks::" src/cli/*.cpp` (PACK and ZAP are absent).
 
 Broad `find` / `grep` over the tree is slow (worse across the mount -- it times out) and wasteful.
 It is the thesis's binding constraint in disguise: "a memory that cannot be reached is,

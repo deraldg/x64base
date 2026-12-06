@@ -1,0 +1,185 @@
+# x64base ODBC memo writes -- what is left, scoping and rulings V1 (AIF-177)
+
+Status: **scoping only, review-needed. No code changed, nothing built or run.**
+Rulings MW1-MW10: section 4, all **[REC]**, none ruled yet.
+Owner: `member.derald`. Author: `member.ai.claude` (project thread "Scope memo
+writes over ODBC"). Date: 2026-12-05 (PT).
+Baseline: `development` at `6a26721b5` (driver 0.3.2, both flavors).
+Lane: AIF-177 (steward `member.ai.codex`). Related: AIF-180 (VFP/dBASE memo
+writer, background), AIF-163 (memo sidecar reclamation), AIF-172 (memo slot
+predicate, one owner), AIF-061 (memo/WAL atomicity), AIF-178 (WAL).
+Read with: `X64BASE_ODBC_WRITE_MODE_SCOPING_V1.md` s8 (OW8) and s15.1
+WM-10/WM-10b; `docs/contracts/X64BASE_ODBC_SPIKE_CONTRACT_V1.md` (ODBC-017,
+ODBC-018, Write mode); `docs/manuals/user/odbc.md` s4 "Memo columns";
+`AIF163_MEMO_SIDECAR_RECLAMATION_LANE_V1.md`; `GENERAL_FIELD_FPT_READS_SCOPING_V1.md`
+s8e (W-a..W-g).
+
+Marks, as in the write-mode scoping doc: **[V]** read at the cited
+`file:line` on the baseline; **[I]** inferred from verified lines, not run;
+**[DOC]** stated by a tree document, not re-checked; **[RULED]** an existing
+owner ruling; **[REC]** a recommendation of this document. Line numbers drift.
+
+---
+
+## 0. Summary
+
+The brief for this thread said memo DML is refused over ODBC. **It is not, as
+of `c6ce577ce` (WM-10, WM-10b, 2026-12-05).** On x64 tables a text memo is
+written from a literal or a parameter, a binary memo from an `SQL_C_BINARY`
+parameter, long values in pieces with `SQLPutData`, and every write is
+copy-on-write: a new DTX object, synced before the commit decision, linked to
+the object it replaces. OW8's second stage is done.
+
+So this document scopes **what is left** for memo writes over ODBC. Ten gaps,
+four of them correctness:
+
+1. **A never-written memo on a CLI-appended row reads as object id
+   2314885530818453536** (eight spaces taken as a number). Over ODBC that row's
+   memo is expected to fail `Memo reference is missing or invalid` instead of
+   reading as empty, and an UPDATE links its new object to that id. [I]
+2. **PACK and ZAP take no table lock** [V], so a CLI PACK can run while an ODBC
+   transaction has staged a memo object that no committed row references yet.
+   PACK keeps only referenced objects and renumbers them, so the commit could
+   then point at nothing or at another row's memo. [I] The write-mode design
+   (s5.2) says PACK is refused under the writer's lock; the code does not do it.
+3. **Non-ASCII text cannot be written into a memo** (`22018`) even though the
+   memo store is UTF-8 and reads already convert UTF-8 to UTF-16 [V].
+4. **The memo sidecar grows without limit under updates.** Every write keeps
+   the old object, and PACK only rewrites the sidecar when rows are deleted
+   [DOC, AIF-163]. There is no PACK MEMO.
+
+The rest are bounds, documentation and things to keep refused. Section 5 orders
+the work into six steps. The first step is probes only, so every [I] above is
+measured before anything is built.
+
+## 1. Plan and assumptions, in plain words
+
+What I did: read the method doc, the write-mode scoping doc, the WM-10 commit,
+the driver and session code, the SQL memo path and the memo slot predicate, then
+wrote down what WM-10 guarantees, what it does not, and what needs an owner
+decision.
+
+Assumptions:
+
+- **x64 tables only** (OW10 [RULED]). dBASE/FoxPro/VFP memo writes stay
+  refused over ODBC; they belong to AIF-180, which never holds up ODBC.
+- **The gold standard is the reference** (owner design rule): ODBC 3.x
+  long-data behaviour, VFP's memo semantics where x64base inherits xBase
+  semantics, SQL Server's `varchar(max)` where a modern client expects it.
+  Where that is costly, the trade-off is spelled out.
+- **Copy-on-write stays.** Nothing here reopens WM-10's design. The owner said
+  "make sure we don't destroy our object oriented memos"; every proposal
+  below keeps engine containers intact and never rewrites an object in place.
+- **One SQL path.** ODBC and CLI SQL share the DML core, so a memo fix to that
+  core changes CLI SQL too. Each step says so.
+
+## 2. Where memo writes stand (measured by WM-10, re-read here)
+
+| # | Fact | Evidence |
+| --- | --- | --- |
+| F1 | Text memo INSERT/UPDATE from a literal or a parameter writes a new `TextUtf8` object and stages its id; the value stays text until every value of the statement passed, so a refused statement leaves no object. | `src/cli/sqlsel_statement.cpp:5481-5493`, `append_memo_objects` `:5564-5640` [V]; probes `write.memo`, `write.memo-insert`, `write.memo-param` [DOC] |
+| F2 | Binary memo written only from `SQL_C_BINARY` (per-statement nonce token beside the SQL text); a binary parameter in a WHERE is `07006`, into another column `0A000`. | `sqlsel_statement.cpp:5461-5479`; `bindings/odbc/src/driver.cpp:1595`, `:1872` [V] |
+| F3 | Data-at-execution (`SQLParamData`, `SQLPutData`, `SQLCancel`) is provided; pieces accumulate in memory (`ParamValue::text`). | `driver.cpp:1640-1672` [V]; `write.memo-dae-*` [DOC] |
+| F4 | Copy-on-write: each write links the new object to the old one (`update_text_id(old_id, ...)`); rollback leaves the new object an orphan; the store takes a kernel lock per write and re-reads its header; it is synced before the write-ahead marker. | `sqlsel_statement.cpp:5582-5627` [V]; WM-10 runs `20261205_aif177_wm10_*` [DOC] |
+| F5 | Refused `0A000`: engine containers (MiniDB, DTWSSNAP, DTSHEMA) as value or as the row's current object; M(16) token memos; non-x64 memos; a binary object under a text column. | `sqlsel_statement.cpp:5484-5492`, `:5592-5610` [V] |
+| F6 | `''` into a text memo writes a new object with an empty payload, not a zero slot. | `append_memo_objects` calls `update_text_id` for every non-NULL value `:5617` [V] |
+| F7 | A zero M(8) slot reads as `""`; the generic decoder treats only `0` as empty. An APPENDed row leaves the slot as eight ASCII spaces, which decode as `2314885530818453536`. | `src/xbase/record_view.cpp:212-214`, `:327-332` [V]; `src/cli/cmd_pack.cpp:423-440` (PACK's own guard, and the comment naming APPEND) [V]; AIF-163 charter `:201` [DOC] |
+| F8 | The ODBC session reads that decimal string as a valid id and throws `Memo reference is missing or invalid` when the store has no such object. | `bindings/odbc/src/session.cpp:153-176` [V]; runtime effect [I] |
+| F9 | Every WM-10 census shows `prev 0x2020202020202020` on the first write to a blank slot: the bogus id from F7 recorded as the previous version. | write-mode scoping s15.1 WM-10 "Reported, not changed" [DOC] |
+| F10 | `cmd_pack.cpp` and `cmd_zap` call no `xbase::locks` function; the files that do are listed by `grep -l "locks::" src/cli/*.cpp` and neither is among them. | grep on the baseline [V]; runtime effect [I] |
+| F11 | PACK's memo copy-forward rebuilds the sidecar from the objects surviving rows reference and renumbers them, but only when a deletion triggers the rewrite. | `cmd_pack.cpp:607-651`, `:755` [DOC AIF-163, re-anchored]; WM-10 `s5_delete_pack` [DOC] |
+| F12 | Non-ASCII in any `SQL_C_WCHAR` parameter is `22018` "Non-ASCII text encoding is not defined by this slice", memo or not; SQL text is ASCII-only (`HYC00`). | `driver.cpp:1660-1671`, `:2024`, `:2097` [V] |
+| F13 | Reads: a text memo is `SQL_LONGVARCHAR`, `SQL_C_WCHAR` converts UTF-8 strictly to UTF-16, invalid UTF-8 is `22018`. | `driver.cpp:1016-1018`, `:1117` [V]; contract ODBC-017 [DOC] |
+| F14 | `SQLGetTypeInfo` advertises MEMO and BLOB with column size 2,147,483,647 and `SQL_PRED_NONE`; `SQL_NEED_LONG_DATA_LEN` is `N`. | `driver.cpp:1535-1537`, `:797` [V] |
+| F15 | `SQLSpecialColumns(SQL_ROWVER)` returns no columns. `SQLSetPos` and `SQLBulkOperations` are not exported. | `driver.cpp:1426`, `:1446`; `driver.def` [V] |
+| F16 | The DTX object header carries 64-bit sizes; no store-side size limit. | `include/memo/dtx_format.hpp:114`, `:232` [V] |
+
+## 3. Gaps
+
+| Gap | What goes wrong | Class |
+| --- | --- | --- |
+| G1 Blank slot | F7+F8: selecting the memo of a row APPENDed in the CLI and never given a memo is expected to fail over ODBC instead of returning `''`. F9: the first SQL write to such a row records a bogus previous version, which any future history walk or reclamation must not follow. | correctness [I] |
+| G2 PACK/ZAP during a transaction | F10+F11: PACK is not refused while an ODBC writer holds the table. A staged memo object is unreferenced until commit, so PACK drops it and renumbers survivors; the commit then names a missing or wrong object. A plain PACK also moves record numbers under staged rows. | correctness, silent wrong memo [I] |
+| G3 Unicode | F12 vs F13: a memo is UTF-8 on disk, reads are Unicode, writes are ASCII-only. Access and .NET bind text as `SQL_C_WCHAR`; any accented letter is refused. | user value, high |
+| G4 Growth | F4+F11: update-heavy clients (Access forms) grow the sidecar with every save; PACK is a no-op without deletions. VFP has the same bloat and answers it with `PACK MEMO`. | maintenance |
+| G5 Size bound | F3+F14+F16: a long value is held whole in driver memory; the advertised column size is 2^31-1 but nothing enforces it on write. The method requires bounded memory. | safety |
+| G6 Empty vs blank vs NULL | F6+F7: `''` writes an empty object, a never-written slot reads `''` (once G1 is fixed), NULL is NULL only in a field declared NULL. Today's blank N/F = NULL ruling raises the question for memos; it is unwritten. | contract clarity |
+| G7 Lost update | F15: no row version column, no positioned update. Two Access users saving the same memo: last writer wins with no error. Not memo-specific, but memos are where it hurts. | known limit |
+| G8 CLI memo encoding | F13 assumes `TextUtf8` objects really hold UTF-8. CLI `REPLACE` of console input has not been measured for encoding; if it stores the console code page, ODBC reads of CLI-written accented text fail `22018` today. | measure first [I] |
+| G9 Foreign memos | FPT/DBT writes stay refused (OW10, AIF-180 W1-W4 not started). | parked [RULED] |
+| G10 Token memos, containers, General | Refused `0A000` / never written. Not yet stated as permanent. | contract clarity |
+
+## 4. Proposed rulings (MW1-MW10)
+
+| # | Topic | Recommendation | Mark |
+| --- | --- | --- | --- |
+| MW1 | Unicode into memos | Accept non-ASCII `SQL_C_WCHAR` for **memo columns only**: strict UTF-16 to UTF-8 (unpaired surrogate `22018`), stored as `TextUtf8`. C fields keep `22018` until the code-page ruling, because a C field has a code page and a memo does not. `SQL_C_CHAR` non-ASCII stays `22018` (its bytes are in the client's ANSI code page, which the driver does not know). SQL text stays ASCII; use parameters. Gate: G8 measured first. | REC |
+| MW2 | Blank memo slot | An M(8) slot of all zeros **or all spaces** is "no memo". Fix it once, in the AIF-172 predicate owner (`x64_memo_slot.hpp`) and the decoder, not in the driver. Reads give `''`; a write to such a row records no previous version. Changes CLI reads too (they would stop seeing the decimal id). | REC |
+| MW3 | PACK and ZAP | Both require the table exclusively: refused while any lock, reader file or live journal exists on the table, as VFP requires `EXCLUSIVE`. CLI behaviour change. | REC |
+| MW4 | Compaction | Add a sidecar-only compaction (VFP's `PACK MEMO`), CLI only, exclusive (MW3), built on AIF-163 M1 (orphan sweep, id-preserving) and M1a (directory sync). Never automatic, never over ODBC. | REC |
+| MW5 | Version history | The previous-version link is kept as a **recovery and audit aid, not a product feature**: compaction (MW4) keeps every object a row references and everything a container references, and drops superseded versions and orphans. History therefore lives until the owner runs compaction. Alternative: history is a feature with a retention count; costs a policy, a command to read it and reachability rules in AIF-163 M2. | REC, owner's call |
+| MW6 | Size bound | Enforce the advertised 2,147,483,647 bytes per memo value on write (`22001` above it, nothing written). Add a connection attribute for a lower cap. Streaming pieces straight to the store instead of RAM is parked: worth it only when a client needs memos near that size. | REC |
+| MW7 | Empty, blank, NULL | Write the contract as: `''` is a zero-length memo (an object, version chain kept); a never-written slot reads `''`; NULL only in a field declared NULL, else `23000`. Unlike blank N/F, a blank memo has a safe reading (empty text), so it does **not** read as NULL. Matches VFP's ODBC driver and SQL's `'' <> NULL`. | REC |
+| MW8 | Lost update | Accept last-writer-wins for this release and document it. The fix is a row version column (`SQL_ROWVER`) or WAL S5 first-committer-wins, in ODBC-04, not in the memo lane. | REC |
+| MW9 | Permanent refusals | Containers, M(16) token memos and General fields are refused over ODBC **by design**, not "not yet". They are changed by the CLI commands that own them. Document them as permanent so nobody schedules them. | REC |
+| MW10 | Foreign memos | No ODBC FPT/DBT write work until AIF-180 W1-W4 land and OW10 option B is ruled. | REC (follows OW10, W-a..W-g) |
+
+## 5. Staged plan
+
+Each step names its probes; every write probe keeps the WM-10 `CowCheck` DTX
+census. Sizes are S/M/L as in the write-mode doc.
+
+| Step | Work | Depends | Proof | Size |
+| --- | --- | --- | --- | --- |
+| MW-0 | **Measure, no code.** Probes that record today's behaviour, expected red where marked: `read.memo-blank-slot` (CLI APPEND, ODBC SELECT memo; expect the error, G1), `write.memo-blank-slot-prev` (census: prev id), `lock.pack-during-txn` and `lock.zap-during-txn` (CLI PACK while an ODBC transaction holds a staged memo; then commit and read back, G2), `write.memo-wchar-nonascii` (expect `22018`), `write.memo-empty-string`, `write.memo-null-*`, a CLI REPLACE of accented text then an ODBC read (G8), and a growth soak (N updates of one memo, sidecar bytes). | none | inspection report; red results recorded, not fixed | S |
+| MW-1 | Blank slot (MW2) in the AIF-172 owner; driver unchanged. | MW-0 | `read.memo-blank-slot` green, prev 0 in census; CTest, curated, memo regression set, memo zoo soak | S |
+| MW-2 | PACK/ZAP exclusive (MW3). | MW-0 | `lock.pack-during-txn` refused, table and DTX byte-equal after; PACK specs in curated still green | S-M |
+| MW-3 | Unicode memo parameters (MW1), driver only, plus the CLI fix if G8 measured red. | MW-0 | `write.memo-wchar-nonascii` stores and reads back, round trip through .NET and Access; C field still `22018` | S-M |
+| MW-4 | Size bound (MW6). | none | one byte over the cap `22001` with no object written; the cap itself writes | S |
+| MW-5 | Compaction command (MW4, MW5), CLI only. | MW-2, MW5 ruled, AIF-163 M1/M1a | soak: sidecar returns to live size; every row's memo byte-equal before and after; containers untouched | M-L |
+
+MW-1 and MW-2 are correctness and should go first. MW-3 is the one users will
+notice. MW-5 can wait for a real sidecar that hurts.
+
+Each engine step also runs the gates WM-10 ran: journal gate, SQLSEL 18,
+curated, CTest, driver ctest, ODBC inspection in both flavors, and the memo
+regression set.
+
+## 6. Not in scope
+
+Memo reads beyond G1 (search predicates on memos, `LIKE` on LONGVARCHAR),
+streaming long data to the store, positioned updates (`SQLSetPos`), memo
+compression (parked by the owner in AIF-163), and any FPT/DBT write.
+
+## 7. The PDLC method: friction found, improvements proposed
+
+Derald asked for notes on the method itself. What got in the way while doing
+this scoping, and what would fix each.
+
+| # | Friction | Proposed fix |
+| --- | --- | --- |
+| P1 | **The brief was stale by one commit.** It said memo DML is refused; WM-10 had landed hours earlier. Nothing short of reading a 2,121-line doc's progress log, or the user manual, says what is supported today. | The method's definition of done already requires an updated **capability matrix**, but none exists. Add one (a table in the driver contract, one row per capability: supported / refused with SQLSTATE / planned, with the probe id and commit), updated in the same commit as each step. A brief cites it and its baseline commit. |
+| P2 | **The method doc's classification block is stale.** `X64BASE_ODBC_PDLC_V1.md` still says `sdlc_lane: design`, `proof_state: source inspection; no ODBC runtime proof` and `next_gate: connection-owned query context`, while the driver is at 0.3.2 with 201/209 inspection passes. | Per the house rule against perishable literals, replace those fields with a pointer to the capability matrix and the latest release note, or update them in each release commit. |
+| P3 | **Two numbering schemes.** The method's backlog is ODBC-00..06; the work ran as WM-1..WM-14 plus ODBC-0NN slices. Neither doc maps one onto the other. | One line per WM step naming the ODBC-0N backlog item it advances; or retire the ODBC-0N table as superseded. |
+| P4 | **The scoping doc became the build log.** Section 15.1 is most of the write-mode doc's 2,121 lines. Rulings and design are hard to find under progress entries. | Freeze a scoping doc once its rulings are ruled; keep progress in a separate `..._PROGRESS_V1.md` or in the run directories the entries already cite. |
+| P5 | **Rulings live in five places** (D1-D7 in the SQLsel hand-off, OW1-OW13 in the scoping doc, W-a..W-g in the FPT doc, blank N/F in the contract, T-field UTC in s15.2) and none is in `R_RULING_REGISTER_V1.md`. | One row per owner ruling in the register, pointing at the doc that explains it. This doc's MW rulings would be the first to follow that. |
+| P6 | **A design claim drifted from the code without anything noticing.** s5.2 says PACK and ZAP are refused while a writer holds the table; they take no lock (F10). | Every "is refused" or "guarantees" sentence in a design doc either names the probe that proves it or carries [I]. A probe id in the doc is cheap to grep against `probes.psd1`. |
+| P7 | **Cross-lane defects stay "reported, not changed".** WM-10 recorded the `prev 0x2020...` oddity; AIF-163 had found the same blank-slot defect in September; nobody connected them to an ODBC read failure. | A "reported, not changed" note gets an owner lane and an open-item row in `coordination/OPEN_ITEMS.md` the same day, so the next lane that touches it finds it. |
+
+What worked and should stay: the [V]/[I]/[DOC] marks (they made the stale
+brief visible in minutes), numbered rulings with one recommendation each, the
+DTX census on every memo write probe, and "measure first, then build" as a
+standing first step.
+
+---
+
+## Good Neighbor
+
+WHAT_CHANGED: this new document; a three-line pointer at the end of s8 in
+  `X64BASE_ODBC_WRITE_MODE_SCOPING_V1.md`. No code, no other document.
+WHOSE_AREA: AIF-177 (steward `member.ai.codex`); touches AIF-163, AIF-172 and
+  AIF-180 only by reference.
+AUTHORIZATION: the owner asked for memo-write scoping in the project chat,
+  2026-12-05 PT, relayed by the coordinator.
+VERIFY: re-read the cited lines at `6a26721b5`.
+UNDO: delete this file and the pointer.
