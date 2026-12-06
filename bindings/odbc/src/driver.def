@@ -1,3 +1,12 @@
+; @dottalk.file v1
+; subsystem: bindings
+; layer: registry
+; owns: ODBC Driver Manager export names
+; project: project.x64base.odbc
+; lane: AIF-177
+; owner: member.derald
+; status: experimental
+; invoked_by: cmake:x64base_odbc
 LIBRARY x64base_odbc
 EXPORTS
     SQLConnectW

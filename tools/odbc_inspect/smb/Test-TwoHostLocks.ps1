@@ -1,3 +1,14 @@
+# @dottalk.file v1
+# subsystem: bindings
+# layer: test
+# owns: two-host table-lock ownership and stale-owner checks
+# project: project.x64base.odbc
+# lane: AIF-177
+# owner: member.derald
+# status: experimental
+# entry: pwsh -File tools/odbc_inspect/smb/Test-TwoHostLocks.ps1 -Mode Try -Exe dottalkpp/bin/dottalkpp.exe -Table \\server\share\probe.dbf
+# invoked_by: manual
+
 <#
 .SYNOPSIS
   WM-12 (AIF-177; AIF-178 F-4): two machines, one table on a share. Shows

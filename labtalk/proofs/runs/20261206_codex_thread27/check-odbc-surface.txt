@@ -1,0 +1,46 @@
+=== ODBC driver surface check (AIF-181) ===
+  exported 41   defined 41   advertised by SQLGetFunctions 41
+  FAIL 0   REVIEW 0   NOTE 9   OK 32
+
+  function               verdict def adv contract probed
+  SQLBindCol             NOTE     y   y     y       -
+  SQLCancel              NOTE     y   y     y       -
+  SQLColAttributeW       NOTE     y   y     y       -
+  SQLConnectW            NOTE     y   y     y       -
+  SQLFreeStmt            NOTE     y   y     y       -
+  SQLGetDescFieldW       NOTE     y   y     y       -
+  SQLGetDiagFieldW       NOTE     y   y     y       -
+  SQLGetEnvAttr          NOTE     y   y     y       -
+  SQLMoreResults         NOTE     y   y     y       -
+  SQLAllocHandle         OK       y   y     y       y
+  SQLBindParameter       OK       y   y     y       y
+  SQLCloseCursor         OK       y   y     y       y
+  SQLColumnsW            OK       y   y     y       y
+  SQLDescribeColW        OK       y   y     y       y
+  SQLDisconnect          OK       y   y     y       y
+  SQLDriverConnectW      OK       y   y     y       y
+  SQLEndTran             OK       y   y     y       y
+  SQLExecDirectW         OK       y   y     y       y
+  SQLExecute             OK       y   y     y       y
+  SQLFetch               OK       y   y     y       y
+  SQLFreeHandle          OK       y   y     y       y
+  SQLGetConnectAttrW     OK       y   y     y       y
+  SQLGetData             OK       y   y     y       y
+  SQLGetDiagRecW         OK       y   y     y       y
+  SQLGetFunctions        OK       y   y     y       y
+  SQLGetInfoW            OK       y   y     y       y
+  SQLGetStmtAttrW        OK       y   y     y       y
+  SQLGetTypeInfoW        OK       y   y     y       y
+  SQLNumParams           OK       y   y     y       y
+  SQLNumResultCols       OK       y   y     y       y
+  SQLParamData           OK       y   y     y       y
+  SQLPrepareW            OK       y   y     y       y
+  SQLPrimaryKeysW        OK       y   y     y       y
+  SQLPutData             OK       y   y     y       y
+  SQLRowCount            OK       y   y     y       y
+  SQLSetConnectAttrW     OK       y   y     y       y
+  SQLSetEnvAttr          OK       y   y     y       y
+  SQLSetStmtAttrW        OK       y   y     y       y
+  SQLSpecialColumnsW     OK       y   y     y       y
+  SQLStatisticsW         OK       y   y     y       y
+  SQLTablesW             OK       y   y     y       y

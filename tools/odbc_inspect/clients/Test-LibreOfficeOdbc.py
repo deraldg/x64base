@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: bindings
+# layer: test
+# owns: LibreOffice Base ODBC client checks
+# project: project.x64base.odbc
+# lane: AIF-177
+# owner: member.derald
+# status: experimental
+# entry: "C:/Program Files/LibreOffice/program/python.exe" tools/odbc_inspect/clients/Test-LibreOfficeOdbc.py X64BaseTest C:/Temp/x64base-lo
+# invoked_by: manual
 # WM-11 (AIF-177): LibreOffice Base's ODBC path (sdbc:odbc:<DSN>) against the
 # x64base driver, headless, with a throwaway LibreOffice profile.
 # Run with LibreOffice's own Python:

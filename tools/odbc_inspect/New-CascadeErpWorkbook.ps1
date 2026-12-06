@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: bindings
+# layer: generator
+# owns: Cascade ERP Excel workbook with live Power Query views
+# project: project.x64base.odbc
+# lane: AIF-177
+# owner: member.derald
+# status: experimental
+# entry: pwsh -File tools/odbc_inspect/New-CascadeErpWorkbook.ps1
+# invoked_by: manual
 # Cascade Precision ERP views in Excel, live through the x64base ODBC driver (ODBC-015, 2026-12-03).
 # Builds one workbook: one Power Query query and one sheet per view, each running
 # the view's SQLSEL translation (the same text the Cascade oracle regression checks

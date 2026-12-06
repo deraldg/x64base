@@ -12,6 +12,69 @@ Lane: AIF-177. Scope: bindings/odbc and additive native read-only open; no distr
 > SQL parser" are no longer true of the driver as a whole; the native adapter
 > statements about read-only opens still hold for read-only connections.
 
+## Current exported function surface (2026-12-05)
+
+This table covers every export in `bindings/odbc/src/driver.def`, for both
+`nolmdb` and `lmdb`. Implementation limits are source-evidenced in
+`bindings/odbc/src/driver.cpp`; this table supersedes the historical spike
+statements below where they describe these functions as absent.
+
+The conformance column is the function's **ODBC 3 interface classification**
+from Microsoft's [Function Conformance](https://learn.microsoft.com/en-us/sql/odbc/reference/develop-app/function-conformance)
+reference. It is not a claim that this driver implements every feature of
+Core or Level 1. Some Core functions have higher-level features, and attribute
+support also depends on the value requested. In particular, descriptor,
+parameter-array, cursor and cancellation limits remain as stated below.
+
+| Export | ODBC conformance level | Implemented behavior and limits |
+| --- | --- | --- |
+| `SQLConnectW` | Core | DSN connection through SQLDriverConnectW; nonempty credentials refused. |
+| `SQLAllocHandle` | Core | Environment, connection and statement handles; implicit descriptors only. Explicit descriptor allocation is refused. |
+| `SQLFreeHandle` | Core | Owned handle teardown; children must be freed first and connections disconnected; implicit descriptors cannot be freed directly. |
+| `SQLFreeStmt` | Core | SQL_CLOSE, SQL_DROP, SQL_UNBIND and SQL_RESET_PARAMS. |
+| `SQLGetStmtAttrW` | Core | Implemented statement attributes and implicit descriptor handles; forward-only, one-row rowsets. |
+| `SQLGetDescFieldW` | Core | Limited implicit descriptor headers: allocation type, count, array size and bind type. Other fields return HYC00. |
+| `SQLSetEnvAttr` | Core | ODBC version only: 2, 3 or 3.8; other attributes refused. |
+| `SQLGetEnvAttr` | Core | Returns the selected ODBC version; other attributes refused. |
+| `SQLDriverConnectW` | Core | DSN or DRIVER/DATABASE connection string with optional ACCESS; no interactive prompt. |
+| `SQLDisconnect` | Core | Releases connection-owned resources; an active transaction is refused with 25000. |
+| `SQLSetConnectAttrW` | Core | Implemented access, autocommit, isolation and compatibility attributes plus blank-value policy; unsupported values refused or substituted. |
+| `SQLGetConnectAttrW` | Core | Readback of implemented connection attributes; not an unrestricted attribute surface. |
+| `SQLGetDiagRecW` | Core | Ordered diagnostic records with SQLSTATE, native code and wide message; SQL_NO_DATA past the last record. |
+| `SQLGetDiagFieldW` | Core | Implemented diagnostic header/record fields, including count, return code, SQLSTATE, message and origins; other fields refused. |
+| `SQLGetInfoW` | Core | Implemented identity, type and capability information; unknown information types return HYC00. |
+| `SQLGetFunctions` | Core | Individual, ODBC 2 array and ODBC 3 bitmap queries over the advertised export set. |
+| `SQLExecDirectW` | Core | SQLsel SELECT and opt-in INSERT/UPDATE/DELETE; access checks and shared execution diagnostics. No general SQL or DDL claim. |
+| `SQLPrepareW` | Core | Stores ASCII SELECT/INSERT/UPDATE/DELETE text; syntax and resolution are deferred to execution. |
+| `SQLExecute` | Core | Executes prepared SQL with current input bindings; may request data-at-execution values. |
+| `SQLParamData` | Core | Sequences waiting input-parameter tokens and executes after the final value; no output-parameter streaming. |
+| `SQLPutData` | Core | Appends data-at-execution input pieces; NULL supported, fixed-size values require one piece. |
+| `SQLCancel` | Core | Cancels pending data-at-execution state. No asynchronous or cross-thread running-query cancellation. |
+| `SQLNumResultCols` | Core | Result column count; can describe a prepared executable SELECT before row fetch. |
+| `SQLDescribeColW` | Core | Column label, SQL type, size, scale and nullability for the current/prepared result. |
+| `SQLFetch` | Core | Forward-only, one-row fetch with bound-column conversion and row status; no scrolling or positioned updates. |
+| `SQLGetData` | Core | Supported C target conversions and chunked text/binary retrieval from the current row. |
+| `SQLBindCol` | Core | Column-wise result binding for supported C targets; no bookmarks or multirow arrays. |
+| `SQLCloseCursor` | Core | Closes an open materialized result; 24000 if no cursor is open. |
+| `SQLRowCount` | Core | Affected rows for DML; -1 for SELECT. |
+| `SQLMoreResults` | Level 1 | Compatibility endpoint: closes the current result and returns SQL_NO_DATA. Multiple result sets are not implemented. |
+| `SQLColAttributeW` | Core | Implemented numeric and string result-column attributes; unsupported identifiers refused. |
+| `SQLTablesW` | Core | Tables under the connection root with implemented catalog/schema/type and name-pattern filtering. |
+| `SQLColumnsW` | Core | Table field metadata and supported pattern filters; no cross-database catalog traversal. |
+| `SQLPrimaryKeysW` | Level 1 | Declared primary-key column metadata for a named table. |
+| `SQLSpecialColumnsW` | Core | SQL_BEST_ROWID uses the declared primary key; SQL_ROWVER returns an empty result. |
+| `SQLStatisticsW` | Core | Limited catalog: declared primary-key index row only; does not enumerate every physical index. |
+| `SQLBindParameter` | Core | One input parameter set, supported C/SQL types, NULL and data-at-execution; output parameters and parameter arrays are not implemented. |
+| `SQLNumParams` | Core | Counts markers in prepared SQL, excluding quoted text. |
+| `SQLGetTypeInfoW` | Core | Catalog rows for driver-reported SQL types, optionally filtered by type. |
+| `SQLSetStmtAttrW` | Core | Implemented attributes; unsupported cursor/rowset choices are refused or substituted. No async execution or parameter arrays. |
+| `SQLEndTran` | Core | Connection commit/rollback, or each connected handle in an environment; no distributed transaction across connections. |
+
+`SQLGetFunctions` advertises presence, not completeness of every optional
+feature. `tools/selfdoc/check_odbc_surface.py` checks exports, definitions,
+advertisements, contract mentions and direct probe coverage. Its NOTE verdict
+for an entry without a direct harness call is not a runtime conformance proof.
+
 This first executable spike owns native DbArea cursors per Session. Handles
 belong to exactly one session and are not reused. Disconnect destroys only that
 session's cursors. No engine handle or mutating method is exposed to callers.

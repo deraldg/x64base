@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: bindings
+# layer: tool
+# owns: read-only DTX memo-object census and comparison
+# project: project.x64base.odbc
+# lane: AIF-177
+# owner: member.derald
+# status: experimental
+# entry: python tools/odbc_inspect/dtx_objects.py list sample.dtx
+# invoked_by: manual
 # owns: WM-10 (AIF-177) memo-object census for x64 DTX sidecars, read-only.
 """List or compare the objects in an x64 memo sidecar (.dtx), without the engine.
 

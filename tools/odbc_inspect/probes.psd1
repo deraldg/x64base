@@ -1,3 +1,12 @@
+# @dottalk.file v1
+# subsystem: bindings
+# layer: registry
+# owns: ODBC inspection probe inputs and expected verdicts
+# project: project.x64base.odbc
+# lane: AIF-177
+# owner: member.derald
+# status: experimental
+# invoked_by: tools/odbc_inspect/OdbcProbeRunner.ps1
 # ODBC inspection probe matrix (AIF-177).
 #
 # Each probe states what CORRECT ODBC behaviour looks like ("Want"), not what

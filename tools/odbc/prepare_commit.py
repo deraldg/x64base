@@ -1,3 +1,11 @@
+# @dottalk.file v1
+# subsystem: bindings
+# layer: tool
+# owns: historical one-shot AIF-177 patch preparation; do not run or extend
+# project: project.x64base.odbc
+# lane: AIF-177
+# owner: member.derald
+# status: retired
 """Prepare an AIF-177-only patch; validate with a temporary Git index.
 
 Does not stage, commit, reset, or modify the working tree's source files.

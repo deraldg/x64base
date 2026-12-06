@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: bindings
+# layer: test
+# owns: installed-driver Excel Power Query check
+# project: project.x64base.odbc
+# lane: AIF-177
+# owner: member.derald
+# status: experimental
+# entry: pwsh -File tools/odbc_inspect/Test-ExcelPowerQuery.ps1
+# invoked_by: manual
 # Excel / Power Query check of the installed x64base ODBC driver (ODBC-014, 2026-12-03).
 # Drives a hidden Excel through COM: adds a Power Query query, refreshes it into a
 # table and saves the workbook. Uses the driver REGISTERED for Excel (the DLL under

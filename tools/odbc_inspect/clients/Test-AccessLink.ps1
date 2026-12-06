@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: bindings
+# layer: test
+# owns: Access DAO linked-table client checks
+# project: project.x64base.odbc
+# lane: AIF-177
+# owner: member.derald
+# status: experimental
+# entry: pwsh -File tools/odbc_inspect/clients/Test-AccessLink.ps1 -Driver "x64base ODBC (experimental)" -Data C:/ProgramData/x64base/odbc/sample -Out access-client.log
+# invoked_by: manual
 param([Parameter(Mandatory)][string]$Driver, [Parameter(Mandatory)][string]$Data, [Parameter(Mandatory)][string]$Out)
 # WM-11 (AIF-177): Access linked tables over the x64base driver, through DAO
 # (the Access database engine, ACE), without opening the Access UI. A scratch

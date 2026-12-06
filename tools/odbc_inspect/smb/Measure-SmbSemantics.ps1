@@ -1,3 +1,14 @@
+# @dottalk.file v1
+# subsystem: bindings
+# layer: test
+# owns: cross-path SMB exclusive-create and file semantics
+# project: project.x64base.odbc
+# lane: AIF-177
+# owner: member.derald
+# status: experimental
+# entry: pwsh -File tools/odbc_inspect/smb/Measure-SmbSemantics.ps1 -PathA C:/Temp/x64-smb -PathB \\localhost\x64-smb
+# invoked_by: manual
+
 <#
 .SYNOPSIS
   WM-12 (AIF-177; AIF-178 R-f): measure the file semantics the x64base lock and

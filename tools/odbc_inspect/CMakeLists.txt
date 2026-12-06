@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: bindings
+# layer: build
+# owns: inspection driver and fixture-generator build
+# project: project.x64base.odbc
+# lane: AIF-177
+# owner: member.derald
+# status: experimental
+# entry: cmake -S tools/odbc_inspect -B build-odbc-inspect -A x64
+# invoked_by: tools/odbc_inspect/Invoke-OdbcInspection.ps1
 # ODBC inspection harness (AIF-177). Builds bindings/odbc exactly as it stands
 # in the working tree, plus this harness's fixture generator, into a SEPARATE
 # build directory. It never edits bindings/odbc; it only add_subdirectory()s it.

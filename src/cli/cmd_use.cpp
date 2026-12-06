@@ -1127,6 +1127,7 @@ void cmd_USE(DbArea& current_area, std::istringstream& iss)
             // records to place. Nothing was recovered and nothing was lost, so
             // there is nothing to announce.
         }
+#if DOTTALK_HAS_XINDEX
         // WM-9 (AIF-177, measured 2026-12-05). The replay writes rows with no
         // index attached, so a CNX built over the old rows now serves the old
         // order -- and nothing said so: after a crash between the decision and
@@ -1166,6 +1167,7 @@ void cmd_USE(DbArea& current_area, std::istringstream& iss)
                 }
             }
         }
+#endif
     }
 
     // Memo auto-attach (best-effort, never fatal)

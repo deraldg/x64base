@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: bindings
+# layer: build
+# owns: configure both Windows x64 ODBC driver flavors
+# project: project.x64base.odbc
+# lane: AIF-177
+# owner: member.derald
+# status: experimental
+# entry: cmake -S bindings/odbc -B build/odbc-check -A x64
+# invoked_by: tools/odbc_inspect/CMakeLists.txt
 cmake_minimum_required(VERSION 3.21)
 # Driver flavor (AIF-177): nolmdb or lmdb, two permanent builds from one
 # source. Chosen before project() because the lmdb flavor asks vcpkg (this

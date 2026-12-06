@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: bindings
+# layer: test
+# owns: System.Data.Odbc client checks using process-local registration
+# project: project.x64base.odbc
+# lane: AIF-177
+# owner: member.derald
+# status: experimental
+# entry: pwsh -File tools/odbc_inspect/clients/Test-DotNetClient.ps1 -Dll build-odbc-inspect/odbc/Release/x64base_odbc.dll -Data C:/ProgramData/x64base/odbc/sample -Out dotnet-client.log
+# invoked_by: manual
 param([Parameter(Mandatory)][string]$Dll, [Parameter(Mandatory)][string]$Data, [Parameter(Mandatory)][string]$Out)
 # WM-11 (AIF-177): .NET System.Data.Odbc against the x64base driver.
 # The driver is registered only inside this process (the harness's
