@@ -263,6 +263,19 @@ static bool lock_was_released(const std::string& path, bool already_seen) {
 static bool read_lock_meta(const std::string& path, LockMeta& meta,
                            PathLockFailure* failure = nullptr) {
     std::ifstream f(path, std::ios::binary);
+    // A failed open is retried while the path still exists. On Windows a lock
+    // whose owner is deleting it refuses opens until the delete completes, and
+    // its owner can publish a NEW lock at the same path within that window, so
+    // one failed open followed by "it exists" is not evidence of an unreadable
+    // lock. Measured on GitHub's Windows runners (beta 1.d release build): 1 in
+    // about 2000 churned acquisitions read as Io. Locally never.
+    for (int i = 0; !f && i < 50; ++i) {
+        std::error_code ec;
+        if (!fs::exists(path, ec) && !ec) break;
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        f.clear();
+        f.open(path, std::ios::binary);
+    }
     if (!f) {
         // WM-1 (owner ruling 2026-12-04): a lock that is GONE by the time we
         // open it was released by its owner after the caller's exists check.

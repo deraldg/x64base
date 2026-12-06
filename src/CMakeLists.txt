@@ -623,6 +623,9 @@ if (BUILD_TESTING AND TARGET dottalkpp)
             "-DDOTTALKPP=$<TARGET_FILE:dottalkpp>"
             "-DWORK=${CMAKE_BINARY_DIR}/test-work/sqlsel_statement_result_seam"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/sqlsel_statement_result_seam_test.cmake")
+  # The two index tests below need an index engine: the portable core presets
+  # build with DOTTALK_INDEX_MODE NONE, where INX/CNX maintenance is not compiled.
+  if (NOT DOTTALK_INDEX_MODE STREQUAL "NONE")
   # AIF-177 s7.0 item 5: buffered COMMIT re-sorts the attached INX (VFP + dBASE).
   add_test(NAME dottalkpp_inx_commit_routing_test
     COMMAND "${CMAKE_COMMAND}"
@@ -635,6 +638,7 @@ if (BUILD_TESTING AND TARGET dottalkpp)
             "-DDOTTALKPP=$<TARGET_FILE:dottalkpp>"
             "-DWORK=${CMAKE_BINARY_DIR}/test-work/cnx_every_tag"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/cnx_every_tag_test.cmake")
+  endif()
 endif()
 
 # AIF-177 WM-3 drift gate. The ODBC driver (bindings/odbc) is its own CMake
