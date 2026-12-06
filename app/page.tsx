@@ -9,6 +9,7 @@ import {
   LayoutPanelTop,
   FileCode2,
   GitBranch,
+  Plug,
   GraduationCap,
   Layers,
   ScrollText,
@@ -72,6 +73,13 @@ const ecosystem = [
     desc: "The house SELECT over open work areas: selection, projection, ORDER BY, LIMIT, COUNT(*), the full join family, set operations, grouping and aggregates, and subqueries -- every shipped operator verified against a SQLite oracle, with the joins asserting their access path separately from their answer. An x64base set algebra under construction, operator by operator.",
     state: { label: "the relational algebra ships; validators assert the access path, not just the answer", stateIn: "runtime evidence", href: "/docs/labtalk/runtime-evidence" },
     icon: BarChart3
+  },
+  {
+    title: "ODBC Driver",
+    href: "/products/odbc",
+    desc: "Excel, Access, LibreOffice Base and .NET read and write x64base tables through standard ODBC, read-only unless the connection asks for ACCESS=READWRITE. Two permanent flavors from one source: nolmdb keeps indexes in files and never loads LMDB; lmdb has LMDB built in and keeps every tag current inside the commit.",
+    state: { label: "pre-release / proof-gated; Windows x64, no installer", stateIn: "GitHub releases", href: "https://github.com/deraldg/x64base/releases" },
+    icon: Plug
   },
   {
     title: "MemoTalk",

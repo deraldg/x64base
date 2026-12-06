@@ -34,6 +34,7 @@ const ORDER = [
   "tabletalk",
   "reltalk",
   "sqlsel",
+  "odbc",
   "parallel-gui-tui",
   "arctictalk",
   "turbotalk",

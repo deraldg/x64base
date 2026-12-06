@@ -1,0 +1,87 @@
+---
+title: "ODBC Driver"
+description: "x64base tables through standard ODBC: Excel, Access, LibreOffice Base and .NET, read-only by default, in two permanent flavors."
+---
+
+## Overview
+
+The x64base ODBC driver lets an ordinary database client read and write
+x64base tables: Excel and Power Query, Microsoft Access linked tables,
+LibreOffice Base, .NET `System.Data.Odbc`, Python `pyodbc`, or anything else
+that speaks ODBC.
+
+It is not a second database. A write goes through the same SQL engine
+([SQLsel](/products/sqlsel)), table buffer, write-ahead journal, group commit,
+cross-process locks and index maintenance as the same statement typed in the
+DotTalk++ CLI. The CLI sees an ODBC commit from its next statement, and the
+driver sees a CLI commit the same way.
+
+**Status as of 2026-12-06:** 0.3.2, pre-release. Windows x64 only, no
+installer; the driver is registered by hand. Every behaviour the user guide
+describes is checked by a probe in the ODBC inspection harness.
+
+## Two flavors, both permanent
+
+Both flavors are built from one source and released together under one
+version. Either can be installed, or both side by side under their own driver
+names.
+
+| | `nolmdb` | `lmdb` |
+| --- | --- | --- |
+| DLL | `x64base_odbc.dll` | `x64base_odbc_lmdb.dll` |
+| Indexes kept current on write | CNX, in files only | CNX, and LMDB-backed CDX, every tag inside the commit |
+| LMDB | never linked or loaded | statically linked; no `lmdb.dll` to install |
+| LMDB-indexed tables | read, writes refused | read and written |
+| Network shares | read and written, LMDB-indexed tables read-only | read and written, LMDB-indexed tables read-only |
+
+**nolmdb** is the smaller driver and the one for a site that does not want
+LMDB, or for data that lives where LMDB cannot go. It is a supported flavor in
+its own right, not a fallback.
+
+**lmdb** writes tables whose CDX index lives in LMDB, keeping every tag
+current in one LMDB transaction, so a CLI in another process sees each row in
+`SEEK` and `SET ORDER` as soon as the write commits.
+
+## Read-only unless you ask
+
+A connection is read-only unless its connection string says
+`ACCESS=READWRITE`. On a read-only connection INSERT, UPDATE and DELETE are
+refused.
+
+```text
+DRIVER={x64base ODBC (experimental)};DATABASE=<folder>;ACCESS=READWRITE;
+```
+
+With write mode on: INSERT, UPDATE and DELETE on x64 tables (a WHERE clause is
+required), multi-table transactions that commit as one decision, text and
+binary memo writes, crash recovery, and locks that know which host wrote them,
+so a network share can be written from more than one machine. dBASE, FoxPro
+and VFP tables are read, never written.
+
+## Proven with real clients
+
+- **Microsoft Access** (64-bit): the Cascade ERP database opens whole, all 43
+  linked tables and 9 pass-through views, with row counts unchanged. That run
+  found the 0.3.2 fix: a blank number now reads as SQL NULL instead of
+  stopping Access on the row.
+- **Excel** and Power Query.
+- **LibreOffice Base**, through a named DSN.
+- **.NET** `System.Data.Odbc`, including transactions.
+
+## Not in it yet
+
+DDL (`CREATE`, `DROP`, `ALTER`), positioned updates, `INSERT ... SELECT`,
+reading datetime (T) columns, isolation levels other than READ COMMITTED, a
+setup dialog and an installer. Each is refused with a message, never ignored.
+
+## Where the current state lives
+
+The surface moves faster than this page.
+
+- [The ODBC user guide](https://github.com/deraldg/x64base/blob/development/docs/manuals/user/odbc.md)
+  is the authority for installing, connecting and what a write accepts.
+- [Release notes](https://github.com/deraldg/x64base/blob/development/bindings/odbc/RELEASE_NOTES.md)
+  record every version, with the inspection run that verified it.
+- Downloads: [0.3.2 nolmdb](https://github.com/deraldg/x64base/releases/tag/odbc-v0.3.2-nolmdb)
+  and [0.3.2 lmdb](https://github.com/deraldg/x64base/releases/tag/odbc-v0.3.2-lmdb),
+  or [all releases](https://github.com/deraldg/x64base/releases).
