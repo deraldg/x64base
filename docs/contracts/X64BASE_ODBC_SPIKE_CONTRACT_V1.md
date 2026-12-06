@@ -62,8 +62,8 @@ LEGACY/LMDB profiles and other platforms were not rebuilt or certified.
 
 ## Source mutation preflight
 
-Source target: bindings/odbc/{CMakeLists.txt,include/session.hpp,src/session.cpp,
-tests/session_test.cpp}.
+Source target: bindings/odbc/CMakeLists.txt, bindings/odbc/include/session.hpp,
+bindings/odbc/src/session.cpp, bindings/odbc/tests/session_test.cpp.
 Owning subsystem: ODBC binding, experimental native adapter.
 Contracts read: contract shelf/registry/lifecycle; Python binding trust contract;
 DATABASE_SAFETY_CONTRACT_V1; VALUE_LOCALE_COLLATION_CONTRACT_V1.

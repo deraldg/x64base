@@ -2,7 +2,7 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
-## 0.3.2 nolmdb and lmdb -- 2026-12-06 (not yet tagged)
+## 0.3.2 nolmdb and lmdb -- 2026-12-06 (tags `odbc-v0.3.2-nolmdb`, `odbc-v0.3.2-lmdb`)
 
 **Fixed: a blank number reads as NULL.** A blank N or F field (an xBase
 numeric with no digits, such as a top employee's REPORTS_TO) used to come back
