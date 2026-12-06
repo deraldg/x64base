@@ -67,12 +67,14 @@ from pathlib import Path
 # {src, include, bindings} while this guard used git over {src, include}, so
 # stack_audit reported 10 PHANTOM + 1 UNCOLLECTED rows that were entirely an
 # artifact of the two tools answering different questions.
-SRC_DIRS = ("src", "include", "bindings")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "selfdoc"))
+import contract_surface as surface  # noqa: E402  (AIF-181: imported, no longer copied)
+SRC_DIRS = surface.CPP_SOURCE_ROOTS
 # Widened 2026-07-26 to match the harvester's DEFAULT_EXTENSIONS. Zero tracked
 # .c/.inl/.ipp exist under the roots today, so this changes no count -- it closes
 # a latent trap: the first such file added would otherwise be harvested into the
 # catalog and then reported PHANTOM by this guard.
-EXTS = {".cpp", ".hpp", ".h", ".cc", ".cxx", ".hxx", ".c", ".inl", ".ipp"}
+EXTS = set(surface.CPP_SOURCE_EXTS)
 UTF8_BOM = b"\xef\xbb\xbf"
 
 BANNER_RE = re.compile(r"// @dottalk\.file v1\n(?://[^\n]*\n)+")

@@ -37,8 +37,11 @@ import os
 import re
 import sys
 
-ROOTS = ("src", "include", "gui", "bindings")
-EXTS = (".cpp", ".hpp", ".h")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import contract_surface as surface  # noqa: E402  (AIF-181: one definition of the scanned set)
+
+ROOTS = surface.CPP_AUDIT_ROOTS
+EXTS = surface.CPP_SOURCE_EXTS
 DOTREF = os.path.join("include", "dotref.hpp")
 
 # `{"NAME", "TOPIC", "text", bool}` -- the first field is the command name.

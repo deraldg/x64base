@@ -10,10 +10,14 @@ import textwrap
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "selfdoc"))
+import contract_surface as surface  # noqa: E402  (AIF-181: one definition of the source set)
 
 
 DEFAULT_RUN = Path("docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20260716-001")
-DEFAULT_EXTENSIONS = ".c,.cc,.cpp,.cxx,.h,.hpp,.hxx,.inl,.ipp"
+DEFAULT_EXTENSIONS = ",".join(sorted(surface.CPP_SOURCE_EXTS))
 USAGE_RE = re.compile(r"^\s*@dottalk\.usage\s+v1\s*$", re.IGNORECASE)
 OWNER_RE = re.compile(r"^\s*owner:\s*(.+?)\s*$", re.IGNORECASE)
 COMMAND_RE = re.compile(r"^\s*(?:command|surface):\s*(.+?)\s*$", re.IGNORECASE)
@@ -86,7 +90,7 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         default=DEFAULT_RUN / "comments_reharvest/post_messaging_20260716",
     )
-    ap.add_argument("--roots", nargs="+", default=["src", "include", "bindings"])
+    ap.add_argument("--roots", nargs="+", default=list(surface.CPP_SOURCE_ROOTS))
     ap.add_argument("--extensions", default=DEFAULT_EXTENSIONS)
     ap.add_argument(
         "--allow-untracked",

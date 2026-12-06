@@ -31,11 +31,15 @@ import subprocess
 import sys
 from pathlib import Path
 
-# Keep identical to stack_audit_v1.py and reharvest_source_comment_catalog.py.
+# Shared with stack_audit_v1.py, entity_stages.py and reharvest_source_comment_catalog.py.
 # See the SRC_DIRS note in stack_audit_v1.py for why divergence here manufactures
 # phantom drift findings. Settled 2026-07-26: git ls-files over these roots.
-SRC_DIRS = ("src", "include", "bindings")
-EXTS = {".cpp", ".hpp", ".h", ".cc", ".cxx", ".hxx", ".c", ".inl", ".ipp"}
+# AIF-181: the definition now lives in tools/selfdoc/contract_surface.py and is
+# imported by every scanner that used to carry a copy.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "selfdoc"))
+import contract_surface as surface  # noqa: E402
+SRC_DIRS = surface.CPP_SOURCE_ROOTS
+EXTS = set(surface.CPP_SOURCE_EXTS)
 FILE_RE = re.compile(r"@dottalk\.file\b")
 USAGE_RE = re.compile(r"@dottalk\.usage\b")
 

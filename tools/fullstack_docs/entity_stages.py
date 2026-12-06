@@ -49,8 +49,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dbfread  # noqa: E402
 
-SRC_DIRS = ("src", "include", "bindings")
-EXTS = {".cpp", ".hpp", ".h", ".c", ".inl", ".ipp"}
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "selfdoc"))
+import contract_surface as surface  # noqa: E402  (AIF-181: imported, no longer copied;
+# the shared set adds .cc/.cxx/.hxx, of which zero are tracked under these roots)
+SRC_DIRS = surface.CPP_SOURCE_ROOTS
+EXTS = set(surface.CPP_SOURCE_EXTS)
 
 FILE_RE = re.compile(r"@dottalk\.file\b")
 USAGE_RE = re.compile(r"//\s*@dottalk\.usage v1\n(?://[^\n]*\n)+")

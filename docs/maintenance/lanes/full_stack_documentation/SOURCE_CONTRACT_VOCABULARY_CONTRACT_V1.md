@@ -42,3 +42,82 @@ python tools/selfdoc/validate_source_contract_vocabulary.py
 python tools/selfdoc/validate_documentation_lineages.py
 python -m unittest tools.selfdoc.tests.test_source_contract_vocabulary
 ```
+
+## The @dottalk.file v1 banner in scripts and build files (AIF-181)
+
+Status: review-needed. Added 2026-12-05 by member.ai.claude.cowork; owner
+rulings 2026-12-05 (all six scoping assumptions accepted).
+
+The banner that every C++ file carries is also the contract banner for
+durable scripts and build files. There is one grammar, not one per product:
+the ODBC driver is identified by `project: project.x64base.odbc`, never by a
+tag of its own. The change is additive, so the banner stays `v1`.
+
+This section is the banner grammar. It is NOT part of the preserved probe
+vocabulary in `selfdoc/source_contract_vocabulary_v1.json`, which stays bound
+to the historical v1.1 probe by hash and is not edited here.
+
+### Where it goes
+
+- First comment in the file. After a shebang (`#!`), a PowerShell
+  `#Requires` line or a Python encoding line, never before them.
+- A banner never changes behaviour. A banner that would (for example inside
+  a PowerShell `param()` block) is placed above it.
+- The marker must OPEN a comment line. A line that only mentions it in prose
+  is not a banner (`tools/staging/check_untracked_contracts.py` records why).
+
+### Comment leader by file type
+
+| Files | Leader |
+| --- | --- |
+| C, C++, C# | `//` |
+| Python, PowerShell (`.ps1 .psm1 .psd1`), shell, CMake (`CMakeLists.txt`) | `#` |
+| Module definition (`.def`) | `;` |
+| cmd.exe (`.cmd .bat`) | `REM` |
+
+A file format that cannot hold a comment (JSON, for example `vcpkg.json`)
+carries no banner. It is governed by citation: the contract document that
+owns it lists it in its source table.
+
+### Fields
+
+The seven existing fields keep their meaning: `subsystem`, `layer`, `owns`,
+`project`, `lane`, `owner`, `status`. Two optional fields are added for
+scripts. C++ files do not need them.
+
+| Field | Meaning | Values |
+| --- | --- | --- |
+| `entry:` | how the file is run, as one copyable command line | free text, for example `python tools/reports/build_contract_change_audit.py --weekly` |
+| `invoked_by:` | what runs it; this is what makes "durable" measurable | `gate`, `hook`, `task:<scheduled task name>`, `launcher`, `cmake:<target>`, `manual`, or a comma-separated list of repository paths that import it |
+
+`status: retired` marks a file that is kept for the record and must not be
+run or extended.
+
+### Recommended layer values for scripts
+
+`gate`, `hook`, `launcher`, `harness`, `generator`, `tool`, `test`,
+`registry`. The tree already uses about 25 layer values; slice 3 of AIF-181
+reports values outside a documented list as advisory, never as a failure.
+
+### Example
+
+```python
+#!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: bindings
+# layer: tool
+# owns: grade the REGRESSION TRIGGERVETO two-pass autocommit probe
+# project: project.x64base.odbc
+# lane: AIF-177
+# owner: member.derald
+# status: experimental
+# entry: python tools/odbc/check_autocommit_failure.py <transcript>
+# invoked_by: manual
+```
+
+### Reader
+
+`tools/selfdoc/contract_surface.py` (`banner_fields`, `has_banner`) reads the
+banner under every leader above. It also holds the one definition of the
+scanned file sets, so scanners import it instead of carrying a copy. Tests:
+`python -m unittest tools.selfdoc.tests.test_contract_surface`.
