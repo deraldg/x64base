@@ -1,10 +1,75 @@
-# x64base 1.2 (beta 1.c) -- release notes
+# x64base 1.3 (beta 1.d) -- release notes
 
-Tag `v1.2.0-beta`. This is an evaluation release of the DotTalk++ / x64base
+Tag `v1.3.0-beta`. This is an evaluation release of the DotTalk++ / x64base
 educational DBF runtime. It is not production-ready and is not a drop-in
 replacement for a commercial xBase product.
 
-## Changes since beta 1.b
+## Upgrading from beta 1.c
+
+LMDB index environments now record a key format, and numeric keys sort in
+numeric order. An LMDB environment built by beta 1.c that holds a numeric tag
+is refused until it is rebuilt. Run `.\start.ps1 -FirstRun` once after
+unzipping, or `BUILDLMDB` on the affected tables.
+
+## Changes since beta 1.c
+
+Commands (found while proving the user manual):
+
+- A plain `CONTINUE` after `LOCATE` finds the next match. It used to find
+  nothing.
+- `LOCATE` walks the active order, the same sequence `CONTINUE` walks, and
+  leaves the record pointer where it was when nothing matches.
+- `LIST NEXT <n>` and `LIST REST` scope a listing from the current record.
+  A bare `NEXT` is refused.
+- `DOTSCRIPT OUT` captures the whole transcript, messages and errors
+  included.
+- `INDEX ON <field> TAG <field>` on an x64 table adds the tag to the table's
+  CDX and selects it, as Visual FoxPro does. Classic tables still write
+  `.inx`. `INDEX STATUS` reports the controlling order.
+- `APPEND` trace output is off by default. HELP rows corrected.
+
+Indexes and locking:
+
+- LMDB numeric keys sort numerically, and `SEEK` compares numbers on every
+  index backend (see "Upgrading from beta 1.c").
+- A record write keeps every tag of a CNX index current, not only the active
+  order. A buffered `COMMIT` on a VFP table with an INX index reindexes
+  correctly.
+- Lock files record the host that wrote them, and a stale lock is reclaimed
+  only on that host, so tables on a network share are safe from two machines.
+  A lost lock race no longer leaves its lock file behind.
+
+Memo fields:
+
+- FoxPro and Visual FoxPro `.fpt` memos are readable. Writing them is not
+  supported yet, and a write is refused instead of corrupting the memo
+  pointer, which earlier builds did.
+- `CREATE VFP` and `COPY TO ... AS VFP` produce tables Visual FoxPro 9 opens.
+  `COPY MEMO` unwraps a General field to its file.
+
+SQL (`SQLSEL`):
+
+- `INSERT` and `UPDATE` accept ISO dates (`YYYY-MM-DD`) into D fields and ISO
+  datetimes into T fields. A T field holds UTC: a value with `Z` or no zone is
+  stored as written, and an offset is converted.
+- An empty value into a D field is refused with SQLSTATE 22007. Type
+  refusals report 22007, 22003 or 22018.
+- `CTOD` reads `M/D/YYYY`, and `INSERT` assigns the PRIMARY key when the row
+  is created, as `APPEND` does.
+- Transactions: savepoints per statement, a `SELECT` inside a transaction
+  sees its own pending rows, and a transaction locks out other writers but
+  not readers.
+
+Identity:
+
+- `USER TOKEN` writes the new token to a file and prints only its path.
+  `USER LOGIN` and `USER PASSWD` prompt without echo.
+
+Source only, not in this package: the experimental ODBC driver
+(`bindings/odbc`) now reads and writes, including memo fields, in a plain
+and an LMDB build. It still has no installer.
+
+## Changes in beta 1.c
 
 - Native NULL for x64 tables. A field declared NULL is stored in a trailing
   null bitmap; VFP tables keep using `_NullFlags`. `ISNULL()`, `IS NULL`
