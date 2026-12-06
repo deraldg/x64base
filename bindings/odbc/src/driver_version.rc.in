@@ -1,0 +1,33 @@
+// Generated from bindings/odbc/src/driver_version.rc.in by CMake: the DLL's
+// file version resource (Properties > Details). Set the version and flavor in
+// bindings/odbc/CMakeLists.txt.
+#include <winver.h>
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION @X64BASE_ODBC_VER_MAJOR@,@X64BASE_ODBC_VER_MINOR@,@X64BASE_ODBC_VER_PATCH@,0
+ PRODUCTVERSION @X64BASE_ODBC_VER_MAJOR@,@X64BASE_ODBC_VER_MINOR@,@X64BASE_ODBC_VER_PATCH@,0
+ FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+ FILEFLAGS VS_FF_PRERELEASE
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_DLL
+ FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "CompanyName", "x64base\0"
+      VALUE "FileDescription", "x64base ODBC driver (@X64BASE_ODBC_FLAVOR@)\0"
+      VALUE "FileVersion", "@X64BASE_ODBC_VERSION@ @X64BASE_ODBC_FLAVOR@\0"
+      VALUE "InternalName", "x64base_odbc\0"
+      VALUE "OriginalFilename", "x64base_odbc.dll\0"
+      VALUE "ProductName", "x64base ODBC driver\0"
+      VALUE "ProductVersion", "@X64BASE_ODBC_VERSION@ @X64BASE_ODBC_FLAVOR@\0"
+      VALUE "Comments", "Pre-release. Flavor @X64BASE_ODBC_FLAVOR@: file-backed indexes (CNX, INX, CDX), no LMDB.\0"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

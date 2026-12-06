@@ -416,6 +416,16 @@ bound `.cdx` (LMDB) refuses the write `0A000` until WM-14. A commit decided but
 not fully applied, and any recovery replay that writes rows, marks each bound
 CNX dirty; every opener rebuilds a dirty CNX. Probes `index.*`.
 
+**Version and flavors (owner 2026-12-05).** `bindings/odbc/CMakeLists.txt`
+holds the driver version (`X64BASE_ODBC_VERSION`, first set to 0.2.0) and its
+flavor (`X64BASE_ODBC_FLAVOR`), and nothing else does: a generated header feeds
+`SQL_DRIVER_VER` and `SQL_DBMS_VER` (`00.02.0000 nolmdb`, the ODBC form plus the
+flavor) and a generated resource feeds the DLL's file version. Two flavors are
+permanent, built from the same source: `nolmdb` (this clause's OW7 build, no
+LMDB linked or imported) and `lmdb` (WM-14). A driver release is tagged
+`odbc-v<version>-<flavor>`, never `v*`, which would trigger the product
+release workflow. Notes: `bindings/odbc/RELEASE_NOTES.md`.
+
 **Recovery (s10).** The commit decision is a row in `GROUPS.dbf` under the
 nearest `sys` at or above DATABASE holding an engine SYS table, else
 `DATABASE/sys`. A read-write connection replays a decided, unapplied journal

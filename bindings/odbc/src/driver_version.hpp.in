@@ -1,0 +1,7 @@
+// Generated from bindings/odbc/src/driver_version.hpp.in by CMake. Do not edit
+// the generated copy: the version and flavor are set in bindings/odbc/CMakeLists.txt.
+#pragma once
+#define X64BASE_ODBC_VERSION_TEXT "@X64BASE_ODBC_VERSION@"
+#define X64BASE_ODBC_FLAVOR_TEXT "@X64BASE_ODBC_FLAVOR@"
+// ODBC form ##.##.####, then the flavor (the spec allows a description after it).
+#define X64BASE_ODBC_DRIVER_VER_W L"@X64BASE_ODBC_VER_MAJOR_PAD@.@X64BASE_ODBC_VER_MINOR_PAD@.@X64BASE_ODBC_VER_PATCH_PAD@ @X64BASE_ODBC_FLAVOR@"

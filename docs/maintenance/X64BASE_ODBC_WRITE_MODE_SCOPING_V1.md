@@ -130,7 +130,7 @@ into the driver once, not twice.
 | OW9 | NULL vs blank | Same rules as SQLsel DML. With the D1 blank-as-NULL opt-in on, a NULL written to a non-nullable D or L field stores blank, so a read-modify-write round-trips. (Section 9.) | REC |
 | OW10 | Writable formats | x64 tables only. dBASE / FoxPro 2.6 / VFP tables are read-only over ODBC: `0A000`. (Section 11.) | **RULED** (owner, card, 2026-12-04 PT): option A |
 | OW11 | Transaction-control text | `BEGIN` / `COMMIT` / `ROLLBACK` sent as SQL text are refused `0A000`; use `SQLEndTran` and `SQL_ATTR_AUTOCOMMIT`. (Section 4.2.) | REC |
-| OW12 | Network shares | Writes are refused when the data root is on a remote drive or UNC path, until AIF-178 F-4 (host-aware stale rule) is fixed and SMB behaviour is measured. (Section 5.5.) | REC; **LIFTED in WM-12** (2026-12-05): F-4 fixed, SMB measured on a loopback share, two-machine run pending |
+| OW12 | Network shares | Writes are refused when the data root is on a remote drive or UNC path, until AIF-178 F-4 (host-aware stale rule) is fixed and SMB behaviour is measured. (Section 5.5.) | REC; **LIFTED in WM-12** (2026-12-05): F-4 fixed, SMB measured on a loopback share, two-machine run owner-reported correct 2026-12-06 (logs not kept) |
 | OW13 | Versioned field edits in the table buffer | The buffer already has a versioned mode (`TABLE BUFFER HISTORY ON`). Make it sound (a 64-bit write sequence instead of the 1..255 wrap, a statement mark per write), then use it for OW6 savepoints. Last-edit-wins stays the default and stays enough for indexes. (Section 4.5.) | **RULED** (owner, project thread, 2026-12-04 PT): option B |
 
 Existing rulings this design depends on, unchanged: D2 (refused lock = `40001`),
@@ -1915,6 +1915,11 @@ order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when 
     (`tools/odbc_inspect/smb/README.md`, "The two-machine run") is the
     proof; until it is in, the cross-host evidence is WSL on one machine and
     a loopback share.
+    **Owner-reported 2026-12-06:** Derald ran it between Grimwood and the
+    Surface (Windows 10) and reported it correct ("the test looks great"),
+    then parked it. `D:\x64wm12` was cleaned up before the result was
+    recorded, so its logs were not kept: this is the owner's report, not a
+    measured record. Rerun from the README to get one.
   - Gates, `20261205_aif177_wm12_gates/`: journal 121/121, SQLSEL 18 of 18
     specs PASS, curated 39 run 0 failed, CTest 51/51, driver ctest 5/5, ODBC
     inspection 197 PASS (192 before; five new `wm12.*`, `write.network-share`

@@ -30,6 +30,12 @@ There is no installer yet. On the development machine the driver is
 registered by hand, 64-bit, under the name **`x64base ODBC (experimental)`**,
 with its DLL at `C:\ProgramData\x64base\odbc\x64base_odbc.dll`.
 
+- Which one you have: the DLL's Properties > Details shows its version and
+  flavor, for example `0.2.0 nolmdb`, and a client sees the same through
+  `SQLGetInfo(SQL_DRIVER_VER)` as `00.02.0000 nolmdb`. The `nolmdb` flavor
+  keeps indexes in files only and never loads LMDB; an `lmdb` flavor is
+  planned beside it (WM-14), not instead of it. Earlier builds said
+  `00.01.0000`.
 - To update it, build the driver (`ctest --test-dir build -C Release -R
   odbc_driver_build_and_test` builds it into `build\odbc-check`), close every
   program that has it loaded (Excel holds it), and copy the new

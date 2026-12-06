@@ -2,6 +2,39 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
+## 0.2.0 nolmdb -- 2026-12-06, first versioned release (tag `odbc-v0.2.0-nolmdb`)
+
+The first release with a version number. It is everything in the 2026-12-05
+entries below, from the first write release through network shares, under
+one name. Pre-release: no installer, Windows x64 only.
+
+**Version and flavor.** `SQLGetInfo(SQL_DRIVER_VER)` and `SQL_DBMS_VER` now
+answer `00.02.0000 nolmdb` (they said `00.01.0000` since the read-only spike),
+and the DLL's file properties say `0.2.0 nolmdb`. "nolmdb" is the flavor: this
+driver keeps indexes in files only (CNX, INX, native CDX) and does not link or
+load LMDB. A second flavor, `lmdb`, comes with WM-14 and gets its own release;
+both stay available, so a site that does not want LMDB keeps this one.
+
+**What it does,** in one place: read SELECT over x64, dBASE, FoxPro and VFP
+tables; with `ACCESS=READWRITE`, INSERT, UPDATE and DELETE on x64 tables with
+transactions, crash recovery and the engine's cross-process locks; text and
+binary memo writes; CNX indexes kept current; named DSNs; .NET, Access linked
+tables, LibreOffice Base and Excel measured; data roots on network shares,
+with locks that respect the host that wrote them.
+
+**Not in it:** writes to dBASE, FoxPro or VFP tables, or to tables indexed in
+LMDB (`0A000`); DDL; isolation levels other than READ COMMITTED; reading
+datetime (T) columns; a setup dialog or an installer.
+
+**Two machines (WM-12).** On 2026-12-06 Derald ran the two-machine lock check
+between Grimwood and a second Windows 10 machine over a share and reported it
+correct. Its log folder was cleaned up before the result was recorded, so the
+logs were not kept; the measured record is WSL beside Windows and SMB through
+the local admin share.
+
+**Verified** on Windows x64, MSVC Release: inspection harness 197 PASS (report `tools/odbc_inspect/reports/ODBC_INSPECTION_20261205-161646.md`, which shows `SQL_DRIVER_VER` `00.02.0000 nolmdb`); driver CTest 5/5.
+The engine code is unchanged since WM-12's gates (CTest 51/51, journal 121/121,
+the 18 SQLSEL specs, the curated suite).
 ## 2026-12-05 -- network shares (AIF-177, WM-12)
 
 **Changed**
@@ -18,7 +51,8 @@ Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 **Not yet claimed**
 
 - A run between two physical machines (measured so far: WSL beside Windows,
-  and SMB through the local admin share).
+  and SMB through the local admin share). Since run by Derald and reported
+  correct, logs not kept: see 0.2.0 above.
 
 ## 2026-12-05 -- the client matrix: .NET, Access, LibreOffice (AIF-177, WM-11)
 

@@ -12,6 +12,7 @@
 #include <sqlext.h>
 #include <odbcinst.h>   // WM-11: a named DSN's keys (SQLGetPrivateProfileStringW)
 #include "session.hpp"
+#include "x64base_odbc_version.hpp"   // generated: version and flavor, set in CMakeLists.txt
 #include "sqlsel/dml_context.hpp"   // WM-10b: byte values beside the SQL text
 #include <algorithm>
 #include <cctype>
@@ -774,10 +775,10 @@ X64_ODBC_API SQLGetInfoW(SQLHDBC id, SQLUSMALLINT info, SQLPOINTER value, SQLSMA
         switch (info) {
         // ---- strings -------------------------------------------------------
         case SQL_DRIVER_ODBC_VER: answer = L"03.80"; break;
-        case SQL_DRIVER_VER: answer = L"00.01.0000"; break;
+        case SQL_DRIVER_VER: answer = X64BASE_ODBC_DRIVER_VER_W; break;   // e.g. "00.02.0000 nolmdb"
         case SQL_DRIVER_NAME: answer = L"x64base_odbc.dll"; break;
         case SQL_DBMS_NAME: answer = L"x64base experimental SQL"; break;
-        case SQL_DBMS_VER: answer = L"00.01.0000"; break;
+        case SQL_DBMS_VER: answer = X64BASE_ODBC_DRIVER_VER_W; break;
         case SQL_SEARCH_PATTERN_ESCAPE: answer = L"\\"; break;   // catalog patterns honour a backslash escape
         case SQL_CATALOG_NAME: answer = L"N"; break;
         case SQL_DATA_SOURCE_READ_ONLY:   // WM-7 (OW2): per connection

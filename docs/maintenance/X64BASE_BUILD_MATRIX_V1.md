@@ -70,6 +70,16 @@ defaults; no combination varies them.
 `SQLSEL_CORE_ONLY=1` on `sqlsel_native` (25 reads). Refuses anything but Windows x64.
 `tools/odbc_inspect` repeats the same definitions.
 
+**ODBC driver flavors (owner 2026-12-05, after WM-12).** The driver has two permanent
+flavors from one source, chosen by the cache variable `X64BASE_ODBC_FLAVOR` in
+`bindings/odbc/CMakeLists.txt`, which also holds `X64BASE_ODBC_VERSION`: `nolmdb` (file-backed
+indexes only -- CNX, INX, native CDX -- and no LMDB linked; first released as 0.2.0) and
+`lmdb` (WM-14; until it lands the CMake refuses any value but `nolmdb`). Both stay built: a
+driver that never touches LMDB is a supported product, not a stage. The flavor is visible in
+`SQL_DRIVER_VER` (`00.02.0000 nolmdb`) and the DLL's file version. Correction to the paragraph
+above, measured 2026-12-06: since WM-8b the driver defines `DOTTALK_HAS_XINDEX=1` (the
+file-backed providers), not 0; `DOTTALK_WITH_INDEX=0` is what keeps LMDB out.
+
 **Source-local layer.** Six `HAVE_*` probes (`HAVE_RELATIONS`, `HAVE_PATHS`, `HAVE_SETPATH`,
 `HAVE_CNX`, `HAVE_TABLE`, `HAVE_ORDER_ITERATOR`) set by `__has_include` inside .cpp files, and
 two header defaults (`DOTTALK_ENABLE_VT_OUTPUT`=0, `DOTTALK_FOXPRO_PALETTE`=1).
@@ -89,7 +99,7 @@ push), and three workflows: `ci.yml`, `build-windows.yml`, `release.yml`.
 | REL_WIN_PROMD | release.yml on tag | LMDB / DEVELOPMENT / DEV, TV, sqlite | the shipped beta |
 | LOCAL_WIN_DEV | Grimwood `build` | LMDB / DEVELOPMENT / DEV, TV, GUI | CMakeCache 2026-12-04 |
 | LOCAL_WSL_LEAN | wslbuild.sh via dual_build_check | LMDB / DEVELOPMENT / DEV | manual last gate |
-| LOCAL_ODBC_* | build-odbc-spike, build-odbc-inspect, and now CTest | NONE / LEAN | Windows x64 |
+| LOCAL_ODBC_* | build-odbc-spike, build-odbc-inspect, and now CTest | LEGACY (file-backed) / LEAN, flavor nolmdb | Windows x64; lmdb flavor arrives with WM-14 |
 
 The prepush gate builds nothing; it classifies paths and runs house checks. Every automated
 build is Release and x64.

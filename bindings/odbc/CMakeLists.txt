@@ -11,6 +11,33 @@ get_filename_component(DOTTALK_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE
 # CDX), no LMDB. src/xindex drops lmdb_backend.cpp when DOTTALK_WITH_INDEX is
 # off, and nothing here links LMDB.
 set(DOTTALK_WITH_INDEX OFF)
+# Driver version and flavor (AIF-177, after WM-12). Set here and nowhere else:
+# the driver reports them through SQLGetInfo (SQL_DRIVER_VER, SQL_DBMS_VER as
+# "00.02.0000 nolmdb") and the DLL's file version resource. Two permanent
+# flavors from one source: nolmdb (this build: file-backed indexes only, no
+# LMDB linked) and lmdb (WM-14, not built yet). Release notes: RELEASE_NOTES.md.
+set(X64BASE_ODBC_VERSION 0.2.0)
+set(X64BASE_ODBC_FLAVOR nolmdb CACHE STRING "Driver flavor: nolmdb (lmdb arrives with WM-14)")
+set_property(CACHE X64BASE_ODBC_FLAVOR PROPERTY STRINGS nolmdb)
+if(NOT X64BASE_ODBC_FLAVOR STREQUAL "nolmdb")
+  message(FATAL_ERROR "X64BASE_ODBC_FLAVOR=${X64BASE_ODBC_FLAVOR}: only nolmdb is built until WM-14")
+endif()
+string(REPLACE "." ";" _odbc_ver_parts "${X64BASE_ODBC_VERSION}")
+list(GET _odbc_ver_parts 0 X64BASE_ODBC_VER_MAJOR)
+list(GET _odbc_ver_parts 1 X64BASE_ODBC_VER_MINOR)
+list(GET _odbc_ver_parts 2 X64BASE_ODBC_VER_PATCH)
+# SQLGetInfo wants ##.##.####, zero-padded.
+foreach(_p IN ITEMS "MAJOR;2" "MINOR;2" "PATCH;4")
+  list(GET _p 0 _name)
+  list(GET _p 1 _width)
+  set(_v "${X64BASE_ODBC_VER_${_name}}")
+  string(LENGTH "${_v}" _len)
+  while(_len LESS _width)
+    string(PREPEND _v "0")
+    string(LENGTH "${_v}" _len)
+  endwhile()
+  set(X64BASE_ODBC_VER_${_name}_PAD "${_v}")
+endforeach()
 add_compile_definitions(DOTTALK_HAS_XINDEX=1 DOTTALK_WITH_INDEX=0
   DOTTALK_COMPONENT_EDU_ESSENTIALS=0 DOTTALK_COMPONENT_LABTALK=0
   DOTTALK_COMPONENT_MAINTENANCE=0 DOTTALK_COMPONENT_EXTERNAL=0 DOTTALK_COMPONENT_DEV=0)
@@ -35,7 +62,10 @@ add_executable(odbc_session_test tests/session_test.cpp)
 target_link_libraries(odbc_session_test PRIVATE odbc_session_spike)
 enable_testing()
 add_test(NAME odbc_native_session_isolation COMMAND odbc_session_test)
-add_library(x64base_odbc SHARED src/driver.cpp src/driver.def)
+configure_file(src/driver_version.hpp.in "${CMAKE_BINARY_DIR}/generated/x64base_odbc_version.hpp" @ONLY)
+configure_file(src/driver_version.rc.in "${CMAKE_BINARY_DIR}/generated/x64base_odbc_version.rc" @ONLY)
+add_library(x64base_odbc SHARED src/driver.cpp src/driver.def
+  "${CMAKE_BINARY_DIR}/generated/x64base_odbc_version.rc")
 target_link_libraries(x64base_odbc PRIVATE odbc_session_spike odbccp32 legacy_stdio_definitions)   # WM-11: DSN keys (odbccp32 needs the legacy stdio)
 add_executable(odbc_connection_test tests/connection_test.cpp)
 target_link_libraries(odbc_connection_test PRIVATE odbc32 advapi32 odbc_session_spike)
