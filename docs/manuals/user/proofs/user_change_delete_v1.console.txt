@@ -18,8 +18,8 @@ INIT: processing user .ini D:\code\ccode\dottalkpp\bin\init.ini
 Echo is OFF
 Paging is OFF
 Talk is OFF
-dottalk++ beta 1.c, 23452b21  (Dec 06 2026 01:53:25)
-DotTalk++ build Dec 06 2026 01:53:25
+dottalk++ beta 1.c, 7b87b7fe  (Dec 06 2026 09:14:37)
+DotTalk++ build Dec 06 2026 09:14:37
 SQLite available: 1, version: 3.50.4
 [0m         [33m*[0m
 [0m         [32m^[0m
@@ -36,8 +36,8 @@ SQLite available: 1, version: 3.50.4
 [0m         [37m|||[0m
 EDU_BIBLETALK: opened BibleTalk seed biblebase\bible_kjv_x64.sqlite
 BibleTalk Quote
-  Matthew 2:11
-  And when they were come into the house, they saw the young child with Mary his mother, and fell down, and worshipped him: and when they had opened their treasures, they presented unto him gifts; gold, and frankincense and myrrh.
+  Deuteronomy 7:22
+  And the LORD thy God will put out those nations before thee by little and little: thou mayest not consume them at once, lest the beasts of the field increase upon thee.
 DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
 
 Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.

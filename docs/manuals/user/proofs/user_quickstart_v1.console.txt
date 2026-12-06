@@ -18,8 +18,8 @@ INIT: processing user .ini D:\code\ccode\dottalkpp\bin\init.ini
 Echo is OFF
 Paging is OFF
 Talk is OFF
-dottalk++ beta 1.c, 23452b21  (Dec 06 2026 01:53:25)
-DotTalk++ build Dec 06 2026 01:53:25
+dottalk++ beta 1.c, 7b87b7fe  (Dec 06 2026 09:14:37)
+DotTalk++ build Dec 06 2026 09:14:37
 SQLite available: 1, version: 3.50.4
 [0m         [33m*[0m
 [0m         [32m^[0m
@@ -36,8 +36,8 @@ SQLite available: 1, version: 3.50.4
 [0m         [37m|||[0m
 EDU_BIBLETALK: opened BibleTalk seed biblebase\bible_kjv_x64.sqlite
 BibleTalk Quote
-  Psalms 9:10
-  And they that know thy name will put their trust in thee: for thou, LORD, hast not forsaken them that seek thee.
+  Job 38:35
+  Canst thou send lightnings, that they may go and say unto thee, Here we are?
 DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
 
 Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
@@ -48,8 +48,8 @@ Closed.
 . Echo is ON
 . Talk is ON
 . ===== USER QUICKSTART V1 START =====
-. dottalk++ beta 1.c, 23452b21  (Dec 06 2026 01:53:25)
-DotTalk++ build Dec 06 2026 01:53:25
+. dottalk++ beta 1.c, 7b87b7fe  (Dec 06 2026 09:14:37)
+DotTalk++ build Dec 06 2026 09:14:37
 . USE
   USE <table> [ALIAS <name>] [NOINDEX]
   Open a DBF table in the active DotTalk++ work area.
@@ -126,32 +126,31 @@ Sort        : (none)
   EMAIL = logan.brown16@student.mcc.edu
   NOTES = 
 . 43
-. SET ORDER: cleared (physical order).
-. Recno: 1
 . Located.
-. Record 5
-  SID = 50000004
-  LNAME = Rodriguez
-  FNAME = Evan
-  DOB = 19891127
+. Record 137
+  SID = 50000136
+  LNAME = Anderson
+  FNAME = Casey
+  DOB = 20020418
+  GENDER = M
+  MAJOR = ARTS
+  ENROLL_D = 20250708
+  GPA = 2.83
+  EMAIL = casey.anderson36@student.mcc.edu
+  NOTES = 
+. Found at 132.
+. Record 132
+  SID = 50000131
+  LNAME = Brown
+  FNAME = Quinn
+  DOB = 19920317
   GENDER = F
   MAJOR = ARTS
-  ENROLL_D = 20240907
-  GPA = 2.37
-  EMAIL = evan.rodriguez4@student.mcc.edu
+  ENROLL_D = 20250815
+  GPA = 2.68
+  EMAIL = quinn.brown31@student.mcc.edu
   NOTES = 
-. Found at 19.
-. Record 19
-  SID = 50000018
-  LNAME = Harris
-  FNAME = Drew
-  DOB = 19900913
-  GENDER = X
-  MAJOR = ARTS
-  ENROLL_D = 20241028
-  GPA = 2.52
-  EMAIL = drew.harris18@student.mcc.edu
-  NOTES = 
+. SET ORDER: cleared (physical order).
 . Recno: 1
 . Record 1
   SID = 50000000

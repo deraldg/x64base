@@ -18,8 +18,8 @@ INIT: processing user .ini D:\code\ccode\dottalkpp\bin\init.ini
 Echo is OFF
 Paging is OFF
 Talk is OFF
-dottalk++ beta 1.c, 23452b21  (Dec 06 2026 01:53:25)
-DotTalk++ build Dec 06 2026 01:53:25
+dottalk++ beta 1.c, 7b87b7fe  (Dec 06 2026 09:14:37)
+DotTalk++ build Dec 06 2026 09:14:37
 SQLite available: 1, version: 3.50.4
 [0m         [33m*[0m
 [0m         [32m^[0m
@@ -36,8 +36,8 @@ SQLite available: 1, version: 3.50.4
 [0m         [37m|||[0m
 EDU_BIBLETALK: opened BibleTalk seed biblebase\bible_kjv_x64.sqlite
 BibleTalk Quote
-  Genesis 31:5
-  And said unto them, I see your father’s countenance, that it is not toward me as before; but the God of my father hath been with me.
+  Revelation 8:8
+  And the second angel sounded, and as it were a great mountain burning with fire was cast into the sea: and the third part of the sea became blood;
 DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
 
 Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
@@ -91,6 +91,12 @@ Active tag  : (none)
      2 2      ADAMS                BEN             2.9  T      
      3 3      ZEKE                 CARA            3.4  F      
 3 record(s) listed.
+Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
+. Recno: 1
+.       SID    LNAME                FNAME           GPA  ACTIVE 
+     1 1      MARTIN               ADA             3.75 T      
+     2 2      ADAMS                BEN             2.9  T      
+2 record(s) listed (NEXT 2).
 Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
 . 3
 . Recno: 1

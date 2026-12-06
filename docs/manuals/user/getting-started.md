@@ -5,7 +5,7 @@ audience: new DotTalk++ users, with or without xBase experience
 status: DEVELOPMENT-RUNTIME-VERIFIED
 maturity: M4
 last_verified: 2026-12-06
-runtime_scope: development, Windows x64, build beta 1.c 23452b21
+runtime_scope: "development, Windows x64, build beta 1.c 7b87b7fe3 (fixes c53e59e04)"
 anchor: ANCHOR-USER-GETTING-STARTED
 proofs:
   - proofs/user_quickstart_v1.dts
@@ -34,8 +34,7 @@ cd D:\code\ccode
 ```
 
 `datarun.ps1` stages the newest `dottalkpp.exe` into `dottalkpp\bin`. It then
-starts the shell with `dottalkpp\data` as its **data root**. It also turns the
-APPEND and index trace lines off.
+starts the shell with `dottalkpp\data` as its **data root**.
 
 At startup the shell prints its paths, its version and a short banner from
 `init.ini`.
@@ -115,23 +114,37 @@ COUNT FOR GPA > 3.5
 ### Search by any condition
 
 ```text
-SET ORDER TO 0
-GO TOP
 LOCATE FOR MAJOR = "ARTS"
 DISPLAY
-CONTINUE FOR MAJOR = "ARTS"
+CONTINUE
 DISPLAY
 ```
 
-LOCATE stops at record 5 (Rodriguez, ARTS). CONTINUE FOR moves on to the next
-match, record 19 (Harris, ARTS).
+With the LNAME order still active, LOCATE stops at the first ARTS student in
+name order, record 137 (Anderson Casey). CONTINUE moves on to the next one,
+record 132 (Brown Quinn). LOCATE and CONTINUE follow the active order.
+
+```text
+. Located.
+. Record 137
+  SID = 50000136
+  LNAME = Anderson
+  FNAME = Casey
+  ...
+  MAJOR = ARTS
+  ...
+. Found at 132.
+. Record 132
+  SID = 50000131
+  LNAME = Brown
+  FNAME = Quinn
+  ...
+  MAJOR = ARTS
+  ...
+```
 
 **Caveats:**
 
-- Run LOCATE and CONTINUE in physical order (`SET ORDER TO 0`). Under an
-  active order they disagree (see Troubleshooting, KI-3).
-- Use `CONTINUE FOR <condition>`. Plain `CONTINUE` after LOCATE misses
-  matches (KI-1).
 - Treat the sample tables as read-only. Practise changes on a table of your
   own, as in section 3.
 
@@ -210,8 +223,10 @@ GO BOTTOM       && record 3
 GO 2            && record 2
 DISPLAY
 GO TOP
+LIST NEXT 2
+GO TOP
 LOCATE FOR GPA > 3
-CONTINUE FOR GPA > 3
+CONTINUE
 COUNT FOR GPA > 3
 LIST FOR GPA > 3
 SEEK LNAME ADAMS
@@ -219,7 +234,8 @@ SEEK LNAME ADAMS
 
 What each line did in the proof:
 
-- LOCATE stopped on record 1 (MARTIN). CONTINUE FOR moved on to record 3
+- LIST NEXT 2 listed two rows (`2 record(s) listed (NEXT 2).`).
+- LOCATE stopped on record 1 (MARTIN). CONTINUE moved on to record 3
   (ZEKE).
 - COUNT FOR returned `2`.
 - LIST FOR listed MARTIN and ZEKE.

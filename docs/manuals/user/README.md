@@ -43,10 +43,10 @@ Proof scripts and their console captures are in [proofs/](proofs/README.md).
 | --- | --- | --- |
 | Getting started | M4 | -- |
 | Core commands (move, change, delete, pack) | M4 | -- |
-| Indexes and orders (x64 CDX) | M4 | rerun once KI-3/KI-4 are fixed |
-| Troubleshooting and known issues | M3 | remove rows as fixes land |
+| Indexes and orders (x64 CDX) | M4 | -- |
+| Troubleshooting and known issues | M3 | remove OI-053/OI-054 when fixed; error-code coverage owed |
 | Installation (build, sample data, datarun) | M2 | owed: a proof of a clean build and `build_mcc_demo_bases.ps1` |
 | SET reference | M1 | owed: proofs per SET family |
 | Command reference | M1 | HELP/CMDHELP owns it; owed: a generated page |
-| HELP/CMDHELP guide | M1 | waits on the KI-7 HELP fixes |
+| HELP/CMDHELP guide | M1 | HELP gaps fixed in c53e59e04; guide page owed |
 | ERSATZ | M0 | not started |

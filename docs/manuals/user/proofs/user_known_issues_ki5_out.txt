@@ -1,0 +1,21 @@
+DOTSCRIPT OUT: D:\code\ccode\docs\manuals\user\proofs\user_known_issues_ki5_out.txt (write)
+DOTSCRIPT: running D:\code\ccode\docs\manuals\user\proofs\user_known_issues_ki5_inner_v1.dts
+USE: 'USR_KI_V1.dbf' is already open in current area 0.
+SET ORDER: cleared (physical order).
+Recno: 2
+Record 2
+  SID = 2
+  LNAME = ADAMS
+  FNAME = BEN
+  GPA = 2.9
+  ACTIVE = T
+4
+      SID    LNAME                FNAME           GPA  ACTIVE 
+     1 1      MARTIN               ADA             3.75 T      
+     2 2      ADAMS                BEN             2.9  T      
+     3 3      ZEKE                 CARA            3.4  F      
+     4 4      CLARK                DAN             3.6  T      
+4 record(s) listed.
+Cursor: Area 0 of 0 ... 511  Physical Recno 4, Logical Row 4
+REL: cleared all
+Closed.

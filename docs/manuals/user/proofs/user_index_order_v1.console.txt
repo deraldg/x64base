@@ -18,8 +18,8 @@ INIT: processing user .ini D:\code\ccode\dottalkpp\bin\init.ini
 Echo is OFF
 Paging is OFF
 Talk is OFF
-dottalk++ beta 1.c, 23452b21  (Dec 06 2026 01:53:25)
-DotTalk++ build Dec 06 2026 01:53:25
+dottalk++ beta 1.c, 7b87b7fe  (Dec 06 2026 09:14:37)
+DotTalk++ build Dec 06 2026 09:14:37
 SQLite available: 1, version: 3.50.4
 [0m         [33m*[0m
 [0m         [32m^[0m
@@ -36,8 +36,8 @@ SQLite available: 1, version: 3.50.4
 [0m         [37m|||[0m
 EDU_BIBLETALK: opened BibleTalk seed biblebase\bible_kjv_x64.sqlite
 BibleTalk Quote
-  Matthew 10:28
-  And fear not them which kill the body, but are not able to kill the soul: but rather fear him which is able to destroy both soul and body in hell.
+  Luke 11:52
+  Woe unto you, lawyers! for ye have taken away the key of knowledge: ye entered not in yourselves, and them that were entering in ye hindered.
 DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
 
 Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
@@ -71,17 +71,20 @@ Valid Index/Indices   : CDX, CNX
      4 4      BROWN                ELI             2.4  T      
 4 record(s) listed.
 Cursor: Area 0 of 0 ... 511  Physical Recno 4, Logical Row 4
-. CDX: created: "D:\code\ccode\dottalkpp\data\tmp\userproof\indexes\USR_GS_V1.cdx"
-. CDX ADDTAG: added 'LNAME'.
-.   [1] LNAME
-. BUILDLMDB: target container D:\code\ccode\dottalkpp\data\tmp\userproof\indexes\USR_GS_V1.cdx
+. INDEX: x64 table -- adding tag LNAME to the structural CDX.
+CDX: created: "D:\code\ccode\dottalkpp\data\tmp\userproof\indexes\USR_GS_V1.cdx"
+CDX ADDTAG: added 'LNAME'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\tmp\userproof\indexes\USR_GS_V1.cdx
 BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\tmp\userproof\lmdb\USR_GS_V1.cdx.d
-BUILDLMDB: mapsize         33554432 bytes (32 MiB)
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
  [1] LNAME : OK
 BUILDLMDB: done OK=1 tags rebuilt.
 CDX container   : D:\code\ccode\dottalkpp\data\tmp\userproof\indexes\USR_GS_V1.cdx
 LMDB environment: D:\code\ccode\dottalkpp\data\tmp\userproof\lmdb\USR_GS_V1.cdx.d
-Mapsize         : 33554432 bytes (32 MiB)
+Mapsize         : 134217728 bytes (128 MiB)
+SET ORDER: CDX TAG 'LNAME' (ASC)
+. SET ORDER: CDX 'D:\code\ccode\dottalkpp\data\tmp\userproof\indexes\USR_GS_V1.cdx' TAG 'LNAME' (ASC)
+.   [1] LNAME
 . SET ORDER: CDX TAG 'LNAME' (ASC)
 . Recno: 2
 .       SID    LNAME                FNAME           GPA  ACTIVE 

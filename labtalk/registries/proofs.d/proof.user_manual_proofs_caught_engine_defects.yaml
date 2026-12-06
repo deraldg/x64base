@@ -33,4 +33,5 @@ notes: 'THE MANUAL PROOFED THE ENGINE, 2026-12-06. The owner ruled that day that
   remain authoritative, but documentation completeness is itself an engineering test." Sibling of the
   ODBC record (X64BASE_ODBC_CODEVELOPMENT_CLI_GAINS_V1.md, AIF-177) and same family as
   proof.owner_dogfood_caught_cross_slot_leak: there live use audited a green regression; here the
-  manual did.'
+  manual did. Green run 2026-12-06 on 7b87b7fe3: six of seven fixed in c53e59e04
+  (user_known_issues_v1.console.txt); OI-053 and OI-054 open.'

@@ -2,8 +2,8 @@
 * Status: READ_ONLY on the x64 sample lane (DO X64); writes no table records
 * Purpose: Getting Started -- the website route: DO X64, WORKSPACE OPEN DBF CDX,
 *          SELECT STUDENTS, an LNAME order, SMARTLIST, SEEK, COUNT FOR,
-*          LOCATE / CONTINUE FOR, physical order.
-* Run: cd dottalkpp\data; DOTTALK_APPEND_TRACE=0; DOTTALK_INDEX_TRACE=0;
+*          LOCATE / CONTINUE under the LNAME order, physical order.
+* Run: cd dottalkpp\data;
 *      ..\bin\dottalkpp.exe --script <absolute path to this file>  (see README.md)
 
 CLOSE ALL
@@ -24,12 +24,11 @@ DISPLAY
 SEEK LNAME Brown
 DISPLAY
 COUNT FOR GPA > 3.5
-SET ORDER TO 0
-GO TOP
 LOCATE FOR MAJOR = "ARTS"
 DISPLAY
-CONTINUE FOR MAJOR = "ARTS"
+CONTINUE
 DISPLAY
+SET ORDER TO 0
 GO TOP
 DISPLAY
 CLOSE ALL

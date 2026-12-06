@@ -1,7 +1,7 @@
 * User manual proof: a first table of your own v1
 * Status: MUTATING_SANDBOX (erases and creates USR_GS_V1 under DATA\tmp\userproof only)
 * Purpose: Getting Started -- create a table, add records, list, move around,
-*          LOCATE / CONTINUE FOR, COUNT FOR, LIST FOR, SEEK <field>, close and reopen.
+*          LIST NEXT, LOCATE / CONTINUE, COUNT FOR, LIST FOR, SEEK <field>, close and reopen.
 * Run: see README.md in this folder. Run before the change and index scripts.
 
 CLOSE ALL
@@ -31,6 +31,8 @@ REPLACE GPA WITH 3.40
 REPLACE ACTIVE WITH .F.
 GO TOP
 LIST ALL
+GO TOP
+LIST NEXT 2
 COUNT
 GO TOP
 DISPLAY
@@ -43,7 +45,7 @@ DISPLAY
 GO TOP
 LOCATE FOR GPA > 3
 DISPLAY
-CONTINUE FOR GPA > 3
+CONTINUE
 DISPLAY
 COUNT FOR GPA > 3
 GO TOP

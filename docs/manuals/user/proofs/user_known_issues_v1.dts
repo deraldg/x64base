@@ -6,8 +6,9 @@
 * Paths: the KI-5 block hardcodes absolute paths under
 *          D:\code\ccode\docs\manuals\user\proofs\ (DOTSCRIPT resolves relative
 *          paths against the data root). Edit them for another clone.
-* Run: see README.md in this folder. Rerun after the fix thread commits; the
-*          capture is then the green run for the gains doc's section A.
+* Run: see README.md in this folder. This run is the green check after the fix
+*          commit c53e59e04 (build stamped at 7b87b7fe3); the capture is the
+*          green run for the gains doc's section A.
 
 CLOSE ALL
 SET TALK ON

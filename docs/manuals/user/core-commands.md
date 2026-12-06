@@ -5,7 +5,7 @@ audience: users who have done Getting started
 status: DEVELOPMENT-RUNTIME-VERIFIED
 maturity: M4
 last_verified: 2026-12-06
-runtime_scope: development, Windows x64, build beta 1.c 23452b21
+runtime_scope: "development, Windows x64, build beta 1.c 7b87b7fe3 (fixes c53e59e04)"
 proofs:
   - proofs/user_first_table_v1.dts
   - proofs/user_change_delete_v1.dts
@@ -26,7 +26,9 @@ shows the steps in order and what you should see.
 | `SKIP` | moves to the next record | `Recno: 2` |
 | `DISPLAY` | shows the current record, one field per line | `Record 2` / `SID = 2` ... |
 | `LIST ALL` | lists every record in the current order | `3 record(s) listed.` |
+| `LIST NEXT <n>` | lists n records from the current one | `2 record(s) listed (NEXT 2).` |
 | `LIST FOR <cond>` | lists the records that match | `2 record(s) listed (limit 20)` |
+| `LOCATE FOR <cond>` / `CONTINUE` | first match / next match, in the current order | `Located.` / `Found at 3.` |
 | `COUNT` / `COUNT FOR <cond>` | counts records | `3` / `2` |
 
 > **Trap:** plain `LIST` starts at the current record and stops at 20 rows.

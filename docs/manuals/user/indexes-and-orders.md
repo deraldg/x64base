@@ -5,7 +5,7 @@ audience: users who have done Getting started
 status: DEVELOPMENT-RUNTIME-VERIFIED
 maturity: M4
 last_verified: 2026-12-06
-runtime_scope: development, Windows x64, build beta 1.c 23452b21
+runtime_scope: "development, Windows x64, build beta 1.c 7b87b7fe3 (fixes c53e59e04)"
 proofs:
   - proofs/user_index_order_v1.dts
 ---
@@ -21,24 +21,29 @@ orders.
 
 ```text
 USE USR_GS_V1
-CDX CREATE
-CDX ADDTAG LNAME
+INDEX ON LNAME TAG LNAME
+INDEX STATUS
 CDX TAGS
-BUILDLMDB TINY YES
-SET ORDER TO TAG LNAME
 GO TOP
 SMARTLIST ALL
 ```
 
 ```text
-. CDX: created: "...\tmp\userproof\indexes\USR_GS_V1.cdx"
-. CDX ADDTAG: added 'LNAME'.
-.   [1] LNAME
-. BUILDLMDB: target container ...\USR_GS_V1.cdx
-BUILDLMDB: LMDB env        ...\lmdb\USR_GS_V1.cdx.d
+. INDEX: x64 table -- adding tag LNAME to the structural CDX.
+CDX: created: "...\tmp\userproof\indexes\USR_GS_V1.cdx"
+CDX ADDTAG: added 'LNAME'.
+BUILDLMDB: target container ...\tmp\userproof\indexes\USR_GS_V1.cdx
+BUILDLMDB: LMDB env        ...\tmp\userproof\lmdb\USR_GS_V1.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
  [1] LNAME : OK
 BUILDLMDB: done OK=1 tags rebuilt.
-. SET ORDER: CDX TAG 'LNAME' (ASC)
+CDX container   : ...\tmp\userproof\indexes\USR_GS_V1.cdx
+LMDB environment: ...\tmp\userproof\lmdb\USR_GS_V1.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+SET ORDER: CDX TAG 'LNAME' (ASC)
+. SET ORDER: CDX '...\tmp\userproof\indexes\USR_GS_V1.cdx' TAG 'LNAME' (ASC)
+.   [1] LNAME
+...
      2 2      ADAMS                BEN             3.05 T
      4 4      BROWN                ELI             2.4  T
      3 3      CLARK                DAN             3.6  T
@@ -46,12 +51,19 @@ BUILDLMDB: done OK=1 tags rebuilt.
 4 record(s) listed.
 ```
 
-- `CDX CREATE` makes an empty container. It refuses to overwrite an existing
-  one.
-- `CDX ADDTAG <field>` adds a tag. The tag name must be a field name. There
-  are no expression tags.
-- `BUILDLMDB` builds the keys. `TINY` uses a small map size, and `YES`
-  confirms.
+- On an x64 table, `INDEX ON <field> TAG <field>` adds a tag to the table's
+  structural CDX (creating the CDX if needed), builds its LMDB keys and sets
+  the order, all in one step.
+- The tag name must be the field name. Any other name is refused with a hint:
+
+  ```text
+  . INDEX: on an x64 table the index is a CDX tag, and a CDX tag is named after its field.
+    Use: INDEX ON LNAME TAG LNAME
+  ```
+
+- `INDEX STATUS` reports the active order; `CDX TAGS` lists the tags.
+- The lower-level steps INDEX ON runs (`CDX CREATE`, `CDX ADDTAG`,
+  `BUILDLMDB`) remain available; see `HELP CDX` and `HELP BUILDLMDB`.
 
 ## Seek in an order
 
@@ -101,14 +113,12 @@ order.
 
 **Caveats:**
 
-- **Do not use `INDEX ON ... TAG` on an x64 table.** It writes a separate
-  `.inx` file, which x64 tables refuse, so you get no usable order (KI-4).
-  Use the CDX route above.
 - `SET ORDER TO 1` (a tag by number) is not implemented. Name the tag.
-- Under an active order, LOCATE and CONTINUE FOR disagree (KI-3). Use SEEK,
-  or switch to `SET ORDER TO 0` first.
 - The sample tables (DO X64) come with their CDX and LMDB already built. Use
   `SET ORDER TO TAG <name>`. You do not need to build anything.
+- Other INDEX ON options (for example DESC) are listed in `HELP INDEX ON`;
+  this page proves only the ascending tag.
 
 **Proof:** `proofs/user_index_order_v1.dts` and
-`proofs/user_index_order_v1.console.txt`.
+`proofs/user_index_order_v1.console.txt`. The refusal of a mismatched tag
+name is from `proofs/user_known_issues_v1.console.txt`.
