@@ -116,6 +116,25 @@ class ContractChangeAuditTest(unittest.TestCase):
         r, _ = self.run_audit()
         cca.render_md(r).encode("ascii")
 
+    def test_scripts_are_report_only(self):
+        # AIF-181 slice 3: a script in the window is graded in its own section,
+        # REVIEW at worst, and never enters counts (summary line, exit code).
+        before, _ = self.run_audit()
+        (self.root / "src/cli/cmd_uncommitted.cpp").unlink()  # commit() adds -A
+        self.write("tools/x/no_banner.py", "print(1)\n")
+        self.write("tools/x/banner.py",
+                   "# @dottalk.file v1\n# layer: tool\n# owner: member.derald\n"
+                   "# status: candidate\nprint(1)\n")
+        self.commit("scripts", days_ago=1)
+        r, by = self.run_audit()
+        self.assertEqual(r["counts"], before["counts"])
+        self.assertNotIn("tools/x/no_banner.py", by)
+        sv = {f["path"]: f["verdict"] for f in r["scripts"]}
+        self.assertEqual(sv["tools/x/no_banner.py"], "REVIEW")
+        self.assertEqual(sv["tools/x/banner.py"], "OK")
+        self.assertEqual(r["script_counts"], {"REVIEW": 1, "OK": 1})
+        self.assertIn("## Scripts (AIF-181, report-only)", cca.render_md(r))
+
     def test_keyword_drift_ignores_moved_lines(self):
         body = ['if (tok == "ALL") x();', 'y();']
         moved = ['y();', 'if (tok == "ALL") x();']

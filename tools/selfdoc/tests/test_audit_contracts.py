@@ -72,5 +72,32 @@ class AuditContractsTests(unittest.TestCase):
             )
 
 
+class AuditScriptsTests(unittest.TestCase):
+    def test_tracked_scripts_only_and_exit_code_untouched(self) -> None:
+        import contextlib
+        import io
+        import subprocess
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            write(root, "include/dotref.hpp", '{"REAL", "TOPIC", "text", true}\n')
+            write(root, "tools/a/with.py",
+                  "# @dottalk.file v1\n# layer: gate\n# owner: o\n# status: s\n")
+            write(root, "tools/a/without.ps1", "Write-Host hi\n")
+            write(root, "tools/messaging/one_shot.py", "print(1)\n")
+            subprocess.run(["git", "-C", directory, "init", "-q"], check=True)
+            subprocess.run(["git", "-C", directory, "add", "-A"], check=True)
+            write(root, "tools/a/untracked.py", "print(1)\n")
+            s = MOD.audit_scripts(root)
+            self.assertEqual({"tools/a": [2, 1]}, s["groups"])
+            self.assertEqual(["tools/a/without.ps1"], s["missing"])
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                plain = MOD.main(["--root", directory, "--strict"])
+            with contextlib.redirect_stdout(io.StringIO()):
+                widened = MOD.main(["--root", directory, "--strict", "--scripts"])
+            self.assertEqual(plain, widened)
+            self.assertNotIn("script contract surface", buf.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

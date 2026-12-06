@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: reports
+# layer: generator
+# owns: the weekly contract co-change audit report
+# project: project.x64base.runtime
+# lane: AIF-181
+# owner: member.derald
+# status: candidate
+# entry: python tools/reports/build_contract_change_audit.py --weekly --notify-bbs --notify-email
+# invoked_by: task:DotTalkWeeklyContractAudit
 """build_contract_change_audit.py -- the weekly contract co-change audit.
 
 THE QUESTION
@@ -17,7 +27,10 @@ THE QUESTION
 WHAT "CONTRACT" MEANS HERE (measured 2026-12-03, three layers)
   1. In-source: `@dottalk.file v1` on every C++ file under src, include, gui,
      bindings; `@dottalk.usage v1` on command files; every declared command
-     registered in include/dotref.hpp.
+     registered in include/dotref.hpp. Since AIF-181 slice 3 (2026-12-06) the
+     report also has a Scripts section for scripts and build files on the
+     script surface (tools/selfdoc/contract_surface.py). It is report-only:
+     REVIEW at worst, and kept out of the counts, history row and exit code.
   2. Document contracts: docs/contracts/CONTRACT_REGISTRY_V1.md rows and the
      docs/contracts/*.md documents, which cite the source paths they govern.
   3. The HELP store's saved copy of each usage contract.
@@ -330,12 +343,15 @@ def audit(root: Path, ref: str, days: int, threshold: int, drift_json: Path | No
     commits = window_commits(g, ref, since)
 
     touched: dict[str, list] = {}
+    script_touched: dict[str, list] = {}
     all_window_paths = set()
     for c in commits:
         for st, p in c['files']:
             all_window_paths.add(p)
             if in_scope(p):
                 touched.setdefault(p, []).append('%s %s' % (c['hash'], c['date']))
+            elif ac.surface.is_script_surface(p):
+                script_touched.setdefault(p, []).append('%s %s' % (c['hash'], c['date']))
 
     # ac.DOTREF is os.path.join'd -- a BACKSLASH on Windows, which `git show`
     # does not resolve. The first run here silently skipped every dotref check
@@ -435,6 +451,7 @@ def audit(root: Path, ref: str, days: int, threshold: int, drift_json: Path | No
         f['verdict'] = max((v for v, _ in f['findings']), key=RANK.get, default='OK')
 
     counts = {k: sum(1 for f in files if f['verdict'] == k) for k in RANK}
+    scripts = script_findings(g, base, head, script_touched, cites, all_window_paths)
     return {
         'provenance': {
             'ref': ref, 'head': head[:12], 'base': base[:12] or '(none)',
@@ -447,7 +464,45 @@ def audit(root: Path, ref: str, days: int, threshold: int, drift_json: Path | No
         'registry_missing': registry_missing,
         'drift': drift,
         'commits': [{k: c[k] for k in ('hash', 'date', 'subject')} for c in commits],
+        # AIF-181 slice 3. Report-only: kept out of 'counts', the summary line,
+        # the history row and the exit code, so the C++ signal is unchanged.
+        'scripts': scripts,
+        'script_counts': {k: sum(1 for f in scripts if f['verdict'] == k)
+                          for k in ('REVIEW', 'OK')},
     }
+
+
+def script_findings(g, base: str, head: str, script_touched: dict, cites: dict,
+                    all_window_paths: set) -> list[dict]:
+    """Scripts and build files committed in the window (AIF-181 slice 3).
+
+    Phase A of the AIF-181 ratchet: report-only, so the worst verdict a script
+    can get is REVIEW. Two checks, the ones the plan names for scripts: does it
+    carry @dottalk.file with owner and status, and was a contract document that
+    cites it touched in the window. No usage contract, no dotref rule.
+    """
+    out = []
+    for path in sorted(script_touched):
+        new = g.show(head, path)
+        old = g.show(base, path)
+        if new is None:
+            continue                       # deleted scripts: nothing to grade yet
+        f = {'path': path, 'commits': script_touched[path], 'findings': [],
+             'change': 'NEW' if old is None else 'MODIFIED',
+             'group': ac.surface.script_group(path)}
+        rec = ac.surface.script_record(path, new)
+        if not rec['has_banner']:
+            f['findings'].append(('REVIEW', 'no @dottalk.file header'))
+        elif rec['empty_required']:
+            f['findings'].append(('REVIEW', '@dottalk.file header has empty %s'
+                                  % ', '.join(rec['empty_required'])))
+        for d in sorted(docs_citing(cites, path)):
+            if d not in all_window_paths:
+                f['findings'].append(('REVIEW', 'contract document %s cites this file '
+                                      'and was not touched in the window' % d))
+        f['verdict'] = 'REVIEW' if f['findings'] else 'OK'
+        out.append(f)
+    return out
 
 
 # ------------------------------------------------------------------ render
@@ -503,6 +558,20 @@ def render_md(r: dict) -> str:
             out.append('| %s | `%s` |' % (row, path))
         out.append('')
 
+    sc_rows = r.get('scripts', [])
+    if sc_rows:
+        sc_c = r['script_counts']
+        out += ['## Scripts (AIF-181, report-only)', '',
+                'Scripts and build files committed in the window. Not counted in the '
+                'Summary above, the history row or the exit code. REVIEW %d, OK %d.'
+                % (sc_c['REVIEW'], sc_c['OK']), '',
+                '| Script | Change | Verdict | Finding |', '| --- | --- | --- | --- |']
+        for f in sc_rows:
+            msg = '; '.join(m for _, m in f['findings']) or '-'
+            out.append('| `%s` | %s | %s | %s |' % (f['path'], f['change'],
+                                                   f['verdict'], msg))
+        out.append('')
+
     d = r['drift']
     out += ['## HELP store drift', '']
     if not d.get('ran'):
@@ -532,6 +601,8 @@ def render_md(r: dict) -> str:
             'differs from the file\'s contract.',
             '- Verdicts read committed content only (`git show`), never the working tree.',
             '- A REVIEW is a prompt, not a defect: many changes do not move the contract.',
+            '- Scripts (AIF-181 phase A): REVIEW for a missing or incomplete '
+            '`@dottalk.file`, or a citing contract document not touched; never FAIL.',
             '']
     return asc('\n'.join(out))
 

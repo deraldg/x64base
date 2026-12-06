@@ -18,6 +18,9 @@ fields, demonstrating the cheap backfill without mutating the tree.
 --upgrade rewrites existing blocks from the OLD schema (had path:/provenance:) to the
           current schema (lane:/owner:), preserving manually-set layer: and owns: values.
 --only <prefixes>  restricts --write or --upgrade to files under those comma-separated prefixes.
+--emit-sysscript <csv>  (AIF-181) writes one row per tracked script or build file on the script
+          surface with its banner fields. Report-only, and kept apart from SYSSRC so scripts never
+          reach the COMMENTS catalog or the help pipeline.
 
 Owner: member.derald  . steward: member.ai.claude.cowork  . lane: AIF-050  . status: candidate
 """
@@ -248,6 +251,34 @@ SYSCMDDOC_COLS = [
     "RISK", "NOTES", "SRC_HASH", "HARVEST_AT",
 ]
 
+# AIF-181 slice 3: the script surface's own harvest. Kept apart from SYSSRC on
+# purpose -- SYSSRC feeds the COMMENTS catalog and the help pipeline, and a
+# PowerShell script must never reach either (contract_surface.py, TWO SURFACES).
+SYSSCRIPT_COLS = [
+    "FILE_ID", "PATH", "GRP", "EXT", "HAS_BANNER", "SUBSYSTEM", "LAYER", "OWNS",
+    "PROJECT", "LANE", "OWNER", "STATUS", "ENTRY", "INVOKED_BY", "HARVEST_AT",
+]
+
+
+def harvest_scripts(root: Path) -> list:
+    """One SYSSCRIPT row per tracked script, bannered or not (read-only)."""
+    now = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+    rows = []
+    for rec in surface.script_records(root):
+        rel, f = rec["path"], rec["fields"]
+        base = rel.rsplit("/", 1)[-1]
+        rows.append({
+            "FILE_ID": file_id(rel), "PATH": rel, "GRP": rec["group"],
+            "EXT": base.rsplit(".", 1)[-1].lower() if "." in base else base,
+            "HAS_BANNER": "T" if rec["has_banner"] else "F",
+            "SUBSYSTEM": f.get("subsystem", ""), "LAYER": f.get("layer", ""),
+            "OWNS": f.get("owns", ""), "PROJECT": f.get("project", ""),
+            "LANE": f.get("lane", ""), "OWNER": f.get("owner", ""),
+            "STATUS": f.get("status", ""), "ENTRY": f.get("entry", ""),
+            "INVOKED_BY": f.get("invoked_by", ""), "HARVEST_AT": now,
+        })
+    return rows
+
 
 def file_id(rel: str) -> str:
     """Stable key: src/cli/cmd_if.cpp -> SRC_CLI_CMD_IF_CPP"""
@@ -455,12 +486,25 @@ def main() -> int:
     ap.add_argument("--emit-syscmddoc", metavar="CSV",
                     help="M1 harvest: write the command-grain SYSCMDDOC candidate CSV "
                          "(read-only; one row per @dottalk.usage block)")
+    ap.add_argument("--emit-sysscript", metavar="CSV",
+                    help="AIF-181 harvest: write the SYSSCRIPT candidate CSV, one row per "
+                         "tracked script or build file on the script surface, with its "
+                         "@dottalk.file fields (read-only; report-only)")
     ap.add_argument("--csv-bom", action="store_true",
                     help="write CSVs as UTF-8 WITH BOM. Excel-review copies ONLY -- the "
                          "canonical lane is BOM-less (see write_csv policy note). "
                          "cmd_import.cpp tolerates a BOM, so these still import.")
     args = ap.parse_args()
     root = Path(args.root).resolve()
+
+    if args.emit_sysscript:
+        script_rows = harvest_scripts(root)
+        write_csv(args.emit_sysscript, SYSSCRIPT_COLS, script_rows, bom=args.csv_bom)
+        have = sum(1 for r in script_rows if r["HAS_BANNER"] == "T")
+        print(f"harvest: {len(script_rows)} script row(s), {have} with @dottalk.file, "
+              f"{len(script_rows) - have} without (report-only)")
+        if not (args.emit_syssrc or args.emit_syscmddoc):
+            return 0
 
     if args.emit_syssrc or args.emit_syscmddoc:
         src_rows, doc_rows, anomalies = harvest(root)

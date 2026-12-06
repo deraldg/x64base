@@ -31,6 +31,12 @@ USAGE
   python tools/selfdoc/audit_contracts.py            # report, exit 0
   python tools/selfdoc/audit_contracts.py --strict   # exit 1 if anything fails
   python tools/selfdoc/audit_contracts.py --root DIR # measure a named checkout
+  python tools/selfdoc/audit_contracts.py --scripts  # add script banner coverage
+  python tools/selfdoc/audit_contracts.py --scripts-verbose  # ...and list the files
+
+  --scripts (AIF-181 slice 3) reports banner coverage of durable scripts and
+  build files per folder. It is report-only: it never changes the exit code,
+  even with --strict, and without it the output is byte-identical to before.
 """
 
 import os
@@ -230,6 +236,63 @@ def audit(root):
     }
 
 
+def audit_scripts(root):
+    """Script banner coverage (AIF-181 slice 3). Report-only by design.
+
+    Kept apart from audit(): scripts have no usage contract and no dotref
+    entry, and folding them into file_missing would turn a 1,000-file backfill
+    into a failing SUMMARY line that docpush_preflight parses.
+    """
+    recs = surface.script_records(root)
+    groups = {}
+    for r in recs:
+        g = groups.setdefault(r["group"], [0, 0])
+        g[0] += 1
+        g[1] += 1 if r["has_banner"] else 0
+    return {
+        "records": recs,
+        "groups": groups,
+        "missing": [r["path"] for r in recs if not r["has_banner"]],
+        "empty_required": [(r["path"], r["empty_required"]) for r in recs
+                           if r["empty_required"]],
+        "layer_unlisted": [(r["path"], r["fields"].get("layer", "")) for r in recs
+                           if r["layer_unlisted"]],
+    }
+
+
+def print_scripts(root, verbose):
+    s = audit_scripts(root)
+    recs = s["records"]
+    banner = len(recs) - len(s["missing"])
+    print()
+    print("=== script contract surface (AIF-181, report-only; never changes the exit code) ===")
+    print("  scripts scanned        : %d  (tools/selfdoc/contract_surface.py, SCRIPT_SURFACE_*)"
+          % len(recs))
+    print("  with @dottalk.file     : %d" % banner)
+    print("  without                : %d" % len(s["missing"]))
+    print()
+    print("  %-40s %s" % ("group", "banner/total"))
+    for g in sorted(s["groups"], key=lambda k: (-s["groups"][k][0], k)):
+        total, have = s["groups"][g]
+        print("  %-40s %4d/%-4d" % (g, have, total))
+    print()
+    print("  %-44s %d" % ("banners with an empty owner or status", len(s["empty_required"])))
+    for path, empty in s["empty_required"]:
+        print("      %-60s empty: %s" % (path, ", ".join(empty)))
+    print("  %-44s %d" % ("layer outside the documented list (advisory)",
+                         len(s["layer_unlisted"])))
+    for path, layer in s["layer_unlisted"]:
+        print("      %-60s layer: %s" % (path, layer))
+    if verbose and s["missing"]:
+        print()
+        print("  scripts with NO @dottalk.file")
+        for path in s["missing"]:
+            print("      %s" % path)
+    print("SCRIPTS total=%d bannered=%d missing=%d empty_required=%d layer_unlisted=%d"
+          % (len(recs), banner, len(s["missing"]), len(s["empty_required"]),
+             len(s["layer_unlisted"])))
+
+
 def main(argv):
     root = os.getcwd()
     if "--root" in argv:
@@ -270,6 +333,10 @@ def main(argv):
     block("command files with NO @dottalk.usage", no_usage)
     block("commands NOT in dotref.hpp (no help page)", unregistered,
           lambda t: "%-52s declares %s" % (t[0], t[1]))
+
+    if "--scripts" in argv or "--scripts-verbose" in argv:
+        print_scripts(root, "--scripts-verbose" in argv)
+        print()
 
     bad = len(no_file) + len(no_usage) + len(unregistered)
     print("SUMMARY file_missing=%d usage_missing=%d unregistered=%d helpers=%d"

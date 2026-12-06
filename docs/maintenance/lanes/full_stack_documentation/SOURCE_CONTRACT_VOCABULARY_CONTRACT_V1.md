@@ -96,8 +96,40 @@ run or extended.
 ### Recommended layer values for scripts
 
 `gate`, `hook`, `launcher`, `harness`, `generator`, `tool`, `test`,
-`registry`. The tree already uses about 25 layer values; slice 3 of AIF-181
-reports values outside a documented list as advisory, never as a failure.
+`registry`, `build` (CMake files and `.def` files). The tree already uses
+about 25 layer values; slice 3 of AIF-181 reports values outside this list as
+advisory, never as a failure.
+
+### Wrapped values
+
+A long value may wrap onto the next line. The continuation line is the
+comment leader followed by two or more spaces:
+
+```python
+# owns: the assertion that every page the accepted manual links to is tracked,
+#       and that no untracked page sits unreferenced beside the accepted set
+```
+
+### Declared out of scope
+
+These paths are on no scanner's script surface, each for a stated reason
+(`SCRIPT_SURFACE_EXCLUDED_PREFIXES` in `contract_surface.py`): `tmp/`,
+`tools/messaging/` (one-shot savepoint appenders), `tools/locale/` (phase
+scripts), `tools/odbc_inspect/reports/`, `docs/messaging/` (frozen run
+records) and `labtalk/proofs/runs/` (dated evidence), plus build trees and
+virtual environments.
+
+### Who reads script banners (slice 3, 2026-12-06, report-only)
+
+| Reader | What it reports |
+| --- | --- |
+| `python tools/selfdoc/audit_contracts.py --scripts` | coverage per folder, empty owner or status, layer outside the list (`--scripts-verbose` lists the files) |
+| `python tools/fullstack_docs/source_census.py --emit-sysscript <csv>` | the SYSSCRIPT harvest, one row per script, kept apart from SYSSRC |
+| `tools/reports/build_contract_change_audit.py` | a Scripts section for scripts committed in the window |
+
+None of the three changes an exit code, a SUMMARY line or the weekly
+headline. Without `--scripts` the contract audit's output is byte-identical
+to before.
 
 ### Example
 

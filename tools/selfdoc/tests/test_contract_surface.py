@@ -67,6 +67,21 @@ class BannerReaderTests(unittest.TestCase):
         text = "# @dottalk.file v1\n# layer: gate\nimport os\n# owner: not-this\n"
         self.assertEqual(MOD.banner_fields(text), {"layer": "gate"})
 
+    def test_wrapped_value_continues_the_field_above(self) -> None:
+        # Measured 2026-12-06: six real banners wrap owns: like this, and the
+        # slice-1 reader reported their owner and status as empty.
+        text = ("# @dottalk.file v1\n# layer: gate\n# owns: the first half,\n"
+                "#       and the second half\n# owner: member.derald\n"
+                "# status: candidate\nimport os\n")
+        got = MOD.banner_fields(text)
+        self.assertEqual(got["owns"], "the first half, and the second half")
+        self.assertEqual(got["owner"], "member.derald")
+        self.assertEqual(got["status"], "candidate")
+
+    def test_continuation_needs_a_field_above(self) -> None:
+        text = "# @dottalk.file v1\n#    not a field\n# owner: x\n"
+        self.assertEqual(MOD.banner_fields(text), {})
+
     def test_banner_beyond_the_head_is_not_read(self) -> None:
         text = "x = 1\n" * (MOD.HEAD_LINES + 1) + banner("#")
         self.assertFalse(MOD.has_banner(text))
@@ -99,6 +114,9 @@ class SurfaceTests(unittest.TestCase):
         )
         no = (
             "tools/messaging/append_messaging_savepoint.py",
+            "tools/locale/append_locale_savepoint_phase23a.py",
+            "docs/messaging/apply/x/rollback/rollback_message_catalog.ps1",
+            "labtalk/proofs/runs/20261205_aif177_wm9/cli_after_driver_crash_probe.ps1",
             "tools/odbc_inspect/reports/ODBC_INSPECTION_20261205-190344.md",
             "tmp/x.py",
             "build/src/x.py",
@@ -112,6 +130,34 @@ class SurfaceTests(unittest.TestCase):
         for rel in no:
             with self.subTest(rel=rel):
                 self.assertFalse(MOD.is_script_surface(rel))
+
+
+class ScriptRecordTests(unittest.TestCase):
+    def test_groups(self) -> None:
+        self.assertEqual(MOD.script_group("build.ps1"), "(root)")
+        self.assertEqual(MOD.script_group("tools/reports/x.py"), "tools/reports")
+        self.assertEqual(MOD.script_group("tools/x.py"), "tools")
+        self.assertEqual(MOD.script_group("bindings/odbc/src/driver.def"), "bindings/odbc")
+        self.assertEqual(MOD.script_group("pycrud/a/b.py"), "pycrud")
+
+    def test_record_without_banner(self) -> None:
+        r = MOD.script_record("tools/x.py", "print(1)\n")
+        self.assertFalse(r["has_banner"])
+        self.assertEqual(r["empty_required"], [])
+        self.assertFalse(r["layer_unlisted"])
+
+    def test_record_flags_empty_required_and_unlisted_layer(self) -> None:
+        text = "# @dottalk.file v1\n# layer: tooling\n# owner: member.derald\n"
+        r = MOD.script_record("tools/x.py", text)
+        self.assertTrue(r["has_banner"])
+        self.assertEqual(r["empty_required"], ["status"])
+        self.assertTrue(r["layer_unlisted"])
+
+    def test_documented_layers_are_not_flagged(self) -> None:
+        for layer in MOD.SCRIPT_LAYERS:
+            with self.subTest(layer=layer):
+                text = "# @dottalk.file v1\n# layer: %s\n# owner: o\n# status: s\n" % layer
+                self.assertFalse(MOD.script_record("t.py", text)["layer_unlisted"])
 
 
 if __name__ == "__main__":

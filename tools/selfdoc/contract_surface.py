@@ -37,7 +37,9 @@ TWO SURFACES, DELIBERATELY SEPARATE
   census and the help pipeline are built from it. Scripts must never leak into
   it, or the comment catalog would start harvesting PowerShell.
   SCRIPT_SURFACE_* is the CONTRACT-BANNER surface for scripts and build files.
-  It is declared here and consumed from slice 3 on; nothing reads it yet.
+  Slice 3 (2026-12-06) consumes it, report-only: audit_contracts.py --scripts,
+  source_census.py --emit-sysscript and the weekly audit's Scripts section.
+  None of them changes an exit code.
 
 THE BANNER GRAMMAR FOR NON-C++ FILES
   docs/maintenance/lanes/full_stack_documentation/SOURCE_CONTRACT_VOCABULARY_CONTRACT_V1.md,
@@ -66,7 +68,7 @@ def is_cpp_source(rel: str, roots=CPP_SOURCE_ROOTS) -> bool:
     return rel.split("/", 1)[0] in roots and rel.lower().endswith(CPP_SOURCE_EXTS)
 
 
-# --- The script and build-file surface (declared; consumed from slice 3) ---
+# --- The script and build-file surface (consumed from slice 3, report-only) ---
 
 SCRIPT_SURFACE_EXTS = (
     ".py", ".ps1", ".psm1", ".psd1", ".sh", ".cmd", ".bat", ".cs", ".mjs", ".def",
@@ -77,7 +79,11 @@ SCRIPT_SURFACE_NAMES = ("CMakeLists.txt",)
 SCRIPT_SURFACE_EXCLUDED_PREFIXES = (
     "tmp/",                            # scratch, never product
     "tools/messaging/",                # 863 one-shot savepoint appenders, historical
+    "tools/locale/",                   # 85 locale phase scripts, every one named *phase*
+                                       # (AIF-181 plan, ruled out of scope 2026-12-05)
     "tools/odbc_inspect/reports/",     # dated evidence, not source
+    "docs/messaging/",                 # frozen run records with no producer (3a8c0febe)
+    "labtalk/proofs/runs/",            # dated proof-run evidence, not source
     "build/",                          # build trees; NOT a bare "build", which
     "build-",                          # would also exclude build.ps1 at the root
     "vcpkg_installed/",
@@ -111,6 +117,10 @@ _FIELD_LINE = re.compile(
     r"^\s*" + _LEADER + r"?\s*(" + "|".join(BANNER_FIELDS) + r")\s*:\s*(.*?)\s*$",
     re.IGNORECASE,
 )
+# A wrapped value: the leader, then two or more spaces, then text. Measured
+# 2026-12-06: six banners wrap `owns:` this way, and a reader that stopped at the
+# first non-field line reported their owner and status as empty.
+_CONT_LINE = re.compile(r"^\s*" + _LEADER + r"\s{2,}(\S.*?)\s*$", re.IGNORECASE)
 HEAD_LINES = 40
 
 
@@ -118,23 +128,94 @@ def banner_fields(text: str):
     """The declared fields of the first banner, or None when there is none.
 
     Reads only the head of the file. Fields are taken from the lines after
-    the marker line and stop at the first line that is not a field.
+    the marker line and stop at the first line that is neither a field nor
+    an indented continuation of the field above it.
     """
     lines = text.splitlines()[:HEAD_LINES]
     start = next((i for i, ln in enumerate(lines) if BANNER_LINE.match(ln)), None)
     if start is None:
         return None
     out = {}
+    last = None
     for ln in lines[start + 1:]:
         m = _FIELD_LINE.match(ln)
-        if not m:
+        if m:
+            last = m.group(1).lower()
+            out[last] = m.group(2)
+            continue
+        c = _CONT_LINE.match(ln) if last else None
+        if not c:
             break
-        out[m.group(1).lower()] = m.group(2)
+        out[last] = (out[last] + " " + c.group(1)).strip()
     return out
 
 
 def has_banner(text: str) -> bool:
     return banner_fields(text) is not None
+
+
+# --- Script coverage (slice 3: report-only consumers) ------------------------
+
+# The documented layer list for scripts (vocabulary contract, AIF-181). A value
+# outside it is ADVISORY, never a failure: the tree already uses ~25 values.
+SCRIPT_LAYERS = ("gate", "hook", "launcher", "harness", "generator", "tool",
+                 "test", "registry", "build")
+SCRIPT_REQUIRED_FIELDS = ("owner", "status")
+
+# Folders reported one level deeper, so tools/ and labtalk/ are not one row.
+_GROUP_DEEP = ("tools", "labtalk", "bindings", "gui", "docs")
+
+
+def script_group(rel: str) -> str:
+    """The reporting group of a script: tools/reports, bindings/odbc, (root)."""
+    parts = rel.replace("\\", "/").split("/")
+    if len(parts) == 1:
+        return "(root)"
+    if parts[0] in _GROUP_DEEP and len(parts) > 2:
+        return parts[0] + "/" + parts[1]
+    return parts[0]
+
+
+def script_files(root) -> list:
+    """Tracked files on the script surface, by git (never a disk walk)."""
+    import subprocess
+    out = subprocess.run(["git", "-C", str(root), "ls-files", "-z"],
+                         capture_output=True, check=True).stdout
+    rels = (r.decode("utf-8", "surrogateescape") for r in out.split(b"\0") if r)
+    return sorted(r for r in rels if is_script_surface(r))
+
+
+def script_record(rel: str, text: str) -> dict:
+    """One script's banner state. Pure: the caller reads the text."""
+    fields = banner_fields(text)
+    rec = {"path": rel, "group": script_group(rel), "has_banner": fields is not None,
+           "fields": fields or {}, "empty_required": [], "layer_unlisted": False}
+    if fields is not None:
+        rec["empty_required"] = [k for k in SCRIPT_REQUIRED_FIELDS if not fields.get(k)]
+        layer = (fields.get("layer") or "").strip().lower()
+        rec["layer_unlisted"] = bool(layer) and layer not in SCRIPT_LAYERS
+    return rec
+
+
+def read_head(path, limit: int = 8192) -> str:
+    """The head of a file as text; banners live in the first HEAD_LINES lines."""
+    with open(path, "rb") as f:
+        raw = f.read(limit)
+    return raw.decode("utf-8-sig", errors="replace")
+
+
+def script_records(root) -> list:
+    """script_record for every tracked script under root."""
+    import os
+    recs = []
+    for rel in script_files(root):
+        full = os.path.join(str(root), rel)
+        try:
+            text = read_head(full)
+        except OSError:
+            continue               # tracked but missing on disk: not ours to judge
+        recs.append(script_record(rel, text))
+    return recs
 
 
 if __name__ == "__main__":
