@@ -1,0 +1,10 @@
+Test project D:/code/ccode/build
+    Start 10: odbc_driver_build_and_test
+1/1 Test #10: odbc_driver_build_and_test .......   Passed   99.45 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Label Time Summary:
+odbc    =  99.45 sec*proc (1 test)
+
+Total Test time (real) =  99.47 sec

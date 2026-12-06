@@ -1,0 +1,409 @@
+{
+  "schema": "x64base.odbc_surface_check/v1",
+  "sources": {
+    "exported": "bindings/odbc/src/driver.def",
+    "defined": "bindings/odbc/src/driver.cpp",
+    "advertised": "bindings/odbc/src/driver.cpp supported()",
+    "contract": "docs/contracts/X64BASE_ODBC_SPIKE_CONTRACT_V1.md",
+    "probed": "tools/odbc_inspect/OdbcProbe.cs"
+  },
+  "exported": 41,
+  "defined": 41,
+  "advertised": 41,
+  "counts": {
+    "FAIL": 0,
+    "REVIEW": 0,
+    "NOTE": 9,
+    "OK": 32
+  },
+  "functions": [
+    {
+      "function": "SQLConnectW",
+      "verdict": "NOTE",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": false,
+      "findings": [
+        "not called directly by tools/odbc_inspect/OdbcProbe.cs"
+      ]
+    },
+    {
+      "function": "SQLAllocHandle",
+      "verdict": "OK",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": true,
+      "findings": []
+    },
+    {
+      "function": "SQLFreeHandle",
+      "verdict": "OK",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": true,
+      "findings": []
+    },
+    {
+      "function": "SQLFreeStmt",
+      "verdict": "NOTE",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": false,
+      "findings": [
+        "not called directly by tools/odbc_inspect/OdbcProbe.cs"
+      ]
+    },
+    {
+      "function": "SQLGetStmtAttrW",
+      "verdict": "OK",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": true,
+      "findings": []
+    },
+    {
+      "function": "SQLGetDescFieldW",
+      "verdict": "NOTE",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": false,
+      "findings": [
+        "not called directly by tools/odbc_inspect/OdbcProbe.cs"
+      ]
+    },
+    {
+      "function": "SQLSetEnvAttr",
+      "verdict": "OK",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": true,
+      "findings": []
+    },
+    {
+      "function": "SQLGetEnvAttr",
+      "verdict": "NOTE",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": false,
+      "findings": [
+        "not called directly by tools/odbc_inspect/OdbcProbe.cs"
+      ]
+    },
+    {
+      "function": "SQLDriverConnectW",
+      "verdict": "OK",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": true,
+      "findings": []
+    },
+    {
+      "function": "SQLDisconnect",
+      "verdict": "OK",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": true,
+      "findings": []
+    },
+    {
+      "function": "SQLSetConnectAttrW",
+      "verdict": "OK",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": true,
+      "findings": []
+    },
+    {
+      "function": "SQLGetConnectAttrW",
+      "verdict": "OK",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": true,
+      "findings": []
+    },
+    {
+      "function": "SQLGetDiagRecW",
+      "verdict": "OK",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": true,
+      "findings": []
+    },
+    {
+      "function": "SQLGetDiagFieldW",
+      "verdict": "NOTE",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": false,
+      "findings": [
+        "not called directly by tools/odbc_inspect/OdbcProbe.cs"
+      ]
+    },
+    {
+      "function": "SQLGetInfoW",
+      "verdict": "OK",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": true,
+      "findings": []
+    },
+    {
+      "function": "SQLGetFunctions",
+      "verdict": "OK",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": true,
+      "findings": []
+    },
+    {
+      "function": "SQLExecDirectW",
+      "verdict": "OK",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": true,
+      "findings": []
+    },
+    {
+      "function": "SQLPrepareW",
+      "verdict": "OK",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": true,
+      "findings": []
+    },
+    {
+      "function": "SQLExecute",
+      "verdict": "OK",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": true,
+      "findings": []
+    },
+    {
+      "function": "SQLParamData",
+      "verdict": "OK",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": true,
+      "findings": []
+    },
+    {
+      "function": "SQLPutData",
+      "verdict": "OK",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": true,
+      "findings": []
+    },
+    {
+      "function": "SQLCancel",
+      "verdict": "NOTE",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": false,
+      "findings": [
+        "not called directly by tools/odbc_inspect/OdbcProbe.cs"
+      ]
+    },
+    {
+      "function": "SQLNumResultCols",
+      "verdict": "OK",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": true,
+      "findings": []
+    },
+    {
+      "function": "SQLDescribeColW",
+      "verdict": "OK",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": true,
+      "findings": []
+    },
+    {
+      "function": "SQLFetch",
+      "verdict": "OK",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": true,
+      "findings": []
+    },
+    {
+      "function": "SQLGetData",
+      "verdict": "OK",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": true,
+      "findings": []
+    },
+    {
+      "function": "SQLBindCol",
+      "verdict": "NOTE",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": false,
+      "findings": [
+        "not called directly by tools/odbc_inspect/OdbcProbe.cs"
+      ]
+    },
+    {
+      "function": "SQLCloseCursor",
+      "verdict": "OK",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": true,
+      "findings": []
+    },
+    {
+      "function": "SQLRowCount",
+      "verdict": "OK",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": true,
+      "findings": []
+    },
+    {
+      "function": "SQLMoreResults",
+      "verdict": "NOTE",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": false,
+      "findings": [
+        "not called directly by tools/odbc_inspect/OdbcProbe.cs"
+      ]
+    },
+    {
+      "function": "SQLColAttributeW",
+      "verdict": "NOTE",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": false,
+      "findings": [
+        "not called directly by tools/odbc_inspect/OdbcProbe.cs"
+      ]
+    },
+    {
+      "function": "SQLTablesW",
+      "verdict": "OK",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": true,
+      "findings": []
+    },
+    {
+      "function": "SQLColumnsW",
+      "verdict": "OK",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": true,
+      "findings": []
+    },
+    {
+      "function": "SQLPrimaryKeysW",
+      "verdict": "OK",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": true,
+      "findings": []
+    },
+    {
+      "function": "SQLSpecialColumnsW",
+      "verdict": "OK",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": true,
+      "findings": []
+    },
+    {
+      "function": "SQLStatisticsW",
+      "verdict": "OK",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": true,
+      "findings": []
+    },
+    {
+      "function": "SQLBindParameter",
+      "verdict": "OK",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": true,
+      "findings": []
+    },
+    {
+      "function": "SQLNumParams",
+      "verdict": "OK",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": true,
+      "findings": []
+    },
+    {
+      "function": "SQLGetTypeInfoW",
+      "verdict": "OK",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": true,
+      "findings": []
+    },
+    {
+      "function": "SQLSetStmtAttrW",
+      "verdict": "OK",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": true,
+      "findings": []
+    },
+    {
+      "function": "SQLEndTran",
+      "verdict": "OK",
+      "defined": true,
+      "advertised": true,
+      "in_contract": true,
+      "probed": true,
+      "findings": []
+    }
+  ],
+  "surface_findings": []
+}
