@@ -74,7 +74,12 @@ if match:
         "CMakeLists and CMakePresets minimum versions disagree",
     )
 
-commit = (ROOT / "src/cli/cmd_commit.cpp").read_text(encoding="utf-8")
+# WM-3e-2b moved the COMMIT body into table_commit_core.cpp (shared with the ODBC
+# driver); cmd_commit.cpp is the CLI wrapper. Check the two together.
+commit = "\n".join(
+    (ROOT / p).read_text(encoding="utf-8")
+    for p in ("src/cli/table_commit_core.cpp", "src/cli/cmd_commit.cpp")
+)
 require("buffer retained for retry" in commit, "COMMIT does not document retained retry state")
 require("(void)auto_reindex_if_needed" not in commit, "COMMIT discards the index finalization result")
 memo_failure = commit.find("failed during memo flush")
