@@ -3313,8 +3313,11 @@ void print_statement_usage() {
         << "  DML uses typed TableBuffer + TBJ2 WAL writes. Explicit transactions\n"
         << "  require SQL mode and may span SEVERAL tables: every one prepares, a\n"
         << "  single group-log row decides them all, and a crash before that row\n"
-        << "  lands leaves none of them applied. Stored NULL and memo-field DML\n"
-        << "  are refused.\n";
+        << "  lands leaves none of them applied. Inside a transaction, SELECT\n"
+        << "  sees the rows that transaction has staged.\n"
+        << "  NULL is stored only in a field declared NULL; elsewhere it refuses.\n"
+        << "  Text memos on x64 tables (M(8)) are written copy-on-write; token\n"
+        << "  memos (M(16)), engine containers and non-x64 memos refuse 0A000.\n";
 }
 
 bool execute_select_term(QueryExecution& execution, const std::string& tail_in, QueryResult* result_out) {

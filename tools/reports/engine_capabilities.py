@@ -160,7 +160,11 @@ CAPABILITIES = [
 # Guard 2 is untouched -- OPS NEVER PROMOTE. `state` is still derived from the
 # registry default flag alone, so naming an explicit-run op cannot move a
 # capability to default-suite.
-DISPATCH_OP_RE = re.compile(r'if\s*\(\s*op\s*==\s*"([A-Z0-9_]+)"\s*\)')
+# Any `op == "NAME"` comparison counts, not only a one-op `if (...)`. AIF-174
+# grouped the hand-dispatched arms into one `if (op == "A" || op == "B" ...)`,
+# the narrower pattern found none of them, and this generator refused to run,
+# leaving the site's capability file frozen at 83 specs.
+DISPATCH_OP_RE = re.compile(r'\bop\s*==\s*"([A-Z0-9_]+)"')
 
 
 def parse_dispatch_ops(root: Path) -> set[str]:

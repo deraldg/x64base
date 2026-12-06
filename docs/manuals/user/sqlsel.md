@@ -5,7 +5,7 @@ page_id: USER-SQLSEL-01
 title: SQLsel
 audience: knows xBase, new to SQLsel
 status: DEVELOPMENT-RUNTIME-VERIFIED
-last_verified: 2026-09-23
+last_verified: 2026-12-06
 runtime_scope: development
 ```
 
@@ -14,6 +14,11 @@ runtime_scope: development
 > (AIF-160, 09-11), the WAL moved TBJ1 -> TBJ2, primary-key enforcement
 > arrived on the DML paths (AIF-156, 09-07), and read-only scans gained
 > SET PARALLEL (AIF-168, 09-22). Corrections below are dated in place.
+>
+> Revised 2026-12-06. SQLsel DML writes NULL into a field declared NULL
+> (AIF-169 P3b, 11-29), writes x64 text memos copy-on-write (WM-10, 12-05),
+> and a SELECT inside a SQL transaction sees that transaction's staged rows
+> (WM-5, AIF-177). Sections 9, 10, 11 and 12 are corrected in place.
 
 ## Purpose and authority
 
@@ -388,6 +393,14 @@ reads its own inserts, updates, and deletes. A SQLsel SELECT issued before
 COMMIT deliberately remains a committed-truth view; it does not overlay the
 pending DML buffer.
 
+**Corrected 2026-12-06 (WM-5, AIF-177, owner option D3-1).** A SELECT inside
+an explicit SQL transaction now sees that transaction's own staged inserts,
+updates and deletes, folded in by the same reader that DML uses; single-table
+SELECT, two-table joins and DML all read through it. A two-table join over
+staged rows routes through the multi-join executor, so RIGHT and FULL over
+staged rows refuse. Outside a transaction, and under native `TABLE BUFFER ON`,
+SELECT still reads committed truth.
+
 The transaction is atomic for one target table. A statement targeting a second
 table refuses because x64base does not claim cross-table atomic commit across
 DBF, memo, and index stores. Changing out of SQL mode also refuses while a SQL
@@ -417,9 +430,20 @@ In DML (AIF-169 P3b, 2026-11-29), `NULL` -- written literally, or computed, as b
 a CASE with no match -- stores NULL in a field declared `NULL`, and refuses in any
 other field, naming it. An INSERT that does not name a nullable column stores
 NULL there; a column not declared `NULL` that an INSERT does not name stays
-blank. Memo-field DML also refuses for now. A memo write can allocate a
-separate object, and that store has not joined the DBF WAL atomicity boundary;
-claiming one transaction across both would be false.
+blank.
+
+Memo-field DML ships since 2026-12-05 (WM-10, AIF-177) and refused before that.
+A SQL write into an x64 object-id memo (`M(8)`) is copy-on-write: the text
+becomes a NEW memo object, the row is staged to point at it, and the memo store
+is synced before the commit decision, so a rollback or a crash before the
+decision leaves the row on its old object (the new one is an orphan). Refused
+with `0A000`: a token memo (`M(16)`, the workspace catalog's kind), a value that
+is an engine container header, and a memo on a non-x64 table. A binary memo
+takes only a byte value, which the ODBC driver supplies from a binary
+parameter; the CLI has no byte literal, so it refuses there. Which old versions
+are kept is ruled per payload (MW5, 2026-12-05): containers and `M(16)` catalog
+memos keep every version, plain text and binary memos keep the current one by
+default.
 
 These are deliberate boundaries, not parser omissions:
 
@@ -429,7 +453,8 @@ These are deliberate boundaries, not parser omissions:
 | outer-join missing side | transient ProducedAbsent / UNKNOWN |
 | INSERT or UPDATE with NULL, field declared NULL | stores NULL |
 | INSERT or UPDATE with NULL, any other field | refused, naming the field |
-| INSERT or UPDATE of memo text | refused in SQLsel DML |
+| INSERT or UPDATE of text into an x64 `M(8)` memo | written copy-on-write (2026-12-05) |
+| INSERT or UPDATE of a token memo, container or non-x64 memo | refused `0A000` |
 | native REPLACE of memo text | continues through native memo machinery |
 
 ## 11. Refusals that protect correctness
@@ -445,7 +470,8 @@ Common corrective results include:
   is now supported -- the group commit decides all targets as one (section 9);
 - INSERT or UPDATE writing a declared PRIMARY key: keys are minted at append
   and never written -- omit the key column and let the engine mint it;
-- DML NULL into a field not declared NULL, or a memo field: use a typed value,
+- DML NULL into a field not declared NULL, or a memo write into a token
+  memo, a container or a non-x64 memo: use a typed value,
   declare the field `NULL`, or use the native memo workflow;
 - UPDATE or DELETE without WHERE: supply an explicit predicate;
 - table-buffer capacity exceeded: reduce the transaction batch;
@@ -504,7 +530,8 @@ it was slow -- in the [Performance chapter](performance.md).
 | duplicate table names in simultaneous workspaces | current-workspace scoped |
 | workspace-qualified table syntax | not implemented |
 | stored SQL NULL | in fields declared NULL; read and written by SQLsel (AIF-169 P3a/P3b, 2026-11-29) |
-| memo-field SQLsel DML | refused pending an atomic store boundary |
+| memo-field SQLsel DML | x64 `M(8)` text memos written copy-on-write (2026-12-05); token memos, containers and non-x64 memos refused |
+| SELECT inside an explicit transaction | sees the transaction's staged rows (2026-12-05, WM-5) |
 | cross-table write atomicity | claimed at the group-commit decision row, explicit transactions only (2026-09-11; "not claimed" before that date) |
 | cost-based optimizer or EXPLAIN | not implemented |
 

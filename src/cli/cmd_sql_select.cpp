@@ -65,9 +65,11 @@
 //   COUNT/SUM/AVG/MIN/MAX; numeric blanks are skipped and reported.
 //   Set operands require equal arity and compatible tuple types.
 //   LIMIT reports how many rows remain rather than truncating silently.
-//   DML reuses APPEND/REPLACE/DELETE semantics through TableBuffer + TBJ1 WAL.
-//   Explicit BEGIN/COMMIT/ROLLBACK requires SET MODE SQL and is atomic for one
-//   target table only. NULL and memo-field DML refuse; DBF blanks remain values.
+//   DML reuses APPEND/REPLACE/DELETE semantics through TableBuffer + TBJ2 WAL.
+//   Explicit BEGIN/COMMIT/ROLLBACK requires SET MODE SQL and may span several
+//   tables, decided by one group-commit row (AIF-160). NULL is written only
+//   into a field declared NULL (AIF-169 P3b); x64 M(8) text memos are written
+//   copy-on-write (WM-10); DBF blanks remain values.
 //   The legacy predicate form was RETIRED 2026-09-09 (AIF-074, owner ruling).
 //     COUNT carries that job -- COUNT FOR <expr>, COUNT LIST, COUNT VERBOSE --
 //     and honours SET FILTER and SET DELETED as the logical rowset.
