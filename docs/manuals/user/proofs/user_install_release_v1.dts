@@ -1,0 +1,18 @@
+* User manual proof: install from the release zip v1
+* Status: READ_ONLY on the x64 sample lane (DO X64); writes no table records
+* Purpose: Install -- the release route: unzip x64base-v1.2.0-beta-windows-x64.zip,
+*          start.ps1 -FirstRun (LMDB build), then the quickstart query from the
+*          unzipped package. Record 1 by LNAME should read Anderson.
+* Run: from the unzipped release folder,
+*      .\start.ps1 -FirstRun --script <absolute path to this file>
+*      (start.ps1 forwards every argument after -FirstRun to dottalkpp.exe)
+
+CLOSE ALL
+VERSION
+DO X64
+WORKSPACE OPEN DBF CDX
+SELECT STUDENTS
+SET ORDER TO TAG LNAME
+GO TOP
+SMARTLIST 10
+CLOSE ALL

@@ -21,7 +21,7 @@ endif()
 # Project
 # ============================================================
 
-project(DotTalkpp VERSION 1.2 LANGUAGES CXX)
+project(DotTalkpp VERSION 1.3 LANGUAGES CXX)
 
 # DOTTALK_ROOT -- the repository root, as the SHARED libraries should refer to it.
 #

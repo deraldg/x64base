@@ -12,6 +12,8 @@ proofs:
 
 # Indexes and orders on x64 tables
 
+> On release v1.2.0-beta, read [Which build these pages assume](getting-started.md#which-build-these-pages-assume) first.
+
 An x64 table keeps its index tags in a **CDX** container. LMDB stores each
 tag's data. On disk, `indexes\<table>.cdx` holds the tag list and
 `lmdb\<table>.cdx.d\` holds the keys. A tag is named after the field it

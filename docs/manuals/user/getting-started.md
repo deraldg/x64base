@@ -21,6 +21,24 @@ was run, and its output is saved in the transcript named in each section's
 
 The website's Quickstart is built from this page. Do not edit it separately.
 
+## Which build these pages assume
+
+These pages are proven on the development build `7b87b7fe3`. That build
+includes the engine fixes of 2026-12-06 (`c53e59e04`). Release v1.2.0-beta
+(beta 1.c, `db086d79`) and public main as of 2026-12-04 come before those
+fixes. On those builds, use these forms, which were proven on the earlier
+build `23452b21` (proofs at commit `103d8acb5`):
+
+| On this page | On v1.2.0-beta, use instead |
+| --- | --- |
+| `LOCATE ...` then `CONTINUE` | `CONTINUE FOR <same condition>`, with `SET ORDER TO 0` before LOCATE |
+| `LIST NEXT <n>` | `DISPLAY` with `SKIP` (LIST NEXT ignores n) |
+| `INDEX ON <field> TAG <field>` | `CDX CREATE`, `CDX ADDTAG <field>`, `BUILDLMDB TINY YES`, `SET ORDER TO TAG <field>` |
+| no trace lines | `[APPEND TRACE]` lines print on APPEND unless `DOTTALK_APPEND_TRACE=0` is set (`datarun.ps1` sets it) |
+
+A 1.2.x beta carrying the fixes is planned. When it ships, this section will
+be removed.
+
 ## 1. Build, sample data and the shell
 
 Build the engine, build the sample databases, then start the shell with

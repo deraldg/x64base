@@ -11,6 +11,8 @@ anchor: ANCHOR-USER-TROUBLESHOOTING
 
 # Troubleshooting and known issues
 
+> On release v1.2.0-beta, read [Which build these pages assume](getting-started.md#which-build-these-pages-assume) first.
+
 The user-manual proof runs of 2026-12-06 measured each item below. **Known
 issues** are engine bugs being fixed (owner ruling 2026-12-06: pages teach
 only the forms that work, and the bugs are listed here). When a fix lands,

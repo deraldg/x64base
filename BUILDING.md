@@ -1,9 +1,10 @@
 # Building DotTalk++ / x64base
 
 The front door for building the engine from a fresh clone. It describes the
-build presets **that exist in this repository right now**. There is no prebuilt
-binary here -- this is a development-stage project; you build the runtime
-yourself, then run the data build.
+build presets **that exist in this repository right now**. A prebuilt Windows
+x64 zip ships with each GitHub release (see `docs/manuals/user/install.md`,
+route A). Build from source to get changes newer than the last release: you
+build the runtime yourself, then run the data build.
 
 If a command below fails, that is a bug in this page -- please report it. This
 page is meant to describe only what a cold clone actually contains.
@@ -12,6 +13,8 @@ page is meant to describe only what a cold clone actually contains.
 
 - **Visual Studio 2022** (MSVC v143, "Desktop development with C++").
 - **CMake >= 3.21** (the Visual Studio installer can provide it).
+- **Python 3 on PATH** (configure requires it: `find_package(Python3
+  Interpreter REQUIRED)`).
 - **vcpkg** -- clone and bootstrap from https://github.com/microsoft/vcpkg
 - **Set the vcpkg environment variable.** The presets reference two names for
   historical reasons; set **both** to your vcpkg checkout so every preset
@@ -94,16 +97,17 @@ carry a `-Release` suffix (e.g. `pro-md` configures, `pro-md-Release` builds).
 
 ## After the build
 
-The runtime has no sample data until you build it. Build the demo databases
-(this is self-contained -- it resets, extracts the canonical archive, and builds
-all three lanes plus the x64 LMDB indexes):
+The sample tables are in the repository, but the x64 LMDB indexes they need
+are not. `build_mcc_demo_bases.ps1` rebuilds the sample tables and builds those
+indexes (this is self-contained -- it resets, extracts the canonical archive,
+and builds all three lanes plus the x64 LMDB indexes):
 
 ```powershell
 .\dottalkpp\scripts\mcc\build_mcc_demo_bases.ps1
 ```
 
-It warns before overwriting and waits for you to type `YES`. Then run the
-shell and query:
+It warns before overwriting and waits for you to type `YES`; pass `-Yes` to
+skip the prompt. Then run the shell and query:
 
 ```powershell
 .\datarun.ps1
