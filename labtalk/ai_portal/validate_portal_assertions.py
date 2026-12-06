@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: ai_portal
+# layer: gate
+# owns: validation of the structured Portal assertions
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python labtalk/ai_portal/validate_portal_assertions.py
+# invoked_by: gate
 """Validate structured Portal assertions without interpreting free prose."""
 
 from __future__ import annotations

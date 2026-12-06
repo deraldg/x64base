@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: backup
+# layer: launcher
+# owns: registration of the recurring curated-backup scheduled task (AOPS copy)
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: .\labtalk\aops\register_backup_schedule.ps1
+# invoked_by: manual
 <#
 .SYNOPSIS
   Register or replace a Windows Task Scheduler job for recurring backups.

@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: staging
+# layer: generator
+# owns: MANIFEST.txt, the publication receipt for the public snapshot
+# project: project.x64base.runtime
+# lane: AIF-090
+# owner: member.derald
+# status: candidate
+# entry: python tools/staging/generate_public_manifest.py
+# invoked_by: gate
 """Derive MANIFEST.txt -- a publication receipt for the public snapshot.
 
 AIF-090. `MANIFEST.txt` is on the `PROMOTE.manifest` allow-list, so it publishes

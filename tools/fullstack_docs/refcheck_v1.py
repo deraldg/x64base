@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: fullstack_docs
+# layer: gate
+# owns: the existence guard for every *ref registry entry
+# project: project.x64base.runtime
+# lane: AIF-067
+# owner: member.derald
+# status: candidate
+# entry: python tools/fullstack_docs/refcheck_v1.py
+# invoked_by: gate
 """
 refcheck_v1 -- the `*ref` existence guard (AIF-067 / dotref-automation lane, M2).
 

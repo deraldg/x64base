@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: coordination
+# layer: tool
+# owns: the next free R-number (doctrine rules and lane rulings share one space)
+# project: project.x64base.runtime
+# lane: AIF-090
+# owner: member.derald
+# status: candidate
+# entry: python tools/coordination/next_r.py
+# invoked_by: gate
 """Report the next free R-number (doctrine rules and lane rulings share one space).
 
 WHY THIS EXISTS. On 2026-08-24 a ruling was about to be stamped R7 on the

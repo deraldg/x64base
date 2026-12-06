@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: coordination
+# layer: tool
+# owns: concurrent-session coordination: AIF claims, file ownership and session records
+# project: project.x64base.runtime
+# lane: AIF-050
+# owner: member.derald
+# status: candidate
+# entry: python tools/coordination/session_coordinator.py --help
+# invoked_by: gate, manual
 """
 Concurrent-session coordinator (AIF-050 coordination component).
 

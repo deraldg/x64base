@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: reports
+# layer: tool
+# owns: the best-effort BBS post and email that tell the owner a scheduled report ran
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: imported, never run
+# invoked_by: tools/reports/build_contract_change_audit.py, tools/reports/check_codex_tracker.py
 """report_notify.py -- tell the owner a scheduled report ran. Never fails the report.
 
 Two channels, both optional, both best-effort:

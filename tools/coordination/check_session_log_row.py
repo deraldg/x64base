@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: coordination
+# layer: gate
+# owns: the warning when a closeout lands without its dashboard Session Log row
+# project: project.x64base.runtime
+# lane: AIF-082
+# owner: member.derald
+# status: candidate
+# entry: python tools/coordination/check_session_log_row.py
+# invoked_by: gate
 """Warn when a closeout lands without its dashboard Session Log row.
 
 AIF-082, 6.13. The AIF-006 closeout obligation has five parts. Four of them have

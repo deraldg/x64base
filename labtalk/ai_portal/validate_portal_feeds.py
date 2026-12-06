@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: ai_portal
+# layer: gate
+# owns: validation of the typed DotTalk++ to AI Portal feed registry
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python labtalk/ai_portal/validate_portal_feeds.py
+# invoked_by: gate
 """Validate the typed DotTalk++ -> AI Portal feed registry.
 
 This validator is advisory by contract. Exit 0 means no findings, exit 3 means

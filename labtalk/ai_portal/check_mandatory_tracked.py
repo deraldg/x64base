@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: ai_portal
+# layer: gate
+# owns: the rule that every file the portal declares mandatory is tracked by git
+# project: project.x64base.runtime
+# lane: AIF-082
+# owner: member.derald
+# status: candidate
+# entry: python labtalk/ai_portal/check_mandatory_tracked.py
+# invoked_by: gate
 """Verify that every file the portal declares mandatory is tracked by git.
 
 AIF-082, finding C8. An unreachable canonical copy is the same as no copy. On

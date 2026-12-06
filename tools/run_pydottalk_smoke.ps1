@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: bindings
+# layer: launcher
+# owns: the run of the read-only pydottalk smoke against a build tree
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: .\tools\run_pydottalk_smoke.ps1
+# invoked_by: manual
 # tools/run_pydottalk_smoke.ps1
 param(
   [Parameter(Mandatory = $false)]

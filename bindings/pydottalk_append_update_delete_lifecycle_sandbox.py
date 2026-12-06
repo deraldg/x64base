@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: bindings
+# layer: harness
+# owns: the append, update and delete lifecycle on a sandbox copy
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python bindings/pydottalk_append_update_delete_lifecycle_sandbox.py
+# invoked_by: manual
 from __future__ import annotations
 import argparse
 from pathlib import Path

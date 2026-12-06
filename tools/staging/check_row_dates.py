@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: staging
+# layer: gate
+# owns: the refusal of a register row dated in the future on the host clock
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python tools/staging/check_row_dates.py
+# invoked_by: gate
 """Refuse a register row dated in the FUTURE on the host's own clock.
 
 WHY THIS EXISTS, AND IT IS NOT HYPOTHETICAL. Measured 2026-10-21 over every row

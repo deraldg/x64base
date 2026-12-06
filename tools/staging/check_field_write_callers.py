@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: staging
+# layer: gate
+# owns: the list of code that writes a field, and the check that it goes through the one write funnel
+# project: project.x64base.runtime
+# lane: AIF-156
+# owner: member.derald
+# status: candidate
+# entry: python tools/staging/check_field_write_callers.py
+# invoked_by: gate
 """
 WHO WRITES A FIELD, AND DOES IT GO THROUGH THE FUNNEL (AIF-156).
 

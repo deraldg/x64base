@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: staging
+# layer: gate
+# owns: the refusal of git from a non-host root, and stale index.lock detection
+# project: project.x64base.runtime
+# lane: AIF-082
+# owner: member.derald
+# status: candidate
+# entry: python tools/staging/check_sandbox_git_guard.py
+# invoked_by: gate
 """Refuse git from a non-host root, and detect a stale index.lock.
 
 AIF-082, 6.5f. `labtalk/ai_portal/LOCAL_ACCESS_AGENT_CHECKLIST_V1.md:36-42` warns

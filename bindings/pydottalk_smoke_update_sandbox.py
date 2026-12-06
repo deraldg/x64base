@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: bindings
+# layer: harness
+# owns: the update smoke on a sandbox copy
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python bindings/pydottalk_smoke_update_sandbox.py
+# invoked_by: manual
 import os
 import shutil
 import sys

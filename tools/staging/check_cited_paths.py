@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: staging
+# layer: gate
+# owns: the rule that a shipped document never cites a repository path it does not ship
+# project: project.x64base.runtime
+# lane: AIF-120
+# owner: member.derald
+# status: candidate
+# entry: python tools/staging/check_cited_paths.py
+# invoked_by: gate
 """Portal check: a document must not cite a repo path it does not ship.
 
 The house calls a pointer whose target does not exist on the surface it ships on a

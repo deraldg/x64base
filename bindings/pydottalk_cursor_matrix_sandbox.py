@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: bindings
+# layer: harness
+# owns: the cursor movement matrix on a sandbox table
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python bindings/pydottalk_cursor_matrix_sandbox.py
+# invoked_by: manual
 from __future__ import annotations
 import argparse
 from pathlib import Path

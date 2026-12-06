@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: staging
+# layer: gate
+# owns: the byte budget a document declares about itself
+# project: project.x64base.runtime
+# lane: AIF-090
+# owner: member.derald
+# status: candidate
+# entry: python tools/staging/check_seed_budget.py
+# invoked_by: gate
 """Enforce the byte budget a document declares about itself.
 
 AIF-090 D4. `AI_TIER1_SEED_V1.md` declares a `budget:` line in its own header

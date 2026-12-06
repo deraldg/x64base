@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: bindings
+# layer: harness
+# owns: the memo read smoke on sandbox tables
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python bindings/pydottalk_smoke_memo_read_sandbox.py
+# invoked_by: manual
 import os
 import sys
 from pathlib import Path

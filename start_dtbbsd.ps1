@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: bbs
+# layer: launcher
+# owns: start, stop and status of the BBS daemon dottalk_bbsd through its DotTalkBBSD scheduled task
+# project: project.x64base.runtime
+# lane: AIF-052
+# owner: member.derald
+# status: candidate
+# entry: .\start_dtbbsd.ps1 start|stop|status
+# invoked_by: manual
 # start_dtbbsd.ps1 -- start, stop or report the BBS daemon (dottalk_bbsd).
 #
 #   .\start_dtbbsd.ps1 start    start the DotTalkBBSD scheduled task, wait for 127.0.0.1:8765

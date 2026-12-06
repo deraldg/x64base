@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: reports
+# layer: generator
+# owns: the generated view over the AIF ruling sheets
+# project: project.x64base.runtime
+# lane: AIF-082
+# owner: member.derald
+# status: candidate
+# entry: python tools/reports/build_rulings_report.py
+# invoked_by: tools/reports/build_reports.py, tools/reports/build_open_items_report.py
 """build_rulings_report.py -- generated view over the AIF ruling sheets.
 
 Companion to build_reports.py, which renders live DBF state. This one renders

@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: reports
+# layer: generator
+# owns: the human-readable HTML reports over live DotTalk++ state (AI Portal and BBS)
+# project: project.x64base.runtime
+# lane: AIF-060
+# owner: member.derald
+# status: candidate
+# entry: python tools/reports/build_reports.py
+# invoked_by: tools/reports/serve_dynamic_reports.py, tools/reports/stage_public.py, start-ai.ps1
 """
 Human-readable HTML reports over live DotTalk++ state (AI Portal + BBS).
 

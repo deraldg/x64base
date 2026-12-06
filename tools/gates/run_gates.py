@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: gates
+# layer: gate
+# owns: the one runner for the static source-tree drift gates
+# project: project.x64base.runtime
+# lane: AIF-050
+# owner: member.derald
+# status: candidate
+# entry: python tools/gates/run_gates.py --advisory
+# invoked_by: manual
 """
 Static drift gates for x64base -- one runner, all source-tree checks.
 

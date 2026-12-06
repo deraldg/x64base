@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: gates
+# layer: gate
+# owns: the evidence check on the typed registries
+# project: project.x64base.runtime
+# lane: AIF-062
+# owner: member.derald
+# status: candidate
+# entry: python tools/gates/validate_registries.py
+# invoked_by: tools/gates/run_gates.py, tools/reports/dev_status.py
 """
 Registry evidence validator (AIF-062 follow-on).
 

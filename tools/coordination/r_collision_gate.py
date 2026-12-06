@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: coordination
+# layer: gate
+# owns: the refusal of two rulings with the same R-number
+# project: project.x64base.runtime
+# lane: AIF-090
+# owner: member.derald
+# status: candidate
+# entry: python tools/coordination/r_collision_gate.py
+# invoked_by: gate
 """R-number collision gate. The teeth on the R allocator.
 
 THE NEAR-MISS THIS EXISTS FOR (2026-08-24). A ruling was about to be stamped R7

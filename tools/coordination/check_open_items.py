@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: coordination
+# layer: gate
+# owns: the advisory list of open items whose next-look date has passed
+# project: project.x64base.runtime
+# lane: AIF-006
+# owner: member.derald
+# status: candidate
+# entry: python tools/coordination/check_open_items.py
+# invoked_by: gate
 """Surface open items whose NEXT LOOK date has passed.
 
 WHY THIS EXISTS (2026-08-17)

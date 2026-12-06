@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: bindings
+# layer: tool
+# owns: the small Table wrapper (open, fields, navigation, record as dict) over the pydottalk DbArea
+# project: project.x64base.runtime
+# lane: AIF-118
+# owner: member.derald
+# status: candidate
+# entry: imported, never run
+# invoked_by: bindings/pydottalk/src/test_table.py
 from typing import Any, Dict, List, Optional, Iterator
 
 from pydottalk import Dbf  # alias to xbase.DbArea

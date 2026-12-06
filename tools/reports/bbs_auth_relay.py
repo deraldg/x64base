@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: reports
+# layer: tool
+# owns: validation of a (member, token) pair by relaying AUTH to the loopback bbsd
+# project: project.x64base.runtime
+# lane: AIF-097
+# owner: member.derald
+# status: candidate
+# entry: python tools/reports/bbs_auth_relay.py
+# invoked_by: manual
 """bbs_auth_relay.py -- validate (member, token) by relaying AUTH to the loopback bbsd.
 
 AIF-097 Part B, M0 (the dogfood). Instead of the gateway hashing or storing credentials, it

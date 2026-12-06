@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: ai_portal
+# layer: gate
+# owns: the identity and provenance envelope check on AI-authored reports
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python labtalk/ai_portal/audit_trail.py
+# invoked_by: gate
 """Validate mandatory identity and provenance envelopes on AI-authored reports.
 
 Scans two report classes:

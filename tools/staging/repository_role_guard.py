@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: staging
+# layer: hook
+# owns: the development/staging repository-role contract: refuses commits and pushes from the wrong clone, and installs the managed git hooks
+# project: project.x64base.runtime
+# lane: AIF-082
+# owner: member.derald
+# status: candidate
+# entry: python tools/staging/repository_role_guard.py
+# invoked_by: hook
 r"""
 Enforce the x64base development/staging repository-role contract.
 

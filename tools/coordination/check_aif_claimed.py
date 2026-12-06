@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: coordination
+# layer: gate
+# owns: the rule that a newly added intake row cites a claimed AIF number
+# project: project.x64base.runtime
+# lane: AIF-092
+# owner: member.derald
+# status: candidate
+# entry: python tools/coordination/check_aif_claimed.py
+# invoked_by: gate
 """Require that a NEWLY ADDED intake row cites a claimed AIF number.
 
 AIF-092. The anti-collision loop has two halves and only one had teeth:

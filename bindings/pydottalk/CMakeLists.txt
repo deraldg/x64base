@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: bindings
+# layer: build
+# owns: the standalone pydottalk extension build and its two ctest smokes
+# project: project.x64base.runtime
+# lane: AIF-118
+# owner: member.derald
+# status: candidate
+# entry: cmake -S bindings/pydottalk -B build-pydottalk
+# invoked_by: launcher
 cmake_minimum_required(VERSION 3.21)
 
 # ============================================================================

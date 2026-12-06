@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: backup
+# layer: launcher
+# owns: the curated backup run the backup scheduled task calls (AOPS copy)
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: .\labtalk\aops\run_scheduled_backup.ps1
+# invoked_by: task:DotTalkpp Essential Backup
 <#
 .SYNOPSIS
   Task Scheduler entrypoint for recurring DotTalk++ / x64base backups.

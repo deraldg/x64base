@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: reports
+# layer: tool
+# owns: the daily check on Codex's 6:00 project-tracker run
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python tools/reports/check_codex_tracker.py
+# invoked_by: tools/reports/run_daily_reports.py
 """check_codex_tracker.py -- the daily check on Codex's 6:00 project-tracker run.
 
 Codex runs a desktop automation (refresh-project-tracker, daily 06:00 local) that

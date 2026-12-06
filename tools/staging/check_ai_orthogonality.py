@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: staging
+# layer: gate
+# owns: the rule that AI is optional and orthogonal: no AI call on a build, run or gate path
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python tools/staging/check_ai_orthogonality.py
+# invoked_by: gate
 """check_ai_orthogonality.py -- gate: AI is optional and orthogonal.
 
 THE RULE (owner, 2026-12-03; doctrine in docs/ai-friendly/AI_ROLES_TAXONOMY_V1.md,

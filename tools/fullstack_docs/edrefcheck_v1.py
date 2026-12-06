@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: fullstack_docs
+# layer: gate
+# owns: the structural guard for the EDREF teaching catalog
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python tools/fullstack_docs/edrefcheck_v1.py
+# invoked_by: gate
 """edrefcheck_v1 -- structural guard for the EDREF teaching catalog.
 
 WHY THIS EXISTS

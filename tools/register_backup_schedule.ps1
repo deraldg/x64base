@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: backup
+# layer: launcher
+# owns: registration of the recurring curated-backup scheduled task
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: .\tools\register_backup_schedule.ps1 -Frequency Daily -Time 19:00
+# invoked_by: manual
 <#
 .SYNOPSIS
   Register or replace a Windows Task Scheduler job for recurring backups.

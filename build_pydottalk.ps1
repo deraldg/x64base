@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: bindings
+# layer: launcher
+# owns: the build of the pydottalk extension module
+# project: project.x64base.runtime
+# lane: AIF-118
+# owner: member.derald
+# status: candidate
+# entry: .\build_pydottalk.ps1 -Config Release
+# invoked_by: manual
 param(
     [ValidateSet('Debug','Release')]
     [string]$Config = 'Release',

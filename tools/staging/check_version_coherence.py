@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: staging
+# layer: gate
+# owns: the rule that the product version has exactly one home
+# project: project.x64base.runtime
+# lane: AIF-082
+# owner: member.derald
+# status: candidate
+# entry: python tools/staging/check_version_coherence.py
+# invoked_by: gate
 """check_version_coherence.py -- gate: the product version has exactly ONE home.
 
 Why this exists (the gate is the memory, AIF-082). The version is declared by

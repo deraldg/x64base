@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: staging
+# layer: gate
+# owns: the rule that the public site does not outlive the facts it quotes
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python tools/staging/check_site_artifacts.py
+# invoked_by: gate
 """check-site-artifacts -- the public site must not outlive the facts it quotes.
 
 WHY THIS EXISTS. x64base.com carries generated authority artifacts derived from

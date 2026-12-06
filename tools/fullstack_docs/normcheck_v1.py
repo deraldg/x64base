@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: fullstack_docs
+# layer: gate
+# owns: cross-authority normalization of the command surface
+# project: project.x64base.runtime
+# lane: AIF-118
+# owner: member.derald
+# status: candidate
+# entry: python tools/fullstack_docs/normcheck_v1.py
+# invoked_by: gate
 """
 normcheck_v1 -- cross-authority normalization gate for the COMMAND surface.
 

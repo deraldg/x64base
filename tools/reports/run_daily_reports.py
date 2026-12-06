@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: reports
+# layer: launcher
+# owns: the one entry point the daily reports scheduled task calls
+# project: project.x64base.runtime
+# lane: AIF-060
+# owner: member.derald
+# status: candidate
+# entry: python tools/reports/run_daily_reports.py
+# invoked_by: task:DotTalkDailyReports
 """run_daily_reports.py -- the one entry point the daily scheduled task calls.
 
 Runs each private daily report with --daily: the open-items + R backlog view,

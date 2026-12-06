@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: coordination
+# layer: gate
+# owns: the refusal of two lanes claiming the same AIF number
+# project: project.x64base.runtime
+# lane: AIF-050
+# owner: member.derald
+# status: candidate
+# entry: python tools/coordination/aif_collision_gate.py
+# invoked_by: gate
 """
 AIF-collision gate (AIF-050 coordination enforcement).
 

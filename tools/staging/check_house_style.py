@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: staging
+# layer: gate
+# owns: house style for newly written documentation (ASCII only)
+# project: project.x64base.runtime
+# lane: AIF-082
+# owner: member.derald
+# status: candidate
+# entry: python tools/staging/check_house_style.py
+# invoked_by: gate
 """House style gate -- ASCII only in newly written documentation.
 
 AIF-082, 6.5h. `CLAUDE.md` states the rule: no em-dashes in scripts or docs, use

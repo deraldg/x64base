@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: staging
+# layer: gate
+# owns: the rule that a promotion names the soak runs it stands on
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python tools/staging/check_soak_evidence.py
+# invoked_by: gate
 """check-soak-evidence -- a promotion must name the runs it stands on.
 
 WHY THIS EXISTS. Promotion doctrine says a spec enters the default suite on TWO

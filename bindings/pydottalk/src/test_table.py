@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: bindings
+# layer: test
+# owns: a read-only smoke of the Table wrapper against sandbox STUDENTS.dbf
+# project: project.x64base.runtime
+# lane: AIF-118
+# owner: member.derald
+# status: candidate
+# entry: python bindings/pydottalk/src/test_table.py
+# invoked_by: manual
 from pathlib import Path
 
 from table import Table

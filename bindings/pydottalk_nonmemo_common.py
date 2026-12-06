@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: bindings
+# layer: tool
+# owns: shared helpers for the non-memo pydottalk proof scripts (module path, sandbox paths, field access)
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: imported, never run
+# invoked_by: bindings/pydottalk_*.py
 # Shared helpers for non-memo pydottalk proof scripts.
 from __future__ import annotations
 import os, shutil, sys

@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: ai_portal
+# layer: generator
+# owns: the Portal feed and assertion status projection, generated from the typed registries
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python labtalk/ai_portal/build_portal_feed_status.py
+# invoked_by: gate
 """Generate the Portal feed/assertion status projection from typed registries."""
 
 from __future__ import annotations

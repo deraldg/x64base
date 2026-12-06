@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: staging
+# layer: gate
+# owns: the rule that a header declaring status: supported is reachable from a translation unit
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python tools/staging/check_header_reachability.py
+# invoked_by: gate
 """Portal check: a header that declares `status: supported` must be reachable.
 
 WHAT THIS SEES THAT NOTHING ELSE DOES. Every other gate in this house checks a
