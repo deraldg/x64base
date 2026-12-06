@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: reports
+# layer: test
+# owns: unit tests for the bbs_auth_relay decision logic against a mocked bbsd transport
+# project: project.x64base.runtime
+# lane: AIF-097
+# owner: member.derald
+# status: candidate
+# entry: python -m unittest test_bbs_auth_relay (from tools/reports)
+# invoked_by: manual
 """Tests for bbs_auth_relay -- the AIF-097 Part B auth-relay logic.
 
 The socket is mocked via a fake transport, so these test the DECISION logic against the exact

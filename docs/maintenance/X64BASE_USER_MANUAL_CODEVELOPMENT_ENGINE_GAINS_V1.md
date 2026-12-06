@@ -106,11 +106,22 @@ held to that contract.
 Each is recorded for users in `docs/manuals/user/troubleshooting.md` as an
 open item; none is hidden by the manual, which teaches the working form and
 names the defect. C1 to C5, C7 and C8 moved to section A on 2026-12-06.
+C10 to C14 come from the developer-manual slice instead: the dev-38 survey
+(`docs/manuals/developer/dev/dev-38-bbs-chat-daemon.md`, evidence in
+`docs/manuals/developer/evidence/dev-38/`, build 7b87b7fe3, Windows x64,
+2026-12-06). C11 is a reading of code, not a measurement, so it does not yet
+meet test 3; it is listed so the ruling on it is not lost, and it is admitted
+when it is measured.
 
 | # | Defect, as the CLI user would have seen it | Silent? | How the manual found it | Evidence | Status |
 |---|---|---|---|---|---|
 | C6 (KI-6, OI-053) | `SET ECHO ON` is accepted, but nothing is echoed in a `--script` run | yes | the proof scripts, which needed the commands in the capture | triage; still red on 7b87b7fe3: the KI-6 block of `proofs/user_known_issues_v1.console.txt` prints `Echo is ON` and then no command; every proof script carries `ECHO` markers as the workaround | open as OI-053 (`coordination/OPEN_ITEMS.md`) |
 | C9 (from KI-7, OI-054) | Bare `SMARTLIST` prints its usage text before the listing | no (the listing follows), but a reader is misled | the HELP checks of item 7 (KI-7), run for every page | triage on 23452b21 (appendix KI-7); not exercised by the green run, which uses `SMARTLIST 10` and `SMARTLIST ALL` | open as OI-054 (`coordination/OPEN_ITEMS.md`) |
+| C10 (OI-055) | The CLI `BBS READ` reads any board with no `bbs.read` check, which the socket path enforces | yes, an unauthenticated session reads `board.governance` (the `SYSGRANT` projection) | the dev-38 survey ran `REGRESSION RUN BBS_LANE` unauthenticated as evidence | `evidence/dev-38/bbs_lane.console.txt`: `member.public` lists and reads boards, POSTs refused | open as OI-055; ruling 2026-12-06: fix after AIF-176 lands |
+| C11 (OI-056) | The CLI `BBS CLOSE` closes any thread with no permission or opener check | yes | reading `do_close` (`src/cli/cmd_bbs.cpp:194` at be3cac1ca) for dev-38 section 3 | read, NOT measured: measuring mutates the board store | open as OI-056; ruling 2026-12-06: fix after AIF-176 lands, measure on a scratch store then |
+| C12 | `BBS SERVE` works but `HELP BBS`, `BBS USAGE` and the `include/dotref.hpp` syntax line do not list it | yes, a reader cannot find it | dev-38's HELP check of every BBS verb in the source | `evidence/dev-38/help_bbs.console.txt` | open, no OI yet |
+| C13 | `HELP CHAT` and `CMDHELP CHAT` answer "No help found"; nothing a user can read says CHAT is a socket-only daemon verb | yes, a reader is misled | dev-38's HELP check | `evidence/dev-38/help_bbs.console.txt` | open, no OI yet |
+| C14 | `REGRESSION RUN BBS_LANE` is ungraded although its spec text says the round-trip "self-asserts", and it runs without an owner session instead of reporting UNMEASURED | yes, a run looks like coverage | dev-38's evidence run | `evidence/dev-38/bbs_lane.console.txt` ends `BBS_LANE: not graded  (it ran, and NOTHING checked it)` | open, no OI yet; folds into the OI-055 fix |
 
 ## D. What this does and does not show
 

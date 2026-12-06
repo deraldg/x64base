@@ -1,0 +1,9 @@
+* help_bbs.dts -- dev-38 evidence driver (2026-12-06). Read-only help surfaces.
+HELP BBS
+HELP CHAT
+HELP NET
+BBS USAGE
+NET USAGE
+CMDHELP BBS
+CMDHELP CHAT
+CMDHELP NET

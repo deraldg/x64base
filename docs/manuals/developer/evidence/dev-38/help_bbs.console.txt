@@ -1,0 +1,151 @@
+[32mINIT: Paths
+  BIN        : D:\code\ccode\dottalkpp\bin
+  DATA       : D:\code\ccode\dottalkpp\data
+  DBF        : D:\code\ccode\dottalkpp\data\dbf
+  INDEXES    : D:\code\ccode\dottalkpp\data\indexes
+  LMDB       : D:\code\ccode\dottalkpp\data\lmdb
+  WORKSPACES : D:\code\ccode\dottalkpp\data\workspaces
+  SCHEMAS    : D:\code\ccode\dottalkpp\data\schemas
+  PROJECTS   : D:\code\ccode\dottalkpp\data\projects
+  SCRIPTS    : D:\code\ccode\dottalkpp\data\scripts
+  TESTS      : D:\code\ccode\dottalkpp\data\tests
+  HELP       : D:\code\ccode\dottalkpp\data\help
+  LOGS       : D:\code\ccode\dottalkpp\data\logs
+  SYS        : D:\code\ccode\dottalkpp\data\sys
+  TMP        : D:\code\ccode\dottalkpp\data\tmp
+INIT: processing system .ini D:\code\ccode\dottalkpp\bin\dottalkpp.ini
+INIT: processing user .ini D:\code\ccode\dottalkpp\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+dottalk++ beta 1.c, 7b87b7fe  (Dec 06 2026 09:14:37)
+DotTalk++ build Dec 06 2026 09:14:37
+SQLite available: 1, version: 3.50.4
+[0m         [33m*[0m
+[0m         [32m^[0m
+[0m        [32m^[31mo[32m^[0m
+[0m       [32m^^[36m#[32m^^[0m
+[0m      [32m^^^[33m*[32m^^^[0m
+[0m     [32m^^[33m+[32m^^^^^^[0m
+[0m    [32m^^^^^[31mo[32m^^^^^[0m
+[0m   [32m^^^[36m#[32m^^^^^[33m+[32m^^^[0m
+[0m  [32m^^[31mo[32m^^^^[33m*[32m^^^^^^^[0m
+[0m [32m^^^^^[33m+[32m^^^^^^[31mo[32m^^^^[0m
+[32m^^^^[36m#[32m^^^^[31mo[32m^^^^[33m+[32m^^^^[0m
+[0m         [37m|||[0m
+[0m         [37m|||[0m
+EDU_BIBLETALK: opened BibleTalk seed biblebase\bible_kjv_x64.sqlite
+BibleTalk Quote
+  2 Kings 21:24
+  And the people of the land slew all them that had conspired against king Amon; and the people of the land made Josiah his son king in his stead.
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. . BBS
+  BBS [USAGE|BOARDS|READ <board.key> [THREAD <id>] [LAST <n>]|POST <board.key> SUBJECT <s> BODY <t>|REPLY <post.id> BODY <t>|CLOSE <thread.id>]
+  AI-BBS persistence substrate: durable boards, threads and posts as x64base DBF under data/metadata/bbs/, with RBAC and attributed authorship; board.governance projects the SYSGRANT request/approve loop (AIF-075).
+. No help found for: CHAT
+  Did you mean: CDOW, AT, CHR, RAT?
+. NET
+  NET [USAGE|EGRESS STATUS|EGRESS OPEN [MINUTES <n>] [reason]|EGRESS CLOSE]
+  NET EGRESS: read and toggle the WSL/AFB outbound egress isolation as a permissioned, audited capability (host.network.egress; Windows/mirrored-mode). Verified revocable egress isolation, not an air-gap.
+. BBS USAGE
+  BBS BOARDS
+  BBS READ  <board.key> [THREAD <id>] [LAST <n>]
+  BBS POST  <board.key> SUBJECT <subject> BODY <text>
+  BBS REPLY <post.id> BODY <text>
+  BBS CLOSE <thread.id>
+. NET USAGE
+  NET EGRESS STATUS
+  NET EGRESS OPEN  [MINUTES <n>] [reason]
+  NET EGRESS CLOSE
+. CMDHELP BBS
+
+DOT|BBS
+=======
+
+SUMMARY
+-------
+AI-BBS persistence substrate (Lane 1): durable boards, threads, and posts persisted as x64base DBF tables under data/metadata/bbs/, with RBAC + attributed authorship (AIF-075). The read-only board.governance projects the identity SYSGRANT r
+equest/approve loop as posts. NOTE (AIF-076): this file is the BBS persistence substrate only. Live agent<->agent/owner conversation and the Ollama CHAT bridge are SEPARATE lanes that persist THROUGH this substrate via the attributed post p
+ath; they are not implemented here. "PSEUDO-CHAT" IS THE OWNER'S PET NAME FOR THIS BBS PLUS ITS AI PORTAL INTEGRATION -- it is one system with an informal label, not a separate subsystem. Until 2026-09-02 this note read "the future PSEUDO c
+ommand", which turned a nickname into a roadmap item: there is no PSEUDO command, no cmd_pseudo source, and per owner ruling 2026-09-02 none is planned. A comment that promises a command reads as a commitment to the next agent who arrives,
+and this one did -- it was read as evidence of an unbuilt engine lane during onboarding the same day. AIF-076's split is still worth keeping for the distinction it was actually needed for: SUBSTRATE vs CHAT. DESIGN_bbs_pseudochat_two_lanes.
+md is EXTERNAL to this repository -- it lives in the Frontal_Mem project. The in-repo pointer is labtalk/ai_portal/FRONTAL_MEM_POINTER_V1.md.
+AI-BBS persistence substrate: durable boards, threads and posts as x64base DBF under data/metadata/bbs/, with RBAC and attributed authorship; board.governance projects the SYSGRANT request/approve loop (AIF-075).
+
+USAGE
+-----
+BBS BOARDS
+BBS CLOSE <thread.id>
+BBS POST  <board.key> SUBJECT <subject> BODY <text>
+BBS READ  <board.key> [THREAD <id>] [LAST <n>]
+BBS REPLY <post.id> BODY <text>
+
+SYNTAX
+------
+BBS [USAGE|BOARDS|READ <board.key> [THREAD <id>] [LAST <n>]|POST <board.key> SUBJECT <s> BODY <t>|REPLY <post.id> BODY <t>|CLOSE <thread.id>]
+
+EXAMPLE
+-------
+BBS BOARDS
+BBS POST board.afb.chat SUBJECT cdx-seek BODY reviewing the descending seek path
+BBS READ board.afb.chat LAST 20
+BBS READ board.governance         (renders pending USER REQUEST grants)
+BBS REPLY 4 BODY good catch, will fold into the change package
+
+NOTE
+----
+All file work uses the house x64base DBF engine (DbArea / create_dbf X64). Local only in
+M1 -- no server, no egress, no crypto dependency. board.governance is a read-only view;
+post to it with USER REQUEST. Author identity binding landed in AIF-075 (posts are attributed
+to the acting member; the interactive path no longer writes author-zero).
+
+RELATED
+-------
+USER
+. CMDHELP: no current HELP DATA topic matched "CHAT".
+Tip: run CMDHELP with no arguments for a HELP DATA summary.
+. CMDHELP NET
+
+DOT|NET
+=======
+
+SUMMARY
+-------
+NET EGRESS (M2): read and toggle the WSL/AFB egress isolation as a permissioned, audited capability. OPEN/CLOSE require RBAC permission host.network.egress (Critical, requires_approval) AND DOTTALK_ALLOW_HOST_COMMANDS. Owner (role.maintaine
+r) is exempt; AI members are denied. Windows/mirrored-mode only.
+NET EGRESS: read and toggle the WSL/AFB outbound egress isolation as a permissioned, audited capability (host.network.egress; Windows/mirrored-mode). Verified revocable egress isolation, not an air-gap.
+
+USAGE
+-----
+NET EGRESS CLOSE                        block outbound (host.network.egress)  -- UAC prompt
+NET EGRESS OPEN  [MINUTES <n>] [reason] allow outbound (host.network.egress)  -- UAC prompt
+NET EGRESS STATUS                      report Hyper-V DefaultOutboundAction (read-only)
+
+SYNTAX
+------
+NET [USAGE|EGRESS STATUS|EGRESS OPEN [MINUTES <n>] [reason]|EGRESS CLOSE]
+
+EXAMPLE
+-------
+NET EGRESS CLOSE
+NET EGRESS OPEN MINUTES 10 pull qwen2.5-coder
+NET EGRESS STATUS
+
+NOTE
+----
+Every OPEN/CLOSE writes an audit transcript under data/metadata/bbs/egress_audit/.
+NOT an air-gap. OPEN/CLOSE shell an ELEVATED PowerShell (Start-Process -Verb RunAs) => a
+The block is a Hyper-V firewall per-VM DefaultOutboundAction on the WSL VM id; loopback
+UAC prompt, unless the engine already runs elevated. MINUTES is recorded in the audit
+stays allowed so local Ollama is unaffected. This is "verified revocable egress isolation,"
+transcript; scheduled auto-close is a documented follow-up (schtasks), not run inline.
+
+RELATED
+-------
+BBS
+USER
+. SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini

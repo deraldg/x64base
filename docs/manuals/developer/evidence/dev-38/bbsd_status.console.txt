@@ -1,0 +1,6 @@
+# start_dtbbsd.ps1 status -- dev-38 evidence, captured 2026-12-06T14:52:10 on the Windows host, unelevated (read-only).
+dottalk_bbsd: running, pid 51284, 
+port 8765: listening on 127.0.0.1, pid 51284
+task DotTalkBBSD: Running
+# exit=0
+# note: the process path prints blank because an unelevated shell cannot read the path of the logon-task process.

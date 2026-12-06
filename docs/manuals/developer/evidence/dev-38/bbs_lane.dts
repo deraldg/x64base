@@ -1,0 +1,5 @@
+* bbs_lane.dts -- dev-38 evidence driver (2026-12-06).
+* Runs the registered BBS_LANE regression exactly as the harness does.
+* Carries no LOGIN and no secret: run unauthenticated it acts as member.public,
+* so the two POSTs in the lane script are refused (see bbs_lane.console.txt).
+REGRESSION RUN BBS_LANE
