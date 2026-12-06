@@ -1,7 +1,7 @@
 # x64base ODBC memo writes -- what is left, scoping and rulings V1 (AIF-177)
 
 Status: **scoping only, review-needed. No code changed, nothing built or run.**
-Rulings MW1-MW10: section 4. **MW5 ruled by the owner 2026-12-05 PT** (three retention classes, plain memos keep the current version only by default); the others are **[REC]**, not ruled.
+Rulings MW1-MW10: section 4. **MW5 ruled by the owner 2026-12-05 PT** (three retention classes, plain memos keep the current version only by default); MW1 narrow-text half ruled 2026-12-06 PT (ANSI code page both ways); the others are **[REC]**, not ruled.
 Owner: `member.derald`. Author: `member.ai.claude` (project thread "Scope memo
 writes over ODBC"). Date: 2026-12-05 (PT).
 Baseline: `development` at `6a26721b5` (driver 0.3.2, both flavors).
@@ -113,14 +113,14 @@ Assumptions:
 
 | # | Topic | Recommendation | Mark |
 | --- | --- | --- | --- |
-| MW1 | Unicode into memos | Accept non-ASCII `SQL_C_WCHAR` for **memo columns only**: strict UTF-16 to UTF-8 (unpaired surrogate `22018`), stored as `TextUtf8`. C fields keep `22018` until the code-page ruling, because a C field has a code page and a memo does not. `SQL_C_CHAR` non-ASCII stays `22018` (its bytes are in the client's ANSI code page, which the driver does not know). SQL text stays ASCII; use parameters. Gate: G8 measured first. | REC |
+| MW1 | Unicode into memos | Accept non-ASCII `SQL_C_WCHAR` for **memo columns only**: strict UTF-16 to UTF-8 (unpaired surrogate `22018`), stored as `TextUtf8`. C fields keep `22018` until the code-page ruling, because a C field has a code page and a memo does not. `SQL_C_CHAR` non-ASCII: **RULED by the owner 2026-12-06 PT (card): convert narrow text through the process ANSI code page in both directions** (narrow memo reads stop returning raw UTF-8; unencodable characters on a narrow read follow the ODBC conversion rules). Correction (outside review, s9): the driver runs in the client's process, so it does know the ANSI code page (`GetACP()`); the earlier reason given here was wrong. Today narrow memo reads return UTF-8 while narrow writes refuse, an asymmetry the ruling must close. This is what Microsoft's drivers do. A surrogate pair split across `SQLPutData` calls must be joined, not refused. SQL text stays ASCII; use parameters. Gate: G8 measured first. | REC |
 | MW2 | Blank memo slot | An M(8) slot of all zeros **or all spaces** is "no memo". Fix it once, in the AIF-172 predicate owner (`x64_memo_slot.hpp`) and the decoder, not in the driver. Reads give `''`; a write to such a row records no previous version. Changes CLI reads too (they would stop seeing the decimal id). | REC |
-| MW3 | PACK and ZAP | Both require the table exclusively: refused while any lock, reader file or live journal exists on the table, as VFP requires `EXCLUSIVE`. CLI behaviour change. | REC |
+| MW3 | PACK and ZAP | Both require the table exclusively, as VFP requires `EXCLUSIVE`: PACK/ZAP **acquire and hold** the exclusive table lock for the whole operation, sidecar swap included, and are refused if they cannot get it. Checking for lock files and then acting is not enough (a writer can arrive in between; outside review, s9). Pending journal recovery is resolved under the lock before PACK proceeds. CLI behaviour change. | REC |
 | MW4 | Compaction | Add a sidecar-only compaction (VFP's `PACK MEMO`), CLI only, exclusive (MW3), built on AIF-163 M1 (orphan sweep, id-preserving) and M1a (directory sync), obeying the MW5 retention classes (s4.1). Never automatic, never over ODBC. | REC |
 | MW5 | Version history | **Retention depends on the payload** (owner, 2026-12-05: "it depends on the payload ... if we are talking workspace.dbf we are versioning our minidbs"). Three classes, decided per object at compaction time, with a per-field override; see s4.1. Default: containers and catalog memos are kept whole; plain text and binary memos keep only the current version. | **RULED** 2026-12-05 PT (owner: "1 yes", answering "current version only by default, or keep every version?") |
-| MW6 | Size bound | Enforce the advertised 2,147,483,647 bytes per memo value on write (`22001` above it, nothing written). Add a connection attribute for a lower cap. Streaming pieces straight to the store instead of RAM is parked: worth it only when a client needs memos near that size. | REC |
-| MW7 | Empty, blank, NULL | Write the contract as: `''` is a zero-length memo (an object, version chain kept); a never-written slot reads `''`; NULL only in a field declared NULL, else `23000`. Unlike blank N/F, a blank memo has a safe reading (empty text), so it does **not** read as NULL. Matches VFP's ODBC driver and SQL's `'' <> NULL`. | REC |
-| MW8 | Lost update | Accept last-writer-wins for this release and document it. The fix is a row version column (`SQL_ROWVER`) or WAL S5 first-committer-wins, in ODBC-04, not in the memo lane. | REC |
+| MW6 | Size bound | Enforce the advertised limit on write (ODBC states column size for text in characters and octet length in bytes; the cap is checked on the bound input, on each `SQLPutData` piece and on the UTF-8 payload after conversion; outside review, s9). Limit: 2,147,483,647 bytes per memo value (`22001` above it, nothing written). Add a connection attribute for a lower cap. Streaming pieces straight to the store instead of RAM is parked: worth it only when a client needs memos near that size. | REC |
+| MW7 | Empty, blank, NULL | Write the contract as: `''` is a zero-length memo (an object, version chain kept); a never-written slot reads `''`; NULL only in a field declared NULL, else `23000`. Unlike blank N/F, a blank memo has a safe reading (empty text), so it does **not** read as NULL. Matches VFP's ODBC driver; in SQL, `''` and NULL are different values (`'' = NULL` is UNKNOWN, not true or false; corrected per outside review, s9). Reads: length 0 for `''` and for a never-written slot, `SQL_NULL_DATA` only for NULL. | REC |
+| MW8 | Lost update | Accept last-writer-wins for this release and document it. The fix belongs to ODBC-04, not the memo lane: an original-row-version predicate with an affected-row check (`SQL_ROWVER` discovers the version column), which also catches a stale form that saves in a fresh transaction; WAL S5 first-committer-wins alone does not (outside review, s9). | REC |
 | MW9 | Permanent refusals | Containers, M(16) token memos and General fields are refused over ODBC **by design**, not "not yet". They are changed by the CLI commands that own them. Document them as permanent so nobody schedules them. | REC |
 | MW10 | Foreign memos | No ODBC FPT/DBT write work until AIF-180 W1-W4 land and OW10 option B is ruled. | REC (follows OW10, W-a..W-g) |
 
@@ -223,6 +223,25 @@ What worked and should stay: the [V]/[I]/[DOC] marks (they made the stale
 brief visible in minutes), numbered rulings with one recommendation each, the
 DTX census on every memo write probe, and "measure first, then build" as a
 standing first step.
+
+
+## 9. Outside reviews (2026-12-06)
+
+Two hosted AIs reviewed this lane; their reports are opinions, filed in the
+project's outside-assessments folder, checked by Claude before anything here
+changed.
+
+- **ChatGPT web** (`member.ai.chatgpt.openai`, read at `0598f8ee7`): agreed
+  with all nine open rulings, with changes. Adopted above: MW1 (the driver
+  knows the code page; narrow policy ruled 2026-12-06: ANSI code page both ways), MW3 (hold the lock,
+  do not check-then-act), MW6 (characters vs bytes), MW7 (`'' = NULL` is
+  UNKNOWN), MW8 (row-version predicate for ODBC-04). MW4's point that memos of
+  deleted, still-recallable rows must be kept is already s4.1 step 1.
+- **Grok** (`member.ai.grok.xai`, read at `be3cac1ca`), on the ODBC contract's
+  SQLSTATEs generally: HY000 is used where a specific code fits; an audit is in
+  the Codex hand-off of 2026-12-06 s4, report-only. Its claim that ODBC 3.x
+  folded 22008 into 22007 is wrong: 22008 (datetime field overflow) still
+  exists.
 
 ---
 
