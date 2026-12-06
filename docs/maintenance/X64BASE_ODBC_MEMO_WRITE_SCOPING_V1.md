@@ -1,7 +1,7 @@
 # x64base ODBC memo writes -- what is left, scoping and rulings V1 (AIF-177)
 
 Status: **scoping only, review-needed. No code changed, nothing built or run.**
-Rulings MW1-MW10: section 4, all **[REC]**, none ruled yet.
+Rulings MW1-MW10: section 4. **MW5 ruled by the owner 2026-12-05 PT** (three retention classes, plain memos keep the current version only by default); the others are **[REC]**, not ruled.
 Owner: `member.derald`. Author: `member.ai.claude` (project thread "Scope memo
 writes over ODBC"). Date: 2026-12-05 (PT).
 Baseline: `development` at `6a26721b5` (driver 0.3.2, both flavors).
@@ -116,13 +116,66 @@ Assumptions:
 | MW1 | Unicode into memos | Accept non-ASCII `SQL_C_WCHAR` for **memo columns only**: strict UTF-16 to UTF-8 (unpaired surrogate `22018`), stored as `TextUtf8`. C fields keep `22018` until the code-page ruling, because a C field has a code page and a memo does not. `SQL_C_CHAR` non-ASCII stays `22018` (its bytes are in the client's ANSI code page, which the driver does not know). SQL text stays ASCII; use parameters. Gate: G8 measured first. | REC |
 | MW2 | Blank memo slot | An M(8) slot of all zeros **or all spaces** is "no memo". Fix it once, in the AIF-172 predicate owner (`x64_memo_slot.hpp`) and the decoder, not in the driver. Reads give `''`; a write to such a row records no previous version. Changes CLI reads too (they would stop seeing the decimal id). | REC |
 | MW3 | PACK and ZAP | Both require the table exclusively: refused while any lock, reader file or live journal exists on the table, as VFP requires `EXCLUSIVE`. CLI behaviour change. | REC |
-| MW4 | Compaction | Add a sidecar-only compaction (VFP's `PACK MEMO`), CLI only, exclusive (MW3), built on AIF-163 M1 (orphan sweep, id-preserving) and M1a (directory sync). Never automatic, never over ODBC. | REC |
-| MW5 | Version history | The previous-version link is kept as a **recovery and audit aid, not a product feature**: compaction (MW4) keeps every object a row references and everything a container references, and drops superseded versions and orphans. History therefore lives until the owner runs compaction. Alternative: history is a feature with a retention count; costs a policy, a command to read it and reachability rules in AIF-163 M2. | REC, owner's call |
+| MW4 | Compaction | Add a sidecar-only compaction (VFP's `PACK MEMO`), CLI only, exclusive (MW3), built on AIF-163 M1 (orphan sweep, id-preserving) and M1a (directory sync), obeying the MW5 retention classes (s4.1). Never automatic, never over ODBC. | REC |
+| MW5 | Version history | **Retention depends on the payload** (owner, 2026-12-05: "it depends on the payload ... if we are talking workspace.dbf we are versioning our minidbs"). Three classes, decided per object at compaction time, with a per-field override; see s4.1. Default: containers and catalog memos are kept whole; plain text and binary memos keep only the current version. | **RULED** 2026-12-05 PT (owner: "1 yes", answering "current version only by default, or keep every version?") |
 | MW6 | Size bound | Enforce the advertised 2,147,483,647 bytes per memo value on write (`22001` above it, nothing written). Add a connection attribute for a lower cap. Streaming pieces straight to the store instead of RAM is parked: worth it only when a client needs memos near that size. | REC |
 | MW7 | Empty, blank, NULL | Write the contract as: `''` is a zero-length memo (an object, version chain kept); a never-written slot reads `''`; NULL only in a field declared NULL, else `23000`. Unlike blank N/F, a blank memo has a safe reading (empty text), so it does **not** read as NULL. Matches VFP's ODBC driver and SQL's `'' <> NULL`. | REC |
 | MW8 | Lost update | Accept last-writer-wins for this release and document it. The fix is a row version column (`SQL_ROWVER`) or WAL S5 first-committer-wins, in ODBC-04, not in the memo lane. | REC |
 | MW9 | Permanent refusals | Containers, M(16) token memos and General fields are refused over ODBC **by design**, not "not yet". They are changed by the CLI commands that own them. Document them as permanent so nobody schedules them. | REC |
 | MW10 | Foreign memos | No ODBC FPT/DBT write work until AIF-180 W1-W4 land and OW10 option B is ruled. | REC (follows OW10, W-a..W-g) |
+
+### 4.1 MW5 in detail: retention by payload (ruled 2026-12-05 PT)
+
+**How versions are kept today** [V]:
+
+- **WORKSPACES catalog (workspace.dbf).** History is row-level and append-only
+  (owner ruling D4, `src/cli/cmd_workspace.cpp:3040-3052`): a re-save marks the
+  prior live row `SUPERSEDED=1` and appends a new row, with `PREV_ID` naming
+  the row it superseded (`:3174-3175`). Each row's `SNAPSHOT` is an M(16) token
+  memo (`:3182`) naming its own object (a DTSHEMA posture, or a MINIDB
+  container whose payload is the tables themselves). So a mini-DB's versions
+  are **rows**, each holding one object; the DTX previous-version link plays
+  no part.
+- **Plain memos written by SQL or ODBC** (WM-10). History is the DTX
+  previous-version link: each write makes a new object linked to the old one;
+  no row references the old one any more.
+- **Over ODBC none of the first kind can be written**: containers as a value,
+  a row whose current object is a container, and every M(16) field are refused
+  `0A000` (F5, `sqlsel_statement.cpp:5375-5404`). ODBC writes only ever create
+  plain-memo objects, so it cannot cut a mini-DB's history.
+
+**Classes** [RULED 2026-12-05]:
+
+| Class | Applies to | Compaction keeps |
+| --- | --- | --- |
+| VERSIONED (keep all) | any object whose payload is an engine container (MINIDB, DTWSSNAP, DTSHEMA); every object in an M(16) field (the workspace catalog); and its whole previous-version chain | everything, as long as any row (live, superseded or deleted-not-yet-packed) references it or a kept object links to it |
+| CURRENT (default for everything else) | plain text and binary memos | only the object each row references; superseded versions and orphans go |
+| VERSIONED by declaration | a text or binary memo field the owner marks versioned (a field property in the data dictionary; optional count N) | the current object plus its last N versions (N absent = all) |
+
+**What compaction (MW4) must do with it**:
+
+1. Build the reference set from **every row, including superseded and deleted
+   rows**. A superseded workspace row is history, not garbage.
+2. Add each referenced container's previous-version chain, and each declared
+   field's last N versions.
+3. Drop only objects outside that set: orphans from rollback, and superseded
+   versions of CURRENT memos.
+4. Never renumber, so M(16) tokens and M(8) ids stay valid (AIF-163 M1 is
+   already specified id-preserving).
+5. Retiring workspace history stays with the commands that own it (`WORKSPACE
+   DESTROY` / `DELETE`, then PACK of the catalog). That is AIF-163 M2's open
+   ruling; this compaction does not answer it and does not touch catalog rows.
+
+Measured gap this makes urgent: PACK of the M(16) catalog already removes
+deleted rows and **strands** their objects (AIF-163, runtime-proven
+2026-09-14). Under these classes those objects are reclaimable only once
+their rows are gone, which is exactly the stranded case.
+
+Alternative considered: one retention rule for all memos (keep everything, or
+keep only current). Keep-everything makes Access-edited notes grow forever;
+keep-current would destroy mini-DB history the moment a container chain is
+compacted. Per-payload costs one classification pass, which compaction needs
+anyway.
 
 ## 5. Staged plan
 
