@@ -189,8 +189,10 @@ answer called it absent. **Cross-table atomic commit also ships**, since
 2026-09-11: a SQL transaction enlists every table it touches, each member
 prepares durably, and one group-log row decides all of them, so a multi-table
 commit reports `2 tables committed as ONE decision` -- corrected 2026-09-14,
-this answer called it absent for three days after it shipped. Stored NULL in
-DML and subqueries over a joined outer scope remain absent. A command's page may also show a catalog status
+this answer called it absent for three days after it shipped. Stored `NULL`
+ships too: SQLsel reads it, writes it into a field declared `NULL`, and follows
+standard SQL `NULL` logic (corrected 2026-12-06; this answer called it absent).
+Subqueries over a joined outer scope remain absent. A command's page may also show a catalog status
 broader than its own contract claims (see below).
 
 See: [SQLsel](/docs/talk-family/sqlsel),

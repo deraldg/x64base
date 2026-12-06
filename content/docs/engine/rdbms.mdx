@@ -122,10 +122,11 @@ There is no oracle for "was this write refused" — SQLite would simply have
 refused it too. So `PKPOLICY` asks the answerable question instead: every arm
 reads a FIELD VALUE back after the attempt. If the cell holds its original
 value the write was refused; if it holds the new one it was not. Console text
-is never the evidence. Five arms cover five different doors into a field write
-— native `REPLACE`, `SQLSEL INSERT`, `SQLSEL UPDATE`, and the two legacy bare
-`INSERT`/`UPDATE` verbs, which are different files reached by a different
-registration — because a fix wired into one is not evidence about another.
+is never the evidence. Seven acceptance arms cover six different doors into a
+field write — native `REPLACE`, `SQLSEL INSERT`, `SQLSEL UPDATE`, the two legacy
+bare `INSERT`/`UPDATE` verbs, which are different files reached by a different
+registration, and `IMPORTSQL FILE` — because a fix wired into one is not
+evidence about another.
 
 Persistence needs a second process, which no single script can provide, so
 `PKDURABLE` is a two-run harness: one process declares and writes, another
@@ -149,15 +150,15 @@ a designation survived a restart.
 
 Also absent, and each refused rather than silently approximated:
 
-- **Universal primary-key enforcement.** What is proven is five write paths
-  — the ones `PKPOLICY` asserts. A static gate counts **13 direct field-write
-  call sites across 11 files** that do not go through the funnel, and
-  `CALCWRITE`, browse editing, `COPY`, `SORT` and `IMPORTSQL` are unasserted.
-  That count was 22 across 15 on 2026-09-08 and has come down three times: six
-  were never writes at all — record-view turns out to be a viewer — two were
-  real and are now gated, and one is exempt because gating it would be *wrong*:
-  log replay puts back what `COMMIT` already accepted. Five of five is the arms that exist, not a key that is
-  enforced everywhere; closing that is a static-analysis job, because no
+- **Universal primary-key enforcement.** What is proven is six write paths
+  — the ones `PKPOLICY` asserts. A static gate counts **9 direct field-write
+  call sites across 5 files** that do not go through the funnel, `COPY` and
+  `SORT` among them. That count was 22 across 15 on 2026-09-08 and came down as
+  paths were measured and routed: some were never writes at all — record-view
+  turns out to be a viewer — `CALCWRITE`, browse editing and `IMPORTSQL` are now
+  routed, and log replay is exempt because gating it would be *wrong*: it puts
+  back what `COMMIT` already accepted. Six of six is the arms that exist, not a
+  key that is enforced everywhere; closing that is a static-analysis job, because no
   runtime marker can enumerate a call site. See
   [Primary Keys](/docs/engine/primary-keys).
 
@@ -167,7 +168,10 @@ Also absent, and each refused rather than silently approximated:
   and its journal, graded against SQLite by the explicit-run `SQLSEL_DML_NULL`
   spec. Into any other field they refuse the null rather than coercing a blank.
 - **Subqueries over a joined outer scope.**
-- **Memo-field DML.**
+- **Memo writes outside an x64 object-id memo.** Since 2026-12-05 SQL writes
+  text into an x64 `M(8)` memo, copy-on-write, and the ODBC driver writes binary
+  memos from a binary parameter; token memos, engine containers and non-x64
+  memos refuse.
 
 Produced absence and stored absence are also kept apart deliberately: an
 unmatched outer-join row renders `<UNMATCHED>`, never a blank that could be

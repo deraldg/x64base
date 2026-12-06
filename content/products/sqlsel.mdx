@@ -19,15 +19,29 @@ SQLSEL COUNT(*) FROM STUDENTS WHERE GPA >= 3.0
 
 A statement is scoped to itself: it names its own table, ignores session filter
 and cursor state, restores every cursor it touches, and reads committed table
-truth. The table must already be open.
+truth -- except that inside an explicit SQL transaction a `SELECT` sees the
+transaction's own staged rows. The table must already be open.
 
-Current SQL-facing surfaces include:
+What ships today:
 
-- `SQLSEL ... FROM ... WHERE ... ORDER BY ... LIMIT`
-- `SQLSEL COUNT(*)`
-- `SQLSEL USAGE` for the runtime grammar
-- `REGRESSION SQLSEL_SELECT_V1`, an oracle comparison against SQLite
-- a SQL conformance map in `include/sql_ref.hpp`
+- `SELECT` with typed expression projection, `WHERE`, multi-column `ORDER BY`
+  and `LIMIT`, `DISTINCT`, and `COUNT(*)`
+- `INNER`, `LEFT`, `RIGHT`, `FULL` and `CROSS` joins, self-joins, composite
+  `ON`, and `INNER` / `LEFT` / `CROSS` chains of three or more tables
+- `UNION`, `UNION ALL`, `INTERSECT` and `EXCEPT`
+- `GROUP BY` / `HAVING` with `COUNT`, `SUM`, `AVG`, `MIN` and `MAX`
+- scalar, `IN`, `NOT IN`, `EXISTS` and `NOT EXISTS` subqueries, correlated or not
+- standard SQL `NULL` logic: `IS [NOT] NULL`, `COALESCE` / `NVL` / `IFNULL`,
+  `CASE`, three-valued `WHERE` / `ON` / `HAVING`, and
+  `ORDER BY ... NULLS FIRST | NULLS LAST`
+- typed date arithmetic: `date - date` is whole days, `date + n` is a date,
+  with `DATEADD`, `DATEDIFF` and ISO `YYYY-MM-DD` date literals in DML
+- `INSERT`, `UPDATE` and `DELETE`, autocommitted or inside an explicit
+  transaction that may span several tables
+- the same core behind the [ODBC driver](/products/odbc), so Excel, Access,
+  LibreOffice Base and .NET run these statements too
+- `SQLSEL USAGE` for the runtime grammar and `SQLHELP` for the SQL reference and
+  conformance map
 
 ## The SQL family
 
@@ -86,62 +100,94 @@ The fence is also **not** the cross-table write atomicity mechanism, and the two
 are described apart because they are apart. Cross-table atomic commit ships --
 see the transaction bullet below.
 
-## The join family, and a refusal worth reading
+## The join family, and a refusal that was retired
 
 `INNER`, `LEFT`, `RIGHT`, `FULL` and `CROSS` all ship (P4.1-P4.4), alongside
 `DISTINCT`, the set operations, `GROUP BY` / `HAVING` with aggregates,
 subqueries, `SET MODE SQL`, and transactional `INSERT` / `UPDATE` /
-`DELETE`. Ten result multisets are compared against the SQLite
-oracle, outer joins on both indexed and scan paths, and `CROSS` on both a
-filtered result and a full 30-row Cartesian product.
+`DELETE`. The `RIGHT` / `FULL` / `CROSS` spec alone compares fourteen result
+multisets against the SQLite oracle, outer joins on both indexed and scan
+paths, and `CROSS` on both a filtered result and a full Cartesian product.
 
 An unmatched side produces an **explicit absence cell** -- a distinct kind from a
 real blank, so "nobody entered a value" and "no row matched" never collapse into
-the same thing. The regression asserts blank-versus-absence directly.
+the same thing. The regression asserts blank-versus-absence directly, and the
+cell prints as `<UNMATCHED>`.
 
-Then it stops, deliberately:
+The first `LEFT JOIN` build stopped there on purpose: `WHERE` over a produced
+absence needs TRUE / FALSE / **UNKNOWN**, the predicate evaluator was two-valued, and the statement was refused with the
+reason named rather than answered wrongly. Later the same day (`e7d6ef130`,
+2026-09-03) three-valued evaluation landed and the refusal was removed. A
+comparison against a produced absence is now UNKNOWN, `WHERE` keeps only TRUE,
+and the default-suite `SQLSEL_LEFT_JOIN` and `SQLSEL_JOIN_FAMILY` specs grade
+that against SQLite on every `REGRESSION ALL`. This page kept quoting the old
+refusal until 2026-12-06.
 
-```text
-SQLSEL: LEFT JOIN with WHERE requires three-valued predicate support;
-P4.3 refuses it.
-```
+The absence cell was the first consumer of a discipline set in July: stored
+`NULL` would not be implemented then, but everything authored afterwards should
+be *shaped* so adding it later is an extension rather than a rewrite. The
+absence cell renders through a single routine, and its own comment said so:
+*"future stored NULL must extend this switch."*
 
-`WHERE` over a produced absence needs TRUE / FALSE / **UNKNOWN**, and x64base's
-predicate evaluator is two-valued. Rather than answer the question wrongly, the
-statement is refused and the reason is named. **This is the interesting half of
-the feature**: the boundary is enforced in the engine, not written down in a
-document and hoped for.
+That discipline has since paid out twice. Stored `NULL` arrived on VFP-flavour
+tables on 2026-09-05 (a real `_NullFlags` bit, proven on every
+`REGRESSION ALL` by `NULLASSERT`) and on x64 tables on 2026-11-29 (a declared
+per-row null bitmap, AIF-169), and both arrived as extensions. SQLsel now reads
+a stored null as SQL `NULL`, writes one into a field declared `NULL`, and
+follows standard SQL `NULL` logic by the owner's ruling of 2026-11-28: a join
+key never matches `NULL` to `NULL`, aggregates skip it, it groups together, it
+sorts lowest (first under `ASC`, last under `DESC`, unless `NULLS FIRST` or
+`NULLS LAST` says otherwise), and it displays as `.NULL.`. Native commands and
+DotScript keep VFP-style behaviour, so the same table can answer a
+`COUNT FOR x = y` and a `SQLSEL COUNT(*) ... WHERE x = y` differently once
+nulls are stored. That difference is the ruling, not a defect.
 
-It is also the first consumer of a discipline set in July: stored `NULL` would
-not be implemented then, but everything authored afterwards should be *shaped*
-so adding it later is an extension rather than a rewrite. The absence cell
-renders through a single routine, and its own comment says so: *"future stored
-NULL must extend this switch."*
+## The guards, and what promoting them found
 
-That discipline has since been vindicated on the engine side. Stored `NULL`
-arrived on 2026-09-05 -- a VFP-flavour table carries a real `_NullFlags` bit,
-proven on every `REGRESSION ALL` by the `NULLASSERT` spec -- and it arrived as
-an extension, not a rewrite. SQLsel's own write surface is a separate question,
-and the boundary below states it.
+There are **18 `SQLSEL_*` specifications, 7 of them in the default suite** and
+11 explicit-run, and every one is graded against the SQLite oracle except
+`SQLSEL_PARALLEL`, whose serial leg is its own oracle. The default seven cover
+`SELECT`, buffer visibility, the inner and left joins, the `RIGHT` / `FULL` /
+`CROSS` family, join edges and the `SET PARALLEL` differential. Aggregates, set operations, subqueries, chains,
+DML, the stored-`NULL` and date-arithmetic specs, and the Cascade ERP battery
+run on request.
 
-## The guards run by default, and promoting them found a bug
-
-Fourteen fail-closed regression specifications cover SQLsel, and as of
-`8df02addf` the four guarding the hardest surface -- outer joins, join edges,
-the full family, and buffer visibility -- **run in the default suite** rather
-than only on request. The default suite went from 22 specs to 26, green on both
-Windows and WSL/GCC.
-
-The promotion is worth reporting because of what it cost. Running those specs by
-default exposed a real defect in an unrelated command: **`ERASE TABLE` was
-leaving `.cdx.meta` sidecars behind.** Teardown looked clean and was not. `ERASE`
-now removes that metadata, and five cleanup assertions fail closed if any residue
-survives; the fix was mutation-tested red before it was believed.
+The first promotion is worth reporting because of what it cost. On
+`8df02addf` four of them (outer joins, join edges, the full family and buffer
+visibility) moved into the default suite, which went from 22 specs to 26,
+green on both Windows and WSL/GCC. Running them by default exposed a real
+defect in an unrelated command: **`ERASE TABLE` was leaving `.cdx.meta`
+sidecars behind.** Teardown looked clean and was not. `ERASE` now removes that
+metadata, and five cleanup assertions fail closed if any residue survives; the
+fix was mutation-tested red before it was believed.
 
 That is the argument for the house promotion rule stated as a result rather than
 a principle. A specification that exists but is never run by default is coverage
 already paid for and not collected -- and the first time these four were
 collected, they found something nobody was looking for.
+
+## Writes: keys, dates and memos
+
+`INSERT`, `UPDATE` and `DELETE` end in the engine's own write machinery (the
+table buffer, the write-ahead journal and the commit), not in a second write
+path. A few rules a SQL reader would not guess:
+
+- **A declared primary key is minted, never written.** An `INSERT` that leaves
+  the key column out gets `max+1` at the moment the row is created, exactly as
+  `APPEND` does; an `INSERT` or `UPDATE` that names the key refuses before any
+  row is added. See [Primary Keys](/docs/engine/primary-keys).
+- **`UPDATE` and `DELETE` need a `WHERE`.** A whole-table change goes through a
+  deliberately different house operation.
+- **Dates are typed.** An ISO `'YYYY-MM-DD'` literal goes into a `D` field; an
+  empty or blank value into a `D` field refuses (`22007`), where native xBase
+  commands still write a blank date. A `T` field holds UTC.
+- **Text memos are written, copy-on-write.** Since 2026-12-05 a SQL write into
+  an x64 object-id memo (`M(8)`) stores a new memo object rather than
+  overwriting the old one; a rolled-back write leaves the row on its old object. Binary
+  memos are written from a binary parameter through ODBC. Token memos (`M(16)`,
+  the workspace catalog's kind), engine containers and memos on non-x64 tables
+  are refused. This is graded by the ODBC inspection probes and the memo
+  regression set rather than by a `SQLSEL_*` spec.
 
 ## Names resolve inside the current workspace
 
@@ -167,15 +213,15 @@ separate resolver and is not covered by it.
 Stated as boundaries rather than a to-do list, because each is a decision with a
 reason:
 
-- **SQLsel DML will not WRITE a stored `NULL`.** It refuses rather than
-  coercing a blank, a fail-closed control the `SQLSEL_DML` spec pins. Read the
-  narrowing carefully, because an earlier wording of this bullet said "no
-  stored SQL `NULL`" flatly and that is no longer true of the engine: x64base
-  HAS a stored null on VFP-flavour tables. What this boundary describes is
-  SQLsel's write path, not the database. Inside a statement, blank remains a
-  value (R16) and outer-join absence remains a produced cell -- three distinct
-  kinds, not two.
-- **No memo-field transactional DML.**
+- **`NULL` only where it was declared.** SQLsel DML stores a `NULL` in a field
+  declared `NULL` at `CREATE` (graded by `SQLSEL_DML_NULL`) and refuses one in
+  any other field rather than coercing it to a blank. An `INSERT` that does not
+  name a nullable column stores `NULL` there; a column not declared `NULL`
+  stays blank. Inside a statement a blank remains a value, a stored null is a
+  null, and outer-join absence is a produced cell -- three distinct kinds.
+- **Memo writes stop at the store's boundary.** Token memos, engine containers
+  and non-x64 memos refuse, because writing them through SQL could break the
+  object-oriented memo formats the engine keeps in them.
 - **Cross-table atomic commit SHIPPED 2026-09-11**, and this bullet used to deny
   it. A SQL transaction enlists every table it touches; each member prepares
   durably; ONE group-log row decides all of them; the apply follows and
@@ -186,7 +232,12 @@ reason:
 - **No generalized multi-chain `RIGHT` / `FULL` join.** The two-table forms
   ship and are oracle-checked on every run (`SQLSEL_JOIN_FAMILY` covers
   `RIGHT`, `FULL` and `CROSS`); it is the three-table CHAINS that remain
-  `INNER` / `LEFT` only (`SQLSEL_ADVANCED_JOIN`). The bullet is about chains.
+  `INNER` / `LEFT` / `CROSS` only (`SQLSEL_ADVANCED_JOIN`).
+- **No correlation against a joined outer scope.** A subquery may correlate to a
+  single-table outer query, and reports how many times it was evaluated.
+- **No cost-based optimizer.** SQLsel reports the access path it took (CDX
+  seek, nested-loop scan, or parallel scan under `SET PARALLEL`); it does not
+  choose one by cost, and there is no `EXPLAIN`.
 
 The surface moves faster than this page. [The SQLsel manual](https://github.com/deraldg/x64base/blob/development/docs/manuals/user/sqlsel.md)
 is the authority for what the command accepts today.

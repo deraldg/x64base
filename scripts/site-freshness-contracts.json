@@ -189,6 +189,23 @@
         "{specs.oracle_graded} specs are graded against that oracle: {specs.oracle_in_default_suite} in the default suite, {specs.oracle_explicit_run} explicit-run",
         "The bare `SELECT` alias ships behind `SET MODE SQL`"
       ]
+    },
+    {
+      "id": "sqlsel-product-counts",
+      "authority": "public/artifacts/sqlsel-conformance-v1.json",
+      "target": "content/products/sqlsel.mdx",
+      "mustContain": [
+        "**{specs.sqlsel_total} `SQLSEL_*` specifications, {specs.in_default_suite} of them in the default suite**"
+      ]
+    },
+    {
+      "id": "sqlsel-talk-family-counts",
+      "authority": "public/artifacts/sqlsel-conformance-v1.json",
+      "target": "content/docs/talk-family/sqlsel.mdx",
+      "mustContain": [
+        "**The default suite runs {specs.in_default_suite} of the {specs.sqlsel_total} `SQLSEL_*` specs on every `REGRESSION ALL`:**",
+        "**The other {specs.explicit_run} are explicit-run rather than default**"
+      ]
     }
   ]
 }

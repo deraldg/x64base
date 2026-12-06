@@ -70,7 +70,7 @@ const ecosystem = [
   {
     title: "SQLsel",
     href: "/products/sqlsel",
-    desc: "The house SELECT over open work areas: selection, projection, ORDER BY, LIMIT, COUNT(*), the full join family, set operations, grouping and aggregates, and subqueries -- every shipped operator verified against a SQLite oracle, with the joins asserting their access path separately from their answer. An x64base set algebra under construction, operator by operator.",
+    desc: "The house SQL over open work areas: the full join family, set operations, grouping and aggregates, subqueries, standard SQL NULL logic, typed date arithmetic, and transactional INSERT, UPDATE and DELETE that can commit several tables as one decision. Every shipped operator is verified against a SQLite oracle, the joins assert their access path separately from their answer, and the same core runs behind the ODBC driver.",
     state: { label: "the relational algebra ships; validators assert the access path, not just the answer", stateIn: "runtime evidence", href: "/docs/labtalk/runtime-evidence" },
     icon: BarChart3
   },

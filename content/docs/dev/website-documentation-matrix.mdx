@@ -502,3 +502,20 @@ the existing fullscreen action. Section selection scrolls only its own menu.
 Received slide documents remain unchanged. This local UI review does not advance
 the full-site publication audit. The viewer-only update was pushed to the existing
 `gh-pages` deployment as `8d3b095f0`; live propagation is checked separately.
+
+### SQLsel reconciliation - 2026-12-06
+
+Bounded review of every SQLsel claim against engine commit `23452b215`, ahead of
+a possible production promotion. Re-derived `sqlsel-conformance-v1.json` and
+`primary-key-policy-v1.json` (provenance only; no fact moved). Corrected stale
+prose on `/products/sqlsel`, `/docs/talk-family/sqlsel`,
+`/docs/engine/sqlsel-and-sql-conformance`, `/docs/engine/rdbms`,
+`/docs/engine/specifications`, `/docs/engine/primary-keys`, `/docs/getting-started/faq`,
+`/docs/engine/ecosystem-feature-comparison` and the home SQLsel card: the
+retired outer-join `WHERE` refusal (gone since 2026-09-03), SQL writes of a
+stored null (shipping since 2026-11-29) and of x64 text memos (shipping since
+2026-12-05) described as refused,
+single-table transactions (multi-table since 2026-09-11), and the default and
+explicit spec counts. Two new freshness contracts hold the product and
+talk-family SQLsel counts to the artifact. This review does not advance
+**Last audited**.

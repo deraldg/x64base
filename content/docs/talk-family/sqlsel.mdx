@@ -14,9 +14,14 @@ Its subject is set-oriented retrieval rather than cursor navigation. It covers:
 - `INNER`, `LEFT`, `RIGHT`, `FULL` and `CROSS` joins
 - aggregates -- `COUNT`, `SUM`, `AVG`, `MIN`, `MAX` -- with `GROUP BY` and `HAVING`
 - set operations: `UNION`, `UNION ALL`, `INTERSECT`, `EXCEPT`
-- subqueries: `IN (<select>)` and `[NOT] EXISTS (<select>)`
+- subqueries: scalar, `[NOT] IN (<select>)` and `[NOT] EXISTS (<select>)`
 - expression projection, so `TRIM(LNAME)` is a column
+- standard SQL `NULL` logic: `IS [NOT] NULL`, `COALESCE`, `CASE`, three-valued
+  `WHERE`, and `ORDER BY ... NULLS FIRST | NULLS LAST`
+- typed date arithmetic: `date - date` in days, `date + n`, `DATEADD`, `DATEDIFF`
 - DML -- `INSERT`, `UPDATE`, `DELETE` -- and explicit transactions under SQL mode
+  that may span several tables
+- the same core behind the [ODBC driver](/products/odbc)
 - statement scoping: no session state read, no cursor left moved
 
 `SELECT` is optional. `SQLSEL` is itself the verb, and `SQLSEL SELECT ...` also
@@ -47,7 +52,8 @@ restores every cursor it moves. Two consequences worth knowing:
 - the same statement returns the same rows regardless of where you were
   positioned or what filter was set
 - it reads **committed** table truth, so under `TABLE BUFFER ON` an uncommitted
-  edit is not visible to it
+  edit is not visible to it. The one exception is its own work: inside an
+  explicit SQL transaction a `SELECT` sees the rows that transaction has staged
 
 The second is a deliberate ruling rather than an accident. A statement that
 filtered on committed data but displayed buffered data would return a row that
@@ -59,7 +65,7 @@ Every SQLsel regression compares its result sets against an **in-process SQLite
 oracle over identical data in the same run** -- not against a recorded expectation,
 so a shared misunderstanding between our writer and our reader cannot pass.
 
-**Six run in the default suite on every `REGRESSION ALL`:**
+**The default suite runs 7 of the 18 `SQLSEL_*` specs on every `REGRESSION ALL`:**
 
 | spec | what it holds |
 |---|---|
@@ -69,12 +75,15 @@ so a shared misunderstanding between our writer and our reader cannot pass.
 | `SQLSEL_JOIN_FAMILY` | `RIGHT`, `FULL` and `CROSS`, including the Cartesian count |
 | `SQLSEL_JOIN_EDGES` | numeric and character keys, seek and scan agreeing row for row, a caller's table lock preserved across the statement |
 | `SQLSEL_BUFFER_VIS` | committed-versus-buffered visibility, rollback and commit distinguished |
+| `SQLSEL_PARALLEL` | `SET PARALLEL` answers identical to serial, deleted rows across partition seams, worker clamping; its serial leg is its own oracle |
 
-**Seven more are explicit-run rather than default**, and that distinction is worth
-stating rather than blurring: `SQLSEL_SET_OPS`, `SQLSEL_AGGREGATES`,
-`SQLSEL_SUBQUERIES`, `SQLSEL_ADVANCED_JOIN`, `SQLSEL_DML`, `SQLSEL_WORKSPACE` and
-`SQLMODE_SMOKE`. Those features ship and have oracle-compared specs; those specs
-are not yet in the suite that runs every time.
+**The other 11 are explicit-run rather than default**, and that
+distinction is worth stating rather than blurring: `SQLSEL_SET_OPS`,
+`SQLSEL_AGGREGATES`, `SQLSEL_SUBQUERIES`, `SQLSEL_ADVANCED_JOIN`, `SQLSEL_DML`,
+`SQLSEL_WORKSPACE`, `SQLSEL_CASCADE`, `SQLSEL_NULL_CASE`, `SQLSEL_DATE_ARITH`,
+`SQLSEL_STORED_NULL` and `SQLSEL_DML_NULL`, plus `SQLMODE_SMOKE` for the
+`SET MODE SQL` router. Those features ship and have oracle-compared specs; those
+specs are not yet in the suite that runs every time.
 
 ## What a join does that a reader should know in advance
 
@@ -110,8 +119,12 @@ routes `SELECT` (and six other verbs) to `SQLSEL`, proven against SQLite by the
   decides all of them, so a crash leaves ALL members applied or NONE. A
   multi-table commit reports
   `SQLSEL: N tables committed as ONE decision (group commit).`
-- **No stored NULL in DML, and no memo-field DML.** Both are refused rather than
-  silently coerced.
+- **`NULL` only where it was declared, and memos only on x64.** DML stores a
+  `NULL` in a field declared `NULL` and refuses one elsewhere rather than
+  coercing a blank (corrected 2026-12-06; this bullet said stored `NULL` in DML
+  was refused, which stopped being true on 2026-11-29). Text memo writes ship
+  since 2026-12-05 for x64 object-id memos, copy-on-write; token memos, engine
+  containers and non-x64 memos refuse.
 - **A subquery over a joined outer scope is refused.** Correlated subqueries over
   a single outer table work and report their actual evaluation count.
 - **It reads committed table truth.** Under `TABLE BUFFER ON` an uncommitted edit
