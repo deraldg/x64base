@@ -102,3 +102,22 @@ posted.
 Stop and ask if: any difference in 3a has no obvious winner; a manual or proof
 transcript would change; another bare verb shows the usage-then-act pattern
 (report the list, change nothing).
+
+## 4. HY000 audit of the ODBC driver (added 2026-12-06, owner OK), report-only
+
+Source: Grok's SQLSTATE audit (outside review, memo scoping doc s9). The
+driver returns the generic HY000 in places where a specific SQLSTATE fits.
+
+Work: list every place the driver (bindings/odbc) can return HY000, with the
+cause, and for each propose: keep HY000, or a specific code (HY001 memory,
+HYT00/HYT01 timeouts, 0A000 SQL-language capability, HYC00 ODBC-API capability,
+40001 contention, 08S01 link failure, 22008 datetime overflow, ...) with the
+Microsoft ODBC reference page that supports it. Also check SQLAllocHandle with
+SQL_HANDLE_DESC (HY092 today; HYC00 may fit better, since DESC is a valid type).
+Output: docs/maintenance/X64BASE_ODBC_HY000_AUDIT_V1.md.
+
+Done when: the doc lists every site, the inspection probes for each touched
+cause are named, and DONE is posted on the hand-off thread.
+
+Stop: change NO SQLSTATE. Every change is a contract change and needs the
+owner's OK per code; the doc is what he rules from. Lower priority than s1.
