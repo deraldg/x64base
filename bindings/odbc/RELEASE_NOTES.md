@@ -2,6 +2,26 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
+## 0.3.2 nolmdb and lmdb -- 2026-12-06 (not yet tagged)
+
+**Fixed: a blank number reads as NULL.** A blank N or F field (an xBase
+numeric with no digits, such as a top employee's REPORTS_TO) used to come back
+as empty text, or as SQLSTATE 22018 when read as a number. Microsoft Access
+threw on the row and .NET raised "input string was not in a correct format".
+Opening Cascade ERP in Access, 5 of 43 tables failed this way. Owner ruling
+2026-12-05: it now reads as SQL NULL in both flavors, always, with no
+diagnostic and no connection setting. This is not D1: a blank date or logical
+is still refused by default (attribute 12001 opts it into NULL). NULL is not
+zero, and SQLSEL filtering is unchanged.
+
+**Verified** on Windows x64, MSVC Release: inspection nolmdb 201 PASS
+(`tools/odbc_inspect/reports/ODBC_INSPECTION_20261205-190222.md`), lmdb 209
+PASS (`ODBC_INSPECTION_20261205-190344.md`), each with driver CTest and four
+new probes (`type.numeric-blank-null`, `-as-number`, `-where`,
+`dotnet.numeric-blank`). Access 16 (64-bit) over the installed 0.3.2 nolmdb:
+all 43 Cascade ERP linked tables open, row counts unchanged, blank numbers
+shown as empty cells.
+
 ## 0.3.1 nolmdb and lmdb -- 2026-12-06 (tags `odbc-v0.3.1-nolmdb`, `odbc-v0.3.1-lmdb`)
 
 **Fixed: LMDB numeric index order.** In 0.3.0 (and in the CLI before it) an

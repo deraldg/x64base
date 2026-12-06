@@ -22,7 +22,8 @@ The ODBC-004 continuation adds an experimental Driver Manager connection ABI.
 The fixture value contract covers native character strings (padding preserved,
 ASCII fixture data only), integral N fields parsed as int64, and native nulls
 represented separately. Other field types are rejected. Blank numeric values
-fail conversion rather than becoming zero or NULL. No general Unicode, memo,
+fail conversion rather than becoming zero or NULL (spike-era rule; superseded
+2026-12-05, see "Blank numbers" below: a blank N or F reads as NULL). No general Unicode, memo,
 decimal or SQL value-conversion claim is made.
 
 The native adapter carries typed internal errors. The ODBC connection ABI maps
@@ -239,6 +240,17 @@ belong to Claude after this commit; the incomplete catalog code and capability
 advertisements were removed. DML and AUTOCOMMIT_OFF stay refused.
 Experimental connection attribute 12001 takes SQLUINTEGER values 0 (default,
 blank D/L fetch error) or 1 (NULL_WITH_INFO); it is private to each connection.
+**Blank numbers (owner ruling 2026-12-05, AIF-177).** A blank N or F field
+reads as SQL NULL, always, with no diagnostic; attribute 12001 does not apply
+to it. How it differs from D1: a blank date or logical is still refused by
+default, because a client can mistake a guessed date or flag for real data. A
+blank number had no safe reading at all: it came back as empty text, and as
+22018 when asked for a number. Access threw on the row, and .NET raised a
+format error. Found opening Cascade ERP in Access: blank REPORTS_TO,
+PARENT_ID, LIST_PRICE, CUSTOMER_ID and SO_ID broke 5 of 43 tables. NULL is
+not zero: SQLSEL comparisons are unchanged (a blank fails `> 0`), and a
+stored NULL still reads as NULL. I, B and Y are binary and have no blank
+form. Probes `type.numeric-blank-*`, `dotnet.numeric-blank`.
 N maps to DECIMAL except integral widths: <=4 SMALLINT, <=9 INTEGER, <=18
 BIGINT (owner ruling 2026-12-05, WM-11; until then every integral width <=18
 was BIGINT, which Access links as Text(255)); F maps to DOUBLE,

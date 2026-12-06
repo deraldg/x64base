@@ -2260,6 +2260,17 @@ X64_ODBC_API SQLFetch(SQLHSTMT id) {
         const auto* dbc=find(h.parent,SQL_HANDLE_DBC);
         for(size_t i=0;i<h.result.columns.size();++i) {
             const auto type=h.result.columns[i].ftype;
+            // Owner ruling 2026-12-05 (AIF-177): a blank N or F field has no
+            // number to give, so it reads as SQL NULL, always, with no
+            // diagnostic. Unlike D1's blank D/L, no connection policy applies.
+            // Until then it read as empty text or failed 22018, and Access
+            // threw on the row (Cascade Employees, Items, GL_Accounts...).
+            if((type=='N' || type=='F') && row.cell_kind(i)==dottalk::TupleCellKind::Present &&
+                row.values[i].find_first_not_of(' ')==std::string::npos) {
+                if(row.cell_kinds.empty()) row.cell_kinds.resize(row.values.size(),dottalk::TupleCellKind::Present);
+                row.cell_kinds[i]=dottalk::TupleCellKind::Null;
+                continue;
+            }
             if((type=='D' || type=='L') && row.cell_kind(i)==dottalk::TupleCellKind::Present &&
                 row.values[i].find_first_not_of(' ')==std::string::npos) {
                 if(!dbc || !dbc->blank_as_null) {

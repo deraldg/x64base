@@ -254,6 +254,9 @@ int main(int argc, char** argv) {
     make(dir, "t_date", {{"ID", 'N', 4, 0}, {"DAY", 'D', 8, 0}}, {{"1", "20240229"}});
     make(dir, "t_date_blank", {{"ID", 'N', 4, 0}, {"DAY", 'D', 8, 0}}, {{"1", ""}});
     make(dir, "t_logical", {{"ID", 'N', 4, 0}, {"FLAG", 'L', 1, 0}}, {{"1", "T"}, {"2", "F"}});
+    // Owner ruling 2026-12-05: blank N and F read as NULL (Cascade's blank REPORTS_TO, LIST_PRICE).
+    make(dir, "t_numeric_blank", {{"ID", 'N', 4, 0}, {"QTY", 'N', 20, 0}, {"RATE", 'N', 10, 2}, {"SMALL", 'N', 4, 0}, {"RATIO", 'F', 12, 3}},
+         {{"1", "", "", "", ""}, {"2", "7", "1.50", "3", "2.500"}});
     make(dir, "t_integer", {{"ID", 'N', 4, 0}, {"QTY", 'I', 4, 0}}, {{"1", "42"}});
     make(dir, "t_currency", {{"ID", 'N', 4, 0}, {"PRICE", 'Y', 8, 4}}, {{"1", "1234.5678"}});
     make(dir, "t_float", {{"ID", 'N', 4, 0}, {"RATIO", 'F', 12, 3}}, {{"1", "2.500"}});

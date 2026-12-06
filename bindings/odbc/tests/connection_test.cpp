@@ -300,6 +300,17 @@ int wmain(int argc, wchar_t** argv) {
         require(bit==1,"Logical conversion incorrect");
         require(SQLFetch(stmt)==SQL_ERROR && diag(SQL_HANDLE_STMT,stmt).substr(0,5)==L"22007","Blank date must fail fetch by default");
         ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close typed");
+        // Owner ruling 2026-12-05: a blank N reads as NULL under the default policy, no diagnostic.
+        execute(stmt,L"SELECT AMOUNT FROM typed");
+        ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Typed amount first");
+        require(SQLFetch(stmt)==SQL_SUCCESS,"Blank numeric must fetch cleanly");
+        for(SQLSMALLINT ctarget:{SQL_C_CHAR,SQL_C_DOUBLE}) {
+            double dummy{}; char text[32]{};
+            ok(SQLGetData(stmt,1,ctarget,ctarget==SQL_C_CHAR ? static_cast<SQLPOINTER>(text) : static_cast<SQLPOINTER>(&dummy),ctarget==SQL_C_CHAR ? sizeof(text) : sizeof(dummy),&label_len),SQL_HANDLE_STMT,stmt,"Blank numeric read");
+            require(label_len==SQL_NULL_DATA,"Blank numeric must read as NULL");
+            ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close blank numeric");
+            if(ctarget==SQL_C_CHAR) { execute(stmt,L"SELECT AMOUNT FROM typed"); ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Refetch"); ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Refetch blank"); }
+        }
         ok(SQLSetConnectAttrW(a,12001,reinterpret_cast<SQLPOINTER>(1),0),SQL_HANDLE_DBC,a,"Blank opt-in");
         SQLUINTEGER blank_policy=9;
         ok(SQLGetConnectAttrW(b,12001,&blank_policy,0,nullptr),SQL_HANDLE_DBC,b,"Other blank policy");

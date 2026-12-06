@@ -162,6 +162,18 @@
        Sql='SELECT DAY FROM t_date_blank'
        Want=@{ State='22007' }
        Why='D1 blank policy default: a blank date fails the fetch with 22007.' }
+    @{ Id='type.numeric-blank-null'; Group='types'; Kind='exec'; Tables='t_numeric_blank'
+       Sql='SELECT QTY, RATE, SMALL, RATIO FROM t_numeric_blank ORDER BY ID'
+       Want=@{ Rc='OK'; Rows=2; First=@('NULL','NULL','NULL','NULL'); NoFetchError=$true }
+       Why='Owner ruling 2026-12-05: a blank N or F reads as NULL under the default policy, unlike D1 blank D/L. Was empty text, and 22018 as a number.' }
+    @{ Id='type.numeric-blank-as-number'; Group='types'; Kind='exec'; Tables='t_numeric_blank'; GetAs='sbigint'
+       Sql='SELECT QTY FROM t_numeric_blank ORDER BY ID'
+       Want=@{ Rc='OK'; Rows=2; First=@('NULL'); NoFetchError=$true }
+       Why='A blank N read as SQL_C_SBIGINT is NULL, not 22018 and not zero.' }
+    @{ Id='type.numeric-blank-where'; Group='types'; Kind='exec'; Tables='t_numeric_blank'
+       Sql='SELECT ID FROM t_numeric_blank WHERE QTY > 0'
+       Want=@{ Rc='OK'; Rows=1; First=@('2') }
+       Why='The read rule changes what a client sees, not SQLSEL filtering: the blank row is not greater than zero.' }
     @{ Id='type.logical-bit'; Group='types'; Kind='exec'; Tables='t_logical'; GetAs='bit'
        Sql='SELECT FLAG FROM t_logical ORDER BY ID'
        Want=@{ Rc='OK'; Rows=2; First=@('1') }
@@ -815,6 +827,10 @@
        Sql='SELECT NOTES FROM t_memo'
        Want=@{ Rc='OK'; Rows=1; Columns=@('NOTES String'); First=@('memo text') }
        Why='An ordinary .NET reader sees memo text as a string, never a native reference.' }
+    @{ Id='dotnet.numeric-blank'; Group='client'; Kind='dotnet'; Tables='t_numeric_blank'
+       Sql='SELECT QTY, RATE, RATIO FROM t_numeric_blank ORDER BY ID'
+       Want=@{ Rc='OK'; Rows=2; First=@('NULL','NULL','NULL') }
+       Why='An ordinary .NET reader sees a blank number as DBNull; before the 2026-12-05 ruling it threw "input string was not in a correct format" (Cascade in Access).' }
     @{ Id='dotnet.blob'; Group='client'; Kind='dotnet'; Tables='t_blob_small'
        Sql='SELECT NOTES FROM t_blob_small'
        Want=@{ Rc='OK'; Rows=1; Columns=@('NOTES Byte[]'); First=@('0 1 171 255') }
