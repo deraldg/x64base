@@ -344,7 +344,8 @@ int main(int argc, char** argv) {
         error.clear();
         ok &= require(!xbase::locks::try_lock_table(area, me, &error),
                       "table fence ignored live foreign record lock");
-        ok &= require(error == "record locked",
+        // WM-12: a lock written on another host names that host in the refusal.
+        ok &= require(error == "record locked (held from host foreign)",
                       "unexpected foreign-record refusal: " + error);
         ok &= require(!fs::exists(table_lock),
                       "failed table fence left its sidecar behind");
@@ -374,7 +375,7 @@ int main(int argc, char** argv) {
         error.clear();
         ok &= require(!xbase::locks::try_lock_record(area, 1, writer, &error),
                       "record writer entered beneath foreign table fence");
-        ok &= require(error == "table locked",
+        ok &= require(error == "table locked (held from host foreign)",
                       "unexpected foreign-table refusal: " + error);
         ok &= require(!fs::exists(record_lock),
                       "refused record writer left its sidecar behind");
@@ -508,7 +509,10 @@ int main(int argc, char** argv) {
         ok &= require(!try_lock_read(r2,two,&error,&failure) && failure==ReadLockFailure::Conflict, "record writer blocks reader");
         unlock_record(writer,1,w,&error);
         const fs::path stale(dbf.string()+".lock.rdead");
-        write_text(stale,"owner=dead\npid=0\n");
+        // WM-12: only a lock written on THIS host is provably dead, so the
+        // fixture carries this host's name as the owner token's host part.
+        const std::string here = xbase::locks::current_owner().id.substr(0, xbase::locks::current_owner().id.find(':'));
+        write_text(stale,"owner=" + here + ":0:1\npid=0\n");
         ok &= require(try_lock_table(writer,w,&error) && !fs::exists(stale), "dead reader reclaimed by writer");
         unlock_table(writer,w,&error);
         const auto started = std::chrono::steady_clock::now();
