@@ -205,7 +205,9 @@ enum class RegressionValidator {
     MetadataReportV1,
     IndexX64SmokeV1,
     WorkspaceMarkersV1,
-    RemainingDefaultV1
+    RemainingDefaultV1,
+    ScopeNavV1,          // 2026-12-06 user-manual proof fixes
+    DotscriptOutV1       // 2026-12-06 DOTSCRIPT OUT full transcript
 };
 
 struct RegressionSpec {
@@ -329,7 +331,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 94> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 96> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1208,6 +1210,24 @@ constexpr std::array<RegressionSpec, 94> kRegressionSpecs{{
         RegressionValidator::MetadataReportV1,
         true    // SET ORDER: / SET LMDB: are cli::cmdout; a cout rdbuf swap
                 // cannot see them (the COUNT_LIST_VERBOSE lesson)
+    },
+    {
+        "SCOPE_NAV",
+        "scope_nav_regression.dts",
+        "LOCATE, CONTINUE, LIST NEXT AND INDEX ON ON x64, AS THE USER MANUAL TEACHES THEM (2026-12-06). The user-manual proof runs of that day found four defects on build 23452b21, each in a form the manual wanted to teach: (1) a plain CONTINUE after LOCATE never matched, because cmd_continue.cpp prefixed \"FOR \" to the stored predicate and eval_bool cannot read that -- CONTINUE FOR <expr> worked because it took the other branch; (2) LIST NEXT <n> fell through the option parser and printed the default 20 rows; (3) LOCATE walked A.top()/A.skip(1), which is physical, so under SET ORDER TO TAG LNAME it stopped on the first PHYSICAL match; (4) INDEX ON on an x64 table wrote a .inx the table then refuses. Owner ruling 2026-12-06, option A (dBASE/VFP practice): on x64, INDEX ON <f> TAG <f> adds the tag to the structural CDX (created if missing) through CDX CREATE / CDX ADDTAG / BUILDLMDB / SET ORDER TO TAG, and makes it the controlling order. Nine SN_ markers (four LOCATE/CONTINUE arms in physical order, the order INDEX ON set, three LOCATE/CONTINUE arms in LNAME order, a second DESC tag into the same container) plus transcript evidence a marker cannot see: three LIST NEXT summaries (NEXT counts records VISITED, so NEXT 3 FOR MAJOR = ARTS from rec 2 lists two), the malformed-NEXT refusal, the two INDEX ON refusals on x64 (TAG not the field, an INX format token), INDEX STATUS naming the new order (it used to print the INDEX ON usage), and the classic VFP table still writing its .inx. Self-bootstrapping SANDBOX fixtures, erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::ScopeNavV1,
+        true    // INDEX refusals and INDEX: written are cli::cmdout lines
+    },
+    {
+        "DOTSCRIPT_OUT",
+        "dotscript_out_regression.dts",
+        "DOTSCRIPT OUT WRITES THE WHOLE RUN (2026-12-06). OUT was documented as a full transcript and was a std::cout rdbuf tee, so it wrote LIST and STRUCT rows and none of the command messages that go through cli::cmdout -- LOCATE, COUNT, PACK, ERASE, SET ORDER and the rest (user-manual proof run of that day). OUT is now a TAP on OutputRouter: an extra sink that sees the routed stream (which std::cout joins inside every shell command) and that nests, so it neither refuses nor displaces REGRESSION ... LOG or SET ALTERNATE. The spec runs dotscript_out_inner.dts with OUT into DATA/tmp/dotscript_out_regression.txt; DotscriptOutV1 reads that file back and requires, IN ORDER, a routed line (Located.), a std::cout line (the DO_COUT_MARKER marker) and two more routed lines (PACK complete., ERASE complete.). The run transcript must also carry the DOTSCRIPT OUT (write) line, which prints only after the file opened and was truncated, so last run's file cannot pass for this one. Self-bootstrapping SANDBOX table erased by the inner script; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::DotscriptOutV1,
+        true    // the DOTSCRIPT OUT line itself is printed on the routed stream
     }
 }};
 
@@ -5386,6 +5406,95 @@ bool validate_identity_accept(const std::string& transcript)
     return true;
 }
 
+// SCOPE_NAV (2026-12-06): LOCATE / CONTINUE / LIST NEXT / INDEX ON on x64.
+bool validate_scope_nav(const RegressionSpec& spec, const std::string& transcript)
+{
+    static constexpr std::array<const char*, 9> kExpected = {{
+        "SN_C1_locate_lands_on_rec1",
+        "SN_C2_plain_continue_reaches_rec3",
+        "SN_C3_plain_continue_reaches_rec4",
+        "SN_C4_continue_for_unquoted_literal",
+        "SN_X1_index_on_set_the_lname_order",
+        "SN_O1_locate_first_in_lname_order_is_baker",
+        "SN_O2_continue_in_order_is_martin",
+        "SN_O3_continue_in_order_is_zeke",
+        "SN_X2_second_tag_desc_top_is_martin"
+    }};
+    if (!validate_true_marker_contract(transcript, spec.name, "SN_", kExpected)) {
+        return false;
+    }
+    static constexpr std::array<const char*, 8> kText = {{
+        "SN_T.cdx' TAG 'LNAME' (ASC)",
+        "2 record(s) listed (NEXT 2).",
+        "2 record(s) listed (NEXT 3).",
+        "(tag=LNAME) listed (NEXT 2).",
+        "LIST: NEXT needs a record count",
+        "INDEX: on an x64 table the index is a CDX tag",
+        "2INX is an INX file format",
+        "INDEX: written: sn_v_name.inx"
+    }};
+    if (!require_transcript_fragments(transcript, "SCOPE_NAV", kText)) {
+        return false;
+    }
+    // INDEX STATUS used to print the INDEX ON usage block; no arm here may.
+    if (transcript.find("Usage: INDEX ON") != std::string::npos) {
+        std::cout << "SCOPE_NAV: FAIL -- an INDEX line printed the INDEX ON usage block.\n";
+        return false;
+    }
+    // A .inx must never be written for the x64 table: the refusal arms would
+    // still pass if INDEX ON printed its refusal AND wrote the file anyway.
+    if (transcript.find("INDEX: written: LNAME.inx") != std::string::npos ||
+        transcript.find("INDEX: written: NAMES.inx") != std::string::npos ||
+        transcript.find("INDEX: written: GPA.inx") != std::string::npos) {
+        std::cout << "SCOPE_NAV: FAIL -- INDEX ON wrote an .inx for the x64 table.\n";
+        return false;
+    }
+    std::cout << "SCOPE_NAV: PASS -- 9/9 markers, three LIST NEXT summaries, the\n"
+                 "  NEXT refusal, both x64 INDEX ON refusals, INDEX STATUS, no x64 .inx, and the\n"
+                 "  classic table still writing its .inx.\n";
+    return true;
+}
+
+// DOTSCRIPT_OUT (2026-12-06): OUT writes both channels, in order.
+std::string slurp_capture_file(const std::filesystem::path& path);
+
+bool validate_dotscript_out(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 2> kRun = {{
+        "DOTSCRIPT OUT: tmp/dotscript_out_regression.txt (write)",
+        "DOTSCRIPT-OUT-REGRESSION-END"
+    }};
+    if (!require_transcript_fragments(transcript, "DOTSCRIPT_OUT", kRun)) {
+        std::cout << "  The OUT line prints only after the transcript file opened, so\n"
+                     "  without it the file read below could be a previous run's.\n";
+        return false;
+    }
+    const std::filesystem::path p =
+        dottalk::paths::get_slot(dottalk::paths::Slot::DATA) / "tmp" / "dotscript_out_regression.txt";
+    const std::string file = slurp_capture_file(p);
+    if (file.empty()) {
+        std::cout << "DOTSCRIPT_OUT: FAIL -- transcript file empty or missing: " << p.string() << "\n";
+        return false;
+    }
+    // Routed, cout, routed, routed -- in that order.
+    static constexpr std::array<const char*, 4> kOrder = {{
+        "Located.", "DO_COUT_MARKER", "PACK complete.", "ERASE complete."
+    }};
+    std::size_t at = 0;
+    for (const char* frag : kOrder) {
+        const std::size_t hit = file.find(frag, at);
+        if (hit == std::string::npos) {
+            std::cout << "DOTSCRIPT_OUT: FAIL -- the OUT transcript lacks '" << frag
+                      << "' (in order) -- " << p.string() << "\n";
+            return false;
+        }
+        at = hit + std::char_traits<char>::length(frag);
+    }
+    std::cout << "DOTSCRIPT_OUT: PASS -- the OUT file holds routed command messages\n"
+                 "  and std::cout output, in run order.\n";
+    return true;
+}
+
 bool validate_regression_transcript(const RegressionSpec& spec,
                                     const std::string& transcript)
 {
@@ -5464,6 +5573,10 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_workspace_markers(spec, transcript);
         case RegressionValidator::RemainingDefaultV1:
             return validate_remaining_default(spec, transcript);
+        case RegressionValidator::ScopeNavV1:
+            return validate_scope_nav(spec, transcript);
+        case RegressionValidator::DotscriptOutV1:
+            return validate_dotscript_out(transcript);
     }
     return false;
 }

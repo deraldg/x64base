@@ -1,0 +1,18 @@
+; dotscript_out_inner.dts -- the inner script of dotscript_out_regression.dts.
+; Run it through that script; on its own it proves nothing.
+SET PATH DBF DBF/SANDBOX
+CLOSE ALL
+ERASE DO_T CONFIRM
+CREATE X64 DO_T (ID N(4,0), NAME C(8))
+APPEND
+REPLACE ID WITH 1
+REPLACE NAME WITH "ALPHA"
+APPEND
+REPLACE ID WITH 2
+REPLACE NAME WITH "BRAVO"
+LOCATE FOR ID = 2
+? "DO_COUT_MARKER"
+DELETE
+PACK
+CLOSE ALL
+ERASE DO_T CONFIRM

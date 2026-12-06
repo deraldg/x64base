@@ -304,6 +304,7 @@ static void print_usage() {
         << "  DOTSCRIPT USAGE\n"
         << "  DOTSCRIPT <file>\n"
         << "  DOTSCRIPT @<file>\n"
+        << "  DOTSCRIPT <file> OUT|OUTPUT <transcript-file> [APPEND]\n"
         << "  DOTSCRIPT TRACE\n"
         << "  DOTSCRIPT TRACE ON|OFF\n"
         << "  DOTSCRIPT TRACE <file>\n"
@@ -364,7 +365,8 @@ bool dotscript_active() { return g_dotscript_depth > 0; }
 // usage: DOTSCRIPT TRACE <file>
 // usage: DOTSCRIPT TRACE <file> OUT <transcript-file>
 // usage: DOTSCRIPT <file> OUT <transcript-file> APPEND
-// behavior: OUT/OUTPUT captures full command output emitted through std::cout while preserving console visibility.
+// behavior: OUT/OUTPUT captures full command output -- std::cout, routed command messages (cli::cmdout) and std::cerr -- through the OutputRouter capture, while preserving console visibility.
+// behavior: OUT is a router TAP, so it nests inside REGRESSION ... LOG and SET ALTERNATE without displacing either.
 // behavior: APPEND appends to an existing transcript; default OUT/OUTPUT truncates/rewrites the transcript.
 // behavior: transcript capture does not make script commands safe; side effects still depend on script contents.
 // boundary: transcript capture itself does not mutate DBF/CDX/LMDB, MAN*/MANSTAR, reader pointers, HELP, or CMDHELPCHK.
@@ -479,7 +481,7 @@ void cmd_DOTSCRIPT(DbArea& area, std::istringstream& args)
             std::filesystem::path(transcript_spec),
             transcript_append,
             true,
-            false,
+            true,   // stderr too: OUT is documented as the full transcript
             &transcript_open_error
         );
         if (!transcript_guard->ok()) {

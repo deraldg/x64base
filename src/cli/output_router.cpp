@@ -181,8 +181,11 @@ struct OutputRouter::Impl {
     bool capture_silent = false;
     bool capture_failed = false;
 
+    std::vector<std::streambuf*> taps;
+
     void capture_locked(const char* s, std::streamsize n) {
         if (capture_sink && capture_sink->sputn(s, n) != n) capture_failed = true;
+        for (std::streambuf* t : taps) t->sputn(s, n);
     }
     std::vector<std::streambuf*> cout_redirect_stack;
 
@@ -429,6 +432,19 @@ bool OutputRouter::capture_active() const {
 void OutputRouter::capture_quiet(bool quiet) {
     std::lock_guard<std::mutex> lk(impl_->mtx);
     impl_->capture_silent = impl_->capturing && quiet;
+}
+
+void OutputRouter::add_tap(std::streambuf* sink) {
+    if (!sink) return;
+    std::lock_guard<std::mutex> lk(impl_->mtx);
+    impl_->taps.push_back(sink);
+}
+
+void OutputRouter::remove_tap(std::streambuf* sink) {
+    std::lock_guard<std::mutex> lk(impl_->mtx);
+    auto& v = impl_->taps;
+    v.erase(std::remove(v.begin(), v.end(), sink), v.end());
+    if (sink) sink->pubsync();
 }
 
 void OutputRouter::console_note(const std::string& line) {

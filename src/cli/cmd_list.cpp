@@ -29,6 +29,8 @@
 //   LIST BOTTOM
 //   LIST ALL
 //   LIST <limit>
+//   LIST NEXT <n> [FOR <predicate>]
+//   LIST REST [FOR <predicate>]
 //   LIST DELETED
 //   LIST FOR <predicate>
 //   LIST TOP <limit>
@@ -53,6 +55,9 @@
 //   LIST requires an open table except for LIST USAGE.
 //   LIST with no arguments displays from the current cursor position.
 //   LIST ALL starts at the top and removes the default output limit.
+//   LIST NEXT <n> visits n records from the current one, in the active order,
+//     and prints those that pass FOR (dBASE/VFP scope); no default limit.
+//   LIST REST lists from the current record to the end; no default limit.
 //   TOP and BOTTOM move to an endpoint before listing.
 //   DELETED selects deleted records using physical traversal.
 //   FOR applies an expression predicate after normalization.
@@ -154,6 +159,12 @@ enum class StartPos {
 struct Options {
     bool all{false};
     int  limit{20};
+    // NEXT <n> scope (dBASE/VFP): examine at most n records, starting at the
+    // current one, in the active order. -1 means no NEXT clause.
+    int  next_n{-1};
+    // REST scope: from the current record to the end, no default limit.
+    bool rest{false};
+    bool next_bad{false};
     StartPos start{StartPos::Here};
 
     DelFilter del{DelFilter::Any};
@@ -213,6 +224,8 @@ static void print_list_usage()
               << "  LIST BOTTOM [ALL|<limit>|DELETED] [FOR <predicate>]\n"
               << "  LIST ALL [FOR <predicate>]\n"
               << "  LIST <limit> [FOR <predicate>]\n"
+              << "  LIST NEXT <n> [FOR <predicate>]\n"
+              << "  LIST REST [FOR <predicate>]\n"
               << "  LIST DELETED\n"
               << "  LIST FOR <predicate>\n"
               << "\n"
@@ -246,6 +259,18 @@ static Options parse_opts(std::istringstream& iss) {
             o.del = DelFilter::OnlyDeleted;
         } else if (is_uint(tok)) {
             o.limit = std::max(0, std::stoi(tok));
+        } else if (textio::ieq(tok, "NEXT")) {
+            // LIST NEXT <n>. Before 2026-12-06 NEXT fell through to the FOR
+            // probe below, was not FOR, and was silently dropped, so LIST NEXT 5
+            // printed the default 20 rows (user-manual proof run).
+            std::string n;
+            if (iss >> n && is_uint(n)) {
+                o.next_n = std::max(0, std::stoi(n));
+            } else {
+                o.next_bad = true;   // refused in cmd_LIST, never "every row"
+            }
+        } else if (textio::ieq(tok, "REST")) {
+            o.rest = true;
         } else {
             iss.clear();
             iss.seekg(save);
@@ -291,6 +316,35 @@ static Options parse_opts(std::istringstream& iss) {
 
     return o;
 }
+
+// True when a scope clause (ALL, REST, NEXT n) replaces the default limit.
+static bool scope_lifts_limit(const Options& o) {
+    return o.all || o.rest || o.next_n >= 0;
+}
+
+// NEXT <n> counts the records the scope VISITS, not the rows FOR selects, as
+// in dBASE/VFP: LIST NEXT 5 FOR GPA > 3 looks at five records and prints the
+// matching ones. A record hidden by SET FILTER or SET DELETED is not visited,
+// so visibility is tested with the FOR clause removed.
+struct NextScope {
+    const Options& opt;
+    cli::smartlist::QuerySpec vis;
+    int visited{0};
+
+    NextScope(const Options& o, const cli::smartlist::QuerySpec& q) : opt(o), vis(q) {
+        vis.expr_prog.reset();
+    }
+    // Call on a positioned, read record. false: the scope is used up, stop.
+    // A record the scope does not visit returns true without counting; the
+    // caller's own filter test then skips it.
+    bool admit(xbase::DbArea& a) {
+        if (opt.next_n < 0) return true;
+        if (!cli::smartlist::pass_all_filters(a, vis)) return true;
+        if (visited >= opt.next_n) return false;
+        ++visited;
+        return true;
+    }
+};
 
 static cli::smartlist::QuerySpec make_query_spec(
     const Options& opt,
@@ -436,7 +490,9 @@ static void print_summary(xbase::DbArea& a,
     (void)logical; // cursor_status will compute/report using area state
 
     if (spec.backend == cli::OrderBackend::Natural) {
-        if (!opt.all) {
+        if (opt.next_n >= 0) {
+            std::cout << printed << " record(s) listed (NEXT " << opt.next_n << ").\n";
+        } else if (!scope_lifts_limit(opt)) {
             std::cout << printed << " record(s) listed (limit " << opt.limit
                       << "). Use LIST ALL to show more.\n";
         } else {
@@ -450,7 +506,9 @@ static void print_summary(xbase::DbArea& a,
     if (!spec.tag.empty()) {
         std::cout << " (tag=" << upper_copy(spec.tag) << ")";
     }
-    if (!opt.all) {
+    if (opt.next_n >= 0) {
+        std::cout << " listed (NEXT " << opt.next_n << ").\n";
+    } else if (!scope_lifts_limit(opt)) {
         std::cout << " listed (limit " << opt.limit << "). Use LIST ALL to show more.\n";
     } else {
         std::cout << " listed.\n";
@@ -471,6 +529,7 @@ static bool list_from_recnos(xbase::DbArea& a,
 
     int printed = 0;
     bool started = (start_rn == 0);
+    NextScope scope(opt, qspec);
 
     if (spec.ascending) {
         for (uint64_t rn : recnos_asc) {
@@ -479,10 +538,11 @@ static bool list_from_recnos(xbase::DbArea& a,
                 started = true;
             }
             if (!a.gotoRec(static_cast<int32_t>(rn)) || !a.readCurrent()) continue;
+            if (!scope.admit(a)) break;
             if (!cli::smartlist::pass_all_filters(a, qspec)) continue;
             print_list_row(a, table_view, static_cast<int32_t>(rn), recw);
             ++printed;
-            if (!opt.all && opt.limit > 0 && printed >= opt.limit) break;
+            if (!scope_lifts_limit(opt) && opt.limit > 0 && printed >= opt.limit) break;
         }
     } else {
         for (auto it = recnos_asc.rbegin(); it != recnos_asc.rend(); ++it) {
@@ -492,10 +552,11 @@ static bool list_from_recnos(xbase::DbArea& a,
                 started = true;
             }
             if (!a.gotoRec(static_cast<int32_t>(rn)) || !a.readCurrent()) continue;
+            if (!scope.admit(a)) break;
             if (!cli::smartlist::pass_all_filters(a, qspec)) continue;
             print_list_row(a, table_view, static_cast<int32_t>(rn), recw);
             ++printed;
-            if (!opt.all && opt.limit > 0 && printed >= opt.limit) break;
+            if (!scope_lifts_limit(opt) && opt.limit > 0 && printed >= opt.limit) break;
         }
     }
 
@@ -534,6 +595,10 @@ void cmd_LIST(xbase::DbArea& a, std::istringstream& iss) {
     }
 
     Options opt = parse_opts(iss);
+    if (opt.next_bad) {
+        std::cout << "LIST: NEXT needs a record count, as in LIST NEXT 5.\n";
+        return;
+    }
 
     std::shared_ptr<dottalk::expr::Expr> _prog;
     if (opt.haveCompiledFor) {
@@ -620,7 +685,11 @@ void cmd_LIST(xbase::DbArea& a, std::istringstream& iss) {
             // decide row visibility.
             const int32_t cur = a.recno();
             xbase::cursor_hook::Guard suppress_cursor_for_probe;
-            if (a.gotoRec(cur) && a.readCurrent() && cli::smartlist::pass_all_filters(a, qspec)) {
+            // NEXT and REST are scopes that BEGIN at the current record,
+            // whether or not it passes FOR, so they never restart at the top.
+            if (opt.next_n >= 0 || opt.rest) {
+                start_rn = cur;
+            } else if (a.gotoRec(cur) && a.readCurrent() && cli::smartlist::pass_all_filters(a, qspec)) {
                 start_rn = cur;
             }
         }
@@ -643,13 +712,15 @@ void cmd_LIST(xbase::DbArea& a, std::istringstream& iss) {
 
         int printed = 0;
         const int32_t start = opt.all ? 1 : a.recno();
+        NextScope scope(opt, qspec);
 
         for (int32_t rn = start; rn <= total; ++rn) {
             if (!a.gotoRec(rn) || !a.readCurrent()) continue;
+            if (!scope.admit(a)) break;
             if (!cli::smartlist::pass_all_filters(a, qspec)) continue;
             print_list_row(a, table_view.get(), rn, recw);
             ++printed;
-            if (!opt.all && opt.limit > 0 && printed >= opt.limit) break;
+            if (!scope_lifts_limit(opt) && opt.limit > 0 && printed >= opt.limit) break;
         }
 
         cli::OrderIterSpec natural_spec{};

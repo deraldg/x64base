@@ -1,0 +1,23 @@
+; ============================================================================
+; dotscript_out_regression.dts -- DOTSCRIPT OUT writes the WHOLE run
+; ============================================================================
+;
+; User-manual proof run 2026-12-06: DOTSCRIPT <f> OUT <t> is documented as a
+; full transcript (cmd_dotscript.cpp usage contract) and wrote only what went
+; through std::cout -- LIST and STRUCT rows -- and none of the command messages
+; that go through cli::cmdout (LOCATE, COUNT, PACK, ERASE, ...). OUT is now a
+; tap on the OutputRouter, which sees both channels.
+;
+; This script runs dotscript_out_inner.dts with OUT into DATA/tmp. Validator
+; DotscriptOutV1 reads that file back and requires a std::cout line (the
+; marker) AND routed lines (Located., PACK complete., ERASE complete.), in
+; that order.
+;
+; Safety: MUTATING (SANDBOX table, erased by the inner script; writes
+; DATA/tmp/dotscript_out_regression.txt).
+; ============================================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+DOTSCRIPT dotscript_out_inner OUT tmp/dotscript_out_regression.txt
+? "DOTSCRIPT-OUT-REGRESSION-END"

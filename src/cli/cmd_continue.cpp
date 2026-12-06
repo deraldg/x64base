@@ -60,6 +60,7 @@
 
 #include "xbase.hpp"
 #include "cli/command_output.hpp"
+#include "cli/expr/normalize_where.hpp"
 #include "cli/order_iterator.hpp"
 #include "cli/order_state.hpp"
 #include "cli/settings.hpp"
@@ -141,18 +142,15 @@ static bool eval_continue_match_current(xbase::DbArea& A,
     cli::scan::SelectionSpec spec{};
     spec.scan_mode = cli::scan::ScanMode::Current;
 
+    // The predicate is evaluated exactly as LOCATE evaluated it: the bare
+    // expression text. This branch used to prefix "FOR " whenever LOCATE had
+    // stored a simple predicate, and eval_bool cannot read "FOR GPA > 3", so a
+    // plain CONTINUE after LOCATE never matched anything (user-manual proof run
+    // 2026-12-06). CONTINUE FOR <expr> worked because it took the other branch.
+    (void)use_expr;
     if (!where_text.empty()) {
         spec.use_expr = true;
-
-        if (use_expr) {
-            spec.expr = where_text;
-        } else {
-            std::string trip = where_text;
-            std::string U = where_text;
-            for (auto& c : U) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-            if (U.rfind("FOR", 0) != 0) trip = "FOR " + where_text;
-            spec.expr = trip;
-        }
+        spec.expr = where_text;
     }
 
     return cli::scan::match_current(A, spec);
@@ -264,6 +262,12 @@ void cmd_CONTINUE(xbase::DbArea& A, std::istringstream& in)
     if (!parse_continue_args(in, where_text, use_expr)) {
         print_continue_usage();
         return;
+    }
+
+    // CONTINUE FOR <expr> takes the same literal normalization LOCATE applies
+    // (cmd_locate.cpp), so `CONTINUE FOR LNAME = ZEKE` reads as LOCATE would.
+    if (use_expr && where_text.find('(') == std::string::npos) {
+        where_text = normalize_unquoted_rhs_literals(A, where_text);
     }
 
     // Plain CONTINUE reuses the last successful LOCATE/CONTINUE predicate.

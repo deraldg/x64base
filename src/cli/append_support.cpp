@@ -74,12 +74,15 @@ namespace
 
     static bool append_trace_enabled()
     {
-        // Diagnostic drop-in: enabled by default so APPEND lifecycle evidence is visible.
-        // Set DOTTALK_APPEND_TRACE=0 to silence after diagnosis.
+        // Diagnostic, OFF by default (2026-12-06). It was on unless
+        // DOTTALK_APPEND_TRACE=0, so the bare exe printed [APPEND TRACE] lines on
+        // every APPEND and into every transcript; datarun.ps1 and wslbuild.sh
+        // set it to 0 to hide that, which the user manual cannot rely on.
+        // Set DOTTALK_APPEND_TRACE=1 (or ON/TRUE/YES) to turn it on.
         const char* v = std::getenv("DOTTALK_APPEND_TRACE");
-        if (!v) return true;
+        if (!v) return false;
         const std::string s = up_copy(trim_copy(v));
-        return !(s == "0" || s == "OFF" || s == "FALSE" || s == "NO");
+        return s == "1" || s == "ON" || s == "TRUE" || s == "YES";
     }
 
     static std::string key_preview(const xindex::Key& key)

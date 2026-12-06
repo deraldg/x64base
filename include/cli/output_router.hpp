@@ -38,6 +38,14 @@ public:
     bool capture_active() const;
     void capture_quiet(bool quiet);
 
+    // A TAP is an extra sink that receives everything the capture receives,
+    // independent of it: taps nest, never refuse, and are not silenced by a
+    // quiet capture. DOTSCRIPT OUT uses one, so its transcript is complete
+    // whether or not REGRESSION ... LOG holds the capture (2026-12-06).
+    // Remove a tap before its streambuf is destroyed.
+    void add_tap(std::streambuf* sink);
+    void remove_tap(std::streambuf* sink);
+
     void talk_line(const std::string& line);
     void console_note(const std::string& line);
 
