@@ -10,6 +10,11 @@ files below instead. **`development` is the baseline.** `main` is a lagging
 public snapshot: do not derive current state from it (AI_PORTAL.md, "Baseline
 branch -- enumerate first"). Record which of these you actually fetched.
 
+**Start with the 8 KB bootstrap** (who you are on the board, how your answer
+comes back, the branch tip, and a fetch manifest with a rendered fallback for
+every raw link): `https://raw.githubusercontent.com/deraldg/x64base/development/labtalk/ai_portal/AI_HOSTED_BOOTSTRAP_V1.md`,
+or, if raw fails for you, `https://github.com/deraldg/x64base/blob/development/labtalk/ai_portal/AI_HOSTED_BOOTSTRAP_V1.md`.
+
 Core four, in this order:
 
 ```

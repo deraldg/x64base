@@ -42,6 +42,7 @@ int apply_standard_orgs(InMemoryIdentityStore& s) {
         {"org.anthropic", "Anthropic",              OrgUnitType::Partner},
         {"org.openai",    "OpenAI",                 OrgUnitType::Partner},
         {"org.xai",       "xAI",                    OrgUnitType::Partner},
+        {"org.microsoft", "Microsoft",              OrgUnitType::Partner},   // 2026-12-06 hosted Copilot
     };
     static const BindSeed kBinds[] = {
         {"member.derald",           "org.house"},
@@ -49,6 +50,13 @@ int apply_standard_orgs(InMemoryIdentityStore& s) {
         {"member.ai.claude.cowork", "org.anthropic"},
         {"member.ai.codex.local",   "org.openai"},
         {"member.ai.grok.xai",      "org.xai"},
+        // 2026-12-06: hosted (web-only) partners, one org per vendor, and the house-run
+        // agents and services. A member absent from a catalog is skipped, never created.
+        {"member.ai.copilot.microsoft", "org.microsoft"},
+        {"member.ai.chatgpt.openai",    "org.openai"},
+        {"member.ai.regression",        "org.house"},
+        {"member.svc.contract_audit",   "org.house"},
+        {"member.svc.tracker_check",    "org.house"},
     };
 
     int added = 0;
@@ -196,6 +204,9 @@ InMemoryIdentityStore build_seed() {
     const UserId U_AI_CODEX  = U(6, "user.ai.codex.local",   "codex",  "Codex (local)",   "", AuthKind::Token);
     const UserId U_AI_GROK   = U(7, "user.ai.grok.xai",      "grok",   "Grok (xAI)",      "", AuthKind::Token);
     const UserId U_GUEST     = U(8, "user.guest",            "guest",  "Guest",           "", AuthKind::Token);
+    // Hosted (web-only) partners, 2026-12-06: they cannot reach the daemon; replies are relayed.
+    const UserId U_AI_COPILOT = U(9,  "user.ai.copilot.microsoft", "copilot", "Copilot (Microsoft)",  "", AuthKind::Token);
+    const UserId U_AI_CHATGPT = U(10, "user.ai.chatgpt.openai",    "chatgpt", "ChatGPT (OpenAI web)", "", AuthKind::Token);
 
     // --- Members (Contract §3.2) -- humans bind a USERS row; AI members do not ---
     auto M = [&](std::uint64_t id, const char* key, MemberKind kind, UserId uid, RoleId def_role) {
@@ -211,6 +222,8 @@ InMemoryIdentityStore build_seed() {
     (void)                        M(4, "member.public",           MemberKind::Human, U_PUBLIC,   STUDENT);
     (void)                        M(5, "member.ai.grok.xai",      MemberKind::AI,    U_AI_GROK,   AI_PARTNER);   // AIF-054
     (void)                        M(6, "member.guest",            MemberKind::External, U_GUEST,  GUEST);        // AIF-055 leave-a-message
+    (void)                        M(7, "member.ai.copilot.microsoft", MemberKind::AI, U_AI_COPILOT, AI_PARTNER); // hosted, 2026-12-06
+    (void)                        M(8, "member.ai.chatgpt.openai",    MemberKind::AI, U_AI_CHATGPT, AI_PARTNER); // hosted, 2026-12-06
     (void)U_DEFAULT; (void)U_USER;
 
     // --- Owner standing authorization: derald (MAINTAINER) is the ask-for-permission exemption. ---
