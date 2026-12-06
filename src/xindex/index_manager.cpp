@@ -27,6 +27,7 @@
 #include "cnx/cnx_backend.hpp"
 #include "xindex/cdx_native_backend.hpp"
 #include "xindex/null_key.hpp"         // AIF-169 P4: NULL in a key
+#include "xindex/lmdb_key.hpp"         // numeric keys in numeric order
 
 namespace fs = std::filesystem;
 
@@ -204,6 +205,18 @@ bool IndexManager::openCdx(const std::string& cdx_container_path,
             }
             return false;
         }
+        // WM-14 (AIF-177, s7.3 rule 3): rows were written past this index
+        // (a crash recovery replays rows with no index maintenance), so its
+        // order and SEEK would answer from before them, with no message.
+        // Refuse until BUILDLMDB rebuilds it; BUILDLMDB clears the mark.
+        if (meta->needs_rebuild) {
+            if (err) {
+                *err = "openCdx: the LMDB index of " + area_.filename() +
+                       " needs a rebuild: rows were recovered without index maintenance;"
+                       " run BUILDLMDB";
+            }
+            return false;
+        }
     } else {
         cdxmeta::MetaRecord fresh{};
         fresh.table = identity;
@@ -233,6 +246,28 @@ bool IndexManager::openCdx(const std::string& cdx_container_path,
                    ", env=" + env_path.string() + "]";
         }
         return false;
+    }
+
+    // KEY FORMAT (owner 2026-12-06: keep the check, refuse until BUILDLMDB).
+    // An env built before lmdb_key.hpp stored a numeric field's keys as text,
+    // so its order is wrong (-3, 10, 100, 2.5, 30, 40, 5) with no error. Its
+    // sidecar has no KEY_FORMAT (1). Refuse it when any numeric field has a
+    // built, non-empty tag; an env of character and date tags is unchanged.
+    {
+        const std::uint32_t fmt = meta.has_value() ? meta->key_format : 1u;
+        if (fmt < lmdbkey::kKeyFormat) {
+            for (const auto& f : area_.fields()) {
+                if (!lmdbkey::is_numeric_type(f.type)) continue;
+                if (b->hasNonEmptyTag(f.name)) {
+                    if (err) {
+                        *err = "openCdx: the LMDB index of " + area_.filename() +
+                               " was built before numeric keys were stored in numeric order"
+                               " (tag " + f.name + "); run BUILDLMDB to rebuild it";
+                    }
+                    return false;
+                }
+            }
+        }
     }
 
     backend_ = std::move(b);
@@ -437,27 +472,24 @@ Key IndexManager::buildActiveTagBaseKeyFromString(const std::string& raw_value) 
         const auto defs = area_.fields();
         const auto& fdef = defs[static_cast<std::size_t>(fld - 1)];
 
-        std::string s = raw_value;
-
         const bool is_char = (fdef.type == 'C' || fdef.type == 'c');
         const int keylen = static_cast<int>(fdef.length);
 
-        if (is_char) {
-            for (char& c : s) {
-                c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        // lmdb_key.hpp: the one key builder, shared with BUILDLMDB and
+        // CdxBackend::rebuild (numeric fields key in numeric order). Only the
+        // LMDB-backed CDX stores these bytes; CNX and the native CDX order by
+        // the live value and probe with the field's text, so they keep it.
+        const bool lmdb_keys = dynamic_cast<const CdxBackend*>(backend_.get()) != nullptr;
+        const char key_type = lmdb_keys ? fdef.type : (is_char ? 'C' : 'X');
+        if (keylen > 0 || lmdbkey::is_numeric_type(key_type)) {
+            out = lmdbkey::base_key(key_type, static_cast<std::size_t>(keylen > 0 ? keylen : 0), raw_value);
+        } else {
+            std::string s = raw_value;
+            if (is_char) {
+                for (char& c : s) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
             }
+            out.assign(s.begin(), s.end());
         }
-
-        if (keylen > 0) {
-            if (static_cast<int>(s.size()) > keylen) {
-                s.resize(static_cast<std::size_t>(keylen));
-            } else if (static_cast<int>(s.size()) < keylen) {
-                s.append(static_cast<std::size_t>(keylen - static_cast<int>(s.size())), ' ');
-            }
-        }
-
-        out.reserve(s.size());
-        out.insert(out.end(), s.begin(), s.end());
 
         // AIF-169 P4: a tag over a nullable field carries the class byte, so a
         // VALUE key built here (a blank included) matches what rebuild and
@@ -479,8 +511,11 @@ Key IndexManager::buildActiveTagBaseKeyFromCurrentRecord() const {
         // apply_replace_snapshot saw no change and the row never moved.
         if (nullkey::cell_is_null(area_, fld)) {
             const auto defs = area_.fields();
-            const int keylen = static_cast<int>(defs[static_cast<std::size_t>(fld - 1)].length);
-            return nullkey::null_key(static_cast<std::size_t>(keylen > 0 ? keylen : 0));
+            const auto& fdef = defs[static_cast<std::size_t>(fld - 1)];
+            const int keylen = static_cast<int>(fdef.length);
+            const std::size_t len = static_cast<std::size_t>(keylen > 0 ? keylen : 0);
+            const bool lmdb_keys = dynamic_cast<const CdxBackend*>(backend_.get()) != nullptr;
+            return nullkey::null_key(lmdb_keys ? lmdbkey::base_key_length(fdef.type, len) : len);
         }
         return buildActiveTagBaseKeyFromString(area_.get(fld));
     } catch (...) {
@@ -622,7 +657,31 @@ IndexManager::capture_delete_snapshot_for_current_record() const
             return out;
         }
 
-        // CNX / other single-active-tag backend: snapshot only active tag.
+        // CNX: every tag in the container, not only the active order (WM-8a,
+        // AIF-177, owner ruling OW7 "gold" 2026-12-04). CnxBackend::upsert and
+        // erase work on whichever tag is selected, so switching to each tag in
+        // turn maintains them all. Capturing only the active tag left every
+        // other tag wrong after a direct REPLACE, and after a buffered COMMIT
+        // with SET INDEXTXN ON, which then skipped the rebuild because the
+        // index reported itself maintained. An ODBC connection usually has no
+        // active order at all, so there it would have maintained nothing.
+        if (dynamic_cast<const CnxBackend*>(backend_.get()) != nullptr) {
+            auto& self = const_cast<IndexManager&>(*this);
+            for (const std::string& name : listTags()) {
+                const std::string tag = to_upper_copy_ascii_(name);
+                if (tag.empty()) continue;
+
+                with_tag_switched_(self, tag, [&]() {
+                    Key key = self.buildActiveTagBaseKeyFromCurrentRecord();
+                    if (!key.empty()) {
+                        out.push_back(DeleteSnapshotEntry{tag, std::move(key)});
+                    }
+                });
+            }
+            return out;
+        }
+
+        // Any other single-active-tag backend: snapshot only the active tag.
         const std::string tag = activeTag();
         const Key key = buildActiveTagBaseKeyFromCurrentRecord();
         if (!tag.empty() && !key.empty()) {

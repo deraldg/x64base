@@ -49,7 +49,7 @@ struct Overlay {
     bool has = false;
 
     std::uint64_t flags = 0;               // OR of ChangeType bits across entries
-    int           best_priority = -1;       // informational; highest priority seen
+    std::uint64_t best_priority = 0;        // informational; highest priority seen
 
     std::map<int, std::string> new_values;  // field1 -> new value
     // AIF-169 P3b: fields whose winning buffered write is a staged NULL. Each

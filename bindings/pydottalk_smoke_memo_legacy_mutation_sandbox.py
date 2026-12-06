@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: bindings
+# layer: harness
+# owns: the legacy memo mutation smoke on scratch copies
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python bindings/pydottalk_smoke_memo_legacy_mutation_sandbox.py
+# invoked_by: manual
 import os
 import shutil
 import sys

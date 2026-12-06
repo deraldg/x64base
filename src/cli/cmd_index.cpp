@@ -64,6 +64,10 @@
 //   Field-number tokens are also accepted by the parser, but omitted from mineable usage rows because hash syntax is a source-comment marker.
 //   2INX uses fixed-length keys, uppercases character fields, and writes a pos-by-recno table.
 //   TAG must name an INX file target; non-.inx extensions are refused.
+//   On a true x64 table (owner ruling 2026-12-06) INDEX ON adds the tag to the
+//     table's structural CDX, creating it if missing, runs BUILDLMDB and sets
+//     the order to that tag; TAG must equal the field name and 1INX/2INX are
+//     refused.
 //   INDEX writes an index file through the INDEXES path resolver and does not mutate table records.
 //
 // risk:
@@ -91,6 +95,10 @@
 #include "cli/cmd_setpath.hpp"
 #include "cli/index_utils.hpp"          // shared index utilities & abstractions
 #include "help/helpdata_messages.hpp"
+#include "cli/order_state.hpp"
+#include "cdx/cdx.hpp"
+#include "xbase/ramfs.hpp"
+#include "xbase_64.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -100,10 +108,18 @@
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <system_error>
 #include <vector>
 
 namespace fs = std::filesystem;
 using xbase::DbArea;
+
+// INDEX ON for an x64 table runs these handlers (see index_on_x64_cdx).
+void cmd_CDX(xbase::DbArea& area, std::istringstream& args);
+void cmd_SETORDER(xbase::DbArea& area, std::istringstream& args);
+#if DOTTALK_WITH_INDEX
+void cmd_BUILDLMDB(xbase::DbArea& area, std::istringstream& args);
+#endif
 
 namespace {
 
@@ -317,6 +333,128 @@ static void print_index_usage() {
     cli::cmdout::print_message(dottalk::helpdata::MessageId::IndexUsageText);
 }
 
+// ────────────────────────────────────────────────
+// INDEX ON for a true x64 table -> the structural CDX
+// ────────────────────────────────────────────────
+//
+// Owner ruling 2026-12-06 (option A, the dBASE/VFP practice): on an x64 table
+// `INDEX ON <field> TAG <t>` adds the tag to the table's structural CDX,
+// creating the container when it is missing, builds it, and makes it the
+// controlling order -- as VFP's INDEX ON ... TAG does.
+//
+// WHY. Until then INDEX ON wrote <t>.inx on every flavor, and an x64 table
+// refuses an INX (SetIndexV64RequiresCdxText), so the user was left with a file
+// nothing would attach: SET INDEX TO t.inx refused, SET ORDER TO TAG t looked
+// for <table>.cdx, and the only working route was four other commands
+// (user-manual proof run 2026-12-06).
+//
+// HOW. This runs EXACTLY those four commands, through their own handlers, so
+// there is one tested path and not a second implementation of it:
+//   CDX CREATE (only when the container is missing) -> CDX ADDTAG <field>
+//   (only when the tag is missing) -> BUILDLMDB YES -> SET ORDER TO TAG <field>.
+// cmd_reindex.cpp calls cmd_BUILDLMDB the same way.
+//
+// LIMITS, refused rather than guessed: a CDX tag here IS a field name
+// (cmd_cdx.cpp ADDTAG), so TAG <t> must name the indexed field; 1INX/2INX are
+// INX formats and mean nothing to a CDX.
+static bool is_x64_cdx_area(const DbArea& A) {
+    return A.versionByte() == xbase::DBF_VERSION_64 ||
+           A.kind() == xbase::AreaKind::V128;
+}
+
+static bool cdx_path_exists(const fs::path& p) {
+    if (xbase::ramfs::is_virtual(p.string())) return xbase::ramfs::exists(p.string());
+    std::error_code ec;
+    return fs::exists(p, ec);
+}
+
+// The same container cmd_cdx.cpp default_cdx_path() picks, so the existence
+// test here and CDX CREATE/ADDTAG below name one file.
+static fs::path structural_cdx_path(DbArea& A) {
+    if (orderstate::hasOrder(A) && orderstate::isCdx(A)) {
+        const std::string active = orderstate::orderName(A);
+        if (!active.empty()) return fs::path(active);
+    }
+    std::string stem = A.dbfBasename();
+    if (stem.empty()) stem = A.logicalName();
+    if (stem.empty()) stem = fs::path(A.name()).stem().string();
+    if (stem.empty()) stem = "table";
+    fs::path p = dottalk::paths::resolve_index(stem);
+    if (!p.has_extension()) p.replace_extension(".cdx");
+    return p;
+}
+
+static bool cdx_has_tag(const fs::path& p, const std::string& tagU) {
+    cdxfile::CDXHandle* h = nullptr;
+    if (!cdxfile::open(p.string(), h)) return false;
+    std::vector<cdxfile::TagInfo> tags;
+    const bool ok = cdxfile::read_tagdir(h, tags);
+    cdxfile::close(h);
+    if (!ok) return false;
+    for (const auto& t : tags) {
+        if (dottalk::canon(t.name) == tagU) return true;
+    }
+    return false;
+}
+
+static bool index_on_x64_cdx(DbArea& A,
+                             const std::string& fieldName,
+                             const std::string& tag,
+                             bool descending,
+                             const std::string& raw_args)
+{
+    const std::string fieldU = dottalk::canon(fieldName);
+
+    if (dottalk::canon(tag) != fieldU) {
+        cli::cmdout::print_line(
+            "INDEX: on an x64 table the index is a CDX tag, and a CDX tag is named after its field.");
+        cli::cmdout::print_line("  Use: INDEX ON " + fieldU + " TAG " + fieldU + (descending ? " DESC" : ""));
+        return false;
+    }
+    {
+        std::istringstream probe(raw_args);
+        for (std::string t; probe >> t; ) {
+            const std::string u = dottalk::canon(t);
+            if (u == "1INX" || u == "2INX") {
+                cli::cmdout::print_line(
+                    "INDEX: " + u + " is an INX file format; an x64 table indexes into its CDX. Drop " + u + ".");
+                return false;
+            }
+        }
+    }
+
+#if DOTTALK_WITH_INDEX
+    cli::cmdout::print_line("INDEX: x64 table -- adding tag " + fieldU + " to the structural CDX.");
+
+    const fs::path cdx = structural_cdx_path(A);
+    if (!cdx_path_exists(cdx)) {
+        std::istringstream s("CREATE");
+        cmd_CDX(A, s);
+        if (!cdx_path_exists(cdx)) return false;   // CDX CREATE printed why
+    }
+    if (!cdx_has_tag(cdx, fieldU)) {
+        std::istringstream s("ADDTAG " + fieldU);
+        cmd_CDX(A, s);
+        if (!cdx_has_tag(cdx, fieldU)) return false;   // ADDTAG printed why
+    }
+    {
+        std::istringstream s("YES");
+        cmd_BUILDLMDB(A, s);
+    }
+    {
+        std::istringstream s("TO TAG " + fieldU + (descending ? " DESC" : ""));
+        cmd_SETORDER(A, s);
+    }
+    return orderstate::hasOrder(A) && orderstate::isCdx(A) &&
+           dottalk::canon(orderstate::activeTag(A)) == fieldU;
+#else
+    (void)cdx_has_tag; (void)cdx_path_exists; (void)structural_cdx_path;
+    cli::cmdout::print_line(
+        "INDEX: x64 tables index through a CDX, and this build has no LMDB index support.");
+    return false;
+#endif
+}
+
 } // anonymous namespace
 
 void cmd_INDEX(DbArea& A, std::istringstream& in)
@@ -330,6 +468,21 @@ void cmd_INDEX(DbArea& A, std::istringstream& in)
     if (!A.isOpen()) {
         cli::cmdout::print_message(dottalk::helpdata::MessageId::NoOpenTable);
         return;
+    }
+
+    // INDEX STATUS reports the controlling order -- the same report a bare
+    // SET ORDER prints. It used to fall through to the ON parser and print
+    // the INDEX ON usage block (user-manual proof run 2026-12-06).
+    {
+        std::istringstream probe(raw_args);
+        std::string first;
+        probe >> first;
+        if (dottalk::canon(first) == "INDEX") probe >> first;
+        if (dottalk::canon(first) == "STATUS") {
+            std::istringstream none;
+            cmd_SETORDER(A, none);
+            return;
+        }
     }
 
     std::string fieldTok, tag;
@@ -370,6 +523,14 @@ void cmd_INDEX(DbArea& A, std::istringstream& in)
             cli::cmdout::print_line("  " + Fs[i].name);
         }
         cli::cmdout::print_message(dottalk::helpdata::MessageId::IndexTipFieldNumberText);
+        return;
+    }
+
+    // x64 tables index through the structural CDX (owner ruling 2026-12-06,
+    // option A). See index_on_x64_cdx above.
+    if (is_x64_cdx_area(A)) {
+        const std::string fieldName = A.fields()[static_cast<std::size_t>(fldIdx - 1)].name;
+        (void)index_on_x64_cdx(A, fieldName, tag, descending, raw_args);
         return;
     }
 

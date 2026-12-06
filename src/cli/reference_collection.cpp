@@ -79,14 +79,14 @@ std::vector<SubcommandInfo> collect_set_subcommands()
     add("INDEX", "SET INDEX", "routed", "cmd_SETINDEX", "index", true,
         {"SET INDEX TO <file>"});
     add("ORDER", "SET ORDER", "routed", "cmd_SETORDER", "index", true,
-        {"SET ORDER TO <tag|0>"});
+        {"SET ORDER TO TAG <tag> [ASC|DESC]", "SET ORDER TO <tag>", "SET ORDER TO 0"});
 
     // Public inline
     add("TALK",         "SET TALK",         "inline", "inline", "core",   true, {"SET TALK ON|OFF"});
     add("ECHO",         "SET ECHO",         "inline", "inline", "core",   true, {"SET ECHO ON|OFF"});
     add("PAGING",       "SET PAGING",       "inline", "inline", "core",   true, {"SET PAGING ON|OFF"});
     add("WRAP",         "SET WRAP",         "inline", "inline", "core",   true, {"SET WRAP ON|OFF"});
-    add("DELETED",      "SET DELETED",      "inline", "inline", "core",   true, {"SET DELETED ON|OFF"});
+    add("DELETED",      "SET DELETED",      "inline", "inline", "core",   true, {"SET DELETED ON|OFF  (default ON: deleted records are hidden)"});
     add("ALTERNATE",    "SET ALTERNATE",    "inline", "inline", "core",   true, {"SET ALTERNATE ON|OFF", "SET ALTERNATE TO <file>"});
     add("DEVICE",       "SET DEVICE",       "inline", "inline", "core",   true, {"SET DEVICE TO SCREEN|FILE <path>|PRINTER [name]|NULL"});
     add("PRINT",        "SET PRINT",        "inline", "inline", "core",   true, {"SET PRINT ON|OFF", "SET PRINT TO <file>"});

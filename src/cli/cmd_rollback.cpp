@@ -68,39 +68,9 @@ static inline std::string up_copy(std::string s) {
 
 } // namespace
 
-// File-local, but OUTSIDE the anonymous namespace so both the ALL branch and
-// cli::rollback::rollback_area below name the same helper. Renamed from
-// rollback_area to rollback_area_impl so it cannot be confused with the public
-// entry point that now shares this file (AIF-159 s7.6).
-static void rollback_area_impl(int area0, size_t& total_changes, int& areas_touched) {
-    // We consider an area "touched" if it had buffered changes OR flags set.
-    bool touched = false;
-
-    auto& tb = dottalk::table::get_tb(area0);
-    if (!tb.empty()) {
-        total_changes += tb.changes.size();
-
-        // Persistent TABLE BUFFER stub hook. Future implementation should
-        // append/mark ROLLBACK or delete the uncommitted journal here.
-        (void)dottalk::table::journal_note_rollback(area0);
-
-        tb.clear();
-        touched = true;
-    }
-
-    // If TABLE is enabled, clear state flags (even if buffer was empty).
-    // Contract: rollback means clean/fresh.
-    if (dottalk::table::is_enabled(area0)) {
-        if (dottalk::table::is_dirty(area0) || dottalk::table::is_stale(area0)) touched = true;
-
-        dottalk::table::set_dirty(area0, false);
-        dottalk::table::set_stale(area0, false);   // should clear stale bitset internally if implemented that way
-        dottalk::table::clear_stale_fields(area0); // explicit/defensive
-    }
-
-    if (touched) ++areas_touched;
-}
-
+// WM-3e-2b (AIF-177): the discard itself -- rollback_area_impl and the body of
+// rollback_area -- moved to table_rollback_core.cpp, which the ODBC driver also
+// compiles. What stays here is the shell: the work-area lookup and the console.
 // ---------------------------------------------------------------------------
 // AIF-159 s7.6 -- the single-area body, lifted so the SQL path can call it.
 //
@@ -123,12 +93,7 @@ void rollback_area(xbase::DbArea& A, Outcome& out)
         return;
     }
 
-    ::rollback_area_impl(area0, out.discarded_changes, out.areas_touched);
-
-    cli::cmdout::print_prefixed_message(
-        "ROLLBACK",
-        dottalk::helpdata::MessageId::RollbackDiscardedText,
-        {{"changes", std::to_string(out.discarded_changes)}});
+    rollback_slot(area0, out, nullptr);
 }
 
 }} // namespace cli::rollback
@@ -197,7 +162,7 @@ void cmd_ROLLBACK(xbase::DbArea& A, std::istringstream& in) {
             int areas_touched = 0;
 
             for (int i = 0; i < xbase::MAX_AREA; ++i) {
-                rollback_area_impl(i, total_changes, areas_touched);
+                cli::rollback::discard_slot(i, total_changes, areas_touched);
             }
 
             cli::cmdout::print_prefixed_message(

@@ -170,6 +170,8 @@ namespace {
 
 enum class RegressionValidator {
     None,
+    IdentityPersistV1,   // OI-051: graded only under an owner session
+    IdentityAcceptV1,    // OI-051: graded only under an owner session
     SqlselSelectOracleV1,
     SqlselJoinOracleV1,
     SqlselJoinEdgesV1,
@@ -203,7 +205,9 @@ enum class RegressionValidator {
     MetadataReportV1,
     IndexX64SmokeV1,
     WorkspaceMarkersV1,
-    RemainingDefaultV1
+    RemainingDefaultV1,
+    ScopeNavV1,          // 2026-12-06 user-manual proof fixes
+    DotscriptOutV1       // 2026-12-06 DOTSCRIPT OUT full transcript
 };
 
 struct RegressionSpec {
@@ -305,13 +309,29 @@ struct RegressionSpec {
     // enabled host commands for that session. Both gates survive; this flag
     // moves only the first, and only for one spec.
     bool requires_host_shell = false;
+
+    // OI-051 (owner OK 2026-12-04). TRUE means the spec's correct output DEPENDS
+    // ON WHO IS LOGGED IN: it exercises owner-only verbs, so without an owner
+    // session every one of them correctly refuses. A validator returns only a
+    // bool, and neither answer is honest there -- FAILED says the gate broke when
+    // it worked, PASSED claims a round-trip nobody ran.
+    //
+    // So the harness asks BEFORE running: is the session authenticated, and is
+    // the principal owner-class (the exact test identity_admin's require_owner
+    // applies). If not, the spec is UNMEASURED and its script is not run.
+    //
+    // IT IS NOT requires_host_shell AND MUST NOT BECOME IT. That flag ASSUMES an
+    // identity for one spec; this one never assumes, borrows or logs in as
+    // anyone, and a suite must never carry a secret. The session-free proof of
+    // the same gate lives in the identity_catalog_gate_smoke ctest.
+    bool requires_owner_session = false;
 };
 
 // SIZE IS HAND-MAINTAINED. Adding a row without bumping this count is a hard
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 94> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 96> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -717,8 +737,13 @@ constexpr std::array<RegressionSpec, 94> kRegressionSpecs{{
     {
         "IDENTITY_PERSIST",
         "dotscript\\identity_persistence_regression.dts",
-        "Identity/RBAC DBF persistence round-trip + catalog write gate (AIF-045 2b-ii APH-5; AIF-179 OI-049): as the logged-in owner, USER SAVE writes the nine SYS* identity tables to their one home and USER VERIFY round-trips them through a private temp dir, confirming counts, user id/key/profile, and every member x permission authorize() verdict. In any session SAVE/VERIFY refuse a path argument; not logged in, both refuse with the owner gate (read as unrun, not failed; the session-free proof is the identity_catalog_gate_smoke ctest). Inherits the operator session, never logs in. Explicit-run until proven, then promote.",
-        false
+        "Identity/RBAC DBF persistence round-trip + catalog write gate (AIF-045 2b-ii APH-5; AIF-179 OI-049): as the logged-in owner, USER SAVE writes the nine SYS* identity tables to their one home and USER VERIFY round-trips them through a private temp dir, confirming counts, user id/key/profile, and every member x permission authorize() verdict. In any session SAVE/VERIFY refuse a path argument. OI-051: owner-session spec -- with no owner logged in it reports UNMEASURED and does not run (the session-free proof is the identity_catalog_gate_smoke ctest); with one, the transcript is graded (SAVE wrote, both path refusals, VERIFY PASS N/N). Inherits the operator session, never logs in. Explicit-run until proven, then promote.",
+        false,
+        false,
+        RegressionValidator::IdentityPersistV1,
+        false,
+        false,
+        true   // OI-051: requires_owner_session
     },
     {
         "PHASE0_DECODE_COST",
@@ -729,8 +754,13 @@ constexpr std::array<RegressionSpec, 94> kRegressionSpecs{{
     {
         "IDENTITY_ACCEPT",
         "dotscript\\identity_accept_regression.dts",
-        "AI-agent local-security accept cycle (AIF-045 2c): admits a throwaway AI member, proves the resolver DENIES git.commit, owner USER GRANT flips it to ALLOW, USER UNGRANT flips it back to DENY, then USER DELETE removes it. Repeatable + self-cleaning (deletes any leftover up front and at the end). Mutates only data/metadata/identity (adds+removes a throwaway member); seeded rows intact. Explicit-run until proven, then promote.",
-        false
+        "AI-agent local-security accept cycle (AIF-045 2c): admits a throwaway AI member, proves the resolver DENIES git.commit, owner USER GRANT flips it to ALLOW, USER UNGRANT flips it back to DENY, then USER DELETE removes it. Repeatable + self-cleaning (deletes any leftover up front and at the end). Mutates only data/metadata/identity (adds+removes a throwaway member); seeded rows intact. OI-051: owner-session spec -- UNMEASURED without an owner logged in; with one, graded on DENY, ALLOW, DENY in order and the removal. Explicit-run until proven, then promote.",
+        false,
+        false,
+        RegressionValidator::IdentityAcceptV1,
+        false,
+        false,
+        true   // OI-051: requires_owner_session
     },
     {
         "HELP_DIDYOUMEAN",
@@ -1180,6 +1210,24 @@ constexpr std::array<RegressionSpec, 94> kRegressionSpecs{{
         RegressionValidator::MetadataReportV1,
         true    // SET ORDER: / SET LMDB: are cli::cmdout; a cout rdbuf swap
                 // cannot see them (the COUNT_LIST_VERBOSE lesson)
+    },
+    {
+        "SCOPE_NAV",
+        "scope_nav_regression.dts",
+        "LOCATE, CONTINUE, LIST NEXT AND INDEX ON ON x64, AS THE USER MANUAL TEACHES THEM (2026-12-06). The user-manual proof runs of that day found four defects on build 23452b21, each in a form the manual wanted to teach: (1) a plain CONTINUE after LOCATE never matched, because cmd_continue.cpp prefixed \"FOR \" to the stored predicate and eval_bool cannot read that -- CONTINUE FOR <expr> worked because it took the other branch; (2) LIST NEXT <n> fell through the option parser and printed the default 20 rows; (3) LOCATE walked A.top()/A.skip(1), which is physical, so under SET ORDER TO TAG LNAME it stopped on the first PHYSICAL match; (4) INDEX ON on an x64 table wrote a .inx the table then refuses. Owner ruling 2026-12-06, option A (dBASE/VFP practice): on x64, INDEX ON <f> TAG <f> adds the tag to the structural CDX (created if missing) through CDX CREATE / CDX ADDTAG / BUILDLMDB / SET ORDER TO TAG, and makes it the controlling order. Nine SN_ markers (four LOCATE/CONTINUE arms in physical order, the order INDEX ON set, three LOCATE/CONTINUE arms in LNAME order, a second DESC tag into the same container) plus transcript evidence a marker cannot see: three LIST NEXT summaries (NEXT counts records VISITED, so NEXT 3 FOR MAJOR = ARTS from rec 2 lists two), the malformed-NEXT refusal, the two INDEX ON refusals on x64 (TAG not the field, an INX format token), INDEX STATUS naming the new order (it used to print the INDEX ON usage), and the classic VFP table still writing its .inx. Self-bootstrapping SANDBOX fixtures, erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::ScopeNavV1,
+        true    // INDEX refusals and INDEX: written are cli::cmdout lines
+    },
+    {
+        "DOTSCRIPT_OUT",
+        "dotscript_out_regression.dts",
+        "DOTSCRIPT OUT WRITES THE WHOLE RUN (2026-12-06). OUT was documented as a full transcript and was a std::cout rdbuf tee, so it wrote LIST and STRUCT rows and none of the command messages that go through cli::cmdout -- LOCATE, COUNT, PACK, ERASE, SET ORDER and the rest (user-manual proof run of that day). OUT is now a TAP on OutputRouter: an extra sink that sees the routed stream (which std::cout joins inside every shell command) and that nests, so it neither refuses nor displaces REGRESSION ... LOG or SET ALTERNATE. The spec runs dotscript_out_inner.dts with OUT into DATA/tmp/dotscript_out_regression.txt; DotscriptOutV1 reads that file back and requires, IN ORDER, a routed line (Located.), a std::cout line (the DO_COUT_MARKER marker) and two more routed lines (PACK complete., ERASE complete.). The run transcript must also carry the DOTSCRIPT OUT (write) line, which prints only after the file opened and was truncated, so last run's file cannot pass for this one. Self-bootstrapping SANDBOX table erased by the inner script; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::DotscriptOutV1,
+        true    // the DOTSCRIPT OUT line itself is printed on the routed stream
     }
 }};
 
@@ -5275,12 +5323,188 @@ bool validate_null_convert(const RegressionSpec& spec, const std::string& transc
     return true;
 }
 
+// ---------------------------------------------------------------------------
+// OI-051: the two owner-session identity specs. The harness only reaches these
+// with an authenticated owner principal (requires_owner_session), so an owner-
+// gate refusal here is a FAILURE, not an unrun measurement: the precheck said
+// the owner was present and the engine refused them anyway.
+// ---------------------------------------------------------------------------
+
+// Each fragment must appear, in this order, each after the previous one.
+template <std::size_t N>
+bool require_ordered_fragments(const std::string& transcript,
+                               const char* label,
+                               const std::array<const char*, N>& ordered)
+{
+    std::size_t from = 0;
+    for (std::size_t i = 0; i < N; ++i) {
+        const std::size_t at = transcript.find(ordered[i], from);
+        if (at == std::string::npos) {
+            std::cout << label << ": FAIL -- step " << (i + 1) << " of " << N
+                      << " missing (or out of order): " << ordered[i] << "\n";
+            return false;
+        }
+        from = at + std::char_traits<char>::length(ordered[i]);
+    }
+    return true;
+}
+
+bool identity_owner_gate_refused(const std::string& transcript, const char* label)
+{
+    if (transcript.find("requires an authenticated owner") == std::string::npos) return false;
+    std::cout << label << ": FAIL -- an owner-only verb refused with the owner gate although\n"
+                 "  the harness confirmed an authenticated owner principal before the run.\n";
+    return true;
+}
+
+bool validate_identity_persist(const std::string& transcript)
+{
+    static constexpr const char* kLabel = "IDENTITY_PERSIST";
+    if (identity_owner_gate_refused(transcript, kLabel)) return false;
+    static constexpr std::array<const char*, 4> kOrdered = {{
+        "USER SAVE: wrote identity catalog to",
+        "USER SAVE: refused: takes no path",
+        "USER VERIFY: PASS",
+        "USER VERIFY: refused: takes no path"
+    }};
+    if (!require_ordered_fragments(transcript, kLabel, kOrdered)) return false;
+
+    // "decisions A/B agree": all of them, and more than none. A round-trip that
+    // compared zero decisions proved nothing about authorize().
+    const std::string key = "decisions ";
+    const std::size_t at = transcript.find(key, transcript.find("USER VERIFY: PASS"));
+    long agree = -1, total = -1;
+    if (at != std::string::npos) {
+        std::istringstream in(transcript.substr(at + key.size()));
+        char slash = 0;
+        in >> agree >> slash >> total;
+        if (!in || slash != '/') { agree = -1; total = -1; }
+    }
+    if (total <= 0 || agree != total) {
+        std::cout << kLabel << ": FAIL -- USER VERIFY did not report N/N agreeing decisions "
+                     "with N > 0 (read " << agree << "/" << total << ").\n";
+        return false;
+    }
+    std::cout << kLabel << ": PASS -- owner SAVE wrote the catalog home, VERIFY round-tripped "
+              << agree << "/" << total << " decisions, and both path arguments were refused.\n";
+    return true;
+}
+
+bool validate_identity_accept(const std::string& transcript)
+{
+    static constexpr const char* kLabel = "IDENTITY_ACCEPT";
+    if (identity_owner_gate_refused(transcript, kLabel)) return false;
+    static constexpr std::array<const char*, 4> kOrdered = {{
+        "USER CAN git.commit FOR member.ai.regbot : DENY",
+        "USER CAN git.commit FOR member.ai.regbot : ALLOW",
+        "USER CAN git.commit FOR member.ai.regbot : DENY",
+        "USER DELETE: removed member 'member.ai.regbot'"
+    }};
+    if (!require_ordered_fragments(transcript, kLabel, kOrdered)) return false;
+    std::cout << kLabel << ": PASS -- DENY, owner GRANT -> ALLOW, UNGRANT -> DENY, and the "
+                 "throwaway member was removed.\n";
+    return true;
+}
+
+// SCOPE_NAV (2026-12-06): LOCATE / CONTINUE / LIST NEXT / INDEX ON on x64.
+bool validate_scope_nav(const RegressionSpec& spec, const std::string& transcript)
+{
+    static constexpr std::array<const char*, 9> kExpected = {{
+        "SN_C1_locate_lands_on_rec1",
+        "SN_C2_plain_continue_reaches_rec3",
+        "SN_C3_plain_continue_reaches_rec4",
+        "SN_C4_continue_for_unquoted_literal",
+        "SN_X1_index_on_set_the_lname_order",
+        "SN_O1_locate_first_in_lname_order_is_baker",
+        "SN_O2_continue_in_order_is_martin",
+        "SN_O3_continue_in_order_is_zeke",
+        "SN_X2_second_tag_desc_top_is_martin"
+    }};
+    if (!validate_true_marker_contract(transcript, spec.name, "SN_", kExpected)) {
+        return false;
+    }
+    static constexpr std::array<const char*, 8> kText = {{
+        "SN_T.cdx' TAG 'LNAME' (ASC)",
+        "2 record(s) listed (NEXT 2).",
+        "2 record(s) listed (NEXT 3).",
+        "(tag=LNAME) listed (NEXT 2).",
+        "LIST: NEXT needs a record count",
+        "INDEX: on an x64 table the index is a CDX tag",
+        "2INX is an INX file format",
+        "INDEX: written: sn_v_name.inx"
+    }};
+    if (!require_transcript_fragments(transcript, "SCOPE_NAV", kText)) {
+        return false;
+    }
+    // INDEX STATUS used to print the INDEX ON usage block; no arm here may.
+    if (transcript.find("Usage: INDEX ON") != std::string::npos) {
+        std::cout << "SCOPE_NAV: FAIL -- an INDEX line printed the INDEX ON usage block.\n";
+        return false;
+    }
+    // A .inx must never be written for the x64 table: the refusal arms would
+    // still pass if INDEX ON printed its refusal AND wrote the file anyway.
+    if (transcript.find("INDEX: written: LNAME.inx") != std::string::npos ||
+        transcript.find("INDEX: written: NAMES.inx") != std::string::npos ||
+        transcript.find("INDEX: written: GPA.inx") != std::string::npos) {
+        std::cout << "SCOPE_NAV: FAIL -- INDEX ON wrote an .inx for the x64 table.\n";
+        return false;
+    }
+    std::cout << "SCOPE_NAV: PASS -- 9/9 markers, three LIST NEXT summaries, the\n"
+                 "  NEXT refusal, both x64 INDEX ON refusals, INDEX STATUS, no x64 .inx, and the\n"
+                 "  classic table still writing its .inx.\n";
+    return true;
+}
+
+// DOTSCRIPT_OUT (2026-12-06): OUT writes both channels, in order.
+std::string slurp_capture_file(const std::filesystem::path& path);
+
+bool validate_dotscript_out(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 2> kRun = {{
+        "DOTSCRIPT OUT: tmp/dotscript_out_regression.txt (write)",
+        "DOTSCRIPT-OUT-REGRESSION-END"
+    }};
+    if (!require_transcript_fragments(transcript, "DOTSCRIPT_OUT", kRun)) {
+        std::cout << "  The OUT line prints only after the transcript file opened, so\n"
+                     "  without it the file read below could be a previous run's.\n";
+        return false;
+    }
+    const std::filesystem::path p =
+        dottalk::paths::get_slot(dottalk::paths::Slot::DATA) / "tmp" / "dotscript_out_regression.txt";
+    const std::string file = slurp_capture_file(p);
+    if (file.empty()) {
+        std::cout << "DOTSCRIPT_OUT: FAIL -- transcript file empty or missing: " << p.string() << "\n";
+        return false;
+    }
+    // Routed, cout, routed, routed -- in that order.
+    static constexpr std::array<const char*, 4> kOrder = {{
+        "Located.", "DO_COUT_MARKER", "PACK complete.", "ERASE complete."
+    }};
+    std::size_t at = 0;
+    for (const char* frag : kOrder) {
+        const std::size_t hit = file.find(frag, at);
+        if (hit == std::string::npos) {
+            std::cout << "DOTSCRIPT_OUT: FAIL -- the OUT transcript lacks '" << frag
+                      << "' (in order) -- " << p.string() << "\n";
+            return false;
+        }
+        at = hit + std::char_traits<char>::length(frag);
+    }
+    std::cout << "DOTSCRIPT_OUT: PASS -- the OUT file holds routed command messages\n"
+                 "  and std::cout output, in run order.\n";
+    return true;
+}
+
 bool validate_regression_transcript(const RegressionSpec& spec,
                                     const std::string& transcript)
 {
     switch (spec.validator) {
         case RegressionValidator::None:
             return true;
+        case RegressionValidator::IdentityPersistV1:
+            return validate_identity_persist(transcript);
+        case RegressionValidator::IdentityAcceptV1:
+            return validate_identity_accept(transcript);
         case RegressionValidator::SqlselSelectOracleV1:
             return validate_sqlsel_select_oracle(transcript);
         case RegressionValidator::SqlselJoinOracleV1:
@@ -5349,6 +5573,10 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_workspace_markers(spec, transcript);
         case RegressionValidator::RemainingDefaultV1:
             return validate_remaining_default(spec, transcript);
+        case RegressionValidator::ScopeNavV1:
+            return validate_scope_nav(spec, transcript);
+        case RegressionValidator::DotscriptOutV1:
+            return validate_dotscript_out(transcript);
     }
     return false;
 }
@@ -5758,6 +5986,24 @@ RegressionOutcome run_regression_script(DbArea& area, const RegressionSpec& spec
     std::cout << "REGRESSION: running " << spec.name << "\n"
               << "  Script: " << spec.script << "\n"
               << "  Resolved: " << resolved.string() << "\n";
+
+    // OI-051: an owner-session spec is not RUN without an owner, because every
+    // owner-only verb in it would correctly refuse and there is no honest bool
+    // to return for that. Same test as identity_admin's require_owner. Nothing
+    // is assumed or borrowed: the operator logs in at the prompt, or this spec
+    // stays unmeasured.
+    if (spec.requires_owner_session &&
+        !(dottalk::identity::session_authenticated() &&
+          dottalk::identity::is_owner_member(dottalk::identity::principal_key()))) {
+        std::cout << "REGRESSION " << spec.name << ": UNMEASURED -- needs an owner session.\n"
+                     "  Its verbs are owner-only, so without one they refuse and nothing is\n"
+                     "  proved either way. THIS IS NOT A PASS AND NOT A FAILURE. The script\n"
+                     "  was not run. Log in at the interactive prompt (USER LOGIN <owner>,\n"
+                     "  secret at the no-echo prompt) and run it again. The session-free\n"
+                     "  proof of the same gate is the identity_catalog_gate_smoke ctest.\n";
+        xbase::error::set_last_error(xbase::error::e_invalid_argument());
+        return RegressionOutcome::Unmeasured;
+    }
 
     std::ostringstream dotscript_line;
     dotscript_line << '"' << resolved.string() << '"';

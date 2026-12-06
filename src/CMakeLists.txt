@@ -438,6 +438,21 @@ if(_dottalk_shadows)
     "${_dottalk_shadows}")
 endif()
 
+# WM-3e (AIF-177): the SQL core's source list lives once, in
+# cmake/X64baseSqlselCore.cmake, and the ODBC driver builds from it. Check here
+# that the CLI compiles every file in it, so the two cannot build different cores.
+include("${CMAKE_SOURCE_DIR}/cmake/X64baseSqlselCore.cmake")
+set(_sqlsel_core_compiled ${DOTTALKPP_SOURCES})
+if (TARGET sqlsel)
+  get_target_property(_sqlsel_lib_srcs sqlsel SOURCES)
+  get_target_property(_sqlsel_lib_dir sqlsel SOURCE_DIR)
+  foreach(_s IN LISTS _sqlsel_lib_srcs)
+    get_filename_component(_s "${_s}" ABSOLUTE BASE_DIR "${_sqlsel_lib_dir}")
+    list(APPEND _sqlsel_core_compiled "${_s}")
+  endforeach()
+endif()
+x64base_check_sqlsel_core_in_cli("${CMAKE_SOURCE_DIR}" "${_sqlsel_core_compiled}")
+
 # 3) Define the main CLI executable
 add_executable(dottalkpp ${DOTTALKPP_SOURCES})
 
@@ -598,4 +613,76 @@ if(TARGET dottalkpp)
     datadict/ddict_catalog_view.cpp
     datadict/ddict_object_resolver.cpp
   )
+endif()
+
+# WM-2 (AIF-177): the DML statement result seam, end to end. Runs the built CLI
+# on a throwaway data root and grades the SQLSTATE categories it reports.
+if (BUILD_TESTING AND TARGET dottalkpp)
+  add_test(NAME dottalkpp_sqlsel_statement_result_seam_test
+    COMMAND "${CMAKE_COMMAND}"
+            "-DDOTTALKPP=$<TARGET_FILE:dottalkpp>"
+            "-DWORK=${CMAKE_BINARY_DIR}/test-work/sqlsel_statement_result_seam"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/sqlsel_statement_result_seam_test.cmake")
+  # AIF-177 s7.0 item 5: buffered COMMIT re-sorts the attached INX (VFP + dBASE).
+  add_test(NAME dottalkpp_inx_commit_routing_test
+    COMMAND "${CMAKE_COMMAND}"
+            "-DDOTTALKPP=$<TARGET_FILE:dottalkpp>"
+            "-DWORK=${CMAKE_BINARY_DIR}/test-work/inx_commit_routing"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/inx_commit_routing_test.cmake")
+  # AIF-177 WM-8a: a CNX record write keeps every tag current (x64 and VFP).
+  add_test(NAME dottalkpp_cnx_every_tag_test
+    COMMAND "${CMAKE_COMMAND}"
+            "-DDOTTALKPP=$<TARGET_FILE:dottalkpp>"
+            "-DWORK=${CMAKE_BINARY_DIR}/test-work/cnx_every_tag"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/cnx_every_tag_test.cmake")
+endif()
+
+# AIF-177 WM-3 drift gate. The ODBC driver (bindings/odbc) is its own CMake
+# project that compiles engine sources out of THIS tree by path, and until now
+# only the ODBC inspection harness built it -- so a commit could break the
+# driver with every CLI gate green. This builds the driver from the same commit
+# into the build tree and runs the driver's own tests, so one CTest run proves
+# both. Windows x64 only, because the driver is.
+if (BUILD_TESTING AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 8)
+  # Only Visual Studio generators take a platform; Ninja (the CI Windows job)
+  # refuses one, and gets x64 from the developer prompt it runs in instead.
+  set(_odbc_check_generator_args)
+  if (CMAKE_GENERATOR MATCHES "^Visual Studio")
+    set(_odbc_check_generator_args --build-generator-platform x64)
+  elseif (CMAKE_MAKE_PROGRAM)
+    set(_odbc_check_generator_args --build-makeprogram "${CMAKE_MAKE_PROGRAM}")
+  endif()
+  add_test(NAME odbc_driver_build_and_test
+    COMMAND "${CMAKE_CTEST_COMMAND}"
+            --build-and-test
+            "${CMAKE_SOURCE_DIR}/bindings/odbc"
+            "${CMAKE_BINARY_DIR}/odbc-check"
+            --build-generator "${CMAKE_GENERATOR}"
+            ${_odbc_check_generator_args}
+            --build-config $<CONFIG>
+            --build-noclean
+            --test-command "${CMAKE_CTEST_COMMAND}" -C $<CONFIG> --output-on-failure)
+  set_tests_properties(odbc_driver_build_and_test PROPERTIES
+    LABELS "odbc" TIMEOUT 1800)
+endif()
+
+# AIF-177 WM-3d: per-connection table-state stores. Same trio of translation
+# units as dottalkpp_journal_version_gate_test (src/tests/CMakeLists.txt),
+# declared here because that file is being edited by another lane.
+if (BUILD_TESTING AND TARGET xbase)
+  add_executable(dottalkpp_table_state_store_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_table_state_store.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/table_state.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/common/path_state.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/group_log.cpp
+    # AIF-177 WM-11: journal replay mints a SQL-inserted row's keys
+    # (row_key_plan.cpp, which reads the unique registry).
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/row_key_plan.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/unique_registry.cpp)
+  target_link_libraries(dottalkpp_table_state_store_test PRIVATE xbase memo)
+  target_include_directories(dottalkpp_table_state_store_test PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/src
+    ${CMAKE_SOURCE_DIR}/src/cli)
+  add_test(NAME dottalkpp_table_state_store_test COMMAND dottalkpp_table_state_store_test)
 endif()

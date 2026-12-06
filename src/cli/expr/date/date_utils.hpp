@@ -44,7 +44,8 @@ ClockSnapshot now_utc();
 bool is_valid_ymd(int year, int month, int day);
 
 // Parse CTOD-style input → Date8 or empty string on failure
-// Accepts: "YYYY-MM-DD", "YYYY/MM/DD", "YYYYMMDD", unquoted digits, etc.
+// Accepts: "M/D/YYYY" and "MM/DD/YYYY" (American order, SET DATE not read),
+// "YYYY-MM-DD", "YYYY/MM/DD", "YYYYMMDD", unquoted digits, etc.
 Date8 parse_ctod(const std::string& input);
 
 // Placeholder: later can apply SET DATE / SET CENTURY formatting

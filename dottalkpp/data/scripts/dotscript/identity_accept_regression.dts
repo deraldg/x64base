@@ -26,9 +26,11 @@
 * in the catalog is a standing credential the suite does not need.
 *
 * Run:  ./datarun.ps1
-*       USER LOGIN member.derald <secret>   typed at the dottalkpp prompt; never in a
-*                                            script or a -CommandLines arg, which lands
-*                                            in the shell history
+*       USER LOGIN member.derald            at the dottalkpp prompt; the secret is asked
+*                                            for with echo off (OI-050). Never put it in a
+*                                            script or a -CommandLines arg (shell history)
+* REGRESSION RUN with no owner logged in reports UNMEASURED and does not run this
+* script (OI-051); with one, the transcript is graded DENY, ALLOW, DENY, removed.
 *       REGRESSION RUN IDENTITY_ACCEPT
 *   or: DOTSCRIPT dottalkpp/data/scripts/dotscript/identity_accept_regression.dts
 

@@ -4,6 +4,11 @@
 > onboarding front door. It routes you (step 0) to the 8 KB Tier 1 seed that makes
 > you safe to act. Do not read the rest of this file first; it is the human project
 > overview.
+>
+> **Hosted AI that can only fetch URLs:** the rendered GitHub pages may not load
+> for you. Fetch the raw development copy instead,
+> `https://raw.githubusercontent.com/deraldg/x64base/development/AI_README.md`,
+> and follow the raw-URL list at its top. `development` is the baseline, not `main`.
 
 **An educational-first, object-oriented hybrid xBase/DBF runtime and documentation system built in modern C++.**
 

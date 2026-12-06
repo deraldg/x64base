@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: bindings
+# layer: harness
+# owns: the read-only pydottalk smoke over the xbase DbArea (contract xbase.hpp)
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python bindings/pydottalk_smoke.py
+# invoked_by: tools/run_pydottalk_smoke.ps1
 # pydottalk_smoke.py  (ASCII only)
 # Read-only smoke test for pydottalk + xbase DbArea (contract = xbase.hpp)
 

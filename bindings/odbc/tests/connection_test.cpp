@@ -89,6 +89,10 @@ int wmain(int argc, wchar_t** argv) {
     SQLHENV env{}; SQLHDBC a{}, b{}; SQLHSTMT stmt{};
     try {
         sql_fixture(root/L"a",100); sql_fixture(root/L"b",4294967296LL);
+        const std::string memoText=std::string(10000,'x')+" caf\xc3\xa9 \xf0\x9f\x98\x80 end ";
+        memo_fixture(root/L"a","notes",memoText);
+        const auto memoBefore=sql_bytes(root/L"a/notes.dtx"),memoTableBefore=sql_bytes(root/L"a/notes.dbf");
+        require(SetFileAttributesW((root/L"a/notes.dtx").c_str(),FILE_ATTRIBUTE_READONLY)!=0,"Memo read-only attribute");
         const auto before_a=sql_bytes(root/L"a/rows.dbf"), before_b=sql_bytes(root/L"b/rows.dbf");
         RegistrySandbox registry(argv[1], root.filename().wstring());
         const std::wstring driver = L"x64base-connection-test";
@@ -115,8 +119,18 @@ int wmain(int argc, wchar_t** argv) {
             "Missing login-timeout substitution warning");
         ok(SQLGetConnectAttrW(a,SQL_ATTR_LOGIN_TIMEOUT,&access,sizeof(access),nullptr),SQL_HANDLE_DBC,a,"Timeout query failed");
         require(access==0,"Timeout readback contradicted substitution");
-        require(SQLSetConnectAttrW(a,SQL_ATTR_AUTOCOMMIT,reinterpret_cast<SQLPOINTER>(SQL_AUTOCOMMIT_OFF),0)==SQL_ERROR,
-            "Transactions unexpectedly enabled");
+        // WM-7b (AIF-177, s4.2): manual-commit mode is offered; read-only
+        // connections may use it (DML is still 25006). Stronger isolation than
+        // read committed is refused HYC00, the HY-class error checked next.
+        ok(SQLSetConnectAttrW(a,SQL_ATTR_AUTOCOMMIT,reinterpret_cast<SQLPOINTER>(SQL_AUTOCOMMIT_OFF),0),SQL_HANDLE_DBC,a,
+            "Manual commit refused");
+        SQLUINTEGER autocommit=99;
+        ok(SQLGetConnectAttrW(a,SQL_ATTR_AUTOCOMMIT,&autocommit,sizeof(autocommit),nullptr),SQL_HANDLE_DBC,a,"Autocommit query failed");
+        require(autocommit==SQL_AUTOCOMMIT_OFF,"Autocommit readback wrong");
+        ok(SQLSetConnectAttrW(a,SQL_ATTR_AUTOCOMMIT,reinterpret_cast<SQLPOINTER>(SQL_AUTOCOMMIT_ON),0),SQL_HANDLE_DBC,a,
+            "Autocommit restore failed");
+        require(SQLSetConnectAttrW(a,SQL_ATTR_TXN_ISOLATION,reinterpret_cast<SQLPOINTER>(SQL_TXN_SERIALIZABLE),0)==SQL_ERROR,
+            "Serializable isolation unexpectedly accepted");
         SQLWCHAR origin[32]{};
         ok(SQLGetDiagFieldW(SQL_HANDLE_DBC,a,1,SQL_DIAG_CLASS_ORIGIN,origin,sizeof(origin),nullptr),SQL_HANDLE_DBC,a,"Class origin failed");
         require(std::wstring(origin)==L"ISO 9075","HY class origin is not ISO");
@@ -146,6 +160,38 @@ int wmain(int argc, wchar_t** argv) {
             require(alloc==SQL_DESC_ALLOC_AUTO,"Descriptor ownership is not automatic");
         }
         auto execute=[&](SQLHSTMT st,const wchar_t* query) {ok(SQLExecDirectW(st,const_cast<SQLWCHAR*>(query),SQL_NTS),SQL_HANDLE_STMT,st,"Execute SELECT failed");};
+        execute(stmt,L"SELECT NOTES FROM notes ORDER BY ID");
+        SQLSMALLINT memoType{};
+        ok(SQLDescribeColW(stmt,1,nullptr,0,nullptr,&memoType,nullptr,nullptr,nullptr),SQL_HANDLE_STMT,stmt,"Memo metadata");
+        require(memoType==SQL_LONGVARCHAR,"Memo not LONGVARCHAR");
+        ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Memo fetch");
+        const std::wstring expectedMemo=std::wstring(10000,L'x')+L" caf\u00e9 \U0001f600 end ";
+        std::wstring receivedMemo; SQLLEN memoLength{}; SQLWCHAR chunk[65]{};
+        while(receivedMemo.size()<expectedMemo.size()) {
+            const size_t remain=expectedMemo.size()-receivedMemo.size();
+            const auto rc=SQLGetData(stmt,1,SQL_C_WCHAR,chunk,sizeof(chunk),&memoLength);
+            require(rc==(remain>64 ? SQL_SUCCESS_WITH_INFO : SQL_SUCCESS),"Memo chunk status");
+            require(memoLength==remain*sizeof(SQLWCHAR),"Memo remaining byte length");
+            if(rc==SQL_SUCCESS_WITH_INFO) require(diag(SQL_HANDLE_STMT,stmt).substr(0,5)==L"01004","Memo chunk diagnostic");
+            receivedMemo.append(chunk,std::min<size_t>(remain,64));
+        }
+        require(receivedMemo==expectedMemo,"Memo UTF-8 payload mismatch");
+        require(SQLGetData(stmt,1,SQL_C_WCHAR,chunk,sizeof(chunk),&memoLength)==SQL_NO_DATA,"Memo exhaustion");
+        ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"NULL memo fetch");
+        ok(SQLGetData(stmt,1,SQL_C_WCHAR,chunk,sizeof(chunk),&memoLength),SQL_HANDLE_STMT,stmt,"NULL memo");
+        require(memoLength==SQL_NULL_DATA,"NULL memo became blank");
+        ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Empty memo fetch");
+        ok(SQLGetData(stmt,1,SQL_C_WCHAR,chunk,sizeof(chunk),&memoLength),SQL_HANDLE_STMT,stmt,"Empty memo");
+        require(memoLength==0 && chunk[0]==0,"Empty memo became NULL");
+        require(SQLGetData(stmt,1,SQL_C_WCHAR,chunk,sizeof(chunk),&memoLength)==SQL_NO_DATA,"Empty memo exhaustion");
+        ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close memo");
+        execute(stmt,L"SELECT NOTES FROM notes WHERE ID=1");
+        ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Narrow memo fetch");
+        std::string narrowMemo(memoText.size()+1,'\0');
+        ok(SQLGetData(stmt,1,SQL_C_CHAR,narrowMemo.data(),narrowMemo.size(),&memoLength),SQL_HANDLE_STMT,stmt,"Narrow memo");
+        require(memoLength==memoText.size() && narrowMemo.substr(0,memoText.size())==memoText,"Narrow memo bytes changed");
+        ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close narrow memo");
+        require(memoBefore==sql_bytes(root/L"a/notes.dtx") && memoTableBefore==sql_bytes(root/L"a/notes.dbf"),"Memo read changed disk");
         auto labels=[&](const wchar_t* query, std::initializer_list<const wchar_t*> expected,
                         bool empty=false) {
             std::wcout << L"Label case: " << query << L'\n';
@@ -225,7 +271,7 @@ int wmain(int argc, wchar_t** argv) {
         xbase::locks::unlock_table(writer,foreign,&lock_error);writer.close();
         for(const wchar_t* query:{L"DELETE FROM rows WHERE ID = 100",L"UPDATE rows SET ID = 1 WHERE ID = 100",L"INSERT INTO rows (ID) VALUES (1)"}) {
             require(SQLExecDirectW(stmt,const_cast<SQLWCHAR*>(query),SQL_NTS)==SQL_ERROR,"DML accepted");
-            require(diag(SQL_HANDLE_STMT,stmt).substr(0,5)==L"0A000","DML diagnostic");
+            require(diag(SQL_HANDLE_STMT,stmt).substr(0,5)==L"25006","DML diagnostic");   // WM-7 (OW2): read-only connection
         }
         require(SQLExecDirectW(stmt,const_cast<SQLWCHAR*>(L"SELECT ID FROM missing"),SQL_NTS)==SQL_ERROR,"Missing table accepted");
         require(diag(SQL_HANDLE_STMT,stmt).substr(0,5)==L"42S02","Missing table state");
@@ -254,6 +300,17 @@ int wmain(int argc, wchar_t** argv) {
         require(bit==1,"Logical conversion incorrect");
         require(SQLFetch(stmt)==SQL_ERROR && diag(SQL_HANDLE_STMT,stmt).substr(0,5)==L"22007","Blank date must fail fetch by default");
         ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close typed");
+        // Owner ruling 2026-12-05: a blank N reads as NULL under the default policy, no diagnostic.
+        execute(stmt,L"SELECT AMOUNT FROM typed");
+        ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Typed amount first");
+        require(SQLFetch(stmt)==SQL_SUCCESS,"Blank numeric must fetch cleanly");
+        for(SQLSMALLINT ctarget:{SQL_C_CHAR,SQL_C_DOUBLE}) {
+            double dummy{}; char text[32]{};
+            ok(SQLGetData(stmt,1,ctarget,ctarget==SQL_C_CHAR ? static_cast<SQLPOINTER>(text) : static_cast<SQLPOINTER>(&dummy),ctarget==SQL_C_CHAR ? sizeof(text) : sizeof(dummy),&label_len),SQL_HANDLE_STMT,stmt,"Blank numeric read");
+            require(label_len==SQL_NULL_DATA,"Blank numeric must read as NULL");
+            ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close blank numeric");
+            if(ctarget==SQL_C_CHAR) { execute(stmt,L"SELECT AMOUNT FROM typed"); ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Refetch"); ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Refetch blank"); }
+        }
         ok(SQLSetConnectAttrW(a,12001,reinterpret_cast<SQLPOINTER>(1),0),SQL_HANDLE_DBC,a,"Blank opt-in");
         SQLUINTEGER blank_policy=9;
         ok(SQLGetConnectAttrW(b,12001,&blank_policy,0,nullptr),SQL_HANDLE_DBC,b,"Other blank policy");
@@ -277,7 +334,9 @@ int wmain(int argc, wchar_t** argv) {
             require(SQLExecute(stmt)==SQL_ERROR,"Prepared execute accepted open cursor");
             ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close prepared cursor");
         }
-        require(SQLPrepareW(stmt,const_cast<SQLWCHAR*>(L"DELETE FROM rows WHERE ID=100"),SQL_NTS)==SQL_ERROR,"Prepared DML accepted");
+        // WM-7 (AIF-177): DML prepares; on this read-only connection it executes as 25006.
+        ok(SQLPrepareW(stmt,const_cast<SQLWCHAR*>(L"DELETE FROM rows WHERE ID=100"),SQL_NTS),SQL_HANDLE_STMT,stmt,"Prepare DML");
+        require(SQLExecute(stmt)==SQL_ERROR && diag(SQL_HANDLE_STMT,stmt).substr(0,5)==L"25006","Prepared DML on a read-only connection");
         // ODBC-012: a ? marker prepares; executing it unbound is 07002, bound it runs.
         ok(SQLPrepareW(stmt,const_cast<SQLWCHAR*>(L"SELECT ID FROM rows WHERE ID=?"),SQL_NTS),SQL_HANDLE_STMT,stmt,"Prepare parameter marker");
         SQLSMALLINT markers{};
@@ -338,6 +397,7 @@ int wmain(int argc, wchar_t** argv) {
         ok(SQLFreeHandle(SQL_HANDLE_DBC,b),SQL_HANDLE_DBC,b,"Free B failed"); b = nullptr;
         ok(SQLFreeHandle(SQL_HANDLE_ENV,env),SQL_HANDLE_ENV,env,"Free ENV failed"); env = nullptr;
         registry.verify_cleanup();
+        require(SetFileAttributesW((root/L"a/notes.dtx").c_str(),FILE_ATTRIBUTE_NORMAL)!=0,"Restore fixture attributes");
         fs::remove_all(root); // exclusively created test directory only
         std::cout << "PASS: Windows x64 ODBC Driver Manager loaded development DLL through process-local registry view; two connections; read-only attributes; truthful capabilities; statement handles; diagnostics; invalid root; reconnect lifecycle; no installed driver or DSN\n";
         return 0;

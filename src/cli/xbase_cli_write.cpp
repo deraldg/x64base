@@ -140,7 +140,7 @@ bool replaceFieldStored(DbArea& area, int field1, const std::string& stored_valu
         }
         field_mask[word] |= (std::uint64_t{1} << bit);
 
-        const int je_priority = tb.add_change(
+        const auto je_priority = tb.add_change(
             recno, dottalk::table::CHANGE_UPDATE, field_mask, field1, stored_value);
 
         // Write-ahead redo log, only under TABLE BUFFER PERSISTENT. Journal the
@@ -239,7 +239,7 @@ bool replaceFieldNull(DbArea& area, int field1, bool make_null, std::string* err
         field_mask[word] |= (std::uint64_t{1} << (fldIndex0 % 64));
 
         auto& tb = dottalk::table::get_tb(area0);
-        const int je_priority = tb.add_change(
+        const auto je_priority = tb.add_change(
             recno, dottalk::table::CHANGE_UPDATE, field_mask, field1, std::string{},
             make_null);
         if (je_priority == 0) {

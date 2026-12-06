@@ -94,6 +94,7 @@
 #include "cli/settings.hpp"
 #include "cli/table_state.hpp"
 #include "cli/cli_currency.hpp"
+#include "cli/field_store_validation.hpp"   // WM-3e-2: the shared type gate
 #include "cli/command_output.hpp"
 
 #include "memo/memo_auto.hpp"
@@ -203,21 +204,6 @@ static int field_index_ci(const xbase::DbArea& a, std::string_view name) {
 using xbase::is_x64_memo_field;
 using xbase::parse_u64_or_zero;
 
-static char field_type_upper(const xbase::DbArea& A, int field1) {
-    if (field1 < 1 || field1 > A.fieldCount()) return '\0';
-    return (char)std::toupper((unsigned char)A.fields()[(std::size_t)(field1 - 1)].type);
-}
-
-static int field_length(const xbase::DbArea& A, int field1) {
-    if (field1 < 1 || field1 > A.fieldCount()) return 0;
-    return (int)A.fields()[(std::size_t)(field1 - 1)].length;
-}
-
-static int field_decimals(const xbase::DbArea& A, int field1) {
-    if (field1 < 1 || field1 > A.fieldCount()) return 0;
-    return (int)A.fields()[(std::size_t)(field1 - 1)].decimals;
-}
-
 static dottalk::memo::MemoStore* memo_store_for_area(xbase::DbArea& A) noexcept {
     auto* backend = cli_memo::memo_backend_for(A);
     if (!backend) return nullptr;
@@ -291,236 +277,6 @@ static bool build_x64_memo_stored_value(xbase::DbArea& A,
     else stored_value_out = std::to_string(new_object_id);
 
     return true;
-}
-
-static bool parse_i32_strict(const std::string& s, std::int32_t& out) {
-    const std::string t = trim(s);
-    if (t.empty()) return false;
-
-    const char* first = t.data();
-    const char* last  = t.data() + t.size();
-
-    std::int32_t v = 0;
-    auto r = std::from_chars(first, last, v);
-    if (r.ec != std::errc() || r.ptr != last) return false;
-
-    out = v;
-    return true;
-}
-
-static bool parse_double_strict(const std::string& s, double& out) {
-    const std::string t = trim(s);
-    if (t.empty()) return false;
-
-    errno = 0;
-    char* end = nullptr;
-    const double v = std::strtod(t.c_str(), &end);
-
-    if (end == t.c_str()) return false;
-    if (*end != '\0') return false;
-    if (errno == ERANGE) return false;
-    if (!std::isfinite(v)) return false;
-
-    out = v;
-    return true;
-}
-
-static bool parse_currency_strict(const std::string& s, std::int64_t& out_scaled) {
-    double v = 0.0;
-    if (!parse_double_strict(s, v)) return false;
-
-    const double scaled = v * 10000.0;
-    if (!std::isfinite(scaled)) return false;
-
-    const double lo = static_cast<double>(std::numeric_limits<std::int64_t>::min());
-    const double hi = static_cast<double>(std::numeric_limits<std::int64_t>::max());
-    if (scaled < lo || scaled > hi) return false;
-
-    out_scaled = static_cast<std::int64_t>(std::llround(scaled));
-    return true;
-}
-
-static bool is_valid_yyyymmdd(const std::string& s) {
-    if (s.size() != 8) return false;
-    for (char c : s)
-        if (!std::isdigit((unsigned char)c)) return false;
-
-    int y = std::stoi(s.substr(0,4));
-    int m = std::stoi(s.substr(4,2));
-    int d = std::stoi(s.substr(6,2));
-
-    if (m < 1 || m > 12) return false;
-
-    static const int mdays[] = {31,28,31,30,31,30,31,31,30,31,30,31};
-    int maxd = mdays[m-1];
-
-    if (m == 2) {
-        bool leap = (y%4==0)&&((y%100!=0)||(y%400==0));
-        if (leap) maxd = 29;
-    }
-
-    return d >= 1 && d <= maxd;
-}
-
-static std::string today_yyyymmdd() {
-    std::time_t t = std::time(nullptr);
-    std::tm tmv{};
-#ifdef _WIN32
-    localtime_s(&tmv, &t);
-#else
-    localtime_r(&t, &tmv);
-#endif
-    char buf[9];
-    std::snprintf(buf, sizeof(buf), "%04d%02d%02d",
-        tmv.tm_year+1900, tmv.tm_mon+1, tmv.tm_mday);
-    return std::string(buf);
-}
-
-static bool normalize_date_value(const std::string& raw, std::string& out) {
-    std::string s = trim(raw);
-    std::string u = upper(s);
-
-    if (u == "TODAY") {
-        out = today_yyyymmdd();
-        return true;
-    }
-
-    if (is_valid_yyyymmdd(s)) {
-        out = s;
-        return true;
-    }
-
-    if (s.size()==10 && s[2]=='/' && s[5]=='/') {
-        std::string canon = s.substr(6,4)+s.substr(0,2)+s.substr(3,2);
-        if (is_valid_yyyymmdd(canon)) {
-            out = canon;
-            return true;
-        }
-    }
-
-    return false;
-}
-
-static bool normalize_logical_value(const std::string& raw, std::string& out) {
-    std::string s = upper(trim(raw));
-
-    if (s=="T"||s==".T."||s=="TRUE"||s=="Y"||s=="1") { out="T"; return true; }
-    if (s=="F"||s==".F."||s=="FALSE"||s=="N"||s=="0") { out="F"; return true; }
-
-    return false;
-}
-
-static bool normalize_numeric_value(const std::string& raw,
-                                    int flen,
-                                    int fdec,
-                                    std::string& out)
-{
-    std::string s = trim(raw);
-    if (s.empty()) return false;
-
-    bool dot=false;
-    int before=0, after=0;
-    size_t i=0;
-
-    if (s[i]=='+'||s[i]=='-') ++i;
-    if (i>=s.size()) return false;
-
-    for (; i<s.size(); ++i) {
-        char c=s[i];
-        if (std::isdigit((unsigned char)c)) {
-            dot ? ++after : ++before;
-        }
-        else if (c=='.' && !dot) dot=true;
-        else return false;
-    }
-
-    if (before==0 && after==0) return false;
-    if (fdec<=0 && dot) return false;
-    if (after > fdec) return false;
-
-    int sign = (s[0]=='+'||s[0]=='-') ? 1 : 0;
-    int total = before + sign + (dot?1:0) + after;
-    if (total > flen) return false;
-
-    out = s;
-    return true;
-}
-
-static bool validate_field_value_for_store(const xbase::DbArea& A,
-                                           int field1,
-                                           const std::string& stored_value,
-                                           std::string& err_out)
-{
-    err_out.clear();
-    const char t = field_type_upper(A, field1);
-
-    std::string norm;
-
-    switch (t) {
-        case 'D':
-            if (!normalize_date_value(stored_value, norm)) {
-                err_out = "invalid date for field";
-                return false;
-            }
-            return true;
-
-        case 'L':
-            if (!normalize_logical_value(stored_value, norm)) {
-                err_out = "invalid logical for field";
-                return false;
-            }
-            return true;
-
-        case 'N':
-            if (!normalize_numeric_value(stored_value,
-                                         field_length(A, field1),
-                                         field_decimals(A, field1),
-                                         norm)) {
-                err_out = "invalid numeric for field";
-                return false;
-            }
-            return true;
-
-        case 'F':
-            if (!normalize_numeric_value(stored_value,
-                                         field_length(A, field1),
-                                         field_decimals(A, field1),
-                                         norm)) {
-                err_out = "invalid float for field";
-                return false;
-            }
-            return true;
-
-        case 'I': {
-            std::int32_t tmp;
-            if (!parse_i32_strict(stored_value, tmp)) {
-                err_out = "invalid int32 for field";
-                return false;
-            }
-            return true;
-        }
-
-        case 'B': {
-            double tmp;
-            if (!parse_double_strict(stored_value, tmp)) {
-                err_out = "invalid double for field";
-                return false;
-            }
-            return true;
-        }
-
-        case 'Y': {
-            std::int64_t tmp;
-            if (!parse_currency_strict(stored_value, tmp)) {
-                err_out = "invalid currency for field";
-                return false;
-            }
-            return true;
-        }
-
-        default:
-            return true;
-    }
 }
 
 struct EvalResult {
@@ -634,52 +390,16 @@ static std::string build_candidate_for_field(char ftype, int flen, int fdec, con
         break;
     }
 
-    if (flen >= 0 && (int)out.size() > flen) out.resize((size_t)flen);
+    // Cut to the field width only where cutting is the field's own rule
+    // (character text). A number, date or logical that does not fit is the
+    // type gate's to refuse: cutting it first turned 12.3 into "12." for an
+    // N(3,1) field and stored a different number (fixed 2026-12-04, AIF-177).
+    const char cut_type = (char)std::toupper((unsigned char)ftype);
+    const bool gate_decides = cut_type == 'N' || cut_type == 'F' || cut_type == 'I' ||
+                              cut_type == 'B' || cut_type == 'Y' || cut_type == 'D' ||
+                              cut_type == 'L' || cut_type == 'T';
+    if (!gate_decides && flen >= 0 && (int)out.size() > flen) out.resize((size_t)flen);
     return out;
-}
-
-static bool normalize_calcwrite_value_for_field(char ftype,
-                                                int flen,
-                                                int fdec,
-                                                const std::string& candidate,
-                                                std::string& normalized,
-                                                std::string& err_out)
-{
-    err_out.clear();
-    normalized = candidate;
-
-    switch ((char)std::toupper((unsigned char)ftype)) {
-        case 'D':
-            if (!normalize_date_value(candidate, normalized)) {
-                err_out = "invalid date for field";
-                return false;
-            }
-            return true;
-
-        case 'L':
-            if (!normalize_logical_value(candidate, normalized)) {
-                err_out = "invalid logical for field";
-                return false;
-            }
-            return true;
-
-        case 'N':
-            if (!normalize_numeric_value(candidate, flen, fdec, normalized)) {
-                err_out = "invalid numeric for field";
-                return false;
-            }
-            return true;
-
-        case 'F':
-            if (!normalize_numeric_value(candidate, flen, fdec, normalized)) {
-                err_out = "invalid float for field";
-                return false;
-            }
-            return true;
-
-        default:
-            return true;
-    }
 }
 
 struct RecordLockGuard {
@@ -807,7 +527,9 @@ void cmd_CALCWRITE(xbase::DbArea& area, std::istringstream& in) {
 
     std::string user_value = candidate_value;
     std::string normalize_err;
-    if (!normalize_calcwrite_value_for_field(ftype, flen, fdec, candidate_value, user_value, normalize_err)) {
+    // WM-3e-2 (AIF-177): the shared type gate, REPLACE's rule (owner ruling
+    // 2026-12-04), in place of this file's own D/L/N/F copy.
+    if (!dottalk::fieldstore::validate_and_normalize(area, field1, user_value, normalize_err)) {
         cli::cmdout::print_prefixed_message(
             "CALCWRITE",
             dottalk::helpdata::MessageId::CalcWriteDetailText,
@@ -844,7 +566,7 @@ void cmd_CALCWRITE(xbase::DbArea& area, std::istringstream& in) {
     }
 
     std::string validate_err;
-    if (!validate_field_value_for_store(area, field1, to_store, validate_err)) {
+    if (!dottalk::fieldstore::validate_and_normalize(area, field1, to_store, validate_err)) {
         cli::cmdout::print_prefixed_message(
             "CALCWRITE",
             dottalk::helpdata::MessageId::CalcWriteDetailText,

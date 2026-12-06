@@ -346,6 +346,7 @@ void edu_ERP(DbArea&, std::istringstream&);
 
 // DOTSCRIPT
 void cmd_DOTSCRIPT(DbArea&, std::istringstream&);
+bool dotscript_active();   // OI-050: a DOTSCRIPT is running on this thread
 void cmd_REGRESSION(DbArea&, std::istringstream&);
 void cmd_LOOP(DbArea&, std::istringstream&);
 void cmd_ENDLOOP(DbArea&, std::istringstream&);

@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <string>
 #include <vector>   // AIF-160: commit_group takes N members
+#include <iosfwd>   // WM-3c: CommitOptions::out
 
 namespace xbase { class DbArea; }
 
@@ -100,7 +101,8 @@ void commit_area(xbase::DbArea& A, bool interactive_rebuild, Outcome& out);
 // the group protocol needs the whole CLI (message catalogue, trigger hooks,
 // index manager) and every target in src/tests deliberately compiles two to
 // four translation units. This declaration is the same split commit_area got,
-// for the same reason: the body stays in cmd_commit.cpp and the caller that
+// for the same reason: the body stays in cmd_commit.cpp (since WM-3e-2b,
+// table_commit_core.cpp) and the caller that
 // must prove it lives elsewhere.
 struct GroupMember {
     xbase::DbArea* A     = nullptr;
@@ -116,6 +118,10 @@ struct GroupCommitResult {
     int         applied_ok  = 0;
     int         applied_bad = 0;
     std::string error;
+    // WM-4c (AIF-177): the group did not decide because a member's commit
+    // table fence was refused -- another owner holds the table. Retryable, so a
+    // SQL caller reports it as 40001; every other undecided group is not.
+    bool        contention  = false;
 };
 
 // Commit N areas as ONE decision. Two-pass: every BEFORE trigger fires before
@@ -123,6 +129,32 @@ struct GroupCommitResult {
 GroupCommitResult commit_group(const std::vector<GroupMember>& members,
                                bool talk,
                                bool interactive_rebuild);
+
+// WM-3c (AIF-177): the same commit with its inputs stated instead of read from
+// the CLI. `index_txn` replaces the SET INDEXTXN read; `out`, when set,
+// receives every line the commit itself prints (COMMIT: ... and GROUPCOMMIT
+// internals), so a caller with no console -- an ODBC connection -- can keep or
+// drop them. Null `out` prints exactly as the CLI always has. The overload
+// above is this one with talk/interactive_rebuild as given, index_txn from
+// SET INDEXTXN, and out null.
+//
+// NOT YET ROUTED: an INX/CNX re-sort at commit runs the CLI's own REINDEX /
+// REBUILD commands, which print through the CLI output router. The driver does
+// not reach them until it links xindex (WM-8).
+struct CommitOptions {
+    bool          talk                = false;
+    bool          interactive_rebuild = false;
+    bool          index_txn           = false;
+    std::ostream* out                 = nullptr;
+};
+GroupCommitResult commit_group(const std::vector<GroupMember>& members,
+                               const CommitOptions& options);
+
+// WM-3e-2b (AIF-177): ONE area, solo -- what COMMIT and each area of COMMIT
+// ALL run, with SET TALK and SET INDEXTXN passed in and the lines routed as for
+// commit_group. `area0` is the area's work-area slot (its table-state key).
+// Defined in table_commit_core.cpp, which the ODBC driver also compiles.
+Outcome commit_one(xbase::DbArea& A, int area0, const CommitOptions& options);
 
 }} // namespace cli::commit
 
@@ -154,5 +186,15 @@ struct Outcome {
 // exactly what ROLLBACK prints; the only difference is that the counts come
 // back instead of being dropped.
 void rollback_area(xbase::DbArea& A, Outcome& out);
+
+// WM-3e-2b (AIF-177): the same discard with the work-area slot given instead of
+// looked up in the shell, and its line sent to `sink` (null: the CLI console,
+// as rollback_area prints). Defined in table_rollback_core.cpp, which the ODBC
+// driver also compiles; rollback_area above is the CLI's lookup over it.
+void rollback_slot(int area0, Outcome& out, std::ostream* sink);
+
+// The discard alone, adding to the running totals; no line printed. ROLLBACK
+// ALL loops it over every slot.
+void discard_slot(int area0, std::size_t& total_changes, int& areas_touched);
 
 }} // namespace cli::rollback

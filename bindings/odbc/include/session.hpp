@@ -10,6 +10,7 @@
 #pragma once
 #include <cstdint>
 #include "sqlsel/select_context.hpp"
+#include "sqlsel/statement_result.hpp"
 #include <filesystem>
 #include <memory>
 #include <stdexcept>
@@ -17,6 +18,7 @@
 #include <variant>
 #include <vector>
 
+namespace xbase { class DbArea; }
 namespace x64odbc {
 enum class Code { closed, invalid_handle, invalid_path, unsupported, io, conversion };
 struct Error : std::runtime_error {
@@ -43,11 +45,40 @@ struct FieldInfo {
 // Serialized calls only. Current fixtures use ASCII C and integral N fields.
 class Session final {
 public:
-    explicit Session(const std::filesystem::path& root);
+    // WM-7 (AIF-177, OW2): read_write is the connection string's opt-in
+    // (ACCESS=READWRITE). Without it the session never opens a table for
+    // writing and execute_dml refuses.
+    explicit Session(const std::filesystem::path& root, bool read_write = false);
     ~Session();
     Session(const Session&) = delete;
     Session& operator=(const Session&) = delete;
     sqlsel::SelectResult execute_select(const std::string& sql);
+    // WM-11 (AIF-177): for the last execute_select, one entry per result
+    // column: the table the column is a plain field of, or empty (an
+    // expression, a constant, or a statement over more than one table).
+    // SQLColAttribute's SQL_DESC_BASE_TABLE_NAME, which .NET's
+    // OdbcCommandBuilder and Access need to write a row back.
+    const std::vector<std::string>& last_select_base_tables() const noexcept;
+    // WM-7: one INSERT, UPDATE or DELETE in this connection's own DML context
+    // (its own lock owner, buffers, journals and transaction). The statement's
+    // own diagnostics come back; affected is the exact row count.
+    // Refusals the session adds: a read-only session (TransactionState, the
+    // driver reports 25006 before calling), a table that is not x64 (Unsupported,
+    // OW10). A data root on a network share is written like a local one (WM-12).
+    sqlsel::StatementResult execute_dml(const std::string& sql);
+    // WM-7b (AIF-177, s4.2). Manual-commit mode: the first DML statement with
+    // no transaction open begins one in this connection's context; SELECTs
+    // before it read committed truth. Turning manual mode off is the driver's
+    // business (it commits first).
+    void set_manual_commit(bool manual) noexcept;
+    bool transaction_active() const noexcept;
+    // Commit or roll back the open transaction. No transaction: an empty
+    // success (ODBC: SQLEndTran with nothing open is a no-op).
+    sqlsel::StatementResult end_transaction(bool commit);
+    bool read_write() const noexcept;
+    // True when the data root is a UNC path or a remote drive (OW12; a fact,
+    // no longer a refusal since WM-12).
+    bool remote_root() const noexcept;
     Cursor open_table(const std::string& name);
     bool fetch(Cursor cursor, Row& row);
     void close_cursor(Cursor cursor);
@@ -59,6 +90,28 @@ public:
     void disconnect() noexcept;
 private:
     Cursor open_table_impl(const std::string& name, bool sql_types);
+    xbase::DbArea* writable_table(const std::string& name);
+    void refresh_tables();
+    // WM-7c (s10): before a table is first read or written. False, with the
+    // refusal text kept for the statement, when the table may not be used.
+    bool settle_journal(const std::filesystem::path& path, const std::string& name);
+    // WM-8b (s7.3): after a write table is opened. False, with the refusal
+    // kept for the statement, when a bound index cannot be maintained.
+    bool attach_indexes(xbase::DbArea& area, const std::string& name);
+    // WM-8c (s7.3 rule 3): after a commit that reached its decision but did
+    // not finish applying, mark every bound CNX for rebuild on its next open.
+    void mark_indexes_after_partial_commit(const sqlsel::StatementResult& result);
+    struct SysScope {
+        explicit SysScope(const std::filesystem::path& sys);
+        ~SysScope();
+        SysScope(const SysScope&) = delete;
+        SysScope& operator=(const SysScope&) = delete;
+        std::filesystem::path saved_;
+        // WM-14: the lmdb flavor also points INDEXES and LMDB at this data
+        // tree, where the CLI's init_defaults puts them, so a bound .cdx finds
+        // its LMDB env. Unused (and left alone) in the nolmdb flavor.
+        std::filesystem::path saved_indexes_, saved_lmdb_;
+    };
     std::filesystem::path table_path(const std::string& name) const;
     struct Impl;
     std::unique_ptr<Impl> impl_;

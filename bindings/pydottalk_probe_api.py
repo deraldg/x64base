@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: bindings
+# layer: tool
+# owns: the printout of the live API the built pydottalk module exposes
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python bindings/pydottalk_probe_api.py
+# invoked_by: manual
 # pydottalk_probe_api.py
 # Prints the live API exposed by the built pydottalk module.
 

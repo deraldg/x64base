@@ -1,0 +1,12 @@
+{
+  "name": "x64base-odbc",
+  "version-string": "0.3.2",
+  "description": "x64base ODBC driver. Only the lmdb flavor asks for anything: a static LMDB.",
+  "dependencies": [],
+  "features": {
+    "lmdb": {
+      "description": "The lmdb flavor (WM-14): LMDB-backed indexes",
+      "dependencies": ["lmdb"]
+    }
+  }
+}

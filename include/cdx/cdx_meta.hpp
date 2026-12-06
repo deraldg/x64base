@@ -30,6 +30,16 @@ struct MetaRecord {
     TableIdentity table;
     std::uint32_t meta_version{1};
     std::string backend{"lmdb"};
+    // WM-14 (AIF-177, s7.3 rule 3): rows reached the table without this index
+    // being maintained (a crash recovery replayed them). openCdx refuses the
+    // container until BUILDLMDB rebuilds it and clears the mark. Written as
+    // NEEDS_REBUILD=1 only while set, so an unmarked sidecar is unchanged.
+    bool needs_rebuild{false};
+    // Key format of the LMDB env (xindex/lmdb_key.hpp kKeyFormat). 1 is every
+    // env built before numeric keys were stored in numeric order (2026-12-06);
+    // BUILDLMDB writes KEY_FORMAT=2 after rebuilding every tag. openCdx refuses
+    // a container below 2 that has a tag on a numeric field.
+    std::uint32_t key_format{1};
 };
 
 TableIdentity build_identity(const xbase::DbArea& area);
@@ -40,5 +50,14 @@ std::optional<MetaRecord> read_meta(const std::string& cdx_path, std::string* er
 bool write_meta(const std::string& cdx_path, const MetaRecord& meta, std::string* err = nullptr);
 
 bool matches(const TableIdentity& a, const MetaRecord& b);
+
+// WM-14: set or clear the needs-rebuild mark in <cdx>.meta. A missing sidecar
+// is written from the table's identity first. Clearing a sidecar that is not
+// marked (or absent) changes nothing.
+bool set_needs_rebuild(const xbase::DbArea& area, const std::string& cdx_path, bool on, std::string* err = nullptr);
+
+// Record the env's key format in <cdx>.meta (written from the table's identity
+// when absent). BUILDLMDB calls it after every tag was rebuilt.
+bool set_key_format(const xbase::DbArea& area, const std::string& cdx_path, std::uint32_t key_format, std::string* err = nullptr);
 
 } // namespace xindex::cdxmeta

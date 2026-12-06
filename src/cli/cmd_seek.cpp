@@ -80,6 +80,7 @@
 #include "xindex/index_manager.hpp"
 #include "xindex/attach.hpp"
 #include "xindex/cdx_backend.hpp"   // keyed range-seek fast path (seekRecnoUserKey)
+#include "xindex/lmdb_key.hpp"      // numeric fields compare as numbers
 #include "xindex/null_key.hpp"      // AIF-169 P4: a NULL row never matches
 #include "textio.hpp"
 #include "cli/command_output.hpp"
@@ -214,6 +215,26 @@ static int compare_field_value(xbase::DbArea& a, int fld, const std::string& nee
 
     const std::string curU = norm_seek_text(a.get(fld));
     emit_seek_trace_line(a, curU, needleU);
+
+    // A numeric field compares as a number (2026-12-06, with numeric LMDB
+    // keys): 30 finds 30.00, and SET NEAR follows the index's numeric order
+    // rather than the text order the walk used to assume. Text that is not a
+    // number still compares as text.
+    {
+        const auto& defs = a.fields();
+        if (fld > 0 && static_cast<std::size_t>(fld) <= defs.size() &&
+            xindex::lmdbkey::is_numeric_type(defs[static_cast<std::size_t>(fld - 1)].type)) {
+            bool n1 = false, n2 = false; std::string d1, d2; int e1 = 0, e2 = 0;
+            if (xindex::lmdbkey::parse_decimal(curU, n1, d1, e1) &&
+                xindex::lmdbkey::parse_decimal(needleU, n2, d2, e2)) {
+                const std::string k1 = xindex::lmdbkey::numeric_key(curU);
+                const std::string k2 = xindex::lmdbkey::numeric_key(needleU);
+                if (k1 < k2) return -1;
+                if (k1 > k2) return 1;
+                return 0;
+            }
+        }
+    }
 
     if (curU < needleU) return -1;
     if (curU > needleU) return 1;

@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: bindings
+# layer: tool
+# owns: the pure-Python helper layer over the pydottalk DbArea (context manager, safe accessors)
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: imported, never run
+# invoked_by: bindings/pydottalk_*.py
 # pydottalk_helpers.py
 # Small pure-Python helper layer over pydottalk 0.3.0.
 #

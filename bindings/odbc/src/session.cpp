@@ -9,13 +9,34 @@
 // @dottalk.contract X64BASE_ODBC_SPIKE_CONTRACT_V1
 #include "session.hpp"
 #include "xbase.hpp"
+#include "xbase/x64_memo_slot.hpp"
+#include "xbase/fpt_reader.hpp"
+#include "xbase_64.hpp"
+#include "memo/memostore.hpp"
+#include "memo/memo_auto.hpp"   // WM-10: a write table's memo store, as CLI USE binds it
+#include "sqlsel/dml_context.hpp"
+#include "common/path_state.hpp"
+#include "common/path_resolver.hpp"   // WM-14: a .cdx's LMDB env
+#include "cli/table_state.hpp"
+#include "xindex/attach.hpp"
+#include "xindex/index_manager.hpp"
+#include "cnx/cnx.hpp"
+#include "cdx/cdx_meta.hpp"   // WM-14: an LMDB index's needs-rebuild mark
+#include <iostream>
+#include <sstream>
+#include <algorithm>
 #include <atomic>
 #include <charconv>
 #include <bit>
 #include <cmath>
 #include <fstream>
 #include <limits>
+#include <optional>
 #include <unordered_map>
+#include <unordered_set>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 namespace x64odbc {
 namespace fs = std::filesystem;
@@ -35,25 +56,554 @@ std::string trim_spaces(std::string s) {
     if (start == std::string::npos) return {};
     return s.substr(start, s.find_last_not_of(' ') - start + 1);
 }
+// The VFP binary flag (0x04 at descriptor byte 18), which x64 inherits.
+bool binary_field(const xbase::DbArea& area, int field) {
+    const auto& extras=area.fieldExtras();
+    return field>0 && size_t(field)<=extras.size() && extras[field-1].binary;
+}
+// The type letter ODBC reports. A binary-flagged memo is reported as 'W' (the
+// VFP blob letter) so the driver maps it to SQL_LONGVARBINARY; G stays G.
+char reported_type(const xbase::DbArea& area, int field) {
+    const char type=area.fields().at(field-1).type;
+    return type=='M' && binary_field(area,field) ? 'W' : type;
+}
+std::string upper(std::string s) {
+    for (auto& c : s) if (c >= 'a' && c <= 'z') c -= 'a'-'A';
+    return s;
+}
+// The engine's index and recovery code reports on std::cout, for the CLI. In
+// a driver that is the host application's stdout, so it is kept here instead.
+// The driver's global lock serializes connections, so one statement at a time
+// holds the stream.
+struct QuietStdout {
+    std::ostringstream said;
+    std::streambuf* prior;
+    QuietStdout() : prior(std::cout.rdbuf(said.rdbuf())) {}
+    ~QuietStdout() { std::cout.rdbuf(prior); }
+    QuietStdout(const QuietStdout&) = delete;
+    QuietStdout& operator=(const QuietStdout&) = delete;
+};
+// WM-8b (s7.0 item 1, s7.3 rule 5): the index of kind `ext` (".cnx", ".cdx")
+// bound to an x64 table, found where the CLI puts it. The CLI's INDEXES slot is <data root>/indexes, and SET PATH
+// may mirror the table's folder below DBF there; a CNX may also sit beside the
+// table or in an indexes folder beside it. First found wins, as USE's
+// auto-attach does. A CNX anywhere else is not bound and is not maintained.
+std::optional<fs::path> bound_index(const fs::path& dbf, const fs::path& data_root, const char* ext) {
+    const fs::path dir = dbf.parent_path();
+    const std::string file = dbf.stem().string() + ext;
+    std::vector<fs::path> where{dir / file, dir / "indexes" / file, data_root / "indexes" / file};
+    std::error_code ec;
+    const fs::path rel = fs::relative(dir, data_root / "dbf", ec);
+    if (!ec && !rel.empty() && *rel.begin() != ".." && rel != ".")
+        where.push_back(data_root / "indexes" / rel / file);
+    for (const auto& p : where) {
+        std::error_code e;
+        if (fs::is_regular_file(p, e)) return p;
+    }
+    return std::nullopt;
+}
 }
 struct Session::Impl {
     struct Scan { xbase::DbArea area; std::uint64_t next{1}; };
+    std::vector<std::string> last_base_tables;   // WM-11, per result column
     sqlsel::SelectContext query_context;
     std::unordered_map<std::string, Cursor> query_tables;
     fs::path root;
     bool connected{true};
+    // WM-7 (AIF-177). A read-write session's tables are opened for writing,
+    // once, and kept: a table enlisted in a transaction must be the same
+    // DbArea for every statement of it, and the DML context numbers areas by
+    // address. Between transactions each is reopened IN PLACE (same address)
+    // so it sees what other connections committed. Declared BEFORE `dml`, so
+    // the context, which may still name them, is destroyed first.
+    bool read_write{false};
+    bool remote{false};
+    std::unordered_map<std::string, std::unique_ptr<xbase::DbArea>> write_tables;
+    sqlsel::DmlContextPtr dml;
+    // Set by the DML resolver when it refused a table; read after the statement.
+    enum class Refusal { none, format, io, journal, index, lmdb } refusal{Refusal::none};
+    // WM-7c (s10): set when a table was refused because of its journal; the
+    // statement reports it as HY000 in place of whatever the core said.
+    std::string journal_refusal;
+    // WM-8b: set when a bound index could not be opened; reported HY000.
+    std::string index_refusal;
+    std::string refused_table;
+    // The SYS folder whose group log (GROUPS.dbf, GROUPMEM.dbf) records this
+    // connection's commit decisions. It must be the one the CLI uses for the
+    // same tables, or CLI recovery of a crashed driver commit finds no
+    // decision and discards it as presumed abort (table_state.cpp).
+    fs::path sys_root;
+    // WM-7b: manual-commit mode (SQL_ATTR_AUTOCOMMIT off).
+    bool manual{false};
+    // Write tables reopened for the current statement or transaction. A table
+    // is reopened in place the first time a statement or transaction names it,
+    // so it sees other connections' commits; after that, inside a transaction,
+    // it is enlisted and must keep its state. Cleared between transactions.
+    std::unordered_set<std::string> fresh;
     std::unordered_map<Cursor, std::unique_ptr<Scan>> scans;
+    std::unordered_map<std::string, std::unique_ptr<dottalk::memo::MemoStore>> memos;
+    // D7 (ODBC-018): a binary-flagged memo returns its payload bytes whatever
+    // the DTX payload kind; a text memo still requires a TextUtf8 object.
+    std::string memo_payload(xbase::DbArea& area, int field, const std::string& native) {
+        const auto kind=xbase::x64_memo_slot_kind(area,field);
+        if(kind!=xbase::X64MemoSlotKind::ObjectId8 && kind!=xbase::X64MemoSlotKind::RefToken16)
+            throw Error(Code::unsupported,"Unsupported memo slot format");
+        const bool binary=binary_field(area,field);
+        std::uint64_t id=0;
+        if(kind==xbase::X64MemoSlotKind::ObjectId8) {
+            bool valid=false; id=xbase::parse_u64_or_zero(native,valid);
+            if(!valid) throw Error(Code::conversion,"Invalid memo object id");
+            if(!id) return {};
+        } else if(trim_spaces(native).empty()) return {};
+        auto sidecar=fs::path(area.filename()); sidecar.replace_extension(".dtx");
+        std::error_code ec;
+        sidecar=fs::canonical(sidecar,ec);
+        if(ec || sidecar.parent_path()!=root || !fs::is_regular_file(sidecar,ec))
+            throw Error(Code::io,"Memo sidecar must exist inside the data root");
+        auto& store=memos[sidecar.string()];
+        if(!store) {
+            auto opened=std::make_unique<dottalk::memo::MemoStore>();
+            if(!opened->open_read_only(sidecar.string()).ok)
+                throw Error(Code::io,"Read-only memo sidecar open failed");
+            store=std::move(opened);
+        }
+        const auto ref=kind==xbase::X64MemoSlotKind::ObjectId8 ? store->ref_from_object_id(id) :
+            dottalk::memo::MemoRef{trim_spaces(native)};
+        if(binary) {
+            if(kind==xbase::X64MemoSlotKind::RefToken16 && !store->try_object_id_from_ref(ref,id))
+                throw Error(Code::io,"Memo reference is missing or invalid");
+            std::string bytes;
+            if(!store->get_payload_id(id,bytes)) throw Error(Code::io,"Memo reference is missing or invalid");
+            return bytes;
+        }
+        const auto value=store->get_text(ref);
+        if(!value.ok) throw Error(Code::io,"Memo reference is missing, invalid or not text");
+        return value.text;
+    }
+    // FoxPro/VFP .fpt memo (2026-12-04, GENERAL_FIELD_FPT_READS_SCOPING_V1).
+    // Read-only. M -> UTF-8 text by the table's language driver, or bytes when
+    // binary-flagged (reported 'W'); G -> the FPT block payload byte-exact (the
+    // OLE container, as the classic drivers returned it). P and .dbt refuse.
+    std::string fpt_payload(xbase::DbArea& area, int field, const std::string& native, char type) {
+        if(type=='P') throw Error(Code::unsupported,"Picture fields are not read over ODBC");
+        if(area.memoKind()!=xbase::DbArea::MemoKind::FPT)
+            throw Error(Code::unsupported,"Only FoxPro/VFP .fpt memo files are read");
+        std::error_code ec;
+        const auto sidecar=fs::canonical(fs::path(area.memoPath()),ec);
+        if(ec || sidecar.parent_path()!=root || !fs::is_regular_file(sidecar,ec))
+            throw Error(Code::io,"Memo sidecar must exist inside the data root");
+        const auto& f=area.fields().at(field-1);
+        const auto r=xbase::fpt::read_memo(sidecar.string(),type,f.length,native);
+        if(r.status==xbase::fpt::ReadStatus::Null) return {};
+        if(r.status==xbase::fpt::ReadStatus::Error) throw Error(Code::io,"FPT memo: "+r.error);
+        if(type=='G' || binary_field(area,field)) return r.bytes;
+        std::string text, err;
+        if(!xbase::fpt::text_to_utf8(r.bytes,xbase::fpt::table_language_driver(area.filename()),text,err))
+            throw Error(Code::conversion,"FPT memo: "+err);
+        return text;
+    }
     void require_connected() const {
         if (!connected) throw Error(Code::closed, "Session is disconnected");
     }
 };
-Session::Session(const fs::path& root) : impl_(std::make_unique<Impl>()) {
+// WM-10 (AIF-177). A write table with a memo field gets the same writable memo
+// store CLI USE binds (cli_memo::memo_auto_on_use), because the SQL core
+// appends memo objects through it and the commit syncs it before its decision.
+// Bound again at every reopen: PACK in another process may have rewritten the
+// sidecar. Unbound before the area closes or is destroyed -- the binding is
+// keyed by the area's address, and a stale one would serve the next area
+// allocated there.
+namespace {
+bool bind_memo_store(xbase::DbArea& area) {
+    bool has_memo = false;
+    for (const auto& f : area.fields())
+        if (f.type == 'M' || f.type == 'm') has_memo = true;
+    std::string err;
+    return cli_memo::memo_auto_on_use(area, area.filename(), has_memo, err);
+}
+}
+Session::Session(const fs::path& root, bool read_write) : impl_(std::make_unique<Impl>()) {
     std::error_code ec;
     impl_->root = fs::canonical(root, ec);
     if (ec || !fs::is_directory(impl_->root, ec))
         throw Error(Code::invalid_path, "Data root must be an existing directory");
+    impl_->read_write = read_write;
+#ifdef _WIN32
+    // OW12: a UNC root, or a drive letter mapped to a share. Recorded, no
+    // longer refused (WM-12).
+    const auto native = impl_->root.native();
+    if (native.rfind(L"\\\\", 0) == 0) impl_->remote = true;
+    else {
+        const auto drive = impl_->root.root_name().native() + L"\\";
+        impl_->remote = ::GetDriveTypeW(drive.c_str()) == DRIVE_REMOTE;
+    }
+#endif
+    // The CLI's SYS is <data root>/sys, and its tables sit below the data root
+    // (DBF/...). So: the nearest folder at or above DATABASE whose sys holds an
+    // engine SYS table is that data root. None: DATABASE/sys, created on the
+    // first commit. A read-only connection needs it too (WM-7c): whether a
+    // prepared journal was decided is in that SYS's group log.
+    impl_->sys_root = impl_->root / "sys";
+    for (fs::path at = impl_->root; !at.empty(); at = at.parent_path()) {
+        std::error_code e1, e2;
+        if (fs::exists(at / "sys" / "GROUPS.dbf", e1) || fs::exists(at / "sys" / "WORKSPACES.dbf", e2)) {
+            impl_->sys_root = at / "sys";
+            break;
+        }
+        if (at == at.parent_path()) break;
+    }
+    if (!read_write) return;
+    impl_->dml = sqlsel::create_dml_context(
+        [this](const std::string& name) -> xbase::DbArea* { return writable_table(name); });
+    // One owner for the connection: its SELECT reader leases and its write
+    // locks are the same owner's, so its own intent lock never refuses it.
+    impl_->query_context.lock_owner = sqlsel::dml_context_owner(*impl_->dml);
 }
-Session::~Session() = default;
+Session::~Session() { disconnect(); }
+Session::SysScope::SysScope(const fs::path& sys)
+    : saved_(dottalk::paths::get_slot(dottalk::paths::Slot::SYS)) {
+    dottalk::paths::set_slot(dottalk::paths::Slot::SYS, sys);
+#if DOTTALK_WITH_INDEX
+    // WM-14: <data root>/indexes and <data root>/lmdb, as init_defaults sets
+    // them for the CLI; resolve_lmdb_env_for_cdx reads both.
+    saved_indexes_ = dottalk::paths::get_slot(dottalk::paths::Slot::INDEXES);
+    saved_lmdb_ = dottalk::paths::get_slot(dottalk::paths::Slot::LMDB);
+    dottalk::paths::set_slot(dottalk::paths::Slot::INDEXES, sys.parent_path() / "indexes");
+    dottalk::paths::set_slot(dottalk::paths::Slot::LMDB, sys.parent_path() / "lmdb");
+#endif
+}
+Session::SysScope::~SysScope() {
+    dottalk::paths::set_slot(dottalk::paths::Slot::SYS, saved_);
+#if DOTTALK_WITH_INDEX
+    dottalk::paths::set_slot(dottalk::paths::Slot::INDEXES, saved_indexes_);
+    dottalk::paths::set_slot(dottalk::paths::Slot::LMDB, saved_lmdb_);
+#endif
+}
+bool Session::read_write() const noexcept { return impl_->read_write; }
+bool Session::remote_root() const noexcept { return impl_->remote; }
+xbase::DbArea* Session::writable_table(const std::string& name) {
+    const std::string key = upper(name);
+    auto found = impl_->write_tables.find(key);
+    if (found != impl_->write_tables.end()) {
+        if (impl_->fresh.insert(key).second) {
+            // First use in this statement or transaction: reopen in place (the
+            // DML context numbers areas by address), so the record count and
+            // rows are what is on disk now.
+            const std::string file = found->second->filename();
+            if (!settle_journal(file, name)) {
+                impl_->refusal = Impl::Refusal::journal;
+                impl_->fresh.erase(key);
+                return nullptr;
+            }
+            bool memo_bound = false;
+            try {
+                cli_memo::memo_auto_on_close(*found->second);
+                found->second->close();
+                found->second->open(file);
+                memo_bound = bind_memo_store(*found->second);
+            }
+            catch (const std::exception&) {}
+            if (!memo_bound) {
+                cli_memo::memo_auto_on_close(*found->second);
+                impl_->refusal = Impl::Refusal::io;
+                impl_->refused_table = name;
+                impl_->write_tables.erase(found);
+                impl_->fresh.erase(key);
+                return nullptr;
+            }
+            // open() detached whatever index the area had (dbf_file.cpp), so
+            // the CNX is read again: another writer may have changed it.
+            if (!attach_indexes(*found->second, name)) {
+                impl_->fresh.erase(key);
+                return nullptr;
+            }
+        }
+        return found->second.get();
+    }
+    fs::path path;
+    try { path = table_path(name); }
+    catch (const Error&) { return nullptr; }   // unknown table: the core says 42S02
+    if (!settle_journal(path, name)) {
+        impl_->refusal = Impl::Refusal::journal;
+        return nullptr;
+    }
+    // OW10: x64 tables only. Read the version through a read-only open first,
+    // so a foreign table is never opened for writing at all.
+    try {
+        xbase::DbArea probe;
+        probe.open(path.string(), xbase::DbArea::OpenMode::ReadOnly);
+        const bool x64 = probe.versionByte() == xbase::DBF_VERSION_64;
+        probe.close();
+        if (!x64) {
+            impl_->refusal = Impl::Refusal::format;
+            impl_->refused_table = name;
+            return nullptr;
+        }
+        auto area = std::make_unique<xbase::DbArea>();
+        area->open(path.string());
+        if (!bind_memo_store(*area)) {
+            cli_memo::memo_auto_on_close(*area);
+            impl_->refusal = Impl::Refusal::io;
+            impl_->refused_table = name;
+            return nullptr;
+        }
+        if (!attach_indexes(*area, name)) {
+            cli_memo::memo_auto_on_close(*area);
+            return nullptr;
+        }
+        auto* raw = area.get();
+        impl_->write_tables.emplace(key, std::move(area));
+        impl_->fresh.insert(key);
+        return raw;
+    } catch (const std::exception&) {
+        impl_->refusal = Impl::Refusal::io;
+        impl_->refused_table = name;
+        return nullptr;
+    }
+}
+// Forget the read-only scans, so the next statement reads what is on disk
+// now. Between transactions, every write table is due a reopen on its next
+// use (writable_table); inside one, the tables it touched keep their state.
+void Session::refresh_tables() {
+    for (auto it = impl_->query_tables.begin(); it != impl_->query_tables.end(); ) {
+        impl_->scans.erase(it->second);
+        it = impl_->query_tables.erase(it);
+    }
+    if (!transaction_active()) impl_->fresh.clear();
+}
+void Session::set_manual_commit(bool manual) noexcept { impl_->manual = manual; }
+// WM-8c (s7.3 rule 3). A commit whose decision row landed but whose apply did
+// not finish reports 01000 (the core's warning). Its rows are committed: the
+// table's journal keeps the rest, and the next opener replays them -- with no
+// index maintenance, because recovery writes rows only. The in-process stale
+// flag is not visible to that opener, so the mark has to be in the container:
+// each bound CNX is closed (which saves what it holds) and then marked dirty,
+// and every opener, the CLI and this driver alike, rebuilds a dirty CNX before
+// it serves an order. Not reachable without a fault in the apply; WM-9's
+// crash hook is what can drive it.
+void Session::mark_indexes_after_partial_commit(const sqlsel::StatementResult& result) {
+    bool partial = false;
+    for (const auto& d : result.diagnostics)
+        if (d.severity == sqlsel::DiagnosticSeverity::Warning) partial = true;
+    if (!partial) return;
+    const fs::path data_root = impl_->sys_root.parent_path();
+    const QuietStdout quiet;
+    for (auto& [key, area] : impl_->write_tables) {
+        // WM-14: an LMDB index (.cdx) gets its sidecar's needs-rebuild mark;
+        // the commit aborted its LMDB transaction, and recovery writes rows only.
+        if (const auto cdx = bound_index(fs::path(area->filename()), data_root, ".cdx")) {
+            (void)xindex::cdxmeta::set_needs_rebuild(*area, cdx->string(), true);
+            try { xindex::detach_manager(*area); } catch (...) {}
+            impl_->fresh.erase(key);
+        }
+        const auto cnx = bound_index(fs::path(area->filename()), data_root, ".cnx");
+        if (!cnx) continue;
+        cli_memo::memo_auto_on_close(*area);   // WM-10: rebound at the reopen
+        try { area->close(); } catch (...) {}
+        impl_->fresh.erase(key);   // reopened, and its CNX rebuilt, on next use
+        cnxfile::CNXHandle* h = nullptr;
+        if (cnxfile::open(cnx->string(), h) && h) {
+            (void)cnxfile::set_dirty(h, true);
+            cnxfile::close(h);
+        }
+    }
+}
+// WM-8b (s7.3). A write keeps the table's bound CNX current: the commit
+// maintains every tag per record (WM-8a) and saves the container before the
+// decision row, because the DML context maintains the indexes attached to its
+// areas. A CNX that cannot be opened cannot be maintained, and writing rows
+// past it would leave another process's SEEK wrong with no message (F7), so
+// the write is refused. An interrupted save leaves CNX_HDRF_DIRTY set, and
+// every opener, the driver included, rebuilds before trusting it.
+bool Session::attach_indexes(xbase::DbArea& area, const std::string& name) {
+    fs::path data_root = impl_->sys_root.parent_path();
+    // WM-8c (s7.4, measured): a disk .cdx is the tag directory of an index whose
+    // sorted data lives in an LMDB env this build cannot open. The CLI does not
+    // notice rows written past it -- its order and SEEK stay wrong, with no
+    // message -- so the write is refused until LMDB is on in the driver (WM-14).
+    if (const auto cdx = bound_index(fs::path(area.filename()), data_root, ".cdx")) {
+#if DOTTALK_WITH_INDEX
+        // WM-14 (s7.5), the lmdb flavor: attach the .cdx as the CLI's USE does
+        // (its LMDB env under <data root>/lmdb), and the commit maintains every
+        // tag in one LMDB transaction (index_txn, the SET INDEXTXN ON path).
+        // LMDB must not be used on a network file system (its documentation),
+        // so on a share the lmdb flavor refuses as nolmdb does.
+        if (!impl_->remote) {
+            const QuietStdout quiet;
+            std::string err;
+            bool ok = false;
+            // openCdx writes a .meta sidecar before it looks for the env; ask
+            // first, so a refused write leaves every file as it was.
+            std::error_code ec;
+            const fs::path env = dottalk::paths::resolve_lmdb_env_for_cdx(*cdx);
+            if (!fs::is_directory(env, ec)) err = "no LMDB env at " + env.string();
+            else try { ok = xindex::ensure_manager(area).openCdx(cdx->string(), {}, &err); }
+            catch (const std::exception& e) { err = e.what(); }
+            if (ok) return true;
+            try { xindex::detach_manager(area); } catch (...) {}
+            impl_->refusal = Impl::Refusal::index;
+            impl_->refused_table = name;
+            impl_->index_refusal = "Table " + name + " has an LMDB index that could not be opened for maintenance (" +
+                cdx->filename().string() + (err.empty() ? std::string() : ": " + err) + "); rebuild it in the CLI with BUILDLMDB";
+            return false;
+        }
+#endif
+        impl_->refusal = Impl::Refusal::lmdb;
+        impl_->refused_table = name;
+        return false;
+    }
+    const auto cnx = bound_index(fs::path(area.filename()), data_root, ".cnx");
+    if (!cnx) return true;
+    const QuietStdout quiet;
+    bool ok = false;
+    try { ok = xindex::ensure_manager(area).openCnx(cnx->string(), {}); }
+    catch (...) {}
+    if (ok) return true;
+    try { xindex::detach_manager(area); } catch (...) {}
+    impl_->refusal = Impl::Refusal::index;
+    impl_->refused_table = name;
+    impl_->index_refusal = "Table " + name + " has an index that could not be opened for maintenance (" +
+        cnx->filename().string() + "); rebuild it in the CLI";
+    return false;
+}
+// WM-7c (s10). A table whose journal records a decided transaction that no
+// live writer will finish holds stale rows. A read-write connection replays it
+// first, as the CLI's USE does; a read-only one never writes table bytes, so
+// it refuses the table rather than return pre-commit rows as current.
+bool Session::settle_journal(const fs::path& path, const std::string& name) {
+    using dottalk::table::JournalOnOpen;
+    const SysScope sys(impl_->sys_root);
+    if (dottalk::table::inspect_table_buffer_journal(path.string()) != JournalOnOpen::NeedsRecovery) return true;
+    if (impl_->read_write) {   // WM-12: on a share too (the journal owner lock is host-aware)
+        // Recovery reports on std::cout, for the CLI. In a driver that is the
+        // host application's stdout: keep it, and put it in the trace.
+        const QuietStdout quiet;
+        try {
+            std::optional<sqlsel::DmlContextScope> as_connection;
+            if (impl_->dml) as_connection.emplace(*impl_->dml);
+            xbase::DbArea probe;
+            probe.open(path.string(), xbase::DbArea::OpenMode::ReadOnly);
+            const bool x64 = probe.versionByte() == xbase::DBF_VERSION_64;   // OW10
+            probe.close();
+            if (x64) {
+                xbase::DbArea area;
+                area.open(path.string());
+                dottalk::table::RecoverStats stats;
+                (void)dottalk::table::recover_table_buffer_journal(area, &stats);
+                // WM-14: the same holds for an LMDB index (.cdx), in either
+                // flavor: mark it in its sidecar, and every opener (the CLI,
+                // the lmdb driver) refuses it until BUILDLMDB rebuilds it.
+                if (stats.applied > 0) {
+                    if (const auto cdx = bound_index(path, impl_->sys_root.parent_path(), ".cdx"))
+                        (void)xindex::cdxmeta::set_needs_rebuild(area, cdx->string(), true);
+                }
+                area.close();
+                // WM-9 (measured, crash.after-decision-recovers): recovery
+                // writes rows only, with no index attached, so a CNX bound to
+                // this table now disagrees with it and nothing says so. Mark it
+                // for rebuild; every opener rebuilds a dirty CNX before it
+                // serves an order (the WM-8c mark, reached here by a crash).
+                if (stats.applied > 0) {
+                    const auto cnx = bound_index(path, impl_->sys_root.parent_path(), ".cnx");
+                    cnxfile::CNXHandle* h = nullptr;
+                    if (cnx && cnxfile::open(cnx->string(), h) && h) {
+                        (void)cnxfile::set_dirty(h, true);
+                        cnxfile::close(h);
+                    }
+                }
+            }
+        } catch (...) {}
+        if (dottalk::table::inspect_table_buffer_journal(path.string()) != JournalOnOpen::NeedsRecovery) return true;
+        impl_->journal_refusal = "Table " + name +
+            " has a committed transaction that could not be applied here; open it in the CLI to see why";
+        return false;
+    }
+    impl_->journal_refusal = "Table " + name +
+        " has a committed transaction not yet applied; open it once read-write or in the CLI to recover";
+    return false;
+}
+bool Session::transaction_active() const noexcept {
+    return impl_->dml && sqlsel::dml_context_transaction_active(*impl_->dml);
+}
+sqlsel::StatementResult Session::end_transaction(bool commit) {
+    impl_->require_connected();
+    sqlsel::StatementResult result;
+    if (!transaction_active()) {
+        result.kind = sqlsel::StatementKind::TransactionControl;
+        return result;
+    }
+    {
+        const SysScope sys(impl_->sys_root);
+        const QuietStdout quiet;
+        result = sqlsel::execute_dml_statement(*impl_->dml, commit ? "COMMIT" : "ROLLBACK");
+    }
+    if (commit) mark_indexes_after_partial_commit(result);
+    if (!transaction_active()) impl_->fresh.clear();
+    return result;
+}
+sqlsel::StatementResult Session::execute_dml(const std::string& sql) {
+    impl_->require_connected();
+    sqlsel::StatementResult result;
+    result.kind = sqlsel::StatementKind::Refused;
+    if (!impl_->read_write || !impl_->dml) {
+        result.diagnostics.emplace_back(sqlsel::DiagnosticCode::TransactionState,
+            "The connection is read-only; ACCESS=READWRITE in the connection string allows writes");
+        return result;
+    }
+    // WM-12 lifted OW12: a share is written like a local folder. The lock
+    // code's stale rule is host-aware (AIF-178 F-4), so another host's live
+    // lock is respected, never reclaimed. remote_root() stays as a fact.
+    refresh_tables();
+    impl_->refusal = Impl::Refusal::none;
+    impl_->refused_table.clear();
+    impl_->journal_refusal.clear();
+    impl_->index_refusal.clear();
+    {
+        // The SYS slot is process-wide; the driver's global lock serializes
+        // connections, so each statement points it at its own data tree.
+        const SysScope sys(impl_->sys_root);
+        const QuietStdout quiet;   // WM-8b: index maintenance reports on stdout
+        // WM-7b (s4.2): in manual-commit mode the first DML statement begins
+        // the transaction; it is open from here until SQLEndTran.
+        if (impl_->manual && !transaction_active()) {
+            auto begun = sqlsel::execute_dml_statement(*impl_->dml, "BEGIN");
+            if (begun.has_error()) return begun;
+        }
+        result = sqlsel::execute_dml_statement(*impl_->dml, sql);
+    }
+    if (!transaction_active()) mark_indexes_after_partial_commit(result);
+    if (impl_->refusal == Impl::Refusal::journal) {
+        result.kind = sqlsel::StatementKind::Refused;
+        result.affected = 0;
+        result.diagnostics.clear();
+        result.diagnostics.emplace_back(sqlsel::DiagnosticCode::AccessDenied, impl_->journal_refusal);
+    } else if (impl_->refusal == Impl::Refusal::lmdb) {
+        result.kind = sqlsel::StatementKind::Refused;
+        result.affected = 0;
+        result.diagnostics.clear();
+        result.diagnostics.emplace_back(sqlsel::DiagnosticCode::Unsupported,
+            "Table " + impl_->refused_table +
+            (DOTTALK_WITH_INDEX
+                 ? " is indexed in LMDB, which is not used on a network share; it is read-only from here"
+                 : " is indexed in LMDB; this driver is the nolmdb flavor, and the lmdb flavor (x64base_odbc_lmdb.dll) writes it"));
+    } else if (impl_->refusal == Impl::Refusal::index) {
+        result.kind = sqlsel::StatementKind::Refused;
+        result.affected = 0;
+        result.diagnostics.clear();
+        result.diagnostics.emplace_back(sqlsel::DiagnosticCode::AccessDenied, impl_->index_refusal);
+    } else if (impl_->refusal != Impl::Refusal::none) {
+        const bool format = impl_->refusal == Impl::Refusal::format;
+        result.kind = sqlsel::StatementKind::Refused;
+        result.affected = 0;
+        result.diagnostics.clear();
+        result.diagnostics.emplace_back(
+            format ? sqlsel::DiagnosticCode::Unsupported : sqlsel::DiagnosticCode::AccessDenied,
+            format ? "Table " + impl_->refused_table +
+                         " is not an x64 table; dBASE, FoxPro and VFP tables are read-only over ODBC"
+                   : "Table " + impl_->refused_table + " could not be opened for writing");
+    }
+    return result;
+}
 Cursor Session::open_table(const std::string& name) {
     return open_table_impl(name,false);
 }
@@ -97,20 +647,20 @@ std::vector<FieldInfo> Session::describe_table(const std::string& name) {
     int index = 0;
     for (const auto& f : area.fields()) {
         ++index;
-        out.push_back({f.name, f.type, f.length, f.decimals, area.fieldIsNullable(index), index == primary});
+        out.push_back({f.name, reported_type(area, index), f.length, f.decimals, area.fieldIsNullable(index), index == primary});
     }
     return out;
 }
 Cursor Session::open_table_impl(const std::string& name, bool sql_types) {
     const auto path = table_path(name);
+    if (!settle_journal(path, name)) throw Error(Code::io, impl_->journal_refusal);
     auto scan = std::make_unique<Impl::Scan>();
     try { scan->area.open(path.string(), xbase::DbArea::OpenMode::ReadOnly); }
     catch (const std::exception&) { throw Error(Code::io, "Native table open failed"); }
-    // This spike intentionally rejects types whose binding contract is not yet
-    // implemented. In particular, no memo sidecar resolution is exercised.
+    // The native cursor API remains C/integral-N only. SQL checks decoder
+    // support when a field is consumed, not when its table is opened.
     for (const auto& f : scan->area.fields()) {
-        if (sql_types ? std::string("CNFDLIYB").find(f.type)==std::string::npos :
-            f.type!='C' && !(f.type=='N' && f.decimals==0))
+        if (!sql_types && f.type!='C' && !(f.type=='N' && f.decimals==0))
             throw Error(Code::unsupported, "Field needs a lossless session-owned ODBC decoder");
     }
     const auto id = allocate_cursor();
@@ -119,7 +669,22 @@ Cursor Session::open_table_impl(const std::string& name, bool sql_types) {
 }
 sqlsel::SelectResult Session::execute_select(const std::string& sql) {
     impl_->require_connected();
-    impl_->query_context.decode_field=[](xbase::DbArea& area,int field,const std::string& native) {
+    impl_->memos.clear(); // A new statement observes current sidecar contents.
+    // WM-7: a statement reads the tables as they are now, not as they were
+    // when this connection first opened them (another connection's commit
+    // moves the record count). Enlisted tables keep their DbArea.
+    refresh_tables();
+    impl_->journal_refusal.clear();
+    Code resolution_error=Code::closed;
+    impl_->query_context.decode_field=[this,&resolution_error](xbase::DbArea& area,int field,const std::string& native) {
+        try {
+        const auto type=area.fields().at(field-1).type;
+        if(area.versionByte()!=xbase::DBF_VERSION_64 && (type=='M' || type=='G' || type=='P'))
+            return impl_->fpt_payload(area,field,native,type);
+        if(type=='M') return impl_->memo_payload(area,field,native);
+        if(type=='G') throw Error(Code::unsupported,"General field storage has no x64 decoder");
+        if(std::string("CNFDLIYB").find(type)==std::string::npos)
+            throw Error(Code::unsupported,"Field needs a lossless session-owned ODBC decoder");
         if(area.fields().at(field-1).type!='B') return native;
         if(native.empty()) return native;
         std::uint64_t offset=1;
@@ -137,11 +702,22 @@ sqlsel::SelectResult Session::execute_select(const std::string& sql) {
         char text[64]; const auto converted=std::to_chars(text,text+sizeof(text),number,std::chars_format::general,std::numeric_limits<double>::max_digits10);
         if(converted.ec!=std::errc{}) throw Error(Code::conversion,"Double conversion failed");
         return std::string(text,converted.ptr);
+        } catch(const Error& e) { resolution_error=e.code; throw; }
     };
-    Code resolution_error=Code::closed;
-    impl_->query_context.resolve_table = [this,&resolution_error](const std::string& name)->xbase::DbArea* {
-        std::string key = name;
-        for (auto& c : key) if (c >= 'a' && c <= 'z') c -= 'a'-'A';
+    std::vector<xbase::DbArea*> touched;
+    std::vector<std::string> touched_names;   // WM-11: parallel to touched
+    impl_->last_base_tables.clear();
+    impl_->query_context.resolve_table = [this,&resolution_error,&touched,&touched_names](const std::string& name)->xbase::DbArea* {
+        const std::string key = upper(name);
+        // WM-7: a table this connection's open transaction has touched is read
+        // through the same DbArea, so the SELECT sees its staged rows (D3).
+        // Any other table is read fresh, as on a read-only connection.
+        if (const auto written = impl_->write_tables.find(key);
+            written != impl_->write_tables.end() && transaction_active() && impl_->fresh.count(key)) {
+            auto* area = written->second.get();
+            if (std::find(touched.begin(),touched.end(),area)==touched.end()) { touched.push_back(area); touched_names.push_back(name); }
+            return area;
+        }
         auto it = impl_->query_tables.find(key);
         if (it == impl_->query_tables.end()) {
             try { it = impl_->query_tables.emplace(key, open_table_impl(name,true)).first; }
@@ -151,14 +727,67 @@ sqlsel::SelectResult Session::execute_select(const std::string& sql) {
                 throw;
             }
         }
-        return &impl_->scans.at(it->second)->area;
+        auto* area=&impl_->scans.at(it->second)->area;
+        if (std::find(touched.begin(),touched.end(),area)==touched.end()) { touched.push_back(area); touched_names.push_back(name); }
+        return area;
     };
+    // WM-7: in the connection's DML context, so staged rows are folded in and
+    // its reader leases are taken as the connection's owner.
+    std::optional<sqlsel::DmlContextScope> in_context;
+    if (impl_->dml) in_context.emplace(*impl_->dml);
     auto result=sqlsel::execute_select(impl_->query_context, sql);
+    in_context.reset();
+    // D7 (ODBC-018): SQLSEL reports a memo column as 'M'. Report a binary-flagged
+    // source as 'W' by its field name; refuse rather than guess when same-named
+    // memo fields in this statement disagree on the flag.
+    if (result.rows.ok) for (auto& column : result.rows.columns) {
+        if (column.ftype!='M') continue;
+        bool text=false, binary=false;
+        for (auto* area : touched) {
+            int index=0;
+            for (const auto& f : area->fields()) {
+                ++index;
+                if (f.type=='M' && upper(f.name)==upper(column.field))
+                    (binary_field(*area,index) ? binary : text)=true;
+            }
+        }
+        if (binary && text) {
+            result.rows={};
+            result.diagnostics.emplace_back(sqlsel::DiagnosticCode::Unsupported,
+                "Memo column " + column.field + " is binary in one source and text in another");
+            break;
+        }
+        if (binary) column.ftype='W';
+    }
     if(resolution_error!=Code::closed) for(auto& d:result.diagnostics) if(d.is_error())
         d.code=resolution_error==Code::unsupported ? sqlsel::DiagnosticCode::Unsupported : sqlsel::DiagnosticCode::AccessDenied;
+    if(!impl_->journal_refusal.empty()) {
+        // WM-7c: the table's own reason, not the core's generic one.
+        result.rows={};
+        result.diagnostics.clear();
+        result.diagnostics.emplace_back(sqlsel::DiagnosticCode::AccessDenied, impl_->journal_refusal);
+    }
+    // WM-11: a column of a one-table SELECT that names one of that table's
+    // fields has it as its base table. Anything else (an expression, a
+    // join) has none, so a client does not write through it.
+    if (result.rows.ok) {
+        impl_->last_base_tables.assign(result.rows.columns.size(), std::string());
+        if (touched.size()==1) {
+            for (size_t i=0;i<result.rows.columns.size();++i) {
+                const auto field=upper(result.rows.columns[i].field);
+                for (const auto& f : touched.front()->fields())
+                    if (upper(f.name)==field) { impl_->last_base_tables[i]=touched_names.front(); break; }
+            }
+        }
+    }
     // Do not retain a callback borrowing this invocation's error slot.
     impl_->query_context.resolve_table={};
+    impl_->query_context.decode_field={};
+    impl_->memos.clear();
     return result;
+}
+const std::vector<std::string>& Session::last_select_base_tables() const noexcept {
+    return impl_->last_base_tables;
 }
 bool Session::fetch(Cursor cursor, Row& row) {
     impl_->require_connected();
@@ -200,6 +829,22 @@ void Session::close_cursor(Cursor cursor) {
     if (impl_->scans.erase(cursor) == 0) throw Error(Code::invalid_handle, "Unknown cursor");
 }
 void Session::disconnect() noexcept {
+    // WM-7b (s4.2): a connection that goes away with a transaction open rolls
+    // it back. A created context does not do this itself, and its intent
+    // locks and journals would otherwise outlive it in this process.
+    if (impl_->connected && transaction_active()) {
+        try {
+            const SysScope sys(impl_->sys_root);
+            (void)sqlsel::execute_dml_statement(*impl_->dml, "ROLLBACK");
+        } catch (...) {}
+    }
+    impl_->dml.reset();   // before the tables it may name
+    try {
+        const QuietStdout quiet;   // closing an area saves its CNX
+        for (auto& [key, area] : impl_->write_tables) cli_memo::memo_auto_on_close(*area);
+        impl_->write_tables.clear();
+    } catch (...) {}
+    impl_->memos.clear();
     impl_->query_tables.clear();
     impl_->scans.clear();
     impl_->connected = false;

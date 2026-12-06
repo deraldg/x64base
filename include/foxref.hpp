@@ -568,7 +568,7 @@ inline const std::vector<Item>& catalog() {
 
         {"ENDSCAN", "ENDSCAN", "End a SCAN block.", true},
 
-        {"CONTINUE","CONTINUE", "Continue a running loop/scan block (scripting control flow).", true},
+        {"CONTINUE","CONTINUE [FOR <expr>]", "Resume the last LOCATE from the record after the current one, in the active order.", true},
 
         {"LOOP",    "LOOP FOR <n> TIMES", "Begin a LOOP block (scripting).", true},
 

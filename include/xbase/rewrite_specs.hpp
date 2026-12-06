@@ -195,7 +195,9 @@ inline bool build_field_specs(const std::string& verb,
 
         // Preserve CREATE semantics for memo width.
         if (T == 'M') {
-            fs.len = (flavor == Flavor::X64) ? 8 : 10;
+            // VFP: 4-byte binary pointer; dBASE / Fox 2.x: 10 ASCII digits
+            // (AIF-070 W0).
+            fs.len = (flavor == Flavor::X64) ? 8 : (flavor == Flavor::VFP) ? 4 : 10;
             fs.dec = 0;
         }
 

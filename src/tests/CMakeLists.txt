@@ -232,6 +232,19 @@ if(TARGET xbase)
   add_test(NAME dottalkpp_field_codec_test COMMAND dottalkpp_field_codec_test)
 endif()
 
+# ---- FoxPro/VFP .fpt memo reader (read-only, 2026-12-04) -------------------
+# Synthesised .fpt files: text/General/Picture blocks, NULL pointers, the
+# width-decides-pointer rule, the trailing-space restore, EOF and block-type
+# refusals, and that a read never writes. No DBF, no VFP needed.
+if(TARGET xbase)
+  add_executable(dottalkpp_fpt_reader_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/test_fpt_reader.cpp
+  )
+  target_link_libraries(dottalkpp_fpt_reader_test PRIVATE xbase)
+  target_include_directories(dottalkpp_fpt_reader_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  add_test(NAME dottalkpp_fpt_reader_test COMMAND dottalkpp_fpt_reader_test)
+endif()
+
 # ---- Cooperative lock handshake: table fence vs record writers ------------
 # SQLSEL JOIN uses two table locks as its statement read transaction. The
 # underlying protocol must therefore close both publication races: a table
@@ -581,6 +594,10 @@ if(TARGET xbase)
     # nothing re-enters. dottalkpp_group_log_test already compiles this exact
     # trio; this target is now the second of the pair.
     ${CMAKE_SOURCE_DIR}/src/cli/group_log.cpp
+    # AIF-177, WM-11: journal replay now mints a SQL-inserted row's keys as
+    # APPEND does, through row_key_plan.cpp, which reads the unique registry.
+    ${CMAKE_SOURCE_DIR}/src/cli/row_key_plan.cpp
+    ${CMAKE_SOURCE_DIR}/src/cli/unique_registry.cpp
   )
   target_link_libraries(dottalkpp_journal_version_gate_test PRIVATE xbase memo)
   target_include_directories(dottalkpp_journal_version_gate_test PRIVATE
@@ -611,6 +628,9 @@ if(TARGET xbase)
     ${CMAKE_SOURCE_DIR}/src/cli/group_log.cpp
     ${CMAKE_SOURCE_DIR}/src/cli/table_state.cpp
     ${CMAKE_SOURCE_DIR}/src/common/path_state.cpp
+    # AIF-177, WM-11: table_state.cpp mints keys on replay (row_key_plan.cpp).
+    ${CMAKE_SOURCE_DIR}/src/cli/row_key_plan.cpp
+    ${CMAKE_SOURCE_DIR}/src/cli/unique_registry.cpp
   )
   target_link_libraries(dottalkpp_group_log_test PRIVATE xbase memo)
   target_include_directories(dottalkpp_group_log_test PRIVATE

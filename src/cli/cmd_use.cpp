@@ -122,6 +122,7 @@
 #include "xbase/workspace_membership.hpp"   // IN FREE is workspace-scoped (AIF-121)
 #include "xbase_64.hpp"
 #include "xbase/area_kind_util.hpp"
+#include "xbase/ramfs.hpp"            // the USE existence guard must see RAM-disk tables
 #include "cli/command_output.hpp"
 #include "cli/table_state.hpp"   // crash recovery of the table-buffer .tbj journal
 #include "cli/order_state.hpp"
@@ -1042,10 +1043,23 @@ void cmd_USE(DbArea& current_area, std::istringstream& iss)
     // still resets first and destroys the area.  Closing that hole means
     // opening into a scratch DbArea and swapping on success, which is a
     // different change; this one removes the case a user reaches by typing.
+    //
+    // A RAM-DISK TABLE IS NOT ON THE OS FILESYSTEM.  Under a mounted ramfs root
+    // (DO mem) the DBF lives only in the in-process VFS, so std::filesystem
+    // reports it absent and this guard refused every reopen of a RAM table:
+    // MEMO_RAM_HELLO went UNMEASURED from 2026-08-29 until 2026-12-04.  The path
+    // is normalized exactly as DbArea::open does it, and a virtual path asks
+    // ramfs -- the same question DbArea::open asks one step later.
     {
         std::error_code ec_exist;
-        const bool present = fs::exists(dbf_path, ec_exist) && !ec_exist &&
-                             fs::is_regular_file(dbf_path, ec_exist) && !ec_exist;
+        fs::path abs_p = dbf_path;
+        if (!abs_p.is_absolute()) abs_p = fs::absolute(abs_p, ec_exist);
+        const std::string abs_s = abs_p.lexically_normal().string();
+        ec_exist.clear();
+        const bool present = xbase::ramfs::is_virtual(abs_s)
+            ? xbase::ramfs::exists(abs_s)
+            : (fs::exists(dbf_path, ec_exist) && !ec_exist &&
+               fs::is_regular_file(dbf_path, ec_exist) && !ec_exist);
         if (!present) {
             cli::cmdout::print_message(
                 dottalk::helpdata::MessageId::UseOpenFailedWithReasonText,
@@ -1113,6 +1127,47 @@ void cmd_USE(DbArea& current_area, std::istringstream& iss)
             // records to place. Nothing was recovered and nothing was lost, so
             // there is nothing to announce.
         }
+#if DOTTALK_HAS_XINDEX
+        // WM-9 (AIF-177, measured 2026-12-05). The replay writes rows with no
+        // index attached, so a CNX built over the old rows now serves the old
+        // order -- and nothing said so: after a crash between the decision and
+        // the apply, SET ORDER TAG NAME listed the recovered rows in their
+        // pre-commit positions. Mark every CNX for this table where the engine
+        // looks for one (beside the table, and under the INDEXES slots) for
+        // rebuild; attaching a dirty CNX rebuilds it before it serves an order.
+        if (rec.applied > 0) {
+            const fs::path stem = dbf_path.stem();
+            std::vector<fs::path> where{dbf_path.parent_path(), dbf_path.parent_path() / "indexes"};
+            for (const auto slot : {dottalk::paths::Slot::INDEXES, dottalk::paths::Slot::INDEXES_X64}) {
+                try {
+                    const fs::path ix = dottalk::paths::get_slot(slot);
+                    if (ix.empty()) continue;
+                    where.push_back(ix);
+                    std::error_code ec;
+                    const fs::path dbfs = dottalk::paths::get_slot(dottalk::paths::Slot::DBF);
+                    const fs::path rel = dbfs.empty() ? fs::path{}
+                        : fs::relative(dbf_path.parent_path(), dbfs, ec);
+                    if (!ec && !rel.empty() && rel != "." && *rel.begin() != "..") where.push_back(ix / rel);
+                } catch (...) {}
+            }
+            std::vector<std::string> seen;
+            for (const auto& dir : where) {
+                const fs::path cnx = dir / (stem.string() + ".cnx");
+                std::error_code ec;
+                if (!fs::exists(cnx, ec)) continue;
+                const std::string key = fs::weakly_canonical(cnx, ec).string();
+                if (std::find(seen.begin(), seen.end(), key) != seen.end()) continue;
+                seen.push_back(key);
+                cnxfile::CNXHandle* h = nullptr;
+                if (cnxfile::open(cnx.string(), h) && h) {
+                    if (cnxfile::set_dirty(h, true))
+                        cli::cmdout::print_line("USE: " + cnx.filename().string() +
+                            " marked for rebuild -- the recovered rows were written without it.");
+                    cnxfile::close(h);
+                }
+            }
+        }
+#endif
     }
 
     // Memo auto-attach (best-effort, never fatal)

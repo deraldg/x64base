@@ -94,6 +94,15 @@ static std::string holder_text(const xbase::locks::LockHolder& h) {
     return h.owner_id + " (no member recorded)";
 }
 
+// WM-6 (AIF-177): where a table lock stands on the write-intent ladder. Empty
+// for an ordinary table lock, so every existing line reads as before.
+static std::string ladder_text(const xbase::locks::LockHolder& h) {
+    if (h.intent && h.pending) return " -- write intent, commit pending";
+    if (h.intent) return " -- write intent";
+    if (h.pending) return " -- commit pending";
+    return std::string();
+}
+
 static std::string lock_owner_clause(const std::string& owner) {
     if (owner.empty()) {
         return std::string();
@@ -114,7 +123,7 @@ static void show_status(xbase::DbArea& a) {
         dottalk::helpdata::MessageId::LockStatusTableLineText,
         {
             {"state", lock_state_text(tlocked)},
-            {"owner_clause", tlocked ? lock_owner_clause(holder_text(th)) : std::string()}
+            {"owner_clause", tlocked ? lock_owner_clause(holder_text(th) + ladder_text(th)) : std::string()}
         });
 
     const std::uint64_t rn = a.recno64();
@@ -204,6 +213,12 @@ void cmd_LOCK(xbase::DbArea& a, std::istringstream& iss) {
         std::string who; tmp >> who; // WHO
         std::string nstr; std::getline(tmp >> std::ws, nstr);
         if (nstr.empty() || nstr == "READERS") {
+            // WM-6: readers now share a table with a write-intent lock, so
+            // name it beside them. An ordinary table lock admits no reader
+            // and is reported by LOCK STATUS, as before.
+            xbase::locks::LockHolder th;
+            if (xbase::locks::table_lock_holder(a, &th) && (th.intent || th.pending))
+                std::cout << "LOCK table: " << holder_text(th) << ladder_text(th) << "\n";
             for (const auto& holder : xbase::locks::reader_lock_holders(a))
                 std::cout << "LOCK reader: " << holder_text(holder) << "\n";
             return;

@@ -98,10 +98,16 @@ static bool create_fpt_seed(const std::string& dbfPath, std::string& err)
         return false;
     }
 
-    put_u32_be(m, 1u);   // next free block
-    put_u16_be(m, 64u);  // block size
+    // FoxPro/VFP layout, measured against a VFP 9 CREATE TABLE (AIF-070 W0,
+    // scoping doc 8c.2): bytes 0-3 next free block, 4-5 unused, 6-7 block
+    // size, all big-endian. Next free is 512 / 64 = 8, the first block after
+    // the header. This seed used to write next-free 1 and put the block size
+    // at bytes 4-5, so readers saw block size 0 and VFP 9 refused the table.
+    put_u32_be(m, 512u / 64u);  // next free block
+    put_u16_be(m, 0u);          // unused
+    put_u16_be(m, 64u);         // block size
 
-    std::array<char, 512 - 6> rest{};
+    std::array<char, 512 - 8> rest{};
     m.write(rest.data(), static_cast<std::streamsize>(rest.size()));
     if (!m) {
         err = "could not seed FPT header";

@@ -17,7 +17,12 @@ namespace xbase { class DbArea; }
 namespace sqlsel {
 enum class DiagnosticSeverity { Information, Warning, Error };
 enum class DiagnosticCode { Information, Syntax, UnknownTable, UnknownColumn,
-    Unsupported, LockConflict, AccessDenied, Evaluation, Internal };
+    Unsupported, LockConflict, AccessDenied, Evaluation, Internal,
+    // WM-2 (AIF-177 scoping s12): DML categories. Appended so existing values
+    // keep their numbers.
+    ConstraintViolation, StringTruncation, TransactionState,
+    // WM-3e (AIF-177): the type gate's cause, split by SQLSTATE. Appended.
+    NumericOutOfRange, InvalidCharacterValue, InvalidDatetimeFormat };
 struct Diagnostic {
     DiagnosticCode code;
     std::string text;
@@ -38,6 +43,12 @@ struct Diagnostic {
         case DiagnosticCode::LockConflict: return "40001";
         case DiagnosticCode::AccessDenied: return "HY000";
         case DiagnosticCode::Evaluation: return "22000";
+        case DiagnosticCode::ConstraintViolation: return "23000";
+        case DiagnosticCode::StringTruncation: return "22001";
+        case DiagnosticCode::TransactionState: return "25000";
+        case DiagnosticCode::NumericOutOfRange: return "22003";
+        case DiagnosticCode::InvalidCharacterValue: return "22018";
+        case DiagnosticCode::InvalidDatetimeFormat: return "22007";
         default: return "HY000";
         }
     }
@@ -58,8 +69,9 @@ struct SelectResult {
     std::vector<Diagnostic> diagnostics;
 };
 // SELECT only, explicit keyword required. No DML/transaction dispatch. The
-// result is fully materialized; no output is rendered. Native memo resolution,
-// and external parallel workers are not supplied here. JOIN uses shared native
-// reader leases owned by this context; single-table SELECT remains unlocked.
+// result is fully materialized; no output is rendered. Memo resolution may be
+// supplied by decode_field; external parallel workers are not supplied. JOIN uses shared native
+// reader leases owned by this context, and so does single-table SELECT (WM-6,
+// AIF-177): a writer's commit in progress refuses it with 40001.
 SelectResult execute_select(const SelectContext& context, const std::string& statement);
 } // namespace sqlsel

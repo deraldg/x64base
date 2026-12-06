@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: bindings
+# layer: harness
+# owns: the read-only pydottalk smoke against sandbox STUDENTS.dbf
+# project: project.x64base.runtime
+# lane: AIF-118
+# owner: member.derald
+# status: candidate
+# entry: python bindings/pydottalk_smoke_readonly.py
+# invoked_by: cmake:pydottalk (ctest)
 # pydottalk_smoke_readonly.py
 # Read-only pydottalk smoke against sandbox STUDENTS.dbf by default.
 

@@ -12,6 +12,15 @@
 // real lock sidecars, and (G6) two separately scheduled processes released by
 // one start gate. The race arm proves atomic publication: exactly one process
 // acquires the same table sidecar and the published owner is never overwritten.
+//
+// WM-6 (AIF-177, OW4 option A): the write-intent ladder.
+//   G7  one process, separate owners: an intent lock admits readers and refuses
+//       writers; commit-pending is refused while a foreign reader holds a lease
+//       and leaves no sidecar; once granted it refuses new readers as
+//       contention; clearing it admits them again; unlock removes both files
+//   G8  two processes released by one start gate, 16 rounds: a reader taking a
+//       lease against a writer that holds an intent lock and marks it pending.
+//       Never both: either the reader is refused or the commit is.
 
 #include "xbase.hpp"
 #include "xbase/dbf_create.hpp"
@@ -111,18 +120,26 @@ int race_child(const std::filesystem::path& dbf,
         (void)write_text(result, "ERROR open");
         return EXIT_FAILURE;
     }
+    const xbase::locks::Owner owner{owner_id, "member.test.race"};
+    std::string error;
+    const bool reader = owner_id.rfind("reader-", 0) == 0;
+    const bool record_writer = owner_id.rfind("record-", 0) == 0;
+    const bool committer = owner_id.rfind("pending-", 0) == 0;
+    // G8: the committer holds its intent lock BEFORE the gate, as a staging
+    // transaction does; the race is the pending mark against the lease.
+    if (committer && !xbase::locks::try_lock_table_intent(area, owner, &error)) {
+        (void)write_text(result, "ERROR intent " + error);
+        return EXIT_FAILURE;
+    }
     if (!write_text(ready, "READY") ||
         !wait_for_file(go, std::chrono::seconds(10))) {
         (void)write_text(result, "ERROR gate");
         return EXIT_FAILURE;
     }
-
-    const xbase::locks::Owner owner{owner_id, "member.test.race"};
-    std::string error;
-    const bool reader = owner_id.rfind("reader-", 0) == 0;
-    const bool record_writer = owner_id.rfind("record-", 0) == 0;
     const bool won = reader ? xbase::locks::try_lock_read(area, owner, &error)
-                            : record_writer ? xbase::locks::try_lock_record(area, 1, owner, &error) : xbase::locks::try_lock_table(area, owner, &error);
+                   : record_writer ? xbase::locks::try_lock_record(area, 1, owner, &error)
+                   : committer ? xbase::locks::try_mark_commit_pending(area, owner, &error)
+                   : xbase::locks::try_lock_table(area, owner, &error);
     if (!write_text(result, won ? "WIN " + owner_id : "LOSE " + error)) {
         return EXIT_FAILURE;
     }
@@ -131,6 +148,10 @@ int race_child(const std::filesystem::path& dbf,
         if (!wait_for_file(release, std::chrono::seconds(10))) return EXIT_FAILURE;
         error.clear();
         if (!(reader ? xbase::locks::unlock_read(area, owner, &error) : record_writer ? xbase::locks::unlock_record(area, 1, owner, &error) : xbase::locks::unlock_table(area, owner, &error))) return EXIT_FAILURE;
+    } else if (committer) {
+        if (!wait_for_file(release, std::chrono::seconds(10))) return EXIT_FAILURE;
+        error.clear();
+        if (!xbase::locks::unlock_table(area, owner, &error)) return EXIT_FAILURE;
     }
     area.close();
     return EXIT_SUCCESS;
@@ -223,7 +244,7 @@ bool run_atomic_publication_race(const std::filesystem::path& executable,
         const fs::path result_a = round_dir / "a.result";
         const fs::path result_b = round_dir / "b.result";
         const std::string owner_a = (mixed ? "reader-a-" : "race-a-") + std::to_string(round);
-        const std::string owner_b = (mixed == 2 ? "record-b-" : "race-b-") + std::to_string(round);
+        const std::string owner_b = (mixed == 2 ? "record-b-" : mixed == 3 ? "pending-b-" : "race-b-") + std::to_string(round);
         ChildProcess a;
         ChildProcess b;
         if (!require(launch_race_child(executable, dbf, ready_a, go, release,
@@ -266,6 +287,8 @@ bool run_atomic_publication_race(const std::filesystem::path& executable,
         ok &= require(wait_child(a) && wait_child(b), "race child exited unsuccessfully");
         ok &= require(!fs::exists(fs::path(dbf.string() + ".lock")),
                       "race winner did not remove its table sidecar");
+        ok &= require(!fs::exists(fs::path(dbf.string() + ".lock.pending")),
+                      "committer did not remove its pending sidecar");
     }
     return ok;
 }
@@ -321,7 +344,8 @@ int main(int argc, char** argv) {
         error.clear();
         ok &= require(!xbase::locks::try_lock_table(area, me, &error),
                       "table fence ignored live foreign record lock");
-        ok &= require(error == "record locked",
+        // WM-12: a lock written on another host names that host in the refusal.
+        ok &= require(error == "record locked (held from host foreign)",
                       "unexpected foreign-record refusal: " + error);
         ok &= require(!fs::exists(table_lock),
                       "failed table fence left its sidecar behind");
@@ -351,7 +375,7 @@ int main(int argc, char** argv) {
         error.clear();
         ok &= require(!xbase::locks::try_lock_record(area, 1, writer, &error),
                       "record writer entered beneath foreign table fence");
-        ok &= require(error == "table locked",
+        ok &= require(error == "table locked (held from host foreign)",
                       "unexpected foreign-table refusal: " + error);
         ok &= require(!fs::exists(record_lock),
                       "refused record writer left its sidecar behind");
@@ -382,6 +406,66 @@ int main(int argc, char** argv) {
 
     ok &= run_atomic_publication_race(fs::absolute(argv[0]), dbf, dir, 1);
     ok &= run_atomic_publication_race(fs::absolute(argv[0]), dbf, dir, 2);
+    ok &= run_atomic_publication_race(fs::absolute(argv[0]), dbf, dir, 3);   // G8
+    {
+        // G7: the write-intent ladder, one process, separate owners.
+        using namespace xbase::locks;
+        xbase::DbArea reader_area, writer_area;
+        reader_area.open(dbf.string(), xbase::DbArea::OpenMode::ReadOnly);
+        writer_area.open(dbf.string());
+        const auto r = new_owner("reader.g7"), w = new_owner("writer.g7"),
+                   other = new_owner("other.g7");
+        const fs::path pending_path(dbf.string() + ".lock.pending");
+        ReadLockFailure failure = ReadLockFailure::None;
+        error.clear();
+        ok &= require(try_lock_read(reader_area, r, &error, &failure),
+                      "G7 reader before intent: " + error);
+        ok &= require(try_lock_table_intent(writer_area, w, &error),
+                      "G7 a reader's lease must not stop an intent lock: " + error);
+        LockHolder holder;
+        ok &= require(table_lock_holder(writer_area, &holder) && holder.owner_id == w.id &&
+                      holder.intent && !holder.pending, "G7 holder reports write intent");
+        ok &= require(try_lock_read(reader_area, r, &error, &failure),
+                      "G7 intent admits a second lease: " + error);
+        ok &= require(unlock_read(reader_area, r, &error), "G7 nested lease release");
+        ok &= require(!try_lock_table(writer_area, other, &error) &&
+                      !try_lock_table_intent(writer_area, other, &error) &&
+                      !try_lock_record(writer_area, 1, other, &error),
+                      "G7 intent refuses every other writer");
+        failure = ReadLockFailure::None;
+        ok &= require(!try_mark_commit_pending(writer_area, w, &error, &failure) &&
+                      failure == ReadLockFailure::Conflict && !fs::exists(pending_path),
+                      "G7 pending refused while a reader holds a lease, no sidecar left: " + error);
+        ok &= require(!try_mark_commit_pending(writer_area, other, &error, &failure) &&
+                      failure == ReadLockFailure::Conflict,
+                      "G7 pending under another owner's table lock is contention");
+        ok &= require(unlock_read(reader_area, r, &error), "G7 last lease release");
+        ok &= require(try_mark_commit_pending(writer_area, w, &error, &failure),
+                      "G7 pending granted with no reader: " + error);
+        ok &= require(table_lock_holder(writer_area, &holder) && holder.intent && holder.pending,
+                      "G7 holder reports commit pending");
+        failure = ReadLockFailure::None;
+        ok &= require(!try_lock_read(reader_area, r, &error, &failure) &&
+                      failure == ReadLockFailure::Conflict,
+                      "G7 pending refuses a new reader as contention");
+        ok &= require(reader_lock_holders(reader_area).empty(),
+                      "G7 a refused reader leaves no lease");
+        ok &= require(try_lock_record(writer_area, 1, w, &error) &&
+                      unlock_record(writer_area, 1, w, &error),
+                      "G7 the committer's own record locks pass under pending: " + error);
+        ok &= require(clear_commit_pending(writer_area, w, &error) && !fs::exists(pending_path),
+                      "G7 pending cleared");
+        ok &= require(try_lock_read(reader_area, r, &error, &failure) &&
+                      unlock_read(reader_area, r, &error),
+                      "G7 cleared pending admits readers again: " + error);
+        ok &= require(try_mark_commit_pending(writer_area, w, &error, &failure),
+                      "G7 pending again: " + error);
+        ok &= require(unlock_table(writer_area, w, &error) && !fs::exists(pending_path) &&
+                      !fs::exists(table_lock), "G7 unlock removes the lock and the pending mark");
+        reader_area.close();
+        writer_area.close();
+        std::cout << "write_intent_ladder: " << (ok ? "PASS" : "FAIL") << "\n";
+    }
     {
         ChildProcess child;
         ok &= require(launch_race_child(fs::absolute(argv[0]),dbf,dir/"dead.ready",dir/"dead.go",dir/"dead.release",dir/"dead.result","reader-dead",child),"launch abandoned-reader child");
@@ -425,7 +509,10 @@ int main(int argc, char** argv) {
         ok &= require(!try_lock_read(r2,two,&error,&failure) && failure==ReadLockFailure::Conflict, "record writer blocks reader");
         unlock_record(writer,1,w,&error);
         const fs::path stale(dbf.string()+".lock.rdead");
-        write_text(stale,"owner=dead\npid=0\n");
+        // WM-12: only a lock written on THIS host is provably dead, so the
+        // fixture carries this host's name as the owner token's host part.
+        const std::string here = xbase::locks::current_owner().id.substr(0, xbase::locks::current_owner().id.find(':'));
+        write_text(stale,"owner=" + here + ":0:1\npid=0\n");
         ok &= require(try_lock_table(writer,w,&error) && !fs::exists(stale), "dead reader reclaimed by writer");
         unlock_table(writer,w,&error);
         const auto started = std::chrono::steady_clock::now();
@@ -466,6 +553,6 @@ int main(int argc, char** argv) {
 
     fs::remove_all(dir, ec);
     ok &= require(!fs::exists(dir), "scratch directory did not self-erase");
-    if (ok) std::cout << "lock_protocol: PASS -- table/record handshake, shared readers, ACL access and process races\n";
+    if (ok) std::cout << "lock_protocol: PASS -- table/record handshake, shared readers, write-intent ladder, ACL access and process races\n";
     return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }

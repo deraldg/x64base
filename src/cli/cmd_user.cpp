@@ -41,7 +41,7 @@
 //   USER UNGRANT <permission.key> FROM <member.key>
 //   USER DELETE <member.key>
 //   USER LOGIN <member.key> [secret] | LOGOUT
-//   USER PASSWD <member.key> <secret> | TOKEN <member.key>
+//   USER PASSWD <member.key> [secret] | TOKEN <member.key> [SHOW]
 //   USER AS [member.key] | ENFORCE <permission.key>
 //   USER SAVE            owner: write the identity catalog to its DBF home (data/metadata/identity)
 //   USER LOAD [dir]      read the identity catalog back from DBF (report only)
@@ -59,7 +59,8 @@
 //   a degraded store remains read-only. CAN resolves eligibility -> deny-precedence ->
 //   authorization -> session -> runtime security policy; host.* also consults the real
 //   host-shell gate (DOTTALK_ALLOW_HOST_COMMANDS). This surface changes identity metadata, not
-//   user application tables.
+//   user application tables. LOGIN and PASSWD typed at a console without a secret ask for it
+//   at a no-echo prompt (OI-050); inside a DOTSCRIPT or a non-console run they never prompt.
 //
 // risk:
 //   mutates_table_data: no
@@ -76,9 +77,24 @@
 #include "identity/identity_bootstrap.hpp"
 #include "identity/identity_dbf_store.hpp"
 #include "identity/identity_admin.hpp"
+#include "shell_commands.hpp"   // dotscript_active (OI-050)
+
+#ifdef _WIN32
+  #ifndef WIN32_LEAN_AND_MEAN
+    #define WIN32_LEAN_AND_MEAN
+  #endif
+  #ifndef NOMINMAX
+    #define NOMINMAX
+  #endif
+  #include <windows.h>
+#else
+  #include <termios.h>
+  #include <unistd.h>
+#endif
 
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <random>
 #include <system_error>
 #include <iostream>
@@ -113,8 +129,9 @@ void user_usage() {
               << "  USER APPROVE <id> [HOURS n] | DENY <id> | REVOKE <id>   owner grant decisions\n"
               << "  USER GRANT <perm> TO <member> [HOURS n] | UNGRANT <perm> FROM <member>   direct owner grant\n"
               << "  USER DELETE <member.key>   remove a member (+ its roles/overrides/grants)\n"
-              << "  USER LOGIN <member.key> [secret] | LOGOUT | PASSWD <member.key> <secret>\n"
-              << "  USER TOKEN <member.key>   owner mints/rotates an AI/service login token\n"
+              << "  USER LOGIN <member.key> [secret] | LOGOUT | PASSWD <member.key> [secret]\n"
+              << "                      omit the secret at a console: it is asked with echo off\n"
+              << "  USER TOKEN <member.key> [SHOW]   owner rotates a token into its token file (SHOW prints it)\n"
               << "  USER AS [member.key]   owner sudo to a member (empty = back to principal)\n"
               << "  USER ENFORCE <permission.key>   enforcement decision for the acting member\n"
               << "  USER SAVE           owner: write the identity catalog to its DBF home\n"
@@ -372,35 +389,245 @@ void user_whoami(const InMemoryIdentityStore& s) {
     std::cout << "\n";
 }
 
-void user_login(std::istringstream& iss) {
-    std::string member, secret;
-    iss >> member;
-    std::getline(iss, secret);
+// --- OI-050: the secret is typed at a no-echo prompt, not on the command line ---
+//
+// An inline secret lands on screen, in the console buffer, in shell history and in any
+// transcript pasted afterwards; the shell's '&&' comment stripping also truncates a secret
+// that contains '&&'. So a LOGIN or PASSWD without one prompts for it with echo off.
+//
+// ONLY A HUMAN AT A CONSOLE IS ASKED. A DOTSCRIPT line, a --script run (stdin is the file),
+// a piped -CommandLines run and the GUI bridge (stdin is a pipe) have nobody to answer, and a
+// prompt there would hang the run. They keep the pre-OI-050 behaviour (an empty secret, which
+// is what first-run bootstrap needs) and say why they did not ask.
+//
+// THREE TESTS, AND THE TTY TEST ALONE IS WRONG TWICE (measured 2026-12-04):
+//   1. --script (what datarun -CommandLines uses) does NOT touch fd 0. main.cpp swaps
+//      std::cin's streambuf for the script file, so stdin still IS the console while the
+//      "next line" std::cin would read is the next SCRIPT line. A tty-only check would
+//      have prompted and then eaten that line as the password. So std::cin must still
+//      hold the streambuf it had at static initialisation.
+//   2. On Windows _isatty() is true for the NUL device, which is what a detached or
+//      tool-launched run gets as stdin. GetConsoleMode() succeeds only on a real console.
+//   3. A running DOTSCRIPT: stdin is the console, but the line came from a file.
+// <iostream> above guarantees std::cin is constructed before this TU's statics.
+std::streambuf* const g_startup_cin_buf = std::cin.rdbuf();
+
+bool can_prompt_for_secret() {
+    if (dotscript_active()) return false;
+    if (std::cin.rdbuf() != g_startup_cin_buf) return false;
+#ifdef _WIN32
+    DWORD mode = 0;
+    const HANDLE h = GetStdHandle(STD_INPUT_HANDLE);
+    return h != INVALID_HANDLE_VALUE && h != nullptr && GetConsoleMode(h, &mode) != 0;
+#else
+    termios t{};
+    return ::isatty(STDIN_FILENO) != 0 && ::tcgetattr(STDIN_FILENO, &t) == 0;
+#endif
+}
+
+// Echo is turned off for the one read and restored on every exit path, including a throw.
+// If echo cannot be turned off the read is REFUSED rather than done with echo on: a prompt
+// that promises no echo and then echoes is worse than no prompt.
+class EchoOff {
+public:
+    EchoOff() {
+#ifdef _WIN32
+        h_ = GetStdHandle(STD_INPUT_HANDLE);
+        if (h_ != INVALID_HANDLE_VALUE && h_ != nullptr && GetConsoleMode(h_, &mode_)) {
+            ok_ = SetConsoleMode(h_, mode_ & ~static_cast<DWORD>(ENABLE_ECHO_INPUT)) != 0;
+        }
+#else
+        if (::tcgetattr(STDIN_FILENO, &saved_) == 0) {
+            termios quiet = saved_;
+            quiet.c_lflag &= ~static_cast<tcflag_t>(ECHO);
+            ok_ = ::tcsetattr(STDIN_FILENO, TCSAFLUSH, &quiet) == 0;
+        }
+#endif
+    }
+    ~EchoOff() {
+        if (!ok_) return;
+#ifdef _WIN32
+        SetConsoleMode(h_, mode_);
+#else
+        ::tcsetattr(STDIN_FILENO, TCSAFLUSH, &saved_);
+#endif
+    }
+    bool ok() const { return ok_; }
+    EchoOff(const EchoOff&) = delete;
+    EchoOff& operator=(const EchoOff&) = delete;
+private:
+    bool ok_ = false;
+#ifdef _WIN32
+    HANDLE h_ = nullptr;
+    DWORD mode_ = 0;
+#else
+    termios saved_{};
+#endif
+};
+
+// Reads one line with echo off. False when echo could not be disabled or input ended.
+bool read_secret_no_echo(const char* prompt, std::string& out) {
+    out.clear();
+    bool got = false;
+    {
+        EchoOff quiet;
+        if (!quiet.ok()) return false;
+        std::cout << prompt << std::flush;
+        got = static_cast<bool>(std::getline(std::cin, out));
+    }
+    std::cout << "\n";   // the user's Enter was not echoed either
+    if (!got) { std::cin.clear(); out.clear(); return false; }
+    if (!out.empty() && out.back() == '\r') out.pop_back();
+    return true;
+}
+
+std::string rest_of_line_trimmed(std::istringstream& iss) {
+    std::string rest;
+    std::getline(iss, rest);
     // trim leading spaces from the remainder (the secret may contain spaces after the first)
-    std::size_t b = secret.find_first_not_of(" \t");
-    secret = (b == std::string::npos) ? std::string() : secret.substr(b);
+    std::size_t b = rest.find_first_not_of(" \t");
+    return (b == std::string::npos) ? std::string() : rest.substr(b);
+}
+
+void warn_inline_secret(const char* verb) {
+    if (!can_prompt_for_secret()) return;   // scripts and agent logins: no noise
+    std::cout << "  note: that secret is now in this console's scrollback. Next time type\n"
+                 "        USER " << verb << " <member.key> and enter it at the no-echo prompt.\n";
+}
+
+void user_login(std::istringstream& iss) {
+    std::string member;
+    iss >> member;
+    std::string secret = rest_of_line_trimmed(iss);
     if (member.empty()) { std::cout << "USER LOGIN <member.key> [secret]\n"; return; }
-    std::cout << "USER LOGIN: " << login(member, secret).message << "\n";
+    if (!secret.empty()) {
+        warn_inline_secret("LOGIN");
+    } else if (can_prompt_for_secret()) {
+        if (!read_secret_no_echo("Password: ", secret)) {
+            std::cout << "USER LOGIN: cancelled (could not read a secret with echo off)\n";
+            return;
+        }
+    }
+    const AdminResult r = login(member, secret);
+    std::cout << "USER LOGIN: " << r.message << "\n";
+    if (!r.ok && secret.empty() && !can_prompt_for_secret()) {
+        std::cout << "  (no secret given, and this is a script or a non-console run, so there\n"
+                     "   was nobody to prompt; log in at the interactive prompt instead)\n";
+    }
 }
 
 void user_passwd(std::istringstream& iss) {
-    std::string member, secret;
+    std::string member;
     iss >> member;
-    std::getline(iss, secret);
-    std::size_t b = secret.find_first_not_of(" \t");
-    secret = (b == std::string::npos) ? std::string() : secret.substr(b);
-    if (member.empty() || secret.empty()) { std::cout << "USER PASSWD <member.key> <secret>\n"; return; }
+    std::string secret = rest_of_line_trimmed(iss);
+    if (member.empty()) { std::cout << "USER PASSWD <member.key> [secret]\n"; return; }
+    if (!secret.empty()) {
+        warn_inline_secret("PASSWD");
+    } else if (can_prompt_for_secret()) {
+        std::string again;
+        if (!read_secret_no_echo("New secret: ", secret) ||
+            !read_secret_no_echo("Repeat it:  ", again)) {
+            std::cout << "USER PASSWD: cancelled (could not read a secret with echo off)\n";
+            return;
+        }
+        if (secret != again) {
+            std::cout << "USER PASSWD: cancelled (the two entries differ; nothing changed)\n";
+            return;
+        }
+        if (secret.empty()) {
+            std::cout << "USER PASSWD: cancelled (empty secret; nothing changed)\n";
+            return;
+        }
+    } else {
+        std::cout << "USER PASSWD <member.key> [secret]   (no secret given and no console to "
+                     "prompt on)\n";
+        return;
+    }
     std::cout << "USER PASSWD: " << set_password(member, secret).message << "\n";
 }
 
+// Where agent and service tokens live: the same rule as tools/bbs/bbs_match.py state_root(),
+// so every reader of <state>/tokens/<member>.token finds what this writes.
+std::filesystem::path bbs_token_dir() {
+    namespace fs = std::filesystem;
+    if (const char* s = std::getenv("X64BASE_BBS_STATE"); s && *s) return fs::path(s) / "tokens";
+    if (const char* l = std::getenv("LOCALAPPDATA"); l && *l)
+        return fs::path(l) / "x64base" / "bbs" / "tokens";
+    const char* h = std::getenv("HOME");
+    return fs::path(h ? h : ".") / ".local" / "share" / "x64base" / "bbs" / "tokens";
+}
+
+// USER TOKEN <member> [SHOW]
+//
+// A TOKEN IS WRITTEN, NOT PRINTED (2026-12-04). A printed token lands in scrollback and in
+// any transcript pasted afterwards, and on 2026-12-04 two freshly rotated service tokens
+// went into a project chat exactly that way, the same day they were rotated because of a
+// paste. So the default writes <state>/tokens/<member>.token and prints only the path.
+// SHOW keeps the old print for the rare hand-carry to another machine.
+//
+// The file is opened BEFORE the token is issued: issuing rotates the member's only
+// credential, so a write that fails afterwards would leave a member nobody can log in as.
 void user_token(std::istringstream& iss) {
-    std::string member;
-    iss >> member;
-    if (member.empty()) { std::cout << "USER TOKEN <member.key>\n"; return; }
+    namespace fs = std::filesystem;
+    std::string member, mode;
+    iss >> member >> mode;
+    if (member.empty()) { std::cout << "USER TOKEN <member.key> [SHOW]\n"; return; }
+    const bool show = (upcase(mode) == "SHOW");
+    if (!mode.empty() && !show) { std::cout << "USER TOKEN <member.key> [SHOW]\n"; return; }
+
+    if (show) {
+        std::string tok;
+        AdminResult res = issue_token(member, tok);
+        std::cout << "USER TOKEN: " << res.message << "\n";
+        if (res.ok) std::cout << "  (store it now; it is shown only once)\n";
+        if (res.ok) std::cout << "  token: " << tok << "   (login: USER LOGIN " << member << " " << tok << ")\n";
+        return;
+    }
+
+    // Refuse a non-owner before touching the token directory at all.
+    if (auto gate = require_owner_principal(); !gate.ok) {
+        std::cout << "USER TOKEN: " << gate.message << "\n";
+        return;
+    }
+
+    std::error_code ec;
+    const fs::path dir = bbs_token_dir();
+    fs::create_directories(dir, ec);
+    const fs::path dest = dir / (member + ".token");
+    const fs::path tmp  = dir / (member + ".token.tmp");
+    std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+    if (!out) {
+        std::cout << "USER TOKEN: refused: cannot write " << tmp.string()
+                  << " (nothing rotated; the old token still works)\n";
+        return;
+    }
+#ifndef _WIN32
+    fs::permissions(tmp, fs::perms::owner_read | fs::perms::owner_write,
+                    fs::perm_options::replace, ec);
+#endif
+
     std::string tok;
     AdminResult res = issue_token(member, tok);
-    std::cout << "USER TOKEN: " << res.message << "\n";
-    if (res.ok) std::cout << "  token: " << tok << "   (login: USER LOGIN " << member << " " << tok << ")\n";
+    if (!res.ok) {
+        out.close();
+        fs::remove(tmp, ec);
+        std::cout << "USER TOKEN: " << res.message << "\n";
+        return;
+    }
+    out << tok;
+    out.close();
+    const bool wrote = static_cast<bool>(out);
+    if (wrote) fs::rename(tmp, dest, ec);
+    if (!wrote || ec) {
+        fs::remove(tmp, ec);
+        std::cout << "USER TOKEN: " << res.message << "\n"
+                  << "  FAILED to save it to " << dest.string() << ". The member's old token no\n"
+                     "  longer works; run USER TOKEN " << member << " again.\n";
+        return;
+    }
+    std::cout << "USER TOKEN: " << res.message << "\n"
+              << "  saved to " << dest.string() << " (" << tok.size()
+              << " chars, no newline; not printed -- USER TOKEN <member> SHOW prints it)\n";
 }
 
 void user_as(std::istringstream& iss) {

@@ -114,6 +114,9 @@
 #include "xindex/index_manager.hpp"
 #include "xindex/attach.hpp"
 #include "xindex/null_key.hpp"   // AIF-169 P4: NULL in a key
+#include "xindex/lmdb_key.hpp"   // numeric keys in numeric order
+#include "cdx/cdx_meta.hpp"       // WM-14: clear the needs-rebuild mark
+#include <iostream>
 
 #include <algorithm>
 #include <cctype>
@@ -548,18 +551,17 @@ static bool build_tag_lmdb_from_field(xbase::DbArea& area,
         if (!area.gotoRec64(rn) || !area.readCurrent()) continue;
         if (area.isDeleted()) continue;
 
+        // The key bytes come from xindex/lmdb_key.hpp, the one builder every
+        // LMDB key producer shares: a numeric field keys in numeric order.
         xindex::Key stored;
         if (xindex::nullkey::cell_is_null(area, fld)) {
-            stored = xindex::nullkey::null_key((size_t)(keylen > 0 ? keylen : 0));
+            stored = xindex::nullkey::null_key(xindex::lmdbkey::base_key_length(
+                fdef.type, (size_t)(keylen > 0 ? keylen : 0)));
         } else {
             k = area.get(fld);
-            if (fdef.type == 'C' || fdef.type == 'c') {
-                k = textio::rtrim(k);
-                k = textio::up(k);
-            }
-            if ((int)k.size() > keylen) k.resize((size_t)keylen);
-            if ((int)k.size() < keylen) k.append((size_t)(keylen - (int)k.size()), ' ');
-            stored = xindex::nullkey::value_key(xindex::Key(k.begin(), k.end()), carries_class);
+            stored = xindex::nullkey::value_key(
+                xindex::lmdbkey::base_key(fdef.type, (size_t)(keylen > 0 ? keylen : 0), k),
+                carries_class);
         }
 
         pack_recno_le8((uint64_t)rn, recbuf);
@@ -601,9 +603,11 @@ static bool build_tag_lmdb_from_field(xbase::DbArea& area,
 static bool build_lmdb_env_for_cdx(xbase::DbArea& area,
                                    const fs::path& cdx_container,
                                    std::uint64_t mapsize_bytes,
-                                   std::vector<std::string>* out_tags_built)
+                                   std::vector<std::string>* out_tags_built,
+                                   bool* out_all_built = nullptr)
 {
     if (out_tags_built) out_tags_built->clear();
+    if (out_all_built) *out_all_built = false;
 
     const fs::path envdir = lmdb_env_dir_for_container(cdx_container);
     if (!ensure_dir(envdir)) {
@@ -686,9 +690,11 @@ static bool build_lmdb_env_for_cdx(xbase::DbArea& area,
     }
 
     int ok = 0;
+    int tried = 0;
     for (const auto& t : tags) {
         const std::string tag_uc = up_copy(t.name);
         if (tag_uc.empty()) continue;
+        ++tried;
         if (build_tag_lmdb_from_field(area, env, tag_uc)) {
             ++ok;
             if (out_tags_built) out_tags_built->push_back(tag_uc);
@@ -696,6 +702,10 @@ static bool build_lmdb_env_for_cdx(xbase::DbArea& area,
     }
 
     mdb_env_close(env);
+    // Every tag rebuilt in the current key format: the caller may stamp the
+    // container (cdx_meta.hpp KEY_FORMAT). A tag that failed keeps whatever
+    // bytes it had, so a partial build does not stamp.
+    if (out_all_built) *out_all_built = (ok > 0 && ok == tried);
     return ok > 0;
 }
 
@@ -860,7 +870,23 @@ void cmd_BUILDLMDB(xbase::DbArea& area, std::istringstream& args)
     }
 
     std::vector<std::string> built;
-    if (build_lmdb_env_for_cdx(area, cdx_container, chosen_mapsize, &built)) {
+    bool all_built = false;
+    if (build_lmdb_env_for_cdx(area, cdx_container, chosen_mapsize, &built, &all_built)) {
+        // WM-14 (AIF-177): the index now matches the table again, so the
+        // needs-rebuild mark a crash recovery left (cdx_meta.hpp) is cleared.
+        // When every tag was rebuilt, the container is also stamped with the
+        // current key format (numeric keys in numeric order, lmdb_key.hpp).
+        {
+            std::string merr;
+            if (!xindex::cdxmeta::set_needs_rebuild(area, cdx_container.string(), false, &merr) && !quiet) {
+                std::cout << "BUILDLMDB: could not clear the needs-rebuild mark: " << merr << "\n";
+            }
+            if (all_built &&
+                !xindex::cdxmeta::set_key_format(area, cdx_container.string(), xindex::lmdbkey::kKeyFormat, &merr) &&
+                !quiet) {
+                std::cout << "BUILDLMDB: could not record the key format: " << merr << "\n";
+            }
+        }
         if (!quiet) {
             for (size_t i = 0; i < built.size(); ++i) {
                 cli::cmdout::print_message(

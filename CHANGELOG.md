@@ -2,6 +2,19 @@
 
 This project follows a lightweight form of Keep a Changelog.
 
+## 1.3.0-beta (beta 1.d) -- 2026-12-06
+
+Fix release. `CONTINUE` after `LOCATE`, `LOCATE` under an order,
+`LIST NEXT`/`REST`, `DOTSCRIPT OUT`, `INDEX ON` on x64 tables (into the CDX),
+numeric LMDB key order (rebuild LMDB once after upgrading), host-aware lock
+recovery, FoxPro `.fpt` memo reads, and SQL date and transaction rules. See
+`RELEASE_NOTES.md`.
+
+## 1.2.0-beta (beta 1.c) -- 2026-12-04
+
+Native NULL for x64 tables, NULL through conversion and SQLSEL, and identity
+hardening. See the "Changes in beta 1.c" section of `RELEASE_NOTES.md`.
+
 ## 1.1.0-beta (beta 1.b) -- 2026-11-27
 
 First public beta. See `RELEASE_NOTES.md`.

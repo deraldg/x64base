@@ -1,0 +1,374 @@
+// @dottalk.file v1
+// subsystem: bindings
+// layer: test
+// owns: SQL DML in caller-created contexts, with no shell
+// project: project.x64base.odbc
+// lane: AIF-177
+// owner: member.derald
+// status: experimental
+//
+// WM-3e-3 (AIF-177). The SQL DML and transaction path used to compile only into
+// the CLI. Now it is shared, and a caller that is not the CLI runs it through
+// sqlsel::create_dml_context(resolver, out) and execute_dml_statement. Two
+// contexts here stand for two ODBC connections, each with its own tables:
+//
+//   D1  autocommit INSERT in A lands in A's table, not B's; lines to A's sink
+//   D2  BEGIN + INSERT in B stages: B's table unchanged on disk, B active, A not
+//   D3  COMMIT in B lands the row
+//   D4  BEGIN + UPDATE + ROLLBACK in B leaves the row as it was
+//   D5  a table the resolver does not know is refused, not looked up elsewhere
+//   D6  two contexts on ONE table: while A holds it in a transaction, B's write
+//       is refused, and A's COMMIT then lands
+//   D7  nothing reached stdout; every line went to a context's sink
+//
+// WM-4b (AIF-177, OW6 statement savepoints; SQL transactions run history ON):
+//
+//   D8  a statement that fails to stage inside a transaction has no effect and
+//       the transaction goes on: the earlier INSERT stays staged and COMMIT
+//       lands it (the failure is the buffer's capacity, 10001 rows at once)
+//   D9  two UPDATEs of one row in a transaction: the second reads the first's
+//       value (read-your-own-writes folds the history entries), COMMIT lands it
+//
+// WM-4c (AIF-177, OW5): a created context's commit-failure policy is RollBack.
+//
+//   D10 in a manual transaction, a refused enlistment lock (another context
+//       holds the table) is 40001 AND rolls the whole transaction back: the
+//       earlier INSERT into the connection's own table is gone, nothing active
+//   D11 a COMMIT whose table fence is refused (another owner took the table)
+//       reports 40001, the transaction is over, and nothing reached disk
+//
+// WM-6 (AIF-177, OW4 option A): the write-intent ladder.
+//
+//   D12 while A's transaction stages rows in S, a SELECT on S under another
+//       owner is admitted (an intent lock admits readers), and the statement's
+//       reader lease is gone when it returns
+//   D13 a reader lease held on S when A commits: COMMIT is refused 40001 and
+//       rolled back, nothing reached disk, no pending sidecar is left
+//   D14 with no reader, COMMIT lands; neither the table lock nor the pending
+//       sidecar is left behind
+//   D15 a SELECT on a table another owner holds with a plain table lock is
+//       refused 40001 (single-table SELECT now takes a reader lease, F6)
+
+#include "sqlsel/dml_context.hpp"
+#include "sqlsel/select_context.hpp"
+#include "sqlsel/statement_result.hpp"
+#include "common/path_state.hpp"
+#include "xbase.hpp"
+#include "xbase/dbf_create.hpp"
+#include "xbase_locks.hpp"
+
+#include <chrono>
+#include <cstdlib>
+#include <filesystem>
+#include <iostream>
+#include <map>
+#include <memory>
+#include <sstream>
+#include <string>
+#include <vector>
+
+namespace fs = std::filesystem;
+
+namespace {
+
+int g_failed = 0;
+
+void check(bool ok, const std::string& marker, const std::string& detail) {
+    std::cout << marker << ":" << (ok ? ".T." : ".F.") << "\n";
+    if (!ok) {
+        ++g_failed;
+        std::cerr << "FAIL: " << marker << " -- " << detail << "\n";
+    }
+}
+
+bool make_table(const fs::path& path) {
+    std::string err;
+    xbase::dbf_create::FieldSpec id;
+    id.name = "ID"; id.type = 'N'; id.len = 6; id.dec = 0;
+    return xbase::dbf_create::create_dbf(path.string(),
+                                         std::vector<xbase::dbf_create::FieldSpec>{id},
+                                         xbase::dbf_create::Flavor::X64, err);
+}
+
+// The rows on disk, read through a fresh handle: "1,2".
+std::string rows_on_disk(const fs::path& path) {
+    xbase::DbArea a;
+    a.open(path.string());
+    std::string out;
+    for (std::int64_t r = 1; r <= static_cast<std::int64_t>(a.recCount64()); ++r) {
+        if (!a.gotoRec(static_cast<int>(r)) || !a.readCurrent()) return "<unreadable>";
+        std::string v = a.get(1);
+        while (!v.empty() && v.front() == ' ') v.erase(v.begin());
+        while (!v.empty() && v.back() == ' ') v.pop_back();
+        if (!out.empty()) out += ",";
+        out += v;
+    }
+    return out;
+}
+
+std::string text_of(const sqlsel::StatementResult& r) {
+    std::string out;
+    for (const auto& d : r.diagnostics) out += std::string(d.sqlstate()) + " " + d.text + " | ";
+    return out;
+}
+
+struct Connection {
+    std::map<std::string, std::unique_ptr<xbase::DbArea>> tables;
+    std::ostringstream sink;
+    sqlsel::DmlContextPtr context;
+
+    void open(const std::string& name, const fs::path& path) {
+        auto area = std::make_unique<xbase::DbArea>();
+        area->open(path.string());
+        tables[name] = std::move(area);
+    }
+    void start() {
+        context = sqlsel::create_dml_context(
+            [this](const std::string& name) -> xbase::DbArea* {
+                std::string up;
+                for (char c : name) up.push_back(static_cast<char>(std::toupper(static_cast<unsigned char>(c))));
+                auto it = tables.find(up);
+                return it == tables.end() ? nullptr : it->second.get();
+            },
+            &sink);
+    }
+    sqlsel::StatementResult run(const std::string& sql) {
+        return sqlsel::execute_dml_statement(*context, sql);
+    }
+};
+
+} // namespace
+
+int main() {
+    std::error_code ec;
+    const fs::path root = fs::temp_directory_path(ec) /
+        ("odbc_dml_context_" +
+         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    fs::create_directories(root / "a", ec);
+    fs::create_directories(root / "b", ec);
+    fs::create_directories(root / "sys", ec);
+    dottalk::paths::set_slot(dottalk::paths::Slot::SYS, root / "sys");
+
+    const fs::path ta = root / "a" / "t.dbf";
+    const fs::path tb = root / "b" / "t.dbf";
+    const fs::path shared = root / "a" / "s.dbf";
+    if (!make_table(ta) || !make_table(tb) || !make_table(shared)) {
+        std::cerr << "create failed\n";
+        return 2;
+    }
+
+    std::string dump;
+    std::ostringstream captured;
+    auto* prior = std::cout.rdbuf(captured.rdbuf());
+    std::vector<std::pair<bool, std::pair<std::string, std::string>>> marks;
+    auto mark = [&](bool ok, const std::string& m, const std::string& d) {
+        marks.push_back({ok, {m, d}});
+    };
+
+    {
+        Connection a, b;
+        a.open("T", ta);
+        a.open("S", shared);
+        b.open("T", tb);
+        b.open("S", shared);
+        a.start();
+        b.start();
+
+        // ---- D1 ---------------------------------------------------------------
+        auto r = a.run("INSERT INTO T (ID) VALUES (1)");
+        mark(r.kind == sqlsel::StatementKind::RowCount && r.affected == 1 &&
+                 rows_on_disk(ta) == "1" && rows_on_disk(tb).empty() &&
+                 a.sink.str().find("INSERT affected 1 row(s)") != std::string::npos,
+             "WM3E3_D1_autocommit_in_own_table",
+             text_of(r) + " A='" + rows_on_disk(ta) + "' B='" + rows_on_disk(tb) + "'");
+
+        // ---- D2 ---------------------------------------------------------------
+        r = b.run("BEGIN");
+        const bool begun = r.kind == sqlsel::StatementKind::TransactionControl;
+        r = b.run("INSERT INTO T (ID) VALUES (2)");
+        mark(begun && r.kind == sqlsel::StatementKind::RowCount && rows_on_disk(tb).empty() &&
+                 sqlsel::dml_context_transaction_active(*b.context) &&
+                 !sqlsel::dml_context_transaction_active(*a.context),
+             "WM3E3_D2_begin_stages_in_own_context",
+             text_of(r) + " B='" + rows_on_disk(tb) + "'");
+
+        // ---- D3 ---------------------------------------------------------------
+        r = b.run("COMMIT");
+        mark(r.kind == sqlsel::StatementKind::TransactionControl && rows_on_disk(tb) == "2" &&
+                 rows_on_disk(ta) == "1",
+             "WM3E3_D3_commit_lands", text_of(r) + " B='" + rows_on_disk(tb) + "'");
+
+        // ---- D4 ---------------------------------------------------------------
+        b.run("BEGIN");
+        r = b.run("UPDATE T SET ID = 9 WHERE ID = 2");
+        const bool staged = r.kind == sqlsel::StatementKind::RowCount && r.affected == 1;
+        r = b.run("ROLLBACK");
+        mark(staged && r.kind == sqlsel::StatementKind::TransactionControl &&
+                 rows_on_disk(tb) == "2" && !sqlsel::dml_context_transaction_active(*b.context),
+             "WM3E3_D4_rollback_discards", text_of(r) + " B='" + rows_on_disk(tb) + "'");
+
+        // ---- D5 ---------------------------------------------------------------
+        r = a.run("INSERT INTO NOSUCH (ID) VALUES (5)");
+        mark(r.kind == sqlsel::StatementKind::Refused && rows_on_disk(ta) == "1",
+             "WM3E3_D5_unknown_table_refused", text_of(r));
+
+        // ---- D6 ---------------------------------------------------------------
+        a.run("BEGIN");
+        r = a.run("INSERT INTO S (ID) VALUES (10)");
+        const bool a_holds = r.kind == sqlsel::StatementKind::RowCount;
+        r = b.run("INSERT INTO S (ID) VALUES (20)");
+        const bool b_refused = r.kind == sqlsel::StatementKind::Refused;
+        const std::string b_text = text_of(r);
+        r = a.run("COMMIT");
+        mark(a_holds && b_refused && r.kind == sqlsel::StatementKind::TransactionControl &&
+                 rows_on_disk(shared) == "10",
+             "WM3E3_D6_one_table_two_contexts",
+             "B: " + b_text + " A commit: " + text_of(r) + " S='" + rows_on_disk(shared) + "'");
+        // ---- D8 ---------------------------------------------------------------
+        a.run("BEGIN");
+        r = a.run("INSERT INTO T (ID) VALUES (3)");
+        const bool first_staged = r.kind == sqlsel::StatementKind::RowCount;
+        std::string big = "INSERT INTO T (ID) VALUES ";
+        for (int i = 0; i < 10001; ++i) big += (i ? ",(" : "(") + std::to_string(100000 + i) + ")";
+        r = a.run(big);
+        const bool big_refused = r.kind == sqlsel::StatementKind::Refused;
+        const std::string big_text = text_of(r);
+        const bool still_open = sqlsel::dml_context_transaction_active(*a.context);
+        r = a.run("COMMIT");
+        mark(first_staged && big_refused && still_open &&
+                 r.kind == sqlsel::StatementKind::TransactionControl && rows_on_disk(ta) == "1,3",
+             "WM4B_D8_failed_statement_keeps_transaction",
+             "big: " + big_text + " open " + (still_open ? "yes" : "no") + " commit: " +
+                 text_of(r) + " A='" + rows_on_disk(ta) + "'");
+
+        // ---- D9 ---------------------------------------------------------------
+        b.run("BEGIN");
+        b.run("INSERT INTO T (ID) VALUES (5)");
+        const auto u1 = b.run("UPDATE T SET ID = 6 WHERE ID = 5");
+        const auto u2 = b.run("UPDATE T SET ID = 7 WHERE ID = 6");
+        r = b.run("COMMIT");
+        mark(u1.affected == 1 && u2.affected == 1 && rows_on_disk(tb) == "2,7",
+             "WM4B_D9_history_read_your_own_writes",
+             "u1 " + std::to_string(u1.affected) + " u2 " + std::to_string(u2.affected) +
+                 " B='" + rows_on_disk(tb) + "' " + text_of(r));
+
+        // ---- D10 --------------------------------------------------------------
+        a.run("BEGIN");
+        a.run("INSERT INTO S (ID) VALUES (11)");          // A holds S
+        b.run("BEGIN");
+        r = b.run("INSERT INTO T (ID) VALUES (8)");
+        const bool b_staged = r.kind == sqlsel::StatementKind::RowCount;
+        r = b.run("INSERT INTO S (ID) VALUES (21)");      // refused: A holds S
+        const std::string d10_text = text_of(r);
+        const bool d10_40001 = !r.diagnostics.empty() &&
+                               std::string(r.diagnostics.front().sqlstate()) == "40001";
+        const bool b_over = !sqlsel::dml_context_transaction_active(*b.context);
+        r = b.run("COMMIT");                               // nothing to commit now
+        const bool b_nothing = r.kind == sqlsel::StatementKind::Refused;
+        mark(b_staged && d10_40001 && b_over && b_nothing && rows_on_disk(tb) == "2,7" &&
+                 d10_text.find("rolled back") != std::string::npos,
+             "WM4C_D10_refused_enlistment_rolls_back",
+             d10_text + " over " + (b_over ? "yes" : "no") + " B='" + rows_on_disk(tb) + "'");
+        a.run("ROLLBACK");
+
+        // ---- D11 --------------------------------------------------------------
+        a.run("BEGIN");
+        r = a.run("INSERT INTO T (ID) VALUES (12)");
+        const bool a_staged = r.kind == sqlsel::StatementKind::RowCount;
+        xbase::DbArea& at = *a.tables["T"];
+        std::string lock_err;
+        const bool released = xbase::locks::unlock_table(
+            at, sqlsel::dml_context_owner(*a.context), &lock_err);
+        const xbase::locks::Owner foreign = xbase::locks::new_owner();
+        const bool taken = xbase::locks::try_lock_table(at, foreign, &lock_err);
+        r = a.run("COMMIT");
+        const std::string d11_text = text_of(r);
+        const bool d11_40001 = !r.diagnostics.empty() &&
+                               std::string(r.diagnostics.front().sqlstate()) == "40001";
+        const bool a_over = !sqlsel::dml_context_transaction_active(*a.context);
+        (void)xbase::locks::unlock_table(at, foreign, &lock_err);
+        mark(a_staged && released && taken && d11_40001 && a_over && rows_on_disk(ta) == "1,3" &&
+                 d11_text.find("rolled back") != std::string::npos,
+             "WM4C_D11_refused_commit_rolls_back",
+             d11_text + " released " + (released ? "yes" : "no") + " taken " +
+                 (taken ? "yes" : "no") + " over " + (a_over ? "yes" : "no") + " A='" +
+                 rows_on_disk(ta) + "'");
+
+        // ---- D12 --------------------------------------------------------------
+        sqlsel::SelectContext reader_ctx;
+        reader_ctx.resolve_table = [&b](const std::string& name) -> xbase::DbArea* {
+            auto it = b.tables.find(name == "s" ? std::string("S") : name);
+            return it == b.tables.end() ? nullptr : it->second.get();
+        };
+        xbase::DbArea& bs = *b.tables["S"];
+        const std::string s_before = rows_on_disk(shared);
+        const fs::path s_lock(shared.string() + ".lock");
+        const fs::path s_pending(shared.string() + ".lock.pending");
+        a.run("BEGIN");
+        r = a.run("INSERT INTO S (ID) VALUES (12)");
+        const bool d12_staged = r.kind == sqlsel::StatementKind::RowCount;
+        xbase::locks::LockHolder d12_holder;
+        const bool d12_intent = xbase::locks::table_lock_holder(bs, &d12_holder) &&
+                                d12_holder.intent && !d12_holder.pending;
+        auto sel = sqlsel::execute_select(reader_ctx, "SELECT ID FROM S");
+        std::string d12_text;
+        bool d12_clean = sel.rows.ok;
+        for (const auto& d : sel.diagnostics) {
+            if (d.is_error()) d12_clean = false;
+            d12_text += std::string(d.sqlstate()) + " " + d.text + " | ";
+        }
+        mark(d12_staged && d12_intent && d12_clean &&
+                 xbase::locks::reader_lock_holders(bs).empty(),
+             "WM6_D12_reader_admitted_while_staging",
+             d12_text + " intent " + (d12_intent ? "yes" : "no"));
+
+        // ---- D13 --------------------------------------------------------------
+        const xbase::locks::Owner reader = xbase::locks::new_owner("reader.d13");
+        const bool leased = xbase::locks::try_lock_read(bs, reader, &lock_err);
+        r = a.run("COMMIT");
+        const std::string d13_text = text_of(r);
+        const bool d13_40001 = !r.diagnostics.empty() &&
+                               std::string(r.diagnostics.front().sqlstate()) == "40001";
+        const bool d13_over = !sqlsel::dml_context_transaction_active(*a.context);
+        (void)xbase::locks::unlock_read(bs, reader, &lock_err);
+        mark(leased && d13_40001 && d13_over && rows_on_disk(shared) == s_before &&
+                 !fs::exists(s_pending) && !fs::exists(s_lock) &&
+                 d13_text.find("rolled back") != std::string::npos,
+             "WM6_D13_reader_refuses_commit",
+             d13_text + " leased " + (leased ? "yes" : "no") + " over " +
+                 (d13_over ? "yes" : "no") + " S='" + rows_on_disk(shared) + "'");
+
+        // ---- D14 --------------------------------------------------------------
+        a.run("BEGIN");
+        a.run("INSERT INTO S (ID) VALUES (13)");
+        r = a.run("COMMIT");
+        const std::string d14_rows = rows_on_disk(shared);
+        mark(r.kind == sqlsel::StatementKind::TransactionControl &&
+                 d14_rows == (s_before.empty() ? std::string("13") : s_before + ",13") &&
+                 !fs::exists(s_pending) && !fs::exists(s_lock),
+             "WM6_D14_commit_without_readers",
+             text_of(r) + " S='" + d14_rows + "'");
+
+        // ---- D15 --------------------------------------------------------------
+        const xbase::locks::Owner fencer = xbase::locks::new_owner("fencer.d15");
+        const bool fenced = xbase::locks::try_lock_table(bs, fencer, &lock_err);
+        sel = sqlsel::execute_select(reader_ctx, "SELECT ID FROM S");
+        std::string d15_text;
+        for (const auto& d : sel.diagnostics) d15_text += std::string(d.sqlstate()) + " " + d.text + " | ";
+        (void)xbase::locks::unlock_table(bs, fencer, &lock_err);
+        mark(fenced && d15_text.find("40001") != std::string::npos &&
+                 xbase::locks::reader_lock_holders(bs).empty(),
+             "WM6_D15_plain_table_lock_refuses_select", d15_text);
+
+        dump = "A:\n" + a.sink.str() + "\nB:\n" + b.sink.str();
+    }
+
+    std::cout.rdbuf(prior);
+    if (std::getenv("WM3E3_DUMP_SINKS")) std::cerr << "--- sinks ---\n" << dump << "\n";
+    for (const auto& m : marks) check(m.first, m.second.first, m.second.second);
+    check(captured.str().empty(), "WM3E3_D7_nothing_on_stdout", "stdout: '" + captured.str() + "'");
+
+    fs::remove_all(root, ec);
+    std::cout << (g_failed == 0 ? "WM3E3 DML CONTEXT: PASS" : "WM3E3 DML CONTEXT: FAIL") << "\n";
+    return g_failed == 0 ? 0 : 1;
+}

@@ -20,12 +20,14 @@
 
 #include "xbase.hpp"
 #include "cli/append_fence.hpp"
+#include "cli/row_key_plan.hpp"  // WM-11: the keys a new row is given
 #include "xbase/durable.hpp"   // AIF-161: durable_sync before the log dies
 #include "common/path_state.hpp"  // AIF-160: the SYS slot, and what it exempts
 #include "cli/group_log.hpp"      // AIF-160: the P marker asks the group log
 #include "xbase_locks.hpp"        // AIF-178 M1: the journal's owner lock
 
 #include <filesystem>
+#include <optional>      // WM-3d: a created store's owner
 #include <vector>
 
 #ifdef _WIN32
@@ -86,10 +88,72 @@ static bool wal_hex_decode(const std::string& hex, std::string& out) {
 // Static Data
 // ─────────────────────────────────────────────────────────────────────────────
 
-static std::array<AreaState, xbase::MAX_AREA>& state_store() {
-    static std::array<AreaState, xbase::MAX_AREA> state{};
-    return state;
+// WM-3d (AIF-177): one store per SQL connection. See TableStateStore in the
+// header. The default store is the one every CLI path has always used.
+class TableStateStore {
+public:
+    TableStateStore() = default;   // the default store: the process owner
+    explicit TableStateStore(const xbase::locks::Owner& owner) : owner_(owner) {}
+
+    std::array<AreaState, xbase::MAX_AREA> areas{};
+
+    const xbase::locks::Owner& owner() const {
+        // Read through, never copied, for the default store: the process
+        // owner's member can be set after start-up.
+        return owner_ ? *owner_ : xbase::locks::current_owner();
+    }
+    bool is_default() const noexcept { return !owner_; }
+
+private:
+    std::optional<xbase::locks::Owner> owner_;
+};
+
+static TableStateStore& default_table_state_store() {
+    static TableStateStore* store = new TableStateStore();   // never destroyed: used at exit
+    return *store;
 }
+
+static thread_local TableStateStore* t_table_state_store = nullptr;
+
+static TableStateStore& current_table_state_store() {
+    return t_table_state_store ? *t_table_state_store : default_table_state_store();
+}
+
+static std::array<AreaState, xbase::MAX_AREA>& state_store() {
+    return current_table_state_store().areas;
+}
+
+void TableStateStoreDeleter::operator()(TableStateStore* store) const noexcept {
+    if (!store) return;
+    // A connection that goes away releases what it holds: open logs close and
+    // their owner locks are returned, exactly as clear_journal_state does.
+    TableStateStore* prior = t_table_state_store;
+    t_table_state_store = store;
+    for (int i = 0; i < xbase::MAX_AREA; ++i) {
+        try { clear_journal_state(i); } catch (...) {}
+    }
+    t_table_state_store = prior;
+    delete store;
+}
+
+TableStateStorePtr create_table_state_store(const xbase::locks::Owner& owner) {
+    return TableStateStorePtr(new TableStateStore(owner));
+}
+
+const xbase::locks::Owner& store_lock_owner() {
+    return current_table_state_store().owner();
+}
+
+void set_current_table_state_store(TableStateStore* store) noexcept {
+    t_table_state_store = store;
+}
+
+TableStateStoreScope::TableStateStoreScope(TableStateStore* store) noexcept
+    : prior_(t_table_state_store) {
+    if (store) t_table_state_store = store;
+}
+
+TableStateStoreScope::~TableStateStoreScope() { t_table_state_store = prior_; }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Helpers
@@ -276,7 +340,7 @@ void set_journal_path(int area0, const std::string& path) {
 static void release_journal_lock(BufferJournalInfo& j) {
     if (j.owns_log && !j.lock_path.empty()) {
         std::string ignored;
-        (void)xbase::locks::unlock_path(j.lock_path, xbase::locks::current_owner(), &ignored);
+        (void)xbase::locks::unlock_path(j.lock_path, store_lock_owner(), &ignored);
     }
     j.owns_log = false;
     j.lock_path.clear();
@@ -653,7 +717,9 @@ static std::string describe_lock_holder(const std::string& lock_path) {
 }
 
 static bool journal_refuse_open(BufferJournalInfo& j, const std::string& log_path,
-                                const std::string& why) {
+                                const std::string& why, JournalOpenCause cause,
+                                JournalOpenRefusal* refusal) {
+    if (refusal) *refusal = {cause, why};
     std::cout << "TABLE BUFFER: journal NOT opened -- " << log_path << "\n"
               << why
               << "  Buffered changes are still held in memory, but COMMIT will refuse\n"
@@ -665,7 +731,8 @@ static bool journal_refuse_open(BufferJournalInfo& j, const std::string& log_pat
     return false;
 }
 
-bool journal_note_buffer_on(int area0, const std::string& table_name) {
+bool journal_note_buffer_on(int area0, const std::string& table_name, JournalOpenRefusal* refusal) {
+    if (refusal) *refusal = {};
     if (!is_persistent_enabled(area0)) return true;
 
     auto& j = state_store()[area0].journal;
@@ -679,7 +746,7 @@ bool journal_note_buffer_on(int area0, const std::string& table_name) {
         want = table_name + ".tbj";
     } else if (!j.path.empty()) {
         want = j.path;
-    } else if (g_area_file_resolver) {
+    } else if (g_area_file_resolver && current_table_state_store().is_default()) {
         const std::string file = g_area_file_resolver(area0);
         if (!file.empty()) { want = file + ".tbj"; header_name = file; }
     }
@@ -701,18 +768,25 @@ bool journal_note_buffer_on(int area0, const std::string& table_name) {
     if (other >= 0) {
         return journal_refuse_open(j, want,
             "  Work area " + std::to_string(other) + " of this session already has an open\n"
-            "  transaction journaled in it. Commit or roll that one back first.\n");
+            "  transaction journaled in it. Commit or roll that one back first.\n",
+            JournalOpenCause::SameProcessArea, refusal);
     }
 
     // (2) ANOTHER SESSION owns it. Atomic create, re-entrant for this process,
     // and a lock whose recorded process is provably dead is reclaimed.
     const std::string lock = want + ".lock";
     std::string lock_err;
+    xbase::locks::PathLockFailure lock_failure;
     if (!held_here &&
-        !xbase::locks::try_lock_path(lock, xbase::locks::current_owner(), &lock_err)) {
+        !xbase::locks::try_lock_path(lock, store_lock_owner(), &lock_err, &lock_failure)) {
+        if (lock_failure == xbase::locks::PathLockFailure::Io)
+            return journal_refuse_open(j, want,
+                "  Journal owner lock I/O failure: " + lock_err + ".\n",
+                JournalOpenCause::Io, refusal);
         return journal_refuse_open(j, want,
             "  Another session owns this journal (" + describe_lock_holder(lock) + ").\n"
-            "  Its transaction is still open; this one cannot share the log.\n");
+            "  Its transaction is still open; this one cannot share the log.\n",
+            JournalOpenCause::ForeignOwner, refusal);
     }
 
     // (3) A COMMITTED LOG IS WAITING TO BE RECOVERED. This closes the bound
@@ -724,22 +798,24 @@ bool journal_note_buffer_on(int area0, const std::string& table_name) {
         const bool keep_lock = held_here;
         if (!keep_lock) {
             std::string ignored;
-            (void)xbase::locks::unlock_path(lock, xbase::locks::current_owner(), &ignored);
+            (void)xbase::locks::unlock_path(lock, store_lock_owner(), &ignored);
         }
         return journal_refuse_open(j, want,
             "  It holds a COMMITTED transaction that has not been recovered yet (a\n"
             "  commit or prepare marker is on disk). Starting a new transaction would\n"
-            "  truncate it. Close the table and USE it again to replay the log.\n");
+            "  truncate it. Close the table and USE it again to replay the log.\n",
+            JournalOpenCause::UnrecoveredCommit, refusal);
     }
 
     if (j.fp) { std::fclose(j.fp); j.fp = nullptr; }
     j.path = want;
     j.fp = std::fopen(j.path.c_str(), "wb");   // truncate: one log per transaction
     if (!j.fp) {
+        if (refusal) *refusal = {JournalOpenCause::Io, "Cannot open journal for writing: " + want};
         j.open = false;
         if (!held_here) {
             std::string ignored;
-            (void)xbase::locks::unlock_path(lock, xbase::locks::current_owner(), &ignored);
+            (void)xbase::locks::unlock_path(lock, store_lock_owner(), &ignored);
         }
         return false;
     }
@@ -756,6 +832,7 @@ bool journal_note_buffer_on(int area0, const std::string& table_name) {
         "TBJ" + std::to_string(kJournalVersionWritten) + " "
         + header_name + "\n";
     if (std::fwrite(hdr.data(), 1, hdr.size(), j.fp) != hdr.size()) {
+        if (refusal) *refusal = {JournalOpenCause::Io, "Cannot write journal header: " + want};
         std::fclose(j.fp); j.fp = nullptr; j.open = false;
         return false;
     }
@@ -826,6 +903,44 @@ bool journal_note_change(int area0, const ChangeEntry& entry) {
     if (std::fwrite(line.data(), 1, line.size(), j.fp) != line.size()) return false;
     ++j.change_count;
     // Durability is deferred to journal_begin_commit's single fsync.
+    return true;
+}
+
+// WM-4b statement savepoint on the redo log (see the header).
+JournalMark journal_mark(int area0) {
+    JournalMark mark;
+    if (!is_persistent_enabled(area0)) { mark.valid = true; return mark; }
+    auto& j = state_store()[area0].journal;
+    if (j.open_refused || !j.fp || j.prepared) return mark;
+    if (std::fflush(j.fp) != 0) return mark;
+#ifdef _WIN32
+    const long long at = _ftelli64(j.fp);
+#else
+    const long long at = static_cast<long long>(ftello(j.fp));
+#endif
+    if (at < 0) return mark;
+    mark.valid = true;
+    mark.journaling = true;
+    mark.offset = at;
+    mark.change_count = j.change_count;
+    return mark;
+}
+
+bool journal_truncate_to(int area0, const JournalMark& mark) {
+    if (!mark.valid) return false;
+    if (!mark.journaling) return true;
+    if (!is_persistent_enabled(area0)) return false;
+    auto& j = state_store()[area0].journal;
+    if (!j.fp || j.prepared || j.decided) return false;
+    if (std::fflush(j.fp) != 0) return false;
+#ifdef _WIN32
+    if (_chsize_s(_fileno(j.fp), mark.offset) != 0) return false;
+    if (_fseeki64(j.fp, mark.offset, SEEK_SET) != 0) return false;
+#else
+    if (ftruncate(fileno(j.fp), static_cast<off_t>(mark.offset)) != 0) return false;
+    if (fseeko(j.fp, static_cast<off_t>(mark.offset), SEEK_SET) != 0) return false;
+#endif
+    j.change_count = mark.change_count;
     return true;
 }
 
@@ -1040,6 +1155,61 @@ bool journal_note_rollback(int area0) {
     return true;
 }
 
+// WM-7c (AIF-177): see table_state.hpp. Mirrors the first half of
+// recover_table_buffer_journal below and stops before anything it would write.
+JournalOnOpen inspect_table_buffer_journal(const std::string& dbf_path) {
+    if (is_engine_state_file(dbf_path)) return JournalOnOpen::None;
+    const std::string path = dbf_path + ".tbj";
+    {
+        std::error_code ec;
+        if (!std::filesystem::exists(path, ec)) return JournalOnOpen::None;
+    }
+    if (area_writing_log(path, -1) >= 0) return JournalOnOpen::InProgress;
+    const std::string lock = path + ".lock";
+    const xbase::locks::Owner probe = xbase::locks::new_owner("journal.inspect");
+    if (!xbase::locks::try_lock_path(lock, probe)) return JournalOnOpen::InProgress;
+    struct LockReturn {
+        std::string p; const xbase::locks::Owner& o;
+        ~LockReturn() { std::string ignored; (void)xbase::locks::unlock_path(p, o, &ignored); }
+    } lock_return{lock, probe};
+
+    std::FILE* fp = std::fopen(path.c_str(), "rb");
+    if (!fp) return JournalOnOpen::None;
+    std::vector<std::string> lines;
+    {
+        std::string cur;
+        int ch;
+        while ((ch = std::fgetc(fp)) != EOF) {
+            if (ch == '\n') { lines.push_back(cur); cur.clear(); }
+            else if (ch != '\r') cur.push_back(static_cast<char>(ch));
+        }
+        if (!cur.empty()) lines.push_back(cur);
+    }
+    std::fclose(fp);
+    if (lines.empty()) return JournalOnOpen::None;
+
+    bool has_commit = false;
+    std::size_t prepares = 0;
+    std::string prepare_line;
+    for (const auto& ln : lines) {
+        if (ln.empty()) continue;
+        const std::string tag = journal_record_tag(ln);
+        if (tag == "C") has_commit = true;
+        else if (tag == "P") { ++prepares; if (prepare_line.empty()) prepare_line = ln; }
+    }
+    if (!has_commit && prepares == 0) return JournalOnOpen::None;   // never decided
+    if (!has_commit && prepares == 1) {
+        std::istringstream is(prepare_line);
+        std::string tag, key;
+        is >> tag >> key;
+        // Presumed abort, as recovery reads it: no decision row, nothing applied.
+        if (is && !key.empty() && !dottalk::group::is_committed(key, dbf_path)) return JournalOnOpen::None;
+    }
+    // Committed (C, or a decided P) -- or a shape recovery refuses (both
+    // markers, several P, a malformed P): either way the DBF cannot be trusted.
+    return JournalOnOpen::NeedsRecovery;
+}
+
 // Crash recovery: replay a committed <dbf>.tbj on open, else discard it.
 bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
     RecoverStats local;
@@ -1083,7 +1253,7 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
     const std::string lock = path + ".lock";
     {
         std::string lock_err;
-        if (!xbase::locks::try_lock_path(lock, xbase::locks::current_owner(), &lock_err)) {
+        if (!xbase::locks::try_lock_path(lock, store_lock_owner(), &lock_err)) {
             std::cout << "RECOVER: " << path << " belongs to a live session ("
                       << describe_lock_holder(lock) << "); not replayed, not removed.\n"
                          "  It is recovered at the next USE after that session ends.\n";
@@ -1097,7 +1267,7 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
         std::string p;
         ~LockReturn() {
             std::string ignored;
-            (void)xbase::locks::unlock_path(p, xbase::locks::current_owner(), &ignored);
+            (void)xbase::locks::unlock_path(p, store_lock_owner(), &ignored);
         }
     } lock_return{lock};
 
@@ -1296,7 +1466,7 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
     // guard, and it holds even if the first ever stops being true.
     bool committed = has_commit;
     if (!committed) {
-        committed = dottalk::group::is_committed(prepare_key);
+        committed = dottalk::group::is_committed(prepare_key, area.filename());
     }
 
     if (!committed) {
@@ -1316,6 +1486,7 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
     // or `D` -- addresses the row it appended, because the key is not an
     // address (OI-043) and the row it names exists only here.
     std::map<std::uint64_t, std::uint64_t> inserted_row;   // buffer key -> recno
+    std::vector<std::pair<int, std::string>> minted_keys;   // WM-11, per "I" record
     for (const auto& ln : lines) {
         if (ln.empty()) continue;
         const std::string rec_tag = journal_record_tag(ln);
@@ -1368,6 +1539,11 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
                 // requires a journal's rows to be adjacent -- there is none.
                 if (!cli::fence::append_fenced(area) || !area.readCurrent()) { ++stats.skipped; continue; }
                 inserted_row[recno] = area.recno64();
+                // WM-11 (AIF-177): the keys the live commit mints for a new
+                // row (table_commit_core.cpp, apply). Planned now, while the
+                // row is blank; set after the journalled fields, and only
+                // where those left the field blank.
+                minted_keys = dottalk::rowkeys::plan_new_row_keys(area, false);
             } else if (mapped != inserted_row.end()) {
                 if (!area.gotoRec64(mapped->second) || !area.readCurrent()) { ++stats.skipped; continue; }
             } else {
@@ -1393,6 +1569,14 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
                     if (apply_staged_field(area, field, val, false)) wrote = true;
                 }
             }
+            for (const auto& [f1, minted] : minted_keys) {
+                std::string now;
+                try { now = area.get(f1); } catch (...) { continue; }
+                if (now.find_first_not_of(' ') == std::string::npos &&
+                    apply_staged_field(area, f1, minted, false))
+                    wrote = true;
+            }
+            minted_keys.clear();
             if (wrote) {
                 if (area.writeCurrent()) ++stats.applied; else ++stats.skipped;
             } else {
@@ -1551,27 +1735,33 @@ bool apply_staged_field(xbase::DbArea& area, int field1,
     return area.set(field1, value);
 }
 
-int TableBuffer::add_change(std::uint64_t recno, std::uint64_t flags,
-                            const std::uint64_t* source_field_bits,
-                            int field1, const std::string& new_value,
-                            bool make_null) {
-    // In snapshot mode, a second field for an already-buffered record merges
-    // into that record and consumes no capacity. Test capacity only when this
-    // call would create a new entry; otherwise the final record at the limit
-    // could accept its first field and incorrectly reject all remaining fields.
-    const bool existing_snapshot = !history_enabled && changes.find(recno) != changes.end();
-    if (!existing_snapshot && changes.size() >= kMaxChanges) {
-        std::cout << "Warning: TableBuffer max changes reached (" << kMaxChanges << ").";
-        return 0;
+std::uint64_t TableBuffer::add_change(std::uint64_t recno, std::uint64_t flags,
+                                      const std::uint64_t* source_field_bits,
+                                      int field1, const std::string& new_value,
+                                      bool make_null) {
+    // CAPACITY COUNTS RECORDS, NOT WRITES (WM-4a, AIF-177). A write to a record
+    // the buffer already holds consumes no capacity, in either mode: in
+    // snapshot mode it merges into that record's entry, and in history mode it
+    // appends a further entry for the same record. Counting entries instead
+    // meant history mode refused the 10001st REPLACE of ONE record. The
+    // distinct-record count is only taken when the entry count is already at
+    // the limit, so the common path stays O(log n).
+    const bool known_record = changes.find(recno) != changes.end();
+    if (!known_record && changes.size() >= kMaxChanges) {
+        if (record_count() >= kMaxChanges) {
+            std::cout << "Warning: TableBuffer max changes reached (" << kMaxChanges << ").";
+            return 0;
+        }
     }
 
-    auto next_prio = [&]() -> int {
-        // Priority 0 is reserved ("null"/unset). We keep 1..255 and wrap.
-        if (next_priority <= 0) next_priority = 1;
-        const int p = next_priority;
-        ++next_priority;
-        if (next_priority > 255) next_priority = 1;
-        return p;
+    // THE WRITE SEQUENCE DOES NOT WRAP (WM-4a, AIF-177). It used to run 1..255
+    // and start again at 1, so the 256th write to a record ranked BELOW the
+    // first and COMMIT's highest-wins fold kept a stale value: 300 REPLACEs
+    // under TABLE BUFFER HISTORY ON committed 255 (measured, OW13). A 64-bit
+    // count reaches its end after 1.8e19 writes. 0 stays reserved for "unset".
+    auto next_prio = [&]() -> std::uint64_t {
+        if (next_priority == 0) next_priority = 1;
+        return next_priority++;
     };
 
     // Non-history mode: keep exactly ONE merged snapshot per recno.
@@ -1646,9 +1836,50 @@ int TableBuffer::add_change(std::uint64_t recno, std::uint64_t flags,
         stage_field(entry, field1, new_value, make_null);
     }
 
-    const int assigned = entry.priority;   // capture before the move
+    const std::uint64_t assigned = entry.priority;   // capture before the move
     changes.emplace(recno, std::move(entry));
     return assigned;                        // history: the per-write priority
+}
+
+std::size_t TableBuffer::record_count() const {
+    std::size_t records = 0;
+    for (auto it = changes.begin(); it != changes.end(); it = changes.upper_bound(it->first)) {
+        ++records;
+    }
+    return records;
+}
+
+bool TableBuffer::fold_record(std::uint64_t recno, ChangeEntry& out) const {
+    const auto range = changes.equal_range(recno);
+    if (range.first == range.second) return false;
+    std::vector<const ChangeEntry*> entries;
+    for (auto it = range.first; it != range.second; ++it) entries.push_back(&it->second);
+    std::stable_sort(entries.begin(), entries.end(),
+                     [](const ChangeEntry* a, const ChangeEntry* b) {
+                         return a->priority < b->priority;
+                     });
+    out = ChangeEntry{};
+    out.recno = recno;
+    for (const ChangeEntry* e : entries) {
+        out.dirty_flags |= e->dirty_flags;
+        out.priority = std::max(out.priority, e->priority);
+        for (int i = 0; i < kWords; ++i) out.field_bits[i] |= e->field_bits[i];
+        for (const auto& kv : e->new_values) {
+            out.new_values[kv.first] = kv.second;
+            if (e->is_null(kv.first)) out.null_fields.insert(kv.first);
+            else                      out.null_fields.erase(kv.first);
+        }
+    }
+    return true;
+}
+
+std::size_t TableBuffer::drop_from(std::uint64_t mark) {
+    std::size_t dropped = 0;
+    for (auto it = changes.begin(); it != changes.end(); ) {
+        if (it->second.priority >= mark) { it = changes.erase(it); ++dropped; }
+        else ++it;
+    }
+    return dropped;
 }
 
 

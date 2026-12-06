@@ -1,0 +1,113 @@
+; ============================================================================
+; scope_nav_regression.dts -- LOCATE / CONTINUE / LIST NEXT / INDEX ON on x64
+; ============================================================================
+;
+; The user-manual proof runs of 2026-12-06 found these on build 23452b21:
+;   1. plain CONTINUE after LOCATE never matched (it evaluated "FOR <expr>")
+;   2. LIST NEXT n dropped NEXT and printed the default 20 rows
+;   3. LOCATE walked physical order under an active SET ORDER
+;   4. INDEX ON on an x64 table wrote a .inx the table refuses
+; Owner ruling 2026-12-06 (option A): on x64, INDEX ON <f> TAG <f> adds the
+; tag to the structural CDX, builds it and makes it the controlling order.
+;
+; Markers print LABEL:.T. (validator ScopeNavV1). Transcript fragments graded
+; by the validator, because a marker cannot read console text:
+;   SN_N  "2 record(s) listed (NEXT 2)."    physical, from rec 2
+;         "2 record(s) listed (NEXT 3)."    NEXT 3 visits 3, FOR keeps 2
+;         "(tag=LNAME) listed (NEXT 2)."     ordered
+;         "LIST: NEXT needs a record count"  malformed NEXT refused
+;   SN_R  "INDEX: on an x64 table the index is a CDX tag"  TAG <> field
+;         "2INX is an INX file format"                      INX format token
+;   SN_S  "SN_T.cdx' TAG 'LNAME' (ASC)"   INDEX STATUS reports the order
+;   SN_V  "INDEX: written: sn_v_name.inx"     classic table still writes INX
+;
+; FIXTURE SN_T (x64): ID N(4,0) / LNAME C(10) / GPA N(5,2) / MAJOR C(6)
+;   1 MARTIN 3.75 ARTS   2 ADAMS 2.90 CSCI   3 ZEKE 3.40 ARTS   4 BAKER 3.10 ARTS
+; LNAME order: ADAMS(2) BAKER(4) MARTIN(1) ZEKE(3)
+;
+; Safety: MUTATING (SANDBOX only; tables and their indexes are erased at the end).
+; ============================================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET PATH DBF DBF/SANDBOX
+
+WORKSPACE CLOSE
+CLOSE ALL
+ERASE SN_T CONFIRM
+ERASE SN_V CONFIRM
+
+SELECT 0
+CREATE X64 SN_T (ID N(4,0), LNAME C(10), GPA N(5,2), MAJOR C(6))
+APPEND
+REPLACE ID WITH 1
+REPLACE LNAME WITH "MARTIN"
+REPLACE GPA WITH 3.75
+REPLACE MAJOR WITH "ARTS"
+APPEND
+REPLACE ID WITH 2
+REPLACE LNAME WITH "ADAMS"
+REPLACE GPA WITH 2.9
+REPLACE MAJOR WITH "CSCI"
+APPEND
+REPLACE ID WITH 3
+REPLACE LNAME WITH "ZEKE"
+REPLACE GPA WITH 3.4
+REPLACE MAJOR WITH "ARTS"
+APPEND
+REPLACE ID WITH 4
+REPLACE LNAME WITH "BAKER"
+REPLACE GPA WITH 3.1
+REPLACE MAJOR WITH "ARTS"
+
+; --- 1. CONTINUE after LOCATE, physical order
+GO TOP
+LOCATE FOR GPA > 3
+? "SN_C1_locate_lands_on_rec1:" + (RECNO() = 1)
+CONTINUE
+? "SN_C2_plain_continue_reaches_rec3:" + (RECNO() = 3)
+CONTINUE
+? "SN_C3_plain_continue_reaches_rec4:" + (RECNO() = 4)
+GO TOP
+LOCATE LNAME = ADAMS
+CONTINUE FOR LNAME = ZEKE
+? "SN_C4_continue_for_unquoted_literal:" + (RECNO() = 3)
+
+; --- 2. LIST NEXT
+GO 2
+LIST NEXT 2
+GO 2
+LIST NEXT 3 FOR MAJOR = "ARTS"
+LIST NEXT
+
+; --- 4. INDEX ON on x64: refusals first, then the working form
+INDEX ON LNAME TAG NAMES
+INDEX ON LNAME TAG LNAME 2INX
+INDEX ON LNAME TAG LNAME
+INDEX STATUS
+GO TOP
+? "SN_X1_index_on_set_the_lname_order:" + (LNAME = "ADAMS")
+
+; --- 3. LOCATE and CONTINUE in the active order
+LOCATE FOR MAJOR = "ARTS"
+? "SN_O1_locate_first_in_lname_order_is_baker:" + (LNAME = "BAKER")
+CONTINUE
+? "SN_O2_continue_in_order_is_martin:" + (LNAME = "MARTIN")
+CONTINUE
+? "SN_O3_continue_in_order_is_zeke:" + (LNAME = "ZEKE")
+GO TOP
+LIST NEXT 2
+
+; A second tag into the same container, descending.
+INDEX ON GPA TAG GPA DESC
+GO TOP
+? "SN_X2_second_tag_desc_top_is_martin:" + (LNAME = "MARTIN")
+
+; --- classic table: INDEX ON still writes an INX
+SELECT 1
+CREATE VFP SN_V (ID N(4,0), NAME C(8))
+INDEX ON NAME TAG sn_v_name
+
+CLOSE ALL
+ERASE SN_T CONFIRM
+ERASE SN_V CONFIRM

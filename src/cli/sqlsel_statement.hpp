@@ -21,6 +21,7 @@
 
 #include <string>
 #include "sqlsel/query_result.hpp"
+#include "sqlsel/statement_result.hpp"
 
 namespace sqlsel {
 
@@ -32,6 +33,13 @@ bool try_execute_select(const std::string& tail);
 // with the keyword-optional SQLSEL form; INSERT/UPDATE/DELETE and transaction
 // control require their SQL keyword.
 bool try_execute_statement(const std::string& statement);
+
+// WM-2 (AIF-177): run INSERT/UPDATE/DELETE/BEGIN/COMMIT/ROLLBACK and return the
+// structured result. The CLI lines are still printed, byte-identical, in the
+// same order; lower layers (journal, commit) still print directly until WM-3
+// gives them a sink. Anything else returns NotAStatement and runs nothing.
+// try_execute_statement is this call plus the SELECT fallback.
+StatementResult execute_dml_statement(const std::string& statement);
 
 // SET MODE uses this to prevent a live SQL transaction from being orphaned by
 // changing command languages before COMMIT or ROLLBACK.

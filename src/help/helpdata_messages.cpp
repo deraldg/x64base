@@ -352,7 +352,8 @@ const std::vector<MessageDef>& all_messages()
             "  SET MODE [TO] NATIVE|SQL|OTHER\n"
             "  SET NEAR ON|OFF\n"
 #if DOTTALK_HAS_XINDEX
-            "  SET ORDER TO <tag|0>\n"
+            "  SET ORDER TO [TAG] <tag> [ASC|DESC]\n"
+            "  SET ORDER TO 0\n"
 #endif
             "  SET PAGING ON|OFF\n"
             "  SET PARALLEL\n"
@@ -2473,7 +2474,7 @@ const std::vector<MessageDef>& all_messages()
             "COMMAND:INDEX",
             "USAGE",
             "INFO",
-            "Usage: INDEX ON <field> TAG <name> [ASC|DESC] [1INX|2INX]\n   Field-number tokens are also accepted by the parser.\nDefaults: ASC, 2INX\nExamples:\n  INDEX ON LNAME TAG students\n  INDEX ON LNAME TAG students DESC\n  INDEX ON LNAME TAG students DESC 2INX\nNotes:\n  - INDEX requires an open table except for INDEX USAGE.\n  - Deleted records are excluded.\n  - TAG resolves through the INDEXES path and must name an .inx target."
+            "Usage: INDEX ON <field> TAG <name> [ASC|DESC] [1INX|2INX]\n   Field-number tokens are also accepted by the parser.\nDefaults: ASC, 2INX\nExamples:\n  INDEX ON LNAME TAG students\n  INDEX ON LNAME TAG students DESC\n  INDEX ON LNAME TAG students DESC 2INX\nNotes:\n  - INDEX requires an open table except for INDEX USAGE.\n  - Deleted records are excluded.\n  - TAG resolves through the INDEXES path and must name an .inx target.\n  - On an x64 table the tag goes into the table's CDX instead: TAG must be the field name, and the new tag becomes the controlling order."
         },
         {
             MessageId::IndexInvalidTagPathText,
@@ -9840,7 +9841,8 @@ const std::vector<MessageTextDef>& all_message_texts()
             "  SET MODE [TO] NATIVE|SQL|OTHER\n"
             "  SET NEAR ON|OFF\n"
 #if DOTTALK_HAS_XINDEX
-            "  SET ORDER TO <tag|0>\n"
+            "  SET ORDER TO [TAG] <tag> [ASC|DESC]\n"
+            "  SET ORDER TO 0\n"
 #endif
             "  SET PAGING ON|OFF\n"
             "  SET PARALLEL\n"
@@ -10142,7 +10144,7 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::ContinueUsageText,     "en-US", "Usage:\n  CONTINUE\n  CONTINUE USAGE\n  CONTINUE FOR <expr>" },
         { MessageId::FindUsageText,         "en-US", "Usage:\n  FIND USAGE\n  FIND <text>\n  FIND <field> <text>\n  FIND <text> IN <field>\nNotes:\n  - FIND requires an open table except for FIND USAGE.\n  - FIND delegates to SEEK when the active order can satisfy the request.\n  - Otherwise FIND scans the requested field and positions on the found record." },
         { MessageId::SeekUsageText,         "en-US", "Usage:\n  SEEK USAGE\n  SEEK <value> IN <field> [TRACE ON|OFF]\n  SEEK <field> = <value> [TRACE ON|OFF]\n  SEEK <field> <value>   [TRACE ON|OFF]\n  SEEK <value>           (uses active order/tag when set)\n  SEEK TRACE ON|OFF\nNotes:\n  SEEK requires an open table except for SEEK USAGE.\n  SEEK <value> uses the active order/tag when one is set." },
-        { MessageId::IndexUsageText,        "en-US", "Usage: INDEX ON <field> TAG <name> [ASC|DESC] [1INX|2INX]\n   Field-number tokens are also accepted by the parser.\nDefaults: ASC, 2INX\nExamples:\n  INDEX ON LNAME TAG students\n  INDEX ON LNAME TAG students DESC\n  INDEX ON LNAME TAG students DESC 2INX\nNotes:\n  - INDEX requires an open table except for INDEX USAGE.\n  - Deleted records are excluded.\n  - TAG resolves through the INDEXES path and must name an .inx target." },
+        { MessageId::IndexUsageText,        "en-US", "Usage: INDEX ON <field> TAG <name> [ASC|DESC] [1INX|2INX]\n   Field-number tokens are also accepted by the parser.\nDefaults: ASC, 2INX\nExamples:\n  INDEX ON LNAME TAG students\n  INDEX ON LNAME TAG students DESC\n  INDEX ON LNAME TAG students DESC 2INX\nNotes:\n  - INDEX requires an open table except for INDEX USAGE.\n  - Deleted records are excluded.\n  - TAG resolves through the INDEXES path and must name an .inx target.\n  - On an x64 table the tag goes into the table's CDX instead: TAG must be the field name, and the new tag becomes the controlling order." },
         { MessageId::IndexInvalidTagPathText, "en-US", "invalid TAG path '{tag}'." },
         { MessageId::IndexUseBareNameHintText, "en-US", "Use a bare name (TAG students), an absolute path, or a slot path:" },
         { MessageId::IndexUnknownFieldText, "en-US", "unknown field '{field}'." },

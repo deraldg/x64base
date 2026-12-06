@@ -1,0 +1,275 @@
+# x64base ODBC driver: release notes
+
+Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
+
+## 0.3.2 nolmdb and lmdb -- 2026-12-06 (tags `odbc-v0.3.2-nolmdb`, `odbc-v0.3.2-lmdb`)
+
+**Fixed: a blank number reads as NULL.** A blank N or F field (an xBase
+numeric with no digits, such as a top employee's REPORTS_TO) used to come back
+as empty text, or as SQLSTATE 22018 when read as a number. Microsoft Access
+threw on the row and .NET raised "input string was not in a correct format".
+Opening Cascade ERP in Access, 5 of 43 tables failed this way. Owner ruling
+2026-12-05: it now reads as SQL NULL in both flavors, always, with no
+diagnostic and no connection setting. This is not D1: a blank date or logical
+is still refused by default (attribute 12001 opts it into NULL). NULL is not
+zero, and SQLSEL filtering is unchanged.
+
+**Verified** on Windows x64, MSVC Release: inspection nolmdb 201 PASS
+(`tools/odbc_inspect/reports/ODBC_INSPECTION_20261205-190222.md`), lmdb 209
+PASS (`ODBC_INSPECTION_20261205-190344.md`), each with driver CTest and four
+new probes (`type.numeric-blank-null`, `-as-number`, `-where`,
+`dotnet.numeric-blank`). Access 16 (64-bit) over the installed 0.3.2 nolmdb:
+all 43 Cascade ERP linked tables open, row counts unchanged, blank numbers
+shown as empty cells.
+
+## 0.3.1 nolmdb and lmdb -- 2026-12-06 (tags `odbc-v0.3.1-nolmdb`, `odbc-v0.3.1-lmdb`)
+
+**Fixed: LMDB numeric index order.** In 0.3.0 (and in the CLI before it) an
+LMDB index tag on a numeric field (N, F, I, B, Y) ordered its keys as text:
+40, 10, 30, 5, -3, 100, 2.5 walked -3, 10, 100, 2.5, 30, 40, 5. SEEK found
+the right rows, but GO TOP, SKIP and every ordered read did not follow the
+numbers. The engine now stores numeric keys in numeric order, negatives and
+decimals included, and the lmdb driver writes the same keys.
+
+**Rebuild your LMDB indexes.** An LMDB index built before this fix that has a
+numeric tag is refused, in the CLI and the driver, with "built before numeric
+keys were stored in numeric order ... run BUILDLMDB". Open the table in the
+CLI and run `BUILDLMDB AUTO` once. Indexes whose tags are all character or
+date fields are not affected. A numeric key is now 34 bytes whatever the
+field width, so an index with numeric tags grows: a 5.5 million row table
+with two N tags filled a 1100 MiB map and needed `BUILDLMDB MAPSIZE 3072M
+AUTO`. If BUILDLMDB reports `MDB_MAP_FULL`, rerun it with a larger MAPSIZE.
+
+**Also changed (engine and CLI):** SEEK on a numeric field compares numbers,
+so `SEEK 30` finds 30.00; a blank I, B or Y field keys as zero, which removes a
+stale index entry a Y tag could keep after APPEND.
+
+The nolmdb flavor changes only its version (`00.03.0001 nolmdb`).
+
+**Verified** on Windows x64, MSVC Release: inspection nolmdb 197 PASS
+(`tools/odbc_inspect/reports/ODBC_INSPECTION_20261205-175147.md`), lmdb 205
+PASS (`ODBC_INSPECTION_20261205-175359.md`); driver CTest 5/5 in each flavor;
+engine CTest 51/51, journal 121/121, the 18 SQLSEL specs, the curated suite
+39/39 and the numeric order probe 26/26
+(`labtalk/proofs/runs/20261206_lmdb_numeric_order/`).
+
+## 0.3.0 nolmdb and lmdb -- 2026-12-06 (tags `odbc-v0.3.0-nolmdb`, `odbc-v0.3.0-lmdb`)
+
+Two flavors from one source, released together. Pre-release: no installer,
+Windows x64 only.
+
+**New: the lmdb flavor (WM-14).** `x64base_odbc_lmdb.dll` writes tables whose
+CDX index lives in LMDB, which 0.2.0 refused. Every tag is kept current inside
+the commit, in one LMDB transaction, and a CLI in another process sees each
+row in `SEEK` and `SET ORDER` as soon as the write is committed. LMDB is built
+into the DLL; there is no `lmdb.dll` to install. It has its own file name, so
+it registers beside the nolmdb flavor under its own driver name.
+`SQL_DRIVER_VER` answers `00.03.0000 lmdb`.
+
+- A missing LMDB index (the `.cdx` without its `lmdb\<table>.cdx.d`) refuses
+  the write `HY000` and names `BUILDLMDB`.
+- After a crash whose recovery wrote rows past the LMDB index, the index is
+  marked needs-rebuild: writes to that table are refused `HY000` and the CLI
+  refuses the index at `SET ORDER` until `BUILDLMDB` rebuilds it and clears
+  the mark.
+- On a network share, LMDB-indexed tables stay read-only (`0A000`).
+
+**nolmdb flavor.** Unchanged apart from the version (`00.03.0000 nolmdb`) and
+a clearer refusal on an LMDB-indexed table, which now says the lmdb flavor
+writes it.
+
+**Engine and CLI change.** The needs-rebuild mark is a new line,
+`NEEDS_REBUILD=1`, in the CDX `.meta` sidecar. The CLI refuses a marked index
+at `SET ORDER`, `USE` skips attaching it, and `BUILDLMDB` clears it. Only the
+driver sets the mark, in either flavor: when its recovery replays rows into a
+table with an LMDB index, or a decided commit was not fully applied.
+
+**Found:** an LMDB tag on a numeric field orders its keys as text
+(10, 30, 40, 5), in the CLI as well as through the driver. SEEK is correct.
+Fixed in 0.3.1.
+
+**Verified** on Windows x64, MSVC Release: inspection nolmdb 197 PASS
+(`tools/odbc_inspect/reports/ODBC_INSPECTION_20261205-171550.md`), lmdb 205
+PASS (`ODBC_INSPECTION_20261205-171748.md`, nine new `lmdb.*` probes); driver
+CTest 5/5 in each flavor; engine gates CTest 51/51, journal 121/121, the 18
+SQLSEL specs and the curated suite (`labtalk/proofs/runs/20261206_aif177_wm14_gates/`).
+
+## 0.2.0 nolmdb -- 2026-12-06, first versioned release (tag `odbc-v0.2.0-nolmdb`)
+
+The first release with a version number. It is everything in the 2026-12-05
+entries below, from the first write release through network shares, under
+one name. Pre-release: no installer, Windows x64 only.
+
+**Version and flavor.** `SQLGetInfo(SQL_DRIVER_VER)` and `SQL_DBMS_VER` now
+answer `00.02.0000 nolmdb` (they said `00.01.0000` since the read-only spike),
+and the DLL's file properties say `0.2.0 nolmdb`. "nolmdb" is the flavor: this
+driver keeps indexes in files only (CNX, INX, native CDX) and does not link or
+load LMDB. A second flavor, `lmdb`, comes with WM-14 and gets its own release;
+both stay available, so a site that does not want LMDB keeps this one.
+
+**What it does,** in one place: read SELECT over x64, dBASE, FoxPro and VFP
+tables; with `ACCESS=READWRITE`, INSERT, UPDATE and DELETE on x64 tables with
+transactions, crash recovery and the engine's cross-process locks; text and
+binary memo writes; CNX indexes kept current; named DSNs; .NET, Access linked
+tables, LibreOffice Base and Excel measured; data roots on network shares,
+with locks that respect the host that wrote them.
+
+**Not in it:** writes to dBASE, FoxPro or VFP tables, or to tables indexed in
+LMDB (`0A000`); DDL; isolation levels other than READ COMMITTED; reading
+datetime (T) columns; a setup dialog or an installer.
+
+**Two machines (WM-12).** On 2026-12-06 Derald ran the two-machine lock check
+between Grimwood and a second Windows 10 machine over a share and reported it
+correct. Its log folder was cleaned up before the result was recorded, so the
+logs were not kept; the measured record is WSL beside Windows and SMB through
+the local admin share.
+
+**Verified** on Windows x64, MSVC Release: inspection harness 197 PASS (report `tools/odbc_inspect/reports/ODBC_INSPECTION_20261205-161646.md`, which shows `SQL_DRIVER_VER` `00.02.0000 nolmdb`); driver CTest 5/5.
+The engine code is unchanged since WM-12's gates (CTest 51/51, journal 121/121,
+the 18 SQLSEL specs, the curated suite).
+## 2026-12-05 -- network shares (AIF-177, WM-12)
+
+**Changed**
+
+- A data root on a network share (a UNC path or a mapped drive) is written
+  like a local one. It used to be refused `HY000`.
+- Lock files record the host that wrote them. A lock whose process has died
+  is cleared automatically only on that host; from any other machine it is
+  refused `40001`, naming the host ("held from host NAME"). WSL counts as its
+  own host. Fixes AIF-178 F-4, where one machine could take another's live
+  lock. The CLI has the same rule, and its start-up sweep no longer deletes a
+  lock file it cannot read.
+
+**Not yet claimed**
+
+- A run between two physical machines (measured so far: WSL beside Windows,
+  and SMB through the local admin share). Since run by Derald and reported
+  correct, logs not kept: see 0.2.0 above.
+
+## 2026-12-05 -- the client matrix: .NET, Access, LibreOffice (AIF-177, WM-11)
+
+**New**
+
+- Named data sources: `DSN=` in a connection string and `SQLConnect`. A
+  per-user DSN works without an administrator (`docs/manuals/user/odbc.md`,
+  section 3).
+- `SQLSpecialColumns` (the PRIMARY key as the best row identifier) and
+  `SQLStatistics` (the PRIMARY key as a unique index named PRIMARY), which
+  Access needs before it lets a linked table be edited.
+- ODBC 2 applications (Access declares `SQL_OV_ODBC2`): the old date type
+  codes, and dates fetched as `SQL_C_DATE` or `SQL_C_TIMESTAMP`.
+- Timestamp parameters (`SQL_C_TYPE_TIMESTAMP`, what .NET binds for a
+  `DateTime`): into a date at midnight, into a datetime (T) as UTC; a time of
+  day into a date is refused `22007`, fractional seconds `22008`.
+- Column attributes a client needs to generate its own UPDATE and DELETE
+  (.NET `OdbcCommandBuilder`): the base table name, updatable, auto-unique for
+  the PRIMARY key; and a prepared SELECT can be described before it runs.
+
+**Changed**
+
+- Integer N fields are typed by width: N(<=4,0) SMALLINT, N(<=9,0) INTEGER,
+  N(<=18,0) BIGINT (was BIGINT for all). Owner ruling 2026-12-05.
+- An INSERT that leaves out the PRIMARY key now gets it minted, as APPEND
+  does (it used to store a blank key). Fixed in the engine, so the CLI's
+  `SQLSEL INSERT` too.
+
+**Not supported (recorded)**
+
+- Isolation levels other than READ COMMITTED (`HYC00`).
+- `SQLStatistics` does not list index tags (CNX, CDX, INX) yet.
+- No setup dialog (`ConfigDSN`): a DSN is written in the registry.
+- DBeaver Community has no ODBC.
+
+## 2026-12-05 -- empty string into a date column refused (AIF-177)
+
+- `''` into a date column, literal or parameter, is now refused `22007`, the
+  mirror of reading a blank date. It used to store a blank date that could
+  not then be read back. CLI SQL (`SQLSEL INSERT` / `UPDATE`) refuses it
+  the same way, so SQL behaves the same in both; native xBase commands still
+  write blank dates.
+
+## 2026-12-05 -- binary memos and data-at-execution (AIF-177, WM-10b)
+
+- `SQLParamData`, `SQLPutData` and `SQLCancel`: a parameter bound
+  `SQL_DATA_AT_EXEC` / `SQL_LEN_DATA_AT_EXEC(n)` is sent in pieces after
+  `SQL_NEED_DATA`, text or binary.
+- `SQL_C_BINARY` parameters write binary memo columns, INSERT or UPDATE, as a
+  new Binary memo object holding exactly the bytes. A binary parameter
+  anywhere else is refused (`07006` in a WHERE, `0A000` into a text column).
+- A binary memo is still refused `0A000` from SQL text, which cannot carry
+  its bytes.
+
+## 2026-12-05 -- memo writes (AIF-177, WM-10)
+
+- INSERT and UPDATE write text memo columns on x64 tables, copy-on-write:
+  each write is a new memo object, synced to disk before the commit is
+  decided, and the old object is kept. Long values bound in one buffer work.
+- Refused `0A000`: binary memos, memos holding an engine container (MiniDB,
+  workspace snapshot), and container values. `SQLPutData` stays `HYC00`.
+- Fixed in the engine (the CLI too): two processes writing memos to one table
+  could overwrite each other's memo objects, and after a crash the memo store
+  could give out an id twice. Both measured, both fixed.
+
+## 2026-12-05 -- first write release (AIF-177, WM-1..WM-9, WM-13)
+
+The driver can now change data. Until this release it was read-only.
+
+**New**
+
+- `ACCESS=READWRITE` in the connection string makes a connection writable.
+  Read-only stays the default; DML there is refused `25006`.
+- INSERT (several rows per VALUES), UPDATE and DELETE (WHERE required) on x64
+  tables, through `SQLExecDirect` or `SQLPrepare`, with parameters.
+  `SQLRowCount` is exact.
+- Transactions: autocommit, or `SQL_ATTR_AUTOCOMMIT` off and `SQLEndTran`.
+  Several tables commit together. A SELECT in a transaction sees its own
+  rows. A failed statement does not end the transaction; a failed commit or a
+  lock conflict rolls it back (`40001` = retry). Isolation READ COMMITTED.
+- Two writers, readers during a commit and the CLI are coordinated by the
+  engine's locks: never a torn read, never two writers on one table.
+- CNX indexes are kept current for every tag on every write.
+- Crash recovery: a commit interrupted after its decision is finished by the
+  next read-write connection or CLI `USE`; a read-only connection refuses
+  that table rather than show stale rows.
+
+**Refused, on purpose** (each with a message): writes to dBASE, FoxPro and VFP
+tables, to tables indexed in LMDB, to memo columns, on a network share, and
+SQL-text BEGIN/COMMIT/ROLLBACK. UPDATE or DELETE without WHERE.
+
+**Known limits**
+
+- A blank date written with `''` cannot be read back over ODBC (`22007`). Use
+  NULL in a nullable field. (Since the later 2026-12-05 release `''` into a
+  date column is refused `22007` instead.)
+- Datetime (T) columns can be written but not yet read.
+- Field names STATUS, STATE, PRICE, AMOUNT, BALANCE, GPA, AGE and DRIVER_AGE
+  carry engine-wide value rules (`23000`).
+- The copy of the driver Excel loads (`C:\ProgramData\x64base\odbc`) is not
+  updated by a build; copy the new DLL there from an elevated shell with
+  Excel closed.
+
+**Changed behaviour a client might notice**
+
+- DML used to be refused `0A000` on every connection; it is now `25006` on a
+  read-only connection.
+- `SQL_ATTR_AUTOCOMMIT` off used to be refused; it is now accepted.
+- `SQL_DBMS_NAME` no longer says "read-only"; `SQL_TXN_CAPABLE` is
+  `SQL_TC_DML`.
+
+**Fixed in the engine along the way** (these affect the CLI too; list and
+evidence in `docs/maintenance/X64BASE_ODBC_CODEVELOPMENT_CLI_GAINS_V1.md`):
+CNX tags other than the active order went stale on writes; a committed
+transaction could be deleted by `USE` when its decision lived in another data
+root; recovery left CNX indexes stale; history-mode buffers wrapped at 255
+writes; `CTOD('01/15/2024')` returned blank; CALCWRITE cut values before
+checking them; VFP and dBASE INX re-sort at COMMIT; a Windows lock-sidecar leak.
+
+**Verified** on Windows x64, MSVC Release: inspection harness 164 PASS,
+driver CTest 5/5, full CTest 51/51, journal version gate 121/121, the 18
+SQLSEL specs and the curated regression suite.
+
+## Before 2026-12-05 -- read-only releases (ODBC-004..ODBC-018)
+
+SELECT over x64, dBASE, FoxPro and VFP tables; catalog functions; parameter
+markers; Excel and Power Query; text and binary memo reads. Recorded in
+`docs/maintenance/X64BASE_ODBC_SQLSEL_SEAM_HANDOFF_V1.md`, section 12.

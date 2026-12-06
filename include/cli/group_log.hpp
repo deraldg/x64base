@@ -69,6 +69,15 @@ bool decide_committed(const std::string& key, int members, std::string* err);
 // FALSE for an unknown key, which is presumed abort and is the common answer.
 bool is_committed(const std::string& key);
 
+// WM-9 (AIF-177): the same question for a member journal of the table at
+// `dbf_path`. Asks the SYS slot's catalog first, then, if the key is not
+// there, the catalog of the table's own data root: the nearest folder at or
+// above the table whose sys/ holds GROUPS.dbf -- the rule the ODBC driver uses
+// to choose where it writes its decisions. A key is unique across processes,
+// so finding it in either catalog is the decision; absent from both is still
+// presumed abort.
+bool is_committed(const std::string& key, const std::string& dbf_path);
+
 // How many decision rows the catalog holds. For arms and for an operator; no
 // part of recovery reads it.
 long long decision_count();

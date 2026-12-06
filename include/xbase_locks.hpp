@@ -45,8 +45,18 @@ struct Owner {
     bool operator!=(const Owner& o) const noexcept { return id != o.id; }
 };
 
-// Returns the process/session owner token (singleton per process).
+// Returns the process/session owner token (singleton per process) -- or, on a
+// thread that has set an acting owner below, that owner.
 const Owner& current_owner();
+
+// WM-3e-3 (AIF-177): the owner THIS THREAD acts as, for every call that takes
+// the default owner (try_lock_table(a), the commit's table fence and record
+// locks, release_held). An ODBC connection's DML context sets its own owner
+// while one of its statements runs, so the commit it drives fences and locks
+// the tables as the connection that took them, not as the process. Null
+// restores the process owner. Returns the prior value, for the caller to put
+// back. The CLI never sets it.
+const Owner* set_acting_owner(const Owner* owner) noexcept;
 
 // Set the member recorded on this process's owner token.
 //
@@ -85,6 +95,11 @@ struct LockHolder {
     std::string owner_id;
     std::string member;
     bool        has_member{false};
+    // WM-6 (AIF-177, OW4 option A). Table locks only: `intent` is a write-intent
+    // lock (the body says kind=intent), `pending` means its owner has started
+    // to commit (the `<table>.lock.pending` sidecar exists).
+    bool        intent{false};
+    bool        pending{false};
 };
 
 bool table_lock_holder (const DbArea& a, LockHolder* out);
@@ -115,15 +130,47 @@ std::vector<LockHolder> reader_lock_holders(const DbArea&);
 // The name must NOT start with "<table>.dbf.lock." -- that prefix is the record
 // and reader sidecar namespace scanned by the table fence, and a journal lock
 // there would read as a foreign record lock.
-bool try_lock_path(const std::string& lock_path, const Owner& owner, std::string* err = nullptr);
+// Optional structured cause; never infer contention from the human-readable err.
+// Malformed owners remain fail-closed contention; filesystem read errors are Io,
+// except a lock its owner releases mid-check (gone, or Windows delete-pending),
+// which is Contended (WM-1 owner ruling 2026-12-04).
+enum class PathLockFailure { None, Contended, Io };
+bool try_lock_path(const std::string& lock_path, const Owner& owner,
+                   std::string* err = nullptr, PathLockFailure* failure = nullptr);
 bool unlock_path  (const std::string& lock_path, const Owner& owner, std::string* err = nullptr);
 // True when the sidecar exists; `out` receives what the file records.
 bool path_lock_holder(const std::string& lock_path, LockHolder* out);
+
+// -------- The stale rule, for sweeps (WM-12, AIF-178 F-4) ---------------------
+// True only when the sidecar is readable, was written on THIS host (by host id,
+// or for an older writer by the host name in its owner token), and its pid is
+// not alive here. A lock from another host -- a network share -- or one that
+// cannot be read is never stale to this process.
+bool sidecar_owner_provably_dead(const std::string& lock_path);
+// True when the sidecar was written on this host by this process's pid.
+bool sidecar_from_this_process(const std::string& lock_path);
 
 // -------- Table locks --------------------------------------------------------
 // New owner-aware API:
 bool try_lock_table(DbArea& a, const Owner& owner, std::string* err = nullptr);
 bool unlock_table   (DbArea& a, const Owner& owner, std::string* err = nullptr);
+
+// -------- The write-intent ladder (WM-6, AIF-177, OW4 option A) ---------------
+// A SQL transaction's table lock. Toward WRITERS it is the table lock: another
+// owner's table lock, record lock or intent lock is refused while it is held.
+// Toward READERS it is new: reader leases (try_lock_read) may still be taken,
+// so a transaction left open does not shut out every reader. Readers already
+// present do not stop it either. Unlocked with unlock_table.
+bool try_lock_table_intent(DbArea& a, const Owner& owner, std::string* err = nullptr);
+// Commit step one, before any write-ahead marker. The owner must hold the
+// table lock. Publishes `<table>.lock.pending` FIRST, so no new reader lease
+// can be taken, THEN looks for foreign reader leases. Any found: the pending
+// sidecar is removed again and the call fails (Conflict -- the commit is
+// refused, 40001). Success means no foreign reader holds a lease and none can
+// take one until clear_commit_pending or unlock_table. No waiting either way.
+bool try_mark_commit_pending(DbArea& a, const Owner& owner, std::string* err = nullptr,
+                             ReadLockFailure* failure = nullptr);
+bool clear_commit_pending(DbArea& a, const Owner& owner, std::string* err = nullptr);
 bool is_table_locked(const DbArea& a, std::string* owner_out); // owner string if locked
 
 // Back-compat shims (behave as "current_owner"):

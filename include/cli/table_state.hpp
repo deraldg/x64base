@@ -20,6 +20,9 @@
 #include <string>
 
 #include "xbase.hpp"  // for xbase::MAX_AREA
+#include <memory>     // WM-3d: TableStateStorePtr
+
+namespace xbase { namespace locks { struct Owner; } }
 
 namespace dottalk::table {
 
@@ -47,7 +50,7 @@ enum ChangeType : std::uint64_t {
 struct ChangeEntry {
     std::uint64_t              recno         = 0;   // RECNO64: 1-based; 0 = unset
     std::uint64_t              dirty_flags   = 0;
-    int                        priority      = 0;       // higher = newer
+    std::uint64_t              priority      = 0;       // write sequence: higher = newer; 0 = unset (WM-4a)
     std::uint64_t              field_bits[kWords]{};
     std::map<int, std::string> new_values;              // field1 → new value
     // AIF-169 P3b: fields staged as SQL NULL. A field here ALSO has a
@@ -66,7 +69,7 @@ public:
 
     bool                            history_enabled = false;  // true = keep full history, false = keep only latest
     std::multimap<std::uint64_t, ChangeEntry> changes;
-    int                             next_priority = 0;
+    std::uint64_t                   next_priority = 0;   // next write sequence; never wraps (WM-4a)
 
     bool empty() const { return changes.empty(); }
 
@@ -76,13 +79,28 @@ public:
     }
 
     // Returns the priority assigned to the resulting entry: in history mode the
-    // new per-write priority (1..255), in non-history mode 1. 0 means "not added"
+    // new per-write sequence (1, 2, 3, ... a 64-bit count that does not wrap;
+    // WM-4a, AIF-177), in non-history mode 1. 0 means "not added"
     // (buffer full). Callers use this to journal full-fidelity retained edits.
     // make_null (AIF-169 P3b) stages field1 as SQL NULL; new_value is ignored.
-    int add_change(std::uint64_t recno, std::uint64_t flags,
+    std::uint64_t add_change(std::uint64_t recno, std::uint64_t flags,
                    const std::uint64_t* source_field_bits = nullptr,
                    int field1 = 0, const std::string& new_value = "",
                    bool make_null = false);
+
+    // WM-4b (AIF-177). The distinct records held: the capacity unit since WM-4a.
+    std::size_t record_count() const;
+
+    // WM-4b. One record's entries merged the way COMMIT folds them: flags and
+    // field bits OR'd, and per field the newest write wins (a NULL write and a
+    // value write displace each other). False when the record holds nothing.
+    bool fold_record(std::uint64_t recno, ChangeEntry& out) const;
+
+    // WM-4b statement savepoint. Drops every entry whose write sequence is at
+    // or after `mark` (a value of next_priority read before the statement
+    // staged anything). Meaningful in history mode only: snapshot entries all
+    // carry 1. Returns the number of entries dropped.
+    std::size_t drop_from(std::uint64_t mark);
 };
 
 // Per-area state
@@ -244,8 +262,33 @@ void set_area_file_resolver(AreaFileResolver resolver);
 // Implemented WAL hooks. Each is a no-op returning true when persistence mode is
 // not RamJournal, so callers can invoke them unconditionally; when RamJournal is
 // active they do real durable work. (These were placeholders once; they are not now.)
-bool journal_note_buffer_on(int area0, const std::string& table_name = std::string{});
+enum class JournalOpenCause { None, SameProcessArea, ForeignOwner, UnrecoveredCommit, Io };
+struct JournalOpenRefusal {
+    JournalOpenCause cause = JournalOpenCause::None;
+    std::string reason;
+};
+// Optional structured refusal is reset on every call, including persistence-off.
+bool journal_note_buffer_on(int area0, const std::string& table_name = std::string{},
+                            JournalOpenRefusal* refusal = nullptr);
 bool journal_note_change(int area0, const ChangeEntry& entry);
+
+// WM-4b (AIF-177) statement savepoint on the redo log. journal_mark records
+// where the log ends now; journal_truncate_to cuts it back to that point, so a
+// statement that failed half way leaves no redo line behind. Truncation is
+// required, not tidiness: recovery replays every line under a decision.
+//
+// A mark on an area that is not journaling is valid and its truncation is a
+// no-op. A mark is INVALID when the log is refused or its handle is not open:
+// there is then no length to return to, and the caller must treat the
+// statement's failure as the transaction's. Truncation refuses a prepared log.
+struct JournalMark {
+    bool          valid {false};
+    bool          journaling {false};
+    long long     offset {0};
+    std::uint64_t change_count {0};
+};
+JournalMark journal_mark(int area0);
+bool journal_truncate_to(int area0, const JournalMark& mark);
 // Write-ahead: append the COMMIT marker and durably fsync the redo log BEFORE the
 // buffered changes are applied to the DBF. Returns false if the durable sync
 // fails (caller must abort the commit). No-op (true) unless RamJournal is active.
@@ -350,6 +393,20 @@ struct RecoverStats {
 
 bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out = nullptr);
 
+// WM-7c (AIF-177, s10). What an opener that must not replay (a read-only ODBC
+// connection) needs to know about `<dbf>.tbj`, without replaying or removing
+// it. The journal's owner lock is taken and given back to test liveness, as
+// recovery does; nothing else is written.
+//   None           no log, or one that never reached a decision (no C, or a P
+//                  the group log did not decide): the DBF holds committed truth
+//   InProgress     the log's writer is alive (this process or another): its
+//                  transaction is still staging or applying, and readers are
+//                  governed by the table locks (WM-6), not by this log
+//   NeedsRecovery  a decided transaction that no live writer will finish (or
+//                  a log this build cannot judge): the DBF may be stale
+enum class JournalOnOpen { None, InProgress, NeedsRecovery };
+JournalOnOpen inspect_table_buffer_journal(const std::string& dbf_path);
+
 // Write one staged field into the CURRENT record of `area` (AIF-169 P3b). The
 // rule WAL replay uses (COMMIT writes the same rule out inline in
 // cmd_commit.cpp, so the field-write gate still sees COMMIT's own set(); this
@@ -395,6 +452,51 @@ std::uint64_t next_insert_key(int area0, std::uint64_t rec_count);
 inline bool in_range(int area0) {
     return area0 >= 0 && area0 < xbase::MAX_AREA;
 }
+
+// ---------------------------------------------------------------------------
+// WM-3d (AIF-177): WHOSE buffers and journals.
+//
+// Every function above takes an area index and reads one store of AreaState.
+// There used to be exactly one, so a second SQL connection in the same process
+// would have staged into the CLI's work areas. Now there is a store per
+// connection: the CLI's default store (indexes are its work-area slots, locks
+// are taken as the process owner, exactly as before) and any number made by
+// create_table_state_store(), each with its own lock owner and its own index
+// space. TableStateStoreScope makes one current on this thread; with none, the
+// default is current. Nothing that runs under the default store changes.
+//
+// Index meaning in a created store is the creator's: an ODBC connection hands
+// out its own 0..MAX_AREA-1. The work-area resolver (set_area_file_resolver)
+// is the CLI's and serves only the default store; a created store resolves a
+// journal's table through the path journal_note_buffer_on was given.
+class TableStateStore;
+struct TableStateStoreDeleter {
+    void operator()(TableStateStore* store) const noexcept;
+};
+using TableStateStorePtr = std::unique_ptr<TableStateStore, TableStateStoreDeleter>;
+
+// A new, empty store whose journal locks are taken as `owner`.
+TableStateStorePtr create_table_state_store(const xbase::locks::Owner& owner);
+
+// The owner the CURRENT store locks its journals under: the process owner for
+// the default store.
+const xbase::locks::Owner& store_lock_owner();
+
+// Makes `store` current on this thread (null = the default store). The
+// low-level form of TableStateStoreScope, for a caller that keeps its own
+// prior value (sqlsel::DmlContextScope).
+void set_current_table_state_store(TableStateStore* store) noexcept;
+
+class TableStateStoreScope {
+public:
+    explicit TableStateStoreScope(TableStateStore* store) noexcept;  // null = no change
+    ~TableStateStoreScope();
+    TableStateStoreScope(const TableStateStoreScope&) = delete;
+    TableStateStoreScope& operator=(const TableStateStoreScope&) = delete;
+
+private:
+    TableStateStore* prior_;
+};
 
 // Debug helper
 void test_add_change(int area0, std::uint64_t recno, std::uint64_t flags = CHANGE_UPDATE,

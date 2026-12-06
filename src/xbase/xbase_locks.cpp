@@ -21,6 +21,9 @@
 #include <sstream>
 #include <atomic>
 #include <mutex>
+#include <thread>
+#include <cctype>
+#include <cstdint>
 #include <locale>   // AIF-116: imbue(classic) on the owner-string and sidecar writers
 
 #ifdef _WIN32
@@ -38,19 +41,90 @@ namespace fs = std::filesystem;
 
 namespace xbase::locks {
 
-// ---------------- process/session owner --------------------------------------
+// ---------------- this host ---------------------------------------------------
+//
+// WM-12 (AIF-177; AIF-178 F-4). A pid means something only on the machine that
+// issued it. The stale rule used to test a lock's recorded pid HERE whatever
+// machine wrote the lock, so on a network share a live lock written by another
+// host -- whose pid does not exist here -- was judged stale and taken: two
+// writers in one table. A host name is not enough to tell machines apart:
+// measured 2026-12-05, WSL reports the same host name as the Windows host it
+// runs on ("Grimwood"), and the two have separate pid spaces on one shared
+// D: drive. So each lock now records a HOST ID derived from the machine's own
+// identity, and a pid is tested only when the lock was written on this host.
+//
+//   Windows: "win-" + hash of the computer name and the serial number of the
+//            Windows system volume. NOT the registry MachineGuid: every process
+//            on one host must compute the same id, and a process whose HKLM is
+//            redirected (RegOverridePredefKey, which the ODBC inspection runner
+//            uses to register the driver privately) cannot read it. Measured
+//            2026-12-05: with the GUID, the driver in that runner judged a
+//            crashed child process's lock on the same host to be another
+//            host's, and six crash-recovery probes went red.
+//   Linux:   "nix-" + hash of /etc/machine-id (WSL distributions have their
+//            own), else of the host name.
+//
+// The id is a hash of the machine identity, not the identity itself: lock
+// files sit beside the data, on shares other people read.
+struct HostIdentity { std::string name; std::string id; };
 
-static std::string make_owner_string() {
+static std::string fnv64_hex(const std::string& s) {
+    std::uint64_t h = 14695981039346656037ull;   // FNV-1a 64 offset basis
+    for (unsigned char c : s) { h ^= c; h *= 1099511628211ull; }
+    std::ostringstream os;
+    os.imbue(std::locale::classic());
+    os << std::hex << h;
+    return os.str();
+}
+
+static HostIdentity make_host_identity() {
+    HostIdentity hi;
+    std::string machine;
 #ifdef _WIN32
     char cname[MAX_COMPUTERNAME_LENGTH + 1]{0};
     DWORD sz = MAX_COMPUTERNAME_LENGTH + 1;
-    std::string host;
-    if (::GetComputerNameA(cname, &sz)) host.assign(cname, sz); else host = "winhost";
-    const unsigned long pid = static_cast<unsigned long>(::GetCurrentProcessId());
+    if (::GetComputerNameA(cname, &sz)) hi.name.assign(cname, sz); else hi.name = "winhost";
+    char windir[MAX_PATH + 1]{0};
+    DWORD serial = 0;
+    const UINT n = ::GetSystemWindowsDirectoryA(windir, MAX_PATH);
+    if (n >= 3 && n < MAX_PATH) {
+        const char root[4] = { windir[0], ':', '\\', '\0' };
+        if (::GetVolumeInformationA(root, nullptr, 0, &serial, nullptr, nullptr, nullptr, 0) && serial) {
+            std::ostringstream os;
+            os.imbue(std::locale::classic());
+            os << "name:" << hi.name << "|vol:" << std::hex << serial;
+            machine = os.str();
+        }
+    }
+    const std::string kind = "win";
 #else
     utsname u{};
-    std::string host;
-    if (::uname(&u) == 0) host = u.nodename; else host = "unixhost";
+    if (::uname(&u) == 0) hi.name = u.nodename; else hi.name = "unixhost";
+    for (const char* f : {"/etc/machine-id", "/var/lib/dbus/machine-id"}) {
+        std::ifstream in(f);
+        if (in && std::getline(in, machine) && !machine.empty()) break;
+        machine.clear();
+    }
+    const std::string kind = "nix";
+#endif
+    // No machine identity readable: fall back to the host name, so the rule is
+    // never looser than comparing names.
+    hi.id = kind + "-" + fnv64_hex(machine.empty() ? "name:" + hi.name : machine);
+    return hi;
+}
+
+static const HostIdentity& this_host() {
+    static const HostIdentity g = make_host_identity();
+    return g;
+}
+
+// ---------------- process/session owner --------------------------------------
+
+static std::string make_owner_string() {
+    const std::string host = this_host().name;
+#ifdef _WIN32
+    const unsigned long pid = static_cast<unsigned long>(::GetCurrentProcessId());
+#else
     const unsigned long pid = static_cast<unsigned long>(::getpid());
 #endif
 
@@ -76,7 +150,18 @@ static Owner& mutable_current_owner() {
     return g_owner;
 }
 
-const Owner& current_owner() { return mutable_current_owner(); }
+// WM-3e-3 (AIF-177): see set_acting_owner in xbase_locks.hpp.
+static thread_local const Owner* t_acting_owner = nullptr;
+
+const Owner& current_owner() {
+    return t_acting_owner ? *t_acting_owner : mutable_current_owner();
+}
+
+const Owner* set_acting_owner(const Owner* owner) noexcept {
+    const Owner* prior = t_acting_owner;
+    t_acting_owner = owner;
+    return prior;
+}
 static std::atomic<unsigned long long> lease_sequence{0};
 static std::recursive_mutex lock_mutex;
 Owner new_owner(std::string member) {
@@ -113,6 +198,14 @@ static std::string table_lock_path(const DbArea& a) {
     return p.string();
 }
 
+// WM-6 (AIF-177): the commit-pending sidecar. It sits in the "<table>.lock."
+// namespace on purpose: reader leases already refuse any foreign sidecar there
+// that is not itself a reader lease, so publishing it shuts new readers out
+// with no new check on the reader side.
+static std::string table_pending_path(const DbArea& a) {
+    return table_lock_path(a) + ".pending";
+}
+
 static std::string record_lock_path(const DbArea& a, std::uint64_t recno) {
     fs::path p = resolved_db_path(a);
     p += ".lock.";
@@ -132,6 +225,9 @@ struct LockMeta {
     bool pid_valid{false};
     std::string member;              // AIF-144 stage 1; empty means none recorded
     bool has_member{false};
+    std::string kind;                // WM-6: "intent" for a write-intent table lock
+    std::string host;                // WM-12: the writer's host name (display)
+    std::string hostid;              // WM-12: the writer's host id; empty from older writers
 };
 
 // Trailing CR / stray whitespace tolerated; anything else is a parse failure.
@@ -144,9 +240,38 @@ static std::string trim_ascii_ws(std::string s) {
     return s;
 }
 
-static bool read_lock_meta(const std::string& path, LockMeta& meta) {
+// WM-1 (owner ruling 2026-12-04): a lock its owner is releasing is contention,
+// not I/O. On Windows a lock deleted while another handle is open lingers
+// "delete pending": exists() may say yes or fail, and opening or creating it
+// is ACCESS_DENIED, for a few milliseconds. So this is true only if the path
+// is (or was already) seen and then goes away within a short bound. A path
+// never seen (missing parent, ACL denial on create) or one that stays put
+// (an unreadable lock) is false, and the caller keeps reporting Io. Called on
+// error paths only, so the bounded wait never touches a successful lock.
+static bool lock_was_released(const std::string& path, bool already_seen) {
+    bool seen = already_seen;
+    for (int i = 0; i < 50; ++i) {
+        std::error_code ec;
+        const bool exists = fs::exists(path, ec);
+        if (!ec && !exists) return seen;
+        seen = true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    return false;
+}
+
+static bool read_lock_meta(const std::string& path, LockMeta& meta,
+                           PathLockFailure* failure = nullptr) {
     std::ifstream f(path, std::ios::binary);
-    if (!f) return false;
+    if (!f) {
+        // WM-1 (owner ruling 2026-12-04): a lock that is GONE by the time we
+        // open it was released by its owner after the caller's exists check.
+        // That is contention (retryable 40001), not I/O. A lock that is still
+        // there but cannot be read stays Io.
+        if (failure) *failure = lock_was_released(path, true) ? PathLockFailure::Contended
+                                                              : PathLockFailure::Io;
+        return false;
+    }
 
     std::string line;
     while (std::getline(f, line)) {
@@ -161,6 +286,16 @@ static bool read_lock_meta(const std::string& path, LockMeta& meta) {
             // sidecar format needs no version bump in either direction.
             const std::string m = trim_ascii_ws(line.substr(7));
             if (!m.empty()) { meta.member = m; meta.has_member = true; }
+        } else if (line.rfind("kind=", 0) == 0) {
+            // WM-6 (AIF-177). Same tolerate-unknown rule as member=: an older
+            // reader skips the line and sees an ordinary table lock, which
+            // refuses its readers -- the stricter answer, never a looser one.
+            meta.kind = trim_ascii_ws(line.substr(5));
+        } else if (line.rfind("host=", 0) == 0) {
+            // WM-12. Tolerate-unknown again: an older reader skips both lines.
+            meta.host = trim_ascii_ws(line.substr(5));
+        } else if (line.rfind("hostid=", 0) == 0) {
+            meta.hostid = trim_ascii_ws(line.substr(7));
         } else if (line.rfind("pid=", 0) == 0) {
             // AIF-116: parse STRICTLY, and require the WHOLE field to be
             // consumed. std::stoul takes the longest valid prefix and does
@@ -189,6 +324,11 @@ static bool read_lock_meta(const std::string& path, LockMeta& meta) {
         }
     }
 
+    if (failure && f.bad()) {
+        *failure = PathLockFailure::Io;
+        return false;
+    }
+    if (failure && meta.owner.empty()) *failure = PathLockFailure::Contended;
     return !meta.owner.empty();
 }
 
@@ -203,7 +343,7 @@ static bool read_owner_from_file(const std::string& path, std::string& out_owner
     return true;
 }
 
-static std::string lock_file_body(const Owner& owner) {
+static std::string lock_file_body(const Owner& owner, const char* kind = nullptr) {
     // AIF-116: the sidecar is a machine-read protocol file, not output. Its
     // numbers are parsed back by read_lock_meta and must be locale-immune.
     std::ostringstream out;
@@ -219,10 +359,17 @@ static std::string lock_file_body(const Owner& owner) {
     const auto ms  = std::chrono::duration_cast<std::chrono::milliseconds>(now).count();
 
     out << "DotTalk++ lock\n";
+    // WM-6: the kind line comes BEFORE the owner line. A reader that catches
+    // the file half written and still finds an owner has therefore seen the
+    // kind too; one that finds no owner fails closed, as it always did.
+    if (kind && *kind) out << "kind=" << kind << "\n";
     out << "owner=" << owner.id << "\n";
     // Written ONLY when non-empty, so a reader can tell "no member recorded"
     // from "a member whose name is blank". R6 at the file format.
     if (!owner.member.empty()) out << "member=" << owner.member << "\n";
+    // WM-12: before pid=, so a reader that finds the pid has found the host.
+    out << "host="   << this_host().name << "\n";
+    out << "hostid=" << this_host().id   << "\n";
     out << "pid="   << pid      << "\n";
     out << "ms="    << ms       << "\n";
     return out.str();
@@ -234,9 +381,10 @@ static std::string lock_file_body(const Owner& owner) {
 // CREATE_NEW / O_EXCL makes exactly one creator win. The payload is complete
 // before the handle closes, and a failed write removes only the file this call
 // created.
-static bool write_lock_file(const std::string& path, const Owner& owner, std::string* err) {
+static bool write_lock_file(const std::string& path, const Owner& owner, std::string* err,
+                            PathLockFailure* failure = nullptr, const char* kind = nullptr) {
     if (xbase::ramfs::is_virtual(path)) return true;
-    const std::string body = lock_file_body(owner);
+    const std::string body = lock_file_body(owner, kind);
 
 #ifdef _WIN32
     const fs::path lock_path(path);
@@ -244,6 +392,9 @@ static bool write_lock_file(const std::string& path, const Owner& owner, std::st
                              nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (h == INVALID_HANDLE_VALUE) {
         const DWORD e = ::GetLastError();
+        if (failure) *failure = (e == ERROR_FILE_EXISTS || e == ERROR_ALREADY_EXISTS ||
+                                 (e == ERROR_ACCESS_DENIED && lock_was_released(path, false)))
+            ? PathLockFailure::Contended : PathLockFailure::Io;
         if (err) *err = (e == ERROR_FILE_EXISTS || e == ERROR_ALREADY_EXISTS)
                      ? "lock exists" : "cannot create lock";
         return false;
@@ -265,12 +416,14 @@ static bool write_lock_file(const std::string& path, const Owner& owner, std::st
     ::CloseHandle(h);
     if (!ok) {
         ::DeleteFileW(lock_path.c_str());
+        if (failure) *failure = PathLockFailure::Io;
         if (err) *err = "write failed";
     }
     return ok;
 #else
     const int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0666);
     if (fd < 0) {
+        if (failure) *failure = errno == EEXIST ? PathLockFailure::Contended : PathLockFailure::Io;
         if (err) *err = (errno == EEXIST) ? "lock exists" : "cannot create lock";
         return false;
     }
@@ -289,10 +442,35 @@ static bool write_lock_file(const std::string& path, const Owner& owner, std::st
     if (::close(fd) != 0) ok = false;
     if (!ok) {
         (void)::unlink(path.c_str());
+        if (failure) *failure = PathLockFailure::Io;
         if (err) *err = "write failed";
     }
     return ok;
 #endif
+}
+
+// Remove a lock sidecar, riding out a brief sharing violation.
+//
+// On Windows a delete FAILS while another process has the file open without
+// FILE_SHARE_DELETE, and std::ifstream opens that way. Another process reads a
+// sidecar for a few microseconds every time it checks whether a table is
+// locked, so a release that lands in that window used to fail -- and the
+// rollback in try_lock_table ignores the result, so a lock refused in a race
+// LEFT ITS SIDECAR BEHIND, owned by a live process, until that process exited.
+// Measured 2026-12-04: dottalkpp_lock_protocol_test red 4 of 30 runs ("race
+// winner did not remove its table sidecar"). The reader closes the file at
+// once, so a short bounded retry is enough; a file still present after it is
+// reported as before. A sidecar already gone counts as removed.
+static void remove_lock_file(const std::string& path, std::error_code& ec) {
+    for (int attempt = 0; ; ++attempt) {
+        ec.clear();
+        fs::remove(path, ec);
+        if (!ec) return;
+        std::error_code exists_ec;
+        if (!fs::exists(path, exists_ec) && !exists_ec) { ec.clear(); return; }
+        if (attempt >= 50) return;   // about 50 ms in all
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
 }
 
 static bool force_remove(const std::string& path, std::string* err) {
@@ -300,7 +478,7 @@ static bool force_remove(const std::string& path, std::string* err) {
     // there is no OS lock file to touch, so locking is a no-op success.
     if (xbase::ramfs::is_virtual(path)) return true;
     std::error_code ec;
-    fs::remove(path, ec);
+    remove_lock_file(path, ec);
     if (ec && fs::exists(path)) {
         if (err) *err = "force unlock failed";
         return false;
@@ -327,6 +505,41 @@ static bool is_pid_alive(unsigned long pid) {
     if (errno == EPERM) return true;   // exists, but no permission
     return false;
 #endif
+}
+
+// WM-12 (AIF-178 F-4). Was this lock written on this host? A lock carrying a
+// host id is compared by id. One from an older writer has none; its owner token
+// still begins "<host name>:", and that is compared case-insensitively, which is
+// exactly as loose as the old rule and no looser for anything written from now
+// on. An owner with no host part is not provably local.
+static bool written_here(const LockMeta& meta) {
+    if (!meta.hostid.empty()) return meta.hostid == this_host().id;
+    const auto colon = meta.owner.find(':');
+    if (colon == std::string::npos || colon == 0) return false;
+    const std::string a = meta.owner.substr(0, colon);
+    const std::string& b = this_host().name;
+    return a.size() == b.size() &&
+           std::equal(a.begin(), a.end(), b.begin(), [](char x, char y) {
+               return std::tolower(static_cast<unsigned char>(x)) ==
+                      std::tolower(static_cast<unsigned char>(y));
+           });
+}
+
+// THE STALE RULE, in one place (it was three copies). A lock may be reclaimed
+// only when its owner is PROVABLY gone: the pid was parsed cleanly (AIF-116),
+// the lock was written on THIS host (WM-12), and that pid is not alive here.
+// Anything else -- unreadable, or written elsewhere -- is presumed alive. A
+// remote host's crashed lock is therefore cleared by that host, or by hand.
+static bool owner_provably_dead(const LockMeta& meta) {
+    return meta.pid_valid && written_here(meta) && !is_pid_alive(meta.pid);
+}
+
+static std::string held_elsewhere_note(const LockMeta& meta) {
+    if (written_here(meta)) return std::string();
+    const auto colon = meta.owner.find(':');
+    const std::string host = !meta.host.empty() ? meta.host
+                           : colon == std::string::npos ? std::string("unknown") : meta.owner.substr(0, colon);
+    return " (held from host " + host + ")";
 }
 
 // AIF-144 stage 1b. ONE PLACE DECIDES WHETHER A LOCK IS MINE.
@@ -372,7 +585,7 @@ static bool remove_if_owned(const std::string& path, const Owner& me, std::strin
     }
 
     std::error_code ec;
-    fs::remove(path, ec);
+    remove_lock_file(path, ec);
     if (ec && fs::exists(path)) {
         if (err) *err = "unlock failed";
         return false;
@@ -380,14 +593,22 @@ static bool remove_if_owned(const std::string& path, const Owner& me, std::strin
     return true;
 }
 
-static bool create_or_validate_owned(const std::string& path, const Owner& me, std::string* err) {
+static bool create_or_validate_owned(const std::string& path, const Owner& me, std::string* err,
+                                     PathLockFailure* failure = nullptr,
+                                     const char* kind = nullptr) {
     if (xbase::ramfs::is_virtual(path)) return true;  // RAM table: lock is a no-op success
-    if (!fs::exists(path)) {
-        return write_lock_file(path, me, err);
+    std::error_code ec;
+    const bool exists = fs::exists(path, ec);
+    if (ec) {
+        if (failure) *failure = lock_was_released(path, true) ? PathLockFailure::Contended
+                                                              : PathLockFailure::Io;
+        if (err) *err = "cannot inspect lock";
+        return false;
     }
+    if (!exists) return write_lock_file(path, me, err, failure, kind);
 
     LockMeta meta;
-    if (!read_lock_meta(path, meta)) {
+    if (!read_lock_meta(path, meta, failure)) {
         if (err) *err = "lock exists";
         return false;
     }
@@ -402,16 +623,19 @@ static bool create_or_validate_owned(const std::string& path, const Owner& me, s
     // declared stale. An unreadable or malformed owner is presumed ALIVE and
     // its lock is respected. The old test treated "cannot tell" as "go ahead",
     // which is how a grouped pid turned every live lock into a free one.
-    if (meta.pid_valid && !is_pid_alive(meta.pid)) {
+    // WM-12: and only a lock written on this host (owner_provably_dead).
+    if (owner_provably_dead(meta)) {
         std::string ignored;
         if (!force_remove(path, &ignored)) {
+            if (failure) *failure = PathLockFailure::Io;
             if (err) *err = "stale lock exists";
             return false;
         }
-        return write_lock_file(path, me, err);
+        return write_lock_file(path, me, err, failure, kind);
     }
 
-    if (err) *err = "lock exists";
+    if (failure) *failure = PathLockFailure::Contended;
+    if (err) *err = "lock exists" + held_elsewhere_note(meta);
     return false;
 }
 
@@ -429,7 +653,8 @@ static bool create_or_validate_owned(const std::string& path, const Owner& me, s
 // Therefore overlapping acquisitions cannot both return success. Unknown metadata
 // is an access failure, never evidence of a dead owner or retryable contention.
 static bool foreign_sidecar(const std::string& path, const Owner& me,
-                            std::string* err, ReadLockFailure* failure, const char* kind = "table") {
+                            std::string* err, ReadLockFailure* failure, const char* kind = "table",
+                            bool intent_admits_readers = false) {
     std::error_code ec;
     if (!fs::exists(path, ec) && !ec) return false;
     LockMeta meta;
@@ -439,12 +664,15 @@ static bool foreign_sidecar(const std::string& path, const Owner& me,
         return true;
     }
     if (lock_is_mine(meta, me)) return false;
-    if (meta.pid_valid && !is_pid_alive(meta.pid)) {
+    if (owner_provably_dead(meta)) {
         if (force_remove(path, err)) return false;
         if (failure) *failure = ReadLockFailure::Access;
         return true;
     }
-    if (err) *err = std::string(kind) + " locked";
+    // WM-6 (AIF-177, OW4 option A): a write-intent table lock admits readers.
+    // Its commit is fenced from them by the pending sidecar instead.
+    if (intent_admits_readers && meta.kind == "intent") return false;
+    if (err) *err = std::string(kind) + " locked" + held_elsewhere_note(meta);
     if (failure) *failure = ReadLockFailure::Conflict;
     return true;
 }
@@ -461,7 +689,9 @@ static bool foreign_sidecars(DbArea& a, const Owner& me, bool readers_only,
         if (name.rfind(prefix, 0) != 0) continue;
         const bool reader = name.size() > prefix.size() && name[prefix.size()] == 'r';
         if ((readers_only && !reader) || (writers_only && reader)) continue;
-        if (foreign_sidecar(it->path().string(), me, err, failure, reader ? "reader" : "record")) return true;
+        const bool pending = name == prefix + "pending";
+        if (foreign_sidecar(it->path().string(), me, err, failure,
+                            reader ? "reader" : pending ? "table (commit pending)" : "record")) return true;
     }
     if (ec) {
         if (err) *err = "cannot inspect lock directory";
@@ -499,7 +729,7 @@ bool try_lock_read(DbArea& a, const Owner& me, std::string* err, ReadLockFailure
         return false;
     }
     try {
-        if (foreign_sidecar(table_lock_path(a), me, err, failure) ||
+        if (foreign_sidecar(table_lock_path(a), me, err, failure, "table", true) ||
             foreign_sidecars(a, me, false, true, err, failure)) {
             std::string ignored;
             remove_if_owned(path, me, &ignored);
@@ -573,10 +803,99 @@ bool try_lock_table(DbArea& a, const Owner& me, std::string* err) {
 
 bool unlock_table(DbArea& a, const Owner& me, std::string* err) {
     std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    // WM-6: a pending mark never outlives its owner's table lock, and it goes
+    // FIRST, so no reader can find it without the table lock beside it.
+    {
+        std::string ignored;
+        (void)remove_if_owned(table_pending_path(a), me, &ignored);
+    }
     const std::string lp = table_lock_path(a);
     const bool ok = remove_if_owned(lp, me, err);
     if (ok) book()[&a].table = false;
     return ok;
+}
+
+// ---------------- Public API: the write-intent ladder (WM-6) ------------------
+//
+// SQLite's RESERVED / PENDING / EXCLUSIVE ladder without its waiting (OW4
+// option A, X64BASE_ODBC_WRITE_MODE_SCOPING_V1 s5.2). Two sides, the same
+// publish-then-check handshake as the table fence and the record lock:
+//
+//   reader  -- publish its lease, then look for a foreign pending sidecar
+//              (try_lock_read, via the writer sidecars it already scans);
+//   writer  -- publish the pending sidecar, then look for foreign leases.
+//
+// A reader that published before the writer looked is found and the commit is
+// refused; one that published after finds the pending sidecar and is refused.
+// Both may be refused, never both admitted.
+
+bool try_lock_table_intent(DbArea& a, const Owner& me, std::string* err) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    if (a.isReadOnly()) { if (err) *err = "table is read-only"; return false; }
+    const std::string lp = table_lock_path(a);
+    bool already_owned = false;
+    if (fs::exists(lp)) {
+        LockMeta prior;
+        already_owned = read_lock_meta(lp, prior) && lock_is_mine(prior, me);
+    }
+    // An own lock of either kind is re-entrant and keeps its kind: a table the
+    // owner fenced with a plain table lock stays fenced from readers too.
+    if (!create_or_validate_owned(lp, me, err, nullptr, "intent")) return false;
+
+    // Writers only: a reader's lease does not stop an intent lock.
+    std::string record_error;
+    if (foreign_sidecars(a, me, false, true, &record_error)) {
+        if (!already_owned) {
+            std::string ignored;
+            (void)remove_if_owned(lp, me, &ignored);
+        }
+        if (err) *err = record_error;
+        return false;
+    }
+
+    book()[&a].table = true;
+    return true;
+}
+
+bool try_mark_commit_pending(DbArea& a, const Owner& me, std::string* err,
+                             ReadLockFailure* failure) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    if (failure) *failure = ReadLockFailure::None;
+    if (xbase::ramfs::is_virtual(a.filename())) return true;   // RAM table: no readers
+    LockMeta table;
+    const bool readable = read_lock_meta(table_lock_path(a), table);
+    if (!readable || !lock_is_mine(table, me)) {
+        // Another live owner holds the table: contention, as the commit
+        // fence would have reported it. No lock, or one that cannot be read:
+        // the caller's lock is gone, which is not a retryable conflict.
+        const bool foreign = readable && !owner_provably_dead(table);
+        if (err) *err = foreign ? "table locked" : "the table lock is not held";
+        if (failure) *failure = foreign ? ReadLockFailure::Conflict : ReadLockFailure::Access;
+        return false;
+    }
+    const std::string pp = table_pending_path(a);
+    PathLockFailure pf = PathLockFailure::None;
+    if (!create_or_validate_owned(pp, me, err, &pf)) {
+        if (failure) *failure = pf == PathLockFailure::Contended ? ReadLockFailure::Conflict
+                                                                 : ReadLockFailure::Access;
+        return false;
+    }
+    std::string reader_error;
+    ReadLockFailure rf = ReadLockFailure::None;
+    if (foreign_sidecars(a, me, true, false, &reader_error, &rf)) {
+        std::string ignored;
+        (void)remove_if_owned(pp, me, &ignored);
+        if (err) *err = rf == ReadLockFailure::Conflict ? std::string("a reader holds the table")
+                                                        : reader_error;
+        if (failure) *failure = rf == ReadLockFailure::None ? ReadLockFailure::Access : rf;
+        return false;
+    }
+    return true;
+}
+
+bool clear_commit_pending(DbArea& a, const Owner& me, std::string* err) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    return remove_if_owned(table_pending_path(a), me, err);
 }
 
 bool is_table_locked(const DbArea& a, std::string* owner_out) {
@@ -702,6 +1021,12 @@ bool table_lock_holder(const DbArea& a, LockHolder* out) {
     const std::string lp = table_lock_path(a);
     if (!fs::exists(lp)) return false;
     (void)holder_from_file(lp, out);
+    if (out) {
+        LockMeta meta;
+        out->intent = read_lock_meta(lp, meta) && meta.kind == "intent";
+        std::error_code ec;
+        out->pending = fs::exists(table_pending_path(a), ec);
+    }
     return true;
 }
 
@@ -716,19 +1041,38 @@ bool record_lock_holder(const DbArea& a, std::uint64_t recno, LockHolder* out) {
 
 // AIF-178 M1. Path sidecar locks: the table lock's rules, applied to a path
 // the caller names. See the header for why the journal needs one.
-bool try_lock_path(const std::string& lock_path, const Owner& me, std::string* err) {
+bool try_lock_path(const std::string& lock_path, const Owner& me, std::string* err,
+                   PathLockFailure* failure) {
+    if (failure) *failure = PathLockFailure::None;
     std::lock_guard<std::recursive_mutex> guard(lock_mutex);
     if (lock_path.empty()) {
+        if (failure) *failure = PathLockFailure::Io;
         if (err) *err = "empty lock path";
         return false;
     }
-    return create_or_validate_owned(lock_path, me, err);
+    return create_or_validate_owned(lock_path, me, err, failure);
 }
 
 bool unlock_path(const std::string& lock_path, const Owner& me, std::string* err) {
     std::lock_guard<std::recursive_mutex> guard(lock_mutex);
     if (lock_path.empty()) return true;
     return remove_if_owned(lock_path, me, err);
+}
+
+// WM-12: the stale rule for callers outside this file (INIT's sweep).
+bool sidecar_owner_provably_dead(const std::string& lock_path) {
+    LockMeta meta;
+    return read_lock_meta(lock_path, meta) && owner_provably_dead(meta);
+}
+
+bool sidecar_from_this_process(const std::string& lock_path) {
+    LockMeta meta;
+    if (!read_lock_meta(lock_path, meta) || !meta.pid_valid || !written_here(meta)) return false;
+#ifdef _WIN32
+    return meta.pid == static_cast<unsigned long>(::GetCurrentProcessId());
+#else
+    return meta.pid == static_cast<unsigned long>(::getpid());
+#endif
 }
 
 bool path_lock_holder(const std::string& lock_path, LockHolder* out) {
@@ -760,6 +1104,10 @@ bool is_record_locked(const DbArea& a, std::uint64_t recno) {
 
 bool force_unlock_table(DbArea& a, std::string* err) {
     std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    {
+        std::string ignored;
+        (void)force_remove(table_pending_path(a), &ignored);   // WM-6
+    }
     const std::string lp = table_lock_path(a);
     const bool ok = force_remove(lp, err);
     if (ok) book()[&a].table = false;

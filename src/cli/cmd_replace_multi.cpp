@@ -128,6 +128,7 @@
 #include "xbase_cli.hpp"   // AIF-156: the shared constraint gate
 #include "workarea_util.hpp"          // AIF-151: cli::slot_of_area
 #include "cli/cli_currency.hpp"
+#include "cli/field_store_validation.hpp"   // WM-3e-2: the shared type gate
 #include "cli/expr/rhs_eval.hpp"
 #include "cli/expr/value_eval.hpp"
 #include "memo/memo_auto.hpp"
@@ -219,80 +220,10 @@ static char field_type_upper(xbase::DbArea& A, int fld1) {
     }
 }
 
-static int field_length(xbase::DbArea& A, int fld1) {
-    try {
-        const auto defs = A.fields();
-        const int idx0 = fld1 - 1;
-        if (idx0 < 0 || idx0 >= (int)defs.size()) return 0;
-        return (int)defs[(std::size_t)idx0].length;
-    } catch (...) {
-        return 0;
-    }
-}
-
-static int field_decimals(xbase::DbArea& A, int fld1) {
-    try {
-        const auto defs = A.fields();
-        const int idx0 = fld1 - 1;
-        if (idx0 < 0 || idx0 >= (int)defs.size()) return 0;
-        return (int)defs[(std::size_t)idx0].decimals;
-    } catch (...) {
-        return 0;
-    }
-}
-
 static bool is_memo_field_type(xbase::DbArea& A, int fld1) {
     const char t = field_type_upper(A, fld1);
     return t == 'M';
 }
-
-static bool parse_i32_strict(const std::string& s, std::int32_t& out) {
-    const std::string t = trim_copy(s);
-    if (t.empty()) return false;
-
-    const char* first = t.data();
-    const char* last  = t.data() + t.size();
-
-    std::int32_t v = 0;
-    auto r = std::from_chars(first, last, v);
-    if (r.ec != std::errc() || r.ptr != last) return false;
-
-    out = v;
-    return true;
-}
-
-static bool parse_double_strict(const std::string& s, double& out) {
-    const std::string t = trim_copy(s);
-    if (t.empty()) return false;
-
-    errno = 0;
-    char* end = nullptr;
-    const double v = std::strtod(t.c_str(), &end);
-
-    if (end == t.c_str()) return false;
-    if (*end != '\0') return false;
-    if (errno == ERANGE) return false;
-    if (!std::isfinite(v)) return false;
-
-    out = v;
-    return true;
-}
-
-static bool parse_currency_strict(const std::string& s, std::int64_t& out_scaled) {
-    double v = 0.0;
-    if (!parse_double_strict(s, v)) return false;
-
-    const double scaled = v * 10000.0;
-    if (!std::isfinite(scaled)) return false;
-
-    const double lo = static_cast<double>(std::numeric_limits<std::int64_t>::min());
-    const double hi = static_cast<double>(std::numeric_limits<std::int64_t>::max());
-    if (scaled < lo || scaled > hi) return false;
-
-    out_scaled = static_cast<std::int64_t>(std::llround(scaled));
-    return true;
-}
-
 
 static std::string format_number_for_internal_transfer(double value) {
     const double rounded = std::round(value);
@@ -333,220 +264,21 @@ static std::string rhs_to_user_value(xbase::DbArea& A, const std::string& raw) {
     }
 }
 
-static bool is_valid_yyyymmdd(const std::string& s) {
-    if (s.size() != 8) return false;
-    for (char c : s) {
-        if (!std::isdigit((unsigned char)c)) return false;
-    }
-
-    const int y = std::stoi(s.substr(0, 4));
-    const int m = std::stoi(s.substr(4, 2));
-    const int d = std::stoi(s.substr(6, 2));
-
-    if (m < 1 || m > 12) return false;
-
-    static const int mdays[] = {31,28,31,30,31,30,31,31,30,31,30,31};
-    int maxd = mdays[m - 1];
-
-    if (m == 2) {
-        const bool leap = (y % 4 == 0) && ((y % 100 != 0) || (y % 400 == 0));
-        if (leap) maxd = 29;
-    }
-
-    return d >= 1 && d <= maxd;
-}
-
-static std::string today_yyyymmdd() {
-    std::time_t t = std::time(nullptr);
-    std::tm tmv{};
-#ifdef _WIN32
-    localtime_s(&tmv, &t);
-#else
-    localtime_r(&t, &tmv);
-#endif
-
-    char buf[9];
-    std::snprintf(buf, sizeof(buf), "%04d%02d%02d",
-                  tmv.tm_year + 1900,
-                  tmv.tm_mon + 1,
-                  tmv.tm_mday);
-    return std::string(buf);
-}
-
-static bool normalize_date_value(const std::string& raw, std::string& out) {
-    std::string s = trim_copy(raw);
-    const std::string u = up_copy(s);
-
-    if (u == "TODAY") {
-        out = today_yyyymmdd();
-        return true;
-    }
-
-    if (is_valid_yyyymmdd(s)) {
-        out = s;
-        return true;
-    }
-
-    if (s.size() == 10 && s[2] == '/' && s[5] == '/') {
-        const std::string mm = s.substr(0, 2);
-        const std::string dd = s.substr(3, 2);
-        const std::string yy = s.substr(6, 4);
-        const std::string canon = yy + mm + dd;
-        if (is_valid_yyyymmdd(canon)) {
-            out = canon;
-            return true;
-        }
-    }
-
-    return false;
-}
-
-static bool normalize_logical_value(const std::string& raw, std::string& out) {
-    const std::string s = up_copy(trim_copy(raw));
-
-    if (s == "T" || s == ".T." || s == "TRUE" || s == "Y" || s == "1") {
-        out = "T";
-        return true;
-    }
-
-    if (s == "F" || s == ".F." || s == "FALSE" || s == "N" || s == "0") {
-        out = "F";
-        return true;
-    }
-
-    return false;
-}
-
-static bool normalize_numeric_value(const std::string& raw,
-                                    int flen,
-                                    int fdec,
-                                    std::string& out)
+static std::string multirep_refusal_text(const dottalk::fieldstore::StoreRefusal& refusal,
+                                         const std::string& gate_error)
 {
-    std::string s = trim_copy(raw);
-    if (s.empty()) return false;
-
-    bool seen_dot = false;
-    int digits_before = 0;
-    int digits_after = 0;
-    std::size_t i = 0;
-
-    if (s[i] == '+' || s[i] == '-') ++i;
-    if (i >= s.size()) return false;
-
-    for (; i < s.size(); ++i) {
-        const char c = s[i];
-        if (std::isdigit((unsigned char)c)) {
-            if (seen_dot) ++digits_after;
-            else ++digits_before;
-            continue;
-        }
-        if (c == '.' && !seen_dot) {
-            seen_dot = true;
-            continue;
-        }
-        return false;
-    }
-
-    if (digits_before == 0 && digits_after == 0) return false;
-
-    if (fdec <= 0) {
-        if (seen_dot) return false;
-        const int sign_chars = (!s.empty() && (s[0] == '+' || s[0] == '-')) ? 1 : 0;
-        if ((digits_before + sign_chars) > flen) return false;
-        out = s;
-        return true;
-    }
-
-    if (digits_after > fdec) return false;
-
-    const int sign_chars = (!s.empty() && (s[0] == '+' || s[0] == '-')) ? 1 : 0;
-    const int total_chars = digits_before + sign_chars + 1 + digits_after;
-    if (total_chars > flen) return false;
-
-    out = s;
-    return true;
-}
-
-static bool validate_new_scalar_field_value(xbase::DbArea& A,
-                                            int fld1,
-                                            const std::string& value,
-                                            std::string& err)
-{
-    const char t = field_type_upper(A, fld1);
-
-    switch (t) {
-        case 'D': {
-            std::string norm;
-            if (!normalize_date_value(value, norm)) {
-                err = cli::cmdout::message_text(
-                    dottalk::helpdata::MessageId::ReplaceMultiInvalidDateForFieldText);
-                return false;
-            }
-            return true;
-        }
-
-        case 'L': {
-            std::string norm;
-            if (!normalize_logical_value(value, norm)) {
-                err = cli::cmdout::message_text(
-                    dottalk::helpdata::MessageId::ReplaceMultiInvalidLogicalForFieldText);
-                return false;
-            }
-            return true;
-        }
-
-        case 'N': {
-            std::string norm;
-            if (!normalize_numeric_value(value, field_length(A, fld1), field_decimals(A, fld1), norm)) {
-                err = cli::cmdout::message_text(
-                    dottalk::helpdata::MessageId::ReplaceMultiInvalidNumericForFieldText);
-                return false;
-            }
-            return true;
-        }
-
-        case 'F': {
-            std::string norm;
-            if (!normalize_numeric_value(value, field_length(A, fld1), field_decimals(A, fld1), norm)) {
-                err = cli::cmdout::message_text(
-                    dottalk::helpdata::MessageId::ReplaceMultiInvalidFloatForFieldText);
-                return false;
-            }
-            return true;
-        }
-
-        case 'I': {
-            std::int32_t tmp = 0;
-            if (!parse_i32_strict(value, tmp)) {
-                err = cli::cmdout::message_text(
-                    dottalk::helpdata::MessageId::ReplaceMultiInvalidInt32ForFieldText);
-                return false;
-            }
-            return true;
-        }
-
-        case 'B': {
-            double tmp = 0.0;
-            if (!parse_double_strict(value, tmp)) {
-                err = cli::cmdout::message_text(
-                    dottalk::helpdata::MessageId::ReplaceMultiInvalidDoubleForFieldText);
-                return false;
-            }
-            return true;
-        }
-
-        case 'Y': {
-            std::int64_t scaled = 0;
-            if (!parse_currency_strict(value, scaled)) {
-                err = cli::cmdout::message_text(
-                    dottalk::helpdata::MessageId::ReplaceMultiInvalidCurrencyForFieldText);
-                return false;
-            }
-            return true;
-        }
-
-        default:
-            return true;
+    using dottalk::helpdata::MessageId;
+    switch (refusal.type) {
+    case 'D': return cli::cmdout::message_text(MessageId::ReplaceMultiInvalidDateForFieldText);
+    case 'L': return cli::cmdout::message_text(MessageId::ReplaceMultiInvalidLogicalForFieldText);
+    case 'N': return cli::cmdout::message_text(MessageId::ReplaceMultiInvalidNumericForFieldText);
+    case 'F': return cli::cmdout::message_text(MessageId::ReplaceMultiInvalidFloatForFieldText);
+    case 'I': return cli::cmdout::message_text(MessageId::ReplaceMultiInvalidInt32ForFieldText);
+    case 'B': return cli::cmdout::message_text(MessageId::ReplaceMultiInvalidDoubleForFieldText);
+    case 'Y': return cli::cmdout::message_text(MessageId::ReplaceMultiInvalidCurrencyForFieldText);
+    default:
+        return cli::cmdout::message_text(MessageId::ReplaceMultiDetailText,
+                                         {{"detail", gate_error + "."}});
     }
 }
 
@@ -683,55 +415,18 @@ static bool multirep_validate_and_normalize(xbase::DbArea& A,
             continue;
         }
 
-        if (!validate_new_scalar_field_value(A, r.field1, r.value, local_error)) {
-            return false;
-        }
-
+        // WM-3e-2 (AIF-177): the shared type gate, REPLACE's rule (owner ruling
+        // 2026-12-04), in place of this file's own validate-then-normalize pair.
+        // Each refusal keeps MULTIREP's catalogue wording; a type the old copy
+        // passed unchecked (T, registered custom types) words its refusal
+        // through the detail line.
         r.storeValue = r.value;
-
-        const char t = field_type_upper(A, r.field1);
-
-        if (t == 'D') {
-            std::string norm;
-            if (!normalize_date_value(r.value, norm)) {
-                local_error = cli::cmdout::message_text(
-                    dottalk::helpdata::MessageId::ReplaceMultiInvalidDateForFieldText);
-                return false;
-            }
-            r.storeValue = norm;
-        }
-        else if (t == 'L') {
-            std::string norm;
-            if (!normalize_logical_value(r.value, norm)) {
-                local_error = cli::cmdout::message_text(
-                    dottalk::helpdata::MessageId::ReplaceMultiInvalidLogicalForFieldText);
-                return false;
-            }
-            r.storeValue = norm;
-        }
-        else if (t == 'N') {
-            std::string norm;
-            if (!normalize_numeric_value(r.value,
-                                         field_length(A, r.field1),
-                                         field_decimals(A, r.field1),
-                                         norm)) {
-                local_error = cli::cmdout::message_text(
-                    dottalk::helpdata::MessageId::ReplaceMultiInvalidNumericForFieldText);
-                return false;
-            }
-            r.storeValue = norm;
-        }
-        else if (t == 'F') {
-            std::string norm;
-            if (!normalize_numeric_value(r.value,
-                                         field_length(A, r.field1),
-                                         field_decimals(A, r.field1),
-                                         norm)) {
-                local_error = cli::cmdout::message_text(
-                    dottalk::helpdata::MessageId::ReplaceMultiInvalidFloatForFieldText);
-                return false;
-            }
-            r.storeValue = norm;
+        std::string gate_error;
+        dottalk::fieldstore::StoreRefusal refusal;
+        if (!dottalk::fieldstore::validate_and_normalize(
+                A, r.field1, r.storeValue, gate_error, &refusal)) {
+            local_error = multirep_refusal_text(refusal, gate_error);
+            return false;
         }
 
         std::string normCur;
@@ -929,7 +624,7 @@ bool cmd_REPLACE_MULTI(xbase::DbArea& A,
                 field_mask[word] |= (std::uint64_t{1} << bit);
             }
 
-            const int je_priority = tb.add_change(
+            const auto je_priority = tb.add_change(
                 rn, dottalk::table::CHANGE_UPDATE, field_mask, r.field1, r.storeValue);
 
             // Write-ahead redo, only under RamJournal. Journal the exact buffered

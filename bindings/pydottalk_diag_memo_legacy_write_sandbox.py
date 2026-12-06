@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: bindings
+# layer: harness
+# owns: the diagnostic for legacy memo writes on scratch copies
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python bindings/pydottalk_diag_memo_legacy_write_sandbox.py
+# invoked_by: manual
 import hashlib
 import os
 import shutil

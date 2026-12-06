@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: bindings
+# layer: harness
+# owns: the disposable physical-order CRUD smoke for the pydottalk xbase binding, on a temp copy
+# project: project.x64base.runtime
+# lane: AIF-118
+# owner: member.derald
+# status: candidate
+# entry: python bindings/pydottalk_xbase_contract_smoke.py
+# invoked_by: cmake:pydottalk (ctest)
 """Disposable physical-order CRUD smoke for the pydottalk xbase binding.
 
 The authoritative fixture is read and hashed but never opened for mutation.

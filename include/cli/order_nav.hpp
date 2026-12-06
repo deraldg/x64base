@@ -43,7 +43,8 @@
 #include <mutex>
 #include <filesystem>
 
-#if __has_include(<lmdb.h>)
+// Match the backend's build-mode gate even when vcpkg exposes lmdb.h.
+#if DOTTALK_WITH_INDEX && __has_include(<lmdb.h>)
   #include <lmdb.h>
   #define ORDER_NAV_HAVE_LMDB 1
 #else

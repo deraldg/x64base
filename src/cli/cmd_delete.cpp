@@ -275,7 +275,7 @@ static bool delete_current_with_lock(xbase::DbArea& area)
 static bool buffer_delete_recno(int area0, std::uint64_t recno) {
     if (recno == 0) return false;
     auto& tb = dottalk::table::get_tb(area0);
-    const int prio = tb.add_change(recno, dottalk::table::CHANGE_DELETE);
+    const auto prio = tb.add_change(recno, dottalk::table::CHANGE_DELETE);
     if (dottalk::table::is_persistent_enabled(area0)) {
         dottalk::table::ChangeEntry je;
         je.recno = recno;

@@ -138,6 +138,8 @@ std::optional<MetaRecord> read_meta(const std::string& cdx_path, std::string* er
             else if (k == "FIELDS")       m.table.field_count  = static_cast<std::uint32_t>(std::stoul(v));
             else if (k == "HASH")         m.table.schema_hash  = static_cast<std::uint64_t>(std::stoull(normalize_unsigned_ascii_(v)));
             else if (k == "SOURCE")       m.table.source       = v;
+            else if (k == "NEEDS_REBUILD") m.needs_rebuild     = (v == "1");
+            else if (k == "KEY_FORMAT")  m.key_format        = static_cast<std::uint32_t>(std::stoul(v));
         }
     } catch (const std::exception& ex) {
         if (err) *err = std::string("read_meta parse error: ") + ex.what();
@@ -165,6 +167,8 @@ bool write_meta(const std::string& cdx_path, const MetaRecord& m, std::string* e
     out << "FIELDS="       << m.table.field_count << "\n";
     out << "HASH="         << m.table.schema_hash << "\n";
     out << "SOURCE="       << m.table.source << "\n";
+    if (m.needs_rebuild) out << "NEEDS_REBUILD=1\n";
+    if (m.key_format > 1) out << "KEY_FORMAT=" << m.key_format << "\n";
 
     if (!out) {
         if (err) *err = "write_meta: write failed";
@@ -180,6 +184,31 @@ bool matches(const TableIdentity& a, const MetaRecord& b) {
            a.rec_len     == b.table.rec_len &&
            a.field_count == b.table.field_count &&
            a.schema_hash == b.table.schema_hash;
+}
+
+bool set_needs_rebuild(const xbase::DbArea& area, const std::string& cdx_path, bool on, std::string* err) {
+    if (err) err->clear();
+    auto meta = read_meta(cdx_path, err);
+    if (!meta) {
+        if (!on) return true;
+        meta = MetaRecord{};
+        meta->table = build_identity(area);
+    }
+    if (meta->needs_rebuild == on) return true;
+    meta->needs_rebuild = on;
+    return write_meta(cdx_path, *meta, err);
+}
+
+bool set_key_format(const xbase::DbArea& area, const std::string& cdx_path, std::uint32_t key_format, std::string* err) {
+    if (err) err->clear();
+    auto meta = read_meta(cdx_path, err);
+    if (!meta) {
+        meta = MetaRecord{};
+        meta->table = build_identity(area);
+    }
+    if (meta->key_format == key_format) return true;
+    meta->key_format = key_format;
+    return write_meta(cdx_path, *meta, err);
 }
 
 } // namespace xindex::cdxmeta

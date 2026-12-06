@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: bindings
+# layer: harness
+# owns: the read-only smoke against an explicit x64 DBF candidate
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python bindings/pydottalk_smoke_x64.py
+# invoked_by: manual
 # pydottalk_smoke_x64.py
 # Read-only smoke against an explicit x64/x64base DBF candidate.
 #

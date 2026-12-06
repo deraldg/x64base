@@ -8,6 +8,7 @@
 // status: supported
 
 #include "cli/null_display.hpp"
+#include "cli/memo_display.hpp"
 #include "smartlist_output.hpp"
 
 #include "cli/table_state.hpp"
@@ -112,6 +113,7 @@ void print_row(const xbase::DbArea& a, int recw) {
 
     for (int i = 1; i <= (int)Fs.size(); ++i) {
         std::string s = a.get(i);
+        (void)cli_memo::legacy_memo_list_marker(a, i, s, s);
         // A NULL prints as VFP prints it. Applied AFTER get() and BEFORE the
         // width clamp, so the marker is never the thing that gets truncated --
         // the column was widened for it above.
@@ -152,6 +154,7 @@ void print_row(const xbase::DbArea& schema_area,
         if (i < static_cast<int>(row.values.size())) {
             s = row.values[static_cast<size_t>(i)];
         }
+        (void)cli_memo::legacy_memo_list_marker(schema_area, i + 1, s, s);
 
         if (null_flags_trustworthy) {
             // A PENDING BUFFERED WRITE OUTRANKS THE PHYSICAL BIT: this path

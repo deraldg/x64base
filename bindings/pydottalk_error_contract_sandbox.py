@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: bindings
+# layer: harness
+# owns: the error-contract cases: what the binding raises or returns on bad calls
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python bindings/pydottalk_error_contract_sandbox.py
+# invoked_by: manual
 from __future__ import annotations
 import argparse
 from pathlib import Path

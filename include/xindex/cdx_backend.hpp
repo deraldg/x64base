@@ -30,7 +30,11 @@
 #include <unordered_map>
 #include <vector>
 
-#if __has_include(<lmdb.h>)
+// WM-8b (AIF-177): the build mode decides, not whether the header happens to
+// be visible. A machine-wide vcpkg integration puts lmdb.h on every MSBuild
+// include path and auto-links lmdb.lib, so a LEGACY build (the ODBC driver)
+// silently compiled the LMDB backend and then could not load without lmdb.dll.
+#if DOTTALK_WITH_INDEX && __has_include(<lmdb.h>)
   #include <lmdb.h>
   #define XINDEX_HAVE_LMDB 1
 #else
@@ -92,6 +96,11 @@ public:
     bool compositeMode() const noexcept { return false; }
 #endif
     const std::string& envDir() const noexcept { return env_dir_; }
+
+    // True when the env holds a built tag of this name with at least one key.
+    // openCdx asks it of each numeric field before trusting an env whose
+    // sidecar predates numeric keys (cdx_meta.hpp key_format).
+    bool hasNonEmptyTag(const std::string& tag_upper) const;
 
     bool seekRecnoUserKey(const std::string& user_key, std::uint64_t& out_recno, std::string& out_err) const;
 

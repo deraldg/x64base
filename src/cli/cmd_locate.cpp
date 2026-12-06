@@ -73,6 +73,7 @@
 #include "predicate_eval.hpp"
 #include "xbase_field_getters.hpp"
 #include "cli/order_state.hpp"
+#include "cli/order_iterator.hpp"
 #include "cli/scan_selector.hpp"
 #include "cli/expr/normalize_where.hpp"
 #include "cli/command_output.hpp"
@@ -399,25 +400,49 @@ void cmd_LOCATE(xbase::DbArea& A, std::istringstream& iss)
         }
     }
 
-    // --- fallback scan
-    if (!A.top()) {
-        cli::cmdout::print_message(dottalk::helpdata::MessageId::LocateNotFoundText);
-        return;
+    // --- fallback scan, in the ACTIVE ORDER when there is one.
+    //
+    // dBASE/VFP: LOCATE with no scope searches the whole table in the
+    // controlling order and stops on the first match in that order. This scan
+    // used to walk A.top()/A.skip(1), which is physical here, so with SET ORDER
+    // TO TAG LNAME active it stopped on the first PHYSICAL match (user-manual
+    // proof run 2026-12-06: recno 5 instead of 137). It now collects the order
+    // the same way CONTINUE does (cmd_continue.cpp continue_ordered_shared), so
+    // LOCATE and CONTINUE walk one sequence.
+    const int32_t start_rec = A.recno();
+    std::vector<int32_t> sequence;
+    if (orderstate::hasOrder(A)) {
+        std::vector<uint64_t> recnos;
+        cli::OrderIterSpec ospec{};
+        std::string err;
+        if (cli::order_collect_recnos_asc(A, recnos, &ospec, &err) && !recnos.empty()) {
+            sequence.reserve(recnos.size());
+            if (ospec.ascending) {
+                for (uint64_t rn : recnos) sequence.push_back(static_cast<int32_t>(rn));
+            } else {
+                for (auto it = recnos.rbegin(); it != recnos.rend(); ++it)
+                    sequence.push_back(static_cast<int32_t>(*it));
+            }
+        }
+    }
+    if (sequence.empty()) {
+        for (int32_t rn = 1; rn <= A.recCount(); ++rn) sequence.push_back(rn);
     }
 
-    do {
-        if (!A.readCurrent()) continue;
-
-        bool match = selector_match_expr_current(A, where_text);
-
-        if (match) {
+    for (int32_t rn : sequence) {
+        if (rn <= 0 || rn > A.recCount()) continue;
+        if (!A.gotoRec(rn)) continue;
+        if (selector_match_expr_current(A, where_text)) {
             cli::cmdout::print_message(dottalk::helpdata::MessageId::LocateFoundText);
             locate_state::set_after_match(where_text, A.recno(), use_dottalk);
             locate_continue_bridge::set(where_text, use_dottalk);
             return;
         }
+    }
 
-    } while (A.skip(1));
-
+    if (start_rec >= 1 && start_rec <= A.recCount()) {
+        (void)A.gotoRec(start_rec);
+        (void)A.readCurrent();
+    }
     cli::cmdout::print_message(dottalk::helpdata::MessageId::LocateNotFoundText);
 }

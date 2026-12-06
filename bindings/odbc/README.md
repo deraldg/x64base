@@ -1,25 +1,35 @@
-# x64base ODBC native-session spike (AIF-177)
+# x64base ODBC driver (AIF-177)
 
-Experimental native adapter and development ODBC DLL. Native tests exercise
-disposable x64-format tables; the Driver Manager test exercises connections and
-handles. There is no SQL execution, query result binding, installer or release.
+Experimental ODBC driver for x64base tables: SQL SELECT over every supported
+format, and since the first write release (2026-12-05, WM-1..WM-9) INSERT,
+UPDATE and DELETE on x64 tables, autocommit or manual transactions, with index
+maintenance and crash recovery. There is no installer. What it does for a
+user: `docs/manuals/user/odbc.md`. What changed in each release:
+`RELEASE_NOTES.md`. The contract: `docs/contracts/X64BASE_ODBC_SPIKE_CONTRACT_V1.md`.
+
+The paragraphs below describe how to build and test it. Some of them date from
+the read-only spike; where they say "read-only" they mean a read-only
+connection, which is still the default.
 
 Build target: standalone Windows x64, index NONE, native xbase/memo libraries.
-Uses the repository's source lists and generated build-vector authority.
+Uses the repository's source lists and generated build-vector authority. The
+SQL core's sources come from `cmake/X64baseSqlselCore.cmake`, the one list the
+CLI build also checks against (WM-3e).
 Visual Studio 2022 C++ tools, Windows SDK and CMake are required. No downloads
 or external packages are required by this isolated target.
 
+The CLI build's CTest `odbc_driver_build_and_test` builds this project from the
+same commit into `build/odbc-check` and runs its three tests, so the usual way
+to build and test the driver is:
+
 ```powershell
-Push-Location D:/code/ccode
-try {
-  cmake -S bindings/odbc -B build-odbc-spike -G "Visual Studio 17 2022" -A x64
-  if ($LASTEXITCODE -ne 0) { throw 'Configure failed' }
-  cmake --build build-odbc-spike --config Release --target odbc_session_test x64base_odbc odbc_connection_test --parallel 4
-  if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
-  ctest --test-dir build-odbc-spike -C Release --output-on-failure
-  if ($LASTEXITCODE -ne 0) { throw 'ODBC tests failed' }
-} finally { Pop-Location }
+cd D:/code/ccode
+ctest --test-dir build -C Release -R odbc_driver_build_and_test --output-on-failure
 ```
+
+The older standalone `build-odbc-spike` tree is retired (WM-3e, 2026-12-04);
+configure `-S bindings/odbc` into a build folder of your own only to work on
+the driver alone.
 
 The test exclusively creates a uniquely named x64odbc-spike-* directory under
 the process temporary directory. It creates real X64 DBFs through native engine
@@ -38,7 +48,7 @@ The empty HKCU/Software/x64base/ODBCConnectionTests parent may remain.
 Connection syntax for the harness: DRIVER={x64base-connection-test};DATABASE={root};
 The name exists only in the harness's registry view. A normal external client
 cannot use it without a future reviewed installation step.
-CTest writes an opt-in API-entry trace to build-odbc-spike/odbc-driver-trace.log;
+CTest writes an opt-in API-entry trace to odbc-driver-trace.log in its build folder;
 only API names and opaque handles are logged, never connection strings.
 
 The session opens native disk DBFs with DbArea::OpenMode::ReadOnly and exposes
@@ -49,8 +59,8 @@ and do not establish security against racing path/reparse-point changes. Use
 only disposable fixtures. See the complete experimental contract:
 `docs/contracts/X64BASE_ODBC_SPIKE_CONTRACT_V1.md`.
 
-Next: SQLsel's explicit context/result seam and read-only ODBC execution.
-SQL transaction isolation,
-same-file write lock lifetime, production security and client compatibility
-remain open gates. Existing CLI source was not changed; shared engine consumers
-must rebuild because the additive access-mode field changes DbArea's layout.
+Write mode (2026-12-05): a connection with `ACCESS=READWRITE` writes through
+the same SQL core, buffer, journal and locks as the CLI; the read-only
+statements above hold for every other connection. Production security,
+an installer and wider client compatibility remain open gates. The full probe
+matrix is `tools/odbc_inspect/Invoke-OdbcInspection.ps1` (64-bit pwsh).

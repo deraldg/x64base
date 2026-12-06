@@ -17,12 +17,13 @@
 // mutation_boundary: no DBF/CDX/LMDB/HELP/CMDHELPCHK/MANSTAR mutation; source service only
 // interface: shell_transcript::ScopedShellTranscript
 // syntax: ScopedShellTranscript(path, append, tee_console, capture_cerr, error_out)
-// output: transcript file receives full command output emitted through std::cout
+// output: transcript file receives std::cout AND routed (cli::cmdout) output via the OutputRouter capture; std::cout only when that capture is already taken
 // console: tee_console=true preserves interactive console visibility
 // provenance: MDO-377G v1.1 shell transcript service source patch
 // @dottalk.contract.end
 
 #include "shell_transcript.hpp"
+#include "cli/output_router.hpp"
 
 #include <iostream>
 #include <mutex>
@@ -84,17 +85,35 @@ ScopedShellTranscript::ScopedShellTranscript(
             return;
         }
 
-        old_cout_ = std::cout.rdbuf();
-        cout_tee_ = std::make_unique<TranscriptTeeBuf>(tee_console ? old_cout_ : nullptr, file_.rdbuf());
-        std::cout.rdbuf(cout_tee_.get());
-
+        // CAPTURE AT THE ROUTER, NOT ONLY AT std::cout (2026-12-06).
+        //
+        // The std::cout tee used here before saw only std::cout. Command
+        // messages -- REPLACE, COUNT, LOCATE/FIND/SEEK, PACK, SET ORDER,
+        // INDEX, ECHO, DISPLAY -- go through cli::cmdout, whose sink is
+        // OutputRouter::out(), and that writes straight to the console buffer
+        // the router saved at startup. So DOTSCRIPT OUT documented a full
+        // transcript and wrote LIST and STRUCT rows only (user-manual proof
+        // run 2026-12-06). The router's independent capture (AIF-174, the
+        // channel REGRESSION ... LOG uses) sees both channels in one stream,
+        // in order, once std::cout is pointed at the router as well.
+        //
+        // It is taken as a TAP, not as the capture itself: the capture refuses
+        // nesting, and REGRESSION ... LOG may already hold it. A tap does not.
+        // TranscriptTeeBuf is no longer used here; it stays as a service.
+        auto& router = cli::OutputRouter::instance();
+        router.add_tap(file_.rdbuf());
+        router_capture_ = true;
+        // std::cout is NOT re-pointed. Inside a shell command it already flows
+        // through the router (shell.cpp ShellCommandRouteGuard), and anything
+        // teeing it on the way -- REGRESSION's validator tee -- keeps working;
+        // re-pointing it here would cut that tee out, and teeing it again would
+        // write every line twice. std::cerr is not routed by the shell, so it is.
         if (capture_cerr) {
             capture_cerr_ = true;
             old_cerr_ = std::cerr.rdbuf();
-            cerr_tee_ = std::make_unique<TranscriptTeeBuf>(tee_console ? old_cerr_ : nullptr, file_.rdbuf());
-            std::cerr.rdbuf(cerr_tee_.get());
+            std::cerr.rdbuf(router.out().rdbuf());
         }
-
+        (void)tee_console;   // the router keeps the console; a tap never silences it
         g_active = true;
         started_here_ = true;
         ok_ = true;
@@ -120,8 +139,14 @@ void ScopedShellTranscript::stop() noexcept
         if (cout_tee_) cout_tee_->pubsync();
         if (cerr_tee_) cerr_tee_->pubsync();
 
+        std::cout.flush();
+        std::cerr.flush();
         if (old_cout_) std::cout.rdbuf(old_cout_);
         if (capture_cerr_ && old_cerr_) std::cerr.rdbuf(old_cerr_);
+        if (router_capture_) {
+            cli::OutputRouter::instance().remove_tap(file_.rdbuf());
+            router_capture_ = false;
+        }
 
         if (file_) {
             file_.flush();

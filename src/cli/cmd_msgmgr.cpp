@@ -60,6 +60,11 @@
 #include "cli/settings.hpp"
 #include "help/message_catalog.hpp"
 #include "xbase.hpp"
+#if DOTTALK_WITH_INDEX
+#include "cdx/cdx_meta.hpp"        // stamp KEY_FORMAT on rebuilt containers
+#include "xindex/lmdb_key.hpp"
+#include <filesystem>
+#endif
 
 namespace {
 
@@ -133,10 +138,38 @@ static bool is_priority_c_token(const std::string& s)
     return s == "PRIORITYC" || s == "PRIORITY_C" || s == "PRIORITY-C";
 }
 
+// The seed rebuilds the catalog's LMDB envs with the shared key builder
+// (xindex/lmdb_key.hpp) but lives in the help library, which does not link
+// xindex, so the container's KEY_FORMAT stamp is written here. Without it the
+// first ordered USE refuses the env as built before numeric keys.
+static void stamp_rebuilt_containers(const dottalk::helpdata::MessageCatalogSeedReport& report)
+{
+#if DOTTALK_WITH_INDEX
+    namespace fs = std::filesystem;
+    for (const auto& cdx : report.rebuilt_containers) {
+        const fs::path dbf = fs::path(report.active_dbf_dir) / (fs::path(cdx).stem().string() + ".dbf");
+        std::string err;
+        try {
+            xbase::DbArea area;
+            area.open(dbf.string());
+            if (!xindex::cdxmeta::set_key_format(area, cdx, xindex::lmdbkey::kKeyFormat, &err)) {
+                cli::cmdout::print_line("  key format stamp    : failed for " + cdx + ": " + err);
+            }
+            area.close();
+        } catch (const std::exception& ex) {
+            cli::cmdout::print_line("  key format stamp    : failed for " + cdx + ": " + ex.what());
+        }
+    }
+#else
+    (void)report;
+#endif
+}
+
 static void print_seed_report(const char* bundle,
                               const char* action,
                               const dottalk::helpdata::MessageCatalogSeedReport& report)
 {
+    stamp_rebuilt_containers(report);
     cli::cmdout::print_line(std::string("MSGMGR SEED ") + bundle + " " + action);
     cli::cmdout::print_line(std::string("  success             : ") + (report.success ? "yes" : "no"));
     cli::cmdout::print_line(std::string("  seed complete       : ") + (report.seed_complete ? "yes" : "no"));

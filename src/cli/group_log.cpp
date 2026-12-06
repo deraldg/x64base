@@ -240,14 +240,48 @@ bool decide_committed(const std::string& key, int members, std::string* err) {
     return true;
 }
 
+namespace {
+bool catalog_holds(const std::string& p, const std::string& want);
+}
+
 bool is_committed(const std::string& key) {
     const std::string want = trim(key);
     if (want.empty()) return false;
+    return catalog_holds(catalog_path(), want);
+}
 
+// WM-9 (AIF-177, measured 2026-12-05). A table outside the CLI's data root,
+// written by the ODBC driver, has its decision rows in the catalog of ITS data
+// root, not in this process's SYS slot. Asking only the slot found no row, and
+// presumed abort then DELETED the journal of a committed transaction, with no
+// message: the rows the driver had committed were gone on the next USE.
+// Reading a second catalog cannot invent a commit -- a key is minted from the
+// writer's owner id and a counter, so a row with that key is that decision.
+bool is_committed(const std::string& key, const std::string& dbf_path) {
+    const std::string want = trim(key);
+    if (want.empty()) return false;
+    const std::string slot = catalog_path();
+    if (catalog_holds(slot, want)) return true;
+    std::error_code ec;
+    fs::path at = fs::absolute(fs::path(dbf_path), ec).parent_path();
+    for (; !at.empty(); at = at.parent_path()) {
+        const fs::path cat = at / "sys" / "GROUPS.dbf";
+        std::error_code e1;
+        if (fs::exists(cat, e1)) {
+            std::error_code e2;
+            if (!slot.empty() && fs::equivalent(cat, fs::path(slot), e2)) return false;
+            return catalog_holds(cat.string(), want);
+        }
+        if (at == at.parent_path()) break;
+    }
+    return false;
+}
+
+namespace {
+bool catalog_holds(const std::string& p, const std::string& want) {
     // NO CATALOG MEANS NO DECISION EVER LANDED, which is presumed abort and the
     // correct answer. ensure_catalog is deliberately NOT called from the read
     // path: a lookup must never CREATE the authority it is asking.
-    const std::string p = catalog_path();
     std::error_code ec;
     if (p.empty() || !fs::exists(p, ec)) return false;
 
@@ -282,6 +316,7 @@ bool is_committed(const std::string& key) {
     a.close();
     return found;
 }
+} // namespace
 
 std::string members_path() {
     fs::path sys;

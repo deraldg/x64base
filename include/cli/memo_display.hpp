@@ -15,6 +15,20 @@ namespace xbase { class DbArea; }
 
 namespace cli_memo
 {
+    // FoxPro/VFP .fpt memo, General and Picture values. Returns true when the
+    // field is one (out = text, a G/P size marker, empty for null, or a
+    // "<memo refused: ...>" reason); false leaves the caller's path unchanged.
+    bool resolve_legacy_memo(xbase::DbArea& area,
+                             int field1,
+                             const std::string& raw_value,
+                             std::string& out);
+
+    // LIST marker for those fields ("Memo"/"memo", "Gen"/"gen", "Pic"/"pic").
+    bool legacy_memo_list_marker(const xbase::DbArea& area,
+                                 int field1,
+                                 const std::string& raw_value,
+                                 std::string& out);
+
     std::string resolve_display_value(xbase::DbArea& area,
                                       int field1,
                                       const std::string& raw_value);
