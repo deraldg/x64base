@@ -161,11 +161,11 @@ them.
 
 ## Verified for this build
 
-- Beta 1.c, in the publication staging tree that became `main`: Windows
-  `pro-md` Release configures and builds, ctest passes 40/40, and
+- Beta 1.d, in the publication staging tree that became `main`: Windows
+  `pro-md` Release builds, ctest passes 46/46, and after the LMDB rebuild
   `REGRESSION CURATED SUITE` passes 39/39. WSL (`wsl-lean`) builds from the
-  same tree, and `NULL_CONVERT` passes on the Linux binary.
-- Carried from beta 1.b, not re-run for 1.c: from a fresh clone the demo
+  same tree and its ctest passes.
+- Carried from beta 1.b, not re-run for 1.d: from a fresh clone the demo
   databuild creates the three MCC lanes (STUDENTS 200 records) and the
   quickstart returns `Anderson`; the installed package (`cmake --install`)
   does the same after the first-run step above.
