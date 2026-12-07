@@ -11,6 +11,8 @@
 # matches them. "UNSOURCED: ..." marks a dynamic page with no tracked source path yet:
 # --check reports it as advisory and the owner decides (needs Derald).
 #
+# The 15 formerly UNSOURCED pages: sources proposed 2026-12-07, owner accepted 2026-12-07
+# (may revise); two of them made static.
 # News announcements are historical records: static/manual by owner ruling 2026-12-07.
 #
 # First cut 2026-12-07 (AIF-033 M2), review-needed. Page sources below were proposed by
@@ -19,7 +21,10 @@
 schema: dottalk.website.section_overrides.v1
 pages:
   about/ai-assisted-history:
-    source_of_record: "UNSOURCED: no tracked source found (needs Derald)"
+    content_kind: static
+    update_by: manual
+    source_of_record: "none: dated historical finding; static (owner accepted 2026-12-07, may revise)"
+    stale_trigger: "owner decision only"
   docs/dev/application-ui-dsl-lane:
     source_of_record: "docs/maintenance/AIF120_UIDEF_FIRST_IMPLEMENTATION_V1.md; cmake/AddUidefWorkbench.cmake"   # lane/source owning the subject
   docs/dev/coding-standards:
@@ -33,13 +38,17 @@ pages:
   docs/dev/developer-profile:
     source_of_record: "labtalk/LABTALK_DEVELOPER_PROFILE_v0.md"   # lane/source owning the subject
   docs/dev/experimental:
-    source_of_record: "UNSOURCED: no tracked source found (needs Derald)"
+    content_kind: static
+    update_by: manual
+    source_of_record: "none: stub: the work moved to private development; static (owner accepted 2026-12-07, may revise)"
+    stale_trigger: "owner decision only"
   docs/dev/full-stack-documentation-push:
     source_of_record: "docs/maintenance/lanes/full_stack_documentation"   # lane/source owning the subject
   docs/dev/help-message-selfdoc-dfd:
     source_of_record: "labtalk/diagrams"   # paths the page cites (1)
   docs/dev/historical-family-tree:
-    source_of_record: "UNSOURCED: no tracked source found (needs Derald)"
+    source_of_record: "tools/fullstack_docs/build_historical_source_museum.py"   # owner accepted 2026-12-07, may revise
+    stale_trigger: "a change to tools/fullstack_docs/build_historical_source_museum.py"
   docs/dev/important-documents:
     source_of_record: "labtalk/ai_portal/PORTAL_SEARCH_MAP_V1.md"   # lane/source owning the subject
   docs/dev/manual-assembly:
@@ -47,7 +56,8 @@ pages:
   docs/dev/naming-conventions:
     source_of_record: "dottalkpp/data/scripts/calc_write_test.dts; dottalkpp/data/scripts/canaries/rel_enum_x64.dts; dottalkpp/data/scripts/canaries/smartlist_order_matrix.dts; include/dotref.hpp; include/sql_ref.hpp; include/workspace/relation_state.hpp; src/cli/cmd_browse.cpp; src/cli/cmd_browser.cpp; src/cli/cmd_calc.cpp; src/cli/cmd_calcwrite.cpp; src/cli/cmd_ddl.cpp; src/cli/cmd_fieldmgr.cpp; src/cli/cmd_importsql.cpp; src/cli/cmd_rel.cpp; src/cli/cmd_relations.cpp; src/cli/cmd_replace.cpp; src/cli/cmd_replace_multi.cpp; src/cli/cmd_schemas.cpp; src/cli/cmd_set.cpp; src/cli/cmd_set_relation.cpp; src/cli/cmd_setindex.cpp; src/cli/cmd_setorder.cpp; src/cli/cmd_smartlist.cpp; src/cli/cmd_sql.cpp; src/cli/cmd_sql_select.cpp; src/cli/cmdhelp.cpp; src/cli/rel_enum_engine.cpp; src/cli/relations_status.cpp; src/cli/settings.cpp; src/cli/smartlist_output.cpp; src/cli/smartlist_query.cpp; src/dli/replace_api.cpp; src/sqlite/sqlite_adapter.cpp"   # paths the page cites (33)
   docs/dev/onboarding-guide:
-    source_of_record: "UNSOURCED: no tracked source found (needs Derald)"
+    source_of_record: "CONTRIBUTING.md; docs/manuals/developer/dev/dev-17-contributor-rules.md"   # owner accepted 2026-12-07, may revise
+    stale_trigger: "a change to CONTRIBUTING.md; docs/manuals/developer/dev/dev-17-contributor-rules.md"
   docs/dev/project-truth:
     source_of_record: "docs/manuals/developer/dev/dev-00-evidence-rules.md; docs/manuals/developer/dev/dev-01-project-identity.md"   # lane/source owning the subject
   docs/dev/public-site-architecture:
@@ -59,13 +69,16 @@ pages:
   docs/dev/selfdoc-website-publication:
     source_of_record: "docs/contracts/WEBSITE_SELFDOC_PUBLICATION_CONTRACT_V1.md"   # lane/source owning the subject
   docs/dev/site-improvement-plan:
-    source_of_record: "UNSOURCED: no tracked source found (needs Derald)"
+    source_of_record: "docs/maintenance/lanes/full_stack_documentation/WEBSITE_SECTION_MATRIX_V1.md"   # owner accepted 2026-12-07, may revise
+    stale_trigger: "a change to docs/maintenance/lanes/full_stack_documentation/WEBSITE_SECTION_MATRIX_V1.md"
   docs/dev/third-party-acknowledgements:
     source_of_record: "vcpkg.json; docs/ai-friendly/GNUCOBOL_ACKNOWLEDGEMENT_AND_TOOLCHAIN_V1.md"   # lane/source owning the subject
   docs/dottalk/curriculum:
-    source_of_record: "UNSOURCED: no tracked source found (needs Derald)"
+    source_of_record: "labtalk/lessons/README.md; labtalk/registries/lessons.yaml"   # owner accepted 2026-12-07, may revise
+    stale_trigger: "a change to labtalk/lessons/README.md; labtalk/registries/lessons.yaml"
   docs/dottalk/examples:
-    source_of_record: "UNSOURCED: no tracked source found (needs Derald)"
+    source_of_record: "docs/manuals/user/core-commands.md"   # owner accepted 2026-12-07, may revise
+    stale_trigger: "a change to docs/manuals/user/core-commands.md"
   docs/dottalk/language-guide:
     source_of_record: "src/cli/shell_commands.cpp; docs/manuals/user/core-commands.md"   # lane/source owning the subject
   docs/dottalk/sdlc:
@@ -89,7 +102,8 @@ pages:
   docs/engine/runtime-footprint:
     source_of_record: "src/memo; src/xbase; src/xindex"   # paths the page cites (3)
   docs/engine/xbase-ecosystem-context:
-    source_of_record: "UNSOURCED: no tracked source found (needs Derald)"
+    source_of_record: "docs/manuals/developer/dev/dev-34-xbase-ecosystem-context-and-feature-comparison.md"   # owner accepted 2026-12-07, may revise
+    stale_trigger: "a change to docs/manuals/developer/dev/dev-34-xbase-ecosystem-context-and-feature-comparison.md"
   docs/getting-started/installation:
     source_of_record: "docs/manuals/user/install.md"   # paths the page cites (1)
   docs/getting-started/overview:
@@ -97,27 +111,33 @@ pages:
   docs/getting-started/quickstart:
     source_of_record: "docs/manuals/user/getting-started.md; docs/manuals/user/install.md"   # paths the page cites (2)
   docs/labtalk/academic-positioning:
-    source_of_record: "UNSOURCED: no tracked source found (needs Derald)"
+    source_of_record: "docs/maintenance/SESSION_CLOSEOUT_WEBSITE_ACADEMIC_CREDIBILITY_2026-08-03.md"   # owner accepted 2026-12-07, may revise
+    stale_trigger: "a change to docs/maintenance/SESSION_CLOSEOUT_WEBSITE_ACADEMIC_CREDIBILITY_2026-08-03.md"
   docs/labtalk/academic-start:
-    source_of_record: "UNSOURCED: no tracked source found (needs Derald)"
+    source_of_record: "docs/maintenance/SESSION_CLOSEOUT_WEBSITE_ACADEMIC_CREDIBILITY_2026-08-03.md"   # owner accepted 2026-12-07, may revise
+    stale_trigger: "a change to docs/maintenance/SESSION_CLOSEOUT_WEBSITE_ACADEMIC_CREDIBILITY_2026-08-03.md"
   docs/labtalk/career-lessons:
     source_of_record: "labtalk/lessons/career"   # lane/source owning the subject
   docs/labtalk/cases-storyboard:
-    source_of_record: "UNSOURCED: no tracked source found (needs Derald)"
+    source_of_record: "LABTALK_SOURCE_TO_CASE_INVENTORY_V1.md; LABTALK_CASE_REVIEW_V2.md"   # owner accepted 2026-12-07, may revise
+    stale_trigger: "a change to LABTALK_SOURCE_TO_CASE_INVENTORY_V1.md; LABTALK_CASE_REVIEW_V2.md"
   docs/labtalk/database-evolution:
-    source_of_record: "UNSOURCED: no tracked source found (needs Derald)"
+    source_of_record: "labtalk/diagrams/laboratory_campus_evolution_spine_v3.mmd; labtalk/LABTALK_X64BASE_PRESENTATION_PLAN_v0.md"   # owner accepted 2026-12-07, may revise
+    stale_trigger: "a change to labtalk/diagrams/laboratory_campus_evolution_spine_v3.mmd; labtalk/LABTALK_X64BASE_PRESENTATION_PLAN_v0.md"
   docs/labtalk/education-features:
     source_of_record: "docs/contracts/WEBSITE_SELFDOC_PUBLICATION_CONTRACT_V1.md; src/cli/cmd_idx.cpp; src/cli/cmd_reindex.cpp; src/cli/cmd_scx.cpp; src/cli/cmd_sort.cpp; src/cli/pre_poll.cpp; src/cli/shell_commands.cpp; src/edu/edu_ascii_table.cpp; src/edu/edu_six.cpp; src/edu/edu_snx.cpp; src/ext/cmd/cmd_student_hello.cpp; src/ext/fn/fn_student_text_autoreg.cpp"   # paths the page cites (12)
   docs/labtalk/examples:
     source_of_record: "include/edref.hpp"   # paths the page cites (1)
   docs/labtalk/lesson-records-fields-tables:
-    source_of_record: "UNSOURCED: no tracked source found (needs Derald)"
+    source_of_record: "labtalk/lessons/student/records_fields_tables_v0.md; labtalk/registries/lessons.d/lesson.student.records_fields_tables.yaml"   # owner accepted 2026-12-07, may revise
+    stale_trigger: "a change to labtalk/lessons/student/records_fields_tables_v0.md; labtalk/registries/lessons.d/lesson.student.records_fields_tables.yaml"
   docs/labtalk/lessons:
     source_of_record: "labtalk/lessons"   # lane/source owning the subject
   docs/labtalk/lms-integration-lane:
     source_of_record: "labtalk/lms/README.md; labtalk/lms/contracts/lms_message_v1.schema.json; labtalk/lms/queue/outbox; labtalk/portal/labtalk_portal.py; labtalk/proofs/runs/20260710_180641_lms_pipe_status.txt; labtalk/registries/lms.yaml; src/labtalk/lms/cli.py; src/labtalk/lms/pipe.py"   # paths the page cites (8)
   docs/labtalk/non-profit-guide:
-    source_of_record: "UNSOURCED: no tracked source found (needs Derald)"
+    source_of_record: "labtalk/LABTALK_X64BASE_PRESENTATION_PLAN_v0.md"   # owner accepted 2026-12-07, may revise
+    stale_trigger: "a change to labtalk/LABTALK_X64BASE_PRESENTATION_PLAN_v0.md"
   docs/labtalk/overview:
     source_of_record: "labtalk/LABTALK_CAMPUS_ARCHITECTURE_v0.md"   # lane/source owning the subject
   docs/labtalk/sdlc:
@@ -127,7 +147,8 @@ pages:
   docs/labtalk/student-lessons:
     source_of_record: "labtalk/lessons/student"   # lane/source owning the subject
   docs/labtalk/suggest-a-lesson:
-    source_of_record: "UNSOURCED: no tracked source found (needs Derald)"
+    source_of_record: "labtalk/registries/lessons.yaml"   # owner accepted 2026-12-07, may revise
+    stale_trigger: "a change to labtalk/registries/lessons.yaml"
   docs/talk-family/arctic:
     source_of_record: "docs/maintenance/ARCTICTALK_RETRO_TUI_WORKBENCH_LANE_V1.md; docs/gui/ARCTICTALK_BRANDING_AND_LINEAGE_V1.md"   # lane/source owning the subject
   docs/talk-family/arctictalk:
