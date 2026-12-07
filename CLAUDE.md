@@ -111,7 +111,7 @@ Detail: `AI_README.md`, "WSL working environment".
 
 ## BBS agent-server daemon (dottalk_bbsd)
 
-- Runs headless via the **`DotTalkBBSD`** logon scheduled task; binds `127.0.0.1:8765` (loopback only).
+- Runs headless via the **`DotTalkBBSD`** scheduled task (boot trigger, runs as SYSTEM); binds `127.0.0.1:8765` (loopback only).
 - Shares the SAME data root as the CLI: `dottalkpp\data` (launched with `--data D:\code\ccode\dottalkpp\data`).
 - Log: `D:\code\_bbsd_logs\bbsd.log`. Register/start scripts in `D:\code\` (`register-bbsd-startup.ps1`).
 - **Rebuilding the daemon requires KILLING THE PROCESS, from an ELEVATED shell.** A running instance
@@ -120,9 +120,9 @@ Detail: `AI_README.md`, "WSL working environment".
   returns success, and leaves the process running. Measured 2026-08-21, two builds in a row still
   LNK1104 after a clean `Stop-ScheduledTask`. What worked:
   `Get-Process dottalk_bbsd | Stop-Process -Force` **run elevated** -- the task starts the daemon at
-  logon, so an unelevated shell cannot end it. Confirm before and after with
+  boot as SYSTEM, so an unelevated shell cannot end it. Confirm before and after with
   `Get-Process dottalk_bbsd | Select-Object Id, Path`. Restart it afterwards
-  (`Start-ScheduledTask -TaskName 'DotTalkBBSD'`) or the BBS stays down until next logon.
+  (`Start-ScheduledTask -TaskName 'DotTalkBBSD'`) or the BBS stays down until next boot.
 - Companion: `AFB-Ollama-Startup` task brings up the isolated WSL Ollama on `127.0.0.1:11434` (version
   `0.9.5` = WSL/isolated; `0.32.3` = Windows/non-isolated -- CHAT must hit the WSL one).
 
@@ -322,8 +322,11 @@ Anti-collision loop (prevents two sessions claiming the same AIF-NNN lane number
   (exit 2) on a duplicate. It also blocks build trees/binaries and warns on data fixtures.
 
 **Per-clone one-time setup (hooks are NOT version-controlled):**
-`python tools/staging/prepush_gate.py --install-hook` installs `.git/hooks/pre-commit`, so
-every `git commit` runs the gate automatically. Re-run on each machine/clone/worktree.
+`python tools/staging/prepush_gate.py --install-hook` installs `.git/hooks/pre-commit` AND
+`.git/hooks/pre-push` (via `repository_role_guard.py --install-hooks`), so every `git commit`
+runs the gate automatically. Re-run on each machine/clone/worktree. Re-running it rewrites
+pre-commit and drops the tier0-refresh block: run `tools/staging/refresh-tier0.ps1 -InstallHook`
+afterwards.
 Bypass one deliberate commit with `git commit --no-verify`.
 
 Authoritative doctrine: `docs/maintenance/AI_SESSION_COORDINATION_PROTOCOL_V1.md`.

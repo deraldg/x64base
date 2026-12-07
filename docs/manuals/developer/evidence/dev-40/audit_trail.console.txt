@@ -1,0 +1,5 @@
+# captured 2026-12-06T16:20:41 on Windows host, PowerShell 7.6.5, HEAD ecf15a700
+PS> & $py12 labtalk/ai_portal/audit_trail.py --repo-root .
+ai_report_audit enforced=170 valid=170 grandfathered=9 findings=0 intake=9 intake_findings=0
+[exit 0]
+

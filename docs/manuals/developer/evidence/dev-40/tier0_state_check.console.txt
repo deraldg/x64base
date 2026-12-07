@@ -1,0 +1,8 @@
+# captured 2026-12-06T16:22:16 on Windows host, PowerShell 7.6.5, HEAD ecf15a700
+PS> & $py12 labtalk/ai_portal/generate_tier0_state.py --check
+tier0: stale -- working-copy snapshot labtalk/ai_portal/TIER0_STATE.md
+tier0: local HEAD at ecf15a700e1f -- same state as working copy; recorded HEAD ffc7c63ca (does not match ref)
+tier0: fresh clone (cached upstream origin/development) at ecf15a700e1f -- same state as working copy; recorded HEAD ffc7c63ca (does not match ref)
+tier0: clone view is based on the cached upstream ref; remote not queried.
+[exit 3]
+

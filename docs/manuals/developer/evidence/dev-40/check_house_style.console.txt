@@ -1,0 +1,5 @@
+# captured 2026-12-06T16:21:10 on Windows host, PowerShell 7.6.5, HEAD ecf15a700
+PS> & $py12 tools/staging/check_house_style.py
+house-style: PASS -- no non-ASCII in added documentation lines
+[exit 0]
+

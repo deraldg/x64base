@@ -1,0 +1,27 @@
+# captured 2026-12-06T16:22:42 on Windows host, PowerShell 7.6.5, HEAD ecf15a700
+PS> git grep -n -E "Register-ScheduledTask|schtasks" -- "*.ps1" "*.py" "*.cmd" "*.bat"
+labtalk/aops/register_backup_schedule.ps1:82:    Register-ScheduledTask `
+tools/register_backup_schedule.ps1:82:    Register-ScheduledTask `
+[exit 0]
+
+PS> git grep -n -E "DotTalkBBSD|DotTalkDailyReports|DotTalkWeeklyContractAudit|DotTalkBBSMail|AFB-Ollama-Startup" -- "*.ps1" "*.py" | Select-Object -First 30
+start_dtbbsd.ps1:4:# owns: start, stop and status of the BBS daemon dottalk_bbsd through its DotTalkBBSD scheduled task
+start_dtbbsd.ps1:13:#   .\start_dtbbsd.ps1 start    start the DotTalkBBSD scheduled task, wait for 127.0.0.1:8765
+start_dtbbsd.ps1:27:$taskName = 'DotTalkBBSD'
+tools/dbf/crud.py:110:            f"first (Stop-ScheduledTask 'DotTalkBBSD').")
+tools/fullstack_docs/reload_src_comments.ps1:120:    Write-Host "  1. stop the DotTalkBBSD scheduled task (it shares the data root)"
+tools/fullstack_docs/reload_src_comments.ps1:134:Write-Host "--- stopping DotTalkBBSD (shares dottalkpp\data)" -ForegroundColor Cyan
+tools/fullstack_docs/reload_src_comments.ps1:135:try { Stop-ScheduledTask -TaskName 'DotTalkBBSD' -ErrorAction Stop; Write-Host "    stopped" }
+tools/reports/build_contract_change_audit.py:11:# invoked_by: task:DotTalkWeeklyContractAudit
+tools/reports/check_codex_tracker.py:54:Called by run_daily_reports.py (DotTalkDailyReports task, 06:30) with
+tools/reports/run_daily_reports.py:11:# invoked_by: task:DotTalkDailyReports
+tools/selfdoc/tests/test_contract_surface.py:56:            "# entry: python tools/x.py --summary\n# invoked_by: task:DotTalkWeeklyContractAudit\n",
+tools/selfdoc/tests/test_contract_surface.py:60:        self.assertEqual(got["invoked_by"], "task:DotTalkWeeklyContractAudit")
+[exit 0]
+
+PS> Get-ChildItem D:\code -File -Filter "register-*.ps1" | ForEach-Object { "{0} (outside the repository, untracked)" -f $_.FullName }
+D:\code\register-afb-startup.ps1 (outside the repository, untracked)
+D:\code\register-bbs-mailcheck.ps1 (outside the repository, untracked)
+D:\code\register-bbsd-startup.ps1 (outside the repository, untracked)
+[exit 0]
+

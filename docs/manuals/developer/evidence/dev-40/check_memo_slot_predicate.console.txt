@@ -1,0 +1,6 @@
+# captured 2026-12-06T16:21:21 on Windows host, PowerShell 7.6.5, HEAD ecf15a700
+PS> & $py12 tools/staging/check_memo_slot_predicate.py
+memo-slot-predicate: 1112 file(s) scanned, owner is include/xbase/x64_memo_slot.hpp
+memo-slot-predicate: PASS -- the predicate has exactly one definition.
+[exit 0]
+

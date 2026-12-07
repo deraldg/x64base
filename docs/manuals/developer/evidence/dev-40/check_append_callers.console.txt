@@ -1,0 +1,7 @@
+# captured 2026-12-06T16:21:18 on Windows host, PowerShell 7.6.5, HEAD ecf15a700
+PS> & $py12 tools/staging/check_append_callers.py
+append-callers: 2 direct appendBlank() call site(s) in 1 file(s)
+  the primitive takes no lock and records no allocation (OI-043, OI-045)
+  PASS -- append-caller set matches the baseline exactly.
+[exit 0]
+

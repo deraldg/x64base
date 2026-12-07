@@ -1,0 +1,5 @@
+# captured 2026-12-06T16:22:43 on Windows host, PowerShell 7.6.5, HEAD ecf15a700
+PS> & $py12 tools/reports/build_contract_change_audit.py --no-drift --out-md docs/manuals/developer/evidence/dev-40/contract_change_audit_reportonly.md
+contract-change-audit development@ecf15a700e1f window=7 days ago files=132 FAIL=0 LIKELY_STALE=4 REVIEW=32 OK=96 registry_missing=0
+[exit 3]
+

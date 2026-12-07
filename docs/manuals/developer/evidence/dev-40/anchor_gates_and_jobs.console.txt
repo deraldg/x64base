@@ -1,0 +1,5 @@
+# captured 2026-12-06T16:24:33 on Windows host, PowerShell 7.6.5, HEAD ecf15a700
+PS> Select-String -Path docs/manuals/anchors/manual_generation_anchor_map_v1.csv -Pattern "ANCHOR-GATES-AND-JOBS" | ForEach-Object { "{0}: {1}" -f $_.LineNumber, $_.Line }
+61: ANCHOR-GATES-AND-JOBS,core,validation,Validation,tools/staging/prepush_gate.py; tools/staging/repository_role_guard.py; tools/gates/run_gates.py; tools/reports/run_daily_reports.py; tools/reports/build_contract_change_audit.py; tools/coordination/session_coordinator.py,"Gates, Hooks and Scheduled Jobs",developer,chapter,candidate,"Write dev-40 (owner ruling 2026-12-06: its own chapter); harvest entry and invoked_by from the AIF-181 script banners, not from prose."
+[exit 0]
+

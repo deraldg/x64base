@@ -1,0 +1,28 @@
+# captured 2026-12-06T16:24:33 on Windows host, PowerShell 7.6.5, HEAD ecf15a700
+PS> foreach ($f in Get-ChildItem .github/workflows -File) { "== " + $f.Name; $in = $false; foreach ($l in Get-Content $f.FullName) { if ($l -match "^on:") { $in = $true; $l; continue }; if ($in) { if ($l -match "^\S") { break }; $l } } }
+== build-windows.yml
+on:
+  push:
+    branches: [ main, dottalkpp-core ]
+  pull_request:
+    branches: [ main ]
+
+== ci.yml
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+== copilot-setup-steps.yml
+on:
+  workflow_dispatch:
+
+== release.yml
+on:
+  push:
+    tags: ["v*"]
+
+[exit 0]
+

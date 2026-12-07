@@ -1,3 +1,14 @@
+# @dottalk.file v1
+# subsystem: staging
+# layer: hook
+# owns: regenerating labtalk/ai_portal/TIER0_STATE.md, and the tier0-refresh block it appends to .git/hooks/pre-commit
+# project: project.x64base.runtime
+# lane: AIF-082
+# owner: member.derald
+# status: candidate
+# entry: pwsh tools/staging/refresh-tier0.ps1 [-InstallHook] [-Python <path>]
+# invoked_by: manual
+
 # refresh-tier0.ps1 -- regenerate labtalk/ai_portal/TIER0_STATE.md so its stamped
 # HEAD matches the current HEAD (fixes the "generated but never regenerated" drift,
 # critique F-2). The generator is pure Python (stdlib only) -- no engine build.

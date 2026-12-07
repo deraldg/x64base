@@ -7,6 +7,7 @@
 # lane: OI-045
 # owner: member.derald
 # status: supported
+# invoked_by: tools/staging/prepush_gate.py
 """Count every direct caller of DbArea::appendBlank() outside the engine.
 
 WHY THIS EXISTS (OI-045, 2026-09-19).

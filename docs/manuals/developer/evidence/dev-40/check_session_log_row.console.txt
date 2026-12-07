@@ -1,0 +1,5 @@
+# captured 2026-12-06T16:21:13 on Windows host, PowerShell 7.6.5, HEAD ecf15a700
+PS> & $py12 tools/coordination/check_session_log_row.py
+session-log-check: no closeouts in scope -- nothing to check
+[exit 0]
+

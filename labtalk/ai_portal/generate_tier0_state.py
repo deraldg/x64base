@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: ai_portal
+# layer: generator
+# owns: labtalk/ai_portal/TIER0_STATE.md, the generated Tier 0 state projection
+# project: project.x64base.runtime
+# lane: AIF-082
+# owner: member.derald
+# status: candidate
+# entry: python labtalk/ai_portal/generate_tier0_state.py --check | --write
+# invoked_by: .git/hooks/pre-commit (tier0-refresh block), tools/staging/refresh-tier0.ps1, manual
 """Generate the Tier 0 state projection for the AI Portal (AIF-082, 6.1).
 
 Tier 0 answers "where are we" without prose. It is GENERATED, never authored,

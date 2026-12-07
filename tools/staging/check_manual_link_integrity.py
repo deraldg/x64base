@@ -8,6 +8,7 @@
 # lane: full_stack_documentation
 # owner: member.derald
 # status: review-needed
+# invoked_by: tools/staging/prepush_gate.py
 """check_manual_link_integrity.py -- the accepted manual must be IN THE REPOSITORY.
 
 WHY THIS EXISTS

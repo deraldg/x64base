@@ -1,0 +1,5 @@
+# captured 2026-12-06T16:21:23 on Windows host, PowerShell 7.6.5, HEAD ecf15a700
+PS> & $py12 tools/staging/check_row_dates.py
+row-dates: no dated register in scope -- nothing to check
+[exit 0]
+

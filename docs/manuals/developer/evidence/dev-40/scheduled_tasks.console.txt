@@ -1,0 +1,25 @@
+# captured 2026-12-06T16:22:21 on Windows host, PowerShell 7.6.5, HEAD ecf15a700
+PS> Get-ScheduledTask | Where-Object { $_.TaskName -match "DotTalk|x64base|AFB|bbs" } | ForEach-Object { $i = $_ | Get-ScheduledTaskInfo; "{0} | state={1} | lastRun={2} | lastResult=0x{3:X} | nextRun={4} | runLevel={5} | logon={6}" -f $_.TaskName, $_.State, $i.LastRunTime.ToString("s"), $i.LastTaskResult, $(if ($i.NextRunTime) { $i.NextRunTime.ToString("s") } else { "-" }), $_.Principal.RunLevel, $_.Principal.LogonType }
+AFB-Ollama-Startup | state=Ready | lastRun=2026-12-01T11:05:42 | lastResult=0x0 | nextRun=- | runLevel=Highest | logon=Interactive
+DotTalkBBSD | state=Running | lastRun=2026-12-04T14:17:46 | lastResult=0x41301 | nextRun=- | runLevel=Highest | logon=ServiceAccount
+DotTalkDailyReports | state=Ready | lastRun=2026-12-06T06:30:01 | lastResult=0x0 | nextRun=2026-12-07T06:30:00 | runLevel=Limited | logon=Interactive
+DotTalkWeeklyContractAudit | state=Ready | lastRun=1999-11-30T00:00:00 | lastResult=0x41303 | nextRun=2026-12-07T07:00:00 | runLevel=Limited | logon=Interactive
+[exit 0]
+
+PS> foreach ($n in "DotTalkBBSD","DotTalkDailyReports","DotTalkWeeklyContractAudit","AFB-Ollama-Startup","DotTalkBBSMail","DotTalkpp Essential Backup") { $t = Get-ScheduledTask -TaskName $n -ErrorAction SilentlyContinue; if (-not $t) { "$n : NOT REGISTERED on this host"; continue }; "$n :"; foreach ($tr in $t.Triggers) { "  trigger " + $tr.CimClass.CimClassName + " start=" + $tr.StartBoundary + " days=" + $tr.DaysOfWeek }; foreach ($a in $t.Actions) { "  action  " + $a.Execute + " " + $a.Arguments + " [wd=" + $a.WorkingDirectory + "]" } }
+DotTalkBBSD :
+  trigger MSFT_TaskBootTrigger start= days=
+  action  cmd.exe /c D:\code\ccode\build\Release\dottalk_bbsd.exe --data D:\code\ccode\dottalkpp\data --port 8765 --model qwen2.5-coder:7b --operator member.derald >> "D:\code\_bbsd_logs\bbsd.log" 2>&1 [wd=]
+DotTalkDailyReports :
+  trigger MSFT_TaskDailyTrigger start=2026-12-04T06:30:00-08:00 days=
+  action  D:\code\ccode\.venv312\Scripts\pythonw.exe tools\reports\run_daily_reports.py [wd=D:\code\ccode]
+DotTalkWeeklyContractAudit :
+  trigger MSFT_TaskWeeklyTrigger start=2026-12-03T07:00:00-08:00 days=2
+  action  D:\code\ccode\.venv312\Scripts\pythonw.exe tools\reports\build_contract_change_audit.py --weekly --notify-bbs --notify-email [wd=D:\code\ccode]
+AFB-Ollama-Startup :
+  trigger MSFT_TaskLogonTrigger start= days=
+  action  wscript.exe "D:\code\afb-startup.vbs" [wd=]
+DotTalkBBSMail : NOT REGISTERED on this host
+DotTalkpp Essential Backup : NOT REGISTERED on this host
+[exit 0]
+

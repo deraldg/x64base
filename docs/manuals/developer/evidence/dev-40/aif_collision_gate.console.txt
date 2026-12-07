@@ -1,0 +1,11 @@
+# captured 2026-12-06T16:20:41 on Windows host, PowerShell 7.6.5, HEAD ecf15a700
+PS> & $py12 tools/coordination/aif_collision_gate.py --root .
+=== AIF-collision gate ===
+intake rows: 177   distinct AIF: 177
+HARD: no duplicate AIF numbers  OK
+advisory: intake row(s) with no claim file (pre-coordination): 65
+advisory: AIF number(s) cited in the register with no row of their own (register scope only, not the tree; back-fill welcome): AIF-043, AIF-089, AIF-102, AIF-146
+
+PASS
+[exit 0]
+

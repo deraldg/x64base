@@ -1,0 +1,5 @@
+# captured 2026-12-06T16:21:24 on Windows host, PowerShell 7.6.5, HEAD ecf15a700
+PS> & $py12 tools/staging/check_soak_evidence.py
+check-soak-evidence: no regression registry in scope -- nothing to check
+[exit 0]
+

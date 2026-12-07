@@ -1,0 +1,6 @@
+# captured 2026-12-06T16:22:02 on Windows host, PowerShell 7.6.5, HEAD ecf15a700
+PS> & $py12 tools/staging/check_ai_orthogonality.py
+ai-orthogonality: 1325 product file(s), 46 workflow file(s); forward 0 new / 18 allowlisted, reverse 0, structure ok
+ai-orthogonality: PASS
+[exit 0]
+

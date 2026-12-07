@@ -1,0 +1,6 @@
+# captured 2026-12-06T16:21:26 on Windows host, PowerShell 7.6.5, HEAD ecf15a700
+PS> & $py12 tools/staging/check_manual_link_integrity.py
+manual-link-integrity: 164 link target(s) in the accepted README
+manual-link-integrity: PASS -- every linked page exists and is tracked
+[exit 0]
+

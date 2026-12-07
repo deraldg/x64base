@@ -1,0 +1,34 @@
+# captured 2026-12-06T16:21:58 on Windows host, PowerShell 7.6.5, HEAD ecf15a700
+PS> & $py12 tools/coordination/check_open_items.py
+open-items: 25 parked, none due before 2026-12-06
+[exit 0]
+
+PS> & $py12 tools/coordination/check_open_items.py --all
+open-items: 25 item(s) in coordination/OPEN_ITEMS.md
+  OI-001  raised 2026-08-17  next 2026-12-15  [dns]  `derald.com` serves an unrelated third party over an invalid certificate
+  OI-007  raised 2026-08-17  next 2027-03-01  [repo]  **Re-measure `DOTTALK_INDEX_MODE` once pydottalk exposes an index API.**
+  OI-010  raised 2026-08-17  next 2026-12-11  [decision]  **STATUS 2026-12-04, OWNER RULING (A4):** the `docs/getting-started` cop
+  OI-003  raised 2026-08-17  next 2027-01-15  [repo]  `build.ps1` has no way to build the module alone: line 164/170 hardcode 
+  OI-015  raised 2026-08-21  next 2027-01-15  [repo]  **The staging build cannot cover the GUI lane, so promotion step 3 struc
+  OI-017  raised 2026-08-21  next 2027-01-15  [repo]  **71 machine-absolute paths across 14 files are already published in `ma
+  OI-021  raised 2026-08-30  next 2027-01-15  [lane]  **AIF-108, the Memo Object Challenge, is ASLEEP FOR 30 DAYS by owner rul
+  OI-046  raised 2026-09-21  next 2027-01-15  [repo]  **STATUS 2026-12-04:** `--audit` census MISSING 99, WIDOW 93, IGNORED 12
+  OI-024  raised 2026-08-31  next 2027-01-15  [repo]  **STATUS 2026-12-04, OWNER RULING (A2): DELETE ALL FIVE `copilot/*` BRAN
+  OI-029  raised 2026-09-02  next 2026-12-11  [repo]  **STATUS 2026-12-04, OWNER RULING (A3):** the three abandoned local site
+  OI-028  raised 2026-09-02  next 2027-01-15  [repo]  **THE MANUAL PUBLISHES `supported` FOR 33 COMMANDS WHOSE OWN CONTRACT SA
+  OI-026  raised 2026-09-02  next 2027-01-15  [repo]  **STATUS 2026-12-04:** harvest backlog 28 rows / 3 topics -> 6 em-dashes
+  OI-025  raised 2026-09-02  next 2026-12-11  [repo]  **STATUS 2026-12-04, OWNER RULING (A1): DO NOT DELETE -- MOVE TO THE SID
+  OI-030  raised 2026-09-05  next 2027-01-15  [decision]  **STATUS 2026-12-04: OI-033 MERGED HERE (owner, as recommended).** Its p
+  OI-034  raised 2026-09-07  next 2027-01-15  [repo]  **STATUS 2026-12-04: GREW** -- 21 duplicate basenames over 428 tracked `
+  OI-035  raised 2026-09-08  next 2027-01-15  [decision]  **`SID` IS A COMPILED-IN MAGIC FIELD NAME THAT MINTS A KEY IN EVERY TABL
+  OI-039  raised 2026-09-16  next 2027-01-15  [decision]  **Per-clone git state decides what the tooling can see, and none of it i
+  OI-040  raised 2026-09-16  next 2026-12-11  [repo]  **STATUS 2026-12-04, OWNER RULING (B3): PRIVATE.** `portal/overview` and
+  OI-042  raised 2026-09-16  next 2027-01-15  [repo]  **A RUNNING WORKBENCH MAKES `build.ps1 -WithWx` FAIL WITH TWO HUNDRED LI
+  OI-048  raised 2026-10-21  next 2026-12-17  [decision]  **TIER B IS PARKED ON A CONDITION, NOT A DATE: RULE IT WHEN SOMETHING CA
+  OI-052  raised 2026-12-05  next 2027-01-15  [repo]  **A `#` IN A BBS POST BODY SILENTLY CUTS THE BODY THERE, AND THE POST ST
+  OI-053  raised 2026-12-06  next 2027-01-15  [repo]  **SET ECHO ON does not echo commands during a `--script` run** (reported
+  OI-054  raised 2026-12-06  next 2027-01-15  [repo]  **Bare `SMARTLIST` prints its usage block and then the listing** (user-m
+  OI-055  raised 2026-12-06  next 2027-01-15  [repo]  **CLI `BBS READ` SKIPS THE `bbs.read` CHECK THE SOCKET ENFORCES.** Measu
+  OI-056  raised 2026-12-06  next 2027-01-15  [repo]  **CLI `BBS CLOSE` HAS NO PERMISSION AND NO OPENER CHECK.** `do_close` (`
+[exit 0]
+

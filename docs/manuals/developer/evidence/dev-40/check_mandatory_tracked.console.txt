@@ -1,0 +1,8 @@
+# captured 2026-12-06T16:21:12 on Windows host, PowerShell 7.6.5, HEAD ecf15a700
+PS> & $py12 labtalk/ai_portal/check_mandatory_tracked.py
+mandatory-tracked: 71 document(s), 23 script(s) and 5 agent asset(s) checked
+  agent assets: .claude/skills/ -- 5 file(s)
+  agent assets: .claude/plugins/ -- not present in this tree
+mandatory-tracked: PASS -- every declared file is present and tracked
+[exit 0]
+

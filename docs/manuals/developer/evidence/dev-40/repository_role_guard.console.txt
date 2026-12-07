@@ -1,0 +1,5 @@
+# captured 2026-12-06T16:20:38 on Windows host, PowerShell 7.6.5, HEAD ecf15a700
+PS> & $py12 tools/staging/repository_role_guard.py
+repository-role-guard: PASS: D:/code/ccode is the development worktree on development; allowed remote branch is development
+[exit 0]
+

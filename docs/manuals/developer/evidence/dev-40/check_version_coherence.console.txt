@@ -1,0 +1,7 @@
+# captured 2026-12-06T16:21:11 on Windows host, PowerShell 7.6.5, HEAD ecf15a700
+PS> & $py12 tools/staging/check_version_coherence.py
+check-version-coherence: authority = 1.3  (CMakeLists.txt project())
+check-version-coherence: 2 file(s) reference the version
+check-version-coherence: OK -- one authority, no second declaration.
+[exit 0]
+

@@ -1,0 +1,61 @@
+# captured 2026-12-06T16:22:19 on Windows host, PowerShell 7.6.5, HEAD ecf15a700
+PS> & $py12 tools/gates/run_gates.py --advisory
+====================================================================
+x64base static drift gates   root: D:\code\ccode
+mode: ADVISORY (--advisory: failures reported, run still passes)
+====================================================================
+
+--- gate: census -- @dottalk.file coverage (AIF-050)
+    === @dottalk.file source census (AIF-050 M2/M3) ===
+    root:             D:\code\ccode
+    total source:     1170
+    census (@file):   1169
+    commands (@usage):233
+    non_command:      936   # census \ usage
+    uncovered:        1   # tracked source NOT in census (advisory gate)
+    coverage:         99.9%
+    
+    STRICT: 1 file(s) missing @dottalk.file -> FAIL
+    -> FAIL (exit 1)
+
+--- gate: registry -- registry citations resolve and are tracked (AIF-062)
+    === registry evidence validator (AIF-062) ===
+    root:    D:\code\ccode
+    tracked: 9474 files known to git
+    
+      UNTRACKED  proofs:proof.user_manual_proofs_caught_engine_defects [related] -> docs/manuals/user/proofs
+      MISSING    proofs:proof.x64base.odbc.frontline_defects [related] -> commit 396d8e92c (ODBC-014, NOT precedence in the shared expression parser)
+      MISSING    proofs:proof.x64base.odbc.frontline_defects [related] -> commit 49b9c7456 (ODBC-015, computed numeric columns typed and sized to their values)
+      MISSING    proofs:proof.x64base.odbc.frontline_defects [related] -> commit b82238c60 (AIF-070 W0, VFP memo pointer corruption stopped)
+    proofs.yaml    : 517 ok, 3 missing, 1 untracked, 5 external
+      UNTRACKED  ai_runs:AIPR-20260920-001 [closeout] -> docs/maintenance/SESSION_CLOSEOUT_EVIDENCE_TRACKING_AND_PORTAL_2026-09-20.md
+      UNTRACKED  ai_runs:CODEX-20261013-HARVEST-APPLY-001 [closeout] -> docs/maintenance/SESSION_CLOSEOUT_AIF171_CANONICAL_HARVEST_APPLY_2026-10-13.md
+      UNTRACKED  ai_runs:CODEX-20261013-MANUAL-GATE6-001 [closeout] -> docs/maintenance/SESSION_CLOSEOUT_AIF171_MANUAL_GATE6_CANDIDATE_2026-10-13.md
+      UNTRACKED  ai_runs:CODEX-20261014-GATE4-PLAN-001 [closeout] -> docs/maintenance/SESSION_CLOSEOUT_AIF171_MANUAL_GATE4_PLAN_2026-10-14.md
+      UNTRACKED  ai_runs:CODEX-20261014-GATE4-PLAN-001 [closeout] -> docs/maintenance/SESSION_CLOSEOUT_AIF171_MANUAL_GATE4_APPLY_2026-10-14.md
+      UNTRACKED  ai_runs:CODEX-20261014-GATE7-REVIEW-001 [closeout] -> docs/maintenance/SESSION_CLOSEOUT_AIF171_MANUAL_GATE7_REVIEW_2026-10-14.md
+      UNTRACKED  ai_runs:CODEX-20261014-GATE7-REVIEW-001 [closeout] -> docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/GATE7_CLOSEOUT_V1.md
+      UNTRACKED  ai_runs:CODEX-20261015-GATE7-CANDIDATE-REPAIR-001 [closeout] -> docs/maintenance/SESSION_CLOSEOUT_AIF171_GATE7_CANDIDATE_REPAIR_2026-10-15.md
+      UNTRACKED  ai_runs:CODEX-20261015-PHASE8-M1-APPLY-001 [closeout] -> docs/maintenance/SESSION_CLOSEOUT_AIF171_PHASE8_M1_APPLY_2026-10-15.md
+      UNTRACKED  ai_runs:CODEX-20261015-PHASE8-M2-PLAN-001 [closeout] -> docs/maintenance/SESSION_CLOSEOUT_AIF171_PHASE8_M2_PLAN_2026-10-15.md
+      UNTRACKED  ai_runs:CODEX-20261015-PHASE8-M3-APPLY-001 [closeout] -> docs/maintenance/SESSION_CLOSEOUT_AIF171_PHASE8_M3_APPLY_2026-10-15.md
+      UNTRACKED  ai_runs:CODEX-20261015-PHASE8-M4-APPLY-M5-REMEASURE-001 [closeout] -> docs/maintenance/SESSION_CLOSEOUT_AIF171_PHASE8_M4_APPLY_M5_REMEASURE_2026-10-15.md
+      UNTRACKED  ai_runs:CODEX-20261015-PHASE8-M4-PLAN-001 [closeout] -> docs/maintenance/SESSION_CLOSEOUT_AIF171_PHASE8_M4_PLAN_2026-10-15.md
+      UNTRACKED  ai_runs:CODEX-20261015-PHASE8-PREFLIGHT-001 [closeout] -> docs/maintenance/SESSION_CLOSEOUT_AIF171_PHASE8_ENTRY_PREFLIGHT_2026-10-15.md
+      UNTRACKED  ai_runs:CODEX-20261015-PHASE8-REPAIR-PLAN-001 [closeout] -> docs/maintenance/SESSION_CLOSEOUT_AIF171_PHASE8_REPAIR_PLAN_2026-10-15.md
+    ai_runs.yaml   : 58 ok, 0 missing, 15 untracked, 0 external
+    lessons.yaml   : 13 ok, 0 missing, 0 untracked, 0 external  (3 at status:idea, body not yet written -- skipped)
+    
+    TOTAL: 588 verifiable, 3 missing, 16 untracked, 5 external
+    
+    STRICT: 19 citation(s) not verifiable from a clone -> FAIL
+    -> FAIL (exit 1)
+
+====================================================================
+SUMMARY
+  FAIL   census
+  FAIL   registry
+====================================================================
+advisory: 2 gate(s) failing, not failing the run (--advisory).
+[exit 0]
+

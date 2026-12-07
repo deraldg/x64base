@@ -1,0 +1,10 @@
+# captured 2026-12-06T16:21:57 on Windows host, PowerShell 7.6.5, HEAD ecf15a700
+PS> & $py12 tools/staging/check_seed_budget.py
+check-seed-budget: PASS -- labtalk/ai_portal/AI_TIER1_SEED_V1.md 9164 B of 16384 B (56%, 7220 B headroom = ~109 line(s))
+check-seed-budget: PASS -- .claude/skills/x64base/SKILL.md 14635 B of 16384 B (89%, 1749 B headroom = ~23 line(s))
+check-seed-budget: PASS -- .claude/skills/xbbs/SKILL.md 8861 B of 16384 B (54%, 7523 B headroom = ~110 line(s))
+check-seed-budget: PASS -- .claude/skills/xai-base/SKILL.md 3760 B of 16384 B (23%, 12624 B headroom = ~64 line(s))
+check-seed-budget: PASS -- .claude/skills/selfdoc/SKILL.md 4581 B of 16384 B (28%, 11803 B headroom = ~131 line(s))
+check-seed-budget: PASS -- .claude/skills/mdo/SKILL.md 4984 B of 16384 B (30%, 11400 B headroom = ~134 line(s))
+[exit 0]
+

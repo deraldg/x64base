@@ -1,0 +1,10 @@
+# captured 2026-12-06T16:21:24 on Windows host, PowerShell 7.6.5, HEAD ecf15a700
+PS> & $py12 tools/staging/check_site_artifacts.py
+check-site-artifacts: public/artifacts/primary-key-policy-v1.json -- facts hold; provenance stale (550bae276 -> ecf15a700)
+check-site-artifacts: public/artifacts/sqlsel-conformance-v1.json -- facts hold; provenance stale (550bae276 -> ecf15a700)
+
+  ADVISORY -- every fact IN THE ARTIFACTS still holds. They were derived at an older commit of this tree; re-derive when convenient so the stamp the pages print matches. NOT blocking.
+  THIS SAYS NOTHING ABOUT THE SITE'S PROSE. This check reads the generated JSON authorities and compares numbers. A page can contradict this tree without any artifact number moving, and this line used to claim otherwise -- it read 'nothing on the site is false' for six days while four sentences across two pages described a scanner retired 2026-09-04 and a SQLSEL predicate form retired 2026-09-10. Neither retirement changed a counted fact.
+  AND NOTHING ELSE CAUGHT THEM EITHER, so do not read the line above as a handoff. The site tree's `npm run check:freshness` is the prose instrument and BOTH ITS TIERS WERE GREEN throughout: tier 1 compares exact values and no number was stale; tier 2 sweeps pages for a SHIPPED capability described as planned or missing, and its authority is a list of what ships, so a page asserting a REMOVED surface has no entry to match. That is one polarity, and a retirement is the other. Run it anyway -- it catches what it was built for -- but the sweep that found these four sentences was a person asking.
+[exit 1]
+

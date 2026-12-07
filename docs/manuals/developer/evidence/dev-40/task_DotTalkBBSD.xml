@@ -1,0 +1,41 @@
+<!-- captured 2026-12-06T16:22:42 on Windows host; PS> Export-ScheduledTask -TaskName 'DotTalkBBSD'; Author/UserId/SID redacted -->
+<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.3" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo>
+    <Description>DotTalk++ standalone BBS agent-server daemon (dottalk_bbsd) on 127.0.0.1:8765, loopback only.</Description>
+    <URI>\DotTalkBBSD</URI>
+  </RegistrationInfo>
+  <Principals>
+    <Principal id="Author">
+      <UserId><REDACTED></UserId>
+      <RunLevel>HighestAvailable</RunLevel>
+    </Principal>
+  </Principals>
+  <Settings>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <RestartOnFailure>
+      <Count>3</Count>
+      <Interval>PT1M</Interval>
+    </RestartOnFailure>
+    <StartWhenAvailable>true</StartWhenAvailable>
+    <IdleSettings>
+      <Duration>PT10M</Duration>
+      <WaitTimeout>PT1H</WaitTimeout>
+      <StopOnIdleEnd>true</StopOnIdleEnd>
+      <RestartOnIdle>false</RestartOnIdle>
+    </IdleSettings>
+    <UseUnifiedSchedulingEngine>true</UseUnifiedSchedulingEngine>
+  </Settings>
+  <Triggers>
+    <BootTrigger />
+  </Triggers>
+  <Actions Context="Author">
+    <Exec>
+      <Command>cmd.exe</Command>
+      <Arguments>/c D:\code\ccode\build\Release\dottalk_bbsd.exe --data D:\code\ccode\dottalkpp\data --port 8765 --model qwen2.5-coder:7b --operator member.derald &gt;&gt; "D:\code\_bbsd_logs\bbsd.log" 2&gt;&amp;1</Arguments>
+    </Exec>
+  </Actions>
+</Task>

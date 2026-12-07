@@ -1,0 +1,5 @@
+# captured 2026-12-06T16:22:15 on Windows host, PowerShell 7.6.5, HEAD ecf15a700
+PS> & $py12 tools/staging/check_sandbox_git_guard.py --lock-only
+git-guard: no index.lock -- repository is not wedged
+[exit 0]
+

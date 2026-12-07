@@ -1,0 +1,46 @@
+# captured 2026-12-06T16:21:09 on Windows host, PowerShell 7.6.5, HEAD ecf15a700
+PS> & $py12 tools/fullstack_docs/refcheck_v1.py --root .
+authorities: 303 commands/aliases (REGISTRY 248 + 55 alias forms), 81 functions (SYSFUNC 79 + 2 source-derived)
+
+catalog      entries   cmd   fn   sub  PHANTOM   phantoms
+dotref           270   253    2    15        0   -
+foxref           176   139   29     8        0   -
+edref             29     8    0     0       21   [edref owns its namespace; not failed] INTRO, MODEL, SEQUENTIAL, DECISION, LOOPS, STATE, WORKAREA, TABLE_RECORD_FIELD
+devref       (empty)   status: reserved -- empty by declaration
+pshell_ref        90     0    0     0       90   [pshell_ref owns its namespace; not failed] SEARCH-FILES, SEARCH-EXT, SEARCH-INCLUDE, SEARCH-SIZE-GT, SEARCH-RECENT, SEARCH-LOG-SORT, SEARCH-JSON, SEARCH-DLL
+sql_ref           33     6    0     0       27   [sql_ref owns its namespace; not failed] CREATE-TABLE, CREATE-TABLE-MSSQL, CREATE-INDEX, CREATE-UNIQUE-INDEX, CREATE-COMPOSITE-INDEX, DROP-TABLE, DROP-INDEX, ALTER-TABLE-ADD
+
+GUARDED phantoms (dotref+foxref): 0
+PASS: every dotref/foxref entry resolves to a command, function, or sub-form.
+PASS: every catalog's content agrees with its declared status.
+[exit 0]
+
+PS> & $py12 tools/fullstack_docs/normcheck_v1.py .
+cross-authority normalization gate
+  commands : REGISTRY 248  CATALOG(SYSCMD) 212  HELP(*ref) 327  REFLECTION(command_catalog) 28
+  functions: IMPLEMENTED(fn specs) 79  CATALOG(SYSFUNC) 79 [populated]
+
+lane         sev   findings
+IDENTITY     fail         0
+HANDLER      warn         0
+HELP         warn         0
+REFLECTION   warn         0
+FN_IDENTITY  fail         0
+FN_COVERAGE  warn         0
+
+(informational) registered commands absent from SYSCMD: 20  -- policy exclusions (dev/subcmd), not gated
+(informational) command_catalog curated-doc coverage: 25/243 registered commands (10%) -- curated subset by design
+
+PASS: no findings in any 'fail'-severity lane (warn lanes may still have items).
+[exit 0]
+
+PS> & $py12 tools/fullstack_docs/edrefcheck_v1.py --root .
+edrefcheck: 29 entries
+  by kind      : Concept=29
+  with title   : 29   (longest 70 of 80)
+  with script  : 0
+  with prereq  : 0
+  unplaced     : 29 (sequence 0)
+edrefcheck: PASS
+[exit 0]
+

@@ -1,0 +1,64 @@
+# captured 2026-12-06T16:20:37 on Windows host, PowerShell 7.6.5, HEAD ecf15a700
+PS> git config --get core.hooksPath; "core.hooksPath unset -> hooks dir is .git/hooks (exit 1 above means unset)"
+core.hooksPath unset -> hooks dir is .git/hooks (exit 1 above means unset)
+[exit 1]
+
+PS> Get-ChildItem .git/hooks -File | Where-Object { $_.Name -notlike "*.sample" } | ForEach-Object { "{0,-28} {1,6} {2}" -f $_.Name, $_.Length, $_.LastWriteTime.ToString("s") }
+post-checkout                   360 2025-08-31T22:04:56
+post-commit                     356 2025-08-31T22:04:56
+post-merge                      354 2025-08-31T22:04:56
+pre-commit                      722 2026-08-10T12:33:40
+pre-push                        627 2026-07-31T22:13:11
+pre-push.x64base-preserved      350 2025-08-31T22:04:56
+[exit 0]
+
+PS> Get-Content .git/hooks/pre-commit
+#!/bin/sh
+# Managed by tools/staging/repository_role_guard.py
+ROOT="$(git rev-parse --show-toplevel)"
+PY="$(command -v python3 || command -v python)"
+if [ -z "$PY" ]; then
+  echo "x64base hooks: no python3 or python on PATH" >&2
+  exit 1
+fi
+"$PY" "$ROOT/tools/staging/repository_role_guard.py" || exit 1
+"$PY" "$ROOT/tools/staging/prepush_gate.py" || exit 1
+
+# >>> tier0-refresh >>>
+python "labtalk/ai_portal/generate_tier0_state.py" --write >/dev/null 2>&1 || true
+git add labtalk/ai_portal/TIER0_STATE.md >/dev/null 2>&1 || true
+git diff --cached --quiet -- labtalk/ai_portal/TIER0_STATE.md 2>/dev/null || echo "tier0-refresh: TIER0_STATE.md regenerated -- rides in this commit (by design)"
+# <<< tier0-refresh <<<
+
+
+[exit 0]
+
+PS> Get-Content .git/hooks/pre-push
+#!/bin/sh
+# Managed by tools/staging/repository_role_guard.py
+ROOT="$(git rev-parse --show-toplevel)"
+PY="$(command -v python3 || command -v python)"
+if [ -z "$PY" ]; then
+  echo "x64base hooks: no python3 or python on PATH" >&2
+  exit 1
+fi
+HOOK_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+UPDATES="${TMPDIR:-/tmp}/x64base-pre-push-$$"
+trap 'rm -f "$UPDATES"' EXIT HUP INT TERM
+cat > "$UPDATES" || exit 1
+"$PY" "$ROOT/tools/staging/repository_role_guard.py" --pre-push < "$UPDATES" || exit 1
+if [ -x "$HOOK_DIR/pre-push.x64base-preserved" ]; then
+  "$HOOK_DIR/pre-push.x64base-preserved" "$@" < "$UPDATES" || exit $?
+fi
+[exit 0]
+
+PS> Get-Content .git/hooks/pre-push.x64base-preserved
+#!/bin/sh
+command -v git-lfs >/dev/null 2>&1 || { printf >&2 "\n%s\n\n" "This repository is configured for Git LFS but 'git-lfs' was not found on your path. If you no longer wish to use Git LFS, remove this hook by deleting the 'pre-push' file in the hooks directory (set by 'core.hookspath'; usually '.git/hooks')."; exit 2; }
+git lfs pre-push "$@"
+[exit 0]
+
+PS> git ls-files | Select-String -Pattern "(^|/)(\.githooks|hooks)/" | Measure-Object | ForEach-Object { "tracked hook paths: " + $_.Count }
+tracked hook paths: 0
+[exit 0]
+

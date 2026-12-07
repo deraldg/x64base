@@ -7,6 +7,7 @@
 # lane: x64-memo-slot-predicate-one-owner
 # owner: member.derald
 # status: supported
+# invoked_by: tools/staging/prepush_gate.py
 """Refuse a second definition of the x64 memo slot predicate (R149, AIF-172).
 
 WHY THIS EXISTS. Measured 2026-10-20 at 03673c073: the test for an x64

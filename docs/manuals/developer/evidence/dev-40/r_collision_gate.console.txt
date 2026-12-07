@@ -1,0 +1,11 @@
+# captured 2026-12-06T16:21:58 on Windows host, PowerShell 7.6.5, HEAD ecf15a700
+PS> & $py12 tools/coordination/r_collision_gate.py
+=== R-number collision gate ===
+declared: 46   cited in tree: 151 (over 2354 file(s))   highest: R153
+HARD: no duplicate declared numbers  OK
+
+advisory: 105 number(s) cited in the tree with no register row (reserved, never reusable; back-fill welcome)
+
+PASS (advisory backlog only)
+[exit 3]
+
