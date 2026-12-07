@@ -1,0 +1,95 @@
+1:"$Sreact.fragment"
+2:I[87771,["/_next/static/chunks/2u0-_o_x3i9rk.js","/_next/static/chunks/14mumt5_n0xhi.js","/_next/static/chunks/3xuq_c5klwj32.js"],"Sidebar"]
+8:I[97367,["/_next/static/chunks/2u0-_o_x3i9rk.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
+9:"$Sreact.suspense"
+0:{"rsc":["$","$1","c",{"children":[["$","div",null,{"className":"flex gap-8","children":[["$","$L2",null,{"groups":[{"label":"Getting Started","items":[{"label":"Overview","href":"/docs/getting-started/overview"},{"label":"Installation","href":"/docs/getting-started/installation"},{"label":"Quickstart","href":"/docs/getting-started/quickstart"},{"label":"User Manual","href":"/docs/getting-started/user-manual"},{"label":"FAQ","href":"/docs/getting-started/faq"}]},{"label":"x64base Engine","items":[{"label":"Architecture","href":"/docs/engine/architecture"},{"label":"Engine Specifications","href":"/docs/engine/specifications"},{"label":"Proven Capabilities","href":"/docs/engine/proven-capabilities"},{"label":"ACID and the Glass-Box Engine","href":"/docs/engine/acid-and-glass-box"},{"label":"Runtime Footprint","href":"/docs/engine/runtime-footprint"},{"label":"xBase Ecosystem Context","href":"/docs/engine/xbase-ecosystem-context"},{"label":"Ecosystem Feature Comparison","href":"/docs/engine/ecosystem-feature-comparison"},{"label":"x64 Capacity Math","href":"/docs/engine/x64-capacity-math"},{"label":"DBF Flavors and Index Defaults","href":"/docs/engine/dbf-flavors-and-indexes"},{"label":"DBF_64 Specification","href":"/docs/engine/dbf-64-specification"},{"label":"FPT64 Memo Format","href":"/docs/engine/fpt64-memo-format"},{"label":"Memo File History","href":"/docs/engine/memo-file-history"},{"label":"RAM DBF and VDISK","href":"/docs/engine/ram-dbf-vdisk"},{"label":"Workspaces","href":"/docs/engine/workspaces"},{"label":"In-Memory Databases","href":"/docs/engine/in-memory-databases"},{"label":"Indexing Rules","href":"/docs/engine/indexing-rules"},{"label":"CDX and LMDB Indexing","href":"/docs/engine/cdx-lmdb-indexing"},{"label":"Pinocchio Benchmarks","href":"/docs/engine/pinocchio-benchmarks"},{"label":"Regression & Proof Testing","href":"/docs/engine/regression-and-proof-testing"},{"label":"Engine Feature Crosswalk","href":"/docs/engine/feature-crosswalk"},{"label":"DBMS and RDBMS","href":"/docs/engine/rdbms"},{"label":"Primary Keys","href":"/docs/engine/primary-keys"},{"label":"SQLsel and SQL Conformance","href":"/docs/engine/sqlsel-and-sql-conformance"},{"label":"Error Codes","href":"/docs/engine/error-codes"},{"label":"Messaging & Localization","href":"/docs/engine/messaging-and-localization"},{"label":"Identity, Authentication & RBAC","href":"/docs/engine/identity-security"},{"label":"API Reference","href":"/docs/engine/api-reference"},{"label":"Python Integration","href":"/docs/engine/python-integration"}]},{"label":"DotTalk++","items":[{"label":"Language Guide","href":"/docs/dottalk/language-guide"},{"label":"DotScript Language Guide","href":"/docs/dottalk/dotscript-language-guide"},{"label":"SET Family","href":"/docs/dottalk/set-family"},{"label":"SET: Output and Session","href":"/docs/dottalk/set-output-and-session"},{"label":"SET: Data and Editing","href":"/docs/dottalk/set-data-and-editing"},{"label":"SET: Paths","href":"/docs/dottalk/set-paths"},{"label":"SET: Filters and Relations","href":"/docs/dottalk/set-filters-and-relations"},{"label":"SET: Formatting","href":"/docs/dottalk/set-formatting"},{"label":"SET: Control and Diagnostics","href":"/docs/dottalk/set-control-and-diagnostics"},{"label":"Command Families","href":"/docs/dottalk/command-families"},{"label":"Data Mutators","href":"/docs/dottalk/data-mutators"},{"label":"Syntax","href":"/docs/dottalk/syntax"},{"label":"REPL","href":"/docs/dottalk/repl"},{"label":"Command Catalog","href":"/docs/dottalk/command-catalog"},{"label":"Command Reference","href":"/docs/dottalk/command-reference"},{"label":"Function Catalog","href":"/docs/dottalk/function-catalog"},{"label":"Examples","href":"/docs/dottalk/examples"},{"label":"Curriculum","href":"/docs/dottalk/curriculum"}]},{"label":"DotTalk++ Workbench","items":[{"label":"TupTalk","href":"/docs/talk-family/tuptalk"},{"label":"TableTalk","href":"/docs/talk-family/tabletalk"},{"label":"RelTalk","href":"/docs/talk-family/reltalk"},{"label":"SQLsel","href":"/docs/talk-family/sqlsel"},{"label":"Parallel GUI/TUI","href":"/docs/talk-family/parallel-gui-tui"},{"label":"Arctic TUI","href":"/docs/talk-family/arctic"}]},{"label":"Laboratory Campus","items":[{"label":"Academic Start Here","href":"/docs/labtalk/academic-start"},{"label":"Overview","href":"/docs/labtalk/overview"},{"label":"AI Portal — Alpha/Experimental","href":"/docs/labtalk/ai-portal"},{"label":"AI Agent Sync -- Snapshot","href":"/docs/labtalk/agent-sync"},{"label":"Current Tasks & Projects","href":"/docs/labtalk/current-work"},{"label":"Cases and Storyboard","href":"/docs/labtalk/cases-storyboard"},{"label":"Database Evolution Path","href":"/docs/labtalk/database-evolution"},{"label":"Education Features","href":"/docs/labtalk/education-features"},{"label":"Lesson Platform","href":"/docs/labtalk/lessons"},{"label":"LMS Communications Lane","href":"/docs/labtalk/lms-integration-lane"},{"label":"Student Lessons","href":"/docs/labtalk/student-lessons"},{"label":"Guided Lesson: Records, Fields, Tables","href":"/docs/labtalk/lesson-records-fields-tables"},{"label":"Career Lessons","href":"/docs/labtalk/career-lessons"},{"label":"Suggest a Lesson","href":"/docs/labtalk/suggest-a-lesson"},{"label":"Runtime Evidence Gallery","href":"/docs/labtalk/runtime-evidence"},{"label":"SelfDoc Lane Diagrams","href":"/docs/labtalk/selfdoc-lane"},{"label":"Non-Profit Guide","href":"/docs/labtalk/non-profit-guide"},{"label":"Examples","href":"/docs/labtalk/examples"},{"label":"Academic Positioning","href":"/docs/labtalk/academic-positioning"}]},{"label":"Developer Resources","items":[{"label":"Current Project Truth","href":"/docs/dev/project-truth"},{"label":"Recursive Co-development","href":"/docs/dev/recursive-co-development"},{"label":"Current Work Lanes","href":"/docs/dev/current-lanes"},{"label":"Roadmap","href":"/docs/dev/roadmap"},{"label":"Developer Manual (Assembled)","href":"/docs/dev/developer-manual"},{"label":"How the Manual Assembles Itself","href":"/docs/dev/manual-assembly"},{"label":"Documentation Progress","href":"/docs/dev/documentation-progress"},{"label":"Full-stack Documentation Push","href":"/docs/dev/full-stack-documentation-push"},{"label":"Site Improvement Plan","href":"/docs/dev/site-improvement-plan"},{"label":"Important Documents","href":"/docs/dev/important-documents"},{"label":"Website Documentation Matrix","href":"/docs/dev/website-documentation-matrix"},{"label":"Coined Vocabulary (Glossary)","href":"/docs/dev/coined-vocabulary"},{"label":"Historical Source Lineage","href":"/docs/dev/historical-source-lineage"},{"label":"Historical Family Tree","href":"/docs/dev/historical-family-tree"},{"label":"Historical Source Files","href":"/docs/dev/historical-source-files"},{"label":"Application UI DSL Lane","href":"/docs/dev/application-ui-dsl-lane"},{"label":"Developer Profile","href":"/docs/dev/developer-profile"},{"label":"Developer Handbook","href":"/docs/dev/developer-handbook"},{"label":"SelfDoc Website Publication","href":"/docs/dev/selfdoc-website-publication"},{"label":"Public Site Architecture","href":"/docs/dev/public-site-architecture"},{"label":"SelfDoc Feed Pipeline","href":"/docs/dev/selfdoc-feed-pipeline"},{"label":"HELP / Message / SelfDoc DFD","href":"/docs/dev/help-message-selfdoc-dfd"},{"label":"Onboarding Guide","href":"/docs/dev/onboarding-guide"},{"label":"Naming Conventions","href":"/docs/dev/naming-conventions"},{"label":"Coding Standards","href":"/docs/dev/coding-standards"},{"label":"Contribution Guide","href":"/docs/dev/contribution-guide"}]}]}],"$L3"]}],["$L4"],"$L5"]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"ZYOhYWFTcIzYN6mWpOL1Z"}
+6:T1aea,<p>A DBF record has a fixed length, so variable-length text has to live somewhere
+else. Each generation of the xBase family solved that with a companion memo
+file and a pointer in the record. This page traces those files. <strong>Every
+historical fact below carries a public source; anything we could not source
+has been left out</strong> rather than stated from memory.</p>
+<p>For what x64base does with each format today, see
+<a href="/docs/engine/dbf-flavors-and-indexes#memo-files-by-flavor">DBF Flavors and Index Defaults</a>.</p>
+<h2 id="dbase-ii"><a class="no-underline" href="#dbase-ii">dBase II</a></h2>
+<p>The dBase II table header carries version byte <code>02h</code>, and the byte that marks
+a table "with a memo file" (<code>83h</code>) arrives with dBase III
+(<a href="https://www.clicketyclick.dk/databases/xbase/format/dbf.html">Bachmann, DBF format</a>).
+We found no source that states directly that dBase II had no memo fields, so
+this page does not say so.</p>
+<h2 id="dbase-iii-the-dbt-file"><a class="no-underline" href="#dbase-iii-the-dbt-file">dBase III: the .DBT file</a></h2>
+<ul>
+<li>A memo field in the DBF record is a 10-byte pointer into a <code>.dbt</code> file
+(<a href="https://en.wikipedia.org/wiki/DBase">dBase</a>). The block number is stored as
+10 ASCII digits, right-justified and blank-padded; an empty memo is all
+blanks (<a href="https://www.dbase.com/Knowledgebase/INT/db7_file_fmt.htm">dBase file format, dbase.com</a>).</li>
+<li>Data is stored in simple 512-byte blocks, and a dBase III memo ends with two
+end-of-file marks (<code>1Ah 1Ah</code>)
+(<a href="https://www.clicketyclick.dk/databases/xbase/format/dbt.html">Bachmann, DBT format</a>).</li>
+<li>Version byte <code>83h</code> marks a dBase III PLUS table with a memo
+(<a href="https://learn.microsoft.com/en-us/previous-versions/visualstudio/foxpro/aa975386(v=vs.71)">Microsoft, Table File Structure, VFP 7.1</a>).</li>
+</ul>
+<h2 id="dbase-iv-the-dbt-changes"><a class="no-underline" href="#dbase-iv-the-dbt-changes">dBase IV: the .DBT changes</a></h2>
+<ul>
+<li>dBase IV tables with a memo carry version byte <code>8Bh</code> instead of <code>83h</code>
+(<a href="https://www.clicketyclick.dk/databases/xbase/format/dbf.html">Bachmann, DBF format</a>;
+<a href="https://learn.microsoft.com/en-us/previous-versions/visualstudio/foxpro/aa975386(v=vs.71)">Microsoft, Table File Structure, VFP 7.1</a>).
+In the dBase 7 reference, bit 7 of the version byte means "has a .DBT" and
+bit 3 means a dBase IV/Windows memo
+(<a href="https://www.dbase.com/Knowledgebase/INT/db7_file_fmt.htm">dbase.com</a>).</li>
+<li>The block size became settable with <code>SET BLOCKSIZE</code> (default 512), and each
+used block starts with a header (<code>FF FF 08 00</code>) followed by the length of the
+text (<a href="https://www.clicketyclick.dk/databases/xbase/format/dbt.html">Bachmann, DBT format</a>).
+Bachmann credits free-space reuse to "dBASE V for DOS (and perhaps others)",
+so this page does not attribute block reuse to dBase IV.</li>
+</ul>
+<h2 id="foxbase"><a class="no-underline" href="#foxbase">FoxBASE+</a></h2>
+<p>Microsoft's own table reference names version byte <code>83h</code> as "FoxBASE+/dBASE
+III PLUS, with memo", the same byte as dBase III PLUS
+(<a href="https://learn.microsoft.com/en-us/previous-versions/visualstudio/foxpro/aa975386(v=vs.71)">Microsoft, Table File Structure, VFP 7.1</a>),
+and FoxBASE+ (1986) added dBase III compatibility
+(<a href="https://www.edm2.com/index.php/FoxBase">EDM2: FoxBase</a>).</p>
+<h2 id="foxpro-and-visual-foxpro-the-fpt-file"><a class="no-underline" href="#foxpro-and-visual-foxpro-the-fpt-file">FoxPro and Visual FoxPro: the .FPT file</a></h2>
+<ul>
+<li>Version byte <code>F5h</code> is "FoxPro 2.x (or earlier) with memo"; <code>30h</code> is Visual
+FoxPro (<a href="https://learn.microsoft.com/en-us/previous-versions/visualstudio/foxpro/aa975386(v=vs.71)">Microsoft, Table File Structure, VFP 7.1</a>).
+The sources we found do not say which Fox release introduced <code>.fpt</code>.</li>
+<li>The <code>.fpt</code> file opens with a 512-byte header holding the next free block
+(bytes 0-3) and the block size (bytes 6-7), which <code>SET BLOCKSIZE</code> controls.
+Each block starts with a signature (0 = picture, 1 = text) and a 4-byte
+length, and the integers are stored most-significant byte first
+(<a href="https://learn.microsoft.com/en-us/previous-versions/visualstudio/foxpro/8599s21w(v=vs.80)">Microsoft, Memo File Structure (.FPT)</a>).
+Bachmann adds signature 2 for an object
+(<a href="https://www.clicketyclick.dk/databases/xbase/format/fpt.html">Bachmann, FPT format</a>).</li>
+<li>Default block size: Microsoft's page does not give one, and the sources
+disagree, so this page does not state one.</li>
+<li>In Visual FoxPro 9, Memo, Memo (Binary), General and Blob fields each take
+4 bytes in the table, and their values live in the <code>.fpt</code>. Varbinary does
+not: it is stored in the record, up to 255 bytes
+(<a href="https://learn.microsoft.com/en-us/previous-versions/ww305zh2(v=vs.90)">Microsoft, Data and Field Types, VFP 9</a>).</li>
+</ul>
+<h2 id="clipper"><a class="no-underline" href="#clipper">Clipper</a></h2>
+<p>Clipper was created by Nantucket (founded 1984) and sold to Computer Associates
+in 1992, becoming CA-Clipper
+(<a href="https://en.wikipedia.org/wiki/Clipper_(programming_language)">Clipper</a>).
+The Harbour project's mailing list describes its Clipper-compatible drivers
+as defaulting to <code>.dbt</code> memos for DBFNTX and <code>.fpt</code> memos for DBFCDX
+(<a href="https://groups.google.com/g/harbour-users/c/C8VXrtSfEOc">harbour-users</a>).
+We found no primary CA-Clipper document on its memo format, so this page makes
+no further claim about it.</p>
+<h2 id="x64base-the-dtx-object-memo"><a class="no-underline" href="#x64base-the-dtx-object-memo">x64base: the DTX object memo</a></h2>
+<p>x64 (<code>DBF_64</code>) tables do not use block pointers. An <code>M(8)</code> field holds an
+object id into a <code>.dtx</code> object-memo sidecar, which can hold text or binary
+payloads. That is the engine's own design, sourced from the engine tree
+(<code>docs/maintenance/GENERAL_FIELD_FPT_READS_SCOPING_V1.md</code>, sections 1.2 and 8d,
+at commit <code>4de1bf41c</code>). See <a href="/docs/engine/fpt64-memo-format">FPT64 Memo Format</a>.</p>
+<p>x64base reads FoxPro and Visual FoxPro <code>.fpt</code> memos read-only and does not
+yet read foreign dBase <code>.dbt</code> memos; the details are on
+<a href="/docs/engine/dbf-flavors-and-indexes#memo-files-by-flavor">DBF Flavors and Index Defaults</a>.</p>
+<h2 id="names"><a class="no-underline" href="#names">Names</a></h2>
+<p>dBASE, FoxBASE, FoxPro, Visual FoxPro and Clipper are trademarks of their
+respective owners. They are used here only to describe file formats and
+history; see <a href="/about/legal">Legal, Warranty and Trademarks</a>.</p>3:["$","div",null,{"className":"min-w-0 flex-1","children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=ece98ba49154","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/docs",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/docs/?v=ece98ba49154","children":"Documentation"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/docs/engine/memo-file-history",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/docs/engine/memo-file-history/?v=ece98ba49154","children":"Memo File History"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"Memo File History"}],["$","p",null,{"className":"mt-2 text-muted","children":"Where xBase memo files came from: dBase III .DBT, the dBase IV change, FoxBASE+, FoxPro and Visual FoxPro .FPT, Clipper, and the x64base DTX memo. Every historical fact is linked to a public source."}],["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit","dangerouslySetInnerHTML":{"__html":"$6"},"children":null}]}],"$L7"]}]
+4:["$","script","script-0",{"src":"/_next/static/chunks/3xuq_c5klwj32.js","async":true}]
+5:["$","$L8",null,{"children":["$","$9",null,{"name":"Next.MetadataOutlet","children":"$@a"}]}]
+7:["$","div",null,{"className":"mt-10 flex flex-col gap-3 border-t border-border pt-6 text-sm md:flex-row md:items-center md:justify-between","children":[["$","div",null,{"children":["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/engine/fpt64-memo-format/?v=ece98ba49154","children":["← ","FPT64 Memo Format"]}]}],["$","div",null,{"children":["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/engine/ram-dbf-vdisk/?v=ece98ba49154","children":["RAM DBF and VDISK"," →"]}]}]]}]
+a:null

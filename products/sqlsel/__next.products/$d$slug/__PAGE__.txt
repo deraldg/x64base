@@ -1,7 +1,7 @@
 1:"$Sreact.fragment"
-4:I[97367,["/_next/static/chunks/06i_ernum8hqb.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
+4:I[97367,["/_next/static/chunks/2u0-_o_x3i9rk.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
 5:"$Sreact.suspense"
-2:T3017,<h2 id="overview"><a class="no-underline" href="#overview">Overview</a></h2>
+2:T44a1,<h2 id="overview"><a class="no-underline" href="#overview">Overview</a></h2>
 <p>SQLsel names the SQL-facing query workflow in the DotTalk++ / x64base system.</p>
 <p>Its subject is set-oriented retrieval: a <code>SELECT</code> statement that describes the
 rows it wants and returns them, rather than positioning a cursor and navigating.
@@ -12,14 +12,28 @@ SQLSEL COUNT(*) FROM STUDENTS WHERE GPA >= 3.0
 </code></pre>
 <p>A statement is scoped to itself: it names its own table, ignores session filter
 and cursor state, restores every cursor it touches, and reads committed table
-truth. The table must already be open.</p>
-<p>Current SQL-facing surfaces include:</p>
+truth -- except that inside an explicit SQL transaction a <code>SELECT</code> sees the
+transaction's own staged rows. The table must already be open.</p>
+<p>What ships today:</p>
 <ul>
-<li><code>SQLSEL ... FROM ... WHERE ... ORDER BY ... LIMIT</code></li>
-<li><code>SQLSEL COUNT(*)</code></li>
-<li><code>SQLSEL USAGE</code> for the runtime grammar</li>
-<li><code>REGRESSION SQLSEL_SELECT_V1</code>, an oracle comparison against SQLite</li>
-<li>a SQL conformance map in <code>include/sql_ref.hpp</code></li>
+<li><code>SELECT</code> with typed expression projection, <code>WHERE</code>, multi-column <code>ORDER BY</code>
+and <code>LIMIT</code>, <code>DISTINCT</code>, and <code>COUNT(*)</code></li>
+<li><code>INNER</code>, <code>LEFT</code>, <code>RIGHT</code>, <code>FULL</code> and <code>CROSS</code> joins, self-joins, composite
+<code>ON</code>, and <code>INNER</code> / <code>LEFT</code> / <code>CROSS</code> chains of three or more tables</li>
+<li><code>UNION</code>, <code>UNION ALL</code>, <code>INTERSECT</code> and <code>EXCEPT</code></li>
+<li><code>GROUP BY</code> / <code>HAVING</code> with <code>COUNT</code>, <code>SUM</code>, <code>AVG</code>, <code>MIN</code> and <code>MAX</code></li>
+<li>scalar, <code>IN</code>, <code>NOT IN</code>, <code>EXISTS</code> and <code>NOT EXISTS</code> subqueries, correlated or not</li>
+<li>standard SQL <code>NULL</code> logic: <code>IS [NOT] NULL</code>, <code>COALESCE</code> / <code>NVL</code> / <code>IFNULL</code>,
+<code>CASE</code>, three-valued <code>WHERE</code> / <code>ON</code> / <code>HAVING</code>, and
+<code>ORDER BY ... NULLS FIRST | NULLS LAST</code></li>
+<li>typed date arithmetic: <code>date - date</code> is whole days, <code>date + n</code> is a date,
+with <code>DATEADD</code>, <code>DATEDIFF</code> and ISO <code>YYYY-MM-DD</code> date literals in DML</li>
+<li><code>INSERT</code>, <code>UPDATE</code> and <code>DELETE</code>, autocommitted or inside an explicit
+transaction that may span several tables</li>
+<li>the same core behind the <a href="/products/odbc">ODBC driver</a>, so Excel, Access,
+LibreOffice Base and .NET run these statements too</li>
+<li><code>SQLSEL USAGE</code> for the runtime grammar and <code>SQLHELP</code> for the SQL reference and
+conformance map</li>
 </ul>
 <h2 id="the-sql-family"><a class="no-underline" href="#the-sql-family">The SQL family</a></h2>
 <p>Six commands share the <code>SQL</code> prefix and are not interchangeable. <code>SQLSEL</code> is
@@ -65,50 +79,84 @@ from producing a fractured joined result. It does not version rows, and joined
 <p>The fence is also <strong>not</strong> the cross-table write atomicity mechanism, and the two
 are described apart because they are apart. Cross-table atomic commit ships --
 see the transaction bullet below.</p>
-<h2 id="the-join-family-and-a-refusal-worth-reading"><a class="no-underline" href="#the-join-family-and-a-refusal-worth-reading">The join family, and a refusal worth reading</a></h2>
+<h2 id="the-join-family-and-a-refusal-that-was-retired"><a class="no-underline" href="#the-join-family-and-a-refusal-that-was-retired">The join family, and a refusal that was retired</a></h2>
 <p><code>INNER</code>, <code>LEFT</code>, <code>RIGHT</code>, <code>FULL</code> and <code>CROSS</code> all ship (P4.1-P4.4), alongside
 <code>DISTINCT</code>, the set operations, <code>GROUP BY</code> / <code>HAVING</code> with aggregates,
 subqueries, <code>SET MODE SQL</code>, and transactional <code>INSERT</code> / <code>UPDATE</code> /
-<code>DELETE</code>. Ten result multisets are compared against the SQLite
-oracle, outer joins on both indexed and scan paths, and <code>CROSS</code> on both a
-filtered result and a full 30-row Cartesian product.</p>
+<code>DELETE</code>. The <code>RIGHT</code> / <code>FULL</code> / <code>CROSS</code> spec alone compares fourteen result
+multisets against the SQLite oracle, outer joins on both indexed and scan
+paths, and <code>CROSS</code> on both a filtered result and a full Cartesian product.</p>
 <p>An unmatched side produces an <strong>explicit absence cell</strong> -- a distinct kind from a
 real blank, so "nobody entered a value" and "no row matched" never collapse into
-the same thing. The regression asserts blank-versus-absence directly.</p>
-<p>Then it stops, deliberately:</p>
-<pre><code class="language-text">SQLSEL: LEFT JOIN with WHERE requires three-valued predicate support;
-P4.3 refuses it.
-</code></pre>
-<p><code>WHERE</code> over a produced absence needs TRUE / FALSE / <strong>UNKNOWN</strong>, and x64base's
-predicate evaluator is two-valued. Rather than answer the question wrongly, the
-statement is refused and the reason is named. <strong>This is the interesting half of
-the feature</strong>: the boundary is enforced in the engine, not written down in a
-document and hoped for.</p>
-<p>It is also the first consumer of a discipline set in July: stored <code>NULL</code> would
-not be implemented then, but everything authored afterwards should be <em>shaped</em>
-so adding it later is an extension rather than a rewrite. The absence cell
-renders through a single routine, and its own comment says so: <em>"future stored
-NULL must extend this switch."</em></p>
-<p>That discipline has since been vindicated on the engine side. Stored <code>NULL</code>
-arrived on 2026-09-05 -- a VFP-flavour table carries a real <code>_NullFlags</code> bit,
-proven on every <code>REGRESSION ALL</code> by the <code>NULLASSERT</code> spec -- and it arrived as
-an extension, not a rewrite. SQLsel's own write surface is a separate question,
-and the boundary below states it.</p>
-<h2 id="the-guards-run-by-default-and-promoting-them-found-a-bug"><a class="no-underline" href="#the-guards-run-by-default-and-promoting-them-found-a-bug">The guards run by default, and promoting them found a bug</a></h2>
-<p>Fourteen fail-closed regression specifications cover SQLsel, and as of
-<code>8df02addf</code> the four guarding the hardest surface -- outer joins, join edges,
-the full family, and buffer visibility -- <strong>run in the default suite</strong> rather
-than only on request. The default suite went from 22 specs to 26, green on both
-Windows and WSL/GCC.</p>
-<p>The promotion is worth reporting because of what it cost. Running those specs by
-default exposed a real defect in an unrelated command: <strong><code>ERASE TABLE</code> was
-leaving <code>.cdx.meta</code> sidecars behind.</strong> Teardown looked clean and was not. <code>ERASE</code>
-now removes that metadata, and five cleanup assertions fail closed if any residue
-survives; the fix was mutation-tested red before it was believed.</p>
+the same thing. The regression asserts blank-versus-absence directly, and the
+cell prints as <code>&#x3C;UNMATCHED></code>.</p>
+<p>The first <code>LEFT JOIN</code> build stopped there on purpose: <code>WHERE</code> over a produced
+absence needs TRUE / FALSE / <strong>UNKNOWN</strong>, the predicate evaluator was two-valued, and the statement was refused with the
+reason named rather than answered wrongly. Later the same day (<code>e7d6ef130</code>,
+2026-09-03) three-valued evaluation landed and the refusal was removed. A
+comparison against a produced absence is now UNKNOWN, <code>WHERE</code> keeps only TRUE,
+and the default-suite <code>SQLSEL_LEFT_JOIN</code> and <code>SQLSEL_JOIN_FAMILY</code> specs grade
+that against SQLite on every <code>REGRESSION CURATED SUITE</code>. This page kept quoting the old
+refusal until 2026-12-06.</p>
+<p>The absence cell was the first consumer of a discipline set in July: stored
+<code>NULL</code> would not be implemented then, but everything authored afterwards should
+be <em>shaped</em> so adding it later is an extension rather than a rewrite. The
+absence cell renders through a single routine, and its own comment said so:
+<em>"future stored NULL must extend this switch."</em></p>
+<p>That discipline has since paid out twice. Stored <code>NULL</code> arrived on VFP-flavour
+tables on 2026-09-05 (a real <code>_NullFlags</code> bit, proven on every
+<code>REGRESSION CURATED SUITE</code> by <code>NULLASSERT</code>) and on x64 tables on 2026-11-29 (a declared
+per-row null bitmap, AIF-169), and both arrived as extensions. SQLsel now reads
+a stored null as SQL <code>NULL</code>, writes one into a field declared <code>NULL</code>, and
+follows standard SQL <code>NULL</code> logic by the owner's ruling of 2026-11-28: a join
+key never matches <code>NULL</code> to <code>NULL</code>, aggregates skip it, it groups together, it
+sorts lowest (first under <code>ASC</code>, last under <code>DESC</code>, unless <code>NULLS FIRST</code> or
+<code>NULLS LAST</code> says otherwise), and it displays as <code>.NULL.</code>. Native commands and
+DotScript keep VFP-style behaviour, so the same table can answer a
+<code>COUNT FOR x = y</code> and a <code>SQLSEL COUNT(*) ... WHERE x = y</code> differently once
+nulls are stored. That difference is the ruling, not a defect.</p>
+<h2 id="the-guards-and-what-promoting-them-found"><a class="no-underline" href="#the-guards-and-what-promoting-them-found">The guards, and what promoting them found</a></h2>
+<p>There are <strong>18 <code>SQLSEL_*</code> specifications, 7 of them in the default suite</strong> and
+11 explicit-run, and every one is graded against the SQLite oracle except
+<code>SQLSEL_PARALLEL</code>, whose serial leg is its own oracle. The default seven cover
+<code>SELECT</code>, buffer visibility, the inner and left joins, the <code>RIGHT</code> / <code>FULL</code> /
+<code>CROSS</code> family, join edges and the <code>SET PARALLEL</code> differential. Aggregates, set operations, subqueries, chains,
+DML, the stored-<code>NULL</code> and date-arithmetic specs, and the Cascade ERP battery
+run on request.</p>
+<p>The first promotion is worth reporting because of what it cost. On
+<code>8df02addf</code> four of them (outer joins, join edges, the full family and buffer
+visibility) moved into the default suite, which went from 22 specs to 26,
+green on both Windows and WSL/GCC. Running them by default exposed a real
+defect in an unrelated command: <strong><code>ERASE TABLE</code> was leaving <code>.cdx.meta</code>
+sidecars behind.</strong> Teardown looked clean and was not. <code>ERASE</code> now removes that
+metadata, and five cleanup assertions fail closed if any residue survives; the
+fix was mutation-tested red before it was believed.</p>
 <p>That is the argument for the house promotion rule stated as a result rather than
 a principle. A specification that exists but is never run by default is coverage
 already paid for and not collected -- and the first time these four were
 collected, they found something nobody was looking for.</p>
+<h2 id="writes-keys-dates-and-memos"><a class="no-underline" href="#writes-keys-dates-and-memos">Writes: keys, dates and memos</a></h2>
+<p><code>INSERT</code>, <code>UPDATE</code> and <code>DELETE</code> end in the engine's own write machinery (the
+table buffer, the write-ahead journal and the commit), not in a second write
+path. A few rules a SQL reader would not guess:</p>
+<ul>
+<li><strong>A declared primary key is minted, never written.</strong> An <code>INSERT</code> that leaves
+the key column out gets <code>max+1</code> at the moment the row is created, exactly as
+<code>APPEND</code> does; an <code>INSERT</code> or <code>UPDATE</code> that names the key refuses before any
+row is added. See <a href="/docs/engine/primary-keys">Primary Keys</a>.</li>
+<li><strong><code>UPDATE</code> and <code>DELETE</code> need a <code>WHERE</code>.</strong> A whole-table change goes through a
+deliberately different house operation.</li>
+<li><strong>Dates are typed.</strong> An ISO <code>'YYYY-MM-DD'</code> literal goes into a <code>D</code> field; an
+empty or blank value into a <code>D</code> field refuses (<code>22007</code>), where native xBase
+commands still write a blank date. A <code>T</code> field holds UTC.</li>
+<li><strong>Text memos are written, copy-on-write.</strong> Since 2026-12-05 a SQL write into
+an x64 object-id memo (<code>M(8)</code>) stores a new memo object rather than
+overwriting the old one; a rolled-back write leaves the row on its old object. Binary
+memos are written from a binary parameter through ODBC. Token memos (<code>M(16)</code>,
+the workspace catalog's kind), engine containers and memos on non-x64 tables
+are refused. This is graded by the ODBC inspection probes and the memo
+regression set rather than by a <code>SQLSEL_*</code> spec.</li>
+</ul>
 <h2 id="names-resolve-inside-the-current-workspace"><a class="no-underline" href="#names-resolve-inside-the-current-workspace">Names resolve inside the current workspace</a></h2>
 <p>Workspaces are co-resident -- <code>OPEN</code> and <code>LOAD</code> are both additive since
 R128/R130 -- so "which <code>STUDENTS</code>?" is a real question. SQLsel answers it by
@@ -126,15 +174,15 @@ separate resolver and is not covered by it.</p>
 <p>Stated as boundaries rather than a to-do list, because each is a decision with a
 reason:</p>
 <ul>
-<li><strong>SQLsel DML will not WRITE a stored <code>NULL</code>.</strong> It refuses rather than
-coercing a blank, a fail-closed control the <code>SQLSEL_DML</code> spec pins. Read the
-narrowing carefully, because an earlier wording of this bullet said "no
-stored SQL <code>NULL</code>" flatly and that is no longer true of the engine: x64base
-HAS a stored null on VFP-flavour tables. What this boundary describes is
-SQLsel's write path, not the database. Inside a statement, blank remains a
-value (R16) and outer-join absence remains a produced cell -- three distinct
-kinds, not two.</li>
-<li><strong>No memo-field transactional DML.</strong></li>
+<li><strong><code>NULL</code> only where it was declared.</strong> SQLsel DML stores a <code>NULL</code> in a field
+declared <code>NULL</code> at <code>CREATE</code> (graded by <code>SQLSEL_DML_NULL</code>) and refuses one in
+any other field rather than coercing it to a blank. An <code>INSERT</code> that does not
+name a nullable column stores <code>NULL</code> there; a column not declared <code>NULL</code>
+stays blank. Inside a statement a blank remains a value, a stored null is a
+null, and outer-join absence is a produced cell -- three distinct kinds.</li>
+<li><strong>Memo writes stop at the store's boundary.</strong> Token memos, engine containers
+and non-x64 memos refuse, because writing them through SQL could break the
+object-oriented memo formats the engine keeps in them.</li>
 <li><strong>Cross-table atomic commit SHIPPED 2026-09-11</strong>, and this bullet used to deny
 it. A SQL transaction enlists every table it touches; each member prepares
 durably; ONE group-log row decides all of them; the apply follows and
@@ -145,7 +193,12 @@ storage; <code>GROUPCOMMIT</code> is its atomic twin.</li>
 <li><strong>No generalized multi-chain <code>RIGHT</code> / <code>FULL</code> join.</strong> The two-table forms
 ship and are oracle-checked on every run (<code>SQLSEL_JOIN_FAMILY</code> covers
 <code>RIGHT</code>, <code>FULL</code> and <code>CROSS</code>); it is the three-table CHAINS that remain
-<code>INNER</code> / <code>LEFT</code> only (<code>SQLSEL_ADVANCED_JOIN</code>). The bullet is about chains.</li>
+<code>INNER</code> / <code>LEFT</code> / <code>CROSS</code> only (<code>SQLSEL_ADVANCED_JOIN</code>).</li>
+<li><strong>No correlation against a joined outer scope.</strong> A subquery may correlate to a
+single-table outer query, and reports how many times it was evaluated.</li>
+<li><strong>No cost-based optimizer.</strong> SQLsel reports the access path it took (CDX
+seek, nested-loop scan, or parallel scan under <code>SET PARALLEL</code>); it does not
+choose one by cost, and there is no <code>EXPLAIN</code>.</li>
 </ul>
 <p>The surface moves faster than this page. <a href="https://github.com/deraldg/x64base/blob/development/docs/manuals/user/sqlsel.md">The SQLsel manual</a>
 is the authority for what the command accepts today.</p>
@@ -157,6 +210,6 @@ RelTalk is the older model, inherited through the xBase line; SQLsel is the newe
 one. Neither replaces the other.</p>
 <p>See <a href="/docs/engine/sqlsel-and-sql-conformance">SQLsel and SQL Conformance</a> for the
 verification detail and the conformance map, <a href="/docs/talk-family/reltalk">RelTalk docs</a>,
-and the canonical public repo <a href="https://github.com/deraldg/x64base">deraldg/x64base</a>.</p>0:{"rsc":["$","$1","c",{"children":[["$","div",null,{"children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=3488e9804f95","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/?v=3488e9804f95","children":"Products"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products/sqlsel",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/sqlsel/?v=3488e9804f95","children":"SQLsel"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"SQLsel"}],["$","p",null,{"className":"mt-2 text-muted","children":"Set-oriented SELECT over open work areas, verified against a SQLite oracle."}],["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit","dangerouslySetInnerHTML":{"__html":"$2"},"children":null}]}]]}],null,"$L3"]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"917EGoE1q85VOdkOa4ovX"}
+and the canonical public repo <a href="https://github.com/deraldg/x64base">deraldg/x64base</a>.</p>0:{"rsc":["$","$1","c",{"children":[["$","div",null,{"children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=ece98ba49154","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/?v=ece98ba49154","children":"Products"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products/sqlsel",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/sqlsel/?v=ece98ba49154","children":"SQLsel"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"SQLsel"}],["$","p",null,{"className":"mt-2 text-muted","children":"Set-oriented SELECT over open work areas, verified against a SQLite oracle."}],["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit","dangerouslySetInnerHTML":{"__html":"$2"},"children":null}]}]]}],null,"$L3"]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"ZYOhYWFTcIzYN6mWpOL1Z"}
 3:["$","$L4",null,{"children":["$","$5",null,{"name":"Next.MetadataOutlet","children":"$@6"}]}]
 6:null

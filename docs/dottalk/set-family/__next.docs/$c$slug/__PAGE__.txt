@@ -1,69 +1,87 @@
 1:"$Sreact.fragment"
-2:I[87771,["/_next/static/chunks/06i_ernum8hqb.js","/_next/static/chunks/14mumt5_n0xhi.js","/_next/static/chunks/3xuq_c5klwj32.js"],"Sidebar"]
-8:I[97367,["/_next/static/chunks/06i_ernum8hqb.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
+2:I[87771,["/_next/static/chunks/2u0-_o_x3i9rk.js","/_next/static/chunks/14mumt5_n0xhi.js","/_next/static/chunks/3xuq_c5klwj32.js"],"Sidebar"]
+8:I[97367,["/_next/static/chunks/2u0-_o_x3i9rk.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
 9:"$Sreact.suspense"
-0:{"rsc":["$","$1","c",{"children":[["$","div",null,{"className":"flex gap-8","children":[["$","$L2",null,{"groups":[{"label":"Getting Started","items":[{"label":"Overview","href":"/docs/getting-started/overview"},{"label":"Installation","href":"/docs/getting-started/installation"},{"label":"Quickstart","href":"/docs/getting-started/quickstart"},{"label":"FAQ","href":"/docs/getting-started/faq"}]},{"label":"x64base Engine","items":[{"label":"Architecture","href":"/docs/engine/architecture"},{"label":"Engine Specifications","href":"/docs/engine/specifications"},{"label":"Proven Capabilities","href":"/docs/engine/proven-capabilities"},{"label":"ACID and the Glass-Box Engine","href":"/docs/engine/acid-and-glass-box"},{"label":"Runtime Footprint","href":"/docs/engine/runtime-footprint"},{"label":"xBase Ecosystem Context","href":"/docs/engine/xbase-ecosystem-context"},{"label":"Ecosystem Feature Comparison","href":"/docs/engine/ecosystem-feature-comparison"},{"label":"x64 Capacity Math","href":"/docs/engine/x64-capacity-math"},{"label":"DBF Flavors and Index Defaults","href":"/docs/engine/dbf-flavors-and-indexes"},{"label":"DBF_64 Specification","href":"/docs/engine/dbf-64-specification"},{"label":"FPT64 Memo Format","href":"/docs/engine/fpt64-memo-format"},{"label":"RAM DBF and VDISK","href":"/docs/engine/ram-dbf-vdisk"},{"label":"Workspaces","href":"/docs/engine/workspaces"},{"label":"In-Memory Databases","href":"/docs/engine/in-memory-databases"},{"label":"Indexing Rules","href":"/docs/engine/indexing-rules"},{"label":"CDX and LMDB Indexing","href":"/docs/engine/cdx-lmdb-indexing"},{"label":"Pinocchio Benchmarks","href":"/docs/engine/pinocchio-benchmarks"},{"label":"Regression & Proof Testing","href":"/docs/engine/regression-and-proof-testing"},{"label":"Engine Feature Crosswalk","href":"/docs/engine/feature-crosswalk"},{"label":"DBMS and RDBMS","href":"/docs/engine/rdbms"},{"label":"Primary Keys","href":"/docs/engine/primary-keys"},{"label":"SQLsel and SQL Conformance","href":"/docs/engine/sqlsel-and-sql-conformance"},{"label":"Error Codes","href":"/docs/engine/error-codes"},{"label":"Messaging & Localization","href":"/docs/engine/messaging-and-localization"},{"label":"Identity, Authentication & RBAC","href":"/docs/engine/identity-security"},{"label":"API Reference","href":"/docs/engine/api-reference"},{"label":"Python Integration","href":"/docs/engine/python-integration"}]},{"label":"DotTalk++","items":[{"label":"Language Guide","href":"/docs/dottalk/language-guide"},{"label":"DotScript Language Guide","href":"/docs/dottalk/dotscript-language-guide"},{"label":"SET Family","href":"/docs/dottalk/set-family"},{"label":"Command Families","href":"/docs/dottalk/command-families"},{"label":"Data Mutators","href":"/docs/dottalk/data-mutators"},{"label":"Syntax","href":"/docs/dottalk/syntax"},{"label":"REPL","href":"/docs/dottalk/repl"},{"label":"Command Catalog","href":"/docs/dottalk/command-catalog"},{"label":"Command Reference","href":"/docs/dottalk/command-reference"},{"label":"Function Catalog","href":"/docs/dottalk/function-catalog"},{"label":"Examples","href":"/docs/dottalk/examples"},{"label":"Curriculum","href":"/docs/dottalk/curriculum"}]},{"label":"DotTalk++ Workbench","items":[{"label":"TupTalk","href":"/docs/talk-family/tuptalk"},{"label":"TableTalk","href":"/docs/talk-family/tabletalk"},{"label":"RelTalk","href":"/docs/talk-family/reltalk"},{"label":"SQLsel","href":"/docs/talk-family/sqlsel"},{"label":"Parallel GUI/TUI","href":"/docs/talk-family/parallel-gui-tui"},{"label":"Arctic TUI","href":"/docs/talk-family/arctic"}]},{"label":"Laboratory Campus","items":[{"label":"Academic Start Here","href":"/docs/labtalk/academic-start"},{"label":"Overview","href":"/docs/labtalk/overview"},{"label":"AI Portal — Alpha/Experimental","href":"/docs/labtalk/ai-portal"},{"label":"AI Agent Sync -- Snapshot","href":"/docs/labtalk/agent-sync"},{"label":"Current Tasks & Projects","href":"/docs/labtalk/current-work"},{"label":"Cases and Storyboard","href":"/docs/labtalk/cases-storyboard"},{"label":"Database Evolution Path","href":"/docs/labtalk/database-evolution"},{"label":"Education Features","href":"/docs/labtalk/education-features"},{"label":"Lesson Platform","href":"/docs/labtalk/lessons"},{"label":"LMS Communications Lane","href":"/docs/labtalk/lms-integration-lane"},{"label":"Student Lessons","href":"/docs/labtalk/student-lessons"},{"label":"Guided Lesson: Records, Fields, Tables","href":"/docs/labtalk/lesson-records-fields-tables"},{"label":"Career Lessons","href":"/docs/labtalk/career-lessons"},{"label":"Suggest a Lesson","href":"/docs/labtalk/suggest-a-lesson"},{"label":"Runtime Evidence Gallery","href":"/docs/labtalk/runtime-evidence"},{"label":"SelfDoc Lane Diagrams","href":"/docs/labtalk/selfdoc-lane"},{"label":"Non-Profit Guide","href":"/docs/labtalk/non-profit-guide"},{"label":"Examples","href":"/docs/labtalk/examples"},{"label":"Academic Positioning","href":"/docs/labtalk/academic-positioning"}]},{"label":"Developer Resources","items":[{"label":"Current Project Truth","href":"/docs/dev/project-truth"},{"label":"Recursive Co-development","href":"/docs/dev/recursive-co-development"},{"label":"Current Work Lanes","href":"/docs/dev/current-lanes"},{"label":"Roadmap","href":"/docs/dev/roadmap"},{"label":"Developer Manual (Assembled)","href":"/docs/dev/developer-manual"},{"label":"How the Manual Assembles Itself","href":"/docs/dev/manual-assembly"},{"label":"Documentation Progress","href":"/docs/dev/documentation-progress"},{"label":"Full-stack Documentation Push","href":"/docs/dev/full-stack-documentation-push"},{"label":"Site Improvement Plan","href":"/docs/dev/site-improvement-plan"},{"label":"Important Documents","href":"/docs/dev/important-documents"},{"label":"Website Documentation Matrix","href":"/docs/dev/website-documentation-matrix"},{"label":"Coined Vocabulary (Glossary)","href":"/docs/dev/coined-vocabulary"},{"label":"Historical Source Lineage","href":"/docs/dev/historical-source-lineage"},{"label":"Historical Family Tree","href":"/docs/dev/historical-family-tree"},{"label":"Historical Source Files","href":"/docs/dev/historical-source-files"},{"label":"Application UI DSL Lane","href":"/docs/dev/application-ui-dsl-lane"},{"label":"Developer Profile","href":"/docs/dev/developer-profile"},{"label":"Developer Handbook","href":"/docs/dev/developer-handbook"},{"label":"SelfDoc Website Publication","href":"/docs/dev/selfdoc-website-publication"},{"label":"Public Site Architecture","href":"/docs/dev/public-site-architecture"},{"label":"SelfDoc Feed Pipeline","href":"/docs/dev/selfdoc-feed-pipeline"},{"label":"HELP / Message / SelfDoc DFD","href":"/docs/dev/help-message-selfdoc-dfd"},{"label":"Onboarding Guide","href":"/docs/dev/onboarding-guide"},{"label":"Naming Conventions","href":"/docs/dev/naming-conventions"},{"label":"Coding Standards","href":"/docs/dev/coding-standards"},{"label":"Contribution Guide","href":"/docs/dev/contribution-guide"}]}]}],"$L3"]}],["$L4"],"$L5"]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"917EGoE1q85VOdkOa4ovX"}
-6:T17af,<p>The SET family is documented as an engine feature, not just a collection of shell conveniences. <code>src/cli/cmd_set.cpp</code> is the general dispatcher, and specialized <code>cmd_set*.cpp</code> handlers own path, index/order, filter, relation, locale, and unique-state behavior.</p>
-<h2 id="dispatcher-boundary"><a class="no-underline" href="#dispatcher-boundary">Dispatcher boundary</a></h2>
-<p><code>SET</code> with no arguments reports usage. <code>SET USAGE</code> is read-only. Mutating forms change session/runtime state but should not directly rewrite table records unless the delegated command explicitly performs data work.</p>
-<p>Important delegated forms include:</p>
-<pre><code class="language-text">SET INDEX ...
-SET ORDER ...
-SET FILTER ...
-SET RELATION ...
-SET PATH ...
-SET CNX ...
-SET CDX ...
-SET LMDB ...
-SET UNIQUE ...
-</code></pre>
-<h2 id="output-and-session-presentation"><a class="no-underline" href="#output-and-session-presentation">Output and session presentation</a></h2>
-<p>The dispatcher covers command-output behavior:</p>
+0:{"rsc":["$","$1","c",{"children":[["$","div",null,{"className":"flex gap-8","children":[["$","$L2",null,{"groups":[{"label":"Getting Started","items":[{"label":"Overview","href":"/docs/getting-started/overview"},{"label":"Installation","href":"/docs/getting-started/installation"},{"label":"Quickstart","href":"/docs/getting-started/quickstart"},{"label":"User Manual","href":"/docs/getting-started/user-manual"},{"label":"FAQ","href":"/docs/getting-started/faq"}]},{"label":"x64base Engine","items":[{"label":"Architecture","href":"/docs/engine/architecture"},{"label":"Engine Specifications","href":"/docs/engine/specifications"},{"label":"Proven Capabilities","href":"/docs/engine/proven-capabilities"},{"label":"ACID and the Glass-Box Engine","href":"/docs/engine/acid-and-glass-box"},{"label":"Runtime Footprint","href":"/docs/engine/runtime-footprint"},{"label":"xBase Ecosystem Context","href":"/docs/engine/xbase-ecosystem-context"},{"label":"Ecosystem Feature Comparison","href":"/docs/engine/ecosystem-feature-comparison"},{"label":"x64 Capacity Math","href":"/docs/engine/x64-capacity-math"},{"label":"DBF Flavors and Index Defaults","href":"/docs/engine/dbf-flavors-and-indexes"},{"label":"DBF_64 Specification","href":"/docs/engine/dbf-64-specification"},{"label":"FPT64 Memo Format","href":"/docs/engine/fpt64-memo-format"},{"label":"Memo File History","href":"/docs/engine/memo-file-history"},{"label":"RAM DBF and VDISK","href":"/docs/engine/ram-dbf-vdisk"},{"label":"Workspaces","href":"/docs/engine/workspaces"},{"label":"In-Memory Databases","href":"/docs/engine/in-memory-databases"},{"label":"Indexing Rules","href":"/docs/engine/indexing-rules"},{"label":"CDX and LMDB Indexing","href":"/docs/engine/cdx-lmdb-indexing"},{"label":"Pinocchio Benchmarks","href":"/docs/engine/pinocchio-benchmarks"},{"label":"Regression & Proof Testing","href":"/docs/engine/regression-and-proof-testing"},{"label":"Engine Feature Crosswalk","href":"/docs/engine/feature-crosswalk"},{"label":"DBMS and RDBMS","href":"/docs/engine/rdbms"},{"label":"Primary Keys","href":"/docs/engine/primary-keys"},{"label":"SQLsel and SQL Conformance","href":"/docs/engine/sqlsel-and-sql-conformance"},{"label":"Error Codes","href":"/docs/engine/error-codes"},{"label":"Messaging & Localization","href":"/docs/engine/messaging-and-localization"},{"label":"Identity, Authentication & RBAC","href":"/docs/engine/identity-security"},{"label":"API Reference","href":"/docs/engine/api-reference"},{"label":"Python Integration","href":"/docs/engine/python-integration"}]},{"label":"DotTalk++","items":[{"label":"Language Guide","href":"/docs/dottalk/language-guide"},{"label":"DotScript Language Guide","href":"/docs/dottalk/dotscript-language-guide"},{"label":"SET Family","href":"/docs/dottalk/set-family"},{"label":"SET: Output and Session","href":"/docs/dottalk/set-output-and-session"},{"label":"SET: Data and Editing","href":"/docs/dottalk/set-data-and-editing"},{"label":"SET: Paths","href":"/docs/dottalk/set-paths"},{"label":"SET: Filters and Relations","href":"/docs/dottalk/set-filters-and-relations"},{"label":"SET: Formatting","href":"/docs/dottalk/set-formatting"},{"label":"SET: Control and Diagnostics","href":"/docs/dottalk/set-control-and-diagnostics"},{"label":"Command Families","href":"/docs/dottalk/command-families"},{"label":"Data Mutators","href":"/docs/dottalk/data-mutators"},{"label":"Syntax","href":"/docs/dottalk/syntax"},{"label":"REPL","href":"/docs/dottalk/repl"},{"label":"Command Catalog","href":"/docs/dottalk/command-catalog"},{"label":"Command Reference","href":"/docs/dottalk/command-reference"},{"label":"Function Catalog","href":"/docs/dottalk/function-catalog"},{"label":"Examples","href":"/docs/dottalk/examples"},{"label":"Curriculum","href":"/docs/dottalk/curriculum"}]},{"label":"DotTalk++ Workbench","items":[{"label":"TupTalk","href":"/docs/talk-family/tuptalk"},{"label":"TableTalk","href":"/docs/talk-family/tabletalk"},{"label":"RelTalk","href":"/docs/talk-family/reltalk"},{"label":"SQLsel","href":"/docs/talk-family/sqlsel"},{"label":"Parallel GUI/TUI","href":"/docs/talk-family/parallel-gui-tui"},{"label":"Arctic TUI","href":"/docs/talk-family/arctic"}]},{"label":"Laboratory Campus","items":[{"label":"Academic Start Here","href":"/docs/labtalk/academic-start"},{"label":"Overview","href":"/docs/labtalk/overview"},{"label":"AI Portal — Alpha/Experimental","href":"/docs/labtalk/ai-portal"},{"label":"AI Agent Sync -- Snapshot","href":"/docs/labtalk/agent-sync"},{"label":"Current Tasks & Projects","href":"/docs/labtalk/current-work"},{"label":"Cases and Storyboard","href":"/docs/labtalk/cases-storyboard"},{"label":"Database Evolution Path","href":"/docs/labtalk/database-evolution"},{"label":"Education Features","href":"/docs/labtalk/education-features"},{"label":"Lesson Platform","href":"/docs/labtalk/lessons"},{"label":"LMS Communications Lane","href":"/docs/labtalk/lms-integration-lane"},{"label":"Student Lessons","href":"/docs/labtalk/student-lessons"},{"label":"Guided Lesson: Records, Fields, Tables","href":"/docs/labtalk/lesson-records-fields-tables"},{"label":"Career Lessons","href":"/docs/labtalk/career-lessons"},{"label":"Suggest a Lesson","href":"/docs/labtalk/suggest-a-lesson"},{"label":"Runtime Evidence Gallery","href":"/docs/labtalk/runtime-evidence"},{"label":"SelfDoc Lane Diagrams","href":"/docs/labtalk/selfdoc-lane"},{"label":"Non-Profit Guide","href":"/docs/labtalk/non-profit-guide"},{"label":"Examples","href":"/docs/labtalk/examples"},{"label":"Academic Positioning","href":"/docs/labtalk/academic-positioning"}]},{"label":"Developer Resources","items":[{"label":"Current Project Truth","href":"/docs/dev/project-truth"},{"label":"Recursive Co-development","href":"/docs/dev/recursive-co-development"},{"label":"Current Work Lanes","href":"/docs/dev/current-lanes"},{"label":"Roadmap","href":"/docs/dev/roadmap"},{"label":"Developer Manual (Assembled)","href":"/docs/dev/developer-manual"},{"label":"How the Manual Assembles Itself","href":"/docs/dev/manual-assembly"},{"label":"Documentation Progress","href":"/docs/dev/documentation-progress"},{"label":"Full-stack Documentation Push","href":"/docs/dev/full-stack-documentation-push"},{"label":"Site Improvement Plan","href":"/docs/dev/site-improvement-plan"},{"label":"Important Documents","href":"/docs/dev/important-documents"},{"label":"Website Documentation Matrix","href":"/docs/dev/website-documentation-matrix"},{"label":"Coined Vocabulary (Glossary)","href":"/docs/dev/coined-vocabulary"},{"label":"Historical Source Lineage","href":"/docs/dev/historical-source-lineage"},{"label":"Historical Family Tree","href":"/docs/dev/historical-family-tree"},{"label":"Historical Source Files","href":"/docs/dev/historical-source-files"},{"label":"Application UI DSL Lane","href":"/docs/dev/application-ui-dsl-lane"},{"label":"Developer Profile","href":"/docs/dev/developer-profile"},{"label":"Developer Handbook","href":"/docs/dev/developer-handbook"},{"label":"SelfDoc Website Publication","href":"/docs/dev/selfdoc-website-publication"},{"label":"Public Site Architecture","href":"/docs/dev/public-site-architecture"},{"label":"SelfDoc Feed Pipeline","href":"/docs/dev/selfdoc-feed-pipeline"},{"label":"HELP / Message / SelfDoc DFD","href":"/docs/dev/help-message-selfdoc-dfd"},{"label":"Onboarding Guide","href":"/docs/dev/onboarding-guide"},{"label":"Naming Conventions","href":"/docs/dev/naming-conventions"},{"label":"Coding Standards","href":"/docs/dev/coding-standards"},{"label":"Contribution Guide","href":"/docs/dev/contribution-guide"}]}]}],"$L3"]}],["$L4"],"$L5"]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"ZYOhYWFTcIzYN6mWpOL1Z"}
+6:T206a,<p>The SET family is documented as an engine feature, not just a collection of
+shell conveniences. <code>src/cli/cmd_set.cpp</code> is the general dispatcher, and
+specialized <code>cmd_set*.cpp</code> handlers own path, index/order, filter, relation,
+case, near and unique-field behavior.</p>
+<p><strong>Checked against engine commit <code>4de1bf41c</code> (2026-12-07).</strong> Every form on this
+page and the pages it links to is copied from the engine's own
+<code>@dottalk.usage</code> and <code>@dottalk.subusage</code> blocks in <code>src/cli/cmd_set.cpp</code> and
+the <code>cmd_set*.cpp</code> handlers, not written from memory of other xBase dialects.</p>
+<h2 id="how-the-dispatcher-behaves"><a class="no-underline" href="#how-the-dispatcher-behaves">How the dispatcher behaves</a></h2>
+<ul>
+<li><code>SET</code>, <code>SET USAGE</code>, <code>SET HELP</code> and <code>SET ?</code> print the SET usage and change
+nothing.</li>
+<li><strong>An option the dispatcher does not know also just prints the usage.</strong> It
+changes nothing and does not report an error, so a familiar xBase setting
+that is not listed here is not silently honoured: it is ignored.</li>
+<li>Mutating forms change session or runtime state. They do not rewrite table
+records unless the delegated command explicitly does data work.</li>
+<li>Several options also have a one-word spelling registered as its own command:
+<code>SETPATH</code>, <code>SETINDEX</code>, <code>SETORDER</code>, <code>SETFILTER</code>, <code>SETCASE</code>, <code>SETNEAR</code>,
+<code>SETCDX</code>, <code>SETCNX</code> and <code>SETLMDB</code>.</li>
+</ul>
+<h2 id="output-and-session"><a class="no-underline" href="#output-and-session">Output and session</a></h2>
+<p><a href="/docs/dottalk/set-output-and-session">Details: SET for output and session</a></p>
 <pre><code class="language-text">SET CONSOLE ON|OFF
 SET PRINT ON|OFF
 SET PRINT TO &#x3C;file>
-SET DEVICE TO SCREEN|FILE &#x3C;path>|PRINTER|NULL
+SET DEVICE TO SCREEN|CONSOLE
+SET DEVICE TO FILE &#x3C;path>
+SET DEVICE TO PRINTER [name]
+SET DEVICE TO NULL|OFF
 SET ALTERNATE ON|OFF
 SET ALTERNATE TO &#x3C;file>
 SET TALK ON|OFF
 SET ECHO ON|OFF
 SET PAGING ON|OFF
 SET WRAP ON|OFF
+SET TIMER ON|OFF
 </code></pre>
-<p>The dispatcher also carries <code>SET STATUS</code> and <code>SET TIMER</code>.</p>
-<h2 id="data-and-editing-behavior"><a class="no-underline" href="#data-and-editing-behavior">Data and editing behavior</a></h2>
-<p>Current documented surfaces include:</p>
-<pre><code class="language-text">SET TABLE BUFFER ON|OFF|ON ALL|OFF ALL
+<h2 id="data-and-editing"><a class="no-underline" href="#data-and-editing">Data and editing</a></h2>
+<p><a href="/docs/dottalk/set-data-and-editing">Details: SET for data and editing</a>
+(including the twelve VFP settings that are not implemented)</p>
+<pre><code class="language-text">SET TABLE BUFFER ON|OFF
+SET TABLE BUFFER ON|OFF ALL
 SET DELETED ON|OFF
-SET CASE ON|OFF
-SET NEAR ON|OFF
+SET CASE [ON|OFF]
+SET NEAR [ON|OFF]
+SET UNIQUE
+SET UNIQUE FIELD &#x3C;name> ON|OFF
+SET UNIQUE FIELD &#x3C;name> PRIMARY
 </code></pre>
-<p>Until 2026-09-03 this block also listed <code>SET SAFETY</code>, <code>SET EXACT</code>, <code>SET ESCAPE</code>,
-<code>SET CARRY</code>, <code>SET CONFIRM</code>, <code>SET EXCLUSIVE</code> and <code>SET MULTILOCKS</code>, and the
-sentence above it listed <code>SET TIME</code>, <code>SET CLOCK</code>, <code>SET BELL</code>, <code>SET TYPEAHEAD</code>
-and <code>SET REPROCESS</code>. <strong>None of those twelve is in the dispatcher.</strong> They are
-removed rather than relabelled, because a familiar xBase name in a list of
-current surfaces is an invitation to type it.</p>
-<p><code>SET TABLE BUFFER</code> toggles buffering for the current area or all open areas. <code>COMMIT</code> and <code>ROLLBACK</code> remain the commands that finish or discard buffered edits.</p>
 <h2 id="paths"><a class="no-underline" href="#paths">Paths</a></h2>
-<p><code>SET PATH</code> and <code>SETPATH</code> route named filesystem slots:</p>
-<pre><code class="language-text">DATA
-DBF
-XDBF
-INDEXES
-LMDB
-WORKSPACES
-SCHEMAS
-PROJECTS
-SCRIPTS
-TESTS
-HELP
-LOGS
-TMP
+<p><a href="/docs/dottalk/set-paths">Details: SET PATH and SETPATH</a></p>
+<pre><code class="language-text">SET PATH &#x3C;slot> &#x3C;path>
+SET PATH &#x3C;slot> TO &#x3C;path>
+SET PATH &#x3C;slot> = &#x3C;path>
+SETPATH
+SETPATH RESET
+SETPATH &#x3C;slot> &#x3C;path>
 </code></pre>
-<p><code>SETPATH RESET</code> returns slots to defaults. Path validation warns when needed, but assignment is still explicit state.</p>
 <h2 id="index-and-order"><a class="no-underline" href="#index-and-order">Index and order</a></h2>
-<p>The index-related SET family is flavor-aware:</p>
+<p><a href="/docs/engine/indexing-rules">Details: Indexing Rules</a> and
+<a href="/docs/engine/cdx-lmdb-indexing">CDX and LMDB Indexing</a></p>
+<pre><code class="language-text">SET INDEX TO
+SET INDEX TO &#x3C;container>
+SET INDEX TO &#x3C;container> TAG &#x3C;tag>
+SET ORDER 0|PHYSICAL|NATURAL|PHYS
+SET ORDER &#x3C;tag>
+SET ORDER TAG &#x3C;tag> [IN &#x3C;alias>]
+SET ORDER &#x3C;container> &#x3C;tag> [ASC|DESC]
+SET CNX [&#x3C;name-or-path>]
+SET CDX [&#x3C;name-or-path>]
+SET LMDB 0
+SET LMDB &#x3C;stem> [&#x3C;tag> [--asc|--desc]]
+</code></pre>
+<p>The index forms are present only when the index subsystem is compiled in.
+<code>SET CNX</code> exists in both the legacy and LMDB index profiles; <code>SET CDX</code> and
+<code>SET LMDB</code> exist in the LMDB index profile only, and <code>SET LMDB</code> is marked
+developer status. Which container <code>SET INDEX</code> accepts and <code>SET ORDER</code> defaults
+to depends on the table's flavor:</p>
 
 
 
@@ -85,47 +103,78 @@ TMP
 
 
 <table><thead><tr><th>Area flavor</th><th>Default order container</th><th>Accepted SET INDEX containers</th></tr></thead><tbody><tr><td>V32 classic/MS-DOS/FoxPro-like</td><td><code>.cnx</code></td><td><code>.inx</code>, <code>.cnx</code></td></tr><tr><td>V64 VFP/x64</td><td><code>.cdx</code></td><td><code>.cdx</code>, <code>.cnx</code> (an explicit <code>.cnx</code> attaches with an advisory; owner ruling 2026-08-09)</td></tr></tbody></table>
-<p><code>SET ORDER 0</code>, <code>SET ORDER PHYSICAL</code>, <code>SET ORDER NATURAL</code>, and <code>SET ORDER PHYS</code> clear the active order. <code>SET ORDER TAG &#x3C;tag></code> activates a tag in the flavor-appropriate container. <code>INX</code> remains a single-order <code>SET INDEX</code> attachment path.</p>
 <h2 id="filters-and-relations"><a class="no-underline" href="#filters-and-relations">Filters and relations</a></h2>
-<h3 id="control-and-diagnostic-settings"><a class="no-underline" href="#control-and-diagnostic-settings">Control and diagnostic settings</a></h3>
-<p>These dispatch and were undocumented here until 2026-09-03:</p>
-<pre><code class="language-text">SET ERRORSTOP ...      an errored line bails out of the running construct
-SET RECURSION ON|OFF   whether WORKSPACE CLOSE descends into nested workspaces
-SET INDEXTXN ...       transactional in-COMMIT index maintenance
-SET CATALOG ...        catalog slot selection
-SET VALIDATE ...       validation behaviour
-SET MESSAGE ...        message-catalog surface
-SET POLLING ...        poll hooks
-SET PROOF ...          proof capture
-SET EXPORT ...         export behaviour
-</code></pre>
-<h2 id="filters-and-relations-1"><a class="no-underline" href="#filters-and-relations-1">Filters and relations</a></h2>
-<p><code>SET FILTER</code> installs the current expression filter used by navigation and list-style commands.</p>
-<p><code>SET RELATION</code> manages parent-to-child relation state:</p>
-<pre><code class="language-text">SET RELATION TO &#x3C;expr> INTO &#x3C;child>
-SET RELATION TO &#x3C;expr> INTO &#x3C;child> ADDITIVE
+<p><a href="/docs/dottalk/set-filters-and-relations">Details: SET FILTER and SET RELATION</a></p>
+<pre><code class="language-text">SET FILTER TO &#x3C;expr>
+SET FILTER TO
+SET RELATION TO &#x3C;expr> INTO &#x3C;child>[, &#x3C;expr> INTO &#x3C;child>]
+SET RELATION ADDITIVE TO &#x3C;expr> INTO &#x3C;child>
 SET RELATION OFF ALL
 SET RELATION OFF INTO &#x3C;child>
+SET RELATIONS &#x3C;args...>
 </code></pre>
-<p>Relation state belongs with areas and workspaces, so documentation should describe it as part of the object-oriented runtime state.</p>
-<h2 id="locale-and-formatting"><a class="no-underline" href="#locale-and-formatting">Locale and formatting</a></h2>
-<p>The SET family also carries presentation and formatting settings:</p>
-<pre><code class="language-text">SET LANGUAGE TO &#x3C;locale|DEFAULT>
-SET LOCALE TO &#x3C;locale|DEFAULT>
-SET LANGUAGE CHECK
-SET LANGUAGE REPORT
-SET LOCALE CHECK
-SET LOCALE REPORT
-SET CENTURY ON|OFF
-SET DATE TO &#x3C;format>
-SET DECIMALS TO &#x3C;n>
-SET FIXED ON|OFF
-SET MEMOWIDTH TO &#x3C;n>
-SET MEMOERROR ON|OFF
-SET EDITOR TO &#x3C;value>|DEFAULT|OFF
+<p>These are settings in name only: they choose and join rows.</p>
+<h2 id="locale-and-messages"><a class="no-underline" href="#locale-and-messages">Locale and messages</a></h2>
+<p><a href="/docs/engine/messaging-and-localization">Details: Messaging &#x26; Localization</a></p>
+<pre><code class="language-text">SET LANGUAGE
+SET LANGUAGE [TO] &#x3C;en-US|es|fr|de|it|DEFAULT>
+SET LANGUAGE CHECK|VALIDATE|CATALOG
+SET LANGUAGE REPORT|EXPORT [locale]
+SET LANGUAGE STATUS
+SET LOCALE ...                      (same forms as SET LANGUAGE)
+SET MESSAGE CATALOG CHECK|STATUS
+SET MESSAGE PROOF &#x3C;args>
+SET MESSAGE EMIT &#x3C;symbol> [LOCALE &#x3C;locale>]
 </code></pre>
-<p>Locale currently has explicit command paths and message-manager integration work; public wording should stay proof-labeled by command.</p>3:["$","div",null,{"className":"min-w-0 flex-1","children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=3488e9804f95","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/docs",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/docs/?v=3488e9804f95","children":"Documentation"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/docs/dottalk/set-family",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/docs/dottalk/set-family/?v=3488e9804f95","children":"SET Family"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"SET Family"}],["$","p",null,{"className":"mt-2 text-muted","children":"Current SET command family for DotTalk++ session state, paths, indexes, filters, relations, locale, output routing, and buffering."}],["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit","dangerouslySetInnerHTML":{"__html":"$6"},"children":null}]}],"$L7"]}]
+<p><code>SET LANGUAGE</code> selects message text templates; it does not localize command
+keywords.</p>
+<h2 id="formatting"><a class="no-underline" href="#formatting">Formatting</a></h2>
+<p><a href="/docs/dottalk/set-formatting">Details: SET for formatting</a></p>
+<pre><code class="language-text">SET EDITOR TO &#x3C;command>
+SET EDITOR TO DEFAULT
+SET EDITOR TO OFF
+</code></pre>
+<p><code>SET DATE</code>, <code>SET CENTURY</code>, <code>SET DECIMALS</code>, <code>SET FIXED</code>, <code>SET MEMOWIDTH</code> and
+<code>SET MEMOERROR</code> are <strong>Planned (AIF-182), accepted 2026-12-07, not yet
+implemented</strong>. The plan makes them display-only: they will change how dates and
+numbers are shown, never what is stored. Typing them today prints the SET usage
+and changes nothing. The formatting page has the adopted rulings and the two
+that are still open.</p>
+<h2 id="control-and-diagnostics"><a class="no-underline" href="#control-and-diagnostics">Control and diagnostics</a></h2>
+<p><a href="/docs/dottalk/set-control-and-diagnostics">Details: SET for control and diagnostics</a></p>
+<pre><code class="language-text">SET MODE
+SET MODE [TO] NATIVE|SQL|OTHER
+SET ERRORSTOP
+SET ERRORSTOP [TO] OFF|WARNING|ERROR
+SET RECURSION
+SET RECURSION ON|OFF
+SET INDEXTXN
+SET INDEXTXN ON|OFF
+SET INDEXTXN STATUS|CHECK
+SET PARALLEL
+SET PARALLEL &#x3C;n>|ON|OFF
+SET PARALLEL DEFAULT &#x3C;n>
+SET PARALLEL STATUS|CHECK
+SET POLLING ON|OFF
+SET DEVDIAG
+SET DEVDIAG ON|OFF
+SET DEVDIAG STATUS|CHECK
+</code></pre>
+<h2 id="corrections-in-this-revision-2026-12-07"><a class="no-underline" href="#corrections-in-this-revision-2026-12-07">Corrections in this revision (2026-12-07)</a></h2>
+<ul>
+<li>The previous version had two "Filters and relations" headings, with the
+control settings filed under the first one. Each group now has one heading.</li>
+<li>It listed <code>SET STATUS</code> as dispatched. It is not: there is no <code>STATUS</code> option
+in the dispatcher, so <code>SET STATUS</code> prints the usage and changes nothing.</li>
+<li>It listed <code>SET CATALOG</code>, <code>SET VALIDATE</code>, <code>SET PROOF</code> and <code>SET EXPORT</code> as
+options. Those words are sub-options: <code>SET LANGUAGE CHECK|VALIDATE|CATALOG</code>,
+<code>SET LANGUAGE REPORT|EXPORT</code> and <code>SET MESSAGE PROOF</code>.</li>
+<li>It omitted <code>SET MODE</code>, <code>SET PARALLEL</code>, <code>SET DEVDIAG</code>, <code>SET UNIQUE</code> and
+<code>SET MESSAGE EMIT</code>, all of which dispatch.</li>
+<li>It listed the formatting settings as current surfaces; they are not
+dispatched.</li>
+</ul>3:["$","div",null,{"className":"min-w-0 flex-1","children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=ece98ba49154","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/docs",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/docs/?v=ece98ba49154","children":"Documentation"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/docs/dottalk/set-family",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/docs/dottalk/set-family/?v=ece98ba49154","children":"SET Family"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"SET Family"}],["$","p",null,{"className":"mt-2 text-muted","children":"Every SET variation DotTalk++ dispatches, grouped, with a page per group: output and session, data and editing, paths, index and order, filters and relations, locale and messages, formatting, and control and diagnostics."}],["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit","dangerouslySetInnerHTML":{"__html":"$6"},"children":null}]}],"$L7"]}]
 4:["$","script","script-0",{"src":"/_next/static/chunks/3xuq_c5klwj32.js","async":true}]
 5:["$","$L8",null,{"children":["$","$9",null,{"name":"Next.MetadataOutlet","children":"$@a"}]}]
-7:["$","div",null,{"className":"mt-10 flex flex-col gap-3 border-t border-border pt-6 text-sm md:flex-row md:items-center md:justify-between","children":[["$","div",null,{"children":["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/dottalk/dotscript-language-guide/?v=3488e9804f95","children":["← ","DotScript Language Guide"]}]}],["$","div",null,{"children":["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/dottalk/command-families/?v=3488e9804f95","children":["Command Families"," →"]}]}]]}]
+7:["$","div",null,{"className":"mt-10 flex flex-col gap-3 border-t border-border pt-6 text-sm md:flex-row md:items-center md:justify-between","children":[["$","div",null,{"children":["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/dottalk/dotscript-language-guide/?v=ece98ba49154","children":["← ","DotScript Language Guide"]}]}],["$","div",null,{"children":["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/dottalk/set-output-and-session/?v=ece98ba49154","children":["SET: Output and Session"," →"]}]}]]}]
 a:null

@@ -1,25 +1,84 @@
 1:"$Sreact.fragment"
-2:I[87771,["/_next/static/chunks/06i_ernum8hqb.js","/_next/static/chunks/14mumt5_n0xhi.js","/_next/static/chunks/3xuq_c5klwj32.js"],"Sidebar"]
-8:I[97367,["/_next/static/chunks/06i_ernum8hqb.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
+2:I[87771,["/_next/static/chunks/2u0-_o_x3i9rk.js","/_next/static/chunks/14mumt5_n0xhi.js","/_next/static/chunks/3xuq_c5klwj32.js"],"Sidebar"]
+8:I[97367,["/_next/static/chunks/2u0-_o_x3i9rk.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
 9:"$Sreact.suspense"
-0:{"rsc":["$","$1","c",{"children":[["$","div",null,{"className":"flex gap-8","children":[["$","$L2",null,{"groups":[{"label":"Getting Started","items":[{"label":"Overview","href":"/docs/getting-started/overview"},{"label":"Installation","href":"/docs/getting-started/installation"},{"label":"Quickstart","href":"/docs/getting-started/quickstart"},{"label":"FAQ","href":"/docs/getting-started/faq"}]},{"label":"x64base Engine","items":[{"label":"Architecture","href":"/docs/engine/architecture"},{"label":"Engine Specifications","href":"/docs/engine/specifications"},{"label":"Proven Capabilities","href":"/docs/engine/proven-capabilities"},{"label":"ACID and the Glass-Box Engine","href":"/docs/engine/acid-and-glass-box"},{"label":"Runtime Footprint","href":"/docs/engine/runtime-footprint"},{"label":"xBase Ecosystem Context","href":"/docs/engine/xbase-ecosystem-context"},{"label":"Ecosystem Feature Comparison","href":"/docs/engine/ecosystem-feature-comparison"},{"label":"x64 Capacity Math","href":"/docs/engine/x64-capacity-math"},{"label":"DBF Flavors and Index Defaults","href":"/docs/engine/dbf-flavors-and-indexes"},{"label":"DBF_64 Specification","href":"/docs/engine/dbf-64-specification"},{"label":"FPT64 Memo Format","href":"/docs/engine/fpt64-memo-format"},{"label":"RAM DBF and VDISK","href":"/docs/engine/ram-dbf-vdisk"},{"label":"Workspaces","href":"/docs/engine/workspaces"},{"label":"In-Memory Databases","href":"/docs/engine/in-memory-databases"},{"label":"Indexing Rules","href":"/docs/engine/indexing-rules"},{"label":"CDX and LMDB Indexing","href":"/docs/engine/cdx-lmdb-indexing"},{"label":"Pinocchio Benchmarks","href":"/docs/engine/pinocchio-benchmarks"},{"label":"Regression & Proof Testing","href":"/docs/engine/regression-and-proof-testing"},{"label":"Engine Feature Crosswalk","href":"/docs/engine/feature-crosswalk"},{"label":"DBMS and RDBMS","href":"/docs/engine/rdbms"},{"label":"Primary Keys","href":"/docs/engine/primary-keys"},{"label":"SQLsel and SQL Conformance","href":"/docs/engine/sqlsel-and-sql-conformance"},{"label":"Error Codes","href":"/docs/engine/error-codes"},{"label":"Messaging & Localization","href":"/docs/engine/messaging-and-localization"},{"label":"Identity, Authentication & RBAC","href":"/docs/engine/identity-security"},{"label":"API Reference","href":"/docs/engine/api-reference"},{"label":"Python Integration","href":"/docs/engine/python-integration"}]},{"label":"DotTalk++","items":[{"label":"Language Guide","href":"/docs/dottalk/language-guide"},{"label":"DotScript Language Guide","href":"/docs/dottalk/dotscript-language-guide"},{"label":"SET Family","href":"/docs/dottalk/set-family"},{"label":"Command Families","href":"/docs/dottalk/command-families"},{"label":"Data Mutators","href":"/docs/dottalk/data-mutators"},{"label":"Syntax","href":"/docs/dottalk/syntax"},{"label":"REPL","href":"/docs/dottalk/repl"},{"label":"Command Catalog","href":"/docs/dottalk/command-catalog"},{"label":"Command Reference","href":"/docs/dottalk/command-reference"},{"label":"Function Catalog","href":"/docs/dottalk/function-catalog"},{"label":"Examples","href":"/docs/dottalk/examples"},{"label":"Curriculum","href":"/docs/dottalk/curriculum"}]},{"label":"DotTalk++ Workbench","items":[{"label":"TupTalk","href":"/docs/talk-family/tuptalk"},{"label":"TableTalk","href":"/docs/talk-family/tabletalk"},{"label":"RelTalk","href":"/docs/talk-family/reltalk"},{"label":"SQLsel","href":"/docs/talk-family/sqlsel"},{"label":"Parallel GUI/TUI","href":"/docs/talk-family/parallel-gui-tui"},{"label":"Arctic TUI","href":"/docs/talk-family/arctic"}]},{"label":"Laboratory Campus","items":[{"label":"Academic Start Here","href":"/docs/labtalk/academic-start"},{"label":"Overview","href":"/docs/labtalk/overview"},{"label":"AI Portal — Alpha/Experimental","href":"/docs/labtalk/ai-portal"},{"label":"AI Agent Sync -- Snapshot","href":"/docs/labtalk/agent-sync"},{"label":"Current Tasks & Projects","href":"/docs/labtalk/current-work"},{"label":"Cases and Storyboard","href":"/docs/labtalk/cases-storyboard"},{"label":"Database Evolution Path","href":"/docs/labtalk/database-evolution"},{"label":"Education Features","href":"/docs/labtalk/education-features"},{"label":"Lesson Platform","href":"/docs/labtalk/lessons"},{"label":"LMS Communications Lane","href":"/docs/labtalk/lms-integration-lane"},{"label":"Student Lessons","href":"/docs/labtalk/student-lessons"},{"label":"Guided Lesson: Records, Fields, Tables","href":"/docs/labtalk/lesson-records-fields-tables"},{"label":"Career Lessons","href":"/docs/labtalk/career-lessons"},{"label":"Suggest a Lesson","href":"/docs/labtalk/suggest-a-lesson"},{"label":"Runtime Evidence Gallery","href":"/docs/labtalk/runtime-evidence"},{"label":"SelfDoc Lane Diagrams","href":"/docs/labtalk/selfdoc-lane"},{"label":"Non-Profit Guide","href":"/docs/labtalk/non-profit-guide"},{"label":"Examples","href":"/docs/labtalk/examples"},{"label":"Academic Positioning","href":"/docs/labtalk/academic-positioning"}]},{"label":"Developer Resources","items":[{"label":"Current Project Truth","href":"/docs/dev/project-truth"},{"label":"Recursive Co-development","href":"/docs/dev/recursive-co-development"},{"label":"Current Work Lanes","href":"/docs/dev/current-lanes"},{"label":"Roadmap","href":"/docs/dev/roadmap"},{"label":"Developer Manual (Assembled)","href":"/docs/dev/developer-manual"},{"label":"How the Manual Assembles Itself","href":"/docs/dev/manual-assembly"},{"label":"Documentation Progress","href":"/docs/dev/documentation-progress"},{"label":"Full-stack Documentation Push","href":"/docs/dev/full-stack-documentation-push"},{"label":"Site Improvement Plan","href":"/docs/dev/site-improvement-plan"},{"label":"Important Documents","href":"/docs/dev/important-documents"},{"label":"Website Documentation Matrix","href":"/docs/dev/website-documentation-matrix"},{"label":"Coined Vocabulary (Glossary)","href":"/docs/dev/coined-vocabulary"},{"label":"Historical Source Lineage","href":"/docs/dev/historical-source-lineage"},{"label":"Historical Family Tree","href":"/docs/dev/historical-family-tree"},{"label":"Historical Source Files","href":"/docs/dev/historical-source-files"},{"label":"Application UI DSL Lane","href":"/docs/dev/application-ui-dsl-lane"},{"label":"Developer Profile","href":"/docs/dev/developer-profile"},{"label":"Developer Handbook","href":"/docs/dev/developer-handbook"},{"label":"SelfDoc Website Publication","href":"/docs/dev/selfdoc-website-publication"},{"label":"Public Site Architecture","href":"/docs/dev/public-site-architecture"},{"label":"SelfDoc Feed Pipeline","href":"/docs/dev/selfdoc-feed-pipeline"},{"label":"HELP / Message / SelfDoc DFD","href":"/docs/dev/help-message-selfdoc-dfd"},{"label":"Onboarding Guide","href":"/docs/dev/onboarding-guide"},{"label":"Naming Conventions","href":"/docs/dev/naming-conventions"},{"label":"Coding Standards","href":"/docs/dev/coding-standards"},{"label":"Contribution Guide","href":"/docs/dev/contribution-guide"}]}]}],"$L3"]}],["$L4"],"$L5"]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"917EGoE1q85VOdkOa4ovX"}
-6:T152e,<p>The public <a href="https://github.com/deraldg/x64base"><code>main</code> branch</a> is the portable
+0:{"rsc":["$","$1","c",{"children":[["$","div",null,{"className":"flex gap-8","children":[["$","$L2",null,{"groups":[{"label":"Getting Started","items":[{"label":"Overview","href":"/docs/getting-started/overview"},{"label":"Installation","href":"/docs/getting-started/installation"},{"label":"Quickstart","href":"/docs/getting-started/quickstart"},{"label":"User Manual","href":"/docs/getting-started/user-manual"},{"label":"FAQ","href":"/docs/getting-started/faq"}]},{"label":"x64base Engine","items":[{"label":"Architecture","href":"/docs/engine/architecture"},{"label":"Engine Specifications","href":"/docs/engine/specifications"},{"label":"Proven Capabilities","href":"/docs/engine/proven-capabilities"},{"label":"ACID and the Glass-Box Engine","href":"/docs/engine/acid-and-glass-box"},{"label":"Runtime Footprint","href":"/docs/engine/runtime-footprint"},{"label":"xBase Ecosystem Context","href":"/docs/engine/xbase-ecosystem-context"},{"label":"Ecosystem Feature Comparison","href":"/docs/engine/ecosystem-feature-comparison"},{"label":"x64 Capacity Math","href":"/docs/engine/x64-capacity-math"},{"label":"DBF Flavors and Index Defaults","href":"/docs/engine/dbf-flavors-and-indexes"},{"label":"DBF_64 Specification","href":"/docs/engine/dbf-64-specification"},{"label":"FPT64 Memo Format","href":"/docs/engine/fpt64-memo-format"},{"label":"Memo File History","href":"/docs/engine/memo-file-history"},{"label":"RAM DBF and VDISK","href":"/docs/engine/ram-dbf-vdisk"},{"label":"Workspaces","href":"/docs/engine/workspaces"},{"label":"In-Memory Databases","href":"/docs/engine/in-memory-databases"},{"label":"Indexing Rules","href":"/docs/engine/indexing-rules"},{"label":"CDX and LMDB Indexing","href":"/docs/engine/cdx-lmdb-indexing"},{"label":"Pinocchio Benchmarks","href":"/docs/engine/pinocchio-benchmarks"},{"label":"Regression & Proof Testing","href":"/docs/engine/regression-and-proof-testing"},{"label":"Engine Feature Crosswalk","href":"/docs/engine/feature-crosswalk"},{"label":"DBMS and RDBMS","href":"/docs/engine/rdbms"},{"label":"Primary Keys","href":"/docs/engine/primary-keys"},{"label":"SQLsel and SQL Conformance","href":"/docs/engine/sqlsel-and-sql-conformance"},{"label":"Error Codes","href":"/docs/engine/error-codes"},{"label":"Messaging & Localization","href":"/docs/engine/messaging-and-localization"},{"label":"Identity, Authentication & RBAC","href":"/docs/engine/identity-security"},{"label":"API Reference","href":"/docs/engine/api-reference"},{"label":"Python Integration","href":"/docs/engine/python-integration"}]},{"label":"DotTalk++","items":[{"label":"Language Guide","href":"/docs/dottalk/language-guide"},{"label":"DotScript Language Guide","href":"/docs/dottalk/dotscript-language-guide"},{"label":"SET Family","href":"/docs/dottalk/set-family"},{"label":"SET: Output and Session","href":"/docs/dottalk/set-output-and-session"},{"label":"SET: Data and Editing","href":"/docs/dottalk/set-data-and-editing"},{"label":"SET: Paths","href":"/docs/dottalk/set-paths"},{"label":"SET: Filters and Relations","href":"/docs/dottalk/set-filters-and-relations"},{"label":"SET: Formatting","href":"/docs/dottalk/set-formatting"},{"label":"SET: Control and Diagnostics","href":"/docs/dottalk/set-control-and-diagnostics"},{"label":"Command Families","href":"/docs/dottalk/command-families"},{"label":"Data Mutators","href":"/docs/dottalk/data-mutators"},{"label":"Syntax","href":"/docs/dottalk/syntax"},{"label":"REPL","href":"/docs/dottalk/repl"},{"label":"Command Catalog","href":"/docs/dottalk/command-catalog"},{"label":"Command Reference","href":"/docs/dottalk/command-reference"},{"label":"Function Catalog","href":"/docs/dottalk/function-catalog"},{"label":"Examples","href":"/docs/dottalk/examples"},{"label":"Curriculum","href":"/docs/dottalk/curriculum"}]},{"label":"DotTalk++ Workbench","items":[{"label":"TupTalk","href":"/docs/talk-family/tuptalk"},{"label":"TableTalk","href":"/docs/talk-family/tabletalk"},{"label":"RelTalk","href":"/docs/talk-family/reltalk"},{"label":"SQLsel","href":"/docs/talk-family/sqlsel"},{"label":"Parallel GUI/TUI","href":"/docs/talk-family/parallel-gui-tui"},{"label":"Arctic TUI","href":"/docs/talk-family/arctic"}]},{"label":"Laboratory Campus","items":[{"label":"Academic Start Here","href":"/docs/labtalk/academic-start"},{"label":"Overview","href":"/docs/labtalk/overview"},{"label":"AI Portal — Alpha/Experimental","href":"/docs/labtalk/ai-portal"},{"label":"AI Agent Sync -- Snapshot","href":"/docs/labtalk/agent-sync"},{"label":"Current Tasks & Projects","href":"/docs/labtalk/current-work"},{"label":"Cases and Storyboard","href":"/docs/labtalk/cases-storyboard"},{"label":"Database Evolution Path","href":"/docs/labtalk/database-evolution"},{"label":"Education Features","href":"/docs/labtalk/education-features"},{"label":"Lesson Platform","href":"/docs/labtalk/lessons"},{"label":"LMS Communications Lane","href":"/docs/labtalk/lms-integration-lane"},{"label":"Student Lessons","href":"/docs/labtalk/student-lessons"},{"label":"Guided Lesson: Records, Fields, Tables","href":"/docs/labtalk/lesson-records-fields-tables"},{"label":"Career Lessons","href":"/docs/labtalk/career-lessons"},{"label":"Suggest a Lesson","href":"/docs/labtalk/suggest-a-lesson"},{"label":"Runtime Evidence Gallery","href":"/docs/labtalk/runtime-evidence"},{"label":"SelfDoc Lane Diagrams","href":"/docs/labtalk/selfdoc-lane"},{"label":"Non-Profit Guide","href":"/docs/labtalk/non-profit-guide"},{"label":"Examples","href":"/docs/labtalk/examples"},{"label":"Academic Positioning","href":"/docs/labtalk/academic-positioning"}]},{"label":"Developer Resources","items":[{"label":"Current Project Truth","href":"/docs/dev/project-truth"},{"label":"Recursive Co-development","href":"/docs/dev/recursive-co-development"},{"label":"Current Work Lanes","href":"/docs/dev/current-lanes"},{"label":"Roadmap","href":"/docs/dev/roadmap"},{"label":"Developer Manual (Assembled)","href":"/docs/dev/developer-manual"},{"label":"How the Manual Assembles Itself","href":"/docs/dev/manual-assembly"},{"label":"Documentation Progress","href":"/docs/dev/documentation-progress"},{"label":"Full-stack Documentation Push","href":"/docs/dev/full-stack-documentation-push"},{"label":"Site Improvement Plan","href":"/docs/dev/site-improvement-plan"},{"label":"Important Documents","href":"/docs/dev/important-documents"},{"label":"Website Documentation Matrix","href":"/docs/dev/website-documentation-matrix"},{"label":"Coined Vocabulary (Glossary)","href":"/docs/dev/coined-vocabulary"},{"label":"Historical Source Lineage","href":"/docs/dev/historical-source-lineage"},{"label":"Historical Family Tree","href":"/docs/dev/historical-family-tree"},{"label":"Historical Source Files","href":"/docs/dev/historical-source-files"},{"label":"Application UI DSL Lane","href":"/docs/dev/application-ui-dsl-lane"},{"label":"Developer Profile","href":"/docs/dev/developer-profile"},{"label":"Developer Handbook","href":"/docs/dev/developer-handbook"},{"label":"SelfDoc Website Publication","href":"/docs/dev/selfdoc-website-publication"},{"label":"Public Site Architecture","href":"/docs/dev/public-site-architecture"},{"label":"SelfDoc Feed Pipeline","href":"/docs/dev/selfdoc-feed-pipeline"},{"label":"HELP / Message / SelfDoc DFD","href":"/docs/dev/help-message-selfdoc-dfd"},{"label":"Onboarding Guide","href":"/docs/dev/onboarding-guide"},{"label":"Naming Conventions","href":"/docs/dev/naming-conventions"},{"label":"Coding Standards","href":"/docs/dev/coding-standards"},{"label":"Contribution Guide","href":"/docs/dev/contribution-guide"}]}]}],"$L3"]}],["$L4"],"$L5"]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"ZYOhYWFTcIzYN6mWpOL1Z"}
+6:T2544,<p>The public <a href="https://github.com/deraldg/x64base"><code>main</code> branch</a> is the portable
 starting point. The project requires CMake 3.21 or newer and a C++20 compiler.</p>
-<h2 id="requirements"><a class="no-underline" href="#requirements">Requirements</a></h2>
+<p>The runtime-proven install routes come from the user manual's
+<a href="https://github.com/deraldg/x64base/blob/development/docs/manuals/user/install.md"><code>docs/manuals/user/install.md</code></a>
+at development commit <code>4de1bf41c</code> (2026-12-07): the
+<a href="https://github.com/deraldg/x64base/releases/tag/v1.3.0-beta"><code>v1.3.0-beta</code> release zip</a>
+(no build; unzip and run <code>.\start.ps1 -FirstRun</code>) and the <code>pro-md</code> source
+build, both on Windows x64. The <a href="/docs/getting-started/quickstart">Quickstart</a>
+walks through both. The other presets on this page are build profiles, not
+proven install routes. <strong>Only Windows x64 is proven.</strong> No Linux or macOS
+install route has been proven.</p>
+<blockquote>
+<p><strong>Use 64-bit PowerShell 7.</strong> On some machines the <code>pwsh</code> on PATH is the
+32-bit build under <code>Program Files (x86)</code>. Start the one under
+<code>Program Files\PowerShell\7</code> explicitly.</p>
+</blockquote>
+<h2 id="route-a-release-zip-no-build"><a class="no-underline" href="#route-a-release-zip-no-build">Route A: release zip (no build)</a></h2>
+<ol>
+<li>
+<p>Download <code>x64base-v1.3.0-beta-windows-x64.zip</code> and its <code>.sha256</code> file from
+the <a href="https://github.com/deraldg/x64base/releases/tag/v1.3.0-beta"><code>v1.3.0-beta</code> release</a>,
+and check the hash:</p>
+<pre><code class="language-powershell">((Get-FileHash .\x64base-v1.3.0-beta-windows-x64.zip -Algorithm SHA256).Hash.ToLower()) -eq ((Get-Content .\x64base-v1.3.0-beta-windows-x64.zip.sha256) -split '\s+')[0]
+</code></pre>
+<p>It prints <code>True</code> when the hash matches.</p>
+</li>
+<li>
+<p>Unzip anywhere. There is no installer; the zip unpacks to one folder holding
+<code>bin\</code> (the exe and its DLLs), <code>data\</code> (the sample databases, scripts and
+HELP tables) and <code>start.ps1</code>.</p>
+</li>
+<li>
+<p>First run:</p>
+<pre><code class="language-powershell">cd x64base-v1.3.0-beta-windows-x64
+.\start.ps1 -FirstRun
+</code></pre>
+<p><code>-FirstRun</code> builds the LMDB indexes the zip does not ship (12 environments
+for the x64 sample lane and 34 for Cascade ERP), asks no questions, and
+then starts the shell. Later runs use <code>.\start.ps1</code> without <code>-FirstRun</code>.
+Upgrading from v1.2.0-beta: run <code>.\start.ps1 -FirstRun</code> once in the new
+folder, because LMDB indexes with numeric keys built by older releases must
+be rebuilt.</p>
+</li>
+</ol>
+<p>Check it in the shell; record one should be Anderson:</p>
+<pre><code class="language-text">DO X64
+WORKSPACE OPEN DBF CDX
+SELECT STUDENTS
+SET ORDER TO TAG LNAME
+GO TOP
+SMARTLIST 10
+</code></pre>
+<h2 id="route-b-build-from-source"><a class="no-underline" href="#route-b-build-from-source">Route B: build from source</a></h2>
+<h3 id="requirements"><a class="no-underline" href="#requirements">Requirements</a></h3>
 <ul>
 <li>
 <p>Git and CMake 3.21 or newer.</p>
 </li>
 <li>
-<p>Visual Studio 2022 on Windows, or GCC/Clang plus Ninja on Linux, WSL, and macOS.</p>
+<p>Visual Studio 2022 (v143 toolset). Linux and WSL builds use Ninja and the
+<code>wsl-lean</code> preset; they are build profiles, not proven install routes.</p>
+</li>
+<li>
+<p><strong>Python 3 on PATH.</strong> <code>CMakeLists.txt</code> requires it at configure time.</p>
+</li>
+<li>
+<p>64-bit PowerShell 7 (see the note above).</p>
 </li>
 <li>
 <p>vcpkg for the core JSON/SQLite dependencies and optional feature lanes.</p>
 </li>
 <li>
 <p>The vcpkg environment set. The presets reference two variable names for
-historical reasons; set <strong>both</strong> to your vcpkg checkout so every preset
-resolves:</p>
+historical reasons: <code>pro-md</code> reads <code>VCPKG_ROOT</code>, while <code>windows-core</code>,
+<code>core-vcpkg</code> and the edition presets read <code>VCPKG_INSTALLATION_ROOT</code>. Set
+<strong>both</strong> to your vcpkg checkout so every preset resolves:</p>
 <pre><code class="language-powershell">$env:VCPKG_ROOT              = "path\to\vcpkg"
 $env:VCPKG_INSTALLATION_ROOT = "path\to\vcpkg"
 </code></pre>
@@ -27,7 +86,7 @@ $env:VCPKG_INSTALLATION_ROOT = "path\to\vcpkg"
 </ul>
 <p>Dependencies are declared in <code>vcpkg.json</code> and restored on the first configure
 (manifest mode).</p>
-<h2 id="full-working-build-windows"><a class="no-underline" href="#full-working-build-windows">Full working build (Windows)</a></h2>
+<h3 id="full-working-build-windows"><a class="no-underline" href="#full-working-build-windows">Full working build (Windows)</a></h3>
 <p><code>pro-md</code> is the fullest build on <code>main</code> — the core engine plus LMDB indexing and
 the Turbo Vision UI. Use it if you want a working database runtime.</p>
 <pre><code class="language-powershell">git clone https://github.com/deraldg/x64base.git
@@ -37,7 +96,24 @@ cmake --build --preset pro-md-Release --target dottalkpp
 </code></pre>
 <p>Configure-preset and build-preset names differ — the build preset carries a
 <code>-Release</code> suffix (<code>pro-md</code> configures, <code>pro-md-Release</code> builds).</p>
-<h2 id="windows-core"><a class="no-underline" href="#windows-core">Windows core</a></h2>
+<h3 id="after-the-build"><a class="no-underline" href="#after-the-build">After the build</a></h3>
+<p>The sample tables are already in the clone. The databuild rebuilds all three
+lanes (MS-DOS, VFP and x64) and builds the 12 x64 LMDB environments that
+ordered reads need; without <code>-Yes</code> it stops and waits for you to type <code>YES</code>.
+From the repo root, run it, then start the runtime — see the
+<a href="/docs/getting-started/quickstart">Quickstart</a> for the full sequence:</p>
+<pre><code class="language-powershell">.\dottalkpp\scripts\mcc\build_mcc_demo_bases.ps1 -Yes
+.\datarun.ps1
+</code></pre>
+<p>Start with <code>datarun.ps1</code>, not by running <code>dottalkpp.exe</code> from the build folder:
+the data root would then be the build folder, and new tables land under
+<code>build\src\Release\dbf</code>. The tracked <code>dottalkpp\bin\dottalkpp.ps1</code>, <code>.bat</code> and
+<code>.sh</code> launchers are empty.</p>
+<p>Inside the shell, run <code>DO X64</code> to select the x64 lane before <code>USE STUDENTS</code>: the
+default DBF path is <code>data\dbf</code>, not a lane, so a bare <code>USE</code> will not find the
+table.</p>
+<h2 id="other-build-profiles-unproven"><a class="no-underline" href="#other-build-profiles-unproven">Other build profiles (unproven)</a></h2>
+<h3 id="windows-core"><a class="no-underline" href="#windows-core">Windows core</a></h3>
 <p>The smallest public build proof — no LMDB index commands, no Turbo Vision,
 wxWidgets, Python bindings, or developer-only command visibility:</p>
 <pre><code class="language-powershell">git clone https://github.com/deraldg/x64base.git
@@ -48,14 +124,16 @@ ctest --preset windows-core
 </code></pre>
 <p>LMDB itself remains a base dependency because the runtime message catalog
 maintains LMDB mirrors.</p>
-<h2 id="linux-wsl-or-macos-core"><a class="no-underline" href="#linux-wsl-or-macos-core">Linux, WSL, or macOS core</a></h2>
+<h3 id="linux-or-wsl-core"><a class="no-underline" href="#linux-or-wsl-core">Linux or WSL core</a></h3>
+<p>The user manual proves only Windows x64; no Linux or macOS install route is
+proven there, and there is no macOS preset. These are build profiles.</p>
 <pre><code class="language-bash">git clone https://github.com/deraldg/x64base.git
 cd x64base
 cmake --preset core-vcpkg
 cmake --build --preset core-vcpkg --parallel
 ctest --preset core-vcpkg
 </code></pre>
-<h2 id="optional-indexing-lane"><a class="no-underline" href="#optional-indexing-lane">Optional indexing lane</a></h2>
+<h3 id="optional-indexing-lane"><a class="no-underline" href="#optional-indexing-lane">Optional indexing lane</a></h3>
 <pre><code class="language-bash">cmake --preset index-vcpkg
 cmake --build --preset index-vcpkg --parallel
 ctest --preset index-vcpkg
@@ -63,16 +141,6 @@ ctest --preset index-vcpkg
 <p>The vcpkg manifest exposes separate <code>index</code>, <code>tv</code>, <code>wx</code>, and <code>python</code> features.
 Do not place personal dependency paths in tracked build files; use environment
 variables or an untracked <code>CMakeUserPresets.json</code>.</p>
-<h2 id="after-the-build"><a class="no-underline" href="#after-the-build">After the build</a></h2>
-<p>A fresh clone has no sample data until you build it. From the repo root, run the
-self-contained databuild, then start the runtime — see the
-<a href="/docs/getting-started/quickstart">Quickstart</a> for the full sequence:</p>
-<pre><code class="language-powershell">.\dottalkpp\scripts\mcc\build_mcc_demo_bases.ps1
-.\datarun.ps1
-</code></pre>
-<p>Inside the shell, run <code>DO X64</code> to select the x64 lane before <code>USE STUDENTS</code>: the
-default DBF path is <code>data\dbf</code>, not a lane, so a bare <code>USE</code> will not find the
-table.</p>
 <h2 id="editions"><a class="no-underline" href="#editions">Editions</a></h2>
 <p>The build has two independent axes, both on <code>main</code>:</p>
 <ul>
@@ -89,15 +157,17 @@ runtime; it does not mean engine-only or no-index.</p>
 cmake --build --preset windows-lean-lmdb --parallel
 ctest --preset windows-lean-lmdb
 </code></pre>
-<p>On Linux and WSL the maintained lane is <code>wsl-lean</code> (<code>./wslbuild.sh</code> from the
-repo root). The presets are used daily; a cold-clone certification of every
-product and index-mode combination is still outstanding. The repository's
+<p>On Linux and WSL the build lane is <code>wsl-lean</code> (<code>./wslbuild.sh</code> from the repo
+root); the user manual has not proven it as an install route. The
+<code>windows-lean-*</code>, educational and development presets are not certified from a
+cold clone, and neither is any other product and index-mode combination. The
+repository's
 <a href="https://github.com/deraldg/x64base/blob/main/BUILDING.md"><code>BUILDING.md</code></a> is the
 authority for the preset table.</p>
 <h2 id="verify"><a class="no-underline" href="#verify">Verify</a></h2>
 <p>A supported public state has a green CI run for the same commit. Compare local
-results with <a href="/docs/dev/project-truth">Current Project Truth</a>.</p>3:["$","div",null,{"className":"min-w-0 flex-1","children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=3488e9804f95","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/docs",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/docs/?v=3488e9804f95","children":"Documentation"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/docs/getting-started/installation",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/docs/getting-started/installation/?v=3488e9804f95","children":"Getting Started: Installation"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"Getting Started: Installation"}],["$","p",null,{"className":"mt-2 text-muted","children":"Reproducible CMake and vcpkg build profiles for the public x64base main branch."}],["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit","dangerouslySetInnerHTML":{"__html":"$6"},"children":null}]}],"$L7"]}]
+results with <a href="/docs/dev/project-truth">Current Project Truth</a>.</p>3:["$","div",null,{"className":"min-w-0 flex-1","children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=ece98ba49154","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/docs",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/docs/?v=ece98ba49154","children":"Documentation"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/docs/getting-started/installation",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/docs/getting-started/installation/?v=ece98ba49154","children":"Getting Started: Installation"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"Getting Started: Installation"}],["$","p",null,{"className":"mt-2 text-muted","children":"Reproducible CMake and vcpkg build profiles for the public x64base main branch."}],["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit","dangerouslySetInnerHTML":{"__html":"$6"},"children":null}]}],"$L7"]}]
 4:["$","script","script-0",{"src":"/_next/static/chunks/3xuq_c5klwj32.js","async":true}]
 5:["$","$L8",null,{"children":["$","$9",null,{"name":"Next.MetadataOutlet","children":"$@a"}]}]
-7:["$","div",null,{"className":"mt-10 flex flex-col gap-3 border-t border-border pt-6 text-sm md:flex-row md:items-center md:justify-between","children":[["$","div",null,{"children":["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/getting-started/overview/?v=3488e9804f95","children":["← ","Overview"]}]}],["$","div",null,{"children":["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/getting-started/quickstart/?v=3488e9804f95","children":["Quickstart"," →"]}]}]]}]
+7:["$","div",null,{"className":"mt-10 flex flex-col gap-3 border-t border-border pt-6 text-sm md:flex-row md:items-center md:justify-between","children":[["$","div",null,{"children":["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/getting-started/overview/?v=ece98ba49154","children":["← ","Overview"]}]}],["$","div",null,{"children":["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/getting-started/quickstart/?v=ece98ba49154","children":["Quickstart"," →"]}]}]]}]
 a:null

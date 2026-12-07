@@ -1,0 +1,100 @@
+1:"$Sreact.fragment"
+4:I[97367,["/_next/static/chunks/2u0-_o_x3i9rk.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
+5:"$Sreact.suspense"
+2:T139f,<h2 id="overview"><a class="no-underline" href="#overview">Overview</a></h2>
+<p>The x64base ODBC driver lets an ordinary database client read and write
+x64base tables: Excel and Power Query, Microsoft Access linked tables,
+LibreOffice Base, .NET <code>System.Data.Odbc</code>, Python <code>pyodbc</code>, or anything else
+that speaks ODBC.</p>
+<p>It is not a second database. A write goes through the same SQL engine
+(<a href="/products/sqlsel">SQLsel</a>), table buffer, write-ahead journal, group commit,
+cross-process locks and index maintenance as the same statement typed in the
+DotTalk++ CLI. The CLI sees an ODBC commit from its next statement, and the
+driver sees a CLI commit the same way.</p>
+<p><strong>Status as of 2026-12-06:</strong> 0.3.2, pre-release. Windows x64 only, no
+installer; the driver is registered by hand. Every behaviour the user guide
+describes is checked by a probe in the ODBC inspection harness.</p>
+<h2 id="two-flavors-both-permanent"><a class="no-underline" href="#two-flavors-both-permanent">Two flavors, both permanent</a></h2>
+<p>Both flavors are built from one source and released together under one
+version. Either can be installed, or both side by side under their own driver
+names.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th></th><th><code>nolmdb</code></th><th><code>lmdb</code></th></tr></thead><tbody><tr><td>DLL</td><td><code>x64base_odbc.dll</code></td><td><code>x64base_odbc_lmdb.dll</code></td></tr><tr><td>Indexes kept current on write</td><td>CNX, in files only</td><td>CNX, and LMDB-backed CDX, every tag inside the commit</td></tr><tr><td>LMDB</td><td>never linked or loaded</td><td>statically linked; no <code>lmdb.dll</code> to install</td></tr><tr><td>LMDB-indexed tables</td><td>read, writes refused</td><td>read and written</td></tr><tr><td>Network shares</td><td>read and written, LMDB-indexed tables read-only</td><td>read and written, LMDB-indexed tables read-only</td></tr></tbody></table>
+<p><strong>nolmdb</strong> is the smaller driver and the one for a site that does not want
+LMDB, or for data that lives where LMDB cannot go. It is a supported flavor in
+its own right, not a fallback.</p>
+<p><strong>lmdb</strong> writes tables whose CDX index lives in LMDB, keeping every tag
+current in one LMDB transaction, so a CLI in another process sees each row in
+<code>SEEK</code> and <code>SET ORDER</code> as soon as the write commits.</p>
+<h2 id="read-only-unless-you-ask"><a class="no-underline" href="#read-only-unless-you-ask">Read-only unless you ask</a></h2>
+<p>A connection is read-only unless its connection string says
+<code>ACCESS=READWRITE</code>. On a read-only connection INSERT, UPDATE and DELETE are
+refused.</p>
+<pre><code class="language-text">DRIVER={x64base ODBC (experimental)};DATABASE=&#x3C;folder>;ACCESS=READWRITE;
+</code></pre>
+<p>With write mode on: INSERT, UPDATE and DELETE on x64 tables (a WHERE clause is
+required), multi-table transactions that commit as one decision, text and
+binary memo writes, crash recovery, and locks that know which host wrote them,
+so a network share can be written from more than one machine. dBASE, FoxPro
+and VFP tables are read, never written.</p>
+<h2 id="proven-with-real-clients"><a class="no-underline" href="#proven-with-real-clients">Proven with real clients</a></h2>
+<ul>
+<li><strong>Microsoft Access</strong> (64-bit): the Cascade ERP database opens whole, all 43
+linked tables and 9 pass-through views, with row counts unchanged. That run
+found the 0.3.2 fix: a blank number now reads as SQL NULL instead of
+stopping Access on the row.</li>
+<li><strong>Excel</strong> and Power Query.</li>
+<li><strong>LibreOffice Base</strong>, through a named DSN.</li>
+<li><strong>.NET</strong> <code>System.Data.Odbc</code>, including transactions.</li>
+</ul>
+<h2 id="not-in-it-yet"><a class="no-underline" href="#not-in-it-yet">Not in it yet</a></h2>
+<p>DDL (<code>CREATE</code>, <code>DROP</code>, <code>ALTER</code>), positioned updates, <code>INSERT ... SELECT</code>,
+reading datetime (T) columns, isolation levels other than READ COMMITTED, a
+setup dialog and an installer. Each is refused with a message, never ignored.</p>
+<h2 id="where-the-current-state-lives"><a class="no-underline" href="#where-the-current-state-lives">Where the current state lives</a></h2>
+<p>The surface moves faster than this page.</p>
+<ul>
+<li><a href="https://github.com/deraldg/x64base/blob/development/docs/manuals/user/odbc.md">The ODBC user guide</a>
+is the authority for installing, connecting and what a write accepts.</li>
+<li><a href="https://github.com/deraldg/x64base/blob/development/bindings/odbc/RELEASE_NOTES.md">Release notes</a>
+record every version, with the inspection run that verified it.</li>
+<li>Downloads: <a href="https://github.com/deraldg/x64base/releases/tag/odbc-v0.3.2-nolmdb">0.3.2 nolmdb</a>
+and <a href="https://github.com/deraldg/x64base/releases/tag/odbc-v0.3.2-lmdb">0.3.2 lmdb</a>,
+or <a href="https://github.com/deraldg/x64base/releases">all releases</a>.</li>
+</ul>0:{"rsc":["$","$1","c",{"children":[["$","div",null,{"children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=ece98ba49154","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/?v=ece98ba49154","children":"Products"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products/odbc",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/odbc/?v=ece98ba49154","children":"ODBC Driver"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"ODBC Driver"}],["$","p",null,{"className":"mt-2 text-muted","children":"x64base tables through standard ODBC: Excel, Access, LibreOffice Base and .NET, read-only by default, in two permanent flavors."}],["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit","dangerouslySetInnerHTML":{"__html":"$2"},"children":null}]}]]}],null,"$L3"]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"ZYOhYWFTcIzYN6mWpOL1Z"}
+3:["$","$L4",null,{"children":["$","$5",null,{"name":"Next.MetadataOutlet","children":"$@6"}]}]
+6:null

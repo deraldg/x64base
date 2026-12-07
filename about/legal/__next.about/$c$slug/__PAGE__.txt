@@ -1,0 +1,68 @@
+1:"$Sreact.fragment"
+4:I[97367,["/_next/static/chunks/2u0-_o_x3i9rk.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
+5:"$Sreact.suspense"
+2:T11d2,<blockquote>
+<p><strong>DRAFT -- not yet accepted.</strong> Until this draft is accepted, x64base and all
+material on this site are provided <strong>AS IS</strong> and <strong>WITHOUT WARRANTY OF ANY
+KIND</strong>, express or implied, to the extent permitted by applicable law, and
+all use is at your own risk.</p>
+<p>This notice does not narrow or replace any license. The software is governed
+by the <a href="https://github.com/deraldg/x64base/blob/main/LICENSE"><code>LICENSE</code></a> file
+in the repository (GNU GPL version 3, whose sections 15 and 16 disclaim
+warranty and limit liability). Commercial-license terms are separate and are
+set by their own written agreement.</p>
+<p>This page summarizes terms that are stated authoritatively elsewhere: the
+license text in the repository and the commercial-license terms. Where this
+page and those documents differ, the documents govern. This page is not legal
+advice, and it is pending owner acceptance and a qualified legal review.</p>
+</blockquote>
+<h2 id="no-warranty"><a class="no-underline" href="#no-warranty">No warranty</a></h2>
+<p>The public x64base source is licensed under the
+<a href="https://github.com/deraldg/x64base/blob/main/LICENSE">GNU General Public License, version 3</a>
+(GPL-3.0-only). In summary:</p>
+<ul>
+<li><strong>Disclaimer of warranty (GPLv3, section 15).</strong> The program is provided
+"as is", without warranty of any kind, express or implied, to the extent the
+applicable law permits -- including any implied warranty of merchantability
+or fitness for a particular purpose. The whole risk as to the quality and
+performance of the program is yours, and if it proves defective you bear
+the cost of any servicing, repair or correction.</li>
+<li><strong>Limitation of liability (GPLv3, section 16).</strong> Unless required by
+applicable law or agreed in writing, no copyright holder or redistributor is
+liable to you for damages -- general, special, incidental or consequential --
+arising from the use of, or inability to use, the program, including loss or
+corruption of data, even if advised of the possibility of such damages.</li>
+<li><strong>Interpretation (GPLv3, section 17).</strong> Where these disclaimers cannot be
+given legal effect as written, courts are asked to apply local law that most
+closely approximates an absolute waiver of liability.</li>
+</ul>
+<p>Read the full text in the repository's
+<a href="https://github.com/deraldg/x64base/blob/main/LICENSE"><code>LICENSE</code></a> file or at the
+<a href="https://www.gnu.org/licenses/gpl-3.0.html#section15">Free Software Foundation</a>.
+The summary above is a convenience and does not replace it.</p>
+<p>x64base is database software. Keep backups, test against copies of your data,
+and verify results before relying on them.</p>
+<h2 id="commercial-license"><a class="no-underline" href="#commercial-license">Commercial license</a></h2>
+<p>A separate commercial license is available for closed-source or proprietary
+use. Its terms are separate from the GPL and from this page; nothing here
+offers, amends or describes them in full. See <a href="/licensing">Licensing</a>.</p>
+<h2 id="trademarks"><a class="no-underline" href="#trademarks">Trademarks</a></h2>
+<p>dBASE, FoxPro, Visual FoxPro, FoxBASE, Microsoft, Windows, Clipper, Xbase++
+and other product and company names mentioned on this site are trademarks or
+registered trademarks of their respective owners.</p>
+<p>x64base, DotTalk++ and this site are <strong>not affiliated with, sponsored by or
+endorsed by</strong> any of those owners. Their names are used only to describe file
+formats, compatibility and history -- for example, that the engine reads a
+table written in a Visual FoxPro format.</p>
+<h2 id="about-this-documentation"><a class="no-underline" href="#about-this-documentation">About this documentation</a></h2>
+<p>The documentation on this site is <strong>AI-assisted and source-reviewed</strong>: it is
+drafted with AI tools and checked against the engine's source tree and
+recorded runtime evidence, and each page says what it was checked against
+where that matters. It can still be wrong or out of date. Verify any behaviour
+you depend on against the source, the release notes and your own test before
+relying on it, and report what you find.</p>
+<h2 id="third-party-software"><a class="no-underline" href="#third-party-software">Third-party software</a></h2>
+<p>x64base builds on third-party libraries and tools, each under its own
+license. See <a href="/docs/dev/third-party-acknowledgements">Third-party acknowledgements</a>.</p>0:{"rsc":["$","$1","c",{"children":[["$","div",null,{"children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=ece98ba49154","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/about",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/about/?v=ece98ba49154","children":"About"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/about/legal",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/about/legal/?v=ece98ba49154","children":"Legal, Warranty and Trademarks"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"Legal, Warranty and Trademarks"}],["$","p",null,{"className":"mt-2 text-muted","children":"No-warranty and liability terms, trademark notice, and how to read this site's documentation. Draft pending owner and legal review."}],["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit","dangerouslySetInnerHTML":{"__html":"$2"},"children":null}]}]]}],null,"$L3"]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"ZYOhYWFTcIzYN6mWpOL1Z"}
+3:["$","$L4",null,{"children":["$","$5",null,{"name":"Next.MetadataOutlet","children":"$@6"}]}]
+6:null
