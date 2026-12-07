@@ -358,6 +358,9 @@ Linux build (measured only on 2026-08-17, `CMakeLists.txt:87-97`), and the
     OI-062; C15 in `docs/maintenance/X64BASE_USER_MANUAL_CODEVELOPMENT_ENGINE_GAINS_V1.md`).
 13. **`test_table.py` opens `STUDENTS.dbf`** where the sandbox file is
     `students.dbf`: it works only on a case-insensitive file system.
+14. **`eof()` never turns true.** `skip(1)` on the last record returns `False`
+    and stays there, so an `eof()`-driven loop never ends; loop on the return
+    values instead (OI-066; C16; `docs/manuals/user/proofs/user_pydottalk_read_v1.console.txt`).
 
 ## 9. Where to look
 

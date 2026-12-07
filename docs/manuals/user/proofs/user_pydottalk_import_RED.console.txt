@@ -1,0 +1,13 @@
+# captured 2026-12-06T21:06:50 on Windows host, PowerShell 7.6.5, HEAD 992adadb5
+# expected RED: both imports fail
+PS> & $py12 -I -c "<import>" <empty scratch folder>     # 1. module folder not on sys.path
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+ModuleNotFoundError: No module named 'pydottalk'
+[exit 1]
+PS> & <Python 3.11> -I -c "<import>" build-pydottalk\python   # 2. wrong Python version for a cp312 module
+python: 3.11.0
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+ModuleNotFoundError: No module named 'pydottalk'
+[exit 1]

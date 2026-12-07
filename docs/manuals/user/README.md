@@ -29,6 +29,10 @@ Generated HELP/CMDHELP owns command existence and syntax. The User Manual explai
 - [Performance](performance.md) -- where the time goes, SET PARALLEL and the
   worker curve, the three walls that fell (2026-09), and the owed sections
   (memory, disk, topology).
+- [Reading tables from Python (pydottalk)](pydottalk.md) -- build the module,
+  open a table, read fields and records, close; read path only.
+- [The BBS (boards and posts)](bbs.md) -- log in, list boards, read, post and
+  read back.
 - [Running DotTalk++ from a card clone](card-clone.md) -- the mobile setup:
   a development clone on a removable drive, its role declaration, venv,
   hooks, build, local identity catalog, and the pre-pull identity backup.
@@ -51,3 +55,5 @@ Proof scripts and their console captures are in [proofs/](proofs/README.md).
 | Command reference | M1 | HELP/CMDHELP owns it; owed: a generated page |
 | HELP/CMDHELP guide | M1 | HELP gaps fixed in c53e59e04; guide page owed |
 | ERSATZ | M0 | not started |
+| Reading tables from Python (pydottalk) | M4 | read path only; owed: a write workflow, after the trust contract's shipping ruling |
+| BBS (boards and posts) | M4 | owner run landed 2026-12-07; REPLY not proven; remove OI-052/OI-055 notes when fixed; teach CLOSE after OI-056 |

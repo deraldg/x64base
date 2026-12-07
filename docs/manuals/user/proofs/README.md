@@ -55,6 +55,8 @@ foreach ($n in 'user_quickstart_v1','user_first_table_v1','user_change_delete_v1
 | `user_known_issues_v1.dts` | troubleshooting | green check for KI-1..KI-7 after c53e59e04 |
 | `user_install_release_v1.dts` | install | release zip: hash check, unzip, start.ps1 -FirstRun, Anderson check |
 | (no .dts; console only) `user_install_source_v1.console.txt` | install | clean clone of main, pro-md configure and build, databuild -Yes, datarun quickstart |
+| `user_pydottalk_read_v1.py` (run by `user_pydottalk_read_v1.ps1`) | pydottalk | import with only `build-pydottalk\python` on `sys.path` (`python -I`), version, open, fields, record count, first 3 records, skip-driven loop (eof() stays False), close; on a scratch copy of HEAD's `dbf/x32/STUDENTS.dbf`. Red: `user_pydottalk_import_RED.console.txt` (module not on path; Python 3.11) |
+| `user_bbs_v1.dts` | bbs | USER STORE, WHOAMI, BBS BOARDS, READ LAST 3, POST, READ LAST 1, LOGOUT. Owner run 2026-12-07 (log in at the prompt, then DOTSCRIPT ... OUT, in a temp root): `user_bbs_v1.console.txt`, post #67 and its readback. Red: `user_bbs_v1_unauth_RED.console.txt` (POST refused without login) |
 
 A capture is evidence only for the build that wrote it. After an engine
 change, rerun the scripts and compare before you update a page.

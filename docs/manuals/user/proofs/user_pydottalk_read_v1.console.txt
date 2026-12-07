@@ -1,0 +1,30 @@
+# captured 2026-12-06T21:06:27 on Windows host, PowerShell 7.6.5, HEAD 992adadb5
+# table: scratch copy of HEAD:dottalkpp/data/dbf/x32/STUDENTS.dbf (blob 9161315f1cd424be906ef874ea8dca1f2a79c505)
+# scratch before: STUDENTS.dbf 22122 E907A5AF612882FB
+PS> & $py12 -I docs/manuals/user/proofs/user_pydottalk_read_v1.py --module-dir build-pydottalk\python <scratch>\STUDENTS.dbf
+START user_pydottalk_read_v1
+python: 3.12.9
+module : pydottalk.cp312-win_amd64.pyd
+version: pydottalk 0.4.0
+open   : True STUDENTS
+fields : 9
+  SID        N   8 0
+  LNAME      C  20 0
+  FNAME      C  15 0
+  DOB        D   8 0
+  GENDER     C   1 0
+  MAJOR      C   4 0
+  ENROLL_D   D   8 0
+  GPA        N   4 2
+  EMAIL      C  40 0
+records: 200
+  rec 1: 50000000 Taylor Quinn CSCI 2.97
+  rec 2: 50000001 Martin Mason CSCI 3.59
+  rec 3: 50000002 Ramirez Skyler HIST 2.58
+loop   : 200 records, 0 deleted
+after loop: recno 200 eof() False
+closed : True
+END user_pydottalk_read_v1
+[exit 0]
+# scratch after : STUDENTS.dbf 22122 E907A5AF612882FB
+# scratch unchanged by the run: True

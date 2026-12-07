@@ -1,0 +1,30 @@
+* User manual proof: the BBS from the shell v1
+* Status: WRITES ONE POST to board.lounge. Run it ONLY in a throwaway runtime
+*         root (a copy of the bbs tables and the identity catalog), never
+*         against dottalkpp\data. See docs/manuals/user/bbs.md and the
+*         proofs README for the root and the exact run.
+* Login:  this script carries NO login and NO secret. A script line cannot
+*         ask for a password (USER LOGIN prompts only at a real console; inside
+*         DOTSCRIPT or --script it sends an empty secret). So the operator types
+*           USER LOGIN <member.key>
+*         at the dot prompt, answers the no-echo Password: prompt, and then runs
+*           DOTSCRIPT <absolute path to this file> OUT <capture file>
+*         in the same session. Run unauthenticated (--script), the POST is
+*         refused: that is the expected red, user_bbs_v1_unauth_RED.console.txt.
+* No INIT PATHS: it re-runs the startup .ini files (measured: ECHO and TALK go
+*         OFF again). USER STORE shows the data root instead (its 'home' line).
+* Free-text lines (BBS POST) carry no inline comment and no '#' (OI-052).
+
+SET ECHO ON
+SET TALK ON
+ECHO ===== USER BBS V1 START =====
+VERSION
+USER STORE
+USER WHOAMI
+BBS BOARDS
+BBS READ board.lounge LAST 3
+BBS POST board.lounge SUBJECT user-manual-proof BODY user manual proof post
+BBS READ board.lounge LAST 1
+USER LOGOUT
+USER WHOAMI
+ECHO ===== USER BBS V1 END =====
