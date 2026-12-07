@@ -78,7 +78,7 @@ graph itself.
 
 ## A relational SELECT, refereed by SQLite
 
-**Runtime-proven; the join family runs on every `REGRESSION ALL`.** SQLsel is
+**Runtime-proven; the join family runs on every `REGRESSION CURATED SUITE`.** SQLsel is
 not a `SELECT`-shaped wrapper around navigational reads -- it is a typed,
 set-oriented statement surface, and its answers are checked against an in-run
 SQLite oracle over identical data rather than against expectations written by
@@ -148,7 +148,7 @@ Not claimed, stated rather than implied: null *ordering*. The lane opens
 unclaimed by it. Nor is `ISNULL` claimed over a joined or TupleRow source. One
 debt stays open and is recorded rather than smoothed: that 17-of-21 was taken by
 the DotScript runner, so the bracketed regression path -- the grader
-`REGRESSION ALL` actually reports through -- has only ever seen this spec green.
+`REGRESSION CURATED SUITE` actually reports through -- has only ever seen this spec green.
 
 Evidence: `REGRESSION RUN NULLASSERT` -- 21 graded markers (5 guards, 16 arms),
 promoted to the default suite 2026-09-05 and verified in-suite the same day.

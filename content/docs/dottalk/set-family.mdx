@@ -1,151 +1,194 @@
 ---
 title: "SET Family"
-description: "Current SET command family for DotTalk++ session state, paths, indexes, filters, relations, locale, output routing, and buffering."
+description: "Every SET variation DotTalk++ dispatches, grouped, with a page per group: output and session, data and editing, paths, index and order, filters and relations, locale and messages, formatting, and control and diagnostics."
 ---
 
-The SET family is documented as an engine feature, not just a collection of shell conveniences. `src/cli/cmd_set.cpp` is the general dispatcher, and specialized `cmd_set*.cpp` handlers own path, index/order, filter, relation, locale, and unique-state behavior.
+The SET family is documented as an engine feature, not just a collection of
+shell conveniences. `src/cli/cmd_set.cpp` is the general dispatcher, and
+specialized `cmd_set*.cpp` handlers own path, index/order, filter, relation,
+case, near and unique-field behavior.
 
-## Dispatcher boundary
+**Checked against engine commit `4de1bf41c` (2026-12-07).** Every form on this
+page and the pages it links to is copied from the engine's own
+`@dottalk.usage` and `@dottalk.subusage` blocks in `src/cli/cmd_set.cpp` and
+the `cmd_set*.cpp` handlers, not written from memory of other xBase dialects.
 
-`SET` with no arguments reports usage. `SET USAGE` is read-only. Mutating forms change session/runtime state but should not directly rewrite table records unless the delegated command explicitly performs data work.
+## How the dispatcher behaves
 
-Important delegated forms include:
+- `SET`, `SET USAGE`, `SET HELP` and `SET ?` print the SET usage and change
+  nothing.
+- **An option the dispatcher does not know also just prints the usage.** It
+  changes nothing and does not report an error, so a familiar xBase setting
+  that is not listed here is not silently honoured: it is ignored.
+- Mutating forms change session or runtime state. They do not rewrite table
+  records unless the delegated command explicitly does data work.
+- Several options also have a one-word spelling registered as its own command:
+  `SETPATH`, `SETINDEX`, `SETORDER`, `SETFILTER`, `SETCASE`, `SETNEAR`,
+  `SETCDX`, `SETCNX` and `SETLMDB`.
 
-```text
-SET INDEX ...
-SET ORDER ...
-SET FILTER ...
-SET RELATION ...
-SET PATH ...
-SET CNX ...
-SET CDX ...
-SET LMDB ...
-SET UNIQUE ...
-```
+## Output and session
 
-## Output and session presentation
-
-The dispatcher covers command-output behavior:
+[Details: SET for output and session](/docs/dottalk/set-output-and-session)
 
 ```text
 SET CONSOLE ON|OFF
 SET PRINT ON|OFF
 SET PRINT TO <file>
-SET DEVICE TO SCREEN|FILE <path>|PRINTER|NULL
+SET DEVICE TO SCREEN|CONSOLE
+SET DEVICE TO FILE <path>
+SET DEVICE TO PRINTER [name]
+SET DEVICE TO NULL|OFF
 SET ALTERNATE ON|OFF
 SET ALTERNATE TO <file>
 SET TALK ON|OFF
 SET ECHO ON|OFF
 SET PAGING ON|OFF
 SET WRAP ON|OFF
+SET TIMER ON|OFF
 ```
 
-The dispatcher also carries `SET STATUS` and `SET TIMER`.
+## Data and editing
 
-## Data and editing behavior
-
-Current documented surfaces include:
+[Details: SET for data and editing](/docs/dottalk/set-data-and-editing)
+(including the twelve VFP settings that are not implemented)
 
 ```text
-SET TABLE BUFFER ON|OFF|ON ALL|OFF ALL
+SET TABLE BUFFER ON|OFF
+SET TABLE BUFFER ON|OFF ALL
 SET DELETED ON|OFF
-SET CASE ON|OFF
-SET NEAR ON|OFF
+SET CASE [ON|OFF]
+SET NEAR [ON|OFF]
+SET UNIQUE
+SET UNIQUE FIELD <name> ON|OFF
+SET UNIQUE FIELD <name> PRIMARY
 ```
-
-Until 2026-09-03 this block also listed `SET SAFETY`, `SET EXACT`, `SET ESCAPE`,
-`SET CARRY`, `SET CONFIRM`, `SET EXCLUSIVE` and `SET MULTILOCKS`, and the
-sentence above it listed `SET TIME`, `SET CLOCK`, `SET BELL`, `SET TYPEAHEAD`
-and `SET REPROCESS`. **None of those twelve is in the dispatcher.** They are
-removed rather than relabelled, because a familiar xBase name in a list of
-current surfaces is an invitation to type it.
-
-`SET TABLE BUFFER` toggles buffering for the current area or all open areas. `COMMIT` and `ROLLBACK` remain the commands that finish or discard buffered edits.
 
 ## Paths
 
-`SET PATH` and `SETPATH` route named filesystem slots:
+[Details: SET PATH and SETPATH](/docs/dottalk/set-paths)
 
 ```text
-DATA
-DBF
-XDBF
-INDEXES
-LMDB
-WORKSPACES
-SCHEMAS
-PROJECTS
-SCRIPTS
-TESTS
-HELP
-LOGS
-TMP
+SET PATH <slot> <path>
+SET PATH <slot> TO <path>
+SET PATH <slot> = <path>
+SETPATH
+SETPATH RESET
+SETPATH <slot> <path>
 ```
-
-`SETPATH RESET` returns slots to defaults. Path validation warns when needed, but assignment is still explicit state.
 
 ## Index and order
 
-The index-related SET family is flavor-aware:
+[Details: Indexing Rules](/docs/engine/indexing-rules) and
+[CDX and LMDB Indexing](/docs/engine/cdx-lmdb-indexing)
+
+```text
+SET INDEX TO
+SET INDEX TO <container>
+SET INDEX TO <container> TAG <tag>
+SET ORDER 0|PHYSICAL|NATURAL|PHYS
+SET ORDER <tag>
+SET ORDER TAG <tag> [IN <alias>]
+SET ORDER <container> <tag> [ASC|DESC]
+SET CNX [<name-or-path>]
+SET CDX [<name-or-path>]
+SET LMDB 0
+SET LMDB <stem> [<tag> [--asc|--desc]]
+```
+
+The index forms are present only when the index subsystem is compiled in.
+`SET CNX` exists in both the legacy and LMDB index profiles; `SET CDX` and
+`SET LMDB` exist in the LMDB index profile only, and `SET LMDB` is marked
+developer status. Which container `SET INDEX` accepts and `SET ORDER` defaults
+to depends on the table's flavor:
 
 | Area flavor | Default order container | Accepted SET INDEX containers |
 | --- | --- | --- |
 | V32 classic/MS-DOS/FoxPro-like | `.cnx` | `.inx`, `.cnx` |
 | V64 VFP/x64 | `.cdx` | `.cdx`, `.cnx` (an explicit `.cnx` attaches with an advisory; owner ruling 2026-08-09) |
 
-`SET ORDER 0`, `SET ORDER PHYSICAL`, `SET ORDER NATURAL`, and `SET ORDER PHYS` clear the active order. `SET ORDER TAG <tag>` activates a tag in the flavor-appropriate container. `INX` remains a single-order `SET INDEX` attachment path.
-
 ## Filters and relations
 
-### Control and diagnostic settings
-
-These dispatch and were undocumented here until 2026-09-03:
+[Details: SET FILTER and SET RELATION](/docs/dottalk/set-filters-and-relations)
 
 ```text
-SET ERRORSTOP ...      an errored line bails out of the running construct
-SET RECURSION ON|OFF   whether WORKSPACE CLOSE descends into nested workspaces
-SET INDEXTXN ...       transactional in-COMMIT index maintenance
-SET CATALOG ...        catalog slot selection
-SET VALIDATE ...       validation behaviour
-SET MESSAGE ...        message-catalog surface
-SET POLLING ...        poll hooks
-SET PROOF ...          proof capture
-SET EXPORT ...         export behaviour
-```
-
-## Filters and relations
-
-`SET FILTER` installs the current expression filter used by navigation and list-style commands.
-
-`SET RELATION` manages parent-to-child relation state:
-
-```text
-SET RELATION TO <expr> INTO <child>
-SET RELATION TO <expr> INTO <child> ADDITIVE
+SET FILTER TO <expr>
+SET FILTER TO
+SET RELATION TO <expr> INTO <child>[, <expr> INTO <child>]
+SET RELATION ADDITIVE TO <expr> INTO <child>
 SET RELATION OFF ALL
 SET RELATION OFF INTO <child>
+SET RELATIONS <args...>
 ```
 
-Relation state belongs with areas and workspaces, so documentation should describe it as part of the object-oriented runtime state.
+These are settings in name only: they choose and join rows.
 
-## Locale and formatting
+## Locale and messages
 
-The SET family also carries presentation and formatting settings:
+[Details: Messaging & Localization](/docs/engine/messaging-and-localization)
 
 ```text
-SET LANGUAGE TO <locale|DEFAULT>
-SET LOCALE TO <locale|DEFAULT>
-SET LANGUAGE CHECK
-SET LANGUAGE REPORT
-SET LOCALE CHECK
-SET LOCALE REPORT
-SET CENTURY ON|OFF
-SET DATE TO <format>
-SET DECIMALS TO <n>
-SET FIXED ON|OFF
-SET MEMOWIDTH TO <n>
-SET MEMOERROR ON|OFF
-SET EDITOR TO <value>|DEFAULT|OFF
+SET LANGUAGE
+SET LANGUAGE [TO] <en-US|es|fr|de|it|DEFAULT>
+SET LANGUAGE CHECK|VALIDATE|CATALOG
+SET LANGUAGE REPORT|EXPORT [locale]
+SET LANGUAGE STATUS
+SET LOCALE ...                      (same forms as SET LANGUAGE)
+SET MESSAGE CATALOG CHECK|STATUS
+SET MESSAGE PROOF <args>
+SET MESSAGE EMIT <symbol> [LOCALE <locale>]
 ```
 
-Locale currently has explicit command paths and message-manager integration work; public wording should stay proof-labeled by command.
+`SET LANGUAGE` selects message text templates; it does not localize command
+keywords.
+
+## Formatting
+
+[Details: SET for formatting](/docs/dottalk/set-formatting)
+
+```text
+SET EDITOR TO <command>
+SET EDITOR TO DEFAULT
+SET EDITOR TO OFF
+```
+
+`SET DATE`, `SET CENTURY`, `SET DECIMALS`, `SET FIXED`, `SET MEMOWIDTH` and
+`SET MEMOERROR` are **not dispatched** at this commit; the formatting page says
+what that means.
+
+## Control and diagnostics
+
+[Details: SET for control and diagnostics](/docs/dottalk/set-control-and-diagnostics)
+
+```text
+SET MODE
+SET MODE [TO] NATIVE|SQL|OTHER
+SET ERRORSTOP
+SET ERRORSTOP [TO] OFF|WARNING|ERROR
+SET RECURSION
+SET RECURSION ON|OFF
+SET INDEXTXN
+SET INDEXTXN ON|OFF
+SET INDEXTXN STATUS|CHECK
+SET PARALLEL
+SET PARALLEL <n>|ON|OFF
+SET PARALLEL DEFAULT <n>
+SET PARALLEL STATUS|CHECK
+SET POLLING ON|OFF
+SET DEVDIAG
+SET DEVDIAG ON|OFF
+SET DEVDIAG STATUS|CHECK
+```
+
+## Corrections in this revision (2026-12-07)
+
+- The previous version had two "Filters and relations" headings, with the
+  control settings filed under the first one. Each group now has one heading.
+- It listed `SET STATUS` as dispatched. It is not: there is no `STATUS` option
+  in the dispatcher, so `SET STATUS` prints the usage and changes nothing.
+- It listed `SET CATALOG`, `SET VALIDATE`, `SET PROOF` and `SET EXPORT` as
+  options. Those words are sub-options: `SET LANGUAGE CHECK|VALIDATE|CATALOG`,
+  `SET LANGUAGE REPORT|EXPORT` and `SET MESSAGE PROOF`.
+- It omitted `SET MODE`, `SET PARALLEL`, `SET DEVDIAG`, `SET UNIQUE` and
+  `SET MESSAGE EMIT`, all of which dispatch.
+- It listed the formatting settings as current surfaces; they are not
+  dispatched.

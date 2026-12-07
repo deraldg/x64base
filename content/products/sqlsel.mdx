@@ -120,7 +120,7 @@ reason named rather than answered wrongly. Later the same day (`e7d6ef130`,
 2026-09-03) three-valued evaluation landed and the refusal was removed. A
 comparison against a produced absence is now UNKNOWN, `WHERE` keeps only TRUE,
 and the default-suite `SQLSEL_LEFT_JOIN` and `SQLSEL_JOIN_FAMILY` specs grade
-that against SQLite on every `REGRESSION ALL`. This page kept quoting the old
+that against SQLite on every `REGRESSION CURATED SUITE`. This page kept quoting the old
 refusal until 2026-12-06.
 
 The absence cell was the first consumer of a discipline set in July: stored
@@ -131,7 +131,7 @@ absence cell renders through a single routine, and its own comment said so:
 
 That discipline has since paid out twice. Stored `NULL` arrived on VFP-flavour
 tables on 2026-09-05 (a real `_NullFlags` bit, proven on every
-`REGRESSION ALL` by `NULLASSERT`) and on x64 tables on 2026-11-29 (a declared
+`REGRESSION CURATED SUITE` by `NULLASSERT`) and on x64 tables on 2026-11-29 (a declared
 per-row null bitmap, AIF-169), and both arrived as extensions. SQLsel now reads
 a stored null as SQL `NULL`, writes one into a field declared `NULL`, and
 follows standard SQL `NULL` logic by the owner's ruling of 2026-11-28: a join

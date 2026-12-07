@@ -203,7 +203,7 @@
       "authority": "public/artifacts/sqlsel-conformance-v1.json",
       "target": "content/docs/talk-family/sqlsel.mdx",
       "mustContain": [
-        "**The default suite runs {specs.in_default_suite} of the {specs.sqlsel_total} `SQLSEL_*` specs on every `REGRESSION ALL`:**",
+        "**The default suite runs {specs.in_default_suite} of the {specs.sqlsel_total} `SQLSEL_*` specs on every `REGRESSION CURATED SUITE`:**",
         "**The other {specs.explicit_run} are explicit-run rather than default**"
       ]
     }

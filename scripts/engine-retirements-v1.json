@@ -1,10 +1,11 @@
 {
   "schema_version": 1,
   "generated_by": "SEEDED BY HAND 2026-09-15. There is no generator yet, and this file says so rather than implying one. The intended producer derives from source: a contract whose `status:` is `reserved` or `deprecated`, joined to the retirement date its file states in prose. Until that exists, adding a row is a human step and the census below is why that is currently affordable.",
-  "census_note": "Two command-surface retirements exist in the tree as of 2026-09-15, and BOTH were found stranded in dotref, in foxref, and on the published site. A register of two rows is not worth a generator yet; a register of twenty is. Revisit when a third row is added by hand.",
+  "census_note": "Two command-surface retirements exist in the tree as of 2026-09-15, and BOTH were found stranded in dotref, in foxref, and on the published site. A register of two rows is not worth a generator yet; a register of twenty is. Revisit when a third row is added by hand. A third row (regression.all) was added by hand on 2026-12-07.",
   "source_of_truth": [
     "src/cli/cmd_sql.cpp",
-    "src/cli/cmd_sql_select.cpp"
+    "src/cli/cmd_sql_select.cpp",
+    "src/cli/cmd_regression.cpp"
   ],
   "retirements": [
     {
@@ -52,6 +53,26 @@
       ],
       "must_pass": [
         "SQLSEL COUNT FOR <expr> was retired on 2026-09-09; COUNT carries it now."
+      ]
+    },
+    {
+      "id": "regression.all",
+      "title": "REGRESSION ALL as the way to run the curated suite",
+      "retired_on": "2026-11-21",
+      "authority": "commit e6de8233f (AIF-174, 2026-11-21) in src/cli/cmd_regression.cpp: the usage notes say 'ALL is retired and refuses execution; use CURATED SUITE', and the ALL branch prints 'REGRESSION: ALL has been replaced by CURATED SUITE. Nothing was run.' (checked at 4de1bf41c)",
+      "contract_status": "supported (REGRESSION ships; only the ALL form refuses)",
+      "replaced_by": "REGRESSION CURATED SUITE",
+      "severity": "flag",
+      "why": "ALL refuses and runs nothing, so a page that says a spec runs 'on every REGRESSION ALL' describes a command that does nothing.",
+      "patterns": [
+        "REGRESSION\\s+ALL\\b"
+      ],
+      "must_flag": [
+        "**The default suite runs 7 of the 18 `SQLSEL_*` specs on every `REGRESSION ALL`:**",
+        "- `REGRESSION LIST` / `REGRESSION ALL` — list or run the curated regression suite; the"
+      ],
+      "must_pass": [
+        "**`REGRESSION ALL` is retired.** It refuses and runs nothing; use `REGRESSION CURATED SUITE`."
       ]
     }
   ],

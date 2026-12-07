@@ -1,0 +1,103 @@
+---
+title: "Memo File History"
+description: "Where xBase memo files came from: dBase III .DBT, the dBase IV change, FoxBASE+, FoxPro and Visual FoxPro .FPT, Clipper, and the x64base DTX memo. Every historical fact is linked to a public source."
+---
+
+A DBF record has a fixed length, so variable-length text has to live somewhere
+else. Each generation of the xBase family solved that with a companion memo
+file and a pointer in the record. This page traces those files. **Every
+historical fact below carries a public source; anything we could not source
+has been left out** rather than stated from memory.
+
+For what x64base does with each format today, see
+[DBF Flavors and Index Defaults](/docs/engine/dbf-flavors-and-indexes#memo-files-by-flavor).
+
+## dBase II
+
+The dBase II table header carries version byte `02h`, and the byte that marks
+a table "with a memo file" (`83h`) arrives with dBase III
+([Bachmann, DBF format](https://www.clicketyclick.dk/databases/xbase/format/dbf.html)).
+We found no source that states directly that dBase II had no memo fields, so
+this page does not say so.
+
+## dBase III: the .DBT file
+
+- A memo field in the DBF record is a 10-byte pointer into a `.dbt` file
+  ([dBase](https://en.wikipedia.org/wiki/DBase)). The block number is stored as
+  10 ASCII digits, right-justified and blank-padded; an empty memo is all
+  blanks ([dBase file format, dbase.com](https://www.dbase.com/Knowledgebase/INT/db7_file_fmt.htm)).
+- Data is stored in simple 512-byte blocks, and a dBase III memo ends with two
+  end-of-file marks (`1Ah 1Ah`)
+  ([Bachmann, DBT format](https://www.clicketyclick.dk/databases/xbase/format/dbt.html)).
+- Version byte `83h` marks a dBase III PLUS table with a memo
+  ([Microsoft, Table File Structure, VFP 7.1](https://learn.microsoft.com/en-us/previous-versions/visualstudio/foxpro/aa975386(v=vs.71))).
+
+## dBase IV: the .DBT changes
+
+- dBase IV tables with a memo carry version byte `8Bh` instead of `83h`
+  ([Bachmann, DBF format](https://www.clicketyclick.dk/databases/xbase/format/dbf.html);
+  [Microsoft, Table File Structure, VFP 7.1](https://learn.microsoft.com/en-us/previous-versions/visualstudio/foxpro/aa975386(v=vs.71))).
+  In the dBase 7 reference, bit 7 of the version byte means "has a .DBT" and
+  bit 3 means a dBase IV/Windows memo
+  ([dbase.com](https://www.dbase.com/Knowledgebase/INT/db7_file_fmt.htm)).
+- The block size became settable with `SET BLOCKSIZE` (default 512), and each
+  used block starts with a header (`FF FF 08 00`) followed by the length of the
+  text ([Bachmann, DBT format](https://www.clicketyclick.dk/databases/xbase/format/dbt.html)).
+  Bachmann credits free-space reuse to "dBASE V for DOS (and perhaps others)",
+  so this page does not attribute block reuse to dBase IV.
+
+## FoxBASE+
+
+Microsoft's own table reference names version byte `83h` as "FoxBASE+/dBASE
+III PLUS, with memo", the same byte as dBase III PLUS
+([Microsoft, Table File Structure, VFP 7.1](https://learn.microsoft.com/en-us/previous-versions/visualstudio/foxpro/aa975386(v=vs.71))),
+and FoxBASE+ (1986) added dBase III compatibility
+([EDM2: FoxBase](https://www.edm2.com/index.php/FoxBase)).
+
+## FoxPro and Visual FoxPro: the .FPT file
+
+- Version byte `F5h` is "FoxPro 2.x (or earlier) with memo"; `30h` is Visual
+  FoxPro ([Microsoft, Table File Structure, VFP 7.1](https://learn.microsoft.com/en-us/previous-versions/visualstudio/foxpro/aa975386(v=vs.71))).
+  The sources we found do not say which Fox release introduced `.fpt`.
+- The `.fpt` file opens with a 512-byte header holding the next free block
+  (bytes 0-3) and the block size (bytes 6-7), which `SET BLOCKSIZE` controls.
+  Each block starts with a signature (0 = picture, 1 = text) and a 4-byte
+  length, and the integers are stored most-significant byte first
+  ([Microsoft, Memo File Structure (.FPT)](https://learn.microsoft.com/en-us/previous-versions/visualstudio/foxpro/8599s21w(v=vs.80))).
+  Bachmann adds signature 2 for an object
+  ([Bachmann, FPT format](https://www.clicketyclick.dk/databases/xbase/format/fpt.html)).
+- Default block size: Microsoft's page does not give one, and the sources
+  disagree, so this page does not state one.
+- In Visual FoxPro 9, Memo, Memo (Binary), General and Blob fields each take
+  4 bytes in the table, and their values live in the `.fpt`. Varbinary does
+  not: it is stored in the record, up to 255 bytes
+  ([Microsoft, Data and Field Types, VFP 9](https://learn.microsoft.com/en-us/previous-versions/ww305zh2(v=vs.90))).
+
+## Clipper
+
+Clipper was created by Nantucket (founded 1984) and sold to Computer Associates
+in 1992, becoming CA-Clipper
+([Clipper](https://en.wikipedia.org/wiki/Clipper_(programming_language))).
+The Harbour project's mailing list describes its Clipper-compatible drivers
+as defaulting to `.dbt` memos for DBFNTX and `.fpt` memos for DBFCDX
+([harbour-users](https://groups.google.com/g/harbour-users/c/C8VXrtSfEOc)).
+We found no primary CA-Clipper document on its memo format, so this page makes
+no further claim about it.
+
+## x64base: the DTX object memo
+
+x64 (`DBF_64`) tables do not use block pointers. An `M(8)` field holds an
+object id into a `.dtx` object-memo sidecar, which can hold text or binary
+payloads. That is the engine's own design, sourced from the engine tree
+(`docs/maintenance/GENERAL_FIELD_FPT_READS_SCOPING_V1.md`, sections 1.2 and 8d,
+at commit `4de1bf41c`). See [FPT64 Memo Format](/docs/engine/fpt64-memo-format).
+
+x64base reads FoxPro and Visual FoxPro `.fpt` memos read-only and does not
+yet read foreign dBase `.dbt` memos; the details are on
+[DBF Flavors and Index Defaults](/docs/engine/dbf-flavors-and-indexes#memo-files-by-flavor).
+
+## Names
+
+dBASE, FoxBASE, FoxPro, Visual FoxPro and Clipper are trademarks of their
+respective owners. They are used here only to describe file formats and
+history; see [Legal, Warranty and Trademarks](/about/legal).

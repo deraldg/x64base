@@ -1,0 +1,42 @@
+---
+title: "SET: Paths"
+description: "SET PATH and SETPATH: the named filesystem slots DotTalk++ resolves tables, indexes, scripts and logs against."
+---
+
+Part of the [SET Family](/docs/dottalk/set-family). Checked against engine commit
+`4de1bf41c` (2026-12-07). The forms on this page are copied from the
+`@dottalk.usage` block in `src/cli/cmd_setpath_command.cpp`; `SET PATH` routes
+through the same handler.
+
+## Forms
+
+```text
+SETPATH
+SETPATH USAGE
+SETPATH RESET
+SETPATH <slot> <path>
+SET PATH <slot> <path>
+SET PATH <slot> TO <path>
+SET PATH <slot> = <path>
+```
+
+## Slots
+
+```text
+DATA  DBF  XDBF  INDEXES  LMDB  WORKSPACES  SCHEMAS
+PROJECTS  SCRIPTS  TESTS  HELP  LOGS  TMP
+```
+
+## Rules
+
+- `SETPATH` with no arguments reports every slot.
+- `SETPATH RESET` restores the defaults, based on the current `DATA` root.
+- `DATA` resolves relative to the application root; every other slot
+  resolves relative to the current `DATA` root.
+- Validation does not block: a missing path, or one of the wrong kind, warns,
+  and the assignment still succeeds.
+- The `DBF` slot governs the path protocol: set `SETPATH DBF <dir>`, then use
+  bare table names.
+
+A workspace owns its own path environment, so switching workspaces can change
+what these slots point at. See [Workspaces](/docs/engine/workspaces).

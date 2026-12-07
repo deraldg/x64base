@@ -1,54 +1,81 @@
 ---
 title: "FPT64 Memo Format"
-description: "How x64base stores memo payloads: the LMDB-backed memo64 store and legacy FPT sidecars."
+description: "How x64base stores memo payloads: the DTX object-memo sidecar for x64 tables, and read-only legacy FPT sidecars."
 ---
 
 Memo (`M`) fields in a DBF hold variable-length text or binary payloads. The DBF
 record stores only a small **reference**; the payload lives outside the
 fixed-length record. This page is a source-derived summary of the engine's memo
-layer (`include/memo/memo64.hpp` and the memo backend).
+layer, **checked against engine commit `4de1bf41c` (2026-12-07)**:
+`include/memo/dtx_format.hpp`, `src/memo/memostore.cpp`,
+`include/xbase/x64_memo_slot.hpp` and `src/memo/CMakeLists.txt`.
+
+**Corrected 2026-12-07.** This page used to say x64 tables keep memos in an
+LMDB-backed `memo64` store. They do not. `include/memo/memo64.hpp` describes
+that design, but no source file includes it, and the memo library's build file
+states that "the live x64 memo backend is the existing DTX MemoStore
+(memostore.cpp)". The live format is the DTX sidecar described below.
 
 ## Two memo backends
 
-- **x64 tables (`DBF_VERSION_64`) use `memo64` — an LMDB-backed store.** This is
-  the current x64base memo format; it is not a classic `.fpt` file.
-- **Legacy DBF/VFP tables use the classic FPT/DBT sidecar** — fixed-size memo
-  blocks in a companion file, with a block pointer stored in the record. x64base
-  reads these for compatibility; new x64 tables use `memo64`.
+- **x64 tables (`DBF_VERSION_64`) use a DTX object-memo sidecar** (`.dtx`)
+  beside the table. It is not a classic `.fpt` file.
+- **FoxPro and Visual FoxPro tables use the classic `.fpt` sidecar**, with a
+  block pointer stored in the record. x64base reads these **read-only**; writes
+  to their memo fields are refused. Foreign dBase `.dbt` memos are not read
+  yet. See [DBF Flavors and Index Defaults](/docs/engine/dbf-flavors-and-indexes#memo-files-by-flavor).
 
 ## The memo reference (in the DBF record)
 
-An `M` field in an x64 table stores a **`MemoRef64`**: an 8-byte unsigned
-`memo_id`. A `memo_id` of `0` means an empty memo. The payload is fetched from the
-memo64 store by that id.
+An x64 memo field comes in two widths, and the engine decides which by width,
+not by type alone (`include/xbase/x64_memo_slot.hpp`):
 
-## The memo64 store (LMDB)
-
-`memo64` (version 1) keeps two named databases in an LMDB environment beside the
-table:
-
-- a **values** database keyed by `memo_id`, holding a value header followed by the
-  payload bytes;
-- a **meta** database holding control values such as `next_memo_id` (the id
-  allocator).
-
-Each stored value begins with a **16-byte value header**:
-
-| Field | Width | Meaning |
+| Field | Holds | Store consulted |
 | --- | --- | --- |
-| flags | 4 bytes | text / binary / compressed classification |
-| reserved | 4 bytes | reserved for future use |
-| length | 8 bytes | payload byte count |
+| `M(8)` | a raw little-endian 64-bit **object id**; `0` means an empty memo | the DTX sidecar resolves the id to a payload |
+| `M(16)` | a 16-hex-character **token**, written and read like a character field (used by the WORKSPACES catalog) | none |
 
-Payload flags distinguish **text**, **binary**, and **compressed** memos, so the
-store can hold both character memos and arbitrary blobs.
+## The DTX file
 
-## Integrity
+A DTX file (format `DTX1`, version 1.0) is a **4,096-byte header** followed by
+object records aligned to 16 bytes (`include/memo/dtx_format.hpp`).
 
-- A reference is valid when it is `0` (empty) or resolves to a value in the store.
-- The value header's `length` bounds the payload read.
-- Memo/reference integrity failures raise the canonical `fpt64` facility error
-  (`e_fpt_block_invalid`, `fpt64/0x0001`) — see [Error Codes](/docs/engine/error-codes).
+The header holds the magic `DTX1`, the version, the header size and object
+alignment, file flags (dirty, has tombstones, has CRC32), the next object id
+(the first id is 1), advisory live and dead object counts, the offset of the
+first object, and the **append offset** where the next object goes.
+
+Each object starts with a **56-byte object header**:
+
+| Field | Meaning |
+| --- | --- |
+| tag | `OBJ1` |
+| state | live or tombstone |
+| kind | UTF-8 text or binary |
+| object id | the stable id an `M(8)` field points at |
+| payload bytes | length of the payload that follows |
+| logical bytes | logical text length |
+| payload CRC32 | optional; 0 when unused |
+| previous version of | the object this one replaces, or 0 |
+
+## How writes work
+
+The store is append-only (`src/memo/memostore.cpp`):
+
+- **An update appends a new object** and leaves the old one in place, so a
+  memo edit is copy-on-write.
+- **An erase writes a tombstone**; nothing is reused yet (no free list).
+- On open, the store rebuilds its id index by scanning the file.
+- CRC32 fields exist but are not enforced in version 1.
+- **One writer at a time across processes.** Every append, tombstone or
+  header write holds an operating-system lock on the file and re-reads the
+  header under it before choosing where to write. This was added after a
+  measured two-process run (2026-12-05) in which two writers appended at the
+  same offset with the same id.
+
+SQL `INSERT` and `UPDATE` through SQLsel (and so through the ODBC driver) write
+text into an `M(8)` memo this way; `M(16)` token memos refuse. See
+[SQLsel and SQL Conformance](/docs/engine/sqlsel-and-sql-conformance).
 
 ## Practical tooling
 
@@ -59,5 +86,6 @@ store can hold both character memos and arbitrary blobs.
 
 ## See also
 
+- [Memo File History](/docs/engine/memo-file-history)
+- [DBF Flavors and Index Defaults](/docs/engine/dbf-flavors-and-indexes)
 - [DBF_64 Specification](/docs/engine/dbf-64-specification)
-- [CDX and LMDB Indexing](/docs/engine/cdx-lmdb-indexing)

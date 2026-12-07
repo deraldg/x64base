@@ -6,14 +6,73 @@ description: "Reproducible CMake and vcpkg build profiles for the public x64base
 The public [`main` branch](https://github.com/deraldg/x64base) is the portable
 starting point. The project requires CMake 3.21 or newer and a C++20 compiler.
 
-## Requirements
+The runtime-proven install routes come from the user manual's
+[`docs/manuals/user/install.md`](https://github.com/deraldg/x64base/blob/development/docs/manuals/user/install.md)
+at development commit `4de1bf41c` (2026-12-07): the
+[`v1.3.0-beta` release zip](https://github.com/deraldg/x64base/releases/tag/v1.3.0-beta)
+(no build; unzip and run `.\start.ps1 -FirstRun`) and the `pro-md` source
+build, both on Windows x64. The [Quickstart](/docs/getting-started/quickstart)
+walks through both. The other presets on this page are build profiles, not
+proven install routes. **Only Windows x64 is proven.** No Linux or macOS
+install route has been proven.
+
+> **Use 64-bit PowerShell 7.** On some machines the `pwsh` on PATH is the
+> 32-bit build under `Program Files (x86)`. Start the one under
+> `Program Files\PowerShell\7` explicitly.
+
+## Route A: release zip (no build)
+
+1. Download `x64base-v1.3.0-beta-windows-x64.zip` and its `.sha256` file from
+   the [`v1.3.0-beta` release](https://github.com/deraldg/x64base/releases/tag/v1.3.0-beta),
+   and check the hash:
+
+   ```powershell
+   ((Get-FileHash .\x64base-v1.3.0-beta-windows-x64.zip -Algorithm SHA256).Hash.ToLower()) -eq ((Get-Content .\x64base-v1.3.0-beta-windows-x64.zip.sha256) -split '\s+')[0]
+   ```
+
+   It prints `True` when the hash matches.
+2. Unzip anywhere. There is no installer; the zip unpacks to one folder holding
+   `bin\` (the exe and its DLLs), `data\` (the sample databases, scripts and
+   HELP tables) and `start.ps1`.
+3. First run:
+
+   ```powershell
+   cd x64base-v1.3.0-beta-windows-x64
+   .\start.ps1 -FirstRun
+   ```
+
+   `-FirstRun` builds the LMDB indexes the zip does not ship (12 environments
+   for the x64 sample lane and 34 for Cascade ERP), asks no questions, and
+   then starts the shell. Later runs use `.\start.ps1` without `-FirstRun`.
+   Upgrading from v1.2.0-beta: run `.\start.ps1 -FirstRun` once in the new
+   folder, because LMDB indexes with numeric keys built by older releases must
+   be rebuilt.
+
+Check it in the shell; record one should be Anderson:
+
+```text
+DO X64
+WORKSPACE OPEN DBF CDX
+SELECT STUDENTS
+SET ORDER TO TAG LNAME
+GO TOP
+SMARTLIST 10
+```
+
+## Route B: build from source
+
+### Requirements
 
 - Git and CMake 3.21 or newer.
-- Visual Studio 2022 on Windows, or GCC/Clang plus Ninja on Linux, WSL, and macOS.
+- Visual Studio 2022 (v143 toolset). Linux and WSL builds use Ninja and the
+  `wsl-lean` preset; they are build profiles, not proven install routes.
+- **Python 3 on PATH.** `CMakeLists.txt` requires it at configure time.
+- 64-bit PowerShell 7 (see the note above).
 - vcpkg for the core JSON/SQLite dependencies and optional feature lanes.
 - The vcpkg environment set. The presets reference two variable names for
-  historical reasons; set **both** to your vcpkg checkout so every preset
-  resolves:
+  historical reasons: `pro-md` reads `VCPKG_ROOT`, while `windows-core`,
+  `core-vcpkg` and the edition presets read `VCPKG_INSTALLATION_ROOT`. Set
+  **both** to your vcpkg checkout so every preset resolves:
 
   ```powershell
   $env:VCPKG_ROOT              = "path\to\vcpkg"
@@ -23,7 +82,7 @@ starting point. The project requires CMake 3.21 or newer and a C++20 compiler.
 Dependencies are declared in `vcpkg.json` and restored on the first configure
 (manifest mode).
 
-## Full working build (Windows)
+### Full working build (Windows)
 
 `pro-md` is the fullest build on `main` — the core engine plus LMDB indexing and
 the Turbo Vision UI. Use it if you want a working database runtime.
@@ -38,7 +97,31 @@ cmake --build --preset pro-md-Release --target dottalkpp
 Configure-preset and build-preset names differ — the build preset carries a
 `-Release` suffix (`pro-md` configures, `pro-md-Release` builds).
 
-## Windows core
+### After the build
+
+The sample tables are already in the clone. The databuild rebuilds all three
+lanes (MS-DOS, VFP and x64) and builds the 12 x64 LMDB environments that
+ordered reads need; without `-Yes` it stops and waits for you to type `YES`.
+From the repo root, run it, then start the runtime — see the
+[Quickstart](/docs/getting-started/quickstart) for the full sequence:
+
+```powershell
+.\dottalkpp\scripts\mcc\build_mcc_demo_bases.ps1 -Yes
+.\datarun.ps1
+```
+
+Start with `datarun.ps1`, not by running `dottalkpp.exe` from the build folder:
+the data root would then be the build folder, and new tables land under
+`build\src\Release\dbf`. The tracked `dottalkpp\bin\dottalkpp.ps1`, `.bat` and
+`.sh` launchers are empty.
+
+Inside the shell, run `DO X64` to select the x64 lane before `USE STUDENTS`: the
+default DBF path is `data\dbf`, not a lane, so a bare `USE` will not find the
+table.
+
+## Other build profiles (unproven)
+
+### Windows core
 
 The smallest public build proof — no LMDB index commands, no Turbo Vision,
 wxWidgets, Python bindings, or developer-only command visibility:
@@ -54,7 +137,10 @@ ctest --preset windows-core
 LMDB itself remains a base dependency because the runtime message catalog
 maintains LMDB mirrors.
 
-## Linux, WSL, or macOS core
+### Linux or WSL core
+
+The user manual proves only Windows x64; no Linux or macOS install route is
+proven there, and there is no macOS preset. These are build profiles.
 
 ```bash
 git clone https://github.com/deraldg/x64base.git
@@ -64,7 +150,7 @@ cmake --build --preset core-vcpkg --parallel
 ctest --preset core-vcpkg
 ```
 
-## Optional indexing lane
+### Optional indexing lane
 
 ```bash
 cmake --preset index-vcpkg
@@ -75,21 +161,6 @@ ctest --preset index-vcpkg
 The vcpkg manifest exposes separate `index`, `tv`, `wx`, and `python` features.
 Do not place personal dependency paths in tracked build files; use environment
 variables or an untracked `CMakeUserPresets.json`.
-
-## After the build
-
-A fresh clone has no sample data until you build it. From the repo root, run the
-self-contained databuild, then start the runtime — see the
-[Quickstart](/docs/getting-started/quickstart) for the full sequence:
-
-```powershell
-.\dottalkpp\scripts\mcc\build_mcc_demo_bases.ps1
-.\datarun.ps1
-```
-
-Inside the shell, run `DO X64` to select the x64 lane before `USE STUDENTS`: the
-default DBF path is `data\dbf`, not a lane, so a bare `USE` will not find the
-table.
 
 ## Editions
 
@@ -111,9 +182,11 @@ cmake --build --preset windows-lean-lmdb --parallel
 ctest --preset windows-lean-lmdb
 ```
 
-On Linux and WSL the maintained lane is `wsl-lean` (`./wslbuild.sh` from the
-repo root). The presets are used daily; a cold-clone certification of every
-product and index-mode combination is still outstanding. The repository's
+On Linux and WSL the build lane is `wsl-lean` (`./wslbuild.sh` from the repo
+root); the user manual has not proven it as an install route. The
+`windows-lean-*`, educational and development presets are not certified from a
+cold clone, and neither is any other product and index-mode combination. The
+repository's
 [`BUILDING.md`](https://github.com/deraldg/x64base/blob/main/BUILDING.md) is the
 authority for the preset table.
 

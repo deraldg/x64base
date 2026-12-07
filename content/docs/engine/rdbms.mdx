@@ -111,9 +111,11 @@ expectation. That distinction is the point: a stored expectation only proves our
 reader agrees with our writer, and a shared misunderstanding passes. An
 independent engine answering the same question over the same rows does not.
 
-Thirteen specs are graded that way. Six run on every `REGRESSION ALL` and seven
-are explicit-run; twelve of the thirteen are named `SQLSEL_*` and the
-thirteenth, `SQLMODE_SMOKE`, grades the mode router the same way.
+Eighteen specs are graded that way. Seven run on every `REGRESSION CURATED SUITE`
+and eleven are explicit-run; seventeen of the eighteen are named `SQLSEL_*` and
+the eighteenth, `SQLMODE_SMOKE`, grades the mode router the same way.
+(`SQLSEL_PARALLEL` also carries the `SQLSEL_` name but is graded against its
+own serial leg, not SQLite.)
 See [Regression and Proof Testing](/docs/engine/regression-and-proof-testing) and
 [SQLsel and SQL Conformance](/docs/engine/sqlsel-and-sql-conformance).
 

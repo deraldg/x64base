@@ -1,78 +1,261 @@
 ---
 title: "Getting Started: Quickstart"
-description: "Clone, build, build the sample databases, and run the DotTalk++ / x64base runtime."
+description: "Install DotTalk++ from the release zip or from source, read the sample database, and make a table of your own."
 ---
 
-## Clone and build
+This page is derived from the user manual's
+[`docs/manuals/user/install.md`](https://github.com/deraldg/x64base/blob/development/docs/manuals/user/install.md)
+and
+[`docs/manuals/user/getting-started.md`](https://github.com/deraldg/x64base/blob/development/docs/manuals/user/getting-started.md)
+at development commit `4de1bf41c` (2026-12-07). Every command below was run,
+and the manual names the transcript that proves it. The manual is the
+authority: if this page and the manual disagree, the manual wins.
 
-The fullest working build on the public `main` branch is `pro-md` — the core
-engine plus LMDB indexing and the Turbo Vision UI. Use it if you want a working
-database runtime.
+## 1. Get DotTalk++
+
+There are two routes on Windows x64. Both end at the same check in section 2.
+
+| Route | You need | Time measured |
+| --- | --- | --- |
+| A. Release zip | PowerShell 7 x64 | download, then about 3 s for the first run |
+| B. Build from source | VS 2022, CMake 3.21+, vcpkg, Python 3, Git | configure 60 s, build 5 min, sample data 8.5 s (warm vcpkg cache) |
+
+**Use 64-bit PowerShell.** On some machines the `pwsh` on PATH is the 32-bit
+build under `Program Files (x86)`. Start the `pwsh.exe` under
+`Program Files\PowerShell\7` explicitly.
+
+### A. Release zip
+
+1. Download `x64base-v1.3.0-beta-windows-x64.zip` and its `.sha256` file from
+   the [`v1.3.0-beta` release](https://github.com/deraldg/x64base/releases/tag/v1.3.0-beta)
+   (a pre-release).
+2. Check the hash. This prints `True` when it matches:
+
+   ```powershell
+   ((Get-FileHash .\x64base-v1.3.0-beta-windows-x64.zip -Algorithm SHA256).Hash.ToLower()) -eq ((Get-Content .\x64base-v1.3.0-beta-windows-x64.zip.sha256) -split '\s+')[0]
+   ```
+
+3. Unzip anywhere; there is no installer. The zip unpacks to one folder,
+   `x64base-v1.3.0-beta-windows-x64\`, with `bin\` (the exe, its DLLs and
+   `.ini` files), `data\` (sample databases, scripts and HELP tables) and
+   `start.ps1` / `start.cmd` at the top.
+4. First run:
+
+   ```powershell
+   cd x64base-v1.3.0-beta-windows-x64
+   .\start.ps1 -FirstRun
+   ```
+
+   `-FirstRun` builds the LMDB indexes the zip does not ship (12 environments
+   for the x64 sample lane, 34 for Cascade ERP), asks no questions, and then
+   starts the shell. Later runs use `.\start.ps1` without `-FirstRun`.
+   Upgrading from v1.2.0-beta: run `.\start.ps1 -FirstRun` once in the new
+   folder, because LMDB indexes with numeric keys built by older releases must
+   be rebuilt.
+
+### B. Build from source
+
+Prerequisites:
+
+- Visual Studio 2022 (v143 toolset), CMake 3.21 or newer, and Git.
+- **Python 3 on PATH.** The configure step requires it.
+- vcpkg. The `pro-md` preset reads `VCPKG_ROOT`; the other presets read
+  `VCPKG_INSTALLATION_ROOT`. Set both to your vcpkg checkout.
 
 ```powershell
 git clone https://github.com/deraldg/x64base.git
 cd x64base
 cmake --preset pro-md
 cmake --build --preset pro-md-Release --target dottalkpp
-```
-
-Configure-preset and build-preset names differ: `pro-md` configures,
-`pro-md-Release` builds. For the smallest build instead, use `windows-core`
-(or `core-vcpkg` on Linux, WSL, or macOS) — see
-[Installation](/docs/getting-started/installation).
-
-## Build the sample databases
-
-A fresh clone has no sample data until you build it. One script does the whole
-job and is self-contained — it resets, extracts the canonical archive, and
-builds all three DBF lanes (MS-DOS, VFP, x64) plus the x64 LMDB indexes:
-
-```powershell
-.\dottalkpp\scripts\mcc\build_mcc_demo_bases.ps1
-```
-
-It warns before overwriting and waits for you to type `YES`.
-
-## Run and query
-
-```powershell
+.\dottalkpp\scripts\mcc\build_mcc_demo_bases.ps1 -Yes
 .\datarun.ps1
 ```
 
-`datarun.ps1` stages the freshly built `dottalkpp.exe` and its runtime DLLs into
-`dottalkpp\bin`, then starts the shell. Set the lane and query:
+- `pro-md` configures and `pro-md-Release` builds: the build preset carries a
+  `-Release` suffix.
+- The sample tables are already in the clone. The databuild rebuilds all three
+  lanes (MS-DOS, VFP and x64) and builds the 12 x64 LMDB environments. Without
+  `-Yes` it stops and waits for you to type `YES`.
+- `datarun.ps1` stages the new `dottalkpp.exe` into `dottalkpp\bin` and starts
+  the shell with `dottalkpp\data` as the **data root**.
+
+**Trap:** do not start `dottalkpp.exe` straight from the build folder. The data
+root is then that folder, and tables you create end up under
+`build\src\Release\dbf`. Start with `datarun.ps1`, or start in `dottalkpp\data`
+and run `..\bin\dottalkpp.exe`.
+
+## 2. Read the sample database
+
+Open the sample student tables and read them in last-name order:
 
 ```text
-DO X64                    && sets the DBF, INDEXES and LMDB paths to the x64 lane
-WORKSPACE OPEN DBF CDX    && opens every x64 table with its CDX index set (LMDB-backed)
+DO X64
+WORKSPACE OPEN DBF CDX
 SELECT STUDENTS
+STATUS
 SET ORDER TO TAG LNAME
+GO TOP
 SMARTLIST 10
 ```
 
-Run `DO X64` first: the default DBF path is `data\dbf`, not a lane. `DO X64`
-points the DBF, index, and LMDB paths at the x64 lane (`DO X32` and `DO VFP`
-select the other flavors). `WORKSPACE OPEN DBF CDX` opens every table in the lane
-with its CDX index set, whose tags are LMDB subindexes, and `SELECT STUDENTS`
-makes STUDENTS current. Ordered by `LNAME`, record one reads `Anderson`.
+- `DO X64` points the DBF, INDEXES and LMDB paths at the x64 sample lane. Run
+  it first: the default DBF path is not a lane, so a bare `USE` will not find
+  the table.
+- `WORKSPACE OPEN DBF CDX` opens every table in that lane, each with its CDX
+  index.
+- `SELECT STUDENTS` makes STUDENTS the current table.
 
-WORKSPACE also restores saved work: `WORKSPACE LOAD <name>` reopens a saved set of
-tables, indexes and relations, such as `cascade_all` for the Cascade ERP sample
-(all 43 tables and 58 relations).
+Readback (excerpt; 12 tables on the release, 13 in a development tree, which
+also has TEST64):
 
-Use `HELP` followed by a command name for the current command contract. Mutation
-commands such as `REPLACE`, `CALCWRITE`, `DELETE`, `COMMIT`, and `PACK` should be
-exercised only against disposable data — never the sample foundation.
+```text
+WORKSPACE: 12 table(s) opened into area(s) 0..11.
+. Selected area 8.
+. SET ORDER: CDX TAG 'LNAME' (ASC)
+    21 50000020 Anderson             Taylor ...
+    47 50000046 Anderson             Avery  ...
+...
+10 record(s) listed (limit 10). Use SMARTLIST ALL to show more.
+```
 
-## Reality check
+In LNAME order the first record is Anderson Taylor, physical record 21. The
+left-hand number is the physical record number, so in an order the numbers are
+not consecutive.
 
-- `main` is the canonical public source.
-- A green CI run proves only the selected build/test profiles.
-- On x64, ordered reads are LMDB-backed. The shipped `.cnx` / `.cdx` containers
-  let you open and read a table, but `SET ORDER TO TAG` on x64 needs the LMDB
-  environments the databuild above generates (they are derived, not shipped).
-- `COMMIT` is a best-effort buffer apply operation, not an atomic transaction
-  across DBF, memo, and index stores.
+### Find a record
 
-See [Installation](/docs/getting-started/installation),
-[Current Project Truth](/docs/dev/project-truth), and [Downloads](/downloads).
+```text
+SEEK Anderson
+DISPLAY
+SEEK LNAME Brown
+DISPLAY
+COUNT FOR GPA > 3.5
+```
+
+The proof printed `Found at 21.`, then `Found at 17.`, then `43`.
+
+- `SEEK value` searches the active order.
+- `SEEK field value` names the field to search, with or without an active
+  order.
+- `COUNT FOR` counts the records that match a condition.
+
+### Search by any condition
+
+```text
+LOCATE FOR MAJOR = "ARTS"
+DISPLAY
+CONTINUE
+DISPLAY
+```
+
+With the LNAME order still active, `LOCATE` stops at the first ARTS student in
+name order, record 137 (Anderson Casey). `CONTINUE` moves on to record 132
+(Brown Quinn). LOCATE and CONTINUE follow the active order.
+
+Treat the sample tables as read-only. Practise changes on a table of your own.
+
+## 3. A table of your own
+
+Create a table in a scratch folder under the data root, add records, move
+around, then close and reopen it:
+
+```text
+SET PATH DBF tmp/userproof/dbf
+SET PATH INDEXES tmp/userproof/indexes
+SET PATH LMDB tmp/userproof/lmdb
+CREATE X64 USR_GS_V1 (SID N(6,0), LNAME C(20), FNAME C(15), GPA N(4,2), ACTIVE L)
+STRUCT
+```
+
+`SET PATH` values are relative to the data root. `CREATE X64` creates the
+table and opens it; `STRUCT` lists its five fields.
+
+```text
+APPEND
+REPLACE LNAME WITH "MARTIN"
+REPLACE FNAME WITH "ADA"
+REPLACE GPA WITH 3.75
+REPLACE ACTIVE WITH .T.
+```
+
+Add ADAMS BEN 2.90 .T. and ZEKE CARA 3.40 .F. the same way, then list them:
+
+```text
+GO TOP
+LIST ALL
+COUNT
+```
+
+```text
+      SID    LNAME                FNAME           GPA  ACTIVE
+     1 1      MARTIN               ADA             3.75 T
+     2 2      ADAMS                BEN             2.9  T
+     3 3      ZEKE                 CARA            3.4  F
+3 record(s) listed.
+. 3
+```
+
+- `APPEND` adds a blank record and fills `SID` with the next number by itself.
+- `REPLACE` changes one field of the current record.
+
+**Trap:** plain `LIST` starts at the current record, shows at most 20 rows and
+hides deleted records. Right after the APPENDs it would show only ZEKE. Use
+`GO TOP` then `LIST ALL`.
+
+Move around and find:
+
+```text
+GO TOP
+SKIP
+GO BOTTOM
+GO 2
+DISPLAY
+GO TOP
+LIST NEXT 2
+GO TOP
+LOCATE FOR GPA > 3
+CONTINUE
+COUNT FOR GPA > 3
+LIST FOR GPA > 3
+SEEK LNAME ADAMS
+```
+
+In the proof `LIST NEXT 2` listed two rows, `LOCATE` stopped on MARTIN and
+`CONTINUE` on ZEKE, `COUNT FOR` returned `2`, `LIST FOR` listed MARTIN and
+ZEKE, and `SEEK` printed `Found at 2.`
+
+Close and reopen:
+
+```text
+CLOSE
+USE USR_GS_V1
+STATUS
+```
+
+The reopened table reports `Record count 3`, order `NATURAL`, no index file.
+
+## What COMMIT does and does not claim
+
+- Exercise mutation commands such as `REPLACE`, `DELETE`, `COMMIT` and `PACK`
+  only against your own tables, never the sample foundation.
+- In SQL mode (`SET MODE SQL`), each DML statement outside an explicit
+  transaction is atomic for its one target table.
+- An explicit SQL transaction (`BEGIN TRANSACTION` ... `COMMIT`) may span
+  several tables. A single group-log row decides all of them: a crash before
+  that row lands leaves none of the tables applied, and recovery after it
+  applies every one. That is the whole claim, and it holds only at that
+  group-decision boundary. The default regression suite proves the decision
+  row (`GRPMINT`). The apply-failure and retry-after-commit arms
+  (`REGRESSION GRPFAIL`, `REGRESSION GRPNATIVE`) and the `SQLSEL_DML` spec
+  are explicit-run only, not part of the default suite. See
+  [SQLsel and SQL conformance](/docs/engine/sqlsel-and-sql-conformance).
+- The native work-area `COMMIT`, outside SQL mode, is not claimed as a
+  multi-table transaction.
+
+## Next
+
+- [Installation](/docs/getting-started/installation): build presets, editions
+  and what is and is not proven.
+- [User manual](/docs/getting-started/user-manual): the full user manual,
+  chapter by chapter.
+- `HELP <command>` gives the current syntax of any command.

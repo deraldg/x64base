@@ -167,5 +167,5 @@ Retired or historical wording. Maintained as `docs/glossary/legacy_terms_v0.csv`
 | Legacy term | Prefer | Status | Note |
 | --- | --- | --- | --- |
 | SCHEMAS | **WORKSPACE** | LEGACY/WATCH | Prefer WORKSPACE pending RQ-004. |
-| DTX | **Native Memo / memo64 design quarry** | HISTORICAL/WATCH | Do not publish as current memo format unless verified. |
+| DTX | **DTX** -- keep the term | CURRENT (verified 2026-12-07; no longer a watch term) | DTX is the live x64 memo sidecar: `include/memo/dtx_format.hpp`, and `src/memo/CMakeLists.txt:11-14` names the DTX MemoStore as the live backend. The LMDB `memo64` design (`include/memo/memo64.hpp`) is included by no source file. See [FPT64 Memo Format](/docs/engine/fpt64-memo-format). The engine-side `docs/glossary/legacy_terms_v0.csv` row has not been updated yet. |
 
