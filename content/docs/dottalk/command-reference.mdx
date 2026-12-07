@@ -8,16 +8,16 @@ It leads with the newest local snapshot, then preserves earlier candidates and
 the sealed public checkpoint without duplicating generated command pages into
 the website repository.
 
-## Current full-stack snapshot (2026-09-25)
+## Current full-stack snapshot (2026-12-07)
 
 | Measure | Current value |
 | --- | ---: |
-| Website command keys / parsed contracts | 241 / 241 |
+| Website command keys / parsed contracts | 242 / 242 |
 | Fallback command rows | 0 |
-| HELP commands / reachable topics | 464 / 669 |
-| HELP lines | 18,730 |
-| Canonical harvest rows | 44,280 |
-| Manual candidate | `MANRUN-20260925T003945Z-20B9AD1C` |
+| HELP commands / reachable topics | 464 / 673 |
+| HELP lines | 18,987 |
+| Canonical harvest rows | 45,126 |
+| Manual candidate | `MANRUN-20261015T022545Z-48908677` |
 
 Publication state: `v9-published-github-pages`.
 First open publication gate: `E8`.
@@ -27,6 +27,16 @@ origin afterwards rather than assumed. The release number and source commit it
 shipped in are not named here: the publisher writes them into
 `/artifacts/site-release.json` and then verifies that against the live site, so
 a number typed into this sentence could only be one publish from being wrong.
+
+**What moved since the 2026-09-25 snapshot, all measured rather than carried:**
+the website catalog rose 241 to 242 with zero fallback rows; HELP commands held at
+464 while reachable topics rose 669 to 673, argument rows 2,378 to 2,661 and line
+rows 18,730 to 18,987; and the canonical harvest grew 44,280 to 45,126 rows. Of its
+fourteen tables, ten are still exported from the current store and four are still
+carried forward from stale seeds -- that split did not change. The manual candidate
+advanced to the plan run applied in October.
+
+*The narrative below is the 2026-09-25 snapshot's, retained as written.*
 
 **HELP lines fell 29,700 to 18,566, and that is a duplicate leaving the store,
 not content leaving it.** The harvest had been carrying the usage-contract family
@@ -54,6 +64,17 @@ Those are different claims and this page now separates them.
 The command catalog, function catalog, error codes and locale tables were all
 re-checked against source on 2026-09-14: 241/241 with zero fallback, 77 core
 functions plus 2 self-registered, 20 error codes, 5 locales.
+
+### Prior snapshot -- 2026-09-25 (retained)
+
+| Measure | Value as of 2026-09-25 |
+| --- | ---: |
+| Website command keys / parsed contracts | 241 / 241 |
+| Fallback command rows | 0 |
+| HELP commands / reachable topics | 464 / 669 |
+| HELP lines | 18,730 |
+| Canonical harvest rows | 44,280 |
+| Manual candidate | `MANRUN-20260925T003945Z-20B9AD1C` |
 
 ### Prior snapshot -- 2026-09-02 (retained)
 

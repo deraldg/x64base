@@ -5,13 +5,24 @@ description: "Common questions about x64base products, tools, lanes, formats, pr
 
 This FAQ is organized by how the project is actually described on the site: products, tools, lanes, formats, and proof status.
 
-> **FAQ reviewed 2026-09-25.** Each full-stack documentation reconciliation must
+> **FAQ reviewed 2026-12-07.** Each full-stack documentation reconciliation must
 > check this page against changed product, command, interface, workspace, and
 > contributor-operation claims. The matrix records `UPDATED` or `NO_CHANGE`, and
 > the site freshness gate binds this review date to the documentation-progress
 > authority.
 >
-> **Disposition: `UPDATED`.** Unlike the 2026-09-02 review, engine source changed
+> **Disposition: `UPDATED`.** Every answer was re-read against the engine at
+> development commit `7139d8e1a` and the work since 2026-09-25. **One answer was
+> incomplete:** "What interfaces exist today?" left out the ODBC driver, which has
+> shipped as a Windows x64 pre-release with its own [product page](/products/odbc).
+> It is now listed. The SQL answer already carried the stored-`NULL` correction of
+> 2026-12-06, the port answer still matches the local launcher (website on `3002`,
+> reports gateway on `3000`), and the deferral the current-work page describes still
+> has no cause: its task registry was re-checked clean on 2026-12-07. The catalog
+> rose 241 to 242 and the HELP store grew (673 reachable topics, 18,987 line rows);
+> no answer quotes those figures. The sys-table gap below is still open.
+>
+> **Previous review, 2026-09-25 -- disposition `UPDATED`.** Unlike the 2026-09-02 review, engine source changed
 > materially in this window, and one answer was not merely dated -- it was wrong.
 > **A shipped capability was described as absent:** cross-table atomic commit
 > landed 2026-09-11, and a sweep the following day corrected six statements across
@@ -337,11 +348,14 @@ The documented interface surfaces include:
 - Arctic TUI code-name surface.
 - DotTalk++ Workbench GUI and preview lanes.
 - Python/Tk preview tools.
+- The ODBC driver, a Windows x64 pre-release that lets ordinary ODBC clients
+  read x64base tables, and write them when a data source is set to allow it
+  (read-only is the default).
 - Website documentation and product pages.
 
 Each surface should point back to runtime evidence when possible.
 
-See: [Parallel GUI/TUI](/docs/talk-family/parallel-gui-tui), [Runtime Evidence Gallery](/docs/labtalk/runtime-evidence)
+See: [Parallel GUI/TUI](/docs/talk-family/parallel-gui-tui), [Runtime Evidence Gallery](/docs/labtalk/runtime-evidence), [ODBC driver](/products/odbc)
 
 ### Can users build their own GUI screens in DotTalk++ today?
 

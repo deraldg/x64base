@@ -247,7 +247,30 @@ moving either stamp.
 | Site build | -- | `MEASURED` -- 179 static pages generated, 172 indexed by Pagefind (the authority carries 178 / 171 from 2026-09-25). | Re-derived into the authority at the next push, not hand-carried. |
 | Image license items under Design authority | -- | `STILL OPEN, RE-VERIFIED` -- `arctic-fox.png` (2026-08-06) and `x64base-glass-engine.png` (2026-07-29) are unchanged on disk. | None; an owner action. |
 
-## 2026-09-25 Site-Wide Freshness Sweep
+## 2026-12-07 Site-Wide Freshness Sweep
+
+`DOCFLUSH-20261013-001`, the pre-publish reconciliation for the release that
+carries the per-section matrix above. The authority was re-derived from the
+engine tree after a measured build, and every page bound to it was **read**
+against the engine at development commit `7139d8e1a` and the day's work, not
+just re-dated. Where a line below says `POINTER ADVANCED`, the page was read
+and found still true; where it says `UPDATED`, something on it was wrong or
+missing and was fixed.
+
+| Route or surface | Class | Freshness disposition | Enforced relationship |
+| --- | --- | --- | --- |
+| `documentation-progress-v1.json` | `maintained_current` | `REGENERATED` -- 8 measured fields moved since 2026-09-25: catalog 241 to 242, reachable HELP topics 669 to 673, argument rows 2,378 to 2,661, HELP lines 18,730 to 18,987, canonical harvest rows 44,280 to 45,126, and the run and manual-candidate ids. Page counts measured from this release's build: 188 static pages, 181 indexed. | The deriver's `--check` names every moved field; each was read before re-deriving. |
+| Per-page and per-section matrix | `generated` | `NEW, THEN RECLASSIFIED` -- 1,051 rows. Owner rulings the same day: the 9 news posts that no source watched are historical records and are `static`; the other 15 unwatched pages were given sources (13) or made `static` (2). No page is `UNSOURCED`. | The engine's `section_inventory` gate and this site's `check-section-matrix-artifact`. |
+| `/docs/dottalk/command-reference` | `maintained_current` | `UPDATED` -- snapshot advanced to 2026-12-07 with a short account of what moved; the 2026-09-25 table is retained below it, and its narrative is labelled as that snapshot's. | `command-reference-current-snapshot`. |
+| `/docs/getting-started/faq` | `maintained` | `UPDATED` -- every answer re-read. **One was incomplete:** the interfaces answer left out the ODBC driver, which has shipped as a Windows x64 pre-release with its own product page. Ports, the SQL answer (stored `NULL`, corrected 2026-12-06) and the format answers held. | `faq-reconciliation-check`. |
+| `/docs/labtalk/agent-sync` | `maintained_current` | `POINTER ADVANCED` -- the page is a dated snapshot and says so; only its reconciliation pointer moved. | `agent-sync-snapshot-disclosure`. |
+| `/docs/labtalk/current-work` | `maintained_current` envelope / generated body | `DEFERRED_REGENERATION_PENDING` -- still accurate. The claim that the deferral has no remaining cause was re-measured: the task registry is still clean. | `current-work-freshness-disclosure`. |
+| `/news` | `maintained` / generated feed | `REFRESHED` -- one entry dated 2026-12-07 for the matrix, the source rulings and the draft legal notice. It carries the current catalog sentence, so the older entries keep their own figures. | `news-current-status`, `news-current-status-first`. |
+| `/downloads`, `/docs/dev/developer-manual`, `/docs/dev/manual-assembly` | `maintained` envelope / reported artifacts | `UPDATED` earlier the same day -- the assembled developer manual from engine `0fd77d74b` (183 command pages) was staged in downloads with its manifest, and the July page-count claims were corrected. | Two manual-snapshot contracts bind visible date and counts to `DEVELOPER_MANUAL_LATEST.json`. |
+| `/docs/engine/primary-keys`, `/docs/engine/sqlsel-and-sql-conformance` | `derived` | `PROVENANCE ADVANCED, FACTS UNCHANGED` -- both re-derived at `7139d8e1a`; only the commit stamp moved. | `primary-key-policy`, `sqlsel-conformance`. |
+| `/about/legal` | `static` | `DRAFT NOTICE ADDED` -- the page opens with an explicit draft, as-is, no-warranty notice until it is accepted. Checked against the license's own sections 15 to 17, which it repeats and does not narrow. Pending a qualified legal review. | Owner review only. |
+
+## 2026-09-25 Site-Wide Freshness Sweep (retained)
 
 `DOCFLUSH-20260924-001`, the reconciliation for the run that applied Gate 4 into
 the developer manual. **Nothing is published.** Publication is E8 and E8 is open,
@@ -387,7 +410,7 @@ tree by `tools/fullstack_docs/build_website_section_matrix.py`, whose
 carried here unchanged as
 [`/artifacts/website-section-matrix-v1.json`](/artifacts/website-section-matrix-v1.json).
 
-**Derived from engine commit `7139d8e1a`: 1,051 rows -- 157 pages and 894 sections.**
+**Derived from engine commit `efb122926`: 1,053 rows -- 157 pages and 896 sections.**
 
 How to read it:
 
