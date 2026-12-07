@@ -1,0 +1,9 @@
+id: proof.x64base.odbc.mw0.wsl
+label: MW-0 WSL Release DEVELOPMENT LEGACY confirmation build
+state: runtime_observed
+source: D:/code/ccode/labtalk/proofs/runs/20261206_aif177_mw0/wsl-build-resume.txt
+related:
+- D:/code/ccode/docs/maintenance/SESSION_CLOSEOUT_ODBC_MW0_2026-12-07.md
+notes: 'AIF-177: existing WSL configuration sourced from /mnt/d/code/ccode. Successful
+  dottalkpp link and exit 0. Compiler warnings retained; no portable PACK/ZAP runtime
+  proof.'

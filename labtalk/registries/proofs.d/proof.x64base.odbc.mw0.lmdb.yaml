@@ -1,0 +1,8 @@
+id: proof.x64base.odbc.mw0.lmdb
+label: MW-0 fixture memo measurements (lmdb)
+state: runtime_observed
+source: D:/code/ccode/tools/odbc_inspect/reports/ODBC_INSPECTION_20261206-215400.json
+related:
+- D:/code/ccode/docs/maintenance/SESSION_CLOSEOUT_ODBC_MW0_2026-12-07.md
+notes: AIF-177 MW-0; original Windows run, baseline IDs all PASS; four expected-red
+  defects retained. No engine/driver fix or owner ruling.

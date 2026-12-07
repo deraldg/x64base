@@ -2,7 +2,7 @@
 
     GENERATED FILE. Do not edit; edits are overwritten.
     generator   : labtalk/ai_portal/generate_tier0_state.py
-    generated_utc : 2026-12-07T14:16:59Z
+    generated_utc : 2026-12-07T14:21:51Z
     lane        : AIF-082 (6.1)
 
 Before relying on this snapshot, run the generator with --check.
@@ -10,9 +10,9 @@ Before relying on this snapshot, run the generator with --check.
 ## Tree
 
     branch        : development
-    HEAD          : 31fec32c6  (2026-12-07)
-    upstream      : 6b63a2096
-    unpushed      : 1 commit(s) ahead of upstream
+    HEAD          : c43cd6ce1  (2026-12-07)
+    upstream      : c43cd6ce1
+    unpushed      : 0 commit(s) ahead of upstream
 
 ## Declared target
 
@@ -31,7 +31,6 @@ Before relying on this snapshot, run the generator with --check.
 ## Staleness warnings
 
 - Untracked closeout(s): SESSION_CLOSEOUT_AIF171_PHASE8_REPAIR_PLAN_2026-10-15.md, SESSION_CLOSEOUT_AIF171_PHASE8_M4_PLAN_2026-10-15.md (+16 more).
-- 1 commit(s) are unpushed and invisible to a clone.
 
 ## Claimed lanes (newest first)
 

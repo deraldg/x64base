@@ -219,12 +219,13 @@ function Test-Want($w, $r, $p) {
   foreach ($n in @($w['CliFalse'] | Where-Object { $_ })) {
     if ("|$($r.Cli)|" -notlike "*|$n=.F.|*") { $why.Add("CLI $n not .F. (CLI saw: $($r.Cli))") }
   }
+  if ($w['CallsLike'] -and ($r.Calls -join ' / ') -notlike $w['CallsLike']) { $why.Add("calls do not match '$($w['CallsLike'])'") }
   if ($r.Note) { $why.Add($r.Note) }
   if ($w['ReadBack'] -and ((@($r.Rows)[0] | Select-Object -First 1) -ne $w['ReadBack'])) { $why.Add("readback '$(@($r.Rows)[0] | Select-Object -First 1)', wanted '$($w['ReadBack'])'") }
   return $why.ToArray()
 }
 function Format-Want($w) {
-  $parts = foreach ($k in 'Rc','State','NoState','Rows','Columns','First','Contains','Like','NoFetchError','SameEachRun','ReadBack','CheckRows','TableBytes','IndexOrder','ChildExit','Cow','PlantedLock','CliTrue','CliFalse','CliLike') {
+  $parts = foreach ($k in 'Rc','State','NoState','Rows','Columns','First','Contains','Like','NoFetchError','SameEachRun','ReadBack','CheckRows','TableBytes','IndexOrder','ChildExit','Cow','CallsLike','PlantedLock','CliTrue','CliFalse','CliLike') {
     if ($w.ContainsKey($k)) { $v = $w[$k]; if ($v -is [array]) { $v = ($v -join ' | ') }; "$k=$v" }
   }
   $parts -join '; '
@@ -245,7 +246,9 @@ function Format-Observed($r) {
   $o
 }
 
-$probes = (Import-PowerShellDataFile $probeFile).Probes
+# The expanded constant probe matrix exceeds the default AST node limit.
+# Skip only that size limit; retain the data-file safe evaluator.
+$probes = (Import-PowerShellDataFile -Path $probeFile -SkipLimitCheck).Probes
 if ($Only) { $probes = @($probes | Where-Object { $_.Id -like $Only }) }
 $probes = @($probes | Where-Object { -not $_.Flavor -or $_.Flavor -eq $Flavor })   # WM-14
 $byId = @{}; foreach ($r in $raw.Results) { $byId[$r.Id] = $r }
@@ -258,7 +261,7 @@ foreach ($p in $probes) {
   else {
     $reasons = @(Test-Want $p.Want $r $p)
     $meets = ($reasons.Count -eq 0)
-    $verdict = if ($meets -and $gap) { 'GAP-CLOSED' } elseif ($meets) { 'PASS' } elseif ($gap) { 'KNOWN-GAP' } else { 'FAIL' }
+    $verdict = if ($meets -and $p.ExpectedRed) { 'EXPECTED-RED' } elseif ($meets -and $gap) { 'GAP-CLOSED' } elseif ($meets) { 'PASS' } elseif ($gap) { 'KNOWN-GAP' } else { 'FAIL' }
   }
   $rows.Add([ordered]@{ Id = $p.Id; Group = $p.Group; Verdict = $verdict; Meets = ($verdict -in 'PASS','GAP-CLOSED')
     Want = (Format-Want $p.Want); Observed = (Format-Observed $r); Reasons = $reasons; Why = $p.Why; GapNote = $p.GapNote
@@ -288,13 +291,13 @@ foreach ($x in $rows) {
 }
 $regressions = @($rows | Where-Object { $prevVerdict[$_.Id] -in 'PASS','GAP-CLOSED' -and -not $_.Meets })
 
-$count = @{}; foreach ($v in 'PASS','KNOWN-GAP','GAP-CLOSED','FAIL','SKIP') { $count[$v] = @($rows | Where-Object Verdict -eq $v).Count }
+$count = @{}; foreach ($v in 'PASS','EXPECTED-RED','KNOWN-GAP','GAP-CLOSED','FAIL','SKIP') { $count[$v] = @($rows | Where-Object Verdict -eq $v).Count }
 $gatePass = ($count['FAIL'] -eq 0)
 $gateText = if ($gatePass) { 'PASS' } else { 'FAIL' }
 
 # ---- report ---------------------------------------------------------------------
 $machine = "$env:COMPUTERNAME, Windows $([Environment]::OSVersion.Version), PowerShell $($PSVersionTable.PSVersion) 64-bit"
-$summary = "gate $gateText -- PASS $($count['PASS']), KNOWN-GAP $($count['KNOWN-GAP']), GAP-CLOSED $($count['GAP-CLOSED']), FAIL $($count['FAIL']), SKIP $($count['SKIP'])"
+$summary = "gate $gateText -- PASS $($count['PASS']), EXPECTED-RED $($count['EXPECTED-RED']), KNOWN-GAP $($count['KNOWN-GAP']), GAP-CLOSED $($count['GAP-CLOSED']), FAIL $($count['FAIL']), SKIP $($count['SKIP'])"
 if (-not $NoReport) {
   New-Item -ItemType Directory -Force $ReportDir | Out-Null
   $base = Join-Path $ReportDir "ODBC_INSPECTION_$stamp"
@@ -370,7 +373,8 @@ if (-not $NoReport) {
     Dll = @{ Path = $Dll; Sha = $dllHash }; Build = $build; Ctest = $ctest; ComparedWith = $prevName
     Fixtures = $fixtures; FixtureHashes = $hashBefore
     Probes = @($rows | ForEach-Object { [ordered]@{ Id = $_.Id; Group = $_.Group; Verdict = $_.Verdict; Want = $_.Want; Observed = $_.Observed; Change = $_.Change; Reasons = $_.Reasons } })
-  } | ConvertTo-Json -Depth 8 | Set-Content -Path "$base.json" -Encoding utf8
+    Measurements = @($rows | Where-Object Group -eq mw0 | ForEach-Object { [ordered]@{ Id = $_.Id; Raw = $_.Raw } })
+  } | ConvertTo-Json -Depth 12 | Set-Content -Path "$base.json" -Encoding utf8
   Say "  report   $base.md"
 }
 
