@@ -1,0 +1,19 @@
+# captured 2026-12-06T15:33:48 on Windows host, PowerShell 7.6.5, HEAD 84cd11fc7
+PS> pwsh -NoProfile -File docs/manuals/developer/evidence/dev-39/build_matrix_drift.ps1
+SYSBUILDOPT rows: 70  (by KIND: cache=7, cmake=5, derived=9, local=2, macro=3, option=20, platform=3, probe=6, vcpkg=1, vector=14)
+SYSBUILDMX rows:  39  (by STATE: configured=4, dead=7, proposed=13, running=4, unrun=11)
+CMake option() names in tree: 21; SYSBUILDOPT KIND=option rows: 20
+
+option() in tree, no SYSBUILDOPT row:
+  X64BASE_ODBC_TEST_HOOKS  (bindings/odbc/CMakeLists.txt:122)
+SYSBUILDOPT option row, no option() in tree:
+
+Visible configure presets: 14
+Preset with no SYSBUILDMX row whose PRESET is exactly that name:
+  pro-md   nearest: REL_WIN_PROMD='pro-md +sqlite-tool'; LOCAL_WIN_DEV='build.ps1 (pro-md-like)'; PRESET_PROMD_LABTALK='pro-md-labtalk'; P3_RELEASE_PROMD='pro-md +sqlite-tool'
+
+Release-tier rows (TIER=release):
+  REL_WIN_PROMD | pro-md +sqlite-tool | GitHub release.yml on tag | STATE=configured
+  P3_RELEASE_PROMD | pro-md +sqlite-tool | release.yml (keep) + ctest -L odbc | STATE=proposed
+[exit 0]
+

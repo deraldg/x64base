@@ -1,4 +1,14 @@
 #!/usr/bin/env bash
+# @dottalk.file v1
+# subsystem: build
+# layer: launcher
+# owns: the fast in-loop Linux build on the wsl-lean preset, with optional run or regression
+# project: project.x64base.runtime
+# lane: AIF-181
+# owner: member.derald
+# status: candidate
+# entry: ./wslbuild.sh [target] [-r | -t <spec>]
+# invoked_by: manual
 # Fast in-loop Linux build. Uses the wsl-lean preset.
 #
 #   ./wslbuild.sh                      configure if needed, build dottalkpp, stage it

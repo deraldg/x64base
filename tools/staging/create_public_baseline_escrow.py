@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: staging
+# layer: tool
+# owns: the public-baseline recovery escrow (bundle, tar, hash ledgers) that rebuild-staging -Fresh -Execute requires
+# project: project.x64base.runtime
+# lane: AIF-092
+# owner: member.derald
+# status: candidate
+# entry: python tools/staging/create_public_baseline_escrow.py --staging-root C:\x64base --development-root . --output-dir <dir> --preservation-root <dir> --overlay-plan-root <dir> --expected-head <sha>
+# invoked_by: manual, tools/staging/test_create_public_baseline_escrow.py
 from __future__ import annotations
 
 import argparse

@@ -1,0 +1,17 @@
+# captured 2026-12-06T15:33:50 on Windows host, PowerShell 7.6.5, HEAD 84cd11fc7
+PS> & $py12 tools/packaging/build_product_inventory.py --root . --manifest config/package/development.manifest --product DEVELOPMENT --output docs/manuals/developer/evidence/dev-39/package_inventory_development.json
+DEVELOPMENT: 1230 tracked files, 88243422 bytes
+[exit 0]
+
+PS> & $py12 tools/packaging/build_product_inventory.py --root . --manifest config/package/lean.manifest --product LEAN --output docs/manuals/developer/evidence/dev-39/package_inventory_lean.json
+LEAN: 3 tracked files, 170 bytes
+[exit 0]
+
+PS> & $py12 tools/packaging/build_product_inventory.py --root . --manifest config/package/educational.manifest --product EDUCATIONAL --output docs/manuals/developer/evidence/dev-39/package_inventory_educational.json
+EDUCATIONAL: 78 tracked files, 54454848 bytes
+[exit 0]
+
+PS> & $py12 tools/packaging/build_product_inventory.py --root . --manifest config/package/professional.manifest --product PROFESSIONAL --output docs/manuals/developer/evidence/dev-39/package_inventory_professional.json
+PROFESSIONAL: 3 tracked files, 170 bytes
+[exit 0]
+

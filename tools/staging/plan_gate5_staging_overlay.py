@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: staging
+# layer: tool
+# owns: the Gate 5 selective overlay plan, compared by blob identity to the clean staging HEAD
+# project: project.x64base.runtime
+# lane: AIF-092
+# owner: member.derald
+# status: candidate
+# entry: python tools/staging/plan_gate5_staging_overlay.py --repo-root . --staging-root C:\x64base --output-root <dir> --delta-candidate <file> --expected-delta-sha256 <sha256> --preservation-root <dir> --expected-head <sha>
+# invoked_by: manual, tools/staging/test_plan_gate5_staging_overlay.py
 from __future__ import annotations
 
 import argparse

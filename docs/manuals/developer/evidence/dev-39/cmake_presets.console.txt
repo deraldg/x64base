@@ -1,0 +1,47 @@
+# captured 2026-12-06T15:33:47 on Windows host, PowerShell 7.6.5, HEAD 84cd11fc7
+PS> cmake --list-presets
+Available configure presets:
+
+  "core"                     - Portable core (system dependencies)
+  "core-vcpkg"               - Portable core (vcpkg)
+  "windows-core"             - Windows lean table-only (MSVC + vcpkg)
+  "windows-lean-table"       - Windows LEAN + table-only + pydottalk
+  "windows-lean-lmdb"        - Windows LEAN + LMDB index
+  "windows-educational-lmdb" - Windows EDUCATIONAL + LMDB index
+  "windows-development-lmdb" - Windows DEVELOPMENT + LMDB index
+  "index-vcpkg"              - Core plus LMDB indexing (vcpkg)
+  "pro-md"                   - DotTalk++ development (MSVC, /MD, TV + index)
+  "pro-md-labtalk"           - DotTalk++ + pydottalk development (MSVC, /MD)
+  "ansi-mt"                  - ANSI (MSVC, /MT, no TV)
+  "wsl"                      - WSL (Linux, Ninja, no TV)
+[exit 0]
+
+PS> cmake --list-presets=build
+Available build presets:
+
+  "core"
+  "core-vcpkg"
+  "windows-core"
+  "windows-lean-table"
+  "windows-lean-lmdb"
+  "windows-educational-lmdb"
+  "windows-development-lmdb"
+  "index-vcpkg"
+  "pro-md-Release"
+  "pro-md-labtalk-Release"
+  "ansi-mt-Release"
+  "wsl-Release"
+  "wsl-lean"
+  "wsl-gui-core"
+[exit 0]
+
+PS> ctest --preset pro-md-Release -N -R package_manifest
+Test project D:/code/ccode/build
+  Test #3: package_manifest_lean
+  Test #4: package_manifest_professional
+  Test #5: package_manifest_educational
+  Test #6: package_manifest_development
+
+Total Tests: 4
+[exit 0]
+

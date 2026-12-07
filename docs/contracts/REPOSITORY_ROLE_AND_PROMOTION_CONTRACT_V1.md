@@ -4,6 +4,11 @@ Status: source-defined, mechanically guarded.
 Declared by: x64base maintainer.
 Effective: 2026-07-27.
 Owner: `member.derald`.
+Amended 2026-12-06 (dev-39, owner ruling "fix them in the dev-39 commit"):
+rules 7-8 now describe the single overlay lane that has carried engine source
+since 2026-09-12; Tag Convention rules 2 and 4 and a note under rule 10 record
+the measured release-tag practice (cut on `main` in `C:\x64base`). Review
+needed.
 
 ## Purpose
 
@@ -71,16 +76,22 @@ directly onto the published history. The other two roots never touch it.
 5. Never push `development` to `main`, including an explicit refspec such as
    `development:main`.
 6. Never merge the `development` branch into `main`.
-7. A temporary source-promotion branch, when explicitly authorized, is created
-   from `main` in the sterilized staging workflow. It receives only the reviewed
-   source slice, is cold-clone tested, and is merged into staging `main`.
-   It is not the `development` branch and must not contain unrelated development
-   history. The managed hook remains fail-closed on non-`main` staging branches
-   unless the operator explicitly sets `X64BASE_ALLOW_STAGING_BRANCH=1` for an
-   authorized `promotion/*` branch.
-8. Publication remains selective. Data and documentation projections follow
-   `PROMOTE.manifest`; source promotion follows the reviewed, main-based source
-   lane. Neither lane authorizes a blanket copy or development-to-main merge.
+7. **Engine source travels in the same overlay as everything else** (amended
+   2026-12-06 to match `PROMOTION_PROCESS.md` section 2, amended 2026-09-12).
+   `PROMOTE.manifest` carries `src/**`, `include/**` and `bindings/**`
+   (`PROMOTE.manifest:181-183`) and the build configuration, and
+   `tools/staging/rebuild-staging.ps1` copies their tracked FILES, never
+   development history, so the overlay cannot inherit the `development` branch.
+   The gating staging build (`PROMOTION_PROCESS.md` section 5 step 3) is the
+   cold-clone certification. The separate main-based source-promotion branch
+   this rule used to describe is retired; it had not run since 2026-08-09. The
+   managed hook still fails closed on non-`main` staging branches unless the
+   operator sets `X64BASE_ALLOW_STAGING_BRANCH=1` for an authorized
+   `promotion/*` branch.
+8. Publication remains selective: source, data and documentation all follow
+   `PROMOTE.manifest`, an allow-list intersected with `git ls-files` in
+   development. Nothing authorizes a blanket copy or a development-to-main
+   merge.
 9. Branch creation, commit, push, merge, reset, cleaning, or publication still
    requires explicit maintainer authorization for the current task.
 10. **A TAG MAY BE PUSHED FROM `D:\\code\\ccode` ONLY UNDER FOUR CONDITIONS,
@@ -90,6 +101,15 @@ directly onto the published history. The other two roots never touch it.
     branch-cut. Deletion of any ref stays refused. Cutting a GitHub RELEASE is
     outside this rule -- a release is a publication act and goes through the
     staging workflow.
+
+    **Measured practice, recorded 2026-12-06 (dev-39).** Release tags are not
+    pushed from `D:\code\ccode`. `v1.1.0-beta`, `v1.2.0-beta` and `v1.3.0-beta`
+    were cut in `C:\x64base` on `main` and pushed from there; the guard's tag
+    arm (`repository_role_guard.py:497-562`) checks the same four conditions
+    against `origin/<declared branch>`, which in staging is `origin/main`. But
+    `C:\x64base\.git\hooks` held only sample files on 2026-12-06, so in staging
+    the conditions are not currently enforced -- and `v1.1.0-beta` is a
+    LIGHTWEIGHT tag. The release procedure is `PROMOTION_PROCESS.md` section 10.
 
     The safety property is the second condition: **a tag can never be the thing
     that publishes a commit.** It may only name history that is already on the
@@ -128,10 +148,19 @@ version-series tag is `v0.5.0`, dated 2025-09-06.
    `CMakeLists.txt`'s `project(... VERSION ...)` is the single declaration that
    `check-version-coherence` already enforces on every commit. A tag whose
    number disagrees with it is a second answer to a settled question.
+   **Measured form (2026-12-06):** `project()` declares `X.Y` only
+   (`CMakeLists.txt:24`, `VERSION 1.3`), and the release tag adds a patch
+   number and the maturity word from `DOTTALKPP_MATURITY`
+   (`CMakeLists.txt:88`): `v1.3.0-beta`. The `X.Y` must equal the authority;
+   the `.Z` and `-<maturity>` are supplied by the person cutting the tag. No
+   gate compares the tag name to either value today.
 3. **Tags are ANNOTATED, never lightweight.** A snapshot with no message is a
    date and a hash, which is what the log already gives you. The message says
    what the tree could do at that commit and what was still open.
-4. **A tag is cut from a CLEAN tree that is level with `origin/development`.**
+4. **A tag is cut from a CLEAN tree that is level with its clone's declared
+   branch on origin** -- `origin/development` in `D:\code\ccode`, and for a
+   RELEASE tag `origin/main` in `C:\x64base`, which is where every v1 release
+   tag was measured to be cut (2026-12-06; see rule 10's note).
    A tag on unpushed or dirty state names a commit nobody else can fetch.
    RULE 10 ENFORCES THIS MECHANICALLY: the guard requires the tag's target to
    be reachable from `origin/<declared branch>`, so a tag on unpushed work is

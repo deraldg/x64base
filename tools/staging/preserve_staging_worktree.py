@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: staging
+# layer: tool
+# owns: the byte-verified backup of C:\x64base dirty files before a staging rebuild
+# project: project.x64base.runtime
+# lane: AIF-092
+# owner: member.derald
+# status: candidate
+# entry: python tools/staging/preserve_staging_worktree.py --staging-root C:\x64base --repo-root . --output-root <dir> --baseline-csv <csv> --expected-head <sha>
+# invoked_by: manual, tools/staging/execute_gate5_staging_rebuild.py, tools/staging/test_preserve_staging_worktree.py
 from __future__ import annotations
 
 import argparse

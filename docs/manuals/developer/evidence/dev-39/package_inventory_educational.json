@@ -1,0 +1,401 @@
+{
+  "schema": "dottalk-product-inventory-v1",
+  "inventory_scope": "tracked_source_inputs",
+  "product": "EDUCATIONAL",
+  "project_license": "To be determined.",
+  "source_manifest": "config/package/educational.manifest",
+  "file_count": 78,
+  "total_bytes": 54454848,
+  "files": [
+    {
+      "path": "dottalkpp/bin/dottalkpp.ini",
+      "size": 2,
+      "sha256": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6"
+    },
+    {
+      "path": "dottalkpp/bin/init.ini",
+      "size": 168,
+      "sha256": "394ee9d74a71f18c6c6f026341aba0300a793e61ff15bae131ee0f074928302e"
+    },
+    {
+      "path": "dottalkpp/bin/shutdown.ini",
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "dottalkpp/data/dbf/help/cmd_args.dbf",
+      "size": 261751,
+      "sha256": "d6fe0b4468986b8136bf886b51c5696d86ebb2b72a0800da674c3a2b1750176f"
+    },
+    {
+      "path": "dottalkpp/data/dbf/help/cmd_args.dtx",
+      "size": 4096,
+      "sha256": "06e393c255e0f0dfd027f43de6bf672ab3626828cdf2be44c15ab66433d271a5"
+    },
+    {
+      "path": "dottalkpp/data/dbf/help/commands.dbf",
+      "size": 42500,
+      "sha256": "543b3a675e7dcd858dca82faa0d43986f31ded4ce5a87b95e1e20c9e56e5d999"
+    },
+    {
+      "path": "dottalkpp/data/dbf/help/commands.dtx",
+      "size": 4096,
+      "sha256": "06e393c255e0f0dfd027f43de6bf672ab3626828cdf2be44c15ab66433d271a5"
+    },
+    {
+      "path": "dottalkpp/data/dbf/help/help_artifacts.dbf",
+      "size": 1380542,
+      "sha256": "a5fdaead3d5281d03d3f00621abe6fcf585d122572db0ef9187aa2ff3e18450b"
+    },
+    {
+      "path": "dottalkpp/data/dbf/help/help_artifacts.dbt",
+      "size": 3352576,
+      "sha256": "385cb9a45e9f0a6b6541e33ac9bd101493b67786348e5e5cc901065f3889fd8b"
+    },
+    {
+      "path": "dottalkpp/data/dbf/help/help_artifacts.dtx",
+      "size": 4096,
+      "sha256": "06e393c255e0f0dfd027f43de6bf672ab3626828cdf2be44c15ab66433d271a5"
+    },
+    {
+      "path": "dottalkpp/data/dbf/help/help_line.dbf",
+      "size": 3835157,
+      "sha256": "310c9877bff9384eeee7f1eda50ff6140ae5d10cb40c24e405b75427ff39da6f"
+    },
+    {
+      "path": "dottalkpp/data/dbf/help/help_section.dbf",
+      "size": 1012430,
+      "sha256": "e62448dbb63f734f6e22674b5b343f38c3891f8e66fb7b7be9e3fb791c6ad993"
+    },
+    {
+      "path": "dottalkpp/data/dbf/help/help_topic.dbf",
+      "size": 218555,
+      "sha256": "315fe0b8e38c8af131d2f829a320c5336dbabe55615509e7813b86a6d3779696"
+    },
+    {
+      "path": "dottalkpp/data/dbf/x32/BUILDING.dbf",
+      "size": 474,
+      "sha256": "e6718e166acbc7db1832d8fcfa8bd4efb76b52b9d5e0f2e7f02f5fd32e491f2d"
+    },
+    {
+      "path": "dottalkpp/data/dbf/x32/CLASSES.dbf",
+      "size": 12722,
+      "sha256": "d218de259c38e23d1d4d990f9b0b81aaec9a16330dcd1f687bb94805cae3efbb"
+    },
+    {
+      "path": "dottalkpp/data/dbf/x32/COURSES.dbf",
+      "size": 6662,
+      "sha256": "a0307f11bb04ce9625e82a42cad5a6b7873841b3db84fbed35a3f29bec5642be"
+    },
+    {
+      "path": "dottalkpp/data/dbf/x32/DEPT.dbf",
+      "size": 548,
+      "sha256": "2b3e97d21a294ba2779cdd066cbe75b812cfe68af579ec9d6a0c64e0d71b662e"
+    },
+    {
+      "path": "dottalkpp/data/dbf/x32/ENROLL.dbf",
+      "size": 26980,
+      "sha256": "e814aa4780ac4e16042da8c39e17a44dd24ab13b1bc8933ea0820b5bc33cb5e9"
+    },
+    {
+      "path": "dottalkpp/data/dbf/x32/MAJORS.dbf",
+      "size": 718,
+      "sha256": "c8a49dc49da5edb07f552374cf27d1c29d8a6e61f89093b1f3a052797a3e6a14"
+    },
+    {
+      "path": "dottalkpp/data/dbf/x32/ROOMS.dbf",
+      "size": 670,
+      "sha256": "a3cd99180100e5c9a82ad26c9b73fd9c339d573e76dcf969c9776b9f777feb00"
+    },
+    {
+      "path": "dottalkpp/data/dbf/x32/STUDENTS.dbf",
+      "size": 22122,
+      "sha256": "e588c99aff9fecdd3c2961a68f8672aa9059fce9bde8318ba6140311576441fd"
+    },
+    {
+      "path": "dottalkpp/data/dbf/x32/STUDENTS64.dbf",
+      "size": 22427,
+      "sha256": "a35cfc1945b00fd99e1484e14697a01f48f28170c7295921d740381acf5f4283"
+    },
+    {
+      "path": "dottalkpp/data/dbf/x32/STUD_MAJ.dbf",
+      "size": 4330,
+      "sha256": "033fdc9c3d10baddd4fe01db561d3530259958d23c716266e3f24485abe62a39"
+    },
+    {
+      "path": "dottalkpp/data/dbf/x32/TASSIGN.dbf",
+      "size": 5130,
+      "sha256": "1c2bb2126f8b2705071c518c9b488ff492ea9a12401f926458212f66d731811c"
+    },
+    {
+      "path": "dottalkpp/data/dbf/x32/TEACHERS.dbf",
+      "size": 2158,
+      "sha256": "8b7d6f3105c915d0b25623b2d422707369b4fa247a56417f4e11685b21629eaa"
+    },
+    {
+      "path": "dottalkpp/data/dbf/x32/TERMS.dbf",
+      "size": 199,
+      "sha256": "af9deb5327b223f8be2f43340a25cfbb9494484caffd9cc982c5383403ea022b"
+    },
+    {
+      "path": "dottalkpp/data/help/CMD_ARGS.dbf",
+      "size": 338205,
+      "sha256": "a118f98307011250434402c3285e722053e8c1a2925600faac670a1c72631203"
+    },
+    {
+      "path": "dottalkpp/data/help/CMD_ARGS.dtx",
+      "size": 4096,
+      "sha256": "06e393c255e0f0dfd027f43de6bf672ab3626828cdf2be44c15ab66433d271a5"
+    },
+    {
+      "path": "dottalkpp/data/help/COMMANDS.dbf",
+      "size": 49010,
+      "sha256": "06182c0f687e5d93216d3b6972aa4c5d972c23303fb3fe2f5f0c4adab129c96a"
+    },
+    {
+      "path": "dottalkpp/data/help/COMMANDS.dtx",
+      "size": 4096,
+      "sha256": "06e393c255e0f0dfd027f43de6bf672ab3626828cdf2be44c15ab66433d271a5"
+    },
+    {
+      "path": "dottalkpp/data/help/DATA_INDEX_README.txt",
+      "size": 3074,
+      "sha256": "8b22408804a9af610fa3fd9fc63a103fb7a9fb9b8f2bb0c7e645f05c1a536bd3"
+    },
+    {
+      "path": "dottalkpp/data/help/FULL/help_artifacts.dbf",
+      "size": 304697,
+      "sha256": "efe4ae084e0689e60831918db27bfbf300ef3cb8dc23c81f39080cfd99e633f4"
+    },
+    {
+      "path": "dottalkpp/data/help/FULL/help_artifacts.dbt",
+      "size": 630784,
+      "sha256": "3801f0bfb4f6a4e21eb29aead41f6c96f030c7efeb023da72cac1f4643de6ada"
+    },
+    {
+      "path": "dottalkpp/data/help/HELP_ARTIFACTS.dbf",
+      "size": 3032375,
+      "sha256": "40c2b0930cd5ff6d25d069f66bfcac59bfe92c664c0eccc90ba165358765ccce"
+    },
+    {
+      "path": "dottalkpp/data/help/HELP_ARTIFACTS.dtx",
+      "size": 4096,
+      "sha256": "06e393c255e0f0dfd027f43de6bf672ab3626828cdf2be44c15ab66433d271a5"
+    },
+    {
+      "path": "dottalkpp/data/help/HELP_ARTIFACT_LOCALE.dbf",
+      "size": 10489,
+      "sha256": "f5e558a787250b5e83685593995856afec0e2fd6d10c950f33bdca52531de491"
+    },
+    {
+      "path": "dottalkpp/data/help/HELP_LINE.dbf",
+      "size": 9474995,
+      "sha256": "615e53e869839960c45f453107315150a26ef04d75057a3750a7c229ff12b589"
+    },
+    {
+      "path": "dottalkpp/data/help/HELP_LINE_LOCALE.dbf",
+      "size": 45257,
+      "sha256": "4b84359f1635daf2c1a7c644610630ebf2d876ee3f25c4ccbc234285a4e664ee"
+    },
+    {
+      "path": "dottalkpp/data/help/HELP_LINE_LOCALE.dtx",
+      "size": 4096,
+      "sha256": "06e393c255e0f0dfd027f43de6bf672ab3626828cdf2be44c15ab66433d271a5"
+    },
+    {
+      "path": "dottalkpp/data/help/HELP_SECTION.dbf",
+      "size": 2293323,
+      "sha256": "e886bde985c2e06ffca8047ed2acfcb4897b9c195b9c05aea187da28aa23bc2d"
+    },
+    {
+      "path": "dottalkpp/data/help/HELP_SECTION_LOCALE.dbf",
+      "size": 15301,
+      "sha256": "3019d14a44b74e34fbb5d12c8d597abf7ba2a56f96e6edbb059b3a6698f78f87"
+    },
+    {
+      "path": "dottalkpp/data/help/HELP_TOPIC.dbf",
+      "size": 349096,
+      "sha256": "25d9887cc0c67a731720027411a66ce479211af116ca3aa20bef444ac39332c3"
+    },
+    {
+      "path": "dottalkpp/data/help/HELP_TOPIC_LOCALE.dbf",
+      "size": 21338,
+      "sha256": "68bdc0f6d54c4388efafb0cde1580454cbb2c3ec793c84d76be3df5cc2d70558"
+    },
+    {
+      "path": "dottalkpp/data/help/MINEALL/help_artifacts.dbf",
+      "size": 304697,
+      "sha256": "efe4ae084e0689e60831918db27bfbf300ef3cb8dc23c81f39080cfd99e633f4"
+    },
+    {
+      "path": "dottalkpp/data/help/MINEALL/help_artifacts.dbt",
+      "size": 630784,
+      "sha256": "3801f0bfb4f6a4e21eb29aead41f6c96f030c7efeb023da72cac1f4643de6ada"
+    },
+    {
+      "path": "dottalkpp/data/help/V32_help/DATA_INDEX_README.txt",
+      "size": 2935,
+      "sha256": "6dbf9e0618d04276a0c35750a25e2b111b8f892dc35584a1b1434c3c55c2debc"
+    },
+    {
+      "path": "dottalkpp/data/help/V32_help/FULL/help_artifacts.dbf",
+      "size": 304697,
+      "sha256": "efe4ae084e0689e60831918db27bfbf300ef3cb8dc23c81f39080cfd99e633f4"
+    },
+    {
+      "path": "dottalkpp/data/help/V32_help/FULL/help_artifacts.dbt",
+      "size": 630784,
+      "sha256": "3801f0bfb4f6a4e21eb29aead41f6c96f030c7efeb023da72cac1f4643de6ada"
+    },
+    {
+      "path": "dottalkpp/data/help/V32_help/MINEALL/help_artifacts.dbf",
+      "size": 304697,
+      "sha256": "efe4ae084e0689e60831918db27bfbf300ef3cb8dc23c81f39080cfd99e633f4"
+    },
+    {
+      "path": "dottalkpp/data/help/V32_help/MINEALL/help_artifacts.dbt",
+      "size": 630784,
+      "sha256": "3801f0bfb4f6a4e21eb29aead41f6c96f030c7efeb023da72cac1f4643de6ada"
+    },
+    {
+      "path": "dottalkpp/data/help/V32_help/cmd_args.dbf",
+      "size": 264926,
+      "sha256": "0a06790d838d999ffb2f33766d9b60052d798f1e5866b6e881926be3084d745b"
+    },
+    {
+      "path": "dottalkpp/data/help/V32_help/cmd_args.dbt",
+      "size": 2208256,
+      "sha256": "d9c1fa34959a22828e5b21ab4cdd4ae2a762187d8e43754e791453baade94169"
+    },
+    {
+      "path": "dottalkpp/data/help/V32_help/cmd_args.dtx",
+      "size": 4096,
+      "sha256": "06e393c255e0f0dfd027f43de6bf672ab3626828cdf2be44c15ab66433d271a5"
+    },
+    {
+      "path": "dottalkpp/data/help/V32_help/commands.dbf",
+      "size": 43025,
+      "sha256": "07760ba203e6dc9a7bd89469322c2451091e67db7bada75cefcb4124e3d673f7"
+    },
+    {
+      "path": "dottalkpp/data/help/V32_help/commands.dbt",
+      "size": 434176,
+      "sha256": "4cba1d65bfa9ac9329b8afe55d1c75161583f2fef088808b9393753603a93a8d"
+    },
+    {
+      "path": "dottalkpp/data/help/V32_help/commands.dtx",
+      "size": 4096,
+      "sha256": "06e393c255e0f0dfd027f43de6bf672ab3626828cdf2be44c15ab66433d271a5"
+    },
+    {
+      "path": "dottalkpp/data/help/V32_help/help_artifacts.dbf",
+      "size": 1400432,
+      "sha256": "e9d64eb332b356a5ae502685ca1cb30f18deeb77e63b7a15c1c79e7351a3d357"
+    },
+    {
+      "path": "dottalkpp/data/help/V32_help/help_artifacts.dbt",
+      "size": 3401216,
+      "sha256": "f5b513b3f540127185d9ea721d589feeb439d68bbf339d6749ed628042504220"
+    },
+    {
+      "path": "dottalkpp/data/help/V32_help/help_artifacts.dtx",
+      "size": 4096,
+      "sha256": "06e393c255e0f0dfd027f43de6bf672ab3626828cdf2be44c15ab66433d271a5"
+    },
+    {
+      "path": "dottalkpp/data/help/V32_help/help_line.dbf",
+      "size": 3912582,
+      "sha256": "c0e64dfbda37e35d1ea70962594603994bc74a10d2f95182f9c05b3b1edc2876"
+    },
+    {
+      "path": "dottalkpp/data/help/V32_help/help_section.dbf",
+      "size": 1027016,
+      "sha256": "945efa683376fefc91140ecdef3c505b557e6092aa653a82d8d1d446c2c2476a"
+    },
+    {
+      "path": "dottalkpp/data/help/V32_help/help_topic.dbf",
+      "size": 224574,
+      "sha256": "a448a073b411f942c4dcd2cba98c8a735289607cf83652580a09edb18fd19172"
+    },
+    {
+      "path": "dottalkpp/data/help/cmd_args.dbt",
+      "size": 2925056,
+      "sha256": "4a8776c41a5a9909c96c2e5bfa1a32f5c2bd857057d522c44d42b13182f1ca3e"
+    },
+    {
+      "path": "dottalkpp/data/help/commands.dbt",
+      "size": 500736,
+      "sha256": "6653d97ac16ad8ed8cd500cbe6b46e0930b339844984343efcf6b8d176dacfab"
+    },
+    {
+      "path": "dottalkpp/data/help/help_artifacts.dbt",
+      "size": 8292864,
+      "sha256": "c34c8cf8b9eebe4240a2c5ecc907cfd8e85056876ec3e22b5e22c2e9965c2a71"
+    },
+    {
+      "path": "dottalkpp/data/indexes/x32/BUILDING.cnx",
+      "size": 4256,
+      "sha256": "a8a1f8bf987081f2b41a7e0e86d4a1e952a232a0766f55e2fb8e14f5408ecba9"
+    },
+    {
+      "path": "dottalkpp/data/indexes/x32/CLASSES.cnx",
+      "size": 8736,
+      "sha256": "1dcf8f5ec51f257ffb549532c777fa02044a86fe73ea07ad4cef3ffcdf4bfebd"
+    },
+    {
+      "path": "dottalkpp/data/indexes/x32/COURSES.cnx",
+      "size": 5152,
+      "sha256": "e621c593d2189a76177dc10901f6496204d8a1cba7938dd43a0b98f103ed7e8a"
+    },
+    {
+      "path": "dottalkpp/data/indexes/x32/DEPT.cnx",
+      "size": 4264,
+      "sha256": "a5070b58f8869b63b62679fb475adb083ffd17b95faa9b5d70bf3e27092e88f7"
+    },
+    {
+      "path": "dottalkpp/data/indexes/x32/ENROLL.cnx",
+      "size": 9840,
+      "sha256": "ebe1d63ae7c95d45891b30d20449cfba790c036d15a5e0b715eef13a2a834876"
+    },
+    {
+      "path": "dottalkpp/data/indexes/x32/MAJORS.cnx",
+      "size": 4448,
+      "sha256": "e8027c5a0d5d8c095b0eb473d474a3b87f887be0f375a821a207ae0053f5942a"
+    },
+    {
+      "path": "dottalkpp/data/indexes/x32/ROOMS.cnx",
+      "size": 4592,
+      "sha256": "4dc0358c3584bb19085dc20a3f4958b11684d6cd101957058a7e0e3b6fcdf317"
+    },
+    {
+      "path": "dottalkpp/data/indexes/x32/STUDENTS.cnx",
+      "size": 129472,
+      "sha256": "2ab600abcc3ee4ec9e88d2771467cf06d7aa2c960d451aeec941bb4f21edf866"
+    },
+    {
+      "path": "dottalkpp/data/indexes/x32/STUD_MAJ.cnx",
+      "size": 5952,
+      "sha256": "3558ecdffe5ba73c9e1412de395299547eeed569bfe81839f4bc69465e1c25aa"
+    },
+    {
+      "path": "dottalkpp/data/indexes/x32/TASSIGN.cnx",
+      "size": 5952,
+      "sha256": "c80cceedb821c28276045bfc31a90dd40592db2c451e3b3a4d194b7574c09154"
+    },
+    {
+      "path": "dottalkpp/data/indexes/x32/TEACHERS.cnx",
+      "size": 4928,
+      "sha256": "53d196a327f94b407ff6f61a444c871f0834107084eae10d33484d8e4b1383ca"
+    },
+    {
+      "path": "dottalkpp/data/indexes/x32/TERMS.cnx",
+      "size": 4236,
+      "sha256": "e1c6a048ff5d71c70e71c47f7fb6bdd6d9fecaf41300abd486a9a3d3e43a692b"
+    },
+    {
+      "path": "dottalkpp/data/workspaces/mcc_x32.dtschema",
+      "size": 1058,
+      "sha256": "8ca5c29e42558965ee0fd87a1a29c742a6ef51233aa31be35ce067233b9b19ce"
+    }
+  ]
+}

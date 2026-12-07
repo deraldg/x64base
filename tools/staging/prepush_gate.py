@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: staging
+# layer: gate
+# owns: the change-set gate run from the pre-commit hook, and the hook installer
+# project: project.x64base.runtime
+# lane: AIF-050
+# owner: member.derald
+# status: candidate
+# entry: python tools/staging/prepush_gate.py
+# invoked_by: hook
 """
 prepush_gate.py -- mechanical enforcement of the AI_PORTAL Pre-Push Gate.
 

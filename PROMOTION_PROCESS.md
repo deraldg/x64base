@@ -97,10 +97,18 @@ Run from `D:\code\ccode` unless noted.
 1. **Land changes on `development`.** Commit real work to the `development`
    branch. Never author directly in `C:\x64base`. Pushing `development` updates
    the integration branch only; it does not publish to `main`.
-2. **Rebuild staging.** `tools/staging/rebuild-staging.ps1` clones `github/main`
-   into `C:\x64base` (baseline), preserves the committed baseline + dirty layer
-   in verified escrow, then overlays every `PROMOTE.manifest` match from
-   development, applying `.gitignore` as a guard.
+2. **Rebuild staging.** `tools/staging/rebuild-staging.ps1` is report-only
+   unless `-Execute` (`rebuild-staging.ps1:477-480`). With `-Execute` it clones
+   `github/main` into `C:\x64base` if there is no clone (`:222-237`); with
+   `-Fresh -Execute` it first hash-verifies a recovery escrow made by
+   `create_public_baseline_escrow.py` (`:96-212`, it does not create one),
+   resets staging to `origin/main` and restores the preserved dirty and ignored
+   layers (`:238-281`). It then overlays every `PROMOTE.manifest` match that
+   `git ls-files` reports as TRACKED in development (`:284-358`, OI-018,
+   `651ce911a`). **`.gitignore` is not the guard and is never opened** -- this
+   step said it was until 2026-12-06, which section 4 rule 3 already recorded
+   as never true. Untracked matches are dropped and listed; tracked files with
+   uncommitted edits are published anyway and listed as DIRTY (`:405-444`).
 3. **Build + smoke in staging. GATING -- do not push on a tree that did not
    build.** Build `C:\x64base` and run the release-style smoke/proof if
    path-sensitive runtime behavior matters. Since 2026-09-12 the overlay carries
@@ -221,3 +229,73 @@ Target state: after a promotion run, off-allow-list DIFF = 0 and no
    See `claude/TRIAGE_THE_915_OFF_PROJECTION_FILES_ON_MAIN.md`.
 4. **Purge** the `__pycache__` (58) and `messaging`/`metadata` (41) files now in
    `main`.
+
+## 10. Release
+
+_Added 2026-12-06 (dev-39). This section records the release flow AS MEASURED
+for v1.1.0-beta, v1.2.0-beta and v1.3.0-beta; it does not invent steps. Anything
+the tree and the GitHub release records cannot show is marked **owner to
+confirm**. Evidence: `docs/manuals/developer/evidence/dev-39/`._
+
+A release is a promotion (section 5) followed by a tag. The tag, not a branch
+push, is what builds the download.
+
+1. **Prepare in development, then promote.** Bump `project(DotTalkpp VERSION
+   X.Y)` in `CMakeLists.txt:24` and write `RELEASE_NOTES.md` and `CHANGELOG.md`
+   in a commit on `development` (measured: `f2e809b36` "Release 1.2 beta" and
+   `87f50ac60` "Release 1.3 beta", each before its tag), then promote through
+   section 5 so the tagged `main` commit carries them. The display label is
+   derived, not typed: `DOTTALKPP_MATURITY` (`CMakeLists.txt:88`, default
+   `beta`) plus the version gives "beta 1.d" (`CMakeLists.txt:60-84`).
+   **Measured gap:** `CHANGELOG.md` gained its 1.2.0-beta entry only in the
+   1.3 commit (`87f50ac60`), two days after 1.2 shipped; `RELEASE_NOTES.md` is
+   overwritten per release and keeps the previous release only as a "Changes
+   in" section. Whether CHANGELOG must be updated in the same commit as the
+   VERSION bump: **owner to confirm**.
+2. **Tag on `main`, in `C:\x64base`.** Name `vX.Y.Z-<maturity>`, for example
+   `v1.3.0-beta`: the version authority's `X.Y`, a patch number, and the
+   maturity word. The tag is ANNOTATED with a one-line subject ("x64base 1.3
+   beta (beta 1.d)"). Measured: v1.2.0-beta and v1.3.0-beta are annotated tags
+   on staging `main` (`git -C C:\x64base cat-file -t` gives `tag`; v1.3.0-beta
+   peels to `336740829`, staging HEAD). **v1.1.0-beta is lightweight**
+   (`cat-file -t` gives `commit`), which the tag convention in
+   `docs/contracts/REPOSITORY_ROLE_AND_PROMOTION_CONTRACT_V1.md` forbids.
+   Nothing checks that the tag's `X.Y` equals `project(VERSION)` or that its
+   suffix equals `DOTTALKPP_MATURITY`.
+3. **Push the tag** from `C:\x64base`. `repository_role_guard.py` would enforce
+   annotated / already-published-on-`origin/main` / never-moved
+   (`repository_role_guard.py:497-562`), but only where its hook is installed.
+   Measured 2026-12-06: `C:\x64base\.git\hooks` holds only `*.sample` files, so
+   in staging those tag rules are currently unenforced. Whether staging should
+   carry the hooks: **owner to confirm**.
+4. **`release.yml` builds a DRAFT.** On a `v*` tag push
+   (`.github/workflows/release.yml:40`) a `windows-2022` runner configures
+   `pro-md` with features `tv;index;sqlite-tool` (`:68`), builds and runs
+   `ctest` (`:71-72`), runs `cmake --install` into
+   `stage/x64base-<tag>-windows-x64` (`:77`), copies `LICENSE`, `README.md`,
+   `CHANGELOG.md` and `RELEASE_NOTES.md` (`:78`), zips it (`:79`), writes
+   `<zip>.sha256` from `Get-FileHash` (`:80`), and runs `gh release create
+   --draft --notes-file RELEASE_NOTES.md` (`:88-93`). It runs none of the house
+   gates (the banner at the top of the file says so).
+5. **Publish by hand and mark it prerelease.** The workflow passes no
+   `--prerelease`, yet all three v1 releases are published prereleases
+   (`gh release view`): v1.3.0-beta was tagged 2026-12-06 11:21 -08:00 and
+   published 19:41:35Z, so a person published the draft and set prerelease
+   after the run. How (web UI or `gh release edit`) and what is checked first:
+   **owner to confirm**. The published zip's SHA-256 is recorded in
+   `docs/manuals/user/install.md` (v1.3.0-beta: `3194bb34...`, equal to the
+   GitHub asset digest).
+6. **Upgrade note.** When a release changes something an existing install must
+   act on, `RELEASE_NOTES.md` carries an "Upgrading from <previous>" section
+   (1.3: LMDB environments with numeric keys must be rebuilt, run
+   `.\start.ps1 -FirstRun` once or `BUILDLMDB`). `start.ps1 -FirstRun`
+   (`tools/packaging/start.ps1:42-57`) runs the MCC x64 and Cascade ERP index
+   builds. Whether every release that changes an on-disk format MUST carry
+   this section: **owner to confirm**.
+
+**ODBC driver releases are a separate family.** Tags `odbc-v<version>-lmdb`
+and `odbc-v<version>-nolmdb` (eight prereleases measured 2026-12-06) have no
+workflow and are built and uploaded by hand; their notes are
+`bindings/odbc/RELEASE_NOTES.md` and the driver is described in
+`docs/manuals/developer/dev/dev-37-odbc-driver.md`. Their packaging steps are
+not recorded here: **owner to confirm**.

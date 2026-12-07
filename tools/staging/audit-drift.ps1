@@ -1,3 +1,14 @@
+# @dottalk.file v1
+# subsystem: staging
+# layer: gate
+# owns: the projection audit of C:\x64base main against development and PROMOTE.manifest
+# project: project.x64base.runtime
+# lane: AIF-092
+# owner: member.derald
+# status: candidate
+# entry: pwsh tools/staging/audit-drift.ps1 -ReportOnly
+# invoked_by: manual
+
 <#
 .SYNOPSIS
   Projection audit gate: verifies main's PROMOTE.manifest projection against

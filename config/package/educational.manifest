@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: packaging
+# layer: registry
+# owns: the EDUCATIONAL product package allow-list of tracked runtime inputs
+# project: project.x64base.runtime
+# lane: AIF-120
+# owner: member.derald
+# status: candidate
+# entry: read by tools/packaging/build_product_inventory.py --manifest config/package/educational.manifest
+# invoked_by: cmake:configure (CMakeLists.txt product package block)
 # EDUCATIONAL: full tracked help plus the small x32 teaching dataset.
 dottalkpp/bin/dottalkpp.ini
 dottalkpp/bin/init.ini

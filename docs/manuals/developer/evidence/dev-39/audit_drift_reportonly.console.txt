@@ -1,0 +1,97 @@
+# captured 2026-12-06T15:33:31 on Windows host, PowerShell 7.6.5, HEAD 84cd11fc7
+PS> pwsh -NoProfile -File tools/staging/audit-drift.ps1 -ReportOnly
+Drift audit
+  dev      : D:\code\ccode
+  staging  : C:\x64base
+  manifest : D:\code\ccode\PROMOTE.manifest (121 globs)
+
+
+==== SUMMARY (projection audit) ====
+  projection files matching dev      : 2026
+  projection DRIFT (stale on main)   : 524   [GATE]
+  OFF-projection tracked on main     : 0   [GATE -> purge]
+  git-managed engine/build (skipped) : 0   (exempt class removed 2026-09-12; expect 0)
+  GONE (projection file absent in dev): 32
+  __pycache__/*.pyc                  : 0   [GATE]
+  non-publish MDO lanes on main      : 0   [GATE -> purge]
+
+Projection DRIFT (rebuild main from manifest) : 524
+    .editorconfig
+    .gitattributes
+    .github/workflows/build-windows.yml
+    .github/workflows/ci.yml
+    .github/workflows/release.yml
+    .gitignore
+    bindings/odbc/src/driver_version.hpp.in
+    bindings/odbc/src/driver_version.rc.in
+    bindings/odbc/tests/connection_test.cpp
+    bindings/odbc/vcpkg.json
+    bindings/pydottalk_diag_memo_legacy_write_sandbox.py
+    bindings/pydottalk_smoke_delete_sandbox.py
+    bindings/pydottalk_smoke_memo_legacy_mutation_sandbox.py
+    bindings/pydottalk_smoke_memo_legacy_read_sandbox.py
+    bindings/pydottalk_smoke_memo_read_sandbox.py
+    bindings/pydottalk_smoke_update_sandbox.py
+    bindings/pydottalk_smoke_write_sandbox.py
+    bindings/pydottalk_smoke.py
+    bindings/pydottalk/src/module.cpp
+    bindings/pydottalk/src/table.py
+    bindings/pydottalk/src/test_table.py
+    CMakeLists.txt
+    config/build_vectors.hpp.in
+    config/build_vectors.json.in
+    config/package/development.manifest
+    config/package/educational.manifest
+    config/package/lean.manifest
+    config/package/professional.manifest
+    config/version_stamp.hpp.in
+    datarun.ps1
+    docs/ai-friendly/DOTTALKPP_DOT_TEXT_CONVENTION.text
+    docs/system_messages.dts
+    DOTTALKPP_READER_MANUAL_V1.md
+    dottalkpp/bin/vdisk.ini
+    dottalkpp/data/datadict/DATA_DICTIONARY_EVIDENCE_RECORDS.dtx
+    dottalkpp/data/datadict/DATA_DICTIONARY_GATE_RECORDS.dtx
+    dottalkpp/data/datadict/DATA_DICTIONARY_OBJECT_ATTRIBUTES.dbf
+    dottalkpp/data/datadict/DATA_DICTIONARY_OBJECT_ATTRIBUTES.dtx
+    dottalkpp/data/datadict/DATA_DICTIONARY_RUNS.dtx
+    dottalkpp/data/datadict/datadict_canonical_rebuild_v0/_dd052_imports/ddartif_import.csv
+    ... and 484 more
+
+GONE (confirm intentionally staging-authored) : 32
+    docs/getting-started/BUILDING.md
+    dottalkpp/data/cascade_erp_build_indexes.dts
+    dottalkpp/data/cascade_erp.dts
+    dottalkpp/data/cascades.dts
+    dottalkpp/data/cmdhelp_v32.dts
+    dottalkpp/data/cmdhelp.dts
+    dottalkpp/data/comments.dts
+    dottalkpp/data/datadict.dts
+    dottalkpp/data/dbf/MyCommunityCollege.zip
+    dottalkpp/data/ddbase.dts
+    dottalkpp/data/DDICT_HELP.dts
+    dottalkpp/data/indexes/x32/students.inx
+    dottalkpp/data/locale.dts
+    dottalkpp/data/manuals.dts
+    dottalkpp/data/memo.dts
+    dottalkpp/data/messaging.dts
+    dottalkpp/data/meta.dts
+    dottalkpp/data/metadata.dts
+    dottalkpp/data/sandbox.dts
+    dottalkpp/data/scripts/commit_rollback_test.dts
+    dottalkpp/data/scripts/rebuild_large_lmdb_envs_128m_20260621.dts
+    dottalkpp/data/scripts/turbotalk.dts
+    dottalkpp/data/selfhelp.dts
+    dottalkpp/data/tests/METADATA_CONTINUATION_SMOKE_v1.dts
+    dottalkpp/data/tests/METADATA_CONTINUATION_SMOKE_v2.dts
+    dottalkpp/data/tests/METADATA_LOGICAL_SMOKE_v0.dts
+    dottalkpp/data/tests/SYSTEM_METADATA_VALIDATE_v0 (1).dts
+    dottalkpp/data/tracking.dts
+    dottalkpp/data/vfp.dts
+    dottalkpp/data/ws.dts
+    dottalkpp/data/wsl.dts
+    dottalkpp/help/SQLite Mini Guide.docx
+
+REPORT-ONLY: projection gate would FAIL.
+[exit 0]
+

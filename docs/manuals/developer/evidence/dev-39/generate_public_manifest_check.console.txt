@@ -1,0 +1,5 @@
+# captured 2026-12-06T15:33:39 on Windows host, PowerShell 7.6.5, HEAD 84cd11fc7
+PS> & $py12 tools/staging/generate_public_manifest.py --check
+generate-public-manifest: FAIL -- MANIFEST.txt does not match the tree it describes. Regenerate with --write.
+[exit 2]
+

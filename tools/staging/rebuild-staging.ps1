@@ -1,3 +1,14 @@
+# @dottalk.file v1
+# subsystem: staging
+# layer: tool
+# owns: the staging rebuild: overlays development's PROMOTE.manifest projection onto C:\x64base, report-only unless -Execute
+# project: project.x64base.runtime
+# lane: AIF-092
+# owner: member.derald
+# status: candidate
+# entry: pwsh tools/staging/rebuild-staging.ps1
+# invoked_by: manual
+
 <#
 .SYNOPSIS
     Regenerate the recoverable staging repo (C:\x64base) from its verified
@@ -14,8 +25,11 @@
         1. Verify a recovery manifest containing the exact public baseline,
            dirty-worktree preservation, and publication plan.
         2. Ensure C:\x64base is a clean clone of github/main at that baseline.
-        3. Overlay every file matched by D:\code\ccode\PROMOTE.manifest,
-           applying the .gitignore deny-list as a hard guard.
+        3. Overlay every file matched by D:\code\ccode\PROMOTE.manifest that
+           `git ls-files` reports as tracked in development (OI-018,
+           651ce911a). .gitignore is never opened; the $deny regex below is a
+           residual tripwire that must match no tracked file (see the guard
+           after the dirty check).
         4. You review the git diff, commit, and push.
 
     WHAT IT REPORTS, and both halves matter because each is a way the plan can

@@ -1,0 +1,31 @@
+# captured 2026-12-06T15:33:16 on Windows host, PowerShell 7.6.5, HEAD 84cd11fc7
+PS> git --no-pager tag -l "v*"
+v0.2.0
+v0.5.0
+v0.6.0
+v1.1.0-beta
+v4.0.0-alpha.1
+v4.2-alpha
+[exit 0]
+
+PS> git ls-remote --tags origin "v1*"
+cbb1e919003f2cb33231b2be1c492c35ce0042db	refs/tags/v1.1.0-beta
+ceba664bbd2e03138aff90c9a0f62f42bbe2ed2d	refs/tags/v1.2.0-beta
+db086d7981b210594ab05be5cec2e0c398769d30	refs/tags/v1.2.0-beta^{}
+87604e137f2745c369cec13e55f4b9da50006831	refs/tags/v1.3.0-beta
+336740829131f79fdd1c2c2531f1022185267f26	refs/tags/v1.3.0-beta^{}
+[exit 0]
+
+PS> gh release list --repo deraldg/x64base --limit 15
+x64base v1.3.0-beta	Pre-release	v1.3.0-beta	2026-12-06T19:41:35Z
+x64base ODBC driver 0.3.2 (lmdb)	Pre-release	odbc-v0.3.2-lmdb	2026-12-06T03:23:18Z
+x64base ODBC driver 0.3.2 (nolmdb)	Pre-release	odbc-v0.3.2-nolmdb	2026-12-06T03:23:12Z
+x64base ODBC driver 0.3.1 (lmdb)	Pre-release	odbc-v0.3.1-lmdb	2026-12-06T02:35:25Z
+x64base ODBC driver 0.3.1 (nolmdb)	Pre-release	odbc-v0.3.1-nolmdb	2026-12-06T02:35:14Z
+ODBC driver 0.3.0 lmdb	Pre-release	odbc-v0.3.0-lmdb	2026-12-06T01:25:29Z
+ODBC driver 0.3.0 nolmdb	Pre-release	odbc-v0.3.0-nolmdb	2026-12-06T01:25:23Z
+x64base ODBC driver 0.2.0 (nolmdb)	Pre-release	odbc-v0.2.0-nolmdb	2026-12-06T00:30:50Z
+x64base v1.2.0-beta	Pre-release	v1.2.0-beta	2026-12-04T19:42:11Z
+x64base v1.1.0-beta	Pre-release	v1.1.0-beta	2026-11-27T17:11:31Z
+[exit 0]
+

@@ -1,0 +1,9 @@
+# captured 2026-12-06T15:33:28 on Windows host, PowerShell 7.6.5, HEAD 84cd11fc7
+PS> gh release view v1.3.0-beta --repo deraldg/x64base --json tagName,isDraft,isPrerelease,publishedAt,targetCommitish,assets --jq "{tag:.tagName,draft:.isDraft,prerelease:.isPrerelease,published:.publishedAt,target:.targetCommitish,assets:[.assets[]|{name,size,digest}]}"
+{"assets":[{"digest":"sha256:3194bb341c9185e5c2248a911330327db59aa4fe41446daa200fd122da7c4c8d","name":"x64base-v1.3.0-beta-windows-x64.zip","size":10750857},{"digest":"sha256:dc93adbb45e2fb120590467d14160c0cd694314d8e903aa9a522bd3e0295ca49","name":"x64base-v1.3.0-beta-windows-x64.zip.sha256","size":103}],"draft":false,"prerelease":true,"published":"2026-12-06T19:41:35Z","tag":"v1.3.0-beta","target":"main"}
+[exit 0]
+
+PS> Select-String -Path docs/manuals/user/install.md -Pattern "3194bb341c9185e5c2248a911330327db59aa4fe41446daa200fd122da7c4c8d" | ForEach-Object { "install.md:{0}: {1}" -f $_.LineNumber, $_.Line.Trim() }
+install.md:44: `3194bb341c9185e5c2248a911330327db59aa4fe41446daa200fd122da7c4c8d`.
+[exit 0]
+

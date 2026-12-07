@@ -1,0 +1,19 @@
+# captured 2026-12-06T15:33:29 on Windows host, PowerShell 7.6.5, HEAD 84cd11fc7
+PS> git -C C:\x64base rev-parse HEAD
+336740829131f79fdd1c2c2531f1022185267f26
+[exit 0]
+
+PS> git -C C:\x64base tag -l "v1*"
+v1.1.0-beta
+v1.2.0-beta
+v1.3.0-beta
+[exit 0]
+
+PS> git -C C:\x64base --no-pager log -1 --format="%h %cs %s"
+336740829 2026-12-06 publish: beta 1.d CI fixes from development f35098eb2 (lock reader retries a transient open, index tests skip table-only builds, source policy reads the moved COMMIT core; BUILDING.md from the manuals install page)
+[exit 0]
+
+PS> git ls-remote origin "refs/tags/v1.3.0-beta^{}"
+336740829131f79fdd1c2c2531f1022185267f26	refs/tags/v1.3.0-beta^{}
+[exit 0]
+

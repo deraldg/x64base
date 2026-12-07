@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: build
+# layer: launcher
+# owns: the shared runtime layout, exe staging and Python resolution used by the root launchers
+# project: project.x64base.runtime
+# lane: AIF-118
+# owner: member.derald
+# status: candidate
+# entry: . ./launch-common.ps1 (dot-sourced, not run)
+# invoked_by: datarun.ps1, run-cli.ps1, run-erp.ps1, run-bible.ps1, run-pydottalk.ps1, run-wb.ps1, run-wb-next.ps1, launch_portal.ps1, pydottalk.ps1, tools/staging/run_capture.ps1
 Set-StrictMode -Version Latest
 
 function Get-DotTalkLayout {

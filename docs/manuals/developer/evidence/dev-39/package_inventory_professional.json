@@ -1,0 +1,26 @@
+{
+  "schema": "dottalk-product-inventory-v1",
+  "inventory_scope": "tracked_source_inputs",
+  "product": "PROFESSIONAL",
+  "project_license": "To be determined.",
+  "source_manifest": "config/package/professional.manifest",
+  "file_count": 3,
+  "total_bytes": 170,
+  "files": [
+    {
+      "path": "dottalkpp/bin/dottalkpp.ini",
+      "size": 2,
+      "sha256": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6"
+    },
+    {
+      "path": "dottalkpp/bin/init.ini",
+      "size": 168,
+      "sha256": "394ee9d74a71f18c6c6f026341aba0300a793e61ff15bae131ee0f074928302e"
+    },
+    {
+      "path": "dottalkpp/bin/shutdown.ini",
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ]
+}

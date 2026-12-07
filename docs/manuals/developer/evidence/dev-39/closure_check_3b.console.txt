@@ -1,0 +1,6 @@
+# captured 2026-12-06T15:33:38 on Windows host, PowerShell 7.6.5, HEAD 84cd11fc7
+PS> $miss = git grep -h -o -E '"[A-Za-z0-9_\\/.-]+\.dts"' -- src/cli/cmd_regression.cpp | ForEach-Object { $_.Trim('"') -replace '\\','/' } | Sort-Object -Unique | ForEach-Object { $p = "dottalkpp/data/scripts/$_"; if (-not (Test-Path "C:\x64base\$p")) { "MISSING on main: $p" } }; $miss; "registered .dts checked: " + (git grep -h -o -E '"[A-Za-z0-9_\\/.-]+\.dts"' -- src/cli/cmd_regression.cpp | Sort-Object -Unique).Count + "; missing: " + @($miss).Count
+MISSING on main: dottalkpp/data/scripts/pinocchio//wal_commit_rollback_regression.dts
+registered .dts checked: 110; missing: 1
+[exit 0]
+

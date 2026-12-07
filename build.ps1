@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: build
+# layer: launcher
+# owns: the house Windows build of the root tree with inline -D options (no preset)
+# project: project.x64base.runtime
+# lane: AIF-120
+# owner: member.derald
+# status: candidate
+# entry: .\build.ps1 -Config Release
+# invoked_by: manual
 Param(
   [ValidateSet('Debug','Release')][string]$Config = 'Release',
   [switch]$UseNinja,

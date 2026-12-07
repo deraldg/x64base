@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: staging
+# layer: tool
+# owns: the recovery-bound Gate 5 staging executor, report-only unless --execute
+# project: project.x64base.runtime
+# lane: AIF-092
+# owner: member.derald
+# status: candidate
+# entry: python tools/staging/execute_gate5_staging_rebuild.py --staging-root C:\x64base --development-root . --escrow-root <dir> --expected-escrow-manifest-sha256 <sha256> --output-root <dir>
+# invoked_by: manual, tools/staging/test_execute_gate5_staging_rebuild.py
 from __future__ import annotations
 
 import argparse
