@@ -78,6 +78,16 @@ def commands(root: Path, site_root: Path) -> list[tuple[str, list[str]]]:
                 str(content / "docs" / "engine" / "messaging-and-localization.mdx"),
             ],
         ),
+        (
+            "section_inventory",
+            [
+                python,
+                str(tools / "build_website_section_matrix.py"),
+                "--site-root",
+                str(site_root),
+                "--check",
+            ],
+        ),
     ]
 
 

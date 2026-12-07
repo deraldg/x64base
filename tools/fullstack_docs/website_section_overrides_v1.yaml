@@ -1,0 +1,191 @@
+# website_section_overrides_v1.yaml -- the hand-kept exceptions to the section matrix.
+#
+# build_website_section_matrix.py derives every page and every H2/H3 section from the
+# site and the page manifest, and applies THIS file last, so a regeneration never loses
+# an override. --check fails on an entry here whose page or anchor no longer exists.
+#
+# pages:    <route>: {content_kind, update_by, source_of_record, stale_trigger}
+# sections: "<route>#<anchor>": same keys; values not given are inherited from the page.
+#
+# source_of_record: the ccode paths whose change makes the row stale; --stale-report
+# matches them. "UNSOURCED: ..." marks a dynamic page with no tracked source path yet:
+# --check reports it as advisory and the owner decides (needs Derald).
+#
+# First cut 2026-12-07 (AIF-033 M2), review-needed. Page sources below were proposed by
+# reading each page: the repo paths the page itself cites, or the lane document that
+# owns its subject. Every path was checked to exist at 0fd77d74b.
+schema: dottalk.website.section_overrides.v1
+pages:
+  about/ai-assisted-history:
+    source_of_record: "UNSOURCED: no tracked source found (needs Derald)"
+  docs/dev/application-ui-dsl-lane:
+    source_of_record: "docs/maintenance/AIF120_UIDEF_FIRST_IMPLEMENTATION_V1.md; cmake/AddUidefWorkbench.cmake"   # lane/source owning the subject
+  docs/dev/coding-standards:
+    source_of_record: "include/dotref.hpp; tools/comments/upsert_source_comment_contract.py; tools/contracts/contract_scan.py"   # paths the page cites (3)
+  docs/dev/coined-vocabulary:
+    source_of_record: "labtalk/ai_portal/AI_GLOSSARY_V1.md; tools/fullstack_docs/glossary_sync.py"   # paths the page cites (2)
+  docs/dev/contribution-guide:
+    source_of_record: "CONTRIBUTING.md; docs/manuals/developer/dev/dev-17-contributor-rules.md"   # lane/source owning the subject
+  docs/dev/developer-handbook:
+    source_of_record: "bindings/pydottalk; docs/database; docs/gui; src/cli; src/datadict; src/memo; src/xbase; src/xindex"   # paths the page cites (8)
+  docs/dev/developer-profile:
+    source_of_record: "labtalk/LABTALK_DEVELOPER_PROFILE_v0.md"   # lane/source owning the subject
+  docs/dev/experimental:
+    source_of_record: "UNSOURCED: no tracked source found (needs Derald)"
+  docs/dev/full-stack-documentation-push:
+    source_of_record: "docs/maintenance/lanes/full_stack_documentation"   # lane/source owning the subject
+  docs/dev/help-message-selfdoc-dfd:
+    source_of_record: "labtalk/diagrams"   # paths the page cites (1)
+  docs/dev/historical-family-tree:
+    source_of_record: "UNSOURCED: no tracked source found (needs Derald)"
+  docs/dev/important-documents:
+    source_of_record: "labtalk/ai_portal/PORTAL_SEARCH_MAP_V1.md"   # lane/source owning the subject
+  docs/dev/manual-assembly:
+    source_of_record: "tools/manualgen/assemble_manual.py"   # lane/source owning the subject
+  docs/dev/naming-conventions:
+    source_of_record: "dottalkpp/data/scripts/calc_write_test.dts; dottalkpp/data/scripts/canaries/rel_enum_x64.dts; dottalkpp/data/scripts/canaries/smartlist_order_matrix.dts; include/dotref.hpp; include/sql_ref.hpp; include/workspace/relation_state.hpp; src/cli/cmd_browse.cpp; src/cli/cmd_browser.cpp; src/cli/cmd_calc.cpp; src/cli/cmd_calcwrite.cpp; src/cli/cmd_ddl.cpp; src/cli/cmd_fieldmgr.cpp; src/cli/cmd_importsql.cpp; src/cli/cmd_rel.cpp; src/cli/cmd_relations.cpp; src/cli/cmd_replace.cpp; src/cli/cmd_replace_multi.cpp; src/cli/cmd_schemas.cpp; src/cli/cmd_set.cpp; src/cli/cmd_set_relation.cpp; src/cli/cmd_setindex.cpp; src/cli/cmd_setorder.cpp; src/cli/cmd_smartlist.cpp; src/cli/cmd_sql.cpp; src/cli/cmd_sql_select.cpp; src/cli/cmdhelp.cpp; src/cli/rel_enum_engine.cpp; src/cli/relations_status.cpp; src/cli/settings.cpp; src/cli/smartlist_output.cpp; src/cli/smartlist_query.cpp; src/dli/replace_api.cpp; src/sqlite/sqlite_adapter.cpp"   # paths the page cites (33)
+  docs/dev/onboarding-guide:
+    source_of_record: "UNSOURCED: no tracked source found (needs Derald)"
+  docs/dev/project-truth:
+    source_of_record: "docs/manuals/developer/dev/dev-00-evidence-rules.md; docs/manuals/developer/dev/dev-01-project-identity.md"   # lane/source owning the subject
+  docs/dev/public-site-architecture:
+    source_of_record: "docs/contracts/WEBSITE_SELFDOC_PUBLICATION_CONTRACT_V1.md"   # lane/source owning the subject
+  docs/dev/recursive-co-development:
+    source_of_record: "labtalk/docs/co-development/recursive_coproject_model_v1.md"   # paths the page cites (1)
+  docs/dev/selfdoc-feed-pipeline:
+    source_of_record: "docs/manuals/developer/generated/x64base_engine_feature_crosswalk_manual_section_v1.md; labtalk/reports/selfdoc/x64base_engine_feature_crosswalk_v1.csv; labtalk/reports/selfdoc/x64base_engine_feature_crosswalk_v1.md"   # paths the page cites (3)
+  docs/dev/selfdoc-website-publication:
+    source_of_record: "docs/contracts/WEBSITE_SELFDOC_PUBLICATION_CONTRACT_V1.md"   # lane/source owning the subject
+  docs/dev/site-improvement-plan:
+    source_of_record: "UNSOURCED: no tracked source found (needs Derald)"
+  docs/dev/third-party-acknowledgements:
+    source_of_record: "vcpkg.json; docs/ai-friendly/GNUCOBOL_ACKNOWLEDGEMENT_AND_TOOLCHAIN_V1.md"   # lane/source owning the subject
+  docs/dottalk/curriculum:
+    source_of_record: "UNSOURCED: no tracked source found (needs Derald)"
+  docs/dottalk/examples:
+    source_of_record: "UNSOURCED: no tracked source found (needs Derald)"
+  docs/dottalk/language-guide:
+    source_of_record: "src/cli/shell_commands.cpp; docs/manuals/user/core-commands.md"   # lane/source owning the subject
+  docs/dottalk/sdlc:
+    source_of_record: "docs/maintenance/DOTTALKPP_SDLC_CHARTER_v0.md; docs/maintenance/diagrams/DOTTALKPP_SDLC_DIAGRAMS_v0.md; docs/planning/SDLC_PDLC_PLANNING_ADOPTION_v0.md"   # paths the page cites (3)
+  docs/engine/acid-and-glass-box:
+    source_of_record: "labtalk/docs/acid/acid_assessment_beta-1.md; labtalk/docs/acid/acid_glass_box_analysis_v1.md; labtalk/labs/acid/LAB_ACID_EDUCATIONAL_CONTRACT_v0.md"   # paths the page cites (3)
+  docs/engine/dbf-flavors-and-indexes:
+    source_of_record: "docs/maintenance/GENERAL_FIELD_FPT_READS_SCOPING_V1.md; include/xbase.hpp; include/xbase_64.hpp; include/xbase_vfp.hpp; src/cli/memo_display.cpp; src/xbase/fpt_reader.cpp"   # paths the page cites (6)
+  docs/engine/identity-security:
+    source_of_record: "src/cli/cmd_user.cpp; include/identity; docs/maintenance/IDENTITY_RBAC_CONTRACT_V1.md"   # lane/source owning the subject
+  docs/engine/indexing-rules:
+    source_of_record: "src/cli/cmd_index.cpp; include/xindex; docs/manuals/developer/dev/dev-09-indexing-inx-cnx-cdx-lmdb.md"   # lane/source owning the subject
+  docs/engine/proven-capabilities:
+    source_of_record: "src/memo/memo_ref.cpp; src/memo/memo_smoke.cpp; src/memo/memo_zoo.cpp"   # paths the page cites (3)
+  docs/engine/python-integration:
+    source_of_record: "bindings/pydottalk"   # lane/source owning the subject
+  docs/engine/ram-dbf-vdisk:
+    source_of_record: "src/cli/cmd_vdisk.cpp"   # paths the page cites (1)
+  docs/engine/regression-and-proof-testing:
+    source_of_record: "bindings/pydottalk/src/test_table.py; labtalk/ai_portal/test_check_mandatory_tracked.py; labtalk/ai_portal/tests/test_audit_trail.py; labtalk/ai_portal/tests/test_build_memory_storage_classification.py; labtalk/ai_portal/tests/test_build_memory_storage_inventory.py; labtalk/ai_portal/tests/test_build_portal_feed_status.py; labtalk/ai_portal/tests/test_build_portal_history_summary.py; labtalk/ai_portal/tests/test_generate_tier0_state.py; labtalk/ai_portal/tests/test_recall_scoring.py; labtalk/ai_portal/tests/test_refresh_portal_state.py; labtalk/ai_portal/tests/test_run_aif136_m5a_reconstruction.py; labtalk/ai_portal/tests/test_run_aif136_m5b_reclaim.py; labtalk/ai_portal/tests/test_run_aif136_m5b_restore_drill.py; labtalk/ai_portal/tests/test_validate_memory_pilot_manifest.py; labtalk/ai_portal/tests/test_validate_portal_assertions.py; labtalk/ai_portal/tests/test_validate_portal_feeds.py; labtalk/ai_portal/tests/test_verify_memory_pilot_recall.py; labtalk/lms/tests/test_lms_pipe.py; labtalk/portal/tests/test_ai_report_audit.py; labtalk/portal/tests/test_output_acceptance.py; labtalk/portal/tests/test_recall_coverage.py; labtalk/portal/tests/test_recall_fallback_sync.py; labtalk/portal/tests/test_recall_section_size.py; labtalk/portal/tests/test_runtime_paths.py; src/cli/cmd_regression.cpp; tools/cascade_erp/tests/test_generate_dual_schema_contract.py; tools/comments/tests/test_reharvest_source_comment_catalog.py; tools/coordination/test_r_gate.py; tools/coordination/test_session_coordinator.py; tools/database_ecology/tests/test_database_ecology.py; tools/datadict/tests/test_ddict_feed.py; tools/dbf/tests/test_crud_logic.py; tools/dbf/tests/test_maint_console_theme.py; tools/dbf/tests/test_maint_server.py; tools/dbf/tests/test_schema_registry.py; tools/dbf/tests/test_schema_registry_selfdoc.py; tools/fullstack_docs/test_analyze_manualgen_parity_delta.py; tools/fullstack_docs/test_compare_help_meta_harvest.py; tools/fullstack_docs/tests/test_apply_dotref_m3e_promotion_v1.py; tools/fullstack_docs/tests/test_apply_help_meta_harvest_promotion.py; tools/fullstack_docs/tests/test_apply_newline_reconciliation.py; tools/fullstack_docs/tests/test_audit_manual_documentation_pointers.py; tools/fullstack_docs/tests/test_audit_manual_publication_readiness.py; tools/fullstack_docs/tests/test_build_current_work_feed.py; tools/fullstack_docs/tests/test_build_dotref_migration_closure_v1.py; tools/fullstack_docs/tests/test_build_help_meta_harvest_promotion_plan.py; tools/fullstack_docs/tests/test_build_historical_source_museum.py; tools/fullstack_docs/tests/test_build_reference_identity_inventory.py; tools/fullstack_docs/tests/test_build_sysref_harvest_manifest_v1.py; tools/fullstack_docs/tests/test_build_website_feed_packet.py; tools/fullstack_docs/tests/test_build_website_tree_currency.py; tools/fullstack_docs/tests/test_check_help_meta_harvest_freshness.py; tools/fullstack_docs/tests/test_classify_dotref_migration_v1.py; tools/fullstack_docs/tests/test_command_catalog_sync.py; tools/fullstack_docs/tests/test_comments_help_promotion_preflight.py; tools/fullstack_docs/tests/test_derive_documentation_progress_diff.py; tools/fullstack_docs/tests/test_docpush_preflight.py; tools/fullstack_docs/tests/test_emit_dotref_m3d_candidate_v1.py; tools/fullstack_docs/tests/test_generate_sysref_candidate_v1.py; tools/fullstack_docs/tests/test_guarded_help_refresh.py; tools/fullstack_docs/tests/test_help_contract_continuation.py; tools/fullstack_docs/tests/test_reference_authority_crosswalk.py; tools/fullstack_docs/tests/test_supported_command_publication_coverage.py; tools/fullstack_docs/tests/test_validate_pinocchio_benchmarks.py; tools/fullstack_docs/tests/test_validate_sysargs_candidate.py; tools/fullstack_docs/tests/test_validate_syscmd_candidate.py; tools/fullstack_docs/tests/test_validate_website_content_manifest.py; tools/fullstack_docs/tests/test_validate_website_feed_packet.py; tools/fullstack_docs/tests/test_validate_website_integration_plan.py; tools/fullstack_docs/tests/test_verify_dotref_router_parity_v1.py; tools/fullstack_docs/tests/test_website_matrix_check.py; tools/gui_preview/test_gui_backend.py; tools/manualgen/tests/test_assemble_manual_ids.py; tools/manualgen/tests/test_assembly_workspace_selection.py; tools/manualgen/tests/test_command_reference_candidate.py; tools/manualgen/tests/test_controlled_acceptance.py; tools/manualgen/tests/test_controlled_acceptance_apply.py; tools/manualgen/tests/test_gate4_acceptance_apply.py; tools/manualgen/tests/test_gate5_development_apply.py; tools/manualgen/tests/test_gate5_development_plan.py; tools/manualgen/tests/test_gate5_source_gap.py; tools/manualgen/tests/test_manual_catalog_cli.py; tools/manualgen/tests/test_prose_review.py; tools/manualgen/tests/test_reference_candidate.py; tools/manualgen/tests/test_selective_merge.py; tools/memory/test_consolidate.py; tools/memory/test_promote.py; tools/reports/test_bbs_auth_relay.py; tools/reports/tests/test_build_contract_change_audit.py; tools/reports/tests/test_build_contract_inventory_report.py; tools/reports/tests/test_build_open_items_report.py; tools/reports/tests/test_build_reports_closed_lanes.py; tools/reports/tests/test_check_codex_tracker.py; tools/reports/tests/test_onboarding_view.py; tools/reports/tests/test_registry_fragment_source.py; tools/reports/tests/test_serve_dynamic_reports.py; tools/reports/tests/test_ws_proxy.py; tools/selfdoc/tests/test_audit_contracts.py; tools/selfdoc/tests/test_check_odbc_surface.py; tools/selfdoc/tests/test_contract_surface.py; tools/selfdoc/tests/test_documentation_lineages.py; tools/selfdoc/tests/test_maint_documentation_parity.py; tools/selfdoc/tests/test_metadata_system_registry.py; tools/selfdoc/tests/test_reference_identity_authority.py; tools/selfdoc/tests/test_source_contract_vocabulary.py; tools/source_objects/tests/test_source_objects.py; tools/staging/test_check_ai_orthogonality.py; tools/staging/test_check_cited_paths.py; tools/staging/test_check_seed_budget.py; tools/staging/test_create_public_baseline_escrow.py; tools/staging/test_execute_gate5_staging_rebuild.py; tools/staging/test_git_guard_lock.py; tools/staging/test_plan_gate5_staging_overlay.py; tools/staging/test_prepush_gate.py; tools/staging/test_preserve_staging_worktree.py; tools/staging/test_repository_role_guard.py; tools/tracking/tests/test_seed_tracking.py"   # paths the page cites (117)
+  docs/engine/runtime-footprint:
+    source_of_record: "src/memo; src/xbase; src/xindex"   # paths the page cites (3)
+  docs/engine/xbase-ecosystem-context:
+    source_of_record: "UNSOURCED: no tracked source found (needs Derald)"
+  docs/getting-started/installation:
+    source_of_record: "docs/manuals/user/install.md"   # paths the page cites (1)
+  docs/getting-started/overview:
+    source_of_record: "docs/manuals/user/getting-started.md"   # lane/source owning the subject
+  docs/getting-started/quickstart:
+    source_of_record: "docs/manuals/user/getting-started.md; docs/manuals/user/install.md"   # paths the page cites (2)
+  docs/labtalk/academic-positioning:
+    source_of_record: "UNSOURCED: no tracked source found (needs Derald)"
+  docs/labtalk/academic-start:
+    source_of_record: "UNSOURCED: no tracked source found (needs Derald)"
+  docs/labtalk/career-lessons:
+    source_of_record: "labtalk/lessons/career"   # lane/source owning the subject
+  docs/labtalk/cases-storyboard:
+    source_of_record: "UNSOURCED: no tracked source found (needs Derald)"
+  docs/labtalk/database-evolution:
+    source_of_record: "UNSOURCED: no tracked source found (needs Derald)"
+  docs/labtalk/education-features:
+    source_of_record: "docs/contracts/WEBSITE_SELFDOC_PUBLICATION_CONTRACT_V1.md; src/cli/cmd_idx.cpp; src/cli/cmd_reindex.cpp; src/cli/cmd_scx.cpp; src/cli/cmd_sort.cpp; src/cli/pre_poll.cpp; src/cli/shell_commands.cpp; src/edu/edu_ascii_table.cpp; src/edu/edu_six.cpp; src/edu/edu_snx.cpp; src/ext/cmd/cmd_student_hello.cpp; src/ext/fn/fn_student_text_autoreg.cpp"   # paths the page cites (12)
+  docs/labtalk/examples:
+    source_of_record: "include/edref.hpp"   # paths the page cites (1)
+  docs/labtalk/lesson-records-fields-tables:
+    source_of_record: "UNSOURCED: no tracked source found (needs Derald)"
+  docs/labtalk/lessons:
+    source_of_record: "labtalk/lessons"   # lane/source owning the subject
+  docs/labtalk/lms-integration-lane:
+    source_of_record: "labtalk/lms/README.md; labtalk/lms/contracts/lms_message_v1.schema.json; labtalk/lms/queue/outbox; labtalk/portal/labtalk_portal.py; labtalk/proofs/runs/20260710_180641_lms_pipe_status.txt; labtalk/registries/lms.yaml; src/labtalk/lms/cli.py; src/labtalk/lms/pipe.py"   # paths the page cites (8)
+  docs/labtalk/non-profit-guide:
+    source_of_record: "UNSOURCED: no tracked source found (needs Derald)"
+  docs/labtalk/overview:
+    source_of_record: "labtalk/LABTALK_CAMPUS_ARCHITECTURE_v0.md"   # lane/source owning the subject
+  docs/labtalk/sdlc:
+    source_of_record: "docs/planning/SDLC_PDLC_PLANNING_ADOPTION_v0.md; labtalk/LABTALK_SDLC_FRAMEWORK_v0.md; labtalk/diagrams/LABTALK_SDLC_DIAGRAMS_v0.md"   # paths the page cites (3)
+  docs/labtalk/selfdoc-lane:
+    source_of_record: "labtalk/diagrams"   # lane/source owning the subject
+  docs/labtalk/student-lessons:
+    source_of_record: "labtalk/lessons/student"   # lane/source owning the subject
+  docs/labtalk/suggest-a-lesson:
+    source_of_record: "UNSOURCED: no tracked source found (needs Derald)"
+  docs/talk-family/arctic:
+    source_of_record: "docs/maintenance/ARCTICTALK_RETRO_TUI_WORKBENCH_LANE_V1.md; docs/gui/ARCTICTALK_BRANDING_AND_LINEAGE_V1.md"   # lane/source owning the subject
+  docs/talk-family/arctictalk:
+    source_of_record: "docs/gui/ARCTICTALK_BRANDING_AND_LINEAGE_V1.md"   # lane/source owning the subject
+  docs/talk-family/parallel-gui-tui:
+    source_of_record: "docs/gui/GUI_TUI_STATUS_AND_BRANCH_STRATEGY_V1.md; docs/gui/WORKBENCH_STORY_V1.md"   # lane/source owning the subject
+  docs/talk-family/reltalk:
+    source_of_record: "docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg"   # paths the page cites (1)
+  docs/talk-family/tabletalk:
+    source_of_record: "src/cli/table_buffer.cpp; src/cli/table_commit_core.cpp; src/cli/cmd_commit.cpp; src/cli/cmd_rollback.cpp"   # lane/source owning the subject
+  docs/talk-family/tuptalk:
+    source_of_record: "src/cli/cmd_tuptalk.cpp; src/cli/cmd_tuple.cpp; src/cli/cmd_tupexport.cpp; src/cli/cmd_tupvalidate.cpp"   # lane/source owning the subject
+  docs/talk-family/turbotalk:
+    source_of_record: "docs/gui/ARCTICTALK_BRANDING_AND_LINEAGE_V1.md"   # lane/source owning the subject
+  memory/overview:
+    source_of_record: "tools/memory/consolidate.py"   # paths the page cites (1)
+  memory/roadmap:
+    source_of_record: "tools/memory/consolidate.py"   # paths the page cites (1)
+  memory/team-model:
+    source_of_record: "docs/maintenance/AI_SESSION_COORDINATION_PROTOCOL_V1.md"   # lane/source owning the subject
+  news/announcements/a-table-of-databases:
+    source_of_record: "UNSOURCED: historical announcement; propose static (needs Derald)"
+  news/announcements/bbs-concurrency-and-ollama-agent-designed:
+    source_of_record: "UNSOURCED: historical announcement; propose static (needs Derald)"
+  news/announcements/documentation-flush-v4-dev-tree-closeout:
+    source_of_record: "UNSOURCED: historical announcement; propose static (needs Derald)"
+  news/announcements/gptbase-advisor-bundle-derived:
+    source_of_record: "docs/ai-friendly/GPTBASE_BUNDLE_MANIFEST_V1.md"   # lane/source owning the subject
+  news/announcements/the-return-leg:
+    source_of_record: "UNSOURCED: historical announcement; propose static (needs Derald)"
+  news/announcements/the-sweep-was-never-told:
+    source_of_record: "UNSOURCED: historical announcement; propose static (needs Derald)"
+  news/announcements/tracking-console-write-path:
+    source_of_record: "UNSOURCED: historical announcement; propose static (needs Derald)"
+  news/announcements/two-walkers-one-graph-cascade-milestone:
+    source_of_record: "UNSOURCED: historical announcement; propose static (needs Derald)"
+  news/announcements/website-local-preview-navigation-fixed:
+    source_of_record: "UNSOURCED: historical announcement; propose static (needs Derald)"
+  news/announcements/workspaces-in-memos-and-the-zoo:
+    source_of_record: "UNSOURCED: historical announcement; propose static (needs Derald)"
+  products/arctictalk:
+    source_of_record: "docs/gui/ARCTICTALK_BRANDING_AND_LINEAGE_V1.md"   # lane/source owning the subject
+  products/dotscript:
+    source_of_record: "docs/manuals/developer/dev/dev-06-dotscript.md"   # lane/source owning the subject
+  products/dottalk:
+    source_of_record: "src/cli/shell_commands.cpp; docs/manuals/user/core-commands.md"   # lane/source owning the subject
+  products/labtalk:
+    source_of_record: "labtalk/LABTALK_CAMPUS_ARCHITECTURE_v0.md"   # lane/source owning the subject
+  products/memotalk:
+    source_of_record: "src/memo; include/dottalk/minidb.hpp; src/memo/memo_zoo.cpp"   # lane/source owning the subject
+  products/parallel-gui-tui:
+    source_of_record: "docs/gui/GUI_TUI_STATUS_AND_BRANCH_STRATEGY_V1.md; docs/gui/WORKBENCH_STORY_V1.md"   # lane/source owning the subject
+  products/reltalk:
+    source_of_record: "src/cli/join_engine.cpp"   # paths the page cites (1)
+  products/tabletalk:
+    source_of_record: "src/cli/table_buffer.cpp; src/cli/table_commit_core.cpp; src/cli/cmd_commit.cpp; src/cli/cmd_rollback.cpp"   # lane/source owning the subject
+  products/tuptalk:
+    source_of_record: "src/cli/cmd_tuptalk.cpp; src/cli/cmd_tuple.cpp; src/cli/cmd_tupexport.cpp; src/cli/cmd_tupvalidate.cpp"   # lane/source owning the subject
+  products/turbotalk:
+    source_of_record: "docs/gui/ARCTICTALK_BRANDING_AND_LINEAGE_V1.md"   # lane/source owning the subject
+  products/x64base-engine:
+    source_of_record: "docs/manuals/developer/dev/dev-04-architecture-overview.md; docs/manuals/developer/dev/dev-08-dbf-x32-x64-formats.md"   # lane/source owning the subject
+sections: {}

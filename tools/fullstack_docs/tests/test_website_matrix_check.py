@@ -25,12 +25,13 @@ class WebsiteMatrixCheckTests(unittest.TestCase):
         failed = MODULE.run_matrix_check(Path("C:/ccode"), Path("D:/site"), passing)
         self.assertEqual([], failed)
         joined = [" ".join(command) for command in seen]
-        self.assertEqual(5, len(joined))
+        self.assertEqual(6, len(joined))
         self.assertTrue(any("docpush_preflight.py" in command for command in joined))
         self.assertTrue(any("validate_website_content_manifest.py" in command for command in joined))
         self.assertTrue(any("fn-check" in command for command in joined))
         self.assertTrue(any("err-check" in command for command in joined))
         self.assertTrue(any("loc-check" in command for command in joined))
+        self.assertTrue(any("build_website_section_matrix.py" in command and "--check" in command for command in joined))
 
     def test_failed_fullstack_entry_fails_the_matrix(self) -> None:
         def with_stale_help(

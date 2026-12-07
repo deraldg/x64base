@@ -12,10 +12,10 @@ candidate_feeds:
     sensitivity: internal
     proposed_routes: [docs/dottalk/data-dictionary, docs/dottalk/data-dictionary-recipes]
     note: "Proposed routes are not counted as existing site pages; separate review and deployment required."
-generated_at: "2026-08-26"
+generated_at: "2026-12-07"
 spine: simplex_duplex_direction_gates   # S-impl | S-rep | D-man | WO
 site_root: x64base-site/content
-totals: {generated: 8, derived: 33, maintained: 77, maintained_current: 9, reported: 5, static: 19, total: 151}
+totals: {generated: 8, derived: 40, maintained: 78, maintained_current: 9, reported: 5, static: 20, total: 160}
 publication_check:
   runner: tools/fullstack_docs/website_matrix_check.py
   required_gates:
@@ -24,6 +24,7 @@ publication_check:
     - {id: function_catalog, mode: hard, proves: "website function catalog matches current source"}
     - {id: error_codes, mode: hard, proves: "website error-code rows match current source"}
     - {id: locales, mode: hard, proves: "website locale table matches current source"}
+    - {id: section_inventory, mode: hard, proves: "every published page and H2/H3 section classified static|dynamic x manual|automatic|ai, anchors live, section matrix current"}
 # Maintainer-only previews: on disk, never published, never classified.
 # Owner ruling 2026-12-04 (OI-040). The site clone also excludes them.
 private:
@@ -99,6 +100,36 @@ classes:
           - bindings/odbc/CMakeLists.txt
           - bindings/odbc/RELEASE_NOTES.md
           - docs/manuals/user/odbc.md
+      # Added 2026-12-07 (AIF-033 M2): the SET family split into six topic pages.
+      - path: docs/dottalk/set-control-and-diagnostics
+        contract:
+          - src/cli/cmd_set.cpp
+      - path: docs/dottalk/set-data-and-editing
+        contract:
+          - src/cli/cmd_set.cpp
+          - src/cli/cmd_setcase.cpp
+          - src/cli/cmd_setnear.cpp
+          - src/cli/cmd_setunique.cpp
+      - path: docs/dottalk/set-filters-and-relations
+        contract:
+          - src/cli/cmd_setfilter.cpp
+          - src/cli/cmd_set_relation.cpp
+          - src/cli/cmd_setorder.cpp
+          - src/cli/cmd_setindex.cpp
+      - path: docs/dottalk/set-formatting
+        contract:
+          - src/cli/cmd_set.cpp
+          - include/cli/settings.hpp
+      - path: docs/dottalk/set-output-and-session
+        contract:
+          - src/cli/cmd_set.cpp
+      - path: docs/dottalk/set-paths
+        contract:
+          - src/cli/cmd_setpath.cpp
+          - src/cli/cmd_setpath_command.cpp
+      - path: docs/getting-started/user-manual
+        contract:
+          - docs/manuals/user
   maintained:
     direction: S-impl
     rule: "hand-authored; review-gate when the tracked subject changes; excluded from auto-regen"
@@ -133,6 +164,11 @@ classes:
       - docs/engine/runtime-footprint
       - docs/engine/xbase-ecosystem-context
       - docs/getting-started/faq
+      # Added 2026-12-07: public-source history; engine facts from the DTX header.
+      - path: docs/engine/memo-file-history
+        source: "public sources cited inline; x64 section from include/memo/dtx_format.hpp"
+        contract:
+          - include/memo/dtx_format.hpp
       - docs/getting-started/installation
       - docs/getting-started/overview
       - docs/getting-started/quickstart
@@ -215,6 +251,7 @@ classes:
     proof_default: reviewed
     pages:
       - about/brand-story
+      - about/legal
       - about/contributors
       - about/mission-vision
       - about/origin-story

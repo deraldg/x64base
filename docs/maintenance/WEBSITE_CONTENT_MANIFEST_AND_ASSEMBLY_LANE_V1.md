@@ -99,15 +99,72 @@ Per-class gates, wired into the fullstack push and the pre-publish checklist:
   `xbase.zip` archive generates a 21-file, read-only source browser with byte hashes,
   archive timestamps, public-safe manifests, and plain-text inspection links. The
   family tree is a separate reported page; CSV/JSON are labeled downloads, not pages.
-- **M2 -- anchor convention.** Formalize the harvest-anchor convention for every
-  **generated** region and map each to its owning fullstack generator/mode.
+- **M1c -- manifest caught up with the site. DONE (2026-12-07, review-needed).** Nine
+  published pages had no manifest row (the validator failed on them): `about/legal`
+  (static), the six `docs/dottalk/set-*` topic pages and
+  `docs/getting-started/user-manual` (derived, each with a `contract:` list), and
+  `docs/engine/memo-file-history` (maintained). Manifest totals: 160 pages.
+- **M2 -- the per-section matrix (reframed 2026-12-07; was "anchor convention").
+  BUILT, review-needed.** The page manifest says which class a PAGE is in; a full-stack
+  run needs to know which SECTION goes stale when which source changes, and who
+  updates it. M2 is now that matrix:
+  - `tools/fullstack_docs/build_website_section_matrix.py --site-root <site>` derives
+    one row per published page and one per H2/H3 section, with the anchor the site
+    itself renders (a Python port of github-slugger, one slugger per page, every
+    heading level counted for duplicates; `--verify-built` compares every derived
+    anchor with the ids in `<site>/out`, and matched all 893 on 2026-12-07).
+  - Output: `tools/fullstack_docs/website_section_matrix_v1.csv` (machine form) and
+    `docs/maintenance/lanes/full_stack_documentation/WEBSITE_SECTION_MATRIX_V1.md`
+    (human view). Both generated; neither is hand-edited.
+  - Exceptions live in `tools/fullstack_docs/website_section_overrides_v1.yaml`,
+    applied last, so regeneration never loses them. An override whose page or anchor
+    has gone is itself a failure.
+  - `--check` fails on an unclassified page or section, a dynamic row with no
+    source_of_record, an override or CSV row pointing at a page or anchor that no
+    longer exists, or a CSV that differs from a fresh derivation. It is wired as the
+    hard gate **`section_inventory`** in `website_matrix_check.py` and in the
+    manifest's `publication_check.required_gates`.
+  - `--stale-report --changed-paths ...` or `--range A..B` lists the sections whose
+    source_of_record or stale_trigger paths changed, grouped by update_by: the
+    full-stack run's worklist.
+  - Still open: 24 dynamic pages are marked `UNSOURCED` in the overrides file (no
+    tracked source path; nine are news announcements, proposed static). `--check`
+    lists them as advisory; the owner decides each.
+  - The harvest-anchor convention for **generated** regions (the old M2 text) moves
+    into M3, where the runner needs it.
 - **M3 -- assembly runner.** Build the manifest-driven assembler: read manifest ->
-  run generators into anchors -> byte-sync to the site.
+  run generators into anchors -> byte-sync to the site. Includes the harvest-anchor
+  convention for every **generated** region, mapped to its owning generator/mode.
 - **M4 -- maintenance/drift gate.** One drift check per class, run on the fullstack
   push and in the pre-publish checklist; a generated region that disagrees with
-  source fails the build (as the catalog checks already do).
+  source fails the build (as the catalog checks already do). Partly covered by M2:
+  `--stale-report` names what to revisit; it does not yet fail a build on drift.
 - **M5 -- retire the sparse pass.** Replace reactive page-by-page editing with the
   manifest-driven stream; the documentation matrix becomes the manifest's view.
+  The site's `website-documentation-matrix` page should render from the M2 CSV.
+
+### Owner ruling 2026-12-07: five categories, every page and every section
+
+Derald, 2026-12-07: "the matrix links every page and every section, and categorizes
+each as static, dynamic, manual, automatic or AI, so each full-stack run knows what to
+update and why." Two axes, recorded per row:
+
+- **content_kind**: `static` (changes only by owner decision) or `dynamic` (has a
+  source that can make it stale).
+- **update_by**: `manual` (a person edits it), `automatic` (a generator rewrites it),
+  or `ai` (an agent re-derives it from the named source and a person reviews).
+
+Default mapping from the page's legacy class; sections inherit their page:
+
+| Legacy class | content_kind | update_by |
+| --- | --- | --- |
+| generated | dynamic | automatic |
+| derived | dynamic | automatic if the page names a generator, otherwise ai |
+| maintained, maintained_current | dynamic | manual |
+| reported | dynamic | automatic |
+| static | static | manual |
+
+source_of_record is blank only for static rows.
 
 ## Non-goals / honesty
 
