@@ -69,6 +69,13 @@ projects:
       any shared file first. G content as a DTX object type stays in AIF-070.
       Design and rulings: docs/maintenance/GENERAL_FIELD_FPT_READS_SCOPING_V1.md
       sections 8c and 8e.
+    related_aif_set_formatting: >-
+      AIF-182 (claimed 2026-12-07, plan only): SET DATE, CENTURY, DECIMALS,
+      FIXED, MEMOWIDTH, MEMOERROR (plus SET MARK TO). Rulings 1-6 and 9
+      adopted 2026-12-07; 7 and 8 (memos) open pending owner review; display
+      only, ODBC not affected. Not implemented; each phase
+      waits for an owner go. Plan:
+      docs/maintenance/X64BASE_SET_FORMATTING_SETTINGS_SCOPING_V1.md.
     proofs:
       - >-
         AIF-180 W0 (b82238c60): every write into an M/G/P field of a non-x64
