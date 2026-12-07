@@ -18,6 +18,7 @@ The user should be able to see:
 
 | Area | Status | Anchor |
 | --- | --- | --- |
+| ODBC MW-0 fixture measurement (AIF-177) | Windows evidence consolidated; WSL validation and scoped closeout recorded in the linked report. No engine/driver change; no posts or pushes. | `docs/maintenance/SESSION_CLOSEOUT_ODBC_MW0_2026-12-07.md` |
 | Lane manifest | seeded | `docs/ai-friendly/AI_FRIENDLY_LANE_MANIFEST_V1.md` |
 | Workflow | seeded | `docs/ai-friendly/AI_FRIENDLY_WORKFLOW_V1.md` |
 | Intake queue | seeded | `docs/ai-friendly/AI_INTERACTION_INTAKE_QUEUE_V1.md` |
@@ -80,6 +81,7 @@ Newest first. Each row is a durable closeout; the chat is not the record.
 
 | Date | Session | Lane state changed | Closeout |
 | --- | --- | --- | --- |
+| 2026-12-07 | Codex CODEX-20261207-AIF177-MW0-CLOSEOUT (AIF-177) | MW-0: nolmdb 208 PASS + 4 expected-red; lmdb 216 + 4; prior probes retained; Windows and WSL builds passed. Owner gates remain; no posts or pushes. | `docs/maintenance/SESSION_CLOSEOUT_ODBC_MW0_2026-12-07.md` |
 | 2026-12-02 | Codex CODEX-20261202-ODBC-007 (AIF-177) | ODBC-006 locally committed 255a04c23. Explicit context/diagnostics and shared reader locks implemented locally; SQLSEL 18/18, SQLCONTEXT, lock races/ACL and ODBC CTest 2/2 PASS. Driver SQL execution remains next; no push. | `docs/maintenance/SESSION_CLOSEOUT_ODBC_SQLSEL_CONTEXT_2026-12-02.md` |
 | 2026-12-02 | Codex CODEX-20261202-ODBC-006 (AIF-177) | Prior package committed locally as 7c8925620; reconciled SQLsel plan; shared typed carrier extracted. Full CLI 39/39 and SQLSEL 18/18 before-after; autocommit probe RED. Local commit authorized; no push. | `docs/maintenance/SESSION_CLOSEOUT_ODBC_SQLSEL_EXTRACTION_2026-12-02.md` |
 | 2026-12-01 | Codex CODEX-20261201-ODBC-005 (AIF-177) | Scoped commit package validated in temporary index; SQLsel extraction handoff prepared from Claude's work. Owner commit pending; SQL source unchanged. | `docs/maintenance/SESSION_CLOSEOUT_ODBC_COMMIT_PACKAGE_2026-12-01.md` |

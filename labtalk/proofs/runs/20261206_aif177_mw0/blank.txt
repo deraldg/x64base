@@ -1,0 +1,16 @@
+ODBC inspection 20261206-214236  label='MW-0 blank slots'
+  repo     D:\code\ccode
+  build    D:\code\ccode\build-odbc-inspect  (flavor nolmdb)
+  source   development @ 9ff84867c, 5 uncommitted file(s) in the driver's sources
+  driver   D:\code\ccode\build-odbc-inspect\odbc\Release\x64base_odbc.dll  sha256:147e6a942dce038b
+  fixtures 43 created, 0 skipped
+  running probe matrix ...
+  report   D:\code\ccode\tools\odbc_inspect\reports\ODBC_INSPECTION_20261206-214236.md
+
+  FAIL       read.memo-blank-slot   (new probe)
+  EXPECTED-RED write.memo-blank-slot-prev   (new probe)
+  PASS       guard.fixture-bytes-unchanged
+  PASS       guard.registry-view-removed
+
+  gate FAIL -- PASS 2, EXPECTED-RED 1, KNOWN-GAP 0, GAP-CLOSED 0, FAIL 1, SKIP 0
+  work dir D:\code\ccode\build-odbc-inspect\inspection-work\run-20261206-214236

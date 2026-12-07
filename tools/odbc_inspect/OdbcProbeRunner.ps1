@@ -34,6 +34,7 @@ Add-Type -Path (Join-Path $PSScriptRoot 'OdbcProbe.cs')
 Add-Type -TypeDefinition @'
 using System; using System.Runtime.InteropServices;
 public static class OdbcRegView {
+  [DllImport("kernel32.dll")] public static extern uint GetACP();
   [DllImport("advapi32.dll", CharSet=CharSet.Unicode)] static extern int RegCreateKeyExW(IntPtr hKey, string sub, int r, string cls, int opt, int sam, IntPtr sa, out IntPtr res, out int disp);
   [DllImport("advapi32.dll", CharSet=CharSet.Unicode)] static extern int RegSetValueExW(IntPtr hKey, string name, int r, int type, string data, int cb);
   [DllImport("advapi32.dll")] static extern int RegOverridePredefKey(IntPtr hKey, IntPtr hNew);
@@ -86,7 +87,8 @@ function Get-ThisHostId {
   $vol = $serial.ToString('x')
   'win-' + (Get-FnvHex ("name:$($env:COMPUTERNAME)|vol:$vol"))
 }function ConnStr([string]$root) { "DRIVER={$driverName};DATABASE={$root};" }
-$probes = (Import-PowerShellDataFile $ProbeFile).Probes
+# The constant matrix exceeds the default AST node limit; safe evaluation remains.
+$probes = (Import-PowerShellDataFile -Path $ProbeFile -SkipLimitCheck).Probes
 if ($Only) { $probes = $probes | Where-Object { $_.Id -like $Only } }
 $probes = @($probes | Where-Object { -not $_.Flavor -or $_.Flavor -eq $Flavor })
 $present = @{}; Get-ChildItem $Data -Filter *.dbf | ForEach-Object { $present[$_.BaseName.ToLowerInvariant()] = $true }
@@ -171,7 +173,7 @@ $CliPresets = @{
 # WM-14: runs the CLI over a scratch folder, as another process. The folder is
 # its DBF, INDEXES and LMDB root the way the driver sees a data root: tables in
 # it, indexes\<t>.cdx, lmdb\<t>.cdx.d. Returns the output lines.
-function Invoke-Cli([string]$scratch, [string[]]$lines, [string]$name) {
+function Invoke-Cli([string]$scratch, [string[]]$lines, [string]$name, [string]$encoding = 'ascii') {
   if (-not $CliExe -or -not (Test-Path $CliExe)) { throw "CliExe not found: '$CliExe'" }
   $dir = "$scratch-cli"
   New-Item -ItemType Directory -Force $dir | Out-Null
@@ -183,7 +185,15 @@ function Invoke-Cli([string]$scratch, [string[]]$lines, [string]$name) {
   $body = foreach ($l in $lines) {
     if ($l -match '^SEEK\?\s+([A-Z][A-Z0-9_]*)\s+(.+)$') { "? `"SEEKMARK_$($Matches[1])`""; "SEEK $($Matches[2])" } else { $l }
   }
-  Set-Content -Path $dts -Value ($head + @($body) + @('CLOSE ALL', 'QUIT')) -Encoding ascii
+  $sourceText = ($head + @($body) + @('CLOSE ALL', 'QUIT')) -join "`r`n"
+  $codec = switch ($encoding) {
+    'utf8' { [Text.UTF8Encoding]::new($false) }
+    'ansi' { [Text.Encoding]::GetEncoding([int][OdbcRegView]::GetACP()) }
+    default { [Text.Encoding]::ASCII }
+  }
+  [IO.File]::WriteAllText($dts, $sourceText + "`r`n", $codec)
+  [IO.File]::WriteAllText((Join-Path $dir "$name.encoding.txt"),
+    "script-code-page=$($codec.CodePage); process-ACP=$([OdbcRegView]::GetACP()); bytes=" + [Convert]::ToHexString([IO.File]::ReadAllBytes($dts)))
   Push-Location $dir
   try { $out = @(& $CliExe --script $dts 2>&1 | ForEach-Object { "$_" }) } finally { Pop-Location }
   Set-Content -Path (Join-Path $dir "$name.out.txt") -Value $out -Encoding utf8
@@ -208,12 +218,20 @@ function Invoke-Dml($p) {
   $scratch = Join-Path "$Data-write" $p.Id
   New-Item -ItemType Directory -Force $scratch | Out-Null
   foreach ($t in @($p.Tables)) { Get-ChildItem $Data -File | Where-Object { $_.Name -like "$t.*" } | Copy-Item -Destination $scratch }
+  # WM-10: CowCheck keeps a copy of the first table's memo store, outside the
+  # scratch folder, for the copy-on-write census after the connection closes.
+  $dtxBefore = $null
+  $growthCowOk = $true
+  if ($p.CowCheck) {
+    $dtx = Join-Path $scratch "$(@($p.Tables)[0]).dtx"
+    if (Test-Path $dtx) { $dtxBefore = "$scratch.dtx-before"; Copy-Item $dtx $dtxBefore -Force }
+  }
+  # Snapshot before CLI setup as well: G8 REPLACE is a measured write.
   $setupFlags = ''
   if ($p.CliSetup) {
-    # A preset name, or the lines themselves. Presets keep probes.psd1 under
-    # Import-PowerShellDataFile's node limit (it refuses a file past it).
+    # A preset name, or the lines themselves; presets share common setup.
     $setup = if ($p.CliSetup -is [string] -and $CliPresets.ContainsKey($p.CliSetup)) { $CliPresets[$p.CliSetup] } else { [string[]]@($p.CliSetup) }
-    $setupFlags = Get-CliFlags (Invoke-Cli $scratch $setup 'setup')
+    $setupFlags = Get-CliFlags (Invoke-Cli $scratch $setup 'setup' $(if ($p.CliEncoding) { $p.CliEncoding } else { 'ascii' }))
   }
   $root = $scratch
   if ($p.Unc) {
@@ -223,13 +241,6 @@ function Invoke-Dml($p) {
   # WM-9 (crash kind): before any connection, a child process writes through
   # the driver's session layer and dies at $p.CrashAt (test-only hook).
   $childExit = -1
-  # WM-10: CowCheck keeps a copy of the first table's memo store, outside the
-  # scratch folder, for the copy-on-write census after the connection closes.
-  $dtxBefore = $null
-  if ($p.CowCheck) {
-    $dtx = Join-Path $scratch "$(@($p.Tables)[0]).dtx"
-    if (Test-Path $dtx) { $dtxBefore = "$scratch.dtx-before"; Copy-Item $dtx $dtxBefore -Force }
-  }
   if ($p.CrashAt) {
     $env:X64BASE_ODBC_TEST_CRASH_AT = $p.CrashAt
     try { $null = & $FixtureExe --crash-write $scratch $p.CrashSql 2>&1; $childExit = $LASTEXITCODE }
@@ -262,7 +273,44 @@ function Invoke-Dml($p) {
     $steps = [string[]]@($p.Steps)
     $judged = if ($p.Judged) { [int]$p.Judged } else { $steps.Count }
     $check = ConnStr $scratch   # CheckSql, and PEEK: / OTHER: steps
-    $x = [OdbcProbe]::Dml($steps, $judged, [string[]]@($p.Params | Where-Object { $_ }), $check, [string]$p.CheckSql)
+    if ($p.GrowthSteps) {
+      $growthCalls = [System.Collections.Generic.List[string]]::new()
+      $py = Join-Path $PSScriptRoot '..\..\.venv312\Scripts\python.exe'
+      for ($step = 1; $step -le [int]$p.GrowthSteps; $step++) {
+        Copy-Item -LiteralPath (Join-Path $scratch 't_memo.dtx') -Destination "$scratch.growth-before" -Force
+        $x = [OdbcProbe]::Dml([string[]]@("UPDATE t_memo SET NOTES = 'growth-$step' WHERE ID = 1"), 1, [string[]]@(), $check, '')
+        $growthCalls.Add("growth step=$step rc=$($x.Rc) bytes=$((Get-Item -LiteralPath (Join-Path $scratch 't_memo.dtx')).Length)")
+        $stepCensus = @(& $py (Join-Path $PSScriptRoot 'dtx_objects.py') compare "$scratch.growth-before" (Join-Path $scratch 't_memo.dtx') 2>&1)
+        if ("$stepCensus" -notmatch 'COPY-ON-WRITE: PASS') { $growthCowOk = $false }
+        foreach ($line in $stepCensus) { $growthCalls.Add("growth $step census: $line") }
+        if ($x.Rc -notin 'SQL_SUCCESS','SQL_SUCCESS_WITH_INFO') { break }
+      }
+      foreach ($line in $growthCalls) { $x.Calls.Add($line) }
+    } elseif ($p.InterleaveCli) {
+      # MW-0: only this probe's copied fixture may be packed or zapped. The
+      # first Dml call leaves its transaction alive on the same ODBC handle.
+      $table = [string]@($p.Tables)[0]
+      $fixtureRoot = [IO.Path]::GetFullPath("$Data-write") + [IO.Path]::DirectorySeparatorChar
+      $target = [IO.Path]::GetFullPath((Join-Path $scratch "$table.dbf"))
+      if (-not $target.StartsWith($fixtureRoot, [StringComparison]::OrdinalIgnoreCase) -or
+          $table -notmatch '^t_mw_[a-z]+$' -or $p.InterleaveCli -notin 'PACK','ZAP' -or
+          -not (Test-Path -LiteralPath $target -PathType Leaf)) { throw 'MW-0 STOP: non-fixture PACK/ZAP target' }
+      $staged = [OdbcProbe]::Dml([string[]]@($p.StageSteps), @($p.StageSteps).Count, [string[]]@(), $check, '')
+      if ($staged.Rc -notin 'SQL_SUCCESS','SQL_SUCCESS_WITH_INFO') { $x = $staged }
+      else {
+        $py = Join-Path $PSScriptRoot '..\..\.venv312\Scripts\python.exe'
+        $stagedDtx = Join-Path $scratch "$table.dtx"
+        $census = @(& $py (Join-Path $PSScriptRoot 'dtx_objects.py') list $stagedDtx 2>&1)
+        Copy-Item -LiteralPath $stagedDtx -Destination "$scratch.dtx-staged" -Force
+        $cliOut = @(Invoke-Cli $scratch @("USE $table", [string]$p.InterleaveCli) 'interleave')
+        $x = [OdbcProbe]::Dml($steps, $judged, [string[]]@(), $check, [string]$p.CheckSql)
+        foreach ($line in $staged.Calls) { $x.Calls.Add("stage: $line") }
+        foreach ($line in $census) { $x.Calls.Add("staged census: $line") }
+        foreach ($line in $cliOut) { $x.Calls.Add("interleaved CLI: $line") }
+      }
+    } else {
+      $x = [OdbcProbe]::Dml($steps, $judged, [string[]]@($p.Params | Where-Object { $_ }), $check, [string]$p.CheckSql)
+    }
   }
   [OdbcProbe]::Disconnect()
   $after = @{}; Get-ChildItem $scratch -File | ForEach-Object { $after[$_.Name] = (Get-FileHash $_.FullName).Hash }
@@ -289,11 +337,16 @@ function Invoke-Dml($p) {
     $x.Calls.Add("CLI setup: $setupFlags")
     $x.Calls.Add("CLI check: $flags")
   }
+  if ($p.CliEncoding) {
+    $x.Calls.Add([IO.File]::ReadAllText("$scratch-cli/setup.encoding.txt"))
+    $py = Join-Path $PSScriptRoot '..\..\.venv312\Scripts\python.exe'
+    foreach ($line in @(& $py (Join-Path $PSScriptRoot 'memo_payload_evidence.py') (Join-Path $scratch "$(@($p.Tables)[0]).dtx") 2>&1)) { $x.Calls.Add("payload evidence: $line") }
+  }
   if ($dtxBefore) {
     $py = Join-Path $PSScriptRoot '..\..\.venv312\Scripts\python.exe'
     if (-not (Test-Path $py)) { $py = 'python' }
     $census = & $py (Join-Path $PSScriptRoot 'dtx_objects.py') compare $dtxBefore (Join-Path $scratch "$(@($p.Tables)[0]).dtx") 2>&1
-    $x.Cow = if ("$census" -match 'COPY-ON-WRITE: PASS') { 'PASS' } else { 'FAIL' }
+    $x.Cow = if ($growthCowOk -and "$census" -match 'COPY-ON-WRITE: PASS') { 'PASS' } else { 'FAIL' }
     foreach ($line in @($census)) { $x.Calls.Add("census: $line") }
   }
   if ($diff.Count) { $x.Calls.Add("files changed: $($diff -join ', ')") }

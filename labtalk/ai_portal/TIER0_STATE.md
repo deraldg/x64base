@@ -2,7 +2,7 @@
 
     GENERATED FILE. Do not edit; edits are overwritten.
     generator   : labtalk/ai_portal/generate_tier0_state.py
-    generated_utc : 2026-12-07T13:31:49Z
+    generated_utc : 2026-12-07T14:14:41Z
     lane        : AIF-082 (6.1)
 
 Before relying on this snapshot, run the generator with --check.
@@ -10,8 +10,8 @@ Before relying on this snapshot, run the generator with --check.
 ## Tree
 
     branch        : development
-    HEAD          : 9ff84867c  (2026-12-06)
-    upstream      : 9ff84867c
+    HEAD          : 6b63a2096  (2026-12-07)
+    upstream      : 6b63a2096
     unpushed      : 0 commit(s) ahead of upstream
 
 ## Declared target
@@ -25,13 +25,13 @@ Before relying on this snapshot, run the generator with --check.
 
 ### Latest dated closeout filename (all lanes; context only)
 
-    file          : SESSION_CLOSEOUT_ODBC018_2026-12-04.md
-    commits behind HEAD : 103
+    file          : SESSION_CLOSEOUT_ODBC_MW0_2026-12-07.md
+    commits behind HEAD : not committed
 
 ## Staleness warnings
 
+- The global dated closeout, SESSION_CLOSEOUT_ODBC_MW0_2026-12-07.md, is on disk but in no commit.
 - Untracked closeout(s): SESSION_CLOSEOUT_AIF171_PHASE8_REPAIR_PLAN_2026-10-15.md, SESSION_CLOSEOUT_AIF171_PHASE8_M4_PLAN_2026-10-15.md (+16 more).
-- The global dated closeout is 103 commit(s) behind HEAD. Read the assigned lane's handoff and `git log` for its actual state.
 
 ## Claimed lanes (newest first)
 
@@ -59,6 +59,7 @@ Before relying on this snapshot, run the generator with --check.
     live   : CODEX-20261204-ODBC-019  (member.ai.codex)  [stale, reapable]
     live   : CODEX-20261205-AIF177-T27  (member.ai.codex)  [stale, reapable]
     live   : CODEX-20261206-AIF177-MW0  (member.ai.codex)  [stale, reapable]
+    live   : CODEX-20261207-AIF177-MW0-CLOSEOUT  (member.ai.codex.local)
     live   : COWORK-20260818-001  (member.ai.claude.cowork)  [stale, reapable]
     live   : COWORK-20260821-002  (member.ai.claude.cowork)  [stale, reapable]
     live   : COWORK-20260826-001  (member.ai.claude.cowork)  [stale, reapable]
