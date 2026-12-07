@@ -3,6 +3,7 @@ import copy
 import csv
 import importlib.util
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -82,11 +83,57 @@ class NativeFeedTests(unittest.TestCase):
         rows = feed.diagnostic_disposition(["DDOBJECT: unexpected reader condition"])
         self.assertEqual("UNCLASSIFIED", rows[0]["category"])
 
-    def test_catalog_member_change_fails(self):
+    def test_files_the_exporter_never_reads_are_ignored(self):
         self.make_feed()
-        (self.catalog / "new-file.txt").write_text("changed membership")
-        with self.assertRaisesRegex(ValueError, "Stale catalog"):
+        (self.catalog / "new-file.txt").write_text("not an exporter input")
+        (self.catalog / "DDOBJECT.dbt").write_bytes(b"legacy memo the exporter never opens")
+        backup = self.catalog / "datadict_backups"
+        backup.mkdir()
+        (backup / "DDOBJECT.dbf").write_bytes(b"nested copy")
+        self.assertEqual("FULLY_VERIFIED", feed.validate_bundle(self.out, ROOT)["source_state"])
+
+    def test_new_exporter_input_fails_strict_check(self):
+        self.make_feed()
+        names = {p.name.upper() for p in self.catalog.iterdir()}
+        absent = sorted(n for n in feed.EXPORTER_INPUTS if n not in names)
+        self.assertTrue(absent, "fixture already holds every exporter input")
+        (self.catalog / absent[0]).write_bytes(b"appeared after the build")
+        with self.assertRaisesRegex(ValueError, "exporter input appeared"):
             feed.validate_bundle(self.out, ROOT)
+        # ...but the committed feed itself still verifies by its own hashes.
+        self.assertEqual("SNAPSHOT_ONLY", feed.verify_committed(self.out, ROOT)["source_state"])
+
+    def test_mtime_change_passes(self):
+        self.make_feed()
+        for path in self.catalog.iterdir():
+            if path.is_file():
+                os.utime(path, ns=(1_000_000_000, 1_000_000_000))
+        self.assertEqual("FULLY_VERIFIED", feed.validate_bundle(self.out, ROOT)["source_state"])
+        manifest = json.loads((self.out / "DDICT_MANIFEST.json").read_text(encoding="utf-8"))
+        self.assertTrue(all("mtime_ns" not in e for e in manifest["source_files"]))
+        self.assertEqual("informational", manifest["binary"]["role"])
+
+    def test_committed_feed_verifies_without_catalog_or_binary(self):
+        self.make_feed()
+        manifest_path = self.out / "DDICT_MANIFEST.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["binary"]["sha256"] = "0" * 64   # another machine's exporter build
+        manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
+        self.assertEqual("FULLY_VERIFIED", feed.validate_bundle(self.out, ROOT)["source_state"])
+        shutil.rmtree(self.catalog)          # a clone without this catalog
+        result = feed.verify_committed(self.out, ROOT)
+        self.assertEqual("SNAPSHOT_ONLY", result["source_state"])
+        self.assertEqual(feed.sha(manifest_path), result["manifest_sha256"])
+        with self.assertRaisesRegex(ValueError, "Artifact hash mismatch"):
+            (self.out / "dictionary.html").write_text("tampered", encoding="utf-8")
+            feed.verify_committed(self.out, ROOT)
+
+    def test_exporter_input_list_matches_cpp_bindings(self):
+        src = (ROOT / "src/datadict/ddict_catalog_view.cpp").read_text(encoding="utf-8")
+        names = set()
+        for legacy, extended in re.findall(r'\{"(DD[A-Z]+)", "([A-Z_]*)", "[A-Z]+ID"', src):
+            names.update(n for n in (legacy, extended) if n)
+        self.assertEqual(set(feed.EXPORTER_TABLES), names)
 
     def test_changed_bytes_same_size_fail(self):
         self.make_feed()
@@ -169,7 +216,12 @@ class NativeFeedTests(unittest.TestCase):
         spec.loader.exec_module(mod)
         item = mod.PortalItem("portal.docs", "Docs", "doc.ddict.feed", "Dictionary", "ddict_feed", {"path": str(pointer)})
         self.assertEqual(self.out / "dictionary.html", mod.first_openable_path(item))
+        # A file the exporter never reads no longer makes the feed stale
+        # (owner ruling 2026-12-07); a changed exporter input still does.
         (self.catalog / "change.txt").write_text("new member")
+        self.assertEqual(self.out / "dictionary.html", mod.first_openable_path(item))
+        path = self.catalog / "DDOBJECT.dbf"
+        raw = bytearray(path.read_bytes()); raw[-2] ^= 1; path.write_bytes(raw)
         self.assertIsNone(mod.first_openable_path(item))
         self.assertIn("stale", mod.ddict_feed_status(item)[1].lower())
 

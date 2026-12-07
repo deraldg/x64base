@@ -72,7 +72,7 @@ exports:
 
 provenance:
   accepted_artifact: docs/manuals/developer/manualgen/accepted_artifacts/primary_reader_artifact_v1.json
-  diagram_matrix: docs/manuals/developer/manualgen/reports/diagram-publication-attachment-matrix-v1.csv
+  diagram_matrix: docs/manuals/assets/diagrams/diagram_attachment_matrix_v1.csv
   command_reference_artifact: docs/manuals/developer/manualgen/accepted_artifacts/command_reference_artifact_v1.json
   downloads_staging: tools/fullstack_docs/build_website_feed_packet.py
   machine_profile: docs/maintenance/PINOCCHIO_MACHINE_PROFILE_CURRENT_V1.json
@@ -82,7 +82,9 @@ baseline:
   heading_count: 237
   body_sections: 9
   appendices: 4
-  command_reference_pages: 191      # 164 reader-linked + 19 supplemental + 8 repair
+  command_reference_pages: 183      # 164 reader-linked + 19 supplemental. Corrected from 191 on 2026-12-07 (owner):
+                                    # the 8 post-baseline repair pages accepted 2026-07-23 were never committed and
+                                    # their accepted bytes are lost; re-acceptance is an open item.
   toc_index_glossary: none          # GREENFIELD — none generated today
 
 # ---------------------------------------------------------------------------
@@ -176,13 +178,791 @@ parts:
     status: greenfield
     note: "GREENFIELD — no TOC is generated today; manual only discusses one in prose"
 
+  # ===================== USER GUIDE (docs/manuals/user, README reading order) =====================
+  # Maintained user chapters bound by source_file (art-ddict-recipes precedent).
+  # README.md is the index page and is not a part; the DDICT recipe book it lists
+  # is already bound as art-ddict-recipes (order 295).
+
+  - id: user-install
+    order: 45
+    kind: article
+    class: maintained
+    direction: authored
+    title: "Installing DotTalk++"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/user/install.md
+    source_file: docs/manuals/user/install.md
+    proof_label: runtime-evidenced
+    status: exists
+
+  - id: user-getting-started
+    order: 46
+    kind: article
+    class: maintained
+    direction: authored
+    title: "Getting started"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/user/getting-started.md
+    source_file: docs/manuals/user/getting-started.md
+    proof_label: runtime-evidenced
+    status: exists
+
+  - id: user-core-commands
+    order: 47
+    kind: article
+    class: maintained
+    direction: authored
+    title: "Core commands: change, delete, recall, pack"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/user/core-commands.md
+    source_file: docs/manuals/user/core-commands.md
+    proof_label: runtime-evidenced
+    status: exists
+
+  - id: user-indexes-and-orders
+    order: 48
+    kind: article
+    class: maintained
+    direction: authored
+    title: "Indexes and orders on x64 tables"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/user/indexes-and-orders.md
+    source_file: docs/manuals/user/indexes-and-orders.md
+    proof_label: runtime-evidenced
+    status: exists
+
+  - id: user-troubleshooting
+    order: 49
+    kind: article
+    class: maintained
+    direction: authored
+    title: "Troubleshooting and known issues"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/user/troubleshooting.md
+    source_file: docs/manuals/user/troubleshooting.md
+    proof_label: runtime-evidenced
+    status: exists
+
+  - id: user-sqlsel
+    order: 50
+    kind: article
+    class: maintained
+    direction: authored
+    title: "SQLsel: Typed SQL Over x64base Work Areas"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/user/sqlsel.md
+    source_file: docs/manuals/user/sqlsel.md
+    proof_label: runtime-evidenced
+    status: exists
+
+  - id: user-odbc
+    order: 51
+    kind: article
+    class: maintained
+    direction: authored
+    title: "Writing to x64base Tables over ODBC"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/user/odbc.md
+    source_file: docs/manuals/user/odbc.md
+    proof_label: runtime-evidenced
+    status: exists
+
+  - id: user-workspaces-and-minidbs
+    order: 52
+    kind: article
+    class: maintained
+    direction: authored
+    title: "Workspaces and MiniDBs"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/user/workspaces-and-minidbs.md
+    source_file: docs/manuals/user/workspaces-and-minidbs.md
+    proof_label: runtime-evidenced
+    status: exists
+
+  - id: user-performance
+    order: 53
+    kind: article
+    class: maintained
+    direction: authored
+    title: "Performance: Where the Time Goes and How to Buy It Back"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/user/performance.md
+    source_file: docs/manuals/user/performance.md
+    proof_label: runtime-evidenced
+    status: exists
+
+  - id: user-pydottalk
+    order: 54
+    kind: article
+    class: maintained
+    direction: authored
+    title: "Reading tables from Python (pydottalk)"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/user/pydottalk.md
+    source_file: docs/manuals/user/pydottalk.md
+    proof_label: runtime-evidenced
+    status: exists
+
+  - id: user-bbs
+    order: 55
+    kind: article
+    class: maintained
+    direction: authored
+    title: "The BBS (boards and posts)"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/user/bbs.md
+    source_file: docs/manuals/user/bbs.md
+    proof_label: runtime-evidenced
+    status: exists
+
+  - id: user-card-clone
+    order: 56
+    kind: article
+    class: maintained
+    direction: authored
+    title: "Running DotTalk++ from a card clone (mobile setup)"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/user/card-clone.md
+    source_file: docs/manuals/user/card-clone.md
+    proof_label: runtime-evidenced
+    status: exists
+
+  # ===================== DEVELOPER CHAPTERS (docs/manuals/developer/dev) =====================
+  # DEV-00..DEV-42 in chapter order; maintained, bound by source_file.
+
+  - id: dev-00
+    order: 57
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-00 Evidence Rules"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-00-evidence-rules.md
+    source_file: docs/manuals/developer/dev/dev-00-evidence-rules.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-01
+    order: 58
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-01 Project Identity"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-01-project-identity.md
+    source_file: docs/manuals/developer/dev/dev-01-project-identity.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-02
+    order: 59
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-02 Build and Runtime Layout"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-02-build-and-runtime-layout.md
+    source_file: docs/manuals/developer/dev/dev-02-build-and-runtime-layout.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-03
+    order: 60
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-03 Source Tree Map"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-03-source-tree-map.md
+    source_file: docs/manuals/developer/dev/dev-03-source-tree-map.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-04
+    order: 61
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-04 Architecture Overview"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-04-architecture-overview.md
+    source_file: docs/manuals/developer/dev/dev-04-architecture-overview.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-05
+    order: 62
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-05 Command System"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-05-command-system.md
+    source_file: docs/manuals/developer/dev/dev-05-command-system.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-06
+    order: 63
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-06 DotScript"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-06-dotscript.md
+    source_file: docs/manuals/developer/dev/dev-06-dotscript.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-07
+    order: 64
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-07 DbArea and Table Engine"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-07-dbarea-and-table-engine.md
+    source_file: docs/manuals/developer/dev/dev-07-dbarea-and-table-engine.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-08
+    order: 65
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-08 DBF x32 / x64 Formats"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-08-dbf-x32-x64-formats.md
+    source_file: docs/manuals/developer/dev/dev-08-dbf-x32-x64-formats.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-09
+    order: 66
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-09 Indexing: INX, CNX, CDX, LMDB"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-09-indexing-inx-cnx-cdx-lmdb.md
+    source_file: docs/manuals/developer/dev/dev-09-indexing-inx-cnx-cdx-lmdb.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-10
+    order: 67
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-10 Memo System"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-10-memo-system.md
+    source_file: docs/manuals/developer/dev/dev-10-memo-system.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-11
+    order: 68
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-11 Expression Engine"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-11-expression-engine.md
+    source_file: docs/manuals/developer/dev/dev-11-expression-engine.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-12
+    order: 69
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-12 Relations, Workspaces, and Tuple Traversal"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-12-relations-workspaces-and-tuple-traversal.md
+    source_file: docs/manuals/developer/dev/dev-12-relations-workspaces-and-tuple-traversal.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-13
+    order: 70
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-13 Browsers and TUI"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-13-browsers-and-tui.md
+    source_file: docs/manuals/developer/dev/dev-13-browsers-and-tui.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-14
+    order: 71
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-14 HELP, Metadata, and CMDHELPCHK"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-14-help-metadata-and-cmdhelpchk.md
+    source_file: docs/manuals/developer/dev/dev-14-help-metadata-and-cmdhelpchk.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-15
+    order: 72
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-15 SelfDoc Pipeline"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-15-selfdoc-pipeline.md
+    source_file: docs/manuals/developer/dev/dev-15-selfdoc-pipeline.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-16
+    order: 73
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-16 Smoke Tests and Canaries"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-16-smoke-tests-and-canaries.md
+    source_file: docs/manuals/developer/dev/dev-16-smoke-tests-and-canaries.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-17
+    order: 74
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-17 Contributor Rules"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-17-contributor-rules.md
+    source_file: docs/manuals/developer/dev/dev-17-contributor-rules.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-18
+    order: 75
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-18 Known Red Paths"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-18-known-red-paths.md
+    source_file: docs/manuals/developer/dev/dev-18-known-red-paths.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-19
+    order: 76
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-19 HELP/META Crosswalk and Manual Generation"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-19-help-meta-crosswalk-and-manual-generation.md
+    source_file: docs/manuals/developer/dev/dev-19-help-meta-crosswalk-and-manual-generation.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-20
+    order: 77
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-20 Semantic Field Hooks and PRONOUNS Design"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-20-semantic-field-hooks-and-pronouns.md
+    source_file: docs/manuals/developer/dev/dev-20-semantic-field-hooks-and-pronouns.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-21
+    order: 78
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-21 Build System"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-21-build-system.md
+    source_file: docs/manuals/developer/dev/dev-21-build-system.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-22
+    order: 79
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-22 The UIDEF GUI Language"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-22-uidef-gui-language.md
+    source_file: docs/manuals/developer/dev/dev-22-uidef-gui-language.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-23
+    order: 80
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-23 External References"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-23-external-references.md
+    source_file: docs/manuals/developer/dev/dev-23-external-references.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-24
+    order: 81
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-24 Primary Keys"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-24-primary-keys.md
+    source_file: docs/manuals/developer/dev/dev-24-primary-keys.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-25
+    order: 82
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-25 ACID and the Glass-Box Engine"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-25-acid-and-the-glass-box-engine.md
+    source_file: docs/manuals/developer/dev/dev-25-acid-and-the-glass-box-engine.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-26
+    order: 83
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-26 In-Memory Databases, RAM DBF, and VDISK"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-26-in-memory-databases-ram-dbf-and-vdisk.md
+    source_file: docs/manuals/developer/dev/dev-26-in-memory-databases-ram-dbf-and-vdisk.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-27
+    order: 84
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-27 Error Codes and Diagnostics"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-27-error-codes-and-diagnostics.md
+    source_file: docs/manuals/developer/dev/dev-27-error-codes-and-diagnostics.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-28
+    order: 85
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-28 Identity, Authentication, and RBAC"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-28-identity-authentication-and-rbac.md
+    source_file: docs/manuals/developer/dev/dev-28-identity-authentication-and-rbac.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-29
+    order: 86
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-29 Messaging and Localization"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-29-messaging-and-localization.md
+    source_file: docs/manuals/developer/dev/dev-29-messaging-and-localization.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-30
+    order: 87
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-30 The Open Engine API"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-30-the-open-engine-api.md
+    source_file: docs/manuals/developer/dev/dev-30-the-open-engine-api.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-31
+    order: 88
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-31 The AI Portal and Frontal Memory"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-31-the-ai-portal-and-frontal-memory.md
+    source_file: docs/manuals/developer/dev/dev-31-the-ai-portal-and-frontal-memory.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-32
+    order: 89
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-32 Naming Conventions"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-32-naming-conventions.md
+    source_file: docs/manuals/developer/dev/dev-32-naming-conventions.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-33
+    order: 90
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-33 Coined Vocabulary and Glossary"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-33-coined-vocabulary-and-glossary.md
+    source_file: docs/manuals/developer/dev/dev-33-coined-vocabulary-and-glossary.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-34
+    order: 91
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-34 xBase Ecosystem Context and Feature Comparison"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-34-xbase-ecosystem-context-and-feature-comparison.md
+    source_file: docs/manuals/developer/dev/dev-34-xbase-ecosystem-context-and-feature-comparison.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-35
+    order: 92
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-35 Performance: the Pinocchio Benchmarks"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-35-performance-the-pinocchio-benchmarks.md
+    source_file: docs/manuals/developer/dev/dev-35-performance-the-pinocchio-benchmarks.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-36
+    order: 93
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-36 Agent Skills and Recall Routing"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-36-agent-skills-and-recall-routing.md
+    source_file: docs/manuals/developer/dev/dev-36-agent-skills-and-recall-routing.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-37
+    order: 94
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-37 ODBC Driver Internals"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-37-odbc-driver.md
+    source_file: docs/manuals/developer/dev/dev-37-odbc-driver.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-38
+    order: 95
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-38 BBS, CHAT and the bbsd Daemon"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-38-bbs-chat-daemon.md
+    source_file: docs/manuals/developer/dev/dev-38-bbs-chat-daemon.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-39
+    order: 96
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-39 Promotion, Staging and Release"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-39-promotion-release.md
+    source_file: docs/manuals/developer/dev/dev-39-promotion-release.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-40
+    order: 97
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-40 Gates and Jobs"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-40-gates-and-jobs.md
+    source_file: docs/manuals/developer/dev/dev-40-gates-and-jobs.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-41
+    order: 98
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-41 pydottalk, the Python Binding"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-41-pydottalk.md
+    source_file: docs/manuals/developer/dev/dev-41-pydottalk.md
+    proof_label: source-evidenced
+    status: exists
+
+  - id: dev-42
+    order: 99
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-42 SQLsel Internals"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-42-sqlsel-internals.md
+    source_file: docs/manuals/developer/dev/dev-42-sqlsel-internals.md
+    proof_label: source-evidenced
+    status: exists
+
   # ===================== SPINE (generated reference) =====================
   - id: spine-command-reference
     order: 100
     kind: spine
     class: generated
     direction: S-impl
-    title: "Command Reference (191 pages)"
+    title: "Command Reference (183 pages)"
     anchor: MAN-SPINE-CMDREF
     region_mode: bind
     binding: {generator: "manualgen build-command-reference-candidate", exists: true}
@@ -190,7 +970,7 @@ parts:
     proof_label: generated-reviewed
     status: exists
     output: command_reference_v1/commands/*.md
-    note: "164 reader-linked + 19 supplemental + 8 post-baseline coverage-repair pages. M3 binds the complete physical set into the reader."
+    note: "164 reader-linked + 19 supplemental pages. M3 binds the complete physical set into the reader. 2026-12-07: the 8 post-baseline coverage-repair pages (BUILDVECTORS, DEFCMD, DEFFN, STOP_ON_ERROR, UNDEFCMD, UNDEFFN, USER, VDISK) are not in the set; accepted 2026-07-23 but never committed, accepted bytes lost; see the open item."
 
   - id: spine-function-reference
     order: 110

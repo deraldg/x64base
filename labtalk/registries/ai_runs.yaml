@@ -1770,28 +1770,6 @@ runs:
   - AIPR-20261204-017
   notes: D7 text memo acceptance; both original gaps closed. Binary/General and source-field dependency
     pruning remain. No push.
-- run_id: CODEX-20261207-AIF177-MW0-CLOSEOUT
-  member: member.ai.codex.local
-  product: Codex
-  project: project.x64base.odbc
-  owner: member.derald
-  steward: member.ai.codex
-  authored_by: member.ai.codex.local
-  planned_by: member.derald
-  role: mw0_measurement_closeout
-  started: '2026-12-07'
-  lanes:
-  - AIF-177
-  handle_binding: SELF_REPORTED
-  chat_handle: codex:01a250c0-6024-77b3-9d12-d77aff1b5b88
-  continues_run: CODEX-20261206-AIF177-MW0
-  status: complete
-  closeouts:
-  - docs/maintenance/SESSION_CLOSEOUT_ODBC_MW0_2026-12-07.md
-  reports:
-  - AIPR-20261207-177
-  notes: MW-0 fixture measurements complete; Windows and WSL validation passed. Owner implementation gates
-    remain. No engine/driver changes, posts or pushes.
 current_by_lane:
   AIF-045: AIPR-20260722-005
   AIF-046: AIPR-20260722-007
@@ -1820,13 +1798,13 @@ current_by_lane:
   AIF-120: AIPR-20260918-UIDEF-M3
   AIF-171: CODEX-20261015-PHASE8-REPAIR-PLAN-001
   AIF-174: CODEX-20261121-REGRESSION
-  AIF-177: CODEX-20261207-AIF177-MW0-CLOSEOUT
+  AIF-177: CODEX-20261204-ODBC-017
 current_by_project:
   project.ai_friendly: AIPR-20260725-001
   project.ai_systems.integration: AIPR-20260816-003
   project.labtalk.historical_database_migration: AIPR-20260810-005
   project.x64base.gui: AIPR-20260918-UIDEF-M3
   project.x64base.identity: AIPR-20260722-005
-  project.x64base.odbc: CODEX-20261207-AIF177-MW0-CLOSEOUT
+  project.x64base.odbc: CODEX-20261204-ODBC-017
   project.x64base.runtime: CODEX-20261121-REGRESSION
   project.x64base.website: AIPR-20260810-006

@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
-    [string]$RepositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+    [string]$RepositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path,
+    [int]$PdfTimeoutSeconds = 300
 )
 
 $ErrorActionPreference = 'Stop'
@@ -42,6 +43,10 @@ if (-not $edge) {
 
 $profile = Join-Path $RepositoryRoot '.tmp\edge-manual-render'
 New-Item -ItemType Directory -Force -Path $profile | Out-Null
+# A PDF left by an earlier render would satisfy the wait below at once.
+if (Test-Path -LiteralPath $pdf -PathType Leaf) {
+    Remove-Item -LiteralPath $pdf -Force
+}
 $htmlUri = [Uri]$html
 & $edge `
     '--headless' `
@@ -52,6 +57,26 @@ $htmlUri = [Uri]$html
     $htmlUri.AbsoluteUri
 if ($LASTEXITCODE -ne 0) {
     throw "Edge PDF render failed with exit code $LASTEXITCODE"
+}
+
+# msedge.exe can return before the headless browser it hands off to has
+# written the PDF (measured 2026-12-07: the PDF landed ~14 s after the launcher
+# exited, and the hash step below failed on a missing file). Wait until the
+# file exists and its length holds steady across two polls.
+$deadline = (Get-Date).AddSeconds($PdfTimeoutSeconds)
+$lastLength = -1
+while ($true) {
+    if (Test-Path -LiteralPath $pdf -PathType Leaf) {
+        $length = (Get-Item -LiteralPath $pdf).Length
+        if ($length -gt 0 -and $length -eq $lastLength) {
+            break
+        }
+        $lastLength = $length
+    }
+    if ((Get-Date) -gt $deadline) {
+        throw "Edge did not finish the PDF within $PdfTimeoutSeconds seconds: $pdf"
+    }
+    Start-Sleep -Seconds 2
 }
 
 foreach ($artifact in @($markdown, $html, $pdf)) {

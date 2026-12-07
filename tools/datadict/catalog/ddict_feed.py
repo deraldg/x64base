@@ -38,10 +38,69 @@ def contained(root: Path, name: str) -> Path:
     return path
 
 
+# The files ddict_export can read: for every binding in
+# src/datadict/ddict_catalog_view.cpp (legacy and extended physical name),
+# <name>.dbf and its <name>.dtx memo sidecar. test_ddict_feed parses that
+# binding table and fails if this list drifts from it.
+EXPORTER_TABLES = (
+    "DDRUN", "DATA_DICTIONARY_RUNS", "DDBASE", "DDSOURCE", "DDOBJECT", "DATA_DICTIONARY_OBJECTS",
+    "DDATTR", "DATA_DICTIONARY_OBJECT_ATTRIBUTES", "DDEDGE", "DATA_DICTIONARY_RELATION_EDGES",
+    "DDEVID", "DATA_DICTIONARY_EVIDENCE_RECORDS", "DDGATE", "DATA_DICTIONARY_GATE_RECORDS",
+    "DDREVIEW", "DDARTIF", "DDPROFILE",
+)
+EXPORTER_INPUTS = frozenset(n + ext for n in EXPORTER_TABLES for ext in (".DBF", ".DTX"))
+
+
+def is_exporter_input(name: str) -> bool:
+    return name.upper() in EXPORTER_INPUTS
+
+
 def snapshot(directory: Path) -> list[dict]:
-    return [{"name": p.name, "bytes": p.stat().st_size,
-             "mtime_ns": p.stat().st_mtime_ns, "sha256": sha(p)}
-            for p in sorted(directory.iterdir()) if p.is_file()]
+    """Content identity of the catalog files the exporter reads.
+
+    Name, size and SHA-256 only. Modification times are not recorded: a clone,
+    a copy or a checkout changes every time without changing one byte, and a
+    time-bound snapshot made every committed feed fail on every other clone.
+    Files the exporter never opens (.dbt, backups, sandbox and nested copies,
+    notes) are outside the snapshot, so their presence cannot fail a check.
+    """
+    return [{"name": p.name, "bytes": p.stat().st_size, "sha256": sha(p)}
+            for p in sorted(directory.iterdir()) if p.is_file() and is_exporter_input(p.name)]
+
+
+def git_commit(repo: Path) -> str:
+    try:
+        out = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], stdout=subprocess.PIPE,
+                             stderr=subprocess.DEVNULL, check=True)
+        return out.stdout.decode().strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+
+
+def check_catalog(catalog: Path, recorded: list[dict]) -> None:
+    """Strict source check: the exporter's inputs are byte-identical to the build's.
+
+    Compares recorded members by name, size and SHA-256 (a legacy mtime_ns field
+    is ignored). Fails when a recorded input changed or vanished, and when an
+    exporter input that was absent at build time now exists, because the
+    exporter would read it and produce a different dictionary.
+    """
+    current = {e["name"].upper(): e for e in snapshot(catalog)}
+    recorded_names = set()
+    # A legacy (mtime-bound) manifest recorded every direct file; only the
+    # exporter's inputs are compared for it too.
+    for entry in (e for e in recorded if is_exporter_input(e["name"])):
+        key = entry["name"].upper()
+        recorded_names.add(key)
+        now = current.get(key)
+        if now is None:
+            raise ValueError(f"Stale catalog snapshot: recorded input missing: {entry['name']}")
+        if now["bytes"] != entry["bytes"] or now["sha256"] != entry["sha256"]:
+            raise ValueError(f"Stale catalog snapshot: input content changed: {entry['name']}")
+    appeared = sorted(n for n in current if n not in recorded_names and n in EXPORTER_INPUTS)
+    legacy = any("mtime_ns" in e for e in recorded)
+    if appeared and not legacy:
+        raise ValueError("Stale catalog snapshot: exporter input appeared since build: " + ", ".join(appeared))
 
 
 def normalize(value: str) -> str:
@@ -237,18 +296,25 @@ def validate_bundle(directory: Path, repo: Path, *, check_sources: bool = True) 
     if manifest["status"] != expected_status:
         raise ValueError("Diagnostics/status mismatch")
     if check_sources:
-        catalog = contained(repo, manifest["catalog"])
-        if snapshot(catalog) != manifest["source_files"]:
-            raise ValueError("Stale catalog snapshot (members, bytes or modification time changed)")
+        # Strict posture: the catalog inputs and the tracked producers still
+        # match by content. The exporter binary is recorded for information
+        # only; it is a local build product, never the same bytes on two
+        # machines, and the producer sources it was built from are checked.
+        check_catalog(contained(repo, manifest["catalog"]), manifest["source_files"])
         for name, digest in manifest["producer_hashes"].items():
             if sha(contained(repo, name)) != digest:
                 raise ValueError(f"Stale producer: {name}")
-        if sha(contained(repo, manifest["binary"]["path"])) != manifest["binary"]["sha256"]:
-            raise ValueError("Exporter binary changed")
     return {"status": manifest["status"], "acceptance": "CANDIDATE", "manifest_sha256": sha(directory / "DDICT_MANIFEST.json"),
             "object_count": len(native["tables"]["DDOBJECT"]), "identity_count": len(mapping),
             "diagnostic_count": len(native["diagnostics"]), "source_check": check_sources,
             "source_state": "FULLY_VERIFIED" if check_sources else "SNAPSHOT_ONLY"}
+
+
+def verify_committed(directory: Path, repo: Path, *, strict: bool = False) -> dict:
+    """Verify a committed feed: by its own manifest artifact hashes and internal
+    consistency, which hold on any clone. strict=True adds the content check of
+    catalog inputs and producers (FULLY_VERIFIED)."""
+    return validate_bundle(directory, repo, check_sources=strict)
 
 
 def catalog_source_present(directory: Path, repo: Path) -> bool:
@@ -272,7 +338,12 @@ def build(repo: Path, executable: Path, catalog: Path, output: Path) -> dict:
     process = subprocess.run([str(executable), str(catalog)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
     if process.returncode not in (0, 2):
         raise ValueError("Native export failed: " + process.stderr.decode("utf-8", errors="replace"))
-    data = json.loads(process.stdout.decode("utf-8-sig"))
+    # Every artifact is written with LF line ends. The repository checks these
+    # files out with eol=lf, so CRLF bytes hashed here (Windows text-mode
+    # stdout, Path.write_text) never match a checkout: the committed
+    # DDICT_INTEGRATION_2026-10-12 feed fails its own artifact hashes that way.
+    native_bytes = process.stdout.replace(b"\r\n", b"\n")
+    data = json.loads(native_bytes.decode("utf-8-sig"))
     validate_native(data)
     if (process.returncode == 2) != bool(data["diagnostics"]):
         raise ValueError("Native exit code and review diagnostics disagree")
@@ -285,19 +356,21 @@ def build(repo: Path, executable: Path, catalog: Path, output: Path) -> dict:
     status = feed_status(data, mapping)
     report = render(data, mapping, dispositions, status)
     output.mkdir(parents=True, exist_ok=False)
-    (output / "DDICT_NATIVE.json").write_bytes(process.stdout)
-    (output / "DDICT_CROSSWALK.json").write_text(json.dumps(mapping, indent=2, ensure_ascii=True) + "\n", encoding="utf-8")
-    (output / DISPOSITION_ARTIFACT).write_text(json.dumps(dispositions, indent=2, ensure_ascii=True) + "\n", encoding="utf-8")
-    (output / "dictionary.md").write_text(report, encoding="utf-8")
+    (output / "DDICT_NATIVE.json").write_bytes(native_bytes)
+    (output / "DDICT_CROSSWALK.json").write_text(json.dumps(mapping, indent=2, ensure_ascii=True) + "\n", encoding="utf-8", newline="\n")
+    (output / DISPOSITION_ARTIFACT).write_text(json.dumps(dispositions, indent=2, ensure_ascii=True) + "\n", encoding="utf-8", newline="\n")
+    (output / "dictionary.md").write_text(report, encoding="utf-8", newline="\n")
     # A safe, self-contained reader; no untrusted HTML/JS from catalog values.
-    (output / "dictionary.html").write_text('<!doctype html><html lang="en"><meta charset="utf-8"><title>Data dictionary candidate</title><style>body{max-width:1100px;margin:2rem auto;font:16px system-ui}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style><h1>Data dictionary candidate</h1><p>Internal review snapshot. Not accepted or published.</p><pre>' + html.escape(report) + '</pre></html>', encoding="utf-8")
+    (output / "dictionary.html").write_text('<!doctype html><html lang="en"><meta charset="utf-8"><title>Data dictionary candidate</title><style>body{max-width:1100px;margin:2rem auto;font:16px system-ui}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style><h1>Data dictionary candidate</h1><p>Internal review snapshot. Not accepted or published.</p><pre>' + html.escape(report) + '</pre></html>', encoding="utf-8", newline="\n")
     artifacts = {p.name: sha(p) for p in sorted(output.iterdir())}
     manifest = {"schema": SCHEMA, "run_id": output.name, "generated_at_utc": datetime.now(timezone.utc).isoformat(),
                 "status": status, "acceptance": "CANDIDATE", "sensitivity": "internal",
                 "catalog": catalog.relative_to(repo).as_posix(), "source_files": before,
-                "producer_hashes": producers, "binary": {"path": executable.relative_to(repo).as_posix(), "sha256": binary_hash},
+                "producer_hashes": producers,
+                "binary": {"path": executable.relative_to(repo).as_posix(), "sha256": binary_hash,
+                           "commit": git_commit(repo), "role": "informational"},
                 "artifacts": artifacts, "diagnostics": data["diagnostics"]}
-    (output / "DDICT_MANIFEST.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    (output / "DDICT_MANIFEST.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
     return validate_bundle(output, repo)
 
 

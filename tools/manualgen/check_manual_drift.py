@@ -20,7 +20,14 @@ How it works:
         static             -> SKIP
 
 Exit code is nonzero only if a FAIL-severity region drifted, so the gate can sit
-on the fullstack push. Acceptance stays gated elsewhere; this only detects
+on the fullstack push (2 = could not run: no committed manual, or the fresh
+assembly failed).
+
+The fresh build goes in a scratch directory on the SAME VOLUME as the
+repository (default: <repo>/tmp/, gitignored). The assembler rebases chapter
+links relative to its output directory, and os.path.relpath cannot cross
+Windows drives: a C: temp dir against a D: repo failed every run (MR5 blocker
+recorded 2026-10-15). Acceptance stays gated elsewhere; this only detects
 staleness. Target Python 3.12; runs on 3.10.
 """
 
@@ -28,6 +35,7 @@ import os
 import re
 import sys
 import json
+import argparse
 import shutil
 import tempfile
 import subprocess
@@ -63,10 +71,35 @@ def slice_region(text, pid):
     return m.group(1) if m else None
 
 
-def norm(s):
+LINK = re.compile(r"\]\(([^)\n]+)\)")
+
+
+def _repo_link(target, base_dir):
+    """Rewrite a relative link target as a repo-relative path.
+
+    The assembler rebases maintained-chapter links against its own output
+    directory, so the committed manual and the fresh scratch build spell the
+    same target differently. Comparing raw text made every chapter with a
+    relative link report drift between two builds of identical source.
+    """
+    if target.startswith(("#", "/")) or re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", target):
+        return target
+    path, marker, fragment = target.partition("#")
+    resolved = os.path.normpath(os.path.join(base_dir, path))
+    try:
+        label = os.path.relpath(resolved, ROOT).replace("\\", "/")
+    except ValueError:
+        label = resolved.replace("\\", "/")
+    return "<repo>/" + label + (marker + fragment if marker else "")
+
+
+def norm(s, base_dir=None):
     if s is None:
         return None
-    return TS.sub("<TS>", s).strip()
+    s = TS.sub("<TS>", s)
+    if base_dir is not None:
+        s = LINK.sub(lambda m: "](" + _repo_link(m.group(1), base_dir) + ")", s)
+    return s.strip()
 
 
 def severity_for(part):
@@ -77,16 +110,53 @@ def severity_for(part):
     return "REVIEW"
 
 
-def main():
-    if not os.path.exists(COMMITTED_MD):
-        print("ERROR: no committed manual — run assemble_manual.py first.", file=sys.stderr)
+def parse_args(argv=None):
+    ap = argparse.ArgumentParser(
+        description="Manual drift gate (MANUAL-ASSEMBLY M4): re-assemble the manual "
+        "from current source and compare each MAN region with the committed "
+        "assembled manual. Exit 0 PASS, 1 FAIL drift or missing region, 2 could not run.")
+    ap.add_argument("--manual", default=COMMITTED_MD,
+                    help="assembled manual to check (default: %(default)s)")
+    ap.add_argument("--report", default=DRIFT_REPORT,
+                    help="where to write the drift report JSON (default: %(default)s)")
+    ap.add_argument("--scratch-root", default=os.path.join(ROOT, "tmp"),
+                    help="parent of the fresh-build scratch dir; must be on the repository's "
+                         "volume (default: %(default)s)")
+    return ap.parse_args(argv)
+
+
+def path_label(path):
+    """Repo-relative when possible; absolute only across volumes."""
+    try:
+        return os.path.relpath(path, ROOT).replace("\\", "/")
+    except ValueError:
+        return os.path.abspath(path).replace("\\", "/")
+
+
+def same_volume(a, b):
+    drive_a = os.path.splitdrive(os.path.abspath(a))[0].lower()
+    drive_b = os.path.splitdrive(os.path.abspath(b))[0].lower()
+    return drive_a == drive_b
+
+
+def main(argv=None):
+    args = parse_args(argv)
+    committed_path = os.path.abspath(args.manual)
+    if not os.path.exists(committed_path):
+        print("ERROR: no committed manual at %s — run assemble_manual.py first." % committed_path,
+              file=sys.stderr)
+        return 2
+    if not same_volume(args.scratch_root, ROOT):
+        print("ERROR: --scratch-root %s is not on the repository's volume (%s)."
+              % (args.scratch_root, ROOT), file=sys.stderr)
         return 2
 
     manifest = yaml.safe_load(rd(MANIFEST))
     parts = sorted(manifest["parts"], key=lambda p: p["order"])
 
     # 1. fresh build into a temp dir
-    tmp = tempfile.mkdtemp(prefix="manual_drift_")
+    os.makedirs(args.scratch_root, exist_ok=True)
+    tmp = tempfile.mkdtemp(prefix="manual_drift_", dir=args.scratch_root)
     try:
         r = subprocess.run(
             [sys.executable, ASSEMBLER, "--out-dir", tmp],
@@ -96,7 +166,7 @@ def main():
             print("ERROR: fresh assembly failed:\n" + r.stdout.decode(), file=sys.stderr)
             return 2
         fresh_md = rd(os.path.join(tmp, "developer_manual_assembled_v1.md"))
-        committed_md = rd(COMMITTED_MD)
+        committed_md = rd(committed_path)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -108,8 +178,11 @@ def main():
         if sev == "SKIP":
             results.append({"id": pid, "status": "skip", "severity": "SKIP"})
             continue
-        a = norm(slice_region(committed_md, pid))
-        b = norm(slice_region(fresh_md, pid))
+        # Only source_file parts have their links rebased by the assembler;
+        # every other region is emitted verbatim and is compared verbatim.
+        rebased = bool(p.get("source_file"))
+        a = norm(slice_region(committed_md, pid), os.path.dirname(committed_path) if rebased else None)
+        b = norm(slice_region(fresh_md, pid), tmp if rebased else None)
         if a is None or b is None:
             missing += 1
             results.append(
@@ -128,7 +201,7 @@ def main():
 
     report = {
         "schema": "dottalk.manual.drift_report.v1",
-        "manual": os.path.relpath(COMMITTED_MD, ROOT).replace("\\", "/"),
+        "manual": path_label(committed_path),
         "parts_checked": sum(1 for r in results if r["status"] != "skip"),
         "fail_drift": fails,
         "review_drift": reviews,
@@ -136,7 +209,8 @@ def main():
         "gate": "PASS" if (fails == 0 and missing == 0) else "FAIL",
         "results": results,
     }
-    with open(DRIFT_REPORT, "w", encoding="utf-8") as f:
+    os.makedirs(os.path.dirname(os.path.abspath(args.report)), exist_ok=True)
+    with open(args.report, "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2)
 
     # console summary

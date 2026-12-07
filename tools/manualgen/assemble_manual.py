@@ -78,12 +78,69 @@ def slug(text):
     return s or "section"
 
 
+def heading_id(text):
+    """The id pandoc's gfm reader gives a heading (gfm_auto_identifiers).
+
+    Lowercase; keep only Unicode letters, digits, `_`, `-` and spaces; each
+    space becomes `-` with NO collapsing, so "A & B" -> "a--b" and
+    "x32 / x64" -> "x32--x64". No leading-digit strip (that rule belongs to
+    pandoc's non-gfm auto_identifiers). TOC and index links must use this,
+    not slug(), or they point at ids the render never emits.
+    """
+    s = re.sub(r"`([^`]*)`", r"\1", text.strip())          # inline code -> text
+    s = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", s)          # [text](url) -> text
+    s = re.sub(r"<[^>]+>", "", s)                            # inline HTML tags
+    s = "".join(c for c in s.lower() if c.isalnum() or c in "_- ")
+    return s.replace(" ", "-") or "section"
+
+
+FRONT_MATTER = re.compile(r"\A﻿?---[ \t]*\r?\n.*?\r?\n---[ \t]*(?:\r?\n|\Z)", re.S)
+FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
+
+
+def strip_front_matter(md):
+    """Drop a leading YAML front-matter block (--- ... ---) from a bound page.
+
+    Pandoc's gfm reader does not parse front matter, so an embedded block
+    renders as a run-on paragraph or, when the closing --- follows text
+    directly, as a setext heading. The page file keeps its metadata; only the
+    assembled copy loses it. A fenced ```yaml page header is ordinary content
+    (it renders as a code block) and is left alone.
+    """
+    return FRONT_MATTER.sub("", md, count=1)
+
+
+def iter_fence_aware(md):
+    """Yield (line, in_code) for each line; fenced code blocks are in_code."""
+    fence = None
+    for line in md.splitlines():
+        m = FENCE.match(line)
+        if fence is None and m:
+            fence = m.group(1)
+            yield line, True
+            continue
+        if fence is not None:
+            if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) \
+                    and not line.strip()[len(m.group(1)):].strip():
+                fence = None
+            yield line, True
+            continue
+        yield line, False
+
+
 def demote(md, n):
-    """Add n levels to every ATX heading (cap at 6) for clean hierarchy."""
+    """Add n levels to every ATX heading (cap at 6) for clean hierarchy.
+
+    Lines inside fenced code are left alone: a `# comment` in a PowerShell or
+    shell sample is not a heading, and demoting it rewrote the sample.
+    """
     if n <= 0:
         return md
     out = []
-    for line in md.splitlines():
+    for line, in_code in iter_fence_aware(md):
+        if in_code:
+            out.append(line)
+            continue
         m = re.match(r"^(#{1,6})(\s+.*)$", line)
         if m:
             hashes = "#" * min(6, len(m.group(1)) + n)
@@ -444,13 +501,16 @@ def gen_colophon(ctx):
 
 
 def gen_ddict(ctx):
-    # The assembled manual is a candidate. Validate current input hashes before
-    # including the dictionary; never silently reuse stale evidence.
+    # The assembled manual is a candidate. A committed feed is verified by its
+    # own manifest artifact hashes and internal consistency, which hold on any
+    # clone; --strict-ddict adds the content check of the catalog inputs and
+    # producers (FULLY_VERIFIED). Never silently reuse a feed that fails either.
     sys.path.insert(0, ROOT)
-    from tools.datadict.catalog.ddict_feed import contained, validate_bundle
+    from tools.datadict.catalog.ddict_feed import contained, verify_committed
     pointer = json.loads(Path(ROOT, "labtalk/registries/current_ddict_feed.json").read_text(encoding="utf-8"))
     directory = contained(Path(ROOT), pointer["workspace"])
-    result = validate_bundle(directory, Path(ROOT))
+    result = verify_committed(directory, Path(ROOT), strict=ctx.get("strict_ddict", False))
+    ctx["ddict_source_state"] = result["source_state"]
     if result["manifest_sha256"] != pointer["manifest_sha256"]:
         raise ValueError("DDICT feed pointer hash mismatch")
     return demote((directory / "dictionary.md").read_text(encoding="utf-8"), 1)
@@ -540,7 +600,7 @@ def render_part(part, ctx):
     if mode == "authored":
         f = resolve_existing(part)
         if f:
-            body = rd(f).strip()
+            body = strip_front_matter(rd(f)).strip()
             if part.get("source_file"):
                 body = rebase_source_links(body, f, ctx.get("output_dir", ROOT))
             body = demote(body, 1)
@@ -574,26 +634,39 @@ def render_part(part, ctx):
     f = resolve_existing(part)
     if f:
         head = anchor_append(pid) if mode == "append" else anchor_begin(pid, gen, src)
-        return "%s\n%s\n%s" % (head, demote(rd(f).strip(), 1), anchor_end(pid))
+        return "%s\n%s\n%s" % (head, demote(strip_front_matter(rd(f)).strip(), 1), anchor_end(pid))
 
     # last resort: a labelled placeholder region (keeps the manual well-formed)
     head = anchor_begin(pid, gen, src)
     return "%s\n## %s\n\n_part pending generator (%s)_\n%s" % (head, title, gen, anchor_end(pid))
 
 
-def collect_headings(pid, md, headings):
-    for line in md.splitlines():
-        m = re.match(r"^(#{1,6})\s+(.*)$", line)
+def collect_headings(pid, md, headings, used_ids):
+    """Collect ATX headings outside fenced code, with the id pandoc will emit.
+
+    used_ids carries pandoc's document-wide duplicate rule: a repeated id gets
+    -1, -2, ... in document order.
+    """
+    for line, in_code in iter_fence_aware(md):
+        if in_code:
+            continue
+        m = re.match(r"^(#{1,6})\s+(.*?)(?:\s+#+)?\s*$", line)
         if m:
             level = len(m.group(1))
             text = m.group(2).strip()
-            headings.append((level, text, slug(text), pid))
+            base = heading_id(text)
+            hid, n = base, 0
+            while hid in used_ids:
+                n += 1
+                hid = "%s-%d" % (base, n)
+            used_ids.add(hid)
+            headings.append((level, text, hid, pid))
 
 
 # --------------------------------------------------------------------------- #
 # main
 # --------------------------------------------------------------------------- #
-def main(out_dir=None):
+def main(out_dir=None, strict_ddict=False):
     if sys.version_info[:2] != (3, 12):
         raise SystemExit(
             "manual assembler requires Python 3.12; observed %d.%d"
@@ -609,6 +682,7 @@ def main(out_dir=None):
 
     ctx = {
         "output_dir": out_dir,
+        "strict_ddict": strict_ddict,
         "manifest": manifest,
         "accepted": load_json(manifest["provenance"]["accepted_artifact"]),
         "machine": load_json(manifest["provenance"]["machine_profile"]),
@@ -630,6 +704,10 @@ def main(out_dir=None):
 
     rendered = {}
     headings = []
+    # The deferred TOC renders at its manifest position (before every body
+    # part) and claims its heading id first; seed it so duplicates number the
+    # way pandoc numbers them.
+    used_ids = {"table-of-contents"}
 
     # pass 1 -- everything except heading-dependent parts
     for p in parts:
@@ -637,7 +715,7 @@ def main(out_dir=None):
             continue
         md = render_part(p, ctx)
         rendered[p["id"]] = md
-        collect_headings(p["id"], md, headings)
+        collect_headings(p["id"], md, headings, used_ids)
 
     ctx["headings"] = headings
 
@@ -692,6 +770,7 @@ def main(out_dir=None):
             "bind": bind_n,
             "balanced": begin_n == end_n,
         },
+        "ddict_source_state": ctx.get("ddict_source_state", "not-bound"),
         "counts": {
             "parts": len(parts),
             "greenfield_generated": greenfield_emitted,
@@ -721,5 +800,9 @@ if __name__ == "__main__":
 
     ap = argparse.ArgumentParser(description="Assemble the developer manual from the manifest.")
     ap.add_argument("--out-dir", default=None, help="output directory (default: generated/assembled)")
+    ap.add_argument("--strict-ddict", action="store_true",
+                    help="also require the DDICT feed's catalog inputs and producers to match by "
+                         "content (FULLY_VERIFIED); default verifies the committed feed by its "
+                         "artifact hashes")
     args = ap.parse_args()
-    sys.exit(main(args.out_dir))
+    sys.exit(main(args.out_dir, args.strict_ddict))

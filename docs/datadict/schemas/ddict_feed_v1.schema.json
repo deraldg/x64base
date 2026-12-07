@@ -14,11 +14,11 @@
     "sensitivity": {"const": "internal"},
     "catalog": {"type": "string", "minLength": 1},
     "source_files": {"type": "array", "items": {
-      "type": "object", "required": ["name", "bytes", "mtime_ns", "sha256"], "additionalProperties": false,
+      "type": "object", "required": ["name", "bytes", "sha256"], "additionalProperties": false,
       "properties": {"name": {"type": "string"}, "bytes": {"type": "integer", "minimum": 0}, "mtime_ns": {"type": "integer"}, "sha256": {"$ref": "#/$defs/hash"}}
     }},
     "producer_hashes": {"type": "object", "minProperties": 1, "additionalProperties": {"$ref": "#/$defs/hash"}},
-    "binary": {"type": "object", "required": ["path", "sha256"], "additionalProperties": false, "properties": {"path": {"type": "string"}, "sha256": {"$ref": "#/$defs/hash"}}},
+    "binary": {"type": "object", "required": ["path", "sha256"], "additionalProperties": false, "properties": {"path": {"type": "string"}, "sha256": {"$ref": "#/$defs/hash"}, "commit": {"type": "string"}, "role": {"const": "informational"}}},
     "artifacts": {"type": "object", "required": ["DDICT_NATIVE.json", "DDICT_CROSSWALK.json", "DDICT_DIAGNOSTIC_DISPOSITION.json", "dictionary.md", "dictionary.html"], "minProperties": 5, "maxProperties": 5, "additionalProperties": {"$ref": "#/$defs/hash"}},
     "diagnostics": {"type": "array", "items": {"type": "string"}}
   },

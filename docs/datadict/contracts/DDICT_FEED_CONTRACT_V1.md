@@ -12,8 +12,13 @@ DBFs, DTX, CDX or LMDB. No classic DBF parser is substituted for x64base.
 `tools/datadict/catalog/ddict_feed.py build` wraps that export in a new directory.
 The catalog, binary and producer hashes are checked before/after export.
 Changed input aborts the run. Existing output directories and live data output
-destinations are refused. Direct catalog file members, bytes, times and SHA-256
-are recorded; nested historical copies are outside this snapshot's scope.
+destinations are refused. The exporter's inputs (`<table>.dbf` and its
+`<table>.dtx` for every binding in `ddict_catalog_view.cpp`) are recorded by
+name, size and SHA-256. Times are not recorded (2026-12-07, owner): a clone or
+copy changes every time without changing a byte. Other files in the catalog
+directory (`.dbt`, backups, sandboxes, nested copies) are outside the snapshot.
+The exporter binary's hash and the repository commit are recorded for
+information only; the producer sources are what a check binds.
 
 Schemas: `docs/datadict/schemas/ddict_native_v1.schema.json` and
 `docs/datadict/schemas/ddict_feed_v1.schema.json`. Runtime checks additionally
@@ -27,8 +32,11 @@ Unknown diagnostic text fails feed construction rather than falling into an
 unreviewed bucket. The disposition is triage, never permission to mutate data.
 
 Two validation postures are explicit. `FULLY_VERIFIED` binds artifacts to the
-catalog members, producers and exporter binary and is mandatory for full-stack
-preflight. `SNAPSHOT_ONLY` validates the complete artifact set and its internal
+catalog inputs and producers by content, fails when an exporter input appeared
+since the build, and is mandatory for full-stack preflight. The manual
+assembler verifies a committed feed by its manifest artifact hashes
+(`SNAPSHOT_ONLY`), which holds on any clone; `--strict-ddict` asks it for
+`FULLY_VERIFIED`. `SNAPSHOT_ONLY` validates the complete artifact set and its internal
 semantics when a clean clone has no ignored catalog directory; the Portal labels
 that posture and keeps acceptance `CANDIDATE`. If a development catalog exists,
 the Portal requires full proof and never falls back around stale source.

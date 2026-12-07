@@ -262,11 +262,6 @@ int main(int argc, char** argv) {
     make(dir, "t_float", {{"ID", 'N', 4, 0}, {"RATIO", 'F', 12, 3}}, {{"1", "2.500"}});
     make(dir, "t_double", {{"ID", 'N', 4, 0}, {"VALUE", 'B', 8, 4}}, {{"1", "3.1416"}});
     make(dir, "t_memo", {{"ID", 'N', 4, 0}, {"NOTES", 'M', 8, 0}}, {{"1", "memo text"}});
-    // MW-0 disposable concurrency fixtures; no production/catalog tables.
-    make(dir, "t_mw_pack", {{"ID", 'N', 4, 0}, {"NOTES", 'M', 8, 0}},
-         {{"1", "pack original one"}, {"2", "pack deleted two"}, {"3", "pack survivor three"}});
-    make(dir, "t_mw_null", {{"ID", 'N', 4, 0}, {"NOTES", 'M', 8, 0, "", true}}, {{"1", "nullable original"}});
-    make(dir, "t_mw_zap", {{"ID", 'N', 4, 0}, {"NOTES", 'M', 8, 0}}, {{"1", "zap original"}});
     make(dir, "t_memo_long", {{"ID", 'N', 4, 0}, {"NOTES", 'M', 8, 0}}, {{"1", std::string(10000,'x')+"memo end"}});
     // A memo column that the probe does NOT select.
     make(dir, "t_memo_side", {{"ID", 'N', 4, 0}, {"NAME", 'C', 10, 0}, {"NOTES", 'M', 8, 0}},

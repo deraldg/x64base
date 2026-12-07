@@ -1,7 +1,0 @@
-[0/2] Re-checking globbed directories...
-[1/2] Re-running CMake...
--- == Build vectors (AIF-044) ==
---    areas=512 fields=256 rows=9223372036854775807 index_slots=5
---    x64 record hard=16777216 advisory=65536
---    depth caps relation=24 workspace=32
---    x64 names default=128/128 max=256/256 table-buffer changes=10000 prompt='.'

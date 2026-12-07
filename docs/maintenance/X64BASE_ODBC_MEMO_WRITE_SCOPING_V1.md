@@ -1,6 +1,6 @@
 # x64base ODBC memo writes -- what is left, scoping and rulings V1 (AIF-177)
 
-Status: **review-needed. Original scoping is source-evidenced; MW-0 fixture measurements are recorded in section 8. No engine or driver change.**
+Status: **scoping only, review-needed. No code changed, nothing built or run.**
 Rulings MW1-MW10: section 4. **MW5 ruled by the owner 2026-12-05 PT** (three retention classes, plain memos keep the current version only by default); MW1 narrow-text half ruled 2026-12-06 PT (ANSI code page both ways); the others are **[REC]**, not ruled.
 Owner: `member.derald`. Author: `member.ai.claude` (project thread "Scope memo
 writes over ODBC"). Date: 2026-12-05 (PT).
@@ -36,11 +36,11 @@ four of them correctness:
 1. **A never-written memo on a CLI-appended row reads as object id
    2314885530818453536** (eight spaces taken as a number). Over ODBC that row's
    memo is expected to fail `Memo reference is missing or invalid` instead of
-   reading as empty, and an UPDATE links its new object to that id. [I, confirmed by MW-0, s8]
+   reading as empty, and an UPDATE links its new object to that id. [I]
 2. **PACK and ZAP take no table lock** [V], so a CLI PACK can run while an ODBC
    transaction has staged a memo object that no committed row references yet.
    PACK keeps only referenced objects and renumbers them, so the commit could
-   then point at nothing or at another row's memo. [I, refuted in measured Windows cases; portable risk remains, s8] The write-mode design
+   then point at nothing or at another row's memo. [I] The write-mode design
    (s5.2) says PACK is refused under the writer's lock; the code does not do it.
 3. **Non-ASCII text cannot be written into a memo** (`22018`) even though the
    memo store is UTF-8 and reads already convert UTF-8 to UTF-16 [V].
@@ -98,14 +98,14 @@ Assumptions:
 
 | Gap | What goes wrong | Class |
 | --- | --- | --- |
-| G1 Blank slot | F7+F8: selecting the memo of a row APPENDed in the CLI and never given a memo is expected to fail over ODBC instead of returning `''`. F9: the first SQL write to such a row records a bogus previous version, which any future history walk or reclamation must not follow. | correctness [I, confirmed in s8] |
-| G2 PACK/ZAP during a transaction | F10+F11: PACK is not refused while an ODBC writer holds the table. A staged memo object is unreferenced until commit, so PACK drops it and renumbers survivors; the commit then names a missing or wrong object. A plain PACK also moves record numbers under staged rows. | correctness, silent wrong memo [I, refuted for measured Windows cases; portable risk unproven, s8] |
+| G1 Blank slot | F7+F8: selecting the memo of a row APPENDed in the CLI and never given a memo is expected to fail over ODBC instead of returning `''`. F9: the first SQL write to such a row records a bogus previous version, which any future history walk or reclamation must not follow. | correctness [I] |
+| G2 PACK/ZAP during a transaction | F10+F11: PACK is not refused while an ODBC writer holds the table. A staged memo object is unreferenced until commit, so PACK drops it and renumbers survivors; the commit then names a missing or wrong object. A plain PACK also moves record numbers under staged rows. | correctness, silent wrong memo [I] |
 | G3 Unicode | F12 vs F13: a memo is UTF-8 on disk, reads are Unicode, writes are ASCII-only. Access and .NET bind text as `SQL_C_WCHAR`; any accented letter is refused. | user value, high |
 | G4 Growth | F4+F11: update-heavy clients (Access forms) grow the sidecar with every save; PACK is a no-op without deletions. VFP has the same bloat and answers it with `PACK MEMO`. | maintenance |
 | G5 Size bound | F3+F14+F16: a long value is held whole in driver memory; the advertised column size is 2^31-1 but nothing enforces it on write. The method requires bounded memory. | safety |
 | G6 Empty vs blank vs NULL | F6+F7: `''` writes an empty object, a never-written slot reads `''` (once G1 is fixed), NULL is NULL only in a field declared NULL. Today's blank N/F = NULL ruling raises the question for memos; it is unwritten. | contract clarity |
 | G7 Lost update | F15: no row version column, no positioned update. Two Access users saving the same memo: last writer wins with no error. Not memo-specific, but memos are where it hurts. | known limit |
-| G8 CLI memo encoding | F13 assumes `TextUtf8` objects really hold UTF-8. CLI `REPLACE` of console input has not been measured for encoding; if it stores the console code page, ODBC reads of CLI-written accented text fail `22018` today. | [I, confirmed for explicit ANSI input, refuted for explicit UTF-8 input; s8] |
+| G8 CLI memo encoding | F13 assumes `TextUtf8` objects really hold UTF-8. CLI `REPLACE` of console input has not been measured for encoding; if it stores the console code page, ODBC reads of CLI-written accented text fail `22018` today. | measure first [I] |
 | G9 Foreign memos | FPT/DBT writes stay refused (OW10, AIF-180 W1-W4 not started). | parked [RULED] |
 | G10 Token memos, containers, General | Refused `0A000` / never written. Not yet stated as permanent. | contract clarity |
 
@@ -224,46 +224,6 @@ brief visible in minutes), numbered rulings with one recommendation each, the
 DTX census on every memo write probe, and "measure first, then build" as a
 standing first step.
 
-
-## 8. MW-0 results (2026-12-07)
-
-Fixture-only measurement, not approval of MW1-MW10 or an engine/driver fix.
-The completed Windows runs were recovered from the interrupted Codex session;
-their five harness-file hashes still match the working files at closeout.
-
-| Flavor | Report stamp | PASS | EXPECTED-RED | FAIL | Baseline retained |
-| --- | --- | --- | --- | --- | --- |
-| nolmdb | 20261206-215232 | 208 | 4 | 0 | all 201 prior probe IDs PASS |
-| lmdb | 20261206-215400 | 216 | 4 | 0 | all 209 prior probe IDs PASS |
-
-Reports: `tools/odbc_inspect/reports/ODBC_INSPECTION_20261206-215232.json`
-and `tools/odbc_inspect/reports/ODBC_INSPECTION_20261206-215400.json`, with
-matching Markdown reports. The JSON `Measurements` retain raw DTX census,
-script bytes, process code page, diagnostics and readback for all 11 MW-0 probes.
-Both reports record development `9ff84867c` plus the enumerated dirty inputs;
-they are not represented as fresh runs against the later closeout commit.
-
-| Gap / inference | Measurement in both flavors | Disposition |
-| --- | --- | --- |
-| G1; s0 item 1; F8 runtime inference | `read.memo-blank-slot`: SQL_ERROR/HY000. `write.memo-blank-slot-prev`: writes and reads `first write`, but links to previous ID 2314885530818453536 (0x2020202020202020). | Confirmed; both expected-red. No repair. |
-| G2; s0 item 2; F10 runtime inference | PACK and ZAP cannot rename the open DBF on Windows; commit succeeds and the staged text reads back. PACK survivors are ID 1 and ID 3 with their correct memos. | Refuted for these measured Windows cases: the predicted bad commit did not occur. Absence of an explicit table lock remains source-evidenced; portable safety is unproven. |
-| G3 | `write.memo-wchar-nonascii`: accented UTF-16 parameter refused with 22018; table bytes unchanged. | Confirmed current refusal, expected-red. |
-| G4 | Ten successful updates; sidecar sizes 4240, 4304, 4368, 4432, 4496, 4560, 4624, 4688, 4752, 4832 bytes (initial 4176). | Growth observed; copy-on-write passes after every step and for the full run. No compaction or unbounded-size claim measured. |
-| G6 | Empty string creates a zero-byte text object, prev 1, and reads as empty. Declared-NULL accepts NULL and reads NULL; not-NULL refuses 23000 with unchanged table bytes. | Confirmed current behavior; MW7 remains a proposed contract. |
-| G8 | Explicit UTF-8 script stores `636166c3a9`, strict UTF-8 valid, and wide ODBC read returns the accented text. Explicit ACP 1252 script stores `636166e9`, invalid UTF-8; wide fetch reports 22018. | Confirmed conditional encoding defect for ANSI input; refuted for explicit UTF-8 input. ANSI case expected-red. Interactive console input was not measured. |
-| G5, G7, G9, G10 | No new size-bound, lost-update or foreign/container-write experiment in MW-0. Existing inspection baseline stays PASS. | Existing classifications and owner gates unchanged. |
-
-Every MW-0 probe retained the CowCheck census. PACK/ZAP only target guarded
-`t_mw_*` copies below the inspection run's fixture-write root. Windows file
-sharing is not evidence that MW3's exclusive-lock contract is implemented.
-No real-table damage was observed and no stop condition requiring a ruling was hit.
-
-Windows CLI Release build and both five-test ODBC CTest suites passed in the
-original run. WSL confirmation and the scoped closeout are recorded in
-`docs/maintenance/SESSION_CLOSEOUT_ODBC_MW0_2026-12-07.md`.
-Initial failed probes remain as provenance: the first blank-slot expectation
-and the first G8 probe-file encoding were corrected in the harness, not in the
-engine. Final reports above supersede those initial verdicts.
 
 ## 9. Outside reviews (2026-12-06)
 

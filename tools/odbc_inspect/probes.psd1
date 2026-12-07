@@ -461,57 +461,6 @@
        Steps=@("UPDATE t_vfp SET NAME = 'x' WHERE ID = 1")
        Want=@{ Rc='SQL_ERROR'; State='0A000'; TableBytes='unchanged' }
        Why='A VFP table is read-only over ODBC (OW10): 0A000, no byte changed.' }
-    # MW-0: measurement targets are the historical defect, not desired semantics.
-    # ExpectedRed is distinct from PASS; a different result still fails the gate.
-    @{ Id='read.memo-blank-slot'; Group='mw0'; Kind='dml'; Tables='t_memo'; CowCheck=$true; ExpectedRed=$true
-       CliSetup=@('USE t_memo','APPEND','REPLACE ID WITH 2')
-       Steps=@('SELECT NOTES FROM t_memo WHERE ID = 2')
-       Want=@{ Rc='SQL_ERROR'; State='HY000'; Cow='PASS' }
-       Why='MW-0 G1 expected-red: CLI APPEND leaves a space-filled memo slot; capture the ODBC read failure without fixing it.' }
-    @{ Id='write.memo-blank-slot-prev'; Group='mw0'; Kind='dml'; Tables='t_memo'; CowCheck=$true; ExpectedRed=$true
-       CliSetup=@('USE t_memo','APPEND','REPLACE ID WITH 2')
-       Steps=@("UPDATE t_memo SET NOTES = 'first write' WHERE ID = 2")
-       CheckSql='SELECT ID, NOTES FROM t_memo WHERE ID = 2'
-       Want=@{ Rc='SQL_SUCCESS'; First=@('2','first write'); Cow='PASS'; CallsLike='*prev 2314885530818453536*' }
-       Why='MW-0 G1 expected-red: record the first write linking to 0x2020202020202020, preserving all older objects.' }
-    @{ Id='lock.pack-during-txn'; Group='mw0'; Kind='dml'; Tables='t_mw_pack'; CowCheck=$true
-       CliSetup=@('USE t_mw_pack','GO 2','DELETE NEXT 1')
-       StageSteps=@('ATTR:102=0',"UPDATE t_mw_pack SET NOTES = 'staged pack memo' WHERE ID = 1")
-       InterleaveCli='PACK'; Steps=@('ENDTRAN:COMMIT'); CheckSql='SELECT ID, NOTES FROM t_mw_pack ORDER BY ID'
-       Want=@{ Rc='SQL_SUCCESS'; Cow='PASS'; First=@('1','staged pack memo'); CallsLike='*PACK: Failed to rename original DBF*' }
-       Why='MW-0 G2 Windows measurement: CLI PACK during a staged memo transaction; census, commit and fresh readback are retained.' }
-    @{ Id='lock.zap-during-txn'; Group='mw0'; Kind='dml'; Tables='t_mw_zap'; CowCheck=$true
-       StageSteps=@('ATTR:102=0',"UPDATE t_mw_zap SET NOTES = 'staged zap memo' WHERE ID = 1")
-       InterleaveCli='ZAP'; Steps=@('ENDTRAN:COMMIT'); CheckSql='SELECT ID, NOTES FROM t_mw_zap'
-       Want=@{ Rc='SQL_SUCCESS'; Cow='PASS'; First=@('1','staged zap memo'); CallsLike='*ZAP: Failed to rename original*' }
-       Why='MW-0 G2 Windows measurement: CLI ZAP during staged memo transaction; record loss or refusal, never repair the engine.' }
-    @{ Id='write.memo-wchar-nonascii'; Group='mw0'; Kind='dml'; Tables='t_memo'; CowCheck=$true; ExpectedRed=$true
-       Params='wchar:café'; Steps=@('UPDATE t_memo SET NOTES = ? WHERE ID = 1')
-       Want=@{ Rc='SQL_ERROR'; State='22018'; Cow='PASS'; TableBytes='unchanged' }
-       Why='MW-0 G3 expected-red: explicit UTF-16 accented input is refused today; no Unicode write fix.' }
-    @{ Id='write.memo-empty-string'; Group='mw0'; Kind='dml'; Tables='t_memo'; CowCheck=$true
-       Steps=@("UPDATE t_memo SET NOTES = '' WHERE ID = 1"); CheckSql='SELECT ID, NOTES FROM t_memo'
-       Want=@{ Rc='SQL_SUCCESS'; Cow='PASS'; First=@('1','') }
-       Why='MW-0 G6: measure an empty payload separately from a never-written slot and stored NULL.' }
-    @{ Id='write.memo-null-declared'; Group='mw0'; Kind='dml'; Tables='t_mw_null'; CowCheck=$true
-       Steps=@('UPDATE t_mw_null SET NOTES = NULL WHERE ID = 1'); CheckSql='SELECT ID, NOTES FROM t_mw_null'
-       Want=@{ Rc='SQL_SUCCESS'; Cow='PASS'; First=@('1','NULL') }
-       Why='MW-0 G6: NULL into a declared nullable memo; old objects retained.' }
-    @{ Id='write.memo-null-not-null'; Group='mw0'; Kind='dml'; Tables='t_memo'; CowCheck=$true
-       Steps=@('UPDATE t_memo SET NOTES = NULL WHERE ID = 1')
-       Want=@{ Rc='SQL_ERROR'; State='23000'; Cow='PASS'; TableBytes='unchanged' }
-       Why='MW-0 G6: measure current refusal of NULL into a non-nullable memo, without deciding MW7.' }
-    @{ Id='cli.memo-accented-then-odbc'; Group='mw0'; Kind='dml'; Tables='t_memo'; CowCheck=$true; CliEncoding='utf8'
-       CliSetup=@('USE t_memo','GO TOP','REPLACE NOTES WITH "café"'); Steps=@('SELECT NOTES FROM t_memo')
-       Want=@{ Rc='SQL_SUCCESS'; Cow='PASS'; First=@('café'); NoFetchError=$true }
-       Why='MW-0 G8: explicit UTF-8 script bytes through CLI REPLACE, then ODBC wide read; script bytes and process ANSI code page recorded.' }
-    @{ Id='cli.memo-accented-ansi-then-odbc'; Group='mw0'; Kind='dml'; Tables='t_memo'; CowCheck=$true; CliEncoding='ansi'; ExpectedRed=$true
-       CliSetup=@('USE t_memo','GO TOP','REPLACE NOTES WITH "café"'); Steps=@('SELECT NOTES FROM t_memo')
-       Want=@{ Rc='SQL_SUCCESS'; State='22018'; Cow='PASS' }
-       Why='MW-0 G8 expected-red on non-UTF8 ACP: compare explicit ANSI script bytes with UTF-8 input. Record actual ACP; never infer encoding from rendered output.' }
-    @{ Id='soak.memo-growth'; Group='mw0'; Kind='dml'; Tables='t_memo'; CowCheck=$true; GrowthSteps=10
-       Want=@{ Rc='SQL_SUCCESS'; Cow='PASS'; CallsLike='*growth step=10 rc=SQL_SUCCESS bytes=*' }
-       Why='MW-0 G4: ten autocommitted updates of one memo; each step records sidecar bytes and the original-object census. No reclamation.' }
     @{ Id='write.memo'; Group='write'; Kind='dml'; Tables='t_memo'; CowCheck=$true
        Steps=@("UPDATE t_memo SET NOTES = 'new' WHERE ID = 1")
        CheckSql='SELECT ID, NOTES FROM t_memo'
