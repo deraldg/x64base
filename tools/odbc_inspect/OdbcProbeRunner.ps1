@@ -386,6 +386,7 @@ try {
       'prepare'   { [OdbcProbe]::Prepared($p.Sql, [int]$p.Repeat, $getAs) }
       'tables'    { [OdbcProbe]::Tables($(if ($p.Pattern) { $p.Pattern } else { '%' })) }
       'columns'   { [OdbcProbe]::ColumnsOf($p.Table) }
+      'nullability' { [OdbcProbe]::NullabilityOf($p.Table) }
       'primarykeys' { [OdbcProbe]::PrimaryKeysOf($p.Table) }
       'specialcolumns' { [OdbcProbe]::SpecialColumnsOf($p.Table, [uint16]$p.SpecialKind) }
       'statistics' { [OdbcProbe]::StatisticsOf($p.Table) }

@@ -67,6 +67,7 @@ public static class OdbcProbe {
     [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLGetInfoW(IntPtr dbc, ushort info, StringBuilder buf, short cap, out short len);
     [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLTablesW(IntPtr st, string c, short cl, string s, short sl, string t, short tl, string ty, short tyl);
     [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLColumnsW(IntPtr st, string c, short cl, string s, short sl, string t, short tl, string col, short coll);
+    [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLColAttributeW(IntPtr st, ushort col, ushort field, IntPtr text, short cap, out short len, out long num);
     [DllImport(DM)] static extern short SQLBindParameter(IntPtr st, ushort num, short io, short ctype, short sqltype, ulong size, short digits, IntPtr value, long buflen, IntPtr ind);
     [DllImport(DM)] static extern short SQLNumParams(IntPtr st, out short n);
     [DllImport(DM)] static extern short SQLRowCount(IntPtr st, out long n);
@@ -501,6 +502,41 @@ public static class OdbcProbe {
         try {
             short rc = Note(r, "SQLPrimaryKeysW", SQLPrimaryKeysW(st, null, 0, null, 0, table, -3), STMT, st); r.Rc = RcName(rc);
             if (rc == 0 || rc == 1) r.RowCount = Fetch(r, st, "wchar", true);
+        } finally { SQLFreeHandle(STMT, st); }
+        return r;
+    }
+
+    // 0.3.3 (SQL Server 7356): one row per column of `table`:
+    // NAME, SQLColumns NULLABLE, SQLDescribeCol nullable, SQLColAttribute
+    // SQL_DESC_NULLABLE, SQLColumns IS_NULLABLE. Note names any column whose
+    // three numbers disagree, or whose IS_NULLABLE does not follow NULLABLE.
+    public static ProbeResult NullabilityOf(string table) {
+        var r = new ProbeResult();
+        var catalog = new ProbeResult();
+        IntPtr st; SQLAllocHandle(STMT, dbc, out st);
+        try {
+            short rc = Note(r, "SQLColumnsW", SQLColumnsW(st, null, 0, null, 0, table, -3, "%", -3), STMT, st); r.Rc = RcName(rc);
+            if (rc != 0 && rc != 1) return r;
+            Fetch(catalog, st, "wchar", true);
+            SQLCloseCursor(st);
+            rc = Note(r, "SQLPrepareW", SQLPrepareW(st, "SELECT * FROM " + table, -3), STMT, st);
+            if (rc != 0 && rc != 1) { r.Rc = RcName(rc); return r; }
+            short n; SQLNumResultCols(st, out n);
+            var bad = new List<string>();
+            for (ushort c = 1; c <= n; c++) {
+                var nm = new StringBuilder(256); short nl, ty, sc, nu; ulong sz;
+                SQLDescribeColW(st, c, nm, 256, out nl, out ty, out sz, out sc, out nu);
+                short al; long attr;
+                SQLColAttributeW(st, c, 1008, IntPtr.Zero, 0, out al, out attr);   // SQL_DESC_NULLABLE
+                string name = nm.ToString(), cols = "<none>", isn = "<none>";
+                foreach (var row in catalog.Rows)
+                    if (row.Count > 17 && string.Equals(row[3].Trim(), name, StringComparison.OrdinalIgnoreCase)) { cols = row[10].Trim(); isn = row[17].Trim(); }
+                r.Rows.Add(new List<string> { name, cols, nu.ToString(), attr.ToString(), isn });
+                string wantIs = cols == "1" ? "YES" : cols == "0" ? "NO" : "";
+                if (cols != nu.ToString() || cols != attr.ToString() || isn != wantIs) bad.Add(name);
+            }
+            r.RowCount = r.Rows.Count;
+            if (bad.Count > 0) r.Note = "nullability disagrees for: " + string.Join(", ", bad);
         } finally { SQLFreeHandle(STMT, st); }
         return r;
     }

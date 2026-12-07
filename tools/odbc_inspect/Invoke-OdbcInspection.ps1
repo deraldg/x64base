@@ -368,7 +368,12 @@ if (-not $NoReport) {
     $git.Dirty | ForEach-Object { L "| $($_.Status) | ``$($_.Path)`` | ``$($_.Sha)`` |" }
     L
   }
-  Set-Content -Path "$base.md" -Value $md.ToString() -Encoding utf8
+  # The house-style gate refuses non-ASCII in committed Markdown, and a probe
+  # value can carry it (cli.memo-accented-then-odbc reads "cafe" with an acute
+  # e). Write every non-ASCII character as an HTML numeric reference, as the
+  # committed 2026-12-06 reports already show it (caf&#xE9;).
+  $mdText = [regex]::Replace($md.ToString(), '[^\x00-\x7F]', { param($m) '&#x{0:X};' -f [int][char]$m.Value })
+  Set-Content -Path "$base.md" -Value $mdText -Encoding utf8
   [ordered]@{ Stamp = $stamp; Label = $Label; Gate = $gateText; Counts = $count; Machine = $machine; Git = $git
     Dll = @{ Path = $Dll; Sha = $dllHash }; Build = $build; Ctest = $ctest; ComparedWith = $prevName
     Fixtures = $fixtures; FixtureHashes = $hashBefore

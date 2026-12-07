@@ -80,6 +80,9 @@ struct Handle {
     bool access_read_only = false;
     // WM-11: on a statement, each result column's base table (SELECT only).
     std::vector<std::string> base_tables;
+    // 0.3.3: h.result is a catalog result set (SQLTables, SQLColumns...),
+    // whose columns carry an exact nullable flag.
+    bool catalog_result = false;
     // WM-11: h.result holds only the description of a prepared SELECT that
     // has not been executed (describe_prepared); no cursor is open.
     bool described_only = false;
@@ -1091,6 +1094,26 @@ struct ColumnFacts {
     bool character;
     const wchar_t* type_name;
 };
+// 0.3.3 (AIF-177): one nullability answer for a table field, shared by
+// SQLColumnsW, SQLDescribeColW and SQLColAttributeW so the three can never
+// disagree. They used to report SQL_NULLABLE_UNKNOWN for every field not
+// declared NULL, which MSDASQL maps to "not nullable" from the catalog and
+// "nullable" from a result set; SQL Server then refused every four-part name
+// with Msg 7356.
+// Every table field is SQL_NULLABLE:
+//   - a field declared NULL holds a stored NULL;
+//   - N and F: a blank number reads as NULL (owner ruling 2026-12-05);
+//   - D and L: a blank reads as NULL when the connection opts in (D1,
+//     attribute 12001); the default fetch refusal is unchanged;
+//   - C, M, I, B, Y and the rest never read as NULL, but SQL_NO_NULLS makes
+//     Access mark the linked field Required (measured 2026-12-07 over DAO:
+//     every C field of CASCADE_Items became Required=True), so a new row with
+//     an empty text field could no longer be saved in Access. A blank is the
+//     xBase "no value", and NULL written to such a field is still refused
+//     23000 by the engine, not by the client.
+SQLSMALLINT column_nullability(const dottalk::TupleColumn&) {
+    return SQL_NULLABLE;
+}
 // One description of a column, shared by SQLDescribeColW, SQLColAttributeW and
 // SQLColumnsW so the three can never disagree.
 ColumnFacts facts(const dottalk::TupleColumn& c, SQLULEN longest_text = 0) {
@@ -1208,7 +1231,7 @@ void catalog_row(sqlsel::QueryResult& r, std::vector<CatalogCell> cells) {
 }
 SQLRETURN open_catalog(Handle& h, sqlsel::QueryResult&& r) {
     r.ok=true;
-    h.result=std::move(r); h.base_tables.clear(); h.next_row=0; h.current_row=size_t(-1); h.offsets.clear();
+    h.result=std::move(r); h.base_tables.clear(); h.catalog_result=true; h.next_row=0; h.current_row=size_t(-1); h.offsets.clear();
     return h.diagnostics.empty() ? SQL_SUCCESS : SQL_SUCCESS_WITH_INFO;
 }
 x64odbc::Session* catalog_session(Handle& h) {
@@ -1248,6 +1271,15 @@ bool column_is_primary(const Handle& h, SQLUSMALLINT column) {
     } catch (const x64odbc::Error&) {}
     return false;
 }
+// 0.3.3: nullability of result column `column` (1-based). A catalog column
+// (SQLTables, SQLColumns...) answers its own exact flag. A table field answers
+// as SQLColumnsW does for it (the SQL Server 7356 fix depends on that), and an
+// expression, aggregate or outer-join column may be NULL: all SQL_NULLABLE.
+SQLSMALLINT result_nullability(const Handle& h, SQLUSMALLINT column) {
+    const auto& c=h.result.columns[column-1];
+    if (h.catalog_result) return c.nullable ? SQL_NULLABLE : SQL_NO_NULLS;
+    return column_nullability(c);
+}
 X64_ODBC_API SQLColAttributeW(SQLHSTMT id, SQLUSMALLINT column, SQLUSMALLINT field, SQLPOINTER text_out,
                               SQLSMALLINT capacity, SQLSMALLINT* length, SQLLEN* numeric) {
     DriverTrace trace("SQLColAttributeW",SQL_HANDLE_STMT,id);
@@ -1284,7 +1316,7 @@ X64_ODBC_API SQLColAttributeW(SQLHSTMT id, SQLUSMALLINT column, SQLUSMALLINT fie
         case SQL_COLUMN_SCALE: case SQL_DESC_SCALE: return put(f.scale);
         case SQL_DESC_DISPLAY_SIZE: return put(f.display);
         case SQL_DESC_NUM_PREC_RADIX: return put(f.radix);
-        case SQL_COLUMN_NULLABLE: case SQL_DESC_NULLABLE: return put(c.nullable ? SQL_NULLABLE : SQL_NULLABLE_UNKNOWN);
+        case SQL_COLUMN_NULLABLE: case SQL_DESC_NULLABLE: return put(result_nullability(h,column));
         case SQL_DESC_UNNAMED: return put(c.name.empty() ? SQL_UNNAMED : SQL_NAMED);
         case SQL_DESC_UNSIGNED: return put(f.is_unsigned ? SQL_TRUE : SQL_FALSE);
         case SQL_DESC_FIXED_PREC_SCALE: return put(c.ftype=='Y' ? SQL_TRUE : SQL_FALSE);
@@ -1375,17 +1407,18 @@ X64_ODBC_API SQLColumnsW(SQLHSTMT id, SQLWCHAR* catalog, SQLSMALLINT catalog_len
                 const bool known=std::string("CNFDLIYBMWG").find(fi.type)!=std::string::npos;
                 const auto f=facts(tc);
                 const bool numeric=f.radix!=0;
+                const SQLSMALLINT nulls=column_nullability(tc);
                 catalog_row(r,{std::nullopt,std::nullopt,name,fi.name,
                     number(known ? app_type(h,f.concise) : SQL_UNKNOWN_TYPE),
                     known ? std::string(f.type_name,f.type_name+std::wcslen(f.type_name)) : std::string("X64_")+fi.type,
                     number(known ? SQLLEN(f.size) : SQLLEN(fi.length)), number(known ? f.octet : SQLLEN(fi.length)),
                     numeric ? CatalogCell(number(f.scale)) : std::nullopt,
                     numeric ? CatalogCell(number(f.radix)) : std::nullopt,
-                    number(fi.nullable ? SQL_NULLABLE : SQL_NULLABLE_UNKNOWN), std::nullopt, std::nullopt,
+                    number(nulls), std::nullopt, std::nullopt,
                     number(known ? f.verbose : SQL_UNKNOWN_TYPE),
                     f.datetime_sub ? CatalogCell(number(f.datetime_sub)) : std::nullopt,
                     f.character ? CatalogCell(number(f.octet)) : std::nullopt,
-                    number(ordinal), std::string(fi.nullable ? "YES" : "")});
+                    number(ordinal), std::string(nulls==SQL_NULLABLE ? "YES" : "NO")});
             }
         }
         return open_catalog(h,std::move(r));
@@ -2080,6 +2113,7 @@ X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
         fit_numeric_columns(result.rows);
         h.result=std::move(result.rows); h.next_row=0; h.current_row=size_t(-1); h.offsets.clear();
         h.base_tables=dbc->session->last_select_base_tables();
+        h.catalog_result=false;
         for(const auto& d:result.diagnostics) if(!d.is_error())
             h.diagnostics.push_back({d.sqlstate(),std::wstring(d.text.begin(),d.text.end())});
         return h.diagnostics.empty() ? SQL_SUCCESS : SQL_SUCCESS_WITH_INFO;
@@ -2226,7 +2260,7 @@ X64_ODBC_API SQLDescribeColW(SQLHSTMT id, SQLUSMALLINT column, SQLWCHAR* name, S
         if(type) *type=app_type(h,f.concise);
         if(size) *size=f.size;
         if(scale) *scale=static_cast<SQLSMALLINT>(c.ftype=='Y' ? 4 : c.fdec);
-        if(nullable) *nullable=c.nullable ? SQL_NULLABLE : SQL_NULLABLE_UNKNOWN;
+        if(nullable) *nullable=result_nullability(h,column);
         return text(&h,result_label(c),name,capacity,length);
     });
 }

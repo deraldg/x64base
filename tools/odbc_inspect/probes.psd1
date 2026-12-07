@@ -104,6 +104,37 @@
        Sql='SELECT CUST_ID FROM customers WHERE NOT STATE = ''WA'' ORDER BY CUST_ID'
        Want=@{ Rc='OK'; Rows=2; First=@('2') }
        Why='NOT binds below a comparison: NOT STATE = WA is NOT (STATE = WA). It used to compare (NOT STATE) with WA and match no row, silently.' }
+    # AIF-177 (owner ruling 2026-12-07, option A): a column alias without AS, as
+    # SQL-92 allows. SQL Server writes every linked-server row query this way
+    # (Msg 7320 "unexpected input after the end of the expression" before).
+    @{ Id='select.alias-no-as-sqlserver'; Group='select'; Kind='exec'; Tables='customers'
+       Sql='SELECT Tbl1002.CUST_ID Col1005,Tbl1002.NAME Col1006,Tbl1002.STATE Col1007 FROM customers Tbl1002'
+       Want=@{ Rc='OK'; Rows=4; First=@('1','Alpha Robotics','WA'); NoFetchError=$true }
+       Why='The exact shape SQL Server sends for SELECT * FROM LINKED...customers: qualified columns, aliases with no AS, a table alias.' }
+    @{ Id='select.alias-no-as-order-by'; Group='select'; Kind='exec'; Tables='customers'
+       Sql='SELECT Tbl1001.CUST_ID Col1022,Tbl1001.CREDIT Col1023 FROM customers Tbl1001 ORDER BY Col1022 DESC'
+       Want=@{ Rc='OK'; Rows=4; First=@('4','40000.00'); NoFetchError=$true }
+       Why='ORDER BY names the alias given without AS, as SQL Server does for a four-part join.' }
+    @{ Id='select.alias-qualified-wrong-table'; Group='select'; Kind='exec'; Tables='customers'
+       Sql='SELECT zzz.CUST_ID Col1005 FROM customers Tbl1002'
+       Want=@{ Rc='SQL_ERROR'; State='42000' }
+       Why='A qualifier that is neither the table nor its alias is still refused; only the FROM table''s own alias or name is accepted.' }
+    @{ Id='select.alias-no-as-expression'; Group='select'; Kind='exec'; Tables='customers'
+       Sql='SELECT CUST_ID id, CREDIT / 1000 k FROM customers WHERE CUST_ID = 3'
+       Want=@{ Rc='OK'; Rows=1; First=@('3','90.000000'); NoFetchError=$true }
+       Why='An expression labelled without AS.' }
+    @{ Id='select.alias-no-as-aggregate'; Group='select'; Kind='exec'; Tables='customers'
+       Sql='SELECT COUNT(*) n FROM customers'
+       Want=@{ Rc='OK'; Rows=1; First=@('4'); NoFetchError=$true }
+       Why='An aggregate labelled without AS.' }
+    @{ Id='select.alias-no-as-join'; Group='select'; Kind='exec'; Tables='customers','orders'
+       Sql='SELECT c.NAME who, o.ORDER_ID ord FROM orders o JOIN customers c ON c.CUST_ID = o.CUST_ID ORDER BY ord'
+       Want=@{ Rc='OK'; NoFetchError=$true }
+       Why='Aliases without AS over a JOIN, ordered by one of them.' }
+    @{ Id='select.alias-no-as-not-an-operand'; Group='select'; Kind='exec'; Tables='customers'
+       Sql='SELECT CUST_ID + 1, CUST_ID - CUST_ID FROM customers WHERE CUST_ID = 1'
+       Want=@{ Rc='OK'; Rows=1; First=@('2.000000','0.000000'); NoFetchError=$true }
+       Why='A trailing operand after an operator is never read as an alias (guard for the implicit-alias rule).' }
     @{ Id='select.not-is-null'; Group='select'; Kind='exec'; Tables='customers'
        Sql='SELECT CUST_ID FROM customers WHERE NOT STATE IS NULL'
        Want=@{ Rc='OK'; Rows=4 }
@@ -229,7 +260,7 @@
        Why='D7: a binary memo read as character data is hex, two characters per byte (the standard ODBC binary-to-char conversion).' }
     @{ Id='type.blob-describe'; Group='types'; Kind='exec'; Tables='t_blob_small'
        Sql='SELECT NOTES FROM t_blob_small'
-       Want=@{ Rc='OK'; Columns=@('NOTES LONGVARBINARY(2147483647)') }
+       Want=@{ Rc='OK'; Columns=@('NOTES LONGVARBINARY(2147483647) NULL') }
        Why='D7: SQLDescribeCol reports a binary memo as SQL_LONGVARBINARY (-4).' }
     @{ Id='type.general-not-selected'; Group='types'; Kind='exec'; Tables='t_general'
        Sql='SELECT ID FROM t_general'
@@ -875,6 +906,32 @@
     @{ Id='catalog.columns-general'; Group='catalog'; Kind='columns'; Table='t_general'; Tables='t_general'
        Want=@{ Rc='OK'; Contains='GENERAL'; Like='-4'; NoFetchError=$true }
        Why='D7: a General column describes as SQL_LONGVARBINARY (-4), type name GENERAL, even though SELECT refuses it.' }
+    # 0.3.3 (SQL Server linked server, Msg 7356): SQLColumns NULLABLE, SQLDescribeCol
+    # nullable and SQLColAttribute SQL_DESC_NULLABLE agree for every column, and
+    # IS_NULLABLE follows NULLABLE (the probe notes any column that disagrees).
+    # Each row: NAME, columns, describe, attr, IS_NULLABLE. Every table field is
+    # SQL_NULLABLE (1): see column_nullability in driver.cpp for why C is too.
+    @{ Id='catalog.nullability-text-number'; Group='catalog'; Kind='nullability'; Table='customers'; Tables='customers'
+       Want=@{ Rc='OK'; Rows=4; First=@('CUST_ID','1','1','1','YES'); Contains='NAME' }
+       Why='N and C agree in all three calls. Before 0.3.3 they were SQL_NULLABLE_UNKNOWN, which MSDASQL maps to not-nullable from SQLColumns and nullable from SQLDescribeCol, so SQL Server refused four-part names (7356).' }
+    @{ Id='catalog.nullability-declared-null'; Group='catalog'; Kind='nullability'; Table='nulls'; Tables='nulls'
+       Want=@{ Rc='OK'; Rows=2; First=@('ID','1','1','1','YES') }
+       Why='A field declared NULL and an ordinary N field agree in all three calls.' }
+    @{ Id='catalog.nullability-date'; Group='catalog'; Kind='nullability'; Table='t_date'; Tables='t_date'
+       Want=@{ Rc='OK'; Rows=2; Contains='DAY' }
+       Why='D: a blank can read as NULL under the D1 opt-in (attribute 12001); the three calls agree.' }
+    @{ Id='catalog.nullability-logical'; Group='catalog'; Kind='nullability'; Table='t_logical'; Tables='t_logical'
+       Want=@{ Rc='OK'; Rows=2; Contains='FLAG' }
+       Why='L: same as D under D1.' }
+    @{ Id='catalog.nullability-integer'; Group='catalog'; Kind='nullability'; Table='t_integer'; Tables='t_integer'
+       Want=@{ Rc='OK'; Rows=2; Contains='QTY' }
+       Why='I: the three calls agree.' }
+    @{ Id='catalog.nullability-memo'; Group='catalog'; Kind='nullability'; Table='t_memo'; Tables='t_memo'
+       Want=@{ Rc='OK'; Rows=2; Contains='NOTES' }
+       Why='M: the three calls agree.' }
+    @{ Id='catalog.nullability-primary'; Group='catalog'; Kind='nullability'; Table='t_primary'; Tables='t_primary'
+       Want=@{ Rc='OK'; Rows=2; Contains='ID' }
+       Why='A table with a durable PRIMARY field: the three calls agree for it too.' }
     @{ Id='catalog.primary-keys'; Group='catalog'; Kind='primarykeys'; Table='t_primary'; Tables='t_primary'
        Want=@{ Rc='OK'; Rows=1; First=@('NULL','NULL','t_primary','ID','1','NULL'); NoFetchError=$true }
        Why='SQLPrimaryKeys reports the durable x64 PRIMARY designation (the second field, not the first).' }

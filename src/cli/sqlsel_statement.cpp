@@ -392,6 +392,68 @@ bool is_identifier(const std::string& s) {
     });
 }
 
+// AIF-177 (owner ruling 2026-12-07, option A): a select-list column alias
+// without AS, as SQL-92 allows (`<derived column> ::= <value expression>
+// [ [AS] <column name> ]`). SQL Server writes every linked-server row query
+// that way: `SELECT Tbl1002.Journal_ID Col1005, ... ORDER BY Col1005 ASC`.
+// Each item `<expr> <identifier>` is rewritten to `<expr> AS <identifier>`
+// before anything else reads the list, so every projection path (plain,
+// expression, aggregate, JOIN) and ORDER BY see the one form they already know.
+// Rewritten only when the item has no top-level AS, the last top-level word is
+// an identifier that is not a keyword, and the text before it ends an
+// expression (a name, a number, a closing parenthesis or quote) and does not
+// end in an operator word. Anything else is left exactly as written.
+std::string add_implicit_alias(const std::string& raw) {
+    const std::string item = trim(raw);
+    if (find_kw(item, "AS") != std::string::npos) return item;
+    bool in_s = false, in_d = false;
+    int depth = 0;
+    std::size_t split = std::string::npos;   // last top-level whitespace
+    for (std::size_t i = 0; i < item.size(); ++i) {
+        const char c = item[i];
+        if (c == '\'' && !in_d) { in_s = !in_s; continue; }
+        if (c == '"' && !in_s) { in_d = !in_d; continue; }
+        if (in_s || in_d) continue;
+        if (c == '(') { ++depth; continue; }
+        if (c == ')') { if (depth > 0) --depth; continue; }
+        if (depth == 0 && std::isspace(static_cast<unsigned char>(c))) split = i;
+    }
+    if (split == std::string::npos || in_s || in_d || depth != 0) return item;
+    const std::string head = trim(item.substr(0, split));
+    const std::string alias = trim(item.substr(split + 1));
+    if (head.empty() || !is_identifier(alias)) return item;
+    static const std::array<const char*, 18> not_alias{{
+        "END", "NULL", "TRUE", "FALSE", "ASC", "DESC", "AND", "OR", "NOT", "IS",
+        "LIKE", "IN", "BETWEEN", "THEN", "ELSE", "WHEN", "CASE", "ESCAPE"}};
+    const std::string alias_up = up(alias);
+    for (const char* kw : not_alias) if (alias_up == kw) return item;
+    const unsigned char last = static_cast<unsigned char>(head.back());
+    if (!(std::isalnum(last) || last == '_' || last == ')' || last == '\'' || last == '"')) return item;
+    // The word that ends `head`, when it is a word: an operator word means
+    // `alias` is its operand (`x IS y`, `NOT y`), not a label.
+    std::size_t word_start = head.size();
+    while (word_start > 0) {
+        const unsigned char c = static_cast<unsigned char>(head[word_start - 1]);
+        if (!(std::isalnum(c) || c == '_')) break;
+        --word_start;
+    }
+    const std::string head_word = up(head.substr(word_start));
+    static const std::array<const char*, 13> operator_words{{
+        "AND", "OR", "NOT", "IS", "LIKE", "IN", "BETWEEN", "THEN", "ELSE", "WHEN",
+        "CASE", "ESCAPE", "DISTINCT"}};
+    for (const char* kw : operator_words) if (head_word == kw) return item;
+    return head + " AS " + alias;
+}
+std::string add_implicit_aliases(const std::string& select_list) {
+    if (trim(select_list) == "*") return select_list;
+    std::string out;
+    for (const std::string& item : split_csv(select_list)) {
+        if (!out.empty()) out += ", ";
+        out += add_implicit_alias(item);
+    }
+    return out.empty() ? select_list : out;
+}
+
 struct TableRef {
     std::string name;
     std::string alias;
@@ -2422,7 +2484,8 @@ char projected_expression_type(const dottalk::expr::Expr* expression,
 bool project_query_expressions(const std::string& select_list,
                                const QueryResult& source,
                                QueryResult& result,
-                               std::string& error) {
+                               std::string& error,
+                               const TableRef* single_table = nullptr) {
     struct Plan {
         std::string label;
         std::optional<std::size_t> direct;
@@ -2448,6 +2511,22 @@ bool project_query_expressions(const std::string& select_list,
         }
         Plan plan;
         plan.label = label;
+        // AIF-177: over ONE table, whose result columns carry no alias prefix,
+        // `<alias>.<field>` or `<table>.<field>` names that table's field, as
+        // SQL Server writes it (`SELECT Tbl1002.ID Col1005 FROM t Tbl1002`).
+        // Any other qualifier is left as written and fails as before.
+        if (single_table && is_bare_column(expression_text)) {
+            const std::size_t dot = expression_text.find('.');
+            if (dot != std::string::npos) {
+                const std::string qualifier = expression_text.substr(0, dot);
+                if (up(qualifier) == up(single_table->alias) || up(qualifier) == up(single_table->name)) {
+                    std::size_t probe = 0;
+                    std::string ignored;
+                    if (!resolve_result_column(source, expression_text, probe, ignored))
+                        expression_text = expression_text.substr(dot + 1);
+                }
+            }
+        }
         if (is_bare_column(expression_text)) {
             std::size_t position = 0;
             if (!resolve_result_column(source, expression_text, position, error)) return false;
@@ -2539,9 +2618,24 @@ bool execute_expression_projection(QueryExecution& execution, const std::string&
     QueryResult source;
     if (!execute_select_term(execution, source_query, &source) || !source.ok) return true;
 
+    // AIF-177: the one FROM table (no JOIN, no comma), so a column qualified
+    // by its alias or name resolves against the unprefixed single-table source.
+    std::optional<TableRef> single_table;
+    {
+        std::size_t from_end = source_end;
+        for (const char* kw : {"WHERE", "GROUP", "HAVING"}) {
+            const std::size_t at = find_kw(tail, kw, from_pos + 4);
+            if (at != std::string::npos) from_end = std::min(from_end, at);
+        }
+        const std::string from_text = trim(tail.substr(from_pos + 4, from_end - from_pos - 4));
+        TableRef ref;
+        std::string ref_error;
+        if (find_kw(from_text, "JOIN") == std::string::npos && from_text.find(',') == std::string::npos &&
+            parse_table_ref(from_text, ref, ref_error)) single_table = ref;
+    }
     QueryResult result;
     std::string error;
-    if (!project_query_expressions(select_list, source, result, error)) {
+    if (!project_query_expressions(select_list, source, result, error, single_table ? &*single_table : nullptr)) {
         diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << error << ".\n";
         return true;
     }
@@ -3356,6 +3450,9 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
             return true;
         }
     }
+    // AIF-177: `<expr> <name>` becomes `<expr> AS <name>` (SQL-92 optional AS),
+    // after DISTINCT is taken off so `DISTINCT x y` cannot read as "DISTINCT x".
+    select_list = add_implicit_aliases(select_list);
 
     const bool has_grouping_clause = find_kw(tail, "GROUP", from_pos + 4) != std::string::npos ||
                                      find_kw(tail, "HAVING", from_pos + 4) != std::string::npos;

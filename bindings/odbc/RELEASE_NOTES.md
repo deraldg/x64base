@@ -2,6 +2,55 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
+## 0.3.3 nolmdb and lmdb -- 2026-12-07 (tags `odbc-v0.3.3-nolmdb`, `odbc-v0.3.3-lmdb`)
+
+**Fixed: SQL Server linked server, four-part names (Msg 7356).** A query such
+as `SELECT COUNT(*) FROM CASCADE_X64...CASCADE_Items` failed with "supplied
+inconsistent metadata for a column ... DBCOLUMNFLAGS_ISNULLABLE of 0 at compile
+time and 32 at run time". The driver reported every field not declared NULL as
+SQL_NULLABLE_UNKNOWN. MSDASQL, the OLE DB provider SQL Server uses for ODBC,
+reads that as "not nullable" from SQLColumns and as "nullable" from
+SQLDescribeCol, and SQL Server refuses the difference. SQLColumns,
+SQLDescribeCol and SQLColAttribute now share one answer: every table field is
+SQL_NULLABLE, with IS_NULLABLE `YES`. A blank N or F reads as NULL, and a
+blank D or L can (D1, attribute 12001). C, M and the other types never read as
+NULL, but SQL_NO_NULLS for them made Access mark every linked text field
+Required (measured over DAO on CASCADE_Items), so they are reported nullable as
+well. Writing NULL into a field not declared NULL is still refused `23000`.
+Columns of a catalog result set (SQLTables, SQLColumns...) now say exactly
+whether they can be NULL. OPENQUERY was not affected.
+
+**Fixed: four-part names that return rows (Msg 7320).** SQL Server writes
+the remote query for a row query as `SELECT Tbl1002.Journal_ID Col1005, ...
+FROM CASCADE_GL_Journal Tbl1002 ORDER BY Col1005 ASC`: a column alias without
+`AS`, and a column qualified by the table alias. SQLSEL refused both. Owner
+ruling 2026-12-07 (option A): SQLSEL now accepts a select-list alias without
+`AS`, as SQL-92 allows, in the driver and in the CLI alike, and ORDER BY can
+name it. Over one table, a column qualified by that table's alias or name
+resolves too; any other qualifier is still refused. An item is read as
+`<expr> <alias>` only when the word after the expression is an identifier and
+not a keyword (`x IS NULL`, `NOT y` and `a + b` are unchanged).
+
+**Not a driver fault: `sp_columns_ex` returns no rows.** SQL Server's
+`sp_columns_ex` joins the provider's column list to its type list on
+`BEST_MATCH = 1`, and MSDASQL leaves BEST_MATCH empty for every type of every
+ODBC driver (measured with this driver, ODBC Driver 17 for SQL Server and the
+Access dBASE driver). Use `sp_describe_first_result_set` over OPENQUERY to see
+the columns, as shown in `docs/manuals/user/odbc.md`, section 3.
+
+**Verified** on Windows x64, MSVC Release: inspection nolmdb 222 PASS
+(`tools/odbc_inspect/reports/ODBC_INSPECTION_20261207-125952.md`), lmdb 230
+PASS (`ODBC_INSPECTION_20261207-130106.md`), each with driver CTest (a new
+nullability assertion), seven new `catalog.nullability-*` probes that require
+the three calls to agree for every column, and seven new `select.alias-*`
+probes for the alias forms SQL Server sends. The 13 SQLSEL and SQL-mode
+regression specs (SQLSEL_SELECT_V1 ... SQLSEL_BUFFER_VIS, SQLMODE_SMOKE) PASS
+on the CLI; dual_build_check PASS on Windows and WSL. Access 16 (64-bit) over
+DAO: CASCADE_Items links with no field Required, as in 0.3.2. SQL Server 2022
+Developer, temporary linked server on the dev build (nullability fix, before
+the alias fix): four-part `COUNT(*)` on Items, Customers, GL_Journal and
+GL_Accounts returns 18, 6, 20 and 12, no 7356.
+
 ## 0.3.2 nolmdb and lmdb -- 2026-12-06 (tags `odbc-v0.3.2-nolmdb`, `odbc-v0.3.2-lmdb`)
 
 **Fixed: a blank number reads as NULL.** A blank N or F field (an xBase

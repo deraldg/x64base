@@ -123,6 +123,40 @@ send them); a non-empty one is refused, never ignored.
 
 Scripts: `tools\odbc_inspect\clients\` (see the README there).
 
+### SQL Server linked server (2026-12-07)
+
+SQL Server 2022 reaches the driver through MSDASQL, the OLE DB provider for
+ODBC. It must run in process: set `AllowInProcess` to 1 for MSDASQL, or schema
+calls fail "Access denied" (7399/7301) and OPENQUERY fails 7350. A DSN-less
+linked server, read-only:
+
+```sql
+EXEC master.dbo.sp_addlinkedserver @server=N'CASCADE_X64', @srvproduct=N'x64base', @provider=N'MSDASQL',
+  @provstr=N'DRIVER={x64base ODBC (experimental)};DATABASE=C:\ProgramData\x64base\odbc\sample;ACCESS=READONLY;';
+EXEC master.dbo.sp_addlinkedsrvlogin @rmtsrvname=N'CASCADE_X64', @useself=N'False', @locallogin=NULL;
+SELECT * FROM OPENQUERY(CASCADE_X64, 'SELECT COUNT(*) AS c FROM CASCADE_Items');
+SELECT COUNT(*) FROM CASCADE_X64...CASCADE_Items;   -- four-part names need driver 0.3.3 or later
+```
+
+Before 0.3.3 every four-part name failed 7356 ("inconsistent metadata ...
+DBCOLUMNFLAGS_ISNULLABLE"). Since 0.3.3 every table field reports
+SQL_NULLABLE, identically in SQLColumns, SQLDescribeCol and SQLColAttribute
+[`catalog.nullability-*`].
+
+Row queries over four-part names need 0.3.3 too: SQL Server writes them as
+`SELECT Tbl1002.Journal_ID Col1005, ... FROM CASCADE_GL_Journal Tbl1002`, a
+column alias without `AS`, which SQLSEL accepts since 0.3.3
+[`select.alias-no-as-*`].
+
+**`sp_columns_ex` returns no rows over MSDASQL**, for this driver and any
+other ODBC driver: it keeps only types whose BEST_MATCH is 1, and MSDASQL
+leaves BEST_MATCH empty. To see a table's columns and types, ask SQL Server to
+describe a query instead:
+
+```sql
+EXEC sp_describe_first_result_set N'SELECT * FROM OPENQUERY(CASCADE_X64, ''SELECT * FROM CASCADE_GL_Journal'')';
+```
+
 **Point `DATABASE` inside the CLI's data tree** (for example
 `dottalkpp\data\DBF`) when the CLI uses the same tables. A commit records its
 decision in a `sys` folder: the driver uses the nearest `sys` above `DATABASE`
