@@ -24,6 +24,7 @@
  */
 
 import crypto from "node:crypto";
+import { execFileSync } from "node:child_process";
 import path from "node:path";
 import {
   resolveEngine,
@@ -119,7 +120,18 @@ const unsourced = pages
   .filter((r) => r[col.source_of_record].startsWith("UNSOURCED"))
   .map((r) => r[col.route]);
 
+// The CSV is read from the engine WORKING TREE, which is what the engine-side
+// gate needs: it runs before the engine commit exists, so the site copy must be
+// derivable from a staged-but-uncommitted CSV. The stamp then says whether the
+// bytes read were the commit's own. This sits inside `engine`, which the gate
+// treats as provenance, so it never turns a fact comparison red.
 const engineProv = provenance(engine);
+engineProv.source_matches_commit =
+  execFileSync(
+    "git",
+    ["--no-optional-locks", "-C", engine, "status", "--porcelain", "--", SOURCE],
+    { encoding: "utf8" }
+  ).trim() === "";
 const authority = {
   schema: "x64base.website-section-matrix.v1",
   note:
