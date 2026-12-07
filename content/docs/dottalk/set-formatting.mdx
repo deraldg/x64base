@@ -1,6 +1,6 @@
 ---
 title: "SET: Formatting"
-description: "SET EDITOR, and the formatting settings (DATE, CENTURY, DECIMALS, FIXED, MEMOWIDTH, MEMOERROR) that DotTalk++ declares but does not dispatch."
+description: "SET EDITOR, and the formatting settings (DATE, CENTURY, DECIMALS, FIXED, MEMOWIDTH, MEMOERROR) that the owner accepted for implementation on 2026-12-07 and that are not in the engine yet."
 ---
 
 Part of the [SET Family](/docs/dottalk/set-family). Checked against engine commit `4de1bf41c` (2026-12-07). The forms on this page are copied from the `@dottalk.usage` and `@dottalk.subusage` blocks in `src/cli/cmd_set.cpp`.
@@ -16,17 +16,22 @@ SET EDITOR TO OFF
 Chooses the external editor. `TO` is **required** here, unlike `SET LANGUAGE`
 or `SET ERRORSTOP`, where it is optional.
 
-## DATE, CENTURY, DECIMALS, FIXED, MEMOWIDTH, MEMOERROR: not dispatched
+## DATE, CENTURY, DECIMALS, FIXED, MEMOWIDTH, MEMOERROR: planned
 
 ```text
 SET DATE      SET CENTURY    SET DECIMALS
 SET FIXED     SET MEMOWIDTH  SET MEMOERROR
 ```
 
-**None of these is a SET option at this commit.** The dispatcher has no branch
-for them, so each prints the SET usage and changes nothing.
+**Planned, not yet in the engine.** On 2026-12-07 the owner accepted these six
+settings for implementation as a new engine lane, together with `SET STATUS`.
+That work is in progress. Until it lands, the dispatcher has no branch for
+them: typing any of them prints the SET usage and changes nothing. The names
+above are the Visual FoxPro settings the lane will implement; this page makes
+no claim yet about their exact syntax or output in DotTalk++, and will be
+updated from the source when they ship.
 
-What does exist is the storage for them: the session settings object declares
+What exists today is the storage for them: the session settings object declares
 a field for each (`include/cli/settings.hpp`, lines 129 to 134), with these
 defaults:
 
@@ -39,7 +44,9 @@ defaults:
 | MEMOWIDTH | 50 |
 | MEMOERROR | on |
 
-No command in the engine source writes or reads those fields at this commit,
-so they are not wired to output either. Treat them as reserved, not as
-behavior. Earlier versions of the SET Family page listed them as current
-surfaces; that was wrong.
+No command in the engine source writes or reads those fields at engine commit
+`4de1bf41c`, so they are not wired to output either. Earlier versions of the
+SET Family page listed them as current surfaces; that was wrong.
+
+`SET STATUS` is in the same position: it is accepted for the same lane, and
+today it prints the SET usage and changes nothing.

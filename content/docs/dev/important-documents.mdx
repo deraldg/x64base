@@ -57,7 +57,7 @@ truth system.
 | SelfDoc reports | Report-only extracts for features, contracts, comments, evidence, diagrams, and crosswalks. | Selected reports are promoted after review. |
 | MDO organization | Master Documentation Organizer structure for lanes, manuals, evidence, sections, and promotion decisions. | Public pages should cite the organized lane, not raw scanner guesses. |
 | AI-friendly artifacts | Compact summaries, manifests, crosswalks, inventories, and review notes designed for model-assisted maintenance. | Should be exposed when reviewed and clearly marked as derivative. |
-| Manualgen outputs | Generated manual inventories, validation reports, dry-runs, and accepted manual sections. | The sealed 183-page reference remains the reviewed public checkpoint; the current 191-page, 26-part assembled candidate is a separately labeled local preview. |
+| Manualgen outputs | Generated manual inventories, validation reports, dry-runs, and accepted manual sections. | The sealed 183-page reference remains the reviewed public checkpoint; the 2026-12-07 assembled manual (83 parts, 183 command pages, source commit `0fd77d74b`) is a separately labeled candidate download. |
 | Website derivatives | Public pages under `x64base.com` that present reviewed, status-labeled slices of the above. | This site is the current publication surface. |
 
 ## Current Public Anchors
@@ -88,7 +88,7 @@ truth system.
 - [Engine Feature Crosswalk](/docs/engine/feature-crosswalk) summarizes engine features from a generated SelfDoc report.
 - [Command Catalog](/docs/dottalk/command-catalog) and [Function Catalog](/docs/dottalk/function-catalog) are public catalog derivatives that should eventually be regenerated from HELP/metadata/contract evidence.
 - [Accepted Developer Manual](/downloads/current/developer_manual_publication_v1.md) is the current manual-reviewed Markdown artifact.
-- [DotTalk++ Command Reference](/docs/dottalk/command-reference) separates the accepted 183-page checkpoint from the current 191-page local candidate.
+- [DotTalk++ Command Reference](/docs/dottalk/command-reference) separates the accepted 183-page checkpoint from the later candidate runs.
 - [RAM DBF and VDISK](/docs/engine/ram-dbf-vdisk) records the transient in-process storage contract.
 - [Identity, Authentication, and RBAC](/docs/engine/identity-security) records the USER model and the legacy SECURITY boundary.
 
@@ -119,10 +119,10 @@ reader and 19 supplemental pages.
 
 - Proof label: `manual-reviewed`.
 
-The current local candidate is a separate 26-part, 14,542-line assembly. It
-binds 191 command pages—164 reader-linked, 19 supplemental, and 8 post-baseline
-repairs—with 4,604 lineage rows. Its stable HTML, PDF, Markdown, and build
-manifest are staged for local review but do not replace the sealed public
+The assembled candidate staged on 2026-12-07 is a separate 83-part,
+32,826-line build from source commit `0fd77d74b`. It binds 183 command pages and
+renders to a 744-page PDF. Its stable HTML, PDF, Markdown, and build manifest are
+on the [Downloads](/downloads) page and do not replace the sealed public
 checkpoint until the remaining publication gates pass.
 - Public source snapshot: [`be935053`](https://github.com/deraldg/x64base/tree/be9350531251bb682f0476d652d99ca137861577).
 - Acceptance evidence: [primary reader manifest](https://github.com/deraldg/x64base/blob/be9350531251bb682f0476d652d99ca137861577/docs/manuals/developer/manualgen/accepted_artifacts/primary_reader_artifact_v1.json).

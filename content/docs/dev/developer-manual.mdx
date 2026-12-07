@@ -8,9 +8,10 @@ from source by the [manifest-driven assembler](/docs/dev/manual-assembly). The
 links are stable addresses, but stable does not mean automatically current: a
 new build replaces them only after its own acceptance gate.
 
-> **Staged snapshot:** generated 2026-07-23; 26 parts, 191 bound command pages,
-> and 14,542 lines. The newer local documentation candidate is review-needed and
-> has not replaced these downloads. See [Documentation Progress](/docs/dev/documentation-progress).
+> **Staged snapshot:** generated 2026-12-07; 83 parts, 183 bound command pages,
+> and 32,826 lines. Built from source commit `0fd77d74b`; it replaces the
+> 2026-07-23 build that these links served before. See
+> [Documentation Progress](/docs/dev/documentation-progress).
 
 ## Read or download
 
@@ -27,16 +28,20 @@ diagrams:
 
 | Section | Contents |
 | --- | --- |
-| Front matter | Title, provenance & attestation, table of contents |
-| Spine | Command reference (191 pages), function reference (73 core functions plus 2 extensions), SET family, error/message catalog |
-| Chapters | Tables & the data model, RAM DBF/VDISK, identity/authentication/RBAC, runtime definition and HELP controls, command dispatch, expressions, indexing, messages, HELP/metadata alignment, runtime evidence |
+| Front matter | Title, provenance & attestation, preface, table of contents |
+| User manual | Install, getting started, core commands, indexes and orders, troubleshooting, SQLsel, ODBC, workspaces and MiniDBs, performance, pydottalk, the BBS, card-clone setup |
+| Developer chapters | DEV-00 to DEV-42: evidence rules, build and source layout, architecture, the command system, the table engine and formats, indexing, memos, expressions, HELP and SelfDoc, primary keys, identity, the ODBC driver, the BBS daemon, promotion and gates, pydottalk and SQLsel internals |
+| Spine | Command reference (183 pages), function reference (77 functions harvested from source), SET family, error/message catalog |
+| Topic chapters | Tables & the data model, command dispatch, expressions, indexing, messages, HELP/metadata alignment, runtime evidence, VDISK and RAM DBF, identity and RBAC, runtime configuration, the data dictionary recipe book |
 | Diagrams | 12 promoted diagrams bound from the attachment matrix |
 | Back matter | AI Portal appendix, glossary, index, and a colophon that records how the manual assembled itself |
 
-The staged 2026-07-23 assembly contains 26 parts, 14,542 lines, 1,666
-headings, and all 191 current command pages. Its HTML, Markdown, and 298-page
-Letter PDF are bound together by the build manifest; the website staging gate
-rejects a missing or stale companion format.
+The staged 2026-12-07 assembly contains 83 parts, 32,826 lines, 2,768
+headings, and all 183 current command pages. Its HTML, Markdown, and 744-page
+PDF are bound together by the build manifest; the website staging gate rejects a
+missing or stale companion format. In the website copy, machine-specific paths in
+command examples are replaced with placeholders such as `<repo>`; the repository
+copy keeps the originals.
 
 ## Status and honesty
 

@@ -226,12 +226,16 @@ export default function DownloadsPage() {
       <section className="rounded-lg border border-brand/40 bg-card/40 p-5">
         <h2 className="text-lg font-semibold tracking-tight">Latest staged assembled-manual snapshot</h2>
         <p className="mt-2 text-sm leading-6 text-muted">
-          These permanent links currently resolve to the assembled candidate generated on
-          <strong> 2026-07-23</strong>: 26 parts, 191 bound command pages, and 14,542 lines.
-          A stable address is not an automatic freshness claim. A newer local documentation candidate
-          remains review-needed and does not replace these files until its acceptance and staging gates
-          pass. The accepted snapshot above remains the reviewed baseline; see the build manifest for
-          the exact source commit, counts, and checksums.
+          These permanent links resolve to the assembled manual generated on
+          <strong> 2026-12-07</strong>: 83 parts, 183 bound command pages, and 32,826 lines.
+          It was built from source commit <code>0fd77d74b</code>, harvests 77 functions from
+          source, binds 12 diagrams, and renders to a 744-page PDF (HTML 1.75 MB, PDF 20.9 MB,
+          Markdown 1.1 MB). A stable address is not an automatic freshness claim. Its status is
+          <code> assembled-candidate</code>: generated from source and passed the manual drift
+          check, while the accepted snapshot above remains the line-reviewed baseline. In this
+          website copy, machine-specific paths in command examples are replaced with placeholders
+          such as <code>&lt;repo&gt;</code>; the repository copy keeps the originals. See the build
+          manifest for the exact counts and SHA-256 checksums.
         </p>
         <div className="mt-3 flex flex-wrap gap-4 text-sm">
           <a href="/downloads/current/developer-manual-latest.html" className="font-medium text-brand hover:underline">
