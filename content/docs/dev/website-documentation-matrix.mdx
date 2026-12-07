@@ -376,6 +376,38 @@ The build runs `check:freshness` before page generation. Its self-test corrupts
 one required marker in every contract and must observe every deliberate stale
 variant fail.
 
+## Per-Page and Per-Section Matrix
+
+Owner ruling 2026-12-07: the matrix links every page and every section, and
+categorizes each as **static** or **dynamic**, and as updated **manually**,
+**automatically**, or **by AI**, so each full-stack run knows what to update and
+why (AIF-033 M2). The table below is that matrix. It is generated in the engine
+tree by `tools/fullstack_docs/build_website_section_matrix.py`, whose
+`section_inventory` gate holds it to this site's pages and headings, and is
+carried here unchanged as
+[`/artifacts/website-section-matrix-v1.json`](/artifacts/website-section-matrix-v1.json).
+
+**Derived from engine commit `bff15f753`: 1,050 rows -- 157 pages and 893 sections.**
+
+How to read it:
+
+- **Kind** is `static` (changes only by owner decision) or `dynamic` (has a
+  source that can make it stale). **Update by** is `manual`, `automatic` (a
+  generator rewrites it) or `ai` (an agent re-derives it from the named source
+  and a person reviews).
+- The default comes from the page's class in the Maintenance Classes table
+  above: generated and reported pages are dynamic/automatic; derived pages are
+  dynamic/automatic when a generator exists and dynamic/ai when not; maintained
+  and maintained-current pages are dynamic/manual; static pages are
+  static/manual. Sections inherit their page unless the engine tree's overrides
+  file says otherwise.
+- **Source of record** names the engine-tree paths whose change makes the row
+  stale. In a full-stack run, `build_website_section_matrix.py --stale-report`
+  turns a commit range into the list of sections to revisit, grouped by who
+  updates them.
+
+{{SECTION_MATRIX}}
+
 ## Website Section Matrix
 
 | Website Area | Public Pages | Primary Feed Lanes | Proof / Data-Mining Inputs | Current Publication State |

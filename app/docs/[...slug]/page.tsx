@@ -7,6 +7,7 @@ import { docsSidebar, flattenSidebar } from "@/config/sidebars";
 import { compileMdxFromFile } from "@/lib/mdx";
 import { metadataFromFrontmatter } from "@/lib/seo";
 import { resolveMdxPath, walkMdx } from "@/lib/content";
+import { SECTION_MATRIX_MARKER, renderSectionMatrix } from "@/lib/section-matrix";
 
 export async function generateStaticParams() {
   const all = walkMdx("docs");
@@ -27,7 +28,13 @@ export async function generateMetadata({
 export default async function DocsPage({ params }: { params: Promise<{ slug: string[] }> }) {
   const { slug } = await params;
   const filePath = resolveMdxPath("docs", slug);
-  const { frontmatter, content } = await compileMdxFromFile(filePath);
+  const compiled = await compileMdxFromFile(filePath);
+  const { frontmatter } = compiled;
+  // The website documentation matrix renders its per-section table from a
+  // derived artifact; see lib/section-matrix.ts. Any other page is untouched.
+  const content = compiled.content.includes(SECTION_MATRIX_MARKER)
+    ? compiled.content.replace(SECTION_MATRIX_MARKER, renderSectionMatrix())
+    : compiled.content;
 
   const href = `/docs/${slug.join("/")}`;
   const flat = flattenSidebar(docsSidebar);

@@ -149,6 +149,15 @@
       ]
     },
     {
+      "id": "website-section-matrix",
+      "authority": "public/artifacts/website-section-matrix-v1.json",
+      "target": "content/docs/dev/website-documentation-matrix.mdx",
+      "mustContain": [
+        "## Per-Page and Per-Section Matrix",
+        "**Derived from engine commit `{engine.commit_short}`: {totals.rows:comma} rows -- {totals.pages} pages and {totals.sections} sections.**"
+      ]
+    },
+    {
       "id": "primary-key-policy",
       "authority": "public/artifacts/primary-key-policy-v1.json",
       "target": "content/docs/engine/primary-keys.mdx",
