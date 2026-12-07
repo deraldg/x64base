@@ -1,10 +1,13 @@
 # x64base SET formatting settings -- scoping and adopted plan V1
 
-Status: **plan saved 2026-12-07; rulings 1-6 and 9 adopted, rulings 7 and 8
-(memos) OPEN pending owner review; NOT implemented.** No engine
+Status: **plan saved 2026-12-07; all nine rulings adopted (7 and 8 on
+2026-12-07 after owner review); NOT implemented.** No engine
 code changed. The owner said: "make this our plan and save it, do not
 implement", then: "that buys me time to think through the implications,
-especially around memos". Implementation waits for a separate owner go.
+especially around memos". Later the same day he decided 7 and 8: "memo width
+is good default 50. accept memo error -- also the memowidth only applies to
+x64 text memos, not objects and containers", and on Q7a: "as a setting that
+applies to all flavors". Implementation waits for a separate owner go.
 Lane: **AIF-182** (claim `coordination/aif/AIF-182.claim`).
 Owner: `member.derald`. Author: `member.ai.claude` (Claude, project thread
 "Implement SET DATE, CENTURY and formatting settings"). Date: 2026-12-07.
@@ -56,9 +59,9 @@ old), so runtime measurement happens on the Windows host via `datarun.ps1`.
 
 ## 2. Rulings (owner 2026-12-07)
 
-Adopted: 1, 2, 3, 4, 5, 6, 9. **Open, pending owner review: 7 and 8** (the
-owner is thinking through the memo implications). Text below for 7 and 8 is
-the proposal, not a decision.
+All nine adopted. 1-6 and 9 on first review; 7 and 8 after the owner's memo
+review the same day (7 scoped to text memos in every flavor; objects and
+containers excluded).
 
 1. **Lane AIF-182**, registered with an intake row, a projects.yaml entry
    under `project.x64base.runtime`, a claim file, and this doc.
@@ -85,31 +88,40 @@ the proposal, not a decision.
    through every expression value) is the platinum case and is out of scope
    unless the owner opens a pros/cons discussion. The three number formatters
    are unified behind one helper as part of this work.
-7. **OPEN -- pending owner review.** Proposal: **MEMOWIDTH** (default 50) is the wrap width when `?` and DISPLAY print a
-   memo. It does not change LIST's one-line memo column. MLINE()/MEMLINES() do
-   not exist; adding them is a separate item, not this lane.
-8. **OPEN -- pending owner review.** Proposal: **MEMOERROR** gets one house meaning: ON (default) = an unreadable memo
+7. **MEMOWIDTH** (default 50) is the wrap width when `?` and DISPLAY print a
+   memo. **It applies to text memos in every table flavor (x64, dBASE `.dbt`,
+   VFP `.fpt`) and never to memo objects or containers** (owner 2026-12-07);
+   those keep their own rendering. It does not change LIST's one-line memo
+   column. MLINE()/MEMLINES() do not exist; adding them is a separate item,
+   not this lane. Q7a below is answered.
+8. **MEMOERROR** gets one house meaning: ON (default) = an unreadable memo
    (refused `.dbt`, bad block) stops the command with an error; OFF = show the
    `<memo refused ...>` marker and carry on. Phase 0 measures today's behaviour
-   and reports whether ON changes it before anything is built. Dropping the
-   setting remains the alternative if the measurement argues for it.
+   and reports whether ON changes it before anything is built.
 9. **Session-only**, like every other SET. `SET` status / DISPLAY STATUS list
    them. The unused duplicate Settings struct in `include/sessions.hpp` is
    removed.
+
+**Answered question:**
+
+- **Q7a.** Do text memos on dBASE/VFP tables (`.dbt`/`.fpt` M fields, read
+  through the AIF-180 reader) also wrap at MEMOWIDTH? **Yes** (owner
+  2026-12-07: "as a setting that applies to all flavors"). MEMOWIDTH is one
+  console display-wrap setting for text memos in all flavors.
 
 ## 3. Phases (each waits for an owner go)
 
 - **Phase 0** -- measure on the Windows host: count the regression baselines
   and manual proofs whose expected output changes when dates print as
   12/07/2026 instead of 20261207; measure today's unreadable-memo behaviour
-  (input to open ruling 8). Report counts before re-blessing anything.
+  (ruling 8: does ON change it?). Report counts before re-blessing anything.
 - **Phase 1** -- SET arms (DATE, MARK, CENTURY, DECIMALS, FIXED, MEMOWIDTH,
   MEMOERROR) with status display; one shared date formatter behind
   `format_date8()`; `?`, DTOC, CTOD, TRANSFORM.
 - **Phase 2** -- LIST, DISPLAY, BROWSE, SQLsel console grid.
-- **Phase 3** -- unified number formatter with DECIMALS/FIXED; remove
-  `include/sessions.hpp`. MEMOWIDTH and MEMOERROR join only after rulings 7
-  and 8 are decided; until then their SET arms are not added.
+- **Phase 3** -- unified number formatter with DECIMALS/FIXED; MEMOWIDTH
+  (text memos in all flavors, not objects or containers); MEMOERROR; remove
+  `include/sessions.hpp`.
 
 Each phase: a regression spec, Windows (MSVC) + WSL build check as the last
 gate, and an owner-run commit block that starts with an empty-index check and
@@ -119,5 +131,4 @@ stages only this lane's files (the D:\code\ccode index is shared with Codex).
 
 - Nothing is built or runtime-proven.
 - The expected size of the baseline churn is a guess until Phase 0 measures it.
-- Rulings 7 and 8 are not decided.
 - Website text is owned by the manuals/website thread, not this lane.
