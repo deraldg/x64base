@@ -28,7 +28,7 @@ in the DotTalk++ CLI. See [SQLsel](sqlsel.md) for the SQL itself.
 
 There is no installer yet. On the development machine the driver is
 registered by hand, 64-bit, under the name **`x64base ODBC (experimental)`**,
-with its DLL at `C:\ProgramData\x64base\odbc\x64base_odbc.dll`.
+with its DLL at `%ProgramData%\x64base\odbc\x64base_odbc.dll`.
 
 - Which one you have: the DLL's Properties > Details shows its version and
   flavor, for example `0.3.1 nolmdb`, and a client sees the same through
@@ -39,7 +39,7 @@ with its DLL at `C:\ProgramData\x64base\odbc\x64base_odbc.dll`.
   - `lmdb` (`x64base_odbc_lmdb.dll`, 0.3.0 on) has LMDB built in and keeps
     LMDB-backed CDX indexes current (section 8). Register it under its own
     name, for example **`x64base ODBC lmdb (experimental)`**, with its DLL
-    at `C:\ProgramData\x64base\odbc\x64base_odbc_lmdb.dll`; it needs no
+    at `%ProgramData%\x64base\odbc\x64base_odbc_lmdb.dll`; it needs no
     `lmdb.dll`.
   Builds before 0.2.0 said `00.01.0000`.
 - To update it, build the driver (`ctest --test-dir build -C Release -R
@@ -48,12 +48,13 @@ with its DLL at `C:\ProgramData\x64base\odbc\x64base_odbc.dll`.
   `x64base_odbc.dll` over the old one **from an elevated shell**: the folder
   belongs to Administrators.
 - The driver is 64-bit. A 32-bit program cannot load it (`IM003`, system error
-  193). On Grimwood the default `pwsh` is the 32-bit one; use
-  `C:\Program Files\PowerShell\7\pwsh.exe`.
+  193). On the development machine the default `pwsh` is the 32-bit one; use
+  `%ProgramFiles%\PowerShell\7\pwsh.exe`.
 - A development build can be registered beside the installed one, under its
-  own name, without touching it. On Grimwood `x64base ODBC (dev)` names
-  `D:\code\ccode\build\odbc-check\Release\x64base_odbc.dll` (registered
-  2026-12-05, elevated).
+  own name, without touching it. On the development machine
+  `x64base ODBC (dev)` names the clone's
+  `build\odbc-check\Release\x64base_odbc.dll` (registered 2026-12-05,
+  elevated).
 
 ## 3. Connecting
 

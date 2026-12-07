@@ -2,7 +2,7 @@
 
     GENERATED FILE. Do not edit; edits are overwritten.
     generator   : labtalk/ai_portal/generate_tier0_state.py
-    generated_utc : 2026-12-07T14:21:51Z
+    generated_utc : 2026-12-07T16:04:15Z
     lane        : AIF-082 (6.1)
 
 Before relying on this snapshot, run the generator with --check.
@@ -10,8 +10,8 @@ Before relying on this snapshot, run the generator with --check.
 ## Tree
 
     branch        : development
-    HEAD          : c43cd6ce1  (2026-12-07)
-    upstream      : c43cd6ce1
+    HEAD          : 4de1bf41c  (2026-12-07)
+    upstream      : 4de1bf41c
     unpushed      : 0 commit(s) ahead of upstream
 
 ## Declared target

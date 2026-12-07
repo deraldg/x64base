@@ -162,12 +162,12 @@ into `build-odbc-inspect` (nolmdb) or `build-odbc-inspect-lmdb`.
 
 **Registration (development only).** There is no installer. On the
 development machine a driver is registered by hand, 64-bit, from an elevated
-shell, with its DLL under `C:\ProgramData\x64base\odbc\`
+shell, with its DLL under `%ProgramData%\x64base\odbc\`
 (`docs/manuals/user/odbc.md`, section 2). A development build can be
 registered beside it under its own name. The driver is 64-bit only: a 32-bit
 process gets `IM003` (system error 193), and on the development machine the
 default `pwsh` is 32-bit, so every ODBC command is run with
-`C:\Program Files\PowerShell\7\pwsh.exe`. The tests never register anything:
+`%ProgramFiles%\PowerShell\7\pwsh.exe`. The tests never register anything:
 see section 7.
 
 ## 4. The exported surface
@@ -315,7 +315,7 @@ dev-10 (`dev-10-memo-system.md`), which is **stale** (last verified
 | Check | Run (64-bit PowerShell 7) | What it covers | Evidence (2026-12-06) |
 | --- | --- | --- | --- |
 | Driver CTest | `ctest --test-dir build -C Release -R odbc_driver_build_and_test --output-on-failure` | Builds `bindings/odbc` into `build/odbc-check` (`src/CMakeLists.txt:659`) and runs its own suite: native session isolation, a Driver Manager connection, standalone SQLsel, the commit core, DML contexts | `evidence/dev-37/odbc_ctest.console.txt`; the inner suite, `ctest --test-dir build/odbc-check -C Release --output-on-failure`, is `odbc_ctest_inner.console.txt` |
-| Probe matrix | `& 'C:\Program Files\PowerShell\7\pwsh.exe' -NoProfile -File .\tools\odbc_inspect\Invoke-OdbcInspection.ps1 -Label <label>` (add `-Flavor lmdb` for the other flavor) | Builds the harness, reruns the driver CTest, generates fixtures, runs every probe in `tools/odbc_inspect/probes.psd1` through `odbc32.dll`, writes a dated report and compares it with the last | nolmdb: `evidence/dev-37/odbc_inspection.md` and `odbc_inspection.console.txt`; lmdb: `odbc_inspection_lmdb.md` and `odbc_inspection_lmdb.console.txt` |
+| Probe matrix | `& "$env:ProgramFiles\PowerShell\7\pwsh.exe" -NoProfile -File .\tools\odbc_inspect\Invoke-OdbcInspection.ps1 -Label <label>` (add `-Flavor lmdb` for the other flavor) | Builds the harness, reruns the driver CTest, generates fixtures, runs every probe in `tools/odbc_inspect/probes.psd1` through `odbc32.dll`, writes a dated report and compares it with the last | nolmdb: `evidence/dev-37/odbc_inspection.md` and `odbc_inspection.console.txt`; lmdb: `odbc_inspection_lmdb.md` and `odbc_inspection_lmdb.console.txt` |
 | Surface check | `python tools/selfdoc/check_odbc_surface.py --json <out>` | Section 4 | `evidence/dev-37/odbc_surface.json`, `odbc_surface.console.txt` |
 
 **Registration in tests.** Neither the CTest nor the probe matrix installs a
@@ -394,7 +394,7 @@ No count is stated above; each is one command away. Run from the clone root
 | --- | --- |
 | Exports, definitions, advertised functions, verdicts | `python tools/selfdoc/check_odbc_surface.py` |
 | Driver CTest results | `ctest --test-dir build -C Release -R odbc_driver_build_and_test --output-on-failure`, then `ctest --test-dir build/odbc-check -C Release` for the inner tests |
-| Probe PASS/FAIL per flavor | `& 'C:\Program Files\PowerShell\7\pwsh.exe' -NoProfile -File .\tools\odbc_inspect\Invoke-OdbcInspection.ps1 -Label <label> [-Flavor lmdb]` |
+| Probe PASS/FAIL per flavor | `& "$env:ProgramFiles\PowerShell\7\pwsh.exe" -NoProfile -File .\tools\odbc_inspect\Invoke-OdbcInspection.ps1 -Label <label> [-Flavor lmdb]` |
 | Banner coverage of the ODBC files | `python tools/selfdoc/audit_contracts.py --scripts-verbose` (groups `bindings/odbc`, `tools/odbc_inspect`) |
 | Driver version and flavor | `X64BASE_ODBC_VERSION` in `bindings/odbc/CMakeLists.txt`, or `SQLGetInfo(SQL_DRIVER_VER)` |
 | OW ruling states | section 3 of `docs/maintenance/X64BASE_ODBC_WRITE_MODE_SCOPING_V1.md` |

@@ -191,6 +191,31 @@ def git_commit():
         return "unknown"
 
 
+def git_commit_full():
+    """Full HEAD sha, or None. Repository links are pinned to it."""
+    try:
+        out = subprocess.check_output(
+            ["git", "-C", ROOT, "rev-parse", "HEAD"],
+            stderr=subprocess.DEVNULL,
+        )
+        sha = out.decode().strip()
+        return sha if re.fullmatch(r"[0-9a-f]{40}", sha) else None
+    except Exception:
+        return None
+
+
+def git_tracked_files():
+    """Repository-relative POSIX paths of every tracked file (empty on failure)."""
+    try:
+        out = subprocess.check_output(
+            ["git", "-C", ROOT, "ls-files", "-z"],
+            stderr=subprocess.DEVNULL,
+        )
+    except Exception:
+        return frozenset()
+    return frozenset(x for x in out.decode("utf-8").split("\0") if x)
+
+
 # --------------------------------------------------------------------------- #
 # generators (assembler:*) -- each returns a markdown region body
 # --------------------------------------------------------------------------- #
@@ -323,6 +348,16 @@ def _parse_function_docs(src):
     return funcs
 
 
+def table_cell(text):
+    """Escape text for a pipe-table cell.
+
+    A `<length>` placeholder in a catalog summary is read by pandoc as a raw
+    HTML tag and vanishes from the render (STUFF lost both of its arguments
+    that way); escape the angle brackets as entities.
+    """
+    return text.replace("|", "\\|").replace("<", "&lt;").replace(">", "&gt;")
+
+
 def gen_function_reference(ctx):
     path = os.path.join(ROOT, "src/cli/expr/function_catalog.cpp")
     lines = ["## Function Reference", ""]
@@ -337,7 +372,7 @@ def gen_function_reference(ctx):
     )
     lines += ["", "| Function | Category | Args | Summary |", "| --- | --- | --- | --- |"]
     for name, cat, arity, summary in sorted(funcs):
-        summary = summary.replace("|", "\\|")
+        summary = table_cell(summary)
         lines.append("| `%s` | %s | %s | %s |" % (name, cat, arity, summary))
     return "\n".join(lines)
 
@@ -548,17 +583,151 @@ def resolve_existing(part):
     return p if os.path.exists(p) else None
 
 
-def rebase_source_links(text, source_file, output_dir):
-    """Keep maintained chapter links valid when the chapter is assembled elsewhere."""
+GITHUB_REPO = "https://github.com/deraldg/x64base"
+LINK = re.compile(r"\]\(([^)\n]+)\)")
+ABSOLUTE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
+
+
+def repo_link(target, source_file, commit, tracked, root=None):
+    """Return a GitHub URL pinned to commit for a relative link into the tree.
+
+    The assembled manual is downloaded and read away from the repository, so a
+    relative link into the tree (a chapter, a .cpp, a directory) is dead there.
+    A target that resolves to a TRACKED file becomes .../blob/<commit>/<path>;
+    one that resolves to a directory holding tracked files becomes
+    .../tree/<commit>/<path>. Anything else -- an anchor, an absolute URL, a
+    path that escapes the tree or names nothing tracked -- returns None.
+    """
+    if not commit or target.startswith(("#", "/")) or ABSOLUTE.match(target):
+        return None
+    path, marker, fragment = target.partition("#")
+    if not path:
+        return None
+    root = Path(root or ROOT).resolve()
+    resolved = (Path(source_file).parent / path).resolve()
+    if not resolved.is_relative_to(root):
+        return None
+    rel = resolved.relative_to(root).as_posix()
+    if rel in ("", "."):
+        return None
+    suffix = (marker + fragment) if marker else ""
+    if rel in tracked:
+        return "%s/blob/%s/%s%s" % (GITHUB_REPO, commit, rel, suffix)
+    prefix = rel + "/"
+    if any(t.startswith(prefix) for t in tracked):
+        return "%s/tree/%s/%s%s" % (GITHUB_REPO, commit, rel, suffix)
+    return None
+
+
+def rebase_source_links(text, source_file, output_dir, commit=None, tracked=frozenset(), root=None):
+    """Keep chapter links valid when the chapter is assembled elsewhere.
+
+    With a commit, a link into the repository becomes a pinned GitHub URL (see
+    repo_link), because the manual is read as a download, away from the tree.
+    A link that resolves to nothing tracked keeps the older behaviour: rebased
+    relative to output_dir, or left as written when output_dir is None.
+    In-manual #anchors and absolute URLs are untouched, and so is everything
+    inside fenced code.
+    """
     def replace(match):
         target = match.group(1)
-        if target.startswith(("#", "/")) or re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", target):
+        url = repo_link(target, source_file, commit, tracked, root)
+        if url:
+            return "](" + url + ")"
+        if target.startswith(("#", "/")) or ABSOLUTE.match(target) or not output_dir:
             return match.group(0)
         path, marker, fragment = target.partition("#")
         resolved = (Path(source_file).parent / path).resolve()
         relative = os.path.relpath(resolved, output_dir).replace("\\", "/")
         return "](" + relative + (marker + fragment if marker else "") + ")"
-    return re.sub(r"\]\(([^)\n]+)\)", replace, text)
+
+    out = [line if in_code else LINK.sub(replace, line) for line, in_code in iter_fence_aware(text)]
+    return "\n".join(out) + ("\n" if text.endswith("\n") else "")
+
+
+# --------------------------------------------------------------------------- #
+# public render: redact machine paths and the retired host
+# --------------------------------------------------------------------------- #
+# WHY HERE AND NOT IN THE STAGING SCRIPT. The HTML and PDF are rendered from
+# the assembled markdown, so a redaction applied after the render would have
+# to edit a PDF. Doing it at assembly time means every format the site ships
+# is built from the same redacted text, and the sources -- including proof
+# console excerpts, which are byte-true records of a real run -- stay as they
+# are. A default build (no --public) is unchanged.
+#
+# The rules follow the site's public-content guard (x64base-site,
+# scripts/check-public-content.mjs): no workstation paths, no private profile
+# paths, no retired support host.
+PUBLIC_RULES = (
+    ("repo-root", re.compile(r"\b[A-Za-z]:[\\/]code[\\/]ccode(?![A-Za-z0-9_.-])", re.I),
+     lambda m: "<repo>"),
+    # the folder that holds the clone and the scripts kept beside it
+    ("code-root", re.compile(r"\b[A-Za-z]:[\\/]code(?=[\\/])", re.I),
+     lambda m: "<code-root>"),
+    ("card-clone", re.compile(r"\b[A-Za-z]:([\\/])ccode(?![A-Za-z0-9_.-])", re.I),
+     lambda m: "<card>" + m.group(1) + "ccode"),
+    # the clean staging mirror that main is promoted from
+    ("staging-root", re.compile(r"\b[A-Za-z]:[\\/]x64base(?![A-Za-z0-9_.-])", re.I),
+     lambda m: "<staging>"),
+    ("dev-root", re.compile(r"\b[A-Za-z]:([\\/])dev(?=[\\/])", re.I),
+     lambda m: "<dev>"),
+    ("user-profile", re.compile(r"\b[A-Za-z]:[\\/]Users[\\/][^\\/\s`'\"<>)]+", re.I),
+     lambda m: "<USERPROFILE>"),
+    # a bare drive root, as in `cd E:\; git clone ...`
+    ("drive-root", re.compile(r"\b[A-Za-z]:([\\/])(?=[;\s`'\"]|$)"),
+     lambda m: "<drive>" + m.group(1)),
+    ("retired-host", re.compile(r"\b(?:www\.)?derald\.com\b", re.I),
+     lambda m: "retired-domain.invalid"),
+)
+MAN_BEGIN_SRC = re.compile(r"<!-- MAN:(?:BEGIN|APPEND) id=(\S+)(?: [^>]*?src=(\S+))?")
+
+
+def _in_inline_code(line, pos):
+    return line.count("`", 0, pos) % 2 == 1
+
+
+def redact_public_line(line, in_code):
+    """Apply PUBLIC_RULES to one line. Returns (new_line, [rule names])."""
+    hits = []
+    for name, pattern, make in PUBLIC_RULES:
+        def sub(m, name=name, make=make):
+            text = make(m)
+            hits.append(name)
+            # A placeholder outside code would be read as an HTML tag and
+            # vanish from the render; escape it there.
+            if "<" in text and not (in_code or _in_inline_code(line, m.start())):
+                text = text.replace("<", "&lt;").replace(">", "&gt;")
+            return text
+        line = pattern.sub(sub, line)
+    return line, hits
+
+
+def redact_public(doc):
+    """Redact a whole assembled document for public download.
+
+    Returns (doc, replacements); each replacement records the MAN region and
+    source file it came from, the output line number, and before -> after.
+    """
+    out, replacements = [], []
+    region, src = None, None
+    for n, (line, in_code) in enumerate(iter_fence_aware(doc), start=1):
+        m = MAN_BEGIN_SRC.search(line)
+        if m:
+            region, src = m.group(1), m.group(2)
+            out.append(line)
+            continue
+        new, hits = redact_public_line(line, in_code)
+        if hits:
+            replacements.append({
+                "region": region, "source": src, "line": n,
+                "rules": sorted(set(hits)), "before": line, "after": new,
+            })
+        out.append(new)
+    return "\n".join(out) + ("\n" if doc.endswith("\n") else ""), replacements
+
+
+def link_args(ctx):
+    return {"commit": ctx.get("commit_full"), "tracked": ctx.get("tracked", frozenset())}
 
 
 def bind_command_reference(part, ctx):
@@ -581,6 +750,7 @@ def bind_command_reference(part, ctx):
         page = rd(os.path.join(cmd_dir, f))
         # strip the page's own leading H1, re-title as H3, demote the rest
         page = re.sub(r"\A\s*#\s+.*\n", "", page)
+        page = rebase_source_links(page, os.path.join(cmd_dir, f), None, **link_args(ctx))
         body.append('<a id="cmd-%s"></a>' % slug(name))
         body.append("### %s" % name.upper())
         body.append("")
@@ -601,8 +771,13 @@ def render_part(part, ctx):
         f = resolve_existing(part)
         if f:
             body = strip_front_matter(rd(f)).strip()
-            if part.get("source_file"):
-                body = rebase_source_links(body, f, ctx.get("output_dir", ROOT))
+            # Every file-backed part gets its links rebased, not only the ones
+            # bound by source_file: a relative link is relative to the FILE,
+            # wherever the manifest found it.
+            body = rebase_source_links(
+                body, f,
+                ctx.get("output_dir", ROOT) if part.get("source_file") else None,
+                **link_args(ctx))
             body = demote(body, 1)
         elif part.get("status") == "greenfield":
             body = "## %s\n\n_To be authored._" % title
@@ -634,7 +809,8 @@ def render_part(part, ctx):
     f = resolve_existing(part)
     if f:
         head = anchor_append(pid) if mode == "append" else anchor_begin(pid, gen, src)
-        return "%s\n%s\n%s" % (head, demote(strip_front_matter(rd(f)).strip(), 1), anchor_end(pid))
+        body = rebase_source_links(strip_front_matter(rd(f)).strip(), f, None, **link_args(ctx))
+        return "%s\n%s\n%s" % (head, demote(body, 1), anchor_end(pid))
 
     # last resort: a labelled placeholder region (keeps the manual well-formed)
     head = anchor_begin(pid, gen, src)
@@ -666,7 +842,7 @@ def collect_headings(pid, md, headings, used_ids):
 # --------------------------------------------------------------------------- #
 # main
 # --------------------------------------------------------------------------- #
-def main(out_dir=None, strict_ddict=False):
+def main(out_dir=None, strict_ddict=False, public=False):
     if sys.version_info[:2] != (3, 12):
         raise SystemExit(
             "manual assembler requires Python 3.12; observed %d.%d"
@@ -675,6 +851,7 @@ def main(out_dir=None, strict_ddict=False):
     out_dir = out_dir or OUT_DIR
     out_md = os.path.join(out_dir, "developer_manual_assembled_v1.md")
     out_report = os.path.join(out_dir, "assembly_report_v1.json")
+    out_redactions = os.path.join(out_dir, "public_redactions_v1.json")
 
     manifest = yaml.safe_load(rd(MANIFEST))
     parts = sorted(manifest["parts"], key=lambda p: p["order"])
@@ -687,6 +864,8 @@ def main(out_dir=None, strict_ddict=False):
         "accepted": load_json(manifest["provenance"]["accepted_artifact"]),
         "machine": load_json(manifest["provenance"]["machine_profile"]),
         "commit": git_commit(),
+        "commit_full": git_commit_full(),
+        "tracked": git_tracked_files(),
         "build_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "headings": [],
         "command_names": [],
@@ -729,6 +908,21 @@ def main(out_dir=None, strict_ddict=False):
     doc = "\n\n".join(rendered[p["id"]] for p in parts).rstrip() + "\n"
 
     os.makedirs(out_dir, exist_ok=True)
+    replacements = None
+    if public:
+        doc, replacements = redact_public(doc)
+        with open(out_redactions, "w", encoding="utf-8") as f:
+            json.dump({
+                "schema": "dottalk.manual.public_redactions.v1",
+                "commit": ctx["commit"],
+                "rules": [name for name, _, _ in PUBLIC_RULES],
+                "count": len(replacements),
+                "replacements": replacements,
+            }, f, indent=2)
+    elif os.path.exists(out_redactions):
+        # a stale list beside a non-public build would claim a redaction that
+        # this build did not make
+        os.remove(out_redactions)
     with open(out_md, "w", encoding="utf-8") as f:
         f.write(doc)
 
@@ -771,6 +965,8 @@ def main(out_dir=None, strict_ddict=False):
             "balanced": begin_n == end_n,
         },
         "ddict_source_state": ctx.get("ddict_source_state", "not-bound"),
+        "public": bool(public),
+        "public_redactions": len(replacements) if replacements is not None else None,
         "counts": {
             "parts": len(parts),
             "greenfield_generated": greenfield_emitted,
@@ -804,5 +1000,9 @@ if __name__ == "__main__":
                     help="also require the DDICT feed's catalog inputs and producers to match by "
                          "content (FULLY_VERIFIED); default verifies the committed feed by its "
                          "artifact hashes")
+    ap.add_argument("--public", action="store_true",
+                    help="build for public download: redact workstation paths and the retired "
+                         "host (see PUBLIC_RULES) and write public_redactions_v1.json beside "
+                         "the output; sources are not changed")
     args = ap.parse_args()
-    sys.exit(main(args.out_dir, args.strict_ddict))
+    sys.exit(main(args.out_dir, args.strict_ddict, args.public))

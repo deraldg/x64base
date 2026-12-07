@@ -25,8 +25,8 @@ STUDENTS table in last-name order, with Anderson as record one.
 | B. Build from source | VS 2022, CMake 3.21+, vcpkg, Python 3, Git | configure 60 s, build 5 min, sample data 8.5 s (with a warm vcpkg cache) |
 
 > **Use 64-bit PowerShell.** On some machines the `pwsh` on PATH is the
-> 32-bit build (`C:\Program Files (x86)\PowerShell\7`). Start
-> `C:\Program Files\PowerShell\7\pwsh.exe` explicitly.
+> 32-bit build (`%ProgramFiles(x86)%\PowerShell\7`). Start
+> `%ProgramFiles%\PowerShell\7\pwsh.exe` explicitly.
 
 ## A. Release zip
 

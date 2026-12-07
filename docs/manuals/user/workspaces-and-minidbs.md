@@ -417,7 +417,7 @@ you already had, into the workspace you are standing in.
 
 ```
     WORKSPACE LOAD: ABORTED -- the posture declares 2 table(s); 1 cannot be found:
-      ? D:\...\MISSING.dbf
+      ? ...\MISSING.dbf
     Nothing was closed and nothing was loaded; the current workspace is untouched.
 ```
 

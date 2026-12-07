@@ -154,12 +154,21 @@ def main(argv=None):
     manifest = yaml.safe_load(rd(MANIFEST))
     parts = sorted(manifest["parts"], key=lambda p: p["order"])
 
-    # 1. fresh build into a temp dir
+    # 1. fresh build into a temp dir -- built the same way as the manual under
+    # test: a --public build is redacted, so comparing it with a default build
+    # would report every redacted line as drift.
+    public = False
+    report_path = os.path.join(os.path.dirname(committed_path), "assembly_report_v1.json")
+    if os.path.exists(report_path):
+        try:
+            public = bool(json.loads(rd(report_path)).get("public"))
+        except ValueError:
+            public = False
     os.makedirs(args.scratch_root, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix="manual_drift_", dir=args.scratch_root)
     try:
         r = subprocess.run(
-            [sys.executable, ASSEMBLER, "--out-dir", tmp],
+            [sys.executable, ASSEMBLER, "--out-dir", tmp] + (["--public"] if public else []),
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         )
         if r.returncode != 0:
@@ -202,6 +211,7 @@ def main(argv=None):
     report = {
         "schema": "dottalk.manual.drift_report.v1",
         "manual": path_label(committed_path),
+        "public_build": public,
         "parts_checked": sum(1 for r in results if r["status"] != "skip"),
         "fail_drift": fails,
         "review_drift": reviews,
