@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: bindings
+# layer: launcher
+# owns: the import check for a built pydottalk module (prints interpreter, module path, public names)
+# project: project.pydottalk
+# lane: AIF-119
+# owner: member.derald
+# status: candidate
+# entry: .\pydottalk.ps1
+# invoked_by: manual
 param(
     [string]$PythonExe = '',
     [string]$ModuleDir = ''

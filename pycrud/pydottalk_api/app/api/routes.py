@@ -1,3 +1,14 @@
+# @dottalk.file v1
+# subsystem: pycrud
+# layer: tool
+# owns: the FastAPI routes (status, xbase schema/fixtures/header, session, list, display, seek, replace,
+#       append, delete) over SQLAlchemy; does NOT import pydottalk
+# project: project.pycrud
+# lane:
+# owner: member.derald
+# status: experimental
+# entry: imported, never run
+# invoked_by: pycrud/pydottalk_api/app/main.py
 from __future__ import annotations
 from fastapi import APIRouter, HTTPException, Query, Body, Depends, Request
 from sqlalchemy import text

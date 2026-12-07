@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: pycrud
+# layer: launcher
+# owns: creates pycrud/pydottalk_api/.venv and pip-installs requirements.txt into it
+# project: project.pycrud
+# lane:
+# owner: member.derald
+# status: experimental
+# entry: .\pycrud\pydottalk_api\setup.ps1 [-Recreate]
+# invoked_by: manual
 param([switch]$Recreate)
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $here

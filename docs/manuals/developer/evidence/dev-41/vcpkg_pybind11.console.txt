@@ -1,0 +1,28 @@
+# captured 2026-12-06T17:47:28 on Windows host, PowerShell 7.6.5, HEAD 15e414af1
+PS> Push-Location $env:TEMP; & (Join-Path $env:VCPKG_ROOT "vcpkg.exe") install pybind11:x64-windows 2>&1 | Select-Object -Last 15; $e=$LASTEXITCODE; Pop-Location; $global:LASTEXITCODE=$e
+Total install time: 5 ms
+pybind11 provides CMake integration:
+
+  # Easy
+  set(PYBIND11_FINDPYTHON ON)
+  find_package(pybind11 CONFIG REQUIRED)
+  pybind11_add_module(MyModule1 src1.cpp)
+
+  # Advanced
+  find_package(Python COMPONENTS Interpreter Development)
+  find_package(pybind11 CONFIG REQUIRED)
+  Python_add_library(MyModule2 src2.cpp)
+  target_link_libraries(MyModule2 PRIVATE pybind11::headers)
+
+All requested installations completed successfully in: 5 ms
+[exit 0]
+
+PS> Push-Location $env:TEMP; & (Join-Path $env:VCPKG_ROOT "vcpkg.exe") list pybind11; & (Join-Path $env:VCPKG_ROOT "vcpkg.exe") list lmdb; Pop-Location
+pybind11:x64-windows                              3.0.1               pybind11 is a lightweight header-only library th...
+lmdb:x64-windows                                  0.9.33              LMDB is an extraordinarily fast, memory-efficien...
+[exit 0]
+
+PS> Get-Item (Join-Path $env:VCPKG_ROOT "installed\x64-windows\share\pybind11\pybind11Config.cmake") | ForEach-Object { "{0} {1}" -f $_.FullName, $_.LastWriteTime.ToString("s") }
+<USERPROFILE>\vcpkg\installed\x64-windows\share\pybind11\pybind11Config.cmake 2025-12-10T19:34:49
+[exit 0]
+

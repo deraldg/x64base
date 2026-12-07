@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: bindings
+# layer: build
+# owns: the root-build hook that adds bindings/pydottalk as a subdirectory when -DBUILD_PYDOTTALK=ON
+# project: project.pydottalk
+# lane: AIF-119
+# owner: member.derald
+# status: supported
+# entry: cmake -S . -B <dir> -DBUILD_PYDOTTALK=ON
+# invoked_by: CMakeLists.txt
 # AddPydotTalkIfPresent.cmake
 # Drop-in helper for the root CMakeLists.txt line:
 #   include(cmake/AddPydotTalkIfPresent.cmake OPTIONAL)

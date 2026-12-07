@@ -1,3 +1,14 @@
+# @dottalk.file v1
+# subsystem: pycrud
+# layer: tool
+# owns: the pydottalk_api FastAPI app object, CORS and router wiring; carries the name only and does
+#       NOT import pydottalk
+# project: project.pycrud
+# lane:
+# owner: member.derald
+# status: experimental
+# entry: imported, never run
+# invoked_by: pycrud/pydottalk_api/run.ps1
 from __future__ import annotations
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware

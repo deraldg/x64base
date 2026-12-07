@@ -428,7 +428,7 @@ include_directories("${CMAKE_BINARY_DIR}/generated")
 # hinted at it, and nothing in the message says "the root build sets no PIC".
 #
 # WHY IT HAS TO BE HERE AND NOT IN THE BINDING, WHICH ALREADY SETS IT.
-# bindings/pydottalk/CMakeLists.txt:95 carries the same line, and it CANNOT
+# bindings/pydottalk/CMakeLists.txt:112 carries the same line, and it CANNOT
 # help this build for two independent reasons: it is a different directory
 # scope, and it runs three lines BELOW -- `add_subdirectory(src)` has already
 # created every static library by then, and the property is read when a target

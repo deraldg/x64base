@@ -1,0 +1,17 @@
+# captured 2026-12-06T17:41:34 on Windows host, PowerShell 7.6.5, HEAD 15e414af1
+PS> git rev-parse HEAD
+15e414af1104d21a05a4900c63b9f35b862e4648
+[exit 0]
+
+PS> git rev-parse --abbrev-ref HEAD
+development
+[exit 0]
+
+PS> git rev-parse origin/development
+15e414af1104d21a05a4900c63b9f35b862e4648
+[exit 0]
+
+PS> git ls-remote origin refs/heads/development
+15e414af1104d21a05a4900c63b9f35b862e4648	refs/heads/development
+[exit 0]
+

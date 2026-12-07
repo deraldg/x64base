@@ -1,4 +1,15 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: datadict
+# layer: tool
+# owns: DD-062 guarded read-only Data Dictionary helper prototype over pydottalk; looks for the module
+#       only in <repo>/build/python, not in build-pydottalk/python
+# project: project.x64base.runtime
+# lane: AIF-119
+# owner: member.derald
+# status: experimental
+# entry: python tools/datadict/catalog/pydottalk_readonly_datadict_helper.py --repo-root . --out-dir <dir>
+# invoked_by: manual
 from __future__ import annotations
 
 import argparse

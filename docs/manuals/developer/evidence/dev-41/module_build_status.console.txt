@@ -1,0 +1,64 @@
+# captured 2026-12-06T17:41:39 on Windows host, PowerShell 7.6.5, HEAD 15e414af1
+PS> Get-ChildItem -Path . -Recurse -Include "pydottalk*.pyd","pydottalk*.so" -Depth 6 -ErrorAction SilentlyContinue | ForEach-Object { "{0} {1} {2}" -f $_.FullName, $_.Length, $_.LastWriteTime.ToString("s") }; "in-tree module count: " + @(Get-ChildItem -Path . -Recurse -Include "pydottalk*.pyd","pydottalk*.so" -Depth 6 -ErrorAction SilentlyContinue).Count
+in-tree module count: 0
+[exit 0]
+
+PS> foreach ($d in "build-pydottalk\python","build-labtalk\python","build\python","build\bindings\pydottalk") { "{0,-28} exists={1}" -f $d, (Test-Path $d) }
+build-pydottalk\python       exists=False
+build-labtalk\python         exists=False
+build\python                 exists=False
+build\bindings\pydottalk     exists=False
+[exit 0]
+
+PS> Get-ChildItem -Directory -Filter "build*" | ForEach-Object { "{0,-26} {1}" -f $_.Name, $_.LastWriteTime.ToString("s") }
+build                      2026-12-06T15:59:05
+build-odbc-inspect         2026-12-06T14:16:28
+build-odbc-inspect-lmdb    2026-12-06T14:24:36
+build-wsl-lean             2026-12-06T16:05:31
+[exit 0]
+
+PS> Select-String -Path build\CMakeCache.txt,build-wsl-lean\CMakeCache.txt -Pattern "^BUILD_PYDOTTALK:|^DOTTALK_INDEX_MODE:|^CMAKE_GENERATOR:" | ForEach-Object { (Split-Path (Split-Path $_.Path) -Leaf) + ": " + $_.Line }
+build: BUILD_PYDOTTALK:BOOL=OFF
+build: DOTTALK_INDEX_MODE:STRING=LMDB
+build: CMAKE_GENERATOR:INTERNAL=Visual Studio 17 2022
+build-wsl-lean: BUILD_PYDOTTALK:BOOL=OFF
+build-wsl-lean: DOTTALK_INDEX_MODE:STRING=LMDB
+build-wsl-lean: CMAKE_GENERATOR:INTERNAL=Ninja
+[exit 0]
+
+PS> . ./launch-common.ps1; $m = Resolve-DotTalkPyModuleDir -RepoRoot (Get-Location).Path; "Resolve-DotTalkPyModuleDir -> [" + $m + "]"
+Resolve-DotTalkPyModuleDir -> []
+[exit 0]
+
+PS> git log -1 --format="last commit touching bindings/pydottalk src/xbase src/memo: %h %cI" -- bindings/pydottalk src/xbase src/memo
+last commit touching bindings/pydottalk src/xbase src/memo: f35098eb2 2026-12-06T10:56:40-08:00
+[exit 0]
+
+PS> & $py12 --version; & $py12 -c "import pybind11; print(pybind11.__version__)"
+Python 3.12.9
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+ModuleNotFoundError: No module named 'pybind11'
+[exit 1]
+
+PS> "VCPKG_ROOT set: " + [bool]$env:VCPKG_ROOT; if ($env:VCPKG_ROOT) { "vcpkg toolchain exists: " + (Test-Path (Join-Path $env:VCPKG_ROOT "scripts\buildsystems\vcpkg.cmake")); "pybind11 share dirs under VCPKG_ROOT\installed: " + @(Get-ChildItem (Join-Path $env:VCPKG_ROOT "installed\*\share") -Directory -Filter "pybind11*" -ErrorAction SilentlyContinue).Count; "python3 tools dirs: " + ((Get-ChildItem (Join-Path $env:VCPKG_ROOT "installed\*\tools\python3\python.exe") -ErrorAction SilentlyContinue | ForEach-Object FullName) -join "; ") }
+VCPKG_ROOT set: True
+vcpkg toolchain exists: True
+pybind11 share dirs under VCPKG_ROOT\installed: 0
+python3 tools dirs: <USERPROFILE>\vcpkg\installed\x64-windows\tools\python3\python.exe
+[exit 0]
+
+PS> @(Get-ChildItem -Recurse -Filter pybind11Config.cmake -Path build,build-wsl-lean -Depth 6 -ErrorAction SilentlyContinue).Count | ForEach-Object { "pybind11Config.cmake in build trees: $_" }
+pybind11Config.cmake in build trees: 0
+[exit 0]
+
+PS> Get-ChildItem D:\code -Recurse -Filter "pydottalk*.pyd" -Depth 8 -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notlike "D:\code\ccode\*" } | ForEach-Object { "OUTSIDE TREE (not HEAD, not usable as evidence): {0} {1} {2}" -f $_.FullName, $_.Length, $_.LastWriteTime.ToString("s") }
+OUTSIDE TREE (not HEAD, not usable as evidence): D:\code\ccode.tv\python_misc\build\Release\pydottalk.cp313-win_amd64.pyd 190976 2025-09-09T10:03:12
+OUTSIDE TREE (not HEAD, not usable as evidence): D:\code\dottalk_flavors\ccode.tv\python_misc\build\Release\pydottalk.cp313-win_amd64.pyd 190976 2025-09-09T10:03:12
+OUTSIDE TREE (not HEAD, not usable as evidence): D:\code\python_misc\build\Release\pydottalk.cp313-win_amd64.pyd 190976 2025-09-09T15:03:12
+OUTSIDE TREE (not HEAD, not usable as evidence): D:\code\Quasi-Stable\ccode.cur.sav\build\Release\pydottalk.cp313-win_amd64.pyd 190976 2025-09-04T23:45:58
+OUTSIDE TREE (not HEAD, not usable as evidence): D:\code\Quasi-Stable\ccode.cur.sav\build-msvc\Release\pydottalk.cp313-win_amd64.pyd 190976 2025-09-04T23:47:52
+OUTSIDE TREE (not HEAD, not usable as evidence): D:\code\Quasi-Stable\ccode.cur.sav\dist\Alpha-v5.1\pydottalk.cp313-win_amd64-build-msvc.pyd 190976 2025-09-02T11:14:10
+OUTSIDE TREE (not HEAD, not usable as evidence): D:\code\Quasi-Stable\ccode.cur.sav\dist\Alpha-v5.1\pydottalk.cp313-win_amd64-build.pyd 190976 2025-09-02T11:13:30
+[exit 0]
+

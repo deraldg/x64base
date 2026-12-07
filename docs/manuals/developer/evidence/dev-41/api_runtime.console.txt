@@ -1,0 +1,66 @@
+# captured 2026-12-06T18:01:48 on Windows host, PowerShell 7.6.5, HEAD 15e414af1
+PS> & $py12 -I docs/manuals/developer/evidence/dev-41/pydottalk_runtime_probe.py --module-dir build-pydottalk\python api
+dir(pydottalk): ['Dbf', 'HAVE_XBASE', 'list_dbf', 'ping', 'version', 'xbase']
+dir(pydottalk.xbase): ['DBT', 'DbArea', 'FPT', 'MemoKind', 'NONE']
+MemoKind members: ['NONE', 'FPT', 'DBT']
+
+pydottalk.xbase.DbArea -- pybind11 signatures (first docstring line):
+  appendBlank      appendBlank(self: pydottalk.xbase.DbArea) -> bool
+  append_blank     append_blank(self: pydottalk.xbase.DbArea) -> bool
+  area_kind        area_kind(self: pydottalk.xbase.DbArea) -> xbase::AreaKind
+  bof              bof(self: pydottalk.xbase.DbArea) -> bool
+  bottom           bottom(self: pydottalk.xbase.DbArea) -> bool
+  close            close(self: pydottalk.xbase.DbArea) -> None
+  cpr              cpr(self: pydottalk.xbase.DbArea) -> int
+  dbfBasename      dbfBasename(self: pydottalk.xbase.DbArea) -> str
+  dbfDir           dbfDir(self: pydottalk.xbase.DbArea) -> str
+  dbf_basename     dbf_basename(self: pydottalk.xbase.DbArea) -> str
+  dbf_dir          dbf_dir(self: pydottalk.xbase.DbArea) -> str
+  deleteCurrent    deleteCurrent(self: pydottalk.xbase.DbArea) -> bool
+  delete_current   delete_current(self: pydottalk.xbase.DbArea) -> bool
+  eof              eof(self: pydottalk.xbase.DbArea) -> bool
+  fieldCount       fieldCount(self: pydottalk.xbase.DbArea) -> int
+  field_count      field_count(self: pydottalk.xbase.DbArea) -> int
+  fields           fields(self: pydottalk.xbase.DbArea) -> list
+  filename         filename(self: pydottalk.xbase.DbArea) -> str
+  get              get(self: pydottalk.xbase.DbArea, idx1: typing.SupportsInt) -> str
+  get_field        get_field(self: pydottalk.xbase.DbArea, name: str) -> str
+  get_memo_text    get_memo_text(self: pydottalk.xbase.DbArea, name: str) -> object
+  gotoRec          gotoRec(self: pydottalk.xbase.DbArea, recno: typing.SupportsInt) -> bool
+  goto_rec         goto_rec(self: pydottalk.xbase.DbArea, recno: typing.SupportsInt) -> bool
+  isDeleted        isDeleted(self: pydottalk.xbase.DbArea) -> bool
+  isOpen           isOpen(self: pydottalk.xbase.DbArea) -> bool
+  is_deleted       is_deleted(self: pydottalk.xbase.DbArea) -> bool
+  is_open          is_open(self: pydottalk.xbase.DbArea) -> bool
+  logicalName      logicalName(self: pydottalk.xbase.DbArea) -> str
+  logical_name     logical_name(self: pydottalk.xbase.DbArea) -> str
+  memoKind         memoKind(self: pydottalk.xbase.DbArea) -> pydottalk.xbase.MemoKind
+  memoPath         memoPath(self: pydottalk.xbase.DbArea) -> str
+  memo_kind        memo_kind(self: pydottalk.xbase.DbArea) -> pydottalk.xbase.MemoKind
+  memo_path        memo_path(self: pydottalk.xbase.DbArea) -> str
+  name             name(self: pydottalk.xbase.DbArea) -> str
+  open             open(self: pydottalk.xbase.DbArea, path: str) -> None
+  readCurrent      readCurrent(self: pydottalk.xbase.DbArea) -> bool
+  read_current     read_current(self: pydottalk.xbase.DbArea) -> bool
+  read_record      read_record(self: pydottalk.xbase.DbArea) -> dict
+  recCount         recCount(self: pydottalk.xbase.DbArea) -> int
+  recLength        recLength(self: pydottalk.xbase.DbArea) -> int
+  rec_count        rec_count(self: pydottalk.xbase.DbArea) -> int
+  rec_length       rec_length(self: pydottalk.xbase.DbArea) -> int
+  recno            recno(self: pydottalk.xbase.DbArea) -> int
+  recordLength     recordLength(self: pydottalk.xbase.DbArea) -> int
+  scan_records     scan_records(self: pydottalk.xbase.DbArea, skip_deleted: bool = True) -> list
+  set              set(self: pydottalk.xbase.DbArea, idx1: typing.SupportsInt, value: str) -> bool
+  set_field        set_field(self: pydottalk.xbase.DbArea, name: str, value: str) -> None
+  skip             skip(self: pydottalk.xbase.DbArea, delta: typing.SupportsInt) -> bool
+  table_flags      table_flags(self: pydottalk.xbase.DbArea) -> int
+  top              top(self: pydottalk.xbase.DbArea) -> bool
+  version_byte     version_byte(self: pydottalk.xbase.DbArea) -> int
+  writeCurrent     writeCurrent(self: pydottalk.xbase.DbArea) -> bool
+  write_current    write_current(self: pydottalk.xbase.DbArea) -> bool
+
+  version          version() -> str
+  ping             ping(name: str = 'world') -> str
+  list_dbf         list_dbf(directory: str) -> list[str]
+[exit 0]
+

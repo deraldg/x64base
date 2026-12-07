@@ -1,0 +1,89 @@
+# captured 2026-12-06T17:42:41 on Windows host, PowerShell 7.6.5, HEAD 15e414af1
+PS> Select-String -Path docs/manuals/anchors/manual_generation_anchor_map_v1.csv -Pattern "^anchor_id|ANCHOR-PYTHON-BINDINGS" | ForEach-Object { $_.Line }
+anchor_id,section,layer,layer_label,evidence_paths,manual_targets,target_manual,target_level,state,next_closure_action
+ANCHOR-PYTHON-BINDINGS,spine,binding_surface,Binding surface,bindings/pydottalk/; pycrud/; build_pydottalk.ps1; bindings/PYDOTTALK_STARTER_README.md,"Python Integration; pydottalk, pydottalk_api, pycrud; Using x64base from Python",developer; developer; user,chapter; section; chapter,observed,Separate proven binding calls from development possibilities; the published page already makes that split. Write dev-41 and the user page (2026-12-06).
+[exit 0]
+
+PS> git grep -n -i "pydottalk" -- BUILDING.md AI_README.md coordination/OPEN_ITEMS.md docs/manuals/developer/dev labtalk/registries/projects.yaml docs/contracts/CONTRACT_REGISTRY_V1.md | ForEach-Object { if ($_.Length -gt 240) { $_.Substring(0,240) + " ..." } else { $_ } }
+AI_README.md:400:| Python bindings and bridge work | `bindings/pydottalk`, `src/bindings`, `python_misc`, `py`, `run-pydottalk.ps1` |
+AI_README.md:718:.\run-pydottalk.ps1
+BUILDING.md:41:| `pro-md-labtalk` | MSVC + vcpkg (/MD) | **LMDB** | Turbo Vision + Python | Development build with the pydottalk bindings. |
+coordination/OPEN_ITEMS.md:47:| OI-007 | 2026-08-17 | 2027-03-01 | repo | **Re-measure `DOTTALK_INDEX_MODE` once pydottalk exposes an index API.** Today the three modes ship a byte-identical module (665336 B, sha256 `54cb15eb...`, all three ...
+coordination/OPEN_ITEMS.md:49:| OI-003 | 2026-08-17 | 2027-01-15 | repo | `build.ps1` has no way to build the module alone: line 164/170 hardcode `--target dottalkpp pydottalk`, so `-WithPyDotTalk` always builds the CLI too. The lean route  ...
+coordination/OPEN_ITEMS.md:60:| OI-034 | 2026-09-07 | 2027-01-15 | repo | **STATUS 2026-12-04: GREW** -- 21 duplicate basenames over 428 tracked `.dts` (was 15 over 287). **FOURTEEN `.dts` BASENAMES NAME MORE THAN ONE TRACKED FILE WITH DIFF ...
+docs/contracts/CONTRACT_REGISTRY_V1.md:67:| Python Binding Trust Contract | Bindings/trust boundary/data safety | Source-defined + runtime-proven (locking measured in `dbarea.cpp:253`; authorization measured absent in the binding) | binding ...
+docs/contracts/CONTRACT_REGISTRY_V1.md:109:- ~~Python/C++ binding contracts~~ -- FILLED 2026-08-17 for `pydottalk` by the
+docs/manuals/developer/dev/dev-21-build-system.md:32:| `pydottalk` | `bindings/pydottalk/CMakeLists.txt:369` | **module**, not an executable |
+docs/manuals/developer/dev/dev-21-build-system.md:34:`pydottalk` is a `pybind11_add_module`: a `.pyd` on Windows, a `.so` on Linux,
+docs/manuals/developer/dev/dev-21-build-system.md:90:| `BUILD_PYDOTTALK` | OFF | adds `bindings/pydottalk` as a SUBDIRECTORY of the root build |
+docs/manuals/developer/dev/dev-21-build-system.md:138:| preset | generator | index | pydottalk | TV |
+docs/manuals/developer/dev/dev-21-build-system.md:157:1. **`pro-md` is the house default and has `BUILD_PYDOTTALK=OFF`.** The default
+docs/manuals/developer/dev/dev-21-build-system.md:162:3. **No preset builds pydottalk on Linux.** Both `wsl` and `wsl-lean` set
+docs/manuals/developer/dev/dev-21-build-system.md:163:   `BUILD_PYDOTTALK=OFF`, and the two presets that turn it ON are MSVC.
+docs/manuals/developer/dev/dev-21-build-system.md:168:### Binding: `bindings/pydottalk/CMakePresets.json`
+docs/manuals/developer/dev/dev-21-build-system.md:171:`build-pydottalk/<presetName>`, which `.gitignore` covers via `/build-*/`.
+docs/manuals/developer/dev/dev-21-build-system.md:193:| `build.ps1` | the root tree | `-Config`, `-UseNinja`, `-BuildDir`, `-VcpkgRoot`, `-VcpkgTriplet`, `-PythonExe`, `-NoIndex`, `-NoTV`, `-WithGui`, `-WithWx`, `-WithPyDotTalk` |
+docs/manuals/developer/dev/dev-21-build-system.md:194:| `build_pydottalk.ps1` | the module ONLY | lean standalone by default; `-ViaRootBuild` restores the heavy path |
+docs/manuals/developer/dev/dev-21-build-system.md:200:**`build.ps1 -WithPyDotTalk` also builds the CLI.** The target list starts as
+docs/manuals/developer/dev/dev-21-build-system.md:201:`dottalkpp` and `-WithPyDotTalk` appends `pydottalk` (`build.ps1:242-243`);
+docs/manuals/developer/dev/dev-21-build-system.md:202:there is no switch to drop the CLI. That is OI-003. Use `build_pydottalk.ps1` when you want the module alone.
+docs/manuals/developer/dev/dev-21-build-system.md:207:caches. `build_pydottalk.ps1` deliberately does NOT use `build-labtalk`, because
+docs/manuals/developer/dev/dev-21-build-system.md:214:than convenience. See `PYDOTTALK_SDLC_CHARTER_v0.md` and AIF-119.
+docs/manuals/developer/dev/dev-21-build-system.md:237:| `pydottalk` lean | green, `pydottalk.cp312-win_amd64.pyd`, ctest 2/2 | green, `pydottalk.cpython-310-x86_64-linux-gnu.so`, 665336 B, imports, reports 0.4.0 |
+docs/manuals/developer/dev/dev-21-build-system.md:238:| `pydottalk` via root build | green (`windows-lean-table`, `pro-md-labtalk`) | **FAILS at link** -- no PIC anywhere in the root tree (OI-006) |
+docs/manuals/developer/dev/dev-21-build-system.md:243:one Python version, but each artifact is. `build_pydottalk.ps1` warns when it
+docs/manuals/developer/dev/dev-21-build-system.md:267:   makes `-DBUILD_PYDOTTALK=ON` fail at link with a relocation error naming a
+docs/manuals/developer/dev/dev-21-build-system.md:272:6. **`src/bindings/` is dead code and a SECOND `pydottalk` definition.** Nothing
+docs/manuals/developer/dev/dev-21-build-system.md:283:- **Assert the artifact exists** before reporting success. `build_pydottalk.ps1`
+docs/manuals/developer/dev/dev-21-build-system.md:298:- `PYDOTTALK_SDLC_CHARTER_v0.md`, `AIF_119_PYDOTTALK_CO_SOURCED_PRODUCT_LANE_V1.md`.
+docs/manuals/developer/dev/dev-36-agent-skills-and-recall-routing.md:128:| `python_companion` | a Python companion: pycrud, the pydottalk binding, or the UIDEF GUI | `doc.pydottalk_starter`, `contract.python_binding_trust`, `doc.pycrud_read ...
+docs/manuals/developer/dev/dev-36-agent-skills-and-recall-routing.md:189:| pydottalk (pybind11 binding, co-sourced with the engine) | `project.pydottalk` | `bindings/PYDOTTALK_STARTER_README.md`; trust boundary `docs/contracts/PYTHON_BINDIN ...
+labtalk/registries/projects.yaml:369:      - pydottalk_api/README.md
+labtalk/registries/projects.yaml:374:  - id: project.pydottalk
+labtalk/registries/projects.yaml:375:    name: PyDotTalk Python Binding
+labtalk/registries/projects.yaml:378:    root: D:/code/ccode/bindings/pydottalk
+labtalk/registries/projects.yaml:381:      - ../PYDOTTALK_STARTER_README.md
+labtalk/registries/projects.yaml:382:      - ../../docs/maintenance/PYDOTTALK_SDLC_CHARTER_v0.md
+labtalk/registries/projects.yaml:384:      - ../../docs/maintenance/PYDOTTALK_CAPABILITY_REVIEW_AND_CRUD_READINESS_V1.md
+labtalk/registries/projects.yaml:386:      - ../../build_pydottalk.ps1
+labtalk/registries/projects.yaml:387:      - ../../run-pydottalk.ps1
+labtalk/registries/projects.yaml:395:      bindings/pydottalk/CMakePresets.json (lean-legacy is the default) with no
+labtalk/registries/projects.yaml:398:      wheel story. Owning charter is PYDOTTALK_SDLC_CHARTER_v0.md; the trust
+labtalk/registries/projects.yaml:401:      name pydottalk as a lane.
+labtalk/registries/projects.yaml:408:    lanes: [dbf_to_sql, pydottalk, sqlite_sink, migration_smoke]
+labtalk/registries/projects.yaml:413:    notes: DBF/x64 to SQL conversion lane using pydottalk and SQLite.
+labtalk/registries/projects.yaml:593:      bindings/pydottalk. Measured state at promotion: the wx backend is
+[exit 0]
+
+PS> Select-String -Path bindings/pydottalk/src/module.cpp,bindings/pydottalk/CMakeLists.txt,build_pydottalk.ps1 -Pattern "^(//|#) lane:" | ForEach-Object { (Split-Path $_.Path -Leaf) + ":" + $_.LineNumber + ": " + $_.Line.Trim() }
+module.cpp:6: // lane: AIF-118
+CMakeLists.txt:6: # lane: AIF-118
+build_pydottalk.ps1:6: # lane: AIF-118
+[exit 0]
+
+PS> Select-String -Path docs/ai-friendly/AI_INTERACTION_INTAKE_QUEUE_V1.md -Pattern "^\| AIF-11[89] " | ForEach-Object { $_.Line.Substring(0, [Math]::Min(200, $_.Line.Length)) + " ..." }
+| AIF-118 | Guards that could not fail: five silent-pass defects found and closed in one session; Cowork 2026-08-16 | tooling, guard, validator, publication, contrast, accessibility, evidence_taxonomy ...
+| AIF-119 | PyDotTalk as a co-sourced product: four build defects that were all one missing ownership boundary; Cowork 2026-08-17 | build_system, ownership_boundary, python_binding, packaging, cmake,  ...
+[exit 0]
+
+PS> Select-String -Path CMakeLists.txt -Pattern "bindings/pydottalk/CMakeLists.txt:\d+" | ForEach-Object { "CMakeLists.txt:" + $_.LineNumber + ": " + $_.Line.Trim() }; Select-String -Path bindings/pydottalk/CMakeLists.txt -Pattern "^set\(CMAKE_POSITION_INDEPENDENT_CODE ON\)|^pybind11_add_module" | ForEach-Object { "bindings/pydottalk/CMakeLists.txt:" + $_.LineNumber + ": " + $_.Line.Trim() }
+CMakeLists.txt:431: # bindings/pydottalk/CMakeLists.txt:95 carries the same line, and it CANNOT
+bindings/pydottalk/CMakeLists.txt:112: set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+bindings/pydottalk/CMakeLists.txt:369: pybind11_add_module(pydottalk
+[exit 0]
+
+PS> Get-ChildItem docs/manuals/user -File | ForEach-Object Name; Get-ChildItem docs/manuals/developer/dev -File | Where-Object Name -match "dev-4" | ForEach-Object Name
+card-clone.md
+core-commands.md
+getting-started.md
+indexes-and-orders.md
+install.md
+odbc.md
+performance.md
+README.md
+sqlsel.md
+troubleshooting.md
+workspaces-and-minidbs.md
+dev-40-gates-and-jobs.md
+[exit 0]
+

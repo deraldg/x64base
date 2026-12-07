@@ -1,0 +1,30 @@
+# captured 2026-12-06T18:01:46 on Windows host, PowerShell 7.6.5, HEAD 15e414af1
+PS> ctest --test-dir build-pydottalk -C Release -N
+Test project D:/code/ccode/build-pydottalk
+  Test #1: pydottalk_smoke_readonly
+  Test #2: pydottalk_xbase_contract_smoke
+
+Total Tests: 2
+[exit 0]
+
+PS> ctest --test-dir build-pydottalk -C Release -L pydottalk --output-on-failure
+Test project D:/code/ccode/build-pydottalk
+    Start 1: pydottalk_smoke_readonly
+1/2 Test #1: pydottalk_smoke_readonly .........   Passed    0.48 sec
+    Start 2: pydottalk_xbase_contract_smoke
+2/2 Test #2: pydottalk_xbase_contract_smoke ...   Passed    0.46 sec
+
+100% tests passed, 0 tests failed out of 2
+
+Label Time Summary:
+pydottalk    =   0.93 sec*proc (2 tests)
+smoke        =   0.93 sec*proc (2 tests)
+xbase        =   0.93 sec*proc (2 tests)
+
+Total Test time (real) =   0.96 sec
+[exit 0]
+
+PS> 'dbf/sandbox directory unchanged by ctest (names, sizes, sha256): ' + ((SnapId dottalkpp\data\dbf\sandbox) -eq '49D6D441FAF826FE')
+dbf/sandbox directory unchanged by ctest (names, sizes, sha256): True
+[exit 0]
+

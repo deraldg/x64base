@@ -1,0 +1,90 @@
+# captured 2026-12-06T17:42:30 on Windows host, PowerShell 7.6.5, HEAD 15e414af1
+PS> & $py12 bindings/pydottalk/src/test_table.py
+Traceback (most recent call last):
+  File "D:\code\ccode\bindings\pydottalk\src\test_table.py", line 13, in <module>
+    from table import Table
+  File "D:\code\ccode\bindings\pydottalk\src\table.py", line 13, in <module>
+    from pydottalk import Dbf  # alias to xbase.DbArea
+    ^^^^^^^^^^^^^^^^^^^^^^^^^
+ModuleNotFoundError: No module named 'pydottalk'
+[exit 1]
+
+PS> & $py12 bindings/pydottalk_smoke_readonly.py
+PY: 3.12.9 (main, Dec 10 2025, 19:31:30) [MSC v.1944 64 bit (AMD64)]
+EXE: D:\code\ccode\.venv312\Scripts\python.exe
+Traceback (most recent call last):
+  File "D:\code\ccode\bindings\pydottalk_smoke_readonly.py", line 102, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "D:\code\ccode\bindings\pydottalk_smoke_readonly.py", line 67, in main
+    print("pydottalk:", pydottalk.version())
+                        ^^^^^^^^^^^^^^^^^
+AttributeError: module 'pydottalk' has no attribute 'version'
+[exit 1]
+
+PS> & $py12 bindings/pydottalk_probe_api.py
+PY: 3.12.9 (main, Dec 10 2025, 19:31:30) [MSC v.1944 64 bit (AMD64)]
+EXE: D:\code\ccode\.venv312\Scripts\python.exe
+PYDOTTALK_BIN: D:\code\ccode\build-labtalk\python
+pydottalk file: None
+pydottalk version: (missing)
+HAVE_XBASE: None
+
+module public names:
+
+OK: API probe completed.
+[exit 0]
+
+PS> pwsh -NoProfile -File ./run-pydottalk.ps1
+pydottalk smokes: using D:\code\ccode\.venv312\Scripts\python.exe
+         chosen by order from 3 candidate(s) present; the rest, in order:
+           <USERPROFILE>\vcpkg\installed\x64-windows\tools\python3\python.exe
+           D:\code\ccode\pycrud\.venv\Scripts\python.exe
+WARNING: No built pydottalk module found under D:\code\ccode. Build it first: .\build_pydottalk.ps1
+RepoRoot      : D:\code\ccode
+PythonExe     : D:\code\ccode\.venv312\Scripts\python.exe
+PYDOTTALK_BIN : D:\code\ccode\build-labtalk\python
+
+pydottalk module not found under D:\code\ccode\build-labtalk\python
+Build the LabTalk bindings lane first:
+  .\build.ps1 -WithPyDotTalk
+or:
+  .\labtalk\aops\build-labtalk.ps1
+At D:\code\ccode\bindings\run_pydottalk_smokes.ps1:68 char:5
++     throw @"
++     ~~~~~~~~
+    + CategoryInfo          : OperationStopped: (pydottalk modul...ild-labtalk.ps1:String) [], RuntimeException
+    + FullyQualifiedErrorId : pydottalk module not found under D:\code\ccode\build-labtalk\python
+Build the LabTalk bindings lane first:
+  .\build.ps1 -WithPyDotTalk
+or:
+  .\labtalk\aops\build-labtalk.ps1
+ 
+[exit 1]
+
+PS> Get-ChildItem dottalkpp/data/dbf/sandbox -Filter "PYDT_*" | ForEach-Object { "{0} {1} {2} tracked={3}" -f $_.Name, $_.Length, $_.LastWriteTime.ToString("s"), [bool](git ls-files $_.FullName) }
+PYDT_APPEND_UPDATE_DELETE_LIFECYCLE.dbf 23930 2026-05-11T18:58:22 tracked=False
+PYDT_DELETE_SMOKE_STUDENTS.dbf 23930 2026-05-11T17:24:18 tracked=False
+PYDT_FIXED_FIELD_TYPE_MATRIX.dbf 23821 2026-05-11T18:58:22 tracked=False
+PYDT_MEMO_DIAG_FOX26.dbf 165 2026-05-11T18:03:17 tracked=False
+PYDT_MEMO_DIAG_FOX26.dtx 4096 2026-10-20T08:00:05 tracked=False
+PYDT_MEMO_DIAG_FOX26.fpt 512 2026-04-23T16:44:50 tracked=False
+PYDT_MEMO_DIAG_MSDOS.dbf 165 2026-05-11T17:52:41 tracked=False
+PYDT_MEMO_DIAG_MSDOS.dbt 512 2026-04-23T16:44:50 tracked=False
+PYDT_MEMO_DIAG_MSDOS.dtx 4096 2026-10-20T08:00:05 tracked=False
+PYDT_MEMO_DIAG_VFP.dbf 428 2026-05-11T17:52:41 tracked=False
+PYDT_MEMO_DIAG_VFP.dtx 4096 2026-10-20T08:00:05 tracked=False
+PYDT_MEMO_DIAG_VFP.fpt 512 2026-04-23T16:44:50 tracked=False
+PYDT_MEMO_MUT_FOX26.dbf 165 2026-05-11T17:50:43 tracked=False
+PYDT_MEMO_MUT_FOX26.dtx 4096 2026-10-20T08:00:05 tracked=False
+PYDT_MEMO_MUT_FOX26.fpt 512 2026-04-23T16:44:50 tracked=False
+PYDT_MEMO_MUT_MSDOS.dbf 165 2026-05-11T17:50:43 tracked=False
+PYDT_MEMO_MUT_MSDOS.dbt 512 2026-04-23T16:44:50 tracked=False
+PYDT_MEMO_MUT_MSDOS.dtx 4096 2026-10-20T08:00:05 tracked=False
+PYDT_MEMO_MUT_VFP.dbf 428 2026-05-11T17:50:43 tracked=False
+PYDT_MEMO_MUT_VFP.dtx 4096 2026-10-20T08:00:05 tracked=False
+PYDT_MEMO_MUT_VFP.fpt 512 2026-04-23T16:44:50 tracked=False
+PYDT_UPDATE_SMOKE_STUDENTS.dbf 23821 2026-05-11T17:19:50 tracked=False
+PYDT_WRITE_SMOKE_STUDENTS.dbf 23930 2026-05-11T17:23:09 tracked=False
+[exit 0]
+

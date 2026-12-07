@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: pycrud
+# layer: tool
+# owns: DB_URL / SCHEMA_PATH / FIXTURES_PATH defaults for pydottalk_api (sqlite under pycrud/data)
+# project: project.pycrud
+# lane:
+# owner: member.derald
+# status: experimental
+# entry: imported, never run
+# invoked_by: pycrud/pydottalk_api/app/main.py, pycrud/pydottalk_api/app/api/routes.py
 from __future__ import annotations
 import os
 from pathlib import Path

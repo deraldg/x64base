@@ -1,0 +1,126 @@
+# captured 2026-12-06T17:47:31 on Windows host, PowerShell 7.6.5, HEAD 15e414af1
+PS> git check-ignore -v build-pydottalk/CMakeCache.txt build-pydottalk/python/pydottalk.cp312-win_amd64.pyd
+.gitignore:3:/build-*/	build-pydottalk/CMakeCache.txt
+.gitignore:3:/build-*/	build-pydottalk/python/pydottalk.cp312-win_amd64.pyd
+[exit 0]
+
+PS> Test-Path build-pydottalk
+False
+[exit 0]
+
+PS> .\build_pydottalk.ps1 2>&1 | ForEach-Object { "$_" }
+PythonVer  : 3.12
+BindingsDir: D:\code\ccode\bindings
+RepoRoot   : D:\code\ccode
+PythonExe  : <USERPROFILE>\vcpkg\installed\x64-windows\tools\python3\python.exe
+Mode       : LEAN (module only -- no CLI, no TUI, no BBS)
+ProjectDir : D:\code\ccode\bindings\pydottalk
+BuildDir   : D:\code\ccode\build-pydottalk
+vcpkg      : <USERPROFILE>\vcpkg\scripts\buildsystems\vcpkg.cmake
+>>> Configuring (lean) ...
+-- Building for: Visual Studio 17 2022
+-- Selecting Windows SDK version 10.0.26100.0 to target Windows 10.0.26300.
+-- The CXX compiler identification is MSVC 19.44.35230.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- pydottalk: DOTTALK_INDEX_MODE=LMDB (lmdb backend: ON)
+-- Found Python3: <USERPROFILE>/vcpkg/installed/x64-windows/tools/python3/python.exe (found version "3.12.9") found components: Interpreter Development Development.Module Development.Embed
+-- Performing Test HAS_MSVC_GL_LTCG
+-- Performing Test HAS_MSVC_GL_LTCG - Success
+-- == Build vectors (AIF-044) ==
+--    areas=512 fields=256 rows=9223372036854775807 index_slots=5
+--    x64 record hard=16777216 advisory=65536
+--    depth caps relation=24 workspace=32
+--    x64 names default=128/128 max=256/256 table-buffer changes=10000 prompt='.'
+-- pydottalk: build vectors emitted (areas=512 fields=256)
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Failed
+-- Looking for pthread_create in pthreads
+-- Looking for pthread_create in pthreads - not found
+-- Looking for pthread_create in pthread
+-- Looking for pthread_create in pthread - not found
+-- Found Threads: TRUE
+-- pydottalk: STANDALONE configure, root=D:/code/ccode, index=ON -- no CLI, no TUI, no BBS
+-- Configuring done (24.0s)
+-- Generating done (0.4s)
+-- Build files have been written to: D:/code/ccode/build-pydottalk
+>>> Building target pydottalk ...
+MSBuild version 17.14.60+43b635718 for .NET Framework
+
+  Checking File Globs
+  1>Checking Build System
+  Building Custom Rule D:/code/ccode/src/xbase/CMakeLists.txt
+  area_alloc.cpp
+  area_kind_util.cpp
+  cursor_hook.cpp
+  dbarea.cpp
+  dbarea_introspection.cpp
+  dbarea_move_ops.cpp
+  dbf_create.cpp
+  dbf_file.cpp
+  durable.cpp
+  field_codec.cpp
+  fields.cpp
+  fields_mgr.cpp
+  fpt_reader.cpp
+  index_hooks.cpp
+  lock_cleanup.cpp
+  ole_unwrap.cpp
+  ramfs.cpp
+  record_view.cpp
+  relation_wire.cpp
+  trigger_hooks.cpp
+  x64_field_meta.cpp
+  xbase_locks.cpp
+  xbase.vcxproj -> D:\code\ccode\build-pydottalk\_xbase\Release\xbase.lib
+  Building Custom Rule D:/code/ccode/src/xindex/CMakeLists.txt
+  attach.cpp
+  bpt_backend.cpp
+  bptree_backend.cpp
+  cdx_backend.cpp
+  cdx_meta.cpp
+  cdx_native_backend.cpp
+  cli_bridge.cpp
+  cli_wrapper.cpp
+  cli_wrappers.cpp
+  cnx_backend.cpp
+  common.cpp
+  dbarea_adapt.cpp
+  index_manager.cpp
+  index_tag.cpp
+  inx_payload.cpp
+  key_codec.cpp
+  lmdb_backend.cpp
+  local_index_stub.cpp
+  order_display.cpp
+  simple_index.cpp
+  simple_index_build_and_save.cpp
+  cnx_document.cpp
+  cnx_file.cpp
+  cdx_document.cpp
+  cdx_file.cpp
+  xindex.vcxproj -> D:\code\ccode\build-pydottalk\_xindex\Release\xindex.lib
+  Building Custom Rule D:/code/ccode/src/memo/CMakeLists.txt
+  memo_auto.cpp
+  memo_manager.cpp
+  memo_object.cpp
+  memo_ref.cpp
+  memo_smoke.cpp
+  memostore.cpp
+  memo.vcxproj -> D:\code\ccode\build-pydottalk\_memo\Release\memo.lib
+  Building Custom Rule D:/code/ccode/bindings/pydottalk/CMakeLists.txt
+  module.cpp
+  order_state.cpp
+  path_resolver.cpp
+  path_state.cpp
+     Creating library D:/code/ccode/build-pydottalk/python/pydottalk.lib and object D:/code/ccode/build-pydottalk/python/pydottalk.exp
+  Generating code
+  Finished generating code
+  pydottalk.vcxproj -> D:\code\ccode\build-pydottalk\python\pydottalk.cp312-win_amd64.pyd
+Built OK: D:\code\ccode\build-pydottalk\python\pydottalk.cp312-win_amd64.pyd
+PYDOTTALK_BIN=D:\code\ccode\build-pydottalk\python
+[exit 0]
+

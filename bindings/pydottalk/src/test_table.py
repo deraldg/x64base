@@ -3,7 +3,7 @@
 # layer: test
 # owns: a read-only smoke of the Table wrapper against sandbox STUDENTS.dbf
 # project: project.x64base.runtime
-# lane: AIF-118
+# lane: AIF-119
 # owner: member.derald
 # status: candidate
 # entry: python bindings/pydottalk/src/test_table.py

@@ -1,0 +1,98 @@
+# captured 2026-12-06T17:41:37 on Windows host, PowerShell 7.6.5, HEAD 15e414af1
+PS> git ls-files | Where-Object { $_ -match "(?i)pydottalk|AddPydot" -and $_ -notmatch "^docs/(datadict|messaging)/" } | ForEach-Object { "{0,-70} {1,5}  banner={2}" -f $_, ([System.IO.File]::ReadAllLines((Join-Path $PWD $_))).Count, [bool](Select-String -LiteralPath $_ -Pattern "@dottalk.file" -Quiet) }
+AUTOLOG_PYDOTTALK_NONMEMO_PROOF_SUITE_v1_2026-05-11.md                    22  banner=False
+bindings/PYDOTTALK_STARTER_README.md                                     114  banner=False
+bindings/pydottalk/CMakeLists.txt                                        449  banner=True
+bindings/pydottalk/CMakePresets.json                                     101  banner=False
+bindings/pydottalk/src/module.cpp                                        357  banner=True
+bindings/pydottalk/src/table.py                                          153  banner=True
+bindings/pydottalk/src/test_table.py                                      32  banner=True
+bindings/pydottalk_append_update_delete_lifecycle_sandbox.py              71  banner=True
+bindings/pydottalk_cursor_matrix_sandbox.py                               60  banner=True
+bindings/pydottalk_diag_memo_legacy_write_sandbox.py                     216  banner=True
+bindings/pydottalk_error_contract_sandbox.py                              51  banner=True
+bindings/pydottalk_fixed_field_type_matrix_sandbox.py                     86  banner=True
+bindings/pydottalk_helpers.py                                            207  banner=True
+bindings/pydottalk_nonmemo_common.py                                     122  banner=True
+bindings/pydottalk_probe_api.py                                           65  banner=True
+bindings/pydottalk_smoke.py                                              206  banner=True
+bindings/pydottalk_smoke_delete_sandbox.py                               148  banner=True
+bindings/pydottalk_smoke_memo_legacy_mutation_sandbox.py                 325  banner=True
+bindings/pydottalk_smoke_memo_legacy_read_sandbox.py                     134  banner=True
+bindings/pydottalk_smoke_memo_read_sandbox.py                            167  banner=True
+bindings/pydottalk_smoke_readonly.py                                     102  banner=True
+bindings/pydottalk_smoke_update_sandbox.py                               133  banner=True
+bindings/pydottalk_smoke_write_sandbox.py                                113  banner=True
+bindings/pydottalk_smoke_x64.py                                          153  banner=True
+bindings/pydottalk_x64_read_matrix.py                                     61  banner=True
+bindings/pydottalk_xbase_contract_smoke.py                               160  banner=True
+build_pydottalk.ps1                                                      225  banner=True
+cmake/AddPydotTalkIfPresent.cmake                                         30  banner=False
+docs/maintenance/AIF_119_PYDOTTALK_CO_SOURCED_PRODUCT_LANE_V1.md          83  banner=False
+docs/maintenance/PYDOTTALK_CAPABILITY_REVIEW_AND_CRUD_READINESS_V1.md    168  banner=False
+docs/maintenance/PYDOTTALK_SDLC_CHARTER_v0.md                            155  banner=False
+docs/maintenance/SESSION_CLOSEOUT_AIF118_CONSOLE_THEME_LAB_AND_LEAN_PYDOTTALK_2026-08-17.md   246  banner=False
+docs/maintenance/SESSION_CLOSEOUT_AIF119_PYDOTTALK_PRODUCT_BOUNDARY_2026-08-17.md   202  banner=False
+dottalkpp/data/pydottalk_shakedown.dts                                   652  banner=False
+dottalkpp/data/scripts/pydottalk_shakedown.dts                           648  banner=False
+labtalk/aops/run-pydottalk.ps1                                            10  banner=False
+labtalk/proofs/runs/20260703_205430_launcher_pydottalk.txt                15  banner=False
+labtalk/proofs/runs/20260705_113709_launcher_pydottalk.txt                15  banner=False
+labtalk/proofs/runs/20260707_205002_launcher_pydottalk.txt                15  banner=False
+labtalk/proofs/runs/20260707_205004_launcher_pydottalk.txt                15  banner=False
+pycrud/pydottalk_api/README.md                                            37  banner=False
+pycrud/pydottalk_api/app/api/routes.py                                   159  banner=False
+pycrud/pydottalk_api/app/core/config.py                                   13  banner=False
+pycrud/pydottalk_api/app/db/engine.py                                     11  banner=False
+pycrud/pydottalk_api/app/main.py                                          49  banner=False
+pycrud/pydottalk_api/app/models/__init__.py                                2  banner=False
+pycrud/pydottalk_api/app/utils/xbase_meta.py                              35  banner=False
+pycrud/pydottalk_api/requirements.txt                                      4  banner=False
+pycrud/pydottalk_api/run.ps1                                               3  banner=False
+pycrud/pydottalk_api/setup.ps1                                             7  banner=False
+pydottalk.ps1                                                             34  banner=False
+run-pydottalk.ps1                                                         46  banner=False
+src/bindings/pydottalk.cpp                                               230  banner=True
+tests/manual/dotscript/quarantine/pydottalk.dts                            7  banner=False
+tests/manual/dotscript/quarantine/python_call_to_pydottalk.dts             2  banner=False
+tools/datadict/catalog/pydottalk_readonly_datadict_helper.py             337  banner=False
+tools/datadict/catalog/pydottalk_runtime_readback.py                     384  banner=False
+tools/run_pydottalk_smoke.ps1                                            171  banner=True
+[exit 0]
+
+PS> git ls-files bindings/run_pydottalk_smokes.ps1; "tracked-count: " + @(git ls-files bindings/run_pydottalk_smokes.ps1).Count
+tracked-count: 0
+[exit 0]
+
+PS> git check-ignore -v bindings/run_pydottalk_smokes.ps1; "check-ignore exit (1 = NOT ignored): $LASTEXITCODE"
+check-ignore exit (1 = NOT ignored): 1
+[exit 1]
+
+PS> Get-Item bindings/run_pydottalk_smokes.ps1 | ForEach-Object { "{0} {1} B {2}" -f $_.Name, $_.Length, $_.LastWriteTime.ToString("s") }
+run_pydottalk_smokes.ps1 2808 B 2026-07-12T23:45:23
+[exit 0]
+
+PS> git grep -n "run_pydottalk_smokes.ps1" -- "*.ps1" "*.md" "*.yaml"
+bindings/PYDOTTALK_STARTER_README.md:17:bindings/run_pydottalk_smokes.ps1
+bindings/PYDOTTALK_STARTER_README.md:81:.\bindings\run_pydottalk_smokes.ps1 `
+labtalk/aops/launch-common.ps1:195:    $runner = Join-Path $layout.RepoRoot "bindings\run_pydottalk_smokes.ps1"
+launch-common.ps1:777:    $runner = Join-Path $layout.RepoRoot "bindings\run_pydottalk_smokes.ps1"
+run-pydottalk.ps1:17:$runner = Join-Path $repoRoot "bindings\run_pydottalk_smokes.ps1"
+[exit 0]
+
+PS> git grep -n "src/bindings/pydottalk\|BUILD_PYDOT_TALK" -- "*.txt" "*.cmake" "*.json" "*.ps1"; "grep exit (1 = no build file names src/bindings/pydottalk.cpp): $LASTEXITCODE"
+docs/messaging/reports/MESSAGE_LOCALE_PHASE22AE_6_5_10EQ_B_CXX_RUNTIME_SOURCE_PATCH_PREVIEW.json:170:      "path": "src/bindings/pydottalk.cpp",
+grep exit (1 = no build file names src/bindings/pydottalk.cpp): 0
+[exit 0]
+
+PS> Select-String -Path src/CMakeLists.txt -Pattern "src/bindings" | ForEach-Object { "src/CMakeLists.txt:" + $_.LineNumber + ": " + $_.Line.Trim() }
+src/CMakeLists.txt:162: # Hard safety: never compile src/bindings into dottalkpp (those are optional modules)
+src/CMakeLists.txt:165: if(_src_norm MATCHES "/src/bindings/")
+[exit 0]
+
+PS> git grep -n "pydottalk" -- pycrud/pydottalk_api/app; "grep exit (1 = the FastAPI app never imports pydottalk): $LASTEXITCODE"
+pycrud/pydottalk_api/app/main.py:9:app = FastAPI(title="pydottalk_api", version="0.1.0")
+pycrud/pydottalk_api/app/main.py:49:    return {"name": "pydottalk_api", "ok": True}
+grep exit (1 = the FastAPI app never imports pydottalk): 0
+[exit 0]
+

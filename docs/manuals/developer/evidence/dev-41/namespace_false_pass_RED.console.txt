@@ -1,0 +1,27 @@
+# captured 2026-12-06T18:01:53 on Windows host, PowerShell 7.6.5, HEAD 15e414af1
+PS> Test-Path bindings/pydottalk/__init__.py
+False
+[exit 0]
+
+PS> & $py12 -I docs/manuals/developer/evidence/dev-41/pydottalk_runtime_probe.py --module-dir bindings namespace
+module      : <module 'pydottalk' (namespace) from ['D:\\code\\ccode\\bindings\\pydottalk']>
+__file__    : None
+__path__    : ['D:\\code\\ccode\\bindings\\pydottalk']
+has version: False  has Dbf: False
+RED: this import 'succeeded' with no extension module at all
+[exit 0]
+
+PS> Remove-Item Env:PYDOTTALK_BIN -ErrorAction SilentlyContinue; & $py12 bindings/pydottalk_probe_api.py; "probe_api exit code with NO module on its path: $LASTEXITCODE"
+PY: 3.12.9 (main, Dec 10 2025, 19:31:30) [MSC v.1944 64 bit (AMD64)]
+EXE: D:\code\ccode\.venv312\Scripts\python.exe
+PYDOTTALK_BIN: D:\code\ccode\build-labtalk\python
+pydottalk file: None
+pydottalk version: (missing)
+HAVE_XBASE: None
+
+module public names:
+
+OK: API probe completed.
+probe_api exit code with NO module on its path: 0
+[exit 0]
+

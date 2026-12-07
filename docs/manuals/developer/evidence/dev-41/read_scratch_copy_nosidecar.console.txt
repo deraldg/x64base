@@ -1,0 +1,19 @@
+# captured 2026-12-06T18:01:51 on Windows host, PowerShell 7.6.5, HEAD 15e414af1
+PS> Get-ChildItem '<USERPROFILE>\AppData\Local\Temp\dev41_read_scratch\x64_nosidecar' -File | ForEach-Object { 'before: ' + $_.Name + ' ' + $_.Length }
+before: STUDENTS.dbf 24078
+[exit 0]
+
+PS> & $py12 -I docs/manuals/developer/evidence/dev-41/pydottalk_runtime_probe.py --module-dir build-pydottalk\python read '<USERPROFILE>\AppData\Local\Temp\dev41_read_scratch\x64_nosidecar\STUDENTS.dbf' | Select-Object -First 6
+=== open: <USERPROFILE>\AppData\Local\Temp\dev41_read_scratch\x64_nosidecar\STUDENTS.dbf
+is_open     : True
+version_byte: 0x64
+logical_name: STUDENTS
+memo_kind   : MemoKind.NONE  memo_path: ''
+rec_count   : 200  rec_length: 117
+[exit 0]
+
+PS> Get-ChildItem '<USERPROFILE>\AppData\Local\Temp\dev41_read_scratch\x64_nosidecar' -File | ForEach-Object { 'after : ' + $_.Name + ' ' + $_.Length }
+after : STUDENTS.dbf 24078
+after : STUDENTS.dtx 4096
+[exit 0]
+

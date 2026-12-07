@@ -1,0 +1,133 @@
+# captured 2026-12-06T17:42:40 on Windows host, PowerShell 7.6.5, HEAD 15e414af1
+PS> Select-String -Path bindings/pydottalk/src/module.cpp -Pattern "PYBIND11_MODULE|m\.def\(|m\.attr\(|def_submodule|py::enum_|py::class_|\.value\(|\.def\(" | ForEach-Object { "module.cpp:" + $_.LineNumber + ": " + $_.Line.Trim() }
+module.cpp:224: PYBIND11_MODULE(pydottalk, m)
+module.cpp:228: m.def("version", &pydottalk_version);
+module.cpp:229: m.def("ping", &ping, py::arg("name") = "world");
+module.cpp:230: m.def("list_dbf", &list_dbf, py::arg("directory"));
+module.cpp:233: m.attr("HAVE_XBASE") = py::bool_(false);
+module.cpp:236: m.attr("HAVE_XBASE") = py::bool_(true);
+module.cpp:238: py::module_ mx = m.def_submodule("xbase", "xbase engine bindings (DbArea is canonical).");
+module.cpp:240: py::enum_<xbase::DbArea::MemoKind>(mx, "MemoKind")
+module.cpp:241: .value("NONE", xbase::DbArea::MemoKind::NONE)
+module.cpp:242: .value("FPT",  xbase::DbArea::MemoKind::FPT)
+module.cpp:243: .value("DBT",  xbase::DbArea::MemoKind::DBT)
+module.cpp:246: py::class_<xbase::DbArea>(mx, "DbArea")
+module.cpp:247: .def(py::init<>())
+module.cpp:250: .def("open", [](xbase::DbArea& self, const std::string& path) {
+module.cpp:253: .def("close", [](xbase::DbArea& self) {
+module.cpp:256: .def("isOpen", &xbase::DbArea::isOpen)
+module.cpp:257: .def("is_open", &xbase::DbArea::isOpen)
+module.cpp:260: .def("isDeleted", &xbase::DbArea::isDeleted)
+module.cpp:261: .def("is_deleted", &xbase::DbArea::isDeleted)
+module.cpp:264: .def("gotoRec", &xbase::DbArea::gotoRec, py::arg("recno"))
+module.cpp:265: .def("goto_rec", &xbase::DbArea::gotoRec, py::arg("recno"))
+module.cpp:266: .def("top", &xbase::DbArea::top)
+module.cpp:267: .def("bottom", &xbase::DbArea::bottom)
+module.cpp:268: .def("skip", &xbase::DbArea::skip, py::arg("delta"))
+module.cpp:271: .def("readCurrent", &xbase::DbArea::readCurrent)
+module.cpp:272: .def("read_current", &xbase::DbArea::readCurrent)
+module.cpp:273: .def("writeCurrent", &xbase::DbArea::writeCurrent)
+module.cpp:274: .def("write_current", &xbase::DbArea::writeCurrent)
+module.cpp:275: .def("appendBlank", &xbase::DbArea::appendBlank)
+module.cpp:276: .def("append_blank", &xbase::DbArea::appendBlank)
+module.cpp:277: .def("deleteCurrent", &xbase::DbArea::deleteCurrent)
+module.cpp:278: .def("delete_current", &xbase::DbArea::deleteCurrent)
+module.cpp:281: .def("fields", [](const xbase::DbArea& self) { return fields_as_dict_list(self); })
+module.cpp:282: .def("fieldCount", &xbase::DbArea::fieldCount)
+module.cpp:283: .def("field_count", &xbase::DbArea::fieldCount)
+module.cpp:284: .def("get", &xbase::DbArea::get, py::arg("idx1"))
+module.cpp:285: .def("set", &xbase::DbArea::set, py::arg("idx1"), py::arg("value"))
+module.cpp:286: .def("get_field", [](xbase::DbArea& self, const std::string& name) {
+module.cpp:293: .def("set_field", [](xbase::DbArea& self, const std::string& name, const std::string& value) {
+module.cpp:302: .def("get_memo_text", [](xbase::DbArea& self, const std::string& name) -> py::object {
+module.cpp:318: .def("read_record", &read_record_dict)
+module.cpp:319: .def("scan_records", &scan_records_list,
+module.cpp:323: .def("recno", &xbase::DbArea::recno)
+module.cpp:324: .def("recCount", &xbase::DbArea::recCount)
+module.cpp:325: .def("rec_count", &xbase::DbArea::recCount)
+module.cpp:326: .def("bof", &xbase::DbArea::bof)
+module.cpp:327: .def("eof", &xbase::DbArea::eof)
+module.cpp:328: .def("recLength", &xbase::DbArea::recLength)
+module.cpp:329: .def("rec_length", &xbase::DbArea::recLength)
+module.cpp:330: .def("recordLength", &xbase::DbArea::recordLength)
+module.cpp:331: .def("cpr", &xbase::DbArea::cpr)
+module.cpp:334: .def("filename", &xbase::DbArea::filename)
+module.cpp:335: .def("dbfDir", &xbase::DbArea::dbfDir)
+module.cpp:336: .def("dbf_dir", &xbase::DbArea::dbfDir)
+module.cpp:337: .def("dbfBasename", &xbase::DbArea::dbfBasename)
+module.cpp:338: .def("dbf_basename", &xbase::DbArea::dbfBasename)
+module.cpp:339: .def("logicalName", &xbase::DbArea::logicalName)
+module.cpp:340: .def("logical_name", &xbase::DbArea::logicalName)
+module.cpp:341: .def("name", &xbase::DbArea::name)
+module.cpp:344: .def("memoPath", &xbase::DbArea::memoPath)
+module.cpp:345: .def("memo_path", &xbase::DbArea::memoPath)
+module.cpp:346: .def("memoKind", &xbase::DbArea::memoKind)
+module.cpp:347: .def("memo_kind", &xbase::DbArea::memoKind)
+module.cpp:350: .def("version_byte", &xbase::DbArea::versionByte)
+module.cpp:351: .def("table_flags", &xbase::DbArea::tableFlags)
+module.cpp:352: .def("area_kind", &xbase::DbArea::kind);
+module.cpp:355: m.attr("Dbf") = mx.attr("DbArea");
+[exit 0]
+
+PS> Select-String -Path bindings/pydottalk/src/module.cpp -Pattern "return .pydottalk " | ForEach-Object { "module.cpp:" + $_.LineNumber + ": " + $_.Line.Trim() }
+module.cpp:64: return "pydottalk 0.4.0";
+[exit 0]
+
+PS> Select-String -Path bindings/PYDOTTALK_STARTER_README.md -Pattern "pydottalk 0\." | ForEach-Object { "PYDOTTALK_STARTER_README.md:" + $_.LineNumber + ": " + $_.Line.Trim() }
+PYDOTTALK_STARTER_README.md:5: It does **not** turn Python into the DotTalk command shell. Current `pydottalk 0.3.0` is a small pybind11 binding over `xbase::DbArea`, so this bundle starts with read-only table access and helper ergonomics.
+[exit 0]
+
+PS> Select-String -Path bindings/pydottalk/src/table.py,bindings/pydottalk_helpers.py -Pattern "^class |^    def [a-z]" | ForEach-Object { (Split-Path $_.Path -Leaf) + ":" + $_.LineNumber + ": " + $_.Line.Trim() }
+table.py:16: class Table:
+table.py:24: def open(self) -> None:
+table.py:28: def close(self) -> None:
+table.py:33: def is_open(self) -> bool:
+table.py:38: def field_names(self) -> List[str]:
+table.py:41: def fields(self) -> List[Dict[str, Any]]:
+table.py:44: def field_count(self) -> int:
+table.py:47: def rec_count(self) -> int:
+table.py:50: def recno(self) -> int:
+table.py:55: def top(self) -> None:
+table.py:58: def bottom(self) -> None:
+table.py:61: def goto(self, recno: int) -> None:
+table.py:64: def skip(self, n: int = 1) -> None:
+table.py:67: def bof(self) -> bool:
+table.py:70: def eof(self) -> bool:
+table.py:75: def read(self) -> Dict[str, Any]:
+table.py:82: def get(self, field_name: str) -> Any:
+table.py:88: def set(self, field_name: str, value: Any) -> None:
+table.py:95: def memo_text(self, field_name: str) -> Any:
+table.py:100: def write(self) -> None:
+table.py:103: def update(self, values: Dict[str, Any]) -> None:
+table.py:110: def append_blank(self) -> int:
+table.py:114: def delete(self) -> None:
+table.py:117: def is_deleted(self) -> bool:
+table.py:122: def records(
+pydottalk_helpers.py:73: class Table:
+pydottalk_helpers.py:93: def open(self) -> None:
+pydottalk_helpers.py:97: def close(self) -> None:
+pydottalk_helpers.py:102: def is_open(self) -> bool:
+pydottalk_helpers.py:105: def filename(self) -> str:
+pydottalk_helpers.py:108: def logical_name(self) -> str:
+pydottalk_helpers.py:111: def dbf_basename(self) -> str:
+pydottalk_helpers.py:114: def rec_count(self) -> int:
+pydottalk_helpers.py:117: def recno(self) -> int:
+pydottalk_helpers.py:120: def rec_length(self) -> int:
+pydottalk_helpers.py:123: def fields(self) -> List[Dict[str, Any]]:
+pydottalk_helpers.py:127: def field_names(self) -> List[str]:
+pydottalk_helpers.py:130: def field_index(self, name: str) -> int:
+pydottalk_helpers.py:144: def top(self) -> None:
+pydottalk_helpers.py:147: def bottom(self) -> None:
+pydottalk_helpers.py:150: def goto(self, recno: int) -> None:
+pydottalk_helpers.py:153: def skip(self, delta: int = 1) -> None:
+pydottalk_helpers.py:156: def eof(self) -> bool:
+pydottalk_helpers.py:159: def bof(self) -> bool:
+pydottalk_helpers.py:162: def read_current(self) -> None:
+pydottalk_helpers.py:165: def get(self, field: int | str) -> Any:
+pydottalk_helpers.py:169: def set(self, field: int | str, value: Any) -> None:
+pydottalk_helpers.py:173: def write_current(self) -> None:
+pydottalk_helpers.py:176: def row_dict(self, names: Optional[Sequence[str]] = None) -> Dict[str, Any]:
+pydottalk_helpers.py:181: def rows(self, limit: Optional[int] = None, names: Optional[Sequence[str]] = None) -> Iterator[Dict[str, Any]]:
+pydottalk_helpers.py:191: def describe(self) -> Dict[str, Any]:
+[exit 0]
+

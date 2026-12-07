@@ -1,0 +1,44 @@
+# captured 2026-12-06T17:48:48 on Windows host, PowerShell 7.6.5, HEAD 15e414af1
+PS> "git status (-uall, tracked+untracked-not-ignored) unchanged by build: False","main-tree CMake caches unchanged by build: True","DIFF:","=> ?? docs/manuals/developer/evidence/dev-41/build_pydottalk.console.txt"
+git status (-uall, tracked+untracked-not-ignored) unchanged by build: False
+main-tree CMake caches unchanged by build: True
+DIFF:
+=> ?? docs/manuals/developer/evidence/dev-41/build_pydottalk.console.txt
+[exit 0]
+
+PS> Get-ChildItem build-pydottalk\python | ForEach-Object { "{0} {1} {2}" -f $_.Name, $_.Length, $_.LastWriteTime.ToString("s") }
+pydottalk.cp312-win_amd64.pyd 444928 2026-12-06T17:48:44
+pydottalk.exp 751 2026-12-06T17:48:41
+pydottalk.lib 2048 2026-12-06T17:48:41
+python312.dll 7245312 2025-12-10T19:31:57
+zlib1.dll 90112 2025-12-10T19:29:57
+[exit 0]
+
+PS> Get-FileHash build-pydottalk\python\pydottalk*.pyd -Algorithm SHA256 | ForEach-Object { $_.Hash }
+7377154FB7509BAD27D7C791F8A14AF52F8B749D0AB55BE150F6791EA0939424
+[exit 0]
+
+PS> Select-String -Path build-pydottalk\CMakeCache.txt -Pattern "^DOTTALK_INDEX_MODE:|^Python3_EXECUTABLE:|^CMAKE_GENERATOR:|^pybind11_DIR:|^CMAKE_TOOLCHAIN_FILE:" | ForEach-Object { $_.Line }
+CMAKE_TOOLCHAIN_FILE:FILEPATH=<USERPROFILE>/vcpkg/scripts/buildsystems/vcpkg.cmake
+DOTTALK_INDEX_MODE:STRING=LMDB
+Python3_EXECUTABLE:FILEPATH=<USERPROFILE>/vcpkg/installed/x64-windows/tools/python3/python.exe
+pybind11_DIR:PATH=<USERPROFILE>/vcpkg/installed/x64-windows/share/pybind11
+CMAKE_GENERATOR:INTERNAL=Visual Studio 17 2022
+[exit 0]
+
+PS> & (Get-ChildItem "$env:ProgramFiles\Microsoft Visual Studio\2022\*\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Select-Object -First 1).FullName /dependents (Get-ChildItem build-pydottalk\python\pydottalk*.pyd).FullName | Select-String -Pattern "\.dll" | ForEach-Object { $_.Line.Trim() }
+python312.dll
+KERNEL32.dll
+MSVCP140.dll
+VCRUNTIME140_1.dll
+VCRUNTIME140.dll
+api-ms-win-crt-heap-l1-1-0.dll
+api-ms-win-crt-string-l1-1-0.dll
+api-ms-win-crt-runtime-l1-1-0.dll
+api-ms-win-crt-convert-l1-1-0.dll
+api-ms-win-crt-stdio-l1-1-0.dll
+api-ms-win-crt-filesystem-l1-1-0.dll
+api-ms-win-crt-math-l1-1-0.dll
+api-ms-win-crt-locale-l1-1-0.dll
+[exit 0]
+

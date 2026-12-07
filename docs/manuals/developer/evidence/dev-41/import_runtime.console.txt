@@ -1,0 +1,12 @@
+# captured 2026-12-06T18:01:47 on Windows host, PowerShell 7.6.5, HEAD 15e414af1
+PS> & $py12 -I docs/manuals/developer/evidence/dev-41/pydottalk_runtime_probe.py --module-dir build-pydottalk\python import
+python      : 3.12.9 D:\code\ccode\.venv312\Scripts\python.exe
+sys.path[0] : D:\code\ccode\build-pydottalk\python
+module      : <module 'pydottalk' from 'D:\\code\\ccode\\build-pydottalk\\python\\pydottalk.cp312-win_amd64.pyd'>
+__file__    : D:\code\ccode\build-pydottalk\python\pydottalk.cp312-win_amd64.pyd
+version()   : pydottalk 0.4.0
+HAVE_XBASE  : True
+ping()      : hello, world
+Dbf is xbase.DbArea: True
+[exit 0]
+

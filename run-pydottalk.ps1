@@ -1,3 +1,14 @@
+# @dottalk.file v1
+# subsystem: bindings
+# layer: launcher
+# owns: the repo-root launcher for the pydottalk starter smokes; hands off to bindings/run_pydottalk_smokes.ps1,
+#       which is NOT tracked (dev-41 finding), so this fails on a clean clone
+# project: project.pydottalk
+# lane: AIF-119
+# owner: member.derald
+# status: candidate
+# entry: .\run-pydottalk.ps1
+# invoked_by: manual
 param(
     [Parameter(ValueFromRemainingArguments = $true)]
     [string[]]$AppArgs

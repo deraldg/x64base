@@ -1,0 +1,33 @@
+# captured 2026-12-06T18:01:52 on Windows host, PowerShell 7.6.5, HEAD 15e414af1
+PS> git --no-optional-locks status --porcelain -- dottalkpp/data/dbf/x64; "(empty above = dbf/x64 working copy equals HEAD)"
+(empty above = dbf/x64 working copy equals HEAD)
+[exit 0]
+
+PS> & $py12 -I docs/manuals/developer/evidence/dev-41/pydottalk_runtime_probe.py --module-dir build-pydottalk\python read dottalkpp/data/dbf/x64/STUDENTS.dbf
+=== open: dottalkpp/data/dbf/x64/STUDENTS.dbf
+is_open     : True
+version_byte: 0x64
+logical_name: STUDENTS
+memo_kind   : MemoKind.NONE  memo_path: ''
+rec_count   : 200  rec_length: 117
+field_count : 10
+  SID         N   8 0
+  LNAME       C  20 0
+  FNAME       C  15 0
+  DOB         D   8 0
+  GENDER      C   1 0
+  MAJOR       C   4 0
+  ENROLL_D    D   8 0
+  GPA         N   4 2
+  EMAIL       C  40 0
+  NOTES       M   8 0
+recno 1    deleted=False {'SID': '50000000', 'LNAME': 'Taylor', 'FNAME': 'Quinn', 'DOB': '19921225', 'GENDER': 'X', 'MAJOR': 'CSCI', 'ENROLL_D': '20250220', 'GPA': '2.97', 'EMAIL': '<EMAIL>', 'NOTES': ''}
+recno 2    deleted=False {'SID': '50000001', 'LNAME': 'Martin', 'FNAME': 'Mason', 'DOB': '20050925', 'GENDER': 'M', 'MAJOR': 'CSCI', 'ENROLL_D': '20250710', 'GPA': '3.59', 'EMAIL': '<EMAIL>', 'NOTES': ''}
+recno 3    deleted=False {'SID': '50000002', 'LNAME': 'Ramirez', 'FNAME': 'Skyler', 'DOB': '19890329', 'GENDER': 'X', 'MAJOR': 'HIST', 'ENROLL_D': '20240722', 'GPA': '2.58', 'EMAIL': '<EMAIL>', 'NOTES': ''}
+is_open after close: False
+[exit 0]
+
+PS> 'dbf/x64 directory unchanged by the open (names, sizes, sha256): ' + ((SnapId dottalkpp\data\dbf\x64) -eq '8A492349BD1BF991')
+dbf/x64 directory unchanged by the open (names, sizes, sha256): True
+[exit 0]
+

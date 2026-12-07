@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: pycrud
+# layer: tool
+# owns: xbase-flavoured metadata helpers (identifier check, header estimate) for pydottalk_api
+# project: project.pycrud
+# lane:
+# owner: member.derald
+# status: experimental
+# entry: imported, never run
+# invoked_by: manual
 from __future__ import annotations
 import json, datetime
 from sqlalchemy import text

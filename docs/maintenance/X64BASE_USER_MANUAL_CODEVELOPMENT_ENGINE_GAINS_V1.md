@@ -109,7 +109,10 @@ names the defect. C1 to C5, C7 and C8 moved to section A on 2026-12-06.
 C10 to C14 come from the developer-manual slice instead: the dev-38 survey
 (`docs/manuals/developer/dev/dev-38-bbs-chat-daemon.md`, evidence in
 `docs/manuals/developer/evidence/dev-38/`, build 7b87b7fe3, Windows x64,
-2026-12-06). C11 is a reading of code, not a measurement, so it does not yet
+2026-12-06). C15 comes from the dev-41 survey of the Python binding
+(`docs/manuals/developer/dev/dev-41-pydottalk.md`, evidence in
+`docs/manuals/developer/evidence/dev-41/`, module built at 15e414af1, Windows
+x64, 2026-12-06). C11 is a reading of code, not a measurement, so it does not yet
 meet test 3; it is listed so the ruling on it is not lost, and it is admitted
 when it is measured.
 
@@ -122,6 +125,7 @@ when it is measured.
 | C12 | `BBS SERVE` works but `HELP BBS`, `BBS USAGE` and the `include/dotref.hpp` syntax line do not list it | yes, a reader cannot find it | dev-38's HELP check of every BBS verb in the source | `evidence/dev-38/help_bbs.console.txt` | open, no OI yet |
 | C13 | `HELP CHAT` and `CMDHELP CHAT` answer "No help found"; nothing a user can read says CHAT is a socket-only daemon verb | yes, a reader is misled | dev-38's HELP check | `evidence/dev-38/help_bbs.console.txt` | open, no OI yet |
 | C14 | `REGRESSION RUN BBS_LANE` is ungraded although its spec text says the round-trip "self-asserts", and it runs without an owner session instead of reporting UNMEASURED | yes, a run looks like coverage | dev-38's evidence run | `evidence/dev-38/bbs_lane.console.txt` ends `BBS_LANE: not graded  (it ran, and NOTHING checked it)` | open, no OI yet; folds into the OI-055 fix |
+| C15 (OI-062) | Opening an x64 table whose `.dtx` memo sidecar is missing CREATES a 4,096-byte `.dtx` beside it, so an open that looks read-only writes (`memo_auto_on_use`, `src/memo/memo_auto.cpp:101-102`, autocreate); reached from Python by `pydottalk` `DbArea.open()` | yes, nothing says a file was created | the dev-41 survey (`docs/manuals/developer/dev/dev-41-pydottalk.md` section 5) opened scratch copies before tracked tables and compared the directory before and after | `evidence/dev-41/read_scratch_copy_nosidecar.console.txt` (the `.dtx` appears) against `evidence/dev-41/read_scratch_copy.console.txt` (sidecar present: byte-identical); Windows x64, module built at 15e414af1, 2026-12-06 | open as OI-062 |
 
 ## D. What this does and does not show
 

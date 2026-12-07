@@ -1,0 +1,38 @@
+# captured 2026-12-06T17:42:27 on Windows host, PowerShell 7.6.5, HEAD 15e414af1
+PS> $env:PYTHONPATH = (Join-Path (Get-Location).Path "build-pydottalk\python"); & $py12 -c "import sys; print(sys.version.split()[0]); import pydottalk; print(pydottalk.version())"; Remove-Item Env:PYTHONPATH
+Traceback (most recent call last):
+3.12.9
+  File "<string>", line 1, in <module>
+ModuleNotFoundError: No module named 'pydottalk'
+[exit 1]
+
+PS> & $py12 -c "import importlib.util; print('find_spec(pydottalk) ->', importlib.util.find_spec('pydottalk'))"
+find_spec(pydottalk) -> None
+[exit 0]
+
+PS> # the smokes put bindings/ on sys.path; bindings/pydottalk/ has no __init__.py, so with no .pyd built it imports as an EMPTY NAMESPACE PACKAGE
+[exit 0]
+
+PS> & $py12 -c "import sys; sys.path.insert(0, 'bindings'); import pydottalk; print('imported:', pydottalk); print('__file__:', getattr(pydottalk, '__file__', None)); print('__path__:', list(pydottalk.__path__)); print('has version():', hasattr(pydottalk, 'version'))"
+imported: <module 'pydottalk' (namespace) from ['D:\\code\\ccode\\bindings\\pydottalk']>
+__file__: None
+__path__: ['D:\\code\\ccode\\bindings\\pydottalk']
+has version(): False
+[exit 0]
+
+PS> Test-Path bindings/pydottalk/__init__.py
+False
+[exit 0]
+
+PS> pwsh -NoProfile -File ./pydottalk.ps1
+pydottalk: using D:\code\ccode\.venv312\Scripts\python.exe
+         chosen by order from 3 candidate(s) present; the rest, in order:
+           <USERPROFILE>\vcpkg\installed\x64-windows\tools\python3\python.exe
+           D:\code\ccode\pycrud\.venv\Scripts\python.exe
+Exception: D:\code\ccode\pydottalk.ps1:20
+Line |
+  20 |      throw "pydottalk module directory not found under $repoRoot. Buil …
+     |      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     | pydottalk module directory not found under D:\code\ccode. Build it first: .\build_pydottalk.ps1
+[exit 1]
+

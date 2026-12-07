@@ -1,4 +1,15 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: datadict
+# layer: tool
+# owns: DD-043 v1.1 runtime readback of sandbox catalog DBFs through pydottalk; looks for the module
+#       only in <repo>/build/python, not in build-pydottalk/python
+# project: project.x64base.runtime
+# lane: AIF-119
+# owner: member.derald
+# status: experimental
+# entry: python tools/datadict/catalog/pydottalk_runtime_readback.py --repo-root . --out-dir <dir>
+# invoked_by: manual
 """
 DD-043 v1.1 pydottalk / DotTalk++ Runtime Readback Execution.
 
