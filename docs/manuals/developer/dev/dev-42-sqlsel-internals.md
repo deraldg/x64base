@@ -3,8 +3,10 @@
 ```yaml
 page_id: DEV-42
 title: SQLsel Internals
-status: DRAFT
-review: PENDING
+status: ACCEPTED
+review: ACCEPT
+accepted_by: member.derald (2026-12-07)
+review_note: "Owner accepted without line review, 2026-12-07; Known-gaps decisions remain open."
 anchor: ANCHOR-SQLSEL-SURFACE
 last_verified: 2026-12-06
 evidence_classes: [SOURCE, MEASURED]
