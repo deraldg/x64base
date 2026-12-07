@@ -99,7 +99,7 @@ opened by path (`resolve_abs_path`, cwd-relative); there is no DATA root concept
 4. Smokes and the untracked runner default `PYDOTTALK_BIN` to `build-labtalk/python` (reclaimed 2026-09-17); the build writes `build-pydottalk/python`. Runner's error text names the heavy build, not `build_pydottalk.ps1`.
 5. Runners required by tracked launchers are not tracked -> broken on any clean clone.
 6. Namespace-package shadowing makes failures look like API drift, and `probe_api` passes with no module.
-7. Two `Table` classes (src/table.py vs pydottalk_helpers.py) with different method sets.
+7. Two `Table` classes (bindings/pydottalk/src/table.py vs pydottalk_helpers.py) with different method sets.
 8. `src/bindings/pydottalk.cpp`: dead second definition of the same module name, build flag nonexistent.
 9. Anchor evidence_paths and manual_targets name `pycrud/` and `pydottalk_api`, which do not use the binding.
 10. `test_table.py` uses `STUDENTS.dbf` against an on-disk `students.dbf`: Windows-only by case.

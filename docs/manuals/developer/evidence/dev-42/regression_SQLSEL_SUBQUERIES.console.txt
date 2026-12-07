@@ -1,0 +1,345 @@
+# command: cd <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data; $env:X64BASE_SQLSEL_RESULT_TRACE='0'; <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\bin\dottalkpp.exe --script <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\regression_SQLSEL_SUBQUERIES.dts
+# captured: 2026-12-06T20:07:57 on Microsoft Windows NT 10.0.26300.0, PowerShell 7.6.5
+
+# script:
+#   REGRESSION RUN SQLSEL_SUBQUERIES
+
+[32mINIT: Paths
+  BIN        : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\bin
+  DATA       : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data
+  DBF        : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf
+  INDEXES    : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\indexes
+  LMDB       : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\lmdb
+  WORKSPACES : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+  SCHEMAS    : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\schemas
+  PROJECTS   : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\projects
+  SCRIPTS    : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts
+  TESTS      : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\tests
+  HELP       : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\help
+  LOGS       : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\logs
+  SYS        : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\sys
+  TMP        : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\tmp
+INIT: processing system .ini <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\bin\dottalkpp.ini
+INIT: processing user .ini <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+dottalk++ beta 1.d, ffc7c63c  (Dec 06 2026 15:59:35)
+DotTalk++ build Dec 06 2026 15:59:35
+SQLite available: 1, version: 3.50.4
+[0m         [33m*[0m
+[0m         [32m^[0m
+[0m        [32m^[31mo[32m^[0m
+[0m       [32m^^[36m#[32m^^[0m
+[0m      [32m^^^[33m*[32m^^^[0m
+[0m     [32m^^[33m+[32m^^^^^^[0m
+[0m    [32m^^^^^[31mo[32m^^^^^[0m
+[0m   [32m^^^[36m#[32m^^^^^[33m+[32m^^^[0m
+[0m  [32m^^[31mo[32m^^^^[33m*[32m^^^^^^^[0m
+[0m [32m^^^^^[33m+[32m^^^^^^[31mo[32m^^^^[0m
+[32m^^^^[36m#[32m^^^^[31mo[32m^^^^[33m+[32m^^^^[0m
+[0m         [37m|||[0m
+[0m         [37m|||[0m
+EDU_BIBLETALK QUOTE failed: BibleTalk SQLite seed not found. Tried:
+  biblebase\biblebase.sqlite
+  data\biblebase\biblebase.sqlite
+  biblebase\bible_kjv_x64.sqlite
+  data\biblebase\bible_kjv_x64.sqlite
+  bible_kjv_x64_rdbms\bible_kjv_x64.sqlite
+  data\bible_kjv_x64_rdbms\bible_kjv_x64.sqlite
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. 
+REGRESSION: L3 CATALOG ISOLATION ARM -- BEFORE the suite
+  Script  : l3_catalog_isolation_arm.dts
+  Resolved: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts\l3_catalog_isolation_arm.dts
+  READ RULE: six markers must PRINT and all six read .T.
+  An errored marker prints NOTHING rather than going red, so
+  COUNT them. If L3_D1 is .F. the detector is blind and L3_G1
+  means nothing -- never credit G1 without D1.
+DOTSCRIPT: running <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts\l3_catalog_isolation_arm.dts
+Echo is OFF
+STOP_ON_ERROR: threshold set to OFF
+L3_L0_arm_started:.T.
+Deleted visibility: SHOW (OFF)
+SETPATH: DBF = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+Opened WORKSPACES (v64) : Record count 294
+Valid Index/Indices   : CDX, CNX
+VAR stored: prod_hw_before
+VAR stored: prod_name_before
+L3_L1_production_catalog_readable:.T.
+Closed.
+SETPATH: WORKSPACES = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\tmp\wscat_l3
+WORKSPACE DESTROY: no such workspace: L3DET2
+WORKSPACE DESTROY: no such workspace: L3DET1
+ERASE DIR: removed '<USERPROFILE>/AppData/Local/Temp/dev42_sqlsel_rt/data/tmp/wscat_l3' (3 entrie(s)).
+WORKSPACE NEW: handle 2  name L3DET1  parent 0  depth 0  WS_ID 1
+  Current workspace: L3DET1; area 0 (no table open). New tables join this workspace.
+Opened WORKSPACES (v64) : Record count 1
+Valid Index/Indices   : CDX, CNX
+VAR stored: scr_hw_1
+L3_D0_scratch_catalog_minted:.T.
+Closed.
+WORKSPACE NEW: handle 3  name L3DET2  parent 0  depth 0  WS_ID 2
+  Current workspace: L3DET2; area 0 (no table open). New tables join this workspace.
+Opened WORKSPACES (v64) : Record count 2
+Valid Index/Indices   : CDX, CNX
+VAR stored: scr_hw_2
+L3_D1_detector_sees_a_mint:.T.
+Closed.
+WORKSPACE DESTROY: handle 3  name L3DET2
+  Durable identity RETIRED: WS_ID 2 -- its live catalog row is now SUPERSEDED, so the name has no live row and a future WORKSPACE NEW L3DET2 will mint a FRESH WS_ID rather than adopt this one.
+  History kept: every row in the chain is still there and still readable. A destroyed workspace leaves a record, not a hole.
+  Handle 3 is NOT reused: a stale handle held by an area must resolve to 'gone' and never to somebody else.
+WORKSPACE DESTROY: handle 2  name L3DET1
+  Durable identity RETIRED: WS_ID 1 -- its live catalog row is now SUPERSEDED, so the name has no live row and a future WORKSPACE NEW L3DET1 will mint a FRESH WS_ID rather than adopt this one.
+  History kept: every row in the chain is still there and still readable. A destroyed workspace leaves a record, not a hole.
+  Handle 2 is NOT reused: a stale handle held by an area must resolve to 'gone' and never to somebody else.
+SETPATH: WORKSPACES = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+SETPATH: DBF = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+Opened WORKSPACES (v64) : Record count 294
+Valid Index/Indices   : CDX, CNX
+VAR stored: prod_hw_after
+L3_G1_production_high_water_unchanged:.T.
+L3_G2_production_bottom_row_is_the_same_row:.T.
+Closed.
+Deleted visibility: HIDE (ON)
+L3 CATALOG ISOLATION: PASS -- 6/6 markers true.
+REGRESSION: catalog restored to <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+REGRESSION: running SQLSEL_SUBQUERIES
+  Script: sqlsel_subquery_regression.dts
+  Resolved: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts\sqlsel_subquery_regression.dts
+DOTSCRIPT: running <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts\sqlsel_subquery_regression.dts
+Echo is OFF
+STOP_ON_ERROR: threshold set to OFF
+SETPATH: DBF = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\DBF\SANDBOX
+SETPATH: INDEXES = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\INDEXES\SANDBOX
+SETPATH: LMDB = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\LMDB\SANDBOX
+SQLSEL-SQ-BEGIN
+ERASE: Table not found: SQLSQS.dbf
+ERASE: Table not found: SQLSQE.dbf
+ERASE: Table not found: SQLSQR.dbf
+Created <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\DBF\SANDBOX\SQLSQS.dbf [X64]
+Opened <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLSQS.dbf with 0 records.
+1 deleted
+Closed.
+Created <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\DBF\SANDBOX\SQLSQE.dbf [X64]
+Opened <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLSQE.dbf with 0 records.
+1 deleted
+Closed.
+Created <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\DBF\SANDBOX\SQLSQR.dbf [X64]
+Opened <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLSQR.dbf with 0 records.
+Closed.
+Selected area 1.
+Current area: 1
+Opened SQLSQS (v64) : Record count 5
+Valid Index/Indices   : CDX, CNX
+Selected area 2.
+Current area: 2
+Opened SQLSQE (v64) : Record count 6
+Valid Index/Indices   : CDX, CNX
+Selected area 3.
+Current area: 3
+Opened SQLSQR (v64) : Record count 2
+Valid Index/Indices   : CDX, CNX
+SQLSEL-SQ-IN-BEGIN
+SQLSEL: subquery evaluation count -- correlated=0, uncorrelated=1.
+SID | NAME
+1 | ALICE
+2 | BOB
+3 | CARA
+3 row(s) selected.
+SQLSEL: ORDER BY SID ASC -- materialized sort over 3 matching row(s).
+SQLSEL-SQ-IN-END
+SQLSEL-SQ-NOT-IN-BEGIN
+SQLSEL: subquery evaluation count -- correlated=0, uncorrelated=1.
+SID | NAME
+4 | DAN
+1 row(s) selected.
+SQLSEL: ORDER BY SID ASC -- materialized sort over 1 matching row(s).
+SQLSEL-SQ-NOT-IN-END
+SQLSEL-SQ-SCALAR-BEGIN
+SQLSEL: subquery evaluation count -- correlated=0, uncorrelated=1.
+SID | NAME
+2 | BOB
+1 row(s) selected.
+SQLSEL: ORDER BY SID ASC -- materialized sort over 1 matching row(s).
+SQLSEL-SQ-SCALAR-END
+SQLSEL-SQ-EXISTS-BEGIN
+SQLSEL: subquery evaluation count -- correlated=4, uncorrelated=0.
+SID | NAME
+1 | ALICE
+2 | BOB
+3 | CARA
+3 row(s) selected.
+SQLSEL: ORDER BY SID ASC -- materialized sort over 3 matching row(s).
+SQLSEL-SQ-EXISTS-END
+SQLSEL-SQ-NOT-EXISTS-BEGIN
+SQLSEL: subquery evaluation count -- correlated=4, uncorrelated=0.
+SID | NAME
+4 | DAN
+1 row(s) selected.
+SQLSEL: ORDER BY SID ASC -- materialized sort over 1 matching row(s).
+SQLSEL-SQ-NOT-EXISTS-END
+SQLSEL-SQ-DIVISION-BEGIN
+SQLSEL: subquery evaluation count -- correlated=12, uncorrelated=0.
+SID | NAME
+1 | ALICE
+1 row(s) selected.
+SQLSEL: ORDER BY SID ASC -- materialized sort over 1 matching row(s).
+SQLSEL-SQ-DIVISION-END
+SQLSEL-SQ-SCALAR-AGG-BEGIN
+SQLSEL: aggregation produced 1 group row(s) from 3 source row(s).
+SQLSEL: subquery evaluation count -- correlated=0, uncorrelated=1.
+SID | NAME
+3 | CARA
+1 row(s) selected.
+SQLSEL: ORDER BY SID ASC -- materialized sort over 1 matching row(s).
+SQLSEL-SQ-SCALAR-AGG-END
+Selected area 1.
+Current area: 1
+  File: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLSQS.dbf  Recs: 5  Recno: 2
+SQ_C1_student_cursor_restored:.T.
+Selected area 2.
+Current area: 2
+  File: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLSQE.dbf  Recs: 6  Recno: 3
+SQ_C2_enrollment_cursor_restored:.T.
+Selected area 3.
+Current area: 3
+  File: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLSQR.dbf  Recs: 2  Recno: 2
+SQ_C3_requirement_cursor_restored:.T.
+SQLSEL-SQ-REFUSALS-BEGIN
+SQLSEL: subquery predicate failed: IN subquery compares incompatible typed columns
+SQLSEL: subquery predicate failed: scalar subquery must return exactly one row and one column (got 5 row(s), 1 column(s))
+SQLSEL: P4.7 subquery predicates currently require a single-table outer query; joined outer scopes arrive with generalized JOIN.
+SQLSEL-SQ-REFUSALS-END
+SQLSEL-SQ-ORACLE-BEGIN
+SQLITE: opened :memory:
+OK
+OK
+OK
+OK
+OK
+OK
+SQLSEL-SQ-O1-BEGIN
+SID | NAME 
+----+------
+1   | ALICE
+2   | BOB  
+3   | CARA 
+SQLSEL-SQ-O1-END
+SQLSEL-SQ-O2-BEGIN
+SID | NAME
+----+-----
+4   | DAN 
+SQLSEL-SQ-O2-END
+SQLSEL-SQ-O3-BEGIN
+SID | NAME
+----+-----
+2   | BOB 
+SQLSEL-SQ-O3-END
+SQLSEL-SQ-O4-BEGIN
+SID | NAME 
+----+------
+1   | ALICE
+2   | BOB  
+3   | CARA 
+SQLSEL-SQ-O4-END
+SQLSEL-SQ-O5-BEGIN
+SID | NAME
+----+-----
+4   | DAN 
+SQLSEL-SQ-O5-END
+SQLSEL-SQ-O6-BEGIN
+SID | NAME 
+----+------
+1   | ALICE
+SQLSEL-SQ-O6-END
+SQLSEL-SQ-O7-BEGIN
+SID | NAME
+----+-----
+3   | CARA
+SQLSEL-SQ-O7-END
+SQLITE: closed
+SQLSEL-SQ-ORACLE-END
+REL: cleared all
+Closed.
+ERASE: deleting 1 file(s) for table: SQLSQS
+  Deleted: SQLSQS.dbf
+ERASE complete. Deleted: 1, Failed: 0
+ERASE: deleting 1 file(s) for table: SQLSQE
+  Deleted: SQLSQE.dbf
+ERASE complete. Deleted: 1, Failed: 0
+ERASE: deleting 1 file(s) for table: SQLSQR
+  Deleted: SQLSQR.dbf
+ERASE complete. Deleted: 1, Failed: 0
+SQLSEL-SQ-END
+REGRESSION: path slot DBF was left at <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\DBF\SANDBOX by SQLSEL_SUBQUERIES; restored to <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+REGRESSION: path slot INDEXES was left at <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\INDEXES\SANDBOX by SQLSEL_SUBQUERIES; restored to <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\indexes
+REGRESSION: path slot LMDB was left at <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\LMDB\SANDBOX by SQLSEL_SUBQUERIES; restored to <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\lmdb
+SQLSEL SUBQUERY ORACLE: PASS -- 7/7 ordered row sets equal SQLite; scalar/IN/EXISTS and relational division proven; uncorrelated cache and correlated cost counts pinned; cursors 3/3; refusals 3/3.
+
+REGRESSION: L3 CATALOG ISOLATION ARM -- AFTER the suite
+  Script  : l3_catalog_isolation_arm.dts
+  Resolved: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts\l3_catalog_isolation_arm.dts
+  READ RULE: six markers must PRINT and all six read .T.
+  An errored marker prints NOTHING rather than going red, so
+  COUNT them. If L3_D1 is .F. the detector is blind and L3_G1
+  means nothing -- never credit G1 without D1.
+DOTSCRIPT: running <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts\l3_catalog_isolation_arm.dts
+Echo is OFF
+STOP_ON_ERROR: threshold set to OFF
+L3_L0_arm_started:.T.
+Deleted visibility: SHOW (OFF)
+SETPATH: DBF = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+Opened WORKSPACES (v64) : Record count 294
+Valid Index/Indices   : CDX, CNX
+VAR stored: prod_hw_before
+VAR stored: prod_name_before
+L3_L1_production_catalog_readable:.T.
+Closed.
+SETPATH: WORKSPACES = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\tmp\wscat_l3
+WORKSPACE DESTROY: no such workspace: L3DET2
+WORKSPACE DESTROY: no such workspace: L3DET1
+ERASE DIR: removed '<USERPROFILE>/AppData/Local/Temp/dev42_sqlsel_rt/data/tmp/wscat_l3' (3 entrie(s)).
+WORKSPACE NEW: handle 4  name L3DET1  parent 0  depth 0  WS_ID 1
+  Current workspace: L3DET1; area 0 (no table open). New tables join this workspace.
+Opened WORKSPACES (v64) : Record count 1
+Valid Index/Indices   : CDX, CNX
+VAR stored: scr_hw_1
+L3_D0_scratch_catalog_minted:.T.
+Closed.
+WORKSPACE NEW: handle 5  name L3DET2  parent 0  depth 0  WS_ID 2
+  Current workspace: L3DET2; area 0 (no table open). New tables join this workspace.
+Opened WORKSPACES (v64) : Record count 2
+Valid Index/Indices   : CDX, CNX
+VAR stored: scr_hw_2
+L3_D1_detector_sees_a_mint:.T.
+Closed.
+WORKSPACE DESTROY: handle 5  name L3DET2
+  Durable identity RETIRED: WS_ID 2 -- its live catalog row is now SUPERSEDED, so the name has no live row and a future WORKSPACE NEW L3DET2 will mint a FRESH WS_ID rather than adopt this one.
+  History kept: every row in the chain is still there and still readable. A destroyed workspace leaves a record, not a hole.
+  Handle 5 is NOT reused: a stale handle held by an area must resolve to 'gone' and never to somebody else.
+WORKSPACE DESTROY: handle 4  name L3DET1
+  Durable identity RETIRED: WS_ID 1 -- its live catalog row is now SUPERSEDED, so the name has no live row and a future WORKSPACE NEW L3DET1 will mint a FRESH WS_ID rather than adopt this one.
+  History kept: every row in the chain is still there and still readable. A destroyed workspace leaves a record, not a hole.
+  Handle 4 is NOT reused: a stale handle held by an area must resolve to 'gone' and never to somebody else.
+SETPATH: WORKSPACES = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+SETPATH: DBF = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+Opened WORKSPACES (v64) : Record count 294
+Valid Index/Indices   : CDX, CNX
+VAR stored: prod_hw_after
+L3_G1_production_high_water_unchanged:.T.
+L3_G2_production_bottom_row_is_the_same_row:.T.
+Closed.
+Deleted visibility: HIDE (ON)
+L3 CATALOG ISOLATION: PASS -- 6/6 markers true.
+REGRESSION: catalog restored to <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+
+  SQLSEL_SUBQUERIES: PASS
+. SHUTDOWN: processing <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\bin\shutdown.ini
+
+# exit=0 elapsed=1s

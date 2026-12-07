@@ -1,0 +1,468 @@
+# command: cd <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data; $env:X64BASE_SQLSEL_RESULT_TRACE='0'; <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\bin\dottalkpp.exe --script <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\regression_SQLSEL_NULL_CASE.dts
+# captured: 2026-12-06T20:07:54 on Microsoft Windows NT 10.0.26300.0, PowerShell 7.6.5
+
+# script:
+#   REGRESSION RUN SQLSEL_NULL_CASE
+
+[32mINIT: Paths
+  BIN        : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\bin
+  DATA       : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data
+  DBF        : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf
+  INDEXES    : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\indexes
+  LMDB       : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\lmdb
+  WORKSPACES : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+  SCHEMAS    : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\schemas
+  PROJECTS   : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\projects
+  SCRIPTS    : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts
+  TESTS      : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\tests
+  HELP       : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\help
+  LOGS       : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\logs
+  SYS        : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\sys
+  TMP        : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\tmp
+INIT: processing system .ini <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\bin\dottalkpp.ini
+INIT: processing user .ini <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+dottalk++ beta 1.d, ffc7c63c  (Dec 06 2026 15:59:35)
+DotTalk++ build Dec 06 2026 15:59:35
+SQLite available: 1, version: 3.50.4
+[0m         [33m*[0m
+[0m         [32m^[0m
+[0m        [32m^[31mo[32m^[0m
+[0m       [32m^^[36m#[32m^^[0m
+[0m      [32m^^^[33m*[32m^^^[0m
+[0m     [32m^^[33m+[32m^^^^^^[0m
+[0m    [32m^^^^^[31mo[32m^^^^^[0m
+[0m   [32m^^^[36m#[32m^^^^^[33m+[32m^^^[0m
+[0m  [32m^^[31mo[32m^^^^[33m*[32m^^^^^^^[0m
+[0m [32m^^^^^[33m+[32m^^^^^^[31mo[32m^^^^[0m
+[32m^^^^[36m#[32m^^^^[31mo[32m^^^^[33m+[32m^^^^[0m
+[0m         [37m|||[0m
+[0m         [37m|||[0m
+EDU_BIBLETALK QUOTE failed: BibleTalk SQLite seed not found. Tried:
+  biblebase\biblebase.sqlite
+  data\biblebase\biblebase.sqlite
+  biblebase\bible_kjv_x64.sqlite
+  data\biblebase\bible_kjv_x64.sqlite
+  bible_kjv_x64_rdbms\bible_kjv_x64.sqlite
+  data\bible_kjv_x64_rdbms\bible_kjv_x64.sqlite
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. 
+REGRESSION: L3 CATALOG ISOLATION ARM -- BEFORE the suite
+  Script  : l3_catalog_isolation_arm.dts
+  Resolved: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts\l3_catalog_isolation_arm.dts
+  READ RULE: six markers must PRINT and all six read .T.
+  An errored marker prints NOTHING rather than going red, so
+  COUNT them. If L3_D1 is .F. the detector is blind and L3_G1
+  means nothing -- never credit G1 without D1.
+DOTSCRIPT: running <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts\l3_catalog_isolation_arm.dts
+Echo is OFF
+STOP_ON_ERROR: threshold set to OFF
+L3_L0_arm_started:.T.
+Deleted visibility: SHOW (OFF)
+SETPATH: DBF = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+Opened WORKSPACES (v64) : Record count 294
+Valid Index/Indices   : CDX, CNX
+VAR stored: prod_hw_before
+VAR stored: prod_name_before
+L3_L1_production_catalog_readable:.T.
+Closed.
+SETPATH: WORKSPACES = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\tmp\wscat_l3
+WORKSPACE DESTROY: no such workspace: L3DET2
+WORKSPACE DESTROY: no such workspace: L3DET1
+ERASE DIR: removed '<USERPROFILE>/AppData/Local/Temp/dev42_sqlsel_rt/data/tmp/wscat_l3' (3 entrie(s)).
+WORKSPACE NEW: handle 2  name L3DET1  parent 0  depth 0  WS_ID 1
+  Current workspace: L3DET1; area 0 (no table open). New tables join this workspace.
+Opened WORKSPACES (v64) : Record count 1
+Valid Index/Indices   : CDX, CNX
+VAR stored: scr_hw_1
+L3_D0_scratch_catalog_minted:.T.
+Closed.
+WORKSPACE NEW: handle 3  name L3DET2  parent 0  depth 0  WS_ID 2
+  Current workspace: L3DET2; area 0 (no table open). New tables join this workspace.
+Opened WORKSPACES (v64) : Record count 2
+Valid Index/Indices   : CDX, CNX
+VAR stored: scr_hw_2
+L3_D1_detector_sees_a_mint:.T.
+Closed.
+WORKSPACE DESTROY: handle 3  name L3DET2
+  Durable identity RETIRED: WS_ID 2 -- its live catalog row is now SUPERSEDED, so the name has no live row and a future WORKSPACE NEW L3DET2 will mint a FRESH WS_ID rather than adopt this one.
+  History kept: every row in the chain is still there and still readable. A destroyed workspace leaves a record, not a hole.
+  Handle 3 is NOT reused: a stale handle held by an area must resolve to 'gone' and never to somebody else.
+WORKSPACE DESTROY: handle 2  name L3DET1
+  Durable identity RETIRED: WS_ID 1 -- its live catalog row is now SUPERSEDED, so the name has no live row and a future WORKSPACE NEW L3DET1 will mint a FRESH WS_ID rather than adopt this one.
+  History kept: every row in the chain is still there and still readable. A destroyed workspace leaves a record, not a hole.
+  Handle 2 is NOT reused: a stale handle held by an area must resolve to 'gone' and never to somebody else.
+SETPATH: WORKSPACES = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+SETPATH: DBF = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+Opened WORKSPACES (v64) : Record count 294
+Valid Index/Indices   : CDX, CNX
+VAR stored: prod_hw_after
+L3_G1_production_high_water_unchanged:.T.
+L3_G2_production_bottom_row_is_the_same_row:.T.
+Closed.
+Deleted visibility: HIDE (ON)
+L3 CATALOG ISOLATION: PASS -- 6/6 markers true.
+REGRESSION: catalog restored to <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+REGRESSION: running SQLSEL_NULL_CASE
+  Script: sqlsel_null_case_regression.dts
+  Resolved: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts\sqlsel_null_case_regression.dts
+DOTSCRIPT: running <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts\sqlsel_null_case_regression.dts
+Echo is OFF
+STOP_ON_ERROR: threshold set to OFF
+SETPATH: DBF = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\DBF\SANDBOX
+SETPATH: INDEXES = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\INDEXES\SANDBOX
+SETPATH: LMDB = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\LMDB\SANDBOX
+REL: cleared all
+Closed.
+ERASE: Table not found: NC_CUST.dbf
+ERASE: Table not found: NC_ORD.dbf
+ERASE: Table not found: NC_SHIP.dbf
+Created <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\DBF\SANDBOX\NC_CUST.dbf [X64]
+Opened <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\NC_CUST.dbf with 0 records.
+Closed.
+Created <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\DBF\SANDBOX\NC_ORD.dbf [X64]
+Opened <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\NC_ORD.dbf with 0 records.
+Closed.
+Created <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\DBF\SANDBOX\NC_SHIP.dbf [X64]
+Opened <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\NC_SHIP.dbf with 0 records.
+Closed.
+Selected area 1.
+Current area: 1
+Opened NC_CUST (v64) : Record count 4
+Valid Index/Indices   : CDX, CNX
+Selected area 2.
+Current area: 2
+Opened NC_ORD (v64) : Record count 6
+Valid Index/Indices   : CDX, CNX
+Selected area 3.
+Current area: 3
+Opened NC_SHIP (v64) : Record count 3
+Valid Index/Indices   : CDX, CNX
+NC-S01-BEGIN
+SQLSEL: expression projection evaluated 6 typed TupleRow source row(s).
+ID | BAND
+1 | BULK
+2 | UNIT
+3 | NONE
+4 | UNIT
+5 | UNIT
+6 | UNIT
+6 row(s) selected.
+NC-S01-END
+NC-S02-BEGIN
+SQLSEL: expression projection evaluated 6 typed TupleRow source row(s).
+ID | CODE
+1 | O
+2 | S
+3 | .NULL.
+4 | O
+5 | S
+6 | O
+6 row(s) selected.
+NC-S02-END
+NC-S03-BEGIN
+SQLSEL: LEFT JOIN read transaction -- table fence (NC_ORD -> NC_SHIP).
+SQLSEL: LEFT JOIN access path -- nested-loop scan (outer=6 row(s), inner=3 row(s)).
+SQLSEL: LEFT JOIN left-extended 4 row(s) with <UNMATCHED> right-side cells.
+SQLSEL: expression projection evaluated 6 typed TupleRow source row(s).
+O.ID | SHIP
+1 | NOT SHIPPED
+2 | 2026-03-01
+3 | NOT SHIPPED
+4 | NOT SHIPPED
+5 | 2026-03-04
+6 | NOT SHIPPED
+6 row(s) selected.
+NC-S03-END
+NC-S04-BEGIN
+SQLSEL: LEFT JOIN read transaction -- table fence (NC_ORD -> NC_SHIP).
+SQLSEL: LEFT JOIN access path -- nested-loop scan (outer=6 row(s), inner=3 row(s)).
+SQLSEL: LEFT JOIN left-extended 4 row(s) with <UNMATCHED> right-side cells.
+O.ID
+1
+3
+4
+6
+4 row(s) selected.
+NC-S04-END
+NC-S05-BEGIN
+SQLSEL: LEFT JOIN read transaction -- table fence (NC_ORD -> NC_SHIP).
+SQLSEL: LEFT JOIN access path -- nested-loop scan (outer=6 row(s), inner=3 row(s)).
+SQLSEL: LEFT JOIN left-extended 4 row(s) with <UNMATCHED> right-side cells.
+O.ID
+2
+5
+2 row(s) selected.
+NC-S05-END
+NC-S06-BEGIN
+SQLSEL: expression projection evaluated 6 typed TupleRow source row(s).
+ID | K
+1 | VALUE
+2 | VALUE
+3 | VALUE
+4 | VALUE
+5 | VALUE
+6 | VALUE
+6 row(s) selected.
+NC-S06-END
+NC-S07-BEGIN
+SQLSEL: aggregation produced 4 group row(s) from 6 source row(s).
+CUST | AMOUNT
+ACME | 60.000000
+BOLT | 6.250000
+CORE | 99.990000
+ | 6.000000
+4 row(s) selected.
+NC-S07-END
+NC-S08-BEGIN
+SQLSEL: LEFT JOIN read transaction -- table fence (NC_CUST -> NC_ORD).
+SQLSEL: LEFT JOIN access path -- nested-loop scan (outer=4 row(s), inner=6 row(s)).
+SQLSEL: LEFT JOIN left-extended 1 row(s) with <UNMATCHED> right-side cells.
+SQLSEL: aggregation produced 4 group row(s) from 6 source row(s).
+C.CUST | UNITS
+ACME | 15
+BOLT | 5
+CORE | 1
+DORMANT | 0.000000
+4 row(s) selected.
+NC-S08-END
+NC-S09-BEGIN
+SQLSEL: aggregation produced 4 group row(s) from 6 source row(s).
+CUST | AVG_LINE
+ACME | 30.000000
+BOLT | 3.125000
+CORE | 99.990000
+ | 6.000000
+4 row(s) selected.
+NC-S09-END
+NC-S10-BEGIN
+SQLSEL: aggregation produced 4 group row(s) from 6 source row(s).
+CUST | TIER
+ACME | BIG
+BOLT | SMALL
+CORE | SMALL
+ | SMALL
+4 row(s) selected.
+NC-S10-END
+NC-S11-BEGIN
+SQLSEL: OPEN_N aggregate -- 3 of 6 row(s) carried a value; 3 NULL.
+SQLSEL: aggregation produced 4 group row(s) from 6 source row(s).
+CUST | OPEN_N
+ACME | 1
+BOLT | 1
+CORE | 0
+ | 1
+4 row(s) selected.
+NC-S11-END
+NC-S12-BEGIN
+SQLSEL: LEFT JOIN read transaction -- table fence (NC_CUST -> NC_ORD).
+SQLSEL: LEFT JOIN access path -- nested-loop scan (outer=4 row(s), inner=6 row(s)).
+SQLSEL: LEFT JOIN left-extended 1 row(s) with <UNMATCHED> right-side cells.
+SQLSEL: aggregation produced 4 group row(s) from 6 source row(s).
+C.CUST | K
+ACME | ORDERS
+BOLT | ORDERS
+CORE | ORDERS
+DORMANT | NO ORDERS
+4 row(s) selected.
+NC-S12-END
+NC-REFUSALS-BEGIN
+SQLSEL: could not compile projection expression 'CASE WHEN QTY > 1 'X' END': CASE ... WHEN needs THEN.
+SQLSEL: aggregate argument 'QTY,PRICE' must be one column or expression.
+NC-REFUSALS-END
+NC-ORACLE-BEGIN
+SQLITE: opened :memory:
+OK
+OK
+OK
+OK
+OK
+OK
+NC-O01-BEGIN
+ID | CASE WHEN QTY>=10 THEN 'BULK' WHEN QTY>=1 THEN 'UNIT' ELSE 'NONE' END
+---+----------------------------------------------------------------------
+1  | BULK                                                                 
+2  | UNIT                                                                 
+3  | NONE                                                                 
+4  | UNIT                                                                 
+5  | UNIT                                                                 
+6  | UNIT                                                                 
+NC-O01-END
+NC-O02-BEGIN
+ID | IFNULL(CASE ORD_STAT WHEN 'OPEN' THEN 'O' WHEN 'SHIPPED' THEN 'S' END,'.NULL.')
+---+--------------------------------------------------------------------------------
+1  | O                                                                              
+2  | S                                                                              
+3  | .NULL.                                                                         
+4  | O                                                                              
+5  | S                                                                              
+6  | O                                                                              
+NC-O02-END
+NC-O03-BEGIN
+ID | COALESCE(S.SHIPPED,'NOT SHIPPED')
+---+----------------------------------
+1  | NOT SHIPPED                      
+2  | 2026-03-01                       
+3  | NOT SHIPPED                      
+4  | NOT SHIPPED                      
+5  | 2026-03-04                       
+6  | NOT SHIPPED                      
+NC-O03-END
+NC-O04-BEGIN
+ID
+--
+1 
+3 
+4 
+6 
+NC-O04-END
+NC-O05-BEGIN
+ID
+--
+2 
+5 
+NC-O05-END
+NC-O06-BEGIN
+ID | CASE WHEN CUST IS NULL THEN 'NULL' ELSE 'VALUE' END
+---+----------------------------------------------------
+1  | VALUE                                              
+2  | VALUE                                              
+3  | VALUE                                              
+4  | VALUE                                              
+5  | VALUE                                              
+6  | VALUE                                              
+NC-O06-END
+NC-O07-BEGIN
+CUST | printf('%.6f',SUM(QTY*PRICE))
+-----+------------------------------
+     | 6.000000                     
+ACME | 60.000000                    
+BOLT | 6.250000                     
+CORE | 99.990000                    
+NC-O07-END
+NC-O08-BEGIN
+CUST    | CASE WHEN SUM(O.QTY) IS NULL THEN '0.000000' ELSE SUM(O.QTY) END
+--------+-----------------------------------------------------------------
+ACME    | 15                                                              
+BOLT    | 5                                                               
+CORE    | 1                                                               
+DORMANT | 0.000000                                                        
+NC-O08-END
+NC-O09-BEGIN
+CUST | printf('%.6f',SUM(QTY*PRICE)/COUNT(*))
+-----+---------------------------------------
+     | 6.000000                              
+ACME | 30.000000                             
+BOLT | 3.125000                              
+CORE | 99.990000                             
+NC-O09-END
+NC-O10-BEGIN
+CUST | CASE WHEN SUM(QTY)>=10 THEN 'BIG' ELSE 'SMALL' END
+-----+---------------------------------------------------
+     | SMALL                                             
+ACME | BIG                                               
+BOLT | SMALL                                             
+CORE | SMALL                                             
+NC-O10-END
+NC-O11-BEGIN
+CUST | COUNT(CASE WHEN ORD_STAT='OPEN' THEN 1 END)
+-----+--------------------------------------------
+     | 1                                          
+ACME | 1                                          
+BOLT | 1                                          
+CORE | 0                                          
+NC-O11-END
+NC-O12-BEGIN
+CUST    | CASE WHEN SUM(O.QTY) IS NULL THEN 'NO ORDERS' ELSE 'ORDERS' END
+--------+----------------------------------------------------------------
+ACME    | ORDERS                                                         
+BOLT    | ORDERS                                                         
+CORE    | ORDERS                                                         
+DORMANT | NO ORDERS                                                      
+NC-O12-END
+SQLITE: closed
+NC-ORACLE-END
+REL: cleared all
+Closed.
+ERASE: deleting 1 file(s) for table: NC_CUST
+  Deleted: NC_CUST.dbf
+ERASE complete. Deleted: 1, Failed: 0
+ERASE: deleting 1 file(s) for table: NC_ORD
+  Deleted: NC_ORD.dbf
+ERASE complete. Deleted: 1, Failed: 0
+ERASE: deleting 1 file(s) for table: NC_SHIP
+  Deleted: NC_SHIP.dbf
+ERASE complete. Deleted: 1, Failed: 0
+NC-END
+REGRESSION: path slot DBF was left at <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\DBF\SANDBOX by SQLSEL_NULL_CASE; restored to <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+REGRESSION: path slot INDEXES was left at <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\INDEXES\SANDBOX by SQLSEL_NULL_CASE; restored to <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\indexes
+REGRESSION: path slot LMDB was left at <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\LMDB\SANDBOX by SQLSEL_NULL_CASE; restored to <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\lmdb
+SQLSEL_NULL_CASE: PASS -- 12/12 row multisets equal SQLite; refusals 2/2.
+
+REGRESSION: L3 CATALOG ISOLATION ARM -- AFTER the suite
+  Script  : l3_catalog_isolation_arm.dts
+  Resolved: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts\l3_catalog_isolation_arm.dts
+  READ RULE: six markers must PRINT and all six read .T.
+  An errored marker prints NOTHING rather than going red, so
+  COUNT them. If L3_D1 is .F. the detector is blind and L3_G1
+  means nothing -- never credit G1 without D1.
+DOTSCRIPT: running <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts\l3_catalog_isolation_arm.dts
+Echo is OFF
+STOP_ON_ERROR: threshold set to OFF
+L3_L0_arm_started:.T.
+Deleted visibility: SHOW (OFF)
+SETPATH: DBF = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+Opened WORKSPACES (v64) : Record count 294
+Valid Index/Indices   : CDX, CNX
+VAR stored: prod_hw_before
+VAR stored: prod_name_before
+L3_L1_production_catalog_readable:.T.
+Closed.
+SETPATH: WORKSPACES = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\tmp\wscat_l3
+WORKSPACE DESTROY: no such workspace: L3DET2
+WORKSPACE DESTROY: no such workspace: L3DET1
+ERASE DIR: removed '<USERPROFILE>/AppData/Local/Temp/dev42_sqlsel_rt/data/tmp/wscat_l3' (3 entrie(s)).
+WORKSPACE NEW: handle 4  name L3DET1  parent 0  depth 0  WS_ID 1
+  Current workspace: L3DET1; area 0 (no table open). New tables join this workspace.
+Opened WORKSPACES (v64) : Record count 1
+Valid Index/Indices   : CDX, CNX
+VAR stored: scr_hw_1
+L3_D0_scratch_catalog_minted:.T.
+Closed.
+WORKSPACE NEW: handle 5  name L3DET2  parent 0  depth 0  WS_ID 2
+  Current workspace: L3DET2; area 0 (no table open). New tables join this workspace.
+Opened WORKSPACES (v64) : Record count 2
+Valid Index/Indices   : CDX, CNX
+VAR stored: scr_hw_2
+L3_D1_detector_sees_a_mint:.T.
+Closed.
+WORKSPACE DESTROY: handle 5  name L3DET2
+  Durable identity RETIRED: WS_ID 2 -- its live catalog row is now SUPERSEDED, so the name has no live row and a future WORKSPACE NEW L3DET2 will mint a FRESH WS_ID rather than adopt this one.
+  History kept: every row in the chain is still there and still readable. A destroyed workspace leaves a record, not a hole.
+  Handle 5 is NOT reused: a stale handle held by an area must resolve to 'gone' and never to somebody else.
+WORKSPACE DESTROY: handle 4  name L3DET1
+  Durable identity RETIRED: WS_ID 1 -- its live catalog row is now SUPERSEDED, so the name has no live row and a future WORKSPACE NEW L3DET1 will mint a FRESH WS_ID rather than adopt this one.
+  History kept: every row in the chain is still there and still readable. A destroyed workspace leaves a record, not a hole.
+  Handle 4 is NOT reused: a stale handle held by an area must resolve to 'gone' and never to somebody else.
+SETPATH: WORKSPACES = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+SETPATH: DBF = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+Opened WORKSPACES (v64) : Record count 294
+Valid Index/Indices   : CDX, CNX
+VAR stored: prod_hw_after
+L3_G1_production_high_water_unchanged:.T.
+L3_G2_production_bottom_row_is_the_same_row:.T.
+Closed.
+Deleted visibility: HIDE (ON)
+L3 CATALOG ISOLATION: PASS -- 6/6 markers true.
+REGRESSION: catalog restored to <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+
+  SQLSEL_NULL_CASE: PASS
+. SHUTDOWN: processing <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\bin\shutdown.ini
+
+# exit=0 elapsed=1s

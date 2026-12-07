@@ -1,0 +1,419 @@
+# command: cd <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data; $env:X64BASE_SQLSEL_RESULT_TRACE='0'; <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\bin\dottalkpp.exe --script <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\regression_SQLSEL_JOIN_EDGES.dts
+# captured: 2026-12-06T20:07:46 on Microsoft Windows NT 10.0.26300.0, PowerShell 7.6.5
+
+# script:
+#   REGRESSION RUN SQLSEL_JOIN_EDGES
+
+[32mINIT: Paths
+  BIN        : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\bin
+  DATA       : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data
+  DBF        : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf
+  INDEXES    : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\indexes
+  LMDB       : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\lmdb
+  WORKSPACES : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+  SCHEMAS    : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\schemas
+  PROJECTS   : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\projects
+  SCRIPTS    : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts
+  TESTS      : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\tests
+  HELP       : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\help
+  LOGS       : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\logs
+  SYS        : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\sys
+  TMP        : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\tmp
+INIT: processing system .ini <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\bin\dottalkpp.ini
+INIT: processing user .ini <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+dottalk++ beta 1.d, ffc7c63c  (Dec 06 2026 15:59:35)
+DotTalk++ build Dec 06 2026 15:59:35
+SQLite available: 1, version: 3.50.4
+[0m         [33m*[0m
+[0m         [32m^[0m
+[0m        [32m^[31mo[32m^[0m
+[0m       [32m^^[36m#[32m^^[0m
+[0m      [32m^^^[33m*[32m^^^[0m
+[0m     [32m^^[33m+[32m^^^^^^[0m
+[0m    [32m^^^^^[31mo[32m^^^^^[0m
+[0m   [32m^^^[36m#[32m^^^^^[33m+[32m^^^[0m
+[0m  [32m^^[31mo[32m^^^^[33m*[32m^^^^^^^[0m
+[0m [32m^^^^^[33m+[32m^^^^^^[31mo[32m^^^^[0m
+[32m^^^^[36m#[32m^^^^[31mo[32m^^^^[33m+[32m^^^^[0m
+[0m         [37m|||[0m
+[0m         [37m|||[0m
+EDU_BIBLETALK QUOTE failed: BibleTalk SQLite seed not found. Tried:
+  biblebase\biblebase.sqlite
+  data\biblebase\biblebase.sqlite
+  biblebase\bible_kjv_x64.sqlite
+  data\biblebase\bible_kjv_x64.sqlite
+  bible_kjv_x64_rdbms\bible_kjv_x64.sqlite
+  data\bible_kjv_x64_rdbms\bible_kjv_x64.sqlite
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. 
+REGRESSION: L3 CATALOG ISOLATION ARM -- BEFORE the suite
+  Script  : l3_catalog_isolation_arm.dts
+  Resolved: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts\l3_catalog_isolation_arm.dts
+  READ RULE: six markers must PRINT and all six read .T.
+  An errored marker prints NOTHING rather than going red, so
+  COUNT them. If L3_D1 is .F. the detector is blind and L3_G1
+  means nothing -- never credit G1 without D1.
+DOTSCRIPT: running <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts\l3_catalog_isolation_arm.dts
+Echo is OFF
+STOP_ON_ERROR: threshold set to OFF
+L3_L0_arm_started:.T.
+Deleted visibility: SHOW (OFF)
+SETPATH: DBF = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+Opened WORKSPACES (v64) : Record count 294
+Valid Index/Indices   : CDX, CNX
+VAR stored: prod_hw_before
+VAR stored: prod_name_before
+L3_L1_production_catalog_readable:.T.
+Closed.
+SETPATH: WORKSPACES = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\tmp\wscat_l3
+WORKSPACE DESTROY: no such workspace: L3DET2
+WORKSPACE DESTROY: no such workspace: L3DET1
+ERASE DIR: removed '<USERPROFILE>/AppData/Local/Temp/dev42_sqlsel_rt/data/tmp/wscat_l3' (3 entrie(s)).
+WORKSPACE NEW: handle 2  name L3DET1  parent 0  depth 0  WS_ID 1
+  Current workspace: L3DET1; area 0 (no table open). New tables join this workspace.
+Opened WORKSPACES (v64) : Record count 1
+Valid Index/Indices   : CDX, CNX
+VAR stored: scr_hw_1
+L3_D0_scratch_catalog_minted:.T.
+Closed.
+WORKSPACE NEW: handle 3  name L3DET2  parent 0  depth 0  WS_ID 2
+  Current workspace: L3DET2; area 0 (no table open). New tables join this workspace.
+Opened WORKSPACES (v64) : Record count 2
+Valid Index/Indices   : CDX, CNX
+VAR stored: scr_hw_2
+L3_D1_detector_sees_a_mint:.T.
+Closed.
+WORKSPACE DESTROY: handle 3  name L3DET2
+  Durable identity RETIRED: WS_ID 2 -- its live catalog row is now SUPERSEDED, so the name has no live row and a future WORKSPACE NEW L3DET2 will mint a FRESH WS_ID rather than adopt this one.
+  History kept: every row in the chain is still there and still readable. A destroyed workspace leaves a record, not a hole.
+  Handle 3 is NOT reused: a stale handle held by an area must resolve to 'gone' and never to somebody else.
+WORKSPACE DESTROY: handle 2  name L3DET1
+  Durable identity RETIRED: WS_ID 1 -- its live catalog row is now SUPERSEDED, so the name has no live row and a future WORKSPACE NEW L3DET1 will mint a FRESH WS_ID rather than adopt this one.
+  History kept: every row in the chain is still there and still readable. A destroyed workspace leaves a record, not a hole.
+  Handle 2 is NOT reused: a stale handle held by an area must resolve to 'gone' and never to somebody else.
+SETPATH: WORKSPACES = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+SETPATH: DBF = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+Opened WORKSPACES (v64) : Record count 294
+Valid Index/Indices   : CDX, CNX
+VAR stored: prod_hw_after
+L3_G1_production_high_water_unchanged:.T.
+L3_G2_production_bottom_row_is_the_same_row:.T.
+Closed.
+Deleted visibility: HIDE (ON)
+L3 CATALOG ISOLATION: PASS -- 6/6 markers true.
+REGRESSION: catalog restored to <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+REGRESSION: running SQLSEL_JOIN_EDGES
+  Script: sqlsel_join_edges_regression.dts
+  Resolved: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts\sqlsel_join_edges_regression.dts
+DOTSCRIPT: running <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts\sqlsel_join_edges_regression.dts
+Echo is OFF
+STOP_ON_ERROR: threshold set to OFF
+Deleted visibility: SHOW (OFF)
+SETPATH: DBF = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\DBF\SANDBOX
+SETPATH: INDEXES = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\INDEXES\SANDBOX
+SETPATH: LMDB = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\LMDB\SANDBOX
+SQLSEL-JE-BEGIN
+ERASE: Table not found: SQLJNL.dbf
+ERASE: Table not found: SQLJNR.dbf
+ERASE: Table not found: SQLJCL.dbf
+ERASE: Table not found: SQLJCR.dbf
+Created <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\DBF\SANDBOX\SQLJNL.dbf [X64]
+Opened <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLJNL.dbf with 0 records.
+Closed.
+Created <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\DBF\SANDBOX\SQLJNR.dbf [X64]
+Opened <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLJNR.dbf with 0 records.
+Closed.
+Created <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\DBF\SANDBOX\SQLJCL.dbf [X64]
+Opened <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLJCL.dbf with 0 records.
+Closed.
+Created <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\DBF\SANDBOX\SQLJCR.dbf [X64]
+Opened <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLJCR.dbf with 0 records.
+Closed.
+Selected area 1.
+Current area: 1
+Opened SQLJNL (v64) : Record count 4
+Valid Index/Indices   : CDX, CNX
+1 deleted
+Selected area 2.
+Current area: 2
+Opened SQLJNR (v64) : Record count 5
+Valid Index/Indices   : CDX, CNX
+CDX: created: "<USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\INDEXES\SANDBOX\SQLJNR.cdx"
+CDX ADDTAG: added 'ID'.
+BUILDLMDB: target container <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\INDEXES\SANDBOX\SQLJNR.cdx
+BUILDLMDB: LMDB env        <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\LMDB\SANDBOX\SQLJNR.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] ID : OK
+BUILDLMDB: done OK=1 tags rebuilt.
+CDX container   : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\INDEXES\SANDBOX\SQLJNR.cdx
+LMDB environment: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\LMDB\SANDBOX\SQLJNR.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+SET INDEX: CDX attached
+  Container: SQLJNR.cdx
+  LMDB env : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\LMDB\SANDBOX\SQLJNR.cdx.d
+Use SET ORDER TO TAG <tag>
+SET ORDER: CDX TAG 'ID' (ASC)
+[INDEX TRACE] setTag tag=PAYLOAD fail=setTag: tag 'PAYLOAD' is not built in the LMDB environment (if CDX ADDTAG declared it, run REINDEX CDX / BUILDLMDB) container=<USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\INDEXES\SANDBOX\SQLJNR.cdx
+1 deleted
+Selected area 3.
+Current area: 3
+Opened SQLJCL (v64) : Record count 4
+Valid Index/Indices   : CDX, CNX
+1 deleted
+Selected area 4.
+Current area: 4
+Opened SQLJCR (v64) : Record count 6
+Valid Index/Indices   : CDX, CNX
+CDX: created: "<USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\INDEXES\SANDBOX\SQLJCR.cdx"
+CDX ADDTAG: added 'CKEY'.
+CDX ADDTAG: added 'ALT'.
+BUILDLMDB: target container <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\INDEXES\SANDBOX\SQLJCR.cdx
+BUILDLMDB: LMDB env        <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\LMDB\SANDBOX\SQLJCR.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] CKEY : OK
+ [2] ALT : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\INDEXES\SANDBOX\SQLJCR.cdx
+LMDB environment: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\LMDB\SANDBOX\SQLJCR.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+SET INDEX: CDX attached
+  Container: SQLJCR.cdx
+  LMDB env : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\LMDB\SANDBOX\SQLJCR.cdx.d
+Use SET ORDER TO TAG <tag>
+SET ORDER: CDX TAG 'CKEY' (ASC)
+Selected area 1.
+Current area: 1
+  File: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLJNL.dbf  Recs: 4  Recno: 3
+LOCK: table locked.
+SQLSEL-JE-NUM-SEEK-BEGIN
+SQLSEL: INNER JOIN read transaction -- table fence (SQLJNL -> SQLJNR).
+SQLSEL: INNER JOIN access path -- CDX seek (inner=SQLJNR, tag=ID, probes=3, candidates=3).
+L.LBL | R.PAYLOAD
+L1 | R1A
+L1 | R1B
+L3 | R3
+3 row(s) selected.
+SQLSEL-JE-NUM-SEEK-END
+JE_T1_caller_table_lock_preserved:.T.
+UNLOCK: table unlocked.
+Selected area 2.
+Current area: 2
+  File: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLJNR.dbf  Recs: 5  Recno: 5
+SET ORDER: cleared (physical order).
+Selected area 1.
+Current area: 1
+  File: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLJNL.dbf  Recs: 4  Recno: 3
+SQLSEL-JE-NUM-SCAN-BEGIN
+SQLSEL: INNER JOIN read transaction -- table fence (SQLJNL -> SQLJNR).
+SQLSEL: INNER JOIN access path -- nested-loop scan (outer=5 row(s), inner=4 row(s)).
+L.LBL | R.PAYLOAD
+L1 | R1A
+L1 | R1B
+L3 | R3
+3 row(s) selected.
+SQLSEL-JE-NUM-SCAN-END
+Selected area 4.
+Current area: 4
+  File: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLJCR.dbf  Recs: 6  Recno: 6
+SET ORDER: CDX TAG 'CKEY' (ASC)
+Selected area 1.
+Current area: 1
+  File: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLJNL.dbf  Recs: 4  Recno: 3
+SQLSEL-JE-CHAR-SEEK-BEGIN
+SQLSEL: INNER JOIN read transaction -- table fence (SQLJCL -> SQLJCR).
+SQLSEL: INNER JOIN access path -- CDX seek (inner=SQLJCR, tag=CKEY, probes=3, candidates=8).
+L.LBL | L.CKEY | R.PAYLOAD
+C3 | Bb | exact
+C1 | aa | lower1
+C1 | aa | lower2
+C2 | AA | upper
+4 row(s) selected.
+SQLSEL-JE-CHAR-SEEK-END
+Selected area 4.
+Current area: 4
+  File: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLJCR.dbf  Recs: 6  Recno: 6
+SET ORDER: CDX TAG 'ALT' (ASC)
+Selected area 1.
+Current area: 1
+  File: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLJNL.dbf  Recs: 4  Recno: 3
+SQLSEL-JE-CHAR-SCAN-BEGIN
+SQLSEL: INNER JOIN read transaction -- table fence (SQLJCL -> SQLJCR).
+SQLSEL: INNER JOIN access path -- nested-loop scan (outer=4 row(s), inner=6 row(s)).
+L.LBL | L.CKEY | R.PAYLOAD
+C3 | Bb | exact
+C1 | aa | lower1
+C1 | aa | lower2
+C2 | AA | upper
+4 row(s) selected.
+SQLSEL-JE-CHAR-SCAN-END
+Selected area 1.
+Current area: 1
+  File: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLJNL.dbf  Recs: 4  Recno: 3
+JE_C1_numeric_left_cursor_restored:.T.
+Selected area 2.
+Current area: 2
+  File: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLJNR.dbf  Recs: 5  Recno: 5
+JE_C2_numeric_right_cursor_restored:.T.
+Selected area 3.
+Current area: 3
+  File: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLJCL.dbf  Recs: 4  Recno: 2
+JE_C3_char_left_cursor_restored:.T.
+Selected area 4.
+Current area: 4
+  File: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLJCR.dbf  Recs: 6  Recno: 6
+JE_C4_char_right_cursor_restored:.T.
+SQLSEL-JE-REFUSALS-BEGIN
+SQLSEL: joined table aliases must be distinct.
+SQLSEL: JOIN ON must compare one column from each table.
+SQLSEL-JE-REFUSALS-END
+SQLSEL-JE-ORACLE-BEGIN
+SQLITE: opened :memory:
+OK
+OK
+OK
+OK
+OK
+OK
+OK
+OK
+SQLSEL-JE-ON1-BEGIN
+LBL | PAYLOAD
+----+--------
+L1  | R1A    
+L1  | R1B    
+L3  | R3     
+SQLSEL-JE-ON1-END
+SQLSEL-JE-ON2-BEGIN
+LBL | PAYLOAD
+----+--------
+L1  | R1A    
+L1  | R1B    
+L3  | R3     
+SQLSEL-JE-ON2-END
+SQLSEL-JE-OC1-BEGIN
+LBL | CKEY | PAYLOAD
+----+------+--------
+C3  | Bb   | exact  
+C1  | aa   | lower1 
+C1  | aa   | lower2 
+C2  | AA   | upper  
+SQLSEL-JE-OC1-END
+SQLSEL-JE-OC2-BEGIN
+LBL | CKEY | PAYLOAD
+----+------+--------
+C3  | Bb   | exact  
+C1  | aa   | lower1 
+C1  | aa   | lower2 
+C2  | AA   | upper  
+SQLSEL-JE-OC2-END
+SQLITE: closed
+SQLSEL-JE-ORACLE-END
+Selected area 4.
+Current area: 4
+  File: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLJCR.dbf  Recs: 6  Recno: 6
+Closed.
+Selected area 3.
+Current area: 3
+  File: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLJCL.dbf  Recs: 4  Recno: 2
+Closed.
+Selected area 2.
+Current area: 2
+  File: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLJNR.dbf  Recs: 5  Recno: 5
+Closed.
+Selected area 1.
+Current area: 1
+  File: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLJNL.dbf  Recs: 4  Recno: 3
+Closed.
+ERASE: deleting 1 file(s) for table: SQLJNL
+  Deleted: SQLJNL.dbf
+ERASE complete. Deleted: 1, Failed: 0
+ERASE: deleting 4 file(s) for table: SQLJNR
+  Deleted: SQLJNR.dbf
+  Deleted: SQLJNR.cdx
+  Deleted: SQLJNR.cdx.meta
+  Deleted: SQLJNR.cdx.d  (3 entries)
+ERASE complete. Deleted: 4, Failed: 0
+ERASE: deleting 1 file(s) for table: SQLJCL
+  Deleted: SQLJCL.dbf
+ERASE complete. Deleted: 1, Failed: 0
+ERASE: deleting 4 file(s) for table: SQLJCR
+  Deleted: SQLJCR.dbf
+  Deleted: SQLJCR.cdx
+  Deleted: SQLJCR.cdx.meta
+  Deleted: SQLJCR.cdx.d  (3 entries)
+ERASE complete. Deleted: 4, Failed: 0
+Deleted visibility: HIDE (ON)
+SQLSEL-JE-END
+REGRESSION: path slot DBF was left at <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\DBF\SANDBOX by SQLSEL_JOIN_EDGES; restored to <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+REGRESSION: path slot INDEXES was left at <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\INDEXES\SANDBOX by SQLSEL_JOIN_EDGES; restored to <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\indexes
+REGRESSION: path slot LMDB was left at <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\LMDB\SANDBOX by SQLSEL_JOIN_EDGES; restored to <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\lmdb
+SQLSEL JOIN EDGES ORACLE: PASS -- 4/4 row sets equal SQLite; cursors 4/4; refusals 2/2; read transactions 4/4; caller lock preserved; access paths 4/4 (CDX seek 2, scan 2, hybrid 0); probe/candidate counts exact; cleanup 2/2.
+
+REGRESSION: L3 CATALOG ISOLATION ARM -- AFTER the suite
+  Script  : l3_catalog_isolation_arm.dts
+  Resolved: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts\l3_catalog_isolation_arm.dts
+  READ RULE: six markers must PRINT and all six read .T.
+  An errored marker prints NOTHING rather than going red, so
+  COUNT them. If L3_D1 is .F. the detector is blind and L3_G1
+  means nothing -- never credit G1 without D1.
+DOTSCRIPT: running <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts\l3_catalog_isolation_arm.dts
+Echo is OFF
+STOP_ON_ERROR: threshold set to OFF
+L3_L0_arm_started:.T.
+Deleted visibility: SHOW (OFF)
+SETPATH: DBF = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+Opened WORKSPACES (v64) : Record count 294
+Valid Index/Indices   : CDX, CNX
+VAR stored: prod_hw_before
+VAR stored: prod_name_before
+L3_L1_production_catalog_readable:.T.
+Closed.
+SETPATH: WORKSPACES = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\tmp\wscat_l3
+WORKSPACE DESTROY: no such workspace: L3DET2
+WORKSPACE DESTROY: no such workspace: L3DET1
+ERASE DIR: removed '<USERPROFILE>/AppData/Local/Temp/dev42_sqlsel_rt/data/tmp/wscat_l3' (3 entrie(s)).
+WORKSPACE NEW: handle 4  name L3DET1  parent 0  depth 0  WS_ID 1
+  Current workspace: L3DET1; area 0 (no table open). New tables join this workspace.
+Opened WORKSPACES (v64) : Record count 1
+Valid Index/Indices   : CDX, CNX
+VAR stored: scr_hw_1
+L3_D0_scratch_catalog_minted:.T.
+Closed.
+WORKSPACE NEW: handle 5  name L3DET2  parent 0  depth 0  WS_ID 2
+  Current workspace: L3DET2; area 0 (no table open). New tables join this workspace.
+Opened WORKSPACES (v64) : Record count 2
+Valid Index/Indices   : CDX, CNX
+VAR stored: scr_hw_2
+L3_D1_detector_sees_a_mint:.T.
+Closed.
+WORKSPACE DESTROY: handle 5  name L3DET2
+  Durable identity RETIRED: WS_ID 2 -- its live catalog row is now SUPERSEDED, so the name has no live row and a future WORKSPACE NEW L3DET2 will mint a FRESH WS_ID rather than adopt this one.
+  History kept: every row in the chain is still there and still readable. A destroyed workspace leaves a record, not a hole.
+  Handle 5 is NOT reused: a stale handle held by an area must resolve to 'gone' and never to somebody else.
+WORKSPACE DESTROY: handle 4  name L3DET1
+  Durable identity RETIRED: WS_ID 1 -- its live catalog row is now SUPERSEDED, so the name has no live row and a future WORKSPACE NEW L3DET1 will mint a FRESH WS_ID rather than adopt this one.
+  History kept: every row in the chain is still there and still readable. A destroyed workspace leaves a record, not a hole.
+  Handle 4 is NOT reused: a stale handle held by an area must resolve to 'gone' and never to somebody else.
+SETPATH: WORKSPACES = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+SETPATH: DBF = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+Opened WORKSPACES (v64) : Record count 294
+Valid Index/Indices   : CDX, CNX
+VAR stored: prod_hw_after
+L3_G1_production_high_water_unchanged:.T.
+L3_G2_production_bottom_row_is_the_same_row:.T.
+Closed.
+Deleted visibility: HIDE (ON)
+L3 CATALOG ISOLATION: PASS -- 6/6 markers true.
+REGRESSION: catalog restored to <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+
+  SQLSEL_JOIN_EDGES: PASS
+. SHUTDOWN: processing <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\bin\shutdown.ini
+
+# exit=0 elapsed=1s

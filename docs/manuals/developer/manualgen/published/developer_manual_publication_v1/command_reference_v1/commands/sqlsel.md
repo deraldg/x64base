@@ -53,7 +53,7 @@ Typed set-oriented SELECT and DML over open x64base work areas.
 - SQLSEL USAGE prints usage before open-table checks.
 - SQLSEL is the select verb; a leading SELECT keyword remains optional.
 - A statement names open tables inside the current workspace. SELECT restores the current area and source cursors and ignores SET FILTER/SET RELATION.
-- SELECT reads committed data. DML in one explicit transaction reads its own buffered writes; SELECT during that transaction remains a committed view.
+- SELECT outside a transaction reads committed data. Inside an explicit SQL transaction, SELECT and DML both read that transaction's staged rows (WM-5, 2026-12-05; graded against SQLite by SQLSEL_DML).
 - All JOIN forms are statement-scoped ad-hoc set matching. They do not consult a declared relation; every run reports its fence and access path.
 - Outer joins render produced-absent cells as &lt;UNMATCHED&gt; and report their extension counts. WHERE uses SQL three-valued logic for that absence.
 - CROSS JOIN takes no ON clause. Multi-join chains support INNER/LEFT/CROSS;
@@ -62,8 +62,8 @@ Typed set-oriented SELECT and DML over open x64base work areas.
 - COUNT/SUM/AVG/MIN/MAX; numeric blanks are skipped and reported.
 - Set operands require equal arity and compatible tuple types.
 - LIMIT reports how many rows remain rather than truncating silently.
-- DML reuses APPEND/REPLACE/DELETE semantics through TableBuffer + TBJ1 WAL.
-- Explicit BEGIN/COMMIT/ROLLBACK requires SET MODE SQL and is atomic for one target table only. NULL and memo-field DML refuse; DBF blanks remain values.
+- DML reuses APPEND/REPLACE/DELETE semantics through TableBuffer + TBJ2 WAL.
+- Explicit BEGIN/COMMIT/ROLLBACK requires SET MODE SQL and may span several tables, decided by one group-commit row (AIF-160). NULL is written only into a field declared NULL (AIF-169 P3b); x64 M(8) text memos are written copy-on-write (WM-10); token memos (M(16)), engine containers and non-x64 memos refuse 0A000. DBF blanks remain values.
 - The legacy predicate form was RETIRED 2026-09-09 (AIF-074, owner ruling).
 - COUNT carries that job -- COUNT FOR &lt;expr&gt;, COUNT LIST, COUNT VERBOSE -- and honours SET FILTER and SET DELETED as the logical rowset.
 

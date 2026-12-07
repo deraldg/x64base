@@ -1,0 +1,417 @@
+# DEV-42 SQLsel Internals
+
+```yaml
+page_id: DEV-42
+title: SQLsel Internals
+status: DRAFT
+review: PENDING
+anchor: ANCHOR-SQLSEL-SURFACE
+last_verified: 2026-12-06
+evidence_classes: [SOURCE, MEASURED]
+lane: AIF-169
+related_lanes: [AIF-074, AIF-159, AIF-160, AIF-168, AIF-177, AIF-181]
+```
+
+How the SQLsel engine is built: where the SQL core lives, how a statement is
+recognised and executed, how writes and transactions reach the house storage,
+what NULL and index use mean here, how the CLI and the ODBC driver reach it,
+what it refuses, and how it is tested. The user-facing surface is
+`docs/manuals/user/sqlsel.md`; this chapter is the engine underneath it.
+
+**This chapter was written from the source and from fresh measurements, not
+from memory.** Every `:line` cite was read at HEAD `13cde100c` (development,
+2026-12-06) out of `src/cli/sqlsel_statement.cpp` unless another file is named.
+The commit that carries this chapter adds a banner to
+`src/sqlsel/CMakeLists.txt` and changes no C++ file, so no cited line moves.
+
+The measurements are in `docs/manuals/developer/evidence/dev-42/`, taken on the
+Windows host (Windows 11, PowerShell 7, MSVC Release) on 2026-12-06 with
+`build\src\Release\dottalkpp.exe` (banner `ffc7c63c`, built after the last
+commit that touched the SQL core; `exe_currency.console.txt`).
+`capture_dev42.ps1` reproduces every file there. It runs the engine in a
+throwaway runtime root under `%TEMP%`, so nothing it does writes into
+`dottalkpp\data`, `dottalkpp\bin` or `build\`.
+
+## 1. Why this exists
+
+SQLsel answers SQL over the tables a DotTalk++ session already has open. It is
+not a second database: it reads open work areas, carries their declared field
+types in typed rows, evaluates through the house expression engine, and sends
+writes through the same table buffer, write-ahead journal, locks and COMMIT
+path the xBase commands use.
+
+- **One core, two front ends.** The CLI's `SQLSEL` verb and the ODBC driver
+  compile the same SQL core from one source list.
+- **Correct before fast.** Every statement reports its access path, its fence,
+  its sort and its LIMIT cut. Nothing is planned silently, and nothing is
+  planned cleverly either (section 6).
+- **Refusal is a feature.** Where the engine cannot be right it says so with a
+  corrective message and a SQLSTATE, rather than returning something plausible.
+
+## 2. Architecture
+
+### One core list, shared
+
+`cmake/X64baseSqlselCore.cmake` holds `X64BASE_SQLSEL_CORE_SOURCES`: the
+statement engine, the tuple builder, the `src/cli/expr/` expression engine and
+its date helpers, field validation, the commit and rollback cores, the group
+log, the field constraints, the row-key plan and the unique registry.
+
+- The ODBC driver builds it as a static library with `SQLSEL_CORE_ONLY=1`
+  (`x64base_add_sqlsel_core`), which drops the shell adapters.
+- The CLI compiles the same files through its own glob and the `sqlsel`
+  library (`src/sqlsel/CMakeLists.txt`: `mode.cpp` plus
+  `../cli/sqlsel_statement.cpp`), and checks at configure time that every
+  file in the core list is in `dottalkpp`
+  (`x64base_check_sqlsel_core_in_cli`). A file added to the core and missed
+  by the CLI stops the configure with its name.
+
+### No lexer, no planner
+
+There is no separate SQL lexer, parser or planner. `sqlsel_statement.cpp`
+recognises a statement by its leading word and finds clauses by keyword
+position at the top level (`find_kw` `:160`), cuts the text between them, and
+hands only predicates and projected expressions to the shared expression AST
+(`dottalk::expr::compile_where`, `src/cli/expr/parser.cpp`). The plan is the
+code path the clause shape selects; there is no cost model.
+
+### Headers and carriers
+
+| Header | Carries |
+| --- | --- |
+| `include/sqlsel/tuple_types.hpp` | `TupleColumn` (`:42`), `TupleCellKind {Present, ProducedAbsent, Null}` (`:70`), `kProducedAbsentMarker` (`:92`), `TupleRow` (`:110`) |
+| `include/sqlsel/query_result.hpp` | `QueryResult {ok, columns, rows}` (`:18-22`) |
+| `include/sqlsel/select_context.hpp` | `DiagnosticCode` and its SQLSTATE map (`:19-54`), `SelectContext`, `execute_select` (`:76`) |
+| `include/sqlsel/dml_context.hpp` | `create_dml_context` (`:48`, `:56`), `execute_dml_statement(DmlContext&, ...)` (`:60`), `DmlContextScope` (`:78`) |
+| `include/sqlsel/statement_result.hpp` | `StatementResult` and its kinds: NotAStatement, RowCount, TransactionControl, Refused |
+| `include/sqlsel/mode.hpp` | `SessionMode {Native, Sql, Other}` and its accessors |
+| `src/cli/sqlsel_statement.hpp` | the CLI entry points |
+| `src/cli/sqlsel_cli_hooks.hpp`, `src/cli/sqlsel_statement_cli.cpp` | the CLI-only operations (cursor focus and restore, slot lookup, SQL mode, SET INDEXTXN), linked by the CLI and never by the driver |
+
+### Entry points
+
+| Entry | Line | Called by |
+| --- | --- | --- |
+| `try_execute_statement` | `:6471` | `cmd_SQL_SELECT` (`src/cli/cmd_sql_select.cpp:197`) |
+| `execute_dml_statement(const std::string&)` | `:6440` | the line above; anything that is not DML or transaction control returns NotAStatement |
+| `execute_dml_statement(DmlContext&, ...)` | `:6465` | ODBC (`bindings/odbc/src/session.cpp:538`, `:569`, `:572`) |
+| `try_execute_select` | `:6260` (CLI wrapper `:6348`) | the statement path |
+| `execute_select(const SelectContext&, ...)` | `:6318` | ODBC (`session.cpp:738`), `REGRESSION SQLCONTEXT` |
+| `create_dml_context` | `:4625`, `:4632` | ODBC |
+| `print_statement_usage` | `:3265` | `SQLSEL USAGE`; the ONE copy of the grammar text |
+
+## 3. Statement flow
+
+### Dispatch
+
+`try_execute_statement` strips one trailing `;` (`statement_without_semicolon`
+`:4433`) and asks `execute_dml_statement` first; `run_dml_statement`
+(`:6359`) routes INSERT, UPDATE, DELETE, BEGIN, COMMIT and ROLLBACK. Anything
+else goes to `try_execute_select`, which splits a set expression
+(`split_set_expression` `:4289`). One term goes straight to
+`execute_select_term`.
+
+### A SELECT term (`execute_select_term`, `:3323`)
+
+1. A leading `SELECT` is optional (`:3333`); a statement is a SELECT because it
+   has a top-level `FROM`. No FROM and no SELECT returns false to the caller,
+   which now prints the retired-predicate-form error
+   (`cmd_sql_select.cpp:220`).
+2. `DISTINCT` is consumed (`:3351`).
+3. GROUP BY, HAVING or any aggregate call routes to `execute_aggregate_term`
+   (`:3383`, body `:2652`).
+4. Any non-bare select item, an `AS`, or a multi-key ORDER BY routes to
+   `execute_expression_projection` (`:3412`, body `:2528`).
+5. A `JOIN` in the FROM clause routes to `execute_join` (`:3510`).
+6. Otherwise the single-table path: resolve the table among OPEN work areas
+   (`:3547`; an unopened table is `UnknownTable`), take a reader lease
+   (`:3561`), build the projection, compile WHERE once (`:3667`), scan,
+   sort, cut, project.
+
+The single-table scan is two passes: pass 1 collects matching record numbers
+(and the sort key); pass 2 projects. That is what makes `LIMIT` cut the SORTED
+set. Only the fields the predicate references are decoded (`:3836`).
+`SET PARALLEL` partitions pass 1 across private `DbArea`s (`:3856` onward) and
+declines, with the reason printed, for subquery predicates, memo columns in the
+row, tables too small to partition, or a failed private open.
+
+### Joins
+
+- **Two tables** (`execute_join`, `:1231`): INNER, LEFT, RIGHT, FULL and
+  CROSS. A non-blocking two-table read fence is taken before either table is
+  read; contention refuses the statement. WHERE runs AFTER outer extension.
+- **Chains of three or more** (`parse_multi_join_clause` `:833`,
+  `execute_multi_join` `:1044`): INNER, LEFT and CROSS stages only; a RIGHT or
+  FULL stage is refused at parse time.
+- The access path is always reported: `CDX seek`, `hybrid CDX seek +
+  nested-loop scan`, or `nested-loop scan` (`:1706-1724`). See section 6.
+
+### Aggregates
+
+`find_aggregate_calls` (`:1842`) and `parse_aggregate_item` (`:1877`) accept
+COUNT, SUM, AVG, MIN and MAX over one column OR one expression; only `COUNT(*)`
+accepts `*`. Numeric aggregates skip blank and NULL cells and report the
+contributing, blank and NULL split. Measured: `SUM(GPA+1) AS S1,SUM(GPA) AS
+S0,COUNT(*) AS N` over the x64 student sample returns `788.740000 | 588.74 |
+200`; `SUM(*)` refuses (`select_transcript.console.txt`). A computed number
+prints with more decimals than a stored column's declared width.
+
+### Set operations
+
+`apply_set_operation` (`:4383`). INTERSECT binds tighter than UNION and EXCEPT
+(`:6288`). Operands need equal column counts and compatible column families.
+ORDER BY or LIMIT on a set expression is refused (`:6273`; measured).
+
+### Subqueries
+
+`materialize_subquery` (`:2082`), `evaluate_sql_predicate` (`:2200`). Scalar,
+IN, NOT IN, EXISTS and NOT EXISTS, correlated or not. An uncorrelated subquery
+is evaluated once and IN probes a hash set (`:2309`); a correlated one reports
+its evaluation count. A subquery over a JOINED outer scope is refused
+(`:3512`).
+
+## 4. Writes and transactions
+
+### The DML context
+
+Every write runs inside a `DmlContext`: the CLI uses a default one; the ODBC
+driver creates its own per connection (`create_dml_context`), with its own
+table resolver, buffers, journals and transaction. `DmlContextScope` makes one
+current for the length of a call.
+
+### INSERT, UPDATE, DELETE
+
+`execute_insert_statement` (`:5917`), `execute_update_statement` (`:6056`),
+`execute_delete_statement` (`:6187`). Rows are staged through the typed
+TableBuffer and the TBJ2 write-ahead journal (`stage_dml_rows` `:5731`).
+
+- INSERT needs an explicit field list; several VALUES groups are allowed.
+- UPDATE and DELETE without WHERE refuse (`:6079`, `:6196`; DELETE measured).
+- DELETE is logical; it does not PACK.
+- A declared PRIMARY key cannot be written; keys are minted at append.
+- A value is validated against the field's type and constraints before
+  anything is staged, so a statement refused on a later column leaves nothing.
+
+### Transactions
+
+`BEGIN` requires SQL mode (`:6366`) so a native COMMIT cannot bypass SQLsel's
+state. Each table the transaction writes enlists (`enlist_sql_transaction`
+`:4924`) with its own buffer and journal; `commit_sql_transaction` (`:5014`)
+hands them all to `cli::commit::commit_group` (`:5094`), where ONE group-log
+row decides every member (AIF-160). A crash before that row leaves none
+applied. `rollback_sql_transaction` (`:4888`) discards the staged work.
+
+Outside an explicit transaction each DML statement autocommits for its one
+table. A refused autocommit commit HOLDS its work and refuses new DML until
+the user ends it (`:4523` onward).
+
+### What a SELECT sees inside a transaction (WM-5)
+
+A table this transaction has written is read whole with its staged rows folded
+in (`table_has_staged_changes` `:3710`, `overlay_staged_rows` `:5784`), and
+WHERE, ORDER BY, LIMIT, DISTINCT and COUNT(*) run over those rows. A table with
+nothing staged takes the file scan. Two-table joins over staged rows route
+through the multi-join executor, so RIGHT and FULL over staged rows refuse
+(`:1313-1317`; per source, not measured here). Measured: `SQLSEL_DML` stages an
+UPDATE, an INSERT and a DELETE, then SELECTs, and grades that row set against
+the same transaction run inside SQLite (its `S2` and `O2` blocks,
+`regression_SQLSEL_DML.console.txt`). Introduced by `bd7316d4b` (owner option
+D3-1).
+
+### Diagnostics and SQLSTATEs
+
+Every refusal is a `Diagnostic` with a `DiagnosticCode`, mapped to a SQLSTATE in
+`include/sqlsel/select_context.hpp:36-54`:
+
+| Code | SQLSTATE | Code | SQLSTATE |
+| --- | --- | --- | --- |
+| Information | 01000 | ConstraintViolation | 23000 |
+| Syntax | 42000 | StringTruncation | 22001 |
+| UnknownTable | 42S02 | TransactionState | 25000 |
+| UnknownColumn | 42S22 | NumericOutOfRange | 22003 |
+| Unsupported | 0A000 | InvalidCharacterValue | 22018 |
+| LockConflict | 40001 | InvalidDatetimeFormat | 22007 |
+| AccessDenied | HY000 | Evaluation | 22000 |
+| Internal and anything else | HY000 | | |
+
+The CLI prints the text as a `SQLSEL:` line. The structured result reaches
+stderr only when `X64BASE_SQLSEL_RESULT_TRACE` is set (`:6422`), which is what
+the WM-2 seam ctest grades.
+
+## 5. NULL and type rules
+
+- **A blank is a value, never NULL.** Measured: `WHERE MAJOR IS NULL` keeps no
+  rows of the student sample.
+- **Outer-join absence is `ProducedAbsent`**, printed `<UNMATCHED>`. It
+  satisfies `IS NULL`, and `= NULL` is UNKNOWN. Measured on a LEFT JOIN whose
+  key never matches: `IS NULL` keeps every left-extended row, `= NULL` keeps
+  none.
+- **WHERE keeps only TRUE**; FALSE and UNKNOWN both drop the row
+  (`evaluate_tuple_predicate` `:695`, `:712`).
+- **Stored NULL** exists only in a field declared NULL at CREATE (AIF-169
+  P1/P3a/P3b). Writing NULL into any other field refuses, naming it
+  (`store_null_into` `:5206`).
+- **ORDER BY ... NULLS FIRST | NULLS LAST** (`parse_order_modifiers` `:351`,
+  `sql_order_before` `:327`); measured, the sort report names the choice.
+- **Dates and datetimes on write**: an ISO date is converted to `YYYYMMDD`
+  (`iso_date_to_dtos` `:5226`) and then validated like any other; an ISO
+  datetime with a zone is converted to UTC (`iso_datetime_to_stamp` `:5286`),
+  and a non-zero fractional second is refused rather than dropped.
+- **Memo writes** (WM-10, per source): text into an x64 `M(8)` memo is written
+  copy-on-write; token memos (`M(16)`), engine containers and non-x64 memos
+  refuse `0A000` (`memo_field_writable` `:5413`).
+
+## 6. Index use
+
+Narrow, and stated rather than implied:
+
+- **Single-table WHERE and ORDER BY never use an index.** The scan reads every
+  record and ORDER BY always materializes and sorts; the engine's own comment
+  defers an index-ordered path (`:4266-4268`). Measured: `ORDER BY GPA ASC
+  NULLS LAST -- materialized sort over 200 matching row(s)`. OI-063.
+- **The JOIN inner side** is probed with `seek()` when its ON field is the
+  ACTIVE tag of an attached CDX index (`:1483-1494`); every landed row is
+  re-verified against the ON comparison, and a probe that cannot serve an
+  outer row falls back to scanning for that row (the "hybrid" report). The
+  comment at `:1228-1229` says CDX/LMDB; the gate is `isCdx()` only. OI-064.
+- **Join chains** are always nested-loop.
+- **An index-NONE build** (`DOTTALK_INDEX_MODE NONE`) compiles the probe out
+  (`DOTTALK_HAS_XINDEX`), so every join scans.
+
+The CDX-seek path is exercised by `SQLSEL_INNER_JOIN`, `SQLSEL_LEFT_JOIN` and
+`SQLSEL_JOIN_FAMILY`, which pin seek and scan parity. The dev-42 transcript's
+joins ran nested-loop (no active tag on the inner table).
+
+## 7. The CLI and SQL mode
+
+- `SQLSEL` is registered in `src/cli/shell_commands.cpp:460` and handled by
+  `cmd_SQL_SELECT` (`src/cli/cmd_sql_select.cpp:160`): `SQLSEL USAGE` prints the
+  grammar before any open-table check; anything else goes to
+  `try_execute_statement`.
+- `SET MODE NATIVE | SQL | OTHER` (`src/cli/cmd_set.cpp:734-736`) sets a
+  process-wide mode (`src/sqlsel/mode.cpp`). In SQL mode a bare `SELECT`
+  routes to SQLSEL, REL and SET RELATION are blocked, relation auto-refresh is
+  off (`src/cli/set_relations.cpp:922`), and native expression fallback is
+  refused (`src/cli/shell_api.cpp:315`, `:348`, `:398-400`). `SQLSEL` itself
+  works in every mode.
+- A SELECT restores the current area and every source record pointer
+  (`keep_current_area` `:3681`). Measured: `RECNO()` is the same before and
+  after the transcript's statements.
+- SQLsel never reads `SET FILTER` or `SET RELATION`.
+
+## 8. The ODBC seam
+
+The driver calls `execute_select` with a `SelectContext` (its own table
+resolver and field decoder, its own lock owner) and `execute_dml_statement`
+with its own `DmlContext`. Nothing is printed; results and diagnostics come
+back as structures. The driver side is DEV-37
+(`docs/manuals/developer/dev/dev-37-odbc-driver.md`); the seam's history and
+rulings are in `docs/maintenance/X64BASE_ODBC_SQLSEL_SEAM_HANDOFF_V1.md`,
+re-anchored to `13cde100c` by this chapter's commit.
+
+## 9. Supported and refused surface
+
+| Area | Supported | Refused, with a message | Not implemented |
+| --- | --- | --- | --- |
+| Statements | SELECT (keyword optional), INSERT, UPDATE, DELETE, BEGIN [TRANSACTION], COMMIT, ROLLBACK | BEGIN outside SQL mode | DDL, `INSERT ... SELECT`, parameter markers |
+| Select list | `*`, columns, `t.col`, typed expressions with `AS`, DISTINCT | | |
+| FROM | one open table, alias; joins below | a table not OPEN | `workspace.table`, quoted identifiers |
+| Joins | two-table INNER/LEFT/RIGHT/FULL/CROSS; INNER/LEFT/CROSS chains; composite ON | RIGHT/FULL in a chain; RIGHT/FULL over staged rows | |
+| WHERE | three-valued; IS [NOT] NULL, CASE, COALESCE/NVL/IFNULL, LIKE, BETWEEN, INLIST and the xBase function library | | |
+| Grouping | GROUP BY, HAVING, COUNT/SUM/AVG/MIN/MAX over a column or expression | `SUM(*)` and the like; unsupported aggregates | |
+| Ordering | ORDER BY multi-key, ASC/DESC, NULLS FIRST/LAST; LIMIT | ORDER BY or LIMIT on a set expression | OFFSET, TOP |
+| Sets | UNION [ALL], INTERSECT, EXCEPT | INTERSECT ALL; mismatched operands | |
+| Subqueries | scalar, IN, NOT IN, EXISTS, NOT EXISTS, correlated or not | over a joined outer scope | |
+| Writes | as section 4 | UPDATE/DELETE without WHERE; NULL into a non-NULL field; PRIMARY key writes; memos other than x64 `M(8)` | |
+| Planning | reported access paths | | EXPLAIN, cost-based planning, single-table index use |
+
+## 10. Testing and evidence
+
+**Registered specs.** Every SQLsel script in `dottalkpp/data/scripts/sqlsel_*`
+is registered in `kRegressionSpecs` (`src/cli/cmd_regression.cpp`), plus
+`SQLMODE_SMOKE` for mode routing. Most compare marked SQLsel row sets against
+an in-run SQLite oracle over identical data and pin the access-path, fence,
+cursor and refusal lines. `SQLSEL_CASCADE` (AIF-169) compares SQLsel against
+SQLite over the shipped Cascade ERP bundle, both sides selecting from the same
+sealed data. `REGRESSION SQLCONTEXT` runs the context API in-process on two
+throwaway roots.
+
+**ctests.** `dottalkpp_sqlsel_statement_result_seam_test` (WM-2: kinds,
+affected counts and SQLSTATEs from the real CLI) and `odbc_standalone_sqlsel`
+(the core with no shell).
+
+**Measured for this chapter** (all PASS):
+
+| Evidence | What |
+| --- | --- |
+| `regression_SQLMODE_SMOKE`, `regression_SQLSEL_*` | every registered spec, one console file each |
+| `regression_SQLCONTEXT` | the context API |
+| `ctest_sqlsel_statement_result_seam` | run by hand with WORK in `%TEMP%` |
+| `ctest_odbc_standalone_sqlsel` | `build/odbc-check` exe |
+| `select_transcript` | filter + ORDER BY + LIMIT, COUNT(*), INNER JOIN, GROUP BY with AVG, produced absence vs NULL, blank vs NULL, SUM over an expression, NULLS LAST, three refusals, cursor restored |
+| `exe_currency`, `exe_banner_and_paths` | which exe, and that it is current for the core |
+
+The Cascade capture has the fictional ERP data's person-name columns replaced
+by `<NAME>`; its header says so.
+
+## 11. Known gaps
+
+1. **No index for single-table queries** (section 6; OI-063).
+2. **The join probe is CDX-only** despite its comment (OI-064).
+3. **Stale comments in the engine**, one of which reaches readers: the
+   `@dottalk.usage` notes in `src/cli/cmd_sql_select.cpp:56-57` still say a
+   SELECT in a transaction is a committed view, and that text feeds HELP and the
+   generated command-reference page (OI-065). Others: `:14` and `:262-263`
+   ("bare column names only"), the unreachable message at `:3610-3611`, the
+   retired predicate path at `:3338` and `src/cli/sqlsel_statement.hpp:29`,
+   TBJ1 at `sqlsel_statement.hpp:14`.
+4. **Empty banner fields.** `owns:` is blank in `src/sqlsel/mode.cpp`,
+   `sqlsel_statement.cpp`, `sqlsel_statement.hpp`, `cmd_sql_select.cpp` (and
+   its `lane:`), `tuple_builder.cpp` and the `src/cli/expr/` files; `lane:` is
+   blank in `include/sqlsel/tuple_types.hpp`.
+5. **One transaction per process in the CLI.** The default DML context is a
+   process singleton; only the ODBC driver creates per-connection contexts.
+6. **Not measured here:** the CDX seek in a hand transcript, RIGHT/FULL over
+   staged rows, the WM-10 memo writes, WSL, and an index-NONE build.
+7. **The registry's prose lags.** Several `kRegressionSpecs` summaries still say
+   "explicit-run pending mutation proof"; whether each is in the curated suite
+   was not checked here.
+
+## 12. Where to look
+
+- `src/cli/sqlsel_statement.cpp` -- the engine; `print_statement_usage` is the
+  grammar.
+- `cmake/X64baseSqlselCore.cmake` -- what the core is.
+- `include/sqlsel/` -- the carriers, contexts and SQLSTATE map.
+- `src/cli/cmd_sql_select.cpp`, `src/sqlsel/mode.cpp`, `src/cli/shell_api.cpp`
+  -- the CLI side.
+- `docs/manuals/user/sqlsel.md` -- the user surface.
+- `docs/maintenance/SQLSEL_PDLC_LANE_V1.md` -- the lane, its rulings and phases.
+- `docs/maintenance/X64BASE_ODBC_SQLSEL_SEAM_HANDOFF_V1.md`, DEV-37 -- the ODBC
+  seam.
+- `docs/maintenance/AIF169_CASCADE_DIFFERENTIAL_LANE_V1.md` -- the Cascade oracle.
+- `labtalk/registries/projects.yaml`, `project.x64base.sqlsel`.
+- `coordination/OPEN_ITEMS.md` -- OI-062 (an x64 open creates a missing `.dtx`;
+  why the evidence runs on a copy), OI-063, OI-064, OI-065.
+
+## 13. Measuring
+
+No count is stated above that cannot be re-measured. Run from the clone root in
+64-bit PowerShell 7.
+
+| Quantity | Command |
+| --- | --- |
+| Everything in the evidence folder | `pwsh -NoProfile -File docs/manuals/developer/evidence/dev-42/capture_dev42.ps1` |
+| The core list | `Select-String cmake/X64baseSqlselCore.cmake -Pattern '^\s+src/'` |
+| The registered SQLsel specs | `REGRESSION LIST` in the CLI, or `git grep -n 'sqlsel_.*\.dts' -- src/cli/cmd_regression.cpp` |
+| One spec | `REGRESSION RUN SQLSEL_INNER_JOIN` (inside a throwaway root; see below) |
+| The grammar | `SQLSEL USAGE` |
+| The SQLSTATE map | `include/sqlsel/select_context.hpp`, `sqlstate()` |
+| Is the exe current for the core | `git log -1 -- (cmake/X64baseSqlselCore.cmake list) src/cli/sqlsel_statement.cpp include/sqlsel` against the exe's banner commit; see `exe_currency.console.txt` |
+
+**Rerunning safely.** The specs create SANDBOX fixtures, back up and restore the
+workspace catalog, and `SQLSEL_CASCADE` opens its SQLite carrier read-write.
+Run on the live data root, they write there. `capture_dev42.ps1` copies the
+exe, its DLLs and the needed data into `%TEMP%\dev42_sqlsel_rt` and runs there;
+the seam ctest is run with its WORK in `%TEMP%` for the same reason. The script
+writes its console files beside itself and nowhere else in the tree.

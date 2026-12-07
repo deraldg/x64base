@@ -1,0 +1,10 @@
+# command: git rev-parse / git log -1 -- <core> / git diff --stat ffc7c63c HEAD -- <core> / git status --porcelain -- <core>
+# captured: 2026-12-06T20:07:43 on Microsoft Windows NT 10.0.26300.0, PowerShell 7.6.5
+
+HEAD:               13cde100c24fefa58f362c3d6ad7ff4eb98d4946 development
+origin/development: 13cde100c24fefa58f362c3d6ad7ff4eb98d4946
+exe:                D:\code\ccode\build\src\Release\dottalkpp.exe  LastWriteTime=2026-12-06T15:59:35
+exe in temp root:   <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\bin\dottalkpp.exe
+last commit touching the SQL core (29 paths): c53e59e04 2026-12-06 09:10:17 -0800
+core diff from the exe's stamped commit ffc7c63c to HEAD (empty = none):
+working-tree modifications on the core (empty = none):

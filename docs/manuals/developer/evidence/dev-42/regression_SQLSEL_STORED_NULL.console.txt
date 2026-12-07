@@ -1,0 +1,659 @@
+# command: cd <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data; $env:X64BASE_SQLSEL_RESULT_TRACE='0'; <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\bin\dottalkpp.exe --script <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\regression_SQLSEL_STORED_NULL.dts
+# captured: 2026-12-06T20:07:55 on Microsoft Windows NT 10.0.26300.0, PowerShell 7.6.5
+
+# script:
+#   REGRESSION RUN SQLSEL_STORED_NULL
+
+[32mINIT: Paths
+  BIN        : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\bin
+  DATA       : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data
+  DBF        : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf
+  INDEXES    : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\indexes
+  LMDB       : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\lmdb
+  WORKSPACES : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+  SCHEMAS    : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\schemas
+  PROJECTS   : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\projects
+  SCRIPTS    : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts
+  TESTS      : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\tests
+  HELP       : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\help
+  LOGS       : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\logs
+  SYS        : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\sys
+  TMP        : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\tmp
+INIT: processing system .ini <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\bin\dottalkpp.ini
+INIT: processing user .ini <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+dottalk++ beta 1.d, ffc7c63c  (Dec 06 2026 15:59:35)
+DotTalk++ build Dec 06 2026 15:59:35
+SQLite available: 1, version: 3.50.4
+[0m         [33m*[0m
+[0m         [32m^[0m
+[0m        [32m^[31mo[32m^[0m
+[0m       [32m^^[36m#[32m^^[0m
+[0m      [32m^^^[33m*[32m^^^[0m
+[0m     [32m^^[33m+[32m^^^^^^[0m
+[0m    [32m^^^^^[31mo[32m^^^^^[0m
+[0m   [32m^^^[36m#[32m^^^^^[33m+[32m^^^[0m
+[0m  [32m^^[31mo[32m^^^^[33m*[32m^^^^^^^[0m
+[0m [32m^^^^^[33m+[32m^^^^^^[31mo[32m^^^^[0m
+[32m^^^^[36m#[32m^^^^[31mo[32m^^^^[33m+[32m^^^^[0m
+[0m         [37m|||[0m
+[0m         [37m|||[0m
+EDU_BIBLETALK QUOTE failed: BibleTalk SQLite seed not found. Tried:
+  biblebase\biblebase.sqlite
+  data\biblebase\biblebase.sqlite
+  biblebase\bible_kjv_x64.sqlite
+  data\biblebase\bible_kjv_x64.sqlite
+  bible_kjv_x64_rdbms\bible_kjv_x64.sqlite
+  data\bible_kjv_x64_rdbms\bible_kjv_x64.sqlite
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. 
+REGRESSION: L3 CATALOG ISOLATION ARM -- BEFORE the suite
+  Script  : l3_catalog_isolation_arm.dts
+  Resolved: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts\l3_catalog_isolation_arm.dts
+  READ RULE: six markers must PRINT and all six read .T.
+  An errored marker prints NOTHING rather than going red, so
+  COUNT them. If L3_D1 is .F. the detector is blind and L3_G1
+  means nothing -- never credit G1 without D1.
+DOTSCRIPT: running <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts\l3_catalog_isolation_arm.dts
+Echo is OFF
+STOP_ON_ERROR: threshold set to OFF
+L3_L0_arm_started:.T.
+Deleted visibility: SHOW (OFF)
+SETPATH: DBF = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+Opened WORKSPACES (v64) : Record count 294
+Valid Index/Indices   : CDX, CNX
+VAR stored: prod_hw_before
+VAR stored: prod_name_before
+L3_L1_production_catalog_readable:.T.
+Closed.
+SETPATH: WORKSPACES = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\tmp\wscat_l3
+WORKSPACE DESTROY: no such workspace: L3DET2
+WORKSPACE DESTROY: no such workspace: L3DET1
+ERASE DIR: removed '<USERPROFILE>/AppData/Local/Temp/dev42_sqlsel_rt/data/tmp/wscat_l3' (3 entrie(s)).
+WORKSPACE NEW: handle 2  name L3DET1  parent 0  depth 0  WS_ID 1
+  Current workspace: L3DET1; area 0 (no table open). New tables join this workspace.
+Opened WORKSPACES (v64) : Record count 1
+Valid Index/Indices   : CDX, CNX
+VAR stored: scr_hw_1
+L3_D0_scratch_catalog_minted:.T.
+Closed.
+WORKSPACE NEW: handle 3  name L3DET2  parent 0  depth 0  WS_ID 2
+  Current workspace: L3DET2; area 0 (no table open). New tables join this workspace.
+Opened WORKSPACES (v64) : Record count 2
+Valid Index/Indices   : CDX, CNX
+VAR stored: scr_hw_2
+L3_D1_detector_sees_a_mint:.T.
+Closed.
+WORKSPACE DESTROY: handle 3  name L3DET2
+  Durable identity RETIRED: WS_ID 2 -- its live catalog row is now SUPERSEDED, so the name has no live row and a future WORKSPACE NEW L3DET2 will mint a FRESH WS_ID rather than adopt this one.
+  History kept: every row in the chain is still there and still readable. A destroyed workspace leaves a record, not a hole.
+  Handle 3 is NOT reused: a stale handle held by an area must resolve to 'gone' and never to somebody else.
+WORKSPACE DESTROY: handle 2  name L3DET1
+  Durable identity RETIRED: WS_ID 1 -- its live catalog row is now SUPERSEDED, so the name has no live row and a future WORKSPACE NEW L3DET1 will mint a FRESH WS_ID rather than adopt this one.
+  History kept: every row in the chain is still there and still readable. A destroyed workspace leaves a record, not a hole.
+  Handle 2 is NOT reused: a stale handle held by an area must resolve to 'gone' and never to somebody else.
+SETPATH: WORKSPACES = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+SETPATH: DBF = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+Opened WORKSPACES (v64) : Record count 294
+Valid Index/Indices   : CDX, CNX
+VAR stored: prod_hw_after
+L3_G1_production_high_water_unchanged:.T.
+L3_G2_production_bottom_row_is_the_same_row:.T.
+Closed.
+Deleted visibility: HIDE (ON)
+L3 CATALOG ISOLATION: PASS -- 6/6 markers true.
+REGRESSION: catalog restored to <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+REGRESSION: running SQLSEL_STORED_NULL
+  Script: sqlsel_stored_null_regression.dts
+  Resolved: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts\sqlsel_stored_null_regression.dts
+DOTSCRIPT: running <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts\sqlsel_stored_null_regression.dts
+Echo is OFF
+STOP_ON_ERROR: threshold set to OFF
+SETPATH: DBF = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\DBF\SANDBOX
+SETPATH: INDEXES = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\INDEXES\SANDBOX
+SETPATH: LMDB = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\LMDB\SANDBOX
+REL: cleared all
+Closed.
+ERASE: Table not found: SN_X.dbf
+ERASE: Table not found: SN_R.dbf
+ERASE: Table not found: SN_V.dbf
+Created <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\DBF\SANDBOX\SN_X.dbf [X64]
+Opened <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SN_X.dbf with 0 records.
+Closed.
+Created <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\DBF\SANDBOX\SN_R.dbf [X64]
+Opened <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SN_R.dbf with 0 records.
+Closed.
+Created <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\DBF\SANDBOX\SN_V.dbf [VFP]
+Opened <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SN_V.dbf with 0 records.
+Closed.
+Selected area 1.
+Current area: 1
+Opened SN_X (v64) : Record count 6
+Valid Index/Indices   : CDX, CNX
+Selected area 2.
+Current area: 2
+Opened SN_R (v64) : Record count 4
+Valid Index/Indices   : CDX, CNX
+Selected area 3.
+Current area: 3
+Opened SN_V (vfp) : Record count 3
+Valid Index/Indices   : CNX, INX
+NOINDEX: auto-attach skipped (physical order).
+SN-S01-BEGIN
+ID | NAME | QTY | GRP
+1 | alpha | 5 | A
+2 | .NULL. | 3 | A
+3 |  | .NULL. | B
+4 | delta | .NULL. | .NULL.
+5 | echo | 7 | .NULL.
+6 | alpha | 2 | B
+6 row(s) selected.
+SN-S01-END
+SN-S02-BEGIN
+ID
+2
+1 row(s) selected.
+SN-S02-END
+SN-S03-BEGIN
+ID
+1
+3
+4
+5
+6
+5 row(s) selected.
+SN-S03-END
+SN-S04-BEGIN
+ID
+2
+6
+2 row(s) selected.
+SN-S04-END
+SN-S05-BEGIN
+ID
+1
+5
+2 row(s) selected.
+SN-S05-END
+SN-S06-BEGIN
+SQLSEL: expression projection evaluated 6 typed TupleRow source row(s).
+ID | NM | BAND
+1 | alpha | HI
+2 | none | LO
+3 |  | Q-NULL
+4 | delta | Q-NULL
+5 | echo | HI
+6 | alpha | LO
+6 row(s) selected.
+SN-S06-END
+SN-S07-BEGIN
+SQLSEL: N_GRP aggregate -- 4 of 6 row(s) carried a value; 2 NULL.
+SQLSEL: N_QTY aggregate -- 4 of 6 row(s) carried a value; 2 NULL.
+SQLSEL: T aggregate -- 4 of 6 row(s) carried a value; 2 NULL.
+SQLSEL: LO aggregate -- 4 of 6 row(s) carried a value; 2 NULL.
+SQLSEL: HI aggregate -- 4 of 6 row(s) carried a value; 2 NULL.
+SQLSEL: aggregation produced 1 group row(s) from 6 source row(s).
+N_ALL | N_GRP | N_QTY | T | LO | HI
+6 | 4 | 4 | 17 | 2 | 7
+1 row(s) selected.
+SN-S07-END
+SN-S08-BEGIN
+SQLSEL: aggregate ORDER BY GRP ASC -- materialized sort over 3 group(s).
+SQLSEL: T aggregate -- 4 of 6 row(s) carried a value; 2 NULL.
+SQLSEL: aggregation produced 3 group row(s) from 6 source row(s).
+GRP | N | T
+.NULL. | 2 | 7
+A | 2 | 8
+B | 2 | 2
+3 row(s) selected.
+SN-S08-END
+SN-S09-BEGIN
+SQLSEL: aggregate ORDER BY GRP DESC -- materialized sort over 3 group(s).
+SQLSEL: aggregation produced 3 group row(s) from 6 source row(s).
+GRP | N
+B | 2
+A | 2
+.NULL. | 2
+3 row(s) selected.
+SN-S09-END
+SN-S10-BEGIN
+SQLSEL: T aggregate -- 0 of 1 row(s) carried a value; 1 NULL.
+SQLSEL: aggregation produced 1 group row(s) from 1 source row(s).
+GRP | T
+.NULL. | .NULL.
+1 row(s) selected.
+SN-S10-END
+SN-S11-BEGIN
+SQLSEL: DISTINCT reduced 6 row(s) to 3 row(s).
+GRP
+A
+B
+.NULL.
+3 row(s) selected.
+SN-S11-END
+SN-S12-BEGIN
+ID | QTY
+3 | .NULL.
+4 | .NULL.
+6 | 2
+2 | 3
+1 | 5
+5 | 7
+6 row(s) selected.
+SQLSEL: ORDER BY QTY ASC -- materialized sort over 6 matching row(s).
+SN-S12-END
+SN-S13-BEGIN
+ID | QTY
+5 | 7
+1 | 5
+2 | 3
+6 | 2
+3 | .NULL.
+4 | .NULL.
+6 row(s) selected.
+SQLSEL: ORDER BY QTY DESC -- materialized sort over 6 matching row(s).
+SN-S13-END
+SN-S14-BEGIN
+ID | QTY
+6 | 2
+2 | 3
+1 | 5
+5 | 7
+3 | .NULL.
+4 | .NULL.
+6 row(s) selected.
+SQLSEL: ORDER BY QTY ASC NULLS LAST -- materialized sort over 6 matching row(s).
+SN-S14-END
+SN-S15-BEGIN
+ID | QTY
+3 | .NULL.
+4 | .NULL.
+5 | 7
+1 | 5
+2 | 3
+6 | 2
+6 row(s) selected.
+SQLSEL: ORDER BY QTY DESC NULLS FIRST -- materialized sort over 6 matching row(s).
+SN-S15-END
+SN-S16-BEGIN
+SQLSEL: ORDER BY 2 result column(s) -- materialized sort over 6 row(s).
+SQLSEL: expression projection evaluated 6 typed TupleRow source row(s).
+ID | NM | GRP
+2 | none | A
+1 | alpha | A
+6 | alpha | B
+3 |  | B
+5 | echo | .NULL.
+4 | delta | .NULL.
+6 row(s) selected.
+SN-S16-END
+SN-S17-BEGIN
+SQLSEL: INNER JOIN read transaction -- table fence (SN_R -> SN_X).
+SQLSEL: INNER JOIN access path -- nested-loop scan (outer=6 row(s), inner=4 row(s)).
+X.ID | R.LABEL
+1 | grpA
+2 | grpA
+3 | grpB
+6 | grpB
+4 row(s) selected.
+SN-S17-END
+SN-S18-BEGIN
+SQLSEL: LEFT JOIN read transaction -- table fence (SN_R -> SN_X).
+SQLSEL: LEFT JOIN access path -- nested-loop scan (outer=6 row(s), inner=4 row(s)).
+SQLSEL: LEFT JOIN left-extended 2 row(s) with <UNMATCHED> right-side cells.
+X.ID | X.GRP | R.LABEL
+1 | A | grpA
+2 | A | grpA
+3 | B | grpB
+4 | .NULL. | <UNMATCHED>
+5 | .NULL. | <UNMATCHED>
+6 | B | grpB
+6 row(s) selected.
+SN-S18-END
+SN-S19-BEGIN
+SQLSEL: LEFT JOIN read transaction -- table fence (SN_R -> SN_X).
+SQLSEL: LEFT JOIN access path -- nested-loop scan (outer=6 row(s), inner=4 row(s)).
+SQLSEL: LEFT JOIN left-extended 2 row(s) with <UNMATCHED> right-side cells.
+X.ID | R.LABEL
+4 | <UNMATCHED>
+5 | <UNMATCHED>
+1 | grpA
+2 | grpA
+3 | grpB
+6 | grpB
+6 row(s) selected.
+SN-S19-END
+SN-S20-BEGIN
+SQLSEL: LEFT JOIN read transaction -- table fence (SN_R -> SN_X).
+SQLSEL: LEFT JOIN access path -- nested-loop scan (outer=4 row(s), inner=6 row(s)).
+SQLSEL: LEFT JOIN left-extended 2 row(s) with <UNMATCHED> right-side cells.
+R.LABEL | X.ID
+grpA | 1
+grpA | 2
+grpB | 3
+grpB | 6
+nogrp | <UNMATCHED>
+grpC | <UNMATCHED>
+6 row(s) selected.
+SN-S20-END
+SN-S21-BEGIN
+SQLSEL: LEFT JOIN read transaction -- table fence (SN_R -> SN_X).
+SQLSEL: LEFT JOIN access path -- nested-loop scan (outer=6 row(s), inner=4 row(s)).
+SQLSEL: LEFT JOIN left-extended 2 row(s) with <UNMATCHED> right-side cells.
+X.ID | R.LABEL
+3 | grpB
+4 | <UNMATCHED>
+2 row(s) selected.
+SN-S21-END
+SN-S22-BEGIN
+ID | NOTE
+1 | kept
+2 | .NULL.
+3 | 
+3 row(s) selected.
+SN-S22-END
+SN-S23-BEGIN
+ID
+2
+1 row(s) selected.
+SN-S23-END
+SN-S24-BEGIN
+SQLSEL: multi-join read transaction -- table fence (SN_R -> SN_V -> SN_X).
+SQLSEL: INNER JOIN stage 1 access path -- nested-loop scan (outer=6 row(s), inner=4 row(s), output=4).
+SQLSEL: LEFT JOIN stage 2 access path -- nested-loop scan (outer=4 row(s), inner=3 row(s), output=4).
+X.ID | R.LABEL | V.NOTE
+1 | grpA | kept
+2 | grpA | .NULL.
+3 | grpB | 
+6 | grpB | <UNMATCHED>
+4 row(s) selected.
+SN-S24-END
+SN-REFUSALS-BEGIN
+SQLSEL: ORDER BY NULLS must be followed by FIRST or LAST.
+SQLSEL: ORDER BY: unexpected 'DESC' after the key; expected [ASC|DESC] [NULLS FIRST|NULLS LAST].
+SN-REFUSALS-END
+SN-ORACLE-BEGIN
+SQLITE: opened :memory:
+OK
+OK
+OK
+OK
+OK
+OK
+SN-O01-BEGIN
+ID | IFNULL(NAME,'.NULL.') | IFNULL(QTY,'.NULL.') | IFNULL(GRP,'.NULL.')
+---+-----------------------+----------------------+---------------------
+1  | alpha                 | 5                    | A                   
+2  | .NULL.                | 3                    | A                   
+3  |                       | .NULL.               | B                   
+4  | delta                 | .NULL.               | .NULL.              
+5  | echo                  | 7                    | .NULL.              
+6  | alpha                 | 2                    | B                   
+SN-O01-END
+SN-O02-BEGIN
+ID
+--
+2 
+SN-O02-END
+SN-O03-BEGIN
+ID
+--
+1 
+3 
+4 
+5 
+6 
+SN-O03-END
+SN-O04-BEGIN
+ID
+--
+2 
+6 
+SN-O04-END
+SN-O05-BEGIN
+ID
+--
+1 
+5 
+SN-O05-END
+SN-O06-BEGIN
+ID | COALESCE(NAME,'none') | CASE WHEN QTY IS NULL THEN 'Q-NULL' WHEN QTY > 4 THEN 'HI' ELSE 'LO' END
+---+-----------------------+-------------------------------------------------------------------------
+1  | alpha                 | HI                                                                      
+2  | none                  | LO                                                                      
+3  |                       | Q-NULL                                                                  
+4  | delta                 | Q-NULL                                                                  
+5  | echo                  | HI                                                                      
+6  | alpha                 | LO                                                                      
+SN-O06-END
+SN-O07-BEGIN
+COUNT(*) | COUNT(GRP) | COUNT(QTY) | SUM(QTY) | MIN(QTY) | MAX(QTY)
+---------+------------+------------+----------+----------+---------
+6        | 4          | 4          | 17       | 2        | 7       
+SN-O07-END
+SN-O08-BEGIN
+IFNULL(GRP,'.NULL.') | COUNT(*) | SUM(QTY)
+---------------------+----------+---------
+.NULL.               | 2        | 7       
+A                    | 2        | 8       
+B                    | 2        | 2       
+SN-O08-END
+SN-O09-BEGIN
+IFNULL(GRP,'.NULL.') | COUNT(*)
+---------------------+---------
+B                    | 2       
+A                    | 2       
+.NULL.               | 2       
+SN-O09-END
+SN-O10-BEGIN
+IFNULL(GRP,'.NULL.') | IFNULL(SUM(QTY),'.NULL.')
+---------------------+--------------------------
+.NULL.               | .NULL.                   
+SN-O10-END
+SN-O11-BEGIN
+IFNULL(GRP,'.NULL.')
+--------------------
+A                   
+B                   
+.NULL.              
+SN-O11-END
+SN-O12-BEGIN
+ID | IFNULL(QTY,'.NULL.')
+---+---------------------
+3  | .NULL.              
+4  | .NULL.              
+6  | 2                   
+2  | 3                   
+1  | 5                   
+5  | 7                   
+SN-O12-END
+SN-O13-BEGIN
+ID | IFNULL(QTY,'.NULL.')
+---+---------------------
+5  | 7                   
+1  | 5                   
+2  | 3                   
+6  | 2                   
+3  | .NULL.              
+4  | .NULL.              
+SN-O13-END
+SN-O14-BEGIN
+ID | IFNULL(QTY,'.NULL.')
+---+---------------------
+6  | 2                   
+2  | 3                   
+1  | 5                   
+5  | 7                   
+3  | .NULL.              
+4  | .NULL.              
+SN-O14-END
+SN-O15-BEGIN
+ID | IFNULL(QTY,'.NULL.')
+---+---------------------
+3  | .NULL.              
+4  | .NULL.              
+5  | 7                   
+1  | 5                   
+2  | 3                   
+6  | 2                   
+SN-O15-END
+SN-O16-BEGIN
+ID | COALESCE(NAME,'none') | IFNULL(GRP,'.NULL.')
+---+-----------------------+---------------------
+2  | none                  | A                   
+1  | alpha                 | A                   
+6  | alpha                 | B                   
+3  |                       | B                   
+5  | echo                  | .NULL.              
+4  | delta                 | .NULL.              
+SN-O16-END
+SN-O17-BEGIN
+ID | LABEL
+---+------
+1  | grpA 
+2  | grpA 
+3  | grpB 
+6  | grpB 
+SN-O17-END
+SN-O18-BEGIN
+ID | IFNULL(X.GRP,'.NULL.') | IFNULL(R.LABEL,'<UNMATCHED>')
+---+------------------------+------------------------------
+1  | A                      | grpA                         
+2  | A                      | grpA                         
+3  | B                      | grpB                         
+4  | .NULL.                 | <UNMATCHED>                  
+5  | .NULL.                 | <UNMATCHED>                  
+6  | B                      | grpB                         
+SN-O18-END
+SN-O19-BEGIN
+ID | IFNULL(R.LABEL,'<UNMATCHED>')
+---+------------------------------
+4  | <UNMATCHED>                  
+5  | <UNMATCHED>                  
+1  | grpA                         
+2  | grpA                         
+3  | grpB                         
+6  | grpB                         
+SN-O19-END
+SN-O20-BEGIN
+LABEL | IFNULL(X.ID,'<UNMATCHED>')
+------+---------------------------
+grpA  | 1                         
+grpA  | 2                         
+grpB  | 3                         
+grpB  | 6                         
+nogrp | <UNMATCHED>               
+grpC  | <UNMATCHED>               
+SN-O20-END
+SN-O21-BEGIN
+ID | IFNULL(R.LABEL,'<UNMATCHED>')
+---+------------------------------
+3  | grpB                         
+4  | <UNMATCHED>                  
+SN-O21-END
+SN-O22-BEGIN
+ID | IFNULL(NOTE,'.NULL.')
+---+----------------------
+1  | kept                 
+2  | .NULL.               
+3  |                      
+SN-O22-END
+SN-O23-BEGIN
+ID
+--
+2 
+SN-O23-END
+SN-O24-BEGIN
+ID | LABEL | IFNULL(V.NOTE,CASE WHEN V.ID IS NULL THEN '<UNMATCHED>' ELSE '.NULL.' END)
+---+-------+---------------------------------------------------------------------------
+1  | grpA  | kept                                                                      
+2  | grpA  | .NULL.                                                                    
+3  | grpB  |                                                                           
+6  | grpB  | <UNMATCHED>                                                               
+SN-O24-END
+SQLITE: closed
+SN-ORACLE-END
+REL: cleared all
+Closed.
+ERASE: deleting 1 file(s) for table: SN_X
+  Deleted: SN_X.dbf
+ERASE complete. Deleted: 1, Failed: 0
+ERASE: deleting 1 file(s) for table: SN_R
+  Deleted: SN_R.dbf
+ERASE complete. Deleted: 1, Failed: 0
+ERASE: deleting 1 file(s) for table: SN_V
+  Deleted: SN_V.dbf
+ERASE complete. Deleted: 1, Failed: 0
+SN-END
+REGRESSION: path slot DBF was left at <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\DBF\SANDBOX by SQLSEL_STORED_NULL; restored to <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+REGRESSION: path slot INDEXES was left at <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\INDEXES\SANDBOX by SQLSEL_STORED_NULL; restored to <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\indexes
+REGRESSION: path slot LMDB was left at <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\LMDB\SANDBOX by SQLSEL_STORED_NULL; restored to <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\lmdb
+SQLSEL_STORED_NULL: PASS -- 24/24 row sets equal SQLite; refusals 2/2; NULL aggregate split named.
+
+REGRESSION: L3 CATALOG ISOLATION ARM -- AFTER the suite
+  Script  : l3_catalog_isolation_arm.dts
+  Resolved: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts\l3_catalog_isolation_arm.dts
+  READ RULE: six markers must PRINT and all six read .T.
+  An errored marker prints NOTHING rather than going red, so
+  COUNT them. If L3_D1 is .F. the detector is blind and L3_G1
+  means nothing -- never credit G1 without D1.
+DOTSCRIPT: running <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts\l3_catalog_isolation_arm.dts
+Echo is OFF
+STOP_ON_ERROR: threshold set to OFF
+L3_L0_arm_started:.T.
+Deleted visibility: SHOW (OFF)
+SETPATH: DBF = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+Opened WORKSPACES (v64) : Record count 294
+Valid Index/Indices   : CDX, CNX
+VAR stored: prod_hw_before
+VAR stored: prod_name_before
+L3_L1_production_catalog_readable:.T.
+Closed.
+SETPATH: WORKSPACES = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\tmp\wscat_l3
+WORKSPACE DESTROY: no such workspace: L3DET2
+WORKSPACE DESTROY: no such workspace: L3DET1
+ERASE DIR: removed '<USERPROFILE>/AppData/Local/Temp/dev42_sqlsel_rt/data/tmp/wscat_l3' (3 entrie(s)).
+WORKSPACE NEW: handle 4  name L3DET1  parent 0  depth 0  WS_ID 1
+  Current workspace: L3DET1; area 0 (no table open). New tables join this workspace.
+Opened WORKSPACES (v64) : Record count 1
+Valid Index/Indices   : CDX, CNX
+VAR stored: scr_hw_1
+L3_D0_scratch_catalog_minted:.T.
+Closed.
+WORKSPACE NEW: handle 5  name L3DET2  parent 0  depth 0  WS_ID 2
+  Current workspace: L3DET2; area 0 (no table open). New tables join this workspace.
+Opened WORKSPACES (v64) : Record count 2
+Valid Index/Indices   : CDX, CNX
+VAR stored: scr_hw_2
+L3_D1_detector_sees_a_mint:.T.
+Closed.
+WORKSPACE DESTROY: handle 5  name L3DET2
+  Durable identity RETIRED: WS_ID 2 -- its live catalog row is now SUPERSEDED, so the name has no live row and a future WORKSPACE NEW L3DET2 will mint a FRESH WS_ID rather than adopt this one.
+  History kept: every row in the chain is still there and still readable. A destroyed workspace leaves a record, not a hole.
+  Handle 5 is NOT reused: a stale handle held by an area must resolve to 'gone' and never to somebody else.
+WORKSPACE DESTROY: handle 4  name L3DET1
+  Durable identity RETIRED: WS_ID 1 -- its live catalog row is now SUPERSEDED, so the name has no live row and a future WORKSPACE NEW L3DET1 will mint a FRESH WS_ID rather than adopt this one.
+  History kept: every row in the chain is still there and still readable. A destroyed workspace leaves a record, not a hole.
+  Handle 4 is NOT reused: a stale handle held by an area must resolve to 'gone' and never to somebody else.
+SETPATH: WORKSPACES = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+SETPATH: DBF = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+Opened WORKSPACES (v64) : Record count 294
+Valid Index/Indices   : CDX, CNX
+VAR stored: prod_hw_after
+L3_G1_production_high_water_unchanged:.T.
+L3_G2_production_bottom_row_is_the_same_row:.T.
+Closed.
+Deleted visibility: HIDE (ON)
+L3 CATALOG ISOLATION: PASS -- 6/6 markers true.
+REGRESSION: catalog restored to <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+
+  SQLSEL_STORED_NULL: PASS
+. SHUTDOWN: processing <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\bin\shutdown.ini
+
+# exit=0 elapsed=1s

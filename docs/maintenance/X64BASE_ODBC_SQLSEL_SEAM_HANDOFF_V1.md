@@ -31,6 +31,36 @@ and the user manual `docs/manuals/user/sqlsel.md`.
 Nothing in this document was compiled or run. Line numbers drift; re-anchor with
 the `rg` commands in section 11 before you cite one.
 
+**Re-anchored 2026-12-06 at `13cde100c` (dev-42 survey; cite-only edit).**
+`src/cli/sqlsel_statement.cpp` is 6,480 lines at that commit. Every
+file-qualified citation below now names its location at `13cde100c`; where a
+construct MOVED to another file, the new path is given. Bare `:NNNN` citations
+in sections 3 and 4 (the grammar, DML and type tables) were NOT rewritten one
+by one and still name the 2026-12-01 file: resolve them through this table or
+the `rg` commands in section 11. The prose was not re-verified; only the
+anchors moved. Chapter: `docs/manuals/developer/dev/dev-42-sqlsel-internals.md`.
+
+| Construct | At `13cde100c` |
+| --- | --- |
+| `QueryResult` | `include/sqlsel/query_result.hpp:18-22` (moved out of the .cpp) |
+| `TupleColumn`, `TupleCellKind`, `kProducedAbsentMarker`, `render_tuple_cell`, `TupleRow` | `include/sqlsel/tuple_types.hpp:42`, `:70`, `:92`, `:98`, `:110` (`src/cli/tuple_types.hpp` is now a 10-line forwarder) |
+| `shell_engine()` symbol | `sqlsel_statement.cpp:78` |
+| `print_statement_usage` | `:3265-3321` |
+| `execute_select_term` | decl `:1875`, def `:3323` (now takes `QueryExecution&` first) |
+| `try_execute_select` (set expressions) | `:6260-6316`; CLI wrapper `:6348` |
+| `execute_select(const SelectContext&, ...)` | `:6318` |
+| `try_execute_statement` | `:6471-6476` |
+| `execute_dml_statement` / `run_dml_statement` | `:6440`, `:6465` / `:6359-6418` |
+| INSERT / UPDATE / DELETE bodies | `:5917` / `:6056` / `:6187` |
+| `begin_dml_scope` / `enlist_sql_transaction` / `commit_sql_transaction` / `rollback_sql_transaction` | `:5174` / `:4924` / `:5014` / `:4888` |
+| `statement_without_semicolon` | `:4433-4437` |
+| `store_null_into` | `:5206` |
+| single-table `compile_where` | `:3667` |
+| `opts.overlay_table_buffer = false` | `:3688` (applies outside a transaction; WM-5 reads staged rows at `:3710`) |
+| serial deleted-row skip | `:4078`; parallel worker `:3989`; join sources `:933`, `:1510`, `:1632` |
+| cursor guard | `keep_current_area()` hook `:3681` (via `sqlsel_statement_cli.cpp`), usage text `:3312` |
+| JOIN CDX probe gate / access-path report | `:1483-1494` / `:1706-1724` |
+
 ---
 
 ## 0. Summary for the next slice
@@ -38,15 +68,15 @@ the `rg` commands in section 11 before you cite one.
 1. **The typed result already exists.** `QueryResult { ok, columns, rows }` is
    produced internally and can be captured through the `QueryResult* result_out`
    parameter of `execute_select_term` without going through stdout.
-   `src/cli/sqlsel_statement.cpp:477-481`, `:3144-3145`, `:3937-3940`. [V]
+   `include/sqlsel/query_result.hpp:18-22`, `src/cli/sqlsel_statement.cpp:3323-3324`, `:6314`. [V]
    The public entry points do not expose it (section 2).
 2. **Status is not structured.** Every public entry point returns `true` for
    "handled", including refusals and errors; `false` means only "not
    statement-shaped". Errors exist only as `SQLSEL: ...` lines on `std::cout`.
-   `sqlsel_statement.cpp:5064-5186`, `:3157-3163`. [V]
+   `sqlsel_statement.cpp:6260-6316`, `:6471-6476`, `:3337-3342`. [V]
 3. **SQLsel reads open work areas of the shell engine, not files.** A table must
    be `USE`d in the current workspace of `shell_engine()`.
-   `sqlsel_statement.cpp:69`, `:265-272`. [V] The spike's `x64odbc::Session`
+   `sqlsel_statement.cpp:78`, `:3547-3553`. [V] The spike's `x64odbc::Session`
    opens `DbArea`s by path with no engine (`bindings/odbc/include/session.hpp`),
    so it cannot feed SQLsel as it stands. [I]
 4. **Process-global state blocks per-connection isolation** (section 7): the
@@ -82,11 +112,11 @@ the `rg` commands in section 11 before you cite one.
 
 | Item | Location | Mark |
 | --- | --- | --- |
-| Statement coordinator (parser + executor, one file) | `src/cli/sqlsel_statement.cpp` (5,188 lines) | [V] |
-| Public header | `src/cli/sqlsel_statement.hpp:24-45` | [V] |
+| Statement coordinator (parser + executor, one file) | `src/cli/sqlsel_statement.cpp` (5,188 lines at the baseline; 6,480 at `13cde100c`) | [V] |
+| Public header | `src/cli/sqlsel_statement.hpp:26-54` | [V] |
 | Session language mode | `include/sqlsel/mode.hpp:17-26`, `src/sqlsel/mode.cpp` | [V] |
-| Typed row carrier | `src/cli/tuple_types.hpp:42-134` | [V] |
-| Shell verb that calls it | `src/cli/cmd_sql_select.cpp:185-198` (`sqlsel::try_execute_statement`) | [V] |
+| Typed row carrier | `include/sqlsel/tuple_types.hpp:42-134` | [V] |
+| Shell verb that calls it | `src/cli/cmd_sql_select.cpp:187-200` (`sqlsel::try_execute_statement`, `:197`) | [V] |
 | Expression engine and function catalog | `src/cli/expr/` ; catalog `src/cli/expr/function_catalog.cpp` | [V] |
 | Field value codecs (I/B/Y/T) | `src/xbase/field_codec.cpp:439-452` | [V] |
 | CREATE type gate per flavour | `src/xbase/dbf_create.cpp:735-801` | [V] |
@@ -101,8 +131,8 @@ of this paragraph said SQLsel is not a separate library target. That was wrong.
 `../cli/sqlsel_statement.cpp`, linking `xbase`, `xexpr`, `xindex` and `memo`. [V]
 What stays true: the source sits in `src/cli` and includes CLI headers
 (`cli/settings.hpp`, `cli/table_buffer.hpp`, `workarea_util.hpp`,
-`sqlsel_statement.cpp:26-67`) [V], and resolves `shell_engine()` by symbol
-(`:69`) [V]. So the library exists, but it still depends on CLI state the ODBC
+`sqlsel_statement.cpp:26-76`) [V], and resolves `shell_engine()` by symbol
+(`:78`) [V]. So the library exists, but it still depends on CLI state the ODBC
 DLL does not have. Codex's `X64BASE_ODBC_SQL_INTEGRATION_V1.md` makes the same
 point ("Its CLI dependencies must be separated"). [DOC]
 
@@ -114,40 +144,42 @@ point ("Its CLI dependencies must be separated"). [DOC]
 
 ```cpp
 namespace sqlsel {
-bool try_execute_select(const std::string& tail);       // sqlsel_statement.hpp:28
-bool try_execute_statement(const std::string& stmt);    // :33
-bool transaction_active() noexcept;                     // :37
-void print_statement_usage();                           // :43
+bool try_execute_select(const std::string& tail);       // sqlsel_statement.hpp:30
+bool try_execute_statement(const std::string& stmt);    // :35
+bool transaction_active() noexcept;                     // :46
+void print_statement_usage();                           // :52
 enum class SessionMode { Native, Sql, Other };          // mode.hpp:17
 SessionMode session_mode() noexcept; void set_session_mode(SessionMode) noexcept;
 bool sql_mode() noexcept;                               // mode.hpp:23-25
 }
 ```
 
-`try_execute_statement` dispatch (`sqlsel_statement.cpp:5126-5186`) [V]:
+`try_execute_statement` dispatch (`sqlsel_statement.cpp:6471-6476`, through
+`execute_dml_statement` `:6440` and `run_dml_statement` `:6359`) [V]:
 
 | Leading word | Handler | Line |
 | --- | --- | --- |
-| `INSERT` | `execute_insert_statement` | 5130, body 4751 |
-| `UPDATE` | `execute_update_statement` | 5131, body 4879 |
-| `DELETE` | `execute_delete_statement` | 5132, body 4998 |
-| `BEGIN [TRANSACTION]` | `begin_dml_scope(true)`; **requires `sql_mode()`** | 5134-5151 |
-| `COMMIT` | `commit_sql_transaction` | 5153-5169 |
-| `ROLLBACK` | `rollback_sql_transaction` | 5171-5183 |
-| anything else | `try_execute_select` (set expressions, then `execute_select_term`) | 5185, 5064 |
+| `INSERT` | `execute_insert_statement` | 6361, body 5917 |
+| `UPDATE` | `execute_update_statement` | 6362, body 6056 |
+| `DELETE` | `execute_delete_statement` | 6363, body 6187 |
+| `BEGIN [TRANSACTION]` | `begin_dml_scope(true)`; **requires `sql_mode()`** | 6365-6382 |
+| `COMMIT` | `commit_sql_transaction` | 6384-6401 |
+| `ROLLBACK` | `rollback_sql_transaction` | 6403-6415 |
+| anything else | `try_execute_select` (set expressions, then `execute_select_term`) | 6473, 6260 |
 
-A single trailing `;` is stripped (`statement_without_semicolon`, 4168-4172). [V]
+A single trailing `;` is stripped (`statement_without_semicolon`, 4433-4437). [V]
 One statement per call; there is no batch splitter. [I]
 
 ### 2.2 The internal seam that already returns a typed result [V]
 
 ```cpp
-struct QueryResult {                       // sqlsel_statement.cpp:477-481
+struct QueryResult {                       // include/sqlsel/query_result.hpp:18-22
     bool ok = false;
     std::vector<dottalk::TupleColumn> columns;
     std::vector<dottalk::TupleRow>    rows;
 };
-bool execute_select_term(const std::string& tail, QueryResult* result_out); // :1699 decl, :3144 def
+bool execute_select_term(QueryExecution& execution, const std::string& tail_in,
+                         QueryResult* result_out); // sqlsel_statement.cpp:1875 decl, :3323 def
 ```
 
 When `result_out` is non-null, single-table SELECT moves the result into it
@@ -193,7 +225,7 @@ Keep the CLI as a thin renderer over the same call (`emit_query_result` at
 
 ## 3. Supported grammar
 
-Source of truth for the shape: `print_statement_usage`, `sqlsel_statement.cpp:3089-3142`
+Source of truth for the shape: `print_statement_usage`, `sqlsel_statement.cpp:3265-3321`
 [V]; detail from the executor as cited. The user manual sections 3-12 agree except
 where flagged.
 
@@ -244,7 +276,7 @@ stale. [V both; which one the specs exercise: I]
 
 - Expressions compile through the house engine `dottalk::expr`
   (`compile_bool_predicate`, `compile_where`; `sqlsel_statement.cpp:19-21`,
-  `:4545`). [V]
+  `:3667`). [V]
 - Literals are xBase-flavoured: `.T.`/`.F.` logicals, `'text'` or `"text"`, dates
   through `CTOD()` (no `{^...}` literal) [I from manual examples and project notes].
 - Three-valued logic: WHERE keeps only TRUE; NULL and outer-join absence evaluate
@@ -297,7 +329,7 @@ while P3b made NULL DML legal (`:4513-4556`) and NULL-carrying logs are TBJ3
 
 ## 4. Result-set shape and type mapping
 
-### 4.1 Row carrier [V `src/cli/tuple_types.hpp`]
+### 4.1 Row carrier [V `include/sqlsel/tuple_types.hpp`]
 
 ```cpp
 struct TupleColumn { std::string name; int area_slot; std::string field;
@@ -327,13 +359,14 @@ struct TupleRow { std::vector<TupleColumn> columns; std::vector<std::string> val
   rows; it is an identity only until PACK (PDLC: "RECNO64 is not a stable SQL key
   across compaction"). [V carrier; DOC caveat]
 - SELECT reads committed table truth: `opts.overlay_table_buffer = false`
-  (`sqlsel_statement.cpp:3492`), and the default-suite spec `SQLSEL_BUFFER_VIS`
+  (`sqlsel_statement.cpp:3688`), and the default-suite spec `SQLSEL_BUFFER_VIS`
   asserts it. [V, V-spec]
 - Deleted rows are skipped unconditionally on the serial single-table scan
-  (`if (area->isDeleted()) keep = false;`, `:3771`). This is not gated on
+  (`if (area->isDeleted()) keep = false;`, `:4078`). This is not gated on
   `SET DELETED`. [V for that path; joins and parallel path: I]
 - Cursor neutrality: SELECT saves and restores the current area and record
-  pointers (`ScopedEngineArea`, `:3484-3486`; usage `:3136`). [V]
+  pointers (`ScopedEngineArea` behind the `keep_current_area()` hook, `:3681`;
+  usage `:3312`). [V]
 
 ### 4.2 Column metadata for computed columns [V]
 
@@ -508,7 +541,8 @@ What changed underneath SQLsel:
 What SQLsel does with it today (working tree, ODBC-008 applied; `HEAD` line in
 brackets): `enlist_sql_transaction` (`src/cli/sqlsel_statement.cpp:4456`)
 checks the return at `:4515` [`HEAD` `:4469`; the closeout's "around :4381" is
-an older anchor], sets the generic error `could not open the table-buffer
+an older anchor; at `13cde100c` the function is `:4924` and the check is
+`:5000-5008`], sets the generic error `could not open the table-buffer
 write-ahead journal`, and calls `release_sql_transaction(true)`. So the CLI is
 safe (the cause is printed above the SQLSEL line, the whole transaction dies,
 and nothing is applied without a log). Over ODBC it is not good enough:
@@ -723,7 +757,7 @@ try {
   rg -n 'struct QueryResult|bool execute_select_term|void emit_query_result' src/cli/sqlsel_statement.cpp
   rg -n 'bool try_execute_statement|bool try_execute_select|sql_transaction_state\(\) \{' src/cli/sqlsel_statement.cpp
   rg -n 'overlay_table_buffer|isDeleted\(\)|result\.committed|next_insert_key' src/cli/sqlsel_statement.cpp
-  rg -n 'enum class TupleCellKind|struct TupleColumn|render_tuple_cell' src/cli/tuple_types.hpp
+  rg -n 'enum class TupleCellKind|struct TupleColumn|render_tuple_cell' include/sqlsel/tuple_types.hpp
   rg -n 'bool supports_type_now' -A 66 src/xbase/dbf_create.cpp
   rg -n 'dt_decode|fmt_scaled_1e4|fmt_double_canonical' src/xbase/field_codec.cpp
   rg -n 'current_owner' include/xbase_locks.hpp

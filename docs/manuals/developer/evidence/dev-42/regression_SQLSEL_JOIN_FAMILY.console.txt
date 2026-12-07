@@ -1,0 +1,539 @@
+# command: cd <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data; $env:X64BASE_SQLSEL_RESULT_TRACE='0'; <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\bin\dottalkpp.exe --script <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\regression_SQLSEL_JOIN_FAMILY.dts
+# captured: 2026-12-06T20:07:47 on Microsoft Windows NT 10.0.26300.0, PowerShell 7.6.5
+
+# script:
+#   REGRESSION RUN SQLSEL_JOIN_FAMILY
+
+[32mINIT: Paths
+  BIN        : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\bin
+  DATA       : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data
+  DBF        : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf
+  INDEXES    : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\indexes
+  LMDB       : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\lmdb
+  WORKSPACES : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+  SCHEMAS    : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\schemas
+  PROJECTS   : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\projects
+  SCRIPTS    : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts
+  TESTS      : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\tests
+  HELP       : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\help
+  LOGS       : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\logs
+  SYS        : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\sys
+  TMP        : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\tmp
+INIT: processing system .ini <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\bin\dottalkpp.ini
+INIT: processing user .ini <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+dottalk++ beta 1.d, ffc7c63c  (Dec 06 2026 15:59:35)
+DotTalk++ build Dec 06 2026 15:59:35
+SQLite available: 1, version: 3.50.4
+[0m         [33m*[0m
+[0m         [32m^[0m
+[0m        [32m^[31mo[32m^[0m
+[0m       [32m^^[36m#[32m^^[0m
+[0m      [32m^^^[33m*[32m^^^[0m
+[0m     [32m^^[33m+[32m^^^^^^[0m
+[0m    [32m^^^^^[31mo[32m^^^^^[0m
+[0m   [32m^^^[36m#[32m^^^^^[33m+[32m^^^[0m
+[0m  [32m^^[31mo[32m^^^^[33m*[32m^^^^^^^[0m
+[0m [32m^^^^^[33m+[32m^^^^^^[31mo[32m^^^^[0m
+[32m^^^^[36m#[32m^^^^[31mo[32m^^^^[33m+[32m^^^^[0m
+[0m         [37m|||[0m
+[0m         [37m|||[0m
+EDU_BIBLETALK QUOTE failed: BibleTalk SQLite seed not found. Tried:
+  biblebase\biblebase.sqlite
+  data\biblebase\biblebase.sqlite
+  biblebase\bible_kjv_x64.sqlite
+  data\biblebase\bible_kjv_x64.sqlite
+  bible_kjv_x64_rdbms\bible_kjv_x64.sqlite
+  data\bible_kjv_x64_rdbms\bible_kjv_x64.sqlite
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. 
+REGRESSION: L3 CATALOG ISOLATION ARM -- BEFORE the suite
+  Script  : l3_catalog_isolation_arm.dts
+  Resolved: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts\l3_catalog_isolation_arm.dts
+  READ RULE: six markers must PRINT and all six read .T.
+  An errored marker prints NOTHING rather than going red, so
+  COUNT them. If L3_D1 is .F. the detector is blind and L3_G1
+  means nothing -- never credit G1 without D1.
+DOTSCRIPT: running <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts\l3_catalog_isolation_arm.dts
+Echo is OFF
+STOP_ON_ERROR: threshold set to OFF
+L3_L0_arm_started:.T.
+Deleted visibility: SHOW (OFF)
+SETPATH: DBF = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+Opened WORKSPACES (v64) : Record count 294
+Valid Index/Indices   : CDX, CNX
+VAR stored: prod_hw_before
+VAR stored: prod_name_before
+L3_L1_production_catalog_readable:.T.
+Closed.
+SETPATH: WORKSPACES = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\tmp\wscat_l3
+WORKSPACE DESTROY: no such workspace: L3DET2
+WORKSPACE DESTROY: no such workspace: L3DET1
+ERASE DIR: removed '<USERPROFILE>/AppData/Local/Temp/dev42_sqlsel_rt/data/tmp/wscat_l3' (3 entrie(s)).
+WORKSPACE NEW: handle 2  name L3DET1  parent 0  depth 0  WS_ID 1
+  Current workspace: L3DET1; area 0 (no table open). New tables join this workspace.
+Opened WORKSPACES (v64) : Record count 1
+Valid Index/Indices   : CDX, CNX
+VAR stored: scr_hw_1
+L3_D0_scratch_catalog_minted:.T.
+Closed.
+WORKSPACE NEW: handle 3  name L3DET2  parent 0  depth 0  WS_ID 2
+  Current workspace: L3DET2; area 0 (no table open). New tables join this workspace.
+Opened WORKSPACES (v64) : Record count 2
+Valid Index/Indices   : CDX, CNX
+VAR stored: scr_hw_2
+L3_D1_detector_sees_a_mint:.T.
+Closed.
+WORKSPACE DESTROY: handle 3  name L3DET2
+  Durable identity RETIRED: WS_ID 2 -- its live catalog row is now SUPERSEDED, so the name has no live row and a future WORKSPACE NEW L3DET2 will mint a FRESH WS_ID rather than adopt this one.
+  History kept: every row in the chain is still there and still readable. A destroyed workspace leaves a record, not a hole.
+  Handle 3 is NOT reused: a stale handle held by an area must resolve to 'gone' and never to somebody else.
+WORKSPACE DESTROY: handle 2  name L3DET1
+  Durable identity RETIRED: WS_ID 1 -- its live catalog row is now SUPERSEDED, so the name has no live row and a future WORKSPACE NEW L3DET1 will mint a FRESH WS_ID rather than adopt this one.
+  History kept: every row in the chain is still there and still readable. A destroyed workspace leaves a record, not a hole.
+  Handle 2 is NOT reused: a stale handle held by an area must resolve to 'gone' and never to somebody else.
+SETPATH: WORKSPACES = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+SETPATH: DBF = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+Opened WORKSPACES (v64) : Record count 294
+Valid Index/Indices   : CDX, CNX
+VAR stored: prod_hw_after
+L3_G1_production_high_water_unchanged:.T.
+L3_G2_production_bottom_row_is_the_same_row:.T.
+Closed.
+Deleted visibility: HIDE (ON)
+L3 CATALOG ISOLATION: PASS -- 6/6 markers true.
+REGRESSION: catalog restored to <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+REGRESSION: running SQLSEL_JOIN_FAMILY
+  Script: sqlsel_join_family_regression.dts
+  Resolved: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts\sqlsel_join_family_regression.dts
+DOTSCRIPT: running <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts\sqlsel_join_family_regression.dts
+Echo is OFF
+STOP_ON_ERROR: threshold set to OFF
+Deleted visibility: SHOW (OFF)
+SETPATH: DBF = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\DBF\SANDBOX
+SETPATH: INDEXES = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\INDEXES\SANDBOX
+SETPATH: LMDB = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\LMDB\SANDBOX
+SQLSEL-JF-BEGIN
+ERASE: Table not found: SQLJFL.dbf
+ERASE: Table not found: SQLJFR.dbf
+Created <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\DBF\SANDBOX\SQLJFL.dbf [X64]
+Opened <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLJFL.dbf with 0 records.
+Closed.
+Created <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\DBF\SANDBOX\SQLJFR.dbf [X64]
+Opened <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLJFR.dbf with 0 records.
+Closed.
+Selected area 1.
+Current area: 1
+Opened SQLJFL (v64) : Record count 6
+Valid Index/Indices   : CDX, CNX
+1 deleted
+Selected area 2.
+Current area: 2
+Opened SQLJFR (v64) : Record count 7
+Valid Index/Indices   : CDX, CNX
+CDX: created: "<USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\INDEXES\SANDBOX\SQLJFR.cdx"
+CDX ADDTAG: added 'ID'.
+BUILDLMDB: target container <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\INDEXES\SANDBOX\SQLJFR.cdx
+BUILDLMDB: LMDB env        <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\LMDB\SANDBOX\SQLJFR.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] ID : OK
+BUILDLMDB: done OK=1 tags rebuilt.
+CDX container   : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\INDEXES\SANDBOX\SQLJFR.cdx
+LMDB environment: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\LMDB\SANDBOX\SQLJFR.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+SET INDEX: CDX attached
+  Container: SQLJFR.cdx
+  LMDB env : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\LMDB\SANDBOX\SQLJFR.cdx.d
+Use SET ORDER TO TAG <tag>
+SET ORDER: CDX TAG 'ID' (ASC)
+[INDEX TRACE] setTag tag=RVAL fail=setTag: tag 'RVAL' is not built in the LMDB environment (if CDX ADDTAG declared it, run REINDEX CDX / BUILDLMDB) container=<USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\INDEXES\SANDBOX\SQLJFR.cdx
+1 deleted
+Selected area 1.
+Current area: 1
+  File: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLJFL.dbf  Recs: 6  Recno: 6
+LOCK: table locked.
+SQLSEL-JF-RIGHT-SEEK-ROWS-BEGIN
+SQLSEL: RIGHT JOIN read transaction -- table fence (SQLJFL -> SQLJFR).
+SQLSEL: RIGHT JOIN access path -- CDX seek (inner=SQLJFR, tag=ID, probes=5, candidates=5).
+SQLSEL: RIGHT JOIN right-extended 3 row(s) with <UNMATCHED> left-side cells.
+L.ID | L.LVAL | R.ID | R.RVAL
+1 | L1A | 1 | R1A
+1 | L1A | 1 | R1B
+1 | L1B | 1 | R1A
+1 | L1B | 1 | R1B
+2 |  | 2 | R2
+<UNMATCHED> | <UNMATCHED> | 4 | R4_ONLY
+<UNMATCHED> | <UNMATCHED> | 5 | R5_ONLY
+<UNMATCHED> | <UNMATCHED> | 7 | 
+8 row(s) selected.
+SQLSEL-JF-RIGHT-SEEK-ROWS-END
+SQLSEL-JF-RIGHT-SEEK-COUNT-BEGIN
+SQLSEL: RIGHT JOIN read transaction -- table fence (SQLJFL -> SQLJFR).
+SQLSEL: RIGHT JOIN access path -- CDX seek (inner=SQLJFR, tag=ID, probes=5, candidates=5).
+SQLSEL: RIGHT JOIN right-extended 3 row(s) with <UNMATCHED> left-side cells.
+COUNT(*)
+8
+1 row(s) selected.
+SQLSEL-JF-RIGHT-SEEK-COUNT-END
+JF_T1_caller_table_lock_preserved:.T.
+UNLOCK: table unlocked.
+SQLSEL-JF-FULL-SEEK-ROWS-BEGIN
+SQLSEL: FULL JOIN read transaction -- table fence (SQLJFL -> SQLJFR).
+SQLSEL: FULL JOIN access path -- CDX seek (inner=SQLJFR, tag=ID, probes=5, candidates=5).
+SQLSEL: FULL JOIN left-extended 2 row(s) with <UNMATCHED> right-side cells.
+SQLSEL: FULL JOIN right-extended 3 row(s) with <UNMATCHED> left-side cells.
+L.ID | L.LVAL | R.ID | R.RVAL
+1 | L1A | 1 | R1A
+1 | L1A | 1 | R1B
+1 | L1B | 1 | R1A
+1 | L1B | 1 | R1B
+2 |  | 2 | R2
+3 | <UNMATCHED> | <UNMATCHED> | <UNMATCHED>
+6 | L6_ONLY | <UNMATCHED> | <UNMATCHED>
+<UNMATCHED> | <UNMATCHED> | 4 | R4_ONLY
+<UNMATCHED> | <UNMATCHED> | 5 | R5_ONLY
+<UNMATCHED> | <UNMATCHED> | 7 | 
+10 row(s) selected.
+SQLSEL-JF-FULL-SEEK-ROWS-END
+SQLSEL-JF-FULL-SEEK-COUNT-BEGIN
+SQLSEL: FULL JOIN read transaction -- table fence (SQLJFL -> SQLJFR).
+SQLSEL: FULL JOIN access path -- CDX seek (inner=SQLJFR, tag=ID, probes=5, candidates=5).
+SQLSEL: FULL JOIN left-extended 2 row(s) with <UNMATCHED> right-side cells.
+SQLSEL: FULL JOIN right-extended 3 row(s) with <UNMATCHED> left-side cells.
+COUNT(*)
+10
+1 row(s) selected.
+SQLSEL-JF-FULL-SEEK-COUNT-END
+SQLSEL-JF-RIGHT-SEEK-WHERE-BEGIN
+SQLSEL: RIGHT JOIN read transaction -- table fence (SQLJFL -> SQLJFR).
+SQLSEL: RIGHT JOIN access path -- CDX seek (inner=SQLJFR, tag=ID, probes=5, candidates=5).
+SQLSEL: RIGHT JOIN right-extended 3 row(s) with <UNMATCHED> left-side cells.
+L.ID | L.LVAL | R.ID | R.RVAL
+1 | L1A | 1 | R1A
+1 | L1A | 1 | R1B
+2 row(s) selected.
+SQLSEL-JF-RIGHT-SEEK-WHERE-END
+SQLSEL-JF-FULL-SEEK-WHERE-BEGIN
+SQLSEL: FULL JOIN read transaction -- table fence (SQLJFL -> SQLJFR).
+SQLSEL: FULL JOIN access path -- CDX seek (inner=SQLJFR, tag=ID, probes=5, candidates=5).
+SQLSEL: FULL JOIN left-extended 2 row(s) with <UNMATCHED> right-side cells.
+SQLSEL: FULL JOIN right-extended 3 row(s) with <UNMATCHED> left-side cells.
+L.ID | L.LVAL | R.ID | R.RVAL
+6 | L6_ONLY | <UNMATCHED> | <UNMATCHED>
+<UNMATCHED> | <UNMATCHED> | 5 | R5_ONLY
+2 row(s) selected.
+SQLSEL-JF-FULL-SEEK-WHERE-END
+Selected area 2.
+Current area: 2
+  File: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLJFR.dbf  Recs: 7  Recno: 7
+SET ORDER: cleared (physical order).
+Selected area 1.
+Current area: 1
+  File: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLJFL.dbf  Recs: 6  Recno: 6
+SQLSEL-JF-RIGHT-SCAN-ROWS-BEGIN
+SQLSEL: RIGHT JOIN read transaction -- table fence (SQLJFL -> SQLJFR).
+SQLSEL: RIGHT JOIN access path -- nested-loop scan (outer=6 row(s), inner=7 row(s)).
+SQLSEL: RIGHT JOIN right-extended 3 row(s) with <UNMATCHED> left-side cells.
+L.ID | L.LVAL | R.ID | R.RVAL
+1 | L1A | 1 | R1A
+1 | L1A | 1 | R1B
+1 | L1B | 1 | R1A
+1 | L1B | 1 | R1B
+2 |  | 2 | R2
+<UNMATCHED> | <UNMATCHED> | 4 | R4_ONLY
+<UNMATCHED> | <UNMATCHED> | 5 | R5_ONLY
+<UNMATCHED> | <UNMATCHED> | 7 | 
+8 row(s) selected.
+SQLSEL-JF-RIGHT-SCAN-ROWS-END
+SQLSEL-JF-RIGHT-SCAN-COUNT-BEGIN
+SQLSEL: RIGHT JOIN read transaction -- table fence (SQLJFL -> SQLJFR).
+SQLSEL: RIGHT JOIN access path -- nested-loop scan (outer=6 row(s), inner=7 row(s)).
+SQLSEL: RIGHT JOIN right-extended 3 row(s) with <UNMATCHED> left-side cells.
+COUNT(*)
+8
+1 row(s) selected.
+SQLSEL-JF-RIGHT-SCAN-COUNT-END
+SQLSEL-JF-FULL-SCAN-ROWS-BEGIN
+SQLSEL: FULL JOIN read transaction -- table fence (SQLJFL -> SQLJFR).
+SQLSEL: FULL JOIN access path -- nested-loop scan (outer=6 row(s), inner=7 row(s)).
+SQLSEL: FULL JOIN left-extended 2 row(s) with <UNMATCHED> right-side cells.
+SQLSEL: FULL JOIN right-extended 3 row(s) with <UNMATCHED> left-side cells.
+L.ID | L.LVAL | R.ID | R.RVAL
+1 | L1A | 1 | R1A
+1 | L1A | 1 | R1B
+1 | L1B | 1 | R1A
+1 | L1B | 1 | R1B
+2 |  | 2 | R2
+3 | <UNMATCHED> | <UNMATCHED> | <UNMATCHED>
+6 | L6_ONLY | <UNMATCHED> | <UNMATCHED>
+<UNMATCHED> | <UNMATCHED> | 4 | R4_ONLY
+<UNMATCHED> | <UNMATCHED> | 5 | R5_ONLY
+<UNMATCHED> | <UNMATCHED> | 7 | 
+10 row(s) selected.
+SQLSEL-JF-FULL-SCAN-ROWS-END
+SQLSEL-JF-FULL-SCAN-COUNT-BEGIN
+SQLSEL: FULL JOIN read transaction -- table fence (SQLJFL -> SQLJFR).
+SQLSEL: FULL JOIN access path -- nested-loop scan (outer=6 row(s), inner=7 row(s)).
+SQLSEL: FULL JOIN left-extended 2 row(s) with <UNMATCHED> right-side cells.
+SQLSEL: FULL JOIN right-extended 3 row(s) with <UNMATCHED> left-side cells.
+COUNT(*)
+10
+1 row(s) selected.
+SQLSEL-JF-FULL-SCAN-COUNT-END
+SQLSEL-JF-RIGHT-SCAN-WHERE-BEGIN
+SQLSEL: RIGHT JOIN read transaction -- table fence (SQLJFL -> SQLJFR).
+SQLSEL: RIGHT JOIN access path -- nested-loop scan (outer=6 row(s), inner=7 row(s)).
+SQLSEL: RIGHT JOIN right-extended 3 row(s) with <UNMATCHED> left-side cells.
+L.ID | L.LVAL | R.ID | R.RVAL
+1 | L1A | 1 | R1A
+1 | L1A | 1 | R1B
+2 row(s) selected.
+SQLSEL-JF-RIGHT-SCAN-WHERE-END
+SQLSEL-JF-FULL-SCAN-WHERE-BEGIN
+SQLSEL: FULL JOIN read transaction -- table fence (SQLJFL -> SQLJFR).
+SQLSEL: FULL JOIN access path -- nested-loop scan (outer=6 row(s), inner=7 row(s)).
+SQLSEL: FULL JOIN left-extended 2 row(s) with <UNMATCHED> right-side cells.
+SQLSEL: FULL JOIN right-extended 3 row(s) with <UNMATCHED> left-side cells.
+L.ID | L.LVAL | R.ID | R.RVAL
+6 | L6_ONLY | <UNMATCHED> | <UNMATCHED>
+<UNMATCHED> | <UNMATCHED> | 5 | R5_ONLY
+2 row(s) selected.
+SQLSEL-JF-FULL-SCAN-WHERE-END
+SQLSEL-JF-CROSS-ROWS-BEGIN
+SQLSEL: CROSS JOIN read transaction -- table fence (SQLJFL -> SQLJFR).
+SQLSEL: CROSS JOIN access path -- nested-loop scan (outer=6 row(s), inner=7 row(s)).
+L.LVAL | R.RVAL
+L1A | R1A
+L1A | R1B
+L1B | R1A
+L1B | R1B
+4 row(s) selected.
+SQLSEL-JF-CROSS-ROWS-END
+SQLSEL-JF-CROSS-COUNT-BEGIN
+SQLSEL: CROSS JOIN read transaction -- table fence (SQLJFL -> SQLJFR).
+SQLSEL: CROSS JOIN access path -- nested-loop scan (outer=6 row(s), inner=7 row(s)).
+COUNT(*)
+30
+1 row(s) selected.
+SQLSEL-JF-CROSS-COUNT-END
+Selected area 1.
+Current area: 1
+  File: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLJFL.dbf  Recs: 6  Recno: 6
+JF_C1_left_cursor_restored:.T.
+Selected area 2.
+Current area: 2
+  File: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLJFR.dbf  Recs: 7  Recno: 7
+JF_C2_right_cursor_restored:.T.
+SQLSEL-JF-REFUSALS-BEGIN
+SQLSEL: CROSS JOIN does not accept an ON clause.
+SQLSEL: RIGHT JOIN requires ON <left-column> = <right-column>.
+SQLSEL: FULL JOIN requires ON <left-column> = <right-column>.
+SQLSEL-JF-REFUSALS-END
+SQLSEL-JF-ORACLE-BEGIN
+SQLITE: opened :memory:
+OK
+OK
+OK
+OK
+SQLSEL-JF-O1-BEGIN
+COALESCE(L.ID,'<UNMATCHED>') | COALESCE(L.LVAL,'<UNMATCHED>') | ID | RVAL   
+-----------------------------+--------------------------------+----+--------
+1                            | L1A                            | 1  | R1A    
+1                            | L1A                            | 1  | R1B    
+1                            | L1B                            | 1  | R1A    
+1                            | L1B                            | 1  | R1B    
+2                            |                                | 2  | R2     
+<UNMATCHED>                  | <UNMATCHED>                    | 4  | R4_ONLY
+<UNMATCHED>                  | <UNMATCHED>                    | 5  | R5_ONLY
+<UNMATCHED>                  | <UNMATCHED>                    | 7  |        
+SQLSEL-JF-O1-END
+SQLSEL-JF-O2-BEGIN
+COUNT(*)
+--------
+8       
+SQLSEL-JF-O2-END
+SQLSEL-JF-O3-BEGIN
+COALESCE(L.ID,'<UNMATCHED>') | COALESCE(L.LVAL,'<UNMATCHED>') | COALESCE(R.ID,'<UNMATCHED>') | COALESCE(R.RVAL,'<UNMATCHED>')
+-----------------------------+--------------------------------+------------------------------+-------------------------------
+1                            | L1A                            | 1                            | R1A                           
+1                            | L1A                            | 1                            | R1B                           
+1                            | L1B                            | 1                            | R1A                           
+1                            | L1B                            | 1                            | R1B                           
+2                            |                                | 2                            | R2                            
+3                            | <UNMATCHED>                    | <UNMATCHED>                  | <UNMATCHED>                   
+6                            | L6_ONLY                        | <UNMATCHED>                  | <UNMATCHED>                   
+<UNMATCHED>                  | <UNMATCHED>                    | 4                            | R4_ONLY                       
+<UNMATCHED>                  | <UNMATCHED>                    | 5                            | R5_ONLY                       
+<UNMATCHED>                  | <UNMATCHED>                    | 7                            |                               
+SQLSEL-JF-O3-END
+SQLSEL-JF-O4-BEGIN
+COUNT(*)
+--------
+10      
+SQLSEL-JF-O4-END
+SQLSEL-JF-O5-BEGIN
+COALESCE(L.ID,'<UNMATCHED>') | COALESCE(L.LVAL,'<UNMATCHED>') | ID | RVAL   
+-----------------------------+--------------------------------+----+--------
+1                            | L1A                            | 1  | R1A    
+1                            | L1A                            | 1  | R1B    
+1                            | L1B                            | 1  | R1A    
+1                            | L1B                            | 1  | R1B    
+2                            |                                | 2  | R2     
+<UNMATCHED>                  | <UNMATCHED>                    | 4  | R4_ONLY
+<UNMATCHED>                  | <UNMATCHED>                    | 5  | R5_ONLY
+<UNMATCHED>                  | <UNMATCHED>                    | 7  |        
+SQLSEL-JF-O5-END
+SQLSEL-JF-O6-BEGIN
+COUNT(*)
+--------
+8       
+SQLSEL-JF-O6-END
+SQLSEL-JF-O7-BEGIN
+COALESCE(L.ID,'<UNMATCHED>') | COALESCE(L.LVAL,'<UNMATCHED>') | COALESCE(R.ID,'<UNMATCHED>') | COALESCE(R.RVAL,'<UNMATCHED>')
+-----------------------------+--------------------------------+------------------------------+-------------------------------
+1                            | L1A                            | 1                            | R1A                           
+1                            | L1A                            | 1                            | R1B                           
+1                            | L1B                            | 1                            | R1A                           
+1                            | L1B                            | 1                            | R1B                           
+2                            |                                | 2                            | R2                            
+3                            | <UNMATCHED>                    | <UNMATCHED>                  | <UNMATCHED>                   
+6                            | L6_ONLY                        | <UNMATCHED>                  | <UNMATCHED>                   
+<UNMATCHED>                  | <UNMATCHED>                    | 4                            | R4_ONLY                       
+<UNMATCHED>                  | <UNMATCHED>                    | 5                            | R5_ONLY                       
+<UNMATCHED>                  | <UNMATCHED>                    | 7                            |                               
+SQLSEL-JF-O7-END
+SQLSEL-JF-O8-BEGIN
+COUNT(*)
+--------
+10      
+SQLSEL-JF-O8-END
+SQLSEL-JF-O9-BEGIN
+LVAL | RVAL
+-----+-----
+L1A  | R1A 
+L1A  | R1B 
+L1B  | R1A 
+L1B  | R1B 
+SQLSEL-JF-O9-END
+SQLSEL-JF-O10-BEGIN
+COUNT(*)
+--------
+30      
+SQLSEL-JF-O10-END
+SQLSEL-JF-O11-BEGIN
+COALESCE(L.ID,'<UNMATCHED>') | COALESCE(L.LVAL,'<UNMATCHED>') | ID | RVAL
+-----------------------------+--------------------------------+----+-----
+1                            | L1A                            | 1  | R1A 
+1                            | L1A                            | 1  | R1B 
+SQLSEL-JF-O11-END
+SQLSEL-JF-O12-BEGIN
+COALESCE(L.ID,'<UNMATCHED>') | COALESCE(L.LVAL,'<UNMATCHED>') | COALESCE(R.ID,'<UNMATCHED>') | COALESCE(R.RVAL,'<UNMATCHED>')
+-----------------------------+--------------------------------+------------------------------+-------------------------------
+6                            | L6_ONLY                        | <UNMATCHED>                  | <UNMATCHED>                   
+<UNMATCHED>                  | <UNMATCHED>                    | 5                            | R5_ONLY                       
+SQLSEL-JF-O12-END
+SQLSEL-JF-O13-BEGIN
+COALESCE(L.ID,'<UNMATCHED>') | COALESCE(L.LVAL,'<UNMATCHED>') | ID | RVAL
+-----------------------------+--------------------------------+----+-----
+1                            | L1A                            | 1  | R1A 
+1                            | L1A                            | 1  | R1B 
+SQLSEL-JF-O13-END
+SQLSEL-JF-O14-BEGIN
+COALESCE(L.ID,'<UNMATCHED>') | COALESCE(L.LVAL,'<UNMATCHED>') | COALESCE(R.ID,'<UNMATCHED>') | COALESCE(R.RVAL,'<UNMATCHED>')
+-----------------------------+--------------------------------+------------------------------+-------------------------------
+6                            | L6_ONLY                        | <UNMATCHED>                  | <UNMATCHED>                   
+<UNMATCHED>                  | <UNMATCHED>                    | 5                            | R5_ONLY                       
+SQLSEL-JF-O14-END
+SQLITE: closed
+SQLSEL-JF-ORACLE-END
+Selected area 2.
+Current area: 2
+  File: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLJFR.dbf  Recs: 7  Recno: 7
+Closed.
+Selected area 1.
+Current area: 1
+  File: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\sandbox\SQLJFL.dbf  Recs: 6  Recno: 6
+Closed.
+ERASE: deleting 1 file(s) for table: SQLJFL
+  Deleted: SQLJFL.dbf
+ERASE complete. Deleted: 1, Failed: 0
+ERASE: deleting 4 file(s) for table: SQLJFR
+  Deleted: SQLJFR.dbf
+  Deleted: SQLJFR.cdx
+  Deleted: SQLJFR.cdx.meta
+  Deleted: SQLJFR.cdx.d  (3 entries)
+ERASE complete. Deleted: 4, Failed: 0
+Deleted visibility: HIDE (ON)
+SQLSEL-JF-END
+REGRESSION: path slot DBF was left at <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\DBF\SANDBOX by SQLSEL_JOIN_FAMILY; restored to <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+REGRESSION: path slot INDEXES was left at <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\INDEXES\SANDBOX by SQLSEL_JOIN_FAMILY; restored to <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\indexes
+REGRESSION: path slot LMDB was left at <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\LMDB\SANDBOX by SQLSEL_JOIN_FAMILY; restored to <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\lmdb
+SQLSEL JOIN FAMILY ORACLE: PASS -- 14/14 row multisets equal SQLite; RIGHT/FULL absence and outer WHERE/UNKNOWN and CROSS product proven; cursors 2/2; caller lock preserved; refusals 3/3; paths RIGHT 3 seek/3 scan, FULL 3 seek/3 scan, CROSS 2 scan; hybrid 0; fences 14/14; extension reports 18/18; cleanup 1/1.
+
+REGRESSION: L3 CATALOG ISOLATION ARM -- AFTER the suite
+  Script  : l3_catalog_isolation_arm.dts
+  Resolved: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts\l3_catalog_isolation_arm.dts
+  READ RULE: six markers must PRINT and all six read .T.
+  An errored marker prints NOTHING rather than going red, so
+  COUNT them. If L3_D1 is .F. the detector is blind and L3_G1
+  means nothing -- never credit G1 without D1.
+DOTSCRIPT: running <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts\l3_catalog_isolation_arm.dts
+Echo is OFF
+STOP_ON_ERROR: threshold set to OFF
+L3_L0_arm_started:.T.
+Deleted visibility: SHOW (OFF)
+SETPATH: DBF = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+Opened WORKSPACES (v64) : Record count 294
+Valid Index/Indices   : CDX, CNX
+VAR stored: prod_hw_before
+VAR stored: prod_name_before
+L3_L1_production_catalog_readable:.T.
+Closed.
+SETPATH: WORKSPACES = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\tmp\wscat_l3
+WORKSPACE DESTROY: no such workspace: L3DET2
+WORKSPACE DESTROY: no such workspace: L3DET1
+ERASE DIR: removed '<USERPROFILE>/AppData/Local/Temp/dev42_sqlsel_rt/data/tmp/wscat_l3' (3 entrie(s)).
+WORKSPACE NEW: handle 4  name L3DET1  parent 0  depth 0  WS_ID 1
+  Current workspace: L3DET1; area 0 (no table open). New tables join this workspace.
+Opened WORKSPACES (v64) : Record count 1
+Valid Index/Indices   : CDX, CNX
+VAR stored: scr_hw_1
+L3_D0_scratch_catalog_minted:.T.
+Closed.
+WORKSPACE NEW: handle 5  name L3DET2  parent 0  depth 0  WS_ID 2
+  Current workspace: L3DET2; area 0 (no table open). New tables join this workspace.
+Opened WORKSPACES (v64) : Record count 2
+Valid Index/Indices   : CDX, CNX
+VAR stored: scr_hw_2
+L3_D1_detector_sees_a_mint:.T.
+Closed.
+WORKSPACE DESTROY: handle 5  name L3DET2
+  Durable identity RETIRED: WS_ID 2 -- its live catalog row is now SUPERSEDED, so the name has no live row and a future WORKSPACE NEW L3DET2 will mint a FRESH WS_ID rather than adopt this one.
+  History kept: every row in the chain is still there and still readable. A destroyed workspace leaves a record, not a hole.
+  Handle 5 is NOT reused: a stale handle held by an area must resolve to 'gone' and never to somebody else.
+WORKSPACE DESTROY: handle 4  name L3DET1
+  Durable identity RETIRED: WS_ID 1 -- its live catalog row is now SUPERSEDED, so the name has no live row and a future WORKSPACE NEW L3DET1 will mint a FRESH WS_ID rather than adopt this one.
+  History kept: every row in the chain is still there and still readable. A destroyed workspace leaves a record, not a hole.
+  Handle 4 is NOT reused: a stale handle held by an area must resolve to 'gone' and never to somebody else.
+SETPATH: WORKSPACES = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+SETPATH: DBF = <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+Opened WORKSPACES (v64) : Record count 294
+Valid Index/Indices   : CDX, CNX
+VAR stored: prod_hw_after
+L3_G1_production_high_water_unchanged:.T.
+L3_G2_production_bottom_row_is_the_same_row:.T.
+Closed.
+Deleted visibility: HIDE (ON)
+L3 CATALOG ISOLATION: PASS -- 6/6 markers true.
+REGRESSION: catalog restored to <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+
+  SQLSEL_JOIN_FAMILY: PASS
+. SHUTDOWN: processing <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\bin\shutdown.ini
+
+# exit=0 elapsed=1s

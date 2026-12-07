@@ -1,0 +1,4 @@
+# command: cmake -DDOTTALKPP=D:\code\ccode\build\src\Release\dottalkpp.exe -DWORK=<USERPROFILE>\AppData\Local\Temp\dev42_seam_work -P D:\code\ccode\src\tests\sqlsel_statement_result_seam_test.cmake
+# captured: 2026-12-06T20:08:23 on Microsoft Windows NT 10.0.26300.0, PowerShell 7.6.5
+
+-- WM2_SEAM: PASS -- 26 of 26 expectations, in order # exit=0

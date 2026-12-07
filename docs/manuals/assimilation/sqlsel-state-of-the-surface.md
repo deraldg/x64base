@@ -164,10 +164,13 @@ exactly that, and `REGRESSION GRPNATIVE` is the arm that measures it.
 - The `X1` block is EYEBALLED, not oracle-compared. A SQLite twin for `SQLDML2`
   would close it.
 - `sqlsel_statement.cpp:3365` sets buffer persistence DIRECTLY, past the
-  guarded surface every other caller goes through.
+  guarded surface every other caller goes through. [Re-anchored 2026-12-06 at
+  `13cde100c`: the set is `:4998-4999` in `enlist_sql_transaction`, the
+  restore `:4876`; the statement was not re-verified.]
 - A standing finding records that SQLSEL infers commit success from an empty
   buffer.
-- 4,037 lines behind one verb, with nine specs pointed at it.
+- 4,037 lines behind one verb, with nine specs pointed at it. [6,480 lines and
+  eighteen registered SQLSEL_* specs at `13cde100c`.]
 
 ## Part 6 -- how to prove this page is stale
 

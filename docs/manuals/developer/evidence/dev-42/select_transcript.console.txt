@@ -1,0 +1,188 @@
+# command: cd <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data; $env:X64BASE_SQLSEL_RESULT_TRACE='0'; <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\bin\dottalkpp.exe --script <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\select_transcript.dts
+# captured: 2026-12-06T20:08:37 on Microsoft Windows NT 10.0.26300.0, PowerShell 7.6.5
+
+# script:
+#   SET ECHO ON
+#   STOP_ON_ERROR OFF
+#   CLOSE ALL
+#   SELECT 1
+#   USE dbf\x64\STUDENTS
+#   SELECT 2
+#   USE dbf\x64\ENROLL
+#   SELECT 3
+#   USE dbf\x64\MAJORS
+#   SELECT 1
+#   ? RECNO()
+#   SQLSEL SID,MAJOR,GPA FROM STUDENTS WHERE GPA >= 3.9 ORDER BY GPA DESC LIMIT 5
+#   SQLSEL COUNT(*) FROM STUDENTS WHERE MAJOR = "CSCI"
+#   SQLSEL S.SID,S.MAJOR,E.CLS_ID,E.GRADE FROM STUDENTS S JOIN ENROLL E ON S.SID = E.SID WHERE S.SID = 50000000
+#   SQLSEL MAJOR,COUNT(*) AS N,AVG(GPA) AS AVG_GPA FROM STUDENTS GROUP BY MAJOR ORDER BY MAJOR
+#   SQLSEL M.MAJOR,S.SID FROM MAJORS M LEFT JOIN STUDENTS S ON M.MAJOR = S.MAJOR WHERE S.SID IS NULL
+#   SQLSEL S.SID,E.ENR_ID FROM STUDENTS S LEFT JOIN ENROLL E ON S.SID = E.ENR_ID WHERE E.ENR_ID IS NULL LIMIT 3
+#   SQLSEL COUNT(*) FROM STUDENTS S LEFT JOIN ENROLL E ON S.SID = E.ENR_ID WHERE E.ENR_ID IS NULL
+#   SQLSEL COUNT(*) FROM STUDENTS S LEFT JOIN ENROLL E ON S.SID = E.ENR_ID WHERE E.ENR_ID = NULL
+#   SQLSEL COUNT(*) FROM STUDENTS WHERE GPA = NULL
+#   SQLSEL COUNT(*) FROM STUDENTS WHERE MAJOR IS NULL
+#   SQLSEL SUM(GPA+1) AS S1,SUM(GPA) AS S0,COUNT(*) AS N FROM STUDENTS
+#   SQLSEL SID,GPA FROM STUDENTS ORDER BY GPA ASC NULLS LAST LIMIT 2
+#   SQLSEL SID FROM STUDENTS UNION SELECT SID FROM ENROLL ORDER BY SID
+#   SQLSEL SUM(*) FROM STUDENTS
+#   SQLSEL DELETE FROM STUDENTS
+#   ? RECNO()
+#   CLOSE ALL
+
+[32mINIT: Paths
+  BIN        : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\bin
+  DATA       : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data
+  DBF        : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf
+  INDEXES    : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\indexes
+  LMDB       : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\lmdb
+  WORKSPACES : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\workspaces
+  SCHEMAS    : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\schemas
+  PROJECTS   : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\projects
+  SCRIPTS    : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\scripts
+  TESTS      : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\tests
+  HELP       : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\help
+  LOGS       : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\logs
+  SYS        : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\sys
+  TMP        : <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\tmp
+INIT: processing system .ini <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\bin\dottalkpp.ini
+INIT: processing user .ini <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+dottalk++ beta 1.d, ffc7c63c  (Dec 06 2026 15:59:35)
+DotTalk++ build Dec 06 2026 15:59:35
+SQLite available: 1, version: 3.50.4
+[0m         [33m*[0m
+[0m         [32m^[0m
+[0m        [32m^[31mo[32m^[0m
+[0m       [32m^^[36m#[32m^^[0m
+[0m      [32m^^^[33m*[32m^^^[0m
+[0m     [32m^^[33m+[32m^^^^^^[0m
+[0m    [32m^^^^^[31mo[32m^^^^^[0m
+[0m   [32m^^^[36m#[32m^^^^^[33m+[32m^^^[0m
+[0m  [32m^^[31mo[32m^^^^[33m*[32m^^^^^^^[0m
+[0m [32m^^^^^[33m+[32m^^^^^^[31mo[32m^^^^[0m
+[32m^^^^[36m#[32m^^^^[31mo[32m^^^^[33m+[32m^^^^[0m
+[0m         [37m|||[0m
+[0m         [37m|||[0m
+EDU_BIBLETALK QUOTE failed: BibleTalk SQLite seed not found. Tried:
+  biblebase\biblebase.sqlite
+  data\biblebase\biblebase.sqlite
+  biblebase\bible_kjv_x64.sqlite
+  data\biblebase\bible_kjv_x64.sqlite
+  bible_kjv_x64_rdbms\bible_kjv_x64.sqlite
+  data\bible_kjv_x64_rdbms\bible_kjv_x64.sqlite
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. Echo is ON
+. STOP_ON_ERROR: threshold set to OFF
+. REL: cleared all
+Closed.
+. Selected area 1.
+Current area: 1
+. Opened STUDENTS (v64) : Record count 200
+Valid Index/Indices   : CDX, CNX
+. Selected area 2.
+Current area: 2
+. Opened ENROLL (v64) : Record count 686
+Valid Index/Indices   : CDX, CNX
+. Selected area 3.
+Current area: 3
+. Opened MAJORS (v64) : Record count 12
+Valid Index/Indices   : CDX, CNX
+. Selected area 1.
+Current area: 1
+  File: <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\data\dbf\x64\STUDENTS.dbf  Recs: 200  Recno: 1
+. 1
+. SID | MAJOR | GPA
+50000092 | CSCI | 3.99
+50000110 | BIOL | 3.99
+50000197 | ACCT | 3.97
+50000083 | HIST | 3.95
+50000198 | BIOL | 3.95
+5 row(s) selected.
+SQLSEL: LIMIT reached; 2 more row(s) available.
+SQLSEL: ORDER BY GPA DESC -- materialized sort over 7 matching row(s).
+. COUNT(*)
+21
+1 row(s) selected.
+. SQLSEL: INNER JOIN read transaction -- table fence (ENROLL -> STUDENTS).
+SQLSEL: INNER JOIN access path -- nested-loop scan (outer=200 row(s), inner=686 row(s)).
+S.SID | S.MAJOR | E.CLS_ID | E.GRADE
+50000000 | CSCI | S26PHYS210 | IP
+50000000 | CSCI | W26CHEM200 | IP
+50000000 | CSCI | S26MATH140 | C+
+50000000 | CSCI | F25ARTS102 | B+
+4 row(s) selected.
+. SQLSEL: aggregate ORDER BY MAJOR ASC -- materialized sort over 12 group(s).
+SQLSEL: aggregation produced 12 group row(s) from 200 source row(s).
+MAJOR | N | AVG_GPA
+ACCT | 22 | 3.12
+ARTS | 17 | 2.85
+BIOL | 18 | 2.88
+BUSN | 12 | 2.73
+CHEM | 14 | 2.87
+COMM | 14 | 2.71
+CSCI | 21 | 3.08
+ENGL | 19 | 2.91
+HIST | 26 | 3.06
+MATH | 12 | 3.06
+PHYS | 13 | 2.75
+PSYC | 12 | 3.06
+12 row(s) selected.
+. SQLSEL: LEFT JOIN read transaction -- table fence (MAJORS -> STUDENTS).
+SQLSEL: LEFT JOIN access path -- nested-loop scan (outer=12 row(s), inner=200 row(s)).
+SQLSEL: LEFT JOIN left-extended 0 row(s) with <UNMATCHED> right-side cells.
+M.MAJOR | S.SID
+0 row(s) selected.
+. SQLSEL: LEFT JOIN read transaction -- table fence (ENROLL -> STUDENTS).
+SQLSEL: LEFT JOIN access path -- nested-loop scan (outer=200 row(s), inner=686 row(s)).
+SQLSEL: LEFT JOIN left-extended 200 row(s) with <UNMATCHED> right-side cells.
+S.SID | E.ENR_ID
+50000000 | <UNMATCHED>
+50000001 | <UNMATCHED>
+50000002 | <UNMATCHED>
+3 row(s) selected.
+SQLSEL: LIMIT reached; 197 more row(s) available.
+. SQLSEL: LEFT JOIN read transaction -- table fence (ENROLL -> STUDENTS).
+SQLSEL: LEFT JOIN access path -- nested-loop scan (outer=200 row(s), inner=686 row(s)).
+SQLSEL: LEFT JOIN left-extended 200 row(s) with <UNMATCHED> right-side cells.
+COUNT(*)
+200
+1 row(s) selected.
+. SQLSEL: LEFT JOIN read transaction -- table fence (ENROLL -> STUDENTS).
+SQLSEL: LEFT JOIN access path -- nested-loop scan (outer=200 row(s), inner=686 row(s)).
+SQLSEL: LEFT JOIN left-extended 200 row(s) with <UNMATCHED> right-side cells.
+COUNT(*)
+0
+1 row(s) selected.
+. COUNT(*)
+0
+1 row(s) selected.
+. COUNT(*)
+0
+1 row(s) selected.
+. SQLSEL: aggregation produced 1 group row(s) from 200 source row(s).
+S1 | S0 | N
+788.740000 | 588.74 | 200
+1 row(s) selected.
+. SID | GPA
+50000077 | 2.00
+50000162 | 2.00
+2 row(s) selected.
+SQLSEL: LIMIT reached; 198 more row(s) available.
+SQLSEL: ORDER BY GPA ASC NULLS LAST -- materialized sort over 200 matching row(s).
+. SQLSEL: P4.5 set expressions do not accept ORDER BY or LIMIT; materialize or filter each source before combining it.
+. SQLSEL: SUM(*) is not supported; only COUNT(*) accepts '*'.
+. SQLSEL: DELETE without WHERE is refused.
+. 1
+. REL: cleared all
+Closed.
+. SHUTDOWN: processing <USERPROFILE>\AppData\Local\Temp\dev42_sqlsel_rt\bin\shutdown.ini
+
+# exit=0 elapsed=13s

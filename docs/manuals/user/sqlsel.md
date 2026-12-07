@@ -19,6 +19,11 @@ runtime_scope: development
 > (AIF-169 P3b, 11-29), writes x64 text memos copy-on-write (WM-10, 12-05),
 > and a SELECT inside a SQL transaction sees that transaction's staged rows
 > (WM-5, AIF-177). Sections 9, 10, 11 and 12 are corrected in place.
+>
+> Revised again 2026-12-06 (dev-42 survey). Aggregates accept an expression
+> argument, ORDER BY accepts NULLS FIRST|LAST, and the closing checklist is
+> brought in line with WM-5 and WM-10. Measured on the development runtime:
+> `docs/manuals/developer/evidence/dev-42/select_transcript.console.txt`.
 
 ## Purpose and authority
 
@@ -29,8 +34,9 @@ replacing the x64base storage engine.
 The important architectural fact is simple: SQLsel is not a second database.
 It resolves existing open work areas, carries their declared field types in
 typed TupleRows, evaluates through the house expression engine, and sends data
-changes through the existing table buffer, TBJ1 write-ahead journal, locks,
-index maintenance, and COMMIT path.
+changes through the existing table buffer, write-ahead journal (TBJ1 when
+this chapter was first written; TBJ2 as of 2026-09-23), locks, index
+maintenance, and COMMIT path.
 
 `SQLSEL HELP` and `SQLSEL USAGE` are the grammar authority for the executable
 you are actually running. This chapter explains the model and the boundaries.
@@ -119,7 +125,7 @@ SQLSEL [SELECT] [DISTINCT] <select-list>
        [WHERE <predicate>]
        [GROUP BY <group-list>]
        [HAVING <predicate>]
-       [ORDER BY <item> [ASC|DESC] [, ...]]
+       [ORDER BY <item> [ASC|DESC] [NULLS FIRST|NULLS LAST] [, ...]]
        [LIMIT <non-negative-integer>]
 ```
 
@@ -153,6 +159,10 @@ SQLSEL MAJOR,LNAME,SID FROM STUDENTS
 
 SQLsel reports materialized sorting and reports when LIMIT hides additional
 rows. Without `ORDER BY`, observed output order is not a durable contract.
+
+`NULLS FIRST` or `NULLS LAST` after the direction places stored NULL cells
+explicitly; the sort report names the choice (2026-12-06, measured:
+`ORDER BY GPA ASC NULLS LAST -- materialized sort over 200 matching row(s)`).
 
 ## 4. Joins
 
@@ -297,6 +307,14 @@ SUM and AVG require numeric input. MIN and MAX preserve the relevant field
 type, including dates. A projected nonaggregate column must appear in GROUP BY.
 Aggregate arguments are columns or `*` where the aggregate permits it; arbitrary
 expressions such as `SUM(SALARY+1)` are currently refused.
+
+**Corrected 2026-12-06 (dev-42).** The sentence above is left standing; it no
+longer describes the engine. An aggregate takes one column OR one expression,
+and only `COUNT(*)` accepts `*`. Measured on the student sample:
+`SQLSEL SUM(GPA+1) AS S1,SUM(GPA) AS S0,COUNT(*) AS N FROM STUDENTS` returns
+`788.740000 | 588.74 | 200`, and `SQLSEL SUM(*) FROM STUDENTS` refuses with
+`SUM(*) is not supported; only COUNT(*) accepts '*'`. A computed aggregate
+prints with more decimals than a stored column's declared width.
 
 Grouping can consume a joined result as well as one table:
 
@@ -511,6 +529,7 @@ it was slow -- in the [Performance chapter](performance.md).
 | typed column and expression projection | implemented |
 | WHERE with fail-closed parsing | implemented |
 | multi-column ORDER BY and LIMIT | implemented |
+| ORDER BY ... NULLS FIRST / NULLS LAST | implemented (measured 2026-12-06) |
 | two-table INNER/LEFT/RIGHT/FULL/CROSS | implemented |
 | self-join and composite ON | implemented |
 | INNER/LEFT/CROSS join chains | implemented |
@@ -519,6 +538,7 @@ it was slow -- in the [Performance chapter](performance.md).
 | CDX-assisted two-table equi-join | implemented and path-reported |
 | DISTINCT and UNION/UNION ALL/INTERSECT/EXCEPT | implemented |
 | GROUP BY, HAVING, COUNT/SUM/AVG/MIN/MAX | implemented |
+| aggregate over an expression, e.g. `SUM(GPA+1)` | implemented (measured 2026-12-06) |
 | scalar/IN/NOT IN/EXISTS/NOT EXISTS subqueries | implemented |
 | correlation to a single-table outer scope | implemented and counted |
 | correlation to a joined outer scope | refused |
@@ -582,14 +602,18 @@ shown that changing an oracle row makes the DML and workspace validators fail.
 3. Use aliases and qualify names in joins.
 4. Read fence, access-path, aggregate-blank, subquery-evaluation, and LIMIT
    reports; they are part of the statement evidence.
-5. Remember that SELECT sees committed truth, while DML inside one transaction
-   reads its own staged writes.
+5. Outside a transaction SELECT sees committed truth; inside an explicit SQL
+   transaction SELECT and DML both see that transaction's staged writes
+   (2026-12-05, WM-5; graded against SQLite by SQLSEL_DML). Per source,
+   RIGHT/FULL joins over staged rows refuse; not runtime-proven here.
 6. Treat `<UNMATCHED>` as produced outer-join absence, not stored NULL.
 6a. Never supply a declared PRIMARY key's value in INSERT or UPDATE -- omit
     the column and the engine mints it at append (2026-09-07).
 7. An explicit transaction may span several tables (2026-09-11); one COMMIT
    decides them all, so batch related changes into one transaction on purpose.
 8. COMMIT or ROLLBACK before leaving SQL mode.
-9. Use native REPLACE for memo writes until the memo store shares the SQLsel
-   atomicity boundary.
+9. Per source (`SQLSEL USAGE`, WM-10, 2026-12-05), SQLsel writes text into
+   x64 `M(8)` memos copy-on-write, and token memos (`M(16)`), engine
+   containers and non-x64 memos refuse `0A000`; use native REPLACE for those.
+   Not runtime-proven in the dev-42 evidence.
 10. Check `SQLSEL HELP` on the exact executable you are running.

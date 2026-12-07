@@ -1,0 +1,4 @@
+# command: D:\code\ccode\build\odbc-check\Release\odbc_sqlsel_test.exe   (exe LastWriteTime=2026-12-06T14:15:15; fixtures under %TEMP%\sqlsel-native-*)
+# captured: 2026-12-06T20:08:23 on Microsoft Windows NT 10.0.26300.0, PowerShell 7.6.5
+
+standalone SQLsel roots, NULLs, JOIN, aggregate, errors and immutable files: PASS # exit=0
