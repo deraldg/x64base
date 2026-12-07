@@ -11,6 +11,8 @@
 # matches them. "UNSOURCED: ..." marks a dynamic page with no tracked source path yet:
 # --check reports it as advisory and the owner decides (needs Derald).
 #
+# News announcements are historical records: static/manual by owner ruling 2026-12-07.
+#
 # First cut 2026-12-07 (AIF-033 M2), review-needed. Page sources below were proposed by
 # reading each page: the repo paths the page itself cites, or the lane document that
 # owns its subject. Every path was checked to exist at 0fd77d74b.
@@ -147,25 +149,52 @@ pages:
   memory/team-model:
     source_of_record: "docs/maintenance/AI_SESSION_COORDINATION_PROTOCOL_V1.md"   # lane/source owning the subject
   news/announcements/a-table-of-databases:
-    source_of_record: "UNSOURCED: historical announcement; propose static (needs Derald)"
+    content_kind: static
+    update_by: manual
+    source_of_record: "none: historical record, static by owner ruling 2026-12-07"
+    stale_trigger: "owner decision only"
   news/announcements/bbs-concurrency-and-ollama-agent-designed:
-    source_of_record: "UNSOURCED: historical announcement; propose static (needs Derald)"
+    content_kind: static
+    update_by: manual
+    source_of_record: "none: historical record, static by owner ruling 2026-12-07"
+    stale_trigger: "owner decision only"
   news/announcements/documentation-flush-v4-dev-tree-closeout:
-    source_of_record: "UNSOURCED: historical announcement; propose static (needs Derald)"
+    content_kind: static
+    update_by: manual
+    source_of_record: "none: historical record, static by owner ruling 2026-12-07"
+    stale_trigger: "owner decision only"
   news/announcements/gptbase-advisor-bundle-derived:
     source_of_record: "docs/ai-friendly/GPTBASE_BUNDLE_MANIFEST_V1.md"   # lane/source owning the subject
   news/announcements/the-return-leg:
-    source_of_record: "UNSOURCED: historical announcement; propose static (needs Derald)"
+    content_kind: static
+    update_by: manual
+    source_of_record: "none: historical record, static by owner ruling 2026-12-07"
+    stale_trigger: "owner decision only"
   news/announcements/the-sweep-was-never-told:
-    source_of_record: "UNSOURCED: historical announcement; propose static (needs Derald)"
+    content_kind: static
+    update_by: manual
+    source_of_record: "none: historical record, static by owner ruling 2026-12-07"
+    stale_trigger: "owner decision only"
   news/announcements/tracking-console-write-path:
-    source_of_record: "UNSOURCED: historical announcement; propose static (needs Derald)"
+    content_kind: static
+    update_by: manual
+    source_of_record: "none: historical record, static by owner ruling 2026-12-07"
+    stale_trigger: "owner decision only"
   news/announcements/two-walkers-one-graph-cascade-milestone:
-    source_of_record: "UNSOURCED: historical announcement; propose static (needs Derald)"
+    content_kind: static
+    update_by: manual
+    source_of_record: "none: historical record, static by owner ruling 2026-12-07"
+    stale_trigger: "owner decision only"
   news/announcements/website-local-preview-navigation-fixed:
-    source_of_record: "UNSOURCED: historical announcement; propose static (needs Derald)"
+    content_kind: static
+    update_by: manual
+    source_of_record: "none: historical record, static by owner ruling 2026-12-07"
+    stale_trigger: "owner decision only"
   news/announcements/workspaces-in-memos-and-the-zoo:
-    source_of_record: "UNSOURCED: historical announcement; propose static (needs Derald)"
+    content_kind: static
+    update_by: manual
+    source_of_record: "none: historical record, static by owner ruling 2026-12-07"
+    stale_trigger: "owner decision only"
   products/arctictalk:
     source_of_record: "docs/gui/ARCTICTALK_BRANDING_AND_LINEAGE_V1.md"   # lane/source owning the subject
   products/dotscript:

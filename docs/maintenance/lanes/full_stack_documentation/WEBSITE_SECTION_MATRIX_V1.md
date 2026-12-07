@@ -13,12 +13,12 @@ Rows: 1051 (157 pages, 894 sections).
 
 | content_kind | manual | automatic | ai |
 | --- | ---: | ---: | ---: |
-| static | 57 | 0 | 0 |
-| dynamic | 620 | 108 | 266 |
+| static | 81 | 0 | 0 |
+| dynamic | 596 | 108 | 266 |
 
-**Awaiting an owner decision:** 24 dynamic page(s) have no tracked
+**Awaiting an owner decision:** 15 dynamic page(s) have no tracked
 source path yet (`UNSOURCED` in the overrides file), so no stale report can
-reach them: `about/ai-assisted-history`, `docs/dev/experimental`, `docs/dev/historical-family-tree`, `docs/dev/onboarding-guide`, `docs/dev/site-improvement-plan`, `docs/dottalk/curriculum`, `docs/dottalk/examples`, `docs/engine/xbase-ecosystem-context`, `docs/labtalk/academic-positioning`, `docs/labtalk/academic-start`, `docs/labtalk/cases-storyboard`, `docs/labtalk/database-evolution`, `docs/labtalk/lesson-records-fields-tables`, `docs/labtalk/non-profit-guide`, `docs/labtalk/suggest-a-lesson`, `news/announcements/a-table-of-databases`, `news/announcements/bbs-concurrency-and-ollama-agent-designed`, `news/announcements/documentation-flush-v4-dev-tree-closeout`, `news/announcements/the-return-leg`, `news/announcements/the-sweep-was-never-told`, `news/announcements/tracking-console-write-path`, `news/announcements/two-walkers-one-graph-cascade-milestone`, `news/announcements/website-local-preview-navigation-fixed`, `news/announcements/workspaces-in-memos-and-the-zoo`.
+reach them: `about/ai-assisted-history`, `docs/dev/experimental`, `docs/dev/historical-family-tree`, `docs/dev/onboarding-guide`, `docs/dev/site-improvement-plan`, `docs/dottalk/curriculum`, `docs/dottalk/examples`, `docs/engine/xbase-ecosystem-context`, `docs/labtalk/academic-positioning`, `docs/labtalk/academic-start`, `docs/labtalk/cases-storyboard`, `docs/labtalk/database-evolution`, `docs/labtalk/lesson-records-fields-tables`, `docs/labtalk/non-profit-guide`, `docs/labtalk/suggest-a-lesson`.
 
 ## Pages
 
@@ -148,21 +148,21 @@ reach them: `about/ai-assisted-history`, `docs/dev/experimental`, `docs/dev/hist
 | [memory/overview](https://x64base.com/memory/overview/) | maintained | dynamic | manual | 8 | tools/memory/consolidate.py |
 | [memory/roadmap](https://x64base.com/memory/roadmap/) | maintained | dynamic | manual | 4 | tools/memory/consolidate.py |
 | [memory/team-model](https://x64base.com/memory/team-model/) | maintained | dynamic | manual | 4 | docs/maintenance/AI_SESSION_COORDINATION_PROTOCOL_V1.md |
-| [news/announcements/a-table-of-databases](https://x64base.com/news/announcements/a-table-of-databases/) | maintained | dynamic | manual | 4 | UNSOURCED: historical announcement; propose static (needs Derald) |
-| [news/announcements/bbs-concurrency-and-ollama-agent-designed](https://x64base.com/news/announcements/bbs-concurrency-and-ollama-agent-designed/) | maintained | dynamic | manual | 0 | UNSOURCED: historical announcement; propose static (needs Derald) |
+| [news/announcements/a-table-of-databases](https://x64base.com/news/announcements/a-table-of-databases/) | maintained | static | manual | 4 | none: historical record, static by owner ruling 2026-12-07 |
+| [news/announcements/bbs-concurrency-and-ollama-agent-designed](https://x64base.com/news/announcements/bbs-concurrency-and-ollama-agent-designed/) | maintained | static | manual | 0 | none: historical record, static by owner ruling 2026-12-07 |
 | [news/announcements/curriculum-update](https://x64base.com/news/announcements/curriculum-update/) | static | static | manual | 0 |  |
 | [news/announcements/developer-manual-gate5-published](https://x64base.com/news/announcements/developer-manual-gate5-published/) | static | static | manual | 0 |  |
 | [news/announcements/documentation-flush-pinocchio-progress](https://x64base.com/news/announcements/documentation-flush-pinocchio-progress/) | static | static | manual | 0 |  |
-| [news/announcements/documentation-flush-v4-dev-tree-closeout](https://x64base.com/news/announcements/documentation-flush-v4-dev-tree-closeout/) | maintained | dynamic | manual | 0 | UNSOURCED: historical announcement; propose static (needs Derald) |
+| [news/announcements/documentation-flush-v4-dev-tree-closeout](https://x64base.com/news/announcements/documentation-flush-v4-dev-tree-closeout/) | maintained | static | manual | 0 | none: historical record, static by owner ruling 2026-12-07 |
 | [news/announcements/gptbase-advisor-bundle-derived](https://x64base.com/news/announcements/gptbase-advisor-bundle-derived/) | maintained | dynamic | manual | 0 | docs/ai-friendly/GPTBASE_BUNDLE_MANIFEST_V1.md |
 | [news/announcements/message-catalog-and-locale-spine-promoted](https://x64base.com/news/announcements/message-catalog-and-locale-spine-promoted/) | static | static | manual | 0 |  |
 | [news/announcements/regression-canary-lane-curated](https://x64base.com/news/announcements/regression-canary-lane-curated/) | static | static | manual | 0 |  |
-| [news/announcements/the-return-leg](https://x64base.com/news/announcements/the-return-leg/) | maintained | dynamic | manual | 4 | UNSOURCED: historical announcement; propose static (needs Derald) |
-| [news/announcements/the-sweep-was-never-told](https://x64base.com/news/announcements/the-sweep-was-never-told/) | maintained | dynamic | manual | 4 | UNSOURCED: historical announcement; propose static (needs Derald) |
-| [news/announcements/tracking-console-write-path](https://x64base.com/news/announcements/tracking-console-write-path/) | maintained | dynamic | manual | 0 | UNSOURCED: historical announcement; propose static (needs Derald) |
-| [news/announcements/two-walkers-one-graph-cascade-milestone](https://x64base.com/news/announcements/two-walkers-one-graph-cascade-milestone/) | maintained | dynamic | manual | 0 | UNSOURCED: historical announcement; propose static (needs Derald) |
-| [news/announcements/website-local-preview-navigation-fixed](https://x64base.com/news/announcements/website-local-preview-navigation-fixed/) | maintained | dynamic | manual | 0 | UNSOURCED: historical announcement; propose static (needs Derald) |
-| [news/announcements/workspaces-in-memos-and-the-zoo](https://x64base.com/news/announcements/workspaces-in-memos-and-the-zoo/) | maintained | dynamic | manual | 3 | UNSOURCED: historical announcement; propose static (needs Derald) |
+| [news/announcements/the-return-leg](https://x64base.com/news/announcements/the-return-leg/) | maintained | static | manual | 4 | none: historical record, static by owner ruling 2026-12-07 |
+| [news/announcements/the-sweep-was-never-told](https://x64base.com/news/announcements/the-sweep-was-never-told/) | maintained | static | manual | 4 | none: historical record, static by owner ruling 2026-12-07 |
+| [news/announcements/tracking-console-write-path](https://x64base.com/news/announcements/tracking-console-write-path/) | maintained | static | manual | 0 | none: historical record, static by owner ruling 2026-12-07 |
+| [news/announcements/two-walkers-one-graph-cascade-milestone](https://x64base.com/news/announcements/two-walkers-one-graph-cascade-milestone/) | maintained | static | manual | 0 | none: historical record, static by owner ruling 2026-12-07 |
+| [news/announcements/website-local-preview-navigation-fixed](https://x64base.com/news/announcements/website-local-preview-navigation-fixed/) | maintained | static | manual | 0 | none: historical record, static by owner ruling 2026-12-07 |
+| [news/announcements/workspaces-in-memos-and-the-zoo](https://x64base.com/news/announcements/workspaces-in-memos-and-the-zoo/) | maintained | static | manual | 3 | none: historical record, static by owner ruling 2026-12-07 |
 | [news/announcements/wsl-and-wx-lanes-documented](https://x64base.com/news/announcements/wsl-and-wx-lanes-documented/) | static | static | manual | 0 |  |
 | [news/press-releases/launch-announcement](https://x64base.com/news/press-releases/launch-announcement/) | static | static | manual | 0 |  |
 | [news/press-releases/manual-publication-refresh](https://x64base.com/news/press-releases/manual-publication-refresh/) | static | static | manual | 0 |  |
