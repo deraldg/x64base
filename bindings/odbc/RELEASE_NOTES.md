@@ -2,6 +2,37 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
+## Unreleased (candidate 0.3.4) -- 2026-12-07, not versioned or tagged
+
+**Fixed: DBeaver could not read any rows.** DBeaver Enterprise's JDBC-ODBC
+bridge reads every row with `SQLFetchScroll(SQL_FETCH_NEXT)` and never calls
+`SQLFetch`. The driver did not export `SQLFetchScroll`, and the Windows Driver
+Manager does not stand in `SQLFetch` for an ODBC 3 driver, so every result set
+failed `IM001` "Driver does not support this function" on its first row (seen
+when expanding Tables). `SQLFetchScroll` is now exported and advertised:
+`SQL_FETCH_NEXT` is exactly `SQLFetch` (one-row rowset, `ROWS_FETCHED_PTR` and
+`ROW_STATUS_PTR` filled); any other orientation is `HY106`, and the cursor stays
+usable.
+
+**New: empty catalog answers.** `SQLForeignKeysW`, `SQLProceduresW` and
+`SQLProcedureColumnsW` return the standard ODBC 3 result sets (14, 8 and 19
+columns), always empty: x64base declares no foreign keys and has no stored
+procedures. DBeaver calls them for the ER diagram, a table's Foreign Keys tab
+and the Procedures node.
+
+**Unchanged, open:** no `ConfigDSN` (so `Add-OdbcDsn` fails with installer
+error 6; create a DSN in the registry, manual section 3); a non-empty `UID` or
+`PWD` is still refused (DBeaver sends what is typed in its user and password
+boxes; leave them empty).
+
+**Verified** on Windows x64, MSVC Release, both flavors built: driver CTest 5/5
+nolmdb and 5/5 lmdb; inspection nolmdb 222 PASS, lmdb 230 PASS (no new probes
+yet); `check_odbc_surface` 45 exported / defined / advertised, 0 FAIL, 0
+REVIEW; a Driver Manager probe over the Cascade ERP sample through
+`SQLFetchScroll` (SQLTables 60 rows; Items 18, Customers 6, GL_Journal 20,
+GL_Accounts 12; debit = credit = 14,794.75; HY106 on SQL_FETCH_FIRST; the
+three catalog functions empty with 14/8/19 columns).
+
 ## 0.3.3 nolmdb and lmdb -- 2026-12-07 (tags `odbc-v0.3.3-nolmdb`, `odbc-v0.3.3-lmdb`)
 
 **Fixed: SQL Server linked server, four-part names (Msg 7356).** A query such

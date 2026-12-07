@@ -53,6 +53,7 @@ parameter-array, cursor and cancellation limits remain as stated below.
 | `SQLNumResultCols` | Core | Result column count; can describe a prepared executable SELECT before row fetch. |
 | `SQLDescribeColW` | Core | Column label, SQL type, size, scale and nullability for the current/prepared result. |
 | `SQLFetch` | Core | Forward-only, one-row fetch with bound-column conversion and row status; no scrolling or positioned updates. |
+| `SQLFetchScroll` | Core | SQL_FETCH_NEXT only, identical to SQLFetch (one-row rowset, ROWS_FETCHED_PTR and ROW_STATUS_PTR filled); every other orientation HY106. Added 0.3.4 for DBeaver's JDBC-ODBC bridge, which fetches only through it. |
 | `SQLGetData` | Core | Supported C target conversions and chunked text/binary retrieval from the current row. |
 | `SQLBindCol` | Core | Column-wise result binding for supported C targets; no bookmarks or multirow arrays. |
 | `SQLCloseCursor` | Core | Closes an open materialized result; 24000 if no cursor is open. |
@@ -62,6 +63,9 @@ parameter-array, cursor and cancellation limits remain as stated below.
 | `SQLTablesW` | Core | Tables under the connection root with implemented catalog/schema/type and name-pattern filtering. |
 | `SQLColumnsW` | Core | Table field metadata and supported pattern filters; no cross-database catalog traversal. |
 | `SQLPrimaryKeysW` | Level 1 | Declared primary-key column metadata for a named table. |
+| `SQLForeignKeysW` | Level 2 | Standard 14-column ODBC 3 result set, always empty: no foreign keys are declared. HY009 when neither table name is given. Added 0.3.4 (DBeaver ER diagram / Foreign Keys tab). |
+| `SQLProceduresW` | Level 1 | Standard 8-column ODBC 3 result set, always empty: there are no stored procedures. Added 0.3.4 (DBeaver Procedures node). |
+| `SQLProcedureColumnsW` | Level 1 | Standard 19-column ODBC 3 result set, always empty. Added 0.3.4. |
 | `SQLSpecialColumnsW` | Core | SQL_BEST_ROWID uses the declared primary key; SQL_ROWVER returns an empty result. |
 | `SQLStatisticsW` | Core | Limited catalog: declared primary-key index row only; does not enumerate every physical index. |
 | `SQLBindParameter` | Core | One input parameter set, supported C/SQL types, NULL and data-at-execution; output parameters and parameter arrays are not implemented. |

@@ -288,6 +288,8 @@ bool supported(SQLUSMALLINT id) {
     case SQL_API_SQLEXECDIRECT: case SQL_API_SQLNUMRESULTCOLS: case SQL_API_SQLDESCRIBECOL:
     case SQL_API_SQLPREPARE: case SQL_API_SQLEXECUTE:
     case SQL_API_SQLFETCH: case SQL_API_SQLGETDATA: case SQL_API_SQLBINDCOL:
+    case SQL_API_SQLFETCHSCROLL:   // 0.3.4: SQL_FETCH_NEXT only (DBeaver's bridge fetches with it)
+    case SQL_API_SQLFOREIGNKEYS: case SQL_API_SQLPROCEDURES: case SQL_API_SQLPROCEDURECOLUMNS:   // 0.3.4: empty sets
     case SQL_API_SQLCLOSECURSOR: case SQL_API_SQLROWCOUNT: case SQL_API_SQLMORERESULTS:
     case SQL_API_SQLGETSTMTATTR: case SQL_API_SQLGETDESCFIELD:
     case SQL_API_SQLCOLATTRIBUTE: case SQL_API_SQLTABLES: case SQL_API_SQLCOLUMNS: case SQL_API_SQLPRIMARYKEYS: case SQL_API_SQLSPECIALCOLUMNS: case SQL_API_SQLSTATISTICS:
@@ -1453,6 +1455,71 @@ X64_ODBC_API SQLPrimaryKeysW(SQLHSTMT id, SQLWCHAR* catalog, SQLSMALLINT catalog
     });
 }
 
+// 0.3.4 (AIF-177): DBeaver's JDBC-ODBC bridge calls these for the ER diagram,
+// a table's Foreign Keys tab and the Procedures node; without the exports the
+// Driver Manager answered IM001. x64base declares no foreign keys and has no
+// stored procedures, so each returns the standard ODBC 3 result set, empty.
+X64_ODBC_API SQLForeignKeysW(SQLHSTMT id, SQLWCHAR* pk_catalog, SQLSMALLINT pk_catalog_len, SQLWCHAR* pk_schema, SQLSMALLINT pk_schema_len,
+                             SQLWCHAR* pk_table, SQLSMALLINT pk_table_len, SQLWCHAR* fk_catalog, SQLSMALLINT fk_catalog_len,
+                             SQLWCHAR* fk_schema, SQLSMALLINT fk_schema_len, SQLWCHAR* fk_table, SQLSMALLINT fk_table_len) {
+    DriverTrace trace("SQLForeignKeysW",SQL_HANDLE_STMT,id);
+    return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
+        auto* session=catalog_session(h); if (!session) return SQL_ERROR;
+        if (!pk_table && !fk_table) return fail(&h,"HY009",L"SQLForeignKeys requires a primary-key or foreign-key table name");
+        CatalogArg a;
+        if (!catalog_arg(h,pk_catalog,pk_catalog_len,a) || !catalog_arg(h,pk_schema,pk_schema_len,a) ||
+            !catalog_arg(h,pk_table,pk_table_len,a) || !catalog_arg(h,fk_catalog,fk_catalog_len,a) ||
+            !catalog_arg(h,fk_schema,fk_schema_len,a) || !catalog_arg(h,fk_table,fk_table_len,a)) return SQL_ERROR;
+        sqlsel::QueryResult r;
+        r.columns={catalog_column("PKTABLE_CAT",'C',128,true), catalog_column("PKTABLE_SCHEM",'C',128,true),
+                   catalog_column("PKTABLE_NAME",'C',128,false), catalog_column("PKCOLUMN_NAME",'C',128,false),
+                   catalog_column("FKTABLE_CAT",'C',128,true), catalog_column("FKTABLE_SCHEM",'C',128,true),
+                   catalog_column("FKTABLE_NAME",'C',128,false), catalog_column("FKCOLUMN_NAME",'C',128,false),
+                   catalog_column("KEY_SEQ",CATALOG_SMALLINT,0,false), catalog_column("UPDATE_RULE",CATALOG_SMALLINT,0,true),
+                   catalog_column("DELETE_RULE",CATALOG_SMALLINT,0,true), catalog_column("FK_NAME",'C',128,true),
+                   catalog_column("PK_NAME",'C',128,true), catalog_column("DEFERRABILITY",CATALOG_SMALLINT,0,true)};
+        return open_catalog(h,std::move(r));
+    });
+}
+X64_ODBC_API SQLProceduresW(SQLHSTMT id, SQLWCHAR* catalog, SQLSMALLINT catalog_len, SQLWCHAR* schema, SQLSMALLINT schema_len,
+                            SQLWCHAR* procedure, SQLSMALLINT procedure_len) {
+    DriverTrace trace("SQLProceduresW",SQL_HANDLE_STMT,id);
+    return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
+        auto* session=catalog_session(h); if (!session) return SQL_ERROR;
+        CatalogArg a;
+        if (!catalog_arg(h,catalog,catalog_len,a) || !catalog_arg(h,schema,schema_len,a) ||
+            !catalog_arg(h,procedure,procedure_len,a)) return SQL_ERROR;
+        sqlsel::QueryResult r;
+        r.columns={catalog_column("PROCEDURE_CAT",'C',128,true), catalog_column("PROCEDURE_SCHEM",'C',128,true),
+                   catalog_column("PROCEDURE_NAME",'C',128,false), catalog_column("NUM_INPUT_PARAMS",'I',4,true),
+                   catalog_column("NUM_OUTPUT_PARAMS",'I',4,true), catalog_column("NUM_RESULT_SETS",'I',4,true),
+                   catalog_column("REMARKS",'C',254,true), catalog_column("PROCEDURE_TYPE",CATALOG_SMALLINT,0,true)};
+        return open_catalog(h,std::move(r));
+    });
+}
+X64_ODBC_API SQLProcedureColumnsW(SQLHSTMT id, SQLWCHAR* catalog, SQLSMALLINT catalog_len, SQLWCHAR* schema, SQLSMALLINT schema_len,
+                                  SQLWCHAR* procedure, SQLSMALLINT procedure_len, SQLWCHAR* column, SQLSMALLINT column_len) {
+    DriverTrace trace("SQLProcedureColumnsW",SQL_HANDLE_STMT,id);
+    return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
+        auto* session=catalog_session(h); if (!session) return SQL_ERROR;
+        CatalogArg a;
+        if (!catalog_arg(h,catalog,catalog_len,a) || !catalog_arg(h,schema,schema_len,a) ||
+            !catalog_arg(h,procedure,procedure_len,a) || !catalog_arg(h,column,column_len,a)) return SQL_ERROR;
+        sqlsel::QueryResult r;
+        r.columns={catalog_column("PROCEDURE_CAT",'C',128,true), catalog_column("PROCEDURE_SCHEM",'C',128,true),
+                   catalog_column("PROCEDURE_NAME",'C',128,false), catalog_column("COLUMN_NAME",'C',128,false),
+                   catalog_column("COLUMN_TYPE",CATALOG_SMALLINT,0,false), catalog_column("DATA_TYPE",CATALOG_SMALLINT,0,false),
+                   catalog_column("TYPE_NAME",'C',128,false), catalog_column("COLUMN_SIZE",'I',4,true),
+                   catalog_column("BUFFER_LENGTH",'I',4,true), catalog_column("DECIMAL_DIGITS",CATALOG_SMALLINT,0,true),
+                   catalog_column("NUM_PREC_RADIX",CATALOG_SMALLINT,0,true), catalog_column("NULLABLE",CATALOG_SMALLINT,0,false),
+                   catalog_column("REMARKS",'C',254,true), catalog_column("COLUMN_DEF",'C',254,true),
+                   catalog_column("SQL_DATA_TYPE",CATALOG_SMALLINT,0,false), catalog_column("SQL_DATETIME_SUB",CATALOG_SMALLINT,0,true),
+                   catalog_column("CHAR_OCTET_LENGTH",'I',4,true), catalog_column("ORDINAL_POSITION",'I',4,false),
+                   catalog_column("IS_NULLABLE",'C',3,true)};
+        return open_catalog(h,std::move(r));
+    });
+}
+
 // WM-11 (AIF-177): Access asks which columns identify a row before it lets a
 // linked table be edited. SQL_BEST_ROWID: the table's declared PRIMARY key,
 // valid for the session (the file mints it once and refuses writes to it).
@@ -2323,6 +2390,20 @@ X64_ODBC_API SQLFetch(SQLHSTMT id) {
             if(r==SQL_SUCCESS_WITH_INFO) rc=r;
         }
         return rc;
+    });
+}
+// 0.3.4 (AIF-177): DBeaver's JDBC-ODBC bridge reads every row with
+// SQLFetchScroll(SQL_FETCH_NEXT) and never calls SQLFetch. The Driver Manager
+// does not map SQLFetchScroll to SQLFetch for an ODBC 3 driver, so without
+// this export every DBeaver result set failed IM001 on its first row. The
+// cursor is forward-only and its rowset is one row (ROW_ARRAY_SIZE is
+// substituted with 1), so SQL_FETCH_NEXT is SQLFetch, ROWS_FETCHED_PTR and
+// ROW_STATUS_PTR included; every other orientation is HY106.
+X64_ODBC_API SQLFetchScroll(SQLHSTMT id, SQLSMALLINT orientation, SQLLEN) {
+    DriverTrace trace("SQLFetchScroll",SQL_HANDLE_STMT,id);
+    if (orientation==SQL_FETCH_NEXT) return SQLFetch(id);
+    return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
+        return fail(&h,"HY106",L"Fetch type out of range: the cursor is forward-only, only SQL_FETCH_NEXT is supported");
     });
 }
 X64_ODBC_API SQLGetData(SQLHSTMT id, SQLUSMALLINT column, SQLSMALLINT type, SQLPOINTER data, SQLLEN capacity, SQLLEN* indicator) {
