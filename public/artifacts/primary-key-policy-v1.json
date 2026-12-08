@@ -40,7 +40,7 @@
     "gate": "tools/staging/check_field_write_callers.py"
   },
   "registry": {
-    "total_specs": 112,
+    "total_specs": 113,
     "in_default_suite": 37
   }
 }
