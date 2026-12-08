@@ -1,0 +1,172 @@
+; ============================================================
+; REL SAVE / REL LOAD ROUND TRIP v1 (2026-12-08)
+;
+; WHY THIS EXISTS. The 2026-12-08 CLI health check found that nothing in the
+; tree ran REL SAVE or REL LOAD: not the curated suite, not an explicit spec,
+; not a canary. A relation set that saves and reloads is how a REL session
+; outlives the process, and it was asserted by nothing.
+;
+; WHAT IS ASSERTED. RelSaveLoadV1 grades the exact blocks RS-T1 .. RS-T6, the
+; RSL_ markers, and the saved JSON read back from DATA/.relations. Both JSON
+; shapes are covered: a same-name key (REL ADD p c ON <field>) writes
+; "fields", a renamed key (ON <pf> TO <cf>) writes parent_fields and
+; child_fields.
+;
+; THE ROUND TRIP IS PROVEN BY VALUE, not by the OK line: after CLEAR ALL the
+; child must NOT follow the parent (the control), and after LOAD it MUST, on
+; both rows, through both relations.
+;
+; STALE-FILE GUARD. The dataset is first saved from an EMPTY relation set, and
+; loading that must refuse ("no relations found") and keep the live set. The
+; real save then overwrites it, so a save that printed OK and wrote nothing
+; leaves an empty file and the JSON read goes red.
+;
+; NOT CLAIMED, stated rather than implied (open findings, 2026-12-08):
+;   - REL SAVE AS / REL LOAD AS <dataset>. Usage and help advertise it; the
+;     code accepts only DATASET <name>, and AS is taken as a file path.
+;   - REL SAVE <path> / REL LOAD <path>. The path is uppercased before use, so
+;     the explicit-path form is case-broken off Windows.
+;   - The DEFAULT form, which this spec does not touch because it would
+;     overwrite the operator's own .relations/relations.json.
+;
+; Disposable SANDBOX fixtures RSLPAR/RSLCHD/RSLSIB, erased at both ends. Leaves
+; DATA/.relations/relsave_regression.json (overwritten each run). Mints no
+; catalog row.
+; ============================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+SET PATH DBF DBF/SANDBOX
+SET PATH INDEXES INDEXES/SANDBOX
+SET PATH LMDB LMDB/SANDBOX
+WORKSPACE CLOSE ALL
+ERASE rslpar CONFIRM
+ERASE rslchd CONFIRM
+ERASE rslsib CONFIRM
+
+FORMULA "RELSAVE-REGRESSION-BEGIN"
+
+; Child rows are written in the REVERSE of the parent's key order, so a child
+; that did not move reads the wrong label on every row.
+SELECT 1
+CREATE X64 RSLPAR (PK C(4), PLBL C(10))
+APPEND
+REPLACE PK WITH "A"
+REPLACE PLBL WITH "P_ALPHA"
+APPEND
+REPLACE PK WITH "B"
+REPLACE PLBL WITH "P_BETA"
+
+SELECT 2
+CREATE X64 RSLCHD (CK C(4), CLBL C(10))
+APPEND
+REPLACE CK WITH "B"
+REPLACE CLBL WITH "C_BETA"
+APPEND
+REPLACE CK WITH "A"
+REPLACE CLBL WITH "C_ALPHA"
+
+SELECT 3
+CREATE X64 RSLSIB (PK C(4), SLBL C(10))
+APPEND
+REPLACE PK WITH "B"
+REPLACE SLBL WITH "S_BETA"
+APPEND
+REPLACE PK WITH "A"
+REPLACE SLBL WITH "S_ALPHA"
+
+SELECT 2
+GO 1
+? "RSL_G0_child_row1_is_beta:" + (ALLTRIM(CLBL) = "C_BETA")
+SELECT 3
+GO 1
+? "RSL_G1_sibling_row1_is_beta:" + (ALLTRIM(SLBL) = "S_BETA")
+
+; --- T1: an empty set saves, and loading it refuses and keeps the live set.
+SELECT 1
+REL CLEAR ALL
+REL ADD RSLPAR RSLSIB ON PK
+FORMULA "RS-T1-BEGIN"
+REL CLEAR ALL
+REL SAVE DATASET relsave_regression
+REL ADD RSLPAR RSLSIB ON PK
+REL LOAD DATASET relsave_regression
+REL LIST
+FORMULA "RS-T1-END"
+
+; --- T2: two relations, both key shapes; the live tree before saving. ------
+REL CLEAR ALL
+FORMULA "RS-T2-BEGIN"
+REL ADD RSLPAR RSLCHD ON PK TO CK
+REL ADD RSLPAR RSLSIB ON PK
+REL LIST
+FORMULA "RS-T2-END"
+
+; --- T3: save, then clear. The list must be empty. -------------------------
+FORMULA "RS-T3-BEGIN"
+REL SAVE DATASET relsave_regression
+REL CLEAR ALL
+REL LIST
+FORMULA "RS-T3-END"
+
+; THE CONTROL: with no relation, moving the parent does not move the child.
+SELECT 2
+GO 1
+SELECT 1
+GO 1
+REL REFRESH
+SELECT 2
+? "RSL_C0_cleared_child_did_not_follow:" + (ALLTRIM(CLBL) = "C_BETA")
+
+; --- T4: an unrelated relation is live when LOAD runs; LOAD replaces it. ---
+SELECT 1
+REL ADD RSLCHD RSLSIB ON CK TO PK
+; Show it is live, rooted at RSLCHD, so T5's "(none)" is a removal and not a
+; relation that never existed.
+SELECT 2
+FORMULA "RS-T4A-BEGIN"
+REL LIST
+FORMULA "RS-T4A-END"
+SELECT 1
+FORMULA "RS-T4-BEGIN"
+REL LOAD DATASET relsave_regression
+REL LIST
+FORMULA "RS-T4-END"
+
+; The reloaded relations drive both children by value, on both rows.
+SELECT 1
+GO 1
+REL REFRESH
+SELECT 2
+? "RSL_T1_loaded_child_follows_row_A:" + (ALLTRIM(CLBL) = "C_ALPHA")
+SELECT 3
+? "RSL_T2_loaded_sibling_follows_row_A:" + (ALLTRIM(SLBL) = "S_ALPHA")
+SELECT 1
+GO 2
+REL REFRESH
+SELECT 2
+? "RSL_T3_loaded_child_follows_row_B:" + (ALLTRIM(CLBL) = "C_BETA")
+SELECT 3
+? "RSL_T4_loaded_sibling_follows_row_B:" + (ALLTRIM(SLBL) = "S_BETA")
+
+; --- T5: the replaced relation is really gone (rooted at its old parent). --
+SELECT 2
+FORMULA "RS-T5-BEGIN"
+REL LIST
+FORMULA "RS-T5-END"
+
+; --- T6: refusal. Loading a dataset that does not exist changes nothing.
+SELECT 1
+FORMULA "RS-T6-BEGIN"
+REL LOAD DATASET relsave_regression_missing
+REL LIST
+FORMULA "RS-T6-END"
+
+REL CLEAR ALL
+WORKSPACE CLOSE ALL
+ERASE rslpar CONFIRM
+ERASE rslchd CONFIRM
+ERASE rslsib CONFIRM
+
+FORMULA "RELSAVE-REGRESSION-END"

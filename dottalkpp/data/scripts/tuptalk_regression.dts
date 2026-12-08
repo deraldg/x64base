@@ -1,0 +1,156 @@
+; ============================================================
+; TUPTALK REGRESSION v1 (2026-12-08)
+;
+; WHY THIS EXISTS. The 2026-12-08 CLI health check asked how much of TUPTALK
+; the curated suite covers. The answer was one bare `TUPTALK` in the
+; NONDESTRUCTIVE smoke, which prints help. ADD, LIST, NORMALIZE, DUMP, every
+; PUSH form and both EXPORT formats were asserted by nothing; the only
+; exercise was in unregistered canary scripts.
+;
+; READ RULE. TuptalkV1 grades the exact blocks TT-T1 .. TT-T8 below, the
+; TT_ markers, and the two export files read back from DATA/tmp. A missing
+; block is a failure, never a skipped check.
+;
+; STALE-FILE GUARD. Each export path is first written from a one-entry
+; decoy buffer, then overwritten by the real export. An export that printed
+; its line but wrote nothing leaves the decoy, and the file read goes red.
+;
+; NOT CLAIMED, stated rather than implied:
+;   - Decimal N fields in any exact block. Measured 2026-12-08: REPLACE stores
+;     N(8,2) 12.5 as "12.5    " (left-aligned, no decimal padding) on x64 and
+;     dBASE III alike, so PUSH and PUSH ROW read "12.5". That is an open
+;     engine finding, and pinning it here would make this spec defend it.
+;     The fixture's numeric field is N(6,0), where both storage forms render
+;     the same after PUSH ROW's rtrim + lpad.
+;   - TUPVALIDATE and TUPEXPORT (separate commands, separate specs).
+;
+; Disposable SANDBOX fixture TTREG, erased at both ends; mints no catalog row.
+; ============================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+SET PATH DBF DBF/SANDBOX
+SET PATH INDEXES INDEXES/SANDBOX
+SET PATH LMDB LMDB/SANDBOX
+WORKSPACE CLOSE ALL
+ERASE ttreg CONFIRM
+
+FORMULA "TUPTALK-REGRESSION-BEGIN"
+
+SELECT 1
+CREATE X64 TTREG (PK C(4), PLBL C(10), QTY N(6,0), BORN D, OK L)
+APPEND
+REPLACE PK WITH "A"
+REPLACE PLBL WITH "P_ALPHA"
+REPLACE QTY WITH 42
+REPLACE BORN WITH CTOD("03/04/2020")
+REPLACE OK WITH .T.
+APPEND
+REPLACE PK WITH "B"
+REPLACE PLBL WITH "P_BETA"
+REPLACE QTY WITH -7
+
+GO 1
+? "TT_G0_fixture_row1:" + (ALLTRIM(PLBL) = "P_ALPHA" .AND. QTY = 42 .AND. OK)
+GO 2
+? "TT_G1_fixture_row2:" + (ALLTRIM(PLBL) = "P_BETA" .AND. QTY = -7)
+
+; --- T1: ADD + LIST. Raw is stored as typed. -------------------------------
+TUPTALK RESET
+FORMULA "TT-T1-BEGIN"
+TUPTALK ADD C 12 "hello world"
+TUPTALK ADD N 10 2 1,234.50
+TUPTALK ADD N 5 0 12ABC
+TUPTALK ADD D 8 03/04/2020
+TUPTALK ADD D 8 2020-03-04
+TUPTALK ADD L 1 yes
+TUPTALK ADD L 1 maybe
+TUPTALK LIST
+FORMULA "TT-T1-END"
+
+; --- T2: NORMALIZE. The discriminating arms: the thousands separator and
+; trailing zero go, MM/DD/YYYY and YYYY-MM-DD both reach YYYYMMDD, yes reads
+; T, and two inputs are INVALID rather than coerced. -------------------------
+FORMULA "TT-T2-BEGIN"
+TUPTALK NORMALIZE
+FORMULA "TT-T2-END"
+
+; --- T3: DUMP shows the normalized values NORMALIZE stored, and says
+; "not normalized yet" for an entry ADDed after the NORMALIZE ran.
+; Built on a fresh buffer of VALID entries on purpose: after NORMALIZE an
+; INVALID entry also reads "not normalized yet" in DUMP (handle_normalize
+; resets its norm), which is an open wording finding, not something to pin.
+TUPTALK RESET
+TUPTALK ADD N 10 2 1,234.50
+TUPTALK ADD D 8 03/04/2020
+TUPTALK NORMALIZE
+TUPTALK ADD L 1 no
+FORMULA "TT-T3-BEGIN"
+TUPTALK DUMP
+FORMULA "TT-T3-END"
+
+; --- T4: PUSH by name, by 1-based number, by unique prefix; a miss refuses.
+TUPTALK RESET
+GO 1
+FORMULA "TT-T4-BEGIN"
+TUPTALK PUSH PLBL
+TUPTALK PUSH 3
+TUPTALK PUSH BO
+TUPTALK PUSH NOSUCH
+TUPTALK LIST
+FORMULA "TT-T4-END"
+
+; --- T5: PUSH ALL FILTER restricts by type; PUSH FILTER is its alias. ------
+TUPTALK RESET
+FORMULA "TT-T5-BEGIN"
+TUPTALK PUSH ALL FILTER DL
+TUPTALK PUSH FILTER N
+TUPTALK LIST
+FORMULA "TT-T5-END"
+
+; --- T6: PUSH ROW is the schema-aligned fixed-width row: C left, N right. --
+; Row 2 carries a blank date and logical, which is where width is easy to lose.
+TUPTALK RESET
+GO 1
+FORMULA "TT-T6-BEGIN"
+TUPTALK PUSH ROW
+GO 2
+TUPTALK PUSH ROW
+TUPTALK LIST
+FORMULA "TT-T6-END"
+
+; --- T7: EXPORT. Decoy first, then the real file (stale-file guard). -------
+TUPTALK RESET
+TUPTALK ADD C 5 DECOY
+TUPTALK EXPORT CSV tmp/tuptalk_regression.csv
+TUPTALK EXPORT TSV tmp/tuptalk_regression.tsv
+TUPTALK RESET
+TUPTALK ADD C 12 "a,b"
+TUPTALK ADD L 1 no
+TUPTALK NORMALIZE
+FORMULA "TT-T7-BEGIN"
+TUPTALK EXPORT CSV tmp/tuptalk_regression.csv
+TUPTALK EXPORT TSV tmp/tuptalk_regression.tsv
+FORMULA "TT-T7-END"
+
+; --- T8: refusals. Each must answer with direction and change nothing. -----
+FORMULA "TT-T8-BEGIN"
+TUPTALK ADD X 4 abc
+TUPTALK ADD C 0 abc
+TUPTALK EXPORT
+TUPTALK BOGUS
+TUPTALK LIST
+FORMULA "TT-T8-END"
+
+; PUSH needs an open table: close the area and ask.
+USE
+FORMULA "TT-T9-BEGIN"
+TUPTALK PUSH PLBL
+FORMULA "TT-T9-END"
+
+TUPTALK RESET
+WORKSPACE CLOSE ALL
+ERASE ttreg CONFIRM
+
+FORMULA "TUPTALK-REGRESSION-END"
