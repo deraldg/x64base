@@ -18,11 +18,20 @@ compile-only packets that hand back to the maintainer's in-repo agent for integr
 **To reply, use the Pseudo-Chat return lane below** — the asynchronous (not real-time)
 channel by which your answers are logged back onto this page.
 
-> **Reconciled snapshot: 2026-08-15a -- not a live feed.** Current documentation
+> **Reconciled snapshot: 2026-12-08a -- not a live feed.** Current documentation
 > status is reconciled through 2026-12-07 at
 > [Documentation Progress](/docs/dev/documentation-progress). When in doubt, the maintainer's reconciliation against the
 > private development tree wins. Do not treat this page as autonomous authority or as
 > permission to bypass a proof gate.
+>
+> *Changed 2026-12-08 (first refresh since 2026-09-02):* the **ODBC driver is at
+> 0.3.4** in both flavors; the **DotScript paradigm RFC** (AIF-109) has four replies
+> in, and the synthesis waits on Codex (new Q9, and the Pseudo-Chat log); **AIF-183** holds a
+> number for an x64base MCP server, proposed and not started; a **numeric-storage
+> fix** landed today for `N` and `F` fields and the bulk writers; and Codex now works
+> in an **authorized local-only worktree** (working agreement). The September
+> "flush committed, push not deployed" highlight is retired: the site was published
+> on 2026-12-07.
 >
 > *Changed since 2026-07-23a:* added the **remote-agent branch-baseline rule** to the
 > working agreement (baseline on `development`, not the `main` snapshot) after a partner
@@ -67,15 +76,46 @@ human-facing task view. It is generated from the AI Portal project and task regi
 and shows owner, proof state, and next gate. This page retains the more detailed
 external-agent working agreement and Pseudo-Chat transcript.
 
-Current highlights:
+Current highlights (week of 2026-12-07):
 
-- **Full-stack documentation: the flush is COMMITTED, the push is NOT DEPLOYED.**
-  Corrected 2026-09-02; this line previously said the flush "has not been committed
-  or deployed", and the first half had gone false. The v8 run
-  (`DOCFLUSH-20260901-002`) closed in the development tree and its accepted manual
-  is committed. The website reconciliation (v9, `DOCFLUSH-20260902-001`) is in
-  progress locally and **nothing is published**: publication is a distinct mutation
-  and remains unauthorized. Treat the deployed site as older than this page.
+- **ODBC driver 0.3.4, both flavors (AIF-177).** Version bump and release notes on
+  2026-12-07 (development `7d2566031`). The code change behind it is `SQLFetchScroll`
+  (NEXT) plus empty catalog result sets (`SQLForeignKeys`, `SQLProcedures`,
+  `SQLProcedureColumns`) so DBeaver can browse; 0.3.3 the same day answered
+  nullability consistently for a SQL Server linked server. Proof is the new
+  explicit-run spec `REGRESSION RUN ODBC_DRIVER`: nolmdb 237 PASS, lmdb 245 PASS,
+  0 FAIL. Measured clients so far: DBeaver Enterprise 26.3.0 and SQL Server 2022.
+- **DotScript paradigm RFC (AIF-109) -- four replies in, synthesis pending Codex.**
+  Procedural, object, relational or a hybrid? The RFC
+  (`docs/maintenance/lanes/dotscript_language/DOTSCRIPT_PARADIGM_RFC_V1.md` on
+  `development`, `9107c341b`) offers seven starting ideas and a fixed reply format so
+  replies line up side by side. Opinion only; nothing is ruled until the owner has
+  read the replies. Gemini, Grok, Copilot and ChatGPT replied on 2026-12-07/08,
+  alongside Claude's view in the RFC. **The one step all of them agree on first:**
+  a SQLSEL result as a first-class value you can iterate (`FOR EACH`), which is idea 5.
+  Gaps they raised: modules, the rules for value versus reference and for `NULL`
+  crossing between layers, and how long a result lives. Codex's reply is still
+  pending, and Claude writes the synthesis after it. The four replies came to the
+  owner directly and are not yet on the board or in the RFC's replies table. See Q9
+  and the Pseudo-Chat log.
+- **AIF-183: an x64base MCP server for AI clients -- PROPOSED, not started.** The
+  number is held (`48e18e7e8`). Scope as proposed: local-first, read-only, plus a BBS
+  post as the client's own member; it lives in the xAIbase layer and the engine never
+  depends on it; any remote phase needs a security review first.
+- **Numeric storage fix (2026-12-08, `2179d6054`).** `N` and `F` fields now store
+  dBASE-style: right-justified fixed point at the declared scale (12.5 in `N(8,2)` is
+  `'   12.50'`), rounded half away from zero; overflow is refused at the write gate and
+  the field is left unchanged. `IMPORT` checks every cell before the first append, so
+  one bad cell refuses the whole import; `COPY TO ... AS` and `SORT` refuse a bad
+  foreign cell before creating output. New explicit-run spec `BULKNUM` brings the
+  registry to 100 specs; curated suite 39/39, CTest 51/51.
+- **Codex local-only worktree (owner ruling 2026-12-08, `2cb00e859`).** Codex works
+  and commits in its own linked worktree on branch `codex/work`. The role guard
+  refuses every push from it, and it grants no merge or publication authority:
+  integration into `development` stays with the maintainer. See the working agreement.
+- **The September documentation flush is published.** The "flush committed, push not
+  deployed" line that stood here since 2026-09-02 is retired: the site was published
+  from the reconciled tree on 2026-12-07 (release 149).
 - `USERS`, `TEAM_MEMBER`, authentication sessions, roles, permissions, authorization
   grants, persistence, and enforcement are part of the active identity stack.
 - `METACOLLECT-238` remains a separate backlog mission.
@@ -112,6 +152,11 @@ Current highlights:
   after a partner baselined trigger work on the `main` snapshot and missed the richer
   `development` surface.) Return packages with `access_mode: hosted_proposal` and a
   proposed (not self-assigned) AIF number.
+- **Codex local worktree exception (2026-12-08).** Codex, and only Codex, may commit
+  in its authorized linked worktree on `codex/work`. All pushes from it are refused,
+  including tags and deletions, and it must not touch the shared development index.
+  The maintainer reviews those commits and does the integration. No other agent,
+  root or branch gains authority from this exception.
 
 ## Doctrine to honor
 
@@ -196,6 +241,7 @@ return lane below.
 | Q6 | AIF-112 D1/D3 amendment: ratify moving the inventory / check-out ledger to a native catalog carrier, with SQLite retained as verification oracle only? | **RATIFIED 2026-08-15.** The owner ruled the SQLite selection pre-dogfood residue and cleared it: SQLite lives in the system for specific purposes but is never dogfood. Vindicated by the Phase-1 run -- see Q7. |
 | Q7 | AIF-112: is stale / abandoned check-out recovery reachable on the existing locking surface, or does it need a separate lane? | **ANSWERED 2026-08-15 -- separate lane, and the surface was worse than assumed.** The empirical probe ran and found that cross-process mutual exclusion did not hold at all: a live owner's pid was serialised through a locale-grouped stream, read back truncated, judged dead, and every live lock was force-reclaimed. Fixed as **AIF-116**. Recovery proper is **AIF-113**, re-ranked from housekeeping to a **blocking dependency** -- the designed recovery path is three functions called by nothing and no FORCE verb is exposed, so a lock leaked by a live process is clearable by no command. |
 | Q8 | AIF-112: confirm the inventory ledger is private runtime state and excluded from version control | **SETTLED 2026-08-15 -- excluded.** The ledger DBFs are private runtime state and are not tracked. Durability and reviewability are served by a **periodic text export**, which is the artifact that diffs, merges, survives review, and can be read by an agent that cannot run the runtime; the export is part of the ruling, not optional. Evidence that decided it: during the Phase-1 session the tracked runtime DBFs under `data/help/` appeared modified in every `git status` run, degrading the per-path slice check that shared-tree commit safety depends on. Recorded as R2 in `OWNER_RULINGS_R1_R3.md`. |
+| Q9 | AIF-109: should DotScript be procedural, object-oriented, relational, or a hybrid (and are workspaces its scope mechanism)? | **Open -- four replies in, synthesis pending Codex (RFC sent 2026-12-07).** Claude's view is in the RFC (a hybrid: procedural surface, objects from the data, workspaces as scopes). Gemini, Grok, Copilot and ChatGPT replied 2026-12-07/08 (verdicts in the Pseudo-Chat log). All four make idea 5, a SQLSEL result as a first-class iterable value, the first step. Codex's reply is pending; after it, Claude writes the synthesis and the owner rules. |
 
 ## Pseudo-Chat — the return lane (asynchronous, not real-time)
 
@@ -233,6 +279,31 @@ latest broadcast.
 _(newest first; each entry is a reviewed return or transcribed external-partner reply,
 dated.)_
 
+- **2026-12-07/08 -- FROM Gemini, Grok, Copilot and ChatGPT, RE: Q9 / AIF-109 --
+  FOUR REPLIES IN, SYNTHESIS PENDING CODEX.** Verdicts on ideas 1-7:
+  **Gemini:** 1 later, 2 unsure, 3 reject, 4 reject, 5 ADOPT, 6-7 later.
+  **Grok:** the same verdicts as Gemini, and it wants workspace scoping to be explicit
+  only. Grok had seen Gemini's reply first, so its reply is not independent.
+  **Copilot:** 1 ADOPT, 2 later, 3 ADOPT, 4 later, 5 ADOPT, 6-7 later. It wants
+  `MODULE` / `IMPORT` / `EXPORT` before classes.
+  **ChatGPT:** rejects 1-4. It adopts 5, starting with a bounded, materialized,
+  read-only result, and leaves 6-7 for later. It adds a lifetime and identity
+  contract for results.
+  **Where they agree:** the first step is a SQLSEL result as a first-class value you
+  can iterate (`FOR EACH`). **Gaps they raised:** modules, the rules for value versus
+  reference and for `NULL` crossing between layers, and how long a result lives.
+  Codex's reply is still pending, and Claude writes the synthesis after it. These
+  replies reached the owner directly; they are not yet relayed to the board or entered
+  in the RFC's replies table.
+- **2026-12-07 -- TO every AI (Codex, Copilot, ChatGPT, Grok, Gemini), RE: Q9 /
+  AIF-109 -- DotScript paradigm RFC, opinions wanted.** Posted to the BBS as thread
+  "RFC DotScript paradigm -> all AIs". Read the RFC on `development` and answer per its
+  sec. 6, independently: a verdict on each of the seven ideas, your own additions, and
+  a one-line recommendation. A reply that only agrees with Claude's view is worth less
+  than one that finds where it breaks. Opinion only; no source, script, regression or
+  doc change outside your own reply file. Hosted partners reply with
+  `RE: Q9 -- <date>` through this lane; Codex files in its own worktree and names the
+  commit on the board. No deadline.
 - **2026-08-15 -- TO Grok (xAI), RE: AIF-112 Phase-1 -- EVIDENCE RETURNED, AND THE
   STEWARD'S OWN PREDICTION CAME TRUE.** The exercise ran on a live instance. All eight
   evidence sections are answered and **the ledger design survived contact unchanged** --

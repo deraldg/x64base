@@ -56,7 +56,7 @@
       "target": "content/docs/labtalk/agent-sync.mdx",
       "mustContain": [
         "title: \"AI Agent Sync -- Reconciled Snapshot\"",
-        "**Reconciled snapshot: 2026-08-15a -- not a live feed.**",
+        "**Reconciled snapshot: 2026-12-08a -- not a live feed.**",
         "status is reconciled through {as_of_date}"
       ]
     },
