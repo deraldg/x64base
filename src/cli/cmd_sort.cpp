@@ -91,6 +91,7 @@
 
 #include "xbase.hpp"
 #include "cli/command_output.hpp"
+#include "cli/field_store_validation.hpp"
 #include "xbase_cli.hpp"
 #include "xbase/dbf_create.hpp"
 #include "xbase/null_carry.hpp"
@@ -849,6 +850,9 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
     int32_t scanned = 0;
     int32_t kept    = 0;
     std::vector<std::uint64_t> null_cells(in_idx0_for_out.size(), 0);
+    // 2026-12-08: the first kept N/F cell the output field cannot hold.
+    // Output widths equal input widths, so only a foreign bad cell trips it.
+    std::string bad_numeric;
 
     for (int32_t rec = 1; rec <= total; ++rec) {
         if (!A.gotoRec(rec)) continue;
@@ -891,6 +895,33 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
             const int f1 = in_idx0_for_out[k] + 1;
             if (A.fieldIsNullable(f1) && A.fieldIsNullFromBuffer(f1)) ++null_cells[k];
         }
+
+        if (bad_numeric.empty()) {
+            for (int idx0 : in_idx0_for_out) {
+                const auto& fd = F[static_cast<std::size_t>(idx0)];
+                const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(fd.type)));
+                if (t != 'N' && t != 'F') continue;
+                if (A.fieldIsNullable(idx0 + 1) && A.fieldIsNullFromBuffer(idx0 + 1)) continue;
+                const std::string v = A.get(idx0 + 1);
+                std::string why;
+                if (dottalk::fieldstore::numeric_cell_copyable(
+                        v, t, static_cast<int>(fd.length), static_cast<int>(fd.decimals), why))
+                    continue;
+                bad_numeric = "record " + std::to_string(rec) + ", field " + trim(fd.name) +
+                              ": " + why + ": \"" + v + "\"";
+                break;
+            }
+        }
+    }
+
+    // 2026-12-08: a numeric cell the output cannot hold refuses the whole
+    // SORT before the output is touched (VFP stops with a numeric overflow;
+    // this stops before writing anything at all).
+    if (!bad_numeric.empty()) {
+        ::cli::cmdout::print_message(
+            dottalk::helpdata::MessageId::SortErrorDetailText,
+            {{"detail", "SORT refused -- " + bad_numeric + ". Nothing was written."}});
+        return;
     }
 
     // Output format. A VFP or X64 source keeps its format, so its NULLs

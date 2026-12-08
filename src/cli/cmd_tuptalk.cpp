@@ -119,6 +119,10 @@ struct TupEntry {
     int  fdec  = 0;          // decimals (for N)
     std::string raw;         // raw input slice
     std::optional<std::string> norm;  // last normalized value, if any
+    // NORMALIZE ran on this entry and the input was invalid for its type. Kept
+    // apart from `norm` so DUMP can say "invalid" -- before 2026-12-08 a failed
+    // entry read "<not normalized yet>", which is a different fact.
+    bool norm_invalid = false;
 };
 
 // Process-wide scratch buffer for TUPTALK.
@@ -298,9 +302,11 @@ static void handle_normalize() {
         if (norm) {
             std::cout << "       norm: " << bracket(*norm) << "\n";
             e.norm = std::move(norm);
+            e.norm_invalid = false;
         } else {
             std::cout << "       norm: <invalid input for this field type>\n";
             e.norm.reset();
+            e.norm_invalid = true;
         }
     }
 }
@@ -319,6 +325,8 @@ static void handle_dump() {
 
         if (e.norm) {
             std::cout << "       norm: " << bracket(*e.norm) << "\n";
+        } else if (e.norm_invalid) {
+            std::cout << "       norm: <invalid input for this field type>\n";
         } else {
             std::cout << "       norm: <not normalized yet>\n";
         }

@@ -623,21 +623,25 @@ void cmd_RELATIONS_REFRESH(xbase::DbArea& /*A*/, std::istringstream& /*iss*/) {
 }
 
 void cmd_REL_SAVE(xbase::DbArea& /*A*/, std::istringstream& iss) {
-    std::string mode;
-    iss >> mode;
-    mode = up(trim(mode));
+    // The KEYWORD is matched case-insensitively; a PATH keeps its case. Until
+    // 2026-12-08 the whole token was uppercased first, so `REL SAVE tmp/x.json`
+    // wrote TMP/X.JSON -- harmless on Windows, a different file elsewhere.
+    std::string token;
+    iss >> token;
+    token = trim(token);
+    const std::string mode = up(token);
 
     std::string path;
     if (mode.empty() || mode == "DEFAULT") {
         path = default_relations_path();
-    } else if (mode == "DATASET") {
+    } else if (mode == "DATASET" || mode == "AS") {   // AS is the documented form
         std::string dataset;
         iss >> dataset;
         dataset = trim(dataset);
         if (dataset.empty()) { show_relations_file_usage(); return; }
         path = dataset_relations_path(dataset);
     } else {
-        path = trim(mode);
+        path = token;
     }
 
     const auto specs = relations_api::export_relations();
@@ -677,21 +681,25 @@ void cmd_REL_SAVE(xbase::DbArea& /*A*/, std::istringstream& iss) {
 }
 
 void cmd_REL_LOAD(xbase::DbArea& /*A*/, std::istringstream& iss) {
-    std::string mode;
-    iss >> mode;
-    mode = up(trim(mode));
+    // The KEYWORD is matched case-insensitively; a PATH keeps its case. Until
+    // 2026-12-08 the whole token was uppercased first, so `REL SAVE tmp/x.json`
+    // wrote TMP/X.JSON -- harmless on Windows, a different file elsewhere.
+    std::string token;
+    iss >> token;
+    token = trim(token);
+    const std::string mode = up(token);
 
     std::string path;
     if (mode.empty() || mode == "DEFAULT") {
         path = default_relations_path();
-    } else if (mode == "DATASET") {
+    } else if (mode == "DATASET" || mode == "AS") {   // AS is the documented form
         std::string dataset;
         iss >> dataset;
         dataset = trim(dataset);
         if (dataset.empty()) { show_relations_file_usage(); return; }
         path = dataset_relations_path(dataset);
     } else {
-        path = trim(mode);
+        path = token;
     }
 
     const std::string content = read_entire_file(path);

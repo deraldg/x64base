@@ -44,8 +44,30 @@ struct Codec {
 };
 
 // Codec for a type char: the registered/built-in codec, or the fixed-width text
-// codec when none is registered (preserves classic C/N/F/D/L/M behavior).
+// codec when none is registered (classic C/D/L/M behavior). N and F have their
+// own codec since 2026-12-08: right-justified fixed point, lenient read.
 const Codec& codec_for(char type) noexcept;
+
+// The one N/F formatting rule (dBASE file format), shared by the numeric codec
+// and the cli write gate so the bytes and the refusal cannot disagree.
+//   Ok        out = canonical text: optional '-', integer digits (at least "0"),
+//             then '.' and exactly `decimals` digits when decimals > 0. Extra
+//             decimals round half away from zero, decided on the digits, not a
+//             double. A value that rounds to zero carries no sign.
+//   Blank     input was empty or all spaces.
+//   Format    not a plain decimal number (no exponent, no thousands separator).
+//   Overflow  a number whose canonical text is wider than `width`; out is set.
+// The caller right-justifies `out` in the field: 12.5 in N(8,2) is "   12.50".
+enum class NumericFit { Ok, Blank, Format, Overflow };
+NumericFit format_fixed_numeric(const std::string& raw, int width, int decimals,
+                                std::string& out);
+
+// A STORED N/F cell that a same-width copy (COPY TO AS, SORT) may re-encode:
+// a blank, a number that fits, or a foreign all-asterisk overflow marker,
+// which the copy keeps as it is. False for text that is not a number or a
+// number wider than the field; *fit (when given) then says which.
+bool numeric_cell_copyable(const std::string& stored, int width, int decimals,
+                           NumericFit* fit = nullptr);
 
 // Register or override the codec for a type char (custom field types).
 void register_codec(char type, Codec codec);

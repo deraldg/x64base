@@ -161,6 +161,7 @@
 #include "xbase_cli.hpp"
 #include "xbase/field_name_policy.hpp"
 #include "cli/command_output.hpp"
+#include "cli/field_store_validation.hpp"
 #include "cli/cmd_copy_memo.hpp"
 #include "xbase/workspace_membership.hpp"
 #include "xbase/ramfs.hpp"
@@ -548,6 +549,43 @@ static bool logical_copy_to_as(const DbArea& src,
                     return false;
                 }
             }
+        }
+    }
+
+    // 2026-12-08: every N/F cell is re-encoded below, so a cell the target
+    // field cannot hold REFUSES the copy here, before the target exists. The
+    // widths travel unchanged, so only a foreign file's bad cell can trip
+    // this; an all-asterisk overflow marker is copied as it is.
+    {
+        DbArea& scan = const_cast<DbArea&>(src); // navigation APIs are non-const
+        std::vector<int> num_fields;
+        for (int i = 1; i <= src.fieldCount(); ++i) {
+            const char t = static_cast<char>(std::toupper(
+                static_cast<unsigned char>(src.fields()[static_cast<std::size_t>(i - 1)].type)));
+            if (t == 'N' || t == 'F') num_fields.push_back(i);
+        }
+        if (!num_fields.empty()) {
+            const int32_t keep = scan.recno();
+            const int32_t n = scan.recCount();
+            for (int32_t rn = 1; rn <= n; ++rn) {
+                if (!scan.gotoRec(rn) || !scan.readCurrent()) break;
+                for (int f1 : num_fields) {
+                    if (xbase::null_carry::source_cell_is_null(scan, f1)) continue;
+                    const auto& fd = src.fields()[static_cast<std::size_t>(f1 - 1)];
+                    const std::string v = scan.get(f1);
+                    std::string why;
+                    if (dottalk::fieldstore::numeric_cell_copyable(
+                            v, static_cast<char>(std::toupper(static_cast<unsigned char>(fd.type))),
+                            static_cast<int>(fd.length), static_cast<int>(fd.decimals), why))
+                        continue;
+                    err = "COPY TO AS " + flavor_name_local(flavor) + ": refused -- record " +
+                          std::to_string(rn) + ", field " + textio::trim(fd.name) + ": " + why +
+                          ": \"" + v + "\". Nothing was written.";
+                    if (keep > 0 && scan.gotoRec(keep)) (void)scan.readCurrent();
+                    return false;
+                }
+            }
+            if (keep > 0 && scan.gotoRec(keep)) (void)scan.readCurrent();
         }
     }
 

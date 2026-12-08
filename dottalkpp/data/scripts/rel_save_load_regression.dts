@@ -6,7 +6,7 @@
 ; not a canary. A relation set that saves and reloads is how a REL session
 ; outlives the process, and it was asserted by nothing.
 ;
-; WHAT IS ASSERTED. RelSaveLoadV1 grades the exact blocks RS-T1 .. RS-T6, the
+; WHAT IS ASSERTED. RelSaveLoadV1 grades the exact blocks RS-T1 .. RS-T8, the
 ; RSL_ markers, and the saved JSON read back from DATA/.relations. Both JSON
 ; shapes are covered: a same-name key (REL ADD p c ON <field>) writes
 ; "fields", a renamed key (ON <pf> TO <cf>) writes parent_fields and
@@ -21,16 +21,20 @@
 ; real save then overwrites it, so a save that printed OK and wrote nothing
 ; leaves an empty file and the JSON read goes red.
 ;
-; NOT CLAIMED, stated rather than implied (open findings, 2026-12-08):
-;   - REL SAVE AS / REL LOAD AS <dataset>. Usage and help advertise it; the
-;     code accepts only DATASET <name>, and AS is taken as a file path.
-;   - REL SAVE <path> / REL LOAD <path>. The path is uppercased before use, so
-;     the explicit-path form is case-broken off Windows.
-;   - The DEFAULT form, which this spec does not touch because it would
-;     overwrite the operator's own .relations/relations.json.
+;   FIXED 2026-12-08 AND NOW PINNED (they were NOT CLAIMED in v1):
+;   - REL SAVE AS / REL LOAD AS <dataset> (T7). Usage and help advertised it;
+;     the code took AS as a file path. T7 crosses the forms -- SAVE AS, LOAD
+;     DATASET, and the reverse -- so AS must reach the same dataset file.
+;   - REL SAVE <path> / REL LOAD <path> (T8). The path was uppercased before
+;     use, so the explicit-path form was case-broken off Windows. T8 saves to a
+;     lowercase path and the OK line must echo it in lowercase.
+;
+; NOT CLAIMED: the DEFAULT form, which this spec does not touch because it
+; would overwrite the operator's own .relations/relations.json.
 ;
 ; Disposable SANDBOX fixtures RSLPAR/RSLCHD/RSLSIB, erased at both ends. Leaves
-; DATA/.relations/relsave_regression.json (overwritten each run). Mints no
+; DATA/.relations/relsave_regression.json, relsave_regression_as.json and
+; DATA/tmp/relsave_regression_path.json (all overwritten each run). Mints no
 ; catalog row.
 ; ============================================================
 
@@ -162,6 +166,33 @@ FORMULA "RS-T6-BEGIN"
 REL LOAD DATASET relsave_regression_missing
 REL LIST
 FORMULA "RS-T6-END"
+
+; --- T7: AS is the dataset form. Stale-file guard first: an empty save to
+; the AS dataset, so a SAVE AS that wrote nothing leaves an empty file and
+; the LOAD DATASET below refuses. Then each form reads what the other wrote.
+SELECT 1
+REL CLEAR ALL
+REL SAVE AS relsave_regression_as
+REL LOAD DATASET relsave_regression
+FORMULA "RS-T7-BEGIN"
+REL SAVE AS relsave_regression_as
+REL CLEAR ALL
+REL LOAD DATASET relsave_regression_as
+REL CLEAR ALL
+REL LOAD AS relsave_regression
+REL LIST
+FORMULA "RS-T7-END"
+
+; --- T8: an explicit path keeps its case. Same stale-file guard. ----------
+REL CLEAR ALL
+REL SAVE tmp/relsave_regression_path.json
+REL LOAD DATASET relsave_regression
+FORMULA "RS-T8-BEGIN"
+REL SAVE tmp/relsave_regression_path.json
+REL CLEAR ALL
+REL LOAD tmp/relsave_regression_path.json
+REL LIST
+FORMULA "RS-T8-END"
 
 REL CLEAR ALL
 WORKSPACE CLOSE ALL

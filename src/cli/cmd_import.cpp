@@ -40,6 +40,13 @@
 //   Headers are mapped to current table fields case-insensitively.
 //   Each data row appends a blank record, sets mapped fields, and writes the record.
 //   Unmapped CSV columns are ignored.
+//   EVERY VALUE IS CHECKED BEFORE ANY ROW IS APPENDED (2026-12-08). Each
+//   mapped, non-empty cell goes through the same type gate REPLACE uses; one
+//   bad cell -- text in a numeric field, a number too wide for its N/F field,
+//   a bad date -- refuses the whole import, names the data row, column and
+//   field, and appends nothing. An empty cell still stores a blank. Before
+//   that date values were written unchecked, and a failed store still wrote
+//   and counted its row.
 //   IMPORT mutates table data by appending records.
 //
 // risk:
@@ -65,6 +72,7 @@
 #include "xbase.hpp"
 #include "cli/append_fence.hpp"
 #include "cli/command_output.hpp"
+#include "cli/field_store_validation.hpp"
 #include "cli/memo_field_store.hpp"
 #include "xbase_64.hpp"
 #include "memo/memo_auto.hpp"
@@ -179,14 +187,52 @@ void cmd_IMPORT(DbArea& a, std::istringstream& iss) {
         return;
     }
 
-    int imported = 0;
+    // PASS ONE: read and check every row before the first append (2026-12-08).
+    // A refusal leaves the table exactly as it was -- stricter than VFP's
+    // APPEND FROM, which keeps the rows written before the bad one.
+    std::vector<std::vector<std::string>> rows;
     while (csv::read_record(in, record)) {
         auto cols = split_import_csv_record(record, false);
         if (cols.empty()) continue;
+        rows.push_back(std::move(cols));
+    }
+    for (std::size_t r = 0; r < rows.size(); ++r) {
+        auto& cols = rows[r];
+        for (std::size_t c = 0; c < cols.size() && c < col2fld.size(); ++c) {
+            const int fi = col2fld[c];
+            if (fi <= 0) continue;
+            if (textio::trim(cols[c]).empty()) { cols[c].clear(); continue; }
+            const auto& fd = a.fields()[static_cast<std::size_t>(fi - 1)];
+            std::string value = cols[c];
+            std::string gate_err;
+            dottalk::fieldstore::StoreRefusal refusal;
+            if (dottalk::fieldstore::validate_and_normalize(a, fi, value, gate_err, &refusal)) {
+                cols[c] = std::move(value);
+                continue;
+            }
+            const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(fd.type)));
+            std::string why = gate_err;
+            if ((t == 'N' || t == 'F') &&
+                refusal.reason == dottalk::fieldstore::StoreRefusal::Reason::Range) {
+                why = "value does not fit " + std::string(1, t) + "(" +
+                      std::to_string(fd.length) + "," + std::to_string(fd.decimals) + ")";
+            }
+            cli::cmdout::print_line(
+                "IMPORT: refused -- data row " + std::to_string(r + 1) + ", column " +
+                std::to_string(c + 1) + " (" + textio::trim(fd.name) + "): " + why +
+                ": \"" + cols[c] + "\". Nothing was imported.");
+            return;
+        }
+    }
+
+    // PASS TWO: append. Every value already passed the gate.
+    int imported = 0;
+    for (const auto& cols : rows) {
         if (!cli::fence::append_fenced(a)) {
             cli::cmdout::print_message(dottalk::helpdata::MessageId::ImportAppendFailedText);
             break;
         }
+        bool store_failed = false;
         for (size_t c = 0; c < cols.size() && c < col2fld.size(); ++c) {
             int fi = col2fld[c];
             if (fi > 0) {
@@ -197,10 +243,14 @@ void cmd_IMPORT(DbArea& a, std::istringstream& iss) {
                         {{"detail", import_err},
                          {"recno", std::to_string(a.recno())},
                          {"column", std::to_string(c + 1)}});
+                    store_failed = true;
                     break;
                 }
             }
         }
+        // A store that failed after the gate (a memo backend error) stops the
+        // import; before 2026-12-08 the half-filled row was written and counted.
+        if (store_failed) break;
         if (!a.writeCurrent()) {
             cli::cmdout::print_message(
                 dottalk::helpdata::MessageId::ImportWriteFailedText,

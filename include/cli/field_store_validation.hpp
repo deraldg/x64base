@@ -36,4 +36,14 @@ bool validate_and_normalize(const xbase::DbArea& area,
                             std::string& error,
                             StoreRefusal* refusal = nullptr);
 
+// For verbs that re-encode a STORED value into a field of the same width and
+// decimals (COPY TO AS, SORT; 2026-12-08). A value read from a field it fits
+// can never overflow its copy, so what this catches is a FOREIGN file's bad
+// cell: text in an N/F field, or a number wider than its field. True for a
+// blank, a number that fits, or an all-asterisk overflow marker (copied as it
+// is -- the copy stays faithful to the file it came from). False otherwise,
+// with `why` worded for the refusal.
+bool numeric_cell_copyable(const std::string& value, char type, int width, int decimals,
+                           std::string& why);
+
 } // namespace dottalk::fieldstore

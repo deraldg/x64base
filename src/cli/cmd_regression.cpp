@@ -219,7 +219,8 @@ enum class RegressionValidator {
     ScopeNavV1,          // 2026-12-06 user-manual proof fixes
     DotscriptOutV1,      // 2026-12-06 DOTSCRIPT OUT full transcript
     TuptalkV1,           // 2026-12-08 health check: TUPTALK had no spec
-    RelSaveLoadV1        // 2026-12-08 health check: REL SAVE/LOAD had no spec
+    RelSaveLoadV1,       // 2026-12-08 health check: REL SAVE/LOAD had no spec
+    BulkNumericV1        // 2026-12-08 IMPORT/COPY/SORT numeric gate
 };
 
 struct RegressionSpec {
@@ -343,7 +344,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 99> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 100> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1255,7 +1256,7 @@ constexpr std::array<RegressionSpec, 99> kRegressionSpecs{{
     {
         "TUPTALK",
         "tuptalk_regression.dts",
-        "TUPTALK, GRADED FOR THE FIRST TIME (2026-12-08). The CLI health check of that day found the curated suite reached TUPTALK only as one bare call in NONDESTRUCTIVE, which prints help; ADD, LIST, NORMALIZE, DUMP, every PUSH form and both EXPORT formats were asserted by nothing, and the only exercise lived in unregistered canaries. TuptalkV1 grades nine exact blocks: ADD keeps raw as typed; NORMALIZE drops a thousands separator and a trailing zero, maps MM/DD/YYYY and YYYY-MM-DD to YYYYMMDD and yes to T, and reports 12ABC and maybe as INVALID rather than coercing them; DUMP shows stored norms and 'not normalized yet' for an entry added after NORMALIZE; PUSH by name, 1-based number and unique prefix, with a miss refused; PUSH ALL FILTER and its PUSH FILTER alias; PUSH ROW as the schema-aligned row (C left, N right, blank D and L keep width); EXPORT lines; four refusals that leave the buffer intact; and PUSH with no open area. Both export files are read back EXACTLY, CSV quoting with a doubled embedded quote and TSV unquoted. Each export path is first written from a decoy buffer, so an export that printed but did not write leaves the decoy and goes red. NOT CLAIMED: decimal N fields (REPLACE stores N(8,2) 12.5 as '12.5    ', an open finding this spec must not defend; the fixture's N is N(6,0)); an INVALID entry's DUMP wording (it reads 'not normalized yet', also open); TUPVALIDATE and TUPEXPORT. Disposable SANDBOX TTREG erased at both ends; writes DATA/tmp/tuptalk_regression.csv and .tsv; mints no catalog row. Explicit-run until soaked.",
+        "TUPTALK, GRADED FOR THE FIRST TIME (2026-12-08). The CLI health check of that day found the curated suite reached TUPTALK only as one bare call in NONDESTRUCTIVE, which prints help; ADD, LIST, NORMALIZE, DUMP, every PUSH form and both EXPORT formats were asserted by nothing, and the only exercise lived in unregistered canaries. TuptalkV1 grades ten exact blocks: ADD keeps raw as typed; NORMALIZE drops a thousands separator and a trailing zero, maps MM/DD/YYYY and YYYY-MM-DD to YYYYMMDD and yes to T, and reports 12ABC and maybe as INVALID rather than coercing them; DUMP tells three states apart: a stored norm, 'invalid' for an entry NORMALIZE rejected (it read 'not normalized yet' before the 2026-12-08 fix), and 'not normalized yet' for an entry added after NORMALIZE; PUSH by name, 1-based number and unique prefix, with a miss refused; PUSH ALL FILTER and its PUSH FILTER alias; PUSH ROW as the schema-aligned row (C left, N right, blank D and L keep width); EXPORT lines; four refusals that leave the buffer intact; PUSH with no open area; and DECIMAL N (T10, fixed 2026-12-08): REPLACE stores N(8,2) the dBASE way, so PUSH reads 12.50, PUSH ROW reads '    3.33' (10/3 rounded) and '   -7.00', and an overflow REPLACE is refused with the field left unchanged. Both export files are read back EXACTLY, CSV quoting with a doubled embedded quote and TSV unquoted. Each export path is first written from a decoy buffer, so an export that printed but did not write leaves the decoy and goes red. NOT CLAIMED: TUPVALIDATE and TUPEXPORT. Disposable SANDBOX TTREG and TTNUM erased at both ends; writes DATA/tmp/tuptalk_regression.csv and .tsv; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::TuptalkV1,
@@ -1264,11 +1265,20 @@ constexpr std::array<RegressionSpec, 99> kRegressionSpecs{{
     {
         "RELSAVE",
         "rel_save_load_regression.dts",
-        "REL SAVE / REL LOAD ROUND TRIP (2026-12-08). The CLI health check of that day found nothing in the tree ran REL SAVE or REL LOAD -- not the suite, not a spec, not a canary. Three X64 fixtures, child rows written in REVERSE key order so a child that did not move reads the wrong label. Both JSON shapes: ON <pf> TO <cf> writes parent_fields/child_fields, ON <field> writes fields as well. The round trip is graded BY VALUE: after CLEAR ALL the child must NOT follow the parent (the control), after LOAD both children MUST follow on both rows. LOAD replaces the live set, proven by a relation shown live before LOAD and gone after it. Stale-file guard: the dataset is first saved EMPTY, and loading that must refuse ('no relations found') and keep the live set; the real save overwrites it, so a save that printed OK and wrote nothing goes red on the JSON read-back. A missing dataset refuses and changes nothing. NOT CLAIMED (open findings of the same day): REL SAVE/LOAD AS <dataset>, which usage advertises and the code does not accept (AS is taken as a path); REL SAVE/LOAD <path>, which uppercases the path; and the DEFAULT form, left alone because it would overwrite the operator's own relations file. Disposable SANDBOX RSLPAR/RSLCHD/RSLSIB erased at both ends; leaves DATA/.relations/relsave_regression.json (overwritten each run); mints no catalog row. Explicit-run until soaked.",
+        "REL SAVE / REL LOAD ROUND TRIP (2026-12-08). The CLI health check of that day found nothing in the tree ran REL SAVE or REL LOAD -- not the suite, not a spec, not a canary. Three X64 fixtures, child rows written in REVERSE key order so a child that did not move reads the wrong label. Both JSON shapes: ON <pf> TO <cf> writes parent_fields/child_fields, ON <field> writes fields as well. The round trip is graded BY VALUE: after CLEAR ALL the child must NOT follow the parent (the control), after LOAD both children MUST follow on both rows. LOAD replaces the live set, proven by a relation shown live before LOAD and gone after it. Stale-file guard: the dataset is first saved EMPTY, and loading that must refuse ('no relations found') and keep the live set; the real save overwrites it, so a save that printed OK and wrote nothing goes red on the JSON read-back. A missing dataset refuses and changes nothing. FIXED THE SAME DAY AND PINNED: REL SAVE/LOAD AS <dataset> (T7; AS was taken as a path), crossed with the DATASET form both ways so both must reach one file; and REL SAVE/LOAD <path> (T8; the path was uppercased), saved to a lowercase path that the OK line must echo in lowercase. Both carry the empty-save stale-file guard. NOT CLAIMED: the DEFAULT form, left alone because it would overwrite the operator's own relations file. Disposable SANDBOX RSLPAR/RSLCHD/RSLSIB erased at both ends; leaves DATA/.relations/relsave_regression.json and relsave_regression_as.json and DATA/tmp/relsave_regression_path.json (overwritten each run); mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::RelSaveLoadV1,
         true    // REL messages are cli::cmdout lines
+    },
+    {
+        "BULKNUM",
+        "bulk_numeric_regression.dts",
+        "BULK NUMERIC WRITES (2026-12-08). The numeric fix of that day made N and F store the dBASE way and refused an overflow at the write gate REPLACE, SQL and ODBC share; the bulk writers did not use that gate. IMPORT wrote every CSV cell unchecked -- text or a too-wide number went into an N field -- and a cell that failed to store still wrote and counted its row. Now IMPORT checks EVERY cell of EVERY row through the same gate before the first append, and one bad cell refuses the whole import, naming the data row, column and field, with nothing appended (stricter than VFP, which keeps the rows before the bad one). BulkNumericV1 grades four exact blocks: good values import (12.5, 3.333 rounding to 3.33, -7, and an empty cell that still stores a blank); a too-wide number in data row 2 refuses and row 1 of that file is NOT appended; text in the numeric column refuses the same way; and COPY TO AS MSDOS and SORT carry decimal N through right-justified, read as the stored row bytes. The CSV feeds are EXPORTed from character tables, so the text is exactly what was typed. NOT CLAIMED: COPY TO AS and SORT refuse a foreign file's bad N/F cell and copy an all-asterisk overflow marker as it is -- no DotScript can write such a cell, so that arm is graded by dottalkpp_field_codec_test (numeric_cell_copyable) and was measured by hand on crafted dBASE III files. Disposable SANDBOX BNSRC/BNWIDE/BNTEXT/BNDST/BNCOPY/BNSORT erased at both ends; writes DATA/tmp/bulknum_good.csv, bulknum_wide.csv and bulknum_text.csv; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::BulkNumericV1,
+        true    // FORMULA markers and IMPORT lines are routed
     }
 }};
 
@@ -5004,23 +5014,25 @@ bool validate_reljoin(const std::string& transcript)
         "50000010 | W26ENGL170 | ENGL170 | White",
         "50000010 | W26ENGL290 | ENGL290 | Wilson", "OK"
     }};
+    // SEC is N(2,0), stored right-justified (" 6"). Since 2026-12-08 the
+    // numeric codec reads N trimmed, so the projection shows "6", not " 6".
     static constexpr std::array<const char*, 6> kT10 = {{
-        "50000010 | W26ENGL170 | ENGL170 |  6 | Gonzalez",
-        "50000010 | W26ENGL170 | ENGL170 |  6 | White",
+        "50000010 | W26ENGL170 | ENGL170 | 6 | Gonzalez",
+        "50000010 | W26ENGL170 | ENGL170 | 6 | White",
         "50000010 | W26ENGL170 | ENGL170 | 10 | Gonzalez",
         "50000010 | W26ENGL170 | ENGL170 | 10 | White",
-        "50000010 | W26ENGL290 | ENGL290 |  5 | Wilson", "OK"
+        "50000010 | W26ENGL290 | ENGL290 | 5 | Wilson", "OK"
     }};
     static constexpr std::array<const char*, 3> kT11 = {{
         "50000010 | W26ENGL170 | ENGL170 | Gonzalez",
         "50000010 | W26ENGL170 | ENGL170 | White", "OK"
     }};
     static constexpr std::array<const char*, 6> kT12A = {{
-        "50000010 | Clark | W26ENGL170 |  6 | Gonzalez",
-        "50000010 | Clark | W26ENGL170 |  6 | White",
+        "50000010 | Clark | W26ENGL170 | 6 | Gonzalez",
+        "50000010 | Clark | W26ENGL170 | 6 | White",
         "50000010 | Clark | W26ENGL170 | 10 | Gonzalez",
         "50000010 | Clark | W26ENGL170 | 10 | White",
-        "50000010 | Clark | W26ENGL290 |  5 | Wilson", "OK"
+        "50000010 | Clark | W26ENGL290 | 5 | Wilson", "OK"
     }};
     static constexpr std::array<const char*, 6> kT12B = {{
         "Relations (tree) rooted at: STUDENTS", "STUDENTS",
@@ -5645,11 +5657,14 @@ bool validate_tuptalk(const std::string& transcript)
         "[5] type=L len=1 dec=0", "raw : [yes]", "norm: [T]",
         "[6] type=L len=1 dec=0", "raw : [maybe]", "norm: <invalid input for this field type>"
     }};
-    static constexpr std::array<const char*, 10> kT3 = {{
+    // Three states, told apart (the invalid one read "not normalized yet"
+    // before 2026-12-08).
+    static constexpr std::array<const char*, 13> kT3 = {{
         "TUPTALK DUMP:",
         "[0] type=N len=10 dec=2", "raw : [1,234.50]", "norm: [1234.5]",
-        "[1] type=D len=8 dec=0", "raw : [03/04/2020]", "norm: [20200304]",
-        "[2] type=L len=1 dec=0", "raw : [no]", "norm: <not normalized yet>"
+        "[1] type=N len=5 dec=0", "raw : [12ABC]", "norm: <invalid input for this field type>",
+        "[2] type=D len=8 dec=0", "raw : [03/04/2020]", "norm: [20200304]",
+        "[3] type=L len=1 dec=0", "raw : [no]", "norm: <not normalized yet>"
     }};
     static constexpr std::array<const char*, 8> kT4 = {{
         "TUPTALK: pushed #0 from field 2 (PLBL, type=C len=10 dec=0).",
@@ -5696,8 +5711,22 @@ bool validate_tuptalk(const std::string& transcript)
     static constexpr std::array<const char*, 1> kT9 = {{
         "TUPTALK PUSH: no area open. Use USE <table> first."
     }};
-    static constexpr std::array<const char*, 2> kMarkers = {{
-        "TT_G0_fixture_row1", "TT_G1_fixture_row2"
+    // Decimal N, stored the dBASE way (fixed 2026-12-08): PUSH reads the
+    // trimmed value, PUSH ROW the field's own right-justified bytes. The
+    // overflow REPLACE is refused; TT_N0 proves the field kept -7.00.
+    static constexpr std::array<const char*, 8> kT10 = {{
+        "REPLACE: invalid numeric for field.",
+        "TUPTALK: pushed #0 from field 1 (AMT, type=N len=8 dec=2).",
+        "TUPTALK: pushed ROW as #1 (len=8, fields=1).",
+        "TUPTALK: pushed ROW as #2 (len=8, fields=1).",
+        "TUPTALK LIST (3 entries):",
+        "[0] type=N len=8 dec=2 raw=[12.50]",
+        "[1] type=C len=8 dec=0 raw=[    3.33]",
+        "[2] type=C len=8 dec=0 raw=[   -7.00]"
+    }};
+    static constexpr std::array<const char*, 4> kMarkers = {{
+        "TT_G0_fixture_row1", "TT_G1_fixture_row2",
+        "TT_N0_overflow_left_field_unchanged", "TT_N1_third_rounds_to_scale"
     }};
     // CSV quotes text and doubles an embedded quote; TSV does neither.
     static constexpr std::array<const char*, 3> kCsv = {{
@@ -5723,13 +5752,54 @@ bool validate_tuptalk(const std::string& transcript)
         !require_exact_transcript_block(transcript, "TUPTALK", "TT-T7", kT7) ||
         !require_exact_transcript_block(transcript, "TUPTALK", "TT-T8", kT8) ||
         !require_exact_transcript_block(transcript, "TUPTALK", "TT-T9", kT9) ||
+        !require_exact_transcript_block(transcript, "TUPTALK", "TT-T10", kT10) ||
         !require_exact_file_lines(tmp / "tuptalk_regression.csv", "TUPTALK", kCsv) ||
         !require_exact_file_lines(tmp / "tuptalk_regression.tsv", "TUPTALK", kTsv)) {
         return false;
     }
-    std::cout << "TUPTALK: PASS -- nine exact blocks (ADD/LIST, NORMALIZE, DUMP, PUSH "
+    std::cout << "TUPTALK: PASS -- ten exact blocks (ADD/LIST, NORMALIZE, DUMP, PUSH "
                  "name/number/prefix, PUSH ALL FILTER, PUSH ROW, EXPORT, refusals, no "
-                 "open area), 2 markers, and both export files read back exactly.\n";
+                 "open area, decimal N), 4 markers, and both export files read back exactly.\n";
+    return true;
+}
+
+bool validate_bulk_numeric(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 1> kT1 = {{
+        "Imported 4 records from tmp/bulknum_good.csv"
+    }};
+    static constexpr std::array<const char*, 1> kT2 = {{
+        "IMPORT: refused -- data row 2, column 1 (AMT): value does not fit N(8,2): \"123456.7\". Nothing was imported."
+    }};
+    static constexpr std::array<const char*, 1> kT3 = {{
+        "IMPORT: refused -- data row 2, column 1 (AMT): invalid numeric for field: \"abc\". Nothing was imported."
+    }};
+    // The stored bytes, right-justified at scale, after COPY TO AS MSDOS (row
+    // 2) and SORT (first and last row of the sorted output).
+    static constexpr std::array<const char*, 4> kT4 = {{
+        "TUPTALK LIST (3 entries):",
+        "[0] type=C len=16 dec=0 raw=[    3.33B       ]",
+        "[1] type=C len=16 dec=0 raw=[   -7.00C       ]",
+        "[2] type=C len=16 dec=0 raw=[   12.50A       ]"
+    }};
+    static constexpr std::array<const char*, 6> kMarkers = {{
+        "BN_T1_row1_12_50",
+        "BN_T1_row2_rounds_to_3_33",
+        "BN_T1_row3_minus_7",
+        "BN_T1_row4_empty_is_blank",
+        "BN_T2_nothing_appended",
+        "BN_T3_nothing_appended"
+    }};
+    if (!validate_true_marker_contract(transcript, "BULKNUM", "BN_", kMarkers) ||
+        !require_exact_transcript_block(transcript, "BULKNUM", "BN-T1", kT1) ||
+        !require_exact_transcript_block(transcript, "BULKNUM", "BN-T2", kT2) ||
+        !require_exact_transcript_block(transcript, "BULKNUM", "BN-T3", kT3) ||
+        !require_exact_transcript_block(transcript, "BULKNUM", "BN-T4", kT4)) {
+        return false;
+    }
+    std::cout << "BULKNUM: PASS -- four exact blocks (IMPORT good, too-wide refused, "
+                 "text refused, COPY/SORT bytes) and 6 markers (values, blank, and "
+                 "nothing appended on either refusal).\n";
     return true;
 }
 
@@ -5778,6 +5848,33 @@ bool validate_rel_save_load(const std::string& transcript)
         "-> RSLCHD  (matches: 1)",
         "-> RSLSIB  (matches: 1)"
     }};
+    // AS is the dataset form (fixed 2026-12-08): each form reads what the
+    // other wrote.
+    static constexpr std::array<const char*, 14> kT7 = {{
+        "OK (2 relation(s) saved to .relations/relsave_regression_as.json)",
+        "REL: cleared all", "OK",
+        "REL: RSLPAR -> RSLCHD ON PK TO CK",
+        "REL: RSLPAR -> RSLSIB ON PK",
+        "OK (2 relation(s) loaded from .relations/relsave_regression_as.json)",
+        "REL: cleared all", "OK",
+        "REL: RSLPAR -> RSLCHD ON PK TO CK",
+        "REL: RSLPAR -> RSLSIB ON PK",
+        "OK (2 relation(s) loaded from .relations/relsave_regression.json)",
+        "Relations for parent: RSLPAR",
+        "-> RSLCHD  (matches: 1)",
+        "-> RSLSIB  (matches: 1)"
+    }};
+    // An explicit path keeps its case (it was uppercased before 2026-12-08).
+    static constexpr std::array<const char*, 9> kT8 = {{
+        "OK (2 relation(s) saved to tmp/relsave_regression_path.json)",
+        "REL: cleared all", "OK",
+        "REL: RSLPAR -> RSLCHD ON PK TO CK",
+        "REL: RSLPAR -> RSLSIB ON PK",
+        "OK (2 relation(s) loaded from tmp/relsave_regression_path.json)",
+        "Relations for parent: RSLPAR",
+        "-> RSLCHD  (matches: 1)",
+        "-> RSLSIB  (matches: 1)"
+    }};
     static constexpr std::array<const char*, 7> kMarkers = {{
         "RSL_G0_child_row1_is_beta",
         "RSL_G1_sibling_row1_is_beta",
@@ -5806,11 +5903,19 @@ bool validate_rel_save_load(const std::string& transcript)
         !require_exact_transcript_block(transcript, "RELSAVE", "RS-T4", kT4) ||
         !require_exact_transcript_block(transcript, "RELSAVE", "RS-T5", kT5) ||
         !require_exact_transcript_block(transcript, "RELSAVE", "RS-T6", kT6) ||
-        !require_exact_file_lines(json, "RELSAVE", kJson)) {
+        !require_exact_transcript_block(transcript, "RELSAVE", "RS-T7", kT7) ||
+        !require_exact_transcript_block(transcript, "RELSAVE", "RS-T8", kT8) ||
+        !require_exact_file_lines(json, "RELSAVE", kJson) ||
+        !require_exact_file_lines(json.parent_path() / "relsave_regression_as.json",
+                                  "RELSAVE", kJson) ||
+        !require_exact_file_lines(dottalk::paths::get_slot(dottalk::paths::Slot::DATA) /
+                                      "tmp" / "relsave_regression_path.json",
+                                  "RELSAVE", kJson)) {
         return false;
     }
-    std::cout << "RELSAVE: PASS -- seven exact blocks, 7 markers (control plus both "
-                 "relations on both rows after LOAD), and the saved JSON read back exactly.\n";
+    std::cout << "RELSAVE: PASS -- nine exact blocks (AS and a lowercase path included), "
+                 "7 markers (control plus both relations on both rows after LOAD), and all "
+                 "three saved JSON files read back exactly.\n";
     return true;
 }
 
@@ -5940,6 +6045,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_tuptalk(transcript);
         case RegressionValidator::RelSaveLoadV1:
             return validate_rel_save_load(transcript);
+        case RegressionValidator::BulkNumericV1:
+            return validate_bulk_numeric(transcript);
     }
     return false;
 }

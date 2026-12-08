@@ -74,9 +74,96 @@ std::uint32_t raw_u32le(const std::vector<char>& b, std::size_t off) {
          | (static_cast<std::uint32_t>(static_cast<unsigned char>(b[off + 3])) << 24);
 }
 
+// The exact bytes a numeric field gets on disk (N/F codec, 2026-12-08).
+std::string numeric_bytes(char type, std::uint32_t len, std::uint8_t dec,
+                          const std::string& in) {
+    xbase::FieldDef f{};
+    f.type = type;
+    f.length = len;
+    f.decimals = dec;
+    std::vector<char> buf(len, ' ');
+    std::string err;
+    (void)xbase::fieldcodec::codec_for(type).encode(in, f, buf.data(), &err);
+    return std::string(buf.begin(), buf.end());
+}
+
+std::string numeric_read(char type, const std::string& bytes, std::uint8_t dec) {
+    xbase::FieldDef f{};
+    f.type = type;
+    f.length = static_cast<std::uint32_t>(bytes.size());
+    f.decimals = dec;
+    return xbase::fieldcodec::codec_for(type).decode(bytes.data(), bytes.size(), f);
+}
+
+xbase::fieldcodec::NumericFit fit(const std::string& in, int w, int d, std::string& out) {
+    return xbase::fieldcodec::format_fixed_numeric(in, w, d, out);
+}
+
 }  // namespace
 
 int main() {
+    // ---- N / F: dBASE file format, right-justified fixed point (2026-12-08) ----
+    // The finding: REPLACE stored 12.5 in N(8,2) as "12.5    " (left, unscaled).
+    check(numeric_bytes('N', 8, 2, "12.5") == "   12.50", "N(8,2) 12.5 -> '   12.50'");
+    check(numeric_bytes('N', 8, 2, "-7") == "   -7.00", "N(8,2) -7 -> '   -7.00'");
+    check(numeric_bytes('F', 8, 2, "12.5") == "   12.50", "F uses the same rule as N");
+    check(numeric_bytes('N', 6, 0, "42") == "    42", "N(6,0) 42 right-justified");
+    check(numeric_bytes('N', 8, 2, "3.333") == "    3.33", "extra decimals round down");
+    check(numeric_bytes('N', 8, 2, "2.675") == "    2.68",
+          "half rounds away from zero on the DIGITS (2.675 is 2.67499.. as a double)");
+    check(numeric_bytes('N', 8, 2, "-2.675") == "   -2.68", "negative half rounds away from zero");
+    check(numeric_bytes('N', 8, 2, "9.999") == "   10.00", "rounding carries into the integer part");
+    check(numeric_bytes('N', 8, 2, ".5") == "    0.50", "a bare fraction gets its leading zero");
+    check(numeric_bytes('N', 8, 2, "-0.001") == "    0.00", "a value rounding to zero has no sign");
+    check(numeric_bytes('N', 8, 2, "+5") == "    5.00", "a plus sign is accepted and dropped");
+    check(numeric_bytes('N', 8, 2, "007.1") == "    7.10", "leading zeros dropped");
+    check(numeric_bytes('N', 8, 2, "99999.99") == "99999.99", "exactly full width fits");
+    check(numeric_bytes('N', 8, 2, "") == "        ", "blank stays blank");
+    check(numeric_bytes('N', 5, 0, "12.7") == "   13", "N(5,0) rounds to an integer");
+    // Unvalidated paths (COPY, SORT) must not blank what they cannot format: a
+    // foreign overflow marker and odd text keep the legacy copy.
+    check(numeric_bytes('N', 8, 2, "********") == "********", "foreign asterisks survive");
+    check(numeric_bytes('N', 8, 2, "abc") == "abc     ", "non-number keeps the legacy copy");
+    // Reads are lenient: both alignments, NUL padding and asterisks.
+    check(numeric_read('N', "   12.50", 2) == "12.50", "right-justified reads trimmed");
+    check(numeric_read('N', "12.5    ", 2) == "12.5", "legacy left-aligned still reads");
+    check(numeric_read('N', std::string("12.5\0\0\0\0", 8), 2) == "12.5", "NUL pad trims");
+    check(numeric_read('N', "********", 2) == "********", "overflow marker reads as asterisks");
+    check(numeric_read('N', "        ", 2).empty(), "blank reads empty");
+    {
+        using xbase::fieldcodec::NumericFit;
+        std::string out;
+        check(fit("100000", 8, 2, out) == NumericFit::Overflow && out == "100000.00",
+              "100000 in N(8,2) is Overflow (9 chars)");
+        check(fit("-9999.99", 8, 2, out) == NumericFit::Ok && out == "-9999.99",
+              "the sign counts in the width and fits");
+        check(fit("-99999.99", 8, 2, out) == NumericFit::Overflow, "sign pushes past width");
+        check(fit("99999.995", 8, 2, out) == NumericFit::Overflow,
+              "rounding UP past the width is Overflow");
+        check(fit("1,234.5", 10, 2, out) == NumericFit::Format, "thousands separator is Format");
+        check(fit("1e3", 10, 2, out) == NumericFit::Format, "exponent is Format");
+        check(fit("-", 10, 2, out) == NumericFit::Format, "a lone sign is Format");
+        check(fit("1.2.3", 10, 2, out) == NumericFit::Format, "two points is Format");
+        check(fit("   ", 10, 2, out) == NumericFit::Blank, "spaces are Blank");
+    }
+    {
+        // What COPY TO AS and SORT accept from a stored cell (2026-12-08).
+        using xbase::fieldcodec::NumericFit;
+        using xbase::fieldcodec::numeric_cell_copyable;
+        NumericFit f = NumericFit::Ok;
+        check(numeric_cell_copyable("   12.50", 8, 2), "a right-justified cell copies");
+        check(numeric_cell_copyable("12.5", 8, 2), "a legacy left-aligned value copies");
+        check(numeric_cell_copyable("", 8, 2, &f) && f == NumericFit::Blank, "blank copies");
+        check(numeric_cell_copyable(std::string("\0\0\0\0", 4), 4, 0), "NUL pad copies as blank");
+        check(numeric_cell_copyable("********", 8, 2), "a foreign asterisk marker copies as is");
+        check(!numeric_cell_copyable("abc", 8, 2, &f) && f == NumericFit::Format,
+              "text in an N field refuses (Format)");
+        check(!numeric_cell_copyable("12*4", 8, 2, &f) && f == NumericFit::Format,
+              "a partial asterisk run is not a marker");
+        check(!numeric_cell_copyable("123456.7", 8, 2, &f) && f == NumericFit::Overflow,
+              "a number wider than its field refuses (Overflow)");
+    }
+
     // ---- I: int32 (M1 regression) ----
     check(roundtrip('I', 4, "50000000") == "50000000", "I 50000000 round-trip (AIF-017)");
     check(roundtrip('I', 4, "2147483647") == "2147483647", "I INT32_MAX round-trip");
@@ -188,7 +275,8 @@ int main() {
     }
 
     if (failures == 0) {
-        std::cout << "field_codec: I/B/Y/T binary codecs round-trip at boundaries; "
+        std::cout << "field_codec: N/F right-justified fixed point with rounding, overflow "
+                     "and lenient read; I/B/Y/T binary codecs round-trip at boundaries; "
                      "X pronoun stack round-trips; register_codec installs a runtime "
                      "custom type; JDN/ms anchored to known values. PASS\n";
         return 0;

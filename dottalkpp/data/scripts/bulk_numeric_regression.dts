@@ -1,0 +1,142 @@
+; ============================================================
+; BULK NUMERIC WRITES v1 (2026-12-08)
+;
+; WHY THIS EXISTS. The 2026-12-08 numeric fix made N and F store the dBASE way
+; ("   12.50" for 12.5 in N(8,2)) and refused an overflow at the write gate
+; REPLACE, SQL and ODBC share. The bulk writers did not use that gate. IMPORT
+; wrote every CSV cell unchecked -- text or a too-wide number went into an
+; N field -- and a cell that failed to store still wrote and counted its row.
+;
+; WHAT IS ASSERTED. BulkNumericV1 grades the exact blocks BN-T1 .. BN-T4 and
+; the BN_ markers.
+;   T1  IMPORT of good values: 12.5, 3.333 (rounds to 3.33), -7, and an EMPTY
+;       cell, which still stores a blank.
+;   T2  IMPORT with a number too wide for N(8,2) in data row 2: the whole
+;       import is refused, the row, column and field are named, and the
+;       table keeps its 4 rows -- row 1 of that file is NOT appended.
+;   T3  IMPORT with text in the numeric column: refused the same way.
+;   T4  COPY TO AS MSDOS and SORT carry decimal N through unchanged and
+;       right-justified; PUSH ROW shows the stored bytes.
+;
+; NOT CLAIMED, stated rather than implied: COPY TO AS and SORT REFUSE a
+; foreign file's bad N/F cell (text, or a number wider than its field) and
+; copy an all-asterisk overflow marker as it is. A DotScript cannot write such
+; a cell -- every writer it can reach now validates -- so that arm is graded
+; by dottalkpp_field_codec_test (numeric_cell_copyable) and was measured by
+; hand on crafted dBASE III files on 2026-12-08.
+;
+; Disposable SANDBOX fixtures BNSRC/BNWIDE/BNTEXT/BNDST/BNCOPY/BNSORT, erased
+; at both ends. Writes DATA/tmp/bulknum_*.csv. Mints no catalog row.
+; ============================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+SET PATH DBF DBF/SANDBOX
+SET PATH INDEXES INDEXES/SANDBOX
+SET PATH LMDB LMDB/SANDBOX
+WORKSPACE CLOSE ALL
+ERASE bnsrc CONFIRM
+ERASE bnwide CONFIRM
+ERASE bntext CONFIRM
+ERASE bndst CONFIRM
+ERASE bncopy CONFIRM
+ERASE bnsort CONFIRM
+
+FORMULA "BULKNUM-REGRESSION-BEGIN"
+
+; The CSV feeds are EXPORTed from character tables, so the numeric text is
+; exactly what was typed.
+SELECT 1
+CREATE X64 BNSRC (AMT C(12), NOTE C(8))
+APPEND
+REPLACE AMT WITH "12.5"
+REPLACE NOTE WITH "A"
+APPEND
+REPLACE AMT WITH "3.333"
+REPLACE NOTE WITH "B"
+APPEND
+REPLACE AMT WITH "-7"
+REPLACE NOTE WITH "C"
+APPEND
+REPLACE NOTE WITH "D"
+EXPORT TO tmp/bulknum_good.csv CSV
+USE
+
+CREATE X64 BNWIDE (AMT C(12), NOTE C(8))
+APPEND
+REPLACE AMT WITH "1"
+REPLACE NOTE WITH "W1"
+APPEND
+REPLACE AMT WITH "123456.7"
+REPLACE NOTE WITH "W2"
+EXPORT TO tmp/bulknum_wide.csv CSV
+USE
+
+CREATE X64 BNTEXT (AMT C(12), NOTE C(8))
+APPEND
+REPLACE AMT WITH "2"
+REPLACE NOTE WITH "X1"
+APPEND
+REPLACE AMT WITH "abc"
+REPLACE NOTE WITH "X2"
+EXPORT TO tmp/bulknum_text.csv CSV
+USE
+
+CREATE X64 BNDST (AMT N(8,2), NOTE C(8))
+
+; --- T1: good values import; the empty cell stores a blank. -----------------
+FORMULA "BN-T1-BEGIN"
+IMPORT tmp/bulknum_good.csv
+FORMULA "BN-T1-END"
+GO 1
+? "BN_T1_row1_12_50:" + (AMT = 12.5 .AND. ALLTRIM(NOTE) = "A")
+GO 2
+? "BN_T1_row2_rounds_to_3_33:" + (AMT = 3.33)
+GO 3
+? "BN_T1_row3_minus_7:" + (AMT = -7)
+GO 4
+? "BN_T1_row4_empty_is_blank:" + (EMPTY(AMT) .AND. ALLTRIM(NOTE) = "D")
+
+; --- T2: a too-wide number in data row 2 refuses the whole import. ---------
+FORMULA "BN-T2-BEGIN"
+IMPORT tmp/bulknum_wide.csv
+FORMULA "BN-T2-END"
+? "BN_T2_nothing_appended:" + (RECCOUNT() = 4)
+
+; --- T3: text in the numeric column refuses the same way. -----------------
+FORMULA "BN-T3-BEGIN"
+IMPORT tmp/bulknum_text.csv
+FORMULA "BN-T3-END"
+? "BN_T3_nothing_appended:" + (RECCOUNT() = 4)
+
+; --- T4: COPY TO AS MSDOS and SORT keep decimal N right-justified. ---------
+COPY TO bncopy AS MSDOS
+SORT TO dbf/sandbox/bnsort ON AMT
+USE
+SELECT 3
+USE bnsort
+SELECT 2
+USE bncopy
+TUPTALK RESET
+GO 2
+TUPTALK PUSH ROW
+SELECT 3
+GO 1
+TUPTALK PUSH ROW
+GO 4
+TUPTALK PUSH ROW
+FORMULA "BN-T4-BEGIN"
+TUPTALK LIST
+FORMULA "BN-T4-END"
+TUPTALK RESET
+
+WORKSPACE CLOSE ALL
+ERASE bnsrc CONFIRM
+ERASE bnwide CONFIRM
+ERASE bntext CONFIRM
+ERASE bndst CONFIRM
+ERASE bncopy CONFIRM
+ERASE bnsort CONFIRM
+
+FORMULA "BULKNUM-REGRESSION-END"

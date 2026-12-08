@@ -7,7 +7,7 @@
 ; PUSH form and both EXPORT formats were asserted by nothing; the only
 ; exercise was in unregistered canary scripts.
 ;
-; READ RULE. TuptalkV1 grades the exact blocks TT-T1 .. TT-T8 below, the
+; READ RULE. TuptalkV1 grades the exact blocks TT-T1 .. TT-T10 below, the
 ; TT_ markers, and the two export files read back from DATA/tmp. A missing
 ; block is a failure, never a skipped check.
 ;
@@ -16,15 +16,18 @@
 ; its line but wrote nothing leaves the decoy, and the file read goes red.
 ;
 ; NOT CLAIMED, stated rather than implied:
-;   - Decimal N fields in any exact block. Measured 2026-12-08: REPLACE stores
-;     N(8,2) 12.5 as "12.5    " (left-aligned, no decimal padding) on x64 and
-;     dBASE III alike, so PUSH and PUSH ROW read "12.5". That is an open
-;     engine finding, and pinning it here would make this spec defend it.
-;     The fixture's numeric field is N(6,0), where both storage forms render
-;     the same after PUSH ROW's rtrim + lpad.
 ;   - TUPVALIDATE and TUPEXPORT (separate commands, separate specs).
 ;
-; Disposable SANDBOX fixture TTREG, erased at both ends; mints no catalog row.
+; FIXED 2026-12-08 AND NOW PINNED (they were NOT CLAIMED in v1):
+;   - Decimal N. REPLACE stored N(8,2) 12.5 as "12.5    " (left-aligned,
+;     unscaled). It now stores the dBASE form "   12.50": right-justified,
+;     rounded to the declared decimals. T10 pins PUSH and PUSH ROW over it,
+;     plus the overflow refusal that leaves the field unchanged.
+;   - DUMP after NORMALIZE. An INVALID entry read "<not normalized yet>". T3
+;     now carries one and pins "<invalid input for this field type>".
+;
+; Disposable SANDBOX fixtures TTREG and TTNUM, erased at both ends; mints no
+; catalog row.
 ; ============================================================
 
 SET ECHO OFF
@@ -35,6 +38,7 @@ SET PATH INDEXES INDEXES/SANDBOX
 SET PATH LMDB LMDB/SANDBOX
 WORKSPACE CLOSE ALL
 ERASE ttreg CONFIRM
+ERASE ttnum CONFIRM
 
 FORMULA "TUPTALK-REGRESSION-BEGIN"
 
@@ -76,13 +80,13 @@ FORMULA "TT-T2-BEGIN"
 TUPTALK NORMALIZE
 FORMULA "TT-T2-END"
 
-; --- T3: DUMP shows the normalized values NORMALIZE stored, and says
-; "not normalized yet" for an entry ADDed after the NORMALIZE ran.
-; Built on a fresh buffer of VALID entries on purpose: after NORMALIZE an
-; INVALID entry also reads "not normalized yet" in DUMP (handle_normalize
-; resets its norm), which is an open wording finding, not something to pin.
+; --- T3: DUMP tells three states apart: the normalized value NORMALIZE
+; stored, "invalid" for an entry NORMALIZE rejected, and "not normalized
+; yet" for an entry ADDed after the NORMALIZE ran. Before 2026-12-08 the
+; rejected entry also read "not normalized yet".
 TUPTALK RESET
 TUPTALK ADD N 10 2 1,234.50
+TUPTALK ADD N 5 0 12ABC
 TUPTALK ADD D 8 03/04/2020
 TUPTALK NORMALIZE
 TUPTALK ADD L 1 no
@@ -149,8 +153,35 @@ FORMULA "TT-T9-BEGIN"
 TUPTALK PUSH PLBL
 FORMULA "TT-T9-END"
 
+; --- T10: decimal N is stored the dBASE way, and TUPTALK reads it back. ----
+; 12.5 -> "   12.50", 10/3 rounds to 3.33, -7 -> "   -7.00". The overflow
+; REPLACE is refused and the field keeps -7.00: no asterisks are stored.
+SELECT 2
+CREATE X64 TTNUM (AMT N(8,2))
+APPEND
+REPLACE AMT WITH 12.5
+APPEND
+REPLACE AMT WITH 10/3
+APPEND
+REPLACE AMT WITH -7
+TUPTALK RESET
+FORMULA "TT-T10-BEGIN"
+REPLACE AMT WITH 123456.7
+GO 1
+TUPTALK PUSH AMT
+GO 2
+TUPTALK PUSH ROW
+GO 3
+TUPTALK PUSH ROW
+TUPTALK LIST
+FORMULA "TT-T10-END"
+? "TT_N0_overflow_left_field_unchanged:" + (AMT = -7)
+GO 2
+? "TT_N1_third_rounds_to_scale:" + (AMT = 3.33)
+
 TUPTALK RESET
 WORKSPACE CLOSE ALL
 ERASE ttreg CONFIRM
+ERASE ttnum CONFIRM
 
 FORMULA "TUPTALK-REGRESSION-END"

@@ -201,42 +201,23 @@ bool normalize_logical_value(const std::string& raw, std::string& out) {
     return false;
 }
 
-// N and F. The width counts the sign and, for a field with decimals, the
-// decimal point whether or not the value spells one (dBASE/VFP). Format means
-// not a number; Range means a number that does not fit the field.
+// N and F. ONE RULE, shared with the codec that writes the bytes
+// (xbase::fieldcodec::format_fixed_numeric), so what this gate accepts and what
+// lands on disk cannot disagree. The width counts the sign and, for a field with
+// decimals, the decimal point (dBASE/VFP). Extra decimals ROUND half away from
+// zero (dBASE practice; before 2026-12-08 they were refused as Range). Format
+// means not a number; Range means a number that does not fit the field, and the
+// write is refused so the field keeps its old value -- no asterisks are stored.
 Reason normalize_numeric_value(const std::string& raw, int flen, int fdec, std::string& out) {
-    const std::string s = trim_copy(raw);
-    if (s.empty()) return Reason::Format;
-
-    bool seen_dot = false;
-    int digits_before = 0;
-    int digits_after = 0;
-    std::size_t i = 0;
-    if (s[i] == '+' || s[i] == '-') ++i;
-    if (i >= s.size()) return Reason::Format;
-    for (; i < s.size(); ++i) {
-        const char c = s[i];
-        if (std::isdigit(static_cast<unsigned char>(c))) {
-            if (seen_dot) ++digits_after;
-            else ++digits_before;
-            continue;
-        }
-        if (c == '.' && !seen_dot) { seen_dot = true; continue; }
-        return Reason::Format;
+    using xbase::fieldcodec::NumericFit;
+    std::string canon;
+    switch (xbase::fieldcodec::format_fixed_numeric(raw, flen, fdec, canon)) {
+    case NumericFit::Ok:       out = canon; return Reason::None;
+    case NumericFit::Overflow: return Reason::Range;
+    case NumericFit::Blank:
+    case NumericFit::Format:   break;
     }
-    if (digits_before == 0 && digits_after == 0) return Reason::Format;
-
-    const int sign_chars = (s[0] == '+' || s[0] == '-') ? 1 : 0;
-    if (fdec <= 0) {
-        if (seen_dot) return Reason::Range;
-        if ((digits_before + sign_chars) > flen) return Reason::Range;
-        out = s;
-        return Reason::None;
-    }
-    if (digits_after > fdec) return Reason::Range;
-    if (digits_before + sign_chars + 1 + digits_after > flen) return Reason::Range;
-    out = s;
-    return Reason::None;
+    return Reason::Format;
 }
 
 bool refuse(StoreRefusal* refusal, std::string& error, char type, Reason reason,
@@ -337,6 +318,18 @@ bool validate_and_normalize(const xbase::DbArea& area,
         }
         return true;
     }
+}
+
+bool numeric_cell_copyable(const std::string& value, char type, int width, int decimals,
+                           std::string& why) {
+    why.clear();
+    using xbase::fieldcodec::NumericFit;
+    NumericFit fit = NumericFit::Ok;
+    if (xbase::fieldcodec::numeric_cell_copyable(value, width, decimals, &fit)) return true;
+    const std::string shape = std::string(1, type) + "(" + std::to_string(width) + "," +
+                              std::to_string(decimals) + ")";
+    why = (fit == NumericFit::Overflow ? "value does not fit " : "not a number for ") + shape;
+    return false;
 }
 
 } // namespace dottalk::fieldstore
