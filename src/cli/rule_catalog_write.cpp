@@ -283,14 +283,15 @@ bool ensure_catalog(const std::string& schemas_dir, std::string& err)
 {
     const fs::path dir(schemas_dir);
     std::error_code ec;
-    if (!fs::is_directory(dir, ec)) {
+    // A RAM schemas folder (P3) is not a real directory: the VFS holds files.
+    if (!path_is_virtual((dir / "x").string()) && !fs::is_directory(dir, ec)) {
         err = "RULE: no schemas folder at " + dir.string();
         return false;
     }
     const fs::path rule = dir / "SYSRULE.dbf";
     const fs::path bind = dir / "SYSRULEBIND.dbf";
-    if (!fs::exists(rule, ec) && !create_x64(rule, "SYSRULE", sysrule_fields(), err)) return false;
-    if (!fs::exists(bind, ec) && !create_x64(bind, "SYSRULEBIND", sysrulebind_fields(), err)) return false;
+    if (!rule_file_exists(rule.string()) && !create_x64(rule, "SYSRULE", sysrule_fields(), err)) return false;
+    if (!rule_file_exists(bind.string()) && !create_x64(bind, "SYSRULEBIND", sysrulebind_fields(), err)) return false;
     invalidate_cache();
     return true;
 }
@@ -347,8 +348,7 @@ bool drop_binding(const std::string& schemas_dir, const std::string& table_raw,
     const std::string table = up_copy(table_raw), field = up_copy(field_raw);
     found = false;
     const fs::path p = fs::path(schemas_dir) / "SYSRULEBIND.dbf";
-    std::error_code ec;
-    if (!fs::exists(p, ec)) return true;
+    if (!rule_file_exists(p.string())) return true;
     bool changed = false;
     return supersede(p, "BIND_ID",
                      [&](const xbase::DbArea& a) {
@@ -459,6 +459,70 @@ bool export_text(const std::string& schemas_dir, const std::string& out_schemas_
         std::ofstream f(p, std::ios::binary | std::ios::trunc);
         if (!f) { err = "RULE EXPORT: cannot write " + p.string(); return false; }
         f << t.str();
+    }
+    return true;
+}
+
+// ---- P3: the flat catalog a MINIDB or a RAM hydration carries (R-n) ---------
+bool derive_flat_catalog(const std::vector<FlatSource>& tables, const std::string& out_schemas_dir,
+                         Report& rep, std::string& err)
+{
+    std::set<std::string> seen_tables;
+    std::map<std::string, RuleDef> rules_out;          // name -> definition
+    std::map<std::string, std::string> rule_from;      // name -> the schemas folder it came from
+    std::vector<Binding> binds_out;
+
+    for (const auto& src : tables) {
+        const std::string table = up_copy(src.table);
+        if (table.empty()) continue;
+        if (!seen_tables.insert(table).second) {
+            rep.notes.push_back("table name " + table + " appears twice in the scope; "
+                                "the first one's bindings are carried");
+            continue;
+        }
+        const auto chain = schemas_chain_for_dir(src.table_dir);
+        if (chain.empty()) continue;
+        const auto own = load_database(chain.front());
+        const auto t = own->bindings.find(table);
+        if (t == own->bindings.end()) continue;
+        for (const auto& [field, b] : t->second) {
+            binds_out.push_back(b);
+            if (b.rule.empty()) continue;
+            bool found = false;
+            for (const auto& dir : chain) {
+                const auto db = load_database(dir);
+                const auto r = db->rules.find(b.rule);
+                if (r == db->rules.end()) continue;
+                found = true;
+                const auto prior = rule_from.find(b.rule);
+                if (prior == rule_from.end()) {
+                    RuleDef d = r->second;
+                    if (d.origin.empty()) d.origin = dir;   // an earlier flattening keeps its own
+                    rules_out[b.rule] = d;
+                    rule_from[b.rule] = dir;
+                } else if (prior->second != dir) {
+                    rep.notes.push_back("rule " + b.rule + " is defined in both " + prior->second +
+                                        " and " + dir + "; the container keeps the first");
+                }
+                break;
+            }
+            if (!found) {
+                rep.notes.push_back("rule " + b.rule + " bound to " + table + "." + field +
+                                    " is defined nowhere; the binding is carried as is");
+            }
+        }
+    }
+    if (binds_out.empty()) return true;
+
+    for (const auto& [name, d] : rules_out) {
+        bool changed = false;
+        if (!put_rule(out_schemas_dir, d, changed, err)) return false;
+        ++(changed ? rep.rules_written : rep.rules_unchanged);
+    }
+    for (const auto& b : binds_out) {
+        bool changed = false;
+        if (!put_binding(out_schemas_dir, b, changed, err)) return false;
+        ++(changed ? rep.bindings_written : rep.bindings_unchanged);
     }
     return true;
 }

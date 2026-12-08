@@ -103,6 +103,11 @@ std::shared_ptr<const Database> load_database(const std::string& schemas_dir);
 // Drop every cached database (writers call this after they change a source).
 void invalidate_cache();
 
+// RAM residence (P3). A path under a mounted RAM root is virtual; its files
+// live in xbase::ramfs and a RAM table's chain is SEALED at the mount root.
+bool path_is_virtual(const std::string& path);
+bool rule_file_exists(const std::string& path);   // VFS-aware
+
 struct Resolved {
     FieldConstraint c;
     std::string rule;            // bound rule name, may be empty

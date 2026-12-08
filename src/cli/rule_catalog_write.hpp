@@ -61,4 +61,16 @@ bool import_text(const std::string& schemas_dir, Report& rep, std::string& err);
 bool export_text(const std::string& schemas_dir, const std::string& out_schemas_dir,
                  bool confirm, Report& rep, std::string& err);
 
+// P3 (R-n). Write into `out_schemas_dir` (a scratch folder the caller owns)
+// the FLAT catalog for `tables`: every live binding each table has in its own
+// database, plus every rule those bindings name, copied from wherever in the
+// chain it is defined, ORIGIN naming that folder. No history. Writes nothing
+// when no table has a binding (rep.bindings_written stays 0).
+struct FlatSource {
+    std::string table;       // logical table name, any case
+    std::string table_dir;   // folder the table lives in (start of its chain)
+};
+bool derive_flat_catalog(const std::vector<FlatSource>& tables, const std::string& out_schemas_dir,
+                         Report& rep, std::string& err);
+
 } // namespace dottalk::constraints::rules::write

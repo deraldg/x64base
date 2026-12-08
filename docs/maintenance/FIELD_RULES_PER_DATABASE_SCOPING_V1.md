@@ -330,7 +330,7 @@ with an explicit clause to proceed without rules (syntax not ruled, as in R142).
 | P0 | Spec `RULES_DB` capturing TODAY: file binding wins, hidden catalog fallback, Chinook F3 shape, RULE SHOW output, and what a `MEMO RAM` table resolves to (expected: no rules or the wrong ones). Green on current build. | specs only | owner go |
 | P1 | SYSRULE/SYSRULEBIND creation, IMPORT, EXPORT, the read path with USE-time cache, precedence 5.6, definition inheritance down the folder tree (R-m). Hidden catalog still present. | `rule_catalog.*`, `cmd_rule.cpp`, `field_constraints.cpp` (lookup order only) | P0 green |
 | P2 | DEFINE/DROP/BIND/UNBIND verbs with usage contracts. | `cmd_rule.cpp` | P1 |
-| P3 | MINIDB: derived rule members at save, sealed resolution after hydrate, VFS-aware resolver (5.9). | `cmd_workspace.cpp` (`build_minidb_container`), `minidb_hydrate.hpp`, `rule_catalog.cpp` | P1; coordinate with AIF-120 |
+| P3 | MINIDB: derived rule members at save, sealed resolution after hydrate, VFS-aware resolver (5.9). | `cmd_workspace.cpp` (`build_minidb_container`), `minidb_hydrate.hpp`, `rule_catalog.cpp` | P1; MINIDB home lane AIF-070, hydration code cites AIF-120 |
 | P4 | UNIQUE_FLG, SET UNIQUE writes the catalog, posture KEY lines read-only; COPY/SORT/IMPORT carry bindings (R-o). | `unique_registry.*`, `cmd_workspace.cpp`, `cmd_set*`, the R142 disposition function | owner go |
 | P5 | Seed ENROLL.STATUS, delete the hidden catalog, flip P0's markers, update ODBC docs and release notes. | `field_constraints.cpp`, docs | owner go; coordinate with the Chinook thread |
 
@@ -364,14 +364,57 @@ None of P1-P5 touches `src/xbase`.
   `? "X:" + (nOld >= 3)` over the never-assigned variable printed `.T.` rather
   than erroring. The spec no longer uses either; the undefined-variable
   comparison is worth its own look.
+- **P3 built (2026-12-08, Windows host, MSVC Release).**
+  - Save: `build_minidb_container` adds `schemas/SYSRULE.dbf` and
+    `schemas/SYSRULEBIND.dbf` when any in-scope table has a binding. They are
+    derived by `write::derive_flat_catalog` into a scratch folder with the
+    ordinary writer and carried as bytes, so a container catalog is a disk
+    catalog. A rule inherited from an enclosing database is copied in with
+    ORIGIN naming its folder. No binding in scope means no members, exactly as
+    before. The save prints `RULES: carrying N rule(s), M binding(s)`.
+  - Load: hydration drops any earlier RAM pair first (ramfs `open(create)`
+    does not truncate), then the container's members land in the VFS.
+  - Disk-sourced RAM hydration (a posture-only `LOAD ... MEMO RAM`) now carries
+    the same derived pair. Before P3 a RAM table walked up out of the mount
+    (`data/ram` exists on disk) and got the data root's rules.
+  - Resolver: a RAM table's chain is SEALED at the mount root. RAM catalogs are
+    read through a read-write handle (the VFS refuses read-only opens), and the
+    cache stamp uses VFS size (no mtime in the VFS).
+  - `RULE BIND` and the other writers work on a RAM catalog.
+  - Spec `RULES_MINIDB` 6/6. `RULES_DB` and `RULES_CATALOG` still green;
+    curated suite 39/0; CTest 52/52; ODBC driver build and 5 tests; both
+    write-path gates. Workspace specs WORKSPACE_V3, _RAM, _SESSION, _WRITEBACK,
+    _SCOPE, SQLSEL_WORKSPACE and CNX_VDISK pass; WORKSPACE_MINIDB is ungraded
+    and printed all four DB_ markers .T.
+    WORKSPACE_MEMO fails on `WM_G1`, an assertion graded by another session's
+    uncommitted `WorkspacePersistenceV1` grader (INDEX ON leaves the pointer
+    off SO_ID 6); nothing on that path reads rules.
+- **Not done in P3, by decision:** `WORKSPACE WRITEBACK` does not write a RAM
+  rule edit back. It writes open areas only, and writing a flattened catalog
+  over the source database would erase its history and inheritance. A RAM edit
+  persists only through the next `SAVE ... MINIDB`. Co-resident hydrations
+  share one RAM `schemas/`; the latest hydration's pair wins and the load says
+  so.
+- **Found in passing (not this lane's):** `minidb::materialize` writes VFS
+  members with `ramfs::open(create)`, which does not truncate, so re-hydrating
+  a smaller table image over a larger one keeps the old tail bytes.
+- **Residue from building P3:** the spec was first registered without
+  `mints_catalog`, so four early runs wrote `rules_minidb` and `rules_posture`
+  rows into the production `data/workspaces/WORKSPACES.dbf` (8 rows). The flag
+  is set now and later runs land in `tmp/wscat_run_*`. The rows are left for
+  the owner to retire (`WORKSPACE DELETE rules_minidb`, `WORKSPACE DELETE
+  rules_posture`); that file is not part of any AIF-184 commit.
 
 ## 8. Coordination
 
 `field_constraints.cpp` is also edited by the Chinook import/index thread and by
 AIF-180 (W-c write refusal). This lane changes only the lookup order (P1) and
 deletes one function (P5). P3 touches `build_minidb_container` and the hydrate
-path, which belong to AIF-120 (R133: a subset of a lane keeps that lane's
-number for its own work, so P3 is cross-referenced there, not renumbered). Chinook keeps its `CUSTOMER.rules` workaround; under
+path. The MINIDB home lane is AIF-070 (`MEMO_RESIDENT_MINIDB_V1.md`); the
+hydration code's own comments cite AIF-120 for the scan/admission/materialize
+split, although the AIF-120 intake row is the application UI DSL lane, so that
+citation looks wrong and is reported, not changed here (R133: a subset of a
+lane keeps that lane's number, so P3 is cross-referenced, not renumbered). Chinook keeps its `CUSTOMER.rules` workaround; under
 5.6 it keeps working unchanged, and P1's IMPORT turns it into catalog rows.
 
 ## 9. Rulings

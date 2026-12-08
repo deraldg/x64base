@@ -1,0 +1,115 @@
+; ============================================================
+; rules_minidb_regression.dts -- FIELD RULES TRAVEL WITH A MINIDB (AIF-184 P3)
+;
+; Owner ruling 2026-12-08 (R-n): a MINIDB is a database, so it carries its own
+; rules. WORKSPACE SAVE ... MEMO MINIDB adds schemas/SYSRULE.dbf and
+; schemas/SYSRULEBIND.dbf, DERIVED at save: every live binding of an in-scope
+; table and every rule those bindings name, flattened (a rule inherited from an
+; enclosing database is copied in). After WORKSPACE LOAD ... MEMO RAM the
+; carried pair is the ONLY rule source for those tables: sealed, never the
+; disk database they came from.
+;
+;   RM_T1  a carried override refuses 20 in RAM (MIN 21 rode in the container)
+;   RM_T2  and takes 21
+;   RM_T3  a child-database table's INHERITED rule was flattened in: 17 refused
+;   RM_T4  sealed: the disk binding changed to MIN 30 after the save, and 25
+;          still lands in RAM (the container's MIN 21 governs)
+;   RM_T5  RULE BIND on a RAM table writes the RAM catalog: MIN 40 refuses 30
+;   RM_T6  a posture-only workspace hydrated from DISK into RAM carries the
+;          same derived pair: 17 refused (before P3 a RAM table climbed out of
+;          the mount onto the data root's schemas)
+;
+; Uses the systems/rules_fixture parent and child databases. Disposable RLA,
+; RLC and both databases' SYSRULE / SYSRULEBIND erased at both ends. Mints two
+; workspace catalog rows per run (rules_minidb, rules_posture), so the spec is
+; registered mints_catalog: REGRESSION RUN brackets the catalog (AIF-078 L2).
+; Run it through REGRESSION RUN, not DO, or the rows land in production.
+; ============================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+WORKSPACE CLOSE ALL
+SET PATH DBF SYSTEMS/RULES_FIXTURE/SCHEMAS
+ERASE SYSRULE CONFIRM
+ERASE SYSRULEBIND CONFIRM
+SET PATH DBF SYSTEMS/RULES_FIXTURE/CHILD/SCHEMAS
+ERASE SYSRULE CONFIRM
+ERASE SYSRULEBIND CONFIRM
+SET PATH DBF SYSTEMS/RULES_FIXTURE/CHILD/DBF
+ERASE RLC CONFIRM
+SET PATH DBF SYSTEMS/RULES_FIXTURE/DBF
+SET PATH INDEXES SYSTEMS/RULES_FIXTURE/DBF
+SET PATH LMDB SYSTEMS/RULES_FIXTURE/DBF
+ERASE RLA CONFIRM
+
+FORMULA "RULES-MINIDB-REGRESSION-BEGIN"
+
+; --- author: parent table with a catalog override, child table inheriting ---
+SELECT 1
+CREATE X64 RLA (AGE N(3,0), STATE C(10), CODE C(1), STATUS C(1), PRICE N(8,2))
+APPEND
+RULE IMPORT
+RULE BIND RLA.AGE TO AGE_ADULT MIN 21
+
+SET PATH DBF SYSTEMS/RULES_FIXTURE/CHILD/DBF
+SELECT 2
+CREATE X64 RLC (AGE N(3,0), CODE C(1))
+APPEND
+
+WORKSPACE SAVE rules_minidb MEMO MINIDB
+WORKSPACE SAVE rules_posture MEMO
+
+; change the DISK rule after the save: a sealed container must not see it
+SET PATH DBF SYSTEMS/RULES_FIXTURE/DBF
+SELECT RLA
+RULE BIND RLA.AGE TO AGE_ADULT MIN 30
+WORKSPACE CLOSE ALL
+
+; --- hydrate the container: the memo is the only source --------------------
+DO mem
+WORKSPACE LOAD rules_minidb MEMO RAM
+SELECT RLA
+GO TOP
+RULE STATUS
+REPLACE AGE WITH 20
+? "RM_T1_carried_override_refuses_20:" + (EMPTY(AGE))
+REPLACE AGE WITH 21
+? "RM_T2_carried_override_takes_21:" + (AGE = 21)
+REPLACE AGE WITH 25
+? "RM_T4_sealed_disk_change_not_seen:" + (AGE = 25)
+RULE BIND RLA.AGE TO AGE_ADULT MIN 40
+REPLACE AGE WITH 30
+? "RM_T5_ram_bind_writes_ram_catalog:" + (AGE = 25)
+SELECT RLC
+GO TOP
+REPLACE AGE WITH 17
+? "RM_T3_inherited_rule_flattened:" + (EMPTY(AGE))
+WORKSPACE CLOSE ALL
+VDISK UNMOUNT
+
+; --- disk-sourced hydration carries the derived pair too -------------------
+DO mem
+WORKSPACE LOAD rules_posture MEMO RAM
+SELECT RLC
+GO TOP
+REPLACE AGE WITH 17
+? "RM_T6_disk_hydration_carries_rules:" + (EMPTY(AGE))
+WORKSPACE CLOSE ALL
+VDISK UNMOUNT
+DO x64
+
+FORMULA "RULES-MINIDB-REGRESSION-END"
+
+; --- teardown ----------------------------------------------------------------
+WORKSPACE CLOSE ALL
+SET PATH DBF SYSTEMS/RULES_FIXTURE/DBF
+ERASE RLA CONFIRM
+SET PATH DBF SYSTEMS/RULES_FIXTURE/CHILD/DBF
+ERASE RLC CONFIRM
+SET PATH DBF SYSTEMS/RULES_FIXTURE/CHILD/SCHEMAS
+ERASE SYSRULE CONFIRM
+ERASE SYSRULEBIND CONFIRM
+SET PATH DBF SYSTEMS/RULES_FIXTURE/SCHEMAS
+ERASE SYSRULE CONFIRM
+ERASE SYSRULEBIND CONFIRM

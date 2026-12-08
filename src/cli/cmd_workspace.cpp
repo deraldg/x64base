@@ -594,6 +594,8 @@
 #include "dottalk/minidb.hpp"       // AIF-120: the MINIDB 1 container scanner
 #include "dottalk/minidb_hydrate.hpp" // AIF-120: materialise + re-point, shared with the GUI
 #include "cli/vdisk_config.hpp"     // AIF-120: hydration admission budget
+#include "cli/rule_catalog.hpp"       // AIF-184 P3: field rules ride with the tables
+#include "cli/rule_catalog_write.hpp"
 // AIF-070 M2 (memo carrier) dependencies:
 #include "xbase/dbf_create.hpp"          // create the WORKSPACES catalog (X64, memo field)
 #include "xbase/field_name_policy.hpp"   // descriptor-name planning (two name planes)
@@ -3298,6 +3300,56 @@ static bool read_all_bytes(const fs::path& p, std::string& out) {
     return true;
 }
 
+// ---- AIF-184 P3: field rules ride with the tables (R-n) -------------------
+// A MINIDB is a database, so it carries its own rules: schemas/SYSRULE.dbf and
+// schemas/SYSRULEBIND.dbf, DERIVED at save -- every live binding of an
+// in-scope table and every rule those bindings name, flattened (a definition
+// inherited from an enclosing database is copied in, ORIGIN naming its folder),
+// no history. A RAM table resolves its rules SEALED: only against a schemas
+// folder in the VFS (rule_catalog.cpp), so the carried pair is its only source.
+// The pair is built in a scratch folder on disk with the ordinary catalog
+// writer and read back as bytes, so the container holds exactly what a disk
+// catalog holds. No binding in scope -> no members, exactly as before P3.
+struct RuleMember { std::string name; std::string bytes; };
+
+static bool derive_rule_members(const std::vector<dottalk::constraints::rules::write::FlatSource>& tables,
+                                std::vector<RuleMember>& out, std::string& err) {
+    namespace rw = dottalk::constraints::rules::write;
+    out.clear();
+    std::error_code ec;
+    fs::path base = fs::temp_directory_path(ec);
+    if (ec) base = fs::current_path();
+    const fs::path scratch = base / ("dottalk_rules_" + std::to_string(
+        std::chrono::steady_clock::now().time_since_epoch().count()));
+    const fs::path schemas = scratch / "schemas";
+    fs::create_directories(schemas, ec);
+    if (ec) { err = "cannot create scratch folder " + s8(schemas) + ": " + ec.message(); return false; }
+    rw::Report rep;
+    const bool ok = rw::derive_flat_catalog(tables, s8(schemas), rep, err);
+    for (const auto& n : rep.notes) std::cout << "  ~ RULES: " << n << "\n";
+    if (ok && rep.bindings_written > 0) {
+        for (const char* name : {"SYSRULE.dbf", "SYSRULEBIND.dbf"}) {
+            RuleMember m; m.name = name;
+            std::ifstream in(schemas / name, std::ios::binary);
+            if (!in.good()) { err = std::string("cannot read derived ") + name; break; }
+            std::ostringstream ss; ss << in.rdbuf(); m.bytes = ss.str();
+            out.push_back(std::move(m));
+        }
+        if (err.empty()) {
+            std::cout << "  RULES: carrying " << rep.rules_written << " rule(s), "
+                      << rep.bindings_written << " binding(s)\n";
+        }
+    }
+    dottalk::constraints::rules::invalidate_cache();
+    fs::remove_all(scratch, ec);
+    return ok && err.empty();
+}
+
+static fs::path rule_dir_for_area(const xbase::DbArea& A) {
+    if (!A.dbfDir().empty()) return fs::path(A.dbfDir());
+    return fs::path(A.filename()).parent_path();
+}
+
 static std::string build_minidb_container(const std::string& posture, const SaveScope& scope,
                                           std::size_t& files_out,
                                           std::uint64_t& bytes_out) {
@@ -3360,6 +3412,26 @@ static std::string build_minidb_container(const std::string& posture, const Save
                 const fs::path mp(ms->path());
                 if (!mp.empty()) add(mp, s8(fs::path(table_path).parent_path() / mp.filename()), area0);
             }
+    }
+    {
+        // AIF-184 P3: the in-scope tables' rules, as schemas/ members.
+        std::vector<dottalk::constraints::rules::write::FlatSource> rsrc;
+        for (int area0 = 0; area0 < xbase::MAX_AREA; ++area0) {
+            xbase::DbArea& A = get_area_0based(area0);
+            if (!area_open(A) || !scope.contains(area0)) continue;
+            rsrc.push_back({dottalk::constraints::rules::table_name_for_area(A), s8(rule_dir_for_area(A))});
+        }
+        std::vector<RuleMember> rm; std::string rerr;
+        if (!derive_rule_members(rsrc, rm, rerr))
+            throw std::runtime_error("MINIDB cannot carry the field rules: " + rerr);
+        for (const auto& m : rm) {
+            const std::string rel = "schemas/" + m.name;
+            if (destinations.count(to_lower(rel))) throw std::runtime_error("MINIDB member collision: " + rel);
+            members += "FILE " + std::to_string(m.bytes.size()) + " " + rel + "\n";
+            members += m.bytes;
+            destinations.emplace(to_lower(rel), "derived");
+            ++files_out; bytes_out += m.bytes.size();
+        }
     }
     std::istringstream input(posture); std::string line, portable;
     while (std::getline(input, line)) {
@@ -4383,6 +4455,17 @@ static bool hydrate_minidb(const std::string& name, const std::string& payload,
     // header), and the Workbench reaches the CLI through a CHILD PROCESS, so a
     // container hydrated across that bridge lands where the GUI can never open
     // it. Same code, both callers, no process boundary.
+    // AIF-184 P3. The container's rules are the RAM database's rules (sealed,
+    // R-n). Drop an earlier pair first: a container with no rules must not
+    // inherit one left by a previous hydration, and ramfs::open(create) does
+    // not truncate, so a shorter pair written over a longer one would keep
+    // the old tail.
+    for (const char* old : {"SYSRULE.dbf", "SYSRULEBIND.dbf"}) {
+        if (xbase::ramfs::erase(s8(ramRoot / "schemas" / old)))
+            std::cout << "  ~ MINIDB: replaced the RAM disk's earlier schemas/" << old << "\n";
+    }
+    dottalk::constraints::rules::invalidate_cache();
+
     const auto mat = dottalk::minidb::materialize(payload, sc, ramRoot, ramIdx);
     if (!mat.ok) {
         std::cout << "WORKSPACE MINIDB: " << mat.error << ".\n";
@@ -4885,6 +4968,39 @@ static void hydrate_to_ram(const std::string& name) {
                                                                     : srcIdx / e.idx;
             if (copy_into_ram(srcIndex, ramIdx / fs::path(e.idx).filename(), bytes)) ++copied;
             // A missing index is not fatal: the loader already degrades loudly.
+        }
+    }
+
+    // AIF-184 P3. A RAM table resolves its rules sealed, inside the VFS, so a
+    // disk-sourced hydration carries the same derived pair a MINIDB would --
+    // before P3 a RAM table climbed out of the mount onto the data root's
+    // schemas and got whichever rules lived there.
+    {
+        std::vector<dottalk::constraints::rules::write::FlatSource> rsrc;
+        for (const auto& e : entries) {
+            const fs::path srcTable = fs::path(e.dbf).is_absolute() ? fs::path(e.dbf) : srcDbf / e.dbf;
+            std::string t = s8(srcTable.stem());
+            std::transform(t.begin(), t.end(), t.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+            rsrc.push_back({t, s8(srcTable.parent_path())});
+        }
+        std::vector<RuleMember> rm; std::string rerr;
+        if (!derive_rule_members(rsrc, rm, rerr)) {
+            std::cout << "  ! hydrate: field rules not carried: " << rerr << "\n";
+        }
+        // The RAM database's rules are the latest hydration's: an earlier pair
+        // is dropped first (ramfs::open does not truncate), so a table never
+        // meets a stale binding left by a workspace hydrated before it.
+        for (const char* old : {"SYSRULE.dbf", "SYSRULEBIND.dbf"}) {
+            if (xbase::ramfs::erase(s8(ramRoot / "schemas" / old)))
+                std::cout << "  ~ hydrate: replaced the RAM disk's earlier schemas/" << old << "\n";
+        }
+        dottalk::constraints::rules::invalidate_cache();
+        for (const auto& m : rm) {
+            auto out = xbase::ramfs::open(s8(ramRoot / "schemas" / m.name), /*create*/true);
+            if (!out) { std::cout << "  ! hydrate: cannot write schemas/" << m.name << "\n"; continue; }
+            out->write(m.bytes.data(), static_cast<std::streamsize>(m.bytes.size()));
+            out->flush();
+            bytes += m.bytes.size(); ++copied;
         }
     }
 

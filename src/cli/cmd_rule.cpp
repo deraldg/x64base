@@ -116,8 +116,7 @@ std::string up_copy(std::string s)
 
 bool file_exists(const fs::path& p)
 {
-    std::error_code ec;
-    return fs::exists(p, ec) && fs::is_regular_file(p, ec);
+    return rules::rule_file_exists(p.string());   // VFS-aware (P3)
 }
 
 int find_field1(const xbase::DbArea& A, const std::string& name)

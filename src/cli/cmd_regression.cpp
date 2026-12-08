@@ -355,7 +355,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 112> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 113> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1371,6 +1371,15 @@ constexpr std::array<RegressionSpec, 112> kRegressionSpecs{{
         false,
         RegressionValidator::RulesDbV1,
         false   // RC_ markers are ? lines on std::cout
+    },
+    {
+        "RULES_MINIDB",
+        "rules_minidb_regression.dts",
+        "FIELD RULES TRAVEL WITH A MINIDB (AIF-184 P3, 2026-12-08, owner ruling R-n). WORKSPACE SAVE ... MEMO MINIDB carries schemas/SYSRULE.dbf and schemas/SYSRULEBIND.dbf derived at save: the in-scope tables' live bindings plus every rule they name, flattened from wherever in the folder chain it is defined, no history. After WORKSPACE LOAD ... MEMO RAM a RAM table resolves its rules SEALED, only against a schemas folder in the VFS. RM_ markers: a carried override refuses 20 and takes 21; a child-database table's inherited rule was flattened in; a disk change made after the save is not seen; RULE BIND on a RAM table writes the RAM catalog; and a posture-only workspace hydrated from disk into RAM carries the same derived pair (before P3 a RAM table climbed out of the mount onto the data root's schemas). systems/rules_fixture parent and child; disposable tables and catalogs erased at both ends. Explicit-run until soaked.",
+        false,
+        true,   // AIF-078 L2: mints catalog rows (SAVE <name> MEMO MINIDB, SAVE <name> MEMO) -- bracket it
+        RegressionValidator::RulesDbV1,
+        false   // RM_ markers are ? lines on std::cout
     },
     {
         "IMPORT_INDEX",
@@ -5946,6 +5955,17 @@ bool validate_rules_db(const RegressionSpec& spec, const std::string& transcript
             "RC_T12_export_wrote_table_file"
         }};
         return validate_true_marker_contract(transcript, "RULES_CATALOG", "RC_", kExpected);
+    }
+    if (name == "RULES_MINIDB") {
+        static constexpr std::array<const char*, 6> kExpected = {{
+            "RM_T1_carried_override_refuses_20",
+            "RM_T2_carried_override_takes_21",
+            "RM_T4_sealed_disk_change_not_seen",
+            "RM_T5_ram_bind_writes_ram_catalog",
+            "RM_T3_inherited_rule_flattened",
+            "RM_T6_disk_hydration_carries_rules"
+        }};
+        return validate_true_marker_contract(transcript, "RULES_MINIDB", "RM_", kExpected);
     }
     std::cout << "RULES grader: FAIL -- no marker list for spec " << name << "\n";
     return false;

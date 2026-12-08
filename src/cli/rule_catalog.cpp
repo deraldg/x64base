@@ -11,6 +11,7 @@
 // DotTalk++ RULE catalog resolver. Contract: rule_catalog.hpp.
 
 #include "cli/rule_catalog.hpp"
+#include "xbase/ramfs.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -44,14 +45,35 @@ std::string up_copy(std::string s)
     return s;
 }
 
+// RAM residence (AIF-184 P3). A table hydrated into the RAM VFS lives at a
+// path under the mounted RAM root; its catalog, carried in the container,
+// lives in the VFS too. xbase::ramfs holds files, not folders, so a RAM
+// schemas folder EXISTS exactly when it holds a catalog table.
+std::string abs_norm(const fs::path& p)
+{
+    std::error_code ec;
+    fs::path a = p.is_absolute() ? p : fs::absolute(p, ec);
+    if (ec) a = p;
+    return a.lexically_normal().string();
+}
+
+bool virtual_path(const fs::path& p)
+{
+    return xbase::ramfs::is_virtual(abs_norm(p));
+}
+
 bool file_exists(const fs::path& p)
 {
+    if (virtual_path(p)) return xbase::ramfs::exists(abs_norm(p));
     std::error_code ec;
     return fs::exists(p, ec) && fs::is_regular_file(p, ec);
 }
 
 bool dir_exists(const fs::path& p)
 {
+    if (virtual_path(p / "x")) {
+        return file_exists(p / "SYSRULEBIND.dbf") || file_exists(p / "SYSRULE.dbf");
+    }
     std::error_code ec;
     return fs::exists(p, ec) && fs::is_directory(p, ec);
 }
@@ -199,7 +221,10 @@ bool scan_table(const fs::path& path, std::vector<std::string>& warnings, Fn&& o
 {
     xbase::DbArea a;
     try {
-        a.open(path.string(), xbase::DbArea::OpenMode::ReadOnly);
+        // The VFS has no read-only open (dbf_file.cpp refuses one); a RAM
+        // catalog is read through a read-write handle that writes nothing.
+        a.open(path.string(), virtual_path(path) ? xbase::DbArea::OpenMode::ReadWrite
+                                                 : xbase::DbArea::OpenMode::ReadOnly);
     } catch (const std::exception& e) {
         warnings.push_back("cannot open " + path.string() + ": " + e.what());
         return false;
@@ -289,6 +314,13 @@ std::string stamp_of(const fs::path& schemas)
     std::ostringstream out;
     auto add = [&](const fs::path& p) {
         std::error_code ec;
+        if (virtual_path(p)) {
+            // No mtime in the VFS. Size is enough: every catalog change
+            // appends a row (R-l), and the writers invalidate the cache too.
+            if (!xbase::ramfs::exists(abs_norm(p))) { out << p.filename().string() << ":-|"; return; }
+            out << p.filename().string() << ':' << xbase::ramfs::size(abs_norm(p)) << ":ram|";
+            return;
+        }
         if (!fs::is_regular_file(p, ec)) { out << p.filename().string() << ":-|"; return; }
         const auto sz = fs::file_size(p, ec);
         const auto t = fs::last_write_time(p, ec).time_since_epoch().count();
@@ -330,7 +362,7 @@ std::map<std::string, CacheEntry>& cache()
 std::string canonical_key(const fs::path& p)
 {
     std::error_code ec;
-    fs::path c = fs::weakly_canonical(p, ec);
+    fs::path c = virtual_path(p) ? fs::path(abs_norm(p)) : fs::weakly_canonical(p, ec);
     if (ec) c = p;
     std::string s = c.string();
 #if defined(_WIN32)
@@ -455,11 +487,17 @@ std::vector<std::string> schemas_chain_for_dir(const std::string& dir)
     std::vector<std::string> chain;
     std::vector<std::string> keys;
     std::error_code ec;
-    fs::path p = fs::weakly_canonical(fs::path(dir), ec);
+    // SEALED (R-n): a table in the RAM VFS resolves only against schemas
+    // folders in the VFS. The walk stops at the mount root and never climbs
+    // onto the real disk above it -- the mount directory exists physically
+    // (data/ram), so before P3 a RAM table found the data root's rules.
+    const bool sealed = virtual_path(fs::path(dir) / "x");
+    fs::path p = sealed ? fs::path(abs_norm(fs::path(dir))) : fs::weakly_canonical(fs::path(dir), ec);
     if (ec) p = fs::absolute(fs::path(dir), ec);
     if (ec) p = fs::path(dir);
 
     for (fs::path cur = p; !cur.empty(); cur = cur.parent_path()) {
+        if (sealed && !virtual_path(cur / "x")) break;
         for (const char* name : {"SCHEMAS", "schemas"}) {
             const fs::path cand = cur / name;
             if (!dir_exists(cand)) continue;
@@ -503,6 +541,16 @@ std::shared_ptr<const Database> load_database(const std::string& schemas_dir)
     std::lock_guard<std::mutex> lk(cache_mutex());
     cache()[key] = CacheEntry{stamp, db};
     return db;
+}
+
+bool path_is_virtual(const std::string& path)
+{
+    return virtual_path(fs::path(path));
+}
+
+bool rule_file_exists(const std::string& path)
+{
+    return file_exists(fs::path(path));
 }
 
 void invalidate_cache()
