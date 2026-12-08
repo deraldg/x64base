@@ -1,6 +1,6 @@
 ---
 title: "Getting Started: Installation"
-description: "Reproducible CMake and vcpkg build profiles for the public x64base main branch."
+description: "Install x64base on Windows x64 from the v1.3.0-beta release zip or from source, plus the unproven CMake and vcpkg build profiles."
 ---
 
 The public [`main` branch](https://github.com/deraldg/x64base) is the portable
@@ -8,7 +8,7 @@ starting point. The project requires CMake 3.21 or newer and a C++20 compiler.
 
 The runtime-proven install routes come from the user manual's
 [`docs/manuals/user/install.md`](https://github.com/deraldg/x64base/blob/development/docs/manuals/user/install.md)
-at development commit `4de1bf41c` (2026-12-07): the
+at development commit `4de1bf41c` (2026-12-07), re-checked against `d2da9f27b` on 2026-12-08 (the only change since is a path spelled `%ProgramFiles%`): the
 [`v1.3.0-beta` release zip](https://github.com/deraldg/x64base/releases/tag/v1.3.0-beta)
 (no build; unzip and run `.\start.ps1 -FirstRun`) and the `pro-md` source
 build, both on Windows x64. The [Quickstart](/docs/getting-started/quickstart)
@@ -47,6 +47,11 @@ install route has been proven.
    Upgrading from v1.2.0-beta: run `.\start.ps1 -FirstRun` once in the new
    folder, because LMDB indexes with numeric keys built by older releases must
    be rebuilt.
+
+   `start.cmd` skips the index build. If you start with it instead, run
+   `DO scripts\mcc\mcc_build_x64_lmdb.dts` and then `CLOSE ALL` once yourself.
+   The manual's proof did not run the `start.cmd` route; it follows the
+   release notes.
 
 Check it in the shell; record one should be Anderson:
 

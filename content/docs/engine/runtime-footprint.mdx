@@ -5,24 +5,41 @@ description: "Observed DotTalk++ release executable size, dynamic dependencies, 
 
 ## Snapshot
 
-This page records the observed Windows release payload from the local build on
-2026-07-27:
+This page records the observed Windows release payload from a local MSVC
+Release build of the development tree on 2026-12-08 (head `d2da9f27b`, plus
+work in that tree not yet committed). Sizes are in bytes; "MB" below means
+1,000,000 bytes.
 
 | File | Size | Role |
 | --- | ---: | --- |
-| `dottalkpp.exe` | 7,707,648 bytes | DotTalk++ command shell, x64base runtime surface, scripting, HELP, browser, relation, metadata, identity / AI-BBS, and TUI-enabled command host. |
+| `dottalkpp.exe` | 10,050,048 bytes | DotTalk++ command shell, x64base runtime surface, scripting, HELP, browser, relation, metadata, identity / AI-BBS, regression harness, and TUI-enabled command host. |
 | `sqlite3.dll` | 1,077,760 bytes | SQLite runtime used by SQLite and SQL bridge lanes. |
 | `libsodium.dll` | 344,064 bytes | libsodium runtime for identity crypto (Argon2id password hashing and a CSPRNG) on the AI-BBS / identity lane. |
 | `lmdb.dll` | 82,432 bytes | LMDB runtime used as the physical backend for LMDB-backed index environments. |
 
+The three DLLs are byte-for-byte the sizes they were in July. The executable
+is what grew:
+
+| Date | `dottalkpp.exe` | What landed in between |
+| --- | ---: | --- |
+| 2026-07-07 | 6,675,456 bytes | baseline |
+| 2026-07-27 | 7,707,648 bytes | identity / AI-BBS, expression functions |
+| 2026-12-08 | 10,050,048 bytes | SQLsel and `SET MODE SQL`, the BBS server, the regression harness and its specs, MINIDB workspace images, primary keys, CNX, and memo-store work |
+
 The important point is that LMDB, SQLite, and libsodium are streamlined external
 runtime dependencies. They are not what makes `dottalkpp.exe` larger; the
-executable grew from `6,675,456` bytes (July 7) as the identity / AI-BBS,
-expression-function, and related application code landed — not from the DLLs.
+growth is application code, not the DLLs.
+
+Two other binaries now sit beside it and are not part of `dottalkpp.exe`:
+`dottalk_bbsd.exe` (590,848 bytes), the BBS daemon, which imports only
+`libsodium.dll` from the three; and the ODBC driver, `x64base_odbc.dll`
+(2,218,496 bytes; the LMDB flavour is about 2.30 MB), which ODBC clients load
+and which imports none of the three. See [ODBC](/products/odbc).
 
 ## Dynamic dependencies
 
-PE inspection of `dottalkpp.exe` shows that the executable imports:
+PE inspection of `dottalkpp.exe` (re-checked 2026-12-08, unchanged since July)
+shows that the executable imports:
 
 - `sqlite3.dll`
 - `libsodium.dll`
@@ -63,6 +80,7 @@ The build links or includes:
   validation command lanes.
 - Browser, SmartList, table buffering, dirty/stale state, and TUI integration
   hooks.
+- SQLsel and the SQL mode router, the regression harness, and the BBS server.
 - Turbo Vision/TUI support for the Arctic terminal lane.
 
 This is why the executable is best described as a compact native runtime host
@@ -71,19 +89,15 @@ library.
 
 ## Observed binary layout
 
-> The PE-section and largest-object breakdowns below are from the July 7 baseline
-> build (`6,675,456` bytes) and predate the growth to `7,707,648` bytes (identity /
-> AI-BBS, expression functions, and related code); a future re-measure will
-> refresh them.
-
-The observed release executable contains these main PE sections:
+Re-measured on the 2026-12-08 build (the July 7 baseline figures are in
+brackets):
 
 | Section | Approximate size | Meaning |
 | --- | ---: | --- |
-| `.text` | 5.36 MB | Compiled code. This is the command shell, engine services, parsers, catalogs, and runtime logic. |
-| `.rdata` | 1.06 MB | Read-only data such as constants, command/help tables, strings, import tables, type metadata, and runtime catalogs. |
-| `.data` | 0.10 MB | Writable initialized data. |
-| `.pdata` | 0.13 MB | x64 exception/unwind metadata. |
+| `.text` | 7.68 MB (5.36) | Compiled code. This is the command shell, engine services, parsers, catalogs, and runtime logic. |
+| `.rdata` | 2.04 MB (1.06) | Read-only data such as constants, command/help tables, strings, import tables, type metadata, and runtime catalogs. |
+| `.data` | 0.13 MB (0.10) | Writable initialized data. |
+| `.pdata` | 0.18 MB (0.13) | x64 exception/unwind metadata. |
 | `.rsrc` | small | Windows resource data. |
 | `.reloc` | small | Relocation metadata. |
 
@@ -91,23 +105,25 @@ Most of the footprint is therefore DotTalk++ code and read-only runtime data.
 
 ## Largest object contributors
 
-The release build produced hundreds of object files. The largest observed
-contributors before linking included:
+The 2026-12-08 release build compiled 463 object files. The largest
+contributors before linking:
 
 | Object file | Approximate object size | Why it is large |
 | --- | ---: | --- |
-| `cmdhelp.obj` | 2.79 MB | Command help and command-surface reflection. |
+| `cmdhelp.obj` | 3.11 MB | Command help and command-surface reflection. |
+| `cmd_regression.obj` | 2.43 MB | The regression harness and its spec registry. New in the top ten. |
+| `cmd_workspace.obj` | 2.06 MB | Workspace command family, saved postures and MINIDB images. Was 1.00 MB. |
+| `cmd_ddl.obj` | 1.93 MB | DDL command family and schema behavior. |
 | `fox_standard_catalog.obj` | 1.69 MB | xBase/Fox-style reference and catalog material. |
-| `helpdata_source_miner.obj` | 1.46 MB | HELP/SelfDoc source-mining support. |
-| `cmd_ddl.obj` | 1.42 MB | DDL command family and schema behavior. |
-| `shell_commands.obj` | 1.25 MB | Main command dispatch and shell command integration. |
+| `helpdata_messages.obj` | 1.40 MB | Runtime/help message data handling. |
+| `shell_commands.obj` | 1.37 MB | Main command dispatch and shell command integration. |
+| `helpdata_source_miner.obj` | 1.24 MB | HELP/SelfDoc source-mining support. |
+| `bbs_server.obj` | 1.16 MB | The in-process BBS server. New in the top ten. |
 | `schema_loader.obj` | 1.10 MB | Workspace/schema loading support. |
-| `extension_manifest.obj` | 1.10 MB | Extension manifest handling. |
-| `cmd_ersatz.obj` | 1.08 MB | ERSATZ workspace/relation loading behavior. |
-| `cmd_workspace.obj` | 1.00 MB | Workspace command family. |
-| `helpdata_messages.obj` | 0.95 MB | Runtime/help message data handling. |
 
-These are documentation, command, metadata, schema, and workspace-heavy areas.
+`extension_manifest.obj` (1.09 MB) and `cmd_ersatz.obj` dropped just out of
+the top ten. These are documentation, command, metadata, schema, workspace and
+proof-heavy areas.
 That matches the current x64base thesis: the runtime uses its own metadata and
 documentation infrastructure to describe, validate, and increasingly prove
 itself.
@@ -129,20 +145,29 @@ It also enabled several DotTalk++ feature flags:
 ```text
 DOTTALK_WITH_DEV=1
 DOTTALK_PROFILE_DEV=1
+DOTTALK_MAX_AREA=256
 DOTTALK_EXTRA_DIAGNOSTICS=1
 DOTTALK_WITH_RELATIONS=1
 DOTTALK_XEXPR_AVAILABLE=1
+DOTTALK_HAS_XINDEX=1
 DOTTALK_WITH_INDEX=1
 DOTTALK_TV_AVAILABLE=1
 DOTTALK_SQLITE_AVAILABLE=1
+DOTTALK_COMPONENT_EDU_ESSENTIALS=1
+DOTTALK_COMPONENT_LABTALK=1
+DOTTALK_COMPONENT_MAINTENANCE=1
+DOTTALK_COMPONENT_EXTERNAL=1
+DOTTALK_COMPONENT_DEV=1
 ```
 
+The `DOTTALK_COMPONENT_*` switches are the product axis: this is the
+`DEVELOPMENT` product, which turns every component on. A `LEAN` build turns
+most of them off (see [Installation](/docs/getting-started/installation#editions)).
+
 Those flags explain why the current release build includes developer,
-diagnostic, relation, expression, index, TUI, and SQLite command surfaces. A
-smaller distribution build could be created later by intentionally separating
-developer/selfdoc tooling, command catalogs, TUI support, or optional surfaces,
-but the current beta build keeps them together because they are part of the
-proof and documentation loop.
+diagnostic, relation, expression, index, TUI, and SQLite command surfaces. The
+`LEAN` product presets are the route to a smaller distributable runtime; they
+were not measured for this page.
 
 ## Documentation rule
 

@@ -7,7 +7,7 @@ This page is derived from the user manual's
 [`docs/manuals/user/install.md`](https://github.com/deraldg/x64base/blob/development/docs/manuals/user/install.md)
 and
 [`docs/manuals/user/getting-started.md`](https://github.com/deraldg/x64base/blob/development/docs/manuals/user/getting-started.md)
-at development commit `4de1bf41c` (2026-12-07). Every command below was run,
+at development commit `4de1bf41c` (2026-12-07), re-checked against `d2da9f27b` on 2026-12-08 (the only change since is a path spelled `%ProgramFiles%`). Every command below was run,
 and the manual names the transcript that proves it. The manual is the
 authority: if this page and the manual disagree, the manual wins.
 
@@ -52,6 +52,11 @@ build under `Program Files (x86)`. Start the `pwsh.exe` under
    Upgrading from v1.2.0-beta: run `.\start.ps1 -FirstRun` once in the new
    folder, because LMDB indexes with numeric keys built by older releases must
    be rebuilt.
+
+   `start.cmd` skips the index build. If you start with it instead, run
+   `DO scripts\mcc\mcc_build_x64_lmdb.dts` and then `CLOSE ALL` once yourself.
+   The manual's proof did not run the `start.cmd` route; it follows the
+   release notes.
 
 ### B. Build from source
 

@@ -1,6 +1,6 @@
 ---
 title: "DotTalk++ as a DBMS and an RDBMS"
-description: "What makes x64base a database management system, what makes it relational -- including enforced primary keys -- and exactly where a purist would say it stops."
+description: "What makes x64base a database management system, what makes it relational -- including enforced primary keys and per-database field rules -- and exactly where a purist would say it stops."
 ---
 
 DotTalk++ / x64base is a **DBMS** — it owns its storage, its indexes, its
@@ -25,9 +25,9 @@ selling, not documenting.
 | Capability | What it means here |
 | --- | --- |
 | Storage engine | Its own DBF-family formats including the 64-bit `x64` dialect — real binary field types, 64-bit record addressing, and a memo store with its own object model. See [DBF_64 Specification](/docs/engine/dbf-64-specification). |
-| Indexing | Native CDX and CNX containers, single-tag INX, and an LMDB-backed ordered key store, with tags resolved to fields at build time. See [CDX and LMDB Indexing](/docs/engine/cdx-lmdb-indexing). |
+| Indexing | Native CDX and CNX containers, single-tag INX, and an LMDB-backed ordered key store, with tags resolved to fields at build time. Since 2026-12-08 a CNX container answers keyed `SEEK` and works on the RAM vdisk, and `IMPORT` / `IMPORTSQL` place each imported row in the table's attached index, as `COMMIT` does, instead of leaving the order stale. See [CDX and LMDB Indexing](/docs/engine/cdx-lmdb-indexing). |
 | Concurrency | Cross-process cooperative record and table locks, pid-stamped, with stale-owner recovery. |
-| Transactions | Buffered writes with `COMMIT` / `ROLLBACK` and a durable redo log under `TABLE BUFFER PERSISTENT`. Scoped, not a full-ACID claim — see [ACID and the Glass-Box Engine](/docs/engine/acid-and-glass-box). |
+| Transactions | Buffered writes with `COMMIT` / `ROLLBACK` and a durable redo log under `TABLE BUFFER PERSISTENT`. `IMPORTSQL FILE` checks every row before it appends the first, so one bad value refuses the whole file with nothing appended (a pre-check, not a transaction). Scoped, not a full-ACID claim — see [ACID and the Glass-Box Engine](/docs/engine/acid-and-glass-box). |
 | Catalogs | The engine's own metadata tables describe its commands, functions, messages and workspaces — the map drawn in the same ink as the territory. |
 | Sessions and scope | Work areas, workspaces that own their own path environment, and a durable workspace identity. See [Workspaces](/docs/engine/workspaces). |
 
@@ -103,6 +103,41 @@ The policy in full — what each behaviour is, which spec proves it, why two of
 that spec's arms are expected red, and the write paths enforcement does not yet
 reach — is on [Primary Keys](/docs/engine/primary-keys).
 
+`SET UNIQUE FIELD <field> ON` without `PRIMARY` declares a plain unique
+column. It has no header flag, so today it lives in the running process and in
+the `KEY` lines a saved workspace replays; a fresh process that opens the table
+without that workspace does not know about it.
+
+**Declared, enforced — field rules.** A field can carry a domain rule:
+`REQUIRED`, `MIN` / `MAX`, an allowed-value list, a `PATTERN`, a `DEFAULT` and
+the `MESSAGE` a refusal prints. Rules are checked on the shell's field-write path and
+on the SQL write path that the ODBC driver also uses, so a value outside its
+rule is refused rather than stored. Rules
+belong to a **database**: the folder that owns a `schemas` folder. One table
+file can be open in two saved workspaces at once, so rules that followed the
+workspace would make the same row valid in one and refused in the other.
+
+Until now the rules a database could hold were two text files,
+`schemas/rules.meta` (named rules) and `schemas/tables/<TABLE>.rules`
+(which field uses which rule), with nothing in the shell that could write
+them. On 2026-12-08 the development tree gained the catalog that replaces them
+(AIF-184):
+
+- two x64 tables per database, `SYSRULE` (named rules) and `SYSRULEBIND`
+  (table.field bindings), with a supersede chain so a changed rule leaves its
+  history behind it;
+- `RULE DEFINE`, `DROP`, `BIND` and `UNBIND` to author from the shell, and
+  `RULE IMPORT` / `EXPORT` to turn the text files into catalog rows and back;
+- per-binding overrides, so `AGE` can be 16 and up in one database and 18 and
+  up in another under one rule name;
+- downward inheritance: a database nested inside another can use its parent's
+  named rules, and can shadow one with its own. Bindings never inherit.
+
+Two explicit-run specs grade it, `RULES_DB` (10 of 10) and `RULES_CATALOG`
+(12 of 12, with a child database for inheritance and shadowing). **That work is
+built and measured in the development tree but not yet committed**, and none of
+it is in the v1.3.0-beta release.
+
 ## How the relational claim is checked
 
 Every SQLsel regression compares its result sets against an **in-process SQLite
@@ -151,6 +186,23 @@ a designation survived a restart.
 > this is now the second.
 
 Also absent, and each refused rather than silently approximated:
+
+- **A durable plain `UNIQUE`.** A primary key survives a restart; a
+  `UNIQUE`-only declaration does not, unless the workspace that declared it is
+  loaded again. The ruled fix stores it in `SYSRULEBIND`; it is not built yet.
+- **Field rules everywhere a table goes.** Rules do not yet travel inside a
+  `MINIDB` container: a table loaded `MEMO RAM` from a saved image may resolve
+  no rules, or whichever rules a folder above the mount point holds (read from
+  source, not yet pinned by a spec). The ruled design seals a copy of every rule
+  the container uses into the container itself, so nothing outside applies after
+  load; `COPY TO`, `SORT TO` and `IMPORT` are ruled to carry bindings into the
+  destination database. Neither is built.
+- **An end to the field-name fallback.** A field with no binding still falls
+  back to a built-in catalog keyed on the bare field name (`GPA`, `STATUS`,
+  `STATE`, `PRICE`, `AMOUNT`, `BALANCE` and two age names), which reaches 182
+  sample tables and is ruled for retirement once the one table that relies on it
+  is bound deliberately. Until then a field named `STATUS` in any table is
+  checked against `A`, `I`, `S` unless its database binds it otherwise.
 
 - **Universal primary-key enforcement.** What is proven is six write paths
   — the ones `PKPOLICY` asserts. A static gate counts **9 direct field-write
