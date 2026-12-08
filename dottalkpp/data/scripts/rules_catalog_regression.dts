@@ -1,0 +1,129 @@
+; ============================================================
+; RULES_CATALOG v1 -- the per-database rule catalog (AIF-184 P1/P2, 2026-12-08)
+;
+; WHAT CHANGED. A database (a folder with a schemas folder) can now hold its
+; rules in two x64 tables, schemas/SYSRULE.dbf (named rules) and
+; schemas/SYSRULEBIND.dbf (table.field -> rule, with value overrides). Once
+; they exist they are the database's only rule source; rules.meta and
+; tables/*.rules become the seed (RULE IMPORT) and the export format (RULE
+; EXPORT). A bound rule name is looked up in the table's own database, then in
+; each database the folder sits inside (inheritance runs downward only). A
+; change never edits a row: the old version stays with ACTIVE = F.
+;
+; WHAT IS ASSERTED. RulesCatalogV1 grades exact true markers over
+; systems/rules_fixture and its nested database systems/rules_fixture/child:
+;   RC_T1  after RULE IMPORT the catalog enforces the imported AGE rule
+;   RC_T2  a binding override (MIN 21) refuses 20
+;   RC_T3  and takes 21
+;   RC_T4  an override of - clears the limit: 5 lands
+;   RC_T5  a DEFINEd rule bound to PRICE refuses 150
+;   RC_T6  a binding beats the hidden catalog: -1 lands under a MAX-only rule
+;   RC_T7  UNBIND hands PRICE back to the hidden catalog: -1 refused
+;   RC_T8  the SQL path obeys a catalog override
+;   RC_T9  a nested database inherits its parent's rule: child AGE 17 refused
+;   RC_T10 a nested database shadows a parent rule by name: child CODE Q lands
+;   RC_T11 history is kept: SYSRULEBIND holds superseded rows (ACTIVE = F)
+;   RC_T12 RULE EXPORT writes the table file
+;
+; Disposable tables RLA (parent) and RLC (child), and both databases' SYSRULE /
+; SYSRULEBIND, erased at both ends. Export goes to tmp/rules_catalog_export.
+; Mints no workspace catalog row.
+; ============================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+WORKSPACE CLOSE ALL
+SET PATH DBF SYSTEMS/RULES_FIXTURE/SCHEMAS
+ERASE SYSRULE CONFIRM
+ERASE SYSRULEBIND CONFIRM
+SET PATH DBF SYSTEMS/RULES_FIXTURE/CHILD/SCHEMAS
+ERASE SYSRULE CONFIRM
+ERASE SYSRULEBIND CONFIRM
+SET PATH DBF SYSTEMS/RULES_FIXTURE/CHILD/DBF
+ERASE RLC CONFIRM
+SET PATH DBF SYSTEMS/RULES_FIXTURE/DBF
+SET PATH INDEXES SYSTEMS/RULES_FIXTURE/DBF
+SET PATH LMDB SYSTEMS/RULES_FIXTURE/DBF
+ERASE RLA CONFIRM
+
+FORMULA "RULES-CATALOG-REGRESSION-BEGIN"
+
+CREATE X64 RLA (AGE N(3,0), STATE C(10), CODE C(1), STATUS C(1), PRICE N(8,2))
+APPEND
+
+; --- import: the catalog becomes the source ----------------------------------
+RULE IMPORT
+REPLACE AGE WITH 17
+? "RC_T1_imported_rule_refuses_17:" + (EMPTY(AGE))
+
+; --- overrides ---------------------------------------------------------------
+RULE BIND RLA.AGE TO AGE_ADULT MIN 21
+REPLACE AGE WITH 20
+? "RC_T2_override_min21_refuses_20:" + (EMPTY(AGE))
+REPLACE AGE WITH 21
+? "RC_T3_override_takes_21:" + (AGE = 21)
+RULE BIND RLA.AGE TO AGE_ADULT MIN -
+REPLACE AGE WITH 5
+? "RC_T4_dash_clears_min:" + (AGE = 5)
+
+; --- define + bind, unbind ---------------------------------------------------
+RULE DEFINE PRICE_CAP MAX 100 MESSAGE PRICE must be 100 or less
+RULE BIND RLA.PRICE TO PRICE_CAP
+REPLACE PRICE WITH 150
+? "RC_T5_defined_rule_refuses_150:" + (EMPTY(PRICE))
+REPLACE PRICE WITH -1
+? "RC_T6_binding_beats_hidden:" + (PRICE = -1)
+RULE UNBIND RLA.PRICE
+REPLACE PRICE WITH 0
+REPLACE PRICE WITH -2
+? "RC_T7_unbind_restores_hidden:" + (PRICE = 0)
+
+; --- the SQL path ------------------------------------------------------------
+RULE BIND RLA.AGE TO AGE_ADULT MAX 60
+CLOSE ALL
+SQLSEL UPDATE RLA SET AGE = 70
+USE RLA
+GO TOP
+? "RC_T8_sql_obeys_override:" + (AGE = 5)
+CLOSE ALL
+
+; --- inheritance into a nested database --------------------------------------
+SET PATH DBF SYSTEMS/RULES_FIXTURE/CHILD/DBF
+CREATE X64 RLC (AGE N(3,0), CODE C(1))
+APPEND
+REPLACE AGE WITH 17
+? "RC_T9_child_inherits_parent_rule:" + (EMPTY(AGE))
+RULE DEFINE CODE_XYZ ENUM Q,R MESSAGE CODE must be Q or R here
+REPLACE CODE WITH "Q"
+? "RC_T10_child_shadows_parent_rule:" + (CODE = "Q")
+CLOSE ALL
+
+; --- history -----------------------------------------------------------------
+SET PATH DBF SYSTEMS/RULES_FIXTURE/SCHEMAS
+USE SYSRULEBIND
+LOCATE FOR ACTIVE = "F"
+CONTINUE
+CONTINUE
+? "RC_T11_history_kept:" + (.NOT. EOF())
+CLOSE ALL
+
+; --- export ------------------------------------------------------------------
+SET PATH DBF SYSTEMS/RULES_FIXTURE/DBF
+USE RLA
+RULE EXPORT TO tmp/rules_catalog_export CONFIRM
+? "RC_T12_export_wrote_table_file:" + (FILE("tmp/rules_catalog_export/tables/RLA.rules"))
+CLOSE ALL
+
+WORKSPACE CLOSE ALL
+ERASE RLA CONFIRM
+SET PATH DBF SYSTEMS/RULES_FIXTURE/CHILD/DBF
+ERASE RLC CONFIRM
+SET PATH DBF SYSTEMS/RULES_FIXTURE/CHILD/SCHEMAS
+ERASE SYSRULE CONFIRM
+ERASE SYSRULEBIND CONFIRM
+SET PATH DBF SYSTEMS/RULES_FIXTURE/SCHEMAS
+ERASE SYSRULE CONFIRM
+ERASE SYSRULEBIND CONFIRM
+
+FORMULA "RULES-CATALOG-REGRESSION-END"

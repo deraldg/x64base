@@ -1,0 +1,17 @@
+# AIF-184 regression fixture: a database of its own for the RULES_* specs.
+# The specs create their tables under systems/rules_fixture/dbf and erase them
+# at both ends; only these text files are tracked.
+
+[RULE AGE_ADULT]
+TYPE=N
+MIN=18
+MESSAGE=AGE must be 18 or greater
+
+[RULE FREE_TEXT]
+TYPE=C
+MESSAGE=free text
+
+[RULE CODE_XYZ]
+TYPE=C
+ENUM=X,Y,Z
+MESSAGE=CODE must be one of X, Y, Z

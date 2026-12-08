@@ -1,14 +1,14 @@
 // @dottalk.file v1
 // subsystem: cli
 // layer: helper
-// owns: 
+// owns:
 // project: project.x64base.runtime
-// lane: 
+// lane: AIF-184
 // owner: member.derald
 // status: supported
 
 // rule_catalog.cpp
-// DotTalk++ RULE catalog resolver.
+// DotTalk++ RULE catalog resolver. Contract: rule_catalog.hpp.
 
 #include "cli/rule_catalog.hpp"
 
@@ -17,6 +17,7 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <mutex>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -27,37 +28,35 @@ namespace fs = std::filesystem;
 namespace dottalk::constraints::rules {
 namespace {
 
-static std::string trim_copy(std::string s)
+std::string trim_copy(std::string s)
 {
     std::size_t a = 0;
     while (a < s.size() && std::isspace(static_cast<unsigned char>(s[a]))) ++a;
-
     std::size_t b = s.size();
     while (b > a && std::isspace(static_cast<unsigned char>(s[b - 1]))) --b;
-
     return s.substr(a, b - a);
 }
 
-static std::string up_copy(std::string s)
+std::string up_copy(std::string s)
 {
     std::transform(s.begin(), s.end(), s.begin(),
         [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
     return s;
 }
 
-static bool file_exists(const fs::path& p)
+bool file_exists(const fs::path& p)
 {
     std::error_code ec;
     return fs::exists(p, ec) && fs::is_regular_file(p, ec);
 }
 
-static bool dir_exists(const fs::path& p)
+bool dir_exists(const fs::path& p)
 {
     std::error_code ec;
     return fs::exists(p, ec) && fs::is_directory(p, ec);
 }
 
-static std::vector<std::string> split_csv(const std::string& raw)
+std::vector<std::string> split_csv(const std::string& raw)
 {
     std::vector<std::string> out;
     std::string cur;
@@ -69,77 +68,30 @@ static std::vector<std::string> split_csv(const std::string& raw)
     return out;
 }
 
-static std::string strip_inline_comment(std::string s)
+std::string join_csv(const std::vector<std::string>& v)
 {
-    // Simple first-pass INI comments. Do not treat # or ; inside regex specially.
-    // For now, put complex regexes on a clean PATTERN= line with no trailing comment.
+    std::string out;
+    for (std::size_t i = 0; i < v.size(); ++i) {
+        if (i) out += ",";
+        out += v[i];
+    }
+    return out;
+}
+
+// Simple INI comments. # or ; outside double quotes ends the line, so a
+// PATTERN with either character must avoid them (first-pass limit, unchanged).
+std::string strip_inline_comment(std::string s)
+{
     bool in_quote = false;
     for (std::size_t i = 0; i < s.size(); ++i) {
         const char ch = s[i];
         if (ch == '"') in_quote = !in_quote;
-        if (!in_quote && (ch == '#' || ch == ';')) {
-            return trim_copy(s.substr(0, i));
-        }
+        if (!in_quote && (ch == '#' || ch == ';')) return trim_copy(s.substr(0, i));
     }
     return trim_copy(s);
 }
 
-static fs::path find_schemas_dir_for_area(const xbase::DbArea& A)
-{
-    fs::path start;
-    if (!A.dbfDir().empty()) {
-        start = fs::path(A.dbfDir());
-    } else if (!A.filename().empty()) {
-        start = fs::path(A.filename()).parent_path();
-    } else {
-        start = fs::current_path();
-    }
-
-    std::error_code ec;
-    fs::path p = fs::weakly_canonical(start, ec);
-    if (ec) p = fs::absolute(start, ec);
-    if (ec) p = start;
-
-    // Walk upward looking for an existing SCHEMAS directory.
-    for (fs::path cur = p; !cur.empty(); cur = cur.parent_path()) {
-        fs::path candidate = cur / "SCHEMAS";
-        if (dir_exists(candidate)) return candidate;
-
-        // Also tolerate lowercase on case-sensitive test hosts.
-        candidate = cur / "schemas";
-        if (dir_exists(candidate)) return candidate;
-
-        if (cur == cur.parent_path()) break;
-    }
-
-    // Fallback for the expected DotTalk++ layout:
-    //   data/DBF/x64  -> data/SCHEMAS
-    //   data/dbf      -> data/SCHEMAS
-    fs::path cur = p;
-    for (int i = 0; i < 3 && !cur.empty(); ++i) {
-        fs::path candidate = cur / "SCHEMAS";
-        if (dir_exists(candidate)) return candidate;
-        cur = cur.parent_path();
-    }
-
-    // Last-resort deterministic path. Caller will simply fail to load if absent.
-    return p / "SCHEMAS";
-}
-
-static std::string field_name_upper(const xbase::DbArea& A, int field1)
-{
-    const auto& f = A.fields().at(static_cast<std::size_t>(field1 - 1));
-    return up_copy(f.name);
-}
-
-static std::string table_name_upper(const xbase::DbArea& A)
-{
-    std::string name = A.logicalName();
-    if (name.empty()) name = A.dbfBasename();
-    return up_copy(name);
-}
-
-static std::string normalize_pattern_token(const std::string& raw)
+std::string normalize_pattern_token(const std::string& raw)
 {
     const std::string s = trim_copy(raw);
     if (up_copy(s) == "BASIC-EMAIL" || up_copy(s) == "EMAIL") {
@@ -148,19 +100,20 @@ static std::string normalize_pattern_token(const std::string& raw)
     return s;
 }
 
-using RuleMap = std::map<std::string, FieldConstraint>;
-using BindingMap = std::map<std::string, std::string>;
-
-static void apply_rule_property(FieldConstraint& c,
-                                const std::string& key_raw,
-                                const std::string& value_raw)
+bool truthy(const std::string& v)
 {
+    const std::string u = up_copy(trim_copy(v));
+    return u == "1" || u == "T" || u == "TRUE" || u == "Y" || u == "YES" || u == "ON";
+}
+
+void apply_rule_property(RuleDef& r, const std::string& key_raw, const std::string& value_raw)
+{
+    FieldConstraint& c = r.c;
     const std::string key = up_copy(trim_copy(key_raw));
     const std::string value = trim_copy(value_raw);
 
     if (key == "REQUIRED" || key == "NOTNULL" || key == "NOT_NULL") {
-        const std::string v = up_copy(value);
-        c.required = (v == "1" || v == "TRUE" || v == "YES" || v == "ON");
+        c.required = truthy(value);
     } else if (key == "MIN") {
         c.min_value = value;
     } else if (key == "MAX") {
@@ -173,135 +126,499 @@ static void apply_rule_property(FieldConstraint& c,
         c.message = value;
     } else if (key == "DEFAULT") {
         c.default_value = value;
-    } else if (key == "UNIQUE") {
-        const std::string v = up_copy(value);
-        c.unique = (v == "1" || v == "TRUE" || v == "YES" || v == "ON");
-    } else if (key == "PRIMARY") {
-        const std::string v = up_copy(value);
-        c.primary = (v == "1" || v == "TRUE" || v == "YES" || v == "ON");
+    } else if (key == "DESCR" || key == "DESCRIPTION") {
+        r.descr = value;
+    } else if (key == "ORIGIN") {
+        r.origin = value;
+    } else if (key == "UNIQUE" || key == "PRIMARY") {
+        // A key is not a value rule. PRIMARY lives in the x64 header
+        // (AIF-156) and UNIQUE in SYSRULEBIND (AIF-184 R-f); a rule that
+        // names either is reported by RULE IMPORT, never applied from here.
+        if (truthy(value)) r.skipped.push_back(key);
     }
-    // TYPE is accepted in rule files for documentation / future compatibility,
-    // but field storage type still comes from DbArea::fields().
+    // TYPE is accepted for documentation; storage type comes from the table.
 }
 
-static RuleMap load_rule_catalog(const fs::path& path)
+// "AGE_ADULT MIN=21 MAX=- MESSAGE=free text to end of line"
+// The first token without '=' is the rule; MESSAGE takes the rest of the line.
+void parse_binding_value(const std::string& raw, Binding& b, std::vector<std::string>* warnings)
 {
-    RuleMap rules;
+    std::string rest = trim_copy(raw);
+    while (!rest.empty()) {
+        std::size_t sp = 0;
+        while (sp < rest.size() && !std::isspace(static_cast<unsigned char>(rest[sp]))) ++sp;
+        const std::string tok = rest.substr(0, sp);
+        const std::size_t eq = tok.find('=');
+        if (eq == std::string::npos) {
+            if (b.rule.empty()) b.rule = up_copy(tok);
+            else if (warnings) warnings->push_back("extra token '" + tok + "' in binding " + b.field);
+            rest = trim_copy(rest.substr(sp));
+            continue;
+        }
+        const std::string key = up_copy(tok.substr(0, eq));
+        if (key == "MESSAGE") {
+            b.ov.message = trim_copy(rest.substr(eq + 1));
+            break;
+        }
+        const std::string val = tok.substr(eq + 1);
+        if (key == "MIN") b.ov.min_value = val;
+        else if (key == "MAX") b.ov.max_value = val;
+        else if (key == "ENUM" || key == "IN") b.ov.enum_csv = val;
+        else if (key == "PATTERN") b.ov.pattern = val;
+        else if (key == "REQUIRED") b.ov.required = val == "-" ? "-" : (truthy(val) ? "T" : "F");
+        else if (warnings) warnings->push_back("unknown override '" + key + "' in binding " + b.field);
+        rest = trim_copy(rest.substr(sp));
+    }
+}
+
+// ---- catalog (x64 table) readers ------------------------------------------
+
+int field_index0(const xbase::DbArea& a, const char* name)
+{
+    const auto& f = a.fields();
+    for (std::size_t i = 0; i < f.size(); ++i) {
+        if (up_copy(f[i].name) == name) return static_cast<int>(i);
+    }
+    return -1;
+}
+
+std::string col(const xbase::DbArea& a, int idx0)
+{
+    return idx0 < 0 ? std::string() : trim_copy(a.get(idx0 + 1));
+}
+
+std::optional<std::string> opt_col(const xbase::DbArea& a, int idx0)
+{
+    std::string v = col(a, idx0);
+    if (v.empty()) return std::nullopt;
+    return v;
+}
+
+template <typename Fn>
+bool scan_table(const fs::path& path, std::vector<std::string>& warnings, Fn&& on_row)
+{
+    xbase::DbArea a;
+    try {
+        a.open(path.string(), xbase::DbArea::OpenMode::ReadOnly);
+    } catch (const std::exception& e) {
+        warnings.push_back("cannot open " + path.string() + ": " + e.what());
+        return false;
+    } catch (...) {
+        warnings.push_back("cannot open " + path.string());
+        return false;
+    }
+    if (!a.isOpen()) {
+        warnings.push_back("cannot open " + path.string());
+        return false;
+    }
+    const std::uint64_t n = a.recCount64();
+    for (std::uint64_t r = 1; r <= n; ++r) {
+        if (!a.gotoRec64(r) || !a.readCurrent()) continue;
+        if (a.isDeleted()) continue;
+        on_row(a);
+    }
+    a.close();
+    return true;
+}
+
+void load_catalog(Database& db)
+{
+    const fs::path dir(db.schemas_dir);
+    const fs::path rule_path = dir / "SYSRULE.dbf";
+    const fs::path bind_path = dir / "SYSRULEBIND.dbf";
+
+    if (file_exists(rule_path)) {
+        scan_table(rule_path, db.warnings, [&](const xbase::DbArea& a) {
+            static const char* kCols[] = {"RULE_NAME", "ACTIVE", "REQUIRED", "MIN_VAL", "MAX_VAL",
+                                          "ENUM_VALS", "PATTERN", "DEF_VAL", "MESSAGE", "DESCR", "ORIGIN"};
+            int i[11];
+            for (int k = 0; k < 11; ++k) i[k] = field_index0(a, kCols[k]);
+            const std::string name = up_copy(col(a, i[0]));
+            if (name.empty() || up_copy(col(a, i[1])) != "T") return;
+            RuleDef r;
+            r.name = name;
+            r.c.required = truthy(col(a, i[2]));
+            r.c.min_value = opt_col(a, i[3]);
+            r.c.max_value = opt_col(a, i[4]);
+            r.c.enum_values = split_csv(col(a, i[5]));
+            if (auto p = opt_col(a, i[6])) r.c.pattern = normalize_pattern_token(*p);
+            r.c.default_value = opt_col(a, i[7]);
+            r.c.message = col(a, i[8]);
+            r.descr = col(a, i[9]);
+            r.origin = col(a, i[10]);
+            db.rules[name] = std::move(r);
+        });
+    }
+
+    scan_table(bind_path, db.warnings, [&](const xbase::DbArea& a) {
+        static const char* kCols[] = {"TABLE_NAME", "FIELD_NAME", "RULE_NAME", "ACTIVE", "MIN_VAL",
+                                      "MAX_VAL", "ENUM_VALS", "PATTERN", "MESSAGE", "REQ_OVR"};
+        int i[10];
+        for (int k = 0; k < 10; ++k) i[k] = field_index0(a, kCols[k]);
+        if (up_copy(col(a, i[3])) != "T") return;
+        Binding b;
+        b.table = up_copy(col(a, i[0]));
+        b.field = up_copy(col(a, i[1]));
+        b.rule = up_copy(col(a, i[2]));
+        if (b.table.empty() || b.field.empty()) return;
+        b.ov.min_value = opt_col(a, i[4]);
+        b.ov.max_value = opt_col(a, i[5]);
+        b.ov.enum_csv = opt_col(a, i[6]);
+        b.ov.pattern = opt_col(a, i[7]);
+        b.ov.message = opt_col(a, i[8]);
+        b.ov.required = opt_col(a, i[9]);
+        db.bindings[b.table][b.field] = std::move(b);
+    });
+}
+
+void load_text(Database& db)
+{
+    const fs::path dir(db.schemas_dir);
+    const fs::path meta = dir / "rules.meta";
+    if (file_exists(meta)) db.rules = parse_rules_meta(meta.string(), &db.warnings);
+    const fs::path tables = dir / "tables";
+    if (dir_exists(tables)) db.bindings = parse_table_rules_dir(tables.string(), &db.warnings);
+}
+
+// ---- cache ------------------------------------------------------------------
+
+// Size and mtime of every file a source reads. Equal stamps mean nothing a
+// loader would read has changed.
+std::string stamp_of(const fs::path& schemas)
+{
+    std::ostringstream out;
+    auto add = [&](const fs::path& p) {
+        std::error_code ec;
+        if (!fs::is_regular_file(p, ec)) { out << p.filename().string() << ":-|"; return; }
+        const auto sz = fs::file_size(p, ec);
+        const auto t = fs::last_write_time(p, ec).time_since_epoch().count();
+        out << p.filename().string() << ':' << sz << ':' << t << '|';
+    };
+    add(schemas / "SYSRULE.dbf");
+    add(schemas / "SYSRULEBIND.dbf");
+    add(schemas / "rules.meta");
+    const fs::path tables = schemas / "tables";
+    std::error_code ec;
+    if (fs::is_directory(tables, ec)) {
+        std::vector<fs::path> files;
+        for (const auto& e : fs::directory_iterator(tables, ec)) {
+            if (e.is_regular_file(ec)) files.push_back(e.path());
+        }
+        std::sort(files.begin(), files.end());
+        for (const auto& f : files) add(f);
+    }
+    return out.str();
+}
+
+struct CacheEntry {
+    std::string stamp;
+    std::shared_ptr<const Database> db;
+};
+
+std::mutex& cache_mutex()
+{
+    static std::mutex m;
+    return m;
+}
+
+std::map<std::string, CacheEntry>& cache()
+{
+    static std::map<std::string, CacheEntry> c;
+    return c;
+}
+
+std::string canonical_key(const fs::path& p)
+{
+    std::error_code ec;
+    fs::path c = fs::weakly_canonical(p, ec);
+    if (ec) c = p;
+    std::string s = c.string();
+#if defined(_WIN32)
+    s = up_copy(s);
+#endif
+    return s;
+}
+
+fs::path start_dir_for_area(const xbase::DbArea& A)
+{
+    if (!A.dbfDir().empty()) return fs::path(A.dbfDir());
+    if (!A.filename().empty()) return fs::path(A.filename()).parent_path();
+    return fs::current_path();
+}
+
+std::string compose_message(const FieldConstraint& c, const std::string& field)
+{
+    if (!c.enum_values.empty()) return field + " must be one of " + [&] {
+        std::string s;
+        for (std::size_t i = 0; i < c.enum_values.size(); ++i) {
+            if (i) s += ", ";
+            s += c.enum_values[i];
+        }
+        return s;
+    }();
+    if (c.min_value && c.max_value) return field + " must be between " + *c.min_value + " and " + *c.max_value;
+    if (c.min_value) return field + " must be " + *c.min_value + " or greater";
+    if (c.max_value) return field + " must be " + *c.max_value + " or less";
+    if (c.pattern) return field + " does not match the required pattern";
+    if (c.required) return field + " is required";
+    return std::string();
+}
+
+} // namespace
+
+// ---- text parsers -----------------------------------------------------------
+
+std::map<std::string, RuleDef> parse_rules_meta(const std::string& path, std::vector<std::string>* warnings)
+{
+    std::map<std::string, RuleDef> rules;
     std::ifstream in(path);
     if (!in) return rules;
 
     std::string active_rule;
     std::string line;
-
     while (std::getline(in, line)) {
         line = strip_inline_comment(line);
         if (line.empty()) continue;
-
         if (line.front() == '[' && line.back() == ']') {
-            std::string section = trim_copy(line.substr(1, line.size() - 2));
-            std::istringstream ss(section);
-            std::string word;
-            ss >> word;
-            if (up_copy(word) == "RULE") {
-                std::string name;
-                ss >> name;
+            std::istringstream ss(trim_copy(line.substr(1, line.size() - 2)));
+            std::string word, name;
+            ss >> word >> name;
+            active_rule.clear();
+            if (up_copy(word) == "RULE" && !name.empty()) {
                 active_rule = up_copy(trim_copy(name));
-                if (!active_rule.empty() && rules.find(active_rule) == rules.end()) {
-                    rules[active_rule] = FieldConstraint{};
+                if (rules.find(active_rule) == rules.end()) {
+                    RuleDef r;
+                    r.name = active_rule;
+                    rules[active_rule] = std::move(r);
                 }
-            } else {
-                active_rule.clear();
             }
             continue;
         }
-
         if (active_rule.empty()) continue;
-
         const std::size_t eq = line.find('=');
-        if (eq == std::string::npos) continue;
-
-        const std::string key = line.substr(0, eq);
-        const std::string value = line.substr(eq + 1);
-        apply_rule_property(rules[active_rule], key, value);
+        if (eq == std::string::npos) {
+            if (warnings) warnings->push_back(path + ": no '=' in '" + line + "'");
+            continue;
+        }
+        apply_rule_property(rules[active_rule], line.substr(0, eq), line.substr(eq + 1));
     }
-
     return rules;
 }
 
-static BindingMap load_table_bindings(const fs::path& path,
-                                      const std::string& expected_table_upper)
+std::map<std::string, std::map<std::string, Binding>>
+parse_table_rules_dir(const std::string& tables_dir, std::vector<std::string>* warnings)
 {
-    BindingMap bindings;
-    std::ifstream in(path);
-    if (!in) return bindings;
-
-    bool in_target_table = false;
-    std::string line;
-
-    while (std::getline(in, line)) {
-        line = strip_inline_comment(line);
-        if (line.empty()) continue;
-
-        if (line.front() == '[' && line.back() == ']') {
-            std::string section = trim_copy(line.substr(1, line.size() - 2));
-            std::istringstream ss(section);
-            std::string word;
-            std::string table;
-            ss >> word >> table;
-            in_target_table = (up_copy(word) == "TABLE" && up_copy(table) == expected_table_upper);
-            continue;
-        }
-
-        if (!in_target_table) continue;
-
-        const std::size_t eq = line.find('=');
-        if (eq == std::string::npos) continue;
-
-        const std::string field = up_copy(trim_copy(line.substr(0, eq)));
-        const std::string rule = up_copy(trim_copy(line.substr(eq + 1)));
-        if (!field.empty() && !rule.empty()) bindings[field] = rule;
+    std::map<std::string, std::map<std::string, Binding>> out;
+    std::error_code ec;
+    std::vector<fs::path> files;
+    for (const auto& e : fs::directory_iterator(tables_dir, ec)) {
+        if (!e.is_regular_file(ec)) continue;
+        std::string ext = e.path().extension().string();
+        std::transform(ext.begin(), ext.end(), ext.begin(),
+            [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        if (ext == ".rules") files.push_back(e.path());
     }
+    std::sort(files.begin(), files.end());
 
-    return bindings;
+    for (const auto& f : files) {
+        std::ifstream in(f);
+        std::string table, line;
+        while (std::getline(in, line)) {
+            line = strip_inline_comment(line);
+            if (line.empty()) continue;
+            if (line.front() == '[' && line.back() == ']') {
+                std::istringstream ss(trim_copy(line.substr(1, line.size() - 2)));
+                std::string word, name;
+                ss >> word >> name;
+                table = (up_copy(word) == "TABLE") ? up_copy(trim_copy(name)) : std::string();
+                continue;
+            }
+            if (table.empty()) continue;
+            const std::size_t eq = line.find('=');
+            if (eq == std::string::npos) continue;
+            Binding b;
+            b.table = table;
+            b.field = up_copy(trim_copy(line.substr(0, eq)));
+            if (b.field.empty()) continue;
+            parse_binding_value(line.substr(eq + 1), b, warnings);
+            if (b.rule.empty() && !b.ov.any()) continue;
+            out[table][b.field] = std::move(b);
+        }
+    }
+    return out;
 }
 
-} // namespace
+// ---- chain + cache ----------------------------------------------------------
+
+std::vector<std::string> schemas_chain_for_dir(const std::string& dir)
+{
+    std::vector<std::string> chain;
+    std::vector<std::string> keys;
+    std::error_code ec;
+    fs::path p = fs::weakly_canonical(fs::path(dir), ec);
+    if (ec) p = fs::absolute(fs::path(dir), ec);
+    if (ec) p = fs::path(dir);
+
+    for (fs::path cur = p; !cur.empty(); cur = cur.parent_path()) {
+        for (const char* name : {"SCHEMAS", "schemas"}) {
+            const fs::path cand = cur / name;
+            if (!dir_exists(cand)) continue;
+            const std::string key = canonical_key(cand);
+            if (std::find(keys.begin(), keys.end(), key) != keys.end()) continue;
+            keys.push_back(key);
+            chain.push_back(cand.string());
+            break;   // one schemas folder per level; the two spellings are one on Windows
+        }
+        if (cur == cur.parent_path()) break;
+    }
+    return chain;
+}
+
+std::vector<std::string> schemas_chain_for_area(const xbase::DbArea& A)
+{
+    return schemas_chain_for_dir(start_dir_for_area(A).string());
+}
+
+std::shared_ptr<const Database> load_database(const std::string& schemas_dir)
+{
+    const fs::path dir(schemas_dir);
+    const std::string key = canonical_key(dir);
+    const std::string stamp = stamp_of(dir);
+    {
+        std::lock_guard<std::mutex> lk(cache_mutex());
+        auto it = cache().find(key);
+        if (it != cache().end() && it->second.stamp == stamp) return it->second.db;
+    }
+
+    auto db = std::make_shared<Database>();
+    db->schemas_dir = dir.string();
+    if (file_exists(dir / "SYSRULEBIND.dbf")) {
+        db->kind = SourceKind::Catalog;
+        load_catalog(*db);
+    } else if (file_exists(dir / "rules.meta") || dir_exists(dir / "tables")) {
+        db->kind = SourceKind::Text;
+        load_text(*db);
+    }
+
+    std::lock_guard<std::mutex> lk(cache_mutex());
+    cache()[key] = CacheEntry{stamp, db};
+    return db;
+}
+
+void invalidate_cache()
+{
+    std::lock_guard<std::mutex> lk(cache_mutex());
+    cache().clear();
+}
+
+// ---- resolution -------------------------------------------------------------
+
+FieldConstraint apply_overrides(const FieldConstraint& base, const Overrides& ov, const std::string& field_upper)
+{
+    FieldConstraint c = base;
+    bool value_changed = false;
+    auto opt = [&](std::optional<std::string>& target, const std::optional<std::string>& o) {
+        if (!o) return;
+        if (*o == "-") target.reset(); else target = *o;
+        value_changed = true;
+    };
+    opt(c.min_value, ov.min_value);
+    opt(c.max_value, ov.max_value);
+    if (ov.enum_csv) {
+        c.enum_values = (*ov.enum_csv == "-") ? std::vector<std::string>{} : split_csv(*ov.enum_csv);
+        value_changed = true;
+    }
+    if (ov.pattern) {
+        if (*ov.pattern == "-") c.pattern.reset(); else c.pattern = normalize_pattern_token(*ov.pattern);
+        value_changed = true;
+    }
+    if (ov.required) {
+        c.required = (*ov.required == "T");
+        value_changed = true;
+    }
+    if (ov.message) {
+        c.message = (*ov.message == "-") ? std::string() : *ov.message;
+    } else if (value_changed) {
+        c.message = compose_message(c, field_upper);
+    }
+    return c;
+}
+
+std::string own_schemas_dir_for_area(const xbase::DbArea& A)
+{
+    const auto chain = schemas_chain_for_area(A);
+    if (!chain.empty()) return chain.front();
+    return (start_dir_for_area(A) / "SCHEMAS").string();
+}
+
+std::string table_name_for_area(const xbase::DbArea& A)
+{
+    std::string name = A.logicalName();
+    if (name.empty()) name = A.dbfBasename();
+    return up_copy(name);
+}
 
 std::string rules_catalog_path_for_area(const xbase::DbArea& A)
 {
-    return (find_schemas_dir_for_area(A) / "rules.meta").string();
+    return (fs::path(own_schemas_dir_for_area(A)) / "rules.meta").string();
 }
 
 std::string table_rules_path_for_area(const xbase::DbArea& A)
 {
-    return (find_schemas_dir_for_area(A) / "tables" / (table_name_upper(A) + ".rules")).string();
+    return (fs::path(own_schemas_dir_for_area(A)) / "tables" / (table_name_for_area(A) + ".rules")).string();
 }
 
-std::optional<FieldConstraint> constraint_for_field(const xbase::DbArea& A,
-                                                    int field1)
+std::optional<Resolved> resolve_field(const xbase::DbArea& A, int field1)
 {
     if (!A.isOpen()) return std::nullopt;
     if (field1 < 1 || field1 > static_cast<int>(A.fields().size())) return std::nullopt;
 
-    const fs::path catalog_path = rules_catalog_path_for_area(A);
-    const fs::path table_path = table_rules_path_for_area(A);
+    const auto chain = schemas_chain_for_area(A);
+    if (chain.empty()) return std::nullopt;
 
-    if (!file_exists(catalog_path) || !file_exists(table_path)) return std::nullopt;
+    const auto own = load_database(chain.front());
+    if (own->kind == SourceKind::None) return std::nullopt;
 
-    const RuleMap rules = load_rule_catalog(catalog_path);
-    if (rules.empty()) return std::nullopt;
+    const std::string table = table_name_for_area(A);
+    const std::string field = up_copy(A.fields().at(static_cast<std::size_t>(field1 - 1)).name);
 
-    const BindingMap bindings = load_table_bindings(table_path, table_name_upper(A));
-    if (bindings.empty()) return std::nullopt;
+    const auto t = own->bindings.find(table);
+    if (t == own->bindings.end()) return std::nullopt;
+    const auto b = t->second.find(field);
+    if (b == t->second.end()) return std::nullopt;
+    const Binding& bind = b->second;
 
-    const std::string field = field_name_upper(A, field1);
-    const auto b = bindings.find(field);
-    if (b == bindings.end()) return std::nullopt;
+    Resolved out;
+    out.rule = bind.rule;
+    out.source = own->kind == SourceKind::Catalog ? "CATALOG" : "FILE";
 
-    const auto r = rules.find(b->second);
-    if (r == rules.end()) return std::nullopt;
+    FieldConstraint base;
+    if (!bind.rule.empty()) {
+        bool found = false;
+        for (const auto& dir : chain) {
+            const auto db = (dir == chain.front()) ? own : load_database(dir);
+            const auto r = db->rules.find(bind.rule);
+            if (r == db->rules.end()) continue;
+            base = r->second.c;
+            out.defined_in = dir;
+            found = true;
+            break;
+        }
+        // A binding to a rule that is defined nowhere enforces nothing, as
+        // before AIF-184; RULE STATUS reports it as unresolved.
+        if (!found && !bind.ov.any()) return std::nullopt;
+    }
 
-    return r->second;
+    out.overridden = bind.ov.any();
+    out.c = out.overridden ? apply_overrides(base, bind.ov, field) : base;
+    return out;
+}
+
+std::optional<FieldConstraint> constraint_for_field(const xbase::DbArea& A, int field1)
+{
+    auto r = resolve_field(A, field1);
+    if (!r) return std::nullopt;
+    return r->c;
 }
 
 } // namespace dottalk::constraints::rules

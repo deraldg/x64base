@@ -260,6 +260,19 @@ EXEMPT_FILES = {
     # could leave a half-written run row on a refusal -- the group_log.cpp shape
     # in miniature. Whole-file cost accepted: the file has one writer.
     os.path.join("src", "edu", "edu_idx_runlog.cpp"),
+
+    # src/cli/rule_catalog_write.cpp (AIF-184, 2026-12-08). The system-store
+    # shape again: its only targets are SYSRULE.dbf and SYSRULEBIND.dbf, two
+    # engine-defined x64 catalogs it creates itself in a database's schemas
+    # folder. Every write is either a fresh append (cli::fence::append_fenced,
+    # then the row's columns, one writeCurrent) or ACTIVE = F on the live row
+    # it supersedes, all under one TableFence (R-l: history is a supersede
+    # chain, never an edit). Routing it through replaceFieldStored would put
+    # the rule catalog behind the rules it holds -- a binding written against
+    # SYSRULEBIND itself could refuse the write that removes it -- and would
+    # turn one fenced row into a dozen locked, trigger-firing writes.
+    # Whole-file cost accepted: the file writes nothing else.
+    os.path.join("src", "cli", "rule_catalog_write.cpp"),
 }
 
 # `set(` IS DISCRIMINATED BY THE SHAPE OF ITS FIRST ARGUMENT, and this took

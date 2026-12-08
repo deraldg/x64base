@@ -1,0 +1,399 @@
+# Field Rules per Database -- Scoping V1 (AIF-184)
+
+Status: RULED 2026-12-08 (owner: "all approved, proceed"); build in phases (section 7).
+Owner: `member.derald`. Steward: `member.ai.claude.cowork`.
+Claim: `coordination/aif/AIF-184.claim` (run `CLAUDE-20261208-RULES`).
+Written 2026-12-08 from a read-only survey on the Windows host (`D:\code\ccode`,
+branch `development`, head `ad6aa8f87`). Every "measured" line below names what
+was read; nothing was built or run against the engine for this document.
+
+## 0. Agnostic-planner contract
+
+This plan assumes no session memory. A reader with no context should be able to
+execute it from the tree alone. Section 1 is what is already decided and must
+not be re-litigated; section 9 is what is proposed and waits for the owner.
+
+## 1. Decisions already made
+
+1. **Rules are scoped by DATABASE, not by saved workspace.** Owner, 2026-12-08,
+   in reply to the question "scoped by database (recommended) or by saved
+   workspace?": "database". The reason given with the question: one DBF can be
+   open in several workspaces at once (`college` and `mcc` both open
+   `dbf\x64\STUDENTS.DBF`), so per-workspace rules would make one row valid in
+   one workspace and refused in another.
+2. **PRIMARY lives in the x64 header, and already travels with the table.**
+   R139 (owner 2026-09-06) first ruled a catalog table. The next day the
+   designation moved into the self-describing x64 header instead
+   (`364a59e77`, AIF-156: `X64_FIELD_FLAG_PRIMARY` in the field metadata,
+   written by `DbArea::setFieldPrimaryDurable`, `include/xbase.hpp:345`;
+   restart proof `bb1012dd9`). R142 (owner 2026-09-09) then ruled that the key
+   declaration TRAVELS WITH THE TABLE where the destination can carry it --
+   "it inherits if measurable". So a PRIMARY key already rides inside a MINIDB
+   container's table bytes. CORRECTION: the first version of this document
+   (same day) called R139 "ruled, never built" and put PRIMARY in SYSRULEBIND;
+   that missed the header move. UNIQUE-without-PRIMARY has no header flag and
+   still lives only in process memory and posture KEY lines.
+6. **Rules must be saved inside MINIDB containers** (owner 2026-12-08: "we will
+   need to save the rules to minidb containers too"), and the owner accepted
+   every proposed ruling EXCEPT those touched by MINIDB and by "the concept of
+   encapsulation and inheritance". Section 5.9 and the revised rulings in
+   section 9 answer that.
+7. **Owner accepted unchanged (2026-12-08):** R-a, R-e, R-g, R-j, R-k (see
+   section 9). R-e is read as untouched by MINIDB: it is only the text form.
+3. **PRIMARY semantics** (AIF-156, owner 2026-09-06): a primary key is never
+   edited, never reused, and minted on creation. Enforcement is field identity
+   (one comparison), not an index probe. Already built in
+   `field_constraints.cpp` (`c.primary` refusal). This lane stores the
+   declaration; it does not change the semantics.
+4. **Retiring the hidden name catalog belongs to THIS lane** (coordinator,
+   2026-12-08), not to the Chinook import/index thread, which keeps its own
+   files and its F3 workaround until this lane ships.
+5. **The house pattern for engine catalogs is an ordinary x64 table** with
+   attribution and a supersede chain (`WORKSPACES.dbf`, the identity `SYS*`
+   tables). R139 named it as the model.
+8. **Derivation runs downward only** (R1), and **a composition inherits
+   durability, it never confers it** (R135). Rule inheritance below follows
+   both: definitions flow from an enclosing database down to the databases
+   inside it, never up.
+
+## 2. What exists today (measured)
+
+| Piece | Where | What it does | Scope |
+|---|---|---|---|
+| Hidden name catalog | `src/cli/field_constraints.cpp:110` `bootstrap_constraint_for_name` | GPA 0..4; AGE, DRIVER_AGE >= 16; STATUS in A,I,S; PRICE, AMOUNT, BALANCE >= 0; STATE `^[A-Z][A-Z]$`. Keyed on bare field name. | Every table everywhere |
+| File rule catalog | `src/cli/rule_catalog.cpp` | `schemas/rules.meta` holds `[RULE name]` sections (REQUIRED, MIN, MAX, ENUM/IN, PATTERN, MESSAGE, DEFAULT, UNIQUE, PRIMARY; TYPE accepted and ignored). `schemas/tables/<TABLE>.rules` holds `[TABLE T]` and `FIELD=RULE`. | The first `SCHEMAS`/`schemas` folder found walking up from the DBF's folder: in effect, per database folder |
+| Precedence | `field_constraints.cpp:277-278` | File binding first; hidden catalog only when no file binding. PRIMARY merges on top (third source). | |
+| Bindings on disk | `dottalkpp/data/schemas/tables/STUDENTS.rules`; `dottalkpp/data/systems/chinook/schemas/tables/CUSTOMER.rules` (untracked, Chinook thread) | STUDENTS: SID, GPA, GENDER, MAJOR, EMAIL. Chinook: CUSTOMER.STATE freed from the hidden STATE pattern (README finding F3). | |
+| Duplicate catalog | `dottalkpp/data/meta/rules.meta` | Byte-for-byte copy of `schemas/rules.meta`. Nothing reads it (the resolver looks for `SCHEMAS`). | Dead |
+| RULE command | `src/cli/cmd_rule.cpp` | STATUS, SHOW, LIST, PATHS, USAGE. Read-only by its own contract. | |
+| Posture KEY lines | `src/cli/cmd_workspace.cpp:2402` | WORKSPACE SAVE writes `KEY <table> <field> UNIQUE|PRIMARY`; LOAD replays them into `unique_reg`. | Per saved workspace |
+| Key registry | `include/cli/unique_registry.hpp` | Process-local map; dies with the shell. Holds UNIQUE; PRIMARY is read from the header. | Per process |
+| PRIMARY header flag | `include/xbase_64.hpp:275` `X64_FIELD_FLAG_PRIMARY`; `DbArea::setFieldPrimaryDurable` | Durable PRIMARY designation inside the x64 field metadata (AIF-156, `364a59e77`). x64 flavour only. | Per table, travels with the file |
+| MINIDB 1 container | writer `build_minidb_container` `src/cli/cmd_workspace.cpp:3301`; scanner `include/dottalk/minidb.hpp`; hydrate `include/dottalk/minidb_hydrate.hpp` | `MINIDB 1` / `POSTURE <len>` / `FILE <len> <relpath>` ... / `END`. Carries the posture plus the BYTES of every in-scope table, its active index (`indexes/...`) and its memo sidecar. Paths relative, so the payload is location-free. Hydrated into the RAM VFS by `WORKSPACE LOAD <name> MEMO RAM`. Does NOT carry anything from `schemas/`: no rule files today. | Per saved image |
+| Data-dictionary plans | `docs/datadict/packages/DD-011_*`, `DD-012_*` | Report-only maps of this contract; proposed DD_RULE, DD_RULE_BINDING, DD_RULE_PROPERTY. | Paper |
+| JSON schema range | `src/schemas/students.schema.json` | `GPA range min 0 max 4` for DDL VALIDATE. Not read by the constraint layer. | DDL only |
+| `SYSFLDDIC` | `dottalkpp/data/metadata/SYSFLDDIC.dbf`, `src/meta/metacollect.cpp` | Field dictionary for the engine's own help metadata. Not a constraint store; not a fit. | Engine metadata |
+
+**Read cost.** `rule_catalog::constraint_for_field` opens and parses both files
+on every call, i.e. once per field write. No cache.
+
+**Enforcement choke points.** `cli::replaceFieldStored` (via `gate` in
+`src/cli/xbase_cli_write.cpp:83`) and `src/cli/sqlsel_statement.cpp:5504`
+(the SQL path, which ODBC uses). `validate_current_record_constraints` (APPEND
+finalization) has NO caller, so REQUIRED and DEFAULT are not applied at APPEND.
+
+**Rules disappear inside a hydrated MINIDB today.** Two reasons, both read
+from source: the container carries no `schemas/` member, and
+`find_schemas_dir_for_area` walks the REAL filesystem with `fs::is_directory`,
+which cannot see the RAM VFS a hydrated table lives in. So a table loaded
+`MEMO RAM` gets either no rules or whatever `schemas` the walk happens to find
+on disk above the mount directory. Not measured at runtime; a P0 marker should
+pin it.
+
+**No spec covers RULE** (grep of `specs`, `tests`, `cmd_regression*.cpp` and
+`dottalkpp/scripts` for RULE verbs and the hidden-catalog messages: none).
+
+## 3. Blast radius of the hidden catalog (measured 2026-12-08)
+
+Every `.dbf` under `dottalkpp/data`, read with `tools/fullstack_docs/dbfread.py`
+(case-folded paths de-duplicated), checked for the eight trigger names:
+
+- **182 tables** carry at least one trigger field. STATUS 142, GPA 22, STATE 13,
+  AMOUNT 11, BALANCE 4, PRICE 3. **AGE and DRIVER_AGE: zero tables.**
+- Biggest groups: `metadata/identity` 25, `dbf/cascade_dbf` 20,
+  `systems/cascade_erp` 20, `dbf/sandbox` 17, `metadata` 7, `dbf/x64` 6.
+- **The engine's own catalogs are inside the radius.** `SYSUSER.STATUS` holds
+  `0` on all 18 rows and `SYSPROOF.STATE` holds values such as
+  `runtime_observed`. Both violate the hidden rules, so those rows were written
+  by paths that do not pass the choke point. A CLI REPLACE on either field would
+  be refused today.
+- **College (`dbf/x64`).** STUDENTS has GPA (already bound by STUDENTS.rules)
+  and has NO AGE and NO STATUS field. The college table the hidden catalog
+  actually governs is **ENROLL.STATUS** (686 rows, all `A`).
+  Correction to the 2026-12-08 summary in the project chat, which said
+  "STUDENTS's AGE and STATUS": the seeding target is ENROLL.STATUS.
+- **cascade_erp ships `schema/` (singular).** The resolver looks for
+  `schemas`/`SCHEMAS`, so cascade cannot carry its own rules today; it would
+  fall through to `dottalkpp/data/schemas`.
+
+**Documents that promise the hidden behaviour** and must change when it is
+retired: `docs/manuals/user/odbc.md` ("some field names carry rules on every
+table", around line 244), `bindings/odbc/RELEASE_NOTES.md:327`,
+`docs/maintenance/X64BASE_ODBC_WRITE_MODE_SCOPING_V1.md:1399`.
+
+## 4. What is missing for the goal
+
+1. Authoring from the engine (RULE has no write verbs).
+2. Value overrides on a binding (AGE 16 in one database and 18 in another means
+   two named rules today).
+3. A catalog that is an x64 table (history, attribution, SQLSEL/ODBC visible).
+4. Caching.
+5. A durable home for UNIQUE (PRIMARY already has one, in the header).
+6. Spec coverage.
+7. A clean retirement of the hidden catalog.
+8. Rules inside MINIDB containers, sealed with the tables they govern.
+9. Inheritance: a database inside another cannot reuse its parent's named
+   rules today (the walk-up stops at the first `schemas` it finds).
+
+## 5. Design
+
+### 5.1 What a "database" is
+
+The folder that owns a `schemas` folder, found by the SAME walk-up the resolver
+uses today (`find_schemas_dir_for_area`). `dottalkpp/data` is one database;
+each `systems/<name>` with its own `schemas` is another. No new concept and no
+new resolver. (R-a asks whether to accept `schema/` too, for cascade.)
+
+### 5.2 The two tables
+
+Both x64 DBFs, created on first write by the engine, never hand-made.
+Location proposed in R-b: `<db>/schemas/SYSRULE.dbf` and
+`<db>/schemas/SYSRULEBIND.dbf`, beside the text files they replace.
+
+`SYSRULE` -- one row per named rule.
+
+| Field | Type | Meaning |
+|---|---|---|
+| RULE_ID | N(10) | PRIMARY, minted |
+| RULE_NAME | C(32) | upper-case, unique among ACTIVE rows |
+| REQUIRED | L | |
+| MIN_VAL | C(40) | string, interpreted by field type as today |
+| MAX_VAL | C(40) | |
+| ENUM_VALS | M | comma list |
+| PATTERN | C(254) | regex, or the `basic-email` token |
+| DEFAULT_VAL | C(40) | |
+| MESSAGE | C(120) | |
+| ACTIVE | L | supersede chain: a change writes a new row and clears ACTIVE on the old |
+| VER_AT | T | UTC (T-field ruling 2026-12-04) |
+| BY_MEMBER | C(40) | who changed it |
+| DESCR | C(120) | |
+
+`SYSRULEBIND` -- one row per bound field.
+
+| Field | Type | Meaning |
+|---|---|---|
+| BIND_ID | N(10) | PRIMARY, minted |
+| TABLE_NAME | C(64) | upper-case logical table name, as `table_name_upper` resolves it today |
+| FIELD_NAME | C(32) | upper-case |
+| RULE_NAME | C(32) | may be blank: a binding can carry only overrides and/or the UNIQUE flag |
+| MIN_VAL, MAX_VAL, ENUM_VALS, PATTERN, MESSAGE, REQUIRED_OVR | as above | overrides; blank means inherit, `-` clears (R-d) |
+| UNIQUE_FLG | L | UNIQUE-without-PRIMARY declaration (no header flag exists for it) |
+| ACTIVE, VER_AT, BY_MEMBER | | as SYSRULE |
+
+SYSRULE also gets `ORIGIN C(254)`: blank for a rule defined here, or the
+database it was copied from when a MINIDB save or a COPY flattened an inherited
+definition in (5.9). It is provenance, never consulted for resolution.
+
+Effective constraint for a field, nearest first (R-d, R-m):
+1. the binding's own overrides;
+2. the rule it names, as defined in this database;
+3. else the same name as defined in the nearest ENCLOSING database (5.9);
+4. PRIMARY from the x64 header, merged on top as today.
+One field, one ACTIVE binding.
+
+### 5.3 Keys
+
+PRIMARY is already durable in the x64 header (section 1 item 2) and is NOT
+stored in SYSRULEBIND: a second home for it would be a second authority (R5).
+`SET UNIQUE FIELD <f> ON` writes `UNIQUE_FLG` on the binding. Posture KEY lines
+stay readable for old postures but stop being written; on LOAD the header wins
+for PRIMARY, the catalog wins for UNIQUE, and any disagreement with a KEY line
+is reported (R-f).
+
+### 5.4 Workspaces
+
+Given ruling 1, a posture carries no rule values. The `RULESET` posture line
+floated on 2026-12-08 is **not proposed for build** (R-g): with database scope
+there is nothing for it to select yet.
+
+### 5.5 Verbs
+
+```
+RULE DEFINE <name> [MIN v] [MAX v] [ENUM a,b,c] [PATTERN re] [DEFAULT v]
+                   [REQUIRED ON|OFF] [MESSAGE text]
+RULE DROP   <name>                       && refused while a binding uses it
+RULE BIND   <table>.<field> [TO <name>] [MIN v] [MAX v] [ENUM ...] [PATTERN ...] [MESSAGE ...]
+RULE UNBIND <table>.<field>
+RULE IMPORT [<schemas dir>]              && rules.meta + tables/*.rules -> tables
+RULE EXPORT [<schemas dir>]              && tables -> text, for git and bundles
+RULE SHOW / LIST / STATUS / PATHS        && unchanged, plus a SOURCE column:
+                                         && CATALOG | FILE | BOOTSTRAP | PRIMARY
+```
+
+Text grammar gains one optional form so EXPORT is lossless:
+`AGE=AGE_RANGE MIN=18 MAX=99` in a `.rules` file (R-e). MESSAGE is free text to
+end of line, so it must be the last token on a RULE line.
+
+### 5.6 Precedence and transition
+
+1. If the database has SYSRULEBIND: it is the only source of bindings (plus
+   PRIMARY from the header); rule names resolve through 5.2's chain.
+2. Else, if it has the text files: read them, as today (keeps Chinook and any
+   bundle working with no migration step).
+3. Else: the hidden catalog, until phase 4 deletes it.
+
+R-c asks whether text files stay a runtime source after IMPORT or become seed
+only.
+
+### 5.7 Caching
+
+Resolve every field's effective constraint once at USE and keep the vector on
+the area. Invalidate in-process on RULE DEFINE/BIND/UNBIND/DROP/IMPORT and SET
+UNIQUE. Cross-process (`dottalk_bbsd`, the ODBC driver's host process) needs a
+cheap staleness check: compare SYSRULEBIND's header last-update and record count
+at statement start, re-resolve on change (R-h). The current per-write file parse
+goes away. A hydrated MINIDB checks its RAM copies the same way; another process
+cannot see that RAM VFS at all, so no cross-process question arises for it. A
+change to a PARENT database's definition reaches a child on the child's next
+freshness check, because the check covers every catalog in the resolution chain.
+
+### 5.8 Seeding and retirement
+
+- `RULE IMPORT` on `dottalkpp/data` (STUDENTS.rules) and `systems/chinook`.
+- Add one college binding the hidden catalog supplies today:
+  `ENROLL.STATUS` -> a `STATUS_AIS` rule, ENUM `A,I,S` (R-i, RULED: keep as
+  is). The letters' meaning is NOT known; the owner's guess is Admitted,
+  Inactive, Suspended. Record it as provisional in DESCR, e.g.
+  "A,I,S kept from the old hidden rule; meaning provisional (owner guess
+  2026-12-08: Admitted, Inactive, Suspended)", and keep MESSAGE to the fact:
+  "STATUS must be one of A, I, S".
+- Delete `bootstrap_constraint_for_name`. The 182-table radius then drops to
+  what is explicitly bound. Nothing else is re-bound by default (R-j), because
+  on the measured evidence the hidden rules are WRONG for most of those tables
+  (SYSUSER, SYSPROOF, Chinook) rather than protecting them.
+- Delete the dead `dottalkpp/data/meta/rules.meta` (R-k).
+- Update the three documents in section 3.
+
+### 5.9 MINIDB containers: encapsulation and inheritance
+
+**Encapsulation: a MINIDB is a database, so it carries its own rules.**
+At `WORKSPACE SAVE <name> MEMO MINIDB`, `build_minidb_container` adds two
+members beside the tables: `schemas/SYSRULE.dbf` and `schemas/SYSRULEBIND.dbf`.
+They are DERIVED at save, not byte copies, because the source catalog covers
+tables outside the save scope:
+- every ACTIVE binding for an in-scope table;
+- every rule those bindings name, FLATTENED: a definition inherited from an
+  enclosing database is copied in, with `ORIGIN` naming where it came from;
+- no history (R-l): the supersede chain stays in the source database.
+
+The posture needs no new line; the members are found by path. Old loaders skip
+nothing they need to read, since a container without these members is a
+container with no rules, exactly as today.
+
+**Sealed on load.** After `LOAD ... MEMO RAM`, the carried pair is the ONLY rule
+source for the container's tables: nothing from the disk database it was saved
+from, and nothing from the database it is loaded into (R-n). That is what makes
+a container portable and reproducible. Edits made while hydrated go to the RAM
+copies and persist through the next `SAVE ... MINIDB` or `WRITEBACK`, like any
+member table.
+
+**Resolver change.** `find_schemas_dir_for_area` must consult the RAM VFS
+(`xbase::ramfs`) for a table that lives there, resolving `schemas/` under the
+hydration root, and must NOT walk on to the real disk above the mount.
+
+**Inheritance on disk: definitions flow down, bindings never do (R-m).**
+Databases nest by folder: `dottalkpp/data` encloses `systems/chinook`. The
+walk-up keeps going past the first `schemas` to collect named rule DEFINITIONS
+from every enclosing database, nearest first. A child may shadow a parent's
+rule by defining the same name. BINDINGS never inherit: a binding names a table
+in its own database. Downward only (R1): a parent never sees a child's rules.
+Example: Chinook could bind `EMPLOYEE.STATE` to a parent-defined free-text rule
+without copying it, and a parent change reaches it.
+
+**Nested containers.** A MINIDB stored in a memo of another database's table is
+a snapshot taken at save. It does not inherit live from the database that hosts
+the memo; it carries the flattened copy instead. That is R135 applied: a
+composition inherits durability, it never confers it, so the container must not
+depend on a host that may change or vanish.
+
+**Copies (R-o, following R142 "it inherits if measurable").** `COPY TO`,
+`SORT TO` and `IMPORT` into another database carry the source table's bindings
+into the destination's catalog, flattening any rule not visible there, and
+report what was carried. A destination that resolves to no database with a
+`schemas` folder cannot carry them; that is a DEMOTION and is refused by default,
+with an explicit clause to proceed without rules (syntax not ruled, as in R142).
+
+## 6. Out of scope (named so nobody assumes it)
+
+- UNIQUE-without-PRIMARY enforcement (needs an index probe; AIF-156 left it out).
+- Wiring `validate_current_record_constraints` into APPEND (REQUIRED/DEFAULT at
+  append). Worth its own row; it is a write-path change.
+- Cross-field and cross-table rules (foreign keys, `END_DT >= START_DT`).
+- Carrying value rules (MIN, MAX, ENUM, PATTERN) inside the DBF header. Only
+  PRIMARY lives there; the header has no room for rule text and a format
+  change touches every reader.
+
+## 7. Phases
+
+| Phase | Work | Touches | Gate |
+|---|---|---|---|
+| P0 | Spec `RULES_DB` capturing TODAY: file binding wins, hidden catalog fallback, Chinook F3 shape, RULE SHOW output, and what a `MEMO RAM` table resolves to (expected: no rules or the wrong ones). Green on current build. | specs only | owner go |
+| P1 | SYSRULE/SYSRULEBIND creation, IMPORT, EXPORT, the read path with USE-time cache, precedence 5.6, definition inheritance down the folder tree (R-m). Hidden catalog still present. | `rule_catalog.*`, `cmd_rule.cpp`, `field_constraints.cpp` (lookup order only) | P0 green |
+| P2 | DEFINE/DROP/BIND/UNBIND verbs with usage contracts. | `cmd_rule.cpp` | P1 |
+| P3 | MINIDB: derived rule members at save, sealed resolution after hydrate, VFS-aware resolver (5.9). | `cmd_workspace.cpp` (`build_minidb_container`), `minidb_hydrate.hpp`, `rule_catalog.cpp` | P1; coordinate with AIF-120 |
+| P4 | UNIQUE_FLG, SET UNIQUE writes the catalog, posture KEY lines read-only; COPY/SORT/IMPORT carry bindings (R-o). | `unique_registry.*`, `cmd_workspace.cpp`, `cmd_set*`, the R142 disposition function | owner go |
+| P5 | Seed ENROLL.STATUS, delete the hidden catalog, flip P0's markers, update ODBC docs and release notes. | `field_constraints.cpp`, docs | owner go; coordinate with the Chinook thread |
+
+None of P1-P5 touches `src/xbase`.
+
+### 7.1 Build status (2026-12-08, Windows host, MSVC Release)
+
+- **P0 built.** `RULES_DB` (`rules_db_regression.dts`) 10/10 over
+  `systems/rules_fixture`. The `MEMO RAM` probe was left to P3, where the
+  resolver becomes ramfs-aware.
+- **P1 + P2 built.** `src/cli/rule_catalog.*` (read path, chain, stamp cache),
+  `src/cli/rule_catalog_write.*` (CLI only: the ODBC driver compiles
+  `rule_catalog.cpp` and must not pull in the writer), `src/cli/cmd_rule.cpp`
+  (STATUS/SHOW/LIST/PATHS/IMPORT/EXPORT/DEFINE/DROP/BIND/UNBIND).
+  `field_constraints.cpp` was not changed: its existing lookup already calls
+  the resolver, which now returns nothing for an unbound field so the hidden
+  catalog still answers (P5 retires it). `RULES_CATALOG`
+  (`rules_catalog_regression.dts`) 12/12, with a child database under the
+  fixture for inheritance and shadowing.
+- **Measured green:** both specs; `REGRESSION CURATED SUITE` 39 passed, 0
+  failed; CTest 52/52; `build\odbc-check` driver build and its 5 tests;
+  `check_field_write_callers.py` (with an EXEMPT_FILES entry for the
+  supersede chain in `rule_catalog_write.cpp`) and `check_append_callers.py`.
+- **Known weakness:** RC_T12 checks that `tmp/rules_catalog_export/tables/RLA.rules`
+  exists, and `tmp/` is not cleared between runs, so a stale file from an
+  earlier run would satisfy it. The script language has no file delete or
+  file read; the EXPORT line's "N written" count shows a real rewrite in the
+  transcript.
+- **Found in passing:** `COUNT FOR <cond> TO <var>` is refused ("unexpected
+  input after the end of the expression: 'TO'"), and the following marker
+  `? "X:" + (nOld >= 3)` over the never-assigned variable printed `.T.` rather
+  than erroring. The spec no longer uses either; the undefined-variable
+  comparison is worth its own look.
+
+## 8. Coordination
+
+`field_constraints.cpp` is also edited by the Chinook import/index thread and by
+AIF-180 (W-c write refusal). This lane changes only the lookup order (P1) and
+deletes one function (P5). P3 touches `build_minidb_container` and the hydrate
+path, which belong to AIF-120 (R133: a subset of a lane keeps that lane's
+number for its own work, so P3 is cross-referenced there, not renumbered). Chinook keeps its `CUSTOMER.rules` workaround; under
+5.6 it keeps working unchanged, and P1's IMPORT turns it into catalog rows.
+
+## 9. Rulings
+
+All rulings below are the owner's as of 2026-12-08. R-a, R-e, R-g, R-j, R-k
+accepted as first proposed; R-i ruled; R-b, R-c, R-d, R-f, R-h, R-l (revised
+for MINIDB) and R-m, R-n, R-o (new) approved together: "all approved, proceed".
+
+| ID | Question | Status | Answer or recommendation |
+|---|---|---|---|
+| R-a | Accept `schema/` (singular) as a database's rules folder, for cascade_erp? | RULED | No. One spelling; cascade gets a `schemas/` when it needs rules. |
+| R-b | Where do SYSRULE/SYSRULEBIND live? | RULED (revised) | On disk, `<db>/schemas/`. Inside a MINIDB, the same two tables ride as members at `schemas/SYSRULE.dbf` and `schemas/SYSRULEBIND.dbf`, so a container is laid out like a database. |
+| R-c | After IMPORT, are the text files still read at runtime? | RULED (revised) | No. One source per database, and a hydrated MINIDB counts as a database: its carried tables are its only source. Text is seed and EXPORT output. |
+| R-d | Overrides and inheritance order | RULED (revised) | Nearest wins: binding override, then this database's definition, then the nearest enclosing database's. Blank inherits; `-` clears. |
+| R-e | Inline overrides in `.rules` text (`AGE=AGE_RANGE MIN=18`)? | RULED | Yes. |
+| R-f | Keys: who wins when sources disagree? | RULED (revised) | PRIMARY stays in the x64 header (already built, travels with the table and into MINIDB) and is not duplicated in the catalog. UNIQUE goes in SYSRULEBIND. On LOAD the header wins for PRIMARY, the catalog for UNIQUE; a disagreeing posture KEY line is reported; KEY lines stop being written. |
+| R-g | Build the posture `RULESET` line? | RULED | Not now. |
+| R-h | How do changes reach other processes? | RULED (revised) | Cache at USE plus a per-statement freshness check across every catalog in the chain (own and enclosing), so a parent change reaches children. A hydrated MINIDB checks its RAM copies; no other process can see them. |
+| R-i | ENROLL.STATUS codes | RULED | Keep A, I, S. Meaning unknown; owner's provisional guess (Admitted, Inactive, Suspended) goes in DESCR, labelled as a guess. |
+| R-j | Re-bind other STATUS/STATE/PRICE fields when the hidden catalog goes? | RULED | No; bind deliberately per database. |
+| R-k | Delete `dottalkpp/data/meta/rules.meta`? | RULED | Yes. |
+| R-l | Rule history | RULED (revised) | On disk: supersede chain (new row, old one inactive). Inside a MINIDB: active rows only, a snapshot; the history stays with the source database. |
+| R-m | Do named rules inherit into databases nested inside another? | RULED (new) | Yes, definitions only, downward only (R1); a child may shadow a name. Bindings never inherit. |
+| R-n | Is a hydrated MINIDB sealed from outside rules? | RULED (new) | Yes. At save it gets a flattened copy of every rule it uses; after load nothing outside applies, neither the database it came from nor the one it is loaded into (R135). |
+| R-o | Do COPY TO / SORT TO / IMPORT carry a table's rules? | RULED (new) | Yes, into the destination database's catalog, reported (R142 "it inherits if measurable"). If the destination has no rules folder, that is a demotion: refused by default, with an explicit clause to proceed without rules. |
