@@ -117,11 +117,12 @@ belong to a **database**: the folder that owns a `schemas` folder. One table
 file can be open in two saved workspaces at once, so rules that followed the
 workspace would make the same row valid in one and refused in the other.
 
-Until now the rules a database could hold were two text files,
+Before 2026-12-08 the rules a database could hold were two text files,
 `schemas/rules.meta` (named rules) and `schemas/tables/<TABLE>.rules`
 (which field uses which rule), with nothing in the shell that could write
-them. On 2026-12-08 the development tree gained the catalog that replaces them
-(AIF-184):
+them. On 2026-12-08 the `development` branch gained the catalog that replaces
+them (AIF-184, commit `b50ed0584`); a database with no catalog still reads its
+text files:
 
 - two x64 tables per database, `SYSRULE` (named rules) and `SYSRULEBIND`
   (table.field bindings), with a supersede chain so a changed rule leaves its
@@ -134,9 +135,8 @@ them. On 2026-12-08 the development tree gained the catalog that replaces them
   named rules, and can shadow one with its own. Bindings never inherit.
 
 Two explicit-run specs grade it, `RULES_DB` (10 of 10) and `RULES_CATALOG`
-(12 of 12, with a child database for inheritance and shadowing). **That work is
-built and measured in the development tree but not yet committed**, and none of
-it is in the v1.3.0-beta release.
+(12 of 12, with a child database for inheritance and shadowing). The work is
+committed on `development`; none of it is in the v1.3.0-beta release.
 
 ## How the relational claim is checked
 
