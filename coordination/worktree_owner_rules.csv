@@ -6,8 +6,8 @@ R004,src/cli/cmd_bbs.cpp,member.ai.claude.cowork,AIF-176,owned,,,BBS exchange gu
 R005,docs/maintenance/BBS_SESSION_EXCHANGE_GUARD_LANE_V1.md,member.ai.claude.cowork,AIF-176,owned,,,inferred from lane tags 2026-12-07
 R006,docs/maintenance/AI_BBS_OPERATIONS_RUNBOOK_V1.md,member.ai.claude.cowork,AIF-176,owned,,,inferred from lane tags 2026-12-07
 R007,dottalkpp/data/help/**,member.ai.codex,AIF-171,regenerated,,python tools/fullstack_docs/guarded_help_refresh.py,help store written by the guarded help refresh; inferred 2026-12-07
-R008,docs/manuals/developer/manualgen/published/**,UNKNOWN,AIF-171,regenerated,,manualgen publish,command pages differ by a 2-line stamp; rebuild rather than hand-commit
-R009,docs/manuals/developer/manualgen/accepted_*/**,UNKNOWN,,regenerated,,manualgen accept,
+R008,docs/manuals/developer/manualgen/published/**,member.ai.codex,AIF-171,regenerated,,manualgen publish,pages differ only by MANRUN-20261013 run ids: Codex help refresh run CODEX-20261013-HELP-REFRESH-001 (AIF-171 claim); inferred 2026-12-08
+R009,docs/manuals/developer/manualgen/accepted_*/**,member.ai.codex,AIF-171,regenerated,,manualgen accept,same 2026-10-13 help refresh run; inferred 2026-12-08
 R010,tools/fullstack_docs/**,member.ai.codex,AIF-171,owned,,,AIF-171 claim is member.ai.codex; inferred 2026-12-07
 R011,labtalk/ai_portal/**,member.ai.codex,AIF-136,owned,,,AIF-136 claim is member.ai.codex; inferred 2026-12-07
 R012,labtalk/reports/portal/**,member.ai.codex,AIF-136,regenerated,,python labtalk/ai_portal/refresh_portal_state.py,portal reports; inferred 2026-12-07
@@ -19,3 +19,4 @@ R017,dottalkpp/data/dbf/x32/STUDENTS.dbf,none,,runtime,,git restore <path>,rewri
 R018,dottalkpp/data/indexes/x32/STUDENTS.cnx,none,,runtime,,git restore <path>,rewritten by test runs
 R019,tools/coordination/worktree_owners.py,member.ai.claude.cowork,AIF-050,owned,Y,,thread Plan stabilization: chores and dev docs (2026-12-08)
 R020,coordination/worktree_owner_rules.csv,member.ai.claude.cowork,AIF-050,owned,Y,,thread Plan stabilization: chores and dev docs (2026-12-08)
+R021,docs/agents/HANDOFF_CODEX_STABILIZATION_2026-12-08.md,member.ai.claude.cowork,AIF-050,owned,Y,,thread Plan stabilization: chores and dev docs (2026-12-08)
