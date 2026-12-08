@@ -18,6 +18,8 @@
 // - TAG <name>: if current area has a CDX attached, use that tag from the same container.
 // - TAG <file.cdx|path\file.cdx|file.cdx.d>: open that CDX/LMDB container and use the
 //   requested/current tag when possible.
+// - Active CNX order (2026-12-08): keyed lookup over the CNX permutation on live
+//   field values (CnxBackend::lowerBoundLive); the active tag only.
 // - Legacy INX fallback remains supported ("1INX" / "2INX").
 //
 // Output:
@@ -78,6 +80,7 @@
 #include "xbase.hpp"
 #include "xindex/index_manager.hpp"
 #include "xindex/attach.hpp"
+#include "cnx/cnx_backend.hpp"   // keyed lookup on a keyless CNX order (2026-12-08)
 #include "xindex/null_key.hpp"   // AIF-169 P4: a NULL row never matches
 #include "cli/inx_null.hpp"       // AIF-169: NULL class byte on nullable INX keys
 #include "cli/path_resolver.hpp"
@@ -579,6 +582,63 @@ static bool indexseek_via_cdx(xbase::DbArea& A,
     return false;
 }
 
+// ------------------------------------------------------------
+// CNX support (2026-12-08, DEV-43 section 9)
+// ------------------------------------------------------------
+//
+// Before this, INDEXSEEK under a CNX order fell through to the legacy INX
+// fallback, looked for <table>.inx, and printed 0 for a value that was there.
+// The active CNX tag is located by CnxBackend::lowerBoundLive -- a binary
+// search over the permutation on live field values, the order's own rules --
+// and every candidate is confirmed against the field here, as the CDX path
+// does. Only the ACTIVE tag (tag == field), and only with no TAG argument or a
+// TAG naming that same tag. False when the keyed route cannot answer; the
+// caller then goes on to the fallback exactly as before.
+static bool indexseek_via_cnx(xbase::DbArea& A,
+                              const std::string& value,
+                              bool soft,
+                              const fs::path& tagArg,
+                              std::uint64_t& out_recno,
+                              bool& answered) {
+    out_recno = 0;
+    answered = false;
+
+    if (!orderstate::hasOrder(A) || !orderstate::isCnx(A)) return false;
+    const std::string tagU = upper_copy(orderstate::activeTag(A));
+    if (tagU.empty()) return false;
+    if (!tagArg.empty() && upper_copy(tagArg.string()) != tagU) return false;
+
+    const int fld = find_field_1based(A, tagU);
+    if (fld <= 0) return false;
+
+    auto& im = xindex::ensure_manager(A);
+    const auto* cnx = dynamic_cast<const xindex::CnxBackend*>(im.backend());
+    if (!cnx || upper_copy(cnx->activeTag()) != tagU) return false;
+
+    const std::string needleU = norm_seek_text(strip_outer_quotes(value));
+    std::size_t pos = 0;
+    if (!cnx->lowerBoundLive(needleU, pos)) return false;
+
+    answered = true;   // the keyed route owns the answer from here, hit or miss
+    const std::size_t n = cnx->entryCount();
+    for (std::size_t i = pos; i < n; ++i) {
+        const std::uint64_t rn = static_cast<std::uint64_t>(cnx->recnoAt(i));
+        if (rn == 0 || rn > A.recCount64()) return false;
+        try {
+            if (!A.gotoRec64(rn) || !A.readCurrent()) return false;
+            if (A.isDeleted()) continue;
+            if (field_value_matches(A, fld, needleU) || soft) {
+                out_recno = rn;     // exact hit, or SOFT: first at/after the value
+                return true;
+            }
+            return false;           // first live record past the value: a miss
+        } catch (...) {
+            return false;
+        }
+    }
+    return false;
+}
+
 } // anonymous namespace
 
 void cmd_INDEXSEEK(xbase::DbArea& A, std::istringstream& args) {
@@ -623,6 +683,17 @@ void cmd_INDEXSEEK(xbase::DbArea& A, std::istringstream& args) {
                 std::cout << "INDEXSEEK(): " << recno << "\n";
                 return;
             }
+        }
+    }
+
+    // Active CNX order: keyed lookup over the permutation (DEV-43 section 9).
+    if (orderstate::hasOrder(A) && orderstate::isCnx(A)) {
+        std::uint64_t recno = 0;
+        bool answered = false;
+        const bool hit = indexseek_via_cnx(A, parsed.value, parsed.soft, parsed.tagArg, recno, answered);
+        if (hit || answered) {
+            std::cout << "INDEXSEEK(): " << recno << "\n";
+            return;
         }
     }
 

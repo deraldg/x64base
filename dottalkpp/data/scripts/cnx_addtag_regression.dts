@@ -1,0 +1,84 @@
+* ============================================================================
+* cnx_addtag_regression.dts  --  regression CNX_ADDTAG (F8, 2026-12-08)
+*
+* Adding a tag to a CNX container that ALREADY HOLDS BUILT TAGS must not
+* damage them.
+*
+* WHY THIS EXISTS
+*   The tag directory is written in place at offset 4096 with no reserved
+*   room, and REBUILD appends the first RUN1 block right after it. CNX ADDTAG
+*   grew the directory in place, so the new 96-byte entry landed on that
+*   block: "[CNX READ FAILED] tag=LNAME root=4192", and the order fell back to
+*   physical until the next REBUILD (DEV-43 section 12, finding F8). The fix
+*   moves the directory to end of file when it grows over data.
+*
+*   The bug was HIDDEN whenever the first tag had been edited since its build,
+*   because the close-save appended a fresh block and repointed the tag. So
+*   this script closes the order straight after REBUILD -- no edits -- which is
+*   the case that failed. Physical order starts at MILLER, so a damaged LNAME
+*   tag reads CA_T1 .F. Measured before the fix (2026-12-08): CA_T1 .F. and
+*   five "[CNX READ FAILED]" lines; the later markers stay .T. because the
+*   order falls back, so CA_T1 is the arm that grades F8.
+*
+* WHAT IT ASSERTS
+*   CA_T1/T2  LNAME still reads in order after ADDTAG SID       (no rebuild)
+*   CA_T3     the new SID tag builds                            (top is 10)
+*   CA_T4     LNAME still right after that REBUILD
+*   CA_T5/T6  a SECOND growth (ADDTAG CITY, directory already moved once)
+*             leaves both earlier tags readable                 (no rebuild)
+*   CA_T7     the third tag builds                              (top is AUSTIN)
+*
+* Disk, default slots, self-erasing. Graded by RegressionValidator::CnxAddtagV1.
+* ============================================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+CLOSE ALL
+ERASE CNXADR CONFIRM
+FORMULA "CNX-ADDTAG-REGRESSION-BEGIN"
+CREATE X64 CNXADR (SID N(8), LNAME C(20), CITY C(20))
+APPEND
+REPLACE SID WITH 30
+REPLACE LNAME WITH "MILLER"
+REPLACE CITY WITH "DENVER"
+APPEND
+REPLACE SID WITH 10
+REPLACE LNAME WITH "ANDERSON"
+REPLACE CITY WITH "SEATTLE"
+APPEND
+REPLACE SID WITH 20
+REPLACE LNAME WITH "ZEBRA"
+REPLACE CITY WITH "AUSTIN"
+CNX CREATE
+CNX ADDTAG LNAME
+REBUILD
+SET ORDER TO 0
+CNX ADDTAG SID
+SET CNX
+SET ORDER TAG LNAME
+GO TOP
+? "CA_T1_lname_survives_addtag_top_is_ANDERSON:" + (ALLTRIM(LNAME) = "ANDERSON")
+GO BOTTOM
+? "CA_T2_lname_survives_addtag_bottom_is_ZEBRA:" + (ALLTRIM(LNAME) = "ZEBRA")
+REBUILD
+SET ORDER TAG SID
+GO TOP
+? "CA_T3_new_sid_tag_builds_top_is_10:" + (SID = 10)
+SET ORDER TAG LNAME
+GO TOP
+? "CA_T4_lname_after_rebuild_top_is_ANDERSON:" + (ALLTRIM(LNAME) = "ANDERSON")
+SET ORDER TO 0
+CNX ADDTAG CITY
+SET CNX
+SET ORDER TAG LNAME
+GO TOP
+? "CA_T5_second_growth_lname_top_is_ANDERSON:" + (ALLTRIM(LNAME) = "ANDERSON")
+SET ORDER TAG SID
+GO TOP
+? "CA_T6_second_growth_sid_top_is_10:" + (SID = 10)
+REBUILD
+SET ORDER TAG CITY
+GO TOP
+? "CA_T7_third_tag_builds_top_is_AUSTIN:" + (ALLTRIM(CITY) = "AUSTIN")
+FORMULA "CNX-ADDTAG-REGRESSION-END"
+CLOSE
+ERASE CNXADR CONFIRM

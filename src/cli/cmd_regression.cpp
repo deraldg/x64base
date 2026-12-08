@@ -220,7 +220,10 @@ enum class RegressionValidator {
     DotscriptOutV1,      // 2026-12-06 DOTSCRIPT OUT full transcript
     TuptalkV1,           // 2026-12-08 health check: TUPTALK had no spec
     RelSaveLoadV1,       // 2026-12-08 health check: REL SAVE/LOAD had no spec
-    BulkNumericV1        // 2026-12-08 IMPORT/COPY/SORT numeric gate
+    BulkNumericV1,       // 2026-12-08 IMPORT/COPY/SORT numeric gate
+    CnxVdiskV1,          // 2026-12-08 DEV-43 F7: CNX on the vdisk
+    CnxAddtagV1,         // 2026-12-08 DEV-43 F8: ADDTAG on a built container
+    CnxSeekV1            // 2026-12-08 DEV-43 s9: keyed SEEK/INDEXSEEK under CNX
 };
 
 struct RegressionSpec {
@@ -344,7 +347,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 100> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 103> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1279,6 +1282,33 @@ constexpr std::array<RegressionSpec, 100> kRegressionSpecs{{
         false,
         RegressionValidator::BulkNumericV1,
         true    // FORMULA markers and IMPORT lines are routed
+    },
+    {
+        "CNX_VDISK",
+        "cnx_vdisk_regression.dts",
+        "CNX ON THE VDISK (2026-12-08, DEV-43 finding F7). CNX was brought to x64 so RAM tables could have an index that stays in order as they are edited (XIDX-TXN-02 M1), but every proof of that ran on disk. On the vdisk CNX CREATE made the container in RAM and then CNX ADDTAG, REBUILD and SET CNX all reported file not found, because each tested existence with a plain fs::exists that cannot see the RAM registry; they now ask xbase::ramfs for a virtual path. CnxVdiskV1 grades six exact true markers on an X64 table in RAM: REBUILD builds the tag (CV_T1), a REPLACE re-places the row with no rebuild (CV_T2/T3), the permutation is intact (CV_T4), a REBUILD agrees with the maintained order (CV_T5), and an edit made after that survives CLOSE and a reopen in RAM, so the close saved into ramfs and the reopen read it back (CV_T6). Before the fix CV_T1, T3, T4 and T6 read false (T2 and T5 hold by coincidence of physical order). NOT CLAIMED: a vdisk .cdx still routes to native CDX-V64, there is no automatic CDX-to-CNX fallback, and the index manager's own attach path is untouched. RAM only; VDISK UNMOUNT at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::CnxVdiskV1,
+        false   // markers are ? lines on std::cout
+    },
+    {
+        "CNX_ADDTAG",
+        "cnx_addtag_regression.dts",
+        "CNX ADDTAG ON A BUILT CONTAINER (2026-12-08, DEV-43 finding F8). The tag directory sat in place at offset 4096 with no reserved room and REBUILD appends the first RUN1 block right after it, so CNX ADDTAG grew the directory over that block: [CNX READ FAILED] tag=LNAME root=4192, and the order fell back to physical until the next REBUILD. The bug hid whenever the first tag had been edited since its build, because the close-save appended a fresh block and repointed the tag. The directory now moves to end of file when growth would overwrite data, under the same shadow-paging rule (header written last as the commit point). CnxAddtagV1 grades seven exact true markers on a disk X64 table closed straight after REBUILD with no edits, the case that failed: LNAME still reads in order after ADDTAG SID (CA_T1/T2), the new SID tag builds (CA_T3), LNAME is still right after that REBUILD (CA_T4), a second growth with the directory already moved leaves both earlier tags readable (CA_T5/T6), and the third tag builds (CA_T7). Before the fix CA_T1 read false and the run printed [CNX READ FAILED]; the later markers held only because the order fell back, so CA_T1 is the arm that grades F8, and the CTest dottalkpp_cnx_dev43_test also fails on that string. Disposable CNXADR erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::CnxAddtagV1,
+        false   // markers are ? lines on std::cout
+    },
+    {
+        "CNX_SEEK",
+        "cnx_seek_regression.dts",
+        "KEYED SEEK AND INDEXSEEK UNDER A CNX ORDER (2026-12-08, DEV-43 section 9, owner go-ahead the same day). CNX stores no keys -- a RUN1 tag is a permutation of record numbers -- and CnxBackend::seek handed the value to a key search over all-empty keys, so it located nothing; SEEK under a CNX order therefore walked the table in physical order, O(n), never produced a SET NEAR candidate, and INDEXSEEK fell through to a legacy .inx lookup and printed 0. CnxBackend::lowerBoundLive now binary-searches the permutation comparing live field values through the same derive/compare rules the order was built by (the move upsert already makes), about log2(n) record reads; SEEK and INDEXSEEK both use it for the ACTIVE tag, confirm every landing against the field, and fall back to the scan when the keyed route cannot vouch for its answer (SEEK on another field, a needle that does not derive under the field's type). CnxSeekV1 grades twelve exact true markers on a disk X64 table whose physical and LNAME orders differ -- a duplicate lands on the lowest recno (CS_T1), case-blind (T2), first in order (T3), a miss leaves the cursor (T4), SET NEAR ascending (T5), a deleted duplicate skipped (T6), a value placed by a realtime edit found with no rebuild and the replaced value gone (T7/T8), a numeric tag by number and by value 40.00 (T9/T10), SEEK on a non-tag field still answers (T11), SET NEAR descending (T12) -- plus three exact INDEXSEEK lines: ZEBRA 4, NOBODY 0, MZZ SOFT 2. Before the change T5 and T12 read false and INDEXSEEK printed 0 for all three (measured 2026-12-08); the rest held through the scan, which is the point: the keyed route gives the SAME answers. Disposable CNXSK erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::CnxSeekV1,
+        false   // markers and INDEXSEEK lines are std::cout
     }
 }};
 
@@ -5763,6 +5793,85 @@ bool validate_tuptalk(const std::string& transcript)
     return true;
 }
 
+// DEV-43 F7: a CNX index built, maintained and saved entirely on the vdisk.
+bool validate_cnx_vdisk(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 6> kExpected = {{
+        "CV_T1_rebuild_on_vdisk_top_is_ANDERSON",
+        "CV_T2_realtime_top_is_AAAAA",
+        "CV_T3_second_is_ANDERSON",
+        "CV_T4_bottom_is_ZEBRA",
+        "CV_T5_rebuild_agrees_top_is_AAAAA",
+        "CV_T6_reopen_in_ram_second_is_AAAAB"
+    }};
+    return validate_true_marker_contract(transcript, "CNX_VDISK", "CV_", kExpected);
+}
+
+// DEV-43 F8: growing the tag directory must not overwrite a built tag's block.
+bool validate_cnx_addtag(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 7> kExpected = {{
+        "CA_T1_lname_survives_addtag_top_is_ANDERSON",
+        "CA_T2_lname_survives_addtag_bottom_is_ZEBRA",
+        "CA_T3_new_sid_tag_builds_top_is_10",
+        "CA_T4_lname_after_rebuild_top_is_ANDERSON",
+        "CA_T5_second_growth_lname_top_is_ANDERSON",
+        "CA_T6_second_growth_sid_top_is_10",
+        "CA_T7_third_tag_builds_top_is_AUSTIN"
+    }};
+    return validate_true_marker_contract(transcript, "CNX_ADDTAG", "CA_", kExpected);
+}
+
+// DEV-43 section 9: SEEK and INDEXSEEK under a CNX order are keyed lookups.
+bool validate_cnx_seek(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 12> kExpected = {{
+        "CS_T1_dup_lands_lowest_recno_AUSTIN",
+        "CS_T2_case_blind_AUSTIN",
+        "CS_T3_first_in_order_SEATTLE",
+        "CS_T4_miss_leaves_cursor_MILLER",
+        "CS_T5_near_next_value_AUSTIN",
+        "CS_T6_deleted_dup_skipped_CHICAGO",
+        "CS_T7_realtime_edit_found_ELPASO",
+        "CS_T8_replaced_value_misses_MILLER",
+        "CS_T9_numeric_tag_BOSTON",
+        "CS_T10_numeric_by_value_BOSTON",
+        "CS_T11_off_tag_field_scans_SMITH",
+        "CS_T12_desc_near_MILLER"
+    }};
+    if (!validate_true_marker_contract(transcript, "CNX_SEEK", "CS_", kExpected)) return false;
+
+    // INDEXSEEK prints its answer rather than setting a value a ? marker can
+    // read, so its three lines are graded exactly and in order.
+    static constexpr std::array<const char*, 3> kIndexSeek = {{
+        "INDEXSEEK(): 4",
+        "INDEXSEEK(): 0",
+        "INDEXSEEK(): 2"
+    }};
+    std::vector<std::string> actual;
+    std::istringstream in(transcript);
+    std::string line;
+    while (std::getline(in, line)) {
+        line = clean_transcript_line(std::move(line));
+        if (line.rfind("INDEXSEEK(): ", 0) == 0) actual.push_back(line);
+    }
+    if (actual.size() != kIndexSeek.size()) {
+        std::cout << "INDEXSEEK LINES CNX_SEEK: FAIL -- expected " << kIndexSeek.size()
+                  << " line(s), got " << actual.size() << "\n";
+        return false;
+    }
+    for (std::size_t i = 0; i < kIndexSeek.size(); ++i) {
+        if (actual[i] != kIndexSeek[i]) {
+            std::cout << "INDEXSEEK LINES CNX_SEEK: FAIL -- line " << (i + 1) << "\n"
+                      << "  expected: " << kIndexSeek[i] << "\n"
+                      << "  actual  : " << actual[i] << "\n";
+            return false;
+        }
+    }
+    std::cout << "INDEXSEEK LINES CNX_SEEK: PASS -- 3 exact line(s), in order.\n";
+    return true;
+}
+
 bool validate_bulk_numeric(const std::string& transcript)
 {
     static constexpr std::array<const char*, 1> kT1 = {{
@@ -6047,6 +6156,12 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_rel_save_load(transcript);
         case RegressionValidator::BulkNumericV1:
             return validate_bulk_numeric(transcript);
+        case RegressionValidator::CnxVdiskV1:
+            return validate_cnx_vdisk(transcript);
+        case RegressionValidator::CnxAddtagV1:
+            return validate_cnx_addtag(transcript);
+        case RegressionValidator::CnxSeekV1:
+            return validate_cnx_seek(transcript);
     }
     return false;
 }

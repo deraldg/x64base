@@ -92,6 +92,7 @@
 #include "cli/order_state.hpp"
 #include "help/helpdata_messages.hpp"
 #include "xbase_field_getters.hpp"
+#include "xbase/ramfs.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -125,8 +126,16 @@ static inline std::string up_copy(std::string s)
     return s;
 }
 
+// F7 (2026-12-08): a container under a mounted ramfs root lives only in RAM
+// (AIF-043), so a plain disk fs::exists reported a vdisk .cnx missing right
+// after CREATE had made it there. Consult the ramfs registry first for virtual
+// paths, then fall back to disk -- the same test cmd_cdx.cpp and
+// cmd_setorder.cpp already make.
 static inline bool file_exists(const fs::path& p)
 {
+    if (xbase::ramfs::is_virtual(p.string())) {
+        return xbase::ramfs::exists(p.string());
+    }
     std::error_code ec;
     return fs::exists(p, ec);
 }

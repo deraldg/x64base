@@ -164,9 +164,44 @@ static bool read_tagdir_inner(CNXHandle* h, std::vector<TagInfo>& out)
     return true;
 }
 
+static std::uint64_t stream_end(CNXHandle* h)
+{
+    h->io().seekp(0, std::ios::end);
+    const std::streampos pos = h->io().tellp();
+    return pos < 0 ? 0 : static_cast<std::uint64_t>(pos);
+}
+
+// The tag directory is written in place at tagdir_offset and has no reserved
+// room. RUN1 blocks are appended at end of file, so after the first REBUILD the
+// first block starts right where the directory ends. GROWING the directory in
+// place then writes the new entry over that block (F8, measured 2026-12-08:
+// "[CNX READ FAILED] tag=LNAME root=4192" after CNX ADDTAG on a built
+// container). So when the directory grows AND anything lives after it, the
+// whole directory moves to end of file instead. Blocks never move; only the
+// header's tagdir_offset changes, and store_header below is the write that
+// publishes it, after the entries are in place. The old directory bytes become
+// dead space, like a superseded RUN1 block. Not aligned on purpose: seeking past
+// the end of a ramfs stream is not something this layer relies on.
+static void relocate_tagdir_if_growth_would_overwrite(CNXHandle* h, std::size_t new_count)
+{
+    const std::uint64_t entry   = static_cast<std::uint64_t>(sizeof(TagDirEntry));
+    const std::uint64_t cur_end = h->hdr.tagdir_offset + h->hdr.tag_count * entry;
+    const std::uint64_t new_end = h->hdr.tagdir_offset + new_count * entry;
+    if (new_end <= cur_end) return;          // same size or shrinking: in place is safe
+
+    const std::uint64_t file_end = stream_end(h);
+    if (file_end > cur_end) {                // something lives after the directory
+        h->hdr.tagdir_offset = file_end;
+    }
+}
+
 static bool write_tagdir_inner(CNXHandle* h, const std::vector<TagInfo>& tags)
 {
     if (!h) return false;
+
+    const std::uint64_t prior_offset = h->hdr.tagdir_offset;
+    try { relocate_tagdir_if_growth_would_overwrite(h, tags.size()); }
+    catch (...) { h->hdr.tagdir_offset = prior_offset; return false; }
 
     h->io().seekp((std::streamoff)h->hdr.tagdir_offset, std::ios::beg);
 
@@ -185,7 +220,7 @@ static bool write_tagdir_inner(CNXHandle* h, const std::vector<TagInfo>& tags)
         e.updated_ts    = tags[i].updated_ts;
 
         try { write_exact(h->io(), &e, (std::streamsize)sizeof(e)); }
-        catch (...) { return false; }
+        catch (...) { h->hdr.tagdir_offset = prior_offset; return false; }
     }
 
     h->hdr.tag_count = (std::uint32_t)tags.size();

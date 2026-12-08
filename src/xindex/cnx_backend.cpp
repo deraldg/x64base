@@ -959,16 +959,87 @@ bool CnxBackend::save(std::string* err)
     return true;
 }
 
+// KEYED LOOKUP ON A KEYLESS INDEX (2026-12-08). This used to hand the key to
+// InxPayload::seekFirstGe, which compares it against the STORED keys -- and a
+// CNX payload stores none (every entry is InxEntry{"", rn}), so it could not
+// locate anything and the SEEK command never called it: SEEK under a CNX order
+// walked the table in physical order, O(n). This is the same move upsert makes:
+// a lower bound over the permutation with the live field value as the
+// comparand, through derive_sort_entry_/sort_entry_less_. The needle carries
+// recno 0, so among equal values the bound lands on the first (lowest recno),
+// which is also what the scan used to find. About log2(n) record reads.
+bool CnxBackend::lowerBoundLive(const std::string& value, std::size_t& out_pos) const
+{
+    out_pos = 0;
+    if (stale_) return false;
+
+    const CnxTag* tag = activeTag_();
+    if (!tag) return false;
+
+    int field1 = 0;
+    SortKind_ kind = SortKind_::Other;
+    if (!tag_field_and_kind_(area_, upper_copy_ascii_(tag->tagName()), field1, kind)) {
+        return false;
+    }
+
+    const SortEntry_ target = derive_sort_entry_(value, kind, 0, false);
+    if (!target.valid) return false;   // blank or not of the field's type: scan
+
+    const InxPayload& payload = tag->payload();
+    const int saved_recno = area_.recno();
+    bool ok = true;
+    std::size_t lo = 0;
+    std::size_t hi = payload.size();
+
+    try {
+        while (lo < hi) {
+            const std::size_t mid = lo + (hi - lo) / 2;
+            SortEntry_ probe{};
+            if (!read_sort_entry_for_recno_(area_, field1, kind,
+                                            payload.entryAt(mid).recno, probe)) {
+                ok = false;
+                break;
+            }
+            if (sort_entry_less_(probe, target, kind)) lo = mid + 1;
+            else                                       hi = mid;
+        }
+    } catch (...) {
+        ok = false;
+    }
+
+    if (saved_recno > 0) {
+        (void)area_.gotoRec(saved_recno);
+    }
+
+    if (!ok) return false;
+    out_pos = lo;
+    return true;
+}
+
+std::size_t CnxBackend::entryCount() const
+{
+    const CnxTag* tag = activeTag_();
+    return tag ? tag->payload().size() : 0;
+}
+
+RecNo CnxBackend::recnoAt(std::size_t pos) const
+{
+    const CnxTag* tag = activeTag_();
+    if (!tag || pos >= tag->payload().size()) return 0;
+    return static_cast<RecNo>(tag->payload().entryAt(pos).recno);
+}
+
 std::unique_ptr<Cursor> CnxBackend::seek(const Key& key) const
 {
     const CnxTag* tag = activeTag_();
     if (!tag) return nullptr;
 
     const InxPayload& payload = tag->payload();
-    const std::string probe = key_to_string_safe(key);
 
-    std::optional<std::size_t> pos = payload.seekFirstGe(probe);
-    if (!pos) return std::make_unique<CnxCursor>(&payload, std::nullopt, std::nullopt);
+    std::size_t pos = 0;
+    if (!lowerBoundLive(key_to_string_safe(key), pos) || pos >= payload.size()) {
+        return std::make_unique<CnxCursor>(&payload, std::nullopt, std::nullopt);
+    }
 
     return std::make_unique<CnxCursor>(&payload, pos, payload.bottomPos());
 }

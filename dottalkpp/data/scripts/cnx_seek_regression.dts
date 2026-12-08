@@ -1,0 +1,123 @@
+* ============================================================================
+* cnx_seek_regression.dts  --  regression CNX_SEEK (DEV-43 section 9, 2026-12-08)
+*
+* SEEK and INDEXSEEK under an active CNX order are KEYED lookups.
+*
+* WHY THIS EXISTS
+*   CNX stores no keys -- a RUN1 tag is a permutation of record numbers -- and
+*   CnxBackend::seek handed the value to a key search over all-empty keys, so it
+*   could not locate anything. SEEK therefore walked the table in PHYSICAL order
+*   (O(n)) whenever the order was CNX, never produced a SET NEAR candidate, and
+*   INDEXSEEK fell through to a legacy .inx lookup and printed 0. Now
+*   CnxBackend::lowerBoundLive binary-searches the permutation, comparing live
+*   field values through the same rules the order was built by (the move
+*   upsert already makes), and SEEK and INDEXSEEK both use it.
+*
+* WHAT IT ASSERTS  (physical order deliberately differs from LNAME order)
+*   CS_T1   a duplicate value lands on the LOWEST recno         (SMITH -> AUSTIN)
+*   CS_T2   the lookup is case-blind, like the order            (smith -> AUSTIN)
+*   CS_T3   the first value in order, physically third          (ANDERSON)
+*   CS_T4   a miss leaves the cursor where it was               (MILLER)
+*   CS_T5   SET NEAR lands on the next value in order           (MZZ -> SMITH/AUSTIN)
+*   CS_T6   a deleted duplicate is skipped                      (SMITH -> CHICAGO)
+*   CS_T7   a value placed by a realtime edit is found, no rebuild (AARON)
+*   CS_T8   the value that edit replaced is gone                (BROWN misses)
+*   CS_T9   a numeric tag seeks by number                       (40 -> BOSTON)
+*   CS_T10  ...by VALUE, not text                               (40.00 -> BOSTON)
+*   CS_T11  SEEK on a field that is not the tag still answers   (scan path)
+*   CS_T12  SET NEAR under a DESCENDING order                   (MZZ -> MILLER)
+*   plus three exact INDEXSEEK lines: ZEBRA -> 4, NOBODY -> 0, MZZ SOFT -> 2
+*
+* Before the change CS_T5 and CS_T12 read .F. and INDEXSEEK printed 0 for all
+* three (measured 2026-12-08); the rest held, through the physical scan, which is the point: the keyed route must give
+* the SAME answers the scan gave. Every marker is a FIELD comparison (RECNO()
+* and FOUND() render empty in a ? marker). Disk, default slots, self-erasing.
+* Graded by RegressionValidator::CnxSeekV1.
+* ============================================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+CLOSE ALL
+ERASE CNXSK CONFIRM
+SET NEAR OFF
+FORMULA "CNX-SEEK-REGRESSION-BEGIN"
+CREATE X64 CNXSK (SID N(8), LNAME C(20), CITY C(12))
+APPEND
+REPLACE SID WITH 30
+REPLACE LNAME WITH "MILLER"
+REPLACE CITY WITH "DENVER"
+APPEND
+REPLACE SID WITH 50
+REPLACE LNAME WITH "SMITH"
+REPLACE CITY WITH "AUSTIN"
+APPEND
+REPLACE SID WITH 10
+REPLACE LNAME WITH "ANDERSON"
+REPLACE CITY WITH "SEATTLE"
+APPEND
+REPLACE SID WITH 40
+REPLACE LNAME WITH "ZEBRA"
+REPLACE CITY WITH "BOSTON"
+APPEND
+REPLACE SID WITH 50
+REPLACE LNAME WITH "SMITH"
+REPLACE CITY WITH "CHICAGO"
+APPEND
+REPLACE SID WITH 20
+REPLACE LNAME WITH "BROWN"
+REPLACE CITY WITH "ELPASO"
+CNX CREATE
+CNX ADDTAG LNAME
+CNX ADDTAG SID
+REBUILD
+SET CNX
+SET ORDER TAG LNAME
+SEEK "SMITH"
+? "CS_T1_dup_lands_lowest_recno_AUSTIN:" + (ALLTRIM(CITY) = "AUSTIN")
+GO 1
+SEEK "smith"
+? "CS_T2_case_blind_AUSTIN:" + (ALLTRIM(CITY) = "AUSTIN")
+SEEK "ANDERSON"
+? "CS_T3_first_in_order_SEATTLE:" + (ALLTRIM(CITY) = "SEATTLE")
+GO 1
+SEEK "NOBODY"
+? "CS_T4_miss_leaves_cursor_MILLER:" + (ALLTRIM(LNAME) = "MILLER")
+SET NEAR ON
+SEEK "MZZ"
+? "CS_T5_near_next_value_AUSTIN:" + (ALLTRIM(CITY) = "AUSTIN")
+SET NEAR OFF
+GO 2
+DELETE
+SEEK "SMITH"
+? "CS_T6_deleted_dup_skipped_CHICAGO:" + (ALLTRIM(CITY) = "CHICAGO")
+GO 2
+RECALL
+GO 6
+REPLACE LNAME WITH "AARON"
+GO 1
+SEEK "AARON"
+? "CS_T7_realtime_edit_found_ELPASO:" + (ALLTRIM(CITY) = "ELPASO")
+GO 1
+SEEK "BROWN"
+? "CS_T8_replaced_value_misses_MILLER:" + (ALLTRIM(LNAME) = "MILLER")
+INDEXSEEK "ZEBRA"
+INDEXSEEK "NOBODY"
+INDEXSEEK "MZZ" SOFT
+SET ORDER TAG SID
+SEEK 40
+? "CS_T9_numeric_tag_BOSTON:" + (ALLTRIM(CITY) = "BOSTON")
+GO 1
+SEEK 40.00
+? "CS_T10_numeric_by_value_BOSTON:" + (ALLTRIM(CITY) = "BOSTON")
+SET ORDER TAG LNAME
+GO 1
+SEEK "CHICAGO" IN CITY
+? "CS_T11_off_tag_field_scans_SMITH:" + (ALLTRIM(LNAME) = "SMITH")
+SET ORDER TAG LNAME DESC
+SET NEAR ON
+GO 4
+SEEK "MZZ"
+? "CS_T12_desc_near_MILLER:" + (ALLTRIM(LNAME) = "MILLER")
+SET NEAR OFF
+FORMULA "CNX-SEEK-REGRESSION-END"
+CLOSE
+ERASE CNXSK CONFIRM

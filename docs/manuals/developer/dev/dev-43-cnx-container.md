@@ -133,19 +133,29 @@ pieces, as built:
   fallback from CDX to CNX**; the knowledge fact
   `FACT_CDX_FALLS_BACK_TO_CNX_MODE_IN_A_VDISK` describes the CNX-shaped native
   backend, not a switch to CNX. [S]
-- **The CNX command surface cannot build a container on the vdisk.**
-  `CNX CREATE` creates the container in RAM, and then `CNX ADDTAG`, `REBUILD`
-  and `SET CNX` all report it missing, because they test existence with a plain
-  `fs::exists` (`src/cli/cmd_cnx.cpp:128-131`, `src/cli/cmd_rebuild.cpp:215`,
-  `src/cli/cmd_setcnx.cpp:137`), where `CDX` and `SET ORDER` consult the RAM
-  registry first (`src/cli/cmd_cdx.cpp:126-136`, `src/cli/cmd_setorder.cpp:124-131`). [R]
-  Measured 2026-12-08: `CNX: created: "...\ram\indexes\CNXDOC.cnx"` followed by
-  `CNX: file not found` on the same path, and `VDISK STATUS` listing the file
-  (`evidence/dev-43/cnx_vdisk_probe.transcript.txt`). Finding F7, section 12.
+- **The CNX command surface builds and maintains a container on the vdisk**
+  (since the F7 fix, 2026-12-08). Before it, `CNX CREATE` made the container
+  in RAM and then `CNX ADDTAG`, `REBUILD` and `SET CNX` reported it missing,
+  because they tested existence with a plain `fs::exists`
+  (`evidence/dev-43/cnx_vdisk_probe.transcript.txt`: `CNX: created:` then
+  `CNX: file not found` on the same path). Each now asks the RAM registry first
+  for a virtual path, as `CDX` and `SET ORDER` already did
+  (`src/cli/cmd_cnx.cpp:134-140`, `src/cli/cmd_rebuild.cpp:97-101`,
+  `src/cli/cmd_setcnx.cpp:139-143`; compare `src/cli/cmd_cdx.cpp:126-136`,
+  `src/cli/cmd_setorder.cpp:124-131`). [R] Graded by regression `CNX_VDISK`
+  (`cnx_vdisk_regression.dts`, 6/6 true on Windows 2026-12-08): REBUILD on the
+  vdisk, a REPLACE re-placed without a rebuild, a REBUILD agreeing with the
+  maintained order, and an edit surviving CLOSE and a reopen in RAM
+  (`evidence/dev-43/cnx_vdisk_probe.after_fix.transcript.txt` reruns the
+  original probe). Finding F7, section 12.
+- **Not changed by that fix:** the index manager's own attach path
+  (`load_for_table`, `src/xindex/index_manager.cpp:1075-1131`) still tests a
+  sidecar with plain `fs::exists`. Nothing measured here goes through it for a
+  vdisk `.cnx`, so it is recorded, not fixed. [S]
 
-So realtime CNX maintenance is runtime-proven on **disk** containers; the RAM
-case the lane was opened for is supported by the storage layer and blocked at
-the command layer.
+So realtime CNX maintenance is runtime-proven on **disk** containers and, since
+2026-12-08, on **vdisk** containers, which is the RAM case the lane was opened
+for.
 
 ## 3. The container format
 
@@ -187,10 +197,17 @@ The 96-byte stride is measured: with one tag, the first RUN1 block lands at
 4192 = 4096 + 96 (`[VERIFY WRITE] tag=LNAME root=4192`); with two tags declared
 before the first build it lands at 4288 (regression `INDEX_X64_CNX`). [R]
 
-The directory is written **in place** at `tagdir_offset`, one entry after the
-other (`src/cnx/cnx_file.cpp:167-196`), and has no reserved room. Data blocks
-are appended at end of file. See F8 in section 12 for what that does to a
-container that already holds data. [R]
+The directory is written at `tagdir_offset`, one entry after the other, and
+has no reserved room; data blocks are appended at end of file. When the
+directory **grows** and its new end would run into bytes already in the file,
+it is first **moved to end of file** (`tagdir_offset` repointed), then written
+there, and the header -- still written last -- is the commit point, so a
+failure before the header write leaves the old directory in force
+(`src/cnx/cnx_file.cpp:167-225`). A directory that does not grow, or sits at
+end of file already, is rewritten in place as before. The old copy is left
+behind as dead space, like any superseded RUN1 block. Before 2026-12-08 the
+directory always grew in place and overwrote the first data block: finding F8,
+section 12. [R]
 
 ### 3.3 RUN1 block -- at a tag's root_page_off (`src/xindex/cnx_backend.cpp:548-572`, `src/cnx/cnx_document.cpp:34-88`)
 
@@ -403,18 +420,60 @@ one check. [S] No fixture is near 2^32 rows, so the refusal has not been run.
 
 ## 9. SEEK under a CNX order
 
-CNX has no keys, so there is nothing to binary-search for a value.
-`CnxBackend::seek` calls `InxPayload::seekFirstGe` over an all-empty-key payload
-(`src/xindex/cnx_backend.cpp:962-974`), which cannot locate a value. The SEEK
-command does not use it: its keyed fast path is for `CdxBackend` only, and any
-other order falls back to `seek_via_sequential_scan`, which walks records 1..n
-in **physical** order and returns the first non-deleted match
-(`src/cli/cmd_seek.cpp:388-414`). [S]
+**Keyed since 2026-12-08** (owner go-ahead the same day).
 
-So SEEK on a CNX-ordered table is O(n) and finds the lowest record number that
-matches, whatever its position in the order. The markers L_T5 (CNXLIVE), P5
-(CNXPERSIST) and C3 (probe) are true, but they test that the seek lands on the
-right value, not how it got there. [R for the landing, S for the mechanism]
+CNX stores no keys, so there is nothing stored to binary-search. Until this
+change `CnxBackend::seek` handed the value to `InxPayload::seekFirstGe`, which
+compares against the stored keys -- all empty -- and so located nothing. The
+SEEK command never called it: its keyed path was for `CdxBackend` only, and a
+CNX order fell back to `seek_via_sequential_scan`, which walks records 1..n in
+**physical** order (`src/cli/cmd_seek.cpp:466`). That was O(n), it never
+produced a SET NEAR candidate, and `INDEXSEEK` fell through to a legacy `.inx`
+lookup and printed 0. No lane record or ticket ruled that SEEK should scan;
+it was a gap. [R]
+
+The fix is the move `upsert` already makes (section 5):
+
+- `CnxBackend::lowerBoundLive` (`src/xindex/cnx_backend.cpp:971`) runs a
+  lower-bound binary search over the active tag's permutation. At each probe
+  it reads the LIVE field value of that record and compares it with the needle
+  through `derive_sort_entry_` / `sort_entry_less_`, the rules the order itself
+  was built by, so a lookup cannot disagree with the order. The needle carries
+  recno 0, so among equal values the bound is the lowest record number -- the
+  record the scan used to find. About log2(n) record reads; the record pointer
+  is put back. It refuses (the caller scans) when there is no active tag, the
+  tag names no field, the index is stale, the needle does not derive under the
+  field's type (blank, text for a numeric field, a date that is not YYYYMMDD),
+  or a probe cannot be read. [S]
+- `CnxBackend::seek` (`:1032`) now returns a cursor from that bound to the
+  bottom, so the Open Index API gets the same answer. [S]
+- `SEEK` (`seek_via_cnx_active_order`, `src/cli/cmd_seek.cpp:400`) uses it when
+  SEEK names the active tag's field; it confirms every landing with
+  `compare_field_value`, skips a deleted record, takes the first greater value
+  for SET NEAR ascending and the last smaller value for SET NEAR descending, and
+  hands back to the scan if a candidate ever sorts below the needle. SEEK on a
+  field that is not the tag still scans. [S]
+- `INDEXSEEK` (`indexseek_via_cnx`, `src/cli/cmd_indexseek.cpp:597`) does the
+  same for the active tag, with SOFT returning the first record at or after the
+  value. [S]
+
+A realtime DELETE takes the record out of the permutation (measured: 6 entries
+to 5 after `DELETE`), so the deleted-record skip is a guard for a record
+deleted before the last build. [R]
+
+Graded by regression `CNX_SEEK` (`cnx_seek_regression.dts`,
+RegressionValidator::CnxSeekV1, Windows 2026-12-08): 12 exact markers on a
+table whose physical and LNAME orders differ -- duplicate lands on the lowest
+recno, case-blind, first in order, a miss leaves the cursor, SET NEAR both
+directions, a deleted duplicate skipped, a realtime edit found with no
+rebuild, a numeric tag by number and by value `40.00`, and a non-tag field
+still answering -- plus three exact INDEXSEEK lines (`ZEBRA` 4, `NOBODY` 0,
+`MZZ SOFT` 2), and by CTest `dottalkpp_cnx_dev43_test`. Before the change the
+two SET NEAR markers read `.F.` and INDEXSEEK printed 0 for all three
+lookups (negative control, same day); the rest held
+through the scan, which is the point: the keyed route gives the same answers.
+The older landing markers L_T5 (CNXLIVE), P5 (CNXPERSIST) and C3 (probe) stay
+true. [R]
 
 ## 10. Why the design holds up
 
@@ -444,14 +503,14 @@ What it got wrong or overstated:
 | --- | --- | --- | --- |
 | 1 | "Compound iNdeX" is the name | The tree never expands CNX; it calls it the "legacy compound index" (`cmd_rebuild.cpp:13`). "Compound" means several single-field tags, not compound keys. | S |
 | 2 | CNX is the default for V32 areas | Auto-attach prefers an existing `.cdx` on every table, then `.cnx` (`index_manager.cpp:1099-1126`). Classic tables accept CNX and INX; on them CNX is the multi-tag choice, not an automatic default. | S |
-| 3 | "When LMDB is unavailable, the system can fall back to CNX behavior" for in-RAM databases | There is no automatic switch. A vdisk `.cdx` goes to native CDX-V64, which does not maintain on edit. CNX must be asked for explicitly, and the CNX commands cannot yet build a container on the vdisk (F7). | R |
+| 3 | "When LMDB is unavailable, the system can fall back to CNX behavior" for in-RAM databases | There is no automatic switch. A vdisk `.cdx` goes to native CDX-V64, which does not maintain on edit. CNX must be asked for explicitly; the CNX commands could not build a container on the vdisk until F7 was fixed on 2026-12-08. | R |
 | 4 | Each tag is "typically" one field | Always exactly one field; the tag name IS the field name, checked at ADDTAG. No expressions, no FOR. | S |
 | 5 | Layout includes "optional table-bind metadata" | Declared only: read returns zeros, write is a no-op, validate always passes. Nothing binds a `.cnx` to its table. | S |
 | 6 | Persistence is for "pure RAM sessions where durability is not required" | Disk persistence landed in M2 (2026-08-01): save on close and COMMIT, shadow-paged, measured to survive a close. | R |
 | 7 | Upsert/erase maintain "the tag" | They maintain the selected tag; since 2026-12-04 the seam switches through every tag, so all tags are maintained. | R |
-| 8 | Header has a "tag count, dirty flags, etc." and a "page-aligned tag directory" | Correct, but the directory grows in place with no reserved room, so ADDTAG on a built container overwrites the first data block (F8). | R |
+| 8 | Header has a "tag count, dirty flags, etc." and a "page-aligned tag directory" | Correct for a new file, but the directory has no reserved room. Until F8 was fixed on 2026-12-08, ADDTAG on a built container overwrote the first data block; it now moves the directory to end of file, so `tagdir_offset` is page-aligned only until the first such move. | R |
 | 9 | Interrupted writes trigger a rebuild on the next open | True in source; the interrupted-save path has never been run (lane #44). PACK/ZAP/USE also raise the flag on purpose. | S |
-| 10 | Open Index API surfaces "seek" for CNX | `CnxBackend::seek` cannot locate a value; SEEK on a CNX order is a physical-order sequential scan. | S |
+| 10 | Open Index API surfaces "seek" for CNX | It did not work until 2026-12-08: `CnxBackend::seek` could not locate a value and SEEK on a CNX order was a physical-order scan. Since that day it is a binary search over the permutation on live values, used by SEEK, INDEXSEEK and the Open Index API (section 9). | R |
 | 11 | CDX "primarily fronts LMDB for disk-resident V64 tables" and native CDX-V64 "does not incrementally maintain" | Correct. Added: native CDX-V64 is the RUN8 twin of CNX, and it is what a vdisk `.cdx` uses. | S |
 | 12 | Explicit `.cnx` on V64 is allowed "(owner ruling ~2026-08-09)" | Exact date confirmed: owner decision in the AIF-099 ticket, commit `7011cba6a`, 2026-08-09. Warn, do not refuse; CDX/LMDB stays default. | R |
 | 13 | CNX "sits alongside" a 64-bit path and reports its ceiling via `maxRecordNumber()` | Correct, and stronger: the ceiling is enforced by a refusal at the single attach seam (`index_manager.cpp:306-347`). | S |
@@ -461,23 +520,41 @@ What it got wrong or overstated:
 New on 2026-12-08, recorded in the lane's findings register
 (`docs/maintenance/XIDX_TXN_02_PDLC_LANE_V1.md`, section 4):
 
-- **F7 -- the CNX command surface is not ramfs-aware.** `CNX` (all
-  subcommands that need an existing file), `REBUILD` and `SET CNX` test
-  existence with `fs::exists`, so a container on the vdisk is "not found"
-  immediately after `CNX CREATE` makes it. The file layer, the backend and
-  `SET ORDER` are ramfs-aware; these three files are not. The fix is the
-  `container_exists` pattern already in `cmd_setorder.cpp:124-131`. Not fixed. [R]
-- **F8 -- ADDTAG after a build corrupts the first tag.** The tag directory is
-  rewritten in place at offset 4096 and the first RUN1 block was appended
-  directly after it, so adding a second tag writes its 96-byte entry over that
-  block. Measured: `[CNX READ FAILED] tag=LNAME root=4192`, LIST falls back to
-  physical order, and `CNX WALK LNAME` prints `READ FAILED off=4192`; a REBUILD
-  heals it (`cnx_addtag_after_rebuild_probe.transcript.txt`). It stays hidden
-  when the first tag was edited since its build, because the save on the next
-  close appends a fresh block and repoints the tag
-  (`cnx_disk_probe.transcript.txt`, B1-B2). The earlier finding F6 ("CNX WALK
-  cannot read a RUN1 block it just wrote", `off=4192`) matches this exactly and
-  is probably the same defect. Not fixed. [R]
+- **F7 -- the CNX command surface was not ramfs-aware. FIXED 2026-12-08.**
+  `CNX` (all subcommands that need an existing file), `REBUILD` and `SET CNX`
+  tested existence with `fs::exists`, so a container on the vdisk was "not
+  found" immediately after `CNX CREATE` made it
+  (`cnx_vdisk_probe.transcript.txt`). Fix: the `container_exists` pattern of
+  `cmd_setorder.cpp:124-131` in all three (section 2.3 has the cites). Graded
+  by regression `CNX_VDISK` (RegressionValidator::CnxVdiskV1, 6 exact markers)
+  and CTest `dottalkpp_cnx_dev43_test`. Negative control, same day: the
+  tree built with the fix files at HEAD reads CV_T1/T3/T4/T6 `.F.` (T2 and T5
+  hold by coincidence of physical order). [R]
+- **F8 -- ADDTAG after a build corrupted the first tag. FIXED 2026-12-08.**
+  The tag directory was rewritten in place at offset 4096 and the first RUN1
+  block was appended directly after it, so adding a second tag wrote its
+  96-byte entry over that block: `[CNX READ FAILED] tag=LNAME root=4192`, LIST
+  fell back to physical order, and a REBUILD healed it
+  (`cnx_addtag_after_rebuild_probe.transcript.txt`). It stayed hidden when the
+  first tag was edited since its build, because the save on the next close
+  appended a fresh block and repointed the tag (`cnx_disk_probe.transcript.txt`,
+  B1-B2). Fix: the directory moves to end of file when growth would overwrite
+  data (section 3.2). The rerun of the same probe now reads
+  `[CNX READ RUN1] tag=LNAME entries=3` and lists in order
+  (`cnx_addtag_after_rebuild_probe.after_fix.transcript.txt`). Graded by
+  regression `CNX_ADDTAG` (RegressionValidator::CnxAddtagV1, 7 exact markers,
+  including a second growth after the directory has already moved) and the
+  same CTest (`dottalkpp_cnx_dev43_test`), which also fails on any `CNX READ FAILED` line. Negative control:
+  CA_T1 `.F.` and five `[CNX READ FAILED]` lines; the later markers hold only
+  because the order falls back, so CA_T1 is the arm that grades F8. [R]
+- **F6 is NOT F8 (corrected 2026-12-08).** This chapter first said F6 ("CNX
+  WALK cannot read a RUN1 block it just wrote", `off=4192`) was probably F8.
+  It is not: after the F8 fix the backend reads the block at 4192 and the order
+  is right, but `CNX WALK LNAME` still prints `READ FAILED off=4192`
+  (`cnx_addtag_after_rebuild_probe.after_fix.transcript.txt`). `walk_run1_node`
+  reads a fixed 256 bytes (`src/cli/cmd_cnx.cpp`, `READ FAILED off=`), and a
+  RUN1 block for a small table is far shorter, so the read runs past end of
+  file. A diagnostic-only defect; the data is sound. Not fixed. [R]
 - **Contradictory SET ORDER output.** When the attach fails, SET ORDER prints
   `SET ORDER: failed.` and then `SET ORDER: CNX TAG 'LNAME' (ASC)` (both
   probes). The order is not active; LIST says so. Cosmetic, misleading. [R]
@@ -494,19 +571,27 @@ pages with a checksum) is not started.
     regressions   CNXLIVE        cnx_realtime_index_proof.dts       8/8 markers true, 2026-12-08 (ungraded spec)
                   NULL_INDEX     null_index_regression.dts          PASS 31/31 (CNX 12), 2026-12-08
                   INDEX_X64_CNX  index_x64_cnx_smoke.dts            ran, advisories printed (ungraded spec)
-                  CNXPERSIST     cnx_persist_proof.dts              P1..P9 true, unregistered
-                  CNXBUF         cnx_realtime_buffer_proof.dts      not run here, unregistered
+                  CNXPERSIST     cnx_persist_proof.dts              P1..P9 true, unregistered (11/11 true after the F7/F8 fixes)
+                  CNXBUF         cnx_realtime_buffer_proof.dts      10 true + B1 .F. (B1 is OBSERVATIONAL by its own header), after the fixes, unregistered
+                  CNX_VDISK      cnx_vdisk_regression.dts           PASS 6/6, graded (CnxVdiskV1), explicit-run, F7
+                  CNX_ADDTAG     cnx_addtag_regression.dts          PASS 7/7, graded (CnxAddtagV1), explicit-run, F8
+                  CNX_SEEK       cnx_seek_regression.dts            PASS 12/12 + 3 INDEXSEEK lines, graded (CnxSeekV1), explicit-run, section 9
+
+    ctest         dottalkpp_cnx_dev43_test         src/tests/cnx_dev43_regressions_test.cmake  PASS 28/28 checks; fails on the pre-fix build
+                  dottalkpp_cnx_every_tag_test     src/tests/cnx_every_tag_test.cmake     PASS after the fixes
 
     probes        evidence/dev-43/cnx_disk_probe.dts                + .transcript.txt
                   evidence/dev-43/cnx_vdisk_probe.dts               + .transcript.txt
                   evidence/dev-43/cnx_vdisk_classic_probe.dts       + .transcript.txt
                   evidence/dev-43/cnx_addtag_after_rebuild_probe.dts + .transcript.txt
+                  evidence/dev-43/*.after_fix.transcript.txt        the vdisk and addtag probes rerun after F7/F8
+                  evidence/dev-43/cnx_fixes_f7_f8_2026-12-08.transcript.txt  the graded runs and the negative control
                   evidence/dev-43/cnx_regressions_2026-12-08.transcript.txt
 
     source        include/cnx/cnx.hpp, include/cnx/cnx_backend.hpp, include/cnx/cnx_document.hpp
                   src/cnx/cnx_file.cpp, src/cnx/cnx_document.cpp
                   src/xindex/cnx_backend.cpp, src/xindex/index_manager.cpp
-                  src/cli/cmd_cnx.cpp, cmd_setcnx.cpp, cmd_rebuild.cpp, cmd_reindex.cpp,
+                  src/cli/cmd_cnx.cpp, cmd_setcnx.cpp, cmd_rebuild.cpp, cmd_reindex.cpp, cmd_regression.cpp, cmd_indexseek.cpp,
                   cmd_setindex.cpp, cmd_setorder.cpp, cmd_seek.cpp, cmd_use.cpp
 
     lane records  docs/maintenance/XIDX_TXN_02_PDLC_LANE_V1.md   (the lane's authority)

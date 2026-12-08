@@ -80,6 +80,7 @@
 #include "xindex/index_manager.hpp"
 #include "xindex/attach.hpp"
 #include "xindex/cdx_backend.hpp"   // keyed range-seek fast path (seekRecnoUserKey)
+#include "cnx/cnx_backend.hpp"      // keyed lookup on a keyless CNX order (lowerBoundLive)
 #include "xindex/lmdb_key.hpp"      // numeric fields compare as numbers
 #include "xindex/null_key.hpp"      // AIF-169 P4: a NULL row never matches
 #include "textio.hpp"
@@ -385,6 +386,83 @@ static bool seek_via_cdx_active_order(xbase::DbArea& a,
     return true; // CDX path was used, but no exact match found
 }
 
+// SEEK under an active CNX order (2026-12-08, DEV-43 section 9). This used to
+// fall through to seek_via_sequential_scan: CNX stores no keys, and its
+// backend's seek could not locate a value. CnxBackend::lowerBoundLive now
+// binary-searches the permutation on live field values with the rules the
+// order itself was built by, so this lands in about log2(n) record reads.
+// Every landing is still confirmed here by compare_field_value, like the CDX
+// path. Returns false -- the caller scans -- whenever the keyed route cannot
+// vouch for its answer: no CNX backend live for this order, SEEK names a field
+// other than the active tag, a needle that does not derive under the field's
+// type, or a candidate that sorts below the needle (the two compare rules
+// disagreeing, which must never cost a wrong answer).
+static bool seek_via_cnx_active_order(xbase::DbArea& a,
+                                      int fld,
+                                      const std::string& fieldU,
+                                      const std::string& needleU,
+                                      bool allow_near,
+                                      int& found_recno,
+                                      int& near_recno) {
+    found_recno = 0;
+    near_recno = 0;
+
+    if (!orderstate::hasOrder(a) || !orderstate::isCnx(a)) return false;
+    const std::string tagU = upper_copy(orderstate::activeTag(a));
+    if (tagU.empty() || fieldU != tagU) return false;
+
+    auto& im = xindex::ensure_manager(a);
+    const auto* cnx = dynamic_cast<const xindex::CnxBackend*>(im.backend());
+    if (!cnx || upper_copy(cnx->activeTag()) != tagU) return false;
+
+    std::size_t pos = 0;
+    if (!cnx->lowerBoundLive(needleU, pos)) return false;
+
+    const std::size_t n = cnx->entryCount();
+    const bool asc = orderstate::isAscending(a);
+
+    xbase::cursor_hook::Guard suppress_cursor;
+
+    // From the bound forward: equal values first (lowest recno first, the same
+    // record the scan found), then the first greater value -- the ascending
+    // SET NEAR candidate. A deleted record can still be in the permutation (one
+    // deleted before the last build); skip it.
+    for (std::size_t i = pos; i < n; ++i) {
+        const int rn = static_cast<int>(cnx->recnoAt(i));
+        if (rn <= 0 || rn > a.recCount()) return false;
+        try {
+            if (!a.gotoRec(rn) || !a.readCurrent()) return false;
+            if (a.isDeleted()) continue;
+            const int cmp = compare_field_value(a, fld, needleU);
+            if (cmp == 0) { found_recno = rn; return true; }
+            if (cmp < 0) return false;          // rules disagree: let the scan answer
+            if (asc && allow_near) near_recno = rn;
+            break;
+        } catch (...) {
+            return false;
+        }
+    }
+
+    // Descending SET NEAR: the last value below the needle, which is the next
+    // record a descending walk meets after where the needle would be.
+    if (!asc && allow_near) {
+        for (std::size_t i = pos; i-- > 0; ) {
+            const int rn = static_cast<int>(cnx->recnoAt(i));
+            if (rn <= 0 || rn > a.recCount()) break;
+            try {
+                if (!a.gotoRec(rn) || !a.readCurrent()) break;
+                if (a.isDeleted()) continue;
+                near_recno = rn;
+                break;
+            } catch (...) {
+                break;
+            }
+        }
+    }
+
+    return true;   // keyed answer: no exact match
+}
+
 static bool seek_via_sequential_scan(xbase::DbArea& a,
                                      int fld,
                                      const std::string& needleU,
@@ -569,6 +647,11 @@ void cmd_SEEK(xbase::DbArea& a, std::istringstream& iss)
     // Prefer active CDX order when SEEK targets the active tag.
     if (orderstate::hasOrder(a) && orderstate::isCdx(a)) {
         routed = seek_via_cdx_active_order(a, fld, fieldU, needleU, allow_near, found_recno, near_recno);
+    }
+
+    // Active CNX order: keyed lookup over the permutation (DEV-43 section 9).
+    if (!routed && orderstate::hasOrder(a) && orderstate::isCnx(a)) {
+        routed = seek_via_cnx_active_order(a, fld, fieldU, needleU, allow_near, found_recno, near_recno);
     }
 
     // Fallback: sequential scan on field.

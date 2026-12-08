@@ -1,0 +1,133 @@
+datarun: staging D:\code\ccode\build\src\Release\dottalkpp.exe
+         chosen by timestamp from 9 candidate(s); built 0.5 min ago.
+         other candidate(s), newest first:
+           D:\code\ccode\build\test-work\cnx_every_tag\bin\dottalkpp.exe  (12/8/2026 11:46:51 AM)
+           D:\code\ccode\build\test-work\cnx_vdisk_addtag\bin\dottalkpp.exe  (12/8/2026 11:46:51 AM)
+           D:\code\ccode\build\test-work\inx_commit_routing\bin\dottalkpp.exe  (12/8/2026 10:01:04 AM)
+           D:\code\ccode\build\test-work\sqlsel_statement_result_seam\bin\dottalkpp.exe  (12/8/2026 10:01:04 AM)
+           D:\code\ccode\build\uidef-native\src\Release\dottalkpp.exe  (9/18/2026 11:05:01 AM)
+           D:\code\ccode\build\core-vcpkg\src\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\core-vcpkg\stage-proof\bin\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\src\Debug\dottalkpp.exe  (7/27/2026 2:04:15 PM)
+datarun: could NOT copy the freshly-built exe into the runtime bin -- the copy being run is STALE (0.9 min older than the build you just made).
+  reason : The process cannot access the file 'D:\code\ccode\dottalkpp\bin\dottalkpp.exe' because it is being used by another process.
+  built  : D:\code\ccode\build\src\Release\dottalkpp.exe  (12/08/2026 11:50:00)
+  running: D:\code\ccode\dottalkpp\bin\dottalkpp.exe  (12/08/2026 11:49:07)
+  A running process is holding it. Most likely the WORKBENCH (APPGUI):
+  its persistent bridge keeps one dottalkpp.exe alive for the whole
+  GUI session. Close the Workbench, or quit any other dottalkpp, and
+  re-run datarun to actually test the new build.
+[32mINIT: Paths
+  BIN        : D:\code\ccode\dottalkpp\bin
+  DATA       : D:\code\ccode\dottalkpp\data
+  DBF        : D:\code\ccode\dottalkpp\data\dbf
+  INDEXES    : D:\code\ccode\dottalkpp\data\indexes
+  LMDB       : D:\code\ccode\dottalkpp\data\lmdb
+  WORKSPACES : D:\code\ccode\dottalkpp\data\workspaces
+  SCHEMAS    : D:\code\ccode\dottalkpp\data\schemas
+  PROJECTS   : D:\code\ccode\dottalkpp\data\projects
+  SCRIPTS    : D:\code\ccode\dottalkpp\data\scripts
+  TESTS      : D:\code\ccode\dottalkpp\data\tests
+  HELP       : D:\code\ccode\dottalkpp\data\help
+  LOGS       : D:\code\ccode\dottalkpp\data\logs
+  SYS        : D:\code\ccode\dottalkpp\data\sys
+  TMP        : D:\code\ccode\dottalkpp\data\tmp
+INIT: processing system .ini D:\code\ccode\dottalkpp\bin\dottalkpp.ini
+INIT: processing user .ini D:\code\ccode\dottalkpp\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+dottalk++ beta 1.d, b5974a9a  (Dec 08 2026 11:49:07)
+DotTalk++ build Dec 08 2026 11:49:07
+SQLite available: 1, version: 3.50.4
+[0m         [33m*[0m
+[0m         [32m^[0m
+[0m        [32m^[31mo[32m^[0m
+[0m       [32m^^[36m#[32m^^[0m
+[0m      [32m^^^[33m*[32m^^^[0m
+[0m     [32m^^[33m+[32m^^^^^^[0m
+[0m    [32m^^^^^[31mo[32m^^^^^[0m
+[0m   [32m^^^[36m#[32m^^^^^[33m+[32m^^^[0m
+[0m  [32m^^[31mo[32m^^^^[33m*[32m^^^^^^^[0m
+[0m [32m^^^^^[33m+[32m^^^^^^[31mo[32m^^^^[0m
+[32m^^^^[36m#[32m^^^^[31mo[32m^^^^[33m+[32m^^^^[0m
+[0m         [37m|||[0m
+[0m         [37m|||[0m
+EDU_BIBLETALK: opened BibleTalk seed biblebase\bible_kjv_x64.sqlite
+BibleTalk Quote
+  Hosea 9:16
+  Ephraim is smitten, their root is dried up, they shall bear no fruit: yea, though they bring forth, yet will I slay even the beloved fruit of their womb.
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. . Echo is OFF
+. STOP_ON_ERROR: threshold set to OFF
+. CNXADD-PROBE-BEGIN
+. Created D:\code\ccode\dottalkpp\data\dbf\CNXADDP.dbf [X64]
+Opened D:\code\ccode\dottalkpp\data\dbf\CNXADDP.dbf with 0 records.
+. . . . . . . . . . CNX: created: "D:\code\ccode\dottalkpp\data\indexes\CNXADDP.cnx"
+. CNX ADDTAG: added 'LNAME'.
+. REINDEX CNX -> REBUILD
+CNX container: D:\code\ccode\dottalkpp\data\indexes\CNXADDP.cnx
+[CNX NO ROOT] tag=LNAME
+[VERIFY WRITE] tag=LNAME root=4192 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=LNAME recs=3 root=4192
+[CNX READ RUN1] tag=LNAME entries=3
+[CNX REBUILD COMPLETE]
+  [1] LNAME : OK
+REBUILD: done  OK=1  SKIP=0  FAIL=0
+. SET ORDER: advisory -- no .cdx container found; using existing CNX (LMDB-backed CDX is the preferred x64 index).
+[CNX READ RUN1] tag=LNAME entries=3
+SET ORDER: CNX TAG 'LNAME' (ASC)
+. C1 built, clean (expect ANDERSON, MILLER, ZEBRA)
+.       SID      LNAME                
+; ORDER: file 'D:\code\ccode\dottalkpp\data\indexes\CNXADDP.cnx'  TAG 'LNAME'  ASC
+     2 10       ANDERSON             
+     1 30       MILLER               
+     3 20       ZEBRA                
+3 cnx indexed record(s) (tag=LNAME) listed.
+Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
+. SET ORDER: cleared (physical order).
+. CNX ADDTAG: added 'SID'.
+. C2 after ADDTAG SID, no edits since REBUILD
+. SET CNX: attached "D:\code\ccode\dottalkpp\data\indexes\CNXADDP.cnx"
+. [CNX READ RUN1] tag=LNAME entries=3
+[CNX NO ROOT] tag=SID
+SET ORDER: CNX TAG 'LNAME' (ASC)
+.       SID      LNAME                
+; ORDER: file 'D:\code\ccode\dottalkpp\data\indexes\CNXADDP.cnx'  TAG 'LNAME'  ASC
+     2 10       ANDERSON             
+     1 30       MILLER               
+     3 20       ZEBRA                
+3 cnx indexed record(s) (tag=LNAME) listed.
+Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
+. CNX WALK: file="D:\code\ccode\dottalkpp\data\indexes\CNXADDP.cnx"  tag=LNAME  root_off=4192  stats_rec=3
+CNX WALK: page_size=4096
+READ FAILED off=4192
+. C3 SEEK under CNX order after REBUILD
+. REINDEX CNX -> REBUILD
+CNX container: D:\code\ccode\dottalkpp\data\indexes\CNXADDP.cnx
+[VERIFY WRITE] tag=LNAME root=4428 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=LNAME recs=3 root=4428
+[VERIFY WRITE] tag=SID root=4472 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=SID recs=3 root=4472
+[CNX READ RUN1] tag=LNAME entries=3
+[CNX READ RUN1] tag=SID entries=3
+[CNX REBUILD COMPLETE]
+  [1] LNAME : OK
+  [2] SID : OK
+REBUILD: done  OK=2  SKIP=0  FAIL=0
+. [CNX READ RUN1] tag=LNAME entries=3
+[CNX READ RUN1] tag=SID entries=3
+SET ORDER: CNX TAG 'LNAME' (ASC)
+. . Found at 1.
+. C3_seek_miller:.T.
+. CNXADD-PROBE-END
+. Closed.
+. ERASE: deleting 2 file(s) for table: CNXADDP
+  Deleted: CNXADDP.dbf
+  Deleted: CNXADDP.cnx
+ERASE complete. Deleted: 2, Failed: 0
+. SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini

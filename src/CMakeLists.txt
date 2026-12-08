@@ -638,6 +638,13 @@ if (BUILD_TESTING AND TARGET dottalkpp)
             "-DDOTTALKPP=$<TARGET_FILE:dottalkpp>"
             "-DWORK=${CMAKE_BINARY_DIR}/test-work/cnx_every_tag"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/cnx_every_tag_test.cmake")
+  # DEV-43: CNX on the vdisk (F7), ADDTAG on a built container (F8), keyed SEEK (s9).
+  add_test(NAME dottalkpp_cnx_dev43_test
+    COMMAND "${CMAKE_COMMAND}"
+            "-DDOTTALKPP=$<TARGET_FILE:dottalkpp>"
+            "-DWORK=${CMAKE_BINARY_DIR}/test-work/cnx_dev43"
+            "-DSCRIPTS=${CMAKE_SOURCE_DIR}/dottalkpp/data/scripts"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/cnx_dev43_regressions_test.cmake")
   endif()
 endif()
 

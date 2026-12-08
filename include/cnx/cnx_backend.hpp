@@ -71,7 +71,27 @@ public:
     // Classic CNX stores record numbers in 4 bytes -- 32-bit ceiling (RECNO64).
     std::uint64_t maxRecordNumber() const override { return UINT32_MAX; }
 
+    // Keyed lookup on a KEYLESS index (2026-12-08, DEV-43 section 9). A RUN1
+    // payload stores no keys, so this binary-searches the permutation and
+    // compares the value against the LIVE field of the record at each probe,
+    // through the same derive/compare rules rebuild and upsert use -- so a
+    // lookup can never disagree with the order. Returns a cursor from the
+    // lower bound (first entry not below the value) to the bottom; an empty
+    // cursor when the value cannot be located by key. A realtime DELETE takes
+    // a record out of the permutation (measured 2026-12-08: 6 entries -> 5),
+    // but one deleted before the last build may be in it: the caller skips
+    // deleted records.
     std::unique_ptr<Cursor> seek(const Key& key) const override;
+
+    // The lower bound itself, for callers that need to look either side of it
+    // (SEEK under SET NEAR on a descending order). False -- caller falls back
+    // to a scan -- when there is no active tag, the tag names no field, the
+    // index is stale, the value does not derive under the field's type (a
+    // blank needle, text for a numeric field, a date that is not YYYYMMDD), or
+    // a probe cannot be read. Leaves the record pointer where it found it.
+    bool lowerBoundLive(const std::string& value, std::size_t& out_pos) const;
+    std::size_t entryCount() const;
+    RecNo recnoAt(std::size_t pos) const;   // 0 when pos is out of range
     std::unique_ptr<Cursor> scan(const Key& low, const Key& high) const override;
 
     // REQUIRED by ITagBackend

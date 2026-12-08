@@ -80,14 +80,26 @@
 #include "cli/table_state.hpp"
 
 #include "workarea_util.hpp"
+#include "xbase/ramfs.hpp"
 #include <cctype>
 #include <filesystem>
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <system_error>
 #include <vector>
 
 namespace fs = std::filesystem;
+
+// F7 (2026-12-08): a .cnx under a mounted ramfs root lives only in RAM, so a
+// plain fs::exists said "CNX not found" for a container CNX CREATE had just
+// made on the vdisk. Ask the ramfs registry first, as cmd_cdx/cmd_setorder do.
+static bool cnx_container_exists(const fs::path& p)
+{
+    if (xbase::ramfs::is_virtual(p.string())) return xbase::ramfs::exists(p.string());
+    std::error_code ec;
+    return fs::exists(p, ec);
+}
 
 // Is the attached container the one REBUILD was asked to rebuild?
 //
@@ -212,7 +224,7 @@ void cmd_REBUILD(xbase::DbArea& A, std::istringstream& in)
     if (!arg.empty()) cnx_path = resolve_cnx_token(arg);
     else              cnx_path = default_cnx_for_open_table(A);
 
-    if (!fs::exists(cnx_path)) {
+    if (!cnx_container_exists(cnx_path)) {
         cli::cmdout::print_prefixed_message("REBUILD", dottalk::helpdata::MessageId::RebuildCnxNotFoundText,
             {{"path", cnx_path.string()}});
         return;

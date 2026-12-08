@@ -1,0 +1,131 @@
+DEV-43 F7/F8 fixes and keyed SEEK under CNX (section 9) -- evidence
+Windows 11, MSVC Release, build\src\Release\dottalkpp.exe, via ./datarun.ps1 (no STALE warning), 2026-12-08.
+Tree: development at b5974a9a5 plus the uncommitted slice (cnx_file.cpp, cmd_cnx.cpp, cmd_rebuild.cpp,
+cmd_setcnx.cpp, cnx_backend.cpp/.hpp, cmd_seek.cpp, cmd_indexseek.cpp, cmd_regression.cpp).
+
+=== 1. Graded runs: REGRESSION RUN CNX_VDISK, CNX_ADDTAG, CNX_SEEK, CNXLIVE, NULL_INDEX ===
+CV_T1_rebuild_on_vdisk_top_is_ANDERSON:.T.
+CV_T2_realtime_top_is_AAAAA:.T.
+CV_T3_second_is_ANDERSON:.T.
+CV_T4_bottom_is_ZEBRA:.T.
+CV_T5_rebuild_agrees_top_is_AAAAA:.T.
+CV_T6_reopen_in_ram_second_is_AAAAB:.T.
+TRUE MARKERS CNX_VDISK: PASS -- 6 exact marker(s), all true and in order.
+CNX_VDISK: PASS
+CA_T1_lname_survives_addtag_top_is_ANDERSON:.T.
+CA_T2_lname_survives_addtag_bottom_is_ZEBRA:.T.
+CA_T3_new_sid_tag_builds_top_is_10:.T.
+CA_T4_lname_after_rebuild_top_is_ANDERSON:.T.
+CA_T5_second_growth_lname_top_is_ANDERSON:.T.
+CA_T6_second_growth_sid_top_is_10:.T.
+CA_T7_third_tag_builds_top_is_AUSTIN:.T.
+TRUE MARKERS CNX_ADDTAG: PASS -- 7 exact marker(s), all true and in order.
+CNX_ADDTAG: PASS
+CS_T1_dup_lands_lowest_recno_AUSTIN:.T.
+CS_T2_case_blind_AUSTIN:.T.
+CS_T3_first_in_order_SEATTLE:.T.
+CS_T4_miss_leaves_cursor_MILLER:.T.
+CS_T5_near_next_value_AUSTIN:.T.
+CS_T6_deleted_dup_skipped_CHICAGO:.T.
+CS_T7_realtime_edit_found_ELPASO:.T.
+CS_T8_replaced_value_misses_MILLER:.T.
+INDEXSEEK(): 4
+INDEXSEEK(): 0
+INDEXSEEK(): 2
+CS_T9_numeric_tag_BOSTON:.T.
+CS_T10_numeric_by_value_BOSTON:.T.
+CS_T11_off_tag_field_scans_SMITH:.T.
+CS_T12_desc_near_MILLER:.T.
+TRUE MARKERS CNX_SEEK: PASS -- 12 exact marker(s), all true and in order.
+INDEXSEEK LINES CNX_SEEK: PASS -- 3 exact line(s), in order.
+CNX_SEEK: PASS
+L_T1_record_carries_new_value:.T.
+L_T2_realtime_order_top_is_AAAAA:.T.
+L_T3_second_row_is_ANDERSON:.T.
+L_T4_bottom_is_ZEBRA:.T.
+L_T5_seek_reaches_moved_record:.T.
+L_T6_rebuild_agrees_with_realtime:.T.
+CNXLIVE: not graded  (it ran, and NOTHING checked it)
+TRUE MARKERS NULL_INDEX: PASS -- 31 exact marker(s), all true and in order.
+NULL_INDEX: PASS -- 31/31 markers: LMDB CDX 13, CNX 12, native CDX 6.
+NULL_INDEX: PASS
+
+=== 2. REGRESSION CURATED SUITE QUIET (same tree, before the last summary-string-only edit) ===
+REGRESSION CURATED SUITE SUMMARY
+============================================================
+specs run      : 39
+passed         : 39
+FAILED         : 0
+UNMEASURED     : 0
+not graded     : 0
+isolation arm  : BEFORE ok, AFTER ok
+
+VERDICT: PASS
+
+=== 3. cnx_persist_proof.dts (CNXPERSIST) ===
+P_G0_seek_works_before_edit:.T.
+P_G1_baseline_top_is_ANDERSON:.T.
+P1_maintained_in_memory_top_is_AAAAA:.T.
+P2_survives_close_top_is_AAAAA:.T.
+P3_second_is_ANDERSON:.T.
+P4_bottom_is_ZEBRA:.T.
+P5_seek_reaches_moved_record:.T.
+P6_rebuild_agrees_with_persisted:.T.
+P7_rebuild_agrees_at_tail:.T.
+P8_idempotent_close_top_is_AAAAA:.T.
+P9_idempotent_close_tail_is_ZEBRA:.T.
+
+=== 4. cnx_realtime_buffer_proof.dts (CNXBUF; B1 is OBSERVATIONAL per its header) ===
+B_G0_seek_works_before_buffer:.T.
+B_G1_baseline_top_is_ANDERSON:.T.
+B1_OBSERVE_order_moved_before_commit:.F.
+B2_after_commit_top_is_AAAAA:.T.
+B3_after_commit_second_is_ANDERSON:.T.
+B4_after_commit_bottom_is_ZEBRA:.T.
+B4b_reorder_without_rebuild_top_is_AAAAA:.T.
+B5_rebuild_agrees_with_buffered_realtime:.T.
+B6a_rollback_restored_record:.T.
+B6b_rollback_left_order_intact:.T.
+B7_rebuild_agrees_after_rollback:.T.
+
+=== 5. CTest (ctest -C Release -R cnx_dev43|cnx_every_tag) ===
+dottalkpp_cnx_every_tag_test ... Passed
+dottalkpp_cnx_dev43_test ....... Passed   (CNX_DEV43: PASS -- 28 of 28 checks)
+
+=== 6. Negative control: same tree with the F7/F8 fix files at HEAD and no keyed SEEK (pre-change exe) ===
+--- vdisk arm (the CTest stopped FATAL at CV_T1):
+CV_T1_rebuild_on_vdisk_top_is_ANDERSON:.F.
+CV_T2_realtime_top_is_AAAAA:.T.
+CV_T3_second_is_ANDERSON:.F.
+CV_T4_bottom_is_ZEBRA:.F.
+CV_T5_rebuild_agrees_top_is_AAAAA:.T.
+CV_T6_reopen_in_ram_second_is_AAAAB:.F.
+--- addtag arm:
+[CNX READ FAILED] tag=LNAME 
+CA_T1_lname_survives_addtag_top_is_ANDERSON:.F.
+CA_T2_lname_survives_addtag_bottom_is_ZEBRA:.T.
+CA_T3_new_sid_tag_builds_top_is_10:.T.
+CA_T4_lname_after_rebuild_top_is_ANDERSON:.T.
+[CNX READ FAILED] tag=LNAME 
+[CNX READ FAILED] tag=SID 
+CA_T5_second_growth_lname_top_is_ANDERSON:.T.
+[CNX READ FAILED] tag=LNAME 
+[CNX READ FAILED] tag=SID 
+CA_T6_second_growth_sid_top_is_10:.T.
+CA_T7_third_tag_builds_top_is_AUSTIN:.T.
+--- seek arm:
+CS_T1_dup_lands_lowest_recno_AUSTIN:.T.
+CS_T2_case_blind_AUSTIN:.T.
+CS_T3_first_in_order_SEATTLE:.T.
+CS_T4_miss_leaves_cursor_MILLER:.T.
+CS_T5_near_next_value_AUSTIN:.F.
+CS_T6_deleted_dup_skipped_CHICAGO:.T.
+CS_T7_realtime_edit_found_ELPASO:.T.
+CS_T8_replaced_value_misses_MILLER:.T.
+INDEXSEEK(): 0
+INDEXSEEK(): 0
+INDEXSEEK(): 0
+CS_T9_numeric_tag_BOSTON:.T.
+CS_T10_numeric_by_value_BOSTON:.T.
+CS_T11_off_tag_field_scans_SMITH:.T.
+CS_T12_desc_near_MILLER:.F.
