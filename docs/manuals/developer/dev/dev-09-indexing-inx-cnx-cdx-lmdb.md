@@ -36,7 +36,9 @@ teaching-facing surfaces.
 Current families to preserve clearly:
 
 - `INX` for single-index educational and compatibility work
-- `CNX` for x32/VFP-family structural indexing
+- `CNX` for x32/VFP-family structural indexing, and by explicit request on x64
+  tables (owner ruling 2026-08-09). Design, format, maintenance and known gaps:
+  DEV-43, `dev-43-cnx-container.md`.
 - `CDX` as the multi-tag logical container
 - `LMDB` as the x64 physical backend under CDX
 - `SCX` / `SIX` as local or student index-lab seams that demonstrate open

@@ -1,0 +1,116 @@
+# transcript: cnx_disk_probe.dts
+# host: Windows 11, MSVC Release build/src/Release/dottalkpp.exe built 2026-12-08 10:01 (git d998a7f0 per banner), run via ./datarun.ps1 -AppArgs --script, 2026-12-08
+# trimmed: startup banner and path table removed; everything from the BEGIN marker on is verbatim
+. . . . CNXDOCD-PROBE-BEGIN
+. . Created D:\code\ccode\dottalkpp\data\dbf\CNXDOCD.dbf [X64]
+Opened D:\code\ccode\dottalkpp\data\dbf\CNXDOCD.dbf with 0 records.
+. . . . . . . . . . . . . . . CNX: created: "D:\code\ccode\dottalkpp\data\indexes\CNXDOCD.cnx"
+. CNX ADDTAG: added 'LNAME'.
+. REINDEX CNX -> REBUILD
+CNX container: D:\code\ccode\dottalkpp\data\indexes\CNXDOCD.cnx
+[CNX NO ROOT] tag=LNAME
+[VERIFY WRITE] tag=LNAME root=4192 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=LNAME recs=5 root=4192
+[CNX READ RUN1] tag=LNAME entries=5
+[CNX REBUILD COMPLETE]
+  [1] LNAME : OK
+REBUILD: done  OK=1  SKIP=0  FAIL=0
+. SET ORDER: advisory -- no .cdx container found; using existing CNX (LMDB-backed CDX is the preferred x64 index).
+[CNX READ RUN1] tag=LNAME entries=5
+SET ORDER: CNX TAG 'LNAME' (ASC)
+. A1 baseline LNAME order (expect blank,anderson,MILLER,young,Zebra)
+.       SID      LNAME                
+; ORDER: file 'D:\code\ccode\dottalkpp\data\indexes\CNXDOCD.cnx'  TAG 'LNAME'  ASC
+     4 40                            
+     2 10       anderson             
+     1 30       MILLER               
+     5 5        young                
+     3 20       Zebra                
+5 cnx indexed record(s) (tag=LNAME) listed (limit 20). Use LIST ALL to show more.
+Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
+. . . A2 after REPLACE rec1 -> AAAAA, no rebuild (expect blank,AAAAA,anderson,young,Zebra)
+.       SID      LNAME                
+; ORDER: file 'D:\code\ccode\dottalkpp\data\indexes\CNXDOCD.cnx'  TAG 'LNAME'  ASC
+     1 30       AAAAA                
+     2 10       anderson             
+     5 5        young                
+     3 20       Zebra                
+4 cnx indexed record(s) (tag=LNAME) listed (limit 20). Use LIST ALL to show more.
+Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
+. . . . A3 after APPEND Mmm with order attached
+.       SID      LNAME                
+; ORDER: file 'D:\code\ccode\dottalkpp\data\indexes\CNXDOCD.cnx'  TAG 'LNAME'  ASC
+     6 50       Mmm                  
+     5 5        young                
+     3 20       Zebra                
+3 cnx indexed record(s) (tag=LNAME) listed (limit 20). Use LIST ALL to show more.
+Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
+. B1 ADDTAG SID on a container whose LNAME block is already written
+.   [1] LNAME
+. CNX ADDTAG: added 'SID'.
+.   [1] LNAME
+  [2] SID
+. [CNX SAVE] tag=LNAME recs=6 root=4288
+SET ORDER: cleared (physical order).
+. SET CNX: attached "D:\code\ccode\dottalkpp\data\indexes\CNXDOCD.cnx"
+. [CNX READ RUN1] tag=LNAME entries=6
+[CNX NO ROOT] tag=SID
+SET ORDER: CNX TAG 'LNAME' (ASC)
+. B2 LNAME order read back after ADDTAG, before REBUILD
+.       SID      LNAME                
+; ORDER: file 'D:\code\ccode\dottalkpp\data\indexes\CNXDOCD.cnx'  TAG 'LNAME'  ASC
+     4 40                            
+     1 30       AAAAA                
+     2 10       anderson             
+     6 50       Mmm                  
+     5 5        young                
+     3 20       Zebra                
+6 cnx indexed record(s) (tag=LNAME) listed (limit 20). Use LIST ALL to show more.
+Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
+. REINDEX CNX -> REBUILD
+CNX container: D:\code\ccode\dottalkpp\data\indexes\CNXDOCD.cnx
+[VERIFY WRITE] tag=LNAME root=4344 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=LNAME recs=6 root=4344
+[VERIFY WRITE] tag=SID root=4400 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=SID recs=6 root=4400
+[CNX READ RUN1] tag=LNAME entries=6
+[CNX READ RUN1] tag=SID entries=6
+[CNX REBUILD COMPLETE]
+  [1] LNAME : OK
+  [2] SID : OK
+REBUILD: done  OK=2  SKIP=0  FAIL=0
+. [CNX READ RUN1] tag=LNAME entries=6
+[CNX READ RUN1] tag=SID entries=6
+SET ORDER: CNX TAG 'LNAME' (ASC)
+. B3 LNAME order after REBUILD
+.       SID      LNAME                
+; ORDER: file 'D:\code\ccode\dottalkpp\data\indexes\CNXDOCD.cnx'  TAG 'LNAME'  ASC
+     4 40                            
+     1 30       AAAAA                
+     2 10       anderson             
+     6 50       Mmm                  
+     5 5        young                
+     3 20       Zebra                
+6 cnx indexed record(s) (tag=LNAME) listed (limit 20). Use LIST ALL to show more.
+Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
+. [CNX READ RUN1] tag=LNAME entries=6
+[CNX READ RUN1] tag=SID entries=6
+SET ORDER: CNX TAG 'SID' (ASC)
+. B4 SID numeric order after REBUILD (expect 5,10,20,30,40,50)
+.       SID      LNAME                
+; ORDER: file 'D:\code\ccode\dottalkpp\data\indexes\CNXDOCD.cnx'  TAG 'SID'  ASC
+     5 5        young                
+     2 10       anderson             
+     3 20       Zebra                
+     1 30       AAAAA                
+     4 40                            
+     6 50       Mmm                  
+6 cnx indexed record(s) (tag=SID) listed (limit 20). Use LIST ALL to show more.
+Cursor: Area 0 of 0 ... 511  Physical Recno 6, Logical Row 6
+. CNXDOCD-PROBE-END
+. Closed.
+. ERASE: deleting 2 file(s) for table: CNXDOCD
+  Deleted: CNXDOCD.dbf
+  Deleted: CNXDOCD.cnx
+ERASE complete. Deleted: 2, Failed: 0
+. . . SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini

@@ -1,9 +1,9 @@
 // @dottalk.file v1
 // subsystem: xindex
 // layer: helper
-// owns: 
+// owns: the CNX index backend: ordering, realtime maintenance, save (DEV-43)
 // project: project.x64base.runtime
-// lane: 
+// lane: XIDX-TXN-02
 // owner: member.derald
 // status: supported
 

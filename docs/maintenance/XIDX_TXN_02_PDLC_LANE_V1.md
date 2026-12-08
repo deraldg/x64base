@@ -261,7 +261,30 @@ mechanism being production-grade. They were deliberately deferred, not missed.
         readable and CnxDocument loads without trouble. Diagnostic only, but it
         failed in the one situation where a diagnostic was the point.
 
+    F7  the CNX command surface is not ramfs-aware
+        runtime-observed 2026-12-08 (Windows, MSVC Release) -- NOT FIXED
+        CNX CREATE makes the container on the vdisk, then CNX ADDTAG, REBUILD
+        and SET CNX report it "file not found": cmd_cnx.cpp:128-131,
+        cmd_rebuild.cpp:215 and cmd_setcnx.cpp:137 test plain fs::exists,
+        where cmd_cdx.cpp and cmd_setorder.cpp consult the ramfs registry
+        first. So the RAM case this lane was opened for is blocked at the
+        command layer; every realtime proof so far is on DISK. Evidence:
+        docs/manuals/developer/evidence/dev-43/cnx_vdisk_probe.transcript.txt.
+
+    F8  ADDTAG on a built container overwrites the first tag's RUN1 block
+        runtime-observed 2026-12-08 (Windows, MSVC Release) -- NOT FIXED
+        write_tagdir rewrites the directory in place at tagdir_offset (4096)
+        with no reserved room, and the first RUN1 block was appended right
+        after one 96-byte entry (root 4192). A second entry lands on it:
+        "[CNX READ FAILED] tag=LNAME root=4192", order falls back to physical,
+        until the next REBUILD. Masked when the first tag was edited since its
+        build (the close-save repoints it). F6 ("READ FAILED off=4192") is
+        very probably this defect. Evidence:
+        docs/manuals/developer/evidence/dev-43/cnx_addtag_after_rebuild_probe.transcript.txt.
+
 Full analysis of F1-F3: `OPEN_INDEX_API_XIDX_TXN_02_CAPABILITY_FINDINGS_V1_20260801.md`.
+Design reference for the container and backend: DEV-43,
+`docs/manuals/developer/dev/dev-43-cnx-container.md` (2026-12-08).
 
 **Note the shape F1, F3 and F4 share:** an expensive operation standing in for a
 rebind, losing correct state on the way. THREE independent instances in one
@@ -291,7 +314,9 @@ ordering, and this lane has the scar to show it.
     #43  register CNXPERSIST, CNXBUF and VUREPCNX in cmd_regression.cpp
     #44  crash-recovery proof for CNX_HDRF_DIRTY
     #45  F5 -- BOTTOM vs the CNX order on a numeric tag (outside this lane)
-    #46  F6 -- CNX WALK on RUN1 (outside this lane)
+    #46  F6 -- CNX WALK on RUN1 (outside this lane); probably F8, re-test after F8
+    #47  F7 -- make CNX, REBUILD and SET CNX existence checks ramfs-aware
+    #48  F8 -- reserve tag-directory room, or relocate the directory, on ADDTAG
 
     CLOSED 2026-08-01:
     #31  CNX disk persistence -- M2, runtime-proven

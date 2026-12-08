@@ -956,9 +956,24 @@ parts:
     proof_label: source-evidenced
     status: exists
 
+  - id: dev-43
+    order: 100
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-43 CNX: the Keyless Permutation Index Container"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-43-cnx-container.md
+    source_file: docs/manuals/developer/dev/dev-43-cnx-container.md
+    proof_label: source-evidenced
+    status: exists
+    note: "DRAFT 2026-12-08, owner review pending. Child of dev-09; evidence in docs/manuals/developer/evidence/dev-43/. Spine command reference moved from order 100 to 101 to keep orders unique."
+
   # ===================== SPINE (generated reference) =====================
   - id: spine-command-reference
-    order: 100
+    order: 101
     kind: spine
     class: generated
     direction: S-impl

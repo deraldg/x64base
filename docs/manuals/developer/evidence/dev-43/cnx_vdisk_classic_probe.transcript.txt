@@ -1,0 +1,61 @@
+# transcript: cnx_vdisk_classic_probe.dts
+# host: Windows 11, MSVC Release build/src/Release/dottalkpp.exe (banner d998a7f0), ./datarun.ps1 -AppArgs --script, 2026-12-08
+# trimmed: startup banner and path table removed; everything from the BEGIN marker on is verbatim
+. CNXDOC-PROBE-BEGIN
+. VDISK: note: RAM root  = D:\code\ccode\dottalkpp\data\ram  [mounted]
+VDISK: note: RAM bytes = 0 (0 B)
+VDISK: note: RAM files = 0
+. CREATE failed: in-memory (mem) tables require X64 in M1
+. APPEND: No table is currently open.
+. REPLACE: no file open.
+. REPLACE: no file open.
+. APPEND: No table is currently open.
+. REPLACE: no file open.
+. REPLACE: no file open.
+. APPEND: No table is currently open.
+. REPLACE: no file open.
+. REPLACE: no file open.
+. APPEND: No table is currently open.
+. REPLACE: no file open.
+. APPEND: No table is currently open.
+. REPLACE: no file open.
+. REPLACE: no file open.
+. CNX: created: "D:\code\ccode\dottalkpp\data\ram\indexes\table.cnx"
+. CNX ADDTAG: no file open. A tag names a FIELD, so the table must be open to check it exists. REBUILD requires one too.
+. REBUILD: no table open.
+. SET ORDER: no table open in target area.
+. A1 baseline LNAME order (expect blank,anderson,MILLER,young,Zebra)
+. No table open.
+. GO: no file open.
+. REPLACE: no file open.
+. A2 after REPLACE rec1 -> AAAAA, no rebuild (expect blank,AAAAA,anderson,young,Zebra)
+. No table open.
+. APPEND: No table is currently open.
+. REPLACE: no file open.
+. REPLACE: no file open.
+. A3 after APPEND Mmm with order attached
+. No table open.
+. B1 ADDTAG SID on a container whose LNAME block is already written
+. CNX: file not found: "D:\code\ccode\dottalkpp\data\ram\indexes\table.cnx"
+. CNX ADDTAG: no file open. A tag names a FIELD, so the table must be open to check it exists. REBUILD requires one too.
+. CNX: file not found: "D:\code\ccode\dottalkpp\data\ram\indexes\table.cnx"
+. SET ORDER: no table open in target area.
+. SET CNX: file not found: D:\code\ccode\dottalkpp\data\ram\indexes\table.cnx
+. SET ORDER: no table open in target area.
+. B2 LNAME order read back after ADDTAG, before REBUILD
+. No table open.
+. REBUILD: no table open.
+. SET ORDER: no table open in target area.
+. B3 LNAME order after REBUILD
+. No table open.
+. SET ORDER: no table open in target area.
+. B4 SID numeric order after REBUILD (expect 5,10,20,30,40,50)
+. No table open.
+. CNXDOC-PROBE-END
+. Closed.
+. VDISK: note: RAM root  = D:\code\ccode\dottalkpp\data\ram  [mounted]
+VDISK: note: RAM bytes = 56 (56 B)
+VDISK: note: RAM files = 1
+VDISK: note:   d:\code\ccode\dottalkpp\data\ram\indexes\table.cnx
+. VDISK: note: RAM disk unmounted; all RAM files dropped
+. SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini

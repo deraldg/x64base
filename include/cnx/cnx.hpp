@@ -1,9 +1,9 @@
 // @dottalk.file v1
 // subsystem: cnx
 // layer: header
-// owns: 
+// owns: the CNX container format: header, tag directory, raw block I/O (DEV-43)
 // project: project.x64base.runtime
-// lane: 
+// lane: XIDX-TXN-02
 // owner: member.derald
 // status: supported
 

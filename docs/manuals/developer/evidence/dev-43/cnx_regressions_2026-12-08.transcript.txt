@@ -1,0 +1,104 @@
+# transcript: REGRESSION RUN CNXLIVE / INDEX_X64_CNX / NULL_INDEX, then DO cnx_persist_proof (unregistered CNXPERSIST)
+# host: Windows 11, MSVC Release, same build as the probes, 2026-12-08
+# trimmed: grep of marker, PASS/grade and REBUILD lines only; L3 catalog-isolation arm lines removed
+Valid Index/Indices   : CDX, CNX
+Valid Index/Indices   : CDX, CNX
+Valid Index/Indices   : CDX, CNX
+Valid Index/Indices   : CDX, CNX
+REGRESSION: running CNXLIVE
+REBUILD: done  OK=1  SKIP=0  FAIL=0
+L_G0_seek_works_before_mutation:.T.
+L_G1_baseline_top_is_ANDERSON:.T.
+L_T1_record_carries_new_value:.T.
+L_T2_realtime_order_top_is_AAAAA:.T.
+L_T3_second_row_is_ANDERSON:.T.
+L_T4_bottom_is_ZEBRA:.T.
+L_T5_seek_reaches_moved_record:.T.
+REBUILD: done  OK=1  SKIP=0  FAIL=0
+L_T6_rebuild_agrees_with_realtime:.T.
+Valid Index/Indices   : CDX, CNX
+Valid Index/Indices   : CDX, CNX
+Valid Index/Indices   : CDX, CNX
+Valid Index/Indices   : CDX, CNX
+  CNXLIVE: not graded  (it ran, and NOTHING checked it)
+Valid Index/Indices   : CDX, CNX
+Valid Index/Indices   : CDX, CNX
+Valid Index/Indices   : CDX, CNX
+Valid Index/Indices   : CDX, CNX
+REGRESSION: running INDEX_X64_CNX
+Valid Index/Indices   : CDX, CNX
+Valid Index/Indices   : CDX, CNX
+REBUILD: done  OK=2  SKIP=0  FAIL=0
+; --- SCOPE A: EXPLICIT .cnx ATTACH (advisory, NOT refusal) ---
+SET INDEX: advisory -- LMDB-backed CDX is the preferred index for x64 tables; attaching CNX as explicitly requested.
+SET ORDER: advisory -- LMDB-backed CDX is the preferred index for x64 tables; using CNX as explicitly requested.
+REBUILD: done  OK=2  SKIP=0  FAIL=0
+Valid Index/Indices   : CDX, CNX
+SET ORDER: advisory -- no .cdx container found; using existing CNX (LMDB-backed CDX is the preferred x64 index).
+Valid Index/Indices   : CDX, CNX
+SET INDEX: advisory -- LMDB-backed CDX is the preferred index for x64 tables; attaching CNX as explicitly requested.
+Valid Index/Indices   : CDX, CNX
+Valid Index/Indices   : CDX, CNX
+Valid Index/Indices   : CDX, CNX
+Valid Index/Indices   : CDX, CNX
+  INDEX_X64_CNX: not graded  (it ran, and NOTHING checked it)
+Valid Index/Indices   : CDX, CNX
+Valid Index/Indices   : CDX, CNX
+Valid Index/Indices   : CDX, CNX
+Valid Index/Indices   : CDX, CNX
+REGRESSION: running NULL_INDEX
+NX_L1_lmdb_top_is_the_first_null:.T.
+NX_L2_lmdb_top_reads_null:.T.
+NX_L4_lmdb_blank_is_the_lowest_value_after_the_nulls:.T.
+NX_L5_lmdb_bottom_is_bravo:.T.
+NX_L6_lmdb_desc_top_is_bravo:.T.
+NX_L7_lmdb_desc_bottom_is_a_null:.T.
+NX_L8_lmdb_seek_lands_on_alpha:.T.
+NX_L9_lmdb_blank_to_null_moved_the_row:.T.
+NX_L10_lmdb_null_to_value_is_found_by_seek:.T.
+NX_L11_lmdb_top_after_edits_is_rec3:.T.
+NX_L12_lmdb_rebuild_agrees_top:.T.
+NX_L13_lmdb_rebuild_agrees_second:.T.
+REBUILD: done  OK=1  SKIP=0  FAIL=0
+SET ORDER: advisory -- no .cdx container found; using existing CNX (LMDB-backed CDX is the preferred x64 index).
+NX_C1_cnx_top_is_the_first_null:.T.
+NX_C2_cnx_top_reads_null:.T.
+NX_C3_cnx_second_is_the_other_null:.T.
+NX_C4_cnx_blank_follows_the_nulls:.T.
+NX_C5_cnx_bottom_is_bravo:.T.
+NX_C6_cnx_desc_bottom_is_a_null:.T.
+NX_C7_cnx_seek_lands_on_alpha:.T.
+NX_C8_cnx_blank_to_null_moved_the_row:.T.
+NX_C9_cnx_null_to_value_is_found_by_seek:.T.
+NX_C10_cnx_top_after_edits_is_rec3:.T.
+REBUILD: done  OK=1  SKIP=0  FAIL=0
+NX_C11_cnx_rebuild_agrees_top:.T.
+NX_C12_cnx_rebuild_agrees_second:.T.
+NX_N1_native_top_is_the_first_null:.T.
+NX_N2_native_second_is_the_other_null:.T.
+NX_N3_native_blank_follows_the_nulls:.T.
+NX_N4_native_bottom_is_bravo:.T.
+NX_N5_native_desc_bottom_is_a_null:.T.
+NX_N6_native_rebuild_keys_the_new_null:.T.
+TRUE MARKERS NULL_INDEX: PASS -- 31 exact marker(s), all true and in order.
+NULL_INDEX: PASS -- 31/31 markers: LMDB CDX 13, CNX 12, native CDX 6.
+Valid Index/Indices   : CDX, CNX
+Valid Index/Indices   : CDX, CNX
+Valid Index/Indices   : CDX, CNX
+Valid Index/Indices   : CDX, CNX
+  NULL_INDEX: PASS
+REBUILD: done  OK=1  SKIP=0  FAIL=0
+P_G0_seek_works_before_edit:.T.
+P_G1_baseline_top_is_ANDERSON:.T.
+P1_maintained_in_memory_top_is_AAAAA:.T.
+Valid Index/Indices   : CNX, INX
+P2_survives_close_top_is_AAAAA:.T.
+P3_second_is_ANDERSON:.T.
+P4_bottom_is_ZEBRA:.T.
+P5_seek_reaches_moved_record:.T.
+REBUILD: done  OK=1  SKIP=0  FAIL=0
+P6_rebuild_agrees_with_persisted:.T.
+P7_rebuild_agrees_at_tail:.T.
+Valid Index/Indices   : CNX, INX
+P8_idempotent_close_top_is_AAAAA:.T.
+P9_idempotent_close_tail_is_ZEBRA:.T.

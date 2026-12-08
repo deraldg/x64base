@@ -1,0 +1,71 @@
+# transcript: cnx_addtag_after_rebuild_probe.dts
+# host: Windows 11, MSVC Release build/src/Release/dottalkpp.exe built 2026-12-08 10:01 (git d998a7f0 per banner), run via ./datarun.ps1 -AppArgs --script, 2026-12-08
+# trimmed: startup banner and path table removed; everything from the BEGIN marker on is verbatim
+. CNXADD-PROBE-BEGIN
+. Created D:\code\ccode\dottalkpp\data\dbf\CNXADDP.dbf [X64]
+Opened D:\code\ccode\dottalkpp\data\dbf\CNXADDP.dbf with 0 records.
+. . . . . . . . . . CNX: created: "D:\code\ccode\dottalkpp\data\indexes\CNXADDP.cnx"
+. CNX ADDTAG: added 'LNAME'.
+. REINDEX CNX -> REBUILD
+CNX container: D:\code\ccode\dottalkpp\data\indexes\CNXADDP.cnx
+[CNX NO ROOT] tag=LNAME
+[VERIFY WRITE] tag=LNAME root=4192 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=LNAME recs=3 root=4192
+[CNX READ RUN1] tag=LNAME entries=3
+[CNX REBUILD COMPLETE]
+  [1] LNAME : OK
+REBUILD: done  OK=1  SKIP=0  FAIL=0
+. SET ORDER: advisory -- no .cdx container found; using existing CNX (LMDB-backed CDX is the preferred x64 index).
+[CNX READ RUN1] tag=LNAME entries=3
+SET ORDER: CNX TAG 'LNAME' (ASC)
+. C1 built, clean (expect ANDERSON, MILLER, ZEBRA)
+.       SID      LNAME                
+; ORDER: file 'D:\code\ccode\dottalkpp\data\indexes\CNXADDP.cnx'  TAG 'LNAME'  ASC
+     2 10       ANDERSON             
+     1 30       MILLER               
+     3 20       ZEBRA                
+3 cnx indexed record(s) (tag=LNAME) listed.
+Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
+. SET ORDER: cleared (physical order).
+. CNX ADDTAG: added 'SID'.
+. C2 after ADDTAG SID, no edits since REBUILD
+. SET CNX: attached "D:\code\ccode\dottalkpp\data\indexes\CNXADDP.cnx"
+. [CNX READ FAILED] tag=LNAME root=4192
+[CNX NO ROOT] tag=SID
+SET ORDER: failed.
+SET ORDER: CNX TAG 'LNAME' (ASC)
+.       SID      LNAME                
+; LIST order note: CNX payload empty after backend extraction - falling back to physical order
+     1 30       MILLER               
+     2 10       ANDERSON             
+     3 20       ZEBRA                
+3 record(s) listed.
+Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
+. CNX WALK: file="D:\code\ccode\dottalkpp\data\indexes\CNXADDP.cnx"  tag=LNAME  root_off=4192  stats_rec=3
+CNX WALK: page_size=4096
+READ FAILED off=4192
+. C3 SEEK under CNX order after REBUILD
+. REINDEX CNX -> REBUILD
+CNX container: D:\code\ccode\dottalkpp\data\indexes\CNXADDP.cnx
+[VERIFY WRITE] tag=LNAME root=4288 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=LNAME recs=3 root=4288
+[VERIFY WRITE] tag=SID root=4332 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=SID recs=3 root=4332
+[CNX READ RUN1] tag=LNAME entries=3
+[CNX READ RUN1] tag=SID entries=3
+[CNX REBUILD COMPLETE]
+  [1] LNAME : OK
+  [2] SID : OK
+REBUILD: done  OK=2  SKIP=0  FAIL=0
+. [CNX READ RUN1] tag=LNAME entries=3
+[CNX READ RUN1] tag=SID entries=3
+SET ORDER: CNX TAG 'LNAME' (ASC)
+. . Found at 1.
+. C3_seek_miller:.T.
+. CNXADD-PROBE-END
+. Closed.
+. ERASE: deleting 2 file(s) for table: CNXADDP
+  Deleted: CNXADDP.dbf
+  Deleted: CNXADDP.cnx
+ERASE complete. Deleted: 2, Failed: 0
+. SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini

@@ -1,0 +1,78 @@
+# transcript: cnx_vdisk_probe.dts
+# host: Windows 11, MSVC Release build/src/Release/dottalkpp.exe built 2026-12-08 10:01 (git d998a7f0 per banner), run via ./datarun.ps1 -AppArgs --script, 2026-12-08
+# trimmed: startup banner and path table removed; everything from the BEGIN marker on is verbatim
+. CNXDOC-PROBE-BEGIN
+. VDISK: note: RAM root  = D:\code\ccode\dottalkpp\data\ram  [mounted]
+VDISK: note: RAM bytes = 0 (0 B)
+VDISK: note: RAM files = 0
+. Created D:\code\ccode\dottalkpp\data\ram\CNXDOC.dbf [X64]
+Opened D:\code\ccode\dottalkpp\data\ram\CNXDOC.dbf with 0 records.
+. . . . . . . . . . . . . . . CNX: created: "D:\code\ccode\dottalkpp\data\ram\indexes\CNXDOC.cnx"
+. CNX: file not found: "D:\code\ccode\dottalkpp\data\ram\indexes\CNXDOC.cnx"
+. REBUILD: CNX not found: D:\code\ccode\dottalkpp\data\ram\indexes\CNXDOC.cnx
+. SET ORDER: advisory -- no .cdx container found; using existing CNX (LMDB-backed CDX is the preferred x64 index).
+SET ORDER: failed.
+SET ORDER: CNX TAG 'LNAME' (ASC)
+. A1 baseline LNAME order (expect blank,anderson,MILLER,young,Zebra)
+.       SID      LNAME                
+; LIST order note: CNX tag not found: LNAME - falling back to physical order
+     5 5        young                
+1 record(s) listed (limit 20). Use LIST ALL to show more.
+Cursor: Area 0 of 0 ... 511  Physical Recno 5, Logical Row 5
+. . . A2 after REPLACE rec1 -> AAAAA, no rebuild (expect blank,AAAAA,anderson,young,Zebra)
+.       SID      LNAME                
+; LIST order note: CNX tag not found: LNAME - falling back to physical order
+     1 30       AAAAA                
+     2 10       anderson             
+     3 20       Zebra                
+     4 40                            
+     5 5        young                
+5 record(s) listed (limit 20). Use LIST ALL to show more.
+Cursor: Area 0 of 0 ... 511  Physical Recno 5, Logical Row 5
+. . . . A3 after APPEND Mmm with order attached
+.       SID      LNAME                
+; LIST order note: CNX tag not found: LNAME - falling back to physical order
+     6 50       Mmm                  
+1 record(s) listed (limit 20). Use LIST ALL to show more.
+Cursor: Area 0 of 0 ... 511  Physical Recno 6, Logical Row 6
+. B1 ADDTAG SID on a container whose LNAME block is already written
+. CNX: file not found: "D:\code\ccode\dottalkpp\data\ram\indexes\CNXDOC.cnx"
+. CNX: file not found: "D:\code\ccode\dottalkpp\data\ram\indexes\CNXDOC.cnx"
+. CNX: file not found: "D:\code\ccode\dottalkpp\data\ram\indexes\CNXDOC.cnx"
+. SET ORDER: cleared (physical order).
+. SET CNX: file not found: D:\code\ccode\dottalkpp\data\ram\indexes\CNXDOC.cnx
+. SET ORDER: advisory -- no .cdx container found; using existing CNX (LMDB-backed CDX is the preferred x64 index).
+SET ORDER: failed.
+SET ORDER: CNX TAG 'LNAME' (ASC)
+. B2 LNAME order read back after ADDTAG, before REBUILD
+.       SID      LNAME                
+; LIST order note: CNX tag not found: LNAME - falling back to physical order
+     6 50       Mmm                  
+1 record(s) listed (limit 20). Use LIST ALL to show more.
+Cursor: Area 0 of 0 ... 511  Physical Recno 6, Logical Row 6
+. REBUILD: CNX not found: D:\code\ccode\dottalkpp\data\ram\indexes\CNXDOC.cnx
+. SET ORDER: failed.
+SET ORDER: CNX TAG 'LNAME' (ASC)
+. B3 LNAME order after REBUILD
+.       SID      LNAME                
+; LIST order note: CNX tag not found: LNAME - falling back to physical order
+     6 50       Mmm                  
+1 record(s) listed (limit 20). Use LIST ALL to show more.
+Cursor: Area 0 of 0 ... 511  Physical Recno 6, Logical Row 6
+. SET ORDER: failed.
+SET ORDER: CNX TAG 'SID' (ASC)
+. B4 SID numeric order after REBUILD (expect 5,10,20,30,40,50)
+.       SID      LNAME                
+; LIST order note: CNX tag not found: SID - falling back to physical order
+     6 50       Mmm                  
+1 record(s) listed (limit 20). Use LIST ALL to show more.
+Cursor: Area 0 of 0 ... 511  Physical Recno 6, Logical Row 6
+. CNXDOC-PROBE-END
+. Closed.
+. VDISK: note: RAM root  = D:\code\ccode\dottalkpp\data\ram  [mounted]
+VDISK: note: RAM bytes = 482 (482 B)
+VDISK: note: RAM files = 2
+VDISK: note:   d:\code\ccode\dottalkpp\data\ram\cnxdoc.dbf
+VDISK: note:   d:\code\ccode\dottalkpp\data\ram\indexes\cnxdoc.cnx
+. VDISK: note: RAM disk unmounted; all RAM files dropped
+. SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini
