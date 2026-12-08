@@ -62,6 +62,7 @@ HOSTED = [
     ("member.ai.chatgpt.openai", "ChatGPT (web)", "org.openai"),
     ("member.ai.copilot.microsoft", "Microsoft Copilot", "org.microsoft"),
     ("member.ai.grok.xai", "Grok", "org.xai"),
+    ("member.ai.gemini.google", "Google Gemini (free web)", "org.google"),  # 2026-12-07 paradigm RFC
 ]
 
 PROSE = f"""# Hosted-AI bootstrap (V1)

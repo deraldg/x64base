@@ -34,7 +34,8 @@ from pathlib import Path
 
 # Hosted members; keep in step with labtalk/ai_portal/generate_hosted_bootstrap.py
 # and the seed roster in src/identity/identity_bootstrap.cpp.
-HOSTED = {"member.ai.chatgpt.openai", "member.ai.copilot.microsoft", "member.ai.grok.xai"}
+HOSTED = {"member.ai.chatgpt.openai", "member.ai.copilot.microsoft", "member.ai.grok.xai",
+          "member.ai.gemini.google"}
 BODY_MAX = 240     # include/bbs/bbs_schema.hpp w::BODY
 SUBJ_MAX = 160     # include/bbs/bbs_schema.hpp w::SUBJ
 
