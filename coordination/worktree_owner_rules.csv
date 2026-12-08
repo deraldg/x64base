@@ -1,0 +1,21 @@
+RULE_ID,PATTERN,OWNER,LANE,KIND,CONFIRMED,REBUILD,NOTE
+R001,tools/odbc_inspect/**,member.ai.claude.cowork,AIF-177,owned,Y,,thread Update ODBC driver regression tests (coordinator 2026-12-07); Codex check-in CODEX-20261207-AIF177-MW0-CLOSEOUT is stale
+R002,src/cli/cmd_regression.cpp,MIXED,AIF-177,owned,Y,,one hunk from the ODBC regression thread (REGRESSION RUN ODBC_DRIVER); the rest unattributed
+R003,src/bbs/**,member.ai.claude.cowork,AIF-176,owned,,,BBS exchange guard; inferred from lane tags 2026-12-07
+R004,src/cli/cmd_bbs.cpp,member.ai.claude.cowork,AIF-176,owned,,,BBS exchange guard; inferred from lane tags 2026-12-07
+R005,docs/maintenance/BBS_SESSION_EXCHANGE_GUARD_LANE_V1.md,member.ai.claude.cowork,AIF-176,owned,,,inferred from lane tags 2026-12-07
+R006,docs/maintenance/AI_BBS_OPERATIONS_RUNBOOK_V1.md,member.ai.claude.cowork,AIF-176,owned,,,inferred from lane tags 2026-12-07
+R007,dottalkpp/data/help/**,member.ai.codex,AIF-171,regenerated,,python tools/fullstack_docs/guarded_help_refresh.py,help store written by the guarded help refresh; inferred 2026-12-07
+R008,docs/manuals/developer/manualgen/published/**,UNKNOWN,AIF-171,regenerated,,manualgen publish,command pages differ by a 2-line stamp; rebuild rather than hand-commit
+R009,docs/manuals/developer/manualgen/accepted_*/**,UNKNOWN,,regenerated,,manualgen accept,
+R010,tools/fullstack_docs/**,member.ai.codex,AIF-171,owned,,,AIF-171 claim is member.ai.codex; inferred 2026-12-07
+R011,labtalk/ai_portal/**,member.ai.codex,AIF-136,owned,,,AIF-136 claim is member.ai.codex; inferred 2026-12-07
+R012,labtalk/reports/portal/**,member.ai.codex,AIF-136,regenerated,,python labtalk/ai_portal/refresh_portal_state.py,portal reports; inferred 2026-12-07
+R013,labtalk/registries/ai_report_index.yaml,member.ai.codex,AIF-171,owned,,,"""Codex"" cited 65 times in added lines; inferred 2026-12-07"
+R014,labtalk/registries/current_fullstack_doc_push.yaml,member.ai.codex,AIF-171,owned,,,banner numbers depend on it (website audit 2026-12-07)
+R015,labtalk/registries/portal_*.yaml,member.ai.codex,AIF-171,owned,,,inferred 2026-12-07
+R016,dottalkpp/data/workspaces/WORKSPACES.*,none,,runtime,,git restore <path>,rewritten by engine runs; not authored work
+R017,dottalkpp/data/dbf/x32/STUDENTS.dbf,none,,runtime,,git restore <path>,rewritten by test runs
+R018,dottalkpp/data/indexes/x32/STUDENTS.cnx,none,,runtime,,git restore <path>,rewritten by test runs
+R019,tools/coordination/worktree_owners.py,member.ai.claude.cowork,AIF-050,owned,Y,,thread Plan stabilization: chores and dev docs (2026-12-08)
+R020,coordination/worktree_owner_rules.csv,member.ai.claude.cowork,AIF-050,owned,Y,,thread Plan stabilization: chores and dev docs (2026-12-08)
