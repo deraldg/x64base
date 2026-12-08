@@ -49,6 +49,18 @@
 //   is imported as an ordinary data column, never as the house key.
 //   PKPOLICY arms PKP_G8/G9/T9/T10 are the runtime proof.
 //
+//   IMPORTSQL FILE IS ALL-OR-NOTHING AND TYPES EACH VALUE FOR ITS FIELD
+//   (2026-12-08, Chinook). Every row is checked before the first append:
+//   column count, the null token, a D value as an ISO or compact date, a T
+//   value as an ISO datetime (stored as UTC; a Z or numeric offset is
+//   converted, a bare time is taken as UTC -- the SQL INSERT rules) or a
+//   compact stamp, then the field store gate and the per-row write gate. One
+//   bad value refuses the whole file, naming line, column and field, and
+//   nothing is appended. Before that date ISO dates and datetimes landed
+//   blank and a refused row left the rows before it in the table. Each
+//   appended row is also placed in the attached index. Graded by REGRESSION
+//   IMPORTSQL_ISO and IMPORT_INDEX.
+//
 // examples:
 //   IMPORTSQL PREVIEW data\students.psv
 //   IMPORTSQL VALIDATE data\students.csv DELIM COMMA
@@ -91,6 +103,12 @@
 #include "xbase_cli.hpp"
 #include "cli/append_fence.hpp"
 #include "cli/append_support.hpp"
+#include "cli/field_store_validation.hpp"
+#include "cli/import_index.hpp"
+#include "cli/iso_datetime.hpp"
+#include "cli/table_state.hpp"
+#include "textio.hpp"
+#include "workarea_util.hpp"
 #include <algorithm>
 #include <cctype>
 
@@ -810,9 +828,36 @@ namespace
             return;
         }
 
-        std::size_t lineNumber = 1;
-        std::size_t importedRows = 0;
+        // TWO PASSES, ALL OR NOTHING (2026-12-08, Chinook findings F2 and F4;
+        // the IMPORT ruling of the same day). PASS ONE reads every line and
+        // decides every cell against its TARGET FIELD before anything is
+        // appended: the source-profile conversion, then SQL's ISO literal
+        // rule for a D or T target (cli/iso_datetime.hpp, the rule SQLSEL
+        // INSERT uses), then the same store gate REPLACE and IMPORT use, then
+        // the row's constraint gate. One bad cell refuses the whole file, names
+        // the line, column and field, and appends nothing. Before this a T
+        // target took '1962-02-18 00:00:00' unconverted and stored it BLANK
+        // while reporting the row imported, and a constraint refusal on data
+        // line 46 left the 45 rows before it in the table.
+        struct PlannedRow
+        {
+            std::size_t lineNumber = 0;
+            std::vector<std::string> values;
+            std::vector<bool> is_null;
+        };
+        std::vector<PlannedRow> plan;
 
+        const std::size_t nf = area.fields().size();
+        if (scan.expectedColumns > nf)
+        {
+            std::cout << "IMPORT: REFUSED\n";
+            std::cout << "  The file has " << scan.expectedColumns
+                      << " column(s) and the table has " << nf
+                      << " field(s); columns map by position. Nothing was imported.\n";
+            return;
+        }
+
+        std::size_t lineNumber = 1;
         while (std::getline(in, line))
         {
             ++lineNumber;
@@ -828,46 +873,78 @@ namespace
                 std::cout << "IMPORT: FAILED\n";
                 std::cout << "  Line " << lineNumber
                           << ": expected " << scan.expectedColumns
-                          << " column(s), found " << fields.size() << "\n";
+                          << " column(s), found " << fields.size()
+                          << ". Nothing was imported.\n";
                 return;
             }
 
-            std::vector<std::string> converted(fields.size());
-            std::vector<bool> is_null(fields.size(), false);
+            PlannedRow row;
+            row.lineNumber = lineNumber;
+            row.values.assign(fields.size(), std::string());
+            row.is_null.assign(fields.size(), false);
 
             for (std::size_t i = 0; i < fields.size(); ++i)
             {
                 if (nullToken != nullptr && fields[i] == *nullToken)
                 {
-                    is_null[i] = true;   // AIF-169 P2: nullability checked above
+                    row.is_null[i] = true;   // AIF-169 P2: nullability checked above
                     continue;
                 }
-                std::string error;
-                if (!convert_field_value(fields[i], scan.profiles[i], converted[i], error))
-                {
-                    std::cout << "IMPORT: FAILED\n";
+                const int f1 = static_cast<int>(i + 1);
+                const xbase::FieldDef& fd = area.fields()[i];
+                const char t = static_cast<char>(
+                    std::toupper(static_cast<unsigned char>(fd.type)));
+                auto refuse = [&](const std::string& why) {
+                    std::cout << "IMPORT: REFUSED\n";
                     std::cout << "  Line " << lineNumber
                               << ", column " << (i + 1)
-                              << " (" << scan.normalizedHeaders[i] << "): "
-                              << error << "\n";
+                              << " (" << scan.normalizedHeaders[i] << " -> field "
+                              << fd.name << "): " << why << ": \"" << fields[i]
+                              << "\". Nothing was imported.\n";
+                };
+
+                std::string value;
+                std::string error;
+                if (!convert_field_value(fields[i], scan.profiles[i], value, error))
+                {
+                    refuse(error);
                     return;
                 }
+                if (textio::trim(value).empty())
+                {
+                    row.values[i].clear();   // an empty cell stores a blank, as IMPORT does
+                    continue;
+                }
+                if (t == 'T')
+                {
+                    std::string why;
+                    if (sqlsel::iso_datetime_to_stamp(value, why) == sqlsel::IsoDatetime::Refused)
+                    {
+                        refuse("invalid datetime for field (" + why + ")");
+                        return;
+                    }
+                }
+                else if (t == 'D')
+                {
+                    value = sqlsel::iso_date_to_dtos(value);
+                }
+                std::string gate_err;
+                dottalk::fieldstore::StoreRefusal refusal;
+                if (!dottalk::fieldstore::validate_and_normalize(area, f1, value, gate_err, &refusal))
+                {
+                    refuse(gate_err.empty() ? std::string("value refused by the field") : gate_err);
+                    return;
+                }
+                row.values[i] = std::move(value);
             }
 
-            // GATE BEFORE THE APPEND, EVERY COLUMN BEFORE ANY (AIF-156,
-            // 2026-09-23) -- the all-or-nothing shape the gated multi-field
-            // writers share, and gated before appendBlank() for PKP_T7's
-            // reason: a refusal that leaves a blank record behind has still
-            // changed the table. Today no import column can target the key
-            // (refused above, before the first row), so this gate passes on
-            // every current import; it exists so a future constraint that
-            // consults values applies here without anyone rediscovering this
-            // loop.
+            // The constraint gate (AIF-156): every column of the row before any
+            // append. A NULL passes every value constraint.
             std::vector<std::pair<int, std::string>> row_writes;
-            row_writes.reserve(converted.size());
-            for (std::size_t i = 0; i < converted.size(); ++i)
-                if (!is_null[i])   // a NULL passes every value constraint
-                    row_writes.emplace_back(static_cast<int>(i + 1), converted[i]);
+            row_writes.reserve(row.values.size());
+            for (std::size_t i = 0; i < row.values.size(); ++i)
+                if (!row.is_null[i])
+                    row_writes.emplace_back(static_cast<int>(i + 1), row.values[i]);
 
             std::string gate_err;
             int refused_field1 = 0;
@@ -881,10 +958,18 @@ namespace
                     std::cout << " (field "
                               << area.fields()[static_cast<std::size_t>(refused_field1) - 1].name
                               << ")";
-                std::cout << "\n";
+                std::cout << ". Nothing was imported.\n";
                 return;
             }
+            plan.push_back(std::move(row));
+        }
 
+        // PASS TWO: append. Every cell already passed every gate, so what can
+        // still fail here is the disk or the index, and both are reported.
+        std::size_t importedRows = 0;
+        std::size_t indexMisses = 0;
+        for (const PlannedRow& row : plan)
+        {
             // MINT AT THE LAST NANOSECOND. dottalk_append_blank_raw_locked()
             // appends under the fence this loop already holds (the lock is
             // borrowed, not retaken) and runs the same key generator APPEND
@@ -898,29 +983,30 @@ namespace
             if (!dottalk_append_blank_raw_locked(area, import_rn))
             {
                 std::cout << "IMPORT: FAILED\n";
-                std::cout << "  Line " << lineNumber
-                          << ": appendBlank() failed\n";
+                std::cout << "  Line " << row.lineNumber
+                          << ": appendBlank() failed after " << importedRows
+                          << " row(s) were written\n";
                 return;
             }
 
-            for (std::size_t i = 0; i < converted.size(); ++i)
+            for (std::size_t i = 0; i < row.values.size(); ++i)
             {
-                if (is_null[i])
+                if (row.is_null[i])
                 {
                     if (!area.setFieldNull(static_cast<int>(i + 1), true))
                     {
                         std::cout << "IMPORT: FAILED\n";
-                        std::cout << "  Line " << lineNumber
+                        std::cout << "  Line " << row.lineNumber
                                   << ", column " << (i + 1)
                                   << " (" << scan.normalizedHeaders[i] << "): NULL not stored\n";
                         return;
                     }
                     continue;
                 }
-                if (!area.set(static_cast<int>(i + 1), converted[i]))
+                if (!area.set(static_cast<int>(i + 1), row.values[i]))
                 {
                     std::cout << "IMPORT: FAILED\n";
-                    std::cout << "  Line " << lineNumber
+                    std::cout << "  Line " << row.lineNumber
                               << ", column " << (i + 1)
                               << " (" << scan.normalizedHeaders[i] << "): set() failed\n";
                     return;
@@ -930,12 +1016,25 @@ namespace
             if (!area.writeCurrent())
             {
                 std::cout << "IMPORT: FAILED\n";
-                std::cout << "  Line " << lineNumber
+                std::cout << "  Line " << row.lineNumber
                           << ": writeCurrent() failed\n";
                 return;
             }
 
+            // The raw append and writeCurrent() run no index hooks; put this
+            // row's keys into every attached tag (cli/import_index.hpp).
+            if (!cli::importidx::index_appended_row(area)) ++indexMisses;
             ++importedRows;
+        }
+
+        if (indexMisses > 0)
+        {
+            const int area0 = cli::slot_of_area(&area);
+            if (area0 >= 0) dottalk::table::set_stale(area0, true);
+            std::cout << "IMPORT: WARNING -- " << indexMisses
+                      << " imported row(s) are not in the attached index; the order is"
+                         " marked stale. Rebuild it (BUILDLMDB YES for a CDX, REINDEX"
+                         " otherwise) before relying on it.\n";
         }
 
         std::cout << "\n";

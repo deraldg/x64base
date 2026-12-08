@@ -1,0 +1,151 @@
+// @dottalk.file v1
+// subsystem: cli
+// layer: helper
+// owns:
+// project: project.x64base.runtime
+// lane:
+// owner: member.derald
+// status: supported
+// include/cli/table_companions.hpp
+//
+// THE FILES THAT BELONG TO A TABLE, ACROSS THE DBF, INDEXES AND LMDB ROOTS.
+//
+// One list, two consumers (2026-12-08):
+//   ERASE <table>                 deletes every entry that exists.
+//   DDL CREATE DBF ... OVERWRITE  retires the entries that describe the OLD
+//                                 table (indexes, LMDB envs, memo store, redo
+//                                 journal) before writing the new one.
+// It was ERASE's private build_sidecar_list() until the Chinook import showed
+// why OVERWRITE needs it: the old CDX/LMDB stayed in the INDEXES root, USE
+// auto-attached them to the new, empty table, and a SQLSEL CDX-seek join then
+// answered from 45 stale keys over 59 records with no warning.
+//
+// Header-only on purpose: cmd_erase.cpp and cmd_ddl.cpp are not compiled into
+// the same set of targets, and an inline list cannot be linked into one and
+// missing from the other.
+#pragma once
+
+#include <algorithm>
+#include <cctype>
+#include <filesystem>
+#include <string>
+#include <system_error>
+#include <vector>
+
+#include "common/path_resolver.hpp"
+
+namespace dottalk::tablefiles {
+
+namespace detail {
+inline std::string s8(const std::filesystem::path& p)
+{
+#if defined(_WIN32)
+    auto u = p.u8string();
+    return std::string(u.begin(), u.end());
+#else
+    return p.string();
+#endif
+}
+inline bool ieq(const std::string& a, const std::string& b)
+{
+    if (a.size() != b.size()) return false;
+    for (std::size_t i = 0; i < a.size(); ++i)
+        if (std::toupper(static_cast<unsigned char>(a[i])) !=
+            std::toupper(static_cast<unsigned char>(b[i]))) return false;
+    return true;
+}
+inline bool istarts_with(const std::string& s, const std::string& prefix)
+{
+    if (prefix.size() > s.size()) return false;
+    for (std::size_t i = 0; i < prefix.size(); ++i)
+        if (std::toupper(static_cast<unsigned char>(s[i])) !=
+            std::toupper(static_cast<unsigned char>(prefix[i]))) return false;
+    return true;
+}
+} // namespace detail
+
+// The DBF itself, its same-directory sidecars, its table-buffer journal, its
+// public index files under the active INDEXES root, and the LMDB env for its
+// CDX under the active LMDB root. Paths that do not exist are included; the
+// caller decides what to do with each. Sorted, case-insensitively de-duplicated.
+inline std::vector<std::filesystem::path> same_stem_companions(const std::filesystem::path& dbf_path)
+{
+    namespace fs = std::filesystem;
+    const fs::path dir = dbf_path.parent_path();
+    const std::string stem = dbf_path.stem().string();
+
+    std::vector<fs::path> files;
+    files.reserve(17);
+
+    files.push_back(dbf_path);
+
+    // Traditional DBF sidecars (optional, same DBF directory)
+    files.push_back(dir / (stem + ".fpt"));
+    files.push_back(dir / (stem + ".dbt"));
+    files.push_back(dir / (stem + ".dtx"));         // memo sidecar
+    files.push_back(dir / (stem + ".dti.json"));    // indexing stub sidecar
+    files.push_back(dir / (stem + ".schema.json")); // schema sidecar
+
+    // THE TABLE-BUFFER REDO LOG, AND ITS NAME IS NOT STEM-BASED: it is the
+    // whole DBF filename plus ".tbj" (table_state.cpp builds `area.filename()
+    // + ".tbj"`). cmd_use.cpp replays one it finds on open, so a journal that
+    // outlives its table is replayed into the next table of that name. The
+    // areaN.tbj fallback is keyed to a work-area slot and is not swept.
+    files.push_back(dir / (dbf_path.filename().string() + ".tbj"));
+
+    // Public index containers/files (optional, active INDEXES root)
+    const fs::path inx = dottalk::paths::resolve_index(stem + ".inx");
+    const fs::path cnx = dottalk::paths::resolve_index(stem + ".cnx");
+    const fs::path cdx = dottalk::paths::resolve_index(stem + ".cdx");
+    const fs::path idx = dottalk::paths::resolve_index(stem + ".idx");
+    fs::path cdx_meta = cdx;
+    cdx_meta += ".meta";
+    files.push_back(inx);
+    files.push_back(cnx);
+    files.push_back(cdx);
+    files.push_back(cdx_meta);
+    files.push_back(idx);
+
+    // LMDB backend env for the public CDX container (optional, active LMDB root)
+    files.push_back(dottalk::paths::resolve_lmdb_env_for_cdx(cdx));
+
+    // Single-index families with tag suffixes (students_lname.inx,
+    // students_gpa.idx) in the active INDEXES root belong to the table too.
+    const fs::path index_dir = cdx.parent_path();
+    std::error_code walk_ec;
+    if (!index_dir.empty() && fs::exists(index_dir, walk_ec) && !walk_ec) {
+        for (const auto& entry : fs::directory_iterator(index_dir, walk_ec)) {
+            if (walk_ec) break;
+            if (!entry.is_regular_file()) continue;
+            const fs::path candidate = entry.path();
+            const std::string ext = candidate.extension().string();
+            if (!detail::ieq(ext, ".inx") && !detail::ieq(ext, ".idx")) continue;
+            if (detail::istarts_with(candidate.stem().string(), stem))
+                files.push_back(candidate);
+        }
+    }
+
+    std::sort(files.begin(), files.end(), [](const fs::path& a, const fs::path& b) {
+        return detail::s8(a) < detail::s8(b);
+    });
+    files.erase(std::unique(files.begin(), files.end(), [](const fs::path& a, const fs::path& b) {
+        return detail::ieq(detail::s8(a), detail::s8(b));
+    }), files.end());
+    return files;
+}
+
+// The subset DDL CREATE ... OVERWRITE retires: everything DERIVED FROM or
+// BOUND TO the old table's rows. Not the DBF (it is being rewritten) and not
+// <stem>.schema.json, which a person wrote and may be the very schema the
+// CREATE is reading.
+inline bool is_overwrite_retired(const std::filesystem::path& dbf_path,
+                                 const std::filesystem::path& companion)
+{
+    const std::string c = detail::s8(companion);
+    if (detail::ieq(c, detail::s8(dbf_path))) return false;
+    const std::string schema = dbf_path.stem().string() + ".schema.json";
+    if (detail::ieq(companion.filename().string(), schema)) return false;
+    return true;
+}
+
+} // namespace dottalk::tablefiles

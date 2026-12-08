@@ -227,7 +227,9 @@ enum class RegressionValidator {
     CnxSeekV1,           // 2026-12-08 DEV-43 s9: keyed SEEK/INDEXSEEK under CNX
     IdxOracleV1,         // 2026-12-08 IDX sort lab: CNX as the ordering oracle
     IdxAlgoV1,           // 2026-12-08 IDX sort lab: one graded spec per algorithm
-    IdxRunLogV1          // 2026-12-08 IDX sort lab: the IDXRUNS run table
+    IdxRunLogV1,         // 2026-12-08 IDX sort lab: the IDXRUNS run table
+    ImportIndexV1,       // 2026-12-08 Chinook: bulk imports keep indexes; OVERWRITE retires them
+    ImportsqlIsoV1       // 2026-12-08 Chinook: IMPORTSQL ISO D/T, all-or-nothing
 };
 
 struct RegressionSpec {
@@ -351,7 +353,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 107> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 109> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1349,6 +1351,24 @@ constexpr std::array<RegressionSpec, 107> kRegressionSpecs{{
         false,
         RegressionValidator::IdxRunLogV1,
         false   // SQLSEL rows and IRL_ markers are std::cout
+    },
+    {
+        "IMPORT_INDEX",
+        "import_index_regression.dts",
+        "BULK IMPORTS KEEP THE ATTACHED INDEX; CREATE ... OVERWRITE RETIRES THE OLD ONE (2026-12-08, found building the Chinook sample, where a join over a stale order returned wrong counts with no error). IMPORT and IMPORTSQL appended rows without maintaining the attached index: COUNT under the order stayed at the old number while RECCOUNT() grew, and SEEK missed every imported key. Both now place each appended row in the attached index the way COMMIT does (empty before-image, written row as after-image) and mark the order stale, with a warning, if a row cannot be placed. DDL CREATE DBF ... OVERWRITE replaced the table but left its .cdx and LMDB env, and the next USE attached that stale index to the new table; it now retires the old table's indexes, LMDB envs, memo store and journal before it writes, naming each, and refuses with nothing written if one cannot be removed. ImportIndexV1 grades eight exact true markers on an X64 table with a CDX tag: after IMPORT the top is the imported key and SEEK finds another (II_T1/T2); after IMPORTSQL SEEK finds an imported key, the second row in order is imported, and the bottom is the largest key, so all six rows are in the index (II_T3..T5); OVERWRITE removed the old .cdx (II_T6); the recreated table is empty and usable (II_T7/T8). Negative control on the pre-change build: II_T1..T6 .F.; T7/T8 held, so II_T6 is the arm that grades OVERWRITE. Disposable SANDBOX IXI erased at both ends; reads DATA/import_index_rows.csv/.psv and DATA/schemas/import_index_ddl.schema.json; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::ImportIndexV1,
+        false   // markers are ? lines on std::cout
+    },
+    {
+        "IMPORTSQL_ISO",
+        "importsql_iso_regression.dts",
+        "IMPORTSQL ISO DATES AND DATETIMES, ALL-OR-NOTHING (2026-12-08, found building the Chinook sample). IMPORTSQL handed each value to its field as text, and the field store takes only compact stamps, so every ISO date and datetime landed blank; a row the write gate refused stopped the import part way and the rows before it stayed. IMPORTSQL now converts each value for its TARGET field with the same ISO rules SQL INSERT uses (T holds UTC per the 2026-12-04 ruling; Z or a numeric offset is converted, a bare time is taken as UTC) and checks every row before the first append, so one bad value refuses the whole file, naming line, column and field, with nothing appended -- the ruling IMPORT got the same day (BULKNUM). ImportsqlIsoV1 grades seven exact true markers: an ISO and a compact date land in D (IS_T1/T2); an ISO datetime with Z lands as that stamp (T3); +02:00 is converted to UTC (T4); an empty cell stays blank and a compact stamp is kept (T5); a file whose second row has Feb 30 is refused whole, the table keeps 4 rows and its good first row was not appended (T6/T7). Negative control on the pre-change build: IS_T1, T3, T4, T6 and T7 .F.; T2 and T5 held. Disposable SANDBOX ISOT erased at both ends; reads DATA/import_iso_ok.psv and DATA/import_iso_bad.psv; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::ImportsqlIsoV1,
+        false   // markers are ? lines on std::cout
     }
 }};
 
@@ -5862,6 +5882,37 @@ bool validate_cnx_addtag(const std::string& transcript)
     return validate_true_marker_contract(transcript, "CNX_ADDTAG", "CA_", kExpected);
 }
 
+// Chinook 2026-12-08: IMPORT/IMPORTSQL keep the attached index; OVERWRITE retires it.
+bool validate_import_index(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 8> kExpected = {{
+        "II_T1_import_top_is_1",
+        "II_T2_import_seek_finds_11",
+        "II_T3_importsql_seek_finds_21",
+        "II_T4_importsql_second_in_order_is_3",
+        "II_T5_bottom_is_21",
+        "II_T6_overwrite_removed_old_cdx",
+        "II_T7_recreated_table_is_empty",
+        "II_T8_new_row_is_top"
+    }};
+    return validate_true_marker_contract(transcript, "IMPORT_INDEX", "II_", kExpected);
+}
+
+// Chinook 2026-12-08: IMPORTSQL ISO D/T values and all-or-nothing refusal.
+bool validate_importsql_iso(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 7> kExpected = {{
+        "IS_T1_iso_date_into_d",
+        "IS_T2_compact_date_into_d",
+        "IS_T3_iso_z_datetime_into_t",
+        "IS_T4_offset_converted_to_utc",
+        "IS_T5_empty_blank_compact_kept",
+        "IS_T6_bad_file_refused_whole",
+        "IS_T7_good_row_before_bad_not_appended"
+    }};
+    return validate_true_marker_contract(transcript, "IMPORTSQL_ISO", "IS_", kExpected);
+}
+
 // DEV-43 section 9: SEEK and INDEXSEEK under a CNX order are keyed lookups.
 bool validate_cnx_seek(const std::string& transcript)
 {
@@ -6208,6 +6259,10 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return cli::idx_regression::validate_algo(spec.name, transcript);
         case RegressionValidator::IdxRunLogV1:
             return cli::idx_regression::validate_runlog(transcript);
+        case RegressionValidator::ImportIndexV1:
+            return validate_import_index(transcript);
+        case RegressionValidator::ImportsqlIsoV1:
+            return validate_importsql_iso(transcript);
     }
     return false;
 }

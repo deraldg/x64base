@@ -2099,6 +2099,32 @@ hours off under rule 1; no tool can tell such rows apart afterwards, which is
 why rule 3 is documentation plus a writer convention and not a silent change
 of the default.
 
+### 15.3 DBeaver over driver 0.3.4: three gaps logged, not fixed (2026-12-08)
+
+Found while loading the DBeaver Chinook sample into x64base (Windows 11,
+64-bit pwsh with System.Data.Odbc, driver 0.3.4 at
+`C:\ProgramData\x64base\odbc\x64base_odbc.dll`). Owner instruction via the
+coordinator, 2026-12-08: log these in AIF-177 and do not fix them in the
+Chinook import pass. Repro data is the untracked bundle
+`dottalkpp/data/systems/chinook/` (README findings F1-F9).
+
+| # | What a client sees | Where | Status |
+|---|---|---|---|
+| G1 | `SELECT *` over a table with a T field fails 0A000 "Field needs a lossless session-owned ODBC decoder". The session decoder accepts C N F D L I Y B only. Every Chinook table with a date (Invoice, Employee) is unreadable through ODBC as a whole. | `bindings/odbc/src/session.cpp` decoder | Open. A READ gap, not a write one: it blocks DBeaver browsing, and Data Transfer cannot verify what it wrote. The T value rules are the 15.2 ruling. |
+| G2 | Any non-ASCII byte fails 22018, on read and on write (Chinook artist and track names). | `bindings/odbc/src/driver.cpp:1037` and `:1768` | Open. Already parked in section 13 as "non-ASCII text writes (code page)"; measured here that READ refuses too. |
+| G3 | `CREATE TABLE` fails 0A000 "Only SELECT is accepted by this context", so DBeaver Data Transfer cannot create the target table. | the SQL context the driver hands statements to | Expected: DDL is parked in section 13. DBeaver's create-then-insert flow needs it. |
+
+What worked on a READWRITE DSN in the same probe: INSERT with literals, `?`
+parameters, a NULL parameter, and BEGIN/COMMIT. A READONLY DSN refuses INSERT
+with 25006. So DBeaver can append into a table that already exists, but cannot
+create one (G3), and it cannot browse a dated table afterwards (G1).
+
+The engine-side route (`DDL CREATE DBF X64`, then `IMPORTSQL FILE`) loaded
+all 11 Chinook tables, and a 14-query SQLSEL-versus-SQLite oracle matched
+14/14. The IMPORTSQL defects that route exposed were fixed in the engine
+the same day, outside this lane: ISO D/T values, all-or-nothing, index
+maintenance, and CREATE OVERWRITE retiring old indexes.
+
 ---
 
 ## Good Neighbor / ownership

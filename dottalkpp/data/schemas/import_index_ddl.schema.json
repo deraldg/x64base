@@ -1,0 +1,12 @@
+{
+  "version": "1.0",
+  "name": "IXI",
+  "encoding": "latin1",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "fields": [
+    { "name": "K",  "type": "N", "length": 6,  "decimals": 0 },
+    { "name": "NM", "type": "C", "length": 10 }
+  ]
+}

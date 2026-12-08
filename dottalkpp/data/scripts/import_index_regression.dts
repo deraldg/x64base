@@ -1,0 +1,95 @@
+; ============================================================
+; IMPORT INDEX MAINTENANCE v1 (2026-12-08, Chinook finding)
+;
+; WHY THIS EXISTS. Building the Chinook sample turned up two ways an attached
+; index went silently wrong, and a join over it returned wrong counts:
+;   1. IMPORT and IMPORTSQL appended rows without maintaining the attached
+;      index. COUNT under the order stayed at the old number while RECCOUNT()
+;      grew, and SEEK could not find an imported key.
+;   2. DDL CREATE DBF ... OVERWRITE replaced the table but left its old .cdx
+;      and LMDB env beside it, and the next USE attached that stale index to
+;      the new, empty table.
+; Both bulk writers now place every appended row in the attached index the way
+; COMMIT does (an empty before-image, the written row as the after-image), and
+; CREATE ... OVERWRITE retires the old table's indexes, LMDB envs, memo store
+; and journal before it writes, naming each file it retired.
+;
+; WHAT IS ASSERTED. ImportIndexV1 grades eight exact true markers:
+;   II_T1  after IMPORT, the order's top is the imported key 1
+;   II_T2  SEEK finds the imported key 11
+;   II_T3  after IMPORTSQL, SEEK finds the imported key 21
+;   II_T4  the second row in order is the IMPORTSQL key 3
+;   II_T5  the order's bottom is 21: all six rows are in the index
+;   II_T6  CREATE ... OVERWRITE removed the old .cdx
+;   II_T7  the recreated table is empty
+;   II_T8  a row added to it is the table's top: no stale order hides it
+; Negative control, Windows 2026-12-08, the pre-change build: II_T1..T6 read
+; .F. (the order still held only 5 and 15, and the old .cdx survived the
+; OVERWRITE); II_T7/T8 held, so II_T6 is the arm that grades the OVERWRITE fix
+; and T7/T8 only show the recreated table is usable.
+;
+; Disposable SANDBOX table IXI and its CDX, erased at both ends. Reads the
+; fixtures DATA/import_index_rows.csv, DATA/import_index_rows.psv and
+; DATA/schemas/import_index_ddl.schema.json. Mints no catalog row.
+; ============================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+SET PATH DBF DBF/SANDBOX
+SET PATH INDEXES INDEXES/SANDBOX
+SET PATH LMDB LMDB/SANDBOX
+WORKSPACE CLOSE ALL
+ERASE IXI CONFIRM
+
+FORMULA "IMPORT-INDEX-REGRESSION-BEGIN"
+
+CREATE X64 IXI (K N(6,0), NM C(10))
+APPEND
+REPLACE K WITH 5
+REPLACE NM WITH "E"
+APPEND
+REPLACE K WITH 15
+REPLACE NM WITH "O"
+CDX CREATE
+CDX ADDTAG K
+BUILDLMDB YES
+SET ORDER TO TAG K
+
+; --- IMPORT keeps the order current -----------------------------------------
+IMPORT import_index_rows.csv
+GO TOP
+? "II_T1_import_top_is_1:" + (K = 1)
+SEEK 11
+? "II_T2_import_seek_finds_11:" + (K = 11)
+
+; --- IMPORTSQL keeps the order current --------------------------------------
+IMPORTSQL FILE import_index_rows.psv TO IXI DELIM PIPE
+SEEK 21
+? "II_T3_importsql_seek_finds_21:" + (K = 21)
+GO TOP
+SKIP
+? "II_T4_importsql_second_in_order_is_3:" + (K = 3)
+GO BOTTOM
+? "II_T5_bottom_is_21:" + (K = 21)
+CLOSE ALL
+
+; --- CREATE ... OVERWRITE retires the old table's index ----------------------
+; A relative CREATE DBF output lands under the TMP slot, so TMP is pointed at
+; the sandbox for this one command and put back.
+SET PATH TMP DBF/SANDBOX
+DDL CREATE DBF X64 ixi.dbf FROM import_index_ddl.schema.json OVERWRITE
+SET PATH TMP tmp
+? "II_T6_overwrite_removed_old_cdx:" + (.NOT. FILE("INDEXES/SANDBOX/ixi.cdx"))
+USE IXI
+? "II_T7_recreated_table_is_empty:" + (RECCOUNT() = 0)
+APPEND
+REPLACE K WITH 7
+GO TOP
+? "II_T8_new_row_is_top:" + (K = 7)
+CLOSE ALL
+
+WORKSPACE CLOSE ALL
+ERASE IXI CONFIRM
+
+FORMULA "IMPORT-INDEX-REGRESSION-END"

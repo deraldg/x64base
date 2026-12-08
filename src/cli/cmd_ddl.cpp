@@ -40,6 +40,8 @@
 //   CREATE DBF writes a DBF file from schema field definitions.
 //   CREATE DBF defaults to the legacy MSDOS/DBASE flavor unless a flavor token is supplied.
 //   CREATE DBF refuses existing output unless OVERWRITE is supplied.
+//   CREATE DBF ... OVERWRITE retires the old table's indexes, LMDB envs, memo store
+//   and redo journal (the ERASE list) before writing, and names each file it removes.
 //   Relative schema inputs resolve under SCHEMAS.
 //   Relative FETCH outputs resolve under SCHEMAS.
 //   Relative CREATE DBF outputs resolve under TMP.
@@ -83,6 +85,7 @@
 #include "xbase.hpp"
 #include "xbase/dbf_create.hpp"
 #include "xbase/field_name_policy.hpp"
+#include "cli/table_companions.hpp"
 
 #if __has_include("cli/path_resolver.hpp") && __has_include("cli/cmd_setpath.hpp")
   #include "cli/path_resolver.hpp"
@@ -1088,6 +1091,52 @@ static int ddl_create_dbf_real(
     try {
         fields = parse_fields_from_schema(schema, flavor);
         declared_indexes = load_schema_index_declarations(schema, flavor);
+    } catch (const std::exception& ex) {
+        std::cout << "DDL CREATE DBF: " << ex.what() << "\n";
+        return 1;
+    }
+
+    // OVERWRITE REPLACES THE TABLE, SO IT RETIRES WHAT WAS BUILT FROM THE OLD
+    // ONE (2026-12-08, Chinook finding F5). Before this, the old CDX and its
+    // LMDB env stayed in the INDEXES/LMDB roots; USE auto-attached them to the
+    // new table, imports did not touch them, and a SQLSEL CDX-seek join read
+    // 45 stale keys over 59 records and answered wrongly without a warning.
+    // The same list ERASE uses (cli/table_companions.hpp), minus the DBF being
+    // rewritten and a hand-written <stem>.schema.json. Done after the schema
+    // parsed (a bad schema changes nothing) and before the DBF is written: a
+    // companion that cannot be removed refuses the CREATE with nothing written.
+    // Without OVERWRITE nothing is removed; leftovers beside a NEW table are
+    // reported, because USE will attach them.
+    {
+        std::vector<fs::path> leftovers;
+        for (const auto& c : dottalk::tablefiles::same_stem_companions(out_dbf)) {
+            std::error_code ec;
+            if (!fs::exists(c, ec) || ec) continue;
+            if (!dottalk::tablefiles::is_overwrite_retired(out_dbf, c)) continue;
+            leftovers.push_back(c);
+        }
+        if (overwrite) {
+            for (const auto& c : leftovers) {
+                std::error_code ec;
+                fs::remove_all(c, ec);
+                if (ec) {
+                    std::cout << "DDL CREATE DBF: REFUSED -- cannot retire the old table's "
+                              << s8(c) << " (" << ec.message()
+                              << "). Nothing was written; close whatever holds it and retry.\n";
+                    return 1;
+                }
+                std::cout << "DDL CREATE DBF: retired " << s8(c) << "\n";
+            }
+        } else if (!leftovers.empty()) {
+            std::cout << "DDL CREATE DBF: WARNING -- files from an earlier table named "
+                      << out_dbf.stem().string() << " exist and USE will attach them:\n";
+            for (const auto& c : leftovers) std::cout << "  " << s8(c) << "\n";
+            std::cout << "  Remove them first (ERASE " << out_dbf.stem().string()
+                      << " CONFIRM), or CREATE ... OVERWRITE retires them.\n";
+        }
+    }
+
+    try {
         write_empty_dbf(out_dbf, fields, flavor);
     } catch (const std::exception& ex) {
         std::cout << "DDL CREATE DBF: " << ex.what() << "\n";
@@ -1237,6 +1286,7 @@ static void print_ddl_usage()
         << "Notes:\n"
         << "  - CREATE DBF defaults to MSDOS/DBASE unless a flavor token is supplied.\n"
         << "  - CREATE DBF refuses existing output unless OVERWRITE is supplied.\n"
+        << "  - CREATE DBF ... OVERWRITE retires the old table's indexes, LMDB envs, memo store and journal.\n"
         << "  - EMIT SIDECARS writes companion schema/load/index metadata.\n";
 }
 

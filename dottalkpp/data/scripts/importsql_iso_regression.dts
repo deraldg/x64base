@@ -1,0 +1,74 @@
+; ============================================================
+; IMPORTSQL ISO DATES AND ALL-OR-NOTHING v1 (2026-12-08, Chinook finding)
+;
+; WHY THIS EXISTS. Building the Chinook sample, IMPORTSQL stored every ISO
+; date and datetime ("2002-08-14 00:00:00") as a blank: the value went to the
+; field as text and the field store, which takes only compact stamps, dropped
+; it. A row the write gate refused stopped the import part way, so the rows
+; before it stayed in the table. IMPORTSQL now converts each value for its
+; TARGET field with the same ISO rules SQL INSERT uses (a T field holds UTC; a
+; Z or numeric offset is converted, a bare time is taken as UTC), and checks
+; EVERY row before the first append. One bad value refuses the whole file,
+; naming the line, column and field, and nothing is appended -- the same
+; ruling IMPORT got the same day (BULKNUM).
+;
+; WHAT IS ASSERTED. ImportsqlIsoV1 grades seven exact true markers:
+;   IS_T1  an ISO date lands in a D field
+;   IS_T2  a compact date lands in a D field
+;   IS_T3  an ISO datetime with Z lands in a T field as that UTC stamp
+;   IS_T4  a +02:00 offset is converted to UTC (10:20:30 -> 08:20:30)
+;   IS_T5  an empty cell stays blank and a compact stamp is kept
+;   IS_T6  a file with an impossible date (Feb 30) on its second data row is
+;          refused whole: the table keeps its 4 rows
+;   IS_T7  the refused file's GOOD first row (ID 7) was not appended: the
+;          last row is still ID 3
+; Negative control, Windows 2026-12-08, the pre-change build: IS_T1, T3 and T4
+; read .F. (blank D and T), and IS_T6 and T7 read .F. (the bad file imported
+; both rows). IS_T2 and T5 held: compact values and empty cells already worked.
+;
+; Disposable SANDBOX table ISOT, erased at both ends. Reads the fixtures
+; DATA/import_iso_ok.psv and DATA/import_iso_bad.psv. Mints no catalog row.
+; ============================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+SET PATH DBF DBF/SANDBOX
+SET PATH INDEXES INDEXES/SANDBOX
+SET PATH LMDB LMDB/SANDBOX
+WORKSPACE CLOSE ALL
+ERASE ISOT CONFIRM
+
+FORMULA "IMPORTSQL-ISO-REGRESSION-BEGIN"
+
+CREATE X64 ISOT (ID N(4,0), BORN D, STAMP T)
+; Sentinel row: every import lands after it.
+APPEND
+REPLACE ID WITH 9
+CLOSE
+USE ISOT
+IMPORTSQL FILE import_iso_ok.psv TO ISOT DELIM PIPE NULL AS \N
+IMPORTSQL FILE import_iso_bad.psv TO ISOT DELIM PIPE NULL AS \N
+CLOSE ALL
+
+; ---- grade, from disk ------------------------------------------------------
+USE ISOT
+LOCATE FOR ID = 1
+? "IS_T1_iso_date_into_d:" + (DTOS(BORN) = "19620218")
+LOCATE FOR ID = 2
+? "IS_T2_compact_date_into_d:" + (DTOS(BORN) = "19620218")
+LOCATE FOR ID = 1
+? "IS_T3_iso_z_datetime_into_t:" + (STAMP = "20020814102030")
+LOCATE FOR ID = 2
+? "IS_T4_offset_converted_to_utc:" + (STAMP = "20020814082030")
+LOCATE FOR ID = 3
+? "IS_T5_empty_blank_compact_kept:" + (EMPTY(BORN) .AND. STAMP = "20020814102030")
+? "IS_T6_bad_file_refused_whole:" + (RECCOUNT() = 4)
+GO BOTTOM
+? "IS_T7_good_row_before_bad_not_appended:" + (ID = 3)
+CLOSE ALL
+
+WORKSPACE CLOSE ALL
+ERASE ISOT CONFIRM
+
+FORMULA "IMPORTSQL-ISO-REGRESSION-END"
