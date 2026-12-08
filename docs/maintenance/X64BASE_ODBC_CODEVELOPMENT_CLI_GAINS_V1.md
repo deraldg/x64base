@@ -58,6 +58,13 @@ change (WM-5's S2 block).
 | A12 | A lost table-lock race on Windows leaked its lock sidecar under a live pid (lock protocol test 4 of 30 red) | yes | a flake in the WM-3e-2a gate run | the sidecar delete retries a sharing violation | `7fe6159df` | `20261204_aif177_lockflake/` (40 of 40 green) |
 | A13 | `include/xindex/cdx_backend.hpp` switched LMDB on whenever `lmdb.h` was visible, so any machine with a global vcpkg integration linked LMDB into a build that was meant to be LMDB-free | build | the driver's LEGACY xindex build failed to load (`lmdb.dll` not found) | the build mode decides (`DOTTALK_WITH_INDEX && __has_include`) | WM-8b, `36ce8405d` | `dumpbin /dependents` on the driver DLL |
 
+Found after the lane, by the AIF-177 regression refresh (2026-12-07), and so not
+counted in the paragraph above:
+
+| # | Defect, as the CLI user would have seen it | Silent? | How ODBC found it | Fix | Step, commit | Proof |
+|---|---|---|---|---|---|---|
+| A14 | `USER CAN host.shell FOR member.ai.regression` read ALLOW on an EXPIRED grant while `!` refused the same member with `requires approval: no live authorization grant`. The check an operator uses to diagnose a refusal said there was nothing to diagnose | yes | the first `REGRESSION RUN ODBC_DRIVER` was refused; the grant had lapsed 2026-11-27 and `USER CAN` disagreed with BANG | `user_can` calls `identity_refresh_clock()` before reading grants, as `agent_permitted()` does; the store's grant clock was otherwise whatever an earlier refresh left | AIF-177 regression refresh | build 2026-12-07 19:47:11: `USER CAN` ALLOW on live grant #8; ODBC_DRIVER and PKDURABLE refused before the renewal, PASS after |
+
 Not counted, though close: A8 is a capacity rule rather than a wrong result,
 and it is kept because the CLI's own `TABLE BUFFER HISTORY` user hits it.
 

@@ -761,6 +761,9 @@ void list_perms(const InMemoryIdentityStore& s) {
 }
 
 void user_can(const InMemoryIdentityStore& s, const std::string& perm_key, const std::string& member_key) {
+    // Refresh the grant-expiry clock first, as agent_permitted() does. Without it an
+    // expired grant read ALLOW here while BANG refused the same member (2026-12-07).
+    identity_refresh_clock();
     const Permission* perm = find_permission_by_key(s, perm_key);
     if (!perm) { std::cout << "USER CAN: unknown permission '" << perm_key << "'\n"; return; }
 
