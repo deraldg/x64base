@@ -32,9 +32,23 @@ namespace dottalk::edu_idx {
 //
 // It exists to teach sorting, searching, timing, and index concepts.
 
+// ADDING A SORT ALGORITHM (the lab is meant to grow):
+//   1. add a value here,
+//   2. write a sort function in src/edu/edu_idx.cpp that counts through
+//      less_entry/counted_swap/counted_move,
+//   3. add ONE row to kAlgorithms in src/edu/edu_idx.cpp.
+// Parsing, IDX ALGOS, the run log and the IDXORACLE regression all read that
+// table, so nothing else has to be taught the new name. IDXORACLE goes red
+// until its script exercises the new algorithm; that is deliberate.
 enum class SortAlgo {
     Std,
     Bubble
+};
+
+struct AlgoInfo {
+    SortAlgo algo;
+    const char* name;      // canonical name: IDX ON ... SORT <name>
+    const char* summary;   // one line for IDX ALGOS
 };
 
 enum class SortDirection {
@@ -102,6 +116,9 @@ struct BuildResult {
     BuildStats build;
 };
 
+// Every algorithm the lab knows, in IDX ALGOS order.
+std::vector<AlgoInfo> algorithms();
+
 std::string to_string(SortAlgo algo);
 std::string to_string(SortDirection direction);
 
@@ -112,6 +129,20 @@ BuildResult build_and_store(xbase::DbArea& area, const BuildRequest& request);
 
 const MemoryIndex* find_index(const std::string& tag);
 std::vector<IndexSummary> list_indexes();
+
+// The run log (IDXRUNS): one x64 row per successful IDX ON. Session state;
+// ON by default. TO <dir> points it somewhere else for this session (the
+// regression specs use the sandbox). Empty dir means the default:
+// <DBF_X64 slot>/edu.
+bool run_log_enabled();
+void set_run_log_enabled(bool on);
+std::string run_log_dir();
+void set_run_log_dir(const std::string& dir);
+std::string run_log_path();
+
+// Append one row for `idx`, built over `table`. False with *err set when the
+// row did not land; the build itself is unaffected.
+bool append_run_log(const MemoryIndex& idx, const std::string& table, std::string* err);
 
 bool drop_index(const std::string& tag);
 void drop_all_indexes();

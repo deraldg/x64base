@@ -1,0 +1,158 @@
+* ============================================================================
+* idx_cnx_oracle_regression.dts  --  regression IDXORACLE (2026-12-08)
+*
+* CNX IS THE CORRECTNESS ORACLE FOR THE EDU IDX SORT LAB.
+*
+* IDX is the memory-only student sort lab (IDX ON <field> TAG <t> SORT <algo>).
+* Its job is to teach sorting, so its ORDER has to be right, and the engine
+* already owns an ordering authority: CNX, whose REBUILD and realtime paths
+* share derive_sort_entry_/sort_entry_less_ (cnx_backend.cpp). Both break ties
+* by record number, so for every field both must produce the SAME sequence of
+* record numbers, row for row.
+*
+* WHAT IT ASSERTS  (graded by RegressionValidator::IdxOracleV1)
+*   - IDX ALGOS lists the lab's algorithms; EVERY one of them must have been
+*     exercised below on every field. Adding an algorithm to kAlgorithms
+*     without adding its block here turns this spec red, on purpose.
+*   - For each algorithm x field (LNAME, LNAME DESC, AMT, QTY, HIRED, NOTE),
+*     IDX SHOW must list all 6 records, and every algorithm must agree with
+*     every other on the same field.
+*   - Against CNX: fields in the validator's AGREE set must match exactly.
+*     Fields in its KNOWN-DIVERGENCE set must still read the MEASURED IDX
+*     order (recorded, not fixed: IDX compares keys as raw text, the owner
+*     decides the fix). A divergence that changes shape goes red either way.
+*
+* FIXTURE: RID = record number by construction (RECNO() renders empty in a
+* ? marker, so the CNX walk prints RID). Ties: miller/MILLER (1,3),
+* Anderson x2 (2,6), HIRED 1 and 3, NOTE ABE/abe (1,3). Negatives, 9 vs 10
+* and decimals in AMT/QTY. Leading spaces in NOTE (" ZED", " AL").
+* IDX LOG OFF for the duration: this spec grades order, not the run log.
+* Disk, default slots, self-erasing; mints no catalog row. Explicit-run.
+* ============================================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+CLOSE ALL
+ERASE IDXORC CONFIRM
+IDX DROP ALL
+IDX LOG OFF
+FORMULA "IDX-ORACLE-BEGIN"
+CREATE X64 IDXORC (RID N(4), LNAME C(12), AMT N(8,2), QTY I, HIRED D, NOTE C(8))
+APPEND
+REPLACE RID WITH 1
+REPLACE LNAME WITH "miller"
+REPLACE AMT WITH 9
+REPLACE QTY WITH 9
+REPLACE HIRED WITH CTOD("2024-03-01")
+REPLACE NOTE WITH "ABE"
+APPEND
+REPLACE RID WITH 2
+REPLACE LNAME WITH "Anderson"
+REPLACE AMT WITH 10
+REPLACE QTY WITH 10
+REPLACE HIRED WITH CTOD("2023-12-31")
+REPLACE NOTE WITH " ZED"
+APPEND
+REPLACE RID WITH 3
+REPLACE LNAME WITH "MILLER"
+REPLACE AMT WITH -5.5
+REPLACE QTY WITH -5
+REPLACE HIRED WITH CTOD("2024-03-01")
+REPLACE NOTE WITH "abe"
+APPEND
+REPLACE RID WITH 4
+REPLACE LNAME WITH "zebra"
+REPLACE AMT WITH 100.25
+REPLACE QTY WITH 100
+REPLACE HIRED WITH CTOD("2020-01-15")
+REPLACE NOTE WITH "Moe"
+APPEND
+REPLACE RID WITH 5
+REPLACE LNAME WITH "baker"
+REPLACE AMT WITH 0.5
+REPLACE QTY WITH 0
+REPLACE HIRED WITH CTOD("2025-07-04")
+REPLACE NOTE WITH " AL"
+APPEND
+REPLACE RID WITH 6
+REPLACE LNAME WITH "Anderson"
+REPLACE AMT WITH -10
+REPLACE QTY WITH -10
+REPLACE HIRED WITH CTOD("2019-11-30")
+REPLACE NOTE WITH "BOB"
+
+IDX ALGOS
+
+* --- IDX side: every algorithm on every field ---------------------------------
+IDX ON LNAME TAG LNAME_STD SORT STD
+IDX SHOW LNAME_STD
+IDX ON LNAME TAG LNAMED_STD SORT STD DESC
+IDX SHOW LNAMED_STD
+IDX ON AMT TAG AMT_STD SORT STD
+IDX SHOW AMT_STD
+IDX ON QTY TAG QTY_STD SORT STD
+IDX SHOW QTY_STD
+IDX ON HIRED TAG HIRED_STD SORT STD
+IDX SHOW HIRED_STD
+IDX ON NOTE TAG NOTE_STD SORT STD
+IDX SHOW NOTE_STD
+
+IDX ON LNAME TAG LNAME_BUBBLE SORT BUBBLE
+IDX SHOW LNAME_BUBBLE
+IDX ON LNAME TAG LNAMED_BUBBLE SORT BUBBLE DESC
+IDX SHOW LNAMED_BUBBLE
+IDX ON AMT TAG AMT_BUBBLE SORT BUBBLE
+IDX SHOW AMT_BUBBLE
+IDX ON QTY TAG QTY_BUBBLE SORT BUBBLE
+IDX SHOW QTY_BUBBLE
+IDX ON HIRED TAG HIRED_BUBBLE SORT BUBBLE
+IDX SHOW HIRED_BUBBLE
+IDX ON NOTE TAG NOTE_BUBBLE SORT BUBBLE
+IDX SHOW NOTE_BUBBLE
+
+* --- CNX side: the oracle -------------------------------------------------------
+CNX CREATE
+CNX ADDTAG LNAME
+CNX ADDTAG AMT
+CNX ADDTAG QTY
+CNX ADDTAG HIRED
+CNX ADDTAG NOTE
+REBUILD
+
+SET ORDER TAG LNAME
+GO TOP
+SCAN
+? "CNXO|LNAME|" + STR(RID)
+ENDSCAN
+SET ORDER TAG LNAME DESC
+GO TOP
+SCAN
+? "CNXO|LNAMED|" + STR(RID)
+ENDSCAN
+SET ORDER TAG AMT
+GO TOP
+SCAN
+? "CNXO|AMT|" + STR(RID)
+ENDSCAN
+SET ORDER TAG QTY
+GO TOP
+SCAN
+? "CNXO|QTY|" + STR(RID)
+ENDSCAN
+SET ORDER TAG HIRED
+GO TOP
+SCAN
+? "CNXO|HIRED|" + STR(RID)
+ENDSCAN
+SET ORDER TAG NOTE
+GO TOP
+SCAN
+? "CNXO|NOTE|" + STR(RID)
+ENDSCAN
+
+FORMULA "IDX-ORACLE-END"
+
+* --- teardown -------------------------------------------------------------------
+IDX DROP ALL
+IDX LOG ON
+CLOSE ALL
+ERASE IDXORC CONFIRM

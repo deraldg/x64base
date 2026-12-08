@@ -622,6 +622,8 @@ scripts/build/
 /dottalkpp/data/dbf/cascade_og/
 /dottalkpp/data/dbf/cascade_dbf/
 /dottalkpp/data/dbf/sandbox/
+# IDX run log (IDXRUNS): per-machine education data, appended by every IDX ON.
+/dottalkpp/data/dbf/x64/edu/
 /dottalkpp/data/indexes/sandbox/
 /dottalkpp/docs/generated/
 /docs/maintenance/lanes/full_stack_documentation/runs/

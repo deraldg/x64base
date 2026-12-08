@@ -15,6 +15,9 @@
 // Supported Phase 1 commands:
 //   IDX ON <field|#n> TAG <name> [SORT <algo>|<algo>] [ASC|DESC]
 //   IDX LIST
+//   IDX SHOW <tag> [n]
+//   IDX ALGOS
+//   IDX LOG [ON|OFF|TO <dir>|TO DEFAULT]
 //   IDX DROP <tag>
 //   IDX DROP ALL
 //   IDX HELP
@@ -44,6 +47,14 @@
 //   IDX ON <field|#n> TAG <name> ASC
 //   IDX ON <field|#n> TAG <name> DESC
 //   IDX LIST
+//   IDX SHOW <tag>
+//   IDX SHOW <tag> <n>
+//   IDX ALGOS
+//   IDX LOG
+//   IDX LOG ON
+//   IDX LOG OFF
+//   IDX LOG TO <dir>
+//   IDX LOG TO DEFAULT
 //   IDX DROP <tag>
 //   IDX DROP ALL
 //
@@ -51,18 +62,25 @@
 //   IDX ON LNAME TAG lname_std
 //   IDX ON LNAME TAG lname_bubble BUBBLE
 //   IDX ON LNAME TAG lname_bubble2 SORT BUBBLE DESC
+//   IDX SHOW lname_bubble 10
+//   SQLSEL ALGO, RECS, COMPARES, SWAPS FROM IDXRUNS
 //
 // notes:
 //   IDX with no arguments prints help/usage.
 //   IDX is memory-only and does not write .inx files.
 //   IDX does not participate in SET ORDER, REINDEX, WORKSPACE restore, IndexManager, or IIndexBackend.
 //   Use INDEX for persistent index files.
-//   SORT algorithms currently include STD and BUBBLE.
+//   SORT algorithms: IDX ALGOS lists them (STD and BUBBLE today).
+//   IDX SHOW prints the sorted order: position, record number, key.
+//   Every IDX ON appends one row to the run log IDXRUNS (x64, under
+//   <DBF_X64>/edu by default): algorithm, n, comparisons, swaps, moves,
+//   microseconds, field, type, direction, tag, table, UTC time. IDX LOG OFF
+//   stops it for the session; IDX LOG TO <dir> writes it elsewhere.
 //
 // risk:
 //   mutates_edu_idx_memory: build/drop/drop all
 //   writes_index_files: no
-//   mutates_table_data: no
+//   mutates_table_data: appends one row to the IDXRUNS run log per build (IDX LOG OFF to stop)
 //
 // related:
 //   INDEX
@@ -80,6 +98,7 @@
 #include <iomanip>
 #include <iostream>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 
 using xbase::DbArea;
@@ -259,6 +278,95 @@ void print_list() {
     }
 }
 
+void run_show(std::istringstream& in) {
+    std::string tag;
+    if (!(in >> tag) || tag.empty()) {
+        cli::cmdout::print_info("IDX", "usage: IDX SHOW <tag> [n]");
+        return;
+    }
+
+    std::size_t limit = 0;
+    std::string limTok;
+    if (in >> limTok) {
+        try {
+            const long long v = std::stoll(limTok);
+            if (v < 1) throw std::out_of_range("limit");
+            limit = static_cast<std::size_t>(v);
+        } catch (...) {
+            cli::cmdout::print_info("IDX", "SHOW limit must be a positive number: " + limTok);
+            return;
+        }
+    }
+
+    const auto* idx = dottalk::edu_idx::find_index(tag);
+    if (!idx) {
+        cli::cmdout::print_prefixed_message(
+            "IDX", dottalk::helpdata::MessageId::IdxMemoryIndexNotFoundText,
+            {{"tag", tag}});
+        return;
+    }
+
+    const std::size_t total = idx->entries.size();
+    const std::size_t shown = (limit == 0 || limit > total) ? total : limit;
+
+    std::cout << "IDX SHOW " << idx->tag << " ("
+              << dottalk::edu_idx::to_string(idx->sort_algo) << ' '
+              << dottalk::edu_idx::to_string(idx->direction) << "): "
+              << shown << " of " << total << " entries\n";
+    std::cout << std::right << std::setw(6) << "POS" << "  "
+              << std::setw(8) << "RECNO" << "  KEY\n";
+    for (std::size_t i = 0; i < shown; ++i) {
+        std::string key = idx->entries[i].key;
+        while (!key.empty() && key.back() == ' ') key.pop_back();
+        std::cout << std::right << std::setw(6) << (i + 1) << "  "
+                  << std::setw(8) << idx->entries[i].recno << "  "
+                  << key << "\n";
+    }
+}
+
+void run_algos() {
+    std::cout << "IDX sort algorithms:\n";
+    for (const auto& a : dottalk::edu_idx::algorithms()) {
+        std::cout << "  " << std::left << std::setw(10) << a.name << a.summary << "\n";
+    }
+}
+
+void print_log_status() {
+    const std::string path = dottalk::edu_idx::run_log_path();
+    std::cout << "IDX LOG: " << (dottalk::edu_idx::run_log_enabled() ? "ON" : "OFF")
+              << " -> " << (path.empty() ? std::string("(no DBF_X64 path)") : path) << "\n";
+}
+
+void run_log(std::istringstream& in) {
+    std::string tok;
+    if (!(in >> tok)) {
+        print_log_status();
+        return;
+    }
+    const std::string up = upper_copy(tok);
+    if (up == "ON" || up == "OFF") {
+        dottalk::edu_idx::set_run_log_enabled(up == "ON");
+        print_log_status();
+        return;
+    }
+    if (up == "TO") {
+        std::string dir;
+        std::getline(in, dir);
+        const auto b = dir.find_first_not_of(" \t");
+        dir = (b == std::string::npos) ? std::string() : dir.substr(b);
+        while (!dir.empty() && (dir.back() == ' ' || dir.back() == '\t' || dir.back() == '\r')) dir.pop_back();
+        if (dir.size() >= 2 && dir.front() == '"' && dir.back() == '"') dir = dir.substr(1, dir.size() - 2);
+        if (dir.empty()) {
+            cli::cmdout::print_info("IDX", "usage: IDX LOG TO <dir> | IDX LOG TO DEFAULT");
+            return;
+        }
+        dottalk::edu_idx::set_run_log_dir(upper_copy(dir) == "DEFAULT" ? std::string() : dir);
+        print_log_status();
+        return;
+    }
+    cli::cmdout::print_info("IDX", "usage: IDX LOG [ON|OFF|TO <dir>|TO DEFAULT]");
+}
+
 void run_drop(std::istringstream& in) {
     std::string tag;
     if (!(in >> tag) || tag.empty()) {
@@ -314,6 +422,21 @@ void cmd_IDX(DbArea& A, std::istringstream& in) {
         return;
     }
 
+    if (cmd == "SHOW") {
+        run_show(in);
+        return;
+    }
+
+    if (cmd == "ALGOS" || cmd == "ALGORITHMS") {
+        run_algos();
+        return;
+    }
+
+    if (cmd == "LOG") {
+        run_log(in);
+        return;
+    }
+
     if (cmd == "ON") {
         dottalk::edu_idx::BuildRequest request{};
         std::string error;
@@ -331,6 +454,16 @@ void cmd_IDX(DbArea& A, std::istringstream& in) {
         }
 
         print_build_result(request, result);
+
+        if (dottalk::edu_idx::run_log_enabled()) {
+            const auto* idx = dottalk::edu_idx::find_index(result.tag);
+            std::string err;
+            if (idx && dottalk::edu_idx::append_run_log(*idx, A.filename(), &err)) {
+                std::cout << "  run log    : " << dottalk::edu_idx::run_log_path() << "\n";
+            } else {
+                cli::cmdout::print_info("IDX", "run log not written: " + (idx ? err : std::string("index not found after build")));
+            }
+        }
         return;
     }
 

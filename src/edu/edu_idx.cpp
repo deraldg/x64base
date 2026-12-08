@@ -161,7 +161,6 @@ void counted_swap(Entry& a, Entry& b, AlgoStats& stats) {
 }
 
 void sort_std(std::vector<Entry>& entries, AlgoStats& stats) {
-    stats.name = to_string(SortAlgo::Std);
     std::sort(entries.begin(), entries.end(),
         [&stats](const Entry& a, const Entry& b) {
             return less_entry(a, b, stats);
@@ -169,7 +168,6 @@ void sort_std(std::vector<Entry>& entries, AlgoStats& stats) {
 }
 
 void sort_bubble(std::vector<Entry>& entries, AlgoStats& stats) {
-    stats.name = to_string(SortAlgo::Bubble);
     const std::size_t n = entries.size();
     if (n < 2) return;
 
@@ -185,20 +183,42 @@ void sort_bubble(std::vector<Entry>& entries, AlgoStats& stats) {
     }
 }
 
+// THE ALGORITHM TABLE. One row per algorithm; parsing, IDX ALGOS, the run log
+// and the IDXORACLE regression all read it. Aliases are extra spellings
+// accepted by IDX ON ... SORT; the canonical name is always accepted too.
+using SortFn = void (*)(std::vector<Entry>&, AlgoStats&);
+
+struct AlgoRow {
+    SortAlgo algo;
+    const char* name;
+    const char* aliases[4];
+    SortFn sort;
+    const char* summary;
+};
+
+const AlgoRow kAlgorithms[] = {
+    { SortAlgo::Std,    "STD",    { "STDSORT", "STD_SORT", "STANDARD", nullptr },
+      sort_std,    "C++ std::sort baseline (counts vary by compiler)" },
+    { SortAlgo::Bubble, "BUBBLE", { "BUBBLESORT", "BUBBLE_SORT", nullptr, nullptr },
+      sort_bubble, "classroom bubble sort, stops early when a pass makes no swap" },
+};
+
+const AlgoRow* find_algo(SortAlgo algo) {
+    for (const auto& row : kAlgorithms) {
+        if (row.algo == algo) return &row;
+    }
+    return nullptr;
+}
+
 void sort_entries(std::vector<Entry>& entries, SortAlgo algo, BuildStats& build) {
     build.sort = AlgoStats{};
     build.sort.name = to_string(algo);
 
+    const AlgoRow* row = find_algo(algo);
+    if (!row) row = &kAlgorithms[0];
+
     const auto t0 = Clock::now();
-    switch (algo) {
-        case SortAlgo::Bubble:
-            sort_bubble(entries, build.sort);
-            break;
-        case SortAlgo::Std:
-        default:
-            sort_std(entries, build.sort);
-            break;
-    }
+    row->sort(entries, build.sort);
     const auto t1 = Clock::now();
     build.sort.elapsed_us = elapsed_us(t0, t1);
 }
@@ -217,12 +237,17 @@ std::string unknown_field_message(const xbase::DbArea& area, const std::string& 
 
 } // namespace
 
-std::string to_string(SortAlgo algo) {
-    switch (algo) {
-        case SortAlgo::Bubble: return "BUBBLE";
-        case SortAlgo::Std:
-        default: return "STD";
+std::vector<AlgoInfo> algorithms() {
+    std::vector<AlgoInfo> out;
+    for (const auto& row : kAlgorithms) {
+        out.push_back(AlgoInfo{row.algo, row.name, row.summary});
     }
+    return out;
+}
+
+std::string to_string(SortAlgo algo) {
+    const AlgoRow* row = find_algo(algo);
+    return row ? row->name : "STD";
 }
 
 std::string to_string(SortDirection direction) {
@@ -235,13 +260,15 @@ std::string to_string(SortDirection direction) {
 
 bool parse_sort_algo(const std::string& token, SortAlgo& out) {
     const std::string t = upper_copy(trim_copy(token));
-    if (t == "STD" || t == "STDSORT" || t == "STD_SORT" || t == "STANDARD") {
-        out = SortAlgo::Std;
-        return true;
-    }
-    if (t == "BUBBLE" || t == "BUBBLESORT" || t == "BUBBLE_SORT") {
-        out = SortAlgo::Bubble;
-        return true;
+    for (const auto& row : kAlgorithms) {
+        bool hit = (t == row.name);
+        for (const char* alias : row.aliases) {
+            if (alias && t == alias) hit = true;
+        }
+        if (hit) {
+            out = row.algo;
+            return true;
+        }
     }
     return false;
 }

@@ -168,6 +168,7 @@
 #include "xbase/trigger_hooks.hpp"   // AIF-087 M2c: the veto arm registers a BEFORE callback
 #include "cli/output_router.hpp"     // AIF-087 M2c: catalog messages bypass std::cout
 #include "cli/group_log.hpp"         // AIF-160: GRPMINT reads the SYS group catalog
+#include "cli/idx_regression_grader.hpp"  // 2026-12-08: IDXORACLE / IDXALGO_* / IDXRUNLOG
 
 using xbase::DbArea;
 
@@ -223,7 +224,10 @@ enum class RegressionValidator {
     BulkNumericV1,       // 2026-12-08 IMPORT/COPY/SORT numeric gate
     CnxVdiskV1,          // 2026-12-08 DEV-43 F7: CNX on the vdisk
     CnxAddtagV1,         // 2026-12-08 DEV-43 F8: ADDTAG on a built container
-    CnxSeekV1            // 2026-12-08 DEV-43 s9: keyed SEEK/INDEXSEEK under CNX
+    CnxSeekV1,           // 2026-12-08 DEV-43 s9: keyed SEEK/INDEXSEEK under CNX
+    IdxOracleV1,         // 2026-12-08 IDX sort lab: CNX as the ordering oracle
+    IdxAlgoV1,           // 2026-12-08 IDX sort lab: one graded spec per algorithm
+    IdxRunLogV1          // 2026-12-08 IDX sort lab: the IDXRUNS run table
 };
 
 struct RegressionSpec {
@@ -347,7 +351,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 103> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 107> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1309,6 +1313,42 @@ constexpr std::array<RegressionSpec, 103> kRegressionSpecs{{
         false,
         RegressionValidator::CnxSeekV1,
         false   // markers and INDEXSEEK lines are std::cout
+    },
+    {
+        "IDXORACLE",
+        "idx_cnx_oracle_regression.dts",
+        "CNX IS THE ORDERING ORACLE FOR THE EDU IDX SORT LAB (2026-12-08, owner go-ahead the same day). IDX is the memory-only student sort lab and had no way to show its order, so nothing could check it; IDX SHOW now prints position, record number and key. CNX orders through derive_sort_entry_/sort_entry_less_ and, like IDX, breaks ties by record number, so for every field both must give the same record sequence. A 6-row disk X64 fixture (RID = recno) with ties, mixed case, negatives, 9 vs 10, decimals and leading spaces; every algorithm IDX ALGOS lists is run on LNAME, LNAME DESC, AMT (N), QTY (I), HIRED (D) and NOTE (C) and walked against CNX. IdxOracleV1 FAILS if an algorithm IDX ALGOS lists was not exercised (adding a sort without testing it goes red), if two algorithms disagree on a field, if an AGREE field (LNAME, LNAME DESC, HIRED) differs from CNX, or if a KNOWN-DIVERGENCE field stops reading its measured order. MEASURED 2026-12-08 AND RECORDED, NOT FIXED: IDX compares keys as raw text, so AMT and QTY sort 9 after 100.25/100 and NOTE keeps leading spaces CNX trims; the fix is the owner's call. IDX LOG OFF for the run; disposable IDXORC erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::IdxOracleV1,
+        false   // IDX SHOW rows and CNXO markers are std::cout
+    },
+    {
+        "IDXALGO_STD",
+        "idx_algo_std_regression.dts",
+        "IDX SORT LAB, ONE GRADED SPEC PER ALGORITHM: STD (2026-12-08). Three 5-row textbook inputs -- MIX (C A E B D, average), SRT (sorted, best) and REV (reversed, worst) -- built with SORT STD, ascending and MIX descending; IdxAlgoV1 grades the exact IDX SHOW record order of all four tags. STD's compare count depends on the compiler's std::sort, so counts are not graded for STD. IDX LOG OFF for the run; disposable IDXALG erased at both ends. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::IdxAlgoV1,
+        true    // compares/swaps print through cli::cmdout: routed channel
+    },
+    {
+        "IDXALGO_BUBBLE",
+        "idx_algo_bubble_regression.dts",
+        "IDX SORT LAB, ONE GRADED SPEC PER ALGORITHM: BUBBLE (2026-12-08). Same three 5-row textbook inputs as IDXALGO_STD; IdxAlgoV1 grades the exact order of every tag AND the exact compares/swaps, which for bubble sort with its early exit are the textbook numbers: MIX 9/4 (ascending and descending, since DESC reverses an ascending sort), sorted 4/0 (n-1, the best case), reversed 10/10 (n(n-1)/2, the worst case). IDX LOG OFF for the run; disposable IDXALG erased at both ends. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::IdxAlgoV1,
+        true    // compares/swaps print through cli::cmdout: routed channel
+    },
+    {
+        "IDXRUNLOG",
+        "idx_runlog_regression.dts",
+        "IDX RUN LOG (2026-12-08). Every IDX ON appends one row to IDXRUNS, an x64 table under <DBF_X64>/edu (education data, gitignored, not metadata): RUN_AT (UTC), ALGO, RECS, COMPARES, SWAPS, MOVES, SORT_US, BUILD_US, FIELD, FTYPE, DIRECTION, TAG, TBL. The spec points the log at the sandbox with IDX LOG TO, builds BUBBLE ASC and STD DESC over a 5-row input, builds a third with IDX LOG OFF, and reads the log through SQLSEL. IdxRunLogV1 grades the two rows exactly (STD compares masked: compiler-dependent), the UTC stamp, TBL naming the table, that LOG OFF appended nothing, and that IDX LOG TO DEFAULT puts the path back. The sandbox log and IDXRL are erased at both ends; the real run log is never written. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::IdxRunLogV1,
+        false   // SQLSEL rows and IRL_ markers are std::cout
     }
 }};
 
@@ -6162,6 +6202,12 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_cnx_addtag(transcript);
         case RegressionValidator::CnxSeekV1:
             return validate_cnx_seek(transcript);
+        case RegressionValidator::IdxOracleV1:
+            return cli::idx_regression::validate_oracle(transcript);
+        case RegressionValidator::IdxAlgoV1:
+            return cli::idx_regression::validate_algo(spec.name, transcript);
+        case RegressionValidator::IdxRunLogV1:
+            return cli::idx_regression::validate_runlog(transcript);
     }
     return false;
 }
