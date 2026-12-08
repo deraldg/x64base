@@ -62,6 +62,43 @@ inline bool istarts_with(const std::string& s, const std::string& prefix)
             std::toupper(static_cast<unsigned char>(prefix[i]))) return false;
     return true;
 }
+
+// Stems of every .dbf in `dir` (the table's own DBF directory).
+inline std::vector<std::string> table_stems_in(const std::filesystem::path& dir)
+{
+    namespace fs = std::filesystem;
+    std::vector<std::string> out;
+    std::error_code ec;
+    if (dir.empty() || !fs::is_directory(dir, ec) || ec) return out;
+    for (const auto& e : fs::directory_iterator(dir, ec)) {
+        if (ec) break;
+        if (!e.is_regular_file()) continue;
+        if (ieq(e.path().extension().string(), ".dbf"))
+            out.push_back(e.path().stem().string());
+    }
+    return out;
+}
+
+// Does tag file <file_stem>.inx/.idx belong to table <table_stem>?
+//   - <table_stem> itself, or <table_stem>_<tag> (the separator is required:
+//     BOMAB_ID is not BOMA's, it does not even start with "BOMA_");
+//   - and no OTHER table in the DBF directory claims it with a longer stem
+//     (INV_ITEM_SKU belongs to INV_ITEM, not INV, when INV_ITEM.dbf exists).
+// Longest existing stem wins. Case-insensitive, as every other name here.
+inline bool family_owns_tag_file(const std::string& table_stem,
+                                 const std::string& file_stem,
+                                 const std::vector<std::string>& sibling_stems)
+{
+    auto claims = [&](const std::string& s) {
+        return ieq(file_stem, s) || istarts_with(file_stem, s + "_");
+    };
+    if (!claims(table_stem)) return false;
+    for (const auto& other : sibling_stems) {
+        if (other.size() <= table_stem.size()) continue;
+        if (claims(other)) return false;
+    }
+    return true;
+}
 } // namespace detail
 
 // The DBF itself, its same-directory sidecars, its table-buffer journal, its
@@ -110,8 +147,14 @@ inline std::vector<std::filesystem::path> same_stem_companions(const std::filesy
     files.push_back(dottalk::paths::resolve_lmdb_env_for_cdx(cdx));
 
     // Single-index families with tag suffixes (students_lname.inx,
-    // students_gpa.idx) in the active INDEXES root belong to the table too.
+    // students_gpa.idx) in the active INDEXES root belong to the table too --
+    // but ONLY by family_owns_tag_file() below. Until 2026-12-08 this was a
+    // bare prefix test, and `ERASE BOMA CONFIRM` deleted BOMAB_ID.inx, the
+    // index of a different table (measured, Windows, sandbox). Since
+    // 60be24363 DDL CREATE ... OVERWRITE walks this same list, so the same
+    // guess retired other tables' indexes there too.
     const fs::path index_dir = cdx.parent_path();
+    const std::vector<std::string> sibling_stems = detail::table_stems_in(dir);
     std::error_code walk_ec;
     if (!index_dir.empty() && fs::exists(index_dir, walk_ec) && !walk_ec) {
         for (const auto& entry : fs::directory_iterator(index_dir, walk_ec)) {
@@ -120,7 +163,7 @@ inline std::vector<std::filesystem::path> same_stem_companions(const std::filesy
             const fs::path candidate = entry.path();
             const std::string ext = candidate.extension().string();
             if (!detail::ieq(ext, ".inx") && !detail::ieq(ext, ".idx")) continue;
-            if (detail::istarts_with(candidate.stem().string(), stem))
+            if (detail::family_owns_tag_file(stem, candidate.stem().string(), sibling_stems))
                 files.push_back(candidate);
         }
     }

@@ -1,0 +1,139 @@
+; ============================================================
+; TABLE FILE SET v1 (2026-12-08, owner "yes" to fixing both data-loss bugs)
+;
+; WHY THIS EXISTS. The table file set survey
+; (docs/maintenance/TABLE_FILE_SET_BOM_SCOPING_V1.md, section 4) measured two
+; ways a file command lost data with no warning:
+;   1. ERASE (and, since 60be24363, DDL CREATE ... OVERWRITE) claimed every
+;      tag index whose name merely STARTED WITH the table's name, so
+;      `ERASE BOMA` deleted BOMAB_ID.inx, another table's index.
+;   2. COPY TO, COPY TO ... AS X64 and SORT TO copied an x64 table's memo
+;      slots but not its memo store; USE then made an empty .dtx and every
+;      memo read blank. SORT TO with a bare name also wrote to the data root
+;      instead of beside the source table, so USE could not find it.
+; A tag file now belongs to a table only as <stem> or <stem>_<tag>, and a
+; longer table name in the same folder wins it. The memo store is copied with
+; the table by every COPY TO form and by SORT TO.
+;
+; WHAT IS ASSERTED. TableFileSetV1 grades ten exact true markers:
+;   FS_T1  ERASE FSX keeps FSXB_ID.inx (no separator: another table's)
+;   FS_T2  ERASE FSX keeps FSX_Y_ID.inx (FSX_Y.dbf exists: the longer name wins)
+;   FS_T3  ERASE FSP deletes FSP_ID.inx (its own family still goes)
+;   FS_T4  COPY TO keeps the memo text
+;   FS_T5  COPY TO ... WITH SIDECARS keeps the memo text
+;   FS_T6  COPY TO ... AS X64 keeps the memo text
+;   FS_T7  SORT TO with a bare name writes beside the source table
+;   FS_T8  SORT TO keeps the memo text, in sorted order
+;   FS_T9  ERASE FSX removed FSX's own CDX
+;   FS_T10 FSXB still opens after ERASE FSX
+; Negative control, Windows 2026-12-08, the pre-change build (ad6aa8f8):
+; FS_T1, FS_T2, FS_T4, FS_T6, FS_T7 and FS_T8 read .F. (ERASE FSX deleted
+; six files, both neighbours' indexes among them; the SORT output landed in
+; the data root); FS_T3, FS_T5, FS_T9 and FS_T10 held, so FS_T3 is the arm
+; that proves the fix still erases a table's own tag family. Count the
+; markers: ten. An errored marker prints nothing.
+;
+; DDL CREATE ... OVERWRITE shares the ERASE list (include/cli/
+; table_companions.hpp) and is not exercised separately here. COPY TABLE's
+; memo carriage is source-changed in the same commit and is not graded here.
+;
+; Disposable SANDBOX tables FSX, FSXB, FSX_Y, FSP and the copies FSXC, FSXD,
+; FSXE, FSXS, erased at both ends. Mints no catalog row.
+; ============================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+SET PATH DBF DBF/SANDBOX
+SET PATH INDEXES INDEXES/SANDBOX
+SET PATH LMDB LMDB/SANDBOX
+WORKSPACE CLOSE ALL
+ERASE FSXC CONFIRM
+ERASE FSXD CONFIRM
+ERASE FSXE CONFIRM
+ERASE FSXS CONFIRM
+ERASE FSXB CONFIRM
+ERASE FSX_Y CONFIRM
+ERASE FSP CONFIRM
+ERASE FSX CONFIRM
+
+FORMULA "TABLE-FILE-SET-REGRESSION-BEGIN"
+
+; --- fixtures ----------------------------------------------------------------
+CREATE X64 FSX (ID N(4), MARK C(10), BODY M)
+APPEND
+REPLACE ID WITH 2
+REPLACE MARK WITH "B"
+REPLACE BODY WITH "memo two"
+APPEND
+REPLACE ID WITH 1
+REPLACE MARK WITH "A"
+REPLACE BODY WITH "memo one"
+CDX CREATE
+CDX ADDTAG ID
+CLOSE ALL
+
+CREATE FSXB (ID N(4))
+APPEND
+REPLACE ID WITH 9
+INDEX ON ID TAG FSXB_ID
+CLOSE ALL
+
+CREATE FSX_Y (ID N(4))
+APPEND
+REPLACE ID WITH 8
+INDEX ON ID TAG FSX_Y_ID
+CLOSE ALL
+
+CREATE FSP (ID N(4))
+APPEND
+REPLACE ID WITH 7
+INDEX ON ID TAG FSP_ID
+CLOSE ALL
+
+; --- the memo store travels ----------------------------------------------------
+USE FSX
+COPY TO FSXC
+COPY TO FSXD WITH SIDECARS
+COPY TO FSXE AS X64
+SORT TO FSXS ON ID
+CLOSE ALL
+
+USE FSXC
+GO 2
+? "FS_T4_copy_to_keeps_memo:" + (ALLTRIM(BODY) = "memo one")
+CLOSE ALL
+USE FSXD
+GO 2
+? "FS_T5_copy_with_sidecars_keeps_memo:" + (ALLTRIM(BODY) = "memo one")
+CLOSE ALL
+USE FSXE
+GO 2
+? "FS_T6_copy_as_x64_keeps_memo:" + (ALLTRIM(BODY) = "memo one")
+CLOSE ALL
+? "FS_T7_sort_bare_name_beside_source:" + FILE("DBF/SANDBOX/FSXS.dbf")
+USE FSXS
+GO 1
+? "FS_T8_sort_keeps_memo_in_order:" + (ALLTRIM(BODY) = "memo one")
+CLOSE ALL
+
+; --- ERASE takes its own files and only its own ---------------------------------
+ERASE FSX CONFIRM
+? "FS_T1_erase_keeps_neighbour_without_separator:" + FILE("INDEXES/SANDBOX/FSXB_ID.inx")
+? "FS_T2_erase_keeps_longer_table_family:" + FILE("INDEXES/SANDBOX/FSX_Y_ID.inx")
+? "FS_T9_erase_removed_own_cdx:" + (.NOT. FILE("INDEXES/SANDBOX/FSX.cdx"))
+ERASE FSP CONFIRM
+? "FS_T3_erase_deletes_own_tag_family:" + (.NOT. FILE("INDEXES/SANDBOX/FSP_ID.inx"))
+USE FSXB
+? "FS_T10_neighbour_still_opens:" + (RECCOUNT() = 1)
+CLOSE ALL
+
+WORKSPACE CLOSE ALL
+ERASE FSXC CONFIRM
+ERASE FSXD CONFIRM
+ERASE FSXE CONFIRM
+ERASE FSXS CONFIRM
+ERASE FSXB CONFIRM
+ERASE FSX_Y CONFIRM
+
+FORMULA "TABLE-FILE-SET-REGRESSION-END"

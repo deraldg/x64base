@@ -57,6 +57,10 @@
 //     duplicates on the SORT KEYS -- not on the key column -- so a sort keyed
 //     elsewhere can leave duplicates beneath a key that claims there are none.
 //   SORT scans the source table and writes a new DBF; it does not mutate source table records.
+//   OUTPUT FOLDER (2026-12-08): a bare <outdbf> is written beside the open
+//     source table, as COPY TO does; a name with a directory is used as given.
+//   MEMOS (2026-12-08): the source's memo store (.dtx/.fpt/.dbt) is copied
+//     beside the output, so memo fields keep their text.
 //
 // risk:
 //   reads_table_records: yes
@@ -91,6 +95,7 @@
 
 #include "xbase.hpp"
 #include "cli/command_output.hpp"
+#include "cli/memo_store_carry.hpp" // the memo store travels with the table
 #include "cli/field_store_validation.hpp"
 #include "xbase_cli.hpp"
 #include "xbase/dbf_create.hpp"
@@ -970,7 +975,21 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
     }
 
 
+    // WHERE THE OUTPUT GOES (2026-12-08). A bare name goes BESIDE THE OPEN
+    // SOURCE TABLE, the rule COPY TO follows (resolve_dst_for_copy_to in
+    // cmd_copy.cpp); a name with a directory is honoured as written. Until
+    // 2026-12-08 a bare name went to the process working directory -- the
+    // data root, not the DBF folder -- so `SORT TO BOMS ON ID` reported
+    // "-> BOMS.dbf" and the next `USE BOMS` could not find it (measured,
+    // TABLE_FILE_SET_BOM_SCOPING_V1.md, M5).
     std::filesystem::path out_path = xbase::dbNameWithExt(out_name);
+    {
+        const std::filesystem::path given(out_name);
+        const bool has_dir = given.has_parent_path() && !given.parent_path().empty() &&
+                             given.parent_path().string() != ".";
+        const std::filesystem::path src_dir = std::filesystem::path(A.filename()).parent_path();
+        if (!has_dir && !src_dir.empty()) out_path = src_dir / out_path.filename();
+    }
     if (std::filesystem::exists(out_path)) {
         if (!overwrite) {
             ::cli::cmdout::print_prefixed_message("SORT", dottalk::helpdata::MessageId::SortOutputExistsText, {{"path", out_path.string()}});
@@ -1080,6 +1099,23 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
                             " to accept that, or sort without FIELDS or UNIQUE so the"
                             " key column travels intact."}});
             return;
+        }
+
+        // THE MEMO STORE TRAVELS (2026-12-08). Every memo slot was copied
+        // verbatim above, so the source's store is copied verbatim and every
+        // id still resolves; rows FOR or UNIQUE left out leave dead objects
+        // behind, never lost text. Until 2026-12-08 the output had no store,
+        // USE auto-created an empty one, and every memo read blank.
+        out.close();
+        {
+            std::string merr;
+            if (!dottalk::tablefiles::carry_memo_store(A, out_path, merr)) {
+                ::cli::cmdout::print_message(
+                    dottalk::helpdata::MessageId::SortErrorDetailText,
+                    {{"detail", "SORT: " + merr + ". The output " + out_path.string() +
+                                " was written; its memo fields would read empty."}});
+                return;
+            }
         }
 
         // Silent on success. SORT has no neutral detail message to say "key

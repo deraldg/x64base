@@ -420,7 +420,7 @@ one check. [S] No fixture is near 2^32 rows, so the refusal has not been run.
 
 ## 9. SEEK under a CNX order
 
-**Keyed since 2026-12-08** (owner go-ahead the same day).
+**Keyed since 2026-12-08** (owner go-ahead the same day; commit 5100e5477).
 
 CNX stores no keys, so there is nothing stored to binary-search. Until this
 change `CnxBackend::seek` handed the value to `InxPayload::seekFirstGe`, which
@@ -520,7 +520,7 @@ What it got wrong or overstated:
 New on 2026-12-08, recorded in the lane's findings register
 (`docs/maintenance/XIDX_TXN_02_PDLC_LANE_V1.md`, section 4):
 
-- **F7 -- the CNX command surface was not ramfs-aware. FIXED 2026-12-08.**
+- **F7 -- the CNX command surface was not ramfs-aware. FIXED 2026-12-08 in 5100e5477.**
   `CNX` (all subcommands that need an existing file), `REBUILD` and `SET CNX`
   tested existence with `fs::exists`, so a container on the vdisk was "not
   found" immediately after `CNX CREATE` made it
@@ -530,7 +530,7 @@ New on 2026-12-08, recorded in the lane's findings register
   and CTest `dottalkpp_cnx_dev43_test`. Negative control, same day: the
   tree built with the fix files at HEAD reads CV_T1/T3/T4/T6 `.F.` (T2 and T5
   hold by coincidence of physical order). [R]
-- **F8 -- ADDTAG after a build corrupted the first tag. FIXED 2026-12-08.**
+- **F8 -- ADDTAG after a build corrupted the first tag. FIXED 2026-12-08 in 5100e5477.**
   The tag directory was rewritten in place at offset 4096 and the first RUN1
   block was appended directly after it, so adding a second tag wrote its
   96-byte entry over that block: `[CNX READ FAILED] tag=LNAME root=4192`, LIST

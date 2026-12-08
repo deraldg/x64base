@@ -48,6 +48,9 @@
 // notes:
 //   COPY USAGE prints usage and does not require an open table.
 //   COPY TO requires an open table.
+//   COPY TO carries the table's memo store (.dtx/.fpt/.dbt) every time, with or
+//   without WITH SIDECARS (2026-12-08); COPY TO AS X64 from an x64 table does
+//   too. Without it the copy's memo fields read empty.
 //   COPY FILE does not require an open table.
 //   COPY TABLE DEFAULTS THE STEM, FROM AND TO INDEPENDENTLY. An omitted
 //   <STEM> is the table open in the CURRENT work area; an omitted FROM or
@@ -78,8 +81,8 @@
 //   only authority available for it. Each run prints [slots] or [stamp]
 //   per side, and a stamp that disagrees with the slots is reported.
 //   COPY TABLE MOVES COMPANIONS AND INDEXES FROM DIFFERENT ROOTS, which is
-//   the whole reason it exists. A memo (.dbt/.fpt) sits BESIDE the table
-//   under DBFROOT; an index container (.cdx/.cdx.meta/.cnx/.inx/.dtx, and
+//   the whole reason it exists. A memo (.dbt/.fpt/.dtx) sits BESIDE the table
+//   under DBFROOT; an index container (.cdx/.cdx.meta/.cnx/.inx, and
 //   the .cdx.d environment) sits under IDXROOT. WITH SIDECARS cannot do
 //   this -- it builds every candidate from the source table's own
 //   directory -- so the two flags are not interchangeable.
@@ -163,6 +166,7 @@
 #include "cli/command_output.hpp"
 #include "cli/field_store_validation.hpp"
 #include "cli/cmd_copy_memo.hpp"
+#include "cli/memo_store_carry.hpp" // the memo store travels with the table
 #include "xbase/workspace_membership.hpp"
 #include "xbase/ramfs.hpp"
 #include "cli/cmd_setpath.hpp"
@@ -268,6 +272,10 @@ static bool exists_file(const std::filesystem::path& p) {
     return std::filesystem::exists(p, ec) && !ec;
 }
 
+// The memo store travels with the table: dottalk::tablefiles::carry_memo_store
+// in include/cli/memo_store_carry.hpp (2026-12-08), shared with SORT TO.
+using dottalk::tablefiles::carry_memo_store;
+
 static void copy_sidecars(const std::filesystem::path& src_dbf,
                           const std::filesystem::path& dst_dbf,
                           bool overwrite) {
@@ -280,7 +288,9 @@ static void copy_sidecars(const std::filesystem::path& src_dbf,
     const SidecarSpec specs[] = {
         { ".inx" },
         { ".cnx" },
-        { ".dtx" },
+        // .dtx is NOT here since 2026-12-08: the memo store is part of the
+        // table and carry_memo_store() copies it on every COPY TO, with or
+        // without WITH SIDECARS.
         { ".dti.json" },
     };
 
@@ -693,6 +703,18 @@ static bool logical_copy_to_as(const DbArea& src,
             dottalk::helpdata::MessageId::CopyDetailText, {{"detail", kt.detail}});
     }
 
+    // x64 -> x64 copied every memo slot verbatim above, so the store goes
+    // with it (every other pairing was refused above when a memo held a
+    // value). Until 2026-12-08 it did not, and the copy read blank memos.
+    if (flavor == Flavor::X64 && src.versionByte() == xbase::DBF_VERSION_64) {
+        dst.close();
+        if (!carry_memo_store(const_cast<DbArea&>(src), dstp, err)) {
+            err = "COPY TO AS: " + err + ". The table " + dstp.string() +
+                  " was written; its memo fields would read empty.";
+            return false;
+        }
+    }
+
     return true;
 }
 
@@ -833,12 +855,16 @@ static bool resolve_ws_roots(const std::string& name, WsRoots& out, std::string&
 }
 
 // A memo belongs to the TABLE and sits beside it under DBFROOT.
-static const char* const kTableCompanions[] = { ".dbt", ".fpt" };
+// .dtx joined 2026-12-08: the x64 memo store sits beside the table, not
+// under IDXROOT, and was listed as an index container until then, so COPY
+// TABLE without WITH INDEXES left it behind and the copy read blank memos
+// (the trap R151 recorded).
+static const char* const kTableCompanions[] = { ".dbt", ".fpt", ".dtx" };
 
 // Index containers sit under IDXROOT. All of them travel; see the AIF-099 note
 // above for why none of them is judged.
 static const char* const kIndexContainers[] = {
-    ".cdx", ".cdx.meta", ".cnx", ".inx", ".dtx"
+    ".cdx", ".cdx.meta", ".cnx", ".inx"
 };
 
 // ---- residence ------------------------------------------------------------
@@ -1502,8 +1528,26 @@ void cmd_COPY(DbArea& a, std::istringstream& iss) {
             return;
         }
 
+        // The memo store is part of the table, not an optional sidecar: a
+        // copy without it reads blank memos (2026-12-08). If it cannot
+        // travel, take the copied DBF back out so nothing half-made remains.
+        std::string carried;
+        if (!carry_memo_store(a, dstp, err, &carried)) {
+            std::error_code rm_ec;
+            std::filesystem::remove(dstp, rm_ec);
+            ::cli::cmdout::print_message(
+                dottalk::helpdata::MessageId::CopyToFailedText,
+                {{"detail", err + ". The copied table was removed again."}});
+            return;
+        }
+
         ::cli::cmdout::print_message(
             dottalk::helpdata::MessageId::CopiedDbfText, {{"dst", dstp.string()}});
+        if (!carried.empty()) {
+            ::cli::cmdout::print_message(
+                dottalk::helpdata::MessageId::CopyDetailText,
+                {{"detail", "COPY TO: memo store copied with the table: " + carried + "."}});
+        }
 
         if (with_sidecars) {
             copy_sidecars(srcp, dstp, overwrite);

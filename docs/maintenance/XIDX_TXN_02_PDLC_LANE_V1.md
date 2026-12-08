@@ -268,7 +268,7 @@ mechanism being production-grade. They were deliberately deferred, not missed.
         dev-43/cnx_addtag_after_rebuild_probe.after_fix.transcript.txt.
 
     F7  the CNX command surface is not ramfs-aware
-        runtime-observed 2026-12-08 (Windows, MSVC Release) -- FIXED 2026-12-08
+        runtime-observed 2026-12-08 (Windows, MSVC Release) -- FIXED 2026-12-08 in 5100e5477
         CNX CREATE makes the container on the vdisk, then CNX ADDTAG, REBUILD
         and SET CNX report it "file not found": cmd_cnx.cpp:128-131,
         cmd_rebuild.cpp:215 and cmd_setcnx.cpp:137 test plain fs::exists,
@@ -284,7 +284,7 @@ mechanism being production-grade. They were deliberately deferred, not missed.
         exercised by any vdisk .cnx path measured: index_manager load_for_table.
 
     F8  ADDTAG on a built container overwrites the first tag's RUN1 block
-        runtime-observed 2026-12-08 (Windows, MSVC Release) -- FIXED 2026-12-08
+        runtime-observed 2026-12-08 (Windows, MSVC Release) -- FIXED 2026-12-08 in 5100e5477
         write_tagdir rewrites the directory in place at tagdir_offset (4096)
         with no reserved room, and the first RUN1 block was appended right
         after one 96-byte entry (root 4192). A second entry lands on it:
@@ -333,7 +333,7 @@ ordering, and this lane has the scar to show it.
     #46  F6 -- CNX WALK reads a fixed 256 bytes past a short RUN1 block (re-tested
          2026-12-08: not F8; diagnostic only)
 
-    CLOSED 2026-12-08:
+    CLOSED 2026-12-08 (commit 5100e5477, development, pushed):
     #47  F7 -- CNX, REBUILD and SET CNX existence checks are ramfs-aware
     #48  F8 -- the tag directory relocates to end of file instead of growing over data
     #49  keyed SEEK under CNX -- SEEK was a physical scan, CnxBackend::seek located

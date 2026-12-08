@@ -229,7 +229,8 @@ enum class RegressionValidator {
     IdxAlgoV1,           // 2026-12-08 IDX sort lab: one graded spec per algorithm
     IdxRunLogV1,         // 2026-12-08 IDX sort lab: the IDXRUNS run table
     ImportIndexV1,       // 2026-12-08 Chinook: bulk imports keep indexes; OVERWRITE retires them
-    ImportsqlIsoV1       // 2026-12-08 Chinook: IMPORTSQL ISO D/T, all-or-nothing
+    ImportsqlIsoV1,      // 2026-12-08 Chinook: IMPORTSQL ISO D/T, all-or-nothing
+    TableFileSetV1       // 2026-12-08 ERASE family ownership; memo store travels
 };
 
 struct RegressionSpec {
@@ -353,7 +354,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 109> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 110> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1368,6 +1369,15 @@ constexpr std::array<RegressionSpec, 109> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::ImportsqlIsoV1,
+        false   // markers are ? lines on std::cout
+    },
+    {
+        "TABLE_FILE_SET",
+        "table_file_set_regression.dts",
+        "A FILE COMMAND TAKES ITS OWN TABLE'S FILES, AND ALL OF THEM (2026-12-08, owner yes to fixing both data-loss bugs found by the table file set survey, docs/maintenance/TABLE_FILE_SET_BOM_SCOPING_V1.md). ERASE -- and DDL CREATE ... OVERWRITE, which shares its list in include/cli/table_companions.hpp -- claimed every tag index whose name merely started with the table's name, so ERASE BOMA deleted BOMAB_ID.inx, another table's index; a tag file now belongs to a table only as <stem> or <stem>_<tag>, and a longer table name in the same folder wins it. COPY TO, COPY TO ... AS X64 and SORT TO copied an x64 table's memo slots but not its store, USE then made an empty .dtx, and every memo read blank with no warning; the store (include/cli/memo_store_carry.hpp) now travels with every COPY TO form and with SORT TO, and COPY TABLE lists .dtx beside the table instead of under IDXROOT. SORT TO with a bare name wrote to the data root; it now writes beside the source table, as COPY TO does. TableFileSetV1 grades ten exact true markers: memo text survives COPY TO, WITH SIDECARS and AS X64 (FS_T4..T6); SORT TO lands beside the source and keeps memo text in sorted order (FS_T7/T8); ERASE keeps a neighbour's index that has no separator and a longer-named table's family (FS_T1/T2), removes its own CDX (FS_T9) and still deletes its own tag family (FS_T3); the neighbour still opens (FS_T10). Negative control on the pre-change build: FS_T1/T2/T4/T6/T7/T8 .F.; T3/T5/T9/T10 held. Disposable SANDBOX tables erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::TableFileSetV1,
         false   // markers are ? lines on std::cout
     }
 }};
@@ -5913,6 +5923,24 @@ bool validate_importsql_iso(const std::string& transcript)
     return validate_true_marker_contract(transcript, "IMPORTSQL_ISO", "IS_", kExpected);
 }
 
+// 2026-12-08 table file set: ERASE family ownership; the memo store travels.
+bool validate_table_file_set(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 10> kExpected = {{
+        "FS_T4_copy_to_keeps_memo",
+        "FS_T5_copy_with_sidecars_keeps_memo",
+        "FS_T6_copy_as_x64_keeps_memo",
+        "FS_T7_sort_bare_name_beside_source",
+        "FS_T8_sort_keeps_memo_in_order",
+        "FS_T1_erase_keeps_neighbour_without_separator",
+        "FS_T2_erase_keeps_longer_table_family",
+        "FS_T9_erase_removed_own_cdx",
+        "FS_T3_erase_deletes_own_tag_family",
+        "FS_T10_neighbour_still_opens"
+    }};
+    return validate_true_marker_contract(transcript, "TABLE_FILE_SET", "FS_", kExpected);
+}
+
 // DEV-43 section 9: SEEK and INDEXSEEK under a CNX order are keyed lookups.
 bool validate_cnx_seek(const std::string& transcript)
 {
@@ -6263,6 +6291,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_import_index(transcript);
         case RegressionValidator::ImportsqlIsoV1:
             return validate_importsql_iso(transcript);
+        case RegressionValidator::TableFileSetV1:
+            return validate_table_file_set(transcript);
     }
     return false;
 }
