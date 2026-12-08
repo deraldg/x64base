@@ -2,7 +2,7 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
-## Unreleased (candidate 0.3.4) -- 2026-12-07, not versioned or tagged
+## 0.3.4 nolmdb and lmdb -- 2026-12-07 (tags `odbc-v0.3.4-nolmdb`, `odbc-v0.3.4-lmdb`)
 
 **Fixed: DBeaver could not read any rows.** DBeaver Enterprise's JDBC-ODBC
 bridge reads every row with `SQLFetchScroll(SQL_FETCH_NEXT)` and never calls
@@ -32,6 +32,8 @@ REVIEW; a Driver Manager probe over the Cascade ERP sample through
 `SQLFetchScroll` (SQLTables 60 rows; Items 18, Customers 6, GL_Journal 20,
 GL_Accounts 12; debit = credit = 14,794.75; HY106 on SQL_FETCH_FIRST; the
 three catalog functions empty with 14/8/19 columns).
+
+**Regression (2026-12-07, after the fix):** the new `REGRESSION RUN ODBC_DRIVER` runs the inspection matrix for both flavors and grades one summary. It PASSED: nolmdb 237 PASS, lmdb 245 PASS, 0 FAIL (`tools/odbc_inspect/reports/ODBC_INSPECTION_20261207-194254.md`, `ODBC_INSPECTION_20261207-194405.md`), with new probes for `SQLFetchScroll` (NEXT, `ROWS_FETCHED_PTR`, HY106 on FIRST and PRIOR), the three empty catalog sets (column names checked), and the Cascade ERP (43 row counts equal to the SQLite carrier, GL debit = credit = 14,794.75). `SQL_DRIVER_VER` answers `00.03.0004 nolmdb` or `00.03.0004 lmdb`.
 
 ## 0.3.3 nolmdb and lmdb -- 2026-12-07 (tags `odbc-v0.3.3-nolmdb`, `odbc-v0.3.3-lmdb`)
 
