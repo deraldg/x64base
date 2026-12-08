@@ -200,6 +200,7 @@ enum class RegressionValidator {
     DefFamilyV1,
     PkPolicyV1,
     PkDurabilityV1,
+    OdbcDriverV1,        // AIF-177 2026-12-07: REGRESSION RUN ODBC_DRIVER
     VarcharAreaResetV1,
     WorkdeskV1,
     MetadataReportV1,
@@ -331,7 +332,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 96> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 97> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1184,6 +1185,17 @@ constexpr std::array<RegressionSpec, 96> kRegressionSpecs{{
     }
     ,
     {
+        "ODBC_DRIVER",
+        "odbc_driver_regression.dts",
+        "THE ODBC DRIVER REGRESSION (AIF-177, owner ruling 2026-12-07: the driver joins the REGRESSION system as one explicit-run spec). A thin wrapper on PKDURABLE's shape: the spec shells out to tools/odbc_inspect/Invoke-OdbcRegression.ps1, which runs the inspection harness once per driver flavor (nolmdb, then lmdb). Each flavor builds its driver from the working tree, runs the bindings/odbc ctest suite, generates fresh fixtures plus a copy of the Cascade ERP tables, and runs the probe matrix (tools/odbc_inspect/probes.psd1) through the Windows Driver Manager; reports go to build-odbc-regression/reports (gitignored). GRADING HAPPENS IN C++ BECAUSE IT MUST: the child's stdout never reaches the routed capture, so validate_odbc_driver() reads the child's summary file from the TMP slot, whose path the runner passes in X64BASE_ODBC_REGRESSION_SUMMARY. The runner deletes the old summary BEFORE the shell-out and prints a sentinel the validator requires, so stale evidence cannot grade (PKDURABLE's lesson). PASS needs both flavors' lines to read PASS and the verdict line to read PASS; a flavor line that is missing is a FAIL, never a skip. WHAT THE PROBES COVER: connection and SQLGetInfo, type info, SELECT (WHERE, ORDER BY, joins, aggregates, alias without AS), parameters, catalog calls (SQLTables, SQLColumns, nullability agreement, primary keys, statistics, special columns, empty foreign-key and procedure sets), SQLFetchScroll(NEXT) and its HY106 refusals, .NET clients, ACCESS=READWRITE DML with transactions, locks and crash recovery, memo copy-on-write, lmdb index maintenance, and the Cascade ERP: 43 table and view counts against the bundle's SQLite carrier and the GL journal balance (14,794.75). REQUIREMENTS: DOTTALK_ALLOW_HOST_COMMANDS=1, Windows, Visual Studio 2022 C++ tools, CMake, 64-bit PowerShell 7, vcpkg and .venv312. EXPLICIT-RUN: a run builds two drivers and takes minutes. Writes no table, catalog row, DSN or installed driver. Mints no catalog rows.",
+        false,
+        false,
+        RegressionValidator::OdbcDriverV1,
+        true, // the spec's own markers print through the routed channel
+        true  // needs a `!` shell-out; see ActingIdentityBracket
+    }
+    ,
+    {
         "TAGFIELD",
         "index_field_name_resolution.dts",
         "A CDX TAG IS A FIELD NAME, AND THE INDEX LAYER NOW ASKS THE SAME RESOLVER EVERYONE ELSE ASKS (AIF-157 step 3, 2026-09-06). xfg::resolve_field_index_std is the house answer to 'which field is this name' -- it trims, lets logical names win, and for x64 tables accepts the generated 10-byte DBF descriptor token as an alias when it maps uniquely. Eleven files called it and NOTHING UNDER src/xindex/ DID: activeTagFieldIndex1() was upper-only with no trim and no alias, cdx_native_backend and cnx_backend each carried a field_index_for_tag_() (byte-for-byte copies of each other), dbarea_adapt carried a seventh-hand field_index_ci(), and BUILDLMDB had its own loop. All are routed onto the standard resolver and nothing in the corpus exercised what that changed. TWO CLAIMS, TWO MECHANISMS. (1) A tag name LONGER THAN TEN BYTES: the CDX tag directory stores names in char name[32] NUL-padded, trim_copy strips only isspace, and NUL is not isspace -- so field_name_core_ had to absorb the NUL handling that was the ONE capability the retired backend matchers had and the standard resolver lacked. Without it the consolidation was a quiet downgrade. (2) The X64 DESCRIPTOR TOKEN as an alias: COURSE_TITLE_LONG is 17 bytes and its token is COURSE_TIT, which the old upper-only compare could never have matched. THE DISCRIMINATOR IS THE ROW, NOT THE VALUE -- every marker reads TAILKEY, six bytes with nothing about its own resolution in question, and the three orders disagree at both ends, so a tag resolved to the WRONG FIELD reads T2 where T3 is demanded and an engine that walked physically reads T1. UNCOVERED AND NAMED: the mangled ~n token for two fields colliding at ten bytes, and logical-wins-over-a-colliding-token. Both want a second cut; '~' in a tag argument is an unmeasured question about the tokenizer and putting an untested parse inside the arm that proves the resolver would muddy both results. Sets all THREE path slots explicitly -- written the day MWXSHAKE was found red for re-setting two of three after a WORKSPACE SWITCH (R131). SECTION 2 ADDS THE CNX BRANCH (2026-09-06): SET ORDER TAG has TWO validation gates and they are different code -- cmd_setorder.cpp:804 asks cdx_has_tag() (which checks the CONTAINER's tag directory) and :811 asks cnx_has_tag() (which walks area.fields(), making it the SEVENTH field-name matcher in this lane and the one the first sweep missed, because that sweep went through src/xindex/ plus BUILDLMDB and stopped). It compared up_copy(trim(f.name)) with no NUL handling and no alias, so on an x64 table with an ATTACHED CNX -- legal, and by AIF-099 an attached container wins tag resolution -- it REFUSED a descriptor-token tag the resolver accepts, refusal first. Its `#n` ordinal form is NOT routed and must not be: the resolver returns -1 for `#3`, so folding it away would be the quiet downgrade field_name_core_ existed to prevent. SECTION 3 IS THE SECOND CUT (2026-09-06) AND IT IS WHERE THE POLICY ACTUALLY HAS TO CHOOSE: sections 1 and 2 never made the resolver decide anything, because every name there matched one field by one rule, so 'logical names win' had nothing to win against. plan_x64_unique_fallback walks fields IN ORDER and gives the plain token to whoever asks first, so the contest only exists when the field whose LOGICAL NAME is the contested spelling comes AFTER the field that took it as a TOKEN: STUDENT_LAST_NAME -> STUDENT_LA, STUDENT_LABEL -> STUDENT_~1, STUDENT_LA -> STUDENT_~2. Now `STUDENT_LA` is both field 3's authoritative name and field 1's descriptor token, and rule 1 says field 3 wins (T11). T10 is the MANGLED token, deferred in the first cut until '~' was measured: cmd_SETORDER reads arguments with `args >> t` (whitespace-delimited), '#' is the ordinal sigil and '~' is special to nothing. T9 is not a formality -- without it T11's negative ('not field 1') is unfalsifiable, since nothing else shows field 1 is reachable. FOUR ROWS because three cannot separate four worlds: physical T1, field 1 T2, field 2 T3, field 3 T4. STILL NOT COVERABLE FROM A FIXTURE: the resolver's ambiguity branch, which cannot fire -- the planner guarantees distinct tokens and for a generated token field_name_core_ and descriptor_key agree exactly, so at most one field can match. It is defence-in-depth, not dead weight; what is wrong is the resolver's comment implying the RESOLVER decides uniqueness when the PLANNER does. READ RULE: fourteen markers must print and all fourteen read .T.; grep -c '^? \"TAGF_'.",
@@ -1361,6 +1373,9 @@ const RegressionGroup kRegressionGroups[] = {
     {"DURABILITY", "primary-key policy -> commit -> reopen in another process",
      "PKPOLICY PKDURABLE",
      "Requires Windows PowerShell, child runtime and DOTTALK_ALLOW_HOST_COMMANDS=1; see SHOW PKDURABLE.", true},
+    {"ODBC_DRIVER", "build driver -> ctest -> probe matrix -> Cascade oracle, both flavors",
+     "ODBC_DRIVER",
+     "Requires VS 2022 C++, CMake, PowerShell 7 x64, vcpkg, .venv312 and DOTTALK_ALLOW_HOST_COMMANDS=1; see SHOW ODBC_DRIVER."},
     {"WORKSPACE_PERSISTENCE", "save -> reload -> session restoration -> RAM hydration -> writeback",
      "WORKSPACE_MEMO WORKSPACE_V3 WORKSPACE_RAM WORKSPACE_SESSION WORKSPACE_WRITEBACK",
      "Extended fixtures: MCC/cascade workspaces and x64 tables. Some specs are not graded; PARTIAL is not PASS."}
@@ -3735,6 +3750,77 @@ bool validate_evaldiff(const std::string& transcript)
 constexpr int kPkAcceptanceExpected = 7;
 
 // ---------------------------------------------------------------------------
+// ODBC_DRIVER (AIF-177, 2026-12-07) -- A SECOND VALIDATOR THAT READS A FILE,
+// on PKDURABLE's shape (below). The driver regression runs in a child
+// PowerShell, tools/odbc_inspect/Invoke-OdbcRegression.ps1, whose stdout never
+// passes through the routed capture; it writes a summary file instead, at the
+// path clear_odbc_driver_summary() put in X64BASE_ODBC_REGRESSION_SUMMARY.
+//
+// Graded, in order: the spec reached and returned from the shell-out (G0/G1),
+// the pre-clear sentinel (so the file was written by THIS run), then the file:
+// a PASS line for EACH flavor and the final verdict line. A flavor line that is
+// absent is a FAIL, never a skip -- one flavor quietly not running must not
+// read green. The summary is echoed so the transcript carries the evidence.
+std::filesystem::path odbc_driver_summary_path()
+{
+    return dottalk::paths::get_slot(dottalk::paths::Slot::TMP) / "odbc_regression_summary.txt";
+}
+
+bool validate_odbc_driver(const std::string& transcript)
+{
+    if (transcript.find("ODBCREG_G0_reached_the_shellout:.T.") == std::string::npos) {
+        std::cout << "ODBC DRIVER: FAIL -- the spec did not reach the shell-out line.\n";
+        return false;
+    }
+    if (transcript.find("ODBCREG_G1_shellout_returned:.T.") == std::string::npos) {
+        std::cout << "ODBC DRIVER: FAIL -- the shell-out did not return. PowerShell or the "
+                     "execution policy is the suspect, NOT the driver.\n";
+        return false;
+    }
+    if (transcript.find("ODBC_DRIVER pre-clear -- the old summary is gone") == std::string::npos) {
+        std::cout << "ODBC DRIVER: FAIL -- the pre-clear sentinel is absent, so a summary on "
+                     "disk cannot be attributed to THIS run and is not graded.\n";
+        return false;
+    }
+    const std::filesystem::path path = odbc_driver_summary_path();
+    std::ifstream in(path);
+    if (!in) {
+        std::cout << "ODBC DRIVER: FAIL -- no summary at " << path.string() << ". The child "
+                     "could not start (DOTTALK_ALLOW_HOST_COMMANDS=1? 64-bit PowerShell 7?) or "
+                     "did not finish; nothing about the driver is claimed.\n";
+        return false;
+    }
+    bool nolmdb = false, lmdb = false, verdict_seen = false, verdict_pass = false;
+    std::string line;
+    std::cout << "ODBC DRIVER: summary " << path.string() << "\n";
+    while (std::getline(in, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.rfind("\xEF\xBB\xBF", 0) == 0) line.erase(0, 3);
+        std::cout << "  " << line << "\n";
+        if (line.rfind("FLAVOR nolmdb: PASS", 0) == 0) nolmdb = true;
+        if (line.rfind("FLAVOR lmdb: PASS", 0) == 0) lmdb = true;
+        if (line.rfind("ODBC_REGRESSION_VERDICT: ", 0) == 0) {
+            verdict_seen = true;
+            verdict_pass = (line == "ODBC_REGRESSION_VERDICT: PASS");
+        }
+    }
+    if (!verdict_seen) {
+        std::cout << "ODBC DRIVER: FAIL -- the summary has no verdict line (truncated).\n";
+        return false;
+    }
+    if (!nolmdb || !lmdb) {
+        std::cout << "ODBC DRIVER: FAIL -- " << (!nolmdb ? "nolmdb" : "lmdb")
+                  << " did not pass or did not run; read its REPORT line above.\n";
+        return false;
+    }
+    if (!verdict_pass) {
+        std::cout << "ODBC DRIVER: FAIL -- the verdict line is not PASS.\n";
+        return false;
+    }
+    std::cout << "ODBC DRIVER: PASS -- both flavors' gates passed.\n";
+    return true;
+}
+
 // PKDURABLE -- THE ONLY VALIDATOR IN THIS FILE THAT READS A FILE.
 //
 // Every other one grades a transcript, because every other spec's evidence is
@@ -5559,6 +5645,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_pk_policy(transcript);
         case RegressionValidator::PkDurabilityV1:
             return validate_pk_durability(transcript);
+        case RegressionValidator::OdbcDriverV1:
+            return validate_odbc_driver(transcript);
         case RegressionValidator::DefFamilyV1:
             return validate_def_family(transcript);
         case RegressionValidator::VarcharAreaResetV1:
@@ -5757,6 +5845,32 @@ bool clear_pk_durability_child_captures()
                  "the host-command policy refuses the shell-out, no capture appears at all "
                  "and the validator reports an unrun measurement -- which is what it should "
                  "have reported the day it graded last run's evidence instead.\n";
+    return true;
+}
+
+// ODBC_DRIVER's stale-evidence guard, PKDURABLE's rule applied to one file:
+// delete the summary BEFORE anything the host-command policy can refuse, ask
+// the filesystem whether it is gone, and only then print the sentinel the
+// validator requires. Also names the file for the child in
+// X64BASE_ODBC_REGRESSION_SUMMARY, so the TMP slot is the one authority for
+// where it lands (a relative path in the .dts would assume a working folder).
+bool clear_odbc_driver_summary()
+{
+    const std::filesystem::path target = odbc_driver_summary_path();
+    std::error_code ec;
+    std::filesystem::remove(target, ec);
+    if (std::filesystem::exists(target)) {
+        std::cout << "REGRESSION: ODBC_DRIVER pre-clear could NOT remove a stale summary: "
+                  << target.string() << "\n";
+        return false;
+    }
+#ifdef _WIN32
+    _putenv_s("X64BASE_ODBC_REGRESSION_SUMMARY", target.string().c_str());
+#else
+    setenv("X64BASE_ODBC_REGRESSION_SUMMARY", target.string().c_str(), 1);
+#endif
+    std::cout << "REGRESSION: ODBC_DRIVER pre-clear -- the old summary is gone BEFORE the "
+                 "shell-out; the child writes " << target.string() << "\n";
     return true;
 }
 
@@ -6017,6 +6131,9 @@ RegressionOutcome run_regression_script(DbArea& area, const RegressionSpec& spec
         // guard.
         if (spec.validator == RegressionValidator::PkDurabilityV1) {
             clear_pk_durability_child_captures();
+        }
+        if (spec.validator == RegressionValidator::OdbcDriverV1) {
+            clear_odbc_driver_summary();
         }
 
         // The bracket lives in the ONE place a spec is run, so a new caller

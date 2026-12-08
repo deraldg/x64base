@@ -1,0 +1,39 @@
+* odbc_driver_regression.dts -- AIF-177, written 2026-12-07.
+*
+* THE ODBC DRIVER REGRESSION, run as REGRESSION RUN ODBC_DRIVER. A THIN
+* WRAPPER, built on PKDURABLE's shape: the work happens in a child PowerShell
+* and the grading happens in C++ (validate_odbc_driver in cmd_regression.cpp).
+*
+* The child is tools/odbc_inspect/Invoke-OdbcRegression.ps1. For each driver
+* flavor (nolmdb, then lmdb) it builds the driver from the working tree, runs
+* the bindings/odbc ctest suite, generates fresh fixtures plus a copy of the
+* Cascade ERP tables, runs the probe matrix (tools/odbc_inspect/probes.psd1)
+* through the Windows Driver Manager, and writes a dated report under
+* build-odbc-regression\reports. It then writes one summary file, the path the
+* runner put in X64BASE_ODBC_REGRESSION_SUMMARY (the TMP slot), and the
+* validator grades that file: both flavors PASS and the verdict line PASS.
+*
+* `!` is std::system(), so the child's stdout never reaches this transcript;
+* the build and probe lines appear on the console only. The runner deletes the
+* old summary BEFORE the shell-out and prints a sentinel, so a summary the
+* validator finds was written by THIS run (PKDURABLE's stale-evidence lesson).
+* ODBCREG_G0 prints before the launch and ODBCREG_G1 after it, so a transcript
+* with G0 and no G1 says the launch died, which is not a driver finding.
+*
+* REQUIREMENTS: DOTTALK_ALLOW_HOST_COMMANDS=1, Windows, Visual Studio 2022 C++
+* tools, CMake, 64-bit PowerShell 7, vcpkg (lmdb flavor) and .venv312 (the
+* Cascade SQLite oracle and the memo probes). The runtime data root is the
+* working directory, as for PKDURABLE, so the child is found at ..\..\tools.
+*
+* EXPLICIT-RUN: a run builds two drivers and takes minutes. Nothing here
+* writes a table, a catalog row, the registry (beyond the harness's own
+* process-local view), a DSN or the installed drivers.
+
+SET TALK OFF
+STOP_ON_ERROR OFF
+
+FORMULA "ODBC_DRIVER-BEGIN"
+? "ODBCREG_G0_reached_the_shellout:" + (1 = 1)
+! powershell -NoProfile -ExecutionPolicy Bypass -File ..\..\tools\odbc_inspect\Invoke-OdbcRegression.ps1
+? "ODBCREG_G1_shellout_returned:" + (1 = 1)
+FORMULA "ODBC_DRIVER-END"

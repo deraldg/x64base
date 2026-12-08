@@ -1103,5 +1103,68 @@
        CheckSql="SELECT CUST_ID FROM customers WHERE NAME = 'Reclaimed'"
        Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; TableBytes='changed'; PlantedLock='gone' }
        Why='A lock from a build before WM-12 whose owner token names this host, pid dead: reclaimed, as before.' }
+
+    # ---- 0.3.4 candidate: DBeaver's fetch and catalog calls (003e02ed5) -----
+    # DBeaver Enterprise's JDBC-ODBC bridge reads every row with
+    # SQLFetchScroll(SQL_FETCH_NEXT) and asks SQLForeignKeys, SQLProcedures and
+    # SQLProcedureColumns for every table; before 003e02ed5 each failed IM001.
+    @{ Id='fetchscroll.functions-advertised'; Group='fetchscroll'; Kind='functions'
+       FunctionIds=@(1021,60,67,66); FunctionNames=@('SQLFetchScroll','SQLForeignKeys','SQLProcedures','SQLProcedureColumns')
+       Want=@{ Rc='OK'; Rows=4; NoCell='FALSE' }
+       Why='SQLGetFunctions reports all four functions DBeaver calls as supported (1021 = SQL_API_SQLFETCHSCROLL), so the Driver Manager forwards them instead of answering IM001.' }
+    @{ Id='fetchscroll.next-reads-all-rows'; Group='fetchscroll'; Kind='scroll'; Tables='customers'
+       Sql='SELECT CUST_ID, NAME FROM customers ORDER BY CUST_ID'
+       Want=@{ Rc='OK'; Rows=4; First='1','Alpha Robotics'; NoFetchError=$true }
+       Why='A result read with SQLFetchScroll(SQL_FETCH_NEXT) alone, never SQLFetch, returns every row in order, and SQL_ATTR_ROWS_FETCHED_PTR reads 1 after each fetch.' }
+    @{ Id='fetchscroll.next-empty-result'; Group='fetchscroll'; Kind='scroll'; Tables='customers'
+       Sql='SELECT CUST_ID FROM customers WHERE CUST_ID = 0'
+       Want=@{ Rc='OK'; Rows=0 }
+       Why='SQLFetchScroll(NEXT) on an empty result returns SQL_NO_DATA at once.' }
+    @{ Id='fetchscroll.first-refused'; Group='fetchscroll'; Kind='scroll'; Tables='customers'; Orientation=2
+       Sql='SELECT CUST_ID FROM customers'
+       Want=@{ Rc='SQL_ERROR'; State='HY106' }
+       Why='Any orientation but NEXT (here SQL_FETCH_FIRST) is refused HY106: the cursor is forward-only.' }
+    @{ Id='fetchscroll.prior-refused'; Group='fetchscroll'; Kind='scroll'; Tables='customers'; Orientation=4
+       Sql='SELECT CUST_ID FROM customers'
+       Want=@{ Rc='SQL_ERROR'; State='HY106' }
+       Why='SQL_FETCH_PRIOR is refused HY106 as well.' }
+    @{ Id='catalog.foreignkeys-empty'; Group='catalog'; Kind='catalogempty'; Call='foreignkeys'; Table='customers'; Tables='customers'
+       Want=@{ Rc='OK'; Rows=0; ColumnNames='PKTABLE_CAT','PKTABLE_SCHEM','PKTABLE_NAME','PKCOLUMN_NAME','FKTABLE_CAT','FKTABLE_SCHEM','FKTABLE_NAME','FKCOLUMN_NAME','KEY_SEQ','UPDATE_RULE','DELETE_RULE','FK_NAME','PK_NAME','DEFERRABILITY' }
+       Why='SQLForeignKeys answers with the standard 14-column ODBC 3 result set, empty: x64 tables declare no foreign keys.' }
+    @{ Id='catalog.foreignkeys-fk-side-empty'; Group='catalog'; Kind='catalogempty'; Call='foreignkeys-fk'; Table='orders'; Tables='orders'
+       Want=@{ Rc='OK'; Rows=0; ColumnNames='PKTABLE_CAT','PKTABLE_SCHEM','PKTABLE_NAME','PKCOLUMN_NAME','FKTABLE_CAT','FKTABLE_SCHEM','FKTABLE_NAME','FKCOLUMN_NAME','KEY_SEQ','UPDATE_RULE','DELETE_RULE','FK_NAME','PK_NAME','DEFERRABILITY' }
+       Why='Asked from the foreign-key side (FKTableName only), the same empty 14-column set.' }
+    @{ Id='catalog.procedures-empty'; Group='catalog'; Kind='catalogempty'; Call='procedures'
+       Want=@{ Rc='OK'; Rows=0; ColumnNames='PROCEDURE_CAT','PROCEDURE_SCHEM','PROCEDURE_NAME','NUM_INPUT_PARAMS','NUM_OUTPUT_PARAMS','NUM_RESULT_SETS','REMARKS','PROCEDURE_TYPE' }
+       Why='SQLProcedures answers with the standard 8-column ODBC 3 result set, empty.' }
+    @{ Id='catalog.procedurecolumns-empty'; Group='catalog'; Kind='catalogempty'; Call='procedurecolumns'
+       Want=@{ Rc='OK'; Rows=0; ColumnNames='PROCEDURE_CAT','PROCEDURE_SCHEM','PROCEDURE_NAME','COLUMN_NAME','COLUMN_TYPE','DATA_TYPE','TYPE_NAME','COLUMN_SIZE','BUFFER_LENGTH','DECIMAL_DIGITS','NUM_PREC_RADIX','NULLABLE','REMARKS','COLUMN_DEF','SQL_DATA_TYPE','SQL_DATETIME_SUB','CHAR_OCTET_LENGTH','ORDINAL_POSITION','IS_NULLABLE' }
+       Why='SQLProcedureColumns answers with the standard 19-column ODBC 3 result set, empty.' }
+
+    # ---- Cascade ERP over ODBC (2026-12-07) ----------------------------------
+    # Root='cascade' = a copy of dottalkpp/data/SYSTEMS/CASCADE_ERP/dbf (34 table
+    # mirrors + 9 view snapshots) made fresh for each run. The counts come from
+    # the bundle's SQLite carrier (cascade_oracle.py), not from this file.
+    @{ Id='cascade.tables'; Group='cascade'; Kind='tables'; Root='cascade'; Tables='CASCADE_GL_Journal'
+       Want=@{ Rc='OK'; Rows=43; NoFetchError=$true }
+       Why='SQLTables over the Cascade folder lists its 43 tables and view snapshots (DBeaver and SQL Server see the same set).' }
+    @{ Id='cascade.row-counts-match-oracle'; Group='cascade'; Kind='oracle-counts'; Root='cascade'; Tables='CASCADE_GL_Journal'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=43 }
+       Why='SELECT COUNT(*) on every Cascade table and view snapshot equals the row count in the SQLite carrier (the SQL Server linked server check of 2026-12-07, made repeatable).' }
+    @{ Id='cascade.gl-journal-balances'; Group='cascade'; Kind='exec'; Root='cascade'; Tables='CASCADE_GL_Journal'
+       Sql='SELECT SUM(DEBIT), SUM(CREDIT) FROM CASCADE_GL_Journal'
+       Want=@{ Rc='OK'; Rows=1; First='14794.750000','14794.750000'; NoFetchError=$true }
+       Why='The general ledger balances: debits = credits = 14,794.75, the figure SQLite, SQL Server (OPENQUERY) and DBeaver all reported on 2026-12-07. SQLsel types SUM over these fields as DECIMAL(13,6), so the text carries six decimals (measured 2026-12-07; whether SUM should keep the field scale is a separate question, not this probe).' }
+    @{ Id='cascade.gl-journal-fetchscroll'; Group='cascade'; Kind='scroll'; Root='cascade'; Tables='CASCADE_GL_Journal'
+       Sql='SELECT * FROM CASCADE_GL_Journal'
+       Want=@{ Rc='OK'; Rows=20; NoFetchError=$true }
+       Why='Every GL_Journal row reads through SQLFetchScroll(NEXT), the DBeaver path, on real data with dates, numerics and logicals.' }
+    @{ Id='cascade.items-nullability'; Group='cascade'; Kind='nullability'; Root='cascade'; Table='CASCADE_Items'; Tables='CASCADE_Items'
+       Want=@{ Rc='OK'; NoFetchError=$true }
+       Why='0.3.3: SQLColumns, SQLDescribeCol and SQLColAttribute give one nullability answer for every Cascade Items column (SQL Server Msg 7356 when they disagreed).' }
+    @{ Id='cascade.alias-no-as'; Group='cascade'; Kind='exec'; Root='cascade'; Tables='CASCADE_Customers'
+       Sql='SELECT C.Customer_ID ID FROM CASCADE_Customers C ORDER BY ID'
+       Want=@{ Rc='OK'; Rows=6; NoFetchError=$true }
+       Why='0.3.3: the SQL Server-style alias without AS, and a table-alias-qualified column, on Cascade data.' }
   )
 }

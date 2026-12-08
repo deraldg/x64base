@@ -41,7 +41,11 @@ param(
   # folder with the vcpkg toolchain (VCPKG_ROOT, or the main build's), and its
   # CliSetup / CliCheck probes run the LMDB-mode CLI as another process.
   [ValidateSet('nolmdb','lmdb')][string]$Flavor = 'nolmdb',
-  [string]$CliExe = ''
+  [string]$CliExe = '',
+  # 2026-12-07: the Cascade ERP bundle whose dbf/*.dbf are copied into the run
+  # (data\cascade) for the cascade.* probes, and whose SQLite carrier is their
+  # row-count oracle. Missing bundle or python = those probes SKIP.
+  [string]$CascadeDir = ''
 )
 $ErrorActionPreference = 'Stop'
 $pwsh64 = 'C:\Program Files\PowerShell\7\pwsh.exe'
@@ -74,6 +78,7 @@ $here = $PSScriptRoot
 $root = (& git -C $here rev-parse --show-toplevel).Trim() -replace '/', '\'
 if (-not $BuildDir)  { $BuildDir  = Join-Path $root $(if ($Flavor -eq 'lmdb') { 'build-odbc-inspect-lmdb' } else { 'build-odbc-inspect' }) }
 if (-not $CliExe)    { $CliExe    = Join-Path $root 'dottalkpp\bin\dottalkpp.exe' }
+if (-not $CascadeDir) { $CascadeDir = Join-Path $root 'dottalkpp\data\SYSTEMS\CASCADE_ERP' }
 if (-not $ReportDir) { $ReportDir = Join-Path $here 'reports' }
 if (-not $WorkDir)   { $WorkDir   = Join-Path $BuildDir 'inspection-work' }
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
@@ -153,14 +158,32 @@ if ($LASTEXITCODE -ne 0) { Say "  fixture generator failed: $fx"; exit 2 }
 $fixtures = @($fx | ForEach-Object { "$_" })
 $fixtureSkips = @($fixtures | Where-Object { $_ -like 'SKIP*' })
 Say "  fixtures $(@($fixtures | Where-Object { $_ -like 'OK*' }).Count) created, $($fixtureSkips.Count) skipped"
-$hashBefore = @{}; Get-ChildItem $data -File | ForEach-Object { $hashBefore[$_.Name] = ShortHash $_.FullName }
+
+# Cascade ERP copy + oracle (2026-12-07). A COPY, so the bundle in the tree is
+# never opened by the driver; the byte guard below covers the copy as well.
+$cascadeOracle = ''
+$cascadeSrc = Join-Path $CascadeDir 'dbf'
+$cascadeDb  = Join-Path $CascadeDir 'sqlite\cascade_precision_mfg_erp.sqlite'
+$py = Join-Path $root '.venv312\Scripts\python.exe'
+if ((Test-Path $cascadeSrc) -and (Test-Path $cascadeDb) -and (Test-Path $py)) {
+  $cascadeData = Join-Path $data 'cascade'
+  New-Item -ItemType Directory -Force $cascadeData | Out-Null
+  Copy-Item (Join-Path $cascadeSrc 'CASCADE_*.dbf') $cascadeData
+  $cascadeOracle = Join-Path $run 'cascade_oracle.json'
+  $o = & $py (Join-Path $here 'cascade_oracle.py') $cascadeDb $cascadeSrc $cascadeOracle 2>&1
+  if ($LASTEXITCODE -ne 0) { Say "  cascade oracle failed: $o"; $cascadeOracle = '' } else { Say "  $o" }
+} else { Say "  cascade  bundle, SQLite carrier or $py missing; cascade.* probes will SKIP" }
+
+# Every file under the run's data, keyed by its path relative to it.
+function Get-DataHashes { $h = @{}; Get-ChildItem $data -File -Recurse | ForEach-Object { $h[[IO.Path]::GetRelativePath($data, $_.FullName)] = ShortHash $_.FullName }; $h }
+$hashBefore = Get-DataHashes
 
 # ---- probe matrix (child process owns the registry view) --------------------
 $probeFile = Join-Path $here 'probes.psd1'
 $rawJson = Join-Path $run 'raw.json'
 Say '  running probe matrix ...'
 $childArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $here 'OdbcProbeRunner.ps1'),
-  '-Dll', $Dll, '-Data', $data, '-ProbeFile', $probeFile, '-OutJson', $rawJson, '-FixtureExe', $FixtureExe, '-Flavor', $Flavor, '-CliExe', $CliExe)
+  '-Dll', $Dll, '-Data', $data, '-ProbeFile', $probeFile, '-OutJson', $rawJson, '-FixtureExe', $FixtureExe, '-Flavor', $Flavor, '-CliExe', $CliExe, '-CascadeOracle', $cascadeOracle)
 if ($Only) { $childArgs += @('-Only', $Only) }
 $childOut = & $pwsh64 @childArgs 2>&1
 $childOut | Set-Content (Join-Path $run 'runner.log')
@@ -169,7 +192,7 @@ if ($LASTEXITCODE -ne 0 -or -not (Test-Path $rawJson)) {
 }
 $raw = Get-Content $rawJson -Raw | ConvertFrom-Json -AsHashtable
 
-$hashAfter = @{}; Get-ChildItem $data -File | ForEach-Object { $hashAfter[$_.Name] = ShortHash $_.FullName }
+$hashAfter = Get-DataHashes
 $changedFiles = @($hashBefore.Keys + $hashAfter.Keys | Sort-Object -Unique | Where-Object { $hashBefore[$_] -ne $hashAfter[$_] })
 
 # ---- verdicts ----------------------------------------------------------------
@@ -184,6 +207,13 @@ function Test-Want($w, $r, $p) {
   if ($w['State'] -and $w['State'] -notin $states) { $why.Add("SQLSTATE $($w['State']) absent (saw: $((@($states | Sort-Object -Unique) -join ',')))") }
   if ($w['NoState'] -and $w['NoState'] -in $states) { $why.Add("SQLSTATE $($w['NoState']) present") }
   if ($null -ne $w['Rows'] -and $r.RowCount -ne $w['Rows']) { $why.Add("rows $($r.RowCount), wanted $($w['Rows'])") }
+  # 2026-12-07: ColumnNames = the ordered result-set column names only (types
+  # and sizes not judged); NoCell = no kept cell may equal this text.
+  if ($w['ColumnNames']) {
+    $actual = @($r.Columns | ForEach-Object { ("$_" -split ' ')[0] })
+    if (($actual -join '|') -cne (@($w['ColumnNames']) -join '|')) { $why.Add("column names [$($actual -join ', ')], wanted [$(@($w['ColumnNames']) -join ', ')]") }
+  }
+  if ($w['NoCell'] -and ($cells | Where-Object { $_ -eq $w['NoCell'] })) { $why.Add("a cell equals '$($w['NoCell'])'") }
   if ($w['Columns']) {
     $actual = @($r.Columns)
     $wanted = @($w['Columns'])
@@ -225,7 +255,7 @@ function Test-Want($w, $r, $p) {
   return $why.ToArray()
 }
 function Format-Want($w) {
-  $parts = foreach ($k in 'Rc','State','NoState','Rows','Columns','First','Contains','Like','NoFetchError','SameEachRun','ReadBack','CheckRows','TableBytes','IndexOrder','ChildExit','Cow','CallsLike','PlantedLock','CliTrue','CliFalse','CliLike') {
+  $parts = foreach ($k in 'Rc','State','NoState','Rows','Columns','ColumnNames','NoCell','First','Contains','Like','NoFetchError','SameEachRun','ReadBack','CheckRows','TableBytes','IndexOrder','ChildExit','Cow','CallsLike','PlantedLock','CliTrue','CliFalse','CliLike') {
     if ($w.ContainsKey($k)) { $v = $w[$k]; if ($v -is [array]) { $v = ($v -join ' | ') }; "$k=$v" }
   }
   $parts -join '; '

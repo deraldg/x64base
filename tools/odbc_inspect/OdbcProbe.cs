@@ -78,6 +78,10 @@ public static class OdbcProbe {
     [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLSpecialColumnsW(IntPtr st, ushort kind, string c, short cl, string s, short sl, string t, short tl, ushort scope, ushort nullable);
     [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLStatisticsW(IntPtr st, string c, short cl, string s, short sl, string t, short tl, ushort unique, ushort reserved);
     [DllImport(DM)] static extern short SQLGetTypeInfoW(IntPtr st, short type);
+    [DllImport(DM)] static extern short SQLFetchScroll(IntPtr st, short orientation, long offset);
+    [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLForeignKeysW(IntPtr st, string pc, short pcl, string ps, short psl, string pt, short ptl, string fc, short fcl, string fs, short fsl, string ft, short ftl);
+    [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLProceduresW(IntPtr st, string c, short cl, string s, short sl, string p, short pl);
+    [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLProcedureColumnsW(IntPtr st, string c, short cl, string s, short sl, string p, short pl, string col, short coll);
     [DllImport(DM)] static extern short SQLSetStmtAttrW(IntPtr st, int attr, IntPtr val, int len);
     [DllImport(DM)] static extern short SQLGetStmtAttrW(IntPtr st, int attr, out long val, int cap, out int len);
     [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLGetDiagRecW(short t, IntPtr h, short rec, StringBuilder state, out int native, StringBuilder msg, short cap, out short len);
@@ -547,6 +551,65 @@ public static class OdbcProbe {
         IntPtr st; SQLAllocHandle(STMT, dbc, out st);
         try {
             short rc = Note(r, "SQLSpecialColumnsW", SQLSpecialColumnsW(st, kind, null, 0, null, 0, table, -3, 1, 1), STMT, st); r.Rc = RcName(rc);
+            if (rc == 0 || rc == 1) r.RowCount = Fetch(r, st, "wchar", true);
+        } finally { SQLFreeHandle(STMT, st); }
+        return r;
+    }
+
+    // 0.3.4 candidate (003e02ed5, DBeaver): read a result with SQLFetchScroll
+    // only, never SQLFetch, the way DBeaver's JDBC-ODBC bridge does. With
+    // SQL_ATTR_ROWS_FETCHED_PTR (26) bound, every successful NEXT must report
+    // exactly one row; Note names the first fetch that does not. Any other
+    // orientation is judged by its Rc and SQLSTATE (the driver says HY106).
+    public static ProbeResult ExecScroll(string sql, short orientation) {
+        var r = new ProbeResult();
+        IntPtr st; SQLAllocHandle(STMT, dbc, out st);
+        IntPtr fetched = Marshal.AllocHGlobal(8);
+        try {
+            Marshal.WriteInt64(fetched, -1);
+            Note(r, "SQLSetStmtAttrW(ROWS_FETCHED_PTR)", SQLSetStmtAttrW(st, 26, fetched, 0), STMT, st);
+            short rc = Note(r, "SQLExecDirectW", SQLExecDirectW(st, sql, -3), STMT, st); r.Rc = RcName(rc);
+            if (rc != 0 && rc != 1) return r;
+            short n; SQLNumResultCols(st, out n);
+            for (ushort c = 1; c <= n; c++) {
+                var nm = new StringBuilder(256); short nl, ty, sc, nu; ulong sz;
+                SQLDescribeColW(st, c, nm, 256, out nl, out ty, out sz, out sc, out nu);
+                r.Columns.Add(nm + " " + TypeName(ty) + "(" + sz + (sc > 0 ? "," + sc : "") + ")" + (nu == 1 ? " NULL" : ""));
+            }
+            int rows = 0;
+            while (true) {
+                Marshal.WriteInt64(fetched, -1);
+                short f = SQLFetchScroll(st, orientation, 0);
+                if (f == 100) break;
+                Note(r, "SQLFetchScroll(" + orientation + ")#" + (rows + 1), f, STMT, st);
+                if (f != 0 && f != 1) { r.Rc = RcName(f); if (rows > 0) r.FetchRc = RcName(f); break; }
+                rows++;
+                long got = Marshal.ReadInt64(fetched);
+                if (got != 1 && r.Note.Length == 0) r.Note = "ROWS_FETCHED_PTR read " + got + " after fetch " + rows + ", wanted 1";
+                var vals = new List<string>();
+                for (ushort c = 1; c <= n; c++) vals.Add(GetValue(r, st, c, "wchar"));
+                if (r.Rows.Count < MaxKeptRows) r.Rows.Add(vals);
+            }
+            r.RowCount = rows;
+        } finally { SQLFreeHandle(STMT, st); Marshal.FreeHGlobal(fetched); }
+        return r;
+    }
+
+    // 0.3.4 candidate: the catalog functions DBeaver calls on every table.
+    // which = foreignkeys (table = the primary-key table) | procedures | procedurecolumns.
+    public static ProbeResult CatalogEmpty(string which, string table) {
+        var r = new ProbeResult();
+        IntPtr st; SQLAllocHandle(STMT, dbc, out st);
+        try {
+            short rc;
+            switch (which) {
+                case "foreignkeys": rc = Note(r, "SQLForeignKeysW", SQLForeignKeysW(st, null, 0, null, 0, table, -3, null, 0, null, 0, null, 0), STMT, st); break;
+                case "foreignkeys-fk": rc = Note(r, "SQLForeignKeysW(FK side)", SQLForeignKeysW(st, null, 0, null, 0, null, 0, null, 0, null, 0, table, -3), STMT, st); break;
+                case "procedures": rc = Note(r, "SQLProceduresW", SQLProceduresW(st, null, 0, null, 0, "%", -3), STMT, st); break;
+                case "procedurecolumns": rc = Note(r, "SQLProcedureColumnsW", SQLProcedureColumnsW(st, null, 0, null, 0, "%", -3, "%", -3), STMT, st); break;
+                default: throw new ArgumentException("unknown catalog call " + which);
+            }
+            r.Rc = RcName(rc);
             if (rc == 0 || rc == 1) r.RowCount = Fetch(r, st, "wchar", true);
         } finally { SQLFreeHandle(STMT, st); }
         return r;

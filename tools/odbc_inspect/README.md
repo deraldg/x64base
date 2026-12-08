@@ -110,11 +110,26 @@ runs the bindings/odbc suite and the matrix together. Promoting it into
 `bindings/odbc/CMakeLists.txt` itself, or into REGRESSION RUN, is a later,
 reviewed step; this harness deliberately leaves bindings/odbc untouched.
 
+## The ODBC driver regression (both flavors, one verdict)
+
+`Invoke-OdbcRegression.ps1` runs this harness once per flavor (nolmdb, then lmdb) and writes one summary whose last line is `ODBC_REGRESSION_VERDICT: PASS` or `FAIL`. Reports go to `build-odbc-regression\reports\<flavor>` (gitignored), so a regression run never dirties the tree.
+
+```powershell
+cd D:\code\ccode
+& 'C:\Program Files\PowerShell\7\pwsh.exe' -NoProfile -File .\tools\odbc_inspect\Invoke-OdbcRegression.ps1
+```
+
+It is registered as `REGRESSION RUN ODBC_DRIVER` (explicit-run, group ODBC_DRIVER). The spec shells out to the script and `validate_odbc_driver()` grades the summary, which must name both flavors as PASS. Like PKDURABLE it needs `DOTTALK_ALLOW_HOST_COMMANDS=1` and a live `USER GRANT host.shell TO member.ai.regression` (grants expire).
+
+Probe groups added 2026-12-07: `fetchscroll.*` (SQLFetchScroll NEXT as DBeaver reads, HY106 for other orientations), `catalog.foreignkeys*` / `catalog.procedure*` (empty standard ODBC 3 result sets), and `cascade.*`. The cascade probes run on a fresh copy of `dottalkpp/data/SYSTEMS/CASCADE_ERP/dbf` (`data\cascade` in the run folder; probe key `Root`). They check that all 43 row counts equal the bundle's SQLite carrier (`cascade_oracle.py`) and that the GL journal balances at 14,794.75. New Want keys: `ColumnNames` (ordered result-set column names) and `NoCell` (no kept cell equals the value).
+
 ## Files
 
 | File | Role |
 |---|---|
 | `Invoke-OdbcInspection.ps1` | orchestrator: build, ctest, fingerprint, fixtures, verdicts, report, exit code |
+| `Invoke-OdbcRegression.ps1` | both flavors, one summary and verdict; REGRESSION RUN ODBC_DRIVER's child |
+| `cascade_oracle.py` | Cascade row-count oracle from the SQLite carrier |
 | `OdbcProbeRunner.ps1` | child process: process-local driver registration, runs the probes, raw JSON |
 | `OdbcProbe.cs` | raw ODBC 3 client over odbc32.dll (compiled at run time by Add-Type) |
 | `probes.psd1` | the probe matrix |

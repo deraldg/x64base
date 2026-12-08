@@ -24,7 +24,8 @@ param(
   [string]$Only = '',
   [string]$FixtureExe = '',  # WM-8b: reads a CNX order back (IndexCheck)
   [ValidateSet('nolmdb','lmdb')][string]$Flavor = 'nolmdb',   # WM-14: probes with Flavor= run only on that driver
-  [string]$CliExe = ''       # WM-14: the LMDB-mode CLI, for CliSetup / CliCheck
+  [string]$CliExe = '',      # WM-14: the LMDB-mode CLI, for CliSetup / CliCheck
+  [string]$CascadeOracle = '' # 2026-12-07: JSON of oracle row counts for the Cascade probes (Root='cascade')
 )
 $ErrorActionPreference = 'Stop'
 if (-not [Environment]::Is64BitProcess) { throw 'OdbcProbeRunner.ps1 must run in 64-bit PowerShell (the driver is x64).' }
@@ -364,14 +365,49 @@ function Invoke-Dml($p) {
   $x
 }
 
+# 2026-12-07 (regression refresh): Cascade ERP row counts against an oracle the
+# driver cannot have moved. Invoke-OdbcInspection.ps1 writes the oracle from
+# the bundle's SQLite carrier (sqlite/cascade_precision_mfg_erp.sqlite), the
+# same authority SQLSEL_CASCADE grades against. One row per table:
+# TABLE | ODBC count | oracle count. Note names every table that differs or
+# could not be counted, so a single miss fails the probe.
+function Invoke-OracleCounts($p) {
+  if (-not $CascadeOracle -or -not (Test-Path $CascadeOracle)) { return @{ Skipped = 'no Cascade oracle (sqlite carrier or python missing)' } }
+  $oracle = Get-Content $CascadeOracle -Raw | ConvertFrom-Json -AsHashtable
+  $x = [ProbeResult]::new(); $x.Columns.Add('table'); $x.Columns.Add('odbc'); $x.Columns.Add('oracle')
+  $bad = [System.Collections.Generic.List[string]]::new(); $worst = 'SQL_SUCCESS'
+  foreach ($t in @($oracle.Counts.Keys | Sort-Object)) {
+    $want = [string]$oracle.Counts[$t]
+    $q = [OdbcProbe]::Exec("SELECT COUNT(*) FROM $t", 'wchar')
+    $x.Calls.Add("COUNT $t -> $($q.Rc)")
+    foreach ($d in $q.Diags) { $x.Diags.Add($d) }
+    $got = if ($q.Rc -in 'SQL_SUCCESS','SQL_SUCCESS_WITH_INFO' -and $q.Rows.Count) { "$($q.Rows[0][0])".Trim() } else { $q.Rc }
+    if ($q.Rc -eq 'SQL_ERROR') { $worst = 'SQL_ERROR' }
+    $x.Rows.Add([System.Collections.Generic.List[string]]@($t, $got, $want))
+    if ($got -ne $want) { $bad.Add("$t odbc=$got oracle=$want") }
+  }
+  $x.Rc = $worst; $x.RowCount = $x.Rows.Count
+  if ($bad.Count) { $x.Note = "count differs from the SQLite oracle: $($bad -join '; ')" }
+  $x
+}
+function Test-Present($p) {
+  $dir = if ($p.Root) { Join-Path $Data $p.Root } else { $Data }
+  @($p.Tables | Where-Object { $_ -and -not (Test-Path (Join-Path $dir "$_.dbf")) })
+}
+
 $results = [System.Collections.Generic.List[object]]::new()
 [OdbcRegView]::Install($driverName, $Dll)
 try {
   $main = [OdbcProbe]::Connect((ConnStr $Data))
   foreach ($p in $probes) {
-    $missing = @($p.Tables | Where-Object { $_ -and -not $present[$_.ToLowerInvariant()] })
+    $missing = if ($p.Root) { Test-Present $p } else { @($p.Tables | Where-Object { $_ -and -not $present[$_.ToLowerInvariant()] }) }
+    if ($p.Root -and -not (Test-Path (Join-Path $Data $p.Root))) { $missing = @("data root '$($p.Root)'") }
     if ($missing.Count) { $results.Add(@{ Id=$p.Id; Skipped="missing fixture table(s): $($missing -join ', ')" }); continue }
     $getAs = if ($p.GetAs) { $p.GetAs } else { 'wchar' }
+    # Root (2026-12-07): the probe runs on a connection to a sub-folder of the
+    # run's data (cascade = the Cascade ERP copy); the main connection is
+    # restored right after it.
+    if ($p.Root) { $main = [OdbcProbe]::Connect((ConnStr (Join-Path $Data $p.Root))) }
     $r = switch ($p.Kind) {
       'connect' {
         if ($p.ConnectRoot) {
@@ -380,7 +416,10 @@ try {
         } else { $main }
       }
       'info'      { [OdbcProbe]::Info([uint16[]](6,7,17,18,25), [string[]]('SQL_DRIVER_NAME','SQL_DRIVER_VER','SQL_DBMS_NAME','SQL_DBMS_VER','SQL_DATA_SOURCE_READ_ONLY')) }
-      'functions' { [OdbcProbe]::Functions([uint16[]](11,19,72,6,54,40,65,12,13), [string[]]('SQLExecDirect','SQLPrepare','SQLBindParameter','SQLColAttribute','SQLTables','SQLColumns','SQLPrimaryKeys','SQLExtendedFetch','SQLFetchScroll')) }
+      'functions' { if ($p.FunctionIds) { [OdbcProbe]::Functions([uint16[]]@($p.FunctionIds), [string[]]@($p.FunctionNames)) } else { [OdbcProbe]::Functions([uint16[]](11,19,72,6,54,40,65,12,13), [string[]]('SQLExecDirect','SQLPrepare','SQLBindParameter','SQLColAttribute','SQLTables','SQLColumns','SQLPrimaryKeys','SQLExtendedFetch','SQLFetchScroll')) } }
+      'scroll'    { [OdbcProbe]::ExecScroll($p.Sql, [int16]$(if ($p.Orientation) { $p.Orientation } else { 1 })) }
+      'catalogempty' { [OdbcProbe]::CatalogEmpty([string]$p.Call, [string]$p.Table) }
+      'oracle-counts' { Invoke-OracleCounts $p }
       'attr'      { $x = [OdbcProbe]::SetAttr([int]$p.Attr, [long]$p.Value); $null = [OdbcProbe]::Connect((ConnStr $Data)); $x }
       'exec'      { [OdbcProbe]::Exec($p.Sql, $getAs) }
       'prepare'   { [OdbcProbe]::Prepared($p.Sql, [int]$p.Repeat, $getAs) }
@@ -400,6 +439,7 @@ try {
       'crash'     { Invoke-Dml $p }
       default     { throw "Unknown probe kind '$($p.Kind)' in $($p.Id)" }
     }
+    if ($p.Root) { $main = [OdbcProbe]::Connect((ConnStr $Data)) }
     if ($r -is [hashtable] -and $r.Skipped) { $results.Add(@{ Id=$p.Id; Skipped=$r.Skipped }); continue }
     $results.Add(@{ Id=$p.Id; Rc=$r.Rc; CheckRowCount=$r.CheckRowCount; TableBytes=$r.TableBytes; PlantedLock=$r.PlantedLock; Cli=$r.Cli; CliText=$r.CliText; IndexOrder=$r.IndexOrder; ChildExit=$r.ChildExit; Cow=$r.Cow; Note=$r.Note; FetchRc=$r.FetchRc; Calls=@($r.Calls); RowCount=$r.RowCount
       Columns=@($r.Columns); Rows=@($r.Rows | ForEach-Object { ,@($_) }); ExecutionRowCounts=@($r.ExecutionRowCounts)
