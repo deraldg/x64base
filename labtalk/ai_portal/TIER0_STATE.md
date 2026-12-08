@@ -2,7 +2,7 @@
 
     GENERATED FILE. Do not edit; edits are overwritten.
     generator   : labtalk/ai_portal/generate_tier0_state.py
-    generated_utc : 2026-12-08T00:52:04Z
+    generated_utc : 2026-12-08T01:23:03Z
     lane        : AIF-082 (6.1)
 
 Before relying on this snapshot, run the generator with --check.
@@ -10,9 +10,9 @@ Before relying on this snapshot, run the generator with --check.
 ## Tree
 
     branch        : development
-    HEAD          : 456e76c99  (2026-12-07)
-    upstream      : df650dcd9
-    unpushed      : 2 commit(s) ahead of upstream
+    HEAD          : b2a39a154  (2026-12-07)
+    upstream      : b2a39a154
+    unpushed      : 0 commit(s) ahead of upstream
 
 ## Declared target
 
@@ -26,13 +26,12 @@ Before relying on this snapshot, run the generator with --check.
 ### Latest dated closeout filename (all lanes; context only)
 
     file          : SESSION_CLOSEOUT_ODBC_MW0_2026-12-07.md
-    commits behind HEAD : 13
+    commits behind HEAD : 14
 
 ## Staleness warnings
 
 - Untracked closeout(s): SESSION_CLOSEOUT_AIF171_PHASE8_REPAIR_PLAN_2026-10-15.md, SESSION_CLOSEOUT_AIF171_PHASE8_M4_PLAN_2026-10-15.md (+16 more).
-- The global dated closeout is 13 commit(s) behind HEAD. Read the assigned lane's handoff and `git log` for its actual state.
-- 2 commit(s) are unpushed and invisible to a clone.
+- The global dated closeout is 14 commit(s) behind HEAD. Read the assigned lane's handoff and `git log` for its actual state.
 
 ## Claimed lanes (newest first)
 
@@ -58,9 +57,6 @@ Before relying on this snapshot, run the generator with --check.
     live   : AIPR-20260729-001  (member.ai.claude.cowork)  [stale, reapable]
     live   : CODEX-20261203-ODBC-009  (member.ai.codex)  [stale, reapable]
     live   : CODEX-20261204-ODBC-019  (member.ai.codex)  [stale, reapable]
-    live   : CODEX-20261205-AIF177-T27  (member.ai.codex)  [stale, reapable]
-    live   : CODEX-20261206-AIF177-MW0  (member.ai.codex)  [stale, reapable]
-    live   : CODEX-20261207-AIF177-MW0-CLOSEOUT  (member.ai.codex.local)  [stale, reapable]
     live   : COWORK-20260818-001  (member.ai.claude.cowork)  [stale, reapable]
     live   : COWORK-20260821-002  (member.ai.claude.cowork)  [stale, reapable]
     live   : COWORK-20260826-001  (member.ai.claude.cowork)  [stale, reapable]

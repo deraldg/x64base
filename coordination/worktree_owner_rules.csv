@@ -20,3 +20,5 @@ R018,dottalkpp/data/indexes/x32/STUDENTS.cnx,none,,runtime,,git restore <path>,r
 R019,tools/coordination/worktree_owners.py,member.ai.claude.cowork,AIF-050,owned,Y,,thread Plan stabilization: chores and dev docs (2026-12-08)
 R020,coordination/worktree_owner_rules.csv,member.ai.claude.cowork,AIF-050,owned,Y,,thread Plan stabilization: chores and dev docs (2026-12-08)
 R021,docs/agents/HANDOFF_CODEX_STABILIZATION_2026-12-08.md,member.ai.claude.cowork,AIF-050,owned,Y,,thread Plan stabilization: chores and dev docs (2026-12-08)
+R022,tools/bbs/handoff_status.py,member.ai.claude.cowork,AIF-050,owned,Y,,thread Plan stabilization: chores and dev docs (2026-12-08)
+R023,docs/agents/HANDOFF_CODEX_SITE_AND_WORKTREE_2026-12-08.md,member.ai.claude.cowork,AIF-050,owned,Y,,thread Plan stabilization: chores and dev docs (2026-12-08)
