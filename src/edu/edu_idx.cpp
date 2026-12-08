@@ -35,6 +35,9 @@
 
 #include "cli/edu_idx.hpp"
 
+#include "xindex/null_key.hpp"
+#include "xindex/sort_key.hpp"
+
 #include <algorithm>
 #include <chrono>
 #include <cctype>
@@ -148,8 +151,21 @@ private:
     bool active_ = false;
 };
 
+// THE ONE COMPARISON. Every algorithm calls this and nothing else to order two
+// entries, so each call is one counted comparison and KEYS TYPED/TEXT is decided
+// here, not in the algorithm. sort_entries sets the mode for the duration of
+// one build; the lab is single-threaded, like the shell that drives it.
+struct CompareMode {
+    KeyMode mode = KeyMode::Typed;
+    xindex::sortkey::Kind kind = xindex::sortkey::Kind::Other;
+};
+CompareMode g_compare;
+
 bool less_entry(const Entry& a, const Entry& b, AlgoStats& stats) {
     ++stats.comparisons;
+    if (g_compare.mode == KeyMode::Typed) {
+        return xindex::sortkey::less(a.typed, b.typed, g_compare.kind);
+    }
     if (a.key == b.key) return a.recno < b.recno;
     return a.key < b.key;
 }
@@ -210,7 +226,9 @@ const AlgoRow* find_algo(SortAlgo algo) {
     return nullptr;
 }
 
-void sort_entries(std::vector<Entry>& entries, SortAlgo algo, BuildStats& build) {
+void sort_entries(std::vector<Entry>& entries, SortAlgo algo, KeyMode mode,
+                  xindex::sortkey::Kind kind, BuildStats& build) {
+    g_compare = CompareMode{mode, kind};
     build.sort = AlgoStats{};
     build.sort.name = to_string(algo);
 
@@ -248,6 +266,17 @@ std::vector<AlgoInfo> algorithms() {
 std::string to_string(SortAlgo algo) {
     const AlgoRow* row = find_algo(algo);
     return row ? row->name : "STD";
+}
+
+std::string to_string(KeyMode mode) {
+    return mode == KeyMode::Text ? "TEXT" : "TYPED";
+}
+
+bool parse_key_mode(const std::string& token, KeyMode& out) {
+    const std::string t = upper_copy(trim_copy(token));
+    if (t == "TYPED") { out = KeyMode::Typed; return true; }
+    if (t == "TEXT")  { out = KeyMode::Text;  return true; }
+    return false;
 }
 
 std::string to_string(SortDirection direction) {
@@ -323,6 +352,8 @@ BuildResult build_and_store(xbase::DbArea& area, const BuildRequest& request) {
     idx.rec_count_snapshot = area.recCount();
     idx.sort_algo = request.sort_algo;
     idx.direction = request.direction;
+    idx.key_mode = request.key_mode;
+    const xindex::sortkey::Kind kind = xindex::sortkey::kind_for_field_type(fd.type);
 
     const auto build_t0 = Clock::now();
 
@@ -341,14 +372,18 @@ BuildResult build_and_store(xbase::DbArea& area, const BuildRequest& request) {
             continue;
         }
 
-        std::string key = area.get(fld);
-        key = normalize_key(std::move(key), fd);
-        idx.entries.push_back(Entry{std::move(key), static_cast<uint32_t>(rn)});
+        std::string raw = area.get(fld);
+        Entry e{};
+        e.recno = static_cast<uint32_t>(rn);
+        e.typed = xindex::sortkey::derive(raw, kind, static_cast<std::uint64_t>(rn),
+                                          xindex::nullkey::cell_is_null(area, fld));
+        e.key = normalize_key(std::move(raw), fd);
+        idx.entries.push_back(std::move(e));
     }
 
     idx.build.records_indexed = static_cast<int32_t>(idx.entries.size());
 
-    sort_entries(idx.entries, request.sort_algo, idx.build);
+    sort_entries(idx.entries, request.sort_algo, request.key_mode, kind, idx.build);
 
     if (request.direction == SortDirection::Desc) {
         std::reverse(idx.entries.begin(), idx.entries.end());

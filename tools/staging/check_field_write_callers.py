@@ -249,6 +249,17 @@ EXEMPT_FILES = {
     os.path.join("src", "bbs", "bbs_store.cpp"),
     os.path.join("src", "help", "message_catalog.cpp"),
     os.path.join("src", "identity", "identity_dbf_store.cpp"),
+
+    # src/edu/edu_idx_runlog.cpp (2026-12-08). The same creation-only shape as
+    # the system stores above, for an education table: append_run_log is the
+    # only writer, it appends ONE row to IDXRUNS (an engine-defined x64 schema
+    # it creates itself, no key, no user data) under a TableFence, sets its
+    # fourteen columns on that fresh record, and writes once. No path aims a
+    # write at an existing row. Routing it through replaceFieldStored would turn
+    # one fenced append into fourteen gated, locked, trigger-firing writes and
+    # could leave a half-written run row on a refusal -- the group_log.cpp shape
+    # in miniature. Whole-file cost accepted: the file has one writer.
+    os.path.join("src", "edu", "edu_idx_runlog.cpp"),
 }
 
 # `set(` IS DISCRIMINATED BY THE SHAPE OF ITS FIRST ARGUMENT, and this took

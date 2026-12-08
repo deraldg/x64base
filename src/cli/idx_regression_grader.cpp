@@ -155,38 +155,48 @@ bool validate_oracle(const std::string& transcript) {
 
     constexpr std::size_t kRows = 6;
 
-    // AGREE: IDX must match CNX row for row.
-    // KNOWN DIVERGENCE (measured 2026-12-08, recorded not fixed): IDX compares
-    // keys as raw text. AMT (N) and QTY (I) sort 9 after 100.25/100 because
-    // "9" > "1"; NOTE (C) keeps leading spaces where CNX trims them. The
-    // owner decides the fix; until then the measured IDX order is the contract.
-    struct FieldRule { const char* field; bool agree; std::array<unsigned long, kRows> measured; };
-    static const std::array<FieldRule, 6> kFields = {{
-        { "LNAME",  true,  {{2, 6, 5, 1, 3, 4}} },
-        { "LNAMED", true,  {{4, 3, 1, 5, 6, 2}} },
-        { "AMT",    false, {{6, 3, 5, 2, 4, 1}} },
-        { "QTY",    false, {{6, 3, 5, 2, 4, 1}} },
-        { "HIRED",  true,  {{6, 4, 2, 1, 3, 5}} },
-        { "NOTE",   false, {{5, 2, 1, 3, 6, 4}} },
+    // KEYS TYPED (default; owner ruling 2026-12-08 "1 typed keys for
+    // lessons"): IDX orders through xindex/sort_key.hpp, the rules CNX uses,
+    // so every field must match CNX row for row.
+    // KEYS TEXT (the lesson): raw stored text, byte for byte. The pinned order
+    // is the teaching example -- AMT (N) and QTY (I) put 9 after 100.25/100
+    // because "9" > "1"; NOTE (C) puts leading spaces first where CNX trims
+    // them. It must read exactly that AND differ from CNX.
+    struct FieldRule {
+        const char* tag_field;   // tag is <tag_field>_<ALGO>
+        const char* cnx_field;   // CNXO|<cnx_field>| walk it is held against
+        bool agree;
+        std::array<unsigned long, kRows> pinned;
+    };
+    static const std::array<FieldRule, 9> kFields = {{
+        { "LNAME",   "LNAME",  true,  {{2, 6, 5, 1, 3, 4}} },
+        { "LNAMED",  "LNAMED", true,  {{4, 3, 1, 5, 6, 2}} },
+        { "AMT",     "AMT",    true,  {{6, 3, 5, 1, 2, 4}} },
+        { "QTY",     "QTY",    true,  {{6, 3, 5, 1, 2, 4}} },
+        { "HIRED",   "HIRED",  true,  {{6, 4, 2, 1, 3, 5}} },
+        { "NOTE",    "NOTE",   true,  {{1, 3, 5, 6, 4, 2}} },
+        { "AMTTXT",  "AMT",    false, {{6, 3, 5, 2, 4, 1}} },
+        { "QTYTXT",  "QTY",    false, {{6, 3, 5, 2, 4, 1}} },
+        { "NOTETXT", "NOTE",   false, {{5, 2, 1, 3, 6, 4}} },
     }};
 
     bool ok = true;
     for (const auto& f : kFields) {
-        const auto cit = cnx.find(f.field);
+        const auto cit = cnx.find(f.cnx_field);
         if (cit == cnx.end() || cit->second.size() != kRows) {
-            std::cout << "IDXORACLE " << f.field << ": FAIL -- CNX walk has "
+            std::cout << "IDXORACLE " << f.tag_field << ": FAIL -- CNX walk has "
                       << (cit == cnx.end() ? 0 : cit->second.size()) << " row(s), expected " << kRows << "\n";
             ok = false;
             continue;
         }
         const Seq& oracle = cit->second;
-        const Seq measured(f.measured.begin(), f.measured.end());
+        const Seq pinned(f.pinned.begin(), f.pinned.end());
         Seq first;
         for (const auto& a : algos) {
-            const std::string tag = std::string(f.field) + "_" + a;
+            const std::string tag = std::string(f.tag_field) + "_" + a;
             const auto sit = shows.find(tag);
             if (sit == shows.end() || sit->second.size() != kRows) {
-                std::cout << "IDXORACLE " << f.field << " " << a << ": FAIL -- no complete IDX SHOW "
+                std::cout << "IDXORACLE " << f.tag_field << " " << a << ": FAIL -- no complete IDX SHOW "
                           << tag << " (algorithm listed by IDX ALGOS but not exercised?)\n";
                 ok = false;
                 continue;
@@ -194,26 +204,26 @@ bool validate_oracle(const std::string& transcript) {
             const Seq& got = sit->second;
             if (first.empty()) first = got;
             else if (got != first) {
-                std::cout << "IDXORACLE " << f.field << " " << a << ": FAIL -- disagrees with "
+                std::cout << "IDXORACLE " << f.tag_field << " " << a << ": FAIL -- disagrees with "
                           << algos.front() << " " << seq_text(got) << " vs " << seq_text(first) << "\n";
                 ok = false;
             }
             if (f.agree) {
-                if (got == oracle) {
-                    std::cout << "IDXORACLE " << f.field << " " << a << ": PASS -- matches CNX " << seq_text(got) << "\n";
+                if (got == oracle && got == pinned) {
+                    std::cout << "IDXORACLE " << f.tag_field << " " << a << ": PASS -- matches CNX " << seq_text(got) << "\n";
                 } else {
-                    std::cout << "IDXORACLE " << f.field << " " << a << ": FAIL -- IDX " << seq_text(got)
-                              << " CNX " << seq_text(oracle) << "\n";
+                    std::cout << "IDXORACLE " << f.tag_field << " " << a << ": FAIL -- IDX " << seq_text(got)
+                              << " CNX " << seq_text(oracle) << " pinned " << seq_text(pinned) << "\n";
                     ok = false;
                 }
             } else {
-                if (got == measured && got != oracle) {
-                    std::cout << "IDXORACLE " << f.field << " " << a << ": KNOWN DIVERGENCE (expected) -- IDX "
+                if (got == pinned && got != oracle) {
+                    std::cout << "IDXORACLE " << f.tag_field << " " << a << ": TEXT LESSON (pinned, differs from CNX as it should) -- IDX "
                               << seq_text(got) << " CNX " << seq_text(oracle) << "\n";
                 } else {
-                    std::cout << "IDXORACLE " << f.field << " " << a << ": FAIL -- divergence changed shape: IDX "
-                              << seq_text(got) << " measured " << seq_text(measured) << " CNX " << seq_text(oracle)
-                              << (got == oracle ? " (now AGREES with CNX: move this field to the AGREE set)" : "") << "\n";
+                    std::cout << "IDXORACLE " << f.tag_field << " " << a << ": FAIL -- text lesson changed: IDX "
+                              << seq_text(got) << " pinned " << seq_text(pinned) << " CNX " << seq_text(oracle)
+                              << (got == oracle ? " (KEYS TEXT now matches CNX: it no longer shows the lesson)" : "") << "\n";
                     ok = false;
                 }
             }
@@ -221,7 +231,7 @@ bool validate_oracle(const std::string& transcript) {
     }
 
     std::cout << "IDXORACLE: " << (ok ? "PASS" : "FAIL") << " -- " << algos.size()
-              << " algorithm(s) x " << kFields.size() << " field(s)\n";
+              << " algorithm(s) x " << kFields.size() << " tag(s)\n";
     return ok;
 }
 

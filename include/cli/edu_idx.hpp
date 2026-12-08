@@ -10,6 +10,7 @@
 #pragma once
 
 #include "xbase.hpp"
+#include "xindex/sort_key.hpp"
 
 #include <cstdint>
 #include <string>
@@ -34,8 +35,9 @@ namespace dottalk::edu_idx {
 
 // ADDING A SORT ALGORITHM (the lab is meant to grow):
 //   1. add a value here,
-//   2. write a sort function in src/edu/edu_idx.cpp that counts through
-//      less_entry/counted_swap/counted_move,
+//   2. write a sort function in src/edu/edu_idx.cpp that compares ONLY through
+//      less_entry and moves through counted_swap/counted_move (so the counts
+//      are honest and KEYS TYPED/TEXT applies without the algorithm knowing),
 //   3. add ONE row to kAlgorithms in src/edu/edu_idx.cpp.
 // Parsing, IDX ALGOS, the run log and the IDXORACLE regression all read that
 // table, so nothing else has to be taught the new name. IDXORACLE goes red
@@ -56,9 +58,21 @@ enum class SortDirection {
     Desc
 };
 
+// How keys compare (owner ruling 2026-12-08, "1 typed keys for lessons").
+//   Typed: the engine's own ordering rules, shared with CNX through
+//          xindex/sort_key.hpp -- numbers as numbers, dates as dates, C keys
+//          trimmed and case-blind, NULL first, then blank. The default.
+//   Text:  the raw stored text compared byte for byte, the way IDX worked
+//          before. Kept on purpose for the lesson: 9 sorts after 100.
+enum class KeyMode {
+    Typed,
+    Text
+};
+
 struct Entry {
-    std::string key;
+    std::string key;                  // the key as stored (TEXT compares this)
     uint32_t recno = 0;
+    xindex::sortkey::Entry typed{};   // the derived key (TYPED compares this)
 };
 
 struct AlgoStats {
@@ -88,6 +102,7 @@ struct MemoryIndex {
 
     SortAlgo sort_algo = SortAlgo::Std;
     SortDirection direction = SortDirection::Asc;
+    KeyMode key_mode = KeyMode::Typed;
 
     BuildStats build;
 };
@@ -106,6 +121,7 @@ struct BuildRequest {
     std::string tag;
     SortAlgo sort_algo = SortAlgo::Std;
     SortDirection direction = SortDirection::Asc;
+    KeyMode key_mode = KeyMode::Typed;
 };
 
 struct BuildResult {
@@ -121,9 +137,11 @@ std::vector<AlgoInfo> algorithms();
 
 std::string to_string(SortAlgo algo);
 std::string to_string(SortDirection direction);
+std::string to_string(KeyMode mode);
 
 bool parse_sort_algo(const std::string& token, SortAlgo& out);
 bool parse_direction(const std::string& token, SortDirection& out);
+bool parse_key_mode(const std::string& token, KeyMode& out);
 
 BuildResult build_and_store(xbase::DbArea& area, const BuildRequest& request);
 

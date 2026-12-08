@@ -13,7 +13,7 @@
 // It is intentionally orthogonal to persistent index families.
 //
 // Supported Phase 1 commands:
-//   IDX ON <field|#n> TAG <name> [SORT <algo>|<algo>] [ASC|DESC]
+//   IDX ON <field|#n> TAG <name> [SORT <algo>|<algo>] [ASC|DESC] [KEYS TYPED|TEXT]
 //   IDX LIST
 //   IDX SHOW <tag> [n]
 //   IDX ALGOS
@@ -46,6 +46,7 @@
 //   IDX ON <field|#n> TAG <name> <algo>
 //   IDX ON <field|#n> TAG <name> ASC
 //   IDX ON <field|#n> TAG <name> DESC
+//   IDX ON <field|#n> TAG <name> KEYS TEXT
 //   IDX LIST
 //   IDX SHOW <tag>
 //   IDX SHOW <tag> <n>
@@ -63,6 +64,7 @@
 //   IDX ON LNAME TAG lname_bubble BUBBLE
 //   IDX ON LNAME TAG lname_bubble2 SORT BUBBLE DESC
 //   IDX SHOW lname_bubble 10
+//   IDX ON AMT TAG amt_text KEYS TEXT
 //   SQLSEL ALGO, RECS, COMPARES, SWAPS FROM IDXRUNS
 //
 // notes:
@@ -72,6 +74,10 @@
 //   Use INDEX for persistent index files.
 //   SORT algorithms: IDX ALGOS lists them (STD and BUBBLE today).
 //   IDX SHOW prints the sorted order: position, record number, key.
+//   KEYS TYPED (default) orders by the engine's own rules, shared with CNX:
+//   numbers as numbers, dates as dates, C keys trimmed and case-blind.
+//   KEYS TEXT compares the stored text byte for byte -- the lesson where 9
+//   sorts after 100.
 //   Every IDX ON appends one row to the run log IDXRUNS (x64, under
 //   <DBF_X64>/edu by default): algorithm, n, comparisons, swaps, moves,
 //   microseconds, field, type, direction, tag, table, UTC time. IDX LOG OFF
@@ -153,6 +159,7 @@ bool parse_build_args(const std::string& first,
 
     bool saw_sort = false;
     bool saw_direction = false;
+    bool saw_keys = false;
 
     std::string tok;
     while (in >> tok) {
@@ -180,6 +187,18 @@ bool parse_build_args(const std::string& first,
 
             request.sort_algo = algo;
             saw_sort = true;
+            continue;
+        }
+
+        if (up == "KEYS") {
+            std::string modeTok;
+            dottalk::edu_idx::KeyMode mode{};
+            if (saw_keys || !(in >> modeTok) || !dottalk::edu_idx::parse_key_mode(modeTok, mode)) {
+                error = "KEYS takes TYPED or TEXT, once.";
+                return false;
+            }
+            request.key_mode = mode;
+            saw_keys = true;
             continue;
         }
 
@@ -226,6 +245,7 @@ void print_build_result(const dottalk::edu_idx::BuildRequest& request,
     cli::cmdout::print_message(
         dottalk::helpdata::MessageId::IdxDirectionLineText,
         {{"value", dottalk::edu_idx::to_string(request.direction)}});
+    cli::cmdout::print_line("  keys       : " + dottalk::edu_idx::to_string(request.key_mode));
     cli::cmdout::print_message(
         dottalk::helpdata::MessageId::IdxRecordsLineText,
         {{"indexed", std::to_string(result.build.records_indexed)},
@@ -311,7 +331,8 @@ void run_show(std::istringstream& in) {
 
     std::cout << "IDX SHOW " << idx->tag << " ("
               << dottalk::edu_idx::to_string(idx->sort_algo) << ' '
-              << dottalk::edu_idx::to_string(idx->direction) << "): "
+              << dottalk::edu_idx::to_string(idx->direction) << ' '
+              << dottalk::edu_idx::to_string(idx->key_mode) << "): "
               << shown << " of " << total << " entries\n";
     std::cout << std::right << std::setw(6) << "POS" << "  "
               << std::setw(8) << "RECNO" << "  KEY\n";

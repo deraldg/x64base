@@ -20,9 +20,9 @@
 namespace cli::idx_regression {
 
 // CNX is the oracle. Every algorithm IDX ALGOS lists must have been run on
-// every field; all algorithms must agree with each other; AGREE fields must
-// match CNX row for row; KNOWN-DIVERGENCE fields must still read the measured
-// IDX order.
+// every field; all algorithms must agree with each other; KEYS TYPED tags must
+// match CNX row for row; KEYS TEXT lesson tags must read their pinned text
+// order and differ from CNX.
 bool validate_oracle(const std::string& transcript);
 
 // One table row per IDXALGO_<algo> spec: exact orders, and exact compares and

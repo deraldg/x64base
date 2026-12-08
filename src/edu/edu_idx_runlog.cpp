@@ -62,6 +62,7 @@ constexpr int F_FTYPE     = 10;  // C(1)
 constexpr int F_DIRECTION = 11;  // C(4)
 constexpr int F_TAG       = 12;  // C(32)
 constexpr int F_TBL       = 13;  // C(160) the table the index was built over
+constexpr int F_KEYS      = 14;  // C(5)  TYPED or TEXT
 
 std::string stamp_utc() {
     const std::time_t tt = std::time(nullptr);
@@ -108,6 +109,7 @@ bool ensure_runlog(const fs::path& path, std::string* err) {
     add("DIRECTION", 'C', 4);
     add("TAG", 'C', 32);
     add("TBL", 'C', 160);
+    add("KEYS", 'C', 5);
 
     std::string cerr;
     if (!xbase::dbf_create::create_dbf(path.string(), f,
@@ -180,6 +182,9 @@ bool append_run_log(const MemoryIndex& idx, const std::string& table, std::strin
           && a.set(F_DIRECTION, to_string(idx.direction))
           && a.set(F_TAG, idx.tag)
           && a.set(F_TBL, table);
+        // A log created before KEYS existed (the first hour of 2026-12-08)
+        // has 13 columns; write what it has rather than refuse the row.
+        if (ok && a.fieldCount() >= F_KEYS) ok = a.set(F_KEYS, to_string(idx.key_mode));
     }
     if (ok) ok = a.writeCurrent();
     a.close();
