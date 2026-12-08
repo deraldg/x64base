@@ -82,9 +82,9 @@ baseline:
   heading_count: 237
   body_sections: 9
   appendices: 4
-  command_reference_pages: 183      # 164 reader-linked + 19 supplemental. Corrected from 191 on 2026-12-07 (owner):
-                                    # the 8 post-baseline repair pages accepted 2026-07-23 were never committed and
-                                    # their accepted bytes are lost; re-acceptance is an open item.
+  command_reference_pages: 191      # 164 reader-linked + 19 supplemental + 8 repair. The 8 repair pages were
+                                    # restored 2026-12-07 byte-exact (accepted SHA-256) from the source snapshot
+                                    # D:\dev\dottalkpp_drops\dottalkpp_source_20260802-163807 (closes OI-067).
   toc_index_glossary: none          # GREENFIELD — none generated today
 
 # ---------------------------------------------------------------------------
@@ -962,7 +962,7 @@ parts:
     kind: spine
     class: generated
     direction: S-impl
-    title: "Command Reference (183 pages)"
+    title: "Command Reference (191 pages)"
     anchor: MAN-SPINE-CMDREF
     region_mode: bind
     binding: {generator: "manualgen build-command-reference-candidate", exists: true}
@@ -970,7 +970,7 @@ parts:
     proof_label: generated-reviewed
     status: exists
     output: command_reference_v1/commands/*.md
-    note: "164 reader-linked + 19 supplemental pages. M3 binds the complete physical set into the reader. 2026-12-07: the 8 post-baseline coverage-repair pages (BUILDVECTORS, DEFCMD, DEFFN, STOP_ON_ERROR, UNDEFCMD, UNDEFFN, USER, VDISK) are not in the set; accepted 2026-07-23 but never committed, accepted bytes lost; see the open item."
+    note: "164 reader-linked + 19 supplemental + 8 repair pages. M3 binds the complete physical set into the reader. The 8 post-baseline coverage-repair pages (BUILDVECTORS, DEFCMD, DEFFN, STOP_ON_ERROR, UNDEFCMD, UNDEFFN, USER, VDISK), accepted 2026-07-23 (POSTBASELINE_COMMAND_PAGE_ACCEPTANCE_V1.json), were restored 2026-12-07 with bytes matching the accepted SHA-256. Their provenance still names the July HELP run (DOCFLUSH-20260722-001)."
 
   - id: spine-function-reference
     order: 110
