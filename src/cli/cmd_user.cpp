@@ -58,8 +58,10 @@
 //   modes are authorization/owner gated and persist to identity DBFs when the store is writable;
 //   a degraded store remains read-only. CAN resolves eligibility -> deny-precedence ->
 //   authorization -> session -> runtime security policy; host.* also consults the real
-//   host-shell gate (DOTTALK_ALLOW_HOST_COMMANDS). This surface changes identity metadata, not
-//   user application tables. LOGIN and PASSWD typed at a console without a secret ask for it
+//   host-shell gate (DOTTALK_ALLOW_HOST_COMMANDS). CAN reads grant expiry first, as BANG
+//   does: a grant past its HOURS window answers DENY (A14, 2026-12-07). This surface
+//   changes identity metadata, not user application tables.
+//   LOGIN and PASSWD typed at a console without a secret ask for it
 //   at a no-echo prompt (OI-050); inside a DOTSCRIPT or a non-console run they never prompt.
 //
 // risk:
@@ -120,6 +122,7 @@ void user_usage() {
     std::cout << "Usage:\n"
               << "  USER LIST | ROLES | PERMS | WHOAMI\n"
               << "  USER CAN <permission.key> [FOR <member.key>]\n"
+              << "                      reads grant expiry first: a lapsed grant answers DENY\n"
               << "  USER STORE          show boot origin (SEED/DBF/DEGRADED), writability, counts\n"
               << "  USER ORGS           list orgs and which member answers to which\n"
               << "  USER ORG ADD <org.key> [name] | BIND <member.key> TO <org.key> | BACKFILL\n"

@@ -53,6 +53,7 @@
 //   REGRESSION GROUP SQL_DML QUIET LOG "tmp/sql-dml.log"
 //   REGRESSION CURATED SUITE LOG tmp\suite_20260913.log
 //   REGRESSION RUN NULLASSERT LOG
+//   REGRESSION RUN ODBC_DRIVER
 //   REGRESSION GRPMINT
 //   REGRESSION FIXTURECHECK
 //
@@ -111,6 +112,13 @@
 //   SET ALTERNATE is already active the read is DEGRADED to the tee, each
 //   ungraded spec says so on one line, and FIXTURECHECK reports UNMEASURED
 //   rather than grading nothing.
+//   HOST-SHELL SPECS (PKDURABLE, ODBC_DRIVER) shell out to a child process and run
+//   as member.ai.regression. They need DOTTALK_ALLOW_HOST_COMMANDS=1 AND a live
+//   USER GRANT host.shell TO member.ai.regression; grants lapse after their HOURS
+//   window. Without both, BANG refuses the shell-out and the spec cannot pass. Each
+//   grades a file its child writes, and clears that file before the run, so
+//   stale evidence cannot pass. ODBC_DRIVER (AIF-177) builds and probes both
+//   driver flavors (nolmdb, lmdb), takes minutes, and is explicit-run.
 //   Dev-only warning/repro canaries should remain outside this surface unless
 //   they are intentionally promoted.
 //
@@ -1478,6 +1486,11 @@ void print_regression_usage()
         << "    prints FD_C0_channel_that_carried_it as an OBSERVATION, never a\n"
         << "    verdict. If an operator SET ALTERNATE is already running, the read is\n"
         << "    degraded to the tee and each ungraded spec says so in one line.\n"
+        << "  - HOST-SHELL SPECS (PKDURABLE, ODBC_DRIVER) run as member.ai.regression\n"
+        << "    and need DOTTALK_ALLOW_HOST_COMMANDS=1 plus a live\n"
+        << "    USER GRANT host.shell TO member.ai.regression (grants lapse after\n"
+        << "    their HOURS window). Without both, BANG refuses and the spec cannot pass.\n"
+        << "    ODBC_DRIVER builds and probes both driver flavors; it takes minutes.\n"
         << "  - HARVEST is the top-layer shakedown for newly promoted surfaces.\n"
         << "  - LANGUAGE proves es/fr/de/it USAGE rendering across the localized command surface.\n";
 }
