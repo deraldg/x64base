@@ -70,7 +70,8 @@
 //   Before 2026-09-13 it was set from the isolation arms alone, and a passing
 //   spec CLEARED the recorded failure of the spec before it.
 //   NOT GRADED is reported separately and is not a pass.
-//   ALL is retired and refuses execution; use CURATED SUITE.
+//   ALL is retired and refuses execution, bare or as RUN ALL / SHOW ALL, and
+//   sets an error status; use CURATED SUITE. An unknown name also sets one.
 //   GROUPS lists related process chains; SHOW GROUP lists membership/setup.
 //   GROUP runs its selected tests once in registry order, with fixture detection
 //   and before/after isolation checks. Groups may share tests.
@@ -8473,10 +8474,19 @@ void cmd_REGRESSION(DbArea& area, std::istringstream& in)
             }
             return;
         }
+        // RUN ALL / SHOW ALL get the same retirement refusal as bare ALL.
+        // They used to fall through to "unknown regression", which read as
+        // a typo and left the error status clear (health check 2026-12-08).
+        if (upper_copy(name) == "ALL") {
+            std::cout << "REGRESSION: ALL has been replaced by CURATED SUITE. Nothing was run.\n";
+            xbase::error::set_last_error(xbase::error::e_invalid_argument());
+            return;
+        }
         const RegressionSpec* spec = find_regression_spec(name);
         if (!spec) {
-            std::cout << "REGRESSION: unknown regression '" << name << "'.\n";
+            std::cout << "REGRESSION: unknown regression '" << name << "'. Nothing was run.\n";
             print_regression_list();
+            xbase::error::set_last_error(xbase::error::e_invalid_argument());
             return;
         }
         if (op == "SHOW") {
