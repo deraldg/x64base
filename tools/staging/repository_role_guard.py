@@ -23,6 +23,7 @@ always correct because they are raw strings; only the documentation lied.
 Known roles:
   D:\code\ccode  -> development authoring worktree; may push development only.
   C:\x64base     -> sterilized staging worktree; may push main only.
+  D:\code\ccode_codex -> authorized linked checkout on codex/work; local only.
   a clone whose LOCAL config sets x64base.role=development -> the same
       development contract at another path (the travelling card clone). See
       detect_declared_clone_role for the three conditions.
@@ -71,6 +72,7 @@ from typing import Iterable
 
 DEVELOPMENT_ROOT = r"D:\code\ccode"
 STAGING_ROOT = r"C:\x64base"
+CODEX_ROOT = r"D:\code\ccode_codex"
 ZERO_SHA = "0" * 40
 
 
@@ -85,6 +87,7 @@ class RepositoryRole:
     # see validate_push_updates. Default False so the two fixed roles are
     # unaffected.
     branch_cut: bool = False
+    local_only: bool = False
 
 
 DEVELOPMENT_ROLE = RepositoryRole(
@@ -99,6 +102,33 @@ STAGING_ROLE = RepositoryRole(
     required_branch="main",
     allowed_remote_branch="main",
 )
+
+
+CODEX_ROLE = RepositoryRole(
+    name="codex-local", root=CODEX_ROOT, required_branch="codex/work",
+    allowed_remote_branch="", local_only=True,
+)
+
+
+def is_codex_root(root: str) -> bool:
+    return windows_key(windows_form(root)) == windows_key(CODEX_ROOT)
+
+
+def detect_codex_role(root: str) -> RepositoryRole | None:
+    """Owner-authorized linked checkout only; never grants publication rights."""
+    if not is_codex_root(root):
+        return None
+    parent = linked_worktree_parent(root)
+    if parent is None or windows_key(windows_form(parent)) != windows_key(DEVELOPMENT_ROOT):
+        return None
+    try:
+        # The local branch may lag development. Require shared development
+        # history, not the latest development tip as an ancestor.
+        if not git_output(root, "merge-base", "refs/heads/development", "HEAD"):
+            return None
+    except RuntimeError:
+        return None
+    return CODEX_ROLE
 
 
 def normalized_path(path: str) -> str:
@@ -488,6 +518,8 @@ def validate_push_updates(
     root: str | None = None,
     development_ancestor_override: bool | None = None,
 ) -> list[str]:
+    if role.local_only:
+        return ["codex-local worktree may not push any branch, tag, or deletion"]
     errors: list[str] = []
     expected_ref = f"refs/heads/{role.allowed_remote_branch}"
     for local_ref, local_sha, remote_ref, remote_sha in updates:
@@ -762,7 +794,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"repository-role-guard: {exc}", file=sys.stderr)
         return 4
 
-    role = (
+    # This reserved path must not fall through to a broader role on refusal.
+    role = detect_codex_role(root) if is_codex_root(root) else (
         detect_role(root)
         or detect_declared_clone_role(root)
         or detect_branch_cut_role(root, branch)
@@ -806,7 +839,8 @@ def main(argv: list[str] | None = None) -> int:
     print(
         "repository-role-guard: PASS: "
         f"{root} is the {role.name} worktree on {branch}; "
-        f"allowed remote branch is {role.allowed_remote_branch}"
+        + ("pushes are forbidden" if role.local_only else
+         f"allowed remote branch is {role.allowed_remote_branch}")
     )
     return 0
 

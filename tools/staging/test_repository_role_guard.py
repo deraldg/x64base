@@ -2,9 +2,41 @@ import os
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 import repository_role_guard as guard
+
+
+class CodexWorktreeTests(unittest.TestCase):
+    def test_authorized_windows_and_wsl_root(self):
+        with mock.patch.object(guard, "linked_worktree_parent", return_value=guard.DEVELOPMENT_ROOT), mock.patch.object(guard, "git_output", return_value="a" * 40):
+            for root in (guard.CODEX_ROOT, "/mnt/d/code/ccode_codex"):
+                self.assertIs(guard.detect_codex_role(root), guard.CODEX_ROLE)
+                self.assertEqual(guard.validate_worktree(guard.CODEX_ROLE, "codex/work"), [])
+
+    def test_other_roots_parents_and_missing_history_refused(self):
+        self.assertIsNone(guard.detect_codex_role(r"D:/code/ccode_other"))
+        for parent in (None, guard.STAGING_ROOT, r"D:/other/ccode"):
+            with mock.patch.object(guard, "linked_worktree_parent", return_value=parent):
+                self.assertIsNone(guard.detect_codex_role(guard.CODEX_ROOT))
+        with mock.patch.object(guard, "linked_worktree_parent", return_value=guard.DEVELOPMENT_ROOT), mock.patch.object(guard, "git_output", side_effect=RuntimeError("unrelated or missing development")):
+            self.assertIsNone(guard.detect_codex_role(guard.CODEX_ROOT))
+
+    def test_wrong_branch_cannot_use_staging_override(self):
+        for branch in ("main", "development", "codex/other", "promotion/test", ""):
+            self.assertTrue(guard.validate_worktree(guard.CODEX_ROLE, branch, allow_staging_branch=True))
+
+    def test_every_push_is_refused_even_empty_update_list(self):
+        for target in ("refs/heads/codex/work", "refs/heads/development", "refs/heads/main", "refs/tags/v1"):
+            for sha in ("1" * 40, guard.ZERO_SHA):
+                self.assertTrue(guard.validate_push_updates(guard.CODEX_ROLE, [("HEAD", sha, target, guard.ZERO_SHA)]))
+        self.assertTrue(guard.validate_push_updates(guard.CODEX_ROLE, []))
+
+    def test_reserved_root_cannot_fall_through_to_branch_cut(self):
+        with mock.patch.object(guard, "detect_codex_role", return_value=None), mock.patch.object(guard, "detect_branch_cut_role") as fallback:
+            self.assertEqual(guard.main(["--root", guard.CODEX_ROOT, "--branch", "codex/work"]), 2)
+            fallback.assert_not_called()
 
 
 class RepositoryRoleGuardTests(unittest.TestCase):

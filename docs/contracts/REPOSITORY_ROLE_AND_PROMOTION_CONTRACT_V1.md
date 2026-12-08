@@ -29,6 +29,18 @@ publication worktree built from a reviewed public baseline plus explicitly
 selected development material. GitHub `main` is the public result, not a source
 from which active development is reconstructed wholesale.
 
+## Codex local worktree exception (owner ruling 2026-12-08)
+
+`D:\code\ccode_codex` on `codex/work` is authorized for Codex local work
+and commits. It must be a linked worktree of `D:\code\ccode` and share
+history with local `development`. Other roots or branches gain no authority.
+The guard refuses ALL pushes from this role, including tags and deletions.
+It does not authorize merges into development or publication. Codex must not
+stage, restore, commit, or otherwise alter the shared development index.
+Derald/Claude review the resulting commits and handle integration and any
+restoration of the shared-tree originals. Existing staging/main protections
+remain unchanged. The WSL spelling of the same path is equivalent.
+
 ## ONE REMOTE, FOUR UNRELATED HISTORIES
 
 **Every tree above pushes to the SAME repository, `github.com/deraldg/x64base`.
@@ -67,7 +79,8 @@ directly onto the published history. The other two roots never touch it.
 
 ## Non-Negotiable Rules
 
-1. Original work is authored only in `D:\code\ccode`.
+1. Original work is authored in `D:\code\ccode` or the narrowly authorized
+   Codex linked worktree described below.
 2. `C:\x64base` is not a development workspace, backup, or peer authority.
 3. A push made from `D:\code\ccode` may update only
    `refs/heads/development`.
