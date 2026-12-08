@@ -34,7 +34,9 @@ RULES.
             key matches the recipient by prefix (member.ai.codex matches
             member.ai.codex.local; member.ai.claude matches member.ai.claude.cowork).
             Any reply by the recipient counts; the house wording is "ACK".
-  open      not ACKed. Overdue when open longer than --hours (default 24).
+  closed    not ACKed, but the thread is closed (SYSTHREAD STATE 2, e.g. a duplicate
+            closed by its opener). Resolved; never overdue.
+  open      not ACKed and not closed. Overdue when open longer than --hours (default 24).
   unknown-recipient  the addressed key matches no member (a typo or retired key).
 
 EXIT 0 nothing overdue, 3 something overdue or unknown-recipient (advisory,
@@ -59,7 +61,7 @@ SQLSEL SELECT ID, BKEY FROM SYSBOARD
 WORKSPACE CLOSE
 SELECT 0
 USE SYSTHREAD
-SQLSEL SELECT ID, BOARDID, OPENEDBY, OPENAT, SUBJECT FROM SYSTHREAD
+SQLSEL SELECT ID, BOARDID, OPENEDBY, OPENAT, STATE, SUBJECT FROM SYSTHREAD
 WORKSPACE CLOSE
 SELECT 0
 USE SYSPOST
@@ -75,7 +77,7 @@ QUIT
 
 HEADERS = {
     "ID | BKEY": ("boards", 2),
-    "ID | BOARDID | OPENEDBY | OPENAT | SUBJECT": ("threads", 5),
+    "ID | BOARDID | OPENEDBY | OPENAT | STATE | SUBJECT": ("threads", 6),
     "ID | THREADID | AUTHORID | KIND | POSTAT": ("posts", 5),
     "ID | MKEY": ("members", 2),
 }
@@ -125,7 +127,7 @@ def build(got, hours: float, board_key: str, now: float):
     for pid, tid, aid, kind, at in got["posts"]:
         posts_by_thread.setdefault(tid, []).append((pid, members.get(aid, f"id{aid}"), kind, at))
     rows = []
-    for tid, bid, opener, opened_at, subject in got["threads"]:
+    for tid, bid, opener, opened_at, tstate, subject in got["threads"]:
         if boards.get(bid, "") != board_key:
             continue
         if not subject.upper().startswith("HANDOFF ") or "->" not in subject:
@@ -140,7 +142,8 @@ def build(got, hours: float, board_key: str, now: float):
             age_h = (now - int(opened_at)) / 3600.0
         except ValueError:
             age_h = -1
-        state = "ACKED" if acks else ("UNKNOWN-RECIPIENT" if not known else
+        state = "ACKED" if acks else ("CLOSED" if tstate == "2" else
+                                      "UNKNOWN-RECIPIENT" if not known else
                                        ("OVERDUE" if age_h > hours else "OPEN"))
         rows.append({
             "THREAD": tid, "ROOTPOST": root[0] if root else "", "LANE": lane, "TO": to,
@@ -182,9 +185,9 @@ def main(argv=None):
     out.mkdir(parents=True, exist_ok=True)
     with (out / "handoff_status_latest.csv").open("w", encoding="ascii", errors="replace", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=COLS, lineterminator="\r\n"); w.writeheader(); w.writerows(rows)
-    shown = rows if a.all else [r for r in rows if r["STATE"] != "ACKED"]
+    shown = rows if a.all else [r for r in rows if r["STATE"] not in ("ACKED", "CLOSED")]
     print(f"handoff-status: {len(rows)} hand-off(s) on {a.board}"
-          + (f" to {a.member}" if a.member else "") + f"; {len(rows) - len(shown) if not a.all else sum(r['STATE']=='ACKED' for r in rows)} ACKed")
+          + (f" to {a.member}" if a.member else "") + f"; {sum(r['STATE']=='ACKED' for r in rows)} ACKed, {sum(r['STATE']=='CLOSED' for r in rows)} closed")
     for r in shown:
         print(f"  {r['STATE']:17} thread {r['THREAD']:>4} post {r['ROOTPOST']:>4}  {r['AGE_H']:>5}h  "
               f"{r['FROM']} -> {r['TO']}  {r['SUBJECT'][:70]}")
