@@ -223,7 +223,13 @@ xBase / SAP / ERP background
 
 ## Contributors
 
-OpenAI Codex has contributed code, tests, documentation, and website integration.
+Claude (Anthropic) is the project's primary AI contributor today. Working as the
+in-repo agent, it contributes engine source, regression specs, coordination tooling,
+documentation, and website reconciliation and publication.
+
+OpenAI Codex has contributed code, tests, documentation, and website integration,
+and continues to work in its own local worktree. ChatGPT was the main AI partner in
+the project's earlier phase.
 See the [x64base contributor credits](https://x64base.com/about/contributors/) for
 the project's human and AI contributors.
 
