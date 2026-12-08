@@ -151,7 +151,9 @@ The documentation system exerts concrete pressure on implementation:
 - manual and website organization expose gaps in the engine's conceptual model.
   Recorded examples: `docs/maintenance/X64BASE_ODBC_CODEVELOPMENT_CLI_GAINS_V1.md`
   (ODBC, 2026-12) and `docs/maintenance/X64BASE_USER_MANUAL_CODEVELOPMENT_ENGINE_GAINS_V1.md`
-  (user manual, 2026-12-06).
+  (user manual, 2026-12-06), and
+  `docs/maintenance/X64BASE_DOGFOOD_COORDINATION_CODEVELOPMENT_GAINS_V1.md`
+  (coordination tools built on the engine, 2026-12-08).
 
 Conversely, the engine constrains documentation: public prose cannot promise a
 transaction, index, field type, API, or command behavior that source and runtime
