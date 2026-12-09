@@ -1,0 +1,34 @@
+{
+  "dbf_flavor": "X64",
+  "engine": "DBF",
+  "engine_notes": [
+    "DBF header written"
+  ],
+  "fields": [
+    {
+      "decimals": 0,
+      "descriptor_name": "ALBUMID",
+      "length": 4,
+      "name": "AlbumId",
+      "type": "I"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "TITLE",
+      "length": 160,
+      "name": "Title",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "ARTISTID",
+      "length": 4,
+      "name": "ArtistId",
+      "type": "I"
+    }
+  ],
+  "indexes": [],
+  "relations": [],
+  "schema_version": "1.0",
+  "table": "Album"
+}

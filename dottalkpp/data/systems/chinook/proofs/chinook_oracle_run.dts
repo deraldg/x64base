@@ -1,0 +1,81 @@
+* chinook_open.dts -- open the Chinook x64base bundle: 11 tables, CDX orders, relations.
+* Run from the data root:  DOTSCRIPT systems/chinook/scripts/chinook_open.dts
+* Build first (once): systems/chinook/scripts/chinook_build.dts
+SET TALK ON
+SET PATH DBF SYSTEMS/CHINOOK/DBF
+SET PATH INDEXES SYSTEMS/CHINOOK/INDEXES
+SET PATH LMDB SYSTEMS/CHINOOK/LMDB
+ECHO === CHINOOK (x64base) ===
+SELECT 1
+USE Artist
+SET ORDER TO TAG ArtistId
+SELECT 2
+USE Album
+SET ORDER TO TAG ArtistId
+SELECT 3
+USE Track
+SET ORDER TO TAG AlbumId
+SELECT 4
+USE Genre
+SET ORDER TO TAG GenreId
+SELECT 5
+USE MediaType
+SET ORDER TO TAG MediaTypeId
+SELECT 6
+USE Playlist
+SET ORDER TO TAG PlaylistId
+SELECT 7
+USE PlaylistTrack
+SET ORDER TO TAG PlaylistId
+SELECT 8
+USE Employee
+SET ORDER TO TAG EmployeeId
+SELECT 9
+USE Customer
+SET ORDER TO TAG SupportRepId
+SELECT 10
+USE Invoice
+SET ORDER TO TAG CustomerId
+SELECT 11
+USE InvoiceLine
+SET ORDER TO TAG InvoiceId
+* --- relations: parent -> child, one per SQLite foreign key (navigation direction) ---
+REL ADD Artist Album ON ArtistId
+REL ADD Album Track ON AlbumId
+REL ADD Playlist PlaylistTrack ON PlaylistId
+REL ADD Employee Customer ON EmployeeId TO SupportRepId
+REL ADD Customer Invoice ON CustomerId
+REL ADD Invoice InvoiceLine ON InvoiceId
+REL LIST ALL
+WORKSPACE
+ECHO === CHINOOK ready: 11 areas, 6 relations ===
+SET TALK OFF
+ECHO ==Q01
+SQLSEL a.Name, COUNT(*) FROM Artist AS a JOIN Album AS b ON a.ArtistId = b.ArtistId GROUP BY a.Name HAVING COUNT(*) >= 10
+ECHO ==Q02
+SQLSEL c.Country, SUM(i.Total) FROM Customer AS c JOIN Invoice AS i ON c.CustomerId = i.CustomerId GROUP BY c.Country
+ECHO ==Q03
+SQLSEL COUNT(*) FROM Track WHERE Composer IS NULL
+ECHO ==Q04
+SQLSEL COUNT(*) FROM Customer WHERE Company IS NULL
+ECHO ==Q05
+SQLSEL g.Name, SUM(l.UnitPrice * l.Quantity) FROM Genre AS g JOIN Track AS t ON g.GenreId = t.GenreId JOIN InvoiceLine AS l ON t.TrackId = l.TrackId GROUP BY g.Name
+ECHO ==Q06
+SQLSEL e.LastName, COUNT(*) FROM Employee AS e JOIN Customer AS c ON e.EmployeeId = c.SupportRepId GROUP BY e.LastName
+ECHO ==Q07
+SQLSEL e.LastName, m.LastName FROM Employee AS e LEFT JOIN Employee AS m ON e.ReportsTo = m.EmployeeId
+ECHO ==Q08
+SQLSEL p.Name, COUNT(pt.TrackId) FROM Playlist AS p LEFT JOIN PlaylistTrack AS pt ON p.PlaylistId = pt.PlaylistId GROUP BY p.Name
+ECHO ==Q09
+SQLSEL FirstName, LastName, City FROM Customer WHERE Country = 'Brazil'
+ECHO ==Q10
+SQLSEL InvoiceId, InvoiceDate, Total FROM Invoice WHERE InvoiceId <= 5
+ECHO ==Q11
+SQLSEL MAX(Bytes), MIN(Bytes), SUM(Milliseconds), COUNT(*) FROM Track
+ECHO ==Q12
+SQLSEL COUNT(*), SUM(Total) FROM Invoice
+ECHO ==Q13
+SQLSEL t.Name FROM Artist AS a JOIN Album AS b ON a.ArtistId = b.ArtistId JOIN Track AS t ON b.AlbumId = t.AlbumId WHERE a.Name = 'Iron Maiden'
+ECHO ==Q14
+SQLSEL COUNT(*) FROM Customer AS c WHERE NOT EXISTS (SELECT i.InvoiceId FROM Invoice AS i WHERE i.CustomerId = c.CustomerId)
+ECHO ==END

@@ -1,0 +1,76 @@
+{
+  "dbf_flavor": "X64",
+  "engine": "DBF",
+  "engine_notes": [
+    "DBF header written"
+  ],
+  "fields": [
+    {
+      "decimals": 0,
+      "descriptor_name": "TRACKID",
+      "length": 4,
+      "name": "TrackId",
+      "type": "I"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "NAME",
+      "length": 200,
+      "name": "Name",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "ALBUMID",
+      "length": 4,
+      "name": "AlbumId",
+      "type": "I"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "MEDIATYPEI",
+      "length": 4,
+      "name": "MediaTypeId",
+      "type": "I"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "GENREID",
+      "length": 4,
+      "name": "GenreId",
+      "type": "I"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "COMPOSER",
+      "length": 220,
+      "name": "Composer",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "MILLISECON",
+      "length": 4,
+      "name": "Milliseconds",
+      "type": "I"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "BYTES",
+      "length": 4,
+      "name": "Bytes",
+      "type": "I"
+    },
+    {
+      "decimals": 2,
+      "descriptor_name": "UNITPRICE",
+      "length": 12,
+      "name": "UnitPrice",
+      "type": "N"
+    }
+  ],
+  "indexes": [],
+  "relations": [],
+  "schema_version": "1.0",
+  "table": "Track"
+}

@@ -1,0 +1,99 @@
+{
+  "version": "1.0",
+  "name": "Invoice",
+  "table": "Invoice",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "InvoiceId",
+      "type": "I",
+      "required": true
+    },
+    {
+      "name": "CustomerId",
+      "type": "I",
+      "required": true
+    },
+    {
+      "name": "InvoiceDate",
+      "type": "T",
+      "required": true
+    },
+    {
+      "name": "BillingAddress",
+      "type": "C",
+      "length": 70,
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "BillingCity",
+      "type": "C",
+      "length": 40,
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "BillingState",
+      "type": "C",
+      "length": 40,
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "BillingCountry",
+      "type": "C",
+      "length": 40,
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "BillingPostalCode",
+      "type": "C",
+      "length": 10,
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "Total",
+      "type": "N",
+      "length": 12,
+      "decimals": 2,
+      "required": true
+    }
+  ],
+  "relations": [
+    {
+      "name": "fk_Invoice_0",
+      "parent_table": "Customer",
+      "child_table": "Invoice",
+      "cardinality": "N:1",
+      "enforce": "SOFT",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "parent": "CustomerId",
+          "child": "CustomerId"
+        }
+      ]
+    }
+  ],
+  "x-chinook": {
+    "sqlite_primary_key": [
+      "InvoiceId"
+    ],
+    "sqlite_indexes": [
+      {
+        "name": "IFK_InvoiceCustomerId",
+        "unique": false,
+        "origin": "c",
+        "columns": [
+          "CustomerId"
+        ]
+      }
+    ]
+  }
+}

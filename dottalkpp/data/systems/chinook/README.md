@@ -1,8 +1,10 @@
 # Chinook (DBeaver sample) as an x64base system bundle
 
-Status: review-needed, built 2026-12-08 by member.ai.claude on Grimwood (Windows x64, MSVC
-Release build of 2026-12-08). Local data area; the license and credit files are committed, the
-bundle's data is not yet.
+Status: review-needed. Built 2026-12-08 by member.ai.claude on Grimwood (Windows x64, MSVC
+Release), rebuilt 2026-12-09 on the engine with the import fixes (60be24363) and the field-rules
+retirement (849ad9636): the feed now carries SQLite's own datetime text and the bundle needs no
+rules file. Committed 2026-12-09 on the owner's go, without `lmdb/` (derived, about 1.4 GB;
+the build's BUILDLMDB YES makes it).
 
 Source: DBeaver EE 26.3.0's own sample, copied byte-identical (SHA-256
 `BDF635BE69850BD3BE09C9A2DBEEF7DDFB80036BD3EF3381383CD03B61E4A61A`) from
@@ -34,15 +36,17 @@ any copy that is shipped.
 | `scripts/chinook_build.dts` | DDL CREATE DBF X64, IMPORTSQL FILE ... NULL AS \N, CDX tags, BUILDLMDB YES (rerun-safe) |
 | `scripts/chinook_open.dts` | opens all 11 tables with CDX orders and 6 REL relations |
 | `scripts/chinook_oracle.py` | 14 SQLSEL vs SQLite pairs; report in `proofs/oracle_report.txt` |
-| `schemas/rules.meta`, `schemas/tables/CUSTOMER.rules` | bundle-local rule binding (finding F3) |
-| `dbf/ indexes/ lmdb/` | the x64 tables, CDX containers, LMDB envs |
-| `../../workspaces/chinook.dtschema` | WORKSPACE SAVE chinook V3 (tables + relations) |
+| `dbf/ indexes/` | the x64 tables and CDX containers (committed) |
+| `lmdb/` | the CDX tags' LMDB envs: NOT committed, made by the build |
+| `../../workspaces/chinook.dtschema` | WORKSPACE SAVE chinook V3 (tables + relations); local only, not committed |
 
 Type mapping (declared type, never inference): INTEGER -> I, NUMERIC(10,2) -> N(12,2),
 DATETIME -> T, NVARCHAR(n) -> C(n). Columns without NOT NULL are `nullable` and keep real
 NULLs (Composer 978, Company 49, ... all preserved). Tags: every PK and FK column.
 
-Rebuild from the data root: `DOTSCRIPT systems/chinook/scripts/chinook_build.dts`.
+Rebuild from the data root: `DOTSCRIPT systems/chinook/scripts/chinook_build.dts`. On a fresh
+clone run it once before opening: it recreates `lmdb/` (the script uses only data-root-relative
+paths, so it works from any clone).
 Open: `DOTSCRIPT systems/chinook/scripts/chinook_open.dts` (full fidelity) or
 `WORKSPACE LOAD chinook` (tables + relations, no index orders, see F8).
 Oracle: `.venv312\Scripts\python.exe -I dottalkpp\data\systems\chinook\scripts\chinook_oracle.py`
@@ -60,17 +64,25 @@ ODBC: per-user DSNs `x64base_chinook` (READONLY, this `dbf/`) and `x64base_chino
   (field_store_validation.cpp) accepts only `YYYYMMDD[HHMMSS]`; ISO `1962-02-18 00:00:00` is
   refused there, but IMPORTSQL reported `Rows imported: 8` with every date blank. SQLSEL's
   path does take ISO. Worked around by feeding compact stamps.
+  FIXED 60be24363: IMPORTSQL converts ISO D/T per field (UTC rules); the feed now carries the
+  ISO text as SQLite holds it. Spec IMPORTSQL_ISO.
 - **F3 Engine bootstrap rules key on bare field names, for every table.**
   field_constraints.cpp: any field named STATE must match `^[A-Z][A-Z]$` (also STATUS, AGE,
   PRICE, AMOUNT, BALANCE, GPA). Customer.State "Dublin" refused the import. Worked around
   with a bundle-local rules.meta binding; a foreign schema migration should not need one.
+  FIXED 849ad9636 (AIF-184 P5): the name-keyed rules are retired; rules come only from the
+  database's own rule catalog. The bundle's rules files are gone; Customer.State loads as-is.
 - **F4 IMPORTSQL FILE is not all-or-nothing.** The F3 refusal at data row 46 left 45 rows
   appended (IMPORT's notes promise nothing is appended on refusal; IMPORTSQL did).
+  FIXED 60be24363: IMPORTSQL checks every row first; one bad value refuses the file, nothing
+  appended. Spec IMPORTSQL_ISO.
 - **F5 Stale index after DDL CREATE ... OVERWRITE.** The old CDX/LMDB stay in the INDEXES
   path, USE auto-attaches them, and IMPORTSQL FILE does not maintain the attached tags.
   Result: COUNT under the order said 45 of 59, and a SQLSEL CDX-seek join returned wrong
   counts (Q06: 16/17/12 vs 21/20/18) with no warning. Plain BUILDLMDB in a script then refuses
   without YES, so the first rebuild silently kept the stale index.
+  FIXED 60be24363: CREATE ... OVERWRITE retires the old indexes and LMDB envs, naming each;
+  IMPORT and IMPORTSQL keep the attached index current. Spec IMPORT_INDEX.
 - **F6 ODBC: non-ASCII text.** Reading a row with any UTF-8 cell -> `22018` "Non-ASCII text
   encoding is not defined by this slice" (6 of 11 Chinook tables); writing one via a WCHAR
   parameter -> same 22018. The engine itself stores and compares UTF-8 fine (Q09 passes).
@@ -85,3 +97,4 @@ ODBC: per-user DSNs `x64base_chinook` (READONLY, this `dbf/`) and `x64base_chino
 - **F9 small:** DDL CREATE with a relative output path writes under `data/tmp/`, while USE
   resolves the same path from `data/`; a DOTSCRIPT nested inside a DOTSCRIPT did not find a
   data-root-relative path; PlaylistTrack's composite PK has no tag form (a tag is one field).
+  The build script now avoids the first by pointing the TMP slot at `dbf/` for the build.

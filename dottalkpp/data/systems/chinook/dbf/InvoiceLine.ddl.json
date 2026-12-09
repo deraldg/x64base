@@ -1,0 +1,48 @@
+{
+  "dbf_flavor": "X64",
+  "engine": "DBF",
+  "engine_notes": [
+    "DBF header written"
+  ],
+  "fields": [
+    {
+      "decimals": 0,
+      "descriptor_name": "INVOICELIN",
+      "length": 4,
+      "name": "InvoiceLineId",
+      "type": "I"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "INVOICEID",
+      "length": 4,
+      "name": "InvoiceId",
+      "type": "I"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "TRACKID",
+      "length": 4,
+      "name": "TrackId",
+      "type": "I"
+    },
+    {
+      "decimals": 2,
+      "descriptor_name": "UNITPRICE",
+      "length": 12,
+      "name": "UnitPrice",
+      "type": "N"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "QUANTITY",
+      "length": 4,
+      "name": "Quantity",
+      "type": "I"
+    }
+  ],
+  "indexes": [],
+  "relations": [],
+  "schema_version": "1.0",
+  "table": "InvoiceLine"
+}

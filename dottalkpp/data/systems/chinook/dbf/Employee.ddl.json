@@ -1,0 +1,118 @@
+{
+  "dbf_flavor": "X64",
+  "engine": "DBF",
+  "engine_notes": [
+    "DBF header written"
+  ],
+  "fields": [
+    {
+      "decimals": 0,
+      "descriptor_name": "EMPLOYEEID",
+      "length": 4,
+      "name": "EmployeeId",
+      "type": "I"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "LASTNAME",
+      "length": 20,
+      "name": "LastName",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "FIRSTNAME",
+      "length": 20,
+      "name": "FirstName",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "TITLE",
+      "length": 30,
+      "name": "Title",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "REPORTSTO",
+      "length": 4,
+      "name": "ReportsTo",
+      "type": "I"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "BIRTHDATE",
+      "length": 8,
+      "name": "BirthDate",
+      "type": "T"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "HIREDATE",
+      "length": 8,
+      "name": "HireDate",
+      "type": "T"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "ADDRESS",
+      "length": 70,
+      "name": "Address",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "CITY",
+      "length": 40,
+      "name": "City",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "STATE",
+      "length": 40,
+      "name": "State",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "COUNTRY",
+      "length": 40,
+      "name": "Country",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "POSTALCODE",
+      "length": 10,
+      "name": "PostalCode",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "PHONE",
+      "length": 24,
+      "name": "Phone",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "FAX",
+      "length": 24,
+      "name": "Fax",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "EMAIL",
+      "length": 60,
+      "name": "Email",
+      "type": "C"
+    }
+  ],
+  "indexes": [],
+  "relations": [],
+  "schema_version": "1.0",
+  "table": "Employee"
+}

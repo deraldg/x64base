@@ -1,0 +1,535 @@
+datarun: staging D:\code\ccode\build\src\Release\dottalkpp.exe
+         chosen by timestamp from 10 candidate(s); built 4.5 min ago.
+         other candidate(s), newest first:
+           D:\code\ccode\build\test-work\cnx_dev43\bin\dottalkpp.exe  (12/8/2026 5:06:16 PM)
+           D:\code\ccode\build\test-work\cnx_every_tag\bin\dottalkpp.exe  (12/8/2026 5:06:16 PM)
+           D:\code\ccode\build\test-work\inx_commit_routing\bin\dottalkpp.exe  (12/8/2026 5:06:16 PM)
+           D:\code\ccode\build\test-work\sqlsel_statement_result_seam\bin\dottalkpp.exe  (12/8/2026 5:06:16 PM)
+           D:\code\ccode\build\test-work\cnx_vdisk_addtag\bin\dottalkpp.exe  (12/8/2026 11:46:51 AM)
+           D:\code\ccode\build\uidef-native\src\Release\dottalkpp.exe  (9/18/2026 11:05:01 AM)
+           D:\code\ccode\build\core-vcpkg\src\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\core-vcpkg\stage-proof\bin\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\src\Debug\dottalkpp.exe  (7/27/2026 2:04:15 PM)
+[32mINIT: Paths
+  BIN        : D:\code\ccode\dottalkpp\bin
+  DATA       : D:\code\ccode\dottalkpp\data
+  DBF        : D:\code\ccode\dottalkpp\data\dbf
+  INDEXES    : D:\code\ccode\dottalkpp\data\indexes
+  LMDB       : D:\code\ccode\dottalkpp\data\lmdb
+  WORKSPACES : D:\code\ccode\dottalkpp\data\workspaces
+  SCHEMAS    : D:\code\ccode\dottalkpp\data\schemas
+  PROJECTS   : D:\code\ccode\dottalkpp\data\projects
+  SCRIPTS    : D:\code\ccode\dottalkpp\data\scripts
+  TESTS      : D:\code\ccode\dottalkpp\data\tests
+  HELP       : D:\code\ccode\dottalkpp\data\help
+  LOGS       : D:\code\ccode\dottalkpp\data\logs
+  SYS        : D:\code\ccode\dottalkpp\data\sys
+  TMP        : D:\code\ccode\dottalkpp\data\tmp
+INIT: processing system .ini D:\code\ccode\dottalkpp\bin\dottalkpp.ini
+INIT: processing user .ini D:\code\ccode\dottalkpp\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+dottalk++ beta 1.d, f49532b7  (Dec 08 2026 18:54:54)
+DotTalk++ build Dec 08 2026 18:54:54
+SQLite available: 1, version: 3.50.4
+[0m         [33m*[0m
+[0m         [32m^[0m
+[0m        [32m^[31mo[32m^[0m
+[0m       [32m^^[36m#[32m^^[0m
+[0m      [32m^^^[33m*[32m^^^[0m
+[0m     [32m^^[33m+[32m^^^^^^[0m
+[0m    [32m^^^^^[31mo[32m^^^^^[0m
+[0m   [32m^^^[36m#[32m^^^^^[33m+[32m^^^[0m
+[0m  [32m^^[31mo[32m^^^^[33m*[32m^^^^^^^[0m
+[0m [32m^^^^^[33m+[32m^^^^^^[31mo[32m^^^^[0m
+[32m^^^^[36m#[32m^^^^[31mo[32m^^^^[33m+[32m^^^^[0m
+[0m         [37m|||[0m
+[0m         [37m|||[0m
+EDU_BIBLETALK: opened BibleTalk seed biblebase\bible_kjv_x64.sqlite
+BibleTalk Quote
+  Numbers 33:5
+  And the children of Israel removed from Rameses, and pitched in Succoth.
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. DOTSCRIPT: running D:\code\ccode\dottalkpp\data\systems\chinook\proofs\chinook_oracle_run.dts
+Talk is ON
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\DBF
+SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES
+SETPATH: LMDB = D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB
+; === CHINOOK (x64base) ===
+Selected area 1.
+Current area: 1
+Opened Artist (v64) : Record count 275
+Valid Index/Indices   : CDX, CNX
+Auto-attached order: Artist.cdx (tag: ARTISTID)
+SET ORDER: CDX TAG 'ARTISTID' (ASC)
+Selected area 2.
+Current area: 2
+Opened Album (v64) : Record count 347
+Valid Index/Indices   : CDX, CNX
+Auto-attached order: Album.cdx (tag: ALBUMID)
+SET ORDER: CDX TAG 'ARTISTID' (ASC)
+Selected area 3.
+Current area: 3
+Opened Track (v64) : Record count 3503
+Valid Index/Indices   : CDX, CNX
+Auto-attached order: Track.cdx (tag: TRACKID)
+SET ORDER: CDX TAG 'ALBUMID' (ASC)
+Selected area 4.
+Current area: 4
+Opened Genre (v64) : Record count 25
+Valid Index/Indices   : CDX, CNX
+Auto-attached order: Genre.cdx (tag: GENREID)
+SET ORDER: CDX TAG 'GENREID' (ASC)
+Selected area 5.
+Current area: 5
+Opened MediaType (v64) : Record count 5
+Valid Index/Indices   : CDX, CNX
+Auto-attached order: MediaType.cdx (tag: MEDIATYPEID)
+SET ORDER: CDX TAG 'MEDIATYPEID' (ASC)
+Selected area 6.
+Current area: 6
+Opened Playlist (v64) : Record count 18
+Valid Index/Indices   : CDX, CNX
+Auto-attached order: Playlist.cdx (tag: PLAYLISTID)
+SET ORDER: CDX TAG 'PLAYLISTID' (ASC)
+Selected area 7.
+Current area: 7
+Opened PlaylistTrack (v64) : Record count 8715
+Valid Index/Indices   : CDX, CNX
+Auto-attached order: PlaylistTrack.cdx (tag: PLAYLISTID)
+SET ORDER: CDX TAG 'PLAYLISTID' (ASC)
+Selected area 8.
+Current area: 8
+Opened Employee (v64) : Record count 8
+Valid Index/Indices   : CDX, CNX
+Auto-attached order: Employee.cdx (tag: EMPLOYEEID)
+SET ORDER: CDX TAG 'EMPLOYEEID' (ASC)
+Selected area 9.
+Current area: 9
+Opened Customer (v64) : Record count 59
+Valid Index/Indices   : CDX, CNX
+Auto-attached order: Customer.cdx (tag: CUSTOMERID)
+SET ORDER: CDX TAG 'SUPPORTREPID' (ASC)
+Selected area 10.
+Current area: 10
+Opened Invoice (v64) : Record count 412
+Valid Index/Indices   : CDX, CNX
+Auto-attached order: Invoice.cdx (tag: INVOICEID)
+SET ORDER: CDX TAG 'CUSTOMERID' (ASC)
+Selected area 11.
+Current area: 11
+Opened InvoiceLine (v64) : Record count 2240
+Valid Index/Indices   : CDX, CNX
+Auto-attached order: InvoiceLine.cdx (tag: INVOICELINEID)
+SET ORDER: CDX TAG 'INVOICEID' (ASC)
+REL: ARTIST -> ALBUM ON ArtistId
+OK
+REL: ALBUM -> TRACK ON AlbumId
+OK
+REL: PLAYLIST -> PLAYLISTTRACK ON PlaylistId
+OK
+REL: EMPLOYEE -> CUSTOMER ON EmployeeId TO SupportRepId
+OK
+REL: CUSTOMER -> INVOICE ON CustomerId
+OK
+REL: INVOICE -> INVOICELINE ON InvoiceId
+OK
+Relations (tree) rooted at: INVOICELINE
+INVOICELINE
+WORKSPACE: Listing open work areas...
+  Area 1: D:\code\ccode\dottalkpp\data\systems\chinook\dbf\Artist.dbf
+  Area 2: D:\code\ccode\dottalkpp\data\systems\chinook\dbf\Album.dbf
+  Area 3: D:\code\ccode\dottalkpp\data\systems\chinook\dbf\Track.dbf
+  Area 4: D:\code\ccode\dottalkpp\data\systems\chinook\dbf\Genre.dbf
+  Area 5: D:\code\ccode\dottalkpp\data\systems\chinook\dbf\MediaType.dbf
+  Area 6: D:\code\ccode\dottalkpp\data\systems\chinook\dbf\Playlist.dbf
+  Area 7: D:\code\ccode\dottalkpp\data\systems\chinook\dbf\PlaylistTrack.dbf
+  Area 8: D:\code\ccode\dottalkpp\data\systems\chinook\dbf\Employee.dbf
+  Area 9: D:\code\ccode\dottalkpp\data\systems\chinook\dbf\Customer.dbf
+  Area 10: D:\code\ccode\dottalkpp\data\systems\chinook\dbf\Invoice.dbf
+  Area 11: D:\code\ccode\dottalkpp\data\systems\chinook\dbf\InvoiceLine.dbf
+WORKSPACE: 11 area(s) open.
+; === CHINOOK ready: 11 areas, 6 relations ===
+Talk is OFF
+; ==Q01
+SQLSEL: INNER JOIN read transaction -- table fence (ALBUM -> ARTIST).
+SQLSEL: INNER JOIN access path -- CDX seek (inner=Album, tag=ARTISTID, probes=275, candidates=347).
+SQLSEL: aggregation produced 5 group row(s) from 347 source row(s).
+a.Name | COUNT(*)
+Led Zeppelin | 14
+Metallica | 10
+Deep Purple | 11
+Iron Maiden | 21
+U2 | 10
+5 row(s) selected.
+; ==Q02
+SQLSEL: INNER JOIN read transaction -- table fence (CUSTOMER -> INVOICE).
+SQLSEL: INNER JOIN access path -- CDX seek (inner=Invoice, tag=CUSTOMERID, probes=59, candidates=412).
+SQLSEL: aggregation produced 24 group row(s) from 412 source row(s).
+c.Country | SUM(i.Total)
+Brazil | 190.10
+Germany | 156.48
+Canada | 303.96
+Norway | 39.62
+Czech Republic | 90.24
+Austria | 42.62
+Belgium | 37.62
+Denmark | 37.62
+USA | 523.06
+Portugal | 77.24
+France | 195.10
+Finland | 41.62
+Hungary | 45.62
+Ireland | 45.62
+Italy | 37.62
+Netherlands | 40.62
+Poland | 37.62
+Spain | 37.62
+Sweden | 38.62
+United Kingdom | 112.86
+Australia | 37.62
+Argentina | 37.62
+Chile | 46.62
+India | 75.26
+24 row(s) selected.
+; ==Q03
+COUNT(*)
+978
+1 row(s) selected.
+; ==Q04
+COUNT(*)
+49
+1 row(s) selected.
+; ==Q05
+SQLSEL: multi-join read transaction -- table fence (GENRE -> INVOICELINE -> TRACK).
+SQLSEL: INNER JOIN stage 1 access path -- nested-loop scan (outer=25 row(s), inner=3503 row(s), output=3503).
+SQLSEL: INNER JOIN stage 2 access path -- nested-loop scan (outer=3503 row(s), inner=2240 row(s), output=2240).
+SQLSEL: aggregation produced 24 group row(s) from 2240 source row(s).
+g.Name | SUM(l.UnitPrice * l.Quantity)
+Rock | 826.650000
+Jazz | 79.200000
+Metal | 261.360000
+Alternative & Punk | 241.560000
+Rock And Roll | 5.940000
+Blues | 60.390000
+Latin | 382.140000
+Reggae | 29.700000
+Pop | 27.720000
+Soundtrack | 19.800000
+Bossa Nova | 14.850000
+Easy Listening | 9.900000
+Heavy Metal | 11.880000
+R&B/Soul | 40.590000
+Electronica/Dance | 11.880000
+World | 12.870000
+Hip Hop/Rap | 16.830000
+Science Fiction | 11.940000
+TV Shows | 93.530000
+Sci Fi & Fantasy | 39.800000
+Drama | 57.710000
+Comedy | 17.910000
+Alternative | 13.860000
+Classical | 40.590000
+24 row(s) selected.
+; ==Q06
+SQLSEL: INNER JOIN read transaction -- table fence (CUSTOMER -> EMPLOYEE).
+SQLSEL: INNER JOIN access path -- CDX seek (inner=Customer, tag=SUPPORTREPID, probes=8, candidates=59).
+SQLSEL: aggregation produced 3 group row(s) from 59 source row(s).
+e.LastName | COUNT(*)
+Peacock | 21
+Park | 20
+Johnson | 18
+3 row(s) selected.
+; ==Q07
+SQLSEL: LEFT JOIN read transaction -- table fence (EMPLOYEE -> EMPLOYEE).
+SQLSEL: LEFT JOIN access path -- hybrid CDX seek + nested-loop scan (inner=Employee, tag=EMPLOYEEID, index probes=7, scan probes=1).
+SQLSEL: LEFT JOIN left-extended 1 row(s) with <UNMATCHED> right-side cells.
+e.LastName | m.LastName
+Adams | <UNMATCHED>
+Edwards | Adams
+Peacock | Edwards
+Park | Edwards
+Johnson | Edwards
+Mitchell | Adams
+King | Mitchell
+Callahan | Mitchell
+8 row(s) selected.
+; ==Q08
+SQLSEL: LEFT JOIN read transaction -- table fence (PLAYLIST -> PLAYLISTTRACK).
+SQLSEL: LEFT JOIN access path -- CDX seek (inner=PlaylistTrack, tag=PLAYLISTID, probes=18, candidates=8715).
+SQLSEL: LEFT JOIN left-extended 4 row(s) with <UNMATCHED> right-side cells.
+SQLSEL: COUNT(pt.TrackId) aggregate -- 8715 of 8719 row(s) carried a value; 4 NULL.
+SQLSEL: aggregation produced 14 group row(s) from 8719 source row(s).
+p.Name | COUNT(pt.TrackId)
+Music | 6580
+Movies | 0
+TV Shows | 426
+Audiobooks | 0
+90’s Music | 1477
+Music Videos | 1
+Brazilian Music | 39
+Classical | 75
+Classical 101 - Deep Cuts | 25
+Classical 101 - Next Steps | 25
+Classical 101 - The Basics | 25
+Grunge | 15
+Heavy Metal Classic | 26
+On-The-Go 1 | 1
+14 row(s) selected.
+; ==Q09
+FirstName | LastName | City
+Luís | Gonçalves | São José dos Campos
+Eduardo | Martins | São Paulo
+Alexandre | Rocha | São Paulo
+Roberto | Almeida | Rio de Janeiro
+Fernanda | Ramos | Brasília
+5 row(s) selected.
+; ==Q10
+InvoiceId | InvoiceDate | Total
+1 | 20090101000000 | 1.98
+2 | 20090102000000 | 3.96
+3 | 20090103000000 | 5.94
+4 | 20090106000000 | 8.91
+5 | 20090111000000 | 13.86
+5 row(s) selected.
+; ==Q11
+SQLSEL: aggregation produced 1 group row(s) from 3503 source row(s).
+MAX(Bytes) | MIN(Bytes) | SUM(Milliseconds) | COUNT(*)
+1059546140 | 38747 | 1378778040 | 3503
+1 row(s) selected.
+; ==Q12
+SQLSEL: aggregation produced 1 group row(s) from 412 source row(s).
+COUNT(*) | SUM(Total)
+412 | 2328.60
+1 row(s) selected.
+; ==Q13
+SQLSEL: multi-join read transaction -- table fence (ALBUM -> ARTIST -> TRACK).
+SQLSEL: INNER JOIN stage 1 access path -- nested-loop scan (outer=275 row(s), inner=347 row(s), output=347).
+SQLSEL: INNER JOIN stage 2 access path -- nested-loop scan (outer=347 row(s), inner=3503 row(s), output=3503).
+t.Name
+Different World
+These Colours Don't Run
+Brighter Than a Thousand Suns
+The Pilgrim
+The Longest Day
+Out of the Shadows
+The Reincarnation of Benjamin Breeg
+For the Greater Good of God
+Lord of Light
+The Legacy
+Hallowed Be Thy Name (Live) [Non Album Bonus Track]
+The Number Of The Beast
+The Trooper
+Prowler
+Transylvania
+Remember Tomorrow
+Where Eagles Dare
+Sanctuary
+Running Free
+Run To The Hilss
+2 Minutes To Midnight
+Iron Maiden
+Hallowed Be Thy Name
+Be Quick Or Be Dead
+From Here To Eternity
+Can I Play With Madness
+Wasting Love
+Tailgunner
+The Evil That Men Do
+Afraid To Shoot Strangers
+Bring Your Daughter... To The Slaughter
+Heaven Can Wait
+The Clairvoyant
+Fear Of The Dark
+The Wicker Man
+Ghost Of The Navigator
+Brave New World
+Blood Brothers
+The Mercenary
+Dream Of Mirrors
+The Fallen Angel
+The Nomad
+Out Of The Silent Planet
+The Thin Line Between Love & Hate
+Wildest Dreams
+Rainmaker
+No More Lies
+Montsegur
+Dance Of Death
+Gates Of Tomorrow
+New Frontier
+Paschendale
+Face In The Sand
+Age Of Innocence
+Journeyman
+Be Quick Or Be Dead
+From Here To Eternity
+Afraid To Shoot Strangers
+Fear Is The Key
+Childhood's End
+Wasting Love
+The Fugitive
+Chains Of Misery
+The Apparition
+Judas Be My Guide
+Weekend Warrior
+Fear Of The Dark
+01 - Prowler
+02 - Sanctuary
+03 - Remember Tomorrow
+04 - Running Free
+05 - Phantom of the Opera
+06 - Transylvania
+07 - Strange World
+08 - Charlotte the Harlot
+09 - Iron Maiden
+The Ides Of March
+Wrathchild
+Murders In The Rue Morgue
+Another Life
+Genghis Khan
+Innocent Exile
+Killers
+Prodigal Son
+Purgatory
+Drifter
+Intro- Churchill S Speech
+Aces High
+2 Minutes To Midnight
+The Trooper
+Revelations
+Flight Of Icarus
+Rime Of The Ancient Mariner
+Powerslave
+The Number Of The Beast
+Hallowed Be Thy Name
+Iron Maiden
+Run To The Hills
+Running Free
+Wrathchild
+Acacia Avenue
+Children Of The Damned
+Die With Your Boots On
+Phantom Of The Opera
+Be Quick Or Be Dead
+The Number Of The Beast
+Wrathchild
+From Here To Eternity
+Can I Play With Madness
+Wasting Love
+Tailgunner
+The Evil That Men Do
+Afraid To Shoot Strangers
+Fear Of The Dark
+Bring Your Daughter... To The Slaughter...
+The Clairvoyant
+Heaven Can Wait
+Run To The Hills
+2 Minutes To Midnight
+Iron Maiden
+Hallowed Be Thy Name
+The Trooper
+Sanctuary
+Running Free
+Tailgunner
+Holy Smoke
+No Prayer For The Dying
+Public Enema Number One
+Fates Warning
+The Assassin
+Run Silent Run Deep
+Hooks In You
+Bring Your Daughter... ...To The Slaughter
+Mother Russia
+Where Eagles Dare
+Revelations
+Flight Of The Icarus
+Die With Your Boots On
+The Trooper
+Still Life
+Quest For Fire
+Sun And Steel
+To Tame A Land
+Aces High
+2 Minutes To Midnight
+Losfer Words
+Flash of The Blade
+Duelists
+Back in the Village
+Powerslave
+Rime of the Ancient Mariner
+Intro
+The Wicker Man
+Ghost Of The Navigator
+Brave New World
+Wrathchild
+2 Minutes To Midnight
+Blood Brothers
+Sign Of The Cross
+The Mercenary
+The Trooper
+Dream Of Mirrors
+The Clansman
+The Evil That Men Do
+Fear Of The Dark
+Iron Maiden
+The Number Of The Beast
+Hallowed Be Thy Name
+Sanctuary
+Run To The Hills
+Moonchild
+Infinite Dreams
+Can I Play With Madness
+The Evil That Men Do
+Seventh Son of a Seventh Son
+The Prophecy
+The Clairvoyant
+Only the Good Die Young
+Caught Somewhere in Time
+Wasted Years
+Sea of Madness
+Heaven Can Wait
+Stranger in a Strange Land
+Alexander the Great
+De Ja Vu
+The Loneliness of the Long Dis
+22 Acacia Avenue
+Children of the Damned
+Gangland
+Hallowed Be Thy Name
+Invaders
+Run to the Hills
+The Number Of The Beast
+The Prisoner
+Sign Of The Cross
+Lord Of The Flies
+Man On The Edge
+Fortunes Of War
+Look For The Truth
+The Aftermath
+Judgement Of Heaven
+Blood On The World's Hands
+The Edge Of Darkness
+2 A.M.
+The Unbeliever
+Futureal
+The Angel And The Gambler
+Lightning Strikes Twice
+The Clansman
+When Two Worlds Collide
+The Educated Fool
+Don't Look To The Eyes Of A Stranger
+Como Estais Amigos
+213 row(s) selected.
+; ==Q14
+SQLSEL: subquery evaluation count -- correlated=59, uncorrelated=0.
+COUNT(*)
+0
+1 row(s) selected.
+; ==END
+. SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini

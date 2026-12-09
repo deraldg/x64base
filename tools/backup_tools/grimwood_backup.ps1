@@ -31,6 +31,12 @@
                         reissued, and the DPAPI credential only opens on this PC.
     MANIFEST.json       sizes, sha256, repo heads, errors.
 
+  OFF-SITE GIT. The refs of every bundle (branches, tags, stashes, WIP
+  snapshots) are also pushed to the PRIVATE repo deraldg/x64base-backup under
+  refs/backup/<repo>/*. The script checks the repo is PRIVATE before each push.
+  Restore from there:
+    git fetch https://github.com/deraldg/x64base-backup.git refs/backup/ccode/snapshots/ccode/<stamp>:refs/restore/wip
+
   WIP SNAPSHOTS. Uncommitted and untracked (non-ignored) files of each worktree
   are written as a commit under refs/snapshots/<worktree>/<stamp> through a
   THROWAWAY index (GIT_INDEX_FILE). The shared .git\index and every working
@@ -61,7 +67,9 @@ param(
     [int]$SnapshotRefDays = 35,
     [switch]$SkipEssential,
     [switch]$SkipDropbox,
-    [switch]$SkipCard
+    [switch]$SkipCard,
+    [string]$OffsiteUrl = 'https://github.com/deraldg/x64base-backup.git',
+    [switch]$SkipOffsite
 )
 
 $ErrorActionPreference = 'Stop'
@@ -282,6 +290,54 @@ if (-not $SkipDropbox) {
     }
 }
 
+if (-not $SkipOffsite -and $OffsiteUrl) {
+    # Off-site git copy (owner go 2026-12-09, "d"). Bundles are too big for
+    # GitHub's 100 MB file limit, so their REFS go instead: each bundle is
+    # fetched into a local bare mirror under refs/backup/<repo>/*, and the
+    # mirror pushes to the PRIVATE repo. The mirror carries no hooks; the
+    # repository-role-guard governs the working clones' pushes to the public
+    # origin, which this never touches. --prune carries snapshot retention.
+    Invoke-Step 'push refs to private off-site repo' {
+        $vis = (& gh repo view ($OffsiteUrl -replace '^https://github.com/', '' -replace '\.git$', '') --json visibility -q .visibility 2>$null)
+        if ($vis -ne 'PRIVATE') { throw "off-site repo is not confirmed PRIVATE (got '$vis'); refusing to push" }
+        $mirror = Join-Path $LocalRoot 'offsite.git'
+        if (-not (Test-Path -LiteralPath $mirror)) { & git init -q --bare $mirror; if ($LASTEXITCODE) { throw 'git init failed' } }
+        # Rebuild the ref set from tonight's bundles (objects stay, so this is
+        # cheap). Only our own namespaces go: refs/remotes/* is already public
+        # on origin, and Codex's internal refs (codex/turn-diffs/*) point at raw
+        # trees holding >100 MB data files that GitHub refuses (measured on the
+        # first off-site run, 2026-12-08: the whole push was declined).
+        $del = @(& git -C $mirror for-each-ref --format='delete %(refname)' refs/backup/)
+        if ($del.Count) { $del | & git -C $mirror update-ref --stdin; if ($LASTEXITCODE) { throw 'ref reset failed' } }
+        foreach ($b in $bundles) {
+            $file = Join-Path $runDir "git-$($b.Name).bundle"
+            if (-not (Test-Path -LiteralPath $file)) { continue }
+            $specs = 'heads', 'tags', 'snapshots', 'saved-stashes' | ForEach-Object { "+refs/$_/*:refs/backup/$($b.Name)/$_/*" }
+            Invoke-Git $mirror (@('fetch', '-q', '--no-tags', $file) + $specs) | Out-Null
+        }
+        # GitHub hard-refuses any blob over 100 MB and declines the WHOLE push.
+        # Skip just the refs that reach one; they stay in the bundles on disk,
+        # Dropbox and the card.
+        $limit = 99MB
+        $hasBig = @(& git -C $mirror rev-list --objects --all --filter=blob:limit=$limit --filter-print-omitted | Where-Object { $_ -like '~*' }).Count -gt 0
+        $skip = [System.Collections.Generic.List[string]]::new()
+        if ($hasBig) {
+            foreach ($r in @(& git -C $mirror for-each-ref --format='%(refname)' refs/backup/)) {
+                $om = @(& git -C $mirror rev-list --objects $r --filter=blob:limit=$limit --filter-print-omitted | Where-Object { $_ -like '~*' })
+                if ($om.Count) { $skip.Add($r) | Out-Null; Write-Log "  skipped (blob over 100 MB, kept in bundles): $r" }
+            }
+            if ($skip.Count) { $skip | ForEach-Object { "delete $_" } | & git -C $mirror update-ref --stdin }
+        }
+        $out = & git -C $mirror push --prune $OffsiteUrl '+refs/backup/*:refs/backup/*' 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            $why = ($out | Where-Object { "$_" -notmatch 'warning: File|recommended maximum' }) -join ' '
+            throw "push exited $LASTEXITCODE`: $why"
+        }
+        $n = @(& git -C $mirror for-each-ref refs/backup/).Count
+        Write-Log "  -> $OffsiteUrl ($n refs)"
+    }
+}
+
 if (-not $SkipCard) {
     $vol = Get-Volume -DriveLetter ($CardRoot.Substring(0, 1)) -ErrorAction SilentlyContinue
     if ($vol -and $vol.FileSystemLabel -eq $CardLabel) {
@@ -297,6 +353,7 @@ if (-not $SkipCard) {
 
 Invoke-Step 'prune local runs' { Remove-OldRuns $LocalRoot }
 
-Write-Log "DONE status=$($manifest.status) errors=$($errors.Count)"
+$final = if ($errors.Count) { 'PARTIAL' } else { 'OK' }
+Write-Log "DONE status=$final errors=$($errors.Count) (MANIFEST.json status covers steps before the copies)"
 if ($errors.Count) { exit 1 }
 exit 0

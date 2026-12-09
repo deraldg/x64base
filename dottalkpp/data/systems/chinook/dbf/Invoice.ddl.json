@@ -1,0 +1,76 @@
+{
+  "dbf_flavor": "X64",
+  "engine": "DBF",
+  "engine_notes": [
+    "DBF header written"
+  ],
+  "fields": [
+    {
+      "decimals": 0,
+      "descriptor_name": "INVOICEID",
+      "length": 4,
+      "name": "InvoiceId",
+      "type": "I"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "CUSTOMERID",
+      "length": 4,
+      "name": "CustomerId",
+      "type": "I"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "INVOICEDAT",
+      "length": 8,
+      "name": "InvoiceDate",
+      "type": "T"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "BILLINGADD",
+      "length": 70,
+      "name": "BillingAddress",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "BILLINGCIT",
+      "length": 40,
+      "name": "BillingCity",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "BILLINGSTA",
+      "length": 40,
+      "name": "BillingState",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "BILLINGCOU",
+      "length": 40,
+      "name": "BillingCountry",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "BILLINGPOS",
+      "length": 10,
+      "name": "BillingPostalCode",
+      "type": "C"
+    },
+    {
+      "decimals": 2,
+      "descriptor_name": "TOTAL",
+      "length": 12,
+      "name": "Total",
+      "type": "N"
+    }
+  ],
+  "indexes": [],
+  "relations": [],
+  "schema_version": "1.0",
+  "table": "Invoice"
+}

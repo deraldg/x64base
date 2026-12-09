@@ -1,0 +1,51 @@
+* chinook_open.dts -- open the Chinook x64base bundle: 11 tables, CDX orders, relations.
+* Run from the data root:  DOTSCRIPT systems/chinook/scripts/chinook_open.dts
+* Build first (once): systems/chinook/scripts/chinook_build.dts
+SET TALK ON
+SET PATH DBF SYSTEMS/CHINOOK/DBF
+SET PATH INDEXES SYSTEMS/CHINOOK/INDEXES
+SET PATH LMDB SYSTEMS/CHINOOK/LMDB
+ECHO === CHINOOK (x64base) ===
+SELECT 1
+USE Artist
+SET ORDER TO TAG ArtistId
+SELECT 2
+USE Album
+SET ORDER TO TAG ArtistId
+SELECT 3
+USE Track
+SET ORDER TO TAG AlbumId
+SELECT 4
+USE Genre
+SET ORDER TO TAG GenreId
+SELECT 5
+USE MediaType
+SET ORDER TO TAG MediaTypeId
+SELECT 6
+USE Playlist
+SET ORDER TO TAG PlaylistId
+SELECT 7
+USE PlaylistTrack
+SET ORDER TO TAG PlaylistId
+SELECT 8
+USE Employee
+SET ORDER TO TAG EmployeeId
+SELECT 9
+USE Customer
+SET ORDER TO TAG SupportRepId
+SELECT 10
+USE Invoice
+SET ORDER TO TAG CustomerId
+SELECT 11
+USE InvoiceLine
+SET ORDER TO TAG InvoiceId
+* --- relations: parent -> child, one per SQLite foreign key (navigation direction) ---
+REL ADD Artist Album ON ArtistId
+REL ADD Album Track ON AlbumId
+REL ADD Playlist PlaylistTrack ON PlaylistId
+REL ADD Employee Customer ON EmployeeId TO SupportRepId
+REL ADD Customer Invoice ON CustomerId
+REL ADD Invoice InvoiceLine ON InvoiceId
+REL LIST ALL
+WORKSPACE
+ECHO === CHINOOK ready: 11 areas, 6 relations ===

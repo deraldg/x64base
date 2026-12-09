@@ -1,0 +1,104 @@
+{
+  "dbf_flavor": "X64",
+  "engine": "DBF",
+  "engine_notes": [
+    "DBF header written"
+  ],
+  "fields": [
+    {
+      "decimals": 0,
+      "descriptor_name": "CUSTOMERID",
+      "length": 4,
+      "name": "CustomerId",
+      "type": "I"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "FIRSTNAME",
+      "length": 40,
+      "name": "FirstName",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "LASTNAME",
+      "length": 20,
+      "name": "LastName",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "COMPANY",
+      "length": 80,
+      "name": "Company",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "ADDRESS",
+      "length": 70,
+      "name": "Address",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "CITY",
+      "length": 40,
+      "name": "City",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "STATE",
+      "length": 40,
+      "name": "State",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "COUNTRY",
+      "length": 40,
+      "name": "Country",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "POSTALCODE",
+      "length": 10,
+      "name": "PostalCode",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "PHONE",
+      "length": 24,
+      "name": "Phone",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "FAX",
+      "length": 24,
+      "name": "Fax",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "EMAIL",
+      "length": 60,
+      "name": "Email",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "SUPPORTREP",
+      "length": 4,
+      "name": "SupportRepId",
+      "type": "I"
+    }
+  ],
+  "indexes": [],
+  "relations": [],
+  "schema_version": "1.0",
+  "table": "Customer"
+}

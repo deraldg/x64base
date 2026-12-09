@@ -1,0 +1,27 @@
+{
+  "dbf_flavor": "X64",
+  "engine": "DBF",
+  "engine_notes": [
+    "DBF header written"
+  ],
+  "fields": [
+    {
+      "decimals": 0,
+      "descriptor_name": "ARTISTID",
+      "length": 4,
+      "name": "ArtistId",
+      "type": "I"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "NAME",
+      "length": 120,
+      "name": "Name",
+      "type": "C"
+    }
+  ],
+  "indexes": [],
+  "relations": [],
+  "schema_version": "1.0",
+  "table": "Artist"
+}

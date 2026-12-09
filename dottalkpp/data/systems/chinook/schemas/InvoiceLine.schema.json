@@ -1,0 +1,91 @@
+{
+  "version": "1.0",
+  "name": "InvoiceLine",
+  "table": "InvoiceLine",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "InvoiceLineId",
+      "type": "I",
+      "required": true
+    },
+    {
+      "name": "InvoiceId",
+      "type": "I",
+      "required": true
+    },
+    {
+      "name": "TrackId",
+      "type": "I",
+      "required": true
+    },
+    {
+      "name": "UnitPrice",
+      "type": "N",
+      "length": 12,
+      "decimals": 2,
+      "required": true
+    },
+    {
+      "name": "Quantity",
+      "type": "I",
+      "required": true
+    }
+  ],
+  "relations": [
+    {
+      "name": "fk_InvoiceLine_0",
+      "parent_table": "Track",
+      "child_table": "InvoiceLine",
+      "cardinality": "N:1",
+      "enforce": "SOFT",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "parent": "TrackId",
+          "child": "TrackId"
+        }
+      ]
+    },
+    {
+      "name": "fk_InvoiceLine_1",
+      "parent_table": "Invoice",
+      "child_table": "InvoiceLine",
+      "cardinality": "N:1",
+      "enforce": "SOFT",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "parent": "InvoiceId",
+          "child": "InvoiceId"
+        }
+      ]
+    }
+  ],
+  "x-chinook": {
+    "sqlite_primary_key": [
+      "InvoiceLineId"
+    ],
+    "sqlite_indexes": [
+      {
+        "name": "IFK_InvoiceLineTrackId",
+        "unique": false,
+        "origin": "c",
+        "columns": [
+          "TrackId"
+        ]
+      },
+      {
+        "name": "IFK_InvoiceLineInvoiceId",
+        "unique": false,
+        "origin": "c",
+        "columns": [
+          "InvoiceId"
+        ]
+      }
+    ]
+  }
+}

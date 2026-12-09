@@ -1,0 +1,139 @@
+{
+  "version": "1.0",
+  "name": "Track",
+  "table": "Track",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "TrackId",
+      "type": "I",
+      "required": true
+    },
+    {
+      "name": "Name",
+      "type": "C",
+      "length": 200,
+      "required": true
+    },
+    {
+      "name": "AlbumId",
+      "type": "I",
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "MediaTypeId",
+      "type": "I",
+      "required": true
+    },
+    {
+      "name": "GenreId",
+      "type": "I",
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "Composer",
+      "type": "C",
+      "length": 220,
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "Milliseconds",
+      "type": "I",
+      "required": true
+    },
+    {
+      "name": "Bytes",
+      "type": "I",
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "UnitPrice",
+      "type": "N",
+      "length": 12,
+      "decimals": 2,
+      "required": true
+    }
+  ],
+  "relations": [
+    {
+      "name": "fk_Track_0",
+      "parent_table": "MediaType",
+      "child_table": "Track",
+      "cardinality": "N:1",
+      "enforce": "SOFT",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "parent": "MediaTypeId",
+          "child": "MediaTypeId"
+        }
+      ]
+    },
+    {
+      "name": "fk_Track_1",
+      "parent_table": "Genre",
+      "child_table": "Track",
+      "cardinality": "N:1",
+      "enforce": "SOFT",
+      "nullable_fk": "ALLOW",
+      "on": [
+        {
+          "parent": "GenreId",
+          "child": "GenreId"
+        }
+      ]
+    },
+    {
+      "name": "fk_Track_2",
+      "parent_table": "Album",
+      "child_table": "Track",
+      "cardinality": "N:1",
+      "enforce": "SOFT",
+      "nullable_fk": "ALLOW",
+      "on": [
+        {
+          "parent": "AlbumId",
+          "child": "AlbumId"
+        }
+      ]
+    }
+  ],
+  "x-chinook": {
+    "sqlite_primary_key": [
+      "TrackId"
+    ],
+    "sqlite_indexes": [
+      {
+        "name": "IFK_TrackMediaTypeId",
+        "unique": false,
+        "origin": "c",
+        "columns": [
+          "MediaTypeId"
+        ]
+      },
+      {
+        "name": "IFK_TrackGenreId",
+        "unique": false,
+        "origin": "c",
+        "columns": [
+          "GenreId"
+        ]
+      },
+      {
+        "name": "IFK_TrackAlbumId",
+        "unique": false,
+        "origin": "c",
+        "columns": [
+          "AlbumId"
+        ]
+      }
+    ]
+  }
+}

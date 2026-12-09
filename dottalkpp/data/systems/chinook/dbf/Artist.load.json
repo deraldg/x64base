@@ -1,0 +1,25 @@
+{
+  "engine": {
+    "dbf_flavor": "X64",
+    "name": "dottalkpp",
+    "platform": "dbf-create-backend",
+    "version": "alpha"
+  },
+  "operation": "CREATE",
+  "result": {
+    "rows_rejected": 0,
+    "rows_written": 0
+  },
+  "schema": {
+    "name": "Artist",
+    "path": "D:\\code\\ccode\\dottalkpp\\data\\systems\\chinook\\schemas\\Artist.schema.json",
+    "version": "1.0"
+  },
+  "source": {
+    "type": "NONE"
+  },
+  "table": "Artist",
+  "timestamps": {
+    "finished": "2026-12-09T02:56:19Z"
+  }
+}

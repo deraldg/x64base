@@ -1,0 +1,58 @@
+{
+  "version": "1.0",
+  "name": "Album",
+  "table": "Album",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "AlbumId",
+      "type": "I",
+      "required": true
+    },
+    {
+      "name": "Title",
+      "type": "C",
+      "length": 160,
+      "required": true
+    },
+    {
+      "name": "ArtistId",
+      "type": "I",
+      "required": true
+    }
+  ],
+  "relations": [
+    {
+      "name": "fk_Album_0",
+      "parent_table": "Artist",
+      "child_table": "Album",
+      "cardinality": "N:1",
+      "enforce": "SOFT",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "parent": "ArtistId",
+          "child": "ArtistId"
+        }
+      ]
+    }
+  ],
+  "x-chinook": {
+    "sqlite_primary_key": [
+      "AlbumId"
+    ],
+    "sqlite_indexes": [
+      {
+        "name": "IFK_AlbumArtistId",
+        "unique": false,
+        "origin": "c",
+        "columns": [
+          "ArtistId"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,483 @@
+datarun: staging D:\code\ccode\build\src\Release\dottalkpp.exe
+         chosen by timestamp from 10 candidate(s); built 1.3 min ago.
+         other candidate(s), newest first:
+           D:\code\ccode\build\test-work\cnx_every_tag\bin\dottalkpp.exe  (12/8/2026 5:06:16 PM)
+           D:\code\ccode\build\test-work\inx_commit_routing\bin\dottalkpp.exe  (12/8/2026 5:06:16 PM)
+           D:\code\ccode\build\test-work\cnx_dev43\bin\dottalkpp.exe  (12/8/2026 5:06:16 PM)
+           D:\code\ccode\build\test-work\sqlsel_statement_result_seam\bin\dottalkpp.exe  (12/8/2026 5:06:16 PM)
+           D:\code\ccode\build\test-work\cnx_vdisk_addtag\bin\dottalkpp.exe  (12/8/2026 11:46:51 AM)
+           D:\code\ccode\build\uidef-native\src\Release\dottalkpp.exe  (9/18/2026 11:05:01 AM)
+           D:\code\ccode\build\core-vcpkg\stage-proof\bin\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\core-vcpkg\src\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\src\Debug\dottalkpp.exe  (7/27/2026 2:04:15 PM)
+[32mINIT: Paths
+  BIN        : D:\code\ccode\dottalkpp\bin
+  DATA       : D:\code\ccode\dottalkpp\data
+  DBF        : D:\code\ccode\dottalkpp\data\dbf
+  INDEXES    : D:\code\ccode\dottalkpp\data\indexes
+  LMDB       : D:\code\ccode\dottalkpp\data\lmdb
+  WORKSPACES : D:\code\ccode\dottalkpp\data\workspaces
+  SCHEMAS    : D:\code\ccode\dottalkpp\data\schemas
+  PROJECTS   : D:\code\ccode\dottalkpp\data\projects
+  SCRIPTS    : D:\code\ccode\dottalkpp\data\scripts
+  TESTS      : D:\code\ccode\dottalkpp\data\tests
+  HELP       : D:\code\ccode\dottalkpp\data\help
+  LOGS       : D:\code\ccode\dottalkpp\data\logs
+  SYS        : D:\code\ccode\dottalkpp\data\sys
+  TMP        : D:\code\ccode\dottalkpp\data\tmp
+INIT: processing system .ini D:\code\ccode\dottalkpp\bin\dottalkpp.ini
+INIT: processing user .ini D:\code\ccode\dottalkpp\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+dottalk++ beta 1.d, f49532b7  (Dec 08 2026 18:54:54)
+DotTalk++ build Dec 08 2026 18:54:54
+SQLite available: 1, version: 3.50.4
+[0m         [33m*[0m
+[0m         [32m^[0m
+[0m        [32m^[31mo[32m^[0m
+[0m       [32m^^[36m#[32m^^[0m
+[0m      [32m^^^[33m*[32m^^^[0m
+[0m     [32m^^[33m+[32m^^^^^^[0m
+[0m    [32m^^^^^[31mo[32m^^^^^[0m
+[0m   [32m^^^[36m#[32m^^^^^[33m+[32m^^^[0m
+[0m  [32m^^[31mo[32m^^^^[33m*[32m^^^^^^^[0m
+[0m [32m^^^^^[33m+[32m^^^^^^[31mo[32m^^^^[0m
+[32m^^^^[36m#[32m^^^^[31mo[32m^^^^[33m+[32m^^^^[0m
+[0m         [37m|||[0m
+[0m         [37m|||[0m
+EDU_BIBLETALK: opened BibleTalk seed biblebase\bible_kjv_x64.sqlite
+BibleTalk Quote
+  1 Corinthians 8:2
+  And if any man think that he knoweth any thing, he knoweth nothing yet as he ought to know.
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. DOTSCRIPT: running D:\code\ccode\dottalkpp\data\systems\chinook\scripts\chinook_build.dts
+Talk is ON
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\DBF
+SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES
+SETPATH: LMDB = D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB
+SETPATH: TMP = D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\DBF
+; CHINOOK BUILD BEGIN
+; CHINOOK TABLE Album EXPECT_ROWS 347 TAGS AlbumId,ArtistId
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\chinook\schemas\Album.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Album.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Album.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB\Album.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\chinook\schemas\Album.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\chinook\dbf\Album.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\chinook\dbf
+Opened Album (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/chinook/feed/Album.psv
+Target: Album
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 347
+347
+CDX: created: "D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Album.cdx"
+CDX ADDTAG: added 'ALBUMID'.
+CDX ADDTAG: added 'ARTISTID'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Album.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB\Album.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] ALBUMID : OK
+ [2] ARTISTID : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Album.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB\Album.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+Closed.
+; CHINOOK TABLE Artist EXPECT_ROWS 275 TAGS ArtistId
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\chinook\schemas\Artist.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Artist.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Artist.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB\Artist.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\chinook\schemas\Artist.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\chinook\dbf\Artist.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\chinook\dbf
+Opened Artist (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/chinook/feed/Artist.psv
+Target: Artist
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 275
+275
+CDX: created: "D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Artist.cdx"
+CDX ADDTAG: added 'ARTISTID'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Artist.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB\Artist.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] ARTISTID : OK
+BUILDLMDB: done OK=1 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Artist.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB\Artist.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+Closed.
+; CHINOOK TABLE Customer EXPECT_ROWS 59 TAGS CustomerId,SupportRepId
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\chinook\schemas\Customer.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Customer.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Customer.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB\Customer.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\chinook\schemas\Customer.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\chinook\dbf\Customer.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\chinook\dbf
+Opened Customer (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/chinook/feed/Customer.psv
+Target: Customer
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 59
+59
+CDX: created: "D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Customer.cdx"
+CDX ADDTAG: added 'CUSTOMERID'.
+CDX ADDTAG: added 'SUPPORTREPID'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Customer.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB\Customer.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] CUSTOMERID : OK
+ [2] SUPPORTREPID : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Customer.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB\Customer.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+Closed.
+; CHINOOK TABLE Employee EXPECT_ROWS 8 TAGS EmployeeId,ReportsTo
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\chinook\schemas\Employee.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Employee.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Employee.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB\Employee.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\chinook\schemas\Employee.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\chinook\dbf\Employee.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\chinook\dbf
+Opened Employee (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/chinook/feed/Employee.psv
+Target: Employee
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 8
+8
+CDX: created: "D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Employee.cdx"
+CDX ADDTAG: added 'EMPLOYEEID'.
+CDX ADDTAG: added 'REPORTSTO'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Employee.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB\Employee.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] EMPLOYEEID : OK
+ [2] REPORTSTO : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Employee.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB\Employee.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+Closed.
+; CHINOOK TABLE Genre EXPECT_ROWS 25 TAGS GenreId
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\chinook\schemas\Genre.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Genre.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Genre.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB\Genre.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\chinook\schemas\Genre.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\chinook\dbf\Genre.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\chinook\dbf
+Opened Genre (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/chinook/feed/Genre.psv
+Target: Genre
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 25
+25
+CDX: created: "D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Genre.cdx"
+CDX ADDTAG: added 'GENREID'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Genre.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB\Genre.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] GENREID : OK
+BUILDLMDB: done OK=1 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Genre.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB\Genre.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+Closed.
+; CHINOOK TABLE Invoice EXPECT_ROWS 412 TAGS InvoiceId,CustomerId
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\chinook\schemas\Invoice.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Invoice.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Invoice.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB\Invoice.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\chinook\schemas\Invoice.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\chinook\dbf\Invoice.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\chinook\dbf
+Opened Invoice (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/chinook/feed/Invoice.psv
+Target: Invoice
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 412
+412
+CDX: created: "D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Invoice.cdx"
+CDX ADDTAG: added 'INVOICEID'.
+CDX ADDTAG: added 'CUSTOMERID'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Invoice.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB\Invoice.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] INVOICEID : OK
+ [2] CUSTOMERID : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Invoice.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB\Invoice.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+Closed.
+; CHINOOK TABLE InvoiceLine EXPECT_ROWS 2240 TAGS InvoiceLineId,TrackId,InvoiceId
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\chinook\schemas\InvoiceLine.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\InvoiceLine.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\InvoiceLine.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB\InvoiceLine.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\chinook\schemas\InvoiceLine.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\chinook\dbf\InvoiceLine.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\chinook\dbf
+Opened InvoiceLine (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/chinook/feed/InvoiceLine.psv
+Target: InvoiceLine
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 2240
+2240
+CDX: created: "D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\InvoiceLine.cdx"
+CDX ADDTAG: added 'INVOICELINEID'.
+CDX ADDTAG: added 'TRACKID'.
+CDX ADDTAG: added 'INVOICEID'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\InvoiceLine.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB\InvoiceLine.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] INVOICELINEID : OK
+ [2] TRACKID : OK
+ [3] INVOICEID : OK
+BUILDLMDB: done OK=3 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\InvoiceLine.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB\InvoiceLine.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+Closed.
+; CHINOOK TABLE MediaType EXPECT_ROWS 5 TAGS MediaTypeId
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\chinook\schemas\MediaType.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\MediaType.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\MediaType.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB\MediaType.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\chinook\schemas\MediaType.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\chinook\dbf\MediaType.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\chinook\dbf
+Opened MediaType (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/chinook/feed/MediaType.psv
+Target: MediaType
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 5
+5
+CDX: created: "D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\MediaType.cdx"
+CDX ADDTAG: added 'MEDIATYPEID'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\MediaType.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB\MediaType.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] MEDIATYPEID : OK
+BUILDLMDB: done OK=1 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\MediaType.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB\MediaType.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+Closed.
+; CHINOOK TABLE Playlist EXPECT_ROWS 18 TAGS PlaylistId
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\chinook\schemas\Playlist.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Playlist.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Playlist.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB\Playlist.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\chinook\schemas\Playlist.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\chinook\dbf\Playlist.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\chinook\dbf
+Opened Playlist (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/chinook/feed/Playlist.psv
+Target: Playlist
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 18
+18
+CDX: created: "D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Playlist.cdx"
+CDX ADDTAG: added 'PLAYLISTID'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Playlist.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB\Playlist.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] PLAYLISTID : OK
+BUILDLMDB: done OK=1 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Playlist.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB\Playlist.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+Closed.
+; CHINOOK TABLE PlaylistTrack EXPECT_ROWS 8715 TAGS PlaylistId,TrackId
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\chinook\schemas\PlaylistTrack.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\PlaylistTrack.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\PlaylistTrack.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB\PlaylistTrack.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\chinook\schemas\PlaylistTrack.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\chinook\dbf\PlaylistTrack.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\chinook\dbf
+Opened PlaylistTrack (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/chinook/feed/PlaylistTrack.psv
+Target: PlaylistTrack
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 8715
+8715
+CDX: created: "D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\PlaylistTrack.cdx"
+CDX ADDTAG: added 'PLAYLISTID'.
+CDX ADDTAG: added 'TRACKID'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\PlaylistTrack.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB\PlaylistTrack.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] PLAYLISTID : OK
+ [2] TRACKID : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\PlaylistTrack.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB\PlaylistTrack.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+Closed.
+; CHINOOK TABLE Track EXPECT_ROWS 3503 TAGS TrackId,MediaTypeId,GenreId,AlbumId
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\chinook\schemas\Track.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Track.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Track.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB\Track.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\chinook\schemas\Track.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\chinook\dbf\Track.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\chinook\dbf
+Opened Track (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/chinook/feed/Track.psv
+Target: Track
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 3503
+3503
+CDX: created: "D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Track.cdx"
+CDX ADDTAG: added 'TRACKID'.
+CDX ADDTAG: added 'MEDIATYPEID'.
+CDX ADDTAG: added 'GENREID'.
+CDX ADDTAG: added 'ALBUMID'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Track.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB\Track.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] TRACKID : OK
+ [2] MEDIATYPEID : OK
+ [3] GENREID : OK
+ [4] ALBUMID : OK
+BUILDLMDB: done OK=4 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES\Track.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB\Track.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+Closed.
+SETPATH: TMP = D:\code\ccode\dottalkpp\data\tmp
+; CHINOOK BUILD END
+. SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini

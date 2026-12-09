@@ -1,0 +1,27 @@
+{
+  "dbf_flavor": "X64",
+  "engine": "DBF",
+  "engine_notes": [
+    "DBF header written"
+  ],
+  "fields": [
+    {
+      "decimals": 0,
+      "descriptor_name": "PLAYLISTID",
+      "length": 4,
+      "name": "PlaylistId",
+      "type": "I"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "TRACKID",
+      "length": 4,
+      "name": "TrackId",
+      "type": "I"
+    }
+  ],
+  "indexes": [],
+  "relations": [],
+  "schema_version": "1.0",
+  "table": "PlaylistTrack"
+}

@@ -1,0 +1,25 @@
+{
+  "engine": {
+    "dbf_flavor": "X64",
+    "name": "dottalkpp",
+    "platform": "dbf-create-backend",
+    "version": "alpha"
+  },
+  "operation": "CREATE",
+  "result": {
+    "rows_rejected": 0,
+    "rows_written": 0
+  },
+  "schema": {
+    "name": "Employee",
+    "path": "D:\\code\\ccode\\dottalkpp\\data\\systems\\chinook\\schemas\\Employee.schema.json",
+    "version": "1.0"
+  },
+  "source": {
+    "type": "NONE"
+  },
+  "table": "Employee",
+  "timestamps": {
+    "finished": "2026-12-09T02:56:22Z"
+  }
+}

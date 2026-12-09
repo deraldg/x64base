@@ -1,0 +1,30 @@
+{
+  "version": "1.0",
+  "name": "MediaType",
+  "table": "MediaType",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "MediaTypeId",
+      "type": "I",
+      "required": true
+    },
+    {
+      "name": "Name",
+      "type": "C",
+      "length": 120,
+      "required": false,
+      "nullable": true
+    }
+  ],
+  "relations": [],
+  "x-chinook": {
+    "sqlite_primary_key": [
+      "MediaTypeId"
+    ],
+    "sqlite_indexes": []
+  }
+}

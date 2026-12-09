@@ -1,0 +1,253 @@
+{
+  "source_sha256": "bdf635be69850bd3be09c9a2dbeef7ddfb80036bd3ef3381383cd03b61e4a61a",
+  "sqlite_version": "3.50.4",
+  "tables": {
+    "Album": {
+      "rows": 347,
+      "primary_key": [
+        "AlbumId"
+      ],
+      "foreign_keys": [
+        {
+          "from": "ArtistId",
+          "parent": "Artist",
+          "to": "ArtistId"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "IFK_AlbumArtistId",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "ArtistId"
+          ]
+        }
+      ]
+    },
+    "Artist": {
+      "rows": 275,
+      "primary_key": [
+        "ArtistId"
+      ],
+      "foreign_keys": [],
+      "indexes": []
+    },
+    "Customer": {
+      "rows": 59,
+      "primary_key": [
+        "CustomerId"
+      ],
+      "foreign_keys": [
+        {
+          "from": "SupportRepId",
+          "parent": "Employee",
+          "to": "EmployeeId"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "IFK_CustomerSupportRepId",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "SupportRepId"
+          ]
+        }
+      ]
+    },
+    "Employee": {
+      "rows": 8,
+      "primary_key": [
+        "EmployeeId"
+      ],
+      "foreign_keys": [
+        {
+          "from": "ReportsTo",
+          "parent": "Employee",
+          "to": "EmployeeId"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "IFK_EmployeeReportsTo",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "ReportsTo"
+          ]
+        }
+      ]
+    },
+    "Genre": {
+      "rows": 25,
+      "primary_key": [
+        "GenreId"
+      ],
+      "foreign_keys": [],
+      "indexes": []
+    },
+    "Invoice": {
+      "rows": 412,
+      "primary_key": [
+        "InvoiceId"
+      ],
+      "foreign_keys": [
+        {
+          "from": "CustomerId",
+          "parent": "Customer",
+          "to": "CustomerId"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "IFK_InvoiceCustomerId",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "CustomerId"
+          ]
+        }
+      ]
+    },
+    "InvoiceLine": {
+      "rows": 2240,
+      "primary_key": [
+        "InvoiceLineId"
+      ],
+      "foreign_keys": [
+        {
+          "from": "TrackId",
+          "parent": "Track",
+          "to": "TrackId"
+        },
+        {
+          "from": "InvoiceId",
+          "parent": "Invoice",
+          "to": "InvoiceId"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "IFK_InvoiceLineTrackId",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "TrackId"
+          ]
+        },
+        {
+          "name": "IFK_InvoiceLineInvoiceId",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "InvoiceId"
+          ]
+        }
+      ]
+    },
+    "MediaType": {
+      "rows": 5,
+      "primary_key": [
+        "MediaTypeId"
+      ],
+      "foreign_keys": [],
+      "indexes": []
+    },
+    "Playlist": {
+      "rows": 18,
+      "primary_key": [
+        "PlaylistId"
+      ],
+      "foreign_keys": [],
+      "indexes": []
+    },
+    "PlaylistTrack": {
+      "rows": 8715,
+      "primary_key": [
+        "PlaylistId",
+        "TrackId"
+      ],
+      "foreign_keys": [
+        {
+          "from": "TrackId",
+          "parent": "Track",
+          "to": "TrackId"
+        },
+        {
+          "from": "PlaylistId",
+          "parent": "Playlist",
+          "to": "PlaylistId"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "IFK_PlaylistTrackTrackId",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "TrackId"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_PlaylistTrack_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "PlaylistId",
+            "TrackId"
+          ]
+        }
+      ]
+    },
+    "Track": {
+      "rows": 3503,
+      "primary_key": [
+        "TrackId"
+      ],
+      "foreign_keys": [
+        {
+          "from": "MediaTypeId",
+          "parent": "MediaType",
+          "to": "MediaTypeId"
+        },
+        {
+          "from": "GenreId",
+          "parent": "Genre",
+          "to": "GenreId"
+        },
+        {
+          "from": "AlbumId",
+          "parent": "Album",
+          "to": "AlbumId"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "IFK_TrackMediaTypeId",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "MediaTypeId"
+          ]
+        },
+        {
+          "name": "IFK_TrackGenreId",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "GenreId"
+          ]
+        },
+        {
+          "name": "IFK_TrackAlbumId",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "AlbumId"
+          ]
+        }
+      ]
+    }
+  }
+}

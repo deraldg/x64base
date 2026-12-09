@@ -1,0 +1,25 @@
+{
+  "engine": {
+    "dbf_flavor": "X64",
+    "name": "dottalkpp",
+    "platform": "dbf-create-backend",
+    "version": "alpha"
+  },
+  "operation": "CREATE",
+  "result": {
+    "rows_rejected": 0,
+    "rows_written": 0
+  },
+  "schema": {
+    "name": "Playlist",
+    "path": "D:\\code\\ccode\\dottalkpp\\data\\systems\\chinook\\schemas\\Playlist.schema.json",
+    "version": "1.0"
+  },
+  "source": {
+    "type": "NONE"
+  },
+  "table": "Playlist",
+  "timestamps": {
+    "finished": "2026-12-09T02:57:01Z"
+  }
+}

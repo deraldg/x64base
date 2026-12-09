@@ -1,0 +1,127 @@
+{
+  "version": "1.0",
+  "name": "Customer",
+  "table": "Customer",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "CustomerId",
+      "type": "I",
+      "required": true
+    },
+    {
+      "name": "FirstName",
+      "type": "C",
+      "length": 40,
+      "required": true
+    },
+    {
+      "name": "LastName",
+      "type": "C",
+      "length": 20,
+      "required": true
+    },
+    {
+      "name": "Company",
+      "type": "C",
+      "length": 80,
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "Address",
+      "type": "C",
+      "length": 70,
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "City",
+      "type": "C",
+      "length": 40,
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "State",
+      "type": "C",
+      "length": 40,
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "Country",
+      "type": "C",
+      "length": 40,
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "PostalCode",
+      "type": "C",
+      "length": 10,
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "Phone",
+      "type": "C",
+      "length": 24,
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "Fax",
+      "type": "C",
+      "length": 24,
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "Email",
+      "type": "C",
+      "length": 60,
+      "required": true
+    },
+    {
+      "name": "SupportRepId",
+      "type": "I",
+      "required": false,
+      "nullable": true
+    }
+  ],
+  "relations": [
+    {
+      "name": "fk_Customer_0",
+      "parent_table": "Employee",
+      "child_table": "Customer",
+      "cardinality": "N:1",
+      "enforce": "SOFT",
+      "nullable_fk": "ALLOW",
+      "on": [
+        {
+          "parent": "EmployeeId",
+          "child": "SupportRepId"
+        }
+      ]
+    }
+  ],
+  "x-chinook": {
+    "sqlite_primary_key": [
+      "CustomerId"
+    ],
+    "sqlite_indexes": [
+      {
+        "name": "IFK_CustomerSupportRepId",
+        "unique": false,
+        "origin": "c",
+        "columns": [
+          "SupportRepId"
+        ]
+      }
+    ]
+  }
+}

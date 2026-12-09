@@ -1,0 +1,76 @@
+{
+  "version": "1.0",
+  "name": "PlaylistTrack",
+  "table": "PlaylistTrack",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "PlaylistId",
+      "type": "I",
+      "required": true
+    },
+    {
+      "name": "TrackId",
+      "type": "I",
+      "required": true
+    }
+  ],
+  "relations": [
+    {
+      "name": "fk_PlaylistTrack_0",
+      "parent_table": "Track",
+      "child_table": "PlaylistTrack",
+      "cardinality": "N:1",
+      "enforce": "SOFT",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "parent": "TrackId",
+          "child": "TrackId"
+        }
+      ]
+    },
+    {
+      "name": "fk_PlaylistTrack_1",
+      "parent_table": "Playlist",
+      "child_table": "PlaylistTrack",
+      "cardinality": "N:1",
+      "enforce": "SOFT",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "parent": "PlaylistId",
+          "child": "PlaylistId"
+        }
+      ]
+    }
+  ],
+  "x-chinook": {
+    "sqlite_primary_key": [
+      "PlaylistId",
+      "TrackId"
+    ],
+    "sqlite_indexes": [
+      {
+        "name": "IFK_PlaylistTrackTrackId",
+        "unique": false,
+        "origin": "c",
+        "columns": [
+          "TrackId"
+        ]
+      },
+      {
+        "name": "sqlite_autoindex_PlaylistTrack_1",
+        "unique": true,
+        "origin": "pk",
+        "columns": [
+          "PlaylistId",
+          "TrackId"
+        ]
+      }
+    ]
+  }
+}
