@@ -34,14 +34,6 @@ namespace {
 
 using foxpro_header::TableFlavor;
 
-static inline void put_u32_le(std::ostream& o, std::uint32_t v)
-{
-    o.put((char)(v & 0xFF));
-    o.put((char)((v >> 8) & 0xFF));
-    o.put((char)((v >> 16) & 0xFF));
-    o.put((char)((v >> 24) & 0xFF));
-}
-
 static inline void put_u32_be(std::ostream& o, std::uint32_t v)
 {
     o.put((char)((v >> 24) & 0xFF));
@@ -206,26 +198,24 @@ static bool write_classic_dbf(const std::string& path,
         foxpro_header::CP_DOS_437
     );
 
-    out.write(reinterpret_cast<const char*>(&hdr), sizeof(hdr));
-    if (!out) {
+    if (!xbase::disk::write(out, hdr)) {
         err = "could not write classic DBF header";
         return false;
     }
 
     for (const auto& f : fields)
     {
-        char name11[11] = {0};
-        std::string fn = descriptor_name_for(f);
-        std::memcpy(name11, fn.c_str(), fn.size());
+        // Through the generated codec, like every other descriptor writer, so
+        // the classic descriptor's bytes are stated once, in the spec.
+        xbase::FieldRec fr{};
+        const std::string fn = descriptor_name_for(f);
+        std::memcpy(fr.field_name, fn.c_str(), fn.size());
+        fr.field_type         = f.type;
+        fr.field_data_address = 0;
+        fr.field_length       = descriptor_length_for(f, false);
+        fr.decimal_places     = static_cast<std::uint8_t>(f.dec);
 
-        out.write(name11, 11);
-        out.put((char)f.type);
-        put_u32_le(out, 0u);
-        out.put(static_cast<char>(descriptor_length_for(f, false)));
-        out.put((char)f.dec);
-        for (int i = 0; i < 14; ++i) out.put(0);
-
-        if (!out) {
+        if (!xbase::disk::write(out, fr)) {
             err = "could not write classic field descriptors";
             return false;
         }
@@ -250,25 +240,12 @@ static bool write_classic_dbf(const std::string& path,
     return true;
 }
 
-#pragma pack(push, 1)
-struct VfpHeaderDisk
-{
-    std::uint8_t  version;
-    std::uint8_t  yy;
-    std::uint8_t  mm;
-    std::uint8_t  dd;
-    std::uint32_t num_recs;
-    std::uint16_t header_size;
-    std::uint16_t record_size;
-    std::uint8_t  reserved1[2];
-    std::uint8_t  in_transaction;
-    std::uint8_t  encrypted;
-    std::uint8_t  reserved2[12];
-    std::uint8_t  table_flags;
-    std::uint8_t  codepage;
-    std::uint16_t reserved3;
-};
-
+// VfpHeaderDisk DELETED 2026-12-09, AIF-186. It was a second declaration of the
+// 32-byte VFP header, byte for byte xbase::VfpHeader -- the same "one claim, two
+// homes" shape as VFPFieldRec below. The header now has one carrier, and its bytes
+// are written by the generated codec (xbase::disk::write), which states every
+// offset and the byte order once, in src/formats/spec/dbf_header.json.
+//
 // VFPFieldRec DELETED 2026-09-04, AIF-091 M1. It was a SECOND DECLARATION of the
 // VFP field descriptor -- byte for byte the same shape as xbase::VfpField, including
 // the same wrong one: `flags` at BYTE 23 (the autoincrement STEP value) instead of
@@ -280,9 +257,7 @@ struct VfpHeaderDisk
 // than the defect. Both create sites now use `xbase::VfpField` (xbase_vfp.hpp is
 // already included above), so the descriptor layout is declared ONCE and the
 // compile-time offset asserts that guard it guard every user of it.
-#pragma pack(pop)
 
-static_assert(sizeof(VfpHeaderDisk) == 32, "VfpHeaderDisk must be 32 bytes");
 
 // AIF-091 M2. Does this field type carry its length in the `_NullFlags` bitmap?
 static bool is_varlength_type(char t) noexcept
@@ -385,7 +360,7 @@ static bool write_vfp_dbf(const std::string& path,
     lt = *std::localtime(&t);
 #endif
 
-    VfpHeaderDisk hdr{};
+    xbase::VfpHeader hdr{};
     hdr.version        = stamp.version;
     hdr.yy             = static_cast<std::uint8_t>(lt.tm_year);
     hdr.mm             = static_cast<std::uint8_t>(lt.tm_mon + 1);
@@ -399,8 +374,7 @@ static bool write_vfp_dbf(const std::string& path,
     hdr.codepage       = foxpro_header::code_page(stamp);
     hdr.reserved3      = 0;
 
-    out.write(reinterpret_cast<const char*>(&hdr), sizeof(hdr));
-    if (!out) {
+    if (!xbase::disk::write(out, hdr)) {
         err = "could not write VFP header";
         return false;
     }
@@ -439,8 +413,7 @@ static bool write_vfp_dbf(const std::string& path,
         vf.autoinc_step = 0;
         std::memset(vf.reserved, 0, sizeof(vf.reserved));
 
-        out.write(reinterpret_cast<const char*>(&vf), sizeof(vf));
-        if (!out) {
+        if (!xbase::disk::write(out, vf)) {
             err = "could not write VFP field descriptors";
             return false;
         }
@@ -570,8 +543,7 @@ bool serialize_x64_dbf(std::ostream& out,
     hdr.codepage       = foxpro_header::CP_WINDOWS_ANSI;
     hdr.reserved3      = 0;
 
-    out.write(reinterpret_cast<const char*>(&hdr), sizeof(hdr));
-    if (!out) {
+    if (!xbase::disk::write(out, hdr)) {
         err = "could not write X64 header";
         return false;
     }
@@ -635,8 +607,7 @@ bool serialize_x64_dbf(std::ostream& out,
         vf.autoinc_step = 0;
         std::memset(vf.reserved, 0, sizeof(vf.reserved));
 
-        out.write(reinterpret_cast<const char*>(&vf), sizeof(vf));
-        if (!out) {
+        if (!xbase::disk::write(out, vf)) {
             err = "could not write X64 field descriptors";
             return false;
         }

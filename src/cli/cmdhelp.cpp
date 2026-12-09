@@ -76,6 +76,7 @@
 #include <vector>
 
 #include "xbase.hpp"
+#include "xbase_vfp.hpp"
 #include "xbase_field_getters.hpp"
 #include "cli/command_output.hpp"
 #include "cli/expr/function_catalog.hpp"
@@ -375,25 +376,14 @@ scan_sources_for_switches(const std::vector<std::string>& roots)
 
 // ==== minimal DBF/DBT writer =================================================
 
-#pragma pack(push,1)
-struct DbfHeader {
-    uint8_t  version{0x03};
-    uint8_t  y{0}, m{0}, d{0};
-    uint32_t nrecs{0};
-    uint16_t header_len{0};
-    uint16_t rec_len{0};
-    uint8_t  reserved[20]{};
-};
-
-struct DbfField {
-    char     name[11]{};
-    char     type{'C'};
-    uint32_t data_addr{0};
-    uint8_t  length{0};
-    uint8_t  decimals{0};
-    uint8_t  reserved[14]{};
-};
-#pragma pack(pop)
+// AIF-186 (2026-12-09): this file used to declare its own packed copy of the
+// 32-byte DBF header and field descriptor and write them as raw struct bytes --
+// host byte order, so wrong on a big-endian machine, and a third and fourth home
+// for a layout the engine already declares. They are now the engine's carriers,
+// read and written by the generated little-endian codec (xbase::disk), whose
+// single statement of every offset is src/formats/spec/dbf_header.json.
+using DbfHeader = xbase::VfpHeader;
+using DbfField  = xbase::VfpField;
 
 static void put_name(char dst[11], const std::string& s) {
     std::memset(dst, 0, 11);
@@ -526,18 +516,19 @@ static void write_dbf_with_memo(const std::string& dbf_path,
     std::chrono::year_month_day ymd{today};
 
     DbfHeader hdr{};
-    hdr.y = static_cast<uint8_t>(int(ymd.year()) % 100);
-    hdr.m = static_cast<uint8_t>(unsigned(ymd.month()));
-    hdr.d = static_cast<uint8_t>(unsigned(ymd.day()));
-    hdr.nrecs = static_cast<uint32_t>(rows.size());
-    hdr.header_len = header_len;
-    hdr.rec_len = rec_len;
+    hdr.version = 0x03;
+    hdr.yy = static_cast<uint8_t>(int(ymd.year()) % 100);
+    hdr.mm = static_cast<uint8_t>(unsigned(ymd.month()));
+    hdr.dd = static_cast<uint8_t>(unsigned(ymd.day()));
+    hdr.num_recs = static_cast<uint32_t>(rows.size());
+    hdr.header_size = header_len;
+    hdr.record_size = rec_len;
 
     std::ofstream out(dbf_path, std::ios::binary | std::ios::trunc);
     if (!out) throw std::runtime_error("cannot open " + dbf_path);
 
-    out.write(reinterpret_cast<const char*>(&hdr), sizeof(hdr));
-    for (auto f : fields) out.write(reinterpret_cast<const char*>(&f), sizeof(f));
+    xbase::disk::write(out, hdr);
+    for (const auto& f : fields) xbase::disk::write(out, f);
     const char term = 0x0D;
     out.write(&term, 1);
 
@@ -654,15 +645,14 @@ static bool read_dbf_with_memo(const std::string& dbf_path,
     if (!in) return false;
 
     DbfHeader hdr{};
-    in.read(reinterpret_cast<char*>(&hdr), sizeof(hdr));
-    if (!in) return false;
+    if (!xbase::disk::read(in, hdr)) return false;
 
-    const int nfields = (hdr.header_len - sizeof(DbfHeader) - 1) / sizeof(DbfField);
+    const int nfields = (static_cast<int>(hdr.header_size) - 32 - 1) / 32;
     if (nfields <= 0) return false;
 
     out.fields.resize(nfields);
     for (int i = 0; i < nfields; ++i) {
-        in.read(reinterpret_cast<char*>(&out.fields[i]), sizeof(DbfField));
+        xbase::disk::read(in, out.fields[i]);
     }
 
     char term{};
@@ -679,9 +669,9 @@ static bool read_dbf_with_memo(const std::string& dbf_path,
     };
 
     out.rows.clear();
-    out.rows.reserve(hdr.nrecs);
+    out.rows.reserve(hdr.num_recs);
 
-    for (uint32_t r = 0; r < hdr.nrecs; ++r) {
+    for (uint32_t r = 0; r < hdr.num_recs; ++r) {
         char delFlag = 0;
         in.read(&delFlag, 1);
         (void)delFlag;

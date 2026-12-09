@@ -700,8 +700,7 @@ inline void readHeader(DbArea& area, std::istream& fp) {
     area.setKind(detect_area_kind_from_version(ver));
 
     VfpHeader vh{};
-    fp.read(reinterpret_cast<char*>(&vh), sizeof(vh));
-    if (!fp) {
+    if (!disk::read(fp, vh)) {
         throw std::runtime_error("Failed to read base 32-byte x64 header");
     }
 

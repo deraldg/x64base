@@ -718,6 +718,26 @@ if (BUILD_TESTING AND TARGET xbase)
     ${CMAKE_SOURCE_DIR}/src/cli)
   add_test(NAME dottalkpp_table_state_store_test COMMAND dottalkpp_table_state_store_test)
 endif()
+# AIF-186 (rulings M-a2, M-b): the generated on-disk format codecs.
+#   *_codec_dbf_header_test : byte literals, so it proves little-endian output
+#                             on ANY host (x86 now, s390x under QEMU later).
+#   *_format_spec_drift_test: the checked-in generated codecs and format docs
+#                             match what the specs generate today.
+if (BUILD_TESTING)
+  add_executable(dottalkpp_format_codec_dbf_header_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_format_codec_dbf_header.cpp)
+  target_include_directories(dottalkpp_format_codec_dbf_header_test PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_compile_features(dottalkpp_format_codec_dbf_header_test PRIVATE cxx_std_20)
+  add_test(NAME dottalkpp_format_codec_dbf_header_test
+           COMMAND dottalkpp_format_codec_dbf_header_test)
+
+  find_package(Python3 COMPONENTS Interpreter REQUIRED)
+  add_test(NAME dottalkpp_format_spec_drift_test
+           COMMAND "${Python3_EXECUTABLE}"
+                   "${CMAKE_SOURCE_DIR}/tools/formats/gen_format_codecs.py"
+                   --check --root "${CMAKE_SOURCE_DIR}")
+endif()
 # ---- Demos (AIF-173, option C ruled 2026-12-09) ----
 # One CTest per narrated demo in dottalkpp/data/scripts/demos. The runner
 # replays the demo and compares it with its golden transcript. It reports

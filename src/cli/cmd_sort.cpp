@@ -94,6 +94,7 @@
 #include <vector>
 
 #include "xbase.hpp"
+#include "xbase_vfp.hpp"
 #include "cli/command_output.hpp"
 #include "cli/memo_store_carry.hpp" // the memo store travels with the table
 #include "cli/rule_catalog.hpp"       // AIF-184 P4: the rules travel with it too
@@ -542,9 +543,9 @@ static void create_empty_dbf_like(const std::filesystem::path& out_path,
     std::ofstream out(out_path, std::ios::binary | std::ios::trunc);
     if (!out) throw std::runtime_error("SORT: cannot create output file: " + out_path.string());
 
-    out.write(reinterpret_cast<const char*>(&hdr), sizeof(hdr));
-    out.write(reinterpret_cast<const char*>(frecs.data()),
-              static_cast<std::streamsize>(frecs.size() * sizeof(FieldRec)));
+    // Generated little-endian codecs (AIF-186 M-b), not raw struct bytes.
+    xbase::disk::write(out, hdr);
+    for (const FieldRec& fr : frecs) xbase::disk::write(out, fr);
 
     const char term = static_cast<char>(HEADER_TERM_BYTE);
     out.write(&term, 1);

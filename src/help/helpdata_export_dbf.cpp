@@ -13,6 +13,7 @@
 //          browse-friendly fixed-width help_line rows.
 // ============================================================================
 #include "helpdata_export_dbf.hpp"
+#include "xbase_vfp.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -31,27 +32,14 @@ namespace fs = std::filesystem;
 namespace dottalk::helpdata {
 namespace {
 
-#pragma pack(push,1)
-struct DbfHeader {
-    uint8_t  version { 0x03 };
-    uint8_t  y { 0 };
-    uint8_t  m { 0 };
-    uint8_t  d { 0 };
-    uint32_t nrecs { 0 };
-    uint16_t header_len { 0 };
-    uint16_t rec_len { 0 };
-    uint8_t  reserved[20] {};
-};
-
-struct DbfField {
-    char     name[11] {};
-    char     type { 'C' };
-    uint32_t data_addr { 0 };
-    uint8_t  length { 0 };
-    uint8_t  decimals { 0 };
-    uint8_t  reserved[14] {};
-};
-#pragma pack(pop)
+// AIF-186 (2026-12-09): this file used to declare its own packed copy of the
+// 32-byte DBF header and field descriptor and write them as raw struct bytes --
+// host byte order, so wrong on a big-endian machine, and a third and fourth home
+// for a layout the engine already declares. They are now the engine's carriers,
+// read and written by the generated little-endian codec (xbase::disk), whose
+// single statement of every offset is src/formats/spec/dbf_header.json.
+using DbfHeader = xbase::VfpHeader;
+using DbfField  = xbase::VfpField;
 
 static void put_name(char dst[11], const std::string& name)
 {
@@ -61,7 +49,7 @@ static void put_name(char dst[11], const std::string& name)
 
 static DbfField field_c(const std::string& name, uint8_t len)
 {
-    DbfField field;
+    DbfField field{};
     put_name(field.name, name);
     field.type = 'C';
     field.length = len;
@@ -70,7 +58,7 @@ static DbfField field_c(const std::string& name, uint8_t len)
 
 static DbfField field_n(const std::string& name, uint8_t len)
 {
-    DbfField field;
+    DbfField field{};
     put_name(field.name, name);
     field.type = 'N';
     field.length = len;
@@ -79,7 +67,7 @@ static DbfField field_n(const std::string& name, uint8_t len)
 
 static DbfField field_m(const std::string& name)
 {
-    DbfField field;
+    DbfField field{};
     put_name(field.name, name);
     field.type = 'M';
     field.length = 10;
@@ -88,7 +76,7 @@ static DbfField field_m(const std::string& name)
 
 static DbfField field_l(const std::string& name)
 {
-    DbfField field;
+    DbfField field{};
     put_name(field.name, name);
     field.type = 'L';
     field.length = 1;
@@ -313,9 +301,9 @@ static void set_today(DbfHeader& header)
 #else
     localtime_r(&now, &tm_buf);
 #endif
-    header.y = static_cast<uint8_t>((tm_buf.tm_year + 1900) % 100);
-    header.m = static_cast<uint8_t>(tm_buf.tm_mon + 1);
-    header.d = static_cast<uint8_t>(tm_buf.tm_mday);
+    header.yy = static_cast<uint8_t>((tm_buf.tm_year + 1900) % 100);
+    header.mm = static_cast<uint8_t>(tm_buf.tm_mon + 1);
+    header.dd = static_cast<uint8_t>(tm_buf.tm_mday);
 }
 
 static uint16_t record_length_for(const std::vector<DbfField>& fields)
@@ -329,19 +317,20 @@ static uint16_t record_length_for(const std::vector<DbfField>& fields)
 
 static DbfHeader make_header(size_t record_count, const std::vector<DbfField>& fields)
 {
-    DbfHeader header;
+    DbfHeader header{};
+    header.version = 0x03;
     set_today(header);
-    header.nrecs = static_cast<uint32_t>(record_count);
-    header.header_len = static_cast<uint16_t>(sizeof(DbfHeader) + fields.size() * sizeof(DbfField) + 1);
-    header.rec_len = record_length_for(fields);
+    header.num_recs = static_cast<uint32_t>(record_count);
+    header.header_size = static_cast<uint16_t>(sizeof(DbfHeader) + fields.size() * sizeof(DbfField) + 1);
+    header.record_size = record_length_for(fields);
     return header;
 }
 
 static void write_dbf_header(std::ofstream& out, const DbfHeader& header, const std::vector<DbfField>& fields)
 {
-    out.write(reinterpret_cast<const char*>(&header), sizeof(header));
+    xbase::disk::write(out, header);
     for (const auto& field : fields) {
-        out.write(reinterpret_cast<const char*>(&field), sizeof(field));
+        xbase::disk::write(out, field);
     }
     const char terminator = 0x0d;
     out.write(&terminator, 1);

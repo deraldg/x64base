@@ -495,8 +495,14 @@ bool DbArea::appendBlank() {
     // That would clobber dialect-specific tail bytes.
     // Patch the common 32-bit record count at offset 4.
     io().clear();
-    io().seekp(4, std::ios::beg);
-    io().write(reinterpret_cast<const char*>(&_hdr.num_of_recs), sizeof(_hdr.num_of_recs));
+    // Little-endian on every host (AIF-186 M-b); offset 4 is HeaderRec.num_of_recs
+    // in src/formats/spec/dbf_header.json.
+    io().seekp(static_cast<std::streamoff>(offsetof(HeaderRec, num_of_recs)), std::ios::beg);
+    {
+        unsigned char rc[4];
+        le::store_i32(rc, _hdr.num_of_recs);
+        io().write(reinterpret_cast<const char*>(rc), sizeof(rc));
+    }
 
     // x64 dialect also keeps the authoritative record count in the extension block
     // immediately after the 32-byte VFP-style header.
