@@ -23,7 +23,7 @@
 * ============================================================================
 WORKSPACE NEW CHINOOK
 WORKSPACE SWITCH CHINOOK
-SET PATH DBF SYSTEMS/CHINOOK/DBF
-SET PATH INDEXES SYSTEMS/CHINOOK/INDEXES
-SET PATH LMDB SYSTEMS/CHINOOK/LMDB
+SET PATH DBF systems/chinook/dbf
+SET PATH INDEXES systems/chinook/indexes
+SET PATH LMDB systems/chinook/lmdb
 ECHO CHINOOK: workspace CHINOOK, paths set to systems/chinook

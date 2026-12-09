@@ -2,9 +2,9 @@
 * Run from the data root:  DOTSCRIPT systems/chinook/scripts/chinook_open.dts
 * Build first (once): systems/chinook/scripts/chinook_build.dts
 SET TALK ON
-SET PATH DBF SYSTEMS/CHINOOK/DBF
-SET PATH INDEXES SYSTEMS/CHINOOK/INDEXES
-SET PATH LMDB SYSTEMS/CHINOOK/LMDB
+SET PATH DBF systems/chinook/dbf
+SET PATH INDEXES systems/chinook/indexes
+SET PATH LMDB systems/chinook/lmdb
 ECHO === CHINOOK (x64base) ===
 SELECT 1
 USE Artist

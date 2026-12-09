@@ -1,5 +1,5 @@
 datarun: staging D:\code\ccode\build\src\Release\dottalkpp.exe
-         chosen by timestamp from 10 candidate(s); built 73.8 min ago.
+         chosen by timestamp from 10 candidate(s); built 83.9 min ago.
          other candidate(s), newest first:
            D:\code\ccode\build\test-work\cnx_every_tag\bin\dottalkpp.exe  (12/8/2026 5:06:16 PM)
            D:\code\ccode\build\test-work\inx_commit_routing\bin\dottalkpp.exe  (12/8/2026 5:06:16 PM)
@@ -57,8 +57,8 @@ SQLite available: 1, version: 3.50.4
 [0m         [37m|||[0m
 EDU_BIBLETALK: opened BibleTalk seed biblebase\bible_kjv_x64.sqlite
 BibleTalk Quote
-  Ezekiel 23:23
-  The Babylonians, and all the Chaldeans, Pekod, and Shoa, and Koa, and all the Assyrians with them: all of them desirable young men, captains and rulers, great lords and renowned, all of them riding upon horses.
+  Genesis 16:5
+  And Sarai said unto Abram, My wrong be upon thee: I have given my maid into thy bosom; and when she saw that she had conceived, I was despised in her eyes: the LORD judge between me and thee.
 DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
 
 Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
@@ -70,9 +70,9 @@ WORKSPACE NEW: handle 2  name CHINOOK  parent 0  depth 0  WS_ID 303
   Current workspace: CHINOOK; area 0 (no table open). New tables join this workspace.
 WORKSPACE SWITCH: current handle 2 (CHINOOK), depth 0, members 0
   Current area: 0 (no table open)
-SETPATH: DBF = D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\DBF
-SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES
-SETPATH: LMDB = D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\systems\chinook\dbf
+SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\systems\chinook\indexes
+SETPATH: LMDB = D:\code\ccode\dottalkpp\data\systems\chinook\lmdb
 ; CHINOOK: workspace CHINOOK, paths set to systems/chinook
 . DOTSCRIPT: running D:\code\ccode\dottalkpp\data\systems\chinook\scripts\chinook_enter_check.dts
 REL: cleared all
@@ -93,9 +93,9 @@ WORKSPACE SWITCH: current handle 1 (DEFAULT), depth 0, members 0
   Current area: 0 (no table open)
 WORKSPACE SWITCH: current handle 2 (CHINOOK), depth 0, members 0
   This workspace carries its own environment (R131); the following slot(s) moved:
-  SETPATH: DBF = D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\DBF
-  SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES
-  SETPATH: LMDB = D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB
+  SETPATH: DBF = D:\code\ccode\dottalkpp\data\systems\chinook\dbf
+  SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\systems\chinook\indexes
+  SETPATH: LMDB = D:\code\ccode\dottalkpp\data\systems\chinook\lmdb
   Current area: 0 (no table open)
 Opened Genre (v64) : Record count 25
 Valid Index/Indices   : CDX, CNX
