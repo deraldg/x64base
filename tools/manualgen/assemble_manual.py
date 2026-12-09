@@ -238,7 +238,13 @@ def gen_frontmatter_title(ctx):
         "| Repository HEAD (context only) | `%s` |" % ctx["commit"],
         "| Accepted reader baseline | `%s` (accepted %s) |"
         % (sha or "n/a", acc.get("accepted_utc", "n/a")),
-        "| Command-reference pages | %s |" % acc.get("command_reference_pages", "n/a"),
+        # Two counts, labelled apart: the accepted baseline's figure is frozen at
+        # its acceptance, while this build binds whatever pages the tree holds.
+        # One unlabelled row showed the baseline's 183 on a 191-page build and
+        # was read as this build's count (2026-12-09).
+        "| Command-reference pages (this build) | %d |" % len(command_page_names()),
+        "| Command-reference pages (accepted baseline) | %s |"
+        % acc.get("command_reference_pages", "n/a"),
         "| Build date (UTC) | %s |" % ctx["build_utc"],
         "| Machine (maintainer-attested) | %s%s |"
         % (machine, (" / %s" % cpu) if cpu else ""),
@@ -736,11 +742,21 @@ def link_args(ctx):
     return {"commit": ctx.get("commit_full"), "tracked": ctx.get("tracked", frozenset())}
 
 
-def bind_command_reference(part, ctx):
+def command_page_files():
+    """Sorted command-page file names the command reference binds."""
     cmd_dir = os.path.join(PUB_ROOT, "command_reference_v1", "commands")
-    files = sorted(
+    return sorted(
         [f for f in os.listdir(cmd_dir) if f.endswith(".md")]
     ) if os.path.isdir(cmd_dir) else []
+
+
+def command_page_names():
+    return [os.path.splitext(f)[0] for f in command_page_files()]
+
+
+def bind_command_reference(part, ctx):
+    cmd_dir = os.path.join(PUB_ROOT, "command_reference_v1", "commands")
+    files = command_page_files()
     names = [os.path.splitext(f)[0] for f in files]
     ctx["command_names"] = names
     body = [

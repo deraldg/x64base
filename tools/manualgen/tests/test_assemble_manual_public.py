@@ -156,5 +156,27 @@ class PublicRedactionTests(unittest.TestCase):
         self.assertEqual((rep["before"], rep["after"]), ("`D:\\code\\ccode`", "`<repo>`"))
 
 
+class FrontmatterCountTests(unittest.TestCase):
+    """The title table once showed the accepted baseline's 183 on a 191-page
+    build under one unlabelled row (2026-12-09). Both counts are labelled."""
+
+    def test_build_count_and_baseline_count_are_separate_rows(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        cmd_dir = Path(tmp.name) / "command_reference_v1" / "commands"
+        cmd_dir.mkdir(parents=True)
+        for name in ("append", "browse", "vdisk"):
+            (cmd_dir / (name + ".md")).write_text("# x\n", encoding="utf-8")
+        old = am.PUB_ROOT
+        am.PUB_ROOT = tmp.name
+        self.addCleanup(setattr, am, "PUB_ROOT", old)
+        ctx = {"accepted": {"command_reference_pages": 2}, "machine": {},
+               "manifest": {"manual_id": "m"}, "commit": "abc", "build_utc": "t"}
+        out = am.gen_frontmatter_title(ctx)
+        self.assertIn("| Command-reference pages (this build) | 3 |", out)
+        self.assertIn("| Command-reference pages (accepted baseline) | 2 |", out)
+        self.assertNotIn("| Command-reference pages | ", out)
+
+
 if __name__ == "__main__":
     unittest.main()
