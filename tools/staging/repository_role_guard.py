@@ -24,6 +24,9 @@ Known roles:
   D:\code\ccode  -> development authoring worktree; may push development only.
   C:\x64base     -> sterilized staging worktree; may push main only.
   D:\code\ccode_codex -> authorized linked checkout on codex/work; local only.
+  linked worktree of D:\code\ccode on a topic branch cut from development ->
+      may commit, may push NOTHING (owner ruling 2026-12-09, AIF-186 M-a,
+      option A). See detect_development_topic_role for the conditions.
   a clone whose LOCAL config sets x64base.role=development -> the same
       development contract at another path (the travelling card clone). See
       detect_declared_clone_role for the three conditions.
@@ -322,6 +325,70 @@ def carries_development(root: str, sha: str) -> bool | None:
     return any(ref_is_ancestor(root, r, sha) for r in present)
 
 
+RESERVED_BRANCHES = ("", "main", "development", "codex/work")
+
+
+def detect_development_topic_role(root: str, branch: str) -> RepositoryRole | None:
+    """Recognise a short-lived topic branch cut from development, in a worktree.
+
+    ADDED 2026-12-09, owner ruling (AIF-186 M-a, option A). Engine work runs as
+    one short-lived branch per change, each in its own linked worktree so it
+    never collides with the concurrent sessions sharing D:\\code\\ccode. Before
+    this role the guard refused every such worktree, so the only way to commit
+    there was --no-verify -- the outcome detect_branch_cut_role's docstring
+    calls the worst available.
+
+    LOCAL ONLY: the role may commit and may push NOTHING, branch, tag or
+    deletion, exactly like codex-local. Publication is unchanged: the branch is
+    merged into development in D:\\code\\ccode and pushed from there under the
+    development role. ALL of these must hold:
+
+      1. `root` is not the reserved Codex root (that path has its own role and
+         must never fall through to a broader one).
+      2. The branch is not main, development or codex/work.
+      3. `root` is a LINKED worktree whose parent is the development root or a
+         declared development clone. A staging parent, a stray clone, or the
+         main worktree itself is refused.
+      4. HEAD shares DEVELOPMENT-ONLY history: the merge-base of HEAD and
+         refs/heads/development exists and is NOT an ancestor of origin/main.
+         A branch cut from main fails this, because its merge-base is main
+         history, so this role and the branch-cut role can never both claim one
+         branch. The merge-base, not the development tip, keeps the role valid
+         after development moves on, as the codex-local check does. When
+         origin/main is absent the main-history test cannot run; the branch
+         still needs a merge-base with local development, and still cannot push.
+    """
+    if branch in RESERVED_BRANCHES or is_codex_root(root):
+        return None
+    parent = linked_worktree_parent(root)
+    if parent is None:
+        return None
+    if detect_role(parent) is not DEVELOPMENT_ROLE and detect_declared_clone_role(parent) is None:
+        return None
+    try:
+        base = git_output(root, "merge-base", "refs/heads/development", "HEAD")
+    except RuntimeError:
+        return None
+    if not base:
+        return None
+    # Not ref_is_ancestor(): that helper show-ref-verifies its first argument,
+    # and `base` is a bare commit id, so it would always answer False and this
+    # test would never refuse anything.
+    if ref_exists(root, "refs/remotes/origin/main") and subprocess.run(
+        ["git", "-C", root, "merge-base", "--is-ancestor", base,
+         "refs/remotes/origin/main"],
+        capture_output=True,
+    ).returncode == 0:
+        return None
+    return RepositoryRole(
+        name="development-topic",
+        root=root,
+        required_branch=branch,
+        allowed_remote_branch="",
+        local_only=True,
+    )
+
+
 def detect_branch_cut_role(root: str, branch: str) -> RepositoryRole | None:
     """Recognise a PR branch cut from main, in a linked worktree.
 
@@ -519,7 +586,7 @@ def validate_push_updates(
     development_ancestor_override: bool | None = None,
 ) -> list[str]:
     if role.local_only:
-        return ["codex-local worktree may not push any branch, tag, or deletion"]
+        return [f"{role.name} worktree may not push any branch, tag, or deletion"]
     errors: list[str] = []
     expected_ref = f"refs/heads/{role.allowed_remote_branch}"
     for local_ref, local_sha, remote_ref, remote_sha in updates:
@@ -798,6 +865,7 @@ def main(argv: list[str] | None = None) -> int:
     role = detect_codex_role(root) if is_codex_root(root) else (
         detect_role(root)
         or detect_declared_clone_role(root)
+        or detect_development_topic_role(root, branch)
         or detect_branch_cut_role(root, branch)
     )
     allow_staging_branch = (

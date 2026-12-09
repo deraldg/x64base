@@ -590,5 +590,110 @@ class AnnotatedTagPushTests(unittest.TestCase):
         self.assertTrue(errors)
 
 
+class DevelopmentTopicWorktreeTests(unittest.TestCase):
+    """The local-only topic role added 2026-12-09 (AIF-186 M-a, option A).
+
+    Real repositories and real worktrees, for the reason BranchCutFromMainTests
+    gives: every condition is a fact about Git state.
+    """
+
+    def _git(self, cwd, *args):
+        subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+            cwd=str(cwd), check=True, capture_output=True,
+        )
+
+    def _commit(self, cwd, name, msg):
+        (Path(cwd) / name).write_text(msg + "\n", encoding="utf-8")
+        self._git(cwd, "add", ".")
+        self._git(cwd, "commit", "-qm", msg)
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        base = Path(self._tmp.name)
+        origin = base / "origin.git"
+        self.dev = base / "dev"
+        self.wt_topic = base / "wt-topic"
+        self.wt_main = base / "wt-main"
+        subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True,
+                       capture_output=True)
+        subprocess.run(["git", "init", "-q", str(self.dev)], check=True,
+                       capture_output=True)
+        self._git(self.dev, "remote", "add", "origin", str(origin))
+        self._commit(self.dev, "f.txt", "base")
+        self._git(self.dev, "branch", "-M", "main")
+        self._git(self.dev, "push", "-q", "origin", "main")
+        self._git(self.dev, "checkout", "-qb", "development")
+        self._commit(self.dev, "d.txt", "development work")
+        self._git(self.dev, "push", "-q", "origin", "development")
+        self._git(self.dev, "fetch", "-q", "origin")
+        self._git(self.dev, "worktree", "add", "-b", "endian/dbf-header",
+                  str(self.wt_topic), "development")
+        self._git(self.dev, "worktree", "add", "-b", "ci/fix",
+                  str(self.wt_main), "origin/main")
+        self._saved = guard.DEVELOPMENT_ROLE
+        guard.DEVELOPMENT_ROLE = guard.RepositoryRole(
+            name="development", root=str(self.dev),
+            required_branch="development", allowed_remote_branch="development",
+        )
+
+    def tearDown(self):
+        guard.DEVELOPMENT_ROLE = self._saved
+        self._tmp.cleanup()
+
+    def test_topic_worktree_cut_from_development_may_commit(self):
+        role = guard.detect_development_topic_role(str(self.wt_topic), "endian/dbf-header")
+        self.assertIsNotNone(role)
+        self.assertTrue(role.local_only)
+        self.assertEqual(guard.validate_worktree(role, "endian/dbf-header"), [])
+        self.assertTrue(guard.validate_worktree(role, "development"))
+
+    def test_role_survives_development_moving_on(self):
+        self._commit(self.dev, "e.txt", "later development work")
+        self._commit(self.wt_topic, "t.txt", "topic work")
+        self.assertIsNotNone(
+            guard.detect_development_topic_role(str(self.wt_topic), "endian/dbf-header"))
+
+    def test_topic_role_may_push_nothing(self):
+        role = guard.detect_development_topic_role(str(self.wt_topic), "endian/dbf-header")
+        for target in ("refs/heads/endian/dbf-header", "refs/heads/development",
+                       "refs/heads/main", "refs/tags/v9.9.9"):
+            for sha in ("1" * 40, guard.ZERO_SHA):
+                errors = guard.validate_push_updates(
+                    role, [("HEAD", sha, target, guard.ZERO_SHA)])
+                self.assertTrue(errors)
+                self.assertIn("development-topic", errors[0])
+        self.assertTrue(guard.validate_push_updates(role, []))
+
+    def test_branch_cut_from_main_is_not_a_topic(self):
+        """Mutual exclusion with the branch-cut role (condition 4)."""
+        self.assertIsNone(guard.detect_development_topic_role(str(self.wt_main), "ci/fix"))
+        self.assertIsNotNone(guard.detect_branch_cut_role(str(self.wt_main), "ci/fix"))
+
+    def test_reserved_branches_are_refused(self):
+        for branch in ("", "main", "development", "codex/work"):
+            with self.subTest(branch=branch):
+                self.assertIsNone(
+                    guard.detect_development_topic_role(str(self.wt_topic), branch))
+
+    def test_main_worktree_and_stray_clone_are_refused(self):
+        self.assertIsNone(
+            guard.detect_development_topic_role(str(self.dev), "endian/dbf-header"))
+        clone = Path(self._tmp.name) / "clone"
+        subprocess.run(["git", "clone", "-q", str(Path(self._tmp.name) / "origin.git"),
+                        str(clone)], check=True, capture_output=True)
+        self._git(clone, "checkout", "-qb", "endian/dbf-header", "origin/development")
+        self.assertIsNone(
+            guard.detect_development_topic_role(str(clone), "endian/dbf-header"))
+
+    def test_codex_root_never_takes_this_role(self):
+        self.assertIsNone(
+            guard.detect_development_topic_role(guard.CODEX_ROOT, "endian/dbf-header"))
+
+    def test_main_routes_a_topic_worktree_to_this_role(self):
+        rc = guard.main(["--root", str(self.wt_topic), "--branch", "endian/dbf-header"])
+        self.assertEqual(rc, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

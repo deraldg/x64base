@@ -41,6 +41,22 @@ Derald/Claude review the resulting commits and handle integration and any
 restoration of the shared-tree originals. Existing staging/main protections
 remain unchanged. The WSL spelling of the same path is equivalent.
 
+## Development topic worktree role (owner ruling 2026-12-09)
+
+AIF-186 ruling M-a runs engine work as one short-lived branch per change, each
+in its own linked worktree (for example `D:\code\ccode.worktrees\<name>` on
+`endian/dbf-header`), so it never collides with concurrent sessions in the
+shared tree. The owner chose option A: the guard recognises such a worktree as
+role `development-topic` (`detect_development_topic_role`). It may COMMIT and
+may push NOTHING -- no branch, tag or deletion, the same refusal as Codex.
+Conditions, all required: a linked worktree whose parent is the development
+root (or a declared development clone); not the reserved Codex root; a branch
+other than `main`, `development` or `codex/work`; and a merge-base with local
+`development` that is not main history, so a branch cut from main is never
+this role. Integration is unchanged: the branch is merged into `development`
+in `D:\code\ccode` and pushed from there under the development role. Tests:
+`DevelopmentTopicWorktreeTests` in `tools/staging/test_repository_role_guard.py`.
+
 ## ONE REMOTE, FOUR UNRELATED HISTORIES
 
 **Every tree above pushes to the SAME repository, `github.com/deraldg/x64base`.
