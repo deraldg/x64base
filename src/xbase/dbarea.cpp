@@ -147,6 +147,8 @@ void DbArea::close() {
 
     _crn = 0;
     _crn64 = 0;
+    _bof_flag = false;
+    _found = false;
     _rec_count64 = 0;
     _data_start64 = 0;
     _record_length64 = 0;

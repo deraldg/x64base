@@ -806,12 +806,13 @@ private:
                     const std::string cu = up(ident);
                     if (peek().kind == Tok::RParen &&
                         (cu == "RECNO" || cu == "RECCOUNT" || cu == "EOF" ||
-                         cu == "BOF" || cu == "DELETED")) {
+                         cu == "BOF" || cu == "FOUND" || cu == "DELETED")) {
                         ++pos_;
                         if (cu == "RECNO")         out = make_number(static_cast<double>(area_->recno64()));
                         else if (cu == "RECCOUNT") out = make_number(static_cast<double>(area_->recCount64()));
                         else if (cu == "EOF")      out = make_bool(area_->eof());
                         else if (cu == "BOF")      out = make_bool(area_->bof());
+                        else if (cu == "FOUND")    out = make_bool(area_->found());
                         else                       out = make_bool(area_->isDeleted());
                         return true;
                     }

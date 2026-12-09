@@ -355,7 +355,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 114> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 115> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1389,6 +1389,15 @@ constexpr std::array<RegressionSpec, 114> kRegressionSpecs{{
         false,
         RegressionValidator::RulesDbV1,
         false   // RU_ markers are ? lines on std::cout
+    },
+    {
+        "EOF_SEMANTICS",
+        "eof_semantics_regression.dts",
+        "THE END-OF-FILE POSITION (2026-12-09, owner: \"always go for gold\"). dBASE and VFP park a cursor that runs off the end on a phantom record one past the last: RECNO() = RECCOUNT()+1, EOF() .T., every field blank, nothing writable. This engine had no such position: positioning refused anything past the last record, so EOF() was .T. only on an EMPTY table, SKIP past the end printed 'SKIP: at end.' and stayed put, and a missed LOCATE, CONTINUE or SEEK restored the record the search started on -- so DO WHILE .NOT. EOF() ... SKIP could not end, and a REPLACE after a missed LOCATE overwrote the start row (found by the AIF-184 P4 spec, whose LOCATE-miss markers passed falsely). Now DbArea::gotoEof() parks there; readCurrent/writeCurrent/deleteCurrent/recallCurrent refuse at it; REPLACE, REPLACE multi and CALCWRITE say 'no current record'; SKIP past the end (natural and ordered, including an overshooting SKIP n) parks at EOF and SKIP before the first sets BOF() on row 1; SKIP -n from EOF steps back onto the last row IN THE ACTIVE ORDER; LOCATE/CONTINUE/SEEK misses park at EOF; FOUND() is new and reads the last LOCATE/CONTINUE/SEEK in the area (SET NEAR positions with FOUND() .F., as VFP). EO_T1..T18, eighteen markers. CNX_SEEK CS_T4/CS_T8 were flipped from 'the miss left the cursor on MILLER' to 'the miss parks at EOF' the same day. Disposable EOFSEM under data/tmp, erased before and after; mints no catalog rows. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::RulesDbV1,
+        false   // EO_ markers are ? lines on std::cout
     },
     {
         "IMPORT_INDEX",
@@ -5978,6 +5987,29 @@ bool validate_rules_db(const RegressionSpec& spec, const std::string& transcript
         }};
         return validate_true_marker_contract(transcript, "RULES_MINIDB", "RM_", kExpected);
     }
+    if (name == "EOF_SEMANTICS") {
+        static constexpr std::array<const char*, 18> kExpected = {{
+            "EO_T1_skip_past_last_is_eof",
+            "EO_T2_recno_is_reccount_plus_one",
+            "EO_T3_fields_blank_at_eof",
+            "EO_T4_replace_at_eof_wrote_nothing",
+            "EO_T5_delete_at_eof_deleted_nothing",
+            "EO_T6_skip_back_from_eof_is_last",
+            "EO_T7_skip_before_first_is_bof_on_row1",
+            "EO_T8_overshoot_is_eof",
+            "EO_T9_locate_miss_eof_not_found",
+            "EO_T10_locate_hit_found",
+            "EO_T11_continue_miss_eof_not_found",
+            "EO_T12_replace_after_miss_left_start_row",
+            "EO_T13_ordered_skip_past_last_is_eof",
+            "EO_T14_ordered_skip_back_is_last_in_order",
+            "EO_T15_seek_miss_eof_not_found",
+            "EO_T16_seek_hit_found",
+            "EO_T17_go_top_leaves_eof",
+            "EO_T18_append_from_eof_adds_row4"
+        }};
+        return validate_true_marker_contract(transcript, "EOF_SEMANTICS", "EO_", kExpected);
+    }
     if (name == "RULES_UNIQUE_COPY") {
         static constexpr std::array<const char*, 11> kExpected = {{
             "RU_T1_set_unique_writes_flag",
@@ -6054,11 +6086,11 @@ bool validate_cnx_seek(const std::string& transcript)
         "CS_T1_dup_lands_lowest_recno_AUSTIN",
         "CS_T2_case_blind_AUSTIN",
         "CS_T3_first_in_order_SEATTLE",
-        "CS_T4_miss_leaves_cursor_MILLER",
+        "CS_T4_miss_parks_at_eof",
         "CS_T5_near_next_value_AUSTIN",
         "CS_T6_deleted_dup_skipped_CHICAGO",
         "CS_T7_realtime_edit_found_ELPASO",
-        "CS_T8_replaced_value_misses_MILLER",
+        "CS_T8_replaced_value_misses_eof",
         "CS_T9_numeric_tag_BOSTON",
         "CS_T10_numeric_by_value_BOSTON",
         "CS_T11_off_tag_field_scans_SMITH",

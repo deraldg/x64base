@@ -290,8 +290,9 @@ void cmd_CONTINUE(xbase::DbArea& A, std::istringstream& in)
     }
 
     if (!found || found_recno <= 0) {
-        (void)A.gotoRec(start_rec);
-        (void)A.readCurrent();
+        // A miss parks on the end-of-file position (see cmd_LOCATE).
+        (void)A.gotoEof();
+        A.setFound(false);
         cli::cmdout::print_prefixed_message("CONTINUE",
             dottalk::helpdata::MessageId::ContinueNotFoundText);
         return;
@@ -303,6 +304,7 @@ void cmd_CONTINUE(xbase::DbArea& A, std::istringstream& in)
         return;
     }
 
+    A.setFound(true);
     // Keep CONTINUE chain alive.
     locate_continue_bridge::set(where_text, use_expr);
 

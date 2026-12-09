@@ -461,7 +461,7 @@ void cmd_CALCWRITE(xbase::DbArea& area, std::istringstream& in) {
     }
 
     const std::uint64_t rn = area.recno64();
-    if (rn == 0) {
+    if (rn == 0 || area.eof()) {   // BOF of an empty table, or the end-of-file position
         cli::cmdout::print_prefixed_message(
             "CALCWRITE", dottalk::helpdata::MessageId::CalcWriteNoCurrentRecordText);
         return;

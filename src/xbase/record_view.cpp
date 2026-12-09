@@ -79,6 +79,9 @@ static inline std::streampos checked_record_pos_(const DbArea& area, std::uint64
 bool DbArea::readCurrent()
 {
     if (_crn == 0) return false;
+    // At the end-of-file position there is no record on disk to read; the
+    // buffer gotoEof() blanked IS the phantom row, so leave it and say no.
+    if (_crn64 > _rec_count64) return false;
 
     const std::streampos pos =
         checked_record_pos_(*this, static_cast<std::uint64_t>(_crn));
@@ -94,6 +97,7 @@ bool DbArea::readCurrent()
 bool DbArea::readCurrentRaw()
 {
     if (_crn == 0) return false;
+    if (_crn64 > _rec_count64) return false;   // end-of-file position
 
     const std::streampos pos =
         checked_record_pos_(*this, static_cast<std::uint64_t>(_crn));
@@ -276,6 +280,10 @@ bool DbArea::writeCurrent()
 {
     if (_read_only) return false;
     if (_crn == 0) return false;
+    // Nothing may be written at the end-of-file position: the offset is one
+    // record past the last, so a write there would grow the file behind the
+    // header's back. A caller that wants a new row appends.
+    if (_crn64 > _rec_count64) return false;
 
     storeFieldsToBuffer();
 

@@ -107,6 +107,47 @@ void cmd_SKIP(xbase::DbArea& A, std::istringstream& in)
 
     const bool talk = cli::Settings::instance().talk_on.load();
 
+    // THE END-OF-FILE POSITION (2026-12-09). SKIP past the last record parks
+    // on RECCOUNT()+1 with EOF() .T., as dBASE/VFP do; SKIP before the first
+    // stays on it with BOF() .T. Until this, both printed "at end." and left
+    // the pointer where it was, so DO WHILE .NOT. EOF() ... SKIP never ended.
+    auto park_at_end = [&](bool forward) {
+        if (forward) {
+            (void)A.gotoEof();
+        } else {
+            A.markBof();
+        }
+        if (talk) {
+            cli::cmdout::print_message(
+                dottalk::helpdata::MessageId::NavRecnoLine,
+                {{"recno", std::to_string(A.recno64())}});
+        }
+    };
+
+    if (A.eof() && A.recCount64() > 0) {
+        if (n > 0) {   // already past the end: nothing further to reach
+            cli::cmdout::print_prefixed_message("SKIP", dottalk::helpdata::MessageId::NavAtEndText);
+            return;
+        }
+        if (n < 0) {   // step back onto the last record in the current order
+            const std::int64_t last = cli::navsel::pick_recno(
+                A, cli::navsel::Mode::AutoByVisibility, cli::navsel::Step::Last, 0);
+            if (last <= 0 || !A.gotoRec64(static_cast<std::uint64_t>(last)) || !A.readCurrent()) {
+                cli::cmdout::print_prefixed_message("SKIP", dottalk::helpdata::MessageId::NavFailedText);
+                return;
+            }
+            ++n;
+            if (n == 0) {
+                if (talk) {
+                    cli::cmdout::print_message(
+                        dottalk::helpdata::MessageId::NavRecnoLine,
+                        {{"recno", std::to_string(A.recno())}});
+                }
+                return;
+            }
+        }
+    }
+
     if (n == 0) {
         if (!A.readCurrent()) {
             cli::cmdout::print_prefixed_message("SKIP", dottalk::helpdata::MessageId::NavReadCurrentFailedText);
@@ -137,7 +178,17 @@ void cmd_SKIP(xbase::DbArea& A, std::istringstream& in)
     // record 1 of 6, not a refusal.  isNaturalOrder() sends that case to the
     // physical walk below, which is what it was always in.
     if (!filter::view_is_filtered(&A) && !orderstate::isNaturalOrder(A)) {
-        if (order_skip(A, n)) {
+        // order_skip() stops AT the boundary when |n| overshoots it, which
+        // cannot tell "landed on the last record" from "ran past it". So take
+        // all but the last step in bulk and the last one alone: if that final
+        // unit step cannot move, the count ran off the end.
+        const int unit = (n > 0) ? 1 : -1;
+        const int bulk = n - unit;
+        if (bulk != 0 && !order_skip(A, bulk)) {
+            park_at_end(n > 0);
+            return;
+        }
+        if (order_skip(A, unit)) {
             if (talk) {
                 cli::cmdout::print_message(
                     dottalk::helpdata::MessageId::NavRecnoLine,
@@ -145,8 +196,8 @@ void cmd_SKIP(xbase::DbArea& A, std::istringstream& in)
             }
             return;
         }
-        // Could not move -> already at the order boundary.
-        cli::cmdout::print_prefixed_message("SKIP", dottalk::helpdata::MessageId::NavAtEndText);
+        // Could not move -> already at the order boundary: step off it.
+        park_at_end(n > 0);
         return;
     }
 
@@ -167,11 +218,15 @@ void cmd_SKIP(xbase::DbArea& A, std::istringstream& in)
             current);
 
         if (rn <= 0) {
-            if (!moved) {
-                cli::cmdout::print_prefixed_message("SKIP", dottalk::helpdata::MessageId::NavAtEndText);
+            // Ran out of records before the count was spent: off the end.
+            // Backward, the pointer rests on the first record it reached.
+            if (moved && n < 0 &&
+                (!A.gotoRec64(static_cast<std::uint64_t>(current)) || !A.readCurrent())) {
+                cli::cmdout::print_prefixed_message("SKIP", dottalk::helpdata::MessageId::NavFailedText);
                 return;
             }
-            break;
+            park_at_end(n > 0);
+            return;
         }
 
         current = rn;

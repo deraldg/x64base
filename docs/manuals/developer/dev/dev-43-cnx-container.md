@@ -464,7 +464,8 @@ deleted before the last build. [R]
 Graded by regression `CNX_SEEK` (`cnx_seek_regression.dts`,
 RegressionValidator::CnxSeekV1, Windows 2026-12-08): 12 exact markers on a
 table whose physical and LNAME orders differ -- duplicate lands on the lowest
-recno, case-blind, first in order, a miss leaves the cursor, SET NEAR both
+recno, case-blind, first in order, a miss parks at EOF (until 2026-12-09 it
+left the cursor; see EOF_SEMANTICS), SET NEAR both
 directions, a deleted duplicate skipped, a realtime edit found with no
 rebuild, a numeric tag by number and by value `40.00`, and a non-tag field
 still answering -- plus three exact INDEXSEEK lines (`ZEBRA` 4, `NOBODY` 0,

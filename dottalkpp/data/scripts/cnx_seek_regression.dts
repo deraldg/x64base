@@ -17,11 +17,13 @@
 *   CS_T1   a duplicate value lands on the LOWEST recno         (SMITH -> AUSTIN)
 *   CS_T2   the lookup is case-blind, like the order            (smith -> AUSTIN)
 *   CS_T3   the first value in order, physically third          (ANDERSON)
-*   CS_T4   a miss leaves the cursor where it was               (MILLER)
+*   CS_T4   a miss parks on the end-of-file position, FOUND() .F. (EOF)
 *   CS_T5   SET NEAR lands on the next value in order           (MZZ -> SMITH/AUSTIN)
 *   CS_T6   a deleted duplicate is skipped                      (SMITH -> CHICAGO)
 *   CS_T7   a value placed by a realtime edit is found, no rebuild (AARON)
-*   CS_T8   the value that edit replaced is gone                (BROWN misses)
+*   CS_T8   the value that edit replaced is gone                (BROWN misses -> EOF)
+*   (CS_T4/T8 read MILLER, the record the miss started on, until 2026-12-09:
+*   a miss now parks at RECCOUNT()+1 as dBASE/VFP do; see EOF_SEMANTICS.)
 *   CS_T9   a numeric tag seeks by number                       (40 -> BOSTON)
 *   CS_T10  ...by VALUE, not text                               (40.00 -> BOSTON)
 *   CS_T11  SEEK on a field that is not the tag still answers   (scan path)
@@ -80,7 +82,7 @@ SEEK "ANDERSON"
 ? "CS_T3_first_in_order_SEATTLE:" + (ALLTRIM(CITY) = "SEATTLE")
 GO 1
 SEEK "NOBODY"
-? "CS_T4_miss_leaves_cursor_MILLER:" + (ALLTRIM(LNAME) = "MILLER")
+? "CS_T4_miss_parks_at_eof:" + (EOF() .AND. .NOT. FOUND())
 SET NEAR ON
 SEEK "MZZ"
 ? "CS_T5_near_next_value_AUSTIN:" + (ALLTRIM(CITY) = "AUSTIN")
@@ -98,7 +100,7 @@ SEEK "AARON"
 ? "CS_T7_realtime_edit_found_ELPASO:" + (ALLTRIM(CITY) = "ELPASO")
 GO 1
 SEEK "BROWN"
-? "CS_T8_replaced_value_misses_MILLER:" + (ALLTRIM(LNAME) = "MILLER")
+? "CS_T8_replaced_value_misses_eof:" + (EOF() .AND. .NOT. FOUND())
 INDEXSEEK "ZEBRA"
 INDEXSEEK "NOBODY"
 INDEXSEEK "MZZ" SOFT

@@ -79,7 +79,8 @@ bool logical_text(const std::string& raw, bool& out) {
 
 std::string FunctionCall::evalString(const RecordView& rv) const {
   const std::string fn = upper_name(name);
-  if (fn == "DELETED" || fn == "RECNO" || fn == "RECCOUNT") {
+  if (fn == "DELETED" || fn == "RECNO" || fn == "RECCOUNT" ||
+      fn == "EOF" || fn == "BOF" || fn == "FOUND") {
     if (!args.empty()) throw std::runtime_error(fn + "() takes no arguments");
     if (!rv.get_field_str) throw std::runtime_error(fn + "() is unavailable");
     return rv.get_field_str(fn);

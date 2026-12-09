@@ -663,6 +663,7 @@ void cmd_SEEK(xbase::DbArea& a, std::istringstream& iss)
         try {
             if (a.gotoRec(found_recno) && a.readCurrent()) {
                 restore.dismiss(); // keep cursor on found record
+                a.setFound(true);
                 cli::cmdout::print_message(
                     dottalk::helpdata::MessageId::SeekFoundAtText,
                     {{"recno", std::to_string(found_recno)}});
@@ -677,6 +678,7 @@ void cmd_SEEK(xbase::DbArea& a, std::istringstream& iss)
         try {
             if (a.gotoRec(near_recno) && a.readCurrent()) {
                 restore.dismiss(); // keep cursor on near record
+                a.setFound(false);   // SET NEAR: positioned, but not FOUND() (VFP)
                 cli::cmdout::print_message(
                     dottalk::helpdata::MessageId::SeekNearMatchAtText,
                     {{"recno", std::to_string(near_recno)}});
@@ -687,5 +689,9 @@ void cmd_SEEK(xbase::DbArea& a, std::istringstream& iss)
         }
     }
 
+    // A miss parks on the end-of-file position (dBASE/VFP), 2026-12-09.
+    restore.dismiss();
+    (void)a.gotoEof();
+    a.setFound(false);
     cli::cmdout::print_message(dottalk::helpdata::MessageId::SeekNotFoundText);
 }

@@ -331,6 +331,7 @@ bool DbArea::gotoRec64(std::uint64_t recno) {
     if (recno > _rec_count64) return false;
 
     _crn64 = recno;
+    _bof_flag = false;
     // Keep the legacy 32-bit mirror honest: exact when it fits, clamped (never
     // silently wrong past the boundary -- x64 callers read _crn64/recno64()).
     _crn = (recno > static_cast<std::uint64_t>(std::numeric_limits<int32_t>::max()))
@@ -353,6 +354,7 @@ bool DbArea::gotoRec64Raw(std::uint64_t recno) {
     if (recno > _rec_count64) return false;
 
     _crn64 = recno;
+    _bof_flag = false;
     _crn = (recno > static_cast<std::uint64_t>(std::numeric_limits<int32_t>::max()))
         ? std::numeric_limits<int32_t>::max()
         : static_cast<int32_t>(recno);
@@ -368,6 +370,22 @@ bool DbArea::gotoRec64Raw(std::uint64_t recno) {
 bool DbArea::gotoRec(int32_t recno) {
     if (recno < 1) return false;
     return gotoRec64(static_cast<std::uint64_t>(recno));
+}
+
+bool DbArea::gotoEof() {
+    if (!isOpen()) return false;
+    _crn64 = _rec_count64 + 1;
+    _crn = (_crn64 > static_cast<std::uint64_t>(std::numeric_limits<int32_t>::max()))
+        ? std::numeric_limits<int32_t>::max()
+        : static_cast<int32_t>(_crn64);
+    _bof_flag = false;
+    // The phantom record: every field blank, not deleted, nothing null.
+    _recbuf.assign(checked_record_buffer_size_(*this), ' ');
+    if (!_recbuf.empty()) _recbuf[0] = NOT_DELETED;
+    _del = NOT_DELETED;
+    (void)loadFieldsFromBuffer();
+    std::fill(_fd_null.begin(), _fd_null.end(), char{0});
+    return true;
 }
 
 bool DbArea::top() {
@@ -522,7 +540,7 @@ bool DbArea::appendBlank() {
 
 bool DbArea::deleteCurrent() {
     if (_read_only) return false;
-    if (_crn64 == 0) return false;
+    if (_crn64 == 0 || _crn64 > _rec_count64) return false;   // none, or EOF position
     _del = IS_DELETED;
 
     // NOTE:
@@ -534,7 +552,7 @@ bool DbArea::deleteCurrent() {
 // AIF-178 F-1. See the declaration. Mirrors deleteCurrent exactly.
 bool DbArea::recallCurrent() {
     if (_read_only) return false;
-    if (_crn64 == 0) return false;
+    if (_crn64 == 0 || _crn64 > _rec_count64) return false;   // none, or EOF position
     _del = NOT_DELETED;
     return writeCurrent();
 }

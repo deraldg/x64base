@@ -1,0 +1,97 @@
+* eof_semantics_regression.dts -- the END-OF-FILE POSITION (2026-12-09).
+*
+* WHAT CHANGED. dBASE and Visual FoxPro park a cursor that runs off the end
+* on a phantom record one past the last: RECNO() is RECCOUNT()+1, EOF() is .T.,
+* every field reads blank, and nothing can be written there. This engine had
+* no such position. Positioning refused any record past the last, so EOF() was
+* .T. only on an EMPTY table; SKIP past the end printed "SKIP: at end." and
+* stayed put; and a missed LOCATE, CONTINUE or SEEK put the pointer back on the
+* record the search started from. So DO WHILE .NOT. EOF() ... SKIP could not
+* end, and a REPLACE after a missed LOCATE wrote the record the search began
+* on. Owner ruling 2026-12-09: the full fix ("always go for gold").
+*
+* WHAT IT ASSERTS (three rows ONE, TWO, THREE; NAME order is ONE, THREE, TWO)
+*   EO_T1..T3   SKIP past the last row: EOF() .T., RECNO() = 4, fields blank
+*   EO_T4       REPLACE at EOF writes nothing (no row 4, row 3 unchanged)
+*   EO_T5       DELETE at EOF deletes nothing (row 3 not deleted)
+*   EO_T6       SKIP -1 from EOF lands on the last row
+*   EO_T7       SKIP -1 on row 1: BOF() .T., pointer stays on row 1
+*   EO_T8       SKIP 5 from row 1 overshoots to EOF
+*   EO_T9       LOCATE miss: EOF() .T. and FOUND() .F.
+*   EO_T10      LOCATE hit: FOUND() .T. on the matching row
+*   EO_T11      CONTINUE miss: EOF() .T. and FOUND() .F.
+*   EO_T12      REPLACE after a LOCATE miss did not touch the start row
+*   EO_T13      ordered SKIP past the last in order: EOF()
+*   EO_T14      ordered SKIP -1 from EOF: the last row IN ORDER (TWO, recno 2)
+*   EO_T15      SEEK miss: EOF() .T. and FOUND() .F.
+*   EO_T16      SEEK hit: FOUND() .T., recno 2
+*   EO_T17      GO TOP leaves EOF
+*   EO_T18      APPEND BLANK from EOF adds row 4 and stands on it
+*
+* Disposable table EOFSEM under data/tmp, erased before and after.
+SET TALK OFF
+SET PATH DBF TMP
+ERASE EOFSEM CONFIRM
+CREATE X64 EOFSEM (ID N(4,0), NAME C(10))
+APPEND BLANK
+REPLACE ID WITH 1
+REPLACE NAME WITH "ONE"
+APPEND BLANK
+REPLACE ID WITH 2
+REPLACE NAME WITH "TWO"
+APPEND BLANK
+REPLACE ID WITH 3
+REPLACE NAME WITH "THREE"
+GO 3
+SKIP
+? "EO_T1_skip_past_last_is_eof:" + EOF()
+? "EO_T2_recno_is_reccount_plus_one:" + (RECNO() = RECCOUNT() + 1)
+* EMPTY(ID), not ID = 0: in this engine a blank N field does not equal 0
+* (an APPEND BLANK row reads the same; VFP would say .T.). Separate finding.
+? "EO_T3_fields_blank_at_eof:" + (ALLTRIM(NAME) = "" .AND. EMPTY(ID))
+REPLACE NAME WITH "GHOST"
+DELETE
+GO 3
+? "EO_T4_replace_at_eof_wrote_nothing:" + (RECCOUNT() = 3 .AND. ALLTRIM(NAME) = "THREE")
+? "EO_T5_delete_at_eof_deleted_nothing:" + (.NOT. DELETED())
+SKIP
+SKIP -1
+? "EO_T6_skip_back_from_eof_is_last:" + (RECNO() = 3 .AND. .NOT. EOF())
+GO 1
+SKIP -1
+? "EO_T7_skip_before_first_is_bof_on_row1:" + (BOF() .AND. RECNO() = 1)
+GO 1
+SKIP 5
+? "EO_T8_overshoot_is_eof:" + EOF()
+GO 1
+LOCATE FOR ID = 99
+? "EO_T9_locate_miss_eof_not_found:" + (EOF() .AND. .NOT. FOUND())
+LOCATE FOR ID = 2
+? "EO_T10_locate_hit_found:" + (FOUND() .AND. ID = 2)
+CONTINUE
+? "EO_T11_continue_miss_eof_not_found:" + (EOF() .AND. .NOT. FOUND())
+GO 1
+LOCATE FOR ID = 99
+REPLACE NAME WITH "BAD"
+GO 1
+? "EO_T12_replace_after_miss_left_start_row:" + (ALLTRIM(NAME) = "ONE")
+INDEX ON NAME TAG NAME
+GO BOTTOM
+SKIP
+? "EO_T13_ordered_skip_past_last_is_eof:" + EOF()
+SKIP -1
+? "EO_T14_ordered_skip_back_is_last_in_order:" + (RECNO() = 2 .AND. ALLTRIM(NAME) = "TWO")
+SEEK "ZZZ"
+? "EO_T15_seek_miss_eof_not_found:" + (EOF() .AND. .NOT. FOUND())
+SEEK "TWO"
+? "EO_T16_seek_hit_found:" + (FOUND() .AND. RECNO() = 2)
+SKIP
+SKIP
+GO TOP
+? "EO_T17_go_top_leaves_eof:" + (.NOT. EOF())
+GO BOTTOM
+SKIP
+APPEND BLANK
+? "EO_T18_append_from_eof_adds_row4:" + (RECCOUNT() = 4 .AND. RECNO() = 4 .AND. .NOT. EOF())
+USE
+ERASE EOFSEM CONFIRM

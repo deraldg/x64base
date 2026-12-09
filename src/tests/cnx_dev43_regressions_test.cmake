@@ -56,9 +56,9 @@ set(_cnx_addtag_regression
   CA_T7_third_tag_builds_top_is_AUSTIN)
 set(_cnx_seek_regression
   CS_T1_dup_lands_lowest_recno_AUSTIN CS_T2_case_blind_AUSTIN
-  CS_T3_first_in_order_SEATTLE CS_T4_miss_leaves_cursor_MILLER
+  CS_T3_first_in_order_SEATTLE CS_T4_miss_parks_at_eof
   CS_T5_near_next_value_AUSTIN CS_T6_deleted_dup_skipped_CHICAGO
-  CS_T7_realtime_edit_found_ELPASO CS_T8_replaced_value_misses_MILLER
+  CS_T7_realtime_edit_found_ELPASO CS_T8_replaced_value_misses_eof
   CS_T9_numeric_tag_BOSTON CS_T10_numeric_by_value_BOSTON
   CS_T11_off_tag_field_scans_SMITH CS_T12_desc_near_MILLER)
 

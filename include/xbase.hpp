@@ -293,6 +293,21 @@ public:
     bool bottom();
     bool skip(int delta);
 
+    // THE END-OF-FILE POSITION (2026-12-09, owner: "always go for gold").
+    // dBASE/VFP park a cursor that ran off the end on a phantom record one past
+    // the last: RECNO() is RECCOUNT()+1, EOF() is .T., every field reads blank,
+    // and nothing can be written there. Until this, positioning refused any
+    // record past the last, so EOF() could only be .T. on an EMPTY table and a
+    // missed LOCATE/CONTINUE/SEEK or a SKIP past the end left the pointer where
+    // it was. readCurrent()/writeCurrent() refuse at this position.
+    bool gotoEof();
+    // SKIP before the first record leaves the pointer ON record 1 with BOF()
+    // .T. (VFP). Any positioning clears it.
+    void markBof() noexcept { _bof_flag = true; }
+    // FOUND(): the outcome of the last LOCATE / CONTINUE / SEEK in this area.
+    bool found() const noexcept { return _found; }
+    void setFound(bool f) noexcept { _found = f; }
+
     // ---- Record I/O -------------------------------------------------------
     bool readCurrent();
     bool writeCurrent();
@@ -556,7 +571,7 @@ public:
     uint64_t recno64() const noexcept    { return _crn64; }
     uint64_t recCount64() const noexcept { return _rec_count64; }
 
-    bool bof() const noexcept { return _crn64 == 0; }
+    bool bof() const noexcept { return _crn64 == 0 || _bof_flag; }
     bool eof() const noexcept { return _rec_count64 == 0 || _crn64 > _rec_count64; }
     int  fieldCount() const { return static_cast<int>(_fields.size()); }
 
@@ -854,6 +869,8 @@ private:
     // ===== Cursor state ====================================================
     int32_t  _crn{0};
     uint64_t _crn64{0};
+    bool     _bof_flag{false};   // SKIP ran before record 1 (see markBof)
+    bool     _found{false};      // FOUND() (see setFound)
     uint64_t _rec_count64{0};
     uint64_t _data_start64{0};
     uint64_t _x64_meta_start{0};

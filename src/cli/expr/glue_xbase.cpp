@@ -173,6 +173,10 @@ RecordView make_record_view(xbase::DbArea& area) {
             if (up == "DELETED") {
                 return area.isDeleted() ? "T" : "F";
             }
+            // Cursor state, read off the area like DELETED (2026-12-09).
+            if (up == "EOF")   return area.eof()   ? "T" : "F";
+            if (up == "BOF")   return area.bof()   ? "T" : "F";
+            if (up == "FOUND") return area.found() ? "T" : "F";
             if (up == "RECNO") {
                 return std::to_string(area.recno64());
             }
@@ -203,6 +207,9 @@ RecordView make_record_view(xbase::DbArea& area) {
             if (up == "DELETED") {
                 return area.isDeleted() ? 1.0 : 0.0;
             }
+            if (up == "EOF")   return area.eof()   ? 1.0 : 0.0;
+            if (up == "BOF")   return area.bof()   ? 1.0 : 0.0;
+            if (up == "FOUND") return area.found() ? 1.0 : 0.0;
             if (up == "RECNO") {
                 return static_cast<double>(area.recno64());
             }
@@ -246,7 +253,7 @@ RecordView make_record_view(xbase::DbArea& area) {
     rv.get_field_type = [&area, idx_cache](std::string_view name)->std::optional<char> {
         std::string key;
         for (char c : name) key.push_back(static_cast<char>(std::toupper(static_cast<unsigned char>(c))));
-        if (key == "DELETED") return 'L';
+        if (key == "DELETED" || key == "EOF" || key == "BOF" || key == "FOUND") return 'L';
         if (key == "RECNO" || key == "RECCOUNT") return 'N';
         const int idx = field_index_ci_cached(area, name, *idx_cache);
         if (idx <= 0) return std::nullopt;
@@ -286,6 +293,10 @@ RecordView make_record_view_raw(xbase::DbArea& area) {
             if (up == "DELETED") {
                 return area.isDeleted() ? "T" : "F";
             }
+            // Cursor state, read off the area like DELETED (2026-12-09).
+            if (up == "EOF")   return area.eof()   ? "T" : "F";
+            if (up == "BOF")   return area.bof()   ? "T" : "F";
+            if (up == "FOUND") return area.found() ? "T" : "F";
             if (up == "RECNO") {
                 return std::to_string(area.recno64());
             }
@@ -314,6 +325,9 @@ RecordView make_record_view_raw(xbase::DbArea& area) {
             if (up == "DELETED") {
                 return area.isDeleted() ? 1.0 : 0.0;
             }
+            if (up == "EOF")   return area.eof()   ? 1.0 : 0.0;
+            if (up == "BOF")   return area.bof()   ? 1.0 : 0.0;
+            if (up == "FOUND") return area.found() ? 1.0 : 0.0;
             if (up == "RECNO") {
                 return static_cast<double>(area.recno64());
             }
@@ -362,7 +376,7 @@ RecordView make_record_view_raw(xbase::DbArea& area) {
     rv.get_field_type = [&area, idx_cache](std::string_view name)->std::optional<char> {
         std::string key;
         for (char c : name) key.push_back(static_cast<char>(std::toupper(static_cast<unsigned char>(c))));
-        if (key == "DELETED") return 'L';
+        if (key == "DELETED" || key == "EOF" || key == "BOF" || key == "FOUND") return 'L';
         if (key == "RECNO" || key == "RECCOUNT") return 'N';
         const int idx = field_index_ci_cached(area, name, *idx_cache);
         if (idx <= 0) return std::nullopt;

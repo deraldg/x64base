@@ -542,7 +542,7 @@ bool cmd_REPLACE_MULTI(xbase::DbArea& A,
     }
 
     const std::uint64_t rn = A.recno64();
-    if (rn == 0) {
+    if (rn == 0 || A.eof()) {   // BOF of an empty table, or the end-of-file position
         if (error) {
             *error = cli::cmdout::message_text(
                 dottalk::helpdata::MessageId::ReplaceMultiNoCurrentRecordText);
