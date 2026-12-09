@@ -1,0 +1,302 @@
+# @dottalk.file v1
+# subsystem: backup
+# layer: launcher
+# owns: the nightly off-disk backup of every x64base repo and its runtime state on Grimwood
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: .\tools\backup_tools\grimwood_backup.ps1
+# invoked_by: task:x64base Grimwood Backup
+<#
+.SYNOPSIS
+  Nightly backup of everything git and GitHub do not already protect, copied
+  off the D: drive to Dropbox (and to the E: card when it is plugged in).
+
+.DESCRIPTION
+  Owner ruling 2026-12-09 (Derald, "same account -- go c"): backups go to the
+  active Dropbox account under x64base-backups, never live repos, DBFs or LMDB.
+
+  One run writes one folder, <stamp>, holding FINISHED artifacts only:
+
+    git-<repo>.bundle   git bundle --all: every branch, tag, local-only
+                        commit, saved stash and WIP snapshot ref.
+    essential.zip       tools\backup_tools\backup_essential_drop.ps1 -Zip over
+                        D:\code\ccode (tracked + untracked + ignored docs/media).
+    data.zip            dottalkpp\data minus rebuildable LMDB index folders
+                        (*.cdx.d, lmdb\), tmp and the old *_backups folders.
+    appstate.zip        C:\ProgramData\x64base (ODBC catalog), D:\code\_bbsd_logs
+                        and %LOCALAPPDATA%\x64base. BBS tokens, match secrets and
+                        smtp_cred.xml are LEFT OUT on purpose: tokens can be
+                        reissued, and the DPAPI credential only opens on this PC.
+    MANIFEST.json       sizes, sha256, repo heads, errors.
+
+  WIP SNAPSHOTS. Uncommitted and untracked (non-ignored) files of each worktree
+  are written as a commit under refs/snapshots/<worktree>/<stamp> through a
+  THROWAWAY index (GIT_INDEX_FILE). The shared .git\index and every working
+  tree are never touched, so this is safe while other agents work in the same
+  checkout. Bulk data files (*.dbf, *.cdx, ...) are excluded from snapshots;
+  data.zip carries those.
+
+  RESTORE, for example:
+    git clone D:\backups\grimwood\<stamp>\git-ccode.bundle restored
+    git -C restored log --oneline refs/snapshots/ccode/<stamp>
+    git -C <repo> fetch <bundle> refs/snapshots/ccode/<stamp>:refs/restore/wip
+    git -C <repo> restore --source refs/restore/wip -- <path>
+
+  RETENTION per destination: newest 7 runs, plus the newest run of each of the
+  4 most recent ISO weeks before those. Only folders named yyyyMMdd-HHmmss
+  inside a grimwood root are ever pruned. Snapshot refs older than 35 days are
+  deleted (refs only; git gc reclaims objects later).
+#>
+
+[CmdletBinding()]
+param(
+    [string]$LocalRoot = 'D:\backups\grimwood',
+    [string]$CardRoot = 'E:\backup\grimwood',
+    [string]$CardLabel = 'SideKick',
+    [string]$DropboxSubfolder = 'x64base-backups',
+    [int]$KeepDaily = 7,
+    [int]$KeepWeekly = 4,
+    [int]$SnapshotRefDays = 35,
+    [switch]$SkipEssential,
+    [switch]$SkipDropbox,
+    [switch]$SkipCard
+)
+
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+$stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+$runDir = Join-Path $LocalRoot $stamp
+$logDir = Join-Path $LocalRoot 'logs'
+New-Item -ItemType Directory -Force -Path $runDir, $logDir | Out-Null
+$logPath = Join-Path $logDir "run_$stamp.log"
+$errors = [System.Collections.Generic.List[string]]::new()
+$repoReport = [System.Collections.Generic.List[object]]::new()
+
+function Write-Log([string]$Message) {
+    $line = '{0} {1}' -f (Get-Date -Format 'HH:mm:ss'), $Message
+    Write-Host $line
+    Add-Content -LiteralPath $logPath -Value $line -Encoding UTF8
+}
+
+function Invoke-Step([string]$Name, [scriptblock]$Body) {
+    Write-Log "== $Name"
+    try { & $Body }
+    catch {
+        $msg = "$Name FAILED: $($_.Exception.Message)"
+        Write-Log $msg
+        $errors.Add($msg) | Out-Null
+    }
+}
+
+function Invoke-Git([string]$Repo, [string[]]$GitArgs) {
+    $out = & git -C $Repo @GitArgs 2>&1
+    if ($LASTEXITCODE -ne 0) { throw "git $($GitArgs -join ' ') in $Repo exited $LASTEXITCODE`: $out" }
+    return $out
+}
+
+function Invoke-Robocopy([string]$Source, [string]$Dest, [string[]]$Extra) {
+    $null = & robocopy $Source $Dest /E /R:1 /W:1 /NP /NFL /NDL /NJH /NJS @Extra
+    if ($LASTEXITCODE -ge 8) { throw "robocopy $Source -> $Dest exited $LASTEXITCODE" }
+}
+
+function New-ZipFromDirectory([string]$Dir, [string]$ZipPath) {
+    if (Test-Path -LiteralPath $ZipPath) { Remove-Item -LiteralPath $ZipPath -Force }
+    [System.IO.Compression.ZipFile]::CreateFromDirectory($Dir, $ZipPath,
+        [System.IO.Compression.CompressionLevel]::Optimal, $false)
+}
+
+# --- 1. WIP snapshots and saved stashes ------------------------------------
+# Worktrees to snapshot. A worktree shares its repository's object store, so
+# ccode_codex's snapshot lands in the ccode bundle.
+$worktrees = @(
+    @{ Name = 'ccode';        Path = 'D:\code\ccode' },
+    @{ Name = 'ccode_codex';  Path = 'D:\code\ccode_codex' },
+    @{ Name = 'x64base-site'; Path = 'D:\dev\x64base-site' },
+    @{ Name = 'dottalkpp-lean'; Path = 'D:\dev\dottalkpp-lean' },
+    @{ Name = 'x64base-staging'; Path = 'C:\x64base' }
+)
+# Repositories to bundle (one per object store).
+$bundles = @(
+    @{ Name = 'ccode';        Path = 'D:\code\ccode' },
+    @{ Name = 'x64base-site'; Path = 'D:\dev\x64base-site' },
+    @{ Name = 'dottalkpp-lean'; Path = 'D:\dev\dottalkpp-lean' },
+    @{ Name = 'x64base-staging'; Path = 'C:\x64base' }
+)
+$snapshotExclude = @('*.dbf', '*.cdx', '*.dbt', '*.fpt', '*.cnx', '*.inx', '*.idx', '*.mdb',
+                     '*.db', '*.sqlite', '*.zip', '*.7z', '*.exe', '*.dll', '*.pdb', '*.lib', '*.obj')
+
+foreach ($wt in $worktrees) {
+    Invoke-Step "snapshot $($wt.Name)" {
+        if (-not (Test-Path -LiteralPath $wt.Path)) { throw "missing $($wt.Path)" }
+        $head = (Invoke-Git $wt.Path @('rev-parse', 'HEAD') | Select-Object -First 1).ToString().Trim()
+        $branch = (& git -C $wt.Path branch --show-current) -join ''
+        $tmpIndex = Join-Path ([System.IO.Path]::GetTempPath()) "x64snap-$($wt.Name)-$stamp.index"
+        # Start from a COPY of the real index so its stat cache spares us
+        # rehashing every tracked file. Git replaces the index by rename, so a
+        # copy is always a whole, consistent file. Fall back to HEAD's tree.
+        $realIndex = (& git -C $wt.Path rev-parse --path-format=absolute --git-path index | Select-Object -First 1)
+        $seeded = $false
+        if ($realIndex -and (Test-Path -LiteralPath $realIndex)) {
+            try { Copy-Item -LiteralPath $realIndex -Destination $tmpIndex -Force; $seeded = $true } catch { $seeded = $false }
+        }
+        $env:GIT_INDEX_FILE = $tmpIndex
+        try {
+            if (-not $seeded) { Invoke-Git $wt.Path @('read-tree', 'HEAD') | Out-Null }
+            $pathspec = @('.') + ($snapshotExclude | ForEach-Object { ":(exclude,glob)**/$_" })
+            # --ignore-errors: an untracked nested repository with no commit
+            # (labtalk/labtalk/ in ccode) cannot be indexed; skip it and keep
+            # everything else. safecrlf=false silences per-file CRLF warnings.
+            $addOut = & git -C $wt.Path -c core.safecrlf=false add -A --ignore-errors -- @pathspec 2>&1
+            if ($LASTEXITCODE -gt 1) { throw "git add exited $LASTEXITCODE`: $addOut" }
+            $addOut | Where-Object { "$_" -match '^(error|fatal)' } | Select-Object -First 5 | ForEach-Object { Write-Log "  note: $_" }
+            $tree = (Invoke-Git $wt.Path @('write-tree') | Select-Object -First 1).ToString().Trim()
+        }
+        finally {
+            Remove-Item Env:GIT_INDEX_FILE -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath $tmpIndex, "$tmpIndex.lock" -Force -ErrorAction SilentlyContinue
+        }
+        $headTree = (Invoke-Git $wt.Path @('rev-parse', 'HEAD^{tree}') | Select-Object -First 1).ToString().Trim()
+        $ref = "refs/snapshots/$($wt.Name)/$stamp"
+        if ($tree -eq $headTree) {
+            Write-Log "  clean ($branch @ $($head.Substring(0,9))), no snapshot needed"
+        } else {
+            $msg = "WIP snapshot of $($wt.Path) on $branch at $stamp (grimwood_backup.ps1)"
+            $commit = (Invoke-Git $wt.Path @('commit-tree', $tree, '-p', $head, '-m', $msg) | Select-Object -First 1).ToString().Trim()
+            Invoke-Git $wt.Path @('update-ref', $ref, $commit) | Out-Null
+            Write-Log "  $ref -> $($commit.Substring(0,9)) ($branch @ $($head.Substring(0,9)))"
+        }
+        # Every stash gets a durable ref so the bundle carries all of them,
+        # not only the newest (refs/stash holds one; the rest live in a reflog).
+        $stashes = @(& git -C $wt.Path stash list --format=%H)
+        foreach ($s in $stashes) {
+            if ($s) { Invoke-Git $wt.Path @('update-ref', "refs/saved-stashes/$s", $s) | Out-Null }
+        }
+        $repoReport.Add([pscustomobject]@{
+            worktree = $wt.Name; path = $wt.Path; branch = $branch; head = $head
+            snapshot = $(if ($tree -eq $headTree) { $null } else { $ref }); stashes = $stashes.Count
+        }) | Out-Null
+    }
+}
+
+Invoke-Step 'prune old snapshot refs' {
+    $cutoff = (Get-Date).AddDays(-$SnapshotRefDays)
+    foreach ($b in $bundles) {
+        $refs = @(& git -C $b.Path for-each-ref --format='%(refname)' refs/snapshots/)
+        foreach ($r in $refs) {
+            if ($r -match '/(\d{8})-\d{6}$') {
+                $d = [datetime]::ParseExact($Matches[1], 'yyyyMMdd', $null)
+                if ($d -lt $cutoff) { Invoke-Git $b.Path @('update-ref', '-d', $r) | Out-Null; Write-Log "  pruned $r" }
+            }
+        }
+    }
+}
+
+# --- 2. Git bundles --------------------------------------------------------
+foreach ($b in $bundles) {
+    Invoke-Step "bundle $($b.Name)" {
+        $file = Join-Path $runDir "git-$($b.Name).bundle"
+        Invoke-Git $b.Path @('bundle', 'create', $file, '--all') | Out-Null
+        $heads = @(Invoke-Git $b.Path @('bundle', 'list-heads', $file)).Count
+        Write-Log ("  {0:N1} MB, {1} refs" -f ((Get-Item $file).Length / 1MB), $heads)
+    }
+}
+
+# --- 3. Essential drop (Derald's script, unchanged) ------------------------
+if (-not $SkipEssential) {
+    Invoke-Step 'essential drop of ccode' {
+        $script = Join-Path $PSScriptRoot 'backup_essential_drop.ps1'
+        $stage = Join-Path $runDir '_essential'
+        # The script runs WITHOUT its own -Zip: Compress-Archive buffers in
+        # memory and threw OutOfMemoryException on the 1.2 GB tree (first test
+        # run, 2026-12-08). ZipFile streams, so we zip its output folder here.
+        & $script -RepoRoot 'D:\code\ccode' -DropRoot $stage *>&1 |
+            Where-Object { "$_" -notmatch 'CRLF will be replaced|LF will be replaced' } |
+            ForEach-Object { Write-Log "  $_" }
+        $drop = Get-ChildItem -LiteralPath $stage -Directory | Select-Object -First 1
+        if (-not $drop) { throw 'essential drop produced no folder' }
+        New-ZipFromDirectory $drop.FullName (Join-Path $runDir 'essential.zip')
+        Remove-Item -LiteralPath $stage -Recurse -Force
+    }
+}
+
+# --- 4. Runtime data and app state -----------------------------------------
+Invoke-Step 'data.zip (dottalkpp\data without rebuildable LMDB)' {
+    $stage = Join-Path $runDir '_data'
+    Invoke-Robocopy 'D:\code\ccode\dottalkpp\data' $stage @('/XD', 'lmdb', 'tmp', '*.cdx.d', '*_backups', '*.bak-*', '/XF', '*.lock')
+    New-ZipFromDirectory $stage (Join-Path $runDir 'data.zip')
+    Remove-Item -LiteralPath $stage -Recurse -Force
+}
+
+Invoke-Step 'appstate.zip (ODBC catalog, BBS logs and state; no secrets)' {
+    $stage = Join-Path $runDir '_appstate'
+    New-Item -ItemType Directory -Force -Path $stage | Out-Null
+    if (Test-Path 'C:\ProgramData\x64base') { Invoke-Robocopy 'C:\ProgramData\x64base' (Join-Path $stage 'ProgramData-x64base') @() }
+    if (Test-Path 'D:\code\_bbsd_logs') { Invoke-Robocopy 'D:\code\_bbsd_logs' (Join-Path $stage 'bbsd_logs') @('/XF', 'smtp_cred.xml') }
+    $la = Join-Path $env:LOCALAPPDATA 'x64base'
+    if (Test-Path $la) { Invoke-Robocopy $la (Join-Path $stage 'LocalAppData-x64base') @('/XD', 'tokens', '/XF', 'secret.json', '*.token') }
+    New-ZipFromDirectory $stage (Join-Path $runDir 'appstate.zip')
+    Remove-Item -LiteralPath $stage -Recurse -Force
+}
+
+# --- 5. Manifest -----------------------------------------------------------
+$artifacts = Get-ChildItem -LiteralPath $runDir -File | ForEach-Object {
+    [pscustomobject]@{ name = $_.Name; bytes = $_.Length; sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash }
+}
+$manifest = [pscustomobject]@{
+    stamp = $stamp; host = $env:COMPUTERNAME; status = $(if ($errors.Count) { 'PARTIAL' } else { 'OK' })
+    artifacts = $artifacts; repos = $repoReport; errors = $errors
+}
+$manifest | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $runDir 'MANIFEST.json') -Encoding UTF8
+Write-Log ("run folder {0}: {1:N1} MB in {2} artifacts" -f $runDir, (($artifacts | Measure-Object bytes -Sum).Sum / 1MB), $artifacts.Count)
+
+# --- 6. Copy off-disk and prune --------------------------------------------
+function Remove-OldRuns([string]$Root) {
+    $runs = @(Get-ChildItem -LiteralPath $Root -Directory -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match '^\d{8}-\d{6}$' } | Sort-Object Name -Descending)
+    $keep = [System.Collections.Generic.HashSet[string]]::new()
+    $runs | Select-Object -First $KeepDaily | ForEach-Object { [void]$keep.Add($_.Name) }
+    $older = $runs | Select-Object -Skip $KeepDaily
+    $weeks = $older | Group-Object {
+        $d = [datetime]::ParseExact($_.Name.Substring(0, 8), 'yyyyMMdd', $null)
+        '{0}-{1:D2}' -f [System.Globalization.ISOWeek]::GetYear($d), [System.Globalization.ISOWeek]::GetWeekOfYear($d)
+    } | Sort-Object Name -Descending | Select-Object -First $KeepWeekly
+    foreach ($w in $weeks) { [void]$keep.Add(($w.Group | Sort-Object Name -Descending | Select-Object -First 1).Name) }
+    foreach ($r in $runs) {
+        if (-not $keep.Contains($r.Name)) { Remove-Item -LiteralPath $r.FullName -Recurse -Force; Write-Log "  pruned $($r.FullName)" }
+    }
+}
+
+if (-not $SkipDropbox) {
+    Invoke-Step 'copy to Dropbox' {
+        $info = Join-Path $env:LOCALAPPDATA 'Dropbox\info.json'
+        if (-not (Test-Path $info)) { throw 'Dropbox info.json not found; is Dropbox installed?' }
+        $dbPath = (Get-Content $info -Raw | ConvertFrom-Json).personal.path
+        if (-not $dbPath -or -not (Test-Path $dbPath)) { throw "Dropbox folder not found: $dbPath" }
+        $dbRoot = Join-Path $dbPath (Join-Path $DropboxSubfolder $env:COMPUTERNAME)
+        Invoke-Robocopy $runDir (Join-Path $dbRoot $stamp) @()
+        Write-Log "  -> $dbRoot\$stamp"
+        Remove-OldRuns $dbRoot
+    }
+}
+
+if (-not $SkipCard) {
+    $vol = Get-Volume -DriveLetter ($CardRoot.Substring(0, 1)) -ErrorAction SilentlyContinue
+    if ($vol -and $vol.FileSystemLabel -eq $CardLabel) {
+        Invoke-Step 'copy to card' {
+            Invoke-Robocopy $runDir (Join-Path $CardRoot $stamp) @()
+            Write-Log "  -> $CardRoot\$stamp"
+            Remove-OldRuns $CardRoot
+        }
+    } else {
+        Write-Log "== card $CardLabel not mounted; skipped"
+    }
+}
+
+Invoke-Step 'prune local runs' { Remove-OldRuns $LocalRoot }
+
+Write-Log "DONE status=$($manifest.status) errors=$($errors.Count)"
+if ($errors.Count) { exit 1 }
+exit 0
