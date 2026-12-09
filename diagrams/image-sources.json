@@ -37,6 +37,30 @@
       "sha256": "85ed7b15b4dfad3f453e41a171b5b8efcd6d5cc18eed935bbf0695bdf0d38c23"
     },
     {
+      "path": "public/images/engine/locking_lifecycle_v1.svg",
+      "class": "ccode-copy",
+      "upstream": "ccode:docs/manuals/assets/diagrams/locking_lifecycle_v1.svg",
+      "sha256": "906ab2f0dec34cbe2f612c85b032b2b68c563260f96a5090dd9925a53aa51b1e"
+    },
+    {
+      "path": "public/images/engine/memo_dtx_sidecar_v1.svg",
+      "class": "ccode-copy",
+      "upstream": "ccode:docs/manuals/assets/diagrams/memo_dtx_sidecar_v1.svg",
+      "sha256": "be938836edd3f47770256d8df731662e5de11ab2e5d761f5cd07fdd10402f2ce"
+    },
+    {
+      "path": "public/images/engine/readback_proof_loop_v1.svg",
+      "class": "ccode-copy",
+      "upstream": "ccode:docs/manuals/assets/diagrams/readback_proof_loop_v1.svg",
+      "sha256": "03085c5217550071146963461356b37ed525cd9b04c31c981532bf1f9c3600fd"
+    },
+    {
+      "path": "public/images/engine/table_buffer_commit_rollback_v1.svg",
+      "class": "ccode-copy",
+      "upstream": "ccode:docs/manuals/assets/diagrams/table_buffer_commit_rollback_v1.svg",
+      "sha256": "67aa9d17321faf511c533803f1d83f219fd0f3665d7540eacc68af4668990107"
+    },
+    {
       "path": "public/images/engine/trinity_headers_v1.svg",
       "class": "ccode-copy",
       "upstream": "ccode:docs/manuals/assets/diagrams/trinity_headers_v1.svg",
@@ -118,11 +142,15 @@
     },
     {
       "path": "public/images/labtalk/laboratory-campus-live-systems.svg",
-      "class": "site-svg"
+      "class": "ccode-copy",
+      "upstream": "ccode:labtalk/diagrams/laboratory-campus-live-systems.svg",
+      "sha256": "7d8aba8d972acfd4d919fb80411d35d18afab7f021f8a0c23630eb13ef2b182c"
     },
     {
       "path": "public/images/labtalk/laboratory-campus-proof-path-v2.svg",
-      "class": "site-svg"
+      "class": "ccode-copy",
+      "upstream": "ccode:labtalk/diagrams/laboratory-campus-proof-path-v2.svg",
+      "sha256": "737b3d4ffe915e18c05e9665ddb1164b2798bfdc953745c4240d154c842814e0"
     },
     {
       "path": "public/images/labtalk/storyboard/storyboard-panel-01.jpg",
@@ -194,11 +222,15 @@
     },
     {
       "path": "public/images/memory/frontal-mem-architecture-v1.svg",
-      "class": "site-svg"
+      "class": "ccode-copy",
+      "upstream": "ccode:labtalk/diagrams/frontal-mem-architecture-v1.svg",
+      "sha256": "8ef926d97544d20eb1a2ca39133c00f80c9c0be127545a5d6201a5f78491118f"
     },
     {
       "path": "public/images/sdlc/important-documents-authority-gates.svg",
-      "class": "site-svg"
+      "class": "ccode-copy",
+      "upstream": "ccode:labtalk/diagrams/important-documents-authority-gates.svg",
+      "sha256": "b822a578a1c8b8e76df4f85297596711b85d784390aec2b8f4560090968dc847"
     },
     {
       "path": "public/images/sdlc/important-documents-evidence-spine.svg",
@@ -206,7 +238,21 @@
     },
     {
       "path": "public/images/sdlc/laboratory-campus-operational-sdlc.svg",
-      "class": "site-svg"
+      "class": "ccode-copy",
+      "upstream": "ccode:labtalk/diagrams/laboratory-campus-operational-sdlc.svg",
+      "sha256": "f3c36da44a1ee0c9a64d53008b3a5b83d227b11fbdf9b62410364c81b037d93c"
+    },
+    {
+      "path": "public/images/sdlc/manual_family_v1.svg",
+      "class": "ccode-copy",
+      "upstream": "ccode:docs/manuals/assets/diagrams/manual_family_v1.svg",
+      "sha256": "456db948c0f4108522d10dcebaeb08819fd97f8582222cb42034622aa40fe08a"
+    },
+    {
+      "path": "public/images/sdlc/maturity_model_v1.svg",
+      "class": "ccode-copy",
+      "upstream": "ccode:docs/manuals/assets/diagrams/maturity_model_v1.svg",
+      "sha256": "d11eca8073d86bd08db23b22d82158dd62a28bdd78d6add0f931da0c67c01a48"
     },
     {
       "path": "public/images/sdlc/parallel-lanes-procedural-curation-v2.svg",

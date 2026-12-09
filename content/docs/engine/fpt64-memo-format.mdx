@@ -40,6 +40,8 @@ not by type alone (`include/xbase/x64_memo_slot.hpp`):
 A DTX file (format `DTX1`, version 1.0) is a **4,096-byte header** followed by
 object records aligned to 16 bytes (`include/memo/dtx_format.hpp`).
 
+![The DBF memo slot holds a uint64 object ID; the payload lives in the DTX sidecar](/images/engine/memo_dtx_sidecar_v1.svg)
+
 The header holds the magic `DTX1`, the version, the header size and object
 alignment, file flags (dirty, has tombstones, has CRC32), the next object id
 (the first id is 1), advisory live and dead object counts, the offset of the

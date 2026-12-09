@@ -5,7 +5,7 @@
   "derived_from": [
     "diagrams/sources/cascade_dual_carrier_schema_v1.mmd"
   ],
-  "upstream_authority": "ccode:dottalkpp/data/cascade_precision_erp/x64base_mirror/dual_schema_contract.json",
+  "upstream_authority": "ccode:labtalk/diagrams/cascade_dual_carrier_schema_v1.mmd",
   "generator": "@mermaid-js/mermaid-cli@11.16.0",
   "generator_config": "diagrams/mermaid-config.json",
   "source_sha256": "73fc3ff096d13e9748a7496dd6ee04de327aefab08bcec99fecb1e64d4d44505",
