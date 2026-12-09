@@ -7,15 +7,15 @@
 | | |
 | --- | --- |
 | Manual id | `developer_manual_publication_v1` |
-| Repository HEAD (context only) | `660948d5d` |
+| Repository HEAD (context only) | `09adad973` |
 | Accepted reader baseline | `EA2E12A9D3E1` (accepted 2026-09-25T02:00:29Z) |
 | Command-reference pages (this build) | 191 |
 | Command-reference pages (accepted baseline) | 183 |
-| Build date (UTC) | 2026-12-09T05:41:12Z |
+| Build date (UTC) | 2026-12-09T19:36:22Z |
 | Machine (maintainer-attested) | unattested machine |
 <!-- MAN:END id=fm-title -->
 
-<!-- MAN:APPEND id=fm-provenance at=2026-12-09T05:41:12Z -->
+<!-- MAN:APPEND id=fm-provenance at=2026-12-09T19:36:22Z -->
 ## Provenance & attestation
 
 This manual is assembled from source, HELP/metadata, SelfDoc reports, and
@@ -92,6 +92,15 @@ _To be authored._
   - [9. Crashes and recovery](#9-crashes-and-recovery)
   - [10. Not supported](#10-not-supported)
   - [11. Where the evidence is](#11-where-the-evidence-is)
+- [ODBC Capability Matrix](#odbc-capability-matrix)
+  - [Where the evidence comes from](#where-the-evidence-comes-from)
+  - [Compliance summary](#compliance-summary)
+  - [Capabilities](#capabilities)
+  - [Clients](#clients)
+  - [Appendix A: SQLGetFunctions, as a client sees it](#appendix-a-sqlgetfunctions-as-a-client-sees-it)
+  - [Appendix B: SQLGetInfo answers](#appendix-b-sqlgetinfo-answers)
+  - [Appendix C: probes not passing in the cited runs](#appendix-c-probes-not-passing-in-the-cited-runs)
+  - [How this page is made](#how-this-page-is-made)
 - [Workspaces and MiniDBs](#workspaces-and-minidbs)
   - [Who this is for](#who-this-is-for)
   - [What changed in this revision (2026-09-01)](#what-changed-in-this-revision-2026-09-01)
@@ -873,7 +882,7 @@ Python line.
 
 ### Next
 
-[Getting started](https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/docs/manuals/user/getting-started.md).
+[Getting started](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/docs/manuals/user/getting-started.md).
 <!-- MAN:END id=user-install -->
 
 <!-- MAN:BEGIN id=user-getting-started gen=authored src=docs/manuals/user/getting-started.md -->
@@ -889,7 +898,7 @@ The website's Quickstart is built from this page. Do not edit it separately.
 ### 1. Build, sample data and the shell
 
 Build the engine, build the sample databases, then start the shell with
-`datarun.ps1`. [Installing DotTalk++](https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/docs/manuals/user/install.md) covers both routes: the
+`datarun.ps1`. [Installing DotTalk++](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/docs/manuals/user/install.md) covers both routes: the
 release zip, and building from source with the sample databases.
 
 ```powershell
@@ -1127,16 +1136,16 @@ USR_GS_V1.
 
 ### Next
 
-- [Core commands](https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/docs/manuals/user/core-commands.md): change, delete, recall and pack.
-- [Indexes and orders](https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/docs/manuals/user/indexes-and-orders.md): put your own table in order.
-- [Troubleshooting and known issues](https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/docs/manuals/user/troubleshooting.md).
+- [Core commands](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/docs/manuals/user/core-commands.md): change, delete, recall and pack.
+- [Indexes and orders](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/docs/manuals/user/indexes-and-orders.md): put your own table in order.
+- [Troubleshooting and known issues](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/docs/manuals/user/troubleshooting.md).
 - `HELP <command>` gives the current syntax of any command.
 <!-- MAN:END id=user-getting-started -->
 
 <!-- MAN:BEGIN id=user-core-commands gen=authored src=docs/manuals/user/core-commands.md -->
 ## Core commands: change, delete, recall, pack
 
-This page uses the USR_GS_V1 table from [Getting started](https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/docs/manuals/user/getting-started.md).
+This page uses the USR_GS_V1 table from [Getting started](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/docs/manuals/user/getting-started.md).
 For the syntax of any command, `HELP <command>` is the authority. This page
 shows the steps in order and what you should see.
 
@@ -1401,7 +1410,7 @@ rerun. The two rows still open are tracked as open items OI-053 and OI-054.
 - **KI-3:** LOCATE and CONTINUE both follow the active order.
 - **KI-4:** `INDEX ON <f> TAG <f>` on an x64 table adds the tag to the
   table's CDX, builds it and sets the order; a mismatched tag name is refused
-  with a hint ([Indexes and orders](https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/docs/manuals/user/indexes-and-orders.md)).
+  with a hint ([Indexes and orders](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/docs/manuals/user/indexes-and-orders.md)).
 - **KI-5:** `DOTSCRIPT ... OUT <file>` captures the full output.
 - **KI-7:** HELP CONTINUE, HELP INDEX ON, HELP SET ORDER (`TO TAG`) and
   HELP DOTSCRIPT (`OUT`) are corrected, and INDEX STATUS reports the order.
@@ -1958,7 +1967,7 @@ and subquery predicates scan serial with the reason printed. DML, joins and
 transactions are untouched; this is a read-side feature only. Measured on the
 1M-row fixture: the reference function-WHERE fell from 46.6s serial to 2.08s
 at 12 workers. Full treatment -- worker-count curve, decline rules, and why
-it was slow -- in the [Performance chapter](https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/docs/manuals/user/performance.md).
+it was slow -- in the [Performance chapter](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/docs/manuals/user/performance.md).
 
 ### 12. Current development capability boundary
 
@@ -2082,7 +2091,7 @@ x64base tables: Excel and Power Query, .NET `System.Data.Odbc`, Python
 `pyodbc`, or anything else that speaks ODBC. It is not a second database. A
 write goes through the same SQL engine (SQLsel), table buffer, write-ahead
 journal, group commit, locks and index maintenance as the same statement typed
-in the DotTalk++ CLI. See [SQLsel](https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/docs/manuals/user/sqlsel.md) for the SQL itself.
+in the DotTalk++ CLI. See [SQLsel](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/docs/manuals/user/sqlsel.md) for the SQL itself.
 
 ### 2. Installing it (development only)
 
@@ -2185,6 +2194,8 @@ send them); a non-empty one is refused, never ignored.
 
 Scripts: `tools\odbc_inspect\clients\` (see the README there).
 
+Every ODBC function, info answer and client status, derived from evidence: [ODBC capability matrix](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/docs/manuals/user/odbc-capability-matrix.md).
+
 #### SQL Server linked server (2026-12-07)
 
 SQL Server 2022 reaches the driver through MSDASQL, the OLE DB provider for
@@ -2270,7 +2281,7 @@ Measured through the driver (probe ids in brackets):
 | `''` | number | refused `22018` [`write.empty-numeric`] |
 | text wider than the field | character | refused `22001`, never cut [`write.overwide`] |
 | a number too large | number | refused `22003` [`write.overflow`] |
-| more decimals than the field holds | number | refused `22003`, row unchanged; not rounded [`write.decimals-over`] |
+| more decimals than the field holds | number | rounded half away from zero, as the CLI does (1.257 into N(12,2) stores 1.26); the statement returns `SQL_SUCCESS_WITH_INFO`, warning `01S07` naming the column [`write.decimals-over`]. Exactly the field's decimals is plain `SQL_SUCCESS` [`write.decimals-exact`, `write.decimals-exact-insert`]. Driver 0.3.4 and earlier refused it `22003`. The CLI's SQLSEL rounds the same way but prints no warning unless `SET VERBOSE` is ON (default OFF), so scripts see the same output as before; with it ON the 01S07 note prints once per rounded column (Derald ruling 2026-12-09) |
 | `'2024-01-15'` (ISO) | date | stored [`write.iso-date`]. `'01/15/2024'` (always month first) is the other accepted form, the same SQL rule as in the CLI |
 | `''` | date | refused `22007`, literal or parameter [`write.empty-date`, `write.empty-date-param`] |
 | `'2024-01-15T23:30:00-08:00'` | datetime (T) | stored, converted to UTC [`write.iso-datetime`] |
@@ -2429,6 +2440,318 @@ writes. Each is refused with a message, never ignored.
   `pwsh -File tools\odbc_inspect\Invoke-OdbcInspection.ps1` (64-bit pwsh);
   a dated report lands in `tools\odbc_inspect\reports\`.
 <!-- MAN:END id=user-odbc -->
+
+<!-- MAN:BEGIN id=user-odbc-capability-matrix gen=authored src=docs/manuals/user/odbc-capability-matrix.md -->
+## ODBC Capability Matrix
+
+```yaml
+page_id: USER-ODBC-02
+title: ODBC capability matrix
+audience: evaluates or connects a database client to x64base over ODBC
+status: GENERATED
+generator: tools/odbc_inspect/odbc_capability_matrix.py
+```
+
+> **Generated file. Do not edit by hand.** Every status below is derived from
+> evidence: what the installed driver answers to `SQLGetFunctions` and
+> `SQLGetInfo`, the verdicts of the `REGRESSION RUN ODBC_DRIVER` probe matrix,
+> and client runs recorded in the tree. To change a row, change the driver or
+> the evidence, then rerun the generator (see "How this page is made" below).
+
+### Where the evidence comes from
+
+| Flavor | Installed driver (asked directly) | Regression run (probe verdicts) |
+| --- | --- | --- |
+| nolmdb | `x64base ODBC (experimental)` 0.3.4 nolmdb, sha256 `d845bf2919561e4c`, asked 2026-12-08T23:46:58-08:00 on GRIMWOOD: 63 functions, 60 tables in the sample folder | run 20261209-000405, driver built from `4ac2b18e2` + 16 uncommitted file(s); gate PASS (EXPECTED-RED 4, PASS 240) |
+| lmdb | `x64base ODBC lmdb (experimental)` 0.3.4 lmdb, sha256 `1324dd07c2c192e1`, asked 2026-12-08T23:46:58-08:00 on GRIMWOOD: 63 functions, 60 tables in the sample folder | run 20261209-000542, driver built from `4ac2b18e2` + 16 uncommitted file(s); gate PASS (EXPECTED-RED 4, PASS 248) |
+
+The two sources can describe different builds: the installed driver is the
+released DLL in `<ProgramData>\x64base\odbc`, while the regression builds the
+driver from the working tree it ran on.
+
+**Statuses.** *Supported*: advertised and every mapped probe passes. *Partial*:
+works with a documented limit, or a mapped probe is a known red. *Not supported*:
+the driver does not offer it, or refuses it on purpose. *Untested*: no evidence
+either way. **FAILING**: advertised, but a mapped probe fails in the cited run.
+
+### Compliance summary
+
+| | nolmdb | lmdb |
+| --- | --- | --- |
+| Driver version (`SQL_DRIVER_VER`) | "00.03.0004 nolmdb" | "00.03.0004 lmdb" |
+| Driver file date | 2026-12-07 20:21 | 2026-12-07 20:22 |
+| Functions supported | 45 exported by the driver (63 answered yes, Driver Manager included, of 78 ODBC 3.8 functions) | 45 exported by the driver (63 answered yes, Driver Manager included, of 78 ODBC 3.8 functions) |
+| Functions tested | 28/45 covered by a mapped probe (not mapped: SQLAllocHandle, SQLCancel, SQLCloseCursor, SQLDisconnect, SQLFreeHandle, SQLFreeStmt, SQLGetConnectAttr, SQLGetDescField, SQLGetDiagField, SQLGetDiagRec, SQLGetEnvAttr, SQLGetStmtAttr, SQLNumResultCols, SQLRowCount, SQLSetConnectAttr, SQLSetEnvAttr, SQLSetStmtAttr) | 28/45 covered by a mapped probe (not mapped: SQLAllocHandle, SQLCancel, SQLCloseCursor, SQLDisconnect, SQLFreeHandle, SQLFreeStmt, SQLGetConnectAttr, SQLGetDescField, SQLGetDiagField, SQLGetDiagRec, SQLGetEnvAttr, SQLGetStmtAttr, SQLNumResultCols, SQLRowCount, SQLSetConnectAttr, SQLSetEnvAttr, SQLSetStmtAttr) |
+| Functions with a failing probe | 0 | 0 |
+| Probes not passing | 4 (EXPECTED-RED 4: `cli.memo-accented-ansi-then-odbc`, `read.memo-blank-slot`, `write.memo-blank-slot-prev`, `write.memo-wchar-nonascii`) | 4 (EXPECTED-RED 4: `cli.memo-accented-ansi-then-odbc`, `read.memo-blank-slot`, `write.memo-blank-slot-prev`, `write.memo-wchar-nonascii`) |
+| Read-only access | Supported | Supported |
+| Metadata: SQLTables | Supported | Supported |
+| Metadata: SQLColumns | Supported | Supported |
+| Metadata: SQLPrimaryKeys | Supported | Supported |
+| Metadata: SQLStatistics | Partial | Partial |
+| Metadata: SQLGetTypeInfo | Supported | Supported |
+| Read-write access | Supported | Supported |
+| Writes on x64 tables | Supported | Supported |
+| Transactions | Supported | Supported |
+
+### Capabilities
+
+#### Connecting
+
+| Capability | nolmdb | lmdb | Evidence | Notes |
+| --- | --- | --- | --- | --- |
+| Connect with a connection string (SQLDriverConnect) | Supported | Supported | functions: `SQLDriverConnect`<br>nolmdb: 2/2 probes pass<br>lmdb: 2/2 probes pass<br>probes: `conn.*` |  |
+| Connect by DSN name (SQLConnect) | Supported | Supported | functions: `SQLConnect`<br>nolmdb: 12/12 probes pass<br>lmdb: 12/12 probes pass<br>probes: `dotnet.*` |  |
+| DSN setup dialog (ConfigDSN) | Not supported | Not supported | limit cited from `bindings/odbc/src/driver.def` | No ConfigDSN export, so the ODBC Administrator and Add-OdbcDsn cannot create a DSN (installer error 6); write the DSN keys in the registry. |
+| User name and password | Partial | Partial | limit cited from `docs/manuals/user/odbc.md` | Empty UID and PWD are accepted (clients send them); a non-empty one is refused, never ignored. No authentication yet. |
+| Read-only connection (the default) | Supported | Supported | nolmdb: 3/3 probes pass<br>lmdb: 3/3 probes pass<br>`SQL_DATA_SOURCE_READ_ONLY`="Y"<br>probes: `write.readonly-default`, `info.read-only`, `journal.readonly-refused` |  |
+| Driver information (SQLGetInfo) | Supported | Supported | functions: `SQLGetInfo`<br>nolmdb: 4/4 probes pass<br>lmdb: 4/4 probes pass<br>`SQL_ODBC_INTERFACE_CONFORMANCE`=SQL_OIC_CORE; `SQL_SQL_CONFORMANCE`=SQL92_ENTRY; `SQL_DRIVER_ODBC_VER`="03.80"<br>probes: `info.*` |  |
+| Function discovery (SQLGetFunctions) | Supported | Supported | functions: `SQLGetFunctions`<br>nolmdb: 2/2 probes pass<br>lmdb: 2/2 probes pass<br>probes: `functions.*`, `fetchscroll.functions-advertised` |  |
+
+#### Metadata (catalog)
+
+| Capability | nolmdb | lmdb | Evidence | Notes |
+| --- | --- | --- | --- | --- |
+| List tables (SQLTables) | Supported | Supported | functions: `SQLTables`<br>nolmdb: 4/4 probes pass<br>lmdb: 4/4 probes pass<br>probes: `catalog.tables*`, `cascade.tables`, `dotnet.schema-tables` |  |
+| Column definitions and nullability (SQLColumns) | Supported | Supported | functions: `SQLColumns`<br>nolmdb: 14/14 probes pass<br>lmdb: 14/14 probes pass<br>probes: `catalog.columns*`, `catalog.nullability-*`, `cascade.items-nullability`, `dotnet.schema-columns` |  |
+| Result column description (SQLDescribeCol, SQLColAttribute) | Supported | Supported | functions: `SQLDescribeCol`, `SQLColAttribute`<br>nolmdb: 3/3 probes pass<br>lmdb: 3/3 probes pass<br>probes: `dotnet.join-labels`, `dotnet.explicit-labels`, `type.blob-describe` |  |
+| Primary keys (SQLPrimaryKeys) | Supported | Supported | functions: `SQLPrimaryKeys`<br>nolmdb: 2/2 probes pass<br>lmdb: 2/2 probes pass<br>probes: `catalog.primary-keys*` |  |
+| Indexes (SQLStatistics) | Partial | Partial | functions: `SQLStatistics`<br>nolmdb: 1/1 probes pass<br>lmdb: 1/1 probes pass<br>probes: `wm11.statistics`<br>limit cited from `bindings/odbc/src/driver.cpp` | Reports the PRIMARY key index. CDX, CNX and INX index tags are not yet mapped, and no SQL_TABLE_STAT row is returned. Open design question, not only a gap: some xBase tags (FOR filters, expression keys, descending tags) may not map cleanly onto ODBC index semantics, so exposing every tag could misdescribe the index to a client. |
+| Row identifier (SQLSpecialColumns) | Supported | Supported | functions: `SQLSpecialColumns`<br>nolmdb: 3/3 probes pass<br>lmdb: 3/3 probes pass<br>probes: `wm11.special-columns*` |  |
+| Data types (SQLGetTypeInfo) | Supported | Supported | functions: `SQLGetTypeInfo`<br>nolmdb: 4/4 probes pass<br>lmdb: 4/4 probes pass<br>probes: `typeinfo.*` |  |
+| Foreign keys (SQLForeignKeys) | Partial | Partial | functions: `SQLForeignKeys`<br>nolmdb: 2/2 probes pass<br>lmdb: 2/2 probes pass<br>probes: `catalog.foreignkeys*`<br>limit cited from `bindings/odbc/src/driver.cpp` | Answers with an empty result set: x64base has no declared foreign keys to report yet. |
+| Procedures (SQLProcedures, SQLProcedureColumns) | Partial | Partial | functions: `SQLProcedures`, `SQLProcedureColumns`<br>nolmdb: 2/2 probes pass<br>lmdb: 2/2 probes pass<br>`SQL_PROCEDURES`="N"<br>probes: `catalog.procedure*`<br>limit cited from `bindings/odbc/src/driver.cpp` | Answers with empty result sets: there are no stored procedures. |
+| Privileges (SQLTablePrivileges, SQLColumnPrivileges) | Not supported | Not supported | functions: `SQLTablePrivileges`, `SQLColumnPrivileges`<br>nolmdb: not offered (SQLTablePrivileges, SQLColumnPrivileges)<br>lmdb: not offered (SQLTablePrivileges, SQLColumnPrivileges) |  |
+
+#### Queries
+
+| Capability | nolmdb | lmdb | Evidence | Notes |
+| --- | --- | --- | --- | --- |
+| SELECT, WHERE, ORDER BY, aggregates (SQLExecDirect) | Supported | Supported | functions: `SQLExecDirect`<br>nolmdb: 22/22 probes pass<br>lmdb: 22/22 probes pass<br>`SQL_AGGREGATE_FUNCTIONS`=none<br>probes: `select.*`, `error.*`, `cascade.row-counts-match-oracle`, `cascade.gl-journal-balances`, `cascade.alias-no-as` |  |
+| Joins | Supported | Supported | nolmdb: 2/2 probes pass<br>lmdb: 2/2 probes pass<br>`SQL_OUTER_JOINS`="N"; `SQL_CORRELATION_NAME`=SQL_CN_ANY<br>probes: `join.*` |  |
+| Subqueries | Supported | Supported | nolmdb: 1/1 probes pass<br>lmdb: 1/1 probes pass<br>`SQL_SUBQUERIES`=IN<br>probes: `select.subquery-in` |  |
+| Prepared statements (SQLPrepare, SQLExecute) | Supported | Supported | functions: `SQLPrepare`, `SQLExecute`<br>nolmdb: 3/3 probes pass<br>lmdb: 3/3 probes pass<br>probes: `prepare.*` |  |
+| Parameter markers (SQLBindParameter) | Partial | Partial | functions: `SQLBindParameter`, `SQLNumParams`<br>nolmdb: 14/14 probes pass<br>lmdb: 14/14 probes pass<br>`SQL_DESCRIBE_PARAMETER`="Y"<br>probes: `params.*`, `dotnet.parameter`<br>limit cited from `docs/maintenance/X64BASE_ODBC_SQLSEL_SEAM_HANDOFF_V1.md` | Input parameters only, bound as literals into the statement text (quoted and escaped, so injection probes pass); true engine-side binding is a later lane. SQLDescribeParam is not offered. |
+| Fetch rows (SQLFetch, SQLBindCol, SQLGetData) | Partial | Partial | functions: `SQLFetch`, `SQLBindCol`, `SQLGetData`<br>nolmdb: 2/3 probes pass (expected-red 1)<br>nolmdb not passing: `read.memo-blank-slot` EXPECTED-RED<br>lmdb: 2/3 probes pass (expected-red 1)<br>lmdb not passing: `read.memo-blank-slot` EXPECTED-RED<br>`SQL_GETDATA_EXTENSIONS`=ANY_COLUMN|ANY_ORDER|BOUND<br>probes: `read.*`, `dotnet.read-values`, `dotnet.typed-values` |  |
+| Scrolling cursors (SQLFetchScroll) | Partial | Partial | functions: `SQLFetchScroll`<br>nolmdb: 7/7 probes pass<br>lmdb: 7/7 probes pass<br>`SQL_SCROLL_OPTIONS`=FORWARD_ONLY<br>probes: `fetchscroll.*`, `cascade.gl-journal-fetchscroll`, `stmtattr.scrollable-refused`<br>limit cited from `bindings/odbc/src/driver.cpp` | Forward-only: SQLFetchScroll answers SQL_FETCH_NEXT only (FIRST, PRIOR and the rest are refused). Enough for DBeaver's bridge. |
+| Data types: character, numeric, date, logical, integer, currency, float, double | Supported | Supported | nolmdb: 14/14 probes pass<br>lmdb: 14/14 probes pass<br>probes: `type.decimal`, `type.date-*`, `type.numeric-*`, `type.logical-*`, `type.integer`, `type.currency`, `type.float`, `type.double`, `select.bigint-above-32bit` |  |
+| Memo and blob reads (long data) | Supported | Supported | nolmdb: 10/10 probes pass<br>lmdb: 10/10 probes pass<br>probes: `type.memo*`, `type.blob-*`, `type.general-*`, `dotnet.memo`, `dotnet.blob` |  |
+| Datetime (T) columns | Partial | Partial | nolmdb: 2/2 probes pass<br>lmdb: 2/2 probes pass<br>probes: `write.iso-datetime`, `wm11.timestamp-into-t`<br>limit cited from `docs/manuals/user/odbc.md` | A T column can be written over ODBC but is not yet readable through it. |
+| Batches and multiple result sets (SQLMoreResults) | Partial | Partial | functions: `SQLMoreResults`<br>nolmdb: 3/3 probes pass<br>lmdb: 3/3 probes pass<br>`SQL_MULT_RESULT_SETS`="Y"<br>probes: `guard.stacked`, `write.stacked`, `info.mult-result-sets`<br>limit held by passing probes `guard.stacked`, `write.stacked` | One statement and one result set per call; stacked statements are refused. The released 0.3.4 driver wrongly answers SQL_MULT_RESULT_SETS = Y; fixed for the next release. |
+| Asynchronous execution | Not supported | Not supported | `SQL_ASYNC_MODE`=SQL_AM_NONE | Synchronous only (SQL_AM_NONE). |
+
+#### Writing
+
+| Capability | nolmdb | lmdb | Evidence | Notes |
+| --- | --- | --- | --- | --- |
+| Read-write connection (ACCESS=READWRITE) | Supported | Supported | nolmdb: 3/3 probes pass<br>lmdb: 3/3 probes pass<br>probes: `write.access-*` |  |
+| INSERT, UPDATE, DELETE on x64 tables | Supported | Supported | nolmdb: 13/13 probes pass<br>lmdb: 13/13 probes pass<br>`SQL_INSERT_STATEMENT`=INSERT_LITERALS<br>probes: `write.insert*`, `write.update-param`, `write.delete-param`, `write.multi-row-values`, `write.second-statement`, `write.no-where`, `write.rowcount-zero`, `guard.insert`, `guard.update`, `guard.delete`, `prepare.dml-refused`, `wm11.insert-mints-key` |  |
+| Value rules on write (NULL, blanks, widths, overflow, dates) | Supported | Supported | nolmdb: 19/19 probes pass<br>lmdb: 19/19 probes pass<br>probes: `write.null-*`, `write.empty-*`, `write.overwide`, `write.overflow`, `write.decimals-*`, `write.iso-date`, `wm11.n-*`, `wm11.timestamp-*` |  |
+| Memo writes (text and binary, data-at-execution) | Partial | Partial | functions: `SQLParamData`, `SQLPutData`<br>nolmdb: 22/25 probes pass (expected-red 3)<br>nolmdb not passing: `cli.memo-accented-ansi-then-odbc` EXPECTED-RED, `write.memo-blank-slot-prev` EXPECTED-RED, `write.memo-wchar-nonascii` EXPECTED-RED<br>lmdb: 22/25 probes pass (expected-red 3)<br>lmdb not passing: `cli.memo-accented-ansi-then-odbc` EXPECTED-RED, `write.memo-blank-slot-prev` EXPECTED-RED, `write.memo-wchar-nonascii` EXPECTED-RED<br>probes: `write.memo*`, `write.txn-text*`, `soak.memo-growth`, `cli.memo-*` |  |
+| Writes to dBASE, FoxPro and VFP tables | Not supported | Not supported | nolmdb: 2/2 probes pass<br>lmdb: 2/2 probes pass<br>probes: `write.foreign-format-*`<br>limit cited from `docs/manuals/user/odbc.md` | Refused on purpose: those programs do not see x64base locks and x64base cannot keep their index files current. |
+| Positioned updates and bulk operations (SQLSetPos, SQLBulkOperations) | Not supported | Not supported | functions: `SQLSetPos`, `SQLBulkOperations`<br>nolmdb: not offered (SQLSetPos, SQLBulkOperations)<br>lmdb: not offered (SQLSetPos, SQLBulkOperations) |  |
+| DDL over ODBC (CREATE, ALTER, DROP TABLE) | Not supported | Not supported | `SQL_CREATE_TABLE`=none; `SQL_ALTER_TABLE`=none; `SQL_DROP_TABLE`=none | No table DDL over ODBC; the driver reports no CREATE TABLE support. |
+
+#### Transactions and concurrency
+
+| Capability | nolmdb | lmdb | Evidence | Notes |
+| --- | --- | --- | --- | --- |
+| Commit and rollback (SQLEndTran, autocommit off) | Supported | Supported | functions: `SQLEndTran`<br>nolmdb: 16/16 probes pass<br>lmdb: 16/16 probes pass<br>`SQL_TXN_CAPABLE`=SQL_TC_DML; `SQL_CURSOR_COMMIT_BEHAVIOR`=SQL_CB_PRESERVE<br>probes: `txn.commit`, `txn.rollback`, `txn.nothing-open`, `txn.read-own-writes`, `txn.statement-atomic`, `txn.multi-table`, `txn.autocommit-on-commits`, `txn.disconnect-open`, `txn.cursor-preserved`, `txn.info-*`, `attr.*` |  |
+| Isolation levels | Partial | Partial | nolmdb: 4/4 probes pass<br>lmdb: 4/4 probes pass<br>`SQL_DEFAULT_TXN_ISOLATION`=READ_COMMITTED; `SQL_TXN_ISOLATION_OPTION`=READ_COMMITTED<br>probes: `txn.isolation-*`, `txn.no-dirty-read` | READ COMMITTED only; READ UNCOMMITTED is substituted, higher levels are refused HYC00. |
+| Locking between writers, readers and the CLI | Supported | Supported | nolmdb: 5/5 probes pass<br>lmdb: 5/5 probes pass<br>probes: `lock.*` |  |
+| Data folder on a network share (host-aware locks) | Supported | Supported | nolmdb: 6/6 probes pass<br>lmdb: 6/6 probes pass<br>probes: `wm12.*`, `write.network-share` |  |
+| Crash recovery (write-ahead journal) | Supported | Supported | nolmdb: 12/12 probes pass<br>lmdb: 12/12 probes pass<br>probes: `crash.*`, `journal.*`, `index.rebuild-fails-after-decision` |  |
+
+#### Indexes kept current by writes
+
+| Capability | nolmdb | lmdb | Evidence | Notes |
+| --- | --- | --- | --- | --- |
+| CNX index tags | Supported | Supported | nolmdb: 7/7 probes pass<br>lmdb: 7/7 probes pass<br>probes: `index.insert-every-tag`, `index.update-key`, `index.update-other-tag`, `index.delete`, `index.manual-*`, `index.unopenable-refused` |  |
+| LMDB-backed CDX indexes | Not supported | Supported | nolmdb: 2/2 probes pass<br>lmdb: 10/10 probes pass<br>probes: `lmdb.*`, `index.lmdb-*`<br>limit cited from `docs/manuals/user/odbc.md` | The nolmdb flavor reads a table with an LMDB index but refuses to write it (0A000); use the lmdb flavor. |
+
+### Clients
+
+A client counts as verified only when a file in the tree records the run; the
+generator checks that the file exists and still says what the row cites.
+
+| Client | Edition | Connects with | Reads | Writes | Metadata | Status | Measured | Evidence | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Microsoft Access | 64-bit (ACE/DAO linked tables) | DSN | yes | yes | yes | Verified | 2026-12-05 | `labtalk/proofs/runs/20261205_aif177_wm11_clients/access.txt` | link, edit, add (key minted), delete, dates, memos, pass-through SQL, rollback. A table with no PRIMARY key links read-only until Access is told a unique column. |
+| Microsoft Excel / Power Query | Excel 16.0 64-bit | DRIVER= or DSN | yes | not tried | yes | Verified | 2026-12-03 | `docs/maintenance/X64BASE_ODBC_SQLSEL_SEAM_HANDOFF_V1.md` | Power Query reads a broad SQLGetInfo set at connect (probe info.client-sweep) and filters through SQL (probe client.powerquery-filter). |
+| LibreOffice Base | headless and table view | DSN | yes | yes | yes | Verified | 2026-12-05 | `labtalk/proofs/runs/20261205_aif177_wm11_clients/libreoffice.txt` | connect, list tables, read, UPDATE, INSERT (key minted on save). |
+| .NET System.Data.Odbc | .NET 8 | DRIVER= or DSN | yes | yes | yes | Verified | every regression run | `tools/odbc_inspect/clients/Test-DotNetClient.ps1` | queries, parameters, transactions, OdbcCommandBuilder on a keyed table; the dotnet.* and wm11.* probes run in every ODBC_DRIVER regression. Isolation other than ReadCommitted is refused HYC00. |
+| DBeaver Enterprise | 26.3.0 (JDBC-ODBC bridge) | User DSN | yes | not tried | yes | Verified | 2026-12-07 | `docs/manuals/user/odbc.md` | lists all 60 sample tables with their indexes, COUNT(*) per table, GL_Journal totals 14794.75. Needs 0.3.4 (SQLFetchScroll). Leave user name and password empty. |
+| SQL Server linked server | SQL Server 2022 Developer via MSDASQL (in process) | provider string | yes | not tried | partial | Partial | 2026-12-07 | `docs/manuals/user/odbc.md` | OPENQUERY counts on all 43 Cascade tables, joins and aggregates; four-part names from 0.3.3. sp_columns_ex returns no rows (an MSDASQL limit). Out of process fails 7399/7301. |
+| DBeaver Community | 26.3.0 | none | no | no | no | Not supported | 2026-12-07 | `docs/manuals/user/odbc.md` | The Community edition has no ODBC support; use a paid edition. |
+| PostgreSQL (odbc_fdw) |  |  |  |  |  | Untested |  |  | No evidence in the tree yet. |
+| Python pyodbc |  |  |  |  |  | Untested |  |  | No evidence in the tree yet. |
+
+### Appendix A: SQLGetFunctions, as a client sees it
+
+Asked with `SQL_API_ODBC3_ALL_FUNCTIONS` through the Windows Driver Manager.
+*Driver* means the driver DLL exports the function (`bindings/odbc/src/driver.def`);
+*Driver Manager* means the Driver Manager answers it itself or maps it to an
+ODBC 3 call.
+
+| Function | nolmdb | lmdb | Answered by |
+| --- | --- | --- | --- |
+| `SQLAllocConnect` (1) | yes | yes | Driver Manager |
+| `SQLAllocEnv` (2) | yes | yes | Driver Manager |
+| `SQLAllocStmt` (3) | yes | yes | Driver Manager |
+| `SQLBindCol` (4) | yes | yes | Driver |
+| `SQLCancel` (5) | yes | yes | Driver |
+| `SQLColAttribute` (6) | yes | yes | Driver |
+| `SQLConnect` (7) | yes | yes | Driver |
+| `SQLDescribeCol` (8) | yes | yes | Driver |
+| `SQLDisconnect` (9) | yes | yes | Driver |
+| `SQLError` (10) | yes | yes | Driver Manager |
+| `SQLExecDirect` (11) | yes | yes | Driver |
+| `SQLExecute` (12) | yes | yes | Driver |
+| `SQLFetch` (13) | yes | yes | Driver |
+| `SQLFreeConnect` (14) | yes | yes | Driver Manager |
+| `SQLFreeEnv` (15) | yes | yes | Driver Manager |
+| `SQLFreeStmt` (16) | yes | yes | Driver |
+| `SQLGetCursorName` (17) | no | no |  |
+| `SQLNumResultCols` (18) | yes | yes | Driver |
+| `SQLPrepare` (19) | yes | yes | Driver |
+| `SQLRowCount` (20) | yes | yes | Driver |
+| `SQLSetCursorName` (21) | no | no |  |
+| `SQLSetParam` (22) | yes | yes | Driver Manager |
+| `SQLTransact` (23) | yes | yes | Driver Manager |
+| `SQLBulkOperations` (24) | no | no |  |
+| `SQLColumns` (40) | yes | yes | Driver |
+| `SQLDriverConnect` (41) | yes | yes | Driver |
+| `SQLGetConnectOption` (42) | yes | yes | Driver Manager |
+| `SQLGetData` (43) | yes | yes | Driver |
+| `SQLGetFunctions` (44) | yes | yes | Driver |
+| `SQLGetInfo` (45) | yes | yes | Driver |
+| `SQLGetStmtOption` (46) | yes | yes | Driver Manager |
+| `SQLGetTypeInfo` (47) | yes | yes | Driver |
+| `SQLParamData` (48) | yes | yes | Driver |
+| `SQLPutData` (49) | yes | yes | Driver |
+| `SQLSetConnectOption` (50) | yes | yes | Driver Manager |
+| `SQLSetStmtOption` (51) | yes | yes | Driver Manager |
+| `SQLSpecialColumns` (52) | yes | yes | Driver |
+| `SQLStatistics` (53) | yes | yes | Driver |
+| `SQLTables` (54) | yes | yes | Driver |
+| `SQLBrowseConnect` (55) | no | no |  |
+| `SQLColumnPrivileges` (56) | no | no |  |
+| `SQLDataSources` (57) | yes | yes | Driver Manager |
+| `SQLDescribeParam` (58) | no | no |  |
+| `SQLExtendedFetch` (59) | no | no |  |
+| `SQLForeignKeys` (60) | yes | yes | Driver |
+| `SQLMoreResults` (61) | yes | yes | Driver |
+| `SQLNativeSql` (62) | no | no |  |
+| `SQLNumParams` (63) | yes | yes | Driver |
+| `SQLParamOptions` (64) | yes | yes | Driver Manager |
+| `SQLPrimaryKeys` (65) | yes | yes | Driver |
+| `SQLProcedureColumns` (66) | yes | yes | Driver |
+| `SQLProcedures` (67) | yes | yes | Driver |
+| `SQLSetPos` (68) | no | no |  |
+| `SQLSetScrollOptions` (69) | no | no |  |
+| `SQLTablePrivileges` (70) | no | no |  |
+| `SQLDrivers` (71) | yes | yes | Driver Manager |
+| `SQLBindParameter` (72) | yes | yes | Driver |
+| `SQLAllocHandle` (1001) | yes | yes | Driver |
+| `SQLBindParam` (1002) | yes | yes | Driver Manager |
+| `SQLCloseCursor` (1003) | yes | yes | Driver |
+| `SQLCopyDesc` (1004) | no | no |  |
+| `SQLEndTran` (1005) | yes | yes | Driver |
+| `SQLFreeHandle` (1006) | yes | yes | Driver |
+| `SQLGetConnectAttr` (1007) | yes | yes | Driver |
+| `SQLGetDescField` (1008) | yes | yes | Driver |
+| `SQLGetDescRec` (1009) | no | no |  |
+| `SQLGetDiagField` (1010) | yes | yes | Driver |
+| `SQLGetDiagRec` (1011) | yes | yes | Driver |
+| `SQLGetEnvAttr` (1012) | yes | yes | Driver |
+| `SQLGetStmtAttr` (1014) | yes | yes | Driver |
+| `SQLSetConnectAttr` (1016) | yes | yes | Driver |
+| `SQLSetDescField` (1017) | no | no |  |
+| `SQLSetDescRec` (1018) | no | no |  |
+| `SQLSetEnvAttr` (1019) | yes | yes | Driver |
+| `SQLSetStmtAttr` (1020) | yes | yes | Driver |
+| `SQLFetchScroll` (1021) | yes | yes | Driver |
+| `SQLCancelHandle` (1550) | no | no |  |
+| `SQLCompleteAsync` (2000) | no | no |  |
+
+### Appendix B: SQLGetInfo answers
+
+| Info type | id | nolmdb | lmdb |
+| --- | --- | --- | --- |
+| `SQL_DRIVER_NAME` | 6 | "x64base_odbc.dll" | "x64base_odbc_lmdb.dll" |
+| `SQL_DRIVER_VER` | 7 | "00.03.0004 nolmdb" | "00.03.0004 lmdb" |
+| `SQL_DRIVER_ODBC_VER` | 77 | "03.80" | "03.80" |
+| `SQL_DBMS_NAME` | 17 | "x64base experimental SQL" | "x64base experimental SQL" |
+| `SQL_DBMS_VER` | 18 | "00.03.0004 nolmdb" | "00.03.0004 lmdb" |
+| `SQL_DATA_SOURCE_READ_ONLY` | 25 | "Y" | "Y" |
+| `SQL_ACCESSIBLE_TABLES` | 19 | "Y" | "Y" |
+| `SQL_PROCEDURES` | 21 | "N" | "N" |
+| `SQL_CURSOR_COMMIT_BEHAVIOR` | 23 | SQL_CB_PRESERVE | SQL_CB_PRESERVE |
+| `SQL_DEFAULT_TXN_ISOLATION` | 26 | READ_COMMITTED | READ_COMMITTED |
+| `SQL_IDENTIFIER_QUOTE_CHAR` | 29 | " " | " " |
+| `SQL_MAX_COLUMN_NAME_LEN` | 30 | 128 | 128 |
+| `SQL_MAX_TABLE_NAME_LEN` | 35 | 128 | 128 |
+| `SQL_MULT_RESULT_SETS` | 36 | "Y" | "Y" |
+| `SQL_MULTIPLE_ACTIVE_TXN` | 37 | "Y" | "Y" |
+| `SQL_OUTER_JOINS` | 38 | "N" | "N" |
+| `SQL_SCROLL_OPTIONS` | 44 | FORWARD_ONLY | FORWARD_ONLY |
+| `SQL_TXN_CAPABLE` | 46 | SQL_TC_DML | SQL_TC_DML |
+| `SQL_CONVERT_FUNCTIONS` | 48 | 0 | 0 |
+| `SQL_NUMERIC_FUNCTIONS` | 49 | 0 | 0 |
+| `SQL_STRING_FUNCTIONS` | 50 | 0 | 0 |
+| `SQL_TIMEDATE_FUNCTIONS` | 52 | 0 | 0 |
+| `SQL_TXN_ISOLATION_OPTION` | 72 | READ_COMMITTED | READ_COMMITTED |
+| `SQL_CORRELATION_NAME` | 74 | SQL_CN_ANY | SQL_CN_ANY |
+| `SQL_NON_NULLABLE_COLUMNS` | 75 | SQL_NNC_NULL | SQL_NNC_NULL |
+| `SQL_GETDATA_EXTENSIONS` | 81 | ANY_COLUMN|ANY_ORDER|BOUND | ANY_COLUMN|ANY_ORDER|BOUND |
+| `SQL_NULL_COLLATION` | 85 | SQL_NC_LOW | SQL_NC_LOW |
+| `SQL_ALTER_TABLE` | 86 | none | none |
+| `SQL_GROUP_BY` | 88 | SQL_GB_GROUP_BY_CONTAINS_SELECT | SQL_GB_GROUP_BY_CONTAINS_SELECT |
+| `SQL_SUBQUERIES` | 95 | IN | IN |
+| `SQL_SQL_CONFORMANCE` | 118 | SQL92_ENTRY | SQL92_ENTRY |
+| `SQL_CREATE_TABLE` | 132 | none | none |
+| `SQL_DROP_TABLE` | 141 | none | none |
+| `SQL_FORWARD_ONLY_CURSOR_ATTRIBUTES1` | 146 | 1 | 1 |
+| `SQL_ODBC_INTERFACE_CONFORMANCE` | 152 | SQL_OIC_CORE | SQL_OIC_CORE |
+| `SQL_PARAM_ARRAY_ROW_COUNTS` | 153 | 2 | 2 |
+| `SQL_SQL92_PREDICATES` | 160 | 4100 | 4100 |
+| `SQL_STATIC_CURSOR_ATTRIBUTES1` | 167 | 0 | 0 |
+| `SQL_AGGREGATE_FUNCTIONS` | 169 | none | none |
+| `SQL_INSERT_STATEMENT` | 172 | INSERT_LITERALS | INSERT_LITERALS |
+| `SQL_CURSOR_SENSITIVITY` | 10001 | 1 | 1 |
+| `SQL_DESCRIBE_PARAMETER` | 10002 | "Y" | "Y" |
+| `SQL_CATALOG_NAME` | 10003 | "N" | "N" |
+| `SQL_ASYNC_MODE` | 10021 | SQL_AM_NONE | SQL_AM_NONE |
+
+### Appendix C: probes not passing in the cited runs
+
+- nolmdb `cli.memo-accented-ansi-then-odbc`: EXPECTED-RED. Observed: SQL_SUCCESS [22018]; rows=1; first=<SQL_ERROR>; check=-1; files unchanged; memo census PASS
+- nolmdb `read.memo-blank-slot`: EXPECTED-RED. Observed: SQL_ERROR [HY000]; check=-1; files unchanged; memo census PASS
+- nolmdb `write.memo-blank-slot-prev`: EXPECTED-RED. Observed: SQL_SUCCESS; rows=1; first=2 | first write; check=1; files changed; memo census PASS
+- nolmdb `write.memo-wchar-nonascii`: EXPECTED-RED. Observed: SQL_ERROR [22018]; check=-1; files unchanged; memo census PASS
+- lmdb `cli.memo-accented-ansi-then-odbc`: EXPECTED-RED. Observed: SQL_SUCCESS [22018]; rows=1; first=<SQL_ERROR>; check=-1; files unchanged; memo census PASS
+- lmdb `read.memo-blank-slot`: EXPECTED-RED. Observed: SQL_ERROR [HY000]; check=-1; files unchanged; memo census PASS
+- lmdb `write.memo-blank-slot-prev`: EXPECTED-RED. Observed: SQL_SUCCESS; rows=1; first=2 | first write; check=1; files changed; memo census PASS
+- lmdb `write.memo-wchar-nonascii`: EXPECTED-RED. Observed: SQL_ERROR [22018]; check=-1; files unchanged; memo census PASS
+
+### How this page is made
+
+Run on Windows, in 64-bit PowerShell 7 (`C:\Program Files\PowerShell\7\pwsh.exe`):
+
+```powershell
+cd <repo>
+& 'C:\Program Files\PowerShell\7\pwsh.exe' -NoProfile -File .\tools\odbc_inspect\capabilities\Get-OdbcCapabilities.ps1
+& 'C:\Program Files\PowerShell\7\pwsh.exe' -NoProfile -File .\tools\odbc_inspect\Invoke-OdbcRegression.ps1
+python tools\odbc_inspect\odbc_capability_matrix.py snapshot
+python tools\odbc_inspect\odbc_capability_matrix.py write
+```
+
+`python tools\odbc_inspect\odbc_capability_matrix.py check` fails when this page
+no longer matches its inputs, or when a cited limit or client record stopped
+being true (for example, the driver gained `ConfigDSN`). The row map is
+`tools/odbc_inspect/capabilities/capability_rows.json`; the client list is
+`tools/odbc_inspect/capabilities/odbc_clients.csv`.
+<!-- MAN:END id=user-odbc-capability-matrix -->
 
 <!-- MAN:BEGIN id=user-workspaces-and-minidbs gen=authored src=docs/manuals/user/workspaces-and-minidbs.md -->
 ## Workspaces and MiniDBs
@@ -3624,18 +3947,22 @@ BBS READ board.lounge LAST 3
 ```text
 . BOARD board.lounge  threads=1  posts=1
   [thread 4] grand-opening
-    #4 (thr 4) first post in The Lounge
+    #4 (thr 4) member.ai.grok.xai: first post in The Lounge
 ```
 
 - The first line counts what is listed below it: `threads=` is every thread
   on the board, `posts=` is the posts shown, which `LAST n` caps.
 - `[thread n] subject` lines list the threads; `(closed)` marks a closed one.
-- `#n (thr t) text` lines are the posts: post number, its thread, the body.
-  `[system]` marks a post the engine wrote itself;
+- `#n (thr t) member: text` lines are the posts: post number, its thread, the
+  member who wrote it, the body. An author the identity catalog does not know
+  shows as `member#<id>`. `[system]` marks a post the engine wrote itself;
   `[unattributed history]` marks an old post from before posts were signed.
+  Neither of those two shows a member name.
 - `LAST n` shows only the newest n posts **but still lists every thread**, so
   `threads=2  posts=1` after `LAST 1` is expected, not a lost post.
-  `THREAD <id>` shows one thread's posts.
+  `THREAD <id>` shows one thread: its own title line and its posts, and the
+  first line says how much of the board that is, for example
+  `BOARD board.worklog  showing 1 of 35 threads  posts=2`.
 
 ### 4. Post
 
@@ -4040,6 +4367,20 @@ Prove with runtime.
 Assemble with manuals.
 Publish to website as an attached view.
 ```
+
+### Figures
+
+![Important documents evidence spine](../../../../assets/diagrams/rendered/important-documents-evidence-spine-v2.svg)
+
+*Figure DEV-00.1 -- Important documents evidence spine.* Source: `labtalk/diagrams/important_documents_evidence_spine_v2.mmd` (mermaid). Proof: governance-derived, reviewed. Matrix row `DIAG-EVIDSPINE-023`.
+
+![Manual / website artifact authority gates](../../../../../../labtalk/diagrams/important-documents-authority-gates.svg)
+
+*Figure DEV-00.2 -- Manual / website artifact authority gates.* Source: `labtalk/diagrams/important-documents-authority-gates.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-AUTHGATES-024`.
+
+![Runtime proof loop](../../../../assets/diagrams/readback_proof_loop_v1.svg)
+
+*Figure DEV-00.3 -- Runtime proof loop.* Source: `docs/manuals/assets/diagrams/readback_proof_loop_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-PROOFLOOP-038`.
 <!-- MAN:END id=dev-00 -->
 
 <!-- MAN:BEGIN id=dev-01 gen=authored src=docs/manuals/developer/dev/dev-01-project-identity.md -->
@@ -4096,6 +4437,12 @@ Observed META evidence:
 - META.SYSHELP: 8 records
 
 These counts are identity evidence: HELP is broad and richly mined; META is semantic and seeded but currently narrower.
+
+### Figures
+
+![x64base / DotTalk++ campus relationship map](../../../../assets/diagrams/rendered/x64base-dottalkpp-campus-relationship-map-v1.svg)
+
+*Figure DEV-01.1 -- x64base / DotTalk++ campus relationship map.* Source: `labtalk/diagrams/x64base_dottalkpp_campus_relationship_map_v1.mmd` (mermaid). Proof: source-derived, reviewed. Matrix row `DIAG-CAMPUSREL-013`.
 <!-- MAN:END id=dev-01 -->
 
 <!-- MAN:BEGIN id=dev-02 gen=authored src=docs/manuals/developer/dev/dev-02-build-and-runtime-layout.md -->
@@ -4313,6 +4660,16 @@ teaching, browsing, or application work.
 ### Short form
 
 DotTalk++ is a visible database runtime whose documentation and metadata systems are themselves part of the architecture.
+
+### Figures
+
+![DotTalk++ architecture layers](../../../../assets/diagrams/dottalkpp_architecture_layers_v1.svg)
+
+*Figure DEV-04.1 -- DotTalk++ architecture layers.* Source: `docs/manuals/assets/diagrams/dottalkpp_architecture_layers_v1.svg` (hand-svg). Proof: source-evidenced. Matrix row `DIAG-ARCHLAYERS-009`.
+
+![x64base / DotTalk++ campus relationship map](../../../../assets/diagrams/rendered/x64base-dottalkpp-campus-relationship-map-v1.svg)
+
+*Figure DEV-04.2 -- x64base / DotTalk++ campus relationship map.* Source: `labtalk/diagrams/x64base_dottalkpp_campus_relationship_map_v1.mmd` (mermaid). Proof: source-derived, reviewed. Matrix row `DIAG-CAMPUSREL-013`.
 <!-- MAN:END id=dev-04 -->
 
 <!-- MAN:BEGIN id=dev-05 gen=authored src=docs/manuals/developer/dev/dev-05-command-system.md -->
@@ -4545,6 +4902,12 @@ spine:
 
 Do not copy command truth back from the website into the manual when the source
 project already owns that truth.
+
+### Figures
+
+![Command reference harvest](../../../../assets/diagrams/command_reference_harvest_v1.svg)
+
+*Figure DEV-05.1 -- Command reference harvest.* Source: `docs/manuals/assets/diagrams/command_reference_harvest_v1.svg` (svg-template). Proof: source-evidenced. Matrix row `DIAG-CMDAUTH-004`.
 <!-- MAN:END id=dev-05 -->
 
 <!-- MAN:BEGIN id=dev-06 gen=authored src=docs/manuals/developer/dev/dev-06-dotscript.md -->
@@ -4624,6 +4987,12 @@ DbArea's authoritative cursor state is 64-bit (`_crn64`, `_rec_count64`, exposed
 ### Crosswalk target
 
 `table-command-crosswalk-v0.csv`
+
+### Figures
+
+![Work areas and cursor control](../../../../assets/diagrams/workareas_cursor_control_v1.svg)
+
+*Figure DEV-07.1 -- Work areas and cursor control.* Source: `docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg` (hand-svg). Proof: runtime-evidenced. Matrix row `DIAG-WORKAREA-008`.
 <!-- MAN:END id=dev-07 -->
 
 <!-- MAN:BEGIN id=dev-08 gen=authored src=docs/manuals/developer/dev/dev-08-dbf-x32-x64-formats.md -->
@@ -4735,6 +5104,16 @@ So the current recommended proof strategy is:
   boundaries
 - treat single-field oversize ambitions as a later parser-path enhancement, not
   as a refutation of the current x64 geometry work
+
+### Figures
+
+![Trinity headers](../../../../assets/diagrams/trinity_headers_v1.svg)
+
+*Figure DEV-08.1 -- Trinity headers.* Source: `docs/manuals/assets/diagrams/trinity_headers_v1.svg` (hand-svg). Proof: runtime-evidenced. Matrix row `DIAG-X64GEOM-005`.
+
+![Self-describing x64 DBF](../../../../assets/diagrams/x64_self_describing_dbf_v1.svg)
+
+*Figure DEV-08.2 -- Self-describing x64 DBF.* Source: `docs/manuals/assets/diagrams/x64_self_describing_dbf_v1.svg` (hand-svg). Proof: source-evidenced. Matrix row `DIAG-X64SELFDESC-006`.
 <!-- MAN:END id=dev-08 -->
 
 <!-- MAN:BEGIN id=dev-09 gen=authored src=docs/manuals/developer/dev/dev-09-indexing-inx-cnx-cdx-lmdb.md -->
@@ -4834,6 +5213,12 @@ Reported active order must agree with actual traversal order before marking an o
 ### Crosswalk target
 
 `index-command-crosswalk-v0.csv`
+
+### Figures
+
+![Index order: CDX and LMDB](../../../../assets/diagrams/index_order_cdx_lmdb_v1.svg)
+
+*Figure DEV-09.1 -- Index order: CDX and LMDB.* Source: `docs/manuals/assets/diagrams/index_order_cdx_lmdb_v1.svg` (hand-svg). Proof: runtime-evidenced. Matrix row `DIAG-INDEXARCH-007`.
 <!-- MAN:END id=dev-09 -->
 
 <!-- MAN:BEGIN id=dev-10 gen=authored src=docs/manuals/developer/dev/dev-10-memo-system.md -->
@@ -4874,6 +5259,12 @@ metadata alignment should mature through SYSFLDDIC, SYSMSG, SYSCMD, SYSARGS, and
 ### Crosswalk target
 
 `memo-system-crosswalk-v0.csv`
+
+### Figures
+
+![x64 memo DTX sidecar](../../../../assets/diagrams/memo_dtx_sidecar_v1.svg)
+
+*Figure DEV-10.1 -- x64 memo DTX sidecar.* Source: `docs/manuals/assets/diagrams/memo_dtx_sidecar_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-MEMODTX-037`.
 <!-- MAN:END id=dev-10 -->
 
 <!-- MAN:BEGIN id=dev-11 gen=authored src=docs/manuals/developer/dev/dev-11-expression-engine.md -->
@@ -4958,6 +5349,12 @@ REL ENUM is a meaningful metadata seed point
 - `workspace-relation-crosswalk-v0.csv`
 - `tuple-command-crosswalk-v0.csv`
 - `relation-proof-ledger-v0.md`
+
+### Figures
+
+![Work areas and cursor control](../../../../assets/diagrams/workareas_cursor_control_v1.svg)
+
+*Figure DEV-12.1 -- Work areas and cursor control.* Source: `docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg` (hand-svg). Proof: runtime-evidenced. Matrix row `DIAG-WORKAREA-008`.
 <!-- MAN:END id=dev-12 -->
 
 <!-- MAN:BEGIN id=dev-13 gen=authored src=docs/manuals/developer/dev/dev-13-browsers-and-tui.md -->
@@ -5064,6 +5461,12 @@ must be repaired.
 - `SYSARGS`
 - `SYSMSG`
 - `SYSHELP`
+
+### Figures
+
+![Work areas and cursor control](../../../../assets/diagrams/workareas_cursor_control_v1.svg)
+
+*Figure DEV-13.1 -- Work areas and cursor control.* Source: `docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg` (hand-svg). Proof: runtime-evidenced. Matrix row `DIAG-WORKAREA-008`.
 <!-- MAN:END id=dev-13 -->
 
 <!-- MAN:BEGIN id=dev-14 gen=authored src=docs/manuals/developer/dev/dev-14-help-metadata-and-cmdhelpchk.md -->
@@ -5283,6 +5686,20 @@ Use them in this order:
 
 HELP is broad and richly populated. META is semantic and seeded but narrower.
 CMDHELPCHK validates reflected structure. Source verifies. Runtime proves.
+
+### Figures
+
+![Evidence to manual pipeline](../../../../assets/diagrams/evidence_to_manual_pipeline_v1.svg)
+
+*Figure DEV-14.1 -- Evidence to manual pipeline.* Source: `docs/manuals/assets/diagrams/evidence_to_manual_pipeline_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-SELFDOCCORE-001`.
+
+![HELP / SelfDoc context DFD](../../../../assets/diagrams/rendered/help-message-selfdoc-context-dfd-v1.svg)
+
+*Figure DEV-14.2 -- HELP / SelfDoc context DFD.* Source: `labtalk/diagrams/help_message_selfdoc_context_dfd_v1.mmd` (mermaid). Proof: source-derived-draft, reviewed. Matrix row `DIAG-HELPCTX-017`.
+
+![HELP / SelfDoc level 1 DFD](../../../../assets/diagrams/rendered/help-message-selfdoc-level1-dfd-v1.svg)
+
+*Figure DEV-14.3 -- HELP / SelfDoc level 1 DFD.* Source: `labtalk/diagrams/help_message_selfdoc_level1_dfd_v1.mmd` (mermaid). Proof: source-derived-draft, reviewed. Matrix row `DIAG-HELPL1-018`.
 <!-- MAN:END id=dev-14 -->
 
 <!-- MAN:BEGIN id=dev-15 gen=authored src=docs/manuals/developer/dev/dev-15-selfdoc-pipeline.md -->
@@ -5514,6 +5931,28 @@ Current relationship:
 
 The manual/website layer should therefore consume from SelfDoc-governed
 evidence, not invent a parallel prose-only truth.
+
+### Figures
+
+![Evidence to manual pipeline](../../../../assets/diagrams/evidence_to_manual_pipeline_v1.svg)
+
+*Figure DEV-15.1 -- Evidence to manual pipeline.* Source: `docs/manuals/assets/diagrams/evidence_to_manual_pipeline_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-SELFDOCCORE-001`.
+
+![Procedural curation: six coordinated lanes](../../../../../../labtalk/diagrams/parallel-lanes-procedural-curation-v2.svg)
+
+*Figure DEV-15.2 -- Procedural curation: six coordinated lanes.* Source: `labtalk/diagrams/parallel-lanes-procedural-curation-v2.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-SDLCCURATION-003`.
+
+![MDO / manualgen publication dataflow](../../../../assets/diagrams/rendered/mdo_manualgen_publication_dataflow_v0.svg)
+
+*Figure DEV-15.3 -- MDO / manualgen publication dataflow.* Source: `labtalk/diagrams/mdo_manualgen_publication_dataflow_v0.mmd` (mermaid). Proof: generated-reviewed. Matrix row `DIAG-MDOFLOW-012`.
+
+![HELP / SelfDoc level 2: runtime](../../../../assets/diagrams/rendered/help-message-selfdoc-level2-runtime-dfd-v1.svg)
+
+*Figure DEV-15.4 -- HELP / SelfDoc level 2: runtime.* Source: `labtalk/diagrams/help_message_selfdoc_level2_runtime_dfd_v1.mmd` (mermaid). Proof: source-derived-draft, reviewed. Matrix row `DIAG-HELPL2RT-019`.
+
+![SelfDoc full-stack doc push DFD](../../../../assets/diagrams/rendered/selfdoc-full-stack-docpush-dfd-v1.svg)
+
+*Figure DEV-15.5 -- SelfDoc full-stack doc push DFD.* Source: `labtalk/diagrams/selfdoc_full_stack_docpush_dfd_v1.mmd` (mermaid). Proof: source-derived-draft, review-needed. Matrix row `DIAG-DOCPUSH-022`.
 <!-- MAN:END id=dev-15 -->
 
 <!-- MAN:BEGIN id=dev-16 gen=authored src=docs/manuals/developer/dev/dev-16-smoke-tests-and-canaries.md -->
@@ -5586,6 +6025,12 @@ Verified 2026-07-07 outcome:
 - Runtime proof is path-specific.
 - Canaries remain visible until closed with evidence.
 - Website/manual polish is not authority by itself.
+
+### Figures
+
+![Runtime proof loop](../../../../assets/diagrams/readback_proof_loop_v1.svg)
+
+*Figure DEV-16.1 -- Runtime proof loop.* Source: `docs/manuals/assets/diagrams/readback_proof_loop_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-PROOFLOOP-038`.
 <!-- MAN:END id=dev-16 -->
 
 <!-- MAN:BEGIN id=dev-17 gen=authored src=docs/manuals/developer/dev/dev-17-contributor-rules.md -->
@@ -5664,6 +6109,12 @@ GUI/TUI surfaces, and classroom artifacts:
 
 Accessibility gaps should be recorded as `GAP`, `REVIEW`, or `CANARY` rather
 than hidden behind polished publication copy.
+
+### Figures
+
+![Command reference harvest](../../../../assets/diagrams/command_reference_harvest_v1.svg)
+
+*Figure DEV-17.1 -- Command reference harvest.* Source: `docs/manuals/assets/diagrams/command_reference_harvest_v1.svg` (svg-template). Proof: source-evidenced. Matrix row `DIAG-CMDAUTH-004`.
 <!-- MAN:END id=dev-17 -->
 
 <!-- MAN:BEGIN id=dev-18 gen=authored src=docs/manuals/developer/dev/dev-18-known-red-paths.md -->
@@ -5847,6 +6298,36 @@ Additional seeded family-to-section map:
 docs/manuals/developer/manualgen/reports/help-topic-to-manual-section-map-v1.csv
 docs/manuals/developer/manualgen/reports/help-topic-to-website-section-map-v1.csv
 ```
+
+### Figures
+
+![Evidence to manual pipeline](../../../../assets/diagrams/evidence_to_manual_pipeline_v1.svg)
+
+*Figure DEV-19.1 -- Evidence to manual pipeline.* Source: `docs/manuals/assets/diagrams/evidence_to_manual_pipeline_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-SELFDOCCORE-001`.
+
+![Procedural curation: six coordinated lanes](../../../../../../labtalk/diagrams/parallel-lanes-procedural-curation-v2.svg)
+
+*Figure DEV-19.2 -- Procedural curation: six coordinated lanes.* Source: `labtalk/diagrams/parallel-lanes-procedural-curation-v2.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-SDLCCURATION-003`.
+
+![MDO / manualgen publication dataflow](../../../../assets/diagrams/rendered/mdo_manualgen_publication_dataflow_v0.svg)
+
+*Figure DEV-19.3 -- MDO / manualgen publication dataflow.* Source: `labtalk/diagrams/mdo_manualgen_publication_dataflow_v0.mmd` (mermaid). Proof: generated-reviewed. Matrix row `DIAG-MDOFLOW-012`.
+
+![HELP / SelfDoc level 2: promotion](../../../../assets/diagrams/rendered/help-message-selfdoc-level2-promotion-dfd-v1.svg)
+
+*Figure DEV-19.4 -- HELP / SelfDoc level 2: promotion.* Source: `labtalk/diagrams/help_message_selfdoc_level2_promotion_dfd_v1.mmd` (mermaid). Proof: source-derived-draft, reviewed. Matrix row `DIAG-HELPL2PR-020`.
+
+![SelfDoc full-stack doc push DFD](../../../../assets/diagrams/rendered/selfdoc-full-stack-docpush-dfd-v1.svg)
+
+*Figure DEV-19.5 -- SelfDoc full-stack doc push DFD.* Source: `labtalk/diagrams/selfdoc_full_stack_docpush_dfd_v1.mmd` (mermaid). Proof: source-derived-draft, review-needed. Matrix row `DIAG-DOCPUSH-022`.
+
+![Manual family](../../../../assets/diagrams/manual_family_v1.svg)
+
+*Figure DEV-19.6 -- Manual family.* Source: `docs/manuals/assets/diagrams/manual_family_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-MANFAMILY-039`.
+
+![Manual maturity model (M0-M6)](../../../../assets/diagrams/maturity_model_v1.svg)
+
+*Figure DEV-19.7 -- Manual maturity model (M0-M6).* Source: `docs/manuals/assets/diagrams/maturity_model_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-MATURITY-040`.
 <!-- MAN:END id=dev-19 -->
 
 <!-- MAN:BEGIN id=dev-20 gen=authored src=docs/manuals/developer/dev/dev-20-semantic-field-hooks-and-pronouns.md -->
@@ -7267,6 +7748,16 @@ inventory of what the site already says, not an outline anyone has agreed to.
 
 The anchor stays at its recorded state. Creating a file does not create
 evidence, and this chapter asserts nothing that could be proved or disproved.
+
+### Figures
+
+![Record and table locking lifecycle](../../../../assets/diagrams/locking_lifecycle_v1.svg)
+
+*Figure DEV-25.1 -- Record and table locking lifecycle.* Source: `docs/manuals/assets/diagrams/locking_lifecycle_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-LOCKING-035`.
+
+![Table buffering, commit and rollback](../../../../assets/diagrams/table_buffer_commit_rollback_v1.svg)
+
+*Figure DEV-25.2 -- Table buffering, commit and rollback.* Source: `docs/manuals/assets/diagrams/table_buffer_commit_rollback_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-BUFFER-036`.
 <!-- MAN:END id=dev-25 -->
 
 <!-- MAN:BEGIN id=dev-26 gen=authored src=docs/manuals/developer/dev/dev-26-in-memory-databases-ram-dbf-and-vdisk.md -->
@@ -7554,6 +8045,24 @@ inventory of what the site already says, not an outline anyone has agreed to.
 
 Both anchors stay at their recorded state. Creating a file does not create
 evidence, and this chapter asserts nothing that could be proved or disproved.
+
+### Figures
+
+![AI Portal ERD](../../../../assets/diagrams/rendered/ai-portal-erd-v1.svg)
+
+*Figure DEV-31.1 -- AI Portal ERD.* Source: `labtalk/diagrams/ai_portal_erd_v1.mmd` (mermaid). Proof: source-derived, review-needed. Matrix row `DIAG-PORTALERD-025`.
+
+![AI Portal DFD](../../../../assets/diagrams/rendered/ai-portal-dfd-v1.svg)
+
+*Figure DEV-31.2 -- AI Portal DFD.* Source: `labtalk/diagrams/ai_portal_dfd_v1.mmd` (mermaid). Proof: source-derived, review-needed. Matrix row `DIAG-PORTALDFD-026`.
+
+![AI Portal PFD](../../../../assets/diagrams/rendered/ai-portal-pfd-v1.svg)
+
+*Figure DEV-31.3 -- AI Portal PFD.* Source: `labtalk/diagrams/ai_portal_pfd_v1.mmd` (mermaid). Proof: source-derived, review-needed. Matrix row `DIAG-PORTALPFD-027`.
+
+![Frontal memory architecture](../../../../../../labtalk/diagrams/frontal-mem-architecture-v1.svg)
+
+*Figure DEV-31.4 -- Frontal memory architecture.* Source: `labtalk/diagrams/frontal-mem-architecture-v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-FRONTALMEM-028`.
 <!-- MAN:END id=dev-31 -->
 
 <!-- MAN:BEGIN id=dev-32 gen=authored src=docs/manuals/developer/dev/dev-32-naming-conventions.md -->
@@ -9298,6 +9807,24 @@ No count is stated above; each is one command away. Run from the clone root in
 | `MANIFEST.txt` freshness | `& $py12 tools/staging/generate_public_manifest.py --check` |
 | Hooks installed in staging | `Get-ChildItem <staging>\.git\hooks` |
 | Build-matrix drift | `pwsh -NoProfile -File docs/manuals/developer/evidence/dev-39/build_matrix_drift.ps1` |
+
+### Figures
+
+![x64base.com site architecture](../../../../assets/diagrams/rendered/x64base-com-site-architecture-v1.svg)
+
+*Figure DEV-39.1 -- x64base.com site architecture.* Source: `labtalk/diagrams/x64base_com_site_architecture_v1.mmd` (mermaid). Proof: source-derived, reviewed. Matrix row `DIAG-SITEX64-014`.
+
+![dottalkpp.com site architecture](../../../../assets/diagrams/rendered/dottalkpp-com-site-architecture-v1.svg)
+
+*Figure DEV-39.2 -- dottalkpp.com site architecture.* Source: `labtalk/diagrams/dottalkpp_com_site_architecture_v1.mmd` (mermaid). Proof: source-derived, reviewed. Matrix row `DIAG-SITEDTPP-015`.
+
+![Public sites connection](../../../../assets/diagrams/rendered/x64base-dottalkpp-public-sites-connection-v1.svg)
+
+*Figure DEV-39.3 -- Public sites connection.* Source: `labtalk/diagrams/x64base_dottalkpp_public_sites_connection_v1.mmd` (mermaid). Proof: source-derived, reviewed. Matrix row `DIAG-SITECONN-016`.
+
+![DotTalk++ runtime promotion path](../../../../assets/diagrams/rendered/dottalk-runtime-promotion-path-v2.svg)
+
+*Figure DEV-39.4 -- DotTalk++ runtime promotion path.* Source: `labtalk/diagrams/dottalk_runtime_promotion_path_v2.mmd` (mermaid). Proof: contract-derived, reviewed. Matrix row `DIAG-PROMOPATH-021`.
 <!-- MAN:END id=dev-39 -->
 
 <!-- MAN:BEGIN id=dev-40 gen=authored src=docs/manuals/developer/dev/dev-40-gates-and-jobs.md -->
@@ -9740,6 +10267,12 @@ because with staged paths the working-tree gate may run the pending test suite,
 which is not read-only. It runs the weekly audit with `--no-drift` and no notify
 flag, so nothing is posted or mailed. Never run `--install-hook`,
 `refresh-tier0.ps1` or `run_daily_reports.py` to measure: each writes.
+
+### Figures
+
+![Manual / website artifact authority gates](../../../../../../labtalk/diagrams/important-documents-authority-gates.svg)
+
+*Figure DEV-40.1 -- Manual / website artifact authority gates.* Source: `labtalk/diagrams/important-documents-authority-gates.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-AUTHGATES-024`.
 <!-- MAN:END id=dev-40 -->
 
 <!-- MAN:BEGIN id=dev-41 gen=authored src=docs/manuals/developer/dev/dev-41-pydottalk.md -->
@@ -21531,7 +22064,7 @@ if ($LASTEXITCODE -ne 0) { throw 'DDICT regression failed.' }
 Select-String -Path "$run\regression.log" -Pattern 'FIXTURES|PASS TOTAL|tests passed'
 ```
 
-The [native regression](https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/src/tests/test_ddict_catalog_view.cpp) creates
+The [native regression](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/src/tests/test_ddict_catalog_view.cpp) creates
 disposable x64 DBFs with the engine's writer and native DTX memos. It checks a
 long physical filename, a different long logical table name, long field names
 sharing the first ten characters, wide values, both catalog families, qualified
@@ -21557,7 +22090,7 @@ Inspector exit 0 means its checks passed; 2 means review diagnostics; 1 means
 failure. This is a read-only inspection, not a repair. Presence and row counts
 do not establish freshness or valid references. The October 9 baseline found
 missing memo payloads, space-filled native memo links, and unresolved relation
-endpoints. See the [dated proof](https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/docs/maintenance/reviews/DDICT_CATALOG_VIEW_IMPLEMENTATION_2026-10-09.md).
+endpoints. See the [dated proof](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/docs/maintenance/reviews/DDICT_CATALOG_VIEW_IMPLEMENTATION_2026-10-09.md).
 Re-measure these findings; do not bake those counts into a permanent test.
 
 ### 5. Report tables, fields and objects
@@ -21678,7 +22211,7 @@ uses its compiled registry. `--no-source` suppresses the ordinary fact harvest,
 not the seed export work. The source-root filter does not constrain SYSARGS or
 SYSFUNC. Validate SYSARGS with `validate_sysargs_candidate.py` and pass the
 SYSCMD candidate from the same invocation using `--syscmd-candidate`.
-Review the [metacollect runbook](https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/docs/maintenance/lanes/full_stack_documentation/METACOLLECT_RUNBOOK_V1.md)
+Review the [metacollect runbook](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/docs/maintenance/lanes/full_stack_documentation/METACOLLECT_RUNBOOK_V1.md)
 before importing. SYSCMD/SYSFUNC/SYSARGS describe command/function/argument
 metadata; they do not populate DDICT object and evidence tables automatically.
 
@@ -21719,7 +22252,7 @@ manual does not rebuild MAN* tables or generated Word/PDF/publication bundles.
 
 There is no verified single end-to-end DDICT refresh command. The historical
 orchestrator can emit planned or blocked stages; those reports do not mean it
-rebuilt a catalog. Use the [tool guide](https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/tools/datadict/README.md) to choose
+rebuilt a catalog. Use the [tool guide](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/tools/datadict/README.md) to choose
 the exact extractor, reconciliation or promotion stage needed for a specific
 source and destination.
 
@@ -21791,34 +22324,40 @@ validated dictionary candidate; it does not accept or publish either.
 The website candidate producer is
 `tools/fullstack_docs/build_ddict_website_candidate.py --out <new-directory>`.
 It reads the current dictionary pointer and produces internal candidates only.
-See the [feed contract](https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/docs/datadict/contracts/DDICT_FEED_CONTRACT_V1.md) for identity, memo,
+See the [feed contract](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/docs/datadict/contracts/DDICT_FEED_CONTRACT_V1.md) for identity, memo,
 freshness and promotion rules. SYSARGS candidate v2 now uses
 `ARG:COMMAND:<owner>:<KEYWORD|PLACEHOLDER>:<name>`; existing live IDs are unchanged.
 
 ### Source and proof map
 
-- [DDICT command](https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/src/cli/cmd_ddict.cpp), `cmd_DDICT` and report functions.
-- [Shared catalog view](https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/src/datadict/ddict_catalog_view.cpp), schema and memo adapter.
-- [Collector entrypoint](https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/src/tools/metacollect_main.cpp) and
-  [collector](https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/src/meta/metacollect.cpp), flags and independent export scopes.
-- [CMDHELP](https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/src/cli/cmdhelp.cpp) and
-  [CMDHELPCHK](https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/src/cli/command_helpchk.cpp), candidate build and validation.
-- [MANUAL](https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/src/cli/cmd_manual.cpp), runtime catalog reports.
+- [DDICT command](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/src/cli/cmd_ddict.cpp), `cmd_DDICT` and report functions.
+- [Shared catalog view](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/src/datadict/ddict_catalog_view.cpp), schema and memo adapter.
+- [Collector entrypoint](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/src/tools/metacollect_main.cpp) and
+  [collector](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/src/meta/metacollect.cpp), flags and independent export scopes.
+- [CMDHELP](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/src/cli/cmdhelp.cpp) and
+  [CMDHELPCHK](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/src/cli/command_helpchk.cpp), candidate build and validation.
+- [MANUAL](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/src/cli/cmd_manual.cpp), runtime catalog reports.
 - [October 9 regression evidence](../../../../../maintenance/reviews/DDICT_RECIPE_REGRESSION_2026-10-09.json).
 
 Commands are source-evidenced unless a linked proof records their execution.
 Candidate generation and live catalog promotion were not performed to write
 this chapter. The regression runs native x64base against disposable fixtures.
+
+### Figures
+
+![Database ecology schema catalog](../../../../assets/diagrams/rendered/database-ecology-schema-catalog-v1.svg)
+
+*Figure art-ddict-recipes.1 -- Database ecology schema catalog.* Source: `labtalk/diagrams/database_ecology_schema_catalog_v1.mmd` (mermaid). Proof: source-observed, review-needed. Matrix row `DIAG-DDECOLOGY-029`.
 <!-- MAN:END id=art-ddict-recipes -->
 
 <!-- MAN:BEGIN id=diagrams-from-matrix gen=assembler:diagrams src=diagram_matrix -->
 ## Diagrams
 
-11 promoted diagrams bound from the attachment matrix (`docs/manuals/assets/diagrams/diagram_attachment_matrix_v1.csv`), each placed at its manual target and carrying its proof level.
+34 promoted diagrams bound from the attachment matrix (`docs/manuals/assets/diagrams/diagram_attachment_matrix_v1.csv`), each placed at its manual target and carrying its proof level.
 
 | Diagram | Source asset | Manual target | Proof |
 | --- | --- | --- | --- |
-| `DIAG-SELFDOCCORE-001` | `docs/manuals/assets/diagrams/evidence_to_manual_pipeline_v1.svg` | DEV-14; DEV-15; DEV-19 | generated-reviewed |
+| `DIAG-SELFDOCCORE-001` | `docs/manuals/assets/diagrams/evidence_to_manual_pipeline_v1.svg; labtalk/diagrams/selfdoc-feed-pipeline-map-v2.svg` | DEV-14; DEV-15; DEV-19 | generated-reviewed |
 | `DIAG-SDLCCURATION-003` | `labtalk/diagrams/parallel-lanes-procedural-curation-v2.svg` | DEV-15; DEV-19 | generated-reviewed |
 | `DIAG-CMDAUTH-004` | `docs/manuals/assets/diagrams/command_reference_harvest_v1.svg` | DEV-05; DEV-17 | source-evidenced |
 | `DIAG-X64GEOM-005` | `docs/manuals/assets/diagrams/trinity_headers_v1.svg` | DEV-08 | runtime-evidenced |
@@ -21827,8 +22366,31 @@ this chapter. The regression runs native x64base against disposable fixtures.
 | `DIAG-WORKAREA-008` | `docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg` | DEV-07; DEV-12; DEV-13 | runtime-evidenced |
 | `DIAG-ARCHLAYERS-009` | `docs/manuals/assets/diagrams/dottalkpp_architecture_layers_v1.svg` | DEV-04 | source-evidenced |
 | `DIAG-LABCAMPUS-010` | `labtalk/diagrams/labtalk_campus_map_v0.svg` | DEV-19 references only | generated-reviewed |
-| `DIAG-LABPROOF-011` | `labtalk/diagrams/labtalk_proof_path_v0.svg` | DEV-19 references only | generated-reviewed |
+| `DIAG-LABPROOF-011` | `labtalk/diagrams/laboratory-campus-proof-path-v2.svg; labtalk/diagrams/labtalk_proof_path_v0.svg` | DEV-19 references only | generated-reviewed |
 | `DIAG-MDOFLOW-012` | `labtalk/diagrams/mdo_manualgen_publication_dataflow_v0.mmd` | DEV-15; DEV-19 | generated-reviewed |
+| `DIAG-CAMPUSREL-013` | `labtalk/diagrams/x64base_dottalkpp_campus_relationship_map_v1.mmd` | DEV-01; DEV-04 | source-derived, reviewed |
+| `DIAG-SITEX64-014` | `labtalk/diagrams/x64base_com_site_architecture_v1.mmd` | DEV-39 | source-derived, reviewed |
+| `DIAG-SITEDTPP-015` | `labtalk/diagrams/dottalkpp_com_site_architecture_v1.mmd` | DEV-39 | source-derived, reviewed |
+| `DIAG-SITECONN-016` | `labtalk/diagrams/x64base_dottalkpp_public_sites_connection_v1.mmd` | DEV-39 | source-derived, reviewed |
+| `DIAG-HELPCTX-017` | `labtalk/diagrams/help_message_selfdoc_context_dfd_v1.mmd` | DEV-14 | source-derived-draft, reviewed |
+| `DIAG-HELPL1-018` | `labtalk/diagrams/help_message_selfdoc_level1_dfd_v1.mmd` | DEV-14 | source-derived-draft, reviewed |
+| `DIAG-HELPL2RT-019` | `labtalk/diagrams/help_message_selfdoc_level2_runtime_dfd_v1.mmd` | DEV-15 | source-derived-draft, reviewed |
+| `DIAG-HELPL2PR-020` | `labtalk/diagrams/help_message_selfdoc_level2_promotion_dfd_v1.mmd` | DEV-19 | source-derived-draft, reviewed |
+| `DIAG-PROMOPATH-021` | `labtalk/diagrams/dottalk_runtime_promotion_path_v2.mmd` | DEV-39 | contract-derived, reviewed |
+| `DIAG-DOCPUSH-022` | `labtalk/diagrams/selfdoc_full_stack_docpush_dfd_v1.mmd` | DEV-15; DEV-19 | source-derived-draft, review-needed |
+| `DIAG-EVIDSPINE-023` | `labtalk/diagrams/important_documents_evidence_spine_v2.mmd` | DEV-00 | governance-derived, reviewed |
+| `DIAG-PORTALERD-025` | `labtalk/diagrams/ai_portal_erd_v1.mmd` | DEV-31 | source-derived, review-needed |
+| `DIAG-PORTALDFD-026` | `labtalk/diagrams/ai_portal_dfd_v1.mmd` | DEV-31 | source-derived, review-needed |
+| `DIAG-PORTALPFD-027` | `labtalk/diagrams/ai_portal_pfd_v1.mmd` | DEV-31 | source-derived, review-needed |
+| `DIAG-DDECOLOGY-029` | `labtalk/diagrams/database_ecology_schema_catalog_v1.mmd` | art-ddict-recipes | source-observed, review-needed |
+| `DIAG-AUTHGATES-024` | `labtalk/diagrams/important-documents-authority-gates.svg` | DEV-00; DEV-40 | generated-reviewed |
+| `DIAG-FRONTALMEM-028` | `labtalk/diagrams/frontal-mem-architecture-v1.svg` | DEV-31 | generated-reviewed |
+| `DIAG-LOCKING-035` | `docs/manuals/assets/diagrams/locking_lifecycle_v1.svg` | DEV-25 | generated-reviewed |
+| `DIAG-BUFFER-036` | `docs/manuals/assets/diagrams/table_buffer_commit_rollback_v1.svg` | DEV-25 | generated-reviewed |
+| `DIAG-MEMODTX-037` | `docs/manuals/assets/diagrams/memo_dtx_sidecar_v1.svg` | DEV-10 | generated-reviewed |
+| `DIAG-PROOFLOOP-038` | `docs/manuals/assets/diagrams/readback_proof_loop_v1.svg` | DEV-00; DEV-16 | generated-reviewed |
+| `DIAG-MANFAMILY-039` | `docs/manuals/assets/diagrams/manual_family_v1.svg` | DEV-19 | generated-reviewed |
+| `DIAG-MATURITY-040` | `docs/manuals/assets/diagrams/maturity_model_v1.svg` | DEV-19 | generated-reviewed |
 <!-- MAN:END id=diagrams-from-matrix -->
 
 <!-- MAN:BEGIN id=bm-appendices gen=manualgen build-dry-run (section candidate) src=HELP reference + deferred-review sets -->
@@ -22074,6 +22636,9 @@ _To be authored._
 - [APPEND](#append)
 - [APPEND (command)](#cmd-append)
 - [Appendices](#appendices)
+- [Appendix A: SQLGetFunctions, as a client sees it](#appendix-a-sqlgetfunctions-as-a-client-sees-it)
+- [Appendix B: SQLGetInfo answers](#appendix-b-sqlgetinfo-answers)
+- [Appendix C: probes not passing in the cited runs](#appendix-c-probes-not-passing-in-the-cited-runs)
 - [Appendix — Working with AI: the Portal & Pseudo-Chat](#appendix--working-with-ai-the-portal--pseudo-chat)
 - [Architecture canaries](#architecture-canaries)
 - [Architecture seam families](#architecture-seam-families)
@@ -22132,6 +22697,7 @@ _To be authored._
 - [CANARY (command)](#cmd-canary)
 - [Canary classes](#canary-classes)
 - [Canary path](#canary-path)
+- [Capabilities](#capabilities)
 - [Caveats](#caveats)
 - [CDOW (function)](#function-reference)
 - [CDX](#cdx)
@@ -22146,6 +22712,7 @@ _To be authored._
 - [CHRISTMAS](#christmas)
 - [CHRISTMAS (command)](#cmd-christmas)
 - [CHRTRAN (function)](#function-reference)
+- [Clients](#clients)
 - [CLOSE](#close)
 - [CLOSE (command)](#cmd-close)
 - [CMDHELPCHK role](#cmdhelpchk-role)
@@ -22168,6 +22735,7 @@ _To be authored._
 - [COMMIT](#commit)
 - [COMMIT (command)](#cmd-commit)
 - [Common surprises (by design)](#common-surprises-by-design)
+- [Compliance summary](#compliance-summary)
 - [CONCAT](#concat)
 - [CONCAT (command)](#cmd-concat)
 - [CONCAT (function)](#function-reference)
@@ -22401,6 +22969,7 @@ _To be authored._
 - [HELP tables](#help-tables)
 - [HELP, Metadata, CMDHELPCHK & manualgen Alignment](#help-metadata-cmdhelpchk--manualgen-alignment)
 - [HELP/META evidence canaries](#helpmeta-evidence-canaries)
+- [How this page is made](#how-this-page-is-made)
 - [How to add to this page](#how-to-add-to-this-page)
 
 **I**
@@ -22512,6 +23081,7 @@ _To be authored._
 
 **O**
 
+- [ODBC Capability Matrix](#odbc-capability-matrix)
 - [Open architecture doctrine](#open-architecture-doctrine)
 - [Open architecture implications](#open-architecture-implications)
 - [Open index architecture](#open-index-architecture)
@@ -22835,6 +23405,7 @@ _To be authored._
 - [What reattaches on reopen](#what-reattaches-on-reopen)
 - [What the build produces](#what-the-build-produces)
 - [What this chapter must cover](#what-this-chapter-must-cover)
+- [Where the evidence comes from](#where-the-evidence-comes-from)
 - [Where to look next](#where-to-look-next)
 - [WHILE](#while)
 - [WHILE (command)](#cmd-while)
@@ -22863,7 +23434,7 @@ _To be authored._
 - [ZIP (command)](#cmd-zip)
 <!-- MAN:END id=bm-index -->
 
-<!-- MAN:APPEND id=bm-colophon at=2026-12-09T05:41:13Z -->
+<!-- MAN:APPEND id=bm-colophon at=2026-12-09T19:36:22Z -->
 ## Colophon — build provenance
 
 This manual assembled itself. The record below is emitted by the assembler
@@ -22873,11 +23444,11 @@ so the self-documentation claim is auditable end to end.
 | --- | --- |
 | Assembler | `manual-assembler/0.1.0 (MANUAL-ASSEMBLY M3)` |
 | Manifest | `tools/manualgen/manual_assembly_manifest.yaml` (dottalk.manual.assembly_manifest.v1) |
-| Parts assembled | 84 (of 84 declared) |
+| Parts assembled | 85 (of 85 declared) |
 | Greenfield parts generated | 8 |
-| Repository HEAD (context only) | `660948d5d` |
+| Repository HEAD (context only) | `09adad973` |
 | Python (build) | 3.12.9 (target 3.12) |
-| Build timestamp (UTC) | 2026-12-09T05:41:12Z |
+| Build timestamp (UTC) | 2026-12-09T19:36:22Z |
 | Machine | n/a — n/a |
 | Accepted reader baseline | `EA2E12A9D3E1` |
 <!-- MAN:END id=bm-colophon -->

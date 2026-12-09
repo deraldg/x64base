@@ -8,11 +8,11 @@ from source by the [manifest-driven assembler](/docs/dev/manual-assembly). The
 links are stable addresses, but stable does not mean automatically current: a
 new build replaces them only after its own acceptance gate.
 
-> **Staged snapshot:** generated 2026-12-09; 84 parts, 191 bound command pages,
-> and 33,900 lines. Built from source commit `660948d5d`; it replaces the
-> 2026-12-07 build (source `0fd77d74b`, 183 command pages) that these links served
-> before. That build was short eight accepted command pages that had gone missing
-> from the source tree; they were restored on 2026-12-07, so the count is back to 191. See
+> **Staged snapshot:** generated 2026-12-09; 85 parts, 191 bound command pages,
+> and 34,471 lines. Built from source commit `09adad973`; it replaces the earlier
+> 2026-12-09 build (source `660948d5d`), which bound 11 diagrams in a separate
+> section. This build places the diagrams as figures inside the chapters they
+> explain, the same diagrams the website pages show. See
 > [Documentation Progress](/docs/dev/documentation-progress).
 
 ## Read or download
@@ -35,11 +35,11 @@ diagrams:
 | Developer chapters | DEV-00 to DEV-43: evidence rules, build and source layout, architecture, the command system, the table engine and formats, indexing, memos, expressions, HELP and SelfDoc, primary keys, identity, the ODBC driver, the BBS daemon, promotion and gates, pydottalk and SQLsel internals |
 | Spine | Command reference (191 pages), function reference (80 functions harvested from source), SET family, error/message catalog |
 | Topic chapters | Tables & the data model, command dispatch, expressions, indexing, messages, HELP/metadata alignment, runtime evidence, VDISK and RAM DBF, identity and RBAC, runtime configuration, the data dictionary recipe book |
-| Diagrams | 11 promoted diagrams bound from the attachment matrix |
+| Figures | 34 promoted diagrams placed as 43 figures in their chapters (co-anchored with the website, each captioned with its editable source) |
 | Back matter | AI Portal appendix, glossary, index, and a colophon that records how the manual assembled itself |
 
-The staged 2026-12-09 assembly contains 84 parts, 33,900 lines, 2,853
-headings, and all 191 current command pages. Its HTML, Markdown, and 765-page
+The staged 2026-12-09 assembly contains 85 parts, 34,471 lines, 2,888
+headings, all 191 current command pages, and 43 figures. Its HTML, Markdown, and 818-page
 PDF are bound together by the build manifest; the website staging gate rejects a
 missing or stale companion format. In the website copy, machine-specific paths in
 command examples are replaced with placeholders such as `<repo>`; the repository
