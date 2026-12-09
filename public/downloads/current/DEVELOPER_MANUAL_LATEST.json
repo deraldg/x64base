@@ -42,5 +42,5 @@
       "sha256": "7E82751036F14A79503212D43E91F59FBE9712498788DFC224ACA814A3FD1E08"
     }
   ],
-  "assembler_note": "Manual content is exactly source commit 660948d5d. The assembler ran with one change not yet committed: the title table labels its two command-page counts apart (this build, and the accepted baseline)."
+  "assembler_note": "Manual content is exactly source commit 660948d5d. The assembler also carried the title-table change committed next as 5fc8457c4 (the two command-page counts, this build and the accepted baseline, labelled apart)."
 }
