@@ -19,6 +19,7 @@
 
 #include "identity/identity_repository.hpp"
 
+#include <cstdint>
 #include <string>
 
 namespace dottalk::identity {
@@ -64,6 +65,12 @@ void          identity_refresh_clock();
 // Portable-key lookups (return nullptr if absent).
 inline const TeamMember* find_member_by_key(const InMemoryIdentityStore& s, const std::string& key) {
     for (const auto& m : s.members) if (m.key == key) return &m;
+    return nullptr;
+}
+// Numeric-id lookup, read-only. BBS READ names a post's author through this (SYSPOST stores
+// AUTHORID, the member's numeric id); USER LIST reads the same store.
+inline const TeamMember* find_member_by_id(const InMemoryIdentityStore& s, std::uint64_t id) {
+    for (const auto& m : s.members) if (m.id.value() == id) return &m;
     return nullptr;
 }
 inline const Permission* find_permission_by_key(const InMemoryIdentityStore& s, const std::string& key) {

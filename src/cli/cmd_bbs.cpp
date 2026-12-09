@@ -57,6 +57,10 @@
 //   M1 -- no server, no egress, no crypto dependency. board.governance is a read-only view;
 //   post to it with USER REQUEST. Author identity binding landed in AIF-075 (posts are attributed
 //   to the acting member; the interactive path no longer writes author-zero).
+//   READ prints each post as "#<id> (thr <t>) <member.key>: <body>"; an id the identity
+//   store does not know prints member#<id>, author zero keeps [unattributed history] and the
+//   engine's guard post keeps [system]. READ ... THREAD <id> lists only that thread's title,
+//   and its header reads "showing 1 of <n> threads" (n = every thread on the board).
 //
 // risk:
 //   mutates_table_data: no
@@ -69,9 +73,11 @@
 // @dottalk.end
 
 #include "bbs/bbs_store.hpp"
+#include "bbs/bbs_read_view.hpp"    // BBS READ text view (THREAD title filter, author names)
 #include "bbs/bbs_server.hpp"       // M4: BBS SERVE
 #include "cli/command_output.hpp"
 #include "identity/identity_admin.hpp"  // AIF-075: agent_permitted + current_member (RBAC + attribution)
+#include "identity/identity_bootstrap.hpp"  // identity_store + find_member_by_id (READ author names)
 #include "xbase.hpp"
 
 #include <algorithm>
@@ -138,16 +144,13 @@ void do_read(std::istringstream& iss) {
     }
     std::vector<dottalk::bbs::Thread> threads; std::vector<dottalk::bbs::Post> posts; std::string err;
     if (!dottalk::bbs::read_board(dottalk::bbs::default_bbs_dir(), board, thread, last, threads, posts, err)) { print_info("BBS", err); return; }
-    print_line("BOARD " + board + "  threads=" + std::to_string(threads.size()) + "  posts=" + std::to_string(posts.size()));
-    for (const auto& t : threads)
-        print_line("  [thread " + std::to_string(t.id) + "] " + t.subject + (t.state == 2 ? "  (closed)" : ""));
-    for (const auto& p : posts) {
-        // AIF-075: quarantine-as-history. Author zero is a pre-fix unattributed record (a real
-        // authored post can no longer be written with author 0), so label it and never present it
-        // as authenticated. Non-destructive: the row is untouched.
-        const std::string tag = (p.author_id == 0) ? "  [unattributed history]" : "";
-        print_line("    #" + std::to_string(p.id) + " (thr " + std::to_string(p.thread_id) + ") " + p.body + tag);
-    }
+    // Author names resolve through the same in-memory identity store USER LIST reads.
+    const auto author_name = [](std::uint64_t id) -> std::string {
+        const auto* m = dottalk::identity::find_member_by_id(dottalk::identity::identity_store(), id);
+        return m ? m->key : std::string{};
+    };
+    for (const auto& line : dottalk::bbs::format_read_lines(board, threads, posts, thread, author_name))
+        print_line(line);
 }
 
 void do_post(std::istringstream& iss) {
