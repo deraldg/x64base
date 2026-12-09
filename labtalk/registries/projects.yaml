@@ -32,6 +32,36 @@ projects:
       Next gate is SQL context/results and read-only SELECT. No DSN installed,
       engine mutation, staging promotion or public release in the opening slice.
 
+  - id: project.x64base.mainframe
+    name: x64base on IBM mainframes (Linux on IBM Z first, z/OS later)
+    kind: pdlc_project
+    status: scoping
+    root: D:/code/ccode
+    owner: member.derald
+    initial_steward: member.ai.claude.cowork
+    owner_repo: deraldg/x64base
+    parent: project.x64base.runtime
+    upstream_authority: project.x64base.runtime
+    owning_lifecycle: dottalkpp_sdlc
+    sdlc_lane: design
+    related_aifs: [AIF-186]
+    lanes: [byte_order_boundary, golden_bytes, s390x_cross_build, qemu_test_rungs, cross_platform_files, ci_matrix, linuxone_confirmation, odbc_linux, zos_ebcdic]
+    docs:
+      - docs/maintenance/X64BASE_MAINFRAME_PORT_SCOPING_V1.md
+      - docs/maintenance/X64BASE_BUILD_MATRIX_V1.md
+    notes: >-
+      Owner 2026-12-09: a full, top-level lane for running x64base on IBM
+      mainframes, at the level of the ODBC and WAL lanes. First target Linux on
+      IBM Z (s390x, big-endian, unsigned char); native z/OS (EBCDIC) is a later
+      phase with its own scoping. Design: every on-disk integer little-endian,
+      explicit codecs at the format boundary, golden-bytes tests, files
+      byte-identical across platforms; LMDB containers platform-local and
+      rebuilt. Test path free and QEMU first (owner 2026-12-09): qemu-user and
+      an s390x cross compiler in WSL, then qemu-system-s390x, then the LinuxONE
+      Community Cloud; old PowerPC Macs an optional later rung. Engine-core
+      changes (phase M1) wait for the owner's scope check, ruling M-a.
+      Background work, no deadline. Rulings M-a..M-l open.
+
   - id: project.x64base.runtime
     name: x64base / DotTalk++ Runtime
     kind: runtime_project

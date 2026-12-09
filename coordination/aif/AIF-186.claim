@@ -1,0 +1,5 @@
+aif: AIF-186
+run_id: claude-mainframe-20261209
+member: member.ai.claude.cowork
+lane: x64base on IBM mainframes (Linux on IBM Z s390x first, z/OS later)
+claimed_utc: 2026-12-09T19:54:10Z
