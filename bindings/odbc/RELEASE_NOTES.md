@@ -325,7 +325,9 @@ SQL-text BEGIN/COMMIT/ROLLBACK. UPDATE or DELETE without WHERE.
   date column is refused `22007` instead.)
 - Datetime (T) columns can be written but not yet read.
 - Field names STATUS, STATE, PRICE, AMOUNT, BALANCE, GPA, AGE and DRIVER_AGE
-  carry engine-wide value rules (`23000`).
+  carry engine-wide value rules (`23000`). (Engine change 2026-12-09, AIF-184
+  P5: these hidden rules are retired; a field has a rule only when its own
+  database binds one. A driver built from that engine or later behaves so.)
 - The copy of the driver Excel loads (`C:\ProgramData\x64base\odbc`) is not
   updated by a build; copy the new DLL there from an elevated shell with
   Excel closed.

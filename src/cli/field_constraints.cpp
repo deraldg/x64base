@@ -105,50 +105,13 @@ static std::string describe_field(const xbase::DbArea& A, int field1)
     }
 }
 
-// Bootstrap catalog.
-// Later replacement seam: load this information from CDX/schema metadata.
-static std::optional<FieldConstraint> bootstrap_constraint_for_name(const std::string& upper_name)
-{
-    if (upper_name == "GPA") {
-        FieldConstraint c;
-        c.min_value = "0.00";
-        c.max_value = "4.00";
-        c.message = "GPA must be between 0.00 and 4.00";
-        return c;
-    }
-
-    if (upper_name == "AGE" || upper_name == "DRIVER_AGE") {
-        FieldConstraint c;
-        c.min_value = "16";
-        c.message = upper_name == "DRIVER_AGE"
-            ? "DRIVER_AGE must be 16 or greater"
-            : "AGE must be 16 or greater";
-        return c;
-    }
-
-    if (upper_name == "STATUS") {
-        FieldConstraint c;
-        c.enum_values = {"A", "I", "S"};
-        c.message = "STATUS must be one of A, I, S";
-        return c;
-    }
-
-    if (upper_name == "PRICE" || upper_name == "AMOUNT" || upper_name == "BALANCE") {
-        FieldConstraint c;
-        c.min_value = "0.00";
-        c.message = upper_name + " must be 0.00 or greater";
-        return c;
-    }
-
-    if (upper_name == "STATE") {
-        FieldConstraint c;
-        c.pattern = "^[A-Z][A-Z]$";
-        c.message = "STATE must be two uppercase letters";
-        return c;
-    }
-
-    return std::nullopt;
-}
+// The hidden bootstrap catalog that lived here -- rules keyed on bare field
+// names (GPA, AGE, DRIVER_AGE, STATUS, PRICE, AMOUNT, BALANCE, STATE) applied
+// to EVERY table that happened to carry the name -- was retired by AIF-184 P5
+// (2026-12-09). It governed 182 tables, wrongly for most of them (SYSUSER,
+// SYSPROOF, Chinook). A field now has a rule only when its own database binds
+// one (tables/<T>.rules or SYSRULEBIND). See
+// docs/maintenance/FIELD_RULES_PER_DATABASE_SCOPING_V1.md.
 
 static bool validate_enum(const FieldConstraint& c,
                           const std::string& value,
@@ -272,10 +235,9 @@ std::optional<FieldConstraint> constraint_for_field(const xbase::DbArea& A, int 
     if (!A.isOpen()) return std::nullopt;
     if (field1 < 1 || field1 > static_cast<int>(A.fields().size())) return std::nullopt;
 
-    // Preferred source: file-backed RULE catalog.
-    // Fallback source: bootstrap catalog retained for tests and migration.
+    // The table's own database is the only source (AIF-184 P5 retired the
+    // hidden name-keyed catalog).
     std::optional<FieldConstraint> c = rules::constraint_for_field(A, field1);
-    if (!c) c = bootstrap_constraint_for_name(field_name_upper(A, field1));
 
     // AIF-156: the PRIMARY designation is a THIRD source, and it MERGES rather
     // than replaces. A primary field may also carry a RULE (a range, a

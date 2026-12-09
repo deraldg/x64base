@@ -1404,6 +1404,10 @@ order, then WM-7 and WM-8 (in parallel), WM-9, WM-13. LMDB (WM-14) follows when 
     STATUS values such as CONFIRMED, which no write could now store. The CLI
     behaves the same; this belongs to whoever owns that catalog, and the
     contract doc (WM-13) must say it.
+    **Resolved 2026-12-09 (AIF-184 P5):** the name-keyed catalog is retired.
+    Rules now come only from the table's own database
+    (`docs/maintenance/FIELD_RULES_PER_DATABASE_SCOPING_V1.md`), so `orders`
+    can store CONFIRMED unless its database binds STATUS.
   - Harness: `dml` steps gained `ENDTRAN:`, `DISCONNECT`, `PEEK:` (a second,
     read-only connection), `OTHER:` (a second, read-write connection),
     `INFO16:` / `INFO32:` and a `TRY:` prefix; a SELECT step's row count is

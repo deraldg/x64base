@@ -18,7 +18,9 @@
 ;   RC_T4  an override of - clears the limit: 5 lands
 ;   RC_T5  a DEFINEd rule bound to PRICE refuses 150
 ;   RC_T6  a binding beats the hidden catalog: -1 lands under a MAX-only rule
-;   RC_T7  UNBIND hands PRICE back to the hidden catalog: -1 refused
+;   RC_T7  UNBIND frees PRICE: 150, refused under PRICE_CAP, now lands
+;          (until AIF-184 P5 retired the hidden catalog this read: UNBIND hands
+;          PRICE back to the hidden rule, -2 refused)
 ;   RC_T8  the SQL path obeys a catalog override
 ;   RC_T9  a nested database inherits its parent's rule: child AGE 17 refused
 ;   RC_T10 a nested database shadows a parent rule by name: child CODE Q lands
@@ -75,9 +77,8 @@ REPLACE PRICE WITH 150
 REPLACE PRICE WITH -1
 ? "RC_T6_binding_beats_hidden:" + (PRICE = -1)
 RULE UNBIND RLA.PRICE
-REPLACE PRICE WITH 0
-REPLACE PRICE WITH -2
-? "RC_T7_unbind_restores_hidden:" + (PRICE = 0)
+REPLACE PRICE WITH 150
+? "RC_T7_unbind_frees_price:" + (PRICE = 150)
 
 ; --- the SQL path ------------------------------------------------------------
 RULE BIND RLA.AGE TO AGE_ADULT MAX 60

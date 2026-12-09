@@ -242,11 +242,15 @@ CLI, is still unreadable over ODBC until it is filled in.
 written, but selecting it is refused `0A000` until the driver has a datetime
 decoder.
 
-**Trap: some field names carry rules on every table.** The engine applies
-bootstrap constraints by field NAME, in the CLI and over ODBC alike: `STATUS`
-must be `A`, `I` or `S`; `STATE` two upper-case letters; `PRICE`, `AMOUNT` and
-`BALANCE` at least 0; `GPA` 0 to 4; `AGE` and `DRIVER_AGE` at least 16. A
-violation is `23000`.
+**Field rules come from the table's own database.** A field has a value rule
+only when its database binds one: `<db>/schemas/tables/<TABLE>.rules` naming a
+rule in `<db>/schemas/rules.meta`, or the `SYSRULE`/`SYSRULEBIND` tables after
+`RULE IMPORT`. The CLI and ODBC enforce the same rules, and a violation over
+ODBC is `23000`. `RULE STATUS` and `RULE SHOW` in the CLI list what applies.
+Until AIF-184 P5 (engine, 2026-12-09) the engine also applied hidden rules by
+field NAME to every table (`STATUS` A/I/S, `STATE` two letters, `PRICE`,
+`AMOUNT`, `BALANCE` at least 0, `GPA` 0 to 4, `AGE` and `DRIVER_AGE` at least
+16); a driver built before that change still does.
 
 ## 6. Transactions
 

@@ -1,0 +1,6 @@
+# DotTalk++ table RULE bindings.
+# Location: dottalkpp/data/SCHEMAS/tables/ENROLL.rules
+# AIF-184 P5: the one college binding the retired hidden catalog used to supply.
+
+[TABLE ENROLL]
+STATUS=STATUS_AIS

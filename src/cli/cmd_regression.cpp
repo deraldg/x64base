@@ -1357,7 +1357,7 @@ constexpr std::array<RegressionSpec, 114> kRegressionSpecs{{
     {
         "RULES_DB",
         "rules_db_regression.dts",
-        "FIELD RULES PER DATABASE, TODAY'S BEHAVIOUR (AIF-184 P0, 2026-12-08). Rules come from a file binding (<db>/schemas/tables/<TABLE>.rules naming a rule in <db>/schemas/rules.meta, <db> being the first folder with a schemas folder walking up from the table), else from the hidden field-name catalog in field_constraints.cpp, with PRIMARY from the x64 header merged on top. Nothing covered it. RulesDbV1 grades ten exact true markers over systems/rules_fixture, a database of its own: a file-bound AGE >= 18 refuses 17 (the hidden rule would allow it) and takes 20 (RD_T1/T2); a file-bound free-text rule frees STATE (T3); a file-bound ENUM refuses Q and takes Y (T4/T5); unbound STATUS and PRICE still get the hidden rules (T6/T7); a table with no .rules file gets the hidden STATE rule (T8/T9); SQLSEL UPDATE, the path ODBC uses, obeys the file rule (T10). T6..T9 pin the hidden catalog and flip when P5 retires it. Disposable RLA and RLB erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "FIELD RULES PER DATABASE, TODAY'S BEHAVIOUR (AIF-184 P0, 2026-12-08). Rules come from a file binding (<db>/schemas/tables/<TABLE>.rules naming a rule in <db>/schemas/rules.meta, <db> being the first folder with a schemas folder walking up from the table), and nothing else since P5 retired the hidden field-name catalog, with PRIMARY from the x64 header merged on top. Nothing covered it. RulesDbV1 grades twelve exact true markers, ten over systems/rules_fixture, a database of its own: a file-bound AGE >= 18 refuses 17 (the hidden rule would allow it) and takes 20 (RD_T1/T2); a file-bound free-text rule frees STATE (T3); a file-bound ENUM refuses Q and takes Y (T4/T5); unbound STATUS and PRICE have no rule and take Q and -1 (T6/T7); a table with no .rules file takes \"Dublin\" and \"WA\" in STATE (T8/T9); SQLSEL UPDATE, the path ODBC uses, obeys the file rule (T10); the data root's seeded ENROLL.STATUS binding (STATUS_AIS, ENUM A,I,S) refuses Q and takes I on a disposable ENROLL under data/tmp (T11/T12). FLIPPED BY AIF-184 P5 (2026-12-09), which retired the hidden name-keyed catalog: before it, T6..T8 read refusals and the spec had ten markers. Disposable RLA, RLB and tmp ENROLL erased at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::RulesDbV1,
@@ -1366,7 +1366,7 @@ constexpr std::array<RegressionSpec, 114> kRegressionSpecs{{
     {
         "RULES_CATALOG",
         "rules_catalog_regression.dts",
-        "FIELD RULES CATALOG (AIF-184 P1/P2, 2026-12-08). RULE IMPORT turns a database's text rules into <db>/schemas/SYSRULE + SYSRULEBIND; RULE BIND overrides one value (blank inherits, '-' clears); RULE DEFINE adds a rule; RULE UNBIND restores the hidden bootstrap; the SQL path obeys the same catalog; a nested database inherits definitions from its parent and may shadow one by name; superseded rows are kept with ACTIVE = F; RULE EXPORT writes the table files back. Graded by RC_ markers.",
+        "FIELD RULES CATALOG (AIF-184 P1/P2, 2026-12-08). RULE IMPORT turns a database's text rules into <db>/schemas/SYSRULE + SYSRULEBIND; RULE BIND overrides one value (blank inherits, '-' clears); RULE DEFINE adds a rule; RULE UNBIND frees the field (before AIF-184 P5 retired the hidden catalog it handed the field back to the hidden bootstrap rule); the SQL path obeys the same catalog; a nested database inherits definitions from its parent and may shadow one by name; superseded rows are kept with ACTIVE = F; RULE EXPORT writes the table files back. Graded by RC_ markers.",
         false,
         false,
         RegressionValidator::RulesDbV1,
@@ -5934,17 +5934,19 @@ bool validate_rules_db(const RegressionSpec& spec, const std::string& transcript
 {
     const std::string name(spec.name);
     if (name == "RULES_DB") {
-        static constexpr std::array<const char*, 10> kExpected = {{
+        static constexpr std::array<const char*, 12> kExpected = {{
             "RD_T1_file_rule_refuses_17",
             "RD_T2_file_rule_takes_20",
             "RD_T3_free_text_frees_state",
             "RD_T4_file_enum_refuses_q",
             "RD_T5_file_enum_takes_y",
-            "RD_T6_hidden_status_refuses_q",
-            "RD_T7_hidden_price_refuses_negative",
-            "RD_T8_no_rules_file_hidden_state_refuses",
+            "RD_T6_unbound_status_takes_q",
+            "RD_T7_unbound_price_takes_negative",
+            "RD_T8_no_rules_file_state_takes_dublin",
             "RD_T9_no_rules_file_takes_wa",
-            "RD_T10_sql_update_obeys_file_rule"
+            "RD_T10_sql_update_obeys_file_rule",
+            "RD_T11_enroll_status_refuses_q",
+            "RD_T12_enroll_status_takes_i"
         }};
         return validate_true_marker_contract(transcript, "RULES_DB", "RD_", kExpected);
     }
@@ -5956,7 +5958,7 @@ bool validate_rules_db(const RegressionSpec& spec, const std::string& transcript
             "RC_T4_dash_clears_min",
             "RC_T5_defined_rule_refuses_150",
             "RC_T6_binding_beats_hidden",
-            "RC_T7_unbind_restores_hidden",
+            "RC_T7_unbind_frees_price",
             "RC_T8_sql_obeys_override",
             "RC_T9_child_inherits_parent_rule",
             "RC_T10_child_shadows_parent_rule",

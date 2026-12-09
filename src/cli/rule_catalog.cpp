@@ -638,7 +638,7 @@ std::optional<Resolved> resolve_field(const xbase::DbArea& A, int field1)
     if (b == t->second.end()) return std::nullopt;
     const Binding& bind = b->second;
     // A UNIQUE-only binding (P4) constrains no value: the field resolves as if
-    // unbound, so the hidden catalog still answers until P5.
+    // unbound, so the field carries no rule (the hidden catalog went in P5).
     if (bind.rule.empty() && !bind.ov.any()) return std::nullopt;
 
     Resolved out;

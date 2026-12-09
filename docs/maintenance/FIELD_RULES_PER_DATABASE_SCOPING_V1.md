@@ -461,6 +461,38 @@ None of P1-P5 touches `src/xbase`.
     operator did not evaluate in a `?` marker; `AT(...) > 0` did.
   - **Residue:** `dottalkpp/logs/RULES_UNIQUE_DB/SCHEMAS` (rules.meta,
     tables/RLA.rules) stays between runs: gitignored, rewritten by every run.
+- **P5 built (2026-12-09 UTC, Windows host, MSVC Release).**
+  - `bootstrap_constraint_for_name` is deleted from `field_constraints.cpp`.
+    A field has a value rule only when its own database binds one; the
+    182-table radius of section 3 drops to what is explicitly bound (R-j).
+  - Seeded `ENROLL.STATUS -> STATUS_AIS` (ENUM A,I,S, DESCR provisional per
+    R-i) as TEXT in the data root (`schemas/rules.meta` + new
+    `schemas/tables/ENROLL.rules`), not by `RULE IMPORT`. Section 5.8 planned
+    an import of the data root; ruling A (R-p) came after it, and converting
+    the data root would make every canary's `SET UNIQUE` write its catalog.
+    The data root stays a text database until someone converts it on purpose.
+  - **`dottalkpp/data/schemas/rules.meta` is now TRACKED.** It was untracked on
+    development and purged from main on 2026-11-26 (79f247456) while
+    `tables/STUDENTS.rules`, which names its rules, stayed tracked, so a clean
+    clone or the published tree had STUDENTS bindings to rules that did not
+    exist. Publishing it to main is a separate promotion step.
+  - `dottalkpp/data/meta/rules.meta` (R-k) was untracked and byte-identical to
+    the schemas copy; it was moved out of the tree (to the session scratchpad),
+    not tracked-deleted.
+  - Specs: RULES_DB flipped RD_T6..T8 (unbound STATUS, PRICE and STATE now
+    take Q, -1 and "Dublin") and gained RD_T11/T12 (a disposable ENROLL under
+    data/tmp refuses Q and takes I through the seeded binding), 12/12.
+    RULES_CATALOG's RC_T7 flipped to `RC_T7_unbind_frees_price` (after UNBIND,
+    150 lands). RULES_MINIDB, RULES_UNIQUE_COPY, PKPOLICY, TABLE_FILE_SET,
+    curated suite VERDICT PASS, CTest 52/52, ODBC driver 5/5, write-path gate
+    green. No other spec or canary asserted a hidden-rule message (searched).
+  - Docs: `docs/manuals/user/odbc.md` section 5 trap rewritten;
+    `bindings/odbc/RELEASE_NOTES.md` known-limit bullet annotated (a driver
+    built before this engine change still applies the hidden rules);
+    `X64BASE_ODBC_WRITE_MODE_SCOPING_V1.md` finding marked resolved.
+  - Chinook: its own `systems/chinook/schemas` (another thread's files, not
+    touched) now governs its tables alone; the hidden STATE/STATUS rules that
+    refused Chinook values (F3) no longer apply.
 
 ## 8. Coordination
 

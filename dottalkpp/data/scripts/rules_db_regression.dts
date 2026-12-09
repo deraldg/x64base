@@ -20,16 +20,21 @@
 ;   RD_T3  a file-bound free-text rule frees STATE: "Dublin" lands
 ;   RD_T4  a file-bound ENUM refuses Q
 ;   RD_T5  and takes Y
-;   RD_T6  an UNBOUND STATUS still gets the hidden rule: Q refused
-;   RD_T7  an UNBOUND PRICE still gets the hidden rule: -1 refused
-;   RD_T8  a table with no .rules file gets the hidden STATE rule: "Dublin" refused
+;   RD_T6  an UNBOUND STATUS has no rule: Q lands
+;   RD_T7  an UNBOUND PRICE has no rule: -1 lands
+;   RD_T8  a table with no .rules file has no STATE rule: "Dublin" lands
 ;   RD_T9  and takes "WA"
 ;   RD_T10 the SQL path (SQLSEL UPDATE, which ODBC uses) obeys the file rule
-; RD_T6..RD_T9 describe the hidden catalog and are EXPECTED TO FLIP when
-; AIF-184 P5 retires it; the spec is updated in that commit, not before.
+;   RD_T11 the data root binds ENROLL.STATUS to STATUS_AIS: Q refused
+;   RD_T12 and takes I
+; RD_T6..RD_T8 described the hidden name-keyed catalog until AIF-184 P5
+; (2026-12-09) retired it; they were flipped in that commit. Before P5 each
+; read the opposite (Q, -1 and "Dublin" refused). RD_T11/T12 are the one
+; binding P5 seeded so ENROLL keeps the rule the hidden catalog gave it.
 ;
 ; Disposable tables RLA and RLB under systems/rules_fixture/dbf, erased at both
-; ends. Reads systems/rules_fixture/schemas. Mints no catalog row.
+; ends, and ENROLL under data/tmp likewise. Reads systems/rules_fixture/schemas
+; and the data root's schemas. Mints no catalog row.
 ; ============================================================
 
 SET ECHO OFF
@@ -59,17 +64,17 @@ REPLACE CODE WITH "Q"
 REPLACE CODE WITH "Y"
 ? "RD_T5_file_enum_takes_y:" + (CODE = "Y")
 
-; --- unbound fields fall through to the hidden catalog ----------------------
+; --- unbound fields have no rule (the hidden catalog is retired) ------------
 REPLACE STATUS WITH "Q"
-? "RD_T6_hidden_status_refuses_q:" + (EMPTY(STATUS))
+? "RD_T6_unbound_status_takes_q:" + (STATUS = "Q")
 REPLACE PRICE WITH -1
-? "RD_T7_hidden_price_refuses_negative:" + (EMPTY(PRICE))
+? "RD_T7_unbound_price_takes_negative:" + (PRICE = -1)
 CLOSE ALL
 
 CREATE X64 RLB (STATE C(10))
 APPEND
 REPLACE STATE WITH "Dublin"
-? "RD_T8_no_rules_file_hidden_state_refuses:" + (EMPTY(STATE))
+? "RD_T8_no_rules_file_state_takes_dublin:" + (ALLTRIM(STATE) = "Dublin")
 REPLACE STATE WITH "WA"
 ? "RD_T9_no_rules_file_takes_wa:" + (ALLTRIM(STATE) = "WA")
 CLOSE ALL
@@ -80,6 +85,21 @@ USE RLA
 GO TOP
 ? "RD_T10_sql_update_obeys_file_rule:" + (AGE = 20)
 CLOSE ALL
+
+; --- the data root's seeded ENROLL.STATUS binding ---------------------------
+; A disposable ENROLL under data/tmp sits in the data root's database, whose
+; tables/ENROLL.rules binds STATUS to STATUS_AIS.
+SET PATH DBF TMP
+ERASE ENROLL CONFIRM
+CREATE X64 ENROLL (STATUS C(1))
+APPEND
+REPLACE STATUS WITH "Q"
+? "RD_T11_enroll_status_refuses_q:" + (EMPTY(STATUS))
+REPLACE STATUS WITH "I"
+? "RD_T12_enroll_status_takes_i:" + (STATUS = "I")
+CLOSE ALL
+ERASE ENROLL CONFIRM
+SET PATH DBF SYSTEMS/RULES_FIXTURE/DBF
 
 WORKSPACE CLOSE ALL
 ERASE RLA CONFIRM
