@@ -2,6 +2,23 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
+## Unreleased (after 0.3.4; version not bumped)
+
+**Changed: extra decimals round, with a warning.** Owner ruling 2026-12-09.
+A number written with more decimals than its N or F field holds is rounded
+half away from zero, the same rule as the CLI (engine 2179d6054), instead of
+being refused `22003`. The statement returns `SQL_SUCCESS_WITH_INFO` with
+SQLSTATE `01S07` ("Fractional truncation") naming the column, once per column
+per statement. A value with exactly the field's decimals (or only trailing
+zeros past them) stays plain `SQL_SUCCESS`. Probes `write.decimals-over`,
+`write.decimals-exact`, `write.decimals-exact-insert`. CLI `REPLACE` is
+unchanged; CLI `SQLSEL` rounds as before and records the warning without
+printing it.
+
+**Fixed: `SQL_MULT_RESULT_SETS` answers `N`.** It answered `Y`, but stacked
+statements are refused and `SQLMoreResults` is not exported: one statement and
+one result set per call. Probe `info.mult-result-sets`.
+
 ## 0.3.4 nolmdb and lmdb -- 2026-12-07 (tags `odbc-v0.3.4-nolmdb`, `odbc-v0.3.4-lmdb`)
 
 **Fixed: DBeaver could not read any rows.** DBeaver Enterprise's JDBC-ODBC

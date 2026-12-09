@@ -1,0 +1,398 @@
+{
+  "schema": "x64base.odbc.capabilities.v1",
+  "flavor": "nolmdb",
+  "driver_name": "x64base ODBC (experimental)",
+  "measured_at": "2026-12-08T23:46:58-08:00",
+  "machine": "GRIMWOOD",
+  "database": "C:\\ProgramData\\x64base\\odbc\\sample",
+  "dll": {
+    "path": "C:\\ProgramData\\x64base\\odbc\\x64base_odbc.dll",
+    "sha256": "d845bf2919561e4c5a63442296bdb8ef3ae76343fd2a7aceb675e4fea8ee5423",
+    "file_version": "0.3.4 nolmdb",
+    "file_date": "2026-12-07 20:21"
+  },
+  "connect": {
+    "rc": 0,
+    "diag": ""
+  },
+  "functions": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    18,
+    19,
+    20,
+    22,
+    23,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    57,
+    60,
+    61,
+    63,
+    64,
+    65,
+    66,
+    67,
+    71,
+    72,
+    73,
+    1001,
+    1002,
+    1003,
+    1005,
+    1006,
+    1007,
+    1008,
+    1010,
+    1011,
+    1012,
+    1014,
+    1016,
+    1019,
+    1020,
+    1021,
+    1551
+  ],
+  "info": {
+    "SQL_DRIVER_NAME": {
+      "id": 6,
+      "kind": "str",
+      "rc": 0,
+      "value": "x64base_odbc.dll",
+      "diag": ""
+    },
+    "SQL_DRIVER_VER": {
+      "id": 7,
+      "kind": "str",
+      "rc": 0,
+      "value": "00.03.0004 nolmdb",
+      "diag": ""
+    },
+    "SQL_DRIVER_ODBC_VER": {
+      "id": 77,
+      "kind": "str",
+      "rc": 0,
+      "value": "03.80",
+      "diag": ""
+    },
+    "SQL_DBMS_NAME": {
+      "id": 17,
+      "kind": "str",
+      "rc": 0,
+      "value": "x64base experimental SQL",
+      "diag": ""
+    },
+    "SQL_DBMS_VER": {
+      "id": 18,
+      "kind": "str",
+      "rc": 0,
+      "value": "00.03.0004 nolmdb",
+      "diag": ""
+    },
+    "SQL_DATA_SOURCE_READ_ONLY": {
+      "id": 25,
+      "kind": "str",
+      "rc": 0,
+      "value": "Y",
+      "diag": ""
+    },
+    "SQL_ACCESSIBLE_TABLES": {
+      "id": 19,
+      "kind": "str",
+      "rc": 0,
+      "value": "Y",
+      "diag": ""
+    },
+    "SQL_PROCEDURES": {
+      "id": 21,
+      "kind": "str",
+      "rc": 0,
+      "value": "N",
+      "diag": ""
+    },
+    "SQL_CURSOR_COMMIT_BEHAVIOR": {
+      "id": 23,
+      "kind": "u16",
+      "rc": 0,
+      "value": 2,
+      "diag": ""
+    },
+    "SQL_DEFAULT_TXN_ISOLATION": {
+      "id": 26,
+      "kind": "u32",
+      "rc": 0,
+      "value": 2,
+      "diag": ""
+    },
+    "SQL_IDENTIFIER_QUOTE_CHAR": {
+      "id": 29,
+      "kind": "str",
+      "rc": 0,
+      "value": " ",
+      "diag": ""
+    },
+    "SQL_MAX_COLUMN_NAME_LEN": {
+      "id": 30,
+      "kind": "u16",
+      "rc": 0,
+      "value": 128,
+      "diag": ""
+    },
+    "SQL_MAX_TABLE_NAME_LEN": {
+      "id": 35,
+      "kind": "u16",
+      "rc": 0,
+      "value": 128,
+      "diag": ""
+    },
+    "SQL_MULT_RESULT_SETS": {
+      "id": 36,
+      "kind": "str",
+      "rc": 0,
+      "value": "Y",
+      "diag": ""
+    },
+    "SQL_MULTIPLE_ACTIVE_TXN": {
+      "id": 37,
+      "kind": "str",
+      "rc": 0,
+      "value": "Y",
+      "diag": ""
+    },
+    "SQL_OUTER_JOINS": {
+      "id": 38,
+      "kind": "str",
+      "rc": 0,
+      "value": "N",
+      "diag": ""
+    },
+    "SQL_SCROLL_OPTIONS": {
+      "id": 44,
+      "kind": "u32",
+      "rc": 0,
+      "value": 1,
+      "diag": ""
+    },
+    "SQL_TXN_CAPABLE": {
+      "id": 46,
+      "kind": "u16",
+      "rc": 0,
+      "value": 1,
+      "diag": ""
+    },
+    "SQL_CONVERT_FUNCTIONS": {
+      "id": 48,
+      "kind": "u32",
+      "rc": 0,
+      "value": 0,
+      "diag": ""
+    },
+    "SQL_NUMERIC_FUNCTIONS": {
+      "id": 49,
+      "kind": "u32",
+      "rc": 0,
+      "value": 0,
+      "diag": ""
+    },
+    "SQL_STRING_FUNCTIONS": {
+      "id": 50,
+      "kind": "u32",
+      "rc": 0,
+      "value": 0,
+      "diag": ""
+    },
+    "SQL_TIMEDATE_FUNCTIONS": {
+      "id": 52,
+      "kind": "u32",
+      "rc": 0,
+      "value": 0,
+      "diag": ""
+    },
+    "SQL_TXN_ISOLATION_OPTION": {
+      "id": 72,
+      "kind": "u32",
+      "rc": 0,
+      "value": 2,
+      "diag": ""
+    },
+    "SQL_CORRELATION_NAME": {
+      "id": 74,
+      "kind": "u16",
+      "rc": 0,
+      "value": 2,
+      "diag": ""
+    },
+    "SQL_NON_NULLABLE_COLUMNS": {
+      "id": 75,
+      "kind": "u16",
+      "rc": 0,
+      "value": 0,
+      "diag": ""
+    },
+    "SQL_GETDATA_EXTENSIONS": {
+      "id": 81,
+      "kind": "u32",
+      "rc": 0,
+      "value": 11,
+      "diag": ""
+    },
+    "SQL_NULL_COLLATION": {
+      "id": 85,
+      "kind": "u16",
+      "rc": 0,
+      "value": 1,
+      "diag": ""
+    },
+    "SQL_ALTER_TABLE": {
+      "id": 86,
+      "kind": "u32",
+      "rc": 0,
+      "value": 0,
+      "diag": ""
+    },
+    "SQL_GROUP_BY": {
+      "id": 88,
+      "kind": "u16",
+      "rc": 0,
+      "value": 2,
+      "diag": ""
+    },
+    "SQL_SUBQUERIES": {
+      "id": 95,
+      "kind": "u32",
+      "rc": 0,
+      "value": 4,
+      "diag": ""
+    },
+    "SQL_SQL_CONFORMANCE": {
+      "id": 118,
+      "kind": "u32",
+      "rc": 0,
+      "value": 1,
+      "diag": ""
+    },
+    "SQL_CREATE_TABLE": {
+      "id": 132,
+      "kind": "u32",
+      "rc": 0,
+      "value": 0,
+      "diag": ""
+    },
+    "SQL_DROP_TABLE": {
+      "id": 141,
+      "kind": "u32",
+      "rc": 0,
+      "value": 0,
+      "diag": ""
+    },
+    "SQL_FORWARD_ONLY_CURSOR_ATTRIBUTES1": {
+      "id": 146,
+      "kind": "u32",
+      "rc": 0,
+      "value": 1,
+      "diag": ""
+    },
+    "SQL_ODBC_INTERFACE_CONFORMANCE": {
+      "id": 152,
+      "kind": "u32",
+      "rc": 0,
+      "value": 1,
+      "diag": ""
+    },
+    "SQL_PARAM_ARRAY_ROW_COUNTS": {
+      "id": 153,
+      "kind": "u32",
+      "rc": 0,
+      "value": 2,
+      "diag": ""
+    },
+    "SQL_SQL92_PREDICATES": {
+      "id": 160,
+      "kind": "u32",
+      "rc": 0,
+      "value": 4100,
+      "diag": ""
+    },
+    "SQL_STATIC_CURSOR_ATTRIBUTES1": {
+      "id": 167,
+      "kind": "u32",
+      "rc": 0,
+      "value": 0,
+      "diag": ""
+    },
+    "SQL_AGGREGATE_FUNCTIONS": {
+      "id": 169,
+      "kind": "u32",
+      "rc": 0,
+      "value": 0,
+      "diag": ""
+    },
+    "SQL_INSERT_STATEMENT": {
+      "id": 172,
+      "kind": "u32",
+      "rc": 0,
+      "value": 1,
+      "diag": ""
+    },
+    "SQL_CURSOR_SENSITIVITY": {
+      "id": 10001,
+      "kind": "u32",
+      "rc": 0,
+      "value": 1,
+      "diag": ""
+    },
+    "SQL_DESCRIBE_PARAMETER": {
+      "id": 10002,
+      "kind": "str",
+      "rc": 0,
+      "value": "Y",
+      "diag": ""
+    },
+    "SQL_CATALOG_NAME": {
+      "id": 10003,
+      "kind": "str",
+      "rc": 0,
+      "value": "N",
+      "diag": ""
+    },
+    "SQL_ASYNC_MODE": {
+      "id": 10021,
+      "kind": "u32",
+      "rc": 0,
+      "value": 0,
+      "diag": ""
+    }
+  },
+  "catalog": {
+    "tables_rows": 60,
+    "typeinfo_rows": 11
+  },
+  "functions_rc": 0
+}

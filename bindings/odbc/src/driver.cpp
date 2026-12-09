@@ -796,9 +796,12 @@ X64_ODBC_API SQLGetInfoW(SQLHDBC id, SQLUSMALLINT info, SQLPOINTER value, SQLSMA
         case SQL_TABLE_TERM: answer = L"table"; break;
         case SQL_XOPEN_CLI_YEAR: answer = L"1995"; break;
         case SQL_COLUMN_ALIAS: case SQL_DESCRIBE_PARAMETER: case SQL_EXPRESSIONS_IN_ORDERBY: case SQL_INTEGRITY:
-        case SQL_LIKE_ESCAPE_CLAUSE: case SQL_MAX_ROW_SIZE_INCLUDES_LONG: case SQL_MULT_RESULT_SETS:
+        case SQL_LIKE_ESCAPE_CLAUSE: case SQL_MAX_ROW_SIZE_INCLUDES_LONG:
         case SQL_MULTIPLE_ACTIVE_TXN:   // WM-7b (s12.1): one transaction per connection, many connections
             answer = L"Y"; break;
+        // SQL_MULT_RESULT_SETS: one statement and one result set per call;
+        // stacked statements are refused and SQLMoreResults is not exported.
+        case SQL_MULT_RESULT_SETS:
         case SQL_NEED_LONG_DATA_LEN: case SQL_ORDER_BY_COLUMNS_IN_SELECT:
         case SQL_PROCEDURES: case SQL_ROW_UPDATES: case SQL_OUTER_JOINS:
             answer = L"N"; break;
@@ -2161,10 +2164,12 @@ X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
                 return fail(&h,h.diagnostics.front().first.c_str(),h.diagnostics.front().second.c_str());
             if(dml.has_error()) return fail(&h,"HY000",L"Statement failed without diagnostics");
             h.row_count=static_cast<SQLLEN>(dml.affected);
-            // Warnings only (a committed transaction whose apply did not
-            // finish, 01000); the core's progress lines are not diagnostics.
+            // Warnings only, each with its own SQLSTATE: 01000 for a committed
+            // transaction whose apply did not finish, 01S07 for a value rounded
+            // to its field's decimals (owner ruling 2026-12-09). The core's
+            // progress lines are not diagnostics.
             for(const auto& d:dml.diagnostics) if(d.severity==sqlsel::DiagnosticSeverity::Warning)
-                h.diagnostics.push_back({"01000",std::wstring(d.text.begin(),d.text.end())});
+                h.diagnostics.push_back({d.sqlstate(),std::wstring(d.text.begin(),d.text.end())});
             return h.diagnostics.empty() ? SQL_SUCCESS : SQL_SUCCESS_WITH_INFO;
         }
         auto result=dbc->session->execute_select(sql);

@@ -125,6 +125,8 @@ send them); a non-empty one is refused, never ignored.
 
 Scripts: `tools\odbc_inspect\clients\` (see the README there).
 
+Every ODBC function, info answer and client status, derived from evidence: [ODBC capability matrix](odbc-capability-matrix.md).
+
 ### SQL Server linked server (2026-12-07)
 
 SQL Server 2022 reaches the driver through MSDASQL, the OLE DB provider for
@@ -210,7 +212,7 @@ Measured through the driver (probe ids in brackets):
 | `''` | number | refused `22018` [`write.empty-numeric`] |
 | text wider than the field | character | refused `22001`, never cut [`write.overwide`] |
 | a number too large | number | refused `22003` [`write.overflow`] |
-| more decimals than the field holds | number | refused `22003`, row unchanged; not rounded [`write.decimals-over`] |
+| more decimals than the field holds | number | rounded half away from zero, as the CLI does (1.257 into N(12,2) stores 1.26); the statement returns `SQL_SUCCESS_WITH_INFO`, warning `01S07` naming the column [`write.decimals-over`]. Exactly the field's decimals is plain `SQL_SUCCESS` [`write.decimals-exact`, `write.decimals-exact-insert`]. Driver 0.3.4 and earlier refused it `22003` |
 | `'2024-01-15'` (ISO) | date | stored [`write.iso-date`]. `'01/15/2024'` (always month first) is the other accepted form, the same SQL rule as in the CLI |
 | `''` | date | refused `22007`, literal or parameter [`write.empty-date`, `write.empty-date-param`] |
 | `'2024-01-15T23:30:00-08:00'` | datetime (T) | stored, converted to UTC [`write.iso-datetime`] |

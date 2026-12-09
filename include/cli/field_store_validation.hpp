@@ -36,6 +36,13 @@ bool validate_and_normalize(const xbase::DbArea& area,
                             std::string& error,
                             StoreRefusal* refusal = nullptr);
 
+// True when `raw` is a plain decimal number (the N/F grammar) carrying a
+// NON-ZERO digit past `decimals` fractional places, i.e. storing it rounds
+// (owner ruling 2026-12-09). Trailing zeros past the field's decimals change
+// nothing and answer false. A pure question: validate_and_normalize is not
+// changed by it, so REPLACE behaves as before. SQL DML asks it to warn 01S07.
+bool numeric_text_rounds(const std::string& raw, int decimals);
+
 // For verbs that re-encode a STORED value into a field of the same width and
 // decimals (COPY TO AS, SORT; 2026-12-08). A value read from a field it fits
 // can never overflow its copy, so what this catches is a FOREIGN file's bad

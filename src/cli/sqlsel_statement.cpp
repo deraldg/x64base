@@ -5485,6 +5485,11 @@ bool evaluate_store_expression(const std::string& expression,
             return false;
         }
     }
+    // Owner ruling 2026-12-09: extra decimals ROUND, as the CLI does, and the
+    // statement warns 01S07 naming the column (once per column per statement).
+    // Recorded, not printed: CLI SQLSEL transcripts are unchanged.
+    const bool rounds = (type == 'N' || type == 'F') &&
+                        dottalk::fieldstore::numeric_text_rounds(value, static_cast<int>(field.decimals));
     dottalk::fieldstore::StoreRefusal refusal;
     if (!dottalk::fieldstore::validate_and_normalize(area, field1, value, error, &refusal)) {
         // WM-3e (AIF-177): the shared gate says why. A date or datetime the
@@ -5499,6 +5504,19 @@ bool evaluate_store_expression(const std::string& expression,
             out_code = DiagnosticCode::InvalidCharacterValue;
         error = field.name + ": " + error;
         return false;
+    }
+    if (rounds) {
+        if (auto* result = current_dml_result()) {
+            const std::string note = "Fractional truncation: " + field.name +
+                                     " rounded to " + std::to_string(static_cast<int>(field.decimals)) +
+                                     " decimal place(s)";
+            bool seen = false;
+            for (const auto& d : result->diagnostics)
+                if (d.code == DiagnosticCode::FractionalTruncation && d.text == note) seen = true;
+            if (!seen)
+                result->diagnostics.emplace_back(DiagnosticCode::FractionalTruncation, note,
+                                                 DiagnosticSeverity::Warning);
+        }
     }
     std::string constraint_error;
     if (!dottalk::constraints::validate_field_constraint_for_store(

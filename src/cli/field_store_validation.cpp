@@ -320,6 +320,24 @@ bool validate_and_normalize(const xbase::DbArea& area,
     }
 }
 
+bool numeric_text_rounds(const std::string& raw, int decimals) {
+    // The grammar of xbase::fieldcodec::format_fixed_numeric: optional sign,
+    // digits, at most one '.'. Anything else is not a number it would round.
+    const std::string t = trim_copy(raw);
+    std::size_t i = 0;
+    if (i < t.size() && (t[i] == '+' || t[i] == '-')) ++i;
+    const std::size_t dot = t.find('.', i);
+    for (std::size_t k = i; k < t.size(); ++k) {
+        if (k == dot) continue;
+        if (t[k] < '0' || t[k] > '9') return false;
+    }
+    if (dot == std::string::npos) return false;
+    const std::size_t keep = decimals > 0 ? static_cast<std::size_t>(decimals) : 0;
+    const std::size_t first_dropped = dot + 1 + keep;
+    if (first_dropped >= t.size()) return false;
+    return t.find_first_not_of('0', first_dropped) != std::string::npos;
+}
+
 bool numeric_cell_copyable(const std::string& value, char type, int width, int decimals,
                            std::string& why) {
     why.clear();

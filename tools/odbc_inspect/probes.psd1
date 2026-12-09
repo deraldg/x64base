@@ -459,8 +459,18 @@
     @{ Id='write.decimals-over'; Group='write'; Kind='dml'; Tables='customers'
        Steps=@("UPDATE customers SET CREDIT = 1.257 WHERE CUST_ID = 1")
        CheckSql='SELECT CREDIT FROM customers WHERE CUST_ID = 1'
-       Want=@{ Rc='SQL_ERROR'; State='22003'; CheckRows=1; First=@('75000.00') }
-       Why='More decimals than N(12,2) holds is refused 22003 and the row is unchanged: the shared type gate refuses it, as REPLACE does. Not rounded with 01S07 (s9 had proposed that).' }
+       Want=@{ Rc='SQL_SUCCESS_WITH_INFO'; State='01S07'; CheckRows=1; First=@('1.26') }
+       Why='Derald ruling 2026-12-09: more decimals than N(12,2) holds ROUNDS like the CLI (half away from zero, engine 2179d6054) and the statement warns 01S07 (fractional truncation) per the ODBC spec.' }
+    @{ Id='write.decimals-exact'; Group='write'; Kind='dml'; Tables='customers'
+       Steps=@("UPDATE customers SET CREDIT = 1.25 WHERE CUST_ID = 1")
+       CheckSql='SELECT CREDIT FROM customers WHERE CUST_ID = 1'
+       Want=@{ Rc='SQL_SUCCESS'; NoState='01S07'; CheckRows=1; First=@('1.25') }
+       Why='An UPDATE whose value has exactly the decimals N(12,2) holds is plain SQL_SUCCESS: no 01S07.' }
+    @{ Id='write.decimals-exact-insert'; Group='write'; Kind='dml'; Tables='customers'
+       Steps=@("INSERT INTO customers (CUST_ID,NAME,CREDIT) VALUES (7,'Seven',12.50)")
+       CheckSql='SELECT CREDIT FROM customers WHERE CUST_ID = 7'
+       Want=@{ Rc='SQL_SUCCESS'; NoState='01S07'; CheckRows=1; First=@('12.50') }
+       Why='An INSERT whose value has exactly the decimals N(12,2) holds is plain SQL_SUCCESS: no 01S07.' }
     @{ Id='write.empty-date'; Group='write'; Kind='dml'; Tables='t_date'
        Steps=@("INSERT INTO t_date (ID, DAY) VALUES (2, '')")
        Want=@{ Rc='SQL_ERROR'; State='22007'; TableBytes='unchanged' }
@@ -707,6 +717,10 @@
        Steps=@("INFO:37")
        Want=@{ Rc='OK'; First=@('Y') }
        Why='SQL_MULTIPLE_ACTIVE_TXN is Y: each connection has its own transaction (s12.1).' }
+    @{ Id='info.mult-result-sets'; Group='connect'; Kind='dml'; Tables='customers'
+       Steps=@("INFO:36")
+       Want=@{ Rc='OK'; First=@('N') }
+       Why='SQL_MULT_RESULT_SETS is N: one statement and one result set per call; stacked statements are refused (guard.stacked, write.stacked) and SQLMoreResults is not exported. The released 0.3.4 driver answers Y.' }
     @{ Id='txn.info-insert-statement'; Group='txn'; Kind='dml'; Tables='customers'
        Steps=@("INFO32:172")
        Want=@{ Rc='OK'; First=@('1') }

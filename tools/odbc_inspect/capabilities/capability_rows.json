@@ -1,0 +1,619 @@
+{
+ "schema": "x64base.odbc.capability_rows.v1",
+ "about": "Hand-kept map from a capability row to the evidence that decides its status. The status itself is never written here: odbc_capability_matrix.py derives it from the installed drivers' SQLGetFunctions/SQLGetInfo answers (installed_<flavor>.json) and the ODBC_DRIVER regression verdicts (regression_<flavor>.json). A 'limit' must cite evidence the generator can check (a file that contains or lacks a string, or a SQLGetInfo answer); when the evidence stops being true, generation fails until the row is updated.",
+ "rows": [
+  {
+   "section": "Connecting",
+   "capability": "Connect with a connection string (SQLDriverConnect)",
+   "functions": [
+    "SQLDriverConnect"
+   ],
+   "probes": [
+    "conn.*"
+   ]
+  },
+  {
+   "section": "Connecting",
+   "capability": "Connect by DSN name (SQLConnect)",
+   "functions": [
+    "SQLConnect"
+   ],
+   "probes": [
+    "dotnet.*"
+   ]
+  },
+  {
+   "section": "Connecting",
+   "capability": "DSN setup dialog (ConfigDSN)",
+   "limit": {
+    "status": "Not supported",
+    "text": "No ConfigDSN export, so the ODBC Administrator and Add-OdbcDsn cannot create a DSN (installer error 6); write the DSN keys in the registry.",
+    "evidence": {
+     "file": "bindings/odbc/src/driver.def",
+     "lacks": "ConfigDSN"
+    }
+   }
+  },
+  {
+   "section": "Connecting",
+   "capability": "User name and password",
+   "limit": {
+    "status": "Partial",
+    "text": "Empty UID and PWD are accepted (clients send them); a non-empty one is refused, never ignored. No authentication yet.",
+    "evidence": {
+     "file": "docs/manuals/user/odbc.md",
+     "contains": "a non-empty one is refused"
+    }
+   }
+  },
+  {
+   "section": "Connecting",
+   "capability": "Read-only connection (the default)",
+   "info": [
+    "SQL_DATA_SOURCE_READ_ONLY"
+   ],
+   "probes": [
+    "write.readonly-default",
+    "info.read-only",
+    "journal.readonly-refused"
+   ],
+   "summary": "Read-only access"
+  },
+  {
+   "section": "Connecting",
+   "capability": "Driver information (SQLGetInfo)",
+   "functions": [
+    "SQLGetInfo"
+   ],
+   "info": [
+    "SQL_ODBC_INTERFACE_CONFORMANCE",
+    "SQL_SQL_CONFORMANCE",
+    "SQL_DRIVER_ODBC_VER"
+   ],
+   "probes": [
+    "info.*"
+   ]
+  },
+  {
+   "section": "Connecting",
+   "capability": "Function discovery (SQLGetFunctions)",
+   "functions": [
+    "SQLGetFunctions"
+   ],
+   "probes": [
+    "functions.*",
+    "fetchscroll.functions-advertised"
+   ]
+  },
+  {
+   "section": "Metadata (catalog)",
+   "capability": "List tables (SQLTables)",
+   "functions": [
+    "SQLTables"
+   ],
+   "probes": [
+    "catalog.tables*",
+    "cascade.tables",
+    "dotnet.schema-tables"
+   ],
+   "summary": "Metadata: SQLTables"
+  },
+  {
+   "section": "Metadata (catalog)",
+   "capability": "Column definitions and nullability (SQLColumns)",
+   "functions": [
+    "SQLColumns"
+   ],
+   "probes": [
+    "catalog.columns*",
+    "catalog.nullability-*",
+    "cascade.items-nullability",
+    "dotnet.schema-columns"
+   ],
+   "summary": "Metadata: SQLColumns"
+  },
+  {
+   "section": "Metadata (catalog)",
+   "capability": "Result column description (SQLDescribeCol, SQLColAttribute)",
+   "functions": [
+    "SQLDescribeCol",
+    "SQLColAttribute"
+   ],
+   "probes": [
+    "dotnet.join-labels",
+    "dotnet.explicit-labels",
+    "type.blob-describe"
+   ]
+  },
+  {
+   "section": "Metadata (catalog)",
+   "capability": "Primary keys (SQLPrimaryKeys)",
+   "functions": [
+    "SQLPrimaryKeys"
+   ],
+   "probes": [
+    "catalog.primary-keys*"
+   ],
+   "summary": "Metadata: SQLPrimaryKeys"
+  },
+  {
+   "section": "Metadata (catalog)",
+   "capability": "Indexes (SQLStatistics)",
+   "functions": [
+    "SQLStatistics"
+   ],
+   "probes": [
+    "wm11.statistics"
+   ],
+   "limit": {
+    "status": "Partial",
+    "text": "Reports the PRIMARY key index. CDX, CNX and INX index tags are not yet mapped, and no SQL_TABLE_STAT row is returned. Open design question, not only a gap: some xBase tags (FOR filters, expression keys, descending tags) may not map cleanly onto ODBC index semantics, so exposing every tag could misdescribe the index to a client.",
+    "evidence": {
+     "file": "bindings/odbc/src/driver.cpp",
+     "contains": "Index tags (CNX/CDX/INX) are not reported yet"
+    }
+   },
+   "summary": "Metadata: SQLStatistics"
+  },
+  {
+   "section": "Metadata (catalog)",
+   "capability": "Row identifier (SQLSpecialColumns)",
+   "functions": [
+    "SQLSpecialColumns"
+   ],
+   "probes": [
+    "wm11.special-columns*"
+   ]
+  },
+  {
+   "section": "Metadata (catalog)",
+   "capability": "Data types (SQLGetTypeInfo)",
+   "functions": [
+    "SQLGetTypeInfo"
+   ],
+   "probes": [
+    "typeinfo.*"
+   ],
+   "summary": "Metadata: SQLGetTypeInfo"
+  },
+  {
+   "section": "Metadata (catalog)",
+   "capability": "Foreign keys (SQLForeignKeys)",
+   "functions": [
+    "SQLForeignKeys"
+   ],
+   "probes": [
+    "catalog.foreignkeys*"
+   ],
+   "limit": {
+    "status": "Partial",
+    "text": "Answers with an empty result set: x64base has no declared foreign keys to report yet.",
+    "evidence": {
+     "file": "bindings/odbc/src/driver.cpp",
+     "contains": "0.3.4: empty sets"
+    }
+   }
+  },
+  {
+   "section": "Metadata (catalog)",
+   "capability": "Procedures (SQLProcedures, SQLProcedureColumns)",
+   "functions": [
+    "SQLProcedures",
+    "SQLProcedureColumns"
+   ],
+   "info": [
+    "SQL_PROCEDURES"
+   ],
+   "probes": [
+    "catalog.procedure*"
+   ],
+   "limit": {
+    "status": "Partial",
+    "text": "Answers with empty result sets: there are no stored procedures.",
+    "evidence": {
+     "file": "bindings/odbc/src/driver.cpp",
+     "contains": "0.3.4: empty sets"
+    }
+   }
+  },
+  {
+   "section": "Metadata (catalog)",
+   "capability": "Privileges (SQLTablePrivileges, SQLColumnPrivileges)",
+   "functions": [
+    "SQLTablePrivileges",
+    "SQLColumnPrivileges"
+   ]
+  },
+  {
+   "section": "Queries",
+   "capability": "SELECT, WHERE, ORDER BY, aggregates (SQLExecDirect)",
+   "functions": [
+    "SQLExecDirect"
+   ],
+   "info": [
+    "SQL_AGGREGATE_FUNCTIONS"
+   ],
+   "probes": [
+    "select.*",
+    "error.*",
+    "cascade.row-counts-match-oracle",
+    "cascade.gl-journal-balances",
+    "cascade.alias-no-as"
+   ]
+  },
+  {
+   "section": "Queries",
+   "capability": "Joins",
+   "info": [
+    "SQL_OUTER_JOINS",
+    "SQL_CORRELATION_NAME"
+   ],
+   "probes": [
+    "join.*"
+   ]
+  },
+  {
+   "section": "Queries",
+   "capability": "Subqueries",
+   "info": [
+    "SQL_SUBQUERIES"
+   ],
+   "probes": [
+    "select.subquery-in"
+   ]
+  },
+  {
+   "section": "Queries",
+   "capability": "Prepared statements (SQLPrepare, SQLExecute)",
+   "functions": [
+    "SQLPrepare",
+    "SQLExecute"
+   ],
+   "probes": [
+    "prepare.*"
+   ]
+  },
+  {
+   "section": "Queries",
+   "capability": "Parameter markers (SQLBindParameter)",
+   "functions": [
+    "SQLBindParameter",
+    "SQLNumParams"
+   ],
+   "info": [
+    "SQL_DESCRIBE_PARAMETER"
+   ],
+   "probes": [
+    "params.*",
+    "dotnet.parameter"
+   ],
+   "limit": {
+    "status": "Partial",
+    "text": "Input parameters only, bound as literals into the statement text (quoted and escaped, so injection probes pass); true engine-side binding is a later lane. SQLDescribeParam is not offered.",
+    "evidence": {
+     "file": "docs/maintenance/X64BASE_ODBC_SQLSEL_SEAM_HANDOFF_V1.md",
+     "contains": "literal binding"
+    }
+   }
+  },
+  {
+   "section": "Queries",
+   "capability": "Fetch rows (SQLFetch, SQLBindCol, SQLGetData)",
+   "functions": [
+    "SQLFetch",
+    "SQLBindCol",
+    "SQLGetData"
+   ],
+   "info": [
+    "SQL_GETDATA_EXTENSIONS"
+   ],
+   "probes": [
+    "read.*",
+    "dotnet.read-values",
+    "dotnet.typed-values"
+   ]
+  },
+  {
+   "section": "Queries",
+   "capability": "Scrolling cursors (SQLFetchScroll)",
+   "functions": [
+    "SQLFetchScroll"
+   ],
+   "info": [
+    "SQL_SCROLL_OPTIONS"
+   ],
+   "probes": [
+    "fetchscroll.*",
+    "cascade.gl-journal-fetchscroll",
+    "stmtattr.scrollable-refused"
+   ],
+   "limit": {
+    "status": "Partial",
+    "text": "Forward-only: SQLFetchScroll answers SQL_FETCH_NEXT only (FIRST, PRIOR and the rest are refused). Enough for DBeaver's bridge.",
+    "evidence": {
+     "file": "bindings/odbc/src/driver.cpp",
+     "contains": "SQL_FETCH_NEXT only"
+    }
+   }
+  },
+  {
+   "section": "Queries",
+   "capability": "Data types: character, numeric, date, logical, integer, currency, float, double",
+   "probes": [
+    "type.decimal",
+    "type.date-*",
+    "type.numeric-*",
+    "type.logical-*",
+    "type.integer",
+    "type.currency",
+    "type.float",
+    "type.double",
+    "select.bigint-above-32bit"
+   ]
+  },
+  {
+   "section": "Queries",
+   "capability": "Memo and blob reads (long data)",
+   "probes": [
+    "type.memo*",
+    "type.blob-*",
+    "type.general-*",
+    "dotnet.memo",
+    "dotnet.blob"
+   ]
+  },
+  {
+   "section": "Queries",
+   "capability": "Datetime (T) columns",
+   "limit": {
+    "status": "Partial",
+    "text": "A T column can be written over ODBC but is not yet readable through it.",
+    "evidence": {
+     "file": "docs/manuals/user/odbc.md",
+     "contains": "datetime columns are write-only over ODBC for now"
+    }
+   },
+   "probes": [
+    "write.iso-datetime",
+    "wm11.timestamp-into-t"
+   ]
+  },
+  {
+   "section": "Queries",
+   "capability": "Batches and multiple result sets (SQLMoreResults)",
+   "functions": [
+    "SQLMoreResults"
+   ],
+   "info": [
+    "SQL_MULT_RESULT_SETS"
+   ],
+   "probes": [
+    "guard.stacked",
+    "write.stacked",
+    "info.mult-result-sets"
+   ],
+   "limit": {
+    "status": "Partial",
+    "text": "One statement and one result set per call; stacked statements are refused. The released 0.3.4 driver wrongly answers SQL_MULT_RESULT_SETS = Y; fixed for the next release.",
+    "evidence": {
+     "probes_pass": [
+      "guard.stacked",
+      "write.stacked"
+     ]
+    }
+   }
+  },
+  {
+   "section": "Queries",
+   "capability": "Asynchronous execution",
+   "info": [
+    "SQL_ASYNC_MODE"
+   ],
+   "limit": {
+    "status": "Not supported",
+    "text": "Synchronous only (SQL_AM_NONE).",
+    "evidence": {
+     "info": "SQL_ASYNC_MODE",
+     "equals": 0
+    }
+   }
+  },
+  {
+   "section": "Writing",
+   "capability": "Read-write connection (ACCESS=READWRITE)",
+   "probes": [
+    "write.access-*"
+   ],
+   "summary": "Read-write access"
+  },
+  {
+   "section": "Writing",
+   "capability": "INSERT, UPDATE, DELETE on x64 tables",
+   "info": [
+    "SQL_INSERT_STATEMENT"
+   ],
+   "probes": [
+    "write.insert*",
+    "write.update-param",
+    "write.delete-param",
+    "write.multi-row-values",
+    "write.second-statement",
+    "write.no-where",
+    "write.rowcount-zero",
+    "guard.insert",
+    "guard.update",
+    "guard.delete",
+    "prepare.dml-refused",
+    "wm11.insert-mints-key"
+   ],
+   "summary": "Writes on x64 tables"
+  },
+  {
+   "section": "Writing",
+   "capability": "Value rules on write (NULL, blanks, widths, overflow, dates)",
+   "probes": [
+    "write.null-*",
+    "write.empty-*",
+    "write.overwide",
+    "write.overflow",
+    "write.decimals-*",
+    "write.iso-date",
+    "wm11.n-*",
+    "wm11.timestamp-*"
+   ]
+  },
+  {
+   "section": "Writing",
+   "capability": "Memo writes (text and binary, data-at-execution)",
+   "functions": [
+    "SQLParamData",
+    "SQLPutData"
+   ],
+   "probes": [
+    "write.memo*",
+    "write.txn-text*",
+    "soak.memo-growth",
+    "cli.memo-*"
+   ]
+  },
+  {
+   "section": "Writing",
+   "capability": "Writes to dBASE, FoxPro and VFP tables",
+   "probes": [
+    "write.foreign-format-*"
+   ],
+   "limit": {
+    "status": "Not supported",
+    "text": "Refused on purpose: those programs do not see x64base locks and x64base cannot keep their index files current.",
+    "evidence": {
+     "file": "docs/manuals/user/odbc.md",
+     "contains": "write.foreign-format-"
+    }
+   }
+  },
+  {
+   "section": "Writing",
+   "capability": "Positioned updates and bulk operations (SQLSetPos, SQLBulkOperations)",
+   "functions": [
+    "SQLSetPos",
+    "SQLBulkOperations"
+   ]
+  },
+  {
+   "section": "Writing",
+   "capability": "DDL over ODBC (CREATE, ALTER, DROP TABLE)",
+   "info": [
+    "SQL_CREATE_TABLE",
+    "SQL_ALTER_TABLE",
+    "SQL_DROP_TABLE"
+   ],
+   "limit": {
+    "status": "Not supported",
+    "text": "No table DDL over ODBC; the driver reports no CREATE TABLE support.",
+    "evidence": {
+     "info": "SQL_CREATE_TABLE",
+     "equals": 0
+    }
+   }
+  },
+  {
+   "section": "Transactions and concurrency",
+   "capability": "Commit and rollback (SQLEndTran, autocommit off)",
+   "functions": [
+    "SQLEndTran"
+   ],
+   "info": [
+    "SQL_TXN_CAPABLE",
+    "SQL_CURSOR_COMMIT_BEHAVIOR"
+   ],
+   "probes": [
+    "txn.commit",
+    "txn.rollback",
+    "txn.nothing-open",
+    "txn.read-own-writes",
+    "txn.statement-atomic",
+    "txn.multi-table",
+    "txn.autocommit-on-commits",
+    "txn.disconnect-open",
+    "txn.cursor-preserved",
+    "txn.info-*",
+    "attr.*"
+   ],
+   "summary": "Transactions"
+  },
+  {
+   "section": "Transactions and concurrency",
+   "capability": "Isolation levels",
+   "info": [
+    "SQL_DEFAULT_TXN_ISOLATION",
+    "SQL_TXN_ISOLATION_OPTION"
+   ],
+   "probes": [
+    "txn.isolation-*",
+    "txn.no-dirty-read"
+   ],
+   "limit": {
+    "status": "Partial",
+    "text": "READ COMMITTED only; READ UNCOMMITTED is substituted, higher levels are refused HYC00.",
+    "evidence": {
+     "info": "SQL_TXN_ISOLATION_OPTION",
+     "equals": 2
+    }
+   }
+  },
+  {
+   "section": "Transactions and concurrency",
+   "capability": "Locking between writers, readers and the CLI",
+   "probes": [
+    "lock.*"
+   ]
+  },
+  {
+   "section": "Transactions and concurrency",
+   "capability": "Data folder on a network share (host-aware locks)",
+   "probes": [
+    "wm12.*",
+    "write.network-share"
+   ]
+  },
+  {
+   "section": "Transactions and concurrency",
+   "capability": "Crash recovery (write-ahead journal)",
+   "probes": [
+    "crash.*",
+    "journal.*",
+    "index.rebuild-fails-after-decision"
+   ]
+  },
+  {
+   "section": "Indexes kept current by writes",
+   "capability": "CNX index tags",
+   "probes": [
+    "index.insert-every-tag",
+    "index.update-key",
+    "index.update-other-tag",
+    "index.delete",
+    "index.manual-*",
+    "index.unopenable-refused"
+   ]
+  },
+  {
+   "section": "Indexes kept current by writes",
+   "capability": "LMDB-backed CDX indexes",
+   "probes": [
+    "lmdb.*",
+    "index.lmdb-*"
+   ],
+   "flavor_limit": {
+    "nolmdb": {
+     "status": "Not supported",
+     "text": "The nolmdb flavor reads a table with an LMDB index but refuses to write it (0A000); use the lmdb flavor.",
+     "evidence": {
+      "file": "docs/manuals/user/odbc.md",
+      "contains": "this driver is the nolmdb flavor"
+     }
+    }
+   }
+  }
+ ]
+}
