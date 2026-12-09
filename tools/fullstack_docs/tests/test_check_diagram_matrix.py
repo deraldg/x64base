@@ -164,6 +164,27 @@ class DiagramMatrixTests(unittest.TestCase):
         self.assertEqual(list(figs), ["dev-01"])
         self.assertEqual(MODULE.manual_asset(figs["dev-01"][0]), "d/a.svg")
 
+    def placement(self):
+        return MODULE.placement_problems(self.root, MODULE.read_rows(self.root)[0])
+
+    def test_placement_current_figures_are_placed(self):
+        self.write("d/a.svg", GOOD_SVG)
+        self.matrix()
+        self.assertEqual(self.placement(), [])
+        self._mermaid_with_render("flowchart TB\n  a-->b\n", "flowchart TB\n  a-->b\n")
+        self.assertEqual(self.placement(), [])
+
+    def test_placement_refuses_stale_render(self):
+        # MDO figure rule 4: a render from an older .mmd is refused.
+        self._mermaid_with_render("flowchart TB\n  a-->c\n", "flowchart TB\n  a-->b\n")
+        problems = self.placement()
+        self.assertEqual(len(problems), 1)
+        self.assertIn("older", problems[0])
+
+    def test_placement_refuses_missing_image(self):
+        self.matrix()  # d/a.svg never written
+        self.assertIn("does not exist", self.placement()[0])
+
     def test_wrong_columns_is_malformed(self):
         path = self.root / MODULE.MATRIX_REL
         path.parent.mkdir(parents=True, exist_ok=True)

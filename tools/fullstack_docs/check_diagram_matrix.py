@@ -144,6 +144,25 @@ def manual_asset(row: dict) -> str | None:
     return None
 
 
+def placement_problems(root: Path, row: dict) -> list[str]:
+    """Why MDO must NOT place this row's figure; empty when it may.
+
+    MDO figure rule 4 (M2 part contract, assembler:diagrams): a figure whose
+    image is missing, or whose Mermaid render is older than its source, is
+    refused rather than printed stale.
+    """
+    tag = (row.get("diagram_id") or "?").strip()
+    asset = manual_asset(row)
+    if not asset:
+        return ["%s: no manual image for source_kind %r" % (tag, row.get("source_kind"))]
+    if not (root / asset).exists():
+        return ["%s: manual image %s does not exist" % (tag, asset)]
+    if (row.get("source_kind") or "").strip() == "mermaid":
+        return render_findings(root, tag, asset,
+                               split_list(row.get("source_asset_path", "")))
+    return []
+
+
 def figures_by_target(root: Path) -> dict[str, list[dict]]:
     """target part id -> promoted rows the manual shows there, matrix order."""
     out: dict[str, list[dict]] = {}

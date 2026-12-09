@@ -40,6 +40,15 @@ class FigureTests(unittest.TestCase):
     def test_part_without_figures_is_unchanged(self):
         self.assertEqual(am.figures_block("no-such-part", self.ctx()), "")
 
+    def test_refused_figure_is_not_placed(self):
+        # MDO figure rule 4: the assembler skips a refused figure and records why.
+        ctx = self.ctx()
+        am.figures_block("no-such-part", ctx)  # load the matrix into ctx
+        ctx["figure_problems"] = lambda row: ["%s: stale" % row["diagram_id"]]
+        self.assertEqual(am.figures_block("dev-25", ctx), "")
+        self.assertIn("DIAG-LOCKING-035: stale", ctx["figures_refused"])
+        self.assertEqual(ctx["figures_placed"], 0)
+
     def test_figures_heading_stays_out_of_toc_and_index(self):
         ctx = {"headings": [(2, "DEV-25 ACID", "dev-25-acid", "dev-25"),
                             (3, "Figures", "figures", "dev-25")],

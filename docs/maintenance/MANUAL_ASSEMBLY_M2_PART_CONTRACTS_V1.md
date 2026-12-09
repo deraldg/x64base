@@ -115,16 +115,58 @@ except where a human review gate is called out (`candidate` mode).
   `art-messages-errors`. Deterministic.
 
 ### assembler:diagrams -> diagrams-from-matrix (bind)
-- **Inputs:** `reports/diagram-publication-attachment-matrix-v1.csv` (12 promoted
-  rows; columns: diagram_id, owner_lane, source_asset_path, source_kind,
+- **Inputs:** `docs/manuals/assets/diagrams/diagram_attachment_matrix_v1.csv`,
+  the single diagram index (corrected 2026-12-09; this line used to name
+  `reports/diagram-publication-attachment-matrix-v1.csv` and "12 promoted rows").
+  Columns: diagram_id, title, owner_lane, source_asset_path, source_kind,
   manual_targets, website_targets, site_asset_path, proof_level, review_status,
-  notes).
-- **Transform:** for each `review_status=promoted` row, resolve
-  `source_asset_path` and bind it at each `manual_targets` location, carrying
-  `proof_level`.
-- **Output:** `MAN-DIAGRAMS` bind set. **Ties to AIF-032** -- when diagrams become
-  data-generated from the fullstack push, this binder consumes the regenerated
-  assets unchanged. Deterministic given the matrix.
+  notes. Row counts are not stated here; measure them with
+  `tools/fullstack_docs/check_diagram_matrix.py --site <x64base-site>`, which is
+  also the gate on the matrix itself (sources exist, targets are manifest part
+  ids, Mermaid renders are fresh, every website diagram has a row).
+- **Transform:** for each `review_status=promoted` row, take the image the manual
+  shows (`check_diagram_matrix.manual_asset`: a hand-written SVG as itself, a
+  Mermaid row through its render under `docs/manuals/assets/diagrams/rendered/`,
+  made by `tools/fullstack_docs/render_manual_mermaid.py`) and place it at each
+  `manual_targets` part, carrying `proof_level`.
+- **Placement:** `assemble_manual.py` (`figures_block`) appends a `### Figures`
+  block to each target part, inside its MAN region, just before `MAN:END`. The
+  heading is excluded from the TOC and the index. Figures are numbered per part
+  (`Figure DEV-25.1`).
+- **Output:** `MAN-DIAGRAMS` bind set; the assembly report counts
+  `figures_placed` and `figures_refused`. **Ties to AIF-032** -- when diagrams
+  become data-generated from the fullstack push, this binder consumes the
+  regenerated assets unchanged. Deterministic given the matrix.
+
+### MDO figure presentation rule (owner go 2026-12-09)
+
+MDO owns how a figure appears in the manual, not only where it goes. Added after
+a 729x3855 process-flow diagram, scaled to the column width only, ran about four
+pages tall in the PDF and printed over the text of DEV-32/33.
+
+1. **Matrix only.** MDO places a figure only from a promoted matrix row. An image
+   pasted into chapter prose is not a figure and is not checked as one.
+2. **Fits one page.** Each figure fits the text column and one page of body text.
+   It is scaled down whole: never cropped, never split across a page break
+   (`tools/manualgen/manual_render.css`, `img` rule).
+3. **Caption with the figure.** The caption is the block directly after the image
+   and stays on its page. It names the source file and its free editing tool
+   (the `source_kind`: mermaid, hand-svg, svg-template, drawio), the proof level,
+   and the matrix row.
+4. **No stale figure.** If the image is missing, or a Mermaid render was made from
+   an older source than the current `.mmd`, MDO refuses to place it
+   (`check_diagram_matrix.placement_problems`). The assembler prints each refusal
+   and records it in the report; it does not print the stale picture.
+5. **Print check.** A build is not done until
+   `tools/manualgen/check_manual_figures.mjs` passes on the rendered HTML, laid
+   out for print as Chromium prints the PDF: every figure loaded, no wider than
+   the column, no taller than one page, caption next, nothing overlapping.
+   `render_manual_formats.ps1` runs it before printing the PDF and stops on a
+   failure; the result is `figure_check_v1.json` beside the HTML.
+
+Known limit: a very large diagram that fits one page can still be hard to read
+at that scale (it stays vector, so it zooms). Landscape pages or splitting such
+a diagram are open follow-ups, not part of this rule.
 
 ### assembler:glossary -> bm-glossary (candidate)
 - **Inputs:** candidate term harvest from HELP/metadata + article headings.
@@ -152,7 +194,8 @@ except where a human review gate is called out (`candidate` mode).
 
 1. **Source parts first** -- command reference (bind), function reference, error
    catalog, the derived article candidates, appendices.
-2. **Diagrams** bound to their target chapters.
+2. **Diagrams** bound to their target chapters, as a Figures block inside each
+   target part (presentation rule above).
 3. **Provenance/colophon/evidence** append from build + report metadata.
 4. **TOC and Index last** -- both read the fully assembled heading tree; they are
    the only parts with a hard "run-after-everything" dependency.

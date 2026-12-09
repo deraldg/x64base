@@ -78,6 +78,18 @@ if (-not $browser -or -not (Test-Path -LiteralPath $browser -PathType Leaf)) {
 $browserVersion = (Get-Item -LiteralPath $browser).VersionInfo.ProductVersion
 Write-Output "pdf-browser`tChromium $browserVersion`t$browser"
 
+# MDO figure rule 5 (M2 part contract, "MDO figure presentation rule"): the
+# build is not done until every figure passes the print check -- loaded, fits
+# the column and one page, caption next, nothing overlapping. Run BEFORE the
+# PDF so a failing layout never produces a PDF that looks finished.
+$figureCheck = Join-Path $RepositoryRoot 'tools\manualgen\check_manual_figures.mjs'
+$figureReport = Join-Path $assembled 'figure_check_v1.json'
+$node = (Get-Command node -ErrorAction Stop).Source
+& $node $figureCheck --html $html --chromium $browser --json $figureReport
+if ($LASTEXITCODE -ne 0) {
+    throw "Manual figure print check failed (exit $LASTEXITCODE); see $figureReport"
+}
+
 $profile = Join-Path $RepositoryRoot '.tmp\chromium-manual-render'
 New-Item -ItemType Directory -Force -Path $profile | Out-Null
 # A PDF left by an earlier render would satisfy the wait below at once.

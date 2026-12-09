@@ -807,16 +807,23 @@ def figures_block(pid, ctx):
         mod = _load_diagram_matrix_module()
         ctx["figures"] = mod.figures_by_target(Path(ROOT))
         ctx["figure_asset"] = mod.manual_asset
+        ctx["figure_problems"] = lambda row: mod.placement_problems(Path(ROOT), row)
         ctx["figures_placed"] = 0
-    rows = ctx["figures"].get(pid, [])
+        ctx["figures_refused"] = []
+    rows = []
+    for r in ctx["figures"].get(pid, []):
+        # MDO figure rule 4: a missing or stale image is refused, not printed.
+        problems = ctx["figure_problems"](r)
+        if problems:
+            ctx["figures_refused"].extend(problems)
+            continue
+        rows.append(r)
     if not rows:
         return ""
     label = pid.upper() if re.fullmatch(r"dev-\d+", pid) else pid
     out = ["", "### Figures", ""]
     for i, r in enumerate(rows, start=1):
         asset = ctx["figure_asset"](r)
-        if not asset:
-            continue
         try:
             rel = os.path.relpath(os.path.join(ROOT, asset), ctx.get("output_dir", ROOT))
         except ValueError:  # output on another drive: no relative path exists
@@ -1061,9 +1068,11 @@ def main(out_dir=None, strict_ddict=False, public=False):
             "functions_harvested": len(ctx.get("function_names", [])),
             "diagrams_bound": ctx.get("diagram_count", 0),
             "figures_placed": ctx.get("figures_placed", 0),
+            "figures_refused": len(ctx.get("figures_refused", [])),
             "headings": len(headings),
         },
         "parts": part_report,
+        "figures_refused": ctx.get("figures_refused", []),
     }
     with open(out_report, "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2)
@@ -1073,6 +1082,8 @@ def main(out_dir=None, strict_ddict=False, public=False):
     print("lines    :", report["total_lines"])
     print("anchors  :", report["anchor_balance"])
     print("counts   :", json.dumps(report["counts"]))
+    for why in ctx.get("figures_refused", []):
+        print("FIGURE REFUSED (MDO figure rule 4):", why, file=sys.stderr)
     if begin_n != end_n:
         print("WARNING: unbalanced MAN anchors", file=sys.stderr)
         return 1
