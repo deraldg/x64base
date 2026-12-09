@@ -50,3 +50,24 @@ The diagram captures the current SelfDoc/LANE model:
 - `ai_portal_bbs_pseudo_chat_relational_pfd_v1.mmd` - proposed write,
   observation, readback, and recovery lifecycle. It is design intent, not a
   production writer claim.
+
+## Masters moved from the website (2026-12-09)
+
+One master per diagram, in ccode (owner ruling 2026-12-09). These were authored
+in x64base-site and now live here; the site keeps copies that its build verifies
+by checksum (`x64base-site/diagrams/manifest.json` upstream_authority, and
+`diagrams/image-sources.json`). Edit them here, then re-render or re-copy on the
+site. Where each one appears in the manual and on the site:
+`docs/manuals/assets/diagrams/diagram_attachment_matrix_v1.csv`.
+
+- `ai_portal_erd_v1.mmd`, `ai_portal_dfd_v1.mmd`, `ai_portal_pfd_v1.mmd` - AI
+  Portal ERD, DFD and PFD (first drafted from frontal_mem `AI_Portal_diagrams.md`)
+- `database_ecology_schema_catalog_v1.mmd` - database ecology schema catalog
+  (derived from `labtalk/registries/database_ecology.yaml`)
+- `cascade_erp_module_schema_v1.mmd`, `cascade_dual_carrier_schema_v1.mmd` -
+  Cascade ERP sample schemas (derived from the cascade `dual_schema_contract.json`)
+- `frontal-mem-architecture-v1.svg` - frontal memory architecture
+- `important-documents-authority-gates.svg` - manual / website artifact authority gates
+- `laboratory-campus-live-systems.svg` - learning around live systems
+- `laboratory-campus-proof-path-v2.svg` - proof-aware learning path
+- `laboratory-campus-operational-sdlc.svg` - Laboratory Campus operational SDLC

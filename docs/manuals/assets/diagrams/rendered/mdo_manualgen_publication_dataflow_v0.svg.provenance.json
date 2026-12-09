@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "diagram_id": "DIAG-MDOFLOW-012",
+  "path": "docs/manuals/assets/diagrams/rendered/mdo_manualgen_publication_dataflow_v0.svg",
+  "derived_from": [
+    "labtalk/diagrams/mdo_manualgen_publication_dataflow_v0.mmd"
+  ],
+  "upstream_authority": "ccode:labtalk/diagrams/mdo_manualgen_publication_dataflow_v0.mmd",
+  "generator": "@mermaid-js/mermaid-cli@11.16.0",
+  "generator_config": "x64base-site:diagrams/mermaid-config.json",
+  "source_sha256": "e6e437aca6a1da3faa8004943ea97d2f9fcf521db003381d719df3e88b91293f",
+  "output_sha256": "3157cb289e566e5b40a67983d0f17306e0039811b262af9526174a9eac89673c",
+  "truth_status": "source-derived",
+  "review_status": "reviewed"
+}

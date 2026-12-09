@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "diagram_id": "ai-portal-pfd-v1",
+  "path": "public/images/portal/ai-portal-pfd-v1.svg",
+  "derived_from": [
+    "diagrams/sources/ai_portal_pfd_v1.mmd"
+  ],
+  "upstream_authority": "ccode:labtalk/diagrams/ai_portal_pfd_v1.mmd",
+  "generator": "@mermaid-js/mermaid-cli@11.16.0",
+  "generator_config": "diagrams/mermaid-config.json",
+  "source_sha256": "dcab2146e7524267967115ef57de3a65f2d807c64bd4b33b0baa0dadb800df01",
+  "output_sha256": "13ac5875b9d0f218b44d0710402107e9004236dcd965d5f8ece085201ec983ac",
+  "truth_status": "source-derived",
+  "review_status": "review-needed"
+}

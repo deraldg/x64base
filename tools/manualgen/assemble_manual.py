@@ -292,8 +292,8 @@ def gen_toc(ctx):
     for level, text, sslug, pid in ctx["headings"]:
         if level < 2 or level > 3:
             continue
-        if text.strip().lower() == "table of contents":
-            continue
+        if text.strip().lower() in ("table of contents", "figures"):
+            continue  # every chapter with diagrams has a Figures section
         key = (sslug, level)
         if key in seen:
             continue
@@ -490,7 +490,8 @@ def gen_index(ctx):
     lines = ["## Index", ""]
     entries = {}  # term -> slug
     for level, text, sslug, pid in ctx["headings"]:
-        if 2 <= level <= 3 and text.strip().lower() not in ("index", "table of contents"):
+        if 2 <= level <= 3 and text.strip().lower() not in ("index", "table of contents",
+                                                             "figures"):
             entries.setdefault(text.strip(), sslug)
     for n in ctx.get("command_names", []):
         entries.setdefault(n.upper() + " (command)", "cmd-" + slug(n))
@@ -781,7 +782,71 @@ def bind_command_reference(part, ctx):
     return "\n".join(body)
 
 
+def _load_diagram_matrix_module():
+    """tools/fullstack_docs/check_diagram_matrix.py owns the matrix rules
+    (which rows the manual shows, where, and which image). The assembler
+    imports it rather than restating them, so the gate and the build cannot
+    disagree about what a figure is."""
+    import importlib.util
+    path = os.path.join(ROOT, "tools", "fullstack_docs", "check_diagram_matrix.py")
+    spec = importlib.util.spec_from_file_location("check_diagram_matrix", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def figures_block(pid, ctx):
+    """Figures for one manual part: every promoted matrix row naming it.
+
+    Owner direction 2026-12-09: website diagrams are co-anchored to the
+    manual, static or dynamic. The image path is relative to the assembled
+    Markdown, which render_manual_formats.ps1 passes to pandoc as its
+    resource path, so the HTML (and the PDF printed from it) embeds them.
+    """
+    if "figures" not in ctx:
+        mod = _load_diagram_matrix_module()
+        ctx["figures"] = mod.figures_by_target(Path(ROOT))
+        ctx["figure_asset"] = mod.manual_asset
+        ctx["figures_placed"] = 0
+    rows = ctx["figures"].get(pid, [])
+    if not rows:
+        return ""
+    label = pid.upper() if re.fullmatch(r"dev-\d+", pid) else pid
+    out = ["", "### Figures", ""]
+    for i, r in enumerate(rows, start=1):
+        asset = ctx["figure_asset"](r)
+        if not asset:
+            continue
+        try:
+            rel = os.path.relpath(os.path.join(ROOT, asset), ctx.get("output_dir", ROOT))
+        except ValueError:  # output on another drive: no relative path exists
+            rel = os.path.join(ROOT, asset)
+        title = r["title"].strip()
+        out.append("![%s](%s)" % (title, rel.replace(os.sep, "/")))
+        out.append("")
+        out.append("*Figure %s.%d -- %s.* Source: `%s` (%s). Proof: %s. Matrix row `%s`."
+                   % (label, i, title,
+                      r["source_asset_path"].split(";")[0].strip(),
+                      r["source_kind"].strip(), r["proof_level"].strip(),
+                      r["diagram_id"].strip()))
+        out.append("")
+        ctx["figures_placed"] += 1
+    return "\n".join(out).rstrip()
+
+
 def render_part(part, ctx):
+    md = _render_part_body(part, ctx)
+    figs = figures_block(part["id"], ctx)
+    if not figs:
+        return md
+    end = anchor_end(part["id"])
+    at = md.rfind(end)
+    if at < 0:
+        return md + "\n" + figs
+    return md[:at].rstrip("\n") + "\n" + figs + "\n" + md[at:]
+
+
+def _render_part_body(part, ctx):
     pid = part["id"]
     mode = part["region_mode"]
     gen = (part.get("binding") or {}).get("generator")
@@ -995,6 +1060,7 @@ def main(out_dir=None, strict_ddict=False, public=False):
             "command_pages_bound": len(ctx.get("command_names", [])),
             "functions_harvested": len(ctx.get("function_names", [])),
             "diagrams_bound": ctx.get("diagram_count", 0),
+            "figures_placed": ctx.get("figures_placed", 0),
             "headings": len(headings),
         },
         "parts": part_report,

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""check_diagram_matrix.py -- every promoted diagram has a free-tool source.
+"""check_diagram_matrix.py -- every diagram has a free-tool source, and the
+manual and the website show the same diagrams.
 
 WHY THIS EXISTS
     Owner rule, 2026-12-09: "we develop where possible with the tools we are
@@ -8,17 +9,21 @@ WHY THIS EXISTS
     cannot be opened, studied or changed by a student with free tools, so it
     does not meet that rule however good it looks.
 
+    Owner direction, same day: diagrams on the website "should be CO-ANCHORED
+    to the manual. Static or Dynamic they belong in both places." Before that
+    pass no manual chapter showed a single image, while the site showed 32.
+
     The attachment matrix (docs/manuals/assets/diagrams/
-    diagram_attachment_matrix_v1.csv) is the one index of diagrams: the manual
-    assembler binds its promoted rows (assemble_manual.py, gen_diagrams) and
-    its website columns say where the public site shows each one. Measured
-    2026-12-09 before this check existed: 6 of its 12 rows named site files
-    that had been moved to the legacy archive or removed, one promoted row had
-    only storyboard PNG slides as its source, and nothing had noticed.
+    diagram_attachment_matrix_v1.csv) is the one index of diagrams. The manual
+    assembler places each promoted row's figure in the chapters named by
+    manual_targets (assemble_manual.py); its website columns say where the
+    public site shows it. Measured 2026-12-09 before this check existed: 6 of
+    its 12 rows named site files that had been moved or removed, one promoted
+    row had only storyboard PNG slides as its source, and nothing had noticed.
 
 WHAT IT CHECKS (per row)
     columns     exactly FIELDS, in order                                 [malformed]
-    ids         unique, non-empty                                        [malformed]
+    ids         unique, non-empty; a title                               [malformed]
     status      review_status in REVIEW_STATES                           [malformed]
     kind        a promoted row's source_kind is a free-tool kind:
                   mermaid       .mmd, rendered by the free Mermaid CLI
@@ -32,17 +37,30 @@ WHAT IT CHECKS (per row)
                 a PNG wrapped in SVG is still a PNG.
     mermaid     a .mmd is bare Mermaid, not wrapped in a ``` markdown fence
                 (the Mermaid CLI renders a fence only from a .md file).
+    targets     a promoted row names at least one manual target, and every
+                target is a part id of tools/manualgen/manual_assembly_manifest.yaml
+                (DEV-14 means dev-14). "X references only" names a chapter that
+                cites the diagram without showing it.
+    render      a promoted mermaid row the manual shows has its render at
+                MANUAL_RENDER_DIR/<site asset file name>, with the provenance
+                sidecar the site wrote. The render must be the bytes the sidecar
+                names, and the sidecar's source checksum must be the CURRENT
+                ccode source: a render made from an older source fails.
     site        with --site: every site_asset_path exists in the site tree, a
-                row with website_targets names a site asset, and each target
-                page actually references one of the row's site assets. A
-                target that does not show the diagram is the drift this check
-                was written for.
+                row with website_targets names a site asset, each target page
+                actually references one of the row's site assets, and each site
+                asset is a copy of this row's source (its manifest
+                upstream_authority, or its image-sources.json upstream).
+    coverage    with --site: every diagram an active site page shows has a
+                matrix row. That is what keeps the manual and the site
+                co-anchored: a new site diagram without a row fails here.
 
 USAGE
     python tools/fullstack_docs/check_diagram_matrix.py
     python tools/fullstack_docs/check_diagram_matrix.py --site D:\\dev\\x64base-site
 
-    Without --site the website columns are not checked; the line says so.
+    Without --site the website columns and coverage are not checked; the
+    verdict line says so.
 
 EXIT
     0 PASS, 1 findings, 2 malformed matrix. The verdict line starts with
@@ -53,12 +71,17 @@ from __future__ import annotations
 import argparse
 import csv
 import glob
+import hashlib
+import json
 import os
+import re
 import sys
 from pathlib import Path
 
 MATRIX_REL = Path("docs/manuals/assets/diagrams/diagram_attachment_matrix_v1.csv")
-FIELDS = ["diagram_id", "owner_lane", "source_asset_path", "source_kind",
+MANIFEST_REL = Path("tools/manualgen/manual_assembly_manifest.yaml")
+MANUAL_RENDER_DIR = Path("docs/manuals/assets/diagrams/rendered")
+FIELDS = ["diagram_id", "title", "owner_lane", "source_asset_path", "source_kind",
           "manual_targets", "website_targets", "site_asset_path",
           "proof_level", "review_status", "notes"]
 REVIEW_STATES = {"promoted", "candidate", "retired"}
@@ -69,10 +92,77 @@ FREE_KINDS = {
     "drawio": (".drawio",),
 }
 RETIRED_ONLY_KINDS = {"raster": (".png", ".jpg", ".jpeg", ".gif", ".webp")}
+REFERENCES_ONLY = "references only"
+SITE_PAGE_DIRS = ("content", "app", "components")
+SITE_PAGE_EXTS = (".md", ".mdx", ".tsx", ".ts", ".jsx", ".js")
+IMAGE_REF = re.compile(r"/images/[A-Za-z0-9_./-]+\.svg")
 
 
 def split_list(value: str) -> list[str]:
     return [p.strip() for p in (value or "").split(";") if p.strip()]
+
+
+def read_rows(root: Path) -> list[dict]:
+    with (root / MATRIX_REL).open(newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def manual_targets(row: dict) -> list[str]:
+    """Manifest part ids where the manual SHOWS this diagram."""
+    out = []
+    for tok in split_list(row.get("manual_targets", "")):
+        if tok.lower().endswith(REFERENCES_ONLY):
+            continue
+        out.append(target_part_id(tok))
+    return out
+
+
+def target_part_id(tok: str) -> str:
+    tok = tok.strip()
+    if tok.lower().endswith(REFERENCES_ONLY):
+        tok = tok[: -len(REFERENCES_ONLY)].strip()
+    return tok.lower() if re.fullmatch(r"DEV-\d+", tok, re.I) else tok
+
+
+def manual_asset(row: dict) -> str | None:
+    """Repo-relative path of the image the manual shows for this row.
+
+    A hand-written or templated SVG is shown as itself (the first source). A
+    Mermaid row is shown through the site's render, copied to
+    MANUAL_RENDER_DIR under the site asset's file name.
+    """
+    kind = (row.get("source_kind") or "").strip()
+    sources = split_list(row.get("source_asset_path", ""))
+    if kind in ("hand-svg", "svg-template") and sources:
+        return sources[0]
+    if kind == "mermaid":
+        assets = split_list(row.get("site_asset_path", ""))
+        if assets:
+            return (MANUAL_RENDER_DIR / Path(assets[0]).name).as_posix()
+        if sources:  # manual-only Mermaid: render_manual_mermaid.py writes it
+            return (MANUAL_RENDER_DIR / (Path(sources[0]).stem + ".svg")).as_posix()
+    return None
+
+
+def figures_by_target(root: Path) -> dict[str, list[dict]]:
+    """target part id -> promoted rows the manual shows there, matrix order."""
+    out: dict[str, list[dict]] = {}
+    for r in read_rows(root):
+        if (r.get("review_status") or "").strip() != "promoted":
+            continue
+        for t in manual_targets(r):
+            out.setdefault(t, []).append(r)
+    return out
+
+
+def sha_variants(path: Path) -> set[str]:
+    b = path.read_bytes()
+    return {hashlib.sha256(b).hexdigest(),
+            hashlib.sha256(b.replace(b"\r\n", b"\n")).hexdigest()}
+
+
+def text_sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
 def svg_problem(path: Path) -> str | None:
@@ -88,6 +178,11 @@ def svg_problem(path: Path) -> str | None:
     return None
 
 
+def manifest_part_ids(root: Path) -> set[str]:
+    text = (root / MANIFEST_REL).read_text(encoding="utf-8")
+    return set(re.findall(r"^\s*-\s+id:\s*([A-Za-z0-9_.-]+)\s*$", text, re.M))
+
+
 def page_for_route(site: Path, route: str) -> Path | None:
     route = route.strip().strip("/")
     for cand in (site / "content" / (route + ".mdx"),
@@ -97,6 +192,43 @@ def page_for_route(site: Path, route: str) -> Path | None:
         if cand.exists():
             return cand
     return None
+
+
+def site_shown_diagrams(site: Path) -> dict[str, list[str]]:
+    """public/images/... svg -> pages that reference it (legacy excluded)."""
+    shown: dict[str, list[str]] = {}
+    for d in SITE_PAGE_DIRS:
+        base = site / d
+        if not base.exists():
+            continue
+        for p in base.rglob("*"):
+            if not p.is_file() or p.suffix not in SITE_PAGE_EXTS:
+                continue
+            text = p.read_text(encoding="utf-8", errors="replace")
+            for ref in set(IMAGE_REF.findall(text)):
+                if ref.startswith("/images/legacy/"):
+                    continue
+                shown.setdefault("public" + ref, []).append(
+                    p.relative_to(site).as_posix())
+    return shown
+
+
+def site_upstreams(site: Path) -> dict[str, str]:
+    """site asset -> ccode path it is copied or rendered from."""
+    ups: dict[str, str] = {}
+    man = site / "diagrams" / "manifest.json"
+    if man.exists():
+        for d in json.loads(man.read_text(encoding="utf-8")).get("diagrams", []):
+            up = d.get("upstream_authority", "")
+            if up.startswith("ccode:"):
+                ups[d["output"].replace("\\", "/")] = up[len("ccode:"):]
+    reg = site / "diagrams" / "image-sources.json"
+    if reg.exists():
+        for e in json.loads(reg.read_text(encoding="utf-8")).get("entries", []):
+            up = e.get("upstream", "")
+            if e.get("class") == "ccode-copy" and up.startswith("ccode:"):
+                ups[e["path"]] = up[len("ccode:"):]
+    return ups
 
 
 def check(root: Path, site: Path | None) -> tuple[int, list[str], int]:
@@ -109,9 +241,12 @@ def check(root: Path, site: Path | None) -> tuple[int, list[str], int]:
             return 2, ["columns are %s, expected %s" % (rdr.fieldnames, FIELDS)], 0
         rows = list(rdr)
 
+    part_ids = manifest_part_ids(root) if (root / MANIFEST_REL).exists() else None
+    ups = site_upstreams(site) if site else {}
     malformed: list[str] = []
     findings: list[str] = []
     seen: set[str] = set()
+    covered: set[str] = set()
     for n, r in enumerate(rows, start=2):
         did = (r["diagram_id"] or "").strip()
         tag = "%s (line %d)" % (did or "<no id>", n)
@@ -120,11 +255,14 @@ def check(root: Path, site: Path | None) -> tuple[int, list[str], int]:
         elif did in seen:
             malformed.append("%s: duplicate diagram_id" % tag)
         seen.add(did)
+        if not (r["title"] or "").strip():
+            malformed.append("%s: empty title (the manual uses it as the caption)" % tag)
         status = (r["review_status"] or "").strip()
         if status not in REVIEW_STATES:
             malformed.append("%s: review_status %r not in %s"
                              % (tag, status, sorted(REVIEW_STATES)))
             continue
+        covered.update(split_list(r["site_asset_path"]))
         kind = (r["source_kind"] or "").strip()
         if kind in FREE_KINDS:
             exts = FREE_KINDS[kind]
@@ -173,19 +311,45 @@ def check(root: Path, site: Path | None) -> tuple[int, list[str], int]:
                     findings.append("%s: %s is wrapped in a markdown fence; a .mmd "
                                     "must be bare Mermaid" % (tag, s))
 
+        targets = manual_targets(r)
+        if status == "promoted" and not split_list(r["manual_targets"]):
+            findings.append("%s: promoted but names no manual target; a site-only "
+                            "diagram stays a candidate with its reason in notes" % tag)
+        if part_ids is not None:
+            for tok in split_list(r["manual_targets"]):
+                pid = target_part_id(tok)
+                if pid not in part_ids:
+                    findings.append("%s: manual target %s is not a part of %s"
+                                    % (tag, tok, MANIFEST_REL.as_posix()))
+
+        if status == "promoted" and targets:
+            asset = manual_asset(r)
+            if asset is None:
+                findings.append("%s: the manual has no image to show for kind %s"
+                                % (tag, kind))
+            elif not (root / asset).exists():
+                how = (" (render it: tools/fullstack_docs/render_manual_mermaid.py)"
+                       if kind == "mermaid" else "")
+                findings.append("%s: manual image %s does not exist%s" % (tag, asset, how))
+            elif kind == "mermaid":
+                findings += render_findings(root, tag, asset, expanded)
+
         if site is None:
             continue
         assets = split_list(r["site_asset_path"])
-        targets = split_list(r["website_targets"])
+        webs = split_list(r["website_targets"])
         for a in assets:
             if not (site / a).exists():
                 findings.append("%s: site asset %s does not exist in the site tree"
                                 % (tag, a))
-        if targets and not assets and status == "promoted":
+            elif a in ups and status != "retired" and ups[a] not in expanded:
+                findings.append("%s: site asset %s is a copy of %s, which is not "
+                                "this row's source" % (tag, a, ups[a]))
+        if webs and not assets and status == "promoted":
             findings.append("%s: website_targets set but no site_asset_path" % tag)
         urls = ["/" + a[len("public/"):] if a.startswith("public/") else "/" + a
                 for a in assets]
-        for t in targets:
+        for t in webs:
             page = page_for_route(site, t)
             if page is None:
                 findings.append("%s: website target %s has no page in the site" % (tag, t))
@@ -195,16 +359,41 @@ def check(root: Path, site: Path | None) -> tuple[int, list[str], int]:
                 findings.append("%s: website target %s does not show %s"
                                 % (tag, t, " or ".join(urls)))
 
+    if site is not None:
+        for asset, pages in sorted(site_shown_diagrams(site).items()):
+            if asset not in covered:
+                findings.append("site diagram %s (shown on %s) has no matrix row; add "
+                                "one so the manual and the site stay co-anchored"
+                                % (asset, ", ".join(sorted(pages)[:3])))
+
     if malformed:
         return 2, malformed + findings, len(rows)
     return (1 if findings else 0), findings, len(rows)
+
+
+def render_findings(root: Path, tag: str, asset: str, sources: list[str]) -> list[str]:
+    out = []
+    render = root / asset
+    side = render.with_name(render.name + ".provenance.json")
+    if not side.exists():
+        return ["%s: render %s has no provenance sidecar" % (tag, asset)]
+    prov = json.loads(side.read_text(encoding="utf-8"))
+    if prov.get("output_sha256") not in sha_variants(render):
+        out.append("%s: render %s is not the file its provenance names "
+                   "(tools/fullstack_docs/render_manual_mermaid.py --site ...)" % (tag, asset))
+    src = next((root / s for s in sources if s.endswith(".mmd")), None)
+    if src is not None and src.exists() and prov.get("source_sha256") not in sha_variants(src):
+        out.append("%s: render %s was made from an older %s; re-render (site: "
+                   "npm run generate:diagrams) then render_manual_mermaid.py --site ..."
+                   % (tag, asset, Path(src).relative_to(root).as_posix()))
+    return out
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     ap.add_argument("--engine", default=".", help="ccode root (default: cwd)")
     ap.add_argument("--site", default=None,
-                    help="x64base-site root; enables the website-column checks")
+                    help="x64base-site root; enables the website and coverage checks")
     args = ap.parse_args(argv)
     root = Path(args.engine).resolve()
     site = Path(args.site).resolve() if args.site else None
@@ -214,7 +403,8 @@ def main(argv=None) -> int:
     rc, msgs, n = check(root, site)
     for m in msgs:
         print("  - " + m)
-    scope = "site columns checked" if site else "site columns NOT checked (no --site)"
+    scope = ("site columns and coverage checked" if site
+             else "site columns and coverage NOT checked (no --site)")
     verdict = {0: "PASS", 1: "FAIL", 2: "MALFORMED"}[rc]
     print("diagram matrix: %s -- %d rows, %d finding(s); %s"
           % (verdict, n, len(msgs), scope))

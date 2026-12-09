@@ -24,6 +24,7 @@ class DiagramMatrixTests(unittest.TestCase):
         (self.root / "d").mkdir(parents=True)
         (self.site / "public/images").mkdir(parents=True)
         (self.site / "content/docs").mkdir(parents=True)
+        self.write(str(MODULE.MANIFEST_REL), "parts:\n  - id: dev-01\n  - id: art-x\n")
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -35,9 +36,9 @@ class DiagramMatrixTests(unittest.TestCase):
 
     def matrix(self, **over):
         row = {f: "" for f in MODULE.FIELDS}
-        row.update(diagram_id="DIAG-T-001", owner_lane="t",
+        row.update(diagram_id="DIAG-T-001", title="Test diagram", owner_lane="t",
                    source_asset_path="d/a.svg", source_kind="hand-svg",
-                   manual_targets="DEV-1", proof_level="x", review_status="promoted")
+                   manual_targets="DEV-01", proof_level="x", review_status="promoted")
         row.update(over)
         path = self.root / MODULE.MATRIX_REL
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -109,6 +110,59 @@ class DiagramMatrixTests(unittest.TestCase):
         rc, msgs, _ = self.run_check(site=True)
         self.assertEqual(rc, 1)
         self.assertIn("does not exist in the site tree", msgs[0])
+
+    def test_unknown_manual_target_fails(self):
+        self.write("d/a.svg", GOOD_SVG)
+        self.matrix(manual_targets="DEV-99")
+        rc, msgs, _ = self.run_check()
+        self.assertEqual(rc, 1)
+        self.assertIn("is not a part of", msgs[0])
+        self.matrix(manual_targets="DEV-01; art-x; DEV-01 references only")
+        self.assertEqual(self.run_check()[0], 0)
+
+    def test_promoted_row_needs_a_manual_target(self):
+        self.write("d/a.svg", GOOD_SVG)
+        self.matrix(manual_targets="")
+        self.assertEqual(self.run_check()[0], 1)
+        self.matrix(manual_targets="", review_status="candidate")
+        self.assertEqual(self.run_check()[0], 0)
+
+    def _mermaid_with_render(self, src_text, render_src_text):
+        import hashlib, json
+        self.write("d/a.mmd", src_text)
+        self.write(str(MODULE.MANUAL_RENDER_DIR / "a.svg"), GOOD_SVG)
+        side = {"source_sha256": hashlib.sha256(render_src_text.encode()).hexdigest(),
+                "output_sha256": hashlib.sha256(GOOD_SVG.encode()).hexdigest()}
+        self.write(str(MODULE.MANUAL_RENDER_DIR / "a.svg.provenance.json"), json.dumps(side))
+        self.matrix(source_asset_path="d/a.mmd", source_kind="mermaid")
+
+    def test_mermaid_render_current(self):
+        self._mermaid_with_render("flowchart TB\n  a-->b\n", "flowchart TB\n  a-->b\n")
+        self.assertEqual(self.run_check()[0], 0)
+
+    def test_mermaid_render_from_older_source_fails(self):
+        self._mermaid_with_render("flowchart TB\n  a-->c\n", "flowchart TB\n  a-->b\n")
+        rc, msgs, _ = self.run_check()
+        self.assertEqual(rc, 1)
+        self.assertIn("older", msgs[0])
+
+    def test_site_diagram_without_a_row_fails(self):
+        self.write("d/a.svg", GOOD_SVG)
+        self.write("public/images/a.svg", GOOD_SVG, self.site)
+        self.write("public/images/b.svg", GOOD_SVG, self.site)
+        self.write("content/docs/p.mdx", "![a](/images/a.svg) ![b](/images/b.svg)\n", self.site)
+        self.matrix(site_asset_path="public/images/a.svg", website_targets="/docs/p")
+        rc, msgs, _ = self.run_check(site=True)
+        self.assertEqual(rc, 1)
+        self.assertIn("public/images/b.svg", msgs[0])
+        self.assertIn("no matrix row", msgs[0])
+
+    def test_figures_by_target(self):
+        self.write("d/a.svg", GOOD_SVG)
+        self.matrix(manual_targets="DEV-01; art-x references only")
+        figs = MODULE.figures_by_target(self.root)
+        self.assertEqual(list(figs), ["dev-01"])
+        self.assertEqual(MODULE.manual_asset(figs["dev-01"][0]), "d/a.svg")
 
     def test_wrong_columns_is_malformed(self):
         path = self.root / MODULE.MATRIX_REL
