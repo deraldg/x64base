@@ -16,6 +16,7 @@ This runs them in one command:
   7. harvest freshness (E5)      -- the CANONICAL harvest matches the live HELP/META store [HARD]
   8. contract drift              -- every source usage contract is in the store, unchanged  [HARD]
   9. site present-state          -- the website progress authority matches a fresh derivation [HARD]
+  10b. check_diagram_matrix.py   -- promoted diagrams have a free-tool source; site columns real [HARD]
 
 Steps 4 and 5 were added 2026-08-25. They exist because flush v5 lost cycles to
 four failures a transcript CANNOT show, all of them ordering facts: a store
@@ -418,6 +419,31 @@ def main(argv=None):
                 "The tool named the row; fix that row.")
         elif rc != 0:
             fails.append("anchor map: unexpected exit (rc=%d)" % rc)
+
+    # 10b. diagram matrix: every promoted diagram has a free-tool source, and
+    #      its website columns name files and pages that really exist (HARD).
+    #      Owner rule 2026-12-09: we build with the free tools we teach. Measured
+    #      the same day: 6 of 12 matrix rows named site files that had moved.
+    dm_cmd = [py, str(root / "tools/fullstack_docs/check_diagram_matrix.py"),
+              "--engine", str(root)]
+    if a.site_root is not None:
+        dm_cmd += ["--site", str(Path(a.site_root).resolve())]
+    rc, out = _run(dm_cmd)
+    line = next((l for l in out.splitlines() if l.startswith("diagram matrix:")), None)
+    if line is None:
+        print(" 10b. diagram matrix: UNRUN -- no verdict (rc=%d)" % rc)
+        fails.append("diagram matrix: UNRUN (rc=%d) -- unrun is not pass." % rc)
+    else:
+        print(" 10b. %s" % line.split("diagram matrix: ", 1)[-1])
+        for l in out.splitlines():
+            if l.startswith("  - "):
+                print("     %s" % l.strip())
+        if rc != 0:
+            fails.append(
+                "diagram matrix: docs/manuals/assets/diagrams/"
+                "diagram_attachment_matrix_v1.csv has findings (above). A promoted "
+                "diagram needs a free-tool source (mermaid, hand-svg, svg-template, "
+                "drawio) and its website columns must match the site.")
 
     print()
     dictionary = check_ddict_feed(root)
