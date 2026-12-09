@@ -232,6 +232,47 @@ over a mature one.
 | A BBS inside the database engine | Boards, threads, posts, permissions and identity, implemented as ordinary tables and reachable from the shell and a loopback daemon -- the collaboration surface dogfoods the storage engine | source-evidenced |
 | An engine that documents itself into its own tables | Command help, topics, and localization live in DBF tables the engine reads at runtime, and the manuals are generated from them -- the documentation is data the database serves about itself | runtime-proven |
 
+## Platforms: Operating Systems And Hardware
+
+The tables above compare features. This one asks a different question: **where
+does each system run, and on what CPU?** It also covers three systems that have
+no column above: Visual FoxPro, CA-Clipper and FlagShip. "IBM mainframe" means
+IBM Z hardware, running either Linux on IBM Z (s390x) or z/OS.
+
+"Not stated" means the vendor page is silent. It is not a claim that support is
+missing, and it is not filled in with a guess. Vendor pages were checked on
+2026-12-09.
+
+| Platform | Windows | Linux | macOS | Mobile | IBM mainframe | CPU | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| [x64base / DotTalk++ Workbench](/products/dottalk) | **Yes.** Windows x64 is the only released build, and the [ODBC driver](/products/odbc) is Windows x64 | **Built, not released.** A maintained Linux/WSL build lane and a Linux CI job exist; there is no Linux download yet | **Planned.** No test hardware yet | **Android: planned.** Work is starting; nothing has shipped | **Underway.** Linux on IBM Z (s390x) first, z/OS later | x64 shipped. s390x (big-endian) underway with the mainframe work. ARM is not built | Active beta |
+| [Alaska Xbase++](https://www.alaska-software.com/products/misc-info.cxp) | Yes. Development on Windows 10/11 and Server 2016-2025; finished apps run back to Windows 2000 | No | No | No native app. Phones and browsers reach a Windows-hosted app through its web, REST and WebSocket features | No | x86 and x64; Windows 10/11 on ARM is listed for development (native or emulated is not stated) | Commercial, current |
+| [Harbour](https://harbour.github.io/about) | Yes | Yes | Yes | Android and iOS are listed | Not listed. Its platform list includes IBM AIX on POWER, but not IBM Z or z/OS | Not stated by the project. Community Android builds target ARM | Open source |
+| [xHarbour](https://www.xharbour.org/) | Yes | Yes | Yes | Not stated | Not stated | Not stated | Open source |
+| [XSharp](https://www.xsharp.eu/help/the-x-runtime.html) | Yes | Through .NET 8+, if the app avoids Windows-only parts (vendor comment, not a support statement) | Same as Linux | Not stated | Not stated by XSharp. .NET 8 itself is supported on Linux on IBM Z by Red Hat | Runtime is AnyCPU (x86 and x64) | Active .NET compiler/runtime |
+| [FlagShip](https://www.flagship.de/linux.html) | Yes, XP to Windows 11, 32- or 64-bit | Yes, 32- or 64-bit | Not stated | Not stated | No IBM Z listed. Its "mainframes" group means large Unix servers, such as AIX on RS/6000 | x86 and x64; some commercial Unix ports | Commercial |
+| [dBASE 2019](https://www.dbase.com/dbasesql/system-requirements/) | Yes, Windows 7 to 10 and Server 2008-2016 | No | No | No | No | x86 or x64 processor | Commercial |
+| [Visual FoxPro 9](https://learn.microsoft.com/en-us/previous-versions/x2s712e9(v=vs.90)) | Yes, Windows 98 to Server 2003 era | No | No. The Mac edition ended after VFP 3.0 | No | No | 32-bit (IA-32) | Discontinued; Microsoft support ended 2015-01-14 |
+| [CA-Clipper](https://www.edm2.com/index.php/CA-Clipper) | MS-DOS programs only | No | No | No | No | DOS-era PCs | Discontinued; last release 5.3b (1997) |
+| [Python DBF libs](https://github.com/ethanfurman/dbf) | Wherever Python runs | Wherever Python runs | Wherever Python runs | Wherever Python runs | Wherever Python runs | Wherever Python runs | Open source |
+
+What this axis shows:
+
+- **Cross-platform today:** Harbour, xHarbour and FlagShip run on both Windows
+  and Linux. XSharp reaches Linux and macOS through .NET, with caveats.
+- **Windows only:** Xbase++, dBASE and Visual FoxPro. CA-Clipper is DOS.
+- **Mobile:** only Harbour lists a native Android and iOS path. Xbase++ reaches
+  phones as web clients of a Windows-hosted app.
+- **ARM:** only Xbase++ (Windows on ARM) and Harbour (community Android builds)
+  name ARM at all.
+- **IBM mainframe:** none of the compared xBase products lists IBM Z or z/OS.
+  The nearest paths are indirect: .NET 8 runs on Linux on IBM Z, which XSharp
+  apps might reach (untested, not an XSharp claim), and the Xbase64 C++ DBF
+  library is packaged for s390x by Debian and Ubuntu.
+- **x64base:** honestly, a Windows x64 product today. Linux builds and tests
+  exist but are not released. Mainframe work is underway (Linux on IBM Z
+  first). macOS and Android are planned, not shipped.
+
 ## Summary Position
 
 x64base should be positioned as:
@@ -281,3 +322,22 @@ x64 widening work.
 - [Python dbf](https://github.com/ethanfurman/dbf)
 - [dbfread](https://dbfread.readthedocs.io/)
 - [dBASE DBF structure](https://www.dbase.com/Knowledgebase/INT/db7_file_fmt.htm)
+- Platform table (checked 2026-12-09):
+  [Alaska Xbase++ system requirements](https://www.alaska-software.com/products/misc-info.cxp),
+  [Alaska Xbase++ editions comparison (PDF, Nov 2026)](https://www.alaska-software.com/products/feature-comparison.pdf),
+  [Harbour platforms](https://harbour.github.io/about),
+  [Harbour for Android (FiveTech)](https://bitbucket.org/fivetech/fivetouch-public-repository/wiki/Harbour_for_Android),
+  [xHarbour](https://www.xharbour.org/),
+  [X# runtime](https://www.xsharp.eu/help/the-x-runtime.html),
+  [X# 3 and .NET 8+](https://xsharp.eu/articles/blog/what-s-coming-in-x-3-modern-net-features-and-net-8-compatibility),
+  [FlagShip for Linux](https://www.flagship.de/linux.html),
+  [FlagShip for Windows](https://flagship.de/windows.html),
+  [dBASE 2019 system requirements](https://www.dbase.com/dbasesql/system-requirements/),
+  [Visual FoxPro 9 install requirements](https://learn.microsoft.com/en-us/previous-versions/x2s712e9(v=vs.90)),
+  [Visual FoxPro 9 lifecycle](https://learn.microsoft.com/en-us/lifecycle/products/microsoft-visual-foxpro-90),
+  [Visual FoxPro history](https://en.wikipedia.org/wiki/Visual_FoxPro),
+  [CA-Clipper](https://www.edm2.com/index.php/CA-Clipper),
+  [Harbour platform list](https://github.com/harbour/core),
+  [FlagShip ports](https://flagship.de/fsintr2a.html),
+  [Red Hat .NET 8 architectures](https://docs.redhat.com/en/documentation/net/8.0/html/release_notes_for_.net_8.0_rpm_packages/supported-operating-systems-and-architecture_release-notes-for-dotnet-rpms),
+  [Xbase64 on s390x (Ubuntu)](https://launchpad.net/ubuntu/kinetic/s390x/libxbase64-bin/3.1.2-14)
