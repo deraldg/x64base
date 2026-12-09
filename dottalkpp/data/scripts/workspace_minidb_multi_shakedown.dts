@@ -854,11 +854,25 @@ SETPATH INDEXES indexes/x64
 && knew a switch clobbers them; the third was missed, and it could be missed
 && because this file was last edited at 04:54 on 2026-08-29 and R131's live
 && half landed at 15:49 the same day.
-SETPATH LMDB lmdb/x64
+&&
+&& THE ENV IS BUILT HERE, NOT BORROWED (2026-12-09). The shipped container
+&& indexes/x64/STUDENTS.cdx is tracked, but its LMDB env is DERIVED and
+&& gitignored (/dottalkpp/data/lmdb/), so it exists only on a clone where
+&& someone once ran mcc_build_x64_lmdb.dts by hand. On a fresh clone or
+&& worktree SET ORDER logged "LMDB env missing" and G6/T25/T26 went red --
+&& green on D:\code\ccode, red in every new worktree. So the spec now builds
+&& the env from the shipped container into its own scratch root, tmp/mwx_lmdb,
+&& and erases that root at the end. The shipped container is read, not
+&& written. If the build itself fails, G6 reds BEFORE the round trip, so a
+&& build failure cannot be mistaken for a posture failure. 5C below builds
+&& under the same slot and its teardown sweep follows it there.
+SETPATH LMDB tmp/mwx_lmdb
 WORKSPACE NEW MWXORD
 WORKSPACE SWITCH MWXORD
 
 SELECT 0
+USE STUDENTS
+BUILDLMDB CLEAN YES
 USE STUDENTS
 SET ORDER TO LNAME
 TOP
@@ -1173,6 +1187,8 @@ ERASE MWXNOTE CONFIRM
 && Sweeps MWXCDX.dbf, INDEXES/SANDBOX/MWXCDX.cdx and the LMDB env together.
 ERASE MWXCDX CONFIRM
 ERASE DIR DBF/mwxback CONFIRM
+&& 5B's scratch LMDB root (the STUDENTS env built from the shipped container).
+ERASE DIR tmp/mwx_lmdb CONFIRM
 
 DO x64
 

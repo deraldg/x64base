@@ -18,9 +18,21 @@
 * value read from another verb, or must carry a given extension. A clone with
 * a different drive letter grades identically.
 *
-* READ-ONLY. Opens shipped fixtures, creates nothing, erases nothing, mints no
-* catalog row (none of the three minting verbs appear). It re-points the DBF,
-* INDEXES and LMDB slots and the harness restores them.
+* READ-ONLY ON SHIPPED FILES. Opens shipped fixtures, mints no catalog row
+* (none of the three minting verbs appear). It re-points the DBF, INDEXES and
+* LMDB slots and the harness restores them.
+*
+* ONE SCRATCH WRITE, ADDED 2026-12-09. The shipped container
+* indexes/x64/STUDENTS.cdx is tracked, but its LMDB env is DERIVED and
+* gitignored (/dottalkpp/data/lmdb/), so it exists only on a clone where
+* someone once ran mcc_build_x64_lmdb.dts by hand. On a fresh clone or
+* worktree SET ORDER logged "LMDB env missing", nothing attached, and P2 read
+* "CDX INFO named no container at all" -- green on the main development clone,
+* red in every new worktree. So this spec now builds that env from the shipped
+* container into its own scratch root, tmp/mr_lmdb, BEFORE the METAREPORT
+* fence opens, and erases that root after the fence closes. The shipped
+* container is read, not written. Same cause and same repair as MWXSHAKE
+* section 5B.
 *
 * WHAT IS NOT CLAIMED, stated rather than implied:
 *   - That CDX INFO's per-tag counts are right. They are not asserted; see the
@@ -44,13 +56,21 @@
 SET ECHO OFF
 SET STOP_ON_ERROR OFF
 
+* ---- SCRATCH ENV, built outside the fence so no validator block sees it.
+WORKSPACE CLOSE
+SET PATH DBF dbf\x64
+SET PATH INDEXES indexes\x64
+SET PATH LMDB tmp\mr_lmdb
+USE STUDENTS
+BUILDLMDB CLEAN YES
+
 ? "METAREPORT-BEGIN"
 
 WORKSPACE CLOSE
 
 SET PATH DBF dbf\x64
 SET PATH INDEXES indexes\x64
-SET PATH LMDB lmdb\x64
+SET PATH LMDB tmp\mr_lmdb
 
 USE STUDENTS
 SET ORDER TAG SID
@@ -89,7 +109,7 @@ CDX INFO
 WORKSPACE CLOSE
 SET PATH DBF dbf\x64
 SET PATH INDEXES indexes\x64
-SET PATH LMDB lmdb\x64
+SET PATH LMDB tmp\mr_lmdb
 USE STUDENTS
 
 * ---- P4 THE ORACLE, from a verb nobody changed. SET INDEX prints the env the
@@ -136,6 +156,8 @@ SET ORDER
 WORKSPACE CLOSE
 SET PATH DBF dbf\x64
 SET PATH INDEXES indexes\x64
-SET PATH LMDB lmdb\x64
+SET PATH LMDB tmp\mr_lmdb
 
 ? "METAREPORT-END"
+
+ERASE DIR tmp\mr_lmdb CONFIRM
