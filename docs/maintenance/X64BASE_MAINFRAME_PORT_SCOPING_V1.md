@@ -1,8 +1,8 @@
 # x64base on IBM mainframes -- measurement, design and scoping V1
 
 Status: **design and scoping only, review-needed. No code changed.**
-Rulings: **M-a DECIDED 2026-12-09** (owner "go"); M-b to M-l **open, for
-the owner**, section 11.
+Rulings: **M-a, M-a2 (platinum) and M-b DECIDED 2026-12-09**; M-c, M-e and
+M-f settled by M-a2; M-d and M-g to M-l **open, for the owner**, section 11.
 Owner: `member.derald`. Author: `member.ai.claude.cowork` (Claude, project
 thread "Scope x64base on IBM mainframes"). Date: 2026-12-09.
 Baseline: `development` at `09adad973`.
@@ -322,13 +322,17 @@ big-endian. It keeps the struct-as-format coupling, needs a swap call at every
 site forever, and the first forgotten swap is a silent corruption on one
 architecture only.
 
-**Platinum (not recommended now):** a declarative format schema that generates
-codecs and documentation (Kaitai-style). Worth revisiting only if a fourth
-binary format appears.
+**Platinum (CHOSEN, ruling M-a2, 2026-12-09):** everything in gold, plus a
+declarative format spec that generates the codecs, the golden-test masks and
+the manual's format chapter, big-endian CI from the first format branch,
+cross-endian round trips, fuzzed readers, and real IBM Z hardware at each
+phase gate. Section 11.2 lists the seven items. This paragraph used to say
+"not recommended now"; the owner chose to accept the cost on purpose
+("This is one of those times we go platinum", 2026-12-09).
 
 ---
 
-## 11. Rulings for the owner -- M-a DECIDED, M-b to M-l OPEN
+## 11. Rulings for the owner -- M-a, M-a2, M-b DECIDED; the rest as marked
 
 ### 11.1 M-a, decided 2026-12-09
 
@@ -357,20 +361,53 @@ identical before and after its branch.
 M-b to M-l stay open; a format that depends on one (for example M-b for the
 house formats, M-d for LMDB) waits for that ruling before its branch starts.
 
-### 11.2 Rulings still open
+### 11.2 M-a2 (platinum) and M-b, decided 2026-12-09
+
+The owner said "This is one of those times we go platinum" (2026-12-09
+21:43 UTC), then "go with those" (22:52 UTC) to the coordinator's summary
+listing this lane's open picks. Recorded as the recommended answers:
+
+**M-a2. Platinum scope, all seven items:**
+
+1. **Formats as a written, versioned spec that generates the code.** One
+   machine-readable file per format (DBF, x64, DTX, FPT, CDX, CNX, INX) gives
+   every field's offset, width, byte order and meaning; one generator emits
+   the C++ codecs, the golden-test masks and a manual chapter. The spec and the
+   code cannot drift. Largest cost, roughly a week beyond M1.
+2. **Big-endian CI from the first format branch.** Full ctest and the golden
+   test on s390x under QEMU, on GitHub's free Linux runners, for development
+   and the endian branches (CI today runs on pushes to main only). A branch
+   merges only when x86 and s390x are both green.
+3. **Cross-endian round trips.** Files written on x86 read correctly on s390x,
+   and files written on s390x match the x86 fixtures byte for byte.
+4. **Fuzzed format readers** (libFuzzer with sanitizers, nightly, free on
+   Linux): a damaged file is refused with a message, never a crash or an
+   out-of-bounds read.
+5. **A `-funsigned-char` x86 build on every push**, plus stricter conversion
+   warnings in the format code.
+6. **Real IBM Z hardware at each phase gate**: full suite and a benchmark on a
+   LinuxONE Community Cloud VM before a phase closes and before any release,
+   not before every merge. The sign-up is the owner's.
+7. **A conformance kit in each release**: the golden fixtures and the spec.
+
+**M-b. DECIDED: on-disk byte order is little-endian everywhere, including
+our own formats** (x64, DTX, house CDX, CNX). Changes no byte on x86: every
+format the tree writes today is already little-endian there (the golden
+fixtures at `aif186-m1-baseline` are the proof).
+
+**Settled by M-a2:** M-c (byte-identical files) is item 3; M-e (raw-I/O gate)
+is subsumed by item 1, since generated codecs leave no hand-written raw I/O,
+and the gate stays as its backstop; M-f is item 5.
+
+### 11.3 Rulings still open
 
 - **M-a.** DECIDED 2026-12-09, section 11.1.
-- **M-b. On-disk byte order is little-endian everywhere, including our own
-  formats (x64, DTX, CDX house container, CNX).** *Recommended: yes* (VFP and
-  dBASE already fix it; one rule is simpler than two).
-- **M-c. Files are byte-identical across platforms**, proven by golden-bytes
-  tests. *Recommended: yes.*
+- **M-a2, M-b.** DECIDED 2026-12-09, section 11.2.
+- **M-c.** SETTLED by M-a2 item 3.
 - **M-d. LMDB containers are platform-local**: stamp byte order, refuse a
   foreign one with a rebuild message; never convert. *Recommended: yes.*
-- **M-e. Add the raw-I/O gate** (prepush, format directories, allow-list).
-  *Recommended: yes, landed with M1.*
-- **M-f. Run the x86 `-funsigned-char` build** as the cheap char-signedness
-  check in M2. *Recommended: yes.*
+- **M-e.** SETTLED by M-a2 item 1 (the gate stays as a backstop).
+- **M-f.** SETTLED by M-a2 item 5 (every push, not only at M2).
 - **M-g. Dependencies on s390x from Ubuntu's apt archive**, not vcpkg, until
   vcpkg s390x support is measured. *Recommended: yes.*
 - **M-h. Install `qemu-user-static` and `g++-s390x-linux-gnu` in Grimwood's
