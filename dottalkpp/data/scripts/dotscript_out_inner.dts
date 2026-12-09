@@ -1,6 +1,6 @@
 ; dotscript_out_inner.dts -- the inner script of dotscript_out_regression.dts.
 ; Run it through that script; on its own it proves nothing.
-SET PATH DBF DBF/SANDBOX
+SET PATH DBF dbf/sandbox
 CLOSE ALL
 ERASE DO_T CONFIRM
 CREATE X64 DO_T (ID N(4,0), NAME C(8))

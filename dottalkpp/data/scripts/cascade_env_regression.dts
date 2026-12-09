@@ -35,9 +35,9 @@ STOP_ON_ERROR OFF
 FORMULA "CASCADE-ENV-PROOF-BEGIN"
 
 * --- environment: the bundle slots ------------------------------------------
-SET PATH DBF SYSTEMS/CASCADE_ERP/DBF
-SET PATH INDEXES SYSTEMS/CASCADE_ERP/INDEXES
-SET PATH LMDB SYSTEMS/CASCADE_ERP/LMDB
+SET PATH DBF systems/cascade_erp/dbf
+SET PATH INDEXES systems/cascade_erp/indexes
+SET PATH LMDB systems/cascade_erp/lmdb
 
 * --- C_G0: bundle table opens and physical row 1 is the known seed ----------
 SELECT 1

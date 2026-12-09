@@ -1,6 +1,7 @@
 # AIF-145 script side: how DO / DOTSCRIPT find a script (scoping, V1)
 
-Status: review-needed, read-only scoping. Written 2026-12-09 by member.ai.claude
+Status: RULED 2026-12-09 (all of S-1..S-7, section 6); implementation in progress.
+Originally: review-needed, read-only scoping. Written 2026-12-09 by member.ai.claude
 (Claude Code, Windows 11, MSVC Release build at afad2dc93 plus local work).
 No source changed. Rulings S-1 to S-6 below await the owner.
 
@@ -139,3 +140,53 @@ RESIDUE: scratch scripts in the session scratchpad; one superseded
 WORKSPACES row (WS_ID 304, name SLK, minted and retired by the probe);
 the CHINOOK row (WS_ID 303) is the intended `DO chinook` identity.
 UNDO: delete this file.
+
+## 6. Owner rulings (2026-12-09)
+
+Recorded verbatim where the owner wrote them; the coordinator relayed both.
+
+- S-2, S-3, S-4, S-6: "do as recommended".
+- S-1: "a script path in a script beats the temp environmental path set by
+  path" -- read back and confirmed as the recommended order: a path written in
+  the script, or the calling script's folder, first; then SET PATH SCRIPTS;
+  then the default `data/scripts`.
+- S-5: "yes" to keep per-user script folders, LAST in the order and only when
+  configured (the folder exists), shown by WHICH and covered by the shadow
+  warning. Never silently ahead of the project's own scripts.
+- S-7: "yes" to normalize the capitalized SET PATH lines to on-disk case in one
+  scripted pass checked by the suite, plus a prepush gate check that flags a
+  SET PATH whose case does not match the disk. No case-insensitive matching:
+  it would hide the defect on Windows and still break on Linux.
+
+## 7. What landed (2026-12-09, Windows MSVC Release)
+
+- `shell_resolve_script` (`src/cli/shell_api.cpp`): one ladder at the prompt
+  and inside a script. Absolute: exact. Inside a script, a path that starts
+  `./` or `../`: relative to that script (S-1 reading of "a script path in a
+  script"; 18 tracked scripts say `DO ..\x64`, and RELJOIN went red when it
+  briefly meant DATA). Other qualified paths: DATA (S-2). Bare name: caller
+  folder, SET PATH SCRIPTS, `data/scripts`, then user/<current>, public and
+  default user script folders that exist (S-1, S-5). The same folder is never
+  tried twice.
+- DO / DOTSCRIPT: a miss lists every place tried; a name found in more than
+  one place runs the first and prints each shadowed file (S-3).
+  `DOTSCRIPT WHICH <name>` prints the search and the winner and runs nothing.
+- SCRIPTS is the fourth slot a workspace holds (S-4): stamped beside the R131
+  three (`Entry::scripts_root`, outside `roots_stamped`), restored by
+  WORKSPACE SWITCH, honoured by `SET PATH SCRIPTS ... IN <ws>`. Live stamp
+  only, like LMDB; no WORKSPACES column.
+- Spec SCRIPT_LOOKUP (`scripts/script_lookup/`), eight markers, 8/8; the
+  pre-change build reads T2, T3, T4, T6, T7 `.F.` (T1, T5, T8 held).
+- S-7: `tools/staging/setpath_case_gate.py` respelled 649 SET PATH values in
+  185 scripts to the on-disk case (one line for one line, line endings kept)
+  and now PASSes over all 417 tracked scripts; `prepush_gate.py` runs it on
+  staged `.dts`/`.dot` files and hard-blocks a mismatch.
+- S-6: the data-root `x64.dts` and `x32.dts` are NOT stale: 14 scripts reach
+  them as `DO ..\..\X64` / `DO ..\x64` from `scripts/canaries` and
+  `scripts/main`, so they stay. The root `ersatz_browser.dts` and
+  `pydottalk_shakedown.dts` have no caller and are retired by `git rm` in the
+  commit (their `scripts/` copies are the live ones). The two `cascade_erp*`
+  pairs are a deliberate mirror (the root copy says "the bundle copy wins",
+  which caller-first now honours), and `scripts/regression.dts` vs
+  `scripts/main/regression.dts` differ by a leading `DO ..\x32`: both kept,
+  and DO now names the shadowed copy when both are in reach.

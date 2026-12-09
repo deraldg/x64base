@@ -62,7 +62,7 @@
 ; registry is session-scoped, and the file CLOSEs the table at the end.
 ; ============================================================================
 
-SET PATH DBF DBF/SANDBOX
+SET PATH DBF dbf/sandbox
 
 ; ============================================================================
 ; FIXTURE -- six rows, nothing null yet

@@ -34,9 +34,9 @@ SET ECHO OFF
 SET TIMER ON
 SET TALK ON
 
-SET PATH DBF DBF/pinocchio
-SET PATH INDEXES INDEXES/pinocchio
-SET PATH LMDB LMDB/pinocchio
+SET PATH DBF dbf/pinocchio
+SET PATH INDEXES indexes/pinocchio
+SET PATH LMDB lmdb/pinocchio
 
 * Startup cleanup: drop clones left by an aborted run (harmless "not found").
 CLOSE

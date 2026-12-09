@@ -40,9 +40,9 @@
 SET ECHO OFF
 STOP_ON_ERROR OFF
 
-SET PATH DBF SYSTEMS/RULES_FIXTURE/DBF
-SET PATH INDEXES SYSTEMS/RULES_FIXTURE/DBF
-SET PATH LMDB SYSTEMS/RULES_FIXTURE/DBF
+SET PATH DBF systems/rules_fixture/dbf
+SET PATH INDEXES systems/rules_fixture/dbf
+SET PATH LMDB systems/rules_fixture/dbf
 WORKSPACE CLOSE ALL
 ERASE RLA CONFIRM
 ERASE RLB CONFIRM
@@ -89,7 +89,7 @@ CLOSE ALL
 ; --- the data root's seeded ENROLL.STATUS binding ---------------------------
 ; A disposable ENROLL under data/tmp sits in the data root's database, whose
 ; tables/ENROLL.rules binds STATUS to STATUS_AIS.
-SET PATH DBF TMP
+SET PATH DBF tmp
 ERASE ENROLL CONFIRM
 CREATE X64 ENROLL (STATUS C(1))
 APPEND
@@ -99,7 +99,7 @@ REPLACE STATUS WITH "I"
 ? "RD_T12_enroll_status_takes_i:" + (STATUS = "I")
 CLOSE ALL
 ERASE ENROLL CONFIRM
-SET PATH DBF SYSTEMS/RULES_FIXTURE/DBF
+SET PATH DBF systems/rules_fixture/dbf
 
 WORKSPACE CLOSE ALL
 ERASE RLA CONFIRM

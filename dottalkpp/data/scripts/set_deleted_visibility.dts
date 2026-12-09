@@ -85,7 +85,7 @@
 ; Disposable table, rebuilt every run. Leaves nothing behind.
 ; ============================================================================
 
-SET PATH DBF DBF/SANDBOX
+SET PATH DBF dbf/sandbox
 
 ; --- fixture: three rows, the middle one delete-flagged ---------------------
 SELECT 1

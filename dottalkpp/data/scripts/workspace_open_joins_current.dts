@@ -22,21 +22,21 @@
 * EMPTY DIRECTORIES AND GIT DOES NOT TRACK THOSE, so a fresh clone will not
 * have them -- the same standing fragility WAOA/WAOB/WAOC, PKA/PKB and
 * RPCA/RPCB already carry. Stated rather than left to be discovered.
-SET PATH DBF DBF/SANDBOX/OJCA
+SET PATH DBF dbf/sandbox/OJCA
 ERASE OJCT1 CONFIRM
 CREATE X64 OJCT1 (ID N(4), MARK C(8))
 APPEND
 REPLACE ID WITH 1
 REPLACE MARK WITH "AAA"
 CLOSE
-SET PATH DBF DBF/SANDBOX/OJCB
+SET PATH DBF dbf/sandbox/OJCB
 ERASE OJCT2 CONFIRM
 CREATE X64 OJCT2 (ID N(4), MARK C(8))
 APPEND
 REPLACE ID WITH 1
 REPLACE MARK WITH "BBB"
 CLOSE
-SET PATH DBF DBF/SANDBOX/OJCC
+SET PATH DBF dbf/sandbox/OJCC
 ERASE OJCT3 CONFIRM
 CREATE X64 OJCT3 (ID N(4), MARK C(8))
 APPEND
@@ -48,20 +48,20 @@ WORKSPACE CLOSE ALL
 * Without these an arm reading the wrong MARK cannot tell a broken OPEN from a
 * table that never carried the value -- WAO_G1 earned this paragraph by going
 * red on both binaries when a SET PATH was written in the wrong order.
-SET PATH DBF DBF/SANDBOX/OJCA
+SET PATH DBF dbf/sandbox/OJCA
 USE OJCT1
 ? "OJC_G0_fixture_a_reads_AAA:" + (ALLTRIM(MARK) = "AAA")
 CLOSE
-SET PATH DBF DBF/SANDBOX/OJCB
+SET PATH DBF dbf/sandbox/OJCB
 USE OJCT2
 ? "OJC_G1_fixture_b_reads_BBB:" + (ALLTRIM(MARK) = "BBB")
 CLOSE
-SET PATH DBF DBF/SANDBOX/OJCC
+SET PATH DBF dbf/sandbox/OJCC
 USE OJCT3
 ? "OJC_G2_fixture_c_reads_CCC:" + (ALLTRIM(MARK) = "CCC")
 CLOSE
 WORKSPACE CLOSE ALL
-SET PATH DBF DBF
+SET PATH DBF dbf
 * ---------------------------------------------------------------------------
 * THE ARM. Make a workspace by hand, stand in it, put one table in it, then
 * open a directory. R131 says the opened table joins OJCWS.
@@ -127,10 +127,10 @@ WORKSPACE CLOSE ALL
 WORKSPACE DESTROY OJCWS
 WORKSPACE DESTROY OJCWS2
 WORKSPACE DESTROY OJCASWS
-SET PATH DBF DBF/SANDBOX/OJCA
+SET PATH DBF dbf/sandbox/OJCA
 ERASE OJCT1 CONFIRM
-SET PATH DBF DBF/SANDBOX/OJCB
+SET PATH DBF dbf/sandbox/OJCB
 ERASE OJCT2 CONFIRM
-SET PATH DBF DBF/SANDBOX/OJCC
+SET PATH DBF dbf/sandbox/OJCC
 ERASE OJCT3 CONFIRM
-SET PATH DBF DBF
+SET PATH DBF dbf

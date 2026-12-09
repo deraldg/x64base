@@ -36,9 +36,9 @@
 SET ECHO OFF
 STOP_ON_ERROR OFF
 
-SET PATH DBF DBF/SANDBOX
-SET PATH INDEXES INDEXES/SANDBOX
-SET PATH LMDB LMDB/SANDBOX
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
 WORKSPACE CLOSE ALL
 ERASE IXI CONFIRM
 
@@ -77,7 +77,7 @@ CLOSE ALL
 ; --- CREATE ... OVERWRITE retires the old table's index ----------------------
 ; A relative CREATE DBF output lands under the TMP slot, so TMP is pointed at
 ; the sandbox for this one command and put back.
-SET PATH TMP DBF/SANDBOX
+SET PATH TMP dbf/sandbox
 DDL CREATE DBF X64 ixi.dbf FROM import_index_ddl.schema.json OVERWRITE
 SET PATH TMP tmp
 ? "II_T6_overwrite_removed_old_cdx:" + (.NOT. FILE("INDEXES/SANDBOX/ixi.cdx"))

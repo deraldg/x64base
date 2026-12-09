@@ -48,9 +48,9 @@ SET STOP_ON_ERROR OFF
 
 WORKSPACE CLOSE
 
-SET PATH DBF DBF\x64
-SET PATH INDEXES INDEXES\x64
-SET PATH LMDB LMDB\x64
+SET PATH DBF dbf\x64
+SET PATH INDEXES indexes\x64
+SET PATH LMDB lmdb\x64
 
 USE STUDENTS
 SET ORDER TAG SID
@@ -66,7 +66,7 @@ CDX INFO
 * ---- NOT. A build whose reuse branch fires answers from the ATTACHMENT and
 * ---- still names P1's container; a build that falls through to
 * ---- resolve_cdx_token(stem) answers from the SLOT and names SANDBOX.
-SET PATH INDEXES INDEXES\SANDBOX
+SET PATH INDEXES indexes\sandbox
 ? "MR-P2-BEGIN"
 CDX INFO
 ? "MR-P2-END"
@@ -77,8 +77,8 @@ CDX INFO
 * ---- THE VERDICT: not-found is the correct answer here because the x32 tree
 * ---- has no .cdx. What is graded is that the path ends .cdx and that no .cnx
 * ---- appears in the block at all.
-SET PATH DBF DBF\x32
-SET PATH INDEXES INDEXES\x32
+SET PATH DBF dbf\x32
+SET PATH INDEXES indexes\x32
 WORKSPACE CLOSE
 USE STUDENTS
 SET CNX STUDENTS.cnx
@@ -87,9 +87,9 @@ CDX INFO
 ? "MR-P3-END"
 
 WORKSPACE CLOSE
-SET PATH DBF DBF\x64
-SET PATH INDEXES INDEXES\x64
-SET PATH LMDB LMDB\x64
+SET PATH DBF dbf\x64
+SET PATH INDEXES indexes\x64
+SET PATH LMDB lmdb\x64
 USE STUDENTS
 
 * ---- P4 THE ORACLE, from a verb nobody changed. SET INDEX prints the env the
@@ -134,8 +134,8 @@ SET ORDER
 ? "MR-P8-END"
 
 WORKSPACE CLOSE
-SET PATH DBF DBF\x64
-SET PATH INDEXES INDEXES\x64
-SET PATH LMDB LMDB\x64
+SET PATH DBF dbf\x64
+SET PATH INDEXES indexes\x64
+SET PATH LMDB lmdb\x64
 
 ? "METAREPORT-END"

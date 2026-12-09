@@ -73,7 +73,7 @@ REL CLEAR ALL
 WORKSPACE CLOSE ALL
 
 * --- first instance: the x64 STUDENTS, named by its stem -------------------
-SET PATH DBF DBF/x64
+SET PATH DBF dbf/x64
 SELECT 0
 USE students
 GO 2
@@ -82,7 +82,7 @@ GO 2
 * --- second instance: a DIFFERENT FILE with the SAME STEM ------------------
 * R112 sec 3's twelve-basename collision, built from the corpus rather than
 * manufactured. The block below MUST contain the rename announcement.
-SET PATH DBF DBF/x32
+SET PATH DBF dbf/x32
 FORMULA "NAME-AMBIGUITY-ANNOUNCE-BEGIN"
 USE students IN 1
 FORMULA "NAME-AMBIGUITY-ANNOUNCE-END"

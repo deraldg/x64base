@@ -60,7 +60,7 @@
 * to everything else; mints no catalog rows and opens no workspace.
 * ===========================================================================
 
-SETPATH DBF DBF/SANDBOX
+SETPATH DBF dbf/sandbox
 
 ERASE DSCTL CONFIRM
 

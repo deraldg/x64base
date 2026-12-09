@@ -30,9 +30,9 @@ STOP_ON_ERROR OFF
 * data\dbf\SANDBOX, never in the live data\dbf\x64 tree (mirrors sandbox.dts and the
 * INDEX_X64 smoke convention). Like the other suite scripts, this test sets its own
 * path slots and does not restore them (each test establishes the area it needs).
-SET PATH DBF DBF/SANDBOX
-SET PATH INDEXES INDEXES/SANDBOX
-SET PATH LMDB LMDB/SANDBOX
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
 
 FORMULA "WAL-COMMIT-ROLLBACK-REGRESSION-BEGIN"
 

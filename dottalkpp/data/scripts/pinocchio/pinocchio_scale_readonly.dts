@@ -31,9 +31,9 @@ SET ECHO OFF
 SET TIMER ON
 SET TALK ON
 
-SET PATH DBF DBF/pinocchio
-SET PATH INDEXES INDEXES/pinocchio
-SET PATH LMDB LMDB/pinocchio
+SET PATH DBF dbf/pinocchio
+SET PATH INDEXES indexes/pinocchio
+SET PATH LMDB lmdb/pinocchio
 
 * ============================================================
 * TABLE 1 -- STUDENTS (1,000,000 rows), key SID, secondary LNAME

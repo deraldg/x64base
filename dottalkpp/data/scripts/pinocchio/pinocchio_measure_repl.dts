@@ -1,9 +1,9 @@
 SET TIMER ON
 SET ALTERNATE TO tmp\pinocchio\measure_timed
 SET ALTERNATE ON
-SET PATH DBF DBF/pinocchio
-SET PATH INDEXES INDEXES/pinocchio
-SET PATH LMDB LMDB/pinocchio
+SET PATH DBF dbf/pinocchio
+SET PATH INDEXES indexes/pinocchio
+SET PATH LMDB lmdb/pinocchio
 ECHO === 1. full scan throughput: COUNT ===
 USE STUDENTS
 SET INDEX TO STUDENTS

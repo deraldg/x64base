@@ -74,7 +74,7 @@
 * consequence of the ruling working. Reset with STOP_ON_ERROR OFF.
 * ===========================================================================
 
-SETPATH DBF DBF/SANDBOX
+SETPATH DBF dbf/sandbox
 
 ERASE SCERR CONFIRM
 

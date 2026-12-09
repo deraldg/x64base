@@ -39,9 +39,9 @@
 
 SET ECHO OFF
 STOP_ON_ERROR OFF
-SET PATH DBF DBF/SANDBOX
-SET PATH INDEXES INDEXES/SANDBOX
-SET PATH LMDB LMDB/SANDBOX
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
 
 CLOSE ALL
 ERASE TABLE CN_X CONFIRM
@@ -152,7 +152,7 @@ DDL CREATE DBF MSDOS cn_ddl_msdos.dbf FROM null_convert_ddl.schema.json OVERWRIT
 ; DDL's positive X64 path (2026-11-29). A relative CREATE DBF output lands
 ; under the TMP slot, so TMP is pointed at the sandbox for this one command
 ; and put back, which gives the table a stable path to USE.
-SET PATH TMP DBF/SANDBOX
+SET PATH TMP dbf/sandbox
 DDL CREATE DBF X64 cn_ddlx.dbf FROM null_convert_ddlx.schema.json OVERWRITE
 SET PATH TMP tmp
 USE CN_DDLX

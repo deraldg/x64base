@@ -13,7 +13,7 @@ ECHO tags and NOTHING about the recnos, and a C marker short-circuits the group
 ECHO decision lookup -- so a well-formed log with a stale recno reaches the
 ECHO replay branch by the front door.
 
-SET PATH DBF DBF/SANDBOX
+SET PATH DBF dbf/sandbox
 
 ECHO
 ECHO --- ARM 0, carried over from the SQL INSERT probe and never yet read ---

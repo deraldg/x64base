@@ -13,7 +13,7 @@ ECHO HELD. Under rule (A) an interleaved replay is SAFE -- rows interleave, they
 ECHO do not clobber -- so the whole-loop fence buys contiguity, not correctness.
 ECHO What would make it URGENT is if a held table made recovery LOSE something.
 ECHO That is the answerable question, and this is it.
-SET PATH DBF DBF/SANDBOX
+SET PATH DBF dbf/sandbox
 ERASE JRN5 CONFIRM
 CREATE X64 JRN5 (ID C(4), TAG C(12))
 USE JRN5

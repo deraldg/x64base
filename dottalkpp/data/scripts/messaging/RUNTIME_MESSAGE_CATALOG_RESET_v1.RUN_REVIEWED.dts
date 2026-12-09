@@ -31,9 +31,9 @@ WORKSPACE CLOSE ALL
 CLOSE ALL
 REL CLEAR ALL
 
-SETPATH DBF MESSAGING
-SETPATH INDEXES INDEXES/MESSAGING
-SETPATH LMDB LMDB/MESSAGING
+SETPATH DBF messaging
+SETPATH INDEXES indexes/messaging
+SETPATH LMDB lmdb/messaging
 
 * ------------------------------------------------------------
 * Reset physical messaging files

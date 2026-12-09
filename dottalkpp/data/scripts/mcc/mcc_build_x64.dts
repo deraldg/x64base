@@ -46,9 +46,9 @@ ECHO ========================================================
 * ===========================================================================
 
 WORKSPACE CLOSE
-SET PATH DBF DBF/vfp
-SET PATH INDEXES INDEXES/x64
-SET PATH LMDB LMDB/x64
+SET PATH DBF dbf/vfp
+SET PATH INDEXES indexes/x64
+SET PATH LMDB lmdb/x64
 ECHO [SETUP] DBF -> DBF/vfp (source)   INDEXES -> INDEXES/x64   LMDB -> LMDB/x64
 
 SELECT 0
@@ -117,9 +117,9 @@ ECHO Every CDX CREATE must report "created:".
 ECHO ========================================================
 
 WORKSPACE CLOSE
-SET PATH DBF DBF/x64
-SET PATH INDEXES INDEXES/x64
-SET PATH LMDB LMDB/x64
+SET PATH DBF dbf/x64
+SET PATH INDEXES indexes/x64
+SET PATH LMDB lmdb/x64
 ECHO [SETUP] DBF -> DBF/x64   INDEXES -> INDEXES/x64   LMDB -> LMDB/x64
 
 ECHO --- BUILDING ---
@@ -256,9 +256,9 @@ ECHO   WORKSPACE reports 13 areas: TEST64.dbf is not part of MCC.
 ECHO ========================================================
 
 WORKSPACE CLOSE
-SET PATH DBF DBF/x64
-SET PATH INDEXES INDEXES/x64
-SET PATH LMDB LMDB/x64
+SET PATH DBF dbf/x64
+SET PATH INDEXES indexes/x64
+SET PATH LMDB lmdb/x64
 WORKSPACE OPEN DBF
 WORKSPACE
 

@@ -30,7 +30,7 @@
 *
 * Disposable table EOFSEM under data/tmp, erased before and after.
 SET TALK OFF
-SET PATH DBF TMP
+SET PATH DBF tmp
 ERASE EOFSEM CONFIRM
 CREATE X64 EOFSEM (ID N(4,0), NAME C(10))
 APPEND BLANK

@@ -447,6 +447,9 @@ void cmd_SETPATH(xbase::DbArea&, std::istringstream& iss)
             default: break;   // a slot R131 does not govern; nothing to bind
         }
         xbase::workspace::set_roots(target_ws, d, i, l);
+        // AIF-145 S-4: SCRIPTS is held by the workspace as well.
+        if (slot == dottalk::paths::Slot::SCRIPTS)
+            xbase::workspace::set_scripts_root(target_ws, resolved.string());
     } else {
         cli::workspace_roots_bind_from_slots(cur);
     }

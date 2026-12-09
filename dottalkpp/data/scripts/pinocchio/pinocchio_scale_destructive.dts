@@ -33,9 +33,9 @@ SET TIMER ON
 * still print, which is all the canaries need.
 SET TALK OFF
 
-SET PATH DBF DBF/pinocchio
-SET PATH INDEXES INDEXES/pinocchio
-SET PATH LMDB LMDB/pinocchio
+SET PATH DBF dbf/pinocchio
+SET PATH INDEXES indexes/pinocchio
+SET PATH LMDB lmdb/pinocchio
 
 * ------------------------------------------------------------
 * Startup cleanup: drop any SCR_DESTR left by an aborted run so CDX CREATE is

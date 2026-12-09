@@ -49,8 +49,8 @@ FORMULA "WS-V3-PROOF-BEGIN"
 * meaning untouched, so this amendment changes the FIXTURE and not the PROOF.
 * Addressing is by slot and never by name because SELECT <name> is unscoped
 * (see relation_parent_workspace_crossing.dts).
-SETPATH DBF DBF/X64
-SETPATH INDEXES INDEXES/X64
+SETPATH DBF dbf/x64
+SETPATH INDEXES indexes/x64
 WORKSPACE CLOSE
 SELECT 1
 USE DEPT
@@ -60,8 +60,8 @@ WORKSPACE SAVE v3_regress MEMO V3
 WORKSPACE CLOSE
 
 * --- break the environment on purpose ---------------------------------------
-SETPATH DBF DBF
-SETPATH INDEXES INDEXES
+SETPATH DBF dbf
+SETPATH INDEXES indexes
 
 * --- self-location: the payload's roots must find the tables ----------------
 WORKSPACE LOAD v3_regress MEMO
@@ -84,5 +84,5 @@ FORMULA "WS-V3-PROOF-END"
 
 * --- teardown: close and restore the x64 disk environment -------------------
 WORKSPACE CLOSE
-SETPATH DBF DBF/X64
-SETPATH INDEXES INDEXES/X64
+SETPATH DBF dbf/x64
+SETPATH INDEXES indexes/x64

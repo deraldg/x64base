@@ -175,6 +175,12 @@ struct Entry {
     std::string dbf_root;
     std::string idx_root;
     std::string lmdb_root;
+    // AIF-145 S-4 (owner, 2026-12-09): SCRIPTS is the fourth slot a workspace
+    // holds. Kept apart from the three because it does not take part in the
+    // R131 sec 3 hazard (tables and indexes resolving under two systems), so
+    // it is not part of roots_stamped: EMPTY means "asserts nothing" and the
+    // session's SCRIPTS slot is left where it is.
+    std::string scripts_root;
 };
 
 // ---------------------------------------------------------------------------
@@ -283,6 +289,20 @@ public:
         it->second.dbf_root  = dbf;
         it->second.idx_root  = idx;
         it->second.lmdb_root = lmdb;
+        return true;
+    }
+
+    bool scripts_root_of(std::uint64_t h, std::string& scripts) const {
+        const Entry* e = find(h);
+        if (!e) return false;
+        scripts = e->scripts_root;
+        return true;
+    }
+
+    bool set_scripts_root(std::uint64_t h, const std::string& scripts) {
+        auto it = entries_.find(h);
+        if (it == entries_.end()) return false;
+        it->second.scripts_root = scripts;
         return true;
     }
 
@@ -605,6 +625,13 @@ inline bool roots_stamped(std::uint64_t h) { return default_table().roots_stampe
 inline bool set_roots(std::uint64_t h, const std::string& dbf,
                       const std::string& idx, const std::string& lmdb) {
     return default_table().set_roots(h, dbf, idx, lmdb);
+}
+
+inline bool scripts_root_of(std::uint64_t h, std::string& scripts) {
+    return default_table().scripts_root_of(h, scripts);
+}
+inline bool set_scripts_root(std::uint64_t h, const std::string& scripts) {
+    return default_table().set_scripts_root(h, scripts);
 }
 
 inline std::size_t member_count(std::uint64_t h) { return default_table().member_count(h); }

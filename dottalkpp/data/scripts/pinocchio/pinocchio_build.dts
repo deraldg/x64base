@@ -12,9 +12,9 @@
 SET ECHO OFF
 SET TIMER ON
 
-SET PATH DBF DBF/pinocchio
-SET PATH INDEXES INDEXES/pinocchio
-SET PATH LMDB LMDB/pinocchio
+SET PATH DBF dbf/pinocchio
+SET PATH INDEXES indexes/pinocchio
+SET PATH LMDB lmdb/pinocchio
 
 ECHO === STUDENTS: create x64 structure (advanced types), then IMPORT the rows ===
 CREATE X64 STUDENTS (SID N(8), LNAME C(20), FNAME C(15), DOB D, GENDER C(1), MAJOR C(4), ENROLL_D D, GPA N(4,2), EMAIL C(40))

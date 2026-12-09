@@ -111,7 +111,7 @@ WORKSPACE CLOSE ALL
 * catalog copy was looked for there and not found, and CREATE then wrote the
 * M(8) fixture there too. Four arms went red for a reason unrelated to what
 * they test. copy_table_regression.dts has had it right all along:
-SET PATH DBF DBF/SANDBOX
+SET PATH DBF dbf/sandbox
 
 * ---- the M(16) fixture: a copy of the live catalog, opened, never minted ----
 SELECT 1

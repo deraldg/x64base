@@ -24,9 +24,9 @@ SET ECHO OFF
 SET TIMER ON
 SET TALK OFF
 
-SET PATH DBF DBF/pinocchio
-SET PATH INDEXES INDEXES/pinocchio
-SET PATH LMDB LMDB/pinocchio
+SET PATH DBF dbf/pinocchio
+SET PATH INDEXES indexes/pinocchio
+SET PATH LMDB lmdb/pinocchio
 
 * cleanup any leftover scratch
 CLOSE

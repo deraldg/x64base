@@ -20,9 +20,9 @@
 SET ECHO OFF
 STOP_ON_ERROR OFF
 
-SET PATH DBF DBF/pinocchio
-SET PATH INDEXES INDEXES/pinocchio
-SET PATH LMDB LMDB/pinocchio
+SET PATH DBF dbf/pinocchio
+SET PATH INDEXES indexes/pinocchio
+SET PATH LMDB lmdb/pinocchio
 
 USE STUDENTS
 SET ORDER TO 0

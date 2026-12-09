@@ -45,7 +45,7 @@
 * honest cost of proving this against the real writer.
 * ===========================================================================
 
-SETPATH DBF DBF/SANDBOX
+SETPATH DBF dbf/sandbox
 
 ERASE WSV2FIX CONFIRM
 
@@ -72,7 +72,7 @@ WORKSPACE SAVE DSV2Y MEMO V2 V3
 * READ THE CATALOG AS AN ORDINARY TABLE
 * ---------------------------------------------------------------------------
 
-SETPATH DBF WORKSPACES
+SETPATH DBF workspaces
 SELECT 0
 USE WORKSPACES
 SELECT WORKSPACES

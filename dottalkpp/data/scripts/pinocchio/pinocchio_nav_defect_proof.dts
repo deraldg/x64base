@@ -51,9 +51,9 @@ SET ECHO OFF
 SET TIMER ON
 SET TALK ON
 
-SET PATH DBF DBF/pinocchio
-SET PATH INDEXES INDEXES/pinocchio
-SET PATH LMDB LMDB/pinocchio
+SET PATH DBF dbf/pinocchio
+SET PATH INDEXES indexes/pinocchio
+SET PATH LMDB lmdb/pinocchio
 
 * ============================================================
 * SECTION A -- ENROLL (5.5M rows): the reported slow case

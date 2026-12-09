@@ -58,7 +58,7 @@
 ; so a re-run cannot read the previous run's fixture. Leaves an empty directory.
 ; ============================================================================
 
-SET PATH DBF DBF/SANDBOX/SSC
+SET PATH DBF dbf/sandbox/SSC
 
 ; Prior-run residue. A refusal here is noise, not a failure.
 ERASE SSTAB CONFIRM

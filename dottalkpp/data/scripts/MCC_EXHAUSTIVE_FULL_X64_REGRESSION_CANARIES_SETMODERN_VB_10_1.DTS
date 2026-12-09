@@ -39,8 +39,8 @@ SET ECHO OFF
 *   Do not assume factory field values unless restored outside this DTS.
 * ============================================================
 
-SETPATH DBF DBF/X64
-SETPATH INDEXES INDEXES/X64
+SETPATH DBF dbf/x64
+SETPATH INDEXES indexes/x64
 
 ECHO ===== V4 REGRESSION START =====
 COLOR DEFAULT
@@ -63,8 +63,8 @@ DIR dbf
 DIR indexes
 DIR tmp
 
-SETPATH DBF DBF/X64
-SETPATH INDEXES INDEXES/X64
+SETPATH DBF dbf/x64
+SETPATH INDEXES indexes/x64
 
 ECHO ===== STARTUP / DIAGNOSTICS =====
 INIT

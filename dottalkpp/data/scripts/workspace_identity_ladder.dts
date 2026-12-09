@@ -58,7 +58,7 @@
 ; D10.3 keeps, and it is what WSL_T5 reads.
 ; ============================================================================
 
-SET PATH DBF DBF/SANDBOX
+SET PATH DBF dbf/sandbox
 WORKSPACE CLOSE ALL
 
 ; Prior-run residue: these may or may not exist. A refusal here is noise, not
@@ -157,7 +157,7 @@ CLOSE
 ; POSITIVE READ of a sentinel opened in DEFAULT afterwards, never by claiming
 ; something is absent.
 
-SET PATH DBF DBF/SANDBOX
+SET PATH DBF dbf/sandbox
 USE wsldef
 WORKSPACE DESTROY DEFAULT
 ? "WSL_T6_default_survived_the_refusal:" + (ALLTRIM(MARK) = "DEF")

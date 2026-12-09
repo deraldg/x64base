@@ -2,9 +2,9 @@
 * sidecars declare as metadata_only. GENERATED -- do not hand-edit.
 * Run AFTER cascade_erp.dts has set the environment, or standalone:
 SET TALK ON
-SET PATH DBF SYSTEMS/CASCADE_ERP/DBF
-SET PATH INDEXES SYSTEMS/CASCADE_ERP/INDEXES
-SET PATH LMDB SYSTEMS/CASCADE_ERP/LMDB
+SET PATH DBF systems/cascade_erp/dbf
+SET PATH INDEXES systems/cascade_erp/indexes
+SET PATH LMDB systems/cascade_erp/lmdb
 ECHO CASCADE INDEX BUILD BEGIN
 
 USE CASCADE_AP_Invoices

@@ -6,9 +6,9 @@
 SET ECHO OFF
 SET TIMER ON
 
-SET PATH DBF DBF/pinocchio
-SET PATH INDEXES INDEXES/pinocchio
-SET PATH LMDB LMDB/pinocchio
+SET PATH DBF dbf/pinocchio
+SET PATH INDEXES indexes/pinocchio
+SET PATH LMDB lmdb/pinocchio
 
 ECHO === 1. full scan throughput: COUNT ===
 USE STUDENTS

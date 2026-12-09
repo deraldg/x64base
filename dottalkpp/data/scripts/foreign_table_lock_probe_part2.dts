@@ -5,7 +5,7 @@ ECHO
 ECHO A foreign LIVE table lock is in place. Every arm below either says REFUSED
 ECHO or changes the table. Changing it means that door does not consult the
 ECHO fence, and a second engine could walk through it.
-SET PATH DBF DBF/SANDBOX
+SET PATH DBF dbf/sandbox
 
 ECHO
 ECHO --- does USE itself take or respect the lock? ---

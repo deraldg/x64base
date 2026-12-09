@@ -32,8 +32,8 @@ SET ECHO OFF
 *   - Does not open the MCC workspace.
 * ============================================================
 
-SETPATH DBF DBF/X64
-SETPATH INDEXES INDEXES/X64
+SETPATH DBF dbf/x64
+SETPATH INDEXES indexes/x64
 
 ECHO ===== X64 MEMO REOPEN CANARY START =====
 VERSION

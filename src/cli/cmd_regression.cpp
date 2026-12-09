@@ -231,7 +231,8 @@ enum class RegressionValidator {
     RulesDbV1,           // 2026-12-08 AIF-184: field rules per database
     ImportIndexV1,       // 2026-12-08 Chinook: bulk imports keep indexes; OVERWRITE retires them
     ImportsqlIsoV1,      // 2026-12-08 Chinook: IMPORTSQL ISO D/T, all-or-nothing
-    TableFileSetV1       // 2026-12-08 ERASE family ownership; memo store travels
+    TableFileSetV1,      // 2026-12-08 ERASE family ownership; memo store travels
+    ScriptLookupV1       // 2026-12-09 AIF-145: one script search order, SCRIPTS per workspace
 };
 
 struct RegressionSpec {
@@ -355,7 +356,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 115> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 116> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1424,6 +1425,15 @@ constexpr std::array<RegressionSpec, 115> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::TableFileSetV1,
+        false   // markers are ? lines on std::cout
+    },
+    {
+        "SCRIPT_LOOKUP",
+        "script_lookup/script_lookup_regression.dts",
+        "ONE SCRIPT SEARCH ORDER AT THE PROMPT AND INSIDE A SCRIPT (AIF-145 script side, owner rulings S-1..S-5 2026-12-09). Until then a script looked for a bare name in its own folder ONLY -- SET PATH SCRIPTS and DATA/scripts were never reached, so DO chinook from a bundle script was not found, and a same-named file beside the caller ran in silence -- while the prompt used SCRIPTS alone. Now a bare name is looked for in the calling script's folder, then SET PATH SCRIPTS, then DATA/scripts, then per-user folders that exist; a qualified relative path means DATA everywhere; a name found in more than one place runs the first and prints what it shadowed; DOTSCRIPT WHICH shows the search; SCRIPTS is the fourth slot a workspace holds and SWITCH restores it. The spec lives in DATA/scripts/script_lookup so it IS the caller; three copies of slk_probe (beside it, in alt/, in DATA/scripts) make a wrong rung run the wrong file. ScriptLookupV1 grades eight exact true markers: sibling beats DATA/scripts (SL_T1); nested reaches DATA/scripts (T2) and the SCRIPTS slot (T3); DATA/scripts still searched with SCRIPTS elsewhere (T4); sibling beats the SCRIPTS copy (T5); a qualified path means DATA not the caller folder (T6); SCRIPTS set in workspace SLKWS is restored on SWITCH back and not carried into DEFAULT (T7); ./ and ../ written in a script stay relative to that script (T8; 18 tracked scripts say DO ..\\x64). Negative control, Windows 2026-12-09, the pre-change build: T2, T3, T4, T6 and T7 .F.; T1, T5 and T8 held. Mints workspace SLKWS, so it runs with the catalog redirected. Explicit-run until soaked.",
+        false,
+        true,   // WORKSPACE NEW SLKWS mints a catalog row
+        RegressionValidator::ScriptLookupV1,
         false   // markers are ? lines on std::cout
     }
 }};
@@ -6061,6 +6071,22 @@ bool validate_importsql_iso(const std::string& transcript)
     return validate_true_marker_contract(transcript, "IMPORTSQL_ISO", "IS_", kExpected);
 }
 
+// 2026-12-09 AIF-145 script side: one search order, SCRIPTS held per workspace.
+bool validate_script_lookup(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 8> kExpected = {{
+        "SL_T1_sibling_beats_default",
+        "SL_T2_nested_reaches_default_scripts",
+        "SL_T3_nested_reaches_scripts_slot",
+        "SL_T4_default_after_scripts_slot",
+        "SL_T5_sibling_beats_scripts_slot",
+        "SL_T6_qualified_means_data",
+        "SL_T7_scripts_slot_held_by_workspace",
+        "SL_T8_dotdot_is_caller_relative"
+    }};
+    return validate_true_marker_contract(transcript, "SCRIPT_LOOKUP", "SL_", kExpected);
+}
+
 // 2026-12-08 table file set: ERASE family ownership; the memo store travels.
 bool validate_table_file_set(const std::string& transcript)
 {
@@ -6433,6 +6459,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_importsql_iso(transcript);
         case RegressionValidator::TableFileSetV1:
             return validate_table_file_set(transcript);
+        case RegressionValidator::ScriptLookupV1:
+            return validate_script_lookup(transcript);
     }
     return false;
 }

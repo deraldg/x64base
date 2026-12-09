@@ -91,7 +91,7 @@
 ; Explicit-run until soaked.
 ; ============================================================================
 
-SET PATH DBF DBF/SANDBOX
+SET PATH DBF dbf/sandbox
 WORKSPACE CLOSE ALL
 SET DELETED ON
 

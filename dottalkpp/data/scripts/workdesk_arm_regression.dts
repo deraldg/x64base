@@ -111,7 +111,7 @@ WORKSPACE SWITCH DEFAULT
 ; are the only thing that can prove the desk is reporting two tables rather
 ; than one table counted twice.
 ; ---------------------------------------------------------------------------
-SET PATH DBF DBF/SANDBOX/R131A
+SET PATH DBF dbf/sandbox/R131A
 ERASE TABLE WDARM CONFIRM
 CREATE X64 WDARM (ID N(6,0), MARK C(8))
 APPEND
@@ -119,7 +119,7 @@ REPLACE ID WITH 1
 REPLACE MARK WITH "AAA"
 CLOSE
 
-SET PATH DBF DBF/SANDBOX/R131B
+SET PATH DBF dbf/sandbox/R131B
 ERASE TABLE WDARM CONFIRM
 CREATE X64 WDARM (ID N(6,0), MARK C(8))
 APPEND
@@ -133,18 +133,18 @@ WORKSPACE CLOSE ALL
 ; GUARDS. Each fixture read alone, before a workspace exists. These are what
 ; make the two-area report meaningful later.
 ; ---------------------------------------------------------------------------
-SET PATH DBF DBF/SANDBOX/R131A
+SET PATH DBF dbf/sandbox/R131A
 USE WDARM
 ? "WD_G0_fixture_a_reads_AAA:" + (ALLTRIM(MARK) = "AAA")
 CLOSE
 
-SET PATH DBF DBF/SANDBOX/R131B
+SET PATH DBF dbf/sandbox/R131B
 USE WDARM
 ? "WD_G1_fixture_b_reads_BBB:" + (ALLTRIM(MARK) = "BBB")
 CLOSE
 
 WORKSPACE CLOSE ALL
-SET PATH DBF DBF
+SET PATH DBF dbf
 WORKSPACE SWITCH DEFAULT
 
 ; ---------------------------------------------------------------------------
@@ -194,10 +194,10 @@ WORKSPACE DESTROY WDKA
 WORKSPACE DESTROY WDKB
 WORKSPACE SWITCH DEFAULT
 
-SET PATH DBF DBF/SANDBOX/R131A
+SET PATH DBF dbf/sandbox/R131A
 ERASE TABLE WDARM CONFIRM
-SET PATH DBF DBF/SANDBOX/R131B
+SET PATH DBF dbf/sandbox/R131B
 ERASE TABLE WDARM CONFIRM
-SET PATH DBF DBF
+SET PATH DBF dbf
 
 FORMULA "WORKDESK-ARM-END"

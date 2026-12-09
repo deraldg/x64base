@@ -36,17 +36,17 @@ SET ECHO OFF
 STOP_ON_ERROR OFF
 
 WORKSPACE CLOSE ALL
-SET PATH DBF SYSTEMS/RULES_FIXTURE/SCHEMAS
+SET PATH DBF systems/rules_fixture/schemas
 ERASE SYSRULE CONFIRM
 ERASE SYSRULEBIND CONFIRM
-SET PATH DBF SYSTEMS/RULES_FIXTURE/CHILD/SCHEMAS
+SET PATH DBF systems/rules_fixture/child/schemas
 ERASE SYSRULE CONFIRM
 ERASE SYSRULEBIND CONFIRM
-SET PATH DBF SYSTEMS/RULES_FIXTURE/CHILD/DBF
+SET PATH DBF systems/rules_fixture/child/dbf
 ERASE RLC CONFIRM
-SET PATH DBF SYSTEMS/RULES_FIXTURE/DBF
-SET PATH INDEXES SYSTEMS/RULES_FIXTURE/DBF
-SET PATH LMDB SYSTEMS/RULES_FIXTURE/DBF
+SET PATH DBF systems/rules_fixture/dbf
+SET PATH INDEXES systems/rules_fixture/dbf
+SET PATH LMDB systems/rules_fixture/dbf
 ERASE RLA CONFIRM
 
 FORMULA "RULES-CATALOG-REGRESSION-BEGIN"
@@ -90,7 +90,7 @@ GO TOP
 CLOSE ALL
 
 ; --- inheritance into a nested database --------------------------------------
-SET PATH DBF SYSTEMS/RULES_FIXTURE/CHILD/DBF
+SET PATH DBF systems/rules_fixture/child/dbf
 CREATE X64 RLC (AGE N(3,0), CODE C(1))
 APPEND
 REPLACE AGE WITH 17
@@ -101,7 +101,7 @@ REPLACE CODE WITH "Q"
 CLOSE ALL
 
 ; --- history -----------------------------------------------------------------
-SET PATH DBF SYSTEMS/RULES_FIXTURE/SCHEMAS
+SET PATH DBF systems/rules_fixture/schemas
 USE SYSRULEBIND
 ; LOCATE that finds nothing leaves EOF() .F. and the pointer where it was
 ; (measured 2026-12-09), so the marker re-tests the predicate on the record
@@ -111,7 +111,7 @@ LOCATE FOR ACTIVE = "F"
 CLOSE ALL
 
 ; --- export ------------------------------------------------------------------
-SET PATH DBF SYSTEMS/RULES_FIXTURE/DBF
+SET PATH DBF systems/rules_fixture/dbf
 USE RLA
 RULE EXPORT TO tmp/rules_catalog_export CONFIRM
 ? "RC_T12_export_wrote_table_file:" + (FILE("tmp/rules_catalog_export/tables/RLA.rules"))
@@ -119,12 +119,12 @@ CLOSE ALL
 
 WORKSPACE CLOSE ALL
 ERASE RLA CONFIRM
-SET PATH DBF SYSTEMS/RULES_FIXTURE/CHILD/DBF
+SET PATH DBF systems/rules_fixture/child/dbf
 ERASE RLC CONFIRM
-SET PATH DBF SYSTEMS/RULES_FIXTURE/CHILD/SCHEMAS
+SET PATH DBF systems/rules_fixture/child/schemas
 ERASE SYSRULE CONFIRM
 ERASE SYSRULEBIND CONFIRM
-SET PATH DBF SYSTEMS/RULES_FIXTURE/SCHEMAS
+SET PATH DBF systems/rules_fixture/schemas
 ERASE SYSRULE CONFIRM
 ERASE SYSRULEBIND CONFIRM
 

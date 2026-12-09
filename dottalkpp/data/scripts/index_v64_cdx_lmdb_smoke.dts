@@ -60,9 +60,9 @@ ECHO ============================================================
 ECHO INDEX V64 CDX/LMDB SMOKE v3
 ECHO ============================================================
 
-SET PATH DBF DBF/SANDBOX
-SET PATH INDEXES INDEXES/SANDBOX
-SET PATH LMDB LMDB/SANDBOX
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
 WORKSPACE CLOSE
 ERASE idxsmoke CONFIRM
 

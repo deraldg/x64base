@@ -190,6 +190,7 @@ DATA_DIR_SEGMENTS = (
 # duplicate-AIF check runs here regardless of whether any session ran the
 # coordinator. A duplicate is a HARD block (it can never be a legitimate commit).
 AIF_COLLISION_GATE = "tools/coordination/aif_collision_gate.py"
+SETPATH_CASE_GATE = "tools/staging/setpath_case_gate.py"   # AIF-145 S-7
 REPOSITORY_ROLE_GUARD = "tools/staging/repository_role_guard.py"
 
 # --- AI report-audit gate (portal report-hygiene enforcement) ------------------
@@ -628,6 +629,17 @@ def main() -> int:
                   "in the intake queue. Renumber one via "
                   "tools/coordination/session_coordinator.py claim-aif.", file=sys.stderr)
             exit_code = 2  # hard block dominates any WARN already set
+
+    # AIF-145 S-7 (owner 2026-12-09): a SET PATH whose case differs from the
+    # folder on disk works on Windows and opens a missing folder on Linux/WSL.
+    staged_scripts = [p for p in paths if p.lower().endswith(('.dts', '.dot'))]
+    if staged_scripts:
+        print("\n=== SET PATH case (AIF-145 S-7) ===")
+        if _run_portal_check(SETPATH_CASE_GATE, staged_scripts, (0, 1)) != 0:
+            print("\n  BLOCKED -- a staged script spells a SET PATH folder in a case that "
+                  "differs from the disk. Respell it: python tools/staging/setpath_case_gate.py "
+                  "--apply FILE", file=sys.stderr)
+            exit_code = 2  # hard block
 
     touches_report_surface = any(
         p.replace("\\", "/").startswith(REPORT_SURFACE_PREFIXES) for p in paths)
