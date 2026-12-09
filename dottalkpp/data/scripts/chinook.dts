@@ -1,0 +1,29 @@
+* ============================================================================
+* chinook.dts  --  enter the Chinook database:  DO chinook
+*
+* Sets up the CHINOOK workspace with its own path environment, the way
+* DO x64 sets the x64 slots. Run it before opening any Chinook table.
+*
+*   - Enters the workspace CHINOOK. NEW adopts the CHINOOK identity already in
+*     the WORKSPACES catalog (one durable row, minted the first time ever) or
+*     mints it. A second DO chinook in the same session gets a "name already
+*     exists" line from NEW, which is harmless; the SWITCH after it is what
+*     enters the workspace either way.
+*   - Points DBF, INDEXES and LMDB at systems/chinook. A workspace owns these
+*     three slots (R131): WORKSPACE SWITCH CHINOOK later restores them, and
+*     switching away gives the other workspace back its own.
+*   - Field rules need no slot: the engine finds systems/chinook/schemas by
+*     walking up from the table's folder.
+*
+* Then:  DOTSCRIPT systems/chinook/scripts/chinook_open.dts   (all 11 tables,
+*        index orders and relations), or USE a table by name.
+* Fresh clone: the LMDB folder is not in git. Run once first:
+*        DOTSCRIPT systems/chinook/scripts/chinook_build.dts
+* Chinook is Luis Rocha's sample (MIT); see systems/chinook/LICENSE.md.
+* ============================================================================
+WORKSPACE NEW CHINOOK
+WORKSPACE SWITCH CHINOOK
+SET PATH DBF SYSTEMS/CHINOOK/DBF
+SET PATH INDEXES SYSTEMS/CHINOOK/INDEXES
+SET PATH LMDB SYSTEMS/CHINOOK/LMDB
+ECHO CHINOOK: workspace CHINOOK, paths set to systems/chinook

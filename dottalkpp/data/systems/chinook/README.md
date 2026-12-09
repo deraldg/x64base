@@ -34,6 +34,8 @@ any copy that is shipped.
 | `scripts/generate_chinook_mirror.py` | SQLite -> `feed/*.psv` + `schemas/*.schema.json` + `chinook_contract.json` |
 | `scripts/gen_build_dts.py` | contract -> `scripts/chinook_build.dts` |
 | `scripts/chinook_build.dts` | DDL CREATE DBF X64, IMPORTSQL FILE ... NULL AS \N, CDX tags, BUILDLMDB YES (rerun-safe) |
+| `../../scripts/chinook.dts` | `DO chinook`: enters workspace CHINOOK with its DBF/INDEXES/LMDB paths |
+| `scripts/chinook_enter_check.dts` | graded check for `DO chinook` (4 markers; `proofs/enter_check_transcript.txt`) |
 | `scripts/chinook_open.dts` | opens all 11 tables with CDX orders and 6 REL relations |
 | `scripts/chinook_oracle.py` | 14 SQLSEL vs SQLite pairs; report in `proofs/oracle_report.txt` |
 | `dbf/ indexes/` | the x64 tables and CDX containers (committed) |
@@ -47,6 +49,8 @@ NULLs (Composer 978, Company 49, ... all preserved). Tags: every PK and FK colum
 Rebuild from the data root: `DOTSCRIPT systems/chinook/scripts/chinook_build.dts`. On a fresh
 clone run it once before opening: it recreates `lmdb/` (the script uses only data-root-relative
 paths, so it works from any clone).
+Enter: `DO chinook` -- workspace CHINOOK, paths on this bundle; `WORKSPACE SWITCH CHINOOK`
+later restores them (R131). Then `USE <table>` by name.
 Open: `DOTSCRIPT systems/chinook/scripts/chinook_open.dts` (full fidelity) or
 `WORKSPACE LOAD chinook` (tables + relations, no index orders, see F8).
 Oracle: `.venv312\Scripts\python.exe -I dottalkpp\data\systems\chinook\scripts\chinook_oracle.py`
@@ -98,3 +102,6 @@ ODBC: per-user DSNs `x64base_chinook` (READONLY, this `dbf/`) and `x64base_chino
   resolves the same path from `data/`; a DOTSCRIPT nested inside a DOTSCRIPT did not find a
   data-root-relative path; PlaylistTrack's composite PK has no tag form (a tag is one field).
   The build script now avoids the first by pointing the TMP slot at `dbf/` for the build.
+  Measured again 2026-12-09: `DO chinook` inside a running script looks for
+  `systems/chinook/scripts/chinook.dts` (beside the running script) and reports "script not
+  found"; at the prompt it finds `scripts/chinook.dts` in the SCRIPTS slot. Not fixed here.

@@ -1,0 +1,37 @@
+* ============================================================================
+* chinook_enter_check.dts  --  graded check for DO chinook (scripts/chinook.dts)
+*
+* Run from the data root, as a user would, in one session:
+*     DO chinook
+*     DOTSCRIPT systems/chinook/scripts/chinook_enter_check.dts
+* (datarun: -CommandLines 'DO chinook','DOTSCRIPT systems/chinook/scripts/chinook_enter_check.dts')
+* DO chinook is NOT called from inside this script: a DO or DOTSCRIPT nested
+* in a running script resolves beside that script, not in the SCRIPTS slot
+* (README F9), so it would look for systems/chinook/scripts/chinook.dts.
+* Needs the bundle built (lmdb/ present).
+* Passes when all four CE_ markers print .T. The transcript is kept in
+* proofs/enter_check_transcript.txt; its WORKSPACE SWITCH lines show the
+* slots moving to DEFAULT's and back, which no marker can read.
+*
+*   CE_T1  after DO chinook, a bare table name opens under systems/chinook
+*   CE_T2  the auto-attached CDX order is live (ArtistId order, top is 1)
+*   CE_T3  after switching to DEFAULT and back, a bare USE opens Chinook's
+*          Genre again: the workspace restored its own paths
+*   CE_T4  Customer.State keeps free text ("Dublin"): no hidden field rule
+* ============================================================================
+CLOSE ALL
+USE Album
+? "CE_T1_bare_name_opens_chinook_album:" + (RECCOUNT() = 347)
+SET ORDER TO TAG ArtistId
+GO TOP
+? "CE_T2_cdx_order_live_top_artist_is_1:" + (ArtistId = 1)
+CLOSE ALL
+WORKSPACE SWITCH DEFAULT
+WORKSPACE SWITCH CHINOOK
+USE Genre
+? "CE_T3_switch_back_restores_paths:" + (RECCOUNT() = 25)
+CLOSE ALL
+USE Customer
+LOCATE FOR ALLTRIM(State) = "Dublin"
+? "CE_T4_state_keeps_free_text:" + FOUND()
+CLOSE ALL

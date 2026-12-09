@@ -1,0 +1,113 @@
+datarun: staging D:\code\ccode\build\src\Release\dottalkpp.exe
+         chosen by timestamp from 10 candidate(s); built 73.8 min ago.
+         other candidate(s), newest first:
+           D:\code\ccode\build\test-work\cnx_every_tag\bin\dottalkpp.exe  (12/8/2026 5:06:16 PM)
+           D:\code\ccode\build\test-work\inx_commit_routing\bin\dottalkpp.exe  (12/8/2026 5:06:16 PM)
+           D:\code\ccode\build\test-work\cnx_dev43\bin\dottalkpp.exe  (12/8/2026 5:06:16 PM)
+           D:\code\ccode\build\test-work\sqlsel_statement_result_seam\bin\dottalkpp.exe  (12/8/2026 5:06:16 PM)
+           D:\code\ccode\build\test-work\cnx_vdisk_addtag\bin\dottalkpp.exe  (12/8/2026 11:46:51 AM)
+           D:\code\ccode\build\uidef-native\src\Release\dottalkpp.exe  (9/18/2026 11:05:01 AM)
+           D:\code\ccode\build\core-vcpkg\stage-proof\bin\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\core-vcpkg\src\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\src\Debug\dottalkpp.exe  (7/27/2026 2:04:15 PM)
+WARNING: datarun: could NOT copy the freshly-built exe into the runtime bin.
+WARNING:   reason : The process cannot access the file 'D:\code\ccode\dottalkpp\bin\dottalkpp.exe' because it is being 
+used by another process.
+WARNING:   built  : D:\code\ccode\build\src\Release\dottalkpp.exe  (12/08/2026 18:54:54)
+WARNING:   running: D:\code\ccode\dottalkpp\bin\dottalkpp.exe  (12/08/2026 18:54:54)
+WARNING:   A running process is holding it. Most likely the WORKBENCH (APPGUI):
+WARNING:   its persistent bridge keeps one dottalkpp.exe alive for the whole
+WARNING:   GUI session. Close the Workbench, or quit any other dottalkpp, and
+WARNING:   re-run datarun to actually test the new build.
+[32mINIT: Paths
+  BIN        : D:\code\ccode\dottalkpp\bin
+  DATA       : D:\code\ccode\dottalkpp\data
+  DBF        : D:\code\ccode\dottalkpp\data\dbf
+  INDEXES    : D:\code\ccode\dottalkpp\data\indexes
+  LMDB       : D:\code\ccode\dottalkpp\data\lmdb
+  WORKSPACES : D:\code\ccode\dottalkpp\data\workspaces
+  SCHEMAS    : D:\code\ccode\dottalkpp\data\schemas
+  PROJECTS   : D:\code\ccode\dottalkpp\data\projects
+  SCRIPTS    : D:\code\ccode\dottalkpp\data\scripts
+  TESTS      : D:\code\ccode\dottalkpp\data\tests
+  HELP       : D:\code\ccode\dottalkpp\data\help
+  LOGS       : D:\code\ccode\dottalkpp\data\logs
+  SYS        : D:\code\ccode\dottalkpp\data\sys
+  TMP        : D:\code\ccode\dottalkpp\data\tmp
+INIT: processing system .ini D:\code\ccode\dottalkpp\bin\dottalkpp.ini
+INIT: processing user .ini D:\code\ccode\dottalkpp\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+dottalk++ beta 1.d, f49532b7  (Dec 08 2026 18:54:54)
+DotTalk++ build Dec 08 2026 18:54:54
+SQLite available: 1, version: 3.50.4
+[0m         [33m*[0m
+[0m         [32m^[0m
+[0m        [32m^[31mo[32m^[0m
+[0m       [32m^^[36m#[32m^^[0m
+[0m      [32m^^^[33m*[32m^^^[0m
+[0m     [32m^^[33m+[32m^^^^^^[0m
+[0m    [32m^^^^^[31mo[32m^^^^^[0m
+[0m   [32m^^^[36m#[32m^^^^^[33m+[32m^^^[0m
+[0m  [32m^^[31mo[32m^^^^[33m*[32m^^^^^^^[0m
+[0m [32m^^^^^[33m+[32m^^^^^^[31mo[32m^^^^[0m
+[32m^^^^[36m#[32m^^^^[31mo[32m^^^^[33m+[32m^^^^[0m
+[0m         [37m|||[0m
+[0m         [37m|||[0m
+EDU_BIBLETALK: opened BibleTalk seed biblebase\bible_kjv_x64.sqlite
+BibleTalk Quote
+  Ezekiel 23:23
+  The Babylonians, and all the Chaldeans, Pekod, and Shoa, and Koa, and all the Assyrians with them: all of them desirable young men, captains and rulers, great lords and renowned, all of them riding upon horses.
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. DOTSCRIPT: running D:\code\ccode\dottalkpp\data\scripts\chinook.dts
+WORKSPACE NEW: handle 2  name CHINOOK  parent 0  depth 0  WS_ID 303
+  ADOPTED the durable identity this name already holds in the catalog. WS_NAME is the key, so a live chain under this name keeps its WS_ID rather than gaining a second one.
+  Current workspace: CHINOOK; area 0 (no table open). New tables join this workspace.
+WORKSPACE SWITCH: current handle 2 (CHINOOK), depth 0, members 0
+  Current area: 0 (no table open)
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\DBF
+SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES
+SETPATH: LMDB = D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB
+; CHINOOK: workspace CHINOOK, paths set to systems/chinook
+. DOTSCRIPT: running D:\code\ccode\dottalkpp\data\systems\chinook\scripts\chinook_enter_check.dts
+REL: cleared all
+Closed.
+Opened Album (v64) : Record count 347
+Valid Index/Indices   : CDX, CNX
+Auto-attached order: Album.cdx (tag: ALBUMID)
+CE_T1_bare_name_opens_chinook_album:.T.
+SET ORDER: CDX TAG 'ARTISTID' (ASC)
+CE_T2_cdx_order_live_top_artist_is_1:.T.
+REL: cleared all
+Closed.
+WORKSPACE SWITCH: current handle 1 (DEFAULT), depth 0, members 0
+  This workspace carries its own environment (R131); the following slot(s) moved:
+  SETPATH: DBF = D:\code\ccode\dottalkpp\data\dbf
+  SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\indexes
+  SETPATH: LMDB = D:\code\ccode\dottalkpp\data\lmdb
+  Current area: 0 (no table open)
+WORKSPACE SWITCH: current handle 2 (CHINOOK), depth 0, members 0
+  This workspace carries its own environment (R131); the following slot(s) moved:
+  SETPATH: DBF = D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\DBF
+  SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\INDEXES
+  SETPATH: LMDB = D:\code\ccode\dottalkpp\data\SYSTEMS\CHINOOK\LMDB
+  Current area: 0 (no table open)
+Opened Genre (v64) : Record count 25
+Valid Index/Indices   : CDX, CNX
+Auto-attached order: Genre.cdx (tag: GENREID)
+CE_T3_switch_back_restores_paths:.T.
+REL: cleared all
+Closed.
+Opened Customer (v64) : Record count 59
+Valid Index/Indices   : CDX, CNX
+Auto-attached order: Customer.cdx (tag: CUSTOMERID)
+Located.
+CE_T4_state_keeps_free_text:.T.
+REL: cleared all
+Closed.
+. SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini
