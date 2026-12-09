@@ -5,16 +5,18 @@ description: "The SELECT surface x64base actually implements, verified against S
 
 ## What SQLsel is
 
-`SQLsel` is a set-oriented `SELECT` statement over an open work area. It is a
-supported surface as of 2026-07-29.
+`SQLsel` is the x64base SQL query surface. It runs `SELECT` with joins,
+grouping, subqueries and set operations, plus `INSERT`, `UPDATE` and `DELETE`
+inside transactions, over tables open in the current workspace. The
+[x64base ODBC driver](/products/odbc) runs the same core, so Access, DBeaver and
+SQL Server (as a linked server) query x64base tables through it.
 
 `SQLSEL` **is itself the verb** -- a leading `SELECT` keyword parses but is
 redundant, and the syntax below omits it. The separate verb exists because
 xBase already spends `SELECT` on `SELECT <area>`, which switches the active
 work area rather than querying anything.
 
-There is a second way in, and this page denied its existence until 2026-09-09:
-**`SET MODE SQL` makes bare `SELECT` the statement.** See
+There is a second way in: **`SET MODE SQL` makes bare `SELECT` the statement.** See
 [the hard switch](#the-hard-switch-set-mode-sql) below. `SQLSEL` stays canonical
 in every mode, so nothing you write today stops working.
 
@@ -30,9 +32,11 @@ SQLSEL UPDATE <table> SET <field> = <expr>[,...] WHERE <predicate>
 SQLSEL DELETE FROM <table> WHERE <predicate>
 ```
 
-An `<item>` is `*`, a column, `t.col`, or a typed expression with `AS`. The
-leading `SELECT` keyword is optional; a statement is a query because it has a
-top-level `FROM`.
+An `<item>` is `*`, a column, `t.col`, or an expression with an optional alias.
+`AS` is optional: `UPPER(name) AS uname` and `UPPER(name) uname` both work, and
+`ORDER BY` can name the alias. A column can be qualified with its table's alias
+even when the statement reads one table. The leading `SELECT` keyword is
+optional; a statement is a query because it has a top-level `FROM`.
 
 It is deliberately **statement-scoped**. A statement names its own table, ignores
 session filter and cursor state, restores every cursor it touches, and reads
@@ -69,7 +73,7 @@ than a table does.
 | Area | Supported | Refused, with a message |
 |---|---|---|
 | Statements | `SELECT` (keyword optional), `INSERT`, `UPDATE`, `DELETE`, `BEGIN [TRANSACTION]`, `COMMIT`, `ROLLBACK` | `BEGIN` outside `SQL` mode |
-| Select list | `*`, columns, `t.col`, typed expressions with `AS` (for example `UPPER(name)`), `DISTINCT` | |
+| Select list | `*`, columns, `t.col`, expressions with an alias, `AS` optional (for example `UPPER(name) uname`), `ORDER BY` on the alias, `DISTINCT` | |
 | `FROM` | one open table with an alias, plus joins | a table that is not open |
 | Joins | two tables: `INNER`, `LEFT`, `RIGHT`, `FULL` and `CROSS`; chains of three or more tables: `INNER`, `LEFT` and `CROSS` stages only; composite `ON` | a `RIGHT` or `FULL` stage in a chain of three or more; `RIGHT` / `FULL` over rows staged in the current transaction |
 | `WHERE` | three-valued: `TRUE` keeps a row, `FALSE` and `UNKNOWN` both drop it; `IS [NOT] NULL`, `CASE`, `COALESCE` / `NVL` / `IFNULL`, `LIKE`, `BETWEEN`, `INLIST` and the xBase function library. **This applies after outer extension too**: outer-join `WHERE` runs with the same three-valued rule | |
@@ -87,7 +91,8 @@ than a table does.
 
 These are not implemented at all, rather than refused case by case: `OFFSET`,
 `TOP`, `INSERT ... SELECT`, DDL (`CREATE` / `ALTER` / `DROP` through SQLsel),
-parameter markers in the CLI, `workspace.table` names, quoted identifiers,
+parameter markers in the CLI (the ODBC driver accepts `?` markers and binds
+them as literals), `workspace.table` names, quoted identifiers,
 `EXPLAIN` and cost-based planning.
 
 ### `NULL`, blank and absence
@@ -143,6 +148,12 @@ printed; results and diagnostics come back as structures with SQLSTATEs. One
 difference worth knowing: the CLI has one transaction per process, while the
 driver has one per connection.
 
+Clients proven through the driver: Microsoft Access (the Cascade ERP sample
+opens whole, 43 tables and 9 views), Excel and Power Query, LibreOffice Base,
+.NET `System.Data.Odbc`, DBeaver, and SQL Server 2022 as a linked server. The driver also takes `?` parameter markers. The
+[ODBC product page](/products/odbc) lists the tested clients and how to set up
+each.
+
 ### Verification counts
 
 `SQLSEL` result sets are compared against an in-process SQLite oracle by
@@ -195,40 +206,19 @@ transitions, both refusals, and that the work-area cursor is where it was
 before the statement. That spec is in the default suite, so
 `REGRESSION CURATED SUITE` exercises it on every run.
 
-### What this page got wrong, and why the evidence could not have shown it
-
-Until 2026-09-09 the row above read *"still planned ... routing is not wired:
-`sqlsel::session_mode()` is read only by the prompt."*
-
-That cited fact is **true**. `session_mode()` really is read only by the prompt.
-It is also **irrelevant**, because dispatch does not call it -- it calls the
-wrapper `sql_mode()`, which has six call sites across three files, four of them
-in the shell's own command router. A search for the symbol the page named came
-back empty, and the emptiness was read as absence.
-
-It is worth stating plainly next to a conformance page: **an empty search result
-is evidence about the search, not about the code.** The claim was never checked
-against the router; it was checked against a spelling.
-
-
 ## The SQL command family
 
 The shell registers 6 commands whose names begin with `SQL`, and they do
 different things. The names invite confusion, so the boundary is stated in each command's own contract, in its
 runtime `USAGE` output, and in `HELP`.
 
-This table listed four until 2026-09-09. `SQLHELP` and `SQLERASE` were
-registered in the shell and missing here -- which is the ordinary way a
-hand-kept list goes wrong: nothing was ever wrong about the four rows that
-were present.
-
 The registered tokens, read out of the shell's own registration list:
 `SQL,SQLERASE,SQLHELP,SQLITE,SQLSEL,SQLVER`.
 
 | Command | What it is |
 |---|---|
-| `SQLSEL` | **SQLsel.** The `SELECT` statement surface, over a named table that is already open |
-| `SQL` | **A reserved name.** Retired as a scanner on 2026-09-04; it answers with direction to `COUNT` and `SQLSEL`, and the name is held for a real SQL surface later |
+| `SQLSEL` | **SQLsel, the x64base SQL query surface.** `SELECT` with joins, grouping, subqueries and set operations, plus `INSERT`, `UPDATE` and `DELETE` in transactions. The ODBC driver runs the same core |
+| `SQL` | **A reserved umbrella name.** Held for the full SQL statement surface (DDL as well as the DML SQLsel already runs), or for routing straight to SQLsel. Today it answers with directions to `SQLSEL` and `COUNT` |
 | `SQLHELP` | The SQL reference and conformance map, rendered at runtime |
 | `SQLERASE` | Row removal through the SQL surface |
 | `SQLITE` | The **bridge to an actual SQLite database** |
@@ -236,15 +226,11 @@ The registered tokens, read out of the shell's own registration list:
 
 Two consequences worth knowing.
 
-`SQL SELECT * FROM STUDENTS` does not run a query. Until 2026-07-29 that line was
-parsed as a *predicate* and returned a confusing failure; it now detects the
-leading `SELECT` and redirects to `SQLSEL` with the real grammar rather than
-answering a question nobody asked.
+`SQL SELECT * FROM STUDENTS` does not run a query: `SQL` answers with
+directions to `SQLSEL`, which runs the same statement.
 
-**Neither `SQL` nor `SQLSEL` scans a predicate any more.** This section said
-until 2026-09-10 that `SQL COUNT FOR <expr>` and `SQLSEL COUNT FOR <expr>` were
-equivalent, and that the overlap was deliberate. It was, and then it was
-measured. `COUNT` treats `SET FILTER` and `SET DELETED` as part of the logical
+**Neither `SQL` nor `SQLSEL` scans a predicate any more.** Both once had a
+`COUNT FOR <expr>` form. `COUNT` treats `SET FILTER` and `SET DELETED` as part of the logical
 rowset and selects through the shared row selector; the two predicate forms did
 neither, each declaring its own deleted-row policy and walking the table by
 hand. So they could return **different numbers over the same table** and none of
@@ -295,7 +281,7 @@ See [RelTalk](/docs/talk-family/reltalk) for the relation-graph surface in full.
 There is one further honest wrinkle, and it has two halves that must not be
 collapsed. SQL `LEFT JOIN` fills unmatched columns with `NULL`. **x64base now HAS
 a NULL** -- VFP-flavour tables carrying a `_NullFlags` column store a real null
-bit, `.NULL.` is a writable value, `ISNULL(<field>)` answers in a `FOR` predicate,
+bit, x64 fields declared `NULL` at `CREATE` carry a null bitmap, `.NULL.` is a writable value, `ISNULL(<field>)` answers in a `FOR` predicate,
 and the encoding is byte-verified against files Visual FoxPro itself wrote. A
 blank is still a value, and a null is now a *different* value: the whole point of
 `ISNULL` is that a null cell and a blank cell both read as the empty string, so no
@@ -318,10 +304,8 @@ reference itself, and covers equivalences as well as absences:
 
 - `SELECT` basic and `COUNT(*)` - **supported**, SQLsel
 - `CREATE TABLE` - **equivalent, different syntax** (`CREATE X64`, `DDL CREATE DBF`);
-  xBase types are C/N/D/L/M. **`AUTOINCREMENT` is now an equivalent in a second
-  step, and this page said otherwise until 2026-09-09.** The reference used to
-  read *"No `AUTOINCREMENT`: identity columns are not a storage feature here"* --
-  true when written, false since 2026-09-07. `SET UNIQUE FIELD <field> PRIMARY`
+  xBase types are C/N/D/L/M. **`AUTOINCREMENT` is an equivalent in a second
+  step.** `SET UNIQUE FIELD <field> PRIMARY`
   designates a column; the engine mints `max+1` into a blank key on `APPEND`
   under the writer's table lock, reserves a deleted row's key until `PACK`
   because `RECALL` can bring the row back, and **refuses** a write that would
@@ -335,8 +319,10 @@ reference itself, and covers equivalences as well as absences:
 - `INSERT` - **supported as SQL syntax** (`SQLSEL INSERT INTO ... VALUES`), transactional and enlistable in a multi-table transaction; the two-step `APPEND` then `REPLACE` form remains the native path
 - `DELETE` - **equivalent with a real difference**: `DELETE` marks, `RECALL`
   un-marks, `PACK` removes. Closer to a soft delete than SQL's
-- `BEGIN TRANSACTION` / `COMMIT` / `ROLLBACK` - **supported**, via `TABLE BUFFER ON`,
-  `COMMIT`, `ROLLBACK`, with a write-ahead journal fsynced before any DBF byte moves
+- `BEGIN TRANSACTION` / `COMMIT` / `ROLLBACK` - **supported** as SQL statements
+  in SQLsel (`BEGIN` needs `SET MODE SQL`), single- or multi-table, and natively
+  via `TABLE BUFFER ON`, `COMMIT`, `ROLLBACK`; both write a journal that is fsynced
+  before any DBF byte moves
 - `EXPLAIN QUERY PLAN` - **partial**: there is no planner to explain, because
   access paths are chosen by the operator, not a cost model. What exists is
   reporting - SQLsel names its access path, and `GPS` shows physical record
@@ -394,14 +380,27 @@ build fails naming the sentence.
 
 **Derived from engine commit `52964b25c` (2026-12-08).**
 
-Three of the corrections dated 2026-09-09 on this page were found by writing
-that generator, not by reading the page: the spec counts, the missing `SQLHELP`
-and `SQLERASE` rows, and the bare-`SELECT` row that had been false since the
-router was wired. None of them were catchable before, because every freshness
-contract on this site resolves its authority against the site root and so cannot
-see the engine at all. The generator does not close that gap -- a build runs on
-machines with no engine clone -- but it makes re-deriving one command against a
-checked-out engine tree, and the commit stamped above makes staleness visible
-without reading a single fact. See
+A build runs on machines with no engine clone, so the generator does not make
+this page self-updating; it makes re-deriving one command against a checked-out
+engine tree, and the commit stamped above makes staleness visible without
+reading a single fact. See
 [Primary Keys](/docs/engine/primary-keys) for the same arrangement applied to
 the key policy.
+
+## Page history
+
+- **2026-12-08:** `SQLSEL` is described as the SQL query surface it is, and
+  `SQL` as a reserved umbrella name rather than a placeholder for "a real SQL
+  surface later". Select-list aliases without `AS` (ODBC 0.3.3), ODBC parameter
+  markers and the tested clients are added. Older correction notes are folded
+  into this list.
+- **2026-09-10:** `SQLSEL COUNT FOR <expr>` retired into `COUNT`.
+- **2026-09-09:** three corrections found by writing the generator: the spec
+  counts, the missing `SQLHELP` and `SQLERASE` rows, and the bare-`SELECT` row.
+  The page had said routing was not wired; a search for the symbol it named
+  came back empty, and the emptiness was read as absence. Dispatch calls the
+  wrapper `sql_mode()`. **An empty search result is evidence about the search,
+  not about the code.** The same day the map stopped denying `AUTOINCREMENT`,
+  which had shipped 2026-09-07.
+- **2026-09-04:** the `SQL` predicate scanner retired into `COUNT`.
+- **2026-07-29:** SQLsel became a supported surface.
