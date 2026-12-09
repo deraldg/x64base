@@ -1,0 +1,238 @@
+{
+  "schema": "x64base.image-sources.v1",
+  "purpose": "Every file under public/images is either a Mermaid manifest output (diagrams/manifest.json) or listed here with a class. A diagram must have a free-tool editable source (owner rule 2026-12-09: we build with the free tools we teach). Raster images are allowed only as evidence, illustration, brand or legacy, never as a diagram. Checked by scripts/check-image-sources.mjs in npm run build.",
+  "classes": {
+    "ccode-copy": "Byte copy of a diagram whose master lives in ccode (upstream). sha256 is over the LF-normalized text. The check verifies the copy, and the ccode master too when the ccode tree is present. Refresh with npm run sync:ccode-diagrams.",
+    "site-svg": "Diagram hand-written as SVG text in this repo; the file is its own free-tool source. Must contain no embedded raster.",
+    "evidence": "Screenshot of a running system, dated in its filename. A record, not a diagram.",
+    "illustration": "Narrative or decorative artwork. Not a diagram: it shows no system structure a reader is expected to edit or reproduce.",
+    "brand": "Logo, icon or social card.",
+    "legacy": "Dated design evidence excluded from active pages (public/images/legacy/diagrams-2026-07/README.md). The raster files here have no editable source and may never be promoted back into a page."
+  },
+  "entries": [
+    {
+      "path": "public/images/brand/x64base-campus-social-card.png",
+      "class": "brand"
+    },
+    {
+      "path": "public/images/brand/x64base-smiling-database-site-icon.jpg",
+      "class": "brand"
+    },
+    {
+      "path": "public/images/dottalk/command_reference_harvest_v1.svg",
+      "class": "ccode-copy",
+      "upstream": "ccode:docs/manuals/assets/diagrams/command_reference_harvest_v1.svg",
+      "sha256": "a0f0a8f9e2f43f407df2a7b8be8e90e12ebfefaa98701d2f8767880c56c85e6e"
+    },
+    {
+      "path": "public/images/engine/dottalkpp_architecture_layers_v1.svg",
+      "class": "ccode-copy",
+      "upstream": "ccode:docs/manuals/assets/diagrams/dottalkpp_architecture_layers_v1.svg",
+      "sha256": "8418ec8c352b19a7f4e7f8097ba199ba3881255a0d1bff390fdf2915a429e2e5"
+    },
+    {
+      "path": "public/images/engine/index_order_cdx_lmdb_v1.svg",
+      "class": "ccode-copy",
+      "upstream": "ccode:docs/manuals/assets/diagrams/index_order_cdx_lmdb_v1.svg",
+      "sha256": "85ed7b15b4dfad3f453e41a171b5b8efcd6d5cc18eed935bbf0695bdf0d38c23"
+    },
+    {
+      "path": "public/images/engine/trinity_headers_v1.svg",
+      "class": "ccode-copy",
+      "upstream": "ccode:docs/manuals/assets/diagrams/trinity_headers_v1.svg",
+      "sha256": "e514f8616e59f60b62ea0272a2c79365b5c59122258933a4a4fdb32cb9f7884b"
+    },
+    {
+      "path": "public/images/engine/x64_self_describing_dbf_v1.svg",
+      "class": "ccode-copy",
+      "upstream": "ccode:docs/manuals/assets/diagrams/x64_self_describing_dbf_v1.svg",
+      "sha256": "07f9f33ac8bd960ee86b7d6619c922ddc4d5f55b25ccd8454e50f21467e39597"
+    },
+    {
+      "path": "public/images/evidence/arctictalk-teachers-browse-cdx-evidence-20260703.jpg",
+      "class": "evidence"
+    },
+    {
+      "path": "public/images/evidence/arctictalk-tui-tuple-grid-record-evidence-20260703.jpg",
+      "class": "evidence"
+    },
+    {
+      "path": "public/images/evidence/arctictalk-workspace-areas-12-relations-evidence-20260703.jpg",
+      "class": "evidence"
+    },
+    {
+      "path": "public/images/evidence/arctictalk-workspace-command-output-evidence-20260703.jpg",
+      "class": "evidence"
+    },
+    {
+      "path": "public/images/evidence/dottalk-appgui-launcher-process-boundary-20260826.png",
+      "class": "evidence"
+    },
+    {
+      "path": "public/images/evidence/dottalk-cli-relation-tree-tuple-grid-evidence-20260703.jpg",
+      "class": "evidence"
+    },
+    {
+      "path": "public/images/evidence/dottalk-cli-startup-bibletalk-evidence-20260703.jpg",
+      "class": "evidence"
+    },
+    {
+      "path": "public/images/evidence/dottalk-cli-workspace-relation-load-evidence-20260703.jpg",
+      "class": "evidence"
+    },
+    {
+      "path": "public/images/evidence/dottalk-workbench-memo-workspace-browser-evidence-20260820.png",
+      "class": "evidence"
+    },
+    {
+      "path": "public/images/evidence/dottalk-workbench-minidb-memo-hydrated-evidence-20260820.png",
+      "class": "evidence"
+    },
+    {
+      "path": "public/images/evidence/dottalk-workbench-minidb-rebuild-alpha-20260826.png",
+      "class": "evidence"
+    },
+    {
+      "path": "public/images/evidence/dottalk-workbench-posture-only-inspection-alpha-20260826.png",
+      "class": "evidence"
+    },
+    {
+      "path": "public/images/evidence/dottalk-workbench-preview-empty-workspace-evidence-20260703.jpg",
+      "class": "evidence"
+    },
+    {
+      "path": "public/images/evidence/dottalk-workbench-ram-disk-per-process-defect-20260821.png",
+      "class": "evidence"
+    },
+    {
+      "path": "public/images/evidence/dottalk-workbench-workspace-open-directory-evidence-20260820.png",
+      "class": "evidence"
+    },
+    {
+      "path": "public/images/evidence/labtalk-portal-docs-index-evidence-20260703.jpg",
+      "class": "evidence"
+    },
+    {
+      "path": "public/images/evidence/x64base-website-faq-live-evidence-20260703.jpg",
+      "class": "evidence"
+    },
+    {
+      "path": "public/images/labtalk/laboratory-campus-live-systems.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/labtalk/laboratory-campus-proof-path-v2.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/labtalk/storyboard/storyboard-panel-01.jpg",
+      "class": "illustration"
+    },
+    {
+      "path": "public/images/labtalk/storyboard/storyboard-panel-02.jpg",
+      "class": "illustration"
+    },
+    {
+      "path": "public/images/labtalk/storyboard/storyboard-panel-03.jpg",
+      "class": "illustration"
+    },
+    {
+      "path": "public/images/labtalk/storyboard/storyboard-panel-04.jpg",
+      "class": "illustration"
+    },
+    {
+      "path": "public/images/labtalk/storyboard/storyboard-panel-05.jpg",
+      "class": "illustration"
+    },
+    {
+      "path": "public/images/labtalk/storyboard/storyboard-panel-06.jpg",
+      "class": "illustration"
+    },
+    {
+      "path": "public/images/labtalk/storyboard/storyboard-panel-07.jpg",
+      "class": "illustration"
+    },
+    {
+      "path": "public/images/labtalk/storyboard/storyboard-panel-08.jpg",
+      "class": "illustration"
+    },
+    {
+      "path": "public/images/legacy/diagrams-2026-07/dottalk-operational-sdlc-promotion-workflow.jpg",
+      "class": "legacy"
+    },
+    {
+      "path": "public/images/legacy/diagrams-2026-07/dottalk-runtime-promotion-path.svg",
+      "class": "legacy"
+    },
+    {
+      "path": "public/images/legacy/diagrams-2026-07/laboratory-campus-evolution-spine-v2.svg",
+      "class": "legacy"
+    },
+    {
+      "path": "public/images/legacy/diagrams-2026-07/laboratory-campus-map-v2.svg",
+      "class": "legacy"
+    },
+    {
+      "path": "public/images/legacy/diagrams-2026-07/parallel-lanes-documentation-metadata-sdlc.jpg",
+      "class": "legacy"
+    },
+    {
+      "path": "public/images/legacy/diagrams-2026-07/parallel-lanes-visual-curation-alt.svg",
+      "class": "legacy"
+    },
+    {
+      "path": "public/images/legacy/diagrams-2026-07/parallel-lanes-visual-curation.svg",
+      "class": "legacy"
+    },
+    {
+      "path": "public/images/legacy/diagrams-2026-07/selfdoc-core-doctrine-stage-ladder.svg",
+      "class": "legacy"
+    },
+    {
+      "path": "public/images/legacy/diagrams-2026-07/selfdoc-feed-pipeline-map.svg",
+      "class": "legacy"
+    },
+    {
+      "path": "public/images/memory/frontal-mem-architecture-v1.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/sdlc/important-documents-authority-gates.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/sdlc/important-documents-evidence-spine.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/sdlc/laboratory-campus-operational-sdlc.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/sdlc/parallel-lanes-procedural-curation-v2.svg",
+      "class": "ccode-copy",
+      "upstream": "ccode:labtalk/diagrams/parallel-lanes-procedural-curation-v2.svg",
+      "sha256": "3be135e98954e79c581ed59d282c7b47605c2fca55356b71af13fdd4cfc0b2e2"
+    },
+    {
+      "path": "public/images/sdlc/selfdoc-feed-pipeline-map-v2.svg",
+      "class": "ccode-copy",
+      "upstream": "ccode:labtalk/diagrams/selfdoc-feed-pipeline-map-v2.svg",
+      "sha256": "f063416b646c3617e80daad42f9508fb2d8b5176432b8489868afd30f266226b"
+    },
+    {
+      "path": "public/images/story/x64base-glass-engine.png",
+      "class": "illustration"
+    },
+    {
+      "path": "public/images/talk-family/arctic-fox.png",
+      "class": "illustration"
+    },
+    {
+      "path": "public/images/talk-family/workareas_cursor_control_v1.svg",
+      "class": "ccode-copy",
+      "upstream": "ccode:docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg",
+      "sha256": "78297c4ca5aa1d2bbba3c019e75be9ab940a5886f68af99a4b35d11e96dcb8fc"
+    }
+  ]
+}
