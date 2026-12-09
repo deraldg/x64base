@@ -3412,7 +3412,10 @@ void print_statement_usage() {
         << "  sees the rows that transaction has staged.\n"
         << "  NULL is stored only in a field declared NULL; elsewhere it refuses.\n"
         << "  Text memos on x64 tables (M(8)) are written copy-on-write; token\n"
-        << "  memos (M(16)), engine containers and non-x64 memos refuse 0A000.\n";
+        << "  memos (M(16)), engine containers and non-x64 memos refuse 0A000.\n"
+        << "  A number with more decimals than its N or F field holds is rounded\n"
+        << "  half away from zero without a message; with SET VERBOSE ON the\n"
+        << "  01S07 note prints once per rounded column after the output.\n";
 }
 
 bool execute_select_term(QueryExecution& execution, const std::string& tail_in, QueryResult* result_out) {
@@ -5487,7 +5490,8 @@ bool evaluate_store_expression(const std::string& expression,
     }
     // Owner ruling 2026-12-09: extra decimals ROUND, as the CLI does, and the
     // statement warns 01S07 naming the column (once per column per statement).
-    // Recorded, not printed: CLI SQLSEL transcripts are unchanged.
+    // Recorded, never printed by the CLI unless SET VERBOSE is ON (Derald
+    // ruling 2026-12-09: scripts must not change); see try_execute_statement.
     const bool rounds = (type == 'N' || type == 'F') &&
                         dottalk::fieldstore::numeric_text_rounds(value, static_cast<int>(field.decimals));
     dottalk::fieldstore::StoreRefusal refusal;
@@ -6442,10 +6446,19 @@ StatementResult execute_dml_statement(DmlContext& context, const std::string& st
 }
 
 #ifndef SQLSEL_CORE_ONLY
+// SET VERBOSE (Derald ruling 2026-12-09): the CLI stays quiet about 01S07 by
+// default, because a printed note would change every script's transcript.
+// With SET VERBOSE ON it prints the notes the statement recorded, after its
+// normal output. A refused statement stored nothing, so it reports nothing.
 bool try_execute_statement(const std::string& statement_in) {
     StatementResult result = execute_dml_statement(statement_in);
     if (result.kind == StatementKind::NotAStatement) return try_execute_select(statement_in);
     trace_statement_result(result);
+    if (detail::verbose_on() && !result.has_error()) {
+        for (const auto& d : result.diagnostics)
+            if (d.code == DiagnosticCode::FractionalTruncation)
+                std::cout << "SQLSEL: warning " << d.sqlstate() << ": " << d.text << "\n";
+    }
     return true;
 }
 #endif

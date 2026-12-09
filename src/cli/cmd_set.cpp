@@ -44,6 +44,9 @@
 //   SET ALTERNATE TO <file>
 //   SET TALK ON
 //   SET TALK OFF
+//   SET VERBOSE
+//   SET VERBOSE ON
+//   SET VERBOSE OFF
 //   SET ECHO ON
 //   SET ECHO OFF
 //   SET PAGING ON
@@ -85,6 +88,8 @@
 //   Output routing settings mutate session output behavior only.
 //   TABLE BUFFER toggles table buffering state for the current area or all open areas.
 //   SET CASE and SET NEAR mutate expression/search behavior settings.
+//   SET VERBOSE (default OFF) prints notes a command records but keeps quiet
+//   by default -- today SQLSEL's 01S07 rounding notes (Derald 2026-12-09).
 //   SET may mutate table-buffer, order, path, relation, filter, and output state depending on the option.
 //   SET ERRORSTOP [TO] <severity> is the compatibility form of STOP_ON_ERROR; it sets the
 //   DotScript stop-on-error threshold (OFF|WARNING|ERROR), mutating errorstop policy only,
@@ -1220,6 +1225,51 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
         return;
     }
 
+    // ---------------------------------------------------------------
+    // SET VERBOSE
+    // ---------------------------------------------------------------
+    // Derald ruling 2026-12-09: a session switch in the SET family, OFF by
+    // default and never turned on for --script, so no script transcript
+    // changes. ON prints notes a command records but keeps quiet otherwise.
+    // Today that is SQLSEL's 01S07 rounding note (extra decimals rounded),
+    // printed once per rounded column after the statement's output.
+    // @dottalk.subusage v1
+    // parent: SET
+    // sub: VERBOSE
+    // category: output
+    // tier: public
+    // status: supported
+    // disp-style: inline
+    // handler: cmd_SET
+    // usage-access: SET USAGE
+    // summary:
+    //   Print notes a command records but keeps quiet by default; today the
+    //   SQLSEL 01S07 rounding note. Default OFF. Bare form reports state.
+    // usage:
+    //   SET VERBOSE
+    //   SET VERBOSE ON|OFF
+    //   SET VERBOSE STATUS|CHECK
+    if (opt == "VERBOSE") {
+        std::string tok;
+        if (!(args >> tok)) {
+            cli::cmdout::print_line(std::string("SET VERBOSE: ") + (S.verbose_on.load() ? "ON" : "OFF"));
+            return;
+        }
+        const std::string up = up_copy(tok);
+        if (up == "STATUS" || up == "CHECK") {
+            cli::cmdout::print_line(std::string("SET VERBOSE: ") + (S.verbose_on.load() ? "ON" : "OFF"));
+            return;
+        }
+        bool on = S.verbose_on.load();
+        if (!parse_on_off(tok, on)) {
+            cli::cmdout::print_line("Usage: SET VERBOSE ON|OFF|STATUS   (default OFF)");
+            return;
+        }
+        S.verbose_on.store(on);
+        cli::cmdout::print_line(std::string("SET VERBOSE: ") + (on ? "ON" : "OFF"));
+        return;
+    }
+
     // ─────────────────────────────────────────────────────────────
     // SET ECHO
     // ─────────────────────────────────────────────────────────────
@@ -2066,7 +2116,8 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     //   Routed to the SETORDER handler. Tag 0 clears the controlling
     //   order. Present only when the index subsystem is compiled in.
     // usage:
-    //   SET ORDER TO <tag|0>
+    //   SET ORDER TO [TAG] <tag> [ASC|DESC]
+    //   SET ORDER TO 0
     if (opt == "ORDER") {
         std::istringstream r(rest(args));
         cmd_SETORDER(A, r);

@@ -1,0 +1,94 @@
+; ============================================================
+; SET VERBOSE + SQLSEL ROUNDING NOTE v1 (2026-12-09)
+;
+; WHY THIS EXISTS. Extra decimals written by SQLSEL round half away from zero
+; (1.257 into N(10,2) stores 1.26), and the statement records SQLSTATE 01S07
+; "Fractional truncation" naming the column; ODBC returns that warning. The
+; CLI does NOT print it by default: Derald ruling 2026-12-09 -- a printed note
+; would change the transcript of every script that writes such a value. It
+; prints only under the session switch SET VERBOSE ON (default OFF; nothing
+; turns it on for --script).
+;
+; WHAT IS ASSERTED. SetVerboseSqlselV1 grades the exact blocks SV-T0 .. SV-T5
+; and the SV_ markers.
+;   T0  the default is OFF (bare SET VERBOSE reports it), and SET USAGE lists
+;       the switch.
+;   T1  VERBOSE OFF: SQLSEL UPDATE of 1.257 into N(10,2) prints only its usual
+;       line, no note; the field stores 1.26.
+;   T2  SET VERBOSE ON: an UPDATE rounding two columns over two rows prints
+;       the note once per column, after the statement's own line.
+;   T3  ON, exactly the field's decimals (1.25): no note.
+;   T4  ON, INSERT rounds and notes the same way.
+;   T5  SET VERBOSE OFF returns to quiet.
+;
+; Disposable SANDBOX fixture SVQT, erased at both ends. Mints no catalog row.
+; ============================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+WORKSPACE CLOSE ALL
+ERASE svqt CONFIRM
+
+FORMULA "SET-VERBOSE-SQLSEL-REGRESSION-BEGIN"
+
+; --- T0: default OFF, and SET USAGE lists the switch. ----------------------
+FORMULA "SV-T0-BEGIN"
+SET VERBOSE
+FORMULA "SV-T0-END"
+FORMULA "SV-USAGE-BEGIN"
+SET USAGE
+FORMULA "SV-USAGE-END"
+
+SELECT 1
+CREATE X64 SVQT (ID N(4,0), AMT N(10,2), FEE N(10,2))
+APPEND
+REPLACE ID WITH 1
+APPEND
+REPLACE ID WITH 2
+
+; --- T1: OFF -- rounds, prints no note. ------------------------------------
+FORMULA "SV-T1-BEGIN"
+SQLSEL UPDATE SVQT SET AMT=1.257 WHERE ID=1
+FORMULA "SV-T1-END"
+GO 1
+? "SV_T1_stores_1_26:" + (AMT = 1.26)
+
+; --- T2: ON -- the note prints once per rounded column. --------------------
+SET VERBOSE ON
+FORMULA "SV-T2-BEGIN"
+SQLSEL UPDATE SVQT SET AMT=2.345, FEE=0.125 WHERE ID >= 1
+FORMULA "SV-T2-END"
+GO 2
+? "SV_T2_amt_rounds_half_away:" + (AMT = 2.35)
+? "SV_T2_fee_rounds_half_away:" + (FEE = 0.13)
+
+; --- T3: ON, exactly the field's decimals -- no note. ----------------------
+FORMULA "SV-T3-BEGIN"
+SQLSEL UPDATE SVQT SET AMT=1.25 WHERE ID=1
+FORMULA "SV-T3-END"
+GO 1
+? "SV_T3_stores_1_25:" + (AMT = 1.25)
+
+; --- T4: ON, INSERT rounds and notes the same way. -------------------------
+FORMULA "SV-T4-BEGIN"
+SQLSEL INSERT INTO SVQT (ID, AMT) VALUES (3, 9.999)
+FORMULA "SV-T4-END"
+GO 3
+? "SV_T4_insert_stores_10_00:" + (AMT = 10)
+
+; --- T5: OFF again -- quiet. -----------------------------------------------
+SET VERBOSE OFF
+FORMULA "SV-T5-BEGIN"
+SQLSEL UPDATE SVQT SET FEE=4.444 WHERE ID=2
+FORMULA "SV-T5-END"
+GO 2
+? "SV_T5_stores_4_44:" + (FEE = 4.44)
+
+WORKSPACE CLOSE ALL
+ERASE svqt CONFIRM
+
+FORMULA "SET-VERBOSE-SQLSEL-REGRESSION-END"

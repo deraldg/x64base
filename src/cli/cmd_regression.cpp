@@ -232,6 +232,7 @@ enum class RegressionValidator {
     ImportIndexV1,       // 2026-12-08 Chinook: bulk imports keep indexes; OVERWRITE retires them
     ImportsqlIsoV1,      // 2026-12-08 Chinook: IMPORTSQL ISO D/T, all-or-nothing
     TableFileSetV1,      // 2026-12-08 ERASE family ownership; memo store travels
+    SetVerboseSqlselV1,  // 2026-12-09 SET VERBOSE; SQLSEL 01S07 note quiet by default
     ScriptLookupV1       // 2026-12-09 AIF-145: one script search order, SCRIPTS per workspace
 };
 
@@ -356,7 +357,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 116> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 117> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1435,6 +1436,15 @@ constexpr std::array<RegressionSpec, 116> kRegressionSpecs{{
         true,   // WORKSPACE NEW SLKWS mints a catalog row
         RegressionValidator::ScriptLookupV1,
         false   // markers are ? lines on std::cout
+    },
+    {
+        "SET_VERBOSE_SQLSEL",
+        "set_verbose_sqlsel_regression.dts",
+        "SET VERBOSE AND THE SQLSEL ROUNDING NOTE (2026-12-09, Derald ruling). Extra decimals written by SQLSEL round half away from zero (1.257 into N(10,2) stores 1.26) and the statement records SQLSTATE 01S07 naming the column; ODBC returns that warning. The CLI keeps it quiet by default, because a printed note would change the transcript of every script that writes such a value; the new session switch SET VERBOSE (default OFF, never turned on for --script) prints the recorded note once per rounded column after the statement's own line. SetVerboseSqlselV1 grades six exact blocks and six true markers: bare SET VERBOSE reports OFF and SET USAGE lists the switch (SV-T0); OFF, an UPDATE that rounds prints only its row-count line and stores 1.26 (SV-T1); ON, an UPDATE rounding two columns over two rows prints the note once per column (SV-T2); ON, exactly the field's decimals prints no note (SV-T3); ON, INSERT rounds and notes the same way (SV-T4); SET VERBOSE OFF is quiet again (SV-T5). Disposable SANDBOX SVQT erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::SetVerboseSqlselV1,
+        true    // SET VERBOSE replies are cli::cmdout lines
     }
 }};
 
@@ -6087,6 +6097,57 @@ bool validate_script_lookup(const std::string& transcript)
     return validate_true_marker_contract(transcript, "SCRIPT_LOOKUP", "SL_", kExpected);
 }
 
+// 2026-12-09 SET VERBOSE: SQLSEL's 01S07 rounding note is quiet unless ON.
+bool validate_set_verbose_sqlsel(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 1> kT0 = {{
+        "SET VERBOSE: OFF"
+    }};
+    static constexpr std::array<const char*, 1> kT1 = {{
+        "SQLSEL: UPDATE affected 1 row(s); committed through table buffer + WAL."
+    }};
+    static constexpr std::array<const char*, 3> kT2 = {{
+        "SQLSEL: UPDATE affected 2 row(s); committed through table buffer + WAL.",
+        "SQLSEL: warning 01S07: Fractional truncation: AMT rounded to 2 decimal place(s)",
+        "SQLSEL: warning 01S07: Fractional truncation: FEE rounded to 2 decimal place(s)"
+    }};
+    static constexpr std::array<const char*, 1> kT3 = {{
+        "SQLSEL: UPDATE affected 1 row(s); committed through table buffer + WAL."
+    }};
+    static constexpr std::array<const char*, 2> kT4 = {{
+        "SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.",
+        "SQLSEL: warning 01S07: Fractional truncation: AMT rounded to 2 decimal place(s)"
+    }};
+    static constexpr std::array<const char*, 1> kT5 = {{
+        "SQLSEL: UPDATE affected 1 row(s); committed through table buffer + WAL."
+    }};
+    static constexpr std::array<const char*, 1> kUsage = {{
+        "  SET VERBOSE ON|OFF"
+    }};
+    static constexpr std::array<const char*, 6> kMarkers = {{
+        "SV_T1_stores_1_26",
+        "SV_T2_amt_rounds_half_away",
+        "SV_T2_fee_rounds_half_away",
+        "SV_T3_stores_1_25",
+        "SV_T4_insert_stores_10_00",
+        "SV_T5_stores_4_44"
+    }};
+    if (!validate_true_marker_contract(transcript, "SET_VERBOSE_SQLSEL", "SV_", kMarkers) ||
+        !require_exact_transcript_block(transcript, "SET_VERBOSE_SQLSEL", "SV-T0", kT0) ||
+        !require_exact_transcript_block(transcript, "SET_VERBOSE_SQLSEL", "SV-T1", kT1) ||
+        !require_exact_transcript_block(transcript, "SET_VERBOSE_SQLSEL", "SV-T2", kT2) ||
+        !require_exact_transcript_block(transcript, "SET_VERBOSE_SQLSEL", "SV-T3", kT3) ||
+        !require_exact_transcript_block(transcript, "SET_VERBOSE_SQLSEL", "SV-T4", kT4) ||
+        !require_exact_transcript_block(transcript, "SET_VERBOSE_SQLSEL", "SV-T5", kT5) ||
+        !require_transcript_fragments(transcript, "SET_VERBOSE_SQLSEL", kUsage)) {
+        return false;
+    }
+    std::cout << "SET_VERBOSE_SQLSEL: PASS -- six exact blocks (default OFF, quiet "
+                 "UPDATE, one note per rounded column, exact decimals silent, INSERT "
+                 "notes, OFF quiet again), SET USAGE lists the switch, 6 markers.\n";
+    return true;
+}
+
 // 2026-12-08 table file set: ERASE family ownership; the memo store travels.
 bool validate_table_file_set(const std::string& transcript)
 {
@@ -6459,6 +6520,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_importsql_iso(transcript);
         case RegressionValidator::TableFileSetV1:
             return validate_table_file_set(transcript);
+        case RegressionValidator::SetVerboseSqlselV1:
+            return validate_set_verbose_sqlsel(transcript);
         case RegressionValidator::ScriptLookupV1:
             return validate_script_lookup(transcript);
     }

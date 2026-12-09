@@ -73,6 +73,9 @@
 //   The legacy predicate form was RETIRED 2026-09-09 (AIF-074, owner ruling).
 //     COUNT carries that job -- COUNT FOR <expr>, COUNT LIST, COUNT VERBOSE --
 //     and honours SET FILTER and SET DELETED as the logical rowset.
+//   Extra decimals round half away from zero with no message, so script
+//   transcripts do not change (Derald ruling 2026-12-09). With SET VERBOSE
+//   ON the recorded 01S07 note prints once per rounded column after the output.
 //
 // risk:
 //   requires_open_table: no; a statement names tables already open in the workspace
@@ -147,6 +150,7 @@ static void print_sqlsel_usage_contract()
         << "  - SQLSEL USAGE does not require an open table.\n"
         << "  - Statement SELECT restores the current area and source cursors.\n"
         << "  - INSERT, UPDATE, and DELETE use typed TableBuffer + WAL writes.\n"
+        << "  - Extra decimals round silently; SET VERBOSE ON prints the 01S07 note.\n"
         << "  - The legacy predicate form was retired (AIF-074). COUNT carries that\n"
         << "    job: COUNT FOR <expr>, COUNT LIST, COUNT VERBOSE.\n";
 }

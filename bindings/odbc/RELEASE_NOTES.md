@@ -12,8 +12,10 @@ SQLSTATE `01S07` ("Fractional truncation") naming the column, once per column
 per statement. A value with exactly the field's decimals (or only trailing
 zeros past them) stays plain `SQL_SUCCESS`. Probes `write.decimals-over`,
 `write.decimals-exact`, `write.decimals-exact-insert`. CLI `REPLACE` is
-unchanged; CLI `SQLSEL` rounds as before and records the warning without
-printing it.
+unchanged; CLI `SQLSEL` rounds as before and records the warning but prints
+no warning unless `SET VERBOSE` is ON (default OFF), so script output is
+unchanged; with it ON the note prints once per rounded column (Derald
+ruling 2026-12-09).
 
 **Fixed: `SQL_MULT_RESULT_SETS` answers `N`.** It answered `Y`, but stacked
 statements are refused and `SQLMoreResults` is not exported: one statement and

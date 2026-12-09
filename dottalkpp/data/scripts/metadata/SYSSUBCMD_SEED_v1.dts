@@ -4,7 +4,7 @@
 && Do not hand-edit: fix the @dottalk.subusage contract in source and re-run.
 &&
 && Seeds SYSSUBCMD from the subcommand contracts. Replaces 12 scratch rows
-&& (3 blank + the same 3 rows three times) with 31 generated ones.
+&& (3 blank + the same 3 rows three times) with 35 generated ones.
 &&
 && ORDER is the canonical one, proven across eight tables:
 &&     CREATE -> USE -> CDX CREATE -> CDX ADDTAG -> IMPORT -> BUILDLMDB
@@ -15,7 +15,7 @@
 &&
 && NO ERASE: CREATE X64 already replaces the table.
 &&
-&& EXPECTED AFTER RUN: 31 records.
+&& EXPECTED AFTER RUN: 35 records.
 &&
 && Run:  ./datarun.ps1 -CommandLines 'DOTSCRIPT <abs path to this file>'
 

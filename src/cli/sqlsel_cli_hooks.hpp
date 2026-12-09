@@ -52,4 +52,8 @@ const CliHooks& cli_hooks();
 // The CLI's table resolver: a name in the current workspace.
 xbase::DbArea* resolve_sqlsel_area(const std::string& name);
 
+// SET VERBOSE: print the warnings a statement recorded but did not print
+// (01S07 rounding notes). Derald ruling 2026-12-09; default OFF.
+bool verbose_on();
+
 }} // namespace sqlsel::detail

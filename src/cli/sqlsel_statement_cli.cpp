@@ -15,7 +15,7 @@
 #include "xbase.hpp"
 #include "workarea_util.hpp"
 #include "cli/workarea_cursor_restore.hpp"
-#include "cli/settings.hpp"      // WM-3e-3: SET INDEXTXN
+#include "cli/settings.hpp"      // WM-3e-3: SET INDEXTXN; SET VERBOSE
 #include "sqlsel/mode.hpp"       // WM-3e-3: SET MODE SQL
 
 extern "C" xbase::XBaseEngine* shell_engine();
@@ -59,6 +59,8 @@ const CliHooks& cli_hooks() {
     };
     return hooks;
 }
+
+bool verbose_on() { return cli::Settings::verboseOn(); }
 
 xbase::DbArea* resolve_sqlsel_area(const std::string& name) {
     auto* engine = shell_engine();

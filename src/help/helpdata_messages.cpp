@@ -373,6 +373,9 @@ const std::vector<MessageDef>& all_messages()
             "  SET TIMER ON|OFF\n"
             "  SET UNIQUE FIELD <name> ON|OFF\n"
             "  SET UNIQUE FIELD <name> PRIMARY\n"
+            "  SET VERBOSE\n"
+            "  SET VERBOSE ON|OFF\n"
+            "  SET VERBOSE STATUS|CHECK\n"
             "  SET WRAP ON|OFF\n"
 #if (DOTTALK_HAS_XINDEX) || (DOTTALK_WITH_DEV) || (DOTTALK_WITH_INDEX)
             "\n"
@@ -9862,6 +9865,9 @@ const std::vector<MessageTextDef>& all_message_texts()
             "  SET TIMER ON|OFF\n"
             "  SET UNIQUE FIELD <name> ON|OFF\n"
             "  SET UNIQUE FIELD <name> PRIMARY\n"
+            "  SET VERBOSE\n"
+            "  SET VERBOSE ON|OFF\n"
+            "  SET VERBOSE STATUS|CHECK\n"
             "  SET WRAP ON|OFF\n"
 #if (DOTTALK_HAS_XINDEX) || (DOTTALK_WITH_DEV) || (DOTTALK_WITH_INDEX)
             "\n"
