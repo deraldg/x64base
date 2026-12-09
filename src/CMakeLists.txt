@@ -623,6 +623,24 @@ if (BUILD_TESTING AND TARGET dottalkpp)
             "-DDOTTALKPP=$<TARGET_FILE:dottalkpp>"
             "-DWORK=${CMAKE_BINARY_DIR}/test-work/sqlsel_statement_result_seam"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/sqlsel_statement_result_seam_test.cmake")
+  # AIF-186 ruling M-a: the golden bytes of every table and memo format.
+  add_test(NAME dottalkpp_format_golden_bytes_tables_test
+    COMMAND "${CMAKE_COMMAND}"
+            "-DDOTTALKPP=$<TARGET_FILE:dottalkpp>"
+            "-DWORK=${CMAKE_BINARY_DIR}/test-work/format_golden_bytes_tables"
+            "-DFIXTURES=${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/golden_formats"
+            "-DSET=tables"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/format_golden_bytes_test.cmake")
+  if (NOT DOTTALK_INDEX_MODE STREQUAL "NONE")
+  # AIF-186 ruling M-a: the golden bytes of the INX, CNX and CDX containers.
+  add_test(NAME dottalkpp_format_golden_bytes_indexes_test
+    COMMAND "${CMAKE_COMMAND}"
+            "-DDOTTALKPP=$<TARGET_FILE:dottalkpp>"
+            "-DWORK=${CMAKE_BINARY_DIR}/test-work/format_golden_bytes_indexes"
+            "-DFIXTURES=${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/golden_formats"
+            "-DSET=indexes"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/format_golden_bytes_test.cmake")
+  endif()
   # The two index tests below need an index engine: the portable core presets
   # build with DOTTALK_INDEX_MODE NONE, where INX/CNX maintenance is not compiled.
   if (NOT DOTTALK_INDEX_MODE STREQUAL "NONE")
