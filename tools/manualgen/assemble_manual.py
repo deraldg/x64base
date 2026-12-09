@@ -673,6 +673,12 @@ PUBLIC_RULES = (
      lambda m: "<dev>"),
     ("user-profile", re.compile(r"\b[A-Za-z]:[\\/]Users[\\/][^\\/\s`'\"<>)]+", re.I),
      lambda m: "<USERPROFILE>"),
+    # the per-machine install folder spelled as a literal drive path, as in a
+    # SQL Server provider string that cannot expand %ProgramData%. Not a leak,
+    # but the site guard refuses every drive-letter path, so the public copy
+    # shows the folder as a placeholder (the prose already says %ProgramData%).
+    ("program-data", re.compile(r"\b[A-Za-z]:[\\/]ProgramData(?![A-Za-z0-9_.-])", re.I),
+     lambda m: "<ProgramData>"),
     # a bare drive root, as in `cd E:\; git clone ...`
     ("drive-root", re.compile(r"\b[A-Za-z]:([\\/])(?=[;\s`'\"]|$)"),
      lambda m: "<drive>" + m.group(1)),

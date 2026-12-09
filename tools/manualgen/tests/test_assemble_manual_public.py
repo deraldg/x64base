@@ -122,6 +122,16 @@ class PublicRedactionTests(unittest.TestCase):
         self.assertIn("cd <drive>\\; git clone https://github.com/deraldg/x64base.git ccode; "
                       "cd <card>\\ccode", out)
 
+    def test_program_data_literal_path(self) -> None:
+        doc = ("```sql\n"
+               "  @provstr=N'DRIVER={x64base ODBC};DATABASE=C:\\ProgramData\\x64base\\odbc\\sample;';\n"
+               "```\n"
+               "Its DLL is at `%ProgramData%\\x64base\\odbc\\x64base_odbc.dll`.\n")
+        out, reps = self.redact(doc)
+        self.assertIn("DATABASE=<ProgramData>\\x64base\\odbc\\sample;", out)
+        self.assertIn("`%ProgramData%\\x64base\\odbc\\x64base_odbc.dll`", out)
+        self.assertEqual([r["rules"] for r in reps], [["program-data"]])
+
     def test_retired_host(self) -> None:
         out, reps = self.redact("Domains such as `dottalk.com` and `derald.com` belong there.\n")
         self.assertNotIn("derald.com", out)
