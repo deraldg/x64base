@@ -531,3 +531,156 @@ for MINIDB) and R-m, R-n, R-o (new) approved together: "all approved, proceed".
 | R-o | Do COPY TO / SORT TO / IMPORT carry a table's rules? | RULED (new) | Yes, into the destination database's catalog, reported (R142 "it inherits if measurable"). If the destination has no rules folder, that is a demotion: refused by default, with an explicit clause to proceed without rules. |
 | R-p | What does an implicit rule write (SET UNIQUE, a copy's carry) do in a database whose rules are still text files? | RULED (2026-12-09) | A, default: leave it alone; the command works as before and stores nothing there. Converting is deliberate (`RULE IMPORT`). C (automatic conversion) becomes an opt-in by configuration or command line: backlog AIF-185. B (writing the text files) rejected: the text files are a database's only copy of its rules, not a log or a derived index. |
 | R-q | Syntax of the clause that lets a copy proceed without rules | RULED (2026-12-09, with A) | `WITHOUT RULES`. Workspaces keep their `KEY ... UNIQUE` lines wherever uniqueness is not held in rule tables. |
+
+---
+
+## 10. Addendum (2026-12-09, UNOFFICIAL): layered rules and nested BOMs
+
+Status: design only, no code. The owner called this "unofficial" and said
+"do it" to writing it down (project chat, 2026-12-09). Nothing below changes
+a ruling in section 9; where it touches one, it says so. The proposed rulings
+in 10.7 are PROPOSED, not ruled.
+
+### 10.1 The question
+
+Two owner prompts, same afternoon:
+
+- "each workspace gets a rule file as part of the workspace, so it can be
+  saved as part of the bom, a file can have a bom and a workspace can have a
+  bom too right?"
+- "the system should have a place for default rules? as simple as including a
+  rules.ini with the exe in the bin folder, its totally optional, you could
+  even call it with the init.ini or the dottalkpp.ini?"
+
+plus a constraint: "the absence of a supporting file for a dbf is bad", and
+"so much of what make workspace work is conventions, like grouping your data
+files in the same folder".
+
+### 10.2 Three optional layers, narrowing in order
+
+| Layer | Where it lives | Loaded when | Holds |
+|---|---|---|---|
+| 1. System | a rules file in `bin/`, NAMED by a line in `dottalkpp.ini` (or `init.ini`) | at INIT, only if the ini names it | policies only (10.3) |
+| 2. Database | `<db>/schemas/SYSRULE` + `SYSRULEBIND` (or the text form until imported), as sections 1-9 rule | at USE (R-h freshness) | field rules, UNIQUE, ranges, enums |
+| 3. Workspace | an overlay rule file that belongs to the workspace and rides in its BOM | at WORKSPACE LOAD / OPEN | tightening and soft rules only (10.4) |
+
+Each later layer may only NARROW what the earlier ones allow. That is the
+layered-config shape (system, then project, then user) with one difference:
+here a later layer may never loosen, only tighten or annotate.
+
+**Never auto-loaded by presence.** `dottalkpp.ini` and `init.ini` are already
+command scripts that INIT runs from the exe directory (`src/cli/cmd_init.cpp`),
+so the system layer is reached by a COMMAND in one of them, for example
+`SET RULES SYSTEM TO rules.ini`, not by the engine noticing a file in `bin/`.
+A missing line means no system layer. A line naming a file that is not there
+is an error at INIT (10.5), not a silent skip. The command form is a proposal;
+see R-s.
+
+### 10.3 The system layer holds policies, never field rules
+
+Allowed: strict vs warn mode for rule violations; refuse vs round when a value
+carries more decimals than the field (today: round, since 2179d6054); a
+default date window; whether a copy into a rule-less destination refuses
+(today: refuses unless `WITHOUT RULES`, R-q).
+
+Not allowed: any rule keyed by a field NAME (GPA 0 to 4, AGE >= 16). That is
+exactly the hidden catalog P5 deleted from `field_constraints.cpp`; a GPA rule
+at the exe level would bind every table on the machine that happens to have a
+GPA field, which is the defect R-j and P5 removed. The system layer has no
+table or field addressing at all, so it cannot reintroduce it.
+
+### 10.4 The workspace overlay: tighten or annotate, never loosen
+
+The database layer stays the authority for integrity (ruling 1 of section 1):
+a rule must hold for every reader, including ODBC and a plain USE that knows
+nothing about a workspace. So the overlay may:
+
+- add a rule to a field that has none (a class exercise's extra range check);
+- narrow a database rule (AGE >= 18 where the database says >= 16);
+- add SOFT rules: warnings that do not refuse, display formats, messages;
+
+and may NOT clear, widen or disable a database rule. An overlay entry that
+would loosen one is refused when the overlay loads, naming the database rule
+it conflicts with (not silently ignored, not silently applied).
+
+Consequence worth stating: a write that passes inside the workspace can still
+be refused by the database layer, but never the reverse. The table stays
+valid for every tool.
+
+Relation to R-g ("posture RULESET line: not now"): the overlay is a FILE that
+the workspace's BOM lists, not a line inside the posture. R-g stands; if the
+overlay is built, the posture gains at most a reference to the file.
+
+### 10.5 BOMs nest, and a declared member that is missing is an error
+
+This joins `TABLE_FILE_SET_BOM_SCOPING_V1.md` (the "table file set"), which
+already lists field-rule bindings as member kinds 21 (text `.rules`) and 22
+(`SYSRULEBIND` rows), and proposes in P-10 that ERASE removes a table's
+bindings and COPY carries them.
+
+| BOM | Members | References |
+|---|---|---|
+| Table | the DBF, memo store, indexes, sidecars, DDL receipts, and its rule binding (`tables/<T>.rules` or its `SYSRULEBIND` rows) | the rules it cites in its database |
+| Database | its tables (by name), `schemas/` (SYSRULE, SYSRULEBIND, rules.meta) | an enclosing database (R-m inheritance) |
+| Workspace | its posture, its overlay rule file (10.4) | the databases and tables it opens, by path |
+
+Each layer lists the one below BY REFERENCE and does not copy it, the way a
+package manifest names dependencies. The exception already ruled is MINIDB:
+a self-contained image copies its members and carries a flattened rule set
+(R-n), because it must hydrate with nothing outside it.
+
+**Missing members.** The owner's "the absence of a supporting file for a dbf
+is bad" becomes: a member the BOM DECLARES that is not on disk is an error at
+USE or WORKSPACE OPEN, naming the member and its kind. Today several such
+absences are silent (an attached CDX gone, a `.rules` file naming a rule its
+`rules.meta` lacks, which is the STUDENTS case P5 found on main). Members
+that are not declared are not looked for: a table with no `.rules` simply has
+no rules, as today.
+
+**Conventions stay the default.** Grouping a table's files in one folder,
+`schemas/` beside the tables, `<stem>.cdx` beside `<stem>.dbf`: the BOM does
+not have to spell these out. It records only the EXCEPTIONS (a CDX in another
+folder, a rules file shared from elsewhere), so the common case stays as
+simple as `USE STUDENTS` and the unusual case stops being invisible.
+
+### 10.6 Provenance: every rule says where it came from
+
+Every effective rule carries its layer and source (`system:bin/rules.ini`,
+`database:<db>/schemas/SYSRULE row RL_ID 12`,
+`workspace:<name>/overlay`), and an inherited one also names the enclosing
+database (R-m). A refusal prints it:
+
+```text
+REPLACE: AGE refused -- AGE_ADULT (>= 18) from workspace CLASS3 overlay;
+         the database allows >= 16 (schemas/SYSRULE AGE_RANGE)
+```
+
+`RULE STATUS` / `RULE SHOW` gain the same column. The catalog already records
+ORIGIN for flattened rules (P4 `carry_rules`); this generalises it.
+
+### 10.7 Proposed rulings (UNOFFICIAL; none ruled)
+
+| ID | Question | Proposed answer |
+|---|---|---|
+| R-r | Adopt the three layers (system, database, workspace), each optional? | Yes, narrowing in that order; the database stays the integrity authority. |
+| R-s | How is the system layer loaded? | By a command line in `dottalkpp.ini` or `init.ini` (e.g. `SET RULES SYSTEM TO rules.ini`), never by a file's presence. A named file that is missing is an error at INIT. |
+| R-t | What may the system layer contain? | Policies only (10.3). No field- or table-addressed rule; the hidden name catalog stays retired. |
+| R-u | What may a workspace overlay do? | Tighten and add soft rules only; an entry that would loosen a database rule is refused at load, naming the conflict. |
+| R-v | Is the overlay a posture line or a file? | A file listed in the workspace BOM; R-g (no RULESET line) stands. |
+| R-w | Do BOMs nest by reference? | Yes: table, database, workspace, each naming the layer below; MINIDB is the copy-everything exception already ruled (R-n). |
+| R-x | Is a declared-but-missing member an error? | Yes, at USE / WORKSPACE OPEN, naming member and kind. Undeclared members are not looked for. |
+| R-y | Must conventions be written into a BOM? | No. Folder conventions are the default; a BOM records exceptions only. |
+| R-z | Does every rule carry provenance, shown on refusal? | Yes (10.6). |
+
+### 10.8 Order, if and when it is built
+
+1. Provenance (10.6): cheap, useful on its own, no new file formats.
+2. Missing-member errors for what is already declared (a `.rules` naming an
+   absent rule; an attached index gone), joining the table-file-set lane.
+3. System layer: the INIT command and the policy set.
+4. Workspace overlay and the workspace BOM, after the table file set registry
+   exists, so the overlay is a registered member from its first commit.
+
+No AIF is claimed for this yet: the overlay and the workspace BOM sit inside
+AIF-184 (rules) and the table-file-set lane; claim one if the owner promotes
+this from unofficial.

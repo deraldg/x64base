@@ -353,3 +353,9 @@ AIF-160 owns it).
 - The probe left no files. Re-run it from section 4's fixture to reproduce.
 - Engine code was not touched; `include/cli/table_companions.hpp` is still
   the M1 site.
+- Nested BOMs (table, database, workspace) and a workspace rule overlay as a
+  workspace-BOM member are sketched, UNOFFICIAL, in
+  `FIELD_RULES_PER_DATABASE_SCOPING_V1.md` section 10 (2026-12-09). Its R-x
+  (a declared-but-missing member is an error at USE / WORKSPACE OPEN) and R-y
+  (a BOM records only exceptions to folder conventions) bear on this lane's
+  registry; read them before building `fileset::enumerate`.
