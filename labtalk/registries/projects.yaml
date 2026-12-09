@@ -59,8 +59,11 @@ projects:
       rebuilt. Test path free and QEMU first (owner 2026-12-09): qemu-user and
       an s390x cross compiler in WSL, then qemu-system-s390x, then the LinuxONE
       Community Cloud; old PowerPC Macs an optional later rung. Engine-core
-      changes (phase M1) wait for the owner's scope check, ruling M-a.
-      Background work, no deadline. Rulings M-a..M-l open.
+      changes (phase M1) approved by ruling M-a (owner "go", 2026-12-09):
+      golden bytes and a baseline tag first, then one short-lived worktree
+      branch per format merged to development when golden bytes, the curated
+      suite and ODBC regression are green; no long-lived mainframe branch; no
+      byte changes on x86. Background work, no deadline. Rulings M-b..M-l open.
 
   - id: project.x64base.runtime
     name: x64base / DotTalk++ Runtime

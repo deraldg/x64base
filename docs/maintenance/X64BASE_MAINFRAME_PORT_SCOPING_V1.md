@@ -1,7 +1,8 @@
 # x64base on IBM mainframes -- measurement, design and scoping V1
 
 Status: **design and scoping only, review-needed. No code changed.**
-Rulings M-a to M-l: **open, for the owner**, section 11.
+Rulings: **M-a DECIDED 2026-12-09** (owner "go"); M-b to M-l **open, for
+the owner**, section 11.
 Owner: `member.derald`. Author: `member.ai.claude.cowork` (Claude, project
 thread "Scope x64base on IBM mainframes"). Date: 2026-12-09.
 Baseline: `development` at `09adad973`.
@@ -294,7 +295,7 @@ One `SYSBUILDOPT` row: the toolchain file `cmake/toolchains/s390x-linux-gnu.cmak
 | Phase | Content | Touches engine core? | Gate to close |
 | --- | --- | --- | --- |
 | **M0** | This scoping doc, AIF-186, projects.yaml row | no | owner reads, rules M-a..M-l |
-| **M1** | `byte_order.hpp`; codecs for the ~60 sites; lying helpers fixed; raw-I/O gate; golden-bytes CTest | **yes: scope check first (M-a)** | x86 suite green, golden bytes unchanged, gate green; no file byte changes on x86 |
+| **M1** | `byte_order.hpp`; codecs for the ~60 sites; lying helpers fixed; raw-I/O gate; golden-bytes CTest | **yes: approved by M-a (2026-12-09), plan in section 11.1** | x86 suite green, golden bytes unchanged, gate green; no file byte changes on x86 |
 | **M2** | `s390x-cross` preset + toolchain file; R1 on Grimwood; `-funsigned-char` x86 run | build only | `ctest` green under qemu-user, NONE/LEAN first |
 | **M3** | Cross-platform files: tables, x64, DTX, CNX, INX, CDX made on Windows open on s390x and back, byte-identical; LMDB byte-order stamp and refusal | small (cdx_meta) | interchange spec green in both directions |
 | **M4** | CI P2 nightly row; SYSBUILDMX rows made real | no | one green nightly |
@@ -327,12 +328,38 @@ binary format appears.
 
 ---
 
-## 11. Rulings for the owner -- OPEN
+## 11. Rulings for the owner -- M-a DECIDED, M-b to M-l OPEN
 
-- **M-a. Scope check for M1.** M1 edits engine core (DBF/x64 header readers,
-  memo store, CDX/CNX containers). Approve M1 as designed in section 6, before
-  any code? *Recommended: yes, as background work, never ahead of AIF-177
-  ODBC on a shared file.*
+### 11.1 M-a, decided 2026-12-09
+
+The owner answered "go" in the project chat (2026-12-09 21:28 UTC) to the
+coordinator's proposed working plan for M1. M1 may change engine core under
+these terms:
+
+1. **Version first.** Before any format change, record the golden bytes of
+   every on-disk format the engine writes, on x86, as checked-in fixtures with
+   a CTest that writes and compares them; then place an annotated baseline tag
+   on development. The tag is the known-good point to roll back to and compare
+   against. The tag plan is posted to the owner before the tag is created.
+2. **One short-lived branch per format**, each in its own git worktree outside
+   the shared `D:\code\ccode` tree (for example `endian/dbf-header`), so it
+   never collides with concurrent sessions. A branch merges back to
+   `development` only when the golden-bytes test, the curated regression suite
+   and the ODBC regression are green; then the next format starts.
+3. **No long-lived mainframe branch.** The codecs are correct on every
+   platform and land on development. Mainframe-only items (s390x preset and
+   toolchain file, QEMU scripts, CI rows, later z/OS EBCDIC) sit behind build
+   options in the same tree.
+
+**Invariant: no byte changes on x86.** Every format's golden bytes are
+identical before and after its branch.
+
+M-b to M-l stay open; a format that depends on one (for example M-b for the
+house formats, M-d for LMDB) waits for that ruling before its branch starts.
+
+### 11.2 Rulings still open
+
+- **M-a.** DECIDED 2026-12-09, section 11.1.
 - **M-b. On-disk byte order is little-endian everywhere, including our own
   formats (x64, DTX, CDX house container, CNX).** *Recommended: yes* (VFP and
   dBASE already fix it; one rule is simpler than two).
