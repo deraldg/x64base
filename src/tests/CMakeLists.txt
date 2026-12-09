@@ -598,6 +598,9 @@ if(TARGET xbase)
     # APPEND does, through row_key_plan.cpp, which reads the unique registry.
     ${CMAKE_SOURCE_DIR}/src/cli/row_key_plan.cpp
     ${CMAKE_SOURCE_DIR}/src/cli/unique_registry.cpp
+    # AIF-184 P4: unique_registry.cpp asks the table's database for its
+    # UNIQUE fields (rules::unique_fields_for_area, rule_catalog.cpp).
+    ${CMAKE_SOURCE_DIR}/src/cli/rule_catalog.cpp
   )
   target_link_libraries(dottalkpp_journal_version_gate_test PRIVATE xbase memo)
   target_include_directories(dottalkpp_journal_version_gate_test PRIVATE
@@ -631,6 +634,9 @@ if(TARGET xbase)
     # AIF-177, WM-11: table_state.cpp mints keys on replay (row_key_plan.cpp).
     ${CMAKE_SOURCE_DIR}/src/cli/row_key_plan.cpp
     ${CMAKE_SOURCE_DIR}/src/cli/unique_registry.cpp
+    # AIF-184 P4: unique_registry.cpp asks the table's database for its
+    # UNIQUE fields (rules::unique_fields_for_area, rule_catalog.cpp).
+    ${CMAKE_SOURCE_DIR}/src/cli/rule_catalog.cpp
   )
   target_link_libraries(dottalkpp_group_log_test PRIVATE xbase memo)
   target_include_directories(dottalkpp_group_log_test PRIVATE

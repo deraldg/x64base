@@ -153,6 +153,7 @@ set(UIDEF_CLI_SOURCES
   src/common/path_resolver.cpp     src/common/path_state.cpp
   src/sqlsel/mode.cpp              src/cli/group_log.cpp
   src/cli/row_key_plan.cpp         src/cli/unique_registry.cpp
+  src/cli/rule_catalog.cpp         # AIF-184 P4: unique_registry asks the database
 )
 list(TRANSFORM UIDEF_CLI_SOURCES PREPEND "${DOTTALK_ROOT}/")
 foreach(_s IN LISTS UIDEF_CLI_SOURCES)
