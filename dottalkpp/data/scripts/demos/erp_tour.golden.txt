@@ -1,0 +1,147 @@
+. ; ============================================================
+. ; PART A -- an ERP database in the shell, and SQL over it
+. ; ============================================================
+. ; Open the Cascade ERP sample: 43 tables, built from a SQLite original.
+. DOTSCRIPT: running <DATA>/systems/cascade_erp/scripts/cascade_erp.dts
+Talk is ON
+; === CASCADE ERP (x64base DBF side) ===
+SETPATH: DBF = <DATA>/systems/cascade_erp/dbf
+SETPATH: INDEXES = <DATA>/systems/cascade_erp/indexes
+SETPATH: LMDB = <DATA>/systems/cascade_erp/lmdb
+Selected area 1.
+Current area: 1
+Opened CASCADE_Items (v64) : Record count 18
+Valid Index/Indices   : CDX, CNX
+Auto-attached order: CASCADE_Items.cdx (tag: ITEM_ID)
+Selected area 2.
+Current area: 2
+Opened CASCADE_Vendors (v64) : Record count 6
+Valid Index/Indices   : CDX, CNX
+Auto-attached order: CASCADE_Vendors.cdx (tag: VENDOR_ID)
+Selected area 3.
+Current area: 3
+Opened CASCADE_Customers (v64) : Record count 6
+Valid Index/Indices   : CDX, CNX
+Selected area 4.
+Current area: 4
+Opened CASCADE_Sales_Orders (v64) : Record count 6
+Valid Index/Indices   : CDX, CNX
+Auto-attached order: CASCADE_Sales_Orders.cdx (tag: SO_ID)
+Selected area 5.
+Current area: 5
+Opened CASCADE_Purchase_Orders (v64) : Record count 6
+Valid Index/Indices   : CDX, CNX
+Auto-attached order: CASCADE_Purchase_Orders.cdx (tag: PO_ID)
+Selected area 6.
+Current area: 6
+Opened CASCADE_Work_Orders (v64) : Record count 6
+Valid Index/Indices   : CDX, CNX
+Auto-attached order: CASCADE_Work_Orders.cdx (tag: WO_ID)
+Selected area 7.
+Current area: 7
+Opened CASCADE_GL_Journal (v64) : Record count 20
+Valid Index/Indices   : CDX, CNX
+Auto-attached order: CASCADE_GL_Journal.cdx (tag: JOURNAL_ID)
+Selected area 1.
+Current area: 1
+  File: <DATA>/systems/cascade_erp/dbf/CASCADE_Items.dbf  Recs: 18  Recno: 1
+SET INDEX: CDX attached
+  Container: CASCADE_Items.cdx
+  LMDB env : <DATA>/systems/cascade_erp/lmdb/CASCADE_Items.cdx.d
+Use SET ORDER TO TAG <tag>
+SET ORDER: CDX TAG 'ITEM_ID' (ASC)
+Selected area 4.
+Current area: 4
+  File: <DATA>/systems/cascade_erp/dbf/CASCADE_Sales_Orders.dbf  Recs: 6  Recno: 1
+SET INDEX: CDX attached
+  Container: CASCADE_Sales_Orders.cdx
+  LMDB env : <DATA>/systems/cascade_erp/lmdb/CASCADE_Sales_Orders.cdx.d
+Use SET ORDER TO TAG <tag>
+SET ORDER: CDX TAG 'SO_ID' (ASC)
+SO_ID | Customer_ID | Status
+1 | 1 | CONFIRMED
+1 row(s) selected.
+Selected area 1.
+Current area: 1
+  File: <DATA>/systems/cascade_erp/dbf/CASCADE_Items.dbf  Recs: 18  Recno: 1
+      Item_ID              SKU            Description                  UOM Item_Type Cost_Method Standard_Cost        List_Price           Reorder_Point        Reorder_Qty          Lead_Days            Category        Active
+; ORDER: file '<DATA>/systems/cascade_erp/indexes/CASCADE_Items.cdx'  TAG 'ITEM_ID'  MODE LMDB  ASC
+     1 1                    RAW-SHAFT-4140 4140 steel shaft blank       EA  RAW       STANDARD    48.0                                      20.0                 50.0                 14                   Raw Metal       1
+     2 2                    RAW-HOUS-AL    Aluminum housing casting     EA  RAW       STANDARD    62.0                                      15.0                 40.0                 21                   Castings        1
+     3 3                    RAW-SEAL-KIT   High-pressure seal kit       EA  RAW       FIFO        14.5                                      30.0                 100.0                7                    Seals           1
+     4 4                    RAW-BEAR-6205  Precision bearing 6205       EA  RAW       FIFO        8.25                                      60.0                 200.0                5                    Bearings        1
+     5 5                    RAW-MOTOR-1HP  1 HP motor assembly          EA  RAW       STANDARD    185.0                                     8.0                  20.0                 28                   Motors          1
+     6 6                    RAW-IMP-SS     Stainless pump impeller      EA  RAW       STANDARD    74.0                                      12.0                 25.0                 18                   Pump Components 1
+     7 7                    RAW-VALVEBODY  Valve body casting           EA  RAW       STANDARD    58.0                                      14.0                 30.0                 21                   Castings        1
+     8 8                    RAW-FAST-KIT   Stainless fastener kit       EA  RAW       AVG         6.5                                       50.0                 150.0                4                    Hardware        1
+     9 9                    RAW-HYD-FIT    Hydraulic fitting kit        EA  RAW       AVG         22.0                                      30.0                 80.0                 10                   Fittings        1
+    10 10                   PKG-CARTON     Product packaging carton     EA  MRO       FIFO        3.25                                      100.0                250.0                5                    Packaging       1
+    11 11                   WIP-PDU-CORE   PDU core assembly            EA  WIP       STANDARD    260.0                                     5.0                  10.0                 0                    WIP             1
+    12 12                   WIP-PUMP-ROTOR Pump rotor assembly          EA  WIP       STANDARD    130.0                                     5.0                  10.0                 0                    WIP             1
+    13 13                   WIP-VALVE-TRIM Valve trim assembly          EA  WIP       STANDARD    95.0                                      5.0                  10.0                 0                    WIP             1
+    14 14                   PDU-100        Precision Drive Unit PDU-100 EA  FINISHED  STANDARD    520.0                895.0                4.0                  12.0                 10                   Drive Units     1
+    15 15                   RP-200         Rotary Pump RP-200           EA  FINISHED  STANDARD    340.0                640.0                5.0                  15.0                 10                   Pumps           1
+    16 16                   PV-300         Precision Valve PV-300       EA  FINISHED  STANDARD    220.0                420.0                6.0                  20.0                 8                    Valves          1
+    17 17                   MRO-COOLANT    CNC coolant drum             EA  MRO       AVG         95.0                                      3.0                  6.0                  5                    MRO             1
+    18 18                   SERV-CAL       Field calibration service    HR  SERVICE   STANDARD    0.0                  125.0                0.0                  0.0                  0                    Service         1
+18 cdx(lmdb) indexed record(s) (tag=ITEM_ID) listed (limit 20). Use LIST ALL to show more.
+Cursor: Area 1 of 0 ... 511  Physical Recno 18, Logical Row 18
+; === CASCADE x64base environment ready: 7 areas open ===
+. ; Six customers, read through the native xBase command set:
+. Selected area 3.
+Current area: 3
+  File: <DATA>/systems/cascade_erp/dbf/CASCADE_Customers.dbf  Recs: 6  Recno: 1
+.       Customer_ID          Customer_Code Customer_Name            Contact_Name Phone        Email                            Address           City     State Zip   Credit_Limit         Payment_Terms Tax_Exempt           Status Since_Date
+     1 1                    CUST-ALPHA    Alpha Robotics           Priya Desai  206-555-3001 purchasing@alpharobotics.example 10 Automation Way Seattle  WA    98101 75000.0              NET30         0                    ACTIVE 2020-01-15
+     2 2                    CUST-BLUE     Blue River Pumps         Daniel Cho   541-555-3002 orders@blueriver.example         88 Pump House Rd  Bend     OR    97701 55000.0              NET30         0                    ACTIVE 2021-04-09
+     3 3                    CUST-COLUMBIA Columbia Process Systems Erin Fox     503-555-3003 buy@columbiaps.example           700 Plant Loop    Portland OR    97205 90000.0              NET45         0                    ACTIVE 2019-05-20
+     4 4                    CUST-DYNA     Dynatek Marine           Grace Lin    360-555-3004 procure@dynatek.example          402 Harbor Dr     Tacoma   WA    98402 65000.0              NET30         0                    ACTIVE 2022-02-01
+     5 5                    CUST-EVER     Evergreen Hydraulics     Mark Eaton   509-555-3005 ap@everhyd.example               51 Valve Court    Spokane  WA    99201 45000.0              NET30         0                    ACTIVE 2023-01-11
+     6 6                    CUST-FIELD    Field Service Internal   Ops Desk     541-555-3006 service@cascade.example          1000 Millrace Dr  Eugene   OR    97403 0.0                  NET0          1                    ACTIVE 2018-01-01
+6 record(s) listed.
+Cursor: Area 3 of 0 ... 511  Physical Recno 6, Logical Row 6
+. ; The same data through SQL: a join of sales orders to customers.
+. ; SQLSEL prints the access path it chose, then the rows.
+. SQLSEL: INNER JOIN read transaction -- table fence (CASCADE_CUSTOMERS -> CASCADE_SALES_ORDERS).
+SQLSEL: INNER JOIN access path -- nested-loop scan (outer=6 row(s), inner=6 row(s)).
+o.SO_Number | c.Customer_Name | o.Status | o.Total_Amount
+SO-260001 | Alpha Robotics | CONFIRMED | 2040.0
+SO-260002 | Blue River Pumps | PICKING | 1286.5
+SO-260003 | Columbia Process Systems | NEW | 1760.0
+SO-260004 | Dynatek Marine | SHIPPED | 898.25
+SO-260005 | Evergreen Hydraulics | CONFIRMED | 965.0
+SO-260006 | Field Service Internal | CLOSED | 256.5
+6 row(s) selected.
+. ;
+. ; ============================================================
+. ; PART B -- integrity: the write gate refuses what does not fit
+. ; ============================================================
+. SETPATH: DBF = <DATA>/tmp/demos/erp_tour/dbf
+. SETPATH: INDEXES = <DATA>/tmp/demos/erp_tour/indexes
+. SETPATH: LMDB = <DATA>/tmp/demos/erp_tour/lmdb
+. WORKSPACE CLOSE: Closing all work areas...
+REL: cleared all
+WORKSPACE: 7 area(s) closed.
+. ERASE: Table not found: demo_amt.dbf
+. ; A one-field table: AMT is N(6,2), so the largest value is 999.99.
+. Created <DATA>/tmp/demos/erp_tour/dbf/DEMO_AMT.dbf [X64]
+Opened <DATA>/tmp/demos/erp_tour/dbf/DEMO_AMT.dbf with 0 records.
+. Appended blank record 1
+. REPLACE: Replaced field #1 at rec 1.
+. ; 12.5 is stored the dBASE way, right-justified at two decimals:
+. Record 1
+  AMT = 12.50
+. ; Now 123456.78, which does not fit in N(6,2). The engine refuses it
+. ; instead of truncating it, and the stored value does not change:
+. REPLACE: invalid numeric for field.
+. Record 1
+  AMT = 12.50
+. WORKSPACE CLOSE: Closing all work areas...
+REL: cleared all
+WORKSPACE: 1 area(s) closed.
+. ERASE: deleting 1 file(s) for table: demo_amt
+  Deleted: demo_amt.dbf
+ERASE complete. Deleted: 1, Failed: 0
+. ;
+. ; End of the shell tour. Part C (ODBC from Access, SQL Server, DBeaver)
+. ; is shown live; see docs/demos/erp_tour/PART_C_ODBC.md.

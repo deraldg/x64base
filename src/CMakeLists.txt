@@ -697,3 +697,28 @@ if (BUILD_TESTING AND TARGET xbase)
     ${CMAKE_SOURCE_DIR}/src/cli)
   add_test(NAME dottalkpp_table_state_store_test COMMAND dottalkpp_table_state_store_test)
 endif()
+# ---- Demos (AIF-173, option C ruled 2026-12-09) ----
+# One CTest per narrated demo in dottalkpp/data/scripts/demos. The runner
+# replays the demo and compares it with its golden transcript. It reports
+# CURRENT or DRIFTED, not PASS: a demo asserts nothing, and its paired
+# regression specs are the evidence. Label "demo" keeps these apart from
+# the curated regression count.
+# The runner uses the STAGED runtime exe (dottalkpp/bin, beside its .ini),
+# not $<TARGET_FILE:dottalkpp>, because a bare build exe has no .ini and
+# resolves the data root as data/data. Stage with build.ps1 or datarun.ps1
+# before ctest -L demo.
+if (BUILD_TESTING AND TARGET dottalkpp)
+  find_package(Python3 COMPONENTS Interpreter REQUIRED)
+  file(GLOB _dottalk_demo_scripts CONFIGURE_DEPENDS
+    "${CMAKE_SOURCE_DIR}/dottalkpp/data/scripts/demos/*.dts")
+  foreach(_demo IN LISTS _dottalk_demo_scripts)
+    get_filename_component(_demo_name "${_demo}" NAME_WE)
+    add_test(
+      NAME dottalkpp_demo_${_demo_name}
+      COMMAND "${Python3_EXECUTABLE}"
+              "${CMAKE_SOURCE_DIR}/tools/demos/run_demo.py"
+              ${_demo_name}
+    )
+    set_tests_properties(dottalkpp_demo_${_demo_name} PROPERTIES LABELS "demo")
+  endforeach()
+endif()

@@ -1,0 +1,61 @@
+; @dottalk.demo v1
+; name: erp_tour
+; title: ERP data in the shell, SQL over it, and a write gate that refuses bad numbers
+; audience: MIS faculty and ERP practitioners
+; minutes: 5
+; graded: shell segments A and B, by golden transcript (tools/demos/run_demo.py)
+; paired_specs: SQLSEL_CASCADE, BULKNUM, ctest dottalkpp_field_codec_test
+; external: Part C (ODBC from Access, SQL Server, DBeaver) is MANUAL; steps in docs/demos/erp_tour/PART_C_ODBC.md
+; lane: AIF-173
+; normalize: ^\.? *warning: path does not exist$ => <DROP>
+; ============================================================
+; WHAT A DEMO IS HERE. A narrated tour. It asserts NOTHING (the house rule in
+; workspace_multi_demo.dts): no markers, no .T./.F. lines. The REGRESSION specs
+; named in paired_specs are the evidence that the behaviour works. This file
+; only shows what the behaviour looks like.
+;
+; HOW IT STAYS TRUE. tools/demos/run_demo.py replays this file and compares the
+; transcript with erp_tour.golden.txt beside it. The verdict is CURRENT or
+; DRIFTED, never PASS: a CURRENT demo still shows what it showed when blessed;
+; it is not a test result.
+;
+; SAFETY. Part A only reads the shipped Cascade ERP bundle. Part B writes one
+; scratch table under tmp/demos/erp_tour and erases it at both ends.
+; ============================================================
+
+ECHO ============================================================
+ECHO PART A -- an ERP database in the shell, and SQL over it
+ECHO ============================================================
+ECHO Open the Cascade ERP sample: 43 tables, built from a SQLite original.
+DOTSCRIPT systems/cascade_erp/scripts/cascade_erp.dts
+ECHO Six customers, read through the native xBase command set:
+SELECT CASCADE_Customers
+LIST ALL
+ECHO The same data through SQL: a join of sales orders to customers.
+ECHO SQLSEL prints the access path it chose, then the rows.
+SQLSEL o.SO_Number, c.Customer_Name, o.Status, o.Total_Amount FROM CASCADE_Sales_Orders o JOIN CASCADE_Customers c ON o.Customer_ID = c.Customer_ID ORDER BY o.SO_Number
+
+ECHO
+ECHO ============================================================
+ECHO PART B -- integrity: the write gate refuses what does not fit
+ECHO ============================================================
+SET PATH DBF tmp/demos/erp_tour/dbf
+SET PATH INDEXES tmp/demos/erp_tour/indexes
+SET PATH LMDB tmp/demos/erp_tour/lmdb
+WORKSPACE CLOSE ALL
+ERASE demo_amt CONFIRM
+ECHO A one-field table: AMT is N(6,2), so the largest value is 999.99.
+CREATE X64 DEMO_AMT (AMT N(6,2))
+APPEND
+REPLACE AMT WITH 12.5
+ECHO 12.5 is stored the dBASE way, right-justified at two decimals:
+DISPLAY
+ECHO Now 123456.78, which does not fit in N(6,2). The engine refuses it
+ECHO instead of truncating it, and the stored value does not change:
+REPLACE AMT WITH 123456.78
+DISPLAY
+WORKSPACE CLOSE ALL
+ERASE demo_amt CONFIRM
+ECHO
+ECHO End of the shell tour. Part C (ODBC from Access, SQL Server, DBeaver)
+ECHO is shown live; see docs/demos/erp_tour/PART_C_ODBC.md.
