@@ -19,6 +19,13 @@ Archived files may contain superseded terms such as “mirror,” may put promot
 before provenance preservation, or may assign promotion authority to Manualgen
 or MDO. They show prior understanding only.
 
+The two JPG files here are illustrations with no editable source, so they can
+never return to an active page as diagrams. `diagrams/image-sources.json` lists
+every file in this folder as `legacy`, and `npm run check:image-sources` holds
+that line. The parallel-lanes JPG is superseded by
+`/images/sdlc/parallel-lanes-procedural-curation-v2.svg` (ccode matrix row
+`DIAG-SDLCPARALLEL-002`, retired 2026-12-09).
+
 Duplicate aliases were removed rather than archived:
 
 - `labtalk_campus_map_v0.svg`
