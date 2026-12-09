@@ -331,7 +331,7 @@ with an explicit clause to proceed without rules (syntax not ruled, as in R142).
 | P1 | SYSRULE/SYSRULEBIND creation, IMPORT, EXPORT, the read path with USE-time cache, precedence 5.6, definition inheritance down the folder tree (R-m). Hidden catalog still present. | `rule_catalog.*`, `cmd_rule.cpp`, `field_constraints.cpp` (lookup order only) | P0 green |
 | P2 | DEFINE/DROP/BIND/UNBIND verbs with usage contracts. | `cmd_rule.cpp` | P1 |
 | P3 | MINIDB: derived rule members at save, sealed resolution after hydrate, VFS-aware resolver (5.9). | `cmd_workspace.cpp` (`build_minidb_container`), `minidb_hydrate.hpp`, `rule_catalog.cpp` | P1; MINIDB home lane AIF-070, hydration code cites AIF-120 |
-| P4 | UNIQUE_FLG, SET UNIQUE writes the catalog, posture KEY lines read-only; COPY/SORT/IMPORT carry bindings (R-o). | `unique_registry.*`, `cmd_workspace.cpp`, `cmd_set*`, the R142 disposition function | owner go |
+| P4 | UNIQUE_FLG, SET UNIQUE writes the catalog (catalog databases only, ruling A), posture KEY lines yield to the catalog; COPY/SORT carry bindings (R-o), WITHOUT RULES for a copy into no database. | `unique_registry.*`, `cmd_workspace.cpp`, `cmd_set*`, the R142 disposition function | owner go |
 | P5 | Seed ENROLL.STATUS, delete the hidden catalog, flip P0's markers, update ODBC docs and release notes. | `field_constraints.cpp`, docs | owner go; coordinate with the Chinook thread |
 
 None of P1-P5 touches `src/xbase`.
@@ -404,6 +404,63 @@ None of P1-P5 touches `src/xbase`.
   is set now and later runs land in `tmp/wscat_run_*`. The rows are left for
   the owner to retire (`WORKSPACE DELETE rules_minidb`, `WORKSPACE DELETE
   rules_posture`); that file is not part of any AIF-184 commit.
+- **P4 built (2026-12-09 UTC, Windows host, MSVC Release).**
+  - Ruling A (owner, 2026-12-09): an ordinary command writes rules only into a
+    database that already keeps SYSRULE/SYSRULEBIND. A database whose rules are
+    still text files is left alone, so no canary over the data root changes a
+    tracked file. Option C, converting such a database automatically, is
+    backlog AIF-185 as an opt-in (configuration or command line).
+  - UNIQUE: `SYSRULEBIND.UNIQUE_FLG` is read and written; the text form is a
+    bare `UNIQUE` token on the binding line (`CODE=CODE_XYZ UNIQUE`), which
+    RULE EXPORT writes before MESSAGE. A flag-only binding (no rule, no
+    override) constrains no value and falls through to the hidden catalog
+    until P5.
+  - `SET UNIQUE FIELD <f> ON|OFF` in a catalog database writes the flag
+    (`write::set_unique`, keeping the binding's rule and overrides) and prints
+    `stored in <dir>`. OFF on a flag-only binding retires it. In a catalog
+    database the session map is NOT written on ON, because a cached declaration
+    outlives the catalog row and followed the next same-named table into its
+    APPEND (measured: RULES_DB's RLA minted CODE after RULES_UNIQUE_COPY's RLA
+    declared it, RD_T4 red; fixed and both green in one process). Elsewhere
+    `SET UNIQUE` behaves exactly as before.
+  - `RULE BIND` keeps an existing UNIQUE flag; `RULE UNBIND` on a flagged
+    binding retires the rule and keeps a flag-only row.
+  - `unique_reg::is_unique_field` and `list_unique_fields` add the catalog's
+    UNIQUE fields to the header stamp and the session map, so `SET UNIQUE`,
+    `VALIDATE UNIQUE` and APPEND minting all see a durable declaration in a
+    fresh process.
+  - Posture `KEY ... UNIQUE` lines: SAVE omits a UNIQUE the table's catalog
+    holds; LOAD reports and does not apply a KEY UNIQUE line the catalog does
+    not hold ("the catalog wins"). PRIMARY lines are unchanged (the x64 header
+    is its home). Text-ruled databases keep writing and applying KEY lines.
+  - Copies (R-o): `COPY TO`, `COPY TO ... AS <flavor>` and `SORT TO` call
+    `write::carry_rules` after the table is written. The source table's own
+    bindings go into the destination database's catalog under the new table
+    name; a named rule the destination's chain cannot see is copied in with
+    ORIGIN naming where it was defined. One line reports it: `COPY TO: rules
+    carried to <dir>: N binding(s)[, M rule(s) copied in]`. A text-ruled
+    destination is skipped with a note when the source is a catalog.
+  - Demotion: a copy of a table whose catalog database binds it, into a folder
+    with no schemas folder above it, is refused BEFORE anything is written.
+    `WITHOUT RULES` (COPY anywhere in the clause list; SORT anywhere outside
+    quotes) proceeds and says the rules were not carried. Text-ruled sources
+    are not refused (ruling A).
+  - Not built: IMPORT. It reads a CSV/PSV, which carries no field rules, so
+    there is nothing to carry; `COPY TABLE` between workspaces is a byte copy
+    of files inside one database's folder tree and was left alone.
+  - Spec `RULES_UNIQUE_COPY` (`rules_unique_copy_regression.dts`) 11/11.
+    `RULES_DB`, `RULES_CATALOG`, `RULES_MINIDB`, `PKPOLICY`, `PKDURABLE` (with
+    `DOTTALK_ALLOW_HOST_COMMANDS=1`) and `TABLE_FILE_SET` green; curated suite
+    VERDICT PASS; `key_metadata_regression.dts` by DO still loads its KEY
+    UNIQUE line on the text-ruled data root.
+  - **Found in passing:** a `LOCATE` that finds nothing prints `Not Located.`
+    and leaves `EOF()` `.F.` with the pointer where it was (measured
+    2026-12-09). `LOCATE ... / ? (.NOT. EOF())` is therefore NOT a found test.
+    RC_T11 used it and could have passed falsely; it and every RU_ marker now
+    re-test the LOCATE predicate on the record LOCATE stopped at. The `$`
+    operator did not evaluate in a `?` marker; `AT(...) > 0` did.
+  - **Residue:** `dottalkpp/logs/RULES_UNIQUE_DB/SCHEMAS` (rules.meta,
+    tables/RLA.rules) stays between runs: gitignored, rewritten by every run.
 
 ## 8. Coordination
 
@@ -440,3 +497,5 @@ for MINIDB) and R-m, R-n, R-o (new) approved together: "all approved, proceed".
 | R-m | Do named rules inherit into databases nested inside another? | RULED (new) | Yes, definitions only, downward only (R1); a child may shadow a name. Bindings never inherit. |
 | R-n | Is a hydrated MINIDB sealed from outside rules? | RULED (new) | Yes. At save it gets a flattened copy of every rule it uses; after load nothing outside applies, neither the database it came from nor the one it is loaded into (R135). |
 | R-o | Do COPY TO / SORT TO / IMPORT carry a table's rules? | RULED (new) | Yes, into the destination database's catalog, reported (R142 "it inherits if measurable"). If the destination has no rules folder, that is a demotion: refused by default, with an explicit clause to proceed without rules. |
+| R-p | What does an implicit rule write (SET UNIQUE, a copy's carry) do in a database whose rules are still text files? | RULED (2026-12-09) | A, default: leave it alone; the command works as before and stores nothing there. Converting is deliberate (`RULE IMPORT`). C (automatic conversion) becomes an opt-in by configuration or command line: backlog AIF-185. B (writing the text files) rejected: the text files are a database's only copy of its rules, not a log or a derived index. |
+| R-q | Syntax of the clause that lets a copy proceed without rules | RULED (2026-12-09, with A) | `WITHOUT RULES`. Workspaces keep their `KEY ... UNIQUE` lines wherever uniqueness is not held in rule tables. |

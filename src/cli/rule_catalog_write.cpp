@@ -22,6 +22,7 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <iostream>
 #include <map>
 #include <set>
 #include <sstream>
@@ -202,6 +203,7 @@ std::vector<std::pair<const char*, std::string>> binding_image(const Binding& b)
         {"PATTERN", opt_or_empty(b.ov.pattern)},
         {"MESSAGE", opt_or_empty(b.ov.message)},
         {"REQ_OVR", opt_or_empty(b.ov.required)},
+        {"UNIQUE_FLG", b.unique ? "T" : ""},
     };
 }
 
@@ -451,6 +453,7 @@ bool export_text(const std::string& schemas_dir, const std::string& out_schemas_
             kv("ENUM", b.ov.enum_csv);
             kv("PATTERN", b.ov.pattern);
             kv("REQUIRED", b.ov.required);
+            if (b.unique) t << " UNIQUE";   // before MESSAGE, which runs to end of line
             if (b.ov.message) t << " MESSAGE=" << *b.ov.message;
             t << "\n";
             ++rep.bindings_written;
@@ -461,6 +464,124 @@ bool export_text(const std::string& schemas_dir, const std::string& out_schemas_
         f << t.str();
     }
     return true;
+}
+
+// ---- P4: the UNIQUE flag on a binding (R-f) ----------------------------------
+bool set_unique(const std::string& schemas_dir, const std::string& table_raw, const std::string& field_raw,
+                bool on, bool& changed, std::string& err)
+{
+    changed = false;
+    const std::string table = up_copy(table_raw), field = up_copy(field_raw);
+    Binding b;
+    b.table = table; b.field = field;
+    const auto db = load_database(schemas_dir);
+    if (auto t = db->bindings.find(table); t != db->bindings.end()) {
+        if (auto f = t->second.find(field); f != t->second.end()) b = f->second;
+    }
+    if (b.unique == on) return true;
+    b.unique = on;
+    if (!on && b.rule.empty() && !b.ov.any()) {
+        bool found = false;
+        if (!drop_binding(schemas_dir, table, field, found, err)) return false;
+        changed = found;
+        return true;
+    }
+    return put_binding(schemas_dir, b, changed, err);
+}
+
+// ---- P4: copies carry their rules (R-o) -------------------------------------
+bool carry_rules(const std::string& src_table_raw, const std::string& src_dir,
+                 const std::string& dst_table_raw, const std::string& dst_dir,
+                 CarryResult& out, std::string& err)
+{
+    out = CarryResult{};
+    const std::string src_table = up_copy(src_table_raw), dst_table = up_copy(dst_table_raw);
+    const auto src_chain = schemas_chain_for_dir(src_dir);
+    if (src_chain.empty()) return true;
+    const auto src_own = load_database(src_chain.front());
+    out.source_is_catalog = src_own->kind == SourceKind::Catalog;
+    const auto t = src_own->bindings.find(src_table);
+    if (t == src_own->bindings.end() || t->second.empty()) return true;
+    out.source_has_rules = true;
+
+    const auto dst_chain = schemas_chain_for_dir(dst_dir);
+    if (dst_chain.empty()) {
+        out.skipped = true;
+        out.why = "the destination sits in no database (no schemas folder above it)";
+        return true;
+    }
+    out.dest_dir = dst_chain.front();
+    const auto dst_own = load_database(dst_chain.front());
+    if (dst_own->kind != SourceKind::Catalog) {
+        out.skipped = true;
+        out.why = "the destination database keeps its rules as text (" + dst_chain.front() +
+                  "); RULE IMPORT there makes it a catalog";
+        return true;
+    }
+
+    auto visible = [&](const std::string& rule) {
+        for (const auto& d : dst_chain) if (load_database(d)->rules.count(rule)) return true;
+        return false;
+    };
+    std::set<std::string> copied;
+    for (const auto& [field, b] : t->second) {
+        if (!b.rule.empty() && !visible(b.rule) && !copied.count(b.rule)) {
+            for (const auto& d : src_chain) {
+                const auto db = load_database(d);
+                const auto r = db->rules.find(b.rule);
+                if (r == db->rules.end()) continue;
+                RuleDef def = r->second;
+                if (def.origin.empty()) def.origin = d;
+                bool changed = false;
+                if (!put_rule(dst_chain.front(), def, changed, err)) return false;
+                if (changed) ++out.rules;
+                copied.insert(b.rule);
+                break;
+            }
+        }
+        Binding nb = b;
+        nb.table = dst_table;
+        bool changed = false;
+        if (!put_binding(dst_chain.front(), nb, changed, err)) return false;
+        if (changed) ++out.bindings;
+    }
+    return true;
+}
+
+bool copy_would_drop_rules(const std::string& src_table, const std::string& src_dir,
+                           const std::string& dst_dir)
+{
+    const auto src_chain = schemas_chain_for_dir(src_dir);
+    if (src_chain.empty()) return false;
+    const auto own = load_database(src_chain.front());
+    if (own->kind != SourceKind::Catalog) return false;
+    const auto t = own->bindings.find(up_copy(src_table));
+    if (t == own->bindings.end() || t->second.empty()) return false;
+    return schemas_chain_for_dir(dst_dir).empty();
+}
+
+void carry_rules_and_report(const char* verb, const std::string& src_table, const std::string& src_dir,
+                            const std::string& dst_table, const std::string& dst_dir,
+                            bool without_rules)
+{
+    if (without_rules) {
+        std::cout << verb << ": rules not carried (WITHOUT RULES)" << "\n";
+        return;
+    }
+    CarryResult r;
+    std::string err;
+    if (!carry_rules(src_table, src_dir, dst_table, dst_dir, r, err)) {
+        std::cout << verb << ": the table was written but its rules were not carried: " << err << "\n";
+        return;
+    }
+    if (!r.source_has_rules) return;
+    if (r.skipped) {
+        if (r.source_is_catalog)
+            std::cout << verb << ": rules not carried -- " << r.why << "\n";
+        return;
+    }
+    std::cout << verb << ": rules carried to " << r.dest_dir << ": " << r.bindings << " binding(s)"
+              << (r.rules ? (", " + std::to_string(r.rules) + " rule(s) copied in") : std::string()) << "\n";
 }
 
 // ---- P3: the flat catalog a MINIDB or a RAM hydration carries (R-n) ---------

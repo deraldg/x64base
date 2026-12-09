@@ -167,6 +167,8 @@
 #include "cli/field_store_validation.hpp"
 #include "cli/cmd_copy_memo.hpp"
 #include "cli/memo_store_carry.hpp" // the memo store travels with the table
+#include "cli/rule_catalog.hpp"       // AIF-184 P4: the rules travel with it too
+#include "cli/rule_catalog_write.hpp"
 #include "xbase/workspace_membership.hpp"
 #include "xbase/ramfs.hpp"
 #include "cli/cmd_setpath.hpp"
@@ -1301,6 +1303,7 @@ void cmd_COPY(DbArea& a, std::istringstream& iss) {
     bool with_sidecars = false;
     bool with_indexes = false;
     bool key_drop = false;
+    bool without_rules = false;   // AIF-184 P4
 
     // Strip OVERWRITE, WITH, SIDECARS tokens (flexibly)
     {
@@ -1317,6 +1320,14 @@ void cmd_COPY(DbArea& a, std::istringstream& iss) {
             // rather than being silently swallowed as if it meant something.
             if (u == "KEY" && i + 1 < tok.size() && up(tok[i + 1]) == "DROP") {
                 key_drop = true;
+                ++i;
+                continue;
+            }
+
+            // WITHOUT RULES -- AIF-184 P4: the operator accepting that the
+            // table's field rules do not travel.
+            if (u == "WITHOUT" && i + 1 < tok.size() && up(tok[i + 1]) == "RULES") {
+                without_rules = true;
                 ++i;
                 continue;
             }
@@ -1435,6 +1446,22 @@ void cmd_COPY(DbArea& a, std::istringstream& iss) {
 
         const std::filesystem::path srcp(a.filename());
 
+        // AIF-184 P4: a copy that would leave its field rules behind -- out of
+        // every database -- is refused before anything is written.
+        auto refuse_rule_drop = [&](const std::filesystem::path& dst) {
+            if (without_rules) return false;
+            if (!dottalk::constraints::rules::write::copy_would_drop_rules(
+                    dottalk::constraints::rules::table_name_for_area(a),
+                    dottalk::constraints::rules::table_dir_for_area(a), dst.parent_path().string()))
+                return false;
+            ::cli::cmdout::print_message(
+                dottalk::helpdata::MessageId::CopyDetailText,
+                {{"detail", "COPY TO: refusing -- " + dst.string() +
+                            " sits in no database, so the table's field rules would not travel. "
+                            "Nothing was written. Add WITHOUT RULES to copy the data alone."}});
+            return true;
+        };
+
         // Logical conversion branch: COPY TO <name> AS <flavor>
         size_t as_pos = tok.size();
         for (size_t i = 2; i < tok.size(); ++i) {
@@ -1472,6 +1499,7 @@ void cmd_COPY(DbArea& a, std::istringstream& iss) {
             }
 
             const std::filesystem::path dstp = resolve_dst_for_logical_copy_to(a, tok[1]);
+            if (refuse_rule_drop(dstp)) return;
 
             if (with_sidecars) {
                 ::cli::cmdout::print_message(dottalk::helpdata::MessageId::CopyAsSidecarsIgnoredText);
@@ -1493,6 +1521,17 @@ void cmd_COPY(DbArea& a, std::istringstream& iss) {
                 {{"dst", dstp.string()},
                  {"flavor", flavor_name_local(flavor)},
                  {"vector", vector_opts.vector_requested ? " VECTOR" : ""}});
+            // AIF-184 P4 (R-o): the table's field rules travel into the destination
+            // database's catalog, reported in one line.
+            {
+                std::string st = dstp.stem().string();
+                std::transform(st.begin(), st.end(), st.begin(),
+                               [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+                dottalk::constraints::rules::write::carry_rules_and_report(
+                    "COPY TO", dottalk::constraints::rules::table_name_for_area(a),
+                    dottalk::constraints::rules::table_dir_for_area(a), st, dstp.parent_path().string(),
+        without_rules);
+            }
             return;
         }
 
@@ -1520,6 +1559,7 @@ void cmd_COPY(DbArea& a, std::istringstream& iss) {
         }
 
         const std::filesystem::path dstp = resolve_dst_for_copy_to(a, tok[1]);
+        if (refuse_rule_drop(dstp)) return;
 
         std::string err;
         if (!copy_file_binary(srcp, dstp, overwrite, &err)) {
@@ -1551,6 +1591,18 @@ void cmd_COPY(DbArea& a, std::istringstream& iss) {
 
         if (with_sidecars) {
             copy_sidecars(srcp, dstp, overwrite);
+        }
+
+        // AIF-184 P4 (R-o): the table's field rules travel into the destination
+        // database's catalog, reported in one line.
+        {
+            std::string st = dstp.stem().string();
+            std::transform(st.begin(), st.end(), st.begin(),
+                           [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+            dottalk::constraints::rules::write::carry_rules_and_report(
+                "COPY TO", dottalk::constraints::rules::table_name_for_area(a),
+                dottalk::constraints::rules::table_dir_for_area(a), st, dstp.parent_path().string(),
+        without_rules);
         }
 
         return;

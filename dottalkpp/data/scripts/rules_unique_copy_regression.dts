@@ -1,0 +1,163 @@
+; ============================================================
+; rules_unique_copy_regression.dts -- UNIQUE IN THE RULE TABLES, COPIES CARRY RULES (AIF-184 P4)
+;
+; Owner rulings 2026-12-08/09: R-f (the UNIQUE flag lives on the field's
+; binding, SYSRULEBIND.UNIQUE_FLG; PRIMARY stays in the x64 header), R-o (a
+; copy carries its rules into the destination database's catalog, flattening
+; rules the destination cannot see), ruling A (an ordinary command writes
+; rules only into a database that already keeps SYSRULE/SYSRULEBIND; a
+; text-ruled database is left alone) and WITHOUT RULES (a copy that would land
+; in no database is refused unless the operator says so).
+;
+;   RU_T1  SET UNIQUE FIELD CODE ON in a catalog database writes UNIQUE_FLG
+;   RU_T2  SET UNIQUE FIELD CODE OFF retires that flag-only binding
+;   RU_T3  RULE UNBIND keeps a UNIQUE declaration on the field
+;   RU_T4  COPY TO in the same database: the override MIN 21 rode (20 refused)
+;   RU_T5  and the copy took 21
+;   RU_T6  and the copy's UNIQUE flag rode with its binding
+;   RU_T7  SORT TO in the same database carries the binding too (20 refused)
+;   RU_T8  COPY TO into ANOTHER catalog database that cannot see AGE_ADULT:
+;          the binding rode and enforces there (17 refused)
+;   RU_T11 and AGE_ADULT was copied into that database's SYSRULE, ORIGIN
+;          naming the fixture it came from
+;   RU_T9  COPY TO into no database is refused, nothing written
+;   RU_T10 and WITHOUT RULES writes it
+;
+; LOCATE that finds nothing leaves EOF() .F. and the pointer where it was
+; (measured 2026-12-09), so each catalog marker re-tests its LOCATE predicate
+; on the record LOCATE stopped at.
+;
+; Uses systems/rules_fixture (parent) and a scratch database under the
+; gitignored dottalkpp/logs (rules_unique_db). Disposable RLA, RLB, RLS, RLE,
+; RLX and the catalogs erased at both ends. Mints no workspace catalog row.
+; ============================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+WORKSPACE CLOSE ALL
+SET PATH DBF SYSTEMS/RULES_FIXTURE/SCHEMAS
+ERASE SYSRULE CONFIRM
+ERASE SYSRULEBIND CONFIRM
+SET PATH DBF ../LOGS/RULES_UNIQUE_DB/SCHEMAS
+ERASE SYSRULE CONFIRM
+ERASE SYSRULEBIND CONFIRM
+SET PATH DBF ../LOGS/RULES_UNIQUE_DB
+ERASE RLE CONFIRM
+SET PATH DBF ../LOGS
+ERASE RLX CONFIRM
+SET PATH DBF SYSTEMS/RULES_FIXTURE/DBF
+SET PATH INDEXES SYSTEMS/RULES_FIXTURE/DBF
+SET PATH LMDB SYSTEMS/RULES_FIXTURE/DBF
+ERASE RLA CONFIRM
+ERASE RLB CONFIRM
+ERASE RLS CONFIRM
+
+FORMULA "RULES-UNIQUE-COPY-REGRESSION-BEGIN"
+
+; --- the parent becomes a catalog database -----------------------------------
+SELECT 1
+CREATE X64 RLA (AGE N(3,0), STATE C(10), CODE C(1), STATUS C(1), PRICE N(8,2))
+APPEND
+RULE IMPORT
+
+; --- a scratch catalog database outside the fixture that cannot see AGE_ADULT:
+; export the parent there, make it a catalog, and drop AGE_ADULT from it
+RULE EXPORT TO ../LOGS/RULES_UNIQUE_DB/SCHEMAS CONFIRM
+RULE IMPORT IN ../LOGS/RULES_UNIQUE_DB
+RULE UNBIND RLA.AGE IN ../LOGS/RULES_UNIQUE_DB
+RULE DROP AGE_ADULT IN ../LOGS/RULES_UNIQUE_DB
+
+; --- an override and UNIQUE flags in the parent ------------------------------
+SELECT RLA
+RULE BIND RLA.AGE TO AGE_ADULT MIN 21
+SET UNIQUE FIELD CODE ON
+SET UNIQUE FIELD STATUS ON
+SET UNIQUE FIELD STATUS OFF
+
+SELECT 2
+USE SYSTEMS/RULES_FIXTURE/SCHEMAS/SYSRULEBIND
+LOCATE FOR TRIM(TABLE_NAME) = "RLA" .AND. TRIM(FIELD_NAME) = "CODE" .AND. ACTIVE = "T" .AND. UNIQUE_FLG = "T"
+? "RU_T1_set_unique_writes_flag:" + ((TRIM(TABLE_NAME) = "RLA" .AND. TRIM(FIELD_NAME) = "CODE" .AND. ACTIVE = "T" .AND. UNIQUE_FLG = "T"))
+LOCATE FOR TRIM(TABLE_NAME) = "RLA" .AND. TRIM(FIELD_NAME) = "STATUS" .AND. ACTIVE = "T"
+? "RU_T2_unique_off_retires_flag_only_binding:" + (.NOT. (TRIM(TABLE_NAME) = "RLA" .AND. TRIM(FIELD_NAME) = "STATUS" .AND. ACTIVE = "T"))
+USE
+
+SELECT RLA
+RULE BIND RLA.CODE TO CODE_XYZ
+RULE UNBIND RLA.CODE
+SELECT 2
+USE SYSTEMS/RULES_FIXTURE/SCHEMAS/SYSRULEBIND
+LOCATE FOR TRIM(TABLE_NAME) = "RLA" .AND. TRIM(FIELD_NAME) = "CODE" .AND. ACTIVE = "T" .AND. UNIQUE_FLG = "T" .AND. EMPTY(RULE_NAME)
+? "RU_T3_unbind_keeps_unique:" + ((TRIM(TABLE_NAME) = "RLA" .AND. TRIM(FIELD_NAME) = "CODE" .AND. ACTIVE = "T" .AND. UNIQUE_FLG = "T" .AND. EMPTY(RULE_NAME)))
+USE
+
+; --- COPY TO inside the same database ---------------------------------------
+SELECT RLA
+COPY TO RLB
+SELECT 3
+USE RLB
+GO TOP
+REPLACE AGE WITH 20
+? "RU_T4_copy_carried_override_refuses_20:" + (EMPTY(AGE))
+REPLACE AGE WITH 21
+? "RU_T5_copy_takes_21:" + (AGE = 21)
+USE
+SELECT 2
+USE SYSTEMS/RULES_FIXTURE/SCHEMAS/SYSRULEBIND
+LOCATE FOR TRIM(TABLE_NAME) = "RLB" .AND. TRIM(FIELD_NAME) = "CODE" .AND. ACTIVE = "T" .AND. UNIQUE_FLG = "T"
+? "RU_T6_copy_carried_unique:" + ((TRIM(TABLE_NAME) = "RLB" .AND. TRIM(FIELD_NAME) = "CODE" .AND. ACTIVE = "T" .AND. UNIQUE_FLG = "T"))
+USE
+
+; --- SORT TO inside the same database ---------------------------------------
+SELECT RLA
+SORT TO RLS ON AGE
+SELECT 3
+USE RLS
+GO TOP
+REPLACE AGE WITH 20
+? "RU_T7_sort_carried_override_refuses_20:" + (EMPTY(AGE))
+USE
+
+; --- COPY TO another catalog database: the rule is flattened in -------------
+SELECT RLA
+COPY TO ../LOGS/RULES_UNIQUE_DB/RLE
+SELECT 3
+USE ../LOGS/RULES_UNIQUE_DB/RLE
+GO TOP
+REPLACE AGE WITH 17
+? "RU_T8_copy_into_other_database_refuses_17:" + (EMPTY(AGE))
+USE
+USE ../LOGS/RULES_UNIQUE_DB/SCHEMAS/SYSRULE
+LOCATE FOR TRIM(RULE_NAME) = "AGE_ADULT" .AND. ACTIVE = "T" .AND. AT("RULES_FIXTURE", UPPER(ORIGIN)) > 0
+? "RU_T11_unseen_rule_flattened_in:" + ((TRIM(RULE_NAME) = "AGE_ADULT" .AND. ACTIVE = "T" .AND. AT("RULES_FIXTURE", UPPER(ORIGIN)) > 0))
+USE
+
+; --- a copy into no database ------------------------------------------------
+SELECT RLA
+COPY TO ../LOGS/RLX
+? "RU_T9_no_database_copy_refused:" + (.NOT. FILE("../LOGS/RLX.dbf"))
+COPY TO ../LOGS/RLX WITHOUT RULES
+? "RU_T10_without_rules_writes:" + (FILE("../LOGS/RLX.dbf"))
+
+FORMULA "RULES-UNIQUE-COPY-REGRESSION-END"
+
+; --- cleanup ----------------------------------------------------------------
+WORKSPACE CLOSE ALL
+SET PATH DBF SYSTEMS/RULES_FIXTURE/SCHEMAS
+ERASE SYSRULE CONFIRM
+ERASE SYSRULEBIND CONFIRM
+SET PATH DBF ../LOGS/RULES_UNIQUE_DB/SCHEMAS
+ERASE SYSRULE CONFIRM
+ERASE SYSRULEBIND CONFIRM
+SET PATH DBF ../LOGS/RULES_UNIQUE_DB
+ERASE RLE CONFIRM
+SET PATH DBF ../LOGS
+ERASE RLX CONFIRM
+SET PATH DBF SYSTEMS/RULES_FIXTURE/DBF
+ERASE RLA CONFIRM
+ERASE RLB CONFIRM
+ERASE RLS CONFIRM
+SET PATH DBF DBF
+SET PATH INDEXES INDEXES
+SET PATH LMDB LMDB

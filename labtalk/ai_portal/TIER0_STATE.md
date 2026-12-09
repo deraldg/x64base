@@ -2,7 +2,7 @@
 
     GENERATED FILE. Do not edit; edits are overwritten.
     generator   : labtalk/ai_portal/generate_tier0_state.py
-    generated_utc : 2026-12-08T23:53:25Z
+    generated_utc : 2026-12-09T00:29:40Z
     lane        : AIF-082 (6.1)
 
 Before relying on this snapshot, run the generator with --check.
@@ -10,8 +10,8 @@ Before relying on this snapshot, run the generator with --check.
 ## Tree
 
     branch        : development
-    HEAD          : b50ed0584  (2026-12-08)
-    upstream      : b50ed0584
+    HEAD          : 2fb314623  (2026-12-08)
+    upstream      : 2fb314623
     unpushed      : 0 commit(s) ahead of upstream
 
 ## Declared target
@@ -26,17 +26,18 @@ Before relying on this snapshot, run the generator with --check.
 ### Latest dated closeout filename (all lanes; context only)
 
     file          : SESSION_CLOSEOUT_ODBC_MW0_2026-12-07.md
-    commits behind HEAD : 37
+    commits behind HEAD : 38
 
 ## Staleness warnings
 
 - Untracked closeout(s): SESSION_CLOSEOUT_AIF171_PHASE8_REPAIR_PLAN_2026-10-15.md, SESSION_CLOSEOUT_AIF171_PHASE8_M4_PLAN_2026-10-15.md (+16 more).
-- The global dated closeout is 37 commit(s) behind HEAD. Read the assigned lane's handoff and `git log` for its actual state.
+- The global dated closeout is 38 commit(s) behind HEAD. Read the assigned lane's handoff and `git log` for its actual state.
 
 ## Claimed lanes (newest first)
 
 | AIF | lane | steward | intake row |
 | --- | --- | --- | --- |
+| AIF-185 | auto_catalog_conversion_option | member.ai.claude.cowork | yes |
 | AIF-184 | field_rules_per_database (SYSRULE/SYSRULEBIND, R139 keys, retire bootstrap catalog; SCOPING, review-needed) | member.ai.claude.cowork | yes |
 | AIF-183 | x64base MCP server for AI clients (BACKLOG, PROPOSED; number held, work not started) | member.ai.claude.cowork | yes |
 | AIF-182 | SET formatting settings (DATE, CENTURY, DECIMALS, FIXED, MEMOWIDTH, MEMOERROR) | member.ai.claude.cowork | yes |
@@ -48,8 +49,7 @@ Before relying on this snapshot, run the generator with --check.
 | AIF-176 | bbs-exchange-guard | member.ai.claude.cowork | yes |
 | AIF-175 | command-provenance-search-limiter | member.ai.claude.cowork | yes |
 | AIF-174 | regression-process-groups-output | member.ai.codex | yes |
-| AIF-173 | repeatable-demos | member.ai.claude.cowork | yes |
-| ... | 103 older claims omitted | | |
+| ... | 104 older claims omitted | | |
 
 ## Sessions, lineage, asides
 
@@ -67,6 +67,7 @@ Aside chains are ordered claims. Parent and birth UTC come from the lineage ledg
 
 | run | member | parent | born_utc | asides |
 | --- | --- | --- | --- | --- |
+| AIF184-P4-20261208 | member.ai.claude.cowork | - | - | AIF-185 |
 | CLAUDE-20261208-RULES | member.ai.claude.cowork | - | - | AIF-184 |
 | claude-mcpticket-20261207 | member.ai.claude.cowork | - | - | AIF-183 |
 | claude-setfmt-20261207 | member.ai.claude.cowork | - | - | AIF-182 |
@@ -74,7 +75,6 @@ Aside chains are ordered claims. Parent and birth UTC come from the lineage ledg
 | CLAUDE-20261204-FPT | member.ai.claude.cowork | - | - | AIF-180 |
 | CLAUDE-20261203-OI049 | member.ai.claude.cowork | - | - | AIF-179 |
 | AIFGEN-20261202-165945 | member.derald | - | - | AIF-178 |
-| CODEX-20261201-ODBC-001 | member.ai.codex | - | - | AIF-177 |
-| ... | | | | 72 older run(s) omitted |
+| ... | | | | 73 older run(s) omitted |
 
 Use the source artifacts for detail. Regenerate instead of restating this snapshot.

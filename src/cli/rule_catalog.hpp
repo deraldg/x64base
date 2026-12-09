@@ -80,6 +80,7 @@ struct Binding {
     std::string field;           // upper-case
     std::string rule;            // upper-case; may be empty
     Overrides ov;
+    bool unique = false;         // P4: UNIQUE_FLG / text token UNIQUE; not a value constraint
 };
 
 enum class SourceKind { None, Catalog, Text };
@@ -107,6 +108,16 @@ void invalidate_cache();
 // live in xbase::ramfs and a RAM table's chain is SEALED at the mount root.
 bool path_is_virtual(const std::string& path);
 bool rule_file_exists(const std::string& path);   // VFS-aware
+
+// P4 (R-f). UNIQUE declarations held by the table's own database: the fields
+// whose binding carries the unique flag, upper-case. Empty when the database
+// holds none or has no rule source.
+std::vector<std::string> unique_fields_for_area(const xbase::DbArea& A);
+// True when the table's own database keeps its rules in SYSRULE/SYSRULEBIND,
+// the only source an ordinary command writes into implicitly.
+bool own_database_is_catalog(const xbase::DbArea& A);
+// The folder a table's rule chain starts from (its DBF directory).
+std::string table_dir_for_area(const xbase::DbArea& A);
 
 struct Resolved {
     FieldConstraint c;

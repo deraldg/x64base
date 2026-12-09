@@ -582,6 +582,12 @@ void rule_bind(xbase::DbArea& A, std::istringstream& S)
 
     if (!seed_from_text_if_needed(dir, "BIND")) return;
 
+    // A binding's UNIQUE flag (P4) is SET UNIQUE's, not BIND's: keep it.
+    if (const auto db = rules::load_database(dir); db->bindings.count(b.table) &&
+        db->bindings.at(b.table).count(b.field)) {
+        b.unique = db->bindings.at(b.table).at(b.field).unique;
+    }
+
     bool changed = false;
     if (!rules::write::put_binding(dir, b, changed, err)) { std::cout << err << "\n"; return; }
     std::cout << "RULE BIND " << b.table << "." << b.field << ": " << (changed ? "written" : "unchanged")
@@ -603,6 +609,18 @@ void rule_unbind(xbase::DbArea& A, std::istringstream& S)
     if (dir.empty()) { std::cout << err << "\n"; return; }
     if (!seed_from_text_if_needed(dir, "UNBIND")) return;
     bool found = false;
+    // UNBIND removes the rule, not a UNIQUE declaration (P4): a binding that
+    // carries the flag stays as a flag-only row.
+    const auto db = rules::load_database(dir);
+    const std::string T = up_copy(table), F = up_copy(field);
+    if (db->bindings.count(T) && db->bindings.at(T).count(F) && db->bindings.at(T).at(F).unique) {
+        rules::Binding keep;
+        keep.table = T; keep.field = F; keep.unique = true;
+        bool changed = false;
+        if (!rules::write::put_binding(dir, keep, changed, err)) { std::cout << err << "\n"; return; }
+        std::cout << "RULE UNBIND " << T << "." << F << ": rule retired, UNIQUE kept in " << dir << "\n";
+        return;
+    }
     if (!rules::write::drop_binding(dir, table, field, found, err)) { std::cout << err << "\n"; return; }
     std::cout << "RULE UNBIND " << table << "." << field << ": "
               << (found ? "retired" : "no binding") << " in " << dir << "\n";

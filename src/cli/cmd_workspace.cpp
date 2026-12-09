@@ -2410,7 +2410,14 @@ static std::string workspace_save_to_string(int version, const SaveScope& sc) {
             const std::string tname = getNameIf(A, 0);
             if (tname.empty()) continue;
             const std::string prim = unique_reg::primary_field(A);
+            // AIF-184 P4 (R-f): a UNIQUE the table's database holds durably
+            // (SYSRULEBIND) is not written here; the catalog is its home and
+            // wins on LOAD. Session-only and PRIMARY declarations still are.
+            const auto held = dottalk::constraints::rules::own_database_is_catalog(A)
+                ? dottalk::constraints::rules::unique_fields_for_area(A)
+                : std::vector<std::string>{};
             for (const auto& f : unique_reg::list_unique_fields(A)) {
+                if (f != prim && std::find(held.begin(), held.end(), f) != held.end()) continue;
                 out << "KEY " << tname << " " << f
                     << (f == prim ? " PRIMARY" : " UNIQUE") << "\n";
             }
@@ -2966,6 +2973,21 @@ static void workspace_load_from_stream(std::istream& in, const std::string& sour
                            tbl, xbase::workspace::current_handle(),
                            "WORKSPACE LOAD KEY")) {
                 const bool is_primary = (to_lower(kind) == "primary");
+                // AIF-184 P4 (R-f): where the table's database holds UNIQUE
+                // durably, the catalog wins; a KEY line it does not agree with
+                // is reported and not applied.
+                if (!is_primary && dottalk::constraints::rules::own_database_is_catalog(*ka)) {
+                    std::string F = fld;
+                    std::transform(F.begin(), F.end(), F.begin(),
+                                   [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+                    const auto held = dottalk::constraints::rules::unique_fields_for_area(*ka);
+                    if (std::find(held.begin(), held.end(), F) == held.end()) {
+                        std::cout << "  ~ KEY: " << tbl << "." << fld
+                                  << " UNIQUE in the posture is not in the database's catalog; "
+                                     "the catalog wins (not applied)\n";
+                        continue;
+                    }
+                }
                 unique_reg::set_unique_field(*ka, fld, true);
                 if (is_primary) unique_reg::set_primary_field(*ka, fld);
                 std::cout << "  KEY: " << tbl << "." << fld

@@ -172,7 +172,8 @@ void parse_binding_value(const std::string& raw, Binding& b, std::vector<std::st
         const std::string tok = rest.substr(0, sp);
         const std::size_t eq = tok.find('=');
         if (eq == std::string::npos) {
-            if (b.rule.empty()) b.rule = up_copy(tok);
+            if (up_copy(tok) == "UNIQUE") b.unique = true;     // P4: a flag, never a rule name
+            else if (b.rule.empty()) b.rule = up_copy(tok);
             else if (warnings) warnings->push_back("extra token '" + tok + "' in binding " + b.field);
             rest = trim_copy(rest.substr(sp));
             continue;
@@ -277,9 +278,9 @@ void load_catalog(Database& db)
 
     scan_table(bind_path, db.warnings, [&](const xbase::DbArea& a) {
         static const char* kCols[] = {"TABLE_NAME", "FIELD_NAME", "RULE_NAME", "ACTIVE", "MIN_VAL",
-                                      "MAX_VAL", "ENUM_VALS", "PATTERN", "MESSAGE", "REQ_OVR"};
-        int i[10];
-        for (int k = 0; k < 10; ++k) i[k] = field_index0(a, kCols[k]);
+                                      "MAX_VAL", "ENUM_VALS", "PATTERN", "MESSAGE", "REQ_OVR", "UNIQUE_FLG"};
+        int i[11];
+        for (int k = 0; k < 11; ++k) i[k] = field_index0(a, kCols[k]);
         if (up_copy(col(a, i[3])) != "T") return;
         Binding b;
         b.table = up_copy(col(a, i[0]));
@@ -292,6 +293,7 @@ void load_catalog(Database& db)
         b.ov.pattern = opt_col(a, i[7]);
         b.ov.message = opt_col(a, i[8]);
         b.ov.required = opt_col(a, i[9]);
+        b.unique = up_copy(col(a, i[10])) == "T";
         db.bindings[b.table][b.field] = std::move(b);
     });
 }
@@ -635,6 +637,9 @@ std::optional<Resolved> resolve_field(const xbase::DbArea& A, int field1)
     const auto b = t->second.find(field);
     if (b == t->second.end()) return std::nullopt;
     const Binding& bind = b->second;
+    // A UNIQUE-only binding (P4) constrains no value: the field resolves as if
+    // unbound, so the hidden catalog still answers until P5.
+    if (bind.rule.empty() && !bind.ov.any()) return std::nullopt;
 
     Resolved out;
     out.rule = bind.rule;
@@ -660,6 +665,31 @@ std::optional<Resolved> resolve_field(const xbase::DbArea& A, int field1)
     out.overridden = bind.ov.any();
     out.c = out.overridden ? apply_overrides(base, bind.ov, field) : base;
     return out;
+}
+
+std::vector<std::string> unique_fields_for_area(const xbase::DbArea& A)
+{
+    std::vector<std::string> out;
+    if (!A.isOpen()) return out;
+    const auto chain = schemas_chain_for_area(A);
+    if (chain.empty()) return out;
+    const auto own = load_database(chain.front());
+    const auto t = own->bindings.find(table_name_for_area(A));
+    if (t == own->bindings.end()) return out;
+    for (const auto& [field, b] : t->second) if (b.unique) out.push_back(field);
+    return out;
+}
+
+std::string table_dir_for_area(const xbase::DbArea& A)
+{
+    return start_dir_for_area(A).string();
+}
+
+bool own_database_is_catalog(const xbase::DbArea& A)
+{
+    if (!A.isOpen()) return false;
+    const auto chain = schemas_chain_for_area(A);
+    return !chain.empty() && load_database(chain.front())->kind == SourceKind::Catalog;
 }
 
 std::optional<FieldConstraint> constraint_for_field(const xbase::DbArea& A, int field1)

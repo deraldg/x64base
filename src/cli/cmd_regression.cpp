@@ -355,7 +355,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 113> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 114> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1380,6 +1380,15 @@ constexpr std::array<RegressionSpec, 113> kRegressionSpecs{{
         true,   // AIF-078 L2: mints catalog rows (SAVE <name> MEMO MINIDB, SAVE <name> MEMO) -- bracket it
         RegressionValidator::RulesDbV1,
         false   // RM_ markers are ? lines on std::cout
+    },
+    {
+        "RULES_UNIQUE_COPY",
+        "rules_unique_copy_regression.dts",
+        "UNIQUE LIVES IN THE RULE TABLES AND COPIES CARRY THEIR RULES (AIF-184 P4, owner rulings R-f, R-o and A, 2026-12-08/09). SET UNIQUE FIELD <f> ON|OFF in a database that keeps SYSRULE/SYSRULEBIND writes the field binding's UNIQUE_FLG (OFF retires a flag-only binding); RULE UNBIND keeps the flag; RULE BIND keeps it too. COPY TO and SORT TO carry the source table's bindings into the destination database's catalog under the new table name, copying in any named rule the destination cannot see (ORIGIN names its source), and report it in one line. A copy that would land in no database at all is refused before anything is written unless WITHOUT RULES is given. Ruling A: a database whose rules are still text files is never written implicitly (the AIF-185 opt-in would change that). RU_ markers: the flag written, retired and kept; a same-database COPY and SORT carry the MIN 21 override (20 refused, 21 taken) and the UNIQUE flag; a copy into another catalog database enforces there and flattened AGE_ADULT in; the no-database copy is refused and WITHOUT RULES writes it. systems/rules_fixture plus a scratch database under the gitignored dottalkpp/logs; disposable tables and catalogs erased at both ends; mints no workspace catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::RulesDbV1,
+        false   // RU_ markers are ? lines on std::cout
     },
     {
         "IMPORT_INDEX",
@@ -5966,6 +5975,22 @@ bool validate_rules_db(const RegressionSpec& spec, const std::string& transcript
             "RM_T6_disk_hydration_carries_rules"
         }};
         return validate_true_marker_contract(transcript, "RULES_MINIDB", "RM_", kExpected);
+    }
+    if (name == "RULES_UNIQUE_COPY") {
+        static constexpr std::array<const char*, 11> kExpected = {{
+            "RU_T1_set_unique_writes_flag",
+            "RU_T2_unique_off_retires_flag_only_binding",
+            "RU_T3_unbind_keeps_unique",
+            "RU_T4_copy_carried_override_refuses_20",
+            "RU_T5_copy_takes_21",
+            "RU_T6_copy_carried_unique",
+            "RU_T7_sort_carried_override_refuses_20",
+            "RU_T8_copy_into_other_database_refuses_17",
+            "RU_T11_unseen_rule_flattened_in",
+            "RU_T9_no_database_copy_refused",
+            "RU_T10_without_rules_writes"
+        }};
+        return validate_true_marker_contract(transcript, "RULES_UNIQUE_COPY", "RU_", kExpected);
     }
     std::cout << "RULES grader: FAIL -- no marker list for spec " << name << "\n";
     return false;

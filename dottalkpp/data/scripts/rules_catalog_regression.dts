@@ -102,10 +102,11 @@ CLOSE ALL
 ; --- history -----------------------------------------------------------------
 SET PATH DBF SYSTEMS/RULES_FIXTURE/SCHEMAS
 USE SYSRULEBIND
+; LOCATE that finds nothing leaves EOF() .F. and the pointer where it was
+; (measured 2026-12-09), so the marker re-tests the predicate on the record
+; LOCATE stopped at: true only if a superseded row exists.
 LOCATE FOR ACTIVE = "F"
-CONTINUE
-CONTINUE
-? "RC_T11_history_kept:" + (.NOT. EOF())
+? "RC_T11_history_kept:" + (ACTIVE = "F")
 CLOSE ALL
 
 ; --- export ------------------------------------------------------------------

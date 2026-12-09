@@ -64,6 +64,9 @@
 #include "textio.hpp"
 #include "cli/command_output.hpp"
 #include "cli/unique_registry.hpp"
+#include "cli/rule_catalog.hpp"        // AIF-184 P4
+#include "cli/rule_catalog_write.hpp"
+#include <iostream>
 #include "xbase_field_getters.hpp"
 #include "help/helpdata_messages.hpp"
 
@@ -164,13 +167,44 @@ void cmd_SET_UNIQUE(xbase::DbArea& A, std::istringstream& in) {
         return;
     }
 
-    unique_reg::set_unique_field(A, fname, Uon == "ON");
+    // AIF-184 P4 (R-f): a database that keeps its rules in SYSRULE/SYSRULEBIND
+    // holds the declaration durably, on the field's binding (UNIQUE_FLG). Any
+    // other database keeps today's session-only behaviour; an ordinary command
+    // never converts a text-ruled database (pending the owner's ruling).
+    std::string stored_in;
+    if (dottalk::constraints::rules::own_database_is_catalog(A)) {
+        const int field1 = xfg::resolve_field_index_std(A, fname);
+        if (field1 < 0) {
+            cli::cmdout::print_prefixed_message(
+                "SET UNIQUE", dottalk::helpdata::MessageId::SetUniqueFieldStatusText,
+                {{"state", "no such field"}, {"field", upcopy(fname)}});
+            return;
+        }
+        const std::string dir = dottalk::constraints::rules::own_schemas_dir_for_area(A);
+        bool changed = false;
+        std::string err;
+        if (!dottalk::constraints::rules::write::set_unique(
+                dir, dottalk::constraints::rules::table_name_for_area(A), fname, Uon == "ON", changed, err)) {
+            cli::cmdout::print_prefixed_message(
+                "SET UNIQUE", dottalk::helpdata::MessageId::SetUniqueFieldStatusText,
+                {{"state", "REFUSED -- " + err}, {"field", upcopy(fname)}});
+            return;
+        }
+        stored_in = dir;
+    }
+
+    // The session map holds only what no database holds: a declaration the
+    // catalog took is NOT cached too, or it would outlive the catalog row and
+    // follow the next same-named table into its APPEND (measured: RULES_DB's
+    // RLA minted CODE after this spec's RLA declared it). OFF always clears.
+    if (stored_in.empty() || Uon == "OFF") unique_reg::set_unique_field(A, fname, Uon == "ON");
     cli::cmdout::print_message(
         dottalk::helpdata::MessageId::SetUniqueFieldStatusText,
         {
             {"state", Uon == "ON" ? "ON" : "OFF"},
             {"field", upcopy(fname)}
         });
+    if (!stored_in.empty()) std::cout << "  stored in " << stored_in << "\n";
 }
 
 

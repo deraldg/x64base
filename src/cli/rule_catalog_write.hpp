@@ -61,6 +61,47 @@ bool import_text(const std::string& schemas_dir, Report& rep, std::string& err);
 bool export_text(const std::string& schemas_dir, const std::string& out_schemas_dir,
                  bool confirm, Report& rep, std::string& err);
 
+// P4 (R-f). Set or clear UNIQUE_FLG on TABLE.FIELD's binding in `schemas_dir`,
+// keeping its rule and overrides. Clearing the flag on a binding that holds
+// nothing else retires the row. `changed` reports a write.
+bool set_unique(const std::string& schemas_dir, const std::string& table, const std::string& field,
+                bool on, bool& changed, std::string& err);
+
+// P4 (R-o, R142 "it inherits if measurable"). A copy of SRC_TABLE (in
+// src_dir) written as DST_TABLE (in dst_dir) takes SRC_TABLE's bindings into
+// the destination database's catalog, renamed to DST_TABLE. A named rule the
+// destination cannot see is copied in, ORIGIN naming where it came from.
+// Carries only into a database that keeps SYSRULE/SYSRULEBIND: anything else
+// is reported in `why` with `skipped` set and nothing written.
+struct CarryResult {
+    int bindings = 0;            // bindings written at the destination
+    int rules = 0;               // definitions copied in
+    bool source_has_rules = false;
+    bool source_is_catalog = false;
+    bool skipped = false;
+    std::string dest_dir;        // the destination's schemas folder, when there is one
+    std::string why;             // why nothing was carried
+};
+bool carry_rules(const std::string& src_table, const std::string& src_dir,
+                 const std::string& dst_table, const std::string& dst_dir,
+                 CarryResult& out, std::string& err);
+
+// Run carry_rules for a copy and print its one-line outcome. Prints nothing
+// when the source has no rules, and nothing for a skip whose source keeps
+// text rules (today's behaviour, pending the owner's ruling on text
+// databases). Never fails the copy: the table was already written.
+void carry_rules_and_report(const char* verb, const std::string& src_table, const std::string& src_dir,
+                            const std::string& dst_table, const std::string& dst_dir,
+                            bool without_rules = false);
+
+// P4 (owner 2026-12-09, with ruling A). A copy would DROP rules when the
+// source's own database keeps them in SYSRULE/SYSRULEBIND, binds SRC_TABLE,
+// and the destination sits in no database at all. The copy verbs refuse that
+// before writing anything unless WITHOUT RULES was given. A text-ruled source
+// behaves as it always has (ruling A).
+bool copy_would_drop_rules(const std::string& src_table, const std::string& src_dir,
+                           const std::string& dst_dir);
+
 // P3 (R-n). Write into `out_schemas_dir` (a scratch folder the caller owns)
 // the FLAT catalog for `tables`: every live binding each table has in its own
 // database, plus every rule those bindings name, copied from wherever in the

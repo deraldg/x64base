@@ -96,6 +96,8 @@
 #include "xbase.hpp"
 #include "cli/command_output.hpp"
 #include "cli/memo_store_carry.hpp" // the memo store travels with the table
+#include "cli/rule_catalog.hpp"       // AIF-184 P4: the rules travel with it too
+#include "cli/rule_catalog_write.hpp"
 #include "cli/field_store_validation.hpp"
 #include "xbase_cli.hpp"
 #include "xbase/dbf_create.hpp"
@@ -667,6 +669,20 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
     bool only_deleted    = false;
     bool overwrite       = false;
 
+    // WITHOUT RULES -- AIF-184 P4: accept that the field rules do not travel.
+    // Taken out first, wherever it stands, so no clause parser sees it.
+    bool without_rules   = false;
+    for (std::size_t w = find_keyword_outside_quotes_ci(rest, 0, "WITHOUT"); w != std::string::npos;
+         w = find_keyword_outside_quotes_ci(rest, w + 1, "WITHOUT")) {
+        std::size_t r = w + 7;
+        while (r < rest.size() && std::isspace(static_cast<unsigned char>(rest[r]))) ++r;
+        if (find_keyword_outside_quotes_ci(rest, r, "RULES") == r) {
+            rest = trim(rest.substr(0, w) + " " + rest.substr(r + 5));
+            without_rules = true;
+            break;
+        }
+    }
+
     // Front options
     {
         std::istringstream iss(rest);
@@ -990,6 +1006,18 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
         const std::filesystem::path src_dir = std::filesystem::path(A.filename()).parent_path();
         if (!has_dir && !src_dir.empty()) out_path = src_dir / out_path.filename();
     }
+    // AIF-184 P4: an output out of every database would leave the field rules
+    // behind -- refused before anything is written, unless WITHOUT RULES.
+    if (!without_rules && dottalk::constraints::rules::write::copy_would_drop_rules(
+            dottalk::constraints::rules::table_name_for_area(A),
+            dottalk::constraints::rules::table_dir_for_area(A), out_path.parent_path().string())) {
+        ::cli::cmdout::print_message(
+            dottalk::helpdata::MessageId::SortErrorDetailText,
+            {{"detail", "SORT refused -- " + out_path.string() +
+                        " sits in no database, so the table's field rules would not travel. "
+                        "Nothing was written. Add WITHOUT RULES to sort the data alone."}});
+        return;
+    }
     if (std::filesystem::exists(out_path)) {
         if (!overwrite) {
             ::cli::cmdout::print_prefixed_message("SORT", dottalk::helpdata::MessageId::SortOutputExistsText, {{"path", out_path.string()}});
@@ -1116,6 +1144,17 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
                                 " was written; its memo fields would read empty."}});
                 return;
             }
+        }
+
+        // AIF-184 P4 (R-o): the table's field rules travel too.
+        {
+            std::string st = out_path.stem().string();
+            std::transform(st.begin(), st.end(), st.begin(),
+                           [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+            dottalk::constraints::rules::write::carry_rules_and_report(
+                "SORT", dottalk::constraints::rules::table_name_for_area(A),
+                dottalk::constraints::rules::table_dir_for_area(A), st, out_path.parent_path().string(),
+                without_rules);
         }
 
         // Silent on success. SORT has no neutral detail message to say "key
