@@ -228,8 +228,8 @@ export default function DownloadsPage() {
         <p className="mt-2 text-sm leading-6 text-muted">
           These permanent links resolve to the assembled manual generated on
           <strong> 2026-12-09</strong>: 84 parts, 191 bound command pages, and 33,900 lines.
-          It was built from a clean checkout of source commit <code>b228ae9a0</code>, harvests 80
-          functions from source, binds 12 diagrams, and renders to a 765-page PDF (HTML 1.8 MB,
+          It was built from a clean checkout of source commit <code>660948d5d</code>, harvests 80
+          functions from source, binds 11 diagrams (the parallel-lanes JPG was retired on 2026-12-09 for lacking an editable source), and renders to a 765-page PDF (HTML 1.8 MB,
           PDF 21.6 MB, Markdown 1.2 MB). The 2026-12-07 build bound 183 command pages because
           eight accepted pages (BUILDVECTORS, DEFCMD, DEFFN, STOP_ON_ERROR, UNDEFCMD, UNDEFFN,
           USER and VDISK) had gone missing from the source tree; they were restored byte-exact

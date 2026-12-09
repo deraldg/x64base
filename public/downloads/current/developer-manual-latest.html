@@ -106,19 +106,23 @@ build; acceptance is gated.</p>
 </tr>
 <tr>
 <td>Repository HEAD (context only)</td>
-<td><code>b228ae9a0</code></td>
+<td><code>660948d5d</code></td>
 </tr>
 <tr>
 <td>Accepted reader baseline</td>
 <td><code>EA2E12A9D3E1</code> (accepted 2026-09-25T02:00:29Z)</td>
 </tr>
 <tr>
-<td>Command-reference pages</td>
+<td>Command-reference pages (this build)</td>
+<td>191</td>
+</tr>
+<tr>
+<td>Command-reference pages (accepted baseline)</td>
 <td>183</td>
 </tr>
 <tr>
 <td>Build date (UTC)</td>
-<td>2026-12-09T05:28:51Z</td>
+<td>2026-12-09T05:41:12Z</td>
 </tr>
 <tr>
 <td>Machine (maintainer-attested)</td>
@@ -128,7 +132,7 @@ build; acceptance is gated.</p>
 </table>
 <!-- MAN:END id=fm-title -->
 
-<!-- MAN:APPEND id=fm-provenance at=2026-12-09T05:28:51Z -->
+<!-- MAN:APPEND id=fm-provenance at=2026-12-09T05:41:12Z -->
 
 <h2 id="provenance--attestation">Provenance &amp; attestation</h2>
 <p>This manual is assembled from source, HELP/metadata, SelfDoc reports,
@@ -1336,7 +1340,7 @@ development) are not certified from a cold clone
 (release).</li>
 </ul>
 <h3 id="next">Next</h3>
-<p><a href="https://github.com/deraldg/x64base/blob/b228ae9a02c2358d34a81cc8445a4fb682edb5e6/docs/manuals/user/getting-started.md">Getting
+<p><a href="https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/docs/manuals/user/getting-started.md">Getting
 started</a>.</p>
 <!-- MAN:END id=user-install -->
 
@@ -1352,7 +1356,7 @@ separately.</p>
 <h3 id="1-build-sample-data-and-the-shell">1. Build, sample data and the
 shell</h3>
 <p>Build the engine, build the sample databases, then start the shell
-with <code>datarun.ps1</code>. <a href="https://github.com/deraldg/x64base/blob/b228ae9a02c2358d34a81cc8445a4fb682edb5e6/docs/manuals/user/install.md">Installing
+with <code>datarun.ps1</code>. <a href="https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/docs/manuals/user/install.md">Installing
 DotTalk++</a> covers both routes: the release zip, and building from
 source with the sample databases.</p>
 <div class="sourceCode" id="cb5"><pre class="sourceCode powershell"><code class="sourceCode powershell"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cd</span> <span class="op">&lt;</span>repo<span class="op">&gt;</span></span>
@@ -1546,11 +1550,11 @@ and <code>proofs/user_first_table_v1.console.txt</code>. Rerunning it
 erases and recreates USR_GS_V1.</p>
 <h3 id="next-1">Next</h3>
 <ul>
-<li><a href="https://github.com/deraldg/x64base/blob/b228ae9a02c2358d34a81cc8445a4fb682edb5e6/docs/manuals/user/core-commands.md">Core
+<li><a href="https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/docs/manuals/user/core-commands.md">Core
 commands</a>: change, delete, recall and pack.</li>
-<li><a href="https://github.com/deraldg/x64base/blob/b228ae9a02c2358d34a81cc8445a4fb682edb5e6/docs/manuals/user/indexes-and-orders.md">Indexes
+<li><a href="https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/docs/manuals/user/indexes-and-orders.md">Indexes
 and orders</a>: put your own table in order.</li>
-<li><a href="https://github.com/deraldg/x64base/blob/b228ae9a02c2358d34a81cc8445a4fb682edb5e6/docs/manuals/user/troubleshooting.md">Troubleshooting
+<li><a href="https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/docs/manuals/user/troubleshooting.md">Troubleshooting
 and known issues</a>.</li>
 <li><code>HELP &lt;command&gt;</code> gives the current syntax of any
 command.</li>
@@ -1561,7 +1565,7 @@ command.</li>
 
 <h2 id="core-commands-change-delete-recall-pack">Core commands: change,
 delete, recall, pack</h2>
-<p>This page uses the USR_GS_V1 table from <a href="https://github.com/deraldg/x64base/blob/b228ae9a02c2358d34a81cc8445a4fb682edb5e6/docs/manuals/user/getting-started.md">Getting
+<p>This page uses the USR_GS_V1 table from <a href="https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/docs/manuals/user/getting-started.md">Getting
 started</a>. For the syntax of any command,
 <code>HELP &lt;command&gt;</code> is the authority. This page shows the
 steps in order and what you should see.</p>
@@ -1849,7 +1853,7 @@ records.</li>
 order.</li>
 <li><strong>KI-4:</strong> <code>INDEX ON &lt;f&gt; TAG &lt;f&gt;</code>
 on an x64 table adds the tag to the table&#39;s CDX, builds it and sets the
-order; a mismatched tag name is refused with a hint (<a href="https://github.com/deraldg/x64base/blob/b228ae9a02c2358d34a81cc8445a4fb682edb5e6/docs/manuals/user/indexes-and-orders.md">Indexes
+order; a mismatched tag name is refused with a hint (<a href="https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/docs/manuals/user/indexes-and-orders.md">Indexes
 and orders</a>).</li>
 <li><strong>KI-5:</strong> <code>DOTSCRIPT ... OUT &lt;file&gt;</code>
 captures the full output.</li>
@@ -2349,7 +2353,7 @@ serial with the reason printed. DML, joins and transactions are
 untouched; this is a read-side feature only. Measured on the 1M-row
 fixture: the reference function-WHERE fell from 46.6s serial to 2.08s at
 12 workers. Full treatment -- worker-count curve, decline rules, and why
-it was slow -- in the <a href="https://github.com/deraldg/x64base/blob/b228ae9a02c2358d34a81cc8445a4fb682edb5e6/docs/manuals/user/performance.md">Performance
+it was slow -- in the <a href="https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/docs/manuals/user/performance.md">Performance
 chapter</a>.</p>
 <h3 id="12-current-development-capability-boundary">12. Current
 development capability boundary</h3>
@@ -2567,7 +2571,7 @@ write x64base tables: Excel and Power Query, .NET
 else that speaks ODBC. It is not a second database. A write goes through
 the same SQL engine (SQLsel), table buffer, write-ahead journal, group
 commit, locks and index maintenance as the same statement typed in the
-DotTalk++ CLI. See <a href="https://github.com/deraldg/x64base/blob/b228ae9a02c2358d34a81cc8445a4fb682edb5e6/docs/manuals/user/sqlsel.md">SQLsel</a>
+DotTalk++ CLI. See <a href="https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/docs/manuals/user/sqlsel.md">SQLsel</a>
 for the SQL itself.</p>
 <h3 id="2-installing-it-development-only">2. Installing it (development
 only)</h3>
@@ -27345,7 +27349,7 @@ Dogfood native x64base and check reporting does not write</h3>
 <div class="sourceCode" id="cb251"><pre class="sourceCode powershell"><code class="sourceCode powershell"><span id="cb251-1"><a href="#cb251-1" aria-hidden="true" tabindex="-1"></a>ctest <span class="op">--</span>test-dir <span class="st">&quot;</span><span class="va">$repo</span><span class="st">\build&quot;</span> <span class="op">-</span>C Release <span class="op">-</span>R <span class="st">&#39;^dottalkpp_ddict_catalog_(dir|view)_test$&#39;</span> <span class="op">--</span>output-on-failure <span class="op">-</span>V <span class="op">--</span>output-log <span class="st">&quot;</span><span class="va">$run</span><span class="st">\regression.log&quot;</span></span>
 <span id="cb251-2"><a href="#cb251-2" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="op">(</span><span class="va">$LASTEXITCODE</span> <span class="op">-ne</span> <span class="dv">0</span><span class="op">)</span> <span class="op">{</span> <span class="cf">throw</span> <span class="st">&#39;DDICT regression failed.&#39;</span> <span class="op">}</span></span>
 <span id="cb251-3"><a href="#cb251-3" aria-hidden="true" tabindex="-1"></a><span class="fu">Select-String</span> <span class="op">-</span>Path <span class="st">&quot;</span><span class="va">$run</span><span class="st">\regression.log&quot;</span> <span class="op">-</span>Pattern <span class="st">&#39;FIXTURES|PASS TOTAL|tests passed&#39;</span></span></code></pre></div>
-<p>The <a href="https://github.com/deraldg/x64base/blob/b228ae9a02c2358d34a81cc8445a4fb682edb5e6/src/tests/test_ddict_catalog_view.cpp">native
+<p>The <a href="https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/src/tests/test_ddict_catalog_view.cpp">native
 regression</a> creates disposable x64 DBFs with the engine&#39;s writer and
 native DTX memos. It checks a long physical filename, a different long
 logical table name, long field names sharing the first ten characters,
@@ -27369,7 +27373,7 @@ inspect the maintained catalog</h3>
 1 means failure. This is a read-only inspection, not a repair. Presence
 and row counts do not establish freshness or valid references. The
 October 9 baseline found missing memo payloads, space-filled native memo
-links, and unresolved relation endpoints. See the <a href="https://github.com/deraldg/x64base/blob/b228ae9a02c2358d34a81cc8445a4fb682edb5e6/docs/maintenance/reviews/DDICT_CATALOG_VIEW_IMPLEMENTATION_2026-10-09.md">dated
+links, and unresolved relation endpoints. See the <a href="https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/docs/maintenance/reviews/DDICT_CATALOG_VIEW_IMPLEMENTATION_2026-10-09.md">dated
 proof</a>. Re-measure these findings; do not bake those counts into a
 permanent test.</p>
 <h3 id="5-report-tables-fields-and-objects">5. Report tables, fields and
@@ -27469,7 +27473,7 @@ not the seed export work. The source-root filter does not constrain
 SYSARGS or SYSFUNC. Validate SYSARGS with
 <code>validate_sysargs_candidate.py</code> and pass the SYSCMD candidate
 from the same invocation using <code>--syscmd-candidate</code>. Review
-the <a href="https://github.com/deraldg/x64base/blob/b228ae9a02c2358d34a81cc8445a4fb682edb5e6/docs/maintenance/lanes/full_stack_documentation/METACOLLECT_RUNBOOK_V1.md">metacollect
+the <a href="https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/docs/maintenance/lanes/full_stack_documentation/METACOLLECT_RUNBOOK_V1.md">metacollect
 runbook</a> before importing. SYSCMD/SYSFUNC/SYSARGS describe
 command/function/argument metadata; they do not populate DDICT object
 and evidence tables automatically.</p>
@@ -27504,7 +27508,7 @@ Word/PDF/publication bundles.</p>
 repair the dictionary deliberately</h3>
 <p>There is no verified single end-to-end DDICT refresh command. The
 historical orchestrator can emit planned or blocked stages; those
-reports do not mean it rebuilt a catalog. Use the <a href="https://github.com/deraldg/x64base/blob/b228ae9a02c2358d34a81cc8445a4fb682edb5e6/tools/datadict/README.md">tool
+reports do not mean it rebuilt a catalog. Use the <a href="https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/tools/datadict/README.md">tool
 guide</a> to choose the exact extractor, reconciliation or promotion
 stage needed for a specific source and destination.</p>
 <ol type="1">
@@ -27575,24 +27579,24 @@ does not accept or publish either.</p>
 <p>The website candidate producer is
 <code>tools/fullstack_docs/build_ddict_website_candidate.py --out &lt;new-directory&gt;</code>.
 It reads the current dictionary pointer and produces internal candidates
-only. See the <a href="https://github.com/deraldg/x64base/blob/b228ae9a02c2358d34a81cc8445a4fb682edb5e6/docs/datadict/contracts/DDICT_FEED_CONTRACT_V1.md">feed
+only. See the <a href="https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/docs/datadict/contracts/DDICT_FEED_CONTRACT_V1.md">feed
 contract</a> for identity, memo, freshness and promotion rules. SYSARGS
 candidate v2 now uses
 <code>ARG:COMMAND:&lt;owner&gt;:&lt;KEYWORD|PLACEHOLDER&gt;:&lt;name&gt;</code>;
 existing live IDs are unchanged.</p>
 <h3 id="source-and-proof-map">Source and proof map</h3>
 <ul>
-<li><a href="https://github.com/deraldg/x64base/blob/b228ae9a02c2358d34a81cc8445a4fb682edb5e6/src/cli/cmd_ddict.cpp">DDICT
+<li><a href="https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/src/cli/cmd_ddict.cpp">DDICT
 command</a>, <code>cmd_DDICT</code> and report functions.</li>
-<li><a href="https://github.com/deraldg/x64base/blob/b228ae9a02c2358d34a81cc8445a4fb682edb5e6/src/datadict/ddict_catalog_view.cpp">Shared
+<li><a href="https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/src/datadict/ddict_catalog_view.cpp">Shared
 catalog view</a>, schema and memo adapter.</li>
-<li><a href="https://github.com/deraldg/x64base/blob/b228ae9a02c2358d34a81cc8445a4fb682edb5e6/src/tools/metacollect_main.cpp">Collector
-entrypoint</a> and <a href="https://github.com/deraldg/x64base/blob/b228ae9a02c2358d34a81cc8445a4fb682edb5e6/src/meta/metacollect.cpp">collector</a>,
+<li><a href="https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/src/tools/metacollect_main.cpp">Collector
+entrypoint</a> and <a href="https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/src/meta/metacollect.cpp">collector</a>,
 flags and independent export scopes.</li>
-<li><a href="https://github.com/deraldg/x64base/blob/b228ae9a02c2358d34a81cc8445a4fb682edb5e6/src/cli/cmdhelp.cpp">CMDHELP</a>
-and <a href="https://github.com/deraldg/x64base/blob/b228ae9a02c2358d34a81cc8445a4fb682edb5e6/src/cli/command_helpchk.cpp">CMDHELPCHK</a>,
+<li><a href="https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/src/cli/cmdhelp.cpp">CMDHELP</a>
+and <a href="https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/src/cli/command_helpchk.cpp">CMDHELPCHK</a>,
 candidate build and validation.</li>
-<li><a href="https://github.com/deraldg/x64base/blob/b228ae9a02c2358d34a81cc8445a4fb682edb5e6/src/cli/cmd_manual.cpp">MANUAL</a>,
+<li><a href="https://github.com/deraldg/x64base/blob/660948d5d46c1ec03c6e33bc1d088d323dd1219b/src/cli/cmd_manual.cpp">MANUAL</a>,
 runtime catalog reports.</li>
 <li><a href="../../../../../maintenance/reviews/DDICT_RECIPE_REGRESSION_2026-10-09.json">October
 9 regression evidence</a>.</li>
@@ -27606,7 +27610,7 @@ against disposable fixtures.</p>
 <!-- MAN:BEGIN id=diagrams-from-matrix gen=assembler:diagrams src=diagram_matrix -->
 
 <h2 id="diagrams">Diagrams</h2>
-<p>12 promoted diagrams bound from the attachment matrix
+<p>11 promoted diagrams bound from the attachment matrix
 (<code>docs/manuals/assets/diagrams/diagram_attachment_matrix_v1.csv</code>),
 each placed at its manual target and carrying its proof level.</p>
 <table>
@@ -27626,14 +27630,8 @@ each placed at its manual target and carrying its proof level.</p>
 <td>generated-reviewed</td>
 </tr>
 <tr>
-<td><code>DIAG-SDLCPARALLEL-002</code></td>
-<td><code>docs/media/LabTalk_DotTalkpp_Systems_Storyboard_Deck/slide-*.png</code></td>
-<td>DEV-19</td>
-<td>generated-reviewed</td>
-</tr>
-<tr>
 <td><code>DIAG-SDLCCURATION-003</code></td>
-<td><code>labtalk/diagrams/LABTALK_SDLC_DIAGRAMS_v0.md</code></td>
+<td><code>labtalk/diagrams/parallel-lanes-procedural-curation-v2.svg</code></td>
 <td>DEV-15; DEV-19</td>
 <td>generated-reviewed</td>
 </tr>
@@ -29088,7 +29086,7 @@ Tables over ODBC</a></li>
 </ul>
 <!-- MAN:END id=bm-index -->
 
-<!-- MAN:APPEND id=bm-colophon at=2026-12-09T05:28:51Z -->
+<!-- MAN:APPEND id=bm-colophon at=2026-12-09T05:41:13Z -->
 
 <h2 id="colophon--build-provenance">Colophon — build provenance</h2>
 <p>This manual assembled itself. The record below is emitted by the
@@ -29114,7 +29112,7 @@ assembler so the self-documentation claim is auditable end to end.</p>
 </tr>
 <tr>
 <td>Repository HEAD (context only)</td>
-<td><code>b228ae9a0</code></td>
+<td><code>660948d5d</code></td>
 </tr>
 <tr>
 <td>Python (build)</td>
@@ -29122,7 +29120,7 @@ assembler so the self-documentation claim is auditable end to end.</p>
 </tr>
 <tr>
 <td>Build timestamp (UTC)</td>
-<td>2026-12-09T05:28:51Z</td>
+<td>2026-12-09T05:41:12Z</td>
 </tr>
 <tr>
 <td>Machine</td>
