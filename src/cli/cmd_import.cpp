@@ -75,6 +75,7 @@
 #include <cstdint>
 #include <string_view>
 #include "xbase.hpp"
+#include "cli/rule_catalog.hpp"
 #include "cli/append_fence.hpp"
 #include "cli/import_index.hpp"
 #include "cli/table_state.hpp"
@@ -194,6 +195,9 @@ void cmd_IMPORT(DbArea& a, std::istringstream& iss) {
         cli::cmdout::print_line("IMPORT: table locked (" + import_fence.error + ").");
         return;
     }
+
+    // OI-077: one field-rule snapshot for the whole import (rule_catalog.hpp).
+    dottalk::constraints::rules::SnapshotScope rule_snapshot;
 
     // PASS ONE: read and check every row before the first append (2026-12-08).
     // A refusal leaves the table exactly as it was -- stricter than VFP's

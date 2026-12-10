@@ -361,6 +361,13 @@ std::map<std::string, CacheEntry>& cache()
     return c;
 }
 
+// Per-thread snapshot owned by the outermost SnapshotScope (see the header).
+struct Snapshot {
+    std::map<std::string, std::vector<std::string>> chains;            // start dir -> chain
+    std::map<std::string, std::shared_ptr<const Database>> databases;  // schemas dir as given -> db
+};
+thread_local Snapshot* t_snapshot = nullptr;
+
 std::string canonical_key(const fs::path& p)
 {
     std::error_code ec;
@@ -484,7 +491,21 @@ parse_table_rules_dir(const std::string& tables_dir, std::vector<std::string>* w
 
 // ---- chain + cache ----------------------------------------------------------
 
+std::vector<std::string> schemas_chain_for_dir_uncached(const std::string& dir);
+
 std::vector<std::string> schemas_chain_for_dir(const std::string& dir)
+{
+    if (t_snapshot) {
+        auto it = t_snapshot->chains.find(dir);
+        if (it != t_snapshot->chains.end()) return it->second;
+        auto chain = schemas_chain_for_dir_uncached(dir);
+        t_snapshot->chains.emplace(dir, chain);
+        return chain;
+    }
+    return schemas_chain_for_dir_uncached(dir);
+}
+
+std::vector<std::string> schemas_chain_for_dir_uncached(const std::string& dir)
 {
     std::vector<std::string> chain;
     std::vector<std::string> keys;
@@ -519,7 +540,21 @@ std::vector<std::string> schemas_chain_for_area(const xbase::DbArea& A)
     return schemas_chain_for_dir(start_dir_for_area(A).string());
 }
 
+std::shared_ptr<const Database> load_database_uncached(const std::string& schemas_dir);
+
 std::shared_ptr<const Database> load_database(const std::string& schemas_dir)
+{
+    if (t_snapshot) {
+        auto it = t_snapshot->databases.find(schemas_dir);
+        if (it != t_snapshot->databases.end()) return it->second;
+        auto db = load_database_uncached(schemas_dir);
+        t_snapshot->databases.emplace(schemas_dir, db);
+        return db;
+    }
+    return load_database_uncached(schemas_dir);
+}
+
+std::shared_ptr<const Database> load_database_uncached(const std::string& schemas_dir)
 {
     const fs::path dir(schemas_dir);
     const std::string key = canonical_key(dir);
@@ -557,8 +592,28 @@ bool rule_file_exists(const std::string& path)
 
 void invalidate_cache()
 {
+    if (t_snapshot) {
+        t_snapshot->chains.clear();
+        t_snapshot->databases.clear();
+    }
     std::lock_guard<std::mutex> lk(cache_mutex());
     cache().clear();
+}
+
+SnapshotScope::SnapshotScope()
+{
+    if (!t_snapshot) {
+        t_snapshot = new Snapshot();
+        owner_ = true;
+    }
+}
+
+SnapshotScope::~SnapshotScope()
+{
+    if (owner_) {
+        delete t_snapshot;
+        t_snapshot = nullptr;
+    }
 }
 
 // ---- resolution -------------------------------------------------------------

@@ -1104,6 +1104,102 @@ bool project_multi_join_columns(const std::string& select_list,
     return true;
 }
 
+// ---- hash join for in-memory join stages (OI-077 follow-up, 2026-12-09) ----
+//
+// The multi-join path materializes every source, then compared every left row
+// with every right row through the full ON predicate: 1,659 x 1,598 candidate
+// rows for the S/4-style VBAP -> LIPS stage, 5.3 s of a 7.4 s oracle run. When
+// the ON predicate has a top-level AND term `left_col = right_col`, the stage
+// now buckets the right rows by that column once and only offers each left row
+// the rows in its bucket. THE FULL ON PREDICATE STILL DECIDES EVERY CANDIDATE,
+// exactly as before, so the bucket only has to be a SUPERSET of the true
+// matches, never exact. Cmp::eval's `=` is true either numerically (both sides
+// parse through to_number) or textually (trimmed, case-folded unless SET case
+// is on); every value is therefore filed under its text key AND, when it
+// parses, its number key, and a probe looks in both. NULL cells never satisfy
+// `=` (UNKNOWN), so they are neither filed nor probed. Logical columns read
+// .T./.F. through their own numeric rule, so an L key is not hashed.
+struct HashJoinKey {
+    std::size_t left_pos = 0;    // column position within the left row
+    std::size_t right_pos = 0;   // column position within the right row
+    std::string left_name;
+    std::string right_name;
+};
+
+void collect_and_equalities(const dottalk::expr::Expr* node,
+                            std::vector<std::pair<std::string, std::string>>& out) {
+    using namespace dottalk::expr;
+    if (const auto* b = dynamic_cast<const BoolBin*>(node)) {
+        if (b->op != BoolOp::AND) return;   // an OR term cannot bound the bucket
+        collect_and_equalities(b->lhs.get(), out);
+        collect_and_equalities(b->rhs.get(), out);
+        return;
+    }
+    if (const auto* c = dynamic_cast<const Cmp*>(node)) {
+        if (c->op != CmpOp::EQ) return;
+        const auto* l = dynamic_cast<const FieldRef*>(c->lhs.get());
+        const auto* r = dynamic_cast<const FieldRef*>(c->rhs.get());
+        if (l && r) out.emplace_back(l->name, r->name);
+    }
+}
+
+std::optional<HashJoinKey> plan_hash_join(const dottalk::expr::Expr* on,
+                                          const std::vector<dottalk::TupleColumn>& left_columns,
+                                          const std::vector<dottalk::TupleColumn>& right_columns) {
+    if (!on) return std::nullopt;
+    std::vector<std::pair<std::string, std::string>> equalities;
+    collect_and_equalities(on, equalities);
+    if (equalities.empty()) return std::nullopt;
+    // Resolve names exactly as the predicate will: one CiIndex over the joined layout.
+    dottalk::TupleRow layout;
+    layout.columns = left_columns;
+    layout.columns.insert(layout.columns.end(), right_columns.begin(), right_columns.end());
+    const dottalk::exprglue::CiIndex index(layout);
+    const std::size_t width = left_columns.size();
+    const auto is_logical = [](const dottalk::TupleColumn& c) {
+        return std::toupper(static_cast<unsigned char>(c.ftype)) == 'L';
+    };
+    for (const auto& [a, b] : equalities) {
+        const auto pa = index.find(a);
+        const auto pb = index.find(b);
+        if (!pa || !pb) continue;
+        const bool a_left = *pa < width, b_left = *pb < width;
+        if (a_left == b_left) continue;   // both on one side: not a join key
+        HashJoinKey key;
+        key.left_pos = a_left ? *pa : *pb;
+        key.right_pos = (a_left ? *pb : *pa) - width;
+        key.left_name = a_left ? a : b;
+        key.right_name = a_left ? b : a;
+        if (is_logical(left_columns[key.left_pos]) || is_logical(right_columns[key.right_pos])) continue;
+        return key;
+    }
+    return std::nullopt;
+}
+
+// The bucket keys one value is filed under (see the note above HashJoinKey).
+void hash_join_keys(const std::string& raw, std::string& text_key, std::optional<std::string>& number_key) {
+    const std::string trimmed = dottalk::exprglue::trim(raw);
+    text_key = "S:";
+    std::size_t a = 0, z = raw.size();
+    while (a < z && std::isspace(static_cast<unsigned char>(raw[a]))) ++a;
+    while (z > a && std::isspace(static_cast<unsigned char>(raw[z - 1]))) --z;
+    for (std::size_t i = a; i < z; ++i) text_key.push_back(static_cast<char>(std::toupper(static_cast<unsigned char>(raw[i]))));
+    number_key.reset();
+    if (const auto n = dottalk::expr::to_number(trimmed)) {
+        double v = *n;
+        if (v == 0.0) v = 0.0;   // -0 and +0 are one key
+        if (!std::isnan(v)) {
+            char buf[64];
+            std::snprintf(buf, sizeof buf, "N:%.17g", v);
+            number_key = buf;
+        }
+    }
+}
+
+bool hash_join_cell_present(const dottalk::TupleRow& row, std::size_t pos) {
+    return pos < row.values.size() && !dottalk::is_null_cell(row.cell_kind(pos));
+}
+
 bool execute_multi_join(QueryExecution& execution, const std::string& select_list,
                         const std::string& from_clause,
                         const std::string& where_text,
@@ -1178,9 +1274,50 @@ bool execute_multi_join(QueryExecution& execution, const std::string& select_lis
         // within a stage, so the index builds once and rows rebind by pointer.
         dottalk::exprglue::TupleViewContext on_view_ctx;
         std::vector<dottalk::TupleRow> joined;
+        const auto& right_rows = sources[stage_index + 1];
+        const std::vector<dottalk::TupleColumn> left_columns =
+            rows.empty() ? std::vector<dottalk::TupleColumn>{} : rows.front().columns;
+        const std::optional<HashJoinKey> hash_key =
+            rows.empty() ? std::nullopt : plan_hash_join(on.get(), left_columns, source_columns[stage_index + 1]);
+        std::unordered_map<std::string, std::vector<std::size_t>> buckets;
+        if (hash_key) {
+            std::string text_key;
+            std::optional<std::string> number_key;
+            for (std::size_t ri = 0; ri < right_rows.size(); ++ri) {
+                if (!hash_join_cell_present(right_rows[ri], hash_key->right_pos)) continue;
+                hash_join_keys(right_rows[ri].values[hash_key->right_pos], text_key, number_key);
+                buckets[text_key].push_back(ri);
+                if (number_key) buckets[*number_key].push_back(ri);
+            }
+        }
+        std::size_t hash_candidates = 0;
+        std::vector<std::size_t> probe;
         for (const auto& left_row : rows) {
             bool matched = false;
-            for (const auto& right_row : sources[stage_index + 1]) {
+            probe.clear();
+            if (hash_key) {
+                if (hash_join_cell_present(left_row, hash_key->left_pos)) {
+                    std::string text_key;
+                    std::optional<std::string> number_key;
+                    hash_join_keys(left_row.values[hash_key->left_pos], text_key, number_key);
+                    if (auto it = buckets.find(text_key); it != buckets.end())
+                        probe.insert(probe.end(), it->second.begin(), it->second.end());
+                    if (number_key) {
+                        if (auto it = buckets.find(*number_key); it != buckets.end())
+                            probe.insert(probe.end(), it->second.begin(), it->second.end());
+                    }
+                    // Right-row order is the scan order, and a row filed under
+                    // both keys must be offered once.
+                    std::sort(probe.begin(), probe.end());
+                    probe.erase(std::unique(probe.begin(), probe.end()), probe.end());
+                }
+            } else {
+                probe.resize(right_rows.size());
+                for (std::size_t ri = 0; ri < right_rows.size(); ++ri) probe[ri] = ri;
+            }
+            hash_candidates += probe.size();
+            for (const std::size_t ri : probe) {
+                const auto& right_row = right_rows[ri];
                 dottalk::TupleRow candidate = combine_join_rows(left_row, right_row);
                 bool keep = stage.kind == JoinKind::Cross;
                 if (on) {
@@ -1198,10 +1335,18 @@ bool execute_multi_join(QueryExecution& execution, const std::string& select_lis
                 joined.push_back(extend_join_row(left_row, source_columns[stage_index + 1]));
             }
         }
-        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: " << join_kind_name(stage.kind) << " JOIN stage "
-                  << (stage_index + 1) << " access path -- nested-loop scan (outer="
-                  << rows.size() << " row(s), inner=" << sources[stage_index + 1].size()
-                  << " row(s), output=" << joined.size() << ").\n";
+        if (hash_key) {
+            diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: " << join_kind_name(stage.kind) << " JOIN stage "
+                      << (stage_index + 1) << " access path -- nested-loop scan over hash buckets on "
+                      << hash_key->left_name << " = " << hash_key->right_name << " (outer=" << rows.size() << " row(s), inner="
+                      << right_rows.size() << " row(s), candidates=" << hash_candidates
+                      << ", output=" << joined.size() << ").\n";
+        } else {
+            diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: " << join_kind_name(stage.kind) << " JOIN stage "
+                      << (stage_index + 1) << " access path -- nested-loop scan (outer="
+                      << rows.size() << " row(s), inner=" << sources[stage_index + 1].size()
+                      << " row(s), output=" << joined.size() << ").\n";
+        }
         rows = std::move(joined);
     }
 
@@ -1291,6 +1436,28 @@ bool execute_multi_join(QueryExecution& execution, const std::string& select_lis
 // The correctness-first nested loop remains the fallback. When the inner ON
 // field is the active tag of an attached CDX/LMDB index, P4.2 probes that tag
 // and still re-verifies every landed row against the ON comparison.
+// Bucket keys for the two-table scan (see the note in execute_join). A value
+// is filed under its trimmed text and, when value_equal() would read it as a
+// number, under that number too; value_equal() is true only when both sides
+// are numbers that compare equal or the trimmed texts are identical, so the
+// matching row is always in at least one shared bucket.
+void join_scan_keys(const std::string& raw, std::string& text_key, std::optional<std::string>& number_key) {
+    const std::string t = trim(raw);
+    text_key = "S:" + t;
+    number_key.reset();
+    if (!t.empty() && is_numeric_literal(t)) {
+        try {
+            double v = std::stod(t);
+            if (v == 0.0) v = 0.0;
+            if (!std::isnan(v)) {
+                char buf[64];
+                std::snprintf(buf, sizeof buf, "N:%.17g", v);
+                number_key = buf;
+            }
+        } catch (...) {}
+    }
+}
+
 bool execute_join(QueryExecution& execution, const std::string& select_list,
                   const std::string& from_clause,
                   const std::string& where_text,
@@ -1559,6 +1726,16 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
     std::size_t index_probes = 0;
     std::size_t index_candidates = 0;
     std::size_t scan_probes = 0;
+    struct CachedRightRow {
+        std::uint64_t ri = 0;
+        std::vector<std::string> rv;
+        std::vector<bool> rnull;
+    };
+    std::vector<CachedRightRow> right_cache;
+    std::unordered_map<std::string, std::vector<std::size_t>> right_buckets;
+    bool right_cache_ready = false;
+    bool right_bucketed = false;
+    std::size_t hashed_candidates = 0;
     std::string join_evaluation_error;
     // PERF-1a: hoisted out of the candidate loops; the joined-candidate
     // layout is constant for the whole statement.
@@ -1686,15 +1863,63 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
         }
 
         ++scan_probes;
-        for (std::uint64_t ri = 1; ri <= right_count; ++ri) {
-            std::vector<std::string> rv;
-            std::vector<bool> rnull;
-            {
+        // OI-077 follow-up (2026-12-09): the inner table is read ONCE, on the
+        // first outer row that needs a scan, instead of once per outer row --
+        // the S/4-style ACDOCA x CSKS join re-read CSKS 13,746 times. The read
+        // transaction above fences both tables for the whole statement, so the
+        // cached rows are the rows a re-read would return. For a simple
+        // `left = right` ON the cached rows are also bucketed by a key that is
+        // a SUPERSET of value_equal() (see join_scan_keys), so an outer row is
+        // offered only its bucket; append_match() still applies value_equal()
+        // to every candidate, exactly as the full scan did.
+        if (!right_cache_ready) {
+            right_cache_ready = true;
+            for (std::uint64_t ri = 1; ri <= right_count; ++ri) {
+                CachedRightRow cached;
+                cached.ri = ri;
+                {
         const auto focus = execution.cli ? execution.cli->focus_area(*right.area) : nullptr;
-                right.area->gotoRec64(ri);
-                if (!read_area_row(execution, *right.area, rv, &rnull) || right.area->isDeleted()) continue;
+                    right.area->gotoRec64(ri);
+                    if (!read_area_row(execution, *right.area, cached.rv, &cached.rnull) || right.area->isDeleted()) continue;
+                }
+                right_cache.push_back(std::move(cached));
             }
-            append_match(std::move(rv), std::move(rnull), ri, true);
+            if (simple_equi_on && join_kind != JoinKind::Cross) {
+                std::string text_key;
+                std::optional<std::string> number_key;
+                for (std::size_t ci = 0; ci < right_cache.size(); ++ci) {
+                    const auto& cached = right_cache[ci];
+                    if (cached.rnull[on_right.field_index]) continue;   // NULL never matches
+                    join_scan_keys(cached.rv[on_right.field_index], text_key, number_key);
+                    right_buckets[text_key].push_back(ci);
+                    if (number_key) right_buckets[*number_key].push_back(ci);
+                }
+                right_bucketed = true;
+            }
+        }
+        std::vector<std::size_t> scan_rows;
+        if (right_bucketed) {
+            if (!lnull[on_left.field_index]) {
+                std::string text_key;
+                std::optional<std::string> number_key;
+                join_scan_keys(lv[on_left.field_index], text_key, number_key);
+                if (auto it = right_buckets.find(text_key); it != right_buckets.end())
+                    scan_rows.insert(scan_rows.end(), it->second.begin(), it->second.end());
+                if (number_key) {
+                    if (auto it = right_buckets.find(*number_key); it != right_buckets.end())
+                        scan_rows.insert(scan_rows.end(), it->second.begin(), it->second.end());
+                }
+                std::sort(scan_rows.begin(), scan_rows.end());
+                scan_rows.erase(std::unique(scan_rows.begin(), scan_rows.end()), scan_rows.end());
+            }
+        } else {
+            scan_rows.resize(right_cache.size());
+            for (std::size_t ci = 0; ci < right_cache.size(); ++ci) scan_rows[ci] = ci;
+        }
+        hashed_candidates += scan_rows.size();
+        for (const std::size_t ci : scan_rows) {
+            const auto& cached = right_cache[ci];
+            append_match(cached.rv, cached.rnull, cached.ri, true);
             if (!join_evaluation_error.empty()) break;
         }
         if (!join_evaluation_error.empty()) break;
@@ -1785,6 +2010,14 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
     } else {
         diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: " << join_name << " JOIN access path -- nested-loop scan (outer="
                   << left_count << " row(s), inner=" << right_count << " row(s)).\n";
+    }
+    // The access-path line above is graded verbatim by the JOIN specs, so how
+    // the scan side ran is its own line (OI-077 follow-up, 2026-12-09).
+    if (scan_probes > 0) {
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: " << join_name << " JOIN inner rows read once ("
+                  << right_cache.size() << " row(s))"
+                  << (right_bucketed ? "; scan offered only the ON-key bucket" : "; scan offered every row")
+                  << " (" << hashed_candidates << " candidate(s) over " << scan_probes << " outer row(s)).\n";
     }
     if (join_kind == JoinKind::Left) {
         diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: LEFT JOIN left-extended " << left_extended_rows

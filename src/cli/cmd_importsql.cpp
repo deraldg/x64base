@@ -102,6 +102,7 @@
 #include "xbase.hpp"
 #include "xbase_cli.hpp"
 #include "cli/append_fence.hpp"
+#include "cli/rule_catalog.hpp"
 #include "cli/append_support.hpp"
 #include "cli/field_store_validation.hpp"
 #include "cli/import_index.hpp"
@@ -827,6 +828,11 @@ namespace
             std::cout << "IMPORTSQL: table locked (" << importsql_fence.error << ")\n";
             return;
         }
+
+        // OI-077: one field-rule snapshot for the whole import (rule_catalog.hpp).
+        // Every row is gated against the rule set as it stood when the fence was
+        // taken, instead of re-resolving the rule chain from disk per cell.
+        dottalk::constraints::rules::SnapshotScope rule_snapshot;
 
         // TWO PASSES, ALL OR NOTHING (2026-12-08, Chinook findings F2 and F4;
         // the IMPORT ruling of the same day). PASS ONE reads every line and

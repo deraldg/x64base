@@ -104,6 +104,27 @@ std::shared_ptr<const Database> load_database(const std::string& schemas_dir);
 // Drop every cached database (writers call this after they change a source).
 void invalidate_cache();
 
+// ONE RULE SNAPSHOT FOR ONE BULK COMMAND (OI-077, 2026-12-09). Without a scope
+// every field write re-walks the folder chain and re-stamps every rule source:
+// two weakly_canonical() calls, a stat per level and a stat per rule file, per
+// CELL. IMPORTSQL measured 75% of its time there on Linux (ACDOCA, 13,746 rows
+// x 23 fields) and about 27 ms a row on Windows, where each stat costs more.
+// While a scope is alive on this thread, schemas_chain_for_dir() and
+// load_database() answer each folder from the first lookup made inside the
+// scope: the bulk command sees one consistent rule set, the same contract a
+// transaction gives. A writer in this process (invalidate_cache()) drops the
+// snapshot too. Outside any scope nothing changes. Scopes nest; the outermost
+// one owns the snapshot.
+class SnapshotScope {
+public:
+    SnapshotScope();
+    ~SnapshotScope();
+    SnapshotScope(const SnapshotScope&) = delete;
+    SnapshotScope& operator=(const SnapshotScope&) = delete;
+private:
+    bool owner_ = false;
+};
+
 // RAM residence (P3). A path under a mounted RAM root is virtual; its files
 // live in xbase::ramfs and a RAM table's chain is SEALED at the mount root.
 bool path_is_virtual(const std::string& path);
