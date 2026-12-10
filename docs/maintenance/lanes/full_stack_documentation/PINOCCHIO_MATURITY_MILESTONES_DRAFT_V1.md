@@ -1,6 +1,6 @@
 # Pinocchio page: maturity milestones and slower-result lessons (DRAFT V1)
 
-Status: DRAFT for Derald's review. Nothing here is on the site. Ticket: OI-079
+Status: DRAFT for Derald's review (revised 2026-12-09 PT: slow-result lessons are footnotes, no rename). Nothing here is on the site. Ticket: OI-079
 (`coordination/OPEN_ITEMS.md`). Written 2026-12-09 PT by Claude (thread "Update
 the Pinocchio section for maturity milestones"), from Derald's request of
 2026-12-09 PT.
@@ -43,72 +43,68 @@ gets a new row saying so.
 | 2026-12-09 | Byte-order work for mainframes started: DBF header, x64 header and x64 memo now go through one little-endian codec, checked against golden bytes of every on-disk format | The file formats no longer depend on the machine that wrote them; first target is Linux on IBM Z (big-endian). Not yet run on a mainframe. | AIF-186, engine `67440df62`, `257556e00`, `935e8e9ee`, `0acb707ca` |
 
 The joke cuts both ways. A real RDBMS also publishes where it is slower than
-the others; that is the next section.
+the others: those results below carry a footnote saying why, and the ticket
+that tracks the fix.
 ```
 
-## 3. Proposed new section B (insert after "Next benchmark gate", as the last section)
+## 3. Slower results: a footnote on the result, not a section (revised 2026-12-09 PT)
+
+Derald's ruling, 2026-12-09 8:39 PM PT: the slow-result lesson is NOT a section
+and NOT part of the page title. It is a footnote to the result it explains,
+with a note of the OI ticket. Correctness stays pass/fail and gets no footnote
+here (a wrong answer is a bug).
+
+Each footnote answers the four questions in a sentence or two each: why it is
+slower; can it be fixed (the OI or AIF number); can it be improved; why other
+databases do better. When a fix lands, the new figure is appended next to the
+old one and the footnote gains one line; nothing is deleted.
+
+The site renders GitHub-style footnotes (`remark-gfm` in `lib/mdx.ts`), so the
+markup is `[^n]`. No page on the site uses them yet; this would be the first.
+
+Proposed results block (appended after "Engine performance lane", as new
+evidence under the existing append-only rule):
 
 ```mdx
-## When x64base is slower: four questions
+## S/4-style ERP bundle, scale 0.01 (2026-12-09)
 
-A slow or large result is not a failure. Correctness is pass or fail (a query
-either returns the oracle's rows or it does not); timings and sizes are not.
-Each slower result gets four answers, written here when it is published:
+Synthetic SAP-style ERP data (not affiliated with SAP SE): about 36,000 rows in
+43 tables, built and queried on the attested machine. Correctness: 43 of 43
+table counts match the generator, and the SQLite oracle matched 15 of 16
+queries (the 16th needs `EXISTS` inside a larger `WHERE`, OI-078).
 
-1. **Why is it slower?** The measured cause, or "not yet measured".
-2. **Can it be fixed?** A defect with a known fix, and its ticket.
-3. **Can it be improved?** Design changes that would help even without a defect.
-4. **Why are the other databases better here?** What SQLite, PostgreSQL, LMDB
-   or others do that x64base does not, said fairly.
+| Measurement | Result |
+| --- | ---: |
+| `IMPORTSQL FILE` load, all 43 tables | 970 s, about 37 rows/s[^import] |
+| LMDB index environments on disk, default map size | 5.4 GB for 6 MB of data[^lmdbsize] |
 
-### Bulk import: IMPORTSQL loads about 37 rows per second (2026-12-09)
+[^import]: Why slower: under investigation in OI-077 (profile first, then a
+fix plan). Suspects: the indexes (Derald's first guess) and per-row commits; the
+rate is close to the SQLite FAQ's "a few dozen transactions per second" for one
+transaction per row. Fix: OI-077.
+Improve: batch rows per write, build indexes once at the end. Others: the
+SQLite FAQ says it "will easily do 50,000 or more INSERT statements per second"
+inside one transaction; PostgreSQL has `COPY` for bulk loads.
 
-Measured on the attested machine with the S/4-style ERP test bundle at scale
-0.01: about 36,000 rows across 43 tables took 970 seconds.
-
-1. *Why:* not yet measured. A read-only profile of the IMPORTSQL write path
-   comes first. The rate is close to what the SQLite FAQ gives for one
-   transaction per row ("a few dozen transactions per second"), so per-row
-   commits are the first suspect, not a finding.
-2. *Fix:* tracked as OI-077 (profile, then a fix plan before any engine edit).
-3. *Improve:* batch rows per write, and build indexes once at the end instead
-   of per row.
-4. *Others:* the SQLite FAQ says SQLite "will easily do 50,000 or more INSERT
-   statements per second on an average desktop computer" when they share a
-   transaction; PostgreSQL's `COPY` is built for bulk loads.
-
-### LMDB index size: 5.4 GB on disk for 6 MB of data (2026-12-09)
-
-Same bundle. Each table's LMDB index environment was built at the fixed
-128 MiB default map size, and on Windows the data file took that full size
-on disk.
-
-1. *Why:* `BUILDLMDB` sets one map size and never adjusts it; nothing sizes it
-   from the table.
-2. *Fix:* approved design OI-076, built after the current term: size from the
-   row count, warn at 80% full, and grow on "map full" instead of failing the
-   write. Interim: the build scripts size each table explicitly (440 MiB in
-   total at this scale).
-3. *Improve:* the same sizing formula serves every bundle.
-4. *Others:* LMDB leaves sizing to the application on purpose; databases that
-   own their files (SQLite, PostgreSQL) grow them on demand.
+[^lmdbsize]: Why larger: `BUILDLMDB` uses one fixed map size (128 MiB default),
+and on Windows the data file takes the full map size on disk. Fix: OI-076
+(approved: size from the row count, warn at 80%, grow when full). Improve: the
+build scripts already size each table (440 MiB in total here). Others: LMDB
+leaves sizing to the application on purpose; SQLite and PostgreSQL grow their
+files on demand.
 ```
 
-Note for review: the 37 rows/s and 5.4 GB figures are from the S/4-style ERP
-bundle run on Grimwood 2026-12-09, not a Pinocchio fixture. Putting them on this
-page widens "Pinocchio" from the 1M-row fixture to the maturity-and-benchmark
-area, which is the reading of Derald's request used here. The page title could
-become "Pinocchio: Benchmarks and Maturity" (route unchanged). His call.
+The page title stays "Pinocchio Engine Benchmarks". No rename.
 
 ## 4. Matrix rows (ccode)
 
-Done in this ticket (uncommitted, in the commit script): a page override in
+Done in commit `dc96bf54e` (amended by the footnote ruling): a page override in
 `tools/fullstack_docs/website_section_overrides_v1.yaml` for
 `docs/engine/pinocchio-benchmarks`: `update_by: ai`, a source_of_record that
 names the real evidence paths, and a stale_trigger that says what to do. The
 CSV and Markdown views were regenerated with `--write`.
 
-To add when sections A and B land on the site (the matrix gate refuses an
+To add when section A lands on the site (the matrix gate refuses an
 override for a heading that does not exist yet):
 
 ```yaml
@@ -117,10 +113,6 @@ sections:
     update_by: ai
     source_of_record: "tools/odbc_inspect/capabilities/odbc_clients.csv; docs/manuals/user/odbc.md; docs/maintenance/X64BASE_MAINFRAME_PORT_SCOPING_V1.md; docs/maintenance/ENGINE_PERF_PDLC_LANE_V1.md"
     stale_trigger: "MILESTONE LANDED: a release tag is published (engine beta or odbc-v*), a client row in odbc_clients.csv reaches Verified, a lane closes with proof, an on-disk format version changes, or x64base first runs on a new platform or byte order. The AI that landed it appends one dated row (date, milestone, what it shows, evidence) in the same session; never rewrite old rows; Derald reviews in dev and says go before publish."
-  "docs/engine/pinocchio-benchmarks#when-x64base-is-slower-four-questions":
-    update_by: ai
-    source_of_record: "coordination/OPEN_ITEMS.md; docs/maintenance/ENGINE_PERF_PDLC_LANE_V1.md; docs/maintenance/PINOCCHIO_SCALE_VERB_BENCHMARKS_V1.csv"
-    stale_trigger: "BENCHMARK PUBLISHED: a timing or size result is measured (Pinocchio fixture or a system bundle such as S/4-style or TPC-H-derived) and it is slower or larger than expected or than a comparison database. Add an H3 with the measurement, machine and date, and the four answers (why slower; can it be fixed, with its OI/AIF; can it be improved; why other databases are better). When a fix lands, append the new figure under the same H3; never delete the old one. Correctness failures do not go here; they are bugs."
 ```
 
 ## 5. Credits (standing rule: everyone gets credited)
