@@ -324,11 +324,37 @@ def carries_development(root: str, sha: str) -> bool | None:
     empty catalog. That proof was written hours before this function was, by
     the same author, and the bug was reintroduced anyway. Knowing a failure
     shape is not the same as recognising it in your own new code.
+
+    WIDENED 2026-12-10 (Copilot review on PR #16): asking only whether the
+    development TIP is an ancestor missed a commit that merges an OLDER
+    development commit -- once development moved on, its tip is no longer an
+    ancestor, yet the pushed history still carries development. So the test
+    is now SHARED development-only ancestry: any merge-base of `sha` and a
+    development ref that is not itself on origin/main. main and development
+    are unrelated histories, so a clean promotion shares nothing with
+    development at all. If origin/main is absent, any shared history counts.
     """
     present = [r for r in DEVELOPMENT_REFS if ref_exists(root, r)]
     if not present:
         return None
-    return any(ref_is_ancestor(root, r, sha) for r in present)
+    has_main = ref_exists(root, "refs/remotes/origin/main")
+    for ref in present:
+        if ref_is_ancestor(root, ref, sha):
+            return True
+        result = subprocess.run(
+            ["git", "-C", root, "merge-base", "--all", ref, sha],
+            capture_output=True, text=True,
+        )
+        for base in result.stdout.split():
+            if not has_main:
+                return True
+            if subprocess.run(
+                ["git", "-C", root, "merge-base", "--is-ancestor", base,
+                 "refs/remotes/origin/main"],
+                capture_output=True,
+            ).returncode != 0:
+                return True
+    return False
 
 
 RESERVED_BRANCHES = ("", "main", "development", "codex/work")

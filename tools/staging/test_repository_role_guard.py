@@ -728,6 +728,32 @@ class DevelopmentTopicWorktreeTests(unittest.TestCase):
         self.assertIsNone(
             guard.detect_development_topic_role(str(self.wt_topic), "promote/2026-12-10"))
 
+    def test_merging_an_older_development_commit_is_still_development(self):
+        """Copilot review on PR #16: an old development commit merged into a
+        main-based branch must be caught after development has moved on."""
+        old_dev = subprocess.run(["git", "-C", str(self.dev), "rev-parse", "development"],
+                                 check=True, capture_output=True, text=True).stdout.strip()
+        self._commit(self.dev, "e.txt", "development moves on")
+        self._git(self.dev, "push", "-q", "origin", "development")
+        self._git(self.dev, "fetch", "-q", "origin")
+        self._git(self.wt_main, "-c", "user.name=t", "-c", "user.email=t@t",
+                  "merge", "-q", "--no-edit", "--allow-unrelated-histories", old_dev)
+        sha = self._sha(self.wt_main)
+        self.assertFalse(guard.ref_is_ancestor(
+            str(self.wt_main), "refs/heads/development", sha))
+        self.assertTrue(guard.carries_development(str(self.wt_main), sha))
+        role = guard.staging_promotion_role("ci/fix")
+        role = guard.replace(role, allowed_remote_branch="ci/fix")
+        errors = guard.validate_push_updates(
+            role, [("refs/heads/ci/fix", sha, "refs/heads/ci/fix", guard.ZERO_SHA)],
+            root=str(self.wt_main))
+        self.assertTrue(errors)
+        self.assertIn("carries development history", errors[0])
+
+    def test_clean_main_branch_does_not_carry_development(self):
+        self._commit(self.wt_main, "m.txt", "main-side fix")
+        self.assertIs(guard.carries_development(str(self.wt_main), self._sha(self.wt_main)), False)
+
     def test_branch_cut_from_main_is_not_a_topic(self):
         """Mutual exclusion with the branch-cut role (condition 4)."""
         self.assertIsNone(guard.detect_development_topic_role(str(self.wt_main), "ci/fix"))

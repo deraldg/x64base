@@ -162,6 +162,9 @@ Run from `D:\code\ccode` unless noted.
        git switch -c promotion/YYYY-MM-DD
        git add -- <the overlay paths reported by rebuild-staging>
        git commit -m "Promote development @ <sha>: <summary>"
+       $b = git branch --show-current
+       $z = '0' * 40
+       "refs/heads/$b $(git rev-parse HEAD) refs/heads/$b $z" | & D:\code\ccode\.venv312\Scripts\python.exe D:\code\ccode\tools\staging\repository_role_guard.py --root C:\x64base --allow-staging-branch --pre-push
        git push -u origin promotion/YYYY-MM-DD
 
    The role guard gives staging the `staging-promotion` role on a
@@ -170,13 +173,23 @@ Run from `D:\code\ccode` unless noted.
    `origin/main`, and none may carry development history. The `git fetch
    origin development` is required for that last check; without the ref the
    push fails closed. Remove the variable afterwards.
+
+   **Run the guard from the DEVELOPMENT checkout, as the line before the push
+   does.** Staging does not carry the guard that knows this role:
+   `PROMOTE.manifest` excludes `tools/staging/**`, so `C:\x64base` holds only
+   main's older copy, and on 2026-12-06 its `.git\hooks` held only samples, so
+   no hook runs there at all. The explicit check feeds the guard the same
+   update record a pre-push hook would; any `BLOCKED` line stops the
+   promotion. Server-side, the `main` ruleset and the owner's review are the
+   gate that does not depend on staging's hooks.
 6. **Open the PR into `main`** -- the canonical PR target. Body: the
    development commit promoted, the gating results of steps 3, 3a and 3b
    (build, `REGRESSION CURATED SUITE` count, closure-check output, which must
    be empty), the step 4 drift audit, and the Windows+WSL build check. The
    owner merges with a merge commit; once the `main` ruleset is active nothing
-   else moves `main`. After the merge, `git switch main` and
-   `git merge --ff-only origin/main` in `C:\x64base`.
+   else moves `main`. After the merge, in `C:\x64base`: `git fetch origin
+   main` (the fetch before the push predates the merge), `git switch main`,
+   `git merge --ff-only origin/main`.
 
 ## 6. Drift audit (verification)
 
