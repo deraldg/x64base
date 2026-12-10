@@ -25,8 +25,10 @@ Known roles:
   C:\x64base     -> sterilized staging worktree; may push main only.
   D:\code\ccode_codex -> authorized linked checkout on codex/work; local only.
   linked worktree of D:\code\ccode on a topic branch cut from development ->
-      may commit, may push NOTHING (owner ruling 2026-12-09, AIF-186 M-a,
-      option A). See detect_development_topic_role for the conditions.
+      may commit, and may push ITS OWN lane branch only, for opening a pull
+      request into development (owner ruling 2026-12-10, branch-and-PR
+      workflow P5, reopening AIF-186 M-a). Never development, never main,
+      never a tag. See detect_development_topic_role for the conditions.
   a clone whose LOCAL config sets x64base.role=development -> the same
       development contract at another path (the travelling card clone). See
       detect_declared_clone_role for the three conditions.
@@ -91,6 +93,10 @@ class RepositoryRole:
     # unaffected.
     branch_cut: bool = False
     local_only: bool = False
+    # True only for a lane branch cut from development (development-topic).
+    # Like branch_cut, every pushed commit is re-checked, here for
+    # development-only history -- see validate_push_updates.
+    topic_branch: bool = False
 
 
 DEVELOPMENT_ROLE = RepositoryRole(
@@ -326,6 +332,47 @@ def carries_development(root: str, sha: str) -> bool | None:
 
 
 RESERVED_BRANCHES = ("", "main", "development", "codex/work")
+# Prefixes a lane branch may not take: staging's promotion branches.
+RESERVED_TOPIC_PREFIXES = ("promote/", "promotion/")
+
+
+def is_lane_branch_name(branch: str) -> bool:
+    """A lane branch is `<agent>/<lane>`: one slash at least, not reserved."""
+    if branch in RESERVED_BRANCHES or "/" not in branch:
+        return False
+    if branch.startswith("/") or branch.endswith("/"):
+        return False
+    return not branch.startswith(RESERVED_TOPIC_PREFIXES)
+
+
+def carries_development_only_history(root: str, sha: str) -> bool:
+    """True when `sha` shares development history that main does not have.
+
+    The merge-base of `sha` and development must exist and must NOT be an
+    ancestor of origin/main. A commit cut from main fails, so a development
+    lane branch can never carry main-only history toward development, and the
+    branch-cut role and this one never both claim one commit. Fails closed:
+    no development ref, or any git error, answers False.
+    """
+    for ref in ("refs/heads/development", "refs/remotes/origin/development"):
+        if not ref_exists(root, ref):
+            continue
+        result = subprocess.run(
+            ["git", "-C", root, "merge-base", ref, sha],
+            capture_output=True, text=True,
+        )
+        base = result.stdout.strip()
+        if result.returncode != 0 or not base:
+            continue
+        # Not ref_is_ancestor(): `base` is a bare commit id, not a ref.
+        if ref_exists(root, "refs/remotes/origin/main") and subprocess.run(
+            ["git", "-C", root, "merge-base", "--is-ancestor", base,
+             "refs/remotes/origin/main"],
+            capture_output=True,
+        ).returncode == 0:
+            return False
+        return True
+    return False
 
 
 def detect_development_topic_role(root: str, branch: str) -> RepositoryRole | None:
@@ -338,14 +385,22 @@ def detect_development_topic_role(root: str, branch: str) -> RepositoryRole | No
     there was --no-verify -- the outcome detect_branch_cut_role's docstring
     calls the worst available.
 
-    LOCAL ONLY: the role may commit and may push NOTHING, branch, tag or
-    deletion, exactly like codex-local. Publication is unchanged: the branch is
-    merged into development in D:\\code\\ccode and pushed from there under the
-    development role. ALL of these must hold:
+    WIDENED 2026-12-10, owner ruling (branch-and-PR workflow, P5): the role
+    may now push ITS OWN lane branch, so the lane can open a pull request into
+    development and the owner merges it on GitHub. It still may push no other
+    branch, no tag and no deletion, and every pushed commit must carry
+    development-only history (validate_push_updates re-checks each one, the
+    PR #13 lesson). Before this ruling the role was LOCAL ONLY, like
+    codex-local, and the branch was merged into development in D:\\code\\ccode.
+    Workflow: docs/maintenance/AI_LANE_BRANCH_PR_WORKFLOW_V1.md.
+
+    ALL of these must hold:
 
       1. `root` is not the reserved Codex root (that path has its own role and
          must never fall through to a broader one).
-      2. The branch is not main, development or codex/work.
+      2. The branch is a lane name, `<agent>/<lane>`: not main, development
+         or codex/work, at least one slash, and not under promote/ or
+         promotion/ (staging's prefixes). See is_lane_branch_name.
       3. `root` is a LINKED worktree whose parent is the development root or a
          declared development clone. A staging parent, a stray clone, or the
          main worktree itself is refused.
@@ -356,9 +411,9 @@ def detect_development_topic_role(root: str, branch: str) -> RepositoryRole | No
          branch. The merge-base, not the development tip, keeps the role valid
          after development moves on, as the codex-local check does. When
          origin/main is absent the main-history test cannot run; the branch
-         still needs a merge-base with local development, and still cannot push.
+         still needs a merge-base with local development.
     """
-    if branch in RESERVED_BRANCHES or is_codex_root(root):
+    if not is_lane_branch_name(branch) or is_codex_root(root):
         return None
     parent = linked_worktree_parent(root)
     if parent is None:
@@ -384,8 +439,8 @@ def detect_development_topic_role(root: str, branch: str) -> RepositoryRole | No
         name="development-topic",
         root=root,
         required_branch=branch,
-        allowed_remote_branch="",
-        local_only=True,
+        allowed_remote_branch=branch,
+        topic_branch=True,
     )
 
 
@@ -614,9 +669,9 @@ def validate_push_updates(
             # A tag is the same trap wearing a different hat: "it is a tag" says
             # nothing about which commit it names. Every pushed object must earn
             # its own passage.
-            if role.branch_cut:
+            if role.branch_cut or role.topic_branch:
                 errors.append(
-                    f"a branch-cut role may not push tags: {remote_ref}"
+                    f"a {role.name} role may not push tags: {remote_ref}"
                 )
                 continue
             if not root:
@@ -704,6 +759,25 @@ def validate_push_updates(
                 errors.append(
                     f"branch-cut push carries development history; "
                     f"{local_ref} -> {remote_ref} is forbidden"
+                )
+                continue
+
+        # A development lane branch: the same per-commit rule, the other way
+        # round. HEAD earned the role; each pushed commit must itself carry
+        # development-only history, so `git push origin main:claude/x` from a
+        # lane worktree cannot open a PR that drags main history into
+        # development.
+        if role.topic_branch:
+            if not root:
+                errors.append(
+                    "development-topic role cannot validate a push without a "
+                    "repository root"
+                )
+                continue
+            if not carries_development_only_history(root, local_sha):
+                errors.append(
+                    f"lane push must carry development-only history; "
+                    f"{local_ref} -> {remote_ref} does not (failing closed)"
                 )
                 continue
 

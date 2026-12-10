@@ -644,7 +644,9 @@ class DevelopmentTopicWorktreeTests(unittest.TestCase):
     def test_topic_worktree_cut_from_development_may_commit(self):
         role = guard.detect_development_topic_role(str(self.wt_topic), "endian/dbf-header")
         self.assertIsNotNone(role)
-        self.assertTrue(role.local_only)
+        self.assertFalse(role.local_only)
+        self.assertTrue(role.topic_branch)
+        self.assertEqual(role.allowed_remote_branch, "endian/dbf-header")
         self.assertEqual(guard.validate_worktree(role, "endian/dbf-header"), [])
         self.assertTrue(guard.validate_worktree(role, "development"))
 
@@ -654,16 +656,62 @@ class DevelopmentTopicWorktreeTests(unittest.TestCase):
         self.assertIsNotNone(
             guard.detect_development_topic_role(str(self.wt_topic), "endian/dbf-header"))
 
-    def test_topic_role_may_push_nothing(self):
+    def _sha(self, cwd, rev="HEAD"):
+        return subprocess.run(["git", "-C", str(cwd), "rev-parse", rev],
+                              check=True, capture_output=True, text=True).stdout.strip()
+
+    def test_topic_role_may_push_its_own_lane_branch(self):
+        """Owner ruling 2026-12-10 (P5): a lane may push its own branch for a PR."""
+        self._commit(self.wt_topic, "t.txt", "topic work")
         role = guard.detect_development_topic_role(str(self.wt_topic), "endian/dbf-header")
-        for target in ("refs/heads/endian/dbf-header", "refs/heads/development",
-                       "refs/heads/main", "refs/tags/v9.9.9"):
-            for sha in ("1" * 40, guard.ZERO_SHA):
-                errors = guard.validate_push_updates(
-                    role, [("HEAD", sha, target, guard.ZERO_SHA)])
-                self.assertTrue(errors)
-                self.assertIn("development-topic", errors[0])
-        self.assertTrue(guard.validate_push_updates(role, []))
+        sha = self._sha(self.wt_topic)
+        self.assertEqual(guard.validate_push_updates(
+            role, [("refs/heads/endian/dbf-header", sha,
+                    "refs/heads/endian/dbf-header", guard.ZERO_SHA)],
+            root=str(self.wt_topic)), [])
+
+    def test_topic_role_may_push_nothing_else(self):
+        role = guard.detect_development_topic_role(str(self.wt_topic), "endian/dbf-header")
+        sha = self._sha(self.wt_topic)
+        for target in ("refs/heads/development", "refs/heads/main",
+                       "refs/heads/endian/other", "refs/tags/v9.9.9"):
+            with self.subTest(target=target):
+                self.assertTrue(guard.validate_push_updates(
+                    role, [("HEAD", sha, target, guard.ZERO_SHA)],
+                    root=str(self.wt_topic)))
+        self.assertTrue(guard.validate_push_updates(
+            role, [("(delete)", guard.ZERO_SHA,
+                    "refs/heads/endian/dbf-header", sha)],
+            root=str(self.wt_topic)))
+
+    def test_topic_push_without_root_fails_closed(self):
+        role = guard.detect_development_topic_role(str(self.wt_topic), "endian/dbf-header")
+        self.assertTrue(guard.validate_push_updates(
+            role, [("HEAD", self._sha(self.wt_topic),
+                    "refs/heads/endian/dbf-header", guard.ZERO_SHA)]))
+
+    def test_explicit_refspec_cannot_smuggle_main_into_a_lane(self):
+        """`git push origin origin/main:endian/dbf-header` must be refused."""
+        role = guard.detect_development_topic_role(str(self.wt_topic), "endian/dbf-header")
+        main_sha = self._sha(self.wt_topic, "refs/remotes/origin/main")
+        errors = guard.validate_push_updates(
+            role, [("refs/remotes/origin/main", main_sha,
+                    "refs/heads/endian/dbf-header", guard.ZERO_SHA)],
+            root=str(self.wt_topic))
+        self.assertTrue(errors)
+        self.assertIn("development-only history", errors[0])
+
+    def test_lane_branch_names(self):
+        for ok in ("claude/aif-187-x", "endian/dbf-header", "codex/mw-0"):
+            self.assertTrue(guard.is_lane_branch_name(ok), ok)
+        for bad in ("", "main", "development", "codex/work", "topic",
+                    "promote/2026-12-10", "promotion/x", "/x", "x/"):
+            self.assertFalse(guard.is_lane_branch_name(bad), bad)
+
+    def test_unprefixed_branch_is_not_a_topic(self):
+        self.assertIsNone(guard.detect_development_topic_role(str(self.wt_topic), "topic"))
+        self.assertIsNone(
+            guard.detect_development_topic_role(str(self.wt_topic), "promote/2026-12-10"))
 
     def test_branch_cut_from_main_is_not_a_topic(self):
         """Mutual exclusion with the branch-cut role (condition 4)."""

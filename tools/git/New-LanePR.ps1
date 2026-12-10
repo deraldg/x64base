@@ -1,0 +1,231 @@
+# @dottalk.file v1
+# subsystem: coordination
+# layer: helper
+# owns: landing a lane as a pull request: worktree from origin/development, copy the named files, commit, gate table, push the lane branch, open the PR
+# project: project.x64base.runtime
+# lane: AIF-082
+# owner: member.derald
+# status: candidate
+# entry: pwsh -NoProfile -File tools/git/New-LanePR.ps1 -Lane <agent>/<lane> -Files ... -MessageFile ... -DryRun
+# invoked_by: commit scripts handed to the maintainer; Grimwood agents
+<#
+.SYNOPSIS
+  Land a lane as a pull request into development (branch-and-PR workflow,
+  owner ruling 2026-12-10; docs/maintenance/AI_LANE_BRANCH_PR_WORKFLOW_V1.md).
+
+.DESCRIPTION
+  Replaces "commit on development in D:\code\ccode and push development".
+  The edited files stay where they were written (the shared tree, by default);
+  this script carries ONLY the named files into the lane's own worktree, so
+  another session's staged or dirty work can never ride along.
+
+    1. Takes the conch on the shared tree (locks, half-done ops, branch).
+    2. Fetches origin/development.
+    3. Creates (or reuses) the lane worktree under -WorktreeRoot, on branch
+       -Lane cut from origin/development.
+    4. Takes the conch again on the lane worktree with -Lane (lane name, linked
+       worktree).
+    5. Copies each -Files path from -Source into the worktree, removes each
+       -Delete path, and stages exactly those (Assert-StagedOnly before and
+       after).
+    6. Commits. The managed pre-commit hook runs the role guard and
+       prepush_gate.py, as on development.
+    7. Builds the PR body with tools/git/pr_gate_table.py. A red gate STOPS
+       here: the commit stays local and nothing is pushed.
+    8. Pushes the lane branch (the pre-push hook checks the development-topic
+       role) and opens the PR with gh, assigned to the owner. Without gh it
+       prints the compare URL and the body file instead.
+
+  -PushOnly resumes after a red gate was fixed: the lane worktree already
+  holds the commits, so it skips steps 3 to 6 and runs the gate, the push and
+  the PR. -Files and -Delete are then not needed.
+
+  -DryRun stops after step 4's checks and prints the plan: worktree, branch,
+  each file with its size, the commit message, the PR title. It creates no
+  worktree and writes nothing.
+
+  Merging the PR is the owner's approval. After the merge run
+  tools/git/Sync-Development.ps1 to bring D:\code\ccode up to date.
+
+.EXAMPLE
+  pwsh -NoProfile -File D:\code\ccode\tools\git\New-LanePR.ps1 `
+    -Lane 'claude/aif-187-ollama-rulings' -Aif 'AIF-187' `
+    -Files 'docs/maintenance/X.md','labtalk/registries/projects.yaml' `
+    -MessageFile "$env:TEMP\aif187_msg.txt" -DryRun
+#>
+[CmdletBinding()]
+param(
+  [Parameter(Mandatory)][string]$Lane,
+  [string[]]$Files = @(),
+  [string[]]$Delete = @(),
+  [string]$Message,
+  [string]$MessageFile,
+  [string]$Title,
+  [string]$Aif = '',
+  [string]$Notes = '',
+  [string]$NotesFile,
+  [string[]]$GateRow = @(),
+  [string]$Source = 'D:\code\ccode',
+  [string]$WorktreeRoot = 'D:\code\ccode.worktrees',
+  [string]$Base = 'development',
+  [string]$Owner = 'deraldg',
+  [string]$RepoSlug = 'deraldg/x64base',
+  [switch]$PushOnly,
+  [switch]$DryRun
+)
+
+$env:GIT_PAGER = 'cat'
+. (Join-Path $Source 'tools/git/Assert-GitReady.ps1')
+
+if ($MessageFile) { $Message = Get-Content -LiteralPath $MessageFile -Raw }
+if ($PushOnly -and [string]::IsNullOrWhiteSpace($Message)) {
+  $wt0 = Join-Path $WorktreeRoot ($Lane -replace '[\\/]', '-')
+  if (Test-Path -LiteralPath $wt0) { $Message = (git -C $wt0 log -1 --format=%B) -join "`n" }
+}
+if ([string]::IsNullOrWhiteSpace($Message)) { throw 'STOP: give -Message or -MessageFile.' }
+if ($NotesFile) { $Notes = Get-Content -LiteralPath $NotesFile -Raw }
+if (-not $Title) { $Title = ($Message -split "`r?`n")[0].Trim() }
+if (-not (Test-LaneBranchName $Lane)) {
+  throw "STOP: '$Lane' is not a lane branch. Use <agent>/<lane>, for example claude/aif-187-ollama-rulings."
+}
+
+# `pwsh -File` passes `-Files a,b` as ONE string, so split on commas here.
+$norm = { param($p) ($p -replace '\\', '/').Trim().TrimStart('/') }
+$Files = @($Files | ForEach-Object { $_ -split ',' } | Where-Object { $_.Trim() } | ForEach-Object { & $norm $_ })
+$Delete = @($Delete | ForEach-Object { $_ -split ',' } | Where-Object { $_.Trim() } | ForEach-Object { & $norm $_ })
+if (-not $PushOnly -and $Files.Count -eq 0 -and $Delete.Count -eq 0) { throw 'STOP: name at least one -Files or -Delete path (or use -PushOnly).' }
+$all = @($Files + $Delete)
+
+$py = Join-Path $Source '.venv312/Scripts/python.exe'
+if (-not (Test-Path -LiteralPath $py)) { $py = 'python' }
+$gh = Get-Command gh -ErrorAction SilentlyContinue
+
+# 1. The shared tree: a worktree add writes to its .git, so take its conch.
+Assert-GitReady -Repo $Source -Branch $Base
+git -C $Source fetch --quiet origin $Base
+$baseRef = "origin/$Base"
+$baseSha = (git -C $Source rev-parse --short $baseRef).Trim()
+
+# 2. Every named file must exist in the source tree (deletes must not).
+$missing = @($Files | Where-Object { -not (Test-Path -LiteralPath (Join-Path $Source $_) -PathType Leaf) })
+if ($missing.Count -gt 0) { throw ("STOP: not found in ${Source}:`n" + ($missing | ForEach-Object { "  $_" } | Out-String)) }
+
+$wt = Join-Path $WorktreeRoot ($Lane -replace '[\\/]', '-')
+$PSNativeCommandUseErrorActionPreference = $false
+git -C $Source show-ref --verify --quiet "refs/heads/$Lane"; $branchExists = ($LASTEXITCODE -eq 0)
+$PSNativeCommandUseErrorActionPreference = $true
+
+Write-Host ''
+Write-Host "lane      : $Lane"
+Write-Host "worktree  : $wt $(if (Test-Path -LiteralPath $wt) { '(exists, reused)' } elseif ($branchExists) { '(new, on existing local branch)' } else { "(new, cut from $baseRef @ $baseSha)" })"
+Write-Host "title     : $Title"
+Write-Host "AIF       : $(if ($Aif) { $Aif } else { '(none given)' })"
+Write-Host "gh        : $(if ($gh) { $gh.Source } else { 'NOT FOUND -- the script will print the compare URL instead' })"
+Write-Host 'files     :'
+foreach ($f in $Files) { Write-Host ('  copy    {0}  ({1} bytes)' -f $f, (Get-Item -LiteralPath (Join-Path $Source $f)).Length) }
+foreach ($f in $Delete) { Write-Host "  delete  $f" }
+Write-Host '--- commit message ---'
+Write-Host $Message.TrimEnd()
+Write-Host '----------------------'
+
+if ($DryRun) {
+  Write-Host 'DRY RUN OK: no worktree created, nothing copied, committed or pushed.'
+  return
+}
+
+# 3. The lane worktree.
+if ($PushOnly) {
+  if (-not (Test-Path -LiteralPath $wt)) { throw "STOP: -PushOnly needs the lane worktree, and $wt does not exist." }
+  Assert-GitReady -Repo $wt -Branch $Lane -Lane
+} else {
+  if (-not (Test-Path -LiteralPath $wt)) {
+    New-Item -ItemType Directory -Force -Path $WorktreeRoot | Out-Null
+    if ($branchExists) { git -C $Source worktree add $wt $Lane }
+    else { git -C $Source worktree add --no-track -b $Lane $wt $baseRef }
+  }
+  Assert-GitReady -Repo $wt -Branch $Lane -Lane
+
+  # 4. Carry exactly the named files.
+  [void](Assert-StagedOnly -Allowed $all -Label 'lane, before add')
+  foreach ($f in $Files) {
+    $dst = Join-Path $wt $f
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dst) | Out-Null
+    Copy-Item -LiteralPath (Join-Path $Source $f) -Destination $dst -Force
+  }
+  if ($Files.Count -gt 0) { git -C $wt add -- $Files }
+  foreach ($f in $Delete) {
+    if (Test-Path -LiteralPath (Join-Path $wt $f)) { git -C $wt rm -q -- $f }
+  }
+  [void](Assert-StagedOnly -Allowed $all -Label 'lane, after add')
+
+  $PSNativeCommandUseErrorActionPreference = $false
+  git -C $wt diff --cached --quiet; $nothing = ($LASTEXITCODE -eq 0)
+  $PSNativeCommandUseErrorActionPreference = $true
+  if ($nothing) { throw "STOP: the named files are identical to $Lane already; nothing to commit." }
+
+  # 5. Commit (pre-commit hook: role guard + prepush_gate).
+  $msgFile = Join-Path ([System.IO.Path]::GetTempPath()) ("lane_msg_{0}.txt" -f ([guid]::NewGuid().ToString('N')))
+  Set-Content -LiteralPath $msgFile -Value $Message -Encoding utf8NoBOM
+  git -C $wt commit -q -F $msgFile
+  git -C $wt --no-pager log -1 --format='committed %h %s'
+}
+
+# 6. Gate table. A red gate stops before the push.
+$table = Join-Path ([System.IO.Path]::GetTempPath()) ("lane_gate_{0}.md" -f ([guid]::NewGuid().ToString('N')))
+$gateArgs = @((Join-Path $Source 'tools/git/pr_gate_table.py'), '--base', $baseRef)
+foreach ($r in $GateRow) { $gateArgs += @('--row', $r) }
+Push-Location -LiteralPath $wt
+try {
+  $PSNativeCommandUseErrorActionPreference = $false
+  $tableText = & $py @gateArgs
+  $gateRc = $LASTEXITCODE
+  $PSNativeCommandUseErrorActionPreference = $true
+} finally { Pop-Location }
+$tableText | Write-Host
+if ($gateRc -ne 0) {
+  throw "STOP: the gate is red (exit $gateRc). The commit is in $wt on $Lane and was NOT pushed. Fix it there, commit again there, and re-run with -PushOnly."
+}
+
+# 7. PR body.
+$bodyFile = Join-Path ([System.IO.Path]::GetTempPath()) ("lane_pr_{0}.md" -f ([guid]::NewGuid().ToString('N')))
+$msgBody = (($Message -split "`r?`n") | Select-Object -Skip 1) -join "`n"
+$fileList = @(git -C $wt -c core.quotePath=false diff --name-status "$baseRef...HEAD" |
+  ForEach-Object { $f = $_ -split "`t"; "- $($f[0]) ``$($f[-1])``" })
+$body = @(
+  "Lane ``$Lane``$(if ($Aif) { ", $Aif" }). **Do not merge without owner review.**",
+  '',
+  '## What and why',
+  $(if ($msgBody.Trim()) { $msgBody.Trim() } else { $Title }),
+  '',
+  '## Gate results',
+  ($tableText -join "`n"),
+  '',
+  '## Files',
+  ($fileList -join "`n"),
+  '',
+  '## Notes for the reviewer',
+  $(if ($Notes.Trim()) { $Notes.Trim() } else { '- None.' }),
+  '',
+  'Merge with a merge commit (the only method enabled), so the commit hashes cited in docs survive. After merging, run tools/git/Sync-Development.ps1 on Grimwood.'
+) -join "`n"
+Set-Content -LiteralPath $bodyFile -Value $body -Encoding utf8NoBOM
+
+# 8. Push the lane branch, open the PR.
+git -C $wt push -u origin $Lane
+if ($gh) {
+  $PSNativeCommandUseErrorActionPreference = $false
+  $existing = (& gh pr list --repo $RepoSlug --head $Lane --state open --json url --jq '.[0].url' 2>$null)
+  $PSNativeCommandUseErrorActionPreference = $true
+  if ($existing) {
+    Write-Host "PR already open, branch updated: $existing"
+  } else {
+    $url = (& gh pr create --repo $RepoSlug --base $Base --head $Lane --title $Title --body-file $bodyFile).Trim()
+    Write-Host "PR opened: $url"
+    $PSNativeCommandUseErrorActionPreference = $false
+    & gh pr edit $url --add-assignee $Owner 2>$null | Out-Null
+    $PSNativeCommandUseErrorActionPreference = $true
+  }
+} else {
+  Write-Host "gh not found. Open the PR here: https://github.com/$RepoSlug/compare/$Base...$Lane`?expand=1"
+  Write-Host "PR body: $bodyFile"
+}

@@ -1,47 +1,26 @@
-# Pull Request
+<!--
+Lane pull request into development (docs/maintenance/AI_LANE_BRANCH_PR_WORKFLOW_V1.md).
+tools/git/New-LanePR.ps1 fills this in for you; by hand, keep the headings.
+Branch name: <agent>/<lane>, for example claude/aif-187-ollama-rulings.
+-->
 
-> **Title format (Conventional Commits):** `type(scope)!: short summary`
-> Examples: `feat(cli): add BROWSETUI edit mode`, `fix(index): correct SEEK exact-match`
+Lane `<agent>/<lane>`, AIF-NNN. **Do not merge without owner review.**
 
-## Summary
-<!-- What and why. Keep it tight. -->
+## What and why
 
-## Type
-- [ ] feat
-- [ ] fix
-- [ ] perf
-- [ ] refactor
-- [ ] docs
-- [ ] build/ci
-- [ ] chore
-- [ ] test
-- [ ] style
+## Gate results
+<!-- python tools/git/pr_gate_table.py --base origin/development, plus any
+     --row for the MSVC build, REGRESSION CURATED SUITE or a WSL build.
+     A row appears only when the lane actually ran it. -->
 
-## Scope (check all that apply)
-- [ ] CLI (DotTalk++)
-- [ ] TUI / Browse
-- [ ] Indexing / SEEK / LOCATE
-- [ ] Memo sidecar (.dtx)
-- [ ] Build scripts (PowerShell/CMake)
-- [ ] Python (pycrud / pydottalk)
-- [ ] Java Web UI (Spring Boot)
-- [ ] Other: _<what>_
+| Gate | Result | Key output | Exit |
+| --- | --- | --- | --- |
 
-## PDLC Checklist
-- [ ] Issue/Task ID referenced (e.g., #123)
-- [ ] Design doc or brief rationale included/linked (for non-trivial changes)
-- [ ] Tests added/updated (if applicable)
-- [ ] **CHANGELOG.md** updated under **[Unreleased]**
-- [ ] Docs updated (README/USAGE/help text)
+## Files
 
-## Breaking Changes?
-- [ ] Yes (document and bump version if needed)
-- [ ] No
+## Notes for the reviewer
+<!-- Anything uncommitted that the change depends on, facts not re-verified,
+     follow-ups, engine-core changes that had the owner's scope check. -->
 
-## Testing
-<!-- How did you test? Commands/logs, datasets, screenshots. -->
-
-## Notes for Release
-<!-- Anything maintainers should call out in release notes. -->
-
-Closes #
+Merge with a merge commit (the only method enabled). After merging, run
+tools/git/Sync-Development.ps1 on Grimwood.
