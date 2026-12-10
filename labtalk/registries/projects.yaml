@@ -81,11 +81,13 @@ projects:
     upstream_authority: project.x64base.runtime
     owning_lifecycle: dottalkpp_sdlc
     sdlc_lane: design
-    related_aifs: [AIF-187, AIF-052, AIF-097, AIF-183]
+    related_aifs: [AIF-187, AIF-052, AIF-097, AIF-183, AIF-189]
     lanes: [cloud_off_hardening, single_server, chat_config, api_chat, model_roster, local_rag, read_only_tools, agent_harness, other_hosts, chat_regression, teaching]
     docs:
       - docs/maintenance/X64BASE_OLLAMA_EXPANSION_SCOPING_V1.md
       - docs/ai-friendly/AI_BBS_M4_2_OLLAMA_AGENT_HARNESS_DESIGN_V1.md
+      - docs/maintenance/DOTTALK_AI_RFC_V1.md
+      - docs/ai-friendly/AI_MEMBER_ASSETS_SURVEY_V1.md
     notes: >-
       Owner 2026-12-10: expand the house Ollama integration (BBS CHAT bridge
       and the WSL model server, app.labtalk.afb). Local-only is the proposed
@@ -399,13 +401,14 @@ projects:
     owning_lifecycle: ai_systems_integration_sdlc
     sdlc_lane: design
     lanes: [cooperation_medium, session_exchange_guard, autonomous_match, member_connectors]
-    related_aifs: [AIF-083, AIF-086]
+    related_aifs: [AIF-083, AIF-086, AIF-188]
     pending_aif: session-exchange-guard (claim before any daemon source)
     docs:
       - docs/maintenance/BBS_SESSION_EXCHANGE_GUARD_LANE_V1.md
       - docs/maintenance/BBS_AGENCY_LEGS_LANE_V1.md
       - docs/ai-friendly/AGENCY_MODEL_V1.md
       - docs/ai-friendly/PSEUDO_CHAT_BOARD.md
+      - docs/maintenance/HOUSE_TALK_CONCEPT_RFC_V1.md
     proofs:
       - >-
         Autonomous hangman match "hangman-auto-01": WON (word DATABASE, 4
