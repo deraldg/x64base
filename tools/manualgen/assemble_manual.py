@@ -686,6 +686,11 @@ PUBLIC_RULES = (
     # shows the folder as a placeholder (the prose already says %ProgramData%).
     ("program-data", re.compile(r"\b[A-Za-z]:[\\/]ProgramData(?![A-Za-z0-9_.-])", re.I),
      lambda m: "<ProgramData>"),
+    # the standard install folder, as in `C:\Program Files\PowerShell\7\pwsh.exe`
+    # (64-bit PowerShell is required by the ODBC harness). Same reason as
+    # program-data: the site guard refuses every drive-letter path.
+    ("program-files", re.compile(r"\b[A-Za-z]:[\\/]Program Files(?: \(x86\))?(?![A-Za-z0-9_.-])", re.I),
+     lambda m: "<ProgramFiles(x86)>" if "(x86)" in m.group(0) else "<ProgramFiles>"),
     # a bare drive root, as in `cd E:\; git clone ...`
     ("drive-root", re.compile(r"\b[A-Za-z]:([\\/])(?=[;\s`'\"]|$)"),
      lambda m: "<drive>" + m.group(1)),
@@ -712,6 +717,18 @@ def redact_public_line(line, in_code):
                 text = text.replace("<", "&lt;").replace(">", "&gt;")
             return text
         line = pattern.sub(sub, line)
+    # A raw <br> inside a Markdown table cell (generated capability matrices
+    # use it to stack lines) is refused by the site's public-content guard,
+    # which allows no HTML-like token in a table row. The public copy joins
+    # the stacked lines with "; " instead; inline code is left alone.
+    if not in_code and re.match(r"\s*\|", line) and re.search(r"<br\s*/?>", line, re.I):
+        parts = re.split(r"(`[^`]*`)", line)
+        joined = [p if p.startswith("`") else re.sub(r"\s*<br\s*/?>\s*", "; ", p, flags=re.I)
+                  for p in parts]
+        new = "".join(joined)
+        if new != line:
+            hits.append("table-br")
+            line = new
     return line, hits
 
 

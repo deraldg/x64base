@@ -132,6 +132,30 @@ class PublicRedactionTests(unittest.TestCase):
         self.assertIn("`%ProgramData%\\x64base\\odbc\\x64base_odbc.dll`", out)
         self.assertEqual([r["rules"] for r in reps], [["program-data"]])
 
+    def test_program_files_literal_path(self) -> None:
+        # 2026-12-10: the ODBC harness chapter names 64-bit pwsh by full path.
+        doc = ("Run in PowerShell 7 (`C:\\Program Files\\PowerShell\\7\\pwsh.exe`):\n"
+               "```powershell\n"
+               "& 'C:\\Program Files\\PowerShell\\7\\pwsh.exe' -NoProfile -File x.ps1\n"
+               "& 'C:\\Program Files (x86)\\Tool\\t.exe'\n"
+               "```\n")
+        out, reps = self.redact(doc)
+        self.assertIn("(`<ProgramFiles>\\PowerShell\\7\\pwsh.exe`)", out)
+        self.assertIn("& '<ProgramFiles>\\PowerShell\\7\\pwsh.exe' -NoProfile", out)
+        self.assertIn("& '<ProgramFiles(x86)>\\Tool\\t.exe'", out)
+        self.assertEqual(len(reps), 3)
+
+    def test_table_br_joined_outside_code(self) -> None:
+        # The site guard refuses any HTML-like token in a Markdown table row.
+        doc = ("| a | nolmdb: 7/7 pass<br>lmdb: 7/7 pass<br/>probes: `x<br>y` |\n"
+               "Prose keeps <br> outside tables.\n"
+               "```\n| code | a<br>b |\n```\n")
+        out, reps = self.redact(doc)
+        self.assertIn("| a | nolmdb: 7/7 pass; lmdb: 7/7 pass; probes: `x<br>y` |\n", out)
+        self.assertIn("Prose keeps <br> outside tables.\n", out)
+        self.assertIn("| code | a<br>b |\n", out)
+        self.assertEqual([r["rules"] for r in reps], [["table-br"]])
+
     def test_retired_host(self) -> None:
         out, reps = self.redact("Domains such as `dottalk.com` and `derald.com` belong there.\n")
         self.assertNotIn("derald.com", out)
