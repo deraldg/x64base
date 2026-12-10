@@ -62,6 +62,7 @@ TREND_ROWS = 30
 
 sys.path.insert(0, str(HERE.parent / 'fullstack_docs'))
 import contract_inventory as ci  # noqa: E402
+import message_inventory as mi  # noqa: E402
 import source_census as sc  # noqa: E402
 
 e = lambda s: html.escape(str(s), quote=False)
@@ -93,7 +94,7 @@ def collect(root: Path, since: str) -> dict:
 
     files = sorted(contract_files | set(vol_in) | set(changed_cmd))
     headers = {f: header_fields(root, f) for f in files}
-    return dict(payload=p, cards=cards, vol=vol_in, no_contract=no_contract,
+    return dict(messages=collect_messages(root, since), payload=p, cards=cards, vol=vol_in, no_contract=no_contract,
                 vol_cards=voluntary_cards(root, vol_in, window),
                 files=files, headers=headers, window=window, since=since)
 
@@ -131,6 +132,20 @@ def examples(r: dict) -> list[str]:
     return s.get('EXAMPLES', []) + s.get('EXAMPLE', [])
 
 
+def collect_messages(root: Path, since: str) -> dict:
+    """Runtime messages in the same window (tools/fullstack_docs/message_inventory.py).
+
+    The commands-changed view and the messages-changed view are one view: a
+    command file that gained output text either routed it through the message
+    catalog or hard-coded it, and the catalog store either has it or does not.
+    A failure here is shown on the page, never allowed to sink the report.
+    """
+    try:
+        return {'ok': True, **mi.payload(root, since, True)}
+    except Exception as exc:  # noqa: BLE001 -- report, do not crash the daily run
+        return {'ok': False, 'reason': f'{type(exc).__name__}: {exc}'}
+
+
 def totals(d: dict) -> dict:
     cards, hdr = d['cards'], d['headers']
     present = [h for h in hdr.values() if h is not None]
@@ -142,7 +157,17 @@ def totals(d: dict) -> dict:
                 unregistered=sum(1 for r in cards if not r['registered']),
                 no_header=sum(1 for h in hdr.values() if h is None),
                 empty_lane=sum(1 for h in present if not h.get('lane')),
-                empty_owns=sum(1 for h in present if not h.get('owns')))
+                empty_owns=sum(1 for h in present if not h.get('owns')),
+                **message_totals(d['messages']))
+
+
+def message_totals(m: dict) -> dict:
+    if not m.get('ok'):
+        return {}
+    it, dr = m['inventory']['totals'], m['drift']
+    return dict(msg_drift=dr['count'], msg_missing=len(dr['missing_in_store']),
+                msg_stale=len(dr['stale_text_hash']), msg_literals=it['literals'],
+                msg_files_no_catalog=it['files_literals_no_catalog'])
 
 
 # ------------------------------------------------------------------ history
@@ -241,6 +266,47 @@ def render_card(r: dict, hdr: dict | None) -> str:
         f'<div class="kv">{kv_html}</div>{usage_html}{ex_html}</div>')
 
 
+def render_messages(m: dict) -> list[str]:
+    b = ['<h2>Messages in changed files</h2>']
+    if not m.get('ok'):
+        return b + [f'<div class="note">Not measured: {e(m.get("reason"))}</div>']
+    rows = [r for r in m['inventory']['files'] if not r['exempt']]
+    rows.sort(key=lambda r: (-r['literals'], r['path']))
+    dr = m['drift']
+    b.append('<div class="small dim" style="margin-bottom:8px">Each source file '
+             'committed in the window that prints text: how many catalog messages it '
+             'uses (<code>MessageId::</code>) and how many output strings it hard-codes. '
+             'Hard-coded text cannot be translated or audited. The count is a pattern '
+             'match (cout/cerr/out()/throw with a literal), so treat it as a ratchet, '
+             'not a census. Built by <code>message_inventory.py</code>.</div>')
+    if rows:
+        b.append('<table><tr><th>file</th><th>catalog refs</th><th>hard-coded</th>'
+                 '<th>last commit</th></tr>' + ''.join(
+                     f'<tr><td class="m small">{e(r["path"])}</td>'
+                     f'<td>{e(r["message_refs"])}</td><td>{e(r["literals"])}</td>'
+                     f'<td class="m small">{e(r.get("last_date", ""))}</td></tr>'
+                     for r in rows) + '</table>')
+    else:
+        b.append('<div class="note">No file that prints text was committed in the '
+                 'window.</div>')
+    b.append('<h2>Message store drift</h2>')
+    b.append(f'<div class="small dim" style="margin-bottom:8px">Compiled registry '
+             f'(<code>src/help/helpdata_messages.*</code>) against the catalog the engine '
+             f'loads (<code>dottalkpp/data/messaging</code>): {dr["registry_messages"]} '
+             f'against {dr["store_messages"]} messages, {len(dr["missing_in_store"])} '
+             f'missing in the store, {len(dr["stale_text_hash"])} stale text(s), '
+             f'{len(dr["unreferenced_ids"])} id(s) nothing references.</div>')
+    b.append('<table><tr><th>locale</th><th>registry</th><th>store</th>'
+             '<th>missing in store</th><th>untranslated</th></tr>' + ''.join(
+                 f'<tr><td class="m small">{e(loc)}</td><td>{e(v["registry"])}</td>'
+                 f'<td>{e(v["store"])}</td><td>{e(len(v["missing_in_store"]))}</td>'
+                 f'<td>{e(v["untranslated"])}</td></tr>'
+                 for loc, v in sorted(dr['locales'].items())) + '</table>')
+    for prefix, why in sorted(dr['exempt_surfaces'].items()):
+        b.append(f'<div class="note small">Exempt: <code>{e(prefix)}</code> -- {e(why)}</div>')
+    return b
+
+
 def render(root: Path, d: dict, t: dict, hist: list[dict], today: dt.date, now: str) -> str:
     css, theme = borrowed(root)
     p, cards = d['payload'], d['cards']
@@ -252,7 +318,8 @@ def render(root: Path, d: dict, t: dict, hist: list[dict], today: dt.date, now: 
            (t['no_contract'], 'cmd files with no contract'),
            (t['no_examples'], 'with no worked example'),
            (t['not_supported'], 'not supported'),
-           (t['empty_lane'], 'empty lane: header')]
+           (t['empty_lane'], 'empty lane: header'),
+           (t.get('msg_drift', '?'), 'message store drift')]
     b.append('<div class="grid">' + ''.join(
         f'<div class="kpi"><div class="n">{e(n)}</div><div class="l">{e(l)}</div></div>'
         for n, l in kpi) + '</div>')
@@ -320,14 +387,19 @@ def render(root: Path, d: dict, t: dict, hist: list[dict], today: dt.date, now: 
         b.append('<div class="note">Every file in the window has a header with '
                  '<code>lane:</code> and <code>owns:</code> filled.</div>')
 
+    b.extend(render_messages(d['messages']))
+
     b.append('<h2>Trend</h2>')
     if hist:
         b.append('<table><tr><th>day</th><th>files</th><th>contracts</th><th>no example</th>'
-                 '<th>voluntary</th><th>no contract</th><th>empty lane</th></tr>' + ''.join(
+                 '<th>voluntary</th><th>no contract</th><th>empty lane</th>'
+                 '<th>msg drift</th><th>hard-coded text</th></tr>' + ''.join(
                      f'<tr><td class="m small">{e(r.get("date"))}</td><td>{e(r.get("files"))}</td>'
                      f'<td>{e(r.get("contracts"))}</td><td>{e(r.get("no_examples"))}</td>'
                      f'<td>{e(r.get("voluntary"))}</td><td>{e(r.get("no_contract"))}</td>'
-                     f'<td>{e(r.get("empty_lane"))}</td></tr>'
+                     f'<td>{e(r.get("empty_lane"))}</td>'
+                     f'<td>{e(r.get("msg_drift", "--"))}</td>'
+                     f'<td>{e(r.get("msg_literals", "--"))}</td></tr>'
                      for r in reversed(hist[-TREND_ROWS:])) + '</table>')
     else:
         b.append('<div class="note">No recorded days yet; the scheduled <code>--daily</code> '

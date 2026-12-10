@@ -15,6 +15,7 @@ This runs them in one command:
   6b. metacollect is BUILT       -- Phase 5's exe must exist, not merely be fresh   [HARD]
   7. harvest freshness (E5)      -- the CANONICAL harvest matches the live HELP/META store [HARD]
   8. contract drift              -- every source usage contract is in the store, unchanged  [HARD]
+  8b. message drift              -- the message catalog store matches the compiled registry [advisory]
   9. site present-state          -- the website progress authority matches a fresh derivation [HARD]
   10b. check_diagram_matrix.py   -- promoted diagrams have a free-tool source; site columns real [HARD]
 
@@ -337,6 +338,23 @@ def main(argv=None):
         elif line is not None and rc not in (0, 2):
             print("     UNRUN -- unexpected exit (rc=%d). Not a pass." % rc)
             fails.append("contract drift: unexpected exit (rc=%d)" % rc)
+
+    # 8b. message drift: the message catalog store vs the compiled registry.
+    # ADVISORY until the store has been regenerated from the registry once
+    # (MSGMGR SYNC, planned 2026-12-09): measured that day it was 1,714 items
+    # behind, so a HARD step would block every push on a backlog no push can
+    # fix. Same verdict discipline as step 8: trust rc only after a verdict.
+    rc, out = _run([py, str(root / "tools/fullstack_docs/message_inventory.py"),
+                    "drift", "--source-root", str(root), "--limit", "5"])
+    line = next((l for l in out.splitlines()
+                 if l.startswith("MESSAGE DRIFT:")), None)
+    if line is None:
+        print("  8b. message drift: UNRUN -- no verdict (rc=%d) [advisory]" % rc)
+    else:
+        print("  8b. message drift: %s [advisory]" % line)
+        if rc == 2:
+            for l in out.splitlines()[1:]:
+                print("     %s" % l.strip())
 
     # 9. site present-state: the progress authority vs a fresh derivation (HARD)
     if a.site_root is None:

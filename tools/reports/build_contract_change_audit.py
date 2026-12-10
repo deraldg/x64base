@@ -310,6 +310,35 @@ def docs_citing(cites: dict, path: str) -> set:
     return out
 
 
+# ------------------------------------------------------------------ message drift
+def message_drift(root: Path, out_json: Path) -> dict:
+    """The compiled message registry against the active message store.
+
+    Same shape as store_drift(): report-only, the JSON is the record, and the
+    result stays out of 'counts' and the exit code (the messaging lane has its
+    own gate, tools/fullstack_docs/message_inventory.py drift).
+    """
+    r = subprocess.run([sys.executable, str(HERE.parent / 'fullstack_docs' /
+                                            'message_inventory.py'),
+                        'drift', '--source-root', str(root), '--report-only',
+                        '--out-json', str(out_json)],
+                       capture_output=True, text=True, encoding='utf-8',
+                       errors='replace', timeout=600)
+    if r.returncode != 0 or not out_json.exists():
+        return {'ran': False, 'reason': 'message_inventory.py drift exit %d: %s'
+                % (r.returncode, asc(r.stderr.strip()[-300:]))}
+    d = json.loads(out_json.read_text(encoding='utf-8'))['drift']
+    return {'ran': True, 'count': d['count'],
+            'registry': d['registry_messages'], 'store': d['store_messages'],
+            'missing_in_store': len(d['missing_in_store']),
+            'stale': len(d['stale_text_hash']),
+            'unreferenced': len(d['unreferenced_ids']),
+            'locales': {k: {'registry': v['registry'], 'store': v['store'],
+                            'untranslated': v['untranslated']}
+                        for k, v in d['locales'].items()},
+            'exempt': d['exempt_surfaces']}
+
+
 # ------------------------------------------------------------------ store drift
 def store_drift(root: Path, out_json: Path) -> dict:
     store = root / STORE
@@ -365,6 +394,10 @@ def audit(root: Path, ref: str, days: int, threshold: int, drift_json: Path | No
     drift = {'ran': False, 'reason': 'skipped (--no-drift)'}
     if with_drift and drift_json is not None:
         drift = store_drift(root, drift_json)
+    msg_drift = {'ran': False, 'reason': 'skipped (--no-drift)'}
+    if with_drift and drift_json is not None:
+        msg_drift = message_drift(root, drift_json.with_name(
+            drift_json.stem + '_messages.json'))
     drift_keys = set(drift.get('keys', []))
 
     files = []
@@ -463,6 +496,7 @@ def audit(root: Path, ref: str, days: int, threshold: int, drift_json: Path | No
         'files': files,
         'registry_missing': registry_missing,
         'drift': drift,
+        'message_drift': msg_drift,
         'commits': [{k: c[k] for k in ('hash', 'date', 'subject')} for c in commits],
         # AIF-181 slice 3. Report-only: kept out of 'counts', the summary line,
         # the history row and the exit code, so the C++ signal is unchanged.
@@ -587,6 +621,27 @@ def render_md(r: dict) -> str:
             out.append(', '.join('`%s`' % k for k in d['keys']))
     out.append('')
 
+    m = r.get('message_drift', {})
+    out += ['## Message store drift', '']
+    if not m.get('ran'):
+        out.append('Not measured: %s' % m.get('reason'))
+    else:
+        out.append('Measured by `message_inventory.py drift --report-only`: compiled '
+                   'registry %d message(s), store %d; %d missing in the store, %d stale '
+                   'text(s), %d id(s) nothing references; %d drift item(s) in all.'
+                   % (m['registry'], m['store'], m['missing_in_store'], m['stale'],
+                      m['unreferenced'], m['count']))
+        out.append('')
+        out.append('| locale | registry | store | untranslated |')
+        out.append('| --- | ---: | ---: | ---: |')
+        for loc, v in sorted(m['locales'].items()):
+            out.append('| %s | %d | %d | %d |' % (loc, v['registry'], v['store'],
+                                                v['untranslated']))
+        for prefix, why in sorted(m['exempt'].items()):
+            out.append('')
+            out.append('Exempt: `%s` -- %s' % (prefix, why))
+    out.append('')
+
     out += ['## Commits in window', '']
     for cm in r['commits']:
         out.append('- `%s` %s %s' % (cm['hash'], cm['date'], cm['subject']))
@@ -707,8 +762,10 @@ def main(argv=None) -> int:
         scratch.mkdir(parents=True, exist_ok=True)
         drift_json = scratch / '_contract_change_audit_drift.json'
         r = audit(root, a.ref, a.days, a.threshold, drift_json, not a.no_drift)
-        if drift_json.exists():
-            drift_json.unlink()
+        for scratch_json in (drift_json, drift_json.with_name(
+                drift_json.stem + '_messages.json')):
+            if scratch_json.exists():
+                scratch_json.unlink()
         md = render_md(r)
         js = json.dumps(r, indent=2, sort_keys=True, default=list)
         stamp = r['provenance']['generated'][:10]

@@ -910,6 +910,22 @@ def main() -> int:
                   "gatekeeper (OI-043), or the FILE belongs in EXEMPT_FILES with "
                   "a reason -- never the line in the baseline.")
 
+        # 5c-quinquies. MESSAGES -- the same ratchet for user-facing text.
+        # Wired 2026-12-09 (PT) on the owner's go ("dogfood it into our
+        # fullstack process"). The messaging lane went quiet on 2026-06-25 and
+        # nothing guarded it: by 2026-12-09 the catalog store was 326 messages
+        # behind the compiled registry and most new commands hard-coded their
+        # text. Two ratchets, one baseline (message_literals_baseline.txt):
+        # hard-coded output literals per file, and the message-store drift
+        # count. ADVISORY for the same reason as the two above.
+        rc = _run_portal_check(
+            "tools/staging/check_message_literals.py", [], (0, 1))
+        if rc == 1:
+            print("\n  ADVISORY -- user-facing text moved away from the message "
+                  "catalog (see above). NOT blocking. Route new output through "
+                  "MessageId (src/help/helpdata_messages.*), or, for a store "
+                  "drift, run MSGMGR SYNC once it exists.")
+
         # 5c-quater. THE x64 MEMO SLOT PREDICATE -- HARD, and hard on purpose.
         # R149 / AIF-172, wired 2026-10-20 on the owner's go.
         #

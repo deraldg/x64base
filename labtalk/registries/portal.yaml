@@ -294,6 +294,8 @@ sections:
         source: >-
           @dottalk.usage v1 blocks via tools/fullstack_docs/contract_inventory.py (git ls-files
           census, git log --since window) + @dottalk.file headers via source_census.py
+          + runtime messages via tools/fullstack_docs/message_inventory.py (compiled
+          registry vs the SYSTEM_MESSAGES store, hard-coded output per changed file)
         schedule: >-
           Daily 06:30 local via the DotTalkDailyReports scheduled task, window "7 days ago".
           Live view: http://localhost:3000/AI/contracts
