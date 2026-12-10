@@ -128,6 +128,7 @@ function Show-Status {
 function Install-House {
   # WSL: drop-in that reads the cloud choice from /etc/ollama/house.env.
   $dropIn = @'
+rm -rf "/etc/ollama"$'\r' 2>/dev/null; rm -f "/etc/ollama/house.env"$'\r' "/etc/systemd/system/ollama.service.d/house.conf"$'\r' 2>/dev/null
 mkdir -p /etc/systemd/system/ollama.service.d /etc/ollama
 cat > /etc/systemd/system/ollama.service.d/house.conf <<'EOF'
 # x64base AIF-187: cloud on/off is chosen at startup by tools/ollama/start_house_ollama.ps1
@@ -138,9 +139,12 @@ EOF
 [ -f /etc/ollama/house.env ] || echo 'OLLAMA_NO_CLOUD=1' > /etc/ollama/house.env
 systemctl daemon-reload
 echo "drop-in written"; cat /etc/systemd/system/ollama.service.d/house.conf; echo "house.env:"; cat /etc/ollama/house.env
+echo "carriage returns in house.conf: $(grep -c $'\r' /etc/systemd/system/ollama.service.d/house.conf)"
 '@
-  # piped on stdin so wsl.exe never re-quotes the embedded quotes
-  $dropIn | & wsl -u root -- bash -s
+  # Piped on stdin so wsl.exe never re-quotes the embedded quotes. PowerShell sends CRLF to a
+  # native pipe, so carriage returns are stripped on BOTH sides (bug found 2026-12-10: the first
+  # -Install wrote paths ending in a CR).
+  ($dropIn -replace "`r", '') | & wsl -u root -- bash -c "tr -d '\r' | bash -s"
   # Windows: the tray app's Startup shortcut is moved aside (not deleted) so it cannot take 11434 at logon.
   $startup = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Startup\Ollama.lnk'
   if (Test-Path $startup) {
