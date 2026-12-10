@@ -40,6 +40,28 @@ compared as multisets, with dates as YYYYMMDD and numbers within a cent.
 - **GAP**: SQLSEL refused, and the report names the SQL features the query needs. A gap is a
   lesson, not a failure. When a feature lands, the query turns PASS without any edit to the table.
 
+## Cores: a like-for-like comparison
+
+DuckDB is vectorized and uses every core by default. The engine began single-core and has not been
+tuned for many cores: `SET PARALLEL` is its only multi-core switch, it is OFF unless set (or env
+`DOTTALK_PARALLEL`), and SQLSEL spreads only the single-table filter pass over workers. Joins,
+aggregate math and sorting run on one core. So every report starts with three lines:
+
+- `CORES`: the logical CPU count of the machine.
+- `ENGINE`: the `SET PARALLEL STATUS` the run used and how many statements took parallel workers.
+- `DUCKDB`: the thread count of each DuckDB setting that was timed.
+
+Two options choose the settings:
+
+- `--engine-parallel OFF|ON|<n>` (default OFF): the `SET PARALLEL` value for the engine run.
+- `--duckdb-threads default,1` (the default): the DuckDB settings to time, a comma list of
+  `default` (all cores) and thread counts. Each setting must return the same rows, or the run stops.
+
+For the full picture, run the oracle twice, once with `--engine-parallel OFF` and once with
+`--engine-parallel ON`. Then compare engine OFF with DuckDB at 1 thread, and engine ON with DuckDB
+at its default. The report rewrites `sf0_01/proofs/oracle_report.txt` each time, so copy it aside
+between runs.
+
 Timings, whether the whole run or per query with `--per-query`, are never pass/fail. Each one gets
 the four-question write-up: why is it slower, can it be fixed, can it be improved, and why do
 other databases do better.

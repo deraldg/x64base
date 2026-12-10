@@ -25,6 +25,7 @@ import csv
 import hashlib
 import io
 import json
+import os
 import re
 import subprocess
 import sys
@@ -442,9 +443,13 @@ def oracle(a) -> int:
     db = sfdir / "duckdb" / "tpch.duckdb"
     proofs = sfdir / "proofs"
     proofs.mkdir(exist_ok=True)
-    opener = (sfdir / "scripts" / "open.dts").read_text(encoding="utf-8").splitlines() + ["SET TALK OFF"]
+    # Cores (owner, 2026-12-10): the engine began single-core and was never tuned for many cores,
+    # so every run records the core picture next to its timings. SET PARALLEL is the engine's only
+    # multi-core switch (default OFF); SQLSEL spreads just the single-table filter pass over workers.
+    opener = ((sfdir / "scripts" / "open.dts").read_text(encoding="utf-8").splitlines()
+              + [f"SET PARALLEL {a.engine_parallel}", "SET TALK OFF"])
     qs = list(all_queries())
-    lines = list(opener)
+    lines = list(opener) + ["SET PARALLEL STATUS"]
     for qid, _t, _e, sql, _d in qs:
         lines += [f"ECHO =={qid}", "SQLSEL " + sql]
     lines.append("ECHO ==END")
@@ -453,6 +458,21 @@ def oracle(a) -> int:
     raw, engine_s = run_engine(a, dts)
     (proofs / "oracle_engine_transcript.txt").write_text("\n".join(raw) + "\n", encoding="utf-8")
     got = parse(raw)
+    status = []
+    for l in raw:   # the SET echo and SET PARALLEL STATUS repeat lines; keep each once, drop the usage hint
+        if "SET PARALLEL:" in l:
+            l = l.strip(". ").split(" (SET PARALLEL DEFAULT")[0].strip()
+            if l not in status:
+                status.append(l)
+    parallel_used = sum(1 for l in raw if "access path -- parallel (workers=" in l)
+    settings = [t.strip() for t in a.duckdb_threads.split(",") if t.strip()] or ["default"]
+    duck_threads = {}
+    for t in settings:
+        prefix = "" if t == "default" else f"SET threads={int(t)}; "
+        try:
+            duck_threads[t] = duck(a.duckdb, db, prefix + "SELECT current_setting('threads')", "-csv").splitlines()[-1].strip()
+        except Exception as ex:   # report, never fail the run on the probe
+            duck_threads[t] = f"unknown ({ex})"
     per_query, open_s = {}, None
     if a.per_query:
         # Each query alone (open + one query) minus open alone; queries that did not answer are skipped.
@@ -465,15 +485,31 @@ def oracle(a) -> int:
                                encoding="utf-8")
                 _, s = run_engine(a, one)
                 per_query[qid] = max(0.0, s - open_s)
-    report, npass, nfail, ngap, duck_s = [], 0, 0, 0, 0.0
+    report, npass, nfail, ngap = [], 0, 0, 0
+    duck_s = {t: 0.0 for t in settings}
+    report.append(f"CORES: this machine has {os.cpu_count()} logical CPU(s).")
+    report.append(f"ENGINE: {'; '.join(status) or 'SET PARALLEL status not reported'} (asked: SET PARALLEL "
+                  f"{a.engine_parallel}); {parallel_used} statement(s) used parallel workers. SQLSEL spreads only "
+                  "the single-table filter pass over workers; joins, aggregate math and sorting run on one core.")
+    report.append("DUCKDB: " + "; ".join(f"run '{t}' = threads {duck_threads[t]}" for t in settings)
+                  + " (default = all cores; vectorized, multi-threaded)")
     for qid, title, expect, sql, dsql in qs:
-        t1 = time.perf_counter()
-        text = duck(a.duckdb, db, dsql, "-csv")
-        dq = time.perf_counter() - t1
-        duck_s += dq
-        want = [[norm(v) for v in r] for r in list(csv.reader(io.StringIO(text)))[1:]]
+        text, dq = None, {}
+        for t in settings:
+            prefix = "" if t == "default" else f"SET threads={int(t)}; "
+            t1 = time.perf_counter()
+            out_text = duck(a.duckdb, db, prefix + dsql, "-csv")
+            dq[t] = time.perf_counter() - t1
+            duck_s[t] += dq[t]
+            rows = [[norm(v) for v in r] for r in list(csv.reader(io.StringIO(out_text)))[1:]]
+            if text is None:
+                text, want = out_text, rows
+            elif not rows_match(rows, want)[0]:
+                # Float sums may differ in the last digits between thread counts; rows_match allows that.
+                raise RuntimeError(f"duckdb answers differ between thread settings for {qid}")
         have = got.get(qid, "refused: missing from transcript")
-        timing = f"; duckdb {dq * 1000:.0f} ms" + (f"; engine {per_query[qid] * 1000:.0f} ms" if qid in per_query else "")
+        timing = "".join(f"; duckdb{'' if t == 'default' else f' threads={t}'} {dq[t] * 1000:.0f} ms" for t in settings) \
+            + (f"; engine {per_query[qid] * 1000:.0f} ms" if qid in per_query else "")
         if isinstance(have, str):
             if expect in ("run",):
                 nfail += 1
@@ -496,7 +532,8 @@ def oracle(a) -> int:
         report.append(f"OPEN alone (open.dts, {tag}) {open_s:.2f} s; per-query engine times exclude it")
     report.append(f"TOTAL {npass} pass, {nfail} fail, {ngap} gap of {len(qs)}; correctness "
                   f"{'PASS' if nfail == 0 else 'FAIL'}; engine run (open + {len(qs)} queries) {engine_s:.1f} s; "
-                  f"duckdb {duck_s:.1f} s (includes {len(qs)} CLI starts)")
+                  + "; ".join(f"duckdb{'' if t == 'default' else f' threads={t}'} {duck_s[t]:.1f} s" for t in settings)
+                  + f" (each includes {len(qs)} CLI starts)")
     text = "\n".join(report)
     (proofs / "oracle_report.txt").write_text(text + "\n", encoding="utf-8")
     print(text)
@@ -511,6 +548,10 @@ def main() -> int:
     ap.add_argument("--engine", help="run this dottalkpp binary with --script instead of datarun.ps1")
     ap.add_argument("--per-query", action="store_true",
                     help="also time each answered query in its own engine run (open + query, minus open alone)")
+    ap.add_argument("--engine-parallel", default="OFF",
+                    help="SET PARALLEL value for the engine run: OFF (default, one core), ON, or 2..64")
+    ap.add_argument("--duckdb-threads", default="default,1",
+                    help="comma list of DuckDB thread settings to time: 'default' (all cores) and/or numbers")
     a = ap.parse_args()
     return gen(a) if a.mode == "gen" else oracle(a)
 
