@@ -1200,6 +1200,76 @@ bool hash_join_cell_present(const dottalk::TupleRow& row, std::size_t pos) {
     return pos < row.values.size() && !dottalk::is_null_cell(row.cell_kind(pos));
 }
 
+// ---- WHERE pushdown below INNER join stages (TPC-H-derived follow-up, 2026-12-10) ----
+//
+// The multi-join path joined EVERY source row and only then applied WHERE: in
+// TPC-H Q5 all 60,175 lineitems went through five stages before
+// `r.r_name = 'ASIA' AND o.o_orderdate >= ...` threw most of them away. When
+// every stage is INNER (or CROSS), a top-level AND term of WHERE that reads
+// columns of ONE source only is now applied to that source before the joins.
+// THE FULL WHERE STILL DECIDES EVERY JOINED ROW, exactly as before, so a pushed
+// term only drops rows the WHERE would have dropped anyway: AND is never TRUE
+// while one of its terms is FALSE or UNKNOWN, and the term reads the same cells
+// in the source row as in any joined row built from it. Not pushed: anything
+// under an OUTER join (a WHERE on the optional side would change the result);
+// a term whose field names do not all resolve to one source (ambiguous or
+// unknown names stay with the full WHERE, which reports them as before); a
+// term with an argument-less function such as RECNO() or DELETED(), which read
+// row fragments that differ between a source row and a joined row; and a term
+// that errors on a row -- that row is KEPT and judged by the full WHERE.
+void collect_and_conjuncts(const dottalk::expr::Expr* node, std::vector<const dottalk::expr::Expr*>& out) {
+    using namespace dottalk::expr;
+    if (const auto* b = dynamic_cast<const BoolBin*>(node)) {
+        if (b->op == BoolOp::AND) {
+            collect_and_conjuncts(b->lhs.get(), out);
+            collect_and_conjuncts(b->rhs.get(), out);
+            return;
+        }
+    }
+    if (node) out.push_back(node);
+}
+
+// Walks the node kinds collect_predicate_fields accepts (call it first).
+bool has_argless_call(const dottalk::expr::Expr* node) {
+    using namespace dottalk::expr;
+    if (!node) return false;
+    if (const auto* c = dynamic_cast<const FunctionCall*>(node)) {
+        if (c->args.empty()) return true;
+        for (const auto& a : c->args) if (has_argless_call(a.get())) return true;
+        return false;
+    }
+    if (const auto* c = dynamic_cast<const Cmp*>(node)) return has_argless_call(c->lhs.get()) || has_argless_call(c->rhs.get());
+    if (const auto* b = dynamic_cast<const BoolBin*>(node)) return has_argless_call(b->lhs.get()) || has_argless_call(b->rhs.get());
+    if (const auto* n = dynamic_cast<const Not*>(node)) return has_argless_call(n->inner.get());
+    if (const auto* a = dynamic_cast<const Arith*>(node)) return has_argless_call(a->lhs.get()) || has_argless_call(a->rhs.get());
+    return false;
+}
+
+// Which source a field name reads, resolved the way CiIndex resolves it over
+// the joined layout (full "alias.field" first, then a short name that must be
+// unique across every source). -1: unknown or ambiguous. Does not call
+// CiIndex::find, which records ambiguity for later diagnostics.
+int pushdown_owner(const std::string& name, const std::vector<std::vector<dottalk::TupleColumn>>& sources) {
+    const auto upper = [](std::string v) {
+        for (auto& c : v) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        return v;
+    };
+    const std::string want = upper(name);
+    for (std::size_t t = 0; t < sources.size(); ++t)
+        for (const auto& c : sources[t]) if (upper(c.name) == want) return static_cast<int>(t);
+    int owner = -1;
+    for (std::size_t t = 0; t < sources.size(); ++t) {
+        for (const auto& c : sources[t]) {
+            const auto dot = c.name.rfind('.');
+            const std::string short_name = dot == std::string::npos ? c.name : c.name.substr(dot + 1);
+            if (upper(short_name) != want) continue;
+            if (owner != -1) return -1;
+            owner = static_cast<int>(t);
+        }
+    }
+    return owner;
+}
+
 bool execute_multi_join(QueryExecution& execution, const std::string& select_list,
                         const std::string& from_clause,
                         const std::string& where_text,
@@ -1254,6 +1324,49 @@ bool execute_multi_join(QueryExecution& execution, const std::string& select_lis
         if (!materialize_join_source(execution, tables[i], source_columns[i], sources[i], error)) {
             diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << error << ".\n";
             return true;
+        }
+    }
+    // WHERE pushdown (see the note above collect_and_conjuncts).
+    if (!where_text.empty() &&
+        std::all_of(stages.begin(), stages.end(), [](const MultiJoinStage& st) {
+            return st.kind == JoinKind::Inner || st.kind == JoinKind::Cross;
+        })) {
+        auto pushed_where = dottalk::expr::compile_where(where_text);
+        if (pushed_where) {   // a WHERE that does not compile is reported by the full-WHERE step below
+            std::vector<const dottalk::expr::Expr*> terms;
+            collect_and_conjuncts(pushed_where.program.get(), terms);
+            std::vector<std::vector<const dottalk::expr::Expr*>> per_source(tables.size());
+            for (const auto* term : terms) {
+                std::vector<std::string> fields;
+                if (!collect_predicate_fields(term, fields) || fields.empty() || has_argless_call(term)) continue;
+                int owner = pushdown_owner(fields.front(), source_columns);
+                for (const auto& f : fields) {
+                    if (pushdown_owner(f, source_columns) != owner) { owner = -1; break; }
+                }
+                if (owner >= 0) per_source[static_cast<std::size_t>(owner)].push_back(term);
+            }
+            for (std::size_t t = 0; t < tables.size(); ++t) {
+                if (per_source[t].empty()) continue;
+                dottalk::exprglue::TupleViewContext push_ctx;
+                const std::size_t before = sources[t].size();
+                std::vector<dottalk::TupleRow> kept;
+                kept.reserve(before);
+                for (auto& row : sources[t]) {
+                    bool keep = true;
+                    for (const auto* term : per_source[t]) {
+                        const PredicateVerdict verdict = evaluate_tuple_predicate(term, row, push_ctx);
+                        if (verdict.state == PredicateState::False || verdict.state == PredicateState::Unknown) {
+                            keep = false;
+                            break;
+                        }
+                    }
+                    if (keep) kept.push_back(std::move(row));
+                }
+                sources[t] = std::move(kept);
+                diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: WHERE pushdown -- " << tables[t].alias
+                          << ": " << sources[t].size() << " of " << before << " row(s) kept before the joins ("
+                          << per_source[t].size() << " condition(s)); the full WHERE still decides every joined row.\n";
+            }
         }
     }
     std::vector<dottalk::TupleRow> rows = std::move(sources[0]);
