@@ -108,11 +108,11 @@ declared clone as well. Cloud threads still never run mutating git over the
 
 `main` and `development` are unrelated histories, so no PR from `development`
 into `main` can exist. Promotion keeps the staging overlay
-(`PROMOTION_PROCESS.md` section 5); its push becomes a `promote/YYYY-MM-DD`
-branch cut from `origin/main` in `C:\x64base` and a PR into `main` with the
-staging gates as the body. The role guard already permits that branch
-(`detect_branch_cut_role`). The `main` ruleset is added after that section is
-amended.
+(`PROMOTION_PROCESS.md` section 5); its push becomes a `promotion/YYYY-MM-DD`
+branch in `C:\x64base` and a PR into `main` with the staging gates as the
+body. The role guard's `staging-promotion` role permits exactly that branch
+(`staging_promotion_role`). The `main` ruleset is added once that section is
+merged.
 
 ## Codex
 

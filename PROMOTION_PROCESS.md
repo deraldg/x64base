@@ -94,9 +94,10 @@ Rules:
 
 Run from `D:\code\ccode` unless noted.
 
-1. **Land changes on `development`.** Commit real work to the `development`
-   branch. Never author directly in `C:\x64base`. Pushing `development` updates
-   the integration branch only; it does not publish to `main`.
+1. **Land changes on `development`.** Real work reaches `development` by a
+   merged lane pull request (branch-and-PR workflow, 2026-12-10). Never author
+   directly in `C:\x64base`. Updating `development` touches the integration
+   branch only; it does not publish to `main`.
 2. **Rebuild staging.** `tools/staging/rebuild-staging.ps1` is report-only
    unless `-Execute` (`rebuild-staging.ps1:477-480`). With `-Execute` it clones
    `github/main` into `C:\x64base` if there is no clone (`:222-237`); with
@@ -151,8 +152,31 @@ Run from `D:\code\ccode` unless noted.
    `dottalkpp/data/scripts/mcc/mcc_build_x64_lmdb.dts` in staging.
 4. **Drift audit (Section 6).** Confirm the only differences between development
    and `main` are intended promotions.
-5. **Commit + push from `C:\x64base`** to `main`.
-6. **Open PRs against `main`** — it is the canonical PR target.
+5. **Commit the overlay on a promotion branch and push THAT branch, never
+   `main`** (amended 2026-12-10, branch-and-PR workflow,
+   `docs/maintenance/AI_LANE_BRANCH_PR_WORKFLOW_V1.md`). In `C:\x64base`:
+
+       cd C:\x64base
+       $env:X64BASE_ALLOW_STAGING_BRANCH = '1'
+       git fetch origin main development
+       git switch -c promotion/YYYY-MM-DD
+       git add -- <the overlay paths reported by rebuild-staging>
+       git commit -m "Promote development @ <sha>: <summary>"
+       git push -u origin promotion/YYYY-MM-DD
+
+   The role guard gives staging the `staging-promotion` role on a
+   `promotion/*` branch (only with `X64BASE_ALLOW_STAGING_BRANCH=1`): it may
+   push its own branch only, every pushed commit must descend from
+   `origin/main`, and none may carry development history. The `git fetch
+   origin development` is required for that last check; without the ref the
+   push fails closed. Remove the variable afterwards.
+6. **Open the PR into `main`** -- the canonical PR target. Body: the
+   development commit promoted, the gating results of steps 3, 3a and 3b
+   (build, `REGRESSION CURATED SUITE` count, closure-check output, which must
+   be empty), the step 4 drift audit, and the Windows+WSL build check. The
+   owner merges with a merge commit; once the `main` ruleset is active nothing
+   else moves `main`. After the merge, `git switch main` and
+   `git merge --ff-only origin/main` in `C:\x64base`.
 
 ## 6. Drift audit (verification)
 

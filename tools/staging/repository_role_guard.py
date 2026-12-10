@@ -70,7 +70,7 @@ import os
 import re
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Iterable
 
@@ -494,6 +494,28 @@ def detect_branch_cut_role(root: str, branch: str) -> RepositoryRole | None:
     return RepositoryRole(
         name="branch-cut-from-main",
         root=root,
+        required_branch=branch,
+        allowed_remote_branch=branch,
+        branch_cut=True,
+    )
+
+
+def staging_promotion_role(branch: str) -> RepositoryRole:
+    """The staging role while it is on an authorized promotion/* branch.
+
+    ADDED 2026-12-10 (branch-and-PR workflow; PROMOTION_PROCESS.md section 5
+    step 5). Promotion to main is now a pull request: staging commits the
+    overlay on `promotion/YYYY-MM-DD` and pushes THAT branch, never main. The
+    role may push only its own branch, and it is a branch-cut role, so every
+    pushed commit must descend from origin/main and must not carry
+    development history (validate_push_updates). That needs a development
+    ref to compare against: run `git fetch origin development` in staging
+    first, or the push fails closed. Only reached with the explicit
+    X64BASE_ALLOW_STAGING_BRANCH=1 / --allow-staging-branch authorization.
+    """
+    return replace(
+        STAGING_ROLE,
+        name="staging-promotion",
         required_branch=branch,
         allowed_remote_branch=branch,
         branch_cut=True,
@@ -956,6 +978,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"repository-role-guard: BLOCKED: {error}", file=sys.stderr)
         return 2
     assert role is not None
+    if (role is STAGING_ROLE and allow_staging_branch
+            and branch.startswith("promotion/")):
+        role = staging_promotion_role(branch)
 
     if args.install_hooks:
         try:

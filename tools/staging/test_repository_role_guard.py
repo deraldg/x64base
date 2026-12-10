@@ -80,6 +80,21 @@ class RepositoryRoleGuardTests(unittest.TestCase):
             guard.validate_worktree(guard.STAGING_ROLE, "development")
         )
 
+    def test_promotion_branch_may_push_only_itself(self):
+        """2026-12-10: promotion to main is a PR from promotion/<date>."""
+        role = guard.staging_promotion_role("promotion/2026-12-10")
+        self.assertTrue(role.branch_cut)
+        self.assertEqual(role.allowed_remote_branch, "promotion/2026-12-10")
+        sha = "1" * 40
+        for target in ("refs/heads/main", "refs/heads/development",
+                       "refs/heads/promotion/other", "refs/tags/v9"):
+            with self.subTest(target=target):
+                self.assertTrue(guard.validate_push_updates(
+                    role, [("HEAD", sha, target, guard.ZERO_SHA)], root="/nonexistent"))
+        # Its own branch still needs ancestry proof: no repo here, so it fails closed.
+        self.assertTrue(guard.validate_push_updates(
+            role, [("HEAD", sha, "refs/heads/promotion/2026-12-10", guard.ZERO_SHA)]))
+
     def test_explicit_promotion_branch_is_narrow(self):
         self.assertEqual(
             guard.validate_worktree(

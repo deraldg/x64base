@@ -28,7 +28,9 @@
                                              untracked: moved to a backup folder)
          staged by anyone                 -> STOP
          different                        -> STOP
-    4. git merge --ff-only origin/development.
+    4. git merge --ff-only origin/development. If local development is AHEAD
+       of origin (commits never pushed) it stops first and prints how to land
+       them as a lane PR.
     5. -RemoveLane <name>: removes that lane's worktree and local branch, only
        when the branch is fully merged.
 
@@ -48,6 +50,22 @@ $env:GIT_PAGER = 'cat'
 Assert-GitReady -Repo $Repo -Branch $Branch
 git fetch --quiet origin $Branch
 $target = "origin/$Branch"
+
+# A shared tree AHEAD of origin cannot fast-forward. Its local commits are
+# not on GitHub, and once the development ruleset is on they reach it only
+# through a lane PR. Stop and say how, rather than merge locally.
+$ahead = [int](git rev-list --count "$target..HEAD")
+if ($ahead -gt 0) {
+  $lines = @("STOP: local $Branch has $ahead commit(s) that are not on ${target}:")
+  $lines += @(git --no-pager log --oneline "$target..HEAD" | ForEach-Object { "  $_" })
+  $lines += @(
+    'Land them as a lane PR first, then re-run this script:',
+    "  git worktree add -b derald/<lane> $WorktreeRoot\derald-<lane> HEAD",
+    '  git -C <that worktree> push -u origin derald/<lane>',
+    '  open the PR into development and merge it (merge commit).',
+    "After that merge, local $Branch is only behind, and this script fast-forwards it.")
+  throw ($lines -join [Environment]::NewLine)
+}
 
 $incoming = @(git -c core.quotePath=false diff --name-only HEAD $target)
 Write-Host "incoming  : $($incoming.Count) path(s) from $target ($((git rev-parse --short $target).Trim()))"
