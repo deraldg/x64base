@@ -1,7 +1,8 @@
 # X64BASE M365 (Microsoft Graph) command -- scoping V1
 
-- Status: DESIGN ONLY, no code. Background lane, no deadline. Rulings below await Derald.
-  Grok reviewed them 2026-12-09 (section 6.1); M-e and M-k amended in response.
+- Status: RULINGS APPROVED 2026-12-10 (Derald: all M-a..M-l as recommended, including the
+  amended M-e and M-k). Still no code. Background lane, no deadline; next step is slice S0.
+  Grok reviewed the rulings 2026-12-09 (section 6.1); M-e and M-k were amended in response.
 - Date: 2026-12-09 (PT). Author: Claude (M365 design thread). Requested by: Derald.
 - Origin: Grok's "minimal Graph command surface for the cmd_m365 stub" proposal, the
   coordinator's four concerns, and Derald's console output showing WEB and SMTP exist.
@@ -234,7 +235,10 @@ Runs in the project venv (`.venv312`) with `msal` (1.39.0 on PyPI 2026-09-17, MI
 | Helper missing | `M365: helper not found; set DOTTALK_M365_HELPER or install tools/m365` |
 | MSAL not installed | `M365: Python package msal is missing; pip install msal msal-extensions` |
 
-## 6. Rulings for Derald (all have a recommendation)
+## 6. Rulings (APPROVED 2026-12-10, all as recommended)
+
+Derald approved every ruling below as recommended on 2026-12-10, including the M-e and M-k
+amendments made after Grok's review. The Recommendation column is now the decision.
 
 | # | Question | Recommendation |
 |---|---|---|
