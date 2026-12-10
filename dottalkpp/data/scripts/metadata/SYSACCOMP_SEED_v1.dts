@@ -1,0 +1,80 @@
+* @dottalk.file v1
+* subsystem: metadata
+* layer: registry
+* owns: the SYSACCOMP accomplishments ledger and its SYSACCANCH anchor table, seeded from their import CSVs
+* project: project.x64base.runtime
+* lane: AIF-033
+* owner: member.derald
+* status: candidate
+* entry: ./datarun.ps1 -CommandLines 'DOTSCRIPT scripts/metadata/SYSACCOMP_SEED_v1.dts'
+* invoked_by: tools/fullstack_docs/accomplishments.py seed
+&& SYSACCOMP_SEED_v1.dts
+&&
+&& Seeds the accomplishments ledger: the one record of what the project has
+&& shipped, which every news surface (the site working log, write-ups, roadmap
+&& and Pinocchio rows) is a view of.
+&&     SYSACCOMP   one row per accomplishment (date, kind, proof state, plain text)
+&&     SYSACCANCH  one row per checkable anchor (a commit, tag or regression spec)
+&&
+&& The CSVs are the reviewable source; the x64 tables are what the checker and
+&& the site export read, through SQLSEL. ACC_DATE is imported as YYYYMMDD (the
+&& only form IMPORT accepts for a D field). SUMMARY is a memo, the last column.
+&& STATE takes the proof-state vocabulary of labtalk/registries/proofs.yaml.
+&&
+&& Engine findings made while building this (2026-12-10, Windows host, MSVC Release):
+&&   - IMPORT silently truncates a value wider than its C field: KIND was C(12) and
+&&     "documentation" loaded as "documentatio" with no warning. accomplishments.py
+&&     check caught it by comparing the table with the CSV; widths here leave room.
+&&   - EXPORT ... CSV writes a memo field's block number, not its text. SQLSEL
+&&     returns the text, which is why the checker and the export read through SQLSEL.
+&&   - IMPORT of a D field takes YYYYMMDD only; 2026-12-05 refuses the whole file.
+&&
+&& Canonical order, per table: CREATE -> USE -> CDX CREATE -> CDX ADDTAG -> IMPORT -> BUILDLMDB
+&&
+&& Tracked: the .dbf files and SYSACCOMP.dtx (the memo sidecar). Not tracked:
+&& .cdx, .cdx.meta and the LMDB .cdx.d directories; this script rebuilds them.
+&&
+&& Run:  ./datarun.ps1 -CommandLines 'DOTSCRIPT <abs path to this file>'
+
+SET TALK OFF
+
+; ===== SYSACCOMP SEED START =====
+
+SETPATH DBF metadata
+SETPATH INDEXES indexes/metadata
+SETPATH LMDB lmdb/metadata
+
+WORKSPACE CLOSE
+SELECT 0
+
+CREATE X64 SYSACCOMP ( ACC_ID C(60), ACC_DATE D, KIND C(16), STATE C(28), TITLE C(120), HREF C(80), WRITEUP C(80), NOTE C(160), SUMMARY M )
+
+USE SYSACCOMP
+
+CDX CREATE
+CDX ADDTAG ACC_ID
+CDX ADDTAG ACC_DATE
+CDX ADDTAG STATE
+
+IMPORT scripts/metadata/SYSACCOMP_IMPORT_v1.csv
+
+BUILDLMDB CLEAN SMALL YES
+
+WORKSPACE CLOSE
+SELECT 0
+
+CREATE X64 SYSACCANCH ( ACC_ID C(60), AKIND C(8), REPO C(8), REF C(48), SHOWN L, NOTE C(120) )
+
+USE SYSACCANCH
+
+CDX CREATE
+CDX ADDTAG ACC_ID
+CDX ADDTAG REF
+
+IMPORT scripts/metadata/SYSACCANCH_IMPORT_v1.csv
+
+BUILDLMDB CLEAN SMALL YES
+
+WORKSPACE CLOSE
+
+; ===== SYSACCOMP SEED END =====

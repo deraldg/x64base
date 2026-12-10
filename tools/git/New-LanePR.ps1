@@ -40,6 +40,14 @@
   holds the commits, so it skips steps 3 to 6 and runs the gate, the push and
   the PR. -Files and -Delete are then not needed.
 
+  -AllowData names data fixtures (a .dbf, .dtx, ... the gate reports as
+  "data/runtime fixtures staged", exit 3) that the lane commits ON PURPOSE.
+  Every path must also be in -Files. The acknowledgement is scoped: it is set
+  (X64BASE_ALLOW_DATA=1, which prepush_gate.py reads) only around this
+  script's commit and gate-table run, only after Assert-StagedOnly has shown
+  that nothing but the named files is staged, and the PR body lists the paths.
+  Added 2026-12-10: the accomplishments-ledger lane tracks x64 tables, and
+  without a way to say so the hook stopped its commit with exit 3.
   -DryRun stops after step 4's checks and prints the plan: worktree, branch,
   each file with its size, the commit message, the PR title. It creates no
   worktree and writes nothing.
@@ -71,6 +79,7 @@ param(
   [string]$Owner = 'deraldg',
   [string]$RepoSlug = 'deraldg/x64base',
   [switch]$PushOnly,
+  [string[]]$AllowData = @(),
   [switch]$DryRun
 )
 
@@ -95,6 +104,12 @@ $Files = @($Files | ForEach-Object { $_ -split ',' } | Where-Object { $_.Trim() 
 $Delete = @($Delete | ForEach-Object { $_ -split ',' } | Where-Object { $_.Trim() } | ForEach-Object { & $norm $_ })
 if (-not $PushOnly -and $Files.Count -eq 0 -and $Delete.Count -eq 0) { throw 'STOP: name at least one -Files or -Delete path (or use -PushOnly).' }
 $all = @($Files + $Delete)
+$normPath = { param($x) ($x -replace '\\', '/').Trim() }
+$undeclared = if ($PushOnly) { @() } else { @($AllowData | Where-Object { @($Files | ForEach-Object { & $normPath $_ }) -notcontains (& $normPath $_) }) }
+if ($undeclared.Count -gt 0) {
+  throw ("STOP: -AllowData names paths that are not in -Files:" + [Environment]::NewLine +
+    (($undeclared | ForEach-Object { "  $_" }) -join [Environment]::NewLine))
+}
 
 $py = Join-Path $Source '.venv312/Scripts/python.exe'
 if (-not (Test-Path -LiteralPath $py)) { $py = 'python' }
@@ -117,6 +132,7 @@ $PSNativeCommandUseErrorActionPreference = $true
 
 Write-Host ''
 Write-Host "lane      : $Lane"
+if ($AllowData.Count -gt 0) { Write-Host "data ack  : $($AllowData -join ', ')" }
 Write-Host "worktree  : $wt $(if (Test-Path -LiteralPath $wt) { '(exists, reused)' } elseif ($branchExists) { '(new, on existing local branch)' } else { "(new, cut from $baseRef @ $baseSha)" })"
 Write-Host "title     : $Title"
 Write-Host "AIF       : $(if ($Aif) { $Aif } else { '(none given)' })"
@@ -164,6 +180,7 @@ if ($PushOnly) {
   if ($nothing) { throw "STOP: the named files are identical to $Lane already; nothing to commit." }
 
   # 5. Commit (pre-commit hook: role guard + prepush_gate).
+  if ($AllowData.Count -gt 0) { $env:X64BASE_ALLOW_DATA = '1' }
   $msgFile = Join-Path ([System.IO.Path]::GetTempPath()) ("lane_msg_{0}.txt" -f ([guid]::NewGuid().ToString('N')))
   Set-Content -LiteralPath $msgFile -Value $Message -Encoding utf8NoBOM
   git -C $wt commit -q -F $msgFile
@@ -171,6 +188,7 @@ if ($PushOnly) {
 }
 
 # 6. Gate table. A red gate stops before the push.
+if ($AllowData.Count -gt 0) { $env:X64BASE_ALLOW_DATA = '1' }   # same scoped ack (also on -PushOnly)
 $table = Join-Path ([System.IO.Path]::GetTempPath()) ("lane_gate_{0}.md" -f ([guid]::NewGuid().ToString('N')))
 $gateArgs = @((Join-Path $Source 'tools/git/pr_gate_table.py'), '--base', $baseRef)
 foreach ($r in $GateRow) { $gateArgs += @('--row', $r) }
@@ -181,6 +199,7 @@ try {
   $gateRc = $LASTEXITCODE
   $PSNativeCommandUseErrorActionPreference = $true
 } finally { Pop-Location }
+Remove-Item Env:\X64BASE_ALLOW_DATA -ErrorAction SilentlyContinue
 $tableText | Write-Host
 if ($gateRc -ne 0) {
   throw "STOP: the gate is red (exit $gateRc). The commit is in $wt on $Lane and was NOT pushed. Fix it there, commit again there, and re-run with -PushOnly."
@@ -197,6 +216,7 @@ $body = @(
   '## What and why',
   $(if ($msgBody.Trim()) { $msgBody.Trim() } else { $Title }),
   '',
+  $(if ($AllowData.Count -gt 0) { "Data fixtures committed on purpose (-AllowData): " + (($AllowData | ForEach-Object { "``$_``" }) -join ', ') + [Environment]::NewLine } else { '' }),
   '## Gate results',
   ($tableText -join "`n"),
   '',

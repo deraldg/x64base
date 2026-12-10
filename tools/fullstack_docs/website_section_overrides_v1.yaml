@@ -176,9 +176,9 @@ pages:
   memory/team-model:
     source_of_record: "docs/maintenance/AI_SESSION_COORDINATION_PROTOCOL_V1.md"   # lane/source owning the subject
   news:   # app route (app/news/page.tsx); owner approved 2026-12-10
-    stale_trigger: "a release tag or a landed intake-queue status newer than the newest working-log entry (draft_news_milestones.py --check exits 3)"
+    stale_trigger: "a release tag or a landed intake-queue status newer than the newest accomplishments-ledger entry (draft_news_milestones.py --check exits 3), or a ledger anchor that no longer resolves (accomplishments.py check)"
   news/announcements:   # app route; same feeds as /news
-    stale_trigger: "a release tag or a landed intake-queue status newer than the newest working-log entry (draft_news_milestones.py --check exits 3)"
+    stale_trigger: "a release tag or a landed intake-queue status newer than the newest accomplishments-ledger entry (draft_news_milestones.py --check exits 3), or a ledger anchor that no longer resolves (accomplishments.py check)"
   news/announcements/a-table-of-databases:
     content_kind: static
     update_by: manual
