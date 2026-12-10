@@ -2,7 +2,9 @@
 
 Status: **scoping done, rulings decided. No code changed.**
 Rulings: **O-a to O-l DECIDED 2026-12-10, all as recommended** (owner: "aif-187
-all, yes"), section 10.
+all, yes"), section 10. **O-a, O-b and O-c AMENDED the same day** (owner:
+"we are on a cross-development platform ... we can make both cloud optional
+at startup"), section 10a. O0 measured, section 11a.
 Owner: `member.derald`. Author: `member.ai.claude.cowork` (Claude, project
 thread "Expand our Ollama use (new AIF)"). Date: 2026-12-10 (Pacific).
 Baseline: `development` at `9efc04ea9`.
@@ -374,6 +376,7 @@ lane:
 ## 10. Rulings (DECIDED 2026-12-10, all as recommended)
 
 Owner, 2026-12-10: "aif-187 all, yes". Every row below is now the decision.
+**O-a, O-b and O-c are superseded by section 10a.**
 
 | # | Question | Decision |
 | --- | --- | --- |
@@ -389,6 +392,58 @@ Owner, 2026-12-10: "aif-187 all, yes". Every row below is now the decision.
 | O-j | The Surface | **No local model** there; CHAT fails cleanly. Remote use waits on AIF-097 plus a security review. |
 | O-k | Fix "air-gap" wording in `CREDITS.md` and the education update | **Yes**: "verified revocable egress isolation, not an air-gap". Done in the rulings commit (`CREDITS.md`, `OLLAMA_GPTBASE_EDUCATION_UPDATE_V1.md`). |
 | O-l | Priority | **Background, no deadline**, like AIF-180. ODBC keeps priority. |
+
+---
+
+## 10a. Amendment 2026-12-10: both servers, cloud optional at startup
+
+Owner, 2026-12-10, after O0 and on being asked why cloud was being removed:
+"before i decide it looks like you are eliminating cloud features, why, and as
+always why not optional?", then "we are on a cross-development platform. the
+ollama server should be maintained for both, we can make both cloud optional
+at startup". This replaces O-a, O-b and O-c. The rest of section 10 stands.
+
+| # | Decision (amended) |
+| --- | --- |
+| O-a | Cloud is **optional, chosen at startup, default OFF**, on each server separately. Off = `OLLAMA_NO_CLOUD=1` in that server's environment for that start; nothing persistent in `server.json`. The start is proven by Ollama's own log line `Ollama cloud disabled: <true/false>`; a mismatch stops the start. CHAT refuses a cloud model unless the server it reaches was started with cloud on (O2 engine work). |
+| O-b | **Keep both installs, matched versions.** WSL on `127.0.0.1:11434` (CHAT's default, behind NET EGRESS); Windows on `127.0.0.1:11435` (not covered by NET EGRESS). The Windows tray app's Startup shortcut is moved aside so it cannot take 11434 at logon. WSL is upgraded from 0.9.5 to the Windows version. |
+| O-c | CHAT's endpoint comes from config with WSL as the default and Windows as the named alternative; loopback still enforced in code. The status probe reports which server answered and its cloud state. |
+
+Why cloud-on cannot be the WSL default: NET EGRESS blocks the WSL VM's
+outbound traffic, so a cloud model on the WSL server fails whenever egress is
+closed, which is the normal state. The Windows server is the practical home for
+a cloud-on start; it is not egress-isolated, and the docs must say so.
+
+Tool: `tools/ollama/start_house_ollama.ps1`
+(`-Action Status|Start|Stop|Install -Target wsl|windows|both -Cloud off|on`).
+`-Install` writes the WSL systemd drop-in
+`/etc/systemd/system/ollama.service.d/house.conf` (reads
+`/etc/ollama/house.env`) and moves the Windows Startup shortcut aside. WSL
+commands run through `wsl -u root`, so no sudo password is needed.
+
+---
+
+## 10b. Queued work, in order (owner 2026-12-10)
+
+Owner said yes to queuing these five items in AIF-187, starting with 1 and 2
+after the two-server setup (O1). They refine E5, E6, E8, E11 and E12.
+
+**Hardware baseline (Grimwood).** NVIDIA GeForce RTX 4070 Laptop GPU, 8 GiB
+(8188 MiB; 6.6 to 6.9 GiB free when idle), compute capability 8.9, driver
+610.74 (measured; Ollama's NVIDIA minimum is met). Intel Core Ultra 9 185H,
+22 threads, AVX2 (owner, CPU-Z). Intel Arc iGPU (Vulkan only; left OFF for
+normal serving). 63.5 GiB RAM.
+
+| Order | Item | Refines | Shape |
+| --- | --- | --- | --- |
+| 1 | Two-tier model roster | E5 | `SYSMODEL` x64 table. **Default tier**: one 7-8B model at Q4, fully GPU-resident, pinned with a long `keep_alive`, context set explicitly (8192 to start; the Windows server was found at 262144, which wastes VRAM on KV cache). **Deep tier**: one 14B model at Q4 (about 9 GiB, so part of it is offloaded to the CPU), used on request, short `keep_alive`. `OLLAMA_MAX_LOADED_MODELS=1` so the tiers never fight for VRAM. Each model's license checked and credited before it is pulled. |
+| 2 | Local RAG over the manual and help | E6 | One small embedding model beside the default tier; chunks and vectors in an x64 table (O-g); answers cite file and anchor; a golden question set scored on citation hits. Optional and rebuildable; nothing in the build or gates reads it. |
+| 3 | Ollama BBS agent | E8 | M4.2 `member.ai.ollama.local` after M4.1; stays an AIF-052 milestone (O-i). First job: summarize and triage boards, owner-poked. |
+| 4 | GPU vs CPU vs Arc benchmark | E11 | Same model, quantization, prompt, seed and context on each: NVIDIA GPU, CPU only (`num_gpu` 0), and Arc through Ollama's Vulkan backend on a separate test start only. Measure prompt-eval and generation tokens per second and time to first token. Run every case twice, in the laptop's normal mode and in its Turbo mode (owner: a Turbo key on F1, which raises the CPU and GPU power limits), and record the power mode, AC or battery, and GPU clock and power draw (`nvidia-smi`) with each result. Results go into the Pinocchio section as a teaching row: what is slower, why, and whether it can improve. |
+| 5 | Student lab: what a laptop GPU can run | E12 | VRAM arithmetic (parameters x bits / 8, plus KV cache for the chosen context), then run 3B, 7B and 14B models and watch `/api/ps` `size_vram` and the offload. Uses the benchmark's numbers. |
+
+Items 1 and 2 begin after O1 is proven (both servers up, cloud off, matched
+versions). Items 3 to 5 stay background work, no deadline (O-l).
 
 ---
 
@@ -414,6 +469,34 @@ WSL:
 What to record: which install answered, both versions, whether cloud is
 already off, the models present and their sizes, and GPU memory headroom.
 These answers decide O-b and O-f.
+
+---
+
+## 11a. O0 results (measured 2026-12-10 on Grimwood, read-only)
+
+- **The Windows install held `127.0.0.1:11434`**: `ollama.exe serve` under
+  the tray app, version **0.40.21**, autostarted by `Ollama.lnk` in the
+  Startup folder (no HKCU Run entry). It took the port on 2026-12-08 at 10:59.
+  Its `server.log` says `Ollama cloud disabled: false`, with
+  `OLLAMA_CONTEXT_LENGTH` 262144.
+- **The WSL install (0.9.5) has been crash-looping since then**:
+  `ollama.service` `activating (auto-restart)`, journal
+  `bind: address already in use`. It last listened at 2026-12-08 10:41.
+  0.9.5 predates the cloud setting. Unit: `ExecStart=/usr/local/bin/ollama
+  serve`, `Restart=always`, no `OLLAMA_*` lines; context 4096.
+- So **CHAT has been reaching the non-isolated, cloud-on Windows server since
+  2026-12-08**. The two-install decoy happened, exactly as the xbbs skill warns.
+- No `server.json` on either side; `OLLAMA_NO_CLOUD` and `OLLAMA_HOST` unset at
+  User and Machine scope.
+- Models: Windows `qwen2.5-coder:7b` only (4.4 GiB, Q4_K_M, digest
+  `dae161e27b0e`, capabilities completion/tools/insert, license field empty,
+  no remote marker). WSL has manifests for llama3, mistral and qwen2.5-coder.
+- Hardware: NVIDIA GeForce RTX 4070 Laptop GPU, 8188 MiB (about 6.6 GiB free),
+  driver 610.74, plus an Intel Arc iGPU; 63.5 GiB RAM. `nvidia-smi` is only on
+  the WSL path.
+- `/api/show` has no field that marks a local model as cloud; a cloud model is
+  recognised by its `-cloud` name suffix or remote fields, to be confirmed on a
+  cloud-on start in O1.
 
 ---
 
