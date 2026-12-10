@@ -1,6 +1,7 @@
 # X64BASE M365 (Microsoft Graph) command -- scoping V1
 
 - Status: DESIGN ONLY, no code. Background lane, no deadline. Rulings below await Derald.
+  Grok reviewed them 2026-12-09 (section 6.1); M-e and M-k amended in response.
 - Date: 2026-12-09 (PT). Author: Claude (M365 design thread). Requested by: Derald.
 - Origin: Grok's "minimal Graph command surface for the cmd_m365 stub" proposal, the
   coordinator's four concerns, and Derald's console output showing WEB and SMTP exist.
@@ -241,14 +242,34 @@ Runs in the project venv (`.venv312`) with `msal` (1.39.0 on PyPI 2026-09-17, MI
 | M-b | Where it builds | EXTERNAL component only (DEVELOPMENT product), like the old MS365 code. Not in EDUCATIONAL or the lean build. |
 | M-c | Who does OAuth | Option A (section 3): Python MSAL helper for tokens, C++ for Graph calls. |
 | M-d | Token cache | msal-extensions encrypted cache under `%LOCALAPPDATA%\x64base\m365\`; refuse plaintext unless explicitly allowed; access token in memory only. |
-| M-e | App registration and client ID | Derald registers one multi-tenant **public client** app (Entra admin centre, "Allow public client flows" = Yes, supported accounts = any organization + personal), and commits its **client ID** (not a secret) in config, overridable by `DOTTALK_M365_CLIENT_ID` so a school can use its own registration. Default authority `common`. Publisher verification (needs a Microsoft Partner Network ID) is a later step that helps school consent. |
+| M-e | App registration and client ID | Derald registers one multi-tenant **public client** app (Entra admin centre, "Allow public client flows" = Yes, supported accounts = any organization + personal), and commits its **client ID** (not a secret) in config, overridable by `DOTTALK_M365_CLIENT_ID` so a school can use its own registration. Default authority `common`. Publisher verification (needs a Microsoft Partner Network ID) is a later step that helps school consent. **Amended after Grok's review:** the user page and the dev manual say plainly that the client ID is a public identifier, visible to anyone who reads the source, and that this is normal for a public client: it names the app, grants nothing by itself, and every sign-in still needs the user's own account and consent. Anyone who wants their own app can register one and set `DOTTALK_M365_CLIENT_ID`. |
 | M-f | Scopes | Incremental: `User.Read offline_access` at AUTH; each verb adds its own scope on first use. Never ask for write scopes until SEND ships. |
 | M-g | Gates | Same as SMTP: STATUS and USAGE before gates; everything else needs host.shell plus the two env switches. |
 | M-h | SEND with no token | **No silent SMTP fallback** (Grok proposed one). Sending through a different account than the user asked for is a surprise. Refuse and name SMTP SEND. |
 | M-i | Output | Console text in slices 1-4. Later: `LIST ... INTO <table>` writes an x64 table (dogfood). |
 | M-j | Platforms | Windows first. Linux/WSL once the shared http_client has its libcurl branch (shared with MOODLE and the mainframe lane). |
-| M-k | WEB behaviour change | Put WEB GET/HEAD/FETCH behind the network gate when WEB moves to the shared helper. This will refuse WEB GET on machines without `DOTTALK_ALLOW_NETWORK=1`; scripts that use it need the switch. |
+| M-k | WEB behaviour change | Put WEB GET/HEAD/FETCH behind the network gate when WEB moves to the shared helper. This will refuse WEB GET on machines without `DOTTALK_ALLOW_NETWORK=1`; scripts that use it need the switch. **Amended after Grok's review (the change must not be silent):** (1) the refusal text names the fix in one line: `WEB GET: network is off -- set DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1 (changed in <release>; see release notes)`; (2) the release notes and CHANGELOG of the first release that moves WEB carry a "Breaking change" entry naming the two switches; (3) the WEB usage contract gains a note line saying GET/HEAD/FETCH need the switches; (4) the user-manual WEB page gets a short migration note. A one-time warning that still lets the call through was considered and **not** recommended: a gate that warns and then allows is not a gate, and the measured exposure is small. **Measured 2026-12-09:** no `.dts`, `.prg`, `.ps1`, `.py` or `.txt` script in the ccode tree calls WEB GET, HEAD or FETCH; the only hits are generated help, metadata and command-reference copies of WEB's own usage text, which regenerate from the contract. So the break reaches only users' own scripts, which the release note covers. |
 | M-l | Status label | `experimental` until AUTH, ME and LIST CAL are proven live on both a personal account and Derald's Northwood school account. |
+
+### 6.1 Outside review: Grok (relayed by Derald, 2026-12-09)
+
+Advice only; the rulings still await Derald's decision. Review of the doc at commit
+f28a297a8, no code and no runs.
+
+| Ruling | Grok's verdict | Grok's reason (condensed) | Change made |
+|---|---|---|---|
+| M-a | Agree | Clear name; retiring the dead MS365 code is correct | none |
+| M-b | Agree | Keeps educational and lean builds free of a cloud connector | none |
+| M-c | Agree | MSAL is the maintained path; hand-rolled OAuth not worth the cost | none |
+| M-d | Agree | Encrypted cache, memory-only access token, plaintext refused | none |
+| M-e | Agree, with a note | Committed client ID becomes a public identifier; docs should say so | M-e amended |
+| M-f | Agree | Incremental consent is the right teaching and consent model | none |
+| M-g | Agree | Matches SMTP gate order | none |
+| M-h | Agree | Clear refusal naming SMTP SEND beats a surprise fallback | none |
+| M-i | Agree | Console first, INTO later | none |
+| M-j | Agree | Windows first matches WEB's current limit | none |
+| M-k | Concern | Gating WEB breaks scripts that lack `DOTTALK_ALLOW_NETWORK=1`; needs a migration note or one-time warning | M-k amended: refusal names the fix, release-note breaking-change entry, contract note, manual note; warn-then-allow not adopted (reason in M-k); exposure measured |
+| M-l | Agree | Prove on personal and school accounts before leaving experimental | none |
 
 ## 7. Slices (after rulings)
 
