@@ -410,7 +410,17 @@ tree by `tools/fullstack_docs/build_website_section_matrix.py`, whose
 carried here unchanged as
 [`/artifacts/website-section-matrix-v1.json`](/artifacts/website-section-matrix-v1.json).
 
-**Derived from engine commit `1b10a2f8a`: 1,059 rows -- 158 pages and 901 sections.**
+Added 2026-12-10, owner-approved: pages written as code rather than Markdown --
+the home page, `/news`, `/products`, `/downloads` and thirteen more -- are rows
+too, one page row each with no section rows, because their headings are code and
+carry no anchors to derive. Until then the matrix walked Markdown only, so those
+seventeen pages had no row, and `/news` took no working-log entry for ten weeks
+while releases went out. `/news` and `/news/announcements` are now `dynamic`,
+maintained from the working log, and the matrix check reports them as behind
+whenever a release tag or a landed lane is newer than the newest entry. Entries
+are drafted from that evidence and published only once the owner approves them.
+
+**Derived from engine commit `614fc99d5`: 1,076 rows -- 175 pages and 901 sections.**
 
 How to read it:
 
@@ -515,7 +525,8 @@ gate, not an advisory report.
 
 The checker requires all of these relationships to pass together:
 
-1. every MDX route is classified exactly once;
+1. every MDX route, and every page written as code (`app/**/page.tsx`), is
+   classified exactly once;
 2. the full-stack publication entry passes, including engine -> canonical HELP
    build/store order and HELP/META producer freshness;
 3. the command and function catalogs match current source;

@@ -15,8 +15,8 @@
  *      side's job: tools/staging/check_site_artifacts.py runs the generator by
  *      glob, and `npm run check:section-matrix -- --engine <tree>` does it here.
  *   2. THE TOTALS ARE THE ROWS. Every count the page prints is recounted.
- *   3. EVERY ROUTE IS A PAGE. Each page row names content/<route>.mdx on disk,
- *      and every published content page has a row. Anchors are the engine
+ *   3. EVERY ROUTE IS A PAGE. Each page row names content/<route>.mdx or a static
+ *      app/<route>/page.tsx on disk, and every published page of either kind has a row. Anchors are the engine
  *      gate's job (section_inventory, with the site's own slugger rules).
  */
 
@@ -80,6 +80,23 @@ const walk = (dir) => {
   }
 };
 walk(content);
+// Pages written as code (app/**/page.tsx with no [dynamic] segment) are rows too,
+// one page row each (engine side: the manifest's app_routes, added 2026-12-10).
+// app/page.tsx is the home page, route "/". (group) segments are not in the URL.
+const app = path.join(ROOT, "app");
+const walkApp = (dir) => {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) {
+      if (!e.name.startsWith("[")) walkApp(p);
+    } else if (e.name === "page.tsx") {
+      const parts = path.relative(app, dir).split(path.sep).filter((s) => s && !(s.startsWith("(") && s.endsWith(")")));
+      const route = parts.length ? parts.join("/") : "/";
+      if (!LOCAL_ONLY.has(parts[0] ?? "") && !PRIVATE.has(route)) published.add(route);
+    }
+  }
+};
+if (fs.existsSync(app)) walkApp(app);
 const matrixRoutes = new Set(pages.map((r) => r[c.route]));
 const gone = [...matrixRoutes].filter((r) => !published.has(r));
 const missing = [...published].filter((r) => !matrixRoutes.has(r));
