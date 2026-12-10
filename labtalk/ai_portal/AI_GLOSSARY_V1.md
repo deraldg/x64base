@@ -293,6 +293,15 @@ are the ontology, the seed-rise plan, and the recall graph named below.
   identity acting); not atoms themselves. Home: coordination protocol.
 - **handoff** -- a session's consolidated close-out to the next session; must be placed where a
   clone can see it (versioned), not in an untracked dir.
+- **conch** -- the right to write to the shared git tree, held by one session at a time. Named
+  after the conch in William Golding's *Lord of the Flies* (1954), where only the one holding
+  the conch may speak at the assembly. In git the physical conch is `.git/index.lock`: git
+  takes it for the length of each write and gives it back. A commit script **takes the conch**
+  first by checking that nobody holds it (`Assert-GitReady`: no lock, no half-done
+  rebase/merge, right branch). A lock with no git running is a **conch nobody holds**: everyone
+  still waits on it; it is moved aside, never deleted. Coined by the owner 2026-12-10; replaces
+  the informal "hot potato" (used in chat for the 2026-12-07 shared-index sweep, never in the
+  tree). Home: `tools/git/Assert-GitReady.ps1`; `AI_TIER1_SEED_V1.md` section 3.
 - **aside** -- a side trip taken during a task in progress to correct or check out a side issue,
   then return to the main task. **Rule (standing, owner 2026-08-08): an aside does not need its
   own PDLC or AIF unless it is promoted** into standing work; a promoted aside graduates to a
