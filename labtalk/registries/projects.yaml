@@ -329,7 +329,7 @@ projects:
     owning_lifecycle: ai_systems_integration_sdlc
     incorporating_lifecycle: ai_systems_integration_sdlc
     sdlc_lane: design
-    lanes: [AIF-086]
+    lanes: [AIF-086, AIF-191]
     phases:
       - M0_analyze
       - M1_requirements
@@ -377,6 +377,7 @@ projects:
       - docs/maintenance/SESSION_CLOSEOUT_AI_SYSTEMS_INTEGRATION_SDLC_M0_2026-08-03.md
       - docs/maintenance/SESSION_CLOSEOUT_AI_SYSTEMS_INTEGRATION_SDLC_M1_2026-08-03.md
       - labtalk/LABTALK_SDLC_FRAMEWORK_v0.md
+      - docs/maintenance/AIF_191_COPILOT_LANE_V1.md
     notes: >-
       Cross-system SDLC for integrating the AI Portal, onboarding, memory,
       reports, coordination, Pseudo-Chat, AI-BBS, authorization, evidence, and
