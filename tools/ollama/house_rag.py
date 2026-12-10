@@ -317,16 +317,36 @@ def cmd_ask(args) -> int:
     ctx = "\n\n".join(f"[{i}] {c['src']}#{c['anchor']} ({c['heading']})\n{c['text']}"
                       for i, (_, c) in enumerate(hits, 1))
     body = {"model": args.model, "stream": False, "think": False,
-            "options": {"temperature": 0.2, "num_ctx": 8192, "seed": 42},
+            "options": {"temperature": 0.2, "num_ctx": 8192, "seed": 42, "num_predict": 512},
             "messages": [{"role": "system", "content": SYSTEM},
                          {"role": "user", "content": f"Sources:\n\n{ctx}\n\nQuestion: {args.question}"}]}
     t0 = time.time()
     out = post_json(args.server, "/api/chat", body)
-    print((out.get("message") or {}).get("content", "").strip())
-    print(f"\nSources ({args.model}, {time.time() - t0:.1f} s):")
+    secs = time.time() - t0
+    msg = out.get("message") or {}
+    print(msg.get("content", "").strip())
+    print(f"\nSources ({args.model}, {secs:.1f} s):")
     for i, (s, c) in enumerate(hits, 1):
         print(f"  [{i}] {s:.3f}  {c['src']}#{c['anchor']}")
+    print(timing_line(args.server, args.model, out, len(msg.get("thinking") or "")))
     return 0
+
+
+def timing_line(server: str, model: str, out: dict, thinking_chars: int) -> str:
+    """Where the seconds went, from Ollama's own counters, plus how much of the
+    model sat in VRAM (a partly offloaded model reads its prompt on the CPU)."""
+    ns = 1e9
+    pe, pd = out.get("prompt_eval_count", 0), out.get("prompt_eval_duration", 0)
+    ge, gd = out.get("eval_count", 0), out.get("eval_duration", 0)
+    vram = "?"
+    try:
+        for m in post_json(server, "/api/ps", None).get("models", []):
+            if model in (m.get("name"), m.get("model")) and m.get("size"):
+                vram = f"{100 * m.get('size_vram', 0) / m['size']:.0f}%"
+    except Exception:
+        pass
+    return (f"timing: load {out.get('load_duration', 0) / ns:.1f} s, prompt {pe} tok in {pd / ns:.1f} s, "
+            f"answer {ge} tok in {gd / ns:.1f} s, thinking {thinking_chars} chars, model on GPU {vram}")
 
 
 def cmd_eval(args) -> int:

@@ -475,6 +475,45 @@ expected source is in the top k. V1 retrieval reads `chunks.jsonl`, the
 same rows as the table; reading the table directly waits on a DotTalk++
 path that can return memo text to Python.
 
+Item 4 V1 (2026-12-10, Grimwood, on AC, Windows scheme Balanced, Windows
+Ollama server stopped): `tools/ollama/bench_house_ollama.py`, `qwen3:8b`
+(6195 MB loaded), context 8192, 256 tokens out, seed 42, temperature 0, three
+runs per case (run 1 cold). Rows go to gitignored
+`dottalkpp/data/tmp/bench/SYSLLMBENCH_IMPORT.csv`.
+
+| Case | Mode | Generate (tok/s, warm) | Prompt (tok/s, warm) | First token (warm) | Cold load | GPU draw |
+| --- | --- | --- | --- | --- | --- | --- |
+| GPU, all layers | normal | 44.8 to 45.0 | 1861 to 1998 | 0.07 to 0.09 s | 9.1 s | 91 to 97 W |
+| GPU, all layers | Turbo | 44.9 to 45.3 | 1485 to 1853 | 0.09 to 0.10 s | 3.8 s | 91 to 96 W |
+| CPU only (`num_gpu` 0) | normal | 7.4 | 250 to 450 | 0.18 to 0.25 s | 8.7 s | 5 W (idle GPU) |
+| CPU only (`num_gpu` 0) | Turbo | 7.9 to 8.2 | 330 to 425 | 0.18 to 0.21 s | 8.9 s | 5 W (idle GPU) |
+
+Pinocchio teaching row (draft for the site's Pinocchio section; site text
+waits for the owner's dev review):
+
+- **What is slower:** the CPU generates about 6 times slower than the
+  laptop GPU (7.4 to 8.2 against 45 tokens a second).
+- **Why:** generating each token reads every weight once, so speed is set by
+  memory bandwidth, not arithmetic. About 4.9 GB of weights at 45 tokens a
+  second is about 220 GB/s, close to the RTX 4070 Laptop's rated 256 GB/s.
+  The CPU reaches about 39 GB/s from system RAM. Prompt reading is
+  arithmetic-bound, where the GPU's lead is wider still.
+- **Turbo:** no measurable change to generation on either side. The GPU
+  already runs near its memory roof, and the Turbo key did not change the
+  Windows power scheme or the GPU clock range seen. The faster cold load in the
+  Turbo run is the file cache (the model file was read seconds earlier), not
+  Turbo. nvidia-smi reports no power limit on this laptop (`[N/A]`).
+- **Can it improve:** on the GPU only by moving fewer bytes per token (a
+  smaller model or a smaller quantization) or by speculative decoding; the
+  hardware is near its ceiling. On the CPU, thread placement (performance
+  cores against low-power cores) is worth a measured try; it cannot pass
+  system-RAM bandwidth.
+- **Why others are better:** desktop and data-centre GPUs have 2 to 10 times
+  this memory bandwidth (and more VRAM, so bigger models stay resident).
+
+Not yet measured: the Arc iGPU through Ollama's Vulkan backend (needs a
+separate test start of a server) and CPU package power.
+
 Items 1 and 2 begin after O1 is proven (both servers up, cloud off, matched
 versions). Items 3 to 5 stay background work, no deadline (O-l).
 
