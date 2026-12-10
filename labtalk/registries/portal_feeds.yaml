@@ -279,6 +279,55 @@ feeds:
     freshness:
       policy: validate_on_change
 
+  - feed_id: feed.github.shipped
+    subject_class: shipped_changes_index
+    status: active
+    phase:
+      canonical: development_closeout
+      legacy_labels: [nightly Grimwood backup]
+    source_authorities:
+      - uri: https://api.github.com/repos/deraldg/x64base
+        role: github_pulls_and_releases
+        retention: external
+      - uri: https://api.github.com/repos/deraldg/dottalkpp
+        role: github_pulls_and_releases
+        retention: external
+    producer:
+      kind: generator
+      path: tools/backup_tools/github_export.py
+      retention: tracked
+    outputs:
+      - path: docs/reports/daily/shipped/shipped_latest.json
+        role: shipped_index_machine
+        retention: transient
+        sha256: 85aed8a1c58e682da7b91c0ae0ab9752d9044ab70de24584f5339e739df375e3
+      - path: docs/reports/daily/shipped/shipped_latest.md
+        role: shipped_index_reader
+        retention: transient
+        sha256: 45837894d5b7ef1c65cea89e2d3163db8ac9e595a75da93ef1fa5f28152529ce
+    evidence:
+      state: runtime-proven
+      platform: windows-host
+      proofs:
+        - id: proof.aif190.first_export
+          path: docs/maintenance/AIF_190_GITHUB_FALLBACK_LANE_V1.md
+          retention: tracked
+    sensitivity: public
+    derived_from: []
+    consumers:
+      - id: consumer.bbs.shipped_threads
+        path: tools/backup_tools/shipped_bbs_index.py
+        retention: tracked
+        visibility: internal
+        mode: reads
+      - id: consumer.portal.search_map
+        path: labtalk/ai_portal/PORTAL_SEARCH_MAP_V1.md
+        retention: tracked
+        visibility: internal
+        mode: links
+    freshness:
+      policy: run_scoped
+
   - feed_id: feed.portal.status_projection
     subject_class: portal_status_projection
     status: active
