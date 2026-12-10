@@ -11,11 +11,11 @@
 | Accepted reader baseline | `EA2E12A9D3E1` (accepted 2026-09-25T02:00:29Z) |
 | Command-reference pages (this build) | 191 |
 | Command-reference pages (accepted baseline) | 183 |
-| Build date (UTC) | 2026-12-09T19:36:22Z |
+| Build date (UTC) | 2026-12-10T00:17:07Z |
 | Machine (maintainer-attested) | unattested machine |
 <!-- MAN:END id=fm-title -->
 
-<!-- MAN:APPEND id=fm-provenance at=2026-12-09T19:36:22Z -->
+<!-- MAN:APPEND id=fm-provenance at=2026-12-10T00:17:07Z -->
 ## Provenance & attestation
 
 This manual is assembled from source, HELP/metadata, SelfDoc reports, and
@@ -2500,74 +2500,74 @@ either way. **FAILING**: advertised, but a mapped probe fails in the cited run.
 
 | Capability | nolmdb | lmdb | Evidence | Notes |
 | --- | --- | --- | --- | --- |
-| Connect with a connection string (SQLDriverConnect) | Supported | Supported | functions: `SQLDriverConnect`<br>nolmdb: 2/2 probes pass<br>lmdb: 2/2 probes pass<br>probes: `conn.*` |  |
-| Connect by DSN name (SQLConnect) | Supported | Supported | functions: `SQLConnect`<br>nolmdb: 12/12 probes pass<br>lmdb: 12/12 probes pass<br>probes: `dotnet.*` |  |
+| Connect with a connection string (SQLDriverConnect) | Supported | Supported | functions: `SQLDriverConnect`; nolmdb: 2/2 probes pass; lmdb: 2/2 probes pass; probes: `conn.*` |  |
+| Connect by DSN name (SQLConnect) | Supported | Supported | functions: `SQLConnect`; nolmdb: 12/12 probes pass; lmdb: 12/12 probes pass; probes: `dotnet.*` |  |
 | DSN setup dialog (ConfigDSN) | Not supported | Not supported | limit cited from `bindings/odbc/src/driver.def` | No ConfigDSN export, so the ODBC Administrator and Add-OdbcDsn cannot create a DSN (installer error 6); write the DSN keys in the registry. |
 | User name and password | Partial | Partial | limit cited from `docs/manuals/user/odbc.md` | Empty UID and PWD are accepted (clients send them); a non-empty one is refused, never ignored. No authentication yet. |
-| Read-only connection (the default) | Supported | Supported | nolmdb: 3/3 probes pass<br>lmdb: 3/3 probes pass<br>`SQL_DATA_SOURCE_READ_ONLY`="Y"<br>probes: `write.readonly-default`, `info.read-only`, `journal.readonly-refused` |  |
-| Driver information (SQLGetInfo) | Supported | Supported | functions: `SQLGetInfo`<br>nolmdb: 4/4 probes pass<br>lmdb: 4/4 probes pass<br>`SQL_ODBC_INTERFACE_CONFORMANCE`=SQL_OIC_CORE; `SQL_SQL_CONFORMANCE`=SQL92_ENTRY; `SQL_DRIVER_ODBC_VER`="03.80"<br>probes: `info.*` |  |
-| Function discovery (SQLGetFunctions) | Supported | Supported | functions: `SQLGetFunctions`<br>nolmdb: 2/2 probes pass<br>lmdb: 2/2 probes pass<br>probes: `functions.*`, `fetchscroll.functions-advertised` |  |
+| Read-only connection (the default) | Supported | Supported | nolmdb: 3/3 probes pass; lmdb: 3/3 probes pass; `SQL_DATA_SOURCE_READ_ONLY`="Y"; probes: `write.readonly-default`, `info.read-only`, `journal.readonly-refused` |  |
+| Driver information (SQLGetInfo) | Supported | Supported | functions: `SQLGetInfo`; nolmdb: 4/4 probes pass; lmdb: 4/4 probes pass; `SQL_ODBC_INTERFACE_CONFORMANCE`=SQL_OIC_CORE; `SQL_SQL_CONFORMANCE`=SQL92_ENTRY; `SQL_DRIVER_ODBC_VER`="03.80"; probes: `info.*` |  |
+| Function discovery (SQLGetFunctions) | Supported | Supported | functions: `SQLGetFunctions`; nolmdb: 2/2 probes pass; lmdb: 2/2 probes pass; probes: `functions.*`, `fetchscroll.functions-advertised` |  |
 
 #### Metadata (catalog)
 
 | Capability | nolmdb | lmdb | Evidence | Notes |
 | --- | --- | --- | --- | --- |
-| List tables (SQLTables) | Supported | Supported | functions: `SQLTables`<br>nolmdb: 4/4 probes pass<br>lmdb: 4/4 probes pass<br>probes: `catalog.tables*`, `cascade.tables`, `dotnet.schema-tables` |  |
-| Column definitions and nullability (SQLColumns) | Supported | Supported | functions: `SQLColumns`<br>nolmdb: 14/14 probes pass<br>lmdb: 14/14 probes pass<br>probes: `catalog.columns*`, `catalog.nullability-*`, `cascade.items-nullability`, `dotnet.schema-columns` |  |
-| Result column description (SQLDescribeCol, SQLColAttribute) | Supported | Supported | functions: `SQLDescribeCol`, `SQLColAttribute`<br>nolmdb: 3/3 probes pass<br>lmdb: 3/3 probes pass<br>probes: `dotnet.join-labels`, `dotnet.explicit-labels`, `type.blob-describe` |  |
-| Primary keys (SQLPrimaryKeys) | Supported | Supported | functions: `SQLPrimaryKeys`<br>nolmdb: 2/2 probes pass<br>lmdb: 2/2 probes pass<br>probes: `catalog.primary-keys*` |  |
-| Indexes (SQLStatistics) | Partial | Partial | functions: `SQLStatistics`<br>nolmdb: 1/1 probes pass<br>lmdb: 1/1 probes pass<br>probes: `wm11.statistics`<br>limit cited from `bindings/odbc/src/driver.cpp` | Reports the PRIMARY key index. CDX, CNX and INX index tags are not yet mapped, and no SQL_TABLE_STAT row is returned. Open design question, not only a gap: some xBase tags (FOR filters, expression keys, descending tags) may not map cleanly onto ODBC index semantics, so exposing every tag could misdescribe the index to a client. |
-| Row identifier (SQLSpecialColumns) | Supported | Supported | functions: `SQLSpecialColumns`<br>nolmdb: 3/3 probes pass<br>lmdb: 3/3 probes pass<br>probes: `wm11.special-columns*` |  |
-| Data types (SQLGetTypeInfo) | Supported | Supported | functions: `SQLGetTypeInfo`<br>nolmdb: 4/4 probes pass<br>lmdb: 4/4 probes pass<br>probes: `typeinfo.*` |  |
-| Foreign keys (SQLForeignKeys) | Partial | Partial | functions: `SQLForeignKeys`<br>nolmdb: 2/2 probes pass<br>lmdb: 2/2 probes pass<br>probes: `catalog.foreignkeys*`<br>limit cited from `bindings/odbc/src/driver.cpp` | Answers with an empty result set: x64base has no declared foreign keys to report yet. |
-| Procedures (SQLProcedures, SQLProcedureColumns) | Partial | Partial | functions: `SQLProcedures`, `SQLProcedureColumns`<br>nolmdb: 2/2 probes pass<br>lmdb: 2/2 probes pass<br>`SQL_PROCEDURES`="N"<br>probes: `catalog.procedure*`<br>limit cited from `bindings/odbc/src/driver.cpp` | Answers with empty result sets: there are no stored procedures. |
-| Privileges (SQLTablePrivileges, SQLColumnPrivileges) | Not supported | Not supported | functions: `SQLTablePrivileges`, `SQLColumnPrivileges`<br>nolmdb: not offered (SQLTablePrivileges, SQLColumnPrivileges)<br>lmdb: not offered (SQLTablePrivileges, SQLColumnPrivileges) |  |
+| List tables (SQLTables) | Supported | Supported | functions: `SQLTables`; nolmdb: 4/4 probes pass; lmdb: 4/4 probes pass; probes: `catalog.tables*`, `cascade.tables`, `dotnet.schema-tables` |  |
+| Column definitions and nullability (SQLColumns) | Supported | Supported | functions: `SQLColumns`; nolmdb: 14/14 probes pass; lmdb: 14/14 probes pass; probes: `catalog.columns*`, `catalog.nullability-*`, `cascade.items-nullability`, `dotnet.schema-columns` |  |
+| Result column description (SQLDescribeCol, SQLColAttribute) | Supported | Supported | functions: `SQLDescribeCol`, `SQLColAttribute`; nolmdb: 3/3 probes pass; lmdb: 3/3 probes pass; probes: `dotnet.join-labels`, `dotnet.explicit-labels`, `type.blob-describe` |  |
+| Primary keys (SQLPrimaryKeys) | Supported | Supported | functions: `SQLPrimaryKeys`; nolmdb: 2/2 probes pass; lmdb: 2/2 probes pass; probes: `catalog.primary-keys*` |  |
+| Indexes (SQLStatistics) | Partial | Partial | functions: `SQLStatistics`; nolmdb: 1/1 probes pass; lmdb: 1/1 probes pass; probes: `wm11.statistics`; limit cited from `bindings/odbc/src/driver.cpp` | Reports the PRIMARY key index. CDX, CNX and INX index tags are not yet mapped, and no SQL_TABLE_STAT row is returned. Open design question, not only a gap: some xBase tags (FOR filters, expression keys, descending tags) may not map cleanly onto ODBC index semantics, so exposing every tag could misdescribe the index to a client. |
+| Row identifier (SQLSpecialColumns) | Supported | Supported | functions: `SQLSpecialColumns`; nolmdb: 3/3 probes pass; lmdb: 3/3 probes pass; probes: `wm11.special-columns*` |  |
+| Data types (SQLGetTypeInfo) | Supported | Supported | functions: `SQLGetTypeInfo`; nolmdb: 4/4 probes pass; lmdb: 4/4 probes pass; probes: `typeinfo.*` |  |
+| Foreign keys (SQLForeignKeys) | Partial | Partial | functions: `SQLForeignKeys`; nolmdb: 2/2 probes pass; lmdb: 2/2 probes pass; probes: `catalog.foreignkeys*`; limit cited from `bindings/odbc/src/driver.cpp` | Answers with an empty result set: x64base has no declared foreign keys to report yet. |
+| Procedures (SQLProcedures, SQLProcedureColumns) | Partial | Partial | functions: `SQLProcedures`, `SQLProcedureColumns`; nolmdb: 2/2 probes pass; lmdb: 2/2 probes pass; `SQL_PROCEDURES`="N"; probes: `catalog.procedure*`; limit cited from `bindings/odbc/src/driver.cpp` | Answers with empty result sets: there are no stored procedures. |
+| Privileges (SQLTablePrivileges, SQLColumnPrivileges) | Not supported | Not supported | functions: `SQLTablePrivileges`, `SQLColumnPrivileges`; nolmdb: not offered (SQLTablePrivileges, SQLColumnPrivileges); lmdb: not offered (SQLTablePrivileges, SQLColumnPrivileges) |  |
 
 #### Queries
 
 | Capability | nolmdb | lmdb | Evidence | Notes |
 | --- | --- | --- | --- | --- |
-| SELECT, WHERE, ORDER BY, aggregates (SQLExecDirect) | Supported | Supported | functions: `SQLExecDirect`<br>nolmdb: 22/22 probes pass<br>lmdb: 22/22 probes pass<br>`SQL_AGGREGATE_FUNCTIONS`=none<br>probes: `select.*`, `error.*`, `cascade.row-counts-match-oracle`, `cascade.gl-journal-balances`, `cascade.alias-no-as` |  |
-| Joins | Supported | Supported | nolmdb: 2/2 probes pass<br>lmdb: 2/2 probes pass<br>`SQL_OUTER_JOINS`="N"; `SQL_CORRELATION_NAME`=SQL_CN_ANY<br>probes: `join.*` |  |
-| Subqueries | Supported | Supported | nolmdb: 1/1 probes pass<br>lmdb: 1/1 probes pass<br>`SQL_SUBQUERIES`=IN<br>probes: `select.subquery-in` |  |
-| Prepared statements (SQLPrepare, SQLExecute) | Supported | Supported | functions: `SQLPrepare`, `SQLExecute`<br>nolmdb: 3/3 probes pass<br>lmdb: 3/3 probes pass<br>probes: `prepare.*` |  |
-| Parameter markers (SQLBindParameter) | Partial | Partial | functions: `SQLBindParameter`, `SQLNumParams`<br>nolmdb: 14/14 probes pass<br>lmdb: 14/14 probes pass<br>`SQL_DESCRIBE_PARAMETER`="Y"<br>probes: `params.*`, `dotnet.parameter`<br>limit cited from `docs/maintenance/X64BASE_ODBC_SQLSEL_SEAM_HANDOFF_V1.md` | Input parameters only, bound as literals into the statement text (quoted and escaped, so injection probes pass); true engine-side binding is a later lane. SQLDescribeParam is not offered. |
-| Fetch rows (SQLFetch, SQLBindCol, SQLGetData) | Partial | Partial | functions: `SQLFetch`, `SQLBindCol`, `SQLGetData`<br>nolmdb: 2/3 probes pass (expected-red 1)<br>nolmdb not passing: `read.memo-blank-slot` EXPECTED-RED<br>lmdb: 2/3 probes pass (expected-red 1)<br>lmdb not passing: `read.memo-blank-slot` EXPECTED-RED<br>`SQL_GETDATA_EXTENSIONS`=ANY_COLUMN|ANY_ORDER|BOUND<br>probes: `read.*`, `dotnet.read-values`, `dotnet.typed-values` |  |
-| Scrolling cursors (SQLFetchScroll) | Partial | Partial | functions: `SQLFetchScroll`<br>nolmdb: 7/7 probes pass<br>lmdb: 7/7 probes pass<br>`SQL_SCROLL_OPTIONS`=FORWARD_ONLY<br>probes: `fetchscroll.*`, `cascade.gl-journal-fetchscroll`, `stmtattr.scrollable-refused`<br>limit cited from `bindings/odbc/src/driver.cpp` | Forward-only: SQLFetchScroll answers SQL_FETCH_NEXT only (FIRST, PRIOR and the rest are refused). Enough for DBeaver's bridge. |
-| Data types: character, numeric, date, logical, integer, currency, float, double | Supported | Supported | nolmdb: 14/14 probes pass<br>lmdb: 14/14 probes pass<br>probes: `type.decimal`, `type.date-*`, `type.numeric-*`, `type.logical-*`, `type.integer`, `type.currency`, `type.float`, `type.double`, `select.bigint-above-32bit` |  |
-| Memo and blob reads (long data) | Supported | Supported | nolmdb: 10/10 probes pass<br>lmdb: 10/10 probes pass<br>probes: `type.memo*`, `type.blob-*`, `type.general-*`, `dotnet.memo`, `dotnet.blob` |  |
-| Datetime (T) columns | Partial | Partial | nolmdb: 2/2 probes pass<br>lmdb: 2/2 probes pass<br>probes: `write.iso-datetime`, `wm11.timestamp-into-t`<br>limit cited from `docs/manuals/user/odbc.md` | A T column can be written over ODBC but is not yet readable through it. |
-| Batches and multiple result sets (SQLMoreResults) | Partial | Partial | functions: `SQLMoreResults`<br>nolmdb: 3/3 probes pass<br>lmdb: 3/3 probes pass<br>`SQL_MULT_RESULT_SETS`="Y"<br>probes: `guard.stacked`, `write.stacked`, `info.mult-result-sets`<br>limit held by passing probes `guard.stacked`, `write.stacked` | One statement and one result set per call; stacked statements are refused. The released 0.3.4 driver wrongly answers SQL_MULT_RESULT_SETS = Y; fixed for the next release. |
+| SELECT, WHERE, ORDER BY, aggregates (SQLExecDirect) | Supported | Supported | functions: `SQLExecDirect`; nolmdb: 22/22 probes pass; lmdb: 22/22 probes pass; `SQL_AGGREGATE_FUNCTIONS`=none; probes: `select.*`, `error.*`, `cascade.row-counts-match-oracle`, `cascade.gl-journal-balances`, `cascade.alias-no-as` |  |
+| Joins | Supported | Supported | nolmdb: 2/2 probes pass; lmdb: 2/2 probes pass; `SQL_OUTER_JOINS`="N"; `SQL_CORRELATION_NAME`=SQL_CN_ANY; probes: `join.*` |  |
+| Subqueries | Supported | Supported | nolmdb: 1/1 probes pass; lmdb: 1/1 probes pass; `SQL_SUBQUERIES`=IN; probes: `select.subquery-in` |  |
+| Prepared statements (SQLPrepare, SQLExecute) | Supported | Supported | functions: `SQLPrepare`, `SQLExecute`; nolmdb: 3/3 probes pass; lmdb: 3/3 probes pass; probes: `prepare.*` |  |
+| Parameter markers (SQLBindParameter) | Partial | Partial | functions: `SQLBindParameter`, `SQLNumParams`; nolmdb: 14/14 probes pass; lmdb: 14/14 probes pass; `SQL_DESCRIBE_PARAMETER`="Y"; probes: `params.*`, `dotnet.parameter`; limit cited from `docs/maintenance/X64BASE_ODBC_SQLSEL_SEAM_HANDOFF_V1.md` | Input parameters only, bound as literals into the statement text (quoted and escaped, so injection probes pass); true engine-side binding is a later lane. SQLDescribeParam is not offered. |
+| Fetch rows (SQLFetch, SQLBindCol, SQLGetData) | Partial | Partial | functions: `SQLFetch`, `SQLBindCol`, `SQLGetData`; nolmdb: 2/3 probes pass (expected-red 1); nolmdb not passing: `read.memo-blank-slot` EXPECTED-RED; lmdb: 2/3 probes pass (expected-red 1); lmdb not passing: `read.memo-blank-slot` EXPECTED-RED; `SQL_GETDATA_EXTENSIONS`=ANY_COLUMN|ANY_ORDER|BOUND; probes: `read.*`, `dotnet.read-values`, `dotnet.typed-values` |  |
+| Scrolling cursors (SQLFetchScroll) | Partial | Partial | functions: `SQLFetchScroll`; nolmdb: 7/7 probes pass; lmdb: 7/7 probes pass; `SQL_SCROLL_OPTIONS`=FORWARD_ONLY; probes: `fetchscroll.*`, `cascade.gl-journal-fetchscroll`, `stmtattr.scrollable-refused`; limit cited from `bindings/odbc/src/driver.cpp` | Forward-only: SQLFetchScroll answers SQL_FETCH_NEXT only (FIRST, PRIOR and the rest are refused). Enough for DBeaver's bridge. |
+| Data types: character, numeric, date, logical, integer, currency, float, double | Supported | Supported | nolmdb: 14/14 probes pass; lmdb: 14/14 probes pass; probes: `type.decimal`, `type.date-*`, `type.numeric-*`, `type.logical-*`, `type.integer`, `type.currency`, `type.float`, `type.double`, `select.bigint-above-32bit` |  |
+| Memo and blob reads (long data) | Supported | Supported | nolmdb: 10/10 probes pass; lmdb: 10/10 probes pass; probes: `type.memo*`, `type.blob-*`, `type.general-*`, `dotnet.memo`, `dotnet.blob` |  |
+| Datetime (T) columns | Partial | Partial | nolmdb: 2/2 probes pass; lmdb: 2/2 probes pass; probes: `write.iso-datetime`, `wm11.timestamp-into-t`; limit cited from `docs/manuals/user/odbc.md` | A T column can be written over ODBC but is not yet readable through it. |
+| Batches and multiple result sets (SQLMoreResults) | Partial | Partial | functions: `SQLMoreResults`; nolmdb: 3/3 probes pass; lmdb: 3/3 probes pass; `SQL_MULT_RESULT_SETS`="Y"; probes: `guard.stacked`, `write.stacked`, `info.mult-result-sets`; limit held by passing probes `guard.stacked`, `write.stacked` | One statement and one result set per call; stacked statements are refused. The released 0.3.4 driver wrongly answers SQL_MULT_RESULT_SETS = Y; fixed for the next release. |
 | Asynchronous execution | Not supported | Not supported | `SQL_ASYNC_MODE`=SQL_AM_NONE | Synchronous only (SQL_AM_NONE). |
 
 #### Writing
 
 | Capability | nolmdb | lmdb | Evidence | Notes |
 | --- | --- | --- | --- | --- |
-| Read-write connection (ACCESS=READWRITE) | Supported | Supported | nolmdb: 3/3 probes pass<br>lmdb: 3/3 probes pass<br>probes: `write.access-*` |  |
-| INSERT, UPDATE, DELETE on x64 tables | Supported | Supported | nolmdb: 13/13 probes pass<br>lmdb: 13/13 probes pass<br>`SQL_INSERT_STATEMENT`=INSERT_LITERALS<br>probes: `write.insert*`, `write.update-param`, `write.delete-param`, `write.multi-row-values`, `write.second-statement`, `write.no-where`, `write.rowcount-zero`, `guard.insert`, `guard.update`, `guard.delete`, `prepare.dml-refused`, `wm11.insert-mints-key` |  |
-| Value rules on write (NULL, blanks, widths, overflow, dates) | Supported | Supported | nolmdb: 19/19 probes pass<br>lmdb: 19/19 probes pass<br>probes: `write.null-*`, `write.empty-*`, `write.overwide`, `write.overflow`, `write.decimals-*`, `write.iso-date`, `wm11.n-*`, `wm11.timestamp-*` |  |
-| Memo writes (text and binary, data-at-execution) | Partial | Partial | functions: `SQLParamData`, `SQLPutData`<br>nolmdb: 22/25 probes pass (expected-red 3)<br>nolmdb not passing: `cli.memo-accented-ansi-then-odbc` EXPECTED-RED, `write.memo-blank-slot-prev` EXPECTED-RED, `write.memo-wchar-nonascii` EXPECTED-RED<br>lmdb: 22/25 probes pass (expected-red 3)<br>lmdb not passing: `cli.memo-accented-ansi-then-odbc` EXPECTED-RED, `write.memo-blank-slot-prev` EXPECTED-RED, `write.memo-wchar-nonascii` EXPECTED-RED<br>probes: `write.memo*`, `write.txn-text*`, `soak.memo-growth`, `cli.memo-*` |  |
-| Writes to dBASE, FoxPro and VFP tables | Not supported | Not supported | nolmdb: 2/2 probes pass<br>lmdb: 2/2 probes pass<br>probes: `write.foreign-format-*`<br>limit cited from `docs/manuals/user/odbc.md` | Refused on purpose: those programs do not see x64base locks and x64base cannot keep their index files current. |
-| Positioned updates and bulk operations (SQLSetPos, SQLBulkOperations) | Not supported | Not supported | functions: `SQLSetPos`, `SQLBulkOperations`<br>nolmdb: not offered (SQLSetPos, SQLBulkOperations)<br>lmdb: not offered (SQLSetPos, SQLBulkOperations) |  |
+| Read-write connection (ACCESS=READWRITE) | Supported | Supported | nolmdb: 3/3 probes pass; lmdb: 3/3 probes pass; probes: `write.access-*` |  |
+| INSERT, UPDATE, DELETE on x64 tables | Supported | Supported | nolmdb: 13/13 probes pass; lmdb: 13/13 probes pass; `SQL_INSERT_STATEMENT`=INSERT_LITERALS; probes: `write.insert*`, `write.update-param`, `write.delete-param`, `write.multi-row-values`, `write.second-statement`, `write.no-where`, `write.rowcount-zero`, `guard.insert`, `guard.update`, `guard.delete`, `prepare.dml-refused`, `wm11.insert-mints-key` |  |
+| Value rules on write (NULL, blanks, widths, overflow, dates) | Supported | Supported | nolmdb: 19/19 probes pass; lmdb: 19/19 probes pass; probes: `write.null-*`, `write.empty-*`, `write.overwide`, `write.overflow`, `write.decimals-*`, `write.iso-date`, `wm11.n-*`, `wm11.timestamp-*` |  |
+| Memo writes (text and binary, data-at-execution) | Partial | Partial | functions: `SQLParamData`, `SQLPutData`; nolmdb: 22/25 probes pass (expected-red 3); nolmdb not passing: `cli.memo-accented-ansi-then-odbc` EXPECTED-RED, `write.memo-blank-slot-prev` EXPECTED-RED, `write.memo-wchar-nonascii` EXPECTED-RED; lmdb: 22/25 probes pass (expected-red 3); lmdb not passing: `cli.memo-accented-ansi-then-odbc` EXPECTED-RED, `write.memo-blank-slot-prev` EXPECTED-RED, `write.memo-wchar-nonascii` EXPECTED-RED; probes: `write.memo*`, `write.txn-text*`, `soak.memo-growth`, `cli.memo-*` |  |
+| Writes to dBASE, FoxPro and VFP tables | Not supported | Not supported | nolmdb: 2/2 probes pass; lmdb: 2/2 probes pass; probes: `write.foreign-format-*`; limit cited from `docs/manuals/user/odbc.md` | Refused on purpose: those programs do not see x64base locks and x64base cannot keep their index files current. |
+| Positioned updates and bulk operations (SQLSetPos, SQLBulkOperations) | Not supported | Not supported | functions: `SQLSetPos`, `SQLBulkOperations`; nolmdb: not offered (SQLSetPos, SQLBulkOperations); lmdb: not offered (SQLSetPos, SQLBulkOperations) |  |
 | DDL over ODBC (CREATE, ALTER, DROP TABLE) | Not supported | Not supported | `SQL_CREATE_TABLE`=none; `SQL_ALTER_TABLE`=none; `SQL_DROP_TABLE`=none | No table DDL over ODBC; the driver reports no CREATE TABLE support. |
 
 #### Transactions and concurrency
 
 | Capability | nolmdb | lmdb | Evidence | Notes |
 | --- | --- | --- | --- | --- |
-| Commit and rollback (SQLEndTran, autocommit off) | Supported | Supported | functions: `SQLEndTran`<br>nolmdb: 16/16 probes pass<br>lmdb: 16/16 probes pass<br>`SQL_TXN_CAPABLE`=SQL_TC_DML; `SQL_CURSOR_COMMIT_BEHAVIOR`=SQL_CB_PRESERVE<br>probes: `txn.commit`, `txn.rollback`, `txn.nothing-open`, `txn.read-own-writes`, `txn.statement-atomic`, `txn.multi-table`, `txn.autocommit-on-commits`, `txn.disconnect-open`, `txn.cursor-preserved`, `txn.info-*`, `attr.*` |  |
-| Isolation levels | Partial | Partial | nolmdb: 4/4 probes pass<br>lmdb: 4/4 probes pass<br>`SQL_DEFAULT_TXN_ISOLATION`=READ_COMMITTED; `SQL_TXN_ISOLATION_OPTION`=READ_COMMITTED<br>probes: `txn.isolation-*`, `txn.no-dirty-read` | READ COMMITTED only; READ UNCOMMITTED is substituted, higher levels are refused HYC00. |
-| Locking between writers, readers and the CLI | Supported | Supported | nolmdb: 5/5 probes pass<br>lmdb: 5/5 probes pass<br>probes: `lock.*` |  |
-| Data folder on a network share (host-aware locks) | Supported | Supported | nolmdb: 6/6 probes pass<br>lmdb: 6/6 probes pass<br>probes: `wm12.*`, `write.network-share` |  |
-| Crash recovery (write-ahead journal) | Supported | Supported | nolmdb: 12/12 probes pass<br>lmdb: 12/12 probes pass<br>probes: `crash.*`, `journal.*`, `index.rebuild-fails-after-decision` |  |
+| Commit and rollback (SQLEndTran, autocommit off) | Supported | Supported | functions: `SQLEndTran`; nolmdb: 16/16 probes pass; lmdb: 16/16 probes pass; `SQL_TXN_CAPABLE`=SQL_TC_DML; `SQL_CURSOR_COMMIT_BEHAVIOR`=SQL_CB_PRESERVE; probes: `txn.commit`, `txn.rollback`, `txn.nothing-open`, `txn.read-own-writes`, `txn.statement-atomic`, `txn.multi-table`, `txn.autocommit-on-commits`, `txn.disconnect-open`, `txn.cursor-preserved`, `txn.info-*`, `attr.*` |  |
+| Isolation levels | Partial | Partial | nolmdb: 4/4 probes pass; lmdb: 4/4 probes pass; `SQL_DEFAULT_TXN_ISOLATION`=READ_COMMITTED; `SQL_TXN_ISOLATION_OPTION`=READ_COMMITTED; probes: `txn.isolation-*`, `txn.no-dirty-read` | READ COMMITTED only; READ UNCOMMITTED is substituted, higher levels are refused HYC00. |
+| Locking between writers, readers and the CLI | Supported | Supported | nolmdb: 5/5 probes pass; lmdb: 5/5 probes pass; probes: `lock.*` |  |
+| Data folder on a network share (host-aware locks) | Supported | Supported | nolmdb: 6/6 probes pass; lmdb: 6/6 probes pass; probes: `wm12.*`, `write.network-share` |  |
+| Crash recovery (write-ahead journal) | Supported | Supported | nolmdb: 12/12 probes pass; lmdb: 12/12 probes pass; probes: `crash.*`, `journal.*`, `index.rebuild-fails-after-decision` |  |
 
 #### Indexes kept current by writes
 
 | Capability | nolmdb | lmdb | Evidence | Notes |
 | --- | --- | --- | --- | --- |
-| CNX index tags | Supported | Supported | nolmdb: 7/7 probes pass<br>lmdb: 7/7 probes pass<br>probes: `index.insert-every-tag`, `index.update-key`, `index.update-other-tag`, `index.delete`, `index.manual-*`, `index.unopenable-refused` |  |
-| LMDB-backed CDX indexes | Not supported | Supported | nolmdb: 2/2 probes pass<br>lmdb: 10/10 probes pass<br>probes: `lmdb.*`, `index.lmdb-*`<br>limit cited from `docs/manuals/user/odbc.md` | The nolmdb flavor reads a table with an LMDB index but refuses to write it (0A000); use the lmdb flavor. |
+| CNX index tags | Supported | Supported | nolmdb: 7/7 probes pass; lmdb: 7/7 probes pass; probes: `index.insert-every-tag`, `index.update-key`, `index.update-other-tag`, `index.delete`, `index.manual-*`, `index.unopenable-refused` |  |
+| LMDB-backed CDX indexes | Not supported | Supported | nolmdb: 2/2 probes pass; lmdb: 10/10 probes pass; probes: `lmdb.*`, `index.lmdb-*`; limit cited from `docs/manuals/user/odbc.md` | The nolmdb flavor reads a table with an LMDB index but refuses to write it (0A000); use the lmdb flavor. |
 
 ### Clients
 
@@ -2736,12 +2736,12 @@ ODBC 3 call.
 
 ### How this page is made
 
-Run on Windows, in 64-bit PowerShell 7 (`C:\Program Files\PowerShell\7\pwsh.exe`):
+Run on Windows, in 64-bit PowerShell 7 (`<ProgramFiles>\PowerShell\7\pwsh.exe`):
 
 ```powershell
 cd <repo>
-& 'C:\Program Files\PowerShell\7\pwsh.exe' -NoProfile -File .\tools\odbc_inspect\capabilities\Get-OdbcCapabilities.ps1
-& 'C:\Program Files\PowerShell\7\pwsh.exe' -NoProfile -File .\tools\odbc_inspect\Invoke-OdbcRegression.ps1
+& '<ProgramFiles>\PowerShell\7\pwsh.exe' -NoProfile -File .\tools\odbc_inspect\capabilities\Get-OdbcCapabilities.ps1
+& '<ProgramFiles>\PowerShell\7\pwsh.exe' -NoProfile -File .\tools\odbc_inspect\Invoke-OdbcRegression.ps1
 python tools\odbc_inspect\odbc_capability_matrix.py snapshot
 python tools\odbc_inspect\odbc_capability_matrix.py write
 ```
@@ -23434,7 +23434,7 @@ _To be authored._
 - [ZIP (command)](#cmd-zip)
 <!-- MAN:END id=bm-index -->
 
-<!-- MAN:APPEND id=bm-colophon at=2026-12-09T19:36:22Z -->
+<!-- MAN:APPEND id=bm-colophon at=2026-12-10T00:17:07Z -->
 ## Colophon — build provenance
 
 This manual assembled itself. The record below is emitted by the assembler
@@ -23448,7 +23448,7 @@ so the self-documentation claim is auditable end to end.
 | Greenfield parts generated | 8 |
 | Repository HEAD (context only) | `09adad973` |
 | Python (build) | 3.12.9 (target 3.12) |
-| Build timestamp (UTC) | 2026-12-09T19:36:22Z |
+| Build timestamp (UTC) | 2026-12-10T00:17:07Z |
 | Machine | n/a — n/a |
 | Accepted reader baseline | `EA2E12A9D3E1` |
 <!-- MAN:END id=bm-colophon -->

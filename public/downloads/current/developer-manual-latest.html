@@ -122,7 +122,7 @@ build; acceptance is gated.</p>
 </tr>
 <tr>
 <td>Build date (UTC)</td>
-<td>2026-12-09T19:36:22Z</td>
+<td>2026-12-10T00:17:07Z</td>
 </tr>
 <tr>
 <td>Machine (maintainer-attested)</td>
@@ -132,7 +132,7 @@ build; acceptance is gated.</p>
 </table>
 <!-- MAN:END id=fm-title -->
 
-<!-- MAN:APPEND id=fm-provenance at=2026-12-09T19:36:22Z -->
+<!-- MAN:APPEND id=fm-provenance at=2026-12-10T00:17:07Z -->
 
 <h2 id="provenance--attestation">Provenance &amp; attestation</h2>
 <p>This manual is assembled from source, HELP/metadata, SelfDoc reports,
@@ -3298,16 +3298,16 @@ SQLSetConnectAttr, SQLSetEnvAttr, SQLSetStmtAttr)</td>
 <td>Connect with a connection string (SQLDriverConnect)</td>
 <td>Supported</td>
 <td>Supported</td>
-<td>functions: <code>SQLDriverConnect</code><br>nolmdb: 2/2 probes
-pass<br>lmdb: 2/2 probes pass<br>probes: <code>conn.*</code></td>
+<td>functions: <code>SQLDriverConnect</code>; nolmdb: 2/2 probes pass;
+lmdb: 2/2 probes pass; probes: <code>conn.*</code></td>
 <td></td>
 </tr>
 <tr>
 <td>Connect by DSN name (SQLConnect)</td>
 <td>Supported</td>
 <td>Supported</td>
-<td>functions: <code>SQLConnect</code><br>nolmdb: 12/12 probes
-pass<br>lmdb: 12/12 probes pass<br>probes: <code>dotnet.*</code></td>
+<td>functions: <code>SQLConnect</code>; nolmdb: 12/12 probes pass; lmdb:
+12/12 probes pass; probes: <code>dotnet.*</code></td>
 <td></td>
 </tr>
 <tr>
@@ -3331,8 +3331,8 @@ is refused, never ignored. No authentication yet.</td>
 <td>Read-only connection (the default)</td>
 <td>Supported</td>
 <td>Supported</td>
-<td>nolmdb: 3/3 probes pass<br>lmdb: 3/3 probes
-pass<br><code>SQL_DATA_SOURCE_READ_ONLY</code>=&quot;Y&quot;<br>probes:
+<td>nolmdb: 3/3 probes pass; lmdb: 3/3 probes pass;
+<code>SQL_DATA_SOURCE_READ_ONLY</code>=&quot;Y&quot;; probes:
 <code>write.readonly-default</code>, <code>info.read-only</code>,
 <code>journal.readonly-refused</code></td>
 <td></td>
@@ -3341,11 +3341,11 @@ pass<br><code>SQL_DATA_SOURCE_READ_ONLY</code>=&quot;Y&quot;<br>probes:
 <td>Driver information (SQLGetInfo)</td>
 <td>Supported</td>
 <td>Supported</td>
-<td>functions: <code>SQLGetInfo</code><br>nolmdb: 4/4 probes
-pass<br>lmdb: 4/4 probes
-pass<br><code>SQL_ODBC_INTERFACE_CONFORMANCE</code>=SQL_OIC_CORE;
+<td>functions: <code>SQLGetInfo</code>; nolmdb: 4/4 probes pass; lmdb:
+4/4 probes pass;
+<code>SQL_ODBC_INTERFACE_CONFORMANCE</code>=SQL_OIC_CORE;
 <code>SQL_SQL_CONFORMANCE</code>=SQL92_ENTRY;
-<code>SQL_DRIVER_ODBC_VER</code>=&quot;03.80&quot;<br>probes:
+<code>SQL_DRIVER_ODBC_VER</code>=&quot;03.80&quot;; probes:
 <code>info.*</code></td>
 <td></td>
 </tr>
@@ -3353,8 +3353,8 @@ pass<br><code>SQL_ODBC_INTERFACE_CONFORMANCE</code>=SQL_OIC_CORE;
 <td>Function discovery (SQLGetFunctions)</td>
 <td>Supported</td>
 <td>Supported</td>
-<td>functions: <code>SQLGetFunctions</code><br>nolmdb: 2/2 probes
-pass<br>lmdb: 2/2 probes pass<br>probes: <code>functions.*</code>,
+<td>functions: <code>SQLGetFunctions</code>; nolmdb: 2/2 probes pass;
+lmdb: 2/2 probes pass; probes: <code>functions.*</code>,
 <code>fetchscroll.functions-advertised</code></td>
 <td></td>
 </tr>
@@ -3376,8 +3376,8 @@ pass<br>lmdb: 2/2 probes pass<br>probes: <code>functions.*</code>,
 <td>List tables (SQLTables)</td>
 <td>Supported</td>
 <td>Supported</td>
-<td>functions: <code>SQLTables</code><br>nolmdb: 4/4 probes
-pass<br>lmdb: 4/4 probes pass<br>probes: <code>catalog.tables*</code>,
+<td>functions: <code>SQLTables</code>; nolmdb: 4/4 probes pass; lmdb:
+4/4 probes pass; probes: <code>catalog.tables*</code>,
 <code>cascade.tables</code>, <code>dotnet.schema-tables</code></td>
 <td></td>
 </tr>
@@ -3385,9 +3385,9 @@ pass<br>lmdb: 4/4 probes pass<br>probes: <code>catalog.tables*</code>,
 <td>Column definitions and nullability (SQLColumns)</td>
 <td>Supported</td>
 <td>Supported</td>
-<td>functions: <code>SQLColumns</code><br>nolmdb: 14/14 probes
-pass<br>lmdb: 14/14 probes pass<br>probes:
-<code>catalog.columns*</code>, <code>catalog.nullability-*</code>,
+<td>functions: <code>SQLColumns</code>; nolmdb: 14/14 probes pass; lmdb:
+14/14 probes pass; probes: <code>catalog.columns*</code>,
+<code>catalog.nullability-*</code>,
 <code>cascade.items-nullability</code>,
 <code>dotnet.schema-columns</code></td>
 <td></td>
@@ -3397,8 +3397,8 @@ pass<br>lmdb: 14/14 probes pass<br>probes:
 <td>Supported</td>
 <td>Supported</td>
 <td>functions: <code>SQLDescribeCol</code>,
-<code>SQLColAttribute</code><br>nolmdb: 3/3 probes pass<br>lmdb: 3/3
-probes pass<br>probes: <code>dotnet.join-labels</code>,
+<code>SQLColAttribute</code>; nolmdb: 3/3 probes pass; lmdb: 3/3 probes
+pass; probes: <code>dotnet.join-labels</code>,
 <code>dotnet.explicit-labels</code>,
 <code>type.blob-describe</code></td>
 <td></td>
@@ -3407,19 +3407,17 @@ probes pass<br>probes: <code>dotnet.join-labels</code>,
 <td>Primary keys (SQLPrimaryKeys)</td>
 <td>Supported</td>
 <td>Supported</td>
-<td>functions: <code>SQLPrimaryKeys</code><br>nolmdb: 2/2 probes
-pass<br>lmdb: 2/2 probes pass<br>probes:
-<code>catalog.primary-keys*</code></td>
+<td>functions: <code>SQLPrimaryKeys</code>; nolmdb: 2/2 probes pass;
+lmdb: 2/2 probes pass; probes: <code>catalog.primary-keys*</code></td>
 <td></td>
 </tr>
 <tr>
 <td>Indexes (SQLStatistics)</td>
 <td>Partial</td>
 <td>Partial</td>
-<td>functions: <code>SQLStatistics</code><br>nolmdb: 1/1 probes
-pass<br>lmdb: 1/1 probes pass<br>probes:
-<code>wm11.statistics</code><br>limit cited from
-<code>bindings/odbc/src/driver.cpp</code></td>
+<td>functions: <code>SQLStatistics</code>; nolmdb: 1/1 probes pass;
+lmdb: 1/1 probes pass; probes: <code>wm11.statistics</code>; limit cited
+from <code>bindings/odbc/src/driver.cpp</code></td>
 <td>Reports the PRIMARY key index. CDX, CNX and INX index tags are not
 yet mapped, and no SQL_TABLE_STAT row is returned. Open design question,
 not only a gap: some xBase tags (FOR filters, expression keys,
@@ -3430,27 +3428,25 @@ exposing every tag could misdescribe the index to a client.</td>
 <td>Row identifier (SQLSpecialColumns)</td>
 <td>Supported</td>
 <td>Supported</td>
-<td>functions: <code>SQLSpecialColumns</code><br>nolmdb: 3/3 probes
-pass<br>lmdb: 3/3 probes pass<br>probes:
-<code>wm11.special-columns*</code></td>
+<td>functions: <code>SQLSpecialColumns</code>; nolmdb: 3/3 probes pass;
+lmdb: 3/3 probes pass; probes: <code>wm11.special-columns*</code></td>
 <td></td>
 </tr>
 <tr>
 <td>Data types (SQLGetTypeInfo)</td>
 <td>Supported</td>
 <td>Supported</td>
-<td>functions: <code>SQLGetTypeInfo</code><br>nolmdb: 4/4 probes
-pass<br>lmdb: 4/4 probes pass<br>probes: <code>typeinfo.*</code></td>
+<td>functions: <code>SQLGetTypeInfo</code>; nolmdb: 4/4 probes pass;
+lmdb: 4/4 probes pass; probes: <code>typeinfo.*</code></td>
 <td></td>
 </tr>
 <tr>
 <td>Foreign keys (SQLForeignKeys)</td>
 <td>Partial</td>
 <td>Partial</td>
-<td>functions: <code>SQLForeignKeys</code><br>nolmdb: 2/2 probes
-pass<br>lmdb: 2/2 probes pass<br>probes:
-<code>catalog.foreignkeys*</code><br>limit cited from
-<code>bindings/odbc/src/driver.cpp</code></td>
+<td>functions: <code>SQLForeignKeys</code>; nolmdb: 2/2 probes pass;
+lmdb: 2/2 probes pass; probes: <code>catalog.foreignkeys*</code>; limit
+cited from <code>bindings/odbc/src/driver.cpp</code></td>
 <td>Answers with an empty result set: x64base has no declared foreign
 keys to report yet.</td>
 </tr>
@@ -3459,9 +3455,9 @@ keys to report yet.</td>
 <td>Partial</td>
 <td>Partial</td>
 <td>functions: <code>SQLProcedures</code>,
-<code>SQLProcedureColumns</code><br>nolmdb: 2/2 probes pass<br>lmdb: 2/2
-probes pass<br><code>SQL_PROCEDURES</code>=&quot;N&quot;<br>probes:
-<code>catalog.procedure*</code><br>limit cited from
+<code>SQLProcedureColumns</code>; nolmdb: 2/2 probes pass; lmdb: 2/2
+probes pass; <code>SQL_PROCEDURES</code>=&quot;N&quot;; probes:
+<code>catalog.procedure*</code>; limit cited from
 <code>bindings/odbc/src/driver.cpp</code></td>
 <td>Answers with empty result sets: there are no stored procedures.</td>
 </tr>
@@ -3470,8 +3466,8 @@ probes pass<br><code>SQL_PROCEDURES</code>=&quot;N&quot;<br>probes:
 <td>Not supported</td>
 <td>Not supported</td>
 <td>functions: <code>SQLTablePrivileges</code>,
-<code>SQLColumnPrivileges</code><br>nolmdb: not offered
-(SQLTablePrivileges, SQLColumnPrivileges)<br>lmdb: not offered
+<code>SQLColumnPrivileges</code>; nolmdb: not offered
+(SQLTablePrivileges, SQLColumnPrivileges); lmdb: not offered
 (SQLTablePrivileges, SQLColumnPrivileges)</td>
 <td></td>
 </tr>
@@ -3493,10 +3489,9 @@ probes pass<br><code>SQL_PROCEDURES</code>=&quot;N&quot;<br>probes:
 <td>SELECT, WHERE, ORDER BY, aggregates (SQLExecDirect)</td>
 <td>Supported</td>
 <td>Supported</td>
-<td>functions: <code>SQLExecDirect</code><br>nolmdb: 22/22 probes
-pass<br>lmdb: 22/22 probes
-pass<br><code>SQL_AGGREGATE_FUNCTIONS</code>=none<br>probes:
-<code>select.*</code>, <code>error.*</code>,
+<td>functions: <code>SQLExecDirect</code>; nolmdb: 22/22 probes pass;
+lmdb: 22/22 probes pass; <code>SQL_AGGREGATE_FUNCTIONS</code>=none;
+probes: <code>select.*</code>, <code>error.*</code>,
 <code>cascade.row-counts-match-oracle</code>,
 <code>cascade.gl-journal-balances</code>,
 <code>cascade.alias-no-as</code></td>
@@ -3506,9 +3501,9 @@ pass<br><code>SQL_AGGREGATE_FUNCTIONS</code>=none<br>probes:
 <td>Joins</td>
 <td>Supported</td>
 <td>Supported</td>
-<td>nolmdb: 2/2 probes pass<br>lmdb: 2/2 probes
-pass<br><code>SQL_OUTER_JOINS</code>=&quot;N&quot;;
-<code>SQL_CORRELATION_NAME</code>=SQL_CN_ANY<br>probes:
+<td>nolmdb: 2/2 probes pass; lmdb: 2/2 probes pass;
+<code>SQL_OUTER_JOINS</code>=&quot;N&quot;;
+<code>SQL_CORRELATION_NAME</code>=SQL_CN_ANY; probes:
 <code>join.*</code></td>
 <td></td>
 </tr>
@@ -3516,8 +3511,8 @@ pass<br><code>SQL_OUTER_JOINS</code>=&quot;N&quot;;
 <td>Subqueries</td>
 <td>Supported</td>
 <td>Supported</td>
-<td>nolmdb: 1/1 probes pass<br>lmdb: 1/1 probes
-pass<br><code>SQL_SUBQUERIES</code>=IN<br>probes:
+<td>nolmdb: 1/1 probes pass; lmdb: 1/1 probes pass;
+<code>SQL_SUBQUERIES</code>=IN; probes:
 <code>select.subquery-in</code></td>
 <td></td>
 </tr>
@@ -3525,19 +3520,19 @@ pass<br><code>SQL_SUBQUERIES</code>=IN<br>probes:
 <td>Prepared statements (SQLPrepare, SQLExecute)</td>
 <td>Supported</td>
 <td>Supported</td>
-<td>functions: <code>SQLPrepare</code>,
-<code>SQLExecute</code><br>nolmdb: 3/3 probes pass<br>lmdb: 3/3 probes
-pass<br>probes: <code>prepare.*</code></td>
+<td>functions: <code>SQLPrepare</code>, <code>SQLExecute</code>; nolmdb:
+3/3 probes pass; lmdb: 3/3 probes pass; probes:
+<code>prepare.*</code></td>
 <td></td>
 </tr>
 <tr>
 <td>Parameter markers (SQLBindParameter)</td>
 <td>Partial</td>
 <td>Partial</td>
-<td>functions: <code>SQLBindParameter</code>,
-<code>SQLNumParams</code><br>nolmdb: 14/14 probes pass<br>lmdb: 14/14
-probes pass<br><code>SQL_DESCRIBE_PARAMETER</code>=&quot;Y&quot;<br>probes:
-<code>params.*</code>, <code>dotnet.parameter</code><br>limit cited from
+<td>functions: <code>SQLBindParameter</code>, <code>SQLNumParams</code>;
+nolmdb: 14/14 probes pass; lmdb: 14/14 probes pass;
+<code>SQL_DESCRIBE_PARAMETER</code>=&quot;Y&quot;; probes: <code>params.*</code>,
+<code>dotnet.parameter</code>; limit cited from
 <code>docs/maintenance/X64BASE_ODBC_SQLSEL_SEAM_HANDOFF_V1.md</code></td>
 <td>Input parameters only, bound as literals into the statement text
 (quoted and escaped, so injection probes pass); true engine-side binding
@@ -3548,22 +3543,22 @@ is a later lane. SQLDescribeParam is not offered.</td>
 <td>Partial</td>
 <td>Partial</td>
 <td>functions: <code>SQLFetch</code>, <code>SQLBindCol</code>,
-<code>SQLGetData</code><br>nolmdb: 2/3 probes pass (expected-red
-1)<br>nolmdb not passing: <code>read.memo-blank-slot</code>
-EXPECTED-RED<br>lmdb: 2/3 probes pass (expected-red 1)<br>lmdb not
-passing: <code>read.memo-blank-slot</code>
-EXPECTED-RED<br><code>SQL_GETDATA_EXTENSIONS</code>=ANY_COLUMN</td>
+<code>SQLGetData</code>; nolmdb: 2/3 probes pass (expected-red 1);
+nolmdb not passing: <code>read.memo-blank-slot</code> EXPECTED-RED;
+lmdb: 2/3 probes pass (expected-red 1); lmdb not passing:
+<code>read.memo-blank-slot</code> EXPECTED-RED;
+<code>SQL_GETDATA_EXTENSIONS</code>=ANY_COLUMN</td>
 <td>ANY_ORDER</td>
 </tr>
 <tr>
 <td>Scrolling cursors (SQLFetchScroll)</td>
 <td>Partial</td>
 <td>Partial</td>
-<td>functions: <code>SQLFetchScroll</code><br>nolmdb: 7/7 probes
-pass<br>lmdb: 7/7 probes
-pass<br><code>SQL_SCROLL_OPTIONS</code>=FORWARD_ONLY<br>probes:
-<code>fetchscroll.*</code>, <code>cascade.gl-journal-fetchscroll</code>,
-<code>stmtattr.scrollable-refused</code><br>limit cited from
+<td>functions: <code>SQLFetchScroll</code>; nolmdb: 7/7 probes pass;
+lmdb: 7/7 probes pass; <code>SQL_SCROLL_OPTIONS</code>=FORWARD_ONLY;
+probes: <code>fetchscroll.*</code>,
+<code>cascade.gl-journal-fetchscroll</code>,
+<code>stmtattr.scrollable-refused</code>; limit cited from
 <code>bindings/odbc/src/driver.cpp</code></td>
 <td>Forward-only: SQLFetchScroll answers SQL_FETCH_NEXT only (FIRST,
 PRIOR and the rest are refused). Enough for DBeaver&#39;s bridge.</td>
@@ -3573,7 +3568,7 @@ PRIOR and the rest are refused). Enough for DBeaver&#39;s bridge.</td>
 float, double</td>
 <td>Supported</td>
 <td>Supported</td>
-<td>nolmdb: 14/14 probes pass<br>lmdb: 14/14 probes pass<br>probes:
+<td>nolmdb: 14/14 probes pass; lmdb: 14/14 probes pass; probes:
 <code>type.decimal</code>, <code>type.date-*</code>,
 <code>type.numeric-*</code>, <code>type.logical-*</code>,
 <code>type.integer</code>, <code>type.currency</code>,
@@ -3585,7 +3580,7 @@ float, double</td>
 <td>Memo and blob reads (long data)</td>
 <td>Supported</td>
 <td>Supported</td>
-<td>nolmdb: 10/10 probes pass<br>lmdb: 10/10 probes pass<br>probes:
+<td>nolmdb: 10/10 probes pass; lmdb: 10/10 probes pass; probes:
 <code>type.memo*</code>, <code>type.blob-*</code>,
 <code>type.general-*</code>, <code>dotnet.memo</code>,
 <code>dotnet.blob</code></td>
@@ -3595,10 +3590,9 @@ float, double</td>
 <td>Datetime (T) columns</td>
 <td>Partial</td>
 <td>Partial</td>
-<td>nolmdb: 2/2 probes pass<br>lmdb: 2/2 probes pass<br>probes:
-<code>write.iso-datetime</code>,
-<code>wm11.timestamp-into-t</code><br>limit cited from
-<code>docs/manuals/user/odbc.md</code></td>
+<td>nolmdb: 2/2 probes pass; lmdb: 2/2 probes pass; probes:
+<code>write.iso-datetime</code>, <code>wm11.timestamp-into-t</code>;
+limit cited from <code>docs/manuals/user/odbc.md</code></td>
 <td>A T column can be written over ODBC but is not yet readable through
 it.</td>
 </tr>
@@ -3606,11 +3600,10 @@ it.</td>
 <td>Batches and multiple result sets (SQLMoreResults)</td>
 <td>Partial</td>
 <td>Partial</td>
-<td>functions: <code>SQLMoreResults</code><br>nolmdb: 3/3 probes
-pass<br>lmdb: 3/3 probes
-pass<br><code>SQL_MULT_RESULT_SETS</code>=&quot;Y&quot;<br>probes:
+<td>functions: <code>SQLMoreResults</code>; nolmdb: 3/3 probes pass;
+lmdb: 3/3 probes pass; <code>SQL_MULT_RESULT_SETS</code>=&quot;Y&quot;; probes:
 <code>guard.stacked</code>, <code>write.stacked</code>,
-<code>info.mult-result-sets</code><br>limit held by passing probes
+<code>info.mult-result-sets</code>; limit held by passing probes
 <code>guard.stacked</code>, <code>write.stacked</code></td>
 <td>One statement and one result set per call; stacked statements are
 refused. The released 0.3.4 driver wrongly answers SQL_MULT_RESULT_SETS
@@ -3641,7 +3634,7 @@ refused. The released 0.3.4 driver wrongly answers SQL_MULT_RESULT_SETS
 <td>Read-write connection (ACCESS=READWRITE)</td>
 <td>Supported</td>
 <td>Supported</td>
-<td>nolmdb: 3/3 probes pass<br>lmdb: 3/3 probes pass<br>probes:
+<td>nolmdb: 3/3 probes pass; lmdb: 3/3 probes pass; probes:
 <code>write.access-*</code></td>
 <td></td>
 </tr>
@@ -3649,8 +3642,8 @@ refused. The released 0.3.4 driver wrongly answers SQL_MULT_RESULT_SETS
 <td>INSERT, UPDATE, DELETE on x64 tables</td>
 <td>Supported</td>
 <td>Supported</td>
-<td>nolmdb: 13/13 probes pass<br>lmdb: 13/13 probes
-pass<br><code>SQL_INSERT_STATEMENT</code>=INSERT_LITERALS<br>probes:
+<td>nolmdb: 13/13 probes pass; lmdb: 13/13 probes pass;
+<code>SQL_INSERT_STATEMENT</code>=INSERT_LITERALS; probes:
 <code>write.insert*</code>, <code>write.update-param</code>,
 <code>write.delete-param</code>, <code>write.multi-row-values</code>,
 <code>write.second-statement</code>, <code>write.no-where</code>,
@@ -3664,7 +3657,7 @@ pass<br><code>SQL_INSERT_STATEMENT</code>=INSERT_LITERALS<br>probes:
 <td>Value rules on write (NULL, blanks, widths, overflow, dates)</td>
 <td>Supported</td>
 <td>Supported</td>
-<td>nolmdb: 19/19 probes pass<br>lmdb: 19/19 probes pass<br>probes:
+<td>nolmdb: 19/19 probes pass; lmdb: 19/19 probes pass; probes:
 <code>write.null-*</code>, <code>write.empty-*</code>,
 <code>write.overwide</code>, <code>write.overflow</code>,
 <code>write.decimals-*</code>, <code>write.iso-date</code>,
@@ -3675,15 +3668,15 @@ pass<br><code>SQL_INSERT_STATEMENT</code>=INSERT_LITERALS<br>probes:
 <td>Memo writes (text and binary, data-at-execution)</td>
 <td>Partial</td>
 <td>Partial</td>
-<td>functions: <code>SQLParamData</code>,
-<code>SQLPutData</code><br>nolmdb: 22/25 probes pass (expected-red
-3)<br>nolmdb not passing: <code>cli.memo-accented-ansi-then-odbc</code>
-EXPECTED-RED, <code>write.memo-blank-slot-prev</code> EXPECTED-RED,
-<code>write.memo-wchar-nonascii</code> EXPECTED-RED<br>lmdb: 22/25
-probes pass (expected-red 3)<br>lmdb not passing:
+<td>functions: <code>SQLParamData</code>, <code>SQLPutData</code>;
+nolmdb: 22/25 probes pass (expected-red 3); nolmdb not passing:
 <code>cli.memo-accented-ansi-then-odbc</code> EXPECTED-RED,
 <code>write.memo-blank-slot-prev</code> EXPECTED-RED,
-<code>write.memo-wchar-nonascii</code> EXPECTED-RED<br>probes:
+<code>write.memo-wchar-nonascii</code> EXPECTED-RED; lmdb: 22/25 probes
+pass (expected-red 3); lmdb not passing:
+<code>cli.memo-accented-ansi-then-odbc</code> EXPECTED-RED,
+<code>write.memo-blank-slot-prev</code> EXPECTED-RED,
+<code>write.memo-wchar-nonascii</code> EXPECTED-RED; probes:
 <code>write.memo*</code>, <code>write.txn-text*</code>,
 <code>soak.memo-growth</code>, <code>cli.memo-*</code></td>
 <td></td>
@@ -3692,8 +3685,8 @@ probes pass (expected-red 3)<br>lmdb not passing:
 <td>Writes to dBASE, FoxPro and VFP tables</td>
 <td>Not supported</td>
 <td>Not supported</td>
-<td>nolmdb: 2/2 probes pass<br>lmdb: 2/2 probes pass<br>probes:
-<code>write.foreign-format-*</code><br>limit cited from
+<td>nolmdb: 2/2 probes pass; lmdb: 2/2 probes pass; probes:
+<code>write.foreign-format-*</code>; limit cited from
 <code>docs/manuals/user/odbc.md</code></td>
 <td>Refused on purpose: those programs do not see x64base locks and
 x64base cannot keep their index files current.</td>
@@ -3703,10 +3696,9 @@ x64base cannot keep their index files current.</td>
 SQLBulkOperations)</td>
 <td>Not supported</td>
 <td>Not supported</td>
-<td>functions: <code>SQLSetPos</code>,
-<code>SQLBulkOperations</code><br>nolmdb: not offered (SQLSetPos,
-SQLBulkOperations)<br>lmdb: not offered (SQLSetPos,
-SQLBulkOperations)</td>
+<td>functions: <code>SQLSetPos</code>, <code>SQLBulkOperations</code>;
+nolmdb: not offered (SQLSetPos, SQLBulkOperations); lmdb: not offered
+(SQLSetPos, SQLBulkOperations)</td>
 <td></td>
 </tr>
 <tr>
@@ -3736,10 +3728,9 @@ support.</td>
 <td>Commit and rollback (SQLEndTran, autocommit off)</td>
 <td>Supported</td>
 <td>Supported</td>
-<td>functions: <code>SQLEndTran</code><br>nolmdb: 16/16 probes
-pass<br>lmdb: 16/16 probes
-pass<br><code>SQL_TXN_CAPABLE</code>=SQL_TC_DML;
-<code>SQL_CURSOR_COMMIT_BEHAVIOR</code>=SQL_CB_PRESERVE<br>probes:
+<td>functions: <code>SQLEndTran</code>; nolmdb: 16/16 probes pass; lmdb:
+16/16 probes pass; <code>SQL_TXN_CAPABLE</code>=SQL_TC_DML;
+<code>SQL_CURSOR_COMMIT_BEHAVIOR</code>=SQL_CB_PRESERVE; probes:
 <code>txn.commit</code>, <code>txn.rollback</code>,
 <code>txn.nothing-open</code>, <code>txn.read-own-writes</code>,
 <code>txn.statement-atomic</code>, <code>txn.multi-table</code>,
@@ -3752,9 +3743,9 @@ pass<br><code>SQL_TXN_CAPABLE</code>=SQL_TC_DML;
 <td>Isolation levels</td>
 <td>Partial</td>
 <td>Partial</td>
-<td>nolmdb: 4/4 probes pass<br>lmdb: 4/4 probes
-pass<br><code>SQL_DEFAULT_TXN_ISOLATION</code>=READ_COMMITTED;
-<code>SQL_TXN_ISOLATION_OPTION</code>=READ_COMMITTED<br>probes:
+<td>nolmdb: 4/4 probes pass; lmdb: 4/4 probes pass;
+<code>SQL_DEFAULT_TXN_ISOLATION</code>=READ_COMMITTED;
+<code>SQL_TXN_ISOLATION_OPTION</code>=READ_COMMITTED; probes:
 <code>txn.isolation-*</code>, <code>txn.no-dirty-read</code></td>
 <td>READ COMMITTED only; READ UNCOMMITTED is substituted, higher levels
 are refused HYC00.</td>
@@ -3763,7 +3754,7 @@ are refused HYC00.</td>
 <td>Locking between writers, readers and the CLI</td>
 <td>Supported</td>
 <td>Supported</td>
-<td>nolmdb: 5/5 probes pass<br>lmdb: 5/5 probes pass<br>probes:
+<td>nolmdb: 5/5 probes pass; lmdb: 5/5 probes pass; probes:
 <code>lock.*</code></td>
 <td></td>
 </tr>
@@ -3771,7 +3762,7 @@ are refused HYC00.</td>
 <td>Data folder on a network share (host-aware locks)</td>
 <td>Supported</td>
 <td>Supported</td>
-<td>nolmdb: 6/6 probes pass<br>lmdb: 6/6 probes pass<br>probes:
+<td>nolmdb: 6/6 probes pass; lmdb: 6/6 probes pass; probes:
 <code>wm12.*</code>, <code>write.network-share</code></td>
 <td></td>
 </tr>
@@ -3779,7 +3770,7 @@ are refused HYC00.</td>
 <td>Crash recovery (write-ahead journal)</td>
 <td>Supported</td>
 <td>Supported</td>
-<td>nolmdb: 12/12 probes pass<br>lmdb: 12/12 probes pass<br>probes:
+<td>nolmdb: 12/12 probes pass; lmdb: 12/12 probes pass; probes:
 <code>crash.*</code>, <code>journal.*</code>,
 <code>index.rebuild-fails-after-decision</code></td>
 <td></td>
@@ -3803,7 +3794,7 @@ writes</h4>
 <td>CNX index tags</td>
 <td>Supported</td>
 <td>Supported</td>
-<td>nolmdb: 7/7 probes pass<br>lmdb: 7/7 probes pass<br>probes:
+<td>nolmdb: 7/7 probes pass; lmdb: 7/7 probes pass; probes:
 <code>index.insert-every-tag</code>, <code>index.update-key</code>,
 <code>index.update-other-tag</code>, <code>index.delete</code>,
 <code>index.manual-*</code>, <code>index.unopenable-refused</code></td>
@@ -3813,8 +3804,8 @@ writes</h4>
 <td>LMDB-backed CDX indexes</td>
 <td>Not supported</td>
 <td>Supported</td>
-<td>nolmdb: 2/2 probes pass<br>lmdb: 10/10 probes pass<br>probes:
-<code>lmdb.*</code>, <code>index.lmdb-*</code><br>limit cited from
+<td>nolmdb: 2/2 probes pass; lmdb: 10/10 probes pass; probes:
+<code>lmdb.*</code>, <code>index.lmdb-*</code>; limit cited from
 <code>docs/manuals/user/odbc.md</code></td>
 <td>The nolmdb flavor reads a table with an LMDB index but refuses to
 write it (0A000); use the lmdb flavor.</td>
@@ -4754,10 +4745,10 @@ SQL_ERROR [22018]; check=-1; files unchanged; memo census PASS</li>
 </ul>
 <h3 id="how-this-page-is-made">How this page is made</h3>
 <p>Run on Windows, in 64-bit PowerShell 7
-(<code>C:\Program Files\PowerShell\7\pwsh.exe</code>):</p>
+(<code>&lt;ProgramFiles&gt;\PowerShell\7\pwsh.exe</code>):</p>
 <div class="sourceCode" id="cb66"><pre class="sourceCode powershell"><code class="sourceCode powershell"><span id="cb66-1"><a href="#cb66-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cd</span> <span class="op">&lt;</span>repo<span class="op">&gt;</span></span>
-<span id="cb66-2"><a href="#cb66-2" aria-hidden="true" tabindex="-1"></a><span class="op">&amp;</span> <span class="st">&#39;C:\Program Files\PowerShell\7\pwsh.exe&#39;</span> <span class="op">-</span>NoProfile <span class="op">-</span>File <span class="op">.</span>\tools\odbc_inspect\capabilities\Get-OdbcCapabilities<span class="op">.</span><span class="fu">ps1</span></span>
-<span id="cb66-3"><a href="#cb66-3" aria-hidden="true" tabindex="-1"></a><span class="op">&amp;</span> <span class="st">&#39;C:\Program Files\PowerShell\7\pwsh.exe&#39;</span> <span class="op">-</span>NoProfile <span class="op">-</span>File <span class="op">.</span>\tools\odbc_inspect\Invoke-OdbcRegression<span class="op">.</span><span class="fu">ps1</span></span>
+<span id="cb66-2"><a href="#cb66-2" aria-hidden="true" tabindex="-1"></a><span class="op">&amp;</span> <span class="st">&#39;&lt;ProgramFiles&gt;\PowerShell\7\pwsh.exe&#39;</span> <span class="op">-</span>NoProfile <span class="op">-</span>File <span class="op">.</span>\tools\odbc_inspect\capabilities\Get-OdbcCapabilities<span class="op">.</span><span class="fu">ps1</span></span>
+<span id="cb66-3"><a href="#cb66-3" aria-hidden="true" tabindex="-1"></a><span class="op">&amp;</span> <span class="st">&#39;&lt;ProgramFiles&gt;\PowerShell\7\pwsh.exe&#39;</span> <span class="op">-</span>NoProfile <span class="op">-</span>File <span class="op">.</span>\tools\odbc_inspect\Invoke-OdbcRegression<span class="op">.</span><span class="fu">ps1</span></span>
 <span id="cb66-4"><a href="#cb66-4" aria-hidden="true" tabindex="-1"></a>python tools\odbc_inspect\odbc_capability_matrix<span class="op">.</span><span class="fu">py</span> snapshot</span>
 <span id="cb66-5"><a href="#cb66-5" aria-hidden="true" tabindex="-1"></a>python tools\odbc_inspect\odbc_capability_matrix<span class="op">.</span><span class="fu">py</span> <span class="fu">write</span></span></code></pre></div>
 <p><code>python tools\odbc_inspect\odbc_capability_matrix.py check</code>
@@ -31163,7 +31154,7 @@ Tables over ODBC</a></li>
 </ul>
 <!-- MAN:END id=bm-index -->
 
-<!-- MAN:APPEND id=bm-colophon at=2026-12-09T19:36:22Z -->
+<!-- MAN:APPEND id=bm-colophon at=2026-12-10T00:17:07Z -->
 
 <h2 id="colophon--build-provenance">Colophon — build provenance</h2>
 <p>This manual assembled itself. The record below is emitted by the
@@ -31197,7 +31188,7 @@ assembler so the self-documentation claim is auditable end to end.</p>
 </tr>
 <tr>
 <td>Build timestamp (UTC)</td>
-<td>2026-12-09T19:36:22Z</td>
+<td>2026-12-10T00:17:07Z</td>
 </tr>
 <tr>
 <td>Machine</td>
