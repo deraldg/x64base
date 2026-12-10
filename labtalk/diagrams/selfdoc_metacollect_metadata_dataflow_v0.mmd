@@ -1,4 +1,3 @@
-```mermaid
 flowchart LR
   subgraph Inputs["Existing Evidence"]
     source["Source and headers\nsrc/ include/ bindings/"]
@@ -57,4 +56,3 @@ flowchart LR
   noAuthority["Boundary\nmetacollect does not write DBFs\ndoes not rebuild HELP\ndoes not replace CMDHELPCHK\ndoes not publish manuals"]
   Collector -. "classified by SelfDoc manifest" .-> noAuthority
   noAuthority -. "promotion requires separate gate" .-> review
-```

@@ -2,17 +2,17 @@
 
     GENERATED FILE. Do not edit; edits are overwritten.
     generator   : labtalk/ai_portal/generate_tier0_state.py
-    generated_utc : 2026-12-10T01:16:09Z
+    generated_utc : 2026-12-10T02:16:31Z
     lane        : AIF-082 (6.1)
 
 Before relying on this snapshot, run the generator with --check.
 
 ## Tree
 
-    branch        : endian/lmdb-unbuildable-tags
-    HEAD          : 4d982f336  (2026-12-09)
-    upstream      : unknown
-    unpushed      : ? commit(s) ahead of upstream
+    branch        : development
+    HEAD          : 7b0817911  (2026-12-09)
+    upstream      : 7b0817911
+    unpushed      : 0 commit(s) ahead of upstream
 
 ## Declared target
 
@@ -26,12 +26,12 @@ Before relying on this snapshot, run the generator with --check.
 ### Latest dated closeout filename (all lanes; context only)
 
     file          : SESSION_CLOSEOUT_ODBC_MW0_2026-12-07.md
-    commits behind HEAD : 72
+    commits behind HEAD : 73
 
 ## Staleness warnings
 
-- Could not measure: upstream, unpushed count. This projection is INCOMPLETE; do not read the absence of other warnings as health.
-- The global dated closeout is 72 commit(s) behind HEAD. Read the assigned lane's handoff and `git log` for its actual state.
+- Untracked closeout(s): SESSION_CLOSEOUT_AIF171_PHASE8_REPAIR_PLAN_2026-10-15.md, SESSION_CLOSEOUT_AIF171_PHASE8_M4_PLAN_2026-10-15.md (+16 more).
+- The global dated closeout is 73 commit(s) behind HEAD. Read the assigned lane's handoff and `git log` for its actual state.
 
 ## Claimed lanes (newest first)
 
@@ -47,13 +47,21 @@ Before relying on this snapshot, run the generator with --check.
 | AIF-179 | identity-catalog-write-gate | member.ai.claude.cowork | yes |
 | AIF-178 | wal-snapshot-s0 | member.derald | yes |
 | AIF-177 | x64base-odbc | member.ai.codex | yes |
+| AIF-176 | bbs-exchange-guard | member.ai.claude.cowork | yes |
 | AIF-175 | command-provenance-search-limiter | member.ai.claude.cowork | yes |
-| AIF-174 | regression-process-groups-output | member.ai.codex | yes |
-| ... | 104 older claims omitted | | |
+| ... | 105 older claims omitted | | |
 
 ## Sessions, lineage, asides
 
-    live   : none checked in
+    live   : 2026-07-31_cowork_bbs_agency_legs  (member.ai.claude.cowork)  [stale, reapable]
+    live   : AIPR-20260729-001  (member.ai.claude.cowork)  [stale, reapable]
+    live   : CODEX-20261203-ODBC-009  (member.ai.codex)  [stale, reapable]
+    live   : CODEX-20261204-ODBC-019  (member.ai.codex)  [stale, reapable]
+    live   : COWORK-20260818-001  (member.ai.claude.cowork)  [stale, reapable]
+    live   : COWORK-20260821-002  (member.ai.claude.cowork)  [stale, reapable]
+    live   : COWORK-20260826-001  (member.ai.claude.cowork)  [stale, reapable]
+    live   : DECLARED-CAPABILITY-VALIDATOR-20260730  (member.ai.claude.cowork)  [stale, reapable]
+    live   : DOCFLUSH-20261013-002  (member.ai.codex)  [stale, reapable]
 
 Aside chains are ordered claims. Parent and birth UTC come from the lineage ledger.
 
@@ -67,6 +75,6 @@ Aside chains are ordered claims. Parent and birth UTC come from the lineage ledg
 | claude-srccontract-20261205 | member.ai.claude.cowork | - | - | AIF-181 |
 | CLAUDE-20261204-FPT | member.ai.claude.cowork | - | - | AIF-180 |
 | CLAUDE-20261203-OI049 | member.ai.claude.cowork | - | - | AIF-179 |
-| ... | | | | 73 older run(s) omitted |
+| ... | | | | 74 older run(s) omitted |
 
 Use the source artifacts for detail. Regenerate instead of restating this snapshot.

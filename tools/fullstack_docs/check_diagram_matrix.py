@@ -54,6 +54,12 @@ WHAT IT CHECKS (per row)
     coverage    with --site: every diagram an active site page shows has a
                 matrix row. That is what keeps the manual and the site
                 co-anchored: a new site diagram without a row fails here.
+    orphans     every .mmd under MERMAID_SOURCE_DIRS is the source of some
+                matrix row (any status). Measured 2026-12-09 before this check:
+                16 Mermaid sources had no row, and 4 of them had byte-identical
+                copies in a second folder, so the one index was not the one
+                index. A new .mmd fails here until it is registered, even as a
+                candidate.
 
 USAGE
     python tools/fullstack_docs/check_diagram_matrix.py
@@ -70,6 +76,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import fnmatch
 import glob
 import hashlib
 import json
@@ -93,6 +100,7 @@ FREE_KINDS = {
 }
 RETIRED_ONLY_KINDS = {"raster": (".png", ".jpg", ".jpeg", ".gif", ".webp")}
 REFERENCES_ONLY = "references only"
+MERMAID_SOURCE_DIRS = ("labtalk/diagrams", "docs/manuals/assets/diagrams")
 SITE_PAGE_DIRS = ("content", "app", "components")
 SITE_PAGE_EXTS = (".md", ".mdx", ".tsx", ".ts", ".jsx", ".js")
 IMAGE_REF = re.compile(r"/images/[A-Za-z0-9_./-]+\.svg")
@@ -266,6 +274,7 @@ def check(root: Path, site: Path | None) -> tuple[int, list[str], int]:
     findings: list[str] = []
     seen: set[str] = set()
     covered: set[str] = set()
+    registered: set[str] = set()
     for n, r in enumerate(rows, start=2):
         did = (r["diagram_id"] or "").strip()
         tag = "%s (line %d)" % (did or "<no id>", n)
@@ -282,6 +291,7 @@ def check(root: Path, site: Path | None) -> tuple[int, list[str], int]:
                              % (tag, status, sorted(REVIEW_STATES)))
             continue
         covered.update(split_list(r["site_asset_path"]))
+        registered.update(split_list(r["source_asset_path"]))
         kind = (r["source_kind"] or "").strip()
         if kind in FREE_KINDS:
             exts = FREE_KINDS[kind]
@@ -378,6 +388,8 @@ def check(root: Path, site: Path | None) -> tuple[int, list[str], int]:
                 findings.append("%s: website target %s does not show %s"
                                 % (tag, t, " or ".join(urls)))
 
+    findings.extend(orphan_mermaid_findings(root, registered))
+
     if site is not None:
         for asset, pages in sorted(site_shown_diagrams(site).items()):
             if asset not in covered:
@@ -388,6 +400,18 @@ def check(root: Path, site: Path | None) -> tuple[int, list[str], int]:
     if malformed:
         return 2, malformed + findings, len(rows)
     return (1 if findings else 0), findings, len(rows)
+
+
+def orphan_mermaid_findings(root: Path, registered: set[str]) -> list[str]:
+    """A .mmd in a diagram source folder that no row names as its source."""
+    out = []
+    for d in MERMAID_SOURCE_DIRS:
+        for p in sorted((root / d).rglob("*.mmd")):
+            rel = p.relative_to(root).as_posix()
+            if not any(fnmatch.fnmatchcase(rel, pat) for pat in registered):
+                out.append("orphan mermaid source %s has no matrix row; register it "
+                           "(candidate is fine) or move it out of %s" % (rel, d))
+    return out
 
 
 def render_findings(root: Path, tag: str, asset: str, sources: list[str]) -> list[str]:

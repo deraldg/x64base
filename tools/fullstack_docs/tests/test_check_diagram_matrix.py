@@ -82,6 +82,22 @@ class DiagramMatrixTests(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn("markdown fence", msgs[0])
 
+    def test_orphan_mermaid_source_fails(self):
+        self.write("d/a.svg", GOOD_SVG)
+        self.write("labtalk/diagrams/stray_v1.mmd", "flowchart TB\n  a-->b\n")
+        self.matrix()
+        rc, msgs, _ = self.run_check()
+        self.assertEqual(rc, 1)
+        self.assertTrue(any("orphan mermaid source labtalk/diagrams/stray_v1.mmd" in m
+                            for m in msgs), msgs)
+
+    def test_registered_candidate_mermaid_is_not_an_orphan(self):
+        self.write("labtalk/diagrams/kept_v1.mmd", "flowchart TB\n  a-->b\n")
+        self.matrix(source_asset_path="labtalk/diagrams/kept_v1.mmd",
+                    source_kind="mermaid", manual_targets="", review_status="candidate")
+        rc, msgs, _ = self.run_check()
+        self.assertEqual((rc, msgs), (0, []))
+
     def test_svg_template_needs_template(self):
         self.write("d/a.svg", GOOD_SVG)
         self.matrix(source_kind="svg-template")

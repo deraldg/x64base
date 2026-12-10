@@ -1,4 +1,3 @@
-```mermaid
 flowchart TB
   subgraph Inputs["Read-Only Inputs"]
     src["src/ and include/"]
@@ -51,4 +50,3 @@ flowchart TB
   guard["Non-mutation guard\nno DBF writes\nno HELP rebuild\nno CMDHELPCHK edits\nno source repair\nno file moves"]
   Probes -. "must obey" .-> guard
   guard -. "blocks direct promotion" .-> review
-```

@@ -1,4 +1,3 @@
-```mermaid
 flowchart LR
   m334["MDO-334\nMAINT lane closure\nreport-only smoke lane accounting"]
   m335["MDO-335\nguarded apply plan\nexecution not authorized"]
@@ -28,4 +27,3 @@ flowchart LR
   m335 -. "no mutation" .-> protected
   m336 -. "default path did not mutate" .-> protected
   protected -. "rollback required if future apply mutates" .-> gate
-```
