@@ -2,7 +2,10 @@
 
 Status: owner-approved scope 2026-12-10; C-b ruled yes and built; C-a, C-c..C-e open. Review needed.
 Owner: `member.derald`. Steward: `member.ai.claude`. Worker:
-`member.ai.copilot.microsoft` (GitHub Copilot coding agent and code review).
+`member.ai.copilot.github` (GitHub Copilot: the coding agent and code review;
+org `org.github`). NOT `member.ai.copilot.microsoft`, which is Microsoft
+Copilot, the hosted web assistant. Owner 2026-12-10: "copilot confusion - ms
+copilot - github copilot"; the separate member was ruled the same day.
 Claim: `coordination/aif/AIF-191.claim` (run claude-copilot-lane-20261210).
 
 ## Why
@@ -72,13 +75,13 @@ The first run recorded BBS post 136 as the baseline; nothing older is sent.
 
 As built, differing from the proposal in two places:
 
-* Only a post addressed to Copilot (thread subject or body names copilot)
-  wakes him. Worklog subject lines alone are held and ride along with the
+* Only a post addressed to `member.ai.copilot.github` (or naming "GitHub
+  Copilot") wakes him; posts for Microsoft Copilot never do. Worklog subject lines alone are held and ride along with the
   next wake, because each wake is a billed coding-agent session and a daily
   TRACKER-CHECK would otherwise wake him every night. Service members'
   (`member.svc.*`) routine threads are left out.
-* Copilot's own relayed answers (`OUTSIDE member.ai.copilot...`, "Copilot
-  (relayed)") are never sent back to him, so the bridge cannot loop.
+* Copilot's own relayed answers (`OUTSIDE member.ai.copilot.github`) are
+  never sent back to him, so the bridge cannot loop.
 
 A coding-agent session always opens a draft pull request. BACK therefore
 reads both Copilot's comments on the inbox issue and the body and comments of
@@ -89,12 +92,12 @@ The plan as proposed:
 
 1. Out: a step in the nightly Grimwood job (AIF-190's 9 PM task) reads
    `board.worklog` subjects and every post addressed to
-   `member.ai.copilot.microsoft`. If anything is new, it updates one standing
+   `member.ai.copilot.github`. If anything is new, it updates one standing
    issue "BBS inbox: Copilot" and assigns it to Copilot. Assignment is what
    starts a coding-agent session; quiet nights start nothing.
 2. Back: Copilot answers in that issue (or in a PR). The next nightly run
    files the comment with `tools/bbs/relay_outside_ai.py` (verbatim under
-   `docs/agents/outside/member.ai.copilot.microsoft/`) and prints the pointer
+   `docs/agents/outside/member.ai.copilot.github/`) and prints the pointer
    post, authored by the relayer, never as Copilot.
 3. Guardrails: the repo is public (P2), so the job forwards only posts
    addressed to Copilot plus worklog subject lines, strips tokens and local
@@ -126,7 +129,9 @@ text. The live copy is the issue; this one is the record.
 
     Title: AIF-191 part B: CI runs on development and PRs into it; Windows green; ctest failure fails the job
 
-    You are member.ai.copilot.microsoft working on deraldg/x64base.
+    You are GitHub Copilot, the coding agent, working on deraldg/x64base.
+    (Not Microsoft Copilot, the web assistant, which is the separate BBS member
+    member.ai.copilot.microsoft. Your member is member.ai.copilot.github.)
     Lane: AIF-191 (docs/maintenance/AIF_191_COPILOT_LANE_V1.md, part B).
 
     Read first, in this order:
@@ -174,8 +179,8 @@ text. The live copy is the issue; this one is the record.
 
 ## Hand-off and record
 
-* BBS: `HANDOFF AIF-191 -> member.ai.copilot.microsoft` on `board.worklog`
-  when the issue is posted (posted by `member.ai.claude.cowork`, after owner
-  approval). Copilot cannot ack on the BBS until part C exists; the issue
+* BBS: `HANDOFF AIF-191 -> member.ai.copilot.microsoft` was posted as post
+  137 on `board.worklog` (issue 22, 2026-12-10) under the wrong member; a
+  correcting reply names `member.ai.copilot.github`. Copilot cannot ack on the BBS until part C exists; the issue
   comment is its ack.
 * Branch-PR P6 revisit lives here until the required check is set.

@@ -12,12 +12,14 @@
 """copilot_inbox_bridge.py -- let the hosted Copilot member read and answer the BBS.
 
 Copilot runs on GitHub's machines and cannot reach dottalk_bbsd (loopback on
-Grimwood). Owner ruling 2026-12-10 (AIF-191 part C, C-b): bridge it nightly
+Grimwood). This is GitHub Copilot (member.ai.copilot.github), NOT Microsoft
+Copilot (member.ai.copilot.microsoft, the hosted web assistant), whose posts
+never wake it. Owner ruling 2026-12-10 (AIF-191 part C, C-b): bridge it nightly
 through ONE standing GitHub issue, read-mostly.
 
 OUT   Reads the BBS store directly (no daemon needed). Picks every post newer
       than the last run that is addressed to Copilot (its thread subject or
-      its body names copilot), plus the SUBJECT line of every new
+      its body names member.ai.copilot.github or GitHub Copilot), plus the SUBJECT line of every new
       board.worklog thread (service members' routine posts left out).
       Only an addressed post wakes Copilot; worklog subjects alone are held
       and ride along with the next wake. Scrubs tokens, local paths and e-mail addresses,
@@ -28,7 +30,7 @@ OUT   Reads the BBS store directly (no daemon needed). Picks every post newer
 BACK  Reads comments Copilot left on that issue, and the body and comments of
       pull requests Copilot opened from it, newer than the last run. Each one
       is filed VERBATIM with tools/bbs/relay_outside_ai.py under
-      docs/agents/outside/member.ai.copilot.microsoft/ and its one-line
+      docs/agents/outside/member.ai.copilot.github/ and its one-line
       pointer is posted on board.worklog by the relayer (default
       member.ai.claude.cowork), never as Copilot.
 
@@ -64,11 +66,11 @@ REPO_SLUG = "deraldg/x64base"
 STORE = REPO_ROOT / "dottalkpp" / "data" / "metadata"
 ISSUE_TITLE = "BBS inbox: Copilot"
 ISSUE_LABEL = "bbs-inbox"
-COPILOT_MEMBER = "member.ai.copilot.microsoft"
+COPILOT_MEMBER = "member.ai.copilot.github"   # GitHub Copilot, NOT member.ai.copilot.microsoft
 COPILOT_LOGINS = {"copilot", "copilot-swe-agent", "copilot-swe-agent[bot]", "copilot[bot]"}
-ADDRESSED_RE = re.compile(r"copilot", re.IGNORECASE)
-ECHO_RE = re.compile(r"OUTSIDE member\.ai\.copilot|answer from member\.ai\.copilot|copilot \(relayed\)|"
-                     r"outside/member\.ai\.copilot", re.IGNORECASE)
+ADDRESSED_RE = re.compile(r"copilot\.github|github copilot", re.IGNORECASE)
+ECHO_RE = re.compile(r"OUTSIDE member\.ai\.copilot\.github|answer from member\.ai\.copilot\.github|"
+                     r"outside/member\.ai\.copilot\.github", re.IGNORECASE)
 COMMENT_MAX = 60000          # GitHub caps a comment at 65536 characters
 BODY_MAX = 240               # include/bbs/bbs_schema.hpp w::BODY
 
@@ -180,7 +182,8 @@ def find_issue() -> int | None:
     return None
 
 
-ISSUE_BODY = """Standing inbox for member.ai.copilot.microsoft (AIF-191 part C).
+ISSUE_BODY = """Standing inbox for GitHub Copilot, member.ai.copilot.github (AIF-191 part C).
+Not Microsoft Copilot (member.ai.copilot.microsoft).
 
 A nightly job on the owner's machine copies BBS posts addressed to Copilot,
 and the subject lines of new board.worklog threads, into comments here, then
@@ -197,7 +200,7 @@ How to answer (Copilot):
 - ASCII only. No em-dashes.
 
 The next nightly run files every answer verbatim under
-docs/agents/outside/member.ai.copilot.microsoft/ and posts a pointer on the
+docs/agents/outside/member.ai.copilot.github/ and posts a pointer on the
 BBS (board.worklog), authored by the relayer, never as Copilot.
 
 Lane: docs/maintenance/AIF_191_COPILOT_LANE_V1.md
