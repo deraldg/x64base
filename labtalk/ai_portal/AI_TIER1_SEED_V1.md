@@ -50,7 +50,11 @@ Binding rule: `docs/contracts/REPOSITORY_ROLE_AND_PROMOTION_CONTRACT_V1.md`.
 - **Report-only unless the task names it:** DBF/CDX/CNX/LMDB data, HELP tables,
   metadata and generated catalogs, manuals, proofs, fixtures, backups, archives,
   publication outputs.
-- **Never** create, switch, or rename branches without explicit instruction.
+- **Never** create, switch, or rename branches without explicit instruction --
+  except your own lane branch `<agent>/<lane>`, in its own worktree, for work
+  you were assigned (branch-and-PR workflow, owner ruling 2026-12-10:
+  `docs/maintenance/AI_LANE_BRANCH_PR_WORKFLOW_V1.md`). Lanes land by pull
+  request into `development`; the owner merges.
 - Preserve dirty and untracked work. A messy tree is normal and is **not** a
   release-risk signal. Do not clean, reset, or broadly stage.
 

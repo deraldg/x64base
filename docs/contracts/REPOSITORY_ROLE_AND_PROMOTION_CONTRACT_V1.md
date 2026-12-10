@@ -57,6 +57,16 @@ this role. Integration is unchanged: the branch is merged into `development`
 in `D:\code\ccode` and pushed from there under the development role. Tests:
 `DevelopmentTopicWorktreeTests` in `tools/staging/test_repository_role_guard.py`.
 
+**Amended 2026-12-10 (owner ruling, branch-and-PR workflow P5).** The role may
+now push ITS OWN lane branch, so every AI lane opens a pull request into
+`development` and the owner merges it on GitHub. It still may push no other
+branch, no tag and no deletion. Two conditions were added: the branch must be a
+lane name `<agent>/<lane>` (one slash at least, not under `promote/` or
+`promotion/`), and EVERY pushed commit must carry development-only history
+(`carries_development_only_history`), so an explicit refspec cannot send main
+history toward development. Integration is now the pull request, not a merge in
+`D:\code\ccode`. Workflow: `docs/maintenance/AI_LANE_BRANCH_PR_WORKFLOW_V1.md`.
+
 ## ONE REMOTE, FOUR UNRELATED HISTORIES
 
 **Every tree above pushes to the SAME repository, `github.com/deraldg/x64base`.
@@ -99,7 +109,9 @@ directly onto the published history. The other two roots never touch it.
    Codex linked worktree described below.
 2. `C:\x64base` is not a development workspace, backup, or peer authority.
 3. A push made from `D:\code\ccode` may update only
-   `refs/heads/development`.
+   `refs/heads/development`. Once the GitHub ruleset on `development` is
+   active (branch-and-PR workflow, 2026-12-10), GitHub refuses that push too:
+   `development` moves only by a merged pull request from a lane branch.
 4. A push that updates `refs/heads/main` may originate only from the sterilized
    staging workflow rooted at `C:\x64base`.
 5. Never push `development` to `main`, including an explicit refspec such as

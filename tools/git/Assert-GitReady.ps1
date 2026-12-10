@@ -44,6 +44,12 @@
        over the mount is invisible to this computer's process list;
     3. no rebase, merge, cherry-pick, revert or bisect in progress;
     4. HEAD is on the expected branch (default: development).
+    5. With -Lane (branch-and-PR workflow, owner ruling 2026-12-10): the
+       branch is a lane name `<agent>/<lane>` (not development, main,
+       codex/work, promote/* or promotion/*), and the repo is a LINKED
+       worktree, never the shared D:\code\ccode tree. Each lane has its own
+       index, so two sessions can no longer stage into one commit.
+       Workflow: docs/maintenance/AI_LANE_BRANCH_PR_WORKFLOW_V1.md.
 
   Assert-StagedOnly prints `git diff --cached --name-status` and throws if any
   staged path (both sides of a rename) is not in -Allowed. Call it BEFORE
@@ -92,12 +98,23 @@ function Get-GitReadyProcesses {
   return ,$procs
 }
 
+function Test-LaneBranchName {
+  # Mirrors is_lane_branch_name() in tools/staging/repository_role_guard.py.
+  param([string]$Name)
+  if ([string]::IsNullOrWhiteSpace($Name)) { return $false }
+  if (@('main', 'development', 'codex/work') -contains $Name) { return $false }
+  if ($Name -notmatch '/' -or $Name.StartsWith('/') -or $Name.EndsWith('/')) { return $false }
+  if ($Name.StartsWith('promote/') -or $Name.StartsWith('promotion/')) { return $false }
+  return $true
+}
+
 function Assert-GitReady {
   [CmdletBinding()]
   param(
     [string]$Repo = 'D:\code\ccode',
     [string]$Branch = 'development',
-    [ValidateRange(0, 600)][int]$WaitSeconds = 10
+    [ValidateRange(0, 600)][int]$WaitSeconds = 10,
+    [switch]$Lane
   )
 
   if (-not (Test-Path -LiteralPath $Repo)) { throw "STOP: repo folder not found: $Repo" }
@@ -173,6 +190,20 @@ function Assert-GitReady {
   $cur = (& git rev-parse --abbrev-ref HEAD).Trim()
   if ($cur -eq 'HEAD') { throw "STOP: HEAD is detached; expected branch '$Branch'. Run: git switch $Branch" }
   if ($cur -ne $Branch) { throw "STOP: on branch '$cur'; expected '$Branch'. Do not switch branches in a shared tree without asking who is on '$cur'." }
+
+  # 5. Lane work: own branch, own worktree.
+  if ($Lane) {
+    if (-not (Test-LaneBranchName $Branch)) {
+      throw "STOP: '$Branch' is not a lane branch. Use <agent>/<lane>, for example claude/aif-187-ollama-rulings (not development, main, codex/work, promote/* or promotion/*)."
+    }
+    $gitDir = [System.IO.Path]::GetFullPath((& git rev-parse --absolute-git-dir).Trim())
+    $common = (& git rev-parse --git-common-dir).Trim()
+    if (-not [System.IO.Path]::IsPathRooted($common)) { $common = Join-Path (Get-Location).Path $common }
+    $common = [System.IO.Path]::GetFullPath($common)
+    if ($gitDir.TrimEnd('\', '/') -eq $common.TrimEnd('\', '/')) {
+      throw "STOP: $Repo is the main worktree. Lane work happens in its own linked worktree (git worktree add), never in the shared tree."
+    }
+  }
 
   $top = (& git rev-parse --show-toplevel).Trim()
   Write-Host "conch: TAKEN: $top on $Branch; no lock files; no rebase/merge/cherry-pick in progress."
