@@ -30,10 +30,10 @@ Credit where due: **Nathaniel A. Strickland** contributed to the Ollama server a
   plaintext, no TLS -- correct, because it never leaves the box.
 - Gated by the `chat.invoke` permission. An agent-member without it gets refused.
 - Default model `qwen2.5-coder:7b` (`--model` on `dottalk_bbsd`).
-- **It answers while `host.network.egress` is `Block`.** This is the AFB air-gap property, and it is
+- **It answers while `host.network.egress` is `Block`.** This is the AFB egress-isolation property (revocable, not an air-gap), and it is
   the whole point.
 
-### Why the air-gap matters (the teaching point)
+### Why the egress isolation matters (the teaching point)
 
 `host.network.egress` is owner-only and was **runtime-proven refused** to an AI member
 (`proof.bbs.m2_net_egress`). Loopback is exempt. So the system can run inference over sensitive
@@ -140,7 +140,7 @@ The Ollama/GPTbase split is a **live, inspectable example** of a distinction stu
 
 Exercises that work today:
 
-1. **Watch the air-gap hold.** `CHAT` while `NET EGRESS` reports `Block`. The model answers; nothing
+1. **Watch the egress isolation hold.** `CHAT` while `NET EGRESS` reports `Block`. The model answers; nothing
    leaves. Ask *why loopback is exempt and whether that is safe*.
 2. **Attempt the boundary.** As an AI member, try `NET EGRESS OPEN`. Read the refusal. A denied
    action teaches more than a permitted one.

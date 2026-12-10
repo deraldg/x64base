@@ -1,7 +1,8 @@
 # Expanding the house Ollama integration -- measurement, options and scoping V1
 
-Status: **scoping only, review-needed. No code changed.**
-Rulings: **O-a to O-l proposed, all open, for the owner** (section 10).
+Status: **scoping done, rulings decided. No code changed.**
+Rulings: **O-a to O-l DECIDED 2026-12-10, all as recommended** (owner: "aif-187
+all, yes"), section 10.
 Owner: `member.derald`. Author: `member.ai.claude.cowork` (Claude, project
 thread "Expand our Ollama use (new AIF)"). Date: 2026-12-10 (Pacific).
 Baseline: `development` at `9efc04ea9`.
@@ -370,9 +371,11 @@ lane:
 
 ---
 
-## 10. Proposed rulings (open, for the owner)
+## 10. Rulings (DECIDED 2026-12-10, all as recommended)
 
-| # | Question | Recommendation |
+Owner, 2026-12-10: "aif-187 all, yes". Every row below is now the decision.
+
+| # | Question | Decision |
 | --- | --- | --- |
 | O-a | Is local-only (Ollama cloud off) a hard requirement for every house install? | **Yes**, four layers (section 4). Cloud models and web search never reach CHAT. |
 | O-b | The Windows Ollama install: uninstall, move off `11434`, or only disable autostart? | **Uninstall it**, unless it serves something else; then move it to another port with cloud off too. Either way the bridge checks the expected server identity. |
@@ -384,7 +387,7 @@ lane:
 | O-h | Tool use scope | **Read-only tools only**, one shared contract with AIF-183; writes need a separate ruling. |
 | O-i | Harness ownership | M4.1 and M4.2 **stay AIF-052 milestones**; AIF-187 lists them as dependencies. `member.ai.ollama.local` lands only with the harness. |
 | O-j | The Surface | **No local model** there; CHAT fails cleanly. Remote use waits on AIF-097 plus a security review. |
-| O-k | Fix "air-gap" wording in `CREDITS.md` and the education update | **Yes**: "verified revocable egress isolation, not an air-gap". `CREDITS.md` edits are an owner action, so this waits for his OK. |
+| O-k | Fix "air-gap" wording in `CREDITS.md` and the education update | **Yes**: "verified revocable egress isolation, not an air-gap". Done in the rulings commit (`CREDITS.md`, `OLLAMA_GPTBASE_EDUCATION_UPDATE_V1.md`). |
 | O-l | Priority | **Background, no deadline**, like AIF-180. ODBC keeps priority. |
 
 ---

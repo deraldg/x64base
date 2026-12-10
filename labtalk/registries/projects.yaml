@@ -95,7 +95,8 @@ projects:
       egress isolation as the outer wall (not an air-gap). Optional product
       AI: nothing in the build, gates or manual pipeline may depend on
       Ollama, and every Ollama test skips cleanly without it. M4.1/M4.2 stay
-      AIF-052 milestones. Background work, no deadline. Rulings O-a..O-l open.
+      AIF-052 milestones. Background work, no deadline. Rulings O-a..O-l
+      decided 2026-12-10, all as recommended (owner "aif-187 all, yes").
 
   - id: project.x64base.runtime
     name: x64base / DotTalk++ Runtime

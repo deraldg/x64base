@@ -25,7 +25,8 @@ in this repository rests here.
 Nathaniel A. Strickland's contributions to the Ollama server and GPTbase informed the project's
 local-inference and hosted knowledge-bundle directions. Their effect on the architecture is larger
 than their footprint suggests: the isolated local model is what makes `CHAT` answerable while
-`host.network.egress` stays blocked -- the AFB air-gap property the BBS lane depends on -- and
+`host.network.egress` stays blocked -- the AFB egress-isolation property the BBS lane depends on (verified revocable egress
+isolation, not an air-gap) -- and
 GPTbase established the "ask the project expert" front-end pattern. Both are documented in
 `docs/ai-friendly/AI_ROLES_TAXONOMY_V1.md`, where they are named as distinct roles precisely because
 neither is an agent.
