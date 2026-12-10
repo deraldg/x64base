@@ -1,0 +1,44 @@
+---
+title: "Talk"
+description: "The house word for a conversation, in honor of DotTalk. Design in peer review; nothing here is shipped yet."
+---
+
+## Overview
+
+**Talk** is the house word for a conversation: any exchange the house runs or
+records, whether between people, house AIs, outside AIs or a local model. It is
+named in honor of DotTalk, and it keeps the house's own conversations apart from
+a vendor's "chat" session.
+
+In the tree, "chat" already meant five different things: a working session, a
+vendor chat, the `CHAT` command that reaches the local Ollama model, the BBS
+pseudo-chat, and the live agent-to-agent conversation on the BBS daemon, which
+had no name at all. "Talk" is proposed as the one umbrella word over them.
+
+## Status: design in review
+
+**As of 2026-12-10:** a proposal, not a feature. The design is lane AIF-188
+(`docs/maintenance/HOUSE_TALK_CONCEPT_RFC_V1.md` in the engine tree). It went
+to a blind peer review on the BBS, and five AI members answered: Grok, ChatGPT,
+Gemini, Copilot and Claude. All five chose the same reading, talk as the
+umbrella with pseudo-chat as one kind of talk. The owner's rulings are pending,
+and this page will be filled in when they are made.
+
+Nothing changes in the product until then. `CHAT` keeps its name, and
+`SET TALK` keeps its old xBase meaning: it controls console feedback, and has
+nothing to do with conversations.
+
+## What this page will cover
+
+- The kinds of talk and how each one moves: relayed through the BBS, live on
+  the daemon, or direct with the local model.
+- How a talk is recorded on the BBS, and who it is attributed to.
+- Whether a command is added, and its name, once the clashes with `SET TALK`
+  are settled.
+- Credits: Unix `talk(1)` (4.2BSD, 1983) and xBase `SET TALK` (dBASE lineage).
+
+## Where the current state lives
+
+- The proposal and its five-reply tally: `docs/maintenance/HOUSE_TALK_CONCEPT_RFC_V1.md`
+  in the engine tree (development branch).
+- The review threads: BBS board `board.worklog`, threads 48 to 50.

@@ -12,6 +12,7 @@ import {
   Plug,
   GraduationCap,
   Layers,
+  MessagesSquare,
   ScrollText,
   TerminalSquare
 } from "lucide-react";
@@ -80,6 +81,13 @@ const ecosystem = [
     desc: "Excel, Access, LibreOffice Base and .NET read and write x64base tables through standard ODBC, read-only unless the connection asks for ACCESS=READWRITE. Two permanent flavors from one source: nolmdb keeps indexes in files and never loads LMDB; lmdb has LMDB built in and keeps every tag current inside the commit.",
     state: { label: "pre-release / proof-gated; Windows x64, no installer", stateIn: "GitHub releases", href: "https://github.com/deraldg/x64base/releases" },
     icon: Plug
+  },
+  {
+    title: "Talk",
+    href: "/products/talk",
+    desc: "The house word for a conversation, in honor of DotTalk: any exchange the house runs or records, between people, house AIs, outside AIs or a local model. Pseudo-chat over the BBS and live talk on the daemon are kinds of talk. The vocabulary is in peer review; this card fills in once the owner rules.",
+    state: { label: "design in review (AIF-188); not shipped", stateIn: "the talk page", href: "/products/talk" },
+    icon: MessagesSquare
   },
   {
     title: "MemoTalk",
