@@ -88,7 +88,8 @@ bool               session_authenticated();
 
 // Verify <secret> against the member's stored salted credential (SYSUSER.CRED). A member
 // whose account has no credential set yet logs in on first use (bootstrap) -- set one with
-// set_password. AI/service members (no user account) cannot password-login; use owner sudo.
+// set_password. A non-owner with no credential is refused. Every member admitted since
+// 2026-12-10 has a user account: humans hold a password (USER PASSWD), agents a token (USER TOKEN).
 //
 // AIF-179 (OI-049): the credential-less bootstrap branch is first-run LOCAL trust only. It is
 // refused over a socket (a remote AUTH must always present a real credential) and refused when

@@ -19,6 +19,7 @@
 //   G4  first-run console bootstrap still works, and the owner can then save
 //   G5  APH-5: a seeded catalog saved to DBF reloads with identical row counts
 //   G6  an unreadable catalog boots DegradedSeed + read-only and is left byte-identical
+//   G7  a human admitted by the owner can be given a password and log in (AIF-191)
 // Build BY NAME (build.ps1 does not build it); registered with ctest when BUILD_TESTING.
 
 #include "identity/identity_admin.hpp"
@@ -110,7 +111,18 @@ int main() {
     check(con.ok, "G4 first-run console bootstrap login was refused: " + con.message);
     const AdminResult own = save_catalog();
     check(own.ok, "G4 authenticated owner save_catalog() was refused: " + own.message);
+
+    // G7: a human admitted with USER ADD can hold a password and log in (AIF-191,
+    // 2026-12-10: humans used to get no User row, so USER PASSWD always failed).
+    const AdminResult add = admit_member("member.g7.human", MemberKind::Human, RoleId{5});
+    check(add.ok, "G7 owner could not admit a human: " + add.message);
+    const AdminResult pw = set_password("member.g7.human", "g7-secret");
+    check(pw.ok, "G7 USER PASSWD on an admitted human failed: " + pw.message);
     logout();
+    const AdminResult hl = login("member.g7.human", "g7-secret", LoginChannel::Console);
+    check(hl.ok && session_authenticated(), "G7 the admitted human could not log in: " + hl.message);
+    logout();
+    check(!login("member.g7.human", "wrong", LoginChannel::Console).ok, "G7 a wrong password was accepted");
 
     // G5: APH-5 round-trip through the library, no session involved.
     {

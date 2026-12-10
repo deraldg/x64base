@@ -30,6 +30,7 @@ namespace {
 
 // Forward declarations; definitions live in the session-auth section below.
 std::string service_user_key(const std::string& member_key);
+UserId add_member_user(InMemoryIdentityStore& s, const std::string& member_key, AuthKind kind);
 std::string make_credential(const std::string& secret);
 std::string gen_token();
 
@@ -72,19 +73,12 @@ AdminResult admit_member(const std::string& key, MemberKind kind, RoleId default
     m.default_role = default_role;
     m.stamp.valid_from = identity_now();
 
-    // AI / service members get a token-based service-User (their credential home).
-    if (kind == MemberKind::AI || kind == MemberKind::Service) {
-        User su;
-        su.id = next_user_id();
-        su.key = service_user_key(key);
-        su.login_name = key;
-        su.display_name = key;
-        su.auth_kind = AuthKind::Token;
-        su.status = EntityStatus::Active;
-        su.stamp.valid_from = identity_now();
-        s.users.push_back(su);
-        m.user_id = su.id;
-    }
+    // Every admitted member gets a User row: its credential home. AI / service
+    // members hold a token; a human holds a password set with USER PASSWD.
+    // Until 2026-12-10 humans got none, so USER PASSWD on a human admitted
+    // here failed ("has no user account to hold a credential") and the member
+    // could never log in (AIF-191, measured on member.nateg / member.nates).
+    m.user_id = add_member_user(s, key, kind == MemberKind::Human ? AuthKind::Password : AuthKind::Token);
 
     s.members.push_back(m);
     s.member_roles.push_back(MemberRole{m.id, default_role, std::nullopt, std::nullopt});
@@ -424,7 +418,21 @@ std::string service_user_key(const std::string& member_key) {
     return "user." + member_key;
 }
 
-// The User account (credential home) behind a member, or nullptr for AI/service members.
+// Create the User row (credential home) for a member and return its id.
+UserId add_member_user(InMemoryIdentityStore& s, const std::string& member_key, AuthKind kind) {
+    User u;
+    u.id = next_user_id();
+    u.key = service_user_key(member_key);
+    u.login_name = member_key;
+    u.display_name = member_key;
+    u.auth_kind = kind;
+    u.status = EntityStatus::Active;
+    u.stamp.valid_from = identity_now();
+    s.users.push_back(u);
+    return u.id;
+}
+
+// The User account (credential home) behind a member, or nullptr when it has none.
 const User* user_of_member(const InMemoryIdentityStore& s, const std::string& member_key) {
     const TeamMember* m = find_member_by_key(s, member_key);
     if (!m || !m->user_id) return nullptr;
@@ -512,9 +520,6 @@ AdminResult logout() {
 AdminResult set_password(const std::string& member_key, const std::string& secret) {
     if (!identity_store_writable()) return AdminResult::fail("store is read-only (degraded startup)");
     InMemoryIdentityStore& s = mutable_identity_store();
-    const User* u = user_of_member(s, member_key);
-    if (!u) return AdminResult::fail("'" + member_key + "' has no user account to hold a credential");
-
     // Authorization: authenticated owner, authenticated self, or fresh-system bootstrap
     // (no credential anywhere yet + setting an owner-class account from the console).
     const bool by_owner = g_authenticated && is_owner_member(g_principal);
@@ -522,6 +527,19 @@ AdminResult set_password(const std::string& member_key, const std::string& secre
     const bool bootstrap = !any_credential_set(s) && is_owner_member(member_key);
     if (!(by_owner || by_self || bootstrap))
         return AdminResult::fail("not authorized to set the credential for '" + member_key + "'");
+
+    const User* u = user_of_member(s, member_key);
+    if (!u && by_owner) {
+        // Repair a human admitted before every member got a User row (2026-12-10).
+        for (auto& mm : s.members) {
+            if (mm.key == member_key && mm.kind == MemberKind::Human) {
+                mm.user_id = add_member_user(s, member_key, AuthKind::Password);
+                break;
+            }
+        }
+        u = user_of_member(s, member_key);
+    }
+    if (!u) return AdminResult::fail("'" + member_key + "' has no user account to hold a credential");
 
     for (auto& uu : s.users) if (uu.id == u->id) { uu.credential_ref = make_credential(secret); break; }
     std::string err;
