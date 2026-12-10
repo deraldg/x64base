@@ -9,12 +9,12 @@ Owner ruling 2026-12-07: every page and every section is categorized as static
 or dynamic, and as updated manually, automatically, or by AI, so each full-stack
 run knows what to update and why (AIF-033 M2).
 
-Rows: 1054 (157 pages, 897 sections).
+Rows: 1059 (158 pages, 901 sections).
 
 | content_kind | manual | automatic | ai |
 | --- | ---: | ---: | ---: |
 | static | 97 | 0 | 0 |
-| dynamic | 593 | 87 | 277 |
+| dynamic | 593 | 87 | 282 |
 
 ## Pages
 
@@ -174,6 +174,7 @@ Rows: 1054 (157 pages, 897 sections).
 | [products/reltalk](https://x64base.com/products/reltalk/) | derived | dynamic | ai | 2 | src/cli/join_engine.cpp |
 | [products/sqlsel](https://x64base.com/products/sqlsel/) | derived | dynamic | ai | 9 | SQLSEL statement contract + `docs/maintenance/SQLSEL_PDLC_LANE_V1.md` (R19 names the product, R20 publishes it); site:public/artifacts/sqlsel-conformance-v1.json |
 | [products/tabletalk](https://x64base.com/products/tabletalk/) | derived | dynamic | ai | 1 | src/cli/table_buffer.cpp; src/cli/table_commit_core.cpp; src/cli/cmd_commit.cpp; src/cli/cmd_rollback.cpp |
+| [products/talk](https://x64base.com/products/talk/) | derived | dynamic | ai | 4 | contract: docs/maintenance/HOUSE_TALK_CONCEPT_RFC_V1.md |
 | [products/tuptalk](https://x64base.com/products/tuptalk/) | derived | dynamic | ai | 2 | src/cli/cmd_tuptalk.cpp; src/cli/cmd_tuple.cpp; src/cli/cmd_tupexport.cpp; src/cli/cmd_tupvalidate.cpp |
 | [products/turbotalk](https://x64base.com/products/turbotalk/) | derived | dynamic | ai | 1 | docs/gui/ARCTICTALK_BRANDING_AND_LINEAGE_V1.md |
 | [products/x64base-engine](https://x64base.com/products/x64base-engine/) | derived | dynamic | ai | 6 | docs/manuals/developer/dev/dev-04-architecture-overview.md; docs/manuals/developer/dev/dev-08-dbf-x32-x64-formats.md |
@@ -1073,6 +1074,10 @@ inherited value is not repeated here.
 | [products/sqlsel -- Deliberate boundaries](https://x64base.com/products/sqlsel/#deliberate-boundaries) |  |  |  |  |
 | [products/sqlsel -- Relationship to RelTalk](https://x64base.com/products/sqlsel/#relationship-to-reltalk) |  |  |  |  |
 | [products/tabletalk -- Overview](https://x64base.com/products/tabletalk/#overview) |  |  |  |  |
+| [products/talk -- Overview](https://x64base.com/products/talk/#overview) |  |  |  |  |
+| [products/talk -- Status: design in review](https://x64base.com/products/talk/#status-design-in-review) |  |  |  |  |
+| [products/talk -- What this page will cover](https://x64base.com/products/talk/#what-this-page-will-cover) |  |  |  |  |
+| [products/talk -- Where the current state lives](https://x64base.com/products/talk/#where-the-current-state-lives) |  |  |  |  |
 | [products/tuptalk -- Overview](https://x64base.com/products/tuptalk/#overview) |  |  |  |  |
 | [products/tuptalk -- Typical tasks](https://x64base.com/products/tuptalk/#typical-tasks) |  |  |  |  |
 | [products/turbotalk -- Legacy alias](https://x64base.com/products/turbotalk/#legacy-alias) |  |  |  |  |

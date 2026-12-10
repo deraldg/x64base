@@ -15,7 +15,7 @@ candidate_feeds:
 generated_at: "2026-12-07"
 spine: simplex_duplex_direction_gates   # S-impl | S-rep | D-man | WO
 site_root: x64base-site/content
-totals: {generated: 8, derived: 40, maintained: 78, maintained_current: 9, reported: 5, static: 20, total: 160}
+totals: {generated: 8, derived: 41, maintained: 78, maintained_current: 9, reported: 5, static: 20, total: 161}
 publication_check:
   runner: tools/fullstack_docs/website_matrix_check.py
   required_gates:
@@ -100,6 +100,10 @@ classes:
           - bindings/odbc/CMakeLists.txt
           - bindings/odbc/RELEASE_NOTES.md
           - docs/manuals/user/odbc.md
+      # Added 2026-12-10 (AIF-188): placeholder product page; fills in after the talk rulings.
+      - path: products/talk
+        contract:
+          - docs/maintenance/HOUSE_TALK_CONCEPT_RFC_V1.md
       # Added 2026-12-07 (AIF-033 M2): the SET family split into six topic pages.
       - path: docs/dottalk/set-control-and-diagnostics
         contract:
