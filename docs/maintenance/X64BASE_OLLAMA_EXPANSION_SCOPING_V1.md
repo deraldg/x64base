@@ -458,6 +458,23 @@ Apache-2.0; `mistral` found (Apache-2.0); `llama3` found and proposed for
 removal (Meta community license, not OSI open source). Planned rows get size
 and digest when pulled.
 
+Item 2 V1 (2026-12-10): `tools/ollama/house_rag.py` (Python standard library
+only; refuses any server that is not loopback). `build` reads the tracked
+Markdown of the user manual, developer manual and command reference
+(evidence folders left out), splits it at headings into chunks of at most
+1800 characters, embeds each with `nomic-embed-text` on the WSL server and
+writes `dottalkpp/data/tmp/rag/` (gitignored): `chunks.jsonl`,
+`SYSRAGCHUNK_IMPORT.csv` and `manifest.json`.
+`dottalkpp/data/scripts/metadata/SYSRAGCHUNK_LOAD_v1.dts` loads the CSV into
+the x64 table `SYSRAGCHUNK` under `tmp/rag` (text and vector in memo fields;
+the vector is base64 little-endian float32). The table is derived and
+rebuilt, never a fixture. `ask` ranks chunks by cosine similarity and has
+`qwen3:8b` answer from the top 5 only, citing file and anchor. `eval` scores
+the 22-question golden set `tools/ollama/rag_golden_v1.csv` by whether an
+expected source is in the top k. V1 retrieval reads `chunks.jsonl`, the
+same rows as the table; reading the table directly waits on a DotTalk++
+path that can return memo text to Python.
+
 Items 1 and 2 begin after O1 is proven (both servers up, cloud off, matched
 versions). Items 3 to 5 stay background work, no deadline (O-l).
 

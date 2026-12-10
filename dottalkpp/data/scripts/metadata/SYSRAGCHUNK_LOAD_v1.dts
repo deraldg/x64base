@@ -1,0 +1,53 @@
+&& SYSRAGCHUNK_LOAD_v1.dts
+&&
+&& Loads the house RAG chunk store into the x64 table SYSRAGCHUNK (AIF-187
+&& item 2; ruling O-g: the retrieval store is an x64 table). The rows come
+&& from tools/ollama/house_rag.py build, which writes
+&& tmp/rag/SYSRAGCHUNK_IMPORT.csv and drops the previous table first.
+&&
+&& The table is DERIVED: it lives under tmp/rag (gitignored) and is rebuilt
+&& from the manual whenever the manual changes. Nothing here is a fixture.
+&&
+&&   TEXT   the chunk text (memo)
+&&   VEC    the nomic-embed-text vector: DIM little-endian float32 values,
+&&          base64 (768 dims = 4096 characters) (memo)
+&&
+&& EXPECTED AFTER RUN: SYSRAGCHUNK record count = "chunks" in
+&& tmp/rag/manifest.json; LEN(VEC) = 4096 on the first record.
+&&
+&& Run:  ./datarun.ps1 -CommandLines 'DOTSCRIPT <abs path to this file>'
+
+SET TALK OFF
+
+; ===== SYSRAGCHUNK LOAD START =====
+
+SETPATH DBF tmp/rag
+SETPATH INDEXES tmp/rag/indexes
+SETPATH LMDB tmp/rag/lmdb
+
+WORKSPACE CLOSE
+SELECT 0
+
+CREATE X64 SYSRAGCHUNK ( CHUNK_ID C(12), SRC C(120), ANCHOR C(80), PART N(4,0), NCHARS N(5,0), DIM N(5,0), MODEL C(24), BUILT C(10), HEADING C(200), TEXT M, VEC M )
+
+USE SYSRAGCHUNK
+STRUCT
+
+CDX CREATE
+CDX ADDTAG CHUNK_ID
+CDX ADDTAG SRC
+
+IMPORT tmp/rag/SYSRAGCHUNK_IMPORT.csv
+
+; ===== READBACK =====
+USE SYSRAGCHUNK
+COUNT
+GO TOP
+? CHUNK_ID
+? SRC
+? DIM
+? LEN(TEXT)
+? LEN(VEC)
+
+; ===== SYSRAGCHUNK LOAD END =====
+QUIT

@@ -1,0 +1,23 @@
+ID,QUESTION,EXPECTED_SRC
+G01,How do I install x64base from the release zip?,docs/manuals/user/install.md
+G02,How do I log in to the BBS and post a message to a board?,docs/manuals/user/bbs.md
+G03,How do I remove deleted records for good?,docs/manuals/user/core-commands.md
+G04,How do I build an index order and seek a key in it?,docs/manuals/user/indexes-and-orders.md
+G05,How do I connect a client program to x64base over ODBC?,docs/manuals/user/odbc.md
+G06,What does SET PARALLEL do and how many workers should I choose?,docs/manuals/user/performance.md
+G07,How do I use x64base from Python?,docs/manuals/user/pydottalk.md;docs/manuals/developer/dev/dev-41-pydottalk.md
+G08,How do I set up x64base on an SD card clone?,docs/manuals/user/card-clone.md
+G09,What is the difference between the x32 and x64 DBF formats?,docs/manuals/developer/dev/dev-08-dbf-x32-x64-formats.md
+G10,How are memo fields stored?,docs/manuals/developer/dev/dev-10-memo-system.md
+G11,What is a CNX container and how does it hold index tags?,docs/manuals/developer/dev/dev-43-cnx-container.md
+G12,How do authentication and role-based permissions work?,docs/manuals/developer/dev/dev-28-identity-authentication-and-rbac.md
+G13,How does CHAT reach the local Ollama model server?,docs/manuals/developer/dev/dev-38-bbs-chat-daemon.md
+G14,How are primary keys declared and generated?,docs/manuals/developer/dev/dev-24-primary-keys.md
+G15,What are RAM DBF tables and the vdisk?,docs/manuals/developer/dev/dev-26-in-memory-databases-ram-dbf-and-vdisk.md
+G16,How does the ODBC driver map SQL calls onto the engine?,docs/manuals/developer/dev/dev-37-odbc-driver.md
+G17,How is a build promoted from development to staging and released?,docs/manuals/developer/dev/dev-39-promotion-release.md
+G18,Which gates run before a push?,docs/manuals/developer/dev/dev-40-gates-and-jobs.md
+G19,How do I write and run a DOTSCRIPT file?,docs/manuals/developer/dev/dev-06-dotscript.md
+G20,What are the Pinocchio benchmarks?,docs/manuals/developer/dev/dev-35-performance-the-pinocchio-benchmarks.md
+G21,How are error codes and diagnostics organized?,docs/manuals/developer/dev/dev-27-error-codes-and-diagnostics.md
+G22,What does the ZAP command do?,docs/manuals/command_reference/COMMAND_REFERENCE_USAGE_CONTRACT_HARVEST_V1.md
