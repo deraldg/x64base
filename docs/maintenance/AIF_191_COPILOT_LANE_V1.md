@@ -1,6 +1,6 @@
 # AIF-191 -- Copilot Lane: PR Review, Development CI, BBS Inbox Bridge (V1)
 
-Status: owner-approved scope 2026-12-10; rulings C-a..C-e open. Review needed.
+Status: owner-approved scope 2026-12-10; C-b ruled yes and built; C-a, C-c..C-e open. Review needed.
 Owner: `member.derald`. Steward: `member.ai.claude`. Worker:
 `member.ai.copilot.microsoft` (GitHub Copilot coding agent and code review).
 Claim: `coordination/aif/AIF-191.claim` (run claude-copilot-lane-20261210).
@@ -60,10 +60,32 @@ OI-024 decision-3 banner in each workflow still says what a green does and
 does not mean. Then the owner adds that check as required in the
 `development` ruleset (P6 closes).
 
-## Part C -- BBS inbox bridge (proposed, owner asked 2026-12-10: "he should daily check the bbs, can he")
+## Part C -- BBS inbox bridge (owner asked 2026-12-10: "he should daily check the bbs, can he"; ruled yes the same day)
 
 Copilot runs on GitHub's machines and cannot reach `dottalk_bbsd`
-(loopback on Grimwood). Proposal, nothing built until ruled:
+(loopback on Grimwood). Built 2026-12-10 as
+`tools/bbs/copilot_inbox_bridge.py` with the scheduled entry
+`tools/bbs/copilot_inbox_bridge.ps1` (task "x64base Copilot BBS Bridge",
+daily 21:30, after the 9 PM backup; a separate task so it does not touch the
+AIF-190 backup script). State and log: `%LOCALAPPDATA%\x64base\bridge\`.
+The first run recorded BBS post 136 as the baseline; nothing older is sent.
+
+As built, differing from the proposal in two places:
+
+* Only a post addressed to Copilot (thread subject or body names copilot)
+  wakes him. Worklog subject lines alone are held and ride along with the
+  next wake, because each wake is a billed coding-agent session and a daily
+  TRACKER-CHECK would otherwise wake him every night. Service members'
+  (`member.svc.*`) routine threads are left out.
+* Copilot's own relayed answers (`OUTSIDE member.ai.copilot...`, "Copilot
+  (relayed)") are never sent back to him, so the bridge cannot loop.
+
+A coding-agent session always opens a draft pull request. BACK therefore
+reads both Copilot's comments on the inbox issue and the body and comments of
+Copilot PRs that reference it; the owner closes such a PR unmerged when it
+only carries an answer.
+
+The plan as proposed:
 
 1. Out: a step in the nightly Grimwood job (AIF-190's 9 PM task) reads
    `board.worklog` subjects and every post addressed to
@@ -92,7 +114,7 @@ attention, missing evidence). Not started; scoped after part B is green.
 | # | Question | Recommendation |
 | --- | --- | --- |
 | C-a | Review new pushes on, or first review only? | First review only until the bill is known. |
-| C-b | Build part C as proposed? | Yes, read-mostly, issue-based. |
+| C-b | Build part C as proposed? | RULED yes (owner 2026-12-10); built, see part C. |
 | C-c | Does the Copilot inbox issue replace `PSEUDO_CHAT_BOARD.md` for Copilot? | No; the board stays the repo-side mirror, the issue is the wake-up. |
 | C-d | Which check name becomes required? | The PR-triggered Windows build-and-test job, once three PRs in a row are green. |
 | C-e | Does part B also run the house gates on the runner (OI-024 decision 3)? | Not in this lane; keep the banner. |
