@@ -261,6 +261,7 @@ private:
 
     void rebuild(const TupleRow& row) {
         idx_.emplace(row);
+        plain_.clear();
         layout_count_ = row.columns.size();
         layout_first_ = layout_count_ ? row.columns.front().name : std::string();
         layout_last_  = layout_count_ ? row.columns.back().name  : std::string();
@@ -280,10 +281,15 @@ private:
             if (dottalk::expr::iequals(name, "DELETED()") || dottalk::expr::iequals(name, "DELETED")) {
                 return tuple_deleted(row) ? "T" : "F";
             }
+            if (const std::size_t* hit = cached(name)) {
+                require_present_cell(row, *hit, name);
+                return norm_by_collation(row.values[*hit]);
+            }
             if (auto em = try_eval_empty_identifier(std::string(name), *idx_, row)) {
                 return (*em ? "1" : "0");
             }
             if (auto pos = idx_->find(name)) {
+                remember(name, *pos);
                 require_present_cell(row, *pos, name);
                 return norm_by_collation(row.values[*pos]);
             }
@@ -298,10 +304,17 @@ private:
             if (dottalk::expr::iequals(name, "DELETED()") || dottalk::expr::iequals(name, "DELETED")) {
                 return tuple_deleted(row) ? 1.0 : 0.0;
             }
-            if (auto em = try_eval_empty_identifier(std::string(name), *idx_, row)) {
-                return (*em ? 1.0 : 0.0);
+            std::optional<std::size_t> pos;
+            if (const std::size_t* hit = cached(name)) {
+                pos = *hit;
+            } else {
+                if (auto em = try_eval_empty_identifier(std::string(name), *idx_, row)) {
+                    return (*em ? 1.0 : 0.0);
+                }
+                pos = idx_->find(name);
+                if (pos) remember(name, *pos);
             }
-            if (auto pos = idx_->find(name)) {
+            if (pos) {
                 require_present_cell(row, *pos, name);
                 const std::string value = trim(row.values[*pos]);
                 const char type = static_cast<char>(std::toupper(
@@ -319,6 +332,7 @@ private:
 
         // AIF-169 P3a: see make_record_view -- the row carries the bit now.
         view_.get_field_is_null = [this](std::string_view name) -> std::optional<bool> {
+            if (const std::size_t* hit = cached(name)) return dottalk::is_null_cell(current_->cell_kind(*hit));
             if (auto pos = idx_->find(name)) return dottalk::is_null_cell(current_->cell_kind(*pos));
             return std::nullopt;
         };
@@ -327,13 +341,32 @@ private:
             if (dottalk::expr::iequals(name, "RECNO") ||
                 dottalk::expr::iequals(name, "RECCOUNT")) return 'N';
             if (dottalk::expr::iequals(name, "DELETED")) return 'L';
+            if (const std::size_t* hit = cached(name)) return current_->columns[*hit].ftype;
             if (auto pos = idx_->find(name)) return current_->columns[*pos].ftype;
             return std::nullopt;
         };
     }
 
+    // SINGLE-TABLE ROUND (2026-12-10), step 4: a field name resolved once per
+    // layout. Only PLAIN names are remembered -- ones the value accessors
+    // resolved through idx_->find after the RECNO/DELETED/EMPTY() forms said
+    // no -- and every one of those tests depends on the name alone, so a hit
+    // is exactly the position the full path would find again. Ambiguous names
+    // (find returns nothing and notes the ambiguity) are never remembered, so
+    // that note still fires on every access. Cleared with the index on a
+    // layout change.
+    const std::size_t* cached(std::string_view name) const {
+        if (plain_.empty()) return nullptr;
+        const auto it = plain_.find(std::string(name));
+        return it == plain_.end() ? nullptr : &it->second;
+    }
+    void remember(std::string_view name, std::size_t pos) {
+        if (plain_.size() < 256) plain_.emplace(std::string(name), pos);
+    }
+
     const TupleRow* current_ = nullptr;
     std::optional<CiIndex> idx_;
+    std::unordered_map<std::string, std::size_t> plain_;
     std::size_t layout_count_ = 0;
     std::string layout_first_;
     std::string layout_last_;

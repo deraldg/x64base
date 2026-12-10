@@ -677,10 +677,64 @@ bool read_area_row(QueryExecution& execution, xbase::DbArea& area, std::vector<s
 //
 // The work area is left as the old loops left it: positioned on the last row
 // read, with every field decoded (one full readCurrent() at the end).
+// SINGLE-TABLE ROUND (2026-12-10): the block-read half of SourceRowReader,
+// shared with the single-table scan. Positions the area on a record RAW (bytes
+// + deleted flag, no decode: the gotoRec64Raw contract), serving sequential
+// records from one ~64 KB block read and falling back to a single raw read
+// where the block did not cover the record. On destruction the area is left
+// as the old full-decode navigation left it: on the last record read, with
+// every field decoded.
+class RawBlockCursor {
+public:
+    explicit RawBlockCursor(xbase::DbArea& area) : area_(area) {
+        rec_len_ = static_cast<std::size_t>(area.recLength64());
+        per_block_ = rec_len_ == 0 ? 1 : std::max<std::size_t>(1, kBlockBytes / rec_len_);
+    }
+    RawBlockCursor(const RawBlockCursor&) = delete;
+    RawBlockCursor& operator=(const RawBlockCursor&) = delete;
+    ~RawBlockCursor() {
+        if (!used_) return;
+        try { if (area_.recno64() >= 1) area_.readCurrent(); } catch (...) {}
+    }
+
+    // A record of an ascending scan: served from the current block, or a new
+    // block starting at it.
+    bool sequential(std::uint64_t recno) {
+        if (rec_len_ == 0) return at(recno);
+        if (recno < block_first_ || recno >= block_first_ + block_count_) {
+            block_first_ = recno;
+            block_count_ = 0;
+            try { block_count_ = area_.readRecordBlock(recno, per_block_, block_); }
+            catch (...) { block_count_ = 0; }
+        }
+        if (recno >= block_first_ && recno < block_first_ + block_count_) {
+            used_ = true;
+            return area_.loadRecordRaw(recno, block_.data() + (recno - block_first_) * rec_len_, rec_len_);
+        }
+        return at(recno);
+    }
+
+    // A record reached in any order (an index probe): one raw read.
+    bool at(std::uint64_t recno) {
+        used_ = true;
+        try { return area_.gotoRec64Raw(recno); } catch (...) { return false; }
+    }
+
+private:
+    static constexpr std::size_t kBlockBytes = 64 * 1024;
+    xbase::DbArea& area_;
+    bool used_ = false;
+    std::size_t rec_len_ = 0;
+    std::size_t per_block_ = 1;
+    std::vector<char> block_;
+    std::uint64_t block_first_ = 0;
+    std::size_t block_count_ = 0;
+};
+
 class SourceRowReader {
 public:
     SourceRowReader(QueryExecution& execution, xbase::DbArea& area)
-        : execution_(execution), area_(area) {
+        : execution_(execution), area_(area), cursor_(area) {
         const auto& fields = area.fields();
         slot_.reserve(fields.size());
         needed_.reserve(fields.size());
@@ -691,47 +745,26 @@ public:
                               execution.referenced_fields.count(up(fd.name)) != 0);
         }
         decode_hook_ = !execution.cli && static_cast<bool>(execution.context.decode_field);
-        rec_len_ = static_cast<std::size_t>(area.recLength64());
-        per_block_ = rec_len_ == 0 ? 1 : std::max<std::size_t>(1, kBlockBytes / rec_len_);
     }
     SourceRowReader(const SourceRowReader&) = delete;
     SourceRowReader& operator=(const SourceRowReader&) = delete;
-    ~SourceRowReader() {
-        if (!raw_used_) return;
-        try { if (area_.recno64() >= 1) area_.readCurrent(); } catch (...) {}
-    }
 
     // Rows of a sequential scan (ascending recno). False: the row could not be
     // read (the caller skips it, as before).
     bool read_sequential(std::uint64_t recno, std::vector<std::string>& values,
                          std::vector<bool>* nulls) {
-        if (rec_len_ == 0) return read_at(recno, values, nulls);
-        if (recno < block_first_ || recno >= block_first_ + block_count_) {
-            block_first_ = recno;
-            block_count_ = 0;
-            try { block_count_ = area_.readRecordBlock(recno, per_block_, block_); }
-            catch (...) { block_count_ = 0; }
-        }
-        if (recno >= block_first_ && recno < block_first_ + block_count_) {
-            const char* bytes = block_.data() + (recno - block_first_) * rec_len_;
-            raw_used_ = true;
-            if (!area_.loadRecordRaw(recno, bytes, rec_len_)) return false;
-            return decode(values, nulls);
-        }
-        return read_at(recno, values, nulls);
+        if (!cursor_.sequential(recno)) return false;
+        return decode(values, nulls);
     }
 
     // A row reached by an index probe (any order).
     bool read_at(std::uint64_t recno, std::vector<std::string>& values,
                  std::vector<bool>* nulls) {
-        raw_used_ = true;
-        try { if (!area_.gotoRec64Raw(recno)) return false; } catch (...) { return false; }
+        if (!cursor_.at(recno)) return false;
         return decode(values, nulls);
     }
 
 private:
-    static constexpr std::size_t kBlockBytes = 64 * 1024;
-
     bool decode(std::vector<std::string>& values, std::vector<bool>* nulls) {
         try {
             const std::size_t n = slot_.size();
@@ -756,15 +789,10 @@ private:
 
     QueryExecution& execution_;
     xbase::DbArea& area_;
+    RawBlockCursor cursor_;
     std::vector<int> slot_;
     std::vector<bool> needed_;
     bool decode_hook_ = false;
-    bool raw_used_ = false;
-    std::size_t rec_len_ = 0;
-    std::size_t per_block_ = 1;
-    std::vector<char> block_;
-    std::uint64_t block_first_ = 0;
-    std::size_t block_count_ = 0;
 };
 
 // Cell kinds for a row read by read_area_row: Present, or Null where the bit is set.
@@ -3203,6 +3231,43 @@ bool replace_ci_all(std::string& text,
     return changed;
 }
 
+std::string aggregate_source_list(QueryExecution& execution, const std::string& from_clause,
+                                  const std::string& statement_text) {
+    const std::string all = "*";
+    if (find_kw(from_clause, "JOIN") != std::string::npos ||
+        from_clause.find(',') != std::string::npos ||
+        from_clause.find('(') != std::string::npos) return all;
+    std::unordered_set<std::string> names;
+    if (!statement_field_references(statement_text, names)) return all;
+    const std::string trimmed = trim(from_clause);
+    const std::size_t sp = trimmed.find_first_of(" \t");
+    const std::string table_word = sp == std::string::npos ? trimmed : trimmed.substr(0, sp);
+    xbase::DbArea* area = nullptr;
+    try {
+        area = execution.context.resolve_table ? execution.context.resolve_table(table_word) : nullptr;
+    } catch (...) { return all; }
+    if (!area || !area->isOpen()) return all;
+    static const std::unordered_set<std::string> sql_words{
+        "SELECT", "FROM", "WHERE", "GROUP", "ORDER", "BY", "HAVING", "LIMIT", "AS", "JOIN",
+        "ON", "AND", "OR", "NOT", "DISTINCT", "ALL", "UNION", "INTERSECT", "EXCEPT", "IN",
+        "IS", "NULL", "LIKE", "BETWEEN", "CASE", "WHEN", "THEN", "ELSE", "END", "EXISTS",
+        "ASC", "DESC", "NULLS", "FIRST", "LAST", "INNER", "LEFT", "RIGHT", "FULL", "OUTER",
+        "CROSS", "USING", "NATURAL", "TOP", "OFFSET", "WITH"};
+    std::string list;
+    std::size_t kept = 0, total = 0;
+    for (const auto& fd : area->fields()) {
+        ++total;
+        const std::string upname = up(fd.name);
+        if (!names.count(upname)) continue;
+        if (sql_words.count(upname) || !is_bare_column(fd.name)) return all;
+        if (!list.empty()) list += ", ";
+        list += fd.name;
+        ++kept;
+    }
+    if (kept == 0 || kept == total) return all;
+    return list;
+}
+
 bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                             const std::string& select_list,
                             bool select_distinct,
@@ -3312,7 +3377,19 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
         return true;
     }
 
-    std::string source_query = "SELECT * FROM " + from_clause;
+    // SINGLE-TABLE ROUND (2026-12-10, owner go), step 1: the source rows carry
+    // only the fields the statement names. Every later step resolves source
+    // columns BY NAME (resolve_result_column), so a field named nowhere in the
+    // statement is never read; carrying it only cost a decode, a string and a
+    // copy per row. The narrowed list keeps the table's own field order and
+    // the stored field names, which is exactly what `*` would have produced
+    // for those columns (same TupleColumn metadata, see the single-table
+    // projection). Kept as `*`: joins, comma lists, derived tables, a
+    // statement whose names cannot be listed (statement_field_references
+    // false: `*`, alias.*, macros, FIELD()/EVAL()), no named field at all, a
+    // field whose name is an SQL word, or when every field is named anyway.
+    const std::string source_list = aggregate_source_list(execution, from_clause, select_list + " " + tail);
+    std::string source_query = "SELECT " + source_list + " FROM " + from_clause;
     if (!where_text.empty()) source_query += " WHERE " + where_text;
     QueryResult source;
     if (!execute_select_term(execution, source_query, &source) || !source.ok) return true;
@@ -3544,17 +3621,34 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
         std::vector<const dottalk::TupleRow*> rows;
     };
     std::vector<Group> groups;
-    for (const auto& row : source.rows) {
-        dottalk::TupleRow key;
-        for (const std::size_t position : group_positions) {
-            key.columns.push_back(source.columns[position]);
-            key.values.push_back(row.values[position]);
-            key.cell_kinds.push_back(row.cell_kind(position));
+    // SINGLE-TABLE ROUND (2026-12-10), step 3: a row is compared with each
+    // group's key in place, by exactly tuple_value_equal's rule (same kinds,
+    // NULL kinds equal by kind, values by value_equal with the group's value
+    // first); the key row -- its columns, values and kinds -- is built only
+    // when the row starts a new group, not once per source row.
+    const auto row_in_group = [&](const Group& group, const dottalk::TupleRow& row) {
+        if (group.key.values.size() != group_positions.size()) return false;
+        for (std::size_t k = 0; k < group_positions.size(); ++k) {
+            const std::size_t position = group_positions[k];
+            const auto left_kind = group.key.cell_kind(k);
+            const auto right_kind = row.cell_kind(position);
+            if (left_kind != right_kind) return false;
+            if (dottalk::is_null_cell(left_kind)) continue;
+            if (!value_equal(group.key.values[k], row.values[position])) return false;
         }
+        return true;
+    };
+    for (const auto& row : source.rows) {
         auto found = std::find_if(groups.begin(), groups.end(), [&](const Group& group) {
-            return tuple_value_equal(group.key, key);
+            return row_in_group(group, row);
         });
         if (found == groups.end()) {
+            dottalk::TupleRow key;
+            for (const std::size_t position : group_positions) {
+                key.columns.push_back(source.columns[position]);
+                key.values.push_back(row.values[position]);
+                key.cell_kinds.push_back(row.cell_kind(position));
+            }
             groups.push_back({std::move(key), {&row}});
         } else {
             found->rows.push_back(&row);
@@ -4615,9 +4709,28 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
             }
         }
 
+        // SINGLE-TABLE ROUND (2026-12-10), step 2: the serial walk reads RAW,
+        // a block of records per disk read, instead of top()/skip(1) (one seek
+        // and one full all-field decode per record). Everything the loop reads
+        // comes from the record buffer: the predicate row (refill decodes
+        // field1 > 0 items from the buffer; thinned items read nothing), the
+        // deleted flag, the ORDER BY key and its null bit. Not taken -- the
+        // walk stays exactly as before -- under a subquery predicate (it runs
+        // other statements per row) or when a predicate item would be read by
+        // name from the decoded fields instead of the buffer.
+        bool raw_walk = !subquery_where;
+        for (const auto& item : predicate_plan.items) {
+            if (item.field1 <= 0 && !item.canonical.empty()) raw_walk = false;
+        }
+        std::optional<RawBlockCursor> raw_cursor;
         bool ok = false;
         if (!parallel_done && scan_error.empty()) {
-            try { ok = area->top(); } catch (...) { ok = false; }
+            if (raw_walk) {
+                raw_cursor.emplace(*area);
+                ok = area->recCount() > 0 && raw_cursor->sequential(1);
+            } else {
+                try { ok = area->top(); } catch (...) { ok = false; }
+            }
         }
         if (ok) {
             const int64_t rec_count = static_cast<int64_t>(area->recCount());
@@ -4680,7 +4793,13 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
                         m.recno = cur;
                         if (!order_field.empty()) {
                             try {
-                                m.key = xfg::getFieldAsString(*area, order_field);
+                                // From the record buffer (the raw walk leaves the
+                                // decoded fields stale); the same value
+                                // getFieldAsString gave: rtrim of the field the
+                                // same name lookup finds, empty when none.
+                                const int key_idx0 = xfg::resolve_field_index_std(*area, order_field);
+                                m.key = key_idx0 < 0 ? std::string()
+                                                     : xfg::rtrim_copy(area->decodeFieldFromBuffer(key_idx0 + 1));
                                 if(!execution.cli && execution.context.decode_field) {
                                     const int f1=xfg::resolve_field_index_std(*area,order_field)+1;
                                     if(!area->fieldIsNullFromBuffer(f1))
@@ -4700,7 +4819,12 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
 
                 const int64_t prev = static_cast<int64_t>(area->recno());
                 bool moved = false;
-                try { moved = area->skip(1); } catch (...) { moved = false; }
+                if (raw_cursor) {
+                    moved = prev + 1 <= rec_count &&
+                            raw_cursor->sequential(static_cast<std::uint64_t>(prev + 1));
+                } else {
+                    try { moved = area->skip(1); } catch (...) { moved = false; }
+                }
                 if (!moved) break;
                 const int64_t next = static_cast<int64_t>(area->recno());
                 if (next <= prev || next > rec_count) break;
@@ -4746,6 +4870,15 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
             }
             std::size_t shown = 0;
             const long long projection_limit = select_distinct ? -1 : limit_n;
+            // SINGLE-TABLE ROUND (2026-12-10), step 2: unsorted matches are in
+            // ascending recno order; when they are dense (at least one record
+            // in eight) they are read a block at a time. Sparse or sorted
+            // matches keep one raw read each, as before.
+            std::optional<RawBlockCursor> projection_cursor;
+            if (order_field.empty() &&
+                matches.size() * 8 >= static_cast<std::size_t>(area->recCount())) {
+                projection_cursor.emplace(*area);
+            }
             for (const auto& m : matches) {
                 if (!scan_error.empty()) break;
                 if (projection_limit >= 0 && static_cast<long long>(shown) >= projection_limit) break;
@@ -4754,12 +4887,14 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
                     // only the selected columns from the buffer, so the
                     // eager all-fields decode (twice, before this slice) is
                     // gone from the projection loop entirely.
-                    if (!area->gotoRec64Raw(static_cast<std::uint64_t>(m.recno))) break;
+                    if (projection_cursor) {
+                        if (!projection_cursor->sequential(static_cast<std::uint64_t>(m.recno))) break;
+                    } else if (!area->gotoRec64Raw(static_cast<std::uint64_t>(m.recno))) break;
                 } catch (...) { break; }
 
-                const dottalk::TupleBuildResult r = execution_build(execution, projection_plan, *area);
+                dottalk::TupleBuildResult r = execution_build(execution, projection_plan, *area);
                 if (!r.ok) { scan_error = "projection failed: " + r.error; break; }
-                dottalk::TupleRow projected = r.row;
+                dottalk::TupleRow projected = std::move(r.row);   // step 3: no per-row copy
                 projected.columns = result.columns;
                 if (projected.cell_kinds.empty()) {
                     projected.cell_kinds.assign(projected.values.size(),
