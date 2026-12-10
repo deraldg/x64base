@@ -17,7 +17,7 @@ G15,What are RAM DBF tables and the vdisk?,docs/manuals/developer/dev/dev-26-in-
 G16,How does the ODBC driver map SQL calls onto the engine?,docs/manuals/developer/dev/dev-37-odbc-driver.md
 G17,How is a build promoted from development to staging and released?,docs/manuals/developer/dev/dev-39-promotion-release.md
 G18,Which gates run before a push?,docs/manuals/developer/dev/dev-40-gates-and-jobs.md
-G19,How do I write and run a DOTSCRIPT file?,docs/manuals/developer/dev/dev-06-dotscript.md
+G19,How do I write and run a DOTSCRIPT file?,docs/manuals/developer/dev/dev-06-dotscript.md;docs/manuals/developer/manualgen/published/developer_manual_publication_v1/command_reference_v1/commands/dotscript.md
 G20,What are the Pinocchio benchmarks?,docs/manuals/developer/dev/dev-35-performance-the-pinocchio-benchmarks.md
 G21,How are error codes and diagnostics organized?,docs/manuals/developer/dev/dev-27-error-codes-and-diagnostics.md
 G22,What does the ZAP command do?,docs/manuals/command_reference/COMMAND_REFERENCE_USAGE_CONTRACT_HARVEST_V1.md

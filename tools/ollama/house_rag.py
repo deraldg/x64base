@@ -129,8 +129,19 @@ def slug(text: str) -> str:
 def corpus_files() -> list[str]:
     out = subprocess.run(["git", "-C", str(REPO), "ls-files", "--", *CORPUS_DIRS],
                          capture_output=True, text=True, check=True).stdout
-    # evidence pages are raw probe tables and transcripts; they bury the prose in retrieval
-    return sorted(p for p in out.splitlines() if p.endswith(".md") and "/evidence/" not in p)
+    # evidence pages are raw probe tables and transcripts; they bury the prose in retrieval.
+    # Whole-manual compilations repeat the chapters they are built from (four near-copies
+    # were 60% of the V1 corpus) and crowd the source chapters out of the top k.
+    return sorted(p for p in out.splitlines() if p.endswith(".md") and not excluded(p))
+
+
+def excluded(path: str) -> bool:
+    name = path.rsplit("/", 1)[-1]
+    if "/evidence/" in path:
+        return True
+    if name.endswith("_COMBINED.md"):
+        return True
+    return "/manualgen/published/" in path and name.startswith("developer_manual_publication_v1")
 
 
 def split_paragraphs(lines: list[str]) -> list[str]:
@@ -201,6 +212,20 @@ def chunk_file(rel: str) -> list[dict]:
     return out
 
 
+def dedupe(chunks: list[dict]) -> list[dict]:
+    """Keep one chunk per identical text. A hand-written chapter wins over a
+    generated copy, so the citation points at the page people edit."""
+    def rank(c: dict) -> int:
+        return 1 if ("/manualgen/" in c["src"] or "/generated/" in c["src"]) else 0
+    best: dict[str, dict] = {}
+    for c in chunks:
+        key = hashlib.sha1(" ".join(c["text"].split()).encode("utf-8")).hexdigest()
+        if key not in best or rank(c) < rank(best[key]):
+            best[key] = c
+    keep = {id(c) for c in best.values()}
+    return [c for c in chunks if id(c) in keep]
+
+
 # ----------------------------------------------------------------- build ----
 def clear_derived_table() -> None:
     """Drop the previous derived SYSRAGCHUNK table so the load script can CREATE it
@@ -220,7 +245,7 @@ def cmd_build(args) -> int:
     head = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--short=9", "HEAD"],
                           capture_output=True, text=True, check=True).stdout.strip()
     files = corpus_files()
-    chunks = [c for f in files for c in chunk_file(f)]
+    chunks = dedupe([c for f in files for c in chunk_file(f)])
     print(f"corpus: {len(files)} file(s), {len(chunks)} chunk(s) at {head}; Ollama {version}")
     t0 = time.time()
     for i in range(0, len(chunks), BATCH):
