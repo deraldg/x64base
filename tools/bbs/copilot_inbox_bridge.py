@@ -331,9 +331,16 @@ def post_pointers(lines: list[str], member: str) -> None:
             pwsh = shutil.which("pwsh") or "pwsh"
         cmd = [pwsh, "-NoProfile", "-Command",
                f"$l = Get-Content -LiteralPath '{tmp}'; & '{REPO_ROOT / 'datarun.ps1'}' -CommandLines $l"]
+        before = max((as_int(r["ID"]) for r in read_dbf(STORE / "bbs" / "SYSPOST.dbf")), default=0)
         res = subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True)
         if res.returncode != 0:
             raise RuntimeError(f"datarun failed: {res.stderr.strip()[:400]}")
+        # datarun exits 0 even when USER LOGIN fails (measured 2026-12-10), so
+        # prove the posts landed by reading the store back.
+        landed = [r for r in read_dbf(STORE / "bbs" / "SYSPOST.dbf") if as_int(r["ID"]) > before]
+        if len(landed) < len(lines):
+            raise RuntimeError(f"only {len(landed)} of {len(lines)} pointer post(s) landed; "
+                               f"check the {member} token (USER LOGIN may have failed)")
     finally:
         Path(tmp).unlink(missing_ok=True)
 
