@@ -299,6 +299,10 @@ Full WSL build/run detail and the host-vs-sandbox table: `AI_README.md`,
 
 ## Commit coordination + pre-push gate (AIF-050)
 
+**Lanes land by pull request (owner ruling 2026-12-10).** Own branch
+`<agent>/<lane>`, own worktree, PR into `development`, the owner merges; never
+push `development`. `docs/maintenance/AI_LANE_BRANCH_PR_WORKFLOW_V1.md`.
+
 Concurrent AI sessions share ONE working tree, so commits go out as scoped, per-path
 slices -- NEVER `git add -A`/`git add .` (that fuses several sessions' half-done work).
 `git status --short -uall` between add and commit is the safety check. **Keep `-uall`.**
