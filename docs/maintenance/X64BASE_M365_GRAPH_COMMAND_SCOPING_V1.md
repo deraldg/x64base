@@ -1,0 +1,283 @@
+# X64BASE M365 (Microsoft Graph) command -- scoping V1
+
+- Status: DESIGN ONLY, no code. Background lane, no deadline. Rulings below await Derald.
+- Date: 2026-12-09 (PT). Author: Claude (M365 design thread). Requested by: Derald.
+- Origin: Grok's "minimal Graph command surface for the cmd_m365 stub" proposal, the
+  coordinator's four concerns, and Derald's console output showing WEB and SMTP exist.
+- Sibling lane: MOODLE command design (same shape, on top of WEB). Both lanes share one
+  HTTP helper; names below are agreed with that thread.
+
+## 1. What already exists (measured on Grimwood, ccode HEAD 7b0817911)
+
+### 1.1 There is no `cmd_m365` stub. There is an unregistered `MS365` file-exchange command.
+
+- `src/ms365/dot_talk_m365_integration.{hpp,cpp}` (1,074 lines) plus a duplicate header
+  `include/dot_talk_m365_integration.hpp` and two tests
+  (`tests/test_dot_talk_m365_integration*.cpp`).
+- It defines `cmd_MS365` with verbs STATUS, SCAN, LIST INBOUND|OUTBOUND, EXPORT
+  TABLE|RECORD|NOTES, IMPORT, ARCHIVE. It talks to **no Microsoft service**: it writes CSV,
+  JSON and TXT files into a `DotTalk_Exchange` folder under the local OneDrive sync root and
+  lets the OneDrive client move them.
+- It is compiled only when `DOTTALK_COMPONENT_EXTERNAL` is on (DEVELOPMENT product,
+  `src/CMakeLists.txt:285-287`) and **is never registered**: nothing outside `src/ms365`
+  names `cmd_MS365` or `"MS365"`. So it is dead code today.
+
+### 1.2 WEB (`src/cli/cmd_web.cpp`, 655 lines) -- what M365 would sit on
+
+| Fact | Where | Consequence for M365 |
+|---|---|---|
+| HTTP is WinHTTP only; non-Windows prints "not implemented" | `http_request_bytes`, `#ifdef _WIN32` | Linux/WSL/mainframe ports have no HTTP at all |
+| Methods GET and HEAD only; no request headers; no request body | `WinHttpSendRequest(... WINHTTP_NO_ADDITIONAL_HEADERS ... WINHTTP_NO_REQUEST_DATA ...)` | Graph needs `Authorization: Bearer`, JSON bodies, POST |
+| Any status >= 400 becomes `HTTP error N`; the response body is dropped | status check before read loop | Graph's JSON error (code, message) is lost; can't tell consent from licence errors |
+| Status code and content type are not returned to the caller | function returns bytes only | Can't detect 202 (sendMail) vs 200, or 401 (refresh) vs 403 |
+| No timeouts set | default WinHTTP timeouts | A hung call blocks the REPL for minutes |
+| URL path cracked without asking for `lpszExtraInfo` | `parse_url` | **Verify** the query string survives; Graph needs `?$top=` / `$select=` |
+| **WEB never calls a network gate** | no `authorize_external_process`, no identity check | WEB GET/HEAD/FETCH reach the network with `DOTTALK_ALLOW_NETWORK` unset. SMTP, SFTP and NET EGRESS all gate. (Correction to the coordinator note, which assumed WEB already had the gate.) |
+
+### 1.3 SMTP (`src/cli/cmd_smtp.cpp`) -- the precedent to copy
+
+- Thin command over a Python helper (`tools/notify/smtp_probe.py`); the command never sees
+  credentials. STATUS sits before the gates (reports presence, never secrets).
+- Gates in order: identity `agent_permitted("host.shell")`, then
+  `cli::security::authorize_external_process("SMTP", true)` (needs
+  `DOTTALK_ALLOW_HOST_COMMANDS=1` and `DOTTALK_ALLOW_NETWORK=1`).
+- Grammar: keywords first, `SUBJECT` last and read to end of line; body comes `FROM <file>`.
+
+### 1.4 Token storage precedent
+
+`bbs_token_dir()` (`src/cli/cmd_user.cpp:553-560`): `X64BASE_BBS_STATE` override, else
+`%LOCALAPPDATA%\x64base\bbs\tokens`, else `$HOME/.local/share/x64base/bbs/tokens`. Files are
+plain text. That is acceptable for a BBS token on a local daemon; it is **not** acceptable for
+a Microsoft refresh token, which can read a person's mail for up to 90 days.
+
+## 2. Answers to the four points
+
+1. **Free-tool rule.** M365 is an **optional connector**, like SMTP, and is never part of the
+   core teaching path or any curated regression. It builds only in the EXTERNAL component
+   (DEVELOPMENT product), as the old MS365 code does. One softening: Graph also works with a
+   **free personal Microsoft account** (outlook.com / hotmail.com) through the `common` or
+   `consumers` authority, so a student without a school tenant can still try it at no cost.
+   The client libraries (MSAL for Python, msal-extensions) are MIT.
+2. **School tenants.** Correction to the "AUTH works, then 403" expectation: a tenant that
+   blocks user consent usually stops the student **during sign-in**, on the consent page
+   ("Need admin approval", for example AADSTS65001 or AADSTS90094), before any token exists.
+   Microsoft's recommended setting allows user consent only for apps from **verified
+   publishers** and low-impact permissions, and Mail.Read / Mail.Send are not low impact. A
+   Graph **403** after sign-in means something else: no Exchange mailbox or licence,
+   Conditional Access, or a missing scope. The command reports each case in plain words
+   (section 5) and the docs tell students to ask their admin to approve the app or use a
+   personal account.
+3. **Order.** Read-only first: AUTH, ME, STATUS, LOGOUT, then LIST CAL. SEND comes last, after
+   the token cache is proven. Each verb asks for its own scope only when first used
+   (incremental consent), so a student whose tenant refuses Mail.Send can still use calendar.
+4. **HTTP.** Reuse is right in spirit, but WEB's function can't carry Graph as is (1.2). The
+   plan extracts one shared helper that WEB, M365 and MOODLE all call (section 4.2). Most of
+   that cost is shared with the Moodle lane.
+
+## 3. Design choice that matters most: who does OAuth
+
+Microsoft's own docs say to use MSAL rather than hand-rolling the device-code and refresh
+protocol. There is no public MSAL for C++. Options:
+
+| | A. Python MSAL helper for tokens; C++ calls Graph (RECOMMENDED) | B. Python helper does everything | C. Native C++ OAuth over WinHTTP |
+|---|---|---|---|
+| Auth correctness | MSAL (official, maintained) | MSAL | Hand-rolled: device code, polling, refresh, cache, MSA vs AAD quirks |
+| Refresh-token storage | msal-extensions: DPAPI (Win), Keychain (mac), libsecret (Linux) | same | Must write DPAPI code ourselves; nothing for Linux |
+| Graph calls | Shared C++ http_client (also serves WEB, MOODLE) | Python `urllib` | Shared C++ http_client |
+| Cross-platform today | Auth yes; Graph calls need the Linux branch of http_client | Yes | No |
+| Precedent | SMTP shape for the secret part | SMTP shape exactly | none |
+| Teaching value | Shows the engine making real REST calls | Engine is a launcher only | Most code to explain |
+| Cost | Medium | Lowest | Highest, and riskiest |
+
+**Recommendation A.** The secret-bearing, protocol-heavy part (sign-in, refresh, encrypted
+cache) uses Microsoft's library. The engine only ever holds a short-lived access token in
+memory. B is a fine fallback if Derald prefers the smallest first slice.
+
+## 4. Architecture (option A)
+
+### 4.1 Helper: `tools/m365/m365_token.py`
+
+Runs in the project venv (`.venv312`) with `msal` (1.39.0 on PyPI 2026-09-17, MIT, Python
+3.9+) and `msal-extensions` (MIT). Sub-commands:
+
+| Call | Does | stdout | exit |
+|---|---|---|---|
+| `status` | Reads cache metadata only, no network | `account=<upn>` or nothing | 0 / 2 (no account) |
+| `acquire --scopes "<s>"` | `acquire_token_silent` from cache, refreshing if needed | access token, one line | 0; 3 = interaction needed; 4 = consent refused |
+| `login --scopes "<s>" [--authority <a>]` | Device-code flow; prints the verification URL and code to **stderr** (shown to the user), polls at the server's `interval`, 15-minute limit | nothing | 0 / 3 / 4 / 5 (declined or expired) |
+| `logout` | Removes the account from the cache | nothing | 0 |
+
+- Cache file: `%LOCALAPPDATA%\x64base\m365\msal_cache.bin` (override `X64BASE_M365_STATE`;
+  POSIX fallback `$HOME/.local/share/x64base/m365/`). Encrypted with DPAPI on Windows.
+- **Refuses** to fall back to a plaintext cache when the platform has no secure store, unless
+  `DOTTALK_M365_ALLOW_PLAINTEXT_CACHE=1` is set (prints a warning when it is).
+- Never prints a refresh token; never writes the access token to a file; the access token
+  goes to stdout over a pipe, never on a command line.
+- Scopes always include `offline_access` at login so a refresh token is issued.
+
+### 4.2 Shared HTTP helper (agreed with the MOODLE thread)
+
+- `src/cli/net/http_client.{hpp,cpp}`, namespace `cli::net`.
+- `bool http_request(const HttpRequest&, HttpResponse&, std::string& err)`;
+  `HttpRequest{method, url, headers, body, content_type, timeout_ms}`,
+  `HttpResponse{status, content_type, body}`.
+- Returns the body for every status, including 4xx/5xx, so callers can read the error JSON.
+- Never prints or logs the `Authorization` header; redacts `token=`, `access_token=`,
+  `wstoken=` query values in any error text.
+- Windows: WinHTTP (as today) with explicit timeouts and the query string preserved.
+  POSIX: libcurl (vcpkg, MIT-style licence) -- needed anyway for the WSL and mainframe ports.
+- **Gates live in the calling command, not in the helper**: identity
+  `agent_permitted("host.shell")`, then `authorize_external_process("<CMD>", true)`.
+- WEB is moved onto the helper in the same slice, which also adds WEB's missing gate
+  (WEB USAGE / DEFAULT / RETRO / OPEN stay outside the network gate; GET / HEAD / FETCH go
+  behind it). That is a behaviour change for WEB and needs Derald's OK (ruling M-k).
+
+### 4.3 `cmd_M365` (new file `src/cli/cmd_m365.cpp`)
+
+1. Parse the verb. USAGE and STATUS run before any gate.
+2. Gates (as SMTP).
+3. For a network verb: get a token from the in-memory slot, else run `m365_token.py acquire`
+   with that verb's scope; on exit 3 print "M365: sign-in needed for <scope>; run M365 AUTH".
+4. Call Graph through `cli::net::http_request` with `Authorization: Bearer ...`.
+5. On 401 once: drop the in-memory token, `acquire` again, retry once.
+6. Parse JSON (the tree's existing JSON reader, to be confirmed at build time) and print.
+
+## 5. Usage contract draft (house format, for `src/cli/cmd_m365.cpp`)
+
+```
+// @dottalk.usage v1
+// owner: DOT|M365
+// command: M365
+// category: network
+// status: experimental
+// noargs: usage
+// effect: network
+// mutates: nothing-local
+// usage-access: M365 USAGE
+// summary:
+//   Read your Microsoft 365 or personal Microsoft account (profile, calendar, later
+//   mail and OneDrive) through Microsoft Graph. Optional connector; needs a Microsoft
+//   account and network access.
+//
+// usage:
+//   M365 USAGE
+//   M365 STATUS
+//   M365 AUTH [TENANT <common|organizations|consumers|tenant-id>]
+//   M365 LOGOUT
+//   M365 ME
+//   M365 LIST CAL [DAYS <n>]
+//   M365 LIST MAIL [TOP <n>]                                  (slice 3)
+//   M365 LIST FILES [PATH <folder>]                           (slice 3)
+//   M365 SEND FROM <body-file> TO <address> SUBJECT <text>    (slice 4)
+//
+// examples:
+//   M365 STATUS
+//   M365 AUTH
+//   M365 ME
+//   M365 LIST CAL DAYS 7
+//
+// notes:
+//   M365 with no arguments shows usage.
+//   USAGE and STATUS make no network request and need no permission.
+//   AUTH uses the device-code sign-in: it prints a web address and a code; open the
+//   address in any browser, enter the code, and sign in. The code lasts 15 minutes.
+//   Each verb asks for its own permission the first time it is used:
+//     ME: User.Read   LIST CAL: Calendars.Read   LIST MAIL: Mail.Read
+//     LIST FILES: Files.Read   SEND: Mail.Send
+//   School and work accounts: your organization may require an administrator to
+//   approve this app before you can sign in ("Need admin approval"). Ask your IT
+//   admin, or use a personal Microsoft account.
+//   The sign-in is kept, encrypted, under %LOCALAPPDATA%\x64base\m365. This command
+//   never prints or stores a password or token. LOGOUT removes the sign-in.
+//   DAYS defaults to 7 (1 to 31). TOP defaults to 10 (1 to 50).
+//   SEND does not fall back to SMTP; if you are not signed in, it says so and
+//   names SMTP SEND as the alternative.
+//   Set DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1 to enable.
+//   Requires identity permission host.shell, as SMTP does.
+//   ODBC remains the path for Excel, Access and DBeaver; M365 is for the
+//   Microsoft 365 data itself.
+//
+// risk:
+//   network_access: AUTH, ME, LIST, SEND
+//   launches_external_process: python + tools/m365/m365_token.py
+//   writes_filesystem: AUTH/LOGOUT (encrypted sign-in cache only)
+//   sends_mail: SEND
+//   mutates_table_data: no
+//
+// related:
+//   SMTP
+//   WEB
+```
+
+### 5.1 Graph calls (v1.0)
+
+| Verb | Request | Notes |
+|---|---|---|
+| ME | `GET /me?$select=displayName,userPrincipalName,mail` | smoke test |
+| LIST CAL | `GET /me/calendarView?startDateTime=..&endDateTime=..&$select=subject,start,end,location&$orderby=start/dateTime&$top=50` | header `Prefer: outlook.timezone="<Windows zone>"` so times print local |
+| LIST MAIL | `GET /me/messages?$top=n&$select=receivedDateTime,from,subject,isRead&$orderby=receivedDateTime desc` | |
+| LIST FILES | `GET /me/drive/root/children` or `/me/drive/root:/<path>:/children` | `$select=name,size,lastModifiedDateTime,folder` |
+| SEND | `POST /me/sendMail`, JSON `{message:{subject, body:{contentType:"Text",content}, toRecipients:[...]}, saveToSentItems:true}` | success is **202** with an empty body |
+
+### 5.2 Messages (structured, one line each)
+
+| Situation | Message |
+|---|---|
+| Gate closed | `M365: refused -- set DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1` (from the shared gate) |
+| No sign-in | `M365: not signed in; run M365 AUTH` |
+| Scope not yet granted | `M365: this needs permission Calendars.Read; run M365 AUTH to grant it` |
+| Consent blocked by tenant | `M365: your organization requires an administrator to approve this app (AADSTS<code>)` |
+| 401 after one retry | `M365: sign-in expired or revoked; run M365 AUTH` |
+| 403 | `M365: Graph 403 <graph error code> -- <graph message>` plus a hint (no mailbox / licence / policy) |
+| 429 / 503 | `M365: Graph busy (<status>); retry after <Retry-After> s` (no automatic loop in slice 1) |
+| Helper missing | `M365: helper not found; set DOTTALK_M365_HELPER or install tools/m365` |
+| MSAL not installed | `M365: Python package msal is missing; pip install msal msal-extensions` |
+
+## 6. Rulings for Derald (all have a recommendation)
+
+| # | Question | Recommendation |
+|---|---|---|
+| M-a | Command name | **M365**. Retire the unregistered MS365 file-exchange code (1.1) in the first code slice, keeping a note that its OneDrive-folder idea is superseded by LIST FILES and a later PUT FILE. |
+| M-b | Where it builds | EXTERNAL component only (DEVELOPMENT product), like the old MS365 code. Not in EDUCATIONAL or the lean build. |
+| M-c | Who does OAuth | Option A (section 3): Python MSAL helper for tokens, C++ for Graph calls. |
+| M-d | Token cache | msal-extensions encrypted cache under `%LOCALAPPDATA%\x64base\m365\`; refuse plaintext unless explicitly allowed; access token in memory only. |
+| M-e | App registration and client ID | Derald registers one multi-tenant **public client** app (Entra admin centre, "Allow public client flows" = Yes, supported accounts = any organization + personal), and commits its **client ID** (not a secret) in config, overridable by `DOTTALK_M365_CLIENT_ID` so a school can use its own registration. Default authority `common`. Publisher verification (needs a Microsoft Partner Network ID) is a later step that helps school consent. |
+| M-f | Scopes | Incremental: `User.Read offline_access` at AUTH; each verb adds its own scope on first use. Never ask for write scopes until SEND ships. |
+| M-g | Gates | Same as SMTP: STATUS and USAGE before gates; everything else needs host.shell plus the two env switches. |
+| M-h | SEND with no token | **No silent SMTP fallback** (Grok proposed one). Sending through a different account than the user asked for is a surprise. Refuse and name SMTP SEND. |
+| M-i | Output | Console text in slices 1-4. Later: `LIST ... INTO <table>` writes an x64 table (dogfood). |
+| M-j | Platforms | Windows first. Linux/WSL once the shared http_client has its libcurl branch (shared with MOODLE and the mainframe lane). |
+| M-k | WEB behaviour change | Put WEB GET/HEAD/FETCH behind the network gate when WEB moves to the shared helper. This will refuse WEB GET on machines without `DOTTALK_ALLOW_NETWORK=1`; scripts that use it need the switch. |
+| M-l | Status label | `experimental` until AUTH, ME and LIST CAL are proven live on both a personal account and Derald's Northwood school account. |
+
+## 7. Slices (after rulings)
+
+| Slice | Content | Proof |
+|---|---|---|
+| S0 | Shared `cli::net` http_client; WEB moved onto it and gated (shared with MOODLE lane, one owner) | unit tests against a local test server; WEB GET/HEAD/FETCH unchanged output with gate open |
+| S1 | `m365_token.py` + `cmd_m365.cpp` USAGE, STATUS, AUTH, LOGOUT, ME | helper tests with MSAL mocked; live ME on Derald's personal account |
+| S2 | LIST CAL | live run; time zone check |
+| S3 | LIST MAIL, LIST FILES | live run; school-tenant consent behaviour recorded honestly |
+| S4 | SEND | live send to Derald only; 202 handling |
+| S5 | `INTO <table>` | spec in the regression registry (explicit-run, needs network) |
+
+Docs at each slice: dev manual section (near dev-37), one user-manual page under optional
+connectors, one row in the website matrix (tag: manual), CMDHELPCHK picks up the contract.
+
+## 8. Not in scope
+
+- Any Microsoft service besides Graph v1.0; any app-only (daemon) permissions or client
+  secrets; Copilot / MCP exposure (a separate later package, does not change M365 verbs);
+  changes to the ODBC driver.
+
+## 9. Sources checked 2026-12-09
+
+- Microsoft identity platform device authorization grant:
+  https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-device-code
+- Configure user consent (default vs verified-publisher policy):
+  https://learn.microsoft.com/en-gb/entra/identity/enterprise-apps/configure-user-consent
+- MSAL for Python on PyPI: https://pypi.org/project/msal
+- msal-extensions on PyPI: https://pypi.org/project/msal-extensions
+- Source read on Grimwood: `src/cli/cmd_web.cpp`, `src/cli/cmd_smtp.cpp`,
+  `src/cli/cmd_net.cpp`, `src/cli/cmd_user.cpp`, `src/ms365/*`, `src/CMakeLists.txt`,
+  `CMakeLists.txt`.
