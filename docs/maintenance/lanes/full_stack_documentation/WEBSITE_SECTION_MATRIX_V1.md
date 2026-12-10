@@ -14,7 +14,7 @@ Rows: 1054 (157 pages, 897 sections).
 | content_kind | manual | automatic | ai |
 | --- | ---: | ---: | ---: |
 | static | 97 | 0 | 0 |
-| dynamic | 593 | 97 | 267 |
+| dynamic | 593 | 87 | 277 |
 
 ## Pages
 
@@ -94,7 +94,7 @@ Rows: 1054 (157 pages, 897 sections).
 | [docs/engine/indexing-rules](https://x64base.com/docs/engine/indexing-rules/) | maintained | dynamic | manual | 4 | src/cli/cmd_index.cpp; include/xindex; docs/manuals/developer/dev/dev-09-indexing-inx-cnx-cdx-lmdb.md |
 | [docs/engine/memo-file-history](https://x64base.com/docs/engine/memo-file-history/) | maintained | dynamic | manual | 8 | public sources cited inline; x64 section from include/memo/dtx_format.hpp; contract: include/memo/dtx_format.hpp |
 | [docs/engine/messaging-and-localization](https://x64base.com/docs/engine/messaging-and-localization/) | generated | dynamic | automatic | 5 | generator: fullstack messaging harvest; message_catalog + locale spine |
-| [docs/engine/pinocchio-benchmarks](https://x64base.com/docs/engine/pinocchio-benchmarks/) | reported | dynamic | automatic | 9 | benchmark ledger + `PINOCCHIO_MACHINE_PROFILE_CURRENT_V1.json` (maintainer-attested) |
+| [docs/engine/pinocchio-benchmarks](https://x64base.com/docs/engine/pinocchio-benchmarks/) | reported | dynamic | ai | 9 | docs/maintenance/ENGINE_PERF_PDLC_LANE_V1.md; docs/maintenance/PINOCCHIO_SCALE_VERB_BENCHMARKS_V1.csv; docs/maintenance/PINOCCHIO_STRESS_TEST_PLAN_V1.md; docs/manuals/developer/dev/dev-35-performance-the-pinocchio-benchmarks.md; tools/odbc_inspect/capabilities/odbc_clients.csv; docs/maintenance/X64BASE_MAINFRAME_PORT_SCOPING_V1.md; docs/maintenance/lanes/full_stack_documentation/PINOCCHIO_MATURITY_MILESTONES_DRAFT_V1.md |
 | [docs/engine/primary-keys](https://x64base.com/docs/engine/primary-keys/) | derived | dynamic | ai | 6 | contract: include/xbase_64.hpp, src/cli/cmd_regression.cpp, dottalkpp/data/scripts/pk_policy_regression.dts, tools/staging/field_write_callers_baseline.txt; site:public/artifacts/primary-key-policy-v1.json |
 | [docs/engine/proven-capabilities](https://x64base.com/docs/engine/proven-capabilities/) | maintained | dynamic | manual | 15 | src/memo/memo_ref.cpp; src/memo/memo_smoke.cpp; src/memo/memo_zoo.cpp |
 | [docs/engine/python-integration](https://x64base.com/docs/engine/python-integration/) | derived | dynamic | ai | 5 | bindings/pydottalk |
@@ -437,7 +437,7 @@ inherited value is not repeated here.
 | [docs/dev/website-documentation-matrix -- 2026-09-14 Site-Wide Freshness Sweep (retained)](https://x64base.com/docs/dev/website-documentation-matrix/#2026-09-14-site-wide-freshness-sweep-retained) |  |  | freshness-sweep-matrix-record |  |
 | [docs/dev/website-documentation-matrix -- 2026-09-02 Site-Wide Freshness Sweep (retained)](https://x64base.com/docs/dev/website-documentation-matrix/#2026-09-02-site-wide-freshness-sweep-retained) |  |  | freshness-sweep-matrix-record |  |
 | [docs/dev/website-documentation-matrix -- 2026-08-26 Site-Wide Freshness Sweep (retained)](https://x64base.com/docs/dev/website-documentation-matrix/#2026-08-26-site-wide-freshness-sweep-retained) |  |  | freshness-sweep-matrix-record |  |
-| [docs/dev/website-documentation-matrix -- Per-Page and Per-Section Matrix](https://x64base.com/docs/dev/website-documentation-matrix/#per-page-and-per-section-matrix) |  |  |  |  |
+| [docs/dev/website-documentation-matrix -- Per-Page and Per-Section Matrix](https://x64base.com/docs/dev/website-documentation-matrix/#per-page-and-per-section-matrix) |  |  | website-section-matrix |  |
 | [docs/dev/website-documentation-matrix -- Website Section Matrix](https://x64base.com/docs/dev/website-documentation-matrix/#website-section-matrix) |  |  | ai-portal-matrix-record |  |
 | [docs/dev/website-documentation-matrix -- Data-Mining Feed Matrix](https://x64base.com/docs/dev/website-documentation-matrix/#data-mining-feed-matrix) |  |  |  |  |
 | [docs/dev/website-documentation-matrix -- Publication Matrix Check](https://x64base.com/docs/dev/website-documentation-matrix/#publication-matrix-check) |  |  |  |  |
