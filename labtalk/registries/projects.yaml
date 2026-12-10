@@ -69,6 +69,34 @@ projects:
       conformance kit). M-b decided: little-endian everywhere. Baseline tag
       aif186-m1-baseline. Background work, no deadline. M-d, M-g..M-l open.
 
+  - id: project.x64base.local_ai
+    name: House local AI (Ollama) -- local-only CHAT bridge expansion
+    kind: pdlc_project
+    status: scoping
+    root: D:/code/ccode
+    owner: member.derald
+    initial_steward: member.ai.claude.cowork
+    owner_repo: deraldg/x64base
+    parent: project.x64base.runtime
+    upstream_authority: project.x64base.runtime
+    owning_lifecycle: dottalkpp_sdlc
+    sdlc_lane: design
+    related_aifs: [AIF-187, AIF-052, AIF-097, AIF-183]
+    lanes: [cloud_off_hardening, single_server, chat_config, api_chat, model_roster, local_rag, read_only_tools, agent_harness, other_hosts, chat_regression, teaching]
+    docs:
+      - docs/maintenance/X64BASE_OLLAMA_EXPANSION_SCOPING_V1.md
+      - docs/ai-friendly/AI_BBS_M4_2_OLLAMA_AGENT_HARNESS_DESIGN_V1.md
+    notes: >-
+      Owner 2026-12-10: expand the house Ollama integration (BBS CHAT bridge
+      and the WSL model server, app.labtalk.afb). Local-only is the proposed
+      hard requirement (ruling O-a): Ollama cloud features off on every house
+      install (OLLAMA_NO_CLOUD=1 and disable_ollama_cloud in server.json),
+      proven by the server log, refused again in the client, with revocable
+      egress isolation as the outer wall (not an air-gap). Optional product
+      AI: nothing in the build, gates or manual pipeline may depend on
+      Ollama, and every Ollama test skips cleanly without it. M4.1/M4.2 stay
+      AIF-052 milestones. Background work, no deadline. Rulings O-a..O-l open.
+
   - id: project.x64base.runtime
     name: x64base / DotTalk++ Runtime
     kind: runtime_project

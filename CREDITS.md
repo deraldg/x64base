@@ -39,6 +39,18 @@ descends from it.
 
 ---
 
+## Software we build on
+
+**Ollama** (MIT license, `github.com/ollama/ollama`) -- the local model server behind `CHAT`.
+
+Ollama is what lets the house run a language model on Grimwood with nothing leaving the machine:
+`dottalk_bbsd` sends `CHAT` prompts to a loopback Ollama server, and the house keeps Ollama's cloud
+features switched off. Its inference runs on **ggml / llama.cpp** (MIT), which is credited with it.
+Each model the house pulls carries its own license and is credited in the model roster when it is
+added. Lane: AIF-187 (`docs/maintenance/X64BASE_OLLAMA_EXPANSION_SCOPING_V1.md`).
+
+---
+
 ## How to read this file
 
 Being credited here is **not** a grant of authority. None of these contributions carry a member row,
