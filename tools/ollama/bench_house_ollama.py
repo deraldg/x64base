@@ -168,10 +168,16 @@ def main() -> int:
     host = platform.node()
     print(f"bench: {a.model} on {a.server} (Ollama {version}), power {a.power}, {a.runs} run(s) per case")
     rows = []
-    for case in [c.strip() for c in a.cases.split(",") if c.strip()]:
-        if case not in ("gpu", "cpu"):
-            raise SystemExit(f"unknown case {case}")
-        rows += run_case(a, a.case_label or case, 0 if case == "cpu" else None, version, host)
+    try:
+        for case in [c.strip() for c in a.cases.split(",") if c.strip()]:
+            if case not in ("gpu", "cpu"):
+                raise SystemExit(f"unknown case {case}")
+            rows += run_case(a, a.case_label or case, 0 if case == "cpu" else None, version, host)
+    finally:
+        # A CPU-only instance left resident is reused by the next caller that does not
+        # name num_gpu (house_rag ask, CHAT), which then runs at CPU speed. Unload it.
+        post(a.server, "/api/generate", {"model": a.model, "keep_alive": 0})
+        print(f"unloaded {a.model}")
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / CSV_NAME
     new = not path.exists()

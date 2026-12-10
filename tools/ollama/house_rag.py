@@ -320,6 +320,7 @@ def cmd_ask(args) -> int:
             "options": {"temperature": 0.2, "num_ctx": 8192, "seed": 42, "num_predict": 512},
             "messages": [{"role": "system", "content": SYSTEM},
                          {"role": "user", "content": f"Sources:\n\n{ctx}\n\nQuestion: {args.question}"}]}
+    unload_if_offloaded(args.server, args.model)
     t0 = time.time()
     out = post_json(args.server, "/api/chat", body)
     secs = time.time() - t0
@@ -330,6 +331,20 @@ def cmd_ask(args) -> int:
         print(f"  [{i}] {s:.3f}  {c['src']}#{c['anchor']}")
     print(timing_line(args.server, args.model, out, len(msg.get("thinking") or "")))
     return 0
+
+
+def unload_if_offloaded(server: str, model: str) -> None:
+    """Ollama reuses a resident instance when the request does not name num_gpu, so a
+    copy left on the CPU (by a num_gpu 0 benchmark run, say) answers at CPU speed.
+    If the model is resident but not wholly in VRAM, unload it so this request loads
+    it with the default placement."""
+    try:
+        for m in post_json(server, "/api/ps", None).get("models", []):
+            if model in (m.get("name"), m.get("model")) and m.get("size_vram", 0) < m.get("size", 0):
+                post_json(server, "/api/generate", {"model": model, "keep_alive": 0})
+                print(f"note: {model} was resident partly or wholly on the CPU; unloaded it to reload on the GPU")
+    except Exception:
+        pass
 
 
 def timing_line(server: str, model: str, out: dict, thinking_chars: int) -> str:
