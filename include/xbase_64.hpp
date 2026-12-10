@@ -183,6 +183,17 @@ struct X64FieldMetaEntry {
 static_assert(sizeof(X64FieldMetaEntry) == 16,
               "X64FieldMetaEntry must be exactly 16 bytes");
 
+} // namespace xbase
+
+// AIF-186 (ruling M-b): the generated little-endian codec for the five records
+// above (spec src/formats/spec/x64_header.json). Every read and write of them
+// goes through xbase::disk::decode / encode / read / write -- never a raw read
+// into the struct or a memcpy, which are host byte order and wrong on a
+// big-endian machine. The structs stay, as in-memory carriers.
+#include "xbase/formats/x64_header.gen.hpp"
+
+namespace xbase {
+
 // -----------------------------------------------------------------------------
 // X64 TABLE FLAGS
 // -----------------------------------------------------------------------------
@@ -481,11 +492,10 @@ inline std::vector<char> x64_build_name_metadata(const std::string& table_name,
     mh.reserved1 = 0;
 
     std::vector<char> out(total_length, 0);
-    std::memcpy(out.data(), &mh, sizeof(mh));
-    if (!entries.empty()) {
-        std::memcpy(out.data() + entry_offset,
-                    entries.data(),
-                    entries.size() * sizeof(X64FieldMetaEntry));
+    disk::encode(mh, reinterpret_cast<unsigned char*>(out.data()));
+    for (std::size_t i = 0; i < entries.size(); ++i) {
+        disk::encode(entries[i], reinterpret_cast<unsigned char*>(out.data()) + entry_offset +
+                                     i * disk::kX64FieldMetaEntrySize);
     }
     if (!string_pool.empty()) {
         std::memcpy(out.data() + string_pool_offset,
@@ -510,7 +520,7 @@ inline void x64_apply_name_metadata(DbArea& area,
     }
 
     X64MetaHeader mh{};
-    std::memcpy(&mh, block.data(), sizeof(mh));
+    disk::decode(reinterpret_cast<const unsigned char*>(block.data()), mh);
 
     if (std::memcmp(mh.magic, "X64M", 4) != 0) {
         fail("missing X64M magic");
@@ -564,13 +574,13 @@ inline void x64_apply_name_metadata(DbArea& area,
 
         if (mh.version == 1) {
             X64FieldNameEntry e{};
-            std::memcpy(&e, block.data() + pos, sizeof(e));
+            disk::decode(reinterpret_cast<const unsigned char*>(block.data()) + pos, e);
             field_index = e.field_index;
             name_offset = e.name_offset;
             name_length = e.name_length;
         } else {
             X64FieldMetaEntry e{};
-            std::memcpy(&e, block.data() + pos, sizeof(e));
+            disk::decode(reinterpret_cast<const unsigned char*>(block.data()) + pos, e);
             field_index = e.field_index;
             name_offset = e.name_offset;
             name_length = e.name_length;
@@ -683,8 +693,7 @@ inline LargeHeaderExtension read_extension_at_start(std::istream& fp)
     fp.clear();
     fp.seekg(static_cast<std::streamoff>(sizeof(VfpHeader)), std::ios::beg);
     LargeHeaderExtension ext{};
-    fp.read(reinterpret_cast<char*>(&ext), sizeof(ext));
-    if (!fp) {
+    if (!disk::read(fp, ext)) {
         throw std::runtime_error("Truncated x64 64-byte extension");
     }
     return ext;
@@ -709,8 +718,7 @@ inline void readHeader(DbArea& area, std::istream& fp) {
     area.setLastUpdated(vh.yy, vh.mm, vh.dd);
 
     LargeHeaderExtension ext{};
-    fp.read(reinterpret_cast<char*>(&ext), sizeof(ext));
-    if (!fp) {
+    if (!disk::read(fp, ext)) {
         throw std::runtime_error("Truncated x64 64-byte extension");
     }
 

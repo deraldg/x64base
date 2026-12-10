@@ -574,8 +574,7 @@ bool serialize_x64_dbf(std::ostream& out,
     ext.reserved[1]    = 0;
     ext.reserved[2]    = 0;
 
-    out.write(reinterpret_cast<const char*>(&ext), sizeof(ext));
-    if (!out) {
+    if (!xbase::disk::write(out, ext)) {
         err = "could not write X64 extension";
         return false;
     }

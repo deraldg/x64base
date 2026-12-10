@@ -68,7 +68,7 @@ static std::vector<unsigned char> slurp(const fs::path& p)
 static LargeHeaderExtension ext_of(const std::vector<unsigned char>& b)
 {
     LargeHeaderExtension e{};
-    std::memcpy(&e, b.data() + sizeof(xbase::VfpHeader), sizeof(e));
+    xbase::disk::decode(b.data() + sizeof(xbase::VfpHeader), e);
     return e;
 }
 
@@ -84,11 +84,11 @@ static std::vector<std::uint16_t> meta_flags(const std::vector<unsigned char>& b
 {
     const std::size_t meta = xbase::LARGE_HEADER_SIZE + 32u * static_cast<std::size_t>(nfields) + 1u;
     xbase::X64MetaHeader mh{};
-    std::memcpy(&mh, b.data() + meta, sizeof(mh));
+    xbase::disk::decode(b.data() + meta, mh);
     std::vector<std::uint16_t> out;
     for (std::uint32_t i = 0; i < mh.field_count; ++i) {
         xbase::X64FieldMetaEntry e{};
-        std::memcpy(&e, b.data() + meta + mh.field_entry_offset + i * sizeof(e), sizeof(e));
+        xbase::disk::decode(b.data() + meta + mh.field_entry_offset + i * sizeof(e), e);
         out.push_back(e.flags);
     }
     return out;
@@ -98,7 +98,7 @@ static std::size_t meta_entry_flags_pos(const std::vector<unsigned char>& b, int
 {
     const std::size_t meta = xbase::LARGE_HEADER_SIZE + 32u * static_cast<std::size_t>(nfields) + 1u;
     xbase::X64MetaHeader mh{};
-    std::memcpy(&mh, b.data() + meta, sizeof(mh));
+    xbase::disk::decode(b.data() + meta, mh);
     return meta + mh.field_entry_offset + static_cast<std::size_t>(entry0) * sizeof(xbase::X64FieldMetaEntry) +
            offsetof(xbase::X64FieldMetaEntry, flags);
 }

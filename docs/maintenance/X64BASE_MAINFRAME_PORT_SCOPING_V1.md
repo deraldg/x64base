@@ -108,6 +108,18 @@ into a gate (section 7, ruling M-e).
 | **Help/metadata DBF writers** | LE | packed struct writes | help DBFs wrong | `src/cli/cmdhelp.cpp:378,539,540,657,665`; `src/help/helpdata_export_dbf.cpp:34,342,344`; `src/cli/command_helpchk.cpp:160`; `src/cli/cmd_sort.cpp:545` |
 | **ODBC driver** | API, in memory | Windows-only CMake (refuses non-Windows) | not a byte-order issue; a platform one (section 5) | `bindings/odbc/CMakeLists.txt` |
 
+**M1 progress (branches landed on development, Windows/MSVC measured).**
+
+| Branch | Formats | Spec | Commit |
+| --- | --- | --- | --- |
+| `endian/dbf-header` | DBF base header, field descriptors (all flavors) | `dbf_header.json` | 257556e00 |
+| `endian/lmdb-keys` | LMDB record-number suffix (big-endian, KEY_FORMAT 3), LMDB_HOST | `lmdb_key.hpp` | 4d982f336, 7b0817911 |
+| `endian/x64-header` | x64 64-byte extension, metadata header, field entries, locator; record count and table-flag patches in place | `x64_header.json` | this branch |
+
+Still to do, from the table above: x64 memo slot M(8), DTX and memo64,
+house CDX, CNX, local index stub / bptree, help/metadata DBF writers, the
+dBASE DBT seed.
+
 **Count, rounded.** About **60 call sites in about 20 files** need a codec,
 behind **17 packed structs**. Concentrated, not scattered: `include/xbase_vfp.hpp`,
 `include/xbase_64.hpp`, `src/xbase/`, `src/memo/memostore.cpp`, `src/cdx/`,

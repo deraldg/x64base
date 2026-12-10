@@ -1,0 +1,86 @@
+{
+  "spec": "x64_header",
+  "version": 1,
+  "title": "x64 table header extension, metadata locator and field metadata",
+  "header": "xbase_64.hpp",
+  "namespace": "xbase",
+  "byte_order": "little",
+  "ruling": "AIF-186 M-b: every on-disk integer is little-endian, on every host.",
+  "notes": [
+    "An x64 table (version byte 0x64) opens with the 32-byte base header (spec dbf_header), followed at offset 32 by the 64-byte LargeHeaderExtension, then the 32-byte field descriptors (VfpField) ended by 0x0D.",
+    "The 64-bit values in the extension are authoritative; the u16 header_size and record_size in the base header are mirrors.",
+    "The metadata block holds the long field names and the authoritative field lengths. When table_flags says it is present, it sits between the 0x0D descriptor terminator and data_start_64. It opens with an X64MetaHeader (magic X64M), followed by its field entries and a string pool; offsets inside the block are relative as each field says.",
+    "X64MetaLocator is declared and specified, but no table writes it today (measured 2026-12-09: no reader or writer in the tree). It is specified so that a future writer cannot invent a different layout.",
+    "Version 1 of the block carries X64FieldNameEntry (12 bytes) per field; later versions carry X64FieldMetaEntry (16 bytes), which adds the field length."
+  ],
+  "records": [
+    {
+      "name": "LargeHeaderExtension",
+      "size": 64,
+      "doc": "Follows the base header at file offset 32.",
+      "fields": [
+        {"name": "record_count",      "offset": 0,  "kind": "u64", "doc": "Total records (64-bit)."},
+        {"name": "data_start_64",     "offset": 8,  "kind": "u64", "doc": "Offset of the first record."},
+        {"name": "record_size_64",    "offset": 16, "kind": "u64", "doc": "Bytes per record, including the deletion flag."},
+        {"name": "autoq_next",        "offset": 24, "kind": "u64", "doc": "Sequence slot; reserved, not wired."},
+        {"name": "table_flags",       "offset": 32, "kind": "u32", "doc": "x64 table capability flags (DBF64_FLAG_*)."},
+        {"name": "null_bitmap_bytes", "offset": 36, "kind": "u32", "doc": "Width of the trailing NULL bitmap in each record (AIF-169 P1)."},
+        {"name": "reserved",          "offset": 40, "kind": "u64", "count": 3, "doc": "Reserved, written as zero."}
+      ]
+    },
+    {
+      "name": "X64MetaLocator",
+      "size": 16,
+      "doc": "Reserved locator for the metadata block; not written today.",
+      "fields": [
+        {"name": "meta_offset",  "offset": 0,  "kind": "u64", "doc": "Absolute file offset of the metadata block."},
+        {"name": "meta_length",  "offset": 8,  "kind": "u32", "doc": "Block length in bytes."},
+        {"name": "meta_version", "offset": 12, "kind": "u16", "doc": "Block sub-format version."},
+        {"name": "meta_flags",   "offset": 14, "kind": "u16", "doc": "Reserved."}
+      ]
+    },
+    {
+      "name": "X64MetaHeader",
+      "size": 44,
+      "doc": "Opens the metadata block.",
+      "fields": [
+        {"name": "magic",              "offset": 0,  "kind": "char", "count": 4, "doc": "\"X64M\"."},
+        {"name": "version",            "offset": 4,  "kind": "u16", "doc": "Metadata version."},
+        {"name": "flags",              "offset": 6,  "kind": "u16", "doc": "Policy / reserved."},
+        {"name": "total_length",       "offset": 8,  "kind": "u32", "doc": "Total block length in bytes."},
+        {"name": "table_name_offset",  "offset": 12, "kind": "u32", "doc": "Relative to string_pool_offset."},
+        {"name": "table_name_length",  "offset": 16, "kind": "u16", "doc": "Bytes."},
+        {"name": "reserved0",          "offset": 18, "kind": "u16"},
+        {"name": "field_entry_offset", "offset": 20, "kind": "u32", "doc": "Relative to the block start."},
+        {"name": "field_count",        "offset": 24, "kind": "u32", "doc": "Number of field entries."},
+        {"name": "string_pool_offset", "offset": 28, "kind": "u32", "doc": "Relative to the block start."},
+        {"name": "string_pool_length", "offset": 32, "kind": "u32", "doc": "Bytes."},
+        {"name": "checksum",           "offset": 36, "kind": "u32", "doc": "Optional; zero if unused."},
+        {"name": "reserved1",          "offset": 40, "kind": "u32"}
+      ]
+    },
+    {
+      "name": "X64FieldNameEntry",
+      "size": 12,
+      "doc": "One field's long name (block version 1).",
+      "fields": [
+        {"name": "field_index", "offset": 0, "kind": "u32", "doc": "1-based field index."},
+        {"name": "name_offset", "offset": 4, "kind": "u32", "doc": "Relative to string_pool_offset."},
+        {"name": "name_length", "offset": 8, "kind": "u16", "doc": "Bytes."},
+        {"name": "flags",       "offset": 10, "kind": "u16", "doc": "Reserved / policy."}
+      ]
+    },
+    {
+      "name": "X64FieldMetaEntry",
+      "size": 16,
+      "doc": "One field's long name and true length (later block versions).",
+      "fields": [
+        {"name": "field_index",  "offset": 0,  "kind": "u32", "doc": "1-based field index."},
+        {"name": "name_offset",  "offset": 4,  "kind": "u32", "doc": "Relative to string_pool_offset."},
+        {"name": "name_length",  "offset": 8,  "kind": "u16", "doc": "Bytes."},
+        {"name": "flags",        "offset": 10, "kind": "u16", "doc": "Reserved / policy."},
+        {"name": "field_length", "offset": 12, "kind": "u32", "doc": "Authoritative runtime field length in bytes."}
+      ]
+    }
+  ]
+}

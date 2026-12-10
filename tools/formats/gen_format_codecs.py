@@ -42,7 +42,7 @@ KINDS = {
     "u64": (8, "le::load_u64(p + {o})", "le::store_u64(p + {o}, {v});"),
     "i64": (8, "le::load_i64(p + {o})", "le::store_i64(p + {o}, {v});"),
 }
-ARRAY_KINDS = {"u8", "char"}
+ARRAY_KINDS = {"u8", "char"}   # copied as bytes; any other kind may repeat, element by element
 
 
 class SpecError(Exception):
@@ -63,8 +63,6 @@ def validate(spec: dict, src: str) -> None:
             if kind not in KINDS:
                 raise SpecError(f"{src}: {name}.{f['name']}: unknown kind {kind!r}")
             count = f.get("count", 1)
-            if count != 1 and kind not in ARRAY_KINDS:
-                raise SpecError(f"{src}: {name}.{f['name']}: arrays are u8 or char only")
             if f["offset"] != at:
                 raise SpecError(
                     f"{src}: {name}.{f['name']}: offset {f['offset']} but the "
@@ -95,6 +93,9 @@ def gen_header(spec: dict, spec_rel: str) -> str:
     w("#include <cstring>")
     w("#include <istream>")
     w("#include <ostream>")
+    if any(f.get("count", 1) != 1 and f["kind"] not in ARRAY_KINDS
+           for rec in spec["records"] for f in rec["fields"]):
+        w("#include <type_traits>")
     w("")
     w('#include "xbase/byte_order.hpp"')
     w("")
@@ -114,8 +115,13 @@ def gen_header(spec: dict, spec_rel: str) -> str:
         w("{")
         for f in rec["fields"]:
             kind, o, count = f["kind"], f["offset"], f.get("count", 1)
-            if count != 1:
+            if count != 1 and kind in ARRAY_KINDS:
                 w(f"    std::memcpy(r.{f['name']}, p + {o}, {count});")
+            elif count != 1:
+                width = KINDS[kind][0]
+                load = KINDS[kind][1].format(o=f"{o} + {width} * i")
+                w(f"    for (std::size_t i = 0; i < {count}; ++i)")
+                w(f"        r.{f['name']}[i] = static_cast<std::remove_reference_t<decltype(r.{f['name']}[i])>>({load});")
             else:
                 load = KINDS[kind][1].format(o=o)
                 w(f"    r.{f['name']} = static_cast<decltype(r.{f['name']})>({load});")
@@ -125,8 +131,12 @@ def gen_header(spec: dict, spec_rel: str) -> str:
         w("{")
         for f in rec["fields"]:
             kind, o, count = f["kind"], f["offset"], f.get("count", 1)
-            if count != 1:
+            if count != 1 and kind in ARRAY_KINDS:
                 w(f"    std::memcpy(p + {o}, r.{f['name']}, {count});")
+            elif count != 1:
+                width = KINDS[kind][0]
+                w(f"    for (std::size_t i = 0; i < {count}; ++i)")
+                w("        " + KINDS[kind][2].format(o=f"{o} + {width} * i", v=f"r.{f['name']}[i]"))
             else:
                 w("    " + KINDS[kind][2].format(o=o, v=f"r.{f['name']}"))
         w("}")

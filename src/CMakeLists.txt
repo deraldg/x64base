@@ -738,6 +738,14 @@ if (BUILD_TESTING)
   target_compile_features(dottalkpp_format_codec_dbf_header_test PRIVATE cxx_std_20)
   add_test(NAME dottalkpp_format_codec_dbf_header_test
            COMMAND dottalkpp_format_codec_dbf_header_test)
+  # The x64 header extension and field metadata (endian/x64-header).
+  add_executable(dottalkpp_format_codec_x64_header_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_format_codec_x64_header.cpp)
+  target_include_directories(dottalkpp_format_codec_x64_header_test PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_compile_features(dottalkpp_format_codec_x64_header_test PRIVATE cxx_std_20)
+  add_test(NAME dottalkpp_format_codec_x64_header_test
+           COMMAND dottalkpp_format_codec_x64_header_test)
 
   find_package(Python3 COMPONENTS Interpreter REQUIRED)
   add_test(NAME dottalkpp_format_spec_drift_test

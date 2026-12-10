@@ -517,7 +517,9 @@ bool DbArea::appendBlank() {
         io().seekp(static_cast<std::streamoff>(sizeof(VfpHeader)) +
                       static_cast<std::streamoff>(offsetof(LargeHeaderExtension, record_count)),
                   std::ios::beg);
-        io().write(reinterpret_cast<const char*>(&rc64), sizeof(rc64));
+        unsigned char rb[8];
+        le::store_u64(rb, rc64);   // AIF-186 M-b: little-endian on every host
+        io().write(reinterpret_cast<const char*>(rb), sizeof(rb));
     }
 
     io().flush();
