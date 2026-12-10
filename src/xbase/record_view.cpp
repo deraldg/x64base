@@ -8,6 +8,7 @@
 // status: supported
 
 #include "xbase.hpp"
+#include "xbase/byte_order.hpp"
 #include "textio.hpp"
 #include "xbase_64.hpp"
 #include "xbase/field_codec.hpp"
@@ -39,16 +40,16 @@ static inline bool is_x64_memo_field_fast(bool is_x64, const FieldDef& f) noexce
     return x64_memo_slot_kind(f, is_x64) == X64MemoSlotKind::ObjectId8;
 }
 
+// AIF-186 M-b: these said little-endian and were a host-order memcpy, true on
+// x86 only. Now they are: the x64 memo slot (DTX object id) is LE on every host.
 static inline std::uint64_t read_u64_le(const char* p) noexcept
 {
-    std::uint64_t v = 0;
-    std::memcpy(&v, p, sizeof(v));
-    return v;
+    return ::xbase::le::load_u64(reinterpret_cast<const unsigned char*>(p));
 }
 
 static inline void write_u64_le(char* p, std::uint64_t v) noexcept
 {
-    std::memcpy(p, &v, sizeof(v));
+    ::xbase::le::store_u64(reinterpret_cast<unsigned char*>(p), v);
 }
 
 static inline std::streampos checked_record_pos_(const DbArea& area, std::uint64_t recno64)

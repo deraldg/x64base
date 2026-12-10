@@ -35,12 +35,12 @@ KINDS = {
     # kind: (width, C++ load expr template, store stmt template)
     "u8":  (1, "p[{o}]", "p[{o}] = static_cast<unsigned char>({v});"),
     "char": (1, "static_cast<char>(p[{o}])", "p[{o}] = static_cast<unsigned char>({v});"),
-    "u16": (2, "le::load_u16(p + {o})", "le::store_u16(p + {o}, {v});"),
-    "i16": (2, "le::load_i16(p + {o})", "le::store_i16(p + {o}, {v});"),
-    "u32": (4, "le::load_u32(p + {o})", "le::store_u32(p + {o}, {v});"),
-    "i32": (4, "le::load_i32(p + {o})", "le::store_i32(p + {o}, {v});"),
-    "u64": (8, "le::load_u64(p + {o})", "le::store_u64(p + {o}, {v});"),
-    "i64": (8, "le::load_i64(p + {o})", "le::store_i64(p + {o}, {v});"),
+    "u16": (2, "::xbase::le::load_u16(p + {o})", "::xbase::le::store_u16(p + {o}, {v});"),
+    "i16": (2, "::xbase::le::load_i16(p + {o})", "::xbase::le::store_i16(p + {o}, {v});"),
+    "u32": (4, "::xbase::le::load_u32(p + {o})", "::xbase::le::store_u32(p + {o}, {v});"),
+    "i32": (4, "::xbase::le::load_i32(p + {o})", "::xbase::le::store_i32(p + {o}, {v});"),
+    "u64": (8, "::xbase::le::load_u64(p + {o})", "::xbase::le::store_u64(p + {o}, {v});"),
+    "i64": (8, "::xbase::le::load_i64(p + {o})", "::xbase::le::store_i64(p + {o}, {v});"),
 }
 ARRAY_KINDS = {"u8", "char"}   # copied as bytes; any other kind may repeat, element by element
 

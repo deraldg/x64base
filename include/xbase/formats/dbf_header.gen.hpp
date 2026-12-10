@@ -33,9 +33,9 @@ inline void decode(const unsigned char* p, ::xbase::HeaderRec& r) noexcept
 {
     r.version = static_cast<decltype(r.version)>(p[0]);
     std::memcpy(r.last_updated, p + 1, 3);
-    r.num_of_recs = static_cast<decltype(r.num_of_recs)>(le::load_i32(p + 4));
-    r.data_start = static_cast<decltype(r.data_start)>(le::load_i16(p + 8));
-    r.cpr = static_cast<decltype(r.cpr)>(le::load_i16(p + 10));
+    r.num_of_recs = static_cast<decltype(r.num_of_recs)>(::xbase::le::load_i32(p + 4));
+    r.data_start = static_cast<decltype(r.data_start)>(::xbase::le::load_i16(p + 8));
+    r.cpr = static_cast<decltype(r.cpr)>(::xbase::le::load_i16(p + 10));
     std::memcpy(r.reserved, p + 12, 20);
 }
 
@@ -43,9 +43,9 @@ inline void encode(const ::xbase::HeaderRec& r, unsigned char* p) noexcept
 {
     p[0] = static_cast<unsigned char>(r.version);
     std::memcpy(p + 1, r.last_updated, 3);
-    le::store_i32(p + 4, r.num_of_recs);
-    le::store_i16(p + 8, r.data_start);
-    le::store_i16(p + 10, r.cpr);
+    ::xbase::le::store_i32(p + 4, r.num_of_recs);
+    ::xbase::le::store_i16(p + 8, r.data_start);
+    ::xbase::le::store_i16(p + 10, r.cpr);
     std::memcpy(p + 12, r.reserved, 20);
 }
 
@@ -88,16 +88,16 @@ inline void decode(const unsigned char* p, ::xbase::VfpHeader& r) noexcept
     r.yy = static_cast<decltype(r.yy)>(p[1]);
     r.mm = static_cast<decltype(r.mm)>(p[2]);
     r.dd = static_cast<decltype(r.dd)>(p[3]);
-    r.num_recs = static_cast<decltype(r.num_recs)>(le::load_u32(p + 4));
-    r.header_size = static_cast<decltype(r.header_size)>(le::load_u16(p + 8));
-    r.record_size = static_cast<decltype(r.record_size)>(le::load_u16(p + 10));
+    r.num_recs = static_cast<decltype(r.num_recs)>(::xbase::le::load_u32(p + 4));
+    r.header_size = static_cast<decltype(r.header_size)>(::xbase::le::load_u16(p + 8));
+    r.record_size = static_cast<decltype(r.record_size)>(::xbase::le::load_u16(p + 10));
     std::memcpy(r.reserved1, p + 12, 2);
     r.in_transaction = static_cast<decltype(r.in_transaction)>(p[14]);
     r.encrypted = static_cast<decltype(r.encrypted)>(p[15]);
     std::memcpy(r.reserved2, p + 16, 12);
     r.table_flags = static_cast<decltype(r.table_flags)>(p[28]);
     r.codepage = static_cast<decltype(r.codepage)>(p[29]);
-    r.reserved3 = static_cast<decltype(r.reserved3)>(le::load_u16(p + 30));
+    r.reserved3 = static_cast<decltype(r.reserved3)>(::xbase::le::load_u16(p + 30));
 }
 
 inline void encode(const ::xbase::VfpHeader& r, unsigned char* p) noexcept
@@ -106,16 +106,16 @@ inline void encode(const ::xbase::VfpHeader& r, unsigned char* p) noexcept
     p[1] = static_cast<unsigned char>(r.yy);
     p[2] = static_cast<unsigned char>(r.mm);
     p[3] = static_cast<unsigned char>(r.dd);
-    le::store_u32(p + 4, r.num_recs);
-    le::store_u16(p + 8, r.header_size);
-    le::store_u16(p + 10, r.record_size);
+    ::xbase::le::store_u32(p + 4, r.num_recs);
+    ::xbase::le::store_u16(p + 8, r.header_size);
+    ::xbase::le::store_u16(p + 10, r.record_size);
     std::memcpy(p + 12, r.reserved1, 2);
     p[14] = static_cast<unsigned char>(r.in_transaction);
     p[15] = static_cast<unsigned char>(r.encrypted);
     std::memcpy(p + 16, r.reserved2, 12);
     p[28] = static_cast<unsigned char>(r.table_flags);
     p[29] = static_cast<unsigned char>(r.codepage);
-    le::store_u16(p + 30, r.reserved3);
+    ::xbase::le::store_u16(p + 30, r.reserved3);
 }
 
 inline bool read(std::istream& in, ::xbase::VfpHeader& r)
@@ -147,7 +147,7 @@ inline void decode(const unsigned char* p, ::xbase::FieldRec& r) noexcept
 {
     std::memcpy(r.field_name, p + 0, 11);
     r.field_type = static_cast<decltype(r.field_type)>(static_cast<char>(p[11]));
-    r.field_data_address = static_cast<decltype(r.field_data_address)>(le::load_u32(p + 12));
+    r.field_data_address = static_cast<decltype(r.field_data_address)>(::xbase::le::load_u32(p + 12));
     r.field_length = static_cast<decltype(r.field_length)>(p[16]);
     r.decimal_places = static_cast<decltype(r.decimal_places)>(p[17]);
     std::memcpy(r.reserved, p + 18, 14);
@@ -157,7 +157,7 @@ inline void encode(const ::xbase::FieldRec& r, unsigned char* p) noexcept
 {
     std::memcpy(p + 0, r.field_name, 11);
     p[11] = static_cast<unsigned char>(r.field_type);
-    le::store_u32(p + 12, r.field_data_address);
+    ::xbase::le::store_u32(p + 12, r.field_data_address);
     p[16] = static_cast<unsigned char>(r.field_length);
     p[17] = static_cast<unsigned char>(r.decimal_places);
     std::memcpy(p + 18, r.reserved, 14);
@@ -195,11 +195,11 @@ inline void decode(const unsigned char* p, ::xbase::VfpField& r) noexcept
 {
     std::memcpy(r.name, p + 0, 11);
     r.type = static_cast<decltype(r.type)>(static_cast<char>(p[11]));
-    r.displacement = static_cast<decltype(r.displacement)>(le::load_u32(p + 12));
+    r.displacement = static_cast<decltype(r.displacement)>(::xbase::le::load_u32(p + 12));
     r.length = static_cast<decltype(r.length)>(p[16]);
     r.decimals = static_cast<decltype(r.decimals)>(p[17]);
     r.flags = static_cast<decltype(r.flags)>(p[18]);
-    r.autoinc_next = static_cast<decltype(r.autoinc_next)>(le::load_u32(p + 19));
+    r.autoinc_next = static_cast<decltype(r.autoinc_next)>(::xbase::le::load_u32(p + 19));
     r.autoinc_step = static_cast<decltype(r.autoinc_step)>(p[23]);
     std::memcpy(r.reserved, p + 24, 8);
 }
@@ -208,11 +208,11 @@ inline void encode(const ::xbase::VfpField& r, unsigned char* p) noexcept
 {
     std::memcpy(p + 0, r.name, 11);
     p[11] = static_cast<unsigned char>(r.type);
-    le::store_u32(p + 12, r.displacement);
+    ::xbase::le::store_u32(p + 12, r.displacement);
     p[16] = static_cast<unsigned char>(r.length);
     p[17] = static_cast<unsigned char>(r.decimals);
     p[18] = static_cast<unsigned char>(r.flags);
-    le::store_u32(p + 19, r.autoinc_next);
+    ::xbase::le::store_u32(p + 19, r.autoinc_next);
     p[23] = static_cast<unsigned char>(r.autoinc_step);
     std::memcpy(p + 24, r.reserved, 8);
 }

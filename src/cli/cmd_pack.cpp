@@ -79,6 +79,7 @@
 //
 
 #include <algorithm>
+#include "xbase/byte_order.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -229,16 +230,16 @@ static inline std::uint32_t read_le32(const std::uint8_t* p)
     );
 }
 
+// AIF-186 M-b: these said little-endian and were a host-order memcpy, true on
+// x86 only. Now they are: the x64 memo slot (DTX object id) is LE on every host.
 static inline std::uint64_t read_u64_le(const std::uint8_t* p)
 {
-    std::uint64_t v = 0;
-    std::memcpy(&v, p, sizeof(v));
-    return v;
+    return ::xbase::le::load_u64(p);
 }
 
 static inline void write_u64_le(std::uint8_t* p, std::uint64_t v)
 {
-    std::memcpy(p, &v, sizeof(v));
+    ::xbase::le::store_u64(p, v);
 }
 
 static inline fs::path make_temp_path(const fs::path& orig, const std::string& /*tag*/)

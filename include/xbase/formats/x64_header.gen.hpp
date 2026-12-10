@@ -33,26 +33,26 @@ static_assert(offsetof(::xbase::LargeHeaderExtension, reserved) == 40, "LargeHea
 
 inline void decode(const unsigned char* p, ::xbase::LargeHeaderExtension& r) noexcept
 {
-    r.record_count = static_cast<decltype(r.record_count)>(le::load_u64(p + 0));
-    r.data_start_64 = static_cast<decltype(r.data_start_64)>(le::load_u64(p + 8));
-    r.record_size_64 = static_cast<decltype(r.record_size_64)>(le::load_u64(p + 16));
-    r.autoq_next = static_cast<decltype(r.autoq_next)>(le::load_u64(p + 24));
-    r.table_flags = static_cast<decltype(r.table_flags)>(le::load_u32(p + 32));
-    r.null_bitmap_bytes = static_cast<decltype(r.null_bitmap_bytes)>(le::load_u32(p + 36));
+    r.record_count = static_cast<decltype(r.record_count)>(::xbase::le::load_u64(p + 0));
+    r.data_start_64 = static_cast<decltype(r.data_start_64)>(::xbase::le::load_u64(p + 8));
+    r.record_size_64 = static_cast<decltype(r.record_size_64)>(::xbase::le::load_u64(p + 16));
+    r.autoq_next = static_cast<decltype(r.autoq_next)>(::xbase::le::load_u64(p + 24));
+    r.table_flags = static_cast<decltype(r.table_flags)>(::xbase::le::load_u32(p + 32));
+    r.null_bitmap_bytes = static_cast<decltype(r.null_bitmap_bytes)>(::xbase::le::load_u32(p + 36));
     for (std::size_t i = 0; i < 3; ++i)
-        r.reserved[i] = static_cast<std::remove_reference_t<decltype(r.reserved[i])>>(le::load_u64(p + 40 + 8 * i));
+        r.reserved[i] = static_cast<std::remove_reference_t<decltype(r.reserved[i])>>(::xbase::le::load_u64(p + 40 + 8 * i));
 }
 
 inline void encode(const ::xbase::LargeHeaderExtension& r, unsigned char* p) noexcept
 {
-    le::store_u64(p + 0, r.record_count);
-    le::store_u64(p + 8, r.data_start_64);
-    le::store_u64(p + 16, r.record_size_64);
-    le::store_u64(p + 24, r.autoq_next);
-    le::store_u32(p + 32, r.table_flags);
-    le::store_u32(p + 36, r.null_bitmap_bytes);
+    ::xbase::le::store_u64(p + 0, r.record_count);
+    ::xbase::le::store_u64(p + 8, r.data_start_64);
+    ::xbase::le::store_u64(p + 16, r.record_size_64);
+    ::xbase::le::store_u64(p + 24, r.autoq_next);
+    ::xbase::le::store_u32(p + 32, r.table_flags);
+    ::xbase::le::store_u32(p + 36, r.null_bitmap_bytes);
     for (std::size_t i = 0; i < 3; ++i)
-        le::store_u64(p + 40 + 8 * i, r.reserved[i]);
+        ::xbase::le::store_u64(p + 40 + 8 * i, r.reserved[i]);
 }
 
 inline bool read(std::istream& in, ::xbase::LargeHeaderExtension& r)
@@ -80,18 +80,18 @@ static_assert(offsetof(::xbase::X64MetaLocator, meta_flags) == 14, "X64MetaLocat
 
 inline void decode(const unsigned char* p, ::xbase::X64MetaLocator& r) noexcept
 {
-    r.meta_offset = static_cast<decltype(r.meta_offset)>(le::load_u64(p + 0));
-    r.meta_length = static_cast<decltype(r.meta_length)>(le::load_u32(p + 8));
-    r.meta_version = static_cast<decltype(r.meta_version)>(le::load_u16(p + 12));
-    r.meta_flags = static_cast<decltype(r.meta_flags)>(le::load_u16(p + 14));
+    r.meta_offset = static_cast<decltype(r.meta_offset)>(::xbase::le::load_u64(p + 0));
+    r.meta_length = static_cast<decltype(r.meta_length)>(::xbase::le::load_u32(p + 8));
+    r.meta_version = static_cast<decltype(r.meta_version)>(::xbase::le::load_u16(p + 12));
+    r.meta_flags = static_cast<decltype(r.meta_flags)>(::xbase::le::load_u16(p + 14));
 }
 
 inline void encode(const ::xbase::X64MetaLocator& r, unsigned char* p) noexcept
 {
-    le::store_u64(p + 0, r.meta_offset);
-    le::store_u32(p + 8, r.meta_length);
-    le::store_u16(p + 12, r.meta_version);
-    le::store_u16(p + 14, r.meta_flags);
+    ::xbase::le::store_u64(p + 0, r.meta_offset);
+    ::xbase::le::store_u32(p + 8, r.meta_length);
+    ::xbase::le::store_u16(p + 12, r.meta_version);
+    ::xbase::le::store_u16(p + 14, r.meta_flags);
 }
 
 inline bool read(std::istream& in, ::xbase::X64MetaLocator& r)
@@ -129,35 +129,35 @@ static_assert(offsetof(::xbase::X64MetaHeader, reserved1) == 40, "X64MetaHeader.
 inline void decode(const unsigned char* p, ::xbase::X64MetaHeader& r) noexcept
 {
     std::memcpy(r.magic, p + 0, 4);
-    r.version = static_cast<decltype(r.version)>(le::load_u16(p + 4));
-    r.flags = static_cast<decltype(r.flags)>(le::load_u16(p + 6));
-    r.total_length = static_cast<decltype(r.total_length)>(le::load_u32(p + 8));
-    r.table_name_offset = static_cast<decltype(r.table_name_offset)>(le::load_u32(p + 12));
-    r.table_name_length = static_cast<decltype(r.table_name_length)>(le::load_u16(p + 16));
-    r.reserved0 = static_cast<decltype(r.reserved0)>(le::load_u16(p + 18));
-    r.field_entry_offset = static_cast<decltype(r.field_entry_offset)>(le::load_u32(p + 20));
-    r.field_count = static_cast<decltype(r.field_count)>(le::load_u32(p + 24));
-    r.string_pool_offset = static_cast<decltype(r.string_pool_offset)>(le::load_u32(p + 28));
-    r.string_pool_length = static_cast<decltype(r.string_pool_length)>(le::load_u32(p + 32));
-    r.checksum = static_cast<decltype(r.checksum)>(le::load_u32(p + 36));
-    r.reserved1 = static_cast<decltype(r.reserved1)>(le::load_u32(p + 40));
+    r.version = static_cast<decltype(r.version)>(::xbase::le::load_u16(p + 4));
+    r.flags = static_cast<decltype(r.flags)>(::xbase::le::load_u16(p + 6));
+    r.total_length = static_cast<decltype(r.total_length)>(::xbase::le::load_u32(p + 8));
+    r.table_name_offset = static_cast<decltype(r.table_name_offset)>(::xbase::le::load_u32(p + 12));
+    r.table_name_length = static_cast<decltype(r.table_name_length)>(::xbase::le::load_u16(p + 16));
+    r.reserved0 = static_cast<decltype(r.reserved0)>(::xbase::le::load_u16(p + 18));
+    r.field_entry_offset = static_cast<decltype(r.field_entry_offset)>(::xbase::le::load_u32(p + 20));
+    r.field_count = static_cast<decltype(r.field_count)>(::xbase::le::load_u32(p + 24));
+    r.string_pool_offset = static_cast<decltype(r.string_pool_offset)>(::xbase::le::load_u32(p + 28));
+    r.string_pool_length = static_cast<decltype(r.string_pool_length)>(::xbase::le::load_u32(p + 32));
+    r.checksum = static_cast<decltype(r.checksum)>(::xbase::le::load_u32(p + 36));
+    r.reserved1 = static_cast<decltype(r.reserved1)>(::xbase::le::load_u32(p + 40));
 }
 
 inline void encode(const ::xbase::X64MetaHeader& r, unsigned char* p) noexcept
 {
     std::memcpy(p + 0, r.magic, 4);
-    le::store_u16(p + 4, r.version);
-    le::store_u16(p + 6, r.flags);
-    le::store_u32(p + 8, r.total_length);
-    le::store_u32(p + 12, r.table_name_offset);
-    le::store_u16(p + 16, r.table_name_length);
-    le::store_u16(p + 18, r.reserved0);
-    le::store_u32(p + 20, r.field_entry_offset);
-    le::store_u32(p + 24, r.field_count);
-    le::store_u32(p + 28, r.string_pool_offset);
-    le::store_u32(p + 32, r.string_pool_length);
-    le::store_u32(p + 36, r.checksum);
-    le::store_u32(p + 40, r.reserved1);
+    ::xbase::le::store_u16(p + 4, r.version);
+    ::xbase::le::store_u16(p + 6, r.flags);
+    ::xbase::le::store_u32(p + 8, r.total_length);
+    ::xbase::le::store_u32(p + 12, r.table_name_offset);
+    ::xbase::le::store_u16(p + 16, r.table_name_length);
+    ::xbase::le::store_u16(p + 18, r.reserved0);
+    ::xbase::le::store_u32(p + 20, r.field_entry_offset);
+    ::xbase::le::store_u32(p + 24, r.field_count);
+    ::xbase::le::store_u32(p + 28, r.string_pool_offset);
+    ::xbase::le::store_u32(p + 32, r.string_pool_length);
+    ::xbase::le::store_u32(p + 36, r.checksum);
+    ::xbase::le::store_u32(p + 40, r.reserved1);
 }
 
 inline bool read(std::istream& in, ::xbase::X64MetaHeader& r)
@@ -185,18 +185,18 @@ static_assert(offsetof(::xbase::X64FieldNameEntry, flags) == 10, "X64FieldNameEn
 
 inline void decode(const unsigned char* p, ::xbase::X64FieldNameEntry& r) noexcept
 {
-    r.field_index = static_cast<decltype(r.field_index)>(le::load_u32(p + 0));
-    r.name_offset = static_cast<decltype(r.name_offset)>(le::load_u32(p + 4));
-    r.name_length = static_cast<decltype(r.name_length)>(le::load_u16(p + 8));
-    r.flags = static_cast<decltype(r.flags)>(le::load_u16(p + 10));
+    r.field_index = static_cast<decltype(r.field_index)>(::xbase::le::load_u32(p + 0));
+    r.name_offset = static_cast<decltype(r.name_offset)>(::xbase::le::load_u32(p + 4));
+    r.name_length = static_cast<decltype(r.name_length)>(::xbase::le::load_u16(p + 8));
+    r.flags = static_cast<decltype(r.flags)>(::xbase::le::load_u16(p + 10));
 }
 
 inline void encode(const ::xbase::X64FieldNameEntry& r, unsigned char* p) noexcept
 {
-    le::store_u32(p + 0, r.field_index);
-    le::store_u32(p + 4, r.name_offset);
-    le::store_u16(p + 8, r.name_length);
-    le::store_u16(p + 10, r.flags);
+    ::xbase::le::store_u32(p + 0, r.field_index);
+    ::xbase::le::store_u32(p + 4, r.name_offset);
+    ::xbase::le::store_u16(p + 8, r.name_length);
+    ::xbase::le::store_u16(p + 10, r.flags);
 }
 
 inline bool read(std::istream& in, ::xbase::X64FieldNameEntry& r)
@@ -225,20 +225,20 @@ static_assert(offsetof(::xbase::X64FieldMetaEntry, field_length) == 12, "X64Fiel
 
 inline void decode(const unsigned char* p, ::xbase::X64FieldMetaEntry& r) noexcept
 {
-    r.field_index = static_cast<decltype(r.field_index)>(le::load_u32(p + 0));
-    r.name_offset = static_cast<decltype(r.name_offset)>(le::load_u32(p + 4));
-    r.name_length = static_cast<decltype(r.name_length)>(le::load_u16(p + 8));
-    r.flags = static_cast<decltype(r.flags)>(le::load_u16(p + 10));
-    r.field_length = static_cast<decltype(r.field_length)>(le::load_u32(p + 12));
+    r.field_index = static_cast<decltype(r.field_index)>(::xbase::le::load_u32(p + 0));
+    r.name_offset = static_cast<decltype(r.name_offset)>(::xbase::le::load_u32(p + 4));
+    r.name_length = static_cast<decltype(r.name_length)>(::xbase::le::load_u16(p + 8));
+    r.flags = static_cast<decltype(r.flags)>(::xbase::le::load_u16(p + 10));
+    r.field_length = static_cast<decltype(r.field_length)>(::xbase::le::load_u32(p + 12));
 }
 
 inline void encode(const ::xbase::X64FieldMetaEntry& r, unsigned char* p) noexcept
 {
-    le::store_u32(p + 0, r.field_index);
-    le::store_u32(p + 4, r.name_offset);
-    le::store_u16(p + 8, r.name_length);
-    le::store_u16(p + 10, r.flags);
-    le::store_u32(p + 12, r.field_length);
+    ::xbase::le::store_u32(p + 0, r.field_index);
+    ::xbase::le::store_u32(p + 4, r.name_offset);
+    ::xbase::le::store_u16(p + 8, r.name_length);
+    ::xbase::le::store_u16(p + 10, r.flags);
+    ::xbase::le::store_u32(p + 12, r.field_length);
 }
 
 inline bool read(std::istream& in, ::xbase::X64FieldMetaEntry& r)

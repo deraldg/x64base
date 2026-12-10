@@ -746,6 +746,14 @@ if (BUILD_TESTING)
   target_compile_features(dottalkpp_format_codec_x64_header_test PRIVATE cxx_std_20)
   add_test(NAME dottalkpp_format_codec_x64_header_test
            COMMAND dottalkpp_format_codec_x64_header_test)
+  # The DTX memo store (endian/x64-memo).
+  add_executable(dottalkpp_format_codec_dtx_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_format_codec_dtx.cpp)
+  target_include_directories(dottalkpp_format_codec_dtx_test PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_compile_features(dottalkpp_format_codec_dtx_test PRIVATE cxx_std_20)
+  add_test(NAME dottalkpp_format_codec_dtx_test
+           COMMAND dottalkpp_format_codec_dtx_test)
 
   find_package(Python3 COMPONENTS Interpreter REQUIRED)
   add_test(NAME dottalkpp_format_spec_drift_test

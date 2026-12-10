@@ -278,3 +278,9 @@ constexpr inline bool decode_object_id_hex(std::string_view sv, std::uint64_t& o
 }
 
 } // namespace dottalk::memo::dtx
+
+// AIF-186 (ruling M-b): the generated little-endian codec for DtxHeader and
+// DtxObjectHeader (spec src/formats/spec/dtx.json). Every read and write of them
+// goes through dottalk::memo::dtx::disk -- never a raw read into the struct,
+// which is host byte order and wrong on a big-endian machine.
+#include "xbase/formats/dtx.gen.hpp"
