@@ -462,11 +462,35 @@ static void pack_recno8(std::uint64_t recno, unsigned char out[8])
 }
 
 // Build one tag from a field name (uppercase, fixed-length + recno suffix)
-static bool build_tag_lmdb_from_field(xbase::DbArea& area,
-                                      MDB_env* env,
-                                      const std::string& tag_name_uc)
+// A tag BUILDLMDB can never fill in LMDB (AIF-186, found by the KEY_FORMAT 3
+// upgrade sweep on 2026-12-09): its name resolves to no field of the table (an
+// expression tag, or a tag over a field since renamed), or its key is longer
+// than LMDB allows. Retrying cannot help, unlike a full map or a failed commit.
+enum class TagBuild { Built, Unbuildable, Failed };
+
+// Remove an unbuildable tag's named database entirely. Whatever bytes it holds
+// were written by some earlier builder in some earlier key format; left in
+// place they would be read as the current format once the container is
+// stamped, and decode to the wrong records. Gone, the tag refuses at SET ORDER
+// instead of answering.
+static bool drop_tag_dbi(MDB_env* env, const std::string& tag_name_uc)
 {
-    if (!area.isOpen()) return false;
+    MDB_txn* txn = nullptr;
+    if (mdb_txn_begin(env, nullptr, 0, &txn) != MDB_SUCCESS) return false;
+    MDB_dbi dbi = 0;
+    int rc = mdb_dbi_open(txn, tag_name_uc.c_str(), 0, &dbi);
+    if (rc == MDB_INCOMPATIBLE) rc = mdb_dbi_open(txn, tag_name_uc.c_str(), MDB_DUPSORT | MDB_DUPFIXED, &dbi);
+    if (rc == MDB_NOTFOUND) { mdb_txn_abort(txn); return true; }
+    if (rc != MDB_SUCCESS || mdb_drop(txn, dbi, 1) != MDB_SUCCESS) { mdb_txn_abort(txn); return false; }
+    return mdb_txn_commit(txn) == MDB_SUCCESS;
+}
+
+static TagBuild build_tag_lmdb_from_field(xbase::DbArea& area,
+                                          MDB_env* env,
+                                          const std::string& tag_name_uc,
+                                          std::string* why_unbuildable)
+{
+    if (!area.isOpen()) return TagBuild::Failed;
 
     // AIF-157 -- ONE RESOLVER. This loop is the one AIF-078 named and knowingly
     // left behind on 2026-08-29: "BUILDLMDB's hand-rolled textio::ieq(Fs[i].name,
@@ -481,7 +505,10 @@ static bool build_tag_lmdb_from_field(xbase::DbArea& area,
     // reported "done OK=N tags rebuilt" on the strength of a different tag.
     const auto& Fs = area.fields();
     const int idx0 = xfg::resolve_field_index_std(area, tag_name_uc);
-    if (idx0 < 0) return false;
+    if (idx0 < 0) {
+        if (why_unbuildable) *why_unbuildable = "not a field of this table";
+        return TagBuild::Unbuildable;
+    }
     const int fld = idx0 + 1;
 
     const auto& fdef = Fs[(size_t)(fld - 1)];
@@ -497,7 +524,7 @@ static bool build_tag_lmdb_from_field(xbase::DbArea& area,
              {"tag", tag_name_uc},
              {"code", std::to_string(rc0)},
              {"detail", lmdb_err(rc0)}});
-        return false;
+        return TagBuild::Failed;
     }
 
     MDB_dbi dbi = 0;
@@ -511,7 +538,7 @@ static bool build_tag_lmdb_from_field(xbase::DbArea& area,
              {"code", std::to_string(rc)},
              {"detail", lmdb_err(rc)}});
         mdb_txn_abort(txn);
-        return false;
+        return TagBuild::Failed;
     }
 
     // Clear existing contents
@@ -525,7 +552,7 @@ static bool build_tag_lmdb_from_field(xbase::DbArea& area,
              {"code", std::to_string(rc)},
              {"detail", lmdb_err(rc)}});
         mdb_txn_abort(txn);
-        return false;
+        return TagBuild::Failed;
     }
 
     // RECNO64: iterate the full 64-bit record count and position via gotoRec64,
@@ -575,7 +602,11 @@ static bool build_tag_lmdb_from_field(xbase::DbArea& area,
                  {"code", std::to_string(rc)},
                  {"detail", lmdb_err(rc)}});
             mdb_txn_abort(txn);
-            return false;
+            if (rc == MDB_BAD_VALSIZE) {
+                if (why_unbuildable) *why_unbuildable = "its key is longer than LMDB allows";
+                return TagBuild::Unbuildable;
+            }
+            return TagBuild::Failed;
         }
     }
 
@@ -588,10 +619,10 @@ static bool build_tag_lmdb_from_field(xbase::DbArea& area,
              {"tag", tag_name_uc},
              {"code", std::to_string(rc)},
              {"detail", lmdb_err(rc)}});
-        return false;
+        return TagBuild::Failed;
     }
 
-    return true;
+    return TagBuild::Built;
 }
 
 static bool build_lmdb_env_for_cdx(xbase::DbArea& area,
@@ -685,13 +716,27 @@ static bool build_lmdb_env_for_cdx(xbase::DbArea& area,
 
     int ok = 0;
     int tried = 0;
+    int unbuildable = 0;
     for (const auto& t : tags) {
         const std::string tag_uc = up_copy(t.name);
         if (tag_uc.empty()) continue;
         ++tried;
-        if (build_tag_lmdb_from_field(area, env, tag_uc)) {
+        std::string why;
+        const TagBuild r = build_tag_lmdb_from_field(area, env, tag_uc, &why);
+        if (r == TagBuild::Built) {
             ++ok;
             if (out_tags_built) out_tags_built->push_back(tag_uc);
+        } else if (r == TagBuild::Unbuildable) {
+            // Named, never silent (AIF-157). The tag's LMDB data goes, so it
+            // cannot be read in an older key format after the stamp below.
+            if (drop_tag_dbi(env, tag_uc)) {
+                ++unbuildable;
+                std::cout << "BUILDLMDB: tag " << tag_uc << " cannot be built in LMDB (" << why
+                          << "); its LMDB data was removed, so SET ORDER to it is refused.\n";
+            } else {
+                std::cout << "BUILDLMDB: tag " << tag_uc << " cannot be built in LMDB (" << why
+                          << ") and its old LMDB data could not be removed.\n";
+            }
         }
     }
 
@@ -699,7 +744,9 @@ static bool build_lmdb_env_for_cdx(xbase::DbArea& area,
     // Every tag rebuilt in the current key format: the caller may stamp the
     // container (cdx_meta.hpp KEY_FORMAT). A tag that failed keeps whatever
     // bytes it had, so a partial build does not stamp.
-    if (out_all_built) *out_all_built = (ok > 0 && ok == tried);
+    // An unbuildable tag whose data was removed holds nothing in an older
+    // format, so it does not hold the stamp back.
+    if (out_all_built) *out_all_built = (ok > 0 && ok + unbuildable == tried);
     return ok > 0;
 }
 

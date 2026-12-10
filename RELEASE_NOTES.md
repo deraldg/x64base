@@ -4,6 +4,17 @@ Tag `v1.3.0-beta`. This is an evaluation release of the DotTalk++ / x64base
 educational DBF runtime. It is not production-ready and is not a drop-in
 replacement for a commercial xBase product.
 
+## Upgrading from beta 1.d (next release; not yet tagged)
+
+LMDB indexes move to key format 3 (AIF-186): records with equal keys now come
+back in record order (beta 1.d could return record 256 before record 1), and
+each index records the kind of machine that built it. Every LMDB environment
+built by beta 1.d or earlier is refused until it is rebuilt, with a message
+that says "run BUILDLMDB". Run `.\start.ps1 -FirstRun` once after unzipping,
+or `BUILDLMDB YES` on each table you indexed yourself. A fresh install builds
+its indexes on first run and needs nothing more. An index copied from a
+different kind of machine is refused the same way; rebuild it where it runs.
+
 ## Upgrading from beta 1.c
 
 LMDB index environments now record a key format, and numeric keys sort in

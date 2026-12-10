@@ -165,6 +165,29 @@ Windows x86-64, Release.
 Upgrade: `BUILDLMDB YES` once per LMDB-indexed table, per machine, in the new
 binary (ODBC release notes, Unreleased).
 
+**Grimwood sweep, 2026-12-09** (owner "go"; scripts `.tmp/aif186/lmdb_kf3_*`):
+147 containers in `dottalkpp/data` rebuilt in place with SETPATH INDEXES/LMDB
+pointed at each container's own folders (BUILDLMDB with no order attached
+targets `INDEXES\<stem>.cdx`, so a subfolder container is only reached that
+way). 142 stamped first pass, pinocchio STUDENTS after MAPSIZE 1024M. Found:
+a container with a tag BUILDLMDB cannot fill -- a tag naming no field (SYSCMD
+HELP, HELP_ARTIFACT_LOCALE ARTIFACT_LOCAL_ID/LOCAL_ID) or a key over LMDB's
+limit (sandbox X64SAMPLE PAD2) -- was never stamped, so it stayed refused and
+the refusal's own advice could not clear it. Fixed (`endian/lmdb-unbuildable-tags`):
+such a tag is named, its LMDB data is removed (so nothing in an older format
+survives the stamp), the container is stamped, and SET ORDER to that tag
+refuses. Test arm E. Curated 39/39 and ODBC regression PASS on both flavors
+after the sweep.
+
+**Public installs and the staging drive.** Indexes are never shipped; a fresh
+install builds them with `start.ps1 -FirstRun` (`BUILDLMDB CLEAN YES`), so it
+works out of the box. An upgraded install's old envs are refused with "run
+BUILDLMDB" (arm C); `RELEASE_NOTES.md` says to re-run `-FirstRun`. The staging
+drive `C:\x64base` holds 12 local MCC envs under `dottalkpp/data/LMDB/X64`:
+after a staging update, rebuild them with the new exe from
+`C:\x64base\dottalkpp\data`: `..\bin\dottalkpp.exe --script scripts\mcc\mcc_build_x64_lmdb.dts`
+(or `start.ps1 -FirstRun` from a release package).
+
 ## 3. Character sets and code pages
 
 **Linux on IBM Z: no charset work.** Linux on s390x is ASCII/UTF-8 like any

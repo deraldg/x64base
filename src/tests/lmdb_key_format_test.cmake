@@ -18,6 +18,7 @@
 #   arm C  format 2 : a sidecar rewritten to KEY_FORMAT=2 is refused with
 #                     "run BUILDLMDB", and BUILDLMDB clears it
 #   arm D  host     : a sidecar stamped by another kind of machine is refused
+#   arm E  unbuild  : a tag LMDB cannot hold is removed and named; the rest stamp
 #                     with "different kind of machine"
 #
 # Usage: cmake -DDOTTALKPP=<exe> -DWORK=<dir> -P lmdb_key_format_test.cmake
@@ -140,7 +141,26 @@ if(NOT _outD MATCHES "different kind of machine")
   set(_fail 1)
 endif()
 
+# ---- arm E: a tag BUILDLMDB cannot build does not hold back the stamp ---------
+# Found by the Grimwood upgrade sweep, 2026-12-09: a container with one tag
+# LMDB cannot hold (here a 600-byte key; in the tree, tags naming no field) was
+# rebuilt everywhere else but never stamped, so it stayed refused for good and
+# BUILDLMDB -- the advice in the refusal -- could not clear it. Now the tag's
+# LMDB data is removed and named, the container is stamped, the good tag opens
+# and the bad one refuses at SET ORDER.
+run_cli(armE "CREATE X64 LK_BIG (K C(1), BIG C(600))\nUSE LK_BIG\nAPPEND BLANK\nREPLACE K WITH \"b\"\nAPPEND BLANK\nREPLACE K WITH \"a\"\nINDEX ON K TAG K\nINDEX ON BIG TAG BIG\nCLOSE\nUSE LK_BIG\nBUILDLMDB YES\nSET ORDER TO TAG K\nGO TOP\n? \"TOP=\" + LTRIM(STR(RECNO()))\nSET ORDER TO TAG BIG\nCLOSE\n" _outE)
+file(READ "${WORK}/data/indexes/LK_BIG.cdx.meta" _mE)
+if(NOT _mE MATCHES "KEY_FORMAT=3")
+  message(SEND_ERROR "arm E: a container with an unbuildable tag was not stamped format 3; see ${WORK}/armE.out.txt")
+  set(_fail 1)
+endif()
+if(NOT _outE MATCHES "tag BIG cannot be built in LMDB" OR NOT _outE MATCHES "TOP=2"
+   OR NOT _outE MATCHES "tag 'BIG' is not built")
+  message(SEND_ERROR "arm E: expected BIG named, TOP=2 under tag K, and BIG refused; see ${WORK}/armE.out.txt")
+  set(_fail 1)
+endif()
+
 if(_fail)
   message(FATAL_ERROR "LMDB KEY FORMAT: FAIL")
 endif()
-message(STATUS "LMDB KEY FORMAT: PASS (ties in record order; stamp; format-2 and foreign-host refusals)")
+message(STATUS "LMDB KEY FORMAT: PASS (ties in record order; stamp; format-2 and foreign-host refusals; unbuildable tag)")
