@@ -22,6 +22,12 @@ WHAT IS AND IS NOT WITHHELD
   python tools/reports/stage_public.py                      # dry run
   python tools/reports/stage_public.py --write
   python tools/reports/stage_public.py --site <path> --write
+  python tools/reports/stage_public.py --site <path> --check   # exit 3 = staged copy behind
+
+--check (owner 2026-12-10, website matrix `staged_reports:`): the staged
+AI_PORTAL_REPORT.html is behind when an AIF row in the intake queue is missing
+from it, or when it shows an AIF number that is not a link to its GitHub home.
+Reads only; builds nothing; never writes the site.
 
 Owner: member.derald . steward: member.ai.claude.cowork . lane: AIF-084 . status: candidate
 """
@@ -63,6 +69,8 @@ def main():
                     help='site public/AI dir (default: <repo>/../../dev/x64base-site/public/AI). '
                          'The published views were renamed reports -> AI; pass --site to override.')
     ap.add_argument('--write', action='store_true', help='actually stage (default: dry run)')
+    ap.add_argument('--check', action='store_true',
+                    help='report whether the staged portal report is behind (exit 3); no build, no write')
     a = ap.parse_args()
 
     root = Path(a.root).resolve() if a.root else repo_root()
@@ -74,6 +82,9 @@ def main():
         (root.parent.parent / 'dev' / 'x64base-site' / 'public' / 'AI')
     if not site.parent.exists():
         sys.exit("error: site public/ not found: %s\n       pass --site <path>" % site.parent)
+
+    if a.check:
+        return check_staged(root, site)
 
     print("\nstage public reports")
     print("  repo:  %s" % root)
@@ -140,6 +151,41 @@ LOCAL PREVIEW CAVEAT
   Deploying to the live site is a separate step in the site repo.
 """ % (site / 'index.html'))
     return 0
+
+
+AIF_RE = re.compile(r'\bAIF-\d{3,}\b')
+# Page text only: links, <title>/<style>/<script> and tag attributes are skipped.
+_SKIP = re.compile(r'(<a\b[^>]*>.*?</a>|<(script|style|title)\b.*?</\2>|<[^>]+>)', re.S | re.I)
+
+
+def check_staged(root, site):
+    """Exit 3 when the staged portal report is behind the intake queue; 0 when current."""
+    queue = root / 'docs' / 'ai-friendly' / 'AI_INTERACTION_INTAKE_QUEUE_V1.md'
+    staged = site / 'AI_PORTAL_REPORT.html'
+    if not staged.is_file():
+        print("staged-reports: no staged %s -- run stage_public.py --write" % staged.name)
+        return 3
+    rows = set()
+    for line in queue.read_text(encoding='utf-8', errors='replace').splitlines():
+        m = re.match(r'^\|\s*(AIF-\d+)', line)
+        if m:
+            rows.add(m.group(1))
+    html = staged.read_text(encoding='utf-8', errors='replace')
+    shown = set(AIF_RE.findall(html))
+    text = _SKIP.sub(lambda m: '' if m.group(0)[:2].lower() == '<a' or m.group(2) else ' ', html)
+    bare = sorted(set(AIF_RE.findall(text)), key=lambda x: (len(x), x))
+    missing = sorted(rows - shown, key=lambda x: (len(x), x))
+    if not missing and not bare:
+        print("staged-reports: CURRENT -- %d intake AIF rows shown, all linked" % len(rows))
+        return 0
+    print("staged-reports: BEHIND -- restage with: python tools/reports/stage_public.py --write")
+    if missing:
+        print("  %d intake AIF row(s) not in the staged report: %s%s"
+              % (len(missing), ', '.join(missing[:12]), ' ...' if len(missing) > 12 else ''))
+    if bare:
+        print("  %d AIF number(s) shown without a GitHub link: %s%s"
+              % (len(bare), ', '.join(bare[:12]), ' ...' if len(bare) > 12 else ''))
+    return 3
 
 
 if __name__ == '__main__':

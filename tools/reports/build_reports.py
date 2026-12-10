@@ -27,6 +27,7 @@ Safe to run while dottalk_bbsd is up: it opens the DBFs read-only and takes no l
 Owner: member.derald  . steward: member.ai.claude.cowork  . lane: AIF-060  . status: candidate
 """
 import argparse, datetime, html, json, re, struct, sys
+from urllib.parse import quote
 from pathlib import Path
 import yaml
 
@@ -591,6 +592,77 @@ else:
             if len(c)>=6:
                 lane_rows[c[0]]={'title':c[1],'tags':c[2],'anchor':c[4] if len(c)>4 else '','evidence':c[5] if len(c)>5 else '','notes':c[-1]}
 
+# --- AIF -> GitHub home (owner request 2026-12-10: AIF lanes now land by PR on the
+#     public deraldg/x64base, so every AIF-NNN on this page is a live link).
+#     Home = the lane's own document (first existing .md named in the intake row's
+#     anchor column, then its notes; else any existing named path; else the claim
+#     file); with none, the intake queue scrolled to the row by a text fragment.
+#     A secondary "PRs" link searches the repo's pull requests for the number.
+_GH='https://github.com/deraldg/x64base'
+_ghblob=_GH+'/blob/development/'
+_QUEUE='docs/ai-friendly/AI_INTERACTION_INTAKE_QUEUE_V1.md'
+_docpat=re.compile(r'([\w./-]+\.(?:md|csv|json|yaml|html|cpp|hpp|py))')
+_AIFPAT=re.compile(r'\bAIF-\d{3,}\b')
+_aif_home_cache={}
+def _published_paths():
+    """Paths that exist on GitHub's development branch, from the local origin ref;
+    None (fall back to the working tree) when git or the ref is unavailable."""
+    import subprocess
+    try:
+        r=subprocess.run(['git','-C',str(ROOT),'ls-tree','-r','--name-only',
+                          'origin/development'],capture_output=True,text=True,timeout=20)
+        return set(r.stdout.splitlines()) if r.returncode==0 and r.stdout else None
+    except Exception:
+        return None
+_PUBLISHED=_published_paths()
+def _on_github(p):
+    if p.startswith('/') or ':' in p: return False      # absolute host paths
+    return p in _PUBLISHED if _PUBLISHED is not None else (ROOT/p).is_file()
+def aif_home(aif):
+    """GitHub URL that is the home of one AIF lane (see the block comment above)."""
+    if aif in _aif_home_cache: return _aif_home_cache[aif]
+    info=lane_rows.get(aif,{})
+    texts=[info.get('anchor',''), info.get('notes','')]
+    paths=[m.group(1) for t in texts for m in _docpat.finditer(t)]
+    real=[p for p in paths if _on_github(p)]
+    md=[p for p in real if p.endswith('.md')]
+    claim=f'coordination/aif/{aif}.claim'
+    if md:            url=_ghblob+md[0]
+    elif real:        url=_ghblob+real[0]
+    elif _on_github(claim): url=_ghblob+claim
+    else:
+        # Text fragment: the row's cell reads "AIF-NNN" followed by its title.
+        words=re.sub(r'[`*_\[\]()]','',info.get('title','')).split()[:2]
+        frag='AIF-'+aif[4:] + (',-'+quote(' '.join(words)) if words else '')
+        url=f'{_ghblob}{_QUEUE}#:~:text={frag}'
+    _aif_home_cache[aif]=url
+    return url
+def aif_prs(aif):
+    return f'{_GH}/pulls?q=is%3Apr+%22{aif}%22'
+def aif_link(aif, cls='', prs=False):
+    """An AIF code as a link to its GitHub home; prs=True adds the PR search."""
+    c=f' class="{cls}"' if cls else ''
+    s=(f'<a{c} href="{e(aif_home(aif))}" title="{e(aif)} on GitHub">'
+       f'<code>{e(aif)}</code></a>')
+    if prs:
+        s+=f' <a class="small dim" href="{e(aif_prs(aif))}" title="pull requests for {e(aif)}">PRs</a>'
+    return s
+# Text outside tags and outside existing links; <title>/<style>/<script> untouched.
+_HTMLSEG=re.compile(r'(<a\b[^>]*>.*?</a>|<(script|style|title)\b.*?</\2>|<[^>]+>)',
+                    re.S|re.I)
+def linkify_aifs(htmltext):
+    """Wrap every bare AIF-NNN in page text in a link to its GitHub home."""
+    out=[]; pos=0
+    for m in _HTMLSEG.finditer(htmltext):
+        out.append(_AIFPAT.sub(lambda k:
+            f'<a href="{e(aif_home(k.group(0)))}" title="{k.group(0)} on GitHub">{k.group(0)}</a>',
+            htmltext[pos:m.start()]))
+        out.append(m.group(0)); pos=m.end()
+    out.append(_AIFPAT.sub(lambda k:
+        f'<a href="{e(aif_home(k.group(0)))}" title="{k.group(0)} on GitHub">{k.group(0)}</a>',
+        htmltext[pos:]))
+    return ''.join(out)
+
 EV={'runtime-observed':'ok','runtime_observed':'ok','source-defined':'acc','source_defined':'acc',
     'design-intended':'warn','design-intended -- not started':'warn','draft':'warn','chat-intended':''}
 def evpill(v):
@@ -625,7 +697,8 @@ for lane in sorted(by_lane, key=lambda x:(len(x),x)):
     run=by_lane[lane]
     title=info.get('title','')
     title=re.sub(r',\s*(Cowork|Claude)[^,]*$','',title)
-    lrows+=f"""<tr><td><code>{e(lane)}</code></td>
+    _lc=aif_link(lane, prs=True) if _AIFPAT.fullmatch(lane) else f'<code>{e(lane)}</code>'
+    lrows+=f"""<tr><td>{_lc}</td>
 <td class="small">{e(title) or '<span class="dim">--</span>'}</td>
 <td>{evpill(info.get('evidence'))}</td>
 <td class="small"><code>{e(run)}</code></td></tr>"""
@@ -636,8 +709,6 @@ lane_tbl=f"""<table><tr><th>Lane</th><th>What it is</th><th>Evidence</th>
 #     AIF NOT in current_by_lane, surfaced COLLAPSED and linked to its record, so
 #     nothing is hidden just because it is closed out. Additive; the active-lane
 #     table above is unchanged.
-_docpat=re.compile(r'([\w./-]+\.(?:md|csv|json|yaml|html|cpp|hpp|py))')
-_ghblob='https://github.com/deraldg/x64base/blob/development/'
 _inactive=[a for a in sorted(lane_rows, key=lambda x:(len(x),x)) if a not in by_lane]
 _crows=''
 for _a in _inactive:
@@ -645,16 +716,17 @@ for _a in _inactive:
     _title=re.sub(r',\s*(Cowork|Claude|Codex|Grok|ChatGPT)[^,]*$','',_info.get('title',''))
     _m=_docpat.search(_info.get('anchor','')) or _docpat.search(_info.get('notes',''))
     _claim=f'coordination/aif/{_a}.claim'
-    if _m and (ROOT/_m.group(1)).exists():
+    if _m and _on_github(_m.group(1)):
         _rec=f'<a href="{_ghblob}{e(_m.group(1))}">{e(_m.group(1))}</a>'
     elif _m:
-        _rec=f'<span class="pill warn">doc missing</span> <code>{e(_m.group(1))}</code>'
-        if (ROOT/_claim).exists(): _rec+=f' &middot; <a href="{_ghblob}{e(_claim)}">claim</a>'
-    elif (ROOT/_claim).exists():
+        _miss='not on GitHub yet' if (ROOT/_m.group(1)).is_file() else 'doc missing'
+        _rec=f'<span class="pill warn">{_miss}</span> <code>{e(_m.group(1))}</code>'
+        if _on_github(_claim): _rec+=f' &middot; <a href="{_ghblob}{e(_claim)}">claim</a>'
+    elif _on_github(_claim):
         _rec=f'<a href="{_ghblob}{e(_claim)}">{e(_claim)}</a>'
     else:
         _rec='<span class="pill warn">no record on disk</span>'
-    _crows+=f"""<tr><td><code>{e(_a)}</code></td>
+    _crows+=f"""<tr><td>{aif_link(_a, prs=True)}</td>
 <td class="small">{e(_title) or '<span class="dim">--</span>'}</td>
 <td class="small">{_rec}</td></tr>"""
 closed_block=(f"""<details style="margin-top:10px"><summary style="cursor:pointer">
@@ -761,7 +833,7 @@ r3=page("DotTalk++ AI Portal -- Lanes, Runs and Proofs",
         + "<h2>Runs</h2>" + runcards
         + tasks_block
         + "<h2>Proof ledger</h2>" + proof_tbl)
-emit('AI_PORTAL_REPORT.html', r3)
+emit('AI_PORTAL_REPORT.html', linkify_aifs(r3))
 
 # =====================================================================
 # RULINGS -- delegated to build_rulings_report.py (document state, not DBF)
