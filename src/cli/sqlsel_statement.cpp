@@ -1411,6 +1411,104 @@ int pushdown_owner(const std::string& name, const std::vector<std::vector<dottal
     return owner;
 }
 
+// SPEED ROUND 4 (2026-12-10, owner go): the pushdown plan, shared by the
+// multi-join path and the two-table path.
+//
+// A PushFilter drops a source row only when EVERY one of its branches has a
+// conjunct that is FALSE or UNKNOWN on that row. A plain top-level AND term
+// owned by one source is a filter with one branch of one conjunct -- the rule
+// the multi-join path has used since 2f5e7a0b2.
+//
+// NEW: a top-level OR term (TPC-H Q19: three OR'ed groups mixing both
+// tables) yields an implied filter for a source when every OR branch has at
+// least one AND conjunct owned by that source alone. Branch i is
+// L_i AND R_i, where L_i is its conjuncts owned by the source; when every L_i
+// is FALSE or UNKNOWN, every branch is FALSE or UNKNOWN, the OR is not TRUE,
+// and the full WHERE (whose top-level AND contains this OR) drops every
+// joined row built from that source row. So the filter only drops rows the
+// WHERE would drop -- the same guarantee, in three-valued logic, as the AND
+// rule. Terms common to every branch (Q19's ship mode and ship instruction)
+// are covered automatically: they sit in every L_i. The full WHERE still
+// decides every joined row.
+struct PushFilter {
+    std::vector<std::vector<const dottalk::expr::Expr*>> branches;
+};
+
+int pushdown_single_owner(const dottalk::expr::Expr* term,
+                          const std::vector<std::vector<dottalk::TupleColumn>>& sources) {
+    std::vector<std::string> fields;
+    if (!collect_predicate_fields(term, fields) || fields.empty() || has_argless_call(term)) return -1;
+    const int owner = pushdown_owner(fields.front(), sources);
+    for (const auto& f : fields) {
+        if (pushdown_owner(f, sources) != owner) return -1;
+    }
+    return owner;
+}
+
+void collect_or_branches(const dottalk::expr::Expr* node, std::vector<const dottalk::expr::Expr*>& out) {
+    using namespace dottalk::expr;
+    if (const auto* b = dynamic_cast<const BoolBin*>(node)) {
+        if (b->op == BoolOp::OR) {
+            collect_or_branches(b->lhs.get(), out);
+            collect_or_branches(b->rhs.get(), out);
+            return;
+        }
+    }
+    if (node) out.push_back(node);
+}
+
+// Filters per source for a compiled WHERE (empty vectors: nothing to push).
+std::vector<std::vector<PushFilter>> plan_where_pushdown(
+        const dottalk::expr::Expr* where,
+        const std::vector<std::vector<dottalk::TupleColumn>>& sources) {
+    std::vector<std::vector<PushFilter>> per_source(sources.size());
+    std::vector<const dottalk::expr::Expr*> terms;
+    collect_and_conjuncts(where, terms);
+    for (const auto* term : terms) {
+        const int owner = pushdown_single_owner(term, sources);
+        if (owner >= 0) {
+            per_source[static_cast<std::size_t>(owner)].push_back(PushFilter{{{term}}});
+            continue;
+        }
+        std::vector<const dottalk::expr::Expr*> branches;
+        collect_or_branches(term, branches);
+        if (branches.size() < 2) continue;
+        std::vector<std::vector<const dottalk::expr::Expr*>> branch_conjuncts(branches.size());
+        for (std::size_t b = 0; b < branches.size(); ++b) collect_and_conjuncts(branches[b], branch_conjuncts[b]);
+        for (std::size_t t = 0; t < sources.size(); ++t) {
+            PushFilter filter;
+            for (const auto& conjuncts : branch_conjuncts) {
+                std::vector<const dottalk::expr::Expr*> owned;
+                for (const auto* c : conjuncts) {
+                    if (pushdown_single_owner(c, sources) == static_cast<int>(t)) owned.push_back(c);
+                }
+                if (owned.empty()) { filter.branches.clear(); break; }
+                filter.branches.push_back(std::move(owned));
+            }
+            if (!filter.branches.empty()) per_source[t].push_back(std::move(filter));
+        }
+    }
+    return per_source;
+}
+
+// True: keep the row (some branch has no FALSE/UNKNOWN conjunct; an
+// evaluation error never drops a row -- the full WHERE judges it).
+bool push_filter_keeps(const PushFilter& filter, const dottalk::TupleRow& row,
+                       dottalk::exprglue::TupleViewContext& ctx) {
+    for (const auto& branch : filter.branches) {
+        bool branch_alive = true;
+        for (const auto* conjunct : branch) {
+            const PredicateVerdict verdict = evaluate_tuple_predicate(conjunct, row, ctx);
+            if (verdict.state == PredicateState::False || verdict.state == PredicateState::Unknown) {
+                branch_alive = false;
+                break;
+            }
+        }
+        if (branch_alive) return true;
+    }
+    return false;
+}
+
 bool execute_multi_join(QueryExecution& execution, const std::string& select_list,
                         const std::string& from_clause,
                         const std::string& where_text,
@@ -1474,18 +1572,7 @@ bool execute_multi_join(QueryExecution& execution, const std::string& select_lis
         })) {
         auto pushed_where = dottalk::expr::compile_where(where_text);
         if (pushed_where) {   // a WHERE that does not compile is reported by the full-WHERE step below
-            std::vector<const dottalk::expr::Expr*> terms;
-            collect_and_conjuncts(pushed_where.program.get(), terms);
-            std::vector<std::vector<const dottalk::expr::Expr*>> per_source(tables.size());
-            for (const auto* term : terms) {
-                std::vector<std::string> fields;
-                if (!collect_predicate_fields(term, fields) || fields.empty() || has_argless_call(term)) continue;
-                int owner = pushdown_owner(fields.front(), source_columns);
-                for (const auto& f : fields) {
-                    if (pushdown_owner(f, source_columns) != owner) { owner = -1; break; }
-                }
-                if (owner >= 0) per_source[static_cast<std::size_t>(owner)].push_back(term);
-            }
+            const auto per_source = plan_where_pushdown(pushed_where.program.get(), source_columns);
             for (std::size_t t = 0; t < tables.size(); ++t) {
                 if (per_source[t].empty()) continue;
                 dottalk::exprglue::TupleViewContext push_ctx;
@@ -1494,12 +1581,8 @@ bool execute_multi_join(QueryExecution& execution, const std::string& select_lis
                 kept.reserve(before);
                 for (auto& row : sources[t]) {
                     bool keep = true;
-                    for (const auto* term : per_source[t]) {
-                        const PredicateVerdict verdict = evaluate_tuple_predicate(term, row, push_ctx);
-                        if (verdict.state == PredicateState::False || verdict.state == PredicateState::Unknown) {
-                            keep = false;
-                            break;
-                        }
+                    for (const auto& filter : per_source[t]) {
+                        if (!push_filter_keeps(filter, row, push_ctx)) { keep = false; break; }
                     }
                     if (keep) kept.push_back(std::move(row));
                 }
@@ -1999,12 +2082,60 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
     SourceRowReader left_reader(execution, *left.area);
     SourceRowReader right_reader(execution, *right.area);
 
+    // SPEED ROUND 4 (2026-12-10, owner go): WHERE pushdown on the OUTER side
+    // of an INNER or CROSS two-table join, before the inner side is probed or
+    // scanned for it. Same plan and guarantee as the multi-join path
+    // (plan_where_pushdown): a pushed filter drops only rows the full WHERE
+    // would drop, and the full WHERE below still decides every joined row.
+    // Outer joins are untouched (a dropped left row would lose its extension
+    // row's count). The access-path line keeps its own counts: probes are
+    // the probes actually made.
+    std::vector<PushFilter> left_filters;
+    dottalk::TupleRow left_probe_row;
+    dottalk::exprglue::TupleViewContext left_push_ctx;
+    std::size_t left_push_read = 0;
+    std::size_t left_push_kept = 0;
+    if (where_program && (join_kind == JoinKind::Inner || join_kind == JoinKind::Cross)) {
+        std::vector<std::vector<dottalk::TupleColumn>> side_columns(2);
+        for (std::size_t i = 0; i < left.area->fields().size(); ++i) {
+            const auto& fd = left.area->fields()[i];
+            side_columns[0].push_back({left.alias + "." + fd.name, -1, fd.name, fd.type,
+                                       static_cast<int>(fd.length), static_cast<int>(fd.decimals),
+                                       left.area->fieldIsNullable(static_cast<int>(i) + 1)});
+        }
+        for (std::size_t i = 0; i < right.area->fields().size(); ++i) {
+            const auto& fd = right.area->fields()[i];
+            side_columns[1].push_back({right.alias + "." + fd.name, -1, fd.name, fd.type,
+                                       static_cast<int>(fd.length), static_cast<int>(fd.decimals),
+                                       right.area->fieldIsNullable(static_cast<int>(i) + 1)});
+        }
+        left_filters = std::move(plan_where_pushdown(where_program.get(), side_columns)[0]);
+        left_probe_row.columns = side_columns[0];
+    }
+
     for (std::uint64_t li = 1; li <= left_count; ++li) {
         std::vector<std::string> lv;
         std::vector<bool> lnull;
         {
         const auto focus = execution.cli ? execution.cli->focus_area(*left.area) : nullptr;
             if (!left_reader.read_sequential(li, lv, &lnull) || left.area->isDeleted()) continue;
+        }
+        if (!left_filters.empty()) {
+            ++left_push_read;
+            left_probe_row.values = lv;
+            left_probe_row.cell_kinds.assign(lv.size(), dottalk::TupleCellKind::Present);
+            for (std::size_t i = 0; i < lnull.size() && i < lv.size(); ++i) {
+                if (lnull[i]) {
+                    left_probe_row.cell_kinds[i] = dottalk::TupleCellKind::Null;
+                    left_probe_row.values[i].clear();
+                }
+            }
+            bool keep = true;
+            for (const auto& filter : left_filters) {
+                if (!push_filter_keeps(filter, left_probe_row, left_push_ctx)) { keep = false; break; }
+            }
+            if (!keep) continue;
+            ++left_push_kept;
         }
 
         bool matched_outer = false;
@@ -2264,6 +2395,11 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
     } else {
         diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: " << join_name << " JOIN access path -- nested-loop scan (outer="
                   << left_count << " row(s), inner=" << right_count << " row(s)).\n";
+    }
+    if (!left_filters.empty()) {
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: WHERE pushdown -- " << left.alias
+                  << ": " << left_push_kept << " of " << left_push_read << " row(s) kept before the inner side was read ("
+                  << left_filters.size() << " condition(s)); the full WHERE still decides every joined row.\n";
     }
     // The access-path line above is graded verbatim by the JOIN specs, so how
     // the scan side ran is its own line (OI-077 follow-up, 2026-12-09).
