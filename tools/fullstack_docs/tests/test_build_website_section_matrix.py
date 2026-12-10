@@ -201,6 +201,51 @@ class DeriveTests(unittest.TestCase):
         self.assertEqual([], findings)
         self.assertEqual({"about/x"}, {r["route"] for r in rows})
 
+    def _app(self, site: Path, *routes: str) -> None:
+        for r in routes:
+            d = site / "app" if r == "/" else site / "app" / r
+            d.mkdir(parents=True, exist_ok=True)
+            (d / "page.tsx").write_text("export default function P() { return null; }\n", encoding="utf-8")
+
+    def _app_manifest(self, classes: dict, app_routes: list) -> Path:
+        import yaml
+        p = self.tmp / "manifest.yaml"
+        p.write_text(yaml.safe_dump({"classes": {k: {"pages": v} for k, v in classes.items()},
+                                     "app_routes": app_routes}), encoding="utf-8")
+        return p
+
+    def test_app_routes_get_one_page_row_each(self) -> None:
+        # 2026-12-10: the walker saw .mdx only, so /news had no row at all.
+        site = _site(self.tmp, {"about/x": PAGE})
+        self._app(site, "/", "news", "news/[category]", "reports", "(group)/inside")
+        man = self._app_manifest({"static": ["about/x"]}, [
+            {"path": "/", "class": "static"},
+            {"path": "news", "class": "maintained_current", "source": "site:content/news/milestones.json"},
+            {"path": "inside", "class": "static"},
+        ])
+        rows, findings = self.derive(site, man)
+        self.assertEqual([], findings)
+        pages = {r["route"]: r for r in rows if r["level"] == "0"}
+        self.assertEqual({"about/x", "/", "news", "inside"}, set(pages))
+        self.assertEqual("https://x64base.com/", pages["/"]["url"])
+        self.assertEqual(("dynamic", "manual"), (pages["news"]["content_kind"], pages["news"]["update_by"]))
+        self.assertFalse(any(r["route"] == "news" and r["level"] != "0" for r in rows))
+
+    def test_unclassified_app_route_is_a_finding(self) -> None:
+        site = _site(self.tmp, {"about/x": PAGE})
+        self._app(site, "news")
+        man = self._app_manifest({"static": ["about/x"]}, [{"path": "gone", "class": "static"}])
+        _rows, findings = self.derive(site, man)
+        self.assertTrue(any("unclassified app route" in f and "news" in f for f in findings))
+        self.assertTrue(any("names no static app page.tsx: gone" in f for f in findings))
+
+    def test_dynamic_app_route_needs_a_source(self) -> None:
+        site = _site(self.tmp, {"about/x": PAGE})
+        self._app(site, "news")
+        man = self._app_manifest({"static": ["about/x"]}, [{"path": "news", "class": "maintained"}])
+        _rows, findings = self.derive(site, man)
+        self.assertTrue(any("without a source_of_record: news" in f for f in findings))
+
     def test_freshness_contract_located_to_its_section(self) -> None:
         page = PAGE.replace("more", "The suite has 42 specs.")
         site = _site(self.tmp, {"docs/a": page},

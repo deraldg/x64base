@@ -9,12 +9,12 @@ Owner ruling 2026-12-07: every page and every section is categorized as static
 or dynamic, and as updated manually, automatically, or by AI, so each full-stack
 run knows what to update and why (AIF-033 M2).
 
-Rows: 1059 (158 pages, 901 sections).
+Rows: 1076 (175 pages, 901 sections).
 
 | content_kind | manual | automatic | ai |
 | --- | ---: | ---: | ---: |
-| static | 97 | 0 | 0 |
-| dynamic | 593 | 87 | 282 |
+| static | 101 | 0 | 0 |
+| dynamic | 604 | 89 | 282 |
 
 ## Pages
 
@@ -178,6 +178,23 @@ Rows: 1059 (158 pages, 901 sections).
 | [products/tuptalk](https://x64base.com/products/tuptalk/) | derived | dynamic | ai | 2 | src/cli/cmd_tuptalk.cpp; src/cli/cmd_tuple.cpp; src/cli/cmd_tupexport.cpp; src/cli/cmd_tupvalidate.cpp |
 | [products/turbotalk](https://x64base.com/products/turbotalk/) | derived | dynamic | ai | 1 | docs/gui/ARCTICTALK_BRANDING_AND_LINEAGE_V1.md |
 | [products/x64base-engine](https://x64base.com/products/x64base-engine/) | derived | dynamic | ai | 6 | docs/manuals/developer/dev/dev-04-architecture-overview.md; docs/manuals/developer/dev/dev-08-dbf-x32-x64-formats.md |
+| [/](https://x64base.com/) | maintained_current | dynamic | manual | 0 | site:app/page.tsx (proof points, product cards, recent runtime proofs); site:public/artifacts/documentation-progress-v1.json (shared banner); labtalk/registries/projects.yaml |
+| [about](https://x64base.com/about/) | maintained | dynamic | manual | 0 | site:content/about (the index lists its pages) |
+| [brand](https://x64base.com/brand/) | maintained | dynamic | manual | 0 | site:content/brand (the index lists its pages) |
+| [challenge](https://x64base.com/challenge/) | maintained | dynamic | manual | 0 | docs/maintenance/MEMO_OBJECT_CHALLENGE_LANE_V1.md |
+| [contact](https://x64base.com/contact/) | static | static | manual | 0 |  |
+| [docs](https://x64base.com/docs/) | maintained | dynamic | manual | 0 | site:config/sidebars.ts (docs index cards and quick links) |
+| [downloads](https://x64base.com/downloads/) | maintained_current | dynamic | manual | 0 | site:public/downloads/current; docs/manuals/developer/README.md; git tags (release builds) |
+| [licensing](https://x64base.com/licensing/) | maintained | dynamic | manual | 0 | LICENSE |
+| [lms-architecture](https://x64base.com/lms-architecture/) | static | static | manual | 0 |  |
+| [lms-proposal](https://x64base.com/lms-proposal/) | static | static | manual | 0 |  |
+| [memory](https://x64base.com/memory/) | maintained | dynamic | manual | 0 | site:content/memory (the index lists its pages) |
+| [news](https://x64base.com/news/) | maintained_current | dynamic | manual | 0 | generator: tools/fullstack_docs/draft_news_milestones.py; site:content/news/milestones.json (working log); site:content/news/announcements; release tags; lanes closed in docs/ai-friendly/AI_INTERACTION_INTAKE_QUEUE_V1.md |
+| [news/announcements](https://x64base.com/news/announcements/) | maintained_current | dynamic | manual | 0 | generator: tools/fullstack_docs/draft_news_milestones.py; site:content/news/announcements; site:content/news/milestones.json (working log) |
+| [news/press-releases](https://x64base.com/news/press-releases/) | static | static | manual | 0 |  |
+| [products](https://x64base.com/products/) | derived | dynamic | automatic | 0 | generator: site:app/products/page.tsx (walks content/products/*.mdx at build); site:content/products |
+| [schemas](https://x64base.com/schemas/) | maintained | dynamic | manual | 0 | labtalk/registries; docs/database |
+| [search](https://x64base.com/search/) | generated | dynamic | automatic | 0 | generator: site build (pagefind index); every published page |
 
 ## Sections
 
@@ -438,7 +455,7 @@ inherited value is not repeated here.
 | [docs/dev/website-documentation-matrix -- 2026-09-14 Site-Wide Freshness Sweep (retained)](https://x64base.com/docs/dev/website-documentation-matrix/#2026-09-14-site-wide-freshness-sweep-retained) |  |  | freshness-sweep-matrix-record |  |
 | [docs/dev/website-documentation-matrix -- 2026-09-02 Site-Wide Freshness Sweep (retained)](https://x64base.com/docs/dev/website-documentation-matrix/#2026-09-02-site-wide-freshness-sweep-retained) |  |  | freshness-sweep-matrix-record |  |
 | [docs/dev/website-documentation-matrix -- 2026-08-26 Site-Wide Freshness Sweep (retained)](https://x64base.com/docs/dev/website-documentation-matrix/#2026-08-26-site-wide-freshness-sweep-retained) |  |  | freshness-sweep-matrix-record |  |
-| [docs/dev/website-documentation-matrix -- Per-Page and Per-Section Matrix](https://x64base.com/docs/dev/website-documentation-matrix/#per-page-and-per-section-matrix) |  |  |  |  |
+| [docs/dev/website-documentation-matrix -- Per-Page and Per-Section Matrix](https://x64base.com/docs/dev/website-documentation-matrix/#per-page-and-per-section-matrix) |  |  | website-section-matrix |  |
 | [docs/dev/website-documentation-matrix -- Website Section Matrix](https://x64base.com/docs/dev/website-documentation-matrix/#website-section-matrix) |  |  | ai-portal-matrix-record |  |
 | [docs/dev/website-documentation-matrix -- Data-Mining Feed Matrix](https://x64base.com/docs/dev/website-documentation-matrix/#data-mining-feed-matrix) |  |  |  |  |
 | [docs/dev/website-documentation-matrix -- Publication Matrix Check](https://x64base.com/docs/dev/website-documentation-matrix/#publication-matrix-check) |  |  |  |  |

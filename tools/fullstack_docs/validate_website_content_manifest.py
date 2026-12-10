@@ -97,6 +97,8 @@ def validate(manifest: Path, content_root: Path) -> list[str]:
     if phantom:
         findings.append("manifest pages missing on disk: " + ", ".join(phantom))
 
+    findings += validate_app_routes(data, content_root.parent, private_set, set(counts))
+
     measured = Counter(class_name for class_name, _path in declared)
     totals = data.get("totals") or {}
     for class_name in sorted(CLASSES):
@@ -139,6 +141,74 @@ def validate(manifest: Path, content_root: Path) -> list[str]:
     return findings
 
 
+LOCAL_ONLY_DIRS = ("reports", "retro", "lab", "portal")
+
+
+def app_routes_on_disk(site_root: Path) -> set[str]:
+    """Static app/**/page.tsx routes: pages written as code, not as MDX.
+
+    Same rule as build_website_section_matrix.app_route_of: [dynamic] segments
+    render content pages and are skipped, (group) segments are not in the URL,
+    app/page.tsx is "/", and the site's local-only directories are skipped.
+    """
+    app = site_root / "app"
+    out: set[str] = set()
+    if not app.is_dir():
+        return out
+    for page in app.rglob("page.tsx"):
+        parts = page.parent.relative_to(app).parts
+        if any(s.startswith("[") for s in parts):
+            continue
+        parts = tuple(s for s in parts if not (s.startswith("(") and s.endswith(")")))
+        route = "/".join(parts) if parts else "/"
+        if route.split("/")[0] in LOCAL_ONLY_DIRS:
+            continue
+        out.add(route)
+    return out
+
+
+def validate_app_routes(data: dict, site_root: Path, private: set, mdx_declared: set) -> list[str]:
+    """Every static app page.tsx declared exactly once under `app_routes:` (2026-12-10).
+
+    Before this, the inventory walked content/**/*.mdx only, so the home page,
+    /news, /products, /downloads and seventeen more had no classification and
+    no row; /news went three months stale with nothing to say so.
+    """
+    findings: list[str] = []
+    raw = data.get("app_routes")
+    if raw is None:
+        raw = []
+    if not isinstance(raw, list):
+        return ["app_routes must be a list"]
+    declared: list[str] = []
+    for value in raw:
+        if not isinstance(value, dict) or not isinstance(value.get("path"), str):
+            findings.append(f"invalid app_routes entry: {value!r}")
+            continue
+        if value.get("class") not in CLASSES:
+            findings.append(f"app_routes {value['path']}: unknown class {value.get('class')!r}")
+        declared.append(value["path"])
+    counts = Counter(declared)
+    dupes = sorted(r for r, n in counts.items() if n != 1)
+    if dupes:
+        findings.append("duplicate app_routes declarations: " + ", ".join(dupes))
+    both = sorted(set(counts) & mdx_declared)
+    if both:
+        findings.append("routes declared both as content pages and app_routes: " + ", ".join(both))
+    actual = app_routes_on_disk(site_root) - private
+    missing = sorted(actual - set(counts))
+    phantom = sorted(set(counts) - actual)
+    if missing:
+        findings.append("app routes missing from manifest app_routes: " + ", ".join(missing))
+    if phantom:
+        findings.append("manifest app_routes missing on disk: " + ", ".join(phantom))
+    total = (data.get("totals") or {}).get("app_routes")
+    if actual or total is not None:
+        if total != len(declared):
+            findings.append(f"total app_routes: declared {total!r} != measured {len(declared)}")
+    return findings
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, required=True)
@@ -153,7 +223,8 @@ def main() -> int:
     data = yaml.safe_load(args.manifest.read_text(encoding="utf-8"))
     print(
         "website-content-manifest: PASS -- "
-        f"{data['totals']['total']} pages classified exactly once"
+        f"{data['totals']['total']} content pages and "
+        f"{len(data.get('app_routes') or [])} app routes classified exactly once"
     )
     return 0
 

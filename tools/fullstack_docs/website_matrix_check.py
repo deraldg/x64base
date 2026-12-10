@@ -91,9 +91,32 @@ def commands(root: Path, site_root: Path) -> list[tuple[str, list[str]]]:
     ]
 
 
+def advisories(root: Path, site_root: Path) -> list[tuple[str, list[str]]]:
+    """Checks that report but never fail the matrix.
+
+    news_freshness (owner 2026-12-10): /news is fed by a hand-approved working
+    log, so a release with no entry is a reason to draft one, not to block a
+    publication. Exit 3 means behind; it prints what is newer than the log.
+    """
+    return [
+        (
+            "news_freshness",
+            [
+                sys.executable,
+                str(root / "tools" / "fullstack_docs" / "draft_news_milestones.py"),
+                "--site-root",
+                str(site_root),
+                "--engine-root",
+                str(root),
+                "--check",
+            ],
+        ),
+    ]
+
+
 def run_matrix_check(root: Path, site_root: Path, runner: Runner = subprocess.run) -> list[str]:
     failed: list[str] = []
-    for label, command in commands(root, site_root):
+    for label, command in commands(root, site_root) + advisories(root, site_root):
         result = runner(
             command,
             cwd=root,
@@ -106,8 +129,10 @@ def run_matrix_check(root: Path, site_root: Path, runner: Runner = subprocess.ru
             print(result.stdout.rstrip())
         if result.stderr:
             print(result.stderr.rstrip(), file=sys.stderr)
-        if result.returncode != 0:
+        if result.returncode != 0 and label not in {lbl for lbl, _ in advisories(root, site_root)}:
             failed.append(label)
+        elif result.returncode != 0:
+            print(f"(advisory only: {label} does not fail the matrix)")
     return failed
 
 

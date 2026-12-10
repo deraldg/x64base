@@ -22,6 +22,13 @@ and why."
 So this tool JOINS, and asserts nothing of its own:
 
     site content     content/**/*.mdx headings (H2/H3 rows; every level for slugs)
+    site app routes  app/**/page.tsx with no dynamic segment -- pages written as
+                     code (home, /news, /products, /downloads ...). One page row
+                     each, no section rows: their headings are JSX, not Markdown,
+                     and carry no derivable anchors. Classified by the manifest's
+                     `app_routes:` block (added 2026-12-10, owner-approved: the
+                     walker used to see .mdx only, so 21 routes had no row and
+                     /news went stale for three months unnoticed).
     page manifest    website_content_manifest.yaml -- the legacy class per page
     overrides        website_section_overrides_v1.yaml -- the hand-kept exceptions
     M1 table         WEBSITE_CONTENT_MANIFEST_M1_CLASSIFICATION_V1.md -- the
@@ -236,6 +243,15 @@ def _page_path(value) -> str:
 def load_manifest(path: Path) -> tuple[dict, set]:
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     pages: dict[str, dict] = {}
+    for value in data.get("app_routes") or []:
+        if not isinstance(value, dict) or not isinstance(value.get("path"), str):
+            continue
+        c = value.get("contract") or []
+        pages[value["path"]] = {
+            "class": str(value.get("class") or ""), "generator": str(value.get("generator") or ""),
+            "source": str(value.get("source") or ""), "contract": [c] if isinstance(c, str) else list(c),
+            "app": True,
+        }
     for cls, spec in (data.get("classes") or {}).items():
         for value in (spec or {}).get("pages", []):
             p = _page_path(value)
@@ -348,6 +364,36 @@ def page_source(route: str, entry: dict, ov: dict, m1: dict, fresh_auth: list[st
     return "; ".join(bits)
 
 
+HOME_ROUTE = "/"
+
+
+def app_route_of(app: Path, page: Path) -> str | None:
+    """Route of a static app/**/page.tsx, or None for a dynamic segment.
+
+    `app/page.tsx` is the home page, route "/". A path with a [segment] renders
+    content pages (already rows of their own) and is not a page of its own;
+    a (group) segment does not appear in the URL.
+    """
+    parts = page.parent.relative_to(app).parts
+    if any(s.startswith("[") for s in parts):
+        return None
+    parts = tuple(s for s in parts if not (s.startswith("(") and s.endswith(")")))
+    return "/".join(parts) if parts else HOME_ROUTE
+
+
+def published_app_routes(site: Path, private: set) -> dict[str, Path]:
+    app = site / "app"
+    pages: dict[str, Path] = {}
+    if not app.is_dir():
+        return pages
+    for p in sorted(app.rglob("page.tsx")):
+        route = app_route_of(app, p)
+        if route is None or route.split("/")[0] in LOCAL_ONLY_DIRS or route in private:
+            continue
+        pages[route] = p
+    return pages
+
+
 def published_pages(content: Path, private: set) -> dict[str, Path]:
     pages = {}
     for p in sorted(content.rglob("*.mdx")):
@@ -356,6 +402,10 @@ def published_pages(content: Path, private: set) -> dict[str, Path]:
             continue
         pages[route] = p
     return pages
+
+
+def route_url(route: str) -> str:
+    return f"{SITE_URL}/" if route == HOME_ROUTE else f"{SITE_URL}/{route}/"
 
 
 def derive(site: Path, manifest: Path = MANIFEST, overrides: Path = OVERRIDES,
@@ -370,11 +420,19 @@ def derive(site: Path, manifest: Path = MANIFEST, overrides: Path = OVERRIDES,
     rows: list[dict] = []
     seen_sections: set[str] = set()
     pages = published_pages(content, private)
+    app_pages = published_app_routes(site, private)
+    for route in sorted(set(pages) & set(app_pages)):
+        findings.append(f"route is both content/{route}.mdx and an app page.tsx: {route}")
+    for route in sorted(r for r, e in mpages.items() if e.get("app") and r not in app_pages):
+        findings.append(f"app_routes entry names no static app page.tsx: {route}")
 
     for route, path in pages.items():
         entry = mpages.get(route)
         if not entry:
             findings.append(f"unclassified page (not in the page manifest): {route}")
+            continue
+        if entry.get("app"):
+            findings.append(f"content page declared under app_routes: {route}")
             continue
         pov = ov["pages"].get(route) or {}
         cls = entry["class"]
@@ -425,11 +483,38 @@ def derive(site: Path, manifest: Path = MANIFEST, overrides: Path = OVERRIDES,
                 "last_reconciled_date": s_date or p_date,
             })
 
+    for route, path in sorted(app_pages.items(), key=lambda kv: (kv[0] != HOME_ROUTE, kv[0])):
+        if route in pages:
+            continue
+        entry = mpages.get(route)
+        if not entry or not entry.get("app"):
+            findings.append(f"unclassified app route (not in the manifest's app_routes): "
+                            f"{route} ({path.relative_to(site).as_posix()})")
+            continue
+        cls = entry["class"]
+        if cls not in LEGACY_CLASSES:
+            findings.append(f"app route with unknown class {cls!r}: {route}")
+            continue
+        pov = ov["pages"].get(route) or {}
+        kind, upd = default_kind_update(cls, bool(entry.get("generator")))
+        kind = pov.get("content_kind", kind)
+        upd = pov.get("update_by", upd)
+        src = page_source(route, entry, pov, m1, [])
+        trig = str(pov.get("stale_trigger") or STALE_TRIGGER_DEFAULT[cls])
+        for problem in _validate_values(route, "", kind, upd, src):
+            findings.append(problem)
+        rows.append({
+            "route": route, "section_anchor": "", "url": route_url(route), "level": "0",
+            "heading": "(page)", "content_kind": kind, "update_by": upd, "legacy_class": cls,
+            "source_of_record": src, "stale_trigger": trig, "freshness_contract": "",
+            "last_reconciled_commit": "", "last_reconciled_date": "",
+        })
+
     for key in sorted(ov["sections"]):
         if key not in seen_sections:
             findings.append(f"override points at a section that no longer exists: {key}")
     for route in sorted(ov["pages"]):
-        if route not in pages:
+        if route not in pages and route not in app_pages:
             findings.append(f"override points at a page that is not published: {route}")
     return rows, findings
 

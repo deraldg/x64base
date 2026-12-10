@@ -15,7 +15,7 @@ candidate_feeds:
 generated_at: "2026-12-07"
 spine: simplex_duplex_direction_gates   # S-impl | S-rep | D-man | WO
 site_root: x64base-site/content
-totals: {generated: 8, derived: 41, maintained: 78, maintained_current: 9, reported: 5, static: 20, total: 161}
+totals: {generated: 8, derived: 41, maintained: 78, maintained_current: 9, reported: 5, static: 20, total: 161, app_routes: 17}
 publication_check:
   runner: tools/fullstack_docs/website_matrix_check.py
   required_gates:
@@ -30,6 +30,31 @@ publication_check:
 private:
   - portal/overview
   - portal/schemas
+# Pages written as CODE (app/**/page.tsx with no [dynamic] segment), not as MDX.
+# Added 2026-12-10 on owner approval: the inventory used to walk content/**/*.mdx
+# only, so these routes had no class and no matrix row, and /news went three
+# months stale with nothing to say so. `total` above counts content pages only;
+# `app_routes` counts this list. Local-only app routes (reports, retro, portal,
+# lab) are skipped here as they are for content. Same fields as a class entry,
+# plus `class`. `site:` paths are in the site tree; the rest are in this tree.
+app_routes:
+  - {path: /, class: maintained_current, source: "site:app/page.tsx (proof points, product cards, recent runtime proofs); site:public/artifacts/documentation-progress-v1.json (shared banner); labtalk/registries/projects.yaml"}
+  - {path: about, class: maintained, source: "site:content/about (the index lists its pages)"}
+  - {path: brand, class: maintained, source: "site:content/brand (the index lists its pages)"}
+  - {path: challenge, class: maintained, source: "docs/maintenance/MEMO_OBJECT_CHALLENGE_LANE_V1.md"}
+  - {path: contact, class: static}
+  - {path: docs, class: maintained, source: "site:config/sidebars.ts (docs index cards and quick links)"}
+  - {path: downloads, class: maintained_current, source: "site:public/downloads/current; docs/manuals/developer/README.md; git tags (release builds)"}
+  - {path: licensing, class: maintained, source: "LICENSE"}
+  - {path: lms-architecture, class: static}
+  - {path: lms-proposal, class: static}
+  - {path: memory, class: maintained, source: "site:content/memory (the index lists its pages)"}
+  - {path: news, class: maintained_current, generator: tools/fullstack_docs/draft_news_milestones.py, source: "site:content/news/milestones.json (working log); site:content/news/announcements; release tags; lanes closed in docs/ai-friendly/AI_INTERACTION_INTAKE_QUEUE_V1.md"}
+  - {path: news/announcements, class: maintained_current, generator: tools/fullstack_docs/draft_news_milestones.py, source: "site:content/news/announcements; site:content/news/milestones.json (working log)"}
+  - {path: news/press-releases, class: static}
+  - {path: products, class: derived, generator: "site:app/products/page.tsx (walks content/products/*.mdx at build)", source: "site:content/products"}
+  - {path: schemas, class: maintained, source: "labtalk/registries; docs/database"}
+  - {path: search, class: generated, generator: "site build (pagefind index)", source: "every published page"}
 classes:
   generated:
     direction: S-impl

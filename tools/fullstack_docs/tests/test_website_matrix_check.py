@@ -25,7 +25,8 @@ class WebsiteMatrixCheckTests(unittest.TestCase):
         failed = MODULE.run_matrix_check(Path("C:/ccode"), Path("D:/site"), passing)
         self.assertEqual([], failed)
         joined = [" ".join(command) for command in seen]
-        self.assertEqual(6, len(joined))
+        self.assertEqual(7, len(joined))
+        self.assertTrue(any("draft_news_milestones.py" in command and "--check" in command for command in joined))
         self.assertTrue(any("docpush_preflight.py" in command for command in joined))
         self.assertTrue(any("validate_website_content_manifest.py" in command for command in joined))
         self.assertTrue(any("fn-check" in command for command in joined))
@@ -45,6 +46,14 @@ class WebsiteMatrixCheckTests(unittest.TestCase):
             Path("C:/ccode"), Path("D:/site"), with_stale_help
         )
         self.assertEqual(["fullstack_publication_entry"], failed)
+
+    def test_news_freshness_is_advisory(self) -> None:
+        def news_behind(command: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+            if any("draft_news_milestones.py" in token for token in command):
+                return subprocess.CompletedProcess(command, 3, "news-freshness: BEHIND\n", "")
+            return subprocess.CompletedProcess(command, 0, "PASS\n", "")
+
+        self.assertEqual([], MODULE.run_matrix_check(Path("C:/ccode"), Path("D:/site"), news_behind))
 
 
 if __name__ == "__main__":

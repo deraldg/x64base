@@ -14,6 +14,8 @@
 # The 15 formerly UNSOURCED pages: sources proposed 2026-12-07, owner accepted 2026-12-07
 # (may revise); two of them made static.
 # News announcements are historical records: static/manual by owner ruling 2026-12-07.
+# The /news and /news/announcements INDEX pages are not: owner 2026-12-10, dynamic and
+# maintained, fed by the working log and drafted by tools/fullstack_docs/draft_news_milestones.py.
 #
 # First cut 2026-12-07 (AIF-033 M2), review-needed. Page sources below were proposed by
 # reading each page: the repo paths the page itself cites, or the lane document that
@@ -173,6 +175,10 @@ pages:
     source_of_record: "tools/memory/consolidate.py"   # paths the page cites (1)
   memory/team-model:
     source_of_record: "docs/maintenance/AI_SESSION_COORDINATION_PROTOCOL_V1.md"   # lane/source owning the subject
+  news:   # app route (app/news/page.tsx); owner approved 2026-12-10
+    stale_trigger: "a release tag or a landed intake-queue status newer than the newest working-log entry (draft_news_milestones.py --check exits 3)"
+  news/announcements:   # app route; same feeds as /news
+    stale_trigger: "a release tag or a landed intake-queue status newer than the newest working-log entry (draft_news_milestones.py --check exits 3)"
   news/announcements/a-table-of-databases:
     content_kind: static
     update_by: manual
