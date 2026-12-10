@@ -3,44 +3,47 @@
   "status": "assembled-candidate",
   "proof_label": "generated-reviewed",
   "note": "Latest manifest-driven ASSEMBLED build of the developer manual, regenerated from source by tools/manualgen/assemble_manual.py. This is a candidate build; the gated 'accepted' manual (developer_manual_publication_v1.md) remains the reviewed baseline.",
-  "generated_on": "2026-12-09",
-  "generated_utc": "2026-12-09T05:41:12Z",
-  "source_commit": "660948d5d",
+  "generated_on": "2026-12-10",
+  "generated_utc": "2026-12-10T00:18:03Z",
+  "source_commit": "09adad973",
   "source_commit_role": "repository-head-context-only",
-  "source_state": "assembled-candidate-from-clean-checkout-of-source-commit",
-  "source_assembly_sha256": "59BAA6E1DB444809665F6F31EFF7F41AE331E1E34CA769AADB95AB3D84880FA7",
-  "source_assembly_report_sha256": "234A39D0296E8EDBF4616E05DEA8F31B4B57034F74AB244D757A27A99E73E909",
+  "source_state": "assembled-candidate-from-clean-checkout-of-source-commit-plus-public-redaction-fix",
+  "source_assembly_sha256": "E713F7321D8CBF5D429C857B29AACB734AD552EE2CD1343D3DF8F43D18578B95",
+  "source_assembly_report_sha256": "6A61C17532D7092AEFDD1E203402BF13B1EF7D306F65894C75D2343F3C95E6E4",
   "format_freshness": "PASS_ALL_FORMATS_AT_OR_AFTER_MARKDOWN",
   "counts": {
-    "parts": 84,
+    "parts": 85,
     "greenfield_generated": 8,
     "command_pages_bound": 191,
     "functions_harvested": 80,
-    "diagrams_bound": 11,
-    "headings": 2853
+    "diagrams_bound": 34,
+    "figures_placed": 43,
+    "figures_refused": 0,
+    "headings": 2888
   },
-  "total_lines": 33900,
+  "total_lines": 34471,
   "drift_gate": "tools/manualgen/check_manual_drift.py",
   "assembler": "manual-assembler/0.1.0 (MANUAL-ASSEMBLY M3)",
   "artifacts": [
     {
       "file": "developer-manual-latest.md",
       "route": "/downloads/current/developer-manual-latest.md",
-      "bytes": 1167482,
-      "sha256": "59BAA6E1DB444809665F6F31EFF7F41AE331E1E34CA769AADB95AB3D84880FA7"
+      "bytes": 1213585,
+      "sha256": "E713F7321D8CBF5D429C857B29AACB734AD552EE2CD1343D3DF8F43D18578B95"
     },
     {
       "file": "developer-manual-latest.pdf",
       "route": "/downloads/current/developer-manual-latest.pdf",
-      "bytes": 21586655,
-      "sha256": "8085142F7413220CF4D6DE91D03853108BBD8915AD9FC6AB17E1D421A3859D2C"
+      "bytes": 23720000,
+      "sha256": "0AA9F1FB7D9E13B43293AA3A492F2AC185F1311991CA766E806701A8947CF7DB"
     },
     {
       "file": "developer-manual-latest.html",
       "route": "/downloads/current/developer-manual-latest.html",
-      "bytes": 1823805,
-      "sha256": "7E82751036F14A79503212D43E91F59FBE9712498788DFC224ACA814A3FD1E08"
+      "bytes": 3684729,
+      "sha256": "10F9FF3DA0B78DDBC9629184F0E3153342B663847E6F5B69D8B2C9BD0127CF5E"
     }
   ],
-  "assembler_note": "Manual content is exactly source commit 660948d5d. The assembler also carried the title-table change committed next as 5fc8457c4 (the two command-page counts, this build and the accepted baseline, labelled apart)."
+  "figure_print_check": "PASS (43 checked, 0 failed)",
+  "assembler_note": "Manual content is exactly source commit 09adad973, assembled with --public from a clean detached checkout and printed by Chromium 161. The public redaction step also carried two rules not yet committed at build time (tools/manualgen/assemble_manual.py: program-files, table-br), added because the site's public-content guard refused drive-letter Program Files paths and <br> in table rows; they change only the public copy, never the source."
 }
