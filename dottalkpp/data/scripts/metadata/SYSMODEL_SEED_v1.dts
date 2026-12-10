@@ -5,13 +5,13 @@
 && runs, plans, or found and has not rostered.
 &&
 &&   TIER    default | deep | embed | none
-&&   STATE   live (pulled and in use) | planned | found | retire
+&&   STATE   live (pulled and in use) | planned | found | retire | removed
 &&   OSI     T when the license is OSI open source (house rule: students can
 &&           reproduce everything with free, open tools)
 &&   DIGEST  first 12 hex of the Ollama manifest digest; blank until pulled
 &&
-&& V1 is hand-entered 2026-12-10 from the O0 measurement and the Ollama library
-&& pages. The CSV is the reviewable source; the x64 table is what DotTalk++ and
+&& V1 is hand-entered 2026-12-10 from the O0 measurement, the Ollama library
+&& pages and the 2026-12-10 pull (ollama list). The CSV is the reviewable source; the x64 table is what DotTalk++ and
 && SQLsel query. Every row's CREDIT line is the model's credit.
 &&
 && EXPECTED AFTER RUN: SYSMODEL 6 records.
