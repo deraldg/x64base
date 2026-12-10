@@ -4,7 +4,8 @@
 # layer: tool
 # owns: keeping the site's News working log current -- drafts candidate milestones
 #       from release tags, intake-queue status changes and board hand-offs; appends
-#       only owner-approved entries; reports when News has fallen behind
+#       only owner-approved, anchored entries to the accomplishments ledger;
+#       reports when News has fallen behind
 # project: project.x64base.runtime
 # lane: full_stack_documentation
 # owner: member.derald
@@ -21,7 +22,7 @@ tags went by, and the matrix could not say so because it never saw the page.
 
 WHAT IT DOES. Three modes, none of which publishes anything:
 
-  draft    (default) Read the evidence newer than the newest working-log entry
+  draft    (default) Read the evidence newer than the newest ledger entry
            and write a review file of CANDIDATE milestones, every one with
            "approve": false, to tmp/news_drafts/ (gitignored). Evidence:
              - release tags (git for-each-ref), grouped so the -lmdb / -nolmdb
@@ -37,14 +38,18 @@ WHAT IT DOES. Three modes, none of which publishes anything:
            for the owner or an AI to rewrite in the house voice, not copy.
 
   approve  --approve FILE: append every candidate marked "approve": true to the
-           site's milestones.json (the site WORKING TREE; nothing is committed).
-           Enforces the feed's own rules: date/title/summary required, href must
-           be a page the site has, and no internal lane numbers (AIF-/OI-/R-nnn)
-           or source paths in the text -- the feed's $comment says those belong
-           in the working record, not on the page.
+           accomplishments ledger (the SYSACCOMP / SYSACCANCH import CSVs, see
+           accomplishments.py), then reseed the tables, check every anchor and
+           re-export the JSON the site derives from. Nothing is committed.
+           Enforces: date/title/summary required, at least one anchor (the
+           evidence the draft found, which the reviewer may edit), href must be
+           a page the site has, and no internal lane numbers (AIF-/OI-/R-nnn) or
+           source paths in the text -- those belong in the anchors, not the page.
+           Changed 2026-12-10 (owner rulings): approve used to write the site's
+           milestones.json and drop the evidence; the anchors are now kept.
 
   check    --check: list the release tags and landed intake changes newer than
-           the newest working-log entry. Exit 3 if there are any (advisory, like
+           the newest ledger entry. Exit 3 if there are any (advisory, like
            handoff_status.py), 0 if News is current, 2 on error.
 
 The site's matrix row for /news names this tool as its generator and this check
@@ -64,7 +69,6 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 QUEUE = "docs/ai-friendly/AI_INTERACTION_INTAKE_QUEUE_V1.md"
-FEED_REL = Path("content") / "news" / "milestones.json"
 DRAFT_DIR = ROOT / "tmp" / "news_drafts"
 
 # A status that says the work landed. Anything else (CLAIMED, SCOPING, PLAN ONLY,
@@ -82,18 +86,21 @@ SOURCE_PATH = re.compile(r"\b[\w.-]+/[\w./-]+\.(?:cpp|hpp|h|py|ps1|mjs|ts|tsx|ya
 
 
 # --------------------------------------------------------------------------
-# Feed
+# Ledger
 # --------------------------------------------------------------------------
-def load_feed(site: Path) -> dict:
-    return json.loads((site / FEED_REL).read_text(encoding="utf-8"))
+def _ledger():
+    spec = importlib.util.spec_from_file_location("accomplishments", HERE / "accomplishments.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 
-def newest_date(feed: dict) -> str:
-    dates = [i.get("date", "") for i in feed.get("items", []) if isinstance(i, dict)]
-    dates = [d for d in dates if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d or "")]
-    if not dates:
-        raise SystemExit("draft_news_milestones: the working log has no dated entry")
-    return max(dates)
+def newest_date(engine: Path) -> str:
+    return _ledger().newest_date(engine)
+
+
+def slug(title: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:40].rstrip("-")
 
 
 def site_routes(site: Path) -> set[str]:
@@ -225,7 +232,8 @@ def candidates(tags: list[dict], intake: list[dict]) -> list[dict]:
             "approve": False, "date": g["date"],
             "title": f"DRAFT -- release {g['key']}",
             "summary": f"DRAFT -- rewrite before approving. Tagged: {', '.join(g['tags'])}. {_clip(what)}",
-            "href": "/downloads", "tag": "release",
+            "href": "/downloads", "tag": "release", "state": "runtime_observed",
+            "anchors": [{"akind": "tag", "repo": "ccode", "ref": t, "shown": True} for t in g["tags"]],
             "evidence": {"tags": g["tags"], "subjects": g["subjects"]},
         })
     for e in intake:
@@ -236,7 +244,9 @@ def candidates(tags: list[dict], intake: list[dict]) -> list[dict]:
             "title": f"DRAFT -- {_clip(e['source'], 90)}",
             "summary": f"DRAFT -- rewrite before approving (no lane numbers on the page). "
                        f"Status now: {_clip(e['status'])}",
-            "tag": "engine",
+            "tag": "engine", "state": "source_defined",
+            "anchors": [{"akind": "commit", "repo": "ccode", "ref": e["commit"][:9], "shown": True,
+                         "note": "the commit that changed the status; replace it with the commit that did the work"}],
             "evidence": {"intake_row": e["key"], "commit": e["commit"],
                          "status_before": _clip(e["first_status"]), "status_now": _clip(e["status"], 400),
                          "route": _clip(e["route"], 300)},
@@ -250,8 +260,9 @@ def render_md(since: str, cands: list[dict], intake: list[dict], board: list[dic
         "",
         "Candidates are in the JSON beside this file, every one `\"approve\": false`.",
         "Rewrite the title and summary in the house voice (say what was demonstrated;",
-        "no lane numbers or source paths), set `\"approve\": true` on the ones to keep,",
-        "then run `draft_news_milestones.py --approve <json> --site-root <site>`.",
+        "no lane numbers or source paths), check each `anchors` entry (a commit, tag or",
+        "regression spec a reader can verify; at least one), set `\"approve\": true` on",
+        "the ones to keep, then run `draft_news_milestones.py --approve <json> --site-root <site>`.",
         "",
         f"## Candidates ({len(cands)})",
         "",
@@ -273,7 +284,7 @@ def render_md(since: str, cands: list[dict], intake: list[dict], board: list[dic
 # --------------------------------------------------------------------------
 # Approve
 # --------------------------------------------------------------------------
-def validate_entry(c: dict, routes: set[str]) -> list[str]:
+def validate_entry(c: dict, routes: set[str], states: set[str] | None = None) -> list[str]:
     where = f"{c.get('date', '?')} {str(c.get('title', '?'))[:50]}"
     problems = []
     for key in ("date", "title", "summary"):
@@ -292,60 +303,106 @@ def validate_entry(c: dict, routes: set[str]) -> list[str]:
     if href is not None:
         if not isinstance(href, str) or (href.rstrip("/") or "/") not in routes:
             problems.append(f"{where}: href {href!r} is not a page on this site")
-    if "tag" in c and not isinstance(c["tag"], str):
-        problems.append(f"{where}: tag must be a string")
+    L = _ledger()
+    kind = c.get("tag", "")
+    if kind not in L.KINDS:
+        problems.append(f"{where}: tag {kind!r} is not a ledger kind {sorted(L.KINDS)}")
+    if states is not None and c.get("state") not in states:
+        problems.append(f"{where}: state {c.get('state')!r} is not a proofs.yaml proof state")
+    anchors = c.get("anchors")
+    if not isinstance(anchors, list) or not anchors:
+        problems.append(f"{where}: no anchors; every entry needs a commit, tag or spec a reader can check")
+    else:
+        for a in anchors:
+            if not isinstance(a, dict) or a.get("akind") not in L.AKINDS or not a.get("ref"):
+                problems.append(f"{where}: anchor {a!r} needs akind in {sorted(L.AKINDS)} and a ref")
+            elif a["akind"] in ("commit", "tag") and a.get("repo") not in L.REPOS:
+                problems.append(f"{where}: anchor {a['ref']} needs repo in {sorted(L.REPOS)}")
     return problems
 
 
-def approve(site: Path, draft: Path, dry_run: bool) -> int:
+def to_rows(c: dict) -> tuple[dict, list[dict]]:
+    acc_id = f"acc.{c['date'].replace('-', '')}.{slug(c['title'])}"
+    entry = {"ACC_ID": acc_id, "ACC_DATE": c["date"].replace("-", ""), "KIND": c["tag"],
+             "STATE": c["state"], "TITLE": c["title"], "HREF": c.get("href") or "",
+             "WRITEUP": c.get("writeup") or "", "NOTE": c.get("note") or "", "SUMMARY": c["summary"]}
+    anchors = [{"ACC_ID": acc_id, "AKIND": a["akind"],
+                "REPO": a.get("repo", "") if a["akind"] in ("commit", "tag") else "",
+                "REF": a["ref"], "SHOWN": "T" if a.get("shown", True) else "F",
+                "NOTE": a.get("note", "")} for a in c["anchors"]]
+    return entry, anchors
+
+
+def approve(engine: Path, site: Path, draft: Path, dry_run: bool,
+            exe: Path | None = None, reseed: bool = True) -> int:
     cands = json.loads(draft.read_text(encoding="utf-8")).get("candidates", [])
     chosen = [c for c in cands if c.get("approve") is True]
     if not chosen:
-        print("draft_news_milestones: nothing marked \"approve\": true; feed unchanged")
+        print("draft_news_milestones: nothing marked \"approve\": true; ledger unchanged")
         return 0
+    L = _ledger()
+    states, _ = L.proof_vocab(engine)
     routes = site_routes(site)
-    problems = [p for c in chosen for p in validate_entry(c, routes)]
-    feed = load_feed(site)
-    have = {(i.get("date"), i.get("title")) for i in feed["items"]}
-    dupes = [c for c in chosen if (c["date"], c["title"]) in have]
-    problems += [f"{c['date']} {c['title'][:50]}: already in the feed" for c in dupes]
+    problems = [p for c in chosen for p in validate_entry(c, routes, states)]
     if problems:
         print("draft_news_milestones: refusing to append --")
         for p in problems:
             print(f"  - {p}")
         return 2
-    keep = ("date", "title", "summary", "href", "tag")
-    new = [{k: c[k] for k in keep if k in c and c[k] not in (None, "")} for c in chosen]
-    feed["items"] = sorted(feed["items"] + new, key=lambda i: i["date"], reverse=True)
-    rendered = json.dumps(feed, indent=2, ensure_ascii=False) + "\n"
+    rows = [to_rows(c) for c in chosen]
+    ledger = L.read_csv(engine / L.SCRIPTS_REL / L.ACC_CSV, L.ACC_COLS)
+    have_ids = {r["ACC_ID"] for r in ledger}
+    have_dt = {(r["ACC_DATE"], r["TITLE"]) for r in ledger}
+    dupes = [e for e, _ in rows if e["ACC_ID"] in have_ids or (e["ACC_DATE"], e["TITLE"]) in have_dt]
+    if dupes:
+        print("draft_news_milestones: refusing to append --")
+        for e in dupes:
+            print(f"  - {e['ACC_ID']}: already in the ledger")
+        return 2
+    n = len(rows)
     if dry_run:
-        print(f"draft_news_milestones: would append {len(new)} entr{'y' if len(new) == 1 else 'ies'} "
-              f"to {site / FEED_REL}")
+        print(f"draft_news_milestones: would append {n} entr{'y' if n == 1 else 'ies'} to the ledger")
         return 0
-    (site / FEED_REL).write_text(rendered, encoding="utf-8", newline="\n")
-    print(f"draft_news_milestones: appended {len(new)} to {site / FEED_REL} (working tree only)")
+    L.append(engine, [e for e, _ in rows], [a for _, aa in rows for a in aa])
+    print(f"draft_news_milestones: appended {n} to {L.SCRIPTS_REL / L.ACC_CSV} (working tree only)")
+    if not reseed:
+        return 0
+    for mode in ("seed", "check", "export"):
+        argv = [mode, "--root", str(engine), "--site-root", str(site)] if mode == "check" \
+            else [mode, "--root", str(engine)]
+        if exe is not None:
+            argv += ["--exe", str(exe)]
+        rc = L.main(argv)
+        if rc != 0:
+            print(f"draft_news_milestones: accomplishments.py {mode} exited {rc}; the CSVs are appended, fix and rerun")
+            return rc
+    print("  next: in the site, npm run derive:accomplishments (copies the export)")
     return 0
 
 
 # --------------------------------------------------------------------------
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--site-root", required=True, type=Path)
+    ap.add_argument("--site-root", type=Path, help="site checkout (required with --approve)")
     ap.add_argument("--engine-root", type=Path, default=ROOT)
-    ap.add_argument("--since", help="YYYY-MM-DD; default the newest working-log date")
+    ap.add_argument("--since", help="YYYY-MM-DD; default the newest ledger date")
     ap.add_argument("--out", type=Path, default=DRAFT_DIR)
     ap.add_argument("--no-board", action="store_true", help="skip the BBS read (no engine run)")
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true")
     mode.add_argument("--approve", type=Path, metavar="DRAFT_JSON")
     ap.add_argument("--dry-run", action="store_true", help="with --approve: validate, write nothing")
+    ap.add_argument("--no-reseed", action="store_true", help="with --approve: append the CSVs only")
+    ap.add_argument("--exe", type=Path, help="engine for the reseed (default accomplishments.py's)")
     a = ap.parse_args(argv)
 
-    site, engine = a.site_root.resolve(), a.engine_root.resolve()
+    engine = a.engine_root.resolve()
     try:
         if a.approve:
-            return approve(site, a.approve, a.dry_run)
-        since = a.since or newest_date(load_feed(site))
+            if not a.site_root:
+                ap.error("--approve needs --site-root (hrefs are checked against its pages)")
+            return approve(engine, a.site_root.resolve(), a.approve, a.dry_run, a.exe, not a.no_reseed)
+        since = a.since or newest_date(engine)
         tags = tag_evidence(engine, since)
         intake = intake_evidence(engine, since)
         if a.check:
@@ -353,13 +410,13 @@ def main(argv=None) -> int:
             if not tags and not landed:
                 print(f"news-freshness: CURRENT -- nothing tagged or landed after {since}")
                 return 0
-            print(f"news-freshness: BEHIND -- newest working-log entry is {since}; since then "
+            print(f"news-freshness: BEHIND -- newest ledger entry is {since}; since then "
                   f"{len(tags)} release(s) and {len(landed)} landed intake change(s):")
             for g in tags:
                 print(f"  - {g['date']} release {g['key']} ({', '.join(g['tags'])})")
             for e in landed:
                 print(f"  - {e['date']} {e['key']}: {_clip(e['status'], 100)}")
-            print("  draft candidates: python tools/fullstack_docs/draft_news_milestones.py --site-root <site>")
+            print("  draft candidates: python tools/fullstack_docs/draft_news_milestones.py")
             return 3
         board, note = ([], "skipped (--no-board)") if a.no_board else board_evidence(engine, since)
         cands = candidates(tags, intake)
