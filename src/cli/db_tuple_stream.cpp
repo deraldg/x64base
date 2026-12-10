@@ -20,6 +20,8 @@
 #endif
 
 #include "xbase.hpp"
+#include "cdx/cdx_meta.hpp"
+#include "xindex/lmdb_key.hpp"   // KEY_FORMAT 3 recno encoding
 #include "workareas.hpp"
 #include "tuple_builder.hpp"
 
@@ -77,17 +79,11 @@ static inline std::filesystem::path lmdb_envdir_from_cdx(const std::filesystem::
     return p;
 }
 
-static inline uint64_t read_le_u64(const void* p) {
-    const unsigned char* b = static_cast<const unsigned char*>(p);
-    uint64_t v = 0;
-    v |= (uint64_t)b[0];
-    v |= (uint64_t)b[1] << 8;
-    v |= (uint64_t)b[2] << 16;
-    v |= (uint64_t)b[3] << 24;
-    v |= (uint64_t)b[4] << 32;
-    v |= (uint64_t)b[5] << 40;
-    v |= (uint64_t)b[6] << 48;
-    v |= (uint64_t)b[7] << 56;
+// The stored record number: 8 bytes, big-endian since KEY_FORMAT 3
+// (xindex/lmdb_key.hpp is the one encoder).
+static inline uint64_t read_recno8(const void* p) {
+    std::uint64_t v = 0;
+    (void)xindex::lmdbkey::decode_recno(p, 8, v);
     return v;
 }
 
@@ -108,6 +104,16 @@ static bool collect_lmdb_cdx_recnos(const std::string& cdxPathStr,
     const std::filesystem::path cdxPath(cdxPathStr);
     const std::filesystem::path envDir = lmdb_envdir_from_cdx(cdxPath);
     if (!file_exists(envDir / "data.mdb")) return false;
+
+    // This reader opens the env itself, beside openCdx, so it applies the same
+    // two refusals: an env in an older key format (its record numbers are in
+    // the old byte order) or built on another kind of machine is not read.
+    // Returning false falls back to the non-LMDB path.
+    {
+        const auto meta = xindex::cdxmeta::read_meta(cdxPathStr);
+        if (!meta || meta->key_format < xindex::lmdbkey::kKeyFormat) return false;
+        if (!meta->lmdb_host.empty() && meta->lmdb_host != xindex::lmdbkey::host_stamp()) return false;
+    }
 
     MDB_env* env = nullptr;
     MDB_txn* txn = nullptr;
@@ -172,19 +178,15 @@ static bool collect_lmdb_cdx_recnos(const std::string& cdxPathStr,
     while (rc == MDB_SUCCESS) {
         uint64_t rn64 = 0;
 
-        // Preferred layout: value is LE recno.
+        // Preferred layout: the value is the 8-byte recno. The 4-byte LE
+        // value of a pre-RECNO64 env cannot reach here: such an env has no
+        // KEY_FORMAT 3 stamp and was refused above.
         if (v.mv_size == 8) {
-            rn64 = read_le_u64(v.mv_data);
-        } else if (v.mv_size == 4) {
-            const unsigned char* b = static_cast<const unsigned char*>(v.mv_data);
-            rn64 = (uint64_t)b[0]
-                 | ((uint64_t)b[1] << 8)
-                 | ((uint64_t)b[2] << 16)
-                 | ((uint64_t)b[3] << 24);
+            rn64 = read_recno8(v.mv_data);
         } else if (k.mv_size >= 8) {
             // Fallback: composite key encodes trailing recno.
             const unsigned char* b = static_cast<const unsigned char*>(k.mv_data);
-            rn64 = read_le_u64(b + (k.mv_size - 8));
+            rn64 = read_recno8(b + (k.mv_size - 8));
         }
 
         if (rn64 > 0 && rn64 <= recCount) {

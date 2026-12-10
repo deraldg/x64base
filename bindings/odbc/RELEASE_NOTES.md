@@ -4,6 +4,23 @@ Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
 ## Unreleased (after 0.3.4; version not bumped)
 
+**Changed (lmdb flavor): LMDB indexes move to key format 3 -- REBUILD ONCE.**
+Owner ruling 2026-12-09 (AIF-186). Records with equal keys now come back in
+record order; before, the record number at the end of each LMDB key was
+little-endian, so a tag walked 256 before 1 (measured: 301, 256, 1, 257, 2 ...
+ending on 255). The record number is now big-endian, the sidecar says
+`KEY_FORMAT=3` and `LMDB_HOST=le64` (the machine that built it), and a container
+in an older format, or from another kind of machine, is refused with "run
+BUILDLMDB". **Upgrade step on every machine (Grimwood, the Surface) and for
+both the CLI and this driver:** open each table with an LMDB index in the new
+CLI and run `BUILDLMDB YES` once. An OLDER binary -- including an installed
+0.3.x driver -- refuses a format-3 index with "needs a rebuild: rows were
+recovered without index maintenance" (that is the guard, not a crash
+recovery); do not run old and new binaries against the same data. If an old
+binary's BUILDLMDB runs, it rebuilds the index in the old format, and the new
+binary then refuses until rebuilt again. The nolmdb flavor does not read LMDB
+and is unaffected. Test `dottalkpp_lmdb_key_format_test`.
+
 **Changed: extra decimals round, with a warning.** Owner ruling 2026-12-09.
 A number written with more decimals than its N or F field holds is rounded
 half away from zero, the same rule as the CLI (engine 2179d6054), instead of

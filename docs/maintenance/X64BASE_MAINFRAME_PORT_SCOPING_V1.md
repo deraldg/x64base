@@ -135,6 +135,36 @@ is missing is **one** shared header so that a dozen local `le16`s become one.
 
 ---
 
+### 2.5 LMDB indexing audit (2026-12-09, owner question) and KEY_FORMAT 3
+
+Asked by the owner after hitting byte order in LMDB before. Measured on
+Windows x86-64, Release.
+
+- **Key text (KEY_FORMAT 2):** built from decimal text, fixed width; the same
+  bytes and the same order on every CPU. Safe.
+- **LMDB integer modes:** no `MDB_INTEGERKEY`, `MDB_INTEGERDUP` or custom
+  comparator anywhere; LMDB compares raw bytes only. Safe.
+- **Record number suffix and value:** explicit little-endian in all three
+  builders (portable bytes) -- but LMDB compares left to right, so equal keys
+  ordered by the record number's LOW byte. Measured: 300 rows keyed "B" plus one
+  keyed "A" walked 301, 256, 1, 257, 2 and ended on 255. **A live x86 bug, not a
+  portability bug.** Fixed: big-endian (`lmdbkey::encode_recno`), `KEY_FORMAT=3`,
+  older containers refused until BUILDLMDB (owner "yes", 2026-12-09).
+- **`LmdbBackend`** (SET LMDB order type, smoke test only) memcpy'd a host
+  uint64: host order. Fixed to the same codec.
+- **`data.mdb` itself** is in the builder's byte order and word size (LMDB's
+  own page format). Now stamped `LMDB_HOST` in the sidecar; a different stamp is
+  refused by name with "run BUILDLMDB to rebuild it here", and an LMDB open
+  failure says the same (ruling M-d: platform-local, rebuild, never convert).
+- **Older binaries** accept any `KEY_FORMAT >= 2` and would decode the new
+  record numbers wrongly with no error, so a format-3 sidecar always carries
+  `NEEDS_REBUILD=1`, the one refusal they honour; from format 3 the real WM-14
+  mark is `REBUILD_REQUIRED`. Measured: the pre-change build refuses a format-3
+  index.
+
+Upgrade: `BUILDLMDB YES` once per LMDB-indexed table, per machine, in the new
+binary (ODBC release notes, Unreleased).
+
 ## 3. Character sets and code pages
 
 **Linux on IBM Z: no charset work.** Linux on s390x is ASCII/UTF-8 like any

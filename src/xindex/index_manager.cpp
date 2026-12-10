@@ -220,6 +220,18 @@ bool IndexManager::openCdx(const std::string& cdx_container_path,
     } else {
         cdxmeta::MetaRecord fresh{};
         fresh.table = identity;
+        // A brand-new container (no env file yet) holds no old keys, so it is
+        // born at the current key format and stamped with this machine. One
+        // whose env already exists keeps format 1 and is checked below.
+        {
+            const fs::path env_probe =
+                dottalk::paths::resolve_lmdb_env_for_cdx(fs::path(cdx_container_path));
+            std::error_code ec;
+            if (!fs::exists(env_probe / "data.mdb", ec)) {
+                fresh.key_format = lmdbkey::kKeyFormat;
+                fresh.lmdb_host  = lmdbkey::host_stamp();
+            }
+        }
 
         if (!cdxmeta::write_meta(cdx_container_path, fresh, &meta_err)) {
             if (err) *err = "openCdx: failed to write metadata: " + meta_err;
@@ -237,13 +249,30 @@ bool IndexManager::openCdx(const std::string& cdx_container_path,
         return false;
     }
 
+    // LMDB_HOST (AIF-186 ruling M-d). data.mdb is in the byte order and word
+    // size of the machine that built it; a copy from another kind of machine is
+    // refused here, by name, rather than failing inside LMDB or being misread.
+    // Containers are platform-local: rebuild on the target, never convert.
+    if (meta.has_value() && !meta->lmdb_host.empty() &&
+        meta->lmdb_host != lmdbkey::host_stamp()) {
+        if (err) {
+            *err = "openCdx: the LMDB index of " + area_.filename() +
+                   " was built on a different kind of machine (" + meta->lmdb_host +
+                   ", this one is " + lmdbkey::host_stamp() +
+                   "); LMDB files are specific to the CPU, so run BUILDLMDB to rebuild it here";
+        }
+        return false;
+    }
+
     auto b = std::make_unique<CdxBackend>(area_, cdx_container_path);
 
     if (!b->open(env_path.string())) {
         if (err) {
             *err = "openCdx: backend open() failed"
                    " [container=" + container_path.string() +
-                   ", env=" + env_path.string() + "]";
+                   ", env=" + env_path.string() + "]"
+                   " -- if this index was copied from another machine, LMDB files"
+                   " are specific to the CPU: run BUILDLMDB to rebuild it here";
         }
         return false;
     }
@@ -253,21 +282,25 @@ bool IndexManager::openCdx(const std::string& cdx_container_path,
     // so its order is wrong (-3, 10, 100, 2.5, 30, 40, 5) with no error. Its
     // sidecar has no KEY_FORMAT (1). Refuse it when any numeric field has a
     // built, non-empty tag; an env of character and date tags is unchanged.
+    //
+    // KEY FORMAT 3 (AIF-186, owner "yes" 2026-12-09): the record number at the
+    // end of EVERY key became big-endian, so equal keys come back in record
+    // order. An env below 3 with ANY built tag has the old tie order (256 before
+    // 1), so it is refused until BUILDLMDB rebuilds it, whatever the field type.
     {
         const std::uint32_t fmt = meta.has_value() ? meta->key_format : 1u;
-        if (fmt < lmdbkey::kKeyFormat) {
-            for (const auto& f : area_.fields()) {
-                if (!lmdbkey::is_numeric_type(f.type)) continue;
-                if (b->hasNonEmptyTag(f.name)) {
-                    if (err) {
-                        *err = "openCdx: the LMDB index of " + area_.filename() +
-                               " was built before numeric keys were stored in numeric order"
-                               " (tag " + f.name + "); run BUILDLMDB to rebuild it";
-                    }
-                    return false;
-                }
+        if (fmt < lmdbkey::kKeyFormat && b->anyNonEmptyTag()) {
+            if (err) {
+                *err = "openCdx: the LMDB index of " + area_.filename() +
+                       " was built before key format " +
+                       std::to_string(lmdbkey::kKeyFormat) +
+                       " (records with equal keys in record order; this one is format " +
+                       std::to_string(fmt) + "); run BUILDLMDB to rebuild it";
             }
+            return false;
         }
+        // (Format 1, numeric keys stored as text, is covered by the same test:
+        // any env below 3 with a built tag is refused, numeric or not.)
     }
 
     backend_ = std::move(b);

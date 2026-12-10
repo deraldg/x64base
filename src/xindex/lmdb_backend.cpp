@@ -9,6 +9,7 @@
 
 // src/xindex/lmdb_backend.cpp
 #include "xindex/lmdb_backend.hpp"
+#include "xindex/lmdb_key.hpp"   // KEY_FORMAT 3 recno encoding
 
 #include <lmdb.h>
 
@@ -28,18 +29,21 @@ LmdbBackend::~LmdbBackend() {
 
 // ---------------- helpers ----------------------------------------------------
 
+// The duplicate value is the record number, 8 bytes BIG-endian (the KEY_FORMAT 3
+// encoding, xindex/lmdb_key.hpp). This used to memcpy a host uint64: host byte
+// order, so a file written here was misread on the other byte order, and on
+// x86 the DUPSORT duplicates (compared as bytes) came back 256 before 1.
+// AIF-186, 2026-12-09.
 std::vector<std::uint8_t> LmdbBackend::pack_recno(RecNo rec) {
-    // store as uint64 LE, fixed 8 bytes
-    std::uint64_t v = static_cast<std::uint64_t>(rec);
-    std::vector<std::uint8_t> bytes(sizeof(v));
-    std::memcpy(bytes.data(), &v, sizeof(v));
+    std::vector<std::uint8_t> bytes(lmdbkey::kRecnoLen);
+    lmdbkey::encode_recno(static_cast<std::uint64_t>(rec), bytes.data());
     return bytes;
 }
 
 RecNo LmdbBackend::unpack_recno(const void* p, std::size_t n) {
-    if (!p || n != sizeof(std::uint64_t)) return static_cast<RecNo>(0);
+    if (!p || n != lmdbkey::kRecnoLen) return static_cast<RecNo>(0);
     std::uint64_t v = 0;
-    std::memcpy(&v, p, sizeof(v));
+    (void)lmdbkey::decode_recno(p, n, v);
     return static_cast<RecNo>(v);
 }
 

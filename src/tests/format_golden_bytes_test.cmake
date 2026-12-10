@@ -129,6 +129,9 @@ function(golden_normalize_text in_path out_var)
   string(REPLACE "${_root_native}" "<ROOT>" _t "${_t}")
   string(REPLACE "${WORK}/data" "<ROOT>" _t "${_t}")
   string(REPLACE "\\" "/" _t "${_t}")   # one path separator on every platform
+  # LMDB_HOST names the machine that built the LMDB env ("le64", "be64"):
+  # platform-local by design (AIF-186 ruling M-d), so it is not a golden byte.
+  string(REGEX REPLACE "LMDB_HOST=[A-Za-z0-9]+" "LMDB_HOST=<HOST>" _t "${_t}")
   set(${out_var} "${_t}" PARENT_SCOPE)
 endfunction()
 

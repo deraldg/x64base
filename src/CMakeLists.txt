@@ -640,6 +640,13 @@ if (BUILD_TESTING AND TARGET dottalkpp)
             "-DFIXTURES=${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/golden_formats"
             "-DSET=indexes"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/format_golden_bytes_test.cmake")
+    # AIF-186 (owner "yes" 2026-12-09): LMDB KEY_FORMAT 3 -- equal keys in
+    # record order, the LMDB_HOST stamp, and the two refusals.
+    add_test(NAME dottalkpp_lmdb_key_format_test
+      COMMAND "${CMAKE_COMMAND}"
+              "-DDOTTALKPP=$<TARGET_FILE:dottalkpp>"
+              "-DWORK=${CMAKE_BINARY_DIR}/test-work/lmdb_key_format"
+              -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/lmdb_key_format_test.cmake")
   endif()
   # The two index tests below need an index engine: the portable core presets
   # build with DOTTALK_INDEX_MODE NONE, where INX/CNX maintenance is not compiled.

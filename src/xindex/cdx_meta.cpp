@@ -9,6 +9,7 @@
 
 #include "cdx/cdx_meta.hpp"
 #include "xbase.hpp"
+#include "xindex/lmdb_key.hpp"   // host_stamp() for LMDB_HOST
 
 #include <cctype>
 #include <cstdint>
@@ -121,6 +122,8 @@ std::optional<MetaRecord> read_meta(const std::string& cdx_path, std::string* er
 
     MetaRecord m{};
     std::string line;
+    bool legacy_mark = false;    // NEEDS_REBUILD=1
+    bool rebuild_mark = false;   // REBUILD_REQUIRED=1 (format 3 and later)
 
     try {
         while (std::getline(in, line)) {
@@ -138,14 +141,19 @@ std::optional<MetaRecord> read_meta(const std::string& cdx_path, std::string* er
             else if (k == "FIELDS")       m.table.field_count  = static_cast<std::uint32_t>(std::stoul(v));
             else if (k == "HASH")         m.table.schema_hash  = static_cast<std::uint64_t>(std::stoull(normalize_unsigned_ascii_(v)));
             else if (k == "SOURCE")       m.table.source       = v;
-            else if (k == "NEEDS_REBUILD") m.needs_rebuild     = (v == "1");
+            else if (k == "NEEDS_REBUILD") legacy_mark         = (v == "1");
+            else if (k == "REBUILD_REQUIRED") rebuild_mark     = (v == "1");
             else if (k == "KEY_FORMAT")  m.key_format        = static_cast<std::uint32_t>(std::stoul(v));
+            else if (k == "LMDB_HOST")   m.lmdb_host         = v;
         }
     } catch (const std::exception& ex) {
         if (err) *err = std::string("read_meta parse error: ") + ex.what();
         return std::nullopt;
     }
 
+    // From key format 3 the WM-14 mark is REBUILD_REQUIRED, and NEEDS_REBUILD=1
+    // is always written as a guard for OLDER binaries (see write_meta).
+    m.needs_rebuild = (m.key_format >= lmdbkey::kKeyFormat) ? rebuild_mark : legacy_mark;
     return m;
 }
 
@@ -167,8 +175,23 @@ bool write_meta(const std::string& cdx_path, const MetaRecord& m, std::string* e
     out << "FIELDS="       << m.table.field_count << "\n";
     out << "HASH="         << m.table.schema_hash << "\n";
     out << "SOURCE="       << m.table.source << "\n";
-    if (m.needs_rebuild) out << "NEEDS_REBUILD=1\n";
+    // GUARD FOR OLDER BINARIES (AIF-186, KEY_FORMAT 3). A binary built before
+    // format 3 accepts any KEY_FORMAT >= 2 and decodes the record numbers in the
+    // old byte order, so it would read a format-3 env WRONG, with no error --
+    // the installed ODBC driver and another machine's older CLI included. The
+    // one refusal every such binary already honours is NEEDS_REBUILD=1, so a
+    // format-3 sidecar always carries it, and the real WM-14 mark moves to
+    // REBUILD_REQUIRED. An older binary then refuses ("run BUILDLMDB"), and if
+    // its BUILDLMDB runs it rebuilds the env in its own format -- never a
+    // silent misread in either direction.
+    if (m.key_format >= lmdbkey::kKeyFormat) {
+        out << "NEEDS_REBUILD=1\n";
+        if (m.needs_rebuild) out << "REBUILD_REQUIRED=1\n";
+    } else if (m.needs_rebuild) {
+        out << "NEEDS_REBUILD=1\n";
+    }
     if (m.key_format > 1) out << "KEY_FORMAT=" << m.key_format << "\n";
+    if (!m.lmdb_host.empty()) out << "LMDB_HOST=" << m.lmdb_host << "\n";
 
     if (!out) {
         if (err) *err = "write_meta: write failed";
@@ -206,8 +229,10 @@ bool set_key_format(const xbase::DbArea& area, const std::string& cdx_path, std:
         meta = MetaRecord{};
         meta->table = build_identity(area);
     }
-    if (meta->key_format == key_format) return true;
+    const std::string host = lmdbkey::host_stamp();
+    if (meta->key_format == key_format && meta->lmdb_host == host) return true;
     meta->key_format = key_format;
+    meta->lmdb_host  = host;
     return write_meta(cdx_path, *meta, err);
 }
 

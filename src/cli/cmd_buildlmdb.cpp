@@ -454,17 +454,11 @@ static std::vector<std::string> lmdb_read_main_keys(MDB_env* env, size_t max_key
     return out;
 }
 
-// Pack recno as 8-byte LE uint64_t
-static void pack_recno_le8(uint64_t recno, unsigned char out[8])
+// The record number as an LMDB key suffix and value: big-endian since
+// KEY_FORMAT 3, so equal keys order by record number (xindex/lmdb_key.hpp).
+static void pack_recno8(std::uint64_t recno, unsigned char out[8])
 {
-    out[0] = (unsigned char)(recno & 0xFF);
-    out[1] = (unsigned char)((recno >> 8) & 0xFF);
-    out[2] = (unsigned char)((recno >> 16) & 0xFF);
-    out[3] = (unsigned char)((recno >> 24) & 0xFF);
-    out[4] = (unsigned char)((recno >> 32) & 0xFF);
-    out[5] = (unsigned char)((recno >> 40) & 0xFF);
-    out[6] = (unsigned char)((recno >> 48) & 0xFF);
-    out[7] = (unsigned char)((recno >> 56) & 0xFF);
+    xindex::lmdbkey::encode_recno(recno, out);
 }
 
 // Build one tag from a field name (uppercase, fixed-length + recno suffix)
@@ -564,7 +558,7 @@ static bool build_tag_lmdb_from_field(xbase::DbArea& area,
                 carries_class);
         }
 
-        pack_recno_le8((uint64_t)rn, recbuf);
+        pack_recno8((uint64_t)rn, recbuf);
         keybuf.assign(stored.begin(), stored.end());
         keybuf.append(reinterpret_cast<const char*>(recbuf), 8);
 

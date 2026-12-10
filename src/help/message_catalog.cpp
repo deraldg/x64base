@@ -874,16 +874,11 @@ void write_text_seed_row(xbase::DbArea& area,
     }
 }
 
-void pack_recno_le8(std::uint64_t recno, unsigned char out[8])
+// The record number as an LMDB key suffix and value: big-endian since
+// KEY_FORMAT 3, so equal keys order by record number (xindex/lmdb_key.hpp).
+static void pack_recno8(std::uint64_t recno, unsigned char out[8])
 {
-    out[0] = static_cast<unsigned char>(recno & 0xFF);
-    out[1] = static_cast<unsigned char>((recno >> 8) & 0xFF);
-    out[2] = static_cast<unsigned char>((recno >> 16) & 0xFF);
-    out[3] = static_cast<unsigned char>((recno >> 24) & 0xFF);
-    out[4] = static_cast<unsigned char>((recno >> 32) & 0xFF);
-    out[5] = static_cast<unsigned char>((recno >> 40) & 0xFF);
-    out[6] = static_cast<unsigned char>((recno >> 48) & 0xFF);
-    out[7] = static_cast<unsigned char>((recno >> 56) & 0xFF);
+    xindex::lmdbkey::encode_recno(recno, out);
 }
 
 bool build_tag_lmdb_from_field(xbase::DbArea& area,
@@ -969,7 +964,7 @@ bool build_tag_lmdb_from_field(xbase::DbArea& area,
         }
 
         std::memcpy(keybuf.data(), key_text.data(), static_cast<std::size_t>(keylen));
-        pack_recno_le8(rn, recbuf);
+        pack_recno8(rn, recbuf);
         std::memcpy(keybuf.data() + keylen, recbuf, 8);
 
         MDB_val mkey{keybuf.size(), keybuf.data()};
