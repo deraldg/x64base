@@ -22,6 +22,7 @@
 // NOTE: removed "utils.hpp" include to avoid current header parser issue
 
 #include <algorithm>
+#include <cstring>
 #include <cctype>
 #include <cstdint>
 #include <cstddef>
@@ -363,6 +364,42 @@ bool DbArea::gotoRec64Raw(std::uint64_t recno) {
 
     io().seekg(pos, std::ios::beg);
     return readCurrentRaw();
+}
+
+// READ-PATH (2026-12-10): see the header. One seek and one read for a run of
+// records, instead of one seek and one read per record. The bytes are the
+// same bytes readCurrentRaw() would have read record by record.
+std::size_t DbArea::readRecordBlock(std::uint64_t first, std::size_t max_records,
+                                    std::vector<char>& out) {
+    out.clear();
+    if (first < 1 || first > _rec_count64 || max_records == 0) return 0;
+    const std::uint64_t left = _rec_count64 - first + 1;
+    const std::size_t want = static_cast<std::size_t>(
+        std::min<std::uint64_t>(left, static_cast<std::uint64_t>(max_records)));
+    const std::size_t rec_len = checked_record_buffer_size_(*this);
+    out.resize(want * rec_len);
+
+    io().clear();
+    io().seekg(checked_record_pos_(*this, first), std::ios::beg);
+    io().read(out.data(), static_cast<std::streamsize>(out.size()));
+    const std::streamsize got = io().gcount();
+    if (!io()) io().clear();   // a short read must not poison later reads
+    const std::size_t whole = got > 0 ? static_cast<std::size_t>(got) / rec_len : 0;
+    out.resize(whole * rec_len);
+    return whole;
+}
+
+bool DbArea::loadRecordRaw(std::uint64_t recno, const char* bytes, std::size_t n) {
+    if (recno < 1 || recno > _rec_count64 || bytes == nullptr) return false;
+    if (n != _recbuf.size() || n == 0) return false;
+    _crn64 = recno;
+    _bof_flag = false;
+    _crn = (recno > static_cast<std::uint64_t>(std::numeric_limits<int32_t>::max()))
+        ? std::numeric_limits<int32_t>::max()
+        : static_cast<int32_t>(recno);
+    std::memcpy(_recbuf.data(), bytes, n);
+    _del = _recbuf[0];
+    return true;
 }
 
 // 32-bit compatibility adapter. Correct for classic/VFP (format-bounded to a

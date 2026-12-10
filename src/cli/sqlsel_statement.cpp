@@ -656,6 +656,117 @@ bool read_area_row(QueryExecution& execution, xbase::DbArea& area, std::vector<s
     }
 }
 
+// READ-PATH (2026-12-10, owner go): the row reader for join sources.
+//
+// read_area_row() above is called right after a gotoRec64(), and both of them
+// read the record from disk and decode EVERY field: two seeks, two reads and
+// two full decodes per row. This reader does the work once, and only what the
+// statement can use:
+//   1. one RAW read per row (gotoRec64Raw: bytes + deleted flag, no decode);
+//   2. sequential scans read a block of records (about 64 KB) per seek
+//      (DbArea::readRecordBlock) instead of one record per seek;
+//   3. a field whose name appears nowhere in the statement text is not
+//      decoded (statement_field_references: the same lexical superset ODBC-018
+//      uses; SELECT *, alias.*, a macro or FIELD()/EVAL() turn it off).
+// Values are the strings read_area_row would have produced: the field is
+// found by the same name lookup, decoded by the same codec
+// (decodeFieldFromBuffer == loadFieldsFromBuffer per field), rtrimmed the same
+// way, and handed to the same external decoder. Null bits come from the same
+// record buffer. On a failed block read the reader falls back to the per-row
+// raw read, which fails exactly where the old read failed.
+//
+// The work area is left as the old loops left it: positioned on the last row
+// read, with every field decoded (one full readCurrent() at the end).
+class SourceRowReader {
+public:
+    SourceRowReader(QueryExecution& execution, xbase::DbArea& area)
+        : execution_(execution), area_(area) {
+        const auto& fields = area.fields();
+        slot_.reserve(fields.size());
+        needed_.reserve(fields.size());
+        for (const auto& fd : fields) {
+            const int idx0 = xfg::resolve_field_index_std(area, fd.name);
+            slot_.push_back(idx0 < 0 ? 0 : idx0 + 1);
+            needed_.push_back(execution.all_fields ||
+                              execution.referenced_fields.count(up(fd.name)) != 0);
+        }
+        decode_hook_ = !execution.cli && static_cast<bool>(execution.context.decode_field);
+        rec_len_ = static_cast<std::size_t>(area.recLength64());
+        per_block_ = rec_len_ == 0 ? 1 : std::max<std::size_t>(1, kBlockBytes / rec_len_);
+    }
+    SourceRowReader(const SourceRowReader&) = delete;
+    SourceRowReader& operator=(const SourceRowReader&) = delete;
+    ~SourceRowReader() {
+        if (!raw_used_) return;
+        try { if (area_.recno64() >= 1) area_.readCurrent(); } catch (...) {}
+    }
+
+    // Rows of a sequential scan (ascending recno). False: the row could not be
+    // read (the caller skips it, as before).
+    bool read_sequential(std::uint64_t recno, std::vector<std::string>& values,
+                         std::vector<bool>* nulls) {
+        if (rec_len_ == 0) return read_at(recno, values, nulls);
+        if (recno < block_first_ || recno >= block_first_ + block_count_) {
+            block_first_ = recno;
+            block_count_ = 0;
+            try { block_count_ = area_.readRecordBlock(recno, per_block_, block_); }
+            catch (...) { block_count_ = 0; }
+        }
+        if (recno >= block_first_ && recno < block_first_ + block_count_) {
+            const char* bytes = block_.data() + (recno - block_first_) * rec_len_;
+            raw_used_ = true;
+            if (!area_.loadRecordRaw(recno, bytes, rec_len_)) return false;
+            return decode(values, nulls);
+        }
+        return read_at(recno, values, nulls);
+    }
+
+    // A row reached by an index probe (any order).
+    bool read_at(std::uint64_t recno, std::vector<std::string>& values,
+                 std::vector<bool>* nulls) {
+        raw_used_ = true;
+        try { if (!area_.gotoRec64Raw(recno)) return false; } catch (...) { return false; }
+        return decode(values, nulls);
+    }
+
+private:
+    static constexpr std::size_t kBlockBytes = 64 * 1024;
+
+    bool decode(std::vector<std::string>& values, std::vector<bool>* nulls) {
+        try {
+            const std::size_t n = slot_.size();
+            values.clear();
+            values.resize(n);
+            if (nulls) nulls->assign(n, false);
+            for (std::size_t i = 0; i < n; ++i) {
+                const int field1 = static_cast<int>(i) + 1;
+                const bool is_null = area_.fieldIsNullable(field1) && area_.fieldIsNullFromBuffer(field1);
+                if (nulls) (*nulls)[i] = is_null;
+                if (is_null || !needed_[i] || slot_[i] == 0) continue;
+                values[i] = xfg::rtrim_copy(area_.decodeFieldFromBuffer(slot_[i]));
+                if (decode_hook_)
+                    values[i] = execution_.context.decode_field(area_, field1, values[i]);
+            }
+            return true;
+        } catch (...) {
+            if (!execution_.cli) throw;
+            return false;
+        }
+    }
+
+    QueryExecution& execution_;
+    xbase::DbArea& area_;
+    std::vector<int> slot_;
+    std::vector<bool> needed_;
+    bool decode_hook_ = false;
+    bool raw_used_ = false;
+    std::size_t rec_len_ = 0;
+    std::size_t per_block_ = 1;
+    std::vector<char> block_;
+    std::uint64_t block_first_ = 0;
+    std::size_t block_count_ = 0;
+};
+
 // Cell kinds for a row read by read_area_row: Present, or Null where the bit is set.
 std::vector<dottalk::TupleCellKind> kinds_from_nulls(const std::vector<bool>& nulls,
                                                      std::size_t width) {
@@ -988,12 +1099,14 @@ bool materialize_join_source(QueryExecution& execution, const TableRef& table,
                              std::string& error) {
     (void)error;
     const std::uint64_t count = static_cast<std::uint64_t>(table.area->recCount());
+    // READ-PATH: one focus for the whole scan (nothing else runs inside it),
+    // one raw read per row, a block of rows per disk read.
+    const auto focus = execution.cli ? execution.cli->focus_area(*table.area) : nullptr;
+    SourceRowReader reader(execution, *table.area);
     for (std::uint64_t recno = 1; recno <= count; ++recno) {
         std::vector<std::string> values;
         std::vector<bool> nulls;
-        const auto focus = execution.cli ? execution.cli->focus_area(*table.area) : nullptr;
-        try { table.area->gotoRec64(recno); } catch (...) { continue; }
-        if (!read_area_row(execution, *table.area, values, &nulls) || table.area->isDeleted()) continue;
+        if (!reader.read_sequential(recno, values, &nulls) || table.area->isDeleted()) continue;
         dottalk::TupleRow row;
         row.columns = columns;
         row.values = std::move(values);
@@ -1853,14 +1966,17 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
     // PERF-1a: hoisted out of the candidate loops; the joined-candidate
     // layout is constant for the whole statement.
     dottalk::exprglue::TupleViewContext on_view_ctx;
+    // READ-PATH: one raw read per row, block reads for the scans (see
+    // SourceRowReader). The focus scopes stay where they were.
+    SourceRowReader left_reader(execution, *left.area);
+    SourceRowReader right_reader(execution, *right.area);
 
     for (std::uint64_t li = 1; li <= left_count; ++li) {
         std::vector<std::string> lv;
         std::vector<bool> lnull;
         {
         const auto focus = execution.cli ? execution.cli->focus_area(*left.area) : nullptr;
-            left.area->gotoRec64(li);
-            if (!read_area_row(execution, *left.area, lv, &lnull) || left.area->isDeleted()) continue;
+            if (!left_reader.read_sequential(li, lv, &lnull) || left.area->isDeleted()) continue;
         }
 
         bool matched_outer = false;
@@ -1932,8 +2048,7 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
                             std::vector<bool> rnull;
                             {
         const auto focus = execution.cli ? execution.cli->focus_area(*right.area) : nullptr;
-                                if (!right.area->gotoRec64(ri) ||
-                                    !read_area_row(execution, *right.area, rv, &rnull)) {
+                                if (!right_reader.read_at(ri, rv, &rnull)) {
                                     probe_usable = false;
                                 } else if (!right.area->isDeleted()) {
                                     const std::size_t rows_before_candidate = rows.size();
@@ -1992,8 +2107,7 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
                 cached.ri = ri;
                 {
         const auto focus = execution.cli ? execution.cli->focus_area(*right.area) : nullptr;
-                    right.area->gotoRec64(ri);
-                    if (!read_area_row(execution, *right.area, cached.rv, &cached.rnull) || right.area->isDeleted()) continue;
+                    if (!right_reader.read_sequential(ri, cached.rv, &cached.rnull) || right.area->isDeleted()) continue;
                 }
                 right_cache.push_back(std::move(cached));
             }
@@ -2051,8 +2165,7 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
             std::vector<bool> rnull;
             {
         const auto focus = execution.cli ? execution.cli->focus_area(*right.area) : nullptr;
-                right.area->gotoRec64(ri);
-                if (!read_area_row(execution, *right.area, rv, &rnull) || right.area->isDeleted()) continue;
+                if (!right_reader.read_sequential(ri, rv, &rnull) || right.area->isDeleted()) continue;
             }
             rows.push_back(make_joined_row({}, rv, 0, ri,
                                            dottalk::TupleCellKind::ProducedAbsent,
@@ -6671,6 +6784,8 @@ SelectResult execute_select(const SelectContext& context, const std::string& sta
 #ifndef SQLSEL_CORE_ONLY
 bool try_execute_select(const std::string& statement) {
     auto execution = cli_execution();
+    // READ-PATH: join sources decode only the fields the statement names.
+    execution.all_fields = !statement_field_references(statement, execution.referenced_fields);
     return try_execute_select(execution, statement, nullptr);
 }
 #endif

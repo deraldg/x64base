@@ -356,6 +356,23 @@ public:
     // gotoRec64 is unchanged.
     bool gotoRec64Raw(std::uint64_t recno);
 
+    // READ-PATH (2026-12-10): block reads for sequential scans. Two additive
+    // calls; the cursor-moving API above is unchanged.
+    //
+    // readRecordBlock() reads up to `max_records` consecutive records starting
+    // at `first` in ONE stream read into `out`, and returns how many WHOLE
+    // records it got (0 on any failure; a short tail is dropped, never
+    // returned half-read). It does not move the cursor or touch the record
+    // buffer, and it leaves the stream usable (state cleared) on a short read.
+    //
+    // loadRecordRaw() positions on `recno` and loads its bytes from `bytes`
+    // (exactly recLength64() of them, normally a slice of readRecordBlock's
+    // output). Same contract as gotoRec64Raw: deleted flag and record buffer
+    // are fresh; get()/_fd are NOT -- decode via decodeFieldFromBuffer().
+    std::size_t readRecordBlock(std::uint64_t first, std::size_t max_records,
+                                std::vector<char>& out);
+    bool loadRecordRaw(std::uint64_t recno, const char* bytes, std::size_t n);
+
     // ---- Durable PRIMARY designation (AIF-156) ----------------------------
     //
     // Stamp field1 as the table's PRIMARY key IN THE FILE, by setting
