@@ -1,0 +1,70 @@
+# TPC-H-derived bundle (x64base system bundle)
+
+Status: review-needed. Started 2026-12-09 by member.ai.claude, next to the S/4-style ERP bundle
+(`../s4style_erp`). It is the first of the four TPC-derived targets Derald set on 2026-12-09
+(TPC-H, then TPC-DS, TPC-C and TPC-E). It holds the industry-standard decision-support schema
+(8 tables, 22 queries) at a chosen scale factor. The data is loaded through IMPORTSQL, and DuckDB
+serves as both the oracle and the timing baseline.
+
+**Credit and terms.** The data comes from the TPC-H `dbgen` algorithm as packaged in DuckDB's `tpch`
+extension (DuckDB is MIT-licensed, DuckDB Foundation). The oracle runs DuckDB's standard query text
+(`PRAGMA tpch(N)`). TPC-H is a trademark of the Transaction Processing Performance Council. Numbers
+from this bundle are **TPC-H-derived** and must not be called TPC-H results, because those need an
+audited run under the TPC EULA. Column lengths follow the TPC-H specification.
+
+Tool pin: DuckDB CLI 2.0.1 (LTS). The same DuckDB version must write and read `duckdb/tpch.duckdb`.
+The first run downloads the `tpch` extension from extensions.duckdb.org.
+
+## Run (Grimwood)
+
+    pwsh -NoProfile -File D:\code\ccode\dottalkpp\data\systems\tpch_derived\scripts\run_tpch.ps1 -SF 0.01
+
+The script runs three steps:
+
+1. Generate the data with DuckDB.
+2. Build: DDL CREATE, IMPORTSQL, CDX tags and BUILDLMDB for the 8 tables, through datarun.
+3. Run the oracle.
+
+It stops if any table's imported row count differs from what DuckDB wrote. Report:
+`sf0_01/proofs/oracle_report.txt`.
+
+## How the oracle grades
+
+Every query goes to both sides. DuckDB runs the standard text. SQLSEL runs a spelling that keeps
+the meaning; the list of rewrites is at the top of `QUERIES` in `scripts/tpch_bundle.py`. Rows are
+compared as multisets, with dates as YYYYMMDD and numbers within a cent.
+
+- **PASS**: SQLSEL returned the same rows as DuckDB.
+- **FAIL**: wrong rows, or a refusal from a query that is expected to run today. This is a
+  correctness failure, and it is the only thing that fails the run.
+- **GAP**: SQLSEL refused, and the report names the SQL features the query needs. A gap is a
+  lesson, not a failure. When a feature lands, the query turns PASS without any edit to the table.
+
+Timings, whether the whole run or per query with `--per-query`, are never pass/fail. Each one gets
+the four-question write-up: why is it slower, can it be fixed, can it be improved, and why do
+other databases do better.
+
+Measured on small synthetic TPC-H-shaped data in the cloud (2026-12-10, engine be8b1b297 sources):
+8 of 22 run (Q1, 3, 5, 6, 10, 12, 14, 19), 0 fail, 14 gaps.
+
+Gaps named so far:
+
+- LIKE / NOT LIKE
+- IN lists
+- BETWEEN
+- COUNT(DISTINCT)
+- derived tables
+- WITH / views
+- EXTRACT in GROUP BY
+- correlated aggregate subqueries
+- subqueries inside a joined query
+- condition AND [NOT] EXISTS (OI-078)
+- HAVING compared with a subquery
+- multi-key ORDER BY
+- `DATE 'x'` / `INTERVAL`
+
+ISO date literals compared with a D field give a wrong answer silently (OI-080), so the SQLSEL
+text uses YYYYMMDD.
+
+Generated folders (`duckdb/ feed/ schemas/ scripts/ dbf/ indexes/ lmdb/`) are not committed. The
+contract and proofs are. Bundle scripts carry the repository license (GPL-3.0).
