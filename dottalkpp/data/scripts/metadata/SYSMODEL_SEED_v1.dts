@@ -1,0 +1,52 @@
+&& SYSMODEL_SEED_v1.dts
+&&
+&& Seeds the house model roster SYSMODEL (AIF-187 item 1; ruling O-e: an x64
+&& table with a CSV seed, like SYSBUILDOPT). One row per Ollama model the house
+&& runs, plans, or found and has not rostered.
+&&
+&&   TIER    default | deep | embed | none
+&&   STATE   live (pulled and in use) | planned | found | retire
+&&   OSI     T when the license is OSI open source (house rule: students can
+&&           reproduce everything with free, open tools)
+&&   DIGEST  first 12 hex of the Ollama manifest digest; blank until pulled
+&&
+&& V1 is hand-entered 2026-12-10 from the O0 measurement and the Ollama library
+&& pages. The CSV is the reviewable source; the x64 table is what DotTalk++ and
+&& SQLsel query. Every row's CREDIT line is the model's credit.
+&&
+&& EXPECTED AFTER RUN: SYSMODEL 6 records.
+&&
+&& Run:  ./datarun.ps1 -CommandLines 'DOTSCRIPT <abs path to this file>'
+
+SET TALK OFF
+
+; ===== SYSMODEL SEED START =====
+
+SETPATH DBF metadata
+SETPATH INDEXES indexes/metadata
+SETPATH LMDB lmdb/metadata
+
+WORKSPACE CLOSE
+SELECT 0
+
+CREATE X64 SYSMODEL ( MODEL_ID C(40), TIER C(8), PURPOSE C(48), PARAMS C(8), QUANT C(10), SIZE_MB N(8,0), DIGEST C(16), CTX N(7,0), KEEPALIVE C(8), LICENSE C(32), OSI L, SOURCE C(48), HOSTS C(16), STATE C(10), PULLED C(10), CREDIT C(120), NOTE C(200) )
+
+USE SYSMODEL
+STRUCT
+
+CDX CREATE
+CDX ADDTAG MODEL_ID
+CDX ADDTAG TIER
+CDX ADDTAG STATE
+
+IMPORT scripts/metadata/SYSMODEL_IMPORT_v1.csv
+
+BUILDLMDB CLEAN SMALL YES
+
+; ===== READBACK =====
+USE SYSMODEL
+COUNT
+SQLSEL SELECT MODEL_ID,TIER,STATE,LICENSE FROM SYSMODEL WHERE STATE = "planned"
+
+; ===== SYSMODEL SEED END =====
+QUIT

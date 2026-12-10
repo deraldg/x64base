@@ -421,6 +421,14 @@ Tool: `tools/ollama/start_house_ollama.ps1`
 `/etc/ollama/house.env`) and moves the Windows Startup shortcut aside. WSL
 commands run through `wsl -u root`, so no sudo password is needed.
 
+O1 proven 2026-12-10 (commits `3ef483c09`, `3e72839df`): WSL upgraded 0.9.5 to
+0.40.21 in an egress window, both servers up at 0.40.21 with
+`cloud_disabled=true`, egress back to Block. Logon: the scheduled task
+`x64base-Ollama-Start` (`tools/ollama/register_ollama_logon_task.ps1`) runs
+`-Action Start -Target both` 45 s after logon, so both servers start with cloud
+off every time; log in `%LOCALAPPDATA%\x64base\ollama\logon-start.log`. A
+cloud-on start is a deliberate manual step.
+
 ---
 
 ## 10b. Queued work, in order (owner 2026-12-10)
@@ -441,6 +449,14 @@ normal serving). 63.5 GiB RAM.
 | 3 | Ollama BBS agent | E8 | M4.2 `member.ai.ollama.local` after M4.1; stays an AIF-052 milestone (O-i). First job: summarize and triage boards, owner-poked. |
 | 4 | GPU vs CPU vs Arc benchmark | E11 | Same model, quantization, prompt, seed and context on each: NVIDIA GPU, CPU only (`num_gpu` 0), and Arc through Ollama's Vulkan backend on a separate test start only. Measure prompt-eval and generation tokens per second and time to first token. Run every case twice, in the laptop's normal mode and in its Turbo mode (owner: a Turbo key on F1, which raises the CPU and GPU power limits), and record the power mode, AC or battery, and GPU clock and power draw (`nvidia-smi`) with each result. Results go into the Pinocchio section as a teaching row: what is slower, why, and whether it can improve. |
 | 5 | Student lab: what a laptop GPU can run | E12 | VRAM arithmetic (parameters x bits / 8, plus KV cache for the chosen context), then run 3B, 7B and 14B models and watch `/api/ps` `size_vram` and the offload. Uses the benchmark's numbers. |
+
+Item 1 V1 (2026-12-10): `SYSMODEL` seeded from
+`dottalkpp/data/scripts/metadata/SYSMODEL_IMPORT_v1.csv` by
+`SYSMODEL_SEED_v1.dts`, 6 rows: `qwen2.5-coder:7b` live; `qwen3:8b` (default,
+general), `qwen3:14b` (deep) and `nomic-embed-text` (embed) planned, all
+Apache-2.0; `mistral` found (Apache-2.0); `llama3` found and proposed for
+removal (Meta community license, not OSI open source). Planned rows get size
+and digest when pulled.
 
 Items 1 and 2 begin after O1 is proven (both servers up, cloud off, matched
 versions). Items 3 to 5 stay background work, no deadline (O-l).
