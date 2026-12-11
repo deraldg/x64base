@@ -28,11 +28,13 @@ inline bool default_passive_dev_diagnostics_enabled() {
 #endif
 }
 
-// SET INDEXTXN default. OFF unless DOTTALK_INDEX_TXN env opts in (CI/regression can
-// seed ON without editing scripts). Runtime `SET INDEXTXN` always overrides.
+// SET INDEXTXN default. ON since 2026-12-11 (owner ruling "Default ON, OFF still
+// available"): COMMIT keeps CDX/LMDB tags current, which SQLSEL's index-driven WHERE
+// relies on. DOTTALK_INDEX_TXN=0 (or N/F) seeds OFF; runtime `SET INDEXTXN` always
+// overrides.
 inline bool default_index_txn_enabled() {
     const char* v = std::getenv("DOTTALK_INDEX_TXN");
-    if (!v || !*v) return false;
+    if (!v || !*v) return true;
     const char c = static_cast<char>(*v);
     return !(c == '0' || c == 'n' || c == 'N' || c == 'f' || c == 'F');
 }

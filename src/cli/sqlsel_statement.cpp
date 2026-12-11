@@ -1592,7 +1592,7 @@ bool plan_where_seek(QueryExecution& execution, const TableRef& table, const dot
     using namespace dottalk::expr;
     if (!where || !table.area) return false;
     // A tag is only as good as the commits that kept it. The CLI's COMMIT
-    // maintains CDX/LMDB tags only under SET INDEXTXN ON (default OFF); with
+    // maintains CDX/LMDB tags only under SET INDEXTXN ON (default ON); with
     // it OFF a SQL write leaves the tags unmaintained, so the tag is not asked.
     // The ODBC driver (no CLI) always maintains every tag in its commit (WM-14).
     if (execution.cli && !cli::Settings::indexTxnOn()) return false;

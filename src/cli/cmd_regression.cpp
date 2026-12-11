@@ -732,7 +732,7 @@ constexpr std::array<RegressionSpec, 119> kRegressionSpecs{{
     {
         "INDEX_TXN",
         "migrated\\index_txn_lmdb_maintenance.dts",
-        "SET INDEXTXN transactional in-COMMIT index maintenance: buffered REPLACE/DELETE + COMMIT maintains the live CDX/LMDB index with NO BUILDLMDB. Self-asserting and fixture-free (builds + erases its own throwaway x64 IDXTXN table; never touches students). Scored on ORDERED position = index-truth (T1 commit-maintains, T2 dup-survivor): OFF => .F. (RED), ON => .T. (GREEN). Mode is env-driven (DOTTALK_INDEX_TXN) or runtime SET INDEXTXN; the script does not force the flag. Out of the default suite (mutates the filesystem; explicit run) (AIF-027/023; feeds AIF-041 M1)",
+        "SET INDEXTXN transactional in-COMMIT index maintenance: buffered REPLACE/DELETE + COMMIT maintains the live CDX/LMDB index with NO BUILDLMDB. Self-asserting and fixture-free (builds + erases its own throwaway x64 IDXTXN table; never touches students). Scored on ORDERED position = index-truth (T1 commit-maintains, T2 dup-survivor): OFF => .F. (RED), ON => .T. (GREEN). Default ON since 2026-12-11; DOTTALK_INDEX_TXN=0 or runtime SET INDEXTXN OFF opts out; the script does not force the flag. Out of the default suite (mutates the filesystem; explicit run) (AIF-027/023; feeds AIF-041 M1)",
         false
     },
     {
@@ -8737,7 +8737,7 @@ void run_regression_default_suite(DbArea& area, const std::string& log_path,
 //
 // HOW THE FAILURE IS MANUFACTURED. AIF-159 measured and closed three routes: a
 // read-only DBF cannot be opened at all (USE opens read-write or not at all),
-// FinalizeFailure is gated behind SET INDEXTXN which is default OFF, and
+// FinalizeFailure is gated behind SET INDEXTXN (default OFF then, ON since 2026-12-11), and
 // AreaUnknown is unreachable from the command surface. What is left is a
 // concurrently held RECORD LOCK, which apply_one_recno takes per record.
 //
