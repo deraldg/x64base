@@ -77,6 +77,17 @@ AdminResult backfill_orgs();
 // no memorized password, and "lost token" = owner reissues.
 AdminResult issue_token(const std::string& member_key, std::string& out_token);
 
+// AIF-191 (owner 2026-12-10): the owner invites a member to set their OWN password. A
+// one-time setup code (10 characters, shown once, in out_code) is stored hashed in place
+// of the member's credential, expiring after `hours` (default 72). It replaces any earlier
+// password or invite. The first console login with the code authenticates the member with
+// session_must_set_password() true; the CLI then has them choose a password, and setting
+// it burns the code. Refused over a socket and once expired. The owner never chooses or
+// sees the member's password.
+AdminResult issue_invite(const std::string& member_key, std::uint64_t hours, std::string& out_code);
+inline constexpr std::uint64_t kDefaultInviteHours = 72;
+bool session_must_set_password();
+
 // --- Session authentication (2d) -----------------------------------------------
 // A session has a PRINCIPAL (the authenticated identity, set by login) and an ACTING
 // member (the effective identity used for every permission check). Boot default is the
@@ -88,7 +99,8 @@ bool               session_authenticated();
 
 // Verify <secret> against the member's stored salted credential (SYSUSER.CRED). A member
 // whose account has no credential set yet logs in on first use (bootstrap) -- set one with
-// set_password. AI/service members (no user account) cannot password-login; use owner sudo.
+// set_password. A non-owner with no credential is refused. Every member admitted since
+// 2026-12-10 has a user account: humans hold a password (USER PASSWD), agents a token (USER TOKEN).
 //
 // AIF-179 (OI-049): the credential-less bootstrap branch is first-run LOCAL trust only. It is
 // refused over a socket (a remote AUTH must always present a real credential) and refused when
