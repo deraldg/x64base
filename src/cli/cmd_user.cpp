@@ -42,7 +42,8 @@
 //   USER DELETE <member.key>
 //   USER LOGIN <member.key> [secret] | LOGOUT
 //   USER PASSWD <member.key> [secret] | TOKEN <member.key> [SHOW]
-//   USER INVITE <member.key> [HOURS n]   owner: one-time setup code; the person sets their own password
+//   USER INVITE <member.key> [HOURS n] [MAIL <address>]   owner: one-time setup code; the person sets
+//                        their own password. MAIL sends it through SMTP (start via dottalk_with_smtp.py)
 //   USER AS [member.key] | ENFORCE <permission.key>
 //   USER SAVE            owner: write the identity catalog to its DBF home (data/metadata/identity)
 //   USER LOAD [dir]      read the identity catalog back from DBF (report only)
@@ -81,6 +82,8 @@
 #include "identity/identity_dbf_store.hpp"
 #include "identity/identity_admin.hpp"
 #include "shell_commands.hpp"   // dotscript_active (OI-050)
+
+void cmd_SMTP(xbase::DbArea&, std::istringstream& S);   // src/cli/cmd_smtp.cpp (AIF-191 invite mail)
 
 #ifdef _WIN32
   #ifndef WIN32_LEAN_AND_MEAN
@@ -136,7 +139,7 @@ void user_usage() {
               << "  USER LOGIN <member.key> [secret] | LOGOUT | PASSWD <member.key> [secret]\n"
               << "                      omit the secret at a console: it is asked with echo off\n"
               << "  USER TOKEN <member.key> [SHOW]   owner rotates a token into its token file (SHOW prints it)\n"
-              << "  USER INVITE <member.key> [HOURS n]   owner: one-time setup code (default 72h); at the\n"
+              << "  USER INVITE <member.key> [HOURS n] [MAIL <address>]   owner: one-time setup code (default 72h); at the\n"
               << "                      member's first USER LOGIN with it they choose their own password\n"
               << "  USER AS [member.key]   owner sudo to a member (empty = back to principal)\n"
               << "  USER ENFORCE <permission.key>   enforcement decision for the acting member\n"
@@ -595,23 +598,64 @@ std::filesystem::path bbs_token_dir() {
 //
 // The file is opened BEFORE the token is issued: issuing rotates the member's only
 // credential, so a write that fails afterwards would leave a member nobody can log in as.
-void user_invite(std::istringstream& iss) {
-    std::string member, kw;
+// Mail a setup code with the SMTP command (src/cli/cmd_smtp.cpp), which never sees the
+// mail credentials (they come from tools/notify/dottalk_with_smtp.py). True on "SMTP: OK".
+bool mail_setup_code(xbase::DbArea& area, const std::string& member, const std::string& to,
+                     const std::string& code, std::uint64_t hours) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const fs::path body = fs::temp_directory_path(ec) /
+        ("dottalk_invite_" + std::to_string(std::random_device{}()) + ".txt");
+    {
+        std::ofstream out(body, std::ios::binary | std::ios::trunc);
+        if (!out) return false;
+        out << "You are invited to the x64base / DotTalk++ beta as " << member << ".\n\n"
+            << "Your one-time setup code: " << code << "\n"
+            << "It works once and expires in " << hours << " hours.\n\n"
+            << "To sign in for the first time:\n"
+            << "  1. Start DotTalk++ (datarun.ps1) on the machine the owner set up for you.\n"
+            << "  2. Type:  USER LOGIN " << member << "\n"
+            << "  3. At the Password prompt, type the setup code (case and the dash do not matter).\n"
+            << "  4. Choose your own password and type it again. Nobody else knows it.\n\n"
+            << "If the code expires or does not work, ask the owner to send a new invite.\n";
+    }
+    std::istringstream cmd("SEND FROM " + body.string() + " TO " + to + " SUBJECT x64base beta invite for " + member);
+    std::ostringstream captured;
+    std::streambuf* old = std::cout.rdbuf(captured.rdbuf());
+    try { cmd_SMTP(area, cmd); } catch (...) { std::cout.rdbuf(old); fs::remove(body, ec); throw; }
+    std::cout.rdbuf(old);
+    fs::remove(body, ec);
+    std::cout << captured.str();
+    return captured.str().find("SMTP: OK") != std::string::npos;
+}
+
+void user_invite(xbase::DbArea& area, std::istringstream& iss) {
+    const char* usage = "USER INVITE <member.key> [HOURS n] [MAIL <address>]\n";
+    std::string member, kw, mail_to;
     iss >> member;
     std::uint64_t hours = kDefaultInviteHours;
-    if (iss >> kw) {
-        std::string h;
-        if (upcase(kw) != "HOURS" || !(iss >> h)) { std::cout << "USER INVITE <member.key> [HOURS n]\n"; return; }
-        hours = std::strtoull(h.c_str(), nullptr, 10);
+    while (iss >> kw) {
+        std::string v;
+        const std::string k = upcase(kw);
+        if (k == "HOURS" && (iss >> v)) { hours = std::strtoull(v.c_str(), nullptr, 10); continue; }
+        if (k == "MAIL" && (iss >> v)) { mail_to = v; continue; }
+        std::cout << usage; return;
     }
-    if (member.empty()) { std::cout << "USER INVITE <member.key> [HOURS n]\n"; return; }
+    if (member.empty()) { std::cout << usage; return; }
     std::string code;
     const AdminResult r = issue_invite(member, hours, code);
     std::cout << "USER INVITE: " << r.message << "\n";
-    if (r.ok) {
-        std::cout << "  setup code: " << code << "   (shown only once; give it to the member)\n"
-                  << "  they run:   USER LOGIN " << member << "   then type the code, then choose a password\n";
+    if (!r.ok) return;
+    if (hours == 0) hours = kDefaultInviteHours;
+    if (!mail_to.empty()) {
+        if (mail_setup_code(area, member, mail_to, code, hours)) {
+            std::cout << "USER INVITE: setup code emailed to " << mail_to << " (not shown here)\n";
+            return;
+        }
+        std::cout << "USER INVITE: the email was NOT sent (see the SMTP line above); give the code by hand:\n";
     }
+    std::cout << "  setup code: " << code << "   (shown only once; give it to the member)\n"
+              << "  they run:   USER LOGIN " << member << "   then type the code, then choose a password\n";
 }
 
 void user_token(std::istringstream& iss) {
@@ -835,7 +879,7 @@ void user_can(const InMemoryIdentityStore& s, const std::string& perm_key, const
 
 } // namespace
 
-void cmd_USER(xbase::DbArea&, std::istringstream& iss)
+void cmd_USER(xbase::DbArea& area, std::istringstream& iss)
 {
     const InMemoryIdentityStore& s = identity_store();
 
@@ -852,7 +896,7 @@ void cmd_USER(xbase::DbArea&, std::istringstream& iss)
     if (u == "LOGOUT")  { std::cout << "USER LOGOUT: " << logout().message << "\n"; return; }
     if (u == "PASSWD")  { user_passwd(iss); return; }
     if (u == "TOKEN")   { user_token(iss); return; }
-    if (u == "INVITE")  { user_invite(iss); return; }
+    if (u == "INVITE")  { user_invite(area, iss); return; }
     if (u == "AS")      { user_as(iss); return; }
     if (u == "ENFORCE") { user_enforce(iss); return; }
     if (u == "CAN") {
