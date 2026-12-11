@@ -239,6 +239,11 @@ def run_cmd(a) -> int:
     inputs = tx.Inputs(a.run_seed, a.w, c["nurand_c"], items, cust)
     with (out / "txlog.jsonl").open("w", encoding="utf-8", newline="\n") as fh:
         stats, wall = tx.run(b, inputs, a.txns, fh)
+    # The checks scan whole tables (a 300,159-row GROUP BY on order_line at W=1), which an engine
+    # built before the 2026-12-10 hash grouping took more than the 120 s a single transaction
+    # statement is allowed (Grimwood 2026-12-11). They get their own, longer limit.
+    if hasattr(b, "timeout_s"):
+        b.timeout_s = a.check_timeout
     t0 = time.perf_counter()
     checks = tx.consistency(b)
     sums = tx.checksums(b)
@@ -335,6 +340,8 @@ def main() -> int:
         sp.add_argument("--odbc", help="full ODBC connection string instead (backend odbc)")
         sp.add_argument("--engine", help="absolute path of the dottalkpp binary (backend engine)")
         sp.add_argument("--timeout", type=float, default=600, help="seconds one engine statement may take")
+        sp.add_argument("--check-timeout", type=float, default=3600,
+                        help="seconds one statement of the after-run consistency checks may take (backend engine)")
         if name == "run":
             sp.add_argument("--txns", type=int, default=1000)
             sp.add_argument("--run-seed", type=int, default=7)
