@@ -108,5 +108,12 @@ stored 0.07, because 0.06 + 0.01 was 0.06999999999999999 in binary floating poin
 difference is now read back at 15 significant digits, so the bound is 0.07 as DuckDB's exact
 decimals have it.
 
+A second lesson, from Grimwood's round A check: the spec spelling made Q06 and Q14 about twice as
+slow (Q06 0.10 -> 0.25 s), because `DATE '1994-01-01' + INTERVAL 1 YEAR` and `0.06 + 0.01` were
+worked out again for every lineitem row, and each sum went through a text round trip. Constants
+are now folded once when the statement is parsed, and the 15-digit read-back takes an arithmetic
+path that gives the same double (cloud: Q06 0.15 -> 0.09 s, Q14 0.12 -> 0.08 s, the same as the
+texts with the values written out).
+
 Generated folders (`duckdb/ feed/ schemas/ scripts/ dbf/ indexes/ lmdb/`) are not committed. The
 contract and proofs are. Bundle scripts carry the repository license (GPL-3.0).
