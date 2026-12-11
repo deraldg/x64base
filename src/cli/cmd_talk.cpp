@@ -343,7 +343,7 @@ void ask(const std::string& question) {
     if (status == 0) {
         print_line("TALK: " + err + ".");
         print_line("TALK: AI is optional and nothing else is affected. To start the house server: "
-                   "tools/ollama/start_house_ollama.ps1 -Start");
+                   "pwsh -NoProfile -File tools/ollama/start_house_ollama.ps1 -Action Start -Target wsl");
         return;
     }
     if (status != 200) {
@@ -394,7 +394,7 @@ void show_status() {
         } catch (...) {}
     }
     print_line("Cloud       : TALK refuses cloud model names; the server's own cloud switch is shown by");
-    print_line("              tools/ollama/start_house_ollama.ps1 -Status");
+    print_line("              pwsh -NoProfile -File tools/ollama/start_house_ollama.ps1 -Action Status");
 }
 
 void show_usage() {
