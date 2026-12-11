@@ -637,3 +637,20 @@ scripts/build/
 /docs/maintenance/lanes/full_stack_documentation/runs/
 /dottalkpp/docs/Bible/*
 !/dottalkpp/docs/Bible/assemble_bible_zip.ps1
+
+# ---------------------------------------------------------------------------
+# Scheduled maintenance passes (AIF-193): runtime tables
+#
+# SYSPASS (rebuilt from tools/passes/passes.csv on every run), SYSPASSRUN (the
+# append-only run log) and SYSPASSFIND (open findings) are machine state written
+# by tools/passes/run_passes.py. A run must never dirty a tracked file, so the
+# whole folder is ignored except its README.
+# ---------------------------------------------------------------------------
+/dottalkpp/data/passes/*
+!/dottalkpp/data/passes/README.md
+
+# A stray nested data root (dottalkpp/data/data/) was measured on Grimwood
+# 2026-12-10 holding a 2026-12-04 copy of the identity tables, untracked and NOT
+# ignored, so a broad `git add` would have committed credential hashes. Same rule
+# as the real identity folder above. Cause and cleanup: OI-083.
+/dottalkpp/data/data/metadata/identity/

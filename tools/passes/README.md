@@ -1,8 +1,5 @@
 # tools/passes -- scheduled maintenance passes (AIF-193)
 
-Home of the pass catalog and, from phase P1, its runner. Concept, tiers, tables
-and the open rulings: `docs/maintenance/AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V1.md`.
-
 Like checking your oil every week and changing it every three months:
 
 - a CHECK is the dipstick -- quick, read-only, frequent, needs no AI, gives a
@@ -10,14 +7,51 @@ Like checking your oil every week and changing it every three months:
 - a SERVICE is the oil change -- deep, rare, usually needs an AI or the owner,
   and ends in a pull request, never a direct change to `development`.
 
-## What is here now (phase P0)
+Concept, the owner's rulings P-a..P-j (all as recommended, 2026-12-10) and the
+P1 build record: `docs/maintenance/AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V1.md`.
 
-- `passes.csv` -- the DRAFT catalog, every row `proposed`. It becomes the
-  reviewable source of the x64 table `SYSPASS` once ruling P-a is given. Adding
-  a pass is a row here and a PR.
+## Files
 
-## What is not here yet
+| File | What it is |
+| --- | --- |
+| `passes.csv` | the catalog, source of the x64 table `SYSPASS`. Adding a pass is a row here and a PR. Only `active` rows run |
+| `watch.csv` | what `PASS.WATCH` watches on Grimwood (scheduled tasks, the BBS daemon, the backup log) |
+| `run_passes.py` | the runner: `seed`, `due`, `run`, `record`, `status` |
+| `schema_audit.py` | PASS.SCHEMA.CHECK: every dogfood table registered, seeded and documented field by field; `--suggest`, `--write-catalog` |
+| `register_pass_runner.ps1` | registers the daily `x64base Pass Runner` task (owner, once per machine) |
+| `tests/test_run_passes.py` | unit tests plus an engine round trip when a binary is present |
 
-- `run_passes.py` (`due`, `run`, `record`), the `SYSPASS` / `SYSPASSRUN` seed
-  script and the `x64base Pass Runner` scheduled task. Phase P1, after the
-  rulings. Nothing in this folder is scheduled or run today.
+Tables live in `dottalkpp/data/passes/` (gitignored): `SYSPASS`, `SYSPASSRUN`
+(append-only run log), `SYSPASSFIND` (one row per finding).
+
+## Use
+
+Every block stands alone (house rule).
+
+```powershell
+cd D:\code\ccode
+$py12 = Join-Path (git rev-parse --show-toplevel) '.venv312\Scripts\python.exe'
+& $py12 .\tools\passes\run_passes.py due
+```
+
+```powershell
+cd D:\code\ccode
+$py12 = Join-Path (git rev-parse --show-toplevel) '.venv312\Scripts\python.exe'
+& $py12 .\tools\passes\run_passes.py run --due --dry-run
+```
+
+```powershell
+cd D:\code\ccode
+$py12 = Join-Path (git rev-parse --show-toplevel) '.venv312\Scripts\python.exe'
+& $py12 .\tools\passes\run_passes.py status
+```
+
+An existing job or an agent that finished a SERVICE pass records its run:
+
+```powershell
+cd D:\code\ccode
+$py12 = Join-Path (git rev-parse --show-toplevel) '.venv312\Scripts\python.exe'
+& $py12 .\tools\passes\run_passes.py record PASS.MSG.SERVICE --verdict OK --run-by member.ai.claude.cowork --summary "Added 326 en-US texts; PR 30"
+```
+
+Exit codes: 0 all OK, 3 a REVIEW, 4 a FAIL, 2 the runner failed.
