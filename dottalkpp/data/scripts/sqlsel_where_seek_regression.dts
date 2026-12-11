@@ -93,7 +93,7 @@ FORMULA "WS-S01-BEGIN"
 SQLSEL SELECT ID, NAME FROM WS_T WHERE GRP = 2
 FORMULA "WS-S01-END"
 
-* WS-S02: the full WHERE still decides the candidates
+* WS-S02: two tags intersected (GRP key 2, AMT range >9; range round 2026-12-11)
 FORMULA "WS-S02-BEGIN"
 SQLSEL SELECT ID, AMT FROM WS_T WHERE GRP = 2 AND AMT > 9
 FORMULA "WS-S02-END"
