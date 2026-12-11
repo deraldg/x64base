@@ -487,7 +487,7 @@ def oracle(a, bundle: Path = BUNDLE, dbname: str = "tpch.duckdb", queries=None) 
                                encoding="utf-8")
                 _, s = run_engine(a, one)
                 per_query[qid] = max(0.0, s - open_s)
-    report, npass, nfail, ngap = [], 0, 0, 0
+    report, npass, nfail, ngap, nempty = [], 0, 0, 0, 0
     duck_s = {t: 0.0 for t in settings}
     report.append(f"CORES: this machine has {os.cpu_count()} logical CPU(s).")
     report.append(f"ENGINE: {'; '.join(status) or 'SET PARALLEL status not reported'} (asked: SET PARALLEL "
@@ -532,7 +532,13 @@ def oracle(a, bundle: Path = BUNDLE, dbname: str = "tpch.duckdb", queries=None) 
         if ok:
             npass += 1
             note = "" if expect in ("run", "maybe") else " [gap closed: update its expect]"
-            report.append(f"PASS {qid} {title}: {len(want)} row(s){timing}{note}")
+            # No rows on either side proves the query ran and invented nothing, not that the engine
+            # computes the right rows: say so, and count it apart (TPC-DS at SF 0.01 has nine).
+            label = "PASS"
+            if not want:
+                label = "PASS (empty)"
+                nempty += 1
+            report.append(f"{label} {qid} {title}: {len(want)} row(s){timing}{note}")
         else:
             nfail += 1
             report.append(f"FAIL {qid} {title}: engine {len(have)} rows, duckdb {len(want)}; "
@@ -547,7 +553,8 @@ def oracle(a, bundle: Path = BUNDLE, dbname: str = "tpch.duckdb", queries=None) 
                       f"(ties at a LIMIT cut); each was graded against the '{settings[0]}' run.")
     if open_s is not None:
         report.append(f"OPEN alone (open.dts, {tag}) {open_s:.2f} s; per-query engine times exclude it")
-    report.append(f"TOTAL {npass} pass, {nfail} fail, {ngap} gap of {len(qs)}; correctness "
+    report.append(f"TOTAL {npass} pass, {nfail} fail, {ngap} gap of {len(qs)}"
+                  f"{f' ({nempty} of the passes empty on both sides)' if nempty else ''}; correctness "
                   f"{'PASS' if nfail == 0 else 'FAIL'}; engine run (open + {len(qs)} queries) {engine_s:.1f} s; "
                   + "; ".join(f"duckdb{'' if t == 'default' else f' threads={t}'} {duck_s[t]:.1f} s" for t in settings)
                   + f" (each includes {len(qs)} CLI starts)")

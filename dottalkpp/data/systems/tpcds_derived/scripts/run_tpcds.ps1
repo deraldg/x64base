@@ -22,7 +22,7 @@ Step 'generate (DuckDB dsdgen + feeds)' {
     if ($LASTEXITCODE -ne 0) { throw 'generate failed' }
 }
 # 2. Build: DDL CREATE, IMPORTSQL, CDX tags, BUILDLMDB for the 24 tables, through datarun (newest built engine).
-#    customer_demographics alone is about 1.9 million rows at any SF: at about 1,000 rows/s this step takes ~35 min.
+#    SF 0.01 is 278,020 rows (DuckDB scales customer_demographics too); about 3 min on Grimwood (2026-12-10).
 foreach ($d in 'proofs', 'dbf', 'indexes', 'lmdb') { New-Item -ItemType Directory -Force (Join-Path $sfdir $d) | Out-Null }
 $log = "$sfdir\proofs\build_transcript.txt"
 Step 'engine build (IMPORTSQL + indexes)' {
