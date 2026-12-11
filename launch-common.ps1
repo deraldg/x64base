@@ -169,6 +169,17 @@ function Update-DotTalkRuntimeExe {
         New-Item -ItemType Directory -Path $runtimeDir -Force | Out-Null
     }
 
+    # ALREADY CURRENT: Copy-Item keeps the source's LastWriteTime, so a runtime copy with the same
+    # size and timestamp IS this build. Skip the copy (and the window where a holder makes it fail).
+    if (Test-Path -LiteralPath $Layout.RuntimeExe) {
+        $b = Get-Item -LiteralPath $builtExe
+        $r = Get-Item -LiteralPath $Layout.RuntimeExe
+        if ($b.Length -eq $r.Length -and $b.LastWriteTimeUtc -eq $r.LastWriteTimeUtc) {
+            Write-Host "         the runtime bin already holds this build; not copied."
+            return
+        }
+    }
+
     try {
         Copy-Item -LiteralPath $builtExe -Destination $Layout.RuntimeExe -Force
     }
@@ -298,6 +309,36 @@ function Update-DotTalkRuntimeExe {
     }
 }
 
+function Test-DotTalkAppCompatLayer {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$ExePath
+    )
+
+    # A Windows compatibility layer stored for this exact exe path silently changes how Windows
+    # runs it. Measured 2026-12-10 on Grimwood: HKCU ...\AppCompatFlags\Layers held
+    # "D:\code\ccode\dottalkpp\bin\dottalkpp.exe = ~ WIN7RTM", and that one path ran heavy
+    # SQLSEL queries 4-7x slower than the byte-identical exe in any other folder (TPC-H 16.3 s vs
+    # 3.3 s of query time). Nothing in the engine's own output shows it, so the launcher says so.
+    if (-not $IsWindows) { return }
+    foreach ($hive in 'HKCU:', 'HKLM:') {
+        $key = "$hive\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers"
+        try {
+            $props = Get-ItemProperty -LiteralPath $key -ErrorAction Stop
+        } catch {
+            continue
+        }
+        $hit = $props.PSObject.Properties | Where-Object { $_.Name -ieq $ExePath } | Select-Object -First 1
+        if ($hit) {
+            $root = ($hive -replace ':', '')
+            Write-Warning "datarun: Windows has a compatibility layer set for this exe: '$($hit.Value)' ($root)."
+            Write-Warning "  It can make the engine much slower (measured 4-7x on heavy queries, 2026-12-10)."
+            Write-Warning "  To remove it (HKLM needs an elevated shell):"
+            Write-Warning "    Remove-ItemProperty -LiteralPath '$key' -Name '$ExePath'"
+        }
+    }
+}
+
 function Invoke-DotTalkCliRuntime {
     param(
         [Parameter(Mandatory = $true)]
@@ -305,7 +346,9 @@ function Invoke-DotTalkCliRuntime {
 
         [string[]]$CommandLines,
 
-        [string[]]$AppArgs
+        [string[]]$AppArgs,
+
+        [switch]$NoStage
     )
 
     $layout = Get-DotTalkLayout -EntryScriptPath $EntryScriptPath
@@ -314,7 +357,13 @@ function Invoke-DotTalkCliRuntime {
     Assert-DotTalkPath -LiteralPath $layout.AppRoot -Label "Application root"
     Assert-DotTalkPath -LiteralPath $layout.RuntimeData -Label "Runtime data path"
 
-    Update-DotTalkRuntimeExe -Layout $layout
+    if ($NoStage) {
+        Assert-DotTalkPath -LiteralPath $layout.RuntimeExe -Label "Runtime executable (-NoStage)"
+        Write-Host ("datarun: -NoStage; running the runtime bin copy as is (built {0})." -f (Get-Item -LiteralPath $layout.RuntimeExe).LastWriteTime)
+    } else {
+        Update-DotTalkRuntimeExe -Layout $layout
+    }
+    Test-DotTalkAppCompatLayer -ExePath $layout.RuntimeExe
 
     $runtimeArgs = Get-DotTalkAppArgs -AppArgs $AppArgs
 
