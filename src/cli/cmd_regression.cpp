@@ -201,6 +201,7 @@ enum class RegressionValidator {
     SqlselStoredNullV1,
     SqlselOrderByV1,
     SqlselWhereSeekV1,
+    SqlselSubqueryBoolV1,
     SqlselDmlNullV1,
     NullConvertV1,
     NullIndexV1,
@@ -359,7 +360,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 119> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 120> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -919,6 +920,14 @@ constexpr std::array<RegressionSpec, 119> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::SqlselWhereSeekV1
+    },
+    {
+        "SQLSEL_SUBQUERY_BOOL",
+        "sqlsel_subquery_bool_regression.dts",
+        "OI-078 (2026-12-11, owner go): a subquery predicate combined with other conditions by AND, OR, NOT and parentheses in a single-table WHERE. The WHERE is split at top-level OR, then AND (outside quotes and parentheses; the AND of BETWEEN is not a split point), each leaf being one subquery predicate or a plain condition, combined with SQL three-valued logic, plain leaves first. Ten SQLsel row sets over correlated EXISTS / NOT EXISTS / IN subqueries are compared in order with an in-run SQLite oracle: EXISTS AND NOT EXISTS (the pseudo-SAP Q06 shape, also as COUNT(*)), plain AND subquery in both orders, IN OR plain, NOT ( ... ) over a group, a three-way AND led by NOT EXISTS, 'A AND B' inside quotes, a parenthesized OR inside AND, two NOT EXISTS joined by OR. Self-erasing SANDBOX fixtures; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselSubqueryBoolV1
     },
     {
         "SQLSEL_DML_NULL",
@@ -1579,7 +1588,7 @@ const RegressionGroup kRegressionGroups[] = {
      "INDEX_X32 INDEX_X64 X64_METRICS SQLSEL_BUFFER_VIS NULLASSERT VARCHARRESET",
      "x32/x64 index fixtures and SQL buffer fixtures; no child processes."},
     {"SQL_QUERY", "mode routing -> select -> joins -> equivalent execution paths",
-     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
+     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_SUBQUERY_BOOL SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
      "SQL scripts create SANDBOX fixtures; SQLite oracle supplied by the engine."},
     {"SQL_DML", "SQL mutations -> transactions -> index maintenance -> read visibility",
      "SQLSEL_DML SQLSEL_BUFFER_VIS INDEX_X64 NULLASSERT",
@@ -3385,6 +3394,30 @@ bool validate_sqlsel_where_seek(const std::string& transcript)
     }
     std::cout << "SQLSEL_WHERE_SEEK: PASS -- 14/14 ordered row sets equal SQLite; 17 seeks, "
                  "3 statements not seeked.\n";
+    return true;
+}
+
+// OI-078 (2026-12-11): subquery predicates inside AND / OR / NOT.
+bool validate_sqlsel_subquery_bool(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 10> pairs{{
+        {"SB-S01", "SB-O01", false},  // EXISTS AND NOT EXISTS (pseudo-SAP Q06)
+        {"SB-S02", "SB-O02", false},  // plain AND subquery
+        {"SB-S03", "SB-O03", false},  // subquery AND plain
+        {"SB-S04", "SB-O04", false},  // IN OR plain
+        {"SB-S05", "SB-O05", false},  // NOT ( ... )
+        {"SB-S06", "SB-O06", false},  // three-way AND
+        {"SB-S07", "SB-O07", false},  // 'A AND B' in quotes
+        {"SB-S08", "SB-O08", false},  // ( ... OR ... ) AND plain
+        {"SB-S09", "SB-O09", false},  // NOT EXISTS OR NOT EXISTS
+        {"SB-S10", "SB-O10", false},  // Q06 as COUNT(*)
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_SUBQUERY_BOOL", pairs)) return false;
+    if (transcript_count(transcript, "SQLSEL: subquery predicate failed") != 0) {
+        std::cout << "SQLSEL_SUBQUERY_BOOL: FAIL -- a subquery predicate was refused.\n";
+        return false;
+    }
+    std::cout << "SQLSEL_SUBQUERY_BOOL: PASS -- 10/10 ordered row sets equal SQLite.\n";
     return true;
 }
 
@@ -6562,6 +6595,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_orderby(transcript);
         case RegressionValidator::SqlselWhereSeekV1:
             return validate_sqlsel_where_seek(transcript);
+        case RegressionValidator::SqlselSubqueryBoolV1:
+            return validate_sqlsel_subquery_bool(transcript);
         case RegressionValidator::SqlselDmlNullV1:
             return validate_sqlsel_dml_null(transcript);
         case RegressionValidator::NullConvertV1:
