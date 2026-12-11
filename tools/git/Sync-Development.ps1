@@ -109,7 +109,8 @@ foreach ($p in $clearTracked) { Write-Host "  identical   $p  (tracked: restore)
 foreach ($p in $clearUntracked) { Write-Host "  identical   $p  (untracked: move to backup)" }
 if ($stop.Count -gt 0) {
   throw ((@("STOP: these arriving paths have local changes that are not what $target holds. Nothing was changed:") + $stop +
-    @('Find out whose they are. Commit them on a lane, or set them aside with their owner, then re-run.')) -join [Environment]::NewLine)
+    @('Find out whose they are. To keep them uncommitted and sync anyway, run tools/git/Sync-SetAside.ps1 -DryRun',
+      '(it test-merges them first, stashes only them, syncs, and re-applies them on top).')) -join [Environment]::NewLine)
 }
 if ($DryRun) { Write-Host 'DRY RUN OK: nothing restored, moved or merged.'; return }
 
@@ -127,7 +128,7 @@ if ($clearUntracked.Count -gt 0) {
 git merge --ff-only $target
 git --no-pager log -1 --format='development now at %h %s'
 
-foreach ($lane in $RemoveLane) {
+foreach ($lane in @($RemoveLane | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {
   $PSNativeCommandUseErrorActionPreference = $false
   git merge-base --is-ancestor "refs/heads/$lane" HEAD; $merged = ($LASTEXITCODE -eq 0)
   $PSNativeCommandUseErrorActionPreference = $true
