@@ -911,7 +911,16 @@ namespace
 
                 std::string value;
                 std::string error;
-                if (!convert_field_value(fields[i], scan.profiles[i], value, error))
+                if (t == 'C' || t == 'V' || t == 'M')
+                {
+                    // A text field stores the feed's text as written (2026-12-11, found by the
+                    // TPC-DS-derived bundle). The column profile guesses a type from the values
+                    // alone, and a column holding only Y and N profiles as logical: converting by
+                    // that guess stored 'T'/'F' in a C(1) field, so WHERE x = 'N' matched nothing.
+                    // Width and the other field rules are still checked by the store gate below.
+                    value = fields[i];
+                }
+                else if (!convert_field_value(fields[i], scan.profiles[i], value, error))
                 {
                     refuse(error);
                     return;
