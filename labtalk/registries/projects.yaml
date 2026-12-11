@@ -408,8 +408,8 @@ projects:
     parent: project.ai_systems.integration
     owning_lifecycle: ai_systems_integration_sdlc
     sdlc_lane: design
-    lanes: [cooperation_medium, session_exchange_guard, autonomous_match, member_connectors]
-    related_aifs: [AIF-083, AIF-086, AIF-188]
+    lanes: [cooperation_medium, session_exchange_guard, autonomous_match, member_connectors, conch_lease]
+    related_aifs: [AIF-083, AIF-086, AIF-188, AIF-195]
     pending_aif: session-exchange-guard (claim before any daemon source)
     docs:
       - docs/maintenance/BBS_SESSION_EXCHANGE_GUARD_LANE_V1.md
@@ -417,6 +417,7 @@ projects:
       - docs/ai-friendly/AGENCY_MODEL_V1.md
       - docs/ai-friendly/PSEUDO_CHAT_BOARD.md
       - docs/maintenance/HOUSE_TALK_CONCEPT_RFC_V1.md
+      - docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md
     proofs:
       - >-
         Autonomous hangman match "hangman-auto-01": WON (word DATABASE, 4
