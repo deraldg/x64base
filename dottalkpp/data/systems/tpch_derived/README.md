@@ -83,6 +83,12 @@ Timings, whether the whole run or per query, are never pass/fail. Each one gets
 the four-question write-up: why is it slower, can it be fixed, can it be improved, and why do
 other databases do better.
 
+Join speed round (branch claude/sqlsel-join-speed-round, 2026-12-10): cloud, Grimwood's own SF 0.01
+feeds, answered queries in-session: engine 2.23 s before, 1.07 s after (DuckDB 0.06 s all cores,
+0.05 s one thread), 9 pass, 0 fail, 14 gaps both times. Q12 0.59 -> 0.10 s (the inner side's own
+WHERE terms now filter it before the scan), Q01 0.59 -> 0.27 s (numeric SUM arguments evaluated
+by a prepared plan), Q05 0.43 -> 0.11 s (planned join order).
+
 Measured on small synthetic TPC-H-shaped data in the cloud (2026-12-10, engine be8b1b297 sources):
 8 of 22 run (Q1, 3, 5, 6, 10, 12, 14, 19), 0 fail, 14 gaps.
 

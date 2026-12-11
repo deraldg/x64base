@@ -186,8 +186,9 @@ TAGS = {t: FACT_TAGS.get(t, [cols[0].split()[0]]) for t, cols in TABLES.items()}
 # when the query has GROUP BY (several without it). Keeping only the first key would let a LIMIT 100
 # keep different rows on ties (Q40 sorts by state first), so the eleven rewrites with a multi-key
 # ORDER BY over groups keep it in full and read "maybe": a GAP until the multi-key ORDER BY round
-# (branch claude/sqlsel-orderby-multikey) lands, graded rows after. Q72 is held: with that round it
-# parses, and its catalog_sales x inventory stage outgrows memory before any ORDER BY runs.
+# (branch claude/sqlsel-orderby-multikey) lands, graded rows after. Q72 was held until the join speed
+# round (branch claude/sqlsel-join-speed-round): before it, its catalog_sales x inventory stage
+# outgrew memory before any ORDER BY ran. It now runs and is graded ("run").
 REWRITES = {
     3: ("brand sales by year, one manufacturer", "maybe",
         "dt.d_year, i.i_brand_id AS brand_id, i.i_brand AS brand, SUM(ss.ss_ext_sales_price) AS sum_agg "
@@ -351,8 +352,7 @@ REWRITES = {
          "JOIN item AS i ON ss.ss_item_sk = i.i_item_sk WHERE i.i_manager_id = 28 AND d.d_moy = 11 AND d.d_year = 1999 "
          "GROUP BY i.i_brand, i.i_brand_id ORDER BY ext_price DESC, brand_id LIMIT 100"),
     72: ("catalog orders short of inventory, with promotions",
-         "hold: the multi-join keeps every column of every joined row; catalog_sales x inventory on item "
-         "alone reached 4 GB at SF 0.01 and ended the engine run (measured 2026-12-10)",
+         "run",
          "i.i_item_desc, w.w_warehouse_name, d1.d_week_seq, "
          "SUM(CASE WHEN p.p_promo_sk IS NULL THEN 1 ELSE 0 END) AS no_promo, "
          "SUM(CASE WHEN p.p_promo_sk IS NOT NULL THEN 1 ELSE 0 END) AS promo, COUNT(*) AS total_cnt "

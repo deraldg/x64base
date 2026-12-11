@@ -1381,39 +1381,6 @@ bool materialize_join_source(QueryExecution& execution, const TableRef& table,
     return true;
 }
 
-dottalk::TupleRow combine_join_rows(const dottalk::TupleRow& left,
-                                    const dottalk::TupleRow& right) {
-    dottalk::TupleRow combined = left;
-    combined.columns.insert(combined.columns.end(), right.columns.begin(), right.columns.end());
-    combined.values.insert(combined.values.end(), right.values.begin(), right.values.end());
-    if (combined.cell_kinds.empty()) {
-        combined.cell_kinds.assign(left.values.size(), dottalk::TupleCellKind::Present);
-    }
-    if (right.cell_kinds.empty()) {
-        combined.cell_kinds.insert(combined.cell_kinds.end(), right.values.size(),
-                                   dottalk::TupleCellKind::Present);
-    } else {
-        combined.cell_kinds.insert(combined.cell_kinds.end(), right.cell_kinds.begin(),
-                                   right.cell_kinds.end());
-    }
-    combined.fragments.insert(combined.fragments.end(), right.fragments.begin(),
-                              right.fragments.end());
-    return combined;
-}
-
-dottalk::TupleRow extend_join_row(const dottalk::TupleRow& left,
-                                  const std::vector<dottalk::TupleColumn>& right_columns) {
-    dottalk::TupleRow row = left;
-    row.columns.insert(row.columns.end(), right_columns.begin(), right_columns.end());
-    row.values.insert(row.values.end(), right_columns.size(), std::string{});
-    if (row.cell_kinds.empty()) {
-        row.cell_kinds.assign(left.values.size(), dottalk::TupleCellKind::Present);
-    }
-    row.cell_kinds.insert(row.cell_kinds.end(), right_columns.size(),
-                          dottalk::TupleCellKind::ProducedAbsent);
-    return row;
-}
-
 bool resolve_multi_result_column(const QueryResult& source,
                                  const std::string& token,
                                  std::size_t& position,
@@ -1486,17 +1453,10 @@ bool project_multi_join_columns(const std::string& select_list,
 // exactly as before, so the bucket only has to be a SUPERSET of the true
 // matches, never exact. Cmp::eval's `=` is true either numerically (both sides
 // parse through to_number) or textually (trimmed, case-folded unless SET case
-// is on); every value is therefore filed under its text key AND, when it
-// parses, its number key, and a probe looks in both. NULL cells never satisfy
+// is on). SPEED ROUND 5: stages now bucket on EVERY such term (composite
+// keys, see lean_bucket_keys), one key per part. NULL cells never satisfy
 // `=` (UNKNOWN), so they are neither filed nor probed. Logical columns read
 // .T./.F. through their own numeric rule, so an L key is not hashed.
-struct HashJoinKey {
-    std::size_t left_pos = 0;    // column position within the left row
-    std::size_t right_pos = 0;   // column position within the right row
-    std::string left_name;
-    std::string right_name;
-};
-
 void collect_and_equalities(const dottalk::expr::Expr* node,
                             std::vector<std::pair<std::string, std::string>>& out) {
     using namespace dottalk::expr;
@@ -1514,40 +1474,7 @@ void collect_and_equalities(const dottalk::expr::Expr* node,
     }
 }
 
-std::optional<HashJoinKey> plan_hash_join(const dottalk::expr::Expr* on,
-                                          const std::vector<dottalk::TupleColumn>& left_columns,
-                                          const std::vector<dottalk::TupleColumn>& right_columns) {
-    if (!on) return std::nullopt;
-    std::vector<std::pair<std::string, std::string>> equalities;
-    collect_and_equalities(on, equalities);
-    if (equalities.empty()) return std::nullopt;
-    // Resolve names exactly as the predicate will: one CiIndex over the joined layout.
-    dottalk::TupleRow layout;
-    layout.columns = left_columns;
-    layout.columns.insert(layout.columns.end(), right_columns.begin(), right_columns.end());
-    const dottalk::exprglue::CiIndex index(layout);
-    const std::size_t width = left_columns.size();
-    const auto is_logical = [](const dottalk::TupleColumn& c) {
-        return std::toupper(static_cast<unsigned char>(c.ftype)) == 'L';
-    };
-    for (const auto& [a, b] : equalities) {
-        const auto pa = index.find(a);
-        const auto pb = index.find(b);
-        if (!pa || !pb) continue;
-        const bool a_left = *pa < width, b_left = *pb < width;
-        if (a_left == b_left) continue;   // both on one side: not a join key
-        HashJoinKey key;
-        key.left_pos = a_left ? *pa : *pb;
-        key.right_pos = (a_left ? *pb : *pa) - width;
-        key.left_name = a_left ? a : b;
-        key.right_name = a_left ? b : a;
-        if (is_logical(left_columns[key.left_pos]) || is_logical(right_columns[key.right_pos])) continue;
-        return key;
-    }
-    return std::nullopt;
-}
-
-// The bucket keys one value is filed under (see the note above HashJoinKey).
+// The bucket keys one value is filed under (see the note above collect_and_equalities).
 void hash_join_keys(const std::string& raw, std::string& text_key, std::optional<std::string>& number_key) {
     const std::string trimmed = dottalk::exprglue::trim(raw);
     text_key = "S:";
@@ -1565,10 +1492,6 @@ void hash_join_keys(const std::string& raw, std::string& text_key, std::optional
             number_key = buf;
         }
     }
-}
-
-bool hash_join_cell_present(const dottalk::TupleRow& row, std::size_t pos) {
-    return pos < row.values.size() && !dottalk::is_null_cell(row.cell_kind(pos));
 }
 
 // ---- WHERE pushdown below INNER join stages (TPC-H-derived follow-up, 2026-12-10) ----
@@ -1739,6 +1662,308 @@ bool push_filter_keeps(const PushFilter& filter, const dottalk::TupleRow& row,
     return false;
 }
 
+// ---- SPEED ROUND 5 (2026-12-10, owner go): lean multi-join stages ----
+//
+// Measured before this round (TPC-DS-derived Q25 at SF 0.01, cloud perf):
+// most of the time went to malloc/free, because every joined candidate was a
+// full TupleRow -- its own copy of every column descriptor and every value of
+// every table joined so far. The stages now carry a candidate as one row id
+// per table (JoinTuple) and evaluate predicates through ONE scratch row per
+// stage whose values are refilled in place. Only rows that survive the full
+// WHERE are built as TupleRows. Three more changes ride on that:
+//
+//  1. Columns. When the statement names its fields (no *, no macro, no
+//     FIELD()/EVAL()), a source keeps only fields whose name appears as a word
+//     in the SELECT list, WHERE, any ON text or ORDER BY. Every field with a
+//     referenced SHORT name is kept in EVERY table, so a name that was
+//     ambiguous before is still ambiguous, and the same names resolve to the
+//     same cells.
+//  2. Composite hash keys. A stage buckets on EVERY top-level `a = b` term
+//     that pairs a joined column with a new-table column, not just the first.
+//     As before, a bucket is only a SUPERSET: the full predicate still decides
+//     every candidate.
+//  3. Planned order (INNER chains of 3+ tables only). The ON conjuncts are
+//     pooled; the chain starts at the smallest table WHERE pushdown reduced
+//     (else the smallest) and adds the smallest table linked by an equality.
+//     Each conjunct is evaluated at the first stage where all its tables are
+//     present. A row passes iff every conjunct is TRUE -- the same rule as
+//     every ON being TRUE -- and the output is sorted back to FROM order by
+//     row ids, which is the order the FROM-order nested loop produced. Any
+//     doubt (an unresolved or ambiguous name, a name a stage could not yet
+//     see in FROM order, RECNO()-style calls, an evaluation error) runs the
+//     FROM-order path instead, which reports exactly what it reported before.
+struct JoinSource {
+    std::vector<dottalk::TupleColumn> columns;   // kept layout
+    std::vector<dottalk::TupleRow> rows;         // values/cell_kinds/fragments; columns left empty
+};
+
+constexpr std::uint32_t kAbsentRow = 0xFFFFFFFFu;
+
+struct LeanKeyPart {
+    std::size_t left_pos = 0;    // position within the left part of the scratch layout
+    std::size_t right_pos = 0;   // position within the new table's columns
+    std::string left_name;
+    std::string right_name;
+};
+
+std::vector<LeanKeyPart> plan_lean_hash(const std::vector<const dottalk::expr::Expr*>& predicates,
+                                        const dottalk::TupleRow& layout, std::size_t width,
+                                        const std::vector<dottalk::TupleColumn>& right_columns) {
+    std::vector<std::pair<std::string, std::string>> equalities;
+    for (const auto* p : predicates) collect_and_equalities(p, equalities);
+    std::vector<LeanKeyPart> parts;
+    if (equalities.empty()) return parts;
+    const dottalk::exprglue::CiIndex index(layout);
+    const auto is_logical = [](const dottalk::TupleColumn& c) {
+        return std::toupper(static_cast<unsigned char>(c.ftype)) == 'L';
+    };
+    for (const auto& [a, b] : equalities) {
+        const auto pa = index.find(a);
+        const auto pb = index.find(b);
+        if (!pa || !pb) continue;
+        const bool a_left = *pa < width, b_left = *pb < width;
+        if (a_left == b_left) continue;
+        LeanKeyPart part;
+        part.left_pos = a_left ? *pa : *pb;
+        part.right_pos = (a_left ? *pb : *pa) - width;
+        part.left_name = a_left ? a : b;
+        part.right_name = a_left ? b : a;
+        if (is_logical(layout.columns[part.left_pos]) || is_logical(right_columns[part.right_pos])) continue;
+        bool dup = false;
+        for (const auto& p : parts) dup = dup || (p.left_pos == part.left_pos && p.right_pos == part.right_pos);
+        if (dup) continue;
+        parts.push_back(std::move(part));
+        if (parts.size() == 4) break;   // 2^4 bucket keys per row at most
+    }
+    return parts;
+}
+
+// The composite bucket key a row is filed under / probed with. One key per
+// part: the NUMBER key when the cell parses as a number, else the TEXT key.
+// Cmp's `=` compares two cells numerically when BOTH parse and as text
+// otherwise, and two cells whose texts match (trimmed, case-folded) either
+// both parse or both do not, so a true `=` always lands both cells on the
+// same key. (hash_join_keys builds both keys; the old one-key stage filed
+// every row under both, which this keeps as a superset with one map entry
+// per row instead of up to 2^parts.) False: a key cell is NULL or absent,
+// so `=` is UNKNOWN and the row cannot match.
+bool lean_bucket_keys(const std::vector<const std::string*>& cells, std::vector<std::string>& out) {
+    out.clear();
+    out.emplace_back();
+    std::string text_key;
+    std::optional<std::string> number_key;
+    for (std::size_t i = 0; i < cells.size(); ++i) {
+        if (!cells[i]) { out.clear(); return false; }
+        hash_join_keys(*cells[i], text_key, number_key);
+        out[0].push_back('\x1f');
+        out[0] += number_key ? *number_key : text_key;
+    }
+    return true;
+}
+
+// Fills `scratch` positions [offset, offset + width) from one source row (or
+// with ProducedAbsent cells when the id is kAbsentRow, as extend_join_row did).
+void lean_fill(dottalk::TupleRow& scratch, std::size_t offset, const JoinSource& source, std::uint32_t id) {
+    const std::size_t width = source.columns.size();
+    if (id == kAbsentRow) {
+        for (std::size_t c = 0; c < width; ++c) {
+            scratch.values[offset + c].clear();
+            scratch.cell_kinds[offset + c] = dottalk::TupleCellKind::ProducedAbsent;
+        }
+        return;
+    }
+    const auto& row = source.rows[id];
+    for (std::size_t c = 0; c < width; ++c) {
+        scratch.values[offset + c].assign(row.values[c]);
+        scratch.cell_kinds[offset + c] = row.cell_kind(c);
+    }
+}
+
+// Expression evaluation reads only the FRONT fragment (RECNO(), DELETED());
+// in a scratch row that is the start table's, as it was in a combined row.
+void lean_front_fragment(dottalk::TupleRow& scratch, const JoinSource& start, std::uint32_t id) {
+    scratch.fragments.clear();
+    if (id != kAbsentRow && !start.rows[id].fragments.empty())
+        scratch.fragments.push_back(start.rows[id].fragments.front());
+}
+
+dottalk::TupleRow lean_layout(const std::vector<const JoinSource*>& sources, std::size_t count) {
+    dottalk::TupleRow layout;
+    for (std::size_t k = 0; k < count; ++k)
+        layout.columns.insert(layout.columns.end(), sources[k]->columns.begin(), sources[k]->columns.end());
+    layout.values.resize(layout.columns.size());
+    layout.cell_kinds.assign(layout.columns.size(), dottalk::TupleCellKind::Present);
+    return layout;
+}
+
+struct LeanStage {
+    JoinKind kind = JoinKind::Inner;
+    std::vector<const dottalk::expr::Expr*> predicates;   // all must be TRUE (CROSS: none)
+};
+
+struct LeanRun {
+    bool ok = true;
+    std::size_t error_stage = 0;
+    std::string error;
+    std::vector<std::uint32_t> tuples;   // flat, stride = sources.size(), in `sources` order
+    std::vector<std::string> lines;      // stage diagnostics, printed by the caller on success
+};
+
+// Runs the stages over `sources` in the order given (sources[0] is the start).
+LeanRun run_lean_stages(const std::vector<const JoinSource*>& sources, const std::vector<LeanStage>& stages) {
+    LeanRun out;
+    const std::size_t n = sources.size();
+    std::vector<std::uint32_t> tuples;
+    tuples.reserve(sources[0]->rows.size());
+    for (std::size_t i = 0; i < sources[0]->rows.size(); ++i) tuples.push_back(static_cast<std::uint32_t>(i));
+    std::size_t stride = 1;
+    for (std::size_t s = 0; s + 1 < n; ++s) {
+        const LeanStage& stage = stages[s];
+        const JoinSource& right = *sources[s + 1];
+        dottalk::TupleRow scratch = lean_layout(sources, s + 2);
+        const std::size_t width = scratch.columns.size() - right.columns.size();
+        std::vector<std::size_t> offsets(s + 1, 0);
+        for (std::size_t k = 1; k <= s; ++k) offsets[k] = offsets[k - 1] + sources[k - 1]->columns.size();
+        const std::size_t left_count = tuples.size() / stride;
+        const std::vector<LeanKeyPart> parts =
+            left_count == 0 ? std::vector<LeanKeyPart>{} : plan_lean_hash(stage.predicates, scratch, width, right.columns);
+        std::unordered_map<std::string, std::vector<std::uint32_t>> buckets;
+        std::vector<std::string> keys;
+        std::vector<const std::string*> cells(parts.size());
+        if (!parts.empty()) {
+            for (std::size_t ri = 0; ri < right.rows.size(); ++ri) {
+                const auto& row = right.rows[ri];
+                for (std::size_t p = 0; p < parts.size(); ++p)
+                    cells[p] = dottalk::is_null_cell(row.cell_kind(parts[p].right_pos)) ? nullptr : &row.values[parts[p].right_pos];
+                if (!lean_bucket_keys(cells, keys)) continue;
+                for (auto& k : keys) buckets[std::move(k)].push_back(static_cast<std::uint32_t>(ri));
+            }
+        }
+        dottalk::exprglue::TupleViewContext ctx;
+        std::vector<std::uint32_t> joined;
+        std::vector<std::uint32_t> probe;
+        std::vector<std::uint32_t> ids(s + 2);
+        std::size_t candidates = 0;
+        for (std::size_t li = 0; li < left_count; ++li) {
+            const std::uint32_t* left_ids = &tuples[li * stride];
+            for (std::size_t k = 0; k <= s; ++k) lean_fill(scratch, offsets[k], *sources[k], left_ids[k]);
+            lean_front_fragment(scratch, *sources[0], left_ids[0]);
+            probe.clear();
+            if (!parts.empty()) {
+                for (std::size_t p = 0; p < parts.size(); ++p)
+                    cells[p] = dottalk::is_null_cell(scratch.cell_kinds[parts[p].left_pos]) ? nullptr : &scratch.values[parts[p].left_pos];
+                if (lean_bucket_keys(cells, keys)) {
+                    for (const auto& k : keys) {
+                        if (auto it = buckets.find(k); it != buckets.end())
+                            probe.insert(probe.end(), it->second.begin(), it->second.end());
+                    }
+                    if (keys.size() > 1) {
+                        std::sort(probe.begin(), probe.end());
+                        probe.erase(std::unique(probe.begin(), probe.end()), probe.end());
+                    }
+                }
+            } else {
+                probe.resize(right.rows.size());
+                for (std::size_t ri = 0; ri < right.rows.size(); ++ri) probe[ri] = static_cast<std::uint32_t>(ri);
+            }
+            candidates += probe.size();
+            bool matched = false;
+            std::copy(left_ids, left_ids + stride, ids.begin());
+            for (const std::uint32_t ri : probe) {
+                lean_fill(scratch, width, right, ri);
+                ids[s + 1] = ri;
+                bool keep = true;
+                for (const auto* pred : stage.predicates) {
+                    const PredicateVerdict verdict = evaluate_tuple_predicate(pred, scratch, ctx);
+                    if (verdict.state == PredicateState::Error) {
+                        out.ok = false;
+                        out.error_stage = s + 1;
+                        out.error = verdict.error;
+                        return out;
+                    }
+                    if (verdict.state != PredicateState::True) { keep = false; break; }
+                }
+                if (keep) {
+                    matched = true;
+                    joined.insert(joined.end(), ids.begin(), ids.end());
+                }
+            }
+            if (!matched && stage.kind == JoinKind::Left) {
+                ids[s + 1] = kAbsentRow;
+                joined.insert(joined.end(), ids.begin(), ids.end());
+            }
+        }
+        const std::size_t output = joined.size() / (s + 2);
+        std::ostringstream line;
+        line << "SQLSEL: " << join_kind_name(stage.kind) << " JOIN stage " << (s + 1) << " access path -- nested-loop scan";
+        if (!parts.empty()) {
+            line << " over hash buckets on ";
+            for (std::size_t p = 0; p < parts.size(); ++p)
+                line << (p ? " AND " : "") << parts[p].left_name << " = " << parts[p].right_name;
+            line << " (outer=" << left_count << " row(s), inner=" << right.rows.size()
+                 << " row(s), candidates=" << candidates << ", output=" << output << ").\n";
+        } else {
+            line << " (outer=" << left_count << " row(s), inner=" << right.rows.size()
+                 << " row(s), output=" << output << ").\n";
+        }
+        out.lines.push_back(line.str());
+        tuples = std::move(joined);
+        stride = s + 2;
+    }
+    out.tuples = std::move(tuples);
+    return out;
+}
+
+// Reads one join source into the lean form, keeping only `keep` positions
+// (empty `keep_all` false + empty keep: no fields at all).
+bool materialize_lean_source(QueryExecution& execution, const TableRef& table,
+                             const std::vector<dottalk::TupleColumn>& full_columns,
+                             const std::vector<std::size_t>& keep,
+                             JoinSource& out, std::string& error) {
+    out.columns.clear();
+    for (const std::size_t k : keep) out.columns.push_back(full_columns[k]);
+    if (table_has_staged_changes(table.area)) {
+        std::vector<dottalk::TupleRow> rows;
+        if (!materialize_join_source(execution, table, full_columns, rows, error)) return false;
+        out.rows.reserve(rows.size());
+        for (auto& row : rows) {
+            dottalk::TupleRow lean;
+            lean.values.reserve(keep.size());
+            lean.cell_kinds.reserve(keep.size());
+            for (const std::size_t k : keep) {
+                lean.values.push_back(std::move(row.values[k]));
+                lean.cell_kinds.push_back(row.cell_kind(k));
+            }
+            lean.fragments = std::move(row.fragments);
+            out.rows.push_back(std::move(lean));
+        }
+        return true;
+    }
+    const std::uint64_t count = static_cast<std::uint64_t>(table.area->recCount());
+    const auto focus = execution.cli ? execution.cli->focus_area(*table.area) : nullptr;
+    SourceRowReader reader(execution, *table.area);
+    out.rows.reserve(static_cast<std::size_t>(count));
+    std::vector<std::string> values;
+    std::vector<bool> nulls;
+    for (std::uint64_t recno = 1; recno <= count; ++recno) {
+        values.clear();
+        nulls.clear();
+        if (!reader.read_sequential(recno, values, &nulls) || table.area->isDeleted()) continue;
+        dottalk::TupleRow row;
+        row.values.reserve(keep.size());
+        row.cell_kinds.reserve(keep.size());
+        for (const std::size_t k : keep) {
+            row.values.push_back(k < values.size() ? std::move(values[k]) : std::string{});
+            row.cell_kinds.push_back(k < nulls.size() && nulls[k] ? dottalk::TupleCellKind::Null
+                                                                  : dottalk::TupleCellKind::Present);
+        }
+        row.fragments.push_back({-1, recno, dottalk::TupleSourceKind::DBF,
+                                 false, "SQLSEL:" + table.alias});
+        out.rows.push_back(std::move(row));
+    }
+    return true;
+}
+
 bool execute_multi_join(QueryExecution& execution, const std::string& select_list,
                         const std::string& from_clause,
                         const std::string& where_text,
@@ -1785,138 +2010,269 @@ bool execute_multi_join(QueryExecution& execution, const std::string& select_lis
     diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: multi-join read transaction -- table fence ("
               << transaction.fence << ").\n";
 
-    std::vector<std::vector<dottalk::TupleColumn>> source_columns;
-    source_columns.reserve(tables.size());
-    for (const auto& table : tables) source_columns.push_back(join_source_columns(table));
-    std::vector<std::vector<dottalk::TupleRow>> sources(tables.size());
+    // SPEED ROUND 5: lean stages (see the note above JoinSource).
+    std::string compact_select;
+    for (const char c : select_list) {
+        if (!std::isspace(static_cast<unsigned char>(c))) compact_select.push_back(c);
+    }
+    const bool count_star = up(compact_select) == "COUNT(*)";
+    const bool select_all = trim(select_list) == "*";
+    std::unordered_set<std::string> referenced;
+    bool prune = false;
+    {
+        std::string text = select_list + " " + where_text + " " + order_token;
+        for (const auto& st : stages) text += " " + st.on_text;
+        prune = !select_all && statement_field_references(text, referenced);
+    }
+    std::vector<JoinSource> sources(tables.size());
+    std::vector<std::vector<dottalk::TupleColumn>> source_columns(tables.size());
     for (std::size_t i = 0; i < tables.size(); ++i) {
-        if (!materialize_join_source(execution, tables[i], source_columns[i], sources[i], error)) {
+        const std::vector<dottalk::TupleColumn> full_columns = join_source_columns(tables[i]);
+        std::vector<std::size_t> keep;
+        const auto& fields = tables[i].area->fields();
+        for (std::size_t j = 0; j < full_columns.size(); ++j) {
+            if (!prune || (j < fields.size() && referenced.count(up(fields[j].name)))) keep.push_back(j);
+        }
+        if (!materialize_lean_source(execution, tables[i], full_columns, keep, sources[i], error)) {
             diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << error << ".\n";
             return true;
         }
+        source_columns[i] = sources[i].columns;
     }
     // WHERE pushdown (see the note above collect_and_conjuncts).
-    if (!where_text.empty() &&
-        std::all_of(stages.begin(), stages.end(), [](const MultiJoinStage& st) {
-            return st.kind == JoinKind::Inner || st.kind == JoinKind::Cross;
-        })) {
+    std::vector<std::size_t> unfiltered(tables.size());
+    for (std::size_t t = 0; t < tables.size(); ++t) unfiltered[t] = sources[t].rows.size();
+    // SPEED ROUND 5: a table on the OPTIONAL side of a LEFT stage is never
+    // filtered (dropping one of its rows can turn a match into an extension
+    // row). Every other table is preserved: each output row that holds one
+    // of its rows holds that row's real cells, so a term false there drops
+    // every such output row anyway. Until this round any LEFT stage turned
+    // pushdown off for the whole statement.
+    std::vector<bool> optional_side(tables.size(), false);
+    for (std::size_t i = 0; i < stages.size(); ++i) optional_side[i + 1] = stages[i].kind == JoinKind::Left;
+    std::unique_ptr<dottalk::expr::Expr> where_for_plan;   // also feeds the planned order
+    if (!where_text.empty()) {
         auto pushed_where = dottalk::expr::compile_where(where_text);
         if (pushed_where) {   // a WHERE that does not compile is reported by the full-WHERE step below
             const auto per_source = plan_where_pushdown(pushed_where.program.get(), source_columns);
             for (std::size_t t = 0; t < tables.size(); ++t) {
-                if (per_source[t].empty()) continue;
+                if (per_source[t].empty() || optional_side[t]) continue;
                 dottalk::exprglue::TupleViewContext push_ctx;
-                const std::size_t before = sources[t].size();
+                dottalk::TupleRow probe_row;
+                probe_row.columns = sources[t].columns;
+                const std::size_t before = sources[t].rows.size();
                 std::vector<dottalk::TupleRow> kept;
                 kept.reserve(before);
-                for (auto& row : sources[t]) {
+                for (auto& row : sources[t].rows) {
+                    probe_row.values.swap(row.values);
+                    probe_row.cell_kinds.swap(row.cell_kinds);
+                    probe_row.fragments.swap(row.fragments);
                     bool keep = true;
                     for (const auto& filter : per_source[t]) {
-                        if (!push_filter_keeps(filter, row, push_ctx)) { keep = false; break; }
+                        if (!push_filter_keeps(filter, probe_row, push_ctx)) { keep = false; break; }
                     }
+                    probe_row.values.swap(row.values);
+                    probe_row.cell_kinds.swap(row.cell_kinds);
+                    probe_row.fragments.swap(row.fragments);
                     if (keep) kept.push_back(std::move(row));
                 }
-                sources[t] = std::move(kept);
+                sources[t].rows = std::move(kept);
                 diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: WHERE pushdown -- " << tables[t].alias
-                          << ": " << sources[t].size() << " of " << before << " row(s) kept before the joins ("
+                          << ": " << sources[t].rows.size() << " of " << before << " row(s) kept before the joins ("
                           << per_source[t].size() << " condition(s)); the full WHERE still decides every joined row.\n";
             }
+            where_for_plan = std::move(pushed_where.program);
         }
-    }
-    std::vector<dottalk::TupleRow> rows = std::move(sources[0]);
-    for (std::size_t stage_index = 0; stage_index < stages.size(); ++stage_index) {
-        const MultiJoinStage& stage = stages[stage_index];
-        std::unique_ptr<dottalk::expr::Expr> on;
-        if (stage.kind != JoinKind::Cross) {
-            auto compiled = dottalk::expr::compile_where(stage.on_text);
-            if (!compiled) {
-                diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: could not compile JOIN stage " << (stage_index + 1)
-                          << " ON predicate: " << stage.on_text << " ("
-                          << compiled.error << ")\n";
-                return true;
-            }
-            on = std::move(compiled.program);
-        }
-        // PERF-1a: one view context per stage; candidate layout is constant
-        // within a stage, so the index builds once and rows rebind by pointer.
-        dottalk::exprglue::TupleViewContext on_view_ctx;
-        std::vector<dottalk::TupleRow> joined;
-        const auto& right_rows = sources[stage_index + 1];
-        const std::vector<dottalk::TupleColumn> left_columns =
-            rows.empty() ? std::vector<dottalk::TupleColumn>{} : rows.front().columns;
-        const std::optional<HashJoinKey> hash_key =
-            rows.empty() ? std::nullopt : plan_hash_join(on.get(), left_columns, source_columns[stage_index + 1]);
-        std::unordered_map<std::string, std::vector<std::size_t>> buckets;
-        if (hash_key) {
-            std::string text_key;
-            std::optional<std::string> number_key;
-            for (std::size_t ri = 0; ri < right_rows.size(); ++ri) {
-                if (!hash_join_cell_present(right_rows[ri], hash_key->right_pos)) continue;
-                hash_join_keys(right_rows[ri].values[hash_key->right_pos], text_key, number_key);
-                buckets[text_key].push_back(ri);
-                if (number_key) buckets[*number_key].push_back(ri);
-            }
-        }
-        std::size_t hash_candidates = 0;
-        std::vector<std::size_t> probe;
-        for (const auto& left_row : rows) {
-            bool matched = false;
-            probe.clear();
-            if (hash_key) {
-                if (hash_join_cell_present(left_row, hash_key->left_pos)) {
-                    std::string text_key;
-                    std::optional<std::string> number_key;
-                    hash_join_keys(left_row.values[hash_key->left_pos], text_key, number_key);
-                    if (auto it = buckets.find(text_key); it != buckets.end())
-                        probe.insert(probe.end(), it->second.begin(), it->second.end());
-                    if (number_key) {
-                        if (auto it = buckets.find(*number_key); it != buckets.end())
-                            probe.insert(probe.end(), it->second.begin(), it->second.end());
-                    }
-                    // Right-row order is the scan order, and a row filed under
-                    // both keys must be offered once.
-                    std::sort(probe.begin(), probe.end());
-                    probe.erase(std::unique(probe.begin(), probe.end()), probe.end());
-                }
-            } else {
-                probe.resize(right_rows.size());
-                for (std::size_t ri = 0; ri < right_rows.size(); ++ri) probe[ri] = ri;
-            }
-            hash_candidates += probe.size();
-            for (const std::size_t ri : probe) {
-                const auto& right_row = right_rows[ri];
-                dottalk::TupleRow candidate = combine_join_rows(left_row, right_row);
-                bool keep = stage.kind == JoinKind::Cross;
-                if (on) {
-                    const PredicateVerdict verdict = evaluate_tuple_predicate(on.get(), candidate, on_view_ctx);
-                    if (verdict.state == PredicateState::Error) {
-                        diagnostic(execution, DiagnosticCode::Evaluation) << "SQLSEL: JOIN stage " << (stage_index + 1)
-                                  << " ON evaluation failed: " << verdict.error << "\n";
-                        return true;
-                    }
-                    keep = verdict.state == PredicateState::True;
-                }
-                if (keep) { matched = true; joined.push_back(std::move(candidate)); }
-            }
-            if (!matched && stage.kind == JoinKind::Left) {
-                joined.push_back(extend_join_row(left_row, source_columns[stage_index + 1]));
-            }
-        }
-        if (hash_key) {
-            diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: " << join_kind_name(stage.kind) << " JOIN stage "
-                      << (stage_index + 1) << " access path -- nested-loop scan over hash buckets on "
-                      << hash_key->left_name << " = " << hash_key->right_name << " (outer=" << rows.size() << " row(s), inner="
-                      << right_rows.size() << " row(s), candidates=" << hash_candidates
-                      << ", output=" << joined.size() << ").\n";
-        } else {
-            diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: " << join_kind_name(stage.kind) << " JOIN stage "
-                      << (stage_index + 1) << " access path -- nested-loop scan (outer="
-                      << rows.size() << " row(s), inner=" << sources[stage_index + 1].size()
-                      << " row(s), output=" << joined.size() << ").\n";
-        }
-        rows = std::move(joined);
     }
 
+    // Compile every ON. A stage that does not compile is reported after the
+    // stages before it ran, as the stage-by-stage loop did.
+    std::vector<std::unique_ptr<dottalk::expr::Expr>> on_programs(stages.size());
+    std::size_t compiled_stages = stages.size();
+    std::string compile_error;
+    for (std::size_t i = 0; i < stages.size(); ++i) {
+        if (stages[i].kind == JoinKind::Cross) continue;
+        auto compiled = dottalk::expr::compile_where(stages[i].on_text);
+        if (!compiled) { compiled_stages = i; compile_error = compiled.error; break; }
+        on_programs[i] = std::move(compiled.program);
+    }
+    std::vector<const JoinSource*> from_sources;
+    for (const auto& s : sources) from_sources.push_back(&s);
+    std::vector<LeanStage> from_stages(stages.size());
+    for (std::size_t i = 0; i < stages.size(); ++i) {
+        from_stages[i].kind = stages[i].kind;
+        if (on_programs[i]) from_stages[i].predicates.push_back(on_programs[i].get());
+    }
+    if (compiled_stages < stages.size()) {
+        std::vector<const JoinSource*> prefix(from_sources.begin(), from_sources.begin() + static_cast<std::ptrdiff_t>(compiled_stages + 1));
+        std::vector<LeanStage> prefix_stages(from_stages.begin(), from_stages.begin() + static_cast<std::ptrdiff_t>(compiled_stages));
+        const LeanRun partial = run_lean_stages(prefix, prefix_stages);
+        for (const auto& line : partial.lines) diagnostic(execution, DiagnosticCode::Information) << line;
+        if (!partial.ok) {
+            diagnostic(execution, DiagnosticCode::Evaluation) << "SQLSEL: JOIN stage " << partial.error_stage
+                      << " ON evaluation failed: " << partial.error << "\n";
+            return true;
+        }
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: could not compile JOIN stage " << (compiled_stages + 1)
+                  << " ON predicate: " << stages[compiled_stages].on_text << " (" << compile_error << ")\n";
+        return true;
+    }
+
+    // Planned order for the leading INNER stages (3+ tables). Stages after
+    // the first LEFT or CROSS stage keep FROM order behind the planned prefix.
+    const std::size_t n = tables.size();
+    std::size_t prefix_stages = 0;
+    while (prefix_stages < stages.size() && stages[prefix_stages].kind == JoinKind::Inner) ++prefix_stages;
+    const std::size_t prefix_tables = prefix_stages + 1;
+    std::vector<std::uint32_t> tuples;   // FROM order, stride n
+    bool planned_done = false;
+    if (prefix_tables >= 3 && n <= 64) {
+        struct Conj { const dottalk::expr::Expr* expr; std::uint64_t mask; bool equality; };
+        std::vector<Conj> pool;
+        bool plannable = true;
+        const auto conj_of = [&](const dottalk::expr::Expr* term, std::size_t max_owner, bool from_where) -> int {
+            // 1 pooled, 0 skipped (WHERE term the prefix cannot use), -1 abort planning
+            std::vector<std::string> fields;
+            if (!collect_predicate_fields(term, fields) || has_argless_call(term)) return from_where ? 0 : -1;
+            if (from_where && fields.empty()) return 0;
+            std::uint64_t mask = 0;
+            for (const auto& f : fields) {
+                const int owner = pushdown_owner(f, source_columns);
+                if (owner < 0 || static_cast<std::size_t>(owner) > max_owner) return from_where ? 0 : -1;
+                mask |= std::uint64_t{1} << owner;
+            }
+            if (from_where && (mask & (mask - 1)) == 0) return 0;   // one table: pushdown already applied it
+            bool equality = false;
+            if (const auto* c = dynamic_cast<const dottalk::expr::Cmp*>(term)) {
+                equality = c->op == dottalk::expr::CmpOp::EQ &&
+                           dynamic_cast<const dottalk::expr::FieldRef*>(c->lhs.get()) &&
+                           dynamic_cast<const dottalk::expr::FieldRef*>(c->rhs.get()) &&
+                           (mask & (mask - 1)) != 0;
+            }
+            pool.push_back({term, mask, equality});
+            return 1;
+        };
+        for (std::size_t i = 0; i < prefix_stages && plannable; ++i) {
+            std::vector<const dottalk::expr::Expr*> terms;
+            collect_and_conjuncts(on_programs[i].get(), terms);
+            for (const auto* term : terms) {
+                if (conj_of(term, i + 1, false) < 0) { plannable = false; break; }
+            }
+        }
+        // A top-level WHERE term over two or more PRESERVED prefix tables
+        // (TPC-DS Q72: d1.d_week_seq = d2.d_week_seq) may also bound a planned
+        // stage: like a pushed term, it only drops rows the full WHERE drops,
+        // and the full WHERE still decides every row.
+        std::size_t where_terms_pooled = 0;
+        if (plannable && where_for_plan) {
+            std::vector<const dottalk::expr::Expr*> terms;
+            collect_and_conjuncts(where_for_plan.get(), terms);
+            for (const auto* term : terms) where_terms_pooled += conj_of(term, prefix_tables - 1, true) > 0 ? 1 : 0;
+        }
+        if (plannable) {
+            std::vector<std::size_t> order;
+            std::uint64_t joined = 0;
+            const auto smaller = [&](std::size_t a, std::size_t b) {
+                return sources[a].rows.size() < sources[b].rows.size() ||
+                       (sources[a].rows.size() == sources[b].rows.size() && a < b);
+            };
+            std::optional<std::size_t> start;
+            for (std::size_t t = 0; t < prefix_tables; ++t) {   // a table WHERE pushdown reduced is the selective start
+                if (sources[t].rows.size() < unfiltered[t] && (!start || smaller(t, *start))) start = t;
+            }
+            if (!start) {
+                start = 0;
+                for (std::size_t t = 1; t < prefix_tables; ++t) if (smaller(t, *start)) start = t;
+            }
+            order.push_back(*start);
+            joined |= std::uint64_t{1} << *start;
+            while (order.size() < prefix_tables) {
+                std::optional<std::size_t> linked, any;
+                for (std::size_t t = 0; t < prefix_tables; ++t) {
+                    const std::uint64_t bit = std::uint64_t{1} << t;
+                    if (joined & bit) continue;
+                    if (!any || smaller(t, *any)) any = t;
+                    for (const auto& c : pool) {
+                        if (c.equality && (c.mask & bit) && (c.mask & joined) && (c.mask & ~(joined | bit)) == 0) {
+                            if (!linked || smaller(t, *linked)) linked = t;
+                            break;
+                        }
+                    }
+                }
+                const std::size_t next = linked ? *linked : *any;
+                order.push_back(next);
+                joined |= std::uint64_t{1} << next;
+            }
+            bool identity = true;
+            for (std::size_t k = 0; k < prefix_tables; ++k) identity = identity && order[k] == k;
+            if (!identity || where_terms_pooled > 0) {
+                for (std::size_t t = prefix_tables; t < n; ++t) order.push_back(t);
+                std::vector<const JoinSource*> planned_sources;
+                for (const std::size_t t : order) planned_sources.push_back(&sources[t]);
+                std::vector<LeanStage> planned_stages(n - 1);
+                std::vector<bool> used(pool.size(), false);
+                std::uint64_t have = std::uint64_t{1} << order[0];
+                for (std::size_t k = 1; k < prefix_tables; ++k) {
+                    have |= std::uint64_t{1} << order[k];
+                    planned_stages[k - 1].kind = JoinKind::Inner;
+                    for (std::size_t c = 0; c < pool.size(); ++c) {
+                        if (used[c] || (pool[c].mask & ~have) != 0) continue;
+                        used[c] = true;
+                        planned_stages[k - 1].predicates.push_back(pool[c].expr);
+                    }
+                }
+                for (std::size_t k = prefix_tables; k < n; ++k) planned_stages[k - 1] = from_stages[k - 1];
+                LeanRun run = run_lean_stages(planned_sources, planned_stages);
+                if (run.ok) {
+                    if (!identity) {
+                        std::ostringstream plan_line;
+                        plan_line << "SQLSEL: join order planned by filtered size -- ";
+                        for (std::size_t k = 0; k < n; ++k) plan_line << (k ? ", " : "") << tables[order[k]].alias;
+                        plan_line << " (FROM order ";
+                        for (std::size_t k = 0; k < n; ++k) plan_line << (k ? ", " : "") << tables[k].alias;
+                        plan_line << "); rows are returned in FROM order.\n";
+                        diagnostic(execution, DiagnosticCode::Information) << plan_line.str();
+                    }
+                    if (where_terms_pooled > 0) {
+                        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: " << where_terms_pooled
+                                  << " WHERE term(s) over two or more tables also bound the inner stages;"
+                                  << " the full WHERE still decides every joined row.\n";
+                    }
+                    for (const auto& line : run.lines) diagnostic(execution, DiagnosticCode::Information) << line;
+                    const std::size_t count = run.tuples.size() / n;
+                    std::vector<std::uint32_t> from_order(run.tuples.size());
+                    for (std::size_t r = 0; r < count; ++r)
+                        for (std::size_t k = 0; k < n; ++k) from_order[r * n + order[k]] = run.tuples[r * n + k];
+                    std::vector<std::uint32_t> perm(count);
+                    for (std::size_t r = 0; r < count; ++r) perm[r] = static_cast<std::uint32_t>(r);
+                    std::sort(perm.begin(), perm.end(), [&](std::uint32_t a, std::uint32_t b) {
+                        return std::lexicographical_compare(from_order.begin() + a * n, from_order.begin() + (a + 1) * n,
+                                                            from_order.begin() + b * n, from_order.begin() + (b + 1) * n);
+                    });
+                    tuples.reserve(from_order.size());
+                    for (const std::uint32_t r : perm)
+                        tuples.insert(tuples.end(), from_order.begin() + r * n, from_order.begin() + (r + 1) * n);
+                    planned_done = true;
+                }
+            }
+        }
+    }
+    if (!planned_done) {
+        LeanRun run = run_lean_stages(from_sources, from_stages);
+        for (const auto& line : run.lines) diagnostic(execution, DiagnosticCode::Information) << line;
+        if (!run.ok) {
+            diagnostic(execution, DiagnosticCode::Evaluation) << "SQLSEL: JOIN stage " << run.error_stage
+                      << " ON evaluation failed: " << run.error << "\n";
+            return true;
+        }
+        tuples = std::move(run.tuples);
+    }
+
+    // The full WHERE, over a scratch row in FROM order; only rows it keeps are built.
+    dottalk::TupleRow layout = lean_layout(from_sources, n);
+    std::vector<std::size_t> offsets(n, 0);
+    for (std::size_t k = 1; k < n; ++k) offsets[k] = offsets[k - 1] + sources[k - 1].columns.size();
+    std::size_t tuple_count = tuples.size() / n;
     if (!where_text.empty()) {
         auto compiled = dottalk::expr::compile_where(where_text);
         if (!compiled) {
@@ -1924,44 +2280,57 @@ bool execute_multi_join(QueryExecution& execution, const std::string& select_lis
                       << " (" << compiled.error << ")\n";
             return true;
         }
-        dottalk::exprglue::TupleViewContext where_view_ctx;   // PERF-1a
-        std::vector<dottalk::TupleRow> filtered;
-        for (auto& row : rows) {
-            const PredicateVerdict verdict = evaluate_tuple_predicate(compiled.program.get(), row, where_view_ctx);
+        dottalk::exprglue::TupleViewContext where_view_ctx;
+        std::vector<std::uint32_t> kept;
+        for (std::size_t r = 0; r < tuple_count; ++r) {
+            const std::uint32_t* ids = &tuples[r * n];
+            for (std::size_t k = 0; k < n; ++k) lean_fill(layout, offsets[k], sources[k], ids[k]);
+            lean_front_fragment(layout, sources[0], ids[0]);
+            const PredicateVerdict verdict = evaluate_tuple_predicate(compiled.program.get(), layout, where_view_ctx);
             if (verdict.state == PredicateState::Error) {
                 diagnostic(execution, DiagnosticCode::Evaluation) << "SQLSEL: predicate evaluation failed: " << verdict.error << "\n";
                 return true;
             }
-            if (verdict.state == PredicateState::True) filtered.push_back(std::move(row));
+            if (verdict.state == PredicateState::True) kept.insert(kept.end(), ids, ids + n);
         }
-        rows = std::move(filtered);
+        tuples = std::move(kept);
+        tuple_count = tuples.size() / n;
     }
 
     QueryResult full;
     full.ok = true;
-    if (!rows.empty()) full.columns = rows.front().columns;
-    else {
-        for (const auto& table : tables) {
-            for (const auto& field : table.area->fields()) {
-                full.columns.push_back({table.alias + "." + field.name, -1, field.name,
-                                        field.type, static_cast<int>(field.length),
-                                        static_cast<int>(field.decimals)});
+    full.columns = layout.columns;
+    if (!count_star) {
+        full.rows.reserve(tuple_count);
+        for (std::size_t r = 0; r < tuple_count; ++r) {
+            const std::uint32_t* ids = &tuples[r * n];
+            dottalk::TupleRow row;
+            if (select_all) row.columns = layout.columns;
+            row.values.reserve(layout.columns.size());
+            row.cell_kinds.reserve(layout.columns.size());
+            for (std::size_t k = 0; k < n; ++k) {
+                const JoinSource& source = sources[k];
+                if (ids[k] == kAbsentRow) {
+                    row.values.insert(row.values.end(), source.columns.size(), std::string{});
+                    row.cell_kinds.insert(row.cell_kinds.end(), source.columns.size(), dottalk::TupleCellKind::ProducedAbsent);
+                    continue;
+                }
+                const auto& src = source.rows[ids[k]];
+                row.values.insert(row.values.end(), src.values.begin(), src.values.end());
+                for (std::size_t c = 0; c < source.columns.size(); ++c) row.cell_kinds.push_back(src.cell_kind(c));
+                row.fragments.insert(row.fragments.end(), src.fragments.begin(), src.fragments.end());
             }
+            full.rows.push_back(std::move(row));
         }
     }
-    full.rows = std::move(rows);
 
     QueryResult result;
-    std::string compact;
-    for (const char c : select_list) {
-        if (!std::isspace(static_cast<unsigned char>(c))) compact.push_back(c);
-    }
-    if (up(compact) == "COUNT(*)") {
+    if (count_star) {
         result.ok = true;
         result.columns.push_back({"COUNT(*)", -1, "COUNT(*)", 'N'});
         dottalk::TupleRow row;
         row.columns = result.columns;
-        row.values.push_back(std::to_string(full.rows.size()));
+        row.values.push_back(std::to_string(tuple_count));
         row.cell_kinds.push_back(dottalk::TupleCellKind::Present);
         result.rows.push_back(std::move(row));
     } else if (!project_multi_join_columns(select_list, full, result, error)) {
@@ -2321,6 +2690,10 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
     // row's count). The access-path line keeps its own counts: probes are
     // the probes actually made.
     std::vector<PushFilter> left_filters;
+    std::vector<PushFilter> right_filters;
+    dottalk::TupleRow right_probe_row;
+    dottalk::exprglue::TupleViewContext right_push_ctx;
+    std::size_t right_push_read = 0;
     dottalk::TupleRow left_probe_row;
     dottalk::exprglue::TupleViewContext left_push_ctx;
     std::size_t left_push_read = 0;
@@ -2339,8 +2712,16 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
                                        static_cast<int>(fd.length), static_cast<int>(fd.decimals),
                                        right.area->fieldIsNullable(static_cast<int>(i) + 1)});
         }
-        left_filters = std::move(plan_where_pushdown(where_program.get(), side_columns)[0]);
+        auto per_side = plan_where_pushdown(where_program.get(), side_columns);
+        left_filters = std::move(per_side[0]);
         left_probe_row.columns = side_columns[0];
+        // SPEED ROUND 5: the INNER side's own terms filter the rows read once
+        // for the scan (TPC-H Q12: every WHERE term is on lineitem, so all
+        // 60,175 rows were offered to every matching order). Same guarantee:
+        // a pushed filter drops only rows the full WHERE would drop. Index
+        // probes are not filtered; the full WHERE decides those rows as before.
+        right_filters = std::move(per_side[1]);
+        right_probe_row.columns = side_columns[1];
     }
 
     for (std::uint64_t li = 1; li <= left_count; ++li) {
@@ -2498,6 +2879,22 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
         const auto focus = execution.cli ? execution.cli->focus_area(*right.area) : nullptr;
                     if (!right_reader.read_sequential(ri, cached.rv, &cached.rnull) || right.area->isDeleted()) continue;
                 }
+                if (!right_filters.empty()) {
+                    ++right_push_read;
+                    right_probe_row.values = cached.rv;
+                    right_probe_row.cell_kinds.assign(cached.rv.size(), dottalk::TupleCellKind::Present);
+                    for (std::size_t i = 0; i < cached.rnull.size() && i < cached.rv.size(); ++i) {
+                        if (cached.rnull[i]) {
+                            right_probe_row.cell_kinds[i] = dottalk::TupleCellKind::Null;
+                            right_probe_row.values[i].clear();
+                        }
+                    }
+                    bool keep = true;
+                    for (const auto& filter : right_filters) {
+                        if (!push_filter_keeps(filter, right_probe_row, right_push_ctx)) { keep = false; break; }
+                    }
+                    if (!keep) continue;
+                }
                 right_cache.push_back(std::move(cached));
             }
             if (simple_equi_on && join_kind != JoinKind::Cross) {
@@ -2630,6 +3027,11 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
         diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: WHERE pushdown -- " << left.alias
                   << ": " << left_push_kept << " of " << left_push_read << " row(s) kept before the inner side was read ("
                   << left_filters.size() << " condition(s)); the full WHERE still decides every joined row.\n";
+    }
+    if (!right_filters.empty() && right_cache_ready) {
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: WHERE pushdown -- " << right.alias
+                  << ": " << right_cache.size() << " of " << right_push_read << " row(s) kept when the inner side was read once ("
+                  << right_filters.size() << " condition(s)); the full WHERE still decides every joined row.\n";
     }
     // The access-path line above is graded verbatim by the JOIN specs, so how
     // the scan side ran is its own line (OI-077 follow-up, 2026-12-09).
@@ -3684,11 +4086,51 @@ bool replace_ci_all(std::string& text,
 std::string aggregate_source_list(QueryExecution& execution, const std::string& from_clause,
                                   const std::string& statement_text) {
     const std::string all = "*";
-    if (find_kw(from_clause, "JOIN") != std::string::npos ||
-        from_clause.find(',') != std::string::npos ||
+    if (from_clause.find(',') != std::string::npos ||
         from_clause.find('(') != std::string::npos) return all;
     std::unordered_set<std::string> names;
     if (!statement_field_references(statement_text, names)) return all;
+    static const std::unordered_set<std::string> join_sql_words{
+        "SELECT", "FROM", "WHERE", "GROUP", "ORDER", "BY", "HAVING", "LIMIT", "AS", "JOIN",
+        "ON", "AND", "OR", "NOT", "DISTINCT", "ALL", "UNION", "INTERSECT", "EXCEPT", "IN",
+        "IS", "NULL", "LIKE", "BETWEEN", "CASE", "WHEN", "THEN", "ELSE", "END", "EXISTS",
+        "ASC", "DESC", "NULLS", "FIRST", "LAST", "INNER", "LEFT", "RIGHT", "FULL", "OUTER",
+        "CROSS", "USING", "NATURAL", "TOP", "OFFSET", "WITH"};
+    if (find_kw(from_clause, "JOIN") != std::string::npos) {
+        // SPEED ROUND 5, step 3: a join source carries only the fields the
+        // statement names, as `alias.field` in FROM order -- exactly the
+        // columns (names and metadata) `*` would have produced for them.
+        // Every field whose short name the statement uses is kept in EVERY
+        // table, so a name that was ambiguous under `*` stays ambiguous.
+        // Any doubt keeps `*`.
+        TableRef first;
+        std::vector<MultiJoinStage> stages;
+        std::string parse_error;
+        if (!parse_multi_join_clause(from_clause, first, stages, parse_error, 1)) return all;
+        std::vector<TableRef> tables{first};
+        for (const auto& st : stages) tables.push_back(st.table);
+        std::string list;
+        std::size_t kept = 0, total = 0;
+        for (const auto& table : tables) {
+            if (!is_bare_column(table.alias)) return all;
+            xbase::DbArea* area = nullptr;
+            try {
+                area = execution.context.resolve_table ? execution.context.resolve_table(table.name) : nullptr;
+            } catch (...) { return all; }
+            if (!area || !area->isOpen()) return all;
+            for (const auto& fd : area->fields()) {
+                ++total;
+                const std::string upname = up(fd.name);
+                if (!names.count(upname)) continue;
+                if (join_sql_words.count(upname) || !is_bare_column(fd.name)) return all;
+                if (!list.empty()) list += ", ";
+                list += table.alias + "." + fd.name;
+                ++kept;
+            }
+        }
+        if (kept == 0 || kept == total) return all;
+        return list;
+    }
     const std::string trimmed = trim(from_clause);
     const std::size_t sp = trimmed.find_first_of(" \t");
     const std::string table_word = sp == std::string::npos ? trimmed : trimmed.substr(0, sp);
@@ -3717,6 +4159,87 @@ std::string aggregate_source_list(QueryExecution& execution, const std::string& 
     if (kept == 0 || kept == total) return all;
     return list;
 }
+
+// SPEED ROUND 5, step 4: a prepared numeric aggregate argument. When an
+// argument is pure arithmetic (+ - * /) over numeric literals and fields of a
+// numeric type (N F I B Y), the generic evaluator re-derives every operand's
+// type on every row (date? character? logical?) before it multiplies two
+// numbers. Those answers depend on the layout, not the row, so they are
+// settled once here, and a row is computed directly: a field reads as
+// to_number(trim(text)), blank or unparsable reads 0 (the generic path's
+// value_or(0.0)), x / 0 is 0, and the result is std::to_string of the value
+// -- byte for byte what Arith::evalString returns for numeric operands. A row
+// whose fields are not all present cells (NULL, outer-join absent) goes to
+// the generic evaluator, which owns those rules.
+struct PreparedNumeric {
+    struct Node { int kind = 0; double literal = 0.0; std::size_t pos = 0; int lhs = -1, rhs = -1; dottalk::expr::ArithOp op{}; };
+    // kind: 0 literal, 1 field, 2 arith
+    std::vector<Node> nodes;
+    std::vector<std::size_t> fields;
+    int root = -1;
+
+    int add(const dottalk::expr::Expr* e, const dottalk::TupleRow& layout, const dottalk::exprglue::CiIndex& index) {
+        using namespace dottalk::expr;
+        if (const auto* n = dynamic_cast<const LitNumber*>(e)) {
+            Node node; node.kind = 0; node.literal = n->v;
+            nodes.push_back(node);
+            return static_cast<int>(nodes.size() - 1);
+        }
+        if (const auto* f = dynamic_cast<const FieldRef*>(e)) {
+            const std::string& name = f->name;
+            if (name.find('(') != std::string::npos || iequals(name, "RECNO") || iequals(name, "DELETED") ||
+                iequals(name, "RECCOUNT")) return -1;
+            const auto pos = index.find(name);
+            if (!pos) return -1;
+            const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(layout.columns[*pos].ftype)));
+            if (t != 'N' && t != 'F' && t != 'I' && t != 'B' && t != 'Y') return -1;
+            Node node; node.kind = 1; node.pos = *pos;
+            nodes.push_back(node);
+            fields.push_back(*pos);
+            return static_cast<int>(nodes.size() - 1);
+        }
+        if (const auto* a = dynamic_cast<const Arith*>(e)) {
+            const int l = add(a->lhs.get(), layout, index);
+            if (l < 0) return -1;
+            const int r = add(a->rhs.get(), layout, index);
+            if (r < 0) return -1;
+            Node node; node.kind = 2; node.lhs = l; node.rhs = r; node.op = a->op;
+            nodes.push_back(node);
+            return static_cast<int>(nodes.size() - 1);
+        }
+        return -1;
+    }
+    bool prepare(const dottalk::expr::Expr* e, const dottalk::TupleRow& layout) {
+        if (!dynamic_cast<const dottalk::expr::Arith*>(e)) return false;
+        const dottalk::exprglue::CiIndex index(layout);
+        root = add(e, layout, index);
+        return root >= 0;
+    }
+    double eval(int i, const dottalk::TupleRow& row) const {
+        const Node& n = nodes[static_cast<std::size_t>(i)];
+        if (n.kind == 0) return n.literal;
+        if (n.kind == 1) {
+            std::string_view v(row.values[n.pos]);
+            while (!v.empty() && std::isspace(static_cast<unsigned char>(v.back()))) v.remove_suffix(1);
+            return dottalk::expr::to_number(v).value_or(0.0);
+        }
+        const double L = eval(n.lhs, row), R = eval(n.rhs, row);
+        switch (n.op) {
+            case dottalk::expr::ArithOp::Add: return L + R;
+            case dottalk::expr::ArithOp::Sub: return L - R;
+            case dottalk::expr::ArithOp::Mul: return L * R;
+            case dottalk::expr::ArithOp::Div: return R == 0.0 ? 0.0 : L / R;
+        }
+        return 0.0;
+    }
+    // False: this row needs the generic evaluator.
+    bool row_value(const dottalk::TupleRow& row, std::string& out) const {
+        for (const std::size_t p : fields)
+            if (row.cell_kind(p) != dottalk::TupleCellKind::Present) return false;
+        out = std::to_string(eval(root, row));
+        return true;
+    }
+};
 
 bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                             const std::string& select_list,
@@ -3848,6 +4371,13 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
     // produced-absent one stays produced-absent.
     std::size_t materialized_count = 0;
     dottalk::exprglue::TupleViewContext materialize_view_ctx;
+    // SPEED ROUND 5, step 4: the argument is evaluated through ONE scratch row
+    // that has the source layout; each source row's cells are swapped in and
+    // back out. Before, every source row carried its own copy of the column
+    // list and grew it by one TupleColumn per materialized argument. Nothing
+    // after this point reads a source row's own column list (columns resolve
+    // through source.columns), so the per-row lists are dropped once here.
+    bool row_columns_dropped = false;
     const auto materialize_argument = [&](AggregateItem& item) -> bool {
         auto compiled = dottalk::expr::compile_where(item.source);
         if (!compiled) {
@@ -3855,34 +4385,58 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                       << "': " << compiled.error << ".\n";
             return false;
         }
+        if (!row_columns_dropped) {
+            for (auto& row : source.rows) std::vector<dottalk::TupleColumn>().swap(row.columns);
+            row_columns_dropped = true;
+        }
+        dottalk::TupleRow scratch;
+        scratch.columns = source.columns;
+        const auto swap_in = [&](dottalk::TupleRow& row) {
+            scratch.values.swap(row.values);
+            scratch.cell_kinds.swap(row.cell_kinds);
+            scratch.fragments.swap(row.fragments);
+        };
         dottalk::TupleColumn column;
         column.name = "__AGGX_" + std::to_string(materialized_count++);
         column.area_slot = -1;
         column.field = column.name;
         column.ftype = 'C';
         if (!source.rows.empty()) {
+            auto& first = source.rows.front();
+            if (first.cell_kinds.empty()) first.cell_kinds.assign(first.values.size(), dottalk::TupleCellKind::Present);
+            swap_in(first);
             column.ftype = projected_expression_type(
-                compiled.program.get(), &materialize_view_ctx.view_for(source.rows.front()));
+                compiled.program.get(), &materialize_view_ctx.view_for(scratch));
+            swap_in(first);
         }
         if (column.ftype == 'N') column.fdec = 6;   // computed values print %.6f
+        PreparedNumeric prepared;
+        const bool use_prepared = prepared.prepare(compiled.program.get(), scratch);
         for (auto& row : source.rows) {
             if (row.cell_kinds.empty()) {
                 row.cell_kinds.assign(row.values.size(), dottalk::TupleCellKind::Present);
             }
             std::string value;
             dottalk::TupleCellKind kind = dottalk::TupleCellKind::Present;
+            if (use_prepared && prepared.row_value(row, value)) {
+                row.values.push_back(std::move(value));
+                row.cell_kinds.push_back(kind);
+                continue;
+            }
+            swap_in(row);
             try {
-                value = trim(compiled.program->evalString(materialize_view_ctx.view_for(row)));
+                value = trim(compiled.program->evalString(materialize_view_ctx.view_for(scratch)));
             } catch (const dottalk::exprglue::ProducedAbsentCellAccess&) {
                 kind = dottalk::TupleCellKind::ProducedAbsent;
             } catch (const dottalk::expr::SqlNull&) {
                 kind = dottalk::TupleCellKind::Null;
             } catch (const std::exception& ex) {
+                swap_in(row);
                 diagnostic(execution, DiagnosticCode::Evaluation) << "SQLSEL: aggregate argument '" << item.source
                           << "' failed: " << ex.what() << ".\n";
                 return false;
             }
-            row.columns.push_back(column);
+            swap_in(row);
             row.values.push_back(std::move(value));
             row.cell_kinds.push_back(kind);
         }
@@ -4085,11 +4639,56 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
         }
         return true;
     };
+    // SPEED ROUND 5, step 4: hash grouping. Each group is filed under every
+    // combination of its key cells' text and number keys (join_scan_keys:
+    // the same split value_equal makes), so a row that row_in_group would
+    // match shares at least one bucket with that group. Among the groups the
+    // row's buckets name, the LOWEST-numbered one that row_in_group accepts
+    // wins -- exactly the group the linear find_if found first.
+    std::unordered_map<std::string, std::vector<std::size_t>> group_buckets;
+    std::vector<std::string> group_keys;
+    std::vector<std::size_t> group_probe;
+    const auto row_group_keys = [&](const dottalk::TupleRow& row) {
+        group_keys.assign(1, std::string{});
+        std::string text_key;
+        std::optional<std::string> number_key;
+        for (const std::size_t position : group_positions) {
+            const auto kind = row.cell_kind(position);
+            if (dottalk::is_null_cell(kind)) {
+                text_key = "K:" + std::to_string(static_cast<int>(kind));
+                number_key.reset();
+            } else {
+                join_scan_keys(row.values[position], text_key, number_key);
+            }
+            const std::size_t n = group_keys.size();
+            if (number_key) {
+                for (std::size_t k = 0; k < n; ++k) {
+                    group_keys.push_back(group_keys[k]);
+                    group_keys.back().push_back('\x1f');
+                    group_keys.back() += *number_key;
+                }
+            }
+            for (std::size_t k = 0; k < n; ++k) {
+                group_keys[k].push_back('\x1f');
+                group_keys[k] += text_key;
+            }
+        }
+    };
     for (const auto& row : source.rows) {
-        auto found = std::find_if(groups.begin(), groups.end(), [&](const Group& group) {
-            return row_in_group(group, row);
-        });
+        if (group_positions.empty()) break;
+        row_group_keys(row);
+        group_probe.clear();
+        for (const auto& key : group_keys) {
+            if (auto it = group_buckets.find(key); it != group_buckets.end())
+                group_probe.insert(group_probe.end(), it->second.begin(), it->second.end());
+        }
+        std::sort(group_probe.begin(), group_probe.end());
+        auto found = groups.end();
+        for (const std::size_t g : group_probe) {
+            if (row_in_group(groups[g], row)) { found = groups.begin() + static_cast<std::ptrdiff_t>(g); break; }
+        }
         if (found == groups.end()) {
+            for (const auto& key : group_keys) group_buckets[key].push_back(groups.size());
             dottalk::TupleRow key;
             for (const std::size_t position : group_positions) {
                 key.columns.push_back(source.columns[position]);
@@ -4158,31 +4757,41 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                 continue;
             }
 
+            // SPEED ROUND 5, step 4: COUNT/SUM/AVG stream over the rows (no
+            // vector of trimmed copies). std::stod skips leading blanks and
+            // stops at trailing ones, so it reads the stored text exactly as
+            // it read the trimmed copy.
+            const bool streaming = item.kind == AggregateKind::Count ||
+                                   item.kind == AggregateKind::Sum || item.kind == AggregateKind::Avg;
             std::vector<std::string> values;
+            std::size_t value_count = 0;
+            double stream_sum = 0.0;
             for (const dottalk::TupleRow* row : group.rows) {
                 if (dottalk::is_null_cell(row->cell_kind(item.source_pos))) {
                     ++nulls[item_index];
                     continue;
                 }
-                if (trim(row->values[item.source_pos]).empty()) {
+                const std::string& raw = row->values[item.source_pos];
+                if (std::all_of(raw.begin(), raw.end(), [](char c) { return std::isspace(static_cast<unsigned char>(c)) != 0; })) {
                     ++blanks[item_index];
                     continue;
                 }
-                values.push_back(trim(row->values[item.source_pos]));
+                ++value_count;
+                if (!streaming) values.push_back(trim(raw));
+                else if (item.kind != AggregateKind::Count) stream_sum += std::stod(raw);
                 ++contributed[item_index];
             }
             // AIF-169 item 4: SUM/AVG/MIN/MAX over no contributing row is SQL
             // NULL. Since P3a it renders .NULL. (owner card 2026-11-29).
             dottalk::TupleCellKind aggregate_kind = dottalk::TupleCellKind::Present;
             if (item.kind == AggregateKind::Count) {
-                output.values.push_back(std::to_string(values.size()));
-            } else if (values.empty()) {
+                output.values.push_back(std::to_string(value_count));
+            } else if (value_count == 0) {
                 output.values.emplace_back();
                 aggregate_kind = dottalk::TupleCellKind::Null;
             } else if (item.kind == AggregateKind::Sum || item.kind == AggregateKind::Avg) {
-                double sum = 0.0;
-                for (const std::string& value : values) sum += std::stod(value);
-                if (item.kind == AggregateKind::Avg) sum /= static_cast<double>(values.size());
+                double sum = stream_sum;
+                if (item.kind == AggregateKind::Avg) sum /= static_cast<double>(value_count);
                 const int decimals = item.kind == AggregateKind::Avg
                     ? std::max(2, item.source_decimals) : item.source_decimals;
                 output.values.push_back(format_aggregate_number(sum, decimals));
