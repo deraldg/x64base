@@ -575,7 +575,7 @@ def main() -> int:
     ap.add_argument("--duckdb", default="duckdb")
     ap.add_argument("--engine", help="run this dottalkpp binary with --script instead of datarun.ps1")
     ap.add_argument("--per-query", action="store_true",
-                    help="also time each answered query in its own engine run (open + query, minus open alone)")
+                    help="also time each query sent to the engine in its own run (open + query, minus open alone)")
     ap.add_argument("--engine-parallel", default="OFF",
                     help="SET PARALLEL value for the engine run: OFF (default, one core), ON, or 2..64")
     ap.add_argument("--duckdb-threads", default="default,1",
