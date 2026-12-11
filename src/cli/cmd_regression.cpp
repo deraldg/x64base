@@ -207,6 +207,7 @@ enum class RegressionValidator {
     SqlselRangeSeekV1,
     SqlselPredicatesV1,
     SqlselJoinSubqueryV1,
+    SqlselDerivedV1,
     SqlselSubqueryBoolV1,
     SqlselDmlNullV1,
     NullConvertV1,
@@ -367,7 +368,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 123> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 124> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -962,6 +963,14 @@ constexpr std::array<RegressionSpec, 123> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::SqlselJoinSubqueryV1
+    },
+    {
+        "SQLSEL_DERIVED",
+        "sqlsel_derived_regression.dts",
+        "TPC-H gaps round C (2026-12-11; owner card \"Go C as planned\"): derived tables and non-recursive WITH names. A FROM (SELECT ...) [AS] alias [(columns)] and each WITH name [(columns)] AS (SELECT ...) run ONCE per statement and are kept in memory with their typed columns (no temporary file); the statement then reads them by name, alone (WHERE, COUNT(*), DISTINCT, ORDER BY, LIMIT, GROUP BY over them) or as join inputs (hash buckets and pushdown apply; index seeks do not). A WITH name is visible to the whole statement, subqueries included, and a later WITH name may read an earlier one. A computed numeric column keeps the decimals its values show, so SUM over it is exact (TPC-H Q07/Q09). Also pinned: alias.field inside an expression over one table (TPC-H Q22) and a two-table LEFT JOIN whose ON is an equality AND another condition, now bucketed on the equality (TPC-H Q13: 40 s to 0.1 s at SF 0.01). Fourteen SQLsel row sets over three SANDBOX x64 tables are compared in order with an in-run SQLite oracle (the SQLite side only formats: arm 2 names columns with AS, money prints with printf %.2f and a computed sum with %.6f, and arm 7 maps NULL to <UNMATCHED>). Three refusals: WITH RECURSIVE, LATERAL, and a derived table without an alias. Self-erasing SANDBOX fixtures; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselDerivedV1
     },
     {
         "SQLSEL_SUBQUERY_BOOL",
@@ -1630,7 +1639,7 @@ const RegressionGroup kRegressionGroups[] = {
      "INDEX_X32 INDEX_X64 X64_METRICS SQLSEL_BUFFER_VIS NULLASSERT VARCHARRESET",
      "x32/x64 index fixtures and SQL buffer fixtures; no child processes."},
     {"SQL_QUERY", "mode routing -> select -> joins -> equivalent execution paths",
-     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_SUBQUERY_BOOL SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
+     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_SUBQUERY_BOOL SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
      "SQL scripts create SANDBOX fixtures; SQLite oracle supplied by the engine."},
     {"SQL_DML", "SQL mutations -> transactions -> index maintenance -> read visibility",
      "SQLSEL_DML SQLSEL_BUFFER_VIS INDEX_X64 NULLASSERT",
@@ -3539,6 +3548,47 @@ bool validate_sqlsel_join_subquery(const std::string& transcript)
     }
     std::cout << "SQLSEL_JOIN_SUBQUERY: PASS -- 14/14 ordered row sets equal SQLite; 4 IN lists run once, "
                  "5 grouped plans.\n";
+    return true;
+}
+
+// TPC-H gaps round C (2026-12-11): derived tables and WITH names.
+bool validate_sqlsel_derived(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 14> pairs{{
+        {"DT-S01", "DT-O01", false}, {"DT-S02", "DT-O02", false}, {"DT-S03", "DT-O03", false},
+        {"DT-S04", "DT-O04", false}, {"DT-S05", "DT-O05", false}, {"DT-S06", "DT-O06", false},
+        {"DT-S07", "DT-O07", false}, {"DT-S08", "DT-O08", false}, {"DT-S09", "DT-O09", false},
+        {"DT-S10", "DT-O10", false}, {"DT-S11", "DT-O11", false}, {"DT-S12", "DT-O12", false},
+        {"DT-S13", "DT-O13", false}, {"DT-S14", "DT-O14", false},
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_DERIVED", pairs)) return false;
+    const auto derived = transcript_count(transcript, "SQLSEL: derived table ");
+    const auto with_names = transcript_count(transcript, "SQLSEL: WITH ");
+    const auto run_once = transcript_count(transcript, " run once -- ");
+    if (run_once < 14) {
+        std::cout << "SQLSEL_DERIVED: FAIL -- expected at least 14 relations run once (got " << run_once << ").\n";
+        return false;
+    }
+    static constexpr std::array<const char*, 3> refusals{{
+        "SQLSEL: WITH RECURSIVE is not supported; only non-recursive WITH names are.",
+        "SQLSEL: LATERAL derived tables are not supported; a derived table cannot read the outer query.",
+        "SQLSEL: a derived table needs an alias: (SELECT ...) AS <name>.",
+    }};
+    for (const char* refusal : refusals) {
+        if (transcript_count(transcript, refusal) != 1) {
+            std::cout << "SQLSEL_DERIVED: FAIL -- expected the refusal once: " << refusal << "\n";
+            return false;
+        }
+    }
+    const auto bucketed = transcript_count(transcript,
+        "SQLSEL: LEFT JOIN inner rows read once (6 row(s)); scan offered only the ON-key bucket");
+    if (bucketed != 3) {
+        std::cout << "SQLSEL_DERIVED: FAIL -- expected the LEFT JOIN with ON a = b AND ... bucketed (got "
+                  << bucketed << ").\n";
+        return false;
+    }
+    std::cout << "SQLSEL_DERIVED: PASS -- 14/14 ordered row sets equal SQLite; " << derived
+              << " derived-table line(s), " << with_names << " WITH line(s); 3 refusals.\n";
     return true;
 }
 
@@ -6747,6 +6797,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_predicates(transcript);
         case RegressionValidator::SqlselJoinSubqueryV1:
             return validate_sqlsel_join_subquery(transcript);
+        case RegressionValidator::SqlselDerivedV1:
+            return validate_sqlsel_derived(transcript);
         case RegressionValidator::SqlselSubqueryBoolV1:
             return validate_sqlsel_subquery_bool(transcript);
         case RegressionValidator::SqlselDmlNullV1:

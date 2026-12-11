@@ -196,6 +196,24 @@ columns, and each outer row looks its value up; a missing group is NULL, or 0
 for COUNT. IN is three-valued: no match against an answer holding NULL is
 UNKNOWN, so NOT IN is too. Spec SQLSEL_JOIN_SUBQUERY.
 
+**Derived tables and WITH names** (TPC-H gaps round C, 2026-12-11).
+`materialize_with_clause` (from `try_execute_select` and
+`execute_select_term`) runs each non-recursive `WITH name [(columns)] AS
+(...)` in order, and `materialize_derived_tables` runs each depth-0
+`(SELECT ...) [AS] alias [(columns)]` after FROM, JOIN or a comma, then
+rewrites the text to `__DT<n> AS alias`. Both go through `register_relation`
+into `QueryExecution::relations` (a `QueryResult` kept in memory, columns
+unqualified; a computed numeric column takes the decimals its values show).
+A WITH scope (`RelationScope`) restores the earlier names when it ends.
+`execute_relation_select` serves a single relation in FROM; in a join,
+`TableRef::relation` makes `join_source_columns` and `materialize_lean_source`
+read the relation's rows, the read fence covers only stored tables, and a
+two-table join holding a relation goes through `execute_multi_join` (RIGHT and
+FULL refused there). LATERAL and WITH RECURSIVE are refused. The same round
+made `project_query_expressions` read `alias.field` over one table, and the
+two-table join buckets on the equality conjunct of an `ON a = b AND ...`.
+Spec SQLSEL_DERIVED.
+
 **Subquery predicates combined with other conditions** (OI-078, revised
 2026-12-11). A single-table WHERE holding a subquery is split by
 `split_top_level_bool` at top-level OR, then at top-level AND, outside quotes

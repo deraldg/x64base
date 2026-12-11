@@ -99,6 +99,18 @@ struct QueryExecution {
     // all_fields keeps every field (SELECT *, alias.*, or text not analysed).
     bool all_fields = true;
     std::unordered_set<std::string> referenced_fields;
+    // TPC-H gaps round C (2026-12-11, owner card "Go C as planned"): derived
+    // tables and WITH names, each materialized ONCE per statement and kept in
+    // memory (no temporary file). Keyed by upper-cased name; a name here
+    // shadows an open table of the same name, as a CTE does in SQL.
+    std::unordered_map<std::string, std::shared_ptr<sqlsel::QueryResult>> relations;
+    std::size_t derived_counter = 0;
+    const sqlsel::QueryResult* relation(const std::string& name) const {
+        std::string key = name;
+        for (char& c : key) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        const auto it = relations.find(key);
+        return it == relations.end() ? nullptr : it->second.get();
+    }
     xbase::DbArea* resolve(const std::string& name) {
         auto* area = context.resolve_table ? context.resolve_table(name) : nullptr;
         if (area && !area->isOpen()) return nullptr;
@@ -691,7 +703,16 @@ struct TableRef {
     std::string name;
     std::string alias;
     xbase::DbArea* area = nullptr;
+    const sqlsel::QueryResult* relation = nullptr;   // round C: a derived table or WITH name
 };
+
+// The short name a derived/WITH column is known by: its label after the last
+// dot ("c.c_custkey" -> "c_custkey"), as SQL names a derived column.
+std::string relation_column_field(const dottalk::TupleColumn& column) {
+    const std::string& label = column.name.empty() ? column.field : column.name;
+    const std::size_t dot = label.rfind('.');
+    return dot == std::string::npos ? label : label.substr(dot + 1);
+}
 
 
 
@@ -742,6 +763,12 @@ std::optional<std::size_t> field_index_ci(xbase::DbArea& area, const std::string
 bool qualifier_matches(const TableRef& table, const std::string& qualifier) {
     return up(qualifier) == up(table.alias) || up(qualifier) == up(table.name);
 }
+
+} // namespace
+namespace sqlsel {
+std::vector<std::string> split_top_level_bool(const std::string& text, const char* kw);
+} // namespace sqlsel
+namespace {
 
 bool resolve_join_column(const std::string& token,
                          const TableRef& left,
@@ -1345,6 +1372,16 @@ bool parse_multi_join_clause(const std::string& clause,
 
 std::vector<dottalk::TupleColumn> join_source_columns(const TableRef& table) {
     std::vector<dottalk::TupleColumn> columns;
+    if (table.relation) {
+        for (const auto& column : table.relation->columns) {
+            dottalk::TupleColumn c = column;
+            c.field = relation_column_field(column);
+            c.name = table.alias + "." + c.field;
+            c.area_slot = -1;
+            columns.push_back(c);
+        }
+        return columns;
+    }
     columns.reserve(table.area->fields().size());
     for (const auto& field : table.area->fields()) {
         columns.push_back({table.alias + "." + field.name, -1, field.name,
@@ -2237,6 +2274,20 @@ bool materialize_lean_source(QueryExecution& execution, const TableRef& table,
                              JoinSource& out, std::string& error) {
     out.columns.clear();
     for (const std::size_t k : keep) out.columns.push_back(full_columns[k]);
+    if (table.relation) {
+        out.rows.reserve(table.relation->rows.size());
+        for (const auto& row : table.relation->rows) {
+            dottalk::TupleRow lean;
+            lean.values.reserve(keep.size());
+            lean.cell_kinds.reserve(keep.size());
+            for (const std::size_t k : keep) {
+                lean.values.push_back(k < row.values.size() ? row.values[k] : std::string{});
+                lean.cell_kinds.push_back(row.cell_kind(k));
+            }
+            out.rows.push_back(std::move(lean));
+        }
+        return true;
+    }
     if (table_has_staged_changes(table.area)) {
         std::vector<dottalk::TupleRow> rows;
         if (!materialize_join_source(execution, table, full_columns, rows, error)) return false;
@@ -2298,6 +2349,7 @@ bool execute_multi_join(QueryExecution& execution, const std::string& select_lis
     std::vector<TableRef> tables{first};
     for (auto& stage : stages) tables.push_back(stage.table);
     for (auto& table : tables) {
+        if ((table.relation = execution.relation(table.name))) continue;   // round C
         table.area = execution.resolve(table.name);
         if (!table.area) {
             diagnostic(execution, DiagnosticCode::UnknownTable) << "SQLSEL: table '" << table.name << "' is not open.\n";
@@ -2314,7 +2366,9 @@ bool execute_multi_join(QueryExecution& execution, const std::string& select_lis
     }
     for (std::size_t i = 0; i < stages.size(); ++i) stages[i].table = tables[i + 1];
 
-    MultiJoinReadTransaction transaction(tables, execution.context.lock_owner);
+    std::vector<TableRef> stored_tables;   // round C: derived tables hold no lock
+    for (const auto& table : tables) if (!table.relation) stored_tables.push_back(table);
+    MultiJoinReadTransaction transaction(stored_tables, execution.context.lock_owner);
     if (!transaction.ready) {
         diagnostic(execution, transaction.failure == xbase::locks::ReadLockFailure::Conflict ? DiagnosticCode::LockConflict : DiagnosticCode::AccessDenied) << "SQLSEL: multi-join read transaction refused -- "
                   << transaction.error << ".\n";
@@ -2344,9 +2398,8 @@ bool execute_multi_join(QueryExecution& execution, const std::string& select_lis
     for (std::size_t i = 0; i < tables.size(); ++i) {
         const std::vector<dottalk::TupleColumn> full_columns = join_source_columns(tables[i]);
         std::vector<std::size_t> keep;
-        const auto& fields = tables[i].area->fields();
         for (std::size_t j = 0; j < full_columns.size(); ++j) {
-            if (!prune || (j < fields.size() && referenced.count(up(fields[j].name)))) keep.push_back(j);
+            if (!prune || referenced.count(up(full_columns[j].field))) keep.push_back(j);
         }
         if (!materialize_lean_source(execution, tables[i], full_columns, keep, sources[i], error)) {
             diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << error << ".\n";
@@ -2779,6 +2832,18 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
         diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: joined table aliases must be distinct.\n";
         return true;
     }
+    // Round C: a derived table or WITH name on either side joins through the
+    // multi-join executor, which reads every source as rows.
+    if (execution.relation(left.name) || execution.relation(right.name)) {
+        if (join_kind == JoinKind::Right || join_kind == JoinKind::Full) {
+            diagnostic(execution, DiagnosticCode::Unsupported) << "SQLSEL: " << join_name
+                      << " JOIN with a derived table or WITH name is not supported yet; use INNER, LEFT or CROSS.\n";
+            return true;
+        }
+        return execute_multi_join(execution, select_list, from_clause, where_text,
+                                  order_token, order_desc, order_nulls, limit_n,
+                                  result_out, 1);
+    }
     left.area = execution.resolve(left.name);
     right.area = execution.resolve(right.name);
     if (!left.area || !right.area) {
@@ -2819,6 +2884,7 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
 
     ResolvedColumn on_left, on_right;
     bool simple_equi_on = false;
+    bool bucket_on = false;   // ON has an equality conjunct to bucket on
     std::unique_ptr<dottalk::expr::Expr> on_program;
     if (join_kind != JoinKind::Cross) {
         const std::size_t eq = on_text.find('=');
@@ -2846,6 +2912,29 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
                 return true;
             }
             on_program = std::move(compiled.program);
+            // Round C (2026-12-11, TPC-H Q13): an ON that is `a = b AND <more>`
+            // buckets the inner rows on a = b (a SUPERSET of the matches); the
+            // whole ON still decides every candidate. An ON with a top-level OR
+            // offers every row, as before.
+            if (sqlsel::split_top_level_bool(on_text, "OR").size() == 1) {
+                for (const std::string& raw_part : sqlsel::split_top_level_bool(on_text, "AND")) {
+                    const std::string part = trim(raw_part);
+                    const std::size_t peq = part.find('=');
+                    if (peq == std::string::npos || part.find('=', peq + 1) != std::string::npos) continue;
+                    const std::string lhs = trim(part.substr(0, peq));
+                    const std::string rhs = trim(part.substr(peq + 1));
+                    if (!is_bare_column(lhs) || !is_bare_column(rhs)) continue;
+                    ResolvedColumn a, b;
+                    std::string ignored;
+                    if (!resolve_join_column(lhs, left, right, true, a, ignored) ||
+                        !resolve_join_column(rhs, left, right, true, b, ignored) || a.side == b.side) continue;
+                    if (a.side == 1) std::swap(a, b);
+                    on_left = a;
+                    on_right = b;
+                    bucket_on = true;
+                    break;
+                }
+            }
         }
     }
 
@@ -3212,7 +3301,7 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
                 }
                 right_cache.push_back(std::move(cached));
             }
-            if (simple_equi_on && join_kind != JoinKind::Cross) {
+            if ((simple_equi_on || bucket_on) && join_kind != JoinKind::Cross) {
                 std::string text_key;
                 std::optional<std::string> number_key;
                 for (std::size_t ci = 0; ci < right_cache.size(); ++ci) {
@@ -3510,6 +3599,7 @@ std::vector<AggregateCall> find_aggregate_calls(const std::string& text) {
 }
 
 bool execute_select_term(QueryExecution& execution, const std::string& tail_in, QueryResult* result_out);
+bool try_execute_select(QueryExecution& execution, const std::string& tail_in, QueryResult* result_out);
 
 bool parse_aggregate_item(const std::string& raw,
                           AggregateItem& item,
@@ -4732,9 +4822,32 @@ bool project_query_expressions(const std::string& select_list,
     // AIF-169 F1 + item 4: an expression's column type can depend on field
     // types (character `+`, COALESCE(field, ...), CASE ... THEN field), which a
     // TupleRow view answers from the source columns; any row will do.
+    // Round C (2026-12-11, TPC-H Q22): over ONE table the source columns carry
+    // no alias, so `SUBSTR(c.c_phone, 1, 2)` found no `c.c_phone`. Expressions
+    // are evaluated against a row whose columns answer to `alias.field` as
+    // well as `field`, as the single-table WHERE scan already does.
+    const bool requalify = single_table &&
+        std::any_of(plans.begin(), plans.end(), [](const Plan& plan) { return !plan.direct; }) &&
+        std::none_of(source.columns.begin(), source.columns.end(),
+                     [](const dottalk::TupleColumn& c) { return c.name.find('.') != std::string::npos; });
+    dottalk::TupleRow qualified_row;
+    if (requalify) {
+        qualified_row.columns = source.columns;
+        for (auto& column : qualified_row.columns) {
+            if (column.field.empty()) column.field = column.name;
+            column.name = single_table->alias + "." + column.field;
+        }
+    }
+    const auto view_row = [&](const dottalk::TupleRow& row) -> const dottalk::TupleRow& {
+        if (!requalify) return row;
+        qualified_row.values = row.values;
+        qualified_row.cell_kinds = row.cell_kinds;
+        qualified_row.fragments = row.fragments;
+        return qualified_row;
+    };
     if (!source.rows.empty()) {
         dottalk::exprglue::TupleViewContext typing_view_ctx;
-        const dottalk::expr::RecordView& typing_view = typing_view_ctx.view_for(source.rows.front());
+        const dottalk::expr::RecordView& typing_view = typing_view_ctx.view_for(view_row(source.rows.front()));
         for (Plan& plan : plans) {
             if (plan.expression) {
                 plan.type = projected_expression_type(plan.expression.get(), &typing_view);
@@ -4757,7 +4870,7 @@ bool project_query_expressions(const std::string& select_list,
         projected.columns = result.columns;
         projected.fragments = source_row.fragments;
         const dottalk::expr::RecordView* view =
-            needs_view ? &projection_view_ctx.view_for(source_row) : nullptr;
+            needs_view ? &projection_view_ctx.view_for(view_row(source_row)) : nullptr;
         for (const Plan& plan : plans) {
             if (plan.direct) {
                 projected.values.push_back(source_row.values[*plan.direct]);
@@ -4924,6 +5037,7 @@ bool replace_ci_all(std::string& text,
 std::string aggregate_source_list(QueryExecution& execution, const std::string& from_clause,
                                   const std::string& statement_text) {
     const std::string all = "*";
+    if (!execution.relations.empty()) return all;   // round C: a derived/WITH source keeps `*`
     if (from_clause.find(',') != std::string::npos ||
         from_clause.find('(') != std::string::npos) return all;
     std::unordered_set<std::string> names;
@@ -6164,10 +6278,408 @@ bool execute_join_subquery_where(QueryExecution& execution, const std::string& s
     return true;
 }
 
+// TPC-H gaps round C (2026-12-11): register one materialized relation under
+// `name`, renaming its columns when a column list was given. Returns false
+// with `error` when the list does not match the relation's width.
+bool register_relation(QueryExecution& execution, const std::string& name, QueryResult&& relation,
+                       const std::vector<std::string>& column_names, std::string& error) {
+    if (!column_names.empty()) {
+        if (column_names.size() != relation.columns.size()) {
+            error = "'" + name + "' names " + std::to_string(column_names.size()) +
+                    " column(s) but its query returns " + std::to_string(relation.columns.size());
+            return false;
+        }
+        for (std::size_t i = 0; i < column_names.size(); ++i) {
+            relation.columns[i].name = column_names[i];
+            relation.columns[i].field = column_names[i];
+        }
+    }
+    for (auto& column : relation.columns) {
+        // A relation's columns answer to their label alone (no qualifier).
+        const std::string field = relation_column_field(column);
+        column.name = field;
+        column.field = field;
+        column.area_slot = -1;
+    }
+    // A computed numeric column (no declared width) carries the decimals its
+    // values show, so SUM over it keeps them (TPC-H Q07/Q09 volume, amount).
+    for (std::size_t i = 0; i < relation.columns.size(); ++i) {
+        auto& column = relation.columns[i];
+        const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(column.ftype)));
+        if ((t != 'N' && t != 'F') || column.flen != 0) continue;
+        int digits = column.fdec;
+        for (const auto& row : relation.rows) {
+            if (i >= row.values.size()) continue;
+            const std::string& v = row.values[i];
+            const std::size_t dot = v.find('.');
+            if (dot == std::string::npos) continue;
+            std::size_t end = v.size();
+            while (end > dot + 1 && (v[end - 1] == ' ')) --end;
+            digits = std::max(digits, static_cast<int>(std::min<std::size_t>(end - dot - 1, 15)));
+        }
+        column.fdec = digits;
+    }
+    for (auto& row : relation.rows) row.columns.clear();   // the relation holds the layout once
+    relation.ok = true;
+    execution.relations[up(name)] = std::make_shared<QueryResult>(std::move(relation));
+    return true;
+}
+
+// `( a, b, c )` at `open` -> the names; false when it is not a plain list.
+bool parse_column_name_list(const std::string& text, std::size_t open, std::size_t& close,
+                            std::vector<std::string>& names) {
+    names.clear();
+    close = matching_paren(text, open);
+    if (close == std::string::npos) return false;
+    for (const auto& item : split_csv(text.substr(open + 1, close - open - 1))) {
+        const std::string name = trim(item);
+        if (name.empty() || !is_bare_column(name) || name.find('.') != std::string::npos) return false;
+        names.push_back(name);
+    }
+    return !names.empty();
+}
+
+std::size_t skip_spaces(const std::string& text, std::size_t at) {
+    while (at < text.size() && std::isspace(static_cast<unsigned char>(text[at]))) ++at;
+    return at;
+}
+
+std::size_t read_identifier(const std::string& text, std::size_t at, std::string& out) {
+    out.clear();
+    while (at < text.size() &&
+           (std::isalnum(static_cast<unsigned char>(text[at])) || text[at] == '_')) {
+        out.push_back(text[at]);
+        ++at;
+    }
+    return at;
+}
+
+// Restores the statement's relation names when a WITH scope ends.
+struct RelationScope {
+    QueryExecution& execution;
+    std::unordered_map<std::string, std::shared_ptr<QueryResult>> saved;
+    explicit RelationScope(QueryExecution& e) : execution(e), saved(e.relations) {}
+    ~RelationScope() { execution.relations = std::move(saved); }
+};
+
+// `WITH name [(cols)] AS (query) [, ...] <rest>`: materializes each named
+// query in order (a later one may read an earlier one) and returns the rest.
+// Returns false after reporting a refusal; `rest` empty means not a WITH.
+bool materialize_with_clause(QueryExecution& execution, const std::string& text, std::string& rest) {
+    rest.clear();
+    if (find_kw(text, "WITH") != 0) return true;
+    std::size_t at = skip_spaces(text, 4);
+    std::string word;
+    {
+        std::string probe;
+        read_identifier(text, at, probe);
+        if (up(probe) == "RECURSIVE") {
+            diagnostic(execution, DiagnosticCode::Unsupported)
+                << "SQLSEL: WITH RECURSIVE is not supported; only non-recursive WITH names are.\n";
+            return false;
+        }
+    }
+    for (;;) {
+        std::string name;
+        at = read_identifier(text, skip_spaces(text, at), name);
+        if (name.empty()) {
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: WITH expects <name> AS (<query>).\n";
+            return false;
+        }
+        at = skip_spaces(text, at);
+        std::vector<std::string> column_names;
+        if (at < text.size() && text[at] == '(') {
+            std::size_t close = 0;
+            if (!parse_column_name_list(text, at, close, column_names)) {
+                diagnostic(execution, DiagnosticCode::Syntax)
+                    << "SQLSEL: WITH " << name << " has a malformed column list.\n";
+                return false;
+            }
+            at = skip_spaces(text, close + 1);
+        }
+        at = read_identifier(text, at, word);
+        if (up(word) != "AS") {
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: WITH " << name << " expects AS (<query>).\n";
+            return false;
+        }
+        at = skip_spaces(text, at);
+        if (at >= text.size() || text[at] != '(') {
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: WITH " << name << " expects AS (<query>).\n";
+            return false;
+        }
+        const std::size_t close = matching_paren(text, at);
+        if (close == std::string::npos) {
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: WITH " << name << " has an unbalanced '('.\n";
+            return false;
+        }
+        const std::string body = trim(text.substr(at + 1, close - at - 1));
+        QueryResult relation;
+        if (!try_execute_select(execution, body, &relation) || !relation.ok) {
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: WITH " << name << " failed.\n";
+            return false;
+        }
+        const std::size_t rows = relation.rows.size();
+        std::string error;
+        if (!register_relation(execution, name, std::move(relation), column_names, error)) {
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: WITH " << error << ".\n";
+            return false;
+        }
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: WITH " << name << " run once -- "
+            << rows << " row(s), kept in memory for the statement.\n";
+        at = skip_spaces(text, close + 1);
+        if (at < text.size() && text[at] == ',') { ++at; continue; }
+        break;
+    }
+    rest = trim(text.substr(at));
+    if (rest.empty()) {
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: WITH must be followed by a SELECT.\n";
+        return false;
+    }
+    return true;
+}
+
+// Derived tables: every `(SELECT ...) [AS] alias [(cols)]` in the FROM clause
+// at depth 0 (after FROM, JOIN or a comma) runs ONCE, is registered as
+// __DT<n>, and is replaced in the text by `__DT<n> AS alias`. Inner derived
+// tables are handled when the inner query itself runs. Returns false after
+// reporting a refusal.
+bool materialize_derived_tables(QueryExecution& execution, std::string& tail) {
+    const std::size_t from_pos = find_kw(tail, "FROM");
+    if (from_pos == std::string::npos) return true;
+    std::size_t clause_end = tail.size();
+    for (const char* kw : {"WHERE", "GROUP", "HAVING", "ORDER", "LIMIT"}) {
+        const std::size_t at = find_kw(tail, kw, from_pos + 4);
+        if (at != std::string::npos) clause_end = std::min(clause_end, at);
+    }
+    std::size_t i = from_pos + 4;
+    bool in_single = false;
+    while (i < clause_end) {
+        const char c = tail[i];
+        if (c == '\'') { in_single = !in_single; ++i; continue; }
+        if (in_single) { ++i; continue; }
+        if (c != '(') { ++i; continue; }
+        const std::size_t close = matching_paren(tail, i);
+        if (close == std::string::npos) return true;   // the parser reports it
+        const std::string inner = trim(tail.substr(i + 1, close - i - 1));
+        // What precedes the paren: FROM, JOIN, LATERAL or ','.
+        std::size_t back = i;
+        while (back > 0 && std::isspace(static_cast<unsigned char>(tail[back - 1]))) --back;
+        std::size_t word_start = back;
+        while (word_start > 0 && (std::isalnum(static_cast<unsigned char>(tail[word_start - 1])) ||
+                                  tail[word_start - 1] == '_')) --word_start;
+        const std::string before = up(tail.substr(word_start, back - word_start));
+        const bool after_comma = back > 0 && tail[back - 1] == ',' && word_start == back;
+        const bool query_inside = find_kw(inner, "SELECT") == 0 || find_kw(inner, "WITH") == 0;
+        if (!query_inside || !(before == "FROM" || before == "JOIN" || before == "LATERAL" || after_comma)) {
+            i = close + 1;
+            continue;
+        }
+        if (before == "LATERAL") {
+            diagnostic(execution, DiagnosticCode::Unsupported)
+                << "SQLSEL: LATERAL derived tables are not supported; a derived table cannot read the outer query.\n";
+            return false;
+        }
+        std::size_t at = skip_spaces(tail, close + 1);
+        std::string word;
+        std::size_t next = read_identifier(tail, at, word);
+        if (up(word) == "AS") {
+            at = skip_spaces(tail, next);
+            next = read_identifier(tail, at, word);
+        }
+        static const std::unordered_set<std::string> not_alias = {
+            "", "JOIN", "INNER", "LEFT", "RIGHT", "FULL", "OUTER", "CROSS", "ON", "WHERE", "GROUP",
+            "HAVING", "ORDER", "LIMIT", "UNION", "EXCEPT", "INTERSECT"};
+        if (not_alias.count(up(word))) {
+            diagnostic(execution, DiagnosticCode::Syntax)
+                << "SQLSEL: a derived table needs an alias: (SELECT ...) AS <name>.\n";
+            return false;
+        }
+        const std::string alias = word;
+        std::size_t end = next;
+        std::vector<std::string> column_names;
+        const std::size_t after_alias = skip_spaces(tail, next);
+        if (after_alias < tail.size() && tail[after_alias] == '(') {
+            std::size_t list_close = 0;
+            if (!parse_column_name_list(tail, after_alias, list_close, column_names)) {
+                diagnostic(execution, DiagnosticCode::Syntax)
+                    << "SQLSEL: derived table " << alias << " has a malformed column list.\n";
+                return false;
+            }
+            end = list_close + 1;
+        }
+        QueryResult relation;
+        if (!try_execute_select(execution, inner, &relation) || !relation.ok) {
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: derived table " << alias << " failed.\n";
+            return false;
+        }
+        const std::size_t rows = relation.rows.size();
+        const std::string name = "__DT" + std::to_string(++execution.derived_counter);
+        std::string error;
+        if (!register_relation(execution, name, std::move(relation), column_names, error)) {
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: derived table " << error << ".\n";
+            return false;
+        }
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: derived table " << alias
+            << " run once -- " << rows << " row(s), kept in memory for the statement.\n";
+        const std::string replacement = name + " AS " + alias;
+        tail.replace(i, end - i, replacement);
+        const std::ptrdiff_t delta = static_cast<std::ptrdiff_t>(replacement.size()) -
+                                     static_cast<std::ptrdiff_t>(end - i);
+        clause_end = static_cast<std::size_t>(static_cast<std::ptrdiff_t>(clause_end) + delta);
+        i += replacement.size();
+    }
+    return true;
+}
+
+// TPC-H gaps round C (2026-12-11): SELECT over ONE derived table or WITH
+// name. The relation is already in memory; WHERE (with or without a
+// subquery), COUNT(*), a bare column list, DISTINCT, single-key ORDER BY and
+// LIMIT run over its rows. Columns answer to `alias.field` and to `field`,
+// as a single table's do. Expression lists and aggregates reach here through
+// execute_expression_projection / execute_aggregate_term, which read
+// `SELECT * FROM <relation> ...` through this function.
+bool execute_relation_select(QueryExecution& execution, const QueryResult& relation, const TableRef& table,
+                             const std::string& select_list, const std::string& where_text,
+                             bool select_distinct, const std::string& order_field, bool order_desc,
+                             NullsOrder order_nulls, long long limit_n, QueryResult* result_out) {
+    QueryResult source;
+    source.ok = true;
+    for (const auto& column : relation.columns) {
+        dottalk::TupleColumn c = column;
+        c.field = relation_column_field(column);
+        c.name = table.alias + "." + c.field;
+        c.area_slot = -1;
+        source.columns.push_back(std::move(c));
+    }
+    std::unique_ptr<dottalk::expr::Expr> pred;
+    const bool subquery_where = find_subquery_paren(where_text) != std::string::npos;
+    if (!where_text.empty() && !subquery_where) {
+        auto compiled = dottalk::expr::compile_where(where_text);
+        if (!compiled) {
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: could not compile the WHERE predicate: "
+                << where_text << " (" << compiled.error << ")\n";
+            return true;
+        }
+        pred = std::move(compiled.program);
+    }
+    SubqueryRuntime runtime;
+    dottalk::exprglue::TupleViewContext view_ctx;
+    dottalk::TupleRow scratch;
+    scratch.columns = source.columns;
+    for (const auto& row : relation.rows) {
+        scratch.values = row.values;
+        scratch.cell_kinds = row.cell_kinds;
+        scratch.fragments = row.fragments;
+        bool keep = true;
+        if (subquery_where) {
+            PredicateState verdict = PredicateState::Error;
+            std::string predicate_error;
+            if (!evaluate_sql_predicate(execution, where_text, scratch, runtime, verdict, predicate_error)) {
+                diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: subquery predicate failed: "
+                    << predicate_error << "\n";
+                return true;
+            }
+            keep = verdict == PredicateState::True;
+        } else if (pred) {
+            const auto verdict = evaluate_tuple_predicate(pred.get(), scratch, view_ctx);
+            if (verdict.state == PredicateState::Error) {
+                diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: predicate evaluation failed: "
+                    << verdict.error << "\n";
+                return true;
+            }
+            keep = verdict.state == PredicateState::True;
+        }
+        if (keep) source.rows.push_back(scratch);
+    }
+
+    std::string count_norm;
+    for (const char c : select_list) {
+        if (!std::isspace(static_cast<unsigned char>(c))) count_norm.push_back(c);
+    }
+    QueryResult result;
+    result.ok = true;
+    if (up(count_norm) == "COUNT(*)") {
+        dottalk::TupleColumn count_column;
+        count_column.name = "COUNT(*)";
+        count_column.field = "COUNT(*)";
+        count_column.ftype = 'N';
+        result.columns.push_back(count_column);
+        dottalk::TupleRow row;
+        row.columns = result.columns;
+        row.values.push_back(std::to_string(source.rows.size()));
+        row.cell_kinds.push_back(dottalk::TupleCellKind::Present);
+        result.rows.push_back(std::move(row));
+    } else {
+        if (!order_field.empty()) {
+            std::string order_error;
+            OrderItemText item;
+            item.key = order_field;
+            item.descending = order_desc;
+            item.nulls = order_nulls;
+            if (!sort_query_result(source, {item}, select_distinct ? -1 : limit_n, order_error)) {
+                diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: ORDER BY: " << order_error << ".\n";
+                return true;
+            }
+        }
+        std::vector<std::size_t> slots;
+        if (trim(select_list) == "*") {
+            for (std::size_t i = 0; i < source.columns.size(); ++i) slots.push_back(i);
+        } else {
+            for (const auto& token : split_csv(select_list)) {
+                std::size_t position = 0;
+                std::string error;
+                if (!resolve_result_column(source, trim(token), position, error)) {
+                    diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: column '" << trim(token)
+                        << "' was not found in " << table.name << (error.empty() ? "" : " (" + error + ")") << ".\n";
+                    return true;
+                }
+                slots.push_back(position);
+            }
+        }
+        for (const std::size_t slot : slots) {
+            dottalk::TupleColumn c = source.columns[slot];
+            c.name = c.field;
+            result.columns.push_back(std::move(c));
+        }
+        for (const auto& row : source.rows) {
+            dottalk::TupleRow projected;
+            projected.columns = result.columns;
+            for (const std::size_t slot : slots) {
+                projected.values.push_back(row.values[slot]);
+                projected.cell_kinds.push_back(row.cell_kind(slot));
+            }
+            projected.fragments = row.fragments;
+            result.rows.push_back(std::move(projected));
+        }
+        if (select_distinct) distinct_rows(result.rows);
+        if (limit_n >= 0 && result.rows.size() > static_cast<std::size_t>(limit_n)) {
+            result.rows.resize(static_cast<std::size_t>(limit_n));
+        }
+    }
+    if (result_out) {
+        *result_out = std::move(result);
+    } else {
+        emit_query_result(result);
+    }
+    return true;
+}
+
 bool execute_select_term(QueryExecution& execution, const std::string& tail_in, QueryResult* result_out) {
     if (result_out) *result_out = QueryResult{};
-    const std::string tail = trim(tail_in);
+    std::string tail = trim(tail_in);
     if (tail.empty()) return false;
+    // Round C: WITH names and derived tables become in-memory relations
+    // before the statement is parsed; the text then names them as tables.
+    if (find_kw(tail, "WITH") == 0) {
+        RelationScope scope(execution);
+        std::string rest;
+        if (!materialize_with_clause(execution, tail, rest)) return true;
+        return try_execute_select(execution, rest, result_out);
+    }
+    if (find_kw(tail, "FROM") != std::string::npos && tail.find('(') != std::string::npos &&
+        !materialize_derived_tables(execution, tail)) {
+        return true;
+    }
 
     // OQ-14 (owner ruling, 2026-08-08): the inner SELECT is OPTIONAL. SQLSEL is itself the
     // select verb -- `SQLSEL <list> FROM ...` is canonical; `SQLSEL SELECT <list> FROM ...`
@@ -6387,6 +6899,12 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
                       << " more row(s) available.\n";
         }
         return true;
+    }
+
+    if (const QueryResult* relation = execution.relation(table_name)) {
+        return execute_relation_select(execution, *relation, single_table, select_list, where_text,
+                                       select_distinct, order_field, order_desc, order_nulls, limit_n,
+                                       result_out);
     }
 
     // --- resolve FROM against OPEN work areas (statement-scoped) -------------
@@ -9176,6 +9694,12 @@ bool execute_delete_statement(const std::string& statement) {
 // (end of the shared DML block)
 
 bool try_execute_select(QueryExecution& execution, const std::string& tail_in, QueryResult* result_out) {
+    if (find_kw(trim(tail_in), "WITH") == 0) {
+        RelationScope scope(execution);
+        std::string rest;
+        if (!materialize_with_clause(execution, trim(tail_in), rest)) return true;
+        return try_execute_select(execution, rest, result_out);
+    }
     std::vector<std::string> terms;
     std::vector<SetOperation> operations;
     std::string error;

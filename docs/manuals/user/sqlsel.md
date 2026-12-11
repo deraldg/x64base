@@ -377,6 +377,29 @@ is run once grouped by its correlation columns; it may correlate only through
 `<inner column> = <outer column>` conditions. `x NOT IN (SELECT ...)` is
 UNKNOWN (no row) when the subquery returns a NULL and no match, as in SQL.
 
+### Derived tables and WITH
+
+A query in FROM, or a name defined by WITH, runs once per statement and is kept
+in memory; the statement then reads it like a table:
+
+```text
+SQLSEL CNT, COUNT(*) AS N
+       FROM (SELECT S.SID, COUNT(E.SID) AS CNT
+             FROM STUDENTS S LEFT JOIN ENROLL E ON S.SID = E.SID
+             GROUP BY S.SID) AS X
+       GROUP BY CNT ORDER BY CNT
+
+SQLSEL WITH LOADS (SID, N) AS (SELECT SID, COUNT(*) FROM ENROLL GROUP BY SID)
+       SELECT S.NAME, L.N FROM STUDENTS S JOIN LOADS L ON S.SID = L.SID
+       WHERE L.N = (SELECT MAX(N) FROM LOADS)
+```
+
+A derived table needs an alias and may name its columns, `AS X (K, CNT)`. A
+WITH name is visible to the whole statement, subqueries included, and a later
+WITH name may read an earlier one. Both may be join inputs (INNER, LEFT, CROSS);
+hash joins and WHERE pushdown apply, index seeks do not. `WITH RECURSIVE` and
+`LATERAL` are refused.
+
 ## 8. INSERT, UPDATE, and DELETE
 
 In native mode, use the SQLSEL prefix:
@@ -573,7 +596,9 @@ it was slow -- in the [Performance chapter](performance.md).
 | aggregate over an expression, e.g. `SUM(GPA+1)` | implemented (measured 2026-12-06) |
 | scalar/IN/NOT IN/EXISTS/NOT EXISTS subqueries | implemented |
 | correlation to a single-table outer scope | implemented and counted |
-| correlation to a joined outer scope | refused |
+| correlation to a joined outer scope | implemented (2026-12-11) |
+| derived tables in FROM and non-recursive WITH | implemented, kept in memory per statement (2026-12-11) |
+| WITH RECURSIVE, LATERAL | refused |
 | INSERT/UPDATE/DELETE | implemented through house write machinery |
 | write to a declared PRIMARY key | refused; keys are minted at append (2026-09-07) |
 | autocommit DML | implemented, one target table |

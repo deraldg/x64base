@@ -96,8 +96,21 @@ Gaps named so far (TPC-H gaps round A, 2026-12-11, closed LIKE / NOT LIKE, IN li
 COUNT(DISTINCT), EXTRACT and expressions in GROUP BY, `DATE 'x'` / `INTERVAL`, HAVING compared with
 a subquery, Q04's alias-qualified column, and OI-080; multi-key ORDER BY and OI-078 closed earlier):
 
-- derived tables (Q07, Q08, Q09, Q13, Q22)
-- WITH / views (Q15)
+- derived tables (Q07, Q08, Q09, Q13, Q22): closed by round C
+- WITH / views (Q15): closed by round C
+
+Round C (2026-12-11) closed derived tables and WITH: `FROM (SELECT ...) AS x [(columns)]` and each
+non-recursive `WITH name [(columns)] AS (SELECT ...)` run once per statement and are kept in memory
+(no temporary file); the statement reads them by name, alone or as join inputs. Cloud, Grimwood's
+own SF 0.01 feeds: 23 pass, 0 fail, 0 gaps; answered queries in-session 4.2 s (DuckDB 0.17 s).
+Three lessons on the way. Q07 and Q09 first summed `volume` to whole numbers: a computed column has
+no declared scale, so the outer SUM printed 0 decimals; a computed numeric column now carries the
+decimals its values show. Q22's inner query failed on `SUBSTR(c.c_phone, 1, 2)` over one table,
+whose result columns carry no alias; an expression over one table now reads `alias.field` as the
+single-table WHERE already did. Q13's inner `customer LEFT JOIN orders ON c_custkey = o_custkey AND
+o_comment NOT LIKE ...` took 40 s, because an ON with a second condition offered every orders row to
+every customer (22.5 million candidates); it now buckets on the equality and the whole ON decides
+each candidate (0.10 s).
 
 Round B (2026-12-11) closed subqueries inside a joined query (Q02, Q16, Q17, Q18, Q20, Q21): the
 plain conditions run in the join; a short numeric uncorrelated IN list runs once and filters before
