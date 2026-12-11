@@ -182,7 +182,7 @@ TAGS = {t: FACT_TAGS.get(t, [cols[0].split()[0]]) for t, cols in TABLES.items()}
 # "NULLS FIRST" is dropped where it is written: it changes only which rows a LIMIT keeps when NULLs
 # sort at the cut. expect: "run" = SQLSEL should answer it today; "maybe" = it might; "hold: <why>" =
 # never sent to the engine, because running it harms the whole run; anything else names what SQLSEL
-# lacks (a refusal there is a GAP, never a FAIL). Measured 2026-12-11: SQLSEL takes one ORDER BY key
+# lacks (a refusal there is a GAP, never a FAIL). Measured 2026-12-10: SQLSEL takes one ORDER BY key
 # when the query has GROUP BY (several without it). Keeping only the first key would let a LIMIT 100
 # keep different rows on ties (Q40 sorts by state first), so the eleven rewrites with a multi-key
 # ORDER BY over groups keep it in full and read "maybe": a GAP until the multi-key ORDER BY round
@@ -352,7 +352,7 @@ REWRITES = {
          "GROUP BY i.i_brand, i.i_brand_id ORDER BY ext_price DESC, brand_id LIMIT 100"),
     72: ("catalog orders short of inventory, with promotions",
          "hold: the multi-join keeps every column of every joined row; catalog_sales x inventory on item "
-         "alone reached 4 GB at SF 0.01 and ended the engine run (measured 2026-12-11)",
+         "alone reached 4 GB at SF 0.01 and ended the engine run (measured 2026-12-10)",
          "i.i_item_desc, w.w_warehouse_name, d1.d_week_seq, "
          "SUM(CASE WHEN p.p_promo_sk IS NULL THEN 1 ELSE 0 END) AS no_promo, "
          "SUM(CASE WHEN p.p_promo_sk IS NOT NULL THEN 1 ELSE 0 END) AS promo, COUNT(*) AS total_cnt "

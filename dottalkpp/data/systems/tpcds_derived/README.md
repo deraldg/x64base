@@ -44,7 +44,7 @@ fixed, can it be improved, and why do other databases do better.
 
 ## Measured so far
 
-Cloud, 2026-12-11, small synthetic TPC-DS-shaped data (not dsdgen data; the cloud cannot download
+Cloud, 2026-12-10, small synthetic TPC-DS-shaped data (not dsdgen data; the cloud cannot download
 DuckDB extensions), engine at Grimwood 234609633 plus the IMPORTSQL text-field fix: 10 of 99 pass
 (Q7, 13, 15, 26, 37, 48, 82, 84, 91, 96), 0 fail, 89 gaps, plus the load check.
 
