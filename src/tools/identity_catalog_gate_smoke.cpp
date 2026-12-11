@@ -21,6 +21,7 @@
 //   G6  an unreadable catalog boots DegradedSeed + read-only and is left byte-identical
 //   G7  a human admitted by the owner can be given a password and log in (AIF-191)
 //   G8  USER INVITE: a one-time setup code lets the member choose their own password (AIF-191)
+//   G9  remote SETUP: redeem_invite sets the password in one step, once, and it survives a reload
 // Build BY NAME (build.ps1 does not build it); registered with ctest when BUILD_TESTING.
 
 #include "identity/identity_admin.hpp"
@@ -146,6 +147,29 @@ int main() {
     check(!login("member.g7.human", code, LoginChannel::Console).ok, "G8 a setup code worked twice");
     check(login("member.g7.human", "own-choice-1", LoginChannel::Console).ok, "G8 the member's own password did not log in");
     logout();
+
+    // G9: remote SETUP -- redeem_invite checks the code and stores the password in one call,
+    // logs nobody in, and the password then works over the socket (AIF-191, 2026-12-11).
+    check(login(owner, "", LoginChannel::Console).ok, "G9 owner re-login failed");
+    std::string code9;
+    check(issue_invite("member.g7.human", 0, code9).ok, "G9 USER INVITE failed");
+    logout();
+    check(!redeem_invite("member.g7.human", "WRONG-CODE0", "remote-pw-9").ok, "G9 a wrong code was redeemed");
+    check(!redeem_invite("member.nobody", code9, "remote-pw-9").ok, "G9 an unknown member was redeemed");
+    check(!redeem_invite("member.g7.human", code9, "short").ok, "G9 a short password was accepted");
+    check(!redeem_invite("member.g7.human", code9, "has a space").ok, "G9 a password with spaces was accepted");
+    const AdminResult red9 = redeem_invite("member.g7.human", code9, "remote-pw-9");
+    check(red9.ok, "G9 redeem_invite with the right code failed: " + red9.message);
+    check(!session_authenticated(), "G9 redeem_invite logged someone in");
+    check(!redeem_invite("member.g7.human", code9, "remote-pw-10").ok, "G9 a setup code was redeemed twice");
+    check(login("member.g7.human", "remote-pw-9", LoginChannel::Socket).ok, "G9 the redeemed password did not work over the socket");
+    logout();
+    {
+        std::string rerr;
+        check(reload_identity_store(rerr), "G9 reload_identity_store failed: " + rerr);
+        check(login("member.g7.human", "remote-pw-9", LoginChannel::Socket).ok, "G9 the password did not survive a reload from DBF");
+        logout();
+    }
 
     // G5: APH-5 round-trip through the library, no session involved.
     {
