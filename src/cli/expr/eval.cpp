@@ -18,6 +18,8 @@
 #include "date/date_arith.hpp"
 #include "date/date_utils.hpp"
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 
 #include <cctype>
 #include <optional>
@@ -215,24 +217,57 @@ static std::optional<char> field_type(const RecordView& rv, const Expr* e) {
   return rv.get_field_type(fr->name);
 }
 
-bool Cmp::eval(const RecordView& rv) const {
+namespace {
+bool expr_is_date(const RecordView& rv, const Expr* e);
+
+// OI-080 (owner card 2026-12-11, "compares as date"): an ISO date text
+// 'YYYY-MM-DD' compared with a date operand (a D field, DATE '...', CTOD()...)
+// is read as that date. It used to compare as TEXT ('19950101' vs
+// '1995-01-01'), which returned wrong rows with no warning.
+bool iso_date_text(const std::string& v, std::string& yyyymmdd) {
+  if (v.size() != 10 || v[4] != '-' || v[7] != '-') return false;
+  for (std::size_t i : {0u, 1u, 2u, 3u, 5u, 6u, 8u, 9u}) {
+    if (!std::isdigit(static_cast<unsigned char>(v[i]))) return false;
+  }
+  yyyymmdd = v.substr(0, 4) + v.substr(5, 2) + v.substr(8, 2);
+  return true;
+}
+} // namespace
+
+// The comparison behind every relational operator, IN and BETWEEN.
+static bool compare_exprs(const RecordView& rv, const Expr* lhs_in, CmpOp op, const Expr* rhs_in) {
+  const Expr* lhs = lhs_in;
+  const Expr* rhs = rhs_in;
+  std::unique_ptr<LitDate> as_date;
+  {
+    std::string d8;
+    const auto* ls = dynamic_cast<const LitString*>(lhs);
+    const auto* rs = dynamic_cast<const LitString*>(rhs);
+    if (rs && !dynamic_cast<const LitDate*>(rhs) && iso_date_text(rs->v, d8) && expr_is_date(rv, lhs)) {
+      as_date = std::make_unique<LitDate>(d8);
+      rhs = as_date.get();
+    } else if (ls && !dynamic_cast<const LitDate*>(lhs) && iso_date_text(ls->v, d8) && expr_is_date(rv, rhs)) {
+      as_date = std::make_unique<LitDate>(d8);
+      lhs = as_date.get();
+    }
+  }
   // A numeric/date/logical field compared with a non-coercible string is a
   // type error, not a confident FALSE. This closes the shared wrong-answer
   // class recorded by AIF-074 before SQLsel adopts this evaluator.
-  const auto lt = field_type(rv, lhs.get());
-  const auto rt = field_type(rv, rhs.get());
+  const auto lt = field_type(rv, lhs);
+  const auto rt = field_type(rv, rhs);
   const auto incompatible_literal = [](std::optional<char> type, const Expr* other) {
     const auto* text = dynamic_cast<const LitString*>(other);
     if (!type || !text) return false;
     const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(*type)));
     return t == 'N' && !to_number(text->v).has_value();
   };
-  if (incompatible_literal(lt, rhs.get()) || incompatible_literal(rt, lhs.get())) {
+  if (incompatible_literal(lt, rhs) || incompatible_literal(rt, lhs)) {
     throw std::runtime_error("incompatible field/literal types in comparison");
   }
 
-  auto ln = value_as_number(rv, lhs.get());
-  auto rn = value_as_number(rv, rhs.get());
+  auto ln = value_as_number(rv, lhs);
+  auto rn = value_as_number(rv, rhs);
   if (ln && rn) {
     double a = *ln, b = *rn;
     switch (op) {
@@ -245,8 +280,8 @@ bool Cmp::eval(const RecordView& rv) const {
     }
   }
 
-  std::string as = value_as_string(rv, lhs.get());
-  std::string bs = value_as_string(rv, rhs.get());
+  std::string as = value_as_string(rv, lhs);
+  std::string bs = value_as_string(rv, rhs);
 
   const bool case_on = expression_case_sensitive();
   const auto match = dottalk::expr::compare_text_values(as, bs);
@@ -283,6 +318,70 @@ bool Cmp::eval(const RecordView& rv) const {
   }
 
   return false;
+}
+
+bool Cmp::eval(const RecordView& rv) const {
+  return compare_exprs(rv, lhs.get(), op, rhs.get());
+}
+
+// ---------- SQL predicate words (TPC-H gaps round A, 2026-12-11) ----------
+bool InList::eval(const RecordView& rv) const {
+  // A NULL operand throws SqlNull out of the first comparison: UNKNOWN.
+  bool saw_null = false;
+  for (const auto& item : items) {
+    try {
+      if (compare_exprs(rv, operand.get(), CmpOp::EQ, item.get())) return !negated;
+    } catch (const SqlNull&) {
+      saw_null = true;   // a NULL operand or item: this comparison is UNKNOWN
+    }
+  }
+  if (saw_null) throw SqlNull("IN list with NULL");
+  return negated;
+}
+
+bool Between::eval(const RecordView& rv) const {
+  // AND of two comparisons, three-valued; NOT BETWEEN negates the result.
+  int lo = 0, hi = 0;   // 1 true, 0 false, -1 unknown
+  try { lo = compare_exprs(rv, operand.get(), CmpOp::GE, low.get()) ? 1 : 0; }
+  catch (const SqlNull&) { lo = -1; }
+  if (lo == 0) return negated;
+  try { hi = compare_exprs(rv, operand.get(), CmpOp::LE, high.get()) ? 1 : 0; }
+  catch (const SqlNull&) { hi = -1; }
+  if (hi == 0) return negated;
+  if (lo < 0 || hi < 0) throw SqlNull("BETWEEN with NULL");
+  return !negated;
+}
+
+namespace {
+// SQL LIKE: % any run (also empty), _ exactly one character. Iterative with
+// one backtrack point, so it is linear-ish and never recurses.
+bool like_match(const std::string& s, const std::string& p) {
+  std::size_t si = 0, pi = 0, star_p = std::string::npos, star_s = 0;
+  while (si < s.size()) {
+    if (pi < p.size() && (p[pi] == '_' || p[pi] == s[si])) { ++si; ++pi; continue; }
+    if (pi < p.size() && p[pi] == '%') { star_p = pi++; star_s = si; continue; }
+    if (star_p != std::string::npos) { pi = star_p + 1; si = ++star_s; continue; }
+    return false;
+  }
+  while (pi < p.size() && p[pi] == '%') ++pi;
+  return pi == p.size();
+}
+std::string fold_upper(std::string v) {
+  for (char& c : v) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+  return v;
+}
+} // namespace
+
+bool Like::eval(const RecordView& rv) const {
+  std::string v = operand->evalString(rv);      // SqlNull propagates: UNKNOWN
+  std::string p = pattern->evalString(rv);
+  while (!v.empty() && (v.back() == ' ' || v.back() == '\t')) v.pop_back();
+  if (!expression_case_sensitive()) { v = fold_upper(v); p = fold_upper(p); }
+  return like_match(v, p) != negated;
+}
+
+bool IntervalLit::eval(const RecordView&) const {
+  throw std::runtime_error("INTERVAL must be added to or subtracted from a date");
 }
 
 bool BoolBin::eval(const RecordView& rv) const {
@@ -330,9 +429,20 @@ double Arith::evalNumber(const RecordView& rv) const {
   }
   auto L = value_as_number(rv, lhs.get()).value_or(0.0);
   auto R = value_as_number(rv, rhs.get()).value_or(0.0);
+  // TPC-H gaps round A (2026-12-11, TPC-H Q06): a sum or difference is
+  // read back at 15 significant digits, the precision a double holds
+  // exactly. 0.06 - 0.01 was 0.049999999999999996 and 0.06 + 0.01 was
+  // 0.06999999999999999, so BETWEEN 0.06 - 0.01 AND 0.06 + 0.01 left out
+  // every stored 0.07 (DuckDB, with exact decimals, kept them).
+  const auto decimal_clean = [](double v) {
+    if (!std::isfinite(v)) return v;
+    char buf[40];
+    std::snprintf(buf, sizeof buf, "%.15g", v);
+    return std::strtod(buf, nullptr);
+  };
   switch (op) {
-    case ArithOp::Add: return L + R;
-    case ArithOp::Sub: return L - R;
+    case ArithOp::Add: return decimal_clean(L + R);
+    case ArithOp::Sub: return decimal_clean(L - R);
     case ArithOp::Mul: return L * R;
     case ArithOp::Div: return (R==0.0 ? 0.0 : L / R);
   }
@@ -389,7 +499,8 @@ bool expr_is_character(const RecordView& rv, const Expr* e) {
 bool expr_is_logical(const RecordView& rv, const Expr* e) {
   if (dynamic_cast<const Cmp*>(e) || dynamic_cast<const BoolBin*>(e) ||
       dynamic_cast<const Not*>(e) || dynamic_cast<const LitBool*>(e) ||
-      dynamic_cast<const IsNullTest*>(e)) {
+      dynamic_cast<const IsNullTest*>(e) || dynamic_cast<const InList*>(e) ||
+      dynamic_cast<const Between*>(e) || dynamic_cast<const Like*>(e)) {
     return true;
   }
   if (dynamic_cast<const FieldRef*>(e)) {
@@ -411,6 +522,7 @@ bool is_date_function(const std::string& fn) {
 }
 
 bool expr_is_date(const RecordView& rv, const Expr* e) {
+  if (dynamic_cast<const LitDate*>(e)) return true;
   if (dynamic_cast<const FieldRef*>(e)) {
     const auto t = field_type(rv, e);
     return t && std::toupper(static_cast<unsigned char>(*t)) == 'D';

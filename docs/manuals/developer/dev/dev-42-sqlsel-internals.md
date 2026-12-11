@@ -316,7 +316,7 @@ Narrow, and stated rather than implied:
   - the FULL WHERE still decides every row, and inside a transaction the
     staged rows are added to the candidates;
   - C fields are never seeked (SQL `=` folds case and trims; C tag keys are
-    upper-cased), nor D fields (OI-080), nor a negative literal (it parses as
+    upper-cased), nor D fields (not yet), nor a negative literal (it parses as
     unary minus);
   - in the CLI the seek runs only under `SET INDEXTXN ON`, because with it OFF
     a COMMIT leaves the tags unmaintained. ON is the default since PR 51

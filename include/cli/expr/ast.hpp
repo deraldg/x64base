@@ -175,6 +175,48 @@ struct Arith : Expr {
     DateArith date_kind(const RecordView& rv) const;
 };
 
+// ---------- SQL predicate words (TPC-H gaps round A, 2026-12-11) ----------
+// DATE 'YYYY-MM-DD' (SQL). Its value is the house date text YYYYMMDD, the
+// same text a D field yields, so it compares and does date arithmetic like a
+// D field (expr_is_date knows it).
+struct LitDate : LitString {
+    explicit LitDate(std::string yyyymmdd) : LitString(std::move(yyyymmdd)) {}
+};
+
+// <operand> [NOT] IN (a, b, ...). Each item compares as '=' does. SQL
+// three-valued: no match but a NULL item (or a NULL operand) is UNKNOWN.
+struct InList : Expr {
+    std::unique_ptr<Expr> operand;
+    std::vector<std::unique_ptr<Expr>> items;
+    bool negated = false;
+    bool eval(const RecordView& rv) const override;
+};
+
+// <operand> [NOT] BETWEEN low AND high: operand >= low AND operand <= high,
+// each comparison as the '>=' / '<=' operators do, three-valued.
+struct Between : Expr {
+    std::unique_ptr<Expr> operand, low, high;
+    bool negated = false;
+    bool eval(const RecordView& rv) const override;
+};
+
+// <operand> [NOT] LIKE <pattern>: SQL wildcards, % any run, _ one character.
+// The operand's trailing blanks are ignored (a C field is blank-padded);
+// letter case follows the same rule as '=' (SET CASE).
+struct Like : Expr {
+    std::unique_ptr<Expr> operand, pattern;
+    bool negated = false;
+    bool eval(const RecordView& rv) const override;
+};
+
+// INTERVAL n DAY|MONTH|YEAR. Only meaningful as the right operand of + or -
+// on a date; the parser folds it away there, so evaluating one is an error.
+struct IntervalLit : Expr {
+    double amount = 0.0;
+    char unit = 'D';   // D, M or Y
+    bool eval(const RecordView&) const override;
+};
+
 // ---------- SQL NULL surface (AIF-169 item 4) ----------
 // NULL / .NULL. as an expression. Its value is SQL NULL: evaluating it throws.
 struct LitNull : Expr {
