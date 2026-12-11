@@ -939,7 +939,7 @@ constexpr std::array<RegressionSpec, 120> kRegressionSpecs{{
     {
         "SQLSEL_SUBQUERY_BOOL",
         "sqlsel_subquery_bool_regression.dts",
-        "OI-078 (2026-12-11, owner go): a subquery predicate combined with other conditions by AND, OR, NOT and parentheses in a single-table WHERE. The WHERE is split at top-level OR, then AND (outside quotes and parentheses; the AND of BETWEEN is not a split point), each leaf being one subquery predicate or a plain condition, combined with SQL three-valued logic, plain leaves first. Ten SQLsel row sets over correlated EXISTS / NOT EXISTS / IN subqueries are compared in order with an in-run SQLite oracle: EXISTS AND NOT EXISTS (the pseudo-SAP Q06 shape, also as COUNT(*)), plain AND subquery in both orders, IN OR plain, NOT ( ... ) over a group, a three-way AND led by NOT EXISTS, 'A AND B' inside quotes, a parenthesized OR inside AND, two NOT EXISTS joined by OR. Self-erasing SANDBOX fixtures; mints no catalog rows. Explicit-run pending soak.",
+        "OI-078 (2026-12-11, owner go): a subquery predicate combined with other conditions by AND, OR, NOT and parentheses in a single-table WHERE. The WHERE is split at top-level OR, then AND (outside quotes and parentheses; the AND of BETWEEN is not a split point), each leaf being one subquery predicate or a plain condition, combined with SQL three-valued logic, plain leaves first. Ten SQLsel row sets over correlated EXISTS / NOT EXISTS / IN subqueries are compared in order with an in-run SQLite oracle: EXISTS AND NOT EXISTS (the pseudo-SAP Q06 shape, also as COUNT(*)), plain AND subquery in both orders, IN OR plain, NOT ( ... ) over a group, a three-way AND led by NOT EXISTS, 'A AND B' inside quotes, a parenthesized OR inside AND, two NOT EXISTS joined by OR, and (hash semi-join, 2026-12-11) a correlated EXISTS keyed on a C field where '=' folds case. Self-erasing SANDBOX fixtures; mints no catalog rows. Explicit-run pending soak.",
         false,
         false,
         RegressionValidator::SqlselSubqueryBoolV1
@@ -3415,7 +3415,7 @@ bool validate_sqlsel_where_seek(const std::string& transcript)
 // OI-078 (2026-12-11): subquery predicates inside AND / OR / NOT.
 bool validate_sqlsel_subquery_bool(const std::string& transcript)
 {
-    static constexpr std::array<SqlselOraclePair, 10> pairs{{
+    static constexpr std::array<SqlselOraclePair, 11> pairs{{
         {"SB-S01", "SB-O01", false},  // EXISTS AND NOT EXISTS (pseudo-SAP Q06)
         {"SB-S02", "SB-O02", false},  // plain AND subquery
         {"SB-S03", "SB-O03", false},  // subquery AND plain
@@ -3426,13 +3426,14 @@ bool validate_sqlsel_subquery_bool(const std::string& transcript)
         {"SB-S08", "SB-O08", false},  // ( ... OR ... ) AND plain
         {"SB-S09", "SB-O09", false},  // NOT EXISTS OR NOT EXISTS
         {"SB-S10", "SB-O10", false},  // Q06 as COUNT(*)
+        {"SB-S11", "SB-O11", false},  // hash semi-join on a C key, case folded
     }};
     if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_SUBQUERY_BOOL", pairs)) return false;
     if (transcript_count(transcript, "SQLSEL: subquery predicate failed") != 0) {
         std::cout << "SQLSEL_SUBQUERY_BOOL: FAIL -- a subquery predicate was refused.\n";
         return false;
     }
-    std::cout << "SQLSEL_SUBQUERY_BOOL: PASS -- 10/10 ordered row sets equal SQLite.\n";
+    std::cout << "SQLSEL_SUBQUERY_BOOL: PASS -- 11/11 ordered row sets equal SQLite.\n";
     return true;
 }
 
