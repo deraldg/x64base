@@ -138,7 +138,9 @@ def gen(a) -> int:
     (wdir / "scripts" / "build.dts").write_text("\n".join(L) + "\n", encoding="utf-8")
     O = [f"* open.dts -- open the 9 TPC-C-derived tables (W={a.w}). Run from the data root.", "SET TALK OFF",
          f"SET PATH DBF {rel}/dbf", f"SET PATH INDEXES {rel}/indexes", f"SET PATH LMDB {rel}/lmdb",
-         f"SET PATH SYS {rel}/sys"]
+         f"SET PATH SYS {rel}/sys",
+         "* COMMIT keeps the CDX/LMDB tags current (the ODBC driver always does), so WHERE can seek.",
+         "SET INDEXTXN ON"]
     for i, n in enumerate(contract["tables"], 1):
         O += [f"SELECT {i}", f"USE {n}"]
     (wdir / "scripts" / "open.dts").write_text("\n".join(O) + "\n", encoding="utf-8")

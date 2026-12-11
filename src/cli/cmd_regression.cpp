@@ -200,6 +200,7 @@ enum class RegressionValidator {
     SqlselNullCaseV1,
     SqlselStoredNullV1,
     SqlselOrderByV1,
+    SqlselWhereSeekV1,
     SqlselDmlNullV1,
     NullConvertV1,
     NullIndexV1,
@@ -358,7 +359,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 118> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 119> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -910,6 +911,14 @@ constexpr std::array<RegressionSpec, 118> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::SqlselOrderByV1
+    },
+    {
+        "SQLSEL_WHERE_SEEK",
+        "sqlsel_where_seek_regression.dts",
+        "Index-driven WHERE for single-table SELECT, UPDATE and DELETE (2026-12-11 round; owner card \"Go, as planned\"). A top-level AND term `field = number` on an N/F/I/B/Y field with an attached, self-maintaining CDX/LMDB tag named after the field reads only the tag's candidates, in record order; the full WHERE still decides every row. Fourteen SQLsel row sets are compared in order with an in-run SQLite oracle over one SANDBOX x64 table with tags ID, GRP, AMT and NAME: a plain equality, an extra AND term narrowing the candidates, the number on the left, a decimal literal (12.5) finding a value stored at scale (12.50), a qualified name, no candidates (COUNT(*) 0), an aggregate over the seek; not seeked: a C field, an OR, a SET INDEXTXN OFF session; UPDATE and DELETE through the seek, after which the AMT tag finds the new value (the COMMIT maintained it under SET INDEXTXN ON); and inside a SQL transaction a staged update moving a row INTO the key, a staged insert and a staged delete, all seen, then gone after ROLLBACK, then kept after COMMIT with the tag agreeing. The validator pins the access-path lines (seventeen seeks, each key and candidate count). Needs an LMDB build. Self-erasing SANDBOX fixture; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselWhereSeekV1
     },
     {
         "SQLSEL_DML_NULL",
@@ -1570,7 +1579,7 @@ const RegressionGroup kRegressionGroups[] = {
      "INDEX_X32 INDEX_X64 X64_METRICS SQLSEL_BUFFER_VIS NULLASSERT VARCHARRESET",
      "x32/x64 index fixtures and SQL buffer fixtures; no child processes."},
     {"SQL_QUERY", "mode routing -> select -> joins -> equivalent execution paths",
-     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
+     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
      "SQL scripts create SANDBOX fixtures; SQLite oracle supplied by the engine."},
     {"SQL_DML", "SQL mutations -> transactions -> index maintenance -> read visibility",
      "SQLSEL_DML SQLSEL_BUFFER_VIS INDEX_X64 NULLASSERT",
@@ -3326,6 +3335,56 @@ bool validate_sqlsel_orderby(const std::string& transcript)
     }
     std::cout << "SQLSEL_ORDERBY: PASS -- 15/15 ordered row sets equal SQLite; 3 index rides, "
                  "2 declined rides, 2 refusals.\n";
+    return true;
+}
+
+// Index-driven WHERE round (2026-12-11, owner card "Go, as planned").
+// Every pair is ORDERED: rows read through a seek must come in record order.
+bool validate_sqlsel_where_seek(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 14> pairs{{
+        {"WS-S01", "WS-O01", false},  // equality on a tagged N field
+        {"WS-S02", "WS-O02", false},  // the full WHERE narrows the candidates
+        {"WS-S03", "WS-O03", false},  // number on the left; 12.5 finds 12.50
+        {"WS-S04", "WS-O04", false},  // qualified name
+        {"WS-S05", "WS-O05", false},  // no candidates: COUNT(*) 0
+        {"WS-S06", "WS-O06", false},  // aggregate over the seek
+        {"WS-S07", "WS-O07", false},  // C field: not seeked
+        {"WS-S08", "WS-O08", false},  // OR: not seeked
+        {"WS-S09", "WS-O09", false},  // after UPDATE through the seek
+        {"WS-S10", "WS-O10", false},  // the AMT tag followed the UPDATE
+        {"WS-S11", "WS-O11", false},  // staged update/insert/delete seen inside the transaction
+        {"WS-S12", "WS-O12", false},  // after ROLLBACK
+        {"WS-S13", "WS-O13", false},  // after COMMIT the tag agrees
+        {"WS-S14", "WS-O14", false},  // SET INDEXTXN OFF: not seeked, same rows
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_WHERE_SEEK", pairs)) return false;
+    struct Exact { const char* fragment; std::size_t count; };
+    static constexpr std::array<Exact, 8> lines{{
+        {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=2, candidates=4).", 5},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=AMT, key=12.5, candidates=3).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=3, candidates=2).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=9, candidates=0).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=1, candidates=2).", 2},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=AMT, key=13.5, candidates=1).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=2, candidates=5).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=ID, key=", 5},
+    }};
+    for (const Exact& line : lines) {
+        const std::size_t got = transcript_count(transcript, line.fragment);
+        if (got != line.count) {
+            std::cout << "SQLSEL_WHERE_SEEK: FAIL -- expected " << line.count << " line(s) '"
+                      << line.fragment << "'; got " << got << ".\n";
+            return false;
+        }
+    }
+    const std::size_t seeks = transcript_count(transcript, "SQLSEL: WHERE access path -- CDX seek");
+    if (seeks != 17) {
+        std::cout << "SQLSEL_WHERE_SEEK: FAIL -- expected 17 seeks; got " << seeks << ".\n";
+        return false;
+    }
+    std::cout << "SQLSEL_WHERE_SEEK: PASS -- 14/14 ordered row sets equal SQLite; 17 seeks, "
+                 "3 statements not seeked.\n";
     return true;
 }
 
@@ -6501,6 +6560,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_stored_null(transcript);
         case RegressionValidator::SqlselOrderByV1:
             return validate_sqlsel_orderby(transcript);
+        case RegressionValidator::SqlselWhereSeekV1:
+            return validate_sqlsel_where_seek(transcript);
         case RegressionValidator::SqlselDmlNullV1:
             return validate_sqlsel_dml_null(transcript);
         case RegressionValidator::NullConvertV1:
