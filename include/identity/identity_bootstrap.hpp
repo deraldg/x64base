@@ -113,4 +113,11 @@ inline const OrgUnit* find_org_by_key(const InMemoryIdentityStore& s, const std:
 // today, which is not a thing a backfill gets to do.
 int apply_standard_orgs(InMemoryIdentityStore& s);
 
+// AIF-192. The permission twin of apply_standard_orgs: appends every seed
+// permission the store lacks (by key) plus the seed role bindings for THOSE
+// permissions only, matched by role key. Existing permissions and their bindings
+// are never touched. USER PERMS BACKFILL is the caller for an existing catalog.
+// Returns rows added.
+int apply_seed_permissions(InMemoryIdentityStore& s);
+
 } // namespace dottalk::identity

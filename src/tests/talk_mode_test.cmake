@@ -11,11 +11,10 @@
 # optional, so this test needs NO model server and must pass on a machine that
 # has none: DOTTALK_TALK_PORT points TALK at a loopback port where nothing
 # listens, and the test proves
-#   - TALK <text> ends in one clean line and the script carries on. The test
-#     root has no identity catalog, so the CLI runs as the boot identity
-#     member.public, which lacks chat.invoke: the line is the permission
-#     refusal. With chat.invoke it would be the "no local model server" line;
-#     either is accepted, nothing else is;
+#   - TALK <text> prints the one-line "no local model server" refusal and the
+#     script carries on. The test root has no identity catalog, so it is seeded
+#     and the CLI runs as the boot identity member.public (STUDENT), which holds
+#     talk.local (owner ruling 2026-12-11): this also proves the seed grant;
 #   - TALK alone enters talk mode, and in a script the lines after it are read
 #     by talk mode (as BROWSE does) until EXIT, then the script resumes;
 #   - TALK MODEL <name>:cloud is refused (local-only rule, AIF-187 O-a);
@@ -76,17 +75,11 @@ execute_process(
 file(WRITE "${WORK}/stdout.txt" "${_out}")
 file(WRITE "${WORK}/stderr.txt" "${_err}")
 
-# A question ends in exactly one of these two clean lines (see the header).
-string(FIND "${_out}" "chat.invoke denied" _deny)
-string(FIND "${_out}" "no local model server answers on 127.0.0.1:9" _noserver)
-if(_deny LESS 0 AND _noserver LESS 0)
-  message(FATAL_ERROR "TALK_MODE: FAIL, a question ended in neither the chat.invoke refusal nor the no-server line; see ${WORK}/stdout.txt")
-endif()
-
-set(_n 1)
+set(_n 0)
 foreach(_want
     "TALKT_begin"
     "TALK MODEL <name>"
+    "no local model server answers on 127.0.0.1:9"
     "TALKT_after_oneshot"
     "is a cloud model; TALK is local only"
     "Server      : not running"
@@ -104,7 +97,7 @@ foreach(_want
   endif()
 endforeach()
 
-foreach(_bad "Unknown command: TALK" "model is now qwen3:480b-cloud")
+foreach(_bad "Unknown command: TALK" "model is now qwen3:480b-cloud" "talk.local denied")
   string(FIND "${_out}" "${_bad}" _pos)
   if(NOT _pos LESS 0)
     message(FATAL_ERROR "TALK_MODE: FAIL, found '${_bad}'; see ${WORK}/stdout.txt")

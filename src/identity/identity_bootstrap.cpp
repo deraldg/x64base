@@ -19,6 +19,8 @@
 #include <ctime>
 #include <filesystem>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace dottalk::identity {
 
@@ -169,21 +171,30 @@ InMemoryIdentityStore build_seed() {
     // data, opens no socket and runs no user-supplied string, so it is not
     // Critical the way host.shell is.
     const PermissionId app_gui     = P(20, "app.gui",             "app",      "launch",  RiskClass::Medium,   false);
+    // --- AIF-192: TALK, the house AI talk mode at the dot prompt -------------
+    // Owner ruling 2026-12-11: a permission of its own, held by every HUMAN role
+    // (member.public boots as STUDENT, so a fresh install can TALK), not by
+    // guests and not by AI partners. Low, no approval: it talks to the local
+    // model server on 127.0.0.1 only, refuses cloud models, and never runs what
+    // the model says. Resource class "talk", NOT "host", so the shell door
+    // (DOTTALK_ALLOW_HOST_COMMANDS) is not consulted. Daemon CHAT keeps
+    // chat.invoke. An existing catalog gets this row from USER PERMS BACKFILL.
+    const PermissionId talk_local  = P(21, "talk.local",          "talk",     "local",   RiskClass::Low,      false);
 
     auto grant_role = [&](RoleId r, std::initializer_list<PermissionId> perms) {
         for (PermissionId p : perms) s.role_permissions.push_back({r, p});
     };
     grant_role(MAINTAINER, {src_read, src_prop, src_mut, db_read, db_mut, promote, git_commit,
                             git_push, publish, branch, user_mgr, role_asn, auth_grant, host_shell,
-                            host_egress, bbs_read, bbs_post, chat_invoke, app_gui});
-    grant_role(DEVELOPER, {src_read, src_prop, src_mut, db_read, db_mut, git_commit, bbs_read, app_gui});
-    grant_role(REVIEWER,  {src_read, db_read, bbs_read, app_gui});
-    grant_role(TEACHER,   {src_read, db_read, db_mut, bbs_read, app_gui});
-    grant_role(STUDENT,   {src_read, db_read, bbs_read, app_gui});
+                            host_egress, bbs_read, bbs_post, chat_invoke, app_gui, talk_local});
+    grant_role(DEVELOPER, {src_read, src_prop, src_mut, db_read, db_mut, git_commit, bbs_read, app_gui, talk_local});
+    grant_role(REVIEWER,  {src_read, db_read, bbs_read, app_gui, talk_local});
+    grant_role(TEACHER,   {src_read, db_read, db_mut, bbs_read, app_gui, talk_local});
+    grant_role(STUDENT,   {src_read, db_read, bbs_read, app_gui, talk_local});
     // AI partners: propose + board + chat; NOT source.mutate, NOT host.network.egress,
     // and NOT app.gui -- an agent should not be opening windows on someone's desktop.
     grant_role(AI_PARTNER,{src_read, src_prop, db_read, bbs_read, bbs_post, chat_invoke});
-    grant_role(PUB_OP,    {promote, git_commit, git_push, publish, bbs_read});
+    grant_role(PUB_OP,    {promote, git_commit, git_push, publish, bbs_read, talk_local});
     // AIF-075: BBS READ is public. Every seeded role (incl. the guest "leave a message" role and
     // the default member.public/STUDENT identity) may read; only posting stays permission-scoped.
     grant_role(GUEST,     {bbs_guest, bbs_read});
@@ -243,6 +254,49 @@ InMemoryIdentityStore build_seed() {
 }
 
 } // namespace
+
+// AIF-192. Seed permissions an EXISTING catalog lacks, applied idempotently BY
+// KEY, the permission twin of apply_standard_orgs. boot_identity_store only
+// seeds when SYSUSER.dbf is absent, so a permission added to build_seed() after
+// a catalog was written never reaches it; USER PERMS BACKFILL calls this.
+//   - A permission whose key exists is left alone, its role bindings too: the
+//     owner may have narrowed it on purpose, and a backfill does not undo that.
+//   - A missing permission is appended (keeping its seed id when free) together
+//     with the seed's role bindings FOR THAT PERMISSION ONLY, matched by role key.
+//     A role the catalog does not have is skipped, not created.
+// Returns rows added (permissions + bindings).
+int apply_seed_permissions(InMemoryIdentityStore& s) {
+    const InMemoryIdentityStore seed = build_seed();
+    int added = 0;
+
+    std::uint64_t max_perm = 0;
+    for (const auto& p : s.permissions) max_perm = std::max(max_perm, p.id.value());
+
+    std::vector<std::pair<PermissionId, PermissionId>> fresh;   // seed id -> catalog id
+    for (const auto& sp : seed.permissions) {
+        if (find_permission_by_key(s, sp.key)) continue;
+        Permission p = sp;
+        bool id_taken = false;
+        for (const auto& q : s.permissions) if (q.id == sp.id) { id_taken = true; break; }
+        if (id_taken) p.id = PermissionId{++max_perm};
+        else          max_perm = std::max(max_perm, sp.id.value());
+        fresh.emplace_back(sp.id, p.id);
+        s.permissions.push_back(std::move(p));
+        ++added;
+    }
+
+    for (const auto& rp : seed.role_permissions) {
+        for (const auto& f : fresh) {
+            if (!(rp.permission == f.first)) continue;
+            const Role* seed_role = find_role_by_id(seed, rp.role);
+            const Role* role = seed_role ? find_role_by_key(s, seed_role->key) : nullptr;
+            if (!role) continue;
+            s.role_permissions.push_back({role->id, f.second});
+            ++added;
+        }
+    }
+    return added;
+}
 
 // Load-or-seed boot (2b-iii). Explicit dir so all three paths are testable.
 InMemoryIdentityStore boot_identity_store(const std::string& dir,
