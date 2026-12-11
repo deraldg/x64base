@@ -249,6 +249,28 @@ def tag_of(sf: str) -> str:
     return "sf" + sf.replace(".", "_")
 
 
+def duck_session(exe: str, db: Path | None, prefix: str, items) -> tuple[dict, float]:
+    """All queries in ONE DuckDB CLI process (.timer on), the way the engine runs them in one
+    session: no per-query process start. Returns {qid: seconds from 'Run Time (s): real'} (a
+    multi-statement text sums its statements) and the wall time of the whole process."""
+    script = [".mode csv", ".timer on"] + ([prefix.strip().rstrip(";"), ";"] if prefix else [])
+    for qid, dsql in items:
+        script += [f".print =={qid}", dsql.strip().rstrip(";"), ";"]
+    t0 = time.perf_counter()
+    out = subprocess.run([exe] + ([str(db)] if db else []), input="\n".join(script) + "\n",
+                         capture_output=True, text=True, encoding="utf-8", errors="replace")
+    wall = time.perf_counter() - t0
+    times, cur = {}, None
+    for ln in out.stdout.splitlines():
+        if ln.startswith("==") and ln[2:].strip() in dict(items):
+            cur = ln[2:].strip()
+            continue
+        m = re.match(r"Run Time \(s\): real\s+([0-9.]+)", ln)
+        if m and cur:
+            times[cur] = times.get(cur, 0.0) + float(m.group(1))
+    return times, wall
+
+
 def duck(exe: str, db: Path | None, sql: str, fmt: str = "-csv") -> str:
     cmd = [exe] + ([str(db)] if db else []) + [fmt, "-c", sql]
     out = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
@@ -376,10 +398,16 @@ def rows_match(have, want):
     return (not extra and not left), extra, [tuple(w) for w in left]
 
 
-def parse(lines):
+TIMER_LINE = re.compile(r"^(TIMER START|TIMER END|ELAPSED)\s*:")
+
+
+def parse(lines, timings=None):
     """Split the engine transcript at the '; ==<id>' markers. A block is a result only when it ends
-    with 'N row(s) selected.'; anything else is a refusal, reported with the engine's own words."""
+    with 'N row(s) selected.'; anything else is a refusal, reported with the engine's own words.
+    SET TIMER ON lines are skipped; with timings given, the last 'ELAPSED' of each block (the
+    SQLSEL's own, after the marker ECHO's) is stored as that query's in-session time, in seconds."""
     res, cur, rows, hdr, msgs = {}, None, [], False, []
+    last = None
 
     def close():
         if cur and cur not in res:
@@ -390,11 +418,19 @@ def parse(lines):
         if "; ==" in ln:
             close()
             cur, rows, hdr, msgs = ln.split("; ==", 1)[1].strip().split()[0], [], False, []
-            continue
-        if cur is None:
+            last = cur
             continue
         body = ln[2:] if ln.startswith(". ") else ln
         body = body.strip()
+        if TIMER_LINE.match(body):
+            if timings is not None and last and body.startswith("ELAPSED"):
+                try:
+                    timings[last] = float(body.split(":", 1)[1].split()[0])
+                except ValueError:
+                    pass
+            continue
+        if cur is None:
+            continue
         if not body:
             continue
         if "row(s) selected" in body:
@@ -450,7 +486,9 @@ def oracle(a, bundle: Path = BUNDLE, dbname: str = "tpch.duckdb", queries=None) 
     opener = ((sfdir / "scripts" / "open.dts").read_text(encoding="utf-8").splitlines()
               + [f"SET PARALLEL {a.engine_parallel}", "SET TALK OFF"])
     qs = list(all_queries() if queries is None else queries)
-    lines = list(opener) + ["SET PARALLEL STATUS"]
+    # SET TIMER ON (after the open): the engine reports each statement's own elapsed time, so the
+    # one-session run gives per-query times with no process start in them (the fair comparison).
+    lines = list(opener) + ["SET PARALLEL STATUS", "SET TIMER ON"]
     for qid, _t, expect, sql, _d in qs:
         if not expect.startswith("hold:"):   # a held query is never sent (it harms the engine run)
             lines += [f"ECHO =={qid}", "SQLSEL " + sql]
@@ -459,7 +497,8 @@ def oracle(a, bundle: Path = BUNDLE, dbname: str = "tpch.duckdb", queries=None) 
     dts.write_text("\n".join(lines) + "\n", encoding="utf-8")
     raw, engine_s = run_engine(a, dts)
     (proofs / "oracle_engine_transcript.txt").write_text("\n".join(raw) + "\n", encoding="utf-8")
-    got = parse(raw)
+    eng_q = {}
+    got = parse(raw, eng_q)
     status = []
     for l in raw:   # the SET echo and SET PARALLEL STATUS repeat lines; keep each once, drop the usage hint
         if "SET PARALLEL:" in l:
@@ -488,6 +527,26 @@ def oracle(a, bundle: Path = BUNDLE, dbname: str = "tpch.duckdb", queries=None) 
                                encoding="utf-8")
                 _, s = run_engine(a, one)
                 per_query[qid] = max(0.0, s - open_s)
+    # The fair comparison (owner question 2026-12-10, "why all of the CLI restarts?"): the grading runs
+    # below start the DuckDB CLI once per query, so their times include ~100-300 ms of process start
+    # each. One more DuckDB process per thread setting runs every query in a single session with
+    # .timer on, matching the engine's single session with SET TIMER ON. Correctness still comes
+    # from the per-query runs.
+    session = {}
+    for t in settings:
+        try:
+            session[t] = duck_session(a.duckdb, db, "" if t == "default" else f"SET threads={int(t)};",
+                                      [(qid, dsql) for qid, _t, _e, _s, dsql in qs])
+        except Exception as ex:   # report, never fail the run on a timing pass
+            session[t] = ({}, 0.0)
+            print(f"duckdb session timing ({t}) failed: {ex}", file=sys.stderr)
+
+    def in_session(qid):
+        parts = ([f"engine {eng_q[qid] * 1000:.0f} ms"] if qid in eng_q else []) + \
+            [f"duckdb{'' if t == 'default' else f' threads={t}'} {session[t][0][qid] * 1000:.0f} ms"
+             for t in settings if qid in session[t][0]]
+        return f"; in-session {', '.join(parts)}" if parts else ""
+
     report, npass, nfail, ngap, nempty = [], 0, 0, 0, 0
     duck_s = {t: 0.0 for t in settings}
     report.append(f"CORES: this machine has {os.cpu_count()} logical CPU(s).")
@@ -528,7 +587,8 @@ def oracle(a, bundle: Path = BUNDLE, dbname: str = "tpch.duckdb", queries=None) 
                 ngap += 1
                 needs = "" if expect == "maybe" else f" (needs: {expect})"
                 report.append(f"GAP  {qid} {title}{needs}: engine {have}"
-                              + (f"; engine {per_query[qid] * 1000:.0f} ms" if qid in per_query else ""))
+                              + (f"; engine {per_query[qid] * 1000:.0f} ms" if qid in per_query else "")
+                              + in_session(qid))
             continue
         ok, extra, miss = rows_match([[norm(v) for v in r] for r in have], want)
         if ok:
@@ -540,7 +600,7 @@ def oracle(a, bundle: Path = BUNDLE, dbname: str = "tpch.duckdb", queries=None) 
             if not want:
                 label = "PASS (empty)"
                 nempty += 1
-            report.append(f"{label} {qid} {title}: {len(want)} row(s){timing}{note}")
+            report.append(f"{label} {qid} {title}: {len(want)} row(s){timing}{in_session(qid)}{note}")
         else:
             nfail += 1
             report.append(f"FAIL {qid} {title}: engine {len(have)} rows, duckdb {len(want)}; "
@@ -553,6 +613,27 @@ def oracle(a, bundle: Path = BUNDLE, dbname: str = "tpch.duckdb", queries=None) 
     if differ:
         report.append(f"NOTE: DuckDB returned different rows under different thread settings for {', '.join(differ)} "
                       f"(ties at a LIMIT cut); each was graded against the '{settings[0]}' run.")
+    answered = [q for q, v in got.items() if isinstance(v, list)]
+    sent = [qid for qid, _t, e, _s, _d in qs if not e.startswith("hold:")]
+
+    def total(times, ids):
+        return sum(times.get(q, 0.0) for q in ids)
+    if eng_q:
+        report.append(
+            f"IN-SESSION (one process per side, query time only, no process starts): answered queries "
+            f"({len(answered)}): engine {total(eng_q, answered):.2f} s; "
+            + "; ".join(f"duckdb{'' if t == 'default' else f' threads={t}'} {total(session[t][0], answered):.2f} s"
+                        for t in settings)
+            + f". Every query sent to the engine ({len(sent)}): engine {total(eng_q, sent):.2f} s; "
+            + "; ".join(f"duckdb{'' if t == 'default' else f' threads={t}'} {total(session[t][0], sent):.2f} s"
+                        for t in settings)
+            + f". Whole processes: engine {engine_s:.1f} s (so start + open + output ~ "
+            f"{max(0.0, engine_s - total(eng_q, sent)):.1f} s); "
+            + "; ".join(f"duckdb{'' if t == 'default' else f' threads={t}'} {session[t][1]:.1f} s" for t in settings))
+        slow = sorted(((q, eng_q[q]) for q in sent if q in eng_q), key=lambda kv: -kv[1])[:10]
+        report.append("SLOWEST in-session engine statements: " + ", ".join(f"{q} {v:.2f} s" for q, v in slow))
+    else:
+        report.append("IN-SESSION: the engine printed no SET TIMER lines; no in-session times.")
     if open_s is not None:
         report.append(f"OPEN alone (open.dts, {tag}) {open_s:.2f} s; per-query engine times exclude it")
         slow = sorted(per_query.items(), key=lambda kv: -kv[1])[:10]
