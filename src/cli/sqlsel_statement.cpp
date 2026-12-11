@@ -48,6 +48,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -384,6 +385,235 @@ bool parse_order_modifiers(std::istream& in, bool& descending, NullsOrder& nulls
 
 const char* nulls_order_label(bool descending, NullsOrder nulls) {
     return nulls_sort_first(descending, nulls) ? " NULLS FIRST" : " NULLS LAST";
+}
+
+// ---- Typed ORDER BY (owner card 2026-12-10: "Go, typed comparison") ----
+//
+// Before this round every sort compared two values with value_less: as
+// numbers when BOTH looked numeric, else as text. That is type-blind (a C
+// field holding '9' and '10' sorted 9 before 10, which no SQL engine does)
+// and it is not a strict weak ordering ('10a' < '9' < '10' < '10a' loops).
+// A sort key now compares by the COLUMN's declared type:
+//   C, V, M and other text      right-trimmed binary text (SQL PAD SPACE);
+//   N, F, I, B, Y               numbers; a blank or unparseable cell sorts
+//                               below every number, among its kind by text;
+//   D, T                        binary text of the stored stamp (YYYYMMDD);
+//   L                           F before T, anything else below both;
+//   unresolved (' ')            numbers when EVERY non-NULL, non-blank cell
+//                               of the column parses as one, else text.
+// Each comparison class is a total order, so the sort is well defined.
+// NULL placement is unchanged: sql_order_before's rule (NULL lowest).
+enum class OrderCompare { Text, Number, Logical };
+
+OrderCompare order_compare_for_type(char ftype) {
+    switch (std::toupper(static_cast<unsigned char>(ftype))) {
+        case 'N': case 'F': case 'I': case 'B': case 'Y': return OrderCompare::Number;
+        case 'L': return OrderCompare::Logical;
+        default: return OrderCompare::Text;
+    }
+}
+
+bool order_type_resolved(char ftype) { return ftype != ' ' && ftype != '\0'; }
+
+// One decorated key cell. text views the caller's string, so the rows must
+// not move while the cells are alive (the sorts below permute indices).
+struct OrderCell {
+    bool null = false;
+    int rank = 0;          // class rank inside a comparison kind
+    double number = 0.0;
+    std::string_view text;
+};
+
+std::string_view order_rtrim(std::string_view v) {
+    while (!v.empty() && (v.back() == ' ' || v.back() == '\t' || v.back() == '\r' || v.back() == '\n'))
+        v.remove_suffix(1);
+    return v;
+}
+
+std::string_view order_trim(std::string_view v) {
+    v = order_rtrim(v);
+    while (!v.empty() && (v.front() == ' ' || v.front() == '\t')) v.remove_prefix(1);
+    return v;
+}
+
+OrderCell make_order_cell(const std::string& value, bool is_null, OrderCompare kind) {
+    OrderCell cell;
+    cell.null = is_null;
+    if (is_null) return cell;
+    if (kind == OrderCompare::Text) {
+        cell.text = order_rtrim(value);
+        return cell;
+    }
+    cell.text = order_trim(value);
+    if (kind == OrderCompare::Number) {
+        const std::string t(cell.text);
+        if (is_numeric_literal(t)) {
+            try { cell.number = std::stod(t); cell.rank = 1; } catch (...) { cell.rank = 0; }
+        }
+        return cell;
+    }
+    // Logical
+    std::string u(cell.text);
+    for (char& c : u) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    if (u == "T" || u == ".T." || u == "Y" || u == "TRUE") cell.rank = 2;
+    else if (u == "F" || u == ".F." || u == "N" || u == "FALSE") cell.rank = 1;
+    return cell;
+}
+
+// Three-way compare of two non-NULL cells of one kind.
+int order_cell_compare(const OrderCell& a, const OrderCell& b, OrderCompare kind) {
+    if (kind != OrderCompare::Text) {
+        if (a.rank != b.rank) return a.rank < b.rank ? -1 : 1;
+        if (kind == OrderCompare::Number && a.rank == 1) {
+            if (a.number < b.number) return -1;
+            if (b.number < a.number) return 1;
+            return 0;
+        }
+        if (kind == OrderCompare::Logical && a.rank > 0) return 0;
+    }
+    const int c = a.text.compare(b.text);   // char_traits<char>: unsigned bytes
+    return c < 0 ? -1 : (c > 0 ? 1 : 0);
+}
+
+struct OrderKeySpec {
+    std::size_t position = 0;     // column position (multi-key sorts)
+    bool descending = false;
+    NullsOrder nulls = NullsOrder::Default;
+    OrderCompare compare = OrderCompare::Text;
+};
+
+// Sorts row INDICES 0..n-1 by decorated cells (cells[row * keys + k]).
+// Ties keep input order, so the result equals std::stable_sort over the
+// same keys. With 0 <= top_n < n only the first top_n positions are sorted
+// (Top-N); the rest follow in no stated order and the caller discards them.
+std::vector<std::size_t> order_indices(const std::vector<OrderCell>& cells,
+                                       const std::vector<OrderKeySpec>& keys,
+                                       std::size_t n, long long top_n) {
+    std::vector<std::size_t> index(n);
+    for (std::size_t i = 0; i < n; ++i) index[i] = i;
+    const std::size_t width = keys.size();
+    const auto before = [&](std::size_t ia, std::size_t ib) {
+        for (std::size_t k = 0; k < width; ++k) {
+            const OrderCell& a = cells[ia * width + k];
+            const OrderCell& b = cells[ib * width + k];
+            if (a.null || b.null) {
+                if (a.null && b.null) continue;
+                const bool first = nulls_sort_first(keys[k].descending, keys[k].nulls);
+                return a.null ? first : !first;
+            }
+            const int c = order_cell_compare(a, b, keys[k].compare);
+            if (c == 0) continue;
+            return keys[k].descending ? c > 0 : c < 0;
+        }
+        return ia < ib;
+    };
+    if (top_n >= 0 && static_cast<std::size_t>(top_n) < n) {
+        std::partial_sort(index.begin(), index.begin() + top_n, index.end(), before);
+    } else {
+        std::sort(index.begin(), index.end(), before);
+    }
+    return index;
+}
+
+template <class Row>
+void apply_order(std::vector<Row>& rows, const std::vector<std::size_t>& index) {
+    std::vector<Row> ordered;
+    ordered.reserve(rows.size());
+    for (const std::size_t i : index) ordered.push_back(std::move(rows[i]));
+    rows = std::move(ordered);
+}
+
+// The single-key plain scan's sort: Row carries key (std::string) and
+// key_null (bool). Typed by the ORDER BY field's declared type.
+template <class Row>
+void sort_single_key_rows(std::vector<Row>& rows, OrderCompare compare, bool descending,
+                          NullsOrder nulls, long long top_n) {
+    std::vector<OrderKeySpec> keys(1);
+    keys[0].descending = descending;
+    keys[0].nulls = nulls;
+    keys[0].compare = compare;
+    std::vector<OrderCell> cells;
+    cells.reserve(rows.size());
+    for (const Row& row : rows) cells.push_back(make_order_cell(row.key, row.key_null, compare));
+    const auto index = order_indices(cells, keys, rows.size(), top_n);
+    cells.clear();
+    apply_order(rows, index);
+}
+
+// One ORDER BY item split into its key text and modifiers. The key is the
+// first token when the rest parses as modifiers (the long-standing form,
+// whose refusal wording regressions pin); otherwise trailing modifiers are
+// peeled from the end so an expression key with spaces -- SUBSTR(a, 1, 5)
+// DESC -- keeps its text. A key of one token followed by a word that is not
+// a modifier still gets the old refusal.
+struct OrderItemText {
+    std::string key;
+    bool descending = false;
+    NullsOrder nulls = NullsOrder::Default;
+};
+
+bool parse_order_item(const std::string& item, OrderItemText& out, std::string& error) {
+    out = OrderItemText{};
+    std::istringstream in(item);
+    std::string first;
+    in >> first;
+    if (first.empty()) { error = "ORDER BY item is empty"; return false; }
+    std::string modifier_error;
+    if (first.find('(') == std::string::npos &&
+        parse_order_modifiers(in, out.descending, out.nulls, modifier_error)) {
+        out.key = first;
+        return true;
+    }
+    // Peel [ASC|DESC] [NULLS FIRST|LAST] from the end.
+    std::string rest = trim(item);
+    const auto peel_word = [&](std::string& text) -> std::string {
+        const std::size_t space = text.find_last_of(" \t");
+        if (space == std::string::npos) return std::string();
+        const std::string word = text.substr(space + 1);
+        return word;
+    };
+    const auto drop_word = [&](std::string& text) {
+        const std::size_t space = text.find_last_of(" \t");
+        text = trim(text.substr(0, space));
+    };
+    std::string word = up(peel_word(rest));
+    if (word == "FIRST" || word == "LAST") {
+        std::string probe = rest;
+        drop_word(probe);
+        if (up(peel_word(probe)) == "NULLS") {
+            out.nulls = word == "FIRST" ? NullsOrder::First : NullsOrder::Last;
+            drop_word(probe);
+            rest = probe;
+            word = up(peel_word(rest));
+        }
+    }
+    if (word == "ASC" || word == "DESC") {
+        out.descending = word == "DESC";
+        drop_word(rest);
+    }
+    const bool expression_key = rest.find('(') != std::string::npos ||
+                                rest.find_first_of("+-*/|") != std::string::npos;
+    if (!expression_key || rest.empty()) {
+        error = modifier_error.empty() ? "invalid ORDER BY item '" + item + "'" : modifier_error;
+        return false;
+    }
+    out.key = rest;
+    return true;
+}
+
+bool parse_order_list(const std::string& text, std::vector<OrderItemText>& out,
+                      std::string& error, std::string* failed_item = nullptr) {
+    out.clear();
+    for (const std::string& item : split_csv(text)) {
+        OrderItemText one;
+        if (!parse_order_item(item, one, error)) {
+            if (failed_item) *failed_item = item;
+            return false;
+        }
+        out.push_back(std::move(one));
+    }
+    if (out.empty()) { error = "ORDER BY requires at least one key"; return false; }
+    return true;
 }
 
 bool is_identifier(const std::string& s) {
@@ -2665,6 +2895,100 @@ bool resolve_result_column(const QueryResult& source,
     return true;
 }
 
+// Whitespace-free upper-case text, for matching an ORDER BY expression key
+// to a select item's own text ("SUM( x )" names the item "SUM(x)").
+std::string order_key_text(const std::string& s) {
+    std::string out;
+    bool in_single = false;
+    for (const char c : s) {
+        if (c == '\'') in_single = !in_single;
+        if (!in_single && std::isspace(static_cast<unsigned char>(c))) continue;
+        out.push_back(in_single ? c : static_cast<char>(std::toupper(static_cast<unsigned char>(c))));
+    }
+    return out;
+}
+
+// ORDER BY key -> result column. In order: an ordinal (1-based select-list
+// position, the SQL-92 form), then a name (column, field, alias or
+// table.column -- resolve_result_column's rule, unchanged), then a select
+// item whose text matches the key ignoring spacing and case. A key that is
+// none of these keeps resolve_result_column's refusal wording.
+bool resolve_order_key(const QueryResult& result, const std::string& key,
+                       std::size_t& position, std::string& error) {
+    if (!key.empty() && std::all_of(key.begin(), key.end(),
+                                    [](unsigned char c) { return std::isdigit(c); })) {
+        std::size_t n = 0;
+        try { n = static_cast<std::size_t>(std::stoull(key)); } catch (...) { n = 0; }
+        if (n < 1 || n > result.columns.size()) {
+            error = "position " + key + " is out of range (the select list has " +
+                    std::to_string(result.columns.size()) + " column(s))";
+            return false;
+        }
+        position = n - 1;
+        return true;
+    }
+    std::string name_error;
+    if (resolve_result_column(result, key, position, name_error)) return true;
+    if (name_error.find("ambiguous") != std::string::npos) { error = name_error; return false; }
+    const std::string want = order_key_text(key);
+    std::optional<std::size_t> found;
+    for (std::size_t i = 0; i < result.columns.size(); ++i) {
+        if (order_key_text(result.columns[i].name) != want) continue;
+        if (found) { error = "ORDER BY key '" + key + "' matches more than one select item"; return false; }
+        found = i;
+    }
+    if (!found) { error = name_error; return false; }
+    position = *found;
+    return true;
+}
+
+// The comparison kind of one result column: its declared type, or for an
+// unresolved column (' ') numbers only when every non-NULL, non-blank cell
+// parses as one.
+OrderCompare result_column_compare(const QueryResult& result, std::size_t position) {
+    const char type = position < result.columns.size() ? result.columns[position].ftype : ' ';
+    if (order_type_resolved(type)) return order_compare_for_type(type);
+    bool any = false;
+    for (const auto& row : result.rows) {
+        if (position >= row.values.size() || dottalk::is_null_cell(row.cell_kind(position))) continue;
+        const std::string t = trim(row.values[position]);
+        if (t.empty()) continue;
+        if (!is_numeric_literal(t)) return OrderCompare::Text;
+        any = true;
+    }
+    return any ? OrderCompare::Number : OrderCompare::Text;
+}
+
+// Resolves every item and sorts result.rows (Top-N when top_n >= 0).
+bool sort_query_result(QueryResult& result, const std::vector<OrderItemText>& items,
+                       long long top_n, std::string& error) {
+    std::vector<OrderKeySpec> keys;
+    for (const OrderItemText& item : items) {
+        OrderKeySpec spec;
+        if (!resolve_order_key(result, item.key, spec.position, error)) return false;
+        spec.descending = item.descending;
+        spec.nulls = item.nulls;
+        spec.compare = result_column_compare(result, spec.position);
+        keys.push_back(spec);
+    }
+    const std::size_t n = result.rows.size();
+    std::vector<OrderCell> cells;
+    cells.reserve(n * keys.size());
+    static const std::string empty;
+    for (const auto& row : result.rows) {
+        for (const OrderKeySpec& key : keys) {
+            const bool present = key.position < row.values.size();
+            cells.push_back(make_order_cell(present ? row.values[key.position] : empty,
+                                            present && dottalk::is_null_cell(row.cell_kind(key.position)),
+                                            key.compare));
+        }
+    }
+    const auto index = order_indices(cells, keys, n, top_n);
+    cells.clear();
+    apply_order(result.rows, index);
+    return true;
+}
+
 struct SubqueryRuntime {
     std::size_t correlated_evaluations = 0;
     std::size_t uncorrelated_evaluations = 0;
@@ -3270,9 +3594,17 @@ bool execute_expression_projection(QueryExecution& execution, const std::string&
                   << result.rows.size() << " row(s).\n";
     }
 
-    struct OrderPlan { std::size_t position = 0; bool descending = false;
-                       NullsOrder nulls = NullsOrder::Default; };
-    std::vector<OrderPlan> order;
+    // ORDER BY items: typed multi-key sort through the shared sorter
+    // (2026-12-10 round). LIMIT is read first so the sort can stop at Top-N.
+    long long order_top_n = -1;
+    if (limit_pos != std::string::npos && !select_distinct) {
+        const std::string limit_text = trim(tail.substr(limit_pos + 5));
+        try {
+            std::size_t used = 0;
+            const long long n = std::stoll(limit_text, &used);
+            if (used == limit_text.size() && n >= 0) order_top_n = n;
+        } catch (...) {}
+    }
     if (order_pos != std::string::npos) {
         const std::size_t end = limit_pos != std::string::npos && limit_pos > order_pos
             ? limit_pos : tail.size();
@@ -3282,35 +3614,17 @@ bool execute_expression_projection(QueryExecution& execution, const std::string&
             return true;
         }
         text = trim(text.substr(2));
-        for (std::string item : split_csv(text)) {
-            bool descending = false;
-            NullsOrder nulls = NullsOrder::Default;
-            std::istringstream in(item);
-            std::string token, modifier_error;
-            in >> token;
-            if (token.empty() || !parse_order_modifiers(in, descending, nulls, modifier_error)) {
-                diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: invalid ORDER BY item '" << item << "'"
-                          << (modifier_error.empty() ? "" : " -- " + modifier_error) << ".\n";
-                return true;
-            }
-            std::size_t position = 0;
-            if (!resolve_result_column(result, token, position, error)) {
-                diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: ORDER BY " << error << ".\n";
-                return true;
-            }
-            order.push_back({position, descending, nulls});
+        std::vector<OrderItemText> order;
+        std::string failed_item, modifier_error;
+        if (!parse_order_list(text, order, modifier_error, &failed_item)) {
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: invalid ORDER BY item '" << failed_item << "'"
+                      << (modifier_error.empty() ? "" : " -- " + modifier_error) << ".\n";
+            return true;
         }
-        std::stable_sort(result.rows.begin(), result.rows.end(), [&](const auto& left,
-                                                                     const auto& right) {
-            for (const OrderPlan& one : order) {
-                if (sql_order_equal(left.values[one.position], left.cell_kind(one.position),
-                                    right.values[one.position], right.cell_kind(one.position))) continue;
-                return sql_order_before(left.values[one.position], left.cell_kind(one.position),
-                                        right.values[one.position], right.cell_kind(one.position),
-                                        one.descending, one.nulls);
-            }
-            return false;
-        });
+        if (!sort_query_result(result, order, order_top_n, error)) {
+            diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: ORDER BY " << error << ".\n";
+            return true;
+        }
         diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: ORDER BY " << order.size()
                   << " result column(s) -- materialized sort over "
                   << result.rows.size() << " row(s).\n";
@@ -3463,20 +3777,17 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
         }
     }
 
-    std::string order_text;
-    bool order_desc = false;
-    NullsOrder order_nulls = NullsOrder::Default;
+    // ORDER BY: one or more keys (2026-12-10 round). A key is a result
+    // column, alias, table.column, 1-based ordinal or a select item's text.
+    std::vector<OrderItemText> order_items;
     if (order_pos != std::string::npos) {
-        order_text = trim(tail.substr(order_pos + 5, clause_end(order_pos) - order_pos - 5));
-        std::istringstream in(order_text);
-        std::string by;
-        in >> by >> order_text;
-        if (up(by) != "BY" || order_text.empty()) {
+        std::string order_text = trim(tail.substr(order_pos + 5, clause_end(order_pos) - order_pos - 5));
+        if (find_kw(order_text, "BY") != 0 || trim(order_text.substr(2)).empty()) {
             diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: expected ORDER BY <result-column> [ASC|DESC] [NULLS FIRST|NULLS LAST].\n";
             return true;
         }
         std::string modifier_error;
-        if (!parse_order_modifiers(in, order_desc, order_nulls, modifier_error)) {
+        if (!parse_order_list(trim(order_text.substr(2)), order_items, modifier_error)) {
             diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << modifier_error << ".\n";
             return true;
         }
@@ -3996,22 +4307,24 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
         diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: DISTINCT reduced " << before << " row(s) to "
                   << result.rows.size() << " row(s).\n";
     }
-    if (!order_text.empty()) {
-        std::size_t order_column = 0;
-        if (!resolve_result_column(result, order_text, order_column, error)) {
+    if (!order_items.empty()) {
+        const long long top_n = select_distinct ? -1 : limit_n;
+        if (!sort_query_result(result, order_items, top_n, error)) {
             diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: ORDER BY " << error << ".\n";
             return true;
         }
-        std::stable_sort(result.rows.begin(), result.rows.end(), [&](const auto& left,
-                                                                     const auto& right) {
-            return sql_order_before(left.values[order_column], left.cell_kind(order_column),
-                                    right.values[order_column], right.cell_kind(order_column),
-                                    order_desc, order_nulls);
-        });
-        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: aggregate ORDER BY " << order_text
-                  << (order_desc ? " DESC" : " ASC")
-                  << (order_nulls == NullsOrder::Default ? "" : nulls_order_label(order_desc, order_nulls)) << " -- materialized sort over "
-                  << result.rows.size() << " group(s).\n";
+        // One key keeps the wording specs pin; several keys name the count.
+        if (order_items.size() == 1) {
+            const OrderItemText& one = order_items.front();
+            diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: aggregate ORDER BY " << one.key
+                      << (one.descending ? " DESC" : " ASC")
+                      << (one.nulls == NullsOrder::Default ? "" : nulls_order_label(one.descending, one.nulls))
+                      << " -- materialized sort over " << result.rows.size() << " group(s).\n";
+        } else {
+            diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: aggregate ORDER BY "
+                      << order_items.size() << " keys -- materialized sort over "
+                      << result.rows.size() << " group(s).\n";
+        }
     }
     const std::size_t before_limit = result.rows.size();
     if (limit_n >= 0 && result.rows.size() > static_cast<std::size_t>(limit_n)) {
@@ -4483,6 +4796,22 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
     // key_null: the ORDER BY field's STORED null bit for this row (AIF-169 P3a).
     struct MatchRow { int64_t recno; std::string key; bool key_null = false; };
     std::vector<MatchRow> matches;
+    // The index ride's report (set only by the file-scan branch below).
+    bool ride_on = false;
+    bool ride_stopped_early = false;
+    std::size_t ride_rows_read = 0;
+    std::string ride_tag;
+    // Typed ORDER BY (2026-12-10): the key compares by the field's declared
+    // type; an unknown field leaves Text (the R16d check reports it).
+    const auto plain_order_compare = [&]() {
+        try {
+            const std::string want = up(order_field);
+            for (const auto& fd : area->fields()) {
+                if (up(fd.name) == want) return order_compare_for_type(fd.type);
+            }
+        } catch (...) {}
+        return OrderCompare::Text;
+    };
     long long matched_total = 0;
     std::string scan_error;
 
@@ -4559,12 +4888,9 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
             const auto kind_of = [](bool is_null) {
                 return is_null ? dottalk::TupleCellKind::Null : dottalk::TupleCellKind::Present;
             };
-            std::stable_sort(matches.begin(), matches.end(),
-                [&](const MatchRow& a, const MatchRow& b) {
-                    return sql_order_before(a.key, kind_of(a.key_null),
-                                            b.key, kind_of(b.key_null),
-                                            order_desc, order_nulls);
-                });
+            (void)kind_of;
+            sort_single_key_rows(matches, plain_order_compare(), order_desc, order_nulls,
+                                 select_distinct ? -1 : limit_n);
         }
         if (scan_error.empty() && !count_star) {
             std::vector<long long> slots;
@@ -4858,9 +5184,50 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
         for (const auto& item : predicate_plan.items) {
             if (item.field1 <= 0 && !item.canonical.empty()) raw_walk = false;
         }
+        // INDEX RIDE (2026-12-10 multi-key ORDER BY round, step 4; owner note:
+        // "each of our index tags can be asc or desc individually and flipped
+        // at will"). ORDER BY <field> [ASC|DESC] LIMIT n over one table reads
+        // rows in the ACTIVE tag's order and stops at n matches, instead of
+        // reading every row and sorting. Taken only when every condition holds,
+        // else the materialized sort runs exactly as before:
+        //   - the CLI engine (the ODBC context decodes keys its own way);
+        //   - LIMIT given, no DISTINCT, no COUNT(*), no subquery predicate,
+        //     no staged rows (this is the file-scan branch), no parallel pass;
+        //   - the area's active order is a CDX/LMDB tag ON the ORDER BY field
+        //     (SET ORDER TO TAG <field>; the ride never switches tags) and the
+        //     backend maintains itself on every write;
+        //   - the field is N, F, I, B, Y or D. Not C: a C tag's keys are
+        //     upper-cased (xindex/lmdb_key.hpp), so its order is not SQL's
+        //     case-sensitive order. Not L;
+        //   - NULL placement is the default (NULL lowest): a tag over a
+        //     nullable field files NULL keys first (xindex/null_key.hpp).
+        // The tag's own ASCEND/DESCEND state does not matter: the ride walks
+        // forward for ASC and backward for DESC.
+        std::unique_ptr<xindex::Cursor> ride;
+        if (!parallel_done && scan_error.empty() && execution.cli && !count_star &&
+            !select_distinct && limit_n >= 0 && !order_field.empty() && !subquery_where) {
+            try {
+                const int field1 = xfg::resolve_field_index_std(*area, order_field) + 1;
+                char type = ' ';
+                if (field1 > 0) type = static_cast<char>(std::toupper(static_cast<unsigned char>(
+                    area->fields()[static_cast<std::size_t>(field1 - 1)].type)));
+                const bool ride_type = type == 'N' || type == 'F' || type == 'I' ||
+                                       type == 'B' || type == 'Y' || type == 'D';
+                const bool default_nulls = order_nulls == NullsOrder::Default ||
+                    nulls_sort_first(order_desc, order_nulls) == nulls_sort_first(order_desc, NullsOrder::Default);
+                xindex::IndexManager* im = xindex::manager_if_attached(*area);
+                if (ride_type && default_nulls && im && im->isCdx() && im->maintainsIncrementally() &&
+                    im->activeTagMatchesField(field1)) {
+                    ride = im->scan(xindex::Key{}, xindex::Key{});
+                    if (ride) { ride_on = true; ride_tag = im->activeTag(); }
+                }
+            } catch (...) { ride.reset(); ride_on = false; }
+        }
         std::optional<RawBlockCursor> raw_cursor;
         bool ok = false;
-        if (!parallel_done && scan_error.empty()) {
+        if (ride_on) {
+            ok = area->recCount() > 0;
+        } else if (!parallel_done && scan_error.empty()) {
             if (raw_walk) {
                 raw_cursor.emplace(*area);
                 ok = area->recCount() > 0 && raw_cursor->sequential(1);
@@ -4874,10 +5241,10 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
             // in place per row (see tuple_builder.hpp for the contract).
             dottalk::TupleBuildResult serial_row_holder;
             bool serial_row_built = false;
-            for (;;) {
-                const int64_t cur = static_cast<int64_t>(area->recno());
-                if (cur <= 0 || cur > rec_count) break;
-
+            // The per-row work of the serial walk, shared by the index ride
+            // below (2026-12-10 round, step 4). false = stop (scan_error set,
+            // or the deleted flag could not be read).
+            const auto visit_current = [&](int64_t cur) -> bool {
                 bool keep = true;
                 try {
                     // PERF-1c: the explicit readCurrent here was REDUNDANT --
@@ -4885,14 +5252,14 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
                     // paid TWO full all-field decodes. The buffer and deleted
                     // flag are already fresh from the navigation.
                     if (area->isDeleted()) keep = false;
-                } catch (...) { break; }
+                } catch (...) { return false; }
 
                 if (keep && (pred || subquery_where)) {
                     if (!serial_row_built) {
                         serial_row_holder = execution_build(execution, predicate_plan, *area);
                         if (!serial_row_holder.ok) {
                             scan_error = "predicate row build failed: " + serial_row_holder.error;
-                            break;
+                            return false;
                         }
                         serial_row_built = true;
                     } else {
@@ -4909,14 +5276,14 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
                                                     subquery_runtime, verdict,
                                                     predicate_error)) {
                             scan_error = "subquery predicate failed: " + predicate_error;
-                            break;
+                            return false;
                         }
                         keep = verdict == PredicateState::True;
                     } else {
                         const auto verdict = evaluate_tuple_predicate(pred.get(), predicate_row, scan_view_ctx);
                         if (verdict.state == PredicateState::Error) {
                             scan_error = "predicate evaluation failed: " + verdict.error;
-                            break;
+                            return false;
                         }
                         keep = verdict.state == PredicateState::True;
                     }
@@ -4953,6 +5320,54 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
                     }
                 }
 
+                return true;
+            };
+            if (ride_on) {
+                // INDEX RIDE: read rows in the active tag's order and stop once
+                // LIMIT rows matched, finishing the run of equal keys at the
+                // cut. Ties come from the tag in record-number order; under
+                // DESC the walk is backward, so each run is reversed to keep
+                // ties in record order -- the materialized stable sort's order.
+                xindex::Key key, run_key;
+                xindex::RecNo rec = 0;
+                bool have = false;
+                try { have = order_desc ? ride->last(key, rec) : ride->first(key, rec); }
+                catch (...) { have = false; }
+                std::size_t run_start = matches.size();
+                bool first_entry = true;
+                bool stopped = false;
+                while (have) {
+                    if (!first_entry && key != run_key) {
+                        if (order_desc) std::reverse(matches.begin() + static_cast<std::ptrdiff_t>(run_start), matches.end());
+                        if (matches.size() >= static_cast<std::size_t>(limit_n)) { stopped = true; break; }
+                        run_start = matches.size();
+                    }
+                    first_entry = false;
+                    run_key = key;
+                    if (rec >= 1 && static_cast<int64_t>(rec) <= rec_count) {
+                        bool positioned = false;
+                        try {
+                            positioned = raw_walk ? area->gotoRec64Raw(rec) : area->gotoRec64(rec);
+                        } catch (...) { positioned = false; }
+                        if (positioned) {
+                            ++ride_rows_read;
+                            if (!visit_current(static_cast<int64_t>(rec))) break;
+                        }
+                    }
+                    try { have = order_desc ? ride->prev(key, rec) : ride->next(key, rec); }
+                    catch (...) { have = false; }
+                }
+                if (!stopped && order_desc && scan_error.empty()) {
+                    std::reverse(matches.begin() + static_cast<std::ptrdiff_t>(run_start), matches.end());
+                }
+                ride_stopped_early = stopped;
+                ok = false;   // the sequential walk below is not run
+            }
+            for (;ok;) {
+                const int64_t cur = static_cast<int64_t>(area->recno());
+                if (cur <= 0 || cur > rec_count) break;
+                if (!visit_current(cur)) break;
+
                 const int64_t prev = static_cast<int64_t>(area->recno());
                 bool moved = false;
                 if (raw_cursor) {
@@ -4979,16 +5394,9 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
             } catch (...) {}
             if (!have_field) {
                 scan_error = "ORDER BY field '" + order_field + "' is not in " + table_name + ".";
-            } else {
-                const auto kind_of = [](bool is_null) {
-                    return is_null ? dottalk::TupleCellKind::Null : dottalk::TupleCellKind::Present;
-                };
-                std::stable_sort(matches.begin(), matches.end(),
-                    [&](const MatchRow& a, const MatchRow& b) {
-                        return sql_order_before(a.key, kind_of(a.key_null),
-                                                b.key, kind_of(b.key_null),
-                                                order_desc, order_nulls);
-                    });
+            } else if (!ride_on) {
+                sort_single_key_rows(matches, plain_order_compare(), order_desc, order_nulls,
+                                     select_distinct ? -1 : limit_n);
             }
         }
 
@@ -5088,15 +5496,27 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
     } else {
         emit_query_result(result);
     }
+    if (ride_on) {
+        // The ride read only as far as the limit needed, so the rows past it
+        // were never counted: say so instead of a count.
+        if (ride_stopped_early) {
+            diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: LIMIT reached; rows past the limit were not read.\n";
+        }
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: ORDER BY " << order_field
+                  << (order_desc ? " DESC" : " ASC")
+                  << " -- index ride on tag " << ride_tag << " ("
+                  << (order_desc ? "backward" : "forward") << "), " << ride_rows_read
+                  << " row(s) read for LIMIT " << limit_n << "; no sort.\n";
+        return true;
+    }
     if (!count_star && limit_n >= 0 && pre_limit_count > static_cast<std::size_t>(limit_n)) {
         diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: LIMIT reached; "
                   << (pre_limit_count - static_cast<std::size_t>(limit_n))
                   << " more row(s) available.\n";
     }
     if (!order_field.empty()) {
-        // Report the access path. A plan choice is never silent: this v1 always
-        // materializes and sorts; the index-ordered path arrives with the first
-        // production seek() consumer (P1.5).
+        // Report the access path. A plan choice is never silent: the
+        // materialized sort runs unless the index ride above was taken.
         diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: ORDER BY " << order_field
                   << (order_desc ? " DESC" : " ASC")
                   << (order_nulls == NullsOrder::Default ? "" : nulls_order_label(order_desc, order_nulls))
