@@ -55,11 +55,23 @@ What the 89 gaps need, most common first (one query can need several):
 - WITH (CTE)
 - UNION / INTERSECT / EXCEPT
 - several ORDER BY keys in a query with GROUP BY (12 hand rewrites wait on this alone:
-  Q3, 19, 25, 29, 40, 42, 43, 50, 52, 55, 72, 85)
+  Q3, 19, 25, 29, 40, 42, 43, 50, 52, 55, 72, 85). These read "maybe" in `REWRITES`, so they
+  grade as rows once the multi-key ORDER BY round lands; Q72 is held (below)
 - window functions, ROLLUP / GROUPING
 - BETWEEN, IN lists, LIKE, CAST, date arithmetic
 
 ## Findings
+
+- Q72 is held: the oracle never sends it (`expect` "hold: ..."). Once SQLSEL parses its ORDER BY,
+  the query runs, and the multi-join keeps every column of every joined row: the first stage
+  (catalog_sales x inventory on item alone, 250,160 rows) reached 4 GB on the cloud stand-in at
+  SF 0.01, and without a memory cap the run was killed, taking every later query with it. Real
+  SF 0.01 inventory is larger. Can it be fixed: yes, by carrying only the columns the statement
+  names through join stages (the single-table round already does this) and by pushing the
+  `d1.d_week_seq = d2.d_week_seq` join earlier. Why others do better: columnar engines move only
+  the columns a query reads, and their planners join on the most selective key first.
+- When the engine run ends early the report now says so (NOTE: the engine run stopped before its
+  last query) instead of only listing every later query as missing.
 
 - IMPORTSQL converted values by a type guessed from the feed column, not by the target field: a
   column holding only Y and N was stored as T and F in a C(1) field, so `WHERE p_channel_email = 'N'`

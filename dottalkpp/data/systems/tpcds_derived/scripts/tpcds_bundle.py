@@ -180,13 +180,16 @@ TAGS = {t: FACT_TAGS.get(t, [cols[0].split()[0]]) for t, cols in TABLES.items()}
 #   - date + n days as date_sk + n (Q72): dsdgen's d_date_sk is the Julian day number, one per day.
 # An ORDER BY / LIMIT over a one-row aggregate is dropped (Q96).
 # "NULLS FIRST" is dropped where it is written: it changes only which rows a LIMIT keeps when NULLs
-# sort at the cut. expect: "run" = SQLSEL should answer it today; "maybe" = it might; anything else
-# names what SQLSEL lacks (a refusal there is a GAP, never a FAIL). Measured 2026-12-11: SQLSEL takes
-# one ORDER BY key when the query has GROUP BY (several without it). The TPC-H bundle keeps only the
-# first key; here that would let a LIMIT 100 keep different rows on ties (Q40 sorts by state first),
-# so these rewrites keep the full ORDER BY and stay GAPs until SQLSEL sorts groups by several keys.
+# sort at the cut. expect: "run" = SQLSEL should answer it today; "maybe" = it might; "hold: <why>" =
+# never sent to the engine, because running it harms the whole run; anything else names what SQLSEL
+# lacks (a refusal there is a GAP, never a FAIL). Measured 2026-12-11: SQLSEL takes one ORDER BY key
+# when the query has GROUP BY (several without it). Keeping only the first key would let a LIMIT 100
+# keep different rows on ties (Q40 sorts by state first), so the eleven rewrites with a multi-key
+# ORDER BY over groups keep it in full and read "maybe": a GAP until the multi-key ORDER BY round
+# (branch claude/sqlsel-orderby-multikey) lands, graded rows after. Q72 is held: with that round it
+# parses, and its catalog_sales x inventory stage outgrows memory before any ORDER BY runs.
 REWRITES = {
-    3: ("brand sales by year, one manufacturer", "multi-key ORDER BY with GROUP BY",
+    3: ("brand sales by year, one manufacturer", "maybe",
         "dt.d_year, i.i_brand_id AS brand_id, i.i_brand AS brand, SUM(ss.ss_ext_sales_price) AS sum_agg "
         "FROM store_sales AS ss JOIN date_dim AS dt ON dt.d_date_sk = ss.ss_sold_date_sk "
         "JOIN item AS i ON ss.ss_item_sk = i.i_item_sk "
@@ -229,7 +232,7 @@ REWRITES = {
          "OR SUBSTR(ca.ca_zip, 1, 5) = '85460' OR SUBSTR(ca.ca_zip, 1, 5) = '80348' OR SUBSTR(ca.ca_zip, 1, 5) = '81792' "
          "OR ca.ca_state = 'CA' OR ca.ca_state = 'WA' OR ca.ca_state = 'GA' OR cs.cs_sales_price > 500) "
          "AND d.d_qoy = 2 AND d.d_year = 2001 GROUP BY ca.ca_zip ORDER BY ca.ca_zip LIMIT 100"),
-    19: ("brand revenue, customer in another zip", "multi-key ORDER BY with GROUP BY",
+    19: ("brand revenue, customer in another zip", "maybe",
          "i.i_brand_id AS brand_id, i.i_brand AS brand, i.i_manufact_id, i.i_manufact, SUM(ss.ss_ext_sales_price) AS ext_price "
          "FROM store_sales AS ss JOIN date_dim AS d ON d.d_date_sk = ss.ss_sold_date_sk "
          "JOIN item AS i ON ss.ss_item_sk = i.i_item_sk JOIN customer AS c ON ss.ss_customer_sk = c.c_customer_sk "
@@ -237,7 +240,7 @@ REWRITES = {
          "WHERE i.i_manager_id = 8 AND d.d_moy = 11 AND d.d_year = 1998 AND SUBSTR(ca.ca_zip, 1, 5) <> SUBSTR(s.s_zip, 1, 5) "
          "GROUP BY i.i_brand, i.i_brand_id, i.i_manufact_id, i.i_manufact "
          "ORDER BY ext_price DESC, brand, brand_id, i.i_manufact_id, i.i_manufact LIMIT 100"),
-    25: ("store sale, return, then catalog purchase: profit", "multi-key ORDER BY with GROUP BY",
+    25: ("store sale, return, then catalog purchase: profit", "maybe",
          "i.i_item_id, i.i_item_desc, s.s_store_id, s.s_store_name, SUM(ss.ss_net_profit) AS store_sales_profit, "
          "SUM(sr.sr_net_loss) AS store_returns_loss, SUM(cs.cs_net_profit) AS catalog_sales_profit "
          "FROM store_sales AS ss JOIN store_returns AS sr ON ss.ss_customer_sk = sr.sr_customer_sk "
@@ -258,7 +261,7 @@ REWRITES = {
          "WHERE cd.cd_gender = 'M' AND cd.cd_marital_status = 'S' AND cd.cd_education_status = 'College' "
          "AND (p.p_channel_email = 'N' OR p.p_channel_event = 'N') AND d.d_year = 2000 "
          "GROUP BY i.i_item_id ORDER BY i.i_item_id LIMIT 100"),
-    29: ("store sale, return, then catalog purchase: quantities", "multi-key ORDER BY with GROUP BY",
+    29: ("store sale, return, then catalog purchase: quantities", "maybe",
          "i.i_item_id, i.i_item_desc, s.s_store_id, s.s_store_name, SUM(ss.ss_quantity) AS store_sales_quantity, "
          "SUM(sr.sr_return_quantity) AS store_returns_quantity, SUM(cs.cs_quantity) AS catalog_sales_quantity "
          "FROM store_sales AS ss JOIN store_returns AS sr ON ss.ss_customer_sk = sr.sr_customer_sk "
@@ -278,7 +281,7 @@ REWRITES = {
          "AND (i.i_manufact_id = 677 OR i.i_manufact_id = 940 OR i.i_manufact_id = 694 OR i.i_manufact_id = 808) "
          "AND inv.inv_quantity_on_hand >= 100 AND inv.inv_quantity_on_hand <= 500 "
          "GROUP BY i.i_item_id, i.i_item_desc, i.i_current_price ORDER BY i.i_item_id LIMIT 100"),
-    40: ("catalog sales before and after a date, net of refunds", "multi-key ORDER BY with GROUP BY",
+    40: ("catalog sales before and after a date, net of refunds", "maybe",
          "w.w_state, i.i_item_id, "
          "SUM(CASE WHEN d.d_date < '20000311' THEN cs.cs_sales_price - COALESCE(cr.cr_refunded_cash, 0) ELSE 0 END) AS sales_before, "
          "SUM(CASE WHEN d.d_date >= '20000311' THEN cs.cs_sales_price - COALESCE(cr.cr_refunded_cash, 0) ELSE 0 END) AS sales_after "
@@ -287,12 +290,12 @@ REWRITES = {
          "JOIN item AS i ON i.i_item_sk = cs.cs_item_sk JOIN date_dim AS d ON cs.cs_sold_date_sk = d.d_date_sk "
          "WHERE i.i_current_price >= 0.99 AND i.i_current_price <= 1.49 AND d.d_date >= '20000210' AND d.d_date <= '20000410' "
          "GROUP BY w.w_state, i.i_item_id ORDER BY w.w_state, i.i_item_id LIMIT 100"),
-    42: ("category sales for one month", "multi-key ORDER BY with GROUP BY",
+    42: ("category sales for one month", "maybe",
          "dt.d_year, i.i_category_id, i.i_category, SUM(ss.ss_ext_sales_price) AS total "
          "FROM store_sales AS ss JOIN date_dim AS dt ON dt.d_date_sk = ss.ss_sold_date_sk "
          "JOIN item AS i ON ss.ss_item_sk = i.i_item_sk WHERE i.i_manager_id = 1 AND dt.d_moy = 11 AND dt.d_year = 2000 "
          "GROUP BY dt.d_year, i.i_category_id, i.i_category ORDER BY total DESC, dt.d_year, i.i_category_id, i.i_category LIMIT 100"),
-    43: ("store sales by day of week", "multi-key ORDER BY with GROUP BY",
+    43: ("store sales by day of week", "maybe",
          "s.s_store_name, s.s_store_id, "
          "SUM(CASE WHEN d.d_day_name = 'Sunday' THEN ss.ss_sales_price ELSE NULL END) AS sun_sales, "
          "SUM(CASE WHEN d.d_day_name = 'Monday' THEN ss.ss_sales_price ELSE NULL END) AS mon_sales, "
@@ -322,7 +325,7 @@ REWRITES = {
          "AND ss.ss_net_profit >= 150 AND ss.ss_net_profit <= 3000) "
          "OR (ca.ca_country = 'United States' AND (ca.ca_state = 'VA' OR ca.ca_state = 'CA' OR ca.ca_state = 'MS') "
          "AND ss.ss_net_profit >= 50 AND ss.ss_net_profit <= 25000))"),
-    50: ("days from store sale to return, by store", "multi-key ORDER BY with GROUP BY",
+    50: ("days from store sale to return, by store", "maybe",
          "s.s_store_name, s.s_company_id, s.s_street_number, s.s_street_name, s.s_street_type, s.s_suite_number, "
          "s.s_city, s.s_county, s.s_state, s.s_zip, "
          "SUM(CASE WHEN sr.sr_returned_date_sk - ss.ss_sold_date_sk <= 30 THEN 1 ELSE 0 END) AS d30, "
@@ -337,17 +340,19 @@ REWRITES = {
          "GROUP BY s.s_store_name, s.s_company_id, s.s_street_number, s.s_street_name, s.s_street_type, s.s_suite_number, "
          "s.s_city, s.s_county, s.s_state, s.s_zip ORDER BY s.s_store_name, s.s_company_id, s.s_street_number, "
          "s.s_street_name, s.s_street_type, s.s_suite_number, s.s_city, s.s_county, s.s_state, s.s_zip LIMIT 100"),
-    52: ("brand sales for one month, one manager", "multi-key ORDER BY with GROUP BY",
+    52: ("brand sales for one month, one manager", "maybe",
          "dt.d_year, i.i_brand_id AS brand_id, i.i_brand AS brand, SUM(ss.ss_ext_sales_price) AS ext_price "
          "FROM store_sales AS ss JOIN date_dim AS dt ON dt.d_date_sk = ss.ss_sold_date_sk "
          "JOIN item AS i ON ss.ss_item_sk = i.i_item_sk WHERE i.i_manager_id = 1 AND dt.d_moy = 11 AND dt.d_year = 2000 "
          "GROUP BY dt.d_year, i.i_brand, i.i_brand_id ORDER BY dt.d_year, ext_price DESC, brand_id LIMIT 100"),
-    55: ("brand revenue for one manager and month", "multi-key ORDER BY with GROUP BY",
+    55: ("brand revenue for one manager and month", "maybe",
          "i.i_brand_id AS brand_id, i.i_brand AS brand, SUM(ss.ss_ext_sales_price) AS ext_price "
          "FROM store_sales AS ss JOIN date_dim AS d ON d.d_date_sk = ss.ss_sold_date_sk "
          "JOIN item AS i ON ss.ss_item_sk = i.i_item_sk WHERE i.i_manager_id = 28 AND d.d_moy = 11 AND d.d_year = 1999 "
          "GROUP BY i.i_brand, i.i_brand_id ORDER BY ext_price DESC, brand_id LIMIT 100"),
-    72: ("catalog orders short of inventory, with promotions", "multi-key ORDER BY with GROUP BY",
+    72: ("catalog orders short of inventory, with promotions",
+         "hold: the multi-join keeps every column of every joined row; catalog_sales x inventory on item "
+         "alone reached 4 GB at SF 0.01 and ended the engine run (measured 2026-12-11)",
          "i.i_item_desc, w.w_warehouse_name, d1.d_week_seq, "
          "SUM(CASE WHEN p.p_promo_sk IS NULL THEN 1 ELSE 0 END) AS no_promo, "
          "SUM(CASE WHEN p.p_promo_sk IS NOT NULL THEN 1 ELSE 0 END) AS promo, COUNT(*) AS total_cnt "
@@ -379,7 +384,7 @@ REWRITES = {
          "JOIN store_returns AS sr ON sr.sr_cdemo_sk = cd.cd_demo_sk "
          "WHERE ca.ca_city = 'Edgewood' AND ib.ib_lower_bound >= 38128 AND ib.ib_upper_bound <= 88128 "
          "ORDER BY customer_id LIMIT 100"),
-    85: ("web returns by reason and demographic band", "multi-key ORDER BY with GROUP BY",
+    85: ("web returns by reason and demographic band", "maybe",
          "SUBSTR(r.r_reason_desc, 1, 20) AS reason, AVG(ws.ws_quantity) AS avg1, AVG(wr.wr_refunded_cash) AS avg2, "
          "AVG(wr.wr_fee) AS avg3 FROM web_sales AS ws JOIN web_returns AS wr ON ws.ws_item_sk = wr.wr_item_sk "
          "AND ws.ws_order_number = wr.wr_order_number JOIN web_page AS wp ON ws.ws_web_page_sk = wp.wp_web_page_sk "

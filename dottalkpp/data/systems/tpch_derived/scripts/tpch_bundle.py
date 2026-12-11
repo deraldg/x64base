@@ -452,8 +452,9 @@ def oracle(a, bundle: Path = BUNDLE, dbname: str = "tpch.duckdb", queries=None) 
               + [f"SET PARALLEL {a.engine_parallel}", "SET TALK OFF"])
     qs = list(all_queries() if queries is None else queries)
     lines = list(opener) + ["SET PARALLEL STATUS"]
-    for qid, _t, _e, sql, _d in qs:
-        lines += [f"ECHO =={qid}", "SQLSEL " + sql]
+    for qid, _t, expect, sql, _d in qs:
+        if not expect.startswith("hold:"):   # a held query is never sent (it harms the engine run)
+            lines += [f"ECHO =={qid}", "SQLSEL " + sql]
     lines.append("ECHO ==END")
     dts = proofs / "oracle_run.dts"
     dts.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -512,6 +513,10 @@ def oracle(a, bundle: Path = BUNDLE, dbname: str = "tpch.duckdb", queries=None) 
                 # that. Rows that still differ come from ties at a LIMIT cut (an ORDER BY that is not
                 # a total order picks any of the tied rows): grade against the first setting, say so.
                 differ.append(qid)
+        if expect.startswith("hold:"):
+            ngap += 1
+            report.append(f"GAP  {qid} {title} (held, not sent to the engine: {expect[5:].strip()})")
+            continue
         have = got.get(qid, "refused: missing from transcript")
         timing = "".join(f"; duckdb{'' if t == 'default' else f' threads={t}'} {dq[t] * 1000:.0f} ms" for t in settings) \
             + (f"; engine {per_query[qid] * 1000:.0f} ms" if qid in per_query else "")
@@ -533,6 +538,11 @@ def oracle(a, bundle: Path = BUNDLE, dbname: str = "tpch.duckdb", queries=None) 
             nfail += 1
             report.append(f"FAIL {qid} {title}: engine {len(have)} rows, duckdb {len(want)}; "
                           f"engine-only {extra[:3]}; duckdb-only {miss[:3]}")
+    if not any("; ==END" in l for l in raw):
+        started = [l.split("; ==", 1)[1].strip().split()[0] for l in raw if "; ==" in l]
+        report.append("NOTE: the engine run stopped before its last query"
+                      + (f" (last query started: {started[-1]})" if started else "")
+                      + "; every later query reads 'missing from transcript'.")
     if differ:
         report.append(f"NOTE: DuckDB returned different rows under different thread settings for {', '.join(differ)} "
                       f"(ties at a LIMIT cut); each was graded against the '{settings[0]}' run.")
