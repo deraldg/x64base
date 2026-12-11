@@ -64,6 +64,15 @@ guard: `main`, `development`, `codex/work`, `promote/*`, `promotion/*`.
    then without `-DryRun`. It clears only the local copies that are
    byte-identical to what arrived, fast-forwards, and removes the merged lane
    worktree. Anything that differs is listed and nothing changes.
+   When the differing paths are another lane's uncommitted edits (unlanded
+   intake rows, held engine edits), run instead:
+
+       pwsh -NoProfile -File .\tools\git\Sync-SetAside.ps1 -DryRun
+
+   then without `-DryRun`. It test-merges each such file first (stops with
+   nothing changed if any would conflict), backs them up to `%TEMP%`, stashes
+   only them, runs Sync-Development, and re-applies them on top. The edits
+   stay uncommitted for their own lanes to land.
 
 Engine lanes that build in their own worktree are welcome to; the gate rows
 must then say which tree was built.
