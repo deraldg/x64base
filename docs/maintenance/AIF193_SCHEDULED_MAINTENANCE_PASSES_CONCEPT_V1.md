@@ -1,0 +1,361 @@
+# Scheduled maintenance passes -- concept (AIF-193)
+
+Status: CONCEPT, review-needed. Documentation and a draft catalog only; no code
+runs from this lane yet. Rulings P-a..P-j at the end are open.
+Author: member.ai.claude.cowork, 2026-12-10 (Windows host, Grimwood).
+Lane claim: `coordination/aif/AIF-193.claim`.
+Tool home: `tools/passes/` (README plus the draft catalog `passes.csv`).
+
+## 1. What was asked, and how I read it
+
+The owner, 2026-12-10:
+
+> make a x64base for scheduled passes. pass over the x64base and make sure all
+> of the messaging is language current; pass over x64base and look for code
+> optimization and refactor opportunities; pass over x64base and check the usage
+> contracts; pass over x64base for ... like checking your oil every week and
+> changing your oil every three months. conceptualize
+
+And shortly after: "add it to tools".
+
+My reading, which the rulings at the end let the owner correct:
+
+1. **"make a x64base for" means dogfood it.** The register of passes and the
+   record of every run live in x64 tables in the work data, the same way the
+   accomplishments ledger (`SYSACCOMP`, AIF-033) and the build options table
+   (`SYSBUILDOPT`) do. A CSV is the reviewable source; the tables are what the
+   reports and the checker read, through SQLSEL.
+2. **"add it to tools" means the runner and its catalog live in `tools/passes/`**,
+   next to `tools/reports/` and `tools/coordination/`. This lane puts a README
+   and a draft catalog there now so the home exists; the runner itself is phase
+   P1 (section 11) and waits for the rulings.
+3. **The oil analogy is the design.** Two kinds of pass, not one:
+   - a **check** is the dipstick: quick, read-only, frequent, needs no AI, gives
+     a verdict;
+   - a **service** is the oil change: deep, rare, usually needs an AI or the
+     owner, and ends in proposed changes (a PR), never in a silent edit.
+
+   A check tells you a service is due. That is the whole relationship, and it is
+   why the two are worth separating: you cannot afford to change the oil every
+   week, and you cannot afford to not look at the dipstick.
+
+## 2. Decisions already made that this inherits
+
+An agnostic planner can execute this from the tree alone. These are rulings
+elsewhere in the tree, not choices this lane gets to make:
+
+- **Lanes land by pull request** into `development`; the owner merges. A pass
+  never pushes `development` (`docs/maintenance/AI_LANE_BRANCH_PR_WORKFLOW_V1.md`,
+  owner ruling 2026-12-10).
+- **AI-optional.** Any scheduled check runs as a plain script and never needs an
+  agent to be awake (CLAUDE.md, BBS hand-off section).
+- **Agent hand-offs go on the BBS**, `board.worklog`, subject
+  `HANDOFF <lane> -> <member>`, not through the owner (owner ruling 2026-12-03).
+- **The open-items register nags, it never blocks**
+  (`coordination/OPEN_ITEMS.md`): a gate that blocks on deferred items teaches
+  people to delete rows. The same applies here to REVIEW-level findings.
+- **No deadlines for Codex.** Codex picks up work when it wakes.
+- **T fields hold UTC** (owner ruling 2026-12-04).
+- **IMPORT silently truncates** a value wider than its C field, and EXPORT CSV
+  writes a memo's block number, not its text (`SYSACCOMP_SEED_v1.dts`, measured
+  2026-12-10). Field widths in section 6 leave room, and readers go through
+  SQLSEL.
+- **Gold unless platinum**: default to the complete fix; ask only when the cost
+  is exceptional.
+
+## 3. Prior art, measured 2026-12-10 on Grimwood
+
+The house already runs passes. It just does not call them that, and each one
+records its result somewhere different. Measured with `Get-ScheduledTask` /
+`Get-ScheduledTaskInfo` and by reading the logs, 2026-12-10 about 17:30 PT.
+
+| Job | When | What it does | Where the result goes | Last result |
+| --- | --- | --- | --- | --- |
+| `DotTalkDailyReports` | daily 06:30 | `tools/reports/run_daily_reports.py`: open items, contract inventory, Codex tracker check, other reports | `OPEN_ITEMS_REPORT.html` and siblings at localhost:3000/AI/ | 2026-12-10 06:30, rc 0 |
+| `DotTalkWeeklyContractAudit` | Mondays 07:00 | `build_contract_change_audit.py --weekly --notify-bbs --notify-email`: was a source change matched by its contract | `docs/reports/weekly/` (gitignored) + `contract_change_audit_history.jsonl`, BBS, email | 2026-12-07 07:00, rc 3 (3 = findings present, by design) |
+| `x64base Grimwood Backup` | daily 21:00 | `tools/backup_tools/grimwood_backup.ps1`: bundles, WIP, data zips, `github.zip` | `D:\backups\grimwood\logs\run_*.log`, Dropbox, E: card | **2026-12-09 21:00, rc 1: `status=PARTIAL errors=1`, "push refs to private off-site repo FAILED: ref reset failed"** |
+| `x64base Copilot BBS Bridge` | daily 21:30 | `tools/bbs/copilot_inbox_bridge.ps1`: BBS inbox <-> GitHub issue | `%LOCALAPPDATA%\x64base\bridge\bridge.log` | never run by the scheduler yet (first trigger 2026-12-10 21:30); a manual run logged "nothing to file" |
+| Codex `refresh-project-tracker` | daily 06:00, Codex desktop automation | refreshes the project tracker, posts to `board.worklog`, emails the owner | BBS + email; checked independently by `tools/reports/check_codex_tracker.py` in the daily reports | (checked by the daily reports) |
+| Grok agent-sync watch | every 4 hours, cloud | reads x64base.com agent-sync, reports new items to Grok, read-only | Grok's own channel | outside this machine; listed in the member assets survey |
+| Pre-commit / pre-push gate | every commit | `tools/staging/prepush_gate.py`: AIF collision gate, report audit, normalization guards, repository role guard, overdue open items (`check_open_items.py`) | the console of whoever commits | per commit |
+| `coordination/OPEN_ITEMS.md` | NEXT LOOK dates | the house's own "remind me later" scheduler, 47 rows | surfaced by the gate and the daily report | -- |
+| `SYSACCOMP` / `SYSACCANCH` | on landing | the accomplishments ledger, every news surface is a view of it | x64 tables, CSV source | -- |
+| `SYSCONTRACTCHG` (proposed) | weekly | per-finding change log for the contract audit (thread "Log changes from the weekly contract audit") | x64 table, proposed | not built |
+
+The messaging pass the owner named already has its measuring tool, and it is
+report-only. `tools/fullstack_docs/message_inventory.py drift --report-only`,
+run 2026-12-10:
+
+```
+en-US  registry 1332  store 1006  missing in store 326  untranslated    0
+es     registry  327  store   66  missing in store 261  untranslated 1005
+fr     registry  327  store   66  missing in store 261  untranslated 1005
+it     registry  327  store   66  missing in store 261  untranslated 1005
+stale text hash 18, placeholder mismatch 0, unhashed store texts 38, unreferenced ids 14
+exempt bindings/odbc/ (ODBC diagnostics stay English, owner ruling 2026-12-09)
+```
+
+The weekly contract audit calls the same drift and deliberately keeps it out of
+its exit code ("the messaging lane has its own gate"). So nothing schedules it
+and nothing fails on it: a measurement with no cadence.
+
+### What the inventory says
+
+1. **Six jobs, six result shapes.** HTML, JSONL, a log, a BBS post, an email,
+   console output. There is no one place to ask "what ran, what did it find,
+   what is overdue".
+2. **A failure went unseen.** Last night's backup finished PARTIAL with the
+   off-site push failed. Its rc 1 sits in Task Scheduler and a log file; no
+   report reads either. Nobody had to ignore it; nothing showed it. The first
+   pass this lane proposes (`PASS.WATCH`) exists for exactly this.
+3. **The open-items register is already a scheduler**, and a good one: a NEXT
+   LOOK date, snoozing allowed, the RAISED date never moves. The pass catalog
+   should borrow its shape (a next-due date per pass), not invent a new one.
+4. **There is no deep pass at all.** Everything scheduled today is a check.
+   Nothing ever does the oil change: nobody is due to translate the 1,005
+   missing strings, or look at refactor candidates, or restore a backup to see
+   that it restores.
+
+## 4. The model
+
+### 4.1 Two tiers
+
+| | CHECK (dipstick) | SERVICE (oil change) |
+| --- | --- | --- |
+| Purpose | Is something wrong or drifting? | Fix or improve it |
+| Cost | Seconds to minutes | Hours; an AI session or the owner's time |
+| Cadence | Daily or weekly | Monthly or quarterly, or when a check says so |
+| Writes | Run row, findings, report. Never a tracked file | A branch and a PR. Never `development` |
+| Needs an AI | Never | Usually |
+| If nobody is there | Runs anyway | Stays DUE; it is not "failed" |
+| Output | A verdict: OK, REVIEW, FAIL | A PR, OI rows, or a written "nothing to do" |
+
+A service pass may also be **triggered by a check**: the weekly messaging check
+says "en-US missing in store went from 326 to 340", and the messaging service
+becomes due early. That is the oil light coming on before the three months are
+up.
+
+### 4.2 The life of one run
+
+```
+due? --> run --> verdict --> findings --> landing --> recorded
+ |                 |
+ |                 +-- OK / REVIEW / FAIL / SKIPPED / MISSED
+ +-- from SYSPASS.NEXTDUE, like OPEN_ITEMS NEXT LOOK
+```
+
+- **Due.** Each pass has a cadence and a next-due date. A run that succeeds
+  moves next-due forward by the cadence. A run that does not happen leaves it
+  where it is, so an overdue pass shows how overdue it is.
+- **Verdict** vocabulary, deliberately the same as the contract audit's where it
+  overlaps:
+  - `OK` -- looked, nothing to report.
+  - `REVIEW` -- something a person should look at; never blocks.
+  - `FAIL` -- something is broken (a backup that did not go off-site).
+  - `SKIPPED` -- not run on purpose (service pass, no agent free). Next-due
+    stays put.
+  - `MISSED` -- should have run and has no record. Only `PASS.WATCH` writes this
+    verdict, about other passes.
+- **Findings** carry a stable key (pass id plus what was found, for example
+  `PASS.MSG.CHECK:es:missing_in_store`), so the same finding seen on Monday and
+  again next Monday updates one row rather than posting twice.
+
+### 4.3 No new scheduler
+
+Windows Task Scheduler stays the clock, and the existing jobs keep their tasks.
+What changes is that each job writes one row to the shared run log when it ends.
+New checks hang off **one** new task, `x64base Pass Runner`, daily, which runs
+whatever checks are due. Service passes are not run by the clock at all: the
+runner only marks them due, and an agent or the owner claims one (section 7).
+
+## 5. Where everything is recorded
+
+| Kind of result | Goes to | Why there |
+| --- | --- | --- |
+| Every run, every pass | `SYSPASSRUN` (one row per run) | the single answer to "what ran and what happened" |
+| A pass's detail, when it has a lot | its own table or file, pointed at by the run row (`SYSCONTRACTCHG` for the contract audit, the drift JSON for messaging) | the run log stays small and uniform |
+| A finding a person should act on later | an OI row in `coordination/OPEN_ITEMS.md`, raised by the pass, with the finding key in it | the register that already nags |
+| A FAIL | BBS `board.notice` (and email to the owner for FAILs the owner must fix, via `tools/notify/alert_owner.py`) | it should interrupt |
+| A hand-off to an agent | BBS `board.worklog`, `HANDOFF PASS.<id> -> <member>` | house rule |
+| A service pass that landed something | its PR; once merged, a `SYSACCOMP` row with the merge commit as anchor | it shipped; a check never gets a ledger row |
+| The daily view | a "Passes" section in the daily reports (due, overdue, last verdict per pass) | where the owner already looks |
+
+## 6. The tables
+
+Three tables in the work data, seeded the SYSACCOMP way: CSV source in
+`tools/passes/`, a `SYSPASS_SEED_v1.dts` under
+`dottalkpp/data/scripts/metadata/`, tracked `.dbf` files, indexes rebuilt by the
+script. Widths below leave room (the IMPORT truncation lesson).
+
+**SYSPASS -- the catalog (one row per pass).** Changes by PR, like any registry.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| PASS_ID | C(40) | `PASS.MSG.CHECK` |
+| TIER | C(10) | `CHECK` or `SERVICE` |
+| TITLE | C(80) | plain words |
+| CADENCE | C(12) | `daily`, `weekly:mon`, `monthly`, `quarterly`, `on-trigger` |
+| NEXTDUE | D | moved forward by a good run; never by a skipped one |
+| RUNNER | C(40) | `script`, `member.ai.claude.cowork`, `member.ai.codex...`, `copilot`, `member.derald` |
+| ENTRY | C(120) | the command or skill that runs it |
+| READS | C(120) | what it looks at |
+| LANDS | C(60) | `run-row`, `oi`, `bbs`, `pr`, combinations |
+| TRIGGERS | C(40) | the service pass a check can make due early |
+| OWNER_LANE | C(12) | the AIF of the subsystem it serves |
+| STATUS | C(12) | `proposed`, `active`, `paused`, `retired` |
+| NOTES | M | |
+
+**SYSPASSRUN -- the run log (one row per run).** Append-only.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| RUN_ID | C(40) | `PASS.MSG.CHECK-20261214T150000Z` |
+| PASS_ID | C(40) | |
+| STARTED | T | UTC |
+| ENDED | T | UTC |
+| HOST | C(20) | `grimwood`, `surface`, `cloud`, `wsl` -- name the platform, house rule |
+| RUN_BY | C(40) | member or `script` |
+| VERDICT | C(8) | OK, REVIEW, FAIL, SKIPPED, MISSED |
+| N_FIND | N(6) | findings raised or still open |
+| METRIC | N(12,2) | the one number worth a trend line (missing strings, warnings, dead links) |
+| DETAIL | C(160) | path or table holding the detail |
+| COMMIT | C(12) | tree revision the pass looked at |
+| SUMMARY | M | two or three plain sentences |
+
+**SYSPASSFIND -- open findings (one row per finding key).** Optional; ruling P-d.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| FIND_KEY | C(100) | stable across runs |
+| PASS_ID | C(40) | |
+| FIRST_SEEN | T | never moves, like OI RAISED |
+| LAST_SEEN | T | |
+| STATE | C(10) | `open`, `oi`, `pr`, `closed`, `accepted` (owner said leave it) |
+| LINK | C(120) | OI id, PR link or BBS thread |
+| TEXT | M | |
+
+Writing these tables from a Python script goes through `datarun.ps1` (or the CLI
+binary directly in a scheduled context), as `accomplishments.py seed` already
+does. The runner must take the table `FLOCK` per append, which the store write
+paths already do, so the daemon and the runner can share the data root.
+
+## 7. Who runs a pass
+
+| Runner | Runs | How it gets work | Deadlines |
+| --- | --- | --- | --- |
+| Local script (`x64base Pass Runner`) | every CHECK | the clock | yes: a missed check is a `MISSED` row |
+| Claude (Cowork / Code) | SERVICE passes that need judgment: refactor survey, messaging fill, contract writing | the "due" list in the daily report, or a `HANDOFF` on `board.worklog` | soft: owner-set |
+| Copilot | narrow SERVICE passes on GitHub: a scoped refactor issue, a translation batch for review | the nightly BBS inbox bridge turns a hand-off into an issue (AIF-191) | soft |
+| Codex | SERVICE passes when it wakes; its own 06:00 tracker run stays as is | `board.worklog` hand-off, picked up whenever | **none** |
+| The owner | rulings, approval of translations, anything at a registrar or host panel | the daily report's overdue list, OI rows | the owner decides |
+
+A pass is claimed the way an AIF number is: a short claim file so two agents do
+not run the same service pass at once (`coordination/passes/<PASS_ID>.claim`,
+gitignored, stale after 24 hours). This reuses the `O_EXCL` pattern in
+`session_coordinator.py` rather than adding a new mechanism.
+
+## 8. How findings land -- the ladder
+
+From lightest to heaviest. A pass picks the lightest rung that will be seen.
+
+1. **Run row only** -- verdict OK. Nothing else happens.
+2. **Daily report line** -- verdict REVIEW, first time seen.
+3. **OI row** -- the same REVIEW finding seen on two runs in a row. The pass
+   writes the row with NEXT LOOK set to its own next-due date. Raising an OI row
+   is a commit, so a check that needs one stages it on a `passes/oi-<date>`
+   branch and opens a PR; it never commits to `development`.
+4. **BBS post** -- FAIL, or a service pass that needs an agent:
+   `board.notice` for FAILs, `board.worklog` `HANDOFF` for work.
+5. **Email to the owner** -- a FAIL only the owner can fix (backup, DNS,
+   credentials). `tools/notify/alert_owner.py`, owner only.
+6. **PR** -- every change a service pass makes. One PR per pass run, scoped to
+   that pass's files, from its own branch.
+
+Never: a direct push to `development`, a silent edit of a tracked file by a
+check, or an email to anyone but the owner.
+
+## 9. Candidate passes
+
+All `proposed`. The draft catalog is `tools/passes/passes.csv`. "Exists" means a
+tool already measures it and the pass only wraps it.
+
+| Pass | Tier | Cadence | Reads | Lands | Runner | Exists |
+| --- | --- | --- | --- | --- | --- | --- |
+| `PASS.WATCH` -- did every scheduled job run and succeed | CHECK | daily | Task Scheduler last result, job logs, `SYSPASSRUN` | FAIL to BBS + owner email | script | new; would have caught the 2026-12-09 backup |
+| `PASS.OPENITEMS` -- overdue NEXT LOOK rows | CHECK | daily | `coordination/OPEN_ITEMS.md` | daily report | script | yes, `check_open_items.py` (today only at commit time) |
+| `PASS.MSG.CHECK` -- messaging and locale currency | CHECK | weekly:mon | compiled registry vs message store, per locale | REVIEW + metric; triggers `PASS.MSG.SERVICE` when missing grows | script | yes, `message_inventory.py drift` |
+| `PASS.MSG.SERVICE` -- add missing en-US texts (326), draft es/fr/it (1,005 each), fix 18 stale hashes, retire 14 unreferenced ids | SERVICE | quarterly, or on trigger | the drift JSON, sources | PR; translations marked draft until the owner accepts | Claude, Copilot for batches | new |
+| `PASS.CONTRACT.CHECK` -- source change matched by its contract | CHECK | weekly:mon | committed sources and contracts | report, BBS, `SYSCONTRACTCHG` | script | yes, the weekly audit |
+| `PASS.CONTRACT.SERVICE` -- write or correct the contracts the audit keeps flagging | SERVICE | quarterly | audit history JSONL | PR | Claude | new |
+| `PASS.CODE.SURVEY` -- refactor and optimization candidates: largest functions, duplicated blocks, warning counts, hot paths from the benchmarks | SERVICE | quarterly, one subsystem per run in rotation | `src/`, build warnings, benchmark records | a written survey + OI rows; refactor PRs only when the owner picks | Claude, Codex | new |
+| `PASS.BUILD.WARN` -- compiler warning count, MSVC and WSL | CHECK | weekly | a build log | metric + REVIEW on growth | script | partial (build logs exist) |
+| `PASS.REGRESSION` -- curated suite on the current tree | CHECK | weekly | the regression suite | FAIL to BBS | script | yes, suite exists; not scheduled |
+| `PASS.STORE.INTEGRITY` -- DBF headers, index vs table counts, stale `.lock` sidecars in the work data | CHECK | weekly | `dottalkpp/data` | REVIEW / FAIL | script | partial |
+| `PASS.BACKUP.RESTORE` -- restore last night's bundle to a scratch dir and build from it | SERVICE | monthly | `D:\backups\grimwood` | run row; FAIL to owner | script + owner | new |
+| `PASS.DOCS.LINKS` -- dead anchors and paths in the portal, search map, manuals | CHECK | weekly | `labtalk/`, `docs/` | REVIEW | script | partial (report audit gate) |
+| `PASS.CLAIMS` -- AIF claims with no queue row, branches with no PR, idle worktrees | CHECK | weekly | `coordination/aif/`, `git worktree list`, GitHub | REVIEW | script | new |
+| `PASS.HANDOFFS` -- unacked `HANDOFF` threads on `board.worklog` | CHECK | daily | BBS store | REVIEW, re-post to the recipient | script | new (CLAUDE.md asks for it) |
+| `PASS.TIER0` -- Tier 0 / Tier 1 seed freshness and size budget | CHECK | weekly | `labtalk/ai_portal/` | REVIEW | script | partial |
+| `PASS.DEPS` -- outdated or vulnerable dependencies (vcpkg, `.venv312`, site) | CHECK | monthly | manifests | REVIEW; upgrade is a service PR | script | new |
+| `PASS.SITE` -- public site matches its source at the published revision | CHECK | monthly | x64base.com, dottalkpp.com, their trees | REVIEW | script | new |
+| `PASS.MEMORY` -- AI memory, skills and portal pointers that name files or flags that no longer exist | SERVICE | quarterly | memory folders, `.claude/skills/`, search map | PR | Claude | new |
+
+Adding a pass later is a row in the CSV and a PR. "Pass over x64base for ..."
+becomes: name it, pick its tier and cadence, say what it reads and where it
+lands.
+
+## 10. What this is not
+
+- Not a CI system. GitHub CI (AIF-191, issue 22) checks a PR; a pass checks the
+  living tree and the machine on a calendar. They can share scripts.
+- Not a replacement for the pre-push gate. The gate stops a bad commit; a pass
+  notices slow drift no single commit causes.
+- Not an AI scheduler. A service pass being due is information. Nothing wakes an
+  agent; the agent sees the due list when it starts, as it reads `board.worklog`.
+
+## 11. Rollout
+
+| Phase | What | Done when |
+| --- | --- | --- |
+| P0 (this PR) | concept, draft catalog, `tools/passes/README.md` | rulings given |
+| P1 | `SYSPASS`, `SYSPASSRUN` (+ `SYSPASSFIND` if P-d) seeded from CSV; `tools/passes/run_passes.py` with `due`, `run`, `record`; `PASS.WATCH` and `PASS.OPENITEMS` only; one Task Scheduler entry | a week of daily rows, and a deliberately failed job shows as FAIL on the BBS |
+| P2 | existing jobs write a run row when they end (daily reports, weekly audit, backup, bridge); "Passes" section in the daily report | the daily report answers "what ran, what failed, what is due" |
+| P3 | first service pass end to end: `PASS.MSG.CHECK` weekly, `PASS.MSG.SERVICE` run once by Claude | a merged PR moving en-US missing below 326, the trend visible in `SYSPASSRUN.METRIC` |
+| P4 | the rest of the catalog, one pass per PR | -- |
+
+## 12. Rulings for Derald
+
+Recommendation first in each.
+
+- **P-a. Where the register lives.** (1, recommended) x64 tables `SYSPASS` /
+  `SYSPASSRUN`, CSV source in `tools/passes/`, seeded like `SYSACCOMP`. (2) A
+  YAML registry under `labtalk/registries/` only. (3) Both. Reason for 1: "make
+  a x64base for" reads as dogfooding, and the run log is exactly the append-heavy
+  table the engine should be good at.
+- **P-b. "Add it to tools".** (1, recommended) Runner and catalog in
+  `tools/passes/`; the concept stays in `docs/maintenance/`. (2) You meant
+  something else; say what.
+- **P-c. One clock or many.** (1, recommended) Existing tasks keep their own
+  schedules and only add a run row; one new `x64base Pass Runner` task runs new
+  checks. (2) Fold every job into the one runner. 1 changes nothing that works
+  today.
+- **P-d. A findings table.** (1, recommended) Yes, `SYSPASSFIND`, so a finding
+  seen every week is one row with a first-seen date, not fifty-two posts. (2) No;
+  findings live only in OI rows and reports.
+- **P-e. When a REVIEW finding becomes an OI row.** (1, recommended) Seen on two
+  runs in a row. (2) Immediately. (3) Never automatically; a person adds it.
+- **P-f. Service cadence.** (1, recommended) Quarterly by default, earlier when
+  its check triggers it, as in the oil light. (2) Monthly. (3) Only on trigger.
+- **P-g. Who does the messaging service.** (1, recommended) Claude adds the 326
+  missing en-US texts and drafts es/fr/it marked draft; you accept per locale.
+  (2) Copilot drafts in batches via the bridge. (3) English only for now; locales
+  wait.
+- **P-h. Translation quality bar.** (1, recommended) A draft translation ships
+  marked draft and is shown as English fallback until accepted. (2) Machine
+  drafts ship as-is.
+- **P-i. Refactor survey output.** (1, recommended) A written survey and OI
+  rows; refactor PRs only for items you pick. (2) Let the pass open small
+  refactor PRs directly.
+- **P-j. The backup that failed last night.** (1, recommended) Separate from this
+  lane: an OI row now, and `PASS.WATCH` is the first thing P1 builds so the next
+  one is seen the same day. (2) Fix it inside this lane.
