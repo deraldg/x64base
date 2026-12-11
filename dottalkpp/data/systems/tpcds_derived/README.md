@@ -65,20 +65,33 @@ What the 89 gaps need, most common first (one query can need several):
 - UNION / INTERSECT / EXCEPT
 - several ORDER BY keys in a query with GROUP BY (12 hand rewrites wait on this alone:
   Q3, 19, 25, 29, 40, 42, 43, 50, 52, 55, 72, 85). These read "maybe" in `REWRITES`, so they
-  grade as rows once the multi-key ORDER BY round lands; Q72 is held (below)
+  grade as rows once the multi-key ORDER BY round lands; Q72 was held (below)
 - window functions, ROLLUP / GROUPING
 - BETWEEN, IN lists, LIKE, CAST, date arithmetic
 
+## Join speed round (2026-12-10, owner go)
+
+Cloud, Grimwood's own dsdgen feeds at SF 0.01 (cloud numbers track Grimwood's closely: 13.4 s
+before the round against Grimwood's 15.5 s). Answered queries, in-session query time only:
+
+| | engine before | engine after | DuckDB (all cores / 1 thread) |
+|---|---|---|---|
+| TPC-DS answered | 13.4 s (22 queries) | 3.3 s (23 queries, Q72 now runs) | 0.17 / 0.14 s |
+| Slowest | Q25 1.76, Q29 1.59, Q40 1.32 | Q72 0.38, Q25 0.30, Q29 0.28 | |
+
+Correctness: 22 pass before, 23 after (Q72 added), 0 fail both times; 9 passes empty on both sides.
+
 ## Findings
 
-- Q72 is held: the oracle never sends it (`expect` "hold: ..."). Once SQLSEL parses its ORDER BY,
-  the query runs, and the multi-join keeps every column of every joined row: the first stage
-  (catalog_sales x inventory on item alone, 250,160 rows) reached 4 GB on the cloud stand-in at
-  SF 0.01, and without a memory cap the run was killed, taking every later query with it. Real
-  SF 0.01 inventory is larger. Can it be fixed: yes, by carrying only the columns the statement
-  names through join stages (the single-table round already does this) and by pushing the
-  `d1.d_week_seq = d2.d_week_seq` join earlier. Why others do better: columnar engines move only
-  the columns a query reads, and their planners join on the most selective key first.
+- Q72 was held until the join speed round (branch claude/sqlsel-join-speed-round): the oracle never
+  sent it, because the multi-join kept every column of every joined row and its first stage
+  (catalog_sales x inventory on item alone) reached 4 GB at SF 0.01 and ended the engine run. The
+  round carries a joined row as one row id per table, keeps only the columns the statement names,
+  pushes WHERE terms below the joins ahead of LEFT stages, and plans the order of the leading INNER
+  stages by filtered size, using `d1.d_week_seq = d2.d_week_seq` as a join key. Measured in the
+  cloud on Grimwood's own SF 0.01 data: 6 rows, PASS against DuckDB, 0.40 s in-session (DuckDB
+  0.02 s). It now reads "run". Why others still do better: columnar storage and vectorized
+  operators, and a cost-based planner with statistics instead of row counts.
 - When the engine run ends early the report now says so (NOTE: the engine run stopped before its
   last query) instead of only listing every later query as missing.
 
