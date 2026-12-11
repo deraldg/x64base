@@ -277,6 +277,14 @@ __pycache__/
 /dottalkpp/data/metadata/identity/
 /dottalkpp/data/metadata/identity_verify/
 
+# Contract change log (2026-12-10, AIF-060): SYSCONTRACTCHG / SYSCONTRACTRUN and
+# their append-only log CSVs are run output of the daily and Monday report tasks
+# on the maintainer's machine, so they are local, like docs/reports/daily. The
+# nightly data.zip backup carries them. Rebuild script (tracked):
+# dottalkpp/data/scripts/metadata/SYSCONTRACTCHG_SEED_v1.dts
+/dottalkpp/data/metadata/reports/
+/dottalkpp/data/indexes/metadata/reports/
+
 # ---------------------------------------------------------------------------
 # Engine-written posture artifacts under data/workspaces (2026-09-12)
 #
