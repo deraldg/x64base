@@ -805,8 +805,8 @@ void cmd_USER(xbase::DbArea&, std::istringstream& iss)
     if (u == "LIST")   { list_members(s); return; }
     if (u == "ROLES")  { list_roles(s);   return; }
     if (u == "PERMS")  {
-        std::string sub; iss >> sub;
-        if (upcase(sub) == "BACKFILL") {   // AIF-192: seed permissions an old catalog lacks
+        std::string perms_sub; iss >> perms_sub;
+        if (upcase(perms_sub) == "BACKFILL") {   // AIF-192: seed permissions an old catalog lacks
             std::cout << "USER PERMS BACKFILL: " << backfill_permissions().message << "\n";
             return;
         }
