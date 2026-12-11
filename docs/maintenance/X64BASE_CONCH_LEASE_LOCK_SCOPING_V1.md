@@ -1,7 +1,9 @@
 # The Conch as a BBS Lease Lock -- Scoping V1 (AIF-195)
 
-Date: 2026-12-11 (Pacific). Status: **DESIGN ONLY, rulings C-a..C-o PROPOSED,
-none decided** (owner guidance on C-a recorded). No code until Derald rules. Lane AIF-195 (claim
+Date: 2026-12-11 (Pacific). Status: **RULINGS C-a..C-o APPROVED by Derald 2026-12-11 3:53 PM PT, all as
+recommended** ("go"; earlier guidance on C-a: "we start simple, but leave room
+for better built into what we do now"). Still DESIGN ONLY: no code yet; phase C1
+(daemon source, protected-adjacent) starts after a scope check with Derald. Lane AIF-195 (claim
 `coordination/aif/AIF-195.claim`, run project-thread-conch, member
 `member.ai.claude.cowork`). Author: Claude (project thread "Design the conch as
 a BBS lease lock"), requested by Derald.
@@ -320,7 +322,7 @@ Writes use the engine's own FLOCK per append, the same way the BBS store does.
   `session_coordinator.py lock` (expiry, holder-checked unlock) or retire it for
   git targets.
 
-## 8. Proposed rulings (recommendation in brackets)
+## 8. Rulings (APPROVED 2026-12-11 3:53 PM PT, all as recommended)
 
 - **C-a** Granularity: one conch per **repository** (shared `.git`) in v1,
   with the room for finer conches built in now (owner guidance 2026-12-11:
@@ -371,11 +373,9 @@ Writes use the engine's own FLOCK per append, the same way the BBS store does.
 
 ## 9. Open questions that are really the owner's
 
-1. **C-a, granularity.** Answered in spirit 2026-12-11 ("we start simple,
-   but leave room for better built into what we do now"): per repository
-   now, hierarchical keys and `PARENT_KEY` so per-worktree conches can be
-   added later without breaking anything. Still needs your formal yes with
-   the rest.
+1. **C-a, granularity.** DECIDED 2026-12-11: per repository now,
+   hierarchical keys and `PARENT_KEY` so per-worktree conches can be added
+   later without breaking anything.
 2. **Does a human typing git count?** The conch only binds cooperating scripts.
    Should Derald's own hand-typed git be expected to take the conch (a
    `conch` PowerShell alias), or stay outside it?
