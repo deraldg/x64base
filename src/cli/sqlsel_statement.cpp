@@ -3757,6 +3757,7 @@ struct SubqueryRuntime {
     // once, probed O(1) -- replaces the linear walk of the cached list (old
     // :1744) that misses paid in full (~5.5e9 compares in the aborted run).
     std::unordered_map<std::string, std::unordered_set<std::string>> in_sets;
+    std::unordered_map<std::string, bool> in_set_null;   // built, and holds a NULL
     // HASH SEMI-JOIN (2026-12-11, owner "go"): one plan per correlated
     // subquery text, built on its first outer row and reused for the rest.
     struct CorrelatedPlan {
@@ -3771,6 +3772,17 @@ struct SubqueryRuntime {
         std::unordered_map<std::string, std::vector<std::size_t>> buckets;
     };
     std::unordered_map<std::string, std::unique_ptr<CorrelatedPlan>> plans;
+    // GROUPED PLAN for a correlated aggregate (round B, 2026-12-11): the
+    // subquery runs ONCE, grouped by the inner side of its inner = outer
+    // equalities; each outer row looks its value up. The standard
+    // decorrelation of a scalar aggregate subquery.
+    struct AggregatePlan {
+        std::vector<std::size_t> outer_positions;       // in the outer row layout
+        dottalk::TupleColumn value_column;
+        std::unordered_map<std::string, std::pair<std::string, dottalk::TupleCellKind>> values;
+        bool count_only = false;                         // a missing group is 0, not NULL
+    };
+    std::unordered_map<std::string, std::unique_ptr<AggregatePlan>> aggregate_plans;
 };
 
 // FINDING 3 FIX: hash key that preserves value_equal's semantics EXACTLY --
@@ -3827,7 +3839,15 @@ bool context_is_referenced(const std::string& sql, const dottalk::TupleRow& cont
         const std::size_t dot = column.name.find('.');
         if (dot == std::string::npos) continue;
         const std::string qualifier = up(column.name.substr(0, dot)) + ".";
-        if (upper_sql.find(qualifier) != std::string::npos) return true;
+        // Whole qualifier only (round B, 2026-12-11): outer alias S must not
+        // match inside PS.PS_SUPPKEY, which made TPC-H Q20's uncorrelated
+        // IN subquery look correlated.
+        for (std::size_t at = upper_sql.find(qualifier); at != std::string::npos;
+             at = upper_sql.find(qualifier, at + 1)) {
+            if (at == 0) return true;
+            const unsigned char before = static_cast<unsigned char>(upper_sql[at - 1]);
+            if (!std::isalnum(before) && before != '_' && before != '.') return true;
+        }
     }
     return false;
 }
@@ -3856,6 +3876,198 @@ bool evaluate_sql_predicate(QueryExecution& execution, const std::string& text,
                             SubqueryRuntime& runtime,
                             PredicateState& state,
                             std::string& error);
+
+std::vector<std::string> split_top_level_bool(const std::string& text, const char* kw);
+
+bool select_has_aggregate(const std::string& select_text) {
+    for (const char* fn : {"SUM", "AVG", "MIN", "MAX", "COUNT"}) {
+        for (std::size_t at = find_kw(select_text, fn); at != std::string::npos;
+             at = find_kw(select_text, fn, at + 1)) {
+            std::size_t k = at + std::strlen(fn);
+            while (k < select_text.size() && std::isspace(static_cast<unsigned char>(select_text[k]))) ++k;
+            if (k < select_text.size() && select_text[k] == '(') return true;
+        }
+    }
+    return false;
+}
+
+// The aliases a FROM clause binds: "a AS x JOIN b AS y ON ..." -> {X, Y}.
+// Comma lists and derived tables are not read (they fail closed later).
+std::vector<std::string> from_clause_aliases(const std::string& from_text) {
+    std::vector<std::string> aliases;
+    std::vector<std::string> segments;
+    std::size_t start = 0;
+    for (std::size_t at = find_kw(from_text, "JOIN"); at != std::string::npos;
+         at = find_kw(from_text, "JOIN", at + 4)) {
+        segments.push_back(from_text.substr(start, at - start));
+        start = at + 4;
+    }
+    segments.push_back(from_text.substr(start));
+    for (std::string segment : segments) {
+        const std::size_t on = find_kw(segment, "ON");
+        if (on != std::string::npos) segment = segment.substr(0, on);
+        segment = trim(segment);
+        for (const char* modifier : {"INNER", "LEFT", "RIGHT", "FULL", "CROSS", "OUTER"}) {
+            const std::size_t m = find_kw(segment, modifier);
+            if (m != std::string::npos && m > 0) segment = trim(segment.substr(0, m));
+        }
+        TableRef ref;
+        std::string ignored;
+        if (parse_table_ref(segment, ref, ignored)) aliases.push_back(up(ref.alias));
+    }
+    return aliases;
+}
+
+// True when `text` names `qualifier.` as a whole word (outside quotes).
+bool text_names_qualifier(const std::string& text, const std::string& qualifier) {
+    const std::string upper_text = up(text);
+    const std::string q = up(qualifier) + ".";
+    for (std::size_t at = upper_text.find(q); at != std::string::npos; at = upper_text.find(q, at + 1)) {
+        if (at == 0) return true;
+        const unsigned char before = static_cast<unsigned char>(upper_text[at - 1]);
+        if (!std::isalnum(before) && before != '_' && before != '.') return true;
+    }
+    return false;
+}
+
+std::string correlation_key_part(const std::string& raw) {
+    return in_probe_key(raw) + '\x1f';
+}
+
+// Builds the grouped plan, or returns false with `error` set when the
+// subquery is not a scalar aggregate correlated only by inner = outer terms.
+bool build_aggregate_plan(QueryExecution& execution, const std::string& sql, const dottalk::TupleRow& outer,
+                          SubqueryRuntime::AggregatePlan& plan, std::string& error) {
+    const std::string query = trim(sql);
+    const std::size_t from_pos = find_kw(query, "FROM", 6);
+    if (find_kw(query, "SELECT") != 0 || from_pos == std::string::npos) {
+        error = "correlated aggregate subquery requires SELECT <aggregate> FROM ...";
+        return false;
+    }
+    for (const char* kw : {"GROUP", "HAVING", "ORDER", "LIMIT", "UNION", "EXCEPT", "INTERSECT"}) {
+        if (find_kw(query, kw, from_pos + 4) != std::string::npos) {
+            error = std::string("correlated aggregate subquery with ") + kw + " is not supported yet";
+            return false;
+        }
+    }
+    std::string value_text = trim(query.substr(6, from_pos - 6));
+    if (split_csv(value_text).size() != 1) {
+        error = "scalar subquery must select one value";
+        return false;
+    }
+    const std::size_t as_pos = find_kw(value_text, "AS");
+    if (as_pos != std::string::npos) value_text = trim(value_text.substr(0, as_pos));
+    {
+        std::string compact;
+        for (const char c : value_text) if (!std::isspace(static_cast<unsigned char>(c))) compact.push_back(c);
+        const std::string u = up(compact);
+        plan.count_only = u.rfind("COUNT(", 0) == 0 && matching_paren(compact, 5) == compact.size() - 1;
+    }
+    const std::size_t where_pos = find_kw(query, "WHERE", from_pos + 4);
+    const std::string from_text = trim(query.substr(from_pos + 4,
+        (where_pos == std::string::npos ? query.size() : where_pos) - from_pos - 4));
+    const std::string where_text = where_pos == std::string::npos ? "" : trim(query.substr(where_pos + 5));
+    const std::vector<std::string> inner_aliases = from_clause_aliases(from_text);
+    if (inner_aliases.empty()) {
+        error = "correlated aggregate subquery: could not read the FROM clause";
+        return false;
+    }
+
+    // Outer qualifiers: those of the outer row's columns that the subquery
+    // does not itself bind.
+    std::vector<std::string> outer_qualifiers;
+    for (const auto& column : outer.columns) {
+        const std::size_t dot = column.name.find('.');
+        if (dot == std::string::npos) continue;
+        const std::string q = up(column.name.substr(0, dot));
+        if (std::find(inner_aliases.begin(), inner_aliases.end(), q) != inner_aliases.end()) continue;
+        if (std::find(outer_qualifiers.begin(), outer_qualifiers.end(), q) == outer_qualifiers.end())
+            outer_qualifiers.push_back(q);
+    }
+    const auto names_outer = [&](const std::string& text) {
+        for (const auto& q : outer_qualifiers) if (text_names_qualifier(text, q)) return true;
+        return false;
+    };
+
+    QueryResult outer_scope;
+    outer_scope.columns = outer.columns;
+    std::vector<std::string> inner_keys;
+    std::string rest;
+    if (!where_text.empty()) {
+        if (split_top_level_bool(where_text, "OR").size() >= 2) {
+            error = "correlated aggregate subquery: the WHERE must be AND-joined conditions";
+            return false;
+        }
+        for (const std::string& part : split_top_level_bool(where_text, "AND")) {
+            if (!names_outer(part)) {
+                rest += (rest.empty() ? "" : " AND ") + part;
+                continue;
+            }
+            // inner = outer (either order), both bare columns.
+            const std::size_t eq = part.find('=');
+            bool matched = false;
+            if (eq != std::string::npos && part.find('=', eq + 1) == std::string::npos && eq > 0 &&
+                part[eq - 1] != '<' && part[eq - 1] != '>' && part[eq - 1] != '!') {
+                const std::string a = trim(part.substr(0, eq));
+                const std::string b = trim(part.substr(eq + 1));
+                for (int flip = 0; flip < 2 && !matched; ++flip) {
+                    const std::string& inner_side = flip ? b : a;
+                    const std::string& outer_side = flip ? a : b;
+                    if (!is_bare_column(inner_side) || !is_bare_column(outer_side)) continue;
+                    if (names_outer(inner_side) || !names_outer(outer_side)) continue;
+                    std::size_t pos = 0;
+                    std::string ignored;
+                    if (!resolve_result_column(outer_scope, outer_side, pos, ignored)) continue;
+                    inner_keys.push_back(inner_side);
+                    plan.outer_positions.push_back(pos);
+                    matched = true;
+                }
+            }
+            if (!matched) {
+                error = "correlated aggregate subquery: '" + part +
+                        "' refers to the outer query; only <inner column> = <outer column> can";
+                return false;
+            }
+        }
+    }
+    if (inner_keys.empty()) {
+        error = "correlated aggregate subquery has no <inner column> = <outer column> condition";
+        return false;
+    }
+
+    std::string grouped = "SELECT ";
+    for (std::size_t i = 0; i < inner_keys.size(); ++i)
+        grouped += inner_keys[i] + " AS __CK" + std::to_string(i + 1) + ", ";
+    grouped += value_text + " AS __CV FROM " + from_text;
+    if (!rest.empty()) grouped += " WHERE " + rest;
+    grouped += " GROUP BY ";
+    for (std::size_t i = 0; i < inner_keys.size(); ++i) grouped += (i ? ", " : "") + inner_keys[i];
+    QueryResult groups;
+    if (!execute_select_term(execution, grouped, &groups) || !groups.ok) {
+        error = "correlated aggregate subquery: the grouped form failed: " + grouped;
+        return false;
+    }
+    if (groups.columns.size() != inner_keys.size() + 1) {
+        error = "correlated aggregate subquery: unexpected grouped result shape";
+        return false;
+    }
+    const std::size_t value_pos = inner_keys.size();
+    plan.value_column = groups.columns[value_pos];
+    for (const auto& row : groups.rows) {
+        std::string key;
+        bool null_key = false;
+        for (std::size_t i = 0; i < inner_keys.size(); ++i) {
+            if (dottalk::is_null_cell(row.cell_kind(i))) { null_key = true; break; }
+            key += correlation_key_part(row.values[i]);
+        }
+        if (null_key) continue;   // NULL never equals an outer value
+        plan.values[key] = {row.values[value_pos], row.cell_kind(value_pos)};
+    }
+    diagnostic(execution, DiagnosticCode::Information)
+        << "SQLSEL: correlated aggregate subquery run once, grouped by " << inner_keys.size()
+        << " key(s) -- " << plan.values.size() << " group(s).\n";
+    return true;
+}
 
 bool materialize_subquery(QueryExecution& execution, const std::string& sql,
                           const dottalk::TupleRow& outer,
@@ -3901,6 +4113,47 @@ bool materialize_subquery(QueryExecution& execution, const std::string& sql,
     // that column (hash_join_keys: the bucket is a SUPERSET of the true
     // matches) and each outer row is offered only its bucket. THE FULL WHERE
     // STILL DECIDES EVERY CANDIDATE, so rows and their order are unchanged.
+    {
+        const std::string query = trim(sql);
+        const std::size_t fp = find_kw(query, "FROM", 6);
+        if (find_kw(query, "SELECT") == 0 && fp != std::string::npos &&
+            select_has_aggregate(query.substr(6, fp - 6))) {
+            auto& agg_slot = runtime.aggregate_plans[sql];
+            if (!agg_slot) {
+                auto plan = std::make_unique<SubqueryRuntime::AggregatePlan>();
+                if (!build_aggregate_plan(execution, sql, outer, *plan, error)) {
+                    runtime.aggregate_plans.erase(sql);
+                    return false;
+                }
+                agg_slot = std::move(plan);
+            }
+            const SubqueryRuntime::AggregatePlan& plan = *agg_slot;
+            result.columns = {plan.value_column};
+            result.ok = true;
+            dottalk::TupleRow row;
+            row.columns = result.columns;
+            std::string key;
+            bool null_key = false;
+            for (const std::size_t pos : plan.outer_positions) {
+                if (dottalk::is_null_cell(outer.cell_kind(pos))) { null_key = true; break; }
+                key += correlation_key_part(outer.values[pos]);
+            }
+            const auto hit = null_key ? plan.values.end() : plan.values.find(key);
+            if (hit != plan.values.end()) {
+                row.values.push_back(hit->second.first);
+                row.cell_kinds.push_back(hit->second.second);
+            } else if (plan.count_only) {
+                row.values.push_back("0");
+                row.cell_kinds.push_back(dottalk::TupleCellKind::Present);
+            } else {
+                row.values.push_back("");
+                row.cell_kinds.push_back(dottalk::TupleCellKind::Null);
+            }
+            result.rows.push_back(std::move(row));
+            result_out = &correlated_scratch;
+            return true;
+        }
+    }
     auto& plan_slot = runtime.plans[sql];
     if (!plan_slot) {
         auto plan = std::make_unique<SubqueryRuntime::CorrelatedPlan>();
@@ -4218,13 +4471,16 @@ bool evaluate_single_subquery_predicate(QueryExecution& execution, const std::st
                 left_token = trim(left_token.substr(0, not_pos));
             }
         } else {
+            // The operator is the one the prefix ENDS with, two-character
+            // operators first (round B, 2026-12-11: `x >= (SELECT ...)` was
+            // read as `x >` `=`, because the '=' of '>=' is found later).
             std::size_t op_pos = std::string::npos;
             for (const char* candidate : {"<=", ">=", "<>", "!=", "=", "<", ">"}) {
-                const std::size_t hit = prefix.rfind(candidate);
-                if (hit != std::string::npos &&
-                    (op_pos == std::string::npos || hit > op_pos)) {
+                const std::size_t len = std::strlen(candidate);
+                if (prefix.size() >= len && prefix.compare(prefix.size() - len, len, candidate) == 0) {
                     op = candidate;
-                    op_pos = hit;
+                    op_pos = prefix.size() - len;
+                    break;
                 }
             }
             if (op_pos == std::string::npos) {
@@ -4268,31 +4524,47 @@ bool evaluate_single_subquery_predicate(QueryExecution& execution, const std::st
             error = "IN subquery compares incompatible typed columns";
             return false;
         }
+        // SQL three-valued IN (round B, 2026-12-11; found by the JOIN_SUBQUERY
+        // oracle): no match against an answer that holds a NULL is UNKNOWN,
+        // not FALSE, so NOT IN is UNKNOWN too; a NULL left side is UNKNOWN
+        // unless the answer is empty. Until this change NOT IN skipped the
+        // NULL and answered TRUE.
         bool found = false;
-        if (!dottalk::is_null_cell(context.cell_kind(left_pos))) {
-            if (from_cache) {
-                // FINDING 3 FIX: uncorrelated IN membership is a hash probe,
-                // built once per subquery text -- the old linear walk paid the
-                // whole list per miss (~5.5e9 compares in the aborted run).
-                // in_probe_key preserves value_equal semantics exactly.
-                auto& probe_set = runtime.in_sets[sub_sql];
-                if (probe_set.empty() && !subquery->rows.empty()) {
-                    for (const auto& row : subquery->rows) {
-                        if (dottalk::is_null_cell(row.cell_kind(0))) continue;
-                        probe_set.insert(in_probe_key(row.values[0]));
-                    }
-                }
-                found = probe_set.count(in_probe_key(context.values[left_pos])) != 0;
-            } else {
-                // Correlated: the result differs per outer row, so one linear
-                // pass is already optimal -- no set to amortize.
+        bool answer_has_null = false;
+        const bool left_null = dottalk::is_null_cell(context.cell_kind(left_pos));
+        if (from_cache) {
+            // FINDING 3 FIX: uncorrelated IN membership is a hash probe,
+            // built once per subquery text -- the old linear walk paid the
+            // whole list per miss (~5.5e9 compares in the aborted run).
+            // in_probe_key preserves value_equal semantics exactly.
+            auto& probe_set = runtime.in_sets[sub_sql];
+            if (!runtime.in_set_null.count(sub_sql)) {
+                bool has_null = false;
                 for (const auto& row : subquery->rows) {
-                    if (dottalk::is_null_cell(row.cell_kind(0))) continue;
-                    if (value_equal(context.values[left_pos], row.values[0])) { found = true; break; }
+                    if (dottalk::is_null_cell(row.cell_kind(0))) { has_null = true; continue; }
+                    probe_set.insert(in_probe_key(row.values[0]));
                 }
+                runtime.in_set_null[sub_sql] = has_null;
+            }
+            answer_has_null = runtime.in_set_null[sub_sql];
+            if (!left_null) found = probe_set.count(in_probe_key(context.values[left_pos])) != 0;
+        } else {
+            // Correlated: the result differs per outer row, so one linear
+            // pass is already optimal -- no set to amortize.
+            for (const auto& row : subquery->rows) {
+                if (dottalk::is_null_cell(row.cell_kind(0))) { answer_has_null = true; continue; }
+                if (!left_null && value_equal(context.values[left_pos], row.values[0])) { found = true; break; }
             }
         }
-        state = (negate ? !found : found) ? PredicateState::True : PredicateState::False;
+        if (found) {
+            state = negate ? PredicateState::False : PredicateState::True;
+        } else if (subquery->rows.empty()) {
+            state = negate ? PredicateState::True : PredicateState::False;
+        } else if (left_null || answer_has_null) {
+            state = PredicateState::Unknown;
+        } else {
+            state = negate ? PredicateState::True : PredicateState::False;
+        }
         return true;
     }
 
@@ -5697,8 +5969,9 @@ void print_statement_usage() {
         << "  Aggregate functions are COUNT, SUM, AVG, MIN, and MAX. Numeric\n"
         << "  aggregates skip blank and NULL cells and report the contributing/blank/NULL split.\n"
         << "  Set operands require equal column counts and compatible tuple types.\n"
-        << "  Correlated subqueries report their actual evaluation count. Subqueries\n"
-        << "  over a joined outer scope are refused.\n"
+        << "  Correlated subqueries report their actual evaluation count. A joined\n"
+        << "  outer query runs its plain conditions in the join, then the subquery\n"
+        << "  conditions per joined row.\n"
         << "  SELECT restores the current area and every source record pointer.\n"
         << "  DML uses typed TableBuffer + TBJ2 WAL writes. Explicit transactions\n"
         << "  require SQL mode and may span SEVERAL tables: every one prepares, a\n"
@@ -5711,6 +5984,184 @@ void print_statement_usage() {
         << "  A number with more decimals than its N or F field holds is rounded\n"
         << "  half away from zero without a message; with SET VERBOSE ON the\n"
         << "  01S07 note prints once per rounded column after the output.\n";
+}
+
+// TPC-H gaps round B (2026-12-11, owner card "Fix the slowdown first", then
+// B): a subquery predicate over a JOINED outer query (Q02, Q16, Q17, Q18, Q20,
+// Q21). The WHERE is split at top-level AND; the conditions with no subquery
+// go to the join exactly as before (pushdown, planned order, hash keys), and
+// the subquery conditions are then decided for each joined row by the same
+// evaluator a single-table query uses (evaluate_sql_predicate: EXISTS, IN,
+// scalar comparisons, the OI-078 AND/OR split, the PR 55 hash semi-join, and
+// the grouped plan for a correlated aggregate). A WHERE with a top-level OR
+// keeps every condition for the per-row pass. The kept rows are projected,
+// made DISTINCT, ordered and limited as the join would have done.
+bool execute_join_subquery_where(QueryExecution& execution, const std::string& select_list,
+                                 const std::string& from_clause, const std::string& where_text,
+                                 bool select_distinct, const std::string& order_field, bool order_desc,
+                                 NullsOrder order_nulls, long long limit_n, QueryResult* result_out) {
+    if (result_out) *result_out = QueryResult{};
+    std::vector<std::string> plain;
+    std::vector<std::string> post;
+    if (split_top_level_bool(where_text, "OR").size() >= 2) {
+        post.push_back(trim(where_text));
+    } else {
+        for (const std::string& part : split_top_level_bool(where_text, "AND")) {
+            if (part.empty()) {
+                diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: empty condition beside AND in the WHERE.\n";
+                return true;
+            }
+            (find_subquery_paren(part) == std::string::npos ? plain : post).push_back(part);
+        }
+    }
+    // An UNCORRELATED `col [NOT] IN (SELECT ...)` with a short numeric answer
+    // runs once here and becomes a literal list, so it joins the plain
+    // conditions and filters a table BEFORE the join (TPC-H Q18: two order
+    // keys instead of 60,000 joined rows tested one by one). Not done, and
+    // left to the per-row pass, when the answer holds a NULL (NOT IN would
+    // then be UNKNOWN), is not numeric, or has more than 256 values.
+    {
+        const std::vector<std::string> outer_aliases = from_clause_aliases(from_clause);
+        std::vector<std::string> still_post;
+        for (const std::string& part : post) {
+            const std::size_t open = find_subquery_paren(part);
+            const std::size_t close = open == std::string::npos ? open : matching_paren(part, open);
+            bool rewritten = false;
+            if (close != std::string::npos && trim(part.substr(close + 1)).empty()) {
+                std::string prefix = trim(part.substr(0, open));
+                const std::string sub_sql = trim(part.substr(open + 1, close - open - 1));
+                bool negated = false;
+                const std::size_t in_pos = find_kw(prefix, "IN");
+                bool shape = in_pos != std::string::npos && in_pos + 2 == prefix.size();
+                std::string left;
+                if (shape) {
+                    left = trim(prefix.substr(0, in_pos));
+                    const std::size_t not_pos = find_kw(left, "NOT");
+                    if (not_pos != std::string::npos && not_pos + 3 == left.size()) {
+                        negated = true;
+                        left = trim(left.substr(0, not_pos));
+                    }
+                    shape = is_bare_column(left);
+                }
+                bool correlated = false;
+                for (const auto& alias : outer_aliases) if (text_names_qualifier(sub_sql, alias)) correlated = true;
+                if (shape && !correlated) {
+                    QueryResult answer;
+                    if (!execute_select_term(execution, sub_sql, &answer) || !answer.ok) return true;
+                    if (answer.columns.size() == 1) {
+                        const char type = static_cast<char>(std::toupper(static_cast<unsigned char>(answer.columns[0].ftype)));
+                        bool usable = (type == 'N' || type == 'F' || type == 'I' || type == 'B' || type == 'Y') &&
+                                      answer.rows.size() <= 256;
+                        std::string list;
+                        for (const auto& row : answer.rows) {
+                            if (!usable) break;
+                            const std::string v = trim(row.values.empty() ? std::string() : row.values[0]);
+                            if (dottalk::is_null_cell(row.cell_kind(0)) || !is_numeric_literal(v)) { usable = false; break; }
+                            list += (list.empty() ? "" : ", ") + v;
+                        }
+                        if (usable) {
+                            std::string literal;
+                            if (answer.rows.empty()) literal = negated ? "1 = 1" : "1 = 0";
+                            else literal = left + (negated ? " NOT IN (" : " IN (") + list + ")";
+                            diagnostic(execution, DiagnosticCode::Information)
+                                << "SQLSEL: IN subquery run once -- " << answer.rows.size()
+                                << " value(s), filtered before the join.\n";
+                            plain.push_back(literal);
+                            rewritten = true;
+                        }
+                    }
+                }
+            }
+            if (!rewritten) still_post.push_back(part);
+        }
+        post.swap(still_post);
+    }
+    std::string plain_where;
+    for (const std::string& part : plain) plain_where += (plain_where.empty() ? "" : " AND ") + part;
+    if (post.empty() && !select_distinct) {
+        return execute_join(execution, select_list, from_clause, plain_where, order_field, order_desc,
+                            order_nulls, limit_n, result_out) || true;
+    }
+    std::string post_where;
+    for (const std::string& part : post) post_where += (post_where.empty() ? "" : " AND ") + part;
+
+    QueryResult joined;
+    if (!execute_join(execution, "*", from_clause, plain_where, "", false, NullsOrder::Default, -1, &joined) ||
+        !joined.ok) {
+        return true;
+    }
+
+    SubqueryRuntime runtime;
+    dottalk::TupleRow scratch;
+    scratch.columns = joined.columns;
+    std::vector<dottalk::TupleRow> kept;
+    const std::size_t joined_rows = joined.rows.size();
+    for (auto& row : joined.rows) {
+        scratch.values.swap(row.values);
+        scratch.cell_kinds.swap(row.cell_kinds);
+        scratch.fragments.swap(row.fragments);
+        PredicateState verdict = PredicateState::True;
+        std::string error;
+        const bool ok = post_where.empty() ||
+                        evaluate_sql_predicate(execution, post_where, scratch, runtime, verdict, error);
+        scratch.values.swap(row.values);
+        scratch.cell_kinds.swap(row.cell_kinds);
+        scratch.fragments.swap(row.fragments);
+        if (!ok) {
+            diagnostic(execution, DiagnosticCode::Unsupported) << "SQLSEL: subquery predicate failed: " << error << ".\n";
+            return true;
+        }
+        if (verdict == PredicateState::True) kept.push_back(std::move(row));
+    }
+    joined.rows = std::move(kept);
+    for (auto& row : joined.rows) {
+        if (row.columns.empty()) row.columns = joined.columns;
+    }
+    diagnostic(execution, DiagnosticCode::Information)
+        << "SQLSEL: subquery predicate over a joined query -- " << joined_rows << " joined row(s), "
+        << joined.rows.size() << " kept; subqueries run once: " << runtime.uncorrelated_evaluations
+        << ", per row: " << runtime.correlated_evaluations << ".\n";
+
+    QueryResult result;
+    std::string error;
+    std::string count_norm;
+    for (const char c : select_list) if (!std::isspace(static_cast<unsigned char>(c))) count_norm.push_back(c);
+    if (up(count_norm) == "COUNT(*)") {
+        result.columns.push_back({"COUNT(*)", -1, "COUNT(*)", 'N', 10, 0});
+        dottalk::TupleRow row;
+        row.columns = result.columns;
+        row.values.push_back(std::to_string(joined.rows.size()));
+        result.rows.push_back(std::move(row));
+        result.ok = true;
+        if (result_out) *result_out = std::move(result);
+        else emit_query_result(result);
+        return true;
+    }
+    if (!project_query_expressions(select_list, joined, result, error)) {
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << error << ".\n";
+        return true;
+    }
+    result.ok = true;
+    if (select_distinct) distinct_rows(result.rows);
+    if (!order_field.empty()) {
+        OrderItemText item;
+        item.key = order_field;
+        item.descending = order_desc;
+        item.nulls = order_nulls;
+        if (!sort_query_result(result, {item}, select_distinct ? -1 : limit_n, error)) {
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << error << ".\n";
+            return true;
+        }
+    }
+    if (limit_n >= 0 && result.rows.size() > static_cast<std::size_t>(limit_n)) {
+        result.rows.resize(static_cast<std::size_t>(limit_n));
+    }
+    if (result_out) {
+        *result_out = std::move(result);
+    } else {
+        emit_query_result(result);
+    }
+    return true;
 }
 
 bool execute_select_term(QueryExecution& execution, const std::string& tail_in, QueryResult* result_out) {
@@ -5905,9 +6356,8 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
     // resolver below so no REL/session state can leak into matching.
     if (has_join) {
         if (find_subquery_paren(where_text) != std::string::npos) {
-            diagnostic(execution, DiagnosticCode::Unsupported) << "SQLSEL: P4.7 subquery predicates currently require a single-table "
-                         "outer query; joined outer scopes arrive with generalized JOIN.\n";
-            return true;
+            return execute_join_subquery_where(execution, select_list, table_clause, where_text, select_distinct,
+                                               order_field, order_desc, order_nulls, limit_n, result_out);
         }
         if (!select_distinct) {
             return execute_join(execution, select_list, table_clause, where_text,

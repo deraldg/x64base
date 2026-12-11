@@ -98,8 +98,16 @@ a subquery, Q04's alias-qualified column, and OI-080; multi-key ORDER BY and OI-
 
 - derived tables (Q07, Q08, Q09, Q13, Q22)
 - WITH / views (Q15)
-- subqueries inside a joined query, correlated aggregate ones included (Q02, Q15, Q16, Q17, Q18,
-  Q20, Q21)
+
+Round B (2026-12-11) closed subqueries inside a joined query (Q02, Q16, Q17, Q18, Q20, Q21): the
+plain conditions run in the join; a short numeric uncorrelated IN list runs once and filters before
+the join; a correlated aggregate (Q02 MIN, Q17 AVG, Q20 SUM) runs once grouped by its correlation
+key and each row looks its value up. Cloud, Grimwood's own SF 0.01 feeds: 17 pass, 0 fail, 6 gaps.
+Q17 is empty at SF 0.01 (no part is Brand#23 in a MED BOX), so it passes on NULL = NULL; the grouped
+plan is checked by Q02, Q20 and SQLSEL_JOIN_SUBQUERY. Two lessons on the way: `x >= (SELECT ...)`
+was read as `x >` `=` (the later '=' won), and NOT IN against an answer holding NULL answered TRUE
+where SQL says UNKNOWN; both fixed. Q18 first ran 1.5-2.6 s (60,000 joined rows each probed); with
+its two order keys turned into a list before the join it runs in 0.19 s.
 
 Round A, cloud, Grimwood's own SF 0.01 feeds: 11 pass, 0 fail, 12 gaps (Q04 and Q11 newly
 answered). The query texts now use the spec's own spelling: `DATE 'x' +/- INTERVAL`, IN lists,
