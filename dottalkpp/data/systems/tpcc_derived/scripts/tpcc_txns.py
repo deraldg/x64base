@@ -193,6 +193,60 @@ class EnginePipeBackend:
         self.p.wait(timeout=60)
 
 
+class OdbcBackend:
+    """Python over ODBC (pyodbc, MIT; Derald's pick 2026-12-10: "Both, ODBC first"). The x64base
+    driver opens a transaction at the first INSERT/UPDATE/DELETE when autocommit is off and ends
+    it with SQLEndTran (pyodbc commit/rollback); BEGIN as SQL text is refused (0A000), so begin()
+    does nothing. ACCESS=READWRITE is required for writes. Writes to tables with a CDX need the
+    lmdb flavor of the driver, which maintains the tags in one LMDB transaction per commit."""
+    name = "odbc"
+
+    def __init__(self, conn_str: str):
+        import pyodbc  # imported here so the SQLite and engine backends need no extra package
+        self.err = pyodbc.Error
+        self.cn = pyodbc.connect(conn_str, autocommit=False)
+        self.cur = self.cn.cursor()
+
+    @staticmethod
+    def _cell(v):
+        if v is None:
+            return None
+        if isinstance(v, float):
+            return repr(v)
+        if isinstance(v, (dt.date, dt.datetime)):
+            return v.isoformat(sep=" ") if isinstance(v, dt.datetime) else v.isoformat()
+        return str(v).rstrip() if isinstance(v, str) else str(v)
+
+    def q(self, sql):
+        try:
+            self.cur.execute(sql)
+            return [[self._cell(v) for v in r] for r in self.cur.fetchall()]
+        except self.err as e:
+            raise BackendError(f"{e} -- {sql}") from e
+
+    def x(self, sql):
+        try:
+            self.cur.execute(sql)
+            return self.cur.rowcount
+        except self.err as e:
+            raise BackendError(f"{e} -- {sql}") from e
+
+    def begin(self):
+        pass
+
+    def commit(self):
+        self.cn.commit()
+
+    def rollback(self):
+        self.cn.rollback()
+
+    def close(self):
+        try:
+            self.cn.rollback()
+        finally:
+            self.cn.close()
+
+
 # ---------------------------------------------------------------- inputs
 
 class Inputs:

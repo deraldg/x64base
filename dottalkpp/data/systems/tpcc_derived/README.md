@@ -57,12 +57,29 @@ transaction rolls back and the replay compares that too.
 
 ## Backends
 
+Derald's pick (2026-12-10): both, ODBC first.
+
 - `sqlite`: Python's `sqlite3`, with indexes on the same leading keys as the engine's tags.
+- `odbc`: Python + pyodbc (MIT) through the x64base ODBC driver, lmdb flavor by default
+  (`--odbc-driver`, or a full `--odbc` connection string), `DATABASE=<w>\dbf;ACCESS=READWRITE`,
+  autocommit off. The driver opens a transaction at the first INSERT/UPDATE/DELETE and ends it with
+  SQLEndTran (pyodbc commit/rollback); BEGIN as SQL text is refused by design. Windows only, since
+  the driver is. The backend code was checked in the cloud through unixODBC and the SQLite ODBC
+  driver: 300 transactions, replay PASS against Python's sqlite3.
 - `engine`: one long-lived engine process, each statement written to its stdin and followed by an
   `ECHO` marker, so the driver reads exactly that statement's output (`SET MODE SQL`, SQLSEL
-  BEGIN/COMMIT/ROLLBACK). Measured on Linux; the Grimwood run's first engine step is also the
-  probe that this works on Windows (120 s limit per statement).
-- ODBC (pyodbc, Windows only): pending Derald's choice of driver path (2026-12-10).
+  BEGIN/COMMIT/ROLLBACK). Measured on Linux; on Windows the Grimwood run's engine step is also the
+  probe that the engine reads a piped stdin line by line (120 s limit per statement).
+
+**The bundle's own SYS.** `build.dts` and `open.dts` set `SET PATH SYS w<N>/sys`, and the build
+ends with one no-op two-table commit that creates `sys/GROUPS.dbf`. Two reasons: benchmark commits
+stay out of the data root's `sys/` group log, and the ODBC driver takes as its data root the
+nearest folder above DATABASE whose `sys` holds GROUPS.dbf. With `w<N>/sys` present that is
+`w<N>`, so the driver finds `w<N>/indexes/*.cdx` and `w<N>/lmdb/*.cdx.d` and maintains the tags on
+every commit. Without it the driver would settle on `dottalkpp/data`, find no index for these
+tables, and write them with their tags left stale, with no message. That is a driver finding read
+from `bindings/odbc/src/session.cpp` (`bound_index` looks beside the .dbf, in `<dir>/indexes` and
+in `<data root>/indexes`, and a table with none found is written as unindexed); not yet measured.
 
 Every statement is plain SQL that both sides accept (equality and range WHERE, MIN/MAX/SUM/COUNT,
 GROUP BY, ORDER BY, INSERT ... VALUES, UPDATE ... SET c = c + n, DELETE), with literal values.
