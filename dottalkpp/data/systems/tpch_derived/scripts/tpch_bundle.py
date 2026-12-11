@@ -65,9 +65,8 @@ TAGS = {"region": ["r_regionkey"], "nation": ["n_nationkey", "n_regionkey"], "pa
 #     today and gives a wrong answer silently: OI-080), DATE 'x' +/- INTERVAL precomputed;
 #   - IN ('a', 'b') written as ORs and BETWEEN as >= AND <= where SQLSEL lacks them;
 #   - LIKE 'PROMO%' as SUBSTR(x, 1, 5) = 'PROMO' where the pattern is a plain prefix.
-#   - ORDER BY keeps only its FIRST key: SQLSEL takes one ORDER BY key today, and the oracle compares
-#     row sets, so later keys change nothing except which rows a LIMIT keeps on an exact tie at the
-#     cut (Q2, Q3, Q18, Q21); the DuckDB side keeps the full ORDER BY.
+#   - ORDER BY is the spec's full key list (since the multi-key ORDER BY round, 2026-12-10; before it
+#     SQLSEL took one key and these texts kept only the first).
 # expect: "run" = SQLSEL should answer it today; "maybe" = it might; anything else names the features
 # SQLSEL lacks for it (a refusal there is a GAP, a lesson, not a failure). Every query is still
 # sent to the engine, so a gap that closes shows up as a PASS without editing this table.
@@ -78,7 +77,7 @@ QUERIES = [
      "SUM(l_extendedprice * (1 - l_discount) * (1 + l_tax)) AS sum_charge, AVG(l_quantity) AS avg_qty, "
      "AVG(l_extendedprice) AS avg_price, AVG(l_discount) AS avg_disc, COUNT(*) AS count_order "
      "FROM lineitem WHERE l_shipdate <= '19980902' GROUP BY l_returnflag, l_linestatus "
-     "ORDER BY l_returnflag"),
+     "ORDER BY l_returnflag, l_linestatus"),
     (2, "minimum cost supplier", "LIKE; correlated aggregate subquery",
      "s.s_acctbal, s.s_name, n.n_name, p.p_partkey, p.p_mfgr, s.s_address, s.s_phone, s.s_comment "
      "FROM part AS p JOIN partsupp AS ps ON p.p_partkey = ps.ps_partkey "
@@ -88,12 +87,12 @@ QUERIES = [
      "(SELECT MIN(ps2.ps_supplycost) FROM partsupp AS ps2 JOIN supplier AS s2 ON s2.s_suppkey = ps2.ps_suppkey "
      "JOIN nation AS n2 ON s2.s_nationkey = n2.n_nationkey JOIN region AS r2 ON n2.n_regionkey = r2.r_regionkey "
      "WHERE p.p_partkey = ps2.ps_partkey AND r2.r_name = 'EUROPE') "
-     "ORDER BY s.s_acctbal DESC LIMIT 100"),
+     "ORDER BY s.s_acctbal DESC, n.n_name, s.s_name, p.p_partkey LIMIT 100"),
     (3, "shipping priority", "run",
      "l.l_orderkey, SUM(l.l_extendedprice * (1 - l.l_discount)) AS revenue, o.o_orderdate, o.o_shippriority "
      "FROM customer AS c JOIN orders AS o ON c.c_custkey = o.o_custkey JOIN lineitem AS l ON l.l_orderkey = o.o_orderkey "
      "WHERE c.c_mktsegment = 'BUILDING' AND o.o_orderdate < '19950315' AND l.l_shipdate > '19950315' "
-     "GROUP BY l.l_orderkey, o.o_orderdate, o.o_shippriority ORDER BY revenue DESC LIMIT 10"),
+     "GROUP BY l.l_orderkey, o.o_orderdate, o.o_shippriority ORDER BY revenue DESC, o.o_orderdate LIMIT 10"),
     (4, "order priority checking", "condition AND EXISTS (OI-078)",
      "o.o_orderpriority, COUNT(*) AS order_count FROM orders AS o "
      "WHERE o.o_orderdate >= '19930701' AND o.o_orderdate < '19931001' AND EXISTS "
@@ -118,7 +117,7 @@ QUERIES = [
      "JOIN nation AS n2 ON c.c_nationkey = n2.n_nationkey "
      "WHERE ((n1.n_name = 'FRANCE' AND n2.n_name = 'GERMANY') OR (n1.n_name = 'GERMANY' AND n2.n_name = 'FRANCE')) "
      "AND l.l_shipdate >= '19950101' AND l.l_shipdate <= '19961231') AS shipping "
-     "GROUP BY supp_nation, cust_nation, l_year ORDER BY supp_nation"),
+     "GROUP BY supp_nation, cust_nation, l_year ORDER BY supp_nation, cust_nation, l_year"),
     (8, "national market share", "derived table; EXTRACT in GROUP BY",
      "o_year, SUM(CASE WHEN nation = 'BRAZIL' THEN volume ELSE 0 END) / SUM(volume) AS mkt_share FROM "
      "(SELECT EXTRACT(YEAR FROM o.o_orderdate) AS o_year, l.l_extendedprice * (1 - l.l_discount) AS volume, "
@@ -135,7 +134,7 @@ QUERIES = [
      "FROM part AS p JOIN lineitem AS l ON p.p_partkey = l.l_partkey JOIN supplier AS s ON s.s_suppkey = l.l_suppkey "
      "JOIN partsupp AS ps ON ps.ps_suppkey = l.l_suppkey AND ps.ps_partkey = l.l_partkey "
      "JOIN orders AS o ON o.o_orderkey = l.l_orderkey JOIN nation AS n ON s.s_nationkey = n.n_nationkey "
-     "WHERE p.p_name LIKE '%green%') AS profit GROUP BY nation, o_year ORDER BY nation"),
+     "WHERE p.p_name LIKE '%green%') AS profit GROUP BY nation, o_year ORDER BY nation, o_year DESC"),
     (10, "returned item reporting", "run",
      "c.c_custkey, c.c_name, SUM(l.l_extendedprice * (1 - l.l_discount)) AS revenue, c.c_acctbal, n.n_name, "
      "c.c_address, c.c_phone, c.c_comment FROM customer AS c JOIN orders AS o ON c.c_custkey = o.o_custkey "
@@ -160,7 +159,7 @@ QUERIES = [
     (13, "customer distribution", "NOT LIKE; derived table",
      "c_count, COUNT(*) AS custdist FROM (SELECT c.c_custkey, COUNT(o.o_orderkey) AS c_count FROM customer AS c "
      "LEFT JOIN orders AS o ON c.c_custkey = o.o_custkey AND o.o_comment NOT LIKE '%special%requests%' "
-     "GROUP BY c.c_custkey) AS c_orders GROUP BY c_count ORDER BY custdist DESC"),
+     "GROUP BY c.c_custkey) AS c_orders GROUP BY c_count ORDER BY custdist DESC, c_count DESC"),
     (14, "promotion effect", "run",
      "100.00 * SUM(CASE WHEN SUBSTR(p.p_type, 1, 5) = 'PROMO' THEN l.l_extendedprice * (1 - l.l_discount) "
      "ELSE 0 END) / SUM(l.l_extendedprice * (1 - l.l_discount)) AS promo_revenue FROM lineitem AS l "
@@ -176,7 +175,7 @@ QUERIES = [
      "JOIN part AS p ON p.p_partkey = ps.ps_partkey WHERE p.p_brand <> 'Brand#45' "
      "AND p.p_type NOT LIKE 'MEDIUM POLISHED%' AND p.p_size IN (49, 14, 23, 45, 19, 3, 36, 9) "
      "AND ps.ps_suppkey NOT IN (SELECT s_suppkey FROM supplier WHERE s_comment LIKE '%Customer%Complaints%') "
-     "GROUP BY p.p_brand, p.p_type, p.p_size ORDER BY supplier_cnt DESC"),
+     "GROUP BY p.p_brand, p.p_type, p.p_size ORDER BY supplier_cnt DESC, p.p_brand, p.p_type, p.p_size"),
     (17, "small-quantity-order revenue", "correlated aggregate subquery",
      "SUM(l.l_extendedprice) / 7.0 AS avg_yearly FROM lineitem AS l JOIN part AS p ON p.p_partkey = l.l_partkey "
      "WHERE p.p_brand = 'Brand#23' AND p.p_container = 'MED BOX' AND l.l_quantity < "
@@ -186,7 +185,7 @@ QUERIES = [
      "FROM customer AS c JOIN orders AS o ON c.c_custkey = o.o_custkey JOIN lineitem AS l ON o.o_orderkey = l.l_orderkey "
      "WHERE o.o_orderkey IN (SELECT l_orderkey FROM lineitem GROUP BY l_orderkey HAVING SUM(l_quantity) > 300) "
      "GROUP BY c.c_name, c.c_custkey, o.o_orderkey, o.o_orderdate, o.o_totalprice "
-     "ORDER BY o.o_totalprice DESC LIMIT 100"),
+     "ORDER BY o.o_totalprice DESC, o.o_orderdate LIMIT 100"),
     (19, "discounted revenue", "run",
      "SUM(l.l_extendedprice * (1 - l.l_discount)) AS revenue FROM lineitem AS l JOIN part AS p ON p.p_partkey = l.l_partkey "
      "WHERE (p.p_brand = 'Brand#12' AND (p.p_container = 'SM CASE' OR p.p_container = 'SM BOX' "
@@ -215,7 +214,7 @@ QUERIES = [
      "(SELECT l2.l_orderkey FROM lineitem AS l2 WHERE l2.l_orderkey = l1.l_orderkey AND l2.l_suppkey <> l1.l_suppkey) "
      "AND NOT EXISTS (SELECT l3.l_orderkey FROM lineitem AS l3 WHERE l3.l_orderkey = l1.l_orderkey "
      "AND l3.l_suppkey <> l1.l_suppkey AND l3.l_receiptdate > l3.l_commitdate) AND n.n_name = 'SAUDI ARABIA' "
-     "GROUP BY s.s_name ORDER BY numwait DESC LIMIT 100"),
+     "GROUP BY s.s_name ORDER BY numwait DESC, s.s_name LIMIT 100"),
     (22, "global sales opportunity", "IN list; derived table; NOT EXISTS with other conditions",
      "cntrycode, COUNT(*) AS numcust, SUM(c_acctbal) AS totacctbal FROM (SELECT SUBSTR(c.c_phone, 1, 2) AS cntrycode, "
      "c.c_acctbal FROM customer AS c WHERE SUBSTR(c.c_phone, 1, 2) IN ('13', '31', '23', '29', '30', '18', '17') "

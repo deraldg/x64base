@@ -164,6 +164,32 @@ rows. Without `ORDER BY`, observed output order is not a durable contract.
 explicitly; the sort report names the choice (2026-12-06, measured:
 `ORDER BY GPA ASC NULLS LAST -- materialized sort over 200 matching row(s)`).
 
+Since 2026-12-10 (multi-key ORDER BY round):
+
+- A query with `GROUP BY` takes several ORDER BY keys too. A key may be a
+  column, `table.column`, an alias, a 1-based position in the select list
+  (`ORDER BY 2 DESC, 1`), or the text of a select item (`ORDER BY SUM(AMT)`).
+- Keys compare by the column's type. Character fields sort as text, byte by
+  byte, so `'10' < '10a' < '9'` and `'A' < 'Z' < 'a'`; numeric fields sort as
+  numbers, negatives included; dates sort by their stored stamp; NULL is the
+  lowest value. (Before, two values that both looked like numbers were compared
+  as numbers even in a character field.)
+- With `LIMIT n`, only the first n rows are put in order (a Top-N sort); the
+  answer is the same as a full sort, ties kept in record order.
+- Index ride. When the table's active order is a CDX tag on the ORDER BY field
+  (`SET ORDER TO TAG AMT`), a numeric or date field, `ORDER BY AMT [DESC] LIMIT
+  n` reads rows in tag order and stops once n rows matched:
+
+  ```text
+  SQLSEL: ORDER BY AMT DESC -- index ride on tag AMT (backward), 3 row(s) read for LIMIT 3; no sort.
+  ```
+
+  The tag's own ASCEND/DESCEND setting does not matter. A character tag is not
+  ridden (its keys are stored upper-cased), nor is a NULLS FIRST/LAST that
+  differs from the default; those sort as before. Because the ride stops
+  early, its LIMIT line says the remaining rows were not read instead of
+  counting them.
+
 ## 4. Joins
 
 ### Two-table joins
@@ -529,6 +555,8 @@ it was slow -- in the [Performance chapter](performance.md).
 | typed column and expression projection | implemented |
 | WHERE with fail-closed parsing | implemented |
 | multi-column ORDER BY and LIMIT | implemented |
+| multi-key ORDER BY over GROUP BY results, ordinals, typed keys, Top-N | implemented (2026-12-10) |
+| single-table ORDER BY ... LIMIT riding an active CDX tag (N, F, I, B, Y, D) | implemented (2026-12-10) |
 | ORDER BY ... NULLS FIRST / NULLS LAST | implemented (measured 2026-12-06) |
 | two-table INNER/LEFT/RIGHT/FULL/CROSS | implemented |
 | self-join and composite ON | implemented |
