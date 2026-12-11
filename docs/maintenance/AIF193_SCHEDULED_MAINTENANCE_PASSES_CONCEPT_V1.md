@@ -311,6 +311,8 @@ tool already measures it and the pass only wraps it.
 | `PASS.TIER0` -- Tier 0 / Tier 1 seed freshness and size budget | CHECK | weekly | `labtalk/ai_portal/` | REVIEW | script | partial |
 | `PASS.DEPS` -- outdated or vulnerable dependencies (vcpkg, `.venv312`, site) | CHECK | monthly | manifests | REVIEW; upgrade is a service PR | script | new |
 | `PASS.SITE` -- public site matches its source at the published revision | CHECK | monthly | x64base.com, dottalkpp.com, their trees | REVIEW | script | new |
+| `PASS.SCHEMA.CHECK` -- every dogfood table (SYS*, SYSTEM_*) is registered, has its seed, and has a schema doc that names every field it has on disk | CHECK | weekly:mon | data roots, tracked `CREATE` statements, `labtalk/registries/dogfood_tables.csv` | REVIEW + metric (tables with gaps) | script | built 2026-12-10 (section 14) |
+| `PASS.SCHEMA.SERVICE` -- register new tables and write the missing schema docs | SERVICE | quarterly, or when the check's metric rises | schema audit findings, `schema_audit.py --suggest`, table headers | PR | Claude | new |
 | `PASS.MEMORY` -- AI memory, skills and portal pointers that name files or flags that no longer exist | SERVICE | quarterly | memory folders, `.claude/skills/`, search map | PR | Claude | new |
 
 Adding a pass later is a row in the CSV and a PR. "Pass over x64base for ..."
@@ -456,4 +458,59 @@ pwsh -NoProfile -File .\tools\passes\register_pass_runner.ps1
 ```powershell
 Start-ScheduledTask -TaskName 'x64base Pass Runner'
 ```
+
+## 14. The schema audit (owner, 2026-12-10)
+
+> add audit schemas, to the passes program we need to collect and document new
+> databases we create by dogfooding along the way
+
+Every lane that dogfoods leaves a table behind, and nothing listed them all.
+Two passes and one register answer it.
+
+**Collect.** `tools/passes/schema_audit.py` finds every house table two ways
+and takes the union: a `.dbf` named `SYS*` / `SYSTEM_*` under the data root
+(this tree's, and the main checkout's when run from a worktree, because much
+of the data is local and untracked; tmp, backups and verify copies skipped;
+the shallowest copy wins), and a `CREATE [X64] SYS...` in a tracked script or
+source file (so a clean clone still finds a table that only exists on the
+machine that ran its seed). The register is
+`labtalk/registries/dogfood_tables.csv`: TABLE, GROUP, LANE, SEED, SCHEMA_DOC,
+NOTE. `--write-catalog` writes the collected list with every table's field
+layout, read from its own header, to `docs/datadict/DOGFOOD_TABLES_V1.md`
+(generated; an index, never accepted as a table's schema doc).
+
+Prior art it builds on rather than replaces: the schema headers
+(`include/identity/identity_schema.hpp`, `include/bbs/bbs_schema.hpp`,
+`include/portal/tracking_schema.hpp`, `ruling_schema.hpp`), the per-table CRUD
+policy registry `tools/dbf/schema_registry.py` (AIF-086, identity / bbs /
+portal only), `docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md`,
+the DDICT catalogs (`docs/datadict/README.md`; legacy 10-character `NAME`, no
+SYS table registered there, measured), and the database ecology census
+(`tools/database_ecology/`, file carriers, not table meaning).
+
+**Check (`PASS.SCHEMA.CHECK`, weekly, active).** Each table needs: a register
+row; a SEED path that exists; a SCHEMA_DOC that exists and names the table; and
+every field the table has on disk named in that doc. A gap is REVIEW, never
+FAIL. METRIC is the number of tables with a gap, so the trend is visible.
+
+**Service (`PASS.SCHEMA.SERVICE`, quarterly, proposed).** Register new tables,
+write the missing docs, open a PR. `--suggest` lists docs that already name a
+table and all its fields, which is where most of the first register came from.
+
+**First run, 2026-12-10 (Grimwood, both roots):** 52 tables, 52 registered,
+20 with gaps:
+
+- no schema doc: SYSACCOMP, SYSACCANCH, the seven legacy `SYSTEM_*` metadata
+  tables, SYSCONTRACTCHG and
+  SYSCONTRACTRUN (their seed and docs land with PR 35);
+- doc misses fields: SYSLANE, SYSTASK, SYSRUN, SYSPROOF (portal), SYSMODEL,
+  SYSTEM_LOCALES, SYSTEM_LOCALE_FALLBACK, SYSTEM_MESSAGES, SYSTEM_MESSAGE_TEXT.
+
+Those 20 are the first SERVICE pass's work list.
+
+**Found on the way.** `dottalkpp/data/data/metadata/identity/` on Grimwood's
+main clone holds a 2026-12-04 copy of the ten identity tables, untracked and
+not gitignored, so a broad `git add` would have committed credential hashes.
+This PR adds an ignore rule for it as a guard; cause and cleanup are OI-083.
+The folder was not deleted.
 

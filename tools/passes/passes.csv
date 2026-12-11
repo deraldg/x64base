@@ -17,3 +17,5 @@ PASS.TIER0,CHECK,Tier 0 and Tier 1 seed freshness and size budget,weekly,script,
 PASS.DEPS,CHECK,Outdated or vulnerable dependencies (vcpkg; .venv312; site),monthly,script,(new),manifests,run-row+report,,AIF-193,proposed
 PASS.SITE,CHECK,Public sites match their source at the published revision,monthly,script,(new),x64base.com; dottalkpp.com; their trees,run-row+report,,AIF-193,proposed
 PASS.MEMORY,SERVICE,AI memory; skills and portal pointers naming files or flags that no longer exist,quarterly,member.ai.claude.cowork,(new) service pass via HANDOFF,memory folders; .claude/skills; search map,pr,,AIF-193,proposed
+PASS.SCHEMA.CHECK,CHECK,Every dogfood table (SYS*) is registered; seeded and documented field by field,weekly:mon,script,tools/passes/schema_audit.py,data roots; tracked CREATE statements; labtalk/registries/dogfood_tables.csv,run-row+report,PASS.SCHEMA.SERVICE,AIF-193,active
+PASS.SCHEMA.SERVICE,SERVICE,Register new dogfood tables and write the missing schema docs,quarterly,member.ai.claude.cowork,(new) service pass via HANDOFF; schema_audit.py --suggest,schema audit findings; table headers,pr,,AIF-193,proposed

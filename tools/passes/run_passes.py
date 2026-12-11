@@ -481,8 +481,16 @@ def worst(sevs) -> str:
     return w
 
 
+def check_schemas(root: Path) -> tuple[str, float, str, list[dict]]:
+    spec = importlib.util.spec_from_file_location("schema_audit", HERE / "schema_audit.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.check(root)
+
+
 CHECKS = {
     "PASS.WATCH": lambda root, now: check_watch(now),
+    "PASS.SCHEMA.CHECK": lambda root, now: check_schemas(root),
     "PASS.OPENITEMS": lambda root, now: check_open_items(root, now.astimezone().date()),
 }
 

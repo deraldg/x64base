@@ -640,3 +640,9 @@ scripts/build/
 # ---------------------------------------------------------------------------
 /dottalkpp/data/passes/*
 !/dottalkpp/data/passes/README.md
+
+# A stray nested data root (dottalkpp/data/data/) was measured on Grimwood
+# 2026-12-10 holding a 2026-12-04 copy of the identity tables, untracked and NOT
+# ignored, so a broad `git add` would have committed credential hashes. Same rule
+# as the real identity folder above. Cause and cleanup: OI-083.
+/dottalkpp/data/data/metadata/identity/
