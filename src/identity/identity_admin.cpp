@@ -614,6 +614,36 @@ AdminResult issue_invite(const std::string& member_key, std::uint64_t hours, std
                              "h; any earlier password or code for it no longer works");
 }
 
+AdminResult redeem_invite(const std::string& member_key, const std::string& code,
+                          const std::string& new_password) {
+    static const AdminResult kRefused =
+        AdminResult::fail("setup refused: unknown member, wrong code, or no setup code pending");
+    if (!identity_store_writable()) return AdminResult::fail("store is read-only (degraded startup)");
+    if (new_password.size() < kMinRemotePasswordLen)
+        return AdminResult::fail("choose a password of at least " + std::to_string(kMinRemotePasswordLen) + " characters");
+    for (unsigned char ch : new_password)
+        if (std::isspace(ch) || std::iscntrl(ch))
+            return AdminResult::fail("a password used over the network cannot contain spaces or control characters");
+
+    InMemoryIdentityStore& s = mutable_identity_store();
+    const User* u = user_of_member(s, member_key);
+    if (!u || !is_invite_credential(u->credential_ref)) return kRefused;
+    const std::string& c = u->credential_ref;
+    const std::size_t colon = c.find(':', std::char_traits<char>::length(kInvitePrefix));
+    if (colon == std::string::npos) return kRefused;
+    const std::uint64_t expires = std::strtoull(c.substr(7, colon - 7).c_str(), nullptr, 10);
+    if (!verify_credential(c.substr(colon + 1), normalize_code(code))) return kRefused;
+    // Expiry is reported only to someone who holds the right code: it leaks nothing.
+    if (identity_now() > expires)
+        return AdminResult::fail("the setup code for '" + member_key + "' has expired; ask the owner for a new USER INVITE");
+
+    const UserId uid = u->id;
+    for (auto& uu : s.users) if (uu.id == uid) { uu.credential_ref = make_credential(new_password); break; }
+    std::string err;
+    if (!persist_identity_store(err)) return AdminResult::fail("password set but not persisted: " + err);
+    return AdminResult::good("password set for '" + member_key + "'; the setup code no longer works");
+}
+
 AdminResult act_as(const std::string& member_key) {
     if (member_key.empty() || member_key == g_principal) { assign_acting(g_principal); return AdminResult::good("acting as " + g_acting); }
     if (!(g_authenticated && is_owner_member(g_principal)))

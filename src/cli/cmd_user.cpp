@@ -42,8 +42,10 @@
 //   USER DELETE <member.key>
 //   USER LOGIN <member.key> [secret] | LOGOUT
 //   USER PASSWD <member.key> [secret] | TOKEN <member.key> [SHOW]
-//   USER INVITE <member.key> [HOURS n] [MAIL <address>]   owner: one-time setup code; the person sets
-//                        their own password. MAIL sends it through SMTP (start via dottalk_with_smtp.py)
+//   USER INVITE <member.key> [HOURS n] [MAIL <address>] [HOST <bbs-host>]   owner: one-time setup code;
+//                        the person sets their own password. MAIL sends it through SMTP (start via
+//                        dottalk_with_smtp.py). HOST marks a remote member: the mail gives the
+//                        Tailscale + BBS REMOTE SETUP steps against that host instead of USER LOGIN
 //   USER AS [member.key] | ENFORCE <permission.key>
 //   USER SAVE            owner: write the identity catalog to its DBF home (data/metadata/identity)
 //   USER LOAD [dir]      read the identity catalog back from DBF (report only)
@@ -81,6 +83,7 @@
 #include "identity/identity_bootstrap.hpp"
 #include "identity/identity_dbf_store.hpp"
 #include "identity/identity_admin.hpp"
+#include "bbs/bbs_client.hpp"       // AIF-191: kDefaultBbsPort for the remote invite steps
 #include "shell_commands.hpp"   // dotscript_active (OI-050)
 
 void cmd_SMTP(xbase::DbArea&, std::istringstream& S);   // src/cli/cmd_smtp.cpp (AIF-191 invite mail)
@@ -139,8 +142,9 @@ void user_usage() {
               << "  USER LOGIN <member.key> [secret] | LOGOUT | PASSWD <member.key> [secret]\n"
               << "                      omit the secret at a console: it is asked with echo off\n"
               << "  USER TOKEN <member.key> [SHOW]   owner rotates a token into its token file (SHOW prints it)\n"
-              << "  USER INVITE <member.key> [HOURS n] [MAIL <address>]   owner: one-time setup code (default 72h); at the\n"
-              << "                      member's first USER LOGIN with it they choose their own password\n"
+              << "  USER INVITE <member.key> [HOURS n] [MAIL <address>] [HOST <bbs-host>]   owner: one-time setup\n"
+              << "                      code (default 72h); at the member's first USER LOGIN with it they choose\n"
+              << "                      their own password. HOST: a remote member redeems it with BBS REMOTE SETUP\n"
               << "  USER AS [member.key]   owner sudo to a member (empty = back to principal)\n"
               << "  USER ENFORCE <permission.key>   enforcement decision for the acting member\n"
               << "  USER SAVE           owner: write the identity catalog to its DBF home\n"
@@ -600,8 +604,48 @@ std::filesystem::path bbs_token_dir() {
 // credential, so a write that fails afterwards would leave a member nobody can log in as.
 // Mail a setup code with the SMTP command (src/cli/cmd_smtp.cpp), which never sees the
 // mail credentials (they come from tools/notify/dottalk_with_smtp.py). True on "SMTP: OK".
+// The remote tester's steps (AIF-191, 2026-12-11): Tailscale, the shared machine, the beta
+// release, then BBS REMOTE SETUP against `host`. Plain ASCII; the host comes from the owner's
+// HOST keyword so no machine or tailnet name is baked into the source.
+void write_remote_invite_steps(std::ostream& out, const std::string& member, const std::string& host) {
+    out << "Connecting to the DotTalk++ BBS\n\n"
+        << "The BBS runs on the owner's computer. You reach it over Tailscale, a private\n"
+        << "network that only you and the machines shared with you can see. Nothing is\n"
+        << "opened to the public internet.\n\n"
+        << "Step 1 -- Install Tailscale\n"
+        << "  Go to https://tailscale.com/download, install Tailscale for Windows, start it\n"
+        << "  and sign in with an account of your own, using the address this mail was sent to.\n\n"
+        << "Step 2 -- Accept the shared machine\n"
+        << "  Tailscale will email you that a machine was shared with you. Accept it. It is\n"
+        << "  the only machine of the owner's you can see, and only the BBS is reachable on it.\n"
+        << "  Check it from PowerShell:\n"
+        << "      Test-NetConnection " << host << " -Port " << dottalk::bbs::kDefaultBbsPort << "\n"
+        << "  \"TcpTestSucceeded : True\" means you are connected. If the name does not\n"
+        << "  resolve, use the 100.x.y.z address the Tailscale app shows for that machine.\n\n"
+        << "Step 3 -- Install DotTalk++\n"
+        << "  Download the newest beta's ...-windows-x64.zip and its .sha256 from\n"
+        << "  https://github.com/deraldg/x64base/releases . Check it in PowerShell with\n"
+        << "  Get-FileHash and compare with the .sha256 file, unzip it to a folder such as\n"
+        << "  C:\\DotTalkpp, and run dottalkpp.exe.\n\n"
+        << "Step 4 -- Set your password (once)\n"
+        << "  At the dottalkpp prompt type:\n"
+        << "      BBS REMOTE SETUP " << host << " " << member << "\n"
+        << "  Type the setup code above (case and the dash do not matter), then choose your\n"
+        << "  own password: at least 8 characters, no spaces. Nothing you type is shown.\n\n"
+        << "Step 5 -- Use the BBS\n"
+        << "  Next time sign in with:  BBS REMOTE LOGIN " << host << " " << member << "\n"
+        << "      BBS REMOTE BOARDS                     list the boards\n"
+        << "      BBS REMOTE READ <board> LAST 20       read the latest posts\n"
+        << "      BBS REMOTE POST <board> SUBJECT <subject> BODY <text>\n"
+        << "  BBS REMOTE on its own lists every command. Keep each post to one line.\n\n"
+        << "Reporting bugs\n"
+        << "  Post on the BBS, or open an issue at https://github.com/deraldg/x64base/issues .\n"
+        << "  Say what you typed, what you expected, what happened, and the version shown when\n"
+        << "  dottalkpp starts. Never post your password.\n\n";
+}
+
 bool mail_setup_code(xbase::DbArea& area, const std::string& member, const std::string& to,
-                     const std::string& code, std::uint64_t hours) {
+                     const std::string& code, std::uint64_t hours, const std::string& host) {
     namespace fs = std::filesystem;
     std::error_code ec;
     const fs::path body = fs::temp_directory_path(ec) /
@@ -611,13 +655,17 @@ bool mail_setup_code(xbase::DbArea& area, const std::string& member, const std::
         if (!out) return false;
         out << "You are invited to the x64base / DotTalk++ beta as " << member << ".\n\n"
             << "Your one-time setup code: " << code << "\n"
-            << "It works once and expires in " << hours << " hours.\n\n"
-            << "To sign in for the first time:\n"
-            << "  1. Start DotTalk++ (datarun.ps1) on the machine the owner set up for you.\n"
-            << "  2. Type:  USER LOGIN " << member << "\n"
-            << "  3. At the Password prompt, type the setup code (case and the dash do not matter).\n"
-            << "  4. Choose your own password and type it again. Nobody else knows it.\n\n"
-            << "If the code expires or does not work, ask the owner to send a new invite.\n";
+            << "It works once and expires in " << hours << " hours.\n\n";
+        if (!host.empty()) {
+            write_remote_invite_steps(out, member, host);
+        } else {
+            out << "To sign in for the first time:\n"
+                << "  1. Start DotTalk++ (datarun.ps1) on the machine the owner set up for you.\n"
+                << "  2. Type:  USER LOGIN " << member << "\n"
+                << "  3. At the Password prompt, type the setup code (case and the dash do not matter).\n"
+                << "  4. Choose your own password and type it again. Nobody else knows it.\n\n";
+        }
+        out << "If the code expires or does not work, ask the owner to send a new invite.\n";
     }
     std::istringstream cmd("SEND FROM " + body.string() + " TO " + to + " SUBJECT x64base beta invite for " + member);
     std::ostringstream captured;
@@ -630,8 +678,8 @@ bool mail_setup_code(xbase::DbArea& area, const std::string& member, const std::
 }
 
 void user_invite(xbase::DbArea& area, std::istringstream& iss) {
-    const char* usage = "USER INVITE <member.key> [HOURS n] [MAIL <address>]\n";
-    std::string member, kw, mail_to;
+    const char* usage = "USER INVITE <member.key> [HOURS n] [MAIL <address>] [HOST <bbs-host>]\n";
+    std::string member, kw, mail_to, host;
     iss >> member;
     std::uint64_t hours = kDefaultInviteHours;
     while (iss >> kw) {
@@ -639,6 +687,7 @@ void user_invite(xbase::DbArea& area, std::istringstream& iss) {
         const std::string k = upcase(kw);
         if (k == "HOURS" && (iss >> v)) { hours = std::strtoull(v.c_str(), nullptr, 10); continue; }
         if (k == "MAIL" && (iss >> v)) { mail_to = v; continue; }
+        if (k == "HOST" && (iss >> v)) { host = v; continue; }
         std::cout << usage; return;
     }
     if (member.empty()) { std::cout << usage; return; }
@@ -648,14 +697,18 @@ void user_invite(xbase::DbArea& area, std::istringstream& iss) {
     if (!r.ok) return;
     if (hours == 0) hours = kDefaultInviteHours;
     if (!mail_to.empty()) {
-        if (mail_setup_code(area, member, mail_to, code, hours)) {
+        if (mail_setup_code(area, member, mail_to, code, hours, host)) {
             std::cout << "USER INVITE: setup code emailed to " << mail_to << " (not shown here)\n";
             return;
         }
         std::cout << "USER INVITE: the email was NOT sent (see the SMTP line above); give the code by hand:\n";
     }
-    std::cout << "  setup code: " << code << "   (shown only once; give it to the member)\n"
-              << "  they run:   USER LOGIN " << member << "   then type the code, then choose a password\n";
+    std::cout << "  setup code: " << code << "   (shown only once; give it to the member)\n";
+    if (!host.empty())
+        std::cout << "  they run:   BBS REMOTE SETUP " << host << " " << member
+                  << "   on their own machine, then type the code, then choose a password\n";
+    else
+        std::cout << "  they run:   USER LOGIN " << member << "   then type the code, then choose a password\n";
 }
 
 void user_token(std::istringstream& iss) {
@@ -878,6 +931,12 @@ void user_can(const InMemoryIdentityStore& s, const std::string& perm_key, const
 }
 
 } // namespace
+
+// Shared with BBS REMOTE (include/cli/secret_prompt.hpp): one no-echo prompt for the tree.
+namespace cli::secret {
+bool can_prompt() { return can_prompt_for_secret(); }
+bool read_no_echo(const char* prompt, std::string& out) { return read_secret_no_echo(prompt, out); }
+} // namespace cli::secret
 
 void cmd_USER(xbase::DbArea& area, std::istringstream& iss)
 {

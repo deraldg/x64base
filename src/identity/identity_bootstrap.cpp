@@ -310,6 +310,16 @@ bool persist_identity_store(std::string& err) {
     return save_identity_tables(booted().store, default_identity_dir(), err);
 }
 
+bool reload_identity_store(std::string& err) {
+    BootedStore& b = booted();
+    if (b.read_only) { err = "identity store is read-only (degraded startup); not reloaded"; return false; }
+    InMemoryIdentityStore fresh;
+    if (!load_identity_tables(default_identity_dir(), fresh, err)) return false;
+    b.store = std::move(fresh);
+    b.origin = StoreOrigin::Dbf;
+    return true;
+}
+
 TeamMemberId next_member_id() {
     std::uint64_t mx = 0;
     for (const auto& m : booted().store.members) mx = std::max(mx, m.id.value());

@@ -22,6 +22,7 @@
 #include "identity/identity_entities.hpp"
 #include "identity/identity_repository.hpp"   // Decision, authorize, RuntimeContext, Scope
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -87,6 +88,17 @@ AdminResult issue_token(const std::string& member_key, std::string& out_token);
 AdminResult issue_invite(const std::string& member_key, std::uint64_t hours, std::string& out_code);
 inline constexpr std::uint64_t kDefaultInviteHours = 72;
 bool session_must_set_password();
+
+// Remote redemption of a setup code (AIF-191, owner ruling 2026-12-11: testers redeem from
+// home over the tailnet). One call checks the code and stores the member's own password,
+// atomically: there is no half-authenticated session to strand, which is why login() still
+// refuses a code over a socket. It does NOT log anyone in. The new password must be
+// kMinRemotePasswordLen+ characters with no whitespace, because the socket AUTH line is
+// whitespace-delimited and a password that cannot cross it could never be used remotely.
+// A wrong code, an unknown member and "no code pending" all read the same.
+AdminResult redeem_invite(const std::string& member_key, const std::string& code,
+                          const std::string& new_password);
+inline constexpr std::size_t kMinRemotePasswordLen = 8;
 
 // --- Session authentication (2d) -----------------------------------------------
 // A session has a PRINCIPAL (the authenticated identity, set by login) and an ACTING
