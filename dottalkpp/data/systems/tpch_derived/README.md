@@ -55,7 +55,9 @@ Two options choose the settings:
 
 - `--engine-parallel OFF|ON|<n>` (default OFF): the `SET PARALLEL` value for the engine run.
 - `--duckdb-threads default,1` (the default): the DuckDB settings to time, a comma list of
-  `default` (all cores) and thread counts. Each setting must return the same rows, or the run stops.
+  `default` (all cores) and thread counts. Each setting should return the same rows. When they
+  do not (ties at a LIMIT cut, where an ORDER BY is not a total order), a NOTE line names the
+  query and it is graded against the first setting.
 
 For the full picture, run the oracle twice, once with `--engine-parallel OFF` and once with
 `--engine-parallel ON`. Then compare engine OFF with DuckDB at 1 thread, and engine ON with DuckDB

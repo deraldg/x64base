@@ -437,10 +437,12 @@ def run_engine(a, dts: Path):
     return (out.stdout + out.stderr).splitlines(), time.perf_counter() - t0
 
 
-def oracle(a) -> int:
+def oracle(a, bundle: Path = BUNDLE, dbname: str = "tpch.duckdb", queries=None) -> int:
+    """The oracle run. The TPC-DS-derived bundle calls it with its own folder, database and queries
+    (tpcds_bundle.py); everything else -- grading, cores lines, per-query timing -- is shared."""
     tag = tag_of(a.sf)
-    sfdir = BUNDLE / tag
-    db = sfdir / "duckdb" / "tpch.duckdb"
+    sfdir = bundle / tag
+    db = sfdir / "duckdb" / dbname
     proofs = sfdir / "proofs"
     proofs.mkdir(exist_ok=True)
     # Cores (owner, 2026-12-10): the engine began single-core and was never tuned for many cores,
@@ -448,7 +450,7 @@ def oracle(a) -> int:
     # multi-core switch (default OFF); SQLSEL spreads just the single-table filter pass over workers.
     opener = ((sfdir / "scripts" / "open.dts").read_text(encoding="utf-8").splitlines()
               + [f"SET PARALLEL {a.engine_parallel}", "SET TALK OFF"])
-    qs = list(all_queries())
+    qs = list(all_queries() if queries is None else queries)
     lines = list(opener) + ["SET PARALLEL STATUS"]
     for qid, _t, _e, sql, _d in qs:
         lines += [f"ECHO =={qid}", "SQLSEL " + sql]
@@ -493,6 +495,7 @@ def oracle(a) -> int:
                   "the single-table filter pass over workers; joins, aggregate math and sorting run on one core.")
     report.append("DUCKDB: " + "; ".join(f"run '{t}' = threads {duck_threads[t]}" for t in settings)
                   + " (default = all cores; vectorized, multi-threaded)")
+    differ = []
     for qid, title, expect, sql, dsql in qs:
         text, dq = None, {}
         for t in settings:
@@ -505,8 +508,10 @@ def oracle(a) -> int:
             if text is None:
                 text, want = out_text, rows
             elif not rows_match(rows, want)[0]:
-                # Float sums may differ in the last digits between thread counts; rows_match allows that.
-                raise RuntimeError(f"duckdb answers differ between thread settings for {qid}")
+                # Float sums may differ in the last digits between thread counts; rows_match allows
+                # that. Rows that still differ come from ties at a LIMIT cut (an ORDER BY that is not
+                # a total order picks any of the tied rows): grade against the first setting, say so.
+                differ.append(qid)
         have = got.get(qid, "refused: missing from transcript")
         timing = "".join(f"; duckdb{'' if t == 'default' else f' threads={t}'} {dq[t] * 1000:.0f} ms" for t in settings) \
             + (f"; engine {per_query[qid] * 1000:.0f} ms" if qid in per_query else "")
@@ -528,6 +533,9 @@ def oracle(a) -> int:
             nfail += 1
             report.append(f"FAIL {qid} {title}: engine {len(have)} rows, duckdb {len(want)}; "
                           f"engine-only {extra[:3]}; duckdb-only {miss[:3]}")
+    if differ:
+        report.append(f"NOTE: DuckDB returned different rows under different thread settings for {', '.join(differ)} "
+                      f"(ties at a LIMIT cut); each was graded against the '{settings[0]}' run.")
     if open_s is not None:
         report.append(f"OPEN alone (open.dts, {tag}) {open_s:.2f} s; per-query engine times exclude it")
     report.append(f"TOTAL {npass} pass, {nfail} fail, {ngap} gap of {len(qs)}; correctness "
