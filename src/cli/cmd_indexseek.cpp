@@ -63,6 +63,9 @@
 //   INDEXSEEK USAGE works without an open table.
 //   INDEXSEEK prints INDEXSEEK(): <recno> and restores the cursor best-effort.
 //   Active CDX/LMDB order is preferred when available; legacy INX fallback remains supported.
+//   Under a CNX order the lookup is keyed (2026-12-08, DEV-43 s9): it
+//   binary-searches the tag's permutation on live field values and confirms
+//   the landing; before, CNX stored no keys and INDEXSEEK printed 0.
 //   SOFT returns the first >= key when an exact match is not found.
 //
 // risk:

@@ -38,6 +38,9 @@
 // notes:
 //   REL forwards each subcommand to the owning relation handler.
 //   REL ADD and REL CLEAR mutate relation definitions; REL REFRESH refreshes relation state.
+//   REL SAVE/LOAD [path] keep an explicit path's letter case, and AS <dataset>
+//   names a saved relation set (both fixed 2026-12-08: the token used to be
+//   uppercased whole, and AS was documented but not parsed; spec RELSAVE).
 //   REL SCANLIMIT reports or sets the relation engine's PER-HOP record budget.
 //   It caps what a traversal FINDS, not what is displayed: lowering it changes
 //   match counts and drops join rows. ERSATZ LIMIT is the display cap.
