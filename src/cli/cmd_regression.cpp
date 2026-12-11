@@ -205,6 +205,7 @@ enum class RegressionValidator {
     SqlselOrderByV1,
     SqlselWhereSeekV1,
     SqlselRangeSeekV1,
+    SqlselPredicatesV1,
     SqlselSubqueryBoolV1,
     SqlselDmlNullV1,
     NullConvertV1,
@@ -365,7 +366,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 121> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 122> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -944,6 +945,14 @@ constexpr std::array<RegressionSpec, 121> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::SqlselRangeSeekV1
+    },
+    {
+        "SQLSEL_PREDICATES",
+        "sqlsel_predicates_regression.dts",
+        "TPC-H gaps round A (2026-12-11; owner card \"Go A, OI-080 compares as date\"): the SQL predicate words and aggregate forms SQLSEL lacked. Twenty SQLsel row sets are compared in order with an in-run SQLite oracle over one SANDBOX x64 table: LIKE and NOT LIKE with % and _ (letter case as '='), IN and NOT IN lists including a NULL item (NOT IN (1, NULL) is UNKNOWN for every row), BETWEEN and NOT BETWEEN, a decimal sum in a BETWEEN bound (0.06 + 0.01 keeps a stored 0.07, the TPC-H Q06 lesson), DATE 'YYYY-MM-DD' literals, DATE + INTERVAL n MONTH / DAY, ISO date text against a D field compared as a date (OI-080), EXTRACT(YEAR FROM d) grouped by its alias, COUNT(DISTINCT x) with 12.5 and 12.50 one value, GROUP BY an expression, HAVING against an uncorrelated scalar subquery (Q11), and alias.field in an aggregate whose WHERE has EXISTS (Q04). The parser additions are shared with native FOR clauses. Self-erasing SANDBOX fixture; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselPredicatesV1
     },
     {
         "SQLSEL_SUBQUERY_BOOL",
@@ -1612,7 +1621,7 @@ const RegressionGroup kRegressionGroups[] = {
      "INDEX_X32 INDEX_X64 X64_METRICS SQLSEL_BUFFER_VIS NULLASSERT VARCHARRESET",
      "x32/x64 index fixtures and SQL buffer fixtures; no child processes."},
     {"SQL_QUERY", "mode routing -> select -> joins -> equivalent execution paths",
-     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_SUBQUERY_BOOL SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
+     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_PREDICATES SQLSEL_SUBQUERY_BOOL SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
      "SQL scripts create SANDBOX fixtures; SQLite oracle supplied by the engine."},
     {"SQL_DML", "SQL mutations -> transactions -> index maintenance -> read visibility",
      "SQLSEL_DML SQLSEL_BUFFER_VIS INDEX_X64 NULLASSERT",
@@ -3477,6 +3486,27 @@ bool validate_sqlsel_range_seek(const std::string& transcript)
     }
     std::cout << "SQLSEL_RANGE_SEEK: PASS -- 15/15 ordered row sets equal SQLite; 16 seeks, "
                  "2 statements not seeked.\n";
+    return true;
+}
+
+// TPC-H gaps round A (2026-12-11): SQL predicate words and aggregate forms.
+bool validate_sqlsel_predicates(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 20> pairs{{
+        {"PR-S01", "PR-O01", false}, {"PR-S02", "PR-O02", false}, {"PR-S03", "PR-O03", false},
+        {"PR-S04", "PR-O04", false}, {"PR-S05", "PR-O05", false}, {"PR-S06", "PR-O06", false},
+        {"PR-S07", "PR-O07", false}, {"PR-S08", "PR-O08", false}, {"PR-S09", "PR-O09", false},
+        {"PR-S10", "PR-O10", false}, {"PR-S11", "PR-O11", false}, {"PR-S12", "PR-O12", false},
+        {"PR-S13", "PR-O13", false}, {"PR-S14", "PR-O14", false}, {"PR-S15", "PR-O15", false},
+        {"PR-S16", "PR-O16", false}, {"PR-S17", "PR-O17", false}, {"PR-S18", "PR-O18", false},
+        {"PR-S19", "PR-O19", false}, {"PR-S20", "PR-O20", false},
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_PREDICATES", pairs)) return false;
+    if (transcript_count(transcript, "SQLSEL: HAVING subquery evaluated once -- 135.00.") != 1) {
+        std::cout << "SQLSEL_PREDICATES: FAIL -- expected the HAVING subquery to run once (135.00).\n";
+        return false;
+    }
+    std::cout << "SQLSEL_PREDICATES: PASS -- 20/20 ordered row sets equal SQLite.\n";
     return true;
 }
 
@@ -6681,6 +6711,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_where_seek(transcript);
         case RegressionValidator::SqlselRangeSeekV1:
             return validate_sqlsel_range_seek(transcript);
+        case RegressionValidator::SqlselPredicatesV1:
+            return validate_sqlsel_predicates(transcript);
         case RegressionValidator::SqlselSubqueryBoolV1:
             return validate_sqlsel_subquery_bool(transcript);
         case RegressionValidator::SqlselDmlNullV1:

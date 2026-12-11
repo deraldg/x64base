@@ -92,24 +92,21 @@ by a prepared plan), Q05 0.43 -> 0.11 s (planned join order).
 Measured on small synthetic TPC-H-shaped data in the cloud (2026-12-10, engine be8b1b297 sources):
 8 of 22 run (Q1, 3, 5, 6, 10, 12, 14, 19), 0 fail, 14 gaps.
 
-Gaps named so far:
+Gaps named so far (TPC-H gaps round A, 2026-12-11, closed LIKE / NOT LIKE, IN lists, BETWEEN,
+COUNT(DISTINCT), EXTRACT and expressions in GROUP BY, `DATE 'x'` / `INTERVAL`, HAVING compared with
+a subquery, Q04's alias-qualified column, and OI-080; multi-key ORDER BY and OI-078 closed earlier):
 
-- LIKE / NOT LIKE
-- IN lists
-- BETWEEN
-- COUNT(DISTINCT)
-- derived tables
-- WITH / views
-- EXTRACT in GROUP BY
-- correlated aggregate subqueries
-- subqueries inside a joined query
-- condition AND [NOT] EXISTS (OI-078)
-- HAVING compared with a subquery
-- multi-key ORDER BY
-- `DATE 'x'` / `INTERVAL`
+- derived tables (Q07, Q08, Q09, Q13, Q22)
+- WITH / views (Q15)
+- subqueries inside a joined query, correlated aggregate ones included (Q02, Q15, Q16, Q17, Q18,
+  Q20, Q21)
 
-ISO date literals compared with a D field give a wrong answer silently (OI-080), so the SQLSEL
-text uses YYYYMMDD.
+Round A, cloud, Grimwood's own SF 0.01 feeds: 11 pass, 0 fail, 12 gaps (Q04 and Q11 newly
+answered). The query texts now use the spec's own spelling: `DATE 'x' +/- INTERVAL`, IN lists,
+BETWEEN and LIKE. One lesson on the way: `BETWEEN 0.06 - 0.01 AND 0.06 + 0.01` (Q06) left out every
+stored 0.07, because 0.06 + 0.01 was 0.06999999999999999 in binary floating point; a sum or
+difference is now read back at 15 significant digits, so the bound is 0.07 as DuckDB's exact
+decimals have it.
 
 Generated folders (`duckdb/ feed/ schemas/ scripts/ dbf/ indexes/ lmdb/`) are not committed. The
 contract and proofs are. Bundle scripts carry the repository license (GPL-3.0).

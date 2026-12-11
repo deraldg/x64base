@@ -1189,6 +1189,23 @@ bool collect_predicate_fields(const dottalk::expr::Expr* node,
         return collect_predicate_fields(a->lhs.get(), out) &&
                collect_predicate_fields(a->rhs.get(), out);
     }
+    // TPC-H gaps round A (2026-12-11): IN (list), BETWEEN, LIKE.
+    if (const auto* in = dynamic_cast<const InList*>(node)) {
+        if (!collect_predicate_fields(in->operand.get(), out)) return false;
+        for (const auto& item : in->items) {
+            if (!collect_predicate_fields(item.get(), out)) return false;
+        }
+        return true;
+    }
+    if (const auto* b = dynamic_cast<const Between*>(node)) {
+        return collect_predicate_fields(b->operand.get(), out) &&
+               collect_predicate_fields(b->low.get(), out) &&
+               collect_predicate_fields(b->high.get(), out);
+    }
+    if (const auto* l = dynamic_cast<const Like*>(node)) {
+        return collect_predicate_fields(l->operand.get(), out) &&
+               collect_predicate_fields(l->pattern.get(), out);
+    }
     return false;   // unknown node kind -> do not thin
 }
 
@@ -3427,6 +3444,10 @@ struct AggregateItem {
     bool argument_expression = false;
     bool post_expression = false;
     std::string rewritten;
+    // TPC-H gaps round A (2026-12-11): COUNT(DISTINCT x), SUM(DISTINCT x),
+    // AVG(DISTINCT x). Each distinct value of the group counts once; values
+    // are equal by value_equal's rule (12.5 = 12.50; text trimmed).
+    bool distinct = false;
 };
 
 // Index of the ')' matching the '(' at `open`, skipping quoted text; npos when
@@ -3547,9 +3568,23 @@ bool parse_aggregate_item(const std::string& raw,
                 return false;
             }
             item.kind = candidate.second;
-            item.source = argument;
+            std::string body = argument;
+            const std::size_t distinct_at = find_kw(body, "DISTINCT");
+            if (distinct_at == 0) {
+                body = trim(body.substr(8));
+                if (body.empty()) {
+                    error = "aggregate '" + text + "' needs an argument after DISTINCT";
+                    return false;
+                }
+                if (candidate.second == AggregateKind::Min || candidate.second == AggregateKind::Max) {
+                    // MIN/MAX over distinct values equals MIN/MAX over all of them.
+                } else {
+                    item.distinct = true;
+                }
+            }
+            item.source = body;
             // AIF-169 item 4: SUM(QTY*PRICE), SUM(CASE ... END).
-            item.argument_expression = !is_bare_column(argument);
+            item.argument_expression = !is_bare_column(body);
         }
         item.label = explicit_label.empty() ? name + "(" + argument + ")"
                                             : explicit_label;
@@ -3582,6 +3617,25 @@ bool resolve_result_column(const QueryResult& source,
             return false;
         }
         found = i;
+    }
+    // TPC-H gaps round A (2026-12-11, TPC-H Q04): a single-table source
+    // names its columns without the table alias, so `o.o_orderpriority`
+    // found nothing when a subquery in WHERE sent the statement through that
+    // path. When NO source column carries a qualifier, `alias.field` is the
+    // field itself (there is only one table it can mean).
+    const std::size_t token_dot = token.find('.');
+    if (!found && token_dot != std::string::npos &&
+        std::none_of(source.columns.begin(), source.columns.end(),
+                     [](const dottalk::TupleColumn& c) { return c.name.find('.') != std::string::npos; })) {
+        const std::string short_want = up(token.substr(token_dot + 1));
+        for (std::size_t i = 0; i < source.columns.size(); ++i) {
+            if (up(source.columns[i].name) != short_want && up(source.columns[i].field) != short_want) continue;
+            if (found) {
+                error = "column '" + token + "' is ambiguous; qualify it with a table alias";
+                return false;
+            }
+            found = i;
+        }
     }
     if (!found) {
         error = "column '" + token + "' was not found in the aggregate source";
@@ -4291,7 +4345,11 @@ char projected_expression_type(const dottalk::expr::Expr* expression,
         dynamic_cast<const Cmp*>(expression) ||
         dynamic_cast<const BoolBin*>(expression) ||
         dynamic_cast<const Not*>(expression) ||
-        dynamic_cast<const IsNullTest*>(expression)) return 'L';
+        dynamic_cast<const IsNullTest*>(expression) ||
+        dynamic_cast<const InList*>(expression) ||
+        dynamic_cast<const Between*>(expression) ||
+        dynamic_cast<const Like*>(expression)) return 'L';
+    if (dynamic_cast<const LitDate*>(expression)) return 'D';
     if (const auto* field = dynamic_cast<const FieldRef*>(expression)) {
         if (view && view->get_field_type) {
             if (const auto type = view->get_field_type(field->name)) {
@@ -4567,10 +4625,19 @@ bool replace_ci_all(std::string& text,
                     const std::string& replacement) {
     if (needle.empty()) return false;
     bool changed = false;
+    // Whole names only (round A, 2026-12-11): an alias `s` used to replace
+    // the S of SUM(AMT) in HAVING SUM(AMT) > ..., leaving "unknown field".
+    const auto ident = [](char c) {
+        return std::isalnum(static_cast<unsigned char>(c)) != 0 || c == '_' || c == '.';
+    };
     for (std::size_t pos = 0;;) {
         const std::string upper_text = up(text);
         const std::size_t hit = upper_text.find(up(needle), pos);
         if (hit == std::string::npos) break;
+        const std::size_t after = hit + needle.size();
+        const bool starts_word = !ident(needle.front()) || hit == 0 || !ident(text[hit - 1]);
+        const bool ends_word = !ident(needle.back()) || after >= text.size() || !ident(text[after]);
+        if (!starts_word || !ends_word) { pos = hit + 1; continue; }
         text.replace(hit, needle.size(), replacement);
         pos = hit + replacement.size();
         changed = true;
@@ -4793,6 +4860,49 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
             diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: HAVING requires a predicate.\n";
             return true;
         }
+        // TPC-H gaps round A (2026-12-11): an uncorrelated scalar subquery in
+        // HAVING, e.g. HAVING SUM(x) > (SELECT SUM(x) * 0.0001 FROM ...), is
+        // run once and its single value written into the predicate. A NULL or
+        // empty result becomes NULL; more than one row or column refuses.
+        char quote = 0;
+        for (std::size_t i = 0; i < having_text.size(); ++i) {
+            const char c = having_text[i];
+            if (quote) { if (c == quote) quote = 0; continue; }
+            if (c == '\'' || c == '"') { quote = c; continue; }
+            if (c != '(') continue;
+            std::size_t k = i + 1;
+            while (k < having_text.size() && std::isspace(static_cast<unsigned char>(having_text[k]))) ++k;
+            if (find_kw(having_text.substr(k), "SELECT") != 0) continue;
+            const std::size_t close = matching_paren(having_text, i);
+            if (close == std::string::npos) break;
+            const std::string inner = trim(having_text.substr(k, close - k));
+            QueryResult scalar;
+            if (!execute_select_term(execution, inner, &scalar) || !scalar.ok) {
+                diagnostic(execution, DiagnosticCode::Unsupported)
+                    << "SQLSEL: the HAVING subquery failed (only an uncorrelated scalar subquery is supported there).\n";
+                return true;
+            }
+            if (scalar.columns.size() != 1 || scalar.rows.size() > 1) {
+                diagnostic(execution, DiagnosticCode::Syntax)
+                    << "SQLSEL: a HAVING subquery must return one column and at most one row (got "
+                    << scalar.columns.size() << " column(s), " << scalar.rows.size() << " row(s)).\n";
+                return true;
+            }
+            std::string literal = "NULL";
+            if (!scalar.rows.empty() && !dottalk::is_null_cell(scalar.rows.front().cell_kind(0))) {
+                const std::string v = trim(scalar.rows.front().values[0]);
+                if (!v.empty() && is_numeric_literal(v)) literal = v;
+                else {
+                    literal = "'";
+                    for (const char ch : v) { literal.push_back(ch); if (ch == '\'') literal.push_back('\''); }
+                    literal += "'";
+                }
+            }
+            diagnostic(execution, DiagnosticCode::Information)
+                << "SQLSEL: HAVING subquery evaluated once -- " << literal << ".\n";
+            having_text.replace(i, close - i + 1, literal);
+            i += literal.size() - 1;
+        }
     }
 
     // ORDER BY: one or more keys (2026-12-10 round). A key is a result
@@ -4944,11 +5054,72 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
     std::vector<std::string> group_tokens;
     if (!group_text.empty()) {
         group_tokens = split_csv(group_text);
-        for (const std::string& token : group_tokens) {
+        for (const std::string& raw_token : group_tokens) {
+            const std::string token = trim(raw_token);
+            // TPC-H gaps round A (2026-12-11): a GROUP BY key may be an
+            // expression (EXTRACT(YEAR FROM d), SUBSTR(x,1,2)) or the alias of
+            // a select item that is one. It is evaluated once per source row
+            // into a hidden column, exactly as an aggregate argument is, and
+            // the select item with the same expression then reads that column.
+            std::string group_expression;
             if (!is_bare_column(token)) {
-                diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: GROUP BY item '" << token
-                          << "' must be a column name.\n";
-                return true;
+                group_expression = token;
+            } else {
+                std::size_t probe = 0;
+                std::string probe_error;
+                if (!resolve_result_column(source, token, probe, probe_error)) {
+                    for (const AggregateItem& item : items) {
+                        if (item.kind == AggregateKind::None && !is_bare_column(item.source) &&
+                            up(item.label) == up(token)) {
+                            group_expression = item.source;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (!group_expression.empty()) {
+                if (!find_aggregate_calls(group_expression).empty()) {
+                    diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: GROUP BY item '" << token
+                              << "' may not contain an aggregate.\n";
+                    return true;
+                }
+                AggregateItem key_item;
+                key_item.source = group_expression;
+                if (!materialize_argument(key_item)) return true;
+                std::size_t position = 0;
+                if (!resolve_result_column(source, key_item.source, position, error)) {
+                    diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: " << error << ".\n";
+                    return true;
+                }
+                // A whole-number key (a year, a month) prints as one.
+                auto& key_column = source.columns[position];
+                if (key_column.ftype == 'N') {
+                    bool whole = true;
+                    for (const auto& row : source.rows) {
+                        const std::string v = trim(row.values[position]);
+                        if (v.empty()) continue;
+                        try { const double d = std::stod(v); if (d != std::floor(d)) { whole = false; break; } }
+                        catch (...) { whole = false; break; }
+                    }
+                    if (whole) {
+                        key_column.fdec = 0;
+                        for (auto& row : source.rows) {
+                            const std::string v = trim(row.values[position]);
+                            if (v.empty()) continue;
+                            try { row.values[position] = std::to_string(static_cast<long long>(std::stod(v))); } catch (...) {}
+                        }
+                    }
+                }
+                const std::string want = order_key_text(group_expression);
+                for (AggregateItem& item : items) {
+                    if (item.kind == AggregateKind::None && !is_bare_column(item.source) &&
+                        order_key_text(item.source) == want) {
+                        if (item.label == item.source) item.label = trim(item.source);
+                        item.source = key_item.source;
+                    }
+                }
+                group_positions.push_back(position);
+                continue;
             }
             std::size_t position = 0;
             if (!resolve_result_column(source, token, position, error)) {
@@ -5261,6 +5432,7 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
             std::vector<std::string> values;
             std::size_t value_count = 0;
             double stream_sum = 0.0;
+            std::unordered_set<std::string> seen_distinct;
             for (const dottalk::TupleRow* row : group.rows) {
                 if (dottalk::is_null_cell(row->cell_kind(item.source_pos))) {
                     ++nulls[item_index];
@@ -5270,6 +5442,13 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                 if (std::all_of(raw.begin(), raw.end(), [](char c) { return std::isspace(static_cast<unsigned char>(c)) != 0; })) {
                     ++blanks[item_index];
                     continue;
+                }
+                if (item.distinct) {
+                    // A number is keyed by its value, anything else by its trimmed text.
+                    std::string text_key;
+                    std::optional<std::string> number_key;
+                    join_scan_keys(raw, text_key, number_key);
+                    if (!seen_distinct.insert(number_key ? *number_key : text_key).second) continue;
                 }
                 ++value_count;
                 if (!streaming) values.push_back(trim(raw));
@@ -5361,10 +5540,16 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
 
     if (!having_text.empty()) {
         std::string rewritten = having_text;
+        // Longest label first, so SUM(AMT) is not cut short by a shorter one.
+        std::vector<std::size_t> by_length;
         for (std::size_t i = 0; i < items.size(); ++i) {
-            if (items[i].kind != AggregateKind::None) {
-                replace_ci_all(rewritten, items[i].label, "__AGG_" + std::to_string(i));
-            }
+            if (items[i].kind != AggregateKind::None) by_length.push_back(i);
+        }
+        std::stable_sort(by_length.begin(), by_length.end(), [&](std::size_t a, std::size_t b) {
+            return items[a].label.size() > items[b].label.size();
+        });
+        for (const std::size_t i : by_length) {
+            replace_ci_all(rewritten, items[i].label, "__AGG_" + std::to_string(i));
         }
         auto compiled = dottalk::expr::compile_where(rewritten);
         if (!compiled) {
