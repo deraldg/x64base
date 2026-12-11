@@ -181,6 +181,65 @@ class Tables(unittest.TestCase):
             rp.parse_select(". A | B\nx | y\n2 row(s) selected.\n", ["A", "B"])
 
 
+class ReviewFixes(unittest.TestCase):
+    """The six Copilot review findings on PR 27 (2026-12-11)."""
+    F = {"key": "PASS.X:a", "severity": "REVIEW", "text": "thing"}
+
+    def test_review_becoming_fail_is_alert_worthy(self):
+        rows, _ = rp.merge_findings([], "PASS.X", [self.F], NOW)
+        rows, fresh = rp.merge_findings(rows, "PASS.X", [dict(self.F, severity="FAIL")], NOW)
+        self.assertEqual([r["FIND_KEY"] for r in fresh], ["PASS.X:a"])
+        self.assertEqual(len(rows), 1)
+        rows, fresh = rp.merge_findings(rows, "PASS.X", [dict(self.F, severity="FAIL")], NOW)
+        self.assertEqual(fresh, [])                          # still FAIL: not a new alert
+
+    def test_incomplete_check_closes_nothing(self):
+        rows, _ = rp.merge_findings([], "PASS.X", [self.F], NOW)
+        err = {"key": "PASS.X:runner-error", "severity": "FAIL", "text": "boom"}
+        rows, _ = rp.merge_findings(rows, "PASS.X", [err], NOW, complete=False)
+        states = {r["FIND_KEY"]: r["STATE"] for r in rows}
+        self.assertEqual(states, {"PASS.X:a": "open", "PASS.X:runner-error": "open"})
+
+    def test_malformed_next_look_keyed_by_oi_id(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "coordination").mkdir()
+            shutil.copytree(REPO / "tools" / "coordination", root / "tools" / "coordination",
+                            ignore=shutil.ignore_patterns("__pycache__"))
+            (root / "coordination" / "OPEN_ITEMS.md").write_text(
+                "| OI-001 | 2026-01-01 | 2026-13-40 | repo | a |\n| OI-002 | 2026-01-01 | 2026-14-01 | repo | b |\n")
+            _, _, _, finds = rp.check_open_items(root, dt.date(2026, 12, 11))
+            self.assertEqual(sorted(f["key"] for f in finds),
+                             ["PASS.OPENITEMS:malformed:OI-001", "PASS.OPENITEMS:malformed:OI-002"])
+
+    def test_engine_nonzero_exit_raises(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "dottalkpp" / "data").mkdir(parents=True)
+            store = rp.Store(root, Path(sys.executable))     # python rejects --script: exit 2
+            with self.assertRaises(OSError):
+                store.engine("QUIT", "x")
+
+    def test_self_watch_reads_the_persisted_previous_exit(self):
+        with tempfile.TemporaryDirectory() as d:
+            store = rp.Store(Path(d), Path(sys.executable))
+            store.dir.mkdir(parents=True)
+            self.assertEqual(rp.self_watch(store, NOW), [])  # first run ever: nothing to say
+            (store.dir / rp.LAST_EXIT).write_text(f"2 {(NOW - dt.timedelta(hours=24)).isoformat()}\n")
+            self.assertEqual([f["severity"] for f in rp.self_watch(store, NOW)], ["FAIL"])
+            (store.dir / rp.LAST_EXIT).write_text(f"0 {(NOW - dt.timedelta(hours=72)).isoformat()}\n")
+            self.assertEqual([f["key"] for f in rp.self_watch(store, NOW)], ["PASS.WATCH:pass-runner:missed"])
+
+    def test_undelivered_fail_is_marked_pending(self):
+        class A:
+            notify_bbs, notify_email, dry_run = True, False, False
+            bbs_member, bbs_board = "member.nobody.test", "board.notice"
+        row = {"FIND_KEY": "PASS.X:a", "TEXT": "t", "LINK": ""}
+        out = rp.notify(REPO, "PASS.X", [row], A())
+        self.assertFalse(any(o.startswith(rp.DELIVERED) for o in out))
+        self.assertEqual(row["LINK"], "notify-pending")
+
+
 def engine_exe() -> Path | None:
     for c in (os.environ.get("DOTTALKPP_EXE"), REPO / "dottalkpp" / "bin" / "dottalkpp.exe"):
         if c and Path(c).is_file():

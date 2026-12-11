@@ -398,7 +398,14 @@ has never run is REVIEW. Last run older than its max age is FAIL (missed). An
 exit code outside its good list is FAIL; 267009 (running now) is not a bad exit.
 Where a log is named, the newest log's status line must say OK, because the exit
 code alone is not enough evidence: a job can log PARTIAL. An optional task
-(`REQUIRED=no`, the runner itself) is only reported once registered.
+(`REQUIRED=no`) is only reported once registered.
+
+The runner does not watch itself through Task Scheduler: while it runs, its own
+task is Running, which is not a bad exit, so that row could never fail (Copilot
+review of PR 27). Instead every `run` writes `passes/last_exit.txt` (exit code
+and UTC time) when it finishes, and the next `PASS.WATCH` reads it: a previous
+runner error (exit 2) is FAIL, a previous run more than 50 hours old is REVIEW.
+An independent watcher (the daily reports reading `SYSPASSRUN`) is phase P2.
 
 **First real run, 2026-12-10 17:37 PT:**
 
@@ -513,4 +520,18 @@ main clone holds a 2026-12-04 copy of the ten identity tables, untracked and
 not gitignored, so a broad `git add` would have committed credential hashes.
 This PR adds an ignore rule for it as a guard; cause and cleanup are OI-083.
 The folder was not deleted.
+
+## 15. Review fixes (Copilot review of PR 27, 2026-12-11)
+
+PR 27 closed on merge conflicts; the branch was brought up to date and these six
+review findings fixed before it was reopened:
+
+| Finding | Fix |
+| --- | --- |
+| A nonzero engine exit was ignored; an empty findings rebuild could then delete the table with no replacement | `Store.engine` raises on any nonzero exit before its output is used; the runner exits 2 and the existing files stay |
+| A scheduled run (pythonw, no console) left no record of what it printed, so a failed alert was invisible | `run` and `record` append everything they print to `passes/logs/run_YYYYMMDD.log` (60 kept). A FAIL whose alert was not delivered by any channel is stamped `notify-pending` and sent again next run |
+| Every unparseable NEXT LOOK date got the same key | the key is the OI id |
+| A REVIEW that became FAIL was never alerted (same key, not new) | a transition into FAIL is alert-worthy |
+| A check that raised closed all its earlier findings | an incomplete check closes nothing; only its `runner-error` finding changes |
+| The runner's self-watch read its own live task, which is always Running | removed from `watch.csv`; replaced by `last_exit.txt` (section 13) |
 

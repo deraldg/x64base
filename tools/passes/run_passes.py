@@ -209,6 +209,8 @@ class Store:
                            capture_output=True, timeout=300)
         text = (r.stdout + r.stderr).decode("utf-8", "replace")
         (self.work / f"{name}.log").write_text(text, encoding="utf-8")
+        if r.returncode != 0:      # never act on the output of a failed engine (Copilot review, PR 27)
+            raise OSError(f"engine exited {r.returncode} (log: {self.work / (name + '.log')})")
         if "IMPORT: refused" in text:
             raise ValueError(f"engine refused an IMPORT (log: {self.work / (name + '.log')}): "
                              + text.split("IMPORT: refused", 1)[1].splitlines()[0][:160])
@@ -463,10 +465,11 @@ def check_open_items(root: Path, today: dt.date) -> tuple[str, float, str, list[
                 finds.append({"key": f"PASS.OPENITEMS:{oid}", "severity": "REVIEW",
                               "text": f"{oid} [{where}] next look {nxt}, raised {raised}: {one_line(text)[:200]}"})
         except ValueError:
-            malformed.append((0, f"{oid}: unparseable date"))
+            malformed.append((oid, f"{oid}: unparseable date"))
     for n, raw in malformed:
+        where = f"line {n}" if isinstance(n, int) else n          # an OI id is the stable key when there is one
         finds.append({"key": f"PASS.OPENITEMS:malformed:{n}", "severity": "REVIEW",
-                      "text": f"malformed register row (line {n}): {raw}"})
+                      "text": f"malformed register row ({where}): {raw}"})
     due = sum(1 for f in finds if ":malformed:" not in f["key"])
     summary = f"{len(rows)} item(s) parked, {due} due as of {today}" + \
               (f", {len(malformed)} malformed" if malformed else "")
@@ -498,8 +501,12 @@ CHECKS = {
 # --------------------------------------------------------------------------
 # findings (ruling P-d) and the OI promotion rule (ruling P-e)
 # --------------------------------------------------------------------------
-def merge_findings(old: list[dict], pass_id: str, new: list[dict], now: dt.datetime) -> tuple[list[dict], list[dict]]:
-    """-> (all rows, the findings that are NEW this run). A finding not seen again is closed."""
+def merge_findings(old: list[dict], pass_id: str, new: list[dict], now: dt.datetime,
+                   complete: bool = True) -> tuple[list[dict], list[dict]]:
+    """-> (all rows, the findings to notify about: new ones, and old ones that just became FAIL).
+
+    A finding not seen again is closed -- but only when the check COMPLETED. A check that
+    raised proved nothing about its earlier findings, so they are kept as they were."""
     ts = tstamp(now)
     keep = [r for r in old if r["PASS_ID"] != pass_id]
     mine = {r["FIND_KEY"]: r for r in old if r["PASS_ID"] == pass_id}
@@ -507,17 +514,21 @@ def merge_findings(old: list[dict], pass_id: str, new: list[dict], now: dt.datet
     for f in new:
         r = mine.pop(f["key"], None)
         if r and r["STATE"] != "closed":
+            became_fail = r.get("SEVERITY") != "FAIL" and f["severity"] == "FAIL"
             r.update(SEVERITY=f["severity"], LAST_SEEN=ts, SEEN_RUNS=str(int(float(r["SEEN_RUNS"] or 0)) + 1),
                      TEXT=f["text"])
             if r["STATE"] == "open" and f["severity"] == "REVIEW" and int(r["SEEN_RUNS"]) >= OI_AFTER_RUNS:
                 r["STATE"] = "oi-due"
+            if became_fail:
+                r["LINK"] = ""
+                fresh.append(r)
         else:
             r = {"FIND_KEY": f["key"], "PASS_ID": pass_id, "SEVERITY": f["severity"], "FIRST_SEEN": ts,
                  "LAST_SEEN": ts, "SEEN_RUNS": "1", "STATE": "open", "LINK": "", "TEXT": f["text"]}
             fresh.append(r)
         keep.append(r)
-    for r in mine.values():          # not seen this run: it cleared
-        if r["STATE"] != "closed":
+    for r in mine.values():          # not seen this run: it cleared (if the check completed)
+        if complete and r["STATE"] != "closed":
             r.update(STATE="closed", LAST_SEEN=ts)
         keep.append(r)
     # closed findings are kept 30 days for the record, then dropped
@@ -529,7 +540,12 @@ def merge_findings(old: list[dict], pass_id: str, new: list[dict], now: dt.datet
 # --------------------------------------------------------------------------
 # notify (FAIL only, and only when the finding is new)
 # --------------------------------------------------------------------------
+DELIVERED = ("bbs: posted", "email: sent", "bbs: DRY RUN", "email: DRY RUN")
+
+
 def notify(root: Path, pass_id: str, fresh_fails: list[dict], args) -> list[str]:
+    """Send, and stamp each finding's LINK with the outcome. A FAIL nobody was told about
+    stays 'notify-pending' and is sent again next run (Copilot review, PR 27)."""
     if not fresh_fails or not (args.notify_bbs or args.notify_email):
         return []
     sys.path.insert(0, str(root / "tools" / "reports"))
@@ -544,6 +560,9 @@ def notify(root: Path, pass_id: str, fresh_fails: list[dict], args) -> list[str]
                 + ". Open findings: python tools/passes/run_passes.py status")
         out.append(rn.send_email(root, "[x64base alert] " + ascii_only(f"{pass_id} FAIL")[:120],
                                  ascii_only(body), dry_run=args.dry_run))
+    ok = any(line.startswith(DELIVERED) for line in out)
+    for f in fresh_fails:
+        f["LINK"] = "notified" if ok else "notify-pending"
     return out
 
 
@@ -602,6 +621,36 @@ def cmd_due(store: Store, catalog: list[dict], today: dt.date) -> int:
     return 0
 
 
+LAST_EXIT = "last_exit.txt"
+
+
+def self_watch(store: Store, now: dt.datetime) -> list[dict]:
+    """The runner watching itself, from a PERSISTED record of its previous completion.
+
+    Task Scheduler cannot do it: while this runs, its own task is Running, and a
+    running task is not a bad exit (Copilot review, PR 27). So main() writes
+    last_exit.txt when it finishes, and this reads the previous one."""
+    p = store.dir / LAST_EXIT
+    if not p.is_file():
+        return []
+    try:
+        code, when = p.read_text(encoding="ascii").split()[:2]
+        ended = dt.datetime.fromisoformat(when)
+    except (OSError, ValueError):
+        return [{"key": "PASS.WATCH:pass-runner:record", "severity": "REVIEW",
+                 "text": f"pass runner: unreadable {LAST_EXIT}"}]
+    out = []
+    if code == "2":
+        out.append({"key": "PASS.WATCH:pass-runner:exit", "severity": "FAIL",
+                    "text": f"pass runner: the previous run ended with a runner error at {ended:%Y-%m-%d %H:%M}Z "
+                            f"(see {PASSES_DIR}/logs)"})
+    age_h = (now - ended).total_seconds() / 3600
+    if age_h > 50:
+        out.append({"key": "PASS.WATCH:pass-runner:missed", "severity": "REVIEW",
+                    "text": f"pass runner: previous run finished {age_h:.0f} h ago; a daily run was missed"})
+    return out
+
+
 def cmd_run(store: Store, catalog: list[dict], args) -> int:
     root = store.root
     now = utcnow()
@@ -628,12 +677,24 @@ def cmd_run(store: Store, catalog: list[dict], args) -> int:
             verdict, metric, summary, finds = "SKIPPED", 0.0, \
                 f"{by_id[pid]['TIER']} pass has no script check; it is claimed and recorded by its runner", []
         else:
+            complete = True
             try:
                 verdict, metric, summary, finds = CHECKS[pid](root, started)
             except Exception as e:      # a broken check is a FAIL of that check, not of the runner
+                complete = False
                 verdict, metric, summary = "FAIL", 0.0, f"check raised {type(e).__name__}: {e}"
                 finds = [{"key": f"{pid}:runner-error", "severity": "FAIL", "text": summary}]
-        findings, fresh = merge_findings(findings, pid, finds, started)
+            if pid == "PASS.WATCH" and complete:
+                finds += self_watch(store, started)
+                verdict = worst([verdict] + [f["severity"] for f in finds])
+        if pid not in CHECKS:
+            complete = True
+        findings, fresh = merge_findings(findings, pid, finds, started, complete=complete)
+        if not complete:                 # the runner-error row is the only one this run can speak for
+            fresh = [r for r in fresh if r["FIND_KEY"] == f"{pid}:runner-error"]
+        pending = [r for r in findings if r["PASS_ID"] == pid and r["STATE"] != "closed"
+                   and r["SEVERITY"] == "FAIL" and r.get("LINK") == "notify-pending" and r not in fresh]
+        fresh += pending
         rank = max(rank, RANK[verdict])
         run_rows.append({"RUN_ID": f"{pid}-{tstamp(started)}", "PASS_ID": pid, "STARTED": tstamp(started),
                          "ENDED": tstamp(utcnow()), "HOST": host_name(), "RUN_BY": "script",
@@ -712,6 +773,49 @@ def main(argv=None) -> int:
     root = a.root.resolve()
     exe = Path(a.exe) if Path(a.exe).is_absolute() else root / a.exe
     store = Store(root, exe)
+    if a.cmd in ("run", "record") and not getattr(a, "dry_run", False):
+        # A scheduled run has no console (pythonw). Keep what it printed, notification
+        # outcomes included, beside the tables (Copilot review, PR 27). 60 days kept.
+        logs = store.dir / "logs"
+        logs.mkdir(parents=True, exist_ok=True)
+        for old in sorted(logs.glob("run_*.log"))[:-60]:
+            old.unlink(missing_ok=True)
+        sys.stdout = Tee(sys.stdout, logs / f"run_{dt.date.today():%Y%m%d}.log")
+    rc = 2
+    try:
+        rc = _main(a, store)
+        return rc
+    finally:
+        if a.cmd == "run" and not getattr(a, "dry_run", False):
+            try:
+                (store.dir / LAST_EXIT).write_text(f"{rc} {utcnow().isoformat()}\n", encoding="ascii")
+            except OSError:
+                pass
+
+
+class Tee:
+    def __init__(self, stream, path: Path):
+        self.stream, self.fh = stream, path.open("a", encoding="utf-8")
+        self.fh.write(f"\n== {utcnow().isoformat()} {' '.join(sys.argv[1:])}\n")
+
+    def write(self, s):
+        if self.stream is not None:
+            try:
+                self.stream.write(s)
+            except (OSError, ValueError, AttributeError):
+                pass
+        self.fh.write(s)
+        self.fh.flush()
+
+    def flush(self):
+        if self.stream is not None:
+            try:
+                self.stream.flush()
+            except (OSError, ValueError, AttributeError):
+                pass
+
+
+def _main(a, store: Store) -> int:
     try:
         catalog = read_catalog()
         with RunLock(store.dir):
