@@ -69,7 +69,10 @@ def measure(root: Path) -> dict[str, int]:
     inv = mi.inventory(root, None)
     counts = {r["path"]: r["literals"] for r in inv["files"]
               if r["literals"] and not r["exempt"]}
-    counts[DRIFT_KEY] = mi.drift_count(mi.drift(root, inv["_used_ids"]))
+    # The message store DBFs are runtime data, not tracked, so a clean clone or
+    # a lane worktree has none: measure drift only where the store exists.
+    if (root / mi.STORE_DIR / "SYSTEM_MESSAGES.dbf").exists():
+        counts[DRIFT_KEY] = mi.drift_count(mi.drift(root, inv["_used_ids"]))
     return counts
 
 
@@ -102,6 +105,12 @@ def main(argv=None) -> int:
     root, base_path = Path(a.root).resolve(), Path(a.baseline)
 
     now = measure(root)
+    if DRIFT_KEY not in now:
+        print(f"message literals: no message store at {root / mi.STORE_DIR} "
+              "(untracked runtime data); store drift NOT measured.")
+    if a.write_baseline and DRIFT_KEY not in now:
+        print("message literals: refusing --write-baseline without the store.")
+        return 1
     if a.write_baseline:
         write_baseline(base_path, now)
         lit = sum(n for k, n in now.items() if k != DRIFT_KEY)
@@ -115,10 +124,13 @@ def main(argv=None) -> int:
               "--write-baseline once. NOT blocking.")
         return 0
     worse = sorted((k, base.get(k, 0), n) for k, n in now.items() if n > base.get(k, 0))
-    better = sorted((k, b, now.get(k, 0)) for k, b in base.items() if now.get(k, 0) < b)
+    better = sorted((k, b, now.get(k, 0)) for k, b in base.items()
+                    if now.get(k, 0) < b and (k != DRIFT_KEY or DRIFT_KEY in now))
     lit_now = sum(n for k, n in now.items() if k != DRIFT_KEY)
+    files_now = len([k for k in now if k != DRIFT_KEY])
+    drift_txt = now[DRIFT_KEY] if DRIFT_KEY in now else "not measured"
     print(f"message literals: {lit_now} hard-coded output literal(s) in "
-          f"{len(now) - 1} file(s); message-store drift {now.get(DRIFT_KEY, 0)}")
+          f"{files_now} file(s); message-store drift {drift_txt}")
     for k, b, n in worse:
         print(f"  NEW    {k}: {b} -> {n}")
     for k, b, n in better:
