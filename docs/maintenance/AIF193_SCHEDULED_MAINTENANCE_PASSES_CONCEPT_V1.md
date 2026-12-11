@@ -1,10 +1,13 @@
 # Scheduled maintenance passes -- concept (AIF-193)
 
-Status: CONCEPT, review-needed. Documentation and a draft catalog only; no code
-runs from this lane yet. Rulings P-a..P-j at the end are open.
+Status: rulings P-a..P-j GIVEN 2026-12-10 by the owner, "all as recommended"
+(section 12). Phase P1 built in the same lane: `tools/passes/run_passes.py`,
+the three x64 tables, `PASS.WATCH` and `PASS.OPENITEMS` (section 13). The
+scheduled task is registered by the owner after merge.
 Author: member.ai.claude.cowork, 2026-12-10 (Windows host, Grimwood).
 Lane claim: `coordination/aif/AIF-193.claim`.
-Tool home: `tools/passes/` (README plus the draft catalog `passes.csv`).
+Tool home: `tools/passes/` (README, catalog `passes.csv`, watch list `watch.csv`,
+runner `run_passes.py`, `register_pass_runner.ps1`, tests).
 
 ## 1. What was asked, and how I read it
 
@@ -141,7 +144,7 @@ up.
 due? --> run --> verdict --> findings --> landing --> recorded
  |                 |
  |                 +-- OK / REVIEW / FAIL / SKIPPED / MISSED
- +-- from SYSPASS.NEXTDUE, like OPEN_ITEMS NEXT LOOK
+ +-- last good run in SYSPASSRUN + CADENCE, like OPEN_ITEMS NEXT LOOK
 ```
 
 - **Due.** Each pass has a cadence and a next-due date. A run that succeeds
@@ -182,10 +185,13 @@ runner only marks them due, and an agent or the owner claims one (section 7).
 
 ## 6. The tables
 
-Three tables in the work data, seeded the SYSACCOMP way: CSV source in
-`tools/passes/`, a `SYSPASS_SEED_v1.dts` under
-`dottalkpp/data/scripts/metadata/`, tracked `.dbf` files, indexes rebuilt by the
-script. Widths below leave room (the IMPORT truncation lesson).
+Three x64 tables in `dottalkpp/data/passes/`. As built in P1 (section 13) they
+differ from the first draft of this section in one deliberate way: the folder is
+**gitignored**, because a run must never dirty a tracked file and `SYSPASSRUN`
+is written every day. `SYSPASS` is therefore not a tracked `.dbf`: the runner
+rebuilds it from `tools/passes/passes.csv` on every invocation, so the table
+always equals its reviewable source (ruling P-a holds: x64 tables, CSV source).
+Every value is width-checked before IMPORT, which truncates silently.
 
 **SYSPASS -- the catalog (one row per pass).** Changes by PR, like any registry.
 
@@ -193,23 +199,26 @@ script. Widths below leave room (the IMPORT truncation lesson).
 | --- | --- | --- |
 | PASS_ID | C(40) | `PASS.MSG.CHECK` |
 | TIER | C(10) | `CHECK` or `SERVICE` |
-| TITLE | C(80) | plain words |
+| TITLE | C(100) | plain words (the draft C(80) was measured too narrow by the catalog itself) |
 | CADENCE | C(12) | `daily`, `weekly:mon`, `monthly`, `quarterly`, `on-trigger` |
-| NEXTDUE | D | moved forward by a good run; never by a skipped one |
 | RUNNER | C(40) | `script`, `member.ai.claude.cowork`, `member.ai.codex...`, `copilot`, `member.derald` |
 | ENTRY | C(120) | the command or skill that runs it |
 | READS | C(120) | what it looks at |
 | LANDS | C(60) | `run-row`, `oi`, `bbs`, `pr`, combinations |
 | TRIGGERS | C(40) | the service pass a check can make due early |
 | OWNER_LANE | C(12) | the AIF of the subsystem it serves |
-| STATUS | C(12) | `proposed`, `active`, `paused`, `retired` |
-| NOTES | M | |
+| STATUS | C(12) | `proposed`, `active`, `paused`, `retired`; only `active` passes run |
+
+There is no stored next-due date. It is derived: the last run whose verdict
+is OK, REVIEW or FAIL (it ran and looked), plus the cadence. A SKIPPED or
+MISSED run does not move it. A stored date would either dirty a tracked table
+or drift from the run log.
 
 **SYSPASSRUN -- the run log (one row per run).** Append-only.
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| RUN_ID | C(40) | `PASS.MSG.CHECK-20261214T150000Z` |
+| RUN_ID | C(60) | `PASS.WATCH-20261211013725` (pass id + UTC start) |
 | PASS_ID | C(40) | |
 | STARTED | T | UTC |
 | ENDED | T | UTC |
@@ -228,16 +237,20 @@ script. Widths below leave room (the IMPORT truncation lesson).
 | --- | --- | --- |
 | FIND_KEY | C(100) | stable across runs |
 | PASS_ID | C(40) | |
+| SEVERITY | C(8) | REVIEW or FAIL |
 | FIRST_SEEN | T | never moves, like OI RAISED |
 | LAST_SEEN | T | |
-| STATE | C(10) | `open`, `oi`, `pr`, `closed`, `accepted` (owner said leave it) |
+| SEEN_RUNS | N(6) | runs in a row that saw it; a gap closes the finding |
+| STATE | C(10) | built in P1: `open`, `oi-due` (a REVIEW seen on 2 runs in a row, ruling P-e), `closed` (kept 30 days). Later: `oi`, `pr`, `accepted` (owner said leave it) |
 | LINK | C(120) | OI id, PR link or BBS thread |
 | TEXT | M | |
 
-Writing these tables from a Python script goes through `datarun.ps1` (or the CLI
-binary directly in a scheduled context), as `accomplishments.py seed` already
-does. The runner must take the table `FLOCK` per append, which the store write
-paths already do, so the daemon and the runner can share the data root.
+The runner drives the CLI binary directly with `--script`, as
+`accomplishments.py seed` does, and reads back through SQLSEL. `SYSPASSRUN`
+grows by IMPORT of a small CSV; `SYSPASSFIND` is rebuilt whole in a staging
+folder and its files swapped in. One runner at a time (an `O_EXCL` lock file in
+the folder, stale after two hours). No other process writes these tables, so
+they need no cross-process lock beyond that.
 
 ## 7. Who runs a pass
 
@@ -317,15 +330,16 @@ lands.
 
 | Phase | What | Done when |
 | --- | --- | --- |
-| P0 (this PR) | concept, draft catalog, `tools/passes/README.md` | rulings given |
-| P1 | `SYSPASS`, `SYSPASSRUN` (+ `SYSPASSFIND` if P-d) seeded from CSV; `tools/passes/run_passes.py` with `due`, `run`, `record`; `PASS.WATCH` and `PASS.OPENITEMS` only; one Task Scheduler entry | a week of daily rows, and a deliberately failed job shows as FAIL on the BBS |
+| P0 | concept, draft catalog, `tools/passes/README.md` | rulings given -- DONE 2026-12-10, all as recommended |
+| P1 | `SYSPASS`, `SYSPASSRUN` (+ `SYSPASSFIND` if P-d) seeded from CSV; `tools/passes/run_passes.py` with `due`, `run`, `record`; `PASS.WATCH` and `PASS.OPENITEMS` only; one Task Scheduler entry. BUILT 2026-12-10, section 13; the task waits for the owner | a week of daily rows, and a deliberately failed job shows as FAIL on the BBS |
 | P2 | existing jobs write a run row when they end (daily reports, weekly audit, backup, bridge); "Passes" section in the daily report | the daily report answers "what ran, what failed, what is due" |
 | P3 | first service pass end to end: `PASS.MSG.CHECK` weekly, `PASS.MSG.SERVICE` run once by Claude | a merged PR moving en-US missing below 326, the trend visible in `SYSPASSRUN.METRIC` |
 | P4 | the rest of the catalog, one pass per PR | -- |
 
 ## 12. Rulings for Derald
 
-Recommendation first in each.
+**GIVEN 2026-12-10: "all as recommended".** Option 1 holds for every
+ruling below. Kept as written so the alternatives stay on record.
 
 - **P-a. Where the register lives.** (1, recommended) x64 tables `SYSPASS` /
   `SYSPASSRUN`, CSV source in `tools/passes/`, seeded like `SYSACCOMP`. (2) A
@@ -359,3 +373,87 @@ Recommendation first in each.
 - **P-j. The backup that failed last night.** (1, recommended) Separate from this
   lane: an OI row now, and `PASS.WATCH` is the first thing P1 builds so the next
   one is seen the same day. (2) Fix it inside this lane.
+
+## 13. Phase P1 as built (2026-12-10)
+
+Measured on Grimwood, Windows 11, `build/src/Release/dottalkpp.exe` (MSVC
+Release) from the lane worktree.
+
+**What exists.**
+
+| File | What it is |
+| --- | --- |
+| `tools/passes/run_passes.py` | `seed`, `due`, `run [IDS] / run --due`, `record ID`, `status`. Exit 0 OK, 3 REVIEW, 4 FAIL, 2 runner error |
+| `tools/passes/passes.csv` | the catalog; `PASS.WATCH` and `PASS.OPENITEMS` are `active`, the other 16 `proposed` |
+| `tools/passes/watch.csv` | what `PASS.WATCH` watches on Grimwood: task name, kind (schedule or service), max age in hours, good exit codes, required, and for the backup a log glob plus the status its DONE line must show |
+| `tools/passes/register_pass_runner.ps1` | registers `x64base Pass Runner`, daily 07:15, `run --due --notify-bbs --notify-email`. Not run by this lane |
+| `tools/passes/tests/test_run_passes.py` | 24 tests: cadence, the watch rules, findings and P-e, widths, an engine round trip. 24/24 pass |
+| `dottalkpp/data/passes/` | the runtime tables (gitignored, README tracked) |
+
+**`PASS.WATCH` rules.** A required task that is not registered is FAIL. A
+service task (the BBS daemon) that is not Running is FAIL. A schedule task that
+has never run is REVIEW. Last run older than its max age is FAIL (missed). An
+exit code outside its good list is FAIL; 267009 (running now) is not a bad exit.
+Where a log is named, the newest log's status line must say OK, because the exit
+code alone is not enough evidence: a job can log PARTIAL. An optional task
+(`REQUIRED=no`, the runner itself) is only reported once registered.
+
+**First real run, 2026-12-10 17:37 PT:**
+
+```
+PASS.WATCH FAIL -- 3 of 6 watched jobs OK; 3 finding(s)
+  [FAIL]   x64base Grimwood Backup: last run at 2026-12-10 05:00Z exited 1 (good: [0])
+  [FAIL]   x64base Grimwood Backup: newest log run_20261209-210003.log says status=PARTIAL
+           -- push refs to private off-site repo FAILED: ref reset failed
+  [REVIEW] x64base Copilot BBS Bridge: registered but has not run yet
+PASS.OPENITEMS OK -- 47 item(s) parked, 0 due as of 2026-12-10
+```
+
+The backup FAIL is real and is the one ruling P-j is about: the 12-08 and 12-09
+21:00 runs both ended PARTIAL on the same off-site push. It is OI-081. The
+bridge REVIEW is expected and clears after its first scheduled run at 21:30.
+
+A second run moved the repeated findings to `SEEN_RUNS 2` in one row each, and
+the bridge's REVIEW to `oi-due`, which is ruling P-e working as written.
+
+**Engine facts measured while building it** (recorded in the runner's header):
+
+- IMPORT of a T field accepts `YYYYMMDDhhmmss` only. `2026-12-11T01:40:00Z`,
+  `2026-12-11 01:40:00` and `20261211 01:40:00` are each refused, and the
+  refusal rejects the whole file (nothing imported). Same family as the
+  SYSACCOMP finding that a D field takes `YYYYMMDD` only.
+- IMPORT into a table that already has rows appends; a refused IMPORT leaves
+  the table unchanged.
+- SQLSEL prints a memo's embedded newline raw, which splits the row; the runner
+  flattens memo text to one line on the way in.
+- ZAP on a fresh x64 table printed `Warning: header does not end with 0x0D
+  terminator` and closed the table. Not pursued here (the runner rebuilds rather
+  than ZAPs); worth a look by whoever owns the x64 header.
+
+**Known gaps, by design or deferred.**
+
+- BBS posts go as `member.svc.passes`, which has no token yet. Until the owner
+  mints one (`USER TOKEN member.svc.passes`, the same way `member.svc.contract_audit`
+  and `member.svc.tracker_check` were made) the post is skipped and logged; the
+  email alert still goes.
+- `report_notify.post_bbs` imports `tools/bbs/bbs_match.py`, which is untracked
+  on Grimwood's main clone (measured: present in `D:\code\ccode`, absent from
+  a fresh worktree). The weekly audit has the same dependency. The scheduled
+  runner runs from the main clone, so it works there; a clean clone would log
+  `bbs: FAILED -- ModuleNotFoundError`. Pre-existing, not changed here.
+- An `oi-due` finding is listed by `run` and `status`; writing the OI row is a
+  commit, so a person or an agent does it on a branch. Automating that PR is P2.
+- Notification is for a FAIL that is NEW. A FAIL that stays open is not re-sent
+  every day; it stays visible in `status` and (P2) the daily report.
+
+**How the owner turns it on, after merge and sync:**
+
+```powershell
+cd D:\code\ccode
+pwsh -NoProfile -File .\tools\passes\register_pass_runner.ps1
+```
+
+```powershell
+Start-ScheduledTask -TaskName 'x64base Pass Runner'
+```
+

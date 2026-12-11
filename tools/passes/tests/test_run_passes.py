@@ -1,0 +1,214 @@
+#!/usr/bin/env python3
+"""Tests for tools/passes/run_passes.py (AIF-193).
+
+Pure-function tests run anywhere. The engine round trip runs only when a
+dottalkpp binary is present (DOTTALKPP_EXE, or dottalkpp/bin/dottalkpp.exe).
+Run: python -m unittest tools/passes/tests/test_run_passes.py
+"""
+from __future__ import annotations
+
+import datetime as dt
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "tools" / "passes"))
+import run_passes as rp  # noqa: E402
+
+UTC = dt.timezone.utc
+NOW = dt.datetime(2026, 12, 11, 15, 0, 0, tzinfo=UTC)
+
+
+def task(name, result=0, hours_ago=2, state="Ready", found=True):
+    last = (NOW - dt.timedelta(hours=hours_ago)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return {"Name": name, "Found": found, "State": state, "LastRun": last, "LastResult": result}
+
+
+def watch(name, kind="schedule", max_age="26", ok="0", req="yes", log_glob="", log_regex="", log_ok=""):
+    return {"TASK": name, "KIND": kind, "MAX_AGE_H": max_age, "OK_CODES": ok, "REQUIRED": req,
+            "LOG_GLOB": log_glob, "LOG_REGEX": log_regex, "LOG_OK": log_ok, "NOTE": ""}
+
+
+class Cadence(unittest.TestCase):
+    def test_never_run_is_due_now(self):
+        self.assertEqual(rp.next_due("daily", None), dt.date.min)
+
+    def test_daily_weekly_monthly_quarterly(self):
+        d = dt.date(2026, 12, 10)                       # a Thursday
+        self.assertEqual(rp.next_due("daily", d), dt.date(2026, 12, 11))
+        self.assertEqual(rp.next_due("weekly", d), dt.date(2026, 12, 17))
+        self.assertEqual(rp.next_due("weekly:mon", d), dt.date(2026, 12, 14))
+        self.assertEqual(rp.next_due("weekly:thu", d), dt.date(2026, 12, 17))   # never the same day
+        self.assertEqual(rp.next_due("monthly", dt.date(2027, 1, 31)), dt.date(2027, 2, 28))
+        self.assertEqual(rp.next_due("quarterly", dt.date(2026, 11, 30)), dt.date(2027, 2, 28))
+
+    def test_unknown_cadence_refused(self):
+        with self.assertRaises(ValueError):
+            rp.next_due("fortnightly", dt.date(2026, 12, 10))
+
+    def test_skipped_run_does_not_move_due(self):
+        cat = [{"PASS_ID": "P", "TIER": "CHECK", "CADENCE": "daily", "STATUS": "active"}]
+        runs = [{"PASS_ID": "P", "STARTED": "20261210150000", "VERDICT": "SKIPPED"}]
+        row = rp.due_table(cat, runs, dt.date(2026, 12, 11))[0]
+        self.assertTrue(row["DUE"])
+        self.assertEqual(row["NEXT_DUE"], dt.date.min)
+
+    def test_proposed_passes_are_not_listed(self):
+        cat = [{"PASS_ID": "P", "TIER": "CHECK", "CADENCE": "daily", "STATUS": "proposed"}]
+        self.assertEqual(rp.due_table(cat, [], dt.date(2026, 12, 11)), [])
+
+
+class Watch(unittest.TestCase):
+    def run_watch(self, tasks, rows, log=(None, None, [])):
+        return rp.check_watch(NOW, tasks=tasks, watch=rows, log_reader=lambda g, r: log)
+
+    def test_all_good(self):
+        v, m, s, f = self.run_watch([task("A")], [watch("A")])
+        self.assertEqual((v, f), ("OK", []))
+        self.assertIn("1 of 1", s)
+
+    def test_missing_required_task_fails_optional_is_silent(self):
+        v, _, _, f = self.run_watch([], [watch("A"), watch("B", req="no")])
+        self.assertEqual(v, "FAIL")
+        self.assertEqual([x["key"] for x in f], ["PASS.WATCH:a:missing"])
+
+    def test_bad_exit_code_fails_and_allowed_code_passes(self):
+        v, _, _, f = self.run_watch([task("A", result=1)], [watch("A")])
+        self.assertEqual(v, "FAIL")
+        self.assertTrue(f[0]["key"].endswith(":exit"))
+        v, _, _, _ = self.run_watch([task("A", result=3)], [watch("A", ok="0;3")])
+        self.assertEqual(v, "OK")
+
+    def test_running_now_is_not_a_bad_exit(self):
+        v, _, _, _ = self.run_watch([task("A", result=rp.SCHED_RUNNING)], [watch("A")])
+        self.assertEqual(v, "OK")
+
+    def test_stale_run_is_missed(self):
+        v, _, _, f = self.run_watch([task("A", hours_ago=50)], [watch("A")])
+        self.assertEqual(v, "FAIL")
+        self.assertTrue(f[0]["key"].endswith(":missed"))
+
+    def test_never_ran_is_review(self):
+        v, _, _, f = self.run_watch([task("A", result=rp.SCHED_NEVER_RAN)], [watch("A")])
+        self.assertEqual(v, "REVIEW")
+        self.assertTrue(f[0]["key"].endswith(":never-ran"))
+
+    def test_service_must_be_running(self):
+        v, _, _, f = self.run_watch([task("D", state="Ready")], [watch("D", kind="service", max_age="")])
+        self.assertEqual(v, "FAIL")
+        v, _, _, _ = self.run_watch([task("D", state="Running")], [watch("D", kind="service", max_age="")])
+        self.assertEqual(v, "OK")
+
+    def test_partial_log_fails_even_with_good_exit(self):
+        """The 2026-12-08/09 backups: the log said PARTIAL. Exit code alone must not be trusted."""
+        log = ("PARTIAL", "D:/x/run_1.log", ["push refs to private off-site repo FAILED: ref reset failed"])
+        v, _, _, f = self.run_watch([task("B")], [watch("B", log_glob="x", log_regex="r", log_ok="OK")], log)
+        self.assertEqual(v, "FAIL")
+        self.assertIn("status=PARTIAL", f[0]["text"])
+        self.assertIn("off-site", f[0]["text"])
+
+    def test_log_status_reader(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "run_1.log"
+            p.write_text("21:00 start\n21:07 push FAILED: ref reset failed\n21:08 DONE status=PARTIAL errors=1\n")
+            st, path, errs = rp.newest_log_status(str(Path(d) / "run_*.log"), r"DONE status=(\w+)")
+            self.assertEqual(st, "PARTIAL")
+            self.assertEqual(len(errs), 1)
+            self.assertEqual(rp.newest_log_status(str(Path(d) / "none_*.log"), "x"), (None, None, []))
+
+
+class Findings(unittest.TestCase):
+    F = {"key": "PASS.X:a", "severity": "REVIEW", "text": "thing"}
+
+    def test_repeat_is_one_row_and_becomes_oi_due_after_two_runs(self):
+        rows, fresh = rp.merge_findings([], "PASS.X", [self.F], NOW)
+        self.assertEqual((len(rows), len(fresh), rows[0]["STATE"]), (1, 1, "open"))
+        rows, fresh = rp.merge_findings(rows, "PASS.X", [self.F], NOW + dt.timedelta(days=1))
+        self.assertEqual((len(rows), fresh), (1, []))
+        self.assertEqual(rows[0]["SEEN_RUNS"], "2")
+        self.assertEqual(rows[0]["STATE"], "oi-due")
+        self.assertEqual(rows[0]["FIRST_SEEN"], rp.tstamp(NOW))        # never moves
+
+    def test_fail_never_becomes_oi_due(self):
+        f = dict(self.F, severity="FAIL")
+        rows, _ = rp.merge_findings([], "PASS.X", [f], NOW)
+        rows, _ = rp.merge_findings(rows, "PASS.X", [f], NOW)
+        self.assertEqual(rows[0]["STATE"], "open")
+
+    def test_cleared_finding_closes_then_ages_out_and_reopens_as_new(self):
+        rows, _ = rp.merge_findings([], "PASS.X", [self.F], NOW)
+        rows, _ = rp.merge_findings(rows, "PASS.X", [], NOW + dt.timedelta(days=1))
+        self.assertEqual(rows[0]["STATE"], "closed")
+        rows, fresh = rp.merge_findings(rows, "PASS.X", [self.F], NOW + dt.timedelta(days=2))
+        self.assertEqual((len(rows), len(fresh), rows[0]["SEEN_RUNS"]), (1, 1, "1"))
+        rows, _ = rp.merge_findings(rows, "PASS.X", [], NOW + dt.timedelta(days=3))
+        rows, _ = rp.merge_findings(rows, "PASS.X", [], NOW + dt.timedelta(days=40))
+        self.assertEqual(rows, [])
+
+    def test_other_passes_findings_untouched(self):
+        other = {"FIND_KEY": "PASS.Y:b", "PASS_ID": "PASS.Y", "STATE": "open", "SEEN_RUNS": "5",
+                 "LAST_SEEN": rp.tstamp(NOW)}
+        rows, _ = rp.merge_findings([other], "PASS.X", [], NOW)
+        self.assertEqual(rows, [other])
+
+
+class Tables(unittest.TestCase):
+    def test_real_catalog_is_valid(self):
+        cat = rp.read_catalog()
+        self.assertTrue(any(p["STATUS"] == "active" for p in cat))
+        for pid in [p["PASS_ID"] for p in cat if p["STATUS"] == "active" and p["TIER"] == "CHECK"]:
+            self.assertIn(pid, rp.CHECKS, f"{pid} is active but has no check")
+
+    def test_width_overflow_is_refused_not_truncated(self):
+        with self.assertRaises(ValueError):
+            rp.check_widths("SYSPASS", rp.SYSPASS, [{"PASS_ID": "x" * 41}])
+
+    def test_csv_flattens_memo_newlines_and_separator(self):
+        text = rp.csv_text(rp.SYSPASSRUN, [{"RUN_ID": "r", "SUMMARY": "a\nb | c"}])
+        self.assertIn("a b / c", text)
+
+    def test_tstamp_round_trip(self):
+        self.assertEqual(rp.parse_tstamp(rp.tstamp(NOW)), NOW)
+
+    def test_parse_select_counts_rows(self):
+        out = ". A | B\nx | y\n1 row(s) selected.\n"
+        self.assertEqual(rp.parse_select(out, ["A", "B"]), [{"A": "x", "B": "y"}])
+        with self.assertRaises(ValueError):
+            rp.parse_select(". A | B\nx | y\n2 row(s) selected.\n", ["A", "B"])
+
+
+def engine_exe() -> Path | None:
+    for c in (os.environ.get("DOTTALKPP_EXE"), REPO / "dottalkpp" / "bin" / "dottalkpp.exe"):
+        if c and Path(c).is_file():
+            return Path(c)
+    return None
+
+
+@unittest.skipUnless(engine_exe(), "no dottalkpp binary")
+class EngineRoundTrip(unittest.TestCase):
+    def test_append_rebuild_read(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "dottalkpp" / "data").mkdir(parents=True)
+            store = rp.Store(root, engine_exe())
+            rows = [{"RUN_ID": "r1", "PASS_ID": "PASS.X", "STARTED": rp.tstamp(NOW), "ENDED": rp.tstamp(NOW),
+                     "VERDICT": "OK", "N_FIND": "0", "METRIC": "1.50", "SUMMARY": "one, two\nthree"}]
+            store.append("SYSPASSRUN", rp.SYSPASSRUN, rows)
+            store.append("SYSPASSRUN", rp.SYSPASSRUN, [dict(rows[0], RUN_ID="r2", VERDICT="FAIL")])
+            back = store.read("SYSPASSRUN", rp.SYSPASSRUN)
+            self.assertEqual([r["RUN_ID"] for r in back], ["r1", "r2"])
+            self.assertEqual(back[0]["STARTED"], rp.tstamp(NOW))
+            self.assertEqual(back[0]["SUMMARY"], "one, two three")
+            f, _ = rp.merge_findings([], "PASS.X", [{"key": "PASS.X:a", "severity": "FAIL", "text": "t"}], NOW)
+            store.rebuild("SYSPASSFIND", rp.SYSPASSFIND, f)
+            store.rebuild("SYSPASSFIND", rp.SYSPASSFIND, f)            # swap over an existing table
+            self.assertEqual([r["FIND_KEY"] for r in store.read("SYSPASSFIND", rp.SYSPASSFIND)], ["PASS.X:a"])
+            shutil.rmtree(store.dir)
+
+
+if __name__ == "__main__":
+    unittest.main()

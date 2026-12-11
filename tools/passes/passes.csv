@@ -1,6 +1,6 @@
 PASS_ID,TIER,TITLE,CADENCE,RUNNER,ENTRY,READS,LANDS,TRIGGERS,OWNER_LANE,STATUS
-PASS.WATCH,CHECK,Did every scheduled job run and succeed,daily,script,(new) tools/passes/run_passes.py run PASS.WATCH,Task Scheduler last result; job logs; SYSPASSRUN,run-row+bbs+email,,AIF-193,proposed
-PASS.OPENITEMS,CHECK,Overdue NEXT LOOK rows in the open-items register,daily,script,tools/coordination/check_open_items.py,coordination/OPEN_ITEMS.md,run-row+report,,AIF-193,proposed
+PASS.WATCH,CHECK,Did every scheduled job run and succeed,daily,script,tools/passes/run_passes.py run PASS.WATCH,Task Scheduler last result; job logs; SYSPASSRUN,run-row+bbs+email,,AIF-193,active
+PASS.OPENITEMS,CHECK,Overdue NEXT LOOK rows in the open-items register,daily,script,tools/passes/run_passes.py run PASS.OPENITEMS (parser of tools/coordination/check_open_items.py),coordination/OPEN_ITEMS.md,run-row+report,,AIF-193,active
 PASS.MSG.CHECK,CHECK,Messaging and locale currency (registry vs store per locale),weekly:mon,script,tools/fullstack_docs/message_inventory.py drift --report-only,compiled message registry; message store,run-row+report,PASS.MSG.SERVICE,messaging,proposed
 PASS.MSG.SERVICE,SERVICE,Add missing en-US texts; draft es/fr/it; fix stale hashes; retire unreferenced ids,quarterly,member.ai.claude.cowork,(new) service pass via HANDOFF,drift JSON; sources,pr,,messaging,proposed
 PASS.CONTRACT.CHECK,CHECK,Source change matched by its contract (weekly co-change audit),weekly:mon,script,tools/reports/build_contract_change_audit.py --weekly --notify-bbs --notify-email,committed sources and contracts,run-row+report+bbs,PASS.CONTRACT.SERVICE,contracts,proposed

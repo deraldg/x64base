@@ -138,11 +138,12 @@ projects:
       Design and rulings: docs/maintenance/GENERAL_FIELD_FPT_READS_SCOPING_V1.md
       sections 8c and 8e.
     related_aif_scheduled_passes: >-
-      AIF-193 (claimed 2026-12-10, concept only): scheduled maintenance passes
+      AIF-193 (claimed 2026-12-10): scheduled maintenance passes
       over the tree and the machine -- CHECK passes (script, frequent, verdict)
       and SERVICE passes (AI or owner, rare, end in a PR). Catalog and run log
       proposed as x64 tables SYSPASS / SYSPASSRUN; tool home tools/passes/.
-      Rulings P-a..P-j open. Concept:
+      Rulings P-a..P-j given 2026-12-10, all as recommended; P1 built
+      (tools/passes/run_passes.py, PASS.WATCH, PASS.OPENITEMS). Concept:
       docs/maintenance/AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V1.md.
     related_aif_set_formatting: >-
       AIF-182 (claimed 2026-12-07, plan only): SET DATE, CENTURY, DECIMALS,
