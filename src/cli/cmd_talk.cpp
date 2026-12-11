@@ -50,8 +50,11 @@
 //   qwen3:8b (the GPU-resident tier of the SYSMODEL roster), or
 //   DOTTALK_TALK_MODEL; context 8192.
 //   AI is optional: with no server running TALK prints one line and returns.
-//   Nothing the model says is ever executed. Requires chat.invoke (owner and AI
-//   partner roles hold it today; the boot identity member.public does not).
+//   Nothing the model says is ever executed. Requires talk.local (owner ruling
+//   2026-12-11): every human role holds it, the boot identity member.public
+//   included; guests and AI partners do not (agents use daemon CHAT and
+//   chat.invoke). A catalog written before talk.local existed gets it from the
+//   owner's USER PERMS BACKFILL.
 //   In a script, the lines after a bare TALK are read by talk mode until QUIT
 //   or EXIT, as BROWSE does; then the script resumes.
 //   Transcripts (.talk files) wait for the AIF-188 T rulings.
@@ -308,9 +311,12 @@ void trim_history(std::vector<json>& turns) {
 }
 
 bool permitted() {
-    const dottalk::identity::Decision d = dottalk::identity::agent_permitted("chat.invoke");
-    if (!d.allowed()) { print_line("TALK: chat.invoke denied: " + d.reason); return false; }
-    return true;
+    const dottalk::identity::Decision d = dottalk::identity::agent_permitted("talk.local");
+    if (d.allowed()) return true;
+    print_line("TALK: talk.local denied: " + d.reason);
+    if (d.reason.find("unknown permission") != std::string::npos)
+        print_line("TALK: this identity catalog predates talk.local; the owner runs USER PERMS BACKFILL once.");
+    return false;
 }
 
 void ask(const std::string& question) {

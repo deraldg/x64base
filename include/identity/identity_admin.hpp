@@ -70,6 +70,9 @@ AdminResult remove_member(const std::string& member_key);
 AdminResult add_org(const std::string& org_key, const std::string& name);
 AdminResult bind_member_org(const std::string& member_key, const std::string& org_key);
 AdminResult backfill_orgs();
+// AIF-192: owner-gated, persisted. Adds seed permissions an existing catalog lacks
+// (e.g. talk.local) with their seed role bindings; existing permissions untouched.
+AdminResult backfill_permissions();
 
 // Owner mints/rotates an opaque login token for an AI/service member (its service-User
 // credential home is created if absent). The plaintext token is returned in out_token and
