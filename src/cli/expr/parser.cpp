@@ -11,6 +11,7 @@
 #include "cli/expr/eval.hpp"
 #include <cctype>
 #include <stdexcept>
+#include <typeinfo>
 
 using namespace dottalk::expr;
 
@@ -22,6 +23,44 @@ std::string upper_lexeme(const std::string& s) {
 }
 bool is_word(const Token& t, const char* word) {
   return t.kind == TokKind::Ident && upper_lexeme(t.lexeme) == word;
+}
+
+// Constant folding (2026-12-11, after TPC-H gaps round A). A sum, difference,
+// product or quotient of two plain number literals, and a DATE literal moved
+// by an INTERVAL, are worked out once here instead of once per row: TPC-H Q06
+// (BETWEEN 0.06 - 0.01 AND 0.06 + 0.01, DATE '1994-01-01' + INTERVAL 1 YEAR)
+// ran about twice as slow as the same query with the values written out.
+// The fold calls the same evaluator the row loop would, so the value is the
+// same; if that evaluator throws, nothing is folded and the row loop reports
+// the error as before. Only exact LitNumber and LitDate nodes fold: a field,
+// a function, a NULL or a character literal never does.
+bool is_plain_number(const Expr* e) {
+  return e && typeid(*e) == typeid(LitNumber);
+}
+bool is_date_literal(const Expr* e) {
+  return e && typeid(*e) == typeid(LitDate);
+}
+std::unique_ptr<Expr> fold_constant(std::unique_ptr<Expr> e) {
+  const RecordView none{};
+  try {
+    if (auto* a = dynamic_cast<Arith*>(e.get())) {
+      if (is_plain_number(a->lhs.get()) && is_plain_number(a->rhs.get()))
+        return std::make_unique<LitNumber>(a->evalNumber(none));
+      if (is_date_literal(a->lhs.get()) && is_plain_number(a->rhs.get()) &&
+          (a->op == ArithOp::Add || a->op == ArithOp::Sub)) {
+        const std::string d = a->evalString(none);
+        if (d.size() == 8) return std::make_unique<LitDate>(d);
+      }
+    } else if (auto* f = dynamic_cast<FunctionCall*>(e.get())) {
+      if (f->name == "GOMONTH" && f->args.size() == 2 && is_date_literal(f->args[0].get()) &&
+          is_plain_number(f->args[1].get())) {
+        const std::string d = f->evalString(none);
+        if (d.size() == 8) return std::make_unique<LitDate>(d);
+      }
+    }
+  } catch (...) {
+  }
+  return e;
 }
 } // namespace
 
@@ -170,19 +209,20 @@ std::unique_ptr<Expr> Parser::led(std::unique_ptr<Expr> left, Token op) {
           throw ParseError{"INTERVAL can only be added or subtracted"};
         const double sign = op.kind == TokKind::Minus ? -1.0 : 1.0;
         if (iv->unit == 'D') {
-          return std::make_unique<Arith>(std::move(left), op.kind == TokKind::Minus ? ArithOp::Sub : ArithOp::Add,
-                                         std::make_unique<LitNumber>(iv->amount));
+          return fold_constant(std::make_unique<Arith>(std::move(left),
+                                                       op.kind == TokKind::Minus ? ArithOp::Sub : ArithOp::Add,
+                                                       std::make_unique<LitNumber>(iv->amount)));
         }
         std::vector<std::unique_ptr<Expr>> args;
         args.push_back(std::move(left));
         args.push_back(std::make_unique<LitNumber>(sign * iv->amount * (iv->unit == 'Y' ? 12.0 : 1.0)));
-        return std::make_unique<FunctionCall>("GOMONTH", std::move(args));
+        return fold_constant(std::make_unique<FunctionCall>("GOMONTH", std::move(args)));
       }
       ArithOp a = ArithOp::Add;
       if (op.kind==TokKind::Minus) a = ArithOp::Sub;
       else if (op.kind==TokKind::Star) a = ArithOp::Mul;
       else if (op.kind==TokKind::Slash) a = ArithOp::Div;
-      return std::make_unique<Arith>(std::move(left), a, std::move(right));
+      return fold_constant(std::make_unique<Arith>(std::move(left), a, std::move(right)));
     }
     case TokKind::Eq:
     case TokKind::EqEq:

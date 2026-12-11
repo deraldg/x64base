@@ -1686,6 +1686,10 @@ bool plan_where_seek(QueryExecution& execution, const TableRef& table, const dot
             table.area->fields()[*index0].type)));
         if (type != 'N' && type != 'F' && type != 'I' && type != 'B' && type != 'Y') continue;
         const double v = number->v;
+        // A negative bound is not seeked. Until constant folding (2026-12-11)
+        // a negative was always unary minus, never a literal, so no seek has
+        // been measured on negative keys; this keeps that behaviour.
+        if (v < 0) continue;
         if (!std::isfinite(v) || seek_number_text(v).empty()) continue;
         const std::string want = up(table.area->fields()[*index0].name);
         std::string tag;
