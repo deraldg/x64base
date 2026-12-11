@@ -20,9 +20,10 @@ Tool pin: DuckDB CLI 2.0.1 (LTS). The first run downloads the `tpcds` extension 
 The script generates the data, builds the 24 tables through datarun, stops if any imported row count
 differs from what DuckDB wrote, and runs the oracle. Report: `sf0_01/proofs/oracle_report.txt`.
 
-Some TPC-DS dimension tables do not shrink with the scale factor: customer_demographics is about
-1.9 million rows, date_dim about 73,000 and time_dim 86,400 at any SF. They load in full, so SF 0.01
-is about two million rows and most of the build time is customer_demographics.
+DuckDB's dsdgen scales customer_demographics with the scale factor (19,208 rows at SF 0.01, not
+the 1.9 million of the spec's fixed size), so SF 0.01 is 278,020 rows in all. The two largest
+tables are time_dim (86,400) and date_dim (73,049), which do not shrink. Measured on Grimwood
+2026-12-10: generate 6 s, build 172 s, oracle 296 s.
 
 ## How the oracle grades
 
@@ -43,6 +44,14 @@ Timings are never pass/fail. Each one gets the four-question write-up: why is it
 fixed, can it be improved, and why do other databases do better.
 
 ## Measured so far
+
+Grimwood, 2026-12-10, real dsdgen data at SF 0.01, after the multi-key ORDER BY round: 21 of 99
+pass plus the load check, 0 fail, 78 gaps (Q72 held). Nine of those passes return no rows on
+either side (Q3, 19, 25, 29, 37, 82, 84, 85, 91): at SF 0.01 the spec's parameters select
+nothing. They prove the query parses and runs and that the engine invents no rows, but not that
+it computes the right ones, so the report labels them "PASS (empty)" and counts them apart.
+Engine run 233 s against DuckDB 28 s (both include 100 starts; DuckDB's starts are separate
+processes).
 
 Cloud, 2026-12-10, small synthetic TPC-DS-shaped data (not dsdgen data; the cloud cannot download
 DuckDB extensions), engine at Grimwood 234609633 plus the IMPORTSQL text-field fix: 10 of 99 pass

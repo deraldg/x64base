@@ -477,17 +477,18 @@ def oracle(a, bundle: Path = BUNDLE, dbname: str = "tpch.duckdb", queries=None) 
             duck_threads[t] = f"unknown ({ex})"
     per_query, open_s = {}, None
     if a.per_query:
-        # Each query alone (open + one query) minus open alone; queries that did not answer are skipped.
+        # Each query alone (open + one query) minus open alone. GAP queries are timed too (a refusal can
+        # come late, after a long join), so the slow ones show; only held queries are never sent.
         one = proofs / "oracle_one.dts"
         one.write_text("\n".join(opener + ["ECHO ==END"]) + "\n", encoding="utf-8")
         _, open_s = run_engine(a, one)
         for qid, _t, _e, sql, _d in qs:
-            if isinstance(got.get(qid), list):
+            if not str(_e).startswith("hold:"):
                 one.write_text("\n".join(opener + [f"ECHO =={qid}", "SQLSEL " + sql, "ECHO ==END"]) + "\n",
                                encoding="utf-8")
                 _, s = run_engine(a, one)
                 per_query[qid] = max(0.0, s - open_s)
-    report, npass, nfail, ngap = [], 0, 0, 0
+    report, npass, nfail, ngap, nempty = [], 0, 0, 0, 0
     duck_s = {t: 0.0 for t in settings}
     report.append(f"CORES: this machine has {os.cpu_count()} logical CPU(s).")
     report.append(f"ENGINE: {'; '.join(status) or 'SET PARALLEL status not reported'} (asked: SET PARALLEL "
@@ -526,13 +527,20 @@ def oracle(a, bundle: Path = BUNDLE, dbname: str = "tpch.duckdb", queries=None) 
             else:
                 ngap += 1
                 needs = "" if expect == "maybe" else f" (needs: {expect})"
-                report.append(f"GAP  {qid} {title}{needs}: engine {have}")
+                report.append(f"GAP  {qid} {title}{needs}: engine {have}"
+                              + (f"; engine {per_query[qid] * 1000:.0f} ms" if qid in per_query else ""))
             continue
         ok, extra, miss = rows_match([[norm(v) for v in r] for r in have], want)
         if ok:
             npass += 1
             note = "" if expect in ("run", "maybe") else " [gap closed: update its expect]"
-            report.append(f"PASS {qid} {title}: {len(want)} row(s){timing}{note}")
+            # No rows on either side proves the query ran and invented nothing, not that the engine
+            # computes the right rows: say so, and count it apart (TPC-DS at SF 0.01 has nine).
+            label = "PASS"
+            if not want:
+                label = "PASS (empty)"
+                nempty += 1
+            report.append(f"{label} {qid} {title}: {len(want)} row(s){timing}{note}")
         else:
             nfail += 1
             report.append(f"FAIL {qid} {title}: engine {len(have)} rows, duckdb {len(want)}; "
@@ -547,7 +555,12 @@ def oracle(a, bundle: Path = BUNDLE, dbname: str = "tpch.duckdb", queries=None) 
                       f"(ties at a LIMIT cut); each was graded against the '{settings[0]}' run.")
     if open_s is not None:
         report.append(f"OPEN alone (open.dts, {tag}) {open_s:.2f} s; per-query engine times exclude it")
-    report.append(f"TOTAL {npass} pass, {nfail} fail, {ngap} gap of {len(qs)}; correctness "
+        slow = sorted(per_query.items(), key=lambda kv: -kv[1])[:10]
+        report.append(f"SLOWEST engine queries (alone, minus open): "
+                      + ", ".join(f"{q} {v:.2f} s" for q, v in slow)
+                      + f"; all {len(per_query)} timed queries sum to {sum(per_query.values()):.1f} s")
+    report.append(f"TOTAL {npass} pass, {nfail} fail, {ngap} gap of {len(qs)}"
+                  f"{f' ({nempty} of the passes empty on both sides)' if nempty else ''}; correctness "
                   f"{'PASS' if nfail == 0 else 'FAIL'}; engine run (open + {len(qs)} queries) {engine_s:.1f} s; "
                   + "; ".join(f"duckdb{'' if t == 'default' else f' threads={t}'} {duck_s[t]:.1f} s" for t in settings)
                   + f" (each includes {len(qs)} CLI starts)")
@@ -564,7 +577,7 @@ def main() -> int:
     ap.add_argument("--duckdb", default="duckdb")
     ap.add_argument("--engine", help="run this dottalkpp binary with --script instead of datarun.ps1")
     ap.add_argument("--per-query", action="store_true",
-                    help="also time each answered query in its own engine run (open + query, minus open alone)")
+                    help="also time each query sent to the engine in its own run (open + query, minus open alone)")
     ap.add_argument("--engine-parallel", default="OFF",
                     help="SET PARALLEL value for the engine run: OFF (default, one core), ON, or 2..64")
     ap.add_argument("--duckdb-threads", default="default,1",
