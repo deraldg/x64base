@@ -79,7 +79,7 @@ QUERIES = [
      "AVG(l_extendedprice) AS avg_price, AVG(l_discount) AS avg_disc, COUNT(*) AS count_order "
      "FROM lineitem WHERE l_shipdate <= DATE '1998-12-01' - INTERVAL 90 DAY GROUP BY l_returnflag, l_linestatus "
      "ORDER BY l_returnflag, l_linestatus"),
-    (2, "minimum cost supplier", "correlated aggregate subquery inside a joined query",
+    (2, "minimum cost supplier", "run",
      "s.s_acctbal, s.s_name, n.n_name, p.p_partkey, p.p_mfgr, s.s_address, s.s_phone, s.s_comment "
      "FROM part AS p JOIN partsupp AS ps ON p.p_partkey = ps.ps_partkey "
      "JOIN supplier AS s ON s.s_suppkey = ps.ps_suppkey JOIN nation AS n ON s.s_nationkey = n.n_nationkey "
@@ -171,17 +171,17 @@ QUERIES = [
      "SELECT s.s_suppkey, s.s_name, s.s_address, s.s_phone, r.total_revenue FROM supplier AS s "
      "JOIN revenue0 AS r ON s.s_suppkey = r.supplier_no "
      "WHERE r.total_revenue = (SELECT MAX(total_revenue) FROM revenue0) ORDER BY s.s_suppkey"),
-    (16, "parts/supplier relationship", "NOT IN (subquery) inside a joined query",
+    (16, "parts/supplier relationship", "run",
      "p.p_brand, p.p_type, p.p_size, COUNT(DISTINCT ps.ps_suppkey) AS supplier_cnt FROM partsupp AS ps "
      "JOIN part AS p ON p.p_partkey = ps.ps_partkey WHERE p.p_brand <> 'Brand#45' "
      "AND p.p_type NOT LIKE 'MEDIUM POLISHED%' AND p.p_size IN (49, 14, 23, 45, 19, 3, 36, 9) "
      "AND ps.ps_suppkey NOT IN (SELECT s_suppkey FROM supplier WHERE s_comment LIKE '%Customer%Complaints%') "
      "GROUP BY p.p_brand, p.p_type, p.p_size ORDER BY supplier_cnt DESC, p.p_brand, p.p_type, p.p_size"),
-    (17, "small-quantity-order revenue", "correlated aggregate subquery inside a joined query",
+    (17, "small-quantity-order revenue", "run",
      "SUM(l.l_extendedprice) / 7.0 AS avg_yearly FROM lineitem AS l JOIN part AS p ON p.p_partkey = l.l_partkey "
      "WHERE p.p_brand = 'Brand#23' AND p.p_container = 'MED BOX' AND l.l_quantity < "
      "(SELECT 0.2 * AVG(l2.l_quantity) FROM lineitem AS l2 WHERE l2.l_partkey = p.p_partkey)"),
-    (18, "large volume customer", "IN (subquery) inside a joined query",
+    (18, "large volume customer", "run",
      "c.c_name, c.c_custkey, o.o_orderkey, o.o_orderdate, o.o_totalprice, SUM(l.l_quantity) AS sum_qty "
      "FROM customer AS c JOIN orders AS o ON c.c_custkey = o.o_custkey JOIN lineitem AS l ON o.o_orderkey = l.l_orderkey "
      "WHERE o.o_orderkey IN (SELECT l_orderkey FROM lineitem GROUP BY l_orderkey HAVING SUM(l_quantity) > 300) "
@@ -201,14 +201,14 @@ QUERIES = [
      "'LG PACK', 'LG PKG') AND l.l_quantity BETWEEN 20 AND 30 "
      "AND p.p_size BETWEEN 1 AND 15 AND l.l_shipmode IN ('AIR', 'AIR REG') "
      "AND l.l_shipinstruct = 'DELIVER IN PERSON')"),
-    (20, "potential part promotion", "subqueries inside a joined query",
+    (20, "potential part promotion", "run",
      "s.s_name, s.s_address FROM supplier AS s JOIN nation AS n ON s.s_nationkey = n.n_nationkey "
      "WHERE s.s_suppkey IN (SELECT ps.ps_suppkey FROM partsupp AS ps WHERE ps.ps_partkey IN "
      "(SELECT p_partkey FROM part WHERE p_name LIKE 'forest%') AND ps.ps_availqty > "
      "(SELECT 0.5 * SUM(l.l_quantity) FROM lineitem AS l WHERE l.l_partkey = ps.ps_partkey "
      "AND l.l_suppkey = ps.ps_suppkey AND l.l_shipdate >= DATE '1994-01-01' AND l.l_shipdate < DATE '1995-01-01')) "
      "AND n.n_name = 'CANADA' ORDER BY s.s_name"),
-    (21, "suppliers who kept orders waiting", "EXISTS / NOT EXISTS inside a joined query",
+    (21, "suppliers who kept orders waiting", "run",
      "s.s_name, COUNT(*) AS numwait FROM supplier AS s JOIN lineitem AS l1 ON s.s_suppkey = l1.l_suppkey "
      "JOIN orders AS o ON o.o_orderkey = l1.l_orderkey JOIN nation AS n ON s.s_nationkey = n.n_nationkey "
      "WHERE o.o_orderstatus = 'F' AND l1.l_receiptdate > l1.l_commitdate AND EXISTS "

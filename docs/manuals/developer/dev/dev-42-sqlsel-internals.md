@@ -181,8 +181,20 @@ ORDER BY or LIMIT on a set expression is refused (`:6273`; measured).
 `materialize_subquery` (`:2082`), `evaluate_sql_predicate` (`:2200`). Scalar,
 IN, NOT IN, EXISTS and NOT EXISTS, correlated or not. An uncorrelated subquery
 is evaluated once and IN probes a hash set (`:2309`); a correlated one reports
-its evaluation count. A subquery over a JOINED outer scope is refused
-(`:3512`).
+its evaluation count.
+
+**Subqueries over a joined outer query** (TPC-H gaps round B, 2026-12-11).
+`execute_join_subquery_where` splits the WHERE at top-level AND: the plain
+conditions run in the join as before, and the subquery conditions are decided
+per joined row by `evaluate_sql_predicate` (a top-level OR keeps the whole
+WHERE for that pass). An uncorrelated `col [NOT] IN (SELECT ...)` whose answer
+is numeric, NULL-free and at most 256 values runs once and becomes a literal
+list among the plain conditions, so it filters a table before the join. A
+correlated scalar aggregate (`build_aggregate_plan`) correlated only by
+`<inner column> = <outer column>` terms runs once, grouped by the inner
+columns, and each outer row looks its value up; a missing group is NULL, or 0
+for COUNT. IN is three-valued: no match against an answer holding NULL is
+UNKNOWN, so NOT IN is too. Spec SQLSEL_JOIN_SUBQUERY.
 
 **Subquery predicates combined with other conditions** (OI-078, revised
 2026-12-11). A single-table WHERE holding a subquery is split by
@@ -385,7 +397,7 @@ re-anchored to `13cde100c` by this chapter's commit.
 | Grouping | GROUP BY, HAVING, COUNT/SUM/AVG/MIN/MAX over a column or expression | `SUM(*)` and the like; unsupported aggregates | |
 | Ordering | ORDER BY multi-key, ASC/DESC, NULLS FIRST/LAST; LIMIT | ORDER BY or LIMIT on a set expression | OFFSET, TOP |
 | Sets | UNION [ALL], INTERSECT, EXCEPT | INTERSECT ALL; mismatched operands | |
-| Subqueries | scalar, IN, NOT IN, EXISTS, NOT EXISTS, correlated or not | over a joined outer scope | |
+| Subqueries | scalar, IN, NOT IN, EXISTS, NOT EXISTS, correlated or not, over one table or a join; correlated aggregates by grouped lookup | an aggregate correlated by anything but `<inner> = <outer>` | |
 | Writes | as section 4 | UPDATE/DELETE without WHERE; NULL into a non-NULL field; PRIMARY key writes; memos other than x64 `M(8)` | |
 | Planning | reported access paths; single-table WHERE seek on numeric tags (equality, range, several fields intersected); ORDER BY tag ride with LIMIT | | EXPLAIN, cost-based planning, composite (multi-field) tags, C and D field seeks |
 
