@@ -124,8 +124,8 @@ The four questions:
 **Index-driven WHERE round (2026-12-11, cloud Linux, same 100 W=1 transactions).** SQLSEL
 SELECT, UPDATE and DELETE now seek a single-field CDX/LMDB tag for a `numeric field = constant`
 term, re-check the whole WHERE on every candidate, and add the transaction's staged rows. In the
-CLI the seek runs only with `SET INDEXTXN ON`, because with it off COMMIT leaves the tags stale;
-`open.dts` sets it ON (the ODBC driver always maintains tags). Engine 4.3 -> 301 new orders per
+CLI the seek runs only with `SET INDEXTXN ON` (the default since 2026-12-11), because with it off
+COMMIT leaves the tags stale; `open.dts` sets it ON anyway (the ODBC driver always maintains tags). Engine 4.3 -> 301 new orders per
 minute (SQLite 15,198 that run), New-Order 10.6 s -> 83 ms, Delivery 35.2 s -> 357 ms, Stock-Level
 280 -> 310 ms (its range WHERE still scans); replay PASS with 0 differences, consistency 11/11.
 Still slower because a C field, a range and a multi-field key still scan, every candidate is

@@ -55,7 +55,7 @@ void cmd_REINDEX(xbase::DbArea& A, std::istringstream& args);
 void cmd_REBUILD(xbase::DbArea& A, std::istringstream& args);
 #endif
 
-// SET INDEXTXN (default OFF): transactional in-COMMIT index maintenance.
+// SET INDEXTXN (default ON since 2026-12-11): transactional in-COMMIT index maintenance.
 #include "xindex/attach.hpp"          // xindex::ensure_manager
 #include "xindex/index_manager.hpp"   // IndexManager::{isCdx,beginBulkWrite,commitBulkWrite,abortBulkWrite}
 #include "xbase/index_hooks.hpp"      // xbase::index_hooks::{capture,apply_replace}
