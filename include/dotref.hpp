@@ -170,6 +170,7 @@ inline const std::vector<Item>& catalog() {
         {"VALIDATE", "VALIDATE <path>", "Schema/sidecar validation command.", true},
         {"AREA51", "AREA51", "Developer sandbox / experimental command.", true},
         {"BBS", "BBS [USAGE|BOARDS|READ <board.key> [THREAD <id>] [LAST <n>]|POST <board.key> SUBJECT <s> BODY <t>|REPLY <post.id> BODY <t>|CLOSE <thread.id>]", "AI-BBS persistence substrate: durable boards, threads and posts as x64base DBF under data/metadata/bbs/, with RBAC and attributed authorship; board.governance projects the SYSGRANT request/approve loop (AIF-075).", true},
+        {"TALK", "TALK [USAGE|STATUS|CLEAR|MODEL <name>|<text>]", "House AI talk mode: TALK alone enters a multi-turn conversation with the local model server (127.0.0.1, cloud models refused) until QUIT or EXIT; TALK <text> asks once. Not SET TALK (AIF-192).", true},
         {"NET", "NET [USAGE|EGRESS STATUS|EGRESS OPEN [MINUTES <n>] [reason]|EGRESS CLOSE]", "NET EGRESS: read and toggle the WSL/AFB outbound egress isolation as a permissioned, audited capability (host.network.egress; Windows/mirrored-mode). Verified revocable egress isolation, not an air-gap.", true},
         {"CANARY", "CANARY [USAGE]", "Dev canary for the metadata catalog reader adapter: reads the already-open SYSCMD area and reports adapter row/distribution counts (handler cmd_CATALOGCANARY).", true},
         {"EVALDIFF", "EVALDIFF FOR <predicate>", "Compare classic DbArea and TupleRow predicate-evaluator outcomes over the same physical records without changing either evaluator.", false},
