@@ -33,6 +33,7 @@
 #include <array>
 #include <cctype>
 #include <cstdint>
+#include <cstring>   // OI-078: std::strlen in split_top_level_bool
 #include <cmath>
 #include <thread>   // PERF-2 (AIF-168): SET PARALLEL scan workers
 #include "cli/settings.hpp"   // PERF-2: Settings::parallelWorkers()
@@ -3799,11 +3800,114 @@ bool same_column_family(char left_raw, char right_raw) {
     return family(left_raw) != 0 && family(left_raw) == family(right_raw);
 }
 
+// OI-078 (2026-12-11, owner go): a WHERE holding a subquery may now combine it
+// with other conditions -- `A AND EXISTS (...)`, `EXISTS (...) AND NOT EXISTS
+// (...)`, `X IN (SELECT ...) OR Y = 1`, parentheses and NOT ( ... ) around
+// such groups. The text is split at top-level OR, then at top-level AND (the
+// AND of BETWEEN x AND y is not a split point), outside quotes and parentheses;
+// each leaf is one subquery predicate (evaluate_single_subquery_predicate, the
+// path that used to take the whole WHERE) or a plain condition. Leaves combine
+// with SQL three-valued logic; leaves with no subquery are evaluated first so a
+// FALSE (AND) or TRUE (OR) skips materializing the subquery.
+bool evaluate_single_subquery_predicate(QueryExecution& execution, const std::string& raw,
+                                        const dottalk::TupleRow& context,
+                                        SubqueryRuntime& runtime,
+                                        PredicateState& state,
+                                        std::string& error);
+
+// Split at every top-level occurrence of `kw` (AND or OR). For AND, the AND
+// that closes a top-level BETWEEN is skipped.
+std::vector<std::string> split_top_level_bool(const std::string& text, const char* kw) {
+    std::vector<std::string> parts;
+    const bool is_and = std::string(kw) == "AND";
+    std::size_t start = 0, from = 0;
+    while (true) {
+        const std::size_t hit = find_kw(text, kw, from);
+        if (hit == std::string::npos) break;
+        if (is_and) {
+            // Count top-level BETWEENs and ANDs in the current part; an odd
+            // surplus of BETWEEN means this AND belongs to it.
+            const std::string part = text.substr(start, hit - start);
+            std::size_t betweens = 0, ands = 0, at = 0;
+            while ((at = find_kw(part, "BETWEEN", at)) != std::string::npos) { ++betweens; at += 7; }
+            at = 0;
+            while ((at = find_kw(part, "AND", at)) != std::string::npos) { ++ands; at += 3; }
+            if (betweens > ands) { from = hit + 3; continue; }
+        }
+        parts.push_back(trim(text.substr(start, hit - start)));
+        start = from = hit + std::strlen(kw);
+    }
+    parts.push_back(trim(text.substr(start)));
+    return parts;
+}
+
+// True when `text` is one parenthesized group "( ... )" that is not itself a
+// subquery "(SELECT ...)".
+bool wrapped_in_group(const std::string& text) {
+    if (text.size() < 2 || text.front() != '(') return false;
+    if (matching_paren(text, 0) != text.size() - 1) return false;
+    return find_subquery_paren(text) != 0;
+}
+
 bool evaluate_sql_predicate(QueryExecution& execution, const std::string& raw,
                             const dottalk::TupleRow& context,
                             SubqueryRuntime& runtime,
                             PredicateState& state,
                             std::string& error) {
+    const std::string text = trim(raw);
+    if (find_subquery_paren(text) == std::string::npos) {
+        return evaluate_single_subquery_predicate(execution, text, context, runtime, state, error);
+    }
+    for (const char* kw : {"OR", "AND"}) {
+        const std::vector<std::string> parts = split_top_level_bool(text, kw);
+        if (parts.size() < 2) continue;
+        const bool is_or = std::string(kw) == "OR";
+        for (const auto& part : parts) {
+            if (part.empty()) {
+                error = std::string("empty condition beside ") + kw + " in '" + text + "'";
+                return false;
+            }
+        }
+        // Plain leaves first, then the subquery leaves, in written order.
+        std::vector<const std::string*> order;
+        for (const auto& part : parts) if (find_subquery_paren(part) == std::string::npos) order.push_back(&part);
+        for (const auto& part : parts) if (find_subquery_paren(part) != std::string::npos) order.push_back(&part);
+        bool unknown = false;
+        for (const std::string* part : order) {
+            PredicateState leaf = PredicateState::Error;
+            if (!evaluate_sql_predicate(execution, *part, context, runtime, leaf, error)) return false;
+            if (leaf == PredicateState::Unknown) { unknown = true; continue; }
+            if (is_or && leaf == PredicateState::True) { state = PredicateState::True; return true; }
+            if (!is_or && leaf == PredicateState::False) { state = PredicateState::False; return true; }
+        }
+        state = unknown ? PredicateState::Unknown
+                        : (is_or ? PredicateState::False : PredicateState::True);
+        return true;
+    }
+    if (wrapped_in_group(text)) {
+        return evaluate_sql_predicate(execution, text.substr(1, text.size() - 2), context, runtime,
+                                      state, error);
+    }
+    const std::string upper_text = up(text);
+    if (upper_text.rfind("NOT", 0) == 0 && text.size() > 3 &&
+        !(std::isalnum(static_cast<unsigned char>(text[3])) || text[3] == '_')) {
+        const std::string rest = trim(text.substr(3));
+        if (wrapped_in_group(rest)) {
+            PredicateState inner = PredicateState::Error;
+            if (!evaluate_sql_predicate(execution, rest, context, runtime, inner, error)) return false;
+            state = inner == PredicateState::True ? PredicateState::False
+                  : inner == PredicateState::False ? PredicateState::True : inner;
+            return true;
+        }
+    }
+    return evaluate_single_subquery_predicate(execution, text, context, runtime, state, error);
+}
+
+bool evaluate_single_subquery_predicate(QueryExecution& execution, const std::string& raw,
+                                        const dottalk::TupleRow& context,
+                                        SubqueryRuntime& runtime,
+                                        PredicateState& state,
+                                        std::string& error) {
     const std::string text = trim(raw);
     const std::string upper = up(text);
     const std::size_t sub_open = find_subquery_paren(text);
@@ -3832,10 +3936,8 @@ bool evaluate_sql_predicate(QueryExecution& execution, const std::string& raw,
     // shape BEFORE materializing the subquery. The old order materialized
     // first, so a malformed prefix paid a full inner-table pass just to be
     // refused -- measured 1146 s and 2348 s on the 5.5M fixture to say no.
-    // A refusal must cost microseconds. (Known residue: an AND-conjoined
-    // prefix whose left column RESOLVES, e.g. `X < 5 AND EXISTS (...)`, still
-    // falls to the scalar path and pays one materialization before its 1x1
-    // refusal -- conjunction support, not validation order, is that fix.)
+    // A refusal must cost microseconds. (The AND-conjoined residue noted here
+    // until 2026-12-11 is gone: evaluate_sql_predicate splits AND/OR first.)
     const std::string prefix = trim(text.substr(0, sub_open));
     const std::string upper_prefix = up(prefix);
     enum class SubqKind { Exists, NotExists, In, NotIn, Scalar };
