@@ -64,6 +64,15 @@ guard: `main`, `development`, `codex/work`, `promote/*`, `promotion/*`.
    then without `-DryRun`. It clears only the local copies that are
    byte-identical to what arrived, fast-forwards, and removes the merged lane
    worktree. Anything that differs is listed and nothing changes.
+   When the differing paths are another lane's uncommitted edits (unlanded
+   intake rows, held engine edits), run instead:
+
+       pwsh -NoProfile -File .\tools\git\Sync-SetAside.ps1 -DryRun
+
+   then without `-DryRun`. It test-merges each such file first (stops with
+   nothing changed if any would conflict), backs them up to `%TEMP%`, stashes
+   only them, runs Sync-Development, and re-applies them on top. The edits
+   stay uncommitted for their own lanes to land.
 
 Engine lanes that build in their own worktree are welcome to; the gate rows
 must then say which tree was built.
@@ -108,11 +117,11 @@ declared clone as well. Cloud threads still never run mutating git over the
 
 `main` and `development` are unrelated histories, so no PR from `development`
 into `main` can exist. Promotion keeps the staging overlay
-(`PROMOTION_PROCESS.md` section 5); its push becomes a `promote/YYYY-MM-DD`
-branch cut from `origin/main` in `C:\x64base` and a PR into `main` with the
-staging gates as the body. The role guard already permits that branch
-(`detect_branch_cut_role`). The `main` ruleset is added after that section is
-amended.
+(`PROMOTION_PROCESS.md` section 5); its push becomes a `promotion/YYYY-MM-DD`
+branch in `C:\x64base` and a PR into `main` with the staging gates as the
+body. The role guard's `staging-promotion` role permits exactly that branch
+(`staging_promotion_role`). The `main` ruleset is added once that section is
+merged.
 
 ## Codex
 

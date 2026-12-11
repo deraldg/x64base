@@ -1,0 +1,90 @@
+{
+  "generator": "tpcc_gen.py (own, TPC-C clause 4.3.3.1 rules)",
+  "w": 1,
+  "seed": 20261210,
+  "mini": false,
+  "load_ts": "2026-01-01 00:00:00",
+  "nurand_c": {
+    "C_LAST_LOAD": 109,
+    "C_LAST_RUN": 15,
+    "C_ID": 298,
+    "OL_I_ID": 1185
+  },
+  "gen_seconds": 12.4,
+  "tables": {
+    "warehouse": {
+      "rows": 1,
+      "feed_sha256": "d36d3d26b8a333f2a17c18842f63f0925f178b9bfb3bd96ecd60f2bdb7b544a5",
+      "tags": [
+        "w_id"
+      ],
+      "lmdb_mapsize_mib": 8
+    },
+    "district": {
+      "rows": 10,
+      "feed_sha256": "4535a937793de7ce2c22cf638ecccc7c57390326c4a0d690385201321993960e",
+      "tags": [
+        "d_id"
+      ],
+      "lmdb_mapsize_mib": 8
+    },
+    "customer": {
+      "rows": 30000,
+      "feed_sha256": "173fed8810dda560410f76dc5ad36a9d1779f7bf44526934f92833595f564d81",
+      "tags": [
+        "c_id",
+        "c_last"
+      ],
+      "lmdb_mapsize_mib": 11
+    },
+    "history": {
+      "rows": 30000,
+      "feed_sha256": "575aa0389027a100c61483e3c7275a2003896543539077a31928ea6aabbe3f10",
+      "tags": [
+        "h_c_id"
+      ],
+      "lmdb_mapsize_mib": 8
+    },
+    "new_order": {
+      "rows": 9000,
+      "feed_sha256": "e63c67b0ed72ffc98d9d59adfccd157f50f8ffcee5487226fb668bbe2592e504",
+      "tags": [
+        "no_o_id"
+      ],
+      "lmdb_mapsize_mib": 8
+    },
+    "orders": {
+      "rows": 30000,
+      "feed_sha256": "3a336f26a443c1880d9c6bedb9ecd7f33b7e8738aa7dcb1e63792199c36bc54c",
+      "tags": [
+        "o_id",
+        "o_c_id"
+      ],
+      "lmdb_mapsize_mib": 11
+    },
+    "order_line": {
+      "rows": 300159,
+      "feed_sha256": "690046d875db93c9d03506a264b5fed6490382bd4abb4b89d171488c37c1ea77",
+      "tags": [
+        "ol_o_id"
+      ],
+      "lmdb_mapsize_mib": 50
+    },
+    "item": {
+      "rows": 100000,
+      "feed_sha256": "5941ef8a1084a4f7fecb6e02aafef82d8b88115929b49e77147aa6051df53385",
+      "tags": [
+        "i_id"
+      ],
+      "lmdb_mapsize_mib": 18
+    },
+    "stock": {
+      "rows": 100000,
+      "feed_sha256": "c233425a67d2891c8d2b8a8b2b694c33d676e8c339444492aafec3f63a42f029",
+      "tags": [
+        "s_i_id"
+      ],
+      "lmdb_mapsize_mib": 18
+    }
+  }
+}

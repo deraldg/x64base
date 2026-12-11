@@ -26,6 +26,7 @@
 //   USER LIST
 //   USER ROLES
 //   USER PERMS
+//   USER PERMS BACKFILL  owner: add seed permissions this catalog lacks (idempotent)
 //   USER WHOAMI
 //   USER CAN <permission.key> [FOR <member.key>]
 //   USER STORE           report boot origin (SEED/DBF/DEGRADED), writability, active counts
@@ -121,6 +122,7 @@ const char* kind_name(MemberKind k) {
 void user_usage() {
     std::cout << "Usage:\n"
               << "  USER LIST | ROLES | PERMS | WHOAMI\n"
+              << "  USER PERMS BACKFILL   (owner) add seed permissions this catalog lacks\n"
               << "  USER CAN <permission.key> [FOR <member.key>]\n"
               << "                      reads grant expiry first: a lapsed grant answers DENY\n"
               << "  USER STORE          show boot origin (SEED/DBF/DEGRADED), writability, counts\n"
@@ -802,7 +804,15 @@ void cmd_USER(xbase::DbArea&, std::istringstream& iss)
     if (u == "USAGE" || u == "HELP" || u == "?") { user_usage(); return; }
     if (u == "LIST")   { list_members(s); return; }
     if (u == "ROLES")  { list_roles(s);   return; }
-    if (u == "PERMS")  { list_perms(s);   return; }
+    if (u == "PERMS")  {
+        std::string perms_sub; iss >> perms_sub;
+        if (upcase(perms_sub) == "BACKFILL") {   // AIF-192: seed permissions an old catalog lacks
+            std::cout << "USER PERMS BACKFILL: " << backfill_permissions().message << "\n";
+            return;
+        }
+        list_perms(s);
+        return;
+    }
     if (u == "WHOAMI") { user_whoami(s); return; }
     if (u == "LOGIN")   { user_login(iss); return; }
     if (u == "LOGOUT")  { std::cout << "USER LOGOUT: " << logout().message << "\n"; return; }

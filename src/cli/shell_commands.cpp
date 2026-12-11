@@ -535,6 +535,7 @@ extern "C" void register_shell_commands(xbase::XBaseEngine& eng, bool include_ui
     registry().add("USER",         [](DbArea& A, std::istringstream& S){ cmd_USER(A,S);         });
 #endif
     registry().add("BBS",          [](DbArea& A, std::istringstream& S){ cmd_BBS(A,S);          });
+    registry().add("TALK",         [](DbArea& A, std::istringstream& S){ cmd_TALK(A,S);         });
     registry().add("NET",          [](DbArea& A, std::istringstream& S){ cmd_NET(A,S);          });
     registry().add("REGRESSION",   [](DbArea& A, std::istringstream& S){ cmd_REGRESSION(A,S);  });
     registry().add("FOXHELP",      [](DbArea& A, std::istringstream& S){ cmd_FOXHELP(A,S);     });

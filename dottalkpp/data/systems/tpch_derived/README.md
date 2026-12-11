@@ -40,9 +40,54 @@ compared as multisets, with dates as YYYYMMDD and numbers within a cent.
 - **GAP**: SQLSEL refused, and the report names the SQL features the query needs. A gap is a
   lesson, not a failure. When a feature lands, the query turns PASS without any edit to the table.
 
-Timings, whether the whole run or per query with `--per-query`, are never pass/fail. Each one gets
+## Cores: a like-for-like comparison
+
+DuckDB is vectorized and uses every core by default. The engine began single-core and has not been
+tuned for many cores: `SET PARALLEL` is its only multi-core switch, it is OFF unless set (or env
+`DOTTALK_PARALLEL`), and SQLSEL spreads only the single-table filter pass over workers. Joins,
+aggregate math and sorting run on one core. So every report starts with three lines:
+
+- `CORES`: the logical CPU count of the machine.
+- `ENGINE`: the `SET PARALLEL STATUS` the run used and how many statements took parallel workers.
+- `DUCKDB`: the thread count of each DuckDB setting that was timed.
+
+Two options choose the settings:
+
+- `--engine-parallel OFF|ON|<n>` (default OFF): the `SET PARALLEL` value for the engine run.
+- `--duckdb-threads default,1` (the default): the DuckDB settings to time, a comma list of
+  `default` (all cores) and thread counts. Each setting should return the same rows. When they
+  do not (ties at a LIMIT cut, where an ORDER BY is not a total order), a NOTE line names the
+  query and it is graded against the first setting.
+
+For the full picture, run the oracle twice, once with `--engine-parallel OFF` and once with
+`--engine-parallel ON`. Then compare engine OFF with DuckDB at 1 thread, and engine ON with DuckDB
+at its default. The report rewrites `sf0_01/proofs/oracle_report.txt` each time, so copy it aside
+between runs.
+
+Three kinds of timing appear in the report:
+
+- `duckdb N ms` on each query line and the TOTAL line: one DuckDB CLI process per query, so each
+  carries a process start (about 100 to 300 ms). These runs grade correctness; their times are not
+  a fair speed comparison.
+- `in-session ... ms` and the `IN-SESSION` line (added 2026-12-10, owner question "why all of the
+  CLI restarts?"): the engine runs every query in one process with `SET TIMER ON`, and one more
+  DuckDB process per thread setting runs every query in one session with `.timer on`. These are
+  query-only times with no process starts on either side: the fair comparison. The line gives the
+  answered queries alone and every query sent to the engine, plus each side's whole-process time.
+- `--per-query`: each query in its own engine process, minus an open-only run.
+
+Time the engine with `--engine` (a copy one level under `dottalkpp\`), not through `datarun.ps1`:
+on Grimwood 2026-12-10 the same build read 23.1 s for TPC-H through datarun and 3.5 s direct.
+
+Timings, whether the whole run or per query, are never pass/fail. Each one gets
 the four-question write-up: why is it slower, can it be fixed, can it be improved, and why do
 other databases do better.
+
+Join speed round (branch claude/sqlsel-join-speed-round, 2026-12-10): cloud, Grimwood's own SF 0.01
+feeds, answered queries in-session: engine 2.23 s before, 1.07 s after (DuckDB 0.06 s all cores,
+0.05 s one thread), 9 pass, 0 fail, 14 gaps both times. Q12 0.59 -> 0.10 s (the inner side's own
+WHERE terms now filter it before the scan), Q01 0.59 -> 0.27 s (numeric SUM arguments evaluated
+by a prepared plan), Q05 0.43 -> 0.11 s (planned join order).
 
 Measured on small synthetic TPC-H-shaped data in the cloud (2026-12-10, engine be8b1b297 sources):
 8 of 22 run (Q1, 3, 5, 6, 10, 12, 14, 19), 0 fail, 14 gaps.

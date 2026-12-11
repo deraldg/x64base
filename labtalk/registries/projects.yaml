@@ -259,10 +259,11 @@ projects:
     root: D:/code/ccode/labtalk/lms
     provider_candidate: moodle
     runtime_root: D:/code/ccode/src/labtalk/lms
-    lanes: [lms_interface, message_contract, local_outbox, moodle_future]
+    lanes: [lms_interface, message_contract, local_outbox, moodle_future, lti13_tool]
     docs:
       - README.md
       - contracts/lms_message_v1.schema.json
+      - ../../docs/maintenance/X64BASE_LTI13_TOOL_SCOPING_V1.md
     notes: Local-only queue and transport contract; no endpoint, credential, student data, or live delivery is configured.
 
   - id: project.labtalk.staging

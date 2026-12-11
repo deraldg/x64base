@@ -128,7 +128,11 @@ directly onto the published history. The other two roots never touch it.
    this rule used to describe is retired; it had not run since 2026-08-09. The
    managed hook still fails closed on non-`main` staging branches unless the
    operator sets `X64BASE_ALLOW_STAGING_BRANCH=1` for an authorized
-   `promotion/*` branch.
+   `promotion/*` branch. Since 2026-12-10 that branch is how promotion
+   reaches `main`: staging pushes `promotion/YYYY-MM-DD` (role
+   `staging-promotion`: own branch only, every commit descends from
+   `origin/main` and carries no development history) and the owner merges a
+   pull request into `main` (`PROMOTION_PROCESS.md` section 5 steps 5-6).
 8. Publication remains selective: source, data and documentation all follow
    `PROMOTE.manifest`, an allow-list intersected with `git ls-files` in
    development. Nothing authorizes a blanket copy or a development-to-main

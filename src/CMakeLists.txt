@@ -671,6 +671,13 @@ if (BUILD_TESTING AND TARGET dottalkpp)
             "-DSCRIPTS=${CMAKE_SOURCE_DIR}/dottalkpp/data/scripts"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/cnx_dev43_regressions_test.cmake")
   endif()
+  # AIF-192: TALK with no model server fails cleanly, refuses cloud models,
+  # and leaves SET TALK alone. Needs no AI on the build host.
+  add_test(NAME dottalkpp_talk_mode_test
+    COMMAND "${CMAKE_COMMAND}"
+            "-DDOTTALKPP=$<TARGET_FILE:dottalkpp>"
+            "-DWORK=${CMAKE_BINARY_DIR}/test-work/talk_mode"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/talk_mode_test.cmake")
 endif()
 
 # AIF-177 WM-3 drift gate. The ODBC driver (bindings/odbc) is its own CMake

@@ -2,7 +2,34 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
-## Unreleased (after 0.3.4; version not bumped)
+## 0.3.5 nolmdb and lmdb -- 2026-12-11 (tags `odbc-v0.3.5-nolmdb`, `odbc-v0.3.5-lmdb`)
+
+Owner go 2026-12-11 PT ("go", thread "Build an SAP-style ERP test schema"),
+after the TPC-C-derived run found the 0.3.4-era driver about 17,000 times
+slower than the CLI on a two-table join.
+
+**Changed: the SQL core catches up with the CLI's SQLSEL (speed only, same
+rows).** The driver compiles the CLI's SQLSEL (`cmake/X64baseSqlselCore.cmake`),
+so a rebuild carries every SQLSEL change since 0.3.4 (7d2566031). They change
+how fast a query runs, not what it returns:
+
+- joins: hash buckets for equality joins, join-source rows read once in blocks
+  decoding only named fields, single-table WHERE conditions applied before the
+  join (two-table and multi-table, ahead of LEFT stages too), OR-implied
+  filters, multi-join rows kept as row ids, only the columns the statement
+  names, composite hash keys, and the leading INNER stages joined smallest
+  filtered table first (be8b1b29, 2f5e7a0b, 979c6787, 23460963, ed890551);
+- single-table scans and aggregates faster, hash grouping, streaming SUM/COUNT/AVG
+  (3eede403, ed890551);
+- ORDER BY: several keys, typed comparison (a C column sorts as text, so '10'
+  sorts before '9'), ordinals and select-list aliases, Top-N under LIMIT
+  (018476af). That is a visible change for a query that sorted a numeric-looking
+  C column: 0.3.4 compared such text as numbers.
+
+Measured before the rebuild (Grimwood, TPC-C-derived Stock-Level, a join of
+order_line and stock, 30,080 x 1,000 rows): 0.3.4-era driver 1,364 s per
+transaction; the CLI's SQLSEL 0.08 s.
+
 
 **Changed (lmdb flavor): LMDB indexes move to key format 3 -- REBUILD ONCE.**
 Owner ruling 2026-12-09 (AIF-186). Records with equal keys now come back in
@@ -37,6 +64,20 @@ ruling 2026-12-09).
 **Fixed: `SQL_MULT_RESULT_SETS` answers `N`.** It answered `Y`, but stacked
 statements are refused and `SQLMoreResults` is not exported: one statement and
 one result set per call. Probe `info.mult-result-sets`.
+
+**Verified** on Windows x64 (Grimwood), MSVC Release, both flavors built from
+development 0fdddb6ac, 2026-12-11 PT: `REGRESSION RUN ODBC_DRIVER` verdict PASS,
+nolmdb 240 PASS, lmdb 248 PASS, 4 expected-red each, 0 FAIL
+(`ODBC_INSPECTION_20261211-043734.md`, `ODBC_INSPECTION_20261211-043933.md`);
+driver CTest 5/5; Cascade ERP 43 row counts equal to the SQLite carrier, GL
+debit = credit = 14,794.75.
+
+**Installed-driver check (TPC-C-derived, not a TPC result):** the mini
+warehouse (1 terminal, 200 transactions, no think times) through the installed
+0.3.5 lmdb driver: replay against SQLite 0 output differences, 0 tables differ,
+PASS. 64.6 new orders per minute (TPC-C-derived), against 1.2 with the
+0.3.4-era driver on the same run; Stock-Level 61 ms per transaction (was
+1,364 s), New-Order 471 ms, Payment 164 ms, Delivery 3.96 s.
 
 ## 0.3.4 nolmdb and lmdb -- 2026-12-07 (tags `odbc-v0.3.4-nolmdb`, `odbc-v0.3.4-lmdb`)
 

@@ -170,6 +170,19 @@ AdminResult backfill_orgs() {
     return AdminResult::good("backfilled " + std::to_string(added) + " row(s) (orgs + memberships)");
 }
 
+AdminResult backfill_permissions() {
+    if (auto r = require_owner(); !r.ok) return r;
+    if (!identity_store_writable()) return AdminResult::fail("store is read-only (degraded startup)");
+
+    const int added = apply_seed_permissions(mutable_identity_store());
+    if (added == 0) return AdminResult::good("every seed permission already present; nothing to do");
+
+    std::string err;
+    if (!persist_identity_store(err))
+        return AdminResult::fail("backfilled " + std::to_string(added) + " row(s) but not persisted: " + err);
+    return AdminResult::good("backfilled " + std::to_string(added) + " row(s) (permissions + role bindings)");
+}
+
 AdminResult request_permission(const std::string& member_key, const std::string& perm_key,
                                const std::string& reason, AuthorizationId& out_id) {
     out_id = AuthorizationId{};

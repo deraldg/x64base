@@ -199,6 +199,7 @@ enum class RegressionValidator {
     SqlselCascadeOracleV1,
     SqlselNullCaseV1,
     SqlselStoredNullV1,
+    SqlselOrderByV1,
     SqlselDmlNullV1,
     NullConvertV1,
     NullIndexV1,
@@ -357,7 +358,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 117> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 118> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -901,6 +902,14 @@ constexpr std::array<RegressionSpec, 117> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::SqlselStoredNullV1
+    },
+    {
+        "SQLSEL_ORDERBY",
+        "sqlsel_orderby_regression.dts",
+        "Multi-key ORDER BY, typed comparison, Top-N and the single-table index ride (2026-12-10 round; owner card \"Go, typed comparison\"). Fifteen SQLsel row sets are compared IN ORDER with an in-run SQLite oracle over one SANDBOX x64 table and a lookup table: the aggregate path with two keys (alias then name), 1-based ordinals, and a key written as a select item's own text with different spacing; a C field holding digits sorting as TEXT ('10' < '10a' < '9') and case-sensitive ('A' < 'Z' < 'a'); N with negatives; D by its stamp; NULL lowest (first under ASC, last under DESC); Top-N under LIMIT equal to the full stable sort, ties in record order; expression projection with three keys in mixed directions; a two-table join sorted by keys from both sides. With SET ORDER TO TAG AMT active, ORDER BY AMT [DESC] LIMIT n rides the CDX/LMDB tag: backward under DESC with the tie at the cut kept in record order, forward with a WHERE, and unaffected by the area's DESCEND state; a C tag is never ridden (its keys are upper-cased) and neither is a NULLS override. The validator pins three ride lines, two materialized-sort lines for the declined rides, and two refusals (an out-of-range ordinal, a bad direction on the aggregate path). Needs an LMDB build. Self-erasing SANDBOX fixtures; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselOrderByV1
     },
     {
         "SQLSEL_DML_NULL",
@@ -1561,7 +1570,7 @@ const RegressionGroup kRegressionGroups[] = {
      "INDEX_X32 INDEX_X64 X64_METRICS SQLSEL_BUFFER_VIS NULLASSERT VARCHARRESET",
      "x32/x64 index fixtures and SQL buffer fixtures; no child processes."},
     {"SQL_QUERY", "mode routing -> select -> joins -> equivalent execution paths",
-     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
+     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
      "SQL scripts create SANDBOX fixtures; SQLite oracle supplied by the engine."},
     {"SQL_DML", "SQL mutations -> transactions -> index maintenance -> read visibility",
      "SQLSEL_DML SQLSEL_BUFFER_VIS INDEX_X64 NULLASSERT",
@@ -3267,6 +3276,56 @@ bool validate_sqlsel_stored_null(const std::string& transcript)
     }
     std::cout << "SQLSEL_STORED_NULL: PASS -- 24/24 row sets equal SQLite; refusals 2/2; "
                  "NULL aggregate split named.\n";
+    return true;
+}
+
+// Multi-key ORDER BY round (2026-12-10, owner card "Go, typed comparison").
+// Every pair is ORDERED: the order is the claim.
+bool validate_sqlsel_orderby(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 15> pairs{{
+        {"OB-S01", "OB-O01", false},  // aggregate: alias then name, both DESC
+        {"OB-S02", "OB-O02", false},  // aggregate: 1-based ordinals
+        {"OB-S03", "OB-O03", false},  // aggregate: key = a select item's text, spaced differently; Top-N
+        {"OB-S04", "OB-O04", false},  // C holding digits sorts as text, case-sensitive
+        {"OB-S05", "OB-O05", false},  // Top-N under DESC: negatives, NULL last, tie in record order
+        {"OB-S06", "OB-O06", false},  // Top-N under ASC: NULLs first
+        {"OB-S07", "OB-O07", false},  // expression projection: three keys, mixed directions
+        {"OB-S08", "OB-O08", false},  // expression projection: ordinals, Top-N
+        {"OB-S09", "OB-O09", false},  // D by its stamp, second key breaks ties
+        {"OB-S10", "OB-O10", false},  // join: keys from both tables, Top-N
+        {"OB-S11", "OB-O11", false},  // index ride backward, tie at the cut in record order
+        {"OB-S12", "OB-O12", false},  // index ride forward with a WHERE
+        {"OB-S13", "OB-O13", false},  // index ride ignores the area's DESCEND state
+        {"OB-S14", "OB-O14", false},  // a C tag is not ridden
+        {"OB-S15", "OB-O15", false},  // a NULLS override is not ridden
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_ORDERBY", pairs)) return false;
+    struct Exact { const char* fragment; std::size_t count; };
+    static constexpr std::array<Exact, 7> lines{{
+        {"SQLSEL: ORDER BY AMT DESC -- index ride on tag AMT (backward), 3 row(s) read for LIMIT 3; no sort.", 1},
+        {"SQLSEL: ORDER BY AMT ASC -- index ride on tag AMT (forward), 3 row(s) read for LIMIT 2; no sort.", 1},
+        {"SQLSEL: ORDER BY AMT ASC -- index ride on tag AMT (forward), 3 row(s) read for LIMIT 3; no sort.", 1},
+        {"SQLSEL: ORDER BY CODE ASC -- materialized sort over 8 matching row(s).", 2},
+        {"SQLSEL: ORDER BY AMT ASC NULLS LAST -- materialized sort over 8 matching row(s).", 1},
+        {"SQLSEL: ORDER BY position 9 is out of range (the select list has 2 column(s)).", 1},
+        {"SQLSEL: ORDER BY direction must be ASC or DESC (got 'SIDEWAYS').", 1},
+    }};
+    for (const Exact& line : lines) {
+        const std::size_t got = transcript_count(transcript, line.fragment);
+        if (got != line.count) {
+            std::cout << "SQLSEL_ORDERBY: FAIL -- expected " << line.count << " line(s) '"
+                      << line.fragment << "'; got " << got << ".\n";
+            return false;
+        }
+    }
+    const std::size_t rides = transcript_count(transcript, "-- index ride on tag");
+    if (rides != 3) {
+        std::cout << "SQLSEL_ORDERBY: FAIL -- expected 3 index rides; got " << rides << ".\n";
+        return false;
+    }
+    std::cout << "SQLSEL_ORDERBY: PASS -- 15/15 ordered row sets equal SQLite; 3 index rides, "
+                 "2 declined rides, 2 refusals.\n";
     return true;
 }
 
@@ -6440,6 +6499,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_null_case(transcript);
         case RegressionValidator::SqlselStoredNullV1:
             return validate_sqlsel_stored_null(transcript);
+        case RegressionValidator::SqlselOrderByV1:
+            return validate_sqlsel_orderby(transcript);
         case RegressionValidator::SqlselDmlNullV1:
             return validate_sqlsel_dml_null(transcript);
         case RegressionValidator::NullConvertV1:
