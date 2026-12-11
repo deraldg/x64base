@@ -64,7 +64,22 @@ For the full picture, run the oracle twice, once with `--engine-parallel OFF` an
 at its default. The report rewrites `sf0_01/proofs/oracle_report.txt` each time, so copy it aside
 between runs.
 
-Timings, whether the whole run or per query with `--per-query`, are never pass/fail. Each one gets
+Three kinds of timing appear in the report:
+
+- `duckdb N ms` on each query line and the TOTAL line: one DuckDB CLI process per query, so each
+  carries a process start (about 100 to 300 ms). These runs grade correctness; their times are not
+  a fair speed comparison.
+- `in-session ... ms` and the `IN-SESSION` line (added 2026-12-10, owner question "why all of the
+  CLI restarts?"): the engine runs every query in one process with `SET TIMER ON`, and one more
+  DuckDB process per thread setting runs every query in one session with `.timer on`. These are
+  query-only times with no process starts on either side: the fair comparison. The line gives the
+  answered queries alone and every query sent to the engine, plus each side's whole-process time.
+- `--per-query`: each query in its own engine process, minus an open-only run.
+
+Time the engine with `--engine` (a copy one level under `dottalkpp\`), not through `datarun.ps1`:
+on Grimwood 2026-12-10 the same build read 23.1 s for TPC-H through datarun and 3.5 s direct.
+
+Timings, whether the whole run or per query, are never pass/fail. Each one gets
 the four-question write-up: why is it slower, can it be fixed, can it be improved, and why do
 other databases do better.
 
