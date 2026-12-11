@@ -26,6 +26,18 @@ from memory.** Every `:line` cite was read at HEAD `13cde100c` (development,
 The commit that carries this chapter adds a banner to
 `src/sqlsel/CMakeLists.txt` and changes no C++ file, so no cited line moves.
 
+**Revised 2026-12-11** (sections 3 "Subqueries", 6, 9, 10 and 11) for four
+changes that landed after the chapter was written: the multi-key ORDER BY round
+and its index ride (PR 36), the index-driven WHERE seek (PR 50) with SET
+INDEXTXN on by default (PR 51), subquery predicates inside AND / OR / NOT
+(OI-078, PR 53), the hash semi-join for correlated subqueries (PR 55), and
+multi-field and range seeks (PR 56). The revised text cites functions by NAME,
+read at `28e512e1` (development, 2026-12-11) plus PR 56, because the line
+numbers above have moved; the `:line` cites elsewhere in the chapter still
+refer to `13cde100c`. The revision was measured in the cloud (Linux, LMDB
+build) and on Grimwood through the specs named in section 10; the evidence
+folder was not re-captured. Owner review of the revised sections is pending.
+
 The measurements are in `docs/manuals/developer/evidence/dev-42/`, taken on the
 Windows host (Windows 11, PowerShell 7, MSVC Release) on 2026-12-06 with
 `build\src\Release\dottalkpp.exe` (banner `ffc7c63c`, built after the last
@@ -172,6 +184,26 @@ is evaluated once and IN probes a hash set (`:2309`); a correlated one reports
 its evaluation count. A subquery over a JOINED outer scope is refused
 (`:3512`).
 
+**Subquery predicates combined with other conditions** (OI-078, revised
+2026-12-11). A single-table WHERE holding a subquery is split by
+`split_top_level_bool` at top-level OR, then at top-level AND, outside quotes
+and parentheses; the AND of a BETWEEN is not a split point. Each leaf is one
+subquery predicate (`evaluate_single_subquery_predicate`) or a plain
+condition, and the leaves are combined with SQL three-valued logic, plain
+leaves first so a false plain leaf skips the subquery. A parenthesized group
+and `NOT ( ... )` recurse. A subquery inside HAVING is still a gap.
+
+**Hash semi-join** (revised 2026-12-11). A correlated subquery is planned once
+per statement (`CorrelatedPlan` in `SubqueryRuntime`, keyed by the subquery's
+text): the inner table is read once and its WHERE compiled once. When that
+WHERE has an `inner.col = outer.col` AND term, the inner rows are bucketed by
+that column (each value filed under its text key and its number key; L fields
+are not bucketed), so each outer row tests only its bucket. The full inner
+WHERE still re-checks every candidate, and the correlated evaluation count is
+still reported per outer row. Measured on Grimwood: TPC-H-derived Q04 from
+898.7 s to 1.0 s; the pseudo-SAP Q06 shape from 47 s to under 1.4 s for its
+whole oracle.
+
 ## 4. Writes and transactions
 
 ### The DML context
@@ -267,10 +299,40 @@ the WM-2 seam ctest grades.
 
 Narrow, and stated rather than implied:
 
-- **Single-table WHERE and ORDER BY never use an index.** The scan reads every
-  record and ORDER BY always materializes and sorts; the engine's own comment
-  defers an index-ordered path (`:4266-4268`). Measured: `ORDER BY GPA ASC
-  NULLS LAST -- materialized sort over 200 matching row(s)`. OI-063.
+- **Single-table WHERE seek** (revised 2026-12-11; `plan_where_seek`,
+  `materialize_where_source`, `report_where_seek`). SELECT (file scan and
+  staged paths, aggregates included), UPDATE and DELETE read candidates from a
+  tag when a top-level AND term compares a field to a number literal:
+  - the field is N, F, I, B or Y, and has its own tag of the same name in an
+    attached, self-maintaining CDX/LMDB index (`isCdx` and
+    `maintainsIncrementally`);
+  - `field = number` seeks one key (the literal 0 is not seeked: a blank cell
+    reads 0 but is not filed under the 0 key);
+  - `field > / >= / < / <= number`, one or two bounds per field, the number on
+    either side, is one inclusive tag scan (PR 56); a range holding 0 is not
+    seeked, nor one whose candidates pass max(1000, a quarter of the table);
+  - the lists of several fields are intersected (PR 56) and read in record
+    order;
+  - the FULL WHERE still decides every row, and inside a transaction the
+    staged rows are added to the candidates;
+  - C fields are never seeked (SQL `=` folds case and trims; C tag keys are
+    upper-cased), nor D fields (OI-080), nor a negative literal (it parses as
+    unary minus);
+  - in the CLI the seek runs only under `SET INDEXTXN ON`, because with it OFF
+    a COMMIT leaves the tags unmaintained. ON is the default since PR 51
+    (`default_index_txn_enabled` in `include/cli/settings.hpp`;
+    `DOTTALK_INDEX_TXN=0` opts out). The ODBC driver maintains every tag in its
+    commit and has no such switch.
+
+  Each seek prints its access path, for example
+  `SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=2; tag=AMT, range=>9, candidates=3).`
+  Anything else keeps the full scan. Measured: TPC-C-derived W=1 on Grimwood
+  went from 2.8 to 58.8 new orders per minute with the single-field seek.
+- **ORDER BY index ride** (PR 36). With `SET ORDER TO TAG <field>` active on an
+  N/F/I/B/Y/D field, a single-table `ORDER BY <field> [DESC] LIMIT n` with the
+  default NULL placement walks the tag (backward for DESC) instead of sorting,
+  and reports the ride. A C tag is never ridden (its keys are upper-cased), nor
+  a NULLS override. Every other ORDER BY materializes and sorts.
 - **The JOIN inner side** is probed with `seek()` when its ON field is the
   ACTIVE tag of an attached CDX index (`:1483-1494`); every landed row is
   re-verified against the ON comparison, and a probe that cannot serve an
@@ -325,7 +387,7 @@ re-anchored to `13cde100c` by this chapter's commit.
 | Sets | UNION [ALL], INTERSECT, EXCEPT | INTERSECT ALL; mismatched operands | |
 | Subqueries | scalar, IN, NOT IN, EXISTS, NOT EXISTS, correlated or not | over a joined outer scope | |
 | Writes | as section 4 | UPDATE/DELETE without WHERE; NULL into a non-NULL field; PRIMARY key writes; memos other than x64 `M(8)` | |
-| Planning | reported access paths | | EXPLAIN, cost-based planning, single-table index use |
+| Planning | reported access paths; single-table WHERE seek on numeric tags (equality, range, several fields intersected); ORDER BY tag ride with LIMIT | | EXPLAIN, cost-based planning, composite (multi-field) tags, C and D field seeks |
 
 ## 10. Testing and evidence
 
@@ -337,6 +399,13 @@ cursor and refusal lines. `SQLSEL_CASCADE` (AIF-169) compares SQLsel against
 SQLite over the shipped Cascade ERP bundle, both sides selecting from the same
 sealed data. `REGRESSION SQLCONTEXT` runs the context API in-process on two
 throwaway roots.
+
+**Index use and subqueries** (revised 2026-12-11). `SQLSEL_WHERE_SEEK` (14
+row sets, 17 seek lines pinned), `SQLSEL_RANGE_SEEK` (15 row sets, 16 seek
+lines), `SQLSEL_ORDERBY` (15 row sets, the ride lines) and
+`SQLSEL_SUBQUERY_BOOL` (11 row sets, OI-078 and the semi-join) are all
+explicit-run, compared in order against an in-run SQLite oracle, and need an
+LMDB build. `INDEX_TXN` checks that COMMIT keeps the tags current.
 
 **ctests.** `dottalkpp_sqlsel_statement_result_seam_test` (WM-2: kinds,
 affected counts and SQLSTATEs from the real CLI) and `odbc_standalone_sqlsel`
@@ -358,7 +427,9 @@ by `<NAME>`; its header says so.
 
 ## 11. Known gaps
 
-1. **No index for single-table queries** (section 6; OI-063).
+1. **Single-table index use is narrow** (section 6; OI-063): numeric fields
+   with their own tag only. C and D fields, composite tags, OR, IN lists and
+   negative literals keep the scan.
 2. **The join probe is CDX-only** despite its comment (OI-064).
 3. **Stale comments in the engine**, one of which reaches readers: the
    `@dottalk.usage` notes in `src/cli/cmd_sql_select.cpp:56-57` still say a
