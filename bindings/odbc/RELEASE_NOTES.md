@@ -65,8 +65,19 @@ ruling 2026-12-09).
 statements are refused and `SQLMoreResults` is not exported: one statement and
 one result set per call. Probe `info.mult-result-sets`.
 
-**Verified:** filled in from the Grimwood regression run before the tags
-(REGRESSION RUN ODBC_DRIVER both flavors, TPC-C-derived ODBC replay).
+**Verified** on Windows x64 (Grimwood), MSVC Release, both flavors built from
+development 0fdddb6ac, 2026-12-11 PT: `REGRESSION RUN ODBC_DRIVER` verdict PASS,
+nolmdb 240 PASS, lmdb 248 PASS, 4 expected-red each, 0 FAIL
+(`ODBC_INSPECTION_20261211-043734.md`, `ODBC_INSPECTION_20261211-043933.md`);
+driver CTest 5/5; Cascade ERP 43 row counts equal to the SQLite carrier, GL
+debit = credit = 14,794.75.
+
+**Installed-driver check (TPC-C-derived, not a TPC result):** the mini
+warehouse (1 terminal, 200 transactions, no think times) through the installed
+0.3.5 lmdb driver: replay against SQLite 0 output differences, 0 tables differ,
+PASS. 64.6 new orders per minute (TPC-C-derived), against 1.2 with the
+0.3.4-era driver on the same run; Stock-Level 61 ms per transaction (was
+1,364 s), New-Order 471 ms, Payment 164 ms, Delivery 3.96 s.
 
 ## 0.3.4 nolmdb and lmdb -- 2026-12-07 (tags `odbc-v0.3.4-nolmdb`, `odbc-v0.3.4-lmdb`)
 
