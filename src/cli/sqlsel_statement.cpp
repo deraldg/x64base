@@ -3596,6 +3596,20 @@ struct SubqueryRuntime {
     // once, probed O(1) -- replaces the linear walk of the cached list (old
     // :1744) that misses paid in full (~5.5e9 compares in the aborted run).
     std::unordered_map<std::string, std::unordered_set<std::string>> in_sets;
+    // HASH SEMI-JOIN (2026-12-11, owner "go"): one plan per correlated
+    // subquery text, built on its first outer row and reused for the rest.
+    struct CorrelatedPlan {
+        QueryResult local;                       // inner table, read ONCE
+        std::vector<std::size_t> projection;
+        std::vector<dottalk::TupleColumn> columns;
+        std::string where_text;
+        std::unique_ptr<dottalk::expr::Expr> compiled;   // null: WHERE holds a subquery
+        bool hashed = false;
+        std::size_t inner_key = 0;               // position in local
+        std::string outer_key;                   // column name in the outer scope
+        std::unordered_map<std::string, std::vector<std::size_t>> buckets;
+    };
+    std::unordered_map<std::string, std::unique_ptr<CorrelatedPlan>> plans;
 };
 
 // FINDING 3 FIX: hash key that preserves value_equal's semantics EXACTLY --
@@ -3716,69 +3730,155 @@ bool materialize_subquery(QueryExecution& execution, const std::string& sql,
     from_cache = false;
     correlated_scratch = QueryResult{};
     QueryResult& result = correlated_scratch;
-
     ++runtime.correlated_evaluations;
-    const std::string query = trim(sql);
-    const std::size_t select_pos = find_kw(query, "SELECT");
-    const std::size_t from_pos = find_kw(query, "FROM", 6);
-    if (select_pos != 0 || from_pos == std::string::npos) {
-        error = "correlated subquery requires SELECT <column|*> FROM <table>";
-        return false;
-    }
-    const std::size_t where_pos = find_kw(query, "WHERE", from_pos + 4);
-    if (find_kw(query, "GROUP", from_pos + 4) != std::string::npos ||
-        find_kw(query, "HAVING", from_pos + 4) != std::string::npos ||
-        find_kw(query, "ORDER", from_pos + 4) != std::string::npos ||
-        find_kw(query, "LIMIT", from_pos + 4) != std::string::npos) {
-        error = "correlated subquery P4.7 accepts SELECT/FROM/WHERE only";
-        return false;
-    }
-    const std::string select_text = trim(query.substr(6, from_pos - 6));
-    const std::size_t from_end = where_pos == std::string::npos ? query.size() : where_pos;
-    const std::string table_text = trim(query.substr(from_pos + 4, from_end - from_pos - 4));
-    std::string where_text;
-    if (where_pos != std::string::npos) where_text = trim(query.substr(where_pos + 5));
 
-    TableRef table;
-    if (!parse_table_ref(table_text, table, error)) return false;
-    QueryResult local;
-    if (!execute_select_term(execution, "SELECT * FROM " + table_text, &local) || !local.ok) {
-        error = "could not materialize correlated subquery table '" + table.name + "'";
-        return false;
-    }
-    for (auto& column : local.columns) column.name = table.alias + "." + column.field;
-    for (auto& row : local.rows) row.columns = local.columns;
-
-    std::vector<std::size_t> projection;
-    if (select_text != "*") {
-        for (const std::string& token : split_csv(select_text)) {
-            if (!is_bare_column(token)) {
-                error = "correlated subquery projects bare columns or '*' only";
-                return false;
-            }
-            std::size_t position = 0;
-            if (!resolve_result_column(local, token, position, error)) return false;
-            projection.push_back(position);
-            result.columns.push_back(local.columns[position]);
-        }
-    } else {
-        result.columns = local.columns;
-        for (std::size_t i = 0; i < local.columns.size(); ++i) projection.push_back(i);
-    }
-
-    result.ok = true;
-    for (const auto& local_row : local.rows) {
-        dottalk::TupleRow combined = combine_scopes(local_row, outer);
-        PredicateState keep = PredicateState::True;
-        if (!where_text.empty() &&
-            !evaluate_sql_predicate(execution, where_text, combined, runtime, keep, error)) {
+    // HASH SEMI-JOIN (2026-12-11). This path used to re-read the whole inner
+    // table and recompile the WHERE for EVERY outer row: TPC-H Q04 (15,000
+    // orders x 60,000 lineitems) took 898 s on Grimwood. Now the inner table is
+    // read once and the WHERE compiled once per statement; when the WHERE has
+    // a top-level AND term `inner_col = outer_col`, inner rows are bucketed by
+    // that column (hash_join_keys: the bucket is a SUPERSET of the true
+    // matches) and each outer row is offered only its bucket. THE FULL WHERE
+    // STILL DECIDES EVERY CANDIDATE, so rows and their order are unchanged.
+    auto& plan_slot = runtime.plans[sql];
+    if (!plan_slot) {
+        auto plan = std::make_unique<SubqueryRuntime::CorrelatedPlan>();
+        const std::string query = trim(sql);
+        const std::size_t select_pos = find_kw(query, "SELECT");
+        const std::size_t from_pos = find_kw(query, "FROM", 6);
+        if (select_pos != 0 || from_pos == std::string::npos) {
+            error = "correlated subquery requires SELECT <column|*> FROM <table>";
             return false;
         }
-        if (keep != PredicateState::True) continue;
+        const std::size_t where_pos = find_kw(query, "WHERE", from_pos + 4);
+        if (find_kw(query, "GROUP", from_pos + 4) != std::string::npos ||
+            find_kw(query, "HAVING", from_pos + 4) != std::string::npos ||
+            find_kw(query, "ORDER", from_pos + 4) != std::string::npos ||
+            find_kw(query, "LIMIT", from_pos + 4) != std::string::npos) {
+            error = "correlated subquery P4.7 accepts SELECT/FROM/WHERE only";
+            return false;
+        }
+        const std::string select_text = trim(query.substr(6, from_pos - 6));
+        const std::size_t from_end = where_pos == std::string::npos ? query.size() : where_pos;
+        const std::string table_text = trim(query.substr(from_pos + 4, from_end - from_pos - 4));
+        if (where_pos != std::string::npos) plan->where_text = trim(query.substr(where_pos + 5));
+
+        TableRef table;
+        if (!parse_table_ref(table_text, table, error)) return false;
+        QueryResult& local = plan->local;
+        if (!execute_select_term(execution, "SELECT * FROM " + table_text, &local) || !local.ok) {
+            error = "could not materialize correlated subquery table '" + table.name + "'";
+            return false;
+        }
+        for (auto& column : local.columns) column.name = table.alias + "." + column.field;
+        for (auto& row : local.rows) row.columns = local.columns;
+
+        if (select_text != "*") {
+            for (const std::string& token : split_csv(select_text)) {
+                if (!is_bare_column(token)) {
+                    error = "correlated subquery projects bare columns or '*' only";
+                    return false;
+                }
+                std::size_t position = 0;
+                if (!resolve_result_column(local, token, position, error)) return false;
+                plan->projection.push_back(position);
+                plan->columns.push_back(local.columns[position]);
+            }
+        } else {
+            plan->columns = local.columns;
+            for (std::size_t i = 0; i < local.columns.size(); ++i) plan->projection.push_back(i);
+        }
+
+        if (!plan->where_text.empty() && find_subquery_paren(plan->where_text) == std::string::npos) {
+            auto compiled = dottalk::expr::compile_where(plan->where_text);
+            if (!compiled) {
+                error = "could not compile predicate '" + plan->where_text + "': " + compiled.error;
+                return false;
+            }
+            plan->compiled = std::move(compiled.program);
+            std::vector<std::pair<std::string, std::string>> pairs;
+            collect_and_equalities(plan->compiled.get(), pairs);
+            QueryResult outer_scope;
+            outer_scope.columns = outer.columns;
+            for (const auto& [a, b] : pairs) {
+                for (int flip = 0; flip < 2 && !plan->hashed; ++flip) {
+                    const std::string& in_name = flip ? b : a;
+                    const std::string& out_name = flip ? a : b;
+                    std::size_t in_pos = 0, out_pos = 0, probe = 0;
+                    std::string ignored;
+                    // The inner name must resolve ONLY inside, the outer name ONLY outside.
+                    if (!resolve_result_column(local, in_name, in_pos, ignored)) continue;
+                    if (resolve_result_column(outer_scope, in_name, probe, ignored)) continue;
+                    if (!resolve_result_column(outer_scope, out_name, out_pos, ignored)) continue;
+                    if (resolve_result_column(local, out_name, probe, ignored)) continue;
+                    if (std::toupper(static_cast<unsigned char>(local.columns[in_pos].ftype)) == 'L') continue;
+                    plan->hashed = true;
+                    plan->inner_key = in_pos;
+                    plan->outer_key = out_name;
+                }
+                if (plan->hashed) break;
+            }
+            if (plan->hashed) {
+                for (std::size_t i = 0; i < local.rows.size(); ++i) {
+                    const auto& row = local.rows[i];
+                    if (dottalk::is_null_cell(row.cell_kind(plan->inner_key))) continue;
+                    std::string text_key;
+                    std::optional<std::string> number_key;
+                    hash_join_keys(row.values[plan->inner_key], text_key, number_key);
+                    plan->buckets[text_key].push_back(i);
+                    if (number_key) plan->buckets[*number_key].push_back(i);
+                }
+            }
+        }
+        plan_slot = std::move(plan);
+    }
+    const SubqueryRuntime::CorrelatedPlan& plan = *plan_slot;
+
+    std::vector<std::size_t> candidates;
+    const std::vector<std::size_t>* scan = nullptr;
+    if (plan.hashed) {
+        QueryResult outer_scope;
+        outer_scope.columns = outer.columns;
+        std::size_t out_pos = 0;
+        std::string ignored;
+        if (resolve_result_column(outer_scope, plan.outer_key, out_pos, ignored) &&
+            !dottalk::is_null_cell(outer.cell_kind(out_pos))) {
+            std::string text_key;
+            std::optional<std::string> number_key;
+            hash_join_keys(outer.values[out_pos], text_key, number_key);
+            if (auto it = plan.buckets.find(text_key); it != plan.buckets.end())
+                candidates = it->second;
+            if (number_key) {
+                if (auto it = plan.buckets.find(*number_key); it != plan.buckets.end())
+                    candidates.insert(candidates.end(), it->second.begin(), it->second.end());
+            }
+            std::sort(candidates.begin(), candidates.end());
+            candidates.erase(std::unique(candidates.begin(), candidates.end()), candidates.end());
+        }
+        scan = &candidates;
+    }
+
+    result.columns = plan.columns;
+    result.ok = true;
+    const std::size_t n = scan ? scan->size() : plan.local.rows.size();
+    for (std::size_t k = 0; k < n; ++k) {
+        const auto& local_row = plan.local.rows[scan ? (*scan)[k] : k];
+        if (!plan.where_text.empty()) {
+            dottalk::TupleRow combined = combine_scopes(local_row, outer);
+            PredicateState keep = PredicateState::True;
+            if (plan.compiled) {
+                const PredicateVerdict verdict = evaluate_tuple_predicate(plan.compiled.get(), combined);
+                if (verdict.state == PredicateState::Error) { error = verdict.error; return false; }
+                keep = verdict.state;
+            } else if (!evaluate_sql_predicate(execution, plan.where_text, combined, runtime, keep, error)) {
+                return false;
+            }
+            if (keep != PredicateState::True) continue;
+        }
         dottalk::TupleRow projected;
         projected.columns = result.columns;
         projected.fragments = local_row.fragments;
-        for (const std::size_t position : projection) {
+        for (const std::size_t position : plan.projection) {
             projected.values.push_back(local_row.values[position]);
             projected.cell_kinds.push_back(local_row.cell_kind(position));
         }
