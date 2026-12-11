@@ -1,0 +1,90 @@
+{
+  "generator": "tpcc_gen.py (own, TPC-C clause 4.3.3.1 rules)",
+  "w": 1,
+  "seed": 20261210,
+  "mini": true,
+  "load_ts": "2026-01-01 00:00:00",
+  "nurand_c": {
+    "C_LAST_LOAD": 109,
+    "C_LAST_RUN": 15,
+    "C_ID": 298,
+    "OL_I_ID": 1185
+  },
+  "gen_seconds": 0.6,
+  "tables": {
+    "warehouse": {
+      "rows": 1,
+      "feed_sha256": "abf7660c053d5fcceee76c6d7a4f73b6a3802539ab44bb6d529944af8d247653",
+      "tags": [
+        "w_id"
+      ],
+      "lmdb_mapsize_mib": 8
+    },
+    "district": {
+      "rows": 10,
+      "feed_sha256": "a6d47b616a963672b863af3697fc1d45d13261a635516c6201de91609cf0750a",
+      "tags": [
+        "d_id"
+      ],
+      "lmdb_mapsize_mib": 8
+    },
+    "customer": {
+      "rows": 3000,
+      "feed_sha256": "18fe9741f96279c0c79abbe67e82e15a59580fe23c403770c4a499afec37ba70",
+      "tags": [
+        "c_id",
+        "c_last"
+      ],
+      "lmdb_mapsize_mib": 8
+    },
+    "history": {
+      "rows": 3000,
+      "feed_sha256": "e7028f8667606ff16a5ee40bbaa843479d9cc1f6a28d996e6b4cff856075600b",
+      "tags": [
+        "h_c_id"
+      ],
+      "lmdb_mapsize_mib": 8
+    },
+    "new_order": {
+      "rows": 900,
+      "feed_sha256": "e9a3da46049e36e6b5e9a7d7cc9acf69fa21bc0b573e9297c6e1a6c85342583b",
+      "tags": [
+        "no_o_id"
+      ],
+      "lmdb_mapsize_mib": 8
+    },
+    "orders": {
+      "rows": 3000,
+      "feed_sha256": "c6e7ab738eb0f1f2d0edd393f6a8fff34d09c34f07582b76b94685fa46eae681",
+      "tags": [
+        "o_id",
+        "o_c_id"
+      ],
+      "lmdb_mapsize_mib": 8
+    },
+    "order_line": {
+      "rows": 30080,
+      "feed_sha256": "ac0f0bf2b05830a157a4efd92f243d0032558d47ef17bf150e53de31677b5eb7",
+      "tags": [
+        "ol_o_id"
+      ],
+      "lmdb_mapsize_mib": 8
+    },
+    "item": {
+      "rows": 1000,
+      "feed_sha256": "6b9f2f7ff915eadfe7ecca0240fce34a3725a009098f7998aa810b7e594c0d3a",
+      "tags": [
+        "i_id"
+      ],
+      "lmdb_mapsize_mib": 8
+    },
+    "stock": {
+      "rows": 1000,
+      "feed_sha256": "bd2cfa127bfd4cf9bddbb8d23300bedad6fd27a8b7be9296c9d91229f9be2a92",
+      "tags": [
+        "s_i_id"
+      ],
+      "lmdb_mapsize_mib": 8
+    }
+  }
+}
