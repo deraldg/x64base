@@ -410,7 +410,7 @@ PASS.OPENITEMS OK -- 47 item(s) parked, 0 due as of 2026-12-10
 ```
 
 The backup FAIL is real and is the one ruling P-j is about: the 12-08 and 12-09
-21:00 runs both ended PARTIAL on the same off-site push. It is OI-081. The
+21:00 runs both ended PARTIAL on the same off-site push. It is OI-082. The
 bridge REVIEW is expected and clears after its first scheduled run at 21:30.
 
 A second run moved the repeated findings to `SEEN_RUNS 2` in one row each, and
