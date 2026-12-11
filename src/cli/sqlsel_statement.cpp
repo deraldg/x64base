@@ -33,6 +33,7 @@
 #include <array>
 #include <cctype>
 #include <cstdint>
+#include <iterator>  // std::back_inserter (range-seek intersection)
 #include <cstring>   // OI-078: std::strlen in split_top_level_bool
 #include <cmath>
 #include <thread>   // PERF-2 (AIF-168): SET PARALLEL scan workers
@@ -1572,17 +1573,26 @@ bool has_argless_call(const dottalk::expr::Expr* node) {
 // transaction has staged a change to is added to the candidates, and staged
 // inserts are folded in by overlay_staged_rows as before.
 struct WhereSeek {
-    std::string tag;
+    std::string tag;                     // non-empty: a seek was used (first tag)
     std::string field;
     std::string value;
+    std::string describe;                // "tag=GRP, key=2; tag=AMT, range=>9"
     std::vector<std::uint64_t> recnos;   // ascending, unique
 };
 
+// Plain decimal text (never exponent form: "100", not "1e+02") that reads
+// back as exactly v. The tag key builder parses this text like a stored field
+// value, so an exponent form would risk a mis-keyed seek. Empty = no seek.
 std::string seek_number_text(double v) {
+    if (!std::isfinite(v) || std::fabs(v) >= 1e15) return {};
     char buf[64];
-    for (int digits = 1; digits <= 15; ++digits) {
-        std::snprintf(buf, sizeof buf, "%.*g", digits, v);
-        if (std::strtod(buf, nullptr) == v) return buf;
+    for (int decimals = 0; decimals <= 15; ++decimals) {
+        std::snprintf(buf, sizeof buf, "%.*f", decimals, v);
+        if (std::strtod(buf, nullptr) == v) {
+            std::string t = buf;
+            if (t == "-0") t = "0";
+            return t;
+        }
     }
     return {};
 }
@@ -1606,16 +1616,45 @@ bool plan_where_seek(QueryExecution& execution, const TableRef& table, const dot
     } catch (...) {
         return false;
     }
+    // MULTI-FIELD AND RANGE SEEKS (2026-12-11, owner card "Combine single-field
+    // tags"). Every top-level AND term `field op number` (op = < <= = >= >, the
+    // number on either side) on a tagged N/F/I/B/Y field of this table is
+    // gathered per field: an equality gives one key; the range terms of one
+    // field merge into one [low, high] scan of its tag (bounds inclusive, so
+    // the candidates are a superset; the WHERE re-check drops the equal-to-
+    // bound rows of a strict bound). Each field's record list is read, and the
+    // lists are INTERSECTED. A range that holds 0 is not seeked (a blank
+    // numeric cell reads 0 but is not filed under the 0 key), and neither is a
+    // range whose candidates pass max(1000, a quarter of the table): reading
+    // that many rows by number costs more than the scan.
+    struct FieldWant {
+        std::size_t index0 = 0;
+        std::string tag;
+        bool has_eq = false;
+        double eq = 0.0;
+        bool has_lo = false, has_hi = false;
+        double lo = 0.0, hi = 0.0;
+        bool lo_strict = false, hi_strict = false;
+    };
+    std::vector<FieldWant> wants;
     std::vector<const Expr*> terms;
     collect_and_conjuncts(where, terms);
     for (const Expr* term : terms) {
         const auto* cmp = dynamic_cast<const Cmp*>(term);
-        if (!cmp || cmp->op != CmpOp::EQ) continue;
+        if (!cmp) continue;
+        CmpOp op = cmp->op;
+        if (op != CmpOp::EQ && op != CmpOp::LT && op != CmpOp::LE &&
+            op != CmpOp::GT && op != CmpOp::GE) continue;
         const auto* field = dynamic_cast<const FieldRef*>(cmp->lhs.get());
         const auto* number = dynamic_cast<const LitNumber*>(cmp->rhs.get());
         if (!field || !number) {
             field = dynamic_cast<const FieldRef*>(cmp->rhs.get());
             number = dynamic_cast<const LitNumber*>(cmp->lhs.get());
+            // `5 < x` reads as `x > 5`.
+            if (op == CmpOp::LT) op = CmpOp::GT;
+            else if (op == CmpOp::LE) op = CmpOp::GE;
+            else if (op == CmpOp::GT) op = CmpOp::LT;
+            else if (op == CmpOp::GE) op = CmpOp::LE;
         }
         if (!field || !number) continue;
         std::string name = field->name;
@@ -1630,52 +1669,116 @@ bool plan_where_seek(QueryExecution& execution, const TableRef& table, const dot
             table.area->fields()[*index0].type)));
         if (type != 'N' && type != 'F' && type != 'I' && type != 'B' && type != 'Y') continue;
         const double v = number->v;
-        if (!std::isfinite(v) || v == 0.0) continue;
-        const std::string text = seek_number_text(v);
-        if (text.empty()) continue;
+        if (!std::isfinite(v) || seek_number_text(v).empty()) continue;
         const std::string want = up(table.area->fields()[*index0].name);
         std::string tag;
         for (const auto& t : tags) {
             if (up(trim(t)) == want) { tag = up(trim(t)); break; }
         }
         if (tag.empty()) continue;
+        FieldWant* fw = nullptr;
+        for (auto& w : wants) if (w.index0 == *index0) fw = &w;
+        if (!fw) { wants.push_back(FieldWant{}); fw = &wants.back(); fw->index0 = *index0; fw->tag = tag; }
+        if (op == CmpOp::EQ) {
+            if (!fw->has_eq) { fw->has_eq = true; fw->eq = v; }
+        } else if (op == CmpOp::GT || op == CmpOp::GE) {
+            if (!fw->has_lo || v > fw->lo || (v == fw->lo && op == CmpOp::GT)) {
+                fw->has_lo = true; fw->lo = v; fw->lo_strict = (op == CmpOp::GT);
+            }
+        } else {
+            if (!fw->has_hi || v < fw->hi || (v == fw->hi && op == CmpOp::LT)) {
+                fw->has_hi = true; fw->hi = v; fw->hi_strict = (op == CmpOp::LT);
+            }
+        }
+    }
+    if (wants.empty()) return false;
 
-        const std::string saved = im->activeTag();
+    const std::uint64_t rec_count = static_cast<std::uint64_t>(table.area->recCount());
+    const std::uint64_t range_limit = std::max<std::uint64_t>(1000, rec_count / 4);
+    const std::string saved = im->activeTag();
+    bool any = false;
+    std::vector<std::uint64_t> result;
+    std::string describe, first_tag, first_value;
+    for (const auto& w : wants) {
+        std::string part;
         bool usable = false;
         std::vector<std::uint64_t> recnos;
         try {
-            if (im->setTag(tag) && im->activeTagMatchesField(static_cast<int>(*index0) + 1)) {
+            if (!im->setTag(w.tag) || !im->activeTagMatchesField(static_cast<int>(w.index0) + 1)) continue;
+            if (w.has_eq) {
+                if (w.eq == 0.0) continue;
+                const std::string text = seek_number_text(w.eq);
                 const xindex::Key key = im->buildActiveTagBaseKeyFromString(text);
-                if (!key.empty()) {
-                    auto cursor = im->seek(key);
-                    if (cursor) {
-                        xindex::Key landed;
-                        xindex::RecNo rec = 0;
-                        bool found = cursor->first(landed, rec);
-                        while (found && landed == key) {
-                            if (rec >= 1) recnos.push_back(static_cast<std::uint64_t>(rec));
-                            found = cursor->next(landed, rec);
-                        }
-                        usable = true;
-                    }
+                if (key.empty()) continue;
+                auto cursor = im->seek(key);
+                if (!cursor) continue;
+                xindex::Key landed;
+                xindex::RecNo rec = 0;
+                bool found = cursor->first(landed, rec);
+                while (found && landed == key) {
+                    if (rec >= 1) recnos.push_back(static_cast<std::uint64_t>(rec));
+                    found = cursor->next(landed, rec);
                 }
+                usable = true;
+                part = "tag=" + w.tag + ", key=" + text;
+                if (first_tag.empty()) { first_tag = w.tag; first_value = text; }
+            } else {
+                // A range holding 0 would miss blank cells (they read 0).
+                const bool below_zero_ok = w.has_hi && (w.hi < 0.0 || (w.hi == 0.0 && w.hi_strict));
+                const bool above_zero_ok = w.has_lo && (w.lo > 0.0 || (w.lo == 0.0 && w.lo_strict));
+                if (!below_zero_ok && !above_zero_ok) continue;
+                if (w.has_lo && w.has_hi && w.lo > w.hi) { usable = true; }
+                else {
+                    xindex::Key low, high;
+                    if (w.has_lo) low = im->buildActiveTagBaseKeyFromString(seek_number_text(w.lo));
+                    if (w.has_hi) high = im->buildActiveTagBaseKeyFromString(seek_number_text(w.hi));
+                    if ((w.has_lo && low.empty()) || (w.has_hi && high.empty())) continue;
+                    auto cursor = im->scan(low, high);
+                    if (!cursor) continue;
+                    xindex::Key landed;
+                    xindex::RecNo rec = 0;
+                    bool found = cursor->first(landed, rec);
+                    bool too_many = false;
+                    while (found) {
+                        if (rec >= 1) recnos.push_back(static_cast<std::uint64_t>(rec));
+                        if (recnos.size() > range_limit) { too_many = true; break; }
+                        found = cursor->next(landed, rec);
+                    }
+                    if (too_many) continue;
+                    usable = true;
+                }
+                part = "tag=" + w.tag + ", range=";
+                if (w.has_lo) part += std::string(w.lo_strict ? ">" : ">=") + seek_number_text(w.lo);
+                if (w.has_lo && w.has_hi) part += " ";
+                if (w.has_hi) part += std::string(w.hi_strict ? "<" : "<=") + seek_number_text(w.hi);
+                if (first_tag.empty()) { first_tag = w.tag; first_value = part; }
             }
         } catch (...) {
             usable = false;
         }
-        if (!saved.empty() && up(saved) != tag) {
-            try { (void)im->setTag(saved); } catch (...) {}
-        }
         if (!usable) continue;
         std::sort(recnos.begin(), recnos.end());
         recnos.erase(std::unique(recnos.begin(), recnos.end()), recnos.end());
-        out.tag = tag;
-        out.field = want;
-        out.value = text;
-        out.recnos = std::move(recnos);
-        return true;
+        if (!any) {
+            result = std::move(recnos);
+            any = true;
+        } else {
+            std::vector<std::uint64_t> both;
+            std::set_intersection(result.begin(), result.end(), recnos.begin(), recnos.end(),
+                                  std::back_inserter(both));
+            result = std::move(both);
+        }
+        describe += (describe.empty() ? "" : "; ") + part;
     }
-    return false;
+    if (!saved.empty()) {
+        try { if (up(saved) != up(im->activeTag())) (void)im->setTag(saved); } catch (...) {}
+    }
+    if (!any) return false;
+    out.tag = first_tag;
+    out.value = first_value;
+    out.describe = describe;
+    out.recnos = std::move(result);
+    return true;
 #else
     (void)execution; (void)table; (void)where; (void)out;
     return false;
@@ -1726,7 +1829,7 @@ bool materialize_where_source(QueryExecution& execution, const TableRef& table,
 void report_where_seek(QueryExecution& execution, const WhereSeek& seek) {
     if (seek.tag.empty()) return;
     diagnostic(execution, DiagnosticCode::Information)
-        << "SQLSEL: WHERE access path -- CDX seek (tag=" << seek.tag << ", key=" << seek.value
+        << "SQLSEL: WHERE access path -- CDX seek (" << seek.describe
         << ", candidates=" << seek.recnos.size() << ").\n";
 }
 

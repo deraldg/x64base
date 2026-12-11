@@ -204,6 +204,7 @@ enum class RegressionValidator {
     SqlselStoredNullV1,
     SqlselOrderByV1,
     SqlselWhereSeekV1,
+    SqlselRangeSeekV1,
     SqlselSubqueryBoolV1,
     SqlselDmlNullV1,
     NullConvertV1,
@@ -364,7 +365,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 120> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 121> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -935,6 +936,14 @@ constexpr std::array<RegressionSpec, 120> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::SqlselWhereSeekV1
+    },
+    {
+        "SQLSEL_RANGE_SEEK",
+        "sqlsel_range_seek_regression.dts",
+        "Multi-field and range WHERE seeks (2026-12-11 round; owner card \"Combine single-field tags\"). Every top-level AND term on an N/F/I/B/Y field with its own self-maintaining CDX/LMDB tag contributes a candidate list: `field = number` by seek, `field > / >= / < / <= number` (one or two bounds on one field, number on either side) by an inclusive tag scan; the lists are intersected and read in record order, and the full WHERE still decides every row. A range whose candidates exceed max(1000, records/4) is left to the table scan, as is a range containing 0 (blank keys). Fifteen SQLsel row sets are compared in order with an in-run SQLite oracle over one SANDBOX x64 table with tags ID, GRP, QTY and AMT and one blank QTY: two equalities intersected, equality plus range, a two-bound range, an empty range, the number on the left, two lower bounds on one field, a closed point range, an aggregate over equality plus a decimal range, a negative-only range; not seeked: a range containing 0, an OR; UPDATE and DELETE through a range and an intersection, after which the AMT tag finds the new values; inside a SQL transaction a staged update and insert moving rows INTO the range are seen, then gone after ROLLBACK. The validator pins every access-path line (sixteen seeks). Needs an LMDB build. Self-erasing SANDBOX fixture; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselRangeSeekV1
     },
     {
         "SQLSEL_SUBQUERY_BOOL",
@@ -1603,7 +1612,7 @@ const RegressionGroup kRegressionGroups[] = {
      "INDEX_X32 INDEX_X64 X64_METRICS SQLSEL_BUFFER_VIS NULLASSERT VARCHARRESET",
      "x32/x64 index fixtures and SQL buffer fixtures; no child processes."},
     {"SQL_QUERY", "mode routing -> select -> joins -> equivalent execution paths",
-     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_SUBQUERY_BOOL SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
+     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_SUBQUERY_BOOL SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
      "SQL scripts create SANDBOX fixtures; SQLite oracle supplied by the engine."},
     {"SQL_DML", "SQL mutations -> transactions -> index maintenance -> read visibility",
      "SQLSEL_DML SQLSEL_BUFFER_VIS INDEX_X64 NULLASSERT",
@@ -3368,7 +3377,7 @@ bool validate_sqlsel_where_seek(const std::string& transcript)
 {
     static constexpr std::array<SqlselOraclePair, 14> pairs{{
         {"WS-S01", "WS-O01", false},  // equality on a tagged N field
-        {"WS-S02", "WS-O02", false},  // the full WHERE narrows the candidates
+        {"WS-S02", "WS-O02", false},  // GRP = 2 AND AMT > 9: two tags intersected
         {"WS-S03", "WS-O03", false},  // number on the left; 12.5 finds 12.50
         {"WS-S04", "WS-O04", false},  // qualified name
         {"WS-S05", "WS-O05", false},  // no candidates: COUNT(*) 0
@@ -3384,8 +3393,10 @@ bool validate_sqlsel_where_seek(const std::string& transcript)
     }};
     if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_WHERE_SEEK", pairs)) return false;
     struct Exact { const char* fragment; std::size_t count; };
-    static constexpr std::array<Exact, 8> lines{{
-        {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=2, candidates=4).", 5},
+    static constexpr std::array<Exact, 9> lines{{
+        {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=2, candidates=4).", 4},
+        // WS-S02 since the 2026-12-11 range round: GRP's list intersected with AMT > 9.
+        {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=2; tag=AMT, range=>9, candidates=3).", 1},
         {"SQLSEL: WHERE access path -- CDX seek (tag=AMT, key=12.5, candidates=3).", 1},
         {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=3, candidates=2).", 1},
         {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=9, candidates=0).", 1},
@@ -3409,6 +3420,63 @@ bool validate_sqlsel_where_seek(const std::string& transcript)
     }
     std::cout << "SQLSEL_WHERE_SEEK: PASS -- 14/14 ordered row sets equal SQLite; 17 seeks, "
                  "3 statements not seeked.\n";
+    return true;
+}
+
+// Multi-field and range WHERE seeks (2026-12-11, owner card "Combine single-field tags").
+// Every pair is ORDERED: rows read through a seek must come in record order.
+bool validate_sqlsel_range_seek(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 15> pairs{{
+        {"RS-S01", "RS-O01", false},  // GRP = 2 AND QTY = 5: two equality lists intersected
+        {"RS-S02", "RS-O02", false},  // equality AND range
+        {"RS-S03", "RS-O03", false},  // two bounds on one field
+        {"RS-S04", "RS-O04", false},  // empty range
+        {"RS-S05", "RS-O05", false},  // QTY < 5 contains 0 (blank keys): not seeked
+        {"RS-S06", "RS-O06", false},  // number on the left
+        {"RS-S07", "RS-O07", false},  // two lower bounds: the tighter one wins
+        {"RS-S08", "RS-O08", false},  // closed point range
+        {"RS-S09", "RS-O09", false},  // COUNT(*) over equality AND decimal range
+        {"RS-S10", "RS-O10", false},  // OR: not seeked
+        {"RS-S11", "RS-O11", false},  // negative-only range; blank row dropped by the recheck
+        {"RS-S12", "RS-O12", false},  // after UPDATE through a range: AMT tag followed
+        {"RS-S13", "RS-O13", false},  // after DELETE through an intersection
+        {"RS-S14", "RS-O14", false},  // staged update + insert seen inside the transaction
+        {"RS-S15", "RS-O15", false},  // after ROLLBACK
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_RANGE_SEEK", pairs)) return false;
+    struct Exact { const char* fragment; std::size_t count; };
+    static constexpr std::array<Exact, 14> lines{{
+        {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=2; tag=QTY, key=5, candidates=2).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=2; tag=QTY, range=>3, candidates=4).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=QTY, range=>=3 <8, candidates=8).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=QTY, range=>100, candidates=0).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=QTY, range=>5, candidates=7).", 2},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=QTY, range=>=5 <=5, candidates=3).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=1; tag=AMT, range=>=10, candidates=2).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=QTY, range=<0, candidates=1).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=QTY, range=>=6 <=7, candidates=2).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=3; tag=QTY, range=>5, candidates=3).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=AMT, range=>20, candidates=4).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=3, candidates=1).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=ID, key=1, candidates=1).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=QTY, range=>40, candidates=0).", 2},
+    }};
+    for (const Exact& line : lines) {
+        const std::size_t got = transcript_count(transcript, line.fragment);
+        if (got != line.count) {
+            std::cout << "SQLSEL_RANGE_SEEK: FAIL -- expected " << line.count << " line(s) '"
+                      << line.fragment << "'; got " << got << ".\n";
+            return false;
+        }
+    }
+    const std::size_t seeks = transcript_count(transcript, "SQLSEL: WHERE access path -- CDX seek");
+    if (seeks != 16) {
+        std::cout << "SQLSEL_RANGE_SEEK: FAIL -- expected 16 seeks; got " << seeks << ".\n";
+        return false;
+    }
+    std::cout << "SQLSEL_RANGE_SEEK: PASS -- 15/15 ordered row sets equal SQLite; 16 seeks, "
+                 "2 statements not seeked.\n";
     return true;
 }
 
@@ -6611,6 +6679,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_orderby(transcript);
         case RegressionValidator::SqlselWhereSeekV1:
             return validate_sqlsel_where_seek(transcript);
+        case RegressionValidator::SqlselRangeSeekV1:
+            return validate_sqlsel_range_seek(transcript);
         case RegressionValidator::SqlselSubqueryBoolV1:
             return validate_sqlsel_subquery_bool(transcript);
         case RegressionValidator::SqlselDmlNullV1:
