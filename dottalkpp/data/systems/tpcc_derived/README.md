@@ -121,6 +121,16 @@ The four questions:
 - **Why are others better?** Every OLTP engine plans point access through an index first; a full
   scan is its last resort. Ours is the reverse today.
 
+**Index-driven WHERE round (2026-12-11, cloud Linux, same 100 W=1 transactions).** SQLSEL
+SELECT, UPDATE and DELETE now seek a single-field CDX/LMDB tag for a `numeric field = constant`
+term, re-check the whole WHERE on every candidate, and add the transaction's staged rows. In the
+CLI the seek runs only with `SET INDEXTXN ON`, because with it off COMMIT leaves the tags stale;
+`open.dts` sets it ON (the ODBC driver always maintains tags). Engine 4.3 -> 301 new orders per
+minute (SQLite 15,198 that run), New-Order 10.6 s -> 83 ms, Delivery 35.2 s -> 357 ms, Stock-Level
+280 -> 310 ms (its range WHERE still scans); replay PASS with 0 differences, consistency 11/11.
+Still slower because a C field, a range and a multi-field key still scan, every candidate is
+re-read whole, and every statement crosses the text pipe; composite tags and range seeks are next.
+
 Also found: the LMDB map-size formula from the TPC-H bundle (key + 24 bytes per entry, x2) ran out
 on order_line's I tag at 222,265 of 300,159 entries (MDB_MAP_FULL). Measured about 97 bytes per
 entry for an I key, so this bundle allows key + 64 bytes, x2, with a 20-byte I key. The TPC-H and

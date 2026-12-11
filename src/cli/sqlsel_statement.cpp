@@ -1343,12 +1343,14 @@ std::vector<dottalk::TupleColumn> join_source_columns(const TableRef& table) {
 } // namespace
 namespace sqlsel {
 bool table_has_staged_changes(const xbase::DbArea* area);
+std::vector<std::uint64_t> staged_recnos(const xbase::DbArea* area);
 void overlay_staged_rows(QueryExecution& execution, const TableRef& table,
                          const std::vector<dottalk::TupleColumn>& columns,
                          std::vector<dottalk::TupleRow>& rows);
 } // namespace sqlsel
 namespace {
 using sqlsel::table_has_staged_changes;
+using sqlsel::staged_recnos;
 using sqlsel::overlay_staged_rows;
 
 bool materialize_join_source(QueryExecution& execution, const TableRef& table,
@@ -1537,6 +1539,194 @@ bool has_argless_call(const dottalk::expr::Expr* node) {
     if (const auto* n = dynamic_cast<const Not*>(node)) return has_argless_call(n->inner.get());
     if (const auto* a = dynamic_cast<const Arith*>(node)) return has_argless_call(a->lhs.get()) || has_argless_call(a->rhs.get());
     return false;
+}
+
+// ---- INDEX-DRIVEN WHERE (2026-12-11, owner go "Go, as planned") ----
+//
+// Measured before this round (TPC-C-derived W=1, Grimwood): New-Order 16.1 s
+// and Delivery 51.4 s per transaction, nearly all of it point reads and
+// writes that read every row of stock (100,000) or order_line (300,159) to
+// find one or a few. A single-table SELECT, UPDATE or DELETE now asks a tag
+// for its candidate rows when the WHERE allows it, and reads only those.
+//
+// Taken only when every condition holds, else the scan runs as before:
+//   - a top-level AND term of the WHERE is `field = number` (either side),
+//     the field belongs to this table (a qualifier must name it) and is
+//     N, F, I, B or Y. Not C: SQLSEL `=` on text trims both sides and folds
+//     case unless SET CASE is on, which a padded, upper-cased tag key cannot
+//     answer exactly. Not D or L (later rounds);
+//   - the number is not zero (a blank numeric cell reads as 0 but is not
+//     filed under the 0 key) and prints exactly in at most 15 significant
+//     digits, so its decimal text and the stored text key the same;
+//   - the table has an attached LMDB-backed CDX that maintains itself on
+//     every write, with a tag named after the field and keyed on it.
+// The tag is switched to for the probe and the manager's previous tag is
+// restored after it (the with_tag_switched_ pattern the write path uses);
+// the work area's own order (SET ORDER) is not touched.
+//
+// THE INDEX ONLY NARROWS; THE FULL WHERE STILL DECIDES EVERY ROW. Candidates
+// are read in record-number order, the order the scan reads them, so a
+// result without ORDER BY comes out in the same order. Inside a SQL
+// transaction the tag cannot see staged rows, so every record this
+// transaction has staged a change to is added to the candidates, and staged
+// inserts are folded in by overlay_staged_rows as before.
+struct WhereSeek {
+    std::string tag;
+    std::string field;
+    std::string value;
+    std::vector<std::uint64_t> recnos;   // ascending, unique
+};
+
+std::string seek_number_text(double v) {
+    char buf[64];
+    for (int digits = 1; digits <= 15; ++digits) {
+        std::snprintf(buf, sizeof buf, "%.*g", digits, v);
+        if (std::strtod(buf, nullptr) == v) return buf;
+    }
+    return {};
+}
+
+bool plan_where_seek(QueryExecution& execution, const TableRef& table, const dottalk::expr::Expr* where,
+                     WhereSeek& out) {
+#if DOTTALK_HAS_XINDEX
+    using namespace dottalk::expr;
+    if (!where || !table.area) return false;
+    // A tag is only as good as the commits that kept it. The CLI's COMMIT
+    // maintains CDX/LMDB tags only under SET INDEXTXN ON (default OFF); with
+    // it OFF a SQL write leaves the tags unmaintained, so the tag is not asked.
+    // The ODBC driver (no CLI) always maintains every tag in its commit (WM-14).
+    if (execution.cli && !cli::Settings::indexTxnOn()) return false;
+    xindex::IndexManager* im = nullptr;
+    std::vector<std::string> tags;
+    try {
+        im = xindex::manager_if_attached(*table.area);
+        if (!im || !im->isCdx() || !im->maintainsIncrementally()) return false;
+        tags = im->listTags();
+    } catch (...) {
+        return false;
+    }
+    std::vector<const Expr*> terms;
+    collect_and_conjuncts(where, terms);
+    for (const Expr* term : terms) {
+        const auto* cmp = dynamic_cast<const Cmp*>(term);
+        if (!cmp || cmp->op != CmpOp::EQ) continue;
+        const auto* field = dynamic_cast<const FieldRef*>(cmp->lhs.get());
+        const auto* number = dynamic_cast<const LitNumber*>(cmp->rhs.get());
+        if (!field || !number) {
+            field = dynamic_cast<const FieldRef*>(cmp->rhs.get());
+            number = dynamic_cast<const LitNumber*>(cmp->lhs.get());
+        }
+        if (!field || !number) continue;
+        std::string name = field->name;
+        const auto dot = name.rfind('.');
+        if (dot != std::string::npos) {
+            if (!qualifier_matches(table, name.substr(0, dot))) continue;
+            name = name.substr(dot + 1);
+        }
+        const auto index0 = field_index_ci(*table.area, name);
+        if (!index0) continue;
+        const char type = static_cast<char>(std::toupper(static_cast<unsigned char>(
+            table.area->fields()[*index0].type)));
+        if (type != 'N' && type != 'F' && type != 'I' && type != 'B' && type != 'Y') continue;
+        const double v = number->v;
+        if (!std::isfinite(v) || v == 0.0) continue;
+        const std::string text = seek_number_text(v);
+        if (text.empty()) continue;
+        const std::string want = up(table.area->fields()[*index0].name);
+        std::string tag;
+        for (const auto& t : tags) {
+            if (up(trim(t)) == want) { tag = up(trim(t)); break; }
+        }
+        if (tag.empty()) continue;
+
+        const std::string saved = im->activeTag();
+        bool usable = false;
+        std::vector<std::uint64_t> recnos;
+        try {
+            if (im->setTag(tag) && im->activeTagMatchesField(static_cast<int>(*index0) + 1)) {
+                const xindex::Key key = im->buildActiveTagBaseKeyFromString(text);
+                if (!key.empty()) {
+                    auto cursor = im->seek(key);
+                    if (cursor) {
+                        xindex::Key landed;
+                        xindex::RecNo rec = 0;
+                        bool found = cursor->first(landed, rec);
+                        while (found && landed == key) {
+                            if (rec >= 1) recnos.push_back(static_cast<std::uint64_t>(rec));
+                            found = cursor->next(landed, rec);
+                        }
+                        usable = true;
+                    }
+                }
+            }
+        } catch (...) {
+            usable = false;
+        }
+        if (!saved.empty() && up(saved) != tag) {
+            try { (void)im->setTag(saved); } catch (...) {}
+        }
+        if (!usable) continue;
+        std::sort(recnos.begin(), recnos.end());
+        recnos.erase(std::unique(recnos.begin(), recnos.end()), recnos.end());
+        out.tag = tag;
+        out.field = want;
+        out.value = text;
+        out.recnos = std::move(recnos);
+        return true;
+    }
+    return false;
+#else
+    (void)execution; (void)table; (void)where; (void)out;
+    return false;
+#endif
+}
+
+// INDEX-DRIVEN WHERE: materialize_join_source for one table under a WHERE.
+// When plan_where_seek finds a usable tag, only its candidate records and the
+// records this transaction has staged a change to are read (ascending record
+// number, deleted records skipped, as the scan does); staged rows are folded
+// in exactly as materialize_join_source folds them. Otherwise the whole table
+// is read. `seek` reports what was used (empty tag: the scan ran).
+bool materialize_where_source(QueryExecution& execution, const TableRef& table,
+                              const std::vector<dottalk::TupleColumn>& columns,
+                              const dottalk::expr::Expr* where,
+                              std::vector<dottalk::TupleRow>& rows,
+                              std::string& error, WhereSeek& seek) {
+    seek = WhereSeek{};
+    if (!plan_where_seek(execution, table, where, seek)) {
+        seek = WhereSeek{};
+        return materialize_join_source(execution, table, columns, rows, error);
+    }
+    std::vector<std::uint64_t> recnos = seek.recnos;
+    const std::vector<std::uint64_t> staged = staged_recnos(table.area);
+    recnos.insert(recnos.end(), staged.begin(), staged.end());
+    std::sort(recnos.begin(), recnos.end());
+    recnos.erase(std::unique(recnos.begin(), recnos.end()), recnos.end());
+    const std::uint64_t count = static_cast<std::uint64_t>(table.area->recCount());
+    const auto focus = execution.cli ? execution.cli->focus_area(*table.area) : nullptr;
+    SourceRowReader reader(execution, *table.area);
+    for (const std::uint64_t recno : recnos) {
+        if (recno < 1 || recno > count) continue;   // a staged insert: the overlay adds it
+        std::vector<std::string> values;
+        std::vector<bool> nulls;
+        if (!reader.read_at(recno, values, &nulls) || table.area->isDeleted()) continue;
+        dottalk::TupleRow row;
+        row.columns = columns;
+        row.values = std::move(values);
+        row.cell_kinds = kinds_from_nulls(nulls, row.values.size());
+        row.fragments.push_back({-1, recno, dottalk::TupleSourceKind::DBF,
+                                 false, "SQLSEL:" + table.alias});
+        rows.push_back(std::move(row));
+    }
+    overlay_staged_rows(execution, table, columns, rows);
+    return true;
+}
+
+void report_where_seek(QueryExecution& execution, const WhereSeek& seek) {
+    if (seek.tag.empty()) return;
+    diagnostic(execution, DiagnosticCode::Information)
+        << "SQLSEL: WHERE access path -- CDX seek (tag=" << seek.tag << ", key=" << seek.value
+        << ", candidates=" << seek.recnos.size() << ").\n";
 }
 
 // Which source a field name reads, resolved the way CiIndex resolves it over
@@ -5442,8 +5632,11 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
         std::vector<dottalk::TupleRow> visible_rows;
         {
             const auto focus = execution.cli ? execution.cli->focus_area(*area) : nullptr;
-            (void)materialize_join_source(execution, visible, visible_columns, visible_rows,
-                                          scan_error);
+            WhereSeek seek;
+            (void)materialize_where_source(execution, visible, visible_columns,
+                                           subquery_where ? nullptr : pred.get(),
+                                           visible_rows, scan_error, seek);
+            report_where_seek(execution, seek);
         }
         const auto field_slot = [&](const std::string& name) -> long long {
             const std::string want = up(name);
@@ -5603,8 +5796,20 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
         // disclaims result order without ORDER BY, and the serial loop's own
         // monotonic-recno guard (next <= prev breaks the walk) already binds
         // it to the same physical universe.
+        // INDEX-DRIVEN WHERE (2026-12-11): decided before the parallel pass
+        // and the index ride; when a tag gives the candidates, the serial
+        // walk below visits only them (in record-number order) and neither
+        // the parallel pass nor the ride runs.
+        WhereSeek where_seek;
+        bool seek_on = false;
+        if (scan_error.empty() && pred && !subquery_where) {
+            TableRef seek_table = single_table;
+            seek_table.area = area;
+            seek_on = plan_where_seek(execution, seek_table, pred.get(), where_seek);
+            if (seek_on) report_where_seek(execution, where_seek);
+        }
         bool parallel_done = false;
-        if (scan_error.empty()) {
+        if (scan_error.empty() && !seek_on) {
             const int requested = execution.parallel_workers;
             if (requested >= 2) {
                 const int64_t rec_count = static_cast<int64_t>(area->recCount());
@@ -5813,7 +6018,7 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
         // The tag's own ASCEND/DESCEND state does not matter: the ride walks
         // forward for ASC and backward for DESC.
         std::unique_ptr<xindex::Cursor> ride;
-        if (!parallel_done && scan_error.empty() && execution.cli && !count_star &&
+        if (!seek_on && !parallel_done && scan_error.empty() && execution.cli && !count_star &&
             !select_distinct && limit_n >= 0 && !order_field.empty() && !subquery_where) {
             try {
                 const int field1 = xfg::resolve_field_index_std(*area, order_field) + 1;
@@ -5836,6 +6041,8 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
         bool ok = false;
         if (ride_on) {
             ok = area->recCount() > 0;
+        } else if (seek_on) {
+            ok = scan_error.empty() && area->recCount() > 0;
         } else if (!parallel_done && scan_error.empty()) {
             if (raw_walk) {
                 raw_cursor.emplace(*area);
@@ -5970,6 +6177,19 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
                     std::reverse(matches.begin() + static_cast<std::ptrdiff_t>(run_start), matches.end());
                 }
                 ride_stopped_early = stopped;
+                ok = false;   // the sequential walk below is not run
+            }
+            if (seek_on && ok) {
+                // INDEX-DRIVEN WHERE: the tag's candidates, ascending record
+                // number -- the order the sequential walk would meet them.
+                for (const std::uint64_t rec : where_seek.recnos) {
+                    if (rec < 1 || static_cast<int64_t>(rec) > rec_count) continue;
+                    bool positioned = false;
+                    try {
+                        positioned = raw_walk ? area->gotoRec64Raw(rec) : area->gotoRec64(rec);
+                    } catch (...) { positioned = false; }
+                    if (positioned && !visit_current(static_cast<int64_t>(rec))) break;
+                }
                 ok = false;   // the sequential walk below is not run
             }
             for (;ok;) {
@@ -7503,13 +7723,30 @@ void refuse_staged_statement(const char* verb, bool implicit_scope, bool undone,
 }
 
 bool materialize_dml_source(const TableRef& table,
+                            const dottalk::expr::Expr* where,
                             std::vector<dottalk::TupleRow>& rows,
                             std::string& error) {
     const auto columns = join_source_columns(table);
     auto execution = dml_execution();
     // WM-5: materialize_join_source now folds this transaction's staged rows
     // in itself (overlay_staged_rows, below), for SELECT as well as for DML.
-    return materialize_join_source(execution, table, columns, rows, error);
+    // INDEX-DRIVEN WHERE (2026-12-11): a seekable WHERE reads only the tag's
+    // candidates and this transaction's staged records; the caller's full
+    // WHERE still decides every row.
+    WhereSeek seek;
+    const bool ok = materialize_where_source(execution, table, columns, where, rows, error, seek);
+    report_where_seek(execution, seek);
+    return ok;
+}
+
+std::vector<std::uint64_t> staged_recnos(const xbase::DbArea* area) {
+    std::vector<std::uint64_t> out;
+    const SqlEnlistment* enlisted = area ? enlistment_for(area) : nullptr;
+    if (!enlisted || enlisted->area0 < 0) return out;
+    const auto& changes = dottalk::table::get_tb_const(enlisted->area0).changes;
+    for (auto it = changes.begin(); it != changes.end(); it = changes.upper_bound(it->first))
+        out.push_back(it->first);
+    return out;
 }
 
 bool table_has_staged_changes(const xbase::DbArea* area) {
@@ -7872,7 +8109,7 @@ bool execute_update_statement(const std::string& statement) {
     }
     const auto restore = dml_restore_cursors();
     std::vector<dottalk::TupleRow> rows;
-    if (!materialize_dml_source(table, rows, error)) {
+    if (!materialize_dml_source(table, predicate.program.get(), rows, error)) {
         if (implicit_scope) rollback_sql_transaction(error.c_str());
         dml_error(error_code) << "SQLSEL: UPDATE refused -- " << error << ".\n";
         return true;
@@ -7961,7 +8198,7 @@ bool execute_delete_statement(const std::string& statement) {
     }
     const auto restore = dml_restore_cursors();
     std::vector<dottalk::TupleRow> rows;
-    if (!materialize_dml_source(table, rows, error)) {
+    if (!materialize_dml_source(table, predicate.program.get(), rows, error)) {
         if (implicit_scope) rollback_sql_transaction(error.c_str());
         dml_error(error_code) << "SQLSEL: DELETE refused -- " << error << ".\n";
         return true;
