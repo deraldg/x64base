@@ -77,6 +77,17 @@ AdminResult backfill_orgs();
 // no memorized password, and "lost token" = owner reissues.
 AdminResult issue_token(const std::string& member_key, std::string& out_token);
 
+// AIF-191 (owner 2026-12-10): the owner invites a member to set their OWN password. A
+// one-time setup code (10 characters, shown once, in out_code) is stored hashed in place
+// of the member's credential, expiring after `hours` (default 72). It replaces any earlier
+// password or invite. The first console login with the code authenticates the member with
+// session_must_set_password() true; the CLI then has them choose a password, and setting
+// it burns the code. Refused over a socket and once expired. The owner never chooses or
+// sees the member's password.
+AdminResult issue_invite(const std::string& member_key, std::uint64_t hours, std::string& out_code);
+inline constexpr std::uint64_t kDefaultInviteHours = 72;
+bool session_must_set_password();
+
 // --- Session authentication (2d) -----------------------------------------------
 // A session has a PRINCIPAL (the authenticated identity, set by login) and an ACTING
 // member (the effective identity used for every permission check). Boot default is the

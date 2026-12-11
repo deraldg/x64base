@@ -20,6 +20,7 @@
 //   G5  APH-5: a seeded catalog saved to DBF reloads with identical row counts
 //   G6  an unreadable catalog boots DegradedSeed + read-only and is left byte-identical
 //   G7  a human admitted by the owner can be given a password and log in (AIF-191)
+//   G8  USER INVITE: a one-time setup code lets the member choose their own password (AIF-191)
 // Build BY NAME (build.ps1 does not build it); registered with ctest when BUILD_TESTING.
 
 #include "identity/identity_admin.hpp"
@@ -27,6 +28,7 @@
 #include "identity/identity_dbf_store.hpp"
 #include "common/path_state.hpp"
 
+#include <cctype>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -123,6 +125,27 @@ int main() {
     check(hl.ok && session_authenticated(), "G7 the admitted human could not log in: " + hl.message);
     logout();
     check(!login("member.g7.human", "wrong", LoginChannel::Console).ok, "G7 a wrong password was accepted");
+
+    // G8: USER INVITE -- the member sets their own password with a one-time setup code.
+    check(login(owner, "", LoginChannel::Console).ok, "G8 owner re-login failed");
+    std::string code;
+    const AdminResult inv = issue_invite("member.g7.human", 0, code);
+    check(inv.ok && code.size() == 11 && code[5] == '-', "G8 USER INVITE failed or code malformed: " + inv.message);
+    std::string agent_code;
+    check(!issue_invite("member.ai.claude.cowork", 0, agent_code).ok, "G8 an agent was given a setup code");
+    check(save_catalog().ok, "G8 catalog with a pending invite did not save (CRED width?)");
+    logout();
+    check(!login("member.g7.human", "g7-secret", LoginChannel::Console).ok, "G8 the old password survived the invite");
+    check(!login("member.g7.human", code, LoginChannel::Socket).ok, "G8 a setup code was accepted over a socket");
+    std::string lower = code; for (auto& c : lower) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    const AdminResult cl = login("member.g7.human", lower, LoginChannel::Console);
+    check(cl.ok && session_must_set_password(), "G8 setup-code login failed or did not demand a password: " + cl.message);
+    check(set_password("member.g7.human", "own-choice-1").ok, "G8 the member could not set their own password");
+    check(!session_must_set_password(), "G8 the session still demands a password after one was set");
+    logout();
+    check(!login("member.g7.human", code, LoginChannel::Console).ok, "G8 a setup code worked twice");
+    check(login("member.g7.human", "own-choice-1", LoginChannel::Console).ok, "G8 the member's own password did not log in");
+    logout();
 
     // G5: APH-5 round-trip through the library, no session involved.
     {

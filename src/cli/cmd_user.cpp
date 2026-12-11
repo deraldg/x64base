@@ -42,6 +42,7 @@
 //   USER DELETE <member.key>
 //   USER LOGIN <member.key> [secret] | LOGOUT
 //   USER PASSWD <member.key> [secret] | TOKEN <member.key> [SHOW]
+//   USER INVITE <member.key> [HOURS n]   owner: one-time setup code; the person sets their own password
 //   USER AS [member.key] | ENFORCE <permission.key>
 //   USER SAVE            owner: write the identity catalog to its DBF home (data/metadata/identity)
 //   USER LOAD [dir]      read the identity catalog back from DBF (report only)
@@ -135,6 +136,8 @@ void user_usage() {
               << "  USER LOGIN <member.key> [secret] | LOGOUT | PASSWD <member.key> [secret]\n"
               << "                      omit the secret at a console: it is asked with echo off\n"
               << "  USER TOKEN <member.key> [SHOW]   owner rotates a token into its token file (SHOW prints it)\n"
+              << "  USER INVITE <member.key> [HOURS n]   owner: one-time setup code (default 72h); at the\n"
+              << "                      member's first USER LOGIN with it they choose their own password\n"
               << "  USER AS [member.key]   owner sudo to a member (empty = back to principal)\n"
               << "  USER ENFORCE <permission.key>   enforcement decision for the acting member\n"
               << "  USER SAVE           owner: write the identity catalog to its DBF home\n"
@@ -513,6 +516,28 @@ void user_login(std::istringstream& iss) {
     }
     const AdminResult r = login(member, secret);
     std::cout << "USER LOGIN: " << r.message << "\n";
+    if (r.ok && session_must_set_password()) {
+        // AIF-191: a setup code was used. The member chooses a password now, or is logged
+        // straight back out; the code stays valid until a password replaces it.
+        std::string pw, again;
+        if (!can_prompt_for_secret() ||
+            !read_secret_no_echo("Choose your password: ", pw) ||
+            !read_secret_no_echo("Type it again:        ", again)) {
+            logout();
+            std::cout << "USER LOGIN: logged out -- a password must be chosen at the console; the setup code still works\n";
+            return;
+        }
+        if (pw.empty() || pw != again) {
+            logout();
+            std::cout << "USER LOGIN: logged out -- the two entries " << (pw.empty() ? "were empty" : "differ")
+                      << "; run USER LOGIN " << member << " with the setup code again\n";
+            return;
+        }
+        const AdminResult p = set_password(member, pw);
+        std::cout << "USER PASSWD: " << p.message << (p.ok ? " (the setup code no longer works)" : "") << "\n";
+        if (!p.ok) logout();
+        return;
+    }
     if (!r.ok && secret.empty() && !can_prompt_for_secret()) {
         std::cout << "  (no secret given, and this is a script or a non-console run, so there\n"
                      "   was nobody to prompt; log in at the interactive prompt instead)\n";
@@ -570,6 +595,25 @@ std::filesystem::path bbs_token_dir() {
 //
 // The file is opened BEFORE the token is issued: issuing rotates the member's only
 // credential, so a write that fails afterwards would leave a member nobody can log in as.
+void user_invite(std::istringstream& iss) {
+    std::string member, kw;
+    iss >> member;
+    std::uint64_t hours = kDefaultInviteHours;
+    if (iss >> kw) {
+        std::string h;
+        if (upcase(kw) != "HOURS" || !(iss >> h)) { std::cout << "USER INVITE <member.key> [HOURS n]\n"; return; }
+        hours = std::strtoull(h.c_str(), nullptr, 10);
+    }
+    if (member.empty()) { std::cout << "USER INVITE <member.key> [HOURS n]\n"; return; }
+    std::string code;
+    const AdminResult r = issue_invite(member, hours, code);
+    std::cout << "USER INVITE: " << r.message << "\n";
+    if (r.ok) {
+        std::cout << "  setup code: " << code << "   (shown only once; give it to the member)\n"
+                  << "  they run:   USER LOGIN " << member << "   then type the code, then choose a password\n";
+    }
+}
+
 void user_token(std::istringstream& iss) {
     namespace fs = std::filesystem;
     std::string member, mode;
@@ -808,6 +852,7 @@ void cmd_USER(xbase::DbArea&, std::istringstream& iss)
     if (u == "LOGOUT")  { std::cout << "USER LOGOUT: " << logout().message << "\n"; return; }
     if (u == "PASSWD")  { user_passwd(iss); return; }
     if (u == "TOKEN")   { user_token(iss); return; }
+    if (u == "INVITE")  { user_invite(iss); return; }
     if (u == "AS")      { user_as(iss); return; }
     if (u == "ENFORCE") { user_enforce(iss); return; }
     if (u == "CAN") {

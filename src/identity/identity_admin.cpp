@@ -22,7 +22,9 @@
 #include <cstdlib>
 #include <ctime>
 #include <random>
+#include <cctype>
 #include <string>
+#include <vector>
 
 namespace dottalk::identity {
 
@@ -382,6 +384,22 @@ constexpr const char* kAnon = "member.public";   // low-privilege boot identity
 std::string g_principal    = kAnon;
 std::string g_acting       = kAnon;
 bool        g_authenticated = false;
+bool        g_must_set_pw   = false;   // AIF-191: logged in with a setup code, no password yet
+
+// A pending invite is stored as INVITE:<expiry epoch>:<Argon2id of the code>.
+constexpr const char* kInvitePrefix = "INVITE:";
+
+bool is_invite_credential(const std::string& cred) { return cred.rfind(kInvitePrefix, 0) == 0; }
+
+// Codes are typed by people: case, spaces and dashes do not matter.
+std::string normalize_code(const std::string& in) {
+    std::string out;
+    for (char c : in) {
+        if (c == '-' || c == ' ' || c == '\t') continue;
+        out.push_back(static_cast<char>(std::toupper(static_cast<unsigned char>(c))));
+    }
+    return out;
+}
 
 // Non-cryptographic salted local hash (FNV-1a-64). Honest obfuscation-grade only.
 std::string fnv_hex(const std::string& salt, const std::string& secret) {
@@ -448,6 +466,7 @@ bool any_credential_set(const InMemoryIdentityStore& s) {
 
 const std::string& principal_key()   { return g_principal; }
 bool session_authenticated()         { return g_authenticated; }
+bool session_must_set_password()      { return g_authenticated && g_must_set_pw; }
 
 const std::string& acting_member_key() { return g_acting; }
 
@@ -493,6 +512,20 @@ AdminResult login(const std::string& member_key, const std::string& secret, Logi
     const User* u = find_user_by_id(s, *m->user_id);
     if (!u) return AdminResult::fail("no user account for '" + member_key + "'");
 
+    if (is_invite_credential(u->credential_ref)) {
+        const std::string& c = u->credential_ref;
+        const std::size_t colon = c.find(':', std::char_traits<char>::length(kInvitePrefix));
+        if (colon == std::string::npos) return AdminResult::fail("'" + member_key + "' has a damaged setup code; ask the owner for a new USER INVITE");
+        const std::uint64_t expires = std::strtoull(c.substr(7, colon - 7).c_str(), nullptr, 10);
+        if (channel == LoginChannel::Socket)
+            return AdminResult::fail("a setup code works only at the console, where the new password can be asked for");
+        if (identity_now() > expires)
+            return AdminResult::fail("the setup code for '" + member_key + "' has expired; ask the owner for a new USER INVITE");
+        if (!verify_credential(c.substr(colon + 1), normalize_code(secret)))
+            return AdminResult::fail("authentication failed for '" + member_key + "'");
+        g_principal = member_key; assign_acting(member_key); g_authenticated = true; g_must_set_pw = true;
+        return AdminResult::good("setup code accepted for " + member_key + " -- choose your own password now");
+    }
     if (u->credential_ref.empty()) {
         // Bootstrap (credential-less) login is owner-only (first-run local trust). A
         // non-owner -- including an AI service account -- needs an owner-issued credential.
@@ -513,7 +546,7 @@ AdminResult login(const std::string& member_key, const std::string& secret, Logi
 }
 
 AdminResult logout() {
-    g_principal = kAnon; assign_acting(kAnon); g_authenticated = false;
+    g_principal = kAnon; assign_acting(kAnon); g_authenticated = false; g_must_set_pw = false;
     return AdminResult::good("logged out (now " + std::string(kAnon) + ")");
 }
 
@@ -544,7 +577,41 @@ AdminResult set_password(const std::string& member_key, const std::string& secre
     for (auto& uu : s.users) if (uu.id == u->id) { uu.credential_ref = make_credential(secret); break; }
     std::string err;
     if (!persist_identity_store(err)) return AdminResult::fail("set but not persisted: " + err);
+    if (by_self) g_must_set_pw = false;   // a setup code is burned by the password replacing it
     return AdminResult::good("password set for '" + member_key + "'");
+}
+
+AdminResult issue_invite(const std::string& member_key, std::uint64_t hours, std::string& out_code) {
+    out_code.clear();
+    if (!(g_authenticated && is_owner_member(g_principal)))
+        return AdminResult::fail("requires an authenticated owner (USER LOGIN first)");
+    if (!identity_store_writable()) return AdminResult::fail("store is read-only (degraded startup)");
+    if (is_owner_member(member_key)) return AdminResult::fail("an owner-class account is not invited; it sets its own password");
+    InMemoryIdentityStore& s = mutable_identity_store();
+    TeamMember* m = nullptr;
+    for (auto& mm : s.members) if (mm.key == member_key) { m = &mm; break; }
+    if (!m) return AdminResult::fail("unknown member '" + member_key + "'");
+    if (m->kind != MemberKind::Human)
+        return AdminResult::fail("'" + member_key + "' is not a person; agents get USER TOKEN");
+    if (!m->user_id) m->user_id = add_member_user(s, member_key, AuthKind::Password);
+    if (hours == 0) hours = kDefaultInviteHours;
+
+    // 10 characters from a 32-symbol alphabet without look-alikes (no 0/O, 1/I): 50 bits
+    // from the CSPRNG, uniform because 256 is a multiple of 32.
+    static const char kAlpha32[] = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    static_assert(sizeof kAlpha32 - 1 == 32, "setup-code alphabet must have 32 symbols");
+    const std::vector<std::uint8_t> bytes = dottalk::security::secure_random_bytes(10);
+    if (bytes.size() < 10) return AdminResult::fail("could not draw a setup code; try again");
+    std::string code;
+    for (std::uint8_t b : bytes) code.push_back(kAlpha32[b % 32]);
+    const std::uint64_t expires = identity_now() + hours * 3600ULL;
+    const std::string cred = std::string(kInvitePrefix) + std::to_string(expires) + ":" + make_credential(code);
+    for (auto& uu : s.users) if (uu.id == *m->user_id) { uu.credential_ref = cred; break; }
+    std::string err;
+    if (!persist_identity_store(err)) return AdminResult::fail("issued but not persisted: " + err);
+    out_code = code.substr(0, 5) + "-" + code.substr(5);
+    return AdminResult::good("setup code issued for '" + member_key + "', valid " + std::to_string(hours) +
+                             "h; any earlier password or code for it no longer works");
 }
 
 AdminResult act_as(const std::string& member_key) {
