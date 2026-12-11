@@ -49,3 +49,15 @@ lms_interfaces:
     authentication: token_outside_source_control
     live_delivery: false
     notes: No endpoint, credential, or Moodle function mapping is configured.
+
+  - id: lti.sandbox.moodle
+    name: Local Moodle LTI Sandbox (AIF-194 L0)
+    kind: shell_tool
+    status: candidate
+    script: lti/sandbox/moodle_sandbox.sh
+    docs: lti/sandbox/README.md
+    provider: moodle
+    bind: 127.0.0.1:8000
+    live_delivery: false
+    proof: proofs/runs/20261211_064429_lti_l0_moodle_sandbox_cloud.txt
+    notes: moodle-docker (Moodle 5.3, Postgres) for the LTI 1.3 tool lane and the MOODLE command sandbox (M-k). State and admin password live outside the repo in ~/.x64base/moodle-sandbox. No LTI code yet.

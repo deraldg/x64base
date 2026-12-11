@@ -11,6 +11,7 @@
 #include "cli/expr/eval.hpp"
 #include <cctype>
 #include <stdexcept>
+#include <typeinfo>
 
 using namespace dottalk::expr;
 
@@ -23,6 +24,44 @@ std::string upper_lexeme(const std::string& s) {
 bool is_word(const Token& t, const char* word) {
   return t.kind == TokKind::Ident && upper_lexeme(t.lexeme) == word;
 }
+
+// Constant folding (2026-12-11, after TPC-H gaps round A). A sum, difference,
+// product or quotient of two plain number literals, and a DATE literal moved
+// by an INTERVAL, are worked out once here instead of once per row: TPC-H Q06
+// (BETWEEN 0.06 - 0.01 AND 0.06 + 0.01, DATE '1994-01-01' + INTERVAL 1 YEAR)
+// ran about twice as slow as the same query with the values written out.
+// The fold calls the same evaluator the row loop would, so the value is the
+// same; if that evaluator throws, nothing is folded and the row loop reports
+// the error as before. Only exact LitNumber and LitDate nodes fold: a field,
+// a function, a NULL or a character literal never does.
+bool is_plain_number(const Expr* e) {
+  return e && typeid(*e) == typeid(LitNumber);
+}
+bool is_date_literal(const Expr* e) {
+  return e && typeid(*e) == typeid(LitDate);
+}
+std::unique_ptr<Expr> fold_constant(std::unique_ptr<Expr> e) {
+  const RecordView none{};
+  try {
+    if (auto* a = dynamic_cast<Arith*>(e.get())) {
+      if (is_plain_number(a->lhs.get()) && is_plain_number(a->rhs.get()))
+        return std::make_unique<LitNumber>(a->evalNumber(none));
+      if (is_date_literal(a->lhs.get()) && is_plain_number(a->rhs.get()) &&
+          (a->op == ArithOp::Add || a->op == ArithOp::Sub)) {
+        const std::string d = a->evalString(none);
+        if (d.size() == 8) return std::make_unique<LitDate>(d);
+      }
+    } else if (auto* f = dynamic_cast<FunctionCall*>(e.get())) {
+      if (f->name == "GOMONTH" && f->args.size() == 2 && is_date_literal(f->args[0].get()) &&
+          is_plain_number(f->args[1].get())) {
+        const std::string d = f->evalString(none);
+        if (d.size() == 8) return std::make_unique<LitDate>(d);
+      }
+    }
+  } catch (...) {
+  }
+  return e;
+}
 } // namespace
 
 int Parser::lbp(const Token& t) const {
@@ -30,7 +69,12 @@ int Parser::lbp(const Token& t) const {
     // AIF-169 item 4: `IS [NOT] NULL` is a postfix test at comparison strength.
     // Every other identifier still has no infix power, which is what lets CASE
     // stop each sub-expression at WHEN / THEN / ELSE / END.
-    case TokKind::Ident: return is_word(t, "IS") ? 40 : 0;
+    // TPC-H gaps round A (2026-12-11): LIKE, IN and BETWEEN are infix at the
+    // same strength, and NOT in infix position may only lead one of them
+    // (`x NOT LIKE p`); NOT in prefix position is unchanged.
+    case TokKind::Ident:
+      return (is_word(t, "IS") || is_word(t, "LIKE") || is_word(t, "IN") || is_word(t, "BETWEEN")) ? 40 : 0;
+    case TokKind::KW_NOT: return 40;
     case TokKind::Star:
     case TokKind::Slash: return 60; // highest infix precedence
     case TokKind::Plus:
@@ -70,6 +114,53 @@ std::unique_ptr<Expr> Parser::nud(Token t) {
       if ((U == "NULL" || U == ".NULL.") && m_lex.peek().kind != TokKind::LParen)
         return std::make_unique<LitNull>();
       if (U == "CASE" && m_lex.peek().kind != TokKind::LParen) return parse_case();
+      // SQL DATE 'YYYY-MM-DD' literal (round A). DATE() stays the function.
+      if (U == "DATE" && m_lex.peek().kind == TokKind::String) {
+        const std::string v = m_lex.peek().lexeme;
+        m_lex.consume();
+        bool ok = v.size() == 10 && v[4] == '-' && v[7] == '-';
+        for (std::size_t i = 0; ok && i < v.size(); ++i) {
+          if (i != 4 && i != 7 && !std::isdigit(static_cast<unsigned char>(v[i]))) ok = false;
+        }
+        if (!ok) throw ParseError{"DATE literal must be 'YYYY-MM-DD'"};
+        return std::make_unique<LitDate>(v.substr(0, 4) + v.substr(5, 2) + v.substr(8, 2));
+      }
+      // INTERVAL n DAY|MONTH|YEAR (or INTERVAL 'n' ...), for date +/- (round A).
+      if (U == "INTERVAL" && (m_lex.peek().kind == TokKind::Number || m_lex.peek().kind == TokKind::String)) {
+        const Token n = m_lex.peek();
+        m_lex.consume();
+        double amount = n.number;
+        if (n.kind == TokKind::String) {
+          try { std::size_t used = 0; amount = std::stod(n.lexeme, &used); if (used != n.lexeme.size()) throw 0; }
+          catch (...) { throw ParseError{"INTERVAL needs a whole number"}; }
+        }
+        const Token unit = m_lex.peek();
+        auto lit = std::make_unique<IntervalLit>();
+        lit->amount = amount;
+        if (is_word(unit, "DAY") || is_word(unit, "DAYS")) lit->unit = 'D';
+        else if (is_word(unit, "MONTH") || is_word(unit, "MONTHS")) lit->unit = 'M';
+        else if (is_word(unit, "YEAR") || is_word(unit, "YEARS")) lit->unit = 'Y';
+        else throw ParseError{"INTERVAL needs DAY, MONTH or YEAR"};
+        m_lex.consume();
+        return lit;
+      }
+      // EXTRACT(YEAR|MONTH|DAY FROM x) is YEAR(x) / MONTH(x) / DAY(x) (round A).
+      if (U == "EXTRACT" && m_lex.peek().kind == TokKind::LParen) {
+        m_lex.consume();
+        const Token unit = m_lex.peek();
+        std::string fn;
+        if (is_word(unit, "YEAR")) fn = "YEAR";
+        else if (is_word(unit, "MONTH")) fn = "MONTH";
+        else if (is_word(unit, "DAY")) fn = "DAY";
+        else throw ParseError{"EXTRACT supports YEAR, MONTH and DAY"};
+        m_lex.consume();
+        if (!is_word(m_lex.peek(), "FROM")) throw ParseError{"EXTRACT needs FROM"};
+        m_lex.consume();
+        std::vector<std::unique_ptr<Expr>> args;
+        args.push_back(expression(0));
+        expect(TokKind::RParen, "Missing ')' after EXTRACT");
+        return std::make_unique<FunctionCall>(fn, std::move(args));
+      }
       if (m_lex.peek().kind != TokKind::LParen) return std::make_unique<FieldRef>(t.lexeme);
       m_lex.consume();
       std::vector<std::unique_ptr<Expr>> args;
@@ -111,11 +202,27 @@ std::unique_ptr<Expr> Parser::led(std::unique_ptr<Expr> left, Token op) {
     case TokKind::Minus: {
       int bp = (op.kind==TokKind::Star || op.kind==TokKind::Slash) ? 60 : 50;
       auto right = expression(bp);
+      // date +/- INTERVAL (round A): days are plain date arithmetic; months
+      // and years go through GOMONTH, which keeps the day in range.
+      if (auto* iv = dynamic_cast<IntervalLit*>(right.get())) {
+        if (op.kind != TokKind::Plus && op.kind != TokKind::Minus)
+          throw ParseError{"INTERVAL can only be added or subtracted"};
+        const double sign = op.kind == TokKind::Minus ? -1.0 : 1.0;
+        if (iv->unit == 'D') {
+          return fold_constant(std::make_unique<Arith>(std::move(left),
+                                                       op.kind == TokKind::Minus ? ArithOp::Sub : ArithOp::Add,
+                                                       std::make_unique<LitNumber>(iv->amount)));
+        }
+        std::vector<std::unique_ptr<Expr>> args;
+        args.push_back(std::move(left));
+        args.push_back(std::make_unique<LitNumber>(sign * iv->amount * (iv->unit == 'Y' ? 12.0 : 1.0)));
+        return fold_constant(std::make_unique<FunctionCall>("GOMONTH", std::move(args)));
+      }
       ArithOp a = ArithOp::Add;
       if (op.kind==TokKind::Minus) a = ArithOp::Sub;
       else if (op.kind==TokKind::Star) a = ArithOp::Mul;
       else if (op.kind==TokKind::Slash) a = ArithOp::Div;
-      return std::make_unique<Arith>(std::move(left), a, std::move(right));
+      return fold_constant(std::make_unique<Arith>(std::move(left), a, std::move(right)));
     }
     case TokKind::Eq:
     case TokKind::EqEq:
@@ -141,7 +248,49 @@ std::unique_ptr<Expr> Parser::led(std::unique_ptr<Expr> left, Token op) {
       auto right = expression(11);
       return std::make_unique<BoolBin>(std::move(left), BoolOp::OR, std::move(right));
     }
-    case TokKind::Ident: {   // only IS reaches here (lbp)
+    case TokKind::KW_NOT:
+    case TokKind::Ident: {   // IS, LIKE, IN, BETWEEN, or NOT before one of the last three (lbp)
+      if (op.kind == TokKind::KW_NOT || !is_word(op, "IS")) {
+        bool neg = false;
+        Token word = op;
+        if (op.kind == TokKind::KW_NOT) {
+          word = m_lex.peek();
+          if (!(is_word(word, "LIKE") || is_word(word, "IN") || is_word(word, "BETWEEN")))
+            throw ParseError{"NOT here must be followed by LIKE, IN or BETWEEN"};
+          m_lex.consume();
+          neg = true;
+        }
+        if (is_word(word, "LIKE")) {
+          auto node = std::make_unique<Like>();
+          node->operand = std::move(left);
+          node->pattern = expression(41);
+          node->negated = neg;
+          return node;
+        }
+        if (is_word(word, "BETWEEN")) {
+          auto node = std::make_unique<Between>();
+          node->operand = std::move(left);
+          node->low = expression(41);
+          if (m_lex.peek().kind != TokKind::KW_AND) throw ParseError{"BETWEEN needs AND"};
+          m_lex.consume();
+          node->high = expression(41);
+          node->negated = neg;
+          return node;
+        }
+        // IN ( item, ... )
+        auto node = std::make_unique<InList>();
+        node->operand = std::move(left);
+        node->negated = neg;
+        expect(TokKind::LParen, "IN needs a parenthesized list");
+        if (m_lex.peek().kind == TokKind::RParen) throw ParseError{"IN list is empty"};
+        for (;;) {
+          node->items.push_back(expression(0));
+          if (m_lex.peek().kind != TokKind::Comma) break;
+          m_lex.consume();
+        }
+        expect(TokKind::RParen, "Missing ')' after IN list");
+        return node;
+      }
       bool negated = false;
       if (m_lex.peek().kind == TokKind::KW_NOT) { m_lex.consume(); negated = true; }
       const Token n = m_lex.peek();

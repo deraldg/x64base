@@ -33,6 +33,8 @@
 #include <array>
 #include <cctype>
 #include <cstdint>
+#include <iterator>  // std::back_inserter (range-seek intersection)
+#include <cstring>   // OI-078: std::strlen in split_top_level_bool
 #include <cmath>
 #include <thread>   // PERF-2 (AIF-168): SET PARALLEL scan workers
 #include "cli/settings.hpp"   // PERF-2: Settings::parallelWorkers()
@@ -1187,6 +1189,23 @@ bool collect_predicate_fields(const dottalk::expr::Expr* node,
         return collect_predicate_fields(a->lhs.get(), out) &&
                collect_predicate_fields(a->rhs.get(), out);
     }
+    // TPC-H gaps round A (2026-12-11): IN (list), BETWEEN, LIKE.
+    if (const auto* in = dynamic_cast<const InList*>(node)) {
+        if (!collect_predicate_fields(in->operand.get(), out)) return false;
+        for (const auto& item : in->items) {
+            if (!collect_predicate_fields(item.get(), out)) return false;
+        }
+        return true;
+    }
+    if (const auto* b = dynamic_cast<const Between*>(node)) {
+        return collect_predicate_fields(b->operand.get(), out) &&
+               collect_predicate_fields(b->low.get(), out) &&
+               collect_predicate_fields(b->high.get(), out);
+    }
+    if (const auto* l = dynamic_cast<const Like*>(node)) {
+        return collect_predicate_fields(l->operand.get(), out) &&
+               collect_predicate_fields(l->pattern.get(), out);
+    }
     return false;   // unknown node kind -> do not thin
 }
 
@@ -1343,12 +1362,14 @@ std::vector<dottalk::TupleColumn> join_source_columns(const TableRef& table) {
 } // namespace
 namespace sqlsel {
 bool table_has_staged_changes(const xbase::DbArea* area);
+std::vector<std::uint64_t> staged_recnos(const xbase::DbArea* area);
 void overlay_staged_rows(QueryExecution& execution, const TableRef& table,
                          const std::vector<dottalk::TupleColumn>& columns,
                          std::vector<dottalk::TupleRow>& rows);
 } // namespace sqlsel
 namespace {
 using sqlsel::table_has_staged_changes;
+using sqlsel::staged_recnos;
 using sqlsel::overlay_staged_rows;
 
 bool materialize_join_source(QueryExecution& execution, const TableRef& table,
@@ -1537,6 +1558,300 @@ bool has_argless_call(const dottalk::expr::Expr* node) {
     if (const auto* n = dynamic_cast<const Not*>(node)) return has_argless_call(n->inner.get());
     if (const auto* a = dynamic_cast<const Arith*>(node)) return has_argless_call(a->lhs.get()) || has_argless_call(a->rhs.get());
     return false;
+}
+
+// ---- INDEX-DRIVEN WHERE (2026-12-11, owner go "Go, as planned") ----
+//
+// Measured before this round (TPC-C-derived W=1, Grimwood): New-Order 16.1 s
+// and Delivery 51.4 s per transaction, nearly all of it point reads and
+// writes that read every row of stock (100,000) or order_line (300,159) to
+// find one or a few. A single-table SELECT, UPDATE or DELETE now asks a tag
+// for its candidate rows when the WHERE allows it, and reads only those.
+//
+// Taken only when every condition holds, else the scan runs as before:
+//   - a top-level AND term of the WHERE is `field = number` (either side),
+//     the field belongs to this table (a qualifier must name it) and is
+//     N, F, I, B or Y. Not C: SQLSEL `=` on text trims both sides and folds
+//     case unless SET CASE is on, which a padded, upper-cased tag key cannot
+//     answer exactly. Not D or L (later rounds);
+//   - the number is not zero (a blank numeric cell reads as 0 but is not
+//     filed under the 0 key) and prints exactly in at most 15 significant
+//     digits, so its decimal text and the stored text key the same;
+//   - the table has an attached LMDB-backed CDX that maintains itself on
+//     every write, with a tag named after the field and keyed on it.
+// The tag is switched to for the probe and the manager's previous tag is
+// restored after it (the with_tag_switched_ pattern the write path uses);
+// the work area's own order (SET ORDER) is not touched.
+//
+// THE INDEX ONLY NARROWS; THE FULL WHERE STILL DECIDES EVERY ROW. Candidates
+// are read in record-number order, the order the scan reads them, so a
+// result without ORDER BY comes out in the same order. Inside a SQL
+// transaction the tag cannot see staged rows, so every record this
+// transaction has staged a change to is added to the candidates, and staged
+// inserts are folded in by overlay_staged_rows as before.
+struct WhereSeek {
+    std::string tag;                     // non-empty: a seek was used (first tag)
+    std::string field;
+    std::string value;
+    std::string describe;                // "tag=GRP, key=2; tag=AMT, range=>9"
+    std::vector<std::uint64_t> recnos;   // ascending, unique
+};
+
+// Plain decimal text (never exponent form: "100", not "1e+02") that reads
+// back as exactly v. The tag key builder parses this text like a stored field
+// value, so an exponent form would risk a mis-keyed seek. Empty = no seek.
+std::string seek_number_text(double v) {
+    if (!std::isfinite(v) || std::fabs(v) >= 1e15) return {};
+    char buf[64];
+    for (int decimals = 0; decimals <= 15; ++decimals) {
+        std::snprintf(buf, sizeof buf, "%.*f", decimals, v);
+        if (std::strtod(buf, nullptr) == v) {
+            std::string t = buf;
+            if (t == "-0") t = "0";
+            return t;
+        }
+    }
+    return {};
+}
+
+bool plan_where_seek(QueryExecution& execution, const TableRef& table, const dottalk::expr::Expr* where,
+                     WhereSeek& out) {
+#if DOTTALK_HAS_XINDEX
+    using namespace dottalk::expr;
+    if (!where || !table.area) return false;
+    // A tag is only as good as the commits that kept it. The CLI's COMMIT
+    // maintains CDX/LMDB tags only under SET INDEXTXN ON (default ON); with
+    // it OFF a SQL write leaves the tags unmaintained, so the tag is not asked.
+    // The ODBC driver (no CLI) always maintains every tag in its commit (WM-14).
+    if (execution.cli && !cli::Settings::indexTxnOn()) return false;
+    xindex::IndexManager* im = nullptr;
+    std::vector<std::string> tags;
+    try {
+        im = xindex::manager_if_attached(*table.area);
+        if (!im || !im->isCdx() || !im->maintainsIncrementally()) return false;
+        tags = im->listTags();
+    } catch (...) {
+        return false;
+    }
+    // MULTI-FIELD AND RANGE SEEKS (2026-12-11, owner card "Combine single-field
+    // tags"). Every top-level AND term `field op number` (op = < <= = >= >, the
+    // number on either side) on a tagged N/F/I/B/Y field of this table is
+    // gathered per field: an equality gives one key; the range terms of one
+    // field merge into one [low, high] scan of its tag (bounds inclusive, so
+    // the candidates are a superset; the WHERE re-check drops the equal-to-
+    // bound rows of a strict bound). Each field's record list is read, and the
+    // lists are INTERSECTED. A range that holds 0 is not seeked (a blank
+    // numeric cell reads 0 but is not filed under the 0 key), and neither is a
+    // range whose candidates pass max(1000, a quarter of the table): reading
+    // that many rows by number costs more than the scan.
+    struct FieldWant {
+        std::size_t index0 = 0;
+        std::string tag;
+        bool has_eq = false;
+        double eq = 0.0;
+        bool has_lo = false, has_hi = false;
+        double lo = 0.0, hi = 0.0;
+        bool lo_strict = false, hi_strict = false;
+    };
+    std::vector<FieldWant> wants;
+    std::vector<const Expr*> terms;
+    collect_and_conjuncts(where, terms);
+    for (const Expr* term : terms) {
+        const auto* cmp = dynamic_cast<const Cmp*>(term);
+        if (!cmp) continue;
+        CmpOp op = cmp->op;
+        if (op != CmpOp::EQ && op != CmpOp::LT && op != CmpOp::LE &&
+            op != CmpOp::GT && op != CmpOp::GE) continue;
+        const auto* field = dynamic_cast<const FieldRef*>(cmp->lhs.get());
+        const auto* number = dynamic_cast<const LitNumber*>(cmp->rhs.get());
+        if (!field || !number) {
+            field = dynamic_cast<const FieldRef*>(cmp->rhs.get());
+            number = dynamic_cast<const LitNumber*>(cmp->lhs.get());
+            // `5 < x` reads as `x > 5`.
+            if (op == CmpOp::LT) op = CmpOp::GT;
+            else if (op == CmpOp::LE) op = CmpOp::GE;
+            else if (op == CmpOp::GT) op = CmpOp::LT;
+            else if (op == CmpOp::GE) op = CmpOp::LE;
+        }
+        if (!field || !number) continue;
+        std::string name = field->name;
+        const auto dot = name.rfind('.');
+        if (dot != std::string::npos) {
+            if (!qualifier_matches(table, name.substr(0, dot))) continue;
+            name = name.substr(dot + 1);
+        }
+        const auto index0 = field_index_ci(*table.area, name);
+        if (!index0) continue;
+        const char type = static_cast<char>(std::toupper(static_cast<unsigned char>(
+            table.area->fields()[*index0].type)));
+        if (type != 'N' && type != 'F' && type != 'I' && type != 'B' && type != 'Y') continue;
+        const double v = number->v;
+        // A negative bound is not seeked. Until constant folding (2026-12-11)
+        // a negative was always unary minus, never a literal, so no seek has
+        // been measured on negative keys; this keeps that behaviour.
+        if (v < 0) continue;
+        if (!std::isfinite(v) || seek_number_text(v).empty()) continue;
+        const std::string want = up(table.area->fields()[*index0].name);
+        std::string tag;
+        for (const auto& t : tags) {
+            if (up(trim(t)) == want) { tag = up(trim(t)); break; }
+        }
+        if (tag.empty()) continue;
+        FieldWant* fw = nullptr;
+        for (auto& w : wants) if (w.index0 == *index0) fw = &w;
+        if (!fw) { wants.push_back(FieldWant{}); fw = &wants.back(); fw->index0 = *index0; fw->tag = tag; }
+        if (op == CmpOp::EQ) {
+            if (!fw->has_eq) { fw->has_eq = true; fw->eq = v; }
+        } else if (op == CmpOp::GT || op == CmpOp::GE) {
+            if (!fw->has_lo || v > fw->lo || (v == fw->lo && op == CmpOp::GT)) {
+                fw->has_lo = true; fw->lo = v; fw->lo_strict = (op == CmpOp::GT);
+            }
+        } else {
+            if (!fw->has_hi || v < fw->hi || (v == fw->hi && op == CmpOp::LT)) {
+                fw->has_hi = true; fw->hi = v; fw->hi_strict = (op == CmpOp::LT);
+            }
+        }
+    }
+    if (wants.empty()) return false;
+
+    const std::uint64_t rec_count = static_cast<std::uint64_t>(table.area->recCount());
+    const std::uint64_t range_limit = std::max<std::uint64_t>(1000, rec_count / 4);
+    const std::string saved = im->activeTag();
+    bool any = false;
+    std::vector<std::uint64_t> result;
+    std::string describe, first_tag, first_value;
+    for (const auto& w : wants) {
+        std::string part;
+        bool usable = false;
+        std::vector<std::uint64_t> recnos;
+        try {
+            if (!im->setTag(w.tag) || !im->activeTagMatchesField(static_cast<int>(w.index0) + 1)) continue;
+            if (w.has_eq) {
+                if (w.eq == 0.0) continue;
+                const std::string text = seek_number_text(w.eq);
+                const xindex::Key key = im->buildActiveTagBaseKeyFromString(text);
+                if (key.empty()) continue;
+                auto cursor = im->seek(key);
+                if (!cursor) continue;
+                xindex::Key landed;
+                xindex::RecNo rec = 0;
+                bool found = cursor->first(landed, rec);
+                while (found && landed == key) {
+                    if (rec >= 1) recnos.push_back(static_cast<std::uint64_t>(rec));
+                    found = cursor->next(landed, rec);
+                }
+                usable = true;
+                part = "tag=" + w.tag + ", key=" + text;
+                if (first_tag.empty()) { first_tag = w.tag; first_value = text; }
+            } else {
+                // A range holding 0 would miss blank cells (they read 0).
+                const bool below_zero_ok = w.has_hi && (w.hi < 0.0 || (w.hi == 0.0 && w.hi_strict));
+                const bool above_zero_ok = w.has_lo && (w.lo > 0.0 || (w.lo == 0.0 && w.lo_strict));
+                if (!below_zero_ok && !above_zero_ok) continue;
+                if (w.has_lo && w.has_hi && w.lo > w.hi) { usable = true; }
+                else {
+                    xindex::Key low, high;
+                    if (w.has_lo) low = im->buildActiveTagBaseKeyFromString(seek_number_text(w.lo));
+                    if (w.has_hi) high = im->buildActiveTagBaseKeyFromString(seek_number_text(w.hi));
+                    if ((w.has_lo && low.empty()) || (w.has_hi && high.empty())) continue;
+                    auto cursor = im->scan(low, high);
+                    if (!cursor) continue;
+                    xindex::Key landed;
+                    xindex::RecNo rec = 0;
+                    bool found = cursor->first(landed, rec);
+                    bool too_many = false;
+                    while (found) {
+                        if (rec >= 1) recnos.push_back(static_cast<std::uint64_t>(rec));
+                        if (recnos.size() > range_limit) { too_many = true; break; }
+                        found = cursor->next(landed, rec);
+                    }
+                    if (too_many) continue;
+                    usable = true;
+                }
+                part = "tag=" + w.tag + ", range=";
+                if (w.has_lo) part += std::string(w.lo_strict ? ">" : ">=") + seek_number_text(w.lo);
+                if (w.has_lo && w.has_hi) part += " ";
+                if (w.has_hi) part += std::string(w.hi_strict ? "<" : "<=") + seek_number_text(w.hi);
+                if (first_tag.empty()) { first_tag = w.tag; first_value = part; }
+            }
+        } catch (...) {
+            usable = false;
+        }
+        if (!usable) continue;
+        std::sort(recnos.begin(), recnos.end());
+        recnos.erase(std::unique(recnos.begin(), recnos.end()), recnos.end());
+        if (!any) {
+            result = std::move(recnos);
+            any = true;
+        } else {
+            std::vector<std::uint64_t> both;
+            std::set_intersection(result.begin(), result.end(), recnos.begin(), recnos.end(),
+                                  std::back_inserter(both));
+            result = std::move(both);
+        }
+        describe += (describe.empty() ? "" : "; ") + part;
+    }
+    if (!saved.empty()) {
+        try { if (up(saved) != up(im->activeTag())) (void)im->setTag(saved); } catch (...) {}
+    }
+    if (!any) return false;
+    out.tag = first_tag;
+    out.value = first_value;
+    out.describe = describe;
+    out.recnos = std::move(result);
+    return true;
+#else
+    (void)execution; (void)table; (void)where; (void)out;
+    return false;
+#endif
+}
+
+// INDEX-DRIVEN WHERE: materialize_join_source for one table under a WHERE.
+// When plan_where_seek finds a usable tag, only its candidate records and the
+// records this transaction has staged a change to are read (ascending record
+// number, deleted records skipped, as the scan does); staged rows are folded
+// in exactly as materialize_join_source folds them. Otherwise the whole table
+// is read. `seek` reports what was used (empty tag: the scan ran).
+bool materialize_where_source(QueryExecution& execution, const TableRef& table,
+                              const std::vector<dottalk::TupleColumn>& columns,
+                              const dottalk::expr::Expr* where,
+                              std::vector<dottalk::TupleRow>& rows,
+                              std::string& error, WhereSeek& seek) {
+    seek = WhereSeek{};
+    if (!plan_where_seek(execution, table, where, seek)) {
+        seek = WhereSeek{};
+        return materialize_join_source(execution, table, columns, rows, error);
+    }
+    std::vector<std::uint64_t> recnos = seek.recnos;
+    const std::vector<std::uint64_t> staged = staged_recnos(table.area);
+    recnos.insert(recnos.end(), staged.begin(), staged.end());
+    std::sort(recnos.begin(), recnos.end());
+    recnos.erase(std::unique(recnos.begin(), recnos.end()), recnos.end());
+    const std::uint64_t count = static_cast<std::uint64_t>(table.area->recCount());
+    const auto focus = execution.cli ? execution.cli->focus_area(*table.area) : nullptr;
+    SourceRowReader reader(execution, *table.area);
+    for (const std::uint64_t recno : recnos) {
+        if (recno < 1 || recno > count) continue;   // a staged insert: the overlay adds it
+        std::vector<std::string> values;
+        std::vector<bool> nulls;
+        if (!reader.read_at(recno, values, &nulls) || table.area->isDeleted()) continue;
+        dottalk::TupleRow row;
+        row.columns = columns;
+        row.values = std::move(values);
+        row.cell_kinds = kinds_from_nulls(nulls, row.values.size());
+        row.fragments.push_back({-1, recno, dottalk::TupleSourceKind::DBF,
+                                 false, "SQLSEL:" + table.alias});
+        rows.push_back(std::move(row));
+    }
+    overlay_staged_rows(execution, table, columns, rows);
+    return true;
+}
+
+void report_where_seek(QueryExecution& execution, const WhereSeek& seek) {
+    if (seek.tag.empty()) return;
+    diagnostic(execution, DiagnosticCode::Information)
+        << "SQLSEL: WHERE access path -- CDX seek (" << seek.describe
+        << ", candidates=" << seek.recnos.size() << ").\n";
 }
 
 // Which source a field name reads, resolved the way CiIndex resolves it over
@@ -3133,6 +3448,10 @@ struct AggregateItem {
     bool argument_expression = false;
     bool post_expression = false;
     std::string rewritten;
+    // TPC-H gaps round A (2026-12-11): COUNT(DISTINCT x), SUM(DISTINCT x),
+    // AVG(DISTINCT x). Each distinct value of the group counts once; values
+    // are equal by value_equal's rule (12.5 = 12.50; text trimmed).
+    bool distinct = false;
 };
 
 // Index of the ')' matching the '(' at `open`, skipping quoted text; npos when
@@ -3253,9 +3572,23 @@ bool parse_aggregate_item(const std::string& raw,
                 return false;
             }
             item.kind = candidate.second;
-            item.source = argument;
+            std::string body = argument;
+            const std::size_t distinct_at = find_kw(body, "DISTINCT");
+            if (distinct_at == 0) {
+                body = trim(body.substr(8));
+                if (body.empty()) {
+                    error = "aggregate '" + text + "' needs an argument after DISTINCT";
+                    return false;
+                }
+                if (candidate.second == AggregateKind::Min || candidate.second == AggregateKind::Max) {
+                    // MIN/MAX over distinct values equals MIN/MAX over all of them.
+                } else {
+                    item.distinct = true;
+                }
+            }
+            item.source = body;
             // AIF-169 item 4: SUM(QTY*PRICE), SUM(CASE ... END).
-            item.argument_expression = !is_bare_column(argument);
+            item.argument_expression = !is_bare_column(body);
         }
         item.label = explicit_label.empty() ? name + "(" + argument + ")"
                                             : explicit_label;
@@ -3288,6 +3621,25 @@ bool resolve_result_column(const QueryResult& source,
             return false;
         }
         found = i;
+    }
+    // TPC-H gaps round A (2026-12-11, TPC-H Q04): a single-table source
+    // names its columns without the table alias, so `o.o_orderpriority`
+    // found nothing when a subquery in WHERE sent the statement through that
+    // path. When NO source column carries a qualifier, `alias.field` is the
+    // field itself (there is only one table it can mean).
+    const std::size_t token_dot = token.find('.');
+    if (!found && token_dot != std::string::npos &&
+        std::none_of(source.columns.begin(), source.columns.end(),
+                     [](const dottalk::TupleColumn& c) { return c.name.find('.') != std::string::npos; })) {
+        const std::string short_want = up(token.substr(token_dot + 1));
+        for (std::size_t i = 0; i < source.columns.size(); ++i) {
+            if (up(source.columns[i].name) != short_want && up(source.columns[i].field) != short_want) continue;
+            if (found) {
+                error = "column '" + token + "' is ambiguous; qualify it with a table alias";
+                return false;
+            }
+            found = i;
+        }
     }
     if (!found) {
         error = "column '" + token + "' was not found in the aggregate source";
@@ -3405,6 +3757,32 @@ struct SubqueryRuntime {
     // once, probed O(1) -- replaces the linear walk of the cached list (old
     // :1744) that misses paid in full (~5.5e9 compares in the aborted run).
     std::unordered_map<std::string, std::unordered_set<std::string>> in_sets;
+    std::unordered_map<std::string, bool> in_set_null;   // built, and holds a NULL
+    // HASH SEMI-JOIN (2026-12-11, owner "go"): one plan per correlated
+    // subquery text, built on its first outer row and reused for the rest.
+    struct CorrelatedPlan {
+        QueryResult local;                       // inner table, read ONCE
+        std::vector<std::size_t> projection;
+        std::vector<dottalk::TupleColumn> columns;
+        std::string where_text;
+        std::unique_ptr<dottalk::expr::Expr> compiled;   // null: WHERE holds a subquery
+        bool hashed = false;
+        std::size_t inner_key = 0;               // position in local
+        std::string outer_key;                   // column name in the outer scope
+        std::unordered_map<std::string, std::vector<std::size_t>> buckets;
+    };
+    std::unordered_map<std::string, std::unique_ptr<CorrelatedPlan>> plans;
+    // GROUPED PLAN for a correlated aggregate (round B, 2026-12-11): the
+    // subquery runs ONCE, grouped by the inner side of its inner = outer
+    // equalities; each outer row looks its value up. The standard
+    // decorrelation of a scalar aggregate subquery.
+    struct AggregatePlan {
+        std::vector<std::size_t> outer_positions;       // in the outer row layout
+        dottalk::TupleColumn value_column;
+        std::unordered_map<std::string, std::pair<std::string, dottalk::TupleCellKind>> values;
+        bool count_only = false;                         // a missing group is 0, not NULL
+    };
+    std::unordered_map<std::string, std::unique_ptr<AggregatePlan>> aggregate_plans;
 };
 
 // FINDING 3 FIX: hash key that preserves value_equal's semantics EXACTLY --
@@ -3461,7 +3839,15 @@ bool context_is_referenced(const std::string& sql, const dottalk::TupleRow& cont
         const std::size_t dot = column.name.find('.');
         if (dot == std::string::npos) continue;
         const std::string qualifier = up(column.name.substr(0, dot)) + ".";
-        if (upper_sql.find(qualifier) != std::string::npos) return true;
+        // Whole qualifier only (round B, 2026-12-11): outer alias S must not
+        // match inside PS.PS_SUPPKEY, which made TPC-H Q20's uncorrelated
+        // IN subquery look correlated.
+        for (std::size_t at = upper_sql.find(qualifier); at != std::string::npos;
+             at = upper_sql.find(qualifier, at + 1)) {
+            if (at == 0) return true;
+            const unsigned char before = static_cast<unsigned char>(upper_sql[at - 1]);
+            if (!std::isalnum(before) && before != '_' && before != '.') return true;
+        }
     }
     return false;
 }
@@ -3490,6 +3876,198 @@ bool evaluate_sql_predicate(QueryExecution& execution, const std::string& text,
                             SubqueryRuntime& runtime,
                             PredicateState& state,
                             std::string& error);
+
+std::vector<std::string> split_top_level_bool(const std::string& text, const char* kw);
+
+bool select_has_aggregate(const std::string& select_text) {
+    for (const char* fn : {"SUM", "AVG", "MIN", "MAX", "COUNT"}) {
+        for (std::size_t at = find_kw(select_text, fn); at != std::string::npos;
+             at = find_kw(select_text, fn, at + 1)) {
+            std::size_t k = at + std::strlen(fn);
+            while (k < select_text.size() && std::isspace(static_cast<unsigned char>(select_text[k]))) ++k;
+            if (k < select_text.size() && select_text[k] == '(') return true;
+        }
+    }
+    return false;
+}
+
+// The aliases a FROM clause binds: "a AS x JOIN b AS y ON ..." -> {X, Y}.
+// Comma lists and derived tables are not read (they fail closed later).
+std::vector<std::string> from_clause_aliases(const std::string& from_text) {
+    std::vector<std::string> aliases;
+    std::vector<std::string> segments;
+    std::size_t start = 0;
+    for (std::size_t at = find_kw(from_text, "JOIN"); at != std::string::npos;
+         at = find_kw(from_text, "JOIN", at + 4)) {
+        segments.push_back(from_text.substr(start, at - start));
+        start = at + 4;
+    }
+    segments.push_back(from_text.substr(start));
+    for (std::string segment : segments) {
+        const std::size_t on = find_kw(segment, "ON");
+        if (on != std::string::npos) segment = segment.substr(0, on);
+        segment = trim(segment);
+        for (const char* modifier : {"INNER", "LEFT", "RIGHT", "FULL", "CROSS", "OUTER"}) {
+            const std::size_t m = find_kw(segment, modifier);
+            if (m != std::string::npos && m > 0) segment = trim(segment.substr(0, m));
+        }
+        TableRef ref;
+        std::string ignored;
+        if (parse_table_ref(segment, ref, ignored)) aliases.push_back(up(ref.alias));
+    }
+    return aliases;
+}
+
+// True when `text` names `qualifier.` as a whole word (outside quotes).
+bool text_names_qualifier(const std::string& text, const std::string& qualifier) {
+    const std::string upper_text = up(text);
+    const std::string q = up(qualifier) + ".";
+    for (std::size_t at = upper_text.find(q); at != std::string::npos; at = upper_text.find(q, at + 1)) {
+        if (at == 0) return true;
+        const unsigned char before = static_cast<unsigned char>(upper_text[at - 1]);
+        if (!std::isalnum(before) && before != '_' && before != '.') return true;
+    }
+    return false;
+}
+
+std::string correlation_key_part(const std::string& raw) {
+    return in_probe_key(raw) + '\x1f';
+}
+
+// Builds the grouped plan, or returns false with `error` set when the
+// subquery is not a scalar aggregate correlated only by inner = outer terms.
+bool build_aggregate_plan(QueryExecution& execution, const std::string& sql, const dottalk::TupleRow& outer,
+                          SubqueryRuntime::AggregatePlan& plan, std::string& error) {
+    const std::string query = trim(sql);
+    const std::size_t from_pos = find_kw(query, "FROM", 6);
+    if (find_kw(query, "SELECT") != 0 || from_pos == std::string::npos) {
+        error = "correlated aggregate subquery requires SELECT <aggregate> FROM ...";
+        return false;
+    }
+    for (const char* kw : {"GROUP", "HAVING", "ORDER", "LIMIT", "UNION", "EXCEPT", "INTERSECT"}) {
+        if (find_kw(query, kw, from_pos + 4) != std::string::npos) {
+            error = std::string("correlated aggregate subquery with ") + kw + " is not supported yet";
+            return false;
+        }
+    }
+    std::string value_text = trim(query.substr(6, from_pos - 6));
+    if (split_csv(value_text).size() != 1) {
+        error = "scalar subquery must select one value";
+        return false;
+    }
+    const std::size_t as_pos = find_kw(value_text, "AS");
+    if (as_pos != std::string::npos) value_text = trim(value_text.substr(0, as_pos));
+    {
+        std::string compact;
+        for (const char c : value_text) if (!std::isspace(static_cast<unsigned char>(c))) compact.push_back(c);
+        const std::string u = up(compact);
+        plan.count_only = u.rfind("COUNT(", 0) == 0 && matching_paren(compact, 5) == compact.size() - 1;
+    }
+    const std::size_t where_pos = find_kw(query, "WHERE", from_pos + 4);
+    const std::string from_text = trim(query.substr(from_pos + 4,
+        (where_pos == std::string::npos ? query.size() : where_pos) - from_pos - 4));
+    const std::string where_text = where_pos == std::string::npos ? "" : trim(query.substr(where_pos + 5));
+    const std::vector<std::string> inner_aliases = from_clause_aliases(from_text);
+    if (inner_aliases.empty()) {
+        error = "correlated aggregate subquery: could not read the FROM clause";
+        return false;
+    }
+
+    // Outer qualifiers: those of the outer row's columns that the subquery
+    // does not itself bind.
+    std::vector<std::string> outer_qualifiers;
+    for (const auto& column : outer.columns) {
+        const std::size_t dot = column.name.find('.');
+        if (dot == std::string::npos) continue;
+        const std::string q = up(column.name.substr(0, dot));
+        if (std::find(inner_aliases.begin(), inner_aliases.end(), q) != inner_aliases.end()) continue;
+        if (std::find(outer_qualifiers.begin(), outer_qualifiers.end(), q) == outer_qualifiers.end())
+            outer_qualifiers.push_back(q);
+    }
+    const auto names_outer = [&](const std::string& text) {
+        for (const auto& q : outer_qualifiers) if (text_names_qualifier(text, q)) return true;
+        return false;
+    };
+
+    QueryResult outer_scope;
+    outer_scope.columns = outer.columns;
+    std::vector<std::string> inner_keys;
+    std::string rest;
+    if (!where_text.empty()) {
+        if (split_top_level_bool(where_text, "OR").size() >= 2) {
+            error = "correlated aggregate subquery: the WHERE must be AND-joined conditions";
+            return false;
+        }
+        for (const std::string& part : split_top_level_bool(where_text, "AND")) {
+            if (!names_outer(part)) {
+                rest += (rest.empty() ? "" : " AND ") + part;
+                continue;
+            }
+            // inner = outer (either order), both bare columns.
+            const std::size_t eq = part.find('=');
+            bool matched = false;
+            if (eq != std::string::npos && part.find('=', eq + 1) == std::string::npos && eq > 0 &&
+                part[eq - 1] != '<' && part[eq - 1] != '>' && part[eq - 1] != '!') {
+                const std::string a = trim(part.substr(0, eq));
+                const std::string b = trim(part.substr(eq + 1));
+                for (int flip = 0; flip < 2 && !matched; ++flip) {
+                    const std::string& inner_side = flip ? b : a;
+                    const std::string& outer_side = flip ? a : b;
+                    if (!is_bare_column(inner_side) || !is_bare_column(outer_side)) continue;
+                    if (names_outer(inner_side) || !names_outer(outer_side)) continue;
+                    std::size_t pos = 0;
+                    std::string ignored;
+                    if (!resolve_result_column(outer_scope, outer_side, pos, ignored)) continue;
+                    inner_keys.push_back(inner_side);
+                    plan.outer_positions.push_back(pos);
+                    matched = true;
+                }
+            }
+            if (!matched) {
+                error = "correlated aggregate subquery: '" + part +
+                        "' refers to the outer query; only <inner column> = <outer column> can";
+                return false;
+            }
+        }
+    }
+    if (inner_keys.empty()) {
+        error = "correlated aggregate subquery has no <inner column> = <outer column> condition";
+        return false;
+    }
+
+    std::string grouped = "SELECT ";
+    for (std::size_t i = 0; i < inner_keys.size(); ++i)
+        grouped += inner_keys[i] + " AS __CK" + std::to_string(i + 1) + ", ";
+    grouped += value_text + " AS __CV FROM " + from_text;
+    if (!rest.empty()) grouped += " WHERE " + rest;
+    grouped += " GROUP BY ";
+    for (std::size_t i = 0; i < inner_keys.size(); ++i) grouped += (i ? ", " : "") + inner_keys[i];
+    QueryResult groups;
+    if (!execute_select_term(execution, grouped, &groups) || !groups.ok) {
+        error = "correlated aggregate subquery: the grouped form failed: " + grouped;
+        return false;
+    }
+    if (groups.columns.size() != inner_keys.size() + 1) {
+        error = "correlated aggregate subquery: unexpected grouped result shape";
+        return false;
+    }
+    const std::size_t value_pos = inner_keys.size();
+    plan.value_column = groups.columns[value_pos];
+    for (const auto& row : groups.rows) {
+        std::string key;
+        bool null_key = false;
+        for (std::size_t i = 0; i < inner_keys.size(); ++i) {
+            if (dottalk::is_null_cell(row.cell_kind(i))) { null_key = true; break; }
+            key += correlation_key_part(row.values[i]);
+        }
+        if (null_key) continue;   // NULL never equals an outer value
+        plan.values[key] = {row.values[value_pos], row.cell_kind(value_pos)};
+    }
+    diagnostic(execution, DiagnosticCode::Information)
+        << "SQLSEL: correlated aggregate subquery run once, grouped by " << inner_keys.size()
+        << " key(s) -- " << plan.values.size() << " group(s).\n";
+    return true;
+}
 
 bool materialize_subquery(QueryExecution& execution, const std::string& sql,
                           const dottalk::TupleRow& outer,
@@ -3525,69 +4103,196 @@ bool materialize_subquery(QueryExecution& execution, const std::string& sql,
     from_cache = false;
     correlated_scratch = QueryResult{};
     QueryResult& result = correlated_scratch;
-
     ++runtime.correlated_evaluations;
-    const std::string query = trim(sql);
-    const std::size_t select_pos = find_kw(query, "SELECT");
-    const std::size_t from_pos = find_kw(query, "FROM", 6);
-    if (select_pos != 0 || from_pos == std::string::npos) {
-        error = "correlated subquery requires SELECT <column|*> FROM <table>";
-        return false;
-    }
-    const std::size_t where_pos = find_kw(query, "WHERE", from_pos + 4);
-    if (find_kw(query, "GROUP", from_pos + 4) != std::string::npos ||
-        find_kw(query, "HAVING", from_pos + 4) != std::string::npos ||
-        find_kw(query, "ORDER", from_pos + 4) != std::string::npos ||
-        find_kw(query, "LIMIT", from_pos + 4) != std::string::npos) {
-        error = "correlated subquery P4.7 accepts SELECT/FROM/WHERE only";
-        return false;
-    }
-    const std::string select_text = trim(query.substr(6, from_pos - 6));
-    const std::size_t from_end = where_pos == std::string::npos ? query.size() : where_pos;
-    const std::string table_text = trim(query.substr(from_pos + 4, from_end - from_pos - 4));
-    std::string where_text;
-    if (where_pos != std::string::npos) where_text = trim(query.substr(where_pos + 5));
 
-    TableRef table;
-    if (!parse_table_ref(table_text, table, error)) return false;
-    QueryResult local;
-    if (!execute_select_term(execution, "SELECT * FROM " + table_text, &local) || !local.ok) {
-        error = "could not materialize correlated subquery table '" + table.name + "'";
-        return false;
-    }
-    for (auto& column : local.columns) column.name = table.alias + "." + column.field;
-    for (auto& row : local.rows) row.columns = local.columns;
-
-    std::vector<std::size_t> projection;
-    if (select_text != "*") {
-        for (const std::string& token : split_csv(select_text)) {
-            if (!is_bare_column(token)) {
-                error = "correlated subquery projects bare columns or '*' only";
-                return false;
+    // HASH SEMI-JOIN (2026-12-11). This path used to re-read the whole inner
+    // table and recompile the WHERE for EVERY outer row: TPC-H Q04 (15,000
+    // orders x 60,000 lineitems) took 898 s on Grimwood. Now the inner table is
+    // read once and the WHERE compiled once per statement; when the WHERE has
+    // a top-level AND term `inner_col = outer_col`, inner rows are bucketed by
+    // that column (hash_join_keys: the bucket is a SUPERSET of the true
+    // matches) and each outer row is offered only its bucket. THE FULL WHERE
+    // STILL DECIDES EVERY CANDIDATE, so rows and their order are unchanged.
+    {
+        const std::string query = trim(sql);
+        const std::size_t fp = find_kw(query, "FROM", 6);
+        if (find_kw(query, "SELECT") == 0 && fp != std::string::npos &&
+            select_has_aggregate(query.substr(6, fp - 6))) {
+            auto& agg_slot = runtime.aggregate_plans[sql];
+            if (!agg_slot) {
+                auto plan = std::make_unique<SubqueryRuntime::AggregatePlan>();
+                if (!build_aggregate_plan(execution, sql, outer, *plan, error)) {
+                    runtime.aggregate_plans.erase(sql);
+                    return false;
+                }
+                agg_slot = std::move(plan);
             }
-            std::size_t position = 0;
-            if (!resolve_result_column(local, token, position, error)) return false;
-            projection.push_back(position);
-            result.columns.push_back(local.columns[position]);
+            const SubqueryRuntime::AggregatePlan& plan = *agg_slot;
+            result.columns = {plan.value_column};
+            result.ok = true;
+            dottalk::TupleRow row;
+            row.columns = result.columns;
+            std::string key;
+            bool null_key = false;
+            for (const std::size_t pos : plan.outer_positions) {
+                if (dottalk::is_null_cell(outer.cell_kind(pos))) { null_key = true; break; }
+                key += correlation_key_part(outer.values[pos]);
+            }
+            const auto hit = null_key ? plan.values.end() : plan.values.find(key);
+            if (hit != plan.values.end()) {
+                row.values.push_back(hit->second.first);
+                row.cell_kinds.push_back(hit->second.second);
+            } else if (plan.count_only) {
+                row.values.push_back("0");
+                row.cell_kinds.push_back(dottalk::TupleCellKind::Present);
+            } else {
+                row.values.push_back("");
+                row.cell_kinds.push_back(dottalk::TupleCellKind::Null);
+            }
+            result.rows.push_back(std::move(row));
+            result_out = &correlated_scratch;
+            return true;
         }
-    } else {
-        result.columns = local.columns;
-        for (std::size_t i = 0; i < local.columns.size(); ++i) projection.push_back(i);
     }
-
-    result.ok = true;
-    for (const auto& local_row : local.rows) {
-        dottalk::TupleRow combined = combine_scopes(local_row, outer);
-        PredicateState keep = PredicateState::True;
-        if (!where_text.empty() &&
-            !evaluate_sql_predicate(execution, where_text, combined, runtime, keep, error)) {
+    auto& plan_slot = runtime.plans[sql];
+    if (!plan_slot) {
+        auto plan = std::make_unique<SubqueryRuntime::CorrelatedPlan>();
+        const std::string query = trim(sql);
+        const std::size_t select_pos = find_kw(query, "SELECT");
+        const std::size_t from_pos = find_kw(query, "FROM", 6);
+        if (select_pos != 0 || from_pos == std::string::npos) {
+            error = "correlated subquery requires SELECT <column|*> FROM <table>";
             return false;
         }
-        if (keep != PredicateState::True) continue;
+        const std::size_t where_pos = find_kw(query, "WHERE", from_pos + 4);
+        if (find_kw(query, "GROUP", from_pos + 4) != std::string::npos ||
+            find_kw(query, "HAVING", from_pos + 4) != std::string::npos ||
+            find_kw(query, "ORDER", from_pos + 4) != std::string::npos ||
+            find_kw(query, "LIMIT", from_pos + 4) != std::string::npos) {
+            error = "correlated subquery P4.7 accepts SELECT/FROM/WHERE only";
+            return false;
+        }
+        const std::string select_text = trim(query.substr(6, from_pos - 6));
+        const std::size_t from_end = where_pos == std::string::npos ? query.size() : where_pos;
+        const std::string table_text = trim(query.substr(from_pos + 4, from_end - from_pos - 4));
+        if (where_pos != std::string::npos) plan->where_text = trim(query.substr(where_pos + 5));
+
+        TableRef table;
+        if (!parse_table_ref(table_text, table, error)) return false;
+        QueryResult& local = plan->local;
+        if (!execute_select_term(execution, "SELECT * FROM " + table_text, &local) || !local.ok) {
+            error = "could not materialize correlated subquery table '" + table.name + "'";
+            return false;
+        }
+        for (auto& column : local.columns) column.name = table.alias + "." + column.field;
+        for (auto& row : local.rows) row.columns = local.columns;
+
+        if (select_text != "*") {
+            for (const std::string& token : split_csv(select_text)) {
+                if (!is_bare_column(token)) {
+                    error = "correlated subquery projects bare columns or '*' only";
+                    return false;
+                }
+                std::size_t position = 0;
+                if (!resolve_result_column(local, token, position, error)) return false;
+                plan->projection.push_back(position);
+                plan->columns.push_back(local.columns[position]);
+            }
+        } else {
+            plan->columns = local.columns;
+            for (std::size_t i = 0; i < local.columns.size(); ++i) plan->projection.push_back(i);
+        }
+
+        if (!plan->where_text.empty() && find_subquery_paren(plan->where_text) == std::string::npos) {
+            auto compiled = dottalk::expr::compile_where(plan->where_text);
+            if (!compiled) {
+                error = "could not compile predicate '" + plan->where_text + "': " + compiled.error;
+                return false;
+            }
+            plan->compiled = std::move(compiled.program);
+            std::vector<std::pair<std::string, std::string>> pairs;
+            collect_and_equalities(plan->compiled.get(), pairs);
+            QueryResult outer_scope;
+            outer_scope.columns = outer.columns;
+            for (const auto& [a, b] : pairs) {
+                for (int flip = 0; flip < 2 && !plan->hashed; ++flip) {
+                    const std::string& in_name = flip ? b : a;
+                    const std::string& out_name = flip ? a : b;
+                    std::size_t in_pos = 0, out_pos = 0, probe = 0;
+                    std::string ignored;
+                    // The inner name must resolve ONLY inside, the outer name ONLY outside.
+                    if (!resolve_result_column(local, in_name, in_pos, ignored)) continue;
+                    if (resolve_result_column(outer_scope, in_name, probe, ignored)) continue;
+                    if (!resolve_result_column(outer_scope, out_name, out_pos, ignored)) continue;
+                    if (resolve_result_column(local, out_name, probe, ignored)) continue;
+                    if (std::toupper(static_cast<unsigned char>(local.columns[in_pos].ftype)) == 'L') continue;
+                    plan->hashed = true;
+                    plan->inner_key = in_pos;
+                    plan->outer_key = out_name;
+                }
+                if (plan->hashed) break;
+            }
+            if (plan->hashed) {
+                for (std::size_t i = 0; i < local.rows.size(); ++i) {
+                    const auto& row = local.rows[i];
+                    if (dottalk::is_null_cell(row.cell_kind(plan->inner_key))) continue;
+                    std::string text_key;
+                    std::optional<std::string> number_key;
+                    hash_join_keys(row.values[plan->inner_key], text_key, number_key);
+                    plan->buckets[text_key].push_back(i);
+                    if (number_key) plan->buckets[*number_key].push_back(i);
+                }
+            }
+        }
+        plan_slot = std::move(plan);
+    }
+    const SubqueryRuntime::CorrelatedPlan& plan = *plan_slot;
+
+    std::vector<std::size_t> candidates;
+    const std::vector<std::size_t>* scan = nullptr;
+    if (plan.hashed) {
+        QueryResult outer_scope;
+        outer_scope.columns = outer.columns;
+        std::size_t out_pos = 0;
+        std::string ignored;
+        if (resolve_result_column(outer_scope, plan.outer_key, out_pos, ignored) &&
+            !dottalk::is_null_cell(outer.cell_kind(out_pos))) {
+            std::string text_key;
+            std::optional<std::string> number_key;
+            hash_join_keys(outer.values[out_pos], text_key, number_key);
+            if (auto it = plan.buckets.find(text_key); it != plan.buckets.end())
+                candidates = it->second;
+            if (number_key) {
+                if (auto it = plan.buckets.find(*number_key); it != plan.buckets.end())
+                    candidates.insert(candidates.end(), it->second.begin(), it->second.end());
+            }
+            std::sort(candidates.begin(), candidates.end());
+            candidates.erase(std::unique(candidates.begin(), candidates.end()), candidates.end());
+        }
+        scan = &candidates;
+    }
+
+    result.columns = plan.columns;
+    result.ok = true;
+    const std::size_t n = scan ? scan->size() : plan.local.rows.size();
+    for (std::size_t k = 0; k < n; ++k) {
+        const auto& local_row = plan.local.rows[scan ? (*scan)[k] : k];
+        if (!plan.where_text.empty()) {
+            dottalk::TupleRow combined = combine_scopes(local_row, outer);
+            PredicateState keep = PredicateState::True;
+            if (plan.compiled) {
+                const PredicateVerdict verdict = evaluate_tuple_predicate(plan.compiled.get(), combined);
+                if (verdict.state == PredicateState::Error) { error = verdict.error; return false; }
+                keep = verdict.state;
+            } else if (!evaluate_sql_predicate(execution, plan.where_text, combined, runtime, keep, error)) {
+                return false;
+            }
+            if (keep != PredicateState::True) continue;
+        }
         dottalk::TupleRow projected;
         projected.columns = result.columns;
         projected.fragments = local_row.fragments;
-        for (const std::size_t position : projection) {
+        for (const std::size_t position : plan.projection) {
             projected.values.push_back(local_row.values[position]);
             projected.cell_kinds.push_back(local_row.cell_kind(position));
         }
@@ -3609,11 +4314,114 @@ bool same_column_family(char left_raw, char right_raw) {
     return family(left_raw) != 0 && family(left_raw) == family(right_raw);
 }
 
+// OI-078 (2026-12-11, owner go): a WHERE holding a subquery may now combine it
+// with other conditions -- `A AND EXISTS (...)`, `EXISTS (...) AND NOT EXISTS
+// (...)`, `X IN (SELECT ...) OR Y = 1`, parentheses and NOT ( ... ) around
+// such groups. The text is split at top-level OR, then at top-level AND (the
+// AND of BETWEEN x AND y is not a split point), outside quotes and parentheses;
+// each leaf is one subquery predicate (evaluate_single_subquery_predicate, the
+// path that used to take the whole WHERE) or a plain condition. Leaves combine
+// with SQL three-valued logic; leaves with no subquery are evaluated first so a
+// FALSE (AND) or TRUE (OR) skips materializing the subquery.
+bool evaluate_single_subquery_predicate(QueryExecution& execution, const std::string& raw,
+                                        const dottalk::TupleRow& context,
+                                        SubqueryRuntime& runtime,
+                                        PredicateState& state,
+                                        std::string& error);
+
+// Split at every top-level occurrence of `kw` (AND or OR). For AND, the AND
+// that closes a top-level BETWEEN is skipped.
+std::vector<std::string> split_top_level_bool(const std::string& text, const char* kw) {
+    std::vector<std::string> parts;
+    const bool is_and = std::string(kw) == "AND";
+    std::size_t start = 0, from = 0;
+    while (true) {
+        const std::size_t hit = find_kw(text, kw, from);
+        if (hit == std::string::npos) break;
+        if (is_and) {
+            // Count top-level BETWEENs and ANDs in the current part; an odd
+            // surplus of BETWEEN means this AND belongs to it.
+            const std::string part = text.substr(start, hit - start);
+            std::size_t betweens = 0, ands = 0, at = 0;
+            while ((at = find_kw(part, "BETWEEN", at)) != std::string::npos) { ++betweens; at += 7; }
+            at = 0;
+            while ((at = find_kw(part, "AND", at)) != std::string::npos) { ++ands; at += 3; }
+            if (betweens > ands) { from = hit + 3; continue; }
+        }
+        parts.push_back(trim(text.substr(start, hit - start)));
+        start = from = hit + std::strlen(kw);
+    }
+    parts.push_back(trim(text.substr(start)));
+    return parts;
+}
+
+// True when `text` is one parenthesized group "( ... )" that is not itself a
+// subquery "(SELECT ...)".
+bool wrapped_in_group(const std::string& text) {
+    if (text.size() < 2 || text.front() != '(') return false;
+    if (matching_paren(text, 0) != text.size() - 1) return false;
+    return find_subquery_paren(text) != 0;
+}
+
 bool evaluate_sql_predicate(QueryExecution& execution, const std::string& raw,
                             const dottalk::TupleRow& context,
                             SubqueryRuntime& runtime,
                             PredicateState& state,
                             std::string& error) {
+    const std::string text = trim(raw);
+    if (find_subquery_paren(text) == std::string::npos) {
+        return evaluate_single_subquery_predicate(execution, text, context, runtime, state, error);
+    }
+    for (const char* kw : {"OR", "AND"}) {
+        const std::vector<std::string> parts = split_top_level_bool(text, kw);
+        if (parts.size() < 2) continue;
+        const bool is_or = std::string(kw) == "OR";
+        for (const auto& part : parts) {
+            if (part.empty()) {
+                error = std::string("empty condition beside ") + kw + " in '" + text + "'";
+                return false;
+            }
+        }
+        // Plain leaves first, then the subquery leaves, in written order.
+        std::vector<const std::string*> order;
+        for (const auto& part : parts) if (find_subquery_paren(part) == std::string::npos) order.push_back(&part);
+        for (const auto& part : parts) if (find_subquery_paren(part) != std::string::npos) order.push_back(&part);
+        bool unknown = false;
+        for (const std::string* part : order) {
+            PredicateState leaf = PredicateState::Error;
+            if (!evaluate_sql_predicate(execution, *part, context, runtime, leaf, error)) return false;
+            if (leaf == PredicateState::Unknown) { unknown = true; continue; }
+            if (is_or && leaf == PredicateState::True) { state = PredicateState::True; return true; }
+            if (!is_or && leaf == PredicateState::False) { state = PredicateState::False; return true; }
+        }
+        state = unknown ? PredicateState::Unknown
+                        : (is_or ? PredicateState::False : PredicateState::True);
+        return true;
+    }
+    if (wrapped_in_group(text)) {
+        return evaluate_sql_predicate(execution, text.substr(1, text.size() - 2), context, runtime,
+                                      state, error);
+    }
+    const std::string upper_text = up(text);
+    if (upper_text.rfind("NOT", 0) == 0 && text.size() > 3 &&
+        !(std::isalnum(static_cast<unsigned char>(text[3])) || text[3] == '_')) {
+        const std::string rest = trim(text.substr(3));
+        if (wrapped_in_group(rest)) {
+            PredicateState inner = PredicateState::Error;
+            if (!evaluate_sql_predicate(execution, rest, context, runtime, inner, error)) return false;
+            state = inner == PredicateState::True ? PredicateState::False
+                  : inner == PredicateState::False ? PredicateState::True : inner;
+            return true;
+        }
+    }
+    return evaluate_single_subquery_predicate(execution, text, context, runtime, state, error);
+}
+
+bool evaluate_single_subquery_predicate(QueryExecution& execution, const std::string& raw,
+                                        const dottalk::TupleRow& context,
+                                        SubqueryRuntime& runtime,
+                                        PredicateState& state,
+                                        std::string& error) {
     const std::string text = trim(raw);
     const std::string upper = up(text);
     const std::size_t sub_open = find_subquery_paren(text);
@@ -3642,10 +4450,8 @@ bool evaluate_sql_predicate(QueryExecution& execution, const std::string& raw,
     // shape BEFORE materializing the subquery. The old order materialized
     // first, so a malformed prefix paid a full inner-table pass just to be
     // refused -- measured 1146 s and 2348 s on the 5.5M fixture to say no.
-    // A refusal must cost microseconds. (Known residue: an AND-conjoined
-    // prefix whose left column RESOLVES, e.g. `X < 5 AND EXISTS (...)`, still
-    // falls to the scalar path and pays one materialization before its 1x1
-    // refusal -- conjunction support, not validation order, is that fix.)
+    // A refusal must cost microseconds. (The AND-conjoined residue noted here
+    // until 2026-12-11 is gone: evaluate_sql_predicate splits AND/OR first.)
     const std::string prefix = trim(text.substr(0, sub_open));
     const std::string upper_prefix = up(prefix);
     enum class SubqKind { Exists, NotExists, In, NotIn, Scalar };
@@ -3665,13 +4471,16 @@ bool evaluate_sql_predicate(QueryExecution& execution, const std::string& raw,
                 left_token = trim(left_token.substr(0, not_pos));
             }
         } else {
+            // The operator is the one the prefix ENDS with, two-character
+            // operators first (round B, 2026-12-11: `x >= (SELECT ...)` was
+            // read as `x >` `=`, because the '=' of '>=' is found later).
             std::size_t op_pos = std::string::npos;
             for (const char* candidate : {"<=", ">=", "<>", "!=", "=", "<", ">"}) {
-                const std::size_t hit = prefix.rfind(candidate);
-                if (hit != std::string::npos &&
-                    (op_pos == std::string::npos || hit > op_pos)) {
+                const std::size_t len = std::strlen(candidate);
+                if (prefix.size() >= len && prefix.compare(prefix.size() - len, len, candidate) == 0) {
                     op = candidate;
-                    op_pos = hit;
+                    op_pos = prefix.size() - len;
+                    break;
                 }
             }
             if (op_pos == std::string::npos) {
@@ -3715,31 +4524,47 @@ bool evaluate_sql_predicate(QueryExecution& execution, const std::string& raw,
             error = "IN subquery compares incompatible typed columns";
             return false;
         }
+        // SQL three-valued IN (round B, 2026-12-11; found by the JOIN_SUBQUERY
+        // oracle): no match against an answer that holds a NULL is UNKNOWN,
+        // not FALSE, so NOT IN is UNKNOWN too; a NULL left side is UNKNOWN
+        // unless the answer is empty. Until this change NOT IN skipped the
+        // NULL and answered TRUE.
         bool found = false;
-        if (!dottalk::is_null_cell(context.cell_kind(left_pos))) {
-            if (from_cache) {
-                // FINDING 3 FIX: uncorrelated IN membership is a hash probe,
-                // built once per subquery text -- the old linear walk paid the
-                // whole list per miss (~5.5e9 compares in the aborted run).
-                // in_probe_key preserves value_equal semantics exactly.
-                auto& probe_set = runtime.in_sets[sub_sql];
-                if (probe_set.empty() && !subquery->rows.empty()) {
-                    for (const auto& row : subquery->rows) {
-                        if (dottalk::is_null_cell(row.cell_kind(0))) continue;
-                        probe_set.insert(in_probe_key(row.values[0]));
-                    }
-                }
-                found = probe_set.count(in_probe_key(context.values[left_pos])) != 0;
-            } else {
-                // Correlated: the result differs per outer row, so one linear
-                // pass is already optimal -- no set to amortize.
+        bool answer_has_null = false;
+        const bool left_null = dottalk::is_null_cell(context.cell_kind(left_pos));
+        if (from_cache) {
+            // FINDING 3 FIX: uncorrelated IN membership is a hash probe,
+            // built once per subquery text -- the old linear walk paid the
+            // whole list per miss (~5.5e9 compares in the aborted run).
+            // in_probe_key preserves value_equal semantics exactly.
+            auto& probe_set = runtime.in_sets[sub_sql];
+            if (!runtime.in_set_null.count(sub_sql)) {
+                bool has_null = false;
                 for (const auto& row : subquery->rows) {
-                    if (dottalk::is_null_cell(row.cell_kind(0))) continue;
-                    if (value_equal(context.values[left_pos], row.values[0])) { found = true; break; }
+                    if (dottalk::is_null_cell(row.cell_kind(0))) { has_null = true; continue; }
+                    probe_set.insert(in_probe_key(row.values[0]));
                 }
+                runtime.in_set_null[sub_sql] = has_null;
+            }
+            answer_has_null = runtime.in_set_null[sub_sql];
+            if (!left_null) found = probe_set.count(in_probe_key(context.values[left_pos])) != 0;
+        } else {
+            // Correlated: the result differs per outer row, so one linear
+            // pass is already optimal -- no set to amortize.
+            for (const auto& row : subquery->rows) {
+                if (dottalk::is_null_cell(row.cell_kind(0))) { answer_has_null = true; continue; }
+                if (!left_null && value_equal(context.values[left_pos], row.values[0])) { found = true; break; }
             }
         }
-        state = (negate ? !found : found) ? PredicateState::True : PredicateState::False;
+        if (found) {
+            state = negate ? PredicateState::False : PredicateState::True;
+        } else if (subquery->rows.empty()) {
+            state = negate ? PredicateState::True : PredicateState::False;
+        } else if (left_null || answer_has_null) {
+            state = PredicateState::Unknown;
+        } else {
+            state = negate ? PredicateState::True : PredicateState::False;
+        }
         return true;
     }
 
@@ -3796,7 +4621,11 @@ char projected_expression_type(const dottalk::expr::Expr* expression,
         dynamic_cast<const Cmp*>(expression) ||
         dynamic_cast<const BoolBin*>(expression) ||
         dynamic_cast<const Not*>(expression) ||
-        dynamic_cast<const IsNullTest*>(expression)) return 'L';
+        dynamic_cast<const IsNullTest*>(expression) ||
+        dynamic_cast<const InList*>(expression) ||
+        dynamic_cast<const Between*>(expression) ||
+        dynamic_cast<const Like*>(expression)) return 'L';
+    if (dynamic_cast<const LitDate*>(expression)) return 'D';
     if (const auto* field = dynamic_cast<const FieldRef*>(expression)) {
         if (view && view->get_field_type) {
             if (const auto type = view->get_field_type(field->name)) {
@@ -4072,10 +4901,19 @@ bool replace_ci_all(std::string& text,
                     const std::string& replacement) {
     if (needle.empty()) return false;
     bool changed = false;
+    // Whole names only (round A, 2026-12-11): an alias `s` used to replace
+    // the S of SUM(AMT) in HAVING SUM(AMT) > ..., leaving "unknown field".
+    const auto ident = [](char c) {
+        return std::isalnum(static_cast<unsigned char>(c)) != 0 || c == '_' || c == '.';
+    };
     for (std::size_t pos = 0;;) {
         const std::string upper_text = up(text);
         const std::size_t hit = upper_text.find(up(needle), pos);
         if (hit == std::string::npos) break;
+        const std::size_t after = hit + needle.size();
+        const bool starts_word = !ident(needle.front()) || hit == 0 || !ident(text[hit - 1]);
+        const bool ends_word = !ident(needle.back()) || after >= text.size() || !ident(text[after]);
+        if (!starts_word || !ends_word) { pos = hit + 1; continue; }
         text.replace(hit, needle.size(), replacement);
         pos = hit + replacement.size();
         changed = true;
@@ -4298,6 +5136,49 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
             diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: HAVING requires a predicate.\n";
             return true;
         }
+        // TPC-H gaps round A (2026-12-11): an uncorrelated scalar subquery in
+        // HAVING, e.g. HAVING SUM(x) > (SELECT SUM(x) * 0.0001 FROM ...), is
+        // run once and its single value written into the predicate. A NULL or
+        // empty result becomes NULL; more than one row or column refuses.
+        char quote = 0;
+        for (std::size_t i = 0; i < having_text.size(); ++i) {
+            const char c = having_text[i];
+            if (quote) { if (c == quote) quote = 0; continue; }
+            if (c == '\'' || c == '"') { quote = c; continue; }
+            if (c != '(') continue;
+            std::size_t k = i + 1;
+            while (k < having_text.size() && std::isspace(static_cast<unsigned char>(having_text[k]))) ++k;
+            if (find_kw(having_text.substr(k), "SELECT") != 0) continue;
+            const std::size_t close = matching_paren(having_text, i);
+            if (close == std::string::npos) break;
+            const std::string inner = trim(having_text.substr(k, close - k));
+            QueryResult scalar;
+            if (!execute_select_term(execution, inner, &scalar) || !scalar.ok) {
+                diagnostic(execution, DiagnosticCode::Unsupported)
+                    << "SQLSEL: the HAVING subquery failed (only an uncorrelated scalar subquery is supported there).\n";
+                return true;
+            }
+            if (scalar.columns.size() != 1 || scalar.rows.size() > 1) {
+                diagnostic(execution, DiagnosticCode::Syntax)
+                    << "SQLSEL: a HAVING subquery must return one column and at most one row (got "
+                    << scalar.columns.size() << " column(s), " << scalar.rows.size() << " row(s)).\n";
+                return true;
+            }
+            std::string literal = "NULL";
+            if (!scalar.rows.empty() && !dottalk::is_null_cell(scalar.rows.front().cell_kind(0))) {
+                const std::string v = trim(scalar.rows.front().values[0]);
+                if (!v.empty() && is_numeric_literal(v)) literal = v;
+                else {
+                    literal = "'";
+                    for (const char ch : v) { literal.push_back(ch); if (ch == '\'') literal.push_back('\''); }
+                    literal += "'";
+                }
+            }
+            diagnostic(execution, DiagnosticCode::Information)
+                << "SQLSEL: HAVING subquery evaluated once -- " << literal << ".\n";
+            having_text.replace(i, close - i + 1, literal);
+            i += literal.size() - 1;
+        }
     }
 
     // ORDER BY: one or more keys (2026-12-10 round). A key is a result
@@ -4449,11 +5330,72 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
     std::vector<std::string> group_tokens;
     if (!group_text.empty()) {
         group_tokens = split_csv(group_text);
-        for (const std::string& token : group_tokens) {
+        for (const std::string& raw_token : group_tokens) {
+            const std::string token = trim(raw_token);
+            // TPC-H gaps round A (2026-12-11): a GROUP BY key may be an
+            // expression (EXTRACT(YEAR FROM d), SUBSTR(x,1,2)) or the alias of
+            // a select item that is one. It is evaluated once per source row
+            // into a hidden column, exactly as an aggregate argument is, and
+            // the select item with the same expression then reads that column.
+            std::string group_expression;
             if (!is_bare_column(token)) {
-                diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: GROUP BY item '" << token
-                          << "' must be a column name.\n";
-                return true;
+                group_expression = token;
+            } else {
+                std::size_t probe = 0;
+                std::string probe_error;
+                if (!resolve_result_column(source, token, probe, probe_error)) {
+                    for (const AggregateItem& item : items) {
+                        if (item.kind == AggregateKind::None && !is_bare_column(item.source) &&
+                            up(item.label) == up(token)) {
+                            group_expression = item.source;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (!group_expression.empty()) {
+                if (!find_aggregate_calls(group_expression).empty()) {
+                    diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: GROUP BY item '" << token
+                              << "' may not contain an aggregate.\n";
+                    return true;
+                }
+                AggregateItem key_item;
+                key_item.source = group_expression;
+                if (!materialize_argument(key_item)) return true;
+                std::size_t position = 0;
+                if (!resolve_result_column(source, key_item.source, position, error)) {
+                    diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: " << error << ".\n";
+                    return true;
+                }
+                // A whole-number key (a year, a month) prints as one.
+                auto& key_column = source.columns[position];
+                if (key_column.ftype == 'N') {
+                    bool whole = true;
+                    for (const auto& row : source.rows) {
+                        const std::string v = trim(row.values[position]);
+                        if (v.empty()) continue;
+                        try { const double d = std::stod(v); if (d != std::floor(d)) { whole = false; break; } }
+                        catch (...) { whole = false; break; }
+                    }
+                    if (whole) {
+                        key_column.fdec = 0;
+                        for (auto& row : source.rows) {
+                            const std::string v = trim(row.values[position]);
+                            if (v.empty()) continue;
+                            try { row.values[position] = std::to_string(static_cast<long long>(std::stod(v))); } catch (...) {}
+                        }
+                    }
+                }
+                const std::string want = order_key_text(group_expression);
+                for (AggregateItem& item : items) {
+                    if (item.kind == AggregateKind::None && !is_bare_column(item.source) &&
+                        order_key_text(item.source) == want) {
+                        if (item.label == item.source) item.label = trim(item.source);
+                        item.source = key_item.source;
+                    }
+                }
+                group_positions.push_back(position);
+                continue;
             }
             std::size_t position = 0;
             if (!resolve_result_column(source, token, position, error)) {
@@ -4766,6 +5708,7 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
             std::vector<std::string> values;
             std::size_t value_count = 0;
             double stream_sum = 0.0;
+            std::unordered_set<std::string> seen_distinct;
             for (const dottalk::TupleRow* row : group.rows) {
                 if (dottalk::is_null_cell(row->cell_kind(item.source_pos))) {
                     ++nulls[item_index];
@@ -4775,6 +5718,13 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                 if (std::all_of(raw.begin(), raw.end(), [](char c) { return std::isspace(static_cast<unsigned char>(c)) != 0; })) {
                     ++blanks[item_index];
                     continue;
+                }
+                if (item.distinct) {
+                    // A number is keyed by its value, anything else by its trimmed text.
+                    std::string text_key;
+                    std::optional<std::string> number_key;
+                    join_scan_keys(raw, text_key, number_key);
+                    if (!seen_distinct.insert(number_key ? *number_key : text_key).second) continue;
                 }
                 ++value_count;
                 if (!streaming) values.push_back(trim(raw));
@@ -4866,10 +5816,16 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
 
     if (!having_text.empty()) {
         std::string rewritten = having_text;
+        // Longest label first, so SUM(AMT) is not cut short by a shorter one.
+        std::vector<std::size_t> by_length;
         for (std::size_t i = 0; i < items.size(); ++i) {
-            if (items[i].kind != AggregateKind::None) {
-                replace_ci_all(rewritten, items[i].label, "__AGG_" + std::to_string(i));
-            }
+            if (items[i].kind != AggregateKind::None) by_length.push_back(i);
+        }
+        std::stable_sort(by_length.begin(), by_length.end(), [&](std::size_t a, std::size_t b) {
+            return items[a].label.size() > items[b].label.size();
+        });
+        for (const std::size_t i : by_length) {
+            replace_ci_all(rewritten, items[i].label, "__AGG_" + std::to_string(i));
         }
         auto compiled = dottalk::expr::compile_where(rewritten);
         if (!compiled) {
@@ -5013,8 +5969,9 @@ void print_statement_usage() {
         << "  Aggregate functions are COUNT, SUM, AVG, MIN, and MAX. Numeric\n"
         << "  aggregates skip blank and NULL cells and report the contributing/blank/NULL split.\n"
         << "  Set operands require equal column counts and compatible tuple types.\n"
-        << "  Correlated subqueries report their actual evaluation count. Subqueries\n"
-        << "  over a joined outer scope are refused.\n"
+        << "  Correlated subqueries report their actual evaluation count. A joined\n"
+        << "  outer query runs its plain conditions in the join, then the subquery\n"
+        << "  conditions per joined row.\n"
         << "  SELECT restores the current area and every source record pointer.\n"
         << "  DML uses typed TableBuffer + TBJ2 WAL writes. Explicit transactions\n"
         << "  require SQL mode and may span SEVERAL tables: every one prepares, a\n"
@@ -5027,6 +5984,184 @@ void print_statement_usage() {
         << "  A number with more decimals than its N or F field holds is rounded\n"
         << "  half away from zero without a message; with SET VERBOSE ON the\n"
         << "  01S07 note prints once per rounded column after the output.\n";
+}
+
+// TPC-H gaps round B (2026-12-11, owner card "Fix the slowdown first", then
+// B): a subquery predicate over a JOINED outer query (Q02, Q16, Q17, Q18, Q20,
+// Q21). The WHERE is split at top-level AND; the conditions with no subquery
+// go to the join exactly as before (pushdown, planned order, hash keys), and
+// the subquery conditions are then decided for each joined row by the same
+// evaluator a single-table query uses (evaluate_sql_predicate: EXISTS, IN,
+// scalar comparisons, the OI-078 AND/OR split, the PR 55 hash semi-join, and
+// the grouped plan for a correlated aggregate). A WHERE with a top-level OR
+// keeps every condition for the per-row pass. The kept rows are projected,
+// made DISTINCT, ordered and limited as the join would have done.
+bool execute_join_subquery_where(QueryExecution& execution, const std::string& select_list,
+                                 const std::string& from_clause, const std::string& where_text,
+                                 bool select_distinct, const std::string& order_field, bool order_desc,
+                                 NullsOrder order_nulls, long long limit_n, QueryResult* result_out) {
+    if (result_out) *result_out = QueryResult{};
+    std::vector<std::string> plain;
+    std::vector<std::string> post;
+    if (split_top_level_bool(where_text, "OR").size() >= 2) {
+        post.push_back(trim(where_text));
+    } else {
+        for (const std::string& part : split_top_level_bool(where_text, "AND")) {
+            if (part.empty()) {
+                diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: empty condition beside AND in the WHERE.\n";
+                return true;
+            }
+            (find_subquery_paren(part) == std::string::npos ? plain : post).push_back(part);
+        }
+    }
+    // An UNCORRELATED `col [NOT] IN (SELECT ...)` with a short numeric answer
+    // runs once here and becomes a literal list, so it joins the plain
+    // conditions and filters a table BEFORE the join (TPC-H Q18: two order
+    // keys instead of 60,000 joined rows tested one by one). Not done, and
+    // left to the per-row pass, when the answer holds a NULL (NOT IN would
+    // then be UNKNOWN), is not numeric, or has more than 256 values.
+    {
+        const std::vector<std::string> outer_aliases = from_clause_aliases(from_clause);
+        std::vector<std::string> still_post;
+        for (const std::string& part : post) {
+            const std::size_t open = find_subquery_paren(part);
+            const std::size_t close = open == std::string::npos ? open : matching_paren(part, open);
+            bool rewritten = false;
+            if (close != std::string::npos && trim(part.substr(close + 1)).empty()) {
+                std::string prefix = trim(part.substr(0, open));
+                const std::string sub_sql = trim(part.substr(open + 1, close - open - 1));
+                bool negated = false;
+                const std::size_t in_pos = find_kw(prefix, "IN");
+                bool shape = in_pos != std::string::npos && in_pos + 2 == prefix.size();
+                std::string left;
+                if (shape) {
+                    left = trim(prefix.substr(0, in_pos));
+                    const std::size_t not_pos = find_kw(left, "NOT");
+                    if (not_pos != std::string::npos && not_pos + 3 == left.size()) {
+                        negated = true;
+                        left = trim(left.substr(0, not_pos));
+                    }
+                    shape = is_bare_column(left);
+                }
+                bool correlated = false;
+                for (const auto& alias : outer_aliases) if (text_names_qualifier(sub_sql, alias)) correlated = true;
+                if (shape && !correlated) {
+                    QueryResult answer;
+                    if (!execute_select_term(execution, sub_sql, &answer) || !answer.ok) return true;
+                    if (answer.columns.size() == 1) {
+                        const char type = static_cast<char>(std::toupper(static_cast<unsigned char>(answer.columns[0].ftype)));
+                        bool usable = (type == 'N' || type == 'F' || type == 'I' || type == 'B' || type == 'Y') &&
+                                      answer.rows.size() <= 256;
+                        std::string list;
+                        for (const auto& row : answer.rows) {
+                            if (!usable) break;
+                            const std::string v = trim(row.values.empty() ? std::string() : row.values[0]);
+                            if (dottalk::is_null_cell(row.cell_kind(0)) || !is_numeric_literal(v)) { usable = false; break; }
+                            list += (list.empty() ? "" : ", ") + v;
+                        }
+                        if (usable) {
+                            std::string literal;
+                            if (answer.rows.empty()) literal = negated ? "1 = 1" : "1 = 0";
+                            else literal = left + (negated ? " NOT IN (" : " IN (") + list + ")";
+                            diagnostic(execution, DiagnosticCode::Information)
+                                << "SQLSEL: IN subquery run once -- " << answer.rows.size()
+                                << " value(s), filtered before the join.\n";
+                            plain.push_back(literal);
+                            rewritten = true;
+                        }
+                    }
+                }
+            }
+            if (!rewritten) still_post.push_back(part);
+        }
+        post.swap(still_post);
+    }
+    std::string plain_where;
+    for (const std::string& part : plain) plain_where += (plain_where.empty() ? "" : " AND ") + part;
+    if (post.empty() && !select_distinct) {
+        return execute_join(execution, select_list, from_clause, plain_where, order_field, order_desc,
+                            order_nulls, limit_n, result_out) || true;
+    }
+    std::string post_where;
+    for (const std::string& part : post) post_where += (post_where.empty() ? "" : " AND ") + part;
+
+    QueryResult joined;
+    if (!execute_join(execution, "*", from_clause, plain_where, "", false, NullsOrder::Default, -1, &joined) ||
+        !joined.ok) {
+        return true;
+    }
+
+    SubqueryRuntime runtime;
+    dottalk::TupleRow scratch;
+    scratch.columns = joined.columns;
+    std::vector<dottalk::TupleRow> kept;
+    const std::size_t joined_rows = joined.rows.size();
+    for (auto& row : joined.rows) {
+        scratch.values.swap(row.values);
+        scratch.cell_kinds.swap(row.cell_kinds);
+        scratch.fragments.swap(row.fragments);
+        PredicateState verdict = PredicateState::True;
+        std::string error;
+        const bool ok = post_where.empty() ||
+                        evaluate_sql_predicate(execution, post_where, scratch, runtime, verdict, error);
+        scratch.values.swap(row.values);
+        scratch.cell_kinds.swap(row.cell_kinds);
+        scratch.fragments.swap(row.fragments);
+        if (!ok) {
+            diagnostic(execution, DiagnosticCode::Unsupported) << "SQLSEL: subquery predicate failed: " << error << ".\n";
+            return true;
+        }
+        if (verdict == PredicateState::True) kept.push_back(std::move(row));
+    }
+    joined.rows = std::move(kept);
+    for (auto& row : joined.rows) {
+        if (row.columns.empty()) row.columns = joined.columns;
+    }
+    diagnostic(execution, DiagnosticCode::Information)
+        << "SQLSEL: subquery predicate over a joined query -- " << joined_rows << " joined row(s), "
+        << joined.rows.size() << " kept; subqueries run once: " << runtime.uncorrelated_evaluations
+        << ", per row: " << runtime.correlated_evaluations << ".\n";
+
+    QueryResult result;
+    std::string error;
+    std::string count_norm;
+    for (const char c : select_list) if (!std::isspace(static_cast<unsigned char>(c))) count_norm.push_back(c);
+    if (up(count_norm) == "COUNT(*)") {
+        result.columns.push_back({"COUNT(*)", -1, "COUNT(*)", 'N', 10, 0});
+        dottalk::TupleRow row;
+        row.columns = result.columns;
+        row.values.push_back(std::to_string(joined.rows.size()));
+        result.rows.push_back(std::move(row));
+        result.ok = true;
+        if (result_out) *result_out = std::move(result);
+        else emit_query_result(result);
+        return true;
+    }
+    if (!project_query_expressions(select_list, joined, result, error)) {
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << error << ".\n";
+        return true;
+    }
+    result.ok = true;
+    if (select_distinct) distinct_rows(result.rows);
+    if (!order_field.empty()) {
+        OrderItemText item;
+        item.key = order_field;
+        item.descending = order_desc;
+        item.nulls = order_nulls;
+        if (!sort_query_result(result, {item}, select_distinct ? -1 : limit_n, error)) {
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << error << ".\n";
+            return true;
+        }
+    }
+    if (limit_n >= 0 && result.rows.size() > static_cast<std::size_t>(limit_n)) {
+        result.rows.resize(static_cast<std::size_t>(limit_n));
+    }
+    if (result_out) {
+        *result_out = std::move(result);
+    } else {
+        emit_query_result(result);
+    }
+    return true;
 }
 
 bool execute_select_term(QueryExecution& execution, const std::string& tail_in, QueryResult* result_out) {
@@ -5221,9 +6356,8 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
     // resolver below so no REL/session state can leak into matching.
     if (has_join) {
         if (find_subquery_paren(where_text) != std::string::npos) {
-            diagnostic(execution, DiagnosticCode::Unsupported) << "SQLSEL: P4.7 subquery predicates currently require a single-table "
-                         "outer query; joined outer scopes arrive with generalized JOIN.\n";
-            return true;
+            return execute_join_subquery_where(execution, select_list, table_clause, where_text, select_distinct,
+                                               order_field, order_desc, order_nulls, limit_n, result_out);
         }
         if (!select_distinct) {
             return execute_join(execution, select_list, table_clause, where_text,
@@ -5442,8 +6576,11 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
         std::vector<dottalk::TupleRow> visible_rows;
         {
             const auto focus = execution.cli ? execution.cli->focus_area(*area) : nullptr;
-            (void)materialize_join_source(execution, visible, visible_columns, visible_rows,
-                                          scan_error);
+            WhereSeek seek;
+            (void)materialize_where_source(execution, visible, visible_columns,
+                                           subquery_where ? nullptr : pred.get(),
+                                           visible_rows, scan_error, seek);
+            report_where_seek(execution, seek);
         }
         const auto field_slot = [&](const std::string& name) -> long long {
             const std::string want = up(name);
@@ -5603,8 +6740,20 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
         // disclaims result order without ORDER BY, and the serial loop's own
         // monotonic-recno guard (next <= prev breaks the walk) already binds
         // it to the same physical universe.
+        // INDEX-DRIVEN WHERE (2026-12-11): decided before the parallel pass
+        // and the index ride; when a tag gives the candidates, the serial
+        // walk below visits only them (in record-number order) and neither
+        // the parallel pass nor the ride runs.
+        WhereSeek where_seek;
+        bool seek_on = false;
+        if (scan_error.empty() && pred && !subquery_where) {
+            TableRef seek_table = single_table;
+            seek_table.area = area;
+            seek_on = plan_where_seek(execution, seek_table, pred.get(), where_seek);
+            if (seek_on) report_where_seek(execution, where_seek);
+        }
         bool parallel_done = false;
-        if (scan_error.empty()) {
+        if (scan_error.empty() && !seek_on) {
             const int requested = execution.parallel_workers;
             if (requested >= 2) {
                 const int64_t rec_count = static_cast<int64_t>(area->recCount());
@@ -5813,7 +6962,7 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
         // The tag's own ASCEND/DESCEND state does not matter: the ride walks
         // forward for ASC and backward for DESC.
         std::unique_ptr<xindex::Cursor> ride;
-        if (!parallel_done && scan_error.empty() && execution.cli && !count_star &&
+        if (!seek_on && !parallel_done && scan_error.empty() && execution.cli && !count_star &&
             !select_distinct && limit_n >= 0 && !order_field.empty() && !subquery_where) {
             try {
                 const int field1 = xfg::resolve_field_index_std(*area, order_field) + 1;
@@ -5836,6 +6985,8 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
         bool ok = false;
         if (ride_on) {
             ok = area->recCount() > 0;
+        } else if (seek_on) {
+            ok = scan_error.empty() && area->recCount() > 0;
         } else if (!parallel_done && scan_error.empty()) {
             if (raw_walk) {
                 raw_cursor.emplace(*area);
@@ -5970,6 +7121,19 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
                     std::reverse(matches.begin() + static_cast<std::ptrdiff_t>(run_start), matches.end());
                 }
                 ride_stopped_early = stopped;
+                ok = false;   // the sequential walk below is not run
+            }
+            if (seek_on && ok) {
+                // INDEX-DRIVEN WHERE: the tag's candidates, ascending record
+                // number -- the order the sequential walk would meet them.
+                for (const std::uint64_t rec : where_seek.recnos) {
+                    if (rec < 1 || static_cast<int64_t>(rec) > rec_count) continue;
+                    bool positioned = false;
+                    try {
+                        positioned = raw_walk ? area->gotoRec64Raw(rec) : area->gotoRec64(rec);
+                    } catch (...) { positioned = false; }
+                    if (positioned && !visit_current(static_cast<int64_t>(rec))) break;
+                }
                 ok = false;   // the sequential walk below is not run
             }
             for (;ok;) {
@@ -7503,13 +8667,30 @@ void refuse_staged_statement(const char* verb, bool implicit_scope, bool undone,
 }
 
 bool materialize_dml_source(const TableRef& table,
+                            const dottalk::expr::Expr* where,
                             std::vector<dottalk::TupleRow>& rows,
                             std::string& error) {
     const auto columns = join_source_columns(table);
     auto execution = dml_execution();
     // WM-5: materialize_join_source now folds this transaction's staged rows
     // in itself (overlay_staged_rows, below), for SELECT as well as for DML.
-    return materialize_join_source(execution, table, columns, rows, error);
+    // INDEX-DRIVEN WHERE (2026-12-11): a seekable WHERE reads only the tag's
+    // candidates and this transaction's staged records; the caller's full
+    // WHERE still decides every row.
+    WhereSeek seek;
+    const bool ok = materialize_where_source(execution, table, columns, where, rows, error, seek);
+    report_where_seek(execution, seek);
+    return ok;
+}
+
+std::vector<std::uint64_t> staged_recnos(const xbase::DbArea* area) {
+    std::vector<std::uint64_t> out;
+    const SqlEnlistment* enlisted = area ? enlistment_for(area) : nullptr;
+    if (!enlisted || enlisted->area0 < 0) return out;
+    const auto& changes = dottalk::table::get_tb_const(enlisted->area0).changes;
+    for (auto it = changes.begin(); it != changes.end(); it = changes.upper_bound(it->first))
+        out.push_back(it->first);
+    return out;
 }
 
 bool table_has_staged_changes(const xbase::DbArea* area) {
@@ -7872,7 +9053,7 @@ bool execute_update_statement(const std::string& statement) {
     }
     const auto restore = dml_restore_cursors();
     std::vector<dottalk::TupleRow> rows;
-    if (!materialize_dml_source(table, rows, error)) {
+    if (!materialize_dml_source(table, predicate.program.get(), rows, error)) {
         if (implicit_scope) rollback_sql_transaction(error.c_str());
         dml_error(error_code) << "SQLSEL: UPDATE refused -- " << error << ".\n";
         return true;
@@ -7961,7 +9142,7 @@ bool execute_delete_statement(const std::string& statement) {
     }
     const auto restore = dml_restore_cursors();
     std::vector<dottalk::TupleRow> rows;
-    if (!materialize_dml_source(table, rows, error)) {
+    if (!materialize_dml_source(table, predicate.program.get(), rows, error)) {
         if (implicit_scope) rollback_sql_transaction(error.c_str());
         dml_error(error_code) << "SQLSEL: DELETE refused -- " << error << ".\n";
         return true;

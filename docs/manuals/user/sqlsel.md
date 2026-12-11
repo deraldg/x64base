@@ -370,8 +370,12 @@ the current outer TupleRow and report the actual evaluation count. Scalar
 subqueries must produce at most one row and one column. IN operands must have
 compatible types.
 
-A subquery may correlate to a single-table outer query. Correlation against a
-joined outer scope is currently refused explicitly.
+A subquery may correlate to a single-table or a joined outer query. A
+correlated aggregate subquery, such as
+`l.qty < (SELECT AVG(l2.qty) FROM lineitem AS l2 WHERE l2.partkey = p.partkey)`,
+is run once grouped by its correlation columns; it may correlate only through
+`<inner column> = <outer column>` conditions. `x NOT IN (SELECT ...)` is
+UNKNOWN (no row) when the subquery returns a NULL and no match, as in SQL.
 
 ## 8. INSERT, UPDATE, and DELETE
 

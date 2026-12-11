@@ -1,0 +1,71 @@
+# LTI sandbox: local Moodle test LMS (AIF-194 slice L0)
+
+Status: **candidate**. Local only, bound to `127.0.0.1`. No LTI code yet.
+
+This is the test platform for the x64base LTI 1.3 tool lane
+(`docs/maintenance/X64BASE_LTI13_TOOL_SCOPING_V1.md`, ruling L-j). It's also
+the sandbox the MOODLE command lane asked for (ruling M-k), so both lanes test
+against the same Moodle.
+
+Layer rule (owner, 2026-12-11): the LTI tool lives at the LabTalk level, and
+DotTalk++ is not about grading. Nothing in this folder touches the engine.
+
+## What it runs
+
+| Piece | Source | License | Pinned |
+| --- | --- | --- | --- |
+| Moodle LMS | github.com/moodle/moodle | GPL-3.0 | branch `MOODLE_503_STABLE` |
+| moodle-docker | github.com/moodlehq/moodle-docker (Moodle HQ) | GPL-3.0 | commit `f0583ec8b` |
+| Postgres 17, PHP 8.3 Apache, Mailpit | Docker Hub images used by moodle-docker | open source | via moodle-docker |
+
+Only three containers start: db, webserver and mailpit. Behat's selenium and
+exttests containers are skipped, which saves about 3.8 GB. Expect about 3.6 GB
+of images plus the Moodle checkout.
+
+Credit: Moodle and moodle-docker by Moodle HQ and contributors. LTI(R) is a
+trademark of the 1EdTech(R) Consortium, Inc. (1edtech.org).
+
+## Use (WSL bash, or any Linux with Docker)
+
+```bash
+cd /mnt/d/code/ccode
+bash labtalk/lti/sandbox/moodle_sandbox.sh up       # first run ~2 min + image pulls
+bash labtalk/lti/sandbox/moodle_sandbox.sh seed     # course LTI101, 1 teacher, 2 students
+bash labtalk/lti/sandbox/moodle_sandbox.sh status
+bash labtalk/lti/sandbox/moodle_sandbox.sh stop     # keeps the site
+bash labtalk/lti/sandbox/moodle_sandbox.sh down     # removes containers: site database is gone
+```
+
+Browse to `http://localhost:8000` and sign in as `admin`. The password is
+generated on the first `up` and kept in `~/.x64base/moodle-sandbox/admin.pass`
+(mode 600, outside the repo). All state lives in `~/.x64base/moodle-sandbox/`,
+which you can override with `X64BASE_MOODLE_SANDBOX`. The port can be changed
+with `X64BASE_MOODLE_PORT` (default `127.0.0.1:8000`).
+
+Seeded users (`lti_teacher`, `lti_student1`, `lti_student2`) get random
+passwords that are neither printed nor stored. Later slices sign in as them
+through LTI launches, or through the admin's "Log in as".
+
+## Needs
+
+- `git`, `curl`, and Docker reachable without sudo. In WSL that means Docker
+  Engine installed in the distro (with the user in the `docker` group), or
+  Docker Desktop with WSL integration turned on.
+- No inbound network. The site is reachable from this machine only.
+
+## Proof
+
+- Cloud container (Linux, Docker 29.9.3), 2026-12-11:
+  `labtalk/proofs/runs/20261211_064429_lti_l0_moodle_sandbox_cloud.txt`.
+  That proof covers up, seed, an idempotent re-seed, status, stop, up again
+  with the site surviving, and down. Every exit code was 0, and the login page
+  returned HTTP 200.
+- Grimwood WSL: not yet run. A cloud green is not a Grimwood green.
+
+## Findings while building (co-development record)
+
+- Moodle 5.3 deprecates `user_create_user()` (MDL-82650). The seed uses
+  `\core\user::create_user()` when it exists and falls back otherwise.
+- Docker Hub answered 429 (rate limit) once from the cloud. A retry worked.
+- Under `set -o pipefail`, a `tr </dev/urandom | head` pipeline dies with
+  SIGPIPE (exit 141). The password generator now reads a fixed number of bytes.
