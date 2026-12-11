@@ -55,6 +55,9 @@
 //   SET WRAP OFF
 //   SET DELETED ON
 //   SET DELETED OFF
+//   SET INDEXTXN
+//   SET INDEXTXN ON
+//   SET INDEXTXN OFF
 //   SET CASE ON
 //   SET CASE OFF
 //   SET NEAR ON
@@ -90,6 +93,10 @@
 //   SET CASE and SET NEAR mutate expression/search behavior settings.
 //   SET VERBOSE (default OFF) prints notes a command records but keeps quiet
 //   by default -- today SQLSEL's 01S07 rounding notes (Derald 2026-12-09).
+//   SET INDEXTXN (default ON since the 2026-12-11 owner ruling) has COMMIT keep
+//   CDX/LMDB tags current incrementally, which SQLSEL's index-driven WHERE
+//   relies on. OFF (or DOTTALK_INDEX_TXN=0/N/F at startup) restores the legacy
+//   batch rebuild (BUILDLMDB / REBUILD / REINDEX) and SQLSEL scans instead.
 //   SET may mutate table-buffer, order, path, relation, filter, and output state depending on the option.
 //   SET ERRORSTOP [TO] <severity> is the compatibility form of STOP_ON_ERROR; it sets the
 //   DotScript stop-on-error threshold (OFF|WARNING|ERROR), mutating errorstop policy only,
@@ -2042,6 +2049,9 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     //   stamped durably into the x64 header; refused where the header
     //   cannot carry it). This line was missing until 2026-09-23 although
     //   the spelling shipped 2026-09-06 -- PKP_G1's comment named the gap.
+    //   ON|OFF in a database that keeps SYSRULE/SYSRULEBIND is written to the
+    //   field binding's UNIQUE_FLG and survives a restart (AIF-184 P4,
+    //   2026-12-08); a text-ruled database is never converted implicitly.
     // usage:
     //   SET UNIQUE FIELD <name> ON|OFF
     //   SET UNIQUE FIELD <name> PRIMARY

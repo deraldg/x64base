@@ -37,6 +37,12 @@
 //   SET UNIQUE with no arguments lists current unique fields.
 //   FIELD <name> ON marks a field as unique in the registry.
 //   FIELD <name> OFF clears the unique marker.
+//   WHERE THE MARKER LIVES (AIF-184 P4, 2026-12-08). In a database that keeps
+//     its rules in SYSRULE/SYSRULEBIND, ON|OFF writes the field binding's
+//     UNIQUE_FLG, so it survives a restart and is read by SET UNIQUE, VALIDATE
+//     UNIQUE and APPEND minting; RULE BIND keeps the flag and RULE UNBIND keeps
+//     a flag-only row. A database whose rules are still text files is never
+//     converted implicitly (owner ruling A; opt-in conversion is AIF-185).
 //   FIELD <name> PRIMARY designates the table's primary key (implies ON):
 //     the designation is stamped DURABLY into the x64 field header
 //     (AIF-156, 2026-09-07) and REFUSED where the header cannot carry it
@@ -44,7 +50,8 @@
 //     edited afterwards; the write funnel enforces that from then on.
 //     (This spelling shipped 2026-09-06 and was undocumented here until
 //     2026-09-23 -- the gap PKP_G1's comment recorded.)
-//   This mutates uniqueness metadata only; it does not rewrite table records.
+//   This mutates uniqueness metadata only (registry, or the rule catalog as
+//   above); it does not rewrite table records.
 //
 // risk:
 //   mutates_unique_registry: yes

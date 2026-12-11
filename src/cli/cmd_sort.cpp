@@ -34,6 +34,7 @@
 //   SORT TO <outdbf> ON <expr> FIELDS <fieldlist>
 //   SORT TO <outdbf> ON <expr> UNIQUE
 //   SORT TO <outdbf> ON <expr> KEY DROP
+//   SORT TO <outdbf> ON <expr> WITHOUT RULES
 //
 // notes:
 //   SORT requires an open table except for SORT USAGE.
@@ -61,6 +62,10 @@
 //     source table, as COPY TO does; a name with a directory is used as given.
 //   MEMOS (2026-12-08): the source's memo store (.dtx/.fpt/.dbt) is copied
 //     beside the output, so memo fields keep their text.
+//   FIELD RULES (AIF-184 P4, 2026-12-08): as COPY TO does, SORT TO carries the
+//     source's rule bindings into the destination database's catalog and
+//     reports it; an output in no database is REFUSED before it is written
+//     unless WITHOUT RULES is given.
 //
 // risk:
 //   reads_table_records: yes
