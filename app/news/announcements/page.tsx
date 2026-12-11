@@ -4,9 +4,9 @@ import WorkingLog from "@/components/WorkingLog";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Announcements",
+  title: "In-depth write-ups",
   description:
-    "New features, curriculum updates, and community events for x64base and DotTalk++."
+    "Longer accounts behind lines of the x64base and DotTalk++ working log, with the full log below."
 };
 
 export default function AnnouncementsPage() {
@@ -15,8 +15,11 @@ export default function AnnouncementsPage() {
   return (
     <div className="space-y-8">
       <header className="max-w-2xl space-y-3">
-        <h1 className="text-3xl font-semibold tracking-tight">Announcements</h1>
-        <p className="text-muted">New features, curriculum updates, and community events.</p>
+        <h1 className="text-3xl font-semibold tracking-tight">In-depth write-ups</h1>
+        <p className="text-muted">
+          Longer accounts behind some lines of the working log, newest first. The full log, with the
+          commits, releases and tests behind each line, is below.
+        </p>
       </header>
 
       <div className="grid gap-3">

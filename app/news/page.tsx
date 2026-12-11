@@ -13,7 +13,7 @@ export default function NewsPage() {
   const allPosts = getAllNewsPosts().sort((a, b) => (b.frontmatter.date ?? "").localeCompare(a.frontmatter.date ?? ""));
   const posts = allPosts
     .filter((p) => p.category === "announcements")
-    .slice(0, 8);
+    .slice(0, 3);
   const pressReleaseCount = allPosts.filter((p) => p.category === "press-releases").length;
 
   return (
@@ -29,34 +29,36 @@ export default function NewsPage() {
 
       <WorkingLog limit={12} />
 
-      <section className="rounded-2xl border border-border bg-card/30 p-6">
-        <div className="flex items-end justify-between gap-4">
-          <h2 className="text-lg font-semibold tracking-tight">Latest announcements</h2>
+      {/*
+        Long-form write-ups, demoted on purpose (owner 2026-12-10): this block used to
+        be "Latest announcements", eight cards whose newest was months older than the
+        top of the log, so the bottom of the page contradicted the top. The working
+        log above is the current record; these are the longer stories behind some of
+        its lines, linked from those lines too.
+      */}
+      <section className="rounded-2xl border border-dashed border-border bg-card/10 p-5">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold tracking-tight">In-depth write-ups</h2>
+            <p className="mt-1 text-sm text-muted">
+              The working log above is the current record. These are longer accounts behind some of its lines.
+            </p>
+          </div>
           <Link href="/news/announcements" className="text-sm text-muted hover:text-fg">
-            All announcements →
+            All write-ups →
           </Link>
         </div>
 
-        <div className="mt-4 grid gap-3">
+        <ul className="mt-3 space-y-1">
           {posts.map((p) => (
-            <Link
-              key={`${p.category}/${p.slug}`}
-              href={`/news/${p.category}/${p.slug}`}
-              className="rounded-2xl border border-border bg-bg/20 p-4 hover:bg-bg/30"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="font-semibold">{p.frontmatter.title ?? p.slug}</div>
-                <div className="font-mono text-xs text-muted">{p.frontmatter.date ?? ""}</div>
-              </div>
-              {p.frontmatter.description ? (
-                <div className="mt-1 text-sm text-muted">{p.frontmatter.description}</div>
-              ) : null}
-              <div className="mt-3 text-xs uppercase tracking-[0.18em] text-muted">
-                {p.category.replace(/-/g, " ")}
-              </div>
-            </Link>
+            <li key={`${p.category}/${p.slug}`} className="flex flex-wrap items-baseline gap-x-3 text-sm">
+              <span className="font-mono text-xs text-muted">{p.frontmatter.date ?? ""}</span>
+              <Link href={`/news/${p.category}/${p.slug}`} className="text-muted hover:text-fg hover:underline">
+                {p.frontmatter.title ?? p.slug}
+              </Link>
+            </li>
           ))}
-        </div>
+        </ul>
       </section>
 
       <section className="rounded-2xl border border-dashed border-border bg-card/10 p-5">

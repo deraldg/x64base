@@ -18,6 +18,8 @@
     "check:sqlsel-authority": "node scripts/derive-sqlsel-authority.mjs --check",
     "derive:section-matrix": "node scripts/derive-section-matrix-authority.mjs",
     "check:section-matrix": "node scripts/derive-section-matrix-authority.mjs --check",
+    "derive:accomplishments": "node scripts/derive-accomplishments-authority.mjs",
+    "check:accomplishments": "node scripts/derive-accomplishments-authority.mjs --check",
     "check:section-matrix-artifact": "node scripts/check-section-matrix-artifact.mjs",
     "build": "node scripts/check-diagrams.mjs && node scripts/check-image-sources.mjs && node scripts/check-public-content.mjs && node scripts/check-site-freshness.mjs && node scripts/check-section-matrix-artifact.mjs && node scripts/check-retirement-polarity.mjs && node scripts/check-opacity-scale.mjs && node scripts/clean-build-output.mjs && next build && pagefind --site out",
     "index:search": "pagefind --site out",

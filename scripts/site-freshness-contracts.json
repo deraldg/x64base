@@ -20,7 +20,7 @@
     {
       "id": "news-current-status",
       "authority": "public/artifacts/documentation-progress-v1.json",
-      "target": "content/news/milestones.json",
+      "target": "public/artifacts/accomplishments-v1.json",
       "mustContain": [
         "\"date\": \"{as_of_date}\"",
         "\"title\": \"The site published before its own cover page caught up\"",
@@ -37,7 +37,7 @@
       "mustAppearBefore": [
         [
           "WorkingLog limit=",
-          ">Latest announcements</h2>"
+          ">In-depth write-ups</h2>"
         ]
       ]
     },
