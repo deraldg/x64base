@@ -1597,9 +1597,9 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     }
 
     // SET INDEXTXN ON|OFF  (transactional in-COMMIT index maintenance)
-    // Default OFF: COMMIT keeps the legacy batch behavior (BUILDLMDB / REBUILD /
-    // REINDEX). ON enables incremental maintenance inside COMMIT for the active
-    // transactional (CDX/LMDB) backend. print_line keeps it message-catalog-free.
+    // Default ON (2026-12-11 owner ruling): incremental maintenance inside COMMIT for
+    // the active transactional (CDX/LMDB) backend. OFF keeps the legacy batch
+    // behavior (BUILDLMDB / REBUILD / REINDEX) and turns off SQLSEL's WHERE seek. print_line keeps it message-catalog-free.
     // @dottalk.subusage v1
     // parent: SET
     // sub: INDEXTXN
@@ -1610,10 +1610,10 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     // handler: cmd_SET
     // usage-access: SET USAGE
     // summary:
-    //   Transactional in-COMMIT index maintenance. Default OFF keeps the
-    //   legacy batch behaviour (BUILDLMDB / REBUILD / REINDEX); ON enables
-    //   incremental maintenance inside COMMIT for the active CDX/LMDB
-    //   backend. Deliberately message-catalog-free (print_line), so it is
+    //   Transactional in-COMMIT index maintenance. Default ON (2026-12-11):
+    //   COMMIT maintains the active CDX/LMDB backend incrementally, and
+    //   SQLSEL WHERE may seek its tags. OFF keeps the legacy batch
+    //   behaviour (BUILDLMDB / REBUILD / REINDEX) and the SQLSEL scan. Deliberately message-catalog-free (print_line), so it is
     //   NOT localized -- unlike its ladder siblings.
     //   AIF-067: absent from SetUsageText, so previously undiscoverable.
     // usage:
@@ -1635,7 +1635,7 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
             return;
         }
         if (up == "USAGE" || up == "HELP" || up == "?") {
-            cli::cmdout::print_line("Usage: SET INDEXTXN ON|OFF   (default OFF = legacy batch rebuild)");
+            cli::cmdout::print_line("Usage: SET INDEXTXN ON|OFF   (default ON; OFF = legacy batch rebuild)");
             return;
         }
         bool on = S.index_txn_on.load();
