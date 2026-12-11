@@ -21,6 +21,8 @@
 //   Launch curated DotTalk++ regression and smoke DotScript files through the
 //   normal DOTSCRIPT runner so regression entrypoints stay discoverable and
 //   consistent.
+//   The five WORKSPACE persistence proofs grade exact ordered value assertions
+//   and routed save/load/writeback evidence; they remain explicit-only.
 //
 // usage:
 //   REGRESSION USAGE
@@ -140,6 +142,7 @@
 //
 
 #include "shell_commands.hpp"
+#include "cli/workspace_persistence_grader.hpp"
 
 #include <algorithm>
 #include <array>
@@ -218,6 +221,7 @@ enum class RegressionValidator {
     MetadataReportV1,
     IndexX64SmokeV1,
     WorkspaceMarkersV1,
+    WorkspacePersistenceV1,
     RemainingDefaultV1,
     ScopeNavV1,          // 2026-12-06 user-manual proof fixes
     DotscriptOutV1,      // 2026-12-06 DOTSCRIPT OUT full transcript
@@ -501,28 +505,36 @@ constexpr std::array<RegressionSpec, 119> kRegressionSpecs{{
         "workspace_memo_regression.dts",
         "Workspace-in-memo proof (AIF-070 M2/M3, promoted final test per the promote-final-tests rule, runtime-proven 2026-08-11): a whole database posture (43 areas + 58 relations) is saved INTO a memo field of the self-creating WORKSPACES catalog (WORKSPACE SAVE <name> MEMO -- x64 table, FLOCK per append, attributed via current_member, append-history with SUPERSEDED per owner ruling D4, SET PATH roots recorded because .dtschema payloads are root-relative) and restored FROM INSIDE THE TABLE (WORKSPACE LOAD <name> MEMO), then proven live: refresh-driven SET RELATION traversal drives the child to SO 1 / SO 6 / record 11, and SQLSEL agrees cursor-neutrally (WM_T1..WM_T4). The save's oracle byte-compares the payload against the token read back FROM THE FIELD -- a len=10 truncation of the canonical 16-hex x64 memo token slipped past a memory-ref oracle once (2026-08-11) and cannot again. One format, two carriers; the .dtschema text is byte-identical in file or memo. Writes catalog rows by design (append-history, reruns supersede). Requires workspaces/cascade_all.dtschema + the cascade_erp bundle. Explicit-run until soaked, then promote to default.",
         false,
-        true  // AIF-078 L2: mints catalog rows -- bracket it (SAVE <name> MEMO)
+        true,
+        RegressionValidator::WorkspacePersistenceV1,
+        true // Capture routed operation evidence as well as value markers.
     },
     {
         "WORKSPACE_V3",
         "workspace_v3_selflocate.dts",
         "DTSHEMA 3 step 1 (owner-chartered 2026-08-11, promoted final test, runtime-proven same day, build 14:47:06): version 3 is v2 plus declarative lines -- FLAVOR (measured from the open areas at save time, never declared: versionByte 0x64/V128=X64, 0x30-32=VFP, V32=X32, disagreement=MIXED) and DBFROOT/IDXROOT/LMDBROOT (owner suggestion: the posture stores its own dbf/index/lmdb locations; LMDBROOT is recorded-not-applied, disk-only application chartered). v3 is opt-in per save (trailing V3 keyword, combinable with MEMO in either order); v2 remains the default so every proven producer and consumer is untouched -- the owner's no-blowing-up-2 rule, enforced by pairing this with WORKSPACE_MEMO green on the same build. The proof deliberately BREAKS the environment (SETPATH to the default roots) before the v3 load; restoration of all 13 MCC areas plus a readable STUDENTS row (V3_T1) proves the payload's roots -- not the environment -- resolved the tables, because the loader re-points its resolution roots at the payload's DBFROOT/IDXROOT lines for that load only (global SETPATH never mutated). Self-locating postures end the env-first fragility that made every workspace script SETPATH before LOAD. Writes catalog rows by design (append-history; reruns supersede). Requires workspaces/mcc_x64.dtschema + the x64 MCC tables. Explicit-run until soaked.",
         false,
-        true  // AIF-078 L2: mints catalog rows -- bracket it (SAVE <name> MEMO V3)
+        true,
+        RegressionValidator::WorkspacePersistenceV1,
+        true // Capture routed operation evidence as well as value markers.
     },
     {
         "WORKSPACE_RAM",
         "workspace_ram_hydrate.dts",
         "Memo -> RAM hydration (owner lane step 2, promoted final test, runtime-proven 2026-08-11 build 14:59:07): WORKSPACE LOAD <name> MEMO RAM copies the posture's tables + native CDX files from their DISK homes into the mounted RAM VFS and loads with roots re-pointed at RAM (the DTSHEMA 3 self-location mechanism reused as the hydration vehicle). The copy goes through xbase::ramfs streams, NEVER std::filesystem -- the VFS is in-process and an OS copy would land on real disk while claiming RAM (a false hydration). LMDB is not hydrated: owner rule 'lmdb only for disks', grounded in ramfs.hpp's own contract (LMDB must mmap a real OS file). First measure: 24 file(s), 92139 B in 94.2 ms for the 13-table MCC posture, VDISK census agreeing byte-for-byte (92139 B / 24 files) -- an independent cross-check of the hydration counter. HYD_T1 asserts a STUDENTS row reads from the RAM-resident copy. Index attach in RAM, measured 2026-08-11 (ENROLL, hydrated .cdx): the LMDB-backed route fails ('SET ORDER: failed.' -- no LMDB in RAM, by design) and the native-CDX fallback then attaches (SET ORDER: CDX TAG 'SID'); attach is proven, ordered-traversal-by-value assertion is a chartered follow-up. Environment note: the source-authoring leg MUST run under DO x64 -- without the LMDB slot, LOAD attaches zero CDX orders and the posture records index=none (measured: the 13-vs-24 hydrated-file variance). VDISK UNMOUNT at the end IS the dismiss exit of the chartered two-exit close (save-state or dismiss); the save-state exit is the lane's next step. Memo-sidecar hydration chartered with the Part B MCC regeneration (no MCC table carries a memo field yet). Self-contained: authors its own v3 source posture (ram_hydrate_src) from mcc_x64. Writes catalog rows + mutates only the RAM VFS (self-erasing on unmount). Requires workspaces/mcc_x64.dtschema + the x64 MCC tables. Explicit-run until soaked.",
         false,
-        true  // AIF-078 L2: mints catalog rows -- bracket it (SAVE <name> MEMO V3)
+        true,
+        RegressionValidator::WorkspacePersistenceV1,
+        true // Capture routed operation evidence as well as value markers.
     },
     {
         "WORKSPACE_SESSION",
         "workspace_session_state.dts",
         "v3 session-state capture (owner requirement 2026-08-11 'we need the cursor states and refresh relations'; promoted final test, runtime-proven same day, build 15:22:32, FIRST TRY): a v3 save emits CURSOR <area> <physical-recno> per open area plus CURRENT <area>; the v3 loader applies them after AREA/REL restoration, the saved selection outranks normalization, and the final refresh slaves children to the RESTORED parents -- so a workspace save is now a complete session snapshot: shape, index attachments, keys, cursors, selection, and refresh state. PHYSICAL recno is the recorded anchor per the GPS prior art (owner pointer: see cmd_gps.cpp -- logical row is derived from physical under the active order, so physical is what restores exactly); GPS is the post-restore verifier. Old loaders skip the lines (tolerate-unknown, the KEY precedent) -- v2 coexistence preserved. Proof: Sales_Orders driven to BOTTOM (SO 6) with child slaved, session saved (9792 B = posture + 43 CURSOR lines + CURRENT), full teardown, reload -- '(+ 43 cursor(s))', GPS Area 21 Physical Recno 6 / Logical Row 6, SS_T1 parent at SO 6 not row 1, SS_T2 child re-slaved to Recno 11 through the load's own refresh. Writes catalog rows (append-history; reruns supersede). Requires workspaces/cascade_all.dtschema + the cascade_erp bundle. Explicit-run until soaked.",
         false,
-        true  // AIF-078 L2: mints catalog rows -- bracket it (SAVE <name> MEMO V3)
+        true,
+        RegressionValidator::WorkspacePersistenceV1,
+        true // Capture routed operation evidence as well as value markers.
     },
     {
         "WORKSPACE_MINIDB",
@@ -595,7 +607,10 @@ constexpr std::array<RegressionSpec, 119> kRegressionSpecs{{
         "WORKSPACE_WRITEBACK",
         "workspace_writeback.dts",
         "The return leg of disk -> memo -> RAM -> disk (AIF-070's last arm; verb owner-ruled 2026-08-12 over PERSIST and FLUSH, pairing with the settled DISMISS). WORKSPACE WRITEBACK writes every table the POSTURE declares plus each area's memo sidecar out of wherever they currently live -- residence-aware, so a RAM working set writes out fine -- and onto a real disk root, defaulting to the catalog row's DBF_ROOT because that is what 'write it back' means. Hydration is the proven inverse, so the round trip IS the test: WB_T1/WB_T2/WB_T3 read Taylor Quinn, 200 records, and a null-virgin memo out of files that made the full circuit; WB_T4 proves it was not a one-table accident. WHAT THIS SPEC REALLY GUARDS is the enumeration authority: the manifest comes from the posture's AREA lines -- the record of what the workspace IS -- not from the session's attached order, because the first cut asked the session and silently wrote 15 of 27 files while reporting cheerful success, and that same order-dependent enumeration is why a canonical posture once omitted students.cdx. A count is a fact about a loop until something declares what it SHOULD be. Owner correction that shaped the fix: enumerating by naming convention would have been assumption wearing a respectable coat, and pinning the container into the posture would have killed indexing orthogonality -- a workspace stores its index CHOICE per table (index=/indextype=), which is what lets one workspace mix CNX, CDX and INX, with the x64-prefers-CDX autoload only a fallback. So index FILES are not written by default (derived, rebuildable at the destination, WITH INDEXES for a byte-mirror) while the choice travels in the posture. WB_T5/WB_T6 are the refusal arms and matter as much as the green ones: a shortfall ABORTS rather than writing a partial workspace that looks finished, and an abort leaves the filesystem untouched INCLUDING empty directories -- measured, because the first cut created target dirs before the manifest check while printing 'Nothing was written'. Safety stack proven by construction: gather-all-before-writing (a read failure aborts having written nothing), zero-byte-source abort (that is the AIF-110 corruption shape, and writeback is where it would become permanent), CONFIRM required to replace existing files with the replacement list printed first, .__wbak copies of everything replaced, and an oracle re-read plus byte-compare on every landed file. Writes to dbf/wbregress and erases it; requires the mcc_minidb_memo catalog row. Explicit-run until soaked.",
-        false
+        false,
+        false,
+        RegressionValidator::WorkspacePersistenceV1,
+        true // Capture routed operation evidence as well as value markers.
     },
     {
         "WORKSPACE_LOADSHORT",
@@ -6610,6 +6625,13 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_index_x64_smoke(transcript);
         case RegressionValidator::WorkspaceMarkersV1:
             return validate_workspace_markers(spec, transcript);
+        case RegressionValidator::WorkspacePersistenceV1: {
+            std::string reason;
+            const bool ok = cli::workspace_persistence::validate(spec.name, transcript, reason);
+            std::cout << "WORKSPACE PERSISTENCE " << spec.name << ": "
+                      << (ok ? "PASS -- " : "FAIL -- ") << reason << "\n";
+            return ok;
+        }
         case RegressionValidator::RemainingDefaultV1:
             return validate_remaining_default(spec, transcript);
         case RegressionValidator::ScopeNavV1:
