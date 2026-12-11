@@ -109,7 +109,7 @@ QUERIES = [
     (6, "forecasting revenue change", "run",
      "SUM(l_extendedprice * l_discount) AS revenue FROM lineitem WHERE l_shipdate >= DATE '1994-01-01' "
      "AND l_shipdate < DATE '1994-01-01' + INTERVAL 1 YEAR AND l_discount BETWEEN 0.06 - 0.01 AND 0.06 + 0.01 AND l_quantity < 24"),
-    (7, "volume shipping", "derived table",
+    (7, "volume shipping", "run",
      "supp_nation, cust_nation, l_year, SUM(volume) AS revenue FROM (SELECT n1.n_name AS supp_nation, "
      "n2.n_name AS cust_nation, EXTRACT(YEAR FROM l.l_shipdate) AS l_year, "
      "l.l_extendedprice * (1 - l.l_discount) AS volume FROM supplier AS s "
@@ -119,7 +119,7 @@ QUERIES = [
      "WHERE ((n1.n_name = 'FRANCE' AND n2.n_name = 'GERMANY') OR (n1.n_name = 'GERMANY' AND n2.n_name = 'FRANCE')) "
      "AND l.l_shipdate >= DATE '1995-01-01' AND l.l_shipdate <= DATE '1996-12-31') AS shipping "
      "GROUP BY supp_nation, cust_nation, l_year ORDER BY supp_nation, cust_nation, l_year"),
-    (8, "national market share", "derived table",
+    (8, "national market share", "run",
      "o_year, SUM(CASE WHEN nation = 'BRAZIL' THEN volume ELSE 0 END) / SUM(volume) AS mkt_share FROM "
      "(SELECT EXTRACT(YEAR FROM o.o_orderdate) AS o_year, l.l_extendedprice * (1 - l.l_discount) AS volume, "
      "n2.n_name AS nation FROM part AS p JOIN lineitem AS l ON p.p_partkey = l.l_partkey "
@@ -128,7 +128,7 @@ QUERIES = [
      "JOIN region AS r ON n1.n_regionkey = r.r_regionkey JOIN nation AS n2 ON s.s_nationkey = n2.n_nationkey "
      "WHERE r.r_name = 'AMERICA' AND o.o_orderdate >= DATE '1995-01-01' AND o.o_orderdate <= DATE '1996-12-31' "
      "AND p.p_type = 'ECONOMY ANODIZED STEEL') AS all_nations GROUP BY o_year ORDER BY o_year"),
-    (9, "product type profit measure", "derived table",
+    (9, "product type profit measure", "run",
      "nation, o_year, SUM(amount) AS sum_profit FROM (SELECT n.n_name AS nation, "
      "EXTRACT(YEAR FROM o.o_orderdate) AS o_year, "
      "l.l_extendedprice * (1 - l.l_discount) - ps.ps_supplycost * l.l_quantity AS amount "
@@ -157,7 +157,7 @@ QUERIES = [
      "WHERE l.l_shipmode IN ('MAIL', 'SHIP') AND l.l_commitdate < l.l_receiptdate "
      "AND l.l_shipdate < l.l_commitdate AND l.l_receiptdate >= DATE '1994-01-01' AND l.l_receiptdate < DATE '1994-01-01' + INTERVAL 1 YEAR "
      "GROUP BY l.l_shipmode ORDER BY l.l_shipmode"),
-    (13, "customer distribution", "derived table",
+    (13, "customer distribution", "run",
      "c_count, COUNT(*) AS custdist FROM (SELECT c.c_custkey, COUNT(o.o_orderkey) AS c_count FROM customer AS c "
      "LEFT JOIN orders AS o ON c.c_custkey = o.o_custkey AND o.o_comment NOT LIKE '%special%requests%' "
      "GROUP BY c.c_custkey) AS c_orders GROUP BY c_count ORDER BY custdist DESC, c_count DESC"),
@@ -165,7 +165,7 @@ QUERIES = [
      "100.00 * SUM(CASE WHEN p.p_type LIKE 'PROMO%' THEN l.l_extendedprice * (1 - l.l_discount) "
      "ELSE 0 END) / SUM(l.l_extendedprice * (1 - l.l_discount)) AS promo_revenue FROM lineitem AS l "
      "JOIN part AS p ON l.l_partkey = p.p_partkey WHERE l.l_shipdate >= DATE '1995-09-01' AND l.l_shipdate < DATE '1995-09-01' + INTERVAL 1 MONTH"),
-    (15, "top supplier", "WITH (CTE); scalar subquery inside a joined query",
+    (15, "top supplier", "run",
      "WITH revenue0 AS (SELECT l_suppkey AS supplier_no, SUM(l_extendedprice * (1 - l_discount)) AS total_revenue "
      "FROM lineitem WHERE l_shipdate >= DATE '1996-01-01' AND l_shipdate < DATE '1996-04-01' GROUP BY l_suppkey) "
      "SELECT s.s_suppkey, s.s_name, s.s_address, s.s_phone, r.total_revenue FROM supplier AS s "
@@ -216,7 +216,7 @@ QUERIES = [
      "AND NOT EXISTS (SELECT l3.l_orderkey FROM lineitem AS l3 WHERE l3.l_orderkey = l1.l_orderkey "
      "AND l3.l_suppkey <> l1.l_suppkey AND l3.l_receiptdate > l3.l_commitdate) AND n.n_name = 'SAUDI ARABIA' "
      "GROUP BY s.s_name ORDER BY numwait DESC, s.s_name LIMIT 100"),
-    (22, "global sales opportunity", "derived table",
+    (22, "global sales opportunity", "run",
      "cntrycode, COUNT(*) AS numcust, SUM(c_acctbal) AS totacctbal FROM (SELECT SUBSTR(c.c_phone, 1, 2) AS cntrycode, "
      "c.c_acctbal FROM customer AS c WHERE SUBSTR(c.c_phone, 1, 2) IN ('13', '31', '23', '29', '30', '18', '17') "
      "AND c.c_acctbal > (SELECT AVG(c2.c_acctbal) FROM customer AS c2 WHERE c2.c_acctbal > 0.00 "
