@@ -1,0 +1,19 @@
+PASS_ID,TIER,TITLE,CADENCE,RUNNER,ENTRY,READS,LANDS,TRIGGERS,OWNER_LANE,STATUS
+PASS.WATCH,CHECK,Did every scheduled job run and succeed,daily,script,(new) tools/passes/run_passes.py run PASS.WATCH,Task Scheduler last result; job logs; SYSPASSRUN,run-row+bbs+email,,AIF-193,proposed
+PASS.OPENITEMS,CHECK,Overdue NEXT LOOK rows in the open-items register,daily,script,tools/coordination/check_open_items.py,coordination/OPEN_ITEMS.md,run-row+report,,AIF-193,proposed
+PASS.MSG.CHECK,CHECK,Messaging and locale currency (registry vs store per locale),weekly:mon,script,tools/fullstack_docs/message_inventory.py drift --report-only,compiled message registry; message store,run-row+report,PASS.MSG.SERVICE,messaging,proposed
+PASS.MSG.SERVICE,SERVICE,Add missing en-US texts; draft es/fr/it; fix stale hashes; retire unreferenced ids,quarterly,member.ai.claude.cowork,(new) service pass via HANDOFF,drift JSON; sources,pr,,messaging,proposed
+PASS.CONTRACT.CHECK,CHECK,Source change matched by its contract (weekly co-change audit),weekly:mon,script,tools/reports/build_contract_change_audit.py --weekly --notify-bbs --notify-email,committed sources and contracts,run-row+report+bbs,PASS.CONTRACT.SERVICE,contracts,proposed
+PASS.CONTRACT.SERVICE,SERVICE,Write or correct contracts the audit keeps flagging,quarterly,member.ai.claude.cowork,(new) service pass via HANDOFF,contract_change_audit_history.jsonl,pr,,contracts,proposed
+PASS.CODE.SURVEY,SERVICE,Refactor and optimization candidates; one subsystem per run in rotation,quarterly,member.ai.claude.cowork,(new) service pass via HANDOFF,src; build warnings; benchmark records,oi+report,,AIF-193,proposed
+PASS.BUILD.WARN,CHECK,Compiler warning count on MSVC and WSL,weekly,script,(new),build logs,run-row+report,PASS.CODE.SURVEY,AIF-193,proposed
+PASS.REGRESSION,CHECK,Curated regression suite on the current tree,weekly,script,(existing suite; not scheduled),regression suite,run-row+bbs,,AIF-174,proposed
+PASS.STORE.INTEGRITY,CHECK,DBF headers; index vs table counts; stale lock sidecars,weekly,script,(new),dottalkpp/data,run-row+report,,AIF-193,proposed
+PASS.BACKUP.RESTORE,SERVICE,Restore last night's bundle to scratch and build from it,monthly,script,(new),D:\backups\grimwood,run-row+email,,AIF-190,proposed
+PASS.DOCS.LINKS,CHECK,Dead anchors and paths in portal; search map; manuals,weekly,script,(new; extends the report audit gate),labtalk; docs,run-row+report,,AIF-193,proposed
+PASS.CLAIMS,CHECK,AIF claims with no queue row; branches with no PR; idle worktrees,weekly,script,(new),coordination/aif; git worktree list; GitHub,run-row+report,,AIF-050,proposed
+PASS.HANDOFFS,CHECK,Unacked HANDOFF threads on board.worklog,daily,script,(new),BBS store,run-row+bbs,,AIF-057,proposed
+PASS.TIER0,CHECK,Tier 0 and Tier 1 seed freshness and size budget,weekly,script,(new),labtalk/ai_portal,run-row+report,,AIF-082,proposed
+PASS.DEPS,CHECK,Outdated or vulnerable dependencies (vcpkg; .venv312; site),monthly,script,(new),manifests,run-row+report,,AIF-193,proposed
+PASS.SITE,CHECK,Public sites match their source at the published revision,monthly,script,(new),x64base.com; dottalkpp.com; their trees,run-row+report,,AIF-193,proposed
+PASS.MEMORY,SERVICE,AI memory; skills and portal pointers naming files or flags that no longer exist,quarterly,member.ai.claude.cowork,(new) service pass via HANDOFF,memory folders; .claude/skills; search map,pr,,AIF-193,proposed
