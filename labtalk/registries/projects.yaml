@@ -48,6 +48,8 @@ projects:
     lanes: [xwp_protocol_spec, sqld_server_readonly, jdbc_driver_readonly, jdbc_regression, remote_tls, jdbc_writes, jdbc_mainframe, pgwire_frontend]
     docs:
       - docs/maintenance/X64BASE_JDBC_DRIVER_SCOPING_V1.md
+      - docs/maintenance/X64BASE_JDBC_LICENSE_EXCEPTION_DRAFT_V1.md
+      - docs/contracts/X64BASE_SQLD_SERVER_V1.md
     notes: >-
       Owner 2026-12-12: scope a JDBC lane, design only. Recommended: own
       pure-Java Type 4 driver (bindings/jdbc) over a small binary protocol

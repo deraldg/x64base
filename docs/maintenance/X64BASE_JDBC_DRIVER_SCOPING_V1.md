@@ -512,6 +512,13 @@ The owner approved every ruling and asked that two get focus. What that means in
   shared library target for the session core (J-d) so the ODBC DLL and the server
   link one copy. No code in the BBS daemon; only its auth helper is reused.
 
+**Drafts (2026-12-12, review-needed, owner "focus" taken as go):**
+`docs/maintenance/X64BASE_JDBC_LICENSE_EXCEPTION_DRAFT_V1.md` (J-n: recommends adopting
+the Universal FOSS Exception 1.0 by reference; sub-rulings N-a..N-e; lawyer questions
+L1-L5) and `docs/contracts/X64BASE_SQLD_SERVER_V1.md` (J-c: process per connection,
+because the ODBC session core is serialized behind one process-wide mutex today;
+sub-rulings S-a..S-g).
+
 ## 14. Open questions that are really the owner's
 
 1. Is remote access (another machine, a mainframe JVM) a goal for 2027, or is local

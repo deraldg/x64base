@@ -1,0 +1,280 @@
+# x64base SQL Server (`x64base_sqld`) -- Design Contract V1 (ruling J-c)
+
+Date: 2026-12-12 (Pacific). Status: **DRAFT, review-needed. Design only, no code.**
+Part of phase J0 (with the XWP protocol spec, still to write). Lane AIF-196. Parent:
+`docs/maintenance/X64BASE_JDBC_DRIVER_SCOPING_V1.md` sections 7 and 13; ruling J-c
+(APPROVED 2026-12-12: a new dedicated process, reusing the BBS auth code but not the BBS
+daemon process). The owner named J-c a focus item. Author: Claude, requested by Derald.
+
+Marks: **[V]** verified in source at development 8a3b41b9c (file:line given), **[I]**
+inferred, **[REC]** recommendation, **[RULED]** already decided.
+
+---
+
+## 0. Summary
+
+`x64base_sqld` is a small C++ server, built from this tree, that lets clients on the same
+machine (and later, after a security review, other machines) run SQL against x64base
+tables over TCP. The JDBC driver is its first client. It:
+
+1. **runs one worker process per client connection** (the PostgreSQL model), started by a
+   small listener process, because the engine's per-connection core is serialized behind
+   one process-wide lock today (section 2);
+2. reuses the ODBC driver's session core (`x64odbc::Session`), lifted into a shared
+   library that the ODBC DLL and the server both link (ruling J-d);
+3. authenticates each connection with the BBS member-token check, through a new pure
+   verify function that does not touch the process-wide login state (section 4);
+4. serves **named databases** from a config file, never client-supplied paths;
+5. binds 127.0.0.1:8766 by default and is read-only by default.
+
+---
+
+## 1. Decisions already made (do not re-derive)
+
+| Ruling | Source | Effect here |
+| --- | --- | --- |
+| J-a own Type 4 driver + own protocol | JDBC scoping s13 | this server speaks XWP |
+| J-c dedicated server process | JDBC scoping s13 | this document |
+| J-d reuse the ODBC session core | JDBC scoping s13 | section 3 |
+| J-f port 8766, loopback | JDBC scoping s13 | section 6 |
+| J-g member token auth, TLS off loopback | JDBC scoping s13 | section 4 |
+| J-h loopback until the J4 security review | JDBC scoping s13 | section 6 |
+| J-i new grants through `USER GRANT` | JDBC scoping s13 | section 5 |
+| J-m read-only first; writes after ODBC WM-3 | JDBC scoping s13 | section 8 |
+| D1-D7, SQLSTATE table | ODBC hand-off s6, s10 | answers match ODBC exactly |
+| OW2 writes opt-in, default read-only | ODBC write-mode s3 | section 8 |
+| OW3 each connection is its own lock owner | ODBC write-mode s3 | free in the process model |
+
+---
+
+## 2. Process model (the central design choice)
+
+### 2.1 What the session core can do today [V]
+
+- `bindings/odbc/src/driver.cpp:131` declares one `std::recursive_mutex mutex;` for the
+  whole driver, taken by every entry point (`:172`, `:339`, `:380`, `:712`, `:734`, ...).
+- `bindings/odbc/src/session.cpp:74-78`: "The engine's index and recovery code reports on
+  std::cout ... The driver's global lock serializes connections, so one statement at a time
+  holds the stream." `QuietStdout` swaps `std::cout`'s buffer, which is process-wide.
+- The SQL hand-off section 7 lists the other process-wide state: the shell engine,
+  `static SqlTransactionState`, table buffer state keyed by work-area slot, and
+  `current_owner()` "singleton per process" (`include/xbase_locks.hpp:50`).
+- On the other side, **cross-process** coordination is the engine's strong point: lock
+  sidecars are pid-stamped with stale-owner recovery, D6 added shared reader lock files,
+  and WM-12 made locks host-aware. Two processes reading and writing one folder is
+  the case the engine already handles best.
+
+### 2.2 Options
+
+| # | Model | For | Against | Verdict |
+| --- | --- | --- | --- | --- |
+| P1 | **Process per connection.** A listener accepts, authenticates nothing itself, and hands the socket to a fresh worker process (`x64base_sqld --worker`) that owns one `Session` for the life of the connection. | Real parallelism across connections **today**, with no engine change; every process-wide global (stdout, transaction state, lock owner) becomes per-connection for free; a crash or runaway query kills one worker, not the server; lock ownership is per process, which is what the lock code already expects. PostgreSQL has used this model for decades. | Process start cost per connection (tens of milliseconds on Windows) [I]; memory per connection; socket hand-off differs by OS (section 2.3). Clients should pool connections (most JDBC tools do). | **[REC] for J1.** |
+| P2 | Thread per connection over today's core | One process, cheap connections. | Every statement serialized behind the driver's global mutex; a crash takes all connections down; stdout and transaction globals shared. | Not now. Revisit after OW1/WM-3 and a thread-safety audit (P3). |
+| P3 | Thread per connection after the core is made thread-safe | Best throughput. | Needs the engine globals removed or made thread-local first: a large lane of its own. | Later optimization, same protocol, same clients. |
+| P4 | Inside `dottalk_bbsd` | No new process. | Ruled out by J-c. | Rejected. |
+
+### 2.3 How P1 hands a connection to a worker
+
+- **Linux and Linux on Z:** listener `accept()`s, then `fork()`s and `exec()`s the worker
+  binary with the socket on a fixed descriptor (fork+exec, not bare fork, so the worker
+  starts with clean engine state).
+- **Windows:** listener `accept()`s, creates the worker suspended, duplicates the socket
+  into it with `WSADuplicateSocketW`, passes the protocol info over an anonymous pipe,
+  resumes it. (Standard Winsock pattern; PostgreSQL on Windows does the equivalent.)
+- The listener enforces `max_connections` and accepts nothing else. All protocol work,
+  including AUTH, happens in the worker, so a bug in parsing never runs in the listener.
+- A worker exits when its client says BYE, the socket drops, or the idle timeout passes;
+  the listener reaps it and logs the exit code.
+
+---
+
+## 3. The shared session library (ruling J-d)
+
+- New CMake library target (working name `x64base_session`) built from
+  `bindings/odbc/src/session.cpp` and `bindings/odbc/include/session.hpp`, moved to
+  `src/session/` and `include/session/`. Namespace stays `x64odbc` for one release, then
+  renamed (`x64session`) with a forwarding header, so the ODBC driver's history and
+  regression stay intact.
+- Links into: the ODBC DLL (unchanged behavior, same `ODBC_DRIVER` regression as the
+  guard), `x64base_sqld`, and later the MCP server (AIF-183) if it moves off the CLI.
+- No behavior change in the move. The `REGRESSION RUN ODBC_DRIVER` pass counts on
+  Grimwood before and after are the acceptance test.
+- `QuietStdout` stays: in a worker process stdout belongs to the worker and is
+  redirected to the worker's log, so engine chatter is kept, not lost.
+
+---
+
+## 4. Authentication
+
+### 4.1 What exists [V]
+
+- `dottalk::identity::login(member, secret, LoginChannel::Socket)`
+  (`include/identity/identity_admin.hpp:101`, `src/identity/identity_admin.cpp:493`)
+  verifies the credential and then **sets process-wide state** (`g_principal`,
+  `assign_acting`, `g_authenticated`, `:511`, `:516`). Its failure messages name the cause
+  ("unknown member", "has no login account", "authentication failed"); the BBS daemon
+  hides them behind one "ERR auth failed" (`src/bbs/bbs_server.cpp:321`).
+- Permission checks are already pure: `authorize(store, member_id, perm, scope, rt)`
+  (`include/identity/identity_repository.hpp:107`), as `USER CAN` uses it
+  (`src/cli/cmd_user.cpp:768-790`), after `identity_refresh_clock()` so expired grants
+  are denied.
+- The identity store is loaded from DBF at process start; changes need a restart to be
+  seen (CLAUDE.md, "Shared store + locking").
+
+### 4.2 Design [REC]
+
+- **New pure function** `verify_member_credential(member, secret, channel)` returning the
+  member id or one opaque failure, with no global side effects. `login()` is refactored to
+  call it (one implementation of the check). This is the only identity-code change J1
+  needs, and it is small.
+- In P1 each worker is one member for its whole life, so after verification the worker
+  may also call `login()` itself to set its own process state; the pure function exists
+  so the check can be unit-tested and reused by a threaded P3 later.
+- Wire answer on any failure: `ERROR 28000 "authentication failed"`. The real cause goes
+  to the server log only.
+- Failed AUTH: the worker closes after one failure; the listener rate-limits by source
+  address (default 5 failures per minute, then refuse for 60 s).
+- **Fresh identity per connection:** because each worker loads the identity store when it
+  starts, a token revoked or a grant expired with `USER` commands takes effect on the next
+  connection without a server restart. (Long-lived connections keep their check until
+  they reconnect; `identity_refresh_clock()` runs before each statement's permission
+  check so time-based expiry still applies.)
+- The owner's credential is never placed in the server config, a test, or a service
+  account. Services and tests use their own members (`member.ai.regression` precedent).
+- TLS: not in J1-J3 (loopback only). J4 adds TLS and the remote bind after the security
+  review; the AUTH message is refused off loopback without TLS.
+
+---
+
+## 5. Authorization [REC]
+
+Two new permissions in the identity catalog, granted with `USER GRANT`:
+
+| Permission | Allows | Default holders |
+| --- | --- | --- |
+| `data.sql.read` | connect, catalog, SELECT on any named database the server serves | owner; granted per member |
+| `data.sql.write` | DML and transaction control (phase J5 only) | owner only until J5 rulings |
+
+Names are proposals (sub-ruling S-d). Checked with `authorize(...)` at AUTH (read) and
+per DML statement (write). A per-database grant scope is possible later through the
+`Scope` argument; v1 is server-wide.
+
+---
+
+## 6. Configuration, network and files
+
+### 6.1 Config file [REC]
+
+`sqld.yaml` (path given with `--config`; default beside the data root, untracked; an
+example `sqld.example.yaml` tracked):
+
+    listen:
+      host: 127.0.0.1          # J1-J3: loopback only, other values refused
+      port: 8766
+    limits:
+      max_connections: 16
+      statement_timeout_s: 300
+      idle_timeout_s: 1800
+      max_batch_rows: 5000
+    databases:                 # named, never client paths
+      cascade: D:/code/ccode/dottalkpp/data/systems/cascade_erp
+      tpch_sf001: D:/code/ccode/dottalkpp/data/systems/tpch_derived/sf0_01
+    access: read_only          # J5 adds read_write per database
+    log: D:/code/_sqld_logs/sqld.log
+
+Database paths are resolved and canonicalized at start; a database whose folder does not
+exist is a startup error, not a runtime surprise. Client requests name a database key;
+unknown keys get `3D000` (invalid catalog name).
+
+### 6.2 Network [RULED J-f, J-h]
+
+- Default `127.0.0.1:8766`. Exclusive bind (`SO_EXCLUSIVEADDRUSE` on Windows,
+  `SO_REUSEADDR` on POSIX), copying the BBS daemon's reasoning.
+- Remote access is phase J4: TLS, then non-loopback bind, then the Tailscale route as in
+  open PR 25. Not before the security review.
+
+### 6.3 Data root and shared files
+
+The server opens tables in place, in the same folders the CLI, the BBS daemon and the
+ODBC driver use, and relies on the engine's cross-process locks. It never copies data.
+LMDB flavor follows the build (as the ODBC driver has nolmdb and lmdb flavors); J1
+starts with the nolmdb flavor, matching the non-LMDB ODBC driver that is a permanent
+supported flavor.
+
+---
+
+## 7. Operations
+
+| Item | Design |
+| --- | --- |
+| Binary | `x64base_sqld` (`.exe` on Windows), CMake target beside `dottalk_bbsd`; Linux build from J1 (WSL), s390x under AIF-186 |
+| Start/stop | `start_sqld.ps1 start|stop|status` (pattern of `start_dtbbsd.ps1`); Linux `start_sqld.sh` |
+| Windows service | scheduled task `X64baseSQLD`, boot trigger, runs as a **dedicated low-privilege local account**, not SYSTEM (the BBS daemon's SYSTEM task is why rebuilding it needs an elevated kill) [REC, sub-ruling S-e] |
+| Linux service | systemd unit, own user |
+| Log | one line per event: time, worker pid, member, database, event (connect, auth ok/fail, statement class, rows, SQLSTATE, ms, disconnect). No row data, no tokens, no SQL text unless the server's own `--log-sql` switch is on |
+| Health | `PING` on the protocol; `status` prints listener pid, workers, uptime, config path |
+| Shutdown | listener stops accepting, sends workers a shutdown signal, waits `grace_s` (default 10), then kills; an open write transaction (J5) rolls back, which the journal already guarantees after a crash |
+
+---
+
+## 8. Read-only first, writes later
+
+- J1-J4: the worker opens its `Session` with `read_write=false`. DML gets `25006`
+  (read-only SQL transaction), the same SQLSTATE the ODBC driver gives on a read-only
+  connection (OW2).
+- J5: `access: read_write` per database in the config **and** `readOnly=false` on the
+  connection **and** `data.sql.write` granted. All three, or `25006`/`42501`.
+- J5 waits for ODBC WM-3 (the per-connection DML core) so the server's write path is
+  the ODBC driver's write path, not a second one.
+
+---
+
+## 9. Acceptance for J1
+
+1. CTest `sqld_smoke` (Windows and WSL): start the server on a scratch config, connect
+   with a test client, AUTH with a test member, list tables, `SELECT COUNT(*)` on a
+   fixture table, read a memo column larger than one batch, get `25006` on an INSERT,
+   get `28000` on a bad token, disconnect; server log has one line per step and no token.
+2. Parallelism: two clients each run a slow SELECT; elapsed time is close to one, not two
+   (proves P1).
+3. Crash isolation: a worker killed mid-query leaves the listener and the other worker
+   running; no lock sidecar is left behind after stale-owner recovery.
+4. `REGRESSION RUN ODBC_DRIVER` pass counts unchanged after the session-library move.
+
+---
+
+## 10. Sub-rulings for the owner (recommendation in brackets)
+
+| # | Question | Recommendation |
+| --- | --- | --- |
+| S-a | Process model for J1 | **P1, process per connection**; P3 (threads) later after a thread-safety audit. |
+| S-b | Session library location and name | **`src/session/` + `include/session/`, target `x64base_session`**, namespace kept one release. |
+| S-c | Identity change | **Add the pure `verify_member_credential`; `login()` calls it.** |
+| S-d | Permission names | **`data.sql.read`, `data.sql.write`.** |
+| S-e | Windows service account | **Dedicated low-privilege local account, not SYSTEM.** |
+| S-f | Config format and home | **YAML `sqld.yaml`, untracked, with a tracked example.** |
+| S-g | `max_connections` default | **16** (Grimwood); the Surface (4 GB RAM) runs with 4. |
+
+## 11. Open questions
+
+- Should the listener also serve a plain-text "status" page on loopback for the AI
+  Portal, or is `start_sqld.ps1 status` enough?
+- When the MCP server (AIF-183) is designed, should it be a client of `x64base_sqld`
+  instead of running the CLI? (Recommendation later, in that lane.)
+
+## References
+
+- `bindings/odbc/src/driver.cpp:131`, `bindings/odbc/src/session.cpp:74-82`,
+  `bindings/odbc/include/session.hpp`.
+- `include/identity/identity_admin.hpp:85-104`, `src/identity/identity_admin.cpp:493-518`,
+  `include/identity/identity_repository.hpp:107`, `src/cli/cmd_user.cpp:768-790`.
+- `include/xbase_locks.hpp:41-59, 109-115`.
+- `src/bbs/bbs_server.cpp:308-322, 358-392`.
+- `docs/maintenance/X64BASE_ODBC_SQLSEL_SEAM_HANDOFF_V1.md` s7, s10;
+  `docs/maintenance/X64BASE_ODBC_WRITE_MODE_SCOPING_V1.md` s2-s3.
+- PostgreSQL documentation, "How Connections Are Established" (process per connection).
+
+## NOT CLAIMED
+
+No code, no CMake change, no identity change, no service registered. Process start cost
+on Windows is an estimate, to be measured in J1.
