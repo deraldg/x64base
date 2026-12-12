@@ -1,0 +1,50 @@
+# Proof: LabTalk campus spine + Moodle sandbox read-only web service (AIF-194)
+platform: cloud container (Linux, Docker 29.9.3), Python 3.13.18
+date_utc: 2026-12-12T02:33:23Z  (2026-12-11 PT)
+branch: claude/aif-194-campus-spine-moodle  base: 9dc6d35
+note: a cloud green is a prediction, not Grimwood's; WSL on Grimwood is the target
+
+## moodle_sandbox.sh ws-token (second run, idempotent; token lines never shown)
+ws: web services on, REST protocol on
+ws: service x64base_readonly present (id 2)
+ws: functions: 6 read-only
+ws: lti_student1 authorised
+ws: webservice/rest:use allowed for authenticated users
+ws: assignment present (id 1)
+ws: lti_student1 grade: 87.00000
+ws: token present for lti_student1
+moodle-sandbox: token written to ~/msb/ws_readonly.token
+moodle-sandbox: token written to ~/.local/share/x64base/moodle/localhost-8000.token
+moodle-sandbox: read-only web service ready; probe it with: python src/labtalk/lms/moodle_probe.py
+
+## token file mode
+600 ~/msb/ws_readonly.token
+
+## python src/labtalk/lms/moodle_probe.py
+site: x64base LTI sandbox (5.3.2+ (Build: 20261208)) at http://localhost:8000
+user: lti_student1 (id 4)  read_only: true
+courses: 1  LTI101
+assignments: 1
+  LTI101: Lab 1 -- Database literacy (sandbox)
+grade items: 1
+  course 2: Lab 1 -- Database literacy (sandbox) = 87.00 / 100
+rc=0
+
+## server-side refusal of a write function with the same token (curl, token redacted)
+webservice_access_exception accessexception
+
+## client-side refusals
+moodle-probe: STOP: refusing plain http for non-loopback host 'moodle.example.edu'; use https
+rc=2
+
+## python src/labtalk/campus/cli.py status
+STATE     SERVICE          LISTEN           HTTP  LANE
+up        moodle_sandbox   127.0.0.1:8000   200   AIF-194
+down      bbs_daemon       127.0.0.1:8765         AIF-057
+down      house_ollama     127.0.0.1:11434        AIF-053
+down      site_dev         127.0.0.1:3000         AIF-107
+
+## unit tests
+test_campus_services.py: Ran 9 tests in 0.159s  OK 
+test_moodle_probe.py: Ran 8 tests in 0.022s  OK 
+test_lms_pipe.py: Ran 3 tests in 0.002s  OK 

@@ -7,7 +7,7 @@
 # lane: AIF-194
 # owner: member.derald
 # status: candidate
-# entry: bash labtalk/lti/sandbox/moodle_sandbox.sh up|seed|status|stop|down
+# entry: bash labtalk/lti/sandbox/moodle_sandbox.sh up|seed|ws-token|status|stop|down
 #
 # Runs Moodle HQ's moodle-docker (GPL-3.0) with Postgres, bound to
 # 127.0.0.1 only. All state (Moodle code, moodle-docker checkout, the
@@ -18,6 +18,11 @@
 #           (Behat's selenium and exttests are NOT started: ~3.8 GB saved),
 #           install site
 #   seed    create course LTI101, teacher, two students (idempotent)
+#   ws-token  read-only web service x64base_readonly for lti_student1, one fake
+#           graded assignment, and a token written ONLY to 0600 files outside
+#           the repo: $SANDBOX_DIR/ws_readonly.token, ~/.local/share/x64base/
+#           moodle/<host>-<port>.token and, under WSL, the Windows user's
+#           %LOCALAPPDATA%\x64base\moodle\<host>-<port>.token (LabTalk campus)
 #   status  containers, HTTP code, Moodle release, seeded objects
 #   stop    stop containers, keep them (site survives)
 #   down    remove containers; the site database is GONE (re-run up)
@@ -91,6 +96,35 @@ cmd_seed() {
   php_in /tmp/seed_lti_sandbox.php
 }
 
+write_token_file() {  # $1 = target path; token on stdin; never echoed
+  mkdir -p "$(dirname "$1")"
+  ( umask 077; cat > "$1" )
+  chmod 600 "$1" 2>/dev/null || true
+  say "token written to $1"
+}
+
+cmd_ws_token() {
+  need
+  installed || die "site not installed; run: $0 up"
+  dc cp "$HERE/ws_readonly_sandbox.php" webserver:/tmp/ws_readonly_sandbox.php
+  local out tok slug
+  out="$(php_in /tmp/ws_readonly_sandbox.php --emit-token)"
+  printf '%s\n' "$out" | grep -v '^WSTOKEN='
+  tok="$(printf '%s\n' "$out" | sed -n 's/^WSTOKEN=//p' | head -1)"
+  [ -n "$tok" ] || die "no token came back (see the ws: lines above)"
+  slug="localhost-${WEB_PORT##*:}"
+  printf '%s\n' "$tok" | write_token_file "$SANDBOX_DIR/ws_readonly.token"
+  printf '%s\n' "$tok" | write_token_file "$HOME/.local/share/x64base/moodle/$slug.token"
+  if command -v cmd.exe >/dev/null 2>&1 && command -v wslpath >/dev/null 2>&1; then
+    local la
+    la="$(cd /mnt/c 2>/dev/null; cmd.exe /c 'echo %LOCALAPPDATA%' 2>/dev/null | tr -d '\r')"
+    if [ -n "$la" ] && [ "$la" != "%LOCALAPPDATA%" ]; then
+      printf '%s\n' "$tok" | write_token_file "$(wslpath -u "$la")/x64base/moodle/$slug.token"
+    fi
+  fi
+  say "read-only web service ready; probe it with: python src/labtalk/lms/moodle_probe.py"
+}
+
 cmd_status() {
   need
   dc ps
@@ -108,8 +142,9 @@ cmd_status() {
 case "${1:-}" in
   up)     cmd_up ;;
   seed)   cmd_seed ;;
+  ws-token) cmd_ws_token ;;
   status) cmd_status ;;
   stop)   need; dc stop ;;
   down)   need; dc down ;;
-  *) echo "usage: $0 up|seed|status|stop|down" >&2; exit 2 ;;
+  *) echo "usage: $0 up|seed|ws-token|status|stop|down" >&2; exit 2 ;;
 esac

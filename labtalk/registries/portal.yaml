@@ -201,9 +201,14 @@ sections:
     description: Registered project families, source roots, publication surfaces, and active prototypes.
     registry: registries/projects.yaml
 
+  - id: portal.campus
+    label: Campus
+    description: The campus spine -- every long-running campus service, where it listens, how to start, stop and check it.
+    registry: registries/campus_services.yaml
+
   - id: portal.lms
     label: LMS
-    description: Reserved provider-neutral LMS interface and communications pipe; Moodle is the first candidate.
+    description: Provider-neutral LMS lane; writes stay reserved, reads go to the local Moodle sandbox through a read-only web service.
     registry: registries/lms.yaml
 
   - id: portal.labs
