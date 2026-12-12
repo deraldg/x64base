@@ -2,8 +2,8 @@
 
 Date: 2026-12-11 (Pacific). Status: **RULINGS C-a..C-o APPROVED by Derald 2026-12-11 3:53 PM PT, all as
 recommended** ("go"; earlier guidance on C-a: "we start simple, but leave room
-for better built into what we do now"). Still DESIGN ONLY: no code yet; phase C1
-(daemon source, protected-adjacent) starts after a scope check with Derald. Lane AIF-195 (claim
+for better built into what we do now"). Slice C1 (daemon verbs) BUILT
+2026-12-11 after Derald chose "Start C1 now"; C2-C4 not started. See section 7. Lane AIF-195 (claim
 `coordination/aif/AIF-195.claim`, run project-thread-conch, member
 `member.ai.claude.cowork`). Author: Claude (project thread "Design the conch as
 a BBS lease lock"), requested by Derald.
@@ -252,7 +252,10 @@ CONCH BREAK <key> :: <reason>    <- OK BROKEN <key> was=<member> lease=<n>      
 ### 6.4 State: x64 tables (dogfooding)
 
 In memory in the daemon for speed; written through on every change; reloaded on
-daemon start. Proposed, under the BBS data root (C-h):
+daemon start. Under the BBS data root (C-h). **As built (C1):** the BBS schema keeps
+physical table names to 10 characters (`include/bbs/bbs_schema.hpp`), so the
+tables are `SYSCONKEY`, `SYSCONCH`, `SYSCONQ` and `SYSCONLOG`; the column is
+`PARENTKEY`. The names below are the design names:
 
 - `SYSCONCHKEY` -- registered keys: KEY, PARENT_KEY (empty in v1; see C-a),
   REPO_PATH, DESC, ACTIVE.
@@ -310,7 +313,13 @@ Writes use the engine's own FLOCK per append, the same way the BBS store does.
 ## 7. Phasing (after rulings)
 
 - **C0** -- this doc, the claim, the intake row (this PR).
-- **C1** -- daemon: verbs, permissions `conch.take` / `conch.break`, the four
+- **C1** -- BUILT 2026-12-11 (PR stacked on the design PR): `include/bbs/conch_lease.hpp`,
+  `src/bbs/conch_lease.cpp`, `CONCH` dispatch in `src/bbs/bbs_server.cpp`, permissions
+  22 `conch.take` / 23 `conch.break` in `src/identity/identity_bootstrap.cpp`, tables in
+  `include/bbs/bbs_schema.hpp`, ctest `conch_lease_smoke` (fake clock, no short-TTL
+  switch in the product). An existing identity catalog gets the two permissions from
+  `USER PERMS BACKFILL` (owner, once). Original plan for this slice:
+  daemon: verbs, permissions `conch.take` / `conch.break`, the four
   x64 tables, restart reload. Spec `CONCH_LEASE` (two clients, short TTL
   only in test builds, expiry, queue order, pickup skip, break, not-holder
   refusals, restart survival). Engine-adjacent: scope check with Derald first.
