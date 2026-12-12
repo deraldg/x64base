@@ -255,4 +255,17 @@ struct CaseExpr : Expr {
     std::string evalString(const RecordView& rv) const override;
 };
 
+// ---------- Name check (2026-12-12, owner card "A + B + C") ----------
+// True when the row answers to `name`: a field, or a name the row view
+// answers itself (RECNO, DELETED, EOF, ...). It uses the row view's own
+// lookup, so whatever an expression can read today still reads. Only an
+// unknown name throws inside, and it is caught here.
+bool row_knows_name(const RecordView& rv, const std::string& name);
+
+// The first field name in `e` that the row does not answer to, walking every
+// node kind (function arguments, CASE arms, IN items ...). Empty when every
+// name is known. Lets a caller refuse an unknown name ONCE, before any row is
+// read, the way VFP does ("Variable 'X' is not found", SQL error 1806).
+std::optional<std::string> first_unknown_name(const Expr* e, const RecordView& rv);
+
 }} // namespace dottalk::expr

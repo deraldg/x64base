@@ -1353,6 +1353,22 @@ bool collect_predicate_fields(const dottalk::expr::Expr* node,
     return false;   // unknown node kind -> do not thin
 }
 
+// Unknown-name fix B (2026-12-12, owner card "A + B + C"): the first field
+// name in `program` that a row with `columns` does not answer to, asked of a
+// blank row through the same TupleRow view the scan evaluates with -- so
+// RECNO, DELETED, short and alias-qualified names answer exactly as they do
+// per row. Checked once, before any row is read, so an unknown name refuses
+// on an empty table too (VFP: SQL error 1806, "Column 'X' is not found").
+std::optional<std::string> unknown_name_in_layout(const dottalk::expr::Expr* program,
+                                                  const std::vector<dottalk::TupleColumn>& columns) {
+    if (!program) return std::nullopt;
+    dottalk::TupleRow blank;
+    blank.columns = columns;
+    blank.values.assign(columns.size(), std::string());
+    dottalk::exprglue::TupleViewContext context;
+    return dottalk::expr::first_unknown_name(program, context.view_for(blank));
+}
+
 enum class JoinKind { Inner, Left, Right, Full, Cross };
 
 const char* join_kind_name(JoinKind kind) {
@@ -5186,6 +5202,19 @@ bool project_query_expressions(const std::string& select_list,
         qualified_row.fragments = row.fragments;
         return qualified_row;
     };
+    // Unknown-name fix B: every name in an expression must be a source
+    // column, as a bare one must above; `NOSUCH + 1` printed 1 per row.
+    for (const Plan& plan : plans) {
+        if (!plan.expression) continue;
+        const auto unknown = unknown_name_in_layout(plan.expression.get(),
+                                                    requalify ? qualified_row.columns : source.columns);
+        if (!unknown) continue;
+        std::size_t probe = 0;
+        if (single_table || resolve_result_column(source, *unknown, probe, error, single_table))
+            error = "column '" + *unknown + "' was not found in " +
+                    (single_table ? single_table->name : std::string("the source"));
+        return false;
+    }
     if (!source.rows.empty()) {
         dottalk::exprglue::TupleViewContext typing_view_ctx;
         const dottalk::expr::RecordView& typing_view = typing_view_ctx.view_for(view_row(source.rows.front()));
@@ -5778,6 +5807,16 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
         if (!compiled) {
             diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: could not compile aggregate argument '" << item.source
                       << "': " << compiled.error << ".\n";
+            return false;
+        }
+        // Unknown-name fix B: an aggregate argument names source columns only.
+        if (const auto unknown = unknown_name_in_layout(compiled.program.get(), source.columns)) {
+            std::size_t probe = 0;
+            std::string name_error;
+            if (aggregate_table || resolve_result_column(source, *unknown, probe, name_error, aggregate_table))
+                name_error = "column '" + *unknown + "' was not found in " +
+                             (aggregate_table ? aggregate_table->name : std::string("the aggregate source"));
+            diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: " << name_error << ".\n";
             return false;
         }
         if (!row_columns_dropped) {
@@ -7774,6 +7813,12 @@ bool execute_relation_select(QueryExecution& execution, const QueryResult& relat
             return true;
         }
         pred = std::move(compiled.program);
+        // Unknown-name fix B: refuse an unknown name before any row is read.
+        if (const auto unknown = unknown_name_in_layout(pred.get(), source.columns)) {
+            diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: column '" << *unknown
+                << "' was not found in " << table.alias << ".\n";
+            return true;
+        }
     }
     SubqueryRuntime runtime;
     dottalk::exprglue::TupleViewContext view_ctx;
@@ -9129,6 +9174,25 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
             return true;
         }
         pred = std::move(compiled.program);
+        // Unknown-name fix B: the predicate row's layout is this table's
+        // fields under `alias.field` (the prototype below); refuse an unknown
+        // name before any row is read, so an empty table refuses too.
+        {
+            std::vector<dottalk::TupleColumn> layout;
+            for (const auto& fd : area->fields()) {
+                dottalk::TupleColumn column;
+                column.name = single_table.alias + "." + fd.name;
+                column.field = fd.name;
+                column.ftype = fd.type;
+                column.area_slot = -1;
+                layout.push_back(std::move(column));
+            }
+            if (const auto unknown = unknown_name_in_layout(pred.get(), layout)) {
+                diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: column '" << *unknown
+                    << "' was not found in " << table_name << ".\n";
+                return true;
+            }
+        }
     }
     // PERF-1a: one view context for the whole scan; the predicate row's
     // layout (alias-prefixed columns of one table) is constant per statement.

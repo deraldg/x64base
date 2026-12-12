@@ -215,6 +215,7 @@ enum class RegressionValidator {
     SqlselWindowV1,
     SqlselSetHashV1,
     SqlselQualifierV1,
+    ExprUnknownNameV1,
     SqlselDmlNullV1,
     NullConvertV1,
     NullIndexV1,
@@ -374,7 +375,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 130> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 131> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1035,6 +1036,15 @@ constexpr std::array<RegressionSpec, 130> kRegressionSpecs{{
         RegressionValidator::SqlselQualifierV1
     },
     {
+        "EXPR_UNKNOWN_NAME",
+        "expr_unknown_name_regression.dts",
+        "A name that is not a field refuses before any row is read (2026-12-12; owner card \"A + B + C\": the shared evaluator, SQLSEL and native FOR/SUM). The shared evaluator got \"no number\" both for a blank field and for a name the row does not have, and arithmetic read both as 0: SQLSEL SELECT NOSUCH + 1 printed 1 on every row, WHERE NOSUCH + 1 > 0 kept every row, COUNT FOR NOSUCH + 1 > 0 counted every row, SUM NOSUCH + 1 summed 1 per row, and DELETE FOR NOSUCH + 1 > 0 deleted every row. A plain comparison failed per row, but native FOR read that as no match, so COUNT FOR NOSUCH > 0 printed 0 with no message. VFP refuses these when it resolves the name (error 12; SQL error 1806), on an empty table too. Two SQLsel row sets are compared in order with an in-run SQLite oracle (a blank N field still reads as 0 in arithmetic; CASE, a function and IN over real fields). Fifteen refusals, each graded inside its own marker block (the refusal printed, no row printed): SQLSEL projection, WHERE, an aggregate argument, unary minus, CASE, an empty table (projection and WHERE), a join (refused per row), and native COUNT FOR (arithmetic and plain comparison), LOCATE, LIST, SUM, SUM ... FOR and DELETE FOR. Five counterweights pin exact native answers over real names: COUNT FOR on a blank N plus 1, RECNO() + 1, SUM of an expression, LOCATE, and no row deleted by the refused DELETE. Self-erasing SANDBOX fixtures; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::ExprUnknownNameV1,
+        true    // "Command error:", COUNT and LOCATE print on the routed channel
+    },
+    {
         "SQLSEL_DML_NULL",
         "sqlsel_dml_null_regression.dts",
         "AIF-169 P3b (owner 2026-11-29, \"approved\"): SQLSEL INSERT and UPDATE write SQL NULL through the house table buffer and the TBJ write-ahead journal. INSERT ... NULL and a COMPUTED NULL store NULL in a field declared NULL; R2: a nullable column an INSERT does not name is NULL, a NOT NULL one stays blank; a blank stays a blank (R3). UPDATE of a NULL cell to a value reads back as the value -- before P3b, COMMIT applied a buffered value with DbArea::set(), which never cleared the null bit, so it read back NULL. Inside one transaction a NULL then a value ends as the value, an UPDATE of a row INSERTed in the same transaction lands on it, ROLLBACK discards staged NULLs and COMMIT closes the WAL. Six marked SQLsel row sets are compared with an in-run SQLite oracle, four of them read again after CLOSE ALL and a fresh USE, over one x64 and one VFP SANDBOX table; three native LOCATE FOR ISNULL() markers check the bits on disk. Two corrective refusals: NULL into a field not declared NULL, by INSERT and by UPDATE. Crash recovery of a NULL (TBJ3) is graded by the ctest dottalkpp_journal_version_gate_test, arms N0-N6. Explicit-run pending soak.",
@@ -1693,7 +1703,7 @@ const RegressionGroup kRegressionGroups[] = {
      "INDEX_X32 INDEX_X64 X64_METRICS SQLSEL_BUFFER_VIS NULLASSERT VARCHARRESET",
      "x32/x64 index fixtures and SQL buffer fixtures; no child processes."},
     {"SQL_QUERY", "mode routing -> select -> joins -> equivalent execution paths",
-     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_COMMA_JOIN SQLSEL_SUBQUERY_FILTER SQLSEL_SUBQUERY_BOOL SQLSEL_DS_ROUND2 SQLSEL_WINDOW SQLSEL_SET_HASH SQLSEL_QUALIFIER SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
+     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_COMMA_JOIN SQLSEL_SUBQUERY_FILTER SQLSEL_SUBQUERY_BOOL SQLSEL_DS_ROUND2 SQLSEL_WINDOW SQLSEL_SET_HASH SQLSEL_QUALIFIER EXPR_UNKNOWN_NAME SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
      "SQL scripts create SANDBOX fixtures; SQLite oracle supplied by the engine."},
     {"SQL_DML", "SQL mutations -> transactions -> index maintenance -> read visibility",
      "SQLSEL_DML SQLSEL_BUFFER_VIS INDEX_X64 NULLASSERT",
@@ -2906,7 +2916,9 @@ bool validate_sqlsel_select_oracle(const std::string& transcript)
         "SQLSEL: ORDER BY field 'NOSUCHFIELD' is not in SQLSTU.",
         "SQLSEL: ORDER BY direction must be ASC or DESC (got 'SIDEWAYS').",
         "SQLSEL: ORDER BY does not apply to COUNT(*).",
-        "SQLSEL: predicate evaluation failed: unknown field 'NOSUCH'",
+        // Unknown-name fix B (2026-12-12): refused at plan time now, before
+        // any row is read, so an empty table refuses too.
+        "SQLSEL: column 'NOSUCH' was not found in SQLSTU.",
         "SQLSEL: predicate evaluation failed: incompatible field/literal types in comparison"
     }};
     static const std::string limit_report = "SQLSEL: LIMIT reached;";
@@ -3902,6 +3914,75 @@ bool validate_sqlsel_qualifier(const std::string& transcript)
         }
     }
     std::cout << "SQLSEL_QUALIFIER: PASS -- 6/6 ordered row sets equal SQLite; 10/10 wrong qualifiers refused.\n";
+    return true;
+}
+
+// Unknown-name fix (2026-12-12, owner card "A + B + C").
+bool validate_expr_unknown_name(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 2> pairs{{
+        {"UN-S01", "UN-O01", false},  // blank N + 1 reads as 0 + 1
+        {"UN-S02", "UN-O02", false},  // CASE, a function and IN over real fields
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "EXPR_UNKNOWN_NAME", pairs)) return false;
+    // kind: 'R' = refusal (text printed, no row printed); 'G' = the exact line.
+    struct Block { const char* begin; const char* end; char kind; const char* text; };
+    static constexpr std::array<Block, 20> blocks{{
+        {"UN-R01", "UN-R02", 'R', "SQLSEL: column 'NOSUCH' was not found in UN_T."},
+        {"UN-R02", "UN-R03", 'R', "SQLSEL: column 'NOSUCH' was not found in UN_T."},
+        {"UN-R03", "UN-R04", 'R', "SQLSEL: column 'NOSUCH' was not found in UN_T."},
+        {"UN-R04", "UN-R05", 'R', "SQLSEL: column 'NOSUCH' was not found in UN_T."},
+        {"UN-R05", "UN-R06", 'R', "SQLSEL: column 'NOSUCH' was not found in UN_T."},
+        {"UN-R06", "UN-R07", 'R', "SQLSEL: column 'NOSUCH' was not found in UN_E."},
+        {"UN-R07", "UN-R08", 'R', "SQLSEL: column 'NOSUCH' was not found in UN_E."},
+        {"UN-R08", "UN-R09", 'R', "SQLSEL: predicate evaluation failed: unknown field 'a.NOSUCH'"},
+        {"UN-R09", "UN-R10", 'R', "Command error: unknown field 'NOSUCH'"},
+        {"UN-R10", "UN-R11", 'R', "Command error: unknown field 'NOSUCH'"},
+        {"UN-R11", "UN-R12", 'R', "Command error: unknown field 'NOSUCH'"},
+        {"UN-R12", "UN-R13", 'R', "; LIST FOR error: unknown field 'NOSUCH' - refusing."},
+        {"UN-R13", "UN-R14", 'R', "SUM error: unknown field 'NOSUCH'"},
+        {"UN-R14", "UN-R15", 'R', "SUM error: unknown field 'NOSUCH'"},
+        {"UN-R15", "UN-REFUSALS-END", 'R', "Command error: unknown field 'NOSUCH'"},
+        {"UN-G01", "UN-G02", 'G', "2"},
+        {"UN-G02", "UN-G03", 'G', "1"},
+        {"UN-G03", "UN-G04", 'G', "4.5"},
+        {"UN-G04", "UN-G05", 'G', "Located."},
+        {"UN-G05", "UN-GOOD-END", 'G', "0"},
+    }};
+    const auto bare = [](std::string line) {
+        while (line.rfind(". ", 0) == 0) line.erase(0, 2);
+        while (!line.empty() && (line.back() == ' ' || line.back() == '\r')) line.pop_back();
+        return line;
+    };
+    for (const Block& block : blocks) {
+        std::vector<std::string> lines;
+        std::string error;
+        if (!transcript_block(transcript, block.begin, block.end, lines, error)) {
+            std::cout << "EXPR_UNKNOWN_NAME: FAIL -- " << block.begin << ": " << error << "\n";
+            return false;
+        }
+        bool seen = false;
+        for (const std::string& raw : lines) {
+            const std::string line = bare(raw);
+            if (block.kind == 'R') {
+                if (line.find("row(s) selected") != std::string::npos ||
+                    line.find("record(s) listed") != std::string::npos ||
+                    line.find("deleted") != std::string::npos) {
+                    std::cout << "EXPR_UNKNOWN_NAME: FAIL -- " << block.begin
+                              << " ran: an unknown name must be refused (" << line << ").\n";
+                    return false;
+                }
+                if (line.find(block.text) != std::string::npos) seen = true;
+            } else if (line == block.text) {
+                seen = true;
+            }
+        }
+        if (!seen) {
+            std::cout << "EXPR_UNKNOWN_NAME: FAIL -- " << block.begin << " did not print: " << block.text << "\n";
+            return false;
+        }
+    }
+    std::cout << "EXPR_UNKNOWN_NAME: PASS -- 2/2 ordered row sets equal SQLite; 15/15 unknown names refused; 5/5 real-name answers exact.\n";
     return true;
 }
 
@@ -7097,6 +7178,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_window(transcript);
         case RegressionValidator::SqlselQualifierV1:
             return validate_sqlsel_qualifier(transcript);
+        case RegressionValidator::ExprUnknownNameV1:
+            return validate_expr_unknown_name(transcript);
         case RegressionValidator::SqlselSetHashV1:
             return validate_sqlsel_set_hash(transcript);
         case RegressionValidator::SqlselSubqueryBoolV1:

@@ -628,6 +628,11 @@ Common corrective results include:
   (select, expression, aggregate, GROUP BY, ORDER BY, correlated subquery,
   join); from 2026-12-11 to 2026-12-12 an aggregate or expression path
   accepted any qualifier;
+- a name that is not a column (`SELECT NOSUCH + 1 FROM t`,
+  `WHERE NOSUCH + 1 > 0`, `SUM(NOSUCH * 2)`): refused before any row is read,
+  so an empty table refuses too (`column 'NOSUCH' was not found in t.`).
+  Until 2026-12-12 arithmetic read an unknown name as 0 and returned rows.
+  A blank N field still reads as 0. Spec EXPR_UNKNOWN_NAME;
 - incompatible set columns: align arity and TupleRow types;
 - scalar subquery returned more than one row: make it scalar deliberately;
 - RIGHT/FULL in a multi-join chain: use a two-table form or materialize a stage;

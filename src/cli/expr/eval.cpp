@@ -180,7 +180,18 @@ static std::optional<double> value_as_number(const RecordView& rv, const Expr* e
   if (auto ln = dynamic_cast<const LitNumber*>(e)) return ln->v;
   if (auto lb = dynamic_cast<const LitBool*>(e)) return lb->v ? 1.0 : 0.0;
   if (auto fr = dynamic_cast<const FieldRef*>(e)) {
-    if (rv.get_field_num) return rv.get_field_num(fr->name);
+    if (rv.get_field_num) {
+      const std::optional<double> n = rv.get_field_num(fr->name);
+      // Unknown-name fix (2026-12-12, owner card "A + B + C"): "no number"
+      // meant both "this field is blank or holds text" and "there is no such
+      // field", and arithmetic read both as 0, so `NOSUCH + 1` printed 1 per
+      // row. A blank N field still reads as 0 (VFP); an unknown name refuses.
+      // The check runs only on the no-number path and costs one name lookup.
+      if (!n && !dottalk::expr::row_knows_name(rv, fr->name)) {
+        throw std::runtime_error("unknown field '" + fr->name + "'");
+      }
+      return n;
+    }
     if (rv.get_field_str) return to_number(rv.get_field_str(fr->name));
     return std::nullopt;
   }
@@ -733,3 +744,70 @@ std::string Arith::evalString(const RecordView& rv) const {
   const std::string core = (last == std::string::npos) ? std::string() : L.substr(0, last + 1);
   return core + R + std::string(L.size() - core.size(), ' ');
 }
+
+// ---------- Name check (2026-12-12, owner card "A + B + C") ----------
+namespace dottalk { namespace expr {
+
+bool row_knows_name(const RecordView& rv, const std::string& name) {
+  if (rv.get_field_type && rv.get_field_type(name)) return true;
+  if (!rv.get_field_str) return true;   // this view cannot tell: do not refuse
+  try {
+    (void)rv.get_field_str(name);
+    return true;
+  } catch (const SqlNull&) {
+    return true;                        // a known cell that holds NULL
+  } catch (const std::runtime_error& ex) {
+    return std::string(ex.what()).rfind("unknown field", 0) != 0;
+  }
+}
+
+namespace {
+bool walk_names(const Expr* e, const RecordView& rv, std::optional<std::string>& out) {
+  if (!e || out) return !out;
+  if (const auto* f = dynamic_cast<const FieldRef*>(e)) {
+    if (!row_knows_name(rv, f->name)) out = f->name;
+  } else if (const auto* c = dynamic_cast<const FunctionCall*>(e)) {
+    for (const auto& a : c->args) walk_names(a.get(), rv, out);
+  } else if (const auto* c = dynamic_cast<const Cmp*>(e)) {
+    walk_names(c->lhs.get(), rv, out);
+    walk_names(c->rhs.get(), rv, out);
+  } else if (const auto* b = dynamic_cast<const BoolBin*>(e)) {
+    walk_names(b->lhs.get(), rv, out);
+    walk_names(b->rhs.get(), rv, out);
+  } else if (const auto* n = dynamic_cast<const Not*>(e)) {
+    walk_names(n->inner.get(), rv, out);
+  } else if (const auto* a = dynamic_cast<const Arith*>(e)) {
+    walk_names(a->lhs.get(), rv, out);
+    walk_names(a->rhs.get(), rv, out);
+  } else if (const auto* in = dynamic_cast<const InList*>(e)) {
+    walk_names(in->operand.get(), rv, out);
+    for (const auto& item : in->items) walk_names(item.get(), rv, out);
+  } else if (const auto* b = dynamic_cast<const Between*>(e)) {
+    walk_names(b->operand.get(), rv, out);
+    walk_names(b->low.get(), rv, out);
+    walk_names(b->high.get(), rv, out);
+  } else if (const auto* l = dynamic_cast<const Like*>(e)) {
+    walk_names(l->operand.get(), rv, out);
+    walk_names(l->pattern.get(), rv, out);
+  } else if (const auto* t = dynamic_cast<const IsNullTest*>(e)) {
+    walk_names(t->operand.get(), rv, out);
+  } else if (const auto* k = dynamic_cast<const CaseExpr*>(e)) {
+    walk_names(k->subject.get(), rv, out);
+    for (const auto& arm : k->arms) {
+      walk_names(arm.first.get(), rv, out);
+      walk_names(arm.second.get(), rv, out);
+    }
+    walk_names(k->otherwise.get(), rv, out);
+  }
+  // Literals, NULL, INTERVAL and any other node read no field name.
+  return !out;
+}
+} // namespace
+
+std::optional<std::string> first_unknown_name(const Expr* e, const RecordView& rv) {
+  std::optional<std::string> out;
+  walk_names(e, rv, out);
+  return out;
+}
+
+}} // namespace dottalk::expr

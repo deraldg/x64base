@@ -10,6 +10,7 @@
 #pragma once
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 
 namespace xbase { class DbArea; }
@@ -91,5 +92,18 @@ bool eval_bool_compiled(CompiledPredicate& cp,
                         xbase::DbArea& A,
                         bool& out,
                         std::string* errOut = nullptr);
+
+// --- Unknown-name check (2026-12-12, owner card "A + B + C", part C) --------
+// The first field name in a FOR/WHILE predicate or SUM-style value that the
+// area has no field for, found ONCE before a scan reads any row -- so
+// `COUNT FOR NOSUCH + 1 > 0` refuses instead of counting every row, and
+// `COUNT FOR NOSUCH > 0` refuses instead of printing 0. It asks the same
+// record view the scan evaluates with, so RECNO, DELETED, EOF and every name
+// a row answers to today still read. Empty when every name is known, and for
+// a predicate the scan does not compile up front (a $memvar / {..} bridge, or
+// text the preprocessor rewrites): those keep their per-row behavior.
+std::optional<std::string> unknown_name_for_area(xbase::DbArea& A, const Expr* program);
+std::optional<std::string> unknown_name_in_predicate(xbase::DbArea& A, const std::string& exprText);
+std::optional<std::string> compiled_predicate_unknown_name(const CompiledPredicate& cp);
 
 } // namespace dottalk::expr

@@ -624,6 +624,17 @@ accepts the qualifier; the aggregate path passes its FROM item, expression
 projection passes its single table, and qualified names inside a projection
 expression are bound before any row is evaluated. Ten refusals, one per path
 (the ODBC probe `select.alias-qualified-wrong-table` is arm R02).
+`EXPR_UNKNOWN_NAME` (2 row sets, 2026-12-12) pins unknown-name refusals.
+The shared evaluator's `value_as_number` got "no number" both for a blank
+field and for a missing name, and arithmetic read both as 0; it now asks
+`row_knows_name` (the row view's own `get_field_type`, then `get_field_str`)
+on that path only and throws `unknown field`. SQLSEL also binds every name
+of a projection, an aggregate argument, a single-table WHERE and a derived-table
+WHERE once against a blank row of the source layout (`unknown_name_in_layout`
+over `first_unknown_name`), so an empty table refuses; joins, subquery WHERE,
+HAVING and DML refuse per row. Native COUNT/DELETE/RECALL (scan selector),
+LOCATE/CONTINUE, LIST and the SUM family check once before the scan. Fifteen
+refusals and five exact native counterweights.
 
 **ctests.** `dottalkpp_sqlsel_statement_result_seam_test` (WM-2: kinds,
 affected counts and SQLSTATEs from the real CLI) and `odbc_standalone_sqlsel`
