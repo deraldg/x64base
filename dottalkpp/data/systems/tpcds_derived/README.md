@@ -59,7 +59,8 @@ DuckDB extensions), engine at Grimwood 234609633 plus the IMPORTSQL text-field f
 
 What the 89 gaps need, most common first (one query can need several):
 
-- comma joins (`FROM a, b WHERE ...`), the spelling of 88 of the 99 texts
+- comma joins (`FROM a, b WHERE ...`), the spelling of 88 of the 99 texts (done in round 1,
+  2026-12-11; see below)
 - subqueries and derived tables
 - WITH (CTE)
 - UNION / INTERSECT / EXCEPT
@@ -80,6 +81,58 @@ before the round against Grimwood's 15.5 s). Answered queries, in-session query 
 | Slowest | Q25 1.76, Q29 1.59, Q40 1.32 | Q72 0.38, Q25 0.30, Q29 0.28 | |
 
 Correctness: 22 pass before, 23 after (Q72 added), 0 fail both times; 9 passes empty on both sides.
+
+## TPC-DS gaps round 1 (2026-12-11, owner card "Structural check, 2-round tag")
+
+Proposal and comments (Microsoft Copilot, Grok, Gemini, Claude):
+`TPCDS_GAPS_ROUND1_PROPOSAL_V1.md` and `TPCDS_GAPS_ROUND1_COMMENTS_V1.md` in the project files.
+
+- **Comma joins.** `FROM a, b, c WHERE ...` becomes INNER JOINs. A WHERE term `column = column`
+  between two FROM items becomes their join condition (written qualified, so the join buckets on
+  it); every other term, single-table filters included, stays a filter, and the full WHERE still
+  decides every row. An item with no equality joins `ON 1 = 1`, a true cross product as SQL
+  defines it, and the engine prints one line with the row combinations. A comma item may be a
+  WITH name, a derived table or a JOIN chain. `LEFT / RIGHT / FULL OUTER JOIN` now reads as
+  `LEFT / RIGHT / FULL JOIN` (OUTER is a noise word in SQL).
+- **Early structural check.** WITH bodies and derived tables now run only when the statement
+  reaches them, and a WHERE the expression compiler cannot parse, or `GROUP BY ROLLUP / CUBE /
+  GROUPING SETS`, is refused before anything runs. Nothing is evaluated; the WHERE message is the
+  one the statement printed before.
+- **Report.** Measured first refusal first, the old list tagged `expected (2026-12-10)`, and the
+  `REFUSED (in-session)` line (see the TPC-H-derived README).
+- Spec `SQLSEL_COMMA_JOIN` (12 row sets against SQLite, an intentional cross product, three
+  refusals).
+
+Cloud, Grimwood's own dsdgen feeds at SF 0.01, in-session query time only:
+
+| | before (round C engine) | after |
+|---|---|---|
+| TPC-DS pass / fail / gap | 23 / 0 / 77 | 46 / 0 / 54 (16 passes empty on both sides) |
+| refused queries | 77; Grimwood every-query 24.8 s, Q75 14.9 s, Q78 2.5 s | 54 took 15.5 s; mean 287 ms; Q78 2.4, Q64 1.9, Q71 1.6 |
+| TPC-H | 23 / 0 / 0 | 23 / 0 / 0 (answered 4.1 to 4.5 s, unchanged) |
+
+Before the early check, the same comma-join engine spent 181.7 s in refusals (mean 3.2 s; Q64
+160.7 s in a two-table join it then threw away, Q14 8.7 s before refusing ROLLUP, Q75 7.3 s
+running its WITH bodies before refusing its WHERE).
+
+What still costs time:
+
+- Q78, Q64, Q71 still refuse after running work: their refusal (an ORDER BY or select column the
+  aggregate source does not have) is only known once a WITH result's columns exist. The check
+  that would catch it needs column lists without running the body; next round.
+- Q58 (11.3 s) and Q83 (9.3 s) now pass but are slow: each joins three WITH results that hold
+  correlated subqueries. Why DuckDB is faster (about 10 ms): it decorrelates the subqueries into
+  joins and runs vectorized. Can it be fixed: yes, the same grouped plan the TPC-H rounds gave
+  joined queries, for subqueries inside a WITH body. That belongs to the re-profile step.
+
+What the 54 gaps need now, by measured first refusal (one query may need more after that):
+GROUP BY ROLLUP (9: Q05 14 18 22 67 70 77 80 86); an ORDER BY or select column the aggregate
+source lacks (9); CAST in WHERE or a projection (8); a quoted aggregate alias `AS "name"` (5);
+window functions `SUM(...) OVER` and `rank() OVER` (5); SUBSTRING (3); a subquery whose FROM
+the subquery parser refuses (3: Q10 35 69); `*` in a projection list (3); FULL JOIN (2: Q51 97);
+STDDEV (2); and one each of SUM over COALESCE (typed as text, Q49), an ORDER BY ordinal
+(Q74), a subquery predicate shape (Q06), a WHERE the compiler cannot parse (Q57), and a
+parenthesized set operation as a derived table (Q87).
 
 ## Findings
 

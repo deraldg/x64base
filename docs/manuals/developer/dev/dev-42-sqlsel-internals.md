@@ -198,10 +198,11 @@ UNKNOWN, so NOT IN is too. Spec SQLSEL_JOIN_SUBQUERY.
 
 **Derived tables and WITH names** (TPC-H gaps round C, 2026-12-11).
 `materialize_with_clause` (from `try_execute_select` and
-`execute_select_term`) runs each non-recursive `WITH name [(columns)] AS
-(...)` in order, and `materialize_derived_tables` runs each depth-0
+`execute_select_term`) registers each non-recursive `WITH name [(columns)] AS
+(...)` in order, and `materialize_derived_tables` registers each depth-0
 `(SELECT ...) [AS] alias [(columns)]` after FROM, JOIN or a comma, then
-rewrites the text to `__DT<n> AS alias`. Both go through `register_relation`
+rewrites the text to `__DT<n> AS alias`; since TPC-DS round 1 each runs when
+first read (below). Both go through `register_relation`
 into `QueryExecution::relations` (a `QueryResult` kept in memory, columns
 unqualified; a computed numeric column takes the decimals its values show).
 A WITH scope (`RelationScope`) restores the earlier names when it ends.
@@ -213,6 +214,27 @@ FULL refused there). LATERAL and WITH RECURSIVE are refused. The same round
 made `project_query_expressions` read `alias.field` over one table, and the
 two-table join buckets on the equality conjunct of an `ON a = b AND ...`.
 Spec SQLSEL_DERIVED.
+
+**Comma joins and the early structural check** (TPC-DS gaps round 1,
+2026-12-11, owner card "Structural check, 2-round tag"). WITH names and
+derived tables are now registered as `QueryExecution::pending_relations`
+and run by `materialize_pending_relation` the first time `relation(name)`
+is asked for (self-reference refused). In `execute_select_term`,
+`drop_outer_noise_word` turns `LEFT/RIGHT/FULL OUTER JOIN` into the short
+form, then `statement_shape_ok` refuses, before any relation runs, a WHERE
+that `compile_where` cannot parse (no subquery in it; same message as
+later) and `GROUP BY ROLLUP / CUBE / GROUPING SETS`. Then
+`rewrite_comma_joins` turns `FROM a, b, ...` into INNER JOINs: it splits
+the FROM items (`split_csv`; an item holding JOIN goes through
+`parse_multi_join_clause(..., 1)`), reads each table's field names
+(a relation is materialized for this), takes WHERE top-level AND terms
+`bare = bare` between two items as edges, orders items plain-first and
+greedily by edge, and writes `INNER JOIN item ON <qualified edges>` or
+`ON 1 = 1` (a cross product, reported with its row combinations). The WHERE
+is left untouched, so the existing pushdown and pooled multi-table terms
+still apply and the full WHERE decides every row. Spec SQLSEL_COMMA_JOIN.
+Known cost: a refusal that needs a WITH result's columns (TPC-DS Q78,
+Q64, Q71) still runs the body first.
 
 **Subquery predicates combined with other conditions** (OI-078, revised
 2026-12-11). A single-table WHERE holding a subquery is split by
@@ -436,6 +458,10 @@ lines), `SQLSEL_ORDERBY` (15 row sets, the ride lines) and
 `SQLSEL_SUBQUERY_BOOL` (11 row sets, OI-078 and the semi-join) are all
 explicit-run, compared in order against an in-run SQLite oracle, and need an
 LMDB build. `INDEX_TXN` checks that COMMIT keeps the tags current.
+
+**Joins over relations** (2026-12-11). `SQLSEL_DERIVED` (14 row sets) and
+`SQLSEL_COMMA_JOIN` (12 row sets, an intentional cross product, a WHERE
+refused before its WITH body runs) are explicit-run in the same style.
 
 **ctests.** `dottalkpp_sqlsel_statement_result_seam_test` (WM-2: kinds,
 affected counts and SQLSTATEs from the real CLI) and `odbc_standalone_sqlsel`

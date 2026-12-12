@@ -355,7 +355,14 @@ def gen(a) -> int:
 
 DATE_ISO = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
 INFO = ("access path", "read transaction", "read once", "aggregation produced", "subquery evaluation count",
-        "materialized sort", "LIMIT reached", "left-extended", "Talk is")
+        "materialized sort", "LIMIT reached", "left-extended", "Talk is",
+        # TPC-DS round 1 (2026-12-11): progress lines that are not the refusal. Without these the
+        # report named a pushdown or join-order line as the reason a query was refused.
+        "pushdown", "join order planned", "aggregate --", "run once", "expression projection evaluated",
+        "set operation --", "DISTINCT reduced", "subquery predicate over a joined query", "cross product",
+        "comma join --", "also bound the inner stages", "carried a value", "evaluated once --")
+# A wrapper line printed after the real refusal of an inner query; named only when nothing else is.
+WRAPPER = re.compile(r"^SQLSEL: (derived table|WITH) \S+ failed\.$")
 
 
 def norm(v) -> str:
@@ -412,7 +419,10 @@ def parse(lines, timings=None):
     def close():
         if cur and cur not in res:
             words = [m for m in msgs if not any(k in m for k in INFO)]
-            res[cur] = "refused: " + (" / ".join(words[:2]) if words else "no result printed")
+            words = [m for m in words if not WRAPPER.match(m)] or words
+            # The engine stops at its first refusal, so the LAST remaining line is that refusal; earlier
+            # lines are progress the INFO list has not learned yet (TPC-DS round 1, 2026-12-11).
+            res[cur] = "refused: " + (words[-1] if words else "no result printed")
 
     for ln in lines:
         if "; ==" in ln:
@@ -585,8 +595,11 @@ def oracle(a, bundle: Path = BUNDLE, dbname: str = "tpch.duckdb", queries=None) 
                 report.append(f"FAIL {qid} {title}: expected to run today, engine {have}")
             else:
                 ngap += 1
-                needs = "" if expect == "maybe" else f" (needs: {expect})"
-                report.append(f"GAP  {qid} {title}{needs}: engine {have}"
+                # TPC-DS round 1 (owner card 2026-12-11, "2-round tag"): the engine's own refusal
+                # is the measured first wall and leads; the hand-written label follows as what was
+                # expected on 2026-12-10, for this round and the next, then the labels go.
+                needs = "" if expect == "maybe" else f" [expected (2026-12-10): {expect}]"
+                report.append(f"GAP  {qid} {title}: engine {have}{needs}"
                               + (f"; engine {per_query[qid] * 1000:.0f} ms" if qid in per_query else "")
                               + in_session(qid))
             continue
@@ -630,6 +643,15 @@ def oracle(a, bundle: Path = BUNDLE, dbname: str = "tpch.duckdb", queries=None) 
             + f". Whole processes: engine {engine_s:.1f} s (so start + open + output ~ "
             f"{max(0.0, engine_s - total(eng_q, sent)):.1f} s); "
             + "; ".join(f"duckdb{'' if t == 'default' else f' threads={t}'} {session[t][1]:.1f} s" for t in settings))
+        # TPC-DS round 1 (2026-12-11): what refusing costs. A refused query should stop in
+        # milliseconds; round C made some run every WITH body first (Q75 14.85 s on Grimwood).
+        refused = [q for q in sent if q in eng_q and q not in answered]
+        if refused:
+            spent = total(eng_q, refused)
+            report.append(f"REFUSED (in-session): {len(refused)} refused quer{'y' if len(refused) == 1 else 'ies'} "
+                          f"took {spent:.2f} s; mean refusal latency {spent / len(refused) * 1000:.0f} ms; "
+                          f"slowest " + ", ".join(f"{q} {eng_q[q]:.2f} s" for q in
+                                                   sorted(refused, key=lambda q: -eng_q[q])[:3]))
         slow = sorted(((q, eng_q[q]) for q in sent if q in eng_q), key=lambda kv: -kv[1])[:10]
         report.append("SLOWEST in-session engine statements: " + ", ".join(f"{q} {v:.2f} s" for q, v in slow))
     else:
