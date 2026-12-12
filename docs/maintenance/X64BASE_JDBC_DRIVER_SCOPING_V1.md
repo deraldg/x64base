@@ -1,7 +1,9 @@
 # x64base JDBC Driver Scoping V1
 
-Date: 2026-12-12 (Pacific). Status: **SCOPING, review-needed. Design only, no code.**
-Rulings J-a..J-p below are PROPOSED and wait for the owner. Lane AIF-196 (claim
+Date: 2026-12-12 (Pacific). Status: **SCOPED. Rulings J-a..J-p APPROVED by Derald
+2026-12-12 ~3:09 AM PT, all as recommended** ("all as recommended. I like the plan, and
+yes we focus on J-n and J-c as well"). J-n (driver license) and J-c (dedicated server)
+are the owner's named focus items (section 13.1). Still design only, no code. Lane AIF-196 (claim
 `coordination/aif/AIF-196.claim`, run project-thread-jdbc, member.ai.claude.cowork).
 Author: Claude (project thread "Scope a JDBC driver for x64base"), requested by Derald.
 
@@ -470,7 +472,7 @@ should read the final text.
 
 ---
 
-## 13. Proposed rulings (recommendation in brackets)
+## 13. Rulings (APPROVED 2026-12-12, all as recommended)
 
 | # | Question | Options | Recommendation |
 | --- | --- | --- | --- |
@@ -492,6 +494,23 @@ should read the final text.
 | J-p | Who builds it | Claude / Codex (no-deadline) / split | **Split**: Claude writes J0 and J1 (server touches the engine and the session core); J2 driver is a good no-deadline Codex or GitHub Copilot lane once J0 is approved. |
 
 ---
+
+### 13.1 Owner focus: J-n and J-c
+
+The owner approved every ruling and asked that two get focus. What that means in work:
+
+- **J-n, driver license (GPLv3 + FOSS exception on the jar).** Next step: draft the
+  exception text in `LICENSING.md` (a short "x64base JDBC Driver FOSS Exception",
+  modeled on MySQL's Universal FOSS Exception), add an SPDX line plan for
+  `bindings/jdbc`, and note how the commercial license covers closed bundling. The
+  draft is review-needed and a lawyer reads the final text before the first driver
+  release (J2). Until then nothing is published under the exception.
+- **J-c, dedicated server `x64base_sqld`.** Next step: the server design goes into
+  the J0 contract with the protocol: process model (thread per connection, limits),
+  config file (named databases, bind, port 8766, TLS later), service/task
+  registration beside `DotTalkBBSD`, start/stop/status script, log format, and the
+  shared library target for the session core (J-d) so the ODBC DLL and the server
+  link one copy. No code in the BBS daemon; only its auth helper is reused.
 
 ## 14. Open questions that are really the owner's
 

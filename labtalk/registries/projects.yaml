@@ -55,7 +55,8 @@ projects:
       core per connection and the BBS token check, not the BBS process.
       Read-only first; writes after ODBC WM-3 with rulings OW1-OW13; JDBC
       mirrors ODBC D1-D7 and SQLSTATEs. PostgreSQL wire front end optional
-      later (J7). Rulings J-a..J-p proposed, not decided. Background; ODBC
+      later (J7). Rulings J-a..J-p APPROVED 2026-12-12 as recommended;
+      owner focus J-n (license) and J-c (dedicated server). Background; ODBC
       keeps priority. No code.
   - id: project.x64base.mainframe
     name: x64base on IBM mainframes (Linux on IBM Z first, z/OS later)
