@@ -1,0 +1,45 @@
+{
+  "version": "1.0",
+  "name": "status_type",
+  "table": "status_type",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "st_id",
+      "required": true,
+      "type": "C",
+      "length": 4
+    },
+    {
+      "name": "st_name",
+      "required": true,
+      "type": "C",
+      "length": 10
+    }
+  ],
+  "indexes": [
+    {
+      "name": "st_id",
+      "engine": "CDX",
+      "order": [
+        "st_id"
+      ]
+    }
+  ],
+  "relations": [],
+  "x-tpce-derived": {
+    "source": "written from the public TPC-E specification, clause 2.2 (not TPC code)",
+    "group": "dimension",
+    "primary_key": [
+      "st_id"
+    ],
+    "flat_columns": [
+      "st_id",
+      "st_name"
+    ],
+    "not_loaded": []
+  }
+}

@@ -1,0 +1,105 @@
+{
+  "version": "1.0",
+  "name": "commission_rate",
+  "table": "commission_rate",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "cr_c_tier",
+      "required": true,
+      "type": "N",
+      "length": 2,
+      "decimals": 0
+    },
+    {
+      "name": "cr_tt_id",
+      "required": true,
+      "type": "C",
+      "length": 3
+    },
+    {
+      "name": "cr_ex_id",
+      "required": true,
+      "type": "C",
+      "length": 6
+    },
+    {
+      "name": "cr_from_qty",
+      "required": true,
+      "type": "N",
+      "length": 7,
+      "decimals": 0
+    },
+    {
+      "name": "cr_to_qty",
+      "required": true,
+      "type": "N",
+      "length": 7,
+      "decimals": 0
+    },
+    {
+      "name": "cr_rate",
+      "required": true,
+      "type": "N",
+      "length": 7,
+      "decimals": 2
+    }
+  ],
+  "indexes": [
+    {
+      "name": "cr_c_tier",
+      "engine": "CDX",
+      "order": [
+        "cr_c_tier"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "name": "commission_rate_cr_tt_id_trade_type",
+      "parent_table": "trade_type",
+      "child_table": "commission_rate",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "tt_id",
+          "child": "cr_tt_id"
+        }
+      ]
+    },
+    {
+      "name": "commission_rate_cr_ex_id_exchange",
+      "parent_table": "exchange",
+      "child_table": "commission_rate",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "ex_id",
+          "child": "cr_ex_id"
+        }
+      ]
+    }
+  ],
+  "x-tpce-derived": {
+    "source": "written from the public TPC-E specification, clause 2.2 (not TPC code)",
+    "group": "broker",
+    "primary_key": [
+      "cr_c_tier",
+      "cr_tt_id",
+      "cr_ex_id",
+      "cr_from_qty"
+    ],
+    "flat_columns": [
+      "cr_c_tier",
+      "cr_tt_id",
+      "cr_ex_id",
+      "cr_from_qty",
+      "cr_to_qty",
+      "cr_rate"
+    ],
+    "not_loaded": []
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "version": "1.0",
+  "name": "daily_market",
+  "table": "daily_market",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "dm_date",
+      "required": true,
+      "type": "D"
+    },
+    {
+      "name": "dm_s_symb",
+      "required": true,
+      "type": "C",
+      "length": 15
+    },
+    {
+      "name": "dm_close",
+      "required": true,
+      "type": "N",
+      "length": 10,
+      "decimals": 2
+    },
+    {
+      "name": "dm_high",
+      "required": true,
+      "type": "N",
+      "length": 10,
+      "decimals": 2
+    },
+    {
+      "name": "dm_low",
+      "required": true,
+      "type": "N",
+      "length": 10,
+      "decimals": 2
+    },
+    {
+      "name": "dm_vol",
+      "required": true,
+      "type": "N",
+      "length": 13,
+      "decimals": 0
+    }
+  ],
+  "indexes": [
+    {
+      "name": "dm_s_symb",
+      "engine": "CDX",
+      "order": [
+        "dm_s_symb"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "name": "daily_market_dm_s_symb_security",
+      "parent_table": "security",
+      "child_table": "daily_market",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "s_symb",
+          "child": "dm_s_symb"
+        }
+      ]
+    }
+  ],
+  "x-tpce-derived": {
+    "source": "written from the public TPC-E specification, clause 2.2 (not TPC code)",
+    "group": "market",
+    "primary_key": [
+      "dm_date",
+      "dm_s_symb"
+    ],
+    "flat_columns": [
+      "dm_date",
+      "dm_s_symb",
+      "dm_close",
+      "dm_high",
+      "dm_low",
+      "dm_vol"
+    ],
+    "not_loaded": []
+  }
+}

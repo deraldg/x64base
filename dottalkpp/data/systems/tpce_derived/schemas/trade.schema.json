@@ -1,0 +1,205 @@
+{
+  "version": "1.0",
+  "name": "trade",
+  "table": "trade",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "t_id",
+      "required": true,
+      "type": "N",
+      "length": 15,
+      "decimals": 0
+    },
+    {
+      "name": "t_dts",
+      "required": true,
+      "type": "T"
+    },
+    {
+      "name": "t_st_id",
+      "required": true,
+      "type": "C",
+      "length": 4
+    },
+    {
+      "name": "t_tt_id",
+      "required": true,
+      "type": "C",
+      "length": 3
+    },
+    {
+      "name": "t_is_cash",
+      "required": true,
+      "type": "L"
+    },
+    {
+      "name": "t_s_symb",
+      "required": true,
+      "type": "C",
+      "length": 15
+    },
+    {
+      "name": "t_qty",
+      "required": true,
+      "type": "N",
+      "length": 7,
+      "decimals": 0
+    },
+    {
+      "name": "t_bid_price",
+      "required": true,
+      "type": "N",
+      "length": 10,
+      "decimals": 2
+    },
+    {
+      "name": "t_ca_id",
+      "required": true,
+      "type": "N",
+      "length": 15,
+      "decimals": 0
+    },
+    {
+      "name": "t_exec_name",
+      "required": true,
+      "type": "C",
+      "length": 49
+    },
+    {
+      "name": "t_trade_price",
+      "required": false,
+      "nullable": true,
+      "type": "N",
+      "length": 10,
+      "decimals": 2
+    },
+    {
+      "name": "t_chrg",
+      "required": true,
+      "type": "N",
+      "length": 12,
+      "decimals": 2
+    },
+    {
+      "name": "t_comm",
+      "required": true,
+      "type": "N",
+      "length": 12,
+      "decimals": 2
+    },
+    {
+      "name": "t_tax",
+      "required": true,
+      "type": "N",
+      "length": 12,
+      "decimals": 2
+    },
+    {
+      "name": "t_lifo",
+      "required": true,
+      "type": "L"
+    }
+  ],
+  "indexes": [
+    {
+      "name": "t_id",
+      "engine": "CDX",
+      "order": [
+        "t_id"
+      ]
+    },
+    {
+      "name": "t_ca_id",
+      "engine": "CDX",
+      "order": [
+        "t_ca_id"
+      ]
+    },
+    {
+      "name": "t_s_symb",
+      "engine": "CDX",
+      "order": [
+        "t_s_symb"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "name": "trade_t_st_id_status_type",
+      "parent_table": "status_type",
+      "child_table": "trade",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "st_id",
+          "child": "t_st_id"
+        }
+      ]
+    },
+    {
+      "name": "trade_t_tt_id_trade_type",
+      "parent_table": "trade_type",
+      "child_table": "trade",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "tt_id",
+          "child": "t_tt_id"
+        }
+      ]
+    },
+    {
+      "name": "trade_t_s_symb_security",
+      "parent_table": "security",
+      "child_table": "trade",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "s_symb",
+          "child": "t_s_symb"
+        }
+      ]
+    },
+    {
+      "name": "trade_t_ca_id_customer_account",
+      "parent_table": "customer_account",
+      "child_table": "trade",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "ca_id",
+          "child": "t_ca_id"
+        }
+      ]
+    }
+  ],
+  "x-tpce-derived": {
+    "source": "written from the public TPC-E specification, clause 2.2 (not TPC code)",
+    "group": "broker",
+    "primary_key": [
+      "t_id"
+    ],
+    "flat_columns": [
+      "t_id",
+      "t_dts",
+      "t_st_id",
+      "t_tt_id",
+      "t_is_cash",
+      "t_s_symb",
+      "t_qty",
+      "t_bid_price",
+      "t_ca_id",
+      "t_exec_name",
+      "t_trade_price",
+      "t_chrg",
+      "t_comm",
+      "t_tax",
+      "t_lifo"
+    ],
+    "not_loaded": []
+  }
+}
