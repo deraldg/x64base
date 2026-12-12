@@ -10,7 +10,8 @@
 # invoked_by: labtalk/registries/portal.yaml (launcher.tvision)
 #
 # Stages the newest built dottalkpp.exe through datarun.ps1 and runs the single
-# command TVISION. Alt-X or File/Exit leaves the TUI and the CLI then exits.
+# command TVISION, which launches ArcticTalk. Alt-X leaves the TUI and the CLI
+# then exits. The orthogonal command window is ./foxtui.run.ps1 (FOXTUI).
 # If the build was made without Turbo Vision linked, TVISION prints link status only.
 param(
     [switch]$NoStage

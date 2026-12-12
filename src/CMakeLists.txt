@@ -149,6 +149,7 @@ set(_EXCLUDE_DIRS
   "${CMAKE_CURRENT_SOURCE_DIR}/pydottalk"
   "${CMAKE_CURRENT_SOURCE_DIR}/tests"     # avoid test mains
   "${CMAKE_CURRENT_SOURCE_DIR}/tv"        # TV isolated, not globbed
+  "${CMAKE_CURRENT_SOURCE_DIR}/cli/tui"   # orthogonal FOXTUI shell; only with DOTTALK_WITH_TV
   "${CMAKE_CURRENT_SOURCE_DIR}/gui"       # GUI isolated, not globbed
   "${CMAKE_CURRENT_SOURCE_DIR}/palette"   # palette handled explicitly
   "${CMAKE_CURRENT_SOURCE_DIR}/build"     # exclude src in src/build
@@ -494,6 +495,9 @@ endif()
 if (DOTTALK_WITH_TV)
   add_subdirectory(tv)
   target_link_libraries(dottalkpp PRIVATE dottalk_tvui)
+  target_sources(dottalkpp PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/cli/tui/foxpro.cpp"
+  )
 endif()
 
 # 3.1b) Windowed GUI architecture: GUI-neutral core only in this phase.
@@ -678,6 +682,13 @@ if (BUILD_TESTING AND TARGET dottalkpp)
             "-DDOTTALKPP=$<TARGET_FILE:dottalkpp>"
             "-DWORK=${CMAKE_BINARY_DIR}/test-work/talk_mode"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/talk_mode_test.cmake")
+  # AIF-195 C2: the CONCH client answers cleanly with no BBS daemon, finds the
+  # member's token file and never prints the token. Needs no daemon.
+  add_test(NAME dottalkpp_conch_cli_test
+    COMMAND "${CMAKE_COMMAND}"
+            "-DDOTTALKPP=$<TARGET_FILE:dottalkpp>"
+            "-DWORK=${CMAKE_BINARY_DIR}/test-work/conch_cli"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/conch_cli_test.cmake")
 endif()
 
 # AIF-177 WM-3 drift gate. The ODBC driver (bindings/odbc) is its own CMake

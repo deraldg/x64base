@@ -3,7 +3,8 @@
 Date: 2026-12-11 (Pacific). Status: **RULINGS C-a..C-o APPROVED by Derald 2026-12-11 3:53 PM PT, all as
 recommended** ("go"; earlier guidance on C-a: "we start simple, but leave room
 for better built into what we do now"). Slice C1 (daemon verbs) BUILT
-2026-12-11 after Derald chose "Start C1 now"; C2-C4 not started. See section 7. Lane AIF-195 (claim
+2026-12-11 after Derald chose "Start C1 now"; C2 (CONCH command) and C3 (git/push gate) BUILT
+2026-12-11 after his "go"; C4 not started. See section 7. Lane AIF-195 (claim
 `coordination/aif/AIF-195.claim`, run project-thread-conch, member
 `member.ai.claude.cowork`). Author: Claude (project thread "Design the conch as
 a BBS lease lock"), requested by Derald.
@@ -323,10 +324,27 @@ Writes use the engine's own FLOCK per append, the same way the BBS store does.
   x64 tables, restart reload. Spec `CONCH_LEASE` (two clients, short TTL
   only in test builds, expiry, queue order, pickup skip, break, not-holder
   refusals, restart survival). Engine-adjacent: scope check with Derald first.
-- **C2** -- `CONCH` command in dottalkpp (socket client), help/contract rows,
-  message catalog entries.
-- **C3** -- `Assert-GitReady -Conch`, `Release-Conch`, renew loop; wire into
-  `New-LanePR`, `Sync-Development`, `Sync-SetAside`. Fallback + warning.
+- **C2** -- BUILT 2026-12-11: `src/cli/cmd_conch.cpp` (usage contract in the file, dotref row,
+  registered beside TALK). One connection per command (AUTH, one CONCH line, QUIT), so the CLI
+  never holds the daemon's one-at-a-time gate. Remembers the lease/ticket it took, so
+  `CONCH RENEW git:ccode` needs no number; `TAKE ... WAIT <s>` keeps a queued ticket alive.
+  Member: `X64BASE_CONCH_MEMBER`, else `CONCH MEMBER`, else the logged-in member; token:
+  `X64BASE_CONCH_TOKEN` or the member's token file. Daemon port `DOTTALK_BBS_PORT` (8765).
+  Its own small socket client until the shared `bbs_client` (BBS REMOTE lane) lands. ctest
+  `dottalkpp_conch_cli_test` (no daemon). Not done: message catalog rows; "daemon down, last
+  known state" read of the tables (6.5 says *may*).
+- **C3** -- BUILT 2026-12-11: `tools/git/Assert-GitReady.ps1` gains `-Conch` (with `-ConchKey`,
+  `-ConchTtl`, `-ConchWaitSeconds`, `-ConchReason`, `-ConchMember`, `-RequireConch`),
+  `Enter-Conch`, `Assert-ConchHeld` (the C-m re-check: a RENEW, which the daemon refuses unless
+  this member holds this lease), `Release-Conch`, a ThreadJob renew every TTL/3. Key from the
+  repository's common git dir (all ccode worktrees -> `git:ccode`). Default member
+  `member.ai.claude.cowork` (never the owner's: `USER TOKEN` on the owner replaces the owner's
+  credential). A child pwsh inherits the lease through `X64BASE_CONCH_HELD` and never releases
+  it (Sync-SetAside -> Sync-Development). Fallback (C-j): warning + a row in
+  `<state>/conch_fallback.log`, shown once on the next grant and moved to
+  `conch_fallback_reported.log`; C4 carries them to SYSCONLOG. `New-LanePR`,
+  `Sync-Development`, `Sync-SetAside` take it by default (`-NoConch`, `-RequireConch`) and
+  re-check before commit, merge, stash and push.
 - **C4** -- audit view (portal / `CONCH LOG`), optional commit trailer, fix
   `session_coordinator.py lock` (expiry, holder-checked unlock) or retire it for
   git targets.

@@ -28,6 +28,7 @@ extern "C" void register_shell_commands(xbase::XBaseEngine& eng, bool include_ui
 // -----------------------------------------------------------------------------
 // * ---- TVision Prototypes ------ MAGIC BLOT Turbo Vision*
 void cmd_TVISION(DbArea&, std::istringstream&);
+void cmd_FOXTUI(DbArea&, std::istringstream&);
 void cmd_FOXPRO(DbArea&, std::istringstream&);
 void cmd_FOXTALK(DbArea&, std::istringstream&);
 void cmd_GENERIC(DbArea&, std::istringstream&);
@@ -276,6 +277,7 @@ void cmd_BUILDVECTORS(DbArea&, std::istringstream&);
 void cmd_USER(DbArea&, std::istringstream&);
 void cmd_BBS(DbArea&, std::istringstream&);   // AI-BBS board + agent server (M1/M4)
 void cmd_TALK(DbArea&, std::istringstream&);  // AIF-192 house AI talk mode (local model, multi-turn)
+void cmd_CONCH(DbArea&, std::istringstream&); // AIF-195 C2 conch lease client (BBS daemon)
 void cmd_NET(DbArea&, std::istringstream&);   // NET EGRESS permissioned toggle (M2)
 
 // MSSQL, PostgreSQL et al
