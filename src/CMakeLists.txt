@@ -149,6 +149,7 @@ set(_EXCLUDE_DIRS
   "${CMAKE_CURRENT_SOURCE_DIR}/pydottalk"
   "${CMAKE_CURRENT_SOURCE_DIR}/tests"     # avoid test mains
   "${CMAKE_CURRENT_SOURCE_DIR}/tv"        # TV isolated, not globbed
+  "${CMAKE_CURRENT_SOURCE_DIR}/cli/tui"   # orthogonal FOXTUI shell; only with DOTTALK_WITH_TV
   "${CMAKE_CURRENT_SOURCE_DIR}/gui"       # GUI isolated, not globbed
   "${CMAKE_CURRENT_SOURCE_DIR}/palette"   # palette handled explicitly
   "${CMAKE_CURRENT_SOURCE_DIR}/build"     # exclude src in src/build
@@ -494,6 +495,9 @@ endif()
 if (DOTTALK_WITH_TV)
   add_subdirectory(tv)
   target_link_libraries(dottalkpp PRIVATE dottalk_tvui)
+  target_sources(dottalkpp PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/cli/tui/foxpro.cpp"
+  )
 endif()
 
 # 3.1b) Windowed GUI architecture: GUI-neutral core only in this phase.

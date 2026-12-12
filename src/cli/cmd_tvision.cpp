@@ -1,9 +1,9 @@
 // @dottalk.file v1
 // subsystem: cli
 // layer: command
-// owns: 
+// owns:
 // project: project.x64base.runtime
-// lane: 
+// lane:
 // owner: member.derald
 // status: supported
 
@@ -11,14 +11,14 @@
 // @dottalk.usage v1
 // owner: DOT|TVISION
 // command: TVISION
-// category: diagnostics
-// status: stub
-// noargs: report
-// effect: report
-// mutates: none
+// category: turbo-vision-ui
+// status: supported-conditional
+// noargs: interactive-launch
+// effect: interactive
+// mutates: ui-and-cursor-state
 // usage-access: TVISION USAGE
 // summary:
-//   Confirm Turbo Vision/TUI support is linked; this is currently a stub.
+//   Launch ArcticTalk, the main Turbo Vision shell.
 //
 // usage:
 //   TVISION
@@ -28,23 +28,27 @@
 //   TVISION
 //
 // notes:
-//   TVISION with no arguments prints the current TUI support status.
-//   TVISION USAGE prints usage.
-//   This command does not launch a TUI yet.
+//   TVISION launches ArcticTalk, the same shell as ARCTICTALK and FOXTALK.
+//   The orthogonal command window is FOXTUI.
+//   TVISION USAGE prints usage and does not open the shell.
 //
 // risk:
 //   mutates_table_data: no
 //
 // related:
-//   RBROWSE
-//   SMARTBROWSER
+//   ARCTICTALK
+//   FOXTALK
+//   FOXTUI
 //
 
 #include <iostream>
 #include <sstream>
 #include <string>
-#include "xbase.hpp"
 #include <cctype>
+
+#include "xbase.hpp"
+
+void cmd_FOXTALK(xbase::DbArea&, std::istringstream&);
 
 namespace {
 
@@ -55,7 +59,9 @@ static void print_tvision_usage()
         << "  TVISION\n"
         << "  TVISION USAGE\n"
         << "Notes:\n"
-        << "  - TVISION is currently a link/status stub; it does not launch a TUI yet.\n";
+        << "  - TVISION launches ArcticTalk.\n"
+        << "  - ARCTICTALK and FOXTALK launch the same shell.\n"
+        << "  - FOXTUI is the orthogonal command window.\n";
 }
 
 } // namespace
@@ -63,8 +69,6 @@ static void print_tvision_usage()
 // Signature must match the shell's command registry:
 //   void cmd_TVISION(xbase::DbArea&, std::istringstream&)
 void cmd_TVISION(xbase::DbArea& area, std::istringstream& args) {
-    (void)area;
-
     std::string tok;
     if (args >> tok) {
         for (char& ch : tok) {
@@ -77,10 +81,5 @@ void cmd_TVISION(xbase::DbArea& area, std::istringstream& args) {
         }
     }
 
-    // Minimal stub: confirm TV lib is built & reachable.
-    // We avoid textio here; std::cout is fine and portable.
-    std::cout
-        << "Turbo Vision (TUI) support is enabled and linked.\n"
-        << "This stub command is present so the linker symbol resolves.\n"
-        << "Next step: wire this to your TUI entrypoint when ready.\n";
+    cmd_FOXTALK(area, args);
 }

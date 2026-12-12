@@ -210,6 +210,7 @@ extern "C" void register_shell_commands(xbase::XBaseEngine& eng, bool include_ui
 #if defined(DOTTALK_TV_AVAILABLE) && DOTTALK_TV_AVAILABLE
     if (include_ui_cmds) {
         registry().add("TVISION",    [](DbArea& A, std::istringstream& S){ cmd_TVISION(A,S); });
+        registry().add("FOXTUI",     [](DbArea& A, std::istringstream& S){ cmd_FOXTUI(A,S); });
         registry().add("FOXPRO",     [](DbArea& A, std::istringstream& S){ cmd_FOXPRO(A,S); });
         registry().add("ARCTICTALK", [](DbArea& A, std::istringstream& S){ cmd_FOXTALK(A,S); });
         registry().add("FOXTALK",    [](DbArea& A, std::istringstream& S){ cmd_FOXTALK(A,S); });
