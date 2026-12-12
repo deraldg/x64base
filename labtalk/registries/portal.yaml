@@ -445,7 +445,7 @@ sections:
         path: ../wb.run.ps1
         status: interactive
       - id: launcher.tvision
-        label: DotTalk++ Turbo Vision TUI (TVISION)
+        label: ArcticTalk Turbo Vision TUI (TVISION)
         kind: powershell_launcher
         path: ../tvision.run.ps1
         status: interactive
