@@ -19,6 +19,8 @@
 //   -> CHAT <text...>                        (requires chat.invoke)
 //   -> BBS READ <board.key>                  (requires bbs.read)
 //   -> BBS POST <board.key> <subject> :: <body>   (requires bbs.post)
+//   -> CONCH TAKE|RENEW|RELEASE|WAIT|LEAVE|STATUS|QUEUE|BREAK ...   (AIF-195; conch.take /
+//      bbs.read / conch.break; BREAK is owner only. See include/bbs/conch_lease.hpp)
 //   -> QUIT                                  (close connection)
 //   -> SHUTDOWN                              (owner only; stops the server)
 //
@@ -41,6 +43,7 @@
 
 #include "bbs/bbs_server.hpp"
 #include "bbs/bbs_store.hpp"
+#include "bbs/conch_lease.hpp"            // AIF-195: the conch lease lock
 #include "identity/identity_admin.hpp"
 #include "identity/identity_bootstrap.hpp"     // find_member_by_key, identity_store
 #include "selfdoc/event_record.hpp"            // M5: runtime->doc intake
@@ -281,6 +284,27 @@ void do_bbs(socket_t s, std::istringstream& iss) {
     }
 }
 
+// ---- CONCH: the lease lock (AIF-195, slice C1) ----
+// The permission is checked HERE, before the board sees the line (ruling C-i): the address is
+// never the gate, because tailscale serve forwards tailnet clients to 127.0.0.1. BREAK needs
+// conch.break AND the owner member (ruling C-l). The board itself never blocks (C-f).
+void do_conch(socket_t s, std::istringstream& iss) {
+    std::string rest; std::getline(iss, rest);
+    std::istringstream peek(rest); std::string op; peek >> op;
+    for (auto& c : op) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    const std::string perm = dottalk::bbs::conch::required_perm(op);
+    if (!perm.empty() && !require(s, perm.c_str())) return;
+    const std::string member = dottalk::identity::acting_member_key();
+    if (op == "BREAK" && !dottalk::identity::is_owner_member(member)) {
+        send_line(s, "ERR CONCH BREAK is owner-only"); send_line(s, "."); return;
+    }
+    for (std::string ln : dottalk::bbs::conch::daemon_board().handle(member, rest)) {
+        if (ln == ".") ln = " .";
+        send_line(s, ln);
+    }
+    send_line(s, ".");
+}
+
 // ---- handle one authenticated connection; returns true if server should shut down ----
 bool handle_conn(socket_t s, const std::string& model, const std::string& operator_key) {
     bool shutdown = false;
@@ -304,6 +328,7 @@ bool handle_conn(socket_t s, const std::string& model, const std::string& operat
         if (U == "QUIT" || U.empty()) break;
         if (U == "CHAT")  { std::string text; std::getline(iss, text); if (!text.empty() && text[0]==' ') text.erase(0,1); do_chat(s, model, text); }
         else if (U == "BBS") { do_bbs(s, iss); }
+        else if (U == "CONCH") { do_conch(s, iss); }
         else if (U == "SHUTDOWN") {
             if (dottalk::identity::is_owner_member(dottalk::identity::acting_member_key())) { send_line(s, "OK shutting down"); send_line(s, "."); shutdown = true; break; }
             send_line(s, "ERR SHUTDOWN is owner-only"); send_line(s, ".");

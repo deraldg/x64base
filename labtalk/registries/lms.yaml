@@ -41,11 +41,46 @@ lms_interfaces:
     live_delivery: false
 
   - id: lms.moodle.transport
-    name: Moodle Web-Service Transport
+    name: Moodle Web-Service Transport (writes)
     kind: reserved_integration
     status: future
     provider: moodle
     interface: external_web_services
     authentication: token_outside_source_control
     live_delivery: false
-    notes: No endpoint, credential, or Moodle function mapping is configured.
+    notes: >
+      Writes stay reserved (owner pick 2026-12-09: read-only first, writes
+      later). A future MoodleTransport implements LmsTransport.send() and
+      returns the Moodle response as the receipt.
+
+  - id: lms.moodle.sandbox
+    name: Moodle sandbox (dev LMS)
+    kind: reserved_integration
+    status: candidate
+    provider: moodle
+    site: http://localhost:8000
+    campus_service: campus.svc.moodle_sandbox
+    web_service: x64base_readonly
+    web_service_user: lti_student1
+    authentication: token_outside_source_control
+    token_location: "%LOCALAPPDATA%\\x64base\\moodle\\localhost-8000.token (Windows); ~/.local/share/x64base/moodle/ (Linux/WSL)"
+    live_delivery: false
+    read_only: true
+    notes: >
+      Local Moodle 5.3 in WSL Docker (labtalk/lti/sandbox). Fake course
+      LTI101, fake users only. 'moodle_sandbox.sh ws-token' turns on the
+      read-only web service and writes the token outside the repo.
+
+  - id: lms.moodle.probe
+    name: Read Moodle sandbox (read-only probe)
+    kind: python_tool
+    status: runnable_local_only
+    script: ../src/labtalk/lms/moodle_probe.py
+    arguments: []
+    proof_output_dir: proofs/runs
+    timeout_seconds: 60
+    live_delivery: false
+    notes: >
+      Reads site info, courses, assignments and grade items for the token's
+      user. Allow-listed read functions only; the token never appears in
+      output. Needs the sandbox up (Campus -> moodle_sandbox) and a token.

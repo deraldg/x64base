@@ -732,6 +732,25 @@ if (DOTTALK_BUILD_BBSD AND NOT TARGET dottalk_bbsd)
     if (BUILD_TESTING)
         add_test(NAME identity_catalog_gate_smoke COMMAND identity_catalog_gate_smoke)
     endif()
+
+    # AIF-195 slice C1: the conch lease lock (include/bbs/conch_lease.hpp). Fake clock, throwaway
+    # store under the temp directory; safe while the daemon serves. Build BY NAME, like the above.
+    add_executable(conch_lease_smoke
+        "${CMAKE_SOURCE_DIR}/src/tools/conch_lease_smoke.cpp"
+        ${_bbsd_identity} ${_bbsd_bbs} ${_bbsd_sec} ${_bbsd_self} ${_bbsd_cdx}
+        "${CMAKE_SOURCE_DIR}/src/common/path_state.cpp"
+        "${CMAKE_SOURCE_DIR}/src/common/path_resolver.cpp")
+    target_include_directories(conch_lease_smoke PRIVATE "${CMAKE_SOURCE_DIR}/include")
+    target_compile_features(conch_lease_smoke PRIVATE cxx_std_20)
+    target_link_libraries(conch_lease_smoke PRIVATE
+        xbase memo dottalk_inx_payload
+        nlohmann_json::nlohmann_json unofficial-sodium::sodium)
+    if (WIN32)
+        target_link_libraries(conch_lease_smoke PRIVATE ws2_32)
+    endif()
+    if (BUILD_TESTING)
+        add_test(NAME conch_lease_smoke COMMAND conch_lease_smoke)
+    endif()
 endif()
 
 if (BUILD_PYDOTTALK)

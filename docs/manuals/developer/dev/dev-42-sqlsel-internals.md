@@ -26,6 +26,24 @@ from memory.** Every `:line` cite was read at HEAD `13cde100c` (development,
 The commit that carries this chapter adds a banner to
 `src/sqlsel/CMakeLists.txt` and changes no C++ file, so no cited line moves.
 
+**Revised 2026-12-11** (sections 3 "Subqueries", 6, 9, 10 and 11) for four
+changes that landed after the chapter was written: the multi-key ORDER BY round
+and its index ride (PR 36), the index-driven WHERE seek (PR 50) with SET
+INDEXTXN on by default (PR 51), subquery predicates inside AND / OR / NOT
+(OI-078, PR 53), the hash semi-join for correlated subqueries (PR 55), and
+multi-field and range seeks (PR 56). The revised text cites functions by NAME,
+read at `28e512e1` (development, 2026-12-11) plus PR 56, because the line
+numbers above have moved; the `:line` cites elsewhere in the chapter still
+refer to `13cde100c`. The revision was measured in the cloud (Linux, LMDB
+build) and on Grimwood through the specs named in section 10; the evidence
+folder was not re-captured. Owner review of the revised sections is pending.
+
+**Revised again 2026-12-11** (section 3 "Subqueries" and "Two-table joins",
+section 10) for the re-profile round (owner card "Go, as planned"):
+uncorrelated subqueries written into the WHERE as literals, the hashed numeric
+IN list, the Q17 seek rule, and cached WHERE splits. Measured in the cloud
+(Linux, LMDB build).
+
 The measurements are in `docs/manuals/developer/evidence/dev-42/`, taken on the
 Windows host (Windows 11, PowerShell 7, MSVC Release) on 2026-12-06 with
 `build\src\Release\dottalkpp.exe` (banner `ffc7c63c`, built after the last
@@ -158,6 +176,42 @@ S0,COUNT(*) AS N` over the x64 student sample returns `788.740000 | 588.74 |
 200`; `SUM(*)` refuses (`select_transcript.console.txt`). A computed number
 prints with more decimals than a stored column's declared width.
 
+Since TPC-DS round 2 (2026-12-11) the aggregate list also takes
+`STDDEV_SAMP` / `STDDEV` and `VAR_SAMP` / `VARIANCE` (NULL for fewer than
+two values; six decimals). `GROUP BY ROLLUP (a, b)`, optionally after fixed
+columns, is expanded by `expand_group_by_rollup` before routing: each level
+runs as its own GROUP BY, rolled-up columns become `NULL AS col`,
+`GROUPING(col)` becomes 0 or 1 (in ORDER BY too, through hidden `__GRPk`
+columns), and the levels are concatenated into one relation that the outer
+statement then orders and cuts. `CUBE` and `GROUPING SETS` are still refused
+by `statement_shape_ok`. An aggregate over a computed column of a relation
+with no rows no longer refuses on type (no row to type it from; the answer is
+NULL either way).
+
+### TPC-DS round 2 additions (2026-12-11)
+
+- **Expressions** (`src/cli/expr/parser.cpp`): `CAST(x AS DATE)` over an ISO
+  literal is a date; `DECIMAL(p,s)` / `NUMERIC` is `ROUND(x, s)`; the integer
+  names are `ROUND(x, 0)`; `DOUBLE` / `REAL` / `FLOAT` and the text types pass
+  the value through; any other type is a ParseError. `SUBSTRING` is `SUBSTR`.
+- **Select list**: `AS "two words"` (`accept_select_alias`); `*` and
+  `alias.*` beside other items expand to the source columns; `NULL AS col` is
+  the literal, not a column; a direct column plan copies the source column's
+  width and decimals (a SUM after a subquery WHERE kept no decimals before).
+- **ORDER BY**: a key that matches a select item's expression (`ORDER BY
+  qty` under `qty AS q2`) becomes that item's position
+  (`map_order_keys_to_select_items`); in an expression projection a key the
+  select list does not carry is projected hidden (`__ORDn`), sorted on, and
+  cut off.
+- **Subqueries**: uncorrelated scalar subqueries in the select list run once
+  (`literalize_select_list_subqueries`); an unqualified name that only the
+  outer FROM has makes a subquery correlated (`names_outer_column_unqualified`,
+  TPC-DS Q32/Q92); a correlated subquery whose FROM is a comma list
+  materializes its items joined by the inner-only WHERE terms
+  (`term_reads_only_inner`).
+- **Joins**: a two-table ON written unqualified, or wrapped in parentheses
+  (`unwrap_parens`), now buckets (TPC-DS Q05's LEFT JOIN: 30 s -> 0.26 s).
+
 ### Set operations
 
 `apply_set_operation` (`:4383`). INTERSECT binds tighter than UNION and EXCEPT
@@ -169,8 +223,125 @@ ORDER BY or LIMIT on a set expression is refused (`:6273`; measured).
 `materialize_subquery` (`:2082`), `evaluate_sql_predicate` (`:2200`). Scalar,
 IN, NOT IN, EXISTS and NOT EXISTS, correlated or not. An uncorrelated subquery
 is evaluated once and IN probes a hash set (`:2309`); a correlated one reports
-its evaluation count. A subquery over a JOINED outer scope is refused
-(`:3512`).
+its evaluation count.
+
+**Subqueries over a joined outer query** (TPC-H gaps round B, 2026-12-11).
+`execute_join_subquery_where` splits the WHERE at top-level AND: the plain
+conditions run in the join as before, and the subquery conditions are decided
+per joined row by `evaluate_sql_predicate` (a top-level OR keeps the whole
+WHERE for that pass). An uncorrelated `col [NOT] IN (SELECT ...)` whose answer
+is numeric, NULL-free and at most 256 values runs once and becomes a literal
+list among the plain conditions, so it filters a table before the join. A
+correlated scalar aggregate (`build_aggregate_plan`) correlated only by
+`<inner column> = <outer column>` terms runs once, grouped by the inner
+columns, and each outer row looks its value up; a missing group is NULL, or 0
+for COUNT. IN is three-valued: no match against an answer holding NULL is
+UNKNOWN, so NOT IN is too. Spec SQLSEL_JOIN_SUBQUERY.
+
+**Uncorrelated subqueries become literals** (re-profile round, 2026-12-11).
+`literalize_uncorrelated_subqueries` runs in `execute_select_term` right
+after `rewrite_comma_joins`, so it applies to single-table, joined and
+WITH-body statements alike. It looks only at top-level AND terms of the
+WHERE, and leaves the WHERE alone when it has a top-level OR. A term is
+rewritten only when its subquery is uncorrelated (names no outer alias) and
+is not EXISTS, ANY, ALL or SOME:
+
+- `col [NOT] IN (SELECT ...)`, the whole term, with an answer of the
+  column's own kind (number, character or date) and at most 1024 values,
+  becomes `col [NOT] IN (v1, v2, ...)`. NULL values are dropped for IN. An
+  empty answer becomes `1 = 0` (IN) or `1 = 1` (NOT IN). NOT IN against an
+  answer holding NULL becomes `1 = 0`, because SQL makes it UNKNOWN for
+  every row. In a join the literal list is a plain condition, so it filters
+  its table before the join (TPC-DS Q58, Q83).
+- A scalar `(SELECT ...)` with one row and one column, compared with a
+  column of the same kind or used inside arithmetic (numeric answers only),
+  is replaced by its value. No row means NULL: a plain comparison against
+  NULL keeps no row, so the term becomes `1 = 0`; a term with IS, COALESCE,
+  NVL, IFNULL or CASE is left to the general path. More than one row is
+  refused with the usual message.
+
+Each rewrite prints one line (`IN subquery run once -- N value(s), filtered
+before the join.`, `... written into the WHERE as a list.`, `scalar subquery
+run once -- <value>, written into the WHERE.`). Known cost: a subquery the
+pass inspects but does not rewrite (wrong kind, too many values) is run
+again by the general path. Spec SQLSEL_SUBQUERY_FILTER.
+
+**Hashed numeric IN lists.** The expression parser (`src/cli/expr`) marks an
+`InList` whose operand is a field and whose items are all numbers or dates
+(`numeric_set`) and keeps the values in a hash set, so each row costs one
+lookup instead of a walk of the list; anything else keeps the walk. The
+three-valued rules are unchanged (the hash answers only a definite match).
+
+**Cached splits.** `SubqueryRuntime` keeps each WHERE's top-level split
+(`bool_splits`) and each compiled plain leaf (`plain_programs`), so a
+predicate holding a subquery is split and compiled once per statement, not
+once per row (about 20% of TPC-H Q04 under callgrind).
+
+**Derived tables and WITH names** (TPC-H gaps round C, 2026-12-11).
+`materialize_with_clause` (from `try_execute_select` and
+`execute_select_term`) registers each non-recursive `WITH name [(columns)] AS
+(...)` in order, and `materialize_derived_tables` registers each depth-0
+`(SELECT ...) [AS] alias [(columns)]` after FROM, JOIN or a comma, then
+rewrites the text to `__DT<n> AS alias`; since TPC-DS round 1 each runs when
+first read (below). Both go through `register_relation`
+into `QueryExecution::relations` (a `QueryResult` kept in memory, columns
+unqualified; a computed numeric column takes the decimals its values show).
+A WITH scope (`RelationScope`) restores the earlier names when it ends.
+`execute_relation_select` serves a single relation in FROM; in a join,
+`TableRef::relation` makes `join_source_columns` and `materialize_lean_source`
+read the relation's rows, the read fence covers only stored tables, and a
+two-table join holding a relation goes through `execute_multi_join` (RIGHT and
+FULL refused there). LATERAL and WITH RECURSIVE are refused. The same round
+made `project_query_expressions` read `alias.field` over one table, and the
+two-table join buckets on the equality conjunct of an `ON a = b AND ...`.
+Spec SQLSEL_DERIVED.
+
+**Comma joins and the early structural check** (TPC-DS gaps round 1,
+2026-12-11, owner card "Structural check, 2-round tag"). WITH names and
+derived tables are now registered as `QueryExecution::pending_relations`
+and run by `materialize_pending_relation` the first time `relation(name)`
+is asked for (self-reference refused). In `execute_select_term`,
+`drop_outer_noise_word` turns `LEFT/RIGHT/FULL OUTER JOIN` into the short
+form, then `statement_shape_ok` refuses, before any relation runs, a WHERE
+that `compile_where` cannot parse (no subquery in it; same message as
+later) and `GROUP BY ROLLUP / CUBE / GROUPING SETS`. Then
+`rewrite_comma_joins` turns `FROM a, b, ...` into INNER JOINs: it splits
+the FROM items (`split_csv`; an item holding JOIN goes through
+`parse_multi_join_clause(..., 1)`), reads each table's field names
+(a relation is materialized for this), takes WHERE top-level AND terms
+`bare = bare` between two items as edges, orders items plain-first and
+greedily by edge, and writes `INNER JOIN item ON <qualified edges>` or
+`ON 1 = 1` (a cross product, reported with its row combinations). The WHERE
+is left untouched, so the existing pushdown and pooled multi-table terms
+still apply and the full WHERE decides every row. Spec SQLSEL_COMMA_JOIN.
+Known cost: a refusal that needs a WITH result's columns (TPC-DS Q78,
+Q64, Q71) still runs the body first.
+
+**Seek or hash** (re-profile round, 2026-12-11). In the two-table
+`execute_join`, the CDX seek per outer row (`index_candidate`) is dropped
+when the inner side has pushed-down filters (`right_filters`) and the outer
+side has more rows than the inner side: filtering the inner side once and
+hashing it beats one seek per outer row (TPC-H Q17, 0.41 -> 0.04 s, cloud).
+
+**Subquery predicates combined with other conditions** (OI-078, revised
+2026-12-11). A single-table WHERE holding a subquery is split by
+`split_top_level_bool` at top-level OR, then at top-level AND, outside quotes
+and parentheses; the AND of a BETWEEN is not a split point. Each leaf is one
+subquery predicate (`evaluate_single_subquery_predicate`) or a plain
+condition, and the leaves are combined with SQL three-valued logic, plain
+leaves first so a false plain leaf skips the subquery. A parenthesized group
+and `NOT ( ... )` recurse. A subquery inside HAVING is still a gap.
+
+**Hash semi-join** (revised 2026-12-11). A correlated subquery is planned once
+per statement (`CorrelatedPlan` in `SubqueryRuntime`, keyed by the subquery's
+text): the inner table is read once and its WHERE compiled once. When that
+WHERE has an `inner.col = outer.col` AND term, the inner rows are bucketed by
+that column (each value filed under its text key and its number key; L fields
+are not bucketed), so each outer row tests only its bucket. The full inner
+WHERE still re-checks every candidate, and the correlated evaluation count is
+still reported per outer row. Measured on Grimwood: TPC-H-derived Q04 from
+898.7 s to 1.0 s; the pseudo-SAP Q06 shape from 47 s to under 1.4 s for its
+whole oracle.
 
 ## 4. Writes and transactions
 
@@ -267,10 +438,40 @@ the WM-2 seam ctest grades.
 
 Narrow, and stated rather than implied:
 
-- **Single-table WHERE and ORDER BY never use an index.** The scan reads every
-  record and ORDER BY always materializes and sorts; the engine's own comment
-  defers an index-ordered path (`:4266-4268`). Measured: `ORDER BY GPA ASC
-  NULLS LAST -- materialized sort over 200 matching row(s)`. OI-063.
+- **Single-table WHERE seek** (revised 2026-12-11; `plan_where_seek`,
+  `materialize_where_source`, `report_where_seek`). SELECT (file scan and
+  staged paths, aggregates included), UPDATE and DELETE read candidates from a
+  tag when a top-level AND term compares a field to a number literal:
+  - the field is N, F, I, B or Y, and has its own tag of the same name in an
+    attached, self-maintaining CDX/LMDB index (`isCdx` and
+    `maintainsIncrementally`);
+  - `field = number` seeks one key (the literal 0 is not seeked: a blank cell
+    reads 0 but is not filed under the 0 key);
+  - `field > / >= / < / <= number`, one or two bounds per field, the number on
+    either side, is one inclusive tag scan (PR 56); a range holding 0 is not
+    seeked, nor one whose candidates pass max(1000, a quarter of the table);
+  - the lists of several fields are intersected (PR 56) and read in record
+    order;
+  - the FULL WHERE still decides every row, and inside a transaction the
+    staged rows are added to the candidates;
+  - C fields are never seeked (SQL `=` folds case and trims; C tag keys are
+    upper-cased), nor D fields (not yet), nor a negative literal (it parses as
+    unary minus);
+  - in the CLI the seek runs only under `SET INDEXTXN ON`, because with it OFF
+    a COMMIT leaves the tags unmaintained. ON is the default since PR 51
+    (`default_index_txn_enabled` in `include/cli/settings.hpp`;
+    `DOTTALK_INDEX_TXN=0` opts out). The ODBC driver maintains every tag in its
+    commit and has no such switch.
+
+  Each seek prints its access path, for example
+  `SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=2; tag=AMT, range=>9, candidates=3).`
+  Anything else keeps the full scan. Measured: TPC-C-derived W=1 on Grimwood
+  went from 2.8 to 58.8 new orders per minute with the single-field seek.
+- **ORDER BY index ride** (PR 36). With `SET ORDER TO TAG <field>` active on an
+  N/F/I/B/Y/D field, a single-table `ORDER BY <field> [DESC] LIMIT n` with the
+  default NULL placement walks the tag (backward for DESC) instead of sorting,
+  and reports the ride. A C tag is never ridden (its keys are upper-cased), nor
+  a NULLS override. Every other ORDER BY materializes and sorts.
 - **The JOIN inner side** is probed with `seek()` when its ON field is the
   ACTIVE tag of an attached CDX index (`:1483-1494`); every landed row is
   re-verified against the ON comparison, and a probe that cannot serve an
@@ -316,16 +517,16 @@ re-anchored to `13cde100c` by this chapter's commit.
 | Area | Supported | Refused, with a message | Not implemented |
 | --- | --- | --- | --- |
 | Statements | SELECT (keyword optional), INSERT, UPDATE, DELETE, BEGIN [TRANSACTION], COMMIT, ROLLBACK | BEGIN outside SQL mode | DDL, `INSERT ... SELECT`, parameter markers |
-| Select list | `*`, columns, `t.col`, typed expressions with `AS`, DISTINCT | | |
+| Select list | `*` and `alias.*` (alone or beside other items), columns, `t.col`, typed expressions with `AS` (also `AS "quoted"`), DISTINCT, uncorrelated scalar subqueries (run once) | | |
 | FROM | one open table, alias; joins below | a table not OPEN | `workspace.table`, quoted identifiers |
 | Joins | two-table INNER/LEFT/RIGHT/FULL/CROSS; INNER/LEFT/CROSS chains; composite ON | RIGHT/FULL in a chain; RIGHT/FULL over staged rows | |
-| WHERE | three-valued; IS [NOT] NULL, CASE, COALESCE/NVL/IFNULL, LIKE, BETWEEN, INLIST and the xBase function library | | |
-| Grouping | GROUP BY, HAVING, COUNT/SUM/AVG/MIN/MAX over a column or expression | `SUM(*)` and the like; unsupported aggregates | |
+| WHERE | three-valued; IS [NOT] NULL, CASE, COALESCE/NVL/IFNULL, LIKE, BETWEEN, INLIST, CAST (DATE, DECIMAL, integer, floating and text types), SUBSTRING and the xBase function library | CAST to any other type | |
+| Grouping | GROUP BY, HAVING, COUNT/SUM/AVG/MIN/MAX/STDDEV_SAMP/VAR_SAMP over a column or expression; GROUP BY ROLLUP with GROUPING() | `SUM(*)` and the like; unsupported aggregates; CUBE; GROUPING SETS | window functions (`OVER`) |
 | Ordering | ORDER BY multi-key, ASC/DESC, NULLS FIRST/LAST; LIMIT | ORDER BY or LIMIT on a set expression | OFFSET, TOP |
 | Sets | UNION [ALL], INTERSECT, EXCEPT | INTERSECT ALL; mismatched operands | |
-| Subqueries | scalar, IN, NOT IN, EXISTS, NOT EXISTS, correlated or not | over a joined outer scope | |
+| Subqueries | scalar, IN, NOT IN, EXISTS, NOT EXISTS, correlated or not, over one table or a join; correlated aggregates by grouped lookup | an aggregate correlated by anything but `<inner> = <outer>` | |
 | Writes | as section 4 | UPDATE/DELETE without WHERE; NULL into a non-NULL field; PRIMARY key writes; memos other than x64 `M(8)` | |
-| Planning | reported access paths | | EXPLAIN, cost-based planning, single-table index use |
+| Planning | reported access paths; single-table WHERE seek on numeric tags (equality, range, several fields intersected); ORDER BY tag ride with LIMIT | | EXPLAIN, cost-based planning, composite (multi-field) tags, C and D field seeks |
 
 ## 10. Testing and evidence
 
@@ -337,6 +538,26 @@ cursor and refusal lines. `SQLSEL_CASCADE` (AIF-169) compares SQLsel against
 SQLite over the shipped Cascade ERP bundle, both sides selecting from the same
 sealed data. `REGRESSION SQLCONTEXT` runs the context API in-process on two
 throwaway roots.
+
+**Index use and subqueries** (revised 2026-12-11). `SQLSEL_WHERE_SEEK` (14
+row sets, 17 seek lines pinned), `SQLSEL_RANGE_SEEK` (15 row sets, 16 seek
+lines), `SQLSEL_ORDERBY` (15 row sets, the ride lines) and
+`SQLSEL_SUBQUERY_BOOL` (11 row sets, OI-078 and the semi-join) are all
+explicit-run, compared in order against an in-run SQLite oracle, and need an
+LMDB build. `INDEX_TXN` checks that COMMIT keeps the tags current.
+
+**Joins over relations** (2026-12-11). `SQLSEL_DERIVED` (14 row sets) and
+`SQLSEL_COMMA_JOIN` (12 row sets, an intentional cross product, a WHERE
+refused before its WITH body runs) are explicit-run in the same style.
+`SQLSEL_SUBQUERY_FILTER` (16 row sets, 2026-12-11) pins the literal
+rewrite: IN and NOT IN with numbers, text, dates, empty answers and NULLs,
+scalar values in comparisons and arithmetic, the NULL scalar, a correlated
+subquery left alone, and two refusals. `SQLSEL_DS_ROUND2` (16 row sets,
+2026-12-11) pins CAST, SUBSTRING, quoted aliases, `*` beside items, ROLLUP
+(all levels, a fixed column, GROUPING), ORDER BY by alias and by an unselected
+column, NULL AS col, select-list scalar subqueries, EXISTS over a comma join,
+STDDEV_SAMP and an unqualified parenthesized LEFT JOIN ON; three refusals
+(CUBE, GROUPING SETS, CAST AS BLOB).
 
 **ctests.** `dottalkpp_sqlsel_statement_result_seam_test` (WM-2: kinds,
 affected counts and SQLSTATEs from the real CLI) and `odbc_standalone_sqlsel`
@@ -358,7 +579,9 @@ by `<NAME>`; its header says so.
 
 ## 11. Known gaps
 
-1. **No index for single-table queries** (section 6; OI-063).
+1. **Single-table index use is narrow** (section 6; OI-063): numeric fields
+   with their own tag only. C and D fields, composite tags, OR, IN lists and
+   negative literals keep the scan.
 2. **The join probe is CDX-only** despite its comment (OI-064).
 3. **Stale comments in the engine**, one of which reaches readers: the
    `@dottalk.usage` notes in `src/cli/cmd_sql_select.cpp:56-57` still say a

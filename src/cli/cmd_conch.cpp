@@ -1,0 +1,485 @@
+// @dottalk.file v1
+// subsystem: cli
+// layer: command
+// owns: DOT|CONCH
+// project: project.bbs.cooperation
+// lane: AIF-195
+// owner: member.derald
+// status: experimental
+
+// src/cli/cmd_conch.cpp
+// @dottalk.usage v1
+// owner: DOT|CONCH
+// command: CONCH
+// category: integration
+// status: experimental
+// noargs: execute
+// effect: mixed
+// mutates: none
+// usage-access: CONCH USAGE
+// summary:
+//   Talk to the conch, the lease lock the BBS daemon (dottalk_bbsd) keeps for
+//   each shared git repository. Taking the conch is like checking out a library
+//   book: one holder at a time, a due time (TTL), renew before it runs out,
+//   give it back when done, and a queue of people waiting. CONCH with no
+//   arguments shows every key.
+//
+// usage:
+//   CONCH                              same as CONCH STATUS
+//   CONCH STATUS [<key>]               every key (or one): FREE, or HELD by whom
+//   CONCH QUEUE <key>                  who is waiting, in order
+//   CONCH TAKE <key> [TTL <s>] [AS <session>] [WAIT <s>] [:: <reason>]
+//                                      check it out; WAIT keeps a queued ticket
+//                                      alive for up to <s> seconds
+//   CONCH RENEW <key> [<lease>]        extend your lease (default: the one you took here)
+//   CONCH RELEASE <key> [<lease>]      give it back
+//   CONCH WAIT <key> <ticket>          keep your place in the queue (every 60 s)
+//   CONCH LEAVE <key> <ticket>         leave the queue
+//   CONCH BREAK <key> :: <reason>      owner only: take it back from the holder
+//   CONCH MEMBER [<member.key>]        show or set the member this session uses
+//   CONCH WHO                          member, token source and daemon address
+//   CONCH USAGE                        this text (also CONCH HELP, CONCH ?)
+//
+// examples:
+//   CONCH STATUS
+//   CONCH TAKE git:ccode TTL 600 :: landing the TPC-H round
+//   CONCH TAKE git:ccode WAIT 300
+//   CONCH RENEW git:ccode
+//   CONCH RELEASE git:ccode
+//
+// notes:
+//   AIF-195 slice C2. The daemon is the only librarian (ruling C-g): this
+//   command is a socket client and never writes the conch tables, even though
+//   the CLI could open them. Each call connects to 127.0.0.1 (port 8765, or
+//   DOTTALK_BBS_PORT), sends AUTH, one CONCH line and QUIT, so it never holds
+//   the daemon's one-at-a-time gate between commands.
+//   Credentials: the member is X64BASE_CONCH_MEMBER, else CONCH MEMBER, else
+//   the CLI's logged-in member. The token is X64BASE_CONCH_TOKEN, else the
+//   member's token file (X64BASE_BBS_STATE/tokens, else
+//   %LOCALAPPDATA%\x64base\bbs\tokens, else ~/.local/share/x64base/bbs/tokens;
+//   the owner writes it with USER TOKEN <member>). The token is never printed.
+//   The daemon checks permissions: conch.take for TAKE/RENEW/RELEASE/WAIT/LEAVE,
+//   bbs.read for STATUS/QUEUE, conch.break plus the owner for BREAK.
+//   A lease taken here is not renewed in the background: RENEW it, or it
+//   expires at its due time and the next in line gets it. Scripts use
+//   tools/git/Assert-GitReady.ps1 -Conch, which keeps a renew loop running.
+//   Daemon down: CONCH says so and changes nothing; the git landing gate falls
+//   back to its local lock checks with a warning (ruling C-j).
+//   Credit: "the conch" is from William Golding, Lord of the Flies (1954).
+//
+// risk:
+//   mutates_table_data: no
+//   network: loopback only
+//   executes_model_output: no
+//
+// related:
+//   BBS
+//   USER TOKEN
+//
+// @dottalk.end
+
+// Sockets first: winsock2.h must come before anything that pulls in windows.h.
+// This is a small local line-protocol client. When the shared BBS client from
+// the BBS REMOTE lane (bbs_client) lands on development, switch to it.
+#if defined(_WIN32)
+#  include <winsock2.h>
+#  include <ws2tcpip.h>
+#  pragma comment(lib, "ws2_32.lib")
+#else
+#  include <sys/socket.h>
+#  include <sys/time.h>
+#  include <netinet/in.h>
+#  include <arpa/inet.h>
+#  include <unistd.h>
+#endif
+
+#include "cli/command_output.hpp"
+#include "identity/identity_admin.hpp"   // acting_member_key
+#include "xbase.hpp"
+
+#include <algorithm>
+#include <cctype>
+#include <chrono>
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <sstream>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace {
+
+using cli::cmdout::print_line;
+
+#if defined(_WIN32)
+using conch_sock = SOCKET;
+const conch_sock kBadSock = INVALID_SOCKET;
+void sock_close(conch_sock s) { ::closesocket(s); }
+#else
+using conch_sock = int;
+const conch_sock kBadSock = -1;
+void sock_close(conch_sock s) { ::close(s); }
+#endif
+#if defined(MSG_NOSIGNAL)
+constexpr int kSendFlags = MSG_NOSIGNAL;
+#else
+constexpr int kSendFlags = 0;
+#endif
+
+constexpr const char* kLoopback = "127.0.0.1";
+constexpr int kDefaultPort = 8765;
+constexpr int kReplyTimeoutSec = 30;     // a CHAT on the daemon's serialized loop can delay us
+constexpr int kWaitPollSec = 30;         // well inside the daemon's 60 s keep-alive
+
+std::string upper(std::string s) {
+    for (char& c : s) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    return s;
+}
+std::string trim(const std::string& s) {
+    std::size_t b = 0, e = s.size();
+    while (b < e && std::isspace(static_cast<unsigned char>(s[b]))) ++b;
+    while (e > b && std::isspace(static_cast<unsigned char>(s[e - 1]))) --e;
+    return s.substr(b, e - b);
+}
+
+int bbs_port() {
+    if (const char* e = std::getenv("DOTTALK_BBS_PORT")) {
+        char* end = nullptr;
+        long v = std::strtol(e, &end, 10);
+        if (end != e && v > 0 && v < 65536) return static_cast<int>(v);
+    }
+    return kDefaultPort;
+}
+std::string endpoint_text() { return std::string(kLoopback) + ":" + std::to_string(bbs_port()); }
+
+// Same order as bbs_token_dir() in cmd_user.cpp (USER TOKEN writes there).
+std::filesystem::path token_dir() {
+    namespace fs = std::filesystem;
+    if (const char* s = std::getenv("X64BASE_BBS_STATE"); s && *s) return fs::path(s) / "tokens";
+    if (const char* l = std::getenv("LOCALAPPDATA"); l && *l) return fs::path(l) / "x64base" / "bbs" / "tokens";
+    const char* h = std::getenv("HOME");
+    return fs::path(h ? h : ".") / ".local" / "share" / "x64base" / "bbs" / "tokens";
+}
+
+struct ConchSession {
+    std::string member;                                  // CONCH MEMBER
+    std::map<std::string, std::uint64_t> leases;         // key -> lease taken in this session
+    std::map<std::string, std::uint64_t> tickets;        // key -> queue ticket from this session
+};
+ConchSession& session() { static ConchSession s; return s; }
+
+std::string resolve_member() {
+    if (const char* e = std::getenv("X64BASE_CONCH_MEMBER"); e && *e) return e;
+    if (!session().member.empty()) return session().member;
+    return dottalk::identity::acting_member_key();
+}
+
+// Returns the token, or "" with `source` saying where it looked.
+std::string resolve_token(const std::string& member, std::string& source) {
+    if (const char* e = std::getenv("X64BASE_CONCH_TOKEN"); e && *e) { source = "X64BASE_CONCH_TOKEN"; return trim(e); }
+    const std::filesystem::path p = token_dir() / (member + ".token");
+    source = p.string();
+    std::ifstream in(p, std::ios::binary);
+    if (!in) return {};
+    std::string tok((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    return trim(tok);
+}
+
+bool field_ok(const std::string& s) {
+    if (s.empty()) return false;
+    for (char c : s) if (std::isspace(static_cast<unsigned char>(c)) || static_cast<unsigned char>(c) < 0x20) return false;
+    return true;
+}
+
+struct NetUp {
+    bool ok = true;
+#if defined(_WIN32)
+    NetUp()  { WSADATA w{}; ok = (::WSAStartup(MAKEWORD(2, 2), &w) == 0); }
+    ~NetUp() { if (ok) ::WSACleanup(); }
+#endif
+};
+
+void set_timeout(conch_sock s, int seconds) {
+#if defined(_WIN32)
+    DWORD ms = static_cast<DWORD>(seconds) * 1000u;
+    ::setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&ms), sizeof ms);
+#else
+    timeval tv{}; tv.tv_sec = seconds;
+    ::setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&tv), sizeof tv);
+#endif
+}
+
+bool send_all(conch_sock s, const std::string& data) {
+    std::size_t sent = 0;
+    while (sent < data.size()) {
+        const int n = ::send(s, data.data() + sent, static_cast<int>(data.size() - sent), kSendFlags);
+        if (n <= 0) return false;
+        sent += static_cast<std::size_t>(n);
+    }
+    return true;
+}
+
+// Reads one framed response (lines up to a lone "."). Un-stuffs " ." lines.
+bool read_block(conch_sock s, std::string& buf, std::vector<std::string>& lines) {
+    lines.clear();
+    char tmp[4096];
+    for (;;) {
+        std::size_t nl;
+        while ((nl = buf.find('\n')) != std::string::npos) {
+            std::string ln = buf.substr(0, nl);
+            buf.erase(0, nl + 1);
+            if (!ln.empty() && ln.back() == '\r') ln.pop_back();
+            if (ln == ".") return true;
+            if (ln == " .") ln = ".";
+            lines.push_back(ln);
+        }
+        const int n = ::recv(s, tmp, sizeof tmp, 0);
+        if (n <= 0) return false;
+        buf.append(tmp, static_cast<std::size_t>(n));
+        if (buf.size() > 1024 * 1024) return false;
+    }
+}
+
+struct Reply {
+    bool reached = false;          // the daemon answered at all
+    std::string error;             // transport / auth problem, already worded for the user
+    std::vector<std::string> lines;
+};
+
+// One round trip: connect, AUTH, CONCH <rest>, QUIT.
+Reply request(const std::string& rest) {
+    Reply r;
+    const std::string member = resolve_member();
+    std::string source;
+    const std::string token = resolve_token(member, source);
+    if (!field_ok(member)) { r.error = "no member to authenticate as (CONCH MEMBER <member.key>, or X64BASE_CONCH_MEMBER)"; return r; }
+    if (token.empty()) {
+        r.error = "no token for " + member + " (looked in " + source +
+                  "); the owner writes one with USER TOKEN " + member + ", or set X64BASE_CONCH_TOKEN";
+        return r;
+    }
+    if (!field_ok(token)) { r.error = "the token for " + member + " has spaces or control characters; rewrite it with USER TOKEN"; return r; }
+
+    NetUp net;
+    if (!net.ok) { r.error = "network stack did not start"; return r; }
+    conch_sock s = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    if (s == kBadSock) { r.error = "socket() failed"; return r; }
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(static_cast<std::uint16_t>(bbs_port()));
+    ::inet_pton(AF_INET, kLoopback, &addr.sin_addr);
+    if (::connect(s, reinterpret_cast<sockaddr*>(&addr), sizeof addr) != 0) {
+        sock_close(s);
+        r.error = "the BBS daemon is not reachable on " + endpoint_text() +
+                  " (dottalk_bbsd down?); nothing was changed";
+        return r;
+    }
+    set_timeout(s, kReplyTimeoutSec);
+    std::string buf;
+    std::vector<std::string> lines;
+    if (!send_all(s, "AUTH " + member + " " + token + "\n") || !read_block(s, buf, lines)) {
+        sock_close(s); r.error = "the daemon on " + endpoint_text() + " did not answer AUTH"; return r;
+    }
+    r.reached = true;
+    if (lines.empty() || lines[0].rfind("OK", 0) != 0) {
+        sock_close(s);
+        r.error = "AUTH as " + member + " refused by the daemon (" + (lines.empty() ? std::string("no reply") : lines[0]) + ")";
+        return r;
+    }
+    if (!send_all(s, "CONCH " + rest + "\n") || !read_block(s, buf, r.lines)) {
+        sock_close(s); r.error = "the daemon dropped the connection during CONCH"; return r;
+    }
+    send_all(s, "QUIT\n");
+    sock_close(s);
+    return r;
+}
+
+void print_reply(const Reply& r) {
+    if (!r.error.empty()) { print_line("CONCH: " + r.error); return; }
+    for (const auto& ln : r.lines) print_line(ln);
+}
+
+// "name=value" from a reply line.
+bool field_u64(const std::string& line, const std::string& name, std::uint64_t& out) {
+    const std::string pat = " " + name + "=";
+    const std::size_t p = line.find(pat);
+    if (p == std::string::npos) return false;
+    std::size_t i = p + pat.size(), j = i;
+    while (j < line.size() && std::isdigit(static_cast<unsigned char>(line[j]))) ++j;
+    if (j == i) return false;
+    out = std::strtoull(line.substr(i, j - i).c_str(), nullptr, 10);
+    return true;
+}
+
+// Remember what the daemon handed this session, so RENEW/RELEASE need no number.
+void remember(const std::string& key, const Reply& r) {
+    for (const auto& ln : r.lines) {
+        std::uint64_t n = 0;
+        if (ln.rfind("OK GRANTED ", 0) == 0 && field_u64(ln, "lease", n)) { session().leases[key] = n; session().tickets.erase(key); }
+        else if (ln.rfind("OK QUEUED ", 0) == 0 && field_u64(ln, "ticket", n)) session().tickets[key] = n;
+        else if (ln.rfind("OK RELEASED ", 0) == 0 || ln.rfind("ERR BROKEN ", 0) == 0 ||
+                 ln.rfind("ERR EXPIRED ", 0) == 0 || ln.rfind("ERR RELEASED ", 0) == 0) session().leases.erase(key);
+        else if (ln.rfind("OK LEFT ", 0) == 0 || ln.rfind("ERR NO TICKET ", 0) == 0) session().tickets.erase(key);
+    }
+}
+
+std::string default_session_name() {
+    std::string host;
+    if (const char* h = std::getenv("COMPUTERNAME")) host = h;
+    else if (const char* h2 = std::getenv("HOSTNAME")) host = h2;
+#if defined(_WIN32)
+    const unsigned long pid = static_cast<unsigned long>(::GetCurrentProcessId());
+#else
+    const unsigned long pid = static_cast<unsigned long>(::getpid());
+#endif
+    std::string s = "cli";
+    if (!host.empty()) s += "-" + host;
+    s += "-" + std::to_string(pid);
+    for (char& c : s) {
+        const unsigned char u = static_cast<unsigned char>(c);
+        if (!(std::isalnum(u) || c == '.' || c == '_' || c == '-' || c == ':' || c == '/')) c = '_';
+    }
+    if (s.size() > 64) s.resize(64);
+    return s;
+}
+
+void show_usage() {
+    print_line("Usage:");
+    print_line("  CONCH [STATUS [<key>]]           every key (or one): FREE, or HELD by whom");
+    print_line("  CONCH QUEUE <key>                who is waiting, in order");
+    print_line("  CONCH TAKE <key> [TTL <s>] [AS <session>] [WAIT <s>] [:: <reason>]");
+    print_line("  CONCH RENEW <key> [<lease>]      extend your lease (default: the one taken here)");
+    print_line("  CONCH RELEASE <key> [<lease>]    give it back");
+    print_line("  CONCH WAIT <key> [<ticket>]      keep your place in the queue (every 60 s)");
+    print_line("  CONCH LEAVE <key> [<ticket>]     leave the queue");
+    print_line("  CONCH BREAK <key> :: <reason>    owner only: take it back from the holder");
+    print_line("  CONCH MEMBER [<member.key>]      show or set the member this session uses");
+    print_line("  CONCH WHO                        member, token source, daemon address");
+    print_line("Notes:");
+    print_line("  - The BBS daemon (dottalk_bbsd) is the only keeper; this is a client. Default TTL 900 s.");
+    print_line("  - A lease taken here is not renewed for you: RENEW it, or it expires and passes on.");
+    print_line("  - Token: X64BASE_CONCH_TOKEN, else the member's token file from USER TOKEN. Never printed.");
+}
+
+void show_who() {
+    const std::string member = resolve_member();
+    std::string source;
+    const std::string tok = resolve_token(member, source);
+    print_line("CONCH member : " + member + (std::getenv("X64BASE_CONCH_MEMBER") ? "  (X64BASE_CONCH_MEMBER)" :
+                                             !session().member.empty() ? "  (CONCH MEMBER)" : "  (logged-in member)"));
+    print_line("CONCH token  : " + std::string(tok.empty() ? "NOT FOUND in " : "found in ") + source);
+    print_line("CONCH daemon : " + endpoint_text());
+    for (const auto& [k, n] : session().leases)  print_line("CONCH holding: " + k + " lease=" + std::to_string(n) + " (taken in this session)");
+    for (const auto& [k, n] : session().tickets) print_line("CONCH queued : " + k + " ticket=" + std::to_string(n));
+}
+
+// Splits "<words> [:: reason]" into tokens and the reason (with its "::").
+void split_reason(const std::string& rest, std::vector<std::string>& tok, std::string& reason_tail) {
+    const std::size_t sep = rest.find("::");
+    const std::string head = sep == std::string::npos ? rest : rest.substr(0, sep);
+    reason_tail = sep == std::string::npos ? std::string() : " " + trim(rest.substr(sep));
+    std::istringstream ls(head);
+    for (std::string w; ls >> w;) tok.push_back(w);
+}
+
+void do_take(const std::vector<std::string>& tok, const std::string& reason_tail) {
+    if (tok.size() < 2) { print_line("CONCH TAKE <key> [TTL <s>] [AS <session>] [WAIT <s>] [:: <reason>]"); return; }
+    const std::string key = tok[1];
+    std::string line = "TAKE " + key;
+    bool has_as = false;
+    long wait_s = 0;
+    for (std::size_t i = 2; i < tok.size(); ++i) {
+        const std::string w = upper(tok[i]);
+        if (w == "WAIT" && i + 1 < tok.size()) { wait_s = std::strtol(tok[++i].c_str(), nullptr, 10); continue; }
+        if (w == "AS") has_as = true;
+        line += " " + tok[i];
+    }
+    if (!has_as) line += " AS " + default_session_name();
+    line += reason_tail;
+
+    Reply r = request(line);
+    print_reply(r);
+    remember(key, r);
+    if (!r.error.empty() || wait_s <= 0 || !session().tickets.count(key)) return;
+
+    // Client-side wait: keep the ticket alive until granted or out of time.
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(wait_s);
+    while (session().tickets.count(key)) {
+        const auto left = std::chrono::duration_cast<std::chrono::seconds>(deadline - std::chrono::steady_clock::now()).count();
+        if (left <= 0) {
+            Reply lv = request("LEAVE " + key + " " + std::to_string(session().tickets[key]));
+            print_line("CONCH: gave up waiting after " + std::to_string(wait_s) + " s.");
+            print_reply(lv);
+            remember(key, lv);
+            return;
+        }
+        std::this_thread::sleep_for(std::chrono::seconds(std::min<long long>(left, kWaitPollSec)));
+        Reply w = request("WAIT " + key + " " + std::to_string(session().tickets[key]));
+        print_reply(w);
+        remember(key, w);
+        if (!w.error.empty()) return;
+        if (session().leases.count(key)) return;
+        bool still_queued = false;
+        for (const auto& ln : w.lines) if (ln.rfind("OK QUEUED ", 0) == 0) still_queued = true;
+        if (!still_queued) return;
+    }
+}
+
+// RENEW/RELEASE take a lease number, WAIT/LEAVE a ticket; default to this session's.
+void do_numbered(const std::string& op, const std::vector<std::string>& tok) {
+    const bool lease_op = (op == "RENEW" || op == "RELEASE");
+    if (tok.size() < 2) { print_line("CONCH " + op + " <key> [<" + std::string(lease_op ? "lease" : "ticket") + ">]"); return; }
+    const std::string key = tok[1];
+    std::string num = tok.size() > 2 ? tok[2] : std::string();
+    if (num.empty()) {
+        auto& m = lease_op ? session().leases : session().tickets;
+        auto it = m.find(key);
+        if (it == m.end()) {
+            print_line("CONCH: no " + std::string(lease_op ? "lease" : "ticket") + " for " + key +
+                       " was taken in this session; give the number: CONCH " + op + " " + key + " <n>");
+            return;
+        }
+        num = std::to_string(it->second);
+    }
+    Reply r = request(op + " " + key + " " + num);
+    print_reply(r);
+    remember(key, r);
+}
+
+} // namespace
+
+// Shell entry point: CONCH (AIF-195 C2). Registered in shell_commands.cpp.
+void cmd_CONCH(xbase::DbArea& /*area*/, std::istringstream& is) {
+    std::string rest;
+    std::getline(is, rest);
+    rest = trim(rest);
+    std::vector<std::string> tok;
+    std::string reason_tail;
+    split_reason(rest, tok, reason_tail);
+    const std::string op = tok.empty() ? std::string("STATUS") : upper(tok[0]);
+
+    if (op == "USAGE" || op == "HELP" || op == "?") { show_usage(); return; }
+    if (op == "WHO") { show_who(); return; }
+    if (op == "MEMBER") {
+        if (tok.size() > 1) {
+            if (!field_ok(tok[1])) { print_line("CONCH MEMBER <member.key>"); return; }
+            session().member = tok[1];
+        }
+        print_line("CONCH: member is " + resolve_member());
+        return;
+    }
+    if (op == "TAKE") { do_take(tok, reason_tail); return; }
+    if (op == "RENEW" || op == "RELEASE" || op == "WAIT" || op == "LEAVE") { do_numbered(op, tok); return; }
+    if (op == "STATUS" || op == "QUEUE" || op == "BREAK") {
+        std::string line = op;
+        for (std::size_t i = 1; i < tok.size(); ++i) line += " " + tok[i];
+        line += reason_tail;
+        Reply r = request(line);
+        print_reply(r);
+        return;
+    }
+    print_line("CONCH: unknown verb " + op + " (CONCH USAGE)");
+}

@@ -39,6 +39,13 @@ compared as multisets, with dates as YYYYMMDD and numbers within a cent.
   correctness failure, and it is the only thing that fails the run.
 - **GAP**: SQLSEL refused, and the report names the SQL features the query needs. A gap is a
   lesson, not a failure. When a feature lands, the query turns PASS without any edit to the table.
+  Since TPC-DS round 1 (2026-12-11, owner card "Structural check, 2-round tag") the GAP line leads
+  with the engine's own refusal, measured (the last line it printed that is not progress). For
+  rounds 1 and 2 the hand-written list followed it as `[expected (2026-12-10): ...]`; from round 2
+  (2026-12-11) that tag is no longer printed, as ruled.
+- The `REFUSED (in-session)` line (same round) adds up the in-session time spent in refused
+  queries and gives the mean refusal latency and the slowest refusals. A refusal should cost
+  milliseconds; one that costs seconds ran work it then threw away.
 
 ## Cores: a like-for-like comparison
 
@@ -92,24 +99,65 @@ by a prepared plan), Q05 0.43 -> 0.11 s (planned join order).
 Measured on small synthetic TPC-H-shaped data in the cloud (2026-12-10, engine be8b1b297 sources):
 8 of 22 run (Q1, 3, 5, 6, 10, 12, 14, 19), 0 fail, 14 gaps.
 
-Gaps named so far:
+Gaps named so far (TPC-H gaps round A, 2026-12-11, closed LIKE / NOT LIKE, IN lists, BETWEEN,
+COUNT(DISTINCT), EXTRACT and expressions in GROUP BY, `DATE 'x'` / `INTERVAL`, HAVING compared with
+a subquery, Q04's alias-qualified column, and OI-080; multi-key ORDER BY and OI-078 closed earlier):
 
-- LIKE / NOT LIKE
-- IN lists
-- BETWEEN
-- COUNT(DISTINCT)
-- derived tables
-- WITH / views
-- EXTRACT in GROUP BY
-- correlated aggregate subqueries
-- subqueries inside a joined query
-- condition AND [NOT] EXISTS (OI-078)
-- HAVING compared with a subquery
-- multi-key ORDER BY
-- `DATE 'x'` / `INTERVAL`
+- derived tables (Q07, Q08, Q09, Q13, Q22): closed by round C
+- WITH / views (Q15): closed by round C
 
-ISO date literals compared with a D field give a wrong answer silently (OI-080), so the SQLSEL
-text uses YYYYMMDD.
+Round C (2026-12-11) closed derived tables and WITH: `FROM (SELECT ...) AS x [(columns)]` and each
+non-recursive `WITH name [(columns)] AS (SELECT ...)` run once per statement and are kept in memory
+(no temporary file); the statement reads them by name, alone or as join inputs. Cloud, Grimwood's
+own SF 0.01 feeds: 23 pass, 0 fail, 0 gaps; answered queries in-session 4.2 s (DuckDB 0.17 s).
+Three lessons on the way. Q07 and Q09 first summed `volume` to whole numbers: a computed column has
+no declared scale, so the outer SUM printed 0 decimals; a computed numeric column now carries the
+decimals its values show. Q22's inner query failed on `SUBSTR(c.c_phone, 1, 2)` over one table,
+whose result columns carry no alias; an expression over one table now reads `alias.field` as the
+single-table WHERE already did. Q13's inner `customer LEFT JOIN orders ON c_custkey = o_custkey AND
+o_comment NOT LIKE ...` took 40 s, because an ON with a second condition offered every orders row to
+every customer (22.5 million candidates); it now buckets on the equality and the whole ON decides
+each candidate (0.10 s).
+
+Round B (2026-12-11) closed subqueries inside a joined query (Q02, Q16, Q17, Q18, Q20, Q21): the
+plain conditions run in the join; a short numeric uncorrelated IN list runs once and filters before
+the join; a correlated aggregate (Q02 MIN, Q17 AVG, Q20 SUM) runs once grouped by its correlation
+key and each row looks its value up. Cloud, Grimwood's own SF 0.01 feeds: 17 pass, 0 fail, 6 gaps.
+Q17 is empty at SF 0.01 (no part is Brand#23 in a MED BOX), so it passes on NULL = NULL; the grouped
+plan is checked by Q02, Q20 and SQLSEL_JOIN_SUBQUERY. Two lessons on the way: `x >= (SELECT ...)`
+was read as `x >` `=` (the later '=' won), and NOT IN against an answer holding NULL answered TRUE
+where SQL says UNKNOWN; both fixed. Q18 first ran 1.5-2.6 s (60,000 joined rows each probed); with
+its two order keys turned into a list before the join it runs in 0.19 s.
+
+Round A, cloud, Grimwood's own SF 0.01 feeds: 11 pass, 0 fail, 12 gaps (Q04 and Q11 newly
+answered). The query texts now use the spec's own spelling: `DATE 'x' +/- INTERVAL`, IN lists,
+BETWEEN and LIKE. One lesson on the way: `BETWEEN 0.06 - 0.01 AND 0.06 + 0.01` (Q06) left out every
+stored 0.07, because 0.06 + 0.01 was 0.06999999999999999 in binary floating point; a sum or
+difference is now read back at 15 significant digits, so the bound is 0.07 as DuckDB's exact
+decimals have it.
+
+A second lesson, from Grimwood's round A check: the spec spelling made Q06 and Q14 about twice as
+slow (Q06 0.10 -> 0.25 s), because `DATE '1994-01-01' + INTERVAL 1 YEAR` and `0.06 + 0.01` were
+worked out again for every lineitem row, and each sum went through a text round trip. Constants
+are now folded once when the statement is parsed, and the 15-digit read-back takes an arithmetic
+path that gives the same double (cloud: Q06 0.15 -> 0.09 s, Q14 0.12 -> 0.08 s, the same as the
+texts with the values written out).
+
+The re-profile round (2026-12-11, owner card "Go, as planned") worked on the slowest queries left
+after the gap rounds. Cloud, Grimwood's own SF 0.01 feeds, in-session query time only: answered
+queries 4.1-4.5 s -> 3.14 s, still 23 pass, 0 fail.
+
+- Q17 0.41 -> 0.04 s. The two-table join seeked the part index once per lineitem row; the part side
+  already had its filters pushed down (Brand#23, MED BOX), so it now filters part once and hashes it
+  whenever the outer side is the larger one.
+- Q04 0.46 -> 0.37 s. Under callgrind about a fifth of the time was the EXISTS predicate being split
+  and compiled again for every orders row; the split and the compiled program are now kept for the
+  statement.
+- Q21 stays at about 0.7 s, the slowest. Why slower: it has two correlated subqueries over lineitem
+  (EXISTS l2, NOT EXISTS l3), and each builds its own copy of lineitem (about 40% of the time is
+  building those rows). Can it be fixed: yes, by sharing one read between plans over the same table,
+  a later round. Why DuckDB is faster (6 ms): it turns both subqueries into joins and runs vectorized
+  over columns, so lineitem is scanned once as packed columns.
 
 Generated folders (`duckdb/ feed/ schemas/ scripts/ dbf/ indexes/ lmdb/`) are not committed. The
 contract and proofs are. Bundle scripts carry the repository license (GPL-3.0).

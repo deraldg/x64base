@@ -83,6 +83,16 @@
 //     not a reason to keep a copy, irrecoverability is.
 //   BUILDLMDB releases active index/order state before destructive rebuild.
 //   BUILDLMDB rebuilds tag databases from current table data.
+//   KEY FORMAT 3 (AIF-186, 2026-12-09). Every key ends in the record number,
+//     now big-endian, so equal keys walk in record order; the .meta is stamped
+//     KEY_FORMAT=3 and LMDB_HOST (le64/be64). A container with a built tag in an
+//     older key format, or another host's byte order, is refused at open with
+//     "run BUILDLMDB"; this command is the upgrade.
+//   UNBUILDABLE TAGS (2026-12-09). A tag naming no field, or whose key exceeds
+//     LMDB's limit, is named as unbuildable and its named database removed; the
+//     container is still stamped, and SET ORDER to that tag refuses ("not built
+//     in the LMDB environment"). A failure that a retry could fix (full map,
+//     failed commit) still holds the stamp back.
 //
 // risk:
 //   reads_table_records: yes

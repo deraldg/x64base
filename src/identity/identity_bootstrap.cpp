@@ -180,21 +180,32 @@ InMemoryIdentityStore build_seed() {
     // (DOTTALK_ALLOW_HOST_COMMANDS) is not consulted. Daemon CHAT keeps
     // chat.invoke. An existing catalog gets this row from USER PERMS BACKFILL.
     const PermissionId talk_local  = P(21, "talk.local",          "talk",     "local",   RiskClass::Low,      false);
+    // --- AIF-195: the conch, a lease lock on a shared git repository, held by the BBS daemon ---
+    // conch.take: take / renew / release / wait for the conch. A COORDINATION right, not a write
+    // right: it grants no git access of its own, it only says whose turn it is. Low, no approval.
+    // Held by roles whose members land git work (maintainer, developer, publication operator) and
+    // by AI partners, which run the landing scripts; NOT by students, reviewers or guests, so a
+    // beta tester reaching the daemon over the tailnet cannot take it (ruling C-i).
+    // conch.break: take the conch back from its holder. Owner only (ruling C-l); the server also
+    // requires is_owner_member. An existing catalog gets both rows from USER PERMS BACKFILL.
+    const PermissionId conch_take  = P(22, "conch.take",          "conch",    "take",    RiskClass::Low,      false);
+    const PermissionId conch_break = P(23, "conch.break",         "conch",    "break",   RiskClass::High,     true);
 
     auto grant_role = [&](RoleId r, std::initializer_list<PermissionId> perms) {
         for (PermissionId p : perms) s.role_permissions.push_back({r, p});
     };
     grant_role(MAINTAINER, {src_read, src_prop, src_mut, db_read, db_mut, promote, git_commit,
                             git_push, publish, branch, user_mgr, role_asn, auth_grant, host_shell,
-                            host_egress, bbs_read, bbs_post, chat_invoke, app_gui, talk_local});
-    grant_role(DEVELOPER, {src_read, src_prop, src_mut, db_read, db_mut, git_commit, bbs_read, app_gui, talk_local});
+                            host_egress, bbs_read, bbs_post, chat_invoke, app_gui, talk_local,
+                            conch_take, conch_break});
+    grant_role(DEVELOPER, {src_read, src_prop, src_mut, db_read, db_mut, git_commit, bbs_read, app_gui, talk_local, conch_take});
     grant_role(REVIEWER,  {src_read, db_read, bbs_read, app_gui, talk_local});
     grant_role(TEACHER,   {src_read, db_read, db_mut, bbs_read, app_gui, talk_local});
     grant_role(STUDENT,   {src_read, db_read, bbs_read, app_gui, talk_local});
     // AI partners: propose + board + chat; NOT source.mutate, NOT host.network.egress,
     // and NOT app.gui -- an agent should not be opening windows on someone's desktop.
-    grant_role(AI_PARTNER,{src_read, src_prop, db_read, bbs_read, bbs_post, chat_invoke});
-    grant_role(PUB_OP,    {promote, git_commit, git_push, publish, bbs_read, talk_local});
+    grant_role(AI_PARTNER,{src_read, src_prop, db_read, bbs_read, bbs_post, chat_invoke, conch_take});
+    grant_role(PUB_OP,    {promote, git_commit, git_push, publish, bbs_read, talk_local, conch_take});
     // AIF-075: BBS READ is public. Every seeded role (incl. the guest "leave a message" role and
     // the default member.public/STUDENT identity) may read; only posting stays permission-scoped.
     grant_role(GUEST,     {bbs_guest, bbs_read});

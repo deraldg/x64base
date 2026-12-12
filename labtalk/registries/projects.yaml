@@ -138,11 +138,12 @@ projects:
       Design and rulings: docs/maintenance/GENERAL_FIELD_FPT_READS_SCOPING_V1.md
       sections 8c and 8e.
     related_aif_scheduled_passes: >-
-      AIF-193 (claimed 2026-12-10, concept only): scheduled maintenance passes
+      AIF-193 (claimed 2026-12-10): scheduled maintenance passes
       over the tree and the machine -- CHECK passes (script, frequent, verdict)
       and SERVICE passes (AI or owner, rare, end in a PR). Catalog and run log
       proposed as x64 tables SYSPASS / SYSPASSRUN; tool home tools/passes/.
-      Rulings P-a..P-j open. Concept:
+      Rulings P-a..P-j given 2026-12-10, all as recommended; P1 built
+      (tools/passes/run_passes.py, PASS.WATCH, PASS.OPENITEMS). Concept:
       docs/maintenance/AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V1.md.
     related_aif_set_formatting: >-
       AIF-182 (claimed 2026-12-07, plan only): SET DATE, CENTURY, DECIMALS,
@@ -258,10 +259,11 @@ projects:
     root: D:/code/ccode/labtalk/lms
     provider_candidate: moodle
     runtime_root: D:/code/ccode/src/labtalk/lms
-    lanes: [lms_interface, message_contract, local_outbox, moodle_future]
+    lanes: [lms_interface, message_contract, local_outbox, moodle_future, lti13_tool]
     docs:
       - README.md
       - contracts/lms_message_v1.schema.json
+      - ../../docs/maintenance/X64BASE_LTI13_TOOL_SCOPING_V1.md
     notes: Local-only queue and transport contract; no endpoint, credential, student data, or live delivery is configured.
 
   - id: project.labtalk.staging
@@ -407,8 +409,8 @@ projects:
     parent: project.ai_systems.integration
     owning_lifecycle: ai_systems_integration_sdlc
     sdlc_lane: design
-    lanes: [cooperation_medium, session_exchange_guard, autonomous_match, member_connectors]
-    related_aifs: [AIF-083, AIF-086, AIF-188]
+    lanes: [cooperation_medium, session_exchange_guard, autonomous_match, member_connectors, conch_lease]
+    related_aifs: [AIF-083, AIF-086, AIF-188, AIF-195]
     pending_aif: session-exchange-guard (claim before any daemon source)
     docs:
       - docs/maintenance/BBS_SESSION_EXCHANGE_GUARD_LANE_V1.md
@@ -416,6 +418,7 @@ projects:
       - docs/ai-friendly/AGENCY_MODEL_V1.md
       - docs/ai-friendly/PSEUDO_CHAT_BOARD.md
       - docs/maintenance/HOUSE_TALK_CONCEPT_RFC_V1.md
+      - docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md
     proofs:
       - >-
         Autonomous hangman match "hangman-auto-01": WON (word DATABASE, 4

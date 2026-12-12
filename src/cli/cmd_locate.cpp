@@ -38,7 +38,10 @@
 //   LOCATE clears previous LOCATE and CONTINUE bridge state before searching.
 //   Simple predicates on the active CDX tag may use the CDX fast path.
 //   Complex predicates are evaluated through the selector and expression path.
-//   LOCATE positions on the first matching record.
+//   LOCATE positions on the first matching record and sets FOUND() .T.
+//   A miss parks at end of file (RECCOUNT()+1, EOF() .T., FOUND() .F.), as in
+//   dBASE/VFP (2026-12-08); before, it went back to the starting record, so a
+//   REPLACE after a miss overwrote that row. REPLACE now refuses at EOF.
 //   LOCATE updates locate state and CONTINUE bridge state after a match.
 //   LOCATE is read-only for table data but mutates cursor/search state.
 //

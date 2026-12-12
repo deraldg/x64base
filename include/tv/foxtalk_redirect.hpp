@@ -61,10 +61,7 @@ public:
 private:
     void startCStdCapture();
     void stopCStdCapture();
-
-#ifdef _WIN32
     static void readerThreadLoop(RedirectController* self, int fd);
-#endif
 
 private:
     IOutputSink* sink_{nullptr};
@@ -76,7 +73,8 @@ private:
     std::unique_ptr<FoxtalkCoutRedirectBuf> coutBuf_;
     std::unique_ptr<FoxtalkCoutRedirectBuf> cerrBuf_;
 
-#ifdef _WIN32
+    // C stdio (printf / fprintf). The reader enqueues bytes and does not
+    // draw. Both platforms keep these fds so restore can put 1 and 2 back.
     int oldStdout_{-1};
     int oldStderr_{-1};
     int pipeOut_[2]{-1, -1};
@@ -84,7 +82,6 @@ private:
     std::thread tOut_;
     std::thread tErr_;
     std::atomic<bool> running_{false};
-#endif
 };
 
 } // namespace foxtalk
