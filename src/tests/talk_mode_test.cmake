@@ -79,9 +79,11 @@ set(_n 0)
 foreach(_want
     "TALKT_begin"
     "TALK MODEL <name>"
+    "TALK SOURCES ON|OFF"
     "no local model server answers on 127.0.0.1:9"
     "TALKT_after_oneshot"
     "is a cloud model; TALK is local only"
+    "Sources     : on, but no store at"
     "Server      : not running"
     "Entered TALK mode"
     "TALK: conversation cleared."

@@ -475,6 +475,18 @@ expected source is in the top k. V1 retrieval reads `chunks.jsonl`, the
 same rows as the table; reading the table directly waits on a DotTalk++
 path that can return memo text to Python.
 
+Item 2b (2026-12-11, owner: "Go, sources on by default"): TALK answers from
+the manual. `src/cli/cmd_talk.cpp` reads `SYSRAGCHUNK` once per session from
+`<TMP>/rag` (memo text and vector through the x64 memo store), embeds each
+question with the store's embedding model on the same loopback server, gives
+the model the 5 closest chunks as numbered sources with a rule to name only
+commands that appear in them, and prints `Sources: [n] file#anchor` after the
+reply. Only the current question carries sources; the kept history holds
+questions and answers. `TALK SOURCES ON|OFF` switches it; `TALK STATUS` shows
+the store. With no store or no embedding model TALK says so once and answers
+without sources. Ranking was checked offline against `house_rag.py` (same
+top 5 and scores on 300 random 768-dimension vectors).
+
 Item 4 V1 (2026-12-10, Grimwood, on AC, Windows scheme Balanced, Windows
 Ollama server stopped): `tools/ollama/bench_house_ollama.py`, `qwen3:8b`
 (6195 MB loaded), context 8192, 256 tokens out, seed 42, temperature 0, three

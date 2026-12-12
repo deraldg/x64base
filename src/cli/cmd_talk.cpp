@@ -29,6 +29,7 @@
 //   TALK MODEL               show the model this session uses
 //   TALK MODEL <name>        switch the local model for this session
 //   TALK CLEAR               forget the conversation so far
+//   TALK SOURCES [ON|OFF]    answer from the manual (default ON), or plain talk
 //   TALK USAGE               this text (also TALK HELP, TALK ?)
 //
 // examples:
@@ -62,6 +63,14 @@
 //   In a script, the lines after a bare TALK are read by talk mode until QUIT
 //   or EXIT, as BROWSE does; then the script resumes.
 //   Transcripts (.talk files) wait for the AIF-188 T rulings.
+//   Manual sources (AIF-187 item 2b, owner 2026-12-11: on by default): each
+//   question is embedded with the store's embedding model on the same loopback
+//   server, the 5 closest chunks of the x64 table SYSRAGCHUNK (built by
+//   tools/ollama/house_rag.py and SYSRAGCHUNK_LOAD_v1.dts under <TMP>/rag) are
+//   given to the model as numbered sources, and the reply is followed by their
+//   file#anchor. Only the current question carries sources; the kept history
+//   holds questions and answers alone. With no store, or no embedding model,
+//   TALK says so once and answers without sources.
 //
 // risk:
 //   mutates_table_data: no
@@ -71,6 +80,7 @@
 // related:
 //   SET TALK
 //   BBS
+//   tools/ollama/house_rag.py
 //
 // @dottalk.end
 
@@ -88,14 +98,19 @@
 #endif
 
 #include "cli/command_output.hpp"
-#include "identity/identity_admin.hpp"   // agent_permitted (chat.invoke)
+#include "cli/memo_display.hpp"          // resolve_display_value: x64 memo text
+#include "common/path_state.hpp"         // Slot::TMP, where the RAG store lives
+#include "identity/identity_admin.hpp"   // agent_permitted (talk.local)
+#include "memo/memo_auto.hpp"            // bind the store's memo sidecar
 #include "xbase.hpp"
 
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdint>
+#include <filesystem>
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
@@ -137,9 +152,32 @@ const char* kSystemPrompt =
     "see the user's tables or files; when a question needs that, name the DotTalk++ command the "
     "user could run. If you are not sure, say so.";
 
+const char* kSourcesRule =
+    "Numbered sources from the x64base manuals follow. Answer from these sources only. Name only "
+    "DotTalk++ commands that appear in them, and cite the sources you used as [1], [2] and so on. "
+    "If they do not answer the question, say that the manual does not cover it.";
+
+constexpr std::size_t kSourcesK = 5;
+
 struct TalkSession {
     std::string model;
     std::vector<json> turns;   // user/assistant messages, oldest first
+    bool sources = true;       // owner 2026-12-11: manual sources on by default
+};
+
+// The house RAG store (AIF-187 item 2): one row per manual chunk, vector included.
+struct RagChunk {
+    std::string src, anchor, heading, text;
+    std::vector<float> vec;
+    float norm = 0.0f;
+};
+struct RagStore {
+    bool tried = false;          // load attempted this session
+    bool noted = false;          // the "answering without sources" line was printed
+    std::string why_not;         // why there is no store, when there is none
+    std::string model;           // embedding model the store was built with
+    std::string built;           // BUILT column of the first row
+    std::vector<RagChunk> chunks;
 };
 
 TalkSession& session() {
@@ -151,6 +189,8 @@ TalkSession& session() {
     }();
     return s;
 }
+
+RagStore& rag() { static RagStore r; return r; }
 
 int talk_port() {
     if (const char* e = std::getenv("DOTTALK_TALK_PORT")) {
@@ -323,6 +363,215 @@ bool permitted() {
     return false;
 }
 
+
+// ---- manual sources (AIF-187 item 2b) ----------------------------------------
+
+std::filesystem::path rag_dbf_path() {
+    namespace paths = dottalk::paths;
+    return paths::get_slot(paths::Slot::TMP) / "rag" / "SYSRAGCHUNK.dbf";
+}
+
+// Standard base64 (house_rag.py pack()); returns false on a bad character.
+bool b64_decode(const std::string& in, std::string& out) {
+    auto val = [](char c) -> int {
+        if (c >= 'A' && c <= 'Z') return c - 'A';
+        if (c >= 'a' && c <= 'z') return c - 'a' + 26;
+        if (c >= '0' && c <= '9') return c - '0' + 52;
+        if (c == '+') return 62;
+        if (c == '/') return 63;
+        return -1;
+    };
+    out.clear();
+    unsigned int acc = 0;
+    int bits = 0;
+    for (char c : in) {
+        if (c == '=' || std::isspace(static_cast<unsigned char>(c))) continue;
+        const int v = val(c);
+        if (v < 0) return false;
+        acc = (acc << 6) | static_cast<unsigned int>(v);
+        bits += 6;
+        if (bits >= 8) {
+            bits -= 8;
+            out.push_back(static_cast<char>((acc >> bits) & 0xFFu));
+        }
+    }
+    return true;
+}
+
+// Vectors are stored as little-endian float32 (house_rag.py), whatever the host.
+bool unpack_vec(const std::string& b64, std::vector<float>& v) {
+    std::string bytes;
+    if (!b64_decode(b64, bytes) || bytes.size() % 4 != 0) return false;
+    v.resize(bytes.size() / 4);
+    for (std::size_t i = 0; i < v.size(); ++i) {
+        std::uint32_t u = 0;
+        for (int b = 3; b >= 0; --b)
+            u = (u << 8) | static_cast<unsigned char>(bytes[i * 4 + static_cast<std::size_t>(b)]);
+        float f;
+        std::memcpy(&f, &u, sizeof f);
+        v[i] = f;
+    }
+    return true;
+}
+
+float l2(const std::vector<float>& v) {
+    double n = 0.0;
+    for (float x : v) n += static_cast<double>(x) * x;
+    return static_cast<float>(std::sqrt(n));
+}
+
+// Read SYSRAGCHUNK once per session into memory (about 2,000 rows).
+void load_rag() {
+    RagStore& r = rag();
+    if (r.tried) return;
+    r.tried = true;
+    const std::filesystem::path dbf = rag_dbf_path();
+    std::error_code ec;
+    if (!std::filesystem::exists(dbf, ec)) {
+        r.why_not = "no store at " + dbf.string() +
+                    " (build: python tools/ollama/house_rag.py build, then DOTSCRIPT "
+                    "scripts/metadata/SYSRAGCHUNK_LOAD_v1.dts)";
+        return;
+    }
+    xbase::DbArea area;
+    try {
+        area.open(dbf.string(), xbase::DbArea::OpenMode::ReadOnly);
+    } catch (const std::exception& e) {
+        r.why_not = std::string("cannot open the store: ") + e.what();
+        return;
+    }
+    std::string merr;
+    if (!cli_memo::memo_auto_on_use(area, dbf.string(), true, merr)) {
+        cli_memo::memo_auto_on_close(area);
+        area.close();
+        r.why_not = "cannot open the store's memo file: " + merr;
+        return;
+    }
+    int f_src = 0, f_anchor = 0, f_heading = 0, f_model = 0, f_built = 0, f_text = 0, f_vec = 0;
+    const auto& fields = area.fields();
+    for (std::size_t i = 0; i < fields.size(); ++i) {
+        const std::string n = upper(trim(fields[i].name));
+        const int idx1 = static_cast<int>(i) + 1;
+        if (n == "SRC") f_src = idx1;
+        else if (n == "ANCHOR") f_anchor = idx1;
+        else if (n == "HEADING") f_heading = idx1;
+        else if (n == "MODEL") f_model = idx1;
+        else if (n == "BUILT") f_built = idx1;
+        else if (n == "TEXT") f_text = idx1;
+        else if (n == "VEC") f_vec = idx1;
+    }
+    if (!f_src || !f_text || !f_vec || !f_model) {
+        cli_memo::memo_auto_on_close(area);
+        area.close();
+        r.why_not = "the store lacks SRC, TEXT, VEC or MODEL";
+        return;
+    }
+    const std::int32_t n = area.recCount();
+    std::size_t dim = 0;
+    for (std::int32_t recno = 1; recno <= n; ++recno) {
+        if (!area.gotoRec(recno) || !area.readCurrent() || area.isDeleted()) continue;
+        RagChunk c;
+        c.src = trim(area.get(f_src));
+        c.anchor = f_anchor ? trim(area.get(f_anchor)) : std::string();
+        c.heading = f_heading ? trim(area.get(f_heading)) : std::string();
+        c.text = cli_memo::resolve_display_value(area, f_text, area.get(f_text));
+        const std::string vec = cli_memo::resolve_display_value(area, f_vec, area.get(f_vec));
+        if (!unpack_vec(trim(vec), c.vec) || c.vec.empty()) continue;
+        if (dim == 0) dim = c.vec.size();
+        if (c.vec.size() != dim) continue;
+        c.norm = l2(c.vec);
+        if (r.model.empty()) r.model = trim(area.get(f_model));
+        if (r.built.empty() && f_built) r.built = trim(area.get(f_built));
+        r.chunks.push_back(std::move(c));
+    }
+    cli_memo::memo_auto_on_close(area);
+    area.close();
+    if (r.chunks.empty()) r.why_not = "the store has no readable rows";
+}
+
+// The k chunks closest to the question (cosine), best first.
+std::vector<std::pair<float, const RagChunk*>> top_k(const std::vector<float>& q, std::size_t k) {
+    std::vector<std::pair<float, const RagChunk*>> scored;
+    const float qn = l2(q);
+    if (qn <= 0.0f) return scored;
+    scored.reserve(rag().chunks.size());
+    for (const auto& c : rag().chunks) {
+        if (c.vec.size() != q.size() || c.norm <= 0.0f) continue;
+        double dot = 0.0;
+        for (std::size_t i = 0; i < q.size(); ++i) dot += static_cast<double>(q[i]) * c.vec[i];
+        scored.emplace_back(static_cast<float>(dot / (static_cast<double>(qn) * c.norm)), &c);
+    }
+    const std::size_t keep = std::min(k, scored.size());
+    std::partial_sort(scored.begin(), scored.begin() + static_cast<std::ptrdiff_t>(keep), scored.end(),
+                      [](const auto& a, const auto& b) { return a.first > b.first; });
+    scored.resize(keep);
+    return scored;
+}
+
+void note_no_sources(const std::string& why) {
+    RagStore& r = rag();
+    if (r.noted) return;
+    r.noted = true;
+    print_line("TALK: answering without manual sources: " + why + ".");
+}
+
+// Embeds the question and returns the sources block for the model, or "" when
+// there are none. hits receives the chosen chunks for the citation list.
+// A dead server returns "" quietly: the chat request that follows reports it.
+std::string gather_sources(const std::string& question,
+                           std::vector<std::pair<float, const RagChunk*>>& hits) {
+    hits.clear();
+    load_rag();
+    RagStore& r = rag();
+    if (r.chunks.empty()) { note_no_sources(r.why_not); return {}; }
+    if (is_cloud_model(r.model)) { note_no_sources("the store names a cloud embedding model"); return {}; }
+    const json req = {{"model", r.model}, {"input", "search_query: " + question}};
+    std::string body, err;
+    const int status = http_local("POST", "/api/embed", req.dump(), body, err);
+    if (status == 0) return {};
+    if (status != 200) {
+        note_no_sources("the embedding model " + r.model + " is not available (" +
+                        server_error_text(body) + ")");
+        return {};
+    }
+    std::vector<float> q;
+    try {
+        const json j = json::parse(body);
+        for (const auto& x : j.at("embeddings").at(0)) q.push_back(x.get<float>());
+    } catch (...) {
+        note_no_sources("unreadable reply from the embedding model");
+        return {};
+    }
+    hits = top_k(q, kSourcesK);
+    if (hits.empty()) return {};
+    std::string out = kSourcesRule;
+    for (std::size_t i = 0; i < hits.size(); ++i) {
+        const RagChunk& c = *hits[i].second;
+        out += "\n\n[" + std::to_string(i + 1) + "] " + c.src + "#" + c.anchor +
+               (c.heading.empty() ? std::string() : " (" + c.heading + ")") + "\n" + c.text;
+    }
+    return out;
+}
+
+void print_sources(const std::vector<std::pair<float, const RagChunk*>>& hits) {
+    if (hits.empty()) return;
+    print_line("Sources:");
+    for (std::size_t i = 0; i < hits.size(); ++i) {
+        const RagChunk& c = *hits[i].second;
+        print_line("  [" + std::to_string(i + 1) + "] " + c.src + (c.anchor.empty() ? "" : "#" + c.anchor));
+    }
+}
+
+std::string sources_status() {
+    TalkSession& ts = session();
+    if (!ts.sources) return "off (TALK SOURCES ON to answer from the manual)";
+    load_rag();
+    const RagStore& r = rag();
+    if (r.chunks.empty()) return "on, but " + r.why_not;
+    return "on, " + std::to_string(r.chunks.size()) + " manual chunks (" + r.model +
+           (r.built.empty() ? "" : ", built " + r.built) + ")";
+}
+
 void ask(const std::string& question) {
     if (!permitted()) return;
     TalkSession& ts = session();
@@ -330,9 +579,12 @@ void ask(const std::string& question) {
         print_line("TALK: refused: '" + ts.model + "' is a cloud model; TALK is local only.");
         return;
     }
+    std::vector<std::pair<float, const RagChunk*>> hits;
+    const std::string sources = ts.sources ? gather_sources(question, hits) : std::string();
     json messages = json::array();
     messages.push_back({{"role", "system"}, {"content", kSystemPrompt}});
     for (const auto& t : ts.turns) messages.push_back(t);
+    if (!sources.empty()) messages.push_back({{"role", "system"}, {"content", sources}});
     messages.push_back({{"role", "user"}, {"content", question}});
 
     json req = {{"model", ts.model}, {"messages", messages}, {"stream", false},
@@ -365,6 +617,7 @@ void ask(const std::string& question) {
     }
     reply = strip_think(reply);
     print_block(reply.empty() ? std::string("(no answer)") : reply);
+    print_sources(hits);
     ts.turns.push_back({{"role", "user"}, {"content", question}});
     ts.turns.push_back({{"role", "assistant"}, {"content", reply}});
     trim_history(ts.turns);
@@ -376,6 +629,7 @@ void show_status() {
     print_line("Endpoint    : " + endpoint_text() + "  (loopback only)");
     print_line("Context     : " + std::to_string(kNumCtx));
     print_line("Turns kept  : " + std::to_string(ts.turns.size() / 2));
+    print_line("Sources     : " + sources_status());
     std::string body, err;
     const int st = http_local("GET", "/api/version", "", body, err);
     if (st == 0) { print_line("Server      : not running (" + err + ")"); return; }
@@ -408,10 +662,13 @@ void show_usage() {
     print_line("  TALK STATUS          model, endpoint, server version, loaded models");
     print_line("  TALK MODEL <name>    switch the local model for this session");
     print_line("  TALK CLEAR           forget the conversation so far");
+    print_line("  TALK SOURCES ON|OFF  answer from the manual with cited sources (default ON)");
     print_line("  TALK USAGE           this text");
     print_line("Notes:");
     print_line("  - Local only (127.0.0.1); cloud models are refused. AI is optional.");
-    print_line("  - Inside talk mode the same words work without TALK: STATUS, MODEL <name>, CLEAR, USAGE.");
+    print_line("  - Inside talk mode the same words work without TALK: STATUS, MODEL <name>, CLEAR,");
+    print_line("    SOURCES, USAGE.");
+    print_line("  - Sources come from the house RAG store SYSRAGCHUNK (tools/ollama/house_rag.py).");
     print_line("  - Nothing the model says is run. SET TALK ON|OFF is a different, unrelated setting.");
     print_line("  - In a script, the lines after a bare TALK go to talk mode until QUIT or EXIT.");
 }
@@ -428,6 +685,15 @@ bool keyword(const std::string& line) {
         if (k == "CLEAR")  { session().turns.clear(); print_line("TALK: conversation cleared."); return true; }
         if (k == "USAGE" || k == "HELP" || k == "?") { show_usage(); return true; }
         if (k == "MODEL")  { print_line("TALK: model is " + session().model); return true; }
+        if (k == "SOURCES") { print_line("TALK: sources " + sources_status()); return true; }
+    }
+    if (tok.size() == 2 && k == "SOURCES") {
+        const std::string v = upper(tok[1]);
+        if (v == "ON" || v == "OFF") {
+            session().sources = (v == "ON");
+            print_line("TALK: sources " + sources_status());
+            return true;
+        }
     }
     if (tok.size() == 2 && k == "MODEL") {
         if (is_cloud_model(tok[1])) {
