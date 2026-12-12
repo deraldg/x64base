@@ -397,6 +397,16 @@ is run once grouped by its correlation columns; it may correlate only through
 `<inner column> = <outer column>` conditions. `x NOT IN (SELECT ...)` is
 UNKNOWN (no row) when the subquery returns a NULL and no match, as in SQL.
 
+An uncorrelated subquery that is a whole AND term of the WHERE is run once
+before the WHERE is read, and its answer is written in as values:
+`col IN (SELECT ...)` becomes a list of up to 1024 values of the column's own
+type, and a one-row scalar subquery becomes its value. In a join the list
+filters its table before the join. The engine prints one line for each, for
+example `SQLSEL: IN subquery run once -- 21 value(s), filtered before the
+join.` The answers follow SQL: a scalar subquery with no row is NULL, so a
+comparison with it keeps no row, and `NOT IN` against an answer holding NULL
+keeps no row either.
+
 ### Derived tables and WITH
 
 A query in FROM, or a name defined by WITH, runs once per statement, the first

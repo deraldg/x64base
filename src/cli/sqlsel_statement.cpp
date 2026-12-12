@@ -3089,7 +3089,7 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
     std::vector<bool> right_matched(static_cast<std::size_t>(right_count) + 1, false);
 #if DOTTALK_HAS_XINDEX
     xindex::IndexManager* inner_index = (execution.cli ? xindex::manager_if_attached(*right.area) : nullptr);
-    const bool index_candidate = join_kind != JoinKind::Cross && simple_equi_on &&
+    bool index_candidate = join_kind != JoinKind::Cross && simple_equi_on &&
                                  inner_index != nullptr &&
                                  inner_index->isCdx() &&
                                  inner_index->activeTagMatchesField(
@@ -3164,6 +3164,11 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
         right_filters = std::move(per_side[1]);
         right_probe_row.columns = side_columns[1];
     }
+    // Re-profile round (2026-12-11): when the WHERE filters the inner side and
+    // the outer side has more rows than the inner, one filtered read of the
+    // inner side, bucketed on the ON key, beats a seek per outer row (TPC-H
+    // Q17: 60,175 probes of part, whose WHERE keeps a handful of rows).
+    if (index_candidate && !right_filters.empty() && left_count > right_count) index_candidate = false;
 
     for (std::uint64_t li = 1; li <= left_count; ++li) {
         std::vector<std::string> lv;
@@ -3885,6 +3890,12 @@ struct SubqueryRuntime {
     // :1744) that misses paid in full (~5.5e9 compares in the aborted run).
     std::unordered_map<std::string, std::unordered_set<std::string>> in_sets;
     std::unordered_map<std::string, bool> in_set_null;   // built, and holds a NULL
+    // Re-profile round (2026-12-11): the predicate text is the same for every
+    // outer row, so its AND / OR split and its plain leaves' compiled programs
+    // are made once per statement, not once per row (TPC-H Q04 spent about a
+    // fifth of its time re-splitting and re-compiling the same text).
+    std::unordered_map<std::string, std::vector<std::string>> bool_splits;
+    std::unordered_map<std::string, std::unique_ptr<dottalk::expr::Expr>> plain_programs;
     // HASH SEMI-JOIN (2026-12-11, owner "go"): one plan per correlated
     // subquery text, built on its first outer row and reused for the rest.
     struct CorrelatedPlan {
@@ -4500,7 +4511,11 @@ bool evaluate_sql_predicate(QueryExecution& execution, const std::string& raw,
         return evaluate_single_subquery_predicate(execution, text, context, runtime, state, error);
     }
     for (const char* kw : {"OR", "AND"}) {
-        const std::vector<std::string> parts = split_top_level_bool(text, kw);
+        const std::string split_key = std::string(kw) + '\x1f' + text;
+        auto split_it = runtime.bool_splits.find(split_key);
+        if (split_it == runtime.bool_splits.end())
+            split_it = runtime.bool_splits.emplace(split_key, split_top_level_bool(text, kw)).first;
+        const std::vector<std::string>& parts = split_it->second;
         if (parts.size() < 2) continue;
         const bool is_or = std::string(kw) == "OR";
         for (const auto& part : parts) {
@@ -4553,12 +4568,16 @@ bool evaluate_single_subquery_predicate(QueryExecution& execution, const std::st
     const std::string upper = up(text);
     const std::size_t sub_open = find_subquery_paren(text);
     if (sub_open == std::string::npos) {
-        auto compiled = dottalk::expr::compile_where(text);
-        if (!compiled) {
-            error = "could not compile predicate '" + text + "': " + compiled.error;
-            return false;
+        auto program_it = runtime.plain_programs.find(text);
+        if (program_it == runtime.plain_programs.end()) {
+            auto compiled = dottalk::expr::compile_where(text);
+            if (!compiled) {
+                error = "could not compile predicate '" + text + "': " + compiled.error;
+                return false;
+            }
+            program_it = runtime.plain_programs.emplace(text, std::move(compiled.program)).first;
         }
-        const PredicateVerdict verdict = evaluate_tuple_predicate(compiled.program.get(), context);
+        const PredicateVerdict verdict = evaluate_tuple_predicate(program_it->second.get(), context);
         if (verdict.state == PredicateState::Error) {
             error = verdict.error;
             return false;
@@ -6679,6 +6698,256 @@ bool statement_shape_ok(QueryExecution& execution, const std::string& tail) {
     return false;
 }
 
+// Re-profile round (2026-12-11, owner card "Go, as planned"): an
+// UNCORRELATED subquery in a top-level AND term of the WHERE runs once, before
+// the statement, and its answer is written into the WHERE as literals:
+//   col [NOT] IN (SELECT ...)   ->  col [NOT] IN (v1, v2, ...)
+//   col <op> (SELECT ...)       ->  col <op> v
+//   ... (SELECT <number>) ...   ->  ... v ...   (numeric answer, any position)
+// The plain compiled predicate, WHERE pushdown below the joins, constant
+// folding and index seeks then all see the value (TPC-DS Q58/Q83: a date
+// subquery was tested on 27,608 joined rows instead of filtering date_dim to
+// 7 rows first). SQL's answer is kept: an IN answer holding NULL drops that
+// NULL (UNKNOWN never keeps a row in a top-level AND term) and makes NOT IN
+// false for every row; an empty IN answer is FALSE, an empty NOT IN TRUE; an
+// empty or NULL scalar answer makes the term UNKNOWN (no row). Left to the
+// per-row path unchanged: any correlated subquery (one naming an alias of
+// this FROM), a WHERE with a top-level OR, a scalar answer of more than one
+// row, an IN answer of more than 1,024 values, L answers, text holding both
+// quote marks, and an IN or comparison whose two sides are not the same kind
+// (number, text, date) -- those keep their refusals.
+namespace {
+char literal_kind(char ftype) {
+    switch (static_cast<char>(std::toupper(static_cast<unsigned char>(ftype)))) {
+        case 'N': case 'F': case 'I': case 'B': case 'Y': return 'N';
+        case 'C': case 'V': case 'M': return 'C';
+        case 'D': return 'D';
+        default: return 0;
+    }
+}
+
+// One answer cell as a WHERE literal; false when it cannot be written.
+bool answer_literal(const std::string& raw, char kind, std::string& out) {
+    if (kind == 'N') {
+        const std::string v = trim(raw);
+        if (!is_numeric_literal(v)) return false;
+        out = v;
+        return true;
+    }
+    if (kind == 'D') {
+        const std::string v = trim(raw);
+        if (v.size() != 8 || !std::all_of(v.begin(), v.end(), [](unsigned char c) { return std::isdigit(c); }))
+            return false;
+        out = "DATE '" + v.substr(0, 4) + "-" + v.substr(4, 2) + "-" + v.substr(6, 2) + "'";
+        return true;
+    }
+    if (kind == 'C') {
+        std::string v = raw;
+        while (!v.empty() && v.back() == ' ') v.pop_back();
+        if (v.find('\'') == std::string::npos) { out = "'" + v + "'"; return true; }
+        if (v.find('"') == std::string::npos) { out = "\"" + v + "\""; return true; }
+        return false;
+    }
+    return false;
+}
+
+// The kind (N, C, D) of a bare column named in the FROM clause, or 0.
+char from_column_kind(QueryExecution& execution, const std::string& from_text, const std::string& token) {
+    std::vector<TableRef> refs;
+    std::size_t start = 0;
+    std::vector<std::string> segments;
+    for (std::size_t at = find_kw(from_text, "JOIN"); at != std::string::npos; at = find_kw(from_text, "JOIN", at + 4)) {
+        segments.push_back(from_text.substr(start, at - start));
+        start = at + 4;
+    }
+    segments.push_back(from_text.substr(start));
+    for (std::string segment : segments) {
+        const std::size_t on = find_kw(segment, "ON");
+        if (on != std::string::npos) segment = segment.substr(0, on);
+        segment = trim(segment);
+        for (const char* modifier : {"INNER", "LEFT", "RIGHT", "FULL", "CROSS", "OUTER"}) {
+            const std::size_t m = find_kw(segment, modifier);
+            if (m != std::string::npos && m > 0) segment = trim(segment.substr(0, m));
+        }
+        TableRef ref;
+        std::string ignored;
+        if (parse_table_ref(segment, ref, ignored)) refs.push_back(ref);
+    }
+    const std::size_t dot = token.find('.');
+    const std::string want_q = dot == std::string::npos ? std::string() : up(token.substr(0, dot));
+    const std::string want_f = up(dot == std::string::npos ? token : token.substr(dot + 1));
+    char found = 0;
+    int hits = 0;
+    for (const TableRef& ref : refs) {
+        if (!want_q.empty() && want_q != up(ref.alias) && want_q != up(ref.name)) continue;
+        if (execution.is_relation(ref.name)) {
+            const QueryResult* relation = execution.relation(ref.name);
+            if (!relation) return 0;
+            for (const auto& c : relation->columns)
+                if (up(relation_column_field(c)) == want_f) { found = literal_kind(c.ftype); ++hits; }
+        } else if (xbase::DbArea* area = execution.resolve(ref.name)) {
+            for (const auto& f : area->fields())
+                if (up(f.name) == want_f) { found = literal_kind(f.type); ++hits; }
+        }
+    }
+    return hits == 1 ? found : 0;
+}
+}  // namespace
+
+bool literalize_uncorrelated_subqueries(QueryExecution& execution, std::string& tail) {
+    const std::size_t from_pos = find_kw(tail, "FROM");
+    if (from_pos == std::string::npos) return true;
+    const std::size_t where_pos = find_kw(tail, "WHERE", from_pos + 4);
+    if (where_pos == std::string::npos) return true;
+    std::size_t where_end = tail.size();
+    for (const char* kw : {"GROUP", "HAVING", "ORDER", "LIMIT"}) {
+        const std::size_t at = find_kw(tail, kw, where_pos + 5);
+        if (at != std::string::npos) where_end = std::min(where_end, at);
+    }
+    const std::string where_text = tail.substr(where_pos + 5, where_end - where_pos - 5);
+    if (find_subquery_paren(where_text) == std::string::npos) return true;
+    if (sqlsel::split_top_level_bool(where_text, "OR").size() >= 2) return true;
+    const std::string from_text = tail.substr(from_pos + 4, where_pos - from_pos - 4);
+    const std::vector<std::string> outer_aliases = from_clause_aliases(from_text);
+    const bool joined = find_kw(from_text, "JOIN") != std::string::npos;
+
+    std::vector<std::string> parts = sqlsel::split_top_level_bool(where_text, "AND");
+    std::size_t written = 0;
+    std::size_t in_lists = 0;
+    for (std::string& part : parts) {
+        std::string term = trim(part);
+        if (find_subquery_paren(term) == std::string::npos) continue;
+        bool keep_term = true;     // false: the term was replaced as a whole
+        std::string rebuilt;
+        std::size_t cursor = 0;
+        bool changed = false;
+        for (std::size_t open = find_subquery_paren(term); open != std::string::npos;
+             open = find_subquery_paren(term.substr(cursor)) == std::string::npos
+                        ? std::string::npos : cursor + find_subquery_paren(term.substr(cursor))) {
+            const std::size_t close = matching_paren(term, open);
+            if (close == std::string::npos) break;
+            const std::string sub_sql = trim(term.substr(open + 1, close - open - 1));
+            bool correlated = false;
+            for (const auto& alias : outer_aliases) if (text_names_qualifier(sub_sql, alias)) correlated = true;
+            // The words just before the subquery decide its role.
+            std::string before = trim(term.substr(0, open));
+            std::string last_word;
+            {
+                std::size_t w = before.size();
+                while (w > 0 && (std::isalnum(static_cast<unsigned char>(before[w - 1])) || before[w - 1] == '_')) --w;
+                last_word = up(before.substr(w));
+            }
+            if (correlated || last_word == "EXISTS" || last_word == "ANY" || last_word == "ALL" || last_word == "SOME") {
+                cursor = close + 1;
+                continue;
+            }
+            const bool is_in = last_word == "IN";
+            QueryResult answer;
+            if (!execute_select_term(execution, sub_sql, &answer) || !answer.ok) return false;
+            if (answer.columns.size() != 1) { cursor = close + 1; continue; }
+            const char kind = literal_kind(answer.columns[0].ftype);
+            if (is_in) {
+                // `left [NOT] IN (SELECT ...)` must be the whole term.
+                std::string left = trim(before.substr(0, before.size() - 2));
+                bool negated = false;
+                const std::size_t not_pos = find_kw(left, "NOT");
+                if (not_pos != std::string::npos && not_pos + 3 == left.size()) {
+                    negated = true;
+                    left = trim(left.substr(0, not_pos));
+                }
+                if (!trim(term.substr(close + 1)).empty() || !is_bare_column(left) || kind == 0 ||
+                    from_column_kind(execution, from_text, left) != kind || answer.rows.size() > 1024) {
+                    cursor = close + 1;
+                    continue;
+                }
+                bool has_null = false;
+                bool usable = true;
+                std::vector<std::string> values;
+                for (const auto& row : answer.rows) {
+                    if (row.values.empty() || dottalk::is_null_cell(row.cell_kind(0))) { has_null = true; continue; }
+                    std::string lit;
+                    if (!answer_literal(row.values[0], kind, lit)) { usable = false; break; }
+                    values.push_back(std::move(lit));
+                }
+                if (!usable) { cursor = close + 1; continue; }
+                std::string replacement;
+                if (negated && has_null) replacement = "1 = 0";            // never TRUE
+                else if (values.empty()) replacement = negated ? "1 = 1" : "1 = 0";
+                else {
+                    replacement = left + (negated ? " NOT IN (" : " IN (");
+                    for (std::size_t i = 0; i < values.size(); ++i) replacement += (i ? ", " : "") + values[i];
+                    replacement += ")";
+                }
+                diagnostic(execution, DiagnosticCode::Information)
+                    << "SQLSEL: IN subquery run once -- " << answer.rows.size() << " value(s), "
+                    << (joined ? "filtered before the join." : "written into the WHERE as a list.") << "\n";
+                ++in_lists;
+                part = replacement;
+                keep_term = false;
+                ++written;
+                break;
+            }
+            // Scalar: exactly one row (none = NULL), one column.
+            if (answer.rows.size() > 1 || kind == 0) { cursor = close + 1; continue; }
+            const bool null_answer = answer.rows.empty() || answer.rows[0].values.empty() ||
+                                     dottalk::is_null_cell(answer.rows[0].cell_kind(0));
+            // `col <op> (SELECT ...)` with matching kinds, or a numeric answer
+            // inside arithmetic.
+            std::string lhs = before;
+            std::string op;
+            for (const char* candidate : {"<=", ">=", "<>", "!=", "=", "<", ">"}) {
+                const std::size_t n = std::strlen(candidate);
+                if (lhs.size() >= n && lhs.compare(lhs.size() - n, n, candidate) == 0) { op = candidate; break; }
+            }
+            const std::string column = trim(lhs.substr(0, lhs.size() - op.size()));
+            const bool comparison = !op.empty() && is_bare_column(column) && trim(term.substr(close + 1)).empty();
+            if (comparison) {
+                if (from_column_kind(execution, from_text, column) != kind) { cursor = close + 1; continue; }
+            } else if (kind != 'N') {
+                cursor = close + 1;
+                continue;
+            }
+            if (null_answer) {
+                // NULL makes a comparison or arithmetic UNKNOWN; only a plain
+                // comparison or arithmetic term is known to lose every row.
+                const std::string U = up(term);
+                if (!comparison && (U.find(" IS ") != std::string::npos || U.find("COALESCE") != std::string::npos ||
+                                    U.find("NVL") != std::string::npos || U.find("CASE") != std::string::npos ||
+                                    U.find("IFNULL") != std::string::npos)) {
+                    cursor = close + 1;
+                    continue;
+                }
+                diagnostic(execution, DiagnosticCode::Information)
+                    << "SQLSEL: scalar subquery run once -- NULL; the WHERE term keeps no row.\n";
+                part = "1 = 0";
+                keep_term = false;
+                ++written;
+                break;
+            }
+            std::string lit;
+            if (!answer_literal(answer.rows[0].values[0], kind, lit)) { cursor = close + 1; continue; }
+            diagnostic(execution, DiagnosticCode::Information)
+                << "SQLSEL: scalar subquery run once -- " << lit << ", written into the WHERE.\n";
+            term = term.substr(0, open) + lit + term.substr(close + 1);
+            cursor = open + lit.size();
+            changed = true;
+            ++written;
+        }
+        if (keep_term && changed) part = term;
+    }
+    if (written == 0) return true;
+    std::string rebuilt;
+    for (const std::string& part : parts) rebuilt += (rebuilt.empty() ? "" : " AND ") + trim(part);
+    tail.replace(where_pos + 5, where_end - where_pos - 5, " " + rebuilt + " ");
+    if (!joined) {
+        // The single-table subquery path printed this count; keep it truthful.
+        diagnostic(execution, DiagnosticCode::Information)
+            << "SQLSEL: subquery evaluation count -- correlated=0, uncorrelated=" << written << ".\n";
+    }
+    (void)in_lists;
+    return true;
+}
+
 bool rewrite_comma_joins(QueryExecution& execution, std::string& tail) {
     const std::size_t from_pos = find_kw(tail, "FROM");
     if (from_pos == std::string::npos) return true;
@@ -7055,6 +7324,7 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
         !rewrite_comma_joins(execution, tail)) {
         return true;
     }
+    if (!literalize_uncorrelated_subqueries(execution, tail)) return true;
 
     // OQ-14 (owner ruling, 2026-08-08): the inner SELECT is OPTIONAL. SQLSEL is itself the
     // select verb -- `SQLSEL <list> FROM ...` is canonical; `SQLSEL SELECT <list> FROM ...`

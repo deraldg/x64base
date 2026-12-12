@@ -10,6 +10,8 @@
 #include "cli/expr/parser.hpp"
 #include "cli/expr/eval.hpp"
 #include <cctype>
+#include <optional>
+#include <string>
 #include <stdexcept>
 #include <typeinfo>
 
@@ -289,6 +291,21 @@ std::unique_ptr<Expr> Parser::led(std::unique_ptr<Expr> left, Token op) {
           m_lex.consume();
         }
         expect(TokKind::RParen, "Missing ')' after IN list");
+        if (dynamic_cast<const FieldRef*>(node->operand.get())) {
+          node->numeric_set = true;
+          for (const auto& item : node->items) {
+            std::optional<double> n;
+            if (const auto* number = dynamic_cast<const LitNumber*>(item.get())) n = number->v;
+            else if (const auto* date = dynamic_cast<const LitDate*>(item.get())) {
+              const std::string& d = date->v;
+              bool digits = d.size() == 8;
+              for (const char c : d) digits = digits && std::isdigit(static_cast<unsigned char>(c));
+              if (digits) n = std::stod(d);
+            }
+            if (!n) { node->numeric_set = false; node->numbers.clear(); break; }
+            node->numbers.insert(*n == 0.0 ? 0.0 : *n);
+          }
+        }
         return node;
       }
       bool negated = false;

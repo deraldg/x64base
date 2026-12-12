@@ -326,6 +326,12 @@ bool Cmp::eval(const RecordView& rv) const {
 
 // ---------- SQL predicate words (TPC-H gaps round A, 2026-12-11) ----------
 bool InList::eval(const RecordView& rv) const {
+  if (numeric_set) {
+    // Same answer as the walk below: with a number on both sides it compares
+    // with ==. An operand that does not read as a number takes the walk.
+    const std::optional<double> n = value_as_number(rv, operand.get());
+    if (n) return (numbers.count(*n == 0.0 ? 0.0 : *n) != 0) != negated;
+  }
   // A NULL operand throws SqlNull out of the first comparison: UNKNOWN.
   bool saw_null = false;
   for (const auto& item : items) {
