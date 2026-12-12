@@ -58,7 +58,10 @@ projects:
       Read-only first; writes after ODBC WM-3 with rulings OW1-OW13; JDBC
       mirrors ODBC D1-D7 and SQLSTATEs. PostgreSQL wire front end optional
       later (J7). Rulings J-a..J-p APPROVED 2026-12-12 as recommended;
-      owner focus J-n (license) and J-c (dedicated server). Background; ODBC
+      owner focus J-n (license) and J-c (dedicated server); their
+      sub-rulings N-a..N-e and S-a..S-g APPROVED 2026-12-12 as recommended
+      (process per connection; Universal FOSS Exception on the jar). Next J0
+      XWP spec. Background; ODBC
       keeps priority. No code.
   - id: project.x64base.mainframe
     name: x64base on IBM mainframes (Linux on IBM Z first, z/OS later)

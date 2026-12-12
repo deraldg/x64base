@@ -1,6 +1,7 @@
 # x64base SQL Server (`x64base_sqld`) -- Design Contract V1 (ruling J-c)
 
-Date: 2026-12-12 (Pacific). Status: **DRAFT, review-needed. Design only, no code.**
+Date: 2026-12-12 (Pacific). Status: **Sub-rulings S-a..S-g APPROVED by Derald
+2026-12-12 1:28 PM PT, all as recommended. Design only, no code.**
 Part of phase J0 (with the XWP protocol spec, still to write). Lane AIF-196. Parent:
 `docs/maintenance/X64BASE_JDBC_DRIVER_SCOPING_V1.md` sections 7 and 13; ruling J-c
 (APPROVED 2026-12-12: a new dedicated process, reusing the BBS auth code but not the BBS
@@ -243,7 +244,7 @@ supported flavor.
 
 ---
 
-## 10. Sub-rulings for the owner (recommendation in brackets)
+## 10. Sub-rulings (APPROVED 2026-12-12 1:28 PM PT, all as recommended)
 
 | # | Question | Recommendation |
 | --- | --- | --- |
