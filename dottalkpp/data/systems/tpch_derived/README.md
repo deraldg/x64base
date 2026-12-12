@@ -39,6 +39,13 @@ compared as multisets, with dates as YYYYMMDD and numbers within a cent.
   correctness failure, and it is the only thing that fails the run.
 - **GAP**: SQLSEL refused, and the report names the SQL features the query needs. A gap is a
   lesson, not a failure. When a feature lands, the query turns PASS without any edit to the table.
+  Since TPC-DS round 1 (2026-12-11, owner card "Structural check, 2-round tag") the GAP line leads
+  with the engine's own refusal, measured (the last line it printed that is not progress), and
+  keeps the hand-written list beside it as `[expected (2026-12-10): ...]`. That tag stays for this
+  round and the next; then the hand-written lists are deleted.
+- The `REFUSED (in-session)` line (same round) adds up the in-session time spent in refused
+  queries and gives the mean refusal latency and the slowest refusals. A refusal should cost
+  milliseconds; one that costs seconds ran work it then threw away.
 
 ## Cores: a like-for-like comparison
 

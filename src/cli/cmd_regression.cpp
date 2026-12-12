@@ -208,6 +208,7 @@ enum class RegressionValidator {
     SqlselPredicatesV1,
     SqlselJoinSubqueryV1,
     SqlselDerivedV1,
+    SqlselCommaJoinV1,
     SqlselSubqueryBoolV1,
     SqlselDmlNullV1,
     NullConvertV1,
@@ -368,7 +369,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 124> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 125> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -971,6 +972,14 @@ constexpr std::array<RegressionSpec, 124> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::SqlselDerivedV1
+    },
+    {
+        "SQLSEL_COMMA_JOIN",
+        "sqlsel_comma_join_regression.dts",
+        "TPC-DS gaps round 1 (2026-12-11; owner card \"Structural check, 2-round tag\"): comma joins and the early structural check. FROM a, b, c WHERE ... is rewritten to INNER JOINs: a WHERE term of the form column = column between two FROM items becomes their join condition (qualified, so the join buckets on it); every other term, single-table filters included, stays where it was, and the full WHERE still decides every row. Items are taken plain tables first in FROM order, each next item being the first one an equality reaches; an item with no equality at all joins ON 1 = 1, a true cross product as SQL defines it, and prints one line with the row combinations. A comma item may be a WITH name, a derived table or a JOIN chain of its own. Before any WITH body or derived table runs, a WHERE the expression compiler cannot parse and GROUP BY ROLLUP / CUBE / GROUPING SETS are refused with nothing evaluated (TPC-DS refusals fell from a mean of seconds to milliseconds). LEFT / RIGHT / FULL OUTER JOIN is read as LEFT / RIGHT / FULL JOIN (OUTER is a noise word). Twelve SQLsel row sets over four SANDBOX x64 tables are compared in order with an in-run SQLite oracle: aliases, unqualified unique names, three and four items listed out of join order, an intentional cross product (no WHERE), a cross product narrowed by a non-equality, a reversed parenthesized equality with an OR, a LEFT JOIN chain as an item (also spelled LEFT OUTER JOIN with a parenthesized ON, no aliases), a WITH name and a derived table as items, and COUNT(*). Three refusals: a WHERE that does not compile (its WITH body never runs), GROUP BY ROLLUP, and RIGHT JOIN inside a comma item. Self-erasing SANDBOX fixtures; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselCommaJoinV1
     },
     {
         "SQLSEL_SUBQUERY_BOOL",
@@ -1639,7 +1648,7 @@ const RegressionGroup kRegressionGroups[] = {
      "INDEX_X32 INDEX_X64 X64_METRICS SQLSEL_BUFFER_VIS NULLASSERT VARCHARRESET",
      "x32/x64 index fixtures and SQL buffer fixtures; no child processes."},
     {"SQL_QUERY", "mode routing -> select -> joins -> equivalent execution paths",
-     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_SUBQUERY_BOOL SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
+     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_COMMA_JOIN SQLSEL_SUBQUERY_BOOL SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
      "SQL scripts create SANDBOX fixtures; SQLite oracle supplied by the engine."},
     {"SQL_DML", "SQL mutations -> transactions -> index maintenance -> read visibility",
      "SQLSEL_DML SQLSEL_BUFFER_VIS INDEX_X64 NULLASSERT",
@@ -3589,6 +3598,50 @@ bool validate_sqlsel_derived(const std::string& transcript)
     }
     std::cout << "SQLSEL_DERIVED: PASS -- 14/14 ordered row sets equal SQLite; " << derived
               << " derived-table line(s), " << with_names << " WITH line(s); 3 refusals.\n";
+    return true;
+}
+
+// TPC-DS gaps round 1 (2026-12-11): comma joins and the early structural check.
+bool validate_sqlsel_comma_join(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 12> pairs{{
+        {"CJ-S01", "CJ-O01", false}, {"CJ-S02", "CJ-O02", false}, {"CJ-S03", "CJ-O03", false},
+        {"CJ-S04", "CJ-O04", false}, {"CJ-S05", "CJ-O05", false}, {"CJ-S06", "CJ-O06", false},
+        {"CJ-S07", "CJ-O07", false}, {"CJ-S08", "CJ-O08", false}, {"CJ-S09", "CJ-O09", false},
+        {"CJ-S10", "CJ-O10", false}, {"CJ-S11", "CJ-O11", false}, {"CJ-S12", "CJ-O12", false},
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_COMMA_JOIN", pairs)) return false;
+    const auto rewrites = transcript_count(transcript, "SQLSEL: comma join -- ");
+    if (rewrites != 12) {
+        std::cout << "SQLSEL_COMMA_JOIN: FAIL -- expected 12 comma-join rewrites (got " << rewrites << ").\n";
+        return false;
+    }
+    const auto crossed = transcript_count(transcript, "SQLSEL: comma join formed a cross product -- r (3 row(s)) "
+        "has no WHERE equality with the other table(s); 12 row combination(s) before the WHERE.");
+    if (crossed != 2) {
+        std::cout << "SQLSEL_COMMA_JOIN: FAIL -- expected the cross-product line twice (got " << crossed << ").\n";
+        return false;
+    }
+    // Arms 8 and 9 run their WITH body / derived table; refusal 1 must not.
+    const auto run_once = transcript_count(transcript, " run once -- ");
+    if (run_once != 2) {
+        std::cout << "SQLSEL_COMMA_JOIN: FAIL -- expected exactly 2 relations run once; a refused WHERE must not "
+                     "run its WITH body (got " << run_once << ").\n";
+        return false;
+    }
+    static constexpr std::array<const char*, 3> refusals{{
+        "SQLSEL: could not compile the WHERE predicate: c.CID = t.CID AND c.CID IN [1, 2]",
+        "SQLSEL: GROUP BY ROLLUP is not supported; GROUP BY takes a list of columns or expressions.",
+        "SQLSEL: comma join item 'CJ_C AS c RIGHT JOIN CJ_O AS o ON c.CID = o.CID': multi-join chains",
+    }};
+    for (const char* refusal : refusals) {
+        if (transcript_count(transcript, refusal) != 1) {
+            std::cout << "SQLSEL_COMMA_JOIN: FAIL -- expected the refusal once: " << refusal << "\n";
+            return false;
+        }
+    }
+    std::cout << "SQLSEL_COMMA_JOIN: PASS -- 12/12 ordered row sets equal SQLite; 12 comma-join rewrites, "
+                 "2 cross products, 2 relations run once; 3 refusals.\n";
     return true;
 }
 
@@ -6799,6 +6852,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_join_subquery(transcript);
         case RegressionValidator::SqlselDerivedV1:
             return validate_sqlsel_derived(transcript);
+        case RegressionValidator::SqlselCommaJoinV1:
+            return validate_sqlsel_comma_join(transcript);
         case RegressionValidator::SqlselSubqueryBoolV1:
             return validate_sqlsel_subquery_bool(transcript);
         case RegressionValidator::SqlselDmlNullV1:

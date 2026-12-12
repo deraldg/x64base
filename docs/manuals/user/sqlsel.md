@@ -239,7 +239,27 @@ SQLSEL E.NAME,B.KIND,C.LABEL
 ```
 
 RIGHT and FULL remain two-table forms. A chain containing a RIGHT or FULL stage
-refuses rather than rewriting the query.
+refuses rather than rewriting the query. `LEFT OUTER JOIN`, `RIGHT OUTER JOIN`
+and `FULL OUTER JOIN` mean the same as the short forms (2026-12-11).
+
+### Comma joins
+
+Tables may also be listed with commas, the older SQL spelling, with the join
+conditions in WHERE (2026-12-11):
+
+```text
+SQLSEL S.NAME, E.CID
+       FROM STUDENTS S, ENROLL E
+       WHERE S.SID = E.SID AND E.STATUS = 'A'
+       ORDER BY S.NAME
+```
+
+A WHERE term `column = column` between two listed items becomes their join
+condition; every other term stays a filter, and the whole WHERE still decides
+every row, so the answer is the one SQL defines. An item with no such equality
+is joined to every row of the others (a cross product); SQLsel prints a line
+naming it and the number of row combinations. A listed item may be a WITH name,
+a derived table, or a JOIN chain of its own (`FROM A, B LEFT JOIN C ON ...`).
 
 ### Outer absence and three-valued logic
 
@@ -379,8 +399,10 @@ UNKNOWN (no row) when the subquery returns a NULL and no match, as in SQL.
 
 ### Derived tables and WITH
 
-A query in FROM, or a name defined by WITH, runs once per statement and is kept
-in memory; the statement then reads it like a table:
+A query in FROM, or a name defined by WITH, runs once per statement, the first
+time the statement reads it, and is kept in memory; the statement then reads it
+like a table. A statement refused before it reads a name never runs that name's
+query:
 
 ```text
 SQLSEL CNT, COUNT(*) AS N
@@ -588,6 +610,8 @@ it was slow -- in the [Performance chapter](performance.md).
 | two-table INNER/LEFT/RIGHT/FULL/CROSS | implemented |
 | self-join and composite ON | implemented |
 | INNER/LEFT/CROSS join chains | implemented |
+| comma joins (`FROM A, B WHERE A.X = B.X`) | implemented; WHERE equalities become join conditions (2026-12-11) |
+| GROUP BY ROLLUP / CUBE / GROUPING SETS, window functions (`OVER`) | refused |
 | RIGHT/FULL inside a join chain | refused |
 | outer-join UNKNOWN semantics | implemented |
 | CDX-assisted two-table equi-join | implemented and path-reported |

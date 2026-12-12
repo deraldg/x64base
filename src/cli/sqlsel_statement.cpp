@@ -35,6 +35,7 @@
 #include <cstdint>
 #include <iterator>  // std::back_inserter (range-seek intersection)
 #include <cstring>   // OI-078: std::strlen in split_top_level_bool
+#include <limits>    // TPC-DS round 1: std::numeric_limits in rewrite_comma_joins
 #include <cmath>
 #include <thread>   // PERF-2 (AIF-168): SET PARALLEL scan workers
 #include "cli/settings.hpp"   // PERF-2: Settings::parallelWorkers()
@@ -85,6 +86,14 @@ namespace {
 
 using sqlsel::DiagnosticCode;
 struct UnsupportedSelect : std::runtime_error { using std::runtime_error::runtime_error; };
+struct QueryExecution;
+} // namespace
+namespace sqlsel {
+// TPC-DS round 1 (2026-12-11): runs a pending WITH name or derived table the
+// first time the statement reads it. Defined beside register_relation.
+const QueryResult* materialize_pending_relation(QueryExecution& execution, const std::string& key);
+} // namespace sqlsel
+namespace {
 struct QueryExecution {
     sqlsel::SelectContext context;
     // WM-3c: the CLI's work-area operations, or null (the ODBC driver, and any
@@ -105,11 +114,36 @@ struct QueryExecution {
     // shadows an open table of the same name, as a CTE does in SQL.
     std::unordered_map<std::string, std::shared_ptr<sqlsel::QueryResult>> relations;
     std::size_t derived_counter = 0;
-    const sqlsel::QueryResult* relation(const std::string& name) const {
+    // TPC-DS round 1 (2026-12-11, owner card "Structural check, 2-round tag"):
+    // a WITH name or derived table is only REGISTERED when the statement is
+    // read, and runs the first time something reads its rows. A statement
+    // refused while its text is checked (FROM, select list, ORDER BY, ...) so
+    // runs nothing: TPC-DS Q75 ran all its WITH bodies for 14.85 s and was then
+    // refused on its FROM clause.
+    struct PendingRelation {
+        std::string body;                    // the query text
+        std::vector<std::string> columns;    // a column list, or empty
+        std::string label;                   // "WITH name" / "derived table alias"
+        bool running = false;                // guards a name that reads itself
+    };
+    std::unordered_map<std::string, std::shared_ptr<PendingRelation>> pending_relations;
+    static std::string relation_key(const std::string& name) {
         std::string key = name;
         for (char& c : key) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        return key;
+    }
+    bool is_relation(const std::string& name) const {
+        const std::string key = relation_key(name);
+        return relations.count(key) != 0 || pending_relations.count(key) != 0;
+    }
+    // The relation's rows, run now if still pending; null when `name` is not a
+    // relation or running it failed (its refusal is already reported).
+    const sqlsel::QueryResult* relation(const std::string& name) {
+        const std::string key = relation_key(name);
         const auto it = relations.find(key);
-        return it == relations.end() ? nullptr : it->second.get();
+        if (it != relations.end()) return it->second.get();
+        if (pending_relations.count(key) == 0) return nullptr;
+        return sqlsel::materialize_pending_relation(*this, key);
     }
     xbase::DbArea* resolve(const std::string& name) {
         auto* area = context.resolve_table ? context.resolve_table(name) : nullptr;
@@ -2349,7 +2383,10 @@ bool execute_multi_join(QueryExecution& execution, const std::string& select_lis
     std::vector<TableRef> tables{first};
     for (auto& stage : stages) tables.push_back(stage.table);
     for (auto& table : tables) {
-        if ((table.relation = execution.relation(table.name))) continue;   // round C
+        if (execution.is_relation(table.name)) {   // round C
+            if (!(table.relation = execution.relation(table.name))) return true;
+            continue;
+        }
         table.area = execution.resolve(table.name);
         if (!table.area) {
             diagnostic(execution, DiagnosticCode::UnknownTable) << "SQLSEL: table '" << table.name << "' is not open.\n";
@@ -2834,7 +2871,7 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
     }
     // Round C: a derived table or WITH name on either side joins through the
     // multi-join executor, which reads every source as rows.
-    if (execution.relation(left.name) || execution.relation(right.name)) {
+    if (execution.is_relation(left.name) || execution.is_relation(right.name)) {
         if (join_kind == JoinKind::Right || join_kind == JoinKind::Full) {
             diagnostic(execution, DiagnosticCode::Unsupported) << "SQLSEL: " << join_name
                       << " JOIN with a derived table or WITH name is not supported yet; use INNER, LEFT or CROSS.\n";
@@ -5037,7 +5074,7 @@ bool replace_ci_all(std::string& text,
 std::string aggregate_source_list(QueryExecution& execution, const std::string& from_clause,
                                   const std::string& statement_text) {
     const std::string all = "*";
-    if (!execution.relations.empty()) return all;   // round C: a derived/WITH source keeps `*`
+    if (!execution.relations.empty() || !execution.pending_relations.empty()) return all;   // round C
     if (from_clause.find(',') != std::string::npos ||
         from_clause.find('(') != std::string::npos) return all;
     std::unordered_set<std::string> names;
@@ -6325,6 +6362,35 @@ bool register_relation(QueryExecution& execution, const std::string& name, Query
     return true;
 }
 
+const QueryResult* materialize_pending_relation(QueryExecution& execution, const std::string& key) {
+    const auto it = execution.pending_relations.find(key);
+    if (it == execution.pending_relations.end()) return nullptr;
+    const auto pending = it->second;   // keep it alive while it runs
+    if (pending->running) {
+        diagnostic(execution, DiagnosticCode::Unsupported) << "SQLSEL: " << pending->label
+            << " reads itself; recursive WITH is not supported.\n";
+        return nullptr;
+    }
+    pending->running = true;
+    QueryResult relation;
+    const bool ran = try_execute_select(execution, pending->body, &relation) && relation.ok;
+    pending->running = false;
+    if (!ran) {
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << pending->label << " failed.\n";
+        return nullptr;
+    }
+    const std::size_t rows = relation.rows.size();
+    std::string error;
+    if (!register_relation(execution, key, std::move(relation), pending->columns, error)) {
+        diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << pending->label << ": " << error << ".\n";
+        return nullptr;
+    }
+    execution.pending_relations.erase(key);
+    diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: " << pending->label << " run once -- "
+        << rows << " row(s), kept in memory for the statement.\n";
+    return execution.relations[key].get();
+}
+
 // `( a, b, c )` at `open` -> the names; false when it is not a plain list.
 bool parse_column_name_list(const std::string& text, std::size_t open, std::size_t& close,
                             std::vector<std::string>& names) {
@@ -6358,8 +6424,13 @@ std::size_t read_identifier(const std::string& text, std::size_t at, std::string
 struct RelationScope {
     QueryExecution& execution;
     std::unordered_map<std::string, std::shared_ptr<QueryResult>> saved;
-    explicit RelationScope(QueryExecution& e) : execution(e), saved(e.relations) {}
-    ~RelationScope() { execution.relations = std::move(saved); }
+    std::unordered_map<std::string, std::shared_ptr<QueryExecution::PendingRelation>> saved_pending;
+    explicit RelationScope(QueryExecution& e)
+        : execution(e), saved(e.relations), saved_pending(e.pending_relations) {}
+    ~RelationScope() {
+        execution.relations = std::move(saved);
+        execution.pending_relations = std::move(saved_pending);
+    }
 };
 
 // `WITH name [(cols)] AS (query) [, ...] <rest>`: materializes each named
@@ -6412,20 +6483,13 @@ bool materialize_with_clause(QueryExecution& execution, const std::string& text,
             diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: WITH " << name << " has an unbalanced '('.\n";
             return false;
         }
-        const std::string body = trim(text.substr(at + 1, close - at - 1));
-        QueryResult relation;
-        if (!try_execute_select(execution, body, &relation) || !relation.ok) {
-            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: WITH " << name << " failed.\n";
-            return false;
-        }
-        const std::size_t rows = relation.rows.size();
-        std::string error;
-        if (!register_relation(execution, name, std::move(relation), column_names, error)) {
-            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: WITH " << error << ".\n";
-            return false;
-        }
-        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: WITH " << name << " run once -- "
-            << rows << " row(s), kept in memory for the statement.\n";
+        auto pending = std::make_shared<QueryExecution::PendingRelation>();
+        pending->body = trim(text.substr(at + 1, close - at - 1));
+        pending->columns = column_names;
+        pending->label = "WITH " + name;
+        const std::string key = up(name);
+        execution.relations.erase(key);   // a WITH name shadows an earlier one
+        execution.pending_relations[key] = std::move(pending);
         at = skip_spaces(text, close + 1);
         if (at < text.size() && text[at] == ',') { ++at; continue; }
         break;
@@ -6507,26 +6571,327 @@ bool materialize_derived_tables(QueryExecution& execution, std::string& tail) {
             }
             end = list_close + 1;
         }
-        QueryResult relation;
-        if (!try_execute_select(execution, inner, &relation) || !relation.ok) {
-            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: derived table " << alias << " failed.\n";
-            return false;
-        }
-        const std::size_t rows = relation.rows.size();
         const std::string name = "__DT" + std::to_string(++execution.derived_counter);
-        std::string error;
-        if (!register_relation(execution, name, std::move(relation), column_names, error)) {
-            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: derived table " << error << ".\n";
-            return false;
-        }
-        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: derived table " << alias
-            << " run once -- " << rows << " row(s), kept in memory for the statement.\n";
+        auto pending = std::make_shared<QueryExecution::PendingRelation>();
+        pending->body = inner;
+        pending->columns = column_names;
+        pending->label = "derived table " + alias;
+        execution.pending_relations[up(name)] = std::move(pending);
         const std::string replacement = name + " AS " + alias;
         tail.replace(i, end - i, replacement);
         const std::ptrdiff_t delta = static_cast<std::ptrdiff_t>(replacement.size()) -
                                      static_cast<std::ptrdiff_t>(end - i);
         clause_end = static_cast<std::size_t>(static_cast<std::ptrdiff_t>(clause_end) + delta);
         i += replacement.size();
+    }
+    return true;
+}
+
+// TPC-DS round 1 (2026-12-11, owner card "Structural check, 2-round tag"):
+// a comma join `FROM a, b, c WHERE ...` is rewritten as a join chain. Each
+// later item becomes `INNER JOIN <item> ON <the WHERE equalities between its
+// first table and the items before it>`, or `ON 1 = 1` when there are none.
+// The WHERE itself is left whole, so it still decides every row; the ON only
+// lets the hash join and the join-order planner (which also uses WHERE terms
+// over two or more tables) avoid the cross product. A table no WHERE equality
+// reaches IS a cross product, as SQL says; one line reports its size. Items
+// that are themselves join chains (b LEFT JOIN c ON ...) keep their own ON
+// and go after the plain tables (a comma product is commutative, and an ON
+// may only name its own item's tables). Returns false after a refusal.
+// TPC-DS round 1: LEFT / RIGHT / FULL OUTER JOIN is the same join as LEFT /
+// RIGHT / FULL JOIN (OUTER is an optional noise word in SQL). Dropped outside
+// quotes so every join parser sees the short spelling.
+std::string drop_outer_noise_word(const std::string& text) {
+    const std::string U = up(text);
+    std::string out;
+    out.reserve(text.size());
+    bool in_s = false, in_d = false;
+    const auto word_at = [&](std::size_t i, const char* w) {
+        const std::size_t n = std::strlen(w);
+        if (U.compare(i, n, w) != 0) return false;
+        const bool left_ok = i == 0 || !(std::isalnum(static_cast<unsigned char>(U[i - 1])) || U[i - 1] == '_');
+        const bool right_ok = i + n >= U.size() ||
+                              !(std::isalnum(static_cast<unsigned char>(U[i + n])) || U[i + n] == '_');
+        return left_ok && right_ok;
+    };
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        const char c = text[i];
+        if (c == '\'' && !in_d) in_s = !in_s;
+        else if (c == '"' && !in_s) in_d = !in_d;
+        if (!in_s && !in_d && word_at(i, "OUTER")) {
+            std::size_t back = out.size();
+            while (back > 0 && std::isspace(static_cast<unsigned char>(out[back - 1]))) --back;
+            const std::string before = up(out.substr(back >= 5 ? back - 5 : 0, back >= 5 ? 5 : back));
+            std::size_t next = i + 5;
+            while (next < text.size() && std::isspace(static_cast<unsigned char>(text[next]))) ++next;
+            const bool after_side = (before.size() >= 4 && before.substr(before.size() - 4) == "LEFT") ||
+                                    before == "RIGHT" ||
+                                    (before.size() >= 4 && before.substr(before.size() - 4) == "FULL");
+            if (after_side && word_at(next, "JOIN")) {
+                i = next - 1;   // keep one space before JOIN
+                out += ' ';
+                continue;
+            }
+        }
+        out += c;
+    }
+    return out;
+}
+
+bool statement_shape_ok(QueryExecution& execution, const std::string& tail) {
+    const std::size_t from_pos = find_kw(tail, "FROM");
+    if (from_pos == std::string::npos) return true;
+    // GROUP BY ROLLUP / CUBE / GROUPING SETS: refused by name, before any
+    // derived table under it runs (TPC-DS Q14 spent 8.7 s to reach this).
+    const std::size_t group_pos = find_kw(tail, "GROUP", from_pos + 4);
+    if (group_pos != std::string::npos) {
+        const std::size_t by_pos = find_kw(tail, "BY", group_pos + 5);
+        if (by_pos != std::string::npos) {
+            std::size_t p = by_pos + 2;
+            while (p < tail.size() && std::isspace(static_cast<unsigned char>(tail[p]))) ++p;
+            for (const char* ext : {"ROLLUP", "CUBE", "GROUPING"}) {
+                if (find_kw(tail, ext, p) != p) continue;
+                std::size_t q = p + std::strlen(ext);
+                while (q < tail.size() && std::isspace(static_cast<unsigned char>(tail[q]))) ++q;
+                const bool shaped = std::string(ext) == "GROUPING" ? find_kw(tail, "SETS", q) == q
+                                                                   : (q < tail.size() && tail[q] == '(');
+                if (shaped) {
+                    diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: GROUP BY " << ext
+                        << " is not supported; GROUP BY takes a list of columns or expressions.\n";
+                    return false;
+                }
+            }
+        }
+    }
+    const std::size_t where_pos = find_kw(tail, "WHERE", from_pos + 4);
+    if (where_pos == std::string::npos) return true;
+    std::size_t where_end = tail.size();
+    for (const char* kw : {"GROUP", "HAVING", "ORDER", "LIMIT"}) {
+        const std::size_t at = find_kw(tail, kw, where_pos + 5);
+        if (at != std::string::npos) where_end = std::min(where_end, at);
+    }
+    const std::string where_text = trim(tail.substr(where_pos + 5, where_end - where_pos - 5));
+    if (where_text.empty() || find_subquery_paren(where_text) != std::string::npos) return true;
+    auto compiled = dottalk::expr::compile_where(where_text);
+    if (compiled) return true;
+    diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: could not compile the WHERE predicate: "
+        << where_text << " (" << compiled.error << ")\n";
+    return false;
+}
+
+bool rewrite_comma_joins(QueryExecution& execution, std::string& tail) {
+    const std::size_t from_pos = find_kw(tail, "FROM");
+    if (from_pos == std::string::npos) return true;
+    std::size_t clause_end = tail.size();
+    for (const char* kw : {"WHERE", "GROUP", "HAVING", "ORDER", "LIMIT"}) {
+        const std::size_t at = find_kw(tail, kw, from_pos + 4);
+        if (at != std::string::npos) clause_end = std::min(clause_end, at);
+    }
+    const std::string from_text = tail.substr(from_pos + 4, clause_end - from_pos - 4);
+    const std::vector<std::string> items = split_csv(from_text);
+    if (items.size() < 2) return true;
+
+    struct Item {
+        std::string text;
+        std::vector<TableRef> tables;      // first table, then any JOIN stages
+        bool chain = false;
+        std::size_t rows = 0;              // the first table's rows (for the cross-product line)
+    };
+    std::vector<Item> parsed;
+    for (const std::string& raw : items) {
+        Item item;
+        item.text = trim(raw);
+        std::string error;
+        TableRef first;
+        std::vector<MultiJoinStage> stages;
+        if (find_kw(item.text, "JOIN") != std::string::npos) {
+            if (!parse_multi_join_clause(item.text, first, stages, error, 1)) {
+                diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: comma join item '" << item.text
+                    << "': " << (error.empty() ? "expected <table> [AS] <alias> JOIN ..." : error) << ".\n";
+                return false;
+            }
+            item.chain = true;
+            item.tables.push_back(first);
+            for (const auto& stage : stages) item.tables.push_back(stage.table);
+        } else {
+            if (!parse_table_ref(item.text, first, error)) {
+                diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << error << ".\n";
+                return false;
+            }
+            item.tables.push_back(first);
+        }
+        parsed.push_back(std::move(item));
+    }
+
+    // Field names of every table, to tell which table an unqualified name reads.
+    std::vector<std::vector<std::string>> fields;   // per (item, table) flattened
+    std::vector<std::pair<std::size_t, std::size_t>> owner_of;   // flat index -> (item, table)
+    for (std::size_t i = 0; i < parsed.size(); ++i) {
+        for (std::size_t t = 0; t < parsed[i].tables.size(); ++t) {
+            const TableRef& ref = parsed[i].tables[t];
+            std::vector<std::string> names;
+            std::size_t rows = 0;
+            if (execution.is_relation(ref.name)) {
+                const QueryResult* relation = execution.relation(ref.name);
+                if (!relation) return false;
+                for (const auto& c : relation->columns) names.push_back(up(relation_column_field(c)));
+                rows = relation->rows.size();
+            } else if (xbase::DbArea* area = execution.resolve(ref.name)) {
+                for (const auto& f : area->fields()) names.push_back(up(f.name));
+                rows = static_cast<std::size_t>(area->recCount64());
+            } else {
+                diagnostic(execution, DiagnosticCode::UnknownTable) << "SQLSEL: table '" << ref.name
+                    << "' is not open.\n";
+                return false;
+            }
+            if (t == 0) parsed[i].rows = rows;
+            fields.push_back(std::move(names));
+            owner_of.emplace_back(i, t);
+        }
+    }
+    // -> item index owning `token`, or -1 when unknown or ambiguous.
+    const auto item_of = [&](const std::string& token, std::size_t& table_in_item) -> int {
+        const std::size_t dot = token.find('.');
+        int found = -1;
+        for (std::size_t k = 0; k < owner_of.size(); ++k) {
+            const TableRef& ref = parsed[owner_of[k].first].tables[owner_of[k].second];
+            bool hit;
+            if (dot != std::string::npos) {
+                const std::string q = up(token.substr(0, dot));
+                hit = (q == up(ref.alias) || q == up(ref.name)) &&
+                      std::find(fields[k].begin(), fields[k].end(), up(token.substr(dot + 1))) != fields[k].end();
+            } else {
+                hit = std::find(fields[k].begin(), fields[k].end(), up(token)) != fields[k].end();
+            }
+            if (!hit) continue;
+            if (found >= 0) return -1;
+            found = static_cast<int>(k);
+        }
+        if (found < 0) return -1;
+        table_in_item = owner_of[static_cast<std::size_t>(found)].second;
+        return static_cast<int>(owner_of[static_cast<std::size_t>(found)].first);
+    };
+
+    // WHERE equalities `x = y` between two items.
+    struct Edge { std::size_t a, b; std::size_t ta, tb; std::string text; };
+    std::vector<Edge> edges;
+    const std::size_t where_pos = find_kw(tail, "WHERE", from_pos + 4);
+    if (where_pos != std::string::npos) {
+        std::size_t where_end = tail.size();
+        for (const char* kw : {"GROUP", "HAVING", "ORDER", "LIMIT"}) {
+            const std::size_t at = find_kw(tail, kw, where_pos + 5);
+            if (at != std::string::npos) where_end = std::min(where_end, at);
+        }
+        for (const std::string& raw : sqlsel::split_top_level_bool(tail.substr(where_pos + 5, where_end - where_pos - 5), "AND")) {
+            std::string term = trim(raw);
+            while (term.size() > 2 && term.front() == '(' && matching_paren(term, 0) == term.size() - 1)
+                term = trim(term.substr(1, term.size() - 2));
+            const std::size_t eq = term.find('=');
+            if (eq == std::string::npos || eq == 0 || term.find('=', eq + 1) != std::string::npos) continue;
+            if (std::strchr("<>!", term[eq - 1])) continue;
+            const std::string lhs = trim(term.substr(0, eq));
+            const std::string rhs = trim(term.substr(eq + 1));
+            if (!is_bare_column(lhs) || !is_bare_column(rhs)) continue;
+            std::size_t ta = 0, tb = 0;
+            const int a = item_of(lhs, ta);
+            const int b = item_of(rhs, tb);
+            if (a < 0 || b < 0 || a == b) continue;
+            // Qualified in the ON text: the two-table join needs `alias.field`
+            // on both sides, and qualified names let it bucket on the equality.
+            const auto qualify = [&](const std::string& token, int item, std::size_t table) {
+                if (token.find('.') != std::string::npos) return token;
+                return parsed[static_cast<std::size_t>(item)].tables[table].alias + "." + token;
+            };
+            edges.push_back({static_cast<std::size_t>(a), static_cast<std::size_t>(b), ta, tb,
+                             qualify(lhs, a, ta) + " = " + qualify(rhs, b, tb)});
+        }
+    }
+
+    // Plain tables first in FROM order, then chain items; each next item is
+    // the first one an equality reaches from those already placed.
+    std::vector<std::size_t> pending_items;
+    for (std::size_t i = 0; i < parsed.size(); ++i) if (!parsed[i].chain) pending_items.push_back(i);
+    for (std::size_t i = 0; i < parsed.size(); ++i) if (parsed[i].chain) pending_items.push_back(i);
+    std::vector<std::size_t> order{pending_items.front()};
+    pending_items.erase(pending_items.begin());
+    std::vector<bool> placed(parsed.size(), false);
+    placed[order[0]] = true;
+    const auto linked = [&](std::size_t i) {
+        for (const auto& e : edges) {
+            if (e.a == i && e.ta == 0 && placed[e.b]) return true;
+            if (e.b == i && e.tb == 0 && placed[e.a]) return true;
+        }
+        return false;
+    };
+    std::vector<std::size_t> crossed;
+    while (!pending_items.empty()) {
+        std::size_t pick = 0;
+        bool found = false;
+        for (std::size_t k = 0; k < pending_items.size() && !found; ++k) {
+            if (linked(pending_items[k])) { pick = k; found = true; }
+        }
+        const std::size_t next = pending_items[pick];
+        // No equality anywhere in the WHERE touches this item: a true cross product.
+        const bool touched = std::any_of(edges.begin(), edges.end(),
+            [&](const Edge& e) { return e.a == next || e.b == next; });
+        if (!found && !touched) crossed.push_back(next);
+        order.push_back(next);
+        placed[next] = true;
+        pending_items.erase(pending_items.begin() + static_cast<std::ptrdiff_t>(pick));
+    }
+    std::fill(placed.begin(), placed.end(), false);
+    std::string rewritten = parsed[order[0]].text;
+    placed[order[0]] = true;
+    std::size_t on_terms = 0;
+    for (std::size_t k = 1; k < order.size(); ++k) {
+        const std::size_t i = order[k];
+        std::string on;
+        for (const auto& e : edges) {
+            const bool fits = (e.a == i && e.ta == 0 && placed[e.b]) || (e.b == i && e.tb == 0 && placed[e.a]);
+            if (!fits) continue;
+            on += (on.empty() ? "" : " AND ") + e.text;
+            ++on_terms;
+        }
+        if (on.empty()) on = "1 = 1";
+        const Item& item = parsed[i];
+        if (item.chain) {
+            // `b AS y LEFT JOIN c ...` -> `INNER JOIN b AS y ON <on> LEFT JOIN c ...`
+            std::size_t first_join = find_kw(item.text, "JOIN");
+            std::size_t cut = first_join;
+            while (cut > 0 && std::isspace(static_cast<unsigned char>(item.text[cut - 1]))) --cut;
+            std::size_t word = cut;
+            while (word > 0 && std::isalpha(static_cast<unsigned char>(item.text[word - 1]))) --word;
+            const std::string modifier = up(item.text.substr(word, cut - word));
+            if (modifier == "INNER" || modifier == "LEFT" || modifier == "CROSS" || modifier == "OUTER" ||
+                modifier == "RIGHT" || modifier == "FULL") cut = word;
+            if (modifier == "OUTER") {   // LEFT OUTER JOIN
+                std::size_t w2 = cut;
+                while (w2 > 0 && std::isspace(static_cast<unsigned char>(item.text[w2 - 1]))) --w2;
+                std::size_t w1 = w2;
+                while (w1 > 0 && std::isalpha(static_cast<unsigned char>(item.text[w1 - 1]))) --w1;
+                cut = w1;
+            }
+            rewritten += " INNER JOIN " + trim(item.text.substr(0, cut)) + " ON " + on + " " +
+                         trim(item.text.substr(cut));
+        } else {
+            rewritten += " INNER JOIN " + item.text + " ON " + on;
+        }
+        placed[i] = true;
+    }
+    tail.replace(from_pos + 4, clause_end - from_pos - 4, " " + rewritten + " ");
+    diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: comma join -- " << parsed.size()
+        << " item(s) joined on " << on_terms << " WHERE equality(ies); the full WHERE still decides every row.\n";
+    for (const std::size_t i : crossed) {
+        std::size_t combinations = 1;
+        bool overflow = false;
+        for (const Item& item : parsed) {
+            if (item.rows && combinations > std::numeric_limits<std::size_t>::max() / item.rows) overflow = true;
+            else combinations *= item.rows;
+        }
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: comma join formed a cross product -- "
+            << parsed[i].tables[0].alias << " (" << parsed[i].rows << " row(s)) has no WHERE equality with the other "
+            << "table(s); " << (overflow ? std::string("very many") : std::to_string(combinations))
+            << " row combination(s) before the WHERE.\n";
     }
     return true;
 }
@@ -6668,6 +7033,7 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
     if (result_out) *result_out = QueryResult{};
     std::string tail = trim(tail_in);
     if (tail.empty()) return false;
+    if (up(tail).find("OUTER") != std::string::npos) tail = drop_outer_noise_word(tail);
     // Round C: WITH names and derived tables become in-memory relations
     // before the statement is parsed; the text then names them as tables.
     if (find_kw(tail, "WITH") == 0) {
@@ -6678,6 +7044,15 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
     }
     if (find_kw(tail, "FROM") != std::string::npos && tail.find('(') != std::string::npos &&
         !materialize_derived_tables(execution, tail)) {
+        return true;
+    }
+    // TPC-DS round 1 (owner card "Structural check", 2026-12-11): a WHERE the
+    // expression compiler cannot parse is refused here, before any WITH body
+    // or derived table runs for the comma join's column lists. Nothing is
+    // evaluated; the message is the one the statement would print later.
+    if (!statement_shape_ok(execution, tail)) return true;
+    if (find_kw(tail, "FROM") != std::string::npos && tail.find(',') != std::string::npos &&
+        !rewrite_comma_joins(execution, tail)) {
         return true;
     }
 
@@ -6901,7 +7276,9 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
         return true;
     }
 
-    if (const QueryResult* relation = execution.relation(table_name)) {
+    if (execution.is_relation(table_name)) {
+        const QueryResult* relation = execution.relation(table_name);
+        if (!relation) return true;
         return execute_relation_select(execution, *relation, single_table, select_list, where_text,
                                        select_distinct, order_field, order_desc, order_nulls, limit_n,
                                        result_out);
