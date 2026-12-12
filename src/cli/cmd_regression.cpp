@@ -214,6 +214,7 @@ enum class RegressionValidator {
     SqlselDsRound2V1,
     SqlselWindowV1,
     SqlselSetHashV1,
+    SqlselQualifierV1,
     SqlselDmlNullV1,
     NullConvertV1,
     NullIndexV1,
@@ -373,7 +374,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 129> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 130> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1024,6 +1025,14 @@ constexpr std::array<RegressionSpec, 129> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::SqlselSetHashV1
+    },
+    {
+        "SQLSEL_QUALIFIER",
+        "sqlsel_qualifier_regression.dts",
+        "A column qualifier must name the FROM table (2026-12-12; owner \"yes\" on the fix for ODBC probe select.alias-qualified-wrong-table). Over one table a qualifier is that table's alias (given with or without AS) or its own name, and nothing else. TPC-H gaps round A (Q04) let alias.field resolve in a single-table source whose columns carry no qualifier but never looked at the qualifier, so SELECT zzz.CUST_ID Col1005 FROM customers Tbl1002 ran and returned the column, and zzz.CUST_ID + 1 printed 1 on every row. Six SQLsel row sets over one SANDBOX x64 table are compared in order with an in-run SQLite oracle: the alias without AS (SQL Server's linked-server shape), the table name beside an alias, the alias in an expression and a function, in GROUP BY / ORDER BY / an aggregate argument, the TPC-H Q04 shape (aggregate with a correlated EXISTS), and the table name in an aggregate with no alias. Ten refusals, one per path a wrong qualifier can take, each graded inside its own marker block (refused, and no row printed): plain select, alias without AS, with AS, inside an expression, inside a function, as an aggregate argument, a GROUP BY item, an ORDER BY key over an aggregate, the Q04 shape, and a join. Self-erasing SANDBOX fixture; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselQualifierV1
     },
     {
         "SQLSEL_DML_NULL",
@@ -1684,7 +1693,7 @@ const RegressionGroup kRegressionGroups[] = {
      "INDEX_X32 INDEX_X64 X64_METRICS SQLSEL_BUFFER_VIS NULLASSERT VARCHARRESET",
      "x32/x64 index fixtures and SQL buffer fixtures; no child processes."},
     {"SQL_QUERY", "mode routing -> select -> joins -> equivalent execution paths",
-     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_COMMA_JOIN SQLSEL_SUBQUERY_FILTER SQLSEL_SUBQUERY_BOOL SQLSEL_DS_ROUND2 SQLSEL_WINDOW SQLSEL_SET_HASH SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
+     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_COMMA_JOIN SQLSEL_SUBQUERY_FILTER SQLSEL_SUBQUERY_BOOL SQLSEL_DS_ROUND2 SQLSEL_WINDOW SQLSEL_SET_HASH SQLSEL_QUALIFIER SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
      "SQL scripts create SANDBOX fixtures; SQLite oracle supplied by the engine."},
     {"SQL_DML", "SQL mutations -> transactions -> index maintenance -> read visibility",
      "SQLSEL_DML SQLSEL_BUFFER_VIS INDEX_X64 NULLASSERT",
@@ -3843,6 +3852,56 @@ bool validate_sqlsel_subquery_bool(const std::string& transcript)
         return false;
     }
     std::cout << "SQLSEL_SUBQUERY_BOOL: PASS -- 11/11 ordered row sets equal SQLite.\n";
+    return true;
+}
+
+// Qualifier fix (2026-12-12): a column qualifier must name the FROM table.
+bool validate_sqlsel_qualifier(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 6> pairs{{
+        {"QL-S01", "QL-O01", false},  // alias without AS (SQL Server shape)
+        {"QL-S02", "QL-O02", false},  // table name beside an alias
+        {"QL-S03", "QL-O03", false},  // alias in an expression and a function
+        {"QL-S04", "QL-O04", false},  // alias in GROUP BY / ORDER BY / SUM()
+        {"QL-S05", "QL-O05", false},  // TPC-H Q04 shape
+        {"QL-S06", "QL-O06", false},  // table name, no alias, aggregate
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_QUALIFIER", pairs)) return false;
+    struct Refusal { const char* begin; const char* end; const char* text; };
+    static constexpr std::array<Refusal, 10> refusals{{
+        {"QL-R01", "QL-R02", "SQLSEL: select qualifier 'zzz' does not name table alias 'Tbl1002'."},
+        {"QL-R02", "QL-R03", "SQLSEL: column 'zzz.CUST_ID' was not found in the aggregate source."},
+        {"QL-R03", "QL-R04", "SQLSEL: column 'zzz.CUST_ID' was not found in the aggregate source."},
+        {"QL-R04", "QL-R05", "SQLSEL: column 'zzz.CUST_ID' was not found in the aggregate source."},
+        {"QL-R05", "QL-R06", "SQLSEL: column 'zzz.NAME' was not found in the aggregate source."},
+        {"QL-R06", "QL-R07", "SQLSEL: column 'zzz.CREDIT' was not found in the aggregate source."},
+        {"QL-R07", "QL-R08", "SQLSEL: column 'zzz.NAME' was not found in the aggregate source."},
+        {"QL-R08", "QL-R09", "SQLSEL: ORDER BY column 'zzz.NAME' was not found in the aggregate source."},
+        {"QL-R09", "QL-R10", "SQLSEL: column 'zzz.NAME' was not found in the aggregate source."},
+        {"QL-R10", "QL-REFUSALS-END", "SQLSEL: column 'zzz.CUST_ID' was not found in either joined table."},
+    }};
+    for (const Refusal& refusal : refusals) {
+        std::vector<std::string> lines;
+        std::string error;
+        if (!transcript_block(transcript, refusal.begin, refusal.end, lines, error)) {
+            std::cout << "SQLSEL_QUALIFIER: FAIL -- " << refusal.begin << ": " << error << "\n";
+            return false;
+        }
+        bool refused = false;
+        for (const std::string& line : lines) {
+            if (line.find("row(s) selected") != std::string::npos) {
+                std::cout << "SQLSEL_QUALIFIER: FAIL -- " << refusal.begin
+                          << " returned rows; a wrong qualifier must be refused.\n";
+                return false;
+            }
+            if (line.find(refusal.text) != std::string::npos) refused = true;
+        }
+        if (!refused) {
+            std::cout << "SQLSEL_QUALIFIER: FAIL -- " << refusal.begin << " did not print: " << refusal.text << "\n";
+            return false;
+        }
+    }
+    std::cout << "SQLSEL_QUALIFIER: PASS -- 6/6 ordered row sets equal SQLite; 10/10 wrong qualifiers refused.\n";
     return true;
 }
 
@@ -7036,6 +7095,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_ds_round2(transcript);
         case RegressionValidator::SqlselWindowV1:
             return validate_sqlsel_window(transcript);
+        case RegressionValidator::SqlselQualifierV1:
+            return validate_sqlsel_qualifier(transcript);
         case RegressionValidator::SqlselSetHashV1:
             return validate_sqlsel_set_hash(transcript);
         case RegressionValidator::SqlselSubqueryBoolV1:

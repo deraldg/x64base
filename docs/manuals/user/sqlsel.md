@@ -622,6 +622,12 @@ Common corrective results include:
 
 - table not open in the current workspace: switch/open the intended workspace;
 - ambiguous column: qualify it with the table alias;
+- a qualifier that names no FROM table (`SELECT zzz.CUST_ID ... FROM customers c`):
+  over one table, a qualifier must be that table's alias (given with or without
+  AS) or its own name. Spec SQLSEL_QUALIFIER pins the refusal on every path
+  (select, expression, aggregate, GROUP BY, ORDER BY, correlated subquery,
+  join); from 2026-12-11 to 2026-12-12 an aggregate or expression path
+  accepted any qualifier;
 - incompatible set columns: align arity and TupleRow types;
 - scalar subquery returned more than one row: make it scalar deliberately;
 - RIGHT/FULL in a multi-join chain: use a two-table form or materialize a stage;
