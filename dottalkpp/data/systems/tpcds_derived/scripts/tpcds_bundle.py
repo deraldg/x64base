@@ -545,14 +545,12 @@ def gen(a) -> int:
 
 
 # Load check beside the 99: the same text on both sides (no date literal involved).
-# TPC-DS round 2 (2026-12-11): the standard texts SQLSEL answered on that day are "run" from now on, so
-# a refusal of one of them is a FAIL (a regression), not a GAP. Every other standard text is a GAP
-# until it runs; the hand-written "needs" label of round 1 is no longer printed (owner card
-# 2026-12-11, "2-round tag": the engine's own refusal is the first wall). Q78 is in the set: it runs
-# and is graded (the cloud stand-in types ss_item_sk as text and sorts it so; real DuckDB does not).
-STANDARD_RUN = {1, 2, 4, 5, 8, 9, 10, 11, 14, 16, 17, 18, 21, 22, 24, 27, 28, 30, 31, 32, 33, 34, 35,
-                23, 38, 39, 41, 45, 46, 54, 56, 58, 59, 60, 61, 62, 64, 65, 66, 68, 69, 71, 73, 75, 76, 77,
-                78, 79, 80, 81, 83, 88, 90, 92, 93, 94, 95, 99}
+# TPC-DS round 2 (2026-12-11): the standard texts SQLSEL answers are "run", so a refusal of one of
+# them is a FAIL (a regression), not a GAP; the hand-written "needs" label of round 1 is no longer
+# printed (owner card 2026-12-11, "2-round tag"). Round 3 (2026-12-12, window functions) closed the
+# last gaps, so every standard text is "run". Q78 is graded like the rest (the cloud stand-in types
+# ss_item_sk as text and sorts it so; real DuckDB does not).
+STANDARD_RUN = set(range(1, 100))
 
 EXTRA = [("X1", "store_sales row count and checksums", "run",
           "COUNT(*), SUM(ss_quantity), SUM(ss_net_paid), MIN(ss_sold_date_sk), MAX(ss_sold_date_sk) FROM store_sales")]

@@ -394,6 +394,30 @@ SQLSEL ST, CITY, SUM(QTY) AS Q, GROUPING(CITY) AS G
        FROM SALES GROUP BY ROLLUP (ST, CITY) ORDER BY ST, G, CITY
 ```
 
+Window functions (since 2026-12-12, TPC-DS-derived round 3) compute a value
+per row from the rows of its partition, after WHERE, GROUP BY and HAVING and
+before ORDER BY and LIMIT:
+
+```text
+SQLSEL ST, SID, QTY,
+       RANK() OVER (PARTITION BY ST ORDER BY QTY DESC) AS RK,
+       SUM(QTY) OVER (PARTITION BY ST) AS ST_TOTAL
+       FROM SALES ORDER BY ST, RK
+
+SQLSEL ST, SUM(QTY) AS Q,
+       SUM(QTY) * 100.0 / SUM(SUM(QTY)) OVER () AS PCT
+       FROM SALES GROUP BY ST
+```
+
+`RANK` leaves gaps after ties, `DENSE_RANK` does not, `ROW_NUMBER` numbers
+every row. `SUM`, `AVG`, `MIN`, `MAX` and `COUNT` cover the whole partition
+when the window has no ORDER BY; with ORDER BY they run from the start of the
+partition through the current row and the rows tied with it, or through the
+current row alone with `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`.
+A window may read a grouped aggregate (`SUM(SUM(QTY)) OVER (...)`) and
+`GROUPING()` under ROLLUP. `LAG`, `LEAD`, other frames and a window in WHERE
+are refused; filter a window's result in a derived table instead.
+
 Grouping can consume a joined result as well as one table:
 
 ```text
@@ -654,8 +678,10 @@ it was slow -- in the [Performance chapter](performance.md).
 | INNER/LEFT/CROSS join chains | implemented |
 | comma joins (`FROM A, B WHERE A.X = B.X`) | implemented; WHERE equalities become join conditions (2026-12-11) |
 | GROUP BY ROLLUP with GROUPING() | implemented (2026-12-11) |
-| GROUP BY CUBE / GROUPING SETS, window functions (`OVER`) | refused |
+| window functions: RANK, DENSE_RANK, ROW_NUMBER, SUM/AVG/MIN/MAX/COUNT OVER (...) | implemented (2026-12-12) |
+| GROUP BY CUBE / GROUPING SETS, LAG/LEAD, sliding window frames | refused |
 | CAST, SUBSTRING, STDDEV_SAMP / VAR_SAMP, quoted aliases, `*` beside other items | implemented (2026-12-11) |
+| RIGHT/FULL JOIN with a derived table or WITH name | implemented (2026-12-12) |
 | RIGHT/FULL inside a join chain | refused |
 | outer-join UNKNOWN semantics | implemented |
 | CDX-assisted two-table equi-join | implemented and path-reported |
