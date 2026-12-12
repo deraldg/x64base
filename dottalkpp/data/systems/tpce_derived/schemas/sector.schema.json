@@ -1,0 +1,45 @@
+{
+  "version": "1.0",
+  "name": "sector",
+  "table": "sector",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "sc_id",
+      "required": true,
+      "type": "C",
+      "length": 2
+    },
+    {
+      "name": "sc_name",
+      "required": true,
+      "type": "C",
+      "length": 30
+    }
+  ],
+  "indexes": [
+    {
+      "name": "sc_id",
+      "engine": "CDX",
+      "order": [
+        "sc_id"
+      ]
+    }
+  ],
+  "relations": [],
+  "x-tpce-derived": {
+    "source": "written from the public TPC-E specification, clause 2.2 (not TPC code)",
+    "group": "market",
+    "primary_key": [
+      "sc_id"
+    ],
+    "flat_columns": [
+      "sc_id",
+      "sc_name"
+    ],
+    "not_loaded": []
+  }
+}

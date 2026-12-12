@@ -1,0 +1,190 @@
+{
+  "version": "1.0",
+  "name": "security",
+  "table": "security",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "s_symb",
+      "required": true,
+      "type": "C",
+      "length": 15
+    },
+    {
+      "name": "s_issue",
+      "required": true,
+      "type": "C",
+      "length": 6
+    },
+    {
+      "name": "s_st_id",
+      "required": true,
+      "type": "C",
+      "length": 4
+    },
+    {
+      "name": "s_name",
+      "required": true,
+      "type": "C",
+      "length": 70
+    },
+    {
+      "name": "s_ex_id",
+      "required": true,
+      "type": "C",
+      "length": 6
+    },
+    {
+      "name": "s_co_id",
+      "required": true,
+      "type": "N",
+      "length": 15,
+      "decimals": 0
+    },
+    {
+      "name": "s_num_out",
+      "required": true,
+      "type": "N",
+      "length": 13,
+      "decimals": 0
+    },
+    {
+      "name": "s_start_date",
+      "required": true,
+      "type": "D"
+    },
+    {
+      "name": "s_exch_date",
+      "required": true,
+      "type": "D"
+    },
+    {
+      "name": "s_pe",
+      "required": true,
+      "type": "N",
+      "length": 12,
+      "decimals": 2
+    },
+    {
+      "name": "s_52wk_high",
+      "required": true,
+      "type": "N",
+      "length": 10,
+      "decimals": 2
+    },
+    {
+      "name": "s_52wk_high_date",
+      "required": true,
+      "type": "D"
+    },
+    {
+      "name": "s_52wk_low",
+      "required": true,
+      "type": "N",
+      "length": 10,
+      "decimals": 2
+    },
+    {
+      "name": "s_52wk_low_date",
+      "required": true,
+      "type": "D"
+    },
+    {
+      "name": "s_dividend",
+      "required": true,
+      "type": "N",
+      "length": 12,
+      "decimals": 2
+    },
+    {
+      "name": "s_yield",
+      "required": true,
+      "type": "N",
+      "length": 7,
+      "decimals": 2
+    }
+  ],
+  "indexes": [
+    {
+      "name": "s_symb",
+      "engine": "CDX",
+      "order": [
+        "s_symb"
+      ]
+    },
+    {
+      "name": "s_co_id",
+      "engine": "CDX",
+      "order": [
+        "s_co_id"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "name": "security_s_st_id_status_type",
+      "parent_table": "status_type",
+      "child_table": "security",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "st_id",
+          "child": "s_st_id"
+        }
+      ]
+    },
+    {
+      "name": "security_s_ex_id_exchange",
+      "parent_table": "exchange",
+      "child_table": "security",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "ex_id",
+          "child": "s_ex_id"
+        }
+      ]
+    },
+    {
+      "name": "security_s_co_id_company",
+      "parent_table": "company",
+      "child_table": "security",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "co_id",
+          "child": "s_co_id"
+        }
+      ]
+    }
+  ],
+  "x-tpce-derived": {
+    "source": "written from the public TPC-E specification, clause 2.2 (not TPC code)",
+    "group": "market",
+    "primary_key": [
+      "s_symb"
+    ],
+    "flat_columns": [
+      "s_symb",
+      "s_issue",
+      "s_st_id",
+      "s_name",
+      "s_ex_id",
+      "s_co_id",
+      "s_num_out",
+      "s_start_date",
+      "s_exch_date",
+      "s_pe",
+      "s_52wk_high",
+      "s_52wk_high_date",
+      "s_52wk_low",
+      "s_52wk_low_date",
+      "s_dividend",
+      "s_yield"
+    ],
+    "not_loaded": []
+  }
+}

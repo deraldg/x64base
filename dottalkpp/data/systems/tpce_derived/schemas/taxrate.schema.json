@@ -1,0 +1,53 @@
+{
+  "version": "1.0",
+  "name": "taxrate",
+  "table": "taxrate",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "tx_id",
+      "required": true,
+      "type": "C",
+      "length": 4
+    },
+    {
+      "name": "tx_name",
+      "required": true,
+      "type": "C",
+      "length": 50
+    },
+    {
+      "name": "tx_rate",
+      "required": true,
+      "type": "N",
+      "length": 8,
+      "decimals": 5
+    }
+  ],
+  "indexes": [
+    {
+      "name": "tx_id",
+      "engine": "CDX",
+      "order": [
+        "tx_id"
+      ]
+    }
+  ],
+  "relations": [],
+  "x-tpce-derived": {
+    "source": "written from the public TPC-E specification, clause 2.2 (not TPC code)",
+    "group": "dimension",
+    "primary_key": [
+      "tx_id"
+    ],
+    "flat_columns": [
+      "tx_id",
+      "tx_name",
+      "tx_rate"
+    ],
+    "not_loaded": []
+  }
+}

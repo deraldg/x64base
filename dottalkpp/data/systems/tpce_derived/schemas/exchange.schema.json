@@ -1,0 +1,98 @@
+{
+  "version": "1.0",
+  "name": "exchange",
+  "table": "exchange",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "ex_id",
+      "required": true,
+      "type": "C",
+      "length": 6
+    },
+    {
+      "name": "ex_name",
+      "required": true,
+      "type": "C",
+      "length": 100
+    },
+    {
+      "name": "ex_num_symb",
+      "required": true,
+      "type": "N",
+      "length": 7,
+      "decimals": 0
+    },
+    {
+      "name": "ex_open",
+      "required": true,
+      "type": "N",
+      "length": 5,
+      "decimals": 0
+    },
+    {
+      "name": "ex_close",
+      "required": true,
+      "type": "N",
+      "length": 5,
+      "decimals": 0
+    },
+    {
+      "name": "ex_desc",
+      "required": false,
+      "nullable": true,
+      "type": "C",
+      "length": 150
+    },
+    {
+      "name": "ex_ad_id",
+      "required": true,
+      "type": "N",
+      "length": 15,
+      "decimals": 0
+    }
+  ],
+  "indexes": [
+    {
+      "name": "ex_id",
+      "engine": "CDX",
+      "order": [
+        "ex_id"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "name": "exchange_ex_ad_id_address",
+      "parent_table": "address",
+      "child_table": "exchange",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "ad_id",
+          "child": "ex_ad_id"
+        }
+      ]
+    }
+  ],
+  "x-tpce-derived": {
+    "source": "written from the public TPC-E specification, clause 2.2 (not TPC code)",
+    "group": "market",
+    "primary_key": [
+      "ex_id"
+    ],
+    "flat_columns": [
+      "ex_id",
+      "ex_name",
+      "ex_num_symb",
+      "ex_open",
+      "ex_close",
+      "ex_desc",
+      "ex_ad_id"
+    ],
+    "not_loaded": []
+  }
+}

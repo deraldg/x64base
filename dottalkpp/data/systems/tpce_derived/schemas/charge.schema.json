@@ -1,0 +1,68 @@
+{
+  "version": "1.0",
+  "name": "charge",
+  "table": "charge",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "ch_tt_id",
+      "required": true,
+      "type": "C",
+      "length": 3
+    },
+    {
+      "name": "ch_c_tier",
+      "required": true,
+      "type": "N",
+      "length": 2,
+      "decimals": 0
+    },
+    {
+      "name": "ch_chrg",
+      "required": true,
+      "type": "N",
+      "length": 12,
+      "decimals": 2
+    }
+  ],
+  "indexes": [
+    {
+      "name": "ch_c_tier",
+      "engine": "CDX",
+      "order": [
+        "ch_c_tier"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "name": "charge_ch_tt_id_trade_type",
+      "parent_table": "trade_type",
+      "child_table": "charge",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "tt_id",
+          "child": "ch_tt_id"
+        }
+      ]
+    }
+  ],
+  "x-tpce-derived": {
+    "source": "written from the public TPC-E specification, clause 2.2 (not TPC code)",
+    "group": "broker",
+    "primary_key": [
+      "ch_tt_id",
+      "ch_c_tier"
+    ],
+    "flat_columns": [
+      "ch_tt_id",
+      "ch_c_tier",
+      "ch_chrg"
+    ],
+    "not_loaded": []
+  }
+}

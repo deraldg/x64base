@@ -1,0 +1,52 @@
+{
+  "version": "1.0",
+  "name": "zip_code",
+  "table": "zip_code",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "zc_code",
+      "required": true,
+      "type": "C",
+      "length": 12
+    },
+    {
+      "name": "zc_town",
+      "required": true,
+      "type": "C",
+      "length": 80
+    },
+    {
+      "name": "zc_div",
+      "required": true,
+      "type": "C",
+      "length": 80
+    }
+  ],
+  "indexes": [
+    {
+      "name": "zc_code",
+      "engine": "CDX",
+      "order": [
+        "zc_code"
+      ]
+    }
+  ],
+  "relations": [],
+  "x-tpce-derived": {
+    "source": "written from the public TPC-E specification, clause 2.2 (not TPC code)",
+    "group": "dimension",
+    "primary_key": [
+      "zc_code"
+    ],
+    "flat_columns": [
+      "zc_code",
+      "zc_town",
+      "zc_div"
+    ],
+    "not_loaded": []
+  }
+}

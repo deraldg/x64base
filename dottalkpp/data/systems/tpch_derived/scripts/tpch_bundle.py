@@ -482,11 +482,12 @@ def run_engine(a, dts: Path):
     return (out.stdout + out.stderr).splitlines(), time.perf_counter() - t0
 
 
-def oracle(a, bundle: Path = BUNDLE, dbname: str = "tpch.duckdb", queries=None) -> int:
+def oracle(a, bundle: Path = BUNDLE, dbname: str = "tpch.duckdb", queries=None, sfdir: Path | None = None) -> int:
     """The oracle run. The TPC-DS-derived bundle calls it with its own folder, database and queries
-    (tpcds_bundle.py); everything else -- grading, cores lines, per-query timing -- is shared."""
+    (tpcds_bundle.py); everything else -- grading, cores lines, per-query timing -- is shared.
+    sfdir: a run folder anywhere (the TPC-E-derived bundle keeps its data outside the repository)."""
     tag = tag_of(a.sf)
-    sfdir = bundle / tag
+    sfdir = sfdir or bundle / tag
     db = sfdir / "duckdb" / dbname
     proofs = sfdir / "proofs"
     proofs.mkdir(exist_ok=True)

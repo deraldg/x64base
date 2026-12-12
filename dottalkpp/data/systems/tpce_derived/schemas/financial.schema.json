@@ -1,0 +1,156 @@
+{
+  "version": "1.0",
+  "name": "financial",
+  "table": "financial",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "fi_co_id",
+      "required": true,
+      "type": "N",
+      "length": 15,
+      "decimals": 0
+    },
+    {
+      "name": "fi_year",
+      "required": true,
+      "type": "N",
+      "length": 5,
+      "decimals": 0
+    },
+    {
+      "name": "fi_qtr",
+      "required": true,
+      "type": "N",
+      "length": 2,
+      "decimals": 0
+    },
+    {
+      "name": "fi_qtr_start_date",
+      "required": true,
+      "type": "D"
+    },
+    {
+      "name": "fi_revenue",
+      "required": true,
+      "type": "N",
+      "length": 17,
+      "decimals": 2
+    },
+    {
+      "name": "fi_net_earn",
+      "required": true,
+      "type": "N",
+      "length": 17,
+      "decimals": 2
+    },
+    {
+      "name": "fi_basic_eps",
+      "required": true,
+      "type": "N",
+      "length": 12,
+      "decimals": 2
+    },
+    {
+      "name": "fi_dilut_eps",
+      "required": true,
+      "type": "N",
+      "length": 12,
+      "decimals": 2
+    },
+    {
+      "name": "fi_margin",
+      "required": true,
+      "type": "N",
+      "length": 12,
+      "decimals": 2
+    },
+    {
+      "name": "fi_inventory",
+      "required": true,
+      "type": "N",
+      "length": 17,
+      "decimals": 2
+    },
+    {
+      "name": "fi_assets",
+      "required": true,
+      "type": "N",
+      "length": 17,
+      "decimals": 2
+    },
+    {
+      "name": "fi_liability",
+      "required": true,
+      "type": "N",
+      "length": 17,
+      "decimals": 2
+    },
+    {
+      "name": "fi_out_basic",
+      "required": true,
+      "type": "N",
+      "length": 13,
+      "decimals": 0
+    },
+    {
+      "name": "fi_out_dilut",
+      "required": true,
+      "type": "N",
+      "length": 13,
+      "decimals": 0
+    }
+  ],
+  "indexes": [
+    {
+      "name": "fi_co_id",
+      "engine": "CDX",
+      "order": [
+        "fi_co_id"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "name": "financial_fi_co_id_company",
+      "parent_table": "company",
+      "child_table": "financial",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "co_id",
+          "child": "fi_co_id"
+        }
+      ]
+    }
+  ],
+  "x-tpce-derived": {
+    "source": "written from the public TPC-E specification, clause 2.2 (not TPC code)",
+    "group": "market",
+    "primary_key": [
+      "fi_co_id",
+      "fi_year",
+      "fi_qtr"
+    ],
+    "flat_columns": [
+      "fi_co_id",
+      "fi_year",
+      "fi_qtr",
+      "fi_qtr_start_date",
+      "fi_revenue",
+      "fi_net_earn",
+      "fi_basic_eps",
+      "fi_dilut_eps",
+      "fi_margin",
+      "fi_inventory",
+      "fi_assets",
+      "fi_liability",
+      "fi_out_basic",
+      "fi_out_dilut"
+    ],
+    "not_loaded": []
+  }
+}

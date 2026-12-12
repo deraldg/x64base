@@ -1,0 +1,65 @@
+{
+  "version": "1.0",
+  "name": "industry",
+  "table": "industry",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "in_id",
+      "required": true,
+      "type": "C",
+      "length": 2
+    },
+    {
+      "name": "in_name",
+      "required": true,
+      "type": "C",
+      "length": 50
+    },
+    {
+      "name": "in_sc_id",
+      "required": true,
+      "type": "C",
+      "length": 2
+    }
+  ],
+  "indexes": [
+    {
+      "name": "in_id",
+      "engine": "CDX",
+      "order": [
+        "in_id"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "name": "industry_in_sc_id_sector",
+      "parent_table": "sector",
+      "child_table": "industry",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "sc_id",
+          "child": "in_sc_id"
+        }
+      ]
+    }
+  ],
+  "x-tpce-derived": {
+    "source": "written from the public TPC-E specification, clause 2.2 (not TPC code)",
+    "group": "market",
+    "primary_key": [
+      "in_id"
+    ],
+    "flat_columns": [
+      "in_id",
+      "in_name",
+      "in_sc_id"
+    ],
+    "not_loaded": []
+  }
+}

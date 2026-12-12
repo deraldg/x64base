@@ -1,0 +1,126 @@
+{
+  "version": "1.0",
+  "name": "trade_request",
+  "table": "trade_request",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "tr_t_id",
+      "required": true,
+      "type": "N",
+      "length": 15,
+      "decimals": 0
+    },
+    {
+      "name": "tr_tt_id",
+      "required": true,
+      "type": "C",
+      "length": 3
+    },
+    {
+      "name": "tr_s_symb",
+      "required": true,
+      "type": "C",
+      "length": 15
+    },
+    {
+      "name": "tr_qty",
+      "required": true,
+      "type": "N",
+      "length": 7,
+      "decimals": 0
+    },
+    {
+      "name": "tr_bid_price",
+      "required": true,
+      "type": "N",
+      "length": 10,
+      "decimals": 2
+    },
+    {
+      "name": "tr_b_id",
+      "required": true,
+      "type": "N",
+      "length": 15,
+      "decimals": 0
+    }
+  ],
+  "indexes": [
+    {
+      "name": "tr_t_id",
+      "engine": "CDX",
+      "order": [
+        "tr_t_id"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "name": "trade_request_tr_t_id_trade",
+      "parent_table": "trade",
+      "child_table": "trade_request",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "t_id",
+          "child": "tr_t_id"
+        }
+      ]
+    },
+    {
+      "name": "trade_request_tr_tt_id_trade_type",
+      "parent_table": "trade_type",
+      "child_table": "trade_request",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "tt_id",
+          "child": "tr_tt_id"
+        }
+      ]
+    },
+    {
+      "name": "trade_request_tr_s_symb_security",
+      "parent_table": "security",
+      "child_table": "trade_request",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "s_symb",
+          "child": "tr_s_symb"
+        }
+      ]
+    },
+    {
+      "name": "trade_request_tr_b_id_broker",
+      "parent_table": "broker",
+      "child_table": "trade_request",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "b_id",
+          "child": "tr_b_id"
+        }
+      ]
+    }
+  ],
+  "x-tpce-derived": {
+    "source": "written from the public TPC-E specification, clause 2.2 (not TPC code)",
+    "group": "broker",
+    "primary_key": [
+      "tr_t_id"
+    ],
+    "flat_columns": [
+      "tr_t_id",
+      "tr_tt_id",
+      "tr_s_symb",
+      "tr_qty",
+      "tr_bid_price",
+      "tr_b_id"
+    ],
+    "not_loaded": []
+  }
+}

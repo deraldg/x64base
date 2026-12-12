@@ -1,0 +1,77 @@
+{
+  "version": "1.0",
+  "name": "news_item",
+  "table": "news_item",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "ni_id",
+      "required": true,
+      "type": "N",
+      "length": 15,
+      "decimals": 0
+    },
+    {
+      "name": "ni_headline",
+      "required": true,
+      "type": "C",
+      "length": 80
+    },
+    {
+      "name": "ni_summary",
+      "required": true,
+      "type": "C",
+      "length": 255
+    },
+    {
+      "name": "ni_dts",
+      "required": true,
+      "type": "T"
+    },
+    {
+      "name": "ni_source",
+      "required": true,
+      "type": "C",
+      "length": 30
+    },
+    {
+      "name": "ni_author",
+      "required": false,
+      "nullable": true,
+      "type": "C",
+      "length": 30
+    }
+  ],
+  "indexes": [
+    {
+      "name": "ni_id",
+      "engine": "CDX",
+      "order": [
+        "ni_id"
+      ]
+    }
+  ],
+  "relations": [],
+  "x-tpce-derived": {
+    "source": "written from the public TPC-E specification, clause 2.2 (not TPC code)",
+    "group": "market",
+    "primary_key": [
+      "ni_id"
+    ],
+    "flat_columns": [
+      "ni_id",
+      "ni_headline",
+      "ni_summary",
+      "ni_item",
+      "ni_dts",
+      "ni_source",
+      "ni_author"
+    ],
+    "not_loaded": [
+      "ni_item"
+    ]
+  }
+}
