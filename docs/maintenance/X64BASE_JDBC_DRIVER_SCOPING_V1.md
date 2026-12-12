@@ -517,7 +517,8 @@ The owner approved every ruling and asked that two get focus. What that means in
 the Universal FOSS Exception 1.0 by reference; sub-rulings N-a..N-e; lawyer questions
 L1-L5) and `docs/contracts/X64BASE_SQLD_SERVER_V1.md` (J-c: process per connection,
 because the ODBC session core is serialized behind one process-wide mutex today;
-sub-rulings S-a..S-g).
+sub-rulings S-a..S-g). **N-a..N-e and S-a..S-g APPROVED 2026-12-12 1:28 PM PT, all as
+recommended.** Next: J0, the XWP protocol spec.
 
 ## 14. Open questions that are really the owner's
 

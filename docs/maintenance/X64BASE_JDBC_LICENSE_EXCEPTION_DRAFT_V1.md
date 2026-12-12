@@ -1,8 +1,9 @@
 # x64base JDBC Driver License Exception -- Draft V1 (ruling J-n)
 
-Date: 2026-12-12 (Pacific). Status: **DRAFT, review-needed. Not legal advice. Nothing
-here is in force.** `LICENSING.md` is NOT changed by this document; the proposed text in
-section 5 is applied only after the owner's sub-rulings (section 7) and a lawyer's read.
+Date: 2026-12-12 (Pacific). Status: **Sub-rulings N-a..N-e APPROVED by Derald
+2026-12-12 1:28 PM PT, all as recommended. Not legal advice. Nothing here is in force
+yet:** per N-d the exception takes effect at the first published driver build (J2), after
+a lawyer's read (section 6). `LICENSING.md` is NOT changed by this document.
 Lane AIF-196. Parent: `docs/maintenance/X64BASE_JDBC_DRIVER_SCOPING_V1.md` section 12 and
 ruling J-n (APPROVED 2026-12-12: driver jar GPLv3 plus a FOSS exception; server plain
 GPLv3). Author: Claude, requested by Derald, who named J-n a focus item.
@@ -118,7 +119,7 @@ itself on other terms.
   account today). Confirm that AI-authored commits under the owner's account need no
   CLA, and that human contributors to the driver do.
 
-## 7. Sub-rulings for the owner (recommendation in brackets)
+## 7. Sub-rulings (APPROVED 2026-12-12 1:28 PM PT, all as recommended)
 
 | # | Question | Recommendation |
 | --- | --- | --- |
