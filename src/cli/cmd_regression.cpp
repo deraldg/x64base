@@ -213,6 +213,7 @@ enum class RegressionValidator {
     SqlselSubqueryBoolV1,
     SqlselDsRound2V1,
     SqlselWindowV1,
+    SqlselSetHashV1,
     SqlselDmlNullV1,
     NullConvertV1,
     NullIndexV1,
@@ -372,7 +373,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 128> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 129> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1015,6 +1016,14 @@ constexpr std::array<RegressionSpec, 128> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::SqlselWindowV1
+    },
+    {
+        "SQLSEL_SET_HASH",
+        "sqlsel_set_hash_regression.dts",
+        "TPC-DS-derived speed round (2026-12-12; owner card \"Go, as planned\"): UNION, INTERSECT, EXCEPT and SELECT DISTINCT keep one hashed key per row instead of comparing every row with every row, and GROUP BY ROLLUP runs its FROM / WHERE / joins once into an in-memory relation that every grouping level reads. The key must agree with the old row equality: numbers written with different decimals (1.50 and 1.5) are one value, text of different field widths is one value, NULLs from an outer join are one value. Also pinned: a UNION inside WITH then INTERSECT over it, ROLLUP over a join, over a self-join whose two sides share column names, with HAVING and GROUPING() in ORDER BY, with an uncorrelated subquery item, and the per-level fallback when an unlabeled aggregate names a qualified column. Fourteen SQLsel row sets over two SANDBOX x64 tables are compared in order with an in-run SQLite oracle (SQLite has no ROLLUP, so the oracle writes its levels as UNION ALL). The validator pins four run-once ROLLUP sources and one per-level fallback. Self-erasing SANDBOX fixtures; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselSetHashV1
     },
     {
         "SQLSEL_DML_NULL",
@@ -1675,7 +1684,7 @@ const RegressionGroup kRegressionGroups[] = {
      "INDEX_X32 INDEX_X64 X64_METRICS SQLSEL_BUFFER_VIS NULLASSERT VARCHARRESET",
      "x32/x64 index fixtures and SQL buffer fixtures; no child processes."},
     {"SQL_QUERY", "mode routing -> select -> joins -> equivalent execution paths",
-     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_COMMA_JOIN SQLSEL_SUBQUERY_FILTER SQLSEL_SUBQUERY_BOOL SQLSEL_DS_ROUND2 SQLSEL_WINDOW SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
+     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_COMMA_JOIN SQLSEL_SUBQUERY_FILTER SQLSEL_SUBQUERY_BOOL SQLSEL_DS_ROUND2 SQLSEL_WINDOW SQLSEL_SET_HASH SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
      "SQL scripts create SANDBOX fixtures; SQLite oracle supplied by the engine."},
     {"SQL_DML", "SQL mutations -> transactions -> index maintenance -> read visibility",
      "SQLSEL_DML SQLSEL_BUFFER_VIS INDEX_X64 NULLASSERT",
@@ -3785,6 +3794,30 @@ bool validate_sqlsel_window(const std::string& transcript)
     }
     std::cout << "SQLSEL_WINDOW: PASS -- 16/16 ordered row sets equal SQLite; 12 window runs, "
                  "1 ROLLUP run; 3 refusals.\n";
+    return true;
+}
+
+// TPC-DS-derived speed round (2026-12-12): hashed set operations and DISTINCT,
+// ROLLUP source run once.
+bool validate_sqlsel_set_hash(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 14> pairs{{
+        {"SH-S01", "SH-O01", false}, {"SH-S02", "SH-O02", false}, {"SH-S03", "SH-O03", false},
+        {"SH-S04", "SH-O04", false}, {"SH-S05", "SH-O05", false}, {"SH-S06", "SH-O06", false},
+        {"SH-S07", "SH-O07", false}, {"SH-S08", "SH-O08", false}, {"SH-S09", "SH-O09", false},
+        {"SH-S10", "SH-O10", false}, {"SH-S11", "SH-O11", false}, {"SH-S12", "SH-O12", false},
+        {"SH-S13", "SH-O13", false}, {"SH-S14", "SH-O14", false},
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_SET_HASH", pairs)) return false;
+    const auto once = transcript_count(transcript, "SQLSEL: GROUP BY ROLLUP source run once -- ");
+    const auto per_level = transcript_count(transcript, "SQLSEL: GROUP BY ROLLUP source runs per level");
+    if (once != 4 || per_level != 1) {
+        std::cout << "SQLSEL_SET_HASH: FAIL -- expected 4 run-once ROLLUP sources and 1 per-level fallback; got "
+                  << once << "/" << per_level << ".\n";
+        return false;
+    }
+    std::cout << "SQLSEL_SET_HASH: PASS -- 14/14 ordered row sets equal SQLite; 4 ROLLUP sources run once, "
+                 "1 per-level fallback.\n";
     return true;
 }
 
@@ -7003,6 +7036,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_ds_round2(transcript);
         case RegressionValidator::SqlselWindowV1:
             return validate_sqlsel_window(transcript);
+        case RegressionValidator::SqlselSetHashV1:
+            return validate_sqlsel_set_hash(transcript);
         case RegressionValidator::SqlselSubqueryBoolV1:
             return validate_sqlsel_subquery_bool(transcript);
         case RegressionValidator::SqlselDmlNullV1:

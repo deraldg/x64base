@@ -45,6 +45,7 @@
 #include <cstdlib>
 #include <cstdio>   // WM-3e: std::snprintf for SQL datetime literals
 #include <iostream>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -1175,14 +1176,57 @@ bool tuple_value_equal(const dottalk::TupleRow& lhs,
     return true;
 }
 
+// SPEED ROUND (2026-12-12, owner card "Go, as planned"): ONE KEY PER ROW.
+// Set operations and DISTINCT used to ask "seen before?" by walking every
+// prior row with tuple_value_equal -- O(n x m), each step trimming and
+// strtod-parsing every cell (Q14's INTERSECT: ~176 million row comparisons).
+// tuple_row_key builds a string that is equal exactly when tuple_value_equal
+// says the rows are equal, so a hash set gives the same answer in O(n + m):
+//   - cell kinds must match; a NULL kind keys by its kind alone;
+//   - a trimmed value that is a numeric literal and parses keys by its double
+//     (bit pattern, -0 folded to 0), so 1, 1.0 and 1.00 agree as before;
+//   - anything else (including a numeric literal stod refuses) keys by its
+//     trimmed text, exactly value_equal's fallback.
+// Each part is length-prefixed so no two different rows share a key.
+std::string tuple_row_key(const dottalk::TupleRow& row) {
+    std::string key;
+    key.reserve(row.values.size() * 12);
+    key += std::to_string(row.values.size());
+    key += '|';
+    for (std::size_t i = 0; i < row.values.size(); ++i) {
+        const auto kind = row.cell_kind(i);
+        key += static_cast<char>('A' + static_cast<int>(kind));
+        if (dottalk::is_null_cell(kind)) continue;
+        const std::string v = trim(row.values[i]);
+        bool numeric = false;
+        if (!v.empty() && is_numeric_literal(v)) {
+            try {
+                double d = std::stod(v);
+                if (d == 0.0) d = 0.0;
+                std::uint64_t bits = 0;
+                std::memcpy(&bits, &d, sizeof bits);
+                key += 'N';
+                key.append(reinterpret_cast<const char*>(&bits), sizeof bits);
+                numeric = true;
+            } catch (...) {}
+        }
+        if (!numeric) {
+            key += 'T';
+            key += std::to_string(v.size());
+            key += ':';
+            key += v;
+        }
+    }
+    return key;
+}
+
 void distinct_rows(std::vector<dottalk::TupleRow>& rows) {
     std::vector<dottalk::TupleRow> unique;
     unique.reserve(rows.size());
+    std::unordered_set<std::string> seen;
+    seen.reserve(rows.size() * 2);
     for (auto& row : rows) {
-        const bool seen = std::any_of(unique.begin(), unique.end(), [&](const auto& prior) {
-            return tuple_value_equal(row, prior);
-        });
-        if (!seen) unique.push_back(std::move(row));
+        if (seen.insert(tuple_row_key(row)).second) unique.push_back(std::move(row));
     }
     rows = std::move(unique);
 }
@@ -8280,6 +8324,83 @@ bool expand_window_functions(QueryExecution& execution, std::string& tail, bool&
     return true;
 }
 
+// SPEED ROUND (2026-12-12, owner card "Go, as planned"): ROLLUP RUNS ITS
+// SOURCE ONCE. Round 2 ran every grouping level as a whole statement, so the
+// FROM / WHERE / joins ran once per level (Q67: 9 levels, 9 four-table joins).
+// expand_group_by_rollup finds the column references the levels need (in the
+// select items, GROUP BY columns, ROLLUP columns, HAVING and GROUPING() args),
+// so the source runs once as `SELECT <refs> FROM ... WHERE ...` into an
+// in-memory relation and each level groups that relation instead. It returns
+// false -- and the caller keeps the per-level path -- whenever the text is not
+// plain enough to be sure: a subquery, an EXTRACT/SUBSTRING ... FROM form, a
+// `*` item, an unqualified name that two qualifiers also use, or a rename
+// that would change an unlabeled expression's printed name.
+struct RollupRef { std::string text; std::string name; };
+
+bool rollup_keyword(const std::string& upper) {
+    static const std::set<std::string> words = {
+        "AND", "OR", "NOT", "NULL", "IS", "IN", "BETWEEN", "LIKE", "ESCAPE", "CASE", "WHEN", "THEN",
+        "ELSE", "END", "AS", "DISTINCT", "ALL", "TRUE", "FALSE", "ASC", "DESC", "NULLS", "FIRST", "LAST",
+        "INTEGER", "INT", "BIGINT", "SMALLINT", "DECIMAL", "NUMERIC", "DOUBLE", "PRECISION", "REAL",
+        "FLOAT", "CHAR", "VARCHAR", "TEXT", "DATE", "INTERVAL", "DAY", "DAYS", "MONTH", "MONTHS", "YEAR",
+        "YEARS", "STRING", "LOGICAL"};
+    return words.count(upper) != 0;
+}
+
+// Calls `visit(start, length, token)` for every column reference in `text`
+// (an identifier or qualifier.identifier outside quotes, not a function name,
+// not a keyword, not part of a number). Returns false on a form it refuses.
+template <class Visit>
+bool scan_rollup_refs(const std::string& text, Visit visit) {
+    const std::string upper = up(text);
+    if (find_kw(upper, "SELECT") != std::string::npos || find_kw(upper, "FROM") != std::string::npos ||
+        find_kw(upper, "OVER") != std::string::npos) return false;
+    char quote = 0;
+    for (std::size_t i = 0; i < text.size();) {
+        const char c = text[i];
+        if (quote) { if (c == quote) quote = 0; ++i; continue; }
+        if (c == '\'' || c == '"') { quote = c; ++i; continue; }
+        const unsigned char uc = static_cast<unsigned char>(c);
+        if (std::isdigit(uc)) {
+            while (i < text.size() && (std::isalnum(static_cast<unsigned char>(text[i])) || text[i] == '.' || text[i] == '_')) ++i;
+            continue;
+        }
+        if (!(std::isalpha(uc) || c == '_')) { ++i; continue; }
+        const std::size_t start = i;
+        auto word_end = [&](std::size_t k) {
+            while (k < text.size() && (std::isalnum(static_cast<unsigned char>(text[k])) || text[k] == '_')) ++k;
+            return k;
+        };
+        std::size_t end = word_end(i);
+        if (end + 1 < text.size() && text[end] == '.' &&
+            (std::isalpha(static_cast<unsigned char>(text[end + 1])) || text[end + 1] == '_'))
+            end = word_end(end + 1);
+        i = end;
+        const std::string token = text.substr(start, end - start);
+        std::size_t next = end;
+        while (next < text.size() && std::isspace(static_cast<unsigned char>(text[next]))) ++next;
+        if (next < text.size() && text[next] == '(') continue;            // function name
+        if (token.find('.') == std::string::npos && rollup_keyword(up(token))) continue;
+        visit(start, end - start, token);
+    }
+    return true;
+}
+
+bool rewrite_rollup_text(std::string& text, const std::map<std::string, std::string>& names) {
+    std::vector<std::pair<std::size_t, std::size_t>> spans;
+    std::vector<std::string> repl;
+    const bool ok = scan_rollup_refs(text, [&](std::size_t at, std::size_t len, const std::string& token) {
+        const auto it = names.find(up(token));
+        if (it == names.end()) return;
+        spans.emplace_back(at, len);
+        repl.push_back(it->second);
+    });
+    if (!ok) return false;
+    for (std::size_t k = spans.size(); k-- > 0;)
+        text = text.substr(0, spans[k].first) + repl[k] + text.substr(spans[k].first + spans[k].second);
+    return true;
+}
+
 // TPC-DS gaps round 2 (owner card "Go, as planned", 2026-12-11; Q05 Q14 Q18
 // Q22 Q77 Q80): GROUP BY [cols,] ROLLUP (a, b, ...) is the standard expansion
 // -- one grouping per prefix of the ROLLUP list, from all of it down to none,
@@ -8384,6 +8505,105 @@ bool expand_group_by_rollup(QueryExecution& execution, std::string& tail, bool& 
         order_limit = order_limit.substr(0, at) + name + order_limit.substr(close + 1);
     }
 
+    // Speed round: run the source once (see scan_rollup_refs above).
+    std::string level_from = from_where;
+    bool source_once = false;
+    {
+        std::vector<std::string> texts;
+        bool plain = true;
+        for (const std::string& raw : split_csv(select_list)) {
+            std::string expr = trim(raw);
+            const std::size_t as_pos = find_kw(expr, "AS");
+            if (as_pos != std::string::npos) expr = trim(expr.substr(0, as_pos));
+            if (expr == "*" || (expr.size() > 2 && expr.compare(expr.size() - 2, 2, ".*") == 0)) plain = false;
+            texts.push_back(expr);
+        }
+        for (const auto& f : fixed) texts.push_back(f);
+        for (const auto& r : rollup) texts.push_back(r);
+        for (const auto& g : grouping_args) texts.push_back(g);
+        if (!having.empty()) texts.push_back(having);
+        // Collect references: upper-cased token -> spelling, grouped by field.
+        std::map<std::string, std::string> spelled;            // UPPER token -> as written
+        std::map<std::string, std::set<std::string>> by_field;  // UPPER field -> UPPER qualifiers ("" = bare)
+        for (const auto& t : texts) {
+            if (!plain) break;
+            plain = scan_rollup_refs(t, [&](std::size_t, std::size_t, const std::string& token) {
+                const std::string u = up(token);
+                spelled.emplace(u, token);
+                const std::size_t dot = u.find('.');
+                by_field[dot == std::string::npos ? u : u.substr(dot + 1)].insert(dot == std::string::npos ? std::string() : u.substr(0, dot));
+            });
+        }
+        std::map<std::string, std::string> names;   // UPPER token -> relation column name
+        std::vector<std::pair<std::string, std::string>> source_items;   // spelling, name
+        for (const auto& [field, quals] : by_field) {
+            if (!plain) break;
+            std::set<std::string> named(quals);
+            named.erase(std::string());
+            if (named.size() > 1 && quals.count(std::string())) { plain = false; break; }
+            if (named.size() <= 1) {
+                const std::string name = "__RS_" + field;
+                const std::string source = named.empty() ? spelled[field] : spelled[*named.begin() + "." + field];
+                source_items.emplace_back(source, name);
+                for (const auto& q : quals) names[q.empty() ? field : q + "." + field] = name;
+            } else {
+                for (const auto& q : named) {
+                    const std::string name = "__RS_" + q + "__" + field;
+                    source_items.emplace_back(spelled[q + "." + field], name);
+                    names[q + "." + field] = name;
+                }
+            }
+        }
+        if (plain) {
+            // Rewrite every text; an unlabeled item keeps its printed name.
+            std::string new_list;
+            for (const std::string& raw : split_csv(select_list)) {
+                std::string expr = trim(raw), label;
+                const std::size_t as_pos = find_kw(expr, "AS");
+                if (as_pos != std::string::npos) { label = trim(expr.substr(as_pos + 2)); expr = trim(expr.substr(0, as_pos)); }
+                std::string out = expr;
+                if (!rewrite_rollup_text(out, names)) { plain = false; break; }
+                if (label.empty() && out != expr) {
+                    if (!is_bare_column(expr)) { plain = false; break; }
+                    label = short_text(expr);
+                }
+                new_list += (new_list.empty() ? "" : ", ") + out + (label.empty() ? std::string() : " AS " + label);
+            }
+            std::vector<std::string> new_fixed = fixed, new_rollup = rollup, new_grouping = grouping_args;
+            std::string new_having = having;
+            for (auto* list : {&new_fixed, &new_rollup, &new_grouping})
+                for (auto& t : *list) if (plain && !rewrite_rollup_text(t, names)) plain = false;
+            if (plain && !new_having.empty() && !rewrite_rollup_text(new_having, names)) plain = false;
+            if (plain) {
+                std::string items;
+                for (const auto& [src, name] : source_items) items += (items.empty() ? "" : ", ") + src + " AS " + name;
+                if (items.empty()) items = "1 AS __RS_ONE";
+                QueryResult source;
+                if (!execute_select_term(execution, "SELECT " + items + " " + from_where, &source) || !source.ok) return false;
+                static std::size_t source_serial = 0;
+                const std::string source_name = "__RSRC" + std::to_string(++source_serial);
+                const std::size_t source_rows = source.rows.size();
+                std::string error;
+                if (!register_relation(execution, source_name, std::move(source), {}, error)) {
+                    diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: GROUP BY ROLLUP: " << error << ".\n";
+                    return false;
+                }
+                diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: GROUP BY ROLLUP source run once -- "
+                    << source_rows << " row(s), " << source_items.size() << " column(s), kept in memory for the levels.\n";
+                select_list = new_list;
+                fixed = std::move(new_fixed);
+                rollup = std::move(new_rollup);
+                grouping_args = std::move(new_grouping);
+                having = new_having;
+                level_from = "FROM " + source_name;
+                source_once = true;
+            }
+        }
+        if (!source_once)
+            diagnostic(execution, DiagnosticCode::Information)
+                << "SQLSEL: GROUP BY ROLLUP source runs per level (the statement is not plain enough to run it once).\n";
+    }
+
     QueryResult combined;
     std::size_t levels = 0;
     for (std::size_t level = rollup.size() + 1; level-- > 0;) {
@@ -8407,7 +8627,7 @@ bool expand_group_by_rollup(QueryExecution& execution, std::string& tail, bool& 
         std::string group_list;
         for (const auto& f : fixed) group_list += (group_list.empty() ? "" : ", ") + f;
         for (std::size_t i = 0; i < level; ++i) group_list += (group_list.empty() ? "" : ", ") + rollup[i];
-        std::string sql = "SELECT " + distinct + items + " " + from_where;
+        std::string sql = "SELECT " + distinct + items + " " + level_from;
         if (!group_list.empty()) sql += " GROUP BY " + group_list;
         if (!having.empty()) sql += " HAVING " + rewrite_grouping(having, level);
         QueryResult part;
@@ -9757,16 +9977,12 @@ bool set_columns_compatible(const QueryResult& left,
     return true;
 }
 
-bool contains_tuple(const std::vector<dottalk::TupleRow>& rows,
-                    const dottalk::TupleRow& candidate) {
-    return std::any_of(rows.begin(), rows.end(), [&](const auto& row) {
-        return tuple_value_equal(row, candidate);
-    });
-}
-
 QueryResult apply_set_operation(QueryResult left,
                                 QueryResult right,
                                 SetOperation op) {
+    // Speed round: hashed row keys (tuple_row_key), first-seen order kept, so
+    // every operation returns the same rows in the same order as the old
+    // pairwise walk did.
     QueryResult result;
     result.ok = true;
     result.columns = left.columns;
@@ -9779,25 +9995,27 @@ QueryResult apply_set_operation(QueryResult left,
         result.rows.reserve(left.rows.size() + right.rows.size());
         for (auto& row : left.rows) append(std::move(row));
         for (auto& row : right.rows) append(std::move(row));
-    } else if (op == SetOperation::UnionDistinct) {
+        return result;
+    }
+    std::unordered_set<std::string> emitted;
+    emitted.reserve((left.rows.size() + right.rows.size()) * 2);
+    if (op == SetOperation::UnionDistinct) {
         for (auto& row : left.rows) {
-            if (!contains_tuple(result.rows, row)) append(std::move(row));
+            if (emitted.insert(tuple_row_key(row)).second) append(std::move(row));
         }
         for (auto& row : right.rows) {
-            if (!contains_tuple(result.rows, row)) append(std::move(row));
+            if (emitted.insert(tuple_row_key(row)).second) append(std::move(row));
         }
-    } else if (op == SetOperation::Intersect) {
-        for (auto& row : left.rows) {
-            if (contains_tuple(right.rows, row) && !contains_tuple(result.rows, row)) {
-                append(std::move(row));
-            }
-        }
-    } else {
-        for (auto& row : left.rows) {
-            if (!contains_tuple(right.rows, row) && !contains_tuple(result.rows, row)) {
-                append(std::move(row));
-            }
-        }
+        return result;
+    }
+    std::unordered_set<std::string> right_keys;
+    right_keys.reserve(right.rows.size() * 2);
+    for (const auto& row : right.rows) right_keys.insert(tuple_row_key(row));
+    const bool keep_matched = (op == SetOperation::Intersect);
+    for (auto& row : left.rows) {
+        std::string key = tuple_row_key(row);
+        if ((right_keys.count(key) != 0) != keep_matched) continue;
+        if (emitted.insert(std::move(key)).second) append(std::move(row));
     }
     return result;
 }
