@@ -31,6 +31,7 @@
 //   TVISION launches ArcticTalk, the same shell as ARCTICTALK and FOXTALK.
 //   The orthogonal command window is FOXTUI.
 //   TVISION USAGE prints usage and does not open the shell.
+//   Without Turbo Vision, TVISION prints link status only.
 //
 // risk:
 //   mutates_table_data: no
@@ -47,8 +48,6 @@
 #include <cctype>
 
 #include "xbase.hpp"
-
-void cmd_FOXTALK(xbase::DbArea&, std::istringstream&);
 
 namespace {
 
@@ -81,5 +80,16 @@ void cmd_TVISION(xbase::DbArea& area, std::istringstream& args) {
         }
     }
 
+#if DOTTALK_TV_AVAILABLE
+    // cmd_FOXTALK lives in the Turbo Vision library. A lean build does not link it.
+    void cmd_FOXTALK(xbase::DbArea&, std::istringstream&);
     cmd_FOXTALK(area, args);
+#else
+    (void)area;
+    (void)args;
+    std::cout
+        << "Turbo Vision (TUI) is not linked in this build.\n"
+        << "TVISION is present so the command resolves.\n"
+        << "Rebuild with Turbo Vision enabled to launch ArcticTalk.\n";
+#endif
 }
