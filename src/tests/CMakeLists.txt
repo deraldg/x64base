@@ -887,3 +887,18 @@ file(WRITE "${CMAKE_BINARY_DIR}/test_targets.txt" "${_dottalk_test_target_text}\
 message(STATUS
   "src/tests: ${_dottalk_test_executable_count} test executable(s) written to "
   "${CMAKE_BINARY_DIR}/test_targets.txt for build.ps1.")
+
+# ---- OI-088 bulk append: byte-identical to the per-row append (2026-12-12) ---
+# IMPORTSQL's bulk path (DbArea::bulkAppendBegin/StageRow/CommitRow/End) must
+# write exactly the bytes appendBlank + set + writeCurrent writes: x64, dBase and
+# VFP (NULL bitmap, Varchar) fixtures, several chunks and a remainder.
+if(TARGET xbase)
+  add_executable(dottalkpp_bulk_append_identical_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/test_bulk_append_identical.cpp
+  )
+  target_link_libraries(dottalkpp_bulk_append_identical_test PRIVATE xbase memo)
+  target_include_directories(dottalkpp_bulk_append_identical_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_compile_definitions(dottalkpp_bulk_append_identical_test
+    PRIVATE BULK_FIXTURE_ROOT="${CMAKE_SOURCE_DIR}")
+  add_test(NAME dottalkpp_bulk_append_identical_test COMMAND dottalkpp_bulk_append_identical_test)
+endif()
