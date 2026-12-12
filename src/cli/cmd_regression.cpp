@@ -211,6 +211,7 @@ enum class RegressionValidator {
     SqlselCommaJoinV1,
     SqlselSubqueryFilterV1,
     SqlselSubqueryBoolV1,
+    SqlselDsRound2V1,
     SqlselDmlNullV1,
     NullConvertV1,
     NullIndexV1,
@@ -370,7 +371,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 126> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 127> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -977,7 +978,7 @@ constexpr std::array<RegressionSpec, 126> kRegressionSpecs{{
     {
         "SQLSEL_COMMA_JOIN",
         "sqlsel_comma_join_regression.dts",
-        "TPC-DS gaps round 1 (2026-12-11; owner card \"Structural check, 2-round tag\"): comma joins and the early structural check. FROM a, b, c WHERE ... is rewritten to INNER JOINs: a WHERE term of the form column = column between two FROM items becomes their join condition (qualified, so the join buckets on it); every other term, single-table filters included, stays where it was, and the full WHERE still decides every row. Items are taken plain tables first in FROM order, each next item being the first one an equality reaches; an item with no equality at all joins ON 1 = 1, a true cross product as SQL defines it, and prints one line with the row combinations. A comma item may be a WITH name, a derived table or a JOIN chain of its own. Before any WITH body or derived table runs, a WHERE the expression compiler cannot parse and GROUP BY ROLLUP / CUBE / GROUPING SETS are refused with nothing evaluated (TPC-DS refusals fell from a mean of seconds to milliseconds). LEFT / RIGHT / FULL OUTER JOIN is read as LEFT / RIGHT / FULL JOIN (OUTER is a noise word). Twelve SQLsel row sets over four SANDBOX x64 tables are compared in order with an in-run SQLite oracle: aliases, unqualified unique names, three and four items listed out of join order, an intentional cross product (no WHERE), a cross product narrowed by a non-equality, a reversed parenthesized equality with an OR, a LEFT JOIN chain as an item (also spelled LEFT OUTER JOIN with a parenthesized ON, no aliases), a WITH name and a derived table as items, and COUNT(*). Three refusals: a WHERE that does not compile (its WITH body never runs), GROUP BY ROLLUP, and RIGHT JOIN inside a comma item. Self-erasing SANDBOX fixtures; mints no catalog rows. Explicit-run pending soak.",
+        "TPC-DS gaps round 1 (2026-12-11; owner card \"Structural check, 2-round tag\"): comma joins and the early structural check. FROM a, b, c WHERE ... is rewritten to INNER JOINs: a WHERE term of the form column = column between two FROM items becomes their join condition (qualified, so the join buckets on it); every other term, single-table filters included, stays where it was, and the full WHERE still decides every row. Items are taken plain tables first in FROM order, each next item being the first one an equality reaches; an item with no equality at all joins ON 1 = 1, a true cross product as SQL defines it, and prints one line with the row combinations. A comma item may be a WITH name, a derived table or a JOIN chain of its own. Before any WITH body or derived table runs, a WHERE the expression compiler cannot parse and GROUP BY ROLLUP / CUBE / GROUPING SETS are refused with nothing evaluated (TPC-DS refusals fell from a mean of seconds to milliseconds). LEFT / RIGHT / FULL OUTER JOIN is read as LEFT / RIGHT / FULL JOIN (OUTER is a noise word). Twelve SQLsel row sets over four SANDBOX x64 tables are compared in order with an in-run SQLite oracle: aliases, unqualified unique names, three and four items listed out of join order, an intentional cross product (no WHERE), a cross product narrowed by a non-equality, a reversed parenthesized equality with an OR, a LEFT JOIN chain as an item (also spelled LEFT OUTER JOIN with a parenthesized ON, no aliases), a WITH name and a derived table as items, and COUNT(*). Three refusals: a WHERE that does not compile (its WITH body never runs), GROUP BY CUBE (GROUP BY ROLLUP until TPC-DS round 2, which runs it), and RIGHT JOIN inside a comma item. Self-erasing SANDBOX fixtures; mints no catalog rows. Explicit-run pending soak.",
         false,
         false,
         RegressionValidator::SqlselCommaJoinV1
@@ -997,6 +998,14 @@ constexpr std::array<RegressionSpec, 126> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::SqlselSubqueryBoolV1
+    },
+    {
+        "SQLSEL_DS_ROUND2",
+        "sqlsel_ds_round2_regression.dts",
+        "TPC-DS gaps round 2 (2026-12-11; owner card \"Go, as planned\"): CAST(x AS DATE / DECIMAL(p,s) / INT and the other integer names / DOUBLE / VARCHAR ...) in any expression (DATE over an ISO literal is a date; DECIMAL rounds to its scale and INT to a whole number, half away from zero; the text types pass the value through; any other type is refused), SUBSTRING as SUBSTR, quoted select aliases (AS \"two words\"), * and alias.* beside other select items, GROUP BY ROLLUP (a, b) with fixed columns before it (each level runs as its own GROUP BY, rolled-up columns are NULL, GROUPING(col) is 1 where col is rolled up, also in ORDER BY), ORDER BY a column under its select alias or a column the select list does not carry, NULL AS col in a grouped list, uncorrelated scalar subqueries in the select list run once, a correlated EXISTS over a comma join, STDDEV_SAMP / STDDEV / VAR_SAMP / VARIANCE, and a LEFT JOIN on two unqualified ON conditions in parentheses (now hashed). Sixteen SQLsel row sets over three SANDBOX x64 tables are compared in order with an in-run SQLite oracle (SQLite has no ROLLUP or STDDEV, so the oracle text writes them out; computed numeric columns print six decimals, so the oracle uses printf). The validator pins three ROLLUP runs and one select-list scalar run. Three refusals: GROUP BY CUBE, GROUP BY GROUPING SETS, CAST to an unknown type. Self-erasing SANDBOX fixtures; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselDsRound2V1
     },
     {
         "SQLSEL_DML_NULL",
@@ -1657,7 +1666,7 @@ const RegressionGroup kRegressionGroups[] = {
      "INDEX_X32 INDEX_X64 X64_METRICS SQLSEL_BUFFER_VIS NULLASSERT VARCHARRESET",
      "x32/x64 index fixtures and SQL buffer fixtures; no child processes."},
     {"SQL_QUERY", "mode routing -> select -> joins -> equivalent execution paths",
-     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_COMMA_JOIN SQLSEL_SUBQUERY_FILTER SQLSEL_SUBQUERY_BOOL SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
+     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_COMMA_JOIN SQLSEL_SUBQUERY_FILTER SQLSEL_SUBQUERY_BOOL SQLSEL_DS_ROUND2 SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
      "SQL scripts create SANDBOX fixtures; SQLite oracle supplied by the engine."},
     {"SQL_DML", "SQL mutations -> transactions -> index maintenance -> read visibility",
      "SQLSEL_DML SQLSEL_BUFFER_VIS INDEX_X64 NULLASSERT",
@@ -3643,7 +3652,7 @@ bool validate_sqlsel_comma_join(const std::string& transcript)
     }
     static constexpr std::array<const char*, 3> refusals{{
         "SQLSEL: could not compile the WHERE predicate: c.CID = t.CID AND c.CID IN [1, 2]",
-        "SQLSEL: GROUP BY ROLLUP is not supported; GROUP BY takes a list of columns or expressions.",
+        "SQLSEL: GROUP BY CUBE is not supported; GROUP BY takes a list of columns or expressions.",
         "SQLSEL: comma join item 'CJ_C AS c RIGHT JOIN CJ_O AS o ON c.CID = o.CID': multi-join chains",
     }};
     for (const char* refusal : refusals) {
@@ -3696,6 +3705,42 @@ bool validate_sqlsel_subquery_filter(const std::string& transcript)
     }
     std::cout << "SQLSEL_SUBQUERY_FILTER: PASS -- 16/16 ordered row sets equal SQLite; 9 IN answers and 4 scalar "
                  "answers written into the WHERE; correlated arms per row; 2 refusals.\n";
+    return true;
+}
+
+// TPC-DS gaps round 2 (2026-12-11): CAST, ROLLUP, STDDEV, aliases, *, hidden ORDER BY keys.
+bool validate_sqlsel_ds_round2(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 16> pairs{{
+        {"R2-S01", "R2-O01", false}, {"R2-S02", "R2-O02", false}, {"R2-S03", "R2-O03", false},
+        {"R2-S04", "R2-O04", false}, {"R2-S05", "R2-O05", false}, {"R2-S06", "R2-O06", false},
+        {"R2-S07", "R2-O07", false}, {"R2-S08", "R2-O08", false}, {"R2-S09", "R2-O09", false},
+        {"R2-S10", "R2-O10", false}, {"R2-S11", "R2-O11", false}, {"R2-S12", "R2-O12", false},
+        {"R2-S13", "R2-O13", false}, {"R2-S14", "R2-O14", false}, {"R2-S15", "R2-O15", false},
+        {"R2-S16", "R2-O16", false},
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_DS_ROUND2", pairs)) return false;
+    const auto rollups = transcript_count(transcript, "SQLSEL: GROUP BY ROLLUP -- ");
+    const auto scalars = transcript_count(transcript,
+        "SQLSEL: 3 scalar subquery(ies) in the select list run once, values written in.");
+    if (rollups != 3 || scalars != 1) {
+        std::cout << "SQLSEL_DS_ROUND2: FAIL -- expected 3 ROLLUP runs and 1 select-list scalar run; got "
+                  << rollups << "/" << scalars << ".\n";
+        return false;
+    }
+    static constexpr std::array<const char*, 3> refusals{{
+        "SQLSEL: GROUP BY CUBE is not supported",
+        "SQLSEL: GROUP BY GROUPING is not supported",
+        "(CAST to BLOB is not supported)",
+    }};
+    for (const char* refusal : refusals) {
+        if (transcript_count(transcript, refusal) != 1) {
+            std::cout << "SQLSEL_DS_ROUND2: FAIL -- expected the refusal once: " << refusal << "\n";
+            return false;
+        }
+    }
+    std::cout << "SQLSEL_DS_ROUND2: PASS -- 16/16 ordered row sets equal SQLite; 3 ROLLUP runs, "
+                 "1 select-list scalar run; 3 refusals.\n";
     return true;
 }
 
@@ -6910,6 +6955,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_comma_join(transcript);
         case RegressionValidator::SqlselSubqueryFilterV1:
             return validate_sqlsel_subquery_filter(transcript);
+        case RegressionValidator::SqlselDsRound2V1:
+            return validate_sqlsel_ds_round2(transcript);
         case RegressionValidator::SqlselSubqueryBoolV1:
             return validate_sqlsel_subquery_bool(transcript);
         case RegressionValidator::SqlselDmlNullV1:

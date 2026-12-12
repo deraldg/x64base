@@ -596,10 +596,9 @@ def oracle(a, bundle: Path = BUNDLE, dbname: str = "tpch.duckdb", queries=None) 
             else:
                 ngap += 1
                 # TPC-DS round 1 (owner card 2026-12-11, "2-round tag"): the engine's own refusal
-                # is the measured first wall and leads; the hand-written label follows as what was
-                # expected on 2026-12-10, for this round and the next, then the labels go.
-                needs = "" if expect == "maybe" else f" [expected (2026-12-10): {expect}]"
-                report.append(f"GAP  {qid} {title}: engine {have}{needs}"
+                # is the measured first wall. The hand-written "expected" label followed it for
+                # rounds 1 and 2 and is gone from round 2 on (2026-12-11).
+                report.append(f"GAP  {qid} {title}: engine {have}"
                               + (f"; engine {per_query[qid] * 1000:.0f} ms" if qid in per_query else "")
                               + in_session(qid))
             continue
