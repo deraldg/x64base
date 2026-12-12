@@ -68,14 +68,37 @@ def nkey(s: str) -> str:
     return re.sub(r"[^a-z0-9]", "", s.lower())
 
 
-def find_flat(flat: Path, table: str) -> Path:
+# Tables EGenLoader writes NO file for, because the specification starts them empty (TRADE_REQUEST
+# holds pending limit orders, created only while transactions run; measured 2026-12-12, EGen v1.14.0
+# on Grimwood: no TradeRequest.txt). A missing file for one of these loads as an empty table.
+EMPTY_AT_LOAD = {"trade_request"}
+
+
+def find_flat(flat: Path, table: str):
+    """The table's flat file, or None when it is missing and the table starts empty (EMPTY_AT_LOAD)."""
     want = nkey(table)
     hits = [p for p in flat.iterdir() if p.is_file() and p.suffix.lower() in (".txt", ".dat", ".csv")
             and nkey(p.stem) == want]
-    if len(hits) != 1:
-        raise SystemExit(f"flat file for {table}: expected one file named like '{table}.txt' in {flat}, found "
-                         f"{[h.name for h in hits] or 'none'}")
-    return hits[0]
+    if len(hits) == 1:
+        return hits[0]
+    if not hits and table in EMPTY_AT_LOAD:
+        return None
+    raise SystemExit(f"flat file for {table}: expected one file named like '{table}.txt' in {flat}, found "
+                     f"{[h.name for h in hits] or 'none'}")
+
+
+def check_flat_names(flat: Path):
+    """Name every missing or unexpected flat file at once, before any load work."""
+    files = sorted(p.name for p in flat.iterdir() if p.is_file())
+    keys = {nkey(Path(f).stem): f for f in files}
+    missing = [t for t in S.TABLES if nkey(t) not in keys and t not in EMPTY_AT_LOAD]
+    known = {nkey(t) for t in S.TABLES} | {nkey(Path(STANDIN_MARK).stem)}
+    extra = [f for f in files if nkey(Path(f).stem) not in known]
+    if extra:
+        print(f"FLAT FILES NOT LOADED (no table in the bundle): {', '.join(extra)}")
+    if missing:
+        raise SystemExit(f"flat files missing for {len(missing)} table(s): {', '.join(missing)}. "
+                         f"Files in {flat}: {', '.join(files) or 'none'}")
 
 
 # ---------------------------------------------------------------- load
@@ -126,9 +149,14 @@ def load(a) -> int:
                 "deviations": ["date-time values cut to whole seconds on both sides (x64 T holds whole seconds)",
                                "NEWS_ITEM.NI_ITEM (LOB) not loaded; Security-Detail runs with access_lob_flag = 0"],
                 "tables": {}}
+    check_flat_names(flat)
     for t in S.TABLES:
         src = find_flat(flat, t)
         fc = S.flat_cols(t)
+        if src is None:
+            src = run / "feed" / f"{t}.empty.txt"
+            src.write_bytes(b"")
+            contract["deviations"].append(f"{t}: no flat file from EGen (empty at load), loaded empty")
         with src.open("rb") as fh:
             first = fh.readline().decode("utf-8", "replace").rstrip("\r\n")
         cols = list(fc)
