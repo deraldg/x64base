@@ -220,6 +220,51 @@ predicate shape (Q06), an ORDER BY ordinal on the plain path (Q74: `ORDER BY 1, 
 parenthesized set operation as a derived table (Q87). Window functions are the next round, if the
 owner agrees.
 
+## TPC-DS gaps round 3 (2026-12-12, owner card "Go, as planned")
+
+Plan: `TPCDS_ROUND3_PLAN_V1.md` in the project files. Engine changes (details in dev-42):
+
+- **Window functions.** `RANK`, `DENSE_RANK`, `ROW_NUMBER`, `SUM`, `AVG`, `MIN`, `MAX` and
+  `COUNT` with `OVER (PARTITION BY ... ORDER BY ...)`, the default frame or `ROWS/RANGE BETWEEN
+  UNBOUNDED PRECEDING AND CURRENT ROW`. The statement runs without its window items into an
+  intermediate result, each window sorts that result by partition and order keys and adds one
+  column, and the outer select, ORDER BY and LIMIT run over it. A window over a grouped query (and
+  over ROLLUP, with `GROUPING()` in ORDER BY) works. LAG/LEAD, sliding frames, CUBE and GROUPING
+  SETS are refused by name.
+- **RIGHT and FULL JOIN of WITH names or derived tables** (Q51, Q97): a two-table RIGHT/FULL join
+  now goes through the multi-join path, which keeps unmatched rows of either side. A relation now
+  stores an unmatched column as NULL.
+- **Small items.** Spaces after a qualifier dot (`a. col`, Q57); `ORDER BY 1, 1, 1` (Q74); a
+  parenthesized set operation as a derived table or statement operand (Q87); `n * (SELECT agg ...)`
+  as a subquery predicate (Q06); a CASE key in ORDER BY (Q36, Q70, Q86); SUM over an empty source
+  typed as a number (Q49).
+- **Report.** Every standard text is now "run" (`STANDARD_RUN` = 1..99): a refusal of any of them
+  is a FAIL.
+- Spec `SQLSEL_WINDOW` (16 row sets against SQLite, three refusals).
+
+Cloud, Grimwood's own dsdgen feeds at SF 0.01, in-session query time only:
+
+| | round 2 | round 3 |
+|---|---|---|
+| TPC-DS pass / fail / gap | 80 / 1 / 19 | 99 / 1 / 0 (27 passes empty on both sides) |
+| answered queries | 51.2 s (81 queries) | 84.7 s (100 queries); DuckDB 1.2 s |
+| TPC-H | 23 / 0 / 0 (3.1 s) | 23 / 0 / 0 (3.8 s) |
+
+The one FAIL is again Q78 and belongs to the cloud stand-in (its DuckDB schema types the item keys
+as VARCHAR); Grimwood's real DuckDB passed Q78 in round 2.
+
+Timing, the four questions. Slowest engine statements: Q75 8.1 s, Q14 7.8 s, Q67 4.9 s, Q70 3.5 s,
+Q78 3.1 s, Q95 2.7 s, Q23 2.7 s. Why slower than DuckDB (5 to 20 ms each): the newly answered
+queries are window queries over grouped multi-way joins; the engine materializes the whole grouped
+result as text-keyed rows, then sorts it once per window, one core, while DuckDB streams column
+batches through a single sort shared by windows with the same partition. Can it be fixed: Q67
+(ROLLUP of eight levels, then RANK) and Q70 (a window inside a subquery) spend most of their time
+before the window step, in the grouping. Can it be improved: windows with the same PARTITION BY and
+ORDER BY could share one sort, and Q14 / Q75 still read the same sales tables several times (the
+"shared read" idea from round 2). Why others are better: vectorized, multi-core, plan-shared sorts;
+the engine is row-at-a-time by design, a teaching point rather than a bug. Speed is a separate
+round, if the owner agrees.
+
 ## Findings
 
 - Q72 was held until the join speed round (branch claude/sqlsel-join-speed-round): the oracle never

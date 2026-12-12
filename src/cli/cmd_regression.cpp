@@ -212,6 +212,7 @@ enum class RegressionValidator {
     SqlselSubqueryFilterV1,
     SqlselSubqueryBoolV1,
     SqlselDsRound2V1,
+    SqlselWindowV1,
     SqlselDmlNullV1,
     NullConvertV1,
     NullIndexV1,
@@ -371,7 +372,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 127> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 128> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1006,6 +1007,14 @@ constexpr std::array<RegressionSpec, 127> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::SqlselDsRound2V1
+    },
+    {
+        "SQLSEL_WINDOW",
+        "sqlsel_window_regression.dts",
+        "TPC-DS gaps round 3 (2026-12-12; owner card \"Go, as planned\"): window functions. RANK, DENSE_RANK, ROW_NUMBER, and SUM / AVG / MIN / MAX / COUNT with OVER ([PARTITION BY ...] [ORDER BY ...]) and the default frame (with ORDER BY, the partition start through the current row and its peers) or ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW. A window runs after WHERE, GROUP BY / ROLLUP and HAVING: its argument, partition and order expressions are hidden columns of an inner statement (so SUM(SUM(x)) OVER reads the grouped sum and GROUPING() works under ROLLUP), the inner result is kept in memory, one pass per window writes its column, and the outer statement applies ORDER BY and LIMIT. Also pinned: a single RIGHT / FULL JOIN with a WITH name or derived table (unmatched rows of both sides kept), parenthesized set-operation operands as a derived table, a numeric factor outside a correlated scalar subquery, ORDER BY a position over a join, and 'alias. column' with a space. Sixteen SQLsel row sets over two SANDBOX x64 tables are compared in order with an in-run SQLite oracle. The validator pins twelve window runs and one ROLLUP run. Three refusals: LAG, a sliding ROWS frame, a window in WHERE. Self-erasing SANDBOX fixtures; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselWindowV1
     },
     {
         "SQLSEL_DML_NULL",
@@ -1666,7 +1675,7 @@ const RegressionGroup kRegressionGroups[] = {
      "INDEX_X32 INDEX_X64 X64_METRICS SQLSEL_BUFFER_VIS NULLASSERT VARCHARRESET",
      "x32/x64 index fixtures and SQL buffer fixtures; no child processes."},
     {"SQL_QUERY", "mode routing -> select -> joins -> equivalent execution paths",
-     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_COMMA_JOIN SQLSEL_SUBQUERY_FILTER SQLSEL_SUBQUERY_BOOL SQLSEL_DS_ROUND2 SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
+     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_COMMA_JOIN SQLSEL_SUBQUERY_FILTER SQLSEL_SUBQUERY_BOOL SQLSEL_DS_ROUND2 SQLSEL_WINDOW SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
      "SQL scripts create SANDBOX fixtures; SQLite oracle supplied by the engine."},
     {"SQL_DML", "SQL mutations -> transactions -> index maintenance -> read visibility",
      "SQLSEL_DML SQLSEL_BUFFER_VIS INDEX_X64 NULLASSERT",
@@ -3741,6 +3750,41 @@ bool validate_sqlsel_ds_round2(const std::string& transcript)
     }
     std::cout << "SQLSEL_DS_ROUND2: PASS -- 16/16 ordered row sets equal SQLite; 3 ROLLUP runs, "
                  "1 select-list scalar run; 3 refusals.\n";
+    return true;
+}
+
+// TPC-DS gaps round 3 (2026-12-12): window functions, FULL JOIN over relations.
+bool validate_sqlsel_window(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 16> pairs{{
+        {"WF-S01", "WF-O01", false}, {"WF-S02", "WF-O02", false}, {"WF-S03", "WF-O03", false},
+        {"WF-S04", "WF-O04", false}, {"WF-S05", "WF-O05", false}, {"WF-S06", "WF-O06", false},
+        {"WF-S07", "WF-O07", false}, {"WF-S08", "WF-O08", false}, {"WF-S09", "WF-O09", false},
+        {"WF-S10", "WF-O10", false}, {"WF-S11", "WF-O11", false}, {"WF-S12", "WF-O12", false},
+        {"WF-S13", "WF-O13", false}, {"WF-S14", "WF-O14", false}, {"WF-S15", "WF-O15", false},
+        {"WF-S16", "WF-O16", false},
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_WINDOW", pairs)) return false;
+    const auto windows = transcript_count(transcript, "SQLSEL: window functions -- ");
+    const auto rollups = transcript_count(transcript, "SQLSEL: GROUP BY ROLLUP -- ");
+    if (windows != 12 || rollups != 1) {
+        std::cout << "SQLSEL_WINDOW: FAIL -- expected 12 window runs and 1 ROLLUP run; got "
+                  << windows << "/" << rollups << ".\n";
+        return false;
+    }
+    static constexpr std::array<const char*, 3> refusals{{
+        "SQLSEL: window function LAG is not supported",
+        "SQLSEL: window frame 'ROWS BETWEEN 1 PRECEDING AND CURRENT ROW' is not supported",
+        "SQLSEL: could not compile the WHERE predicate: RANK() OVER (ORDER BY QTY) = 1",
+    }};
+    for (const char* refusal : refusals) {
+        if (transcript_count(transcript, refusal) != 1) {
+            std::cout << "SQLSEL_WINDOW: FAIL -- expected the refusal once: " << refusal << "\n";
+            return false;
+        }
+    }
+    std::cout << "SQLSEL_WINDOW: PASS -- 16/16 ordered row sets equal SQLite; 12 window runs, "
+                 "1 ROLLUP run; 3 refusals.\n";
     return true;
 }
 
@@ -6957,6 +7001,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_subquery_filter(transcript);
         case RegressionValidator::SqlselDsRound2V1:
             return validate_sqlsel_ds_round2(transcript);
+        case RegressionValidator::SqlselWindowV1:
+            return validate_sqlsel_window(transcript);
         case RegressionValidator::SqlselSubqueryBoolV1:
             return validate_sqlsel_subquery_bool(transcript);
         case RegressionValidator::SqlselDmlNullV1:

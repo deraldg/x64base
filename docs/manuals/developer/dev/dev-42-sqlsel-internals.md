@@ -212,6 +212,37 @@ NULL either way).
 - **Joins**: a two-table ON written unqualified, or wrapped in parentheses
   (`unwrap_parens`), now buckets (TPC-DS Q05's LEFT JOIN: 30 s -> 0.26 s).
 
+### TPC-DS round 3 additions (2026-12-12)
+
+- **Window functions** (`expand_window_functions`, run before
+  `expand_group_by_rollup`): each `<func>(...) OVER (...)` in the select list
+  is cut out; its argument, PARTITION BY expressions and ORDER BY keys become
+  hidden columns of an inner statement (`__W<i>_A`, `_P<k>`, `_O<k>`;
+  aggregates left in the item become `__A<k>`, GROUPING() calls in the outer
+  ORDER BY `__G<k>`, ORDER BY columns the select list lacks `__K<k>`). The
+  inner statement (FROM through HAVING) runs once into a relation; one pass
+  per window sorts row positions by partition then order keys (the shared
+  ORDER BY comparator) and writes the column: RANK, DENSE_RANK, ROW_NUMBER,
+  SUM / AVG / MIN / MAX / COUNT over the whole partition (no ORDER BY), through
+  the current row's peers (default frame) or through the current row (`ROWS
+  BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`). The outer statement selects
+  the visible items from the relation with the original ORDER BY and LIMIT.
+  LAG / LEAD / NTILE, other frames and named windows are refused by name.
+- **RIGHT / FULL JOIN over a relation**: a single RIGHT or FULL stage runs in
+  the lean multi-join executor (`run_lean_stages` keeps unmatched right rows
+  with an absent left side); both sides are optional, so neither is pushed
+  down. Longer chains and comma items still refuse RIGHT / FULL.
+- **A relation holds values**: `register_relation` turns produced-absent
+  cells (an outer-join miss, printed `<UNMATCHED>` by the join itself) into SQL
+  NULL.
+- **Small items**: `squeeze_qualifier_spaces` (`v1. cc_name`, Q57);
+  ORDER BY a position routes to the expression projection (Q74);
+  `unwrap_setop_operands` drops parentheses around plain SELECT operands of a
+  set operation used as a derived table (Q87); `fold_factor_into_subquery`
+  writes `n * (SELECT agg ...)` as `(SELECT n * agg ...)` (Q06, Q44); CASE is
+  an ORDER BY expression key; an aggregate over an empty computed column does
+  not refuse on type in the expression paths either (Q49).
+
 ### Set operations
 
 `apply_set_operation` (`:4383`). INTERSECT binds tighter than UNION and EXCEPT
@@ -519,9 +550,10 @@ re-anchored to `13cde100c` by this chapter's commit.
 | Statements | SELECT (keyword optional), INSERT, UPDATE, DELETE, BEGIN [TRANSACTION], COMMIT, ROLLBACK | BEGIN outside SQL mode | DDL, `INSERT ... SELECT`, parameter markers |
 | Select list | `*` and `alias.*` (alone or beside other items), columns, `t.col`, typed expressions with `AS` (also `AS "quoted"`), DISTINCT, uncorrelated scalar subqueries (run once) | | |
 | FROM | one open table, alias; joins below | a table not OPEN | `workspace.table`, quoted identifiers |
-| Joins | two-table INNER/LEFT/RIGHT/FULL/CROSS; INNER/LEFT/CROSS chains; composite ON | RIGHT/FULL in a chain; RIGHT/FULL over staged rows | |
+| Joins | two-table INNER/LEFT/RIGHT/FULL/CROSS (also over a derived table or WITH name); INNER/LEFT/CROSS chains; composite ON | RIGHT/FULL in a chain or comma item; RIGHT/FULL over staged rows | |
 | WHERE | three-valued; IS [NOT] NULL, CASE, COALESCE/NVL/IFNULL, LIKE, BETWEEN, INLIST, CAST (DATE, DECIMAL, integer, floating and text types), SUBSTRING and the xBase function library | CAST to any other type | |
-| Grouping | GROUP BY, HAVING, COUNT/SUM/AVG/MIN/MAX/STDDEV_SAMP/VAR_SAMP over a column or expression; GROUP BY ROLLUP with GROUPING() | `SUM(*)` and the like; unsupported aggregates; CUBE; GROUPING SETS | window functions (`OVER`) |
+| Grouping | GROUP BY, HAVING, COUNT/SUM/AVG/MIN/MAX/STDDEV_SAMP/VAR_SAMP over a column or expression; GROUP BY ROLLUP with GROUPING() | `SUM(*)` and the like; unsupported aggregates; CUBE; GROUPING SETS | |
+| Windows | RANK, DENSE_RANK, ROW_NUMBER, SUM/AVG/MIN/MAX/COUNT OVER ([PARTITION BY] [ORDER BY]), default frame or ROWS UNBOUNDED PRECEDING to CURRENT ROW; over GROUP BY and ROLLUP | LAG/LEAD/NTILE and other functions; other frames; a window in WHERE | named WINDOW clauses |
 | Ordering | ORDER BY multi-key, ASC/DESC, NULLS FIRST/LAST; LIMIT | ORDER BY or LIMIT on a set expression | OFFSET, TOP |
 | Sets | UNION [ALL], INTERSECT, EXCEPT | INTERSECT ALL; mismatched operands | |
 | Subqueries | scalar, IN, NOT IN, EXISTS, NOT EXISTS, correlated or not, over one table or a join; correlated aggregates by grouped lookup | an aggregate correlated by anything but `<inner> = <outer>` | |
@@ -557,7 +589,9 @@ subquery left alone, and two refusals. `SQLSEL_DS_ROUND2` (16 row sets,
 (all levels, a fixed column, GROUPING), ORDER BY by alias and by an unselected
 column, NULL AS col, select-list scalar subqueries, EXISTS over a comma join,
 STDDEV_SAMP and an unqualified parenthesized LEFT JOIN ON; three refusals
-(CUBE, GROUPING SETS, CAST AS BLOB).
+(CUBE, GROUPING SETS, CAST AS BLOB). `SQLSEL_WINDOW` (16 row sets,
+2026-12-12) pins the window functions, FULL JOIN of two WITH results and the
+round 3 small items; three refusals (LAG, a sliding frame, a window in WHERE).
 
 **ctests.** `dottalkpp_sqlsel_statement_result_seam_test` (WM-2: kinds,
 affected counts and SQLSTATEs from the real CLI) and `odbc_standalone_sqlsel`
