@@ -31,6 +31,7 @@ trademark of the 1EdTech(R) Consortium, Inc. (1edtech.org).
 cd /mnt/d/code/ccode
 bash labtalk/lti/sandbox/moodle_sandbox.sh up       # first run ~2 min + image pulls
 bash labtalk/lti/sandbox/moodle_sandbox.sh seed     # course LTI101, 1 teacher, 2 students
+bash labtalk/lti/sandbox/moodle_sandbox.sh ws-token # read-only web service + token for lti_student1
 bash labtalk/lti/sandbox/moodle_sandbox.sh status
 bash labtalk/lti/sandbox/moodle_sandbox.sh stop     # keeps the site
 bash labtalk/lti/sandbox/moodle_sandbox.sh down     # removes containers: site database is gone
@@ -69,3 +70,19 @@ through LTI launches, or through the admin's "Log in as".
 - Docker Hub answered 429 (rate limit) once from the cloud. A retry worked.
 - Under `set -o pipefail`, a `tr </dev/urandom | head` pipeline dies with
   SIGPIPE (exit 141). The password generator now reads a fixed number of bytes.
+
+## Read-only web service (`ws-token`)
+
+`ws-token` (script `ws_readonly_sandbox.php`, idempotent) makes this sandbox
+the LabTalk LMS lane's dev Moodle. It turns on web services and REST, creates
+the service `x64base_readonly` with six read functions only, authorises
+`lti_student1`, adds one fake graded assignment to LTI101, and writes that
+student's token to 0600 files outside the repo (see `labtalk/campus/README.md`).
+The LabTalk probe `src/labtalk/lms/moodle_probe.py` reads it. Writes are
+refused twice: by the probe's allow-list, and by Moodle, because the service
+holds no write function. Proof:
+`labtalk/proofs/runs/20261211_183323_campus_spine_moodle_readonly_cloud.txt`.
+
+The sandbox is listed on the campus spine as `moodle_sandbox`
+(`labtalk/registries/campus_services.yaml`); on Windows,
+`.\campus.ps1 up moodle_sandbox` starts it in a window that keeps WSL alive.

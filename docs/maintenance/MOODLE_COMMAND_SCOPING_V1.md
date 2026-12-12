@@ -181,7 +181,7 @@ that, the 7 site-page gates apply as written.
 // usage:
 //   MOODLE USAGE
 //   MOODLE STATUS
-//   MOODLE SITE <https-url>
+//   MOODLE SITE <url>
 //   MOODLE TOKEN SET
 //   MOODLE TOKEN CLEAR
 //   MOODLE PROBE
@@ -208,7 +208,7 @@ that, the 7 site-page gates apply as written.
 //   MOODLE TOKEN SET reads the token with a no-echo prompt (same prompt as USER login).
 //   Get the token from Moodle: user menu > Preferences > Security keys.
 //   The token is stored DPAPI-encrypted under %LOCALAPPDATA%\x64base\moodle\.
-//   Only HTTPS sites are accepted.
+//   Only HTTPS sites are accepted, except plain http on a loopback host (the local sandbox).
 //   If the site has web services or the mobile service turned off, PROBE says so;
 //   use a local moodle-docker sandbox instead.
 //   CALL refuses function names that are not read-only (get/search) in phase 1.
@@ -239,6 +239,11 @@ count from the LMS lane.
 2. `authorize_external_process("MOODLE", true)` -> `DOTTALK_ALLOW_HOST_COMMANDS=1`
    and `DOTTALK_ALLOW_NETWORK=1`.
 3. HTTPS only; certificate errors are fatal (no "ignore cert" switch).
+   One exception (owner "go" 2026-12-11 PT): plain `http://` is accepted
+   when the host is loopback (`localhost`, `127.0.0.1`, `::1`), because the
+   local sandbox (section 8, `labtalk/lti/sandbox`) serves
+   `http://localhost:8000` and never leaves the machine. Any other http URL
+   is refused.
 4. Function allow-list from the registry; CALL limited to read names.
 5. selfdoc event per network call: verb, wsfunction, site slug, HTTP status,
    row count. Never the token, never row contents.
@@ -282,6 +287,12 @@ count from the LMS lane.
 - **M-j** Moodle 5.3 new REST API (scoped personal tokens): watch, not phase 1.
   [Later]
 - **M-k** Sandbox = moodle-docker in WSL; spec MOODLERO opt-in. [Adopt]
+  Built: `labtalk/lti/sandbox` (AIF-194 L0), and `moodle_sandbox.sh ws-token`
+  sets up the read-only service `x64base_readonly` for `lti_student1`. The
+  LabTalk read-only probe `src/labtalk/lms/moodle_probe.py` is the first
+  client and the reference for the C++ command's function list and error
+  handling. The sandbox is listed on the campus spine
+  (`labtalk/registries/campus_services.yaml`).
 - **M-l** Lane number: register as a new AIF when coded (claim file needed).
   [At code time]
 
