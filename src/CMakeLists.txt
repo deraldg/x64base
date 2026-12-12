@@ -772,6 +772,14 @@ if (BUILD_TESTING)
   target_compile_features(dottalkpp_format_codec_dtx_test PRIVATE cxx_std_20)
   add_test(NAME dottalkpp_format_codec_dtx_test
            COMMAND dottalkpp_format_codec_dtx_test)
+  # The house CDX container (endian/cdx-house).
+  add_executable(dottalkpp_format_codec_cdx_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_format_codec_cdx.cpp)
+  target_include_directories(dottalkpp_format_codec_cdx_test PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_compile_features(dottalkpp_format_codec_cdx_test PRIVATE cxx_std_20)
+  add_test(NAME dottalkpp_format_codec_cdx_test
+           COMMAND dottalkpp_format_codec_cdx_test)
 
   find_package(Python3 COMPONENTS Interpreter REQUIRED)
   add_test(NAME dottalkpp_format_spec_drift_test
