@@ -449,6 +449,11 @@ sections:
         kind: powershell_launcher
         path: ../tvision.run.ps1
         status: interactive
+      - id: launcher.foxtui
+        label: DotTalk command window (FOXTUI)
+        kind: powershell_launcher
+        path: ../foxtui.run.ps1
+        status: interactive
       - id: launcher.tk
         label: ArcticTalk Tk GUI
         kind: powershell_launcher
