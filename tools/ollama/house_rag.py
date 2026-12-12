@@ -9,16 +9,24 @@
 # status: candidate
 # entry: python tools/ollama/house_rag.py build|ask|eval
 # invoked_by: maintainer
-"""house_rag.py -- local RAG over the x64base manuals (AIF-187 item 2).
+"""house_rag.py -- local RAG over the x64base manuals (AIF-187 item 2; AIF-192 R1).
 
 Everything stays on this machine. The tool talks only to a LOOPBACK Ollama
 server (default the WSL house server, 127.0.0.1:11434, started with cloud off by
 tools/ollama/start_house_ollama.ps1) and refuses any other host.
 
-  build  Split the tracked manuals (docs/manuals/user, developer,
-         command_reference; *.md) at headings into chunks, embed each chunk
-         with nomic-embed-text, and write the derived index to
-         dottalkpp/data/tmp/rag/ (gitignored):
+  build  Split the corpus at headings into chunks, embed each chunk with
+         nomic-embed-text, and write the derived index to
+         dottalkpp/data/tmp/rag/ (gitignored). The corpus (AIF-192 rung R1):
+           manuals   docs/manuals/user, developer, command_reference (*.md)
+           portal    AI_PORTAL.md, AI_README.md, labtalk/ai_portal/*.md (not
+                     TIER0_STATE.md), .claude/skills/*/SKILL.md and the BBS
+                     operations runbook
+           site      the website FAQ (content/docs/getting-started/faq.mdx in
+                     the site tree named by --site, X64BASE_SITE_TREE or
+                     tmp/site_tree.txt); cited as site:<path>; skipped, with a
+                     note, when no site tree is configured
+         --manuals-only builds the V2 corpus alone. Outputs:
            chunks.jsonl              one chunk per line, vector included
            SYSRAGCHUNK_IMPORT.csv    the same rows for the x64 table SYSRAGCHUNK
            manifest.json             model, server version, corpus commit, counts
@@ -33,7 +41,9 @@ little-endian everywhere). nomic-embed-text expects task prefixes, so documents
 are embedded as "search_document: ..." and questions as "search_query: ...".
 
 Optional and orthogonal (gate 6b): nothing in the build, the gates or the manual
-pipeline reads this tool or its output. Standard library only.
+pipeline reads this tool or its output. The engine never reads the portal, the
+skills or the site: this TOOL copies their text into the derived x64 table
+SYSRAGCHUNK, and TALK reads only that table. Standard library only.
 
 Usage (PowerShell 7, from D:\\code\\ccode):
     $py = ".\\.venv312\\Scripts\\python.exe"
@@ -51,6 +61,7 @@ import datetime as dt
 import hashlib
 import json
 import math
+import os
 import re
 import shutil
 import subprocess
@@ -63,6 +74,14 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 OUT = REPO / "dottalkpp" / "data" / "tmp" / "rag"
 CORPUS_DIRS = ["docs/manuals/user", "docs/manuals/developer", "docs/manuals/command_reference"]
+# AIF-192 R1: the AI portal, the skills and the BBS runbook. Tracked files only.
+PORTAL_SPECS = ["AI_PORTAL.md", "AI_README.md", "docs/maintenance/AI_BBS_OPERATIONS_RUNBOOK_V1.md",
+                "labtalk/ai_portal/*.md", ".claude/skills/*/SKILL.md"]
+# regenerated on every commit (perishable state, not an answer source)
+PORTAL_SKIP = {"labtalk/ai_portal/TIER0_STATE.md"}
+SITE_FILES = ["content/docs/getting-started/faq.mdx"]
+SITE_PREFIX = "site:"
+SITE_CONFIG = REPO / "tmp" / "site_tree.txt"
 GOLDEN = REPO / "tools" / "ollama" / "rag_golden_v1.csv"
 DEFAULT_SERVER = "http://127.0.0.1:11434"
 EMBED_MODEL = "nomic-embed-text"
@@ -135,6 +154,34 @@ def corpus_files() -> list[str]:
     return sorted(p for p in out.splitlines() if p.endswith(".md") and not excluded(p))
 
 
+def portal_files() -> list[str]:
+    out = subprocess.run(["git", "-C", str(REPO), "ls-files", "--", *PORTAL_SPECS],
+                         capture_output=True, text=True, check=True).stdout
+    keep = []
+    for p in out.splitlines():
+        if p in PORTAL_SKIP or not p.endswith(".md"):
+            continue
+        if p.startswith("labtalk/ai_portal/") and p.count("/") > 2:
+            continue  # top level of the portal only; probes/ and tests/ are not prose
+        keep.append(p)
+    return sorted(keep)
+
+
+def site_tree(arg: str | None) -> tuple[Path | None, str]:
+    """The site checkout, as check_site_artifacts.py finds it. Never guesses."""
+    if arg:
+        return Path(arg), "--site"
+    env = os.environ.get("X64BASE_SITE_TREE", "").strip()
+    if env:
+        return Path(env), "X64BASE_SITE_TREE"
+    if SITE_CONFIG.exists():
+        for ln in SITE_CONFIG.read_text(encoding="utf-8").splitlines():
+            ln = ln.strip()
+            if ln and not ln.startswith("#"):
+                return Path(ln), "tmp/site_tree.txt"
+    return None, ""
+
+
 def excluded(path: str) -> bool:
     name = path.rsplit("/", 1)[-1]
     if "/evidence/" in path:
@@ -168,14 +215,19 @@ def split_paragraphs(lines: list[str]) -> list[str]:
     return out
 
 
-def chunk_file(rel: str) -> list[dict]:
-    text = (REPO / rel).read_text(encoding="utf-8", errors="replace")
+def chunk_file(rel: str, base: Path = REPO, prefix: str = "") -> list[dict]:
+    text = (base / rel).read_text(encoding="utf-8", errors="replace")
     lines = text.splitlines()
+    # drop a leading --- front-matter block (site .mdx pages, SKILL.md files)
+    if lines and lines[0].strip() == "---":
+        end = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), 0)
+        lines = lines[end + 1:]
+    rel = prefix + rel
     # drop a leading front-matter block (```yaml ... ``` or --- ... ---)
     if lines and lines[0].startswith("# ") and len(lines) > 2 and lines[2].startswith("```yaml"):
         end = next((i for i in range(3, len(lines)) if lines[i].startswith("```")), 2)
         lines = lines[:2] + lines[end + 1:]
-    sections, path, anchor, buf = [], [], "", []
+    sections, path, anchor, buf, levels = [], [], "", [], []
     fence = False
     for ln in lines:
         if ln.lstrip().startswith("```"):
@@ -185,7 +237,10 @@ def chunk_file(rel: str) -> list[dict]:
             if buf:
                 sections.append((list(path), anchor, buf))
             level, title = len(m.group(1)), m.group(2)
-            path = path[:level - 1] + [title]
+            # keep only the open headings above this level; a page without an H1
+            # (the site FAQ) must not nest sibling ### questions under each other
+            levels = [lv for lv in levels if lv[0] < level] + [(level, title)]
+            path = [t for _, t in levels]
             anchor, buf = slug(title), []
         else:
             buf.append(ln)
@@ -245,8 +300,35 @@ def cmd_build(args) -> int:
     head = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--short=9", "HEAD"],
                           capture_output=True, text=True, check=True).stdout.strip()
     files = corpus_files()
-    chunks = dedupe([c for f in files for c in chunk_file(f)])
-    print(f"corpus: {len(files)} file(s), {len(chunks)} chunk(s) at {head}; Ollama {version}")
+    raw = [c for f in files for c in chunk_file(f)]
+    groups = {"manuals": len(files)}
+    site_note = None
+    site_head = ""
+    if not args.manuals_only:
+        pfiles = portal_files()
+        raw += [c for f in pfiles for c in chunk_file(f)]
+        groups["portal"] = len(pfiles)
+        files = files + pfiles
+        site, how = site_tree(args.site)
+        if site is None:
+            site_note = "site FAQ skipped: no site tree (use --site, X64BASE_SITE_TREE or tmp/site_tree.txt)"
+        else:
+            found = [f for f in SITE_FILES if (site / f).is_file()]
+            if not found:
+                site_note = f"site FAQ skipped: {SITE_FILES[0]} not found under {site} ({how})"
+            else:
+                raw += [c for f in found for c in chunk_file(f, site, SITE_PREFIX)]
+                groups["site"] = len(found)
+                files = files + [SITE_PREFIX + f for f in found]
+                r = subprocess.run(["git", "-C", str(site), "rev-parse", "--short=9", "HEAD"],
+                                   capture_output=True, text=True)
+                site_head = r.stdout.strip() if r.returncode == 0 else "unknown"
+    chunks = dedupe(raw)
+    print(f"corpus: {len(files)} file(s) {groups}, {len(chunks)} chunk(s) at {head}; Ollama {version}")
+    if site_note:
+        print(site_note)
+    elif site_head:
+        print(f"site FAQ: {groups['site']} file(s) at site commit {site_head}")
     t0 = time.time()
     for i in range(0, len(chunks), BATCH):
         part = chunks[i:i + BATCH]
@@ -270,7 +352,7 @@ def cmd_build(args) -> int:
             w.writerow([c["id"], c["src"][:120], c["anchor"][:80], c["part"], len(c["text"]), c["dim"],
                         EMBED_MODEL, built, c["heading"][:200], c["text"], c["vec"]])
     manifest = {"built": dt.datetime.now().isoformat(timespec="seconds"), "corpus_head": head,
-                "files": len(files), "chunks": len(chunks), "dim": chunks[0]["dim"] if chunks else 0,
+                "files": len(files), "groups": groups, "site_head": site_head, "chunks": len(chunks), "dim": chunks[0]["dim"] if chunks else 0,
                 "embed_model": EMBED_MODEL, "ollama_version": version, "server": args.server,
                 "embed_seconds": round(secs, 1), "max_chars": MAX_CHARS}
     (OUT / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
@@ -384,7 +466,9 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Local RAG over the x64base manuals (AIF-187).")
     ap.add_argument("--server", default=DEFAULT_SERVER)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("build")
+    b = sub.add_parser("build")
+    b.add_argument("--manuals-only", action="store_true", help="the V2 corpus: manuals alone")
+    b.add_argument("--site", help="site checkout for the FAQ (else X64BASE_SITE_TREE or tmp/site_tree.txt)")
     a = sub.add_parser("ask"); a.add_argument("question"); a.add_argument("--k", type=int, default=5)
     a.add_argument("--model", default=CHAT_MODEL)
     e = sub.add_parser("eval"); e.add_argument("--k", type=int, default=5)

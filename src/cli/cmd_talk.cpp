@@ -29,7 +29,8 @@
 //   TALK MODEL               show the model this session uses
 //   TALK MODEL <name>        switch the local model for this session
 //   TALK CLEAR               forget the conversation so far
-//   TALK SOURCES [ON|OFF]    answer from the manual (default ON), or plain talk
+//   TALK SOURCES [ON|OFF]    answer from the documents and built-in help (default ON)
+//   TALK LOOKUP <name>       show the built-in help entry TALK hands the model
 //   TALK USAGE               this text (also TALK HELP, TALK ?)
 //
 // examples:
@@ -58,8 +59,9 @@
 //   chat.invoke). A catalog written before talk.local existed gets it from the
 //   owner's USER PERMS BACKFILL.
 //   Inside talk mode the same keywords work without TALK (STATUS, MODEL
-//   [<name>], CLEAR, USAGE/HELP/?); a line that is exactly one of them is
-//   handled as the keyword, not sent to the model.
+//   [<name>], CLEAR, SOURCES [ON|OFF], LOOKUP <name>, USAGE/HELP/?); a line
+//   that is exactly one of them is handled as the keyword, not sent to the
+//   model.
 //   In a script, the lines after a bare TALK are read by talk mode until QUIT
 //   or EXIT, as BROWSE does; then the script resumes.
 //   Transcripts (.talk files) wait for the AIF-188 T rulings.
@@ -70,7 +72,13 @@
 //   given to the model as numbered sources, and the reply is followed by their
 //   file#anchor. Only the current question carries sources; the kept history
 //   holds questions and answers alone. With no store, or no embedding model,
-//   TALK says so once and answers without sources.
+//   TALK says so once and answers without sources. The store holds the manuals,
+//   the AI portal and skills, the BBS runbook and the website FAQ (AIF-192 rung
+//   R1; the tool copies them in, the engine reads only the table).
+//   Exact reference (AIF-192 rung R2): commands named in the question (capitals,
+//   NAME( ) for functions, or a non-prose lower-case word) are looked up in the
+//   built-in help HELP reads, at most 3, and handed to the model verbatim with
+//   the rule to copy their syntax; the reply ends with a Reference: line.
 //
 // risk:
 //   mutates_table_data: no
@@ -97,9 +105,14 @@
 #  include <unistd.h>
 #endif
 
+#include "cli/command_catalog.hpp"       // dottalk::doc::get: catalog command docs (R2)
 #include "cli/command_output.hpp"
+#include "cli/expr/function_catalog.hpp"  // get_function_doc (R2)
 #include "cli/memo_display.hpp"          // resolve_display_value: x64 memo text
 #include "common/path_state.hpp"         // Slot::TMP, where the RAG store lives
+#include "dotref.hpp"                    // native reference rows (R2)
+#include "foxref.hpp"                    // compatibility reference rows (R2)
+#include "help/reference_collection.hpp" // reflected command help, as HELP reads it (R2)
 #include "identity/identity_admin.hpp"   // agent_permitted (talk.local)
 #include "memo/memo_auto.hpp"            // bind the store's memo sidecar
 #include "xbase.hpp"
@@ -153,11 +166,20 @@ const char* kSystemPrompt =
     "user could run. If you are not sure, say so.";
 
 const char* kSourcesRule =
-    "Numbered sources from the x64base manuals follow. Answer from these sources only. Name only "
-    "DotTalk++ commands that appear in them, and cite the sources you used as [1], [2] and so on. "
-    "If they do not answer the question, say that the manual does not cover it.";
+    "Numbered sources from the x64base manuals, AI portal and website FAQ follow. Answer from "
+    "these sources only. Name only DotTalk++ commands that appear in them or in the command "
+    "reference, and cite the sources you used as [1], [2] and so on. If they do not answer the "
+    "question, say that the manual does not cover it.";
+
+const char* kReferenceRule =
+    "Command reference entries from the DotTalk++ built-in help follow; they are exact. When you "
+    "give the syntax of a command listed here, copy it from its entry character for character. "
+    "Never present an entry marked NOT SUPPORTED as available. Ignore an entry that has nothing "
+    "to do with the question.";
 
 constexpr std::size_t kSourcesK = 5;
+constexpr std::size_t kRefMax = 3;          // reference entries per question (R2)
+constexpr std::size_t kRefLines = 6;        // syntax/example/note lines kept per list
 
 struct TalkSession {
     std::string model;
@@ -564,12 +586,206 @@ void print_sources(const std::vector<std::pair<float, const RagChunk*>>& hits) {
 
 std::string sources_status() {
     TalkSession& ts = session();
-    if (!ts.sources) return "off (TALK SOURCES ON to answer from the manual)";
+    if (!ts.sources) return "off (TALK SOURCES ON to answer from the manual and the built-in help)";
     load_rag();
     const RagStore& r = rag();
     if (r.chunks.empty()) return "on, but " + r.why_not;
-    return "on, " + std::to_string(r.chunks.size()) + " manual chunks (" + r.model +
+    return "on, " + std::to_string(r.chunks.size()) + " document chunks (" + r.model +
            (r.built.empty() ? "" : ", built " + r.built) + ")";
+}
+
+// ---- exact command reference (AIF-192 rung R2) -------------------------------
+//
+// Commands named in the question are looked up in the same built-in help that
+// HELP <name> reads, in HELP's order: reflected commands and SET subcommands,
+// the command doc catalog, the function catalog, dotref, then foxref. The entries
+// go to the model verbatim, so a syntax line it repeats is the shell's own.
+
+struct RefEntry {
+    std::string name;
+    std::string origin;                    // which help surface answered
+    bool supported = true;
+    std::string summary;
+    std::vector<std::string> syntax, examples, notes;
+};
+
+const refsys::ReferenceCollection& reflected() {
+    static const refsys::ReferenceCollection rc = refsys::build_reference_collection();
+    return rc;
+}
+
+std::vector<std::string> first_n(const std::vector<std::string>& v) {
+    return std::vector<std::string>(v.begin(), v.begin() + static_cast<std::ptrdiff_t>(std::min(v.size(), kRefLines)));
+}
+
+// up: an upper-case command, "SET <option>" or function name. as_function: the
+// question wrote it as NAME( ).
+bool resolve_ref(const std::string& up, bool as_function, RefEntry& e) {
+    const refsys::ReferenceCollection& rc = reflected();
+    auto from_info = [&](const auto& info, const std::string& name, const char* origin) {
+        e.name = name; e.origin = origin; e.summary = info.summary;
+        e.syntax = first_n(info.syntax); e.examples = first_n(info.examples); e.notes = first_n(info.notes);
+        // the reflected rows' implemented flag is a documentation state, not
+        // absence; only dotref/foxref's supported flag marks a missing command
+        e.supported = true;
+    };
+    if (as_function) {
+        for (const auto& f : rc.functions) {
+            bool hit = upper(f.canonical_name) == up;
+            for (const auto& a : f.aliases) hit = hit || upper(a) == up;
+            if (hit) { from_info(f, f.canonical_name + "()", "HELP (reflected functions)"); return true; }
+        }
+        if (const auto* d = dottalk::expr::get_function_doc(up)) {
+            e.name = d->name + "()"; e.origin = "HELP (function catalog)"; e.summary = d->summary;
+            e.syntax = first_n(d->syntax); e.examples = first_n(d->examples); e.notes = first_n(d->notes);
+            return true;
+        }
+        return false;
+    }
+    for (const auto& sc : rc.subcommands) {
+        if (upper(sc.qualified_name) != up) continue;
+        from_info(sc, sc.qualified_name, "HELP (reflected SET options)");
+        return true;
+    }
+    for (const auto& c : rc.commands) {
+        bool hit = upper(c.canonical_name) == up;
+        for (const auto& a : c.aliases) hit = hit || upper(a) == up;
+        for (const auto& a : c.shortcuts) hit = hit || upper(a) == up;
+        if (!hit) continue;
+        from_info(c, c.canonical_name, "HELP (reflected commands)");
+        return true;
+    }
+    if (const auto* d = dottalk::doc::get(up)) {
+        e.name = d->name; e.origin = "HELP (command catalog)"; e.summary = d->summary;
+        e.syntax = first_n(d->syntax); e.examples = first_n(d->samples); e.notes = first_n(d->notes);
+        return true;
+    }
+    if (const auto* it = dotref::find(up)) {
+        e.name = it->name; e.origin = "HELP (dotref)"; e.summary = it->summary;
+        e.syntax = {it->syntax}; e.supported = it->supported;
+        return true;
+    }
+    if (const auto* it = foxref::find(up)) {
+        e.name = it->name; e.origin = "HELP (foxref, FoxPro compatibility)"; e.summary = it->summary;
+        e.syntax = {it->syntax}; e.supported = it->supported;
+        return true;
+    }
+    return false;
+}
+
+// Common English words that are also command names. Written in lower case they
+// are prose, not a command; written in capitals (as the manuals do) they count.
+bool prose_word(const std::string& low) {
+    static const char* const kWords[] = {
+        "a", "about", "all", "an", "and", "any", "are", "as", "at", "be", "but", "by", "can",
+        "clear", "close", "continue", "data", "date", "do", "does", "each", "else", "end", "exit",
+        "file", "files", "for", "from", "get", "go", "help", "how", "i", "if", "in", "is", "it",
+        "let", "me", "more", "my", "name", "next", "no", "not", "of", "off", "on", "open", "or",
+        "print", "quit", "read", "rest", "return", "run", "save", "see", "set", "show", "so",
+        "store", "table", "talk", "text", "the", "then", "this", "time", "to", "top", "type",
+        "use", "user", "using", "wait", "want", "what", "when", "where", "which", "while", "who",
+        "why", "will", "with", "work", "you", "your"};
+    for (const char* w : kWords) if (low == w) return true;
+    return false;
+}
+
+struct Token { std::string text; bool caps; bool call; };
+
+std::vector<Token> tokens_of(const std::string& q) {
+    std::vector<Token> out;
+    std::size_t i = 0;
+    while (i < q.size()) {
+        const unsigned char c = static_cast<unsigned char>(q[i]);
+        if (!(std::isalpha(c) || c == '_')) { ++i; continue; }
+        std::size_t j = i;
+        while (j < q.size() && (std::isalnum(static_cast<unsigned char>(q[j])) || q[j] == '_')) ++j;
+        Token t;
+        t.text = q.substr(i, j - i);
+        t.caps = t.text.size() >= 2 && t.text == upper(t.text);
+        std::size_t k = j;
+        while (k < q.size() && q[k] == ' ') ++k;
+        t.call = k < q.size() && q[k] == '(';
+        out.push_back(std::move(t));
+        i = j;
+    }
+    return out;
+}
+
+// The commands a question names, capitals first, at most kRefMax.
+std::vector<RefEntry> lookup_refs(const std::string& question) {
+    const std::vector<Token> toks = tokens_of(question);
+    std::vector<std::pair<int, RefEntry>> found;   // rank (lower first), entry
+    auto seen = [&](const std::string& n) {
+        for (const auto& f : found) if (f.second.name == n) return true;
+        return false;
+    };
+    for (std::size_t i = 0; i < toks.size(); ++i) {
+        const Token& t = toks[i];
+        if (!t.caps && prose_word(lower(t.text)) && !t.call) continue;
+        if (t.text.size() < 2) continue;
+        RefEntry e;
+        // two words first: SET ORDER, BUILD INFO
+        if (i + 1 < toks.size() && (t.caps || toks[i + 1].caps || upper(t.text) == "SET")) {
+            const std::string pair = upper(t.text) + " " + upper(toks[i + 1].text);
+            if (resolve_ref(pair, false, e)) {
+                if (!seen(e.name)) found.push_back({t.caps ? 0 : 2, e});
+                ++i;
+                continue;
+            }
+        }
+        if (t.caps && t.text.size() <= 2 && !t.call) continue;   // IF, DO, ON, GO in capitals
+        if (resolve_ref(upper(t.text), t.call, e) && !seen(e.name))
+            found.push_back({t.caps || t.call ? 1 : 3, e});
+    }
+    std::stable_sort(found.begin(), found.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    std::vector<RefEntry> out;
+    for (auto& f : found) {
+        if (out.size() == kRefMax) break;
+        out.push_back(std::move(f.second));
+    }
+    return out;
+}
+
+std::string ref_text(const RefEntry& e) {
+    std::string s = e.name + (e.supported ? std::string() : "  (NOT SUPPORTED in DotTalk++)") +
+                    "  [" + e.origin + "]";
+    if (!e.summary.empty()) s += "\n  " + e.summary;
+    auto list = [&](const char* title, const std::vector<std::string>& v) {
+        if (v.empty()) return;
+        s += std::string("\n  ") + title + ":";
+        for (const auto& l : v) s += "\n    " + l;
+    };
+    list("Syntax", e.syntax);
+    list("Examples", e.examples);
+    list("Notes", e.notes);
+    return s;
+}
+
+std::string reference_block(const std::vector<RefEntry>& refs) {
+    if (refs.empty()) return {};
+    std::string out = kReferenceRule;
+    for (const auto& e : refs) out += "\n\n" + ref_text(e);
+    return out;
+}
+
+void print_reference(const std::vector<RefEntry>& refs) {
+    if (refs.empty()) return;
+    std::string names;
+    for (const auto& e : refs) names += (names.empty() ? "" : ", ") + e.name;
+    print_line("Reference: " + names + " (built-in help; HELP <name> shows the full entry)");
+}
+
+// TALK LOOKUP <words>: what R2 would hand the model for these words, no model needed.
+void show_lookup(const std::string& words) {
+    std::vector<RefEntry> refs = lookup_refs(words);
+    if (refs.empty()) {
+        // a bare lower-case name typed on purpose still counts here
+        RefEntry e;
+        const std::string w = upper(trim(words));
+        if (!w.empty() && resolve_ref(w, false, e)) refs.push_back(e);
+    }
+    if (refs.empty()) { print_line("TALK: no built-in help entry for: " + words); return; }
+    for (const auto& e : refs) print_block(ref_text(e));
 }
 
 void ask(const std::string& question) {
@@ -581,9 +797,12 @@ void ask(const std::string& question) {
     }
     std::vector<std::pair<float, const RagChunk*>> hits;
     const std::string sources = ts.sources ? gather_sources(question, hits) : std::string();
+    const std::vector<RefEntry> refs = ts.sources ? lookup_refs(question) : std::vector<RefEntry>();
+    const std::string reference = reference_block(refs);
     json messages = json::array();
     messages.push_back({{"role", "system"}, {"content", kSystemPrompt}});
     for (const auto& t : ts.turns) messages.push_back(t);
+    if (!reference.empty()) messages.push_back({{"role", "system"}, {"content", reference}});
     if (!sources.empty()) messages.push_back({{"role", "system"}, {"content", sources}});
     messages.push_back({{"role", "user"}, {"content", question}});
 
@@ -617,6 +836,7 @@ void ask(const std::string& question) {
     }
     reply = strip_think(reply);
     print_block(reply.empty() ? std::string("(no answer)") : reply);
+    print_reference(refs);
     print_sources(hits);
     ts.turns.push_back({{"role", "user"}, {"content", question}});
     ts.turns.push_back({{"role", "assistant"}, {"content", reply}});
@@ -630,6 +850,8 @@ void show_status() {
     print_line("Context     : " + std::to_string(kNumCtx));
     print_line("Turns kept  : " + std::to_string(ts.turns.size() / 2));
     print_line("Sources     : " + sources_status());
+    print_line("Reference   : " + std::string(ts.sources ? "on" : "off") +
+               ", built-in help for commands named in a question (TALK LOOKUP <name> to see one)");
     std::string body, err;
     const int st = http_local("GET", "/api/version", "", body, err);
     if (st == 0) { print_line("Server      : not running (" + err + ")"); return; }
@@ -662,13 +884,17 @@ void show_usage() {
     print_line("  TALK STATUS          model, endpoint, server version, loaded models");
     print_line("  TALK MODEL <name>    switch the local model for this session");
     print_line("  TALK CLEAR           forget the conversation so far");
-    print_line("  TALK SOURCES ON|OFF  answer from the manual with cited sources (default ON)");
+    print_line("  TALK SOURCES ON|OFF  answer from the documents and the built-in help (default ON)");
+    print_line("  TALK LOOKUP <name>   show the built-in help entry TALK gives the model for a command");
     print_line("  TALK USAGE           this text");
     print_line("Notes:");
     print_line("  - Local only (127.0.0.1); cloud models are refused. AI is optional.");
     print_line("  - Inside talk mode the same words work without TALK: STATUS, MODEL <name>, CLEAR,");
-    print_line("    SOURCES, USAGE.");
-    print_line("  - Sources come from the house RAG store SYSRAGCHUNK (tools/ollama/house_rag.py).");
+    print_line("    SOURCES, LOOKUP, USAGE.");
+    print_line("  - Sources come from the house RAG store SYSRAGCHUNK (tools/ollama/house_rag.py):");
+    print_line("    the manuals, the AI portal and skills, the BBS runbook and the website FAQ.");
+    print_line("  - Commands named in a question (best written in capitals, e.g. SEEK, SET ORDER)");
+    print_line("    are looked up in the built-in help, and the model is told to copy their syntax.");
     print_line("  - Nothing the model says is run. SET TALK ON|OFF is a different, unrelated setting.");
     print_line("  - In a script, the lines after a bare TALK go to talk mode until QUIT or EXIT.");
 }
@@ -686,6 +912,10 @@ bool keyword(const std::string& line) {
         if (k == "USAGE" || k == "HELP" || k == "?") { show_usage(); return true; }
         if (k == "MODEL")  { print_line("TALK: model is " + session().model); return true; }
         if (k == "SOURCES") { print_line("TALK: sources " + sources_status()); return true; }
+    }
+    if (tok.size() >= 2 && k == "LOOKUP") {
+        show_lookup(trim(line.substr(line.find_first_of(" \t"))));
+        return true;
     }
     if (tok.size() == 2 && k == "SOURCES") {
         const std::string v = upper(tok[1]);

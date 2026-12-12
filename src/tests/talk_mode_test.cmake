@@ -19,6 +19,9 @@
 #     by talk mode (as BROWSE does) until EXIT, then the script resumes;
 #   - TALK MODEL <name>:cloud is refused (local-only rule, AIF-187 O-a);
 #   - TALK USAGE prints its usage;
+#   - TALK LOOKUP (rung R2) finds a command's built-in help entry with no model:
+#     SEEK in capitals, a non-prose lower-case word (pack), SET ORDER inside
+#     talk mode, and says so for a name with no entry;
 #   - SET TALK ON|OFF still answers with its own xBase status line.
 #
 # Usage: cmake -DDOTTALKPP=<exe> -DWORK=<scratch dir> -P <this file>
@@ -50,8 +53,12 @@ string(CONCAT _script
   "? \"TALKT_after_oneshot\"\n"
   "TALK MODEL qwen3:480b-cloud\n"
   "TALK STATUS\n"
+  "TALK LOOKUP SEEK\n"
+  "TALK LOOKUP how do I pack a table\n"
+  "TALK LOOKUP COPYFILEX\n"
   "TALK\n"
   "CLEAR\n"
+  "LOOKUP SET ORDER\n"
   "hello from the talk mode test\n"
   "EXIT\n"
   "? \"TALKT_after_mode\"\n"
@@ -84,7 +91,12 @@ foreach(_want
     "TALKT_after_oneshot"
     "is a cloud model; TALK is local only"
     "Sources     : on, but no store at"
+    "Reference   : on"
     "Server      : not running"
+    "SEEK <expr>"
+    "PACK  [HELP"
+    "no built-in help entry for: COPYFILEX"
+    "SET ORDER TO TAG"
     "Entered TALK mode"
     "TALK: conversation cleared."
     "Leaving TALK."
