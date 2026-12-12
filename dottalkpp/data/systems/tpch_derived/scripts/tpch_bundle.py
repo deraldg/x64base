@@ -391,17 +391,43 @@ def cell_eq(a: str, b: str) -> bool:
     return abs(fa - fb) <= max(0.01, 1e-9 * max(abs(fa), abs(fb)))
 
 
+def _gap(r, w) -> float:
+    d = 0.0
+    for x, y in zip(r, w):
+        if x != y:
+            try:
+                d += abs(float(x) - float(y))
+            except ValueError:
+                return float("inf")
+    return d
+
+
 def rows_match(have, want):
-    """Multiset match with cell_eq; returns (ok, engine-only rows, duckdb-only rows)."""
-    left = [list(r) for r in want]
+    """Multiset match with cell_eq; returns (ok, engine-only rows, duckdb-only rows).
+
+    Exact rows pair off first; only what is left is matched within cell_eq's tolerance, and each
+    such row takes the CLOSEST candidate, not the first. Measured 2026-12-12 (TPC-E-derived
+    TL0077.4, EGen data): the relative tolerance (1e-9 of 2e14 = 2e5) let trade id 200000000039761
+    "equal" 200000000057124, the first-fit pass paired rows across trades, and two correct rows were
+    reported engine-only / duckdb-only although both sides held the same 50 rows."""
+    from collections import Counter
+    hk = Counter(tuple(r) for r in have)
+    wk = Counter(tuple(w) for w in want)
+    both = hk & wk
+    rest_have = list((hk - both).elements())
+    left = [list(w) for w in (wk - both).elements()]
     extra = []
-    for r in have:
+    for r in rest_have:
+        best, best_gap = None, None
         for i, w in enumerate(left):
             if len(w) == len(r) and all(cell_eq(x, y) for x, y in zip(r, w)):
-                del left[i]
-                break
-        else:
+                g = _gap(r, w)
+                if best is None or g < best_gap:
+                    best, best_gap = i, g
+        if best is None:
             extra.append(tuple(r))
+        else:
+            del left[best]
     return (not extra and not left), extra, [tuple(w) for w in left]
 
 
