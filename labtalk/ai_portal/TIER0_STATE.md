@@ -2,17 +2,17 @@
 
     GENERATED FILE. Do not edit; edits are overwritten.
     generator   : labtalk/ai_portal/generate_tier0_state.py
-    generated_utc : 2026-12-12T04:30:32Z
+    generated_utc : 2026-12-12T04:37:36Z
     lane        : AIF-082 (6.1)
 
 Before relying on this snapshot, run the generator with --check.
 
 ## Tree
 
-    branch        : grok/foxtui-portal-launcher
-    HEAD          : a303a8e6e  (2026-12-11)
-    upstream      : unknown
-    unpushed      : ? commit(s) ahead of upstream
+    branch        : claude/portal-foxtui-launcher
+    HEAD          : 00e38e9e9  (2026-12-11)
+    upstream      : ac967eca6
+    unpushed      : 4 commit(s) ahead of upstream
 
 ## Declared target
 
@@ -26,13 +26,13 @@ Before relying on this snapshot, run the generator with --check.
 ### Latest dated closeout filename (all lanes; context only)
 
     file          : SESSION_CLOSEOUT_ODBC_MW0_2026-12-07.md
-    commits behind HEAD : 221
+    commits behind HEAD : 223
 
 ## Staleness warnings
 
-- Could not measure: upstream, unpushed count. This projection is INCOMPLETE; do not read the absence of other warnings as health.
-- The global dated closeout is 221 commit(s) behind HEAD. Read the assigned lane's handoff and `git log` for its actual state.
+- The global dated closeout is 223 commit(s) behind HEAD. Read the assigned lane's handoff and `git log` for its actual state.
 - Claim(s) with no intake row, so they read as ABANDONED from HEAD: AIF-192. Same shape as AIF-062/078/080.
+- 4 commit(s) are unpushed and invisible to a clone.
 
 ## Claimed lanes (newest first)
 
