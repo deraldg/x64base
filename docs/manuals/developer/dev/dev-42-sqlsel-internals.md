@@ -615,7 +615,15 @@ round 3 small items; three refusals (LAG, a sliding frame, a window in WHERE).
 `SQLSEL_SET_HASH` (14 row sets, 2026-12-12) pins the hashed set operations
 and DISTINCT (1.50 vs 1.5, different field widths, NULLs) and the run-once
 ROLLUP source (join, self-join with shared column names, HAVING, GROUPING in
-ORDER BY) plus its per-level fallback.
+ORDER BY) plus its per-level fallback. `SQLSEL_QUALIFIER` (6 row sets,
+2026-12-12) pins name resolution over one table: a qualifier is the table's
+alias or its own name and nothing else. `resolve_result_column` reads
+`alias.field` as `field` in an unqualified single-table source only when
+the caller passes that table (`const TableRef*`) and `qualifier_matches`
+accepts the qualifier; the aggregate path passes its FROM item, expression
+projection passes its single table, and qualified names inside a projection
+expression are bound before any row is evaluated. Ten refusals, one per path
+(the ODBC probe `select.alias-qualified-wrong-table` is arm R02).
 
 **ctests.** `dottalkpp_sqlsel_statement_result_seam_test` (WM-2: kinds,
 affected counts and SQLSTATEs from the real CLI) and `odbc_standalone_sqlsel`

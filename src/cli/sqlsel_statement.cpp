@@ -3853,7 +3853,8 @@ bool parse_aggregate_item(const std::string& raw,
 bool resolve_result_column(const QueryResult& source,
                            const std::string& token,
                            std::size_t& position,
-                           std::string& error) {
+                           std::string& error,
+                           const TableRef* single_table = nullptr) {
     const std::string want = up(token);
     std::optional<std::size_t> found;
     for (std::size_t i = 0; i < source.columns.size(); ++i) {
@@ -3876,9 +3877,14 @@ bool resolve_result_column(const QueryResult& source,
     // names its columns without the table alias, so `o.o_orderpriority`
     // found nothing when a subquery in WHERE sent the statement through that
     // path. When NO source column carries a qualifier, `alias.field` is the
-    // field itself (there is only one table it can mean).
+    // field itself -- but ONLY when the qualifier names that one table (its
+    // alias or its name, qualifier_matches). Qualifier fix (2026-12-12, ODBC
+    // probe select.alias-qualified-wrong-table): round A accepted ANY
+    // qualifier here, so `SELECT zzz.CUST_ID ... FROM customers Tbl1002` ran.
+    // A caller that does not pass the table gets no fallback at all.
     const std::size_t token_dot = token.find('.');
-    if (!found && token_dot != std::string::npos &&
+    if (!found && token_dot != std::string::npos && single_table &&
+        qualifier_matches(*single_table, token.substr(0, token_dot)) &&
         std::none_of(source.columns.begin(), source.columns.end(),
                      [](const dottalk::TupleColumn& c) { return c.name.find('.') != std::string::npos; })) {
         const std::string short_want = up(token.substr(token_dot + 1));
@@ -3918,7 +3924,8 @@ std::string order_key_text(const std::string& s) {
 // item whose text matches the key ignoring spacing and case. A key that is
 // none of these keeps resolve_result_column's refusal wording.
 bool resolve_order_key(const QueryResult& result, const std::string& key,
-                       std::size_t& position, std::string& error) {
+                       std::size_t& position, std::string& error,
+                       const TableRef* single_table = nullptr) {
     if (!key.empty() && std::all_of(key.begin(), key.end(),
                                     [](unsigned char c) { return std::isdigit(c); })) {
         std::size_t n = 0;
@@ -3932,7 +3939,7 @@ bool resolve_order_key(const QueryResult& result, const std::string& key,
         return true;
     }
     std::string name_error;
-    if (resolve_result_column(result, key, position, name_error)) return true;
+    if (resolve_result_column(result, key, position, name_error, single_table)) return true;
     if (name_error.find("ambiguous") != std::string::npos) { error = name_error; return false; }
     const std::string want = order_key_text(key);
     std::optional<std::size_t> found;
@@ -3970,7 +3977,8 @@ std::string order_match_text(std::string s) {
 }
 
 void map_order_keys_to_select_items(const std::string& select_list, const QueryResult& result,
-                                    std::vector<OrderItemText>& order) {
+                                    std::vector<OrderItemText>& order,
+                                    const TableRef* single_table = nullptr) {
     const auto items = split_csv(select_list);
     if (items.size() != result.columns.size()) return;
     for (const auto& item : items) {
@@ -3980,7 +3988,7 @@ void map_order_keys_to_select_items(const std::string& select_list, const QueryR
     for (auto& key : order) {
         std::size_t position = 0;
         std::string ignored;
-        if (resolve_order_key(result, key.key, position, ignored)) continue;
+        if (resolve_order_key(result, key.key, position, ignored, single_table)) continue;
         const std::string want = order_match_text(key.key);
         std::optional<std::size_t> found;
         for (std::size_t i = 0; i < items.size(); ++i) {
@@ -4010,11 +4018,12 @@ OrderCompare result_column_compare(const QueryResult& result, std::size_t positi
 
 // Resolves every item and sorts result.rows (Top-N when top_n >= 0).
 bool sort_query_result(QueryResult& result, const std::vector<OrderItemText>& items,
-                       long long top_n, std::string& error) {
+                       long long top_n, std::string& error,
+                       const TableRef* single_table = nullptr) {
     std::vector<OrderKeySpec> keys;
     for (const OrderItemText& item : items) {
         OrderKeySpec spec;
-        if (!resolve_order_key(result, item.key, spec.position, error)) return false;
+        if (!resolve_order_key(result, item.key, spec.position, error, single_table)) return false;
         spec.descending = item.descending;
         spec.nulls = item.nulls;
         spec.compare = result_column_compare(result, spec.position);
@@ -5118,7 +5127,7 @@ bool project_query_expressions(const std::string& select_list,
         }
         if (is_bare_column(expression_text)) {
             std::size_t position = 0;
-            if (!resolve_result_column(source, expression_text, position, error)) return false;
+            if (!resolve_result_column(source, expression_text, position, error, single_table)) return false;
             plan.direct = position;
             if (as_pos == std::string::npos) plan.label = source.columns[position].name;
             plan.type = source.columns[position].ftype;
@@ -5128,6 +5137,18 @@ bool project_query_expressions(const std::string& select_list,
                 error = "could not compile projection expression '" + expression_text +
                         "': " + compiled.error;
                 return false;
+            }
+            // Qualifier fix (2026-12-12): a qualified name inside an
+            // expression must name a source column, as a bare one must
+            // above. The numeric read of a missing field yields no value
+            // rather than an error, so `zzz.CUST_ID + 1` printed 1 per row.
+            std::vector<std::string> referenced;
+            if (collect_predicate_fields(compiled.program.get(), referenced)) {
+                for (const std::string& name : referenced) {
+                    if (name.find('.') == std::string::npos) continue;
+                    std::size_t probe = 0;
+                    if (!resolve_result_column(source, name, probe, error, single_table)) return false;
+                }
             }
             plan.type = projected_expression_type(compiled.program.get());
             plan.expression = std::move(compiled.program);
@@ -5296,7 +5317,8 @@ bool execute_expression_projection(QueryExecution& execution, const std::string&
                       << (modifier_error.empty() ? "" : " -- " + modifier_error) << ".\n";
             return true;
         }
-        map_order_keys_to_select_items(select_list, result, order);
+        const TableRef* const order_table = single_table ? &*single_table : nullptr;
+        map_order_keys_to_select_items(select_list, result, order, order_table);
         // TPC-DS gaps round 2 (Q65, Q73): a key the select list does not
         // carry at all is projected beside it as a hidden column, sorted on,
         // then dropped. Without DISTINCT every result row is one source row,
@@ -5309,7 +5331,7 @@ bool execute_expression_projection(QueryExecution& execution, const std::string&
             for (auto& key : order) {
                 std::size_t position = 0;
                 std::string ignored;
-                if (resolve_order_key(result, key.key, position, ignored)) continue;
+                if (resolve_order_key(result, key.key, position, ignored, order_table)) continue;
                 const std::string name = "__ORD" + std::to_string(++hidden_count);
                 hidden_list += ", " + key.key + " AS " + name;
                 key.key = name;
@@ -5325,7 +5347,7 @@ bool execute_expression_projection(QueryExecution& execution, const std::string&
                 result = std::move(wide);
             }
         }
-        if (!sort_query_result(result, order, order_top_n, error)) {
+        if (!sort_query_result(result, order, order_top_n, error, order_table)) {
             diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: ORDER BY " << error << ".\n";
             return true;
         }
@@ -5727,6 +5749,16 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
     QueryResult source;
     if (!execute_select_term(execution, source_query, &source) || !source.ok) return true;
 
+    // Qualifier fix (2026-12-12): over ONE FROM item the source columns carry
+    // no qualifier, and `alias.field` / `table.field` resolve only when the
+    // qualifier names that item (resolve_result_column's round-A fallback).
+    // A JOIN or comma list leaves this null: its columns are qualified.
+    TableRef aggregate_single_table;
+    std::string aggregate_single_error;
+    const TableRef* const aggregate_table =
+        parse_table_ref(from_clause, aggregate_single_table, aggregate_single_error)
+            ? &aggregate_single_table : nullptr;
+
     // AIF-169 item 4: SUM(<expr>). The argument is evaluated once per source
     // row into a hidden __AGGX_n column, and the aggregate then reads that
     // column exactly as it reads a stored one -- so blank-skipping (R28) and
@@ -5825,7 +5857,7 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
             } else {
                 std::size_t probe = 0;
                 std::string probe_error;
-                if (!resolve_result_column(source, token, probe, probe_error)) {
+                if (!resolve_result_column(source, token, probe, probe_error, aggregate_table)) {
                     for (const AggregateItem& item : items) {
                         if (item.kind == AggregateKind::None && !is_bare_column(item.source) &&
                             up(item.label) == up(token)) {
@@ -5845,7 +5877,7 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                 key_item.source = group_expression;
                 if (!materialize_argument(key_item)) return true;
                 std::size_t position = 0;
-                if (!resolve_result_column(source, key_item.source, position, error)) {
+                if (!resolve_result_column(source, key_item.source, position, error, aggregate_table)) {
                     diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: " << error << ".\n";
                     return true;
                 }
@@ -5880,7 +5912,7 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                 continue;
             }
             std::size_t position = 0;
-            if (!resolve_result_column(source, token, position, error)) {
+            if (!resolve_result_column(source, token, position, error, aggregate_table)) {
                 diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: " << error << ".\n";
                 return true;
             }
@@ -5897,7 +5929,7 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                 item.post_expression = true;
                 continue;
             }
-            if (!resolve_result_column(source, item.source, item.source_pos, error)) {
+            if (!resolve_result_column(source, item.source, item.source_pos, error, aggregate_table)) {
                 diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: " << error << ".\n";
                 return true;
             }
@@ -5914,7 +5946,7 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
             item.source_decimals = source.columns[item.source_pos].fdec;
         } else if (item.kind != AggregateKind::CountStar) {
             if (item.argument_expression && !materialize_argument(item)) return true;
-            if (!resolve_result_column(source, item.source, item.source_pos, error)) {
+            if (!resolve_result_column(source, item.source, item.source_pos, error, aggregate_table)) {
                 diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: " << error << ".\n";
                 return true;
             }
@@ -5968,7 +6000,7 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                 [&](const AggregateItem& item) { return up(item.label) == up(hidden.label); });
             if (!already_present && hidden.kind != AggregateKind::CountStar) {
                 if (hidden.argument_expression && !materialize_argument(hidden)) return true;
-                if (!resolve_result_column(source, hidden.source, hidden.source_pos, error)) {
+                if (!resolve_result_column(source, hidden.source, hidden.source_pos, error, aggregate_table)) {
                     diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: " << error << ".\n";
                     return true;
                 }
@@ -6018,7 +6050,7 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
             if (target == items.size()) {
                 if (hidden.kind != AggregateKind::CountStar) {
                     if (hidden.argument_expression && !materialize_argument(hidden)) return true;
-                    if (!resolve_result_column(source, hidden.source, hidden.source_pos, error)) {
+                    if (!resolve_result_column(source, hidden.source, hidden.source_pos, error, aggregate_table)) {
                         diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: " << error << ".\n";
                         return true;
                     }
@@ -6375,8 +6407,8 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
     }
     if (!order_items.empty()) {
         const long long top_n = select_distinct ? -1 : limit_n;
-        map_order_keys_to_select_items(select_list, result, order_items);
-        if (!sort_query_result(result, order_items, top_n, error)) {
+        map_order_keys_to_select_items(select_list, result, order_items, aggregate_table);
+        if (!sort_query_result(result, order_items, top_n, error, aggregate_table)) {
             diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: ORDER BY " << error << ".\n";
             return true;
         }
