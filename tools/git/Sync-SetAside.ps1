@@ -131,8 +131,14 @@ if ($aside.Count -gt 0) {
   Write-Host "stashed $($aside.Count) path(s) as $stashSha"
 }
 
-$sync = Join-Path $env:TEMP 'Sync-Development.fixed.ps1'
+# The newest Sync-Development AND the Assert-GitReady it needs, both from
+# origin, in a folder of their own: the tree's Assert-GitReady may be older
+# until this sync lands (first sync after PR 74 stopped on that).
+$syncDir = Join-Path $env:TEMP ("ccode_sync_tools_" + $stamp)
+New-Item -ItemType Directory -Force -Path $syncDir | Out-Null
+$sync = Join-Path $syncDir 'Sync-Development.ps1'
 git show "${target}:tools/git/Sync-Development.ps1" | Set-Content -LiteralPath $sync -Encoding utf8NoBOM
+git show "${target}:tools/git/Assert-GitReady.ps1" | Set-Content -LiteralPath (Join-Path $syncDir 'Assert-GitReady.ps1') -Encoding utf8NoBOM
 try {
   $syncArgs = @('-NoProfile', '-File', $sync, '-Repo', $repo)
   if ($NoConch) { $syncArgs += '-NoConch' }

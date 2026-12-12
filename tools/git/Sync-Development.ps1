@@ -50,7 +50,14 @@ param(
 )
 
 $env:GIT_PAGER = 'cat'
-. (Join-Path $Repo 'tools/git/Assert-GitReady.ps1')
+# Load Assert-GitReady from beside this script when a copy is there (Sync-SetAside
+# runs this script from a temp folder with the matching origin copy), else from
+# the tree. The tree's copy can be OLDER than this script while the sync that
+# updates it is still running: on 2026-12-11 the first sync after PR 74 stopped
+# with "A parameter cannot be found that matches parameter name 'Conch'".
+$agr = Join-Path $PSScriptRoot 'Assert-GitReady.ps1'
+if (-not (Test-Path -LiteralPath $agr)) { $agr = Join-Path $Repo 'tools/git/Assert-GitReady.ps1' }
+. $agr
 # The conch: the BBS lease for this repository (AIF-195), then the local lock
 # checks. Run from Sync-SetAside, the parent's lease is inherited.
 Assert-GitReady -Repo $Repo -Branch $Branch -Conch:(-not $NoConch) -RequireConch:$RequireConch -ConchReason 'Sync-Development'
