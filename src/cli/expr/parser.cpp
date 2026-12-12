@@ -163,6 +163,65 @@ std::unique_ptr<Expr> Parser::nud(Token t) {
         expect(TokKind::RParen, "Missing ')' after EXTRACT");
         return std::make_unique<FunctionCall>(fn, std::move(args));
       }
+      // CAST(x AS type) (TPC-DS gaps round 2, 2026-12-11). The engine has
+      // no exact decimal type, so CAST keeps the value and only does what
+      // changes it: a 'YYYY-MM-DD' string to DATE becomes a date literal;
+      // DECIMAL(p,s) / NUMERIC(p,s) rounds to s places; INT / INTEGER /
+      // BIGINT / SMALLINT rounds to a whole number (half away from zero, as
+      // DuckDB casts). DOUBLE, REAL, FLOAT, DATE over a date, and the
+      // character types keep the value as it is.
+      if (U == "CAST" && m_lex.peek().kind == TokKind::LParen) {
+        m_lex.consume();
+        auto value = expression(0);
+        if (!is_word(m_lex.peek(), "AS")) throw ParseError{"CAST needs AS <type>"};
+        m_lex.consume();
+        const Token type_tok = m_lex.peek();
+        if (type_tok.kind != TokKind::Ident) throw ParseError{"CAST needs a type name after AS"};
+        m_lex.consume();
+        std::string type = type_tok.lexeme;
+        for (char& c : type) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        std::vector<double> mods;
+        if (m_lex.peek().kind == TokKind::LParen) {
+          m_lex.consume();
+          for (;;) {
+            if (m_lex.peek().kind != TokKind::Number) throw ParseError{"CAST type size must be a number"};
+            mods.push_back(m_lex.peek().number);
+            m_lex.consume();
+            if (m_lex.peek().kind != TokKind::Comma) break;
+            m_lex.consume();
+          }
+          expect(TokKind::RParen, "Missing ')' after CAST type size");
+        }
+        expect(TokKind::RParen, "Missing ')' after CAST");
+        auto round_to = [&](double places) {
+          std::vector<std::unique_ptr<Expr>> args;
+          args.push_back(std::move(value));
+          args.push_back(std::make_unique<LitNumber>(places));
+          return std::unique_ptr<Expr>(std::make_unique<FunctionCall>("ROUND", std::move(args)));
+        };
+        if (type == "DATE") {
+          if (auto* s = dynamic_cast<LitString*>(value.get())) {
+            const std::string v = s->v;
+            bool ok = v.size() == 10 && v[4] == '-' && v[7] == '-';
+            for (std::size_t i = 0; ok && i < v.size(); ++i)
+              if (i != 4 && i != 7 && !std::isdigit(static_cast<unsigned char>(v[i]))) ok = false;
+            if (!ok) throw ParseError{"CAST to DATE needs 'YYYY-MM-DD'"};
+            return std::make_unique<LitDate>(v.substr(0, 4) + v.substr(5, 2) + v.substr(8, 2));
+          }
+          return value;
+        }
+        if (type == "DECIMAL" || type == "NUMERIC")
+          return mods.size() >= 2 ? round_to(mods[1]) : round_to(0);
+        if (type == "INT" || type == "INTEGER" || type == "BIGINT" || type == "SMALLINT" ||
+            type == "TINYINT" || type == "HUGEINT")
+          return round_to(0);
+        if (type == "DOUBLE" || type == "REAL" || type == "FLOAT" || type == "VARCHAR" ||
+            type == "CHAR" || type == "TEXT" || type == "STRING")
+          return value;
+        throw ParseError{"CAST to " + type + " is not supported"};
+      }
+      // SUBSTRING(x, start[, length]) is SUBSTR, SQL 1-based (round 2).
+      if (U == "SUBSTRING" && m_lex.peek().kind == TokKind::LParen) t.lexeme = "SUBSTR";
       if (m_lex.peek().kind != TokKind::LParen) return std::make_unique<FieldRef>(t.lexeme);
       m_lex.consume();
       std::vector<std::unique_ptr<Expr>> args;

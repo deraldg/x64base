@@ -98,8 +98,9 @@ Proposal and comments (Microsoft Copilot, Grok, Gemini, Claude):
   reaches them, and a WHERE the expression compiler cannot parse, or `GROUP BY ROLLUP / CUBE /
   GROUPING SETS`, is refused before anything runs. Nothing is evaluated; the WHERE message is the
   one the statement printed before.
-- **Report.** Measured first refusal first, the old list tagged `expected (2026-12-10)`, and the
-  `REFUSED (in-session)` line (see the TPC-H-derived README).
+- **Report.** Measured first refusal first, the old list tagged `expected (2026-12-10)` (printed
+  for rounds 1 and 2, gone from round 2 on), and the `REFUSED (in-session)` line (see the
+  TPC-H-derived README).
 - Spec `SQLSEL_COMMA_JOIN` (12 row sets against SQLite, an intentional cross product, three
   refusals).
 
@@ -164,6 +165,60 @@ Q04 and Q59 join WITH results that are themselves large grouped joins, and every
 built as text-keyed tuples; DuckDB runs the same plan as vectorized column batches on every core.
 Can it be fixed: partly, by keeping numeric keys as numbers through grouping and sharing reads; the
 gap that remains is the row-at-a-time design, which is a teaching point, not a bug.
+
+## TPC-DS gaps round 2 (2026-12-11, owner card "Go, as planned")
+
+Plan: `TPCDS_ROUND2_PLAN_V1.md` in the project files. Engine changes (details in dev-42):
+
+- **The "aggregate source" refusals.** ORDER BY a column under its select alias's original name or
+  a column the select list does not carry (sorted through a hidden column, then cut off); `NULL AS
+  col` as a literal; `*` and `alias.*` beside other select items.
+- **CAST** to DATE, DECIMAL(p,s), the integer types, the floating and text types (anything else is
+  refused); **SUBSTRING**; **STDDEV_SAMP / VAR_SAMP**; quoted aliases `AS "name"`.
+- **GROUP BY ROLLUP** with fixed columns before it and `GROUPING(col)`, in ORDER BY too. Each
+  level runs as its own GROUP BY. CUBE and GROUPING SETS are still refused.
+- **Subqueries**: uncorrelated scalar subqueries in the select list run once (Q09); a subquery
+  whose FROM is a comma list can be correlated (Q10, Q35, Q69); an unqualified name only the outer
+  query has makes a subquery correlated (Q32, Q92); an aggregate over an empty computed column no
+  longer refuses on type (Q23).
+- **Two bugs found on the way.** A LEFT JOIN whose ON had two unqualified conditions in parentheses
+  was not hashed (Q05: 30 s in that join, now 0.26 s). A SUM over a joined query with a subquery
+  WHERE printed without decimals (Q45: 51 instead of 50.54); the projection now copies the source
+  column's width and decimals.
+- **Report.** The standard texts that ran on 2026-12-11 are "run" (`STANDARD_RUN`): a later refusal
+  of one of them is a FAIL. The hand-written "needs" label is no longer printed.
+- Spec `SQLSEL_DS_ROUND2` (16 row sets against SQLite, three refusals). `SQLSEL_COMMA_JOIN`'s
+  ROLLUP refusal arm now refuses CUBE.
+
+Cloud, Grimwood's own dsdgen feeds at SF 0.01, in-session query time only:
+
+| | re-profile | round 2 |
+|---|---|---|
+| TPC-DS pass / fail / gap | 46 / 0 / 54 | 80 / 1 / 19 (24 passes empty on both sides) |
+| answered queries | 17.5 s (46 queries) | 51.2 s (81 queries) |
+| refused queries | 54 took 13.2 s | 19 took 6.5 s; mean 341 ms; Q67 3.6 s |
+| TPC-H | 23 / 0 / 0 | 23 / 0 / 0 (3.1 s) |
+
+The one FAIL is Q78 and belongs to the cloud stand-in, not the engine: the stand-in's DuckDB
+schema types `ss_item_sk` / `ws_item_sk` / `cs_item_sk` as VARCHAR, so its `ORDER BY ... LIMIT
+100` sorts item keys as text and keeps other rows. With those columns altered to INTEGER (as real
+DuckDB's dsdgen schema has them), DuckDB's 100 rows equal the engine's. Grimwood runs real DuckDB.
+
+Answered time rose because 35 more queries now run, several of them heavy: Q14 6.1 s, Q75 5.5 s,
+Q95 2.2 s, Q78 2.1 s, Q23 2.1 s, Q04 2.0 s, Q59 1.7 s, Q64 1.6 s. DuckDB answers each in 5 to 20
+ms. Why slower: these are multi-way joins and UNION ALLs of grouped joins over every sales channel;
+the engine builds every joined and grouped row as a text-keyed tuple, one core, one row at a time,
+while DuckDB runs the same plan as vectorized column batches on every core. Can it be fixed or
+improved: Q14 and Q75 spend most of their time in WITH bodies that group the same sales tables
+several times; sharing one read per table and keeping numeric keys as numbers through grouping
+would help. The remaining gap is the row-at-a-time design, a teaching point rather than a bug.
+
+The 19 gaps, by measured first refusal: window functions `OVER` (12: Q12 20 36 44 47 53 63 67 70
+86 89 98; Q57 also uses them inside a WITH and refuses at its WHERE; Q49 needs them after a SUM
+over COALESCE typed as text), FULL JOIN with a WITH name or derived table (Q51, Q97), a subquery
+predicate shape (Q06), an ORDER BY ordinal on the plain path (Q74: `ORDER BY 1, 1, 1`), and a
+parenthesized set operation as a derived table (Q87). Window functions are the next round, if the
+owner agrees.
 
 ## Findings
 

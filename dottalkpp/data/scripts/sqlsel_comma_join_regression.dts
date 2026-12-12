@@ -16,7 +16,7 @@
 ; that is a LEFT JOIN chain (also spelled LEFT OUTER JOIN with a
 ; parenthesized ON), a WITH name and a derived table as comma items,
 ; and COUNT(*). Three refusals: a WHERE that does not compile (refused before
-; the WITH body runs: the validator pins the run-once count), GROUP BY ROLLUP
+; the WITH body runs: the validator pins the run-once count), GROUP BY CUBE
 ; by name, and RIGHT JOIN inside a comma item. Disposable SANDBOX tables;
 ; mints no catalog row. (The SQLite text differs only to format: money with
 ; printf %.2f as the N(8,2) field prints, and a LEFT JOIN miss as
@@ -194,9 +194,9 @@ FORMULA "CJ-R01-BEGIN"
 SQLSEL WITH t AS (SELECT CID, SUM(AMT) AS T FROM CJ_O GROUP BY CID) SELECT c.NAME FROM CJ_C AS c, t WHERE c.CID = t.CID AND c.CID IN [1, 2]
 FORMULA "CJ-R01-END"
 
-* CJ-R02: GROUP BY ROLLUP is refused by name
+* CJ-R02: GROUP BY CUBE is refused by name (ROLLUP runs since TPC-DS round 2)
 FORMULA "CJ-R02-BEGIN"
-SQLSEL SELECT c.REG, COUNT(*) AS N FROM CJ_C AS c, CJ_O AS o WHERE c.CID = o.CID GROUP BY ROLLUP (c.REG)
+SQLSEL SELECT c.REG, COUNT(*) AS N FROM CJ_C AS c, CJ_O AS o WHERE c.CID = o.CID GROUP BY CUBE (c.REG)
 FORMULA "CJ-R02-END"
 
 * CJ-R03: a comma item with RIGHT JOIN is refused

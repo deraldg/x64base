@@ -160,6 +160,23 @@ SQLSEL MAJOR,LNAME,SID FROM STUDENTS
 SQLsel reports materialized sorting and reports when LIMIT hides additional
 rows. Without `ORDER BY`, observed output order is not a durable contract.
 
+Since 2026-12-11 (TPC-DS-derived round 2):
+
+- `CAST(x AS type)`: `DATE` over a `'YYYY-MM-DD'` literal is a date;
+  `DECIMAL(p,s)` / `NUMERIC(p,s)` rounds to s decimals and `INT` / `INTEGER` /
+  `BIGINT` / `SMALLINT` to a whole number (half away from zero); `DOUBLE`,
+  `REAL`, `FLOAT` and the text types (`VARCHAR`, `CHAR`, `TEXT`) leave the value
+  as it is. Any other type is refused. `SUBSTRING(s, start, len)` is `SUBSTR`.
+- An alias may be quoted: `SUM(QTY) AS "total qty"`.
+- `*` and `alias.*` may stand beside other items: `SQLSEL UPPER(NAME) AS U, *
+  FROM CUSTOMER`.
+- ORDER BY may name a column the select list does not carry, or a column under
+  its alias's original name (`SELECT QTY AS Q2 ... ORDER BY QTY`).
+- A scalar subquery that does not refer to the outer query may stand in the
+  select list; it runs once.
+- Computed numbers print six decimals (`7.000000`), as computed aggregates
+  always have; a stored column prints at its declared width.
+
 `NULLS FIRST` or `NULLS LAST` after the direction places stored NULL cells
 explicitly; the sort report names the choice (2026-12-06, measured:
 `ORDER BY GPA ASC NULLS LAST -- materialized sort over 200 matching row(s)`).
@@ -361,6 +378,21 @@ and only `COUNT(*)` accepts `*`. Measured on the student sample:
 `788.740000 | 588.74 | 200`, and `SQLSEL SUM(*) FROM STUDENTS` refuses with
 `SUM(*) is not supported; only COUNT(*) accepts '*'`. A computed aggregate
 prints with more decimals than a stored column's declared width.
+
+Since 2026-12-11 (TPC-DS-derived round 2):
+
+- `STDDEV_SAMP` (also `STDDEV`) and `VAR_SAMP` (also `VARIANCE`) are
+  aggregates. Fewer than two values give NULL; the result prints six decimals.
+- `GROUP BY ROLLUP (a, b)` adds the subtotal rows: one level per prefix of the
+  list down to the grand total, with the rolled-up columns NULL. Fixed columns
+  may come first (`GROUP BY region, ROLLUP (city)`). `GROUPING(col)` is 1 on
+  rows where `col` is rolled up, 0 otherwise, and may be used in ORDER BY.
+  `GROUP BY CUBE` and `GROUPING SETS` are refused by name.
+
+```text
+SQLSEL ST, CITY, SUM(QTY) AS Q, GROUPING(CITY) AS G
+       FROM SALES GROUP BY ROLLUP (ST, CITY) ORDER BY ST, G, CITY
+```
 
 Grouping can consume a joined result as well as one table:
 
@@ -621,7 +653,9 @@ it was slow -- in the [Performance chapter](performance.md).
 | self-join and composite ON | implemented |
 | INNER/LEFT/CROSS join chains | implemented |
 | comma joins (`FROM A, B WHERE A.X = B.X`) | implemented; WHERE equalities become join conditions (2026-12-11) |
-| GROUP BY ROLLUP / CUBE / GROUPING SETS, window functions (`OVER`) | refused |
+| GROUP BY ROLLUP with GROUPING() | implemented (2026-12-11) |
+| GROUP BY CUBE / GROUPING SETS, window functions (`OVER`) | refused |
+| CAST, SUBSTRING, STDDEV_SAMP / VAR_SAMP, quoted aliases, `*` beside other items | implemented (2026-12-11) |
 | RIGHT/FULL inside a join chain | refused |
 | outer-join UNKNOWN semantics | implemented |
 | CDX-assisted two-table equi-join | implemented and path-reported |

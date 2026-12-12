@@ -176,6 +176,42 @@ S0,COUNT(*) AS N` over the x64 student sample returns `788.740000 | 588.74 |
 200`; `SUM(*)` refuses (`select_transcript.console.txt`). A computed number
 prints with more decimals than a stored column's declared width.
 
+Since TPC-DS round 2 (2026-12-11) the aggregate list also takes
+`STDDEV_SAMP` / `STDDEV` and `VAR_SAMP` / `VARIANCE` (NULL for fewer than
+two values; six decimals). `GROUP BY ROLLUP (a, b)`, optionally after fixed
+columns, is expanded by `expand_group_by_rollup` before routing: each level
+runs as its own GROUP BY, rolled-up columns become `NULL AS col`,
+`GROUPING(col)` becomes 0 or 1 (in ORDER BY too, through hidden `__GRPk`
+columns), and the levels are concatenated into one relation that the outer
+statement then orders and cuts. `CUBE` and `GROUPING SETS` are still refused
+by `statement_shape_ok`. An aggregate over a computed column of a relation
+with no rows no longer refuses on type (no row to type it from; the answer is
+NULL either way).
+
+### TPC-DS round 2 additions (2026-12-11)
+
+- **Expressions** (`src/cli/expr/parser.cpp`): `CAST(x AS DATE)` over an ISO
+  literal is a date; `DECIMAL(p,s)` / `NUMERIC` is `ROUND(x, s)`; the integer
+  names are `ROUND(x, 0)`; `DOUBLE` / `REAL` / `FLOAT` and the text types pass
+  the value through; any other type is a ParseError. `SUBSTRING` is `SUBSTR`.
+- **Select list**: `AS "two words"` (`accept_select_alias`); `*` and
+  `alias.*` beside other items expand to the source columns; `NULL AS col` is
+  the literal, not a column; a direct column plan copies the source column's
+  width and decimals (a SUM after a subquery WHERE kept no decimals before).
+- **ORDER BY**: a key that matches a select item's expression (`ORDER BY
+  qty` under `qty AS q2`) becomes that item's position
+  (`map_order_keys_to_select_items`); in an expression projection a key the
+  select list does not carry is projected hidden (`__ORDn`), sorted on, and
+  cut off.
+- **Subqueries**: uncorrelated scalar subqueries in the select list run once
+  (`literalize_select_list_subqueries`); an unqualified name that only the
+  outer FROM has makes a subquery correlated (`names_outer_column_unqualified`,
+  TPC-DS Q32/Q92); a correlated subquery whose FROM is a comma list
+  materializes its items joined by the inner-only WHERE terms
+  (`term_reads_only_inner`).
+- **Joins**: a two-table ON written unqualified, or wrapped in parentheses
+  (`unwrap_parens`), now buckets (TPC-DS Q05's LEFT JOIN: 30 s -> 0.26 s).
+
 ### Set operations
 
 `apply_set_operation` (`:4383`). INTERSECT binds tighter than UNION and EXCEPT
@@ -481,11 +517,11 @@ re-anchored to `13cde100c` by this chapter's commit.
 | Area | Supported | Refused, with a message | Not implemented |
 | --- | --- | --- | --- |
 | Statements | SELECT (keyword optional), INSERT, UPDATE, DELETE, BEGIN [TRANSACTION], COMMIT, ROLLBACK | BEGIN outside SQL mode | DDL, `INSERT ... SELECT`, parameter markers |
-| Select list | `*`, columns, `t.col`, typed expressions with `AS`, DISTINCT | | |
+| Select list | `*` and `alias.*` (alone or beside other items), columns, `t.col`, typed expressions with `AS` (also `AS "quoted"`), DISTINCT, uncorrelated scalar subqueries (run once) | | |
 | FROM | one open table, alias; joins below | a table not OPEN | `workspace.table`, quoted identifiers |
 | Joins | two-table INNER/LEFT/RIGHT/FULL/CROSS; INNER/LEFT/CROSS chains; composite ON | RIGHT/FULL in a chain; RIGHT/FULL over staged rows | |
-| WHERE | three-valued; IS [NOT] NULL, CASE, COALESCE/NVL/IFNULL, LIKE, BETWEEN, INLIST and the xBase function library | | |
-| Grouping | GROUP BY, HAVING, COUNT/SUM/AVG/MIN/MAX over a column or expression | `SUM(*)` and the like; unsupported aggregates | |
+| WHERE | three-valued; IS [NOT] NULL, CASE, COALESCE/NVL/IFNULL, LIKE, BETWEEN, INLIST, CAST (DATE, DECIMAL, integer, floating and text types), SUBSTRING and the xBase function library | CAST to any other type | |
+| Grouping | GROUP BY, HAVING, COUNT/SUM/AVG/MIN/MAX/STDDEV_SAMP/VAR_SAMP over a column or expression; GROUP BY ROLLUP with GROUPING() | `SUM(*)` and the like; unsupported aggregates; CUBE; GROUPING SETS | window functions (`OVER`) |
 | Ordering | ORDER BY multi-key, ASC/DESC, NULLS FIRST/LAST; LIMIT | ORDER BY or LIMIT on a set expression | OFFSET, TOP |
 | Sets | UNION [ALL], INTERSECT, EXCEPT | INTERSECT ALL; mismatched operands | |
 | Subqueries | scalar, IN, NOT IN, EXISTS, NOT EXISTS, correlated or not, over one table or a join; correlated aggregates by grouped lookup | an aggregate correlated by anything but `<inner> = <outer>` | |
@@ -516,7 +552,12 @@ refused before its WITH body runs) are explicit-run in the same style.
 `SQLSEL_SUBQUERY_FILTER` (16 row sets, 2026-12-11) pins the literal
 rewrite: IN and NOT IN with numbers, text, dates, empty answers and NULLs,
 scalar values in comparisons and arithmetic, the NULL scalar, a correlated
-subquery left alone, and two refusals.
+subquery left alone, and two refusals. `SQLSEL_DS_ROUND2` (16 row sets,
+2026-12-11) pins CAST, SUBSTRING, quoted aliases, `*` beside items, ROLLUP
+(all levels, a fixed column, GROUPING), ORDER BY by alias and by an unselected
+column, NULL AS col, select-list scalar subqueries, EXISTS over a comma join,
+STDDEV_SAMP and an unqualified parenthesized LEFT JOIN ON; three refusals
+(CUBE, GROUPING SETS, CAST AS BLOB).
 
 **ctests.** `dottalkpp_sqlsel_statement_result_seam_test` (WM-2: kinds,
 affected counts and SQLSTATEs from the real CLI) and `odbc_standalone_sqlsel`
