@@ -16,6 +16,13 @@
 && tmp/rag/manifest.json; LEN(VEC) = 4096 on the first record.
 &&
 && Run:  ./datarun.ps1 -CommandLines 'DOTSCRIPT <abs path to this file>'
+&&
+&& Rerun without a fresh build (2026-12-12): house_rag.py build drops the old
+&& table and its indexes; when it did not run (no model server), CDX CREATE
+&& and CDX ADDTAG answer "already exists" and the old CSV is loaded again.
+&& Those two lines are expected then. BUILDLMDB CLEAN YES after the IMPORT
+&& rebuilds the tags from the rows just loaded either way (owner suggestion),
+&& so the index never describes an older load.
 
 SET TALK OFF
 
@@ -38,6 +45,7 @@ CDX ADDTAG CHUNK_ID
 CDX ADDTAG SRC
 
 IMPORT tmp/rag/SYSRAGCHUNK_IMPORT.csv
+BUILDLMDB CLEAN YES
 
 ; ===== READBACK =====
 USE SYSRAGCHUNK
