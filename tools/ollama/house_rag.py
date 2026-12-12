@@ -59,6 +59,7 @@ import base64
 import csv
 import datetime as dt
 import hashlib
+import http.client
 import json
 import math
 import os
@@ -67,6 +68,7 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -116,7 +118,25 @@ def post_json(server: str, path: str, body: dict | None, timeout: float = 600.0)
 
 
 def embed(server: str, texts: list[str]) -> list[list[float]]:
-    out = post_json(server, "/api/embed", {"model": EMBED_MODEL, "input": texts})
+    # A dropped connection is retried with back-off. Seen 2026-12-12 on Grimwood: the
+    # WSL server answered, then reset the first embed and refused after it, which is
+    # WSL stopping an idle instance (no wsl.exe left running) while the model loaded.
+    # start_house_ollama.ps1 -Action Start now keeps a wsl.exe open for that reason.
+    waits = [2, 5, 15]
+    for attempt in range(len(waits) + 1):
+        try:
+            out = post_json(server, "/api/embed", {"model": EMBED_MODEL, "input": texts})
+            break
+        except (OSError, http.client.HTTPException) as e:
+            if isinstance(e, urllib.error.HTTPError):
+                raise
+            if attempt == len(waits):
+                sys.exit(f"STOP: the embedding call failed {attempt + 1} times ({e}). If the server "
+                         "is now down: run `wsl -l -v` (Stopped = WSL idle shutdown; restart with "
+                         "tools\\ollama\\start_house_ollama.ps1 -Action Start -Target wsl, which keeps "
+                         "WSL open), else read `wsl -u root -- journalctl -u ollama -n 80`.")
+            print(f"\n  embed call failed ({e}); retry in {waits[attempt]} s", flush=True)
+            time.sleep(waits[attempt])
     vecs = out.get("embeddings")
     if not vecs or len(vecs) != len(texts):
         sys.exit(f"STOP: /api/embed returned {len(vecs or [])} vectors for {len(texts)} inputs.")
@@ -330,12 +350,13 @@ def cmd_build(args) -> int:
     elif site_head:
         print(f"site FAQ: {groups['site']} file(s) at site commit {site_head}")
     t0 = time.time()
-    for i in range(0, len(chunks), BATCH):
-        part = chunks[i:i + BATCH]
+    batch = max(1, args.batch)
+    for i in range(0, len(chunks), batch):
+        part = chunks[i:i + batch]
         vecs = embed(args.server, [f"search_document: {c['heading']}\n{c['text']}" for c in part])
         for c, v in zip(part, vecs):
             c["dim"] = len(v); c["vec"] = pack(v)
-        print(f"  embedded {min(i + BATCH, len(chunks))}/{len(chunks)}", end="\r")
+        print(f"  embedded {min(i + batch, len(chunks))}/{len(chunks)}", end="\r")
     secs = time.time() - t0
     print(f"\nembedded in {secs:.1f} s")
 
@@ -468,6 +489,7 @@ def main() -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("build")
     b.add_argument("--manuals-only", action="store_true", help="the V2 corpus: manuals alone")
+    b.add_argument("--batch", type=int, default=BATCH, help=f"chunks per embed call (default {BATCH})")
     b.add_argument("--site", help="site checkout for the FAQ (else X64BASE_SITE_TREE or tmp/site_tree.txt)")
     a = sub.add_parser("ask"); a.add_argument("question"); a.add_argument("--k", type=int, default=5)
     a.add_argument("--model", default=CHAT_MODEL)
