@@ -151,6 +151,10 @@ need `bbs.read`, `TAKE`/`RENEW`/`RELEASE`/`WAIT`/`LEAVE` need `conch.take`, and
 `BREAK` needs `conch.break` plus the owner. `tailscale serve` makes tailnet
 clients arrive from 127.0.0.1, so loopback is not a trust boundary; the
 permission is. Design: `docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md`.
+Clients: `CONCH STATUS|TAKE|RENEW|RELEASE|...` at the dot prompt (a socket client,
+one connection per command; token from `X64BASE_CONCH_TOKEN` or the member's
+token file), and `Assert-GitReady -Conch` in landing scripts (renews in the
+background; `Assert-ConchHeld` before commit/push; `Release-Conch` in finally).
 
 ## 7. Where these facts live, for re-measurement
 

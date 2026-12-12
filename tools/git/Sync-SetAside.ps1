@@ -45,7 +45,9 @@ param(
   [switch]$DryRun,
   [string[]]$Paths = @(),
   [string[]]$RemoveLane = @(),
-  [string]$Repo = 'D:\code\ccode'
+  [string]$Repo = 'D:\code\ccode',
+  [switch]$NoConch,
+  [switch]$RequireConch
 )
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
@@ -54,7 +56,10 @@ $repo = $Repo
 $rider = 'labtalk/ai_portal/TIER0_STATE.md'
 Set-Location -LiteralPath $repo
 . (Join-Path $repo 'tools/git/Assert-GitReady.ps1')
-Assert-GitReady -Repo $repo -Branch development
+# The conch (AIF-195) is held for the whole set-aside; the Sync-Development
+# child inherits it and does not release it.
+Assert-GitReady -Repo $repo -Branch development -Conch:(-not $NoConch) -RequireConch:$RequireConch -ConchReason 'Sync-SetAside'
+try {
 
 git fetch --quiet origin development
 $target = 'origin/development'
@@ -109,6 +114,7 @@ foreach ($p in $cand) {
 if ($stops.Count -gt 0) { throw ("STOP: nothing was changed.`n  " + ($stops -join "`n  ")) }
 if ($DryRun) { Write-Host "DRY RUN: would back up, stash and re-apply $($aside.Count) path(s), then run Sync-Development. Nothing changed."; return }
 
+Assert-ConchHeld -Before 'stash and sync'
 $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
 $bak = Join-Path $env:TEMP "ccode_sync_aside_$stamp"
 foreach ($p in $aside) {
@@ -129,6 +135,7 @@ $sync = Join-Path $env:TEMP 'Sync-Development.fixed.ps1'
 git show "${target}:tools/git/Sync-Development.ps1" | Set-Content -LiteralPath $sync -Encoding utf8NoBOM
 try {
   $syncArgs = @('-NoProfile', '-File', $sync, '-Repo', $repo)
+  if ($NoConch) { $syncArgs += '-NoConch' }
   if ($RemoveLane.Count -gt 0) { $syncArgs += '-RemoveLane'; $syncArgs += ($RemoveLane -join ',') }
   pwsh @syncArgs
 } catch {
@@ -143,3 +150,4 @@ if ($stashSha) {
 }
 Write-Host ("now at " + (git rev-parse --short HEAD))
 if ($aside.Count -gt 0) { git status --short -- $aside }
+} finally { Release-Conch }
