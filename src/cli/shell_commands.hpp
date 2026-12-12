@@ -28,6 +28,7 @@ extern "C" void register_shell_commands(xbase::XBaseEngine& eng, bool include_ui
 // -----------------------------------------------------------------------------
 // * ---- TVision Prototypes ------ MAGIC BLOT Turbo Vision*
 void cmd_TVISION(DbArea&, std::istringstream&);
+void cmd_FOXTUI(DbArea&, std::istringstream&);
 void cmd_FOXPRO(DbArea&, std::istringstream&);
 void cmd_FOXTALK(DbArea&, std::istringstream&);
 void cmd_GENERIC(DbArea&, std::istringstream&);
