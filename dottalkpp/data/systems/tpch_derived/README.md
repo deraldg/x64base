@@ -143,5 +143,21 @@ are now folded once when the statement is parsed, and the 15-digit read-back tak
 path that gives the same double (cloud: Q06 0.15 -> 0.09 s, Q14 0.12 -> 0.08 s, the same as the
 texts with the values written out).
 
+The re-profile round (2026-12-11, owner card "Go, as planned") worked on the slowest queries left
+after the gap rounds. Cloud, Grimwood's own SF 0.01 feeds, in-session query time only: answered
+queries 4.1-4.5 s -> 3.14 s, still 23 pass, 0 fail.
+
+- Q17 0.41 -> 0.04 s. The two-table join seeked the part index once per lineitem row; the part side
+  already had its filters pushed down (Brand#23, MED BOX), so it now filters part once and hashes it
+  whenever the outer side is the larger one.
+- Q04 0.46 -> 0.37 s. Under callgrind about a fifth of the time was the EXISTS predicate being split
+  and compiled again for every orders row; the split and the compiled program are now kept for the
+  statement.
+- Q21 stays at about 0.7 s, the slowest. Why slower: it has two correlated subqueries over lineitem
+  (EXISTS l2, NOT EXISTS l3), and each builds its own copy of lineitem (about 40% of the time is
+  building those rows). Can it be fixed: yes, by sharing one read between plans over the same table,
+  a later round. Why DuckDB is faster (6 ms): it turns both subqueries into joins and runs vectorized
+  over columns, so lineitem is scanned once as packed columns.
+
 Generated folders (`duckdb/ feed/ schemas/ scripts/ dbf/ indexes/ lmdb/`) are not committed. The
 contract and proofs are. Bundle scripts carry the repository license (GPL-3.0).

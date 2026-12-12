@@ -8,8 +8,8 @@
 ;
 ; WHAT IT PINS (each SQLSEL row set compared in order with an in-run SQLite
 ; oracle over the same three tables): uncorrelated IN / NOT IN (a short
-; numeric answer is run once and filtered before the join; a character answer
-; and an answer holding NULL are decided per row), correlated EXISTS and NOT
+; numeric answer is run once and filtered before the join; since 2026-12-11
+; a character answer and an answer holding NULL are too), correlated EXISTS and NOT
 ; EXISTS, correlated AVG / MIN / COUNT / SUM run once grouped by the
 ; correlation key (a missing group is NULL, or 0 for COUNT), an aggregate
 ; over a three-table join, a nested IN with a correlated SUM inside, a
@@ -133,7 +133,7 @@ FORMULA "JS-S02-BEGIN"
 SQLSEL SELECT o.OID FROM JS_C AS c JOIN JS_O AS o ON c.CID = o.CID WHERE c.REG = 'N' AND o.OID NOT IN (SELECT OID FROM JS_L WHERE QTY > 4) ORDER BY o.OID
 FORMULA "JS-S02-END"
 
-* JS-S03: IN subquery with a character answer (decided per joined row)
+* JS-S03: IN subquery with a character answer (run once and filtered before the join since 2026-12-11)
 FORMULA "JS-S03-BEGIN"
 SQLSEL SELECT o.OID FROM JS_C AS c JOIN JS_O AS o ON c.CID = o.CID WHERE c.REG IN (SELECT REG FROM JS_C WHERE NAME = 'Cid') ORDER BY o.OID
 FORMULA "JS-S03-END"

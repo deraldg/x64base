@@ -134,6 +134,37 @@ STDDEV (2); and one each of SUM over COALESCE (typed as text, Q49), an ORDER BY 
 (Q74), a subquery predicate shape (Q06), a WHERE the compiler cannot parse (Q57), and a
 parenthesized set operation as a derived table (Q87).
 
+## Re-profile round (2026-12-11, owner card "Go, as planned")
+
+Plan: `REPROFILE_ROUND_PLAN_V1.md` in the project files. Grimwood's round 1 check had Q58 at 25.3 s
+and Q83 at 19.8 s, more than half of the answered time.
+
+- **Uncorrelated subqueries become literals.** Before the WHERE is read, an uncorrelated
+  `col IN (SELECT ...)` that is a whole AND term runs once and becomes a list of values (up to
+  1024, of the column's own type); a one-row scalar subquery becomes its value. In a join the list
+  filters its table before the join. Q58 and Q83 each look up a week with a scalar subquery inside
+  an IN subquery, inside each of three WITH bodies; before, that lookup ran inside every row of a
+  join over 73,000 sales rows. Cloud, one Q58 WITH body: 3.79 s -> 0.32 s.
+- **Hashed IN lists.** An IN list of numbers or dates now probes a hash set instead of walking the
+  list (21 dates over 73,000 rows: 0.44 -> 0.036 s).
+- Spec `SQLSEL_SUBQUERY_FILTER` (16 row sets against SQLite, NULL rules, two refusals).
+
+Cloud, Grimwood's own dsdgen feeds at SF 0.01, in-session query time only:
+
+| | round 1 | re-profile |
+|---|---|---|
+| TPC-DS pass / fail / gap | 46 / 0 / 54 | 46 / 0 / 54 |
+| answered queries | 37.8 s (Q58 11.3, Q83 9.3) | 17.5 s (Q58 0.69, Q83 0.74) |
+| every query sent | 53.3 s | 30.7 s |
+| TPC-H answered | 4.1 to 4.5 s | 3.14 s |
+
+Slowest now: Q04 1.9 s (answered, empty on both sides), Q78 1.9 s and Q64 1.5 s (refused after
+running their WITH bodies, next round), Q59 1.5 s. DuckDB answers each in 5 to 20 ms. Why slower:
+Q04 and Q59 join WITH results that are themselves large grouped joins, and every grouped row is
+built as text-keyed tuples; DuckDB runs the same plan as vectorized column batches on every core.
+Can it be fixed: partly, by keeping numeric keys as numbers through grouping and sharing reads; the
+gap that remains is the row-at-a-time design, which is a teaching point, not a bug.
+
 ## Findings
 
 - Q72 was held until the join speed round (branch claude/sqlsel-join-speed-round): the oracle never

@@ -38,6 +38,12 @@ refer to `13cde100c`. The revision was measured in the cloud (Linux, LMDB
 build) and on Grimwood through the specs named in section 10; the evidence
 folder was not re-captured. Owner review of the revised sections is pending.
 
+**Revised again 2026-12-11** (section 3 "Subqueries" and "Two-table joins",
+section 10) for the re-profile round (owner card "Go, as planned"):
+uncorrelated subqueries written into the WHERE as literals, the hashed numeric
+IN list, the Q17 seek rule, and cached WHERE splits. Measured in the cloud
+(Linux, LMDB build).
+
 The measurements are in `docs/manuals/developer/evidence/dev-42/`, taken on the
 Windows host (Windows 11, PowerShell 7, MSVC Release) on 2026-12-06 with
 `build\src\Release\dottalkpp.exe` (banner `ffc7c63c`, built after the last
@@ -196,6 +202,45 @@ columns, and each outer row looks its value up; a missing group is NULL, or 0
 for COUNT. IN is three-valued: no match against an answer holding NULL is
 UNKNOWN, so NOT IN is too. Spec SQLSEL_JOIN_SUBQUERY.
 
+**Uncorrelated subqueries become literals** (re-profile round, 2026-12-11).
+`literalize_uncorrelated_subqueries` runs in `execute_select_term` right
+after `rewrite_comma_joins`, so it applies to single-table, joined and
+WITH-body statements alike. It looks only at top-level AND terms of the
+WHERE, and leaves the WHERE alone when it has a top-level OR. A term is
+rewritten only when its subquery is uncorrelated (names no outer alias) and
+is not EXISTS, ANY, ALL or SOME:
+
+- `col [NOT] IN (SELECT ...)`, the whole term, with an answer of the
+  column's own kind (number, character or date) and at most 1024 values,
+  becomes `col [NOT] IN (v1, v2, ...)`. NULL values are dropped for IN. An
+  empty answer becomes `1 = 0` (IN) or `1 = 1` (NOT IN). NOT IN against an
+  answer holding NULL becomes `1 = 0`, because SQL makes it UNKNOWN for
+  every row. In a join the literal list is a plain condition, so it filters
+  its table before the join (TPC-DS Q58, Q83).
+- A scalar `(SELECT ...)` with one row and one column, compared with a
+  column of the same kind or used inside arithmetic (numeric answers only),
+  is replaced by its value. No row means NULL: a plain comparison against
+  NULL keeps no row, so the term becomes `1 = 0`; a term with IS, COALESCE,
+  NVL, IFNULL or CASE is left to the general path. More than one row is
+  refused with the usual message.
+
+Each rewrite prints one line (`IN subquery run once -- N value(s), filtered
+before the join.`, `... written into the WHERE as a list.`, `scalar subquery
+run once -- <value>, written into the WHERE.`). Known cost: a subquery the
+pass inspects but does not rewrite (wrong kind, too many values) is run
+again by the general path. Spec SQLSEL_SUBQUERY_FILTER.
+
+**Hashed numeric IN lists.** The expression parser (`src/cli/expr`) marks an
+`InList` whose operand is a field and whose items are all numbers or dates
+(`numeric_set`) and keeps the values in a hash set, so each row costs one
+lookup instead of a walk of the list; anything else keeps the walk. The
+three-valued rules are unchanged (the hash answers only a definite match).
+
+**Cached splits.** `SubqueryRuntime` keeps each WHERE's top-level split
+(`bool_splits`) and each compiled plain leaf (`plain_programs`), so a
+predicate holding a subquery is split and compiled once per statement, not
+once per row (about 20% of TPC-H Q04 under callgrind).
+
 **Derived tables and WITH names** (TPC-H gaps round C, 2026-12-11).
 `materialize_with_clause` (from `try_execute_select` and
 `execute_select_term`) registers each non-recursive `WITH name [(columns)] AS
@@ -235,6 +280,12 @@ is left untouched, so the existing pushdown and pooled multi-table terms
 still apply and the full WHERE decides every row. Spec SQLSEL_COMMA_JOIN.
 Known cost: a refusal that needs a WITH result's columns (TPC-DS Q78,
 Q64, Q71) still runs the body first.
+
+**Seek or hash** (re-profile round, 2026-12-11). In the two-table
+`execute_join`, the CDX seek per outer row (`index_candidate`) is dropped
+when the inner side has pushed-down filters (`right_filters`) and the outer
+side has more rows than the inner side: filtering the inner side once and
+hashing it beats one seek per outer row (TPC-H Q17, 0.41 -> 0.04 s, cloud).
 
 **Subquery predicates combined with other conditions** (OI-078, revised
 2026-12-11). A single-table WHERE holding a subquery is split by
@@ -462,6 +513,10 @@ LMDB build. `INDEX_TXN` checks that COMMIT keeps the tags current.
 **Joins over relations** (2026-12-11). `SQLSEL_DERIVED` (14 row sets) and
 `SQLSEL_COMMA_JOIN` (12 row sets, an intentional cross product, a WHERE
 refused before its WITH body runs) are explicit-run in the same style.
+`SQLSEL_SUBQUERY_FILTER` (16 row sets, 2026-12-11) pins the literal
+rewrite: IN and NOT IN with numbers, text, dates, empty answers and NULLs,
+scalar values in comparisons and arithmetic, the NULL scalar, a correlated
+subquery left alone, and two refusals.
 
 **ctests.** `dottalkpp_sqlsel_statement_result_seam_test` (WM-2: kinds,
 affected counts and SQLSTATEs from the real CLI) and `odbc_standalone_sqlsel`

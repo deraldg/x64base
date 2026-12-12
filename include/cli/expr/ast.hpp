@@ -15,6 +15,7 @@
 #include <string>
 #include <utility>
 #include <string_view>
+#include <unordered_set>
 #include <vector>
 
 namespace dottalk { namespace expr {
@@ -189,6 +190,14 @@ struct InList : Expr {
     std::unique_ptr<Expr> operand;
     std::vector<std::unique_ptr<Expr>> items;
     bool negated = false;
+    // Re-profile round (2026-12-11): when every item is a constant with a
+    // number (a number, or a date literal's YYYYMMDD), the parser fills this
+    // set once and a field operand that reads as a number is looked up in it
+    // instead of compared item by item. The answer is the linear walk's:
+    // that walk compares two numbers with == as well. Filled before any
+    // evaluation (parallel scans share the node read-only).
+    bool numeric_set = false;
+    std::unordered_set<double> numbers;
     bool eval(const RecordView& rv) const override;
 };
 

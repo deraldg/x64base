@@ -209,6 +209,7 @@ enum class RegressionValidator {
     SqlselJoinSubqueryV1,
     SqlselDerivedV1,
     SqlselCommaJoinV1,
+    SqlselSubqueryFilterV1,
     SqlselSubqueryBoolV1,
     SqlselDmlNullV1,
     NullConvertV1,
@@ -369,7 +370,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 125> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 126> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -960,7 +961,7 @@ constexpr std::array<RegressionSpec, 125> kRegressionSpecs{{
     {
         "SQLSEL_JOIN_SUBQUERY",
         "sqlsel_join_subquery_regression.dts",
-        "TPC-H gaps round B (2026-12-11; owner card \"Fix the slowdown first\", then B): subquery predicates over a JOINED outer query. The WHERE is split at top-level AND; plain conditions run in the join as before, and the subquery conditions are decided per joined row by the single-table evaluator. An uncorrelated col [NOT] IN (SELECT ...) whose answer is numeric, NULL-free and at most 256 values runs once and becomes a literal list filtered before the join. A correlated scalar aggregate (AVG, MIN, SUM, COUNT, also inside an expression such as 10 * SUM(...)) correlated only by <inner column> = <outer column> runs once, grouped by the inner columns, and each outer row looks its value up (a missing group is NULL, or 0 for COUNT). Fourteen SQLsel row sets over three SANDBOX x64 tables are compared in order with an in-run SQLite oracle: IN and NOT IN (numeric, character, and an answer holding NULL, where NOT IN is UNKNOWN), correlated EXISTS and NOT EXISTS (Q21 shape), correlated AVG (Q17), MIN over a joined subquery (Q02), COUNT with an empty group, SUM with a factor (Q20 inner), an aggregate over a three-table join with IN ... GROUP BY ... HAVING (Q18), a nested IN with a correlated SUM inside (Q20), a top-level OR, and DISTINCT. The validator pins four IN lists run once and five grouped plans. Self-erasing SANDBOX fixtures; mints no catalog rows. Explicit-run pending soak.",
+        "TPC-H gaps round B (2026-12-11; owner card \"Fix the slowdown first\", then B): subquery predicates over a JOINED outer query. The WHERE is split at top-level AND; plain conditions run in the join as before, and the subquery conditions are decided per joined row by the single-table evaluator. An uncorrelated col [NOT] IN (SELECT ...) whose answer is numeric, NULL-free and at most 256 values runs once and becomes a literal list filtered before the join. A correlated scalar aggregate (AVG, MIN, SUM, COUNT, also inside an expression such as 10 * SUM(...)) correlated only by <inner column> = <outer column> runs once, grouped by the inner columns, and each outer row looks its value up (a missing group is NULL, or 0 for COUNT). Fourteen SQLsel row sets over three SANDBOX x64 tables are compared in order with an in-run SQLite oracle: IN and NOT IN (numeric, character, and an answer holding NULL, where NOT IN is UNKNOWN), correlated EXISTS and NOT EXISTS (Q21 shape), correlated AVG (Q17), MIN over a joined subquery (Q02), COUNT with an empty group, SUM with a factor (Q20 inner), an aggregate over a three-table join with IN ... GROUP BY ... HAVING (Q18), a nested IN with a correlated SUM inside (Q20), a top-level OR, and DISTINCT. The validator pins seven IN lists run once (four before the re-profile round of 2026-12-11, which runs character answers, answers holding NULL and nested single-table IN subqueries once too; see SQLSEL_SUBQUERY_FILTER) and five grouped plans. Self-erasing SANDBOX fixtures; mints no catalog rows. Explicit-run pending soak.",
         false,
         false,
         RegressionValidator::SqlselJoinSubqueryV1
@@ -980,6 +981,14 @@ constexpr std::array<RegressionSpec, 125> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::SqlselCommaJoinV1
+    },
+    {
+        "SQLSEL_SUBQUERY_FILTER",
+        "sqlsel_subquery_filter_regression.dts",
+        "Re-profile round (2026-12-11; owner card \"Go, as planned\"): an UNCORRELATED subquery in a top-level AND term of the WHERE runs once before the statement and its answer is written into the WHERE as literals: col [NOT] IN (SELECT ...) becomes an IN list (number, text or date answer, at most 1,024 values, same kind as the column), col <op> (SELECT ...) and a numeric answer inside arithmetic become the value. The plain compiled predicate, WHERE pushdown below the joins, folding and index seeks then all see it (TPC-DS Q58: a date subquery tested on 27,608 joined rows now filters date_dim to 7 rows first). SQL's NULL rules are kept: NOT IN over an answer holding NULL keeps no row, IN skips the NULL, a NULL left value is UNKNOWN, an empty IN keeps no row and an empty NOT IN every row, a NULL scalar answer keeps no row. Correlated subqueries, WHERE clauses with a top-level OR, scalar answers of more than one row and mixed kinds keep the per-row path and its refusals. Also pinned: an IN list whose items are all numbers or dates is looked up in a set, not walked, and a two-table join whose WHERE filters the smaller inner side reads it once instead of seeking per outer row (TPC-H Q17). Sixteen SQLsel row sets over five SANDBOX x64 tables are compared in order with an in-run SQLite oracle; two refusals. Self-erasing SANDBOX fixtures; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselSubqueryFilterV1
     },
     {
         "SQLSEL_SUBQUERY_BOOL",
@@ -1648,7 +1657,7 @@ const RegressionGroup kRegressionGroups[] = {
      "INDEX_X32 INDEX_X64 X64_METRICS SQLSEL_BUFFER_VIS NULLASSERT VARCHARRESET",
      "x32/x64 index fixtures and SQL buffer fixtures; no child processes."},
     {"SQL_QUERY", "mode routing -> select -> joins -> equivalent execution paths",
-     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_COMMA_JOIN SQLSEL_SUBQUERY_BOOL SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
+     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_COMMA_JOIN SQLSEL_SUBQUERY_FILTER SQLSEL_SUBQUERY_BOOL SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
      "SQL scripts create SANDBOX fixtures; SQLite oracle supplied by the engine."},
     {"SQL_DML", "SQL mutations -> transactions -> index maintenance -> read visibility",
      "SQLSEL_DML SQLSEL_BUFFER_VIS INDEX_X64 NULLASSERT",
@@ -3550,12 +3559,15 @@ bool validate_sqlsel_join_subquery(const std::string& transcript)
     if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_JOIN_SUBQUERY", pairs)) return false;
     const auto in_lists = transcript_count(transcript, "SQLSEL: IN subquery run once --");
     const auto grouped = transcript_count(transcript, "SQLSEL: correlated aggregate subquery run once, grouped by 1 key(s)");
-    if (in_lists != 4 || grouped != 5) {
-        std::cout << "SQLSEL_JOIN_SUBQUERY: FAIL -- expected 4 IN lists run once and 5 grouped plans (got "
+    // 7 since the re-profile round (2026-12-11): the character answer (S03),
+    // the answer holding NULL (S04) and the nested single-table IN inside S12
+    // are now run once too (SQLSEL_SUBQUERY_FILTER); before, 4.
+    if (in_lists != 7 || grouped != 5) {
+        std::cout << "SQLSEL_JOIN_SUBQUERY: FAIL -- expected 7 IN lists run once and 5 grouped plans (got "
                   << in_lists << " and " << grouped << ").\n";
         return false;
     }
-    std::cout << "SQLSEL_JOIN_SUBQUERY: PASS -- 14/14 ordered row sets equal SQLite; 4 IN lists run once, "
+    std::cout << "SQLSEL_JOIN_SUBQUERY: PASS -- 14/14 ordered row sets equal SQLite; 7 IN lists run once, "
                  "5 grouped plans.\n";
     return true;
 }
@@ -3642,6 +3654,48 @@ bool validate_sqlsel_comma_join(const std::string& transcript)
     }
     std::cout << "SQLSEL_COMMA_JOIN: PASS -- 12/12 ordered row sets equal SQLite; 12 comma-join rewrites, "
                  "2 cross products, 2 relations run once; 3 refusals.\n";
+    return true;
+}
+
+// Re-profile round (2026-12-11): uncorrelated subquery answers as literals.
+bool validate_sqlsel_subquery_filter(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 16> pairs{{
+        {"SF-S01", "SF-O01", false}, {"SF-S02", "SF-O02", false}, {"SF-S03", "SF-O03", false},
+        {"SF-S04", "SF-O04", false}, {"SF-S05", "SF-O05", false}, {"SF-S06", "SF-O06", false},
+        {"SF-S07", "SF-O07", false}, {"SF-S08", "SF-O08", false}, {"SF-S09", "SF-O09", false},
+        {"SF-S10", "SF-O10", false}, {"SF-S11", "SF-O11", false}, {"SF-S12", "SF-O12", false},
+        {"SF-S13", "SF-O13", false}, {"SF-S14", "SF-O14", false}, {"SF-S15", "SF-O15", false},
+        {"SF-S16", "SF-O16", false},
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_SUBQUERY_FILTER", pairs)) return false;
+    const auto before_join = transcript_count(transcript, "value(s), filtered before the join.");
+    const auto as_list = transcript_count(transcript, "value(s), written into the WHERE as a list.");
+    const auto scalars = transcript_count(transcript, "SQLSEL: scalar subquery run once -- ");
+    const auto null_scalar = transcript_count(transcript,
+        "SQLSEL: scalar subquery run once -- NULL; the WHERE term keeps no row.");
+    if (before_join != 4 || as_list != 5 || scalars != 4 || null_scalar != 1) {
+        std::cout << "SQLSEL_SUBQUERY_FILTER: FAIL -- expected 4 IN answers filtered before a join, 5 written as a "
+                     "list, 4 scalar answers (1 NULL); got " << before_join << "/" << as_list << "/" << scalars
+                  << "/" << null_scalar << ".\n";
+        return false;
+    }
+    if (transcript_count(transcript, "SQLSEL: correlated aggregate subquery run once, grouped by 1 key(s)") != 2) {
+        std::cout << "SQLSEL_SUBQUERY_FILTER: FAIL -- the two correlated arms must keep the grouped per-row plan.\n";
+        return false;
+    }
+    static constexpr std::array<const char*, 2> refusals{{
+        "SQLSEL: subquery predicate failed: scalar subquery must return exactly one row and one column (got 2 row(s), 1 column(s))",
+        "SQLSEL: subquery predicate failed: IN subquery compares incompatible typed columns",
+    }};
+    for (const char* refusal : refusals) {
+        if (transcript_count(transcript, refusal) != 1) {
+            std::cout << "SQLSEL_SUBQUERY_FILTER: FAIL -- expected the refusal once: " << refusal << "\n";
+            return false;
+        }
+    }
+    std::cout << "SQLSEL_SUBQUERY_FILTER: PASS -- 16/16 ordered row sets equal SQLite; 9 IN answers and 4 scalar "
+                 "answers written into the WHERE; correlated arms per row; 2 refusals.\n";
     return true;
 }
 
@@ -3891,7 +3945,7 @@ bool validate_sqlsel_parallel(const std::string& transcript)
         kSmallDecline, "COUNT(*)", "5", "1 row(s) selected."}};
     static constexpr std::array<const char*, 6> t7_subq{{
         kSubqDecline, kSmallDecline,
-        "SQLSEL: subquery evaluation count -- correlated=0, uncorrelated=1.",
+        "SQLSEL: subquery evaluation count -- correlated=2370, uncorrelated=0.",
         "COUNT(*)", "5", "1 row(s) selected."}};
 
     static constexpr std::array<const char*, 8> required{{
@@ -6854,6 +6908,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_derived(transcript);
         case RegressionValidator::SqlselCommaJoinV1:
             return validate_sqlsel_comma_join(transcript);
+        case RegressionValidator::SqlselSubqueryFilterV1:
+            return validate_sqlsel_subquery_filter(transcript);
         case RegressionValidator::SqlselSubqueryBoolV1:
             return validate_sqlsel_subquery_bool(transcript);
         case RegressionValidator::SqlselDmlNullV1:
