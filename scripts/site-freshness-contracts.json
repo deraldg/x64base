@@ -106,6 +106,7 @@
       "id": "ai-portal-development-overview",
       "authority": "public/artifacts/documentation-progress-v1.json",
       "target": "content/portal/overview.mdx",
+      "privateTarget": true,
       "mustContain": [
         "title: \"AI Portal -- Professional Architecture\"",
         "## Normalized hierarchy",

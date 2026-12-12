@@ -53,21 +53,35 @@ function evaluate(contract, authority, targetText) {
 }
 
 const config = readJson(configPath);
-const loaded = config.contracts.map((contract) => {
+// "privateTarget": true marks a contract whose target is a maintainer-only,
+// gitignored page (owner ruling 2026-12-04, ccode OI-040: content/portal is
+// private). A fresh clone or CI runner does not have it, so there the
+// contract is SKIPPED and named, not failed. Where the file exists (the
+// maintainer's tree) the contract runs exactly as before. Any other missing
+// target still fails: only a declared private target may be absent.
+const skippedPrivate = [];
+const loaded = config.contracts.flatMap((contract) => {
   const authorityPath = path.join(root, contract.authority);
   const targetPath = path.join(root, contract.target);
   if (!fs.existsSync(authorityPath)) {
     throw new Error(`${contract.id}: authority missing: ${contract.authority}`);
   }
   if (!fs.existsSync(targetPath)) {
+    if (contract.privateTarget === true) {
+      skippedPrivate.push(contract.id);
+      return [];
+    }
     throw new Error(`${contract.id}: target missing: ${contract.target}`);
   }
-  return {
+  return [{
     contract,
     authority: readJson(authorityPath),
     targetText: fs.readFileSync(targetPath, "utf8")
-  };
+  }];
 });
+for (const id of skippedPrivate) {
+  console.log(`Freshness contract skipped: ${id} (private target not in this checkout)`);
+}
 
 let failed = false;
 for (const item of loaded) {
