@@ -44,12 +44,17 @@ param(
   [string]$Branch = 'development',
   [string[]]$RemoveLane = @(),
   [string]$WorktreeRoot = 'D:\code\ccode.worktrees',
+  [switch]$NoConch,
+  [switch]$RequireConch,
   [switch]$DryRun
 )
 
 $env:GIT_PAGER = 'cat'
 . (Join-Path $Repo 'tools/git/Assert-GitReady.ps1')
-Assert-GitReady -Repo $Repo -Branch $Branch
+# The conch: the BBS lease for this repository (AIF-195), then the local lock
+# checks. Run from Sync-SetAside, the parent's lease is inherited.
+Assert-GitReady -Repo $Repo -Branch $Branch -Conch:(-not $NoConch) -RequireConch:$RequireConch -ConchReason 'Sync-Development'
+try {
 git fetch --quiet origin $Branch
 $target = "origin/$Branch"
 
@@ -114,6 +119,7 @@ if ($stop.Count -gt 0) {
 }
 if ($DryRun) { Write-Host 'DRY RUN OK: nothing restored, moved or merged.'; return }
 
+Assert-ConchHeld -Before 'restore and merge'
 if ($clearRiders.Count -gt 0) { git restore --staged --worktree -- $clearRiders }
 if ($clearTracked.Count -gt 0) { git restore --worktree -- $clearTracked }
 if ($clearUntracked.Count -gt 0) {
@@ -138,3 +144,4 @@ foreach ($lane in @($RemoveLane | ForEach-Object { $_ -split ',' } | ForEach-Obj
   git branch -d $lane
   Write-Host "removed lane $lane"
 }
+} finally { Release-Conch }
