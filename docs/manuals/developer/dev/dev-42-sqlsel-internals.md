@@ -249,6 +249,26 @@ NULL either way).
 (`:6288`). Operands need equal column counts and compatible column families.
 ORDER BY or LIMIT on a set expression is refused (`:6273`; measured).
 
+Since the speed round (2026-12-12) UNION, INTERSECT, EXCEPT and
+`distinct_rows` (SELECT DISTINCT) keep a hash set of `tuple_row_key` strings
+instead of comparing each row with every earlier row. The key is equal
+exactly when `tuple_value_equal` is: cell kinds must match, a NULL kind keys
+by kind, a trimmed numeric literal keys by its parsed double (1, 1.0 and 1.00
+agree), anything else by its trimmed text. First-seen order is kept, so the
+rows and their order are what the old pairwise walk returned. Q14's INTERSECT
+(16,848 x 10,445 rows) went from about 176 million row comparisons to one
+hash lookup per row.
+
+GROUP BY ROLLUP (`expand_group_by_rollup`) also runs its source once since
+the speed round: `scan_rollup_refs` collects the column references in the
+select items, GROUP BY and ROLLUP columns, HAVING and GROUPING() arguments;
+the statement `SELECT <refs> AS __RS_<field> ... FROM ... WHERE ...` runs
+once into a relation `__RSRC<n>`, and every level groups that relation. A
+field name used under two qualifiers becomes `__RS_<q>__<field>`. It falls
+back to one full run per level (and says so) for a subquery or OVER in those
+texts, a `*` item, an unqualified name that two qualifiers also use, or an
+unlabeled expression whose printed name the rename would change.
+
 ### Subqueries
 
 `materialize_subquery` (`:2082`), `evaluate_sql_predicate` (`:2200`). Scalar,
@@ -592,6 +612,10 @@ STDDEV_SAMP and an unqualified parenthesized LEFT JOIN ON; three refusals
 (CUBE, GROUPING SETS, CAST AS BLOB). `SQLSEL_WINDOW` (16 row sets,
 2026-12-12) pins the window functions, FULL JOIN of two WITH results and the
 round 3 small items; three refusals (LAG, a sliding frame, a window in WHERE).
+`SQLSEL_SET_HASH` (14 row sets, 2026-12-12) pins the hashed set operations
+and DISTINCT (1.50 vs 1.5, different field widths, NULLs) and the run-once
+ROLLUP source (join, self-join with shared column names, HAVING, GROUPING in
+ORDER BY) plus its per-level fallback.
 
 **ctests.** `dottalkpp_sqlsel_statement_result_seam_test` (WM-2: kinds,
 affected counts and SQLSTATEs from the real CLI) and `odbc_standalone_sqlsel`

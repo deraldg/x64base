@@ -265,6 +265,40 @@ ORDER BY could share one sort, and Q14 / Q75 still read the same sales tables se
 the engine is row-at-a-time by design, a teaching point rather than a bug. Speed is a separate
 round, if the owner agrees.
 
+## Speed round (2026-12-12, owner card "Go, as planned")
+
+Plan: `TPCDS_SPEED_ROUND_PLAN_V1.md` in the project files. Two causes were measured with stack
+samples (the cloud kernel has no `perf`):
+
+- **Set operations compared every row with every row.** UNION, INTERSECT, EXCEPT and SELECT
+  DISTINCT asked "seen before?" by walking all earlier rows, trimming and `strtod`-parsing each
+  cell every time. Q14's INTERSECT is 16,848 x 10,445 rows, about 176 million row comparisons;
+  Q75's UNION of three sales arms was the same shape. They now keep one hashed key per row (equal
+  exactly when the old comparison was), so each row costs one lookup.
+- **ROLLUP repeated its source.** Round 2 ran each grouping level as a whole statement, so Q67's
+  nine levels ran its four-table join nine times. The source now runs once into an in-memory
+  relation and each level groups that; statements too irregular to rewrite safely keep the old
+  path and say so.
+
+Spec `SQLSEL_SET_HASH` (14 row sets against SQLite) pins both.
+
+Cloud, Grimwood's own dsdgen feeds at SF 0.01, in-session query time only:
+
+| | round 3 | speed round |
+|---|---|---|
+| TPC-DS pass / fail / gap | 99 / 1 / 0 | 99 / 1 / 0 (Q78 = cloud stand-in, as before) |
+| answered queries | 84.7 s | 65.5 s (DuckDB 1.3 s) |
+| Q75 / Q14 / Q67 / Q70 | 8.1 / 7.8 / 4.9 / 3.5 s | 1.3 / 3.7 / 1.4 / 1.4 s |
+| TPC-H | 23 / 0 / 0 (3.8 s) | 23 / 0 / 0 (4.1 s) |
+
+Timing, the four questions. Why slower: what is left is spread over ordinary work -- reading
+every row of each sales table, building joined rows as text tuples, one core. The new top is Q14
+3.7 s (twelve table reads across its WITH bodies and arms), Q04 3.0 s, Q78 2.8 s, Q23 2.7 s. Can it
+be fixed: nothing found here is a quadratic step any more. Can it be improved: sharing one read
+of a table across a statement's arms, and keeping numbers as numbers through joins and grouping,
+are the next candidates. Why others are better: DuckDB runs typed column batches on every core;
+the engine is row-at-a-time by design, which is the teaching point.
+
 ## Findings
 
 - Q72 was held until the join speed round (branch claude/sqlsel-join-speed-round): the oracle never
