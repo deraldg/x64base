@@ -50,6 +50,8 @@ projects:
       - docs/maintenance/X64BASE_JDBC_DRIVER_SCOPING_V1.md
       - docs/maintenance/X64BASE_JDBC_LICENSE_EXCEPTION_DRAFT_V1.md
       - docs/contracts/X64BASE_SQLD_SERVER_V1.md
+      - docs/contracts/X64BASE_XWP_V1.md
+      - docs/contracts/X64BASE_XWP_V1_VECTORS.txt
     notes: >-
       Owner 2026-12-12: scope a JDBC lane, design only. Recommended: own
       pure-Java Type 4 driver (bindings/jdbc) over a small binary protocol
@@ -60,8 +62,8 @@ projects:
       later (J7). Rulings J-a..J-p APPROVED 2026-12-12 as recommended;
       owner focus J-n (license) and J-c (dedicated server); their
       sub-rulings N-a..N-e and S-a..S-g APPROVED 2026-12-12 as recommended
-      (process per connection; Universal FOSS Exception on the jar). Next J0
-      XWP spec. Background; ODBC
+      (process per connection; Universal FOSS Exception on the jar). J0
+      drafted 2026-12-12: XWP 1.0 spec + golden frames (tools/jdbc/xwp_vectors.py). Background; ODBC
       keeps priority. No code.
   - id: project.x64base.mainframe
     name: x64base on IBM mainframes (Linux on IBM Z first, z/OS later)
