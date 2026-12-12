@@ -34,6 +34,13 @@ shows the steps in order and what you should see.
 > **Trap:** plain `LIST` starts at the current record and stops at 20 rows.
 > Put `GO TOP` before `LIST ALL`.
 
+> **Unknown names refuse.** A FOR condition or a SUM value that names a
+> field the table does not have is refused before any record is read:
+> `COUNT FOR NOSUCH > 0` prints `Command error: unknown field 'NOSUCH'`,
+> `LIST FOR` and `SUM` print their own refusal, and nothing is counted,
+> listed, summed or deleted. Until 2026-12-12 `COUNT FOR NOSUCH + 1 > 0`
+> counted every record and `DELETE FOR NOSUCH + 1 > 0` deleted every record.
+
 ## Change a value
 
 ```text

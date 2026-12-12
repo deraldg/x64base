@@ -83,6 +83,7 @@
 #include "textio.hpp"
 #include "filters/filter_registry.hpp"
 #include "cli/expr/api.hpp"
+#include "cli/expr/value_eval.hpp"   // unknown_name_for_area
 #include "cli/expr/ast.hpp"
 #include "cli/expr/glue_xbase.hpp"
 #include "cli/expr/parse_utils.hpp"
@@ -605,6 +606,12 @@ void cmd_LIST(xbase::DbArea& a, std::istringstream& iss) {
         std::string norm = normalize_unquoted_rhs_literals(a, opt.forExpr);
         auto cr = dottalk::expr::compile_where(norm);
         if (cr) {
+            // Unknown-name fix C (2026-12-12): a name the table does not have
+            // refuses before any row, as an unparseable FOR does below.
+            if (const auto unknown = dottalk::expr::unknown_name_for_area(a, cr.program.get())) {
+                std::cout << "; LIST FOR error: unknown field '" << *unknown << "' - refusing.\n";
+                return;
+            }
             _prog = std::shared_ptr<dottalk::expr::Expr>(std::move(cr.program));
         } else {
             // R3: failure travels in the return value -- and until 2026-08-27
