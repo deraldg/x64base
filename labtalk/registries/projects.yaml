@@ -32,6 +32,31 @@ projects:
       Next gate is SQL context/results and read-only SELECT. No DSN installed,
       engine mutation, staging promotion or public release in the opening slice.
 
+  - id: project.x64base.jdbc
+    name: x64base JDBC driver (pure-Java Type 4) and SQL server process
+    kind: pdlc_project
+    status: scoping
+    root: D:/code/ccode
+    owner: member.derald
+    initial_steward: member.ai.claude.cowork
+    owner_repo: deraldg/x64base
+    parent: project.x64base.runtime
+    upstream_authority: project.x64base.runtime
+    owning_lifecycle: dottalkpp_sdlc
+    sdlc_lane: design
+    related_aifs: [AIF-196, AIF-177, AIF-186]
+    lanes: [xwp_protocol_spec, sqld_server_readonly, jdbc_driver_readonly, jdbc_regression, remote_tls, jdbc_writes, jdbc_mainframe, pgwire_frontend]
+    docs:
+      - docs/maintenance/X64BASE_JDBC_DRIVER_SCOPING_V1.md
+    notes: >-
+      Owner 2026-12-12: scope a JDBC lane, design only. Recommended: own
+      pure-Java Type 4 driver (bindings/jdbc) over a small binary protocol
+      (XWP) to a dedicated server x64base_sqld that reuses the ODBC session
+      core per connection and the BBS token check, not the BBS process.
+      Read-only first; writes after ODBC WM-3 with rulings OW1-OW13; JDBC
+      mirrors ODBC D1-D7 and SQLSTATEs. PostgreSQL wire front end optional
+      later (J7). Rulings J-a..J-p proposed, not decided. Background; ODBC
+      keeps priority. No code.
   - id: project.x64base.mainframe
     name: x64base on IBM mainframes (Linux on IBM Z first, z/OS later)
     kind: pdlc_project
