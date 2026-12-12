@@ -150,9 +150,11 @@ SQLSEL SELECT COUNT(*) FROM PARSM
 FORMULA "PAR-T6-END"
 
 ; --- P4b. subquery decline: outer declines (shared runtime), the 5-row inner
-;     declines too (too small), answer exact
+;     declines too (too small), answer exact. Correlated since the re-profile
+;     round (2026-12-11): an UNCORRELATED IN subquery is now written into the
+;     WHERE as a list before the scan, so it no longer reaches this decline.
 FORMULA "PAR-T7-BEGIN"
-SQLSEL SELECT COUNT(*) FROM PARLL P WHERE P.ID IN (SELECT Q.ID FROM PARSM Q)
+SQLSEL SELECT COUNT(*) FROM PARLL P WHERE EXISTS (SELECT Q.ID FROM PARSM Q WHERE Q.ID = P.ID)
 FORMULA "PAR-T7-END"
 
 ; --- P5. cursors restored; PARALLEL back OFF for the next spec

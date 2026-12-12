@@ -30,6 +30,17 @@
 //   SQLSEL UPDATE <table> [[AS] <alias>] SET <field>=<expr>[,...] WHERE <predicate>
 //   SQLSEL DELETE FROM <table> [[AS] <alias>] WHERE <predicate>
 //
+//   predicate forms (also usable in native FOR clauses):
+//     <x> [NOT] LIKE '<pattern>'          % any run, _ one character
+//     <x> [NOT] IN (<value>[,...])  |  <x> [NOT] IN (SELECT ...)
+//     <x> [NOT] BETWEEN <lo> AND <hi>
+//     [NOT] EXISTS (SELECT ...)  |  <x> <op> (SELECT <scalar> ...)
+//     DATE 'YYYY-MM-DD'  [+|- INTERVAL <n> DAY|MONTH|YEAR]
+//     EXTRACT(YEAR|MONTH|DAY FROM <date>)
+//   aggregates: COUNT(*) COUNT/SUM/AVG/MIN/MAX(<x>) COUNT/SUM/AVG(DISTINCT <x>)
+//   ORDER BY item: column | table.column | alias | 1-based ordinal | select
+//     item text, each [ASC|DESC]
+//
 // examples:
 //   SQLSEL SID,LNAME,FNAME FROM STUDENTS
 //   SQLSEL * FROM STUDENTS LIMIT 5
@@ -44,6 +55,11 @@
 //   SQLSEL DEPT,COUNT(*),AVG(SALARY) FROM STAFF GROUP BY DEPT
 //   SQLSEL SID FROM STUDENTS UNION SELECT SID FROM ALUMNI
 //   SQLSEL SID FROM STUDENTS S WHERE EXISTS (SELECT SID FROM ENROLL E WHERE E.SID=S.SID)
+//   SQLSEL SID FROM STUDENTS S WHERE GPA >= 3.0 AND NOT EXISTS (SELECT SID FROM ENROLL E WHERE E.SID=S.SID)
+//   SQLSEL SID,LNAME FROM STUDENTS WHERE MAJOR IN ('CSCI','MATH') AND LNAME LIKE 'S%'
+//   SQLSEL COUNT(*) FROM ORDERS WHERE O_DATE BETWEEN DATE '1994-01-01' AND DATE '1994-01-01' + INTERVAL 1 YEAR
+//   SQLSEL MAJOR,COUNT(DISTINCT SID) FROM STUDENTS GROUP BY MAJOR ORDER BY 2 DESC, MAJOR
+//   SQLSEL S.LNAME FROM STUDENTS S JOIN ENROLL E ON S.SID = E.SID WHERE E.CLS_ID IN (SELECT CLS_ID FROM CLASSES WHERE CREDITS > 3)
 //   SQLSEL INSERT INTO STUDENTS (SID,LNAME) VALUES (9,'SMITH')
 //   SQLSEL UPDATE STUDENTS SET LNAME=UPPER(LNAME) WHERE SID=9
 //   SQLSEL DELETE FROM STUDENTS WHERE SID=9
@@ -73,6 +89,44 @@
 //   The legacy predicate form was RETIRED 2026-09-09 (AIF-074, owner ruling).
 //     COUNT carries that job -- COUNT FOR <expr>, COUNT LIST, COUNT VERBOSE --
 //     and honours SET FILTER and SET DELETED as the logical rowset.
+//   SUBQUERIES (2026-12-11, OI-078 and TPC-H rounds A/B). A subquery predicate
+//   may sit inside AND / OR / NOT and in a joined query's WHERE; plain terms
+//   run first, so FALSE under AND or TRUE under OR skips the subquery. A
+//   correlated subquery is planned once per statement: the inner table is
+//   read once and, given an inner_col = outer_col term, bucketed by it (hash
+//   semi-join); a correlated scalar aggregate keyed that way runs once,
+//   grouped. An uncorrelated [NOT] IN (SELECT ...) whose answer is at most
+//   256 NULL-free numbers runs once and filters like a literal list. IN and
+//   NOT IN are three-valued (NOT IN over an answer holding NULL is UNKNOWN).
+//   A subquery in HAVING runs only when uncorrelated and scalar.
+//   DATES. ISO date text compared with a date operand reads as that date
+//   (OI-080). INTERVAL months/years step as GOMONTH. Constant arithmetic on
+//   literals (0.06 + 0.01, DATE '...' + INTERVAL 1 YEAR) is folded once at
+//   parse time; a sum or difference reads back at 15 significant digits.
+//   ORDER BY compares by the column's declared type: C/V/M as right-trimmed
+//   text, N/F/I/B/Y as numbers, D/T as the stored stamp, L as F<T. GROUP BY
+//   may name an expression or a select alias of one. With LIMIT n only the
+//   first n positions are sorted (Top-N, same answer as a full stable sort).
+//   INDEXES (2026-12-11). Single-table SELECT, UPDATE and DELETE seek a
+//   single-field CDX/LMDB tag for each top-level AND term <field> <op>
+//   <number> on a tagged N/F/I/B/Y field (op = < <= = >= >), intersect the
+//   candidate lists and re-check the whole WHERE on every candidate; staged
+//   rows of the open transaction are added. Not seeked: a 0 key or a range
+//   holding 0 (blank cells read 0 but are not filed under it), a negative
+//   bound, or a range with more than max(1000, records/4) candidates. In the
+//   CLI the seek needs SET INDEXTXN ON, the default since 2026-12-11; with it
+//   OFF the statement scans. Each seek prints "SQLSEL: WHERE access path --
+//   CDX seek (tag=..., key=... | range=..., candidates=n)". ORDER BY <field>
+//   [ASC|DESC] LIMIT n over one table may walk an active N/F/I/B/Y/D tag and
+//   stop at n rows (C tags are not ridden); it prints its own path line.
+//   JOINS. Inner/cross joins push one-source WHERE terms (and implied
+//   filters from a top-level OR) ahead of the probes and print "SQLSEL:
+//   WHERE pushdown -- <alias>: K of N row(s) kept"; equality terms become
+//   hash keys (composite when several); leading INNER stages of 3+ tables
+//   are ordered by filtered size and the output is put back in FROM order.
+//   Only fields the statement names are decoded. None of this changes rows,
+//   row order or a graded access-path line; the full WHERE and ON still
+//   decide every row.
 //   Extra decimals round half away from zero with no message, so script
 //   transcripts do not change (Derald ruling 2026-12-09). With SET VERBOSE
 //   ON the recorded 01S07 note prints once per rounded column after the output.

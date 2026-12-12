@@ -23,9 +23,9 @@
 //
 // usage:
 //   COPY USAGE
-//   COPY TO <DBFNAME> [WITH SIDECARS] [OVERWRITE]
-//   COPY TO <DBFNAME> AS <MSDOS|DBASE|FOX26|FOXPRO|VFP|X64> [KEY DROP] [OVERWRITE]
-//   COPY TO <DBFNAME> AS X64 VECTOR [KEY DROP] [OVERWRITE]
+//   COPY TO <DBFNAME> [WITH SIDECARS] [WITHOUT RULES] [OVERWRITE]
+//   COPY TO <DBFNAME> AS <MSDOS|DBASE|FOX26|FOXPRO|VFP|X64> [KEY DROP] [WITHOUT RULES] [OVERWRITE]
+//   COPY TO <DBFNAME> AS X64 VECTOR [KEY DROP] [WITHOUT RULES] [OVERWRITE]
 //   COPY FILE <SRC> TO <DST> [OVERWRITE]
 //   COPY MEMO <FIELD> TO <FILE> [RAW] [OVERWRITE]   (FoxPro/VFP .fpt; G unwraps)
 //   COPY TABLE TO <WS> [WITH INDEXES] [OVERWRITE]
@@ -125,6 +125,13 @@
 //     so a source holding one REFUSES before anything is written, naming
 //     each field and its NULL count; a nullable source holding none copies,
 //     with a note that the declaration is dropped.
+//   FIELD RULES TRAVEL (AIF-184 P4, 2026-12-08). COPY TO and COPY TO ... AS
+//     carry the source table's rule bindings (UNIQUE flag included) into the
+//     destination database's catalog under the new table name, copying in any
+//     named rule the destination cannot see (ORIGIN names its source), and
+//     report it in one line. A copy that would land in no database is REFUSED
+//     before anything is written unless WITHOUT RULES is given. A database
+//     whose rules are still text files is never written implicitly.
 //   Binary COPY TO takes exactly one destination token; a stray token after
 //     it REFUSES (corrected 2026-09-23: COPY TO <name> VECTOR without AS X64
 //     used to fall through to a silent binary copy).
@@ -132,7 +139,8 @@
 // refuses:
 //   VECTOR without AS X64 (any position), stray tokens after the binary
 //   destination, unknown flavors, key-carrying source into a keyless target
-//   without KEY DROP, a NULL cell into an MSDOS/DBASE/FOX26 target.
+//   without KEY DROP, a NULL cell into an MSDOS/DBASE/FOX26 target, a copy
+//   into no database while the source has field rules, without WITHOUT RULES.
 //
 // risk:
 //   writes_filesystem: yes

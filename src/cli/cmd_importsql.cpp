@@ -61,6 +61,12 @@
 //   appended row is also placed in the attached index. Graded by REGRESSION
 //   IMPORTSQL_ISO and IMPORT_INDEX.
 //
+//   A TEXT FIELD STORES THE FEED'S TEXT AS WRITTEN (2026-12-10, PR 33). A
+//   value is converted by the type of the field it lands in, not by the type
+//   the column profile guessed: Y/N into a C(1) stays Y/N (it used to become
+//   T/F), and an ISO date into a C field stays ISO (it used to become
+//   YYYYMMDD). Found by the TPC-DS-derived bundle (Q7, Q26).
+//
 // examples:
 //   IMPORTSQL PREVIEW data\students.psv
 //   IMPORTSQL VALIDATE data\students.csv DELIM COMMA

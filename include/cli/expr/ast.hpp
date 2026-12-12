@@ -15,6 +15,7 @@
 #include <string>
 #include <utility>
 #include <string_view>
+#include <unordered_set>
 #include <vector>
 
 namespace dottalk { namespace expr {
@@ -173,6 +174,56 @@ struct Arith : Expr {
     // Until this change D - D subtracted the stored YYYYMMDD numbers.
     enum class DateArith { None, Days, Date };
     DateArith date_kind(const RecordView& rv) const;
+};
+
+// ---------- SQL predicate words (TPC-H gaps round A, 2026-12-11) ----------
+// DATE 'YYYY-MM-DD' (SQL). Its value is the house date text YYYYMMDD, the
+// same text a D field yields, so it compares and does date arithmetic like a
+// D field (expr_is_date knows it).
+struct LitDate : LitString {
+    explicit LitDate(std::string yyyymmdd) : LitString(std::move(yyyymmdd)) {}
+};
+
+// <operand> [NOT] IN (a, b, ...). Each item compares as '=' does. SQL
+// three-valued: no match but a NULL item (or a NULL operand) is UNKNOWN.
+struct InList : Expr {
+    std::unique_ptr<Expr> operand;
+    std::vector<std::unique_ptr<Expr>> items;
+    bool negated = false;
+    // Re-profile round (2026-12-11): when every item is a constant with a
+    // number (a number, or a date literal's YYYYMMDD), the parser fills this
+    // set once and a field operand that reads as a number is looked up in it
+    // instead of compared item by item. The answer is the linear walk's:
+    // that walk compares two numbers with == as well. Filled before any
+    // evaluation (parallel scans share the node read-only).
+    bool numeric_set = false;
+    std::unordered_set<double> numbers;
+    bool eval(const RecordView& rv) const override;
+};
+
+// <operand> [NOT] BETWEEN low AND high: operand >= low AND operand <= high,
+// each comparison as the '>=' / '<=' operators do, three-valued.
+struct Between : Expr {
+    std::unique_ptr<Expr> operand, low, high;
+    bool negated = false;
+    bool eval(const RecordView& rv) const override;
+};
+
+// <operand> [NOT] LIKE <pattern>: SQL wildcards, % any run, _ one character.
+// The operand's trailing blanks are ignored (a C field is blank-padded);
+// letter case follows the same rule as '=' (SET CASE).
+struct Like : Expr {
+    std::unique_ptr<Expr> operand, pattern;
+    bool negated = false;
+    bool eval(const RecordView& rv) const override;
+};
+
+// INTERVAL n DAY|MONTH|YEAR. Only meaningful as the right operand of + or -
+// on a date; the parser folds it away there, so evaluating one is an error.
+struct IntervalLit : Expr {
+    double amount = 0.0;
+    char unit = 'D';   // D, M or Y
+    bool eval(const RecordView&) const override;
 };
 
 // ---------- SQL NULL surface (AIF-169 item 4) ----------

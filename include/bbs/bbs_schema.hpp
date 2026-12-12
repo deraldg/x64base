@@ -84,4 +84,49 @@ inline std::vector<Table> all_tables() {
     return { sysboard(), systhread(), syspost() };
 }
 
+// --- AIF-195: the conch as a lease lock (docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md).
+// Same directory, own tables, created on first CONCH use (not by ensure_bbs_tables, so a
+// board-only store is unchanged). Names keep the 10-char physical limit above, which is why the
+// doc's SYSCONCHKEY/SYSCONCHQ/SYSCONCHLOG are spelled SYSCONKEY/SYSCONQ/SYSCONLOG here.
+// Times are UTC epoch seconds (N(20)); "" / 0 = unset.
+
+// Registered conch keys. PARENTKEY is empty in v1 (ruling C-a: room for per-worktree conches).
+inline Table sysconkey() {
+    return {"SYSCONKEY", {
+        C("CKEY", w::KEY), C("PARENTKEY", w::KEY), C("REPOPATH", w::SUBJ),
+        C("DESCR", w::SUBJ), L("ACTIVE"),
+    }};
+}
+
+// Current state, one row per key. HOLDER "" = free. NEXTLEASE = next lease number to issue
+// (rises forever per key: the fencing token, ruling C-m).
+inline Table sysconch() {
+    return {"SYSCONCH", {
+        C("CKEY", w::KEY), N("LEASENO", w::ID), C("HOLDER", w::KEY), C("SESSION", w::NAME),
+        C("REASON", w::SUBJ), N("GRANTED", w::ID), N("EXPIRES", w::ID), N("TTL", 10),
+        N("NEXTLEASE", w::ID),
+    }};
+}
+
+// Waiters. STATE: 0=waiting 1=granted 2=skipped 3=left. Only STATE 0 rows are live.
+inline Table sysconq() {
+    return {"SYSCONQ", {
+        C("CKEY", w::KEY), N("TICKET", w::ID), C("MEMBER", w::KEY), C("SESSION", w::NAME),
+        N("TTL", 10), C("REASON", w::SUBJ), N("QUEUED", w::ID), N("LASTWAIT", w::ID),
+        N("OFFERED", w::ID), N("STATE", 2),
+    }};
+}
+
+// Append-only audit. EVENT: TAKE GRANT QUEUE RENEW RELEASE EXPIRE SKIP LEAVE BREAK.
+inline Table sysconlog() {
+    return {"SYSCONLOG", {
+        N("ID", w::ID), N("TS", w::ID), C("CKEY", w::KEY), C("EVENT", 10),
+        C("MEMBER", w::KEY), C("SESSION", w::NAME), N("LEASENO", w::ID), C("DETAIL", w::SUBJ),
+    }};
+}
+
+inline std::vector<Table> conch_tables() {
+    return { sysconkey(), sysconch(), sysconq(), sysconlog() };
+}
+
 } // namespace dottalk::bbs::schema

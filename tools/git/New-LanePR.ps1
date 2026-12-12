@@ -80,6 +80,8 @@ param(
   [string]$RepoSlug = 'deraldg/x64base',
   [switch]$PushOnly,
   [string[]]$AllowData = @(),
+  [switch]$NoConch,
+  [switch]$RequireConch,
   [switch]$DryRun
 )
 
@@ -115,8 +117,12 @@ $py = Join-Path $Source '.venv312/Scripts/python.exe'
 if (-not (Test-Path -LiteralPath $py)) { $py = 'python' }
 $gh = Get-Command gh -ErrorAction SilentlyContinue
 
-# 1. The shared tree: a worktree add writes to its .git, so take its conch.
-Assert-GitReady -Repo $Source -Branch $Base
+# 1. The shared tree: a worktree add writes to its .git, so take its conch:
+# the BBS lease for the repository (AIF-195; -NoConch skips it, -RequireConch
+# stops if the daemon cannot grant it), then the local lock checks.
+# Everything after this runs inside try/finally so the lease is given back.
+Assert-GitReady -Repo $Source -Branch $Base -Conch:(-not $NoConch) -RequireConch:$RequireConch -ConchReason "New-LanePR $Lane"
+try {
 git -C $Source fetch --quiet origin $Base
 $baseRef = "origin/$Base"
 $baseSha = (git -C $Source rev-parse --short $baseRef).Trim()
@@ -152,14 +158,14 @@ if ($DryRun) {
 # 3. The lane worktree.
 if ($PushOnly) {
   if (-not (Test-Path -LiteralPath $wt)) { throw "STOP: -PushOnly needs the lane worktree, and $wt does not exist." }
-  Assert-GitReady -Repo $wt -Branch $Lane -Lane
+  Assert-GitReady -Repo $wt -Branch $Lane -Lane -Conch:(-not $NoConch) -RequireConch:$RequireConch
 } else {
   if (-not (Test-Path -LiteralPath $wt)) {
     New-Item -ItemType Directory -Force -Path $WorktreeRoot | Out-Null
     if ($branchExists) { git -C $Source worktree add $wt $Lane }
     else { git -C $Source worktree add --no-track -b $Lane $wt $baseRef }
   }
-  Assert-GitReady -Repo $wt -Branch $Lane -Lane
+  Assert-GitReady -Repo $wt -Branch $Lane -Lane -Conch:(-not $NoConch) -RequireConch:$RequireConch
 
   # 4. Carry exactly the named files.
   [void](Assert-StagedOnly -Allowed $all -Label 'lane, before add')
@@ -183,6 +189,7 @@ if ($PushOnly) {
   if ($AllowData.Count -gt 0) { $env:X64BASE_ALLOW_DATA = '1' }
   $msgFile = Join-Path ([System.IO.Path]::GetTempPath()) ("lane_msg_{0}.txt" -f ([guid]::NewGuid().ToString('N')))
   Set-Content -LiteralPath $msgFile -Value $Message -Encoding utf8NoBOM
+  Assert-ConchHeld -Before 'git commit'
   git -C $wt commit -q -F $msgFile
   git -C $wt --no-pager log -1 --format='committed %h %s'
 }
@@ -231,6 +238,7 @@ $body = @(
 Set-Content -LiteralPath $bodyFile -Value $body -Encoding utf8NoBOM
 
 # 8. Push the lane branch, open the PR.
+Assert-ConchHeld -Before 'git push'
 git -C $wt push -u origin $Lane
 if ($gh) {
   $PSNativeCommandUseErrorActionPreference = $false
@@ -249,3 +257,4 @@ if ($gh) {
   Write-Host "gh not found. Open the PR here: https://github.com/$RepoSlug/compare/$Base...$Lane`?expand=1"
   Write-Host "PR body: $bodyFile"
 }
+} finally { Release-Conch }

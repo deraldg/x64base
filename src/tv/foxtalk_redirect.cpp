@@ -15,6 +15,10 @@
 #ifdef _WIN32
 #include <fcntl.h>
 #include <io.h>
+#else
+#include <cerrno>
+#include <cstdio>
+#include <unistd.h>
 #endif
 
 namespace foxtalk {
@@ -96,16 +100,12 @@ void RedirectController::install(OutputMode mode)
     std::cout.rdbuf(static_cast<std::streambuf*>(coutBuf_.get()));
     std::cerr.rdbuf(static_cast<std::streambuf*>(cerrBuf_.get()));
 
-#ifdef _WIN32
     startCStdCapture();
-#endif
 }
 
 void RedirectController::restore()
 {
-#ifdef _WIN32
     stopCStdCapture();
-#endif
 
     if (oldCout_) {
         std::cout.rdbuf(oldCout_);
@@ -213,12 +213,120 @@ void RedirectController::stopCStdCapture()
 
 #else
 
+// A pipe makes stdout fully buffered, so printf would sit until the buffer
+// filled. Unbuffered mode lets the output window see it while the shell is
+// still up. The reader only enqueues. It does not write the saved fd.
+// dup2 returns the new descriptor on success, or -1 on error.
+void RedirectController::readerThreadLoop(RedirectController* self, int fd)
+{
+    char buf[64 * 1024];
+
+    for (;;) {
+        const ssize_t n = ::read(fd, buf, sizeof(buf));
+        if (n < 0) {
+            if (errno == EINTR)
+                continue;
+            break;
+        }
+        if (n == 0)
+            break;
+
+        if (self->sink_)
+            self->sink_->enqueueChunk(std::string(buf, buf + static_cast<std::size_t>(n)));
+    }
+}
+
 void RedirectController::startCStdCapture()
 {
+    running_.store(true, std::memory_order_relaxed);
+
+    std::fflush(stdout);
+    std::fflush(stderr);
+
+    oldStdout_ = ::dup(1);
+    if (oldStdout_ >= 0) {
+        int ends[2] = {-1, -1};
+        if (::pipe(ends) != 0) {
+            ::close(oldStdout_);
+            oldStdout_ = -1;
+        } else if (::dup2(ends[1], 1) < 0) {
+            ::close(ends[0]);
+            ::close(ends[1]);
+            ::close(oldStdout_);
+            oldStdout_ = -1;
+        } else {
+            pipeOut_[0] = ends[0];
+            pipeOut_[1] = ends[1];
+            std::setvbuf(stdout, nullptr, _IONBF, 0);
+            tOut_ = std::thread(&RedirectController::readerThreadLoop, this, pipeOut_[0]);
+        }
+    }
+
+    oldStderr_ = ::dup(2);
+    if (oldStderr_ >= 0) {
+        int ends[2] = {-1, -1};
+        if (::pipe(ends) != 0) {
+            ::close(oldStderr_);
+            oldStderr_ = -1;
+        } else if (::dup2(ends[1], 2) < 0) {
+            ::close(ends[0]);
+            ::close(ends[1]);
+            ::close(oldStderr_);
+            oldStderr_ = -1;
+        } else {
+            pipeErr_[0] = ends[0];
+            pipeErr_[1] = ends[1];
+            std::setvbuf(stderr, nullptr, _IONBF, 0);
+            tErr_ = std::thread(&RedirectController::readerThreadLoop, this, pipeErr_[0]);
+        }
+    }
 }
 
 void RedirectController::stopCStdCapture()
 {
+    running_.store(false, std::memory_order_relaxed);
+
+    // Push any libc buffer into the pipe before fd 1 and fd 2 are restored.
+    std::fflush(stdout);
+    std::fflush(stderr);
+
+    if (oldStdout_ >= 0 && ::dup2(oldStdout_, 1) >= 0) {
+        ::close(oldStdout_);
+        oldStdout_ = -1;
+        std::setvbuf(stdout, nullptr, ::isatty(1) ? _IOLBF : _IOFBF, 0);
+    }
+
+    if (oldStderr_ >= 0 && ::dup2(oldStderr_, 2) >= 0) {
+        ::close(oldStderr_);
+        oldStderr_ = -1;
+        std::setvbuf(stderr, nullptr, _IONBF, 0);
+    }
+
+    if (pipeOut_[1] >= 0) {
+        ::close(pipeOut_[1]);
+        pipeOut_[1] = -1;
+    }
+
+    if (pipeErr_[1] >= 0) {
+        ::close(pipeErr_[1]);
+        pipeErr_[1] = -1;
+    }
+
+    if (tOut_.joinable())
+        tOut_.join();
+
+    if (tErr_.joinable())
+        tErr_.join();
+
+    if (pipeOut_[0] >= 0) {
+        ::close(pipeOut_[0]);
+        pipeOut_[0] = -1;
+    }
+
+    if (pipeErr_[0] >= 0) {
+        ::close(pipeErr_[0]);
+        pipeErr_[0] = -1;
+    }
 }
 
 #endif

@@ -26,11 +26,12 @@
 //   TALK                     enter talk mode (prompt talk>); QUIT or EXIT leaves
 //   TALK <text>              ask one question, stay at the dot prompt
 //   TALK STATUS              model, endpoint, server version, loaded models
+//   TALK MODEL               show the model this session uses
 //   TALK MODEL <name>        switch the local model for this session
 //   TALK CLEAR               forget the conversation so far
 //   TALK SOURCES [ON|OFF]    answer from the documents and built-in help (default ON)
 //   TALK LOOKUP <name>       show the built-in help entry TALK hands the model
-//   TALK USAGE               this text
+//   TALK USAGE               this text (also TALK HELP, TALK ?)
 //
 // examples:
 //   TALK
@@ -57,6 +58,10 @@
 //   included; guests and AI partners do not (agents use daemon CHAT and
 //   chat.invoke). A catalog written before talk.local existed gets it from the
 //   owner's USER PERMS BACKFILL.
+//   Inside talk mode the same keywords work without TALK (STATUS, MODEL
+//   [<name>], CLEAR, SOURCES [ON|OFF], LOOKUP <name>, USAGE/HELP/?); a line
+//   that is exactly one of them is handled as the keyword, not sent to the
+//   model.
 //   In a script, the lines after a bare TALK are read by talk mode until QUIT
 //   or EXIT, as BROWSE does; then the script resumes.
 //   Transcripts (.talk files) wait for the AIF-188 T rulings.

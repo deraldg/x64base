@@ -1,3 +1,12 @@
+// @dottalk.file v1
+// subsystem: xbase
+// layer: header
+// owns: format codec 'dbf_header' (generated from src/formats/spec/dbf_header.json)
+// project: project.x64base.runtime
+// lane: AIF-186
+// owner: member.derald
+// status: supported
+
 // GENERATED FILE -- DO NOT EDIT.
 // Source: src/formats/spec/dbf_header.json (spec 'dbf_header', version 1)
 // Generator: tools/formats/gen_format_codecs.py; drift is a CTest failure.
