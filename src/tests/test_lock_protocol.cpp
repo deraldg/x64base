@@ -396,6 +396,43 @@ int main(int argc, char** argv) {
         ok &= require(xbase::locks::unlock_record(area, 1, me, &error),
                       "own record unlock failed: " + error);
 
+        // G9 (OI-084, 2026-12-12): an EMPTY sidecar is what a process stopped
+        // between creating and writing a lock left behind. A fresh one is
+        // respected (its creator may still be writing); one older than the
+        // grace names no owner, is reclaimed, and the lock is taken. Both for
+        // the table lock itself and for a record sidecar under a table fence.
+        auto plant_empty = [&](const fs::path& path, bool aged) {
+            { std::ofstream f(path, std::ios::binary | std::ios::trunc); }
+            if (aged) fs::last_write_time(path, fs::file_time_type::clock::now() - std::chrono::minutes(5), ec);
+        };
+        plant_empty(table_lock, false);
+        error.clear();
+        ok &= require(!xbase::locks::try_lock_table(area, me, &error) && fs::exists(table_lock),
+                      "G9 a fresh empty table lock was not respected");
+        plant_empty(table_lock, true);
+        error.clear();
+        ok &= require(xbase::locks::try_lock_table(area, me, &error),
+                      "G9 an aged empty table lock was not reclaimed: " + error);
+        ok &= require(xbase::locks::table_lock_holder(area, &holder) && holder.owner_id == me.id,
+                      "G9 reclaimed table lock does not name the current owner");
+        error.clear();
+        ok &= require(xbase::locks::unlock_table(area, me, &error), "G9 table unlock failed: " + error);
+        plant_empty(record_lock, false);
+        error.clear();
+        ok &= require(!xbase::locks::try_lock_table(area, me, &error) &&
+                      error == "record locked (owner unreadable)" && fs::exists(record_lock),
+                      "G9 a fresh empty record sidecar was not respected: " + error);
+        plant_empty(record_lock, true);
+        error.clear();
+        ok &= require(xbase::locks::try_lock_table(area, me, &error) && !fs::exists(record_lock),
+                      "G9 an aged empty record sidecar was not reclaimed: " + error);
+        error.clear();
+        ok &= require(xbase::locks::unlock_table(area, me, &error), "G9 second table unlock failed: " + error);
+        bool temp_left = false;
+        for (const auto& e : fs::directory_iterator(dir, ec))
+            if (e.path().filename().string().rfind(".x64lock-", 0) == 0) temp_left = true;
+        ok &= require(!temp_left, "G9 a lock publish left its temp file behind");
+
         area.close();
     }
 
@@ -553,6 +590,6 @@ int main(int argc, char** argv) {
 
     fs::remove_all(dir, ec);
     ok &= require(!fs::exists(dir), "scratch directory did not self-erase");
-    if (ok) std::cout << "lock_protocol: PASS -- table/record handshake, shared readers, write-intent ladder, ACL access and process races\n";
+    if (ok) std::cout << "lock_protocol: PASS -- table/record handshake, abandoned empty sidecars, shared readers, write-intent ladder, ACL access and process races\n";
     return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }
