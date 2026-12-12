@@ -458,7 +458,7 @@ def oracle(a) -> int:
             b["eng"].append(sum(eng.get(q, 0.0) for q in qs))
             b["duck"].append(sum(dsess.get(q, 0.0) for q in qs))
     lines = [f"TPC-E-DERIVED READ-ONLY V1 -- {DISCLAIMER}",
-             f"DATA: {contract['source']}; {contract['customers']} customers, {contract['trade_days']} trade day(s), "
+             f"DATA: {contract['source']}; {contract['customers']} customers, trade dates {contract['trade_days']} (calendar dates holding trades; EGen's -w workdays can span more), "
              f"{contract['trades']} trades; deviations: " + "; ".join(contract["deviations"]),
              f"INPUTS: {doc['count']} transactions, seed {doc['seed']}, one terminal, no think time"]
     te = td = 0.0
