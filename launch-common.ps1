@@ -320,7 +320,10 @@ function Test-DotTalkAppCompatLayer {
     # "D:\code\ccode\dottalkpp\bin\dottalkpp.exe = ~ WIN7RTM", and that one path ran heavy
     # SQLSEL queries 4-7x slower than the byte-identical exe in any other folder (TPC-H 16.3 s vs
     # 3.3 s of query time). Nothing in the engine's own output shows it, so the launcher says so.
-    if (-not $IsWindows) { return }
+    # Not $IsWindows: Windows PowerShell 5.1 does not define it, and under StrictMode the bare
+    # reference throws -- which broke every datarun launch from the LabTalk Portal (it runs
+    # powershell.exe). Measured 2026-12-11.
+    if ([System.Environment]::OSVersion.Platform -ne [System.PlatformID]::Win32NT) { return }
     foreach ($hive in 'HKCU:', 'HKLM:') {
         $key = "$hive\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers"
         try {

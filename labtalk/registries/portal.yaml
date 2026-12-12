@@ -434,15 +434,20 @@ sections:
         kind: powershell_launcher
         path: ../biblerun.ps1
         status: interactive
+      - id: launcher.arctictalk_workbench
+        label: ArcticTalk Workbench GUI (UIDEF)
+        kind: powershell_launcher
+        path: ../arctictalk_workbench.run.ps1
+        status: interactive
       - id: launcher.wx
-        label: DotTalk++ Workbench GUI
+        label: DotTalk++ Workbench GUI beta 1.b (reference until UIDEF M4)
         kind: powershell_launcher
         path: ../wb.run.ps1
         status: interactive
-      - id: launcher.wx_next
-        label: DotTalk++ Next Workbench GUI
+      - id: launcher.tvision
+        label: DotTalk++ Turbo Vision TUI (TVISION)
         kind: powershell_launcher
-        path: ../wb.next.run.ps1
+        path: ../tvision.run.ps1
         status: interactive
       - id: launcher.tk
         label: ArcticTalk Tk GUI
@@ -474,11 +479,6 @@ sections:
         label: run-wb.ps1
         kind: powershell_launcher
         path: ../run-wb.ps1
-        status: interactive
-      - id: launcher.run_wx_next
-        label: run-wb-next.ps1
-        kind: powershell_launcher
-        path: ../run-wb-next.ps1
         status: interactive
       - id: launcher.arctictalk_runtime
         label: ArcticTalk Runtime
