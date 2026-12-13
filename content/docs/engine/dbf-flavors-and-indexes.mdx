@@ -28,6 +28,28 @@ This should be documented as current implementation behavior, not a permanent re
 
 `INX` and `IDX` are different things and are not interchangeable. `INX` is a single-tag on-disk container, listed above for V32. `IDX` is a memory-only educational index lab and is not a storage format for real work.
 
+## Memo files by flavor
+
+Each flavor keeps its memo text (and, for FoxPro/VFP, General and Picture
+values) in a companion file. What x64base can do with each, checked against
+engine commit `4de1bf41c` (2026-12-07):
+
+| Flavor | Memo sidecar | Pointer in the record | Read | Write |
+| --- | --- | --- | --- | --- |
+| dBase III/IV | `.dbt` | `M(10)`, ASCII digits | **Not supported for foreign tables.** A real dBase block pointer displays as `<memo refused: dBASE .dbt memos are planned, not read yet (block N)>`; ODBC refuses `.dbt` as unsupported. The engine's own help-store and data-dictionary tables carry `.dbt` sidecars, and are left as they are. | Refused |
+| FoxPro 2.x | `.fpt` | `M(10)`, ASCII digits | Read-only, through the same FPT reader as VFP | Refused |
+| Visual FoxPro | `.fpt` | `M` / `G` / `P(4)`, binary block number | **Read-only.** In the CLI, `DISPLAY`, `LIST` and expressions show `M` text; `G` and `P` show as `<General N bytes>` / `<Picture N bytes>`. Over ODBC, `M` comes back as text decoded by the table's code page, `G` as the raw block bytes (`SQL_LONGVARBINARY`), and `P` is refused. | **Not built.** Every write to an `M`, `G` or `P` field of a non-x64 table is refused. The planned writer's rulings W-a to W-g are recorded under lane AIF-180. |
+| x64 `DBF_64` | `.dtx` object memo | `M(8)` object id | Yes | Yes, including over ODBC: SQL `INSERT` / `UPDATE` write text into an `M(8)` memo copy-on-write. Token memos (`M(16)`) refuse. See [FPT64 Memo Format](/docs/engine/fpt64-memo-format). |
+
+Sources in the engine tree: the FPT reader is `src/xbase/fpt_reader.cpp`
+(read-only; it never writes); the CLI display rules, including the `.dbt`
+refusal, are in `src/cli/memo_display.cpp`; the build record, the ODBC
+behaviour and the write rulings are in
+`docs/maintenance/GENERAL_FIELD_FPT_READS_SCOPING_V1.md`, sections 8a, 8c.6a,
+8d and 8e. The SQL memo-write rule is in DEV-42 SQLsel Internals, section 5.
+For where these file formats came from, see
+[Memo File History](/docs/engine/memo-file-history).
+
 ## Name policy
 
 x64 DBF metadata can carry authoritative table and field names beyond classic DBF descriptor limits. When x64 metadata is missing, the runtime falls back to descriptor tokens and mangled names. That fallback is intentional: old tools can still see a legal DBF-shaped file, while x64-aware code can resolve the richer vector metadata.
@@ -35,6 +57,8 @@ x64 DBF metadata can carry authoritative table and field names beyond classic DB
 ## Related pages
 
 - [DBF_64 Specification](/docs/engine/dbf-64-specification)
+- [FPT64 Memo Format](/docs/engine/fpt64-memo-format)
+- [Memo File History](/docs/engine/memo-file-history)
 - [Indexing Rules](/docs/engine/indexing-rules)
 - [CDX and LMDB Indexing](/docs/engine/cdx-lmdb-indexing)
 - [Engine Feature Crosswalk](/docs/engine/feature-crosswalk)

@@ -1,0 +1,65 @@
+---
+title: "SET: Filters and Relations"
+description: "SET FILTER and SET RELATION choose and join rows. They are settings in name only."
+---
+
+Part of the [SET Family](/docs/dottalk/set-family). Checked against engine commit
+`4de1bf41c` (2026-12-07). The forms on this page are copied from the
+`@dottalk.usage` blocks in `src/cli/cmd_setfilter.cpp` and
+`src/cli/cmd_set_relation.cpp`, and the `RELATIONS` sub-usage in
+`src/cli/cmd_set.cpp`.
+
+**These are settings in name only.** A filter decides which rows the current
+work area shows; a relation joins a parent area to child areas so moving the
+parent moves the children. Both select and join rows. They sit under `SET`
+because that is where xBase put them, not because they are preferences.
+
+## SET FILTER
+
+```text
+SET FILTER USAGE
+SET FILTER TO <expr>
+SET FILTER TO
+```
+
+- `SET FILTER TO <expr>` validates the expression and activates it for the
+  current area. Navigation and list-style scans that go through the shared row
+  selector honor it.
+- `SET FILTER TO` with no expression clears the filter.
+- It changes what you see, not the table: no record is modified.
+- Also registered as `SETFILTER`.
+- `SQLSEL` statements never read `SET FILTER`; see
+  [SQLsel and SQL Conformance](/docs/engine/sqlsel-and-sql-conformance).
+
+## SET RELATION (singular)
+
+```text
+SET RELATION USAGE
+SET RELATION TO <expr> INTO <child>
+SET RELATION TO <expr> INTO <child>, <expr> INTO <child>
+SET RELATION ADDITIVE TO <expr> INTO <child>
+SET RELATION OFF ALL
+SET RELATION OFF INTO <child>
+```
+
+- A FoxPro-compatible front end over the engine's relation store. It needs a
+  current parent area (except for `USAGE`).
+- Without `ADDITIVE` it clears the parent's existing relations before adding
+  the new clauses; with `ADDITIVE` it keeps them.
+- `OFF ALL` clears every relation of the current parent; `OFF INTO <child>`
+  removes one.
+- The expression is currently a field-list string, matched with the relation
+  store's field semantics.
+
+## SET RELATIONS (plural) is a different command
+
+```text
+SET RELATIONS <args...>
+```
+
+`SET RELATIONS` is rewritten to `REL <args>` before dispatch, so it reaches the
+native relation engine, not the singular `SET RELATION` front end. The two
+are not spellings of one another. See [RelTalk](/docs/talk-family/reltalk).
+
+In `SET MODE SQL`, `SET RELATION` and the `REL` family are refused with a
+message naming `SQLSEL JOIN` and `SET MODE NATIVE`.

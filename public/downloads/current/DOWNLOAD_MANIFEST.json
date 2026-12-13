@@ -1,6 +1,6 @@
 {
   "schema": "x64base.reviewed-downloads.v1",
-  "generated_on": "2026-07-18",
+  "generated_on": "2026-12-09",
   "purpose": "Curated current important-document bundle staged for x64base.com downloads.",
   "authority_note": "These files are reviewed derivatives or direct source-side artifacts staged for download. Technical truth still originates in the implementation checkout, not in the website copy.",
   "accepted_documentation_snapshot": {
@@ -22,19 +22,24 @@
     "command_reference_source_url": "https://github.com/deraldg/x64base/blob/be9350531251bb682f0476d652d99ca137861577/docs/manuals/developer/manualgen/published/developer_manual_publication_v1/command_reference_v1/README.md"
   },
   "latest_assembled_candidate": {
-    "status": "local-preview-not-yet-deployed",
+    "status": "assembled-candidate",
     "proof_label": "generated-reviewed",
     "manifest": "/downloads/current/DEVELOPER_MANUAL_LATEST.json",
-    "parts": 26,
-    "lines": 14542,
-    "headings": 1666,
+    "source_commit": "09adad973",
+    "built_on": "2026-12-10",
+    "parts": 85,
+    "lines": 34471,
+    "headings": 2888,
     "command_reference_pages": 191,
-    "reader_linked_command_pages": 164,
-    "supplemental_command_pages": 19,
-    "postbaseline_repair_pages": 8,
-    "command_lineage_rows": 4604,
-    "pdf_pages": 298,
-    "authority_note": "This always-current assembled candidate does not replace the sealed manual-reviewed checkpoint until publication review completes."
+    "functions_harvested": 80,
+    "diagrams_bound": 34,
+    "figures_placed": 43,
+    "figure_print_check": "PASS (43 checked, 0 failed; tools/manualgen/check_manual_figures.mjs)",
+    "pdf_pages": 817,
+    "drift_gate": "PASS (85 parts checked, 0 fail, 0 review, 0 missing)",
+    "public_redactions": 114,
+    "public_redaction_note": "Machine-specific paths in command examples are replaced with placeholders such as <repo> in this website copy only; the repository copy keeps the originals. The replacement list is kept with the build output and is not served, because it records the original paths.",
+    "authority_note": "This assembled candidate does not replace the accepted manual-reviewed checkpoint until publication review completes."
   },
   "items": [
     {

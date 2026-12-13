@@ -1,0 +1,38 @@
+---
+title: "SET: Data and Editing"
+description: "SET TABLE BUFFER, DELETED, CASE, NEAR and UNIQUE, and the twelve familiar VFP settings DotTalk++ does not implement."
+---
+
+Part of the [SET Family](/docs/dottalk/set-family). Checked against engine commit `4de1bf41c` (2026-12-07). The forms on this page are copied from the `@dottalk.usage` and `@dottalk.subusage` blocks in `src/cli/cmd_set.cpp`, `cmd_setcase.cpp`,
+`cmd_setnear.cpp` and `cmd_setunique.cpp`.
+
+## Implemented
+
+| Form | What it does |
+| --- | --- |
+| `SET TABLE BUFFER ON\|OFF` | Turn table buffering on or off for the current work area. It needs an open table and reports the area it acted on. |
+| `SET TABLE BUFFER ON\|OFF ALL` | The same, for every open area. `COMMIT` and `ROLLBACK` finish or discard buffered edits. |
+| `SET DELETED ON\|OFF` | **ON hides** records flagged deleted; OFF shows them. The status line spells the sense out because the polarity is a routine source of confusion. |
+| `SET CASE` | Report the current case sensitivity. |
+| `SET CASE ON\|OFF` | Case-sensitive (ON) or case-insensitive (OFF) predicate and expression behavior. `TRUE` / `1` and `FALSE` / `0` are accepted too. Also registered as `SETCASE`. |
+| `SET NEAR` | Report the current NEAR state. |
+| `SET NEAR ON\|OFF` | With OFF, `SEEK` and `FIND` need an exact match. With ON they may land on the nearest greater-or-equal key. Also registered as `SETNEAR`. |
+| `SET UNIQUE` | List the current unique fields. |
+| `SET UNIQUE FIELD <name> ON\|OFF` | Mark or clear a field as unique in the registry. |
+| `SET UNIQUE FIELD <name> PRIMARY` | Designate the table's primary key (implies ON). The designation is stamped durably into the x64 field header and refused where the header cannot carry it (VFP and classic flavors). A primary key is minted at append and never edited afterwards. See [Primary Keys](/docs/engine/primary-keys). |
+
+## Not implemented: twelve VFP settings
+
+Visual FoxPro users will reach for these. **None of them is in the DotTalk++
+SET dispatcher**, so typing one prints the SET usage and changes nothing:
+
+```text
+SET SAFETY      SET EXACT       SET ESCAPE      SET CARRY
+SET CONFIRM     SET EXCLUSIVE   SET MULTILOCKS  SET TIME
+SET CLOCK       SET BELL        SET TYPEAHEAD   SET REPROCESS
+```
+
+They were listed on this site as current surfaces until 2026-09-03 and were
+removed rather than relabelled, because a familiar xBase name in a list of
+current surfaces is an invitation to type it. They are kept here, on their own,
+so that a reader who looks for one finds a plain answer.

@@ -56,7 +56,7 @@
       "target": "content/docs/labtalk/agent-sync.mdx",
       "mustContain": [
         "title: \"AI Agent Sync -- Reconciled Snapshot\"",
-        "**Reconciled snapshot: 2026-08-15a -- not a live feed.**",
+        "**Reconciled snapshot: 2026-12-08a -- not a live feed.**",
         "status is reconciled through {as_of_date}"
       ]
     },
@@ -104,6 +104,7 @@
     },
     {
       "id": "ai-portal-development-overview",
+      "localOnly": true,
       "authority": "public/artifacts/documentation-progress-v1.json",
       "target": "content/portal/overview.mdx",
       "mustContain": [
@@ -149,6 +150,15 @@
       ]
     },
     {
+      "id": "website-section-matrix",
+      "authority": "public/artifacts/website-section-matrix-v1.json",
+      "target": "content/docs/dev/website-documentation-matrix.mdx",
+      "mustContain": [
+        "## Per-Page and Per-Section Matrix",
+        "**Derived from engine commit `{engine.commit_short}`: {totals.rows:comma} rows -- {totals.pages} pages and {totals.sections} sections.**"
+      ]
+    },
+    {
       "id": "primary-key-policy",
       "authority": "public/artifacts/primary-key-policy-v1.json",
       "target": "content/docs/engine/primary-keys.mdx",
@@ -188,6 +198,23 @@
       "mustContain": [
         "{specs.oracle_graded} specs are graded against that oracle: {specs.oracle_in_default_suite} in the default suite, {specs.oracle_explicit_run} explicit-run",
         "The bare `SELECT` alias ships behind `SET MODE SQL`"
+      ]
+    },
+    {
+      "id": "sqlsel-product-counts",
+      "authority": "public/artifacts/sqlsel-conformance-v1.json",
+      "target": "content/products/sqlsel.mdx",
+      "mustContain": [
+        "**{specs.sqlsel_total} `SQLSEL_*` specifications, {specs.in_default_suite} of them in the default suite**"
+      ]
+    },
+    {
+      "id": "sqlsel-talk-family-counts",
+      "authority": "public/artifacts/sqlsel-conformance-v1.json",
+      "target": "content/docs/talk-family/sqlsel.mdx",
+      "mustContain": [
+        "**The default suite runs {specs.in_default_suite} of the {specs.sqlsel_total} `SQLSEL_*` specs on every `REGRESSION CURATED SUITE`:**",
+        "**The other {specs.explicit_run} are explicit-run rather than default**"
       ]
     }
   ]

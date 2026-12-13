@@ -1,0 +1,20 @@
+---
+title: "SET: Control and Diagnostics"
+description: "SET MODE, ERRORSTOP, RECURSION, INDEXTXN, PARALLEL, POLLING and DEVDIAG: settings that change how DotTalk++ runs, not what a table holds."
+---
+
+Part of the [SET Family](/docs/dottalk/set-family). Checked against engine commit `4de1bf41c` (2026-12-07). The forms on this page are copied from the `@dottalk.usage` and `@dottalk.subusage` blocks in `src/cli/cmd_set.cpp`.
+
+| Form | What it does |
+| --- | --- |
+| `SET MODE` / `SET MODE [TO] NATIVE\|SQL\|OTHER` | Select the session-only command language. Types and stored values do not change with the mode; `SQL` mode routes bare `SELECT` and six other verbs to `SQLSEL` and refuses the relation commands. See [the hard switch](/docs/engine/sqlsel-and-sql-conformance#the-hard-switch-set-mode-sql). |
+| `SET ERRORSTOP` / `SET ERRORSTOP [TO] OFF\|WARNING\|ERROR` | Compatibility form of `STOP_ON_ERROR`: the severity at which a running DotScript aborts. The bare form reports the current threshold. |
+| `SET RECURSION` / `SET RECURSION ON\|OFF` | Whether a workspace operation descends into nested workspaces. OFF still allows several workspaces; they run side by side instead of nested. |
+| `SET INDEXTXN` / `SET INDEXTXN ON\|OFF` / `SET INDEXTXN STATUS\|CHECK` | Index maintenance inside `COMMIT`. OFF (the default) keeps the batch rebuild behavior (`BUILDLMDB`, `REBUILD`, `REINDEX`); ON maintains the active CDX/LMDB index incrementally inside `COMMIT`. Its messages are not localized. |
+| `SET PARALLEL` / `SET PARALLEL <n>\|ON\|OFF` / `SET PARALLEL DEFAULT <n>` / `SET PARALLEL STATUS\|CHECK` | **Experimental.** Worker count for parallel read-only `SQLSEL` scans; default OFF. `<n>` is 2 to 64. `ON` uses the session default width (compiled as 8). Statements the pool cannot serve (DML, subquery predicates, memo columns, small tables) say so and run serially. |
+| `SET POLLING ON\|OFF` | Enable background polling behavior. |
+| `SET DEVDIAG` / `SET DEVDIAG ON\|OFF` / `SET DEVDIAG STATUS\|CHECK` | Passive startup and shutdown diagnostics in development builds, including the relations boot trace. It does not trace ongoing relation refresh. The bare form reports the current state. |
+
+`SET`, `SET USAGE`, `SET HELP` and `SET ?` print the SET usage. Several of the
+settings above have their own `USAGE` / `HELP` / `?` form as well
+(`SET INDEXTXN USAGE`, `SET PARALLEL USAGE`).

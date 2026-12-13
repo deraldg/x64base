@@ -82,6 +82,10 @@ atomic marker and syncs it **before** applying to the DBF; recovery-on-open
 replays a committed log or discards an uncommitted one. Three hash-verified
 proofs cover the durable writer, recovery replay, and buffered `DELETE`.
 
+![Record and table locking: LOCK, mutate or COMMIT, UNLOCK; a failed lock leaves buffered changes for retry](/images/engine/locking_lifecycle_v1.svg)
+
+![Table buffering: TABLE BUFFER ON stages changes; COMMIT or ROLLBACK closes them; readback proves the result](/images/engine/table_buffer_commit_rollback_v1.svg)
+
 This is the first **proof-backed** mechanism for the buffered lane's Atomicity
 and Durability, where the commit/rollback journal was previously a stub. It is
 deliberately scoped: it does **not** address concurrency or isolation, and two

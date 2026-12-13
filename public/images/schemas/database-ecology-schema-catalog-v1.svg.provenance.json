@@ -5,7 +5,7 @@
   "derived_from": [
     "diagrams/sources/database_ecology_schema_catalog_v1.mmd"
   ],
-  "upstream_authority": "ccode:labtalk/registries/database_ecology.yaml",
+  "upstream_authority": "ccode:labtalk/diagrams/database_ecology_schema_catalog_v1.mmd",
   "generator": "@mermaid-js/mermaid-cli@11.16.0",
   "generator_config": "diagrams/mermaid-config.json",
   "source_sha256": "3515f8b8591758d67e1d61de88776a279f3457f5d926b097275453918bf3e20c",

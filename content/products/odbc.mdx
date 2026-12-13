@@ -67,6 +67,11 @@ and VFP tables are read, never written.
 - **Excel** and Power Query.
 - **LibreOffice Base**, through a named DSN.
 - **.NET** `System.Data.Odbc`, including transactions.
+- **DBeaver** (Enterprise 26.3), through a user DSN: tables, columns and
+  queries. That run found the 0.3.4 `SQLFetchScroll` fix.
+- **SQL Server 2022**, as a linked server: queries through it
+  reach x64base tables. That run found the 0.3.3 alias and
+  nullability fixes.
 
 ## Not in it yet
 

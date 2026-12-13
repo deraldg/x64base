@@ -226,12 +226,20 @@ export default function DownloadsPage() {
       <section className="rounded-lg border border-brand/40 bg-card/40 p-5">
         <h2 className="text-lg font-semibold tracking-tight">Latest staged assembled-manual snapshot</h2>
         <p className="mt-2 text-sm leading-6 text-muted">
-          These permanent links currently resolve to the assembled candidate generated on
-          <strong> 2026-07-23</strong>: 26 parts, 191 bound command pages, and 14,542 lines.
-          A stable address is not an automatic freshness claim. A newer local documentation candidate
-          remains review-needed and does not replace these files until its acceptance and staging gates
-          pass. The accepted snapshot above remains the reviewed baseline; see the build manifest for
-          the exact source commit, counts, and checksums.
+          These permanent links resolve to the assembled manual generated on
+          <strong> 2026-12-10</strong>: 85 parts, 191 bound command pages, and 34,471 lines.
+          It was built from a clean checkout of source commit <code>09adad973</code>, harvests 80
+          functions from source, places 34 diagrams as 43 figures in the chapters they explain (each
+          captioned with its editable source), and renders to an 817-page PDF (HTML 3.7 MB,
+          PDF 23.7 MB, Markdown 1.2 MB). The 2026-12-07 build bound 183 command pages because
+          eight accepted pages (BUILDVECTORS, DEFCMD, DEFFN, STOP_ON_ERROR, UNDEFCMD, UNDEFFN,
+          USER and VDISK) had gone missing from the source tree; they were restored byte-exact
+          from a saved snapshot on 2026-12-07, so this build is back to the full 191. A stable address is not an automatic freshness claim. Its status is
+          <code> assembled-candidate</code>: generated from source and passed the manual drift
+          check, while the accepted snapshot above remains the line-reviewed baseline. In this
+          website copy, machine-specific paths in command examples are replaced with placeholders
+          such as <code>&lt;repo&gt;</code>; the repository copy keeps the originals. See the build
+          manifest for the exact counts and SHA-256 checksums.
         </p>
         <div className="mt-3 flex flex-wrap gap-4 text-sm">
           <a href="/downloads/current/developer-manual-latest.html" className="font-medium text-brand hover:underline">

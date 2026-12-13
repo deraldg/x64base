@@ -15,6 +15,10 @@
 # --- Byte-preserved, checksum-bound: NEVER normalize (SHA-256 would break) ---
 # The historical source museum is byte-exact and its SHA-256 is recorded/verified.
 public/artifacts/source-lineage/** -text
+# Downloads are published artifacts whose hashes live in DOWNLOAD_MANIFEST.json /
+# DEVELOPER_MANUAL_LATEST.json: keep their bytes exactly as built (CRLF manual
+# .md/.html failed their manifest hashes after LF normalization, 2026-12-08).
+public/downloads/** -text
 
 # --- Binary assets: never normalize ---
 *.png   binary

@@ -10,6 +10,7 @@ export const docsSidebar: SidebarGroup[] = [
       { label: "Overview", href: "/docs/getting-started/overview" },
       { label: "Installation", href: "/docs/getting-started/installation" },
       { label: "Quickstart", href: "/docs/getting-started/quickstart" },
+      { label: "User Manual", href: "/docs/getting-started/user-manual" },
       { label: "FAQ", href: "/docs/getting-started/faq" }
     ]
   },
@@ -27,6 +28,7 @@ export const docsSidebar: SidebarGroup[] = [
       { label: "DBF Flavors and Index Defaults", href: "/docs/engine/dbf-flavors-and-indexes" },
       { label: "DBF_64 Specification", href: "/docs/engine/dbf-64-specification" },
       { label: "FPT64 Memo Format", href: "/docs/engine/fpt64-memo-format" },
+      { label: "Memo File History", href: "/docs/engine/memo-file-history" },
       { label: "RAM DBF and VDISK", href: "/docs/engine/ram-dbf-vdisk" },
       { label: "Workspaces", href: "/docs/engine/workspaces" },
       { label: "In-Memory Databases", href: "/docs/engine/in-memory-databases" },
@@ -51,6 +53,12 @@ export const docsSidebar: SidebarGroup[] = [
       { label: "Language Guide", href: "/docs/dottalk/language-guide" },
       { label: "DotScript Language Guide", href: "/docs/dottalk/dotscript-language-guide" },
       { label: "SET Family", href: "/docs/dottalk/set-family" },
+      { label: "SET: Output and Session", href: "/docs/dottalk/set-output-and-session" },
+      { label: "SET: Data and Editing", href: "/docs/dottalk/set-data-and-editing" },
+      { label: "SET: Paths", href: "/docs/dottalk/set-paths" },
+      { label: "SET: Filters and Relations", href: "/docs/dottalk/set-filters-and-relations" },
+      { label: "SET: Formatting", href: "/docs/dottalk/set-formatting" },
+      { label: "SET: Control and Diagnostics", href: "/docs/dottalk/set-control-and-diagnostics" },
       { label: "Command Families", href: "/docs/dottalk/command-families" },
       { label: "Data Mutators", href: "/docs/dottalk/data-mutators" },
       { label: "Syntax", href: "/docs/dottalk/syntax" },

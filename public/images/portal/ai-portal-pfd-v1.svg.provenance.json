@@ -5,7 +5,7 @@
   "derived_from": [
     "diagrams/sources/ai_portal_pfd_v1.mmd"
   ],
-  "upstream_authority": "frontal_mem:AI_Portal_diagrams.md",
+  "upstream_authority": "ccode:labtalk/diagrams/ai_portal_pfd_v1.mmd",
   "generator": "@mermaid-js/mermaid-cli@11.16.0",
   "generator_config": "diagrams/mermaid-config.json",
   "source_sha256": "dcab2146e7524267967115ef57de3a65f2d807c64bd4b33b0baa0dadb800df01",

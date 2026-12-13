@@ -1,0 +1,82 @@
+---
+title: "SET: Formatting"
+description: "SET EDITOR, and the formatting settings (DATE, CENTURY, DECIMALS, FIXED, MEMOWIDTH, MEMOERROR) planned as lane AIF-182: accepted 2026-12-07, not yet implemented."
+---
+
+Part of the [SET Family](/docs/dottalk/set-family). Checked against engine commit `4de1bf41c` (2026-12-07). The forms on this page are copied from the `@dottalk.usage` and `@dottalk.subusage` blocks in `src/cli/cmd_set.cpp`.
+
+## SET EDITOR
+
+```text
+SET EDITOR TO <command>
+SET EDITOR TO DEFAULT
+SET EDITOR TO OFF
+```
+
+Chooses the external editor. `TO` is **required** here, unlike `SET LANGUAGE`
+or `SET ERRORSTOP`, where it is optional.
+
+## DATE, CENTURY, DECIMALS, FIXED, MEMOWIDTH, MEMOERROR: planned
+
+```text
+SET DATE      SET CENTURY    SET DECIMALS
+SET FIXED     SET MEMOWIDTH  SET MEMOERROR
+```
+
+**Status: Planned (AIF-182), accepted 2026-12-07, not yet implemented.** The
+owner adopted a plan for these settings on 2026-12-07 and asked that nothing be
+built yet. Typing any of them today prints the SET usage and changes nothing.
+No syntax on this page is claimed as working.
+
+The plan's adopted rulings, in brief:
+
+- **Display only.** The settings change how values are shown and how text is
+  read as a date. They never change stored data, index keys, `DTOS()`,
+  COPY/EXPORT output, or the ODBC driver (ODBC returns typed dates and numbers
+  and the client formats them).
+- **SET DATE** will take the Visual FoxPro format names (AMERICAN, ANSI,
+  BRITISH, FRENCH, GERMAN, ITALIAN, JAPAN, TAIWAN, USA, MDY, DMY, YMD), with
+  `SET MARK TO` for the separator. The default will be **AMERICAN**, as in
+  Visual FoxPro. LONG and SHORT, which depend on the Windows locale, are left
+  out for now.
+- **SET CENTURY** will default to **ON**, so years show four digits. Visual
+  FoxPro defaults to OFF; the plan chooses four-digit years.
+- Dates will follow SET DATE and SET CENTURY in `?`, DISPLAY, LIST, BROWSE,
+  `DTOC()`, `CTOD()`, `TRANSFORM()` and the SQLsel console grid.
+- **SET DECIMALS and SET FIXED** will apply to computed numbers: with FIXED ON,
+  a computed number shows exactly DECIMALS places. Field values keep their own
+  declared decimals. With FIXED OFF (the default) output is unchanged.
+- The settings will last for the session, like every other SET.
+
+**Still open:** SET MEMOWIDTH and SET MEMOERROR are in the plan, but their
+rulings are pending the owner's review of the memo implications. The proposal
+is that MEMOWIDTH (default 50) sets the wrap width when `?` and DISPLAY print a
+memo, and that MEMOERROR, which has no Visual FoxPro counterpart, becomes an
+x64base-specific setting for what happens when a memo cannot be read. Neither
+is decided.
+
+The plan is recorded in the engine tree as
+[`X64BASE_SET_FORMATTING_SETTINGS_SCOPING_V1.md`](https://github.com/deraldg/x64base/blob/development/docs/maintenance/X64BASE_SET_FORMATTING_SETTINGS_SCOPING_V1.md)
+(lane AIF-182, committed in `78dcd27bc`). Today the
+engine prints dates as stored, in `YYYYMMDD` form.
+
+What exists today is the storage for them: the session settings object declares
+a field for each (`include/cli/settings.hpp`, lines 129 to 134), with these
+defaults:
+
+| Setting | Declared default |
+| --- | --- |
+| DATE format | `MDY` |
+| CENTURY | off |
+| DECIMALS | 2 |
+| FIXED | off |
+| MEMOWIDTH | 50 |
+| MEMOERROR | on |
+
+No command in the engine source writes or reads those fields at engine commit
+`4de1bf41c`, so they are not wired to output either. Earlier versions of the
+SET Family page listed them as current surfaces; that was wrong.
+
+`SET STATUS` is not a SET option today either: it prints the SET usage and
+changes nothing. The plan lists the new settings in the session's status
+display once they exist.

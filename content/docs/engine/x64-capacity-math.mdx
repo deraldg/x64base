@@ -46,6 +46,24 @@ The lesson is not that every table should contain trillions of records. The
 lesson is that each old counter becomes a choke point unless it is widened
 through the whole stack.
 
+### Which machines the classic products ran on
+
+The DBF family grew up on small machines, and its counters were sized for them:
+
+| Product | Platform | Source |
+| --- | --- | --- |
+| Vulcan (dBase II's predecessor) | Wayne Ratliff's kit-built IMSAI 8080 (8-bit Intel 8080), first under PTDOS and later CP/M; written in 8080 assembly | [dBase](https://en.wikipedia.org/wiki/DBase), [Wayne Ratliff](https://en.wikipedia.org/wiki/Wayne_Ratliff) |
+| dBase II | 8080 assembly on CP/M-80, ported to most common 8-bit platforms | [Ashton-Tate](https://en.wikipedia.org/wiki/Ashton-Tate), [EDM2: dBase II](https://www.edm2.com/index.php/DBase_II) |
+| dBase II for the IBM PC | Port commissioned by IBM in 1981; shipped for MS-DOS in 1982. The IBM PC used the Intel 8088 | [dBase](https://en.wikipedia.org/wiki/DBase), [Ashton-Tate](https://en.wikipedia.org/wiki/Ashton-Tate), [IBM Personal Computer](https://en.wikipedia.org/wiki/IBM_Personal_Computer) |
+| dBase III | Released May 1984, rewritten in C; later ported to UNIX and VMS | [dBase](https://en.wikipedia.org/wiki/DBase), [dosdays: dBase](https://www.dosdays.co.uk/topics/Software/dbase.php) |
+| FoxBASE / FoxBASE+ | MS-DOS (1984 / 1986), with Macintosh (FoxBASE+/Mac, 1987) and Xenix/UNIX versions | [EDM2: FoxBase](https://www.edm2.com/index.php/FoxBase) |
+| FoxPro 2.6 for MS-DOS | Shipped as a 16-bit Standard version and a 32-bit Extended version; versions 2.5x and 2.6 used the Phar Lap DOS extender | [Microsoft KB Q119750 (mirror)](https://techshelps.github.io/MSDN/KB/Source/foxpro/q119750.htm), [Microsoft KB Q121080 (mirror)](https://techshelps.github.io/MSDN/KB/Source/foxpro/q121080.htm) |
+| Visual FoxPro | 32-bit Windows; Microsoft stated it would remain 32-bit, running on 64-bit Windows in 32-bit compatibility mode | [Microsoft VFP FAQ](https://learn.microsoft.com/en-us/previous-versions/visualstudio/foxpro/mt490124(v=msdn.10)), [Visual FoxPro](https://en.wikipedia.org/wiki/Visual_FoxPro) |
+
+None of these sources places a Fox product on an 8-bit CPU, so this page does
+not claim one. Xbase++ is left out: its vendor page describes it as a platform
+for 32- and 64-bit Windows without saying which it builds.
+
 For x64base, it helps to distinguish three different ceilings:
 
 | Ceiling type | Current meaning in x64base |

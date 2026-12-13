@@ -1,0 +1,32 @@
+---
+title: "SET: Output and Session"
+description: "SET CONSOLE, PRINT, DEVICE, ALTERNATE, TALK, ECHO, PAGING, WRAP and TIMER: where DotTalk++ output goes and how it is presented."
+---
+
+Part of the [SET Family](/docs/dottalk/set-family). Checked against engine commit `4de1bf41c` (2026-12-07). The forms on this page are copied from the `@dottalk.usage` and `@dottalk.subusage` blocks in `src/cli/cmd_set.cpp`.
+
+These settings change session output behavior only. None of them touches table
+data.
+
+| Form | What it does |
+| --- | --- |
+| `SET CONSOLE ON\|OFF` | Fox-style alias for `PRN TO CONSOLE` / `PRN TO NULL`. |
+| `SET PRINT TO <file>` | Fox-style alias for `PRN TO FILE`. |
+| `SET PRINT ON\|OFF` | Turn printing to that file on or off. `SET PRINT ON` with no earlier `TO <file>` reports that a file is required rather than silently doing nothing. |
+| `SET DEVICE TO SCREEN\|CONSOLE` | Fox-style alias for `PRN`. `CONSOLE` is accepted as a synonym for `SCREEN`. `TO` is required. |
+| `SET DEVICE TO FILE <path>` | Route output to a file. |
+| `SET DEVICE TO PRINTER [name]` | Route output to a printer; with no name, the default printer is staged. |
+| `SET DEVICE TO NULL\|OFF` | Discard output. `OFF` is accepted as a synonym for `NULL`. |
+| `SET ALTERNATE TO <file>` | Name a secondary transcript file. |
+| `SET ALTERNATE ON\|OFF` | Echo session output to that transcript, or stop. |
+| `SET TALK ON\|OFF` | Show or suppress per-command progress chatter. |
+| `SET ECHO ON\|OFF` | Echo each input line before executing it; mainly for scripts. |
+| `SET PAGING ON\|OFF` | Page long output at the console. |
+| `SET WRAP ON\|OFF` | Wrap output lines at the console width instead of truncating them. |
+| `SET TIMER ON\|OFF` | Report elapsed time per command. It runs through the same executor in scripts as interactively, so script timings match interactive ones. |
+
+The `CONSOLE` and `OFF` synonyms for `SET DEVICE` work but are not shown in
+the runtime `SET USAGE` text.
+
+`REGRESSION ... LOG` capture is independent of `SET ALTERNATE`; see
+[Regression & Proof Testing](/docs/engine/regression-and-proof-testing).
