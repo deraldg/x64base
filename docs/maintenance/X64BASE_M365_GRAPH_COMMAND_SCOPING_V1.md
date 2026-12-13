@@ -338,6 +338,8 @@ connectors, one row in the website matrix (tag: manual), CMDHELPCHK picks up the
 - Windows proof (2026-12-12 PT, owner on Grimwood, PR 113 merged): `M365 AUTH` signed in
   with the device code and `M365 ME` returned the profile through Graph:
   `labtalk/proofs/runs/20261212_m365_s1_windows.txt`. Still open for M-l: a school account.
+- App registration evidence (owner screenshot, redacted crop: Mobile and desktop platform,
+  nativeclient redirect URI): `labtalk/proofs/runs/20261212_m365_app_registration/`.
 - Proof: `labtalk/proofs/runs/20261212_m365_s1_cloud.txt` (Linux). Gates, refusals, the
   plaintext refusal and a live call to Microsoft (AADSTS70002 before the toggle) are proven
   there. A completed sign-in and `M365 ME` wait for the toggle and a Windows run (M-l).
@@ -366,3 +368,7 @@ connectors, one row in the website matrix (tag: manual), CMDHELPCHK picks up the
 - Proof: `labtalk/proofs/runs/20261212_m365_s2_cloud.txt` (Linux, fake Graph). A live run on
   Grimwood (`M365 AUTH FOR CAL`, then `M365 LIST CAL`) is the next check; a school account
   still waits for M-l.
+- Windows proof (2026-12-13 PT, owner on Grimwood): AUTH FOR CAL added Calendars.Read and
+  LIST CAL listed 3 live events; `labtalk/proofs/runs/20261213_m365_s2_windows.txt` (redacted).
+  It found a dropped connection during the device-code poll; the helper now resumes polling
+  with the same code (up to 3 times, while the code is valid).

@@ -61,7 +61,15 @@ if ([string]::IsNullOrWhiteSpace($BuildDir)) {
 }
 
 if ($WithPyDotTalk -and [string]::IsNullOrWhiteSpace($PythonExe)) {
+  # FIRST since 2026-12-13: the base behind .venv312 (python.org 3.12, make_venv.ps1).
+  $venvBasePython = $null
+  $venvCfg = Join-Path $RepoRoot '.venv312\pyvenv.cfg'
+  if (Test-Path -LiteralPath $venvCfg) {
+    $homeLine = Get-Content -LiteralPath $venvCfg | Where-Object { $_ -match '^\s*home\s*=' } | Select-Object -First 1
+    if ($homeLine) { $venvBasePython = Join-Path (($homeLine -split '=', 2)[1].Trim()) 'python.exe' }
+  }
   $pythonCandidates = @(
+    $venvBasePython,
     (Join-Path $RepoRoot 'build-labtalk\vcpkg_installed\x64-windows\tools\python3\python.exe'),
     (Join-Path $RepoRoot 'build\vcpkg_installed\x64-windows\tools\python3\python.exe'),
     $env:PYDOTTALK_PYTHON,

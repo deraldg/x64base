@@ -46,7 +46,9 @@ if ($exitCode -ne 0) {
     exit $exitCode
 }
 
-$py12 = Join-Path $layout.RepoRoot "build\vcpkg_installed\x64-windows\tools\python3\python.exe"
+# The house venv (python.org 3.12 base since 2026-12-13, make_venv.ps1). The
+# old build\vcpkg_installed path held only Lib, no python.exe.
+$py12 = Join-Path $layout.RepoRoot ".venv312\Scripts\python.exe"
 $smoke = Join-Path $layout.RepoRoot "bindings\pydottalk_smoke.py"
 
 Write-Host ""

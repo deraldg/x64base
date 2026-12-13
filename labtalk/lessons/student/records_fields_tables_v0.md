@@ -20,7 +20,7 @@ Teach the beginner database vocabulary behind LabTalk and DotTalk++:
 ```text
 concept.database.table
 -> app.dottalkpp.runtime
--> dataset.students
+-> dataset.house.students
 -> USE / FIELDS / STRUCT / LIST
 -> proof.lab.database_literacy_starter.first_run
 -> lesson.student.records_fields_tables

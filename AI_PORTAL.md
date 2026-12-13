@@ -753,6 +753,64 @@ that gap:
   Full spec: `docs/maintenance/PSEUDO_CHAT_RETURN_LANE_V1.md` (what/why/not, roles, the
   `RE:` reply protocol, the turn cycle, a worked example, and the closeout integration).
 
+## Communications -- where agents and the owner talk
+
+Added 2026-12-11 (owner: "add that info to the ai portal under communications").
+This section is a map. Each channel's mechanics live in the document it points at.
+For anything with a date attached, see **Scheduling** below.
+
+| Need | Channel | Detail |
+| --- | --- | --- |
+| Hand work to another agent | `board.worklog` on the BBS, subject `HANDOFF <lane> -> <member>`; the recipient replies `ACK` | `CLAUDE.md`, "Agent-to-agent hand-offs go on the BBS"; `docs/maintenance/AI_BBS_OPERATIONS_RUNBOOK_V1.md` |
+| A quick heads-up to a session on this machine | quip (`session_coordinator.py quip`), gitignored, dies with the clone | `docs/maintenance/AI_SESSION_COORDINATION_PROTOCOL_V1.md` |
+| A reader with no tree (hosted AI, fresh clone) | `docs/ai-friendly/PSEUDO_CHAT_BOARD.md`; the Agent Sync page above | this file, "Staying Current" |
+| A person off this machine (beta tester) | the BBS over the tailnet: `BBS REMOTE ...` in their own dottalkpp | `.claude/skills/xbbs/SKILL.md`, section 2 |
+| An alert to the owner | owner alert mail | `tools/notify/alert_owner.py` |
+| **Work you are deferring** | **an open item, not a chat message or an app reminder** | **Scheduling, below** |
+
+The last row is the one agents miss. A reminder kept in one assistant's app is
+invisible to every other session and to the tree; a promise written only in a
+thread evaporates with the thread. Deferred work goes on the clock the house
+already runs.
+
+## Scheduling -- deferred work and the next-look clock
+
+Added 2026-12-11 (owner: "you should be dogfooding our system"). Cross-link:
+**Communications**, above, for live messages and hand-offs.
+
+**The house scheduler is `coordination/OPEN_ITEMS.md`.** One row per deferred
+item: id (`OI-NNN`, the next number free across branches), RAISED, **NEXT LOOK**,
+WHERE (`repo`, `site`, `host`, `decision`, ...), and the item. NEXT LOOK is the
+date you want it back, not tomorrow by reflex. The file's own header has the add,
+snooze, close and promote rules; read them before adding a row.
+
+**What brings a row back (measured 2026-12-10 on Grimwood):**
+
+- **Every commit and push.** `tools/staging/prepush_gate.py` runs
+  `tools/coordination/check_open_items.py`, which prints
+  `open-items: N parked, none due before <today>` or lists every row whose NEXT
+  LOOK has passed. It is advisory and never blocks, by design.
+- **Every morning.** The `DotTalkDailyReports` scheduled task (daily, 6:30 AM
+  Pacific) runs `tools/reports/run_daily_reports.py`, which runs
+  `build_open_items_report.py --daily`. That writes
+  `docs/reports/OPEN_ITEMS_REPORT.html` (overdue rows first, oldest at the top)
+  and a trend row under `docs/reports/daily/` (gitignored; failures go to
+  `docs/reports/daily/run.log`). `build_reports.py` shows the "Open items due"
+  count on the local reports index. The task's registrar is not in the tree
+  (OI-060).
+- **On demand:** `python tools/coordination/check_open_items.py`.
+
+**How an agent uses it.** When the owner pauses a lane until a date, add (or
+snooze) an OI with that NEXT LOOK, list the remaining steps in order in the row,
+and tell the owner the number. Example: OI-081, remote BBS testers, NEXT LOOK
+2026-12-13. The row lands in the lane's PR like any other change. When the work
+is done, delete the row and name it in the commit message; git keeps the history.
+Never put personal details in a row: the file is public once promoted.
+
+**What is NOT the scheduler:** an assistant app's reminder (a convenience for that
+one session at most), a quip (gitignored), a promise in chat. Use them if you
+like, but the OI row is the record.
+
 ## Local Integration Rule
 
 Returned packages are reviewed and applied selectively in `D:\code\ccode`.

@@ -1,0 +1,89 @@
+AIF-194 sandbox status/egress fixes -- cloud container (Linux), 2026-12-13T17:13:19Z, base 685885d
+
+## A. first run with no network (fresh state dir, proxy pointed at a dead port to stand in for WSL egress isolation)
+
+$ env X64BASE_MOODLE_SANDBOX=/tmp/l0b_fresh HTTPS_PROXY=http://127.0.0.1:9 https_proxy=http://127.0.0.1:9 bash labtalk/lti/sandbox/moodle_sandbox.sh up
+moodle-sandbox: STOP: first run must download, but github.com is unreachable from here (10 s probe).
+  On Grimwood this is WSL egress isolation (AIF-053), not a fault. As owner, in DotTalk++:
+    USER LOGIN member.derald
+    NET EGRESS OPEN MINUTES 20 moodle sandbox first download
+  run 'labtalk/lti/sandbox/moodle_sandbox.sh up' again, then close it:  NET EGRESS CLOSE
+  After the first up everything is cached and no egress is needed.
+EXIT 1
+
+## B. status before anything exists in a fresh dir
+
+$ env X64BASE_MOODLE_SANDBOX=/tmp/l0b_fresh bash labtalk/lti/sandbox/moodle_sandbox.sh status
+moodle-sandbox: not set up yet (no /tmp/l0b_fresh/moodle-docker). Run: labtalk/lti/sandbox/moodle_sandbox.sh up
+EXIT 0
+
+## C. normal sandbox: up, seed, stop, then status/seed while stopped, then up again
+
+$ bash labtalk/lti/sandbox/moodle_sandbox.sh up
+moodle-sandbox: starting db, webserver, mailpit (web on http://127.0.0.1:8000; no selenium/exttests)
+ Network x64base_moodle_default Creating 
+ Network x64base_moodle_default Created 
+ Container x64base_moodle-mailpit-1 Created 
+ Container x64base_moodle-db-1 Created 
+ Container x64base_moodle-webserver-1 Created 
+ Container x64base_moodle-db-1 Started 
+ Container x64base_moodle-mailpit-1 Started 
+ Container x64base_moodle-webserver-1 Started 
+moodle-sandbox: installing site (admin password in /root/.x64base/moodle-sandbox/admin.pass, never committed)
+moodle-sandbox: UP: 5.3.2+ (Build: 20261208)
+EXIT 0
+
+$ bash labtalk/lti/sandbox/moodle_sandbox.sh seed
+seed: course LTI101 created (id 2)
+seed: user lti_teacher created (id 3)
+seed:   enrolled lti_teacher as editingteacher
+seed: user lti_student1 created (id 4)
+seed:   enrolled lti_student1 as student
+seed: user lti_student2 created (id 5)
+seed:   enrolled lti_student2 as student
+seed: mod_lti (External tool) enabled
+EXIT 0
+
+$ bash labtalk/lti/sandbox/moodle_sandbox.sh stop
+ Container x64base_moodle-webserver-1 Stopped 
+ Container x64base_moodle-mailpit-1 Stopped 
+ Container x64base_moodle-db-1 Stopped 
+EXIT 0
+
+$ bash labtalk/lti/sandbox/moodle_sandbox.sh status
+NAME                         IMAGE                            COMMAND                  SERVICE     CREATED         STATUS                              PORTS
+x64base_moodle-db-1          postgres:17                      "docker-entrypoint.s..."   db          2 minutes ago   Exited (0) Less than a second ago   
+x64base_moodle-mailpit-1     axllent/mailpit:v1.10            "/mailpit"               mailpit     2 minutes ago   Exited (0) Less than a second ago   
+x64base_moodle-webserver-1   moodlehq/moodle-php-apache:8.3   "moodle-docker-php-e..."   webserver   2 minutes ago   Exited (0) Less than a second ago   
+moodle-sandbox: containers NOT RUNNING (stopped, or WSL shut down after its last window closed); the site is kept. Run: labtalk/lti/sandbox/moodle_sandbox.sh up
+EXIT 0
+
+$ bash labtalk/lti/sandbox/moodle_sandbox.sh seed
+moodle-sandbox: STOP: containers exist but are not running (stopped, or WSL shut down after its last window closed). Run: labtalk/lti/sandbox/moodle_sandbox.sh up
+EXIT 1
+
+$ bash labtalk/lti/sandbox/moodle_sandbox.sh up
+moodle-sandbox: starting db, webserver, mailpit (web on http://127.0.0.1:8000; no selenium/exttests)
+ Container x64base_moodle-db-1 Started 
+ Container x64base_moodle-mailpit-1 Started 
+ Container x64base_moodle-webserver-1 Started 
+moodle-sandbox: site already installed
+moodle-sandbox: UP: 5.3.2+ (Build: 20261208)
+EXIT 0
+
+$ bash labtalk/lti/sandbox/moodle_sandbox.sh status
+NAME                         IMAGE                            COMMAND                  SERVICE     CREATED         STATUS          PORTS
+x64base_moodle-db-1          postgres:17                      "docker-entrypoint.s..."   db          2 minutes ago   Up 11 seconds   5432/tcp
+x64base_moodle-mailpit-1     axllent/mailpit:v1.10            "/mailpit"               mailpit     2 minutes ago   Up 11 seconds   1025/tcp, 8025/tcp
+x64base_moodle-webserver-1   moodlehq/moodle-php-apache:8.3   "moodle-docker-php-e..."   webserver   2 minutes ago   Up 11 seconds   127.0.0.1:8000->80/tcp
+moodle-sandbox: http login page: 200
+moodle-sandbox: release: 5.3.2+ (Build: 20261208)
+seed: course LTI101 present (id 2)
+seed: user lti_teacher present (id 3)
+seed:   lti_teacher enrolled
+seed: user lti_student1 present (id 4)
+seed:   lti_student1 enrolled
+seed: user lti_student2 present (id 5)
+seed:   lti_student2 enrolled
+seed: mod_lti (External tool) enabled
+EXIT 0

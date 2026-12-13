@@ -14,3 +14,7 @@ dottalkpp/bin/dottalkpp.ini
 dottalkpp/bin/init.ini
 dottalkpp/bin/shutdown.ini
 dottalkpp/data/**
+# M365 (AIF-199) runs its sign-in helper from the TOOLS slot, <root>/tools, so
+# the package carries it there. The test and the fake Graph server stay out.
+dottalkpp/tools/m365/m365_token.py
+dottalkpp/tools/m365/m365_app.json

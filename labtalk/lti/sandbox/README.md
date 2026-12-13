@@ -54,6 +54,29 @@ through LTI launches, or through the admin's "Log in as".
   Docker Desktop with WSL integration turned on.
 - No inbound network. The site is reachable from this machine only.
 
+## Grimwood notes (measured 2026-12-11)
+
+- **First `up` needs egress.** Grimwood's WSL VM has outbound traffic blocked
+  by design (AIF-053 egress isolation; Windows itself is not affected). The
+  first `up` has to clone two repos and pull about 3.6 GB of images, so open
+  egress for that one run. You have to be logged in as owner in an
+  interactive DotTalk++ session (datarun's batch mode runs as `member.public`
+  and is refused):
+  `USER LOGIN member.derald`, then `NET EGRESS OPEN MINUTES 20 <reason>`,
+  then run `up`, then `NET EGRESS CLOSE`. Each OPEN or CLOSE raises a UAC
+  prompt, so you don't need an elevated shell. After that first run
+  everything is cached and the sandbox runs with egress closed, because it
+  uses only localhost. Since 2026-12-13, `up` probes GitHub for 10 s and
+  prints these steps instead of hanging in git for two minutes.
+- **WSL shuts down when its last window closes**, and that stops Docker and
+  the containers. Separate `wsl -- ...` commands each start and leave the VM,
+  so after `seed` the next `status` found nothing running. The containers
+  and the site are only stopped, not deleted: `up` brings them back in
+  seconds. Either keep one `wsl` shell open while you use Moodle, or use
+  `.\campus.ps1 up moodle_sandbox`, which keeps its own window attached.
+  `status`, `seed` and `ws-token` now say "containers NOT RUNNING ... Run:
+  up" instead of the misleading "site not installed".
+
 ## Proof
 
 - Cloud container (Linux, Docker 29.9.3), 2026-12-11:
@@ -61,7 +84,11 @@ through LTI launches, or through the admin's "Log in as".
   That proof covers up, seed, an idempotent re-seed, status, stop, up again
   with the site surviving, and down. Every exit code was 0, and the login page
   returned HTTP 200.
-- Grimwood WSL: not yet run. A cloud green is not a Grimwood green.
+- Grimwood WSL (Docker 29.2.1), 2026-12-11: `up` (after NET EGRESS OPEN) and
+  `seed` passed with Moodle 5.3.2+ and LTI101 plus three users. The `status`
+  that followed found the containers stopped by WSL idle shutdown (see above).
+- Status/egress fixes, cloud container, 2026-12-13:
+  `labtalk/proofs/runs/20261213_091319_lti_sandbox_status_egress_cloud.txt`.
 
 ## Findings while building (co-development record)
 

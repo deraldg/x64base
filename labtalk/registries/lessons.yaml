@@ -736,8 +736,8 @@ lessons:
   - STRUCT
   - LIST
   datasets:
-  - dataset.students
-  - dataset.teachers
+  - dataset.house.students
+  - dataset.house.teachers
   proofs:
   - proof.lab.database_literacy_starter.first_run
   proof_state: runtime_observed

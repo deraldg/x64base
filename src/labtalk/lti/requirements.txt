@@ -1,0 +1,9 @@
+# AIF-194 LTI 1.3 tool, slices L1-L2. All MIT/BSD/Apache/LGPL (free, open source).
+# PyLTI1p3 has had no release since 2022-11 (scoping doc F3): pinned and wrapped.
+PyLTI1p3==2.0.0
+Flask==3.1.3
+requests==2.34.2
+PyJWT==2.15.1
+jwcrypto==1.6.3
+cryptography==51.0.1
+PyYAML==6.0.3        # L2: reads labtalk/registries (labs.yaml, lessons.yaml)
