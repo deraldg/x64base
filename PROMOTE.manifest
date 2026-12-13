@@ -291,6 +291,11 @@ dottalkpp/data/scripts/export/**
 dottalkpp/data/scripts/lexing/**
 dottalkpp/data/scripts/limits/**
 dottalkpp/data/scripts/migrated/**
+# AIF-145 S-1..S-7 (b228ae9a0) registered script_lookup/script_lookup_regression.dts
+# in cmd_regression.cpp and no line here published it: the beta 1.e closure
+# check (PROMOTION_PROCESS.md step 3b) printed it MISSING on 2026-12-13. Five
+# files; the suite runs its siblings under alt/ and scripts/.
+dottalkpp/data/scripts/script_lookup/**
 # DBF fixture families (sandbox excluded)
 dottalkpp/data/dbf/*.zip
 dottalkpp/data/dbf/*.txt
