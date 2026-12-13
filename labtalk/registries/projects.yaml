@@ -139,7 +139,7 @@ projects:
     status: active_beta
     root: D:/code/ccode
     owner_repo: deraldg/x64base
-    lanes: [engine, cli, export_sdf, ddl_schema_pdlc, sql_family, x32_traditional_xbase_support, dotscript, help, selfdoc, contracts, gui, arctictalk_tui_workbench, retro_launchpad, maintenance, memo, legacy_memo_files_vfp_dbase, moodle_command]
+    lanes: [engine, cli, export_sdf, ddl_schema_pdlc, sql_family, x32_traditional_xbase_support, dotscript, help, selfdoc, contracts, gui, arctictalk_tui_workbench, retro_launchpad, maintenance, memo, legacy_memo_files_vfp_dbase, moodle_command, canvas_command]
     docs:
       - README.md
       - AI_PORTAL.md
@@ -297,6 +297,8 @@ projects:
       - README.md
       - contracts/lms_message_v1.schema.json
       - ../../docs/maintenance/X64BASE_LTI13_TOOL_SCOPING_V1.md
+      - ../../docs/maintenance/MOODLE_COMMAND_SCOPING_V1.md
+      - ../../docs/maintenance/CANVAS_COMMAND_SCOPING_V1.md
     notes: Local-only queue and transport contract; no endpoint, credential, student data, or live delivery is configured.
 
   - id: project.labtalk.staging
