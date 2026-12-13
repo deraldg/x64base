@@ -2,7 +2,13 @@
 
 This project follows a lightweight form of Keep a Changelog.
 
-## Unreleased
+## 1.4.0-beta (beta 1.e) -- 2026-12-13
+
+Highlights (detail in `RELEASE_NOTES.md`, "Changes since beta 1.d"): remote
+BBS for beta testers (`USER INVITE ... HOST`, `BBS REMOTE`, daemon `SETUP`,
+`BOARDS` and per-connection identity reload; AIF-191), `TALK`, `CONCH`
+(AIF-195), SQLSEL coverage and index-aware speed, TPC-derived benchmark
+bundles, `SET INDEXTXN` ON by default, and the entries below.
 
 ### Breaking change
 
@@ -26,7 +32,9 @@ This project follows a lightweight form of Keep a Changelog.
   `calendarView`. It needs the Calendars.Read permission, which you grant once
   with `M365 AUTH FOR CAL` (incremental consent; `M365 AUTH` still asks only
   for User.Read). A school account may need its admin's approval for this
-  permission. (AIF-199 S2.)
+  permission. If the connection drops while `M365 AUTH` waits for the sign-in
+  code, the helper keeps waiting with the same code (up to 3 retries).
+  (AIF-199 S2.)
 - `CANVAS` (experimental, DEVELOPMENT build; slice C1): the local verbs of a
   read-only Canvas LMS connector. `USAGE`, `STATUS`, `SITE`, `TOKEN SET/CLEAR`
   (no-echo prompt, then the token's expiry date), `ENDPOINTS` (the GET calls

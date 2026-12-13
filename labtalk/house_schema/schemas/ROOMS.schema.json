@@ -1,0 +1,68 @@
+{
+  "version": "1.0",
+  "name": "ROOMS",
+  "table": "ROOMS",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "description": "Rooms, each in one building (ROOM = BLDG + \"-\" + room number). All people in this schema are fictional.",
+  "fields": [
+    {
+      "name": "ROOM",
+      "type": "C",
+      "length": 10,
+      "required": true,
+      "description": "Widened from C(8) in the original MCC (repair rule, see README)"
+    },
+    {
+      "name": "BLDG",
+      "type": "C",
+      "length": 6
+    },
+    {
+      "name": "CAP",
+      "type": "N",
+      "length": 3,
+      "decimals": 0
+    }
+  ],
+  "indexes": [
+    {
+      "name": "ROOM",
+      "engine": "CDX",
+      "order": [
+        "ROOM"
+      ]
+    },
+    {
+      "name": "BLDG",
+      "engine": "CDX",
+      "order": [
+        "BLDG"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "name": "rooms_bldg_building",
+      "parent_table": "BUILDING",
+      "child_table": "ROOMS",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "BLDG",
+          "child": "BLDG"
+        }
+      ]
+    }
+  ],
+  "x-house": {
+    "bundle": "house.mcc",
+    "primary_key": [
+      "ROOM"
+    ],
+    "source": "My Community College sample (MyCommunityCollege.zip, dBase III, invented by ChatGPT about July 2025); forked as the LabTalk house schema, AIF-200",
+    "oneroster": null
+  }
+}

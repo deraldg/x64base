@@ -18,7 +18,7 @@ if ([string]::IsNullOrWhiteSpace($RepoRoot)) {
   $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 }
 if ([string]::IsNullOrWhiteSpace($Python)) {
-  $Candidate = Join-Path $RepoRoot "build\vcpkg_installed\x64-windows\tools\python3\python.exe"
+  $Candidate = Join-Path $RepoRoot ".venv312\Scripts\python.exe"
   if (Test-Path $Candidate) {
     $Python = $Candidate
   } else {

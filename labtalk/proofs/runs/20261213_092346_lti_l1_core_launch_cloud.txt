@@ -1,0 +1,41 @@
+AIF-194 slice L1 core LTI 1.3 launch -- proof (cloud Linux container, Docker Moodle 5.3 sandbox)
+Date (PT): 2026-12-13 09:23 PST
+Branch: claude/aif-194-l1-core-launch (stacked on PR 123)
+Python: Python 3.13.18
+cryptography==51.0.1
+Flask==3.1.3
+jwcrypto==1.6.3
+PyJWT==2.15.1
+PyLTI1p3==2.0.0
+requests==2.34.2
+
+$ python labtalk/lti/tests/test_lti_state.py -v
+test_jwks_kid_matches_thumbprint_and_has_no_private_parts (__main__.StateTests.test_jwks_kid_matches_thumbprint_and_has_no_private_parts) ... ok
+test_keys_created_once_and_private_is_0600 (__main__.StateTests.test_keys_created_once_and_private_is_0600) ... ok
+test_nonce_is_single_use_per_issuer (__main__.StateTests.test_nonce_is_single_use_per_issuer) ... ok
+test_save_platform_requires_fields_and_builds_pylti_config (__main__.StateTests.test_save_platform_requires_fields_and_builds_pylti_config) ... ok
+test_summarize_drops_name_and_email (__main__.StateTests.test_summarize_drops_name_and_email) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.119s
+
+OK
+
+$ python labtalk/lti/tests/e2e_moodle_launch.py
+register: tool type updated (id 1), activity present (cmid 2)
+registered: issuer http://localhost:8000 client uBgXHHpeHWMcMH2 deployment 1 cmid 2
+127.0.0.1 - - [13/Dec/2026 17:23:49] "POST /lti/login HTTP/1.1" 302 -
+127.0.0.1 - - [13/Dec/2026 17:23:49] "POST /lti/launch HTTP/1.1" 200 -
+PASS  L1-1 student launch  HTTP 200; LabTalk -- LTI launch Hello, learner You reached the x64base LabTalk tool through an LTI 1.3 launch. Course LTI 101 -- x64base tool sandbox Activity LabTalk hello (LTI L1) Role Learner Your id at the 
+127.0.0.1 - - [13/Dec/2026 17:23:50] "POST /lti/login HTTP/1.1" 302 -
+127.0.0.1 - - [13/Dec/2026 17:23:50] "POST /lti/launch HTTP/1.1" 200 -
+PASS  L1-2 teacher launch  HTTP 200
+127.0.0.1 - - [13/Dec/2026 17:23:50] "POST /lti/launch HTTP/1.1" 400 -
+PASS  L1-3 replay refused  HTTP 400: LTI launch refused: id_token nonce already used (replayed launch)
+127.0.0.1 - - [13/Dec/2026 17:23:51] "POST /lti/login HTTP/1.1" 302 -
+127.0.0.1 - - [13/Dec/2026 17:23:51] "POST /lti/launch HTTP/1.1" 400 -
+PASS  L1-4 tampered signature refused  HTTP 400: LTI launch refused: Can&#x27;t decode id_token: Signature verification failed
+PASS  L1-5 launch record is privacy-safe  2 rows; fields ['at', 'context_id', 'context_title', 'deployment_id', 'iss', 'message_type', 'resource_link_id', 'resource_link_title', 'roles', 'sub', 'version']
+127.0.0.1 - - [13/Dec/2026 17:23:51] "GET /lti/jwks HTTP/1.1" 200 -
+PASS  L1-6 JWKS publishes the registered key  kid odLfFWiHHXaFMj6G...
+VERDICT: PASS (6/6)

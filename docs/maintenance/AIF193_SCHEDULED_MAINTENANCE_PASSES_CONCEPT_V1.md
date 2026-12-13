@@ -535,3 +535,98 @@ review findings fixed before it was reopened:
 | A check that raised closed all its earlier findings | an incomplete check closes nothing; only its `runner-error` finding changes |
 | The runner's self-watch read its own live task, which is always Running | removed from `watch.csv`; replaced by `last_exit.txt` (section 13) |
 
+## 16. The glossary pass (owner, 2026-12-13)
+
+Owner: *"add a glossary pass to our pass list"*, then *"a glossary pass is now a
+step in the fullstack document push, after the manual before the website"*.
+
+**Surfaces, measured 2026-12-13 at `a10a31d0f`.** Three, and they are not copies of
+each other:
+
+| Surface | What it is |
+| --- | --- |
+| `labtalk/ai_portal/AI_GLOSSARY_V1.md` | the coined house vocabulary, a pointer index: one line per term and a home. 69 terms |
+| `docs/glossary/glossary_master_v0.csv` | the product glossary (controlled terms, per-audience notes); policy `docs/governance/03_glossary_policy.md`, "one concept gets one canonical term". 11 terms. The alias and legacy CSVs `glossary_sync.py` reads are absent |
+| `x64base-site/content/docs/dev/coined-vocabulary-index.mdx` | the public index, DERIVED from the two by `tools/fullstack_docs/glossary_sync.py emit`; `check` is its drift gate |
+
+The developer manual chapter DEV-33 is a stub that points at the site, so it holds
+no terms to check. The engine's `GLOSSARY` command is a short built-in list of xBase
+words, not the house vocabulary, and is out of scope.
+
+**Two passes.**
+
+- `PASS.GLOSSARY.CHECK` (CHECK, weekly Monday, active): `tools/passes/glossary_audit.py`.
+- `PASS.GLOSSARY.SERVICE` (SERVICE, monthly, proposed): an agent works the findings on a
+  branch: adds the new terms, gives each term a home and a credit line, retires stale
+  entries, re-emits the public index. It lands by PR like any service pass.
+
+**What the check checks.**
+
+| # | Check | Severity |
+| --- | --- | --- |
+| G1 | `glossary_sync.parse` reads every bullet (if not, the index cannot be emitted) | FAIL |
+| G2 | every term reaches a home: its own `Home:`, its section's `Home:`, a cited file, or an AIF/R/OI number | REVIEW |
+| G3 | every path a term cites still exists | REVIEW, one per path |
+| G4 | every term carries a credit line: a date, a member, "owner" or "coined", in the entry or its section heading (the owner's "credit everything" rule) | REVIEW |
+| G5 | the product CSV: unique ids, one canonical term per concept, no canonical term used as another's alias, required cells filled | REVIEW |
+| G6 | the public index matches what `glossary_sync.py emit` would write now | REVIEW weekly, FAIL in the push |
+| G7 | docs changed in the last 30 days that mark a term as coined or a house term which the glossary lacks | REVIEW, one per term |
+
+G2 and G4 report one finding each, listing the terms, so 20 missing credits make one
+row to work rather than 20 alerts. G7 is a cheap pattern, not discovery; the
+SERVICE pass is where an agent reads what changed and decides what is a term.
+
+**In the full-stack push.** Recipe book Phase 7b, after the manual run is reviewed
+(Phase 7) and before publication (Phase 8), with a ninth entry row E9: run
+`glossary_audit.py --push`, fix or carry the REVIEWs, re-emit the index, re-check.
+Exit 4 stops the push. Placement reason: the website publishes the derived index,
+so a term the manual run coined has to be in the glossary before the index is
+emitted, and emitting the index is a website step.
+
+**First run, 2026-12-13 on Grimwood: REVIEW.** 69 terms; 21 reach no home, 25 carry no
+credit line; one dead path (`housekeeping` cites
+`docs/agents/HANDOFF_CODEX_CASCADE_ERP_GATE0_HOUSEKEEPING_2026-08-10.md`, never in
+git; the closeout that exists is
+`docs/maintenance/SESSION_CLOSEOUT_CASCADE_ERP_GATE0_HOUSEKEEPING_2026-08-10.md`);
+one new-term candidate (`xBridge Protocol`, in the AI-friendly dashboard); and the
+**public index has drifted**, so the push step would stop today until it is re-emitted.
+The product CSV is clean. This lane fixes none of them; that is the SERVICE pass's job.
+
+## 17. Glossary coverage (owner, 2026-12-13)
+
+Owner: *"the glossary should contain all of the terms we use in ai friendly, ai
+portal, etc."*, *"OI open item, what is an r number, etc."*; plan approved (*"go"*).
+
+The glossary pass gains an eighth check, G8, in `tools/passes/glossary_coverage.py`.
+It harvests the vocabulary the house surfaces actually use and reports what the
+glossary lacks. **Scope:** `docs/ai-friendly`, `labtalk/ai_portal`,
+`labtalk/registries`, `coordination`, `docs/maintenance`, `docs/agents`,
+`.claude/skills`, and `CLAUDE.md`, `AGENTS.md`, `AI_PORTAL.md`, `AI_README.md`.
+Generated files (`manualgen/published`, `TIER0_STATE.md`, `tmp`) are out of scope.
+
+**Four kinds, each with its own detector, because each has a different noise profile:**
+
+| Kind | Detector | Noise control |
+| --- | --- | --- |
+| id | `PREFIX-NNN` / `PREFIX-x` (OI-082, AIF-193, P-a), `R131`, dotted names (`member.`, `board.`) in 3+ documents | families that share one convention (the ruling letters, the run ids, lane finding numbers) are decided once as `alias:<entry>` and reported as one gap; outside standards (SHA-1, UTF-8, ISO-8601) are `not-ours` |
+| trigger | read exactly from `portal_recall_graph.yaml` | none needed; covered when the glossary names `trigger.<name>` anywhere |
+| phrase | bold or quoted phrases in 3+ documents | each candidate is decided once (`term`, `alias:X`, `not-a-term`); only undecided ones are reported again |
+| abbrev | not harvested: listed by hand | a blind all-caps scan found 682 recurring words, mostly emphasis and engine verbs |
+
+The decisions live in `labtalk/registries/glossary_coverage.csv`
+(`KIND,TERM,DECISION,NOTE,DECIDED_BY,DATE`). This lane seeded it with 272 decisions
+from the first harvest; five phrases were left undecided on purpose, for the
+service pass.
+
+**Coverage is REVIEW, never FAIL.** A backlog must not stop the doc push.
+
+**First run, 2026-12-13 on Grimwood, at `6f4a73776`:** identifier families 6 of 21
+covered (missing include OI, R-numbers, AIPR, SCAR, DEV, MDO, `member.`, `board.`, the
+ruling letters and the lane finding numbers); recall triggers 2 of 28; coined
+phrases 13 of 38 (missing include review-needed, gold standard, intake row, clean
+staging mirror, definition of done, credit everything, the three SDLC names); house
+abbreviations 4 of 15 (missing include Tier 0, Tier 1, decoy, sidecar, steward,
+widow); 5 phrases undecided. About 77 gaps in all. Writing those entries is the
+next PR, from the first `PASS.GLOSSARY.SERVICE` run; this PR adds no glossary
+content.
+

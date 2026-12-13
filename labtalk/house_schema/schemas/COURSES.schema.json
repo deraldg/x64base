@@ -1,0 +1,80 @@
+{
+  "version": "1.0",
+  "name": "COURSES",
+  "table": "COURSES",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "description": "Course catalog: one row per course, owned by a department. All people in this schema are fictional.",
+  "fields": [
+    {
+      "name": "CID",
+      "type": "C",
+      "length": 8,
+      "required": true
+    },
+    {
+      "name": "TITLE",
+      "type": "C",
+      "length": 50
+    },
+    {
+      "name": "DEPT_ID",
+      "type": "C",
+      "length": 4
+    },
+    {
+      "name": "CREDITS",
+      "type": "N",
+      "length": 2,
+      "decimals": 0
+    }
+  ],
+  "indexes": [
+    {
+      "name": "CID",
+      "engine": "CDX",
+      "order": [
+        "CID"
+      ]
+    },
+    {
+      "name": "DEPT_ID",
+      "engine": "CDX",
+      "order": [
+        "DEPT_ID"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "name": "courses_dept_id_dept",
+      "parent_table": "DEPT",
+      "child_table": "COURSES",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "DEPT_ID",
+          "child": "DEPT_ID"
+        }
+      ]
+    }
+  ],
+  "x-house": {
+    "bundle": "house.mcc",
+    "primary_key": [
+      "CID"
+    ],
+    "source": "My Community College sample (MyCommunityCollege.zip, dBase III, invented by ChatGPT about July 2025); forked as the LabTalk house schema, AIF-200",
+    "oneroster": {
+      "standard": "1EdTech OneRoster 1.2 (mapping note only; no export yet)",
+      "entity": "courses",
+      "fields": {
+        "CID": "courseCode",
+        "TITLE": "title",
+        "DEPT_ID": "orgSourcedId"
+      }
+    }
+  }
+}

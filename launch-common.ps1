@@ -528,6 +528,20 @@ function Invoke-DotTalkWbRuntime {
     }
 }
 
+# The base interpreter behind .venv312, read from its pyvenv.cfg ("home = <dir>").
+# House rule 2026-12-13 (make_venv.ps1): .venv312 sits on python.org 3.12, and
+# pydottalk is built against THAT base so the module and the venv always match.
+function Get-DotTalkVenvBasePython {
+    param([Parameter(Mandatory = $true)][string]$RepoRoot)
+    $cfg = Join-Path $RepoRoot ".venv312\pyvenv.cfg"
+    if (-not (Test-Path -LiteralPath $cfg)) { return $null }
+    $homeLine = Get-Content -LiteralPath $cfg | Where-Object { $_ -match '^\s*home\s*=' } | Select-Object -First 1
+    if (-not $homeLine) { return $null }
+    $exe = Join-Path (($homeLine -split '=', 2)[1].Trim()) "python.exe"
+    if (Test-Path -LiteralPath $exe -PathType Leaf) { return $exe }
+    return $null
+}
+
 function Resolve-DotTalkPython {
     # ONE interpreter resolver for the launchers. Until 2026-09-18 there were
     # four, and three of them were a single hardcoded path that had stopped
@@ -552,8 +566,12 @@ function Resolve-DotTalkPython {
     #       (-> ModuleNotFoundError: yaml).
     #
     #   BuildExtension -- configuring CMake for the module itself. There the
-    #       vcpkg install wins, because FindPython3 needs Development (headers
-    #       plus lib), which a venv only resolves through its base prefix.
+    #       BASE behind .venv312 wins (Get-DotTalkVenvBasePython), because
+    #       FindPython3 needs Development (headers plus lib), which a venv only
+    #       resolves through its base prefix, and the module must match the
+    #       venv that imports it. Since 2026-12-13 that base is python.org 3.12
+    #       (make_venv.ps1); the vcpkg install below is the fallback. Before
+    #       that date the vcpkg install won outright.
     #       .venv312\pyvenv.cfg names that base outright:
     #           home    = C:\Users\deral\vcpkg\installed\x64-windows\tools\python3
     #           version = 3.12.9
@@ -596,8 +614,10 @@ function Resolve-DotTalkPython {
         $pydTree     = Join-Path $RepoRoot "build-pydottalk\vcpkg_installed\$VcpkgTriplet\tools\python3\python.exe"
         $pycrudVenv  = Join-Path $RepoRoot "pycrud\.venv\Scripts\python.exe"
 
+        $venvBase    = Get-DotTalkVenvBasePython -RepoRoot $RepoRoot
+
         if ($Purpose -eq 'BuildExtension') {
-            $ordered = @($vcpkgRootPython, $pydTree, $labtalkTree, $buildTree,
+            $ordered = @($venvBase, $vcpkgRootPython, $pydTree, $labtalkTree, $buildTree,
                          $env:PYDOTTALK_PYTHON, $env:PY12, $venv312, $pycrudVenv)
         } else {
             $ordered = @($env:PYDOTTALK_PYTHON, $env:PY12, $venv312, $vcpkgRootPython,

@@ -21,7 +21,7 @@ endif()
 # Project
 # ============================================================
 
-project(DotTalkpp VERSION 1.3 LANGUAGES CXX)
+project(DotTalkpp VERSION 1.4 LANGUAGES CXX)
 
 # DOTTALK_ROOT -- the repository root, as the SHARED libraries should refer to it.
 #
@@ -879,6 +879,15 @@ foreach(_dottalk_package_rel IN LISTS DOTTALK_PACKAGE_FILES)
         get_filename_component(_dottalk_package_subdir
             "${CMAKE_MATCH_1}" DIRECTORY)
         set(_dottalk_package_dest "data")
+        if (NOT _dottalk_package_subdir STREQUAL "")
+            string(APPEND _dottalk_package_dest "/${_dottalk_package_subdir}")
+        endif()
+    elseif (_dottalk_package_rel MATCHES "^dottalkpp/tools/(.+)$")
+        # The TOOLS slot is <root>/tools (src/common/path_state.cpp), and the
+        # package root is the install prefix, so helpers land in tools/.
+        get_filename_component(_dottalk_package_subdir
+            "${CMAKE_MATCH_1}" DIRECTORY)
+        set(_dottalk_package_dest "tools")
         if (NOT _dottalk_package_subdir STREQUAL "")
             string(APPEND _dottalk_package_dest "/${_dottalk_package_subdir}")
         endif()

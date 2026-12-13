@@ -2,7 +2,7 @@
 
     GENERATED FILE. Do not edit; edits are overwritten.
     generator   : labtalk/ai_portal/generate_tier0_state.py
-    generated_utc : 2026-12-13T17:55:09Z
+    generated_utc : 2026-12-13T20:44:12Z
     lane        : AIF-082 (6.1)
 
 Before relying on this snapshot, run the generator with --check.
@@ -10,9 +10,9 @@ Before relying on this snapshot, run the generator with --check.
 ## Tree
 
     branch        : endian/bptree-xidx
-    HEAD          : 23a396f1b  (2026-12-13)
-    upstream      : unknown
-    unpushed      : ? commit(s) ahead of upstream
+    HEAD          : d1f95df8c  (2026-12-13)
+    upstream      : d1f95df8c
+    unpushed      : 0 commit(s) ahead of upstream
 
 ## Declared target
 
@@ -26,18 +26,18 @@ Before relying on this snapshot, run the generator with --check.
 ### Latest dated closeout filename (all lanes; context only)
 
     file          : SESSION_CLOSEOUT_ODBC_MW0_2026-12-07.md
-    commits behind HEAD : 328
+    commits behind HEAD : 329
 
 ## Staleness warnings
 
-- Could not measure: upstream, unpushed count. This projection is INCOMPLETE; do not read the absence of other warnings as health.
-- The global dated closeout is 328 commit(s) behind HEAD. Read the assigned lane's handoff and `git log` for its actual state.
+- The global dated closeout is 329 commit(s) behind HEAD. Read the assigned lane's handoff and `git log` for its actual state.
 - Claim(s) with no intake row, so they read as ABANDONED from HEAD: AIF-192. Same shape as AIF-062/078/080.
 
 ## Claimed lanes (newest first)
 
 | AIF | lane | steward | intake row |
 | --- | --- | --- | --- |
+| AIF-200 | house_schema | member.ai.claude.cowork | yes |
 | AIF-199 | m365_command | member.ai.claude.cowork | yes |
 | AIF-198 | canvas_command | member.ai.claude.cowork | yes |
 | AIF-197 | moodle_command | member.ai.claude.cowork | yes |
@@ -49,8 +49,7 @@ Before relying on this snapshot, run the generator with --check.
 | AIF-189 | DotTalk AI question and AI member-assets survey (BBS peer review) | member.ai.claude.cowork | yes |
 | AIF-188 | house talk vs pseudo-chat vocabulary (BBS peer review) | member.ai.claude.cowork | yes |
 | AIF-187 | house local AI (Ollama) expansion, local-only | member.ai.claude.cowork | yes |
-| AIF-186 | x64base on IBM mainframes (Linux on IBM Z s390x first, z/OS later) | member.ai.claude.cowork | yes |
-| ... | 115 older claims omitted | | |
+| ... | 116 older claims omitted | | |
 
 ## Sessions, lineage, asides
 
@@ -60,6 +59,7 @@ Aside chains are ordered claims. Parent and birth UTC come from the lineage ledg
 
 | run | member | parent | born_utc | asides |
 | --- | --- | --- | --- | --- |
+| project-thread-house-schema | member.ai.claude.cowork | - | - | AIF-200 |
 | project-thread-m365-command | member.ai.claude.cowork | - | - | AIF-199 |
 | project-thread-canvas-command | member.ai.claude.cowork | - | - | AIF-198 |
 | project-thread-moodle-command | member.ai.claude.cowork | - | - | AIF-197 |
@@ -67,7 +67,6 @@ Aside chains are ordered claims. Parent and birth UTC come from the lineage ledg
 | project-thread-conch | member.ai.claude.cowork | - | - | AIF-195 |
 | project-thread-lti | member.ai.claude.cowork | - | - | AIF-194 |
 | project-thread-ss0zn2 | member.ai.claude.cowork | - | - | AIF-193 |
-| claude-talk-cmd-20261210 | member.ai.claude.cowork | - | - | AIF-192 |
-| ... | | | | 83 older run(s) omitted |
+| ... | | | | 84 older run(s) omitted |
 
 Use the source artifacts for detail. Regenerate instead of restating this snapshot.
