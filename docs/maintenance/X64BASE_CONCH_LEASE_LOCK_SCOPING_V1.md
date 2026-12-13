@@ -359,7 +359,10 @@ Writes use the engine's own FLOCK per append, the same way the BBS store does.
   `read_view` in `conch_lease.cpp`). TAKE/RENEW/RELEASE/BREAK as the member the CLI is logged in
   as ask once for that member's password (no echo), kept in memory for the session and sent
   only to the local daemon, whose AUTH already verifies a password. The owner is never told to
-  run USER TOKEN on himself.
+  run USER TOKEN on himself. 2026-12-12 follow-up (Grimwood: the first cut still prompted on
+  CONCH LOG, because the read path asked for the secret before falling back): read verbs never
+  prompt; with no token and no password typed yet this session they read the tables. Once a
+  write verb has taken the password, reads go to the daemon with it.
 - **C4 rest** -- portal audit view, optional commit trailer, fix
   `session_coordinator.py lock` (expiry, holder-checked unlock) or retire it for
   git targets.
