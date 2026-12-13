@@ -51,6 +51,14 @@ features switched off. Its inference runs on **ggml / llama.cpp** (MIT), which i
 Each model the house pulls carries its own license and is credited in the model roster when it is
 added. Lane: AIF-187 (`docs/maintenance/X64BASE_OLLAMA_EXPANSION_SCOPING_V1.md`).
 
+**An open-source B+tree library, c. 1992 (author pending)** -- the origin of `include/xindex/bptree.hpp`.
+
+The in-memory B+tree in `include/xindex/bptree.hpp` (leaf and internal nodes, splits, merges, linked
+leaves, a `BPT1` save format) was adapted by Derald Grimwood in 2025 from an open-source B+tree library
+from about 1992. The original author and license may be recorded in the owner's notes and are not yet
+restated here; credit is pending, and this entry is to be completed when they are found. Nothing in
+the tree includes the header today; it is kept for historical purposes (owner ruling, 2026-12-13).
+
 ---
 
 ## How to read this file
