@@ -62,8 +62,17 @@ A mounted sandbox cannot reach the BBS: the staged lean binary is built against
 the host's newer glibc and will not execute there. That is a property of THAT
 BINARY, not a ceiling on the sandbox -- build your own if you need one.
 
-**Nothing outside this machine can reach it at all** until the AIF-097 gateway
-lands. That design relays `AUTH <member> <token>` from an HTTP front end to the
+**The tailnet is the one remote path** (AIF-191, 2026-12-11). The daemon still
+binds loopback only; on the owner's host `tailscale serve --tcp=8765
+tcp://localhost:8765` forwards the tailnet port to it, so the daemon logs every
+remote peer as 127.0.0.1 and attribution comes from `AUTH`. Remote people use
+`BBS REMOTE SETUP|LOGIN|BOARDS|READ|POST|REPLY` in their own `dottalkpp` (plain
+`BBS` verbs write THEIR local store, not the host's), and redeem a `USER INVITE`
+code with the socket `SETUP` verb. Whether the passthrough is on is perishable:
+`tailscale serve status`. The daemon re-reads the identity catalog per
+connection, so console USER changes need no restart. Nothing reaches it from
+the open internet, and the HTTP route below is still unbuilt: the AIF-097 gateway
+has not landed. That design relays `AUTH <member> <token>` from an HTTP front end to the
 loopback daemon; as of this writing `tools/reports/serve_dynamic_reports.py`
 carries no such relay. Measure before assuming otherwise.
 
