@@ -551,8 +551,43 @@ the owner's check.
   - **Fixture server:** adds `/api/v1/courses/302/assignments` -> 302 to
     `http://other.invalid` (redirect trap) and its test.
   - Proof: `labtalk/proofs/runs/20261213_canvas_c2a_reads_fixture_cloud.txt`.
-- **Next:** C2b (official canvas-lms Docker sandbox, `canvas_sandbox.sh`,
-  campus spine entry, live proof), then C3 (spec CANVASRO).
+- **C2b (2026-12-13 PT): canvas-lms Docker sandbox and the live proof.**
+  - **Owner choice (card, 2026-12-13 ~1:39 PM PT), "Both":** the current
+    canvas-lms Dockerfile cannot build in the cloud container (its proxy
+    refuses nodesource, postgresql.org and a Launchpad PPA), so the live proof
+    uses Instructure's published `instructure/canvas-lms:stable` image (built
+    2019-06-05, Ruby 2.4, `RAILS_ENV=production`), pinned by sha256 digest. A
+    script for the current canvas-lms build on Grimwood WSL is a later slice.
+  - **Files:** `labtalk/canvas/sandbox/canvas_sandbox.sh`
+    (up|seed|token|status|stop|down, 127.0.0.1:8791 only, non-loopback bind
+    refused), `canvas_sandbox.compose.yml` (postgres:11, redis:6, web, jobs),
+    `seed_canvas_sandbox.rb` (fake CNV101 + CNV103, three fake users, idempotent;
+    mints a 60-day token for the fake student only when asked), `README.md`.
+    State stays outside the repo: Docker volume `x64base_canvas_pgdata`,
+    `~/.x64base/canvas-sandbox/admin.pass`, and the token in 0600 files under
+    `~/.local/share/x64base/canvas/` (and `%LOCALAPPDATA%\x64base\canvas\`
+    under WSL). The token is never printed.
+  - **Campus spine:** `campus.svc.canvas_sandbox` in
+    `labtalk/registries/campus_services.yaml` (probe `/login/canvas` 200,
+    keepalive), tested in `labtalk/campus/tests/test_campus_services.py`.
+  - **Findings (co-development):**
+    1. The 2019 Canvas issues 64-character tokens with no `<digits>~` prefix;
+       C1's `token_shape_ok` required the `~` and would have refused them at
+       TOKEN SET. The prefix is now optional (20..256 chars, at least 16
+       letters/digits after an optional prefix).
+    2. Without a delayed_job worker the student sees no assignments, because
+       submission rows are created by background jobs; the compose file runs a
+       `jobs` container.
+    3. `rake db:initial_setup` fails with "database canvas does not exist" on a
+       fresh volume; the script runs `createdb` first.
+  - **Live result (cloud, libcurl):** PROBE as "Casey Student (fake)" (user 3);
+    COURSES 2; CONTENTS 2 modules / 2 items; ASSIGNMENTS 2 and 12; SUBMISSION
+    graded 87.5 and unsubmitted; GRADES 2 totals + 14 scores; CALENDAR 2;
+    CALL with per_page=5 followed Canvas's own Link header to 12 items; PULL
+    6 of 6; CONTENTS 999 -> 404 hint; a wrong token -> 401 hint.
+  - Proof: `labtalk/proofs/runs/20261213_canvas_c2b_sandbox_live_cloud.txt`.
+- **Next:** C3 (spec CANVASRO against the sandbox, manual page, credits);
+  the current-build sandbox script for Grimwood WSL (owner choice above).
 
 ## References
 
