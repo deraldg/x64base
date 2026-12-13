@@ -1,6 +1,6 @@
 ---
 title: "LMS Communications Lane"
-description: "Proof-labeled documentation for the provider-neutral LabTalk LMS queue, CLI, portal status command, and reserved Moodle integration boundary."
+description: "Proof-labeled documentation for the provider-neutral LabTalk LMS queue, the local Moodle sandbox and its read-only probe, the campus spine, and the reserved Moodle write boundary."
 ---
 
 The Laboratory Campus now has a small, provider-neutral communications boundary
@@ -17,12 +17,62 @@ LMS**.
 | Status, queue inspection, and enqueue CLI | implemented locally | `src/labtalk/lms/cli.py` |
 | Provider-neutral pipe and reserved transport | implemented locally | `src/labtalk/lms/pipe.py` |
 | Portal status command | implemented locally | `lms.pipe.status` in the LabTalk portal registry |
-| Moodle provider registration | candidate only | provider row has no endpoint, credential, or function mapping |
-| Live LMS delivery | **disabled** | `live_delivery: false` |
+| Local Moodle sandbox (dev LMS) | candidate, local only | `labtalk/lti/sandbox` (Moodle 5.3 in WSL Docker, `http://localhost:8000`, fake course and users) |
+| Read-only web service and probe | implemented, sandbox only | `moodle_sandbox.sh ws-token`; `src/labtalk/lms/moodle_probe.py` |
+| Campus spine listing the sandbox | implemented locally | `labtalk/registries/campus_services.yaml`; `campus.ps1 status` |
+| Live LMS delivery (writes) | **disabled** | `live_delivery: false` |
 
 The candidate provider is **Moodle LMS**, but this is not a claim that LabTalk
 currently connects to Moodle. No Moodle site URL, access token, student record,
 grade, or live network operation is stored or enabled in this lane.
+
+## Reading From the Local Moodle Sandbox
+
+As of December 2026 the lane reads from a real Moodle. That Moodle is a
+local sandbox only: Moodle 5.3 running in Docker under WSL, reachable at
+`http://localhost:8000` from the same machine and nowhere else. It holds one
+fake course (LTI101) and three fake users. No real student data is ever
+used.
+
+`moodle_sandbox.sh ws-token` sets up a web service named
+`x64base_readonly`. It contains six read functions and nothing else. The
+fake student's token is written to a file outside the repository. The
+LabTalk probe then reads the site, the student's courses, assignments and
+grade items:
+
+```text
+site: x64base LTI sandbox (5.3.2+) at http://localhost:8000
+user: lti_student1   read_only: true
+courses: 1  LTI101
+assignments: 1
+  LTI101: Lab 1 -- Database literacy (sandbox)
+grade items: 1
+  Lab 1 -- Database literacy (sandbox) = 87.00 / 100
+```
+
+Writes are refused twice. The probe's allow-list stops a write before any
+request is sent, and Moodle refuses it too, because the service holds no
+write function. The proof transcript is
+`labtalk/proofs/runs/20261211_183323_campus_spine_moodle_readonly_cloud.txt`.
+It was recorded in a cloud container, which predicts the result on the
+maintainer's workstation but is not that result.
+
+## The Campus Spine
+
+The Laboratory Campus is made of buildings, and the Moodle sandbox is the
+first one that runs as a service. The campus spine is a single registry,
+`labtalk/registries/campus_services.yaml`. Each service gets one row
+recording its loopback address, its start, stop and status commands, and its
+owning lane. One command reads the registry:
+
+```powershell
+.\campus.ps1 status
+.\campus.ps1 up moodle_sandbox
+```
+
+The spine only dispatches. Each service's own script stays the authority.
+Every registered service listens on loopback only, and the registry never
+holds a credential.
 
 ## Communications Boundary
 
@@ -94,6 +144,10 @@ connectivity.
 | Message contract | `labtalk/lms/contracts/lms_message_v1.schema.json` | Provider-neutral envelope schema |
 | Portal integration | `labtalk/portal/labtalk_portal.py` | Registry-driven command execution and transcript capture |
 | Verification transcript | `labtalk/proofs/runs/20260710_180641_lms_pipe_status.txt` | Runtime-observed local status proof |
+| Moodle sandbox | `labtalk/lti/sandbox/` | Local Moodle 5.3 (moodle-docker), seed and read-only web service |
+| Read-only probe | `src/labtalk/lms/moodle_probe.py` | Allow-listed Moodle reads; token never printed |
+| Campus spine | `labtalk/registries/campus_services.yaml`, `labtalk/campus/README.md` | Campus services registry and its CLI |
+| Read-only proof | `labtalk/proofs/runs/20261211_183323_campus_spine_moodle_readonly_cloud.txt` | Sandbox read and write refusal, cloud container |
 
 ## Moodle Credit and References
 
@@ -121,4 +175,4 @@ technical relationship.
 7. Perform a separate privacy, security, and instructional review before any
    live-delivery flag can change.
 
-Until those gates are met, the honest state remains **reserved/local-only**.
+Until those gates are met, the honest state for writes remains **reserved/local-only**. Reads go to the local sandbox only.
