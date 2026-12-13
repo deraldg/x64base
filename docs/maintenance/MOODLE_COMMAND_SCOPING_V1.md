@@ -332,9 +332,22 @@ Owner "go" 2026-12-12 6:57 PM PT approved M-a..M-l as recommended.
 - **Proven** in the cloud container against the moodle-docker sandbox
   (Moodle 5.3.2+). Proof file:
   `labtalk/proofs/runs/20261212_moodle_command_readonly_cloud.txt`.
-- **Still open:** spec MOODLERO (needs a graded validator in
-  `cmd_regression.cpp`; next slice). After that come the manual page and the
-  site page, at the next site review. The MSVC build is the owner's check.
+- **Spec MOODLERO** (2026-12-12 PT): `REGRESSION RUN MOODLERO`, explicit-run,
+  validator `MoodleReadOnlyV1`, script
+  `dottalkpp/data/scripts/moodlero_regression.dts`. UNMEASURED (script not
+  run) without `DOTTALK_MOODLE_TEST_SITE`, in a build without MOODLE, with the
+  network switches off, or for a member that may not use the network verbs.
+  The runner sets `X64BASE_MOODLE_SITE` (new: a per-process site override that
+  writes nothing, so the operator's saved site is untouched), deletes the old
+  MDL* tables and prints a sentinel, and points the DBF slot at the table
+  directory. Graded: three no-network refusals, PROBE, PULL 5 of 5, and eleven
+  markers read from the tables. Proof:
+  `labtalk/proofs/runs/20261212_moodlero_regression_cloud.txt`.
+- **Finding while writing it:** the `$` (contains) operator is not built.
+  `? "ab" $ "xabx"` fails scalar evaluation and `LOCATE FOR "Lab 1" $ NAME`
+  reads false on a matching row. The spec uses `AT()` instead.
+- **Still open:** the manual page and the site page, at the next site review.
+  The MSVC build is the owner's check.
 
 ## References
 

@@ -172,6 +172,10 @@
 #include "cli/output_router.hpp"     // AIF-087 M2c: catalog messages bypass std::cout
 #include "cli/group_log.hpp"         // AIF-160: GRPMINT reads the SYS group catalog
 #include "cli/idx_regression_grader.hpp"  // 2026-12-08: IDXORACLE / IDXALGO_* / IDXRUNLOG
+#include "cli/external_process_policy.hpp" // AIF-197: MOODLERO network-switch pre-check
+#if DOTTALK_COMPONENT_EXTERNAL
+#include "cli/moodle_site.hpp"            // AIF-197: MOODLERO table directory
+#endif
 
 using xbase::DbArea;
 
@@ -231,6 +235,7 @@ enum class RegressionValidator {
     PkPolicyV1,
     PkDurabilityV1,
     OdbcDriverV1,        // AIF-177 2026-12-07: REGRESSION RUN ODBC_DRIVER
+    MoodleReadOnlyV1,    // AIF-197 2026-12-12: REGRESSION RUN MOODLERO
     VarcharAreaResetV1,
     WorkdeskV1,
     MetadataReportV1,
@@ -378,7 +383,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 134> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 135> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1387,6 +1392,17 @@ constexpr std::array<RegressionSpec, 134> kRegressionSpecs{{
         RegressionValidator::OdbcDriverV1,
         true, // the spec's own markers print through the routed channel
         true  // needs a `!` shell-out; see ActingIdentityBracket
+    }
+    ,
+    {
+        "MOODLERO",
+        "moodlero_regression.dts",
+        "THE MOODLE READ-ONLY REGRESSION (AIF-197, ruling M-k: opt-in, against the local moodle-docker sandbox). OPT-IN: with DOTTALK_MOODLE_TEST_SITE unset it reports UNMEASURED and does not run, and the same when the build has no MOODLE (non-DEVELOPMENT products), when DOTTALK_ALLOW_HOST_COMMANDS/DOTTALK_ALLOW_NETWORK are off, or when the acting member may not use MOODLE's network verbs (AI members never may). Those refusals are correct behavior, so none of them is a FAIL. WHEN IT RUNS, the runner first sets X64BASE_MOODLE_SITE to the test site for this process (so the operator's saved site is not changed), deletes that site's old MDL* tables and checks they are gone (a table from an earlier run cannot grade: PKDURABLE's lesson), prints a sentinel the validator requires, and points the DBF slot at the table directory so the script's bare USE lines open this run's tables; both are put back afterwards. The script proves three refusals that send nothing (a _view_ function name, plain http to a non-loopback host, a token typed on the command line), runs PROBE and PULL (5 of 5 steps), then reads the claims back FROM THE TABLES: MDLSITE one row as lti_student1, MDLCOURSE has LTI101, MDLASSIGN has Lab 1 out of 100, MDLGRADE has the assign row at 87. The test site must be the seeded sandbox (labtalk/lti/sandbox/moodle_sandbox.sh up, seed, ws-token). Every MDLRO_ marker must print and read .T.; a missing marker is counted apart from a red one. NOT CLAIMED: CONTENTS, SUBMISSION and CALENDAR values, DPAPI tokens (Windows), and writes to Moodle (there are none). EXPLICIT-RUN. Writes only the test site's MDL* tables under DATA/lms/moodle. Mints no catalog rows.",
+        false,
+        false,
+        RegressionValidator::MoodleReadOnlyV1,
+        true, // MOODLE prints with std::cout; markers through the routed channel
+        false // no shell-out; MOODLE refuses AI members, so no identity is assumed
     }
     ,
     {
@@ -4923,6 +4939,74 @@ bool validate_odbc_driver(const std::string& transcript)
     return true;
 }
 
+// ---------------------------------------------------------------------------
+// MOODLERO (AIF-197, 2026-12-12) -- the MOODLE read-only regression.
+//
+// The runner (moodlero_unmeasured_reason / MoodleTestSiteBracket below) decides
+// whether the spec can be measured at all and prepares the run; this grades the
+// transcript. Graded, in order: the pre-clear sentinel (the tables were deleted
+// before THIS run), the three no-network refusals, PROBE and PULL 5 of 5, then
+// every MDLRO_ marker -- missing counted apart from red.
+constexpr const char* kMoodleRoMarkers[] = {
+    "MDLRO_G0_reached",
+    "MDLRO_T1_site_one_row",
+    "MDLRO_T2_site_user",
+    "MDLRO_T3_site_funcs",
+    "MDLRO_T4_course_lti101",
+    "MDLRO_T5_assign_lab1",
+    "MDLRO_T6_assign_max100",
+    "MDLRO_T7_grade_row",
+    "MDLRO_T8_grade_87",
+    "MDLRO_T9_grade_site",
+    "MDLRO_G1_finished",
+};
+
+bool validate_moodle_readonly(const std::string& transcript)
+{
+    if (transcript.find("MOODLERO pre-clear -- the old MDL tables are gone") == std::string::npos) {
+        std::cout << "MOODLERO: FAIL -- the pre-clear sentinel is absent, so tables on disk "
+                     "cannot be attributed to THIS run and are not graded.\n";
+        return false;
+    }
+    struct Want { const char* text; const char* what; };
+    const Want wants[] = {
+        {"CALL: refused 'core_course_view_course'", "the _view_ CALL refusal"},
+        {"SITE: only https sites are accepted", "the plain-http non-loopback SITE refusal"},
+        {"TOKEN SET: refused -- a token typed on the command line", "the inline TOKEN SET refusal"},
+        {"function(s) allowed", "a PROBE answer from the site"},
+        {"PULL: 5 of 5 step(s) done", "PULL finishing all 5 steps"},
+    };
+    int failed = 0;
+    for (const auto& w : wants) {
+        if (transcript.find(w.text) == std::string::npos) {
+            std::cout << "MOODLERO: FAIL -- no line for " << w.what << " (wanted: " << w.text << ")\n";
+            ++failed;
+        }
+    }
+    int green = 0, red = 0, missing = 0;
+    for (const char* m : kMoodleRoMarkers) {
+        const std::string t = std::string(m) + ":.T.";
+        const std::string f = std::string(m) + ":.F.";
+        if (transcript.find(t) != std::string::npos) { ++green; continue; }
+        if (transcript.find(f) != std::string::npos) {
+            ++red;
+            std::cout << "MOODLERO: RED     " << m << "\n";
+        } else {
+            ++missing;
+            std::cout << "MOODLERO: MISSING " << m << " (an error printed nothing)\n";
+        }
+    }
+    const int total = static_cast<int>(sizeof(kMoodleRoMarkers) / sizeof(kMoodleRoMarkers[0]));
+    std::cout << "MOODLERO: markers " << green << " of " << total << " green, " << red
+              << " red, " << missing << " missing; " << failed << " required line(s) absent.\n";
+    if (failed || red || missing) {
+        std::cout << "MOODLERO: FAIL\n";
+        return false;
+    }
+    std::cout << "MOODLERO: PASS -- refusals, PROBE, PULL and the table read-back all held.\n";
+    return true;
+}
+
 // PKDURABLE -- THE ONLY VALIDATOR IN THIS FILE THAT READS A FILE.
 //
 // Every other one grades a transcript, because every other spec's evidence is
@@ -7402,6 +7486,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_pk_durability(transcript);
         case RegressionValidator::OdbcDriverV1:
             return validate_odbc_driver(transcript);
+        case RegressionValidator::MoodleReadOnlyV1:
+            return validate_moodle_readonly(transcript);
         case RegressionValidator::DefFamilyV1:
             return validate_def_family(transcript);
         case RegressionValidator::VarcharAreaResetV1:
@@ -7666,6 +7752,98 @@ bool clear_odbc_driver_summary()
     return true;
 }
 
+// MOODLERO runner support. UNMEASURED, not FAIL, when the spec cannot be
+// measured here: each of these is MOODLE refusing correctly.
+std::string moodlero_unmeasured_reason()
+{
+    const char* site = std::getenv("DOTTALK_MOODLE_TEST_SITE");
+    if (!site || !*site)
+        return "DOTTALK_MOODLE_TEST_SITE is not set (opt-in; point it at the seeded sandbox, "
+               "e.g. http://localhost:8000)";
+#if !DOTTALK_COMPONENT_EXTERNAL
+    return "this build has no MOODLE command (DOTTALK_PRODUCT=DEVELOPMENT builds it)";
+#else
+    if (!cli::security::env_truthy("DOTTALK_ALLOW_HOST_COMMANDS") ||
+        !cli::security::env_truthy("DOTTALK_ALLOW_NETWORK"))
+        return "the network switches are off (DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1)";
+    const auto d = dottalk::identity::agent_permitted("host.shell");
+    if (!d.allowed())
+        return "the acting member " + dottalk::identity::acting_member_key() +
+               " may not use MOODLE's network verbs (" + d.reason + "); log in as the owner";
+    std::filesystem::path dir;
+    std::string err;
+    if (!cli::moodle::table_dir_for_site(site, dir, err))
+        return "DOTTALK_MOODLE_TEST_SITE is not a site MOODLE accepts: " + err;
+    return {};
+#endif
+}
+
+void set_env_or_unset(const char* name, const std::optional<std::string>& value)
+{
+#ifdef _WIN32
+    _putenv_s(name, value ? value->c_str() : "");
+#else
+    if (value) setenv(name, value->c_str(), 1); else unsetenv(name);
+#endif
+}
+
+// Sets X64BASE_MOODLE_SITE for the run and puts the old value back; deletes the
+// test site's MDL* files and proves they are gone; points the DBF slot at the
+// table directory, and puts the slot back itself, so PathSlotBracket (declared
+// before this, destroyed after it) sees no leak and stays the backstop.
+class MoodleTestSiteBracket {
+public:
+    MoodleTestSiteBracket()
+    {
+        if (const char* old = std::getenv("X64BASE_MOODLE_SITE"); old && *old) prev_ = old;
+        const char* site = std::getenv("DOTTALK_MOODLE_TEST_SITE");
+        if (!site || !*site) return;
+        set_env_or_unset("X64BASE_MOODLE_SITE", std::string(site));
+#if DOTTALK_COMPONENT_EXTERNAL
+        std::filesystem::path dir;
+        std::string err;
+        if (!cli::moodle::table_dir_for_site(site, dir, err)) {
+            std::cout << "REGRESSION: MOODLERO site refused: " << err << "\n";
+            return;
+        }
+        std::error_code ec;
+        std::filesystem::create_directories(dir, ec);
+        int left = 0;
+        for (int pass = 0; pass < 2; ++pass) {
+            left = 0;
+            for (const auto& e : std::filesystem::directory_iterator(dir, ec)) {
+                const std::string n = e.path().filename().string();
+                if (!e.is_regular_file() || n.rfind("MDL", 0) != 0) continue;
+                if (pass == 0) { std::error_code rc; std::filesystem::remove(e.path(), rc); }
+                else ++left;
+            }
+        }
+        if (left) {
+            std::cout << "REGRESSION: MOODLERO pre-clear could NOT remove " << left
+                      << " old MDL file(s) in " << dir.string() << "\n";
+            return;
+        }
+        dbf_ = dottalk::paths::get_slot(dottalk::paths::Slot::DBF);
+        dottalk::paths::set_slot(dottalk::paths::Slot::DBF, dir);
+        std::cout << "REGRESSION: MOODLERO pre-clear -- the old MDL tables are gone; site "
+                  << site << ", tables in " << dir.string() << "\n";
+#endif
+    }
+
+    ~MoodleTestSiteBracket()
+    {
+        if (dbf_) dottalk::paths::set_slot(dottalk::paths::Slot::DBF, *dbf_);
+        set_env_or_unset("X64BASE_MOODLE_SITE", prev_);
+    }
+
+    MoodleTestSiteBracket(const MoodleTestSiteBracket&) = delete;
+    MoodleTestSiteBracket& operator=(const MoodleTestSiteBracket&) = delete;
+
+private:
+    std::optional<std::string> prev_;
+    std::optional<std::filesystem::path> dbf_;
+};
+
 // ---------------------------------------------------------------------------
 // WHAT A SPEC ACTUALLY REPORTED, 2026-09-13.
 //
@@ -7911,6 +8089,15 @@ RegressionOutcome run_regression_script(DbArea& area, const RegressionSpec& spec
         return RegressionOutcome::Unmeasured;
     }
 
+    if (spec.validator == RegressionValidator::MoodleReadOnlyV1) {
+        const std::string why = moodlero_unmeasured_reason();
+        if (!why.empty()) {
+            std::cout << "REGRESSION " << spec.name << ": UNMEASURED -- " << why << ".\n"
+                         "  THIS IS NOT A PASS AND NOT A FAILURE. The script was not run.\n";
+            return RegressionOutcome::Unmeasured;
+        }
+    }
+
     std::ostringstream dotscript_line;
     dotscript_line << '"' << resolved.string() << '"';
     std::istringstream dotscript_args(dotscript_line.str());
@@ -7939,6 +8126,10 @@ RegressionOutcome run_regression_script(DbArea& area, const RegressionSpec& spec
         // is unconditional because any spec can move a path slot -- see the
         // note on the class.
         PathSlotBracket paths(spec.name);
+
+        // After `paths`: it restores the DBF slot it moves; `paths` is the backstop.
+        std::optional<MoodleTestSiteBracket> moodle_site;
+        if (spec.validator == RegressionValidator::MoodleReadOnlyV1) moodle_site.emplace();
 
         // Declared before the catalog bracket so it is destroyed after it: the
         // identity goes back last, once every path and catalog restore has run
