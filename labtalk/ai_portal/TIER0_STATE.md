@@ -2,17 +2,17 @@
 
     GENERATED FILE. Do not edit; edits are overwritten.
     generator   : labtalk/ai_portal/generate_tier0_state.py
-    generated_utc : 2026-12-13T01:28:51Z
+    generated_utc : 2026-12-13T02:13:24Z
     lane        : AIF-082 (6.1)
 
 Before relying on this snapshot, run the generator with --check.
 
 ## Tree
 
-    branch        : claude/credits-people-fix
+    branch        : endian/cnx-house
     HEAD          : e54670c75  (2026-12-12)
-    upstream      : e54670c75
-    unpushed      : 0 commit(s) ahead of upstream
+    upstream      : unknown
+    unpushed      : ? commit(s) ahead of upstream
 
 ## Declared target
 
@@ -30,6 +30,7 @@ Before relying on this snapshot, run the generator with --check.
 
 ## Staleness warnings
 
+- Could not measure: upstream, unpushed count. This projection is INCOMPLETE; do not read the absence of other warnings as health.
 - The global dated closeout is 280 commit(s) behind HEAD. Read the assigned lane's handoff and `git log` for its actual state.
 - Claim(s) with no intake row, so they read as ABANDONED from HEAD: AIF-192. Same shape as AIF-062/078/080.
 
