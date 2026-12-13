@@ -71,6 +71,9 @@ const items = ledger.items.map((it) => {
     summary: it.summary
   };
   for (const k of ["href", "writeup", "note"]) if (it[k]) out[k] = it[k];
+  // Which site surfaces show the entry (log, roadmap-current, roadmap-beta,
+  // pinocchio); empty for a long-form post. Added 2026-12-11 (ruling 5).
+  out.views = Array.isArray(it.views) ? it.views : [];
   out.evidence = (it.anchors ?? [])
     .filter((a) => a.shown && SHOWABLE.has(a.kind))
     .map((a) => ({ kind: a.kind, ref: a.ref, ...(a.repo ? { repo: a.repo } : {}) }));

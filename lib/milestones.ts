@@ -39,14 +39,14 @@ export type Milestone = {
   href?: string;
   writeup?: string;
   note?: string;
+  /** Site surfaces that show the entry: log, roadmap-current, roadmap-beta, pinocchio. */
+  views: string[];
   evidence: Evidence[];
 };
 
 const ARTIFACT = path.join("public", "artifacts", "accomplishments-v1.json");
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const EVIDENCE_KINDS = new Set(["commit", "tag", "spec"]);
-/** Kinds that are long-form posts, listed from their own pages rather than the log. */
-const POST_KINDS = new Set(["writeup", "press"]);
 export const UNANCHORED = "historical_review_needed";
 
 function fail(detail: string): never {
@@ -98,6 +98,8 @@ export function getAccomplishments(): Milestone[] {
         fail(`${at}.evidence has an entry that is not a commit, tag or spec with a ref`);
       }
     }
+    const views = m.views;
+    if (!Array.isArray(views) || views.some((v) => typeof v !== "string")) fail(`${at}.views is not a list of names`);
     const state = str(m, "state", at, true) as string;
     if (evidence.length === 0 && state !== UNANCHORED) {
       fail(`${at} has no evidence and is not marked ${UNANCHORED}`);
@@ -112,14 +114,20 @@ export function getAccomplishments(): Milestone[] {
       href: str(m, "href", at, false),
       writeup: str(m, "writeup", at, false),
       note: str(m, "note", at, false),
+      views: views as string[],
       evidence: evidence as Evidence[]
     };
   });
 }
 
-/** The working log: ledger entries that are not long-form posts. */
+/** Ledger entries a given site surface shows, in artifact order (newest first). */
+export function getAccomplishmentsFor(view: string): Milestone[] {
+  return getAccomplishments().filter((m) => m.views.includes(view));
+}
+
+/** The working log: ledger entries whose views include "log". */
 export function getMilestones(): Milestone[] {
-  return getAccomplishments().filter((m) => !POST_KINDS.has(m.kind));
+  return getAccomplishmentsFor("log");
 }
 
 /** Newest first. Ties keep ledger order. */

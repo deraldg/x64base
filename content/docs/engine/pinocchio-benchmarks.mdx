@@ -1,8 +1,247 @@
 ---
 title: "Pinocchio Engine Benchmarks"
-description: "Historical ordered-navigation benchmarks, machine identity rules, evidence limits, and the next reproducible Pinocchio run."
+description: "x64base measured against mature database systems (DuckDB, SQLite, SQL Server, ODBC clients, big-endian hardware): where it matches them, where it falls short, why, and the million-row stress-test history."
 ---
 
+## Becoming a real boy
+
+Pinocchio wanted to be a real boy (Carlo Collodi, *The Adventures of
+Pinocchio*, 1883). x64base hears the same thing: it is not a "real" database,
+just teaching code from the xBase family. This page is how we answer that. We
+do not argue it; we measure x64base against mature systems that are real
+databases by anyone's definition -- DuckDB, SQLite, SQL Server, Excel and
+Access as clients, and big-endian hardware -- and publish the result either
+way.
+
+Two rules decide how a result is read:
+
+- **Correctness is pass or fail.** Either x64base returns the same rows as the
+  mature system or it does not. A wrong answer is a bug, and it is fixed, not
+  explained.
+- **Speed and size are compared honestly, and a slower result is a lesson,
+  not a failure.** Each one carries a footnote: why it is slower, whether it
+  can be fixed (and the ticket that tracks it), whether it can be improved,
+  and why the other system does better.
+
+> **Re-checked at every full-stack push. Current push: 2026-12-07; scorecard
+> last edited 2026-12-12.** The scorecard is maintained by hand: a new
+> comparison run, a closed gap or a published release updates its row and
+> section the same day; each full-stack push re-reads every row against its
+> source and moves the push date above.
+
+## Scorecard
+
+| Test | Measured against | Where x64base matches | Where it falls short | As of |
+| --- | --- | --- | --- | --- |
+| [SQL answers: TPC-H-derived](#tpc-h-derived-analytic-queries) | DuckDB | 23 of 23 queries answered, every answer row for row | About 6 to 17 times slower on query time | 2026-12-12 |
+| [SQL answers: TPC-DS-derived](#tpc-ds-derived-analytic-queries) | DuckDB | 100 of 100 queries answered, all matching; 0 wrong | About 45 to 60 times slower on query time, mostly multi-table joins | 2026-12-12 |
+| [Transactions: TPC-C-derived](#tpc-c-derived-transactions) | SQLite | 100 transactions replay exactly; 11 of 11 consistency checks, every run | About 70 times fewer new orders per minute | 2026-12-12 |
+| [Read-only transactions: TPC-E-derived](#tpc-e-derived-read-only-transactions) | DuckDB | 337 of 337 statements match, including 82 key checks | About 29 times fewer read-only transactions per minute | 2026-12-12 |
+| [Business data: pseudo-SAP, Cascade, Chinook](#business-schemas-against-sqlite) | SQLite | 19/19, 43/43 table counts, 14/14 | Bulk import was 37 rows/s (fixed: 964) | 2026-12-11 |
+| [Connectivity: ODBC](#odbc-real-tools-other-people-wrote) | Excel, Access, LibreOffice, .NET, DBeaver, SQL Server | Six clients verified, Access and LibreOffice also write | SQL Server linked server is partial | 2026-12-11 |
+| [Byte order and IBM mainframes](#byte-order-and-ibm-mainframes) | Big-endian hardware (IBM Z) | Every on-disk format now goes through one little-endian codec, checked against golden bytes | Not yet built or run on big-endian hardware | 2026-12-09 |
+| [Scale: the million-row fixture](#stress-test-history-the-million-row-fixture) | Its own earlier self | Ordered navigation 4,000 to 66,000 times faster; addressing past 2^31 | No outside system compared yet | 2026-09-22 |
+
+"TPC-H-derived", "TPC-DS-derived", "TPC-C-derived" and "TPC-E-derived" mean
+the TPC data, schemas and query or transaction intent run by this
+project's own harness. These are not TPC results and are not comparable
+to published TPC results. TPC-H, TPC-DS, TPC-C and TPC-E are trademarks
+of the Transaction Processing Performance Council. DuckDB's tpch and
+tpcds extensions (MIT) generate the H and DS data; EGen, the TPC's own
+TPC-E data generator, runs on the owner's machine under the TPC EULA, and
+no EGen code or data is in the repository or on this site.
+
+## TPC-H-derived analytic queries
+
+Scale factor 0.01 (86,805 rows), Grimwood (Windows, 22 logical CPUs), engine
+run directly, DuckDB 2.0.1. Every measured run is kept, slow and noisy ones
+included. Times are Pacific. Rows up to 2026-12-10 9:31 PM are whole-run
+times, process starts included (23 DuckDB command-line starts); from the
+2026-12-10 10:21 PM row on, times are query time only, one session per side. The engine time rises
+when more queries are answered, because the new ones are the hard ones.
+
+| Date | Change measured (PR) | Answered, matching | Wrong | Not yet expressible | Engine | DuckDB | DuckDB, one thread |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2026-12-10 6:09 AM | first bundle | 9 | 0 | 14 | 96.0 s[^h-start] | 4.5 s | - |
+| 2026-12-10 6:36 AM | same engine, rerun before the next change | 9 | 0 | 14 | 35.4 s[^h-rerun] | 5.0 s | - |
+| 2026-12-10 6:37 AM | multi-join WHERE pushdown | 9 | 0 | 14 | 32.0 s | 5.8 s | - |
+| 2026-12-10 9:16 AM | read path | 9 | 0 | 14 | 8.3 s | 4.8 s | - |
+| 2026-12-10 1:17 PM | single-table scans and aggregates | 9 | 0 | 14 | 5.4 s | 6.6 s | - |
+| 2026-12-10 1:55 PM | two-table outer pushdown, OR-implied filters | 9 | 0 | 14 | 3.5 s | 5.5 s | - |
+| 2026-12-10 2:06 PM | same build, through the launcher, cores report (17) | 9 | 0 | 14 | 19.8 s[^h-launch] | 6.5 s | 7.9 s |
+| 2026-12-10 9:31 PM | multi-key ORDER BY (36), through the launcher | 9 | 0 | 14 | 23.1 s | 7.2 s | 7.2 s |
+| 2026-12-10 10:21 PM | first query-time-only run | 9 | 0 | 14 | 2.85 s | 0.14 s | 0.19 s |
+| 2026-12-11 5:17 AM | join speed round (40) | 9 | 0 | 14 | 1.74 s | 0.43 s | 0.25 s |
+| 2026-12-11 7:42 AM | index-driven WHERE (50, 51) | 9 | 0 | 14 | 2.10 s | 0.15 s | 0.25 s |
+| 2026-12-11 9:52 AM | EXISTS in AND/OR, semi-join plan (53, 55) | 9 | 0 | 14 | 1.71 s | 0.14 s | 0.21 s |
+| 2026-12-11 10:25 AM | range seeks (56) | 9 | 0 | 14 | 1.50 s | 0.28 s | 0.19 s |
+| 2026-12-11 12:15 PM | SQL words: LIKE, IN, BETWEEN, dates (58) | 11 | 0 | 12 | 3.26 s[^h-slow] | 0.69 s | 0.23 s |
+| 2026-12-11 1:01 PM | constant folding, decimal fast path (59) | 11 | 0 | 12 | 3.01 s | 0.15 s | 0.23 s |
+| 2026-12-11 1:47 PM | subqueries inside joins (60) | 17 | 0 | 6 | 7.07 s | 1.05 s | 0.33 s |
+| 2026-12-11 2:54 PM | derived tables and WITH (63) | 23 | 0 | 0 | 6.90 s[^h-gap] | 0.22 s | 0.30 s |
+| 2026-12-11 4:14 PM | comma joins (66) | 23 | 0 | 0 | 6.92 s | 0.23 s | 0.31 s |
+| 2026-12-11 5:20 PM | subquery filters pushed down (68) | 23 | 0 | 0 | 5.40 s | 0.42 s | 0.27 s |
+| 2026-12-12 1:33 AM | TPC-DS round 2 (78) | 23 | 0 | 0 | 4.59 s | 0.40 s | 0.25 s |
+| 2026-12-12 2:37 AM | window functions (83) | 23 | 0 | 0 | 5.33 s | 0.26 s | 0.28 s |
+| 2026-12-12 3:28 AM | hashed set operations (85) | 23 | 0 | 0 | 5.37 s | 0.25 s | 0.29 s |
+| 2026-12-12 2:35 PM | qualified-name checks | 23 | 0 | 0 | 5.83 s | 0.85 s | 0.28 s |
+| 2026-12-12 3:39 PM | unknown-name checks | 23 | 0 | 0 | 6.05 s | 0.26 s | 0.28 s |
+| 2026-12-12 4:24 PM | text, date and IN-list seeks (99) | 23 | 0 | 0 | 4.69 s | 0.26 s | 0.31 s |
+| 2026-12-12 4:51 PM | correlated EXISTS read once (101) | 23 | 0 | 0 | 5.61 s[^busy] | 0.32 s | 0.37 s |
+| 2026-12-12 5:32 PM | join tables read by key (102) | 23 | 0 | 0 | 5.36 s | 0.91 s[^h-duck] | 0.31 s |
+
+## TPC-DS-derived analytic queries
+
+Scale factor 0.01 (24 tables, 278,020 rows), Grimwood, engine run directly,
+DuckDB 2.0.1, query time over the answered queries, one session per side,
+every measured run kept. "Empty" counts answers with no rows on either side
+at this scale.
+
+| Date | Change measured (PR) | Answered, matching (empty) | Wrong | Not yet expressible | Engine | DuckDB | DuckDB, one thread |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2026-12-10 9:28 PM | first run, through the launcher | 22 (9) | 0 | 78 | 233.4 s[^ds-launch] | 27.9 s | 33.3 s |
+| 2026-12-10 9:36 PM | multi-key ORDER BY (36), through the launcher | 22 (9) | 0 | 78 | 233.5 s | 29.5 s | 35.5 s |
+| 2026-12-10 10:23 PM | first query-time-only run | 22 (9) | 0 | 78 | 15.46 s | 0.12 s | 0.12 s |
+| 2026-12-11 5:18 AM | join speed round (40) | 23 (9) | 0 | 77 | 5.84 s | 0.24 s | 0.16 s |
+| 2026-12-11 7:43 AM | index-driven WHERE (50, 51) | 23 (9) | 0 | 77 | 4.59 s | 0.15 s | 0.11 s |
+| 2026-12-11 9:53 AM | EXISTS in AND/OR, semi-join plan (53, 55) | 23 (9) | 0 | 77 | 5.32 s | 0.18 s | 0.13 s |
+| 2026-12-11 10:26 AM | range seeks (56) | 23 (9) | 0 | 77 | 4.35 s | 0.15 s | 0.12 s |
+| 2026-12-11 12:16 PM | SQL words: LIKE, IN, BETWEEN, dates (58) | 23 (9) | 0 | 77 | 4.95 s | 0.18 s | 0.14 s |
+| 2026-12-11 1:02 PM | constant folding (59) | 23 (9) | 0 | 77 | 4.49 s | 0.15 s | 0.12 s |
+| 2026-12-11 1:49 PM | subqueries inside joins (60) | 23 (9) | 0 | 77 | 6.49 s | 0.28 s | 0.18 s |
+| 2026-12-11 2:55 PM | derived tables and WITH (63) | 23 (9) | 0 | 77 | 5.87 s[^ds-refuse] | 0.18 s | 0.13 s |
+| 2026-12-11 4:16 PM | comma joins, early refusal (66) | 46 (16) | 0 | 54 | 68.18 s | 0.48 s | 0.47 s |
+| 2026-12-11 5:22 PM | subquery filters pushed down (68) | 46 (16) | 0 | 54 | 25.63 s | 0.57 s | 0.59 s |
+| 2026-12-12 1:36 AM | CAST, ROLLUP, SUBSTRING, quoted aliases (78) | 81 (24) | 0 | 19 | 94.15 s | 1.51 s | 1.49 s |
+| 2026-12-12 2:40 AM | window functions, FULL JOIN over WITH (83) | 100 (27) | 0 | 0 | 118.43 s | 1.30 s | 1.08 s |
+| 2026-12-12 3:30 AM | hashed set operations, ROLLUP source once (85) | 100 (27) | 0 | 0 | 73.92 s | 1.43 s | 1.08 s |
+| 2026-12-12 2:38 PM | qualified-name checks | 100 (27) | 0 | 0 | 92.24 s | 1.74 s | 1.44 s |
+| 2026-12-12 3:41 PM | unknown-name checks | 100 (27) | 0 | 0 | 83.10 s | 1.29 s | 1.01 s |
+| 2026-12-12 4:26 PM | text, date and IN-list seeks (99) | 100 (27) | 0 | 0 | 73.20 s | 1.39 s | 1.05 s |
+| 2026-12-12 4:54 PM | correlated EXISTS read once (101) | 100 (27) | 0 | 0 | 99.79 s[^busy] | 1.74 s | 1.61 s |
+| 2026-12-12 5:35 PM | join tables read by key (102) | 100 (27) | 0 | 0 | 72.13 s[^ds-gap] | 1.61 s | 1.23 s |
+
+## TPC-C-derived transactions
+
+One warehouse (599,170 rows), one terminal, no think times, the five TPC-C
+transactions in the spec mix. Graded by replaying the same seeded stream
+against SQLite: every transaction's output and every final table must match,
+and the TPC-C consistency conditions must hold. Every run below replayed
+exactly and passed 11 of 11 conditions. Grimwood, engine over a pipe, 100
+transactions.
+
+| Date | Change measured (PR) | x64base, new orders/min | SQLite |
+| --- | --- | ---: | ---: |
+| 2026-12-11 about 5 AM | first full run[^c-notes] | 3.2 | 3,068 |
+| 2026-12-11 6:40 AM | same engine, rerun | 2.8 | 3,544 |
+| 2026-12-11 7:57 AM | index-driven WHERE, index updates in the transaction (50, 51) | 58.8[^c-gap] | 3,504 |
+| 2026-12-11 10:42 AM | range seeks (56) | 54.8 | 4,022 |
+| 2026-12-11 12:28 PM | SQL words (58) | 65.6 | 4,486 |
+| 2026-12-11 1:14 PM | constant folding (59) | 68.2 | 4,865 |
+| 2026-12-11 2:04 PM | subqueries inside joins (60) | 60.2 | 4,454 |
+| 2026-12-11 3:08 PM | derived tables and WITH (63) | 63.6 | 4,626 |
+| 2026-12-11 4:27 PM | comma joins (66) | 65.2 | 4,611 |
+| 2026-12-11 5:34 PM | subquery filters pushed down (68) | 63.0 | 3,273 |
+| 2026-12-12 1:50 AM | TPC-DS round 2 (78) | 64.6 | 4,051 |
+| 2026-12-12 2:43 AM | window functions (83) | 53.9 | 4,501 |
+| 2026-12-12 3:43 AM | hashed set operations (85) | 61.6 | 3,922 |
+| 2026-12-12 4:18 AM | empty lock files reclaimed (88) | 54.8 | 4,024 |
+
+After the index round the rate stays between 53.9 and 68.2 while no later
+round touched the transaction path, and SQLite on the same machine moves
+between 3,273 and 4,865: that spread is run-to-run noise on one Windows
+machine, not a regression. The figure is "new orders per minute
+(TPC-C-derived)", not tpmC: one terminal, no keying or think times, no
+response-time rules.
+
+## TPC-E-derived read-only transactions
+
+Data from EGen, built by the engine's own DDL CREATE, IMPORTSQL, CDX and
+BUILDLMDB and cross-checked through pydottalk. 100 seeded transactions of the
+six read-only types, plus 82 foreign-key and primary-key checks drawn from the
+DDL schema files; every statement is graded row for row against DuckDB over
+the same flat files. Grimwood, query time only, one session each. Rows on the
+10-workday data compare with each other; the first two use other data.
+
+| Date | Data | Change measured (PR) | Statements matching DuckDB | x64base, read-only txn/min | DuckDB | In-session, x64base | DuckDB |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 2026-12-12 1 PM | 1,000 customers, 1 workday | first EGen run | 312 of 313[^e-grader] | 118 | 8,571 | - | - |
+| 2026-12-12 3:20 PM | 1,000 customers, 10 workdays | grader fixed (94) | 337 of 337 | 38.1 | 6,079 | 588 s | 1.79 s |
+| 2026-12-12 4:37 PM | same | text, date and IN-list seeks (99) | 337 of 337 | 44.7 | 6,141 | 610 s | 1.70 s |
+| 2026-12-12 5:01 PM | same | correlated EXISTS read once (101) | 337 of 337 | 37.0[^busy] | 5,682 | 391 s | 1.64 s |
+| 2026-12-12 5:39 PM | same | join tables read by key (102) | 337 of 337 | 198.9[^e-gap] | 5,725 | 225 s | 1.60 s |
+
+The 10-workday data is 33 tables, 5,041,731 rows and 576,000 trades. The
+figure is "read-only transactions per minute (TPC-E-derived)", not tpsE:
+read-only types only, no Trade-Order, Trade-Result or Market-Feed, one
+terminal, no think time.[^e-rate] The bulk IMPORTSQL round (98) changed the
+build, not the queries, so it has no row here: on the 300-customer stand-in
+data the import went from 276.6 s to 3.3 s and the build from 290 s to 16 s,
+66 table files byte-identical old vs new (OI-088, closed).
+
+## Business schemas against SQLite
+
+| Schema | Credit | Result |
+| --- | --- | --- |
+| pseudo-SAP ERP (55 tables, synthetic; not affiliated with SAP SE) | this project | 19 of 19 oracle queries match SQLite; full build 25 s[^psap-import] |
+| Cascade ERP (34 tables + 9 views) | this project | all 43 counts match SQLite, through the engine and through ODBC |
+| Chinook (music store) | Luis Rocha, MIT licence | 14 of 14 queries match the original SQLite database |
+
+## ODBC: real tools other people wrote
+
+The clearest sign of growing up is when software nobody wrote for x64base can
+use it without knowing what it is. Driver 0.3.5, two flavours (plain and LMDB
+indexes), published 2026-12-11.
+
+| Client | Reads | Writes | Status |
+| --- | --- | --- | --- |
+| Microsoft Excel / Power Query | yes | not tried | verified |
+| Microsoft Access | yes | yes | verified |
+| LibreOffice Base | yes | yes | verified |
+| .NET System.Data.Odbc | yes | yes | verified in every regression run |
+| DBeaver Enterprise | yes | not tried | verified (all 60 sample tables, with indexes) |
+| SQL Server 2022 linked server | yes | not tried | partial[^odbc-sql] |
+| Python pyodbc | yes | yes | used by the TPC-C-derived driver[^odbc-tpcc] |
+
+## Byte order and IBM mainframes
+
+Mature databases run on more than one kind of machine. x64base has only ever
+run on little-endian machines (x86 and ARM), where writing an integer straight
+from memory happens to produce the right bytes. IBM Z (Linux on s390x) is
+big-endian, so the same code would write files no other x64base, Visual
+FoxPro or dBASE could read.
+
+On 2026-12-09 the project recorded golden bytes of every on-disk format, then
+moved the DBF header, the x64 header and field metadata, the x64 memo store and
+the LMDB index keys (key format 3) onto one generated little-endian codec. The
+codec is checked against those golden bytes.[^endian] Building and running on big-endian
+hardware (QEMU s390x and real PowerPC Macs) is the next step and has not
+happened yet.
+
+## Is it a real database yet?
+
+Pinocchio wanted to be a real boy (Carlo Collodi, *The Adventures of
+Pinocchio*, 1883). x64base is often told it is not a "real" RDBMS: it grew out
+of teaching code, from the xBase family, and it says where it stops (see
+[DotTalk++ as a DBMS and an RDBMS](/docs/engine/rdbms)). This table is the
+growth chart: milestones real database systems are expected to pass, each with
+the date it was proven and the commits, releases or tests behind it. It is a
+view of the project's accomplishments ledger, so a row changes only when the
+ledger does; a milestone that later regresses gets a new row saying so.
+
+{{LEDGER:maturity}}
+
+## Proof record
+
+Each benchmark milestone below is an entry in the project's accomplishments
+ledger, with the commits and regression tests behind it. The sections after this
+one are the measurement record, unchanged; this table is how to check them.
+
+{{LEDGER:pinocchio}}
+
+## Stress-test history: the million-row fixture
+
+The original Pinocchio lane, compared against the engine's own earlier builds.
 Pinocchio is the disposable engine stress-test lane used to answer a practical
 question: can the educational database behave like a real engine at
 million-row scale? Its generated data, tables, indexes, and LMDB stores remain
@@ -243,3 +482,113 @@ the current public runtime or a tagged release.
 
 See [Documentation Progress](/docs/dev/documentation-progress) for the wider
 source-to-website publication state.
+
+[^h-start]: Why slower that morning: the first build ran every join in the
+order the FROM clause names the tables and filtered only after joining. Fixed
+the same day in four rounds (filters before joins, read path, single-table
+scans, OR-implied filters); query time fell from 96 s to 2.85 s.
+
+[^h-gap]: Why still slower: SQLSEL reads whole DBF rows one at a time and plans
+by fixed rules; DuckDB stores columns, processes 2,048 rows at once and plans by
+cost. It also used every core while SQLSEL used one (its only multi-core
+switch, SET PARALLEL, covers just single-table scans and is off by default).
+Can it be fixed: no single bug remains. Can it be improved: cost-based join
+order, compiled expressions, multi-core joins and aggregates (proposed, not
+approved). Why DuckDB is better here: it was built for analytics from the
+first line; x64base grew from record-at-a-time xBase.
+
+[^c-gap]: Why slower at first: SQLSEL never used an index to find rows for
+WHERE in SELECT, UPDATE or DELETE, so each New-Order line scanned all 100,000
+stock rows. Fixed 2026-12-11 (index-driven WHERE, and index updates inside the
+transaction on by default): 2.8 to about 65 new orders per minute. Why SQLite
+is still about 70 times faster: every statement is a compiled bytecode program
+seeking a B-tree in one file; x64base parses each statement and keeps each
+table and index in its own files. Can it be improved: prepared statements and
+fewer files touched per transaction.
+
+[^psap-import]: Why the import was slow (37 rows/s, 970 s for 43 tables): the
+first guess was that the indexes did not run; measurement showed they did. The
+real cause was a field-rule lookup repeated for every cell of every row. Fixed
+2026-12-09 (OI-077): rules read once per import, 120 to 964 rows/s. Lesson:
+measure before you fix; the obvious suspect was innocent. Why others are faster
+still: SQLite puts a whole bulk load in one transaction (its FAQ: "50,000 or
+more INSERT statements per second" that way, "a few dozen transactions per
+second" otherwise).
+
+[^odbc-sql]: OPENQUERY reads all 43 Cascade tables with matching counts; the
+catalogue call sp_columns_ex returns no rows (an MSDASQL limit), and the
+provider must run in process.
+
+[^odbc-tpcc]: The TPC-C-derived run found the 0.3.4 driver carrying an older
+copy of the SQL core: one Stock-Level transaction took 1,364 s through ODBC
+against 0.08 s in the engine. Driver 0.3.5 was released the same morning: 61 ms.
+
+[^endian]: AIF-186 (engine commits 67440df62, 257556e00, 935e8e9ee, 0acb707ca,
+4d982f336). LMDB key format 3 also keeps equal keys in record order and stamps
+the host that built the index; an index built under an older format is refused
+until it is rebuilt, rather than read wrongly.
+
+[^h-rerun]: The same engine as the first row, rerun just before the next change:
+35.4 s, not 96 s. What made the first run slower was not measured; both are
+kept.
+
+[^h-launch]: Same executable, run through the work-directory launcher. A Windows
+compatibility setting (an AppCompat "WIN7RTM" layer on the launcher's copy of
+the exe) made that one path 4 to 7 times slower on heavy queries. The owner
+removed the setting the same night; the launcher then matched a fresh copy
+(1.96 s against 1.90 s). ON (8 workers) took 22.5 s the same minute. Lesson: a
+timing is about one path, not one build.
+
+[^h-slow]: A regression, kept on purpose: the new decimal arithmetic wrote and
+re-read decimal text for every row (Q06 0.10 to 0.25 s, Q14 0.10 to 0.21 s).
+Fixed in the next row by folding constants and a fast decimal path.
+
+[^busy]: The machine was busy during this run: every type slowed by about a
+fifth, including paths the change does not touch, and TPC-H and TPC-DS slowed
+by the same share. The next run, idle, recovered. Kept as measured.
+
+[^h-duck]: DuckDB's all-core time at this size moves from run to run (0.32 s and
+0.91 s the same evening, while one thread held at 0.31 to 0.37 s), so the
+scorecard gives the gap as a range.
+
+[^ds-launch]: Whole runs through the launcher (see the TPC-H launcher note), DuckDB
+including 100 command-line starts. Not comparable with the rows below.
+
+[^ds-refuse]: Answered set only. Every query sent took 24.8 s that run: the 77 not
+yet expressible ran all their WITH and derived bodies before refusing the main
+SELECT. The next round checks the whole statement before running any of it.
+
+[^ds-gap]: Why slower: multi-table joins. SQLSEL used to join in FROM order,
+hash on one equality of a multi-column key, and carry every column; a join
+round (2026-12-10) fixed all three. Why DuckDB is better: columnar storage
+reads only the columns a query uses, and its optimizer starts from the
+smallest filtered table. The 78 gaps were vocabulary, closed in five rounds on
+2026-12-11 and 12 (comma joins, CAST, ROLLUP, window functions, FULL JOIN over
+WITH tables, hashed set operations); the answered time rose as the heaviest
+queries joined the set. Joins over the largest tables are still the slow part.
+
+[^c-notes]: From the run notes; that report file was not kept. Its consistency
+check C6 hit a 120 s timeout, which became PR 44 (check timeout 3,600 s).
+
+[^e-gap]: Per type, engine vs DuckDB, from the 3:20 PM run to this one:
+Customer-Position 3,526 to 115 ms (DuckDB 9.0), Trade-Status 1,300 to 69 (9.2),
+Security-Detail 1,197 to 186 (23.6), Trade-Lookup 1,616 to 582 (14.1),
+Market-Watch 1,026 to 812 (5.7), Broker-Volume 43 (3.9). Why still slower:
+two-table joins and date-time ranges still read whole tables, and a
+foreign-key check over trade_history (1.38M rows) still reads both tables in
+full, 24 s against DuckDB's milliseconds; each is a candidate round. Why
+others are better: DuckDB is a vectorized, multi-threaded columnar engine and
+used all 22 cores; SQLSEL is a single-core row engine over xBase tables.
+
+[^e-rate]: Deviations, applied to both sides: date-time values cut to whole
+seconds (x64 T holds whole seconds); NEWS_ITEM.NI_ITEM (LOB) not loaded, so
+Security-Detail runs with access_lob_flag = 0; TRADE_REQUEST loaded empty (EGen
+writes no file for it; it is empty at load in the spec too). Before the EGen
+runs, a 300-customer stand-in the harness generates itself measured 438.2
+against DuckDB's 7,594.9 (367 of 367 statements matching).
+
+[^e-grader]: A grading bug, not an engine bug. Both sides held the same rows,
+but the shared oracle matched 15-digit trade ids within a relative tolerance
+(1e-9 of 2e14 is 2e5) and paired rows first-fit, so two correct rows read as
+missing. Fixed for TPC-H, TPC-DS and TPC-E alike (PR 94): identical rows pair
+first, then the closest.

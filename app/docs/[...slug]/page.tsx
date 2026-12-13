@@ -8,6 +8,7 @@ import { compileMdxFromFile } from "@/lib/mdx";
 import { metadataFromFrontmatter } from "@/lib/seo";
 import { resolveMdxPath, walkMdx } from "@/lib/content";
 import { SECTION_MATRIX_MARKER, renderSectionMatrix } from "@/lib/section-matrix";
+import { renderLedgerMarkers } from "@/lib/ledger-view";
 
 export async function generateStaticParams() {
   const all = walkMdx("docs");
@@ -32,9 +33,13 @@ export default async function DocsPage({ params }: { params: Promise<{ slug: str
   const { frontmatter } = compiled;
   // The website documentation matrix renders its per-section table from a
   // derived artifact; see lib/section-matrix.ts. Any other page is untouched.
-  const content = compiled.content.includes(SECTION_MATRIX_MARKER)
-    ? compiled.content.replace(SECTION_MATRIX_MARKER, renderSectionMatrix())
-    : compiled.content;
+  // Ledger views ({{LEDGER:<view>}}) render rows of the accomplishments ledger;
+  // see lib/ledger-view.ts (roadmap and Pinocchio, owner ruling 2026-12-11).
+  const content = renderLedgerMarkers(
+    compiled.content.includes(SECTION_MATRIX_MARKER)
+      ? compiled.content.replace(SECTION_MATRIX_MARKER, renderSectionMatrix())
+      : compiled.content
+  );
 
   const href = `/docs/${slug.join("/")}`;
   const flat = flattenSidebar(docsSidebar);

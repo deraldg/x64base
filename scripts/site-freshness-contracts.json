@@ -215,6 +215,14 @@
         "**The default suite runs {specs.in_default_suite} of the {specs.sqlsel_total} `SQLSEL_*` specs on every `REGRESSION CURATED SUITE`:**",
         "**The other {specs.explicit_run} are explicit-run rather than default**"
       ]
+    },
+    {
+      "id": "pinocchio-scorecard-review",
+      "authority": "public/artifacts/documentation-progress-v1.json",
+      "target": "content/docs/engine/pinocchio-benchmarks.mdx",
+      "mustContain": [
+        "**Re-checked at every full-stack push. Current push: {as_of_date}; scorecard"
+      ]
     }
   ]
 }
