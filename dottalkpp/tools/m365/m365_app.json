@@ -1,0 +1,5 @@
+{
+  "_comment": "M365 command (AIF-199). client_id is the PUBLIC Application (client) ID of the x64base Entra app registration (a public client: no secret exists). It names the app and grants nothing by itself. Override with DOTTALK_M365_CLIENT_ID to use your own registration. tenant: common (work, school and personal accounts), organizations, consumers, or a tenant ID.",
+  "client_id": "1d547f4e-f063-4165-a0e2-4ddb06fa406b",
+  "tenant": "common"
+}

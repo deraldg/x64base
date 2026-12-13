@@ -12,6 +12,22 @@ This project follows a lightweight form of Keep a Changelog.
   `network is off`. `WEB OPEN`, `LAUNCH`, `DEFAULT` and `RETRO` are unchanged.
   (AIF-197 S0; M365 ruling M-k.)
 
+### Added
+
+- `M365` (experimental, DEVELOPMENT build): sign in to a Microsoft 365 or
+  personal Microsoft account with a device code and read your profile through
+  Microsoft Graph. Verbs `USAGE`, `STATUS`, `AUTH`, `LOGOUT`, `ME`. Sign-in is
+  done by `tools/m365/m365_token.py` with Microsoft's MSAL for Python
+  (`pip install msal msal-extensions`); the sign-in is kept encrypted under
+  `%LOCALAPPDATA%\x64base\m365` and the access token stays in memory. Needs
+  the network switches and the `host.shell` permission. (AIF-199 S1.)
+
+### Removed
+
+- The unregistered `MS365` OneDrive-folder exchange code (`src/ms365/`, its
+  header and two unbuilt tests). It was compiled into DEVELOPMENT builds but no
+  command ever reached it. `M365` replaces the idea. (AIF-199, ruling M-a.)
+
 ### Changed
 
 - `WEB` uses the shared HTTP client (`src/cli/net/http_client.*`). An HTTP
