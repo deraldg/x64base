@@ -4,7 +4,7 @@ Date: 2026-12-11 (Pacific). Status: **RULINGS C-a..C-o APPROVED by Derald 2026-1
 recommended** ("go"; earlier guidance on C-a: "we start simple, but leave room
 for better built into what we do now"). Slice C1 (daemon verbs) BUILT
 2026-12-11 after Derald chose "Start C1 now"; C2 (CONCH command) and C3 (git/push gate) BUILT
-2026-12-11 after his "go"; C4 not started. See section 7. Lane AIF-195 (claim
+2026-12-11 after his "go"; C4 history (CONCH LOG, FALLBACK rows) BUILT 2026-12-12 ("c4 conch hist"). See section 7. Lane AIF-195 (claim
 `coordination/aif/AIF-195.claim`, run project-thread-conch, member
 `member.ai.claude.cowork`). Author: Claude (project thread "Design the conch as
 a BBS lease lock"), requested by Derald.
@@ -342,10 +342,17 @@ Writes use the engine's own FLOCK per append, the same way the BBS store does.
   credential). A child pwsh inherits the lease through `X64BASE_CONCH_HELD` and never releases
   it (Sync-SetAside -> Sync-Development). Fallback (C-j): warning + a row in
   `<state>/conch_fallback.log`, shown once on the next grant and moved to
-  `conch_fallback_reported.log`; C4 carries them to SYSCONLOG. `New-LanePR`,
+  `conch_fallback_reported.log`; since C4 they go to SYSCONLOG as FALLBACK events. `New-LanePR`,
   `Sync-Development`, `Sync-SetAside` take it by default (`-NoConch`, `-RequireConch`) and
   re-check before commit, merge, stash and push.
-- **C4** -- audit view (portal / `CONCH LOG`), optional commit trailer, fix
+- **C4 history** -- BUILT 2026-12-12 (Derald: "c4 conch hist"): daemon verb
+  `CONCH LOG [<key>] [LAST <n>] [MEMBER <m>] [EVENT <e>] [ALL]` (bbs.read) reads SYSCONLOG, newest
+  n (default 20, max 200), oldest first; RENEW rows are left out unless `ALL` or `EVENT RENEW`.
+  `CONCH NOTE <key> FALLBACK :: <detail>` (conch.take) records a landing that ran on the local
+  rule; only the FALLBACK kind is accepted, so no lookalike GRANT/BREAK rows. The CLI shows LOG
+  in local time; `Assert-GitReady` sends `conch_fallback.log` rows by NOTE after its next grant
+  (sent rows move to `conch_fallback_reported.log`, refused rows stay). Smoke K11.
+- **C4 rest** -- portal audit view, optional commit trailer, fix
   `session_coordinator.py lock` (expiry, holder-checked unlock) or retire it for
   git targets.
 

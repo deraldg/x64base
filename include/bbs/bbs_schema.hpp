@@ -117,7 +117,8 @@ inline Table sysconq() {
     }};
 }
 
-// Append-only audit. EVENT: TAKE GRANT QUEUE RENEW RELEASE EXPIRE SKIP LEAVE BREAK.
+// Append-only audit. EVENT: TAKE GRANT QUEUE RENEW RELEASE EXPIRE SKIP LEAVE BREAK, and FALLBACK
+// (a landing that ran on the local rule while the daemon was unreachable, reported later; C4).
 inline Table sysconlog() {
     return {"SYSCONLOG", {
         N("ID", w::ID), N("TS", w::ID), C("CKEY", w::KEY), C("EVENT", 10),

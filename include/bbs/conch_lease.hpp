@@ -64,8 +64,8 @@ struct KeyState {
 };
 
 // The permission an op needs (checked by the server before dispatch, ruling C-i).
-//   STATUS, QUEUE              -> bbs.read
-//   TAKE RENEW RELEASE WAIT LEAVE -> conch.take
+//   STATUS, QUEUE, LOG         -> bbs.read
+//   TAKE RENEW RELEASE WAIT LEAVE NOTE -> conch.take
 //   BREAK                      -> conch.break (and the server also requires is_owner_member)
 // Returns "" for an unknown op (the handler answers ERR for it).
 std::string required_perm(const std::string& op_upper);

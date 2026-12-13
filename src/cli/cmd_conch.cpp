@@ -36,6 +36,12 @@
 //   CONCH WAIT <key> <ticket>          keep your place in the queue (every 60 s)
 //   CONCH LEAVE <key> <ticket>         leave the queue
 //   CONCH BREAK <key> :: <reason>      owner only: take it back from the holder
+//   CONCH LOG [<key>] [LAST <n>] [MEMBER <m>] [EVENT <e>] [ALL]
+//                                      the history: who took, renewed, released,
+//                                      queued, expired or broke it, newest last
+//   CONCH NOTE <key> FALLBACK :: <detail>
+//                                      record a landing that ran on the local rule
+//                                      while the daemon was down (scripts do this)
 //   CONCH MEMBER [<member.key>]        show or set the member this session uses
 //   CONCH WHO                          member, token source and daemon address
 //   CONCH USAGE                        this text (also CONCH HELP, CONCH ?)
@@ -46,6 +52,8 @@
 //   CONCH TAKE git:ccode WAIT 300
 //   CONCH RENEW git:ccode
 //   CONCH RELEASE git:ccode
+//   CONCH LOG git:ccode LAST 50
+//   CONCH LOG EVENT BREAK
 //
 // notes:
 //   AIF-195 slice C2. The daemon is the only librarian (ruling C-g): this
@@ -58,8 +66,11 @@
 //   member's token file (X64BASE_BBS_STATE/tokens, else
 //   %LOCALAPPDATA%\x64base\bbs\tokens, else ~/.local/share/x64base/bbs/tokens;
 //   the owner writes it with USER TOKEN <member>). The token is never printed.
-//   The daemon checks permissions: conch.take for TAKE/RENEW/RELEASE/WAIT/LEAVE,
-//   bbs.read for STATUS/QUEUE, conch.break plus the owner for BREAK.
+//   The daemon checks permissions: conch.take for TAKE/RENEW/RELEASE/WAIT/LEAVE/
+//   NOTE, bbs.read for STATUS/QUEUE/LOG, conch.break plus the owner for BREAK.
+//   LOG (AIF-195 C4) reads the daemon's SYSCONLOG audit table: default the newest
+//   20 rows, at most 200; RENEW rows (one every TTL/3) only with ALL or EVENT
+//   RENEW. Times are shown in this computer's local time; the table keeps UTC.
 //   A lease taken here is not renewed in the background: RENEW it, or it
 //   expires at its due time and the next in line gets it. Scripts use
 //   tools/git/Assert-GitReady.ps1 -Conch, which keeps a renew loop running.
@@ -102,6 +113,8 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
+#include <ctime>
+#include <iomanip>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -346,6 +359,54 @@ std::string default_session_name() {
     return s;
 }
 
+// One LOG row from the daemon ("id=.. ts=<epoch> key=.. event=.. member=.. lease=.. session=..
+// [detail=...]") as a readable line in local time. detail is last and may hold spaces.
+std::string field_text(const std::string& line, const std::string& name) {
+    const std::string pat = name + "=";
+    std::size_t p = std::string::npos;
+    if (line.rfind(pat, 0) == 0) p = 0;
+    else if (const std::size_t q = line.find(" " + pat); q != std::string::npos) p = q + 1;
+    if (p == std::string::npos) return {};
+    p += pat.size();
+    if (name == "detail") return line.substr(p);
+    const std::size_t e = line.find(' ', p);
+    return line.substr(p, e == std::string::npos ? std::string::npos : e - p);
+}
+
+std::string local_time(std::uint64_t epoch) {
+    const std::time_t tt = static_cast<std::time_t>(epoch);
+    std::tm tmv{};
+#if defined(_WIN32)
+    localtime_s(&tmv, &tt);
+#else
+    localtime_r(&tt, &tmv);
+#endif
+    char buf[32];
+    std::strftime(buf, sizeof buf, "%Y-%m-%d %H:%M:%S", &tmv);
+    return buf;
+}
+
+void print_log(const Reply& r) {
+    if (!r.error.empty() || r.lines.empty() || r.lines[0].rfind("OK LOG", 0) != 0) { print_reply(r); return; }
+    print_line(r.lines[0] + "  (local time)");
+    for (std::size_t i = 1; i < r.lines.size(); ++i) {
+        const std::string& ln = r.lines[i];
+        if (ln.rfind("id=", 0) != 0) { print_line(ln); continue; }
+        const std::uint64_t ts = std::strtoull(field_text(ln, "ts").c_str(), nullptr, 10);
+        std::ostringstream os;
+        os << "  #" << std::left << std::setw(5) << field_text(ln, "id") << " " << local_time(ts) << "  "
+           << std::setw(20) << field_text(ln, "key") << " " << std::setw(8) << field_text(ln, "event") << " "
+           << field_text(ln, "member");
+        const std::string lease = field_text(ln, "lease");
+        if (!lease.empty() && lease != "0") os << " lease " << lease;
+        const std::string ses = field_text(ln, "session");
+        if (!ses.empty() && ses != "-") os << " [" << ses << "]";
+        const std::string det = field_text(ln, "detail");
+        if (!det.empty()) os << "  " << det;
+        print_line(os.str());
+    }
+}
+
 void show_usage() {
     print_line("Usage:");
     print_line("  CONCH [STATUS [<key>]]           every key (or one): FREE, or HELD by whom");
@@ -356,6 +417,8 @@ void show_usage() {
     print_line("  CONCH WAIT <key> [<ticket>]      keep your place in the queue (every 60 s)");
     print_line("  CONCH LEAVE <key> [<ticket>]     leave the queue");
     print_line("  CONCH BREAK <key> :: <reason>    owner only: take it back from the holder");
+    print_line("  CONCH LOG [<key>] [LAST <n>] [MEMBER <m>] [EVENT <e>] [ALL]   history, newest last");
+    print_line("  CONCH NOTE <key> FALLBACK :: <detail>   record a local-rule landing (scripts do this)");
     print_line("  CONCH MEMBER [<member.key>]      show or set the member this session uses");
     print_line("  CONCH WHO                        member, token source, daemon address");
     print_line("Notes:");
@@ -473,7 +536,13 @@ void cmd_CONCH(xbase::DbArea& /*area*/, std::istringstream& is) {
     }
     if (op == "TAKE") { do_take(tok, reason_tail); return; }
     if (op == "RENEW" || op == "RELEASE" || op == "WAIT" || op == "LEAVE") { do_numbered(op, tok); return; }
-    if (op == "STATUS" || op == "QUEUE" || op == "BREAK") {
+    if (op == "LOG") {
+        std::string line = "LOG";
+        for (std::size_t i = 1; i < tok.size(); ++i) line += " " + tok[i];
+        print_log(request(line));
+        return;
+    }
+    if (op == "STATUS" || op == "QUEUE" || op == "BREAK" || op == "NOTE") {
         std::string line = op;
         for (std::size_t i = 1; i < tok.size(); ++i) line += " " + tok[i];
         line += reason_tail;
