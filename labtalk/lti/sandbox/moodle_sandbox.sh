@@ -7,7 +7,7 @@
 # lane: AIF-194
 # owner: member.derald
 # status: candidate
-# entry: bash labtalk/lti/sandbox/moodle_sandbox.sh up|seed|ws-token|status|stop|down
+# entry: bash labtalk/lti/sandbox/moodle_sandbox.sh up|seed|ws-token|lti-register|status|stop|down
 #
 # Runs Moodle HQ's moodle-docker (GPL-3.0) with Postgres, bound to
 # 127.0.0.1 only. All state (Moodle code, moodle-docker checkout, the
@@ -23,6 +23,8 @@
 #           the repo: $SANDBOX_DIR/ws_readonly.token, ~/.local/share/x64base/
 #           moodle/<host>-<port>.token and, under WSL, the Windows user's
 #           %LOCALAPPDATA%\x64base\moodle\<host>-<port>.token (LabTalk campus)
+#   lti-register <tool_base_url> <public_key.pem>
+#           register the x64base LTI 1.3 tool + an LTI101 activity (AIF-194 L1)
 #   status  containers, HTTP code, Moodle release, seeded objects
 #   stop    stop containers, keep them (site survives)
 #   down    remove containers; the site database is GONE (re-run up)
@@ -157,6 +159,17 @@ cmd_ws_token() {
   say "read-only web service ready; probe it with: python src/labtalk/lms/moodle_probe.py"
 }
 
+cmd_lti_register() {  # $1 = tool base URL, $2 = tool public key PEM (AIF-194 L1)
+  need
+  [ $# -eq 2 ] || die "usage: $0 lti-register <tool_base_url> <public_key.pem>"
+  [ -f "$2" ] || die "no such public key file: $2"
+  require_running
+  installed || die "site not installed; run: $0 up"
+  dc cp "$HERE/register_lti_tool.php" webserver:/tmp/register_lti_tool.php
+  dc cp "$2" webserver:/tmp/x64base_lti_tool_public.pem
+  php_in /tmp/register_lti_tool.php "$1" /tmp/x64base_lti_tool_public.pem
+}
+
 cmd_status() {
   need
   [ -d "$MD/.git" ] || { say "not set up yet (no $MD). Run: $0 up"; return 0; }
@@ -184,8 +197,9 @@ case "${1:-}" in
   up)     cmd_up ;;
   seed)   cmd_seed ;;
   ws-token) cmd_ws_token ;;
+  lti-register) shift; cmd_lti_register "$@" ;;
   status) cmd_status ;;
   stop)   need; dc stop ;;
   down)   need; dc down ;;
-  *) echo "usage: $0 up|seed|ws-token|status|stop|down" >&2; exit 2 ;;
+  *) echo "usage: $0 up|seed|ws-token|lti-register|status|stop|down" >&2; exit 2 ;;
 esac
