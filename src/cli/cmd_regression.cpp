@@ -383,7 +383,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 135> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 136> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -528,6 +528,14 @@ constexpr std::array<RegressionSpec, 135> kRegressionSpecs{{
         true,
         RegressionValidator::WorkspacePersistenceV1,
         true // Capture routed operation evidence as well as value markers.
+    },
+    {
+        "DTSCHEMA_READ",
+        "dtschema_read_regression.dts",
+        "DTSCHEMA 4 READ SIDE (owner ruling 2026-12-13, DTSCHEMA 4 plan rulings S-a/S-b/S-d; PR 1 of 3). The posture header was spelled DTSHEMA (missing C) in every file and catalog row from 2026-07 to 2026-12; version 4 fixes it as DTSCHEMA 4 with a KIND DEFINITION|SESSION line two, read by one shared parser (include/dottalk/dtschema.hpp) that the CLI loader, the GUI workbench and the SQLSEL container sniff all call. This spec proves only the READ side -- nothing in PR 1 writes v4. T1-T6: every header a file on disk can carry still LOADS -- DTSHEMA 1, 2 and 3 (the old spelling, kept frozen on purpose in dottalkpp/data/workspaces/fixtures/dtschema), DTSCHEMA 2, DTSCHEMA 4 / KIND DEFINITION, and DTSCHEMA 4 / KIND SESSION carrying an AREA field this reader does not know (engine=), which is ignored (S-d). T7-T10: refused before anything opens -- DTSHEMA 4 (never existed), DTSCHEMA 5 (newer than the reader), DTSCHEMA 4 with no KIND, DTSCHEMA 4 with an unknown KIND. Graded BY VALUE: after a good LOAD the selected alias is STUDENTS (T6 also reads a SID); after a refused LOAD the selected area is still empty. The parser's edge cases are graded separately by the dottalkpp_dtschema_header_test ctest. Reads dbf/x64 STUDENTS only; writes nothing; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::WorkspaceMarkersV1
     },
     {
         "WORKSPACE_V3",
@@ -5926,6 +5934,21 @@ bool validate_workspace_markers(const RegressionSpec& spec,
             "WS_T4_close_all_released_the_file"
         }};
         return validate_true_marker_contract(transcript, spec.name, "WS_", kExpected);
+    }
+    if (name == "DTSCHEMA_READ") {
+        static constexpr std::array<const char*, 10> kExpected = {{
+            "DTR_T1_legacy_v1_loads",
+            "DTR_T2_legacy_v2_loads",
+            "DTR_T3_legacy_v3_loads",
+            "DTR_T4_spelled_v2_loads",
+            "DTR_T5_v4_definition_loads",
+            "DTR_T6_v4_session_loads_unknown_field_ignored",
+            "DTR_T7_legacy_v4_refused",
+            "DTR_T8_v5_refused",
+            "DTR_T9_v4_without_kind_refused",
+            "DTR_T10_v4_unknown_kind_refused"
+        }};
+        return validate_true_marker_contract(transcript, spec.name, "DTR_", kExpected);
     }
     if (name == "WSMULTI") {
         static constexpr std::array<const char*, 11> kExpected = {{

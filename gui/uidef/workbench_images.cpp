@@ -9,6 +9,7 @@
 #include "workbench_images.hpp"
 #include "dottalk/minidb_hydrate.hpp"
 #include "memo/memostore.hpp"
+#include "dottalk/dtschema.hpp"
 #include "xbase.hpp"
 #include "xbase/durable.hpp"
 #include <atomic>
@@ -161,9 +162,8 @@ ImageAdmission admit_image(const std::string& payload, const fs::path& root) {
     std::set<int> keys;
     std::istringstream posture(result.scan.posture); std::string line;
     std::getline(posture, line);
-    const auto header = normalized(line);
-    if (header != "dtshema 2" && header != "dtshema 3") {
-        result.error = "Image inspection supports DTSHEMA 2/3 postures"; return result;
+    if (dottalk::dtschema::read_header(result.scan.posture).version < 2) {
+        result.error = "Image inspection supports DTSCHEMA 2-4 postures (old spelling DTSHEMA 2/3 included)"; return result;
     }
     while (std::getline(posture, line)) {
         line = minidb::detail::trim_ascii(line);

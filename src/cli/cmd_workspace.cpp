@@ -619,6 +619,7 @@
 #include "cli/order_state.hpp"
 #include "cli/path_resolver.hpp"
 #include "cli/workspace_definition.hpp"
+#include "dottalk/dtschema.hpp"          // posture header: DTSCHEMA 4 + legacy DTSHEMA 1-3
 #include "cli/cmd_setpath.hpp"
 #include "relations_boot.hpp"
 #include "tuple_builder.hpp"
@@ -2626,12 +2627,13 @@ static std::vector<std::string> preflight_missing_members(const std::string& pay
     return missing;
 }
 
-static int workspace_schema_version(const std::string& header) {
-    const auto normalized = to_lower(trim_copy(header));
-    if (normalized == "dtshema 1") return 1;
-    if (normalized == "dtshema 2") return 2;
-    if (normalized == "dtshema 3") return 3;
-    return 0;
+// DTSCHEMA 4 (owner, 2026-12-13, rulings S-a/S-b): the header is read by the
+// shared parser in dottalk/dtschema.hpp. It accepts the old DTSHEMA 1/2/3
+// spelling every existing file carries, DTSCHEMA 1-3, and DTSCHEMA 4 with its
+// KIND line. Anything else -- DTSHEMA 4, DTSCHEMA 5, a v4 with no or an unknown
+// KIND -- is version 0 and refused before anything is closed.
+static int workspace_schema_version(const std::string& payload) {
+    return dottalk::dtschema::read_header(payload).version;
 }
 
 cli::WorkspaceDefinitionCheck cli::check_workspace_definition(const fs::path& file,
@@ -2642,8 +2644,7 @@ cli::WorkspaceDefinitionCheck cli::check_workspace_definition(const fs::path& fi
     std::ostringstream bytes; bytes << in.rdbuf();
     if (in.bad()) { result.error = "Cannot read complete workspace definition: " + s8(file); return result; }
     const auto payload = bytes.str();
-    std::istringstream header(payload); std::string first; std::getline(header, first);
-    result.version = workspace_schema_version(first);
+    result.version = workspace_schema_version(payload);
     if (!result.version) { result.error = "Bad or unsupported workspace definition header."; return result; }
     result.missing = preflight_missing_members(payload, result.declared,
                                               default_dbf.empty() ? dbf_root() : default_dbf);
@@ -2706,11 +2707,14 @@ static void workspace_load_from_stream(std::istream& in, const std::string& sour
 
     std::string header;
     std::getline(payloadIn, header);
-    const int schemaVersion = workspace_schema_version(header);
+    const int schemaVersion = workspace_schema_version(payloadText);
     if (!schemaVersion) {
         std::cout << "WORKSPACE LOAD: bad or unsupported file header.\n";
         return;
     }
+    // A v4 posture's line two is its KIND, already validated by the header
+    // read above; the line loop below skips it rather than reporting it as
+    // an unknown line.
 
     // ---- the refusal, BEFORE anything is closed -----------------------------
     if (!allowPartial) {
@@ -3003,6 +3007,10 @@ static void workspace_load_from_stream(std::istream& in, const std::string& sour
             } else {
                 std::cout << "  ! KEY skipped (table not open): " << tbl << "\n";
             }
+        } else if (schemaVersion >= 4 &&
+                   dottalk::dtschema::parse_kind_line(t) != dottalk::dtschema::Kind::None) {
+            // DTSCHEMA 4 line two: KIND DEFINITION | KIND SESSION (validated
+            // with the header, before anything was closed).
         } else {
             std::cout << "  ~ Unknown line (ignored): " << t << "\n";
         }
