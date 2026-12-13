@@ -146,8 +146,8 @@ POST` requires `bbs.post`, and `SHUTDOWN` is owner only. An agent that can read 
 board cannot necessarily post to it, so a failed post is a permission answer, not
 a broken daemon.
 
-`CONCH ...` (AIF-195, the git lease lock) follows the same rule: `STATUS`/`QUEUE`
-need `bbs.read`, `TAKE`/`RENEW`/`RELEASE`/`WAIT`/`LEAVE` need `conch.take`, and
+`CONCH ...` (AIF-195, the git lease lock) follows the same rule: `STATUS`/`QUEUE`/`LOG`
+need `bbs.read`, `TAKE`/`RENEW`/`RELEASE`/`WAIT`/`LEAVE`/`NOTE` need `conch.take`, and
 `BREAK` needs `conch.break` plus the owner. `tailscale serve` makes tailnet
 clients arrive from 127.0.0.1, so loopback is not a trust boundary; the
 permission is. Design: `docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md`.

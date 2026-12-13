@@ -156,8 +156,8 @@ std::string fmt_queued(const KeyState& k, const Waiter& w, std::size_t pos, std:
 } // namespace
 
 std::string required_perm(const std::string& op) {
-    if (op == "STATUS" || op == "QUEUE") return "bbs.read";
-    if (op == "TAKE" || op == "RENEW" || op == "RELEASE" || op == "WAIT" || op == "LEAVE") return "conch.take";
+    if (op == "STATUS" || op == "QUEUE" || op == "LOG") return "bbs.read";
+    if (op == "TAKE" || op == "RENEW" || op == "RELEASE" || op == "WAIT" || op == "LEAVE" || op == "NOTE") return "conch.take";
     if (op == "BREAK") return "conch.break";
     return {};
 }
@@ -355,7 +355,7 @@ std::vector<std::string> ConchBoard::handle(const std::string& member_in, const 
     if (auto p = rest.find("::"); p != std::string::npos) { head = rest.substr(0, p); reason = clean(rest.substr(p + 2)); }
     std::istringstream iss(head);
     std::vector<std::string> tok; for (std::string t; iss >> t; ) tok.push_back(t);
-    if (tok.empty()) { out.push_back("ERR CONCH TAKE|RENEW|RELEASE|WAIT|LEAVE|STATUS|QUEUE|BREAK"); return out; }
+    if (tok.empty()) { out.push_back("ERR CONCH TAKE|RENEW|RELEASE|WAIT|LEAVE|STATUS|QUEUE|BREAK|LOG|NOTE"); return out; }
     const std::string op = upper(tok[0]);
     if (required_perm(op).empty()) { out.push_back("ERR CONCH: unknown verb " + clean(tok[0], 32)); return out; }
     if (member.empty()) { out.push_back("ERR CONCH needs an authenticated member"); return out; }
@@ -382,10 +382,68 @@ std::vector<std::string> ConchBoard::handle(const std::string& member_in, const 
         return done();
     }
 
+    // LOG [<key>] [LAST <n>] [MEMBER <m>] [EVENT <e>] [ALL]: the audit history (C4), oldest
+    // first, the newest <n> rows (default 20, at most 200) that match. RENEW rows (one every TTL/3
+    // per lease) are left out unless ALL or EVENT RENEW asks for them. Read from SYSCONLOG, which
+    // every event is written through to, so it survives restarts.
+    if (op == "LOG") {
+        std::string key, mem, ev;
+        std::uint64_t last = 20;
+        bool all = false;
+        for (std::size_t i = 1; i < tok.size(); ++i) {
+            const std::string w = upper(tok[i]);
+            if (w == "ALL") { all = true; continue; }
+            if (w == "LAST" && i + 1 < tok.size() && parse_u64(tok[i + 1], last)) { ++i; continue; }
+            if (w == "MEMBER" && i + 1 < tok.size() && good_token(tok[i + 1])) { mem = tok[++i]; continue; }
+            if (w == "EVENT" && i + 1 < tok.size() && good_token(tok[i + 1])) { ev = upper(tok[++i]); continue; }
+            if (key.empty() && keys_.count(tok[i])) { key = tok[i]; continue; }
+            out.push_back("ERR CONCH LOG [<key>] [LAST <n>] [MEMBER <member>] [EVENT <event>] [ALL]");
+            return done();
+        }
+        last = std::clamp<std::uint64_t>(last, 1, 200);
+        if (dir_.empty()) { out.push_back("OK LOG 0 event(s) (memory-only store, no history kept)"); return done(); }
+        std::deque<std::string> rows;
+        std::uint64_t matched = 0;
+        xbase::DbArea a; std::string err;
+        if (!open_table(dir_, "SYSCONLOG", a, err)) { out.push_back("ERR " + clean(err, 400)); return done(); }
+        const std::uint64_t n = a.recCount64();
+        for (std::uint64_t i = 1; i <= n; ++i) {
+            if (!a.gotoRec64(i)) continue; RowR r{a};
+            const std::string rk = r.str("CKEY"), rm = r.str("MEMBER"), re = upper(r.str("EVENT"));
+            if (!key.empty() && rk != key) continue;
+            if (!mem.empty() && rm != mem) continue;
+            if (!ev.empty() && re != ev) continue;
+            if (ev.empty() && !all && re == "RENEW") continue;
+            ++matched;
+            std::string d = r.str("DETAIL");
+            rows.push_back("id=" + s_u64(r.u64("ID")) + " ts=" + s_u64(r.u64("TS")) + " key=" + rk + " event=" + re +
+                           " member=" + rm + " lease=" + s_u64(r.u64("LEASENO")) + " session=" +
+                           (r.str("SESSION").empty() ? std::string("-") : r.str("SESSION")) + (d.empty() ? "" : " detail=" + d));
+            if (rows.size() > last) rows.pop_front();
+        }
+        a.close();
+        out.push_back("OK LOG " + s_u64(rows.size()) + " event(s) of " + s_u64(matched) + " matching");
+        out.insert(out.end(), rows.begin(), rows.end());
+        return done();
+    }
+
     if (tok.size() < 2) { out.push_back("ERR CONCH " + op + " needs a key"); return done(); }
     auto kit = keys_.find(tok[1]);
     if (kit == keys_.end()) { out.push_back("ERR CONCH: unknown key " + clean(tok[1], 64) + " (CONCH STATUS lists them)"); return done(); }
     KeyState& k = kit->second;
+
+    // NOTE <key> FALLBACK :: <detail>: a landing that ran on the local rule only because the
+    // daemon could not grant the conch (ruling C-j), reported once the daemon is back. Only the
+    // FALLBACK kind is accepted, so a client cannot write lookalike GRANT/BREAK rows.
+    if (op == "NOTE") {
+        if (tok.size() != 3 || upper(tok[2]) != "FALLBACK" || reason.empty()) {
+            out.push_back("ERR CONCH NOTE <key> FALLBACK :: <detail>");
+            return done();
+        }
+        log(k, "FALLBACK", member, "-", 0, reason);
+        out.push_back("OK NOTED " + k.key + " FALLBACK");
+        return done();
+    }
 
     if (op == "QUEUE") {
         out.push_back("OK QUEUE " + k.key + " " + s_u64(k.queue.size()) + " waiting");

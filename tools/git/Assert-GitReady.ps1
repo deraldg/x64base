@@ -397,16 +397,7 @@ function Enter-Conch {
   $env:X64BASE_CONCH_HELD = "$Key|$lease|$($cred.Member)|$session"
   Start-ConchRenewer -State $state
   Write-Host "conch: GRANTED $Key lease $lease to $($cred.Member) as $session (due in $Ttl s, renewed every $([Math]::Max(10, [int][Math]::Floor($Ttl / 3))) s)."
-  $fb = Join-Path (Get-ConchStateDir) 'conch_fallback.log'
-  if (Test-Path -LiteralPath $fb) {
-    $n = @(Get-Content -LiteralPath $fb).Count
-    if ($n -gt 0) {
-      # Say it once, then move the rows to the reported log (C4 carries them to SYSCONLOG).
-      $done = Join-Path (Split-Path -Parent $fb) 'conch_fallback_reported.log'
-      Write-Host "conch: note: $n landing(s) ran on the local rule only (daemon unreachable or refused); moved to $done."
-      try { Add-Content -LiteralPath $done -Value (Get-Content -LiteralPath $fb) -Encoding utf8NoBOM; Clear-Content -LiteralPath $fb } catch { }
-    }
-  }
+  Send-ConchFallbackNotes -State $state
   return $true
 }
 
@@ -419,6 +410,36 @@ function Stop-ConchRenewer {
   if ($State -and -not $State.Inherited -and $env:X64BASE_CONCH_HELD -and ($env:X64BASE_CONCH_HELD -split '\|')[0] -eq $State.Key) {
     Remove-Item Env:\X64BASE_CONCH_HELD -ErrorAction SilentlyContinue
   }
+}
+
+function Send-ConchFallbackNotes {
+  # C-j / C4: landings that ran on the local rule while the daemon was unreachable go into the
+  # daemon's history (SYSCONLOG event FALLBACK, CONCH LOG shows them) once a grant proves it is
+  # back. A row the daemon took moves to conch_fallback_reported.log; a row it refused stays.
+  param([hashtable]$State)
+  $fb = Join-Path (Get-ConchStateDir) 'conch_fallback.log'
+  if (-not (Test-Path -LiteralPath $fb)) { return }
+  $rows = @(Get-Content -LiteralPath $fb | Where-Object { $_.Trim() })
+  if ($rows.Count -eq 0) { return }
+  $sent = @(); $kept = @()
+  foreach ($row in $rows) {
+    $f = $row -split "`t"
+    $key = if ($f.Count -gt 2 -and $f[2]) { $f[2] } else { $State.Key }
+    $detail = (@($f[0]) + @($f | Select-Object -Skip 3)) -join ' '
+    $detail = ($detail -replace '\s+', ' ').Trim()
+    if ($detail.Length -gt 150) { $detail = $detail.Substring(0, 150) }
+    $r = Invoke-ConchLine -Line "NOTE $key FALLBACK :: $detail" -Cred $State.Cred
+    if (-not $r.Error -and $r.Lines.Count -and $r.Lines[0].StartsWith('OK NOTED')) { $sent += $row } else { $kept += $row }
+  }
+  try {
+    if ($sent.Count -gt 0) {
+      $done = Join-Path (Split-Path -Parent $fb) 'conch_fallback_reported.log'
+      Add-Content -LiteralPath $done -Value $sent -Encoding utf8NoBOM
+    }
+    if ($kept.Count -gt 0) { Set-Content -LiteralPath $fb -Value $kept -Encoding utf8NoBOM } else { Clear-Content -LiteralPath $fb }
+  } catch { }
+  Write-Host ("conch: note: {0} landing(s) ran on the local rule only while the conch was unavailable; {1} recorded in the daemon's history (CONCH LOG EVENT FALLBACK){2}." -f
+    $rows.Count, $sent.Count, $(if ($kept.Count) { ", $($kept.Count) kept in $fb" } else { '' }))
 }
 
 function Assert-ConchHeld {

@@ -23,6 +23,7 @@
 //   K9  every event is in SYSCONLOG; unknown key / verb / TTL bounds are refused or clamped
 //   K10 identity seed: conch.take for AI partners and developers, not students/guests;
 //       conch.break for the maintainer only
+//   K11 history (C4): LOG [key] [LAST n] [MEMBER m] [EVENT e] [ALL]; NOTE <key> FALLBACK :: detail
 // Build BY NAME; registered with ctest when BUILD_TESTING.
 
 #include "bbs/conch_lease.hpp"
@@ -165,6 +166,35 @@ int main() {
         std::cout << "  K9 | SYSCONLOG rows: " << logs << "\n";
         check(logs >= 20, "K9 audit has every event (rows=" + std::to_string(logs) + ")");
         check(count_rows(dir / "SYSCONKEY.dbf") == 4, "K9 four registered keys in SYSCONKEY");
+    }
+
+    {   // K11: history (C4): LOG filters, hides RENEW unless asked, keeps the newest n; NOTE FALLBACK
+        ConchBoard b3(dir.string(), clock);
+        auto r = b3.handle(B, "LOG git:ccode LAST 5");                                show("K11", r);
+        check(starts(r, "OK LOG 5 event(s) of "), "K11 LOG LAST 5 returns 5 rows: " + first(r));
+        check(r.size() == 6 && r.back().find("event=GRANT") != std::string::npos && r.back().find("lease=5") != std::string::npos,
+              "K11 newest row last is the lease-5 GRANT: " + (r.empty() ? std::string() : r.back()));
+        bool renew_seen = false;
+        r = b3.handle(B, "LOG LAST 200");
+        for (const auto& l : r) if (l.find("event=RENEW") != std::string::npos) renew_seen = true;
+        check(!renew_seen, "K11 RENEW rows hidden by default");
+        r = b3.handle(B, "LOG EVENT RENEW");
+        check(r.size() >= 2 && r[1].find("event=RENEW") != std::string::npos, "K11 EVENT RENEW shows them: " + first(r));
+        r = b3.handle(B, "LOG MEMBER " + C + " EVENT BREAK");
+        check(starts(r, "OK LOG 0 event(s) of 0") || (r.size() >= 1 && r[0].rfind("OK LOG", 0) == 0), "K11 MEMBER/EVENT filter parses: " + first(r));
+        r = b3.handle(B, "LOG nosuch:key");
+        check(starts(r, "ERR CONCH LOG"), "K11 LOG unknown key refused: " + first(r));
+        r = b3.handle(B, "NOTE git:ccode FALLBACK");
+        check(starts(r, "ERR CONCH NOTE"), "K11 NOTE needs a detail: " + first(r));
+        r = b3.handle(B, "NOTE git:ccode GRANT :: spoof");
+        check(starts(r, "ERR CONCH NOTE"), "K11 NOTE refuses kinds other than FALLBACK: " + first(r));
+        r = b3.handle(B, "NOTE git:ccode FALLBACK :: 2026-12-12T20:00:00Z Sync-Development.ps1 daemon down");
+        check(starts(r, "OK NOTED git:ccode FALLBACK"), "K11 NOTE FALLBACK accepted: " + first(r));
+        r = b3.handle(A, "LOG git:ccode EVENT FALLBACK");                            show("K11", r);
+        check(r.size() == 2 && r[1].find("member=" + B) != std::string::npos && r[1].find("detail=2026-12-12T20:00:00Z") != std::string::npos,
+              "K11 FALLBACK row in history with its member and detail: " + (r.size() > 1 ? r[1] : first(r)));
+        check(dottalk::bbs::conch::required_perm("LOG") == "bbs.read" && dottalk::bbs::conch::required_perm("NOTE") == "conch.take",
+              "K11 LOG needs bbs.read, NOTE needs conch.take");
     }
 
     {   // K10: permissions in the identity seed
