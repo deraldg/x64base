@@ -388,6 +388,32 @@ Findings, each with what it is and is not:
    cannot follow, so `package_manifest_*` (they call `git ls-files`) fail from
    such a worktree. A clone, or a worktree made from WSL, does not have this.
 
+### 7.2 R3 measured: a full s390x VM (2026-12-13, Grimwood WSL)
+
+`qemu-system-s390x` 8.2.2 (TCG), machine `s390-ccw-virtio`, 4 vCPUs, 4 GB,
+Ubuntu 24.04 server cloud image for s390x (SHA256 checked), user-mode network
+with SSH forwarded on 127.0.0.1:2222 only. The VM lives in WSL at
+`~/x64b-s390x/vm` (`start_vm.sh`; first-boot settings are served from a
+directory through QEMU's vvfat driver, so no `cloud-image-utils` and no sudo).
+Inside it: Ubuntu's own GCC 13.3, cmake 3.28, ninja; development `c3041b5`
+cloned from GitHub; the four dependencies copied in from the R1 vcpkg tree
+(pass `-D_VCPKG_INSTALLED_DIR=` and `-DVCPKG_TARGET_TRIPLET=` so their config
+files resolve).
+
+| Measured | Result |
+| --- | --- |
+| Native s390x build, `-j 4` | PASS, 3 h 2 min wall under full emulation |
+| ctest `-LE demo` | 61 of 62 pass, `package_manifest_*` included (a real clone) |
+| `dottalkpp_lock_protocol_test` | FAILED, the same way as under qemu-user (R1 finding 1) |
+
+**R1 finding 1 settled: a test-harness race, not the engine and not s390x.**
+The test's `write_text` created each gate or result file empty and filled it
+in afterwards, and the parent polls those files by EXISTENCE, so it could read
+a race child's result as ''. Emulation slowed the child enough to hit it every
+run. The `reclaimed an empty lock file` line was expected all along: the test
+ages an empty lock on purpose (the OI-084 case). Fixed by publishing through a
+temp file and a rename; R3 VM 3/3 PASS, Windows MSVC 5/5 PASS.
+
 ## 8. Build-matrix entries (proposed SYSBUILDMX rows)
 
 Following `docs/maintenance/X64BASE_BUILD_MATRIX_V1.md` (tiers P1-P4) and the
