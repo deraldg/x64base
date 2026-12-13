@@ -524,8 +524,35 @@ the owner's check.
     Fixed by the same two checks `cmd_user.cpp` already had (DOTSCRIPT running;
     `std::cin` streambuf swapped). Measured in a pty before and after.
   - Proof: `labtalk/proofs/runs/20261212_canvas_c1_local_verbs_cloud.txt`.
-- **Next:** C2 (Pager + Throttle in the core, the read verbs against the
-  fixture server, then the canvas-lms Docker sandbox).
+- **C2a (2026-12-13 PT): the read verbs, proven against the fixture server.**
+  Owner "go" 2026-12-13 1:18 PM PT.
+  - **Core (`lms_core`):** `rest_get_all` = GET with `Authorization: Bearer`,
+    `per_page=100`, follows `rel="next"` up to `kMaxPages` (100) and only on
+    the same scheme/host/port (`same_origin`); throttle = 429 or 403 whose body
+    says "Rate Limit Exceeded", waits `Retry-After` (capped 60 s) else 1, 2, 4,
+    8 s, gives up after 4 waits; any other error prints the server's
+    `errors[].message` (redacted) plus a caller hint. `link_rel`,
+    `iso_to_stamp`/`jiso` (ISO 8601 with Z or offset -> UTC stamp), `jnum`.
+    `Provider::free_verbs` names the no-permission verbs in the identity
+    refusal (CANVAS adds ENDPOINTS; MOODLE wording unchanged).
+  - **http_client:** `HttpRequest::follow_redirects` (default true, so WEB,
+    MOODLE and M365 are unchanged). CANVAS sets it false: a 3xx is reported,
+    never followed with the token. libcurl `FOLLOWLOCATION 0`; WinHTTP
+    `WINHTTP_OPTION_DISABLE_FEATURE` / `WINHTTP_DISABLE_REDIRECTS`.
+  - **Verbs:** PROBE (users/self + profile -> CNVSITE, TOKEN_EXP from the
+    recorded expiry), COURSES (include term, total_scores), CONTENTS (modules
+    with items; items read separately when Canvas leaves them out), ASSIGNMENTS,
+    SUBMISSION (submissions/self), GRADES (enrollment totals + per-assignment
+    scores via students/submissions?student_ids[]=self), CALENDAR (events and
+    assignments, user + course context codes, 10 per request), PULL (all six
+    steps), CALL (any GET under /api/v1/, all pages, `access_token=` refused).
+    Over several courses a 401/403/404 on one course part is skipped with a
+    note; for one named course it is an error.
+  - **Fixture server:** adds `/api/v1/courses/302/assignments` -> 302 to
+    `http://other.invalid` (redirect trap) and its test.
+  - Proof: `labtalk/proofs/runs/20261213_canvas_c2a_reads_fixture_cloud.txt`.
+- **Next:** C2b (official canvas-lms Docker sandbox, `canvas_sandbox.sh`,
+  campus spine entry, live proof), then C3 (spec CANVASRO).
 
 ## References
 

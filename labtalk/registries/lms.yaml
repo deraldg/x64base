@@ -162,74 +162,74 @@ moodle_functions:
 # AIF-198: the Canvas REST endpoints the DotTalk++ CANVAS command calls
 # (src/cli/cmd_canvas.cpp, kEndpoints). Same list, same order;
 # labtalk/lms/tests/test_canvas_registry.py fails if the two differ. All GET.
-# Slice C1 lists them (CANVAS ENDPOINTS); slice C2 makes the calls.
+# CANVAS ENDPOINTS lists them; the read verbs call them (slice C2).
 canvas_endpoints:
   - id: lms.canvas.ep.probe
     kind: rest_endpoint
-    status: planned_read_only
+    status: active_read_only
     method: GET
     verb: PROBE
     path: /api/v1/users/self
     table: CNVSITE
   - id: lms.canvas.ep.probe_2
     kind: rest_endpoint
-    status: planned_read_only
+    status: active_read_only
     method: GET
     verb: PROBE
     path: /api/v1/users/self/profile
     table: CNVSITE
   - id: lms.canvas.ep.courses
     kind: rest_endpoint
-    status: planned_read_only
+    status: active_read_only
     method: GET
     verb: COURSES
     path: /api/v1/courses
     table: CNVCOURSE
   - id: lms.canvas.ep.contents
     kind: rest_endpoint
-    status: planned_read_only
+    status: active_read_only
     method: GET
     verb: CONTENTS
     path: /api/v1/courses/:id/modules
     table: CNVMODULE,CNVITEM
   - id: lms.canvas.ep.contents_2
     kind: rest_endpoint
-    status: planned_read_only
+    status: active_read_only
     method: GET
     verb: CONTENTS
     path: /api/v1/courses/:id/modules/:id/items
     table: CNVITEM
   - id: lms.canvas.ep.assignments
     kind: rest_endpoint
-    status: planned_read_only
+    status: active_read_only
     method: GET
     verb: ASSIGNMENTS
     path: /api/v1/courses/:id/assignments
     table: CNVASSIGN
   - id: lms.canvas.ep.submission
     kind: rest_endpoint
-    status: planned_read_only
+    status: active_read_only
     method: GET
     verb: SUBMISSION
     path: /api/v1/courses/:id/assignments/:id/submissions/self
     table: CNVSUBMIT
   - id: lms.canvas.ep.grades
     kind: rest_endpoint
-    status: planned_read_only
+    status: active_read_only
     method: GET
     verb: GRADES
     path: /api/v1/users/self/enrollments
     table: CNVGRADE
   - id: lms.canvas.ep.grades_2
     kind: rest_endpoint
-    status: planned_read_only
+    status: active_read_only
     method: GET
     verb: GRADES
     path: /api/v1/courses/:id/students/submissions
     table: CNVGRADE
   - id: lms.canvas.ep.calendar
     kind: rest_endpoint
-    status: planned_read_only
+    status: active_read_only
     method: GET
     verb: CALENDAR
     path: /api/v1/calendar_events

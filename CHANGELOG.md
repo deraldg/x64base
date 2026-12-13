@@ -57,6 +57,16 @@ bundles, `SET INDEXTXN` ON by default, and the entries below.
   `PULL`, `CALL`) check the gates and their arguments, refuse an expired token,
   and say they arrive in slice C2; nothing is sent. Shares `src/cli/lms/lms_core`
   with `MOODLE`. (AIF-198 C1.)
+- `CANVAS` read verbs (slice C2): `PROBE`, `COURSES`, `CONTENTS`,
+  `ASSIGNMENTS`, `SUBMISSION`, `GRADES`, `CALENDAR`, `PULL` and `CALL` now read
+  your own Canvas data over the REST API (GET only, token in the Authorization
+  header) into the eight `CNV*` tables under `DATA/lms/canvas/<site>/`. Lists
+  follow the Link header (100 rows a page, at most 100 pages); a next-page
+  link or redirect to another host is refused, so the token only reaches the
+  configured site. When Canvas throttles (429, or 403 "Rate Limit Exceeded")
+  it waits (Retry-After, else 1-2-4-8 s) and retries up to 4 times. Over
+  several courses, one that refuses a part (401/403/404) is skipped with a
+  note. (AIF-198 C2a.)
 
 ### Removed
 
