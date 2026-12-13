@@ -19,20 +19,23 @@
 // summary:
 //   Read your Microsoft 365 or personal Microsoft account through Microsoft
 //   Graph. Optional connector: needs a Microsoft account and network access.
-//   This slice signs in and shows your profile; calendar, mail and OneDrive
+//   Signs in, shows your profile and lists your calendar; mail and OneDrive
 //   come in later slices.
 //
 // usage:
 //   M365 USAGE
 //   M365 STATUS
-//   M365 AUTH [TENANT <common|organizations|consumers|tenant-id>]
+//   M365 AUTH [FOR CAL] [TENANT <common|organizations|consumers|tenant-id>]
 //   M365 LOGOUT
 //   M365 ME
+//   M365 LIST CAL [DAYS <n>]
 //
 // examples:
 //   M365 STATUS
 //   M365 AUTH
 //   M365 ME
+//   M365 AUTH FOR CAL
+//   M365 LIST CAL DAYS 14
 //   M365 LOGOUT
 //
 // notes:
@@ -40,6 +43,8 @@
 //   USAGE and STATUS make no network request, need no permission, and never print a token.
 //   AUTH uses the device-code sign-in: it prints a web address and a code; open the address in any browser, enter the code and sign in. The code lasts 15 minutes.
 //   ME needs the permission User.Read, which AUTH asks for.
+//   LIST CAL needs Calendars.Read; grant it once with M365 AUTH FOR CAL. Each verb asks only for its own permission.
+//   LIST CAL shows events from now through the next DAYS days (default 7, 1 to 31), in this computer's local time; all-day events show the date only. At most 200 events are listed.
 //   School and work accounts: your organization may require an administrator to approve this app before you can sign in ("Need admin approval"). Ask your IT admin, or use a personal Microsoft account.
 //   Sign-in is done by tools/m365/m365_token.py with Microsoft's MSAL library (pip install msal msal-extensions).
 //   The sign-in is kept encrypted (DPAPI on Windows) under %LOCALAPPDATA%\x64base\m365; LOGOUT removes it.
@@ -50,12 +55,12 @@
 //   ODBC remains the path for Excel, Access and DBeaver; M365 is for the Microsoft 365 data itself.
 //
 // risk:
-//   network_access: AUTH ME
-//   launches_external_process: python + tools/m365/m365_token.py (AUTH LOGOUT ME)
+//   network_access: AUTH ME LIST
+//   launches_external_process: python + tools/m365/m365_token.py (AUTH LOGOUT ME LIST)
 //   writes_filesystem: AUTH LOGOUT (the encrypted sign-in cache only)
 //   mutates_table_data: no
 //   mutates_remote: no
-//   personal_data: yes (own profile; printed, never stored)
+//   personal_data: yes (own profile and calendar; printed, never stored)
 //
 // related:
 //   SMTP
@@ -92,7 +97,9 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <iomanip>
 #include <iostream>
+#include <map>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -111,6 +118,10 @@ constexpr const char* kVerb = "M365";
 constexpr const char* kPerm = "host.shell";
 constexpr const char* kGraph = "https://graph.microsoft.com/v1.0";
 constexpr const char* kScopeMe = "User.Read";
+constexpr const char* kScopeCal = "Calendars.Read";
+constexpr int kCalDefaultDays = 7;
+constexpr int kCalMaxDays = 31;
+constexpr std::size_t kCalMaxEvents = 200;
 
 // Helper exit codes (dottalkpp/tools/m365/m365_token.py).
 enum HelperExit {
@@ -138,13 +149,16 @@ void usage()
         << "Usage:\n"
         << "  M365 USAGE\n"
         << "  M365 STATUS\n"
-        << "  M365 AUTH [TENANT <common|organizations|consumers|tenant-id>]\n"
+        << "  M365 AUTH [FOR CAL] [TENANT <common|organizations|consumers|tenant-id>]\n"
         << "  M365 LOGOUT\n"
         << "  M365 ME\n"
+        << "  M365 LIST CAL [DAYS <n>]\n"
         << "Examples:\n"
         << "  M365 STATUS\n"
         << "  M365 AUTH\n"
         << "  M365 ME\n"
+        << "  M365 AUTH FOR CAL\n"
+        << "  M365 LIST CAL DAYS 14\n"
         << "Notes:\n"
         << "  - USAGE and STATUS make no network request and never print a token.\n"
         << "  - AUTH prints a web address and a code; sign in there with your Microsoft account.\n"
@@ -152,7 +166,8 @@ void usage()
         << "    Microsoft account works too.\n"
         << "  - Network verbs need DOTTALK_ALLOW_HOST_COMMANDS=1, DOTTALK_ALLOW_NETWORK=1 and\n"
         << "    the host.shell permission.\n"
-        << "  - Experimental. Calendar, mail and OneDrive come in later slices.\n";
+        << "  - LIST CAL needs Calendars.Read: run M365 AUTH FOR CAL once. Times are local.\n"
+        << "  - Experimental. Mail and OneDrive come in later slices.\n";
 }
 
 // ---------------------------------------------------------------------------
@@ -363,16 +378,25 @@ struct TokenSlot {
     bool fresh() const { return !token.empty() && expires_on - 300 > static_cast<long long>(std::time(nullptr)); }
 };
 
-TokenSlot& slot()
+// One access token per scope set: a User.Read token cannot read the calendar.
+std::map<std::string, TokenSlot>& slots()
 {
-    static TokenSlot s;
+    static std::map<std::string, TokenSlot> s;
     return s;
 }
 
-bool get_token(const std::string& scopes, bool force, std::string& why)
+void wipe_all_tokens()
 {
-    if (!force && slot().fresh()) return true;
-    slot().wipe();
+    for (auto& kv : slots()) kv.second.wipe();
+    slots().clear();
+}
+
+bool get_token(const std::string& scopes, bool force, std::string& why, TokenSlot*& slot_out)
+{
+    TokenSlot& slot = slots()[scopes];
+    slot_out = &slot;
+    if (!force && slot.fresh()) return true;
+    slot.wipe();
     std::vector<std::string> args = {"acquire", "--scopes", scopes};
     if (force) args.push_back("--force-refresh");
     std::string out, err;
@@ -380,6 +404,8 @@ bool get_token(const std::string& scopes, bool force, std::string& why)
     if (rc != kOk) {
         std::fill(out.begin(), out.end(), '\0');
         why = err.empty() ? explain_helper_exit(rc) : err;
+        if (rc == kInteraction && scopes.find(kScopeCal) != std::string::npos)
+            why = "this needs the permission Calendars.Read -- run M365 AUTH FOR CAL";
         return false;
     }
     std::istringstream line(out);
@@ -388,8 +414,8 @@ bool get_token(const std::string& scopes, bool force, std::string& why)
     line >> exp >> tok;
     std::fill(out.begin(), out.end(), '\0');
     if (tok.empty() || exp <= 0) { why = "the helper returned no token"; return false; }
-    slot().token = std::move(tok);
-    slot().expires_on = exp;
+    slot.token = std::move(tok);
+    slot.expires_on = exp;
     return true;
 }
 
@@ -432,17 +458,49 @@ void record(const std::string& verb, int status, const std::string& result)
 // ---------------------------------------------------------------------------
 // Graph
 
+// The Graph base URL. DOTTALK_M365_GRAPH_BASE exists for tests and is accepted
+// ONLY for a loopback host: a bearer token must never be sent anywhere but
+// Microsoft Graph or this machine.
+std::string graph_base()
+{
+    const std::string over = env_or_empty("DOTTALK_M365_GRAPH_BASE");
+    if (over.empty()) return kGraph;
+    cli::net::UrlParts u;
+    std::string err;
+    if (cli::net::parse_url(over, u, err) && cli::net::is_loopback_host(u.host)) {
+        std::string b = over;
+        while (!b.empty() && b.back() == '/') b.pop_back();
+        return b;
+    }
+    say("DOTTALK_M365_GRAPH_BASE ignored: only a loopback test server is accepted");
+    return kGraph;
+}
+
 // One Graph GET with one retry after a 401 (token revoked or expired early).
-bool graph_get(const std::string& what, const std::string& path, const std::string& scopes,
+// `path_or_url` is a path under the Graph base, or a full @odata.nextLink,
+// which must itself start with the Graph base.
+bool graph_get(const std::string& what, const std::string& path_or_url, const std::string& scopes,
                json& out, int& status)
 {
     status = 0;
+    const std::string base = graph_base();
+    std::string url;
+    if (path_or_url.rfind("http", 0) == 0) {
+        if (path_or_url.rfind(base + "/", 0) != 0) {
+            say(what + ": refused a next-page link outside " + base);
+            return false;
+        }
+        url = path_or_url;
+    } else {
+        url = base + path_or_url;
+    }
     std::string why;
     for (int attempt = 0; attempt < 2; ++attempt) {
-        if (!get_token(scopes, attempt > 0, why)) { say(what + ": " + why); return false; }
+        TokenSlot* slot = nullptr;
+        if (!get_token(scopes, attempt > 0, why, slot)) { say(what + ": " + why); return false; }
         cli::net::HttpRequest req;
-        req.url = std::string(kGraph) + path;
-        req.headers.push_back({"Authorization", "Bearer " + slot().token});
+        req.url = url;
+        req.headers.push_back({"Authorization", "Bearer " + slot->token});
         req.headers.push_back({"Accept", "application/json"});
         cli::net::HttpResponse resp;
         std::string terr;
@@ -450,7 +508,7 @@ bool graph_get(const std::string& what, const std::string& path, const std::stri
         std::fill(req.headers[0].value.begin(), req.headers[0].value.end(), '\0');
         if (!sent) { say(what + ": " + cli::net::redact(terr)); return false; }
         status = resp.status;
-        if (resp.status == 401 && attempt == 0) { slot().wipe(); continue; }
+        if (resp.status == 401 && attempt == 0) { slot->wipe(); continue; }
 
         json body;
         try { body = json::parse(resp.body); } catch (const std::exception&) { body = json(); }
@@ -505,12 +563,16 @@ void do_status()
     const fs::path cache = state_dir() / "msal_cache.bin";
     std::cout << "  sign-in     : " << (fs::exists(cache, ec) ? "cache present at " : "no cache at ")
               << cache.string() << "\n";
-    if (slot().fresh()) {
-        const long long mins = (slot().expires_on - static_cast<long long>(std::time(nullptr))) / 60;
-        std::cout << "  token       : in memory, about " << mins << " min left\n";
-    } else {
-        std::cout << "  token       : none in memory\n";
+    bool any = false;
+    for (const auto& kv : slots()) {
+        if (!kv.second.fresh()) continue;
+        const long long mins = (kv.second.expires_on - static_cast<long long>(std::time(nullptr))) / 60;
+        std::cout << "  token       : " << kv.first << " in memory, about " << mins << " min left\n";
+        any = true;
     }
+    if (!any) std::cout << "  token       : none in memory\n";
+    if (const std::string b = env_or_empty("DOTTALK_M365_GRAPH_BASE"); !b.empty())
+        std::cout << "  graph base  : " << b << "  (test override; loopback only)\n";
     const bool host = cli::security::env_truthy("DOTTALK_ALLOW_HOST_COMMANDS");
     const bool net = cli::security::env_truthy("DOTTALK_ALLOW_NETWORK");
     std::cout << "  network     : " << ((host && net) ? "on" : "off (DOTTALK_ALLOW_HOST_COMMANDS and DOTTALK_ALLOW_NETWORK)")
@@ -524,7 +586,14 @@ void do_status()
 void do_auth(std::istringstream& S)
 {
     std::string tenant, tok;
+    std::string scopes = kScopeMe;
     while (S >> tok) {
+        if (upper(tok) == "FOR") {
+            std::string what;
+            if (!(S >> what) || upper(what) != "CAL") { say("AUTH: FOR expects CAL"); return; }
+            scopes = std::string(kScopeMe) + " " + kScopeCal;
+            continue;
+        }
         if (upper(tok) == "TENANT") {
             if (!(S >> tenant)) { say("AUTH: TENANT expects common, organizations, consumers or a tenant ID"); return; }
             continue;
@@ -538,8 +607,8 @@ void do_auth(std::istringstream& S)
         return;
     }
     if (!network_ok("AUTH")) return;
-    slot().wipe();
-    std::vector<std::string> args = {"login", "--scopes", kScopeMe};
+    wipe_all_tokens();
+    std::vector<std::string> args = {"login", "--scopes", scopes};
     if (!tenant.empty()) { args.push_back("--tenant"); args.push_back(tenant); }
     std::string err;
     const int rc = run_helper(args, err);
@@ -554,7 +623,7 @@ void do_logout()
     // AUTH (it runs the helper) but no network.
     if (!identity_ok("LOGOUT")) return;
     if (!cli::security::authorize_external_process("M365 LOGOUT", false)) return;
-    slot().wipe();
+    wipe_all_tokens();
     std::string err;
     const int rc = run_helper({"logout"}, err);
     record("LOGOUT", 0, rc == kOk ? "ok" : "helper-exit-" + std::to_string(rc));
@@ -584,6 +653,162 @@ void do_me()
     row("office      : ", "officeLocation");
 }
 
+// --- LIST CAL ----------------------------------------------------------------
+
+std::time_t utc_to_time_t(std::tm tm)
+{
+#ifdef _WIN32
+    return _mkgmtime(&tm);
+#else
+    return timegm(&tm);
+#endif
+}
+
+std::tm local_tm(std::time_t t)
+{
+    std::tm out{};
+#ifdef _WIN32
+    localtime_s(&out, &t);
+#else
+    localtime_r(&t, &out);
+#endif
+    return out;
+}
+
+std::tm utc_tm(std::time_t t)
+{
+    std::tm out{};
+#ifdef _WIN32
+    gmtime_s(&out, &t);
+#else
+    gmtime_r(&t, &out);
+#endif
+    return out;
+}
+
+// Graph dateTime "2026-12-13T17:00:00.0000000" (UTC when no Prefer header is sent).
+bool parse_graph_time(const std::string& s, std::tm& tm_out)
+{
+    std::tm tm{};
+    if (s.size() < 19) return false;
+    std::istringstream in(s.substr(0, 19));
+    in >> std::get_time(&tm, "%Y-%m-%dT%H:%M:%S");
+    if (in.fail()) return false;
+    tm_out = tm;
+    return true;
+}
+
+std::string fmt(const std::tm& tm, const char* f)
+{
+    char buf[64];
+    return std::strftime(buf, sizeof buf, f, &tm) ? std::string(buf) : std::string();
+}
+
+std::string iso_utc(std::time_t t) { return fmt(utc_tm(t), "%Y-%m-%dT%H:%M:%SZ"); }
+
+std::string one_line(std::string s, std::size_t max_len)
+{
+    for (char& c : s) if (c == '\r' || c == '\n' || c == '\t') c = ' ';
+    if (s.size() > max_len) { s.resize(max_len - 3); s += "..."; }
+    return s;
+}
+
+int parse_days(std::istringstream& S, std::string& err)
+{
+    std::string tok;
+    int days = kCalDefaultDays;
+    while (S >> tok) {
+        if (upper(tok) != "DAYS") { err = "unexpected '" + tok + "'"; return -1; }
+        std::string n;
+        if (!(S >> n) || n.empty() || n.size() > 3 ||
+            !std::all_of(n.begin(), n.end(), [](unsigned char c) { return std::isdigit(c); })) {
+            err = "DAYS expects a number from 1 to " + std::to_string(kCalMaxDays);
+            return -1;
+        }
+        days = std::stoi(n);
+        if (days < 1 || days > kCalMaxDays) {
+            err = "DAYS expects a number from 1 to " + std::to_string(kCalMaxDays);
+            return -1;
+        }
+    }
+    return days;
+}
+
+void do_list(std::istringstream& S)
+{
+    std::string what;
+    if (!(S >> what) || upper(what) != "CAL") {
+        say("LIST: expected LIST CAL [DAYS <n>] (mail and files come in a later slice)");
+        return;
+    }
+    std::string err;
+    const int days = parse_days(S, err);
+    if (days < 0) { say("LIST CAL: " + err); return; }
+    if (!network_ok("LIST CAL")) return;
+
+    const std::time_t now = std::time(nullptr);
+    const std::time_t until = now + static_cast<std::time_t>(days) * 86400;
+    std::string path = "/me/calendarView?startDateTime=" + iso_utc(now) +
+                       "&endDateTime=" + iso_utc(until) +
+                       "&$select=subject,start,end,location,isAllDay,showAs,isCancelled"
+                       "&$orderby=start/dateTime&$top=50";
+
+    std::vector<json> events;
+    int status = 0;
+    bool ok = true, truncated = false;
+    while (!path.empty()) {
+        json page;
+        if (!graph_get("LIST CAL", path, kScopeCal, page, status)) { ok = false; break; }
+        if (page.is_object() && page.contains("value") && page["value"].is_array())
+            for (const auto& e : page["value"]) {
+                if (events.size() >= kCalMaxEvents) { truncated = true; break; }
+                events.push_back(e);
+            }
+        path.clear();
+        if (!truncated && page.is_object() && page.contains("@odata.nextLink") && page["@odata.nextLink"].is_string())
+            path = page["@odata.nextLink"].get<std::string>();
+    }
+    record("LIST CAL", status, ok ? "ok rows=" + std::to_string(events.size()) : "failed");
+    if (!ok) return;
+
+    say("LIST CAL: " + std::to_string(events.size()) + " event(s) in the next " + std::to_string(days) +
+        " day(s), local time" + (truncated ? " (first " + std::to_string(kCalMaxEvents) + " only)" : ""));
+    for (const auto& e : events) {
+        const bool all_day = e.value("isAllDay", false);
+        const bool cancelled = e.value("isCancelled", false);
+        std::tm st{}, en{};
+        const bool has_start = e.contains("start") && e["start"].is_object() &&
+                               parse_graph_time(jstr(e["start"], "dateTime"), st);
+        const bool has_end = e.contains("end") && e["end"].is_object() &&
+                             parse_graph_time(jstr(e["end"], "dateTime"), en);
+        std::string when;
+        if (!has_start) {
+            when = "(no time)";
+        } else if (all_day) {
+            // All-day events are dates, not instants: show the date as given.
+            when = fmt(st, "%a %m-%d") + "  all day    ";
+        } else {
+            const std::tm ls = local_tm(utc_to_time_t(st));
+            when = fmt(ls, "%a %m-%d  %H:%M");
+            if (has_end) {
+                const std::tm le = local_tm(utc_to_time_t(en));
+                when += "-" + fmt(le, "%H:%M");
+                if (le.tm_yday != ls.tm_yday || le.tm_year != ls.tm_year) when += fmt(le, " (%m-%d)");
+            } else {
+                when += "      ";
+            }
+        }
+        std::string line = "  " + when + "  " + one_line(jstr(e, "subject"), 60);
+        std::string loc;
+        if (e.contains("location") && e["location"].is_object()) loc = jstr(e["location"], "displayName");
+        if (!loc.empty()) line += "  (" + one_line(loc, 40) + ")";
+        const std::string show = jstr(e, "showAs");
+        if (show == "free" || show == "tentative" || show == "oof") line += "  [" + show + "]";
+        if (cancelled) line += "  [cancelled]";
+        std::cout << line << "\n";
+    }
+}
+
 } // namespace
 
 void cmd_M365(DbArea&, std::istringstream& S)
@@ -597,6 +822,7 @@ void cmd_M365(DbArea&, std::istringstream& S)
     if (sub == "AUTH" || sub == "LOGIN") { do_auth(S); return; }
     if (sub == "LOGOUT") { do_logout(); return; }
     if (sub == "ME" || sub == "WHOAMI") { do_me(); return; }
+    if (sub == "LIST") { do_list(S); return; }
 
     say("unknown verb '" + sub + "'");
     usage();

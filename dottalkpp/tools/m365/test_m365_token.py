@@ -37,8 +37,13 @@ class Classify(unittest.TestCase):
         self.assertEqual(t.classify_failure({"error": "invalid_client", "error_codes": [70002]}), t.EXIT_APP_SETUP)
 
     def test_admin_consent(self):
-        for code in (65001, 90094, 90095):
+        for code in (90094, 90095):
             self.assertEqual(t.classify_failure({"error": "invalid_grant", "error_codes": [code]}), t.EXIT_ADMIN_CONSENT)
+
+    def test_not_consented_depends_on_context(self):
+        r = {"error": "invalid_grant", "error_codes": [65001]}
+        self.assertEqual(t.classify_failure(r), t.EXIT_INTERACTION)
+        self.assertEqual(t.classify_failure(r, interactive=True), t.EXIT_ADMIN_CONSENT)
 
     def test_declined_and_expired(self):
         self.assertEqual(t.classify_failure({"error": "authorization_declined"}), t.EXIT_DECLINED)

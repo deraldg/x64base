@@ -21,6 +21,12 @@ This project follows a lightweight form of Keep a Changelog.
   (`pip install msal msal-extensions`); the sign-in is kept encrypted under
   `%LOCALAPPDATA%\x64base\m365` and the access token stays in memory. Needs
   the network switches and the `host.shell` permission. (AIF-199 S1.)
+- `M365 LIST CAL [DAYS n]` (experimental): list your calendar for the next
+  1 to 31 days (default 7) in local time, read-only, through Graph
+  `calendarView`. It needs the Calendars.Read permission, which you grant once
+  with `M365 AUTH FOR CAL` (incremental consent; `M365 AUTH` still asks only
+  for User.Read). A school account may need its admin's approval for this
+  permission. (AIF-199 S2.)
 - `CANVAS` (experimental, DEVELOPMENT build; slice C1): the local verbs of a
   read-only Canvas LMS connector. `USAGE`, `STATUS`, `SITE`, `TOKEN SET/CLEAR`
   (no-echo prompt, then the token's expiry date), `ENDPOINTS` (the GET calls

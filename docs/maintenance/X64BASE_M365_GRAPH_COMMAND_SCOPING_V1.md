@@ -341,3 +341,28 @@ connectors, one row in the website matrix (tag: manual), CMDHELPCHK picks up the
 - Proof: `labtalk/proofs/runs/20261212_m365_s1_cloud.txt` (Linux). Gates, refusals, the
   plaintext refusal and a live call to Microsoft (AADSTS70002 before the toggle) are proven
   there. A completed sign-in and `M365 ME` wait for the toggle and a Windows run (M-l).
+
+## 11. Slice S2 as built (2026-12-12 PT)
+
+- Verbs: `M365 AUTH FOR CAL` asks for User.Read plus Calendars.Read (incremental consent,
+  ruling M-f); `M365 LIST CAL [DAYS n]` lists the next n days (1 to 31, default 7).
+- Graph call: `GET /me/calendarView` with startDateTime/endDateTime in UTC,
+  `$select=subject,start,end,location,isAllDay,showAs,isCancelled`, `$orderby=start/dateTime`,
+  `$top=50`. `@odata.nextLink` is followed up to 200 events; a nextLink that does not start
+  with the Graph base is refused, so the bearer token never leaves Graph.
+- Output: one line per event in local time, `Mon 12-14  09:00-10:00  subject  (location)`,
+  all-day events as `all day`, flags `[free]`, `[tentative]`, `[oof]`, `[cancelled]`. Newlines
+  in a subject are flattened.
+- Tokens: the engine keeps one in-memory access token per scope set, so a LIST CAL token
+  and the ME token live side by side; `M365 STATUS` lists each; `M365 LOGOUT` wipes all.
+- Missing consent: when the silent acquire for Calendars.Read needs interaction (AADSTS65001
+  on a silent call, helper exit 3), the command says to run `M365 AUTH FOR CAL`. During an
+  interactive login the same code means the user declined, so the helper now classifies it by
+  context (exit 3 silent, exit 4 interactive). Admin-consent codes 90094, 90095, 650056 map to
+  exit 4.
+- Test server: `dottalkpp/tools/m365/fake_graph.py` serves a fake Graph on loopback and doubles
+  as a fake helper. `DOTTALK_M365_GRAPH_BASE` points the engine at it and is honoured only for a
+  loopback host; any other value is ignored with a message.
+- Proof: `labtalk/proofs/runs/20261212_m365_s2_cloud.txt` (Linux, fake Graph). A live run on
+  Grimwood (`M365 AUTH FOR CAL`, then `M365 LIST CAL`) is the next check; a school account
+  still waits for M-l.
