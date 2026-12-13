@@ -15,6 +15,16 @@ or `BUILDLMDB YES` on each table you indexed yourself. A fresh install builds
 its indexes on first run and needs nothing more. An index copied from a
 different kind of machine is refused the same way; rebuild it where it runs.
 
+## M365: Microsoft Graph sign-in (next release; experimental)
+
+The DEVELOPMENT build adds `M365`, an optional connector to a Microsoft 365 or
+personal Microsoft account. This release signs in (`M365 AUTH`, a device code
+you enter in any browser) and shows your profile (`M365 ME`); calendar, mail and
+OneDrive come later. It needs Python with `pip install msal msal-extensions`,
+both network switches, and the `host.shell` permission. School accounts may
+need an administrator to approve the app. `M365 STATUS` shows the setup without
+touching the network.
+
 ## WEB needs the network switches (next release; not yet tagged)
 
 Breaking change: `WEB GET`, `WEB HEAD` and `WEB FETCH` now stop with

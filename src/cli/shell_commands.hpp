@@ -289,6 +289,7 @@ void cmd_IMPORT(DbArea&, std::istringstream&);
 void cmd_SFTP(DbArea&, std::istringstream&);
 void cmd_SMTP(DbArea&, std::istringstream&);
 void cmd_MOODLE(DbArea&, std::istringstream&);   // AIF-197: Moodle Web Services, read-only
+void cmd_M365(DbArea&, std::istringstream&);     // AIF-199: Microsoft Graph (M365), sign-in + ME
 
 // DEVELOPMENT
 void cmd_SHOWINI(DbArea&, std::istringstream&);
