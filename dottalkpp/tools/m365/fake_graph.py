@@ -18,6 +18,10 @@ Two roles in one file:
                  and OneDrive folders (S3: root in two pages; "School Work";
                  "Locked" answers 403; "Evil" returns a next link to another
                  host, which the engine must refuse).
+                 POST /v1.0/me/sendMail (S4): checks the JSON shape, answers 202
+                 with an empty body, and appends what it got to the file named by
+                 FAKE_M365_SENT_LOG (if set); a recipient blocked@example.com gets
+                 403 ErrorSendAsDenied.
                  It refuses any request whose Authorization is not
                  "Bearer fake-token" with 401, and answers 403 for
                  /v1.0/me/forbidden.
@@ -152,6 +156,54 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/v1.0/me/forbidden":
             return self.send_json(403, {"error": {"code": "ErrorAccessDenied", "message": "fake: access is denied"}})
         return self.send_json(404, {"error": {"code": "NotFound", "message": "fake: no such path"}})
+
+
+def check_send(obj):
+    """Return an error string, or '' when the sendMail body has the shape Graph wants."""
+    if not isinstance(obj, dict) or set(obj) - {"message", "saveToSentItems"}:
+        return "top level must be {message, saveToSentItems}"
+    m = obj.get("message")
+    if not isinstance(m, dict) or not isinstance(m.get("subject"), str):
+        return "message.subject missing"
+    b = m.get("body")
+    if not isinstance(b, dict) or b.get("contentType") != "Text" or not isinstance(b.get("content"), str):
+        return "message.body must be Text"
+    to = m.get("toRecipients")
+    if not isinstance(to, list) or len(to) != 1:
+        return "exactly one recipient expected"
+    if set(m) - {"subject", "body", "toRecipients"}:
+        return "unexpected message fields"
+    return ""
+
+
+def do_POST(self):
+    if self.headers.get("Authorization") != "Bearer " + TOKEN:
+        return self.send_json(401, {"error": {"code": "InvalidAuthenticationToken", "message": "fake: bad token"}})
+    if urlparse(self.path).path != "/v1.0/me/sendMail":
+        return self.send_json(404, {"error": {"code": "NotFound", "message": "fake: no such path"}})
+    if self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
+        return self.send_json(415, {"error": {"code": "fake", "message": "fake: JSON expected"}})
+    raw = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+    try:
+        obj = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        return self.send_json(400, {"error": {"code": "ErrorInvalidRequest", "message": "fake: body is not JSON"}})
+    err = check_send(obj)
+    if err:
+        return self.send_json(400, {"error": {"code": "ErrorInvalidRequest", "message": "fake: " + err}})
+    addr = obj["message"]["toRecipients"][0].get("emailAddress", {}).get("address", "")
+    if addr == "blocked@example.com":
+        return self.send_json(403, {"error": {"code": "ErrorSendAsDenied", "message": "fake: not allowed to send"}})
+    log = os.environ.get("FAKE_M365_SENT_LOG")
+    if log:
+        with open(log, "a", encoding="utf-8") as f:
+            f.write(json.dumps(obj, ensure_ascii=False, sort_keys=True) + "\n")
+    self.send_response(202)
+    self.send_header("Content-Length", "0")
+    self.end_headers()
+
+
+Handler.do_POST = do_POST
 
 
 def main(argv):

@@ -400,3 +400,25 @@ connectors, one row in the website matrix (tag: manual), CMDHELPCHK picks up the
   both scopes in one sign-in; LIST MAIL listed 10 Inbox headers and LIST FILES 93 OneDrive items;
   `labtalk/proofs/runs/20261213_m365_s3_windows.txt` (counts and line shapes only). Cosmetic fix
   from it: the folder item count moved out of the size column to "(n items)" after the name.
+
+## 13. Slice S4 as built (2026-12-13 PT)
+
+- Verb: `M365 SEND FROM <body-file> [TO <address>] SUBJECT <text to end of line>`, the same
+  keyword order as `SMTP SEND` (SUBJECT last, no quoting). `M365 AUTH FOR SEND` grants Mail.Send,
+  the only write scope M365 asks for (ruling M-f: none before SEND).
+- Graph call: `POST /me/sendMail` with `{message:{subject, body:{contentType:"Text", content},
+  toRecipients:[one]}, saveToSentItems:true}`; success is 202 with an empty body, reported as
+  "accepted by Microsoft" (queued, not a delivery receipt). The 401 retry is kept: a 401 means the
+  request was not processed.
+- TO: one address (no lists, commas or semicolons). Default: the signed-in account's own address,
+  read from `/me` (`mail`, else `userPrincipalName`), so "send to myself" needs no typing.
+- Body: a plain-text file, at most 128 KB, no NUL bytes, a UTF-8 BOM dropped. Not UTF-8: on Windows
+  it is read as the ANSI code page (house rule MW1); elsewhere bad bytes become U+FFFD, and the
+  result line says which. SUBJECT: at most 255 characters, no control characters.
+- Ruling M-h: no SMTP fallback. Any failure prints the Graph error and "not sent. No fallback is
+  tried; SMTP SEND can send through a configured mail server instead."
+- Test server: `fake_graph.py` answers `POST /me/sendMail` (checks the JSON shape and one
+  recipient, 202, optional `FAKE_M365_SENT_LOG`), and 403 ErrorSendAsDenied for
+  blocked@example.com.
+- Proof: `labtalk/proofs/runs/20261213_m365_s4_cloud.txt` (Linux, fake Graph). Live check: a send
+  from the owner to his own address only (section 7), on Grimwood.

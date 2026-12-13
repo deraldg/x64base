@@ -42,6 +42,13 @@ bundles, `SET INDEXTXN` ON by default, and the entries below.
   `M365 AUTH FOR MAIL` (Mail.Read) or `M365 AUTH FOR FILES` (Files.Read);
   `FOR` takes several words, e.g. `M365 AUTH FOR CAL MAIL FILES`. A folder's
   item count shows after its name as `(n items)`. (AIF-199 S3.)
+- `M365 SEND FROM <body-file> [TO <address>] SUBJECT <text>` (experimental):
+  send one plain-text mail from the signed-in Microsoft account through Graph
+  `sendMail`, saved to Sent Items. `TO` is one address and defaults to your own;
+  `SUBJECT` is last and reads to end of line; the body file is at most 128 KB
+  (UTF-8, or the Windows code page on Windows). Needs Mail.Send, granted once
+  with `M365 AUTH FOR SEND`, the only write permission M365 asks for. No
+  fallback to SMTP: a failed send says so and names `SMTP SEND`. (AIF-199 S4.)
 - `CANVAS` (experimental, DEVELOPMENT build; slice C1): the local verbs of a
   read-only Canvas LMS connector. `USAGE`, `STATUS`, `SITE`, `TOKEN SET/CLEAR`
   (no-echo prompt, then the token's expiry date), `ENDPOINTS` (the GET calls

@@ -19,18 +19,19 @@
 // summary:
 //   Read your Microsoft 365 or personal Microsoft account through Microsoft
 //   Graph. Optional connector: needs a Microsoft account and network access.
-//   Signs in, shows your profile, and lists your calendar, your Inbox (headers
-//   only) and your OneDrive folders. Read-only; sending mail comes in a later slice.
+//   Signs in, shows your profile, lists your calendar, your Inbox (headers only)
+//   and your OneDrive folders, and sends a plain-text mail from your own account.
 //
 // usage:
 //   M365 USAGE
 //   M365 STATUS
-//   M365 AUTH [FOR <CAL|MAIL|FILES> ...] [TENANT <common|organizations|consumers|tenant-id>]
+//   M365 AUTH [FOR <CAL|MAIL|FILES|SEND> ...] [TENANT <common|organizations|consumers|tenant-id>]
 //   M365 LOGOUT
 //   M365 ME
 //   M365 LIST CAL [DAYS <n>]
 //   M365 LIST MAIL [TOP <n>]
 //   M365 LIST FILES [PATH <folder>]
+//   M365 SEND FROM <body-file> [TO <address>] SUBJECT <text to end of line>
 //
 // examples:
 //   M365 STATUS
@@ -41,6 +42,8 @@
 //   M365 AUTH FOR MAIL FILES
 //   M365 LIST MAIL TOP 20
 //   M365 LIST FILES PATH Documents/School
+//   M365 AUTH FOR SEND
+//   M365 SEND FROM note.txt SUBJECT Test from DotTalk++
 //   M365 LOGOUT
 //
 // notes:
@@ -51,6 +54,7 @@
 //   LIST CAL needs Calendars.Read; grant it once with M365 AUTH FOR CAL. Each verb asks only for its own permission.
 //   LIST MAIL needs Mail.Read (M365 AUTH FOR MAIL); LIST FILES needs Files.Read (M365 AUTH FOR FILES). FOR takes several words: M365 AUTH FOR CAL MAIL FILES.
 //   LIST MAIL shows the newest Inbox messages (TOP, default 10, 1 to 50): received time, * for unread, sender and subject. Message bodies are never fetched.
+//   SEND needs Mail.Send (M365 AUTH FOR SEND), the only write permission M365 asks for. It sends a plain-text mail from the signed-in account through Graph and saves it in Sent Items. TO is one address and defaults to your own (the signed-in account). SUBJECT is last and reads to end of line. The body file is plain text, at most 128 KB. There is no fallback to SMTP: if M365 cannot send, it says so and names SMTP SEND.
 //   LIST FILES lists one OneDrive folder (the top folder by default; PATH names a folder under it, with / between names). Folders first, then files by name, at most 500 items. A PATH with .. or any of \ : * ? " < > | is refused.
 //   LIST CAL shows events from now through the next DAYS days (default 7, 1 to 31), in this computer's local time; all-day events show the date only. At most 200 events are listed.
 //   School and work accounts: your organization may require an administrator to approve this app before you can sign in ("Need admin approval"). Ask your IT admin, or use a personal Microsoft account.
@@ -63,11 +67,13 @@
 //   ODBC remains the path for Excel, Access and DBeaver; M365 is for the Microsoft 365 data itself.
 //
 // risk:
-//   network_access: AUTH ME LIST
-//   launches_external_process: python + tools/m365/m365_token.py (AUTH LOGOUT ME LIST)
+//   network_access: AUTH ME LIST SEND
+//   launches_external_process: python + tools/m365/m365_token.py (AUTH LOGOUT ME LIST SEND)
 //   writes_filesystem: AUTH LOGOUT (the encrypted sign-in cache only)
+//   reads_local_filesystem: SEND reads the body file
+//   sends_outbound_mail: SEND
 //   mutates_table_data: no
-//   mutates_remote: no
+//   mutates_remote: SEND (one mail, saved to Sent Items)
 //   personal_data: yes (own profile, calendar, mail headers and file names; printed, never stored)
 //
 // related:
@@ -76,7 +82,7 @@
 //   MOODLE
 //
 
-// AIF-199, slices S1-S3. Design and approved rulings M-a..M-l:
+// AIF-199, slices S1-S4. Design and approved rulings M-a..M-l:
 // docs/maintenance/X64BASE_M365_GRAPH_COMMAND_SCOPING_V1.md.
 //
 // SPLIT OF WORK (ruling M-c). OAuth -- device code, refresh, the encrypted
@@ -101,6 +107,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <cstdint>
 #include <cstdlib>
 #include <ctime>
 #include <filesystem>
@@ -114,6 +121,14 @@
 
 #ifndef _WIN32
 #  include <sys/wait.h>
+#else
+#  ifndef NOMINMAX
+#    define NOMINMAX
+#  endif
+#  ifndef WIN32_LEAN_AND_MEAN
+#    define WIN32_LEAN_AND_MEAN
+#  endif
+#  include <windows.h>
 #endif
 
 using xbase::DbArea;
@@ -129,13 +144,16 @@ constexpr const char* kScopeMe = "User.Read";
 constexpr const char* kScopeCal = "Calendars.Read";
 constexpr const char* kScopeMail = "Mail.Read";
 constexpr const char* kScopeFiles = "Files.Read";
+constexpr const char* kScopeSend = "Mail.Send";
+constexpr std::uintmax_t kSendMaxBody = 128 * 1024;
+constexpr std::size_t kSendMaxSubject = 255;
 constexpr int kMailDefaultTop = 10;
 constexpr int kMailMaxTop = 50;
 constexpr std::size_t kFilesMax = 500;
 
 // The words AUTH FOR and LIST accept, and the permission each one needs.
 struct Area { const char* word; const char* scope; };
-constexpr Area kAreas[] = {{"CAL", kScopeCal}, {"MAIL", kScopeMail}, {"FILES", kScopeFiles}};
+constexpr Area kAreas[] = {{"CAL", kScopeCal}, {"MAIL", kScopeMail}, {"FILES", kScopeFiles}, {"SEND", kScopeSend}};
 constexpr int kCalDefaultDays = 7;
 constexpr int kCalMaxDays = 31;
 constexpr std::size_t kCalMaxEvents = 200;
@@ -166,12 +184,13 @@ void usage()
         << "Usage:\n"
         << "  M365 USAGE\n"
         << "  M365 STATUS\n"
-        << "  M365 AUTH [FOR <CAL|MAIL|FILES> ...] [TENANT <common|organizations|consumers|tenant-id>]\n"
+        << "  M365 AUTH [FOR <CAL|MAIL|FILES|SEND> ...] [TENANT <common|organizations|consumers|tenant-id>]\n"
         << "  M365 LOGOUT\n"
         << "  M365 ME\n"
         << "  M365 LIST CAL [DAYS <n>]\n"
         << "  M365 LIST MAIL [TOP <n>]\n"
         << "  M365 LIST FILES [PATH <folder>]\n"
+        << "  M365 SEND FROM <body-file> [TO <address>] SUBJECT <text>\n"
         << "Examples:\n"
         << "  M365 STATUS\n"
         << "  M365 AUTH\n"
@@ -181,6 +200,8 @@ void usage()
         << "  M365 AUTH FOR MAIL FILES\n"
         << "  M365 LIST MAIL TOP 20\n"
         << "  M365 LIST FILES PATH Documents/School\n"
+        << "  M365 AUTH FOR SEND\n"
+        << "  M365 SEND FROM note.txt SUBJECT Test from DotTalk++\n"
         << "Notes:\n"
         << "  - USAGE and STATUS make no network request and never print a token.\n"
         << "  - AUTH prints a web address and a code; sign in there with your Microsoft account.\n"
@@ -191,7 +212,10 @@ void usage()
         << "  - Each LIST needs its own permission once: M365 AUTH FOR CAL, FOR MAIL or\n"
         << "    FOR FILES (or several: M365 AUTH FOR CAL MAIL FILES). Times are local.\n"
         << "  - LIST MAIL shows Inbox headers only (* = unread); bodies are never fetched.\n"
-        << "  - Experimental and read-only. Sending mail comes in a later slice.\n";
+        << "  - SEND needs Mail.Send (M365 AUTH FOR SEND). TO defaults to your own address;\n"
+        << "    SUBJECT reads to end of line. Plain text, body file at most 128 KB.\n"
+        << "    No SMTP fallback: use SMTP SEND for another account.\n"
+        << "  - Experimental.\n";
 }
 
 // ---------------------------------------------------------------------------
@@ -505,8 +529,8 @@ std::string graph_base()
 // One Graph GET with one retry after a 401 (token revoked or expired early).
 // `path_or_url` is a path under the Graph base, or a full @odata.nextLink,
 // which must itself start with the Graph base.
-bool graph_get(const std::string& what, const std::string& path_or_url, const std::string& scopes,
-               json& out, int& status)
+bool graph_call(const std::string& method, const std::string& what, const std::string& path_or_url,
+                const std::string& scopes, const std::string& body_json, json& out, int& status)
 {
     status = 0;
     const std::string base = graph_base();
@@ -525,7 +549,9 @@ bool graph_get(const std::string& what, const std::string& path_or_url, const st
         TokenSlot* slot = nullptr;
         if (!get_token(scopes, attempt > 0, why, slot)) { say(what + ": " + why); return false; }
         cli::net::HttpRequest req;
+        req.method = method;
         req.url = url;
+        if (!body_json.empty()) { req.body = body_json; req.content_type = "application/json"; }
         req.headers.push_back({"Authorization", "Bearer " + slot->token});
         req.headers.push_back({"Accept", "application/json"});
         cli::net::HttpResponse resp;
@@ -534,10 +560,11 @@ bool graph_get(const std::string& what, const std::string& path_or_url, const st
         std::fill(req.headers[0].value.begin(), req.headers[0].value.end(), '\0');
         if (!sent) { say(what + ": " + cli::net::redact(terr)); return false; }
         status = resp.status;
+        // A 401 means the request was not processed, so one retry is safe for POST too.
         if (resp.status == 401 && attempt == 0) { slot->wipe(); continue; }
 
         json body;
-        try { body = json::parse(resp.body); } catch (const std::exception&) { body = json(); }
+        try { body = resp.body.empty() ? json() : json::parse(resp.body); } catch (const std::exception&) { body = json(); }
         if (resp.ok()) { out = std::move(body); return true; }
 
         std::string code, msg;
@@ -559,6 +586,12 @@ bool graph_get(const std::string& what, const std::string& path_or_url, const st
         return false;
     }
     return false;
+}
+
+bool graph_get(const std::string& what, const std::string& path_or_url, const std::string& scopes,
+               json& out, int& status)
+{
+    return graph_call("GET", what, path_or_url, scopes, std::string(), out, status);
 }
 
 std::string jstr(const json& o, const char* key)
@@ -1047,6 +1080,147 @@ void do_list_files(std::istringstream& S)
     }
 }
 
+// One address: local@domain, no spaces, commas or semicolons (one recipient
+// only), at most 254 characters.
+bool plausible_address(const std::string& a)
+{
+    if (a.empty() || a.size() > 254) return false;
+    const auto at = a.find('@');
+    if (at == std::string::npos || at == 0 || at + 1 >= a.size() || a.find('@', at + 1) != std::string::npos)
+        return false;
+    for (unsigned char c : a)
+        if (c <= 0x20 || c == 0x7f || c == ',' || c == ';' || c == '<' || c == '>' || c == '"') return false;
+    return a.find('.', at) != std::string::npos;
+}
+
+bool valid_utf8(const std::string& s)
+{
+    std::size_t i = 0;
+    while (i < s.size()) {
+        const unsigned char c = static_cast<unsigned char>(s[i]);
+        // Continuation bytes this lead byte needs; 4 marks an invalid lead.
+        const std::size_t n = c < 0x80 ? 0 : (c >> 5) == 0x6 ? 1 : (c >> 4) == 0xE ? 2 : (c >> 3) == 0x1E ? 3 : 4;
+        if (n == 4 || i + n >= s.size() + (n == 0 ? 1 : 0)) return false;
+        for (std::size_t k = 1; k <= n; ++k)
+            if ((static_cast<unsigned char>(s[i + k]) & 0xC0) != 0x80) return false;
+        i += n + 1;
+    }
+    return true;
+}
+
+// House rule MW1: narrow text on Windows is the Windows code page. A body file
+// that is not UTF-8 is read as the ANSI code page there; elsewhere bad bytes
+// are replaced (U+FFFD) when the JSON is written.
+bool ansi_to_utf8(std::string& s)
+{
+#ifdef _WIN32
+    if (s.empty()) return true;
+    const int wn = MultiByteToWideChar(CP_ACP, 0, s.data(), static_cast<int>(s.size()), nullptr, 0);
+    if (wn <= 0) return false;
+    std::wstring w(static_cast<std::size_t>(wn), L'\0');
+    MultiByteToWideChar(CP_ACP, 0, s.data(), static_cast<int>(s.size()), &w[0], wn);
+    const int un = WideCharToMultiByte(CP_UTF8, 0, w.data(), wn, nullptr, 0, nullptr, nullptr);
+    if (un <= 0) return false;
+    std::string u(static_cast<std::size_t>(un), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w.data(), wn, &u[0], un, nullptr, nullptr);
+    s.swap(u);
+    return true;
+#else
+    (void)s;
+    return false;
+#endif
+}
+
+void do_send(std::istringstream& S)
+{
+    std::string body_file, to, subject, tok;
+    while (S >> tok) {
+        const std::string key = upper(tok);
+        if (key == "FROM") {
+            if (!(S >> body_file)) { say("SEND: FROM expects a file path"); return; }
+            continue;
+        }
+        if (key == "TO") {
+            if (!(S >> to)) { say("SEND: TO expects one address"); return; }
+            continue;
+        }
+        if (key == "SUBJECT") {
+            std::getline(S, subject);
+            const auto b = subject.find_first_not_of(" \t");
+            subject = b == std::string::npos ? std::string() : subject.substr(b);
+            while (!subject.empty() && (subject.back() == ' ' || subject.back() == '\r')) subject.pop_back();
+            break;
+        }
+        say("SEND: unexpected '" + tok + "'");
+        usage();
+        return;
+    }
+    if (body_file.empty()) { say("SEND: needs FROM <body-file>"); return; }
+    if (subject.empty()) { say("SEND: needs SUBJECT <text> (last, reads to end of line)"); return; }
+    for (unsigned char c : subject)
+        if (c < 0x20 || c == 0x7f) { say("SEND: SUBJECT contains a control character"); return; }
+    if (subject.size() > kSendMaxSubject) { say("SEND: SUBJECT is longer than 255 characters"); return; }
+    if (!to.empty() && !plausible_address(to)) { say("SEND: '" + to + "' is not one plausible address"); return; }
+
+    std::error_code ec;
+    const fs::path bp(body_file);
+    if (!fs::is_regular_file(bp, ec)) { say("SEND: body file not found: " + body_file); return; }
+    const auto bytes = fs::file_size(bp, ec);
+    if (ec) { say("SEND: cannot read body file: " + body_file); return; }
+    if (bytes > kSendMaxBody) { say("SEND: body file is larger than 128 KB"); return; }
+    std::string body;
+    {
+        std::ifstream in(bp, std::ios::binary);
+        if (!in) { say("SEND: cannot read body file: " + body_file); return; }
+        std::ostringstream ss;
+        ss << in.rdbuf();
+        body = ss.str();
+    }
+    if (body.find('\0') != std::string::npos) { say("SEND: the body file is not plain text"); return; }
+    if (body.size() >= 3 && static_cast<unsigned char>(body[0]) == 0xEF &&
+        static_cast<unsigned char>(body[1]) == 0xBB && static_cast<unsigned char>(body[2]) == 0xBF)
+        body.erase(0, 3);
+    std::string note;
+    if (!valid_utf8(body)) note = ansi_to_utf8(body) ? " (read as the Windows code page)" : " (bytes that are not UTF-8 were replaced)";
+    if (!valid_utf8(subject) && !ansi_to_utf8(subject)) {
+        say("SEND: SUBJECT is not valid text");
+        return;
+    }
+
+    if (!network_ok("SEND")) return;
+
+    // TO defaults to the signed-in account's own address, read from Graph so
+    // that "send to myself" never needs the address typed.
+    int status = 0;
+    if (to.empty()) {
+        json me;
+        if (!graph_get("SEND", "/me?$select=mail,userPrincipalName", kScopeMe, me, status)) return;
+        to = jstr(me, "mail");
+        if (to.empty()) to = jstr(me, "userPrincipalName");
+        if (!plausible_address(to)) { say("SEND: could not find your own address; give TO <address>"); return; }
+    }
+
+    json msg;
+    msg["message"]["subject"] = subject;
+    msg["message"]["body"]["contentType"] = "Text";
+    msg["message"]["body"]["content"] = body;
+    msg["message"]["toRecipients"] = json::array({json{{"emailAddress", json{{"address", to}}}}});
+    msg["saveToSentItems"] = true;
+    // Invalid UTF-8 in the file is replaced rather than refused, so a
+    // Windows code-page file still sends; the replacement shows as U+FFFD.
+    const std::string payload = msg.dump(-1, ' ', false, json::error_handler_t::replace);
+
+    json reply;
+    const bool ok = graph_call("POST", "SEND", "/me/sendMail", kScopeSend, payload, reply, status);
+    record("SEND", status, ok ? "accepted" : "failed");
+    if (!ok) {
+        say("SEND: not sent. No fallback is tried; SMTP SEND can send through a configured mail server instead.");
+        return;
+    }
+    say("SEND: accepted by Microsoft (HTTP " + std::to_string(status) + "): '" + one_line(subject, 60) + "' to " + to +
+        ", " + std::to_string(body.size()) + " bytes" + note + "; a copy is in Sent Items");
+}
+
 void do_list(std::istringstream& S)
 {
     std::string what;
@@ -1072,6 +1246,7 @@ void cmd_M365(DbArea&, std::istringstream& S)
     if (sub == "LOGOUT") { do_logout(); return; }
     if (sub == "ME" || sub == "WHOAMI") { do_me(); return; }
     if (sub == "LIST") { do_list(S); return; }
+    if (sub == "SEND") { do_send(S); return; }
 
     say("unknown verb '" + sub + "'");
     usage();
