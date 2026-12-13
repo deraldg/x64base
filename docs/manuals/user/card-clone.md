@@ -33,7 +33,12 @@ its own data root and its own identity catalog.
 
 ## Expected layout
 
-`make_venv.ps1` expects vcpkg to sit beside the clone on the same card:
+`make_venv.ps1` builds `.venv312` on python.org Python 3.12 when the machine
+has it (the house standard since 2026-12-13; install with
+`winget install --id Python.Python.3.12 --scope user --source winget`). When
+it does not, it falls back, with a warning, to vcpkg's python beside the clone
+on the same card. That fallback has no `python3.dll`, so packages built for the
+stable ABI (cryptography, the LTI tool) will not import under it.
 
 ```
 <card>:\
@@ -184,9 +189,12 @@ cd (git rev-parse --show-toplevel); git ls-files dottalkpp/data/metadata/identit
 - **`ModuleNotFoundError: yaml`.** The tool ran under the wrong Python, or the
   venv still points at an old drive letter. Rerun `.\make_venv.ps1` and call
   tools through `$py12`.
-- **"vcpkg python not found".** `make_venv.ps1` looks for
-  `<card>\vcpkg\installed\x64-windows\tools\python3\python.exe`. vcpkg is not
-  beside the clone, or its packages were never installed.
+- **"No standard Python 3.12 found and no vcpkg python3 fallback".** Install
+  python.org 3.12 (the winget line above), or put vcpkg beside the clone with
+  `<card>\vcpkg\installed\x64-windows\tools\python3\python.exe` populated.
+- **`DLL load failed while importing _rust`** (or another `.pyd`). The venv
+  sits on the vcpkg fallback. Install python.org 3.12 and rerun
+  `.\make_venv.ps1`, then `.\build_pydottalk.ps1`.
 - **The exe fails to load a DLL** (`lmdb.dll`, `sqlite3.dll`, `tvision.dll`).
   Build with a vcpkg preset first so `vcpkg_installed` is populated;
   `datarun.ps1` stages those DLLs beside the exe.

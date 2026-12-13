@@ -165,9 +165,12 @@ handoff (AIF-057)".
 - No em-dashes in scripts or docs; use `--` / `->`. The tree is cross-platform and a stray
   em-dash has broken a PowerShell script. Fix: `python tools/staging/ascii_normalize.py --apply FILE`.
 - **Python 3.12 host tools** (`tools/fullstack_docs/**`, anything importing yaml) run under the
-  repo venv `.venv312` via `$py12 = Join-Path (git rev-parse --show-toplevel) '.venv312\Scripts\python.exe'`. NOT `py -3.12`
-  (not installed) and NOT the vcpkg python (minimal, no PyYAML -> `ModuleNotFoundError: yaml`).
-  Recipes + the vcpkg-vs-venv rationale: the full-stack flush cookbook interpreters note.
+  repo venv `.venv312` via `$py12 = Join-Path (git rev-parse --show-toplevel) '.venv312\Scripts\python.exe'`. NOT a bare
+  `py`/`python` and NOT the vcpkg python (minimal, no PyYAML -> `ModuleNotFoundError: yaml`).
+  House rule (owner 2026-12-13, "standardize"): one minor version, 3.12, on Windows and WSL;
+  `make_venv.ps1` builds `.venv312` on python.org 3.12 (vcpkg python only as a loud fallback: it
+  lacks `python3.dll`, so abi3 wheels such as cryptography fail to import). Measure the base:
+  `.venv312\pyvenv.cfg` `home =`. Recipes: the full-stack flush cookbook interpreters note.
 - **Every runnable block establishes its own environment.** Added 2026-09-25 after four round
   trips lost to blocks that assumed one. A block a reader pastes hours later, into a shell whose
   state nobody recorded, has to stand alone:
