@@ -306,9 +306,12 @@ would need a new container or posture version, and M-B waits for benchmarks.
   2026-12-13 PT, run by the owner): REGRESSION CURATED SUITE under
   `DOTTALK_INDEX_ENGINE=BPTREE` read 39 passed, 0 failed, VERDICT PASS. So the
   whole default suite is green with every CNX index on the tree. Not recorded:
-  the build stamp (not in the pasted lines) and the five single-spec verdicts
-  (CNXENGINE and the CNX specs), because the filter used looked for VERDICT
-  lines and a single REGRESSION RUN prints `<SPEC>: PASS` or `: FAIL` instead.
+  the build stamp (not in the pasted lines).
+- Same Grimwood check, single REGRESSION RUN under BPTREE, from specs.log:
+  CNXENGINE PASS (4 markers), CNX_VDISK PASS (6), CNX_SEEK PASS (12 markers
+  + 3 INDEXSEEK lines), CNX_ADDTAG PASS (7), IDXORACLE PASS (4 algorithms x
+  9 tags, STD/BUBBLE/STABLE/BPTREE all match CNX). L3 catalog isolation 6/6
+  around every spec. (A single run prints `<SPEC>: PASS`, not VERDICT.)
 
 ## 9. B-k as built: INDEXBENCH, IDXBENCH and the lesson (2026-12-13)
 
