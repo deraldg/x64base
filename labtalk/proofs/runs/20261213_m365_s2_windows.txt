@@ -1,0 +1,50 @@
+M365 S2 (AUTH FOR CAL, LIST CAL) -- Windows live proof, 2026-12-13 PT
+Lane AIF-199. Run by the owner on Grimwood.
+Build: Debug, worktree D:\code\ccode_m365check detached at 29b29afa5 (development after PRs 118 and 136),
+       built with cmake --preset pro-md and --target dottalkpp; run with .\datarun.ps1.
+Env: DOTTALK_ALLOW_HOST_COMMANDS=1, DOTTALK_ALLOW_NETWORK=1,
+     DOTTALK_M365_PYTHON=D:\code\ccode\.venv312\Scripts\python.exe
+Account: the owner's personal Microsoft account (same one as the S1 proof).
+
+Redaction: the account name, the one-time device codes, and every event title,
+location, date and time are replaced. Personal calendar data stays out of the tree.
+The structure of each line is kept as printed.
+
+== Transcript (redacted) ==
+. user login member.derald
+Password:
+USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. m365 auth for cal
+To sign in, use a web browser to open the page https://login.microsoft.com/device and enter the code [code] to authenticate.
+m365_token: unexpected error: ConnectionError: ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))
+M365 AUTH: the helper failed (exit 1); see the message above
+. m365 auth for cal
+To sign in, use a web browser to open the page https://login.microsoft.com/device and enter the code [code] to authenticate.
+m365_token: signed in as [account]
+M365 AUTH: signed in. Try M365 ME.
+. m365 list cal
+M365 LIST CAL: 3 event(s) in the next 7 day(s), local time
+  [Day] [MM-DD]  [hh:mm-hh:mm]  [event A]  ([location A])
+  [Day] [MM-DD]  [hh:mm-hh:mm]  [event B]  ([location B])
+  [Day] [MM-DD]  [hh:mm-hh:mm]  [event B]  ([location B])
+.
+
+== What this proves ==
+- Incremental consent: AUTH FOR CAL added Calendars.Read to the existing sign-in on a
+  personal account (no admin approval needed).
+- LIST CAL read /me/calendarView live through Graph, printed local times and locations.
+
+== Findings ==
+1. The first AUTH FOR CAL lost its connection while the helper was polling for the
+   device code (requests ConnectionError / RemoteDisconnected) and gave up with exit 1.
+   The retry worked. Fix in the same PR as this file: the helper resumes polling with
+   the same device code up to 3 times while the code is still valid, and a dropped
+   connection outside the poll now says "could not reach Microsoft ... try again"
+   instead of "unexpected error".
+2. Rows 2 and 3 are identical (same title, time and location). LIST CAL prints every
+   instance Graph returns and does not merge look-alikes, so these are most likely two
+   separate entries in the calendar (for example an emailed invite plus a copy). Owner
+   to confirm in Outlook; if Graph ever returns the same event id twice, that would be a
+   paging bug to fix.
+3. Cosmetic: a location whose own text is wrapped in parentheses prints with double
+   parentheses. Left as printed.
