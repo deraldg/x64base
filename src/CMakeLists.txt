@@ -468,6 +468,12 @@ endif()
 # interactive index command surface is disabled.
 find_package(unofficial-lmdb CONFIG REQUIRED)
 target_link_libraries(dottalkpp PRIVATE unofficial::lmdb::lmdb)
+
+# AIF-197 S0: cli::net::http_request (src/cli/net/http_client.cpp) backs WEB,
+# MOODLE and M365. Windows uses WinHTTP. Elsewhere libcurl is optional: found
+# -> DOTTALK_HAVE_CURL; not found -> the network verbs say "no HTTP support".
+include("${CMAKE_SOURCE_DIR}/cmake/X64baseHttpClient.cmake")
+x64base_link_http_client(dottalkpp)
 if (NOT DOTTALK_HAS_XINDEX)
   target_link_libraries(dottalkpp PRIVATE dottalk_inx_payload)
 endif()
@@ -742,6 +748,18 @@ if (BUILD_TESTING AND TARGET xbase)
     ${CMAKE_SOURCE_DIR}/src
     ${CMAKE_SOURCE_DIR}/src/cli)
   add_test(NAME dottalkpp_table_state_store_test COMMAND dottalkpp_table_state_store_test)
+endif()
+# AIF-197 S0: the shared HTTP client's portable half (URL cracking with the
+# query string kept, loopback test, credential redaction). No network unless
+# DOTTALK_HTTP_TEST_URL is set.
+if (BUILD_TESTING)
+  add_executable(dottalkpp_http_client_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_http_client.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/net/http_client.cpp)
+  target_include_directories(dottalkpp_http_client_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+  target_compile_features(dottalkpp_http_client_test PRIVATE cxx_std_17)
+  x64base_link_http_client(dottalkpp_http_client_test)
+  add_test(NAME dottalkpp_http_client_test COMMAND dottalkpp_http_client_test)
 endif()
 # AIF-186 (rulings M-a2, M-b): the generated on-disk format codecs.
 #   *_codec_dbf_header_test : byte literals, so it proves little-endian output

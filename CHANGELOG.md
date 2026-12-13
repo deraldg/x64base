@@ -2,6 +2,23 @@
 
 This project follows a lightweight form of Keep a Changelog.
 
+## Unreleased
+
+### Breaking change
+
+- `WEB GET`, `WEB HEAD` and `WEB FETCH` now refuse to run unless both
+  `DOTTALK_ALLOW_HOST_COMMANDS=1` and `DOTTALK_ALLOW_NETWORK=1` are set, like
+  every other command that reaches the network. The refusal says
+  `network is off`. `WEB OPEN`, `LAUNCH`, `DEFAULT` and `RETRO` are unchanged.
+  (AIF-197 S0; M365 ruling M-k.)
+
+### Changed
+
+- `WEB` uses the shared HTTP client (`src/cli/net/http_client.*`). An HTTP
+  error now shows the server's error body, `WEB HEAD` prints the response
+  headers, `WEB FETCH` writes nothing on an HTTP error, query strings are kept,
+  and Linux builds with libcurl can run `WEB GET/HEAD/FETCH`.
+
 ## 1.3.0-beta (beta 1.d) -- 2026-12-06
 
 Fix release. `CONTINUE` after `LOCATE`, `LOCATE` under an order,
