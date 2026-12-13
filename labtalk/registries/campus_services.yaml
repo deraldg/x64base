@@ -55,6 +55,40 @@ campus_services:
       Containers stop when WSL idles out, which is why start keeps a shell
       attached. First 'up' needs WSL egress for the image pulls (NET EGRESS).
 
+  - id: campus.svc.canvas_sandbox
+    name: Canvas sandbox (LMS building)
+    kind: campus_service
+    building: lms
+    lane: AIF-198
+    project: project.x64base.runtime
+    status: candidate
+    listen: 127.0.0.1:8791
+    probe:
+      http_path: /login/canvas
+      expect_status: 200
+    runs_in: wsl_docker
+    keepalive: true
+    start:
+      windows: [wsl.exe, -e, bash, -lc, "cd '{repo_wsl}' && bash labtalk/canvas/sandbox/canvas_sandbox.sh up && echo 'canvas sandbox up; keep this window open' && exec sleep infinity"]
+      wsl: [bash, labtalk/canvas/sandbox/canvas_sandbox.sh, up]
+    stop:
+      windows: [wsl.exe, -e, bash, -lc, "cd '{repo_wsl}' && bash labtalk/canvas/sandbox/canvas_sandbox.sh stop"]
+      wsl: [bash, labtalk/canvas/sandbox/canvas_sandbox.sh, stop]
+    status_command:
+      wsl: [bash, labtalk/canvas/sandbox/canvas_sandbox.sh, status]
+    credential_location: "WSL ~/.x64base/canvas-sandbox/ (admin.pass); WSL ~/.local/share/x64base/canvas/ and Windows %LOCALAPPDATA%\\x64base\\canvas\\ (fake student's API token)"
+    data: fake courses CNV101 and CNV103 and three fake users only; never real student data
+    docs:
+      - canvas/sandbox/README.md
+      - lms/README.md
+      - ../docs/maintenance/CANVAS_COMMAND_SCOPING_V1.md
+    notes: >
+      canvas-lms (Instructure, AGPL-3.0) from the 2019 instructure/canvas-lms:stable
+      image, pinned by digest (owner choice 2026-12-13: the current canvas-lms build
+      comes later as its own slice). Needs the jobs (delayed_job) container or
+      students see no assignments. First 'up' needs WSL egress for the image pulls
+      (NET EGRESS); containers stop when WSL idles out.
+
   - id: campus.svc.bbs_daemon
     name: BBS agent-server daemon (dottalk_bbsd)
     kind: campus_service

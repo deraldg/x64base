@@ -67,6 +67,10 @@ bundles, `SET INDEXTXN` ON by default, and the entries below.
   it waits (Retry-After, else 1-2-4-8 s) and retries up to 4 times. Over
   several courses, one that refuses a part (401/403/404) is skipped with a
   note. (AIF-198 C2a.)
+- Canvas test site for developers: `labtalk/canvas/sandbox/canvas_sandbox.sh`
+  runs Instructure's canvas-lms image (2019 build, pinned) on 127.0.0.1:8791
+  with fake courses and users, and writes a fake student's token outside the
+  repo. Registered on the campus spine as `canvas_sandbox`. (AIF-198 C2b.)
 
 ### Removed
 
@@ -76,6 +80,9 @@ bundles, `SET INDEXTXN` ON by default, and the entries below.
 
 ### Fixed
 
+- `CANVAS TOKEN SET` refused tokens without a `<digits>~` prefix, which
+  older Canvas sites (and the sandbox image) issue. The prefix is now
+  optional. (AIF-198 C2b.)
 - `MOODLE TOKEN SET` (and now `CANVAS TOKEN SET`) inside a `--script` run on a
   real console read the NEXT SCRIPT LINE as the token, because `--script`
   swaps `std::cin` for the script file while fd 0 stays a terminal. The shared
