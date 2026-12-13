@@ -97,6 +97,7 @@ lms_interfaces:
     live_delivery: false
     grades: false
     proof: proofs/runs/20261213_092346_lti_l1_core_launch_cloud.txt
+    proof_host: proofs/runs/20261213_103937_lti_l1_grimwood_launch.txt
     notes: >
       LTI 1.3 tool, launch only (OIDC login, signed id_token, JWKS). Stores
       only opaque ids (no names or email). Nonces are single-use on the
