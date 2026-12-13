@@ -394,5 +394,9 @@ connectors, one row in the website matrix (tag: manual), CMDHELPCHK picks up the
   consent hint. This also covers the two S2 paths that were only code-reviewed (403 and the
   off-base next link).
 - Proof: `labtalk/proofs/runs/20261213_m365_s3_cloud.txt` (Linux, fake Graph). Live check on
-  Grimwood next. School accounts: ON HOLD until the owner has the school's permission to try one;
+  Grimwood next (done, below). School accounts: ON HOLD until the owner has the school's permission to try one;
   Mail.Read and Files.Read are expected to need the school admin's approval (section 10).
+- Windows proof (2026-12-13 PT, owner on Grimwood, ddbcdf13 Debug): AUTH FOR MAIL FILES granted
+  both scopes in one sign-in; LIST MAIL listed 10 Inbox headers and LIST FILES 93 OneDrive items;
+  `labtalk/proofs/runs/20261213_m365_s3_windows.txt` (counts and line shapes only). Cosmetic fix
+  from it: the folder item count moved out of the size column to "(n items)" after the name.

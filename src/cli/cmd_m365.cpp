@@ -1032,16 +1032,17 @@ void do_list_files(std::istringstream& S)
         std::tm mt{};
         std::string when = "(no date)       ";
         if (parse_graph_time(jstr(it, "lastModifiedDateTime"), mt)) when = fmt(local_tm(utc_to_time_t(mt)), "%Y-%m-%d %H:%M");
-        std::string size;
+        std::string size, count;
         if (it.contains("folder") && it["folder"].is_object()) {
             size = "<DIR>";
             if (it["folder"].contains("childCount") && it["folder"]["childCount"].is_number())
-                size += " " + std::to_string(it["folder"]["childCount"].get<long long>());
+                count = "  (" + std::to_string(it["folder"]["childCount"].get<long long>()) + " items)";
         } else if (it.contains("size") && it["size"].is_number()) {
             size = human_size(it["size"].get<double>());
         }
         std::ostringstream line;
-        line << "  " << when << "  " << std::right << std::setw(10) << size << "  " << one_line(jstr(it, "name"), 80);
+        line << "  " << when << "  " << std::right << std::setw(10) << size << "  " << one_line(jstr(it, "name"), 80)
+             << count;
         std::cout << line.str() << "\n";
     }
 }

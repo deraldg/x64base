@@ -40,7 +40,8 @@ bundles, `SET INDEXTXN` ON by default, and the entries below.
   default, up to 50; bodies are never fetched) and one OneDrive folder
   (folders first, up to 500 items). Grant each permission once with
   `M365 AUTH FOR MAIL` (Mail.Read) or `M365 AUTH FOR FILES` (Files.Read);
-  `FOR` takes several words, e.g. `M365 AUTH FOR CAL MAIL FILES`. (AIF-199 S3.)
+  `FOR` takes several words, e.g. `M365 AUTH FOR CAL MAIL FILES`. A folder's
+  item count shows after its name as `(n items)`. (AIF-199 S3.)
 - `CANVAS` (experimental, DEVELOPMENT build; slice C1): the local verbs of a
   read-only Canvas LMS connector. `USAGE`, `STATUS`, `SITE`, `TOKEN SET/CLEAR`
   (no-echo prompt, then the token's expiry date), `ENDPOINTS` (the GET calls
