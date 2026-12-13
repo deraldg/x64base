@@ -484,6 +484,13 @@ def worst(sevs) -> str:
     return w
 
 
+def check_glossary(root: Path) -> tuple[str, float, str, list[dict]]:
+    spec = importlib.util.spec_from_file_location("glossary_audit", HERE / "glossary_audit.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.check(root)
+
+
 def check_schemas(root: Path) -> tuple[str, float, str, list[dict]]:
     spec = importlib.util.spec_from_file_location("schema_audit", HERE / "schema_audit.py")
     mod = importlib.util.module_from_spec(spec)
@@ -494,6 +501,7 @@ def check_schemas(root: Path) -> tuple[str, float, str, list[dict]]:
 CHECKS = {
     "PASS.WATCH": lambda root, now: check_watch(now),
     "PASS.SCHEMA.CHECK": lambda root, now: check_schemas(root),
+    "PASS.GLOSSARY.CHECK": lambda root, now: check_glossary(root),
     "PASS.OPENITEMS": lambda root, now: check_open_items(root, now.astimezone().date()),
 }
 
