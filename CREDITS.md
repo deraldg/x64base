@@ -16,7 +16,8 @@ Recording influence honestly costs nothing and keeps the record true.
 ## Maintainer / owner
 
 **Derald Grimwood** (`member.derald`) -- owner, architect, sole committer. Authority for every change
-in this repository rests here.
+in this repository rests here. The conversational surface of the system (the AI-BBS lane, AIF-052..057:
+`BBS CHAT`, The Lounge, the guestbook, and ultimately `board.worklog`) is Derald's idea and work.
 
 ## Contributors
 
@@ -29,14 +30,14 @@ than their footprint suggests: the isolated local model is what makes `CHAT` ans
 isolation, not an air-gap) -- and
 GPTbase established the "ask the project expert" front-end pattern. Both are documented in
 `docs/ai-friendly/AI_ROLES_TAXONOMY_V1.md`, where they are named as distinct roles precisely because
-neither is an agent.
+neither is an agent. Nathaniel A. Strickland is also a permanent beta tester on the x64base BBS.
 
-**Nathaniel L. Grimwood** -- the **chat idea**.
+**Nathaniel L. "Nate" Grimwood** -- inspired the **SelfDoc / MDO concept**.
 
-The concept that the system should have a conversational surface at all. That idea became the AI-BBS
-lane (AIF-052..057): `BBS CHAT`, The Lounge, the guestbook, and ultimately `board.worklog`, the
-handoff drop-point that lets agency survive a session ending. A large part of the 2026-07-25 build
-descends from it.
+The idea that the source should document itself: `@dottalk.usage` / `@dottalk.contract` SelfDoc
+contracts in the code, harvested and organized (MDO) into the manuals and the website, so the
+documentation is built from the same tree it describes. Also gave advice and guidance on AI use
+during the LabTalk/x64base work, and is a permanent beta tester on the x64base BBS.
 
 ---
 
