@@ -118,13 +118,15 @@ into a gate (section 7, ruling M-e).
 | `endian/x64-memo` | x64 memo slot M(8) (record views, PACK); DTX file header and object header | `dtx.json` | 0acb707ca |
 | `endian/cdx-house` | house CDX container: file header, table bind, tag directory (RUN8 blocks were already explicit LE) | `cdx.json` | PR 95 |
 | `endian/cnx-house` | house CNX container: file header, tag directory; alignment hole now written as zero (was stack residue) | `cnx.json` | PR 106 |
-| `endian/local-index` | local index stub, SCX and SIX: file header (with fingerprint), tag descriptor, entry key length and recno. Measured: an SCX written by the s390x build under qemu is byte-identical to the Windows one | `local_index.json` | this branch |
+| `endian/dbt-seed` | dBASE DBT seed: next-free-block number (the help DBF writers were already moved onto the codec by `endian/dbf-header`) | none (one u32) | PR 124 |
+| `endian/local-index` | local index stub, SCX and SIX: file header (with fingerprint), tag descriptor, entry key length and recno. Measured: an SCX written by the s390x build under qemu is byte-identical to the Windows one | `local_index.json` | PR 127 |
+| `endian/bptree-xidx` | XIDX save file of the map-backed B+tree backend: count, key length, recno (no caller constructs this backend today) | none (u32 only) | PR 128 |
 
 `include/memo/memo64.hpp` declares memo structs that nothing in the tree
 includes; it is dead and was left alone.
 
-Still to do, from the table above: bptree XIDX, the dBASE DBT seed (PR 124). The help/metadata
-DBF writers were already moved onto the codec by `endian/dbf-header`.
+Nothing left from the table above: every writer it lists now goes through an explicit
+little-endian codec. The help/metadata DBF writers were moved onto it by `endian/dbf-header`.
 
 **Count, rounded.** About **60 call sites in about 20 files** need a codec,
 behind **17 packed structs**. Concentrated, not scattered: `include/xbase_vfp.hpp`,
