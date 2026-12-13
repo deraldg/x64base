@@ -1,0 +1,213 @@
+AIF-198 C0 (shared LMS core) MOODLE parity proof -- cloud container, Linux, g++ 13.3.0, libcurl 8.5.0
+date (PT): 2026-12-12; branch claude/aif-198-c0-lms-core vs development 15b0460c (PR 111 merge)
+sandbox: moodle-docker MOODLE_503_STABLE at http://localhost:8000, user lti_student1, service x64base_readonly; token never printed
+method: the same three scripts run by the development build (before) and the C0 build (after) over a fresh
+scratch root each time; output compared with times masked as <STAMP>; table files compared byte by byte.
+
+== result ==
+console output: IDENTICAL (diff of 212 lines, before vs after: no difference)
+MDLASSIGN.dbf: 2 differing byte(s), all inside PULLED_AT (time of day of the pull)
+MDLCOURSE.dbf: 2 differing byte(s), all inside PULLED_AT (time of day of the pull)
+MDLEVENT.dbf: 2 differing byte(s), all inside PULLED_AT (time of day of the pull)
+MDLGRADE.dbf: 4 differing byte(s), all inside PULLED_AT (time of day of the pull)
+MDLMODULE.dbf: 4 differing byte(s), all inside PULLED_AT (time of day of the pull)
+MDLSECTION.dbf: 4 differing byte(s), all inside PULLED_AT (time of day of the pull)
+MDLSITE.dbf: 2 differing byte(s), all inside PULLED_AT (time of day of the pull)
+MDLSUBMIT.dbf: 2 differing byte(s), all inside PULLED_AT (time of day of the pull)
+
+== scripts ==
+-- a_owner.dts
+USER LOGIN member.derald
+MOODLE SITE http://localhost:8000
+MOODLE STATUS
+MOODLE PROBE
+MOODLE PULL
+MOODLE CONTENTS 2
+MOODLE SUBMISSION 1
+MOODLE CALL core_calendar_create_calendar_events
+MOODLE CALL core_course_get_courses_by_field
+MOODLE CALL core_enrol_get_users_courses userid=4 TO tmp/courses.json
+MOODLE STATUS
+MOODLE OUTBOX
+MOODLE USAGE
+MOODLE SITE http://example.com
+MOODLE SITE ftp://example.com
+MOODLE SITE http://localhost:8000
+MOODLE TOKEN SET abc123
+MOODLE TOKEN SET
+MOODLE TOKEN BOGUS
+MOODLE CALL mod_assign_view_grading_table
+MOODLE CALENDAR DAYS 0
+MOODLE CONTENTS abc
+MOODLE GRADES x
+MOODLE BOGUSVERB
+USER AS member.ai.claude.cowork
+MOODLE PROBE
+MOODLE SITE http://localhost:8000
+MOODLE TOKEN CLEAR
+MOODLE OUTBOX
+-- b_netoff.dts
+USER LOGIN member.derald
+MOODLE PROBE
+MOODLE STATUS
+-- c_tables.dts
+USE lms/moodle/localhost-8000/MDLGRADE
+COUNT
+USE lms/moodle/localhost-8000/MDLCOURSE
+COUNT
+USE lms/moodle/localhost-8000/MDLEVENT
+COUNT
+
+== output after C0 (times masked) ==
+== A owner, network on ==
+INIT: Paths
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. MOODLE SITE: http://localhost:8000 (localhost-8000)
+. MOODLE STATUS
+  site        : http://localhost:8000  (localhost-8000)
+  token       : present (plain file; local sandbox)
+  token file  : ~/.local/share/x64base/moodle/localhost-8000.token
+  tables      : <scratch>/data/lms/moodle/localhost-8000
+  network     : on
+  identity    : member.derald -- may use network verbs
+  http client : libcurl
+  outbox      : <scratch-parent>/labtalk/lms/queue/outbox
+. MOODLE PROBE: x64base LTI sandbox (Moodle 5.3.2+ (Build: 20261208)) as lti_student1, user id 4, 7 function(s) allowed
+MOODLE PROBE: wrote MDLSITE in <scratch>/data/lms/moodle/localhost-8000
+. MOODLE PROBE: x64base LTI sandbox (Moodle 5.3.2+ (Build: 20261208)) as lti_student1, user id 4, 7 function(s) allowed
+MOODLE PROBE: wrote MDLSITE in <scratch>/data/lms/moodle/localhost-8000
+MOODLE COURSES: 1 course(s) -> MDLCOURSE
+  2  LTI101  LTI 101 -- x64base tool sandbox
+MOODLE ASSIGNMENTS: 1 assignment(s) -> MDLASSIGN
+  1  due 2026-12-20 04:04 UTC  Lab 1 -- Database literacy (sandbox)
+MOODLE GRADES: 2 grade item(s) from 1 course(s) -> MDLGRADE
+  2  Lab 1 -- Database literacy (sandbox)  87.00
+MOODLE CALENDAR: 1 event(s) in the next 30 day(s) -> MDLEVENT
+  2026-12-20 04:04 UTC  Lab 1 -- Database literacy (sandbox) is due
+MOODLE PULL: 5 of 5 step(s) done; tables in <scratch>/data/lms/moodle/localhost-8000
+. MOODLE CONTENTS: course 2: 2 section(s) -> MDLSECTION, 2 module(s) -> MDLMODULE
+  1  forum  Announcements
+  2  assign  Lab 1 -- Database literacy (sandbox)
+. MOODLE SUBMISSION: assignment 1: new, grading graded, grade 87.00 / 100.00 -> MDLSUBMIT
+. MOODLE CALL: refused 'core_calendar_create_calendar_events' -- only read functions (names with _get_ or _search_, not _view_) in this phase
+. MOODLE CALL: accessexception: Access control exception (Access to the function core_course_get_courses_by_field() is not allowed. There could be multiple reasons for this: 1. The service linked to the user token does not contain the function. 2. The service is user-restricted and the user is not listed. 3. The service is IP-rest -- the token's service does not allow this function
+. MOODLE CALL: wrote 900 byte(s) to tmp/courses.json
+. MOODLE STATUS
+  site        : http://localhost:8000  (localhost-8000)
+  token       : present (plain file; local sandbox)
+  token file  : ~/.local/share/x64base/moodle/localhost-8000.token
+  tables      : <scratch>/data/lms/moodle/localhost-8000
+                MDLSITE (1383 bytes)
+                MDLCOURSE (1155 bytes)
+                MDLSECTION (1196 bytes)
+                MDLMODULE (1970 bytes)
+                MDLASSIGN (1067 bytes)
+                MDLSUBMIT (720 bytes)
+                MDLGRADE (2395 bytes)
+                MDLEVENT (1434 bytes)
+  network     : on
+  identity    : member.derald -- may use network verbs
+  http client : libcurl
+  outbox      : <scratch-parent>/labtalk/lms/queue/outbox
+. MOODLE OUTBOX: no LabTalk LMS outbox at <scratch-parent>/labtalk/lms/queue/outbox (nothing queued)
+. Usage:
+  MOODLE USAGE
+  MOODLE STATUS
+  MOODLE SITE <url>
+  MOODLE TOKEN SET
+  MOODLE TOKEN CLEAR
+  MOODLE PROBE
+  MOODLE COURSES
+  MOODLE CONTENTS <courseid>
+  MOODLE ASSIGNMENTS [<courseid>]
+  MOODLE SUBMISSION <assignid>
+  MOODLE GRADES [<courseid>]
+  MOODLE CALENDAR [DAYS <n>]
+  MOODLE PULL
+  MOODLE CALL <wsfunction> [<name>=<value> ...] [TO <file>]
+  MOODLE OUTBOX
+Notes:
+  - USAGE, STATUS and OUTBOX make no network request and never print the token.
+  - TOKEN SET prompts without echo; get the token from Moodle > Preferences > Security keys.
+  - Read verbs replace their MDL* table under DATA/lms/moodle/<site>/.
+  - Network verbs need DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1.
+. MOODLE SITE: only https sites are accepted (plain http only for localhost, 127.0.0.1 or ::1)
+. MOODLE SITE: invalid URL scheme 'ftp' (only http and https)
+. MOODLE SITE: http://localhost:8000 (localhost-8000)
+. MOODLE TOKEN SET: refused -- a token typed on the command line lands in scrollback and transcripts; run MOODLE TOKEN SET and paste it at the prompt
+. MOODLE TOKEN SET: needs an interactive console (no-echo prompt); not available in a script
+. MOODLE TOKEN: expected TOKEN SET or TOKEN CLEAR
+. MOODLE CALL: refused 'mod_assign_view_grading_table' -- only read functions (names with _get_ or _search_, not _view_) in this phase
+. MOODLE CALENDAR: expected CALENDAR [DAYS <1-366>]
+. MOODLE CONTENTS: expected a numeric <courseid>
+. MOODLE GRADES: expected a numeric <courseid>
+. Usage:
+  MOODLE USAGE
+  MOODLE STATUS
+  MOODLE SITE <url>
+  MOODLE TOKEN SET
+  MOODLE TOKEN CLEAR
+  MOODLE PROBE
+  MOODLE COURSES
+  MOODLE CONTENTS <courseid>
+  MOODLE ASSIGNMENTS [<courseid>]
+  MOODLE SUBMISSION <assignid>
+  MOODLE GRADES [<courseid>]
+  MOODLE CALENDAR [DAYS <n>]
+  MOODLE PULL
+  MOODLE CALL <wsfunction> [<name>=<value> ...] [TO <file>]
+  MOODLE OUTBOX
+Notes:
+  - USAGE, STATUS and OUTBOX make no network request and never print the token.
+  - TOKEN SET prompts without echo; get the token from Moodle > Preferences > Security keys.
+  - Read verbs replace their MDL* table under DATA/lms/moodle/<site>/.
+  - Network verbs need DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1.
+. USER AS: acting as member.ai.claude.cowork (owner sudo; principal member.derald)
+. MOODLE PROBE: refused for member.ai.claude.cowork -- not eligible: no in-scope role permission or ALLOW override (MOODLE USAGE, STATUS and OUTBOX need no permission)
+. MOODLE SITE: refused for member.ai.claude.cowork -- not eligible: no in-scope role permission or ALLOW override (MOODLE USAGE, STATUS and OUTBOX need no permission)
+. MOODLE TOKEN: refused for member.ai.claude.cowork -- not eligible: no in-scope role permission or ALLOW override (MOODLE USAGE, STATUS and OUTBOX need no permission)
+. MOODLE OUTBOX: no LabTalk LMS outbox at <scratch-parent>/labtalk/lms/queue/outbox (nothing queued)
+. SHUTDOWN: no shutdown.ini found in <scratch>/bin
+== B network off ==
+INIT: Paths
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. MOODLE PROBE: network is off -- set DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1
+. MOODLE STATUS
+  site        : http://localhost:8000  (localhost-8000)
+  token       : present (plain file; local sandbox)
+  token file  : ~/.local/share/x64base/moodle/localhost-8000.token
+  tables      : <scratch>/data/lms/moodle/localhost-8000
+                MDLSITE (1383 bytes)
+                MDLCOURSE (1155 bytes)
+                MDLSECTION (1196 bytes)
+                MDLMODULE (1970 bytes)
+                MDLASSIGN (1067 bytes)
+                MDLSUBMIT (720 bytes)
+                MDLGRADE (2395 bytes)
+                MDLEVENT (1434 bytes)
+  network     : off (DOTTALK_ALLOW_HOST_COMMANDS and DOTTALK_ALLOW_NETWORK)
+  identity    : member.derald -- may use network verbs
+  http client : libcurl
+  outbox      : <scratch-parent>/labtalk/lms/queue/outbox
+. SHUTDOWN: no shutdown.ini found in <scratch>/bin
+== C tables ==
+INIT: Paths
+. Opened MDLGRADE (v64) : Record count 2
+Valid Index/Indices   : CDX, CNX
+. 2
+. Opened MDLCOURSE (v64) : Record count 1
+Valid Index/Indices   : CDX, CNX
+. 1
+. Opened MDLEVENT (v64) : Record count 1
+Valid Index/Indices   : CDX, CNX
+. 1
+. SHUTDOWN: no shutdown.ini found in <scratch>/bin
+== D table bytes ==
+lms/moodle/localhost-8000/MDLASSIGN.dbf 1067
+lms/moodle/localhost-8000/MDLCOURSE.dbf 1155
+lms/moodle/localhost-8000/MDLEVENT.dbf 1434
+lms/moodle/localhost-8000/MDLGRADE.dbf 2395
+lms/moodle/localhost-8000/MDLMODULE.dbf 1970
+lms/moodle/localhost-8000/MDLSECTION.dbf 1196
+lms/moodle/localhost-8000/MDLSITE.dbf 1383
+lms/moodle/localhost-8000/MDLSUBMIT.dbf 720

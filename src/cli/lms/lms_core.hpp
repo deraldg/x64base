@@ -1,0 +1,141 @@
+// @dottalk.file v1
+// subsystem: cli
+// layer: header
+// owns: cli::lms
+// project: project.x64base.runtime
+// lane: canvas_command
+// owner: member.derald
+// status: experimental
+//
+// AIF-198 C0: the shared core of the LMS read adapters (MOODLE now, CANVAS
+// next, others later). Pulled out of src/cli/cmd_moodle.cpp with no change in
+// MOODLE's behaviour. Design: docs/maintenance/CANVAS_COMMAND_SCOPING_V1.md
+// section 10 (ruling CV-b).
+//
+// What lives here is vendor-neutral: one remembered site per adapter, one
+// token per site (DPAPI on Windows, mode 0600 elsewhere), the identity and
+// network gates, the selfdoc record, the x64 table writer that reads its
+// shape from a schema_json_v1 file, and the small JSON and time helpers.
+// What each LMS speaks on the wire stays in its own command file.
+//
+// The network gate is enforced here (network_ok), never in cli::net.
+
+#pragma once
+
+#include <nlohmann/json.hpp>
+
+#include <filesystem>
+#include <functional>
+#include <map>
+#include <sstream>
+#include <string>
+#include <vector>
+
+namespace cli::lms {
+
+// One adapter's fixed names. Every string a user sees that names the
+// command comes from `verb`, so MOODLE's messages are unchanged.
+struct Provider {
+    const char* verb;           // "MOODLE": command keyword, message prefix
+    const char* dir;            // "moodle": state, schema and DATA/lms sub-folder
+    const char* state_env;      // "X64BASE_MOODLE_STATE": override for the state folder
+    const wchar_t* dpapi_desc;  // L"x64base moodle token": DPAPI description
+    const char* product;        // "Moodle": the LMS name in prompts and hints
+};
+
+// --- text -------------------------------------------------------------------
+std::string upper(std::string s);
+std::string lower(std::string s);
+std::string trim(const std::string& s);
+bool all_digits(const std::string& s);
+
+// "<VERB> <line>" on stdout.
+void say(const Provider& p, const std::string& line);
+
+// --- site and token state -----------------------------------------------------
+struct Site {
+    std::string url;     // no trailing slash
+    std::string slug;    // host[-port]
+    bool loopback = false;
+};
+
+std::filesystem::path state_dir(const Provider& p);
+std::filesystem::path site_file(const Provider& p);
+std::filesystem::path token_file(const Provider& p, const Site& s);
+
+// http(s) only; plain http only on a loopback host.
+bool make_site(const std::string& raw, Site& out, std::string& err);
+bool load_site(const Provider& p, Site& out, std::string& err);
+
+enum class TokenKind { None, Protected, Plain };
+
+// Returns the token and how it was stored. Never prints it.
+TokenKind load_token(const Provider& p, const Site& s, std::string& token, std::string& err);
+bool save_token(const Provider& p, const Site& s, const std::string& token, std::string& err);
+
+// --- gates ----------------------------------------------------------------------
+// The permission the network verbs need (owner exempt; AI members refused).
+constexpr const char* kPerm = "host.shell";
+
+bool identity_ok(const Provider& p, const std::string& what);
+// Identity, then DOTTALK_ALLOW_HOST_COMMANDS + DOTTALK_ALLOW_NETWORK, then
+// cli::security::authorize_external_process.
+bool network_ok(const Provider& p, const std::string& what);
+
+// Network gate + site + token (plain token files only for loopback on
+// Windows). Prints the reason and returns false when any step fails.
+bool open_credentials(const Provider& p, const std::string& what, Site& site, std::string& token);
+
+// --- selfdoc --------------------------------------------------------------------
+// One event per network call: never the token, never row contents.
+// `call_key` names the call field ("wsfunction" for Moodle, "endpoint" for REST).
+void record(const Provider& p, const Site& s, const std::string& verb, const char* call_key,
+            const std::string& call, int status, std::size_t rows, const std::string& result);
+
+// --- tables -----------------------------------------------------------------------
+using Row = std::map<std::string, std::string>;
+
+std::filesystem::path schema_path(const Provider& p, const std::string& table);
+std::filesystem::path table_dir(const Provider& p, const std::string& slug);
+
+// Replace the table whole and write the rows. The shape comes from
+// SCHEMAS/<dir>/<table>.schema.json; SITE and PULLED_AT are filled in.
+bool write_table(const Provider& p, const Site& s, const std::string& table,
+                 const std::vector<Row>& rows, const std::string& pulled_at, std::string& err);
+
+// --- time (all stamps YYYYMMDDHHMMSS, UTC) -------------------------------------------
+std::string now_stamp();
+std::string unix_to_stamp(long long secs);
+std::string show_stamp(const std::string& st);   // for printed lists only
+
+// --- JSON -----------------------------------------------------------------------------
+// Scalar -> text. null and missing -> "" (blank -> NULL over ODBC).
+std::string jtext(const nlohmann::json& o, const char* key);
+long long jint(const nlohmann::json& o, const char* key);
+std::string jtime(const nlohmann::json& o, const char* key);   // Unix seconds -> stamp
+std::string jbool(const nlohmann::json& o, const char* key);   // "T", "F" or ""
+
+// Strips HTML tags, collapses white space, decodes the common entities, cuts
+// to max_len.
+std::string plain(const std::string& html, std::size_t max_len);
+
+// --- shared local verbs ------------------------------------------------------------------
+// The LabTalk LMS outbox (local only).
+std::filesystem::path outbox_dir();
+void do_outbox(const Provider& p);
+
+// <VERB> SITE [<url>]
+void do_site(const Provider& p, std::istringstream& S);
+
+// <VERB> TOKEN SET | TOKEN CLEAR. `shape_ok` checks a pasted token;
+// `shape_hint` finishes "that does not look like a <product> token (...)".
+void do_token(const Provider& p, std::istringstream& S,
+              const std::function<bool(const std::string&)>& shape_ok, const std::string& shape_hint);
+
+// The STATUS lines every adapter shares; `tables` are listed when present.
+void do_status(const Provider& p, const std::vector<const char*>& tables);
+
+// CALENDAR [DAYS n]: 30 when absent, -1 when malformed.
+int parse_days(std::istringstream& S);
+
+} // namespace cli::lms

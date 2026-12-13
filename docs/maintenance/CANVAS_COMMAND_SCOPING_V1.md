@@ -1,6 +1,6 @@
 # CANVAS Command Scoping V1
 
-    status            : proposed (design only, no code; rulings CV-a..CV-o open)
+    status            : building (rulings CV-a..CV-o approved 2026-12-12 PT; slice C0 underway)
     date (PT)         : 2026-12-12
     owner             : member.derald
     author            : member.ai.claude.cowork (thread "Scope a CANVAS command for Canvas LMS")
@@ -8,6 +8,9 @@
     sibling lanes     : AIF-197 MOODLE (the model), AIF-194 LTI 1.3 (LabTalk layer)
     owner ask         : 2026-12-12 "yes" to scoping Canvas next; "we are looking at
                         moodle blackboard campus and lti"
+    owner ruling      : 2026-12-12 7:58 PM PT "yes for canvas, i don't know if i want to
+                        introduce a proprietary product, but interfaces are important in
+                        a campus so yes let's do it" -> CV-a..CV-o approved as recommended
     evidence          : source-read of development at c58e57fe (PR 109 merged);
                         Canvas, Instructure and Blackboard pages read 2026-12-12 PT
 
@@ -393,7 +396,25 @@ passback belongs to the LTI tool via AGS). The 7 LMS-lane gates apply.
   sandbox means `campus_services.yaml` gets a second LMS service and the
   keep-alive logic must not assume Moodle.
 
-## 15. Rulings to decide (recommendations in brackets)
+## 15. Rulings (approved 2026-12-12 PT, all as recommended)
+
+Owner, 2026-12-12 7:58 PM PT: "yes for canvas". He also said he was not sure
+he wants to bring in a proprietary product, but that interfaces matter on a
+campus. Two things follow from that, and they hold for every LMS adapter:
+
+- **Vendor-neutral first.** Shared code goes in `src/cli/lms/lms_core`
+  (CV-b). Open standards stay the first path between x64base and any LMS:
+  LTI 1.3 at the LabTalk level (AIF-194), and later the neutral LMS* view
+  (CV-o). A vendor's adapter is a thin layer on top, never the design center.
+- **Say what is open and what is not.** canvas-lms, the software, is
+  open source under AGPL-3.0, and anyone can run it, as our sandbox does.
+  "Canvas" as most schools use it is Instructure's hosted service, which is a
+  commercial product. Docs, the manual and the site say both, plainly.
+  Moodle is GPL-3.0 software and also a hosted service (MoodleCloud).
+  Blackboard Learn is proprietary throughout.
+
+The bracketed recommendation after each ruling is the one that was approved.
+
 
 - **CV-a** CANVAS is the second live adapter of the LMS lane, engine CLI,
   read-only first, writes later via the outbox. [Adopt]
@@ -432,7 +453,7 @@ passback belongs to the LTI tool via AGS). The 7 LMS-lane gates apply.
 - **CV-o** Provider-neutral LMS* view across adapters after two adapters
   exist. [Later]
 
-## 16. Build order once OK'd
+## 16. Build order (approved)
 
 1. C0: `src/cli/lms/lms_core` extracted; MOODLE re-proved (cloud Docker).
 2. C1: CANVAS USAGE/STATUS/SITE/TOKEN (no network) + fixture server
@@ -446,6 +467,27 @@ passback belongs to the LTI tool via AGS). The 7 LMS-lane gates apply.
 
 Each slice lands by lane branch + PR into development; the MSVC build is
 the owner's check.
+
+## 17. Build status (AIF-198)
+
+- **C0 (2026-12-12 PT): shared LMS core.** `src/cli/lms/lms_core.{hpp,cpp}`,
+  namespace `cli::lms`, holds the vendor-neutral parts: a `Provider`
+  descriptor (command keyword, folder name, state override variable, DPAPI
+  description, product name), site and slug, token store (DPAPI / 0600),
+  identity and network gates, `open_credentials`, selfdoc `record`,
+  `write_table` from schema_json_v1, JSON and time helpers, and the shared
+  SITE / TOKEN / STATUS / OUTBOX verbs. `src/cli/cmd_moodle.cpp` now keeps only
+  what Moodle speaks on the wire (usage, function list, `call_ws`, the read
+  verbs). `lms_core.cpp` joins `cmd_moodle.cpp` in the EXTERNAL-component
+  list in `src/CMakeLists.txt`.
+  - **MOODLE unchanged, measured:** the development build and the C0 build ran
+    the same scripts against the moodle-docker sandbox. Console output is
+    identical, and the table files differ only inside PULLED_AT.
+    Proof: `labtalk/proofs/runs/20261212_lms_core_c0_moodle_parity_cloud.txt`.
+  - Not yet in the core, by design: the `Pager` (Link header) and `Throttle`
+    policy (section 6). They arrive with C1/C2, where CANVAS is their first
+    user and the fixture server can test them.
+- **Next:** C1 (CANVAS no-network verbs + fixture server + registry block).
 
 ## References
 
