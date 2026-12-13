@@ -133,8 +133,8 @@ D:\code\ccode at ea9b3edf6 (development, after PR 127), read only.
 
 - The sorted index (CNX permutation / native CDX, binary search) stays the
   DEFAULT. Nothing changes for anyone who does not ask for the tree.
-- Step 3 selection, first cut: a session SET option, e.g. `SET INDEXACCEL TO
-  BPTREE` / `SET INDEXACCEL TO SORTED` (name to be ruled, B-i). It is read when
+- Step 3 selection, first cut: a session SET option, e.g. `SET INDEXENGINE TO
+  BPTREE` / `SET INDEXENGINE TO SORTED` (names in 4.6, ruling B-i). It is read when
   an order is attached, so the same minidb can be timed both ways in one session.
 - Because the tree is built in memory and the files do not change, a session SET
   needs no recording and no version bump: the MINIDB 1 container and its
@@ -165,6 +165,63 @@ is measured, and the measuring is itself a LabTalk lesson.
   loses gets a "why, and can it improve" note (for example bulk load instead of
   one-by-one inserts, or a larger order).
 
+### 4.6 Switch names for every index kind and IDX sort method (Derald 2026-12-13; ruling B-i)
+
+One rule for all of them: one upper-case token per thing, at most 8 characters
+(fits a C(8) field in IDXRUNS/IDXBENCH), no SORT suffix. The same token is used in
+IDX ALGOS, IDX ON ... SORT, the SET option, the posture, the run-log columns and
+HELP. The old spellings stay as aliases (today's IDX already accepts BUBBLESORT and
+BUBBLE_SORT).
+
+Three kinds of switch, because they answer three different questions:
+
+**A. Index FAMILY: what file is on disk.** These names exist already (the file
+extension) and do not change. The posture records them as `indextype=`.
+
+| Token | What it is | Where it applies |
+|---|---|---|
+| INX | single-order index file; variants 1INX and 2INX | INDEX ON ... [1INX\|2INX], SET INDEX |
+| CNX | keyless permutation container (DEV-43) | SET CNX, REINDEX, minidb |
+| CDX | compound tag container | SET CDX, SET INDEX, minidb |
+| SIX / SCX | lab local-index files | SIX, SCX, REINDEX SIX/SCX |
+| SNX | future compound family (spec only, include/snx) | none yet |
+| XIDX | the old multimap backend's file (PR 128) | none (unused backend) |
+| BPX | proposed B+tree index file (option M-B, only if benchmarks earn it) | none yet |
+
+**B. Index ENGINE: how an attached order is served in memory.** New, the B-i
+setting. Default SORTED.
+
+| Token | What it is | Where it applies |
+|---|---|---|
+| SORTED | sorted array or permutation + binary search (CNX, native CDX-V64, INX) | `SET INDEXENGINE TO SORTED` (default), IDXBENCH.ENGINE |
+| BPTREE | in-memory B+tree built on attach (include/xindex/bptree.hpp) | `SET INDEXENGINE TO BPTREE`, IDXBENCH.ENGINE |
+| LMDB | LMDB memory-mapped B+tree on disk (not carried into a minidb) | existing SET LMDB, reported as IDXBENCH.ENGINE |
+
+Setting name: `SET INDEXENGINE` (replaces the working name INDEXACCEL, which
+presumes the answer the benchmark is meant to find). `SET INDEXENGINE` with no
+argument reports the current one. Recording it in a saved workspace waits for DTSCHEMA 4 (B-j): an optional,
+ignorable AREA field `engine=SORTED|BPTREE` beside `indextype=`, absent = SORTED,
+no separate version bump (agreed with the DTSCHEMA 4 thread, its ruling S-d).
+
+**C. IDX SORT METHOD: how the lab builds an order.** IDX ON ... SORT <token>.
+
+| Token | What it is | Status |
+|---|---|---|
+| STD | C++ std::sort (introsort; not stable) | exists |
+| BUBBLE | bubble sort, early exit on a pass with no swap | exists |
+| STABLE | C++ std::stable_sort: what INDEX ON, SORT, CNX and native CDX really use | proposed; lets IDX reproduce production exactly |
+| INSERT | insertion sort | proposed |
+| SELECT | selection sort | proposed |
+| MERGE | top-down merge sort, written out (counted) | proposed |
+| QUICK | quicksort, written out (counted) | proposed |
+| HEAP | heapsort | proposed |
+| BPTREE | insert every key into the B+tree, read the leaf chain (step 2) | approved (step 2) |
+| BPTBULK | sort, then build the B+tree bottom-up, as real systems do | later |
+
+Option for the two tree methods: `ORDER <n>` (fan-out, default 64, minimum 8).
+Note the deliberate overlap: BPTREE is both an engine (B) and a sort method (C)
+because it is the same structure; the lesson compares them on purpose.
+
 ## 5. Rulings Derald needs to make
 
 | # | Question | Recommendation |
@@ -177,8 +234,8 @@ is measured, and the measuring is itself a LabTalk lesson.
 | B-f | Home for M-A: rewire BptMemBackend (and rename or retire BPlusTreeBackend after PR 128), or a new backend? | Rewire BptMemBackend; keep BPlusTreeBackend until PR 128 lands, then decide. |
 | B-g | Scope check: M-A touches the index maintenance seam (IIndexBackend, IndexManager), not src/xbase record semantics. Do you treat that seam as core? | Your call; I'd treat it as core and check with you before M-A starts. |
 | B-h | Key bytes: reuse lmdb_key.hpp (one builder for LMDB and B+tree)? | Yes. |
-| B-i | How the tree is chosen in step 3: session SET option (name?) vs per-index flag. | Session SET (`SET INDEXACCEL TO BPTREE|SORTED`), sorted is default. |
-| B-j | Record the choice in the saved workspace posture (needs a DTSHEMA ruling)? | Not yet; decide after the benchmark. |
+| B-i | Switch names (table 4.6) and how the tree is chosen in step 3. | Adopt 4.6; session `SET INDEXENGINE TO SORTED|BPTREE`, SORTED default. |
+| B-j | Record the engine in the saved workspace posture (`engine=`)? | Ride in DTSCHEMA 4 (the spelling-fix version, own thread) if you want it; decide after the benchmark. |
 | B-k | Benchmark log as new x64 table IDXBENCH + LabTalk lesson. | Yes. |
 
 ## 6. Scope of step 1 (the PR that lands this file)
