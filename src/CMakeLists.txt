@@ -823,6 +823,15 @@ if (BUILD_TESTING)
   add_test(NAME dottalkpp_format_codec_cnx_test
            COMMAND dottalkpp_format_codec_cnx_test)
 
+  # The local index stub, SCX and SIX (endian/local-index).
+  add_executable(dottalkpp_format_codec_local_index_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_format_codec_local_index.cpp)
+  target_include_directories(dottalkpp_format_codec_local_index_test PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_compile_features(dottalkpp_format_codec_local_index_test PRIVATE cxx_std_20)
+  add_test(NAME dottalkpp_format_codec_local_index_test
+           COMMAND dottalkpp_format_codec_local_index_test)
+
   find_package(Python3 COMPONENTS Interpreter REQUIRED)
   add_test(NAME dottalkpp_format_spec_drift_test
            COMMAND "${Python3_EXECUTABLE}"

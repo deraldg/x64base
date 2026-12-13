@@ -1,0 +1,46 @@
+{
+  "spec": "local_index",
+  "version": 1,
+  "title": "Local index stub (SCX and SIX): file header and tag descriptor",
+  "header": "xindex/local_index_stub.hpp",
+  "namespace": "xindex",
+  "byte_order": "little",
+  "ruling": "AIF-186 M-b: every on-disk integer is little-endian, on every host.",
+  "notes": [
+    "Written and read by src/xindex/local_index_stub.cpp (commands SCX in src/cli/cmd_scx.cpp and SIX in src/edu/edu_six.cpp). family is the three bytes IDX and a NUL.",
+    "SIX: LocalIndexHeader, one TagDesc, then entry_count entries. SCX: LocalIndexHeader, then tag_count TagDesc records at tag_dir_offset (56), each new tag appended at the end of the file.",
+    "An entry is not a fixed record and is not in this spec: a u32 LE key length, that many key bytes, then a u32 LE record number."
+  ],
+  "records": [
+    {
+      "name": "LocalIndexHeader",
+      "size": 56,
+      "doc": "File header at offset 0.",
+      "fields": [
+        {"name": "family",            "offset": 0,  "kind": "char", "count": 4, "doc": "\"IDX\" and a NUL."},
+        {"name": "format",            "offset": 4,  "kind": "u32", "doc": "LocalIndexFormat: 1 SIX, 2 SCX."},
+        {"name": "version",           "offset": 8,  "kind": "u32", "doc": "kFileVersion."},
+        {"name": "fp.codec_version",  "offset": 12, "kind": "u32", "doc": "Fingerprint: key encoding version."},
+        {"name": "fp.cpr",            "offset": 16, "kind": "u32", "doc": "Fingerprint: bytes per record."},
+        {"name": "fp.field_count",    "offset": 20, "kind": "u32", "doc": "Fingerprint: fields in the key."},
+        {"name": "fp.key_hash",       "offset": 24, "kind": "u32", "doc": "Fingerprint: hash of the key expression."},
+        {"name": "tag_count",         "offset": 28, "kind": "u32", "doc": "1 for SIX."},
+        {"name": "tag_dir_offset",    "offset": 32, "kind": "u64", "doc": "Offset of the tag directory (56 for SCX)."},
+        {"name": "reserved0",         "offset": 40, "kind": "u64"},
+        {"name": "reserved1",         "offset": 48, "kind": "u64"}
+      ]
+    },
+    {
+      "name": "TagDesc",
+      "size": 56,
+      "doc": "One per tag.",
+      "fields": [
+        {"name": "name",         "offset": 0,  "kind": "char", "count": 32, "doc": "Upper-case tag name, NUL-padded."},
+        {"name": "field_index1", "offset": 32, "kind": "u32", "doc": "1-based field number."},
+        {"name": "flags",        "offset": 36, "kind": "u32", "doc": "LocalIndexFlags: bit 0 descending."},
+        {"name": "root_offset",  "offset": 40, "kind": "u64", "doc": "Start of the serialized entries."},
+        {"name": "entry_count",  "offset": 48, "kind": "u64", "doc": "Number of serialized entries."}
+      ]
+    }
+  ]
+}
