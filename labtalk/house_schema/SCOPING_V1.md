@@ -103,13 +103,14 @@ CSV export later.
 | H-j | Proof | DDL VALIDATE + CREATE, IMPORTSQL, CDX + BUILDLMDB, SQLSEL key checks, row counts against the feed, copy-fidelity check against the original zip, optional pydottalk check (SKIPPED when not built). Registered as an explicit-run regression spec. | Build script only |
 | H-l | Broken keys found in the original (ROOMS, CLASSES, TASSIGN; README "Repair rules") | Repair in the house copy by written, deterministic rules; original untouched. APPROVED 2026-12-13 PT (second decision card). | Copy as-is and document |
 | H-k | Lane | AIF-200, lane `house_schema` under `project.labtalk.campus`, PR-only into `development`. | -- |
+| H-m | Where the mirrored orgs sit, and can they go away? | Campus root `org.labtalk` (apart from `org.house`), one instance `org.labtalk.<inst>` per college or copy, departments and classes under it; `USER ORG RETIRE <key> [TREE]` retires, never deletes. APPROVED 2026-12-13 PT (decision card). | Flat `org.mcc` beside `org.house`; no retire |
 
 ## 5. Slices (after rulings)
 
 - **S0** Scoping doc + AIF claim + intake row + projects.yaml lane. Design PR.
 - **S1** The bundle: 12 DDL files, feed generator from the zip (with the e-mail rewrite), build .dts, proof .dts, README with credits. Linux proof in the cloud; Grimwood check script for MSVC.
 - **S2** Registry wiring: `dataset.house.*` ids, `database_ecology.yaml` rows, labs/lessons retarget (after PR 138).
-- **S3** SYSORG mirror script (owner-run).
+- **S3** SYSORG mirror script (owner-run), per ruling H-m: engine `USER ORG ADD ... TYPE ... PARENT` and `USER ORG RETIRE`.
 - **S4** Moodle sandbox seed generator from the house schema.
 - **S5** LTI launch-user map; manual and site page (site waits for owner review).
 
