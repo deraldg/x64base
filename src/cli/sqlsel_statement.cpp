@@ -1815,11 +1815,38 @@ std::string seek_number_text(double v) {
     return {};
 }
 
-bool plan_where_seek(QueryExecution& execution, const TableRef& table, const dottalk::expr::Expr* where,
-                     WhereSeek& out) {
+#if DOTTALK_HAS_XINDEX
+// True when the ACTIVE C tag (field length len) holds a value key starting
+// with whitespace or a control character, other than the blank key: such a
+// stored value ('  ABC' = 'ABC' after trimming) sits under another key, so a
+// seek of the trimmed text would miss it. Shared by the WHERE text seek and
+// the join key read; an unreadable tag counts as holding one.
+bool c_tag_holds_leading_space(xindex::IndexManager* im, std::size_t len) {
+    const auto any_key = [&](const std::string& lo_raw, const std::string& hi_raw) -> bool {
+        const xindex::Key low = im->buildActiveTagBaseKeyFromString(lo_raw);
+        const xindex::Key high = im->buildActiveTagBaseKeyFromString(hi_raw);
+        if (low.empty() || high.empty() || high < low) return false;
+        auto cursor = im->scan(low, high);
+        if (!cursor) return true;   // cannot tell: treat as present
+        xindex::Key landed;
+        xindex::RecNo rec = 0;
+        return cursor->first(landed, rec);
+    };
+    if (len == 0) return true;
+    if (any_key(std::string(len, '\0'), std::string(len - 1, ' ') + "\x1f")) return true;
+    if (len >= 2 && any_key(std::string(len - 1, ' ') + "!", " " + std::string(len - 1, '\xff')))
+        return true;
+    return false;
+}
+#endif
+
+// The seek over a list of AND terms (plan_where_seek splits a WHERE; the
+// multi-join key read passes only the terms WHERE pushdown gave one source).
+bool plan_where_seek_terms(QueryExecution& execution, const TableRef& table,
+                           const std::vector<const dottalk::expr::Expr*>& terms, WhereSeek& out) {
 #if DOTTALK_HAS_XINDEX
     using namespace dottalk::expr;
-    if (!where || !table.area) return false;
+    if (terms.empty() || !table.area) return false;
     // A tag is only as good as the commits that kept it. The CLI's COMMIT
     // maintains CDX/LMDB tags only under SET INDEXTXN ON (default ON); with
     // it OFF a SQL write leaves the tags unmaintained, so the tag is not asked.
@@ -1855,8 +1882,6 @@ bool plan_where_seek(QueryExecution& execution, const TableRef& table, const dot
         bool lo_strict = false, hi_strict = false;
     };
     std::vector<FieldWant> wants;
-    std::vector<const Expr*> terms;
-    collect_and_conjuncts(where, terms);
 
     // TEXT, DATE AND IN-LIST SEEKS (2026-12-12, owner card "Go, as planned").
     // Each such AND term becomes one KeyProbe: a list of exact keys (= or IN)
@@ -2143,21 +2168,7 @@ bool plan_where_seek(QueryExecution& execution, const TableRef& table, const dot
     // character before the first non-space), and after the blank key up to
     // space-then-0xFF. Two range reads, normally both empty.
     const auto c_tag_has_leading_space = [&](std::size_t len) -> bool {
-        const auto any_key = [&](const std::string& lo_raw, const std::string& hi_raw) -> bool {
-            const xindex::Key low = im->buildActiveTagBaseKeyFromString(lo_raw);
-            const xindex::Key high = im->buildActiveTagBaseKeyFromString(hi_raw);
-            if (low.empty() || high.empty() || high < low) return false;
-            auto cursor = im->scan(low, high);
-            if (!cursor) return true;   // cannot tell: treat as present
-            xindex::Key landed;
-            xindex::RecNo rec = 0;
-            return cursor->first(landed, rec);
-        };
-        if (len == 0) return true;
-        if (any_key(std::string(len, '\0'), std::string(len - 1, ' ') + "\x1f")) return true;
-        if (len >= 2 && any_key(std::string(len - 1, ' ') + "!", " " + std::string(len - 1, '\xff')))
-            return true;
-        return false;
+        return c_tag_holds_leading_space(im, len);
     };
     for (const auto& pr : probes) {
         bool usable = false;
@@ -2232,9 +2243,17 @@ bool plan_where_seek(QueryExecution& execution, const TableRef& table, const dot
     out.recnos = std::move(result);
     return true;
 #else
-    (void)execution; (void)table; (void)where; (void)out;
+    (void)execution; (void)table; (void)terms; (void)out;
     return false;
 #endif
+}
+
+bool plan_where_seek(QueryExecution& execution, const TableRef& table, const dottalk::expr::Expr* where,
+                     WhereSeek& out) {
+    if (!where) return false;
+    std::vector<const dottalk::expr::Expr*> terms;
+    collect_and_conjuncts(where, terms);
+    return plan_where_seek_terms(execution, table, terms, out);
 }
 
 // INDEX-DRIVEN WHERE: materialize_join_source for one table under a WHERE.
@@ -2737,6 +2756,154 @@ bool materialize_lean_source(QueryExecution& execution, const TableRef& table,
     return true;
 }
 
+// Rows `recnos` (ascending, unique) of a stored table as a lean join source:
+// deleted records skipped and record numbers past the end ignored, as the
+// sequential read does.
+void read_source_recnos(QueryExecution& execution, const TableRef& table,
+                        const std::vector<dottalk::TupleColumn>& full_columns,
+                        const std::vector<std::size_t>& keep,
+                        const std::vector<std::uint64_t>& recnos, JoinSource& out) {
+    out.columns.clear();
+    out.rows.clear();
+    for (const std::size_t k : keep) out.columns.push_back(full_columns[k]);
+    const std::uint64_t count = static_cast<std::uint64_t>(table.area->recCount());
+    const auto focus = execution.cli ? execution.cli->focus_area(*table.area) : nullptr;
+    SourceRowReader reader(execution, *table.area);
+    out.rows.reserve(recnos.size());
+    std::vector<std::string> values;
+    std::vector<bool> nulls;
+    for (const std::uint64_t recno : recnos) {
+        if (recno < 1 || recno > count) continue;
+        values.clear();
+        nulls.clear();
+        if (!reader.read_at(recno, values, &nulls) || table.area->isDeleted()) continue;
+        dottalk::TupleRow row;
+        row.values.reserve(keep.size());
+        row.cell_kinds.reserve(keep.size());
+        for (const std::size_t k : keep) {
+            row.values.push_back(k < values.size() ? std::move(values[k]) : std::string{});
+            row.cell_kinds.push_back(k < nulls.size() && nulls[k] ? dottalk::TupleCellKind::Null
+                                                                  : dottalk::TupleCellKind::Present);
+        }
+        row.fragments.push_back({-1, recno, dottalk::TupleSourceKind::DBF,
+                                 false, "SQLSEL:" + table.alias});
+        out.rows.push_back(std::move(row));
+    }
+}
+
+// JOIN KEY READ (2026-12-13, TPC-E round 4, owner card "Go, as planned").
+// Reads only the rows of a stored table whose join column can equal one of
+// `keys` (the distinct non-NULL values another, already read source holds in
+// the column it is equated with), by seeking each key in the table's own
+// single-field CDX/LMDB tag. The record numbers are read in ascending order,
+// so the rows keep the relative order a full read gives them. The caller
+// only asks when every output row needs such a partner (see the note in
+// execute_multi_join); the full ON and WHERE still decide every joined row.
+// False (the caller reads the whole table): no usable tag, a transaction
+// with staged rows, SET INDEXTXN OFF, a field type other than N/F/I/B/Y/C,
+// a numeric key that is not > 0, a character key that is blank or reads as
+// a number, a tag holding a leading-space value, or more than half the table.
+bool read_source_by_keys(QueryExecution& execution, const TableRef& table,
+                         const std::vector<dottalk::TupleColumn>& full_columns,
+                         const std::vector<std::size_t>& keep,
+                         std::size_t field0, const std::vector<std::string>& keys,
+                         JoinSource& out, std::string& tag_used, std::size_t& rows_read) {
+#if DOTTALK_HAS_XINDEX
+    if (table.relation || !table.area || keys.empty()) return false;
+    if (execution.cli && !cli::Settings::indexTxnOn()) return false;
+    if (table_has_staged_changes(table.area)) return false;
+    const std::uint64_t count = static_cast<std::uint64_t>(table.area->recCount());
+    xindex::IndexManager* im = nullptr;
+    std::vector<std::string> tags;
+    try {
+        im = xindex::manager_if_attached(*table.area);
+        if (!im || !im->isCdx() || !im->maintainsIncrementally()) return false;
+        tags = im->listTags();
+    } catch (...) {
+        return false;
+    }
+    const auto& fd = table.area->fields()[field0];
+    const char type = static_cast<char>(std::toupper(static_cast<unsigned char>(fd.type)));
+    const bool numeric = (type == 'N' || type == 'F' || type == 'I' || type == 'B' || type == 'Y');
+    if (!numeric && type != 'C') return false;
+    std::string tag;
+    const std::string want = up(fd.name);
+    for (const auto& t : tags) if (up(trim(t)) == want) { tag = up(trim(t)); break; }
+    if (tag.empty()) return false;
+    std::vector<std::string> seek_texts;
+    seek_texts.reserve(keys.size());
+    for (const std::string& raw : keys) {
+        const std::string v = trim(raw);
+        const auto n = dottalk::expr::to_number(v);
+        if (numeric) {
+            if (!n || !(*n > 0.0) || !std::isfinite(*n)) return false;
+            const std::string text = seek_number_text(*n);
+            if (text.empty()) return false;
+            seek_texts.push_back(text);
+        } else {
+            if (v.empty() || n) return false;
+            seek_texts.push_back(v);
+        }
+    }
+    std::sort(seek_texts.begin(), seek_texts.end());
+    seek_texts.erase(std::unique(seek_texts.begin(), seek_texts.end()), seek_texts.end());
+    const std::string saved = im->activeTag();
+    std::vector<std::uint64_t> recnos;
+    bool usable = true;
+    try {
+        if (!im->setTag(tag) || !im->activeTagMatchesField(static_cast<int>(field0) + 1)) usable = false;
+        if (usable && !numeric && c_tag_holds_leading_space(im, static_cast<std::size_t>(fd.length)))
+            usable = false;
+        for (std::size_t i = 0; usable && i < seek_texts.size(); ++i) {
+            const xindex::Key key = im->buildActiveTagBaseKeyFromString(seek_texts[i]);
+            if (key.empty()) { usable = false; break; }
+            auto cursor = im->seek(key);
+            if (!cursor) { usable = false; break; }
+            xindex::Key landed;
+            xindex::RecNo rec = 0;
+            bool found = cursor->first(landed, rec);
+            while (found && landed == key) {
+                if (rec >= 1) recnos.push_back(static_cast<std::uint64_t>(rec));
+                found = cursor->next(landed, rec);
+            }
+            if (recnos.size() > count / 2) { usable = false; break; }
+        }
+    } catch (...) {
+        usable = false;
+    }
+    if (!saved.empty()) {
+        try { if (up(saved) != up(im->activeTag())) (void)im->setTag(saved); } catch (...) {}
+    }
+    if (!usable) return false;
+    std::sort(recnos.begin(), recnos.end());
+    recnos.erase(std::unique(recnos.begin(), recnos.end()), recnos.end());
+    read_source_recnos(execution, table, full_columns, keep, recnos, out);
+    tag_used = tag;
+    rows_read = static_cast<std::size_t>(count);
+    return true;
+#else
+    (void)execution; (void)table; (void)full_columns; (void)keep; (void)field0; (void)keys;
+    (void)out; (void)tag_used; (void)rows_read;
+    return false;
+#endif
+}
+
+// Position of `name` in a source's kept columns (full name first, then a
+// unique short name); -1 when absent or ambiguous.
+int source_column_position(const std::vector<dottalk::TupleColumn>& columns, const std::string& name) {
+    const std::string want = up(name);
+    for (std::size_t i = 0; i < columns.size(); ++i) if (up(columns[i].name) == want) return static_cast<int>(i);
+    int found = -1;
+    for (std::size_t i = 0; i < columns.size(); ++i) {
+        const auto dot = columns[i].name.rfind('.');
+        const std::string short_name = dot == std::string::npos ? columns[i].name : columns[i].name.substr(dot + 1);
+        if (up(short_name) != want) continue;
+        if (found != -1) return -1;
+        found = static_cast<int>(i);
+    }
+    return found;
+}
+
 bool execute_multi_join(QueryExecution& execution, const std::string& select_list,
                         const std::string& from_clause,
                         const std::string& where_text,
@@ -2805,21 +2972,15 @@ bool execute_multi_join(QueryExecution& execution, const std::string& select_lis
     }
     std::vector<JoinSource> sources(tables.size());
     std::vector<std::vector<dottalk::TupleColumn>> source_columns(tables.size());
+    std::vector<std::vector<dottalk::TupleColumn>> full_columns_of(tables.size());
+    std::vector<std::vector<std::size_t>> keep_of(tables.size());
     for (std::size_t i = 0; i < tables.size(); ++i) {
-        const std::vector<dottalk::TupleColumn> full_columns = join_source_columns(tables[i]);
-        std::vector<std::size_t> keep;
-        for (std::size_t j = 0; j < full_columns.size(); ++j) {
-            if (!prune || referenced.count(up(full_columns[j].field))) keep.push_back(j);
+        full_columns_of[i] = join_source_columns(tables[i]);
+        for (std::size_t j = 0; j < full_columns_of[i].size(); ++j) {
+            if (!prune || referenced.count(up(full_columns_of[i][j].field))) keep_of[i].push_back(j);
         }
-        if (!materialize_lean_source(execution, tables[i], full_columns, keep, sources[i], error)) {
-            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << error << ".\n";
-            return true;
-        }
-        source_columns[i] = sources[i].columns;
+        for (const std::size_t k : keep_of[i]) source_columns[i].push_back(full_columns_of[i][k]);
     }
-    // WHERE pushdown (see the note above collect_and_conjuncts).
-    std::vector<std::size_t> unfiltered(tables.size());
-    for (std::size_t t = 0; t < tables.size(); ++t) unfiltered[t] = sources[t].rows.size();
     // SPEED ROUND 5: a table on the OPTIONAL side of a LEFT stage is never
     // filtered (dropping one of its rows can turn a match into an extension
     // row). Every other table is preserved: each output row that holds one
@@ -2831,41 +2992,151 @@ bool execute_multi_join(QueryExecution& execution, const std::string& select_lis
         optional_side[i + 1] = stages[i].kind == JoinKind::Left || stages[i].kind == JoinKind::Full;
     // TPC-DS round 3: the left side of a RIGHT / FULL stage (only ever the
     // first source, one stage) is optional too.
-    if (!stages.empty() && (stages[0].kind == JoinKind::Right || stages[0].kind == JoinKind::Full))
-        optional_side[0] = true;
+    const bool right_or_full = !stages.empty() &&
+        (stages[0].kind == JoinKind::Right || stages[0].kind == JoinKind::Full);
+    if (right_or_full) optional_side[0] = true;
     std::unique_ptr<dottalk::expr::Expr> where_for_plan;   // also feeds the planned order
+    std::vector<std::vector<PushFilter>> per_source(tables.size());
     if (!where_text.empty()) {
         auto pushed_where = dottalk::expr::compile_where(where_text);
         if (pushed_where) {   // a WHERE that does not compile is reported by the full-WHERE step below
-            const auto per_source = plan_where_pushdown(pushed_where.program.get(), source_columns);
-            for (std::size_t t = 0; t < tables.size(); ++t) {
-                if (per_source[t].empty() || optional_side[t]) continue;
-                dottalk::exprglue::TupleViewContext push_ctx;
-                dottalk::TupleRow probe_row;
-                probe_row.columns = sources[t].columns;
-                const std::size_t before = sources[t].rows.size();
-                std::vector<dottalk::TupleRow> kept;
-                kept.reserve(before);
-                for (auto& row : sources[t].rows) {
-                    probe_row.values.swap(row.values);
-                    probe_row.cell_kinds.swap(row.cell_kinds);
-                    probe_row.fragments.swap(row.fragments);
-                    bool keep = true;
-                    for (const auto& filter : per_source[t]) {
-                        if (!push_filter_keeps(filter, probe_row, push_ctx)) { keep = false; break; }
-                    }
-                    probe_row.values.swap(row.values);
-                    probe_row.cell_kinds.swap(row.cell_kinds);
-                    probe_row.fragments.swap(row.fragments);
-                    if (keep) kept.push_back(std::move(row));
-                }
-                sources[t].rows = std::move(kept);
-                diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: WHERE pushdown -- " << tables[t].alias
-                          << ": " << sources[t].rows.size() << " of " << before << " row(s) kept before the joins ("
-                          << per_source[t].size() << " condition(s)); the full WHERE still decides every joined row.\n";
-            }
+            per_source = plan_where_pushdown(pushed_where.program.get(), source_columns);
             where_for_plan = std::move(pushed_where.program);
         }
+    }
+    // JOIN KEY READ (2026-12-13, TPC-E round 4): `x.col = o.col` where o is
+    // read BEFORE x (FROM order) lets x be read by key (read_source_by_keys)
+    // when every output row must hold an x row and an o row that satisfy it:
+    // the equality is a top-level AND term of the WHERE, or of the ON of an
+    // INNER stage when no stage is RIGHT or FULL; x is not on an optional
+    // side (dropping one of its rows could turn a match into an extension
+    // row). Then an x row whose column equals no value o holds can never be
+    // in the output, so leaving it unread changes nothing; the full ON and
+    // WHERE still decide every joined row, and the planned order sorts by row
+    // ids, whose relative order the ascending key read keeps. Only stored
+    // tables of 2,000 rows or more, with at most 1,000 distinct keys and at
+    // most a quarter of the table's rows in keys.
+    struct KeyLink { std::size_t x = 0, o = 0; std::size_t x_pos = 0, o_pos = 0; };
+    std::vector<KeyLink> key_links;
+    {
+        std::vector<std::pair<std::string, std::string>> equalities;
+        if (where_for_plan) collect_and_equalities(where_for_plan.get(), equalities);
+        std::vector<std::unique_ptr<dottalk::expr::Expr>> on_probe;
+        if (!right_or_full) {
+            for (const auto& st : stages) {
+                if (st.kind != JoinKind::Inner) continue;
+                auto compiled = dottalk::expr::compile_where(st.on_text);
+                if (!compiled) continue;
+                collect_and_equalities(compiled.program.get(), equalities);
+                on_probe.push_back(std::move(compiled.program));
+            }
+        }
+        for (const auto& [a, b] : equalities) {
+            const int oa = pushdown_owner(a, source_columns);
+            const int ob = pushdown_owner(b, source_columns);
+            if (oa < 0 || ob < 0 || oa == ob) continue;
+            KeyLink link;
+            link.x = static_cast<std::size_t>(std::max(oa, ob));
+            link.o = static_cast<std::size_t>(std::min(oa, ob));
+            const std::string& x_name = oa > ob ? a : b;
+            const std::string& o_name = oa > ob ? b : a;
+            const int xp = source_column_position(source_columns[link.x], x_name);
+            const int op = source_column_position(source_columns[link.o], o_name);
+            if (xp < 0 || op < 0 || optional_side[link.x] || tables[link.x].relation) continue;
+            link.x_pos = static_cast<std::size_t>(xp);
+            link.o_pos = static_cast<std::size_t>(op);
+            key_links.push_back(link);
+        }
+    }
+    std::vector<std::size_t> unfiltered(tables.size());
+    for (std::size_t t = 0; t < tables.size(); ++t) {
+        bool read = false;
+        // The source's own pushed-down AND terms first (`t.t_ca_id = 4300...`):
+        // the single-table WHERE seek over just those terms. Pushdown would
+        // drop every row the seek leaves unread, and still runs on the rest.
+        if (tables[t].area && !tables[t].relation && !optional_side[t] && !per_source[t].empty() &&
+            tables[t].area->recCount() >= 2000 && !table_has_staged_changes(tables[t].area)) {
+            std::vector<const dottalk::expr::Expr*> own_terms;
+            for (const auto& filter : per_source[t])
+                if (filter.branches.size() == 1)
+                    own_terms.insert(own_terms.end(), filter.branches[0].begin(), filter.branches[0].end());
+            WhereSeek own;
+            const std::uint64_t rows_total = static_cast<std::uint64_t>(tables[t].area->recCount());
+            if (!own_terms.empty() && plan_where_seek_terms(execution, tables[t], own_terms, own) &&
+                own.recnos.size() <= rows_total / 2) {
+                read_source_recnos(execution, tables[t], full_columns_of[t], keep_of[t], own.recnos, sources[t]);
+                read = true;
+                diagnostic(execution, DiagnosticCode::Information)
+                    << "SQLSEL: join source read by WHERE seek -- " << tables[t].alias << " (" << own.describe
+                    << "): " << sources[t].rows.size() << " of " << rows_total << " row(s).\n";
+            }
+        }
+        if (!read && !key_links.empty() && tables[t].area && !tables[t].relation &&
+            tables[t].area->recCount() >= 2000) {
+            const KeyLink* best = nullptr;
+            std::vector<std::string> best_keys;
+            for (const auto& link : key_links) {
+                if (link.x != t) continue;
+                std::unordered_set<std::string> seen;
+                std::vector<std::string> keys;
+                bool too_many = false;
+                for (const auto& row : sources[link.o].rows) {
+                    if (dottalk::is_null_cell(row.cell_kind(link.o_pos))) continue;
+                    if (seen.insert(row.values[link.o_pos]).second) {
+                        keys.push_back(row.values[link.o_pos]);
+                        if (keys.size() > 1000) { too_many = true; break; }
+                    }
+                }
+                if (too_many) continue;
+                if (!best || keys.size() < best_keys.size()) { best = &link; best_keys = std::move(keys); }
+            }
+            const std::uint64_t rows_total = static_cast<std::uint64_t>(tables[t].area->recCount());
+            if (best && best_keys.size() * 4 <= rows_total) {
+                const auto field0 = field_index_ci(*tables[t].area, source_columns[t][best->x_pos].field);
+                std::string tag;
+                std::size_t table_rows = 0;
+                if (field0 && read_source_by_keys(execution, tables[t], full_columns_of[t], keep_of[t], *field0,
+                                                  best_keys, sources[t], tag, table_rows)) {
+                    read = true;
+                    diagnostic(execution, DiagnosticCode::Information)
+                        << "SQLSEL: join source read by key -- " << tables[t].alias << " (tag " << tag << "): "
+                        << best_keys.size() << " key(s) from " << tables[best->o].alias << ", "
+                        << sources[t].rows.size() << " of " << table_rows
+                        << " row(s); the full ON and WHERE still decide every joined row.\n";
+                }
+            }
+        }
+        if (!read && !materialize_lean_source(execution, tables[t], full_columns_of[t], keep_of[t], sources[t], error)) {
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << error << ".\n";
+            return true;
+        }
+        // WHERE pushdown (see the note above collect_and_conjuncts), right
+        // after the source is read, so a later key read sees its result.
+        unfiltered[t] = sources[t].rows.size();
+        if (per_source[t].empty() || optional_side[t]) continue;
+        dottalk::exprglue::TupleViewContext push_ctx;
+        dottalk::TupleRow probe_row;
+        probe_row.columns = sources[t].columns;
+        const std::size_t before = sources[t].rows.size();
+        std::vector<dottalk::TupleRow> kept;
+        kept.reserve(before);
+        for (auto& row : sources[t].rows) {
+            probe_row.values.swap(row.values);
+            probe_row.cell_kinds.swap(row.cell_kinds);
+            probe_row.fragments.swap(row.fragments);
+            bool keep = true;
+            for (const auto& filter : per_source[t]) {
+                if (!push_filter_keeps(filter, probe_row, push_ctx)) { keep = false; break; }
+            }
+            probe_row.values.swap(row.values);
+            probe_row.cell_kinds.swap(row.cell_kinds);
+            probe_row.fragments.swap(row.fragments);
+            if (keep) kept.push_back(std::move(row));
+        }
+        sources[t].rows = std::move(kept);
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: WHERE pushdown -- " << tables[t].alias
+                  << ": " << sources[t].rows.size() << " of " << before << " row(s) kept before the joins ("
+                  << per_source[t].size() << " condition(s)); the full WHERE still decides every joined row.\n";
     }
 
     // Compile every ON. A stage that does not compile is reported after the
