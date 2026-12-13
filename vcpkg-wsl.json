@@ -1,6 +1,9 @@
 {
   "name": "ccode",
   "version-string": "0.1.0",
+  "$comment": "Pinned 2026-12-13 (beta 1.e): an unpinned vcpkg gave the release runner LMDB 1.0.1, whose data format cannot open the 0.9 environments every install already holds. The baseline is the vcpkg commit Grimwood builds with; LMDB stays on 0.9.33 until a migration is ruled.",
+  "builtin-baseline": "5cca5127f1c040e2e55a7d53ad0efa68cb6e461c",
+  "overrides": [ { "name": "lmdb", "version": "0.9.33" } ],
   "dependencies": [
     "libsodium",
     "lmdb",
