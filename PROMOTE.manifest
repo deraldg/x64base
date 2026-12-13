@@ -296,6 +296,15 @@ dottalkpp/data/scripts/migrated/**
 # check (PROMOTION_PROCESS.md step 3b) printed it MISSING on 2026-12-13. Five
 # files; the suite runs its siblings under alt/ and scripts/.
 dottalkpp/data/scripts/script_lookup/**
+# Also found by the beta 1.e staging ctest (2026-12-13): two registered tests
+# could not open their scripts on main. m365_token_helper_test runs
+# dottalkpp/tools/m365/test_m365_token.py (and M365 itself runs m365_token.py
+# from the TOOLS slot); dottalkpp_format_spec_drift_test runs
+# tools/formats/gen_format_codecs.py --check, which compares the specs with the
+# generated headers AND the generated docs/formats/*.gen.md.
+dottalkpp/tools/m365/*
+tools/formats/*
+docs/formats/*.gen.md
 # DBF fixture families (sandbox excluded)
 dottalkpp/data/dbf/*.zip
 dottalkpp/data/dbf/*.txt
