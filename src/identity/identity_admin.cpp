@@ -21,6 +21,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
+#include <optional>
 #include <random>
 #include <cctype>
 #include <string>
@@ -93,10 +94,33 @@ AdminResult admit_member(const std::string& key, MemberKind kind, RoleId default
 // --- Orgs (partner lane) -------------------------------------------------------
 
 AdminResult add_org(const std::string& org_key, const std::string& name) {
+    // ADD without TYPE admits an outside party; the house is seeded.
+    return add_org(org_key, name, OrgUnitType::Partner, "");
+}
+
+AdminResult add_org(const std::string& org_key, const std::string& name,
+                    OrgUnitType type, const std::string& parent_key) {
     if (auto r = require_owner(); !r.ok) return r;
     if (!identity_store_writable()) return AdminResult::fail("store is read-only (degraded startup)");
     InMemoryIdentityStore& s = mutable_identity_store();
-    if (find_org_by_key(s, org_key)) return AdminResult::fail("org '" + org_key + "' already exists");
+    if (org_key.size() > 64) return AdminResult::fail("org key longer than 64 characters (SYSORG.OKEY)");
+
+    std::optional<OrgUnitId> parent;
+    if (!parent_key.empty()) {
+        if (parent_key == org_key) return AdminResult::fail("an org cannot be its own parent");
+        const OrgUnit* p = find_org_by_key(s, parent_key);
+        if (!p) return AdminResult::fail("unknown parent org '" + parent_key + "'");
+        parent = p->id;
+    }
+    const std::string shown = name.empty() ? org_key : name.substr(0, 48);   // SYSORG.NAME C(48)
+
+    if (const OrgUnit* e = find_org_by_key(s, org_key)) {
+        if (e->type == type && e->parent == parent && e->name == shown)
+            return AdminResult::good("org '" + org_key + "' already present, unchanged (id " +
+                                     std::to_string(e->id.value()) + ")");
+        return AdminResult::fail("org '" + org_key + "' already exists with a different type, parent "
+                                 "or name; refused, nothing changed");
+    }
 
     std::uint64_t mx = 0;
     for (const auto& o : s.org_units) mx = std::max(mx, o.id.value());
@@ -104,8 +128,9 @@ AdminResult add_org(const std::string& org_key, const std::string& name) {
     OrgUnit o;
     o.id     = OrgUnitId{mx + 1};
     o.key    = org_key;
-    o.name   = name.empty() ? org_key : name;
-    o.type   = OrgUnitType::Partner;    // ADD admits an outside party; the house is seeded
+    o.name   = shown;
+    o.parent = parent;
+    o.type   = type;
     o.status = EntityStatus::Active;
     o.stamp.valid_from = identity_now();
     s.org_units.push_back(o);

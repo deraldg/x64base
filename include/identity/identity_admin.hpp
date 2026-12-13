@@ -68,7 +68,15 @@ AdminResult remove_member(const std::string& member_key);
 // re-points the member's MEMBERSHIP assignment (org_unit set, work unset). backfill_orgs
 // applies the standard roster idempotently -- the path an ALREADY-EXISTING catalog needs,
 // since boot_identity_store only seeds when the tables are absent.
+//
+// AIF-200 S3: the typed form places a HOUSE unit (Department, Class, ...) under a
+// parent. The two-argument form is unchanged: a Partner with no parent. Re-adding a key
+// whose stored type, parent and name all match is a no-op success ("already present"),
+// so a generated roster script can be run twice; any difference is refused, never
+// overwritten.
 AdminResult add_org(const std::string& org_key, const std::string& name);
+AdminResult add_org(const std::string& org_key, const std::string& name,
+                    OrgUnitType type, const std::string& parent_key);
 AdminResult bind_member_org(const std::string& member_key, const std::string& org_key);
 AdminResult backfill_orgs();
 // AIF-192: owner-gated, persisted. Adds seed permissions an existing catalog lacks
