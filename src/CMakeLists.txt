@@ -843,6 +843,17 @@ if (BUILD_TESTING)
   add_test(NAME dottalkpp_bptree_xidx_bytes_test
            COMMAND dottalkpp_bptree_xidx_bytes_test)
 
+  # The in-memory B+tree (include/xindex/bptree.hpp) against a std::set oracle:
+  # random inserts/erases, separator-key erase, merge/borrow, BPT2 round trip,
+  # BPT1 read, damaged-stream refusal. Header-only, no library needed.
+  add_executable(dottalkpp_bptree_oracle_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_bptree_oracle.cpp)
+  target_include_directories(dottalkpp_bptree_oracle_test PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_compile_features(dottalkpp_bptree_oracle_test PRIVATE cxx_std_20)
+  add_test(NAME dottalkpp_bptree_oracle_test
+           COMMAND dottalkpp_bptree_oracle_test)
+
   find_package(Python3 COMPONENTS Interpreter REQUIRED)
   add_test(NAME dottalkpp_format_spec_drift_test
            COMMAND "${Python3_EXECUTABLE}"

@@ -1,0 +1,247 @@
+# Reusing the 2025 B+tree for IDX and minidb: scoping V1
+
+Status: rulings B-a..B-h given 2026-12-13 PT (B-a fix in place; steps 1-3 go; index-update layer not core). B-i..B-k open. Step 1 lands with this file. Measured on
+D:\code\ccode at ea9b3edf6 (development, after PR 127), read only.
+
+## 1. What the B+tree is today (include/xindex/bptree.hpp, 249 lines)
+
+- A real in-memory B+tree: `xindex::BPlusTree`, nodes in a vector arena (int ids),
+  default order 64 (clamped to at least 8), leaf and internal nodes, leaf split,
+  internal split, a forward-linked leaf chain (`nextLeaf`), duplicate keys allowed.
+- Keys are raw byte vectors compared with `std::vector<uint8_t>::operator<`
+  (memcmp order). Values are `int32_t` record numbers.
+- API: `insert`, `erase`, `seekGE` (returns ONE recno), `clear`, `save`, `load`.
+- `save`/`load` write a BPT1 stream with every integer written big-endian byte by
+  byte, so the file is endian-safe today (it does not need PR 128's fix).
+- Nothing includes it. Header-only, so it is not even compiled.
+
+### Defects and gaps found while reading (none matter until something uses it)
+
+| # | Finding | Effect |
+|---|---------|--------|
+| D1 | Descent uses `lower_bound` on separators, but a leaf split puts the separator key in the RIGHT child. | `erase` of a key equal to a separator goes to the left leaf, finds nothing and returns silently. `seekGE` survives only by falling through to the next leaf. Standard fix: descend with `upper_bound`. |
+| D2 | No merge or redistribution on erase (the "split/merge" description is half true). | Leaves can go empty. `seekGE` looks at only ONE next leaf, so after deletes it can answer "nothing" while later leaves still hold keys. |
+| D3 | Duplicates that span leaves: `erase` scans only the first leaf it lands in. | A duplicate key's later copies can't be erased. |
+| D4 | No cursor: no first/last/next/prev, no backward link, no range scan. | Can't serve an index order or `IIndexBackend::Cursor` as is. |
+| D5 | Values are int32; the engine's RecNo is uint64 (RECNO64 "build for big"). | 2^31 record ceiling, signed. |
+| D6 | `load` checks the root id but not child ids or leaf links. | A damaged BPT1 file can index out of range. |
+| D7 | Byte-order keys only. | Needs typed keys turned into order-preserving bytes first (see 4.3). |
+
+### The two backends named after it
+
+- `src/xindex/bptree_backend.cpp` (BPlusTreeBackend) and `src/xindex/bpt_backend.cpp`
+  (BptMemBackend) are compiled (the xindex CMake glob picks them up) but nothing
+  calls them. Both are `std::multimap` wrappers. BPlusTreeBackend persists XIDX
+  with native-endian u32, which is what PR 128 fixes. July notes already called
+  BPlusTreeBackend "orphaned" (VFS_INMEMORY_MILESTONE_PLAN_V1_20260721.md:98).
+
+## 2. Prior art: IDX (the sort lab)
+
+- `IDX` (src/cli/cmd_idx.cpp, src/edu/edu_idx.cpp, include/cli/edu_idx.hpp) is the
+  EDU memory-only index lab. `IDX ON <field> TAG <t> [SORT <algo>] [ASC|DESC]
+  [KEYS TYPED|TEXT]`, `IDX SHOW`, `IDX ALGOS`, `IDX LOG`.
+- Algorithms today: STD and BUBBLE. Each counts comparisons, swaps, moves and
+  microseconds, and every build appends a row to the x64 run log IDXRUNS
+  (dogfooding: `SQLSEL ALGO, RECS, COMPARES, SWAPS FROM IDXRUNS`).
+- Adding an algorithm is a documented three-step recipe: an enum value, a function
+  that compares ONLY through `less_entry` and moves through `counted_swap`/
+  `counted_move`, and one row in `kAlgorithms`. The IDXORACLE regression goes red
+  until its script exercises the new name, on purpose.
+- Typed keys share `xindex/sort_key.hpp` with CNX, so IDX and CNX must agree row
+  for row.
+- Hard rule in the header: IDX must not write index files, implement
+  IIndexBackend, register with IndexManager or touch SET ORDER.
+
+## 3. Prior art: minidb and its "binary sort" indexes
+
+- minidb is OPTIONAL and is its own version layer. Measured 2026-12-13: the
+  container tag is `MINIDB 1` (the only value written or read anywhere in src/
+  and include/), and the posture it carries is always `DTSHEMA 3` ("MINIDB
+  implies V3"). So "v3" is the posture version inside a version-1 container.
+- The container: `WORKSPACE SAVE <name> MEMO MINIDB`
+  stores posture + table bytes + attached index bytes + memo sidecars in one memo;
+  `WORKSPACE LOAD <name> MEMO RAM` hydrates into the RAM VFS (ramfs) with zero disk
+  reads (include/dottalk/minidb.hpp, minidb_hydrate.hpp, cmd_workspace.cpp).
+- ramfs has no rename and no truncate. LMDB is not carried (it must mmap a real
+  file); the LMDBROOT line is dropped on hydration and a .cdx under ramfs is
+  served by the LMDB-free native CDX-V64 backend.
+- So in a minidb the indexes are sorted arrays searched by binary search:
+  - CNX (src/xindex/cnx_backend.cpp): a keyless permutation of record numbers.
+    Build = `stable_sort`. Keyed SEEK binary-searches the permutation and reads the
+    LIVE field at every probe. Realtime maintenance (XIDX-TXN-02 M1) inserts into
+    the vector, which is O(n) per change. Save = append-and-switch shadow paging.
+    Two open CNX bugs on vdisk (ADDTAG/REBUILD/SET CNX; ADDTAG after REBUILD).
+  - Native CDX-V64 (src/xindex/cdx_native_backend.cpp): sorted runs built by
+    `stable_sort`; `maintainsIncrementally()` is false, so it is rebuild-only.
+  - INX (inx_payload): sorted entries with `seekExact`/`seekFirstGe`.
+- SORT (src/cli/cmd_sort.cpp) and INDEX ON both materialize rows and
+  `stable_sort` them. Neither has an algorithm choice.
+
+## 4. Options
+
+### 4.1 IDX sort methodologies (Derald's idea 1)
+
+- **I-A. BPTREE as a new IDX algorithm (recommended).** Build the order by inserting
+  every key into the B+tree and reading the leaf chain. Report what a tree costs:
+  comparisons, node splits, node count, height, fill factor. Add `IDX SHOW <tag>
+  TREE` to print the tree level by level. Students see why every real database
+  uses a tree and not a sorted array.
+  Pros: stays inside EDU (no engine core), uses the existing recipe, oracle and
+  IDXRUNS log; tree shape is the best lesson in the lab. Cons: the tree must
+  compare through `less_entry` to keep counts honest, so BPlusTree needs a
+  comparator parameter (or IDX wraps keys); swaps/moves mean little for a tree, so
+  IDXRUNS needs new columns or a documented "n/a".
+- **I-B. Also teach ORDER as a variable:** `ORDER <n>` on IDX ON (e.g. 4, 16, 64)
+  to show height vs fan-out. Cheap once I-A exists.
+- **I-C. Bulk load vs insert:** a second algorithm BPTBULK that sorts first and
+  builds bottom-up, the way real systems build an index, against BPTREE's
+  one-at-a-time inserts. Good lesson; later.
+
+### 4.2 minidb index option beside the binary sort (Derald's idea 2)
+
+- **M-A. Session-only B+tree accelerator, no new file (recommended first step).**
+  On attach/hydrate, build a B+tree in memory from the existing CNX/CDX order;
+  serve SEEK, range scans and realtime maintenance from it in O(log n). The files
+  and the MINIDB 1 container (with its DTSHEMA 3 posture) stay byte-for-byte what
+  they are today, minidb stays optional, so WRITEBACK,
+  posture and the BOM registry don't change. Natural home: rewire BptMemBackend so
+  the backend named after the tree finally uses it.
+  Pros: no new format, measurable against CNX, easy to turn off. Cons: build cost
+  on every attach; memory roughly 2-3x CNX; CNX save still writes the permutation.
+- **M-B. New persistent BPT index family (a .BPX file, BPT1 bytes, carried as a
+  minidb member).** Pros: a true third option the posture can choose
+  (index=BPX), instant load. Cons: new format end to end: detect, posture,
+  WRITEBACK, BOM sidecar registry, docs, ODBC SQLStatistics, regression. This is
+  the "platinum" end; only if M-A's numbers earn it.
+- **M-C. Teaching only (IDX), no production use.** Pros: zero risk. Cons: leaves
+  the O(n) CNX maintenance as is.
+
+### 4.3 Shared groundwork (needed by every option)
+
+1. Fix D1-D6 in bptree.hpp, add `first/last/next/prev` cursors and a backward link,
+   widen values to uint64.
+2. Keys: reuse the LMDB key builder (include/xindex/lmdb_key.hpp, KEY_FORMAT=3),
+   which already turns typed values into memcmp-ordered bytes, so the tree's byte
+   compare matches CNX and LMDB order with no new rules. For IDX, a comparator
+   template parameter keeps `less_entry` counting.
+3. A CTest unit test with a `std::multimap` oracle: random inserts, duplicate keys,
+   deletes down to empty, save/load round trip, compared step by step.
+4. Benchmark on TPC-H-derived tables vs CNX (build, SEEK, 10k REPLACEs); slower
+   results get reported as lessons (Pinocchio rule).
+
+### 4.4 How the B+tree is chosen in a minidb (Derald 2026-12-13: an OPTION beside the sorted index, not a replacement)
+
+- The sorted index (CNX permutation / native CDX, binary search) stays the
+  DEFAULT. Nothing changes for anyone who does not ask for the tree.
+- Step 3 selection, first cut: a session SET option, e.g. `SET INDEXENGINE TO
+  BPTREE` / `SET INDEXENGINE TO SORTED` (names in 4.6, ruling B-i). It is read when
+  an order is attached, so the same minidb can be timed both ways in one session.
+- Because the tree is built in memory and the files do not change, a session SET
+  needs no recording and no version bump: the MINIDB 1 container and its
+  DTSHEMA 3 posture stay as they are.
+- Recording the choice WITH the workspace (so a saved minidb reopens with the
+  tree) would be a per-table posture key beside index=/indextype=. That is a
+  posture change and needs its own ruling on whether DTSHEMA 3 readers tolerate
+  the extra key or it needs DTSHEMA 4 (B-j). Not in step 3 unless you say so.
+
+### 4.5 The benchmark is a lesson (Derald 2026-12-13)
+
+Larger in-memory databases may need a faster index than the sorted one, so this
+is measured, and the measuring is itself a LabTalk lesson.
+
+- Matrix: sorted (CNX) vs B+tree, in a RAM-hydrated minidb, at 1k, 10k, 100k and
+  1M rows (TPC-H-derived lineitem/orders keys plus a synthetic C and N key).
+- Operations: attach/build, point SEEK, range scan, insert (APPEND), update
+  (REPLACE that moves the key), delete, and a mixed 90/10 read/write run.
+- Recorded as x64 rows, dogfooding like IDXRUNS: a new table IDXBENCH (one row
+  per engine x size x operation: ENGINE, TABLE, ROWS, OP, N_OPS, US_TOTAL,
+  US_PER_OP, COMPARES, HEIGHT, NODES, MEM_B, BUILD, PLATFORM, UTC), queried with
+  SQLSEL in the lesson.
+- Lesson: a LabTalk page/script that runs the matrix and asks students to explain
+  the curves: why binary search wins small reads and loses on writes (an insert
+  shifts the array, O(n)), why the tree costs memory and build time, where the
+  crossover sits.
+- House rule: a slower result is a teaching moment. Every row where the tree
+  loses gets a "why, and can it improve" note (for example bulk load instead of
+  one-by-one inserts, or a larger order).
+
+### 4.6 Switch names for every index kind and IDX sort method (Derald 2026-12-13; ruling B-i)
+
+One rule for all of them: one upper-case token per thing, at most 8 characters
+(fits a C(8) field in IDXRUNS/IDXBENCH), no SORT suffix. The same token is used in
+IDX ALGOS, IDX ON ... SORT, the SET option, the posture, the run-log columns and
+HELP. The old spellings stay as aliases (today's IDX already accepts BUBBLESORT and
+BUBBLE_SORT).
+
+Three kinds of switch, because they answer three different questions:
+
+**A. Index FAMILY: what file is on disk.** These names exist already (the file
+extension) and do not change. The posture records them as `indextype=`.
+
+| Token | What it is | Where it applies |
+|---|---|---|
+| INX | single-order index file; variants 1INX and 2INX | INDEX ON ... [1INX\|2INX], SET INDEX |
+| CNX | keyless permutation container (DEV-43) | SET CNX, REINDEX, minidb |
+| CDX | compound tag container | SET CDX, SET INDEX, minidb |
+| SIX / SCX | lab local-index files | SIX, SCX, REINDEX SIX/SCX |
+| SNX | future compound family (spec only, include/snx) | none yet |
+| XIDX | the old multimap backend's file (PR 128) | none (unused backend) |
+| BPX | proposed B+tree index file (option M-B, only if benchmarks earn it) | none yet |
+
+**B. Index ENGINE: how an attached order is served in memory.** New, the B-i
+setting. Default SORTED.
+
+| Token | What it is | Where it applies |
+|---|---|---|
+| SORTED | sorted array or permutation + binary search (CNX, native CDX-V64, INX) | `SET INDEXENGINE TO SORTED` (default), IDXBENCH.ENGINE |
+| BPTREE | in-memory B+tree built on attach (include/xindex/bptree.hpp) | `SET INDEXENGINE TO BPTREE`, IDXBENCH.ENGINE |
+| LMDB | LMDB memory-mapped B+tree on disk (not carried into a minidb) | existing SET LMDB, reported as IDXBENCH.ENGINE |
+
+Setting name: `SET INDEXENGINE` (replaces the working name INDEXACCEL, which
+presumes the answer the benchmark is meant to find). `SET INDEXENGINE` with no
+argument reports the current one. Recording it in a saved workspace waits for DTSCHEMA 4 (B-j): an optional,
+ignorable AREA field `engine=SORTED|BPTREE` beside `indextype=`, absent = SORTED,
+no separate version bump (agreed with the DTSCHEMA 4 thread, its ruling S-d).
+
+**C. IDX SORT METHOD: how the lab builds an order.** IDX ON ... SORT <token>.
+
+| Token | What it is | Status |
+|---|---|---|
+| STD | C++ std::sort (introsort; not stable) | exists |
+| BUBBLE | bubble sort, early exit on a pass with no swap | exists |
+| STABLE | C++ std::stable_sort: what INDEX ON, SORT, CNX and native CDX really use | proposed; lets IDX reproduce production exactly |
+| INSERT | insertion sort | proposed |
+| SELECT | selection sort | proposed |
+| MERGE | top-down merge sort, written out (counted) | proposed |
+| QUICK | quicksort, written out (counted) | proposed |
+| HEAP | heapsort | proposed |
+| BPTREE | insert every key into the B+tree, read the leaf chain (step 2) | approved (step 2) |
+| BPTBULK | sort, then build the B+tree bottom-up, as real systems do | later |
+
+Option for the two tree methods: `ORDER <n>` (fan-out, default 64, minimum 8).
+Note the deliberate overlap: BPTREE is both an engine (B) and a sort method (C)
+because it is the same structure; the lesson compares them on purpose.
+
+## 5. Rulings Derald needs to make
+
+| # | Question | Recommendation |
+|---|----------|----------------|
+| B-a | Keep the 2025 adaptation as history: fix in place (git history + provenance note list the changes), or freeze a copy (bptree_2025.hpp) and fix a new one? | Fix in place; git history is the record. |
+| B-b | Order of work: IDX first, minidb second? | Yes: groundwork, then I-A, then M-A. |
+| B-c | IDX: add BPTREE now; ORDER <n> and BPTBULK later? | Yes. |
+| B-d | IDXRUNS: add SPLITS, NODES, HEIGHT columns (x64 table change) or put tree stats in IDX SHOW only? | Add the columns; they are what the lesson measures. |
+| B-e | minidb: M-A (session-only accelerator) first, M-B only if numbers earn it? | Yes. |
+| B-f | Home for M-A: rewire BptMemBackend (and rename or retire BPlusTreeBackend after PR 128), or a new backend? | Rewire BptMemBackend; keep BPlusTreeBackend until PR 128 lands, then decide. |
+| B-g | Scope check: M-A touches the index maintenance seam (IIndexBackend, IndexManager), not src/xbase record semantics. Do you treat that seam as core? | Your call; I'd treat it as core and check with you before M-A starts. |
+| B-h | Key bytes: reuse lmdb_key.hpp (one builder for LMDB and B+tree)? | Yes. |
+| B-i | Switch names (table 4.6) and how the tree is chosen in step 3. | Adopt 4.6; session `SET INDEXENGINE TO SORTED|BPTREE`, SORTED default. |
+| B-j | Record the engine in the saved workspace posture (`engine=`)? | Ride in DTSCHEMA 4 (the spelling-fix version, own thread) if you want it; decide after the benchmark. |
+| B-k | Benchmark log as new x64 table IDXBENCH + LabTalk lesson. | Yes. |
+
+## 6. Scope of step 1 (the PR that lands this file)
+
+Changes only include/xindex/bptree.hpp (fixes D1-D7, cursor, BPT2), its oracle
+test src/tests/test_bptree_oracle.cpp, and the header-reachability baseline line
+it makes stale. No change to SORT, INDEX ON, IDX, the two multimap backends, the
+MINIDB 1 container or its DTSHEMA 3 posture; minidb stays optional. Only M-B
+would need a new container or posture version, and M-B waits for benchmarks.
