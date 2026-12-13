@@ -159,8 +159,19 @@ bool make_site(const std::string& raw, Site& out, std::string& err)
     return true;
 }
 
+// <site_env>, when set, overrides site.txt for this process only and writes
+// nothing. The MOODLERO regression uses it so a test run never changes the
+// site the operator chose; a script or CI job can use it the same way.
+const char* site_override(const Provider& p)
+{
+    if (!p.site_env) return nullptr;
+    const char* s = std::getenv(p.site_env);
+    return (s && *s) ? s : nullptr;
+}
+
 bool load_site(const Provider& p, Site& out, std::string& err)
 {
+    if (const char* o = site_override(p)) return make_site(o, out, err);
     std::ifstream in(site_file(p));
     std::string line;
     if (!in || !std::getline(in, line) || trim(line).empty()) {
@@ -484,7 +495,9 @@ void do_status(const Provider& p, const std::vector<const char*>& tables)
     Site site; std::string err;
     const bool have_site = load_site(p, site, err);
     say(p, "STATUS");
-    std::cout << "  site        : " << (have_site ? site.url + "  (" + site.slug + ")" : "(none) -- " + V(p) + " SITE <url>") << "\n";
+    std::cout << "  site        : " << (have_site ? site.url + "  (" + site.slug + ")" : "(none) -- " + V(p) + " SITE <url>")
+              << (site_override(p) ? std::string("  [from ") + p.site_env + "]" : std::string()) << "\n";
+    if (!have_site && site_override(p)) std::cout << "                " << err << "\n";
     if (have_site) {
         std::string tok, terr;
         const TokenKind k = load_token(p, site, tok, terr);
@@ -524,7 +537,8 @@ void do_site(const Provider& p, std::istringstream& S)
     std::string url;
     if (!(S >> url)) {
         Site s; std::string err;
-        if (load_site(p, s, err)) say(p, "SITE: " + s.url); else say(p, "SITE: " + err);
+        if (load_site(p, s, err)) say(p, "SITE: " + s.url + (site_override(p) ? std::string(" (from ") + p.site_env + ")" : std::string()));
+        else say(p, "SITE: " + err);
         return;
     }
     if (!identity_ok(p, "SITE")) return;
@@ -536,6 +550,7 @@ void do_site(const Provider& p, std::istringstream& S)
     out << s.url << "\n";
     if (!out) { say(p, "SITE: cannot write " + site_file(p).string()); return; }
     say(p, "SITE: " + s.url + " (" + s.slug + ")");
+    if (site_override(p)) say(p, std::string("SITE: note -- ") + p.site_env + " is set and wins in this process");
     std::string tok;
     if (load_token(p, s, tok, err) == TokenKind::None) say(p, "SITE: no token yet -- run " + V(p) + " TOKEN SET");
     std::fill(tok.begin(), tok.end(), '\0');

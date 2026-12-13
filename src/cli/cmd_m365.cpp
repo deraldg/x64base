@@ -1,0 +1,603 @@
+// @dottalk.file v1
+// subsystem: cli
+// layer: command
+// owns: M365
+// project: project.x64base.runtime
+// lane: m365_command
+// owner: member.derald
+// status: experimental
+
+// @dottalk.usage v1
+// owner: DOT|M365
+// command: M365
+// category: network
+// status: experimental
+// noargs: usage
+// effect: network
+// mutates: nothing-local
+// usage-access: M365 USAGE
+// summary:
+//   Read your Microsoft 365 or personal Microsoft account through Microsoft
+//   Graph. Optional connector: needs a Microsoft account and network access.
+//   This slice signs in and shows your profile; calendar, mail and OneDrive
+//   come in later slices.
+//
+// usage:
+//   M365 USAGE
+//   M365 STATUS
+//   M365 AUTH [TENANT <common|organizations|consumers|tenant-id>]
+//   M365 LOGOUT
+//   M365 ME
+//
+// examples:
+//   M365 STATUS
+//   M365 AUTH
+//   M365 ME
+//   M365 LOGOUT
+//
+// notes:
+//   M365 with no arguments shows usage.
+//   USAGE and STATUS make no network request, need no permission, and never print a token.
+//   AUTH uses the device-code sign-in: it prints a web address and a code; open the address in any browser, enter the code and sign in. The code lasts 15 minutes.
+//   ME needs the permission User.Read, which AUTH asks for.
+//   School and work accounts: your organization may require an administrator to approve this app before you can sign in ("Need admin approval"). Ask your IT admin, or use a personal Microsoft account.
+//   Sign-in is done by tools/m365/m365_token.py with Microsoft's MSAL library (pip install msal msal-extensions).
+//   The sign-in is kept encrypted (DPAPI on Windows) under %LOCALAPPDATA%\x64base\m365; LOGOUT removes it.
+//   The access token lives only in this process's memory.
+//   The app's client ID is public, as for every public-client app; it names the app and grants nothing by itself. Set DOTTALK_M365_CLIENT_ID to use your own registration.
+//   Network verbs need DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1, and the host.shell permission.
+//   AI members may run USAGE and STATUS only.
+//   ODBC remains the path for Excel, Access and DBeaver; M365 is for the Microsoft 365 data itself.
+//
+// risk:
+//   network_access: AUTH ME
+//   launches_external_process: python + tools/m365/m365_token.py (AUTH LOGOUT ME)
+//   writes_filesystem: AUTH LOGOUT (the encrypted sign-in cache only)
+//   mutates_table_data: no
+//   mutates_remote: no
+//   personal_data: yes (own profile; printed, never stored)
+//
+// related:
+//   SMTP
+//   WEB
+//   MOODLE
+//
+
+// AIF-199, slice S1. Design and approved rulings M-a..M-l:
+// docs/maintenance/X64BASE_M365_GRAPH_COMMAND_SCOPING_V1.md.
+//
+// SPLIT OF WORK (ruling M-c). OAuth -- device code, refresh, the encrypted
+// cache -- is done by Microsoft's MSAL in a Python helper, the same shape as
+// SMTP over smtp_probe.py. This file never sees a refresh token. It asks the
+// helper for a short-lived access token over a pipe, keeps it in memory, and
+// calls Graph through the shared cli::net::http_request (AIF-197 S0).
+//
+// The helper's stdout carries the access token, so it is read through a pipe
+// and never written anywhere. Its stderr is the user's console: sign-in
+// instructions and plain-words errors appear there directly.
+
+#include "cli/external_process_policy.hpp"
+#include "cli/net/http_client.hpp"
+#include "common/path_state.hpp"
+#include "identity/identity_admin.hpp"
+#include "selfdoc/event_record.hpp"
+#include "xbase.hpp"
+
+#include <nlohmann/json.hpp>
+
+#include <algorithm>
+#include <cctype>
+#include <cstdio>
+#include <cstdlib>
+#include <ctime>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#ifndef _WIN32
+#  include <sys/wait.h>
+#endif
+
+using xbase::DbArea;
+using nlohmann::json;
+namespace fs = std::filesystem;
+
+namespace {
+
+constexpr const char* kVerb = "M365";
+constexpr const char* kPerm = "host.shell";
+constexpr const char* kGraph = "https://graph.microsoft.com/v1.0";
+constexpr const char* kScopeMe = "User.Read";
+
+// Helper exit codes (dottalkpp/tools/m365/m365_token.py).
+enum HelperExit {
+    kOk = 0, kError = 1, kNoAccount = 2, kInteraction = 3, kAdminConsent = 4,
+    kDeclined = 5, kNotConfigured = 6, kNoMsal = 7, kNoSecureStore = 8, kAppSetup = 9,
+};
+
+std::string upper(std::string s)
+{
+    for (char& c : s) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    return s;
+}
+
+std::string lower(std::string s)
+{
+    for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+}
+
+void say(const std::string& line) { std::cout << kVerb << " " << line << "\n"; }
+
+void usage()
+{
+    std::cout
+        << "Usage:\n"
+        << "  M365 USAGE\n"
+        << "  M365 STATUS\n"
+        << "  M365 AUTH [TENANT <common|organizations|consumers|tenant-id>]\n"
+        << "  M365 LOGOUT\n"
+        << "  M365 ME\n"
+        << "Examples:\n"
+        << "  M365 STATUS\n"
+        << "  M365 AUTH\n"
+        << "  M365 ME\n"
+        << "Notes:\n"
+        << "  - USAGE and STATUS make no network request and never print a token.\n"
+        << "  - AUTH prints a web address and a code; sign in there with your Microsoft account.\n"
+        << "  - School accounts may need an administrator to approve the app first; a personal\n"
+        << "    Microsoft account works too.\n"
+        << "  - Network verbs need DOTTALK_ALLOW_HOST_COMMANDS=1, DOTTALK_ALLOW_NETWORK=1 and\n"
+        << "    the host.shell permission.\n"
+        << "  - Experimental. Calendar, mail and OneDrive come in later slices.\n";
+}
+
+// ---------------------------------------------------------------------------
+// Where things are
+
+std::string env_or_empty(const char* name)
+{
+    const char* v = std::getenv(name);
+    return (v && *v) ? std::string(v) : std::string();
+}
+
+// The helper ships with the product under the TOOLS slot, beside its config.
+bool resolve_helper(fs::path& out, std::string& err)
+{
+    const std::string env = env_or_empty("DOTTALK_M365_HELPER");
+    std::error_code ec;
+    if (!env.empty()) {
+        out = env;
+        if (!fs::exists(out, ec)) { err = "DOTTALK_M365_HELPER is set but does not exist: " + env; return false; }
+        return true;
+    }
+    try {
+        out = dottalk::paths::get_slot(dottalk::paths::Slot::TOOLS) / "m365" / "m365_token.py";
+    } catch (...) {
+        err = "TOOLS path slot is not available; set DOTTALK_M365_HELPER to the full path of m365_token.py";
+        return false;
+    }
+    if (!fs::exists(out, ec)) {
+        err = "m365_token.py not found at " + out.string() + "; set DOTTALK_M365_HELPER to its full path";
+        return false;
+    }
+    return true;
+}
+
+fs::path config_path(const fs::path& helper)
+{
+    const std::string env = env_or_empty("DOTTALK_M365_CONFIG");
+    if (!env.empty()) return fs::path(env);
+    return helper.parent_path() / "m365_app.json";
+}
+
+std::string python_exe()
+{
+    std::string p = env_or_empty("DOTTALK_M365_PYTHON");
+    if (p.empty()) p = env_or_empty("DOTTALK_SMTP_PYTHON");
+    if (!p.empty()) return p;
+#ifdef _WIN32
+    return "python";
+#else
+    return "python3";
+#endif
+}
+
+fs::path state_dir()
+{
+    const std::string over = env_or_empty("X64BASE_M365_STATE");
+    if (!over.empty()) return fs::path(over);
+    const std::string local = env_or_empty("LOCALAPPDATA");
+    if (!local.empty()) return fs::path(local) / "x64base" / "m365";
+    const std::string home = env_or_empty("HOME");
+    return fs::path(home.empty() ? "." : home) / ".local" / "share" / "x64base" / "m365";
+}
+
+struct AppConfig {
+    std::string client_id;
+    std::string tenant = "common";
+    std::string source;
+};
+
+AppConfig load_config(const fs::path& helper)
+{
+    AppConfig c;
+    const fs::path p = config_path(helper);
+    std::ifstream in(p);
+    if (in) {
+        try {
+            const json j = json::parse(in, nullptr, true, true);
+            c.client_id = j.value("client_id", std::string());
+            c.tenant = j.value("tenant", std::string("common"));
+            c.source = p.string();
+        } catch (const std::exception&) {
+            c.source = p.string() + " (unreadable JSON)";
+        }
+    } else {
+        c.source = p.string() + " (missing)";
+    }
+    if (const std::string e = env_or_empty("DOTTALK_M365_CLIENT_ID"); !e.empty()) {
+        c.client_id = e;
+        c.source = "DOTTALK_M365_CLIENT_ID";
+    }
+    if (const std::string t = env_or_empty("DOTTALK_M365_TENANT"); !t.empty()) c.tenant = t;
+    if (c.tenant.empty()) c.tenant = "common";
+    return c;
+}
+
+// common / organizations / consumers, a tenant GUID or a domain name. The
+// value reaches a shell command line, so the character set is closed.
+bool valid_tenant(const std::string& t)
+{
+    const std::string l = lower(t);
+    if (l == "common" || l == "organizations" || l == "consumers") return true;
+    if (t.empty() || t.size() > 100) return false;
+    return std::all_of(t.begin(), t.end(), [](unsigned char ch) {
+        return std::isalnum(ch) || ch == '-' || ch == '.';
+    });
+}
+
+// ---------------------------------------------------------------------------
+// Running the helper
+
+// cmd.exe expands %NAME% even inside quotes, and a quote ends a quoted path.
+bool shell_safe(const std::string& s)
+{
+    return s.find_first_of("\"%\r\n") == std::string::npos;
+}
+
+std::string quote(const std::string& s) { return "\"" + s + "\""; }
+
+bool build_command(const std::vector<std::string>& args, std::string& cmd, std::string& err)
+{
+    fs::path helper;
+    if (!resolve_helper(helper, err)) return false;
+    const std::string py = python_exe();
+    if (!shell_safe(py) || !shell_safe(helper.string())) {
+        err = "the Python or helper path contains a quote or percent sign";
+        return false;
+    }
+    cmd = quote(py) + " " + quote(helper.string());
+    for (const std::string& a : args) {
+        if (!shell_safe(a)) { err = "internal: unsafe helper argument"; return false; }
+        cmd += " " + quote(a);
+    }
+#ifdef _WIN32
+    // Same cmd.exe quirk SMTP measured (2026-12-09): with more than two quotes
+    // on a line that starts with one, cmd strips the first and the last. One
+    // extra outer pair is what it strips instead.
+    cmd = "\"" + cmd + "\"";
+#endif
+    return true;
+}
+
+int decode_exit(int raw)
+{
+#ifdef _WIN32
+    return raw;
+#else
+    if (raw == -1) return -1;
+    return WIFEXITED(raw) ? WEXITSTATUS(raw) : -1;
+#endif
+}
+
+// Interactive: stdout and stderr go straight to the console.
+int run_helper(const std::vector<std::string>& args, std::string& err)
+{
+    std::string cmd;
+    if (!build_command(args, cmd, err)) return -1;
+    std::cout.flush();
+    return decode_exit(std::system(cmd.c_str()));
+}
+
+// Captures stdout (which may hold a token); stderr still reaches the console.
+int run_helper_capture(const std::vector<std::string>& args, std::string& out, std::string& err)
+{
+    out.clear();
+    std::string cmd;
+    if (!build_command(args, cmd, err)) return -1;
+    std::cout.flush();
+#ifdef _WIN32
+    FILE* pipe = _popen(cmd.c_str(), "r");
+#else
+    FILE* pipe = popen(cmd.c_str(), "r");
+#endif
+    if (!pipe) { err = "could not start the helper"; return -1; }
+    char buf[4096];
+    while (std::size_t n = std::fread(buf, 1, sizeof buf, pipe)) out.append(buf, n);
+#ifdef _WIN32
+    const int raw = _pclose(pipe);
+#else
+    const int raw = pclose(pipe);
+#endif
+    std::fill(std::begin(buf), std::end(buf), '\0');
+    return decode_exit(raw);
+}
+
+std::string explain_helper_exit(int rc)
+{
+    switch (rc) {
+    case kNoAccount:      return "not signed in -- run M365 AUTH";
+    case kInteraction:    return "sign-in needed -- run M365 AUTH";
+    case kAdminConsent:   return "your organization requires an administrator to approve this app; ask your IT admin, or sign in with a personal Microsoft account";
+    case kDeclined:       return "sign-in was declined or the code expired -- run M365 AUTH again";
+    case kNotConfigured:  return "no client ID configured -- see tools/m365/m365_app.json or set DOTTALK_M365_CLIENT_ID";
+    case kNoMsal:         return "Python package msal is missing -- pip install msal msal-extensions (into the Python that M365 uses; DOTTALK_M365_PYTHON)";
+    case kNoSecureStore:  return "no secure token store on this platform (see the message above); nothing was read or written";
+    case kAppSetup:       return "the app registration is not finished (Allow public client flows is off); see the message above";
+    case -1:              return "the helper could not run";
+    default:              return "the helper failed (exit " + std::to_string(rc) + "); see the message above";
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The access token: memory only, wiped when replaced or on LOGOUT.
+
+struct TokenSlot {
+    std::string token;
+    long long expires_on = 0;
+    void wipe() { std::fill(token.begin(), token.end(), '\0'); token.clear(); expires_on = 0; }
+    bool fresh() const { return !token.empty() && expires_on - 300 > static_cast<long long>(std::time(nullptr)); }
+};
+
+TokenSlot& slot()
+{
+    static TokenSlot s;
+    return s;
+}
+
+bool get_token(const std::string& scopes, bool force, std::string& why)
+{
+    if (!force && slot().fresh()) return true;
+    slot().wipe();
+    std::vector<std::string> args = {"acquire", "--scopes", scopes};
+    if (force) args.push_back("--force-refresh");
+    std::string out, err;
+    const int rc = run_helper_capture(args, out, err);
+    if (rc != kOk) {
+        std::fill(out.begin(), out.end(), '\0');
+        why = err.empty() ? explain_helper_exit(rc) : err;
+        return false;
+    }
+    std::istringstream line(out);
+    long long exp = 0;
+    std::string tok;
+    line >> exp >> tok;
+    std::fill(out.begin(), out.end(), '\0');
+    if (tok.empty() || exp <= 0) { why = "the helper returned no token"; return false; }
+    slot().token = std::move(tok);
+    slot().expires_on = exp;
+    return true;
+}
+
+// ---------------------------------------------------------------------------
+// Gates (ruling M-g: as SMTP and MOODLE)
+
+bool identity_ok(const std::string& what)
+{
+    const auto d = dottalk::identity::agent_permitted(kPerm);
+    if (!d.allowed()) {
+        say(what + ": refused for " + dottalk::identity::acting_member_key() + " -- " + d.reason +
+            " (M365 USAGE and STATUS need no permission)");
+        return false;
+    }
+    return true;
+}
+
+bool network_ok(const std::string& what)
+{
+    if (!identity_ok(what)) return false;
+    if (!cli::security::env_truthy("DOTTALK_ALLOW_HOST_COMMANDS") ||
+        !cli::security::env_truthy("DOTTALK_ALLOW_NETWORK")) {
+        say(what + ": network is off -- set DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1");
+        return false;
+    }
+    if (!cli::net::available()) {
+        say(what + ": this build has no HTTP support (" + std::string(cli::net::backend_name()) + ")");
+        return false;
+    }
+    return cli::security::authorize_external_process(("M365 " + what).c_str(), true);
+}
+
+void record(const std::string& verb, int status, const std::string& result)
+{
+    // Never the token, never profile contents.
+    dottalk::selfdoc::record_event("runtime", "m365", dottalk::identity::acting_member_key(),
+        "M365 " + verb, {"http_status=" + std::to_string(status), "result=" + result});
+}
+
+// ---------------------------------------------------------------------------
+// Graph
+
+// One Graph GET with one retry after a 401 (token revoked or expired early).
+bool graph_get(const std::string& what, const std::string& path, const std::string& scopes,
+               json& out, int& status)
+{
+    status = 0;
+    std::string why;
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        if (!get_token(scopes, attempt > 0, why)) { say(what + ": " + why); return false; }
+        cli::net::HttpRequest req;
+        req.url = std::string(kGraph) + path;
+        req.headers.push_back({"Authorization", "Bearer " + slot().token});
+        req.headers.push_back({"Accept", "application/json"});
+        cli::net::HttpResponse resp;
+        std::string terr;
+        const bool sent = cli::net::http_request(req, resp, terr);
+        std::fill(req.headers[0].value.begin(), req.headers[0].value.end(), '\0');
+        if (!sent) { say(what + ": " + cli::net::redact(terr)); return false; }
+        status = resp.status;
+        if (resp.status == 401 && attempt == 0) { slot().wipe(); continue; }
+
+        json body;
+        try { body = json::parse(resp.body); } catch (const std::exception&) { body = json(); }
+        if (resp.ok()) { out = std::move(body); return true; }
+
+        std::string code, msg;
+        if (body.is_object() && body.contains("error") && body["error"].is_object()) {
+            code = body["error"].value("code", std::string());
+            msg = body["error"].value("message", std::string());
+        }
+        if (msg.size() > 300) msg.resize(300);
+        std::string line = "Graph " + std::to_string(resp.status);
+        if (!code.empty()) line += " " + code;
+        if (!msg.empty()) line += " -- " + cli::net::redact(msg);
+        if (resp.status == 401) line += " (sign-in expired or revoked -- run M365 AUTH)";
+        else if (resp.status == 403) line += " (no permission, no mailbox or licence, or an organization policy)";
+        else if (resp.status == 429 || resp.status == 503) {
+            const std::string ra = resp.header("Retry-After");
+            line += " (Graph is busy" + (ra.empty() ? std::string() : "; retry after " + ra + " s") + ")";
+        }
+        say(what + ": " + line);
+        return false;
+    }
+    return false;
+}
+
+std::string jstr(const json& o, const char* key)
+{
+    if (!o.is_object() || !o.contains(key) || o[key].is_null()) return {};
+    return o[key].is_string() ? o[key].get<std::string>() : o[key].dump();
+}
+
+// ---------------------------------------------------------------------------
+// Verbs
+
+void do_status()
+{
+    say("STATUS");
+    fs::path helper;
+    std::string herr;
+    const bool have_helper = resolve_helper(helper, herr);
+    std::cout << "  helper      : " << (have_helper ? helper.string() : herr) << "\n";
+    std::cout << "  python      : " << python_exe() << "  (DOTTALK_M365_PYTHON)\n";
+    if (have_helper) {
+        const AppConfig c = load_config(helper);
+        std::cout << "  client id   : " << (c.client_id.empty() ? "(not set)" : c.client_id + "  (public identifier)")
+                  << "\n";
+        std::cout << "  config      : " << c.source << "\n";
+        std::cout << "  tenant      : " << c.tenant << (valid_tenant(c.tenant) ? "" : "  (NOT VALID)") << "\n";
+    }
+    std::error_code ec;
+    const fs::path cache = state_dir() / "msal_cache.bin";
+    std::cout << "  sign-in     : " << (fs::exists(cache, ec) ? "cache present at " : "no cache at ")
+              << cache.string() << "\n";
+    if (slot().fresh()) {
+        const long long mins = (slot().expires_on - static_cast<long long>(std::time(nullptr))) / 60;
+        std::cout << "  token       : in memory, about " << mins << " min left\n";
+    } else {
+        std::cout << "  token       : none in memory\n";
+    }
+    const bool host = cli::security::env_truthy("DOTTALK_ALLOW_HOST_COMMANDS");
+    const bool net = cli::security::env_truthy("DOTTALK_ALLOW_NETWORK");
+    std::cout << "  network     : " << ((host && net) ? "on" : "off (DOTTALK_ALLOW_HOST_COMMANDS and DOTTALK_ALLOW_NETWORK)")
+              << "\n";
+    const auto d = dottalk::identity::agent_permitted(kPerm);
+    std::cout << "  identity    : " << dottalk::identity::acting_member_key() << " -- "
+              << (d.allowed() ? "may use network verbs" : "network verbs refused (" + d.reason + ")") << "\n";
+    std::cout << "  http client : " << cli::net::backend_name() << "\n";
+}
+
+void do_auth(std::istringstream& S)
+{
+    std::string tenant, tok;
+    while (S >> tok) {
+        if (upper(tok) == "TENANT") {
+            if (!(S >> tenant)) { say("AUTH: TENANT expects common, organizations, consumers or a tenant ID"); return; }
+            continue;
+        }
+        say("AUTH: unexpected '" + tok + "'");
+        usage();
+        return;
+    }
+    if (!tenant.empty() && !valid_tenant(tenant)) {
+        say("AUTH: '" + tenant + "' is not common, organizations, consumers, a tenant ID or a domain");
+        return;
+    }
+    if (!network_ok("AUTH")) return;
+    slot().wipe();
+    std::vector<std::string> args = {"login", "--scopes", kScopeMe};
+    if (!tenant.empty()) { args.push_back("--tenant"); args.push_back(tenant); }
+    std::string err;
+    const int rc = run_helper(args, err);
+    record("AUTH", 0, rc == kOk ? "signed-in" : "helper-exit-" + std::to_string(rc));
+    if (rc != kOk) { say("AUTH: " + (err.empty() ? explain_helper_exit(rc) : err)); return; }
+    say("AUTH: signed in. Try M365 ME.");
+}
+
+void do_logout()
+{
+    // Local only: removes the cached sign-in. Needs the same identity gate as
+    // AUTH (it runs the helper) but no network.
+    if (!identity_ok("LOGOUT")) return;
+    if (!cli::security::authorize_external_process("M365 LOGOUT", false)) return;
+    slot().wipe();
+    std::string err;
+    const int rc = run_helper({"logout"}, err);
+    record("LOGOUT", 0, rc == kOk ? "ok" : "helper-exit-" + std::to_string(rc));
+    if (rc != kOk) { say("LOGOUT: " + (err.empty() ? explain_helper_exit(rc) : err)); return; }
+    say("LOGOUT: signed out on this machine. To remove the app's access completely, visit");
+    std::cout << "  https://myapps.microsoft.com (work or school) or https://account.live.com/consent/Manage (personal).\n";
+}
+
+void do_me()
+{
+    if (!network_ok("ME")) return;
+    json me;
+    int status = 0;
+    const bool ok = graph_get("ME", "/me?$select=displayName,userPrincipalName,mail,jobTitle,officeLocation",
+                              kScopeMe, me, status);
+    record("ME", status, ok ? "ok" : "failed");
+    if (!ok) return;
+    say("ME");
+    auto row = [&](const char* label, const char* key) {
+        const std::string v = jstr(me, key);
+        if (!v.empty()) std::cout << "  " << label << v << "\n";
+    };
+    row("name        : ", "displayName");
+    row("sign-in     : ", "userPrincipalName");
+    row("mail        : ", "mail");
+    row("job title   : ", "jobTitle");
+    row("office      : ", "officeLocation");
+}
+
+} // namespace
+
+void cmd_M365(DbArea&, std::istringstream& S)
+{
+    std::string sub;
+    if (!(S >> sub)) { usage(); return; }
+    sub = upper(sub);
+
+    if (sub == "USAGE" || sub == "HELP" || sub == "?") { usage(); return; }
+    if (sub == "STATUS") { do_status(); return; }
+    if (sub == "AUTH" || sub == "LOGIN") { do_auth(S); return; }
+    if (sub == "LOGOUT") { do_logout(); return; }
+    if (sub == "ME" || sub == "WHOAMI") { do_me(); return; }
+
+    say("unknown verb '" + sub + "'");
+    usage();
+}

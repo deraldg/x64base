@@ -3745,7 +3745,7 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
     // Index mode NONE links no xindex, so the inner side is always scanned.
     // Before this guard the core presets (core-vcpkg, windows-core) failed to
     // LINK on these calls, which is why CI on main was red (2026-11-26).
-    const bool index_candidate = false;
+    bool index_candidate = false;   // not const: the re-profile guard below assigns it
 #endif
     std::size_t index_probes = 0;
     std::size_t index_candidates = 0;
@@ -10271,6 +10271,10 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
         // The tag's own ASCEND/DESCEND state does not matter: the ride walks
         // forward for ASC and backward for DESC.
         std::unique_ptr<xindex::Cursor> ride;
+#if DOTTALK_HAS_XINDEX
+        // Index mode NONE links no xindex: the ride stays empty and the
+        // materialized sort runs (the core presets failed to LINK on these
+        // calls until this guard, 2026-12-12; same shape as the join guard).
         if (!seek_on && !parallel_done && scan_error.empty() && execution.cli && !count_star &&
             !select_distinct && limit_n >= 0 && !order_field.empty() && !subquery_where) {
             try {
@@ -10290,6 +10294,7 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
                 }
             } catch (...) { ride.reset(); ride_on = false; }
         }
+#endif
         std::optional<RawBlockCursor> raw_cursor;
         bool ok = false;
         if (ride_on) {

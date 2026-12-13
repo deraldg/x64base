@@ -36,7 +36,14 @@ constexpr int LIST_FIELD_NAME_DISPLAY_CAP = 24;
 // nullable field would shift and the table would be unreadable.
 static int field_column_width(const xbase::DbArea& a, int field1) {
     const auto& f = a.fields().at(static_cast<std::size_t>(field1 - 1));
-    const int data_width = std::max(1, static_cast<int>(f.length));
+    // Binary types store fewer bytes than they display. A DateTime (T) holds 8
+    // bytes and displays YYYYMMDDHHMMSS (14); an Integer (I) holds 4 and can
+    // display -2147483648 (11). Sizing those by storage bytes cut the value
+    // (found by the MOODLE lane, AIF-197: PULLED_AT listed as 9 characters).
+    int stored = static_cast<int>(f.length);
+    if (f.type == 'T') stored = std::max(stored, 14);
+    if (f.type == 'I') stored = std::max(stored, 11);
+    const int data_width = std::max(1, stored);
     const int name_width = std::min(
         static_cast<int>(f.name.size()),
         LIST_FIELD_NAME_DISPLAY_CAP

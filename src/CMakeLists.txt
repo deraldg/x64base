@@ -285,7 +285,6 @@ endif()
 
 if (NOT DOTTALK_COMPONENT_EXTERNAL)
   list(FILTER DOTTALKPP_SOURCES EXCLUDE REGEX "/src/ext/")
-  list(FILTER DOTTALKPP_SOURCES EXCLUDE REGEX "/src/ms365/")
   list(REMOVE_ITEM DOTTALKPP_SOURCES
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_bang.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_buildvectors.cpp"
@@ -298,6 +297,7 @@ if (NOT DOTTALK_COMPONENT_EXTERNAL)
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_web.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_moodle.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/lms/lms_core.cpp"
+    "${CMAKE_SOURCE_DIR}/src/cli/cmd_m365.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_zip.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/sys_ftp.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/sys_ssh.cpp"
@@ -766,6 +766,15 @@ if (BUILD_TESTING)
   target_compile_features(dottalkpp_http_client_test PRIVATE cxx_std_17)
   x64base_link_http_client(dottalkpp_http_client_test)
   add_test(NAME dottalkpp_http_client_test COMMAND dottalkpp_http_client_test)
+  # AIF-199 S1: offline checks of the M365 sign-in helper (no network, msal mocked;
+  # the cache tests skip when msal-extensions is not installed).
+  if (DOTTALK_COMPONENT_EXTERNAL)
+    find_package(Python3 COMPONENTS Interpreter)
+    if (Python3_Interpreter_FOUND)
+      add_test(NAME m365_token_helper_test
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/dottalkpp/tools/m365/test_m365_token.py)
+    endif()
+  endif()
 endif()
 # AIF-186 (rulings M-a2, M-b): the generated on-disk format codecs.
 #   *_codec_dbf_header_test : byte literals, so it proves little-endian output

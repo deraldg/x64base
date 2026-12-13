@@ -39,6 +39,7 @@ struct Provider {
     const char* verb;           // "MOODLE": command keyword, message prefix
     const char* dir;            // "moodle": state, schema and DATA/lms sub-folder
     const char* state_env;      // "X64BASE_MOODLE_STATE": override for the state folder
+    const char* site_env;       // "X64BASE_MOODLE_SITE": overrides site.txt for one process, writes nothing
     const wchar_t* dpapi_desc;  // L"x64base moodle token": DPAPI description
     const char* product;        // "Moodle": the LMS name in prompts and hints
 };
@@ -66,6 +67,8 @@ std::filesystem::path token_file(const Provider& p, const Site& s);
 // http(s) only; plain http only on a loopback host.
 bool make_site(const std::string& raw, Site& out, std::string& err);
 bool load_site(const Provider& p, Site& out, std::string& err);
+// The value of Provider::site_env when set and non-empty, else nullptr.
+const char* site_override(const Provider& p);
 
 enum class TokenKind { None, Protected, Plain };
 

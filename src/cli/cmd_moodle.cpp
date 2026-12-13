@@ -48,6 +48,7 @@
 // notes:
 //   MOODLE USAGE, STATUS and OUTBOX make no network request and never print the token.
 //   MOODLE SITE remembers one site; the token and tables are kept per site.
+//   X64BASE_MOODLE_SITE, when set, overrides the remembered site for that process and writes nothing.
 //   MOODLE TOKEN SET reads the token with a no-echo prompt; get it from Moodle under Preferences > Security keys.
 //   On Windows the token is stored DPAPI-encrypted (current user) in %LOCALAPPDATA%\x64base\moodle\<site>.token.
 //   Elsewhere it is a plain file with mode 0600 under ~/.local/share/x64base/moodle.
@@ -81,6 +82,7 @@
 // src/cli/lms/lms_core; this file keeps what Moodle speaks on the wire.
 
 #include "cli/lms/lms_core.hpp"
+#include "cli/moodle_site.hpp"
 #include "cli/net/http_client.hpp"
 #include "xbase.hpp"
 
@@ -102,7 +104,8 @@ namespace fs = std::filesystem;
 
 namespace {
 
-const cli::lms::Provider kP{"MOODLE", "moodle", "X64BASE_MOODLE_STATE", L"x64base moodle token", "Moodle"};
+const cli::lms::Provider kP{"MOODLE", "moodle", "X64BASE_MOODLE_STATE", "X64BASE_MOODLE_SITE",
+                            L"x64base moodle token", "Moodle"};
 
 using cli::lms::Row;
 using cli::lms::Site;
@@ -507,6 +510,18 @@ bool token_shape_ok(const std::string& token)
 }
 
 } // namespace
+
+namespace cli::moodle {
+
+bool table_dir_for_site(const std::string& url, std::filesystem::path& dir, std::string& err)
+{
+    cli::lms::Site site;
+    if (!cli::lms::make_site(url, site, err)) return false;
+    dir = cli::lms::table_dir(kP, site.slug);
+    return true;
+}
+
+} // namespace cli::moodle
 
 void cmd_MOODLE(DbArea&, std::istringstream& S)
 {
