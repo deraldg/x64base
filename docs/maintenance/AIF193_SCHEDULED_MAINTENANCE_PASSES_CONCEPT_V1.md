@@ -592,3 +592,41 @@ one new-term candidate (`xBridge Protocol`, in the AI-friendly dashboard); and t
 **public index has drifted**, so the push step would stop today until it is re-emitted.
 The product CSV is clean. This lane fixes none of them; that is the SERVICE pass's job.
 
+## 17. Glossary coverage (owner, 2026-12-13)
+
+Owner: *"the glossary should contain all of the terms we use in ai friendly, ai
+portal, etc."*, *"OI open item, what is an r number, etc."*; plan approved (*"go"*).
+
+The glossary pass gains an eighth check, G8, in `tools/passes/glossary_coverage.py`.
+It harvests the vocabulary the house surfaces actually use and reports what the
+glossary lacks. **Scope:** `docs/ai-friendly`, `labtalk/ai_portal`,
+`labtalk/registries`, `coordination`, `docs/maintenance`, `docs/agents`,
+`.claude/skills`, and `CLAUDE.md`, `AGENTS.md`, `AI_PORTAL.md`, `AI_README.md`.
+Generated files (`manualgen/published`, `TIER0_STATE.md`, `tmp`) are out of scope.
+
+**Four kinds, each with its own detector, because each has a different noise profile:**
+
+| Kind | Detector | Noise control |
+| --- | --- | --- |
+| id | `PREFIX-NNN` / `PREFIX-x` (OI-082, AIF-193, P-a), `R131`, dotted names (`member.`, `board.`) in 3+ documents | families that share one convention (the ruling letters, the run ids, lane finding numbers) are decided once as `alias:<entry>` and reported as one gap; outside standards (SHA-1, UTF-8, ISO-8601) are `not-ours` |
+| trigger | read exactly from `portal_recall_graph.yaml` | none needed; covered when the glossary names `trigger.<name>` anywhere |
+| phrase | bold or quoted phrases in 3+ documents | each candidate is decided once (`term`, `alias:X`, `not-a-term`); only undecided ones are reported again |
+| abbrev | not harvested: listed by hand | a blind all-caps scan found 682 recurring words, mostly emphasis and engine verbs |
+
+The decisions live in `labtalk/registries/glossary_coverage.csv`
+(`KIND,TERM,DECISION,NOTE,DECIDED_BY,DATE`). This lane seeded it with 272 decisions
+from the first harvest; five phrases were left undecided on purpose, for the
+service pass.
+
+**Coverage is REVIEW, never FAIL.** A backlog must not stop the doc push.
+
+**First run, 2026-12-13 on Grimwood, at `6f4a73776`:** identifier families 6 of 21
+covered (missing include OI, R-numbers, AIPR, SCAR, DEV, MDO, `member.`, `board.`, the
+ruling letters and the lane finding numbers); recall triggers 2 of 28; coined
+phrases 13 of 38 (missing include review-needed, gold standard, intake row, clean
+staging mirror, definition of done, credit everything, the three SDLC names); house
+abbreviations 4 of 15 (missing include Tier 0, Tier 1, decoy, sidecar, steward,
+widow); 5 phrases undecided. About 77 gaps in all. Writing those entries is the
+next PR, from the first `PASS.GLOSSARY.SERVICE` run; this PR adds no glossary
+content.
+
