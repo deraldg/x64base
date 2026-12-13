@@ -115,6 +115,8 @@ AdminResult add_org(const std::string& org_key, const std::string& name,
     const std::string shown = name.empty() ? org_key : name.substr(0, 48);   // SYSORG.NAME C(48)
 
     if (const OrgUnit* e = find_org_by_key(s, org_key)) {
+        if (e->status == EntityStatus::Retired)
+            return AdminResult::fail("org '" + org_key + "' is retired; refused, nothing changed");
         if (e->type == type && e->parent == parent && e->name == shown)
             return AdminResult::good("org '" + org_key + "' already present, unchanged (id " +
                                      std::to_string(e->id.value()) + ")");
@@ -138,6 +140,61 @@ AdminResult add_org(const std::string& org_key, const std::string& name,
     std::string err;
     if (!persist_identity_store(err)) return AdminResult::fail("added but not persisted: " + err);
     return AdminResult::good("added org '" + org_key + "' (id " + std::to_string(o.id.value()) + ")");
+}
+
+AdminResult retire_org(const std::string& org_key, bool tree) {
+    if (auto r = require_owner(); !r.ok) return r;
+    if (!identity_store_writable()) return AdminResult::fail("store is read-only (degraded startup)");
+    InMemoryIdentityStore& s = mutable_identity_store();
+    const OrgUnit* root = find_org_by_key(s, org_key);
+    if (!root) return AdminResult::fail("unknown org '" + org_key + "'");
+    // The standard roster carries real parties and every membership; it is not retirable here.
+    if (org_key == "org.house" || root->type == OrgUnitType::Partner)
+        return AdminResult::fail("org '" + org_key + "' is a standard-roster or partner org; not retired");
+
+    // Collect the set: the root, plus every descendant when TREE.
+    std::vector<OrgUnitId> set{root->id};
+    if (tree) {
+        for (std::size_t i = 0; i < set.size(); ++i)
+            for (const auto& o : s.org_units)
+                if (o.parent && *o.parent == set[i]) set.push_back(o.id);
+    } else {
+        for (const auto& o : s.org_units)
+            if (o.parent && *o.parent == root->id && o.status != EntityStatus::Retired)
+                return AdminResult::fail("org '" + org_key + "' has active child '" + o.key +
+                                         "'; retire it first or add TREE");
+    }
+    auto in_set = [&](const std::optional<OrgUnitId>& id) {
+        if (!id) return false;
+        for (const auto& x : set) if (x == *id) return true;
+        return false;
+    };
+    for (const auto& a : s.assignments)
+        if (a.status == EntityStatus::Active && in_set(a.org_unit))
+            return AdminResult::fail("an active assignment still points into '" + org_key + "'; not retired");
+    for (const auto& mr : s.member_roles)
+        if (in_set(mr.org_scope))
+            return AdminResult::fail("a role binding is still scoped to '" + org_key + "'; not retired");
+    for (const auto& ov : s.overrides)
+        if (in_set(ov.org_scope))
+            return AdminResult::fail("an override is still scoped to '" + org_key + "'; not retired");
+
+    const std::uint64_t now = identity_now();
+    int changed = 0;
+    for (auto& o : s.org_units) {
+        if (!in_set(o.id) || o.status == EntityStatus::Retired) continue;
+        o.status = EntityStatus::Retired;
+        o.stamp.valid_through = now;
+        o.stamp.row_version += 1;
+        ++changed;
+    }
+    if (changed == 0)
+        return AdminResult::good("org '" + org_key + "' already retired (" + std::to_string(set.size()) +
+                                 " row(s)); nothing to do");
+    std::string err;
+    if (!persist_identity_store(err))
+        return AdminResult::fail("retired " + std::to_string(changed) + " row(s) but not persisted: " + err);
+    return AdminResult::good("retired " + std::to_string(changed) + " org row(s) under '" + org_key + "'");
 }
 
 AdminResult bind_member_org(const std::string& member_key, const std::string& org_key) {
