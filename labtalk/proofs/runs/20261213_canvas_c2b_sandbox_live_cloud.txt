@@ -1,0 +1,118 @@
+AIF-198 C2b -- CANVAS read verbs against a live canvas-lms sandbox, proof (2026-12-13 PT)
+Platform: Linux cloud container (Ubuntu, g++ 13, libcurl, Docker), NOT MSVC.
+Build: claude/aif-198-c2b-canvas-sandbox on development b5d6220b; DOTTALK_PRODUCT=DEVELOPMENT, DOTTALK_INDEX_MODE=LMDB.
+Site: labtalk/canvas/sandbox/canvas_sandbox.sh up (instructure/canvas-lms:stable pinned sha256:aab58635a8fa..., 2019 build), http://localhost:8791, FAKE data only.
+Token: written by 'canvas_sandbox.sh token' to a 0600 file outside the repo; never printed. Value not recorded here.
+Scratch root: bin/ + data/schemas/canvas only; fresh identity store (owner = USER LOGIN member.derald bootstrap).
+
+=== 0. Sandbox script from an empty database volume: up, token, status ===
+canvas-sandbox: generated the sandbox admin password in ~/.x64base/canvas-sandbox/admin.pass (admin@example.invalid)
+canvas-sandbox: setting up the canvas database (first run only; a few minutes)
+canvas-sandbox: waiting for http://localhost:8791 (Passenger starts Rails on the first request; up to 5 minutes)
+canvas-sandbox: UP: http://localhost:8791 (canvas-lms 2019 image, fake data only)
+SEED: courses 1 (CNV101), 2 (CNV103); student 3; assignments 1, 2
+canvas-sandbox: token for the fake student written to ~/.local/share/x64base/canvas/localhost-8791.token (expires 2027-02-11)
+canvas-sandbox: next: CANVAS SITE http://localhost:8791   then   CANVAS PROBE
+jobs running Up
+postgres running Up
+redis running Up
+web running Up
+canvas-sandbox: web: HTTP 200 at http://localhost:8791/login/canvas
+SANDBOX_RC=0
+
+=== 1. Reads: STATUS, PROBE, COURSES, CONTENTS, ASSIGNMENTS x2, SUBMISSION x2, GRADES, CALENDAR, CALL (per_page=5), PULL, CONTENTS 999, STATUS ===
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. CANVAS SITE: http://localhost:8791 (localhost-8791)
+. CANVAS STATUS
+  site        : http://localhost:8791  (localhost-8791)
+  token       : present (plain file; local sandbox)
+  token file  : ~/.local/share/x64base/canvas/localhost-8791.token
+  expires     : 2027-02-11 (60 day(s) left)
+  tables      : <scratch>/data/lms/canvas/localhost-8791
+  network     : on
+  identity    : member.derald -- may use network verbs
+  http client : libcurl
+  outbox      : <scratch>/labtalk/lms/queue/outbox
+. CANVAS PROBE: signed in as Casey Student (fake) (user id 3) on http://localhost:8791
+CANVAS PROBE: wrote CNVSITE in <scratch>/data/lms/canvas/localhost-8791
+. CANVAS COURSES: 2 course(s) -> CNVCOURSE
+  1  CNV101  CNV101 -- x64base Canvas sandbox (fake)
+  2  CNV103  CNV103 -- many quizzes (fake)
+. CANVAS CONTENTS: 2 module(s) -> CNVMODULE, 2 item(s) -> CNVITEM
+. CANVAS ASSIGNMENTS: 2 assignment(s) in 1 course(s) -> CNVASSIGN
+. CANVAS ASSIGNMENTS: 12 assignment(s) in 1 course(s) -> CNVASSIGN
+. CANVAS SUBMISSION: graded, score 87.5 -> CNVSUBMIT
+. CANVAS SUBMISSION: unsubmitted -> CNVSUBMIT
+. CANVAS GRADES: 2 course total(s) and 14 assignment score(s) -> CNVGRADE
+. CANVAS CALENDAR: 2 event(s) in the next 30 day(s) -> CNVEVENT
+. CANVAS CALL: wrote 22572 byte(s) to tmp/c2.json
+. CANVAS PROBE: signed in as Casey Student (fake) (user id 3) on http://localhost:8791
+CANVAS PROBE: wrote CNVSITE in <scratch>/data/lms/canvas/localhost-8791
+CANVAS COURSES: 2 course(s) -> CNVCOURSE
+  1  CNV101  CNV101 -- x64base Canvas sandbox (fake)
+  2  CNV103  CNV103 -- many quizzes (fake)
+CANVAS PULL: 2 module(s) -> CNVMODULE, 2 item(s) -> CNVITEM
+CANVAS PULL: 14 assignment(s) in 2 course(s) -> CNVASSIGN
+CANVAS PULL: 2 course total(s) and 14 assignment score(s) -> CNVGRADE
+CANVAS PULL: 2 event(s) in the next 30 day(s) -> CNVEVENT
+CANVAS PULL: 6 of 6 step(s) done; tables in <scratch>/data/lms/canvas/localhost-8791
+. CANVAS CONTENTS: course 999: HTTP 404: The specified resource does not exist. -- not found: check the id (CANVAS COURSES lists your course ids)
+. CANVAS STATUS
+  site        : http://localhost:8791  (localhost-8791)
+  token       : present (plain file; local sandbox)
+  token file  : ~/.local/share/x64base/canvas/localhost-8791.token
+  expires     : 2027-02-11 (60 day(s) left)
+  tables      : <scratch>/data/lms/canvas/localhost-8791
+                CNVSITE (1535 bytes)
+                CNVCOURSE (2153 bytes)
+                CNVMODULE (1471 bytes)
+                CNVITEM (2099 bytes)
+                CNVASSIGN (11530 bytes)
+                CNVSUBMIT (1044 bytes)
+                CNVGRADE (8431 bytes)
+                CNVEVENT (2131 bytes)
+  network     : on
+  identity    : member.derald -- may use network verbs
+  http client : libcurl
+  outbox      : <scratch>/labtalk/lms/queue/outbox
+
+CALL output tmp/c2.json: JSON list of 12 assignments (Canvas's own Link rel=next, per_page=5 -> 3 pages).
+
+=== 2. Wrong token (X64BASE_CANVAS_STATE -> scratch dir holding 64 x 'a') ===
+. CANVAS PROBE: HTTP 401: Invalid access token. -- the token is not valid for this site (expired, revoked or mistyped): make a new token in Canvas and run CANVAS TOKEN SET
+
+=== 3. Table read-back (LIST, wide columns trimmed) ===
+. Opened CNVGRADE (v64) : Record count 16
+Valid Index/Indices  : CDX, CNX
+.  SITE  PULLED_AT  COURSEID  KIND  ASSIGNID  NAME  SCORE  POINTS  GRADE  CURSCORE  FINALSCORE CURGRADE  FINALGRADE  
+  1 localhost-8791  20261213214932 1  COURSE  87.50  58.33  
+  2 localhost-8791  20261213214932 2  COURSE  0.00  
+2 record(s) listed (limit 20). Use LIST ALL to show more.
+Cursor: Area 0 of 0 ... 511  Physical Recno 16, Logical Row 16
+. Opened CNVCOURSE (v64) : Record count 2
+Valid Index/Indices  : CDX, CNX
+.  SITE  PULLED_AT  COURSEID  CODE  NAME  STATE  STARTAT  ENDAT  TERMID  TERMNAME  ROLE  CURSCORE  CURGRADE  
+  1 localhost-8791  20261213214932 1  CNV101  CNV101 -- x64base Canvas sandbox (fake)  available  20260901070000 20270620080000 1  Default Term  student  87.50  
+  2 localhost-8791  20261213214932 2  CNV103  CNV103 -- many quizzes (fake)  available  20260901070000 20270620080000 1  Default Term  student  
+2 record(s) listed (limit 20). Use LIST ALL to show more.
+Cursor: Area 0 of 0 ... 511  Physical Recno 2, Logical Row 2
+. Opened CNVEVENT (v64) : Record count 2
+Valid Index/Indices  : CDX, CNX
+.  SITE  PULLED_AT  EVENTID  TITLE  CONTEXT  COURSEID  TYPE  STARTAT  ENDAT  ALLDAY URL  
+  1 localhost-8791  20261213214932 1  Office hours (fake)  course_1  1  event  20261215214900 20261215224900 F  http://localhost:8791/calendar?event_id=1&include_contexts=course_1  
+  2 localhost-8791  20261213214932 assignment_1  Lab 1 -- Database literacy  course_1  1  assignment  20270102214858 20270102214858 F  http://localhost:8791/courses/1/assignments/1  
+2 record(s) listed (limit 20). Use LIST ALL to show more.
+Cursor: Area 0 of 0 ... 511  Physical Recno 2, Logical Row 2
+. Opened CNVASSIGN (v64) : Record count 14
+Valid Index/Indices  : CDX, CNX
+.  SITE  PULLED_AT  COURSEID  ASSIGNID  NAME  DUEAT  LOCKAT  UNLOCKAT  POINTS  SUBTYPES  GRADETYPE  PUBLISHED URL  
+  1 localhost-8791  20261213214932 1  1  Lab 1 -- Database literacy  20270102214858  100.00  online_text_entry  points  T  http://localhost:8791/courses/1/assignments/1  
+  2 localhost-8791  20261213214932 1  2  Lab 2 -- Joins & keys  50.00  online_text_entry,online_url  points  T  http://localhost:8791/courses/1/assignments/2  
+  3 localhost-8791  20261213214932 2  3  Quiz 1 (fake)  10.00  none  points  T  http://localhost:8791/courses/2/assignments/3  
+3 record(s) listed (NEXT 3).
+Cursor: Area 0 of 0 ... 511  Physical Recno 4, Logical Row 4
+
+=== 4. Tests ===
+campus_services: OK
+test_canvas_fixture_server.py: Ran 11 tests in 0.522s OK 
+test_canvas_registry.py: Ran 4 tests in 0.012s OK 

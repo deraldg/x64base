@@ -165,16 +165,23 @@ void usage()
         << "  - canvas-lms is open source (AGPL-3.0); hosted Canvas is Instructure's service.\n";
 }
 
-// Canvas personal tokens look like "<digits>~<letters and digits>".
+// Canvas tokens are letters and digits, usually with a "<digits>~" prefix
+// (the issuing shard). Older sites, and the 2019 sandbox image, issue them
+// without the prefix (found by AIF-198 C2b), so the prefix is optional.
 bool token_shape_ok(const std::string& t)
 {
-    if (t.empty() || t.size() > 256) return false;
+    if (t.size() < 20 || t.size() > 256) return false;
     const auto tilde = t.find('~');
-    if (tilde == std::string::npos || tilde == 0 || tilde + 1 >= t.size()) return false;
-    for (std::size_t i = 0; i < t.size(); ++i) {
-        const unsigned char c = static_cast<unsigned char>(t[i]);
-        if (i < tilde ? !std::isdigit(c) : (i > tilde && !std::isalnum(c))) return false;
+    std::size_t start = 0;
+    if (tilde != std::string::npos) {
+        if (tilde == 0 || t.find('~', tilde + 1) != std::string::npos) return false;
+        for (std::size_t i = 0; i < tilde; ++i)
+            if (!std::isdigit(static_cast<unsigned char>(t[i]))) return false;
+        start = tilde + 1;
     }
+    if (t.size() - start < 16) return false;
+    for (std::size_t i = start; i < t.size(); ++i)
+        if (!std::isalnum(static_cast<unsigned char>(t[i]))) return false;
     return true;
 }
 
@@ -660,7 +667,7 @@ void cmd_CANVAS(DbArea&, std::istringstream& S)
     if (sub == "OUTBOX")    { cli::lms::do_outbox(kP); return; }
     if (sub == "ENDPOINTS") { do_endpoints(); return; }
     if (sub == "SITE")      { cli::lms::do_site(kP, S); return; }
-    if (sub == "TOKEN")     { cli::lms::do_token(kP, S, token_shape_ok, "digits, a tilde, then letters and digits"); return; }
+    if (sub == "TOKEN")     { cli::lms::do_token(kP, S, token_shape_ok, "letters and digits, often after a <digits>~ prefix"); return; }
 
     Session s;
     const std::string pulled_at = cli::lms::now_stamp();
