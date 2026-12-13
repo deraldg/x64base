@@ -352,6 +352,14 @@ Writes use the engine's own FLOCK per append, the same way the BBS store does.
   rule; only the FALLBACK kind is accepted, so no lookalike GRANT/BREAK rows. The CLI shows LOG
   in local time; `Assert-GitReady` sends `conch_fallback.log` rows by NOTE after its next grant
   (sent rows move to `conch_fallback_reported.log`, refused rows stay). Smoke K11.
+- **Owner at the dot prompt** -- 2026-12-12 (found on Grimwood: after USER LOGIN member.derald,
+  CONCH LOG asked for a token file and told the owner to USER TOKEN himself, which would replace
+  his password). Now: STATUS/QUEUE/LOG with no daemon credential, or with the daemon down, read
+  the conch tables directly, read only, under the CLI session's bbs.read (C-g allows reads;
+  `read_view` in `conch_lease.cpp`). TAKE/RENEW/RELEASE/BREAK as the member the CLI is logged in
+  as ask once for that member's password (no echo), kept in memory for the session and sent
+  only to the local daemon, whose AUTH already verifies a password. The owner is never told to
+  run USER TOKEN on himself.
 - **C4 rest** -- portal audit view, optional commit trailer, fix
   `session_coordinator.py lock` (expiry, holder-checked unlock) or retire it for
   git targets.

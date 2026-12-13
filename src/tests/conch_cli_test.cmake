@@ -15,7 +15,10 @@
 #     and never prints the token itself;
 #   - with nothing listening (DOTTALK_BBS_PORT=9) STATUS and TAKE say the
 #     daemon is not reachable and the script carries on;
-#   - a member with no token file gets the "USER TOKEN" hint, not a crash;
+#   - a member with no token file gets the "USER TOKEN" hint for TAKE, and its
+#     STATUS falls back to the read-only table view (no tables here: says so);
+#   - the owner is never told to run USER TOKEN on itself (it would replace the
+#     owner's password); without a login or console the hint says USER LOGIN;
 #   - RELEASE with no lease taken in this session asks for the number;
 #   - an unknown verb is refused by name.
 #
@@ -52,7 +55,10 @@ string(CONCAT _script
   "CONCH RELEASE git:ccode\n"
   "CONCH BOGUS\n"
   "CONCH MEMBER member.nobody\n"
+  "CONCH TAKE git:ccode\n"
   "CONCH STATUS\n"
+  "CONCH MEMBER member.derald\n"
+  "CONCH TAKE git:ccode\n"
   "? \"CONCHT_end\"\n"
   "QUIT\n")
 file(WRITE "${WORK}/data/scripts/conch_cli.dts" "${_script}")
@@ -86,6 +92,9 @@ foreach(_want
     "CONCH: unknown verb BOGUS"
     "no token for member.nobody"
     "USER TOKEN member.nobody"
+    "read from the tables: no daemon credential for member.nobody"
+    "no conch tables in"
+    "Do not run USER TOKEN on the owner"
     "CONCHT_end")
   math(EXPR _n "${_n} + 1")
   string(FIND "${_out}" "${_want}" _pos)
@@ -94,7 +103,7 @@ foreach(_want
   endif()
 endforeach()
 
-foreach(_bad "Unknown command: CONCH" "${_secret}")
+foreach(_bad "Unknown command: CONCH" "${_secret}" "the owner writes one with USER TOKEN member.derald")
   string(FIND "${_out}" "${_bad}" _pos)
   if(NOT _pos LESS 0)
     message(FATAL_ERROR "CONCH_CLI: FAIL, found a forbidden string; see ${WORK}/stdout.txt")

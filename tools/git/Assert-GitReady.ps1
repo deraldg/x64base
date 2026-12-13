@@ -219,7 +219,7 @@ function Invoke-ConchLine {
   # Self-contained on purpose: the renew thread re-creates it from its text.
   param([Parameter(Mandatory)][string]$Line, [Parameter(Mandatory)][hashtable]$Cred, [int]$TimeoutMs = 30000)
   $res = [pscustomobject]@{ Reached = $false; Error = ''; Lines = @() }
-  if (-not $Cred.Token) { $res.Error = "no token for $($Cred.Member) (looked in $($Cred.Source)); the owner writes one with USER TOKEN $($Cred.Member)"; return $res }
+  if (-not $Cred.Token) { $res.Error = "no token for $($Cred.Member) (looked in $($Cred.Source)); the owner writes one with USER TOKEN $($Cred.Member) (never for the owner's own member: that replaces the owner's password; set X64BASE_CONCH_MEMBER to a service member instead)"; return $res }
   if ($Cred.Token -match '\s') { $res.Error = "the token for $($Cred.Member) has spaces in it; rewrite it with USER TOKEN"; return $res }
   $client = [System.Net.Sockets.TcpClient]::new()
   try {
