@@ -19,16 +19,18 @@
 // summary:
 //   Read your Microsoft 365 or personal Microsoft account through Microsoft
 //   Graph. Optional connector: needs a Microsoft account and network access.
-//   Signs in, shows your profile and lists your calendar; mail and OneDrive
-//   come in later slices.
+//   Signs in, shows your profile, and lists your calendar, your Inbox (headers
+//   only) and your OneDrive folders. Read-only; sending mail comes in a later slice.
 //
 // usage:
 //   M365 USAGE
 //   M365 STATUS
-//   M365 AUTH [FOR CAL] [TENANT <common|organizations|consumers|tenant-id>]
+//   M365 AUTH [FOR <CAL|MAIL|FILES> ...] [TENANT <common|organizations|consumers|tenant-id>]
 //   M365 LOGOUT
 //   M365 ME
 //   M365 LIST CAL [DAYS <n>]
+//   M365 LIST MAIL [TOP <n>]
+//   M365 LIST FILES [PATH <folder>]
 //
 // examples:
 //   M365 STATUS
@@ -36,6 +38,9 @@
 //   M365 ME
 //   M365 AUTH FOR CAL
 //   M365 LIST CAL DAYS 14
+//   M365 AUTH FOR MAIL FILES
+//   M365 LIST MAIL TOP 20
+//   M365 LIST FILES PATH Documents/School
 //   M365 LOGOUT
 //
 // notes:
@@ -44,6 +49,9 @@
 //   AUTH uses the device-code sign-in: it prints a web address and a code; open the address in any browser, enter the code and sign in. The code lasts 15 minutes.
 //   ME needs the permission User.Read, which AUTH asks for.
 //   LIST CAL needs Calendars.Read; grant it once with M365 AUTH FOR CAL. Each verb asks only for its own permission.
+//   LIST MAIL needs Mail.Read (M365 AUTH FOR MAIL); LIST FILES needs Files.Read (M365 AUTH FOR FILES). FOR takes several words: M365 AUTH FOR CAL MAIL FILES.
+//   LIST MAIL shows the newest Inbox messages (TOP, default 10, 1 to 50): received time, * for unread, sender and subject. Message bodies are never fetched.
+//   LIST FILES lists one OneDrive folder (the top folder by default; PATH names a folder under it, with / between names). Folders first, then files by name, at most 500 items. A PATH with .. or any of \ : * ? " < > | is refused.
 //   LIST CAL shows events from now through the next DAYS days (default 7, 1 to 31), in this computer's local time; all-day events show the date only. At most 200 events are listed.
 //   School and work accounts: your organization may require an administrator to approve this app before you can sign in ("Need admin approval"). Ask your IT admin, or use a personal Microsoft account.
 //   Sign-in is done by tools/m365/m365_token.py with Microsoft's MSAL library (pip install msal msal-extensions).
@@ -60,7 +68,7 @@
 //   writes_filesystem: AUTH LOGOUT (the encrypted sign-in cache only)
 //   mutates_table_data: no
 //   mutates_remote: no
-//   personal_data: yes (own profile and calendar; printed, never stored)
+//   personal_data: yes (own profile, calendar, mail headers and file names; printed, never stored)
 //
 // related:
 //   SMTP
@@ -68,7 +76,7 @@
 //   MOODLE
 //
 
-// AIF-199, slice S1. Design and approved rulings M-a..M-l:
+// AIF-199, slices S1-S3. Design and approved rulings M-a..M-l:
 // docs/maintenance/X64BASE_M365_GRAPH_COMMAND_SCOPING_V1.md.
 //
 // SPLIT OF WORK (ruling M-c). OAuth -- device code, refresh, the encrypted
@@ -119,6 +127,15 @@ constexpr const char* kPerm = "host.shell";
 constexpr const char* kGraph = "https://graph.microsoft.com/v1.0";
 constexpr const char* kScopeMe = "User.Read";
 constexpr const char* kScopeCal = "Calendars.Read";
+constexpr const char* kScopeMail = "Mail.Read";
+constexpr const char* kScopeFiles = "Files.Read";
+constexpr int kMailDefaultTop = 10;
+constexpr int kMailMaxTop = 50;
+constexpr std::size_t kFilesMax = 500;
+
+// The words AUTH FOR and LIST accept, and the permission each one needs.
+struct Area { const char* word; const char* scope; };
+constexpr Area kAreas[] = {{"CAL", kScopeCal}, {"MAIL", kScopeMail}, {"FILES", kScopeFiles}};
 constexpr int kCalDefaultDays = 7;
 constexpr int kCalMaxDays = 31;
 constexpr std::size_t kCalMaxEvents = 200;
@@ -149,16 +166,21 @@ void usage()
         << "Usage:\n"
         << "  M365 USAGE\n"
         << "  M365 STATUS\n"
-        << "  M365 AUTH [FOR CAL] [TENANT <common|organizations|consumers|tenant-id>]\n"
+        << "  M365 AUTH [FOR <CAL|MAIL|FILES> ...] [TENANT <common|organizations|consumers|tenant-id>]\n"
         << "  M365 LOGOUT\n"
         << "  M365 ME\n"
         << "  M365 LIST CAL [DAYS <n>]\n"
+        << "  M365 LIST MAIL [TOP <n>]\n"
+        << "  M365 LIST FILES [PATH <folder>]\n"
         << "Examples:\n"
         << "  M365 STATUS\n"
         << "  M365 AUTH\n"
         << "  M365 ME\n"
         << "  M365 AUTH FOR CAL\n"
         << "  M365 LIST CAL DAYS 14\n"
+        << "  M365 AUTH FOR MAIL FILES\n"
+        << "  M365 LIST MAIL TOP 20\n"
+        << "  M365 LIST FILES PATH Documents/School\n"
         << "Notes:\n"
         << "  - USAGE and STATUS make no network request and never print a token.\n"
         << "  - AUTH prints a web address and a code; sign in there with your Microsoft account.\n"
@@ -166,8 +188,10 @@ void usage()
         << "    Microsoft account works too.\n"
         << "  - Network verbs need DOTTALK_ALLOW_HOST_COMMANDS=1, DOTTALK_ALLOW_NETWORK=1 and\n"
         << "    the host.shell permission.\n"
-        << "  - LIST CAL needs Calendars.Read: run M365 AUTH FOR CAL once. Times are local.\n"
-        << "  - Experimental. Mail and OneDrive come in later slices.\n";
+        << "  - Each LIST needs its own permission once: M365 AUTH FOR CAL, FOR MAIL or\n"
+        << "    FOR FILES (or several: M365 AUTH FOR CAL MAIL FILES). Times are local.\n"
+        << "  - LIST MAIL shows Inbox headers only (* = unread); bodies are never fetched.\n"
+        << "  - Experimental and read-only. Sending mail comes in a later slice.\n";
 }
 
 // ---------------------------------------------------------------------------
@@ -404,8 +428,10 @@ bool get_token(const std::string& scopes, bool force, std::string& why, TokenSlo
     if (rc != kOk) {
         std::fill(out.begin(), out.end(), '\0');
         why = err.empty() ? explain_helper_exit(rc) : err;
-        if (rc == kInteraction && scopes.find(kScopeCal) != std::string::npos)
-            why = "this needs the permission Calendars.Read -- run M365 AUTH FOR CAL";
+        if (rc == kInteraction)
+            for (const Area& a : kAreas)
+                if (scopes.find(a.scope) != std::string::npos)
+                    why = std::string("this needs the permission ") + a.scope + " -- run M365 AUTH FOR " + a.word;
         return false;
     }
     std::istringstream line(out);
@@ -589,9 +615,19 @@ void do_auth(std::istringstream& S)
     std::string scopes = kScopeMe;
     while (S >> tok) {
         if (upper(tok) == "FOR") {
+            // FOR takes one or more area words; the first other word ends the list.
+            int taken = 0;
+            std::streampos mark = S.tellg();
             std::string what;
-            if (!(S >> what) || upper(what) != "CAL") { say("AUTH: FOR expects CAL"); return; }
-            scopes = std::string(kScopeMe) + " " + kScopeCal;
+            while (S >> what) {
+                const Area* hit = nullptr;
+                for (const Area& a : kAreas) if (upper(what) == a.word) hit = &a;
+                if (!hit) { S.clear(); S.seekg(mark); break; }
+                if (scopes.find(hit->scope) == std::string::npos) scopes += std::string(" ") + hit->scope;
+                ++taken;
+                mark = S.tellg();
+            }
+            if (taken == 0) { say("AUTH: FOR expects CAL, MAIL or FILES"); return; }
             continue;
         }
         if (upper(tok) == "TENANT") {
@@ -734,13 +770,8 @@ int parse_days(std::istringstream& S, std::string& err)
     return days;
 }
 
-void do_list(std::istringstream& S)
+void do_list_cal(std::istringstream& S)
 {
-    std::string what;
-    if (!(S >> what) || upper(what) != "CAL") {
-        say("LIST: expected LIST CAL [DAYS <n>] (mail and files come in a later slice)");
-        return;
-    }
     std::string err;
     const int days = parse_days(S, err);
     if (days < 0) { say("LIST CAL: " + err); return; }
@@ -807,6 +838,223 @@ void do_list(std::istringstream& S)
         if (cancelled) line += "  [cancelled]";
         std::cout << line << "\n";
     }
+}
+
+// Follow @odata.nextLink pages into `items`, stopping at `max_items`.
+// graph_get refuses a next link outside the Graph base.
+bool get_pages(const std::string& what, std::string path, const char* scope, std::size_t max_items,
+               std::vector<json>& items, bool& truncated, int& status)
+{
+    truncated = false;
+    while (!path.empty()) {
+        json page;
+        if (!graph_get(what, path, scope, page, status)) return false;
+        if (page.is_object() && page.contains("value") && page["value"].is_array())
+            for (const auto& e : page["value"]) {
+                if (items.size() >= max_items) { truncated = true; break; }
+                items.push_back(e);
+            }
+        path.clear();
+        if (!truncated && page.is_object() && page.contains("@odata.nextLink") && page["@odata.nextLink"].is_string())
+            path = page["@odata.nextLink"].get<std::string>();
+    }
+    return true;
+}
+
+int parse_top(std::istringstream& S, std::string& err)
+{
+    std::string tok;
+    int top = kMailDefaultTop;
+    const std::string want = "TOP expects a number from 1 to " + std::to_string(kMailMaxTop);
+    while (S >> tok) {
+        if (upper(tok) != "TOP") { err = "unexpected '" + tok + "'"; return -1; }
+        std::string n;
+        if (!(S >> n) || n.empty() || n.size() > 3 ||
+            !std::all_of(n.begin(), n.end(), [](unsigned char c) { return std::isdigit(c); })) {
+            err = want;
+            return -1;
+        }
+        top = std::stoi(n);
+        if (top < 1 || top > kMailMaxTop) { err = want; return -1; }
+    }
+    return top;
+}
+
+void do_list_mail(std::istringstream& S)
+{
+    std::string err;
+    const int top = parse_top(S, err);
+    if (top < 0) { say("LIST MAIL: " + err); return; }
+    if (!network_ok("LIST MAIL")) return;
+
+    // Inbox only (not /me/messages, which mixes in Sent and Archive). Headers
+    // only: no body or preview is requested.
+    const std::string path = "/me/mailFolders/inbox/messages?$top=" + std::to_string(top) +
+                             "&$select=receivedDateTime,from,subject,isRead,hasAttachments"
+                             "&$orderby=receivedDateTime%20desc";
+    json page;
+    int status = 0;
+    const bool ok = graph_get("LIST MAIL", path, kScopeMail, page, status);
+    std::vector<json> msgs;
+    if (ok && page.is_object() && page.contains("value") && page["value"].is_array())
+        for (const auto& m : page["value"]) {
+            if (msgs.size() >= static_cast<std::size_t>(top)) break;
+            msgs.push_back(m);
+        }
+    record("LIST MAIL", status, ok ? "ok rows=" + std::to_string(msgs.size()) : "failed");
+    if (!ok) return;
+
+    say("LIST MAIL: " + std::to_string(msgs.size()) + " newest Inbox message(s), local time (* = unread)");
+    for (const auto& m : msgs) {
+        std::tm rt{};
+        std::string when = "(no time)      ";
+        if (parse_graph_time(jstr(m, "receivedDateTime"), rt)) when = fmt(local_tm(utc_to_time_t(rt)), "%a %m-%d %H:%M");
+        std::string from;
+        if (m.contains("from") && m["from"].is_object() && m["from"].contains("emailAddress") &&
+            m["from"]["emailAddress"].is_object()) {
+            from = jstr(m["from"]["emailAddress"], "name");
+            if (from.empty()) from = jstr(m["from"]["emailAddress"], "address");
+        }
+        if (from.empty()) from = "(unknown sender)";
+        std::string subject = jstr(m, "subject");
+        if (subject.empty()) subject = "(no subject)";
+        const bool unread = m.contains("isRead") && m["isRead"].is_boolean() && !m["isRead"].get<bool>();
+        std::ostringstream line;
+        line << "  " << (unread ? '*' : ' ') << " " << when << "  " << std::left << std::setw(24)
+             << one_line(from, 24) << "  " << one_line(subject, 70);
+        if (m.value("hasAttachments", false)) line << "  [attachment]";
+        std::cout << line.str() << "\n";
+    }
+}
+
+// OneDrive folder path: names separated by /, no "..", none of the characters
+// OneDrive itself forbids. Returns the canonical path without outer slashes.
+bool clean_drive_path(const std::string& in, std::string& out, std::string& err)
+{
+    out.clear();
+    std::string seg;
+    std::vector<std::string> segs;
+    auto flush = [&]() -> bool {
+        // OneDrive trims trailing spaces and dots; refuse them rather than guess.
+        if (seg.empty()) return true;
+        if (seg == "." || seg == "..") { err = "'..' and '.' are not allowed in PATH"; return false; }
+        if (seg.back() == ' ' || seg.back() == '.') { err = "a folder name in PATH ends with a space or a dot"; return false; }
+        segs.push_back(seg);
+        seg.clear();
+        return true;
+    };
+    for (unsigned char c : in) {
+        if (c < 0x20 || c == 0x7f) { err = "PATH contains a control character"; return false; }
+        if (std::string("\\:*?\"<>|").find(static_cast<char>(c)) != std::string::npos) {
+            err = std::string("PATH may not contain ") + static_cast<char>(c);
+            return false;
+        }
+        if (c == '/') { if (!flush()) return false; continue; }
+        seg += static_cast<char>(c);
+    }
+    if (!flush()) return false;
+    for (std::size_t i = 0; i < segs.size(); ++i) out += (i ? "/" : "") + segs[i];
+    if (out.size() > 400) { err = "PATH is too long"; return false; }
+    return true;
+}
+
+std::string pct_encode_segment(const std::string& s)
+{
+    static const char* hex = "0123456789ABCDEF";
+    std::string o;
+    for (unsigned char c : s) {
+        if (std::isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') o += static_cast<char>(c);
+        else { o += '%'; o += hex[c >> 4]; o += hex[c & 15]; }
+    }
+    return o;
+}
+
+std::string human_size(double b)
+{
+    const char* units[] = {"B", "KB", "MB", "GB", "TB"};
+    int u = 0;
+    while (b >= 1024.0 && u < 4) { b /= 1024.0; ++u; }
+    std::ostringstream o;
+    if (u == 0) o << static_cast<long long>(b) << " B";
+    else o << std::fixed << std::setprecision(1) << b << " " << units[u];
+    return o.str();
+}
+
+void do_list_files(std::istringstream& S)
+{
+    std::string tok, raw, err;
+    bool have_path = false;
+    while (S >> tok) {
+        if (upper(tok) == "PATH" && !have_path) {
+            // The rest of the line is the path, so folder names may have spaces.
+            std::getline(S, raw);
+            const auto b = raw.find_first_not_of(" \t");
+            raw = b == std::string::npos ? std::string() : raw.substr(b);
+            while (!raw.empty() && (raw.back() == ' ' || raw.back() == '\t' || raw.back() == '\r')) raw.pop_back();
+            if (raw.size() >= 2 && raw.front() == '"' && raw.back() == '"') raw = raw.substr(1, raw.size() - 2);
+            if (raw.empty()) { say("LIST FILES: PATH expects a folder, for example PATH Documents/School"); return; }
+            have_path = true;
+            continue;
+        }
+        say("LIST FILES: unexpected '" + tok + "'");
+        return;
+    }
+    std::string path;
+    if (have_path && !clean_drive_path(raw, path, err)) { say("LIST FILES: " + err); return; }
+    if (!network_ok("LIST FILES")) return;
+
+    std::string url = "/me/drive/root";
+    if (!path.empty()) {
+        std::string enc, seg;
+        for (char c : path + "/") {
+            if (c == '/') { enc += (enc.empty() ? "" : "/") + pct_encode_segment(seg); seg.clear(); }
+            else seg += c;
+        }
+        url += ":/" + enc + ":";
+    }
+    url += "/children?$select=name,size,lastModifiedDateTime,folder,file&$top=200";
+
+    std::vector<json> items;
+    bool truncated = false;
+    int status = 0;
+    const bool ok = get_pages("LIST FILES", url, kScopeFiles, kFilesMax, items, truncated, status);
+    record("LIST FILES", status, ok ? "ok rows=" + std::to_string(items.size()) : "failed");
+    if (!ok) return;
+
+    std::stable_sort(items.begin(), items.end(), [](const json& a, const json& b) {
+        const bool fa = a.contains("folder"), fb = b.contains("folder");
+        if (fa != fb) return fa;
+        return lower(jstr(a, "name")) < lower(jstr(b, "name"));
+    });
+    say("LIST FILES: " + std::to_string(items.size()) + " item(s) in OneDrive /" + path + ", local time" +
+        (truncated ? " (first " + std::to_string(kFilesMax) + " only)" : ""));
+    for (const auto& it : items) {
+        std::tm mt{};
+        std::string when = "(no date)       ";
+        if (parse_graph_time(jstr(it, "lastModifiedDateTime"), mt)) when = fmt(local_tm(utc_to_time_t(mt)), "%Y-%m-%d %H:%M");
+        std::string size;
+        if (it.contains("folder") && it["folder"].is_object()) {
+            size = "<DIR>";
+            if (it["folder"].contains("childCount") && it["folder"]["childCount"].is_number())
+                size += " " + std::to_string(it["folder"]["childCount"].get<long long>());
+        } else if (it.contains("size") && it["size"].is_number()) {
+            size = human_size(it["size"].get<double>());
+        }
+        std::ostringstream line;
+        line << "  " << when << "  " << std::right << std::setw(10) << size << "  " << one_line(jstr(it, "name"), 80);
+        std::cout << line.str() << "\n";
+    }
+}
+
+void do_list(std::istringstream& S)
+{
+    std::string what;
+    S >> what;
+    what = upper(what);
+    if (what == "CAL") { do_list_cal(S); return; }
+    if (what == "MAIL") { do_list_mail(S); return; }
+    if (what == "FILES") { do_list_files(S); return; }
+    say("LIST: expected LIST CAL [DAYS <n>], LIST MAIL [TOP <n>] or LIST FILES [PATH <folder>]");
 }
 
 } // namespace
