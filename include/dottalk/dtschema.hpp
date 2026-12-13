@@ -193,6 +193,21 @@ inline Header read_header(std::string_view text) noexcept {
     return h;
 }
 
+// Where a writer may insert lines right under the header: just past line one,
+// and past line two as well when it is a KIND line. A v4 reader requires KIND
+// as line two, so WSID / DBFROOT / IDXROOT lines go AFTER it, never between.
+// Returns text.size() when there is no line break.
+inline std::size_t header_block_end(std::string_view text) noexcept {
+    const auto nl = text.find('\n');
+    if (nl == std::string_view::npos) return text.size();
+    const auto next = text.find('\n', nl + 1);
+    const auto line2 = text.substr(nl + 1, next == std::string_view::npos
+                                               ? std::string_view::npos : next - nl - 1);
+    if (parse_kind_line(line2) != Kind::None)
+        return next == std::string_view::npos ? text.size() : next + 1;
+    return nl + 1;
+}
+
 // A session posture: what v3 was, now also DTSCHEMA 4 / KIND SESSION.
 inline bool is_session_posture(std::string_view text) noexcept {
     const auto h = read_header(text);

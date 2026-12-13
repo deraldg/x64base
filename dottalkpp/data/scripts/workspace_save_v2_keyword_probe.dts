@@ -80,12 +80,15 @@ SELECT WORKSPACES
 GO TOP
 LOCATE FOR ALLTRIM(WS_NAME) = "DSV2A"
 ? "WSV_G1_bare_save_row_exists:" + (ALLTRIM(WS_NAME) = "DSV2A")
-? "WSV_G2_bare_save_is_DTSHEMA_2:" + (ALLTRIM(FMT) = "DTSHEMA 2")
+* DTSCHEMA 4 (owner 2026-12-13): a posture row's FMT is "DTSCHEMA 4" for both
+* kinds -- the kind is line two of the payload (KIND DEFINITION / SESSION).
+* Rows written before that date still read "DTSHEMA 2" / "DTSHEMA 3".
+? "WSV_G2_bare_save_is_DTSCHEMA_4:" + (ALLTRIM(FMT) = "DTSCHEMA 4")
 
 GO TOP
 LOCATE FOR ALLTRIM(WS_NAME) = "DSV2B"
 ? "WSV_T1_V2_save_row_exists:" + (ALLTRIM(WS_NAME) = "DSV2B")
-? "WSV_T2_V2_is_THE_SAME_FMT_DISCRIMINATOR:" + (ALLTRIM(FMT) = "DTSHEMA 2")
+? "WSV_T2_V2_is_THE_SAME_FMT_DISCRIMINATOR:" + (ALLTRIM(FMT) = "DTSCHEMA 4")
 
 * ---------------------------------------------------------------------------
 * THE "WROTE NOTHING" HALF IS A TRANSCRIPT READING, AND THE FIRST CUT OF THIS
