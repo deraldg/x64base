@@ -151,6 +151,43 @@ class ToolState:
         os.close(fd)
         return True
 
+    # -- pending Deep Linking picks (slice L2) --------------------------------
+    # A Deep Linking request is validated once, at /lti/launch. The picker page
+    # then carries only an opaque one-time token; the request's settings (return
+    # URL, opaque data, issuer, deployment) stay here on the server, so the
+    # browser cannot alter where the signed response goes. Single use, 10 min.
+    PICKS = "picks"
+    PICK_TTL = 600
+
+    def save_pick(self, settings: dict[str, Any]) -> str:
+        d = self.home / self.PICKS
+        d.mkdir(parents=True, exist_ok=True)
+        token = secrets.token_urlsafe(24)
+        fd = os.open(d / token, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(settings, fh)
+        return token
+
+    def take_pick(self, token: str) -> dict[str, Any] | None:
+        """Return and delete the pick for token; None if unknown, used or expired."""
+        if not token or not all(c.isalnum() or c in "-_" for c in token):
+            return None
+        path = self.home / self.PICKS / token
+        claimed = path.with_name(token + ".taken")
+        try:
+            os.rename(path, claimed)       # atomic: only one taker wins
+        except OSError:
+            return None
+        try:
+            if time.time() - claimed.stat().st_mtime > self.PICK_TTL:
+                return None
+            return json.loads(claimed.read_text(encoding="utf-8"))
+        finally:
+            try:
+                claimed.unlink()
+            except OSError:
+                pass
+
     # -- launch records (interim; x64 tables LTILAUNCH per ruling L-f later) --
     def record_launch(self, row: dict[str, Any]) -> None:
         self.home.mkdir(parents=True, exist_ok=True)

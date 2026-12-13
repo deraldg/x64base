@@ -2,7 +2,7 @@
 // @dottalk.file v1
 // subsystem: labtalk.lti
 // layer: helper
-// owns: registering the x64base LTI 1.3 tool in the local Moodle sandbox (slice L1)
+// owns: registering the x64base LTI 1.3 tool in the local Moodle sandbox (slices L1, L2)
 // project: project.labtalk.lms
 // lane: AIF-194
 // owner: member.derald
@@ -51,7 +51,10 @@ $config->lti_launchcontainer = LTI_LAUNCH_CONTAINER_WINDOW;
 $config->lti_sendname = LTI_SETTING_NEVER;
 $config->lti_sendemailaddr = LTI_SETTING_NEVER;
 $config->lti_acceptgrades = LTI_SETTING_NEVER;
-$config->lti_contentitem = 0;
+// Slice L2: Deep Linking ("Select content" in the add-activity form). The
+// request goes to the same launch endpoint; the tool routes by message type.
+$config->lti_contentitem = 1;
+$config->lti_toolurl_ContentItemSelectionRequest = $base . '/lti/launch';
 
 $existing = $DB->get_record('lti_types', ['name' => $typename]);
 if ($existing) {

@@ -1,0 +1,88 @@
+{
+  "version": "1.0",
+  "name": "TASSIGN",
+  "table": "TASSIGN",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "description": "Teaching assignment: the teacher of record for each class section. All people in this schema are fictional.",
+  "fields": [
+    {
+      "name": "CLS_ID",
+      "type": "C",
+      "length": 13,
+      "required": true,
+      "description": "Widened from C(10) in the original MCC (repair rule, see README)"
+    },
+    {
+      "name": "TID",
+      "type": "N",
+      "length": 6,
+      "decimals": 0
+    },
+    {
+      "name": "ASSIGN_D",
+      "type": "D"
+    }
+  ],
+  "indexes": [
+    {
+      "name": "CLS_ID",
+      "engine": "CDX",
+      "order": [
+        "CLS_ID"
+      ]
+    },
+    {
+      "name": "TID",
+      "engine": "CDX",
+      "order": [
+        "TID"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "name": "tassign_cls_id_classes",
+      "parent_table": "CLASSES",
+      "child_table": "TASSIGN",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "CLS_ID",
+          "child": "CLS_ID"
+        }
+      ]
+    },
+    {
+      "name": "tassign_tid_teachers",
+      "parent_table": "TEACHERS",
+      "child_table": "TASSIGN",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "TID",
+          "child": "TID"
+        }
+      ]
+    }
+  ],
+  "x-house": {
+    "bundle": "house.mcc",
+    "primary_key": [
+      "CLS_ID"
+    ],
+    "source": "My Community College sample (MyCommunityCollege.zip, dBase III, invented by ChatGPT about July 2025); forked as the LabTalk house schema, AIF-200",
+    "oneroster": {
+      "standard": "1EdTech OneRoster 1.2 (mapping note only; no export yet)",
+      "entity": "enrollments",
+      "role": "teacher",
+      "fields": {
+        "CLS_ID": "classSourcedId",
+        "TID": "userSourcedId",
+        "ASSIGN_D": "beginDate"
+      }
+    }
+  }
+}
