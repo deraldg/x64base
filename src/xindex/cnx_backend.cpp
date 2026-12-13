@@ -1041,6 +1041,32 @@ void CnxBackend::latch_engine_()
     engine_bptree_ = want;
 }
 
+bool CnxBackend::prepareEngine()
+{
+    if (!engine_bptree_) return true;
+    CnxTag* tag = activeTag_();
+    if (!tag) return false;
+    const std::string tag_name = upper_copy_ascii_(tag->tagName());
+    int field1 = 0;
+    SortKind_ kind = SortKind_::Other;
+    if (!tag_field_and_kind_(area_, tag_name, field1, kind)) return false;
+    return ensure_tree_(*tag, tag_name, field1, kind) != nullptr;
+}
+
+bool CnxBackend::treeStats(int& height, std::size_t& nodes) const
+{
+    height = 0;
+    nodes = 0;
+    if (!engine_bptree_) return false;
+    const CnxTag* tag = activeTag_();
+    if (!tag) return false;
+    auto found = trees_.find(upper_copy_ascii_(tag->tagName()));
+    if (found == trees_.end()) return false;
+    height = found->second->tree.height();
+    nodes = found->second->tree.nodeCount();
+    return true;
+}
+
 void CnxBackend::drop_trees_() noexcept
 {
     trees_.clear();

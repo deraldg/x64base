@@ -207,6 +207,7 @@ if (NOT DOTTALK_HAS_XINDEX)
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_buildlmdb.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_cdx.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_cnx.cpp"
+    "${CMAKE_SOURCE_DIR}/src/cli/cmd_indexbench.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_descend.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_index.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_indexseek.cpp"

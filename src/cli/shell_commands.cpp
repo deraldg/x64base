@@ -291,6 +291,7 @@ extern "C" void register_shell_commands(xbase::XBaseEngine& eng, bool include_ui
 #if DOTTALK_HAS_XINDEX
     // Index ops may reposition internally; rely on cursor hook
     registry().add("CNX",       [](DbArea& A, std::istringstream& S){ cmd_CNX(A,S);       });
+    registry().add("INDEXBENCH", [](DbArea& A, std::istringstream& S){ cmd_INDEXBENCH(A,S); });
     registry().add("SETCNX",    [](DbArea& A, std::istringstream& S){ cmd_SETCNX(A,S);    });
     registry().add("INDEX",     [](DbArea& A, std::istringstream& S){ cmd_INDEX(A,S);     });
     registry().add("REINDEX",   [](DbArea& A, std::istringstream& S){ cmd_REINDEX(A,S);   });

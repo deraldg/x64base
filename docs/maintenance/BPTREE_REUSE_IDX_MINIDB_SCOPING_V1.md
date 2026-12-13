@@ -302,3 +302,38 @@ would need a new container or posture version, and M-B waits for benchmarks.
   curated suite gives the identical 24 pass / 15 fail list under both engines;
   the 15 are cloud-environment failures: an unchanged development build
   (61c10205) gives the same 24 / 15 list in the same cloud data tree.
+- Windows proof (Grimwood, MSVC Release, development after PRs 167 and 168,
+  2026-12-13 PT, run by the owner): REGRESSION CURATED SUITE under
+  `DOTTALK_INDEX_ENGINE=BPTREE` read 39 passed, 0 failed, VERDICT PASS. So the
+  whole default suite is green with every CNX index on the tree. Not recorded:
+  the build stamp (not in the pasted lines) and the five single-spec verdicts
+  (CNXENGINE and the CNX specs), because the filter used looked for VERDICT
+  lines and a single REGRESSION RUN prints `<SPEC>: PASS` or `: FAIL` instead.
+
+## 9. B-k as built: INDEXBENCH, IDXBENCH and the lesson (2026-12-13)
+
+- Rulings: B-k "yes"; B-j "yes but only where more than one engine is possible"
+  (card: CNX areas always write `engine=`; waits for DTSCHEMA 4 PR 2). Owner,
+  same day: "dottalkpp can be configured to run with different processors
+  numbers for testing too". The worker count is `SET PARALLEL <n>` /
+  `DOTTALK_PARALLEL` (AIF-168). Only SQLSEL read-only scans use it.
+- `INDEXBENCH [ROWS ..] [OPS n] [ENGINES ..] [WORKERS ..] [SEED n] [LOGDIR d] [NOLOG]`
+  (src/cli/cmd_indexbench.cpp). It times the CNX index layer, calling
+  CnxBackend directly, so record writes are outside the timer:
+  BUILD, SEEK, RANGE, INSERT, UPDATE, DELETE and MIXED 90/10, per engine and
+  size. Each engine gets a freshly loaded scratch table from the same seed.
+  SCAN is a SQLSEL range COUNT run under each WORKERS value. CNX work runs
+  serial, so its rows record WORKERS 1.
+- IDXBENCH (`<DBF_X64>/edu/IDXBENCH.dbf`): RUN_AT, ENGINE, ROWS, OP, N_OPS,
+  US_TOTAL, US_PER_OP, HEIGHT, NODES, WORKERS, HWTHREADS, STORAGE (RAM/DISK),
+  PLATFORM, BUILD, NOTE. NOTE is filled on every row where an engine lost.
+- Lesson: labtalk/lessons/student/sorted_array_vs_btree_v0.md (draft,
+  registered in labtalk/registries/lessons.yaml).
+- Spec INDEXBENCH (IndexBenchV1): 32 rows land, shape and restore. Timings are
+  not graded. Falsified: with one size the spec goes red.
+- First cloud numbers (Linux g++ 13, RAM, 100k rows, 200 ops, us/op), sorted vs
+  tree: UPDATE 2678 vs 3.8, INSERT 2392 vs 1.8, DELETE 1247 vs 1.8, MIXED 274 vs
+  147, SEEK 4.9 vs 25.6, BUILD 94 ms vs 146 ms; SCAN 82 ms at 1 worker, 24 ms at
+  4. The tree loses SEEK and BUILD for the reasons its notes give (the flat
+  refresh, one-by-one inserts). Those are the next improvements: a tree-direct
+  SEEK and BPTBULK.
