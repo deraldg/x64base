@@ -29,6 +29,9 @@ fixture server makes them happen:
     two times, then 200 (throttle back-off);
   - /api/v1/courses/403/assignments answers 403 "Rate Limit Exceeded" once
     (older sites throttle with 403);
+  - /api/v1/courses/302/assignments answers 302 with Location on
+    http://other.invalid (the redirect trap: the client must not follow it
+    with the token);
   - a request whose token is not the fixture token gets 401 and
     WWW-Authenticate, as Canvas does;
   - a request that carries access_token in the URL is refused with 400, so a
@@ -235,6 +238,12 @@ def make_handler(state: State, token: str):
                     if cid == 666:
                         return self._page(path, query, ASSIGNMENTS[:1],
                                           next_override="http://other.invalid/api/v1/courses/666/assignments?page=2")
+                    if cid == 302:
+                        self.send_response(302)
+                        self.send_header("Location", "http://other.invalid/api/v1/courses/302/assignments")
+                        self.send_header("Content-Length", "0")
+                        self.end_headers()
+                        return
                     if cid == 429 and state.hit("429") <= 2:
                         return self._error(429, "Rate Limit Exceeded", {"Retry-After": "1"})
                     if cid == 403 and state.hit("403") <= 1:

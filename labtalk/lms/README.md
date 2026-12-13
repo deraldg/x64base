@@ -77,6 +77,10 @@ Before live delivery is implemented:
 3. Map each LabTalk operation to one approved Moodle function.
 4. Store the Moodle token outside source control and logs.
 5. Add retry, idempotency, receipt, redaction, and audit behavior.
+   (Built for the LTI grade path, AIF-194 slice L3: `FileOutbox.deliver`,
+   `enqueue_once`, `sent/` receipts, `failed/` reasons, retry counts; the
+   transport is `src/labtalk/lti/ags.py`. The Moodle Web Services path still
+   uses `ReservedTransport`.)
 6. Add a sandbox integration test before enabling student or grade data.
 
 Moodle references:

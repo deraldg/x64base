@@ -1,0 +1,67 @@
+AIF-200 S3 SYSORG mirror -- cloud Linux proof, 2026-12-13 PT
+Platform: cloud Linux container, g++ Release, DOTTALK_INDEX_MODE=LMDB, DEVELOPMENT product. NOT the MSVC authority.
+Engine: branch claude/aif-200-s3-sysorg-mirror (USER ORG ADD TYPE/PARENT, USER ORG RETIRE).
+Store: FRESH identity store (bootstrap seed, owner member.derald with no password) in a scratch root, NOT Grimwood's catalog.
+
+Generate: python3 labtalk/house_schema/scripts/house_bundle.py sysorg
+SYSORG OK: 212 org rows for instance mcc (2 organization, 10 department, 200 class)
+  mirror: dottalkpp/data/systems/labtalk_house/scripts/sysorg_mirror_mcc.dts
+  retire: dottalkpp/data/systems/labtalk_house/scripts/sysorg_retire_mcc.dts
+
+== Run 1: not logged in, then USER LOGIN + DOTSCRIPT sysorg_mirror_mcc.dts (2.3 s wall)
+. USER ORG ADD: requires an authenticated owner (USER LOGIN first)
+added: 212 of 212
+  org.labtalk  (LabTalk Campus)  type=ORGANIZATION  id=6
+  org.labtalk.mcc  (My Community College (mcc))  type=ORGANIZATION  id=7  parent=org.labtalk
+  org.labtalk.mcc.dept.math  (Mathematics)  type=DEPARTMENT  id=15  parent=org.labtalk.mcc
+
+== Run 2 (new process): mirror again + negative controls
+already present, unchanged: 212 of 212
+; NEG conflicting name
+USER ORG ADD: org 'org.labtalk.mcc.dept.math' already exists with a different type, parent or name; refused, nothing changed
+; NEG unknown parent
+USER ORG ADD: unknown parent org 'org.nowhere'
+; NEG bad type
+USER ORG ADD: TYPE needs one of ORGANIZATION DIVISION DEPARTMENT TEAM COMMITTEE CLASS LAB PARTNER
+; NEG self parent
+USER ORG ADD: an org cannot be its own parent
+; LEGACY partner add
+USER ORG ADD: added org 'org.example' (id 218)
+; NEG retire house
+USER ORG RETIRE: org 'org.house' is a standard-roster or partner org; not retired
+; NEG retire partner
+USER ORG RETIRE: org 'org.example' is a standard-roster or partner org; not retired
+; NEG retire without TREE
+USER ORG RETIRE: org 'org.labtalk.mcc' has active child 'org.labtalk.mcc.dept.arts'; retire it first or add TREE
+; NEG bind member then retire
+USER ORG BIND: bound 'member.guest' to 'org.labtalk.mcc.dept.math'
+USER ORG RETIRE: an active assignment still points into 'org.labtalk.mcc'; not retired
+
+== Run 3 (new process): rebind member.guest to org.house, DOTSCRIPT sysorg_retire_mcc.dts, again, re-add
+USER ORG RETIRE: retired 211 org row(s) under 'org.labtalk.mcc'
+; AGAIN retire
+USER ORG RETIRE: org 'org.labtalk.mcc' already retired (211 row(s)); nothing to do
+; NEG re-add retired
+USER ORG ADD: org 'org.labtalk.mcc.dept.math' is retired; refused, nothing changed
+
+== Run 4 (new process, readback): USER ORGS
+orgs=218 retired=211 (5 roster + org.labtalk + 211 instance rows + org.example)
+  org.labtalk  (LabTalk Campus)  type=ORGANIZATION  id=6
+  org.labtalk.mcc  (My Community College (mcc))  type=ORGANIZATION  id=7  parent=org.labtalk  status=RETIRED
+  org.labtalk.mcc.dept.arts  (Arts)  type=DEPARTMENT  id=8  parent=org.labtalk.mcc  status=RETIRED
+  org.labtalk.mcc.dept.biol  (Biology)  type=DEPARTMENT  id=9  parent=org.labtalk.mcc  status=RETIRED
+  org.labtalk.mcc.dept.busn  (Business)  type=DEPARTMENT  id=10  parent=org.labtalk.mcc  status=RETIRED
+  org.labtalk.mcc.dept.chem  (Chemistry)  type=DEPARTMENT  id=11  parent=org.labtalk.mcc  status=RETIRED
+  org.labtalk.mcc.dept.csci  (Computer Sci)  type=DEPARTMENT  id=12  parent=org.labtalk.mcc  status=RETIRED
+  org.labtalk.mcc.dept.engl  (English)  type=DEPARTMENT  id=13  parent=org.labtalk.mcc  status=RETIRED
+  org.labtalk.mcc.dept.hist  (History)  type=DEPARTMENT  id=14  parent=org.labtalk.mcc  status=RETIRED
+  org.labtalk.mcc.dept.math  (Mathematics)  type=DEPARTMENT  id=15  parent=org.labtalk.mcc  status=RETIRED
+  org.labtalk.mcc.dept.phys  (Physics)  type=DEPARTMENT  id=16  parent=org.labtalk.mcc  status=RETIRED
+  org.labtalk.mcc.dept.psyc  (Psychology)  type=DEPARTMENT  id=17  parent=org.labtalk.mcc  status=RETIRED
+
+== SYSORG.dbf read directly (tools/fullstack_docs/dbfread)
+{'ID': '15', 'OKEY': 'org.labtalk.mcc.dept.math', 'PARENT': '7', 'OTYPE': '2', 'NAME': 'Mathematics', 'STATUS': '2', 'VTHRU': '1797193808', 'ROWVER': '1'}
+live rows 218 by (OTYPE,STATUS): {('0', '0'): 2, ('7', '0'): 5, ('0', '2'): 1, ('2', '2'): 10, ('5', '2'): 200}
+OTYPE 0 Organization, 2 Department, 5 Class, 7 Partner; STATUS 0 Active, 2 Retired
+
+Tests: test_sysorg_mirror.py 6/6, test_house_schema.py OK, test_dataset_registry.py OK.
