@@ -294,8 +294,10 @@ Reply local_view(const std::string& rest, const std::string& why) {
 
 // The secret to AUTH with: a token (env or file), or, for the member this CLI is logged in as,
 // that member's password, asked once with no echo and kept in memory for this session only.
+// Read verbs pass may_prompt=false: STATUS / QUEUE / LOG never ask for a password; with no
+// token and no password given yet this session they read the tables instead.
 // Never USER TOKEN on the owner: it would replace the owner's password.
-std::string resolve_secret(const std::string& member, std::string& why_not) {
+std::string resolve_secret(const std::string& member, std::string& why_not, bool may_prompt = true) {
     std::string source;
     std::string tok = resolve_token(member, source);
     if (!tok.empty()) return tok;
@@ -304,6 +306,7 @@ std::string resolve_secret(const std::string& member, std::string& why_not) {
     if (logged_in_as) {
         auto it = session().secrets.find(member);
         if (it != session().secrets.end()) return it->second;
+        if (!may_prompt) { why_not = "no token file for " + member + " and no password given yet this session"; return {}; }
         if (!cli::console::can_prompt_for_secret()) {
             why_not = "no token file for " + member + " and no console to ask for its password (looked in " + source + ")";
             return {};
@@ -330,7 +333,7 @@ Reply request(const std::string& rest) {
     const bool read_op = is_read_op(rest);
     const std::string member = resolve_member();
     std::string why_not;
-    const std::string secret = field_ok(member) ? resolve_secret(member, why_not) : std::string();
+    const std::string secret = field_ok(member) ? resolve_secret(member, why_not, !read_op) : std::string();
     if (secret.empty() && read_op && field_ok(member) && why_not != "no password given")
         return local_view(rest, "read from the tables: no daemon credential for " + member);
     if (secret.empty()) {
