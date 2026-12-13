@@ -9,12 +9,12 @@ Owner ruling 2026-12-07: every page and every section is categorized as static
 or dynamic, and as updated manually, automatically, or by AI, so each full-stack
 run knows what to update and why (AIF-033 M2).
 
-Rows: 1076 (175 pages, 901 sections).
+Rows: 1090 (175 pages, 915 sections).
 
 | content_kind | manual | automatic | ai |
 | --- | ---: | ---: | ---: |
 | static | 101 | 0 | 0 |
-| dynamic | 604 | 89 | 282 |
+| dynamic | 602 | 93 | 294 |
 
 ## Pages
 
@@ -94,7 +94,7 @@ Rows: 1076 (175 pages, 901 sections).
 | [docs/engine/indexing-rules](https://x64base.com/docs/engine/indexing-rules/) | maintained | dynamic | manual | 4 | src/cli/cmd_index.cpp; include/xindex; docs/manuals/developer/dev/dev-09-indexing-inx-cnx-cdx-lmdb.md |
 | [docs/engine/memo-file-history](https://x64base.com/docs/engine/memo-file-history/) | maintained | dynamic | manual | 8 | public sources cited inline; x64 section from include/memo/dtx_format.hpp; contract: include/memo/dtx_format.hpp |
 | [docs/engine/messaging-and-localization](https://x64base.com/docs/engine/messaging-and-localization/) | generated | dynamic | automatic | 5 | generator: fullstack messaging harvest; message_catalog + locale spine |
-| [docs/engine/pinocchio-benchmarks](https://x64base.com/docs/engine/pinocchio-benchmarks/) | reported | dynamic | ai | 9 | docs/maintenance/ENGINE_PERF_PDLC_LANE_V1.md; docs/maintenance/PINOCCHIO_SCALE_VERB_BENCHMARKS_V1.csv; docs/maintenance/PINOCCHIO_STRESS_TEST_PLAN_V1.md; docs/manuals/developer/dev/dev-35-performance-the-pinocchio-benchmarks.md; tools/odbc_inspect/capabilities/odbc_clients.csv; docs/maintenance/X64BASE_MAINFRAME_PORT_SCOPING_V1.md; docs/maintenance/lanes/full_stack_documentation/PINOCCHIO_MATURITY_MILESTONES_DRAFT_V1.md |
+| [docs/engine/pinocchio-benchmarks](https://x64base.com/docs/engine/pinocchio-benchmarks/) | maintained | dynamic | ai | 21 | docs/maintenance/ENGINE_PERF_PDLC_LANE_V1.md; docs/maintenance/PINOCCHIO_SCALE_VERB_BENCHMARKS_V1.csv; docs/maintenance/PINOCCHIO_STRESS_TEST_PLAN_V1.md; docs/manuals/developer/dev/dev-35-performance-the-pinocchio-benchmarks.md; tools/odbc_inspect/capabilities/odbc_clients.csv; docs/maintenance/X64BASE_MAINFRAME_PORT_SCOPING_V1.md; docs/maintenance/lanes/full_stack_documentation/PINOCCHIO_MATURITY_MILESTONES_DRAFT_V1.md |
 | [docs/engine/primary-keys](https://x64base.com/docs/engine/primary-keys/) | derived | dynamic | ai | 6 | contract: include/xbase_64.hpp, src/cli/cmd_regression.cpp, dottalkpp/data/scripts/pk_policy_regression.dts, tools/staging/field_write_callers_baseline.txt; site:public/artifacts/primary-key-policy-v1.json |
 | [docs/engine/proven-capabilities](https://x64base.com/docs/engine/proven-capabilities/) | maintained | dynamic | manual | 15 | src/memo/memo_ref.cpp; src/memo/memo_smoke.cpp; src/memo/memo_zoo.cpp |
 | [docs/engine/python-integration](https://x64base.com/docs/engine/python-integration/) | derived | dynamic | ai | 5 | bindings/pydottalk |
@@ -174,7 +174,7 @@ Rows: 1076 (175 pages, 901 sections).
 | [products/reltalk](https://x64base.com/products/reltalk/) | derived | dynamic | ai | 2 | src/cli/join_engine.cpp |
 | [products/sqlsel](https://x64base.com/products/sqlsel/) | derived | dynamic | ai | 9 | SQLSEL statement contract + `docs/maintenance/SQLSEL_PDLC_LANE_V1.md` (R19 names the product, R20 publishes it); site:public/artifacts/sqlsel-conformance-v1.json |
 | [products/tabletalk](https://x64base.com/products/tabletalk/) | derived | dynamic | ai | 1 | src/cli/table_buffer.cpp; src/cli/table_commit_core.cpp; src/cli/cmd_commit.cpp; src/cli/cmd_rollback.cpp |
-| [products/talk](https://x64base.com/products/talk/) | derived | dynamic | ai | 4 | contract: docs/maintenance/HOUSE_TALK_CONCEPT_RFC_V1.md |
+| [products/talk](https://x64base.com/products/talk/) | derived | dynamic | ai | 6 | contract: docs/maintenance/HOUSE_TALK_CONCEPT_RFC_V1.md |
 | [products/tuptalk](https://x64base.com/products/tuptalk/) | derived | dynamic | ai | 2 | src/cli/cmd_tuptalk.cpp; src/cli/cmd_tuple.cpp; src/cli/cmd_tupexport.cpp; src/cli/cmd_tupvalidate.cpp |
 | [products/turbotalk](https://x64base.com/products/turbotalk/) | derived | dynamic | ai | 1 | docs/gui/ARCTICTALK_BRANDING_AND_LINEAGE_V1.md |
 | [products/x64base-engine](https://x64base.com/products/x64base-engine/) | derived | dynamic | ai | 6 | docs/manuals/developer/dev/dev-04-architecture-overview.md; docs/manuals/developer/dev/dev-08-dbf-x32-x64-formats.md |
@@ -402,8 +402,8 @@ inherited value is not repeated here.
 | [docs/dev/recursive-co-development -- Governing doctrine](https://x64base.com/docs/dev/recursive-co-development/#governing-doctrine) |  |  |  |  |
 | [docs/dev/recursive-co-development -- Authority and safeguards](https://x64base.com/docs/dev/recursive-co-development/#authority-and-safeguards) |  |  |  |  |
 | [docs/dev/recursive-co-development -- Follow the system](https://x64base.com/docs/dev/recursive-co-development/#follow-the-system) |  |  |  |  |
-| [docs/dev/roadmap -- Current -- proven runtime surfaces](https://x64base.com/docs/dev/roadmap/#current--proven-runtime-surfaces) |  |  |  |  |
-| [docs/dev/roadmap -- Active beta / canary](https://x64base.com/docs/dev/roadmap/#active-beta--canary) |  |  |  |  |
+| [docs/dev/roadmap -- Current -- proven runtime surfaces](https://x64base.com/docs/dev/roadmap/#current--proven-runtime-surfaces) |  | automatic |  |  |
+| [docs/dev/roadmap -- Active beta / canary](https://x64base.com/docs/dev/roadmap/#active-beta--canary) |  | automatic |  |  |
 | [docs/dev/roadmap -- Planned lanes](https://x64base.com/docs/dev/roadmap/#planned-lanes) |  |  |  |  |
 | [docs/dev/roadmap -- Academic-review requests](https://x64base.com/docs/dev/roadmap/#academic-review-requests) |  |  |  |  |
 | [docs/dev/roadmap -- Manual / publication gates](https://x64base.com/docs/dev/roadmap/#manual--publication-gates) |  |  |  |  |
@@ -663,6 +663,18 @@ inherited value is not repeated here.
 | [docs/engine/messaging-and-localization -- Locales and regions](https://x64base.com/docs/engine/messaging-and-localization/#locales-and-regions) |  |  |  |  |
 | [docs/engine/messaging-and-localization -- Proof](https://x64base.com/docs/engine/messaging-and-localization/#proof) |  |  |  |  |
 | [docs/engine/messaging-and-localization -- Status](https://x64base.com/docs/engine/messaging-and-localization/#status) |  |  |  |  |
+| [docs/engine/pinocchio-benchmarks -- Becoming a real boy](https://x64base.com/docs/engine/pinocchio-benchmarks/#becoming-a-real-boy) |  |  | pinocchio-scorecard-review |  |
+| [docs/engine/pinocchio-benchmarks -- Scorecard](https://x64base.com/docs/engine/pinocchio-benchmarks/#scorecard) |  |  |  |  |
+| [docs/engine/pinocchio-benchmarks -- TPC-H-derived analytic queries](https://x64base.com/docs/engine/pinocchio-benchmarks/#tpc-h-derived-analytic-queries) |  |  |  |  |
+| [docs/engine/pinocchio-benchmarks -- TPC-DS-derived analytic queries](https://x64base.com/docs/engine/pinocchio-benchmarks/#tpc-ds-derived-analytic-queries) |  |  |  |  |
+| [docs/engine/pinocchio-benchmarks -- TPC-C-derived transactions](https://x64base.com/docs/engine/pinocchio-benchmarks/#tpc-c-derived-transactions) |  |  |  |  |
+| [docs/engine/pinocchio-benchmarks -- TPC-E-derived read-only transactions](https://x64base.com/docs/engine/pinocchio-benchmarks/#tpc-e-derived-read-only-transactions) |  |  |  |  |
+| [docs/engine/pinocchio-benchmarks -- Business schemas against SQLite](https://x64base.com/docs/engine/pinocchio-benchmarks/#business-schemas-against-sqlite) |  |  |  |  |
+| [docs/engine/pinocchio-benchmarks -- ODBC: real tools other people wrote](https://x64base.com/docs/engine/pinocchio-benchmarks/#odbc-real-tools-other-people-wrote) |  |  |  |  |
+| [docs/engine/pinocchio-benchmarks -- Byte order and IBM mainframes](https://x64base.com/docs/engine/pinocchio-benchmarks/#byte-order-and-ibm-mainframes) |  |  |  |  |
+| [docs/engine/pinocchio-benchmarks -- Is it a real database yet?](https://x64base.com/docs/engine/pinocchio-benchmarks/#is-it-a-real-database-yet) |  | automatic |  |  |
+| [docs/engine/pinocchio-benchmarks -- Proof record](https://x64base.com/docs/engine/pinocchio-benchmarks/#proof-record) |  | automatic |  |  |
+| [docs/engine/pinocchio-benchmarks -- Stress-test history: the million-row fixture](https://x64base.com/docs/engine/pinocchio-benchmarks/#stress-test-history-the-million-row-fixture) |  |  |  |  |
 | [docs/engine/pinocchio-benchmarks -- Current proof state](https://x64base.com/docs/engine/pinocchio-benchmarks/#current-proof-state) |  |  |  |  |
 | [docs/engine/pinocchio-benchmarks -- Addendum -- record addressing at the billion-plus boundary (2026-07-19)](https://x64base.com/docs/engine/pinocchio-benchmarks/#addendum--record-addressing-at-the-billion-plus-boundary-2026-07-19) |  |  |  |  |
 | [docs/engine/pinocchio-benchmarks -- Phase 1.3 -- scale-verb hardening (2026-07-19)](https://x64base.com/docs/engine/pinocchio-benchmarks/#phase-13--scale-verb-hardening-2026-07-19) |  |  |  |  |
@@ -1092,9 +1104,11 @@ inherited value is not repeated here.
 | [products/sqlsel -- Relationship to RelTalk](https://x64base.com/products/sqlsel/#relationship-to-reltalk) |  |  |  |  |
 | [products/tabletalk -- Overview](https://x64base.com/products/tabletalk/#overview) |  |  |  |  |
 | [products/talk -- Overview](https://x64base.com/products/talk/#overview) |  |  |  |  |
-| [products/talk -- Status: design in review](https://x64base.com/products/talk/#status-design-in-review) |  |  |  |  |
+| [products/talk -- Status](https://x64base.com/products/talk/#status) |  |  |  |  |
+| [products/talk -- Using TALK](https://x64base.com/products/talk/#using-talk) |  |  |  |  |
 | [products/talk -- What this page will cover](https://x64base.com/products/talk/#what-this-page-will-cover) |  |  |  |  |
 | [products/talk -- Where the current state lives](https://x64base.com/products/talk/#where-the-current-state-lives) |  |  |  |  |
+| [products/talk -- Credits](https://x64base.com/products/talk/#credits) |  |  |  |  |
 | [products/tuptalk -- Overview](https://x64base.com/products/tuptalk/#overview) |  |  |  |  |
 | [products/tuptalk -- Typical tasks](https://x64base.com/products/tuptalk/#typical-tasks) |  |  |  |  |
 | [products/turbotalk -- Legacy alias](https://x64base.com/products/turbotalk/#legacy-alias) |  |  |  |  |
