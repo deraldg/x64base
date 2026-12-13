@@ -2,7 +2,13 @@
 
 This project follows a lightweight form of Keep a Changelog.
 
-## Unreleased
+## 1.4.0-beta (beta 1.e) -- 2026-12-13
+
+Highlights (detail in `RELEASE_NOTES.md`, "Changes since beta 1.d"): remote
+BBS for beta testers (`USER INVITE ... HOST`, `BBS REMOTE`, daemon `SETUP`,
+`BOARDS` and per-connection identity reload; AIF-191), `TALK`, `CONCH`
+(AIF-195), SQLSEL coverage and index-aware speed, TPC-derived benchmark
+bundles, `SET INDEXTXN` ON by default, and the entries below.
 
 ### Breaking change
 

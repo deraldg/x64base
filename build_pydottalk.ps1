@@ -92,8 +92,17 @@ if (-not $PythonExe) {
     # With that path absent from the list, the only survivor was the PATH
     # python (3.13.5), which is both the wrong version and -- being a single
     # survivor -- the reason the pipeline collapsed to a string.
+    # FIRST since 2026-12-13: the base behind .venv312 (python.org 3.12, see
+    # make_venv.ps1), so the module is built for the interpreter that imports it.
+    $venvBasePython = $null
+    $venvCfg = Join-Path $RepoRoot ".venv312\pyvenv.cfg"
+    if (Test-Path -LiteralPath $venvCfg) {
+        $homeLine = Get-Content -LiteralPath $venvCfg | Where-Object { $_ -match '^\s*home\s*=' } | Select-Object -First 1
+        if ($homeLine) { $venvBasePython = Join-Path (($homeLine -split '=', 2)[1].Trim()) "python.exe" }
+    }
     $pythonCandidates = @(
         @(
+            $venvBasePython,
             $(if ($VcpkgRoot) { Join-Path $VcpkgRoot "installed\$VcpkgTriplet\tools\python3\python.exe" }),
             (Join-Path $RepoRoot "build-labtalk\vcpkg_installed\$VcpkgTriplet\tools\python3\python.exe"),
             (Join-Path $RepoRoot "build\vcpkg_installed\$VcpkgTriplet\tools\python3\python.exe"),
