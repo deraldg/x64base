@@ -1,0 +1,108 @@
+"""AIF-198: the offline Canvas fixture server behaves the way the CANVAS
+client's tests need (pagination, same-origin trap, throttling, auth)."""
+from __future__ import annotations
+
+import json
+import sys
+import time
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "labtalk" / "canvas" / "fixtures"))
+import canvas_fixture_server as fx  # noqa: E402
+
+
+def links(header: str) -> dict[str, str]:
+    out = {}
+    for part in header.split(","):
+        url, _, rel = part.partition(";")
+        out[rel.strip().split("=", 1)[1].strip('"')] = url.strip()[1:-1]
+    return out
+
+
+class FixtureServerTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.httpd = fx.serve(0)
+        cls.base = f"http://127.0.0.1:{cls.httpd.server_address[1]}"
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.httpd.shutdown()
+
+    def get(self, path: str, token: str | None = fx.FIXTURE_TOKEN):
+        req = urllib.request.Request(path if path.startswith("http") else self.base + path)
+        if token:
+            req.add_header("Authorization", f"Bearer {token}")
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                return r.status, dict(r.headers), json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return e.code, dict(e.headers), json.loads(e.read())
+
+    def test_self(self) -> None:
+        status, headers, body = self.get("/api/v1/users/self")
+        self.assertEqual(status, 200)
+        self.assertEqual(body["id"], 4001)
+        self.assertIn("X-Request-Cost", headers)
+
+    def test_bad_token_is_401(self) -> None:
+        status, headers, body = self.get("/api/v1/users/self", token="1~wrong")
+        self.assertEqual(status, 401)
+        self.assertIn("WWW-Authenticate", headers)
+        self.assertEqual(body["errors"][0]["message"], "Invalid access token.")
+
+    def test_access_token_in_url_is_refused(self) -> None:
+        status, _h, _b = self.get(f"/api/v1/users/self?access_token={fx.FIXTURE_TOKEN}", token=None)
+        self.assertEqual(status, 400)
+
+    def test_pagination_follows_link_next(self) -> None:
+        seen, url, pages = [], "/api/v1/courses/103/assignments?per_page=5", 0
+        while url:
+            status, headers, body = self.get(url)
+            self.assertEqual(status, 200)
+            seen += [a["id"] for a in body]
+            pages += 1
+            rel = links(headers["Link"])
+            self.assertTrue(rel["first"].startswith(self.base))
+            url = rel.get("next")
+        self.assertEqual(pages, 3)
+        self.assertEqual(seen, list(range(601, 613)))
+
+    def test_foreign_next_link(self) -> None:
+        _s, headers, _b = self.get("/api/v1/courses/666/assignments")
+        self.assertTrue(links(headers["Link"])["next"].startswith("http://other.invalid/"))
+
+    def test_throttle_429_then_ok(self) -> None:
+        codes = [self.get("/api/v1/courses/429/assignments")[0] for _ in range(3)]
+        self.assertEqual(codes, [429, 429, 200])
+
+    def test_throttle_403_rate_limit_once(self) -> None:
+        status, _h, body = self.get("/api/v1/courses/403/assignments")
+        self.assertEqual((status, body["errors"][0]["message"]), (403, "Rate Limit Exceeded"))
+        self.assertEqual(self.get("/api/v1/courses/403/assignments")[0], 200)
+
+    def test_modules_with_items_and_submission(self) -> None:
+        _s, _h, mods = self.get("/api/v1/courses/101/modules?include[]=items")
+        self.assertEqual([len(m["items"]) for m in mods], [2, 1])
+        _s, _h, sub = self.get("/api/v1/courses/101/assignments/501/submissions/self")
+        self.assertEqual(sub["score"], 87.5)
+
+    def test_request_log_never_holds_the_token(self) -> None:
+        self.get("/api/v1/users/self")
+        _s, _h, log = self.get("/__fixture/requests", token=None)
+        self.assertNotIn(fx.FIXTURE_TOKEN, json.dumps(log))
+        self.assertTrue(any(r["authorization"] for r in log))
+
+    def test_write_methods_refused(self) -> None:
+        req = urllib.request.Request(self.base + "/api/v1/calendar_events", method="POST", data=b"{}")
+        with self.assertRaises(urllib.error.HTTPError) as cm:
+            urllib.request.urlopen(req, timeout=5)
+        self.assertEqual(cm.exception.code, 405)
+
+
+if __name__ == "__main__":
+    unittest.main()

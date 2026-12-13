@@ -1,0 +1,89 @@
+{
+  "version": "1.0",
+  "name": "CNVGRADE",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "table": "CNVGRADE",
+  "description": "Course totals (/api/v1/users/self/enrollments) and per-assignment scores (/api/v1/courses/:id/students/submissions?student_ids[]=self). Written by CANVAS (AIF-198); PULL replaces the table whole.",
+  "fields": [
+    {
+      "name": "SITE",
+      "type": "C",
+      "length": 40,
+      "description": "Site slug (host, plus -port when not the default)"
+    },
+    {
+      "name": "PULLED_AT",
+      "type": "T",
+      "description": "UTC time this row was read"
+    },
+    {
+      "name": "COURSEID",
+      "type": "N",
+      "length": 20,
+      "decimals": 0
+    },
+    {
+      "name": "KIND",
+      "type": "C",
+      "length": 10,
+      "description": "course or assign"
+    },
+    {
+      "name": "ASSIGNID",
+      "type": "N",
+      "length": 20,
+      "decimals": 0,
+      "description": "Blank on a course row"
+    },
+    {
+      "name": "NAME",
+      "type": "C",
+      "length": 254
+    },
+    {
+      "name": "SCORE",
+      "type": "N",
+      "length": 10,
+      "decimals": 2,
+      "description": "Blank when hidden or not graded"
+    },
+    {
+      "name": "POINTS",
+      "type": "N",
+      "length": 10,
+      "decimals": 2
+    },
+    {
+      "name": "GRADE",
+      "type": "C",
+      "length": 40
+    },
+    {
+      "name": "CURSCORE",
+      "type": "N",
+      "length": 10,
+      "decimals": 2,
+      "description": "Course rows: current_score"
+    },
+    {
+      "name": "FINALSCORE",
+      "type": "N",
+      "length": 10,
+      "decimals": 2,
+      "description": "Course rows: final_score"
+    },
+    {
+      "name": "CURGRADE",
+      "type": "C",
+      "length": 20
+    },
+    {
+      "name": "FINALGRADE",
+      "type": "C",
+      "length": 20
+    }
+  ]
+}

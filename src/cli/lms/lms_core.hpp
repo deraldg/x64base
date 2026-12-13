@@ -42,6 +42,7 @@ struct Provider {
     const char* site_env;       // "X64BASE_MOODLE_SITE": overrides site.txt for one process, writes nothing
     const wchar_t* dpapi_desc;  // L"x64base moodle token": DPAPI description
     const char* product;        // "Moodle": the LMS name in prompts and hints
+    bool asks_expiry = false;   // TOKEN SET also asks the token's expiry date (Canvas, ruling CV-d)
 };
 
 // --- text -------------------------------------------------------------------
@@ -76,6 +77,17 @@ enum class TokenKind { None, Protected, Plain };
 TokenKind load_token(const Provider& p, const Site& s, std::string& token, std::string& err);
 bool save_token(const Provider& p, const Site& s, const std::string& token, std::string& err);
 
+// Token expiry (only when Provider::asks_expiry): <slug>.expires beside the
+// token, one line YYYY-MM-DD as the user typed it at TOKEN SET.
+std::filesystem::path expiry_file(const Provider& p, const Site& s);
+std::string load_expiry(const Provider& p, const Site& s);          // "" when none
+// Days from today (UTC) to the expiry date; kNoExpiry when unknown.
+constexpr int kNoExpiry = -1000000;
+int days_until(const std::string& yyyy_mm_dd);
+bool valid_date(const std::string& yyyy_mm_dd);
+// Warn this many days ahead (STATUS and every network verb).
+constexpr int kExpiryWarnDays = 7;
+
 // --- gates ----------------------------------------------------------------------
 // The permission the network verbs need (owner exempt; AI members refused).
 constexpr const char* kPerm = "host.shell";
@@ -86,7 +98,8 @@ bool identity_ok(const Provider& p, const std::string& what);
 bool network_ok(const Provider& p, const std::string& what);
 
 // Network gate + site + token (plain token files only for loopback on
-// Windows). Prints the reason and returns false when any step fails.
+// Windows) + expiry (refused after the recorded date, warned before).
+// Prints the reason and returns false when any step fails.
 bool open_credentials(const Provider& p, const std::string& what, Site& site, std::string& token);
 
 // --- selfdoc --------------------------------------------------------------------

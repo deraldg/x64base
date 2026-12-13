@@ -298,6 +298,7 @@ if (NOT DOTTALK_COMPONENT_EXTERNAL)
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_moodle.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/lms/lms_core.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_m365.cpp"
+    "${CMAKE_SOURCE_DIR}/src/cli/cmd_canvas.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_zip.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/sys_ftp.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/sys_ssh.cpp"
