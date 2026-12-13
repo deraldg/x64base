@@ -96,7 +96,7 @@ pages:
   docs/engine/pinocchio-benchmarks:
     update_by: ai   # OI-079, 2026-12-09: was the class default "automatic", but no generator writes this page; AI threads append and Derald reviews
     source_of_record: "docs/maintenance/ENGINE_PERF_PDLC_LANE_V1.md; docs/maintenance/PINOCCHIO_SCALE_VERB_BENCHMARKS_V1.csv; docs/maintenance/PINOCCHIO_STRESS_TEST_PLAN_V1.md; docs/manuals/developer/dev/dev-35-performance-the-pinocchio-benchmarks.md; tools/odbc_inspect/capabilities/odbc_clients.csv; docs/maintenance/X64BASE_MAINFRAME_PORT_SCOPING_V1.md; docs/maintenance/lanes/full_stack_documentation/PINOCCHIO_MATURITY_MILESTONES_DRAFT_V1.md"   # OI-079
-    stale_trigger: "OI-079 rule. Append-only, never rewrite an old row. (1) MILESTONE LANDED (release tag, ODBC client reaches Verified, lane closes with proof, on-disk format version change, first run on a new platform or byte order): the AI that landed it appends a dated row (date, milestone, what it shows, evidence) to the maturity section. (2) BENCHMARK PUBLISHED (Pinocchio fixture or a system bundle): append the measurement with machine and date; a slower or larger result gets a FOOTNOTE on that result (not a section, not the title) answering why slower, can it be fixed (note its OI/AIF ticket), can it be improved, why other databases are better. Derald reviews in dev and says go before publish."
+    stale_trigger: "OI-079 rule (scorecard ruling 2026-12-11). EVERY FULL-STACK PUSH: re-read every scorecard row and section against its source run, then move the page line \"Current push: <date>\" (site freshness contract pinocchio-scorecard-review fails the build until it matches as_of_date). BETWEEN PUSHES: (1) a new comparison run against a mature system (TPC-derived vs DuckDB/SQLite, an oracle schema, an ODBC client, a new platform or byte order) or a closed gap updates its scorecard row and section the same day, dated; correctness is pass/fail; a slower or larger result gets a FOOTNOTE on that result (not a section, not the title) answering why slower, can it be fixed (note its OI/AIF ticket), can it be improved, why the other system is better. (2) A milestone goes into the accomplishments ledger (SYSACCOMP_IMPORT_v1.csv, view maturity or pinocchio), never a hand-typed row. History sections are append-only. Derald reviews in dev and says go before publish."
   docs/engine/proven-capabilities:
     source_of_record: "src/memo/memo_ref.cpp; src/memo/memo_smoke.cpp; src/memo/memo_zoo.cpp"   # paths the page cites (3)
   docs/engine/python-integration:
@@ -248,4 +248,26 @@ pages:
     source_of_record: "docs/gui/ARCTICTALK_BRANDING_AND_LINEAGE_V1.md"   # lane/source owning the subject
   products/x64base-engine:
     source_of_record: "docs/manuals/developer/dev/dev-04-architecture-overview.md; docs/manuals/developer/dev/dev-08-dbf-x32-x64-formats.md"   # lane/source owning the subject
-sections: {}
+# Ledger views (owner ruling 5, 2026-12-11): these sections render rows of the
+# accomplishments ledger (SYSACCOMP / SYSACCANCH) through a {{LEDGER:<view>}} marker.
+sections:
+  "docs/dev/roadmap#current--proven-runtime-surfaces":
+    content_kind: dynamic
+    update_by: automatic
+    source_of_record: "dottalkpp/data/scripts/metadata/SYSACCOMP_IMPORT_v1.csv; dottalkpp/data/scripts/metadata/SYSACCANCH_IMPORT_v1.csv; labtalk/registries/accomplishments_v1.json"
+    stale_trigger: "an accomplishments-ledger entry with this view added or changed (accomplishments.py export, then the site's derive:accomplishments)"
+  "docs/dev/roadmap#active-beta--canary":
+    content_kind: dynamic
+    update_by: automatic
+    source_of_record: "dottalkpp/data/scripts/metadata/SYSACCOMP_IMPORT_v1.csv; dottalkpp/data/scripts/metadata/SYSACCANCH_IMPORT_v1.csv; labtalk/registries/accomplishments_v1.json"
+    stale_trigger: "an accomplishments-ledger entry with this view added or changed (accomplishments.py export, then the site's derive:accomplishments)"
+  "docs/engine/pinocchio-benchmarks#proof-record":
+    content_kind: dynamic
+    update_by: automatic
+    source_of_record: "dottalkpp/data/scripts/metadata/SYSACCOMP_IMPORT_v1.csv; dottalkpp/data/scripts/metadata/SYSACCANCH_IMPORT_v1.csv; labtalk/registries/accomplishments_v1.json"
+    stale_trigger: "an accomplishments-ledger entry with this view added or changed (accomplishments.py export, then the site's derive:accomplishments)"
+  "docs/engine/pinocchio-benchmarks#is-it-a-real-database-yet":
+    content_kind: dynamic
+    update_by: automatic
+    source_of_record: "dottalkpp/data/scripts/metadata/SYSACCOMP_IMPORT_v1.csv; dottalkpp/data/scripts/metadata/SYSACCANCH_IMPORT_v1.csv; labtalk/registries/accomplishments_v1.json"
+    stale_trigger: "an accomplishments-ledger entry with this view added or changed (accomplishments.py export, then the site's derive:accomplishments)"
