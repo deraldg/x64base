@@ -13,12 +13,16 @@
 #include "xindex/key_common.hpp"
 #include "cnx/cnx_document.hpp"
 #include "xindex/cdx_backend.hpp"   // <-- REQUIRED (this defines ITagBackend)
+#include "xindex/bptree.hpp"
+#include "xindex/sort_key.hpp"
 
 #include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <set>
+#include <map>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace xbase { class DbArea; }
@@ -102,13 +106,62 @@ public:
     std::vector<std::string> listTags() const;
 
     const std::filesystem::path& path() const noexcept { return cnx_path_; }
-    const CnxDocument& document() const noexcept { return doc_; }
-    CnxDocument& document() noexcept { return doc_; }
+
+    // The document. Under SET INDEXENGINE TO BPTREE the session trees are the
+    // ordering authority, so a reader of the payloads gets them brought up to
+    // date first (sync_payloads_). Every ordered traversal (order_iterator.cpp)
+    // reads the order through here, which is why it needed no change: under
+    // SORTED this is the same plain accessor it always was.
+    const CnxDocument& document() const;
+    CnxDocument& document();
+
+    // Engine latched at the last attach (open / tag select): "SORTED" or
+    // "BPTREE". Diagnostics and regressions read this.
+    const char* engineName() const noexcept;
 
     void invalidate();
 
 private:
     class CnxCursor;
+
+    // ---- SET INDEXENGINE TO BPTREE (B+tree reuse step 3) --------------------
+    //
+    // One session tree per tag, keyed by the SAME sortkey::Entry and ordered by
+    // the SAME sortkey::less that REBUILD sorts with. That is the whole
+    // correctness argument: the tree cannot disagree with a rebuild about
+    // order, because there is no second encoding to drift. Entry carries the
+    // recno, so the order is total and duplicates of a value keep record order.
+    //
+    // key_of maps recno -> the Entry it was inserted under. Erase needs it: by
+    // the time the commit seam erases a REPLACEd record, the live field already
+    // holds the NEW value, so the old key cannot be re-derived from the table.
+    //
+    // payload_behind says the tag's InxPayload (the permutation the SORTED
+    // path, save() and every positional reader use) no longer matches the
+    // tree. It is brought up to date lazily -- once per batch of edits, not
+    // once per edit -- by sync_payload_.
+    struct EntryLess {
+        sortkey::Kind kind{sortkey::Kind::Other};
+        bool operator()(const sortkey::Entry& a, const sortkey::Entry& b) const
+        {
+            return sortkey::less(a, b, kind);
+        }
+    };
+    struct TagTree {
+        TagTree(int order, EntryLess less) : tree(order, less) {}
+        BasicBPlusTree<EntryLess, sortkey::Entry> tree;
+        std::unordered_map<std::uint64_t, sortkey::Entry> key_of{};
+        bool payload_behind{false};
+    };
+
+    void latch_engine_();
+    TagTree* ensure_tree_(CnxTag& tag, const std::string& tag_name,
+                          int field1, sortkey::Kind kind);
+    void sync_payload_(CnxTag& tag) const;
+    void sync_payloads_() const;
+    void drop_trees_() noexcept;
+    bool upsert_tree_(CnxTag& tag, const std::string& tag_name, RecNo rec);
+    bool erase_tree_(CnxTag& tag, const std::string& tag_name, RecNo rec);
 
 private:
     xbase::DbArea& area_;
@@ -126,6 +179,9 @@ private:
     // container. Empty means save() has nothing to do and returns success
     // without opening the file at all.
     std::set<std::string> dirty_tags_{};
+
+    bool engine_bptree_{false};
+    mutable std::map<std::string, std::unique_ptr<TagTree>> trees_{};
 
 private:
     static std::string upper_copy_ascii_(std::string s);
