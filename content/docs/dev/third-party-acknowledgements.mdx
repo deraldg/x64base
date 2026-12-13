@@ -36,6 +36,17 @@ disagree, one of them is wrong, and the run says which rows differ.
 | Chinook sample database | Sample music-store database: the original SQLite version for SQLite work, and an x64base conversion for comparisons and lessons. | Copyright (c) 2008-2024 **Luis Rocha**, MIT license. Repository: [lerocha/chinook-database](https://github.com/lerocha/chinook-database). | Both copies credit Luis Rocha and carry the MIT notice (`dottalkpp/data/systems/chinook/LICENSE.md`). |
 | pyodbc | The ODBC backend of the TPC-C-derived bundle, which drives the x64base ODBC driver from Python. | pyodbc by Michael Kleehammer and contributors, MIT-0 license (current releases on PyPI). Repository: [mkleehammer/pyodbc](https://github.com/mkleehammer/pyodbc). | Python package, test-side only. |
 
+## Cross-Platform Test Tools
+
+These tools let the mainframe port be tested without mainframe hardware. They
+run on the owner's test machine only; neither is linked into x64base or
+redistributed.
+
+| Project | Role in x64base | Credit, license, and official link | How it is used |
+| --- | --- | --- | --- |
+| QEMU (`qemu-user-static`, `qemu-system-s390x`) | Runs x64base's big-endian (IBM Z / s390x) tests on an ordinary PC. | QEMU project and contributors, GPL-2.0: [qemu.org](https://www.qemu.org/). | Test and emulation tool on the owner's machine (WSL Ubuntu). Not shipped. |
+| GCC s390x cross compiler (`g++-s390x-linux-gnu`) | Builds the s390x test binaries that QEMU runs. | GNU Compiler Collection, GPL-3.0 with the GCC Runtime Library Exception: [gcc.gnu.org](https://gcc.gnu.org/). | Build-time tool on the owner's machine. Not shipped. |
+
 ## ODBC Clients We Test With
 
 The x64base ODBC driver is checked against these third-party clients. Names are
@@ -73,7 +84,7 @@ Beyond upstream open-source projects, x64base credits individual contributors.
 
 | Contributor | Contribution | Affiliation |
 | --- | --- | --- |
-| Nathaniel "Nate" Grimwood | Inspired the SelfDoc / MDO concept (self-documenting source contracts, harvested and organized into the manuals). Advice and guidance on AI use during the LabTalk/x64base development work. Permanent beta tester on the x64base BBS. | IT Director / Director of Managed Services. |
+| Nathaniel L. "Nate" Grimwood | Inspired the SelfDoc / MDO concept (self-documenting source contracts, harvested and organized into the manuals). Advice and guidance on AI use during the LabTalk/x64base development work. Permanent beta tester on the x64base BBS. | IT Director / Director of Managed Services. |
 | Nathaniel A. Strickland | Contributed to the Ollama server and GPTbase. Permanent beta tester on the x64base BBS. | Student, South Dakota School of Mines &amp; Technology. |
 
 ## AI Systems
