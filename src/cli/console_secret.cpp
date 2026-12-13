@@ -11,6 +11,8 @@
 
 #include <iostream>
 
+bool dotscript_active();   // cmd_dotscript.cpp: a DOTSCRIPT is running on this thread
+
 #ifdef _WIN32
 #  ifndef NOMINMAX
 #    define NOMINMAX
@@ -24,6 +26,13 @@
 namespace cli::console {
 
 namespace {
+
+// main.cpp swaps std::cin's streambuf for the --script file, so fd 0 can still
+// be a console while the next std::cin line is the next SCRIPT line. A tty test
+// alone would prompt and then read that line as the secret (found by AIF-198 C1,
+// 2026-12-12 PT; cmd_user.cpp's own copy already guarded it, OI-050).
+// <iostream> above guarantees std::cin exists before this TU's statics.
+std::streambuf* const g_startup_cin_buf = std::cin.rdbuf();
 
 class EchoOff {
 public:
@@ -66,6 +75,8 @@ private:
 
 bool can_prompt_for_secret()
 {
+    if (dotscript_active()) return false;
+    if (std::cin.rdbuf() != g_startup_cin_buf) return false;
 #ifdef _WIN32
     DWORD mode = 0;
     const HANDLE h = GetStdHandle(STD_INPUT_HANDLE);

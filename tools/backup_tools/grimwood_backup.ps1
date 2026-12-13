@@ -244,7 +244,7 @@ Invoke-Step 'appstate.zip (ODBC catalog, BBS logs and state; no secrets)' {
     if (Test-Path 'C:\ProgramData\x64base') { Invoke-Robocopy 'C:\ProgramData\x64base' (Join-Path $stage 'ProgramData-x64base') @() }
     if (Test-Path 'D:\code\_bbsd_logs') { Invoke-Robocopy 'D:\code\_bbsd_logs' (Join-Path $stage 'bbsd_logs') @('/XF', 'smtp_cred.xml') }
     $la = Join-Path $env:LOCALAPPDATA 'x64base'
-    if (Test-Path $la) { Invoke-Robocopy $la (Join-Path $stage 'LocalAppData-x64base') @('/XD', 'tokens', 'moodle', '/XF', 'secret.json', '*.token') }
+    if (Test-Path $la) { Invoke-Robocopy $la (Join-Path $stage 'LocalAppData-x64base') @('/XD', 'tokens', 'moodle', 'canvas', '/XF', 'secret.json', '*.token') }
     New-ZipFromDirectory $stage (Join-Path $runDir 'appstate.zip')
     Remove-Item -LiteralPath $stage -Recurse -Force
 }

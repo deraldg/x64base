@@ -487,7 +487,45 @@ the owner's check.
   - Not yet in the core, by design: the `Pager` (Link header) and `Throttle`
     policy (section 6). They arrive with C1/C2, where CANVAS is their first
     user and the fixture server can test them.
-- **Next:** C1 (CANVAS no-network verbs + fixture server + registry block).
+  - **Merged with development (2026-12-12 PT):** PR 114 picked up MOODLERO's
+    `X64BASE_MOODLE_SITE` override; `Provider` gained `site_env` and the core
+    honors it with MOODLE's wording. Parity re-measured: identical output incl.
+    `REGRESSION RUN MOODLERO` PASS 11/11.
+- **C1 (2026-12-12 PT): CANVAS local verbs.** `src/cli/cmd_canvas.cpp`
+  (usage contract, `Provider` CANVAS / `X64BASE_CANVAS_STATE` /
+  `X64BASE_CANVAS_SITE`, `kEndpoints`), registered beside MOODLE in the
+  EXTERNAL block. Working verbs: USAGE, STATUS, SITE, TOKEN SET/CLEAR,
+  ENDPOINTS, OUTBOX. The read verbs pass the identity and network gates and
+  their argument checks, then say "not built yet ... (slice C2); nothing was
+  sent".
+  - **Token expiry (ruling CV-d), in the core:** `Provider::asks_expiry`. TOKEN
+    SET asks for the date Canvas showed (Enter skips) and keeps it in
+    `<slug>.expires` beside the token. STATUS shows days left, warns inside 7
+    days; the read verbs refuse after the date. Days count by the UTC date, so
+    the refusal can come up to a day early in Pacific time (conservative).
+  - **Schemas:** eight schema_json_v1 files under
+    `dottalkpp/data/schemas/canvas/` (CNVSITE, CNVCOURSE, CNVMODULE, CNVITEM,
+    CNVASSIGN, CNVSUBMIT, CNVGRADE, CNVEVENT). Every one starts SITE,
+    PULLED_AT; Canvas ids are N(20,0).
+  - **Registry:** `canvas_endpoints:` in `labtalk/registries/lms.yaml`, same
+    rows and order as `kEndpoints`; `labtalk/lms/tests/test_canvas_registry.py`
+    fails if they differ or a table has no schema.
+  - **Fixture server:** `labtalk/canvas/fixtures/canvas_fixture_server.py`
+    (stdlib, 127.0.0.1 only, fake data): Link-header pagination, a foreign
+    `next` link, 429 and 403 "Rate Limit Exceeded" throttling, 401 with
+    `WWW-Authenticate`, 400 for `access_token` in the URL, 405 for writes, and
+    a request log at `/__fixture/requests`. Tested by
+    `labtalk/lms/tests/test_canvas_fixture_server.py`. C2 points CANVAS at it.
+  - **Backup:** `tools/backup_tools/grimwood_backup.ps1` excludes
+    `LocalAppData\x64base\canvas` (tokens), as it does `moodle`.
+  - **Finding (co-development):** `cli::console::can_prompt_for_secret` only
+    tested for a terminal. Under `--script` on a real console it prompted and
+    read the next script line as the token (MOODLE too, since AIF-197 S1).
+    Fixed by the same two checks `cmd_user.cpp` already had (DOTSCRIPT running;
+    `std::cin` streambuf swapped). Measured in a pty before and after.
+  - Proof: `labtalk/proofs/runs/20261212_canvas_c1_local_verbs_cloud.txt`.
+- **Next:** C2 (Pager + Throttle in the core, the read verbs against the
+  fixture server, then the canvas-lms Docker sandbox).
 
 ## References
 

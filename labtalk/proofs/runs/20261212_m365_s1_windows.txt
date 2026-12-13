@@ -1,0 +1,23 @@
+M365 command (AIF-199) slice S1 live proof -- Windows (Grimwood), MSVC Debug build of development after PR 113
+date (PT): 2026-12-12 ~8:44 PM; run by the owner (member.derald) through datarun.ps1; relayed from the project thread
+python: D:\code\ccode\.venv312 with msal + msal-extensions (DOTTALK_M365_PYTHON); network switches on
+app: x64base Dottalkpp, client id 1d547f4e-f063-4165-a0e2-4ddb06fa406b (public), Allow public client flows = Yes
+account: the owner's personal Microsoft account (address replaced below with <owner personal account>)
+
+Transcript tail as pasted by the owner (the start of AUTH, with the device-code
+message, was not in the paste):
+
+  m365_token: signed in as <owner personal account>
+  M365 AUTH: signed in. Try M365 ME.
+  . m365 me
+  M365 ME
+    name        : Derald Grimwood
+    sign-in     : <owner personal account>
+    mail        : <owner personal account>
+
+Proven: device-code sign-in end to end on Windows (MSAL helper launched through
+cmd.exe), the encrypted cache path, a silent token acquire for ME, the Graph
+call through cli::net::http_request (WinHTTP), and JSON output. Case-insensitive
+verb dispatch ("m365 me").
+Not proven here: a school (Northwood) account (ruling M-l), LOGOUT on Windows,
+the 401 retry path.

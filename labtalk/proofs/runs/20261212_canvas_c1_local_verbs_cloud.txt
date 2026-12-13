@@ -1,0 +1,223 @@
+AIF-198 C1 -- CANVAS local verbs, proof (2026-12-12 PT)
+Platform: Linux cloud container (Ubuntu, g++ 13, libcurl), NOT MSVC.
+Build: claude/aif-198-c1-canvas-local on top of PR 114 merge 58dbd10e; DOTTALK_PRODUCT=DEVELOPMENT, DOTTALK_INDEX_MODE=LMDB.
+Scratch root: bin/ + data/schemas/canvas only; fresh identity store (owner = USER LOGIN member.derald bootstrap).
+Token used: the fixture server's fake token (never a real Canvas token); its value is filtered out below.
+
+=== 1. Owner script (stdin not a tty; network switches on) ===
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Usage:
+  CANVAS USAGE
+  CANVAS STATUS
+  CANVAS SITE <url>
+  CANVAS TOKEN SET
+  CANVAS TOKEN CLEAR
+  CANVAS ENDPOINTS
+  CANVAS OUTBOX
+  CANVAS PROBE
+  CANVAS COURSES
+  CANVAS CONTENTS <courseid>
+  CANVAS ASSIGNMENTS [<courseid>]
+  CANVAS SUBMISSION <courseid> <assignid>
+  CANVAS GRADES [<courseid>]
+  CANVAS CALENDAR [DAYS <n>]
+  CANVAS PULL
+  CANVAS CALL <path> [<name>=<value> ...] [TO <file>]
+Notes:
+  - USAGE, STATUS, ENDPOINTS and OUTBOX make no network request and never print the token.
+  - TOKEN SET prompts without echo, then asks for the expiry date; make the token in
+    Canvas under Account > Settings > New access token.
+  - Read verbs replace their CNV* table under DATA/lms/canvas/<site>/ (slice C2; not built yet).
+  - Network verbs need DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1.
+  - canvas-lms is open source (AGPL-3.0); hosted Canvas is Instructure's service.
+. CANVAS STATUS
+  site        : (none) -- CANVAS SITE <url>
+  network     : on
+  identity    : member.derald -- may use network verbs
+  http client : libcurl
+  outbox      : <scratch>/labtalk/lms/queue/outbox
+. CANVAS ENDPOINTS: the GET calls the read verbs make (registry: labtalk/registries/lms.yaml canvas_endpoints)
+  PROBE       /api/v1/users/self  -> CNVSITE
+  PROBE       /api/v1/users/self/profile  -> CNVSITE
+  COURSES     /api/v1/courses  -> CNVCOURSE
+  CONTENTS    /api/v1/courses/:id/modules  -> CNVMODULE,CNVITEM
+  CONTENTS    /api/v1/courses/:id/modules/:id/items  -> CNVITEM
+  ASSIGNMENTS /api/v1/courses/:id/assignments  -> CNVASSIGN
+  SUBMISSION  /api/v1/courses/:id/assignments/:id/submissions/self  -> CNVSUBMIT
+  GRADES      /api/v1/users/self/enrollments  -> CNVGRADE
+  GRADES      /api/v1/courses/:id/students/submissions  -> CNVGRADE
+  CALENDAR    /api/v1/calendar_events  -> CNVEVENT
+. CANVAS SITE: https://canvas.example.edu (canvas-example-edu)
+CANVAS SITE: no token yet -- run CANVAS TOKEN SET
+. CANVAS SITE: only https sites are accepted (plain http only for localhost, 127.0.0.1 or ::1)
+. CANVAS SITE: http://localhost:8790 (localhost-8790)
+CANVAS SITE: no token yet -- run CANVAS TOKEN SET
+. CANVAS STATUS
+  site        : http://localhost:8790  (localhost-8790)
+  token       : none -- CANVAS TOKEN SET
+  token file  : ~/.local/share/x64base/canvas/localhost-8790.token
+  tables      : /home/user/proof/c1~/data/lms/canvas/localhost-8790
+  network     : on
+  identity    : member.derald -- may use network verbs
+  http client : libcurl
+  outbox      : <scratch>/labtalk/lms/queue/outbox
+. CANVAS PROBE: no token for localhost-8790 -- run CANVAS TOKEN SET
+. CANVAS TOKEN SET: needs an interactive console (no-echo prompt); not available in a script
+. CANVAS STATUS
+  site        : http://localhost:8790  (localhost-8790)
+  token       : none -- CANVAS TOKEN SET
+  token file  : ~/.local/share/x64base/canvas/localhost-8790.token
+  tables      : /home/user/proof/c1~/data/lms/canvas/localhost-8790
+  network     : on
+  identity    : member.derald -- may use network verbs
+  http client : libcurl
+  outbox      : <scratch>/labtalk/lms/queue/outbox
+. CANVAS PROBE: no token for localhost-8790 -- run CANVAS TOKEN SET
+. CANVAS COURSES: no token for localhost-8790 -- run CANVAS TOKEN SET
+. CANVAS CONTENTS: no token for localhost-8790 -- run CANVAS TOKEN SET
+. CANVAS CONTENTS: expected a numeric <courseid>
+. CANVAS SUBMISSION: expected a numeric <courseid> and <assignid> (Canvas nests assignments under courses)
+. CANVAS SUBMISSION: no token for localhost-8790 -- run CANVAS TOKEN SET
+. CANVAS ASSIGNMENTS: no token for localhost-8790 -- run CANVAS TOKEN SET
+. CANVAS ASSIGNMENTS: expected a numeric <courseid>
+. CANVAS GRADES: no token for localhost-8790 -- run CANVAS TOKEN SET
+. CANVAS CALENDAR: expected CALENDAR [DAYS <1-366>]
+. CANVAS CALENDAR: no token for localhost-8790 -- run CANVAS TOKEN SET
+. CANVAS CALL: no token for localhost-8790 -- run CANVAS TOKEN SET
+. CANVAS CALL: refused '/api/v1/../admin' -- only GET paths under /api/v1/ (no query; pass <name>=<value> instead)
+. CANVAS CALL: refused 'https://evil.example/api/v1/x' -- only GET paths under /api/v1/ (no query; pass <name>=<value> instead)
+. CANVAS CALL: refused '/api/v1/courses?access_token=x' -- only GET paths under /api/v1/ (no query; pass <name>=<value> instead)
+. CANVAS OUTBOX: no LabTalk LMS outbox at <scratch>/labtalk/lms/queue/outbox (nothing queued)
+. Usage:
+  CANVAS USAGE
+  CANVAS STATUS
+  CANVAS SITE <url>
+  CANVAS TOKEN SET
+  CANVAS TOKEN CLEAR
+  CANVAS ENDPOINTS
+  CANVAS OUTBOX
+  CANVAS PROBE
+  CANVAS COURSES
+  CANVAS CONTENTS <courseid>
+  CANVAS ASSIGNMENTS [<courseid>]
+  CANVAS SUBMISSION <courseid> <assignid>
+  CANVAS GRADES [<courseid>]
+  CANVAS CALENDAR [DAYS <n>]
+  CANVAS PULL
+  CANVAS CALL <path> [<name>=<value> ...] [TO <file>]
+Notes:
+  - USAGE, STATUS, ENDPOINTS and OUTBOX make no network request and never print the token.
+  - TOKEN SET prompts without echo, then asks for the expiry date; make the token in
+    Canvas under Account > Settings > New access token.
+  - Read verbs replace their CNV* table under DATA/lms/canvas/<site>/ (slice C2; not built yet).
+  - Network verbs need DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1.
+  - canvas-lms is open source (AGPL-3.0); hosted Canvas is Instructure's service.
+. USER AS: acting as member.ai.claude.cowork (owner sudo; principal member.derald)
+. CANVAS STATUS
+  site        : http://localhost:8790  (localhost-8790)
+  token       : none -- CANVAS TOKEN SET
+  token file  : ~/.local/share/x64base/canvas/localhost-8790.token
+  tables      : /home/user/proof/c1~/data/lms/canvas/localhost-8790
+  network     : on
+  identity    : member.ai.claude.cowork -- network verbs refused (not eligible: no in-scope role permission or ALLOW override)
+  http client : libcurl
+  outbox      : <scratch>/labtalk/lms/queue/outbox
+. CANVAS ENDPOINTS: the GET calls the read verbs make (registry: labtalk/registries/lms.yaml canvas_endpoints)
+  PROBE       /api/v1/users/self  -> CNVSITE
+  PROBE       /api/v1/users/self/profile  -> CNVSITE
+  COURSES     /api/v1/courses  -> CNVCOURSE
+  CONTENTS    /api/v1/courses/:id/modules  -> CNVMODULE,CNVITEM
+  CONTENTS    /api/v1/courses/:id/modules/:id/items  -> CNVITEM
+  ASSIGNMENTS /api/v1/courses/:id/assignments  -> CNVASSIGN
+  SUBMISSION  /api/v1/courses/:id/assignments/:id/submissions/self  -> CNVSUBMIT
+  GRADES      /api/v1/users/self/enrollments  -> CNVGRADE
+  GRADES      /api/v1/courses/:id/students/submissions  -> CNVGRADE
+  CALENDAR    /api/v1/calendar_events  -> CNVEVENT
+. CANVAS PROBE: refused for member.ai.claude.cowork -- not eligible: no in-scope role permission or ALLOW override (CANVAS USAGE, STATUS and OUTBOX need no permission)
+. CANVAS TOKEN: refused for member.ai.claude.cowork -- not eligible: no in-scope role permission or ALLOW override (CANVAS USAGE, STATUS and OUTBOX need no permission)
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. CANVAS TOKEN CLEAR: no token stored for localhost-8790
+. CANVAS STATUS
+  site        : http://localhost:8790  (localhost-8790)
+  token       : none -- CANVAS TOKEN SET
+  token file  : ~/.local/share/x64base/canvas/localhost-8790.token
+  tables      : /home/user/proof/c1~/data/lms/canvas/localhost-8790
+  network     : on
+  identity    : member.derald -- may use network verbs
+  http client : libcurl
+  outbox      : <scratch>/labtalk/lms/queue/outbox
+. CANVAS PROBE: no token for localhost-8790 -- run CANVAS TOKEN SET
+. SHUTDOWN: no shutdown.ini found in /home/user/proof/c1~/bin
+
+=== 2. TOKEN SET interactively (REPL driven through a pty) ===
+Hello World!
+. USER LOGIN member.derald
+Password: 
+USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. CANVAS TOKEN SET
+Canvas token (input hidden): 
+CANVAS TOKEN SET: stored for localhost-8790 in ~/.local/share/x64base/canvas/localhost-8790.token (mode 0600)
+Token expiry date as Canvas showed it (YYYY-MM-DD, Enter to skip): 2027-02-15
+CANVAS TOKEN SET: expiry 2027-02-15 recorded (64 day(s) from today)
+. CANVAS STATUS
+CANVAS STATUS
+  site        : http://localhost:8790  (localhost-8790)
+  token       : present (plain file; local sandbox)
+  token file  : ~/.local/share/x64base/canvas/localhost-8790.token
+  expires     : 2027-02-15 (64 day(s) left)
+  tables      : /home/user/proof/c1~/data/lms/canvas/localhost-8790
+  network     : on
+  identity    : member.derald -- may use network verbs
+  http client : libcurl
+  outbox      : <scratch>/labtalk/lms/queue/outbox
+. CANVAS PROBE
+CANVAS PROBE: not built yet in this build (AIF-198 slice C2); nothing was sent to localhost-8790
+. QUIT
+SHUTDOWN: no shutdown.ini found in /home/user/proof/c1~/bin
+
+=== 3. Expiry: .expires edited to +3 days, -1 day (UTC), and garbage; then gates ===
+== .expires = 2026-12-16 ==
+  token       : present (plain file; local sandbox)
+  token file  : ~/.local/share/x64base/canvas/localhost-8790.token
+  expires     : 2026-12-16 (3 day(s) left; renew soon)
+. CANVAS PROBE: note -- the token for localhost-8790 expires on 2026-12-16 (3 day(s) left)
+CANVAS PROBE: not built yet in this build (AIF-198 slice C2); nothing was sent to localhost-8790
+== .expires = 2026-12-12 ==
+  token       : present (plain file; local sandbox)
+  token file  : ~/.local/share/x64base/canvas/localhost-8790.token
+  expires     : 2026-12-12 -- EXPIRED; make a new token and run CANVAS TOKEN SET
+. CANVAS PROBE: the token for localhost-8790 expired on 2026-12-12 -- make a new Canvas token and run CANVAS TOKEN SET
+== .expires = not-a-date ==
+  token       : present (plain file; local sandbox)
+  token file  : ~/.local/share/x64base/canvas/localhost-8790.token
+  expires     : not recorded (TOKEN SET asks for it)
+. CANVAS PROBE: not built yet in this build (AIF-198 slice C2); nothing was sent to localhost-8790
+== network off ==
+. CANVAS PROBE: network is off -- set DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1
+== host commands off ==
+. CANVAS PROBE: network is off -- set DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1
+
+=== 4. Script-line finding: TOKEN SET inside --script with a pty as stdin ===
+Before the fix (C1 build without console_secret change): the prompt read the NEXT script line
+('CANVAS STATUS') as the token -> 'that does not look like a Canvas token'; STATUS never ran.
+After the fix:
+  . CANVAS TOKEN SET: needs an interactive console (no-echo prompt); not available in a script
+  . CANVAS STATUS   (runs, as the next line)
+
+=== 5. MOODLE unchanged ===
+Same scripts as the C0 parity proof against the moodle-docker sandbox (Moodle 5.3, 127.0.0.1:8000):
+PR 114 merge build vs this C1 build -> console output identical (341 lines), REGRESSION RUN MOODLERO PASS 11/11.
+
+=== 6. Python ===
+-- test_canvas_registry
+Ran 4 tests in 0.014s
+
+OK
+-- test_canvas_fixture_server
+Ran 10 tests in 0.541s
+
+OK
+-- test_moodle_registry
+Ran 3 tests in 0.013s
+
+OK

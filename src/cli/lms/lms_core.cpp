@@ -250,6 +250,55 @@ bool save_token(const Provider& p, const Site& s, const std::string& token, std:
 }
 
 // ---------------------------------------------------------------------------
+// Token expiry (Provider::asks_expiry)
+
+fs::path expiry_file(const Provider& p, const Site& s) { return state_dir(p) / (s.slug + ".expires"); }
+
+std::string load_expiry(const Provider& p, const Site& s)
+{
+    if (!p.asks_expiry) return {};
+    std::ifstream in(expiry_file(p, s));
+    std::string line;
+    if (!in || !std::getline(in, line)) return {};
+    line = trim(line);
+    return valid_date(line) ? line : std::string();
+}
+
+namespace {
+// Days since 1970-01-01 for a civil date (Howard Hinnant's algorithm).
+long long days_from_civil(int y, unsigned m, unsigned d)
+{
+    y -= m <= 2;
+    const long long era = (y >= 0 ? y : y - 399) / 400;
+    const unsigned yoe = static_cast<unsigned>(y - era * 400);
+    const unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return era * 146097 + static_cast<long long>(doe) - 719468;
+}
+} // namespace
+
+bool valid_date(const std::string& v)
+{
+    if (v.size() != 10 || v[4] != '-' || v[7] != '-') return false;
+    for (std::size_t i : {0u, 1u, 2u, 3u, 5u, 6u, 8u, 9u})
+        if (!std::isdigit(static_cast<unsigned char>(v[i]))) return false;
+    const int y = std::stoi(v.substr(0, 4)), m = std::stoi(v.substr(5, 2)), d = std::stoi(v.substr(8, 2));
+    if (y < 2000 || y > 2199 || m < 1 || m > 12 || d < 1) return false;
+    static const int kDays[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    const bool leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+    return d <= kDays[m - 1] + ((m == 2 && leap) ? 1 : 0);
+}
+
+int days_until(const std::string& v)
+{
+    if (!valid_date(v)) return kNoExpiry;
+    const long long then = days_from_civil(std::stoi(v.substr(0, 4)), static_cast<unsigned>(std::stoi(v.substr(5, 2))),
+                                           static_cast<unsigned>(std::stoi(v.substr(8, 2))));
+    const long long today = static_cast<long long>(std::time(nullptr)) / 86400;
+    return static_cast<int>(then - today);
+}
+
+// ---------------------------------------------------------------------------
 // Gates
 
 bool identity_ok(const Provider& p, const std::string& what)
@@ -291,6 +340,18 @@ bool open_credentials(const Provider& p, const std::string& what, Site& site, st
         return false;
     }
 #endif
+    if (p.asks_expiry) {
+        const std::string exp = load_expiry(p, site);
+        const int left = days_until(exp);
+        if (left != kNoExpiry && left < 0) {
+            say(p, what + ": the token for " + site.slug + " expired on " + exp + " -- make a new " + p.product +
+                " token and run " + V(p) + " TOKEN SET");
+            return false;
+        }
+        if (left != kNoExpiry && left <= kExpiryWarnDays)
+            say(p, what + ": note -- the token for " + site.slug + " expires on " + exp + " (" +
+                std::to_string(left) + " day(s) left)");
+    }
     return true;
 }
 
@@ -337,6 +398,7 @@ bool write_table(const Provider& p, const Site& s, const std::string& table,
             spec.dec = static_cast<std::uint8_t>(f.value("decimals", 0u));
             if (spec.type == 'T') spec.len = 8;
             if (spec.type == 'L') spec.len = 1;
+            if (spec.type == 'D') spec.len = 8;
             specs.push_back(spec);
         }
     } catch (const std::exception& e) {
@@ -514,6 +576,15 @@ void do_status(const Provider& p, const std::vector<const char*>& tables)
         std::fill(tok.begin(), tok.end(), '\0');
         std::cout << "  token       : " << what << "\n";
         std::cout << "  token file  : " << token_file(p, site).string() << "\n";
+        if (p.asks_expiry && k != TokenKind::None) {
+            const std::string exp = load_expiry(p, site);
+            const int left = days_until(exp);
+            std::string line = "not recorded (TOKEN SET asks for it)";
+            if (left != kNoExpiry)
+                line = left < 0 ? exp + " -- EXPIRED; make a new token and run " + V(p) + " TOKEN SET"
+                     : exp + " (" + std::to_string(left) + " day(s) left" + (left <= kExpiryWarnDays ? "; renew soon)" : ")");
+            std::cout << "  expires     : " << line << "\n";
+        }
         std::cout << "  tables      : " << table_dir(p, site.slug).string() << "\n";
         for (const char* t : tables) {
             const fs::path tp = table_dir(p, site.slug) / (std::string(t) + ".dbf");
@@ -569,6 +640,7 @@ void do_token(const Provider& p, std::istringstream& S,
     if (sub == "CLEAR") {
         std::error_code ec;
         const bool had = fs::remove(token_file(p, s), ec);
+        fs::remove(expiry_file(p, s), ec);
         say(p, std::string("TOKEN CLEAR: ") + (had ? "removed the token for " : "no token stored for ") + s.slug);
         return;
     }
@@ -605,6 +677,24 @@ void do_token(const Provider& p, std::istringstream& S,
         " (mode 0600)"
 #endif
     );
+    if (!p.asks_expiry) return;
+    std::error_code ec;
+    fs::remove(expiry_file(p, s), ec);
+    std::cout << "Token expiry date as " << p.product << " showed it (YYYY-MM-DD, Enter to skip): " << std::flush;
+    std::string line;
+    if (!std::getline(std::cin, line) || trim(line).empty()) {
+        say(p, "TOKEN SET: no expiry recorded; STATUS cannot warn before the token stops working");
+        return;
+    }
+    line = trim(line);
+    if (!valid_date(line)) {
+        say(p, "TOKEN SET: '" + line + "' is not a YYYY-MM-DD date; no expiry recorded (the token is saved)");
+        return;
+    }
+    std::ofstream out(expiry_file(p, s), std::ios::trunc);
+    out << line << "\n";
+    if (!out) { say(p, "TOKEN SET: cannot write " + expiry_file(p, s).string()); return; }
+    say(p, "TOKEN SET: expiry " + line + " recorded (" + std::to_string(days_until(line)) + " day(s) from today)");
 }
 
 int parse_days(std::istringstream& S)
