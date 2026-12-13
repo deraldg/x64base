@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 import { sweep, report, selfTest } from "./check-capability-contradictions.mjs";
 
 const root = process.cwd();
@@ -52,21 +53,45 @@ function evaluate(contract, authority, targetText) {
   return findings;
 }
 
+// LOCAL-ONLY TARGETS. Some pages (content/portal/) are git-ignored on purpose:
+// they exist on the owner's machine and are stripped from the public build, so a
+// CI checkout never has them. A contract marked "localOnly": true is still
+// enforced wherever its target exists, and is skipped -- loudly -- only when the
+// target is absent AND git confirms the path is ignored. A localOnly flag on a
+// tracked path is refused, so the flag cannot be used to hide a deleted page.
+function isGitIgnored(relPath) {
+  try {
+    execFileSync("git", ["check-ignore", "-q", "--no-index", relPath], { cwd: root, stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const config = readJson(configPath);
-const loaded = config.contracts.map((contract) => {
+const skipped = [];
+const loaded = config.contracts.flatMap((contract) => {
   const authorityPath = path.join(root, contract.authority);
   const targetPath = path.join(root, contract.target);
   if (!fs.existsSync(authorityPath)) {
     throw new Error(`${contract.id}: authority missing: ${contract.authority}`);
   }
+  if (contract.localOnly && !isGitIgnored(contract.target)) {
+    throw new Error(`${contract.id}: marked localOnly but ${contract.target} is not git-ignored`);
+  }
   if (!fs.existsSync(targetPath)) {
+    if (contract.localOnly) {
+      skipped.push(contract);
+      console.log(`Skipped ${contract.id}: local-only target ${contract.target} is not in this checkout.`);
+      return [];
+    }
     throw new Error(`${contract.id}: target missing: ${contract.target}`);
   }
-  return {
+  return [{
     contract,
     authority: readJson(authorityPath),
     targetText: fs.readFileSync(targetPath, "utf8")
-  };
+  }];
 });
 
 let failed = false;
@@ -104,7 +129,10 @@ if (!failed) {
     );
   }
 
-  console.log(`Site freshness check passed: ${loaded.length} contract(s).`);
+  console.log(
+    `Site freshness check passed: ${loaded.length} contract(s)` +
+    (skipped.length ? `, ${skipped.length} local-only skipped.` : ".")
+  );
 } else {
   console.error(
     `Tier 1 FAILED above. Tier 2 runs anyway -- a stale number must not silence ` +
