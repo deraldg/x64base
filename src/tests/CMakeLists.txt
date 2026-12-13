@@ -243,6 +243,17 @@ if(TARGET xbase)
   add_test(NAME dottalkpp_field_codec_test COMMAND dottalkpp_field_codec_test)
 endif()
 
+# ---- DTSCHEMA 4 posture header (2026-12-13, PR 1 of 3) -----------------------
+# The shared header parser in include/dottalk/dtschema.hpp: old DTSHEMA 1-3
+# spelling still read, DTSCHEMA 4 needs its KIND line, newer/malformed refused.
+# Header-only: no library, no I/O.
+add_executable(dottalkpp_dtschema_header_test
+  ${CMAKE_CURRENT_SOURCE_DIR}/test_dtschema_header.cpp
+)
+target_include_directories(dottalkpp_dtschema_header_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
+target_compile_features(dottalkpp_dtschema_header_test PRIVATE cxx_std_17)
+add_test(NAME dottalkpp_dtschema_header_test COMMAND dottalkpp_dtschema_header_test)
+
 # ---- FoxPro/VFP .fpt memo reader (read-only, 2026-12-04) -------------------
 # Synthesised .fpt files: text/General/Picture blocks, NULL pointers, the
 # width-decides-pointer rule, the trailing-space restore, EOF and block-type

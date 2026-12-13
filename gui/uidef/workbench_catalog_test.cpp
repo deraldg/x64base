@@ -97,6 +97,16 @@ int main(int argc, char** argv) {
         require(!inspect_catalog(fixture.dir / "ABSENT.dbf").ok(), "missing catalog refused");
         { std::ofstream bad(fixture.dir / "BAD.dbf"); bad << "not a DBF"; }
         require(!inspect_catalog(fixture.dir / "BAD.dbf").ok(), "malformed catalog refused");
+        // DTSCHEMA 4 (owner 2026-12-13): old DTSHEMA 2/3 and DTSCHEMA 4 with a
+        // KIND line are definitions the workbench may load; v1, a v4 without
+        // KIND, and a newer version are not.
+        require(is_workspace_definition("DTSHEMA 2\n") && is_workspace_definition("DTSHEMA 3\n"),
+                "legacy DTSHEMA 2/3 definitions accepted");
+        require(is_workspace_definition("DTSCHEMA 4\nKIND DEFINITION\n") &&
+                is_workspace_definition("DTSCHEMA 4\nKIND SESSION\n"), "DTSCHEMA 4 accepted");
+        require(!is_workspace_definition("DTSCHEMA 4\nAREA 0 | dbf=X.dbf\n") &&
+                !is_workspace_definition("DTSCHEMA 5\nKIND SESSION\n") &&
+                !is_workspace_definition("DTSHEMA 1\n"), "v4 without KIND, v5 and v1 refused");
         fs::remove(dtx);
         const auto missing = inspect_catalog(dbf);
         require(missing.ok() && !missing.entries[1].error.empty(), "missing sidecar visible per payload");
