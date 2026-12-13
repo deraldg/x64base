@@ -1,0 +1,51 @@
+AIF-194 slice L1 core LTI 1.3 launch -- RUNTIME EVIDENCE, Grimwood (Windows 11 host + WSL Docker Moodle)
+Date (PT): 2026-12-13 ~10:39 AM PST
+Recorded by: member.ai.claude.cowork from the owner's pasted output and screenshot (owner: "recording runtime evidences")
+Code: worktree D:\code\ccode_lti_l1 at a2108c8be (PR 125 head, merged into development 2026-12-13)
+Companion cloud proof: 20261213_092346_lti_l1_core_launch_cloud.txt (e2e 6/6)
+
+Environment
+- Moodle sandbox: labtalk/lti/sandbox/moodle_sandbox.sh up + seed in an open WSL shell
+  -> "UP: 5.3.2+ (Build: 20261208)"; containers x64base_moodle-webserver-1 127.0.0.1:8000->80/tcp,
+     x64base_moodle-db-1, x64base_moodle-mailpit-1
+- Python: D:\code\ccode\.venv312 rebuilt on python.org CPython 3.12.10
+  (pyvenv.cfg home = C:\Users\deral\AppData\Local\Programs\Python\Python312; house rule, PR 130).
+  Before the rebuild, on the vcpkg python base, cryptography 51.0.1 failed:
+  "ImportError: DLL load failed while importing _rust" (no python3.dll). After: "cryptography OK".
+  pydottalk rebuilt: build-pydottalk\python\pydottalk.cp312-win_amd64.pyd imports.
+
+Transcript (owner's PowerShell 7 window)
+PS D:\code\ccode_lti_l1> & $py .\src\labtalk\lti\cli.py keys
+lti: state  C:\Users\deral\AppData\Local\x64base\lti
+lti: kid    rVWPzurqeG6nxOfj82F3QV57CVQRc1O5SJpZUfdfExY
+lti: public C:\Users\deral\AppData\Local\x64base\lti\tool_public.pem
+PS D:\code\ccode_lti_l1> & $py .\src\labtalk\lti\cli.py register-moodle
+register: tool type created (id 1), activity created (cmid 34)
+ (docker cp of register_lti_tool.php and tool_public.pem into x64base_moodle-webserver-1)
+lti: registered issuer http://localhost:8000 client Bxp6Vuvt5RA46RM deployment 1
+lti: student launch page http://localhost:8000/mod/lti/launch.php?id=34
+PS D:\code\ccode_lti_l1> & $py .\src\labtalk\lti\cli.py serve
+ * Serving Flask app 'labtalk.lti.app'
+ * Running on http://127.0.0.1:5001
+
+Browser launch (Microsoft Edge on Grimwood, signed in to the sandbox Moodle as admin,
+course LTI101 > activity "LabTalk hello (LTI L1)"), page at http://localhost:5001/lti/launch:
+  Hello, instructor
+  Course        LTI 101 -- x64base tool sandbox
+  Activity      LabTalk hello (LTI L1)
+  Role          Administrator, Instructor
+  Your id at the LMS (opaque)  2
+  Platform      http://localhost:8000
+  Deployment    1
+  Message       LtiResourceLinkRequest 1.3.0
+Screenshot (cropped to the page): 20261213_103937_lti_l1_grimwood_launch.png
+
+Findings during the run (not code defects in L1)
+- WSL sandbox commands must run inside a WSL shell (`wsl` first); `bash` typed at a PowerShell
+  prompt runs, but `docker`/`cd /mnt/...` there hit the Windows side.
+- The vcpkg python base lacks python3.dll -> abi3 wheels fail; fixed by the house-Python standard (PR 130).
+
+Not covered here: learner view on Grimwood (covered in the cloud e2e L1-1), replay and tamper refusal
+(cloud e2e L1-3/L1-4). Fake sandbox users only; no real student data.
+
+VERDICT: PASS (live LTI 1.3 launch on the owner's machine)
