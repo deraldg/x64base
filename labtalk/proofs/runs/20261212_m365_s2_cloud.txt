@@ -1,0 +1,56 @@
+M365 S2 (LIST CAL, AUTH FOR CAL) -- Linux cloud container proof, 2026-12-12 PT
+Lane AIF-199. Build: Release, DOTTALK_PRODUCT=DEVELOPMENT, libcurl backend.
+Graph: dottalkpp/tools/m365/fake_graph.py on 127.0.0.1:18765 (also the helper).
+Env: TZ=America/Los_Angeles, DOTTALK_ALLOW_HOST_COMMANDS=1, DOTTALK_ALLOW_NETWORK=1,
+     DOTTALK_M365_HELPER=fake_graph.py, DOTTALK_M365_GRAPH_BASE=http://127.0.0.1:18765/v1.0
+Script lines: USER LOGIN member.derald; M365 LIST; M365 LIST CAL DAYS 0; M365 LIST CAL DAYS 99;
+  M365 LIST CAL WEEKS; M365 AUTH FOR MAIL; M365 ME; M365 LIST CAL; M365 LIST CAL DAYS 14; M365 STATUS
+
+== Run A: fake Graph, two pages, 3 events ==
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. M365 LIST: expected LIST CAL [DAYS <n>] (mail and files come in a later slice)
+. M365 LIST CAL: DAYS expects a number from 1 to 31
+. M365 LIST CAL: DAYS expects a number from 1 to 31
+. M365 LIST CAL: unexpected 'WEEKS'
+. M365 AUTH: FOR expects CAL
+. M365 ME
+  name        : Test Student
+  sign-in     : student@example.edu
+  mail        : student@example.edu
+. M365 LIST CAL: 3 event(s) in the next 7 day(s), local time
+  Mon 12-14  09:00-10:00  Office hours  (Room 101)
+  Tue 12-15  all day      Semester break  [free]
+  Wed 12-16  15:30-17:00  Late review second line  (Online)  [tentative]  [cancelled]
+. M365 LIST CAL: 3 event(s) in the next 14 day(s), local time
+  Mon 12-14  09:00-10:00  Office hours  (Room 101)
+  Tue 12-15  all day      Semester break  [free]
+  Wed 12-16  15:30-17:00  Late review second line  (Online)  [tentative]  [cancelled]
+. M365 STATUS
+  helper      : /home/user/rt/tools/m365/fake_graph.py
+  python      : python3  (DOTTALK_M365_PYTHON)
+  client id   : 1d547f4e-f063-4165-a0e2-4ddb06fa406b  (public identifier)
+  config      : /home/user/rt/tools/m365/m365_app.json
+  tenant      : common
+  sign-in     : no cache at /root/.local/share/x64base/m365/msal_cache.bin
+  token       : Calendars.Read in memory, about 60 min left
+  token       : User.Read in memory, about 60 min left
+  graph base  : http://127.0.0.1:18765/v1.0  (test override; loopback only)
+  network     : on
+  identity    : member.derald -- may use network verbs
+  http client : libcurl
+
+== Run B: non-loopback override is ignored ==
+Env change: DOTTALK_M365_GRAPH_BASE=https://evil.example.com/v1.0; script: USER LOGIN member.derald; M365 ME
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. M365 DOTTALK_M365_GRAPH_BASE ignored: only a loopback test server is accepted
+M365 ME: request failed: Failure when receiving data from the peer
+(The request then went to the real graph.microsoft.com, which this container's proxy refuses.
+ The override was not used and the token was the fake one, so nothing real was exposed.)
+
+== Helper unit tests ==
+Ran 14 tests in 0.007s
+
+OK
+
+Not covered here: the HTTP 403 path and the off-base nextLink refusal (code reviewed only);
+live Microsoft Graph calendar read (next: Grimwood).

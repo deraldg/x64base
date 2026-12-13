@@ -69,7 +69,11 @@ EXIT_APP_SETUP = 9
 APP_SETUP_CODES = {70002}
 
 # AADSTS codes that mean "a tenant policy blocks user consent for this app".
-ADMIN_CONSENT_CODES = {65001, 90094, 90095, 650056}
+ADMIN_CONSENT_CODES = {90094, 90095, 650056}
+# AADSTS65001 "the user or administrator has not consented": during a silent
+# acquire it only means the scope was never granted (run M365 AUTH FOR ...);
+# after an interactive sign-in it means consent could not be given.
+NOT_CONSENTED = 65001
 
 AUTHORITY_HOST = "https://login.microsoftonline.com/"
 ALLOWED_TENANT_WORDS = {"common", "organizations", "consumers"}
@@ -170,8 +174,10 @@ def split_scopes(text: str) -> list[str]:
     return [s for s in text.replace(",", " ").split() if s and s.lower() not in reserved]
 
 
-def classify_failure(result: dict) -> int:
+def classify_failure(result: dict, interactive: bool = False) -> int:
     codes = set(result.get("error_codes") or [])
+    if NOT_CONSENTED in codes:
+        return EXIT_ADMIN_CONSENT if interactive else EXIT_INTERACTION
     err = str(result.get("error", ""))
     desc = str(result.get("error_description", ""))
     if codes & APP_SETUP_CODES:
@@ -190,8 +196,8 @@ def first_line(text: str, limit: int = 300) -> str:
     return line[:limit]
 
 
-def report_failure(result: dict, what: str) -> int:
-    code = classify_failure(result)
+def report_failure(result: dict, what: str, interactive: bool = False) -> int:
+    code = classify_failure(result, interactive)
     codes = result.get("error_codes") or []
     tag = f" (AADSTS{codes[0]})" if codes else ""
     if code == EXIT_APP_SETUP:
@@ -227,12 +233,12 @@ def cmd_login(args) -> int:
     scopes = split_scopes(args.scopes)
     flow = app.initiate_device_flow(scopes=scopes)
     if "user_code" not in flow:
-        return report_failure(flow, "sign-in could not start")
+        return report_failure(flow, "sign-in could not start", interactive=True)
     # The message names the web address and the code; it is meant for the user.
     print(flow["message"], file=sys.stderr, flush=True)
     result = app.acquire_token_by_device_flow(flow)
     if "access_token" not in result:
-        return report_failure(result, "sign-in")
+        return report_failure(result, "sign-in", interactive=True)
     name = (result.get("id_token_claims") or {}).get("preferred_username", "")
     say(f"signed in{(' as ' + name) if name else ''}")
     return EXIT_OK
