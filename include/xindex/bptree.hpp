@@ -6,6 +6,11 @@
 // lane: 
 // owner: member.derald
 // status: supported
+//
+// Provenance: adapted by Derald Grimwood (2025) from an open-source B+tree
+// library from about 1992. The original author and license may be recorded in
+// the owner's notes and are not yet restated here. Credit is pending (CREDITS.md).
+// Kept for historical purposes (owner, 2026-12-13); nothing includes it today.
 
 #pragma once
 #include <vector>
