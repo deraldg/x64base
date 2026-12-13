@@ -1,0 +1,273 @@
+KIND,TERM,DECISION,NOTE,DECIDED_BY,DATE
+id,AIF-,term,,claude (AIF-193 coverage),2026-12-13
+id,member.,term,,claude (AIF-193 coverage),2026-12-13
+id,project.,term,,claude (AIF-193 coverage),2026-12-13
+id,AIPR-,term,,claude (AIF-193 coverage),2026-12-13
+id,R,term,,claude (AIF-193 coverage),2026-12-13
+id,OI-,term,,claude (AIF-193 coverage),2026-12-13
+id,board.,term,,claude (AIF-193 coverage),2026-12-13
+id,proof.,term,,claude (AIF-193 coverage),2026-12-13
+id,host.,term,,claude (AIF-193 coverage),2026-12-13
+id,trigger.,term,,claude (AIF-193 coverage),2026-12-13
+id,app.,term,,claude (AIF-193 coverage),2026-12-13
+id,doc.,term,,claude (AIF-193 coverage),2026-12-13
+id,DEV-,term,,claude (AIF-193 coverage),2026-12-13
+id,MDO-,term,,claude (AIF-193 coverage),2026-12-13
+id,SCAR-,term,,claude (AIF-193 coverage),2026-12-13
+id,ERRCODE-,term,,claude (AIF-193 coverage),2026-12-13
+id,OQ-,term,,claude (AIF-193 coverage),2026-12-13
+id,META-,term,,claude (AIF-193 coverage),2026-12-13
+id,COWORK-,alias:run line,run and batch ids (COWORK-20261022-001); one entry for the family,claude (AIF-193 coverage),2026-12-13
+id,CODEX-,alias:run line,run and batch ids (COWORK-20261022-001); one entry for the family,claude (AIF-193 coverage),2026-12-13
+id,GROK-,alias:run line,run and batch ids (COWORK-20261022-001); one entry for the family,claude (AIF-193 coverage),2026-12-13
+id,CLAUDE-,alias:run line,run and batch ids (COWORK-20261022-001); one entry for the family,claude (AIF-193 coverage),2026-12-13
+id,COPILOT-,alias:run line,run and batch ids (COWORK-20261022-001); one entry for the family,claude (AIF-193 coverage),2026-12-13
+id,AIFGEN-,alias:run line,run and batch ids (COWORK-20261022-001); one entry for the family,claude (AIF-193 coverage),2026-12-13
+id,DOCFLUSH-,alias:run line,run and batch ids (COWORK-20261022-001); one entry for the family,claude (AIF-193 coverage),2026-12-13
+id,REFRESH-,alias:run line,run and batch ids (COWORK-20261022-001); one entry for the family,claude (AIF-193 coverage),2026-12-13
+id,HOSTED-,alias:run line,run and batch ids (COWORK-20261022-001); one entry for the family,claude (AIF-193 coverage),2026-12-13
+id,COMPLETE-,alias:run line,run and batch ids (COWORK-20261022-001); one entry for the family,claude (AIF-193 coverage),2026-12-13
+id,M5B-,alias:run line,run and batch ids (COWORK-20261022-001); one entry for the family,claude (AIF-193 coverage),2026-12-13
+id,PDR-,alias:run line,run and batch ids (COWORK-20261022-001); one entry for the family,claude (AIF-193 coverage),2026-12-13
+id,E2-,alias:run line,run and batch ids (COWORK-20261022-001); one entry for the family,claude (AIF-193 coverage),2026-12-13
+id,M-,alias:ruling letters,lane-local ruling letters (P-a..P-j); one entry for the convention,claude (AIF-193 coverage),2026-12-13
+id,P-,alias:ruling letters,lane-local ruling letters (P-a..P-j); one entry for the convention,claude (AIF-193 coverage),2026-12-13
+id,N-,alias:ruling letters,lane-local ruling letters (P-a..P-j); one entry for the convention,claude (AIF-193 coverage),2026-12-13
+id,S-,alias:ruling letters,lane-local ruling letters (P-a..P-j); one entry for the convention,claude (AIF-193 coverage),2026-12-13
+id,W-,alias:ruling letters,lane-local ruling letters (P-a..P-j); one entry for the convention,claude (AIF-193 coverage),2026-12-13
+id,D-,alias:ruling letters,lane-local ruling letters (P-a..P-j); one entry for the convention,claude (AIF-193 coverage),2026-12-13
+id,O-,alias:ruling letters,lane-local ruling letters (P-a..P-j); one entry for the convention,claude (AIF-193 coverage),2026-12-13
+id,G-,alias:ruling letters,lane-local ruling letters (P-a..P-j); one entry for the convention,claude (AIF-193 coverage),2026-12-13
+id,J-,alias:ruling letters,lane-local ruling letters (P-a..P-j); one entry for the convention,claude (AIF-193 coverage),2026-12-13
+id,R-,alias:ruling letters,lane-local ruling letters (P-a..P-j); one entry for the convention,claude (AIF-193 coverage),2026-12-13
+id,F-,alias:finding ids,"lane-local finding or milestone numbers (F-07, RDB-06, WM-11)",claude (AIF-193 coverage),2026-12-13
+id,A-,alias:finding ids,"lane-local finding or milestone numbers (F-07, RDB-06, WM-11)",claude (AIF-193 coverage),2026-12-13
+id,T-,alias:finding ids,"lane-local finding or milestone numbers (F-07, RDB-06, WM-11)",claude (AIF-193 coverage),2026-12-13
+id,ED-,alias:finding ids,"lane-local finding or milestone numbers (F-07, RDB-06, WM-11)",claude (AIF-193 coverage),2026-12-13
+id,RDB-,alias:finding ids,"lane-local finding or milestone numbers (F-07, RDB-06, WM-11)",claude (AIF-193 coverage),2026-12-13
+id,DD-,alias:finding ids,"lane-local finding or milestone numbers (F-07, RDB-06, WM-11)",claude (AIF-193 coverage),2026-12-13
+id,TXN-,alias:finding ids,"lane-local finding or milestone numbers (F-07, RDB-06, WM-11)",claude (AIF-193 coverage),2026-12-13
+id,ODBC-,alias:finding ids,"lane-local finding or milestone numbers (F-07, RDB-06, WM-11)",claude (AIF-193 coverage),2026-12-13
+id,WM-,alias:finding ids,"lane-local finding or milestone numbers (F-07, RDB-06, WM-11)",claude (AIF-193 coverage),2026-12-13
+id,SHA-,not-ours,outside standards,claude (AIF-193 coverage),2026-12-13
+id,IEEE-,not-ours,outside standards,claude (AIF-193 coverage),2026-12-13
+id,UTF-,not-ours,outside standards,claude (AIF-193 coverage),2026-12-13
+id,ISO-,not-ours,outside standards,claude (AIF-193 coverage),2026-12-13
+id,S353-,not-a-term,source line ranges,claude (AIF-193 coverage),2026-12-13
+phrase,review-needed,term,,claude (AIF-193 coverage),2026-12-13
+phrase,runtime-proven,term,,claude (AIF-193 coverage),2026-12-13
+phrase,source-evidenced,term,,claude (AIF-193 coverage),2026-12-13
+phrase,runtime-observed,term,,claude (AIF-193 coverage),2026-12-13
+phrase,planned,term,,claude (AIF-193 coverage),2026-12-13
+phrase,ai systems integration sdlc,term,,claude (AIF-193 coverage),2026-12-13
+phrase,maintenance sdlc,term,,claude (AIF-193 coverage),2026-12-13
+phrase,labtalk sdlc,term,,claude (AIF-193 coverage),2026-12-13
+phrase,measure it,term,,claude (AIF-193 coverage),2026-12-13
+phrase,definition of done,term,,claude (AIF-193 coverage),2026-12-13
+phrase,gold standard,term,,claude (AIF-193 coverage),2026-12-13
+phrase,platinum,term,,claude (AIF-193 coverage),2026-12-13
+phrase,pseudo-chat,term,,claude (AIF-193 coverage),2026-12-13
+phrase,talk,term,,claude (AIF-193 coverage),2026-12-13
+phrase,live talk,term,,claude (AIF-193 coverage),2026-12-13
+phrase,quip,term,,claude (AIF-193 coverage),2026-12-13
+phrase,aside,term,,claude (AIF-193 coverage),2026-12-13
+phrase,lane,term,,claude (AIF-193 coverage),2026-12-13
+phrase,member,term,,claude (AIF-193 coverage),2026-12-13
+phrase,project,term,,claude (AIF-193 coverage),2026-12-13
+phrase,session,term,,claude (AIF-193 coverage),2026-12-13
+phrase,chat,term,,claude (AIF-193 coverage),2026-12-13
+phrase,dogfood,term,,claude (AIF-193 coverage),2026-12-13
+phrase,credit everything,term,,claude (AIF-193 coverage),2026-12-13
+phrase,intake row,term,,claude (AIF-193 coverage),2026-12-13
+phrase,clean staging mirror,term,,claude (AIF-193 coverage),2026-12-13
+phrase,memo zoo,term,,claude (AIF-193 coverage),2026-12-13
+phrase,alpha/experimental,term,,claude (AIF-193 coverage),2026-12-13
+phrase,promotion,term,,claude (AIF-193 coverage),2026-12-13
+phrase,document control,term,,claude (AIF-193 coverage),2026-12-13
+phrase,the relation graph,term,,claude (AIF-193 coverage),2026-12-13
+phrase,advisory,term,,claude (AIF-193 coverage),2026-12-13
+phrase,proven,alias:evidence tiers,evidence wording,claude (AIF-193 coverage),2026-12-13
+phrase,measured,alias:evidence tiers,evidence wording,claude (AIF-193 coverage),2026-12-13
+phrase,unmeasured,alias:evidence tiers,evidence wording,claude (AIF-193 coverage),2026-12-13
+phrase,unverified,alias:evidence tiers,evidence wording,claude (AIF-193 coverage),2026-12-13
+phrase,not,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,yes,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,none,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,and,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,zero,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,both,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,continue,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,nothing,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,only,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,refused,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,every,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,absent,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,done,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,fix,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,next,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,run,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,empty,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,untracked,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,owner,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,three,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,default,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,fine,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,before,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,byte-identical,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,clean,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,keep going,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,not found,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,nothing selected,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,stale,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,status,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,accepted,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,after,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,green,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,name,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,never,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,new,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,read-only,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,refuses,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,all,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,begin,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,blank,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,blocked,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,cannot,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,container,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,deleted,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,exactly,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,fail,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,format,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,full,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,held,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,live,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,now,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,partial,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,published,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,real,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,record,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,recorded,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,runtime,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,total,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,two,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,workspace,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,authored,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,bound,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,chess,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,derived,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,different,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,does,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,exit 2,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,false,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,fixed,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,found,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,generated,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,grok,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,guarded,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,identity,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,inert,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,latest,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,local,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,mirror,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,not implemented,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,ollama,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,once,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,pending,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,phase 0,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,read only,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,refuse,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,reports,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,representative,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,service,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,silent,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,supported,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,text,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,tracked,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,twice,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,without,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,accept,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,authentication,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,bare uppercased parent name,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,binary,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,bounded,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,build it,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,claim,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,closed,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,closed as r85,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,complete,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,contracts exist,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,correct,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,could not run,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,database,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,date,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,declared,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,defect,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,design,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,diagnose,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,does not throw,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,durable,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,everything,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,fails,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,findings,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,fixes,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,gitignored,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,good,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,hangman,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,host,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,how,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,index,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,m4b,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,measured zero,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,methodology,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,must,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,not an ancestor,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,not fetched,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,nothing else,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,nowhere,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,per-row expression evaluator,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,phase 2,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,position,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,private,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,proceed,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,production,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,programming,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,quantum,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,quoted,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,r77's negotiable geometry,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,records,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,refusal,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,report,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,retracted,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,runtime def family,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,script files,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,session-only,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,split,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,staged bulk record-i/o lane,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,stderr,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,theme,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,together,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,unknown,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,user,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,one,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,relation set,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,not instrumented,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,never committed,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,released it,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,called by nothing,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,refused and named,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+phrase,against one workspace,not-a-term,"ordinary words, statuses, engine vocabulary (product glossary), or names credited elsewhere",claude (AIF-193 coverage),2026-12-13
+abbrev,Tier 0,term,curated: a blind all-caps scan is mostly emphasis,claude (AIF-193 coverage),2026-12-13
+abbrev,Tier 1,term,curated: a blind all-caps scan is mostly emphasis,claude (AIF-193 coverage),2026-12-13
+abbrev,conch,term,curated: a blind all-caps scan is mostly emphasis,claude (AIF-193 coverage),2026-12-13
+abbrev,gate,term,curated: a blind all-caps scan is mostly emphasis,claude (AIF-193 coverage),2026-12-13
+abbrev,seat,term,curated: a blind all-caps scan is mostly emphasis,claude (AIF-193 coverage),2026-12-13
+abbrev,handoff,term,curated: a blind all-caps scan is mostly emphasis,claude (AIF-193 coverage),2026-12-13
+abbrev,ACK,term,curated: a blind all-caps scan is mostly emphasis,claude (AIF-193 coverage),2026-12-13
+abbrev,sidecar,term,curated: a blind all-caps scan is mostly emphasis,claude (AIF-193 coverage),2026-12-13
+abbrev,decoy,term,curated: a blind all-caps scan is mostly emphasis,claude (AIF-193 coverage),2026-12-13
+abbrev,widow,term,curated: a blind all-caps scan is mostly emphasis,claude (AIF-193 coverage),2026-12-13
+abbrev,steward,term,curated: a blind all-caps scan is mostly emphasis,claude (AIF-193 coverage),2026-12-13
+abbrev,Grimwood,term,curated: a blind all-caps scan is mostly emphasis,claude (AIF-193 coverage),2026-12-13
+abbrev,dogfood table,term,curated: a blind all-caps scan is mostly emphasis,claude (AIF-193 coverage),2026-12-13
+abbrev,service pass,term,curated: a blind all-caps scan is mostly emphasis,claude (AIF-193 coverage),2026-12-13
+abbrev,check pass,term,curated: a blind all-caps scan is mostly emphasis,claude (AIF-193 coverage),2026-12-13

@@ -1,0 +1,53 @@
+{
+  "version": "1.0",
+  "name": "TERMS",
+  "table": "TERMS",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "description": "Academic terms (F25, W26, S26). All people in this schema are fictional.",
+  "fields": [
+    {
+      "name": "TERM",
+      "type": "C",
+      "length": 6,
+      "required": true
+    },
+    {
+      "name": "START",
+      "type": "D"
+    },
+    {
+      "name": "END",
+      "type": "D"
+    }
+  ],
+  "indexes": [
+    {
+      "name": "TERM",
+      "engine": "CDX",
+      "order": [
+        "TERM"
+      ]
+    }
+  ],
+  "relations": [],
+  "x-house": {
+    "bundle": "house.mcc",
+    "primary_key": [
+      "TERM"
+    ],
+    "source": "My Community College sample (MyCommunityCollege.zip, dBase III, invented by ChatGPT about July 2025); forked as the LabTalk house schema, AIF-200",
+    "oneroster": {
+      "standard": "1EdTech OneRoster 1.2 (mapping note only; no export yet)",
+      "entity": "academicSessions",
+      "type": "term",
+      "fields": {
+        "TERM": "sourcedId",
+        "START": "startDate",
+        "END": "endDate"
+      }
+    }
+  }
+}

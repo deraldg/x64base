@@ -1,0 +1,49 @@
+{
+  "version": "1.0",
+  "name": "DEPT",
+  "table": "DEPT",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "description": "Academic departments. All people in this schema are fictional.",
+  "fields": [
+    {
+      "name": "DEPT_ID",
+      "type": "C",
+      "length": 4,
+      "required": true
+    },
+    {
+      "name": "NAME",
+      "type": "C",
+      "length": 40
+    }
+  ],
+  "indexes": [
+    {
+      "name": "DEPT_ID",
+      "engine": "CDX",
+      "order": [
+        "DEPT_ID"
+      ]
+    }
+  ],
+  "relations": [],
+  "x-house": {
+    "bundle": "house.mcc",
+    "primary_key": [
+      "DEPT_ID"
+    ],
+    "source": "My Community College sample (MyCommunityCollege.zip, dBase III, invented by ChatGPT about July 2025); forked as the LabTalk house schema, AIF-200",
+    "oneroster": {
+      "standard": "1EdTech OneRoster 1.2 (mapping note only; no export yet)",
+      "entity": "orgs",
+      "type": "department",
+      "fields": {
+        "DEPT_ID": "sourcedId",
+        "NAME": "name"
+      }
+    }
+  }
+}

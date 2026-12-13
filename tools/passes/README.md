@@ -17,6 +17,8 @@ P1 build record: `docs/maintenance/AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V
 | `passes.csv` | the catalog, source of the x64 table `SYSPASS`. Adding a pass is a row here and a PR. Only `active` rows run |
 | `watch.csv` | what `PASS.WATCH` watches on Grimwood (scheduled tasks, the BBS daemon, the backup log) |
 | `run_passes.py` | the runner: `seed`, `due`, `run`, `record`, `status` |
+| `glossary_audit.py` | PASS.GLOSSARY.CHECK: glossary terms parse, reach a home, carry a credit line; product glossary consistent; public index in sync; new coined terms. `--push` is the full-stack doc push step (after the manual, before the website) |
+| `glossary_coverage.py` | G8 of the glossary pass: every identifier family, recall trigger, recurring coined phrase and curated abbreviation the house uses has a glossary entry; decisions in `labtalk/registries/glossary_coverage.csv`; `--candidates` lists the harvest |
 | `schema_audit.py` | PASS.SCHEMA.CHECK: every dogfood table registered, seeded and documented field by field; `--suggest`, `--write-catalog` |
 | `register_pass_runner.ps1` | registers the daily `x64base Pass Runner` task (owner, once per machine) |
 | `tests/test_run_passes.py` | unit tests plus an engine round trip when a binary is present |
