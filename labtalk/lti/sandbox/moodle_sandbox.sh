@@ -54,8 +54,38 @@ need() {
   docker info >/dev/null 2>&1 || die "docker is installed but the daemon is not reachable (is it running? is this user in the docker group?)"
 }
 
+IMAGES="moodlehq/moodle-php-apache:8.3 postgres:17 axllent/mailpit:v1.10"
+
+# First run needs the network (two clones + image pulls). Probe it in seconds
+# instead of letting git hang for two minutes. On Grimwood the WSL VM's
+# outbound traffic is blocked by design (AIF-053 egress isolation).
+need_net() {
+  local missing=0 i
+  [ -d "$MD/.git" ] && [ -d "$WWW/.git" ] || missing=1
+  for i in $IMAGES; do docker image inspect "$i" >/dev/null 2>&1 || missing=1; done
+  [ "$missing" = 1 ] || return 0
+  timeout 10 git ls-remote -q https://github.com/moodlehq/moodle-docker HEAD >/dev/null 2>&1 && return 0
+  die "first run must download, but github.com is unreachable from here (10 s probe).
+  On Grimwood this is WSL egress isolation (AIF-053), not a fault. As owner, in DotTalk++:
+    USER LOGIN member.derald
+    NET EGRESS OPEN MINUTES 20 moodle sandbox first download
+  run '$0 up' again, then close it:  NET EGRESS CLOSE
+  After the first up everything is cached and no egress is needed."
+}
+
+running() { [ -n "$(dc ps --status running -q webserver 2>/dev/null)" ]; }
+
+require_running() {
+  running && return 0
+  if [ -d "$MD/.git" ] && dc ps -a -q webserver 2>/dev/null | grep -q .; then
+    die "containers exist but are not running (stopped, or WSL shut down after its last window closed). Run: $0 up"
+  fi
+  die "sandbox not set up yet. Run: $0 up"
+}
+
 fetch_sources() {
   mkdir -p "$SANDBOX_DIR"
+  need_net
   if [ ! -d "$MD/.git" ]; then
     say "cloning moodle-docker @ ${MOODLE_DOCKER_REF:0:9}"
     git clone -q https://github.com/moodlehq/moodle-docker "$MD"
@@ -91,6 +121,7 @@ cmd_up() {
 
 cmd_seed() {
   need
+  require_running
   installed || die "site not installed; run: $0 up"
   dc cp "$HERE/seed_lti_sandbox.php" webserver:/tmp/seed_lti_sandbox.php
   php_in /tmp/seed_lti_sandbox.php
@@ -105,6 +136,7 @@ write_token_file() {  # $1 = target path; token on stdin; never echoed
 
 cmd_ws_token() {
   need
+  require_running
   installed || die "site not installed; run: $0 up"
   dc cp "$HERE/ws_readonly_sandbox.php" webserver:/tmp/ws_readonly_sandbox.php
   local out tok slug
@@ -127,7 +159,16 @@ cmd_ws_token() {
 
 cmd_status() {
   need
-  dc ps
+  [ -d "$MD/.git" ] || { say "not set up yet (no $MD). Run: $0 up"; return 0; }
+  dc ps -a
+  if ! running; then
+    if dc ps -a -q webserver 2>/dev/null | grep -q .; then
+      say "containers NOT RUNNING (stopped, or WSL shut down after its last window closed); the site is kept. Run: $0 up"
+    else
+      say "no containers (removed by down, or never started). Run: $0 up"
+    fi
+    return 0
+  fi
   local code; code="$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:${WEB_PORT##*:}/login/index.php" || true)"
   say "http login page: $code"
   if installed; then
