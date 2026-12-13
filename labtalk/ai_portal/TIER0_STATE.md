@@ -2,16 +2,16 @@
 
     GENERATED FILE. Do not edit; edits are overwritten.
     generator   : labtalk/ai_portal/generate_tier0_state.py
-    generated_utc : 2026-12-13T17:42:05Z
+    generated_utc : 2026-12-13T18:17:10Z
     lane        : AIF-082 (6.1)
 
 Before relying on this snapshot, run the generator with --check.
 
 ## Tree
 
-    branch        : claude/release-1.4-beta
-    HEAD          : 810d3971f  (2026-12-13)
-    upstream      : 810d3971f
+    branch        : claude/project-thread-ss0zn2
+    HEAD          : a10a31d0f  (2026-12-13)
+    upstream      : 0840fed94
     unpushed      : 0 commit(s) ahead of upstream
 
 ## Declared target
@@ -26,11 +26,11 @@ Before relying on this snapshot, run the generator with --check.
 ### Latest dated closeout filename (all lanes; context only)
 
     file          : SESSION_CLOSEOUT_ODBC_MW0_2026-12-07.md
-    commits behind HEAD : 329
+    commits behind HEAD : 331
 
 ## Staleness warnings
 
-- The global dated closeout is 329 commit(s) behind HEAD. Read the assigned lane's handoff and `git log` for its actual state.
+- The global dated closeout is 331 commit(s) behind HEAD. Read the assigned lane's handoff and `git log` for its actual state.
 - Claim(s) with no intake row, so they read as ABANDONED from HEAD: AIF-192. Same shape as AIF-062/078/080.
 
 ## Claimed lanes (newest first)

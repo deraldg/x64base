@@ -1056,7 +1056,40 @@ dev-refresh / candidate / promotion / staging / commit / push.
 
 **Do NOT claim a public push from here.**
 
-### Phase 7 -> 8 entry check -- eight fail-closed rows
+### Phase 7b -- glossary pass (owner, 2026-12-13) [NEW]
+
+Owner: *"a glossary pass is now a step in the fullstack document push, after the
+manual before the website."* The manual is built (Gate 6) and reviewed (Phase 7);
+the website is not touched yet. The glossary pass sits between them because the
+website publishes a vocabulary index DERIVED from the glossary
+(`content/docs/dev/coined-vocabulary-index.mdx`, by
+`tools/fullstack_docs/glossary_sync.py`), and a term the manual run coined or
+renamed must be in the glossary before that index is emitted.
+
+    cd D:\code\ccode
+    $py12 = Join-Path (git rev-parse --show-toplevel) '.venv312\Scripts\python.exe'
+    $site = 'D:\dev\x64base-site'
+    & $py12 .\tools\passes\glossary_audit.py --push --site $site
+
+It reads both glossaries and the site page and reports seven checks (parse, home,
+dead paths, credit line, product-glossary consistency, public-index drift, new
+coined terms in the last 30 days of changed docs). Exit 4 stops the push: a
+glossary the index tool cannot fully parse, or a public index that has drifted.
+REVIEW findings do not stop it; carry them to the run's closeout, or fix them in
+the glossary now.
+
+When the glossary is settled, re-emit the index, then re-check:
+
+    & $py12 .\tools\fullstack_docs\glossary_sync.py emit --source-root . `
+        --out (Join-Path $site 'content\docs\dev\coined-vocabulary-index.mdx')
+    & $py12 .\tools\passes\glossary_audit.py --push --site $site
+
+The same audit runs weekly on its own as `PASS.GLOSSARY.CHECK` (AIF-193), where
+drift is a REVIEW rather than a stop. Detail: `tools/passes/glossary_audit.py`
+docstring; concept `docs/maintenance/AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V1.md`
+section 16.
+
+### Phase 7 -> 8 entry check -- nine fail-closed rows
 
     E1  dev-tree run closed at Gate 7
     E2  HELP current + CMDHELPCHK reflection PASS
@@ -1066,6 +1099,7 @@ dev-refresh / candidate / promotion / staging / commit / push.
     E6  command-catalog.mdx regenerated, fallback 0
     E7  HELP store backup exists, rollback path named
     E8  owner authorization for EACH distinct mutation
+    E9  glossary pass (Phase 7b) PASS -- no FAIL; public index re-emitted
 
 ### Phase 8 -- publication ascent
 
