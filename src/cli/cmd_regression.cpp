@@ -21,6 +21,8 @@
 //   Launch curated DotTalk++ regression and smoke DotScript files through the
 //   normal DOTSCRIPT runner so regression entrypoints stay discoverable and
 //   consistent.
+//   The five WORKSPACE persistence proofs grade exact ordered value assertions
+//   and routed save/load/writeback evidence; they remain explicit-only.
 //
 // usage:
 //   REGRESSION USAGE
@@ -140,6 +142,7 @@
 //
 
 #include "shell_commands.hpp"
+#include "cli/workspace_persistence_grader.hpp"
 
 #include <algorithm>
 #include <array>
@@ -169,6 +172,10 @@
 #include "cli/output_router.hpp"     // AIF-087 M2c: catalog messages bypass std::cout
 #include "cli/group_log.hpp"         // AIF-160: GRPMINT reads the SYS group catalog
 #include "cli/idx_regression_grader.hpp"  // 2026-12-08: IDXORACLE / IDXALGO_* / IDXRUNLOG
+#include "cli/external_process_policy.hpp" // AIF-197: MOODLERO network-switch pre-check
+#if DOTTALK_COMPONENT_EXTERNAL
+#include "cli/moodle_site.hpp"            // AIF-197: MOODLERO table directory
+#endif
 
 using xbase::DbArea;
 
@@ -199,6 +206,23 @@ enum class RegressionValidator {
     SqlselCascadeOracleV1,
     SqlselNullCaseV1,
     SqlselStoredNullV1,
+    SqlselOrderByV1,
+    SqlselWhereSeekV1,
+    SqlselRangeSeekV1,
+    SqlselTextSeekV1,
+    SqlselSemiAntiV1,
+    SqlselJoinKeyreadV1,
+    SqlselPredicatesV1,
+    SqlselJoinSubqueryV1,
+    SqlselDerivedV1,
+    SqlselCommaJoinV1,
+    SqlselSubqueryFilterV1,
+    SqlselSubqueryBoolV1,
+    SqlselDsRound2V1,
+    SqlselWindowV1,
+    SqlselSetHashV1,
+    SqlselQualifierV1,
+    ExprUnknownNameV1,
     SqlselDmlNullV1,
     NullConvertV1,
     NullIndexV1,
@@ -211,11 +235,13 @@ enum class RegressionValidator {
     PkPolicyV1,
     PkDurabilityV1,
     OdbcDriverV1,        // AIF-177 2026-12-07: REGRESSION RUN ODBC_DRIVER
+    MoodleReadOnlyV1,    // AIF-197 2026-12-12: REGRESSION RUN MOODLERO
     VarcharAreaResetV1,
     WorkdeskV1,
     MetadataReportV1,
     IndexX64SmokeV1,
     WorkspaceMarkersV1,
+    WorkspacePersistenceV1,
     RemainingDefaultV1,
     ScopeNavV1,          // 2026-12-06 user-manual proof fixes
     DotscriptOutV1,      // 2026-12-06 DOTSCRIPT OUT full transcript
@@ -357,7 +383,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 117> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 135> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -499,28 +525,36 @@ constexpr std::array<RegressionSpec, 117> kRegressionSpecs{{
         "workspace_memo_regression.dts",
         "Workspace-in-memo proof (AIF-070 M2/M3, promoted final test per the promote-final-tests rule, runtime-proven 2026-08-11): a whole database posture (43 areas + 58 relations) is saved INTO a memo field of the self-creating WORKSPACES catalog (WORKSPACE SAVE <name> MEMO -- x64 table, FLOCK per append, attributed via current_member, append-history with SUPERSEDED per owner ruling D4, SET PATH roots recorded because .dtschema payloads are root-relative) and restored FROM INSIDE THE TABLE (WORKSPACE LOAD <name> MEMO), then proven live: refresh-driven SET RELATION traversal drives the child to SO 1 / SO 6 / record 11, and SQLSEL agrees cursor-neutrally (WM_T1..WM_T4). The save's oracle byte-compares the payload against the token read back FROM THE FIELD -- a len=10 truncation of the canonical 16-hex x64 memo token slipped past a memory-ref oracle once (2026-08-11) and cannot again. One format, two carriers; the .dtschema text is byte-identical in file or memo. Writes catalog rows by design (append-history, reruns supersede). Requires workspaces/cascade_all.dtschema + the cascade_erp bundle. Explicit-run until soaked, then promote to default.",
         false,
-        true  // AIF-078 L2: mints catalog rows -- bracket it (SAVE <name> MEMO)
+        true,
+        RegressionValidator::WorkspacePersistenceV1,
+        true // Capture routed operation evidence as well as value markers.
     },
     {
         "WORKSPACE_V3",
         "workspace_v3_selflocate.dts",
         "DTSHEMA 3 step 1 (owner-chartered 2026-08-11, promoted final test, runtime-proven same day, build 14:47:06): version 3 is v2 plus declarative lines -- FLAVOR (measured from the open areas at save time, never declared: versionByte 0x64/V128=X64, 0x30-32=VFP, V32=X32, disagreement=MIXED) and DBFROOT/IDXROOT/LMDBROOT (owner suggestion: the posture stores its own dbf/index/lmdb locations; LMDBROOT is recorded-not-applied, disk-only application chartered). v3 is opt-in per save (trailing V3 keyword, combinable with MEMO in either order); v2 remains the default so every proven producer and consumer is untouched -- the owner's no-blowing-up-2 rule, enforced by pairing this with WORKSPACE_MEMO green on the same build. The proof deliberately BREAKS the environment (SETPATH to the default roots) before the v3 load; restoration of all 13 MCC areas plus a readable STUDENTS row (V3_T1) proves the payload's roots -- not the environment -- resolved the tables, because the loader re-points its resolution roots at the payload's DBFROOT/IDXROOT lines for that load only (global SETPATH never mutated). Self-locating postures end the env-first fragility that made every workspace script SETPATH before LOAD. Writes catalog rows by design (append-history; reruns supersede). Requires workspaces/mcc_x64.dtschema + the x64 MCC tables. Explicit-run until soaked.",
         false,
-        true  // AIF-078 L2: mints catalog rows -- bracket it (SAVE <name> MEMO V3)
+        true,
+        RegressionValidator::WorkspacePersistenceV1,
+        true // Capture routed operation evidence as well as value markers.
     },
     {
         "WORKSPACE_RAM",
         "workspace_ram_hydrate.dts",
         "Memo -> RAM hydration (owner lane step 2, promoted final test, runtime-proven 2026-08-11 build 14:59:07): WORKSPACE LOAD <name> MEMO RAM copies the posture's tables + native CDX files from their DISK homes into the mounted RAM VFS and loads with roots re-pointed at RAM (the DTSHEMA 3 self-location mechanism reused as the hydration vehicle). The copy goes through xbase::ramfs streams, NEVER std::filesystem -- the VFS is in-process and an OS copy would land on real disk while claiming RAM (a false hydration). LMDB is not hydrated: owner rule 'lmdb only for disks', grounded in ramfs.hpp's own contract (LMDB must mmap a real OS file). First measure: 24 file(s), 92139 B in 94.2 ms for the 13-table MCC posture, VDISK census agreeing byte-for-byte (92139 B / 24 files) -- an independent cross-check of the hydration counter. HYD_T1 asserts a STUDENTS row reads from the RAM-resident copy. Index attach in RAM, measured 2026-08-11 (ENROLL, hydrated .cdx): the LMDB-backed route fails ('SET ORDER: failed.' -- no LMDB in RAM, by design) and the native-CDX fallback then attaches (SET ORDER: CDX TAG 'SID'); attach is proven, ordered-traversal-by-value assertion is a chartered follow-up. Environment note: the source-authoring leg MUST run under DO x64 -- without the LMDB slot, LOAD attaches zero CDX orders and the posture records index=none (measured: the 13-vs-24 hydrated-file variance). VDISK UNMOUNT at the end IS the dismiss exit of the chartered two-exit close (save-state or dismiss); the save-state exit is the lane's next step. Memo-sidecar hydration chartered with the Part B MCC regeneration (no MCC table carries a memo field yet). Self-contained: authors its own v3 source posture (ram_hydrate_src) from mcc_x64. Writes catalog rows + mutates only the RAM VFS (self-erasing on unmount). Requires workspaces/mcc_x64.dtschema + the x64 MCC tables. Explicit-run until soaked.",
         false,
-        true  // AIF-078 L2: mints catalog rows -- bracket it (SAVE <name> MEMO V3)
+        true,
+        RegressionValidator::WorkspacePersistenceV1,
+        true // Capture routed operation evidence as well as value markers.
     },
     {
         "WORKSPACE_SESSION",
         "workspace_session_state.dts",
         "v3 session-state capture (owner requirement 2026-08-11 'we need the cursor states and refresh relations'; promoted final test, runtime-proven same day, build 15:22:32, FIRST TRY): a v3 save emits CURSOR <area> <physical-recno> per open area plus CURRENT <area>; the v3 loader applies them after AREA/REL restoration, the saved selection outranks normalization, and the final refresh slaves children to the RESTORED parents -- so a workspace save is now a complete session snapshot: shape, index attachments, keys, cursors, selection, and refresh state. PHYSICAL recno is the recorded anchor per the GPS prior art (owner pointer: see cmd_gps.cpp -- logical row is derived from physical under the active order, so physical is what restores exactly); GPS is the post-restore verifier. Old loaders skip the lines (tolerate-unknown, the KEY precedent) -- v2 coexistence preserved. Proof: Sales_Orders driven to BOTTOM (SO 6) with child slaved, session saved (9792 B = posture + 43 CURSOR lines + CURRENT), full teardown, reload -- '(+ 43 cursor(s))', GPS Area 21 Physical Recno 6 / Logical Row 6, SS_T1 parent at SO 6 not row 1, SS_T2 child re-slaved to Recno 11 through the load's own refresh. Writes catalog rows (append-history; reruns supersede). Requires workspaces/cascade_all.dtschema + the cascade_erp bundle. Explicit-run until soaked.",
         false,
-        true  // AIF-078 L2: mints catalog rows -- bracket it (SAVE <name> MEMO V3)
+        true,
+        RegressionValidator::WorkspacePersistenceV1,
+        true // Capture routed operation evidence as well as value markers.
     },
     {
         "WORKSPACE_MINIDB",
@@ -593,7 +627,10 @@ constexpr std::array<RegressionSpec, 117> kRegressionSpecs{{
         "WORKSPACE_WRITEBACK",
         "workspace_writeback.dts",
         "The return leg of disk -> memo -> RAM -> disk (AIF-070's last arm; verb owner-ruled 2026-08-12 over PERSIST and FLUSH, pairing with the settled DISMISS). WORKSPACE WRITEBACK writes every table the POSTURE declares plus each area's memo sidecar out of wherever they currently live -- residence-aware, so a RAM working set writes out fine -- and onto a real disk root, defaulting to the catalog row's DBF_ROOT because that is what 'write it back' means. Hydration is the proven inverse, so the round trip IS the test: WB_T1/WB_T2/WB_T3 read Taylor Quinn, 200 records, and a null-virgin memo out of files that made the full circuit; WB_T4 proves it was not a one-table accident. WHAT THIS SPEC REALLY GUARDS is the enumeration authority: the manifest comes from the posture's AREA lines -- the record of what the workspace IS -- not from the session's attached order, because the first cut asked the session and silently wrote 15 of 27 files while reporting cheerful success, and that same order-dependent enumeration is why a canonical posture once omitted students.cdx. A count is a fact about a loop until something declares what it SHOULD be. Owner correction that shaped the fix: enumerating by naming convention would have been assumption wearing a respectable coat, and pinning the container into the posture would have killed indexing orthogonality -- a workspace stores its index CHOICE per table (index=/indextype=), which is what lets one workspace mix CNX, CDX and INX, with the x64-prefers-CDX autoload only a fallback. So index FILES are not written by default (derived, rebuildable at the destination, WITH INDEXES for a byte-mirror) while the choice travels in the posture. WB_T5/WB_T6 are the refusal arms and matter as much as the green ones: a shortfall ABORTS rather than writing a partial workspace that looks finished, and an abort leaves the filesystem untouched INCLUDING empty directories -- measured, because the first cut created target dirs before the manifest check while printing 'Nothing was written'. Safety stack proven by construction: gather-all-before-writing (a read failure aborts having written nothing), zero-byte-source abort (that is the AIF-110 corruption shape, and writeback is where it would become permanent), CONFIRM required to replace existing files with the replacement list printed first, .__wbak copies of everything replaced, and an oracle re-read plus byte-compare on every landed file. Writes to dbf/wbregress and erases it; requires the mcc_minidb_memo catalog row. Explicit-run until soaked.",
-        false
+        false,
+        false,
+        RegressionValidator::WorkspacePersistenceV1,
+        true // Capture routed operation evidence as well as value markers.
     },
     {
         "WORKSPACE_LOADSHORT",
@@ -730,7 +767,7 @@ constexpr std::array<RegressionSpec, 117> kRegressionSpecs{{
     {
         "INDEX_TXN",
         "migrated\\index_txn_lmdb_maintenance.dts",
-        "SET INDEXTXN transactional in-COMMIT index maintenance: buffered REPLACE/DELETE + COMMIT maintains the live CDX/LMDB index with NO BUILDLMDB. Self-asserting and fixture-free (builds + erases its own throwaway x64 IDXTXN table; never touches students). Scored on ORDERED position = index-truth (T1 commit-maintains, T2 dup-survivor): OFF => .F. (RED), ON => .T. (GREEN). Mode is env-driven (DOTTALK_INDEX_TXN) or runtime SET INDEXTXN; the script does not force the flag. Out of the default suite (mutates the filesystem; explicit run) (AIF-027/023; feeds AIF-041 M1)",
+        "SET INDEXTXN transactional in-COMMIT index maintenance: buffered REPLACE/DELETE + COMMIT maintains the live CDX/LMDB index with NO BUILDLMDB. Self-asserting and fixture-free (builds + erases its own throwaway x64 IDXTXN table; never touches students). Scored on ORDERED position = index-truth (T1 commit-maintains, T2 dup-survivor): OFF => .F. (RED), ON => .T. (GREEN). Default ON since 2026-12-11; DOTTALK_INDEX_TXN=0 or runtime SET INDEXTXN OFF opts out; the script does not force the flag. Out of the default suite (mutates the filesystem; explicit run) (AIF-027/023; feeds AIF-041 M1)",
         false
     },
     {
@@ -903,6 +940,143 @@ constexpr std::array<RegressionSpec, 117> kRegressionSpecs{{
         RegressionValidator::SqlselStoredNullV1
     },
     {
+        "SQLSEL_ORDERBY",
+        "sqlsel_orderby_regression.dts",
+        "Multi-key ORDER BY, typed comparison, Top-N and the single-table index ride (2026-12-10 round; owner card \"Go, typed comparison\"). Fifteen SQLsel row sets are compared IN ORDER with an in-run SQLite oracle over one SANDBOX x64 table and a lookup table: the aggregate path with two keys (alias then name), 1-based ordinals, and a key written as a select item's own text with different spacing; a C field holding digits sorting as TEXT ('10' < '10a' < '9') and case-sensitive ('A' < 'Z' < 'a'); N with negatives; D by its stamp; NULL lowest (first under ASC, last under DESC); Top-N under LIMIT equal to the full stable sort, ties in record order; expression projection with three keys in mixed directions; a two-table join sorted by keys from both sides. With SET ORDER TO TAG AMT active, ORDER BY AMT [DESC] LIMIT n rides the CDX/LMDB tag: backward under DESC with the tie at the cut kept in record order, forward with a WHERE, and unaffected by the area's DESCEND state; a C tag is never ridden (its keys are upper-cased) and neither is a NULLS override. The validator pins three ride lines, two materialized-sort lines for the declined rides, and two refusals (an out-of-range ordinal, a bad direction on the aggregate path). Needs an LMDB build. Self-erasing SANDBOX fixtures; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselOrderByV1
+    },
+    {
+        "SQLSEL_WHERE_SEEK",
+        "sqlsel_where_seek_regression.dts",
+        "Index-driven WHERE for single-table SELECT, UPDATE and DELETE (2026-12-11 round; owner card \"Go, as planned\"). A top-level AND term `field = number` on an N/F/I/B/Y field with an attached, self-maintaining CDX/LMDB tag named after the field reads only the tag's candidates, in record order; the full WHERE still decides every row. Fourteen SQLsel row sets are compared in order with an in-run SQLite oracle over one SANDBOX x64 table with tags ID, GRP, AMT and NAME: a plain equality, an extra AND term narrowing the candidates, the number on the left, a decimal literal (12.5) finding a value stored at scale (12.50), a qualified name, no candidates (COUNT(*) 0), an aggregate over the seek; a C field (seeked since the 2026-12-12 text round); not seeked: an OR, a SET INDEXTXN OFF session; UPDATE and DELETE through the seek, after which the AMT tag finds the new value (the COMMIT maintained it under SET INDEXTXN ON); and inside a SQL transaction a staged update moving a row INTO the key, a staged insert and a staged delete, all seen, then gone after ROLLBACK, then kept after COMMIT with the tag agreeing. The validator pins the access-path lines (seventeen seeks, each key and candidate count). Needs an LMDB build. Self-erasing SANDBOX fixture; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselWhereSeekV1
+    },
+    {
+        "SQLSEL_RANGE_SEEK",
+        "sqlsel_range_seek_regression.dts",
+        "Multi-field and range WHERE seeks (2026-12-11 round; owner card \"Combine single-field tags\"). Every top-level AND term on an N/F/I/B/Y field with its own self-maintaining CDX/LMDB tag contributes a candidate list: `field = number` by seek, `field > / >= / < / <= number` (one or two bounds on one field, number on either side) by an inclusive tag scan; the lists are intersected and read in record order, and the full WHERE still decides every row. A range whose candidates exceed max(1000, records/4) is left to the table scan, as is a range containing 0 (blank keys). Fifteen SQLsel row sets are compared in order with an in-run SQLite oracle over one SANDBOX x64 table with tags ID, GRP, QTY and AMT and one blank QTY: two equalities intersected, equality plus range, a two-bound range, an empty range, the number on the left, two lower bounds on one field, a closed point range, an aggregate over equality plus a decimal range, a negative-only range; not seeked: a range containing 0, an OR; UPDATE and DELETE through a range and an intersection, after which the AMT tag finds the new values; inside a SQL transaction a staged update and insert moving rows INTO the range are seen, then gone after ROLLBACK. The validator pins every access-path line (sixteen seeks). Needs an LMDB build. Self-erasing SANDBOX fixture; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselRangeSeekV1
+    },
+    {
+        "SQLSEL_TEXT_SEEK",
+        "sqlsel_text_seek_regression.dts",
+        "Text, date and IN-list WHERE seeks (2026-12-12 round; owner card \"Go, as planned\"). A top-level AND term `c_field = 'text'` or `c_field IN ('a', ...)` seeks the upper-cased trimmed literal in the field's self-maintaining CDX/LMDB tag, unless the literal parses as a number (SQLSEL compares two number-looking texts numerically) or the tag holds a value key starting with whitespace or a control character (a stored '  ABC' equals 'ABC' but sits under another key; two range reads check this first). `d_field op DATE '...'` (= < <= > >=) and `d_field IN (DATE ...)` seek or scan the YYYYMMDD keys; a range with no lower bound starts at the first key so blank dates stay candidates. `n_field IN (n, ...)` seeks each number by the numeric rules. NOT IN, an ISO text literal on a D field, and an IN holding 0 are not seeked. Seventeen SQLsel row sets are compared in order with an in-run SQLite oracle over two SANDBOX x64 tables: case-folded and trimmed C equality, text IN, numeric IN, D equality, both bounds, D IN, text AND date intersected, SET CASE ON narrowed by the recheck, UPDATE through a C seek, a staged update and insert seen inside a transaction then gone after ROLLBACK; not seeked: a number-looking text, an IN holding 0, an ISO text literal, a tag with a leading-space value. The validator pins every access-path line (fifteen seeks). Needs an LMDB build. Self-erasing SANDBOX fixture; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselTextSeekV1
+    },
+    {
+        "SQLSEL_SEMI_ANTI",
+        "sqlsel_semi_anti_regression.dts",
+        "Correlated EXISTS / NOT EXISTS / IN planning (2026-12-13 semi/anti-join round; owner card \"Go, as planned\"). A correlated subquery is read ONCE per statement, only the inner columns it names when every name is alias-qualified, and its rows are bucketed on EVERY top-level AND term `inner = outer` (up to four), each part keyed by its trimmed upper-cased text and, when it parses, its number; an outer row is offered only its bucket and the full WHERE still decides each candidate, so a bucket may be a superset but never misses a match. EXISTS and NOT EXISTS stop at the first match; a correlated IN still reads every match. A NULL in either side's key never matches. Eleven SQLsel row sets are compared in order with an in-run SQLite oracle over two SANDBOX x64 tables with NULL-able key fields: a two-column key either way round, the FK-check shape with IS NOT NULL guards, an extra inner-only term, two numeric keys, an OR (not hashed), a correlated IN, a one-column key over duplicate parents, SET CASE ON, SELECT * inside EXISTS, an equality beside a cross-table inequality; text keys fold case and trim and number-looking text compares as a number. The validator pins every plan line. Self-erasing SANDBOX fixture; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselSemiAntiV1
+    },
+    {
+        "SQLSEL_JOIN_KEYREAD",
+        "sqlsel_join_keyread_regression.dts",
+        "Multi-join sources read by key (2026-12-13 TPC-E round 4; owner card \"Go, as planned\"). In a join of three or more sources, a stored table of 2,000 or more rows is read through its own single-field self-maintaining CDX/LMDB tag instead of in full when a top-level WHERE AND equality (or the ON of an INNER stage) ties that field to a source read before it and the fewest distinct non-NULL keys over such ties is at most 1,000 (and at most a quarter of the rows): each key is sought, the record numbers are read in ascending order, and the full ON and WHERE still decide every joined row. A source's own pushed-down WHERE terms use the WHERE seek first. Read in full instead: the optional side of a LEFT/RIGHT/FULL join, more than 1,000 keys, a number-looking character key (SQLSEL compares '12' and '0012' as numbers), a character tag holding a leading-space key, a table with a change staged in the open transaction, SET INDEXTXN OFF. Eleven SQLsel row sets are compared in order with an in-run SQLite oracle over three SANDBOX x64 tables (2,400 trades, 2,400 history rows with a NULL key, 5 symbols): a derived driver of 5 ids, a chain of two key reads, duplicate keys, a NULL key skipped, a character key case-folded, the LEFT JOIN optional side, more than 1,000 keys, a number-looking key, SET CASE ON narrowed by the WHERE, a staged change then ROLLBACK. The validator pins every read-by-key and read-by-WHERE-seek line. Needs an LMDB build. Self-erasing SANDBOX fixture; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselJoinKeyreadV1
+    },
+    {
+        "SQLSEL_PREDICATES",
+        "sqlsel_predicates_regression.dts",
+        "TPC-H gaps round A (2026-12-11; owner card \"Go A, OI-080 compares as date\"): the SQL predicate words and aggregate forms SQLSEL lacked. Twenty SQLsel row sets are compared in order with an in-run SQLite oracle over one SANDBOX x64 table: LIKE and NOT LIKE with % and _ (letter case as '='), IN and NOT IN lists including a NULL item (NOT IN (1, NULL) is UNKNOWN for every row), BETWEEN and NOT BETWEEN, a decimal sum in a BETWEEN bound (0.06 + 0.01 keeps a stored 0.07, the TPC-H Q06 lesson), DATE 'YYYY-MM-DD' literals, DATE + INTERVAL n MONTH / DAY, ISO date text against a D field compared as a date (OI-080), EXTRACT(YEAR FROM d) grouped by its alias, COUNT(DISTINCT x) with 12.5 and 12.50 one value, GROUP BY an expression, HAVING against an uncorrelated scalar subquery (Q11), and alias.field in an aggregate whose WHERE has EXISTS (Q04). The parser additions are shared with native FOR clauses. Self-erasing SANDBOX fixture; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselPredicatesV1
+    },
+    {
+        "SQLSEL_JOIN_SUBQUERY",
+        "sqlsel_join_subquery_regression.dts",
+        "TPC-H gaps round B (2026-12-11; owner card \"Fix the slowdown first\", then B): subquery predicates over a JOINED outer query. The WHERE is split at top-level AND; plain conditions run in the join as before, and the subquery conditions are decided per joined row by the single-table evaluator. An uncorrelated col [NOT] IN (SELECT ...) whose answer is numeric, NULL-free and at most 256 values runs once and becomes a literal list filtered before the join. A correlated scalar aggregate (AVG, MIN, SUM, COUNT, also inside an expression such as 10 * SUM(...)) correlated only by <inner column> = <outer column> runs once, grouped by the inner columns, and each outer row looks its value up (a missing group is NULL, or 0 for COUNT). Fourteen SQLsel row sets over three SANDBOX x64 tables are compared in order with an in-run SQLite oracle: IN and NOT IN (numeric, character, and an answer holding NULL, where NOT IN is UNKNOWN), correlated EXISTS and NOT EXISTS (Q21 shape), correlated AVG (Q17), MIN over a joined subquery (Q02), COUNT with an empty group, SUM with a factor (Q20 inner), an aggregate over a three-table join with IN ... GROUP BY ... HAVING (Q18), a nested IN with a correlated SUM inside (Q20), a top-level OR, and DISTINCT. The validator pins seven IN lists run once (four before the re-profile round of 2026-12-11, which runs character answers, answers holding NULL and nested single-table IN subqueries once too; see SQLSEL_SUBQUERY_FILTER) and five grouped plans. Self-erasing SANDBOX fixtures; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselJoinSubqueryV1
+    },
+    {
+        "SQLSEL_DERIVED",
+        "sqlsel_derived_regression.dts",
+        "TPC-H gaps round C (2026-12-11; owner card \"Go C as planned\"): derived tables and non-recursive WITH names. A FROM (SELECT ...) [AS] alias [(columns)] and each WITH name [(columns)] AS (SELECT ...) run ONCE per statement and are kept in memory with their typed columns (no temporary file); the statement then reads them by name, alone (WHERE, COUNT(*), DISTINCT, ORDER BY, LIMIT, GROUP BY over them) or as join inputs (hash buckets and pushdown apply; index seeks do not). A WITH name is visible to the whole statement, subqueries included, and a later WITH name may read an earlier one. A computed numeric column keeps the decimals its values show, so SUM over it is exact (TPC-H Q07/Q09). Also pinned: alias.field inside an expression over one table (TPC-H Q22) and a two-table LEFT JOIN whose ON is an equality AND another condition, now bucketed on the equality (TPC-H Q13: 40 s to 0.1 s at SF 0.01). Fourteen SQLsel row sets over three SANDBOX x64 tables are compared in order with an in-run SQLite oracle (the SQLite side only formats: arm 2 names columns with AS, money prints with printf %.2f and a computed sum with %.6f, and arm 7 maps NULL to <UNMATCHED>). Three refusals: WITH RECURSIVE, LATERAL, and a derived table without an alias. Self-erasing SANDBOX fixtures; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselDerivedV1
+    },
+    {
+        "SQLSEL_COMMA_JOIN",
+        "sqlsel_comma_join_regression.dts",
+        "TPC-DS gaps round 1 (2026-12-11; owner card \"Structural check, 2-round tag\"): comma joins and the early structural check. FROM a, b, c WHERE ... is rewritten to INNER JOINs: a WHERE term of the form column = column between two FROM items becomes their join condition (qualified, so the join buckets on it); every other term, single-table filters included, stays where it was, and the full WHERE still decides every row. Items are taken plain tables first in FROM order, each next item being the first one an equality reaches; an item with no equality at all joins ON 1 = 1, a true cross product as SQL defines it, and prints one line with the row combinations. A comma item may be a WITH name, a derived table or a JOIN chain of its own. Before any WITH body or derived table runs, a WHERE the expression compiler cannot parse and GROUP BY ROLLUP / CUBE / GROUPING SETS are refused with nothing evaluated (TPC-DS refusals fell from a mean of seconds to milliseconds). LEFT / RIGHT / FULL OUTER JOIN is read as LEFT / RIGHT / FULL JOIN (OUTER is a noise word). Twelve SQLsel row sets over four SANDBOX x64 tables are compared in order with an in-run SQLite oracle: aliases, unqualified unique names, three and four items listed out of join order, an intentional cross product (no WHERE), a cross product narrowed by a non-equality, a reversed parenthesized equality with an OR, a LEFT JOIN chain as an item (also spelled LEFT OUTER JOIN with a parenthesized ON, no aliases), a WITH name and a derived table as items, and COUNT(*). Three refusals: a WHERE that does not compile (its WITH body never runs), GROUP BY CUBE (GROUP BY ROLLUP until TPC-DS round 2, which runs it), and RIGHT JOIN inside a comma item. Self-erasing SANDBOX fixtures; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselCommaJoinV1
+    },
+    {
+        "SQLSEL_SUBQUERY_FILTER",
+        "sqlsel_subquery_filter_regression.dts",
+        "Re-profile round (2026-12-11; owner card \"Go, as planned\"): an UNCORRELATED subquery in a top-level AND term of the WHERE runs once before the statement and its answer is written into the WHERE as literals: col [NOT] IN (SELECT ...) becomes an IN list (number, text or date answer, at most 1,024 values, same kind as the column), col <op> (SELECT ...) and a numeric answer inside arithmetic become the value. The plain compiled predicate, WHERE pushdown below the joins, folding and index seeks then all see it (TPC-DS Q58: a date subquery tested on 27,608 joined rows now filters date_dim to 7 rows first). SQL's NULL rules are kept: NOT IN over an answer holding NULL keeps no row, IN skips the NULL, a NULL left value is UNKNOWN, an empty IN keeps no row and an empty NOT IN every row, a NULL scalar answer keeps no row. Correlated subqueries, WHERE clauses with a top-level OR, scalar answers of more than one row and mixed kinds keep the per-row path and its refusals. Also pinned: an IN list whose items are all numbers or dates is looked up in a set, not walked, and a two-table join whose WHERE filters the smaller inner side reads it once instead of seeking per outer row (TPC-H Q17). Sixteen SQLsel row sets over five SANDBOX x64 tables are compared in order with an in-run SQLite oracle; two refusals. Self-erasing SANDBOX fixtures; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselSubqueryFilterV1
+    },
+    {
+        "SQLSEL_SUBQUERY_BOOL",
+        "sqlsel_subquery_bool_regression.dts",
+        "OI-078 (2026-12-11, owner go): a subquery predicate combined with other conditions by AND, OR, NOT and parentheses in a single-table WHERE. The WHERE is split at top-level OR, then AND (outside quotes and parentheses; the AND of BETWEEN is not a split point), each leaf being one subquery predicate or a plain condition, combined with SQL three-valued logic, plain leaves first. Ten SQLsel row sets over correlated EXISTS / NOT EXISTS / IN subqueries are compared in order with an in-run SQLite oracle: EXISTS AND NOT EXISTS (the pseudo-SAP Q06 shape, also as COUNT(*)), plain AND subquery in both orders, IN OR plain, NOT ( ... ) over a group, a three-way AND led by NOT EXISTS, 'A AND B' inside quotes, a parenthesized OR inside AND, two NOT EXISTS joined by OR, and (hash semi-join, 2026-12-11) a correlated EXISTS keyed on a C field where '=' folds case. Self-erasing SANDBOX fixtures; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselSubqueryBoolV1
+    },
+    {
+        "SQLSEL_DS_ROUND2",
+        "sqlsel_ds_round2_regression.dts",
+        "TPC-DS gaps round 2 (2026-12-11; owner card \"Go, as planned\"): CAST(x AS DATE / DECIMAL(p,s) / INT and the other integer names / DOUBLE / VARCHAR ...) in any expression (DATE over an ISO literal is a date; DECIMAL rounds to its scale and INT to a whole number, half away from zero; the text types pass the value through; any other type is refused), SUBSTRING as SUBSTR, quoted select aliases (AS \"two words\"), * and alias.* beside other select items, GROUP BY ROLLUP (a, b) with fixed columns before it (each level runs as its own GROUP BY, rolled-up columns are NULL, GROUPING(col) is 1 where col is rolled up, also in ORDER BY), ORDER BY a column under its select alias or a column the select list does not carry, NULL AS col in a grouped list, uncorrelated scalar subqueries in the select list run once, a correlated EXISTS over a comma join, STDDEV_SAMP / STDDEV / VAR_SAMP / VARIANCE, and a LEFT JOIN on two unqualified ON conditions in parentheses (now hashed). Sixteen SQLsel row sets over three SANDBOX x64 tables are compared in order with an in-run SQLite oracle (SQLite has no ROLLUP or STDDEV, so the oracle text writes them out; computed numeric columns print six decimals, so the oracle uses printf). The validator pins three ROLLUP runs and one select-list scalar run. Three refusals: GROUP BY CUBE, GROUP BY GROUPING SETS, CAST to an unknown type. Self-erasing SANDBOX fixtures; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselDsRound2V1
+    },
+    {
+        "SQLSEL_WINDOW",
+        "sqlsel_window_regression.dts",
+        "TPC-DS gaps round 3 (2026-12-12; owner card \"Go, as planned\"): window functions. RANK, DENSE_RANK, ROW_NUMBER, and SUM / AVG / MIN / MAX / COUNT with OVER ([PARTITION BY ...] [ORDER BY ...]) and the default frame (with ORDER BY, the partition start through the current row and its peers) or ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW. A window runs after WHERE, GROUP BY / ROLLUP and HAVING: its argument, partition and order expressions are hidden columns of an inner statement (so SUM(SUM(x)) OVER reads the grouped sum and GROUPING() works under ROLLUP), the inner result is kept in memory, one pass per window writes its column, and the outer statement applies ORDER BY and LIMIT. Also pinned: a single RIGHT / FULL JOIN with a WITH name or derived table (unmatched rows of both sides kept), parenthesized set-operation operands as a derived table, a numeric factor outside a correlated scalar subquery, ORDER BY a position over a join, and 'alias. column' with a space. Sixteen SQLsel row sets over two SANDBOX x64 tables are compared in order with an in-run SQLite oracle. The validator pins twelve window runs and one ROLLUP run. Three refusals: LAG, a sliding ROWS frame, a window in WHERE. Self-erasing SANDBOX fixtures; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselWindowV1
+    },
+    {
+        "SQLSEL_SET_HASH",
+        "sqlsel_set_hash_regression.dts",
+        "TPC-DS-derived speed round (2026-12-12; owner card \"Go, as planned\"): UNION, INTERSECT, EXCEPT and SELECT DISTINCT keep one hashed key per row instead of comparing every row with every row, and GROUP BY ROLLUP runs its FROM / WHERE / joins once into an in-memory relation that every grouping level reads. The key must agree with the old row equality: numbers written with different decimals (1.50 and 1.5) are one value, text of different field widths is one value, NULLs from an outer join are one value. Also pinned: a UNION inside WITH then INTERSECT over it, ROLLUP over a join, over a self-join whose two sides share column names, with HAVING and GROUPING() in ORDER BY, with an uncorrelated subquery item, and the per-level fallback when an unlabeled aggregate names a qualified column. Fourteen SQLsel row sets over two SANDBOX x64 tables are compared in order with an in-run SQLite oracle (SQLite has no ROLLUP, so the oracle writes its levels as UNION ALL). The validator pins four run-once ROLLUP sources and one per-level fallback. Self-erasing SANDBOX fixtures; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselSetHashV1
+    },
+    {
+        "SQLSEL_QUALIFIER",
+        "sqlsel_qualifier_regression.dts",
+        "A column qualifier must name the FROM table (2026-12-12; owner \"yes\" on the fix for ODBC probe select.alias-qualified-wrong-table). Over one table a qualifier is that table's alias (given with or without AS) or its own name, and nothing else. TPC-H gaps round A (Q04) let alias.field resolve in a single-table source whose columns carry no qualifier but never looked at the qualifier, so SELECT zzz.CUST_ID Col1005 FROM customers Tbl1002 ran and returned the column, and zzz.CUST_ID + 1 printed 1 on every row. Six SQLsel row sets over one SANDBOX x64 table are compared in order with an in-run SQLite oracle: the alias without AS (SQL Server's linked-server shape), the table name beside an alias, the alias in an expression and a function, in GROUP BY / ORDER BY / an aggregate argument, the TPC-H Q04 shape (aggregate with a correlated EXISTS), and the table name in an aggregate with no alias. Ten refusals, one per path a wrong qualifier can take, each graded inside its own marker block (refused, and no row printed): plain select, alias without AS, with AS, inside an expression, inside a function, as an aggregate argument, a GROUP BY item, an ORDER BY key over an aggregate, the Q04 shape, and a join. Self-erasing SANDBOX fixture; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselQualifierV1
+    },
+    {
+        "EXPR_UNKNOWN_NAME",
+        "expr_unknown_name_regression.dts",
+        "A name that is not a field refuses before any row is read (2026-12-12; owner card \"A + B + C\": the shared evaluator, SQLSEL and native FOR/SUM). The shared evaluator got \"no number\" both for a blank field and for a name the row does not have, and arithmetic read both as 0: SQLSEL SELECT NOSUCH + 1 printed 1 on every row, WHERE NOSUCH + 1 > 0 kept every row, COUNT FOR NOSUCH + 1 > 0 counted every row, SUM NOSUCH + 1 summed 1 per row, and DELETE FOR NOSUCH + 1 > 0 deleted every row. A plain comparison failed per row, but native FOR read that as no match, so COUNT FOR NOSUCH > 0 printed 0 with no message. VFP refuses these when it resolves the name (error 12; SQL error 1806), on an empty table too. Two SQLsel row sets are compared in order with an in-run SQLite oracle (a blank N field still reads as 0 in arithmetic; CASE, a function and IN over real fields). Fifteen refusals, each graded inside its own marker block (the refusal printed, no row printed): SQLSEL projection, WHERE, an aggregate argument, unary minus, CASE, an empty table (projection and WHERE), a join (refused per row), and native COUNT FOR (arithmetic and plain comparison), LOCATE, LIST, SUM, SUM ... FOR and DELETE FOR. Five counterweights pin exact native answers over real names: COUNT FOR on a blank N plus 1, RECNO() + 1, SUM of an expression, LOCATE, and no row deleted by the refused DELETE. Self-erasing SANDBOX fixtures; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::ExprUnknownNameV1,
+        true    // "Command error:", COUNT and LOCATE print on the routed channel
+    },
+    {
         "SQLSEL_DML_NULL",
         "sqlsel_dml_null_regression.dts",
         "AIF-169 P3b (owner 2026-11-29, \"approved\"): SQLSEL INSERT and UPDATE write SQL NULL through the house table buffer and the TBJ write-ahead journal. INSERT ... NULL and a COMPUTED NULL store NULL in a field declared NULL; R2: a nullable column an INSERT does not name is NULL, a NOT NULL one stays blank; a blank stays a blank (R3). UPDATE of a NULL cell to a value reads back as the value -- before P3b, COMMIT applied a buffered value with DbArea::set(), which never cleared the null bit, so it read back NULL. Inside one transaction a NULL then a value ends as the value, an UPDATE of a row INSERTed in the same transaction lands on it, ROLLBACK discards staged NULLs and COMMIT closes the WAL. Six marked SQLsel row sets are compared with an in-run SQLite oracle, four of them read again after CLOSE ALL and a fresh USE, over one x64 and one VFP SANDBOX table; three native LOCATE FOR ISNULL() markers check the bits on disk. Two corrective refusals: NULL into a field not declared NULL, by INSERT and by UPDATE. Crash recovery of a NULL (TBJ3) is graded by the ctest dottalkpp_journal_version_gate_test, arms N0-N6. Explicit-run pending soak.",
@@ -921,7 +1095,7 @@ constexpr std::array<RegressionSpec, 117> kRegressionSpecs{{
     {
         "SQLSEL_SUBQUERIES",
         "sqlsel_subquery_regression.dts",
-        "SQLsel P4.7 (AIF-074): typed uncorrelated and correlated scalar, IN, NOT IN, EXISTS, and NOT EXISTS subqueries over single-table outer scopes, including double-NOT-EXISTS relational division. Seven marked SQLsel row sets are compared with an in-run SQLite oracle. The validator pins one-evaluation caching for uncorrelated subqueries, per-outer-row correlated evaluation counts, three cursor restorations, typed IN mismatch and scalar cardinality refusals, and the explicit joined-outer boundary. Self-erasing SANDBOX fixtures. Explicit-run pending mutation proof, independent review, and soak.",
+        "SQLsel P4.7 (AIF-074): typed uncorrelated and correlated scalar, IN, NOT IN, EXISTS, and NOT EXISTS subqueries over single-table outer scopes, including double-NOT-EXISTS relational division. Seven marked SQLsel row sets are compared with an in-run SQLite oracle. The validator pins one-evaluation caching for uncorrelated subqueries, per-outer-row correlated evaluation counts, three cursor restorations, typed IN mismatch and scalar cardinality refusals, and the correlated-aggregate boundary (only <inner column> = <outer column> may correlate an aggregate; until 2026-12-11 this arm was the joined-outer refusal, which TPC-H gaps round B lifted and SQLSEL_JOIN_SUBQUERY now covers). Self-erasing SANDBOX fixtures. Explicit-run pending mutation proof, independent review, and soak.",
         false,
         false,
         RegressionValidator::SqlselSubqueriesV1
@@ -1218,6 +1392,17 @@ constexpr std::array<RegressionSpec, 117> kRegressionSpecs{{
         RegressionValidator::OdbcDriverV1,
         true, // the spec's own markers print through the routed channel
         true  // needs a `!` shell-out; see ActingIdentityBracket
+    }
+    ,
+    {
+        "MOODLERO",
+        "moodlero_regression.dts",
+        "THE MOODLE READ-ONLY REGRESSION (AIF-197, ruling M-k: opt-in, against the local moodle-docker sandbox). OPT-IN: with DOTTALK_MOODLE_TEST_SITE unset it reports UNMEASURED and does not run, and the same when the build has no MOODLE (non-DEVELOPMENT products), when DOTTALK_ALLOW_HOST_COMMANDS/DOTTALK_ALLOW_NETWORK are off, or when the acting member may not use MOODLE's network verbs (AI members never may). Those refusals are correct behavior, so none of them is a FAIL. WHEN IT RUNS, the runner first sets X64BASE_MOODLE_SITE to the test site for this process (so the operator's saved site is not changed), deletes that site's old MDL* tables and checks they are gone (a table from an earlier run cannot grade: PKDURABLE's lesson), prints a sentinel the validator requires, and points the DBF slot at the table directory so the script's bare USE lines open this run's tables; both are put back afterwards. The script proves three refusals that send nothing (a _view_ function name, plain http to a non-loopback host, a token typed on the command line), runs PROBE and PULL (5 of 5 steps), then reads the claims back FROM THE TABLES: MDLSITE one row as lti_student1, MDLCOURSE has LTI101, MDLASSIGN has Lab 1 out of 100, MDLGRADE has the assign row at 87. The test site must be the seeded sandbox (labtalk/lti/sandbox/moodle_sandbox.sh up, seed, ws-token). Every MDLRO_ marker must print and read .T.; a missing marker is counted apart from a red one. NOT CLAIMED: CONTENTS, SUBMISSION and CALENDAR values, DPAPI tokens (Windows), and writes to Moodle (there are none). EXPLICIT-RUN. Writes only the test site's MDL* tables under DATA/lms/moodle. Mints no catalog rows.",
+        false,
+        false,
+        RegressionValidator::MoodleReadOnlyV1,
+        true, // MOODLE prints with std::cout; markers through the routed channel
+        false // no shell-out; MOODLE refuses AI members, so no identity is assumed
     }
     ,
     {
@@ -1561,7 +1746,7 @@ const RegressionGroup kRegressionGroups[] = {
      "INDEX_X32 INDEX_X64 X64_METRICS SQLSEL_BUFFER_VIS NULLASSERT VARCHARRESET",
      "x32/x64 index fixtures and SQL buffer fixtures; no child processes."},
     {"SQL_QUERY", "mode routing -> select -> joins -> equivalent execution paths",
-     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
+     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_TEXT_SEEK SQLSEL_SEMI_ANTI SQLSEL_JOIN_KEYREAD SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_COMMA_JOIN SQLSEL_SUBQUERY_FILTER SQLSEL_SUBQUERY_BOOL SQLSEL_DS_ROUND2 SQLSEL_WINDOW SQLSEL_SET_HASH SQLSEL_QUALIFIER EXPR_UNKNOWN_NAME SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
      "SQL scripts create SANDBOX fixtures; SQLite oracle supplied by the engine."},
     {"SQL_DML", "SQL mutations -> transactions -> index maintenance -> read visibility",
      "SQLSEL_DML SQLSEL_BUFFER_VIS INDEX_X64 NULLASSERT",
@@ -2774,7 +2959,9 @@ bool validate_sqlsel_select_oracle(const std::string& transcript)
         "SQLSEL: ORDER BY field 'NOSUCHFIELD' is not in SQLSTU.",
         "SQLSEL: ORDER BY direction must be ASC or DESC (got 'SIDEWAYS').",
         "SQLSEL: ORDER BY does not apply to COUNT(*).",
-        "SQLSEL: predicate evaluation failed: unknown field 'NOSUCH'",
+        // Unknown-name fix B (2026-12-12): refused at plan time now, before
+        // any row is read, so an empty table refuses too.
+        "SQLSEL: column 'NOSUCH' was not found in SQLSTU.",
         "SQLSEL: predicate evaluation failed: incompatible field/literal types in comparison"
     }};
     static const std::string limit_report = "SQLSEL: LIMIT reached;";
@@ -3270,6 +3457,722 @@ bool validate_sqlsel_stored_null(const std::string& transcript)
     return true;
 }
 
+// Multi-key ORDER BY round (2026-12-10, owner card "Go, typed comparison").
+// Every pair is ORDERED: the order is the claim.
+bool validate_sqlsel_orderby(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 15> pairs{{
+        {"OB-S01", "OB-O01", false},  // aggregate: alias then name, both DESC
+        {"OB-S02", "OB-O02", false},  // aggregate: 1-based ordinals
+        {"OB-S03", "OB-O03", false},  // aggregate: key = a select item's text, spaced differently; Top-N
+        {"OB-S04", "OB-O04", false},  // C holding digits sorts as text, case-sensitive
+        {"OB-S05", "OB-O05", false},  // Top-N under DESC: negatives, NULL last, tie in record order
+        {"OB-S06", "OB-O06", false},  // Top-N under ASC: NULLs first
+        {"OB-S07", "OB-O07", false},  // expression projection: three keys, mixed directions
+        {"OB-S08", "OB-O08", false},  // expression projection: ordinals, Top-N
+        {"OB-S09", "OB-O09", false},  // D by its stamp, second key breaks ties
+        {"OB-S10", "OB-O10", false},  // join: keys from both tables, Top-N
+        {"OB-S11", "OB-O11", false},  // index ride backward, tie at the cut in record order
+        {"OB-S12", "OB-O12", false},  // index ride forward with a WHERE
+        {"OB-S13", "OB-O13", false},  // index ride ignores the area's DESCEND state
+        {"OB-S14", "OB-O14", false},  // a C tag is not ridden
+        {"OB-S15", "OB-O15", false},  // a NULLS override is not ridden
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_ORDERBY", pairs)) return false;
+    struct Exact { const char* fragment; std::size_t count; };
+    static constexpr std::array<Exact, 7> lines{{
+        {"SQLSEL: ORDER BY AMT DESC -- index ride on tag AMT (backward), 3 row(s) read for LIMIT 3; no sort.", 1},
+        {"SQLSEL: ORDER BY AMT ASC -- index ride on tag AMT (forward), 3 row(s) read for LIMIT 2; no sort.", 1},
+        {"SQLSEL: ORDER BY AMT ASC -- index ride on tag AMT (forward), 3 row(s) read for LIMIT 3; no sort.", 1},
+        {"SQLSEL: ORDER BY CODE ASC -- materialized sort over 8 matching row(s).", 2},
+        {"SQLSEL: ORDER BY AMT ASC NULLS LAST -- materialized sort over 8 matching row(s).", 1},
+        {"SQLSEL: ORDER BY position 9 is out of range (the select list has 2 column(s)).", 1},
+        {"SQLSEL: ORDER BY direction must be ASC or DESC (got 'SIDEWAYS').", 1},
+    }};
+    for (const Exact& line : lines) {
+        const std::size_t got = transcript_count(transcript, line.fragment);
+        if (got != line.count) {
+            std::cout << "SQLSEL_ORDERBY: FAIL -- expected " << line.count << " line(s) '"
+                      << line.fragment << "'; got " << got << ".\n";
+            return false;
+        }
+    }
+    const std::size_t rides = transcript_count(transcript, "-- index ride on tag");
+    if (rides != 3) {
+        std::cout << "SQLSEL_ORDERBY: FAIL -- expected 3 index rides; got " << rides << ".\n";
+        return false;
+    }
+    std::cout << "SQLSEL_ORDERBY: PASS -- 15/15 ordered row sets equal SQLite; 3 index rides, "
+                 "2 declined rides, 2 refusals.\n";
+    return true;
+}
+
+// Index-driven WHERE round (2026-12-11, owner card "Go, as planned").
+// Every pair is ORDERED: rows read through a seek must come in record order.
+bool validate_sqlsel_where_seek(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 14> pairs{{
+        {"WS-S01", "WS-O01", false},  // equality on a tagged N field
+        {"WS-S02", "WS-O02", false},  // GRP = 2 AND AMT > 9: two tags intersected
+        {"WS-S03", "WS-O03", false},  // number on the left; 12.5 finds 12.50
+        {"WS-S04", "WS-O04", false},  // qualified name
+        {"WS-S05", "WS-O05", false},  // no candidates: COUNT(*) 0
+        {"WS-S06", "WS-O06", false},  // aggregate over the seek
+        {"WS-S07", "WS-O07", false},  // C field: seeked since the 2026-12-12 text round
+        {"WS-S08", "WS-O08", false},  // OR: not seeked
+        {"WS-S09", "WS-O09", false},  // after UPDATE through the seek
+        {"WS-S10", "WS-O10", false},  // the AMT tag followed the UPDATE
+        {"WS-S11", "WS-O11", false},  // staged update/insert/delete seen inside the transaction
+        {"WS-S12", "WS-O12", false},  // after ROLLBACK
+        {"WS-S13", "WS-O13", false},  // after COMMIT the tag agrees
+        {"WS-S14", "WS-O14", false},  // SET INDEXTXN OFF: not seeked, same rows
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_WHERE_SEEK", pairs)) return false;
+    struct Exact { const char* fragment; std::size_t count; };
+    static constexpr std::array<Exact, 10> lines{{
+        {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=2, candidates=4).", 4},
+        // WS-S07 since the 2026-12-12 text round: a C equality seeks the upper-cased key.
+        {"SQLSEL: WHERE access path -- CDX seek (tag=NAME, key='six', candidates=1).", 1},
+        // WS-S02 since the 2026-12-11 range round: GRP's list intersected with AMT > 9.
+        {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=2; tag=AMT, range=>9, candidates=3).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=AMT, key=12.5, candidates=3).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=3, candidates=2).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=9, candidates=0).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=1, candidates=2).", 2},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=AMT, key=13.5, candidates=1).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=2, candidates=5).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=ID, key=", 5},
+    }};
+    for (const Exact& line : lines) {
+        const std::size_t got = transcript_count(transcript, line.fragment);
+        if (got != line.count) {
+            std::cout << "SQLSEL_WHERE_SEEK: FAIL -- expected " << line.count << " line(s) '"
+                      << line.fragment << "'; got " << got << ".\n";
+            return false;
+        }
+    }
+    const std::size_t seeks = transcript_count(transcript, "SQLSEL: WHERE access path -- CDX seek");
+    if (seeks != 18) {
+        std::cout << "SQLSEL_WHERE_SEEK: FAIL -- expected 18 seeks; got " << seeks << ".\n";
+        return false;
+    }
+    std::cout << "SQLSEL_WHERE_SEEK: PASS -- 14/14 ordered row sets equal SQLite; 18 seeks, "
+                 "2 statements not seeked.\n";
+    return true;
+}
+
+// Multi-field and range WHERE seeks (2026-12-11, owner card "Combine single-field tags").
+// Every pair is ORDERED: rows read through a seek must come in record order.
+bool validate_sqlsel_range_seek(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 15> pairs{{
+        {"RS-S01", "RS-O01", false},  // GRP = 2 AND QTY = 5: two equality lists intersected
+        {"RS-S02", "RS-O02", false},  // equality AND range
+        {"RS-S03", "RS-O03", false},  // two bounds on one field
+        {"RS-S04", "RS-O04", false},  // empty range
+        {"RS-S05", "RS-O05", false},  // QTY < 5 contains 0 (blank keys): not seeked
+        {"RS-S06", "RS-O06", false},  // number on the left
+        {"RS-S07", "RS-O07", false},  // two lower bounds: the tighter one wins
+        {"RS-S08", "RS-O08", false},  // closed point range
+        {"RS-S09", "RS-O09", false},  // COUNT(*) over equality AND decimal range
+        {"RS-S10", "RS-O10", false},  // OR: not seeked
+        {"RS-S11", "RS-O11", false},  // negative-only range; blank row dropped by the recheck
+        {"RS-S12", "RS-O12", false},  // after UPDATE through a range: AMT tag followed
+        {"RS-S13", "RS-O13", false},  // after DELETE through an intersection
+        {"RS-S14", "RS-O14", false},  // staged update + insert seen inside the transaction
+        {"RS-S15", "RS-O15", false},  // after ROLLBACK
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_RANGE_SEEK", pairs)) return false;
+    struct Exact { const char* fragment; std::size_t count; };
+    static constexpr std::array<Exact, 14> lines{{
+        {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=2; tag=QTY, key=5, candidates=2).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=2; tag=QTY, range=>3, candidates=4).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=QTY, range=>=3 <8, candidates=8).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=QTY, range=>100, candidates=0).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=QTY, range=>5, candidates=7).", 2},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=QTY, range=>=5 <=5, candidates=3).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=1; tag=AMT, range=>=10, candidates=2).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=QTY, range=<0, candidates=1).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=QTY, range=>=6 <=7, candidates=2).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=3; tag=QTY, range=>5, candidates=3).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=AMT, range=>20, candidates=4).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=3, candidates=1).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=ID, key=1, candidates=1).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=QTY, range=>40, candidates=0).", 2},
+    }};
+    for (const Exact& line : lines) {
+        const std::size_t got = transcript_count(transcript, line.fragment);
+        if (got != line.count) {
+            std::cout << "SQLSEL_RANGE_SEEK: FAIL -- expected " << line.count << " line(s) '"
+                      << line.fragment << "'; got " << got << ".\n";
+            return false;
+        }
+    }
+    const std::size_t seeks = transcript_count(transcript, "SQLSEL: WHERE access path -- CDX seek");
+    if (seeks != 16) {
+        std::cout << "SQLSEL_RANGE_SEEK: FAIL -- expected 16 seeks; got " << seeks << ".\n";
+        return false;
+    }
+    std::cout << "SQLSEL_RANGE_SEEK: PASS -- 15/15 ordered row sets equal SQLite; 16 seeks, "
+                 "2 statements not seeked.\n";
+    return true;
+}
+
+// Text, date and IN-list WHERE seeks (2026-12-12, owner card "Go, as planned").
+bool validate_sqlsel_text_seek(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 17> pairs{{
+        {"TX-S01", "TX-O01", false},  // C equality, case folded
+        {"TX-S02", "TX-O02", false},  // a literal with spaces is trimmed
+        {"TX-S03", "TX-O03", false},  // number-looking text: not seeked ('12' = '0012')
+        {"TX-S04", "TX-O04", false},  // text IN
+        {"TX-S05", "TX-O05", false},  // numeric IN, a duplicate and a missing value
+        {"TX-S06", "TX-O06", false},  // IN holding 0: not seeked
+        {"TX-S07", "TX-O07", false},  // D equality
+        {"TX-S08", "TX-O08", false},  // D lower bound
+        {"TX-S09", "TX-O09", false},  // D upper bound: the blank date decided by the WHERE
+        {"TX-S10", "TX-O10", false},  // D IN
+        {"TX-S11", "TX-O11", false},  // ISO text literal on D: not seeked
+        {"TX-S12", "TX-O12", false},  // text AND date intersected
+        {"TX-S13", "TX-O13", false},  // SET CASE ON: the WHERE narrows the seek's candidates
+        {"TX-S14", "TX-O14", false},  // after UPDATE through a C seek
+        {"TX-S15", "TX-O15", false},  // staged update + insert seen inside the transaction
+        {"TX-S16", "TX-O16", false},  // after ROLLBACK
+        {"TX-S17", "TX-O17", false},  // a leading-space value in the tag: not seeked
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_TEXT_SEEK", pairs)) return false;
+    struct Exact { const char* fragment; std::size_t count; };
+    static constexpr std::array<Exact, 14> lines{{
+        {"SQLSEL: WHERE access path -- CDX seek (tag=CODE, key='abc', candidates=3).", 2},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=CODE, key='xyz', candidates=1).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=CODE, in=3 key(s), candidates=4).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=ID, in=3 key(s), candidates=2).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=DAY, key=20260105, candidates=2).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=DAY, range=>=20260105, candidates=4).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=DAY, range=<20260104, candidates=4).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=DAY, in=2 key(s), candidates=2).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=CODE, key='ABC'; tag=DAY, range=>20260102, candidates=2).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=CODE, key='zzz', candidates=1).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=9, candidates=1).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=ID, key=1, candidates=1).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=CODE, key='QQQ', candidates=0).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=CODE, key='qqq', candidates=0).", 1},
+    }};
+    for (const Exact& line : lines) {
+        const std::size_t got = transcript_count(transcript, line.fragment);
+        if (got != line.count) {
+            std::cout << "SQLSEL_TEXT_SEEK: FAIL -- expected " << line.count << " line(s) '"
+                      << line.fragment << "'; got " << got << ".\n";
+            return false;
+        }
+    }
+    const std::size_t seeks = transcript_count(transcript, "SQLSEL: WHERE access path -- CDX seek");
+    if (seeks != 15) {
+        std::cout << "SQLSEL_TEXT_SEEK: FAIL -- expected 15 seeks; got " << seeks << ".\n";
+        return false;
+    }
+    std::cout << "SQLSEL_TEXT_SEEK: PASS -- 17/17 ordered row sets equal SQLite; 15 seeks, "
+                 "4 statements not seeked.\n";
+    return true;
+}
+
+// Semi/anti-join round (2026-12-13): correlated EXISTS / NOT EXISTS / IN plans.
+bool validate_sqlsel_semi_anti(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 11> pairs{{
+        {"SA-S01", "SA-O01", false},  // NOT EXISTS, two-column key
+        {"SA-S02", "SA-O02", false},  // EXISTS, the key written the other way round
+        {"SA-S03", "SA-O03", false},  // FK-check shape: IS NOT NULL guards + NOT EXISTS
+        {"SA-S04", "SA-O04", false},  // an extra inner-only term
+        {"SA-S05", "SA-O05", false},  // two numeric keys
+        {"SA-S06", "SA-O06", false},  // an OR: not hashed
+        {"SA-S07", "SA-O07", false},  // a correlated IN reads every match
+        {"SA-S08", "SA-O08", false},  // NOT EXISTS, one key, duplicate parents
+        {"SA-S09", "SA-O09", false},  // SET CASE ON
+        {"SA-S10", "SA-O10", false},  // SELECT * inside EXISTS
+        {"SA-S11", "SA-O11", false},  // an equality beside a cross-table inequality
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_SEMI_ANTI", pairs)) return false;
+    struct Exact { const char* fragment; std::size_t count; };
+    static constexpr std::array<Exact, 7> lines{{
+        {"SQLSEL: correlated subquery read once -- 7 row(s), 2 column(s), hashed on 2 key(s), first match.", 5},
+        {"SQLSEL: correlated subquery read once -- 7 row(s), 3 column(s), hashed on 2 key(s), first match.", 2},
+        {"SQLSEL: correlated subquery read once -- 7 row(s), 2 column(s), not hashed, first match.", 1},
+        {"SQLSEL: correlated subquery read once -- 7 row(s), 2 column(s), hashed on 1 key(s).", 1},
+        {"SQLSEL: correlated subquery read once -- 7 row(s), 1 column(s), hashed on 1 key(s), first match.", 1},
+        {"SQLSEL: correlated subquery read once -- 7 row(s), 2 column(s), hashed on 1 key(s), first match.", 1},
+        {"SQLSEL: correlated subquery read once --", 11},
+    }};
+    for (const Exact& line : lines) {
+        const std::size_t got = transcript_count(transcript, line.fragment);
+        if (got != line.count) {
+            std::cout << "SQLSEL_SEMI_ANTI: FAIL -- expected " << line.count << " line(s) '"
+                      << line.fragment << "'; got " << got << ".\n";
+            return false;
+        }
+    }
+    std::cout << "SQLSEL_SEMI_ANTI: PASS -- 11/11 ordered row sets equal SQLite; 10 plans hashed "
+                 "(7 on two keys), 1 OR not hashed, 10 stop at the first match.\n";
+    return true;
+}
+
+// TPC-E round 4 (2026-12-13): multi-join sources read by key.
+bool validate_sqlsel_join_keyread(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 11> pairs{{
+        {"KR-S01", "KR-O01", false},  // derived driver of 5 ids, chain of two key reads
+        {"KR-S02", "KR-O02", false},  // WHERE seek, then a key read
+        {"KR-S03", "KR-O03", false},  // INNER JOIN ON, duplicate history keys
+        {"KR-S04", "KR-O04", false},  // LEFT JOIN: optional side read in full
+        {"KR-S05", "KR-O05", false},  // more than 1,000 keys: read in full
+        {"KR-S06", "KR-O06", false},  // character key, case folded
+        {"KR-S07", "KR-O07", false},  // number-looking character key: read in full
+        {"KR-S08", "KR-O08", false},  // a NULL driver key is skipped
+        {"KR-S09", "KR-O09", false},  // SET CASE ON
+        {"KR-S10", "KR-O10", false},  // staged change: that table read in full
+        {"KR-S11", "KR-O11", false},  // after ROLLBACK
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_JOIN_KEYREAD", pairs)) return false;
+    struct Exact { const char* fragment; std::size_t count; };
+    static constexpr std::array<Exact, 11> lines{{
+        {"SQLSEL: join source read by key -- t (tag TID): 5 key(s) from d, 5 of 2400 row(s);", 2},
+        {"SQLSEL: join source read by key -- h (tag TID): 5 key(s) from t, 10 of 2400 row(s);", 2},
+        {"SQLSEL: join source read by key -- h (tag TID): 60 key(s) from t, 60 of 2400 row(s);", 2},
+        {"SQLSEL: join source read by key -- t (tag SYM): 1 key(s) from s, 480 of 2400 row(s);", 2},
+        {"SQLSEL: join source read by key -- h (tag TID): 480 key(s) from t, 480 of 2400 row(s);", 2},
+        {"SQLSEL: join source read by key -- t (tag TID): 2 key(s) from h, 2 of 2400 row(s);", 1},
+        {"SQLSEL: join source read by key --", 11},
+        {"SQLSEL: join source read by WHERE seek -- t (tag=ACCT, key=5): 60 of 2400 row(s).", 1},
+        {"SQLSEL: join source read by WHERE seek -- t (tag=ACCT, key=6): 60 of 2400 row(s).", 1},
+        {"SQLSEL: join source read by WHERE seek -- t (tag=ACCT, key=7): 60 of 2400 row(s).", 1},
+        {"SQLSEL: join source read by WHERE seek --", 3},
+    }};
+    for (const Exact& line : lines) {
+        const std::size_t got = transcript_count(transcript, line.fragment);
+        if (got != line.count) {
+            std::cout << "SQLSEL_JOIN_KEYREAD: FAIL -- expected " << line.count << " line(s) '"
+                      << line.fragment << "'; got " << got << ".\n";
+            return false;
+        }
+    }
+    std::cout << "SQLSEL_JOIN_KEYREAD: PASS -- 11/11 ordered row sets equal SQLite; 11 sources "
+                 "read by key, 3 by WHERE seek, the rest in full.\n";
+    return true;
+}
+
+// TPC-H gaps round A (2026-12-11): SQL predicate words and aggregate forms.
+bool validate_sqlsel_predicates(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 20> pairs{{
+        {"PR-S01", "PR-O01", false}, {"PR-S02", "PR-O02", false}, {"PR-S03", "PR-O03", false},
+        {"PR-S04", "PR-O04", false}, {"PR-S05", "PR-O05", false}, {"PR-S06", "PR-O06", false},
+        {"PR-S07", "PR-O07", false}, {"PR-S08", "PR-O08", false}, {"PR-S09", "PR-O09", false},
+        {"PR-S10", "PR-O10", false}, {"PR-S11", "PR-O11", false}, {"PR-S12", "PR-O12", false},
+        {"PR-S13", "PR-O13", false}, {"PR-S14", "PR-O14", false}, {"PR-S15", "PR-O15", false},
+        {"PR-S16", "PR-O16", false}, {"PR-S17", "PR-O17", false}, {"PR-S18", "PR-O18", false},
+        {"PR-S19", "PR-O19", false}, {"PR-S20", "PR-O20", false},
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_PREDICATES", pairs)) return false;
+    if (transcript_count(transcript, "SQLSEL: HAVING subquery evaluated once -- 135.00.") != 1) {
+        std::cout << "SQLSEL_PREDICATES: FAIL -- expected the HAVING subquery to run once (135.00).\n";
+        return false;
+    }
+    std::cout << "SQLSEL_PREDICATES: PASS -- 20/20 ordered row sets equal SQLite.\n";
+    return true;
+}
+
+// TPC-H gaps round B (2026-12-11): subquery predicates over a joined query.
+bool validate_sqlsel_join_subquery(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 14> pairs{{
+        {"JS-S01", "JS-O01", false}, {"JS-S02", "JS-O02", false}, {"JS-S03", "JS-O03", false},
+        {"JS-S04", "JS-O04", false}, {"JS-S05", "JS-O05", false}, {"JS-S06", "JS-O06", false},
+        {"JS-S07", "JS-O07", false}, {"JS-S08", "JS-O08", false}, {"JS-S09", "JS-O09", false},
+        {"JS-S10", "JS-O10", false}, {"JS-S11", "JS-O11", false}, {"JS-S12", "JS-O12", false},
+        {"JS-S13", "JS-O13", false}, {"JS-S14", "JS-O14", false},
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_JOIN_SUBQUERY", pairs)) return false;
+    const auto in_lists = transcript_count(transcript, "SQLSEL: IN subquery run once --");
+    const auto grouped = transcript_count(transcript, "SQLSEL: correlated aggregate subquery run once, grouped by 1 key(s)");
+    // 7 since the re-profile round (2026-12-11): the character answer (S03),
+    // the answer holding NULL (S04) and the nested single-table IN inside S12
+    // are now run once too (SQLSEL_SUBQUERY_FILTER); before, 4.
+    if (in_lists != 7 || grouped != 5) {
+        std::cout << "SQLSEL_JOIN_SUBQUERY: FAIL -- expected 7 IN lists run once and 5 grouped plans (got "
+                  << in_lists << " and " << grouped << ").\n";
+        return false;
+    }
+    std::cout << "SQLSEL_JOIN_SUBQUERY: PASS -- 14/14 ordered row sets equal SQLite; 7 IN lists run once, "
+                 "5 grouped plans.\n";
+    return true;
+}
+
+// TPC-H gaps round C (2026-12-11): derived tables and WITH names.
+bool validate_sqlsel_derived(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 14> pairs{{
+        {"DT-S01", "DT-O01", false}, {"DT-S02", "DT-O02", false}, {"DT-S03", "DT-O03", false},
+        {"DT-S04", "DT-O04", false}, {"DT-S05", "DT-O05", false}, {"DT-S06", "DT-O06", false},
+        {"DT-S07", "DT-O07", false}, {"DT-S08", "DT-O08", false}, {"DT-S09", "DT-O09", false},
+        {"DT-S10", "DT-O10", false}, {"DT-S11", "DT-O11", false}, {"DT-S12", "DT-O12", false},
+        {"DT-S13", "DT-O13", false}, {"DT-S14", "DT-O14", false},
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_DERIVED", pairs)) return false;
+    const auto derived = transcript_count(transcript, "SQLSEL: derived table ");
+    const auto with_names = transcript_count(transcript, "SQLSEL: WITH ");
+    const auto run_once = transcript_count(transcript, " run once -- ");
+    if (run_once < 14) {
+        std::cout << "SQLSEL_DERIVED: FAIL -- expected at least 14 relations run once (got " << run_once << ").\n";
+        return false;
+    }
+    static constexpr std::array<const char*, 3> refusals{{
+        "SQLSEL: WITH RECURSIVE is not supported; only non-recursive WITH names are.",
+        "SQLSEL: LATERAL derived tables are not supported; a derived table cannot read the outer query.",
+        "SQLSEL: a derived table needs an alias: (SELECT ...) AS <name>.",
+    }};
+    for (const char* refusal : refusals) {
+        if (transcript_count(transcript, refusal) != 1) {
+            std::cout << "SQLSEL_DERIVED: FAIL -- expected the refusal once: " << refusal << "\n";
+            return false;
+        }
+    }
+    const auto bucketed = transcript_count(transcript,
+        "SQLSEL: LEFT JOIN inner rows read once (6 row(s)); scan offered only the ON-key bucket");
+    if (bucketed != 3) {
+        std::cout << "SQLSEL_DERIVED: FAIL -- expected the LEFT JOIN with ON a = b AND ... bucketed (got "
+                  << bucketed << ").\n";
+        return false;
+    }
+    std::cout << "SQLSEL_DERIVED: PASS -- 14/14 ordered row sets equal SQLite; " << derived
+              << " derived-table line(s), " << with_names << " WITH line(s); 3 refusals.\n";
+    return true;
+}
+
+// TPC-DS gaps round 1 (2026-12-11): comma joins and the early structural check.
+bool validate_sqlsel_comma_join(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 12> pairs{{
+        {"CJ-S01", "CJ-O01", false}, {"CJ-S02", "CJ-O02", false}, {"CJ-S03", "CJ-O03", false},
+        {"CJ-S04", "CJ-O04", false}, {"CJ-S05", "CJ-O05", false}, {"CJ-S06", "CJ-O06", false},
+        {"CJ-S07", "CJ-O07", false}, {"CJ-S08", "CJ-O08", false}, {"CJ-S09", "CJ-O09", false},
+        {"CJ-S10", "CJ-O10", false}, {"CJ-S11", "CJ-O11", false}, {"CJ-S12", "CJ-O12", false},
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_COMMA_JOIN", pairs)) return false;
+    const auto rewrites = transcript_count(transcript, "SQLSEL: comma join -- ");
+    if (rewrites != 12) {
+        std::cout << "SQLSEL_COMMA_JOIN: FAIL -- expected 12 comma-join rewrites (got " << rewrites << ").\n";
+        return false;
+    }
+    const auto crossed = transcript_count(transcript, "SQLSEL: comma join formed a cross product -- r (3 row(s)) "
+        "has no WHERE equality with the other table(s); 12 row combination(s) before the WHERE.");
+    if (crossed != 2) {
+        std::cout << "SQLSEL_COMMA_JOIN: FAIL -- expected the cross-product line twice (got " << crossed << ").\n";
+        return false;
+    }
+    // Arms 8 and 9 run their WITH body / derived table; refusal 1 must not.
+    const auto run_once = transcript_count(transcript, " run once -- ");
+    if (run_once != 2) {
+        std::cout << "SQLSEL_COMMA_JOIN: FAIL -- expected exactly 2 relations run once; a refused WHERE must not "
+                     "run its WITH body (got " << run_once << ").\n";
+        return false;
+    }
+    static constexpr std::array<const char*, 3> refusals{{
+        "SQLSEL: could not compile the WHERE predicate: c.CID = t.CID AND c.CID IN [1, 2]",
+        "SQLSEL: GROUP BY CUBE is not supported; GROUP BY takes a list of columns or expressions.",
+        "SQLSEL: comma join item 'CJ_C AS c RIGHT JOIN CJ_O AS o ON c.CID = o.CID': multi-join chains",
+    }};
+    for (const char* refusal : refusals) {
+        if (transcript_count(transcript, refusal) != 1) {
+            std::cout << "SQLSEL_COMMA_JOIN: FAIL -- expected the refusal once: " << refusal << "\n";
+            return false;
+        }
+    }
+    std::cout << "SQLSEL_COMMA_JOIN: PASS -- 12/12 ordered row sets equal SQLite; 12 comma-join rewrites, "
+                 "2 cross products, 2 relations run once; 3 refusals.\n";
+    return true;
+}
+
+// Re-profile round (2026-12-11): uncorrelated subquery answers as literals.
+bool validate_sqlsel_subquery_filter(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 16> pairs{{
+        {"SF-S01", "SF-O01", false}, {"SF-S02", "SF-O02", false}, {"SF-S03", "SF-O03", false},
+        {"SF-S04", "SF-O04", false}, {"SF-S05", "SF-O05", false}, {"SF-S06", "SF-O06", false},
+        {"SF-S07", "SF-O07", false}, {"SF-S08", "SF-O08", false}, {"SF-S09", "SF-O09", false},
+        {"SF-S10", "SF-O10", false}, {"SF-S11", "SF-O11", false}, {"SF-S12", "SF-O12", false},
+        {"SF-S13", "SF-O13", false}, {"SF-S14", "SF-O14", false}, {"SF-S15", "SF-O15", false},
+        {"SF-S16", "SF-O16", false},
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_SUBQUERY_FILTER", pairs)) return false;
+    const auto before_join = transcript_count(transcript, "value(s), filtered before the join.");
+    const auto as_list = transcript_count(transcript, "value(s), written into the WHERE as a list.");
+    const auto scalars = transcript_count(transcript, "SQLSEL: scalar subquery run once -- ");
+    const auto null_scalar = transcript_count(transcript,
+        "SQLSEL: scalar subquery run once -- NULL; the WHERE term keeps no row.");
+    if (before_join != 4 || as_list != 5 || scalars != 4 || null_scalar != 1) {
+        std::cout << "SQLSEL_SUBQUERY_FILTER: FAIL -- expected 4 IN answers filtered before a join, 5 written as a "
+                     "list, 4 scalar answers (1 NULL); got " << before_join << "/" << as_list << "/" << scalars
+                  << "/" << null_scalar << ".\n";
+        return false;
+    }
+    if (transcript_count(transcript, "SQLSEL: correlated aggregate subquery run once, grouped by 1 key(s)") != 2) {
+        std::cout << "SQLSEL_SUBQUERY_FILTER: FAIL -- the two correlated arms must keep the grouped per-row plan.\n";
+        return false;
+    }
+    static constexpr std::array<const char*, 2> refusals{{
+        "SQLSEL: subquery predicate failed: scalar subquery must return exactly one row and one column (got 2 row(s), 1 column(s))",
+        "SQLSEL: subquery predicate failed: IN subquery compares incompatible typed columns",
+    }};
+    for (const char* refusal : refusals) {
+        if (transcript_count(transcript, refusal) != 1) {
+            std::cout << "SQLSEL_SUBQUERY_FILTER: FAIL -- expected the refusal once: " << refusal << "\n";
+            return false;
+        }
+    }
+    std::cout << "SQLSEL_SUBQUERY_FILTER: PASS -- 16/16 ordered row sets equal SQLite; 9 IN answers and 4 scalar "
+                 "answers written into the WHERE; correlated arms per row; 2 refusals.\n";
+    return true;
+}
+
+// TPC-DS gaps round 2 (2026-12-11): CAST, ROLLUP, STDDEV, aliases, *, hidden ORDER BY keys.
+bool validate_sqlsel_ds_round2(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 16> pairs{{
+        {"R2-S01", "R2-O01", false}, {"R2-S02", "R2-O02", false}, {"R2-S03", "R2-O03", false},
+        {"R2-S04", "R2-O04", false}, {"R2-S05", "R2-O05", false}, {"R2-S06", "R2-O06", false},
+        {"R2-S07", "R2-O07", false}, {"R2-S08", "R2-O08", false}, {"R2-S09", "R2-O09", false},
+        {"R2-S10", "R2-O10", false}, {"R2-S11", "R2-O11", false}, {"R2-S12", "R2-O12", false},
+        {"R2-S13", "R2-O13", false}, {"R2-S14", "R2-O14", false}, {"R2-S15", "R2-O15", false},
+        {"R2-S16", "R2-O16", false},
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_DS_ROUND2", pairs)) return false;
+    const auto rollups = transcript_count(transcript, "SQLSEL: GROUP BY ROLLUP -- ");
+    const auto scalars = transcript_count(transcript,
+        "SQLSEL: 3 scalar subquery(ies) in the select list run once, values written in.");
+    if (rollups != 3 || scalars != 1) {
+        std::cout << "SQLSEL_DS_ROUND2: FAIL -- expected 3 ROLLUP runs and 1 select-list scalar run; got "
+                  << rollups << "/" << scalars << ".\n";
+        return false;
+    }
+    static constexpr std::array<const char*, 3> refusals{{
+        "SQLSEL: GROUP BY CUBE is not supported",
+        "SQLSEL: GROUP BY GROUPING is not supported",
+        "(CAST to BLOB is not supported)",
+    }};
+    for (const char* refusal : refusals) {
+        if (transcript_count(transcript, refusal) != 1) {
+            std::cout << "SQLSEL_DS_ROUND2: FAIL -- expected the refusal once: " << refusal << "\n";
+            return false;
+        }
+    }
+    std::cout << "SQLSEL_DS_ROUND2: PASS -- 16/16 ordered row sets equal SQLite; 3 ROLLUP runs, "
+                 "1 select-list scalar run; 3 refusals.\n";
+    return true;
+}
+
+// TPC-DS gaps round 3 (2026-12-12): window functions, FULL JOIN over relations.
+bool validate_sqlsel_window(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 16> pairs{{
+        {"WF-S01", "WF-O01", false}, {"WF-S02", "WF-O02", false}, {"WF-S03", "WF-O03", false},
+        {"WF-S04", "WF-O04", false}, {"WF-S05", "WF-O05", false}, {"WF-S06", "WF-O06", false},
+        {"WF-S07", "WF-O07", false}, {"WF-S08", "WF-O08", false}, {"WF-S09", "WF-O09", false},
+        {"WF-S10", "WF-O10", false}, {"WF-S11", "WF-O11", false}, {"WF-S12", "WF-O12", false},
+        {"WF-S13", "WF-O13", false}, {"WF-S14", "WF-O14", false}, {"WF-S15", "WF-O15", false},
+        {"WF-S16", "WF-O16", false},
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_WINDOW", pairs)) return false;
+    const auto windows = transcript_count(transcript, "SQLSEL: window functions -- ");
+    const auto rollups = transcript_count(transcript, "SQLSEL: GROUP BY ROLLUP -- ");
+    if (windows != 12 || rollups != 1) {
+        std::cout << "SQLSEL_WINDOW: FAIL -- expected 12 window runs and 1 ROLLUP run; got "
+                  << windows << "/" << rollups << ".\n";
+        return false;
+    }
+    static constexpr std::array<const char*, 3> refusals{{
+        "SQLSEL: window function LAG is not supported",
+        "SQLSEL: window frame 'ROWS BETWEEN 1 PRECEDING AND CURRENT ROW' is not supported",
+        "SQLSEL: could not compile the WHERE predicate: RANK() OVER (ORDER BY QTY) = 1",
+    }};
+    for (const char* refusal : refusals) {
+        if (transcript_count(transcript, refusal) != 1) {
+            std::cout << "SQLSEL_WINDOW: FAIL -- expected the refusal once: " << refusal << "\n";
+            return false;
+        }
+    }
+    std::cout << "SQLSEL_WINDOW: PASS -- 16/16 ordered row sets equal SQLite; 12 window runs, "
+                 "1 ROLLUP run; 3 refusals.\n";
+    return true;
+}
+
+// TPC-DS-derived speed round (2026-12-12): hashed set operations and DISTINCT,
+// ROLLUP source run once.
+bool validate_sqlsel_set_hash(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 14> pairs{{
+        {"SH-S01", "SH-O01", false}, {"SH-S02", "SH-O02", false}, {"SH-S03", "SH-O03", false},
+        {"SH-S04", "SH-O04", false}, {"SH-S05", "SH-O05", false}, {"SH-S06", "SH-O06", false},
+        {"SH-S07", "SH-O07", false}, {"SH-S08", "SH-O08", false}, {"SH-S09", "SH-O09", false},
+        {"SH-S10", "SH-O10", false}, {"SH-S11", "SH-O11", false}, {"SH-S12", "SH-O12", false},
+        {"SH-S13", "SH-O13", false}, {"SH-S14", "SH-O14", false},
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_SET_HASH", pairs)) return false;
+    const auto once = transcript_count(transcript, "SQLSEL: GROUP BY ROLLUP source run once -- ");
+    const auto per_level = transcript_count(transcript, "SQLSEL: GROUP BY ROLLUP source runs per level");
+    if (once != 4 || per_level != 1) {
+        std::cout << "SQLSEL_SET_HASH: FAIL -- expected 4 run-once ROLLUP sources and 1 per-level fallback; got "
+                  << once << "/" << per_level << ".\n";
+        return false;
+    }
+    std::cout << "SQLSEL_SET_HASH: PASS -- 14/14 ordered row sets equal SQLite; 4 ROLLUP sources run once, "
+                 "1 per-level fallback.\n";
+    return true;
+}
+
+// OI-078 (2026-12-11): subquery predicates inside AND / OR / NOT.
+bool validate_sqlsel_subquery_bool(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 11> pairs{{
+        {"SB-S01", "SB-O01", false},  // EXISTS AND NOT EXISTS (pseudo-SAP Q06)
+        {"SB-S02", "SB-O02", false},  // plain AND subquery
+        {"SB-S03", "SB-O03", false},  // subquery AND plain
+        {"SB-S04", "SB-O04", false},  // IN OR plain
+        {"SB-S05", "SB-O05", false},  // NOT ( ... )
+        {"SB-S06", "SB-O06", false},  // three-way AND
+        {"SB-S07", "SB-O07", false},  // 'A AND B' in quotes
+        {"SB-S08", "SB-O08", false},  // ( ... OR ... ) AND plain
+        {"SB-S09", "SB-O09", false},  // NOT EXISTS OR NOT EXISTS
+        {"SB-S10", "SB-O10", false},  // Q06 as COUNT(*)
+        {"SB-S11", "SB-O11", false},  // hash semi-join on a C key, case folded
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_SUBQUERY_BOOL", pairs)) return false;
+    if (transcript_count(transcript, "SQLSEL: subquery predicate failed") != 0) {
+        std::cout << "SQLSEL_SUBQUERY_BOOL: FAIL -- a subquery predicate was refused.\n";
+        return false;
+    }
+    std::cout << "SQLSEL_SUBQUERY_BOOL: PASS -- 11/11 ordered row sets equal SQLite.\n";
+    return true;
+}
+
+// Qualifier fix (2026-12-12): a column qualifier must name the FROM table.
+bool validate_sqlsel_qualifier(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 6> pairs{{
+        {"QL-S01", "QL-O01", false},  // alias without AS (SQL Server shape)
+        {"QL-S02", "QL-O02", false},  // table name beside an alias
+        {"QL-S03", "QL-O03", false},  // alias in an expression and a function
+        {"QL-S04", "QL-O04", false},  // alias in GROUP BY / ORDER BY / SUM()
+        {"QL-S05", "QL-O05", false},  // TPC-H Q04 shape
+        {"QL-S06", "QL-O06", false},  // table name, no alias, aggregate
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_QUALIFIER", pairs)) return false;
+    struct Refusal { const char* begin; const char* end; const char* text; };
+    static constexpr std::array<Refusal, 10> refusals{{
+        {"QL-R01", "QL-R02", "SQLSEL: select qualifier 'zzz' does not name table alias 'Tbl1002'."},
+        {"QL-R02", "QL-R03", "SQLSEL: column 'zzz.CUST_ID' was not found in the aggregate source."},
+        {"QL-R03", "QL-R04", "SQLSEL: column 'zzz.CUST_ID' was not found in the aggregate source."},
+        {"QL-R04", "QL-R05", "SQLSEL: column 'zzz.CUST_ID' was not found in the aggregate source."},
+        {"QL-R05", "QL-R06", "SQLSEL: column 'zzz.NAME' was not found in the aggregate source."},
+        {"QL-R06", "QL-R07", "SQLSEL: column 'zzz.CREDIT' was not found in the aggregate source."},
+        {"QL-R07", "QL-R08", "SQLSEL: column 'zzz.NAME' was not found in the aggregate source."},
+        {"QL-R08", "QL-R09", "SQLSEL: ORDER BY column 'zzz.NAME' was not found in the aggregate source."},
+        {"QL-R09", "QL-R10", "SQLSEL: column 'zzz.NAME' was not found in the aggregate source."},
+        {"QL-R10", "QL-REFUSALS-END", "SQLSEL: column 'zzz.CUST_ID' was not found in either joined table."},
+    }};
+    for (const Refusal& refusal : refusals) {
+        std::vector<std::string> lines;
+        std::string error;
+        if (!transcript_block(transcript, refusal.begin, refusal.end, lines, error)) {
+            std::cout << "SQLSEL_QUALIFIER: FAIL -- " << refusal.begin << ": " << error << "\n";
+            return false;
+        }
+        bool refused = false;
+        for (const std::string& line : lines) {
+            if (line.find("row(s) selected") != std::string::npos) {
+                std::cout << "SQLSEL_QUALIFIER: FAIL -- " << refusal.begin
+                          << " returned rows; a wrong qualifier must be refused.\n";
+                return false;
+            }
+            if (line.find(refusal.text) != std::string::npos) refused = true;
+        }
+        if (!refused) {
+            std::cout << "SQLSEL_QUALIFIER: FAIL -- " << refusal.begin << " did not print: " << refusal.text << "\n";
+            return false;
+        }
+    }
+    std::cout << "SQLSEL_QUALIFIER: PASS -- 6/6 ordered row sets equal SQLite; 10/10 wrong qualifiers refused.\n";
+    return true;
+}
+
+// Unknown-name fix (2026-12-12, owner card "A + B + C").
+bool validate_expr_unknown_name(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 2> pairs{{
+        {"UN-S01", "UN-O01", false},  // blank N + 1 reads as 0 + 1
+        {"UN-S02", "UN-O02", false},  // CASE, a function and IN over real fields
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "EXPR_UNKNOWN_NAME", pairs)) return false;
+    // kind: 'R' = refusal (text printed, no row printed); 'G' = the exact line.
+    struct Block { const char* begin; const char* end; char kind; const char* text; };
+    static constexpr std::array<Block, 20> blocks{{
+        {"UN-R01", "UN-R02", 'R', "SQLSEL: column 'NOSUCH' was not found in UN_T."},
+        {"UN-R02", "UN-R03", 'R', "SQLSEL: column 'NOSUCH' was not found in UN_T."},
+        {"UN-R03", "UN-R04", 'R', "SQLSEL: column 'NOSUCH' was not found in UN_T."},
+        {"UN-R04", "UN-R05", 'R', "SQLSEL: column 'NOSUCH' was not found in UN_T."},
+        {"UN-R05", "UN-R06", 'R', "SQLSEL: column 'NOSUCH' was not found in UN_T."},
+        {"UN-R06", "UN-R07", 'R', "SQLSEL: column 'NOSUCH' was not found in UN_E."},
+        {"UN-R07", "UN-R08", 'R', "SQLSEL: column 'NOSUCH' was not found in UN_E."},
+        {"UN-R08", "UN-R09", 'R', "SQLSEL: predicate evaluation failed: unknown field 'a.NOSUCH'"},
+        {"UN-R09", "UN-R10", 'R', "Command error: unknown field 'NOSUCH'"},
+        {"UN-R10", "UN-R11", 'R', "Command error: unknown field 'NOSUCH'"},
+        {"UN-R11", "UN-R12", 'R', "Command error: unknown field 'NOSUCH'"},
+        {"UN-R12", "UN-R13", 'R', "; LIST FOR error: unknown field 'NOSUCH' - refusing."},
+        {"UN-R13", "UN-R14", 'R', "SUM error: unknown field 'NOSUCH'"},
+        {"UN-R14", "UN-R15", 'R', "SUM error: unknown field 'NOSUCH'"},
+        {"UN-R15", "UN-REFUSALS-END", 'R', "Command error: unknown field 'NOSUCH'"},
+        {"UN-G01", "UN-G02", 'G', "2"},
+        {"UN-G02", "UN-G03", 'G', "1"},
+        {"UN-G03", "UN-G04", 'G', "4.5"},
+        {"UN-G04", "UN-G05", 'G', "Located."},
+        {"UN-G05", "UN-GOOD-END", 'G', "0"},
+    }};
+    const auto bare = [](std::string line) {
+        while (line.rfind(". ", 0) == 0) line.erase(0, 2);
+        while (!line.empty() && (line.back() == ' ' || line.back() == '\r')) line.pop_back();
+        return line;
+    };
+    for (const Block& block : blocks) {
+        std::vector<std::string> lines;
+        std::string error;
+        if (!transcript_block(transcript, block.begin, block.end, lines, error)) {
+            std::cout << "EXPR_UNKNOWN_NAME: FAIL -- " << block.begin << ": " << error << "\n";
+            return false;
+        }
+        bool seen = false;
+        for (const std::string& raw : lines) {
+            const std::string line = bare(raw);
+            if (block.kind == 'R') {
+                if (line.find("row(s) selected") != std::string::npos ||
+                    line.find("record(s) listed") != std::string::npos ||
+                    line.find("deleted") != std::string::npos) {
+                    std::cout << "EXPR_UNKNOWN_NAME: FAIL -- " << block.begin
+                              << " ran: an unknown name must be refused (" << line << ").\n";
+                    return false;
+                }
+                if (line.find(block.text) != std::string::npos) seen = true;
+            } else if (line == block.text) {
+                seen = true;
+            }
+        }
+        if (!seen) {
+            std::cout << "EXPR_UNKNOWN_NAME: FAIL -- " << block.begin << " did not print: " << block.text << "\n";
+            return false;
+        }
+    }
+    std::cout << "EXPR_UNKNOWN_NAME: PASS -- 2/2 ordered row sets equal SQLite; 15/15 unknown names refused; 5/5 real-name answers exact.\n";
+    return true;
+}
+
 // AIF-169 P3b: SQLSEL INSERT/UPDATE write NULL (owner 2026-11-29, "approved").
 bool validate_sqlsel_dml_null(const std::string& transcript)
 {
@@ -3417,7 +4320,7 @@ bool validate_sqlsel_subqueries(const std::string& transcript)
     static constexpr std::array<const char*, 3> refusals{{
         "SQLSEL: subquery predicate failed: IN subquery compares incompatible typed columns",
         "SQLSEL: subquery predicate failed: scalar subquery must return exactly one row and one column (got 5 row(s), 1 column(s))",
-        "SQLSEL: P4.7 subquery predicates currently require a single-table outer query; joined outer scopes arrive with generalized JOIN."
+        "SQLSEL: subquery predicate failed: correlated aggregate subquery: 'E.SID < S.SID' refers to the outer query; only <inner column> = <outer column> can"
     }};
 
     if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL SUBQUERY ORACLE", pairs) ||
@@ -3430,11 +4333,14 @@ bool validate_sqlsel_subqueries(const std::string& transcript)
         transcript, "SQLSEL: subquery evaluation count -- correlated=0, uncorrelated=1.");
     const std::size_t correlated_four = transcript_count(
         transcript, "SQLSEL: subquery evaluation count -- correlated=4, uncorrelated=0.");
+    // Relational division: 10 since the semi/anti-join round (2026-12-13),
+    // was 12 -- the outer NOT EXISTS now stops at the first course with no
+    // enrolment instead of evaluating the inner NOT EXISTS for every course.
     const std::size_t division_twelve = transcript_count(
-        transcript, "SQLSEL: subquery evaluation count -- correlated=12, uncorrelated=0.");
+        transcript, "SQLSEL: subquery evaluation count -- correlated=10, uncorrelated=0.");
     if (cached_once != 4 || correlated_four != 2 || division_twelve != 1) {
         std::cout << "SQLSEL SUBQUERY ORACLE: FAIL -- expected evaluation reports "
-                     "uncorrelated-once=4, correlated-four=2, division-twelve=1; got "
+                     "uncorrelated-once=4, correlated-four=2, division-ten=1; got "
                   << cached_once << '/' << correlated_four << '/' << division_twelve << ".\n";
         return false;
     }
@@ -3489,9 +4395,11 @@ bool validate_sqlsel_parallel(const std::string& transcript)
         kParLine, "COUNT(*)", "2370", "1 row(s) selected."}};
     static constexpr std::array<const char*, 4> t6_small{{
         kSmallDecline, "COUNT(*)", "5", "1 row(s) selected."}};
-    static constexpr std::array<const char*, 6> t7_subq{{
+    // The plan line since the semi/anti-join round (2026-12-13).
+    static constexpr std::array<const char*, 7> t7_subq{{
         kSubqDecline, kSmallDecline,
-        "SQLSEL: subquery evaluation count -- correlated=0, uncorrelated=1.",
+        "SQLSEL: correlated subquery read once -- 5 row(s), 1 column(s), hashed on 1 key(s), first match.",
+        "SQLSEL: subquery evaluation count -- correlated=2370, uncorrelated=0.",
         "COUNT(*)", "5", "1 row(s) selected."}};
 
     static constexpr std::array<const char*, 8> required{{
@@ -4028,6 +4936,74 @@ bool validate_odbc_driver(const std::string& transcript)
         return false;
     }
     std::cout << "ODBC DRIVER: PASS -- both flavors' gates passed.\n";
+    return true;
+}
+
+// ---------------------------------------------------------------------------
+// MOODLERO (AIF-197, 2026-12-12) -- the MOODLE read-only regression.
+//
+// The runner (moodlero_unmeasured_reason / MoodleTestSiteBracket below) decides
+// whether the spec can be measured at all and prepares the run; this grades the
+// transcript. Graded, in order: the pre-clear sentinel (the tables were deleted
+// before THIS run), the three no-network refusals, PROBE and PULL 5 of 5, then
+// every MDLRO_ marker -- missing counted apart from red.
+constexpr const char* kMoodleRoMarkers[] = {
+    "MDLRO_G0_reached",
+    "MDLRO_T1_site_one_row",
+    "MDLRO_T2_site_user",
+    "MDLRO_T3_site_funcs",
+    "MDLRO_T4_course_lti101",
+    "MDLRO_T5_assign_lab1",
+    "MDLRO_T6_assign_max100",
+    "MDLRO_T7_grade_row",
+    "MDLRO_T8_grade_87",
+    "MDLRO_T9_grade_site",
+    "MDLRO_G1_finished",
+};
+
+bool validate_moodle_readonly(const std::string& transcript)
+{
+    if (transcript.find("MOODLERO pre-clear -- the old MDL tables are gone") == std::string::npos) {
+        std::cout << "MOODLERO: FAIL -- the pre-clear sentinel is absent, so tables on disk "
+                     "cannot be attributed to THIS run and are not graded.\n";
+        return false;
+    }
+    struct Want { const char* text; const char* what; };
+    const Want wants[] = {
+        {"CALL: refused 'core_course_view_course'", "the _view_ CALL refusal"},
+        {"SITE: only https sites are accepted", "the plain-http non-loopback SITE refusal"},
+        {"TOKEN SET: refused -- a token typed on the command line", "the inline TOKEN SET refusal"},
+        {"function(s) allowed", "a PROBE answer from the site"},
+        {"PULL: 5 of 5 step(s) done", "PULL finishing all 5 steps"},
+    };
+    int failed = 0;
+    for (const auto& w : wants) {
+        if (transcript.find(w.text) == std::string::npos) {
+            std::cout << "MOODLERO: FAIL -- no line for " << w.what << " (wanted: " << w.text << ")\n";
+            ++failed;
+        }
+    }
+    int green = 0, red = 0, missing = 0;
+    for (const char* m : kMoodleRoMarkers) {
+        const std::string t = std::string(m) + ":.T.";
+        const std::string f = std::string(m) + ":.F.";
+        if (transcript.find(t) != std::string::npos) { ++green; continue; }
+        if (transcript.find(f) != std::string::npos) {
+            ++red;
+            std::cout << "MOODLERO: RED     " << m << "\n";
+        } else {
+            ++missing;
+            std::cout << "MOODLERO: MISSING " << m << " (an error printed nothing)\n";
+        }
+    }
+    const int total = static_cast<int>(sizeof(kMoodleRoMarkers) / sizeof(kMoodleRoMarkers[0]));
+    std::cout << "MOODLERO: markers " << green << " of " << total << " green, " << red
+              << " red, " << missing << " missing; " << failed << " required line(s) absent.\n";
+    if (failed || red || missing) {
+        std::cout << "MOODLERO: FAIL\n";
+        return false;
+    }
+    std::cout << "MOODLERO: PASS -- refusals, PROBE, PULL and the table read-back all held.\n";
     return true;
 }
 
@@ -6440,6 +7416,40 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_null_case(transcript);
         case RegressionValidator::SqlselStoredNullV1:
             return validate_sqlsel_stored_null(transcript);
+        case RegressionValidator::SqlselOrderByV1:
+            return validate_sqlsel_orderby(transcript);
+        case RegressionValidator::SqlselWhereSeekV1:
+            return validate_sqlsel_where_seek(transcript);
+        case RegressionValidator::SqlselRangeSeekV1:
+            return validate_sqlsel_range_seek(transcript);
+        case RegressionValidator::SqlselTextSeekV1:
+            return validate_sqlsel_text_seek(transcript);
+        case RegressionValidator::SqlselSemiAntiV1:
+            return validate_sqlsel_semi_anti(transcript);
+        case RegressionValidator::SqlselJoinKeyreadV1:
+            return validate_sqlsel_join_keyread(transcript);
+        case RegressionValidator::SqlselPredicatesV1:
+            return validate_sqlsel_predicates(transcript);
+        case RegressionValidator::SqlselJoinSubqueryV1:
+            return validate_sqlsel_join_subquery(transcript);
+        case RegressionValidator::SqlselDerivedV1:
+            return validate_sqlsel_derived(transcript);
+        case RegressionValidator::SqlselCommaJoinV1:
+            return validate_sqlsel_comma_join(transcript);
+        case RegressionValidator::SqlselSubqueryFilterV1:
+            return validate_sqlsel_subquery_filter(transcript);
+        case RegressionValidator::SqlselDsRound2V1:
+            return validate_sqlsel_ds_round2(transcript);
+        case RegressionValidator::SqlselWindowV1:
+            return validate_sqlsel_window(transcript);
+        case RegressionValidator::SqlselQualifierV1:
+            return validate_sqlsel_qualifier(transcript);
+        case RegressionValidator::ExprUnknownNameV1:
+            return validate_expr_unknown_name(transcript);
+        case RegressionValidator::SqlselSetHashV1:
+            return validate_sqlsel_set_hash(transcript);
+        case RegressionValidator::SqlselSubqueryBoolV1:
+            return validate_sqlsel_subquery_bool(transcript);
         case RegressionValidator::SqlselDmlNullV1:
             return validate_sqlsel_dml_null(transcript);
         case RegressionValidator::NullConvertV1:
@@ -6476,6 +7486,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_pk_durability(transcript);
         case RegressionValidator::OdbcDriverV1:
             return validate_odbc_driver(transcript);
+        case RegressionValidator::MoodleReadOnlyV1:
+            return validate_moodle_readonly(transcript);
         case RegressionValidator::DefFamilyV1:
             return validate_def_family(transcript);
         case RegressionValidator::VarcharAreaResetV1:
@@ -6488,6 +7500,13 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_index_x64_smoke(transcript);
         case RegressionValidator::WorkspaceMarkersV1:
             return validate_workspace_markers(spec, transcript);
+        case RegressionValidator::WorkspacePersistenceV1: {
+            std::string reason;
+            const bool ok = cli::workspace_persistence::validate(spec.name, transcript, reason);
+            std::cout << "WORKSPACE PERSISTENCE " << spec.name << ": "
+                      << (ok ? "PASS -- " : "FAIL -- ") << reason << "\n";
+            return ok;
+        }
         case RegressionValidator::RemainingDefaultV1:
             return validate_remaining_default(spec, transcript);
         case RegressionValidator::ScopeNavV1:
@@ -6732,6 +7751,98 @@ bool clear_odbc_driver_summary()
                  "shell-out; the child writes " << target.string() << "\n";
     return true;
 }
+
+// MOODLERO runner support. UNMEASURED, not FAIL, when the spec cannot be
+// measured here: each of these is MOODLE refusing correctly.
+std::string moodlero_unmeasured_reason()
+{
+    const char* site = std::getenv("DOTTALK_MOODLE_TEST_SITE");
+    if (!site || !*site)
+        return "DOTTALK_MOODLE_TEST_SITE is not set (opt-in; point it at the seeded sandbox, "
+               "e.g. http://localhost:8000)";
+#if !DOTTALK_COMPONENT_EXTERNAL
+    return "this build has no MOODLE command (DOTTALK_PRODUCT=DEVELOPMENT builds it)";
+#else
+    if (!cli::security::env_truthy("DOTTALK_ALLOW_HOST_COMMANDS") ||
+        !cli::security::env_truthy("DOTTALK_ALLOW_NETWORK"))
+        return "the network switches are off (DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1)";
+    const auto d = dottalk::identity::agent_permitted("host.shell");
+    if (!d.allowed())
+        return "the acting member " + dottalk::identity::acting_member_key() +
+               " may not use MOODLE's network verbs (" + d.reason + "); log in as the owner";
+    std::filesystem::path dir;
+    std::string err;
+    if (!cli::moodle::table_dir_for_site(site, dir, err))
+        return "DOTTALK_MOODLE_TEST_SITE is not a site MOODLE accepts: " + err;
+    return {};
+#endif
+}
+
+void set_env_or_unset(const char* name, const std::optional<std::string>& value)
+{
+#ifdef _WIN32
+    _putenv_s(name, value ? value->c_str() : "");
+#else
+    if (value) setenv(name, value->c_str(), 1); else unsetenv(name);
+#endif
+}
+
+// Sets X64BASE_MOODLE_SITE for the run and puts the old value back; deletes the
+// test site's MDL* files and proves they are gone; points the DBF slot at the
+// table directory, and puts the slot back itself, so PathSlotBracket (declared
+// before this, destroyed after it) sees no leak and stays the backstop.
+class MoodleTestSiteBracket {
+public:
+    MoodleTestSiteBracket()
+    {
+        if (const char* old = std::getenv("X64BASE_MOODLE_SITE"); old && *old) prev_ = old;
+        const char* site = std::getenv("DOTTALK_MOODLE_TEST_SITE");
+        if (!site || !*site) return;
+        set_env_or_unset("X64BASE_MOODLE_SITE", std::string(site));
+#if DOTTALK_COMPONENT_EXTERNAL
+        std::filesystem::path dir;
+        std::string err;
+        if (!cli::moodle::table_dir_for_site(site, dir, err)) {
+            std::cout << "REGRESSION: MOODLERO site refused: " << err << "\n";
+            return;
+        }
+        std::error_code ec;
+        std::filesystem::create_directories(dir, ec);
+        int left = 0;
+        for (int pass = 0; pass < 2; ++pass) {
+            left = 0;
+            for (const auto& e : std::filesystem::directory_iterator(dir, ec)) {
+                const std::string n = e.path().filename().string();
+                if (!e.is_regular_file() || n.rfind("MDL", 0) != 0) continue;
+                if (pass == 0) { std::error_code rc; std::filesystem::remove(e.path(), rc); }
+                else ++left;
+            }
+        }
+        if (left) {
+            std::cout << "REGRESSION: MOODLERO pre-clear could NOT remove " << left
+                      << " old MDL file(s) in " << dir.string() << "\n";
+            return;
+        }
+        dbf_ = dottalk::paths::get_slot(dottalk::paths::Slot::DBF);
+        dottalk::paths::set_slot(dottalk::paths::Slot::DBF, dir);
+        std::cout << "REGRESSION: MOODLERO pre-clear -- the old MDL tables are gone; site "
+                  << site << ", tables in " << dir.string() << "\n";
+#endif
+    }
+
+    ~MoodleTestSiteBracket()
+    {
+        if (dbf_) dottalk::paths::set_slot(dottalk::paths::Slot::DBF, *dbf_);
+        set_env_or_unset("X64BASE_MOODLE_SITE", prev_);
+    }
+
+    MoodleTestSiteBracket(const MoodleTestSiteBracket&) = delete;
+    MoodleTestSiteBracket& operator=(const MoodleTestSiteBracket&) = delete;
+
+private:
+    std::optional<std::string> prev_;
+    std::optional<std::filesystem::path> dbf_;
+};
 
 // ---------------------------------------------------------------------------
 // WHAT A SPEC ACTUALLY REPORTED, 2026-09-13.
@@ -6978,6 +8089,15 @@ RegressionOutcome run_regression_script(DbArea& area, const RegressionSpec& spec
         return RegressionOutcome::Unmeasured;
     }
 
+    if (spec.validator == RegressionValidator::MoodleReadOnlyV1) {
+        const std::string why = moodlero_unmeasured_reason();
+        if (!why.empty()) {
+            std::cout << "REGRESSION " << spec.name << ": UNMEASURED -- " << why << ".\n"
+                         "  THIS IS NOT A PASS AND NOT A FAILURE. The script was not run.\n";
+            return RegressionOutcome::Unmeasured;
+        }
+    }
+
     std::ostringstream dotscript_line;
     dotscript_line << '"' << resolved.string() << '"';
     std::istringstream dotscript_args(dotscript_line.str());
@@ -7006,6 +8126,10 @@ RegressionOutcome run_regression_script(DbArea& area, const RegressionSpec& spec
         // is unconditional because any spec can move a path slot -- see the
         // note on the class.
         PathSlotBracket paths(spec.name);
+
+        // After `paths`: it restores the DBF slot it moves; `paths` is the backstop.
+        std::optional<MoodleTestSiteBracket> moodle_site;
+        if (spec.validator == RegressionValidator::MoodleReadOnlyV1) moodle_site.emplace();
 
         // Declared before the catalog bracket so it is destroyed after it: the
         // identity goes back last, once every path and catalog restore has run
@@ -8615,7 +9739,7 @@ void run_regression_default_suite(DbArea& area, const std::string& log_path,
 //
 // HOW THE FAILURE IS MANUFACTURED. AIF-159 measured and closed three routes: a
 // read-only DBF cannot be opened at all (USE opens read-write or not at all),
-// FinalizeFailure is gated behind SET INDEXTXN which is default OFF, and
+// FinalizeFailure is gated behind SET INDEXTXN (default OFF then, ON since 2026-12-11), and
 // AreaUnknown is unreachable from the command surface. What is left is a
 // concurrently held RECORD LOCK, which apply_one_recno takes per record.
 //

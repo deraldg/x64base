@@ -44,7 +44,7 @@ Local verification does not imply committed, promoted or published work.
 | --- | --- | --- |
 | M1 | Native menus and modal workflow | Locally complete (Windows) |
 | M2 | Workspace navigator | Locally complete (Windows) |
-| M3 | Everyday table operations and editing | Planned |
+| M3 | Everyday table operations and editing | Locally complete (Windows) |
 | M4 | Relationships, indexes and storage views | Planned |
 | M5 | Nested database editing round trip | Planned |
 | M6 | Preferences and workspace-tree restoration | Planned |

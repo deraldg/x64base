@@ -1,0 +1,64 @@
+{
+  "version": "1.0",
+  "name": "MDLASSIGN",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "table": "MDLASSIGN",
+  "description": "Assignments (mod_assign_get_assignments). Written by MOODLE (AIF-197); PULL replaces the table whole.",
+  "fields": [
+    {
+      "name": "SITE",
+      "type": "C",
+      "length": 40,
+      "description": "Site slug (host, plus -port when not the default)"
+    },
+    {
+      "name": "PULLED_AT",
+      "type": "T",
+      "description": "UTC time this row was read"
+    },
+    {
+      "name": "COURSEID",
+      "type": "N",
+      "length": 10,
+      "decimals": 0
+    },
+    {
+      "name": "ASSIGNID",
+      "type": "N",
+      "length": 10,
+      "decimals": 0
+    },
+    {
+      "name": "CMID",
+      "type": "N",
+      "length": 10,
+      "decimals": 0
+    },
+    {
+      "name": "NAME",
+      "type": "C",
+      "length": 254
+    },
+    {
+      "name": "DUEDATE",
+      "type": "T"
+    },
+    {
+      "name": "CUTOFF",
+      "type": "T"
+    },
+    {
+      "name": "ALLOWFROM",
+      "type": "T"
+    },
+    {
+      "name": "GRADEMAX",
+      "type": "N",
+      "length": 12,
+      "decimals": 2
+    }
+  ]
+}

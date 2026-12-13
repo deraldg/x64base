@@ -1,0 +1,11 @@
+# generated per scale by scripts/tpcc_bundle.py gen + the engine build; rebuild with scripts/run_tpcc.ps1
+# kept: w*/tpcc_contract.json and w*/proofs/ (reports and transcripts)
+w*/feed/
+w*/schemas/
+w*/dbf/
+w*/indexes/
+w*/lmdb/
+w*/scripts/
+w*/sqlite/
+w*/runs/
+w*/pristine/

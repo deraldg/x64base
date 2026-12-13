@@ -21,3 +21,14 @@ G19,How do I write and run a DOTSCRIPT file?,docs/manuals/developer/dev/dev-06-d
 G20,What are the Pinocchio benchmarks?,docs/manuals/developer/dev/dev-35-performance-the-pinocchio-benchmarks.md
 G21,How are error codes and diagnostics organized?,docs/manuals/developer/dev/dev-27-error-codes-and-diagnostics.md
 G22,What does the ZAP command do?,docs/manuals/command_reference/COMMAND_REFERENCE_USAGE_CONTRACT_HARVEST_V1.md
+G23,Can I build my own GUI screens in DotTalk++ today?,site:content/docs/getting-started/faq.mdx
+G24,Is a MINIDB only metadata about another database?,site:content/docs/getting-started/faq.mdx
+G25,Which SQL command in DotTalk++ is the real one?,site:content/docs/getting-started/faq.mdx
+G26,What does runtime-proven mean on the website?,site:content/docs/getting-started/faq.mdx
+G27,What is the difference between active beta and alpha?,site:content/docs/getting-started/faq.mdx
+G28,Why are there two local preview ports 3000 and 3002?,site:content/docs/getting-started/faq.mdx
+G29,How does one agent hand work to another agent on the BBS worklog?,docs/maintenance/AI_BBS_OPERATIONS_RUNBOOK_V1.md;AI_PORTAL.md;AI_README.md
+G30,What should an AI agent read first when it starts a session in the tree?,labtalk/ai_portal/AI_TIER1_SEED_V1.md;AI_README.md;AI_PORTAL.md;labtalk/ai_portal/ROOT_AI_PORTAL_ENTRY_V1.md
+G31,Which skill explains the BBS daemon and the CHAT model bridge?,.claude/skills/xbbs/SKILL.md
+G32,Where should I look before grepping the tree for something?,labtalk/ai_portal/PORTAL_SEARCH_MAP_V1.md
+G33,How do I claim an AIF lane number without colliding with another session?,AI_README.md;labtalk/ai_portal/PORTAL_SEARCH_MAP_V1.md;labtalk/ai_portal/AI_GLOSSARY_V1.md;docs/manuals/developer/dev/dev-40-gates-and-jobs.md

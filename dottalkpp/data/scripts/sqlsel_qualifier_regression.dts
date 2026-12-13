@@ -1,0 +1,142 @@
+; ============================================================================
+; sqlsel_qualifier_regression.dts
+; A column qualifier must name the FROM table: its alias or its own name
+; (2026-12-12; owner "yes" on the fix for the ODBC probe
+; select.alias-qualified-wrong-table).
+;
+; Status: CANDIDATE / explicit-run. Owner: member.derald.
+;   authored_by: member.ai.claude (2026-12-12).
+;
+; WHY: TPC-H gaps round A (0775abad, Q04) let `alias.field` resolve in a
+; single-table source whose columns carry no qualifier, but it never looked
+; at the qualifier, so `SELECT zzz.CUST_ID Col1005 FROM customers Tbl1002`
+; ran and returned the column. The ODBC regression caught it (42000 wanted).
+;
+; WHAT IT PINS: six SQLSEL row sets over one SANDBOX x64 table, compared in
+; order with an in-run SQLite oracle, where the qualifier is the alias (with
+; and without AS), the table's own name, and the alias inside an aggregate,
+; a GROUP BY / ORDER BY and the TPC-H Q04 shape (aggregate + correlated
+; EXISTS). Then ten refusals, one per path a wrong qualifier can take: plain
+; select, select with an alias without AS (the ODBC probe), with AS, inside
+; an expression (it used to print 1 per row), inside a function, as an
+; aggregate argument, a GROUP BY item, an ORDER BY key over an aggregate,
+; the Q04 shape, and a join.
+; Disposable SANDBOX table; mints no catalog row.
+; ============================================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+WORKSPACE CLOSE
+CLOSE ALL
+ERASE TABLE QL_C CONFIRM
+
+CREATE X64 QL_C (CUST_ID N(6,0), NAME C(10), CREDIT N(8,2))
+APPEND
+REPLACE CUST_ID WITH "1"
+REPLACE NAME WITH "Alpha"
+REPLACE CREDIT WITH "10"
+APPEND
+REPLACE CUST_ID WITH "2"
+REPLACE NAME WITH "Beta"
+REPLACE CREDIT WITH "20"
+APPEND
+REPLACE CUST_ID WITH "3"
+REPLACE NAME WITH "Alpha"
+REPLACE CREDIT WITH "30"
+CLOSE
+
+SELECT 1
+USE QL_C
+
+* QL-S01: alias without AS, as SQL Server writes it (the probe's good twin)
+FORMULA "QL-S01-BEGIN"
+SQLSEL SELECT Tbl1002.CUST_ID Col1005 FROM QL_C Tbl1002 ORDER BY Col1005
+FORMULA "QL-S01-END"
+
+* QL-S02: the table's own name while an alias is given, with AS
+FORMULA "QL-S02-BEGIN"
+SQLSEL SELECT QL_C.CUST_ID AS c FROM QL_C t ORDER BY c
+FORMULA "QL-S02-END"
+
+* QL-S03: alias in an expression and a function
+FORMULA "QL-S03-BEGIN"
+SQLSEL SELECT t.CUST_ID, UPPER(t.NAME) u FROM QL_C t WHERE t.CUST_ID > 1 ORDER BY t.CUST_ID
+FORMULA "QL-S03-END"
+
+* QL-S04: alias in GROUP BY, ORDER BY and an aggregate argument
+FORMULA "QL-S04-BEGIN"
+SQLSEL SELECT t.NAME n, COUNT(*) k, SUM(t.CREDIT) s FROM QL_C t GROUP BY t.NAME ORDER BY t.NAME
+FORMULA "QL-S04-END"
+
+* QL-S05: the TPC-H Q04 shape -- aggregate with a correlated EXISTS
+FORMULA "QL-S05-BEGIN"
+SQLSEL SELECT t.NAME, COUNT(*) AS k FROM QL_C AS t WHERE EXISTS (SELECT u.CUST_ID FROM QL_C AS u WHERE u.CUST_ID = t.CUST_ID AND u.CREDIT > 15) GROUP BY t.NAME ORDER BY t.NAME
+FORMULA "QL-S05-END"
+
+* QL-S06: the table's own name in an aggregate with no alias at all
+FORMULA "QL-S06-BEGIN"
+SQLSEL SELECT QL_C.NAME, MAX(QL_C.CREDIT) m FROM QL_C GROUP BY QL_C.NAME ORDER BY QL_C.NAME
+FORMULA "QL-S06-END"
+
+* Refusals: zzz names nothing in FROM.
+FORMULA "QL-R01"
+SQLSEL SELECT zzz.CUST_ID FROM QL_C Tbl1002
+FORMULA "QL-R02"
+SQLSEL SELECT zzz.CUST_ID Col1005 FROM QL_C Tbl1002
+FORMULA "QL-R03"
+SQLSEL SELECT zzz.CUST_ID AS c FROM QL_C t
+FORMULA "QL-R04"
+SQLSEL SELECT zzz.CUST_ID + 1 AS c FROM QL_C t
+FORMULA "QL-R05"
+SQLSEL SELECT UPPER(zzz.NAME) u FROM QL_C t
+FORMULA "QL-R06"
+SQLSEL SELECT SUM(zzz.CREDIT) FROM QL_C t
+FORMULA "QL-R07"
+SQLSEL SELECT zzz.NAME, COUNT(*) FROM QL_C t GROUP BY zzz.NAME
+FORMULA "QL-R08"
+SQLSEL SELECT t.NAME, COUNT(*) FROM QL_C t GROUP BY t.NAME ORDER BY zzz.NAME
+FORMULA "QL-R09"
+SQLSEL SELECT zzz.NAME, COUNT(*) FROM QL_C t WHERE EXISTS (SELECT u.CUST_ID FROM QL_C u WHERE u.CUST_ID = t.CUST_ID) GROUP BY zzz.NAME
+FORMULA "QL-R10"
+SQLSEL SELECT zzz.CUST_ID FROM QL_C a JOIN QL_C b ON a.CUST_ID = b.CUST_ID
+FORMULA "QL-REFUSALS-END"
+
+FORMULA "QL-ORACLE-BEGIN"
+SQLITE OPEN :memory:
+SQLITE EXEC CREATE TABLE QL_C (CUST_ID INTEGER, NAME TEXT, CREDIT REAL);
+SQLITE EXEC INSERT INTO QL_C VALUES (1,'Alpha',10),(2,'Beta',20),(3,'Alpha',30);
+
+FORMULA "QL-O01-BEGIN"
+SQLITE SELECT SELECT Tbl1002.CUST_ID Col1005 FROM QL_C Tbl1002 ORDER BY Col1005;
+FORMULA "QL-O01-END"
+
+FORMULA "QL-O02-BEGIN"
+SQLITE SELECT SELECT QL_C.CUST_ID AS c FROM QL_C ORDER BY c;
+FORMULA "QL-O02-END"
+
+FORMULA "QL-O03-BEGIN"
+SQLITE SELECT SELECT t.CUST_ID, UPPER(t.NAME) u FROM QL_C t WHERE t.CUST_ID > 1 ORDER BY t.CUST_ID;
+FORMULA "QL-O03-END"
+
+FORMULA "QL-O04-BEGIN"
+SQLITE SELECT SELECT t.NAME n, COUNT(*) k, printf('%.2f', SUM(t.CREDIT)) s FROM QL_C t GROUP BY t.NAME ORDER BY t.NAME;
+FORMULA "QL-O04-END"
+
+FORMULA "QL-O05-BEGIN"
+SQLITE SELECT SELECT t.NAME, COUNT(*) AS k FROM QL_C AS t WHERE EXISTS (SELECT u.CUST_ID FROM QL_C AS u WHERE u.CUST_ID = t.CUST_ID AND u.CREDIT > 15) GROUP BY t.NAME ORDER BY t.NAME;
+FORMULA "QL-O05-END"
+
+FORMULA "QL-O06-BEGIN"
+SQLITE SELECT SELECT QL_C.NAME, printf('%.2f', MAX(QL_C.CREDIT)) m FROM QL_C GROUP BY QL_C.NAME ORDER BY QL_C.NAME;
+FORMULA "QL-O06-END"
+
+SQLITE CLOSE
+FORMULA "QL-ORACLE-END"
+
+CLOSE ALL
+ERASE TABLE QL_C CONFIRM

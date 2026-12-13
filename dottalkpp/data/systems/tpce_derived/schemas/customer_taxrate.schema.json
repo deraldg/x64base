@@ -1,0 +1,72 @@
+{
+  "version": "1.0",
+  "name": "customer_taxrate",
+  "table": "customer_taxrate",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "cx_tx_id",
+      "required": true,
+      "type": "C",
+      "length": 4
+    },
+    {
+      "name": "cx_c_id",
+      "required": true,
+      "type": "N",
+      "length": 15,
+      "decimals": 0
+    }
+  ],
+  "indexes": [
+    {
+      "name": "cx_c_id",
+      "engine": "CDX",
+      "order": [
+        "cx_c_id"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "name": "customer_taxrate_cx_tx_id_taxrate",
+      "parent_table": "taxrate",
+      "child_table": "customer_taxrate",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "tx_id",
+          "child": "cx_tx_id"
+        }
+      ]
+    },
+    {
+      "name": "customer_taxrate_cx_c_id_customer",
+      "parent_table": "customer",
+      "child_table": "customer_taxrate",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "c_id",
+          "child": "cx_c_id"
+        }
+      ]
+    }
+  ],
+  "x-tpce-derived": {
+    "source": "written from the public TPC-E specification, clause 2.2 (not TPC code)",
+    "group": "customer",
+    "primary_key": [
+      "cx_tx_id",
+      "cx_c_id"
+    ],
+    "flat_columns": [
+      "cx_tx_id",
+      "cx_c_id"
+    ],
+    "not_loaded": []
+  }
+}

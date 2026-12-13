@@ -78,8 +78,11 @@ USAGE (PowerShell 7)
   & $py12 .\\tools\\reports\\build_contract_change_audit.py --weekly     # dated files
   & $py12 .\\tools\\reports\\build_contract_change_audit.py --days 14 --ref development
 
-  --weekly writes docs/reports/weekly/CONTRACT_CHANGE_AUDIT_<date>.md and .json,
-  appends one row to contract_change_audit_history.jsonl and a run.log entry.
+  --weekly writes docs/reports/weekly/CONTRACT_CHANGE_AUDIT_<date>.md and .json
+  (<date>_<hhmmss> for a second run the same day, so no run overwrites another),
+  appends one row to contract_change_audit_history.jsonl and a run.log entry, and
+  appends each file whose verdict or newest commit changed to the SYSCONTRACTCHG
+  change log (tools/reports/contract_change_log.py).
   docs/reports/weekly/ is gitignored: a perishable local record.
 
 Owner: member.derald . steward: member.ai.claude . status: candidate
@@ -103,6 +106,7 @@ sys.path.insert(0, str(HERE.parent / 'fullstack_docs'))
 import audit_contracts as ac  # noqa: E402
 import contract_inventory as ci  # noqa: E402
 import source_census as sc  # noqa: E402
+import contract_change_log as ccl  # noqa: E402
 
 REGISTRY = 'docs/contracts/CONTRACT_REGISTRY_V1.md'
 DOTREF = ac.DOTREF.replace(chr(92), '/')     # chr(92) is the backslash
@@ -723,6 +727,15 @@ def _notify(a, root, stamp, counts, registry_missing, prov, report, log, error):
     return out
 
 
+def report_stamp(weekly: Path, generated: str) -> str:
+    """The dated report name. A second run on the same day used to overwrite the
+    first one's report; it now gets the run's time, so every run keeps its own."""
+    stamp = generated[:10]
+    if (weekly / ('CONTRACT_CHANGE_AUDIT_%s.md' % stamp)).exists():
+        stamp += '_' + generated[11:19].replace(':', '')
+    return stamp
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -770,13 +783,20 @@ def main(argv=None) -> int:
         js = json.dumps(r, indent=2, sort_keys=True, default=list)
         stamp = r['provenance']['generated'][:10]
         if a.weekly:
+            stamp = report_stamp(weekly, r['provenance']['generated'])
             (weekly / ('CONTRACT_CHANGE_AUDIT_%s.md' % stamp)).write_text(md, encoding='ascii')
             (weekly / ('CONTRACT_CHANGE_AUDIT_%s.json' % stamp)).write_text(
                 asc(js), encoding='ascii')
             with (weekly / HISTORY).open('a', encoding='ascii') as h:
-                h.write(asc(json.dumps({'date': stamp, **r['provenance'], **r['counts'],
+                h.write(asc(json.dumps({'date': stamp[:10], 'report': stamp,
+                                        **r['provenance'], **r['counts'],
                                         'registry_missing': len(r['registry_missing'])},
                                        sort_keys=True)) + '\n')
+            # Which files changed, run to run: SYSCONTRACTCHG (contract_change_log.py).
+            # Best effort, after the report is safely written; never changes the exit code.
+            msg = ccl.log_weekly(root, json.loads(js), '%s/CONTRACT_CHANGE_AUDIT_%s.md' % (WEEKLY, stamp))
+            print(msg)
+            log.write(msg + '\n')
         if a.out_md:
             Path(a.out_md).write_text(md, encoding='ascii')
         if a.out_json:

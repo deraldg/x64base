@@ -63,6 +63,12 @@
 //   SEEK <value> uses the active order/tag when one is set.
 //   SET NEAR affects near-match reporting policy.
 //   SEEK may temporarily move the cursor while searching and leaves the cursor on a found/near match.
+//   A miss parks at end of file (RECCOUNT()+1, EOF() .T., FOUND() .F.), as in
+//   dBASE/VFP (2026-12-08); before, it left the cursor where the search began.
+//   A SET NEAR landing positions on the nearest record with FOUND() .F.
+//   Under a CNX order SEEK is keyed (2026-12-08, DEV-43 s9): it binary-searches
+//   the tag's permutation on live field values, confirms the landing, and
+//   falls back to a scan only when the keyed route cannot vouch for it.
 //
 // risk:
 //   mutates_cursor: yes on match/near match

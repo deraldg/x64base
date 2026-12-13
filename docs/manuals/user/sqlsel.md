@@ -160,9 +160,52 @@ SQLSEL MAJOR,LNAME,SID FROM STUDENTS
 SQLsel reports materialized sorting and reports when LIMIT hides additional
 rows. Without `ORDER BY`, observed output order is not a durable contract.
 
+Since 2026-12-11 (TPC-DS-derived round 2):
+
+- `CAST(x AS type)`: `DATE` over a `'YYYY-MM-DD'` literal is a date;
+  `DECIMAL(p,s)` / `NUMERIC(p,s)` rounds to s decimals and `INT` / `INTEGER` /
+  `BIGINT` / `SMALLINT` to a whole number (half away from zero); `DOUBLE`,
+  `REAL`, `FLOAT` and the text types (`VARCHAR`, `CHAR`, `TEXT`) leave the value
+  as it is. Any other type is refused. `SUBSTRING(s, start, len)` is `SUBSTR`.
+- An alias may be quoted: `SUM(QTY) AS "total qty"`.
+- `*` and `alias.*` may stand beside other items: `SQLSEL UPPER(NAME) AS U, *
+  FROM CUSTOMER`.
+- ORDER BY may name a column the select list does not carry, or a column under
+  its alias's original name (`SELECT QTY AS Q2 ... ORDER BY QTY`).
+- A scalar subquery that does not refer to the outer query may stand in the
+  select list; it runs once.
+- Computed numbers print six decimals (`7.000000`), as computed aggregates
+  always have; a stored column prints at its declared width.
+
 `NULLS FIRST` or `NULLS LAST` after the direction places stored NULL cells
 explicitly; the sort report names the choice (2026-12-06, measured:
 `ORDER BY GPA ASC NULLS LAST -- materialized sort over 200 matching row(s)`).
+
+Since 2026-12-10 (multi-key ORDER BY round):
+
+- A query with `GROUP BY` takes several ORDER BY keys too. A key may be a
+  column, `table.column`, an alias, a 1-based position in the select list
+  (`ORDER BY 2 DESC, 1`), or the text of a select item (`ORDER BY SUM(AMT)`).
+- Keys compare by the column's type. Character fields sort as text, byte by
+  byte, so `'10' < '10a' < '9'` and `'A' < 'Z' < 'a'`; numeric fields sort as
+  numbers, negatives included; dates sort by their stored stamp; NULL is the
+  lowest value. (Before, two values that both looked like numbers were compared
+  as numbers even in a character field.)
+- With `LIMIT n`, only the first n rows are put in order (a Top-N sort); the
+  answer is the same as a full sort, ties kept in record order.
+- Index ride. When the table's active order is a CDX tag on the ORDER BY field
+  (`SET ORDER TO TAG AMT`), a numeric or date field, `ORDER BY AMT [DESC] LIMIT
+  n` reads rows in tag order and stops once n rows matched:
+
+  ```text
+  SQLSEL: ORDER BY AMT DESC -- index ride on tag AMT (backward), 3 row(s) read for LIMIT 3; no sort.
+  ```
+
+  The tag's own ASCEND/DESCEND setting does not matter. A character tag is not
+  ridden (its keys are stored upper-cased), nor is a NULLS FIRST/LAST that
+  differs from the default; those sort as before. Because the ride stops
+  early, its LIMIT line says the remaining rows were not read instead of
+  counting them.
 
 ## 4. Joins
 
@@ -213,7 +256,27 @@ SQLSEL E.NAME,B.KIND,C.LABEL
 ```
 
 RIGHT and FULL remain two-table forms. A chain containing a RIGHT or FULL stage
-refuses rather than rewriting the query.
+refuses rather than rewriting the query. `LEFT OUTER JOIN`, `RIGHT OUTER JOIN`
+and `FULL OUTER JOIN` mean the same as the short forms (2026-12-11).
+
+### Comma joins
+
+Tables may also be listed with commas, the older SQL spelling, with the join
+conditions in WHERE (2026-12-11):
+
+```text
+SQLSEL S.NAME, E.CID
+       FROM STUDENTS S, ENROLL E
+       WHERE S.SID = E.SID AND E.STATUS = 'A'
+       ORDER BY S.NAME
+```
+
+A WHERE term `column = column` between two listed items becomes their join
+condition; every other term stays a filter, and the whole WHERE still decides
+every row, so the answer is the one SQL defines. An item with no such equality
+is joined to every row of the others (a cross product); SQLsel prints a line
+naming it and the number of row combinations. A listed item may be a WITH name,
+a derived table, or a JOIN chain of its own (`FROM A, B LEFT JOIN C ON ...`).
 
 ### Outer absence and three-valued logic
 
@@ -316,6 +379,45 @@ and only `COUNT(*)` accepts `*`. Measured on the student sample:
 `SUM(*) is not supported; only COUNT(*) accepts '*'`. A computed aggregate
 prints with more decimals than a stored column's declared width.
 
+Since 2026-12-11 (TPC-DS-derived round 2):
+
+- `STDDEV_SAMP` (also `STDDEV`) and `VAR_SAMP` (also `VARIANCE`) are
+  aggregates. Fewer than two values give NULL; the result prints six decimals.
+- `GROUP BY ROLLUP (a, b)` adds the subtotal rows: one level per prefix of the
+  list down to the grand total, with the rolled-up columns NULL. Fixed columns
+  may come first (`GROUP BY region, ROLLUP (city)`). `GROUPING(col)` is 1 on
+  rows where `col` is rolled up, 0 otherwise, and may be used in ORDER BY.
+  `GROUP BY CUBE` and `GROUPING SETS` are refused by name.
+
+```text
+SQLSEL ST, CITY, SUM(QTY) AS Q, GROUPING(CITY) AS G
+       FROM SALES GROUP BY ROLLUP (ST, CITY) ORDER BY ST, G, CITY
+```
+
+Window functions (since 2026-12-12, TPC-DS-derived round 3) compute a value
+per row from the rows of its partition, after WHERE, GROUP BY and HAVING and
+before ORDER BY and LIMIT:
+
+```text
+SQLSEL ST, SID, QTY,
+       RANK() OVER (PARTITION BY ST ORDER BY QTY DESC) AS RK,
+       SUM(QTY) OVER (PARTITION BY ST) AS ST_TOTAL
+       FROM SALES ORDER BY ST, RK
+
+SQLSEL ST, SUM(QTY) AS Q,
+       SUM(QTY) * 100.0 / SUM(SUM(QTY)) OVER () AS PCT
+       FROM SALES GROUP BY ST
+```
+
+`RANK` leaves gaps after ties, `DENSE_RANK` does not, `ROW_NUMBER` numbers
+every row. `SUM`, `AVG`, `MIN`, `MAX` and `COUNT` cover the whole partition
+when the window has no ORDER BY; with ORDER BY they run from the start of the
+partition through the current row and the rows tied with it, or through the
+current row alone with `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`.
+A window may read a grouped aggregate (`SUM(SUM(QTY)) OVER (...)`) and
+`GROUPING()` under ROLLUP. `LAG`, `LEAD`, other frames and a window in WHERE
+are refused; filter a window's result in a derived table instead.
+
 Grouping can consume a joined result as well as one table:
 
 ```text
@@ -344,8 +446,47 @@ the current outer TupleRow and report the actual evaluation count. Scalar
 subqueries must produce at most one row and one column. IN operands must have
 compatible types.
 
-A subquery may correlate to a single-table outer query. Correlation against a
-joined outer scope is currently refused explicitly.
+A subquery may correlate to a single-table or a joined outer query. A
+correlated aggregate subquery, such as
+`l.qty < (SELECT AVG(l2.qty) FROM lineitem AS l2 WHERE l2.partkey = p.partkey)`,
+is run once grouped by its correlation columns; it may correlate only through
+`<inner column> = <outer column>` conditions. `x NOT IN (SELECT ...)` is
+UNKNOWN (no row) when the subquery returns a NULL and no match, as in SQL.
+
+An uncorrelated subquery that is a whole AND term of the WHERE is run once
+before the WHERE is read, and its answer is written in as values:
+`col IN (SELECT ...)` becomes a list of up to 1024 values of the column's own
+type, and a one-row scalar subquery becomes its value. In a join the list
+filters its table before the join. The engine prints one line for each, for
+example `SQLSEL: IN subquery run once -- 21 value(s), filtered before the
+join.` The answers follow SQL: a scalar subquery with no row is NULL, so a
+comparison with it keeps no row, and `NOT IN` against an answer holding NULL
+keeps no row either.
+
+### Derived tables and WITH
+
+A query in FROM, or a name defined by WITH, runs once per statement, the first
+time the statement reads it, and is kept in memory; the statement then reads it
+like a table. A statement refused before it reads a name never runs that name's
+query:
+
+```text
+SQLSEL CNT, COUNT(*) AS N
+       FROM (SELECT S.SID, COUNT(E.SID) AS CNT
+             FROM STUDENTS S LEFT JOIN ENROLL E ON S.SID = E.SID
+             GROUP BY S.SID) AS X
+       GROUP BY CNT ORDER BY CNT
+
+SQLSEL WITH LOADS (SID, N) AS (SELECT SID, COUNT(*) FROM ENROLL GROUP BY SID)
+       SELECT S.NAME, L.N FROM STUDENTS S JOIN LOADS L ON S.SID = L.SID
+       WHERE L.N = (SELECT MAX(N) FROM LOADS)
+```
+
+A derived table needs an alias and may name its columns, `AS X (K, CNT)`. A
+WITH name is visible to the whole statement, subqueries included, and a later
+WITH name may read an earlier one. Both may be join inputs (INNER, LEFT, CROSS);
+hash joins and WHERE pushdown apply, index seeks do not. `WITH RECURSIVE` and
+`LATERAL` are refused.
 
 ## 8. INSERT, UPDATE, and DELETE
 
@@ -481,6 +622,17 @@ Common corrective results include:
 
 - table not open in the current workspace: switch/open the intended workspace;
 - ambiguous column: qualify it with the table alias;
+- a qualifier that names no FROM table (`SELECT zzz.CUST_ID ... FROM customers c`):
+  over one table, a qualifier must be that table's alias (given with or without
+  AS) or its own name. Spec SQLSEL_QUALIFIER pins the refusal on every path
+  (select, expression, aggregate, GROUP BY, ORDER BY, correlated subquery,
+  join); from 2026-12-11 to 2026-12-12 an aggregate or expression path
+  accepted any qualifier;
+- a name that is not a column (`SELECT NOSUCH + 1 FROM t`,
+  `WHERE NOSUCH + 1 > 0`, `SUM(NOSUCH * 2)`): refused before any row is read,
+  so an empty table refuses too (`column 'NOSUCH' was not found in t.`).
+  Until 2026-12-12 arithmetic read an unknown name as 0 and returned rows.
+  A blank N field still reads as 0. Spec EXPR_UNKNOWN_NAME;
 - incompatible set columns: align arity and TupleRow types;
 - scalar subquery returned more than one row: make it scalar deliberately;
 - RIGHT/FULL in a multi-join chain: use a two-table form or materialize a stage;
@@ -529,10 +681,18 @@ it was slow -- in the [Performance chapter](performance.md).
 | typed column and expression projection | implemented |
 | WHERE with fail-closed parsing | implemented |
 | multi-column ORDER BY and LIMIT | implemented |
+| multi-key ORDER BY over GROUP BY results, ordinals, typed keys, Top-N | implemented (2026-12-10) |
+| single-table ORDER BY ... LIMIT riding an active CDX tag (N, F, I, B, Y, D) | implemented (2026-12-10) |
 | ORDER BY ... NULLS FIRST / NULLS LAST | implemented (measured 2026-12-06) |
 | two-table INNER/LEFT/RIGHT/FULL/CROSS | implemented |
 | self-join and composite ON | implemented |
 | INNER/LEFT/CROSS join chains | implemented |
+| comma joins (`FROM A, B WHERE A.X = B.X`) | implemented; WHERE equalities become join conditions (2026-12-11) |
+| GROUP BY ROLLUP with GROUPING() | implemented (2026-12-11) |
+| window functions: RANK, DENSE_RANK, ROW_NUMBER, SUM/AVG/MIN/MAX/COUNT OVER (...) | implemented (2026-12-12) |
+| GROUP BY CUBE / GROUPING SETS, LAG/LEAD, sliding window frames | refused |
+| CAST, SUBSTRING, STDDEV_SAMP / VAR_SAMP, quoted aliases, `*` beside other items | implemented (2026-12-11) |
+| RIGHT/FULL JOIN with a derived table or WITH name | implemented (2026-12-12) |
 | RIGHT/FULL inside a join chain | refused |
 | outer-join UNKNOWN semantics | implemented |
 | CDX-assisted two-table equi-join | implemented and path-reported |
@@ -541,7 +701,9 @@ it was slow -- in the [Performance chapter](performance.md).
 | aggregate over an expression, e.g. `SUM(GPA+1)` | implemented (measured 2026-12-06) |
 | scalar/IN/NOT IN/EXISTS/NOT EXISTS subqueries | implemented |
 | correlation to a single-table outer scope | implemented and counted |
-| correlation to a joined outer scope | refused |
+| correlation to a joined outer scope | implemented (2026-12-11) |
+| derived tables in FROM and non-recursive WITH | implemented, kept in memory per statement (2026-12-11) |
+| WITH RECURSIVE, LATERAL | refused |
 | INSERT/UPDATE/DELETE | implemented through house write machinery |
 | write to a declared PRIMARY key | refused; keys are minted at append (2026-09-07) |
 | autocommit DML | implemented, one target table |

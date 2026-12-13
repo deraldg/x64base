@@ -1,0 +1,133 @@
+# LabTalk campus services registry v1 -- the campus spine
+#
+# One row per long-running campus service: where it listens, how to start,
+# stop and check it, which lane owns it, and what state it is in. The spine
+# READS this file; it never owns the service. Each service keeps its own
+# start/stop script in its own lane, and those scripts stay authoritative.
+#
+# Read by:  src/labtalk/campus/cli.py  (campus.ps1 status|list|up|stop (repo root))
+#           labtalk/portal/labtalk_portal.py (section portal.campus)
+# Doc:      labtalk/campus/README.md
+#
+# Rules for a row (checked by labtalk/campus/tests/test_campus_services.py):
+#   - listen is loopback only (127.0.0.1 or localhost). A campus service that
+#     listens beyond this machine needs a separate owner ruling first.
+#   - No credential, token or password ever appears here. Where a service
+#     has one, credential_location names the FOLDER, never the value.
+#   - start/stop are argv lists run without a shell, from the repository
+#     root. Platform keys: windows (PowerShell host) and wsl (inside the
+#     distro or any Linux). {repo} and {repo_wsl} are filled in by the CLI.
+#   - keepalive: true means the start command must stay attached (WSL stops
+#     its VM, and Docker with it, once nothing is attached).
+
+schema_version: labtalk.campus.services.v1
+
+campus_services:
+  - id: campus.svc.moodle_sandbox
+    name: Moodle sandbox (LMS building)
+    kind: campus_service
+    building: lms
+    lane: AIF-194
+    project: project.labtalk.lms
+    status: candidate
+    listen: 127.0.0.1:8000
+    probe:
+      http_path: /login/index.php
+      expect_status: 200
+    runs_in: wsl_docker
+    keepalive: true
+    start:
+      windows: [wsl.exe, -e, bash, -lc, "cd '{repo_wsl}' && bash labtalk/lti/sandbox/moodle_sandbox.sh up && echo 'moodle sandbox up; keep this window open' && exec sleep infinity"]
+      wsl: [bash, labtalk/lti/sandbox/moodle_sandbox.sh, up]
+    stop:
+      windows: [wsl.exe, -e, bash, -lc, "cd '{repo_wsl}' && bash labtalk/lti/sandbox/moodle_sandbox.sh stop"]
+      wsl: [bash, labtalk/lti/sandbox/moodle_sandbox.sh, stop]
+    status_command:
+      wsl: [bash, labtalk/lti/sandbox/moodle_sandbox.sh, status]
+    credential_location: "WSL ~/.x64base/moodle-sandbox/ (admin.pass); Windows %LOCALAPPDATA%\\x64base\\moodle\\ (read-only web-service token)"
+    data: fake course LTI101 and three fake users only; never real student data
+    docs:
+      - lti/sandbox/README.md
+      - lms/README.md
+      - ../docs/maintenance/MOODLE_COMMAND_SCOPING_V1.md
+    notes: >
+      Moodle 5.3 (MOODLE_503_STABLE) via Moodle HQ moodle-docker, GPL-3.0.
+      Containers stop when WSL idles out, which is why start keeps a shell
+      attached. First 'up' needs WSL egress for the image pulls (NET EGRESS).
+
+  - id: campus.svc.bbs_daemon
+    name: BBS agent-server daemon (dottalk_bbsd)
+    kind: campus_service
+    building: runtime_systems_lab
+    lane: AIF-057
+    project: project.x64base.runtime
+    status: active
+    listen: 127.0.0.1:8765
+    runs_in: windows_scheduled_task
+    keepalive: false
+    start:
+      windows: [pwsh, -NoProfile, -File, start_dtbbsd.ps1, start]
+    stop:
+      windows: [pwsh, -NoProfile, -File, start_dtbbsd.ps1, stop]
+    status_command:
+      windows: [pwsh, -NoProfile, -File, start_dtbbsd.ps1, status]
+    elevation: start and stop need an elevated shell; status does not
+    credential_location: "%LOCALAPPDATA%\\x64base\\bbs\\tokens\\"
+    docs:
+      - ../docs/maintenance/AI_BBS_OPERATIONS_RUNBOOK_V1.md
+    notes: Scheduled task DotTalkBBSD starts it at boot as SYSTEM.
+
+  - id: campus.svc.house_ollama
+    name: House Ollama (isolated, WSL)
+    kind: campus_service
+    building: ai_assisted_development_lab
+    lane: AIF-053
+    project: project.x64base.runtime
+    status: active
+    listen: 127.0.0.1:11434
+    probe:
+      http_path: /api/version
+      expect_status: 200
+    runs_in: wsl
+    keepalive: false
+    start:
+      windows: [schtasks.exe, /Run, /TN, AFB-Ollama-Startup]
+    stop: {}
+    docs:
+      - ../docs/maintenance/AI_BBS_OPERATIONS_RUNBOOK_V1.md
+    notes: >
+      Scheduled task AFB-Ollama-Startup brings it up. The WSL install is the
+      house server; a Windows-side Ollama is a decoy that CHAT must not use.
+      Stop is left to the owner (no command registered).
+
+  - id: campus.svc.site_dev
+    name: x64base.com website dev server
+    kind: campus_service
+    building: campus_map
+    lane: AIF-107
+    project: project.x64base.site
+    status: active
+    listen: 127.0.0.1:3000
+    probe:
+      http_path: /
+      expect_status: 200
+    runs_in: windows
+    keepalive: true
+    source_root: "D:\\dev\\x64base-site"
+    start: {}
+    stop: {}
+    notes: >
+      Run by hand from D:\dev\x64base-site with 'npm run dev'. The spine only
+      reports whether it is listening. Publishing to x64base.com is a separate
+      owner-reviewed step and never starts here.
+
+  - id: campus.check_services
+    label: Check campus services
+    kind: python_tool
+    status: runnable_local_only
+    script: ../src/labtalk/campus/cli.py
+    arguments:
+      - status
+    proof_output_dir: proofs/runs
+    timeout_seconds: 30
+    notes: Reads this registry and probes each listen address on loopback. Starts and stops nothing.

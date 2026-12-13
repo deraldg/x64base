@@ -1,0 +1,132 @@
+{
+  "version": "1.0",
+  "name": "company",
+  "table": "company",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "co_id",
+      "required": true,
+      "type": "N",
+      "length": 15,
+      "decimals": 0
+    },
+    {
+      "name": "co_st_id",
+      "required": true,
+      "type": "C",
+      "length": 4
+    },
+    {
+      "name": "co_name",
+      "required": true,
+      "type": "C",
+      "length": 60
+    },
+    {
+      "name": "co_in_id",
+      "required": true,
+      "type": "C",
+      "length": 2
+    },
+    {
+      "name": "co_sp_rate",
+      "required": true,
+      "type": "C",
+      "length": 4
+    },
+    {
+      "name": "co_ceo",
+      "required": true,
+      "type": "C",
+      "length": 46
+    },
+    {
+      "name": "co_ad_id",
+      "required": true,
+      "type": "N",
+      "length": 15,
+      "decimals": 0
+    },
+    {
+      "name": "co_desc",
+      "required": true,
+      "type": "C",
+      "length": 150
+    },
+    {
+      "name": "co_open_date",
+      "required": true,
+      "type": "D"
+    }
+  ],
+  "indexes": [
+    {
+      "name": "co_id",
+      "engine": "CDX",
+      "order": [
+        "co_id"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "name": "company_co_st_id_status_type",
+      "parent_table": "status_type",
+      "child_table": "company",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "st_id",
+          "child": "co_st_id"
+        }
+      ]
+    },
+    {
+      "name": "company_co_in_id_industry",
+      "parent_table": "industry",
+      "child_table": "company",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "in_id",
+          "child": "co_in_id"
+        }
+      ]
+    },
+    {
+      "name": "company_co_ad_id_address",
+      "parent_table": "address",
+      "child_table": "company",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "ad_id",
+          "child": "co_ad_id"
+        }
+      ]
+    }
+  ],
+  "x-tpce-derived": {
+    "source": "written from the public TPC-E specification, clause 2.2 (not TPC code)",
+    "group": "market",
+    "primary_key": [
+      "co_id"
+    ],
+    "flat_columns": [
+      "co_id",
+      "co_st_id",
+      "co_name",
+      "co_in_id",
+      "co_sp_rate",
+      "co_ceo",
+      "co_ad_id",
+      "co_desc",
+      "co_open_date"
+    ],
+    "not_loaded": []
+  }
+}

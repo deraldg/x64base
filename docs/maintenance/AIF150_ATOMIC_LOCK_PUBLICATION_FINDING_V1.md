@@ -68,3 +68,32 @@ The mutation was removed, the atomic source restored, and the target rebuilt.
 
 Ships local and review-needed. The author does not self-approve. No push or
 publication is authorized by this record.
+
+## Addendum 2026-12-12: OI-084, a lock is now published complete
+
+`CREATE_NEW`/`O_EXCL` made creation atomic but still wrote the owner body
+AFTER the file existed. A process stopped between the two steps left a 0-byte
+sidecar that names no owner, which the fail-closed rule must presume alive,
+so it was never reclaimed. Measured on Grimwood 2026-12-12:
+`dbf/sandbox/PARLL.dbf.lock` (0 bytes, left when two check runs collided and
+one was stopped) failed SQLSEL_PARALLEL in every later run until it was moved
+aside by hand. Owner card "Yes, both parts":
+
+1. `write_lock_file` writes the body to a temp file in the lock's folder,
+   flushes it, then publishes it under the lock name with an operation that
+   fails if the name exists (Windows `MoveFileExW` without
+   `MOVEFILE_REPLACE_EXISTING`; POSIX `link()`). Exclusion is unchanged and a
+   lock is never visible empty. POSIX filesystems without hard links fall
+   back to the old create-then-write path. The temp name (`.x64lock-<pid>-<n>.tmp`)
+   is deliberately OUTSIDE the `<table>.lock.` namespace: the first version
+   named it after the lock, `foreign_sidecars()` read it as a record lock, and
+   this file's race arm went red 5 of 20 runs. The race arm caught it.
+2. A 0-byte sidecar older than 10 seconds is reclaimed (table lock, record or
+   reader sidecar) with one stderr line naming it. A sidecar that carries any
+   owner text still follows the fail-closed rule and is never reclaimed on age.
+
+Proof: arm G9 of `src/tests/test_lock_protocol.cpp` (fresh empty table lock
+respected, aged one reclaimed and retaken by the caller; the same for an empty
+record sidecar under a table fence; no temp file left), 30 of 30 runs green on
+Linux; and a planted aged `PARLL.dbf.lock` makes SQLSEL_PARALLEL FAIL on the
+old build and PASS on the new one.

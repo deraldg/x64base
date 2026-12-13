@@ -210,6 +210,7 @@ extern "C" void register_shell_commands(xbase::XBaseEngine& eng, bool include_ui
 #if defined(DOTTALK_TV_AVAILABLE) && DOTTALK_TV_AVAILABLE
     if (include_ui_cmds) {
         registry().add("TVISION",    [](DbArea& A, std::istringstream& S){ cmd_TVISION(A,S); });
+        registry().add("FOXTUI",     [](DbArea& A, std::istringstream& S){ cmd_FOXTUI(A,S); });
         registry().add("FOXPRO",     [](DbArea& A, std::istringstream& S){ cmd_FOXPRO(A,S); });
         registry().add("ARCTICTALK", [](DbArea& A, std::istringstream& S){ cmd_FOXTALK(A,S); });
         registry().add("FOXTALK",    [](DbArea& A, std::istringstream& S){ cmd_FOXTALK(A,S); });
@@ -434,6 +435,9 @@ extern "C" void register_shell_commands(xbase::XBaseEngine& eng, bool include_ui
     registry().add("IMAGE",     [](DbArea& A, std::istringstream& S) { cmd_IMAGE_DISPLAY(A,S); });
     registry().add("SFTP",      [](DbArea& A, std::istringstream& S) { cmd_SFTP(A,S); });
     registry().add("SMTP",      [](DbArea& A, std::istringstream& S) { cmd_SMTP(A,S); });
+    registry().add("MOODLE",    [](DbArea& A, std::istringstream& S) { cmd_MOODLE(A,S); });
+    registry().add("M365",      [](DbArea& A, std::istringstream& S) { cmd_M365(A,S); });
+    registry().add("CANVAS",    [](DbArea& A, std::istringstream& S) { cmd_CANVAS(A,S); });
 #endif
 
     // Calculator, expression, and education-expression commands. CALC should
@@ -535,6 +539,8 @@ extern "C" void register_shell_commands(xbase::XBaseEngine& eng, bool include_ui
     registry().add("USER",         [](DbArea& A, std::istringstream& S){ cmd_USER(A,S);         });
 #endif
     registry().add("BBS",          [](DbArea& A, std::istringstream& S){ cmd_BBS(A,S);          });
+    registry().add("TALK",         [](DbArea& A, std::istringstream& S){ cmd_TALK(A,S);         });
+    registry().add("CONCH",        [](DbArea& A, std::istringstream& S){ cmd_CONCH(A,S);        });
     registry().add("NET",          [](DbArea& A, std::istringstream& S){ cmd_NET(A,S);          });
     registry().add("REGRESSION",   [](DbArea& A, std::istringstream& S){ cmd_REGRESSION(A,S);  });
     registry().add("FOXHELP",      [](DbArea& A, std::istringstream& S){ cmd_FOXHELP(A,S);     });

@@ -1,0 +1,73 @@
+M365 command (AIF-199) slice S1 proof -- cloud container, Linux, g++ 13, libcurl, Python 3.13.18, msal 1.40.0, msal-extensions 1.3.1
+date (PT): 2026-12-12; branch claude/aif-199-m365-command; data root: scratch copy (bin/ + tools/m365); X64BASE_M365_STATE=/tmp/m365state
+app: x64base Dottalkpp, client id 1d547f4e-f063-4165-a0e2-4ddb06fa406b (public), registered 2026-12-12 in the owner's Default Directory
+not proven here: a completed sign-in and M365 ME against Graph (needs the owner's account, the app's 'Allow public client flows' toggle, and a Windows run with DPAPI)
+
+== ctest ==
+1/2 Test #17: dottalkpp_http_client_test .......   Passed    0.00 sec
+2/2 Test #18: m365_token_helper_test ...........   Passed    0.14 sec
+100% tests passed, 0 tests failed out of 2
+
+== 1. no gates (anonymous, network off) ==
+. Usage:
+  M365 USAGE
+  M365 STATUS
+  M365 AUTH [TENANT <common|organizations|consumers|tenant-id>]
+  M365 LOGOUT
+  M365 ME
+Examples:
+  M365 STATUS
+  M365 AUTH
+  M365 ME
+Notes:
+  - USAGE and STATUS make no network request and never print a token.
+  - AUTH prints a web address and a code; sign in there with your Microsoft account.
+  - School accounts may need an administrator to approve the app first; a personal
+    Microsoft account works too.
+  - Network verbs need DOTTALK_ALLOW_HOST_COMMANDS=1, DOTTALK_ALLOW_NETWORK=1 and
+    the host.shell permission.
+  - Experimental. Calendar, mail and OneDrive come in later slices.
+. M365 STATUS
+  helper      : <scratch>/tools/m365/m365_token.py
+  python      : python3  (DOTTALK_M365_PYTHON)
+  client id   : 1d547f4e-f063-4165-a0e2-4ddb06fa406b  (public identifier)
+  config      : <scratch>/tools/m365/m365_app.json
+  tenant      : common
+  sign-in     : no cache at /tmp/m365state/msal_cache.bin
+  token       : none in memory
+  network     : off (DOTTALK_ALLOW_HOST_COMMANDS and DOTTALK_ALLOW_NETWORK)
+  identity    : member.public -- network verbs refused (not eligible: no in-scope role permission or ALLOW override)
+  http client : libcurl
+. M365 ME: refused for member.public -- not eligible: no in-scope role permission or ALLOW override (M365 USAGE and STATUS need no permission)
+== 2. owner, network off ==
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. M365 ME: network is off -- set DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1
+. M365 AUTH: network is off -- set DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1
+== 3. owner, network on, no secure store (container has no libsecret) ==
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. m365_token: no secure token store on this platform (ImportError); refusing a plaintext cache. Set DOTTALK_M365_ALLOW_PLAINTEXT_CACHE=1 only on a machine you alone use.
+M365 ME: no secure token store on this platform (see the message above); nothing was read or written
+. M365 AUTH: 'bad;rm' is not common, organizations, consumers, a tenant ID or a domain
+== 4. owner, network on, plaintext cache opted in, live call to Microsoft ==
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. m365_token: WARNING: no secure token store (ImportError); using a PLAINTEXT cache because DOTTALK_M365_ALLOW_PLAINTEXT_CACHE=1
+m365_token: not signed in
+M365 ME: not signed in -- run M365 AUTH
+. m365_token: WARNING: no secure token store (ImportError); using a PLAINTEXT cache because DOTTALK_M365_ALLOW_PLAINTEXT_CACHE=1
+m365_token: sign-in could not start: the app registration does not allow device-code sign-in yet (AADSTS70002); in the Entra admin center open the app, Authentication, set 'Allow public client flows' to Yes, and Save
+M365 AUTH: the app registration is not finished (Allow public client flows is off); see the message above
+. M365 STATUS
+  helper      : <scratch>/tools/m365/m365_token.py
+  python      : python3  (DOTTALK_M365_PYTHON)
+  client id   : 1d547f4e-f063-4165-a0e2-4ddb06fa406b  (public identifier)
+  config      : <scratch>/tools/m365/m365_app.json
+  tenant      : common
+  sign-in     : no cache at /tmp/m365state/msal_cache.bin
+  token       : none in memory
+  network     : on
+  identity    : member.derald -- may use network verbs
+  http client : libcurl
+. m365_token: WARNING: no secure token store (ImportError); using a PLAINTEXT cache because DOTTALK_M365_ALLOW_PLAINTEXT_CACHE=1
+m365_token: removed 0 account(s) from the cache
+M365 LOGOUT: signed out on this machine. To remove the app's access completely, visit
+  https://myapps.microsoft.com (work or school) or https://account.live.com/consent/Manage (personal).

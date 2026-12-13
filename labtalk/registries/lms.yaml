@@ -41,11 +41,170 @@ lms_interfaces:
     live_delivery: false
 
   - id: lms.moodle.transport
-    name: Moodle Web-Service Transport
+    name: Moodle Web-Service Transport (writes)
     kind: reserved_integration
     status: future
     provider: moodle
     interface: external_web_services
     authentication: token_outside_source_control
     live_delivery: false
-    notes: No endpoint, credential, or Moodle function mapping is configured.
+    notes: >
+      Writes stay reserved (owner pick 2026-12-09: read-only first, writes
+      later). A future MoodleTransport implements LmsTransport.send() and
+      returns the Moodle response as the receipt.
+
+  - id: lms.moodle.sandbox
+    name: Moodle sandbox (dev LMS)
+    kind: reserved_integration
+    status: candidate
+    provider: moodle
+    site: http://localhost:8000
+    campus_service: campus.svc.moodle_sandbox
+    web_service: x64base_readonly
+    web_service_user: lti_student1
+    authentication: token_outside_source_control
+    token_location: "%LOCALAPPDATA%\\x64base\\moodle\\localhost-8000.token (Windows); ~/.local/share/x64base/moodle/ (Linux/WSL)"
+    live_delivery: false
+    read_only: true
+    notes: >
+      Local Moodle 5.3 in WSL Docker (labtalk/lti/sandbox). Fake course
+      LTI101, fake users only. 'moodle_sandbox.sh ws-token' turns on the
+      read-only web service and writes the token outside the repo.
+
+  - id: lms.moodle.probe
+    name: Read Moodle sandbox (read-only probe)
+    kind: python_tool
+    status: runnable_local_only
+    script: ../src/labtalk/lms/moodle_probe.py
+    arguments: []
+    proof_output_dir: proofs/runs
+    timeout_seconds: 60
+    live_delivery: false
+    notes: >
+      Reads site info, courses, assignments and grade items for the token's
+      user. Allow-listed read functions only; the token never appears in
+      output. Needs the sandbox up (Campus -> moodle_sandbox) and a token.
+
+# AIF-197: the Moodle Web Services functions the DotTalk++ MOODLE command calls
+# by name (src/cli/cmd_moodle.cpp, kFunctions). Same list, same order;
+# labtalk/lms/tests/test_moodle_registry.py fails if the two differ. MOODLE CALL
+# may also call other names that contain _get_ or _search_ (never _view_).
+moodle_functions:
+  - id: lms.moodle.fn.probe
+    kind: wsfunction
+    status: active_read_only
+    verb: PROBE
+    wsfunction: core_webservice_get_site_info
+    table: MDLSITE
+  - id: lms.moodle.fn.courses
+    kind: wsfunction
+    status: active_read_only
+    verb: COURSES
+    wsfunction: core_enrol_get_users_courses
+    table: MDLCOURSE
+  - id: lms.moodle.fn.contents
+    kind: wsfunction
+    status: active_read_only
+    verb: CONTENTS
+    wsfunction: core_course_get_contents
+    table: MDLSECTION,MDLMODULE
+  - id: lms.moodle.fn.assignments
+    kind: wsfunction
+    status: active_read_only
+    verb: ASSIGNMENTS
+    wsfunction: mod_assign_get_assignments
+    table: MDLASSIGN
+  - id: lms.moodle.fn.submission
+    kind: wsfunction
+    status: active_read_only
+    verb: SUBMISSION
+    wsfunction: mod_assign_get_submission_status
+    table: MDLSUBMIT
+  - id: lms.moodle.fn.grades
+    kind: wsfunction
+    status: active_read_only
+    verb: GRADES
+    wsfunction: gradereport_user_get_grade_items
+    table: MDLGRADE
+  - id: lms.moodle.fn.calendar
+    kind: wsfunction
+    status: active_read_only
+    verb: CALENDAR
+    wsfunction: core_calendar_get_action_events_by_timesort
+    table: MDLEVENT
+
+# AIF-198: the Canvas REST endpoints the DotTalk++ CANVAS command calls
+# (src/cli/cmd_canvas.cpp, kEndpoints). Same list, same order;
+# labtalk/lms/tests/test_canvas_registry.py fails if the two differ. All GET.
+# Slice C1 lists them (CANVAS ENDPOINTS); slice C2 makes the calls.
+canvas_endpoints:
+  - id: lms.canvas.ep.probe
+    kind: rest_endpoint
+    status: planned_read_only
+    method: GET
+    verb: PROBE
+    path: /api/v1/users/self
+    table: CNVSITE
+  - id: lms.canvas.ep.probe_2
+    kind: rest_endpoint
+    status: planned_read_only
+    method: GET
+    verb: PROBE
+    path: /api/v1/users/self/profile
+    table: CNVSITE
+  - id: lms.canvas.ep.courses
+    kind: rest_endpoint
+    status: planned_read_only
+    method: GET
+    verb: COURSES
+    path: /api/v1/courses
+    table: CNVCOURSE
+  - id: lms.canvas.ep.contents
+    kind: rest_endpoint
+    status: planned_read_only
+    method: GET
+    verb: CONTENTS
+    path: /api/v1/courses/:id/modules
+    table: CNVMODULE,CNVITEM
+  - id: lms.canvas.ep.contents_2
+    kind: rest_endpoint
+    status: planned_read_only
+    method: GET
+    verb: CONTENTS
+    path: /api/v1/courses/:id/modules/:id/items
+    table: CNVITEM
+  - id: lms.canvas.ep.assignments
+    kind: rest_endpoint
+    status: planned_read_only
+    method: GET
+    verb: ASSIGNMENTS
+    path: /api/v1/courses/:id/assignments
+    table: CNVASSIGN
+  - id: lms.canvas.ep.submission
+    kind: rest_endpoint
+    status: planned_read_only
+    method: GET
+    verb: SUBMISSION
+    path: /api/v1/courses/:id/assignments/:id/submissions/self
+    table: CNVSUBMIT
+  - id: lms.canvas.ep.grades
+    kind: rest_endpoint
+    status: planned_read_only
+    method: GET
+    verb: GRADES
+    path: /api/v1/users/self/enrollments
+    table: CNVGRADE
+  - id: lms.canvas.ep.grades_2
+    kind: rest_endpoint
+    status: planned_read_only
+    method: GET
+    verb: GRADES
+    path: /api/v1/courses/:id/students/submissions
+    table: CNVGRADE
+  - id: lms.canvas.ep.calendar
+    kind: rest_endpoint
+    status: planned_read_only
+    method: GET
+    verb: CALENDAR
+    path: /api/v1/calendar_events
+    table: CNVEVENT

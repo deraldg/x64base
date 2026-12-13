@@ -1,0 +1,53 @@
+TABLE,GROUP,LANE,SEED,SCHEMA_DOC,NOTE
+SYSACCOMP,accomplishments,AIF-033,dottalkpp/data/scripts/metadata/SYSACCOMP_SEED_v1.dts,,accomplishments ledger; every news surface is a view of it
+SYSACCANCH,accomplishments,AIF-033,dottalkpp/data/scripts/metadata/SYSACCOMP_SEED_v1.dts,,checkable anchors (commit; tag; spec) for SYSACCOMP rows
+SYSBUILDOPT,build,DEV-39,dottalkpp/data/scripts/metadata/SYSBUILD_SEED_v1.dts,docs/maintenance/X64BASE_BUILD_MATRIX_V1.md,build options
+SYSBUILDMX,build,DEV-39,dottalkpp/data/scripts/metadata/SYSBUILD_SEED_v1.dts,docs/maintenance/X64BASE_BUILD_MATRIX_V1.md,build matrix
+SYSCONTRACTCHG,contracts,contracts,dottalkpp/data/scripts/metadata/SYSCONTRACTCHG_SEED_v1.dts,,contract change log; seed lands with PR 35
+SYSCONTRACTRUN,contracts,contracts,dottalkpp/data/scripts/metadata/SYSCONTRACTCHG_SEED_v1.dts,,one row per contract audit run; seed lands with PR 35
+SYSPASS,passes,AIF-193,tools/passes/run_passes.py,docs/maintenance/AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V1.md,pass catalog; rebuilt from tools/passes/passes.csv each run
+SYSPASSRUN,passes,AIF-193,tools/passes/run_passes.py,docs/maintenance/AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V1.md,append-only pass run log
+SYSPASSFIND,passes,AIF-193,tools/passes/run_passes.py,docs/maintenance/AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V1.md,open findings; one row per finding key
+SYSMODEL,local_ai,AIF-187,dottalkpp/data/scripts/metadata/SYSMODEL_SEED_v1.dts,docs/maintenance/X64BASE_OLLAMA_EXPANSION_SCOPING_V1.md,house model roster
+SYSRAGCHUNK,local_ai,AIF-187,dottalkpp/data/scripts/metadata/SYSRAGCHUNK_LOAD_v1.dts,docs/maintenance/X64BASE_OLLAMA_EXPANSION_SCOPING_V1.md,RAG chunk store
+SYSCHATLNK,ai_assignment,AI agent assignment link,dottalkpp/data/scripts/ddl/syschatlnk_x64_regression.dts,docs/contracts/AI_AGENT_ASSIGNMENT_LINK_CONTRACT_V1.md,chat to assignment link
+SYSUSER,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,credentials are Argon2id hashes in CRED; folder gitignored (owner 2026-11-30)
+SYSMEMBER,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,
+SYSORG,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/PARTNER_AMICUS_STANDING_LANE_V1.md,
+SYSROLE,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,
+SYSPERM,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,
+SYSROLEPERM,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,
+SYSMEMROLE,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,
+SYSGRANT,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,
+SYSOVERRIDE,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,
+SYSASSIGN,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,
+SYSBOARD,bbs,AIF-057,include/bbs/bbs_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,
+SYSTHREAD,bbs,AIF-057,include/bbs/bbs_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,
+SYSPOST,bbs,AIF-057,include/bbs/bbs_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,
+SYSLANE,portal,AIF-086,include/portal/tracking_schema.hpp,docs/maintenance/AI_PORTAL_TRACKING_DIAGRAMS_V1.md,
+SYSTASK,portal,AIF-086,include/portal/tracking_schema.hpp,docs/maintenance/AI_PORTAL_TRACKING_DIAGRAMS_V1.md,
+SYSRUN,portal,AIF-086,include/portal/tracking_schema.hpp,docs/maintenance/AI_PORTAL_TRACKING_DIAGRAMS_V1.md,
+SYSRUNLANE,portal,AIF-086,include/portal/tracking_schema.hpp,docs/maintenance/AI_PORTAL_TRACKING_DIAGRAMS_V1.md,
+SYSPROOF,portal,AIF-086,include/portal/tracking_schema.hpp,docs/maintenance/AI_PORTAL_TRACKING_DIAGRAMS_V1.md,
+SYSCMD,metadata,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v4_safe10_FIXED.dts,docs/maintenance/lanes/full_stack_documentation/METACOLLECT_SYSCMD_CANDIDATE_CONTRACT_V1.md,engine command metadata
+SYSSUBCMD,metadata,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v4_safe10_FIXED.dts,docs/maintenance/SUBCOMMAND_IDENTITY_CONTRACT_LANE_V1.md,
+SYSARGS,metadata,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v4_safe10_FIXED.dts,docs/maintenance/lanes/full_stack_documentation/METACOLLECT_SYSARGS_CANDIDATE_CONTRACT_V1.md,
+SYSENTVAR,metadata,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v4_safe10_FIXED.dts,docs/maintenance/lanes/full_stack_documentation/FULL_STACK_DOC_PUSH_RECIPE_BOOK_V1.md,
+SYSFLDDIC,metadata,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v4_safe10_FIXED.dts,docs/maintenance/lanes/full_stack_documentation/FULL_STACK_DOC_PUSH_RECIPE_BOOK_V1.md,
+SYSFUNC,metadata,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v4_safe10_FIXED.dts,docs/maintenance/lanes/full_stack_documentation/FULL_STACK_DOC_PUSH_RECIPE_BOOK_V1.md,
+SYSHELP,metadata,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v4_safe10_FIXED.dts,docs/maintenance/lanes/full_stack_documentation/FULL_STACK_DOC_PUSH_RECIPE_BOOK_V1.md,
+SYSMSG,metadata,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v4_safe10_FIXED.dts,docs/maintenance/lanes/full_stack_documentation/FULL_STACK_DOC_PUSH_RECIPE_BOOK_V1.md,
+SYSTEM_COMMANDS,metadata_legacy,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v0.dts,,legacy long-name metadata family
+SYSTEM_SUBCOMMANDS,metadata_legacy,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v0.dts,,legacy long-name metadata family
+SYSTEM_ARGUMENTS,metadata_legacy,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v0.dts,,legacy long-name metadata family
+SYSTEM_ENTRY_VARIANTS,metadata_legacy,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v0.dts,,legacy long-name metadata family
+SYSTEM_FUNCTIONS,metadata_legacy,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v0.dts,,legacy long-name metadata family
+SYSTEM_HELP_TEXT,metadata_legacy,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v0.dts,,legacy long-name metadata family
+SYSTEM_FIELD_DICT,metadata_legacy,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v4_safe10.dts,,legacy long-name metadata family
+SYSTEM_MESSAGES,messaging,AIF-060,dottalkpp/data/scripts/messaging_priority_a_seed_apply_v1.dts,docs/HELP_METADATA_SELFDOC_WORKFLOW_v1.md,message catalog store; local and untracked
+SYSTEM_MESSAGE_TEXT,messaging,AIF-060,dottalkpp/data/scripts/messaging_priority_a_seed_apply_v1.dts,docs/HELP_METADATA_SELFDOC_WORKFLOW_v1.md,per-locale message text
+SYSTEM_LOCALES,locale,locale_spine,dottalkpp/data/schemas/locale/locale_spine.dtschema,docs/maintenance/LOCALE_SPINE_STATE_AND_HELP_PREVIEW_DRIFT_LANE_V1.md,
+SYSTEM_LOCALE_FALLBACK,locale,locale_spine,dottalkpp/data/schemas/locale/locale_spine.dtschema,docs/maintenance/LOCALE_SPINE_STATE_AND_HELP_PREVIEW_DRIFT_LANE_V1.md,
+SYSWTOWN,coordination,AIF-050,tools/coordination/worktree_owners.py,docs/maintenance/X64BASE_DOGFOOD_COORDINATION_CODEVELOPMENT_GAINS_V1.md,runtime import written to gitignored data/tmp/coordination
+SYSWTRULE,coordination,AIF-050,tools/coordination/worktree_owners.py,docs/maintenance/X64BASE_DOGFOOD_COORDINATION_CODEVELOPMENT_GAINS_V1.md,runtime import written to gitignored data/tmp/coordination
+SYSWTSESS,coordination,AIF-050,tools/coordination/worktree_owners.py,docs/maintenance/X64BASE_DOGFOOD_COORDINATION_CODEVELOPMENT_GAINS_V1.md,runtime import written to gitignored data/tmp/coordination

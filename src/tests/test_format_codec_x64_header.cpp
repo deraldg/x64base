@@ -1,3 +1,12 @@
+// @dottalk.file v1
+// subsystem: tests
+// layer: test
+// owns: test_format_codec_x64_header
+// project: project.x64base.runtime
+// lane: AIF-186
+// owner: member.derald
+// status: supported
+
 // AIF-186 (rulings M-a2, M-b): the generated x64 header codec
 // (src/formats/spec/x64_header.json -> include/xbase/formats/x64_header.gen.hpp).
 //

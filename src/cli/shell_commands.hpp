@@ -28,6 +28,7 @@ extern "C" void register_shell_commands(xbase::XBaseEngine& eng, bool include_ui
 // -----------------------------------------------------------------------------
 // * ---- TVision Prototypes ------ MAGIC BLOT Turbo Vision*
 void cmd_TVISION(DbArea&, std::istringstream&);
+void cmd_FOXTUI(DbArea&, std::istringstream&);
 void cmd_FOXPRO(DbArea&, std::istringstream&);
 void cmd_FOXTALK(DbArea&, std::istringstream&);
 void cmd_GENERIC(DbArea&, std::istringstream&);
@@ -275,6 +276,8 @@ void cmd_UNDEFFN(DbArea&, std::istringstream&);
 void cmd_BUILDVECTORS(DbArea&, std::istringstream&);
 void cmd_USER(DbArea&, std::istringstream&);
 void cmd_BBS(DbArea&, std::istringstream&);   // AI-BBS board + agent server (M1/M4)
+void cmd_TALK(DbArea&, std::istringstream&);  // AIF-192 house AI talk mode (local model, multi-turn)
+void cmd_CONCH(DbArea&, std::istringstream&); // AIF-195 C2 conch lease client (BBS daemon)
 void cmd_NET(DbArea&, std::istringstream&);   // NET EGRESS permissioned toggle (M2)
 
 // MSSQL, PostgreSQL et al
@@ -285,6 +288,9 @@ void cmd_IMPORT(DbArea&, std::istringstream&);
 
 void cmd_SFTP(DbArea&, std::istringstream&);
 void cmd_SMTP(DbArea&, std::istringstream&);
+void cmd_MOODLE(DbArea&, std::istringstream&);   // AIF-197: Moodle Web Services, read-only
+void cmd_M365(DbArea&, std::istringstream&);     // AIF-199: Microsoft Graph (M365), sign-in + ME
+void cmd_CANVAS(DbArea&, std::istringstream&);   // AIF-198: Canvas LMS REST, read-only (C1: local verbs)
 
 // DEVELOPMENT
 void cmd_SHOWINI(DbArea&, std::istringstream&);

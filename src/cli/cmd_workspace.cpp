@@ -104,6 +104,14 @@
 //   default. V2 and MINIDB together are REFUSED rather than upgraded.
 //   WORKSPACE SAVE <name> MEMO MINIDB
 //
+//   FIELD RULES TRAVEL WITH A MINIDB (AIF-184 P3, 2026-12-08). SAVE ... MEMO
+//   MINIDB carries schemas/SYSRULE.dbf and schemas/SYSRULEBIND.dbf, derived at
+//   save: the in-scope tables' live bindings and every rule they name,
+//   flattened from wherever in the folder chain it is defined (ORIGIN names
+//   the folder), no history. LOAD ... MEMO RAM carries the same pair, and a
+//   RAM table's rule chain is sealed at the mount root (it no longer climbs
+//   onto the data root's schemas). RULE BIND may write the RAM catalog.
+//
 //   V2 IS THE CANONICAL WORKSPACE SCHEMA; V3 IS THE SESSION (AIF-124,
 //   owner 2026-08-24). They are two different artifacts and the file says
 //   which it is on line one:

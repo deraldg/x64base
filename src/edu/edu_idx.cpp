@@ -27,6 +27,10 @@
 // notes:
 //   Keep command dispatch and usage text centralized in cmd_idx.cpp to avoid
 //   drift between the shell command and backend helper.
+//   Key modes (2026-12-08, owner ruling "typed keys for lessons"): TYPED, the
+//   default, derives each entry's key through xindex/sort_key.hpp, the same
+//   ordering rules CNX uses; TEXT keeps the raw stored text for the lesson.
+//   The KEYS TYPED|TEXT syntax itself is documented in cmd_idx.cpp.
 //
 // risk:
 //   mutates_table_data: no

@@ -31,6 +31,12 @@
 //   DELETED. Contrast GOTO, which addresses a record number absolutely.
 //   SKIP <n> moves forward when n is positive and backward when n is negative.
 //   SKIP 0 rereads the current record.
+//   End of file is a position (2026-12-08): SKIP past the last record, natural
+//   or ordered, including an overshooting SKIP <n>, parks at RECCOUNT()+1 with
+//   EOF() .T. and every field blank; SKIP -<n> from there steps back onto the
+//   last record in the active order. SKIP before the first record sets BOF()
+//   and stays on the first record. At EOF there is no current record, so
+//   REPLACE and other writers refuse with "no current record".
 //   SKIP requires an open table except for SKIP USAGE.
 //   Navigation uses the shared filter-aware selector.
 //   SKIP mutates cursor position but does not mutate table data.

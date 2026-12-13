@@ -1,8 +1,9 @@
 # X64BASE M365 (Microsoft Graph) command -- scoping V1
 
-- Status: RULINGS APPROVED 2026-12-10 (Derald: all M-a..M-l as recommended, including the
-  amended M-e and M-k). Still no code. Background lane, no deadline; next step is slice S0.
-  Grok reviewed the rulings 2026-12-09 (section 6.1); M-e and M-k were amended in response.
+- Status: BUILDING as AIF-199 (claim coordination/aif/AIF-199.claim). Rulings M-a..M-l APPROVED
+  2026-12-10 (Derald: all as recommended, including the amended M-e and M-k). Slice S0
+  landed with the MOODLE lane (AIF-197, PR 108). Slice S1 (USAGE, STATUS, AUTH, LOGOUT, ME)
+  built 2026-12-12; see section 10. Grok reviewed the rulings 2026-12-09 (section 6.1).
 - Date: 2026-12-09 (PT). Author: Claude (M365 design thread). Requested by: Derald.
 - Origin: Grok's "minimal Graph command surface for the cmd_m365 stub" proposal, the
   coordinator's four concerns, and Derald's console output showing WEB and SMTP exist.
@@ -306,3 +307,62 @@ connectors, one row in the website matrix (tag: manual), CMDHELPCHK picks up the
 - Source read on Grimwood: `src/cli/cmd_web.cpp`, `src/cli/cmd_smtp.cpp`,
   `src/cli/cmd_net.cpp`, `src/cli/cmd_user.cpp`, `src/ms365/*`, `src/CMakeLists.txt`,
   `CMakeLists.txt`.
+
+## 10. Slice S1 as built (2026-12-12 PT)
+
+- Files: `src/cli/cmd_m365.cpp` (registered beside MOODLE, EXTERNAL component only),
+  `dottalkpp/tools/m365/m365_token.py` (helper under the product's TOOLS slot, so it ships
+  with the product), `dottalkpp/tools/m365/m365_app.json` (public client ID + tenant),
+  `dottalkpp/tools/m365/test_m365_token.py` (ctest `m365_token_helper_test`, offline).
+  Retired: `src/ms365/`, `include/dot_talk_m365_integration.hpp`, two unbuilt tests.
+- App registration: "x64base Dottalkpp", client ID `1d547f4e-f063-4165-a0e2-4ddb06fa406b`,
+  registered by Derald in his own Default Directory (personal Microsoft account). Supported
+  account types: work, school and personal. Still to do in the portal: Authentication >
+  Mobile and desktop applications, and "Allow public client flows" = Yes. Until then
+  Microsoft answers AADSTS70002, which the helper reports as exit 9 with that fix.
+- Publisher verification: an app registered by a personal Microsoft account can never be
+  publisher-verified (it needs a work-account registration, a Microsoft AI Cloud Partner
+  Program business account and a DNS-verified domain). It is free. Without it, users in other
+  organizations can still consent to basic sign-in and profile read (User.Read, so S1 works
+  unless a school turns user consent off entirely); later scopes (calendar, mail, files) will
+  need the school's admin approval. Personal accounts are unaffected.
+- Helper exit codes: 0 ok, 1 error, 2 no account, 3 interaction needed, 4 admin approval
+  needed, 5 declined or expired, 6 no client ID, 7 msal missing, 8 no secure store
+  (plaintext refused unless DOTTALK_M365_ALLOW_PLAINTEXT_CACHE=1), 9 app registration
+  incomplete (AADSTS70002).
+- Environment: DOTTALK_M365_PYTHON (else DOTTALK_SMTP_PYTHON, else python/python3),
+  DOTTALK_M365_HELPER, DOTTALK_M365_CONFIG, DOTTALK_M365_CLIENT_ID, DOTTALK_M365_TENANT,
+  X64BASE_M365_STATE.
+- MSAL adds openid, profile and offline_access itself and refuses them if passed, so the
+  helper strips them from any scope list.
+- Windows proof (2026-12-12 PT, owner on Grimwood, PR 113 merged): `M365 AUTH` signed in
+  with the device code and `M365 ME` returned the profile through Graph:
+  `labtalk/proofs/runs/20261212_m365_s1_windows.txt`. Still open for M-l: a school account.
+- Proof: `labtalk/proofs/runs/20261212_m365_s1_cloud.txt` (Linux). Gates, refusals, the
+  plaintext refusal and a live call to Microsoft (AADSTS70002 before the toggle) are proven
+  there. A completed sign-in and `M365 ME` wait for the toggle and a Windows run (M-l).
+
+## 11. Slice S2 as built (2026-12-12 PT)
+
+- Verbs: `M365 AUTH FOR CAL` asks for User.Read plus Calendars.Read (incremental consent,
+  ruling M-f); `M365 LIST CAL [DAYS n]` lists the next n days (1 to 31, default 7).
+- Graph call: `GET /me/calendarView` with startDateTime/endDateTime in UTC,
+  `$select=subject,start,end,location,isAllDay,showAs,isCancelled`, `$orderby=start/dateTime`,
+  `$top=50`. `@odata.nextLink` is followed up to 200 events; a nextLink that does not start
+  with the Graph base is refused, so the bearer token never leaves Graph.
+- Output: one line per event in local time, `Mon 12-14  09:00-10:00  subject  (location)`,
+  all-day events as `all day`, flags `[free]`, `[tentative]`, `[oof]`, `[cancelled]`. Newlines
+  in a subject are flattened.
+- Tokens: the engine keeps one in-memory access token per scope set, so a LIST CAL token
+  and the ME token live side by side; `M365 STATUS` lists each; `M365 LOGOUT` wipes all.
+- Missing consent: when the silent acquire for Calendars.Read needs interaction (AADSTS65001
+  on a silent call, helper exit 3), the command says to run `M365 AUTH FOR CAL`. During an
+  interactive login the same code means the user declined, so the helper now classifies it by
+  context (exit 3 silent, exit 4 interactive). Admin-consent codes 90094, 90095, 650056 map to
+  exit 4.
+- Test server: `dottalkpp/tools/m365/fake_graph.py` serves a fake Graph on loopback and doubles
+  as a fake helper. `DOTTALK_M365_GRAPH_BASE` points the engine at it and is honoured only for a
+  loopback host; any other value is ignored with a message.
+- Proof: `labtalk/proofs/runs/20261212_m365_s2_cloud.txt` (Linux, fake Graph). A live run on
+  Grimwood (`M365 AUTH FOR CAL`, then `M365 LIST CAL`) is the next check; a school account
+  still waits for M-l.

@@ -1,0 +1,117 @@
+MOODLE command (AIF-197) read-only proof -- cloud container, Linux, g++ 13, libcurl 8.5.0
+date (PT): 2026-12-12; branch claude/aif-197-moodle-verbs; sandbox: moodle-docker MOODLE_503_STABLE 5.3.2+ at http://localhost:8000, user lti_student1, service x64base_readonly
+data root: scratch copy (bin/ + data/schemas/moodle); token: sandbox ws-token plain file, never printed
+
+== 1. live run (owner, network on) ==
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. MOODLE STATUS
+  site        : http://localhost:8000  (localhost-8000)
+  token       : present (plain file; local sandbox)
+  token file  : ~/.local/share/x64base/moodle/localhost-8000.token
+  tables      : <scratch>/data/lms/moodle/localhost-8000
+                MDLSITE (1383 bytes)
+                MDLCOURSE (1155 bytes)
+                MDLSECTION (1196 bytes)
+                MDLMODULE (1970 bytes)
+                MDLASSIGN (1067 bytes)
+                MDLSUBMIT (720 bytes)
+                MDLGRADE (2395 bytes)
+                MDLEVENT (1434 bytes)
+  network     : on
+  identity    : member.derald -- may use network verbs
+  http client : libcurl
+  outbox      : /tmp/labtalk/lms/queue/outbox
+. MOODLE SITE: http://localhost:8000 (localhost-8000)
+. MOODLE PROBE: x64base LTI sandbox (Moodle 5.3.2+ (Build: 20261208)) as lti_student1, user id 4, 7 function(s) allowed
+MOODLE PROBE: wrote MDLSITE in <scratch>/data/lms/moodle/localhost-8000
+. MOODLE PROBE: x64base LTI sandbox (Moodle 5.3.2+ (Build: 20261208)) as lti_student1, user id 4, 7 function(s) allowed
+MOODLE PROBE: wrote MDLSITE in <scratch>/data/lms/moodle/localhost-8000
+MOODLE COURSES: 1 course(s) -> MDLCOURSE
+  2  LTI101  LTI 101 -- x64base tool sandbox
+MOODLE ASSIGNMENTS: 1 assignment(s) -> MDLASSIGN
+  1  due 2026-12-20 03:21 UTC  Lab 1 -- Database literacy (sandbox)
+MOODLE GRADES: 2 grade item(s) from 1 course(s) -> MDLGRADE
+  2  Lab 1 -- Database literacy (sandbox)  87.00
+MOODLE CALENDAR: 1 event(s) in the next 30 day(s) -> MDLEVENT
+  2026-12-20 03:21 UTC  Lab 1 -- Database literacy (sandbox) is due
+MOODLE PULL: 5 of 5 step(s) done; tables in <scratch>/data/lms/moodle/localhost-8000
+. MOODLE CONTENTS: course 2: 2 section(s) -> MDLSECTION, 2 module(s) -> MDLMODULE
+  1  forum  Announcements
+  2  assign  Lab 1 -- Database literacy (sandbox)
+. MOODLE SUBMISSION: assignment 1: new, grading graded, grade 87.00 / 100.00 -> MDLSUBMIT
+. MOODLE CALL: refused 'core_calendar_create_calendar_events' -- only read functions (names with _get_ or _search_, not _view_) in this phase
+. MOODLE CALL: accessexception: Access control exception (Access to the function core_course_get_courses_by_field() is not allowed. There could be multiple reasons for this: 1. The service linked to the user token does not contain the function. 2. The service is user-restricted and the user is not listed. 3. The service is IP-rest -- the token's service does not allow this function
+. MOODLE STATUS
+  site        : http://localhost:8000  (localhost-8000)
+  token       : present (plain file; local sandbox)
+  token file  : ~/.local/share/x64base/moodle/localhost-8000.token
+  tables      : <scratch>/data/lms/moodle/localhost-8000
+                MDLSITE (1383 bytes)
+                MDLCOURSE (1155 bytes)
+                MDLSECTION (1196 bytes)
+                MDLMODULE (1970 bytes)
+                MDLASSIGN (1067 bytes)
+                MDLSUBMIT (720 bytes)
+                MDLGRADE (2395 bytes)
+                MDLEVENT (1434 bytes)
+  network     : on
+  identity    : member.derald -- may use network verbs
+  http client : libcurl
+  outbox      : /tmp/labtalk/lms/queue/outbox
+
+== 2. tables read back through the engine ==
+. MOODLE CALL: wrote 900 byte(s) to tmp/courses.json
+. Opened MDLGRADE (v64) : Record count 2
+Valid Index/Indices   : CDX, CNX
+. Record 1
+  SITE = localhost-8000
+  PULLED_AT = 20261213032434
+  COURSEID = 2
+  ITEMID = 2
+  ITEMNAME = Lab 1 -- Database literacy (sandbox)
+  ITEMTYPE = mod
+  ITEMMOD = assign
+  INSTANCE = 1
+  GRADE = 87.0000
+  GRADEMAX = 100.0000
+  GRADETEXT = 87.00
+  PCT = 87.00 %
+  FEEDBACK = 
+. 20261213032434
+. Opened MDLEVENT (v64) : Record count 1
+Valid Index/Indices   : CDX, CNX
+. Record 1
+  SITE = localhost-8000
+  PULLED_AT = 20261213032434
+  EVENTID = 1
+  NAME = Lab 1 -- Database literacy (sandbox) is due
+  COURSEID = 2
+  MODNAME = assign
+  INSTANCE = 2
+  TIMESTART = 20261220032132
+  TIMESORT = 20261220032132
+  EVTYPE = due
+  URL = http://localhost:8000/mod/assign/view.php?id=2
+
+== 3. refusals (owner) ==
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. MOODLE SITE: only https sites are accepted (plain http only for localhost, 127.0.0.1 or ::1)
+. MOODLE SITE: invalid URL scheme 'ftp' (only http and https)
+. MOODLE SITE: http://localhost:8000 (localhost-8000)
+. MOODLE TOKEN SET: refused -- a token typed on the command line lands in scrollback and transcripts; run MOODLE TOKEN SET and paste it at the prompt
+. MOODLE TOKEN SET: needs an interactive console (no-echo prompt); not available in a script
+. MOODLE CALL: refused 'mod_assign_view_grading_table' -- only read functions (names with _get_ or _search_, not _view_) in this phase
+. MOODLE CALL: refused 'core_course_view_course' -- only read functions (names with _get_ or _search_, not _view_) in this phase
+. MOODLE CALENDAR: expected CALENDAR [DAYS <1-366>]
+. MOODLE CONTENTS: expected a numeric <courseid>
+. USER AS: unknown member 'member.ai.regression'
+
+== 4. AI member (USER AS member.ai.claude.cowork, network on) ==
+. USER AS: acting as member.ai.claude.cowork (owner sudo; principal member.derald)
+  identity    : member.ai.claude.cowork -- network verbs refused (not eligible: no in-scope role permission or ALLOW override)
+. MOODLE PROBE: refused for member.ai.claude.cowork -- not eligible: no in-scope role permission or ALLOW override (MOODLE USAGE, STATUS and OUTBOX need no permission)
+. MOODLE SITE: refused for member.ai.claude.cowork -- not eligible: no in-scope role permission or ALLOW override (MOODLE USAGE, STATUS and OUTBOX need no permission)
+. MOODLE OUTBOX: no LabTalk LMS outbox at /tmp/labtalk/lms/queue/outbox (nothing queued)
+
+== 5. network off (owner) ==
+. MOODLE PROBE: network is off -- set DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1
