@@ -341,6 +341,53 @@ outward-facing steps and the owner's call (ruling M-i).
 
 ---
 
+### 7.1 R1 measured: the first big-endian run (2026-12-12, Grimwood WSL)
+
+Ubuntu 24.04.4 under WSL, `g++-s390x-linux-gnu` 13.3.0, `qemu-user-static`
+8.2.2 (ruling M-h, installed by the owner the same evening). Source:
+development `e54670c75` (DBF header, LMDB keys, x64 header, x64 memo and CDX
+codecs landed) plus the CNX branch (PR 106) and this branch.
+
+Recipe (the `s390x-cross` preset carries the same settings):
+
+    cd /mnt/d/code/ccode            # or a Linux-side clone; see "worktrees" below
+    export VCPKG_ROOT=$HOME/vcpkg
+    cmake --preset s390x-cross -DVCPKG_MANIFEST_INSTALL=ON   # first time: builds 4 deps for s390x
+    cmake --build build-s390x -j 20
+    ctest --preset s390x-cross -j 8 --timeout 900
+
+| Measured | Result |
+| --- | --- |
+| Dependencies (libsodium, lmdb, nlohmann-json, sqlite3) for s390x via vcpkg | built, about 5 minutes |
+| `dottalkpp` | `ELF 64-bit MSB pie executable, IBM S/390` |
+| ctest (`-LE demo`, LMDB/DEVELOPMENT) | 55 of 60 pass. 4 `package_manifest_*` fail on an environment trap (below); 1 real: `dottalkpp_lock_protocol_test` |
+| Golden bytes, tables and indexes | PASS: every file the s390x build writes is byte-identical to the x86 fixtures (DBF, x64, DTX, FPT, CDX, CNX, INX, `.meta`) |
+| `dottalkpp_lmdb_key_format_test` | PASS (KEY_FORMAT 3 on big-endian) |
+| x64 NULL format test | first run FAILED one arm: the TEST's own tamper helper wrote host order. Fixed (`xbase::le`); PASS |
+
+Findings, each with what it is and is not:
+
+1. **Lock protocol fails under qemu-user, reproducibly.** The atomic
+   table-lock race has one child return nothing, and the log shows `LOCK:
+   reclaimed an empty lock file left by an interrupted run` within a run of
+   under 5 seconds, although `empty_lock_is_abandoned` needs a 10-second-old
+   empty file (`src/xbase/xbase_locks.cpp`). So the lock file's age reads
+   wrong here: either qemu-user 8.2's file times or a real s390x clock
+   difference. R1 cannot tell which. **Owed: R3** (full `qemu-system-s390x` VM),
+   which is the rung the plan already gave to locking.
+2. **The NONE index mode does not link, on any platform.** SQLSEL calls
+   `xindex::manager_if_attached` / `IndexManager` outside the
+   `DOTTALK_HAS_XINDEX` guards, and `execute_join` assigns a `const bool
+   index_candidate` (GCC refuses; MSVC builds with LMDB so never sees the
+   guarded branch). Not an s390x defect; reported to the SQLSEL lane. The
+   preset uses LMDB/DEVELOPMENT meanwhile.
+3. **Environment traps, not defects.** (a) A test that runs the s390x exe
+   itself, not through ctest's emulator, needs `QEMU_LD_PREFIX=/usr/s390x-linux-gnu`
+   (the test preset sets it); without it 11 tests failed in 0.06 s. (b) A git
+   worktree made on Windows has a `.git` file holding `D:/...`, which WSL git
+   cannot follow, so `package_manifest_*` (they call `git ls-files`) fail from
+   such a worktree. A clone, or a worktree made from WSL, does not have this.
+
 ## 8. Build-matrix entries (proposed SYSBUILDMX rows)
 
 Following `docs/maintenance/X64BASE_BUILD_MATRIX_V1.md` (tiers P1-P4) and the
