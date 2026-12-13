@@ -117,7 +117,8 @@ into a gate (section 7, ruling M-e).
 | `endian/x64-header` | x64 64-byte extension, metadata header, field entries, locator; record count and table-flag patches in place | `x64_header.json` | 935e8e9ee |
 | `endian/x64-memo` | x64 memo slot M(8) (record views, PACK); DTX file header and object header | `dtx.json` | 0acb707ca |
 | `endian/cdx-house` | house CDX container: file header, table bind, tag directory (RUN8 blocks were already explicit LE) | `cdx.json` | PR 95 |
-| `endian/cnx-house` | house CNX container: file header, tag directory; alignment hole now written as zero (was stack residue) | `cnx.json` | this branch |
+| `endian/cnx-house` | house CNX container: file header, tag directory; alignment hole now written as zero (was stack residue) | `cnx.json` | PR 106 |
+| `endian/bptree-xidx` | XIDX save file of the map-backed B+tree backend: count, key length, recno (no caller constructs this backend today) | none (u32 only) | this branch |
 
 `include/memo/memo64.hpp` declares memo structs that nothing in the tree
 includes; it is dead and was left alone.

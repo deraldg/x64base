@@ -823,6 +823,17 @@ if (BUILD_TESTING)
   add_test(NAME dottalkpp_format_codec_cnx_test
            COMMAND dottalkpp_format_codec_cnx_test)
 
+  # The XIDX save file of the map-backed B+tree backend (endian/bptree-xidx).
+  # The backend source is compiled in: it has no library of its own.
+  add_executable(dottalkpp_bptree_xidx_bytes_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_bptree_xidx_bytes.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xindex/bptree_backend.cpp)
+  target_include_directories(dottalkpp_bptree_xidx_bytes_test PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_compile_features(dottalkpp_bptree_xidx_bytes_test PRIVATE cxx_std_20)
+  add_test(NAME dottalkpp_bptree_xidx_bytes_test
+           COMMAND dottalkpp_bptree_xidx_bytes_test)
+
   find_package(Python3 COMPONENTS Interpreter REQUIRED)
   add_test(NAME dottalkpp_format_spec_drift_test
            COMMAND "${Python3_EXECUTABLE}"
