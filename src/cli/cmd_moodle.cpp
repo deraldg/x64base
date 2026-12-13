@@ -48,6 +48,7 @@
 // notes:
 //   MOODLE USAGE, STATUS and OUTBOX make no network request and never print the token.
 //   MOODLE SITE remembers one site; the token and tables are kept per site.
+//   X64BASE_MOODLE_SITE, when set, overrides the remembered site for that process and writes nothing.
 //   MOODLE TOKEN SET reads the token with a no-echo prompt; get it from Moodle under Preferences > Security keys.
 //   On Windows the token is stored DPAPI-encrypted (current user) in %LOCALAPPDATA%\x64base\moodle\<site>.token.
 //   Elsewhere it is a plain file with mode 0600 under ~/.local/share/x64base/moodle.
@@ -79,6 +80,7 @@
 #include "cli/append_fence.hpp"
 #include "cli/console_secret.hpp"
 #include "cli/external_process_policy.hpp"
+#include "cli/moodle_site.hpp"
 #include "cli/net/http_client.hpp"
 #include "common/path_state.hpp"
 #include "identity/identity_admin.hpp"
@@ -226,8 +228,18 @@ bool make_site(const std::string& raw, Site& out, std::string& err)
     return true;
 }
 
+// X64BASE_MOODLE_SITE, when set, overrides site.txt for this process only and
+// writes nothing. The MOODLERO regression uses it so a test run never changes
+// the site the operator chose; a script or CI job can use it the same way.
+const char* site_override()
+{
+    const char* s = std::getenv("X64BASE_MOODLE_SITE");
+    return (s && *s) ? s : nullptr;
+}
+
 bool load_site(Site& out, std::string& err)
 {
+    if (const char* o = site_override()) return make_site(o, out, err);
     std::ifstream in(site_file());
     std::string line;
     if (!in || !std::getline(in, line) || trim(line).empty()) {
@@ -914,7 +926,9 @@ void do_status()
     Site site; std::string err;
     const bool have_site = load_site(site, err);
     say("STATUS");
-    std::cout << "  site        : " << (have_site ? site.url + "  (" + site.slug + ")" : "(none) -- MOODLE SITE <url>") << "\n";
+    std::cout << "  site        : " << (have_site ? site.url + "  (" + site.slug + ")" : "(none) -- MOODLE SITE <url>")
+              << (site_override() ? "  [from X64BASE_MOODLE_SITE]" : "") << "\n";
+    if (!have_site && site_override()) std::cout << "                " << err << "\n";
     if (have_site) {
         std::string tok, terr;
         const TokenKind k = load_token(site, tok, terr);
@@ -956,7 +970,8 @@ void do_site(std::istringstream& S)
     std::string url;
     if (!(S >> url)) {
         Site s; std::string err;
-        if (load_site(s, err)) say("SITE: " + s.url); else say("SITE: " + err);
+        if (load_site(s, err)) say("SITE: " + s.url + (site_override() ? " (from X64BASE_MOODLE_SITE)" : ""));
+        else say("SITE: " + err);
         return;
     }
     if (!identity_ok("SITE")) return;
@@ -968,6 +983,7 @@ void do_site(std::istringstream& S)
     out << s.url << "\n";
     if (!out) { say("SITE: cannot write " + site_file().string()); return; }
     say("SITE: " + s.url + " (" + s.slug + ")");
+    if (site_override()) say("SITE: note -- X64BASE_MOODLE_SITE is set and wins in this process");
     std::string tok;
     if (load_token(s, tok, err) == TokenKind::None) say("SITE: no token yet -- run MOODLE TOKEN SET");
     std::fill(tok.begin(), tok.end(), '\0');
@@ -1040,6 +1056,18 @@ bool all_digits(const std::string& s)
 }
 
 } // namespace
+
+namespace cli::moodle {
+
+bool table_dir_for_site(const std::string& url, std::filesystem::path& dir, std::string& err)
+{
+    Site site;
+    if (!make_site(url, site, err)) return false;
+    dir = dottalk::paths::get_slot(dottalk::paths::Slot::DATA) / "lms" / "moodle" / site.slug;
+    return true;
+}
+
+} // namespace cli::moodle
 
 void cmd_MOODLE(DbArea&, std::istringstream& S)
 {
