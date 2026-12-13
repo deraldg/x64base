@@ -39,6 +39,12 @@
 //      entries) and refuses a damaged BPT2 rather than loading it.
 //   8. struct Key REMOVED. It collided with xindex::Key in key_common.hpp, so
 //      no translation unit could include both headers.
+//   9. (step 2) KEY-TYPE PARAMETER. BasicBPlusTree<Less, K>; K defaults to the
+//      byte key. The EDU IDX lab stores row positions (K = uint32_t) and
+//      compares them through its one counted comparison. save()/load() are for
+//      the byte key only. levels() gives a read-only view for IDX SHOW TREE.
+//      Minimum order lowered from 8 to 4 so a lesson can show splits on a
+//      handful of rows (fill rules hold from 4 up; the oracle test runs 4 and 5).
 //
 // Iterators (Cursor) are invalidated by insert, erase, clear and load.
 
@@ -55,15 +61,16 @@
 #include <ostream>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
 namespace xindex {
 
-template <class Less = KeyLess>
+template <class Less = KeyLess, class K = Key>
 class BasicBPlusTree {
 public:
-    static constexpr int kMinOrder = 8;
+    static constexpr int kMinOrder = 4;
     static constexpr int kMaxOrder = 1 << 16;
     static constexpr std::uint32_t kMaxKeyBytes = 1u << 16;
 
@@ -89,7 +96,7 @@ public:
     }
 
     // Adds (k, v). False, and nothing changes, when that exact pair is present.
-    bool insert(const Key& k, RecNo v)
+    bool insert(const K& k, RecNo v)
     {
         std::optional<Split> sp;
         if (!insertRec_(root_, k, v, sp)) return false;
@@ -105,7 +112,7 @@ public:
     }
 
     // Removes (k, v). False when that exact pair is not present.
-    bool erase(const Key& k, RecNo v)
+    bool erase(const K& k, RecNo v)
     {
         if (!eraseRec_(root_, k, v)) return false;
         --size_;
@@ -118,14 +125,14 @@ public:
         return true;
     }
 
-    bool contains(const Key& k, RecNo v) const
+    bool contains(const K& k, RecNo v) const
     {
         const Cursor c = lowerBoundEntry_(k, v);
         return c.valid() && !entLess_(k, v, c.key(), c.value());
     }
 
     // Record number of the first entry whose key is >= target, as in 2025.
-    std::optional<RecNo> seekGE(const Key& target) const
+    std::optional<RecNo> seekGE(const K& target) const
     {
         const Cursor c = lowerBound(target);
         if (!c.valid()) return std::nullopt;
@@ -150,7 +157,7 @@ public:
     public:
         Cursor() = default;
         bool valid() const noexcept { return t_ != nullptr && leaf_ >= 0; }
-        const Key& key() const { return t_->node_(leaf_).entries[idx_].key; }
+        const K& key() const { return t_->node_(leaf_).entries[idx_].key; }
         RecNo value() const { return t_->node_(leaf_).entries[idx_].val; }
 
         void next()
@@ -194,7 +201,38 @@ public:
     }
 
     // First entry whose key is not below target (any record number).
-    Cursor lowerBound(const Key& target) const { return lowerBoundEntry_(target, 0); }
+    Cursor lowerBound(const K& target) const { return lowerBoundEntry_(target, 0); }
+
+    // Read-only picture of the tree, root level first, nodes left to right.
+    // An internal node lists its separators; a leaf lists its entries.
+    struct NodeView {
+        bool leaf = true;
+        std::vector<const K*> keys;
+        std::vector<RecNo> values;
+    };
+    std::vector<std::vector<NodeView>> levels() const
+    {
+        std::vector<std::vector<NodeView>> out;
+        std::vector<int> cur{root_};
+        while (!cur.empty()) {
+            std::vector<NodeView> row;
+            std::vector<int> nxt;
+            for (int id : cur) {
+                const Node& n = node_(id);
+                NodeView v;
+                v.leaf = n.leaf;
+                for (const Entry& e : n.entries) {
+                    v.keys.push_back(&e.key);
+                    v.values.push_back(e.val);
+                }
+                nxt.insert(nxt.end(), n.children.begin(), n.children.end());
+                row.push_back(std::move(v));
+            }
+            out.push_back(std::move(row));
+            cur = std::move(nxt);
+        }
+        return out;
+    }
 
     // Full structural check: ordering and separator bounds, node fill, equal leaf
     // depth, the leaf chain both ways, entry count, and no leaked or shared node.
@@ -273,6 +311,7 @@ public:
     //             leaf: i32 next, i32 prev | internal: entryCount+1 x i32 child
     void save(std::ostream& os) const
     {
+        static_assert(std::is_same_v<K, Key>, "BPT2 streams carry byte keys only");
         std::vector<int> order;
         std::vector<int> newId(nodes_.size(), -1);
         order.push_back(root_);
@@ -313,6 +352,7 @@ public:
     // tree is unchanged.
     void load(std::istream& is)
     {
+        static_assert(std::is_same_v<K, Key>, "BPT2 streams carry byte keys only");
         const std::uint32_t magic = getU32_(is);
         BasicBPlusTree t(order_, less_);
         if (magic == kMagicBpt1) t.loadBpt1_(is);
@@ -326,7 +366,7 @@ private:
     static constexpr std::uint32_t kMagicBpt2 = 0x42505432u;  // "BPT2"
 
     struct Entry {
-        Key key;
+        K key;
         RecNo val = 0;
     };
 
@@ -357,7 +397,7 @@ private:
     Node& node_(int id) { return nodes_[static_cast<std::size_t>(id)]; }
     const Node& node_(int id) const { return nodes_[static_cast<std::size_t>(id)]; }
 
-    bool entLess_(const Key& ak, RecNo av, const Key& bk, RecNo bv) const
+    bool entLess_(const K& ak, RecNo av, const K& bk, RecNo bv) const
     {
         if (less_(ak, bk)) return true;
         if (less_(bk, ak)) return false;
@@ -366,7 +406,7 @@ private:
     bool entLess_(const Entry& a, const Entry& b) const { return entLess_(a.key, a.val, b.key, b.val); }
 
     // Child that holds (k, v): the number of separators <= (k, v).
-    std::size_t childIndex_(const Node& n, const Key& k, RecNo v) const
+    std::size_t childIndex_(const Node& n, const K& k, RecNo v) const
     {
         auto it = std::upper_bound(n.entries.begin(), n.entries.end(), 0,
             [&](int, const Entry& s) { return entLess_(k, v, s.key, s.val); });
@@ -374,14 +414,14 @@ private:
     }
 
     // First leaf entry not below (k, v).
-    std::size_t leafLower_(const Node& n, const Key& k, RecNo v) const
+    std::size_t leafLower_(const Node& n, const K& k, RecNo v) const
     {
         auto it = std::lower_bound(n.entries.begin(), n.entries.end(), 0,
             [&](const Entry& e, int) { return entLess_(e.key, e.val, k, v); });
         return static_cast<std::size_t>(it - n.entries.begin());
     }
 
-    Cursor lowerBoundEntry_(const Key& k, RecNo v) const
+    Cursor lowerBoundEntry_(const K& k, RecNo v) const
     {
         int n = root_;
         while (!node_(n).leaf) n = node_(n).children[childIndex_(node_(n), k, v)];
@@ -416,7 +456,7 @@ private:
     }
 
     // nodes_ may reallocate inside newNode_, so no Node& is held across one.
-    bool insertRec_(int id, const Key& k, RecNo v, std::optional<Split>& out)
+    bool insertRec_(int id, const K& k, RecNo v, std::optional<Split>& out)
     {
         if (node_(id).leaf) {
             auto& E = node_(id).entries;
@@ -480,7 +520,7 @@ private:
     // A separator left behind by an erase still partitions correctly (everything
     // left stays below it, everything right stays at or above it), so erase only
     // touches separators when it borrows or merges.
-    bool eraseRec_(int id, const Key& k, RecNo v)
+    bool eraseRec_(int id, const K& k, RecNo v)
     {
         if (node_(id).leaf) {
             auto& E = node_(id).entries;

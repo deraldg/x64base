@@ -245,3 +245,19 @@ test src/tests/test_bptree_oracle.cpp, and the header-reachability baseline line
 it makes stale. No change to SORT, INDEX ON, IDX, the two multimap backends, the
 MINIDB 1 container or its DTSHEMA 3 posture; minidb stays optional. Only M-B
 would need a new container or posture version, and M-B waits for benchmarks.
+
+## 7. Step 2 as built (2026-12-13)
+
+- `IDX ON <f> TAG <t> SORT BPTREE [ORDER <n>]` (4..4096, default 64) and
+  `SORT STABLE`; `IDX SHOW <tag> TREE`. ORDER is refused for other methods.
+- The tree holds row positions (K = uint32_t) and compares them through the lab's
+  one counted comparison, so KEYS TYPED/TEXT and the counts work unchanged.
+  Tree minimum order lowered 8 -> 4 so five rows split (oracle test runs 4 and 5).
+- IDXRUNS gained ORDER_N, HEIGHT, NODES, SPLITS (blank for other methods). An
+  existing 14-column log keeps working and gets no tree numbers.
+- Specs IDXALGO_STABLE (orders only) and IDXALGO_BPTREE (orders, exact compares
+  12/12/6/20, swaps 0, tree line) and IDXORACLE extended to four methods: all
+  green on Linux g++ 13 with IDXALGO_STD, IDXALGO_BUBBLE and IDXRUNLOG.
+- On five rows at ORDER 4: sorted input costs 6 compares, mixed 12, reversed 20
+  (each insert lands at the front of its leaf, the far end of a binary search's
+  first probe). Growth with n is for the IDXBENCH lesson to measure, not claimed.

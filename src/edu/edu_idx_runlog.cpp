@@ -63,6 +63,11 @@ constexpr int F_DIRECTION = 11;  // C(4)
 constexpr int F_TAG       = 12;  // C(32)
 constexpr int F_TBL       = 13;  // C(160) the table the index was built over
 constexpr int F_KEYS      = 14;  // C(5)  TYPED or TEXT
+// Tree methods (SORT BPTREE, 2026-12-13). Blank for every other method.
+constexpr int F_ORDER_N   = 15;  // N(6)  B+tree order (fan-out)
+constexpr int F_HEIGHT    = 16;  // N(4)  levels, root to leaves
+constexpr int F_NODES     = 17;  // N(12) nodes after the build
+constexpr int F_SPLITS    = 18;  // N(12) node splits during the build
 
 std::string stamp_utc() {
     const std::time_t tt = std::time(nullptr);
@@ -110,6 +115,10 @@ bool ensure_runlog(const fs::path& path, std::string* err) {
     add("TAG", 'C', 32);
     add("TBL", 'C', 160);
     add("KEYS", 'C', 5);
+    add("ORDER_N", 'N', 6);
+    add("HEIGHT", 'N', 4);
+    add("NODES", 'N', 12);
+    add("SPLITS", 'N', 12);
 
     std::string cerr;
     if (!xbase::dbf_create::create_dbf(path.string(), f,
@@ -185,6 +194,15 @@ bool append_run_log(const MemoryIndex& idx, const std::string& table, std::strin
         // A log created before KEYS existed (the first hour of 2026-12-08)
         // has 13 columns; write what it has rather than refuse the row.
         if (ok && a.fieldCount() >= F_KEYS) ok = a.set(F_KEYS, to_string(idx.key_mode));
+        // A log created before the tree columns (before 2026-12-13) has 14;
+        // it keeps working and simply carries no tree numbers. Rename it to
+        // get the new columns: the lab never rewrites a student's log.
+        if (ok && st.tree_order > 0 && a.fieldCount() >= F_SPLITS) {
+            ok = a.set(F_ORDER_N, std::to_string(st.tree_order))
+              && a.set(F_HEIGHT, std::to_string(st.tree_height))
+              && a.set(F_NODES, std::to_string(st.tree_nodes))
+              && a.set(F_SPLITS, std::to_string(st.tree_splits));
+        }
     }
     if (ok) ok = a.writeCurrent();
     a.close();
