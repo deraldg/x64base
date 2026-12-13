@@ -7,7 +7,7 @@
 # lane: AIF-194
 # owner: member.derald
 # status: candidate
-# entry: bash labtalk/lti/sandbox/moodle_sandbox.sh up|seed|ws-token|lti-register|lti-add-activity|lti-grades|status|stop|down
+# entry: bash labtalk/lti/sandbox/moodle_sandbox.sh up|seed|house-seed|ws-token|lti-register|lti-add-activity|lti-grades|status|stop|down
 #
 # Runs Moodle HQ's moodle-docker (GPL-3.0) with Postgres, bound to
 # 127.0.0.1 only. All state (Moodle code, moodle-docker checkout, the
@@ -18,6 +18,11 @@
 #           (Behat's selenium and exttests are NOT started: ~3.8 GB saved),
 #           install site
 #   seed    create course LTI101, teacher, two students (idempotent)
+#   house-seed [instance] [--check]   AIF-200 S4: load the LabTalk house schema (fictional
+#           college, default instance mcc) from the CSVs that
+#           `labtalk/house_schema/scripts/house_bundle.py moodle` writes: category tree,
+#           one course per class section, students + teachers + enrolments, through
+#           Moodle's own tool_uploadcourse / tool_uploaduser (idempotent). LTI101 untouched.
 #   ws-token  read-only web service x64base_readonly for lti_student1, one fake
 #           graded assignment, and a token written ONLY to 0600 files outside
 #           the repo: $SANDBOX_DIR/ws_readonly.token, ~/.local/share/x64base/
@@ -138,6 +143,41 @@ write_token_file() {  # $1 = target path; token on stdin; never echoed
   say "token written to $1"
 }
 
+cmd_house_seed() {  # [instance] [--check]  (AIF-200 S4)
+  need
+  local inst="mcc" check=0 a
+  for a in "$@"; do
+    case "$a" in
+      --check) check=1 ;;
+      -*) die "usage: $0 house-seed [instance] [--check]" ;;
+      *) inst="$a" ;;
+    esac
+  done
+  case "$inst" in *[!a-z0-9_]*|"") die "instance must be lowercase letters, digits or _: $inst" ;; esac
+  local root src ct
+  root="$(cd "$HERE/../../.." && pwd)"
+  src="$root/dottalkpp/data/systems/labtalk_house/moodle/$inst"
+  [ -f "$src/expect.json" ] || die "no $src/expect.json; run: python3 labtalk/house_schema/scripts/house_bundle.py moodle --instance $inst"
+  require_running
+  installed || die "site not installed; run: $0 up"
+  ct="/tmp/house_$inst"
+  dc exec -T webserver rm -rf "$ct"
+  dc cp "$src" "webserver:$ct"
+  dc cp "$HERE/seed_house_sandbox.php" webserver:/tmp/seed_house_sandbox.php
+  if [ "$check" -eq 0 ]; then
+    php_in /tmp/seed_house_sandbox.php --prep "$ct"
+    say "courses (tool_uploadcourse, createorupdate)"
+    php_in public/admin/tool/uploadcourse/cli/uploadcourse.php --mode=createorupdate \
+      --updatemode=dataonly --file="$ct/courses.csv" --delimiter=comma | tail -n 8
+    say "users + enrolments (tool_uploaduser, add new and update existing)"
+    php_in public/admin/tool/uploaduser/cli/uploaduser.php --file="$ct/users_pw.csv" \
+      --uutype=2 --uupasswordnew=0 --uuupdatetype=0 --uupasswordold=0 | tail -n 12
+    dc exec -T webserver rm -f "$ct/users_pw.csv"
+    say "one-time password file removed from the container"
+  fi
+  php_in /tmp/seed_house_sandbox.php --check "$ct"
+}
+
 cmd_ws_token() {
   need
   require_running
@@ -209,6 +249,13 @@ cmd_status() {
     say "release: $(php_in admin/cli/cfg.php --name=release)"
     dc cp "$HERE/seed_lti_sandbox.php" webserver:/tmp/seed_lti_sandbox.php
     php_in /tmp/seed_lti_sandbox.php --check
+    local hroot; hroot="$(cd "$HERE/../../.." && pwd)/dottalkpp/data/systems/labtalk_house/moodle/mcc"
+    if [ -f "$hroot/expect.json" ]; then
+      dc exec -T webserver rm -rf /tmp/house_mcc
+      dc cp "$hroot" webserver:/tmp/house_mcc
+      dc cp "$HERE/seed_house_sandbox.php" webserver:/tmp/seed_house_sandbox.php
+      php_in /tmp/seed_house_sandbox.php --check /tmp/house_mcc || true
+    fi
   else
     say "site not installed"
   fi
@@ -217,6 +264,7 @@ cmd_status() {
 case "${1:-}" in
   up)     cmd_up ;;
   seed)   cmd_seed ;;
+  house-seed) shift; cmd_house_seed "$@" ;;
   ws-token) cmd_ws_token ;;
   lti-register) shift; cmd_lti_register "$@" ;;
   lti-add-activity) shift; cmd_lti_add_activity "$@" ;;
@@ -224,5 +272,5 @@ case "${1:-}" in
   status) cmd_status ;;
   stop)   need; dc stop ;;
   down)   need; dc down ;;
-  *) echo "usage: $0 up|seed|ws-token|lti-register|lti-add-activity|lti-grades|status|stop|down" >&2; exit 2 ;;
+  *) echo "usage: $0 up|seed|house-seed|ws-token|lti-register|lti-add-activity|lti-grades|status|stop|down" >&2; exit 2 ;;
 esac

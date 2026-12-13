@@ -1,0 +1,96 @@
+AIF-200 S4 Moodle sandbox seed -- cloud Linux proof, 2026-12-13 PT
+Platform: cloud Linux container, Docker 29.9.3, moodle-docker f0583ec8b, Moodle MOODLE_503_STABLE (pgsql), fresh site (down, up).
+Not Grimwood/WSL. All people are fictional (dataset.house.mcc).
+
+== up
+moodle-sandbox: UP: 5.3.2+ (Build: 20261208)
+== seed (LTI101, ruling H-g)
+ x64base_moodle-webserver-1 Copying /home/user/x64base/labtalk/lti/sandbox/seed_lti_sandbox.php to x64base_moodle-webserver-1:/tmp/seed_lti_sandbox.php
+ x64base_moodle-webserver-1 Copied /home/user/x64base/labtalk/lti/sandbox/seed_lti_sandbox.php to x64base_moodle-webserver-1:/tmp/seed_lti_sandbox.php
+seed: course LTI101 created (id 2)
+seed: user lti_teacher created (id 3)
+seed:   enrolled lti_teacher as editingteacher
+seed: user lti_student1 created (id 4)
+seed:   enrolled lti_student1 as student
+seed: user lti_student2 created (id 5)
+seed:   enrolled lti_student2 as student
+seed: mod_lti (External tool) enabled
+
+== python3 labtalk/house_schema/scripts/house_bundle.py moodle
+MOODLE OK: instance mcc: 12 categories, 200 courses, 220 users, 686 student + 200 teacher enrolments
+  files: dottalkpp/data/systems/labtalk_house/moodle/mcc/{categories,courses,users}.csv, expect.json
+
+== house-seed, run 1 (Enrolled/Course lines elided)
+house-seed: categories: 12 created, 0 already present
+house-seed: users_pw.csv written for 220 users (random passwords, not printed)
+moodle-sandbox: courses (tool_uploadcourse, createorupdate)
+Courses total: 200
+Courses created: 200
+Courses updated: 0
+Courses deleted: 0
+Courses errors: 0
+moodle-sandbox: users + enrolments (tool_uploaduser, add new and update existing)
+-------------------------------------------------------------------------------
+Users created: 220
+Users updated: 0
+Users having a weak password: 0
+Errors: 0
+moodle-sandbox: one-time password file removed from the container
+house-seed: categories             12 of    12 OK
+house-seed: courses               200 of   200 OK
+house-seed: users                 220 of   220 OK
+house-seed: student enrolments    686 of   686 OK
+house-seed: teacher enrolments    200 of   200 OK
+house-seed: LTI101 present (id 2), untouched by house-seed
+house-seed: CHECK OK (instance mcc)
+real	0m10.123s
+user	0m1.002s
+sys	0m0.784s
+
+== house-seed, run 2 (idempotent)
+house-seed: categories: 0 created, 12 already present
+house-seed: users_pw.csv written for 220 users (random passwords, not printed)
+moodle-sandbox: courses (tool_uploadcourse, createorupdate)
+Courses total: 200
+Courses created: 0
+Courses updated: 200
+Courses deleted: 0
+Courses errors: 0
+moodle-sandbox: users + enrolments (tool_uploaduser, add new and update existing)
+-------------------------------------------------------------------------------
+Users created: 0
+Users updated: 0
+Users having a weak password: 0
+Errors: 0
+moodle-sandbox: one-time password file removed from the container
+house-seed: categories             12 of    12 OK
+house-seed: courses               200 of   200 OK
+house-seed: users                 220 of   220 OK
+house-seed: student enrolments    686 of   686 OK
+house-seed: teacher enrolments    200 of   200 OK
+house-seed: LTI101 present (id 2), untouched by house-seed
+house-seed: CHECK OK (instance mcc)
+
+== status (seed check + house check)
+moodle-sandbox: release: 5.3.2+ (Build: 20261208)
+seed: course LTI101 present (id 2)
+seed: user lti_teacher present (id 3)
+seed:   lti_teacher enrolled
+seed: user lti_student1 present (id 4)
+seed:   lti_student1 enrolled
+seed: user lti_student2 present (id 5)
+seed:   lti_student2 enrolled
+seed: mod_lti (External tool) enabled
+house-seed: categories             12 of    12 OK
+house-seed: courses               200 of   200 OK
+house-seed: users                 220 of   220 OK
+house-seed: student enrolments    686 of   686 OK
+house-seed: teacher enrolments    200 of   200 OK
+house-seed: LTI101 present (id 2), untouched by house-seed
+house-seed: CHECK OK (instance mcc)
+
+== Also measured in the same container, earlier build of this branch:
+  second instance: house_bundle.py moodle --instance demo2; house-seed demo2 -> 11 categories created (campus root shared), 200 courses, 220 users, CHECK OK; mcc CHECK still OK
+  negative control: expect.json courses 200 -> 201 gives 'courses 200 of 201 MISMATCH' and 'CHECK FAIL (1 mismatch)'
+
+Tests: test_moodle_seed.py 5/5, test_sysorg_mirror.py, test_house_schema.py, test_dataset_registry.py OK.

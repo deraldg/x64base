@@ -70,6 +70,9 @@ lms_interfaces:
       Local Moodle 5.3 in WSL Docker (labtalk/lti/sandbox). Fake course
       LTI101, fake users only. 'moodle_sandbox.sh ws-token' turns on the
       read-only web service and writes the token outside the repo.
+      'moodle_sandbox.sh house-seed' (AIF-200 S4) adds the fictional LabTalk
+      house college (dataset.house.mcc): 200 courses, 220 users, 886
+      enrolments, loaded by Moodle's own upload tools.
 
   - id: lms.moodle.probe
     name: Read Moodle sandbox (read-only probe)
