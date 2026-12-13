@@ -113,12 +113,14 @@ this chapter relies on, measured 2026-12-13 [R, cloud Linux, read with PyYAML]:
 | `lessons.yaml` + `lessons.d/` | lessons | 16 lessons: 7 student, 9 career; 12 draft, 3 idea, 1 proof_linked |
 | `campus_services.yaml` | long-running local services | Moodle sandbox `127.0.0.1:8000`, BBS daemon `127.0.0.1:8765`, house Ollama `127.0.0.1:11434`, site dev server `127.0.0.1:3000` |
 | `lms.yaml` | LMS interfaces, contracts and tools | provider-neutral outbox, Moodle sandbox, probes, LTI tool, Canvas endpoints |
-| `database_ecology.yaml` | the data sets the tree carries | includes `dbf.mcc_x64/x32/vfp/original` |
+| `database_ecology.yaml` | the data sets the tree carries | includes `dbf.mcc_x64/x32/vfp/original` and `dbf.labtalk_house` |
+| `datasets.yaml` | the datasets a lab, lesson or tool may name | `dataset.house.mcc`, one `dataset.house.<table>` row per table, the frozen `dataset.mcc.original` |
 
-A known gap [S]: `labs.yaml` and three lesson files name datasets
-`dataset.students` and `dataset.teachers`, and no registry defines those ids.
-AIF-200 slice S2 defines `dataset.house.*` ids and points the labs and lessons
-at them [P].
+Until 2026-12-13 `labs.yaml` and the lessons named `dataset.students` and
+`dataset.teachers`, ids no registry defined. AIF-200 slice S2 added
+`datasets.yaml` (planned in the campus architecture draft) and pointed them at
+`dataset.house.students` and `dataset.house.teachers`; a test now refuses any
+`dataset.*` id a lab or lesson names that the registry does not define [S].
 
 ## 4. What runs on the campus today
 
@@ -208,7 +210,7 @@ relations.
 
 | Link | Slice |
 |---|---|
-| `dataset.house.*` registry ids; labs and lessons retargeted (after PR 138 merges, because both edit the same registries) | S2 |
+| `dataset.house.*` registry ids; labs and lessons retargeted (done 2026-12-13) | S2 |
 | DEPT and CLASSES mirrored into SYSORG as Department and Class org units, by an owner-run script | S3 |
 | The Moodle sandbox seed (courses, sections, fictional users, enrolments) generated from the house schema; LTI101 kept for the existing LTI tests | S4 |
 | A launch user mapped to a house person; the map lives in LTI state outside the tree | S5 |
