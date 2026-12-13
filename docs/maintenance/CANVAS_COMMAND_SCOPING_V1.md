@@ -621,8 +621,24 @@ the owner's check.
   - **Not done in C3:** the website LMS page update (site changes wait for the
     owner's review in dev; next site batch).
   - Proof: `labtalk/proofs/runs/20261213_canvas_c3_canvasro_cloud.txt`.
-- **Next:** the current-build sandbox script for Grimwood WSL (owner choice
-  above), then C4 (OAuth2, ruling CV-e) on the owner's go.
+- **Current-build sandbox script (2026-12-13 PT, owner choice "Both").**
+  `labtalk/canvas/sandbox/canvas_current.sh` fetch|build|up|seed|token|status|
+  stop|down builds canvas-lms from a pinned current release tag
+  (`release/2026-05-20.143` = commit 2e2b4a46, newest tag on 2026-12-13) with
+  canvas-lms's own Docker development setup, on 127.0.0.1:8792 beside the 2019
+  site. Same seed and token folders; shared helpers moved to
+  `canvas_sandbox_lib.sh`. Campus spine row `campus.svc.canvas_current`.
+  - **Measured (cloud):** fetch + pin check PASS; the merged compose config
+    publishes exactly one port, 127.0.0.1:8792; the image build cannot run here
+    (Docker Hub 429 on the base images, and the proxy refuses the build's apt
+    hosts, as found in C2b). So build/up/token are **UNMEASURED until the
+    Grimwood WSL run**.
+  - **Finding:** canvas-lms's Dockerfile remaps the container user to
+    `USER_ID`; `usermod -u 0` fails (exit 4) when the caller is root, so the
+    script passes `USER_ID` only for an ordinary user.
+  - Proof: `labtalk/proofs/runs/20261213_canvas_current_build_cloud.txt`.
+- **Next:** the Grimwood WSL run of `canvas_current.sh`, then C4 (OAuth2,
+  ruling CV-e) on the owner's go.
 
 ## References
 

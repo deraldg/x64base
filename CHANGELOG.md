@@ -77,6 +77,10 @@ bundles, `SET INDEXTXN` ON by default, and the entries below.
   CNV* tables. `canvas_fixture_server.py --write-token` stores its fake token
   where CANVAS reads it. New user-manual page
   `docs/manuals/user/lms-connectors.md` for MOODLE and CANVAS. (AIF-198 C3.)
+- `labtalk/canvas/sandbox/canvas_current.sh`: a second Canvas test site built
+  from a pinned current canvas-lms release with canvas-lms's own Docker
+  development setup, on 127.0.0.1:8792 beside the 2019 site. For Grimwood WSL
+  (the build needs network hosts the cloud container cannot reach). (AIF-198.)
 
 ### Removed
 

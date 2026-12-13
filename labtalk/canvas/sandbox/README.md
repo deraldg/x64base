@@ -49,6 +49,40 @@ CNV103 (12 quizzes, enough for Link-header paging at per_page=5). Users
 cnv_teacher, cnv_student1 "Casey Student (fake)", cnv_student2, each with a
 random password nobody needs.
 
+## The current canvas-lms build (`canvas_current.sh`)
+
+The 2019 image is old. `canvas_current.sh` builds canvas-lms from a pinned
+**current** release instead, with canvas-lms's own Docker development setup
+(owner choice 2026-12-13 PT: "Both: 2019 now, current later"). It runs on
+127.0.0.1:8792, so both sites can run side by side, and it uses the same fake
+seed and the same token folders. It is meant for Grimwood WSL: the image
+build downloads from deb.nodesource.com, apt.postgresql.org, rubygems.org
+and the npm registry, which the cloud container cannot reach.
+
+    bash labtalk/canvas/sandbox/canvas_current.sh fetch
+    bash labtalk/canvas/sandbox/canvas_current.sh build
+    bash labtalk/canvas/sandbox/canvas_current.sh up
+    bash labtalk/canvas/sandbox/canvas_current.sh token
+
+- `fetch` clones the release tag named in the script (shallow, about 1 GB)
+  into `~/.x64base/canvas-current/canvas-lms` and refuses to go on unless the
+  commit is the pinned one. To move to a newer release, change the tag and the
+  commit together.
+- `build` is the long step, about an hour the first time. It builds the
+  images, installs the gems, node modules and assets, and sets up the
+  database. The log is `~/.x64base/canvas-current/build.log`.
+- `up` starts postgres, redis, web and jobs. In development mode the first
+  page can take several minutes.
+- `stop` keeps everything; `down` deletes the containers and the database
+  volumes but keeps the clone.
+- It writes only gitignored files inside the clone: `config/*.yml` copied from
+  `docker-compose/config/`, `config/domain.yml`, `docker-compose.override.yml`
+  (from canvas-lms's example), `docker-compose.x64base.yml` (our loopback port
+  and admin settings) and an empty `.env`.
+
+Then in dottalkpp: `CANVAS SITE http://localhost:8792`, `CANVAS PROBE`, and
+`REGRESSION RUN CANVASRO` with `DOTTALK_CANVAS_TEST_SITE=http://localhost:8792`.
+
 ## Campus spine
 
 Registered as `campus.svc.canvas_sandbox` in

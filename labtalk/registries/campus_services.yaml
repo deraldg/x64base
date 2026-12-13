@@ -89,6 +89,38 @@ campus_services:
       students see no assignments. First 'up' needs WSL egress for the image pulls
       (NET EGRESS); containers stop when WSL idles out.
 
+  - id: campus.svc.canvas_current
+    name: Canvas current build (LMS building)
+    kind: campus_service
+    building: lms
+    lane: AIF-198
+    project: project.x64base.runtime
+    status: candidate
+    listen: 127.0.0.1:8792
+    probe:
+      http_path: /login/canvas
+      expect_status: 200
+    runs_in: wsl_docker
+    keepalive: true
+    start:
+      windows: [wsl.exe, -e, bash, -lc, "cd '{repo_wsl}' && bash labtalk/canvas/sandbox/canvas_current.sh up && echo 'canvas current build up; keep this window open' && exec sleep infinity"]
+      wsl: [bash, labtalk/canvas/sandbox/canvas_current.sh, up]
+    stop:
+      windows: [wsl.exe, -e, bash, -lc, "cd '{repo_wsl}' && bash labtalk/canvas/sandbox/canvas_current.sh stop"]
+      wsl: [bash, labtalk/canvas/sandbox/canvas_current.sh, stop]
+    status_command:
+      wsl: [bash, labtalk/canvas/sandbox/canvas_current.sh, status]
+    credential_location: "WSL ~/.x64base/canvas-current/ (admin.pass); WSL ~/.local/share/x64base/canvas/ and Windows %LOCALAPPDATA%\\x64base\\canvas\\ (fake student's API token)"
+    data: fake courses CNV101 and CNV103 and three fake users only; never real student data
+    docs:
+      - canvas/sandbox/README.md
+      - ../docs/maintenance/CANVAS_COMMAND_SCOPING_V1.md
+    notes: >
+      canvas-lms (Instructure, AGPL-3.0) built from a pinned current release
+      tag with canvas-lms's own Docker development setup; the clone lives
+      outside the repo. One-time 'build' first (about an hour, needs WSL egress:
+      NET EGRESS). Runs beside campus.svc.canvas_sandbox (the 2019 image, 8791).
+
   - id: campus.svc.bbs_daemon
     name: BBS agent-server daemon (dottalk_bbsd)
     kind: campus_service
