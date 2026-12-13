@@ -1,0 +1,51 @@
+{
+  "version": "1.0",
+  "name": "MDLSECTION",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "table": "MDLSECTION",
+  "description": "Sections of one course (core_course_get_contents). Written by MOODLE (AIF-197); PULL replaces the table whole.",
+  "fields": [
+    {
+      "name": "SITE",
+      "type": "C",
+      "length": 40,
+      "description": "Site slug (host, plus -port when not the default)"
+    },
+    {
+      "name": "PULLED_AT",
+      "type": "T",
+      "description": "UTC time this row was read"
+    },
+    {
+      "name": "COURSEID",
+      "type": "N",
+      "length": 10,
+      "decimals": 0
+    },
+    {
+      "name": "SECTIONID",
+      "type": "N",
+      "length": 10,
+      "decimals": 0
+    },
+    {
+      "name": "SECTION",
+      "type": "N",
+      "length": 6,
+      "decimals": 0,
+      "description": "Position in the course"
+    },
+    {
+      "name": "NAME",
+      "type": "C",
+      "length": 254
+    },
+    {
+      "name": "VISIBLE",
+      "type": "L"
+    }
+  ]
+}

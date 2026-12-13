@@ -1,0 +1,66 @@
+{
+  "version": "1.0",
+  "name": "MDLSITE",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "table": "MDLSITE",
+  "description": "One row: the Moodle site and the user the token belongs to (core_webservice_get_site_info). Written by MOODLE (AIF-197); PULL replaces the table whole.",
+  "fields": [
+    {
+      "name": "SITE",
+      "type": "C",
+      "length": 40,
+      "description": "Site slug (host, plus -port when not the default)"
+    },
+    {
+      "name": "PULLED_AT",
+      "type": "T",
+      "description": "UTC time this row was read"
+    },
+    {
+      "name": "SITENAME",
+      "type": "C",
+      "length": 120
+    },
+    {
+      "name": "RELEASE",
+      "type": "C",
+      "length": 60
+    },
+    {
+      "name": "VERSION",
+      "type": "C",
+      "length": 20
+    },
+    {
+      "name": "USERID",
+      "type": "N",
+      "length": 10,
+      "decimals": 0
+    },
+    {
+      "name": "USERNAME",
+      "type": "C",
+      "length": 100
+    },
+    {
+      "name": "FULLNAME",
+      "type": "C",
+      "length": 120
+    },
+    {
+      "name": "FUNCS",
+      "type": "N",
+      "length": 6,
+      "decimals": 0,
+      "description": "Functions the token may call"
+    },
+    {
+      "name": "SITEURL",
+      "type": "C",
+      "length": 200
+    }
+  ]
+}
