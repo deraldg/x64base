@@ -81,11 +81,29 @@ bool write_live_foreign_lock(const std::filesystem::path& path) {
     return static_cast<bool>(out);
 }
 
+// Publishes atomically: write a sibling temp file, then rename it into place.
+// The gates and results here are polled by EXISTENCE (wait_for_file), so a
+// file that appears empty and is filled in afterwards can be read in between.
+// AIF-186 R3 measured exactly that on s390x (qemu-user and a full
+// qemu-system VM): a race child's result read back as '' every run, which the
+// test reported as "did not produce exactly one winner". Emulation only
+// widened a window that native hosts also have.
 bool write_text(const std::filesystem::path& path, const std::string& text) {
-    std::ofstream out(path, std::ios::binary | std::ios::trunc);
-    out << text;
-    out.flush();
-    return static_cast<bool>(out);
+    std::filesystem::path tmp = path;
+    tmp += ".tmp." + std::to_string(process_id());
+    {
+        std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+        out << text;
+        out.flush();
+        if (!out) return false;
+    }
+    std::error_code ec;
+    std::filesystem::rename(tmp, path, ec);
+    if (ec) {
+        std::filesystem::remove(tmp, ec);
+        return false;
+    }
+    return true;
 }
 
 bool wait_for_file(const std::filesystem::path& path,
