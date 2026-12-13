@@ -229,9 +229,13 @@ static bool delete_current_with_lock(xbase::DbArea& area)
             } catch (...) {
                 snapshot_ok = false;
             }
-
+#endif
+            // The delete itself is not an index operation. It sat inside the
+            // DOTTALK_HAS_XINDEX block until 2026-12-13, so a build without xindex
+            // (the core presets) reported "0 deleted" and marked nothing; found by
+            // dottalkpp_format_golden_bytes_tables_test on the beta 1.e core CI.
             ok = area.deleteCurrent();
-
+#if DOTTALK_HAS_XINDEX
             if (ok && snapshot_ok && !delete_snap.empty()) {
                 try {
                     xindex::ensure_manager(area).apply_delete_snapshot(

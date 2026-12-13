@@ -133,5 +133,49 @@ class Acquire(unittest.TestCase):
             self.assertEqual(t.cmd_acquire(mock.Mock(scopes="User.Read", force_refresh=False)), t.EXIT_NO_ACCOUNT)
 
 
+class DeviceFlowPoll(unittest.TestCase):
+    class FakeApp:
+        def __init__(self, failures, exc):
+            self.calls, self.failures, self.exc = 0, failures, exc
+
+        def acquire_token_by_device_flow(self, flow):
+            self.calls += 1
+            if self.calls <= self.failures:
+                raise self.exc
+            return {"access_token": "t"}
+
+    def test_transient_drop_is_retried_with_same_flow(self):
+        app = self.FakeApp(1, ConnectionResetError("Remote end closed connection without response"))
+        slept = []
+        r = t.poll_device_flow(app, {"expires_at": 9e18}, sleep=slept.append, now=lambda: 0)
+        self.assertEqual(r, {"access_token": "t"})
+        self.assertEqual(app.calls, 2)
+        self.assertEqual(len(slept), 1)
+
+    def test_requests_style_error_counts_as_transient(self):
+        class ConnectionError(OSError):  # same name as requests.exceptions.ConnectionError
+            pass
+        self.assertTrue(t.is_transient(ConnectionError("x")))
+        self.assertFalse(t.is_transient(ValueError("x")))
+
+    def test_gives_up_after_retries(self):
+        app = self.FakeApp(99, TimeoutError("t"))
+        with self.assertRaises(TimeoutError):
+            t.poll_device_flow(app, {"expires_at": 9e18}, sleep=lambda s: None, now=lambda: 0)
+        self.assertEqual(app.calls, t.POLL_RETRIES + 1)
+
+    def test_no_retry_after_flow_expired(self):
+        app = self.FakeApp(1, TimeoutError("t"))
+        with self.assertRaises(TimeoutError):
+            t.poll_device_flow(app, {"expires_at": 10}, sleep=lambda s: None, now=lambda: 20)
+        self.assertEqual(app.calls, 1)
+
+    def test_other_errors_not_retried(self):
+        app = self.FakeApp(1, ValueError("bad"))
+        with self.assertRaises(ValueError):
+            t.poll_device_flow(app, {}, sleep=lambda s: None, now=lambda: 0)
+        self.assertEqual(app.calls, 1)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

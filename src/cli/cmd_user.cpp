@@ -934,12 +934,6 @@ void user_can(const InMemoryIdentityStore& s, const std::string& perm_key, const
 
 } // namespace
 
-// Shared with BBS REMOTE (include/cli/secret_prompt.hpp): one no-echo prompt for the tree.
-namespace cli::secret {
-bool can_prompt() { return can_prompt_for_secret(); }
-bool read_no_echo(const char* prompt, std::string& out) { return read_secret_no_echo(prompt, out); }
-} // namespace cli::secret
-
 void cmd_USER(xbase::DbArea& area, std::istringstream& iss)
 {
     const InMemoryIdentityStore& s = identity_store();

@@ -89,7 +89,7 @@
 #include "bbs/bbs_server.hpp"       // M4: BBS SERVE
 #include "bbs/bbs_client.hpp"       // AIF-191: BBS REMOTE
 #include "cli/command_output.hpp"
-#include "cli/secret_prompt.hpp"    // AIF-191: no-echo password prompt shared with USER LOGIN
+#include "cli/console_secret.hpp"   // AIF-191: the shared no-echo prompt (core build; cmd_user.cpp is EXTERNAL-only)
 #include "identity/identity_admin.hpp"  // AIF-075: agent_permitted + current_member (RBAC + attribution)
 #include "identity/identity_bootstrap.hpp"  // identity_store + find_member_by_id (READ author names)
 #include "xbase.hpp"
@@ -248,12 +248,12 @@ void remote_usage() {
 bool take_secret(std::istringstream& iss, const char* prompt, std::string& out) {
     iss >> out;
     if (!out.empty()) {
-        if (cli::secret::can_prompt())
+        if (cli::console::can_prompt_for_secret())
             print_line("  note: that secret is now in this console's scrollback; leave it off next time to be asked for it.");
         return true;
     }
-    if (!cli::secret::can_prompt()) { print_info("BBS REMOTE", "no secret given and nobody to prompt (script run)"); return false; }
-    return cli::secret::read_no_echo(prompt, out) && !out.empty();
+    if (!cli::console::can_prompt_for_secret()) { print_info("BBS REMOTE", "no secret given and nobody to prompt (script run)"); return false; }
+    return cli::console::read_secret_no_echo(prompt, out) && !out.empty();
 }
 
 bool parse_target(std::istringstream& iss, std::string& host, std::uint16_t& port, std::string& member) {
@@ -302,9 +302,9 @@ void remote_setup(std::istringstream& iss) {
     if (!take_secret(iss, "Setup code: ", code)) { print_info("BBS REMOTE", "SETUP cancelled"); return; }
     iss >> pw;
     if (pw.empty()) {
-        if (!cli::secret::can_prompt() ||
-            !cli::secret::read_no_echo("Choose your password: ", pw) ||
-            !cli::secret::read_no_echo("Type it again:        ", again)) { print_info("BBS REMOTE", "SETUP cancelled"); return; }
+        if (!cli::console::can_prompt_for_secret() ||
+            !cli::console::read_secret_no_echo("Choose your password: ", pw) ||
+            !cli::console::read_secret_no_echo("Type it again:        ", again)) { print_info("BBS REMOTE", "SETUP cancelled"); return; }
         if (pw != again) { print_info("BBS REMOTE", "the two entries differ; run SETUP again (the code still works)"); return; }
     }
     if (pw.size() < dottalk::identity::kMinRemotePasswordLen || !dottalk::bbs::wire_token_ok(pw)) {
