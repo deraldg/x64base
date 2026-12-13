@@ -26,6 +26,7 @@ onboarding and regression fixture. This copy grows on its own.
 | `feed/<TABLE>.psv` | The data, pipe-delimited with a header. Generated from the zip by the repair rules below, then committed. |
 | `scripts/house_bundle.py` | `feed`, `build`, `check`, `all` (stdlib Python only). |
 | `tests/test_house_schema.py` | Checks that need no engine: feed vs DDL, widths, keys, relations, fictional e-mails, feed = zip + rules, ASCII. |
+| `tests/test_dataset_registry.py` | Checks `labtalk/registries/datasets.yaml` (S2): every `dataset.*` id a lab or lesson names is defined, each `dataset.house.<table>` row matches its DDL and feed, the frozen original's sha256 matches the zip. |
 
 The built x64 tables are derived and never committed. They go to
 `dottalkpp/data/systems/labtalk_house/` (`dbf/`, `indexes/`, `lmdb/`, plus the generated
@@ -85,6 +86,8 @@ Not checked yet (later slices): room double-booking at the same time, and enrolm
 
 ## What comes next
 
-S2 registry wiring (`dataset.house.*` ids, retarget `labs.yaml` / `lessons.yaml` after the LTI
-Deep Linking PR merges), S3 owner-run SYSORG mirror (DEPT -> Department, CLASSES -> Class), S4 Moodle
+S2 (done 2026-12-13): `labtalk/registries/datasets.yaml` defines `dataset.house.mcc`, one
+`dataset.house.<table>` row per table and the frozen `dataset.mcc.original`; `labs.yaml` and
+`lessons.yaml` now name `dataset.house.students` / `dataset.house.teachers`; `database_ecology.yaml`
+has a `dbf.labtalk_house` family. Next: S3 owner-run SYSORG mirror (DEPT -> Department, CLASSES -> Class), S4 Moodle
 sandbox seed from this schema, S5 LTI launch-user map and the manual and site pages.

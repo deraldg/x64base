@@ -1,0 +1,208 @@
+# LabTalk dataset registry v1 (AIF-200 slice S2).
+#
+# One row per dataset a lab, lesson or tool may name in its `datasets:` list.
+# Planned in LABTALK_CAMPUS_ARCHITECTURE_v0.md ("Recommended registries") and
+# LABTALK_SDLC_FRAMEWORK_v0.md backlog item 2 (fixture path, mutability policy,
+# checksum/status). Hand-edited; labtalk/house_schema/tests/test_dataset_registry.py
+# checks every row against the DDL and the feed, and checks that every
+# `dataset.*` id named in labs.yaml / lessons.yaml is defined here.
+#
+# All people in these datasets are fictional.
+
+schema:
+  id: Stable dataset identifier (dataset.<family>.<name>).
+  kind: bundle | table
+  part_of: For a table, the bundle it belongs to.
+  status: draft | candidate | frozen
+  mutability: rebuild_only (edit the DDL / generator, then rebuild) | frozen (never edited)
+  source: Tracked source of truth, relative to the repo root.
+  built_root: Where the derived, untracked tables are built.
+  integrity: The command that proves the data matches its source.
+
+datasets:
+  - id: dataset.house.mcc
+    title: My Community College, LabTalk house copy
+    kind: bundle
+    status: candidate
+    lane: AIF-200
+    bundle: house.mcc
+    workspace: labtalk_house
+    mutability: rebuild_only
+    fictional_people: true
+    source: labtalk/house_schema
+    schemas: labtalk/house_schema/schemas
+    feed: labtalk/house_schema/feed
+    built_root: dottalkpp/data/systems/labtalk_house
+    tracked_build: false
+    tables: 12
+    rows: 1669
+    integrity: python3 labtalk/house_schema/scripts/house_bundle.py feed --verify
+    proof: python3 labtalk/house_schema/scripts/house_bundle.py --engine <dottalkpp> all
+    derived_from: dataset.mcc.original
+    credit: My Community College was invented by ChatGPT (OpenAI) for this project, about July 2025.
+    doc: labtalk/house_schema/README.md
+
+  - id: dataset.house.building
+    title: Campus buildings
+    kind: table
+    part_of: dataset.house.mcc
+    status: candidate
+    mutability: rebuild_only
+    table: BUILDING
+    schema: labtalk/house_schema/schemas/BUILDING.schema.json
+    feed: labtalk/house_schema/feed/BUILDING.psv
+    primary_key: [BLDG]
+    rows: 8
+
+  - id: dataset.house.classes
+    title: Class sections offered in a term
+    kind: table
+    part_of: dataset.house.mcc
+    status: candidate
+    mutability: rebuild_only
+    table: CLASSES
+    schema: labtalk/house_schema/schemas/CLASSES.schema.json
+    feed: labtalk/house_schema/feed/CLASSES.psv
+    primary_key: [CLS_ID]
+    rows: 200
+    oneroster: classes
+
+  - id: dataset.house.courses
+    title: Course catalog
+    kind: table
+    part_of: dataset.house.mcc
+    status: candidate
+    mutability: rebuild_only
+    table: COURSES
+    schema: labtalk/house_schema/schemas/COURSES.schema.json
+    feed: labtalk/house_schema/feed/COURSES.psv
+    primary_key: [CID]
+    rows: 100
+    oneroster: courses
+
+  - id: dataset.house.dept
+    title: Academic departments
+    kind: table
+    part_of: dataset.house.mcc
+    status: candidate
+    mutability: rebuild_only
+    table: DEPT
+    schema: labtalk/house_schema/schemas/DEPT.schema.json
+    feed: labtalk/house_schema/feed/DEPT.psv
+    primary_key: [DEPT_ID]
+    rows: 10
+    oneroster: orgs
+
+  - id: dataset.house.enroll
+    title: Student enrolments in class sections
+    kind: table
+    part_of: dataset.house.mcc
+    status: candidate
+    mutability: rebuild_only
+    table: ENROLL
+    schema: labtalk/house_schema/schemas/ENROLL.schema.json
+    feed: labtalk/house_schema/feed/ENROLL.psv
+    primary_key: [ENR_ID]
+    rows: 686
+    oneroster: enrollments (student)
+
+  - id: dataset.house.majors
+    title: Majors (programs of study)
+    kind: table
+    part_of: dataset.house.mcc
+    status: candidate
+    mutability: rebuild_only
+    table: MAJORS
+    schema: labtalk/house_schema/schemas/MAJORS.schema.json
+    feed: labtalk/house_schema/feed/MAJORS.psv
+    primary_key: [MAJOR]
+    rows: 12
+
+  - id: dataset.house.rooms
+    title: Rooms in each building
+    kind: table
+    part_of: dataset.house.mcc
+    status: candidate
+    mutability: rebuild_only
+    table: ROOMS
+    schema: labtalk/house_schema/schemas/ROOMS.schema.json
+    feed: labtalk/house_schema/feed/ROOMS.psv
+    primary_key: [ROOM]
+    rows: 30
+
+  - id: dataset.house.students
+    title: Fictional students
+    kind: table
+    part_of: dataset.house.mcc
+    status: candidate
+    mutability: rebuild_only
+    table: STUDENTS
+    schema: labtalk/house_schema/schemas/STUDENTS.schema.json
+    feed: labtalk/house_schema/feed/STUDENTS.psv
+    primary_key: [SID]
+    rows: 200
+    oneroster: users (student)
+
+  - id: dataset.house.stud_maj
+    title: Student-to-major link
+    kind: table
+    part_of: dataset.house.mcc
+    status: candidate
+    mutability: rebuild_only
+    table: STUD_MAJ
+    schema: labtalk/house_schema/schemas/STUD_MAJ.schema.json
+    feed: labtalk/house_schema/feed/STUD_MAJ.psv
+    primary_key: [SID]
+    rows: 200
+
+  - id: dataset.house.tassign
+    title: Teacher assignments to class sections
+    kind: table
+    part_of: dataset.house.mcc
+    status: candidate
+    mutability: rebuild_only
+    table: TASSIGN
+    schema: labtalk/house_schema/schemas/TASSIGN.schema.json
+    feed: labtalk/house_schema/feed/TASSIGN.psv
+    primary_key: [CLS_ID]
+    rows: 200
+    oneroster: enrollments (teacher)
+
+  - id: dataset.house.teachers
+    title: Fictional teachers
+    kind: table
+    part_of: dataset.house.mcc
+    status: candidate
+    mutability: rebuild_only
+    table: TEACHERS
+    schema: labtalk/house_schema/schemas/TEACHERS.schema.json
+    feed: labtalk/house_schema/feed/TEACHERS.psv
+    primary_key: [TID]
+    rows: 20
+    oneroster: users (teacher)
+
+  - id: dataset.house.terms
+    title: Academic terms
+    kind: table
+    part_of: dataset.house.mcc
+    status: candidate
+    mutability: rebuild_only
+    table: TERMS
+    schema: labtalk/house_schema/schemas/TERMS.schema.json
+    feed: labtalk/house_schema/feed/TERMS.psv
+    primary_key: [TERM]
+    rows: 3
+    oneroster: academicSessions
+
+  - id: dataset.mcc.original
+    title: My Community College, original sample (frozen fixture)
+    kind: bundle
+    status: frozen
+    mutability: frozen
+    fictional_people: true
+    source: dottalkpp/data/dbf/MyCommunityCollege.zip
+    sha256: 184989b565e02699f72cf29f177c85289f1addea0d2302649898c18cdfc0364a
+    tables: 12
+    role: Onboarding and regression fixture. Labs and lessons use dataset.house.* instead.
+    note: Its keys are known to be broken (ROOMS, CLASSES, TASSIGN); the house copy repairs them by written rules. See labtalk/house_schema/README.md.
+    credit: My Community College was invented by ChatGPT (OpenAI) for this project, about July 2025.

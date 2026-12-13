@@ -15,7 +15,7 @@ labs:
       - concept.database.index
       - concept.runtime.state
     commands: [HELP, CASE, USE, FIELDS, STRUCT, LIST, SET ORDER, SEEK, SCAN]
-    datasets: [dataset.students, dataset.teachers]
+    datasets: [dataset.house.students, dataset.house.teachers]
     cases:
       - case.eng_010.index_navigation
       - case.eng_020.seek_vs_scan

@@ -132,6 +132,15 @@ database_ecology:
       canonical_root: dottalkpp/data/dbf/og
       tables: 12
       role: original_reference_dataset
+    - id: dbf.labtalk_house
+      canonical_root: dottalkpp/data/systems/labtalk_house
+      tables: 12
+      role: labtalk_house_schema
+      tracked: false
+      source: labtalk/house_schema
+      rebuild: python3 labtalk/house_schema/scripts/house_bundle.py --engine <dottalkpp> all
+      dataset: dataset.house.mcc
+      note: Added 2026-12-13 (AIF-200 S2), after the 2026-08-10 measurement; not in its counts. Forked from dbf.mcc_original.
     - id: dbf.help
       canonical_root: dottalkpp/data/help
       live_tables: 10
