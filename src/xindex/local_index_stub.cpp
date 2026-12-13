@@ -26,16 +26,28 @@ namespace xindex {
 
 namespace {
 
-template <typename T>
-bool write_pod(std::ofstream& out, const T& v) {
-    out.write(reinterpret_cast<const char*>(&v), sizeof(T));
+// AIF-186 (ruling M-b): everything on disk here is little-endian on every
+// host. These used to be one template doing a raw host-order write of any POD;
+// now each on-disk type has its own codec, so nothing reaches the file in host
+// byte order. The header and tag descriptor go through the generated codec
+// (src/formats/spec/local_index.json); entry lengths and recnos are u32 LE.
+bool write_pod(std::ostream& out, const LocalIndexHeader& v) { return disk::write(out, v); }
+bool write_pod(std::ostream& out, const TagDesc& v) { return disk::write(out, v); }
+bool read_pod(std::istream& in, LocalIndexHeader& v) { return disk::read(in, v); }
+bool read_pod(std::istream& in, TagDesc& v) { return disk::read(in, v); }
+
+bool write_pod(std::ostream& out, std::uint32_t v) {
+    unsigned char b[4];
+    xbase::le::store_u32(b, v);
+    out.write(reinterpret_cast<const char*>(b), 4);
     return static_cast<bool>(out);
 }
 
-template <typename T>
-bool read_pod(std::ifstream& in, T& v) {
-    in.read(reinterpret_cast<char*>(&v), sizeof(T));
-    return static_cast<bool>(in);
+bool read_pod(std::istream& in, std::uint32_t& v) {
+    unsigned char b[4];
+    if (!in.read(reinterpret_cast<char*>(b), 4)) return false;
+    v = xbase::le::load_u32(b);
+    return true;
 }
 
 bool is_valid_header(const LocalIndexHeader& h) {
@@ -196,8 +208,7 @@ bool scx_add_tag(const std::string& path,
     }
 
     LocalIndexHeader h{};
-    io.read(reinterpret_cast<char*>(&h), sizeof(h));
-    if (!io || !is_valid_header(h) ||
+    if (!read_pod(io, h) || !is_valid_header(h) ||
         h.format != static_cast<std::uint32_t>(LocalIndexFormat::SCX)) {
         if (err) *err = "invalid SCX header";
         return false;
@@ -206,8 +217,7 @@ bool scx_add_tag(const std::string& path,
     io.seekg(static_cast<std::streamoff>(h.tag_dir_offset), std::ios::beg);
     for (std::uint32_t i = 0; i < h.tag_count; ++i) {
         TagDesc d{};
-        io.read(reinterpret_cast<char*>(&d), sizeof(d));
-        if (!io) {
+        if (!read_pod(io, d)) {
             if (err) *err = "unable to read SCX tag directory";
             return false;
         }
@@ -228,15 +238,14 @@ bool scx_add_tag(const std::string& path,
     d.root_offset = 0;
     d.entry_count = 0;
 
-    io.write(reinterpret_cast<const char*>(&d), sizeof(d));
-    if (!io) {
+    if (!write_pod(io, d)) {
         if (err) *err = "unable to append SCX tag";
         return false;
     }
 
     ++h.tag_count;
     io.seekp(0, std::ios::beg);
-    io.write(reinterpret_cast<const char*>(&h), sizeof(h));
+    (void)write_pod(io, h);
 
     return static_cast<bool>(io);
 }
