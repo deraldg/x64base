@@ -147,7 +147,9 @@ def new_terms(root: Path, glossary_lower: str, days: int = NEW_TERM_DAYS) -> dic
             found.setdefault(m.group(1).strip(), p.relative_to(root).as_posix())
         for m in COINED_BEFORE.finditer(t):
             found.setdefault(m.group(2).strip(), p.relative_to(root).as_posix())
-    return {k: v for k, v in sorted(found.items()) if k.lower() not in glossary_lower}
+    decided = {t for (kind, t), r in _coverage_module().read_register(root).items()
+               if r["DECISION"].strip().lower() in ("not-ours", "not-a-term")}
+    return {k: v for k, v in sorted(found.items()) if k.lower() not in glossary_lower and k.lower() not in decided}
 
 
 def product_findings(root: Path) -> list[dict]:

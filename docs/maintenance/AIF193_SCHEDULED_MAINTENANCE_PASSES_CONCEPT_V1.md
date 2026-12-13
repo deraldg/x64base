@@ -630,3 +630,18 @@ widow); 5 phrases undecided. About 77 gaps in all. Writing those entries is the
 next PR, from the first `PASS.GLOSSARY.SERVICE` run; this PR adds no glossary
 content.
 
+**Coverage filled, 2026-12-13 (the first service pass, by hand).** 49 entries added to
+`AI_GLOSSARY_V1.md` in four new sections (house identifiers, recall triggers, process and
+status words, short house words), so coverage is now complete for all four kinds (ids
+21/21, triggers 28/28, phrases 36/36, abbreviations 15/15). The 25 older terms with no
+credit line now carry the date each first entered the glossary, taken from git history
+(`git log -S`), not guessed. 17 older terms got a home. 4 still have none (the recurring
+defect pattern, evidence tiers, aside, project frontal memory): no in-tree home was found
+for them, so they are left for the owner rather than given a weak one. The one dead path
+(`housekeeping`) now points at the closeout that exists. Two G7 candidates were decided
+`not-ours` / `not-a-term` in the register (`xBridge Protocol` was coined by an outside
+model's deck and exists nowhere in the tree), and G7 now honours the register.
+"Clean staging mirror" is entered as stale wording, because the tree declares it drift.
+The public index is NOT regenerated here; that happens in the website tree, at push
+Phase 7b.
+
