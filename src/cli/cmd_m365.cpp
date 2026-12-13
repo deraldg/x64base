@@ -28,9 +28,9 @@
 //   M365 AUTH [FOR <CAL|MAIL|FILES|SEND> ...] [TENANT <common|organizations|consumers|tenant-id>]
 //   M365 LOGOUT
 //   M365 ME
-//   M365 LIST CAL [DAYS <n>]
-//   M365 LIST MAIL [TOP <n>]
-//   M365 LIST FILES [PATH <folder>]
+//   M365 LIST CAL [DAYS <n>] [INTO [<table>]]
+//   M365 LIST MAIL [TOP <n>] [INTO [<table>]]
+//   M365 LIST FILES [INTO [<table>]] [PATH <folder>]
 //   M365 SEND FROM <body-file> [TO <address>] SUBJECT <text to end of line>
 //
 // examples:
@@ -42,6 +42,8 @@
 //   M365 AUTH FOR MAIL FILES
 //   M365 LIST MAIL TOP 20
 //   M365 LIST FILES PATH Documents/School
+//   M365 LIST CAL DAYS 14 INTO
+//   M365 LIST MAIL TOP 50 INTO MYMAIL
 //   M365 AUTH FOR SEND
 //   M365 SEND FROM note.txt SUBJECT Test from DotTalk++
 //   M365 LOGOUT
@@ -54,6 +56,7 @@
 //   LIST CAL needs Calendars.Read; grant it once with M365 AUTH FOR CAL. Each verb asks only for its own permission.
 //   LIST MAIL needs Mail.Read (M365 AUTH FOR MAIL); LIST FILES needs Files.Read (M365 AUTH FOR FILES). FOR takes several words: M365 AUTH FOR CAL MAIL FILES.
 //   LIST MAIL shows the newest Inbox messages (TOP, default 10, 1 to 50): received time, * for unread, sender and subject. Message bodies are never fetched.
+//   INTO saves the list as an x64 table instead of printing it: M365CAL, M365MAIL or M365FILES, or the name given (letters, digits and _, starting with a letter, at most 30). Tables go to DATA/m365/ (kept out of git: the rows are your own mail, calendar and file names). The shape comes from SCHEMAS/m365/M365CAL|M365MAIL|M365FILES.schema.json. Times are stored in UTC. INTO replaces a table there only if M365 wrote it (same fields) and nothing else shares its name (an index, for example); otherwise it refuses and names ERASE. LIST FILES takes INTO before PATH, because PATH reads to end of line.
 //   SEND needs Mail.Send (M365 AUTH FOR SEND), the only write permission M365 asks for. It sends a plain-text mail from the signed-in account through Graph and saves it in Sent Items. TO is one address and defaults to your own (the signed-in account). SUBJECT is last and reads to end of line. The body file is plain text, at most 128 KB. There is no fallback to SMTP: if M365 cannot send, it says so and names SMTP SEND.
 //   LIST FILES lists one OneDrive folder (the top folder by default; PATH names a folder under it, with / between names). Folders first, then files by name, at most 500 items. A PATH with .. or any of \ : * ? " < > | is refused.
 //   LIST CAL shows events from now through the next DAYS days (default 7, 1 to 31), in this computer's local time; all-day events show the date only. At most 200 events are listed.
@@ -72,7 +75,7 @@
 //   writes_filesystem: AUTH LOGOUT (the encrypted sign-in cache only)
 //   reads_local_filesystem: SEND reads the body file
 //   sends_outbound_mail: SEND
-//   mutates_table_data: no
+//   mutates_table_data: LIST ... INTO (its own tables under DATA/m365/ only)
 //   mutates_remote: SEND (one mail, saved to Sent Items)
 //   personal_data: yes (own profile, calendar, mail headers and file names; printed, never stored)
 //
@@ -82,7 +85,7 @@
 //   MOODLE
 //
 
-// AIF-199, slices S1-S4. Design and approved rulings M-a..M-l:
+// AIF-199, slices S1-S5. Design and approved rulings M-a..M-l:
 // docs/maintenance/X64BASE_M365_GRAPH_COMMAND_SCOPING_V1.md.
 //
 // SPLIT OF WORK (ruling M-c). OAuth -- device code, refresh, the encrypted
@@ -95,12 +98,16 @@
 // and never written anywhere. Its stderr is the user's console: sign-in
 // instructions and plain-words errors appear there directly.
 
+#include "cli/append_fence.hpp"
 #include "cli/external_process_policy.hpp"
+#include "cli/lms/lms_core.hpp"
 #include "cli/net/http_client.hpp"
 #include "common/path_state.hpp"
 #include "identity/identity_admin.hpp"
 #include "selfdoc/event_record.hpp"
 #include "xbase.hpp"
+#include "xbase/dbf_create.hpp"
+#include "xbase/fields.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -133,6 +140,8 @@
 
 using xbase::DbArea;
 using nlohmann::json;
+
+extern "C" xbase::XBaseEngine* shell_engine();   // as cmd_use.cpp declares it
 namespace fs = std::filesystem;
 
 namespace {
@@ -187,9 +196,9 @@ void usage()
         << "  M365 AUTH [FOR <CAL|MAIL|FILES|SEND> ...] [TENANT <common|organizations|consumers|tenant-id>]\n"
         << "  M365 LOGOUT\n"
         << "  M365 ME\n"
-        << "  M365 LIST CAL [DAYS <n>]\n"
-        << "  M365 LIST MAIL [TOP <n>]\n"
-        << "  M365 LIST FILES [PATH <folder>]\n"
+        << "  M365 LIST CAL [DAYS <n>] [INTO [<table>]]\n"
+        << "  M365 LIST MAIL [TOP <n>] [INTO [<table>]]\n"
+        << "  M365 LIST FILES [INTO [<table>]] [PATH <folder>]\n"
         << "  M365 SEND FROM <body-file> [TO <address>] SUBJECT <text>\n"
         << "Examples:\n"
         << "  M365 STATUS\n"
@@ -200,6 +209,7 @@ void usage()
         << "  M365 AUTH FOR MAIL FILES\n"
         << "  M365 LIST MAIL TOP 20\n"
         << "  M365 LIST FILES PATH Documents/School\n"
+        << "  M365 LIST MAIL TOP 50 INTO\n"
         << "  M365 AUTH FOR SEND\n"
         << "  M365 SEND FROM note.txt SUBJECT Test from DotTalk++\n"
         << "Notes:\n"
@@ -212,6 +222,8 @@ void usage()
         << "  - Each LIST needs its own permission once: M365 AUTH FOR CAL, FOR MAIL or\n"
         << "    FOR FILES (or several: M365 AUTH FOR CAL MAIL FILES). Times are local.\n"
         << "  - LIST MAIL shows Inbox headers only (* = unread); bodies are never fetched.\n"
+        << "  - INTO saves the list as an x64 table (M365CAL, M365MAIL, M365FILES or your\n"
+        << "    name) under DATA/m365/, which git ignores; times in UTC.\n"
         << "  - SEND needs Mail.Send (M365 AUTH FOR SEND). TO defaults to your own address;\n"
         << "    SUBJECT reads to end of line. Plain text, body file at most 128 KB.\n"
         << "    No SMTP fallback: use SMTP SEND for another account.\n"
@@ -782,11 +794,185 @@ std::string one_line(std::string s, std::size_t max_len)
     return s;
 }
 
-int parse_days(std::istringstream& S, std::string& err)
+// ---------------------------------------------------------------------------
+// LIST ... INTO <table> (S5): an x64 snapshot of the list under DATA/m365/.
+
+struct ListOpts {
+    bool into = false;
+    std::string table;   // upper case; empty = the area's default name
+};
+
+bool valid_table_name(const std::string& t)
+{
+    if (t.empty() || t.size() > 30 || !std::isalpha(static_cast<unsigned char>(t[0]))) return false;
+    return std::all_of(t.begin(), t.end(), [](unsigned char c) { return std::isalnum(c) || c == '_'; });
+}
+
+// After INTO: an optional table name. A keyword that follows INTO is not a
+// name, so "INTO DAYS 3" and "INTO TOP 5" keep their meaning.
+bool parse_into(std::istringstream& S, ListOpts& o, std::string& err)
+{
+    o.into = true;
+    const std::streampos mark = S.tellg();
+    std::string t;
+    if (!(S >> t)) { S.clear(); return true; }
+    const std::string u = upper(t);
+    if (u == "DAYS" || u == "TOP" || u == "PATH" || u == "INTO") { S.clear(); S.seekg(mark); return true; }
+    if (!valid_table_name(t)) {
+        err = "INTO expects a table name (letters, digits and _, starting with a letter, at most 30)";
+        return false;
+    }
+    o.table = u;
+    return true;
+}
+
+// The work area that has this file open, or -1.
+int open_area_for(const fs::path& f)
+{
+    auto* eng = shell_engine();
+    if (!eng) return -1;
+    std::error_code ec;
+    auto key = [&](const fs::path& p) {
+        fs::path c = fs::weakly_canonical(p, ec);
+        std::string k = (ec ? fs::absolute(p) : c).string();
+#ifdef _WIN32
+        k = lower(k);
+#endif
+        return k;
+    };
+    const std::string target = key(f);
+    for (int i = 0; i < xbase::MAX_AREA; ++i) {
+        const DbArea* a = eng->areaPtr(i);
+        if (a && !a->filename().empty() && key(a->filename()) == target) return i;
+    }
+    return -1;
+}
+
+fs::path m365_table_dir() { return dottalk::paths::get_slot(dottalk::paths::Slot::DATA) / "m365"; }
+
+// Write `rows` as DATA/m365/<table>.dbf with the fields of
+// SCHEMAS/m365/<schema>.schema.json (schema_json_v1, the single source of the
+// shape). PULLED_AT is filled in. An existing table is replaced only when its
+// fields are exactly the schema's and no other file shares its name.
+bool write_m365_table(const std::string& schema, const std::string& table,
+                      const std::vector<cli::lms::Row>& rows, fs::path& out, std::string& err)
+{
+    const fs::path sp = dottalk::paths::get_slot(dottalk::paths::Slot::SCHEMAS) / "m365" / (schema + ".schema.json");
+    std::vector<xbase::dbf_create::FieldSpec> specs;
+    try {
+        std::ifstream in(sp);
+        if (!in) { err = "missing schema " + sp.string(); return false; }
+        const json j = json::parse(in, nullptr, true, true);
+        for (const auto& f : j.at("fields")) {
+            xbase::dbf_create::FieldSpec spec;
+            spec.name = f.at("name").get<std::string>();
+            const std::string t = f.at("type").get<std::string>();
+            spec.type = t.empty() ? 'C' : t[0];
+            spec.len = f.value("length", 0u);
+            spec.dec = static_cast<std::uint8_t>(f.value("decimals", 0u));
+            if (spec.type == 'T' || spec.type == 'D') spec.len = 8;
+            if (spec.type == 'L') spec.len = 1;
+            specs.push_back(spec);
+        }
+    } catch (const std::exception& e) {
+        err = "bad schema " + sp.string() + ": " + e.what();
+        return false;
+    }
+
+    std::error_code ec;
+    const fs::path dir = m365_table_dir();
+    fs::create_directories(dir, ec);
+    out = dir / (table + ".dbf");
+
+    // Anything already named <table>.* in DATA/m365 (any case).
+    std::vector<fs::path> same_name;
+    for (const auto& de : fs::directory_iterator(dir, ec))
+        if (upper(de.path().stem().string()) == table) same_name.push_back(de.path());
+    for (const auto& f : same_name) {
+        if (upper(f.extension().string()) != ".DBF") {
+            err = table + " has another file beside it (" + f.filename().string() + "); ERASE " + table +
+                  " there first or choose another name";
+            return false;
+        }
+        bool same = false;
+        try {
+            DbArea old;
+            old.open(f.string());
+            const auto& have = old.fields();
+            same = have.size() == specs.size();
+            for (std::size_t i = 0; same && i < specs.size(); ++i)
+                same = upper(have[i].name) == upper(specs[i].name);
+            old.close();
+        } catch (const std::exception&) {
+            same = false;
+        }
+        if (!same) {
+            err = f.filename().string() + " exists and was not written by M365 " + schema +
+                  "; ERASE it first or choose another name";
+            return false;
+        }
+        if (const int area = open_area_for(f); area >= 0) {
+            err = table + " is open in work area " + std::to_string(area) + "; CLOSE it first";
+            return false;
+        }
+        fs::remove(f, ec);
+        if (ec) { err = "cannot replace " + f.string() + " (is another program using it?)"; return false; }
+        out = f.parent_path() / (table + ".dbf");
+    }
+
+    if (!xbase::dbf_create::create_dbf(out.string(), specs, xbase::dbf_create::Flavor::X64, err)) return false;
+    DbArea a;
+    try { a.open(out.string()); }
+    catch (const std::exception& e) { err = std::string("cannot open ") + out.string() + ": " + e.what(); return false; }
+    const std::string pulled_at = cli::lms::now_stamp();
+    for (const auto& r : rows) {
+        std::string aerr;
+        if (cli::fence::append_fenced(a, &aerr) == 0) { err = "append failed on " + table + ": " + aerr; a.close(); return false; }
+        for (const auto& spec : specs) {
+            std::string v;
+            if (spec.name == "PULLED_AT") v = pulled_at;
+            else if (auto it = r.find(spec.name); it != r.end()) v = it->second;
+            else continue;
+            if (spec.type == 'C' && v.size() > spec.len) {
+                v.resize(spec.len);
+                // Do not leave half a UTF-8 character at the cut.
+                std::size_t k = v.size();
+                while (k > 0 && (static_cast<unsigned char>(v[k - 1]) & 0xC0) == 0x80) --k;
+                if (k > 0) {
+                    const unsigned char lead = static_cast<unsigned char>(v[k - 1]);
+                    const std::size_t need = lead < 0x80 ? 1 : (lead >> 5) == 0x6 ? 2 : (lead >> 4) == 0xE ? 3 : 4;
+                    if (v.size() - (k - 1) < need) v.resize(k - 1);
+                }
+            }
+            const int idx = fields::findFieldCI(a, spec.name.c_str());
+            if (idx >= 0) a.set(idx + 1, v);
+        }
+        if (!a.writeCurrent()) { err = "write failed on " + table; a.close(); return false; }
+    }
+    a.close();
+    return true;
+}
+
+// Write and report one line, never the rows themselves.
+void finish_into(const std::string& what, const std::string& schema, const ListOpts& o,
+                 const std::vector<cli::lms::Row>& rows, const std::string& extra)
+{
+    const std::string table = o.table.empty() ? schema : o.table;
+    fs::path out;
+    std::string err;
+    if (!write_m365_table(schema, table, rows, out, err)) { say(what + ": not saved -- " + err); return; }
+    record(what + " INTO", 0, "table rows=" + std::to_string(rows.size()));
+    say(what + ": " + std::to_string(rows.size()) + " row(s)" + extra + " -> " + table + " (" + out.string() + ")");
+}
+
+std::string tf(bool b) { return b ? "T" : "F"; }
+
+int parse_days(std::istringstream& S, std::string& err, ListOpts& o)
 {
     std::string tok;
     int days = kCalDefaultDays;
     while (S >> tok) {
+        if (upper(tok) == "INTO" && !o.into) { if (!parse_into(S, o, err)) return -1; continue; }
         if (upper(tok) != "DAYS") { err = "unexpected '" + tok + "'"; return -1; }
         std::string n;
         if (!(S >> n) || n.empty() || n.size() > 3 ||
@@ -806,7 +992,8 @@ int parse_days(std::istringstream& S, std::string& err)
 void do_list_cal(std::istringstream& S)
 {
     std::string err;
-    const int days = parse_days(S, err);
+    ListOpts opts;
+    const int days = parse_days(S, err, opts);
     if (days < 0) { say("LIST CAL: " + err); return; }
     if (!network_ok("LIST CAL")) return;
 
@@ -814,7 +1001,7 @@ void do_list_cal(std::istringstream& S)
     const std::time_t until = now + static_cast<std::time_t>(days) * 86400;
     std::string path = "/me/calendarView?startDateTime=" + iso_utc(now) +
                        "&endDateTime=" + iso_utc(until) +
-                       "&$select=subject,start,end,location,isAllDay,showAs,isCancelled"
+                       "&$select=id,subject,start,end,location,isAllDay,showAs,isCancelled"
                        "&$orderby=start/dateTime&$top=50";
 
     std::vector<json> events;
@@ -834,6 +1021,26 @@ void do_list_cal(std::istringstream& S)
     }
     record("LIST CAL", status, ok ? "ok rows=" + std::to_string(events.size()) : "failed");
     if (!ok) return;
+
+    if (opts.into) {
+        std::vector<cli::lms::Row> rows;
+        for (const auto& e : events) {
+            cli::lms::Row r;
+            r["EVENTID"] = jstr(e, "id");
+            r["SUBJECT"] = one_line(jstr(e, "subject"), 254);
+            // Graph answers in UTC (no Prefer header), so the stamp is UTC.
+            if (e.contains("start") && e["start"].is_object()) r["STARTAT"] = cli::lms::iso_to_stamp(jstr(e["start"], "dateTime"));
+            if (e.contains("end") && e["end"].is_object()) r["ENDAT"] = cli::lms::iso_to_stamp(jstr(e["end"], "dateTime"));
+            r["ALLDAY"] = tf(e.value("isAllDay", false));
+            if (e.contains("location") && e["location"].is_object()) r["LOCATION"] = one_line(jstr(e["location"], "displayName"), 254);
+            r["SHOWAS"] = jstr(e, "showAs");
+            r["CANCELLED"] = tf(e.value("isCancelled", false));
+            rows.push_back(std::move(r));
+        }
+        finish_into("LIST CAL", "M365CAL", opts, rows, " for the next " + std::to_string(days) + " day(s)" +
+                    (truncated ? " (first " + std::to_string(kCalMaxEvents) + " only)" : ""));
+        return;
+    }
 
     say("LIST CAL: " + std::to_string(events.size()) + " event(s) in the next " + std::to_string(days) +
         " day(s), local time" + (truncated ? " (first " + std::to_string(kCalMaxEvents) + " only)" : ""));
@@ -894,12 +1101,13 @@ bool get_pages(const std::string& what, std::string path, const char* scope, std
     return true;
 }
 
-int parse_top(std::istringstream& S, std::string& err)
+int parse_top(std::istringstream& S, std::string& err, ListOpts& o)
 {
     std::string tok;
     int top = kMailDefaultTop;
     const std::string want = "TOP expects a number from 1 to " + std::to_string(kMailMaxTop);
     while (S >> tok) {
+        if (upper(tok) == "INTO" && !o.into) { if (!parse_into(S, o, err)) return -1; continue; }
         if (upper(tok) != "TOP") { err = "unexpected '" + tok + "'"; return -1; }
         std::string n;
         if (!(S >> n) || n.empty() || n.size() > 3 ||
@@ -916,14 +1124,15 @@ int parse_top(std::istringstream& S, std::string& err)
 void do_list_mail(std::istringstream& S)
 {
     std::string err;
-    const int top = parse_top(S, err);
+    ListOpts opts;
+    const int top = parse_top(S, err, opts);
     if (top < 0) { say("LIST MAIL: " + err); return; }
     if (!network_ok("LIST MAIL")) return;
 
     // Inbox only (not /me/messages, which mixes in Sent and Archive). Headers
     // only: no body or preview is requested.
     const std::string path = "/me/mailFolders/inbox/messages?$top=" + std::to_string(top) +
-                             "&$select=receivedDateTime,from,subject,isRead,hasAttachments"
+                             "&$select=id,receivedDateTime,from,subject,isRead,hasAttachments"
                              "&$orderby=receivedDateTime%20desc";
     json page;
     int status = 0;
@@ -936,6 +1145,26 @@ void do_list_mail(std::istringstream& S)
         }
     record("LIST MAIL", status, ok ? "ok rows=" + std::to_string(msgs.size()) : "failed");
     if (!ok) return;
+
+    if (opts.into) {
+        std::vector<cli::lms::Row> rows;
+        for (const auto& m : msgs) {
+            cli::lms::Row r;
+            r["MSGID"] = jstr(m, "id");
+            r["RECEIVED"] = cli::lms::iso_to_stamp(jstr(m, "receivedDateTime"));
+            if (m.contains("from") && m["from"].is_object() && m["from"].contains("emailAddress") &&
+                m["from"]["emailAddress"].is_object()) {
+                r["FROMNAME"] = one_line(jstr(m["from"]["emailAddress"], "name"), 100);
+                r["FROMADDR"] = jstr(m["from"]["emailAddress"], "address");
+            }
+            r["SUBJECT"] = one_line(jstr(m, "subject"), 254);
+            r["ISREAD"] = tf(!(m.contains("isRead") && m["isRead"].is_boolean() && !m["isRead"].get<bool>()));
+            r["HASATTACH"] = tf(m.value("hasAttachments", false));
+            rows.push_back(std::move(r));
+        }
+        finish_into("LIST MAIL", "M365MAIL", opts, rows, " (newest Inbox headers)");
+        return;
+    }
 
     say("LIST MAIL: " + std::to_string(msgs.size()) + " newest Inbox message(s), local time (* = unread)");
     for (const auto& m : msgs) {
@@ -1017,7 +1246,12 @@ void do_list_files(std::istringstream& S)
 {
     std::string tok, raw, err;
     bool have_path = false;
+    ListOpts opts;
     while (S >> tok) {
+        if (upper(tok) == "INTO" && !opts.into) {
+            if (!parse_into(S, opts, err)) { say("LIST FILES: " + err); return; }
+            continue;
+        }
         if (upper(tok) == "PATH" && !have_path) {
             // The rest of the line is the path, so folder names may have spaces.
             std::getline(S, raw);
@@ -1045,7 +1279,7 @@ void do_list_files(std::istringstream& S)
         }
         url += ":/" + enc + ":";
     }
-    url += "/children?$select=name,size,lastModifiedDateTime,folder,file&$top=200";
+    url += "/children?$select=id,name,size,lastModifiedDateTime,folder,file&$top=200";
 
     std::vector<json> items;
     bool truncated = false;
@@ -1059,6 +1293,25 @@ void do_list_files(std::istringstream& S)
         if (fa != fb) return fa;
         return lower(jstr(a, "name")) < lower(jstr(b, "name"));
     });
+    if (opts.into) {
+        std::vector<cli::lms::Row> rows;
+        for (const auto& it : items) {
+            cli::lms::Row r;
+            r["ITEMID"] = jstr(it, "id");
+            r["FOLDER"] = "/" + path;
+            r["NAME"] = one_line(jstr(it, "name"), 254);
+            const bool is_dir = it.contains("folder") && it["folder"].is_object();
+            r["ISFOLDER"] = tf(is_dir);
+            if (it.contains("size") && it["size"].is_number()) r["SIZE"] = std::to_string(it["size"].get<long long>());
+            if (is_dir && it["folder"].contains("childCount") && it["folder"]["childCount"].is_number())
+                r["CHILDREN"] = std::to_string(it["folder"]["childCount"].get<long long>());
+            r["MODIFIED"] = cli::lms::iso_to_stamp(jstr(it, "lastModifiedDateTime"));
+            rows.push_back(std::move(r));
+        }
+        finish_into("LIST FILES", "M365FILES", opts, rows, " from OneDrive /" + path +
+                    (truncated ? " (first " + std::to_string(kFilesMax) + " only)" : ""));
+        return;
+    }
     say("LIST FILES: " + std::to_string(items.size()) + " item(s) in OneDrive /" + path + ", local time" +
         (truncated ? " (first " + std::to_string(kFilesMax) + " only)" : ""));
     for (const auto& it : items) {
@@ -1229,7 +1482,7 @@ void do_list(std::istringstream& S)
     if (what == "CAL") { do_list_cal(S); return; }
     if (what == "MAIL") { do_list_mail(S); return; }
     if (what == "FILES") { do_list_files(S); return; }
-    say("LIST: expected LIST CAL [DAYS <n>], LIST MAIL [TOP <n>] or LIST FILES [PATH <folder>]");
+    say("LIST: expected LIST CAL [DAYS <n>], LIST MAIL [TOP <n>] or LIST FILES [PATH <folder>], each with optional INTO [<table>]");
 }
 
 } // namespace
