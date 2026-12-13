@@ -89,6 +89,17 @@ int main() {
     CHECK(!d::is_session_posture("DTSHEMA 2\n"));
     CHECK(!d::is_session_posture("hello"));
 
+    // header_block_end (PR 2): where WSID / DBFROOT lines may be inserted.
+    {
+        const std::string_view v2 = "DTSHEMA 2\nAREA 0 | dbf=X.dbf\n";
+        CHECK(d::header_block_end(v2) == 10);                 // after line one
+        const std::string_view v4 = "DTSCHEMA 4\nKIND SESSION\nAREA 0 | dbf=X.dbf\n";
+        CHECK(d::header_block_end(v4) == 24);                 // after the KIND line
+        const std::string_view v4end = "DTSCHEMA 4\nKIND DEFINITION";
+        CHECK(d::header_block_end(v4end) == v4end.size());
+        CHECK(d::header_block_end("DTSCHEMA 4") == 10);
+    }
+
     std::printf("%s -- %d of %d checks\n", g_fail ? "FAIL" : "PASS", g_run - g_fail, g_run);
     return g_fail ? 1 : 0;
 }

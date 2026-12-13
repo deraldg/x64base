@@ -95,8 +95,8 @@
 //   WORKSPACE CLOSE ALL
 //   WORKSPACE CLOSE <n> [m ...]
 //   WORKSPACE CLOSE <name|file|stem|alias>[,...]
-//   WORKSPACE SAVE <file> [V2]         -- the CANONICAL SCHEMA (DTSHEMA 2)
-//   WORKSPACE SAVE <file> V3           -- the SESSION (DTSHEMA 3)
+//   WORKSPACE SAVE <file> [V2]         -- the CANONICAL SCHEMA (DTSCHEMA 4, KIND DEFINITION)
+//   WORKSPACE SAVE <file> V3           -- the SESSION (DTSCHEMA 4, KIND SESSION)
 //   WORKSPACE SAVE <name> MEMO [V2|V3]
 //
 //   V2 IS THE DEFAULT AND IS ALSO SPELLABLE. Saying it changes nothing about
@@ -114,7 +114,9 @@
 //
 //   V2 IS THE CANONICAL WORKSPACE SCHEMA; V3 IS THE SESSION (AIF-124,
 //   owner 2026-08-24). They are two different artifacts and the file says
-//   which it is on line one:
+//   which it is at the top. Since DTSCHEMA 4 (owner 2026-12-13) line one is
+//   "DTSCHEMA 4" and line two is KIND DEFINITION or KIND SESSION; before it,
+//   the version number carried the kind (and the header was misspelled):
 //     DTSHEMA 2 -- AREA, RELATION, KEY. The DEFINITION. Relative paths, no
 //                  cursor, portable, and the one to commit.
 //     DTSHEMA 3 -- adds FLAVOR / DBFROOT / IDXROOT / LMDBROOT (where it
@@ -2363,7 +2365,12 @@ static std::string workspace_save_to_string(int version, const SaveScope& sc) {
     const fs::path rootDbf = dbf_root();
     const fs::path rootIdx = idx_root();
 
-    out << "DTSHEMA " << (version == 3 ? 3 : 2) << "\n";
+    // DTSCHEMA 4 (owner 2026-12-13, rulings S-a/S-c): the right spelling, and
+    // the kind on line two instead of in the version number. The caller's
+    // version still says which kind it wants: 3 = SESSION (roots + cursor),
+    // anything else = DEFINITION. Readers keep accepting DTSHEMA 1-3.
+    out << dottalk::dtschema::kHeaderToken << ' ' << dottalk::dtschema::kCurrentVersion << "\n"
+        << "KIND " << (version == 3 ? "SESSION" : "DEFINITION") << "\n";
     if (version == 3) {
         // v3 declarative lines (owner-chartered 2026-08-11). Roots make the
         // posture SELF-LOCATING: the v3 loader resolves relative dbf/index
@@ -2460,13 +2467,15 @@ static std::string workspace_save_to_string(int version, const SaveScope& sc) {
 // Instance identity (owner rule 2026-08-11): every serialized posture carries
 // a unique WSID line whose PREFIX is its carrier flavor -- F<utc-stamp> for
 // file/RAM saves, M<catalog ws_id> for memo saves. This does NOT replace the
-// format version line (DTSHEMA 2 stays). The FORMAT is identical across
-// carriers; the INSTANCE is identified. Old loaders skip the line unharmed
-// (the KEY-line tolerance precedent); the current loader echoes it.
+// format version line. The FORMAT is identical across carriers; the INSTANCE
+// is identified. Old loaders skip the line unharmed (the KEY-line tolerance
+// precedent); the current loader echoes it.
+//
+// DTSCHEMA 4: the WSID goes AFTER the KIND line, never between the header and
+// it -- a v4 reader requires KIND as line two and refuses the file otherwise.
 static std::string stamp_ws_id(std::string payload, const std::string& id) {
-    const auto nl = payload.find('\n');
-    if (nl == std::string::npos) return payload;
-    payload.insert(nl + 1, "WSID " + id + "\n");
+    if (payload.find('\n') == std::string::npos) return payload;
+    payload.insert(dottalk::dtschema::header_block_end(payload), "WSID " + id + "\n");
     return payload;
 }
 
@@ -2559,13 +2568,27 @@ static fs::path resolve_member_dbf(const fs::path& rootDbf, const fs::path& p) {
 
 // Field extraction for an AREA line ("AREA n | dbf=... | index=... | ...").
 // Shared with the loader for the same no-drift reason as the resolver.
+// WHOLE-KEY match (DTSCHEMA 4 ruling S-d, owner 2026-12-13). An AREA line is
+// "AREA <n> | key=value | key=value ...". This used to find(key) anywhere in
+// the line, so "dbf=" would also match inside any later key ending in "dbf="
+// -- harmless only while no such key existed. v4 promises that readers ignore
+// AREA fields they do not know (so B-j's engine= can land without a bump),
+// and that promise needs a lookup that reads each segment's own key. Keys
+// compare case-insensitively, as the GUI reader (session.cpp) already does.
 static std::string posture_area_field(const std::string& line, const char* key) {
-    auto pos = line.find(std::string(key));
-    if (pos == std::string::npos) return {};
-    pos += std::char_traits<char>::length(key);
-    auto end = line.find('|', pos);
-    std::string v = (end == std::string::npos) ? line.substr(pos) : line.substr(pos, end - pos);
-    return trim_copy(v);
+    std::string want = to_lower(std::string(key));          // "dbf="
+    if (!want.empty() && want.back() == '=') want.pop_back();
+    std::size_t start = line.find('|');                      // skip "AREA <n>"
+    while (start != std::string::npos) {
+        const std::size_t end = line.find('|', start + 1);
+        const std::string seg = line.substr(start + 1,
+            end == std::string::npos ? std::string::npos : end - start - 1);
+        const std::size_t eq = seg.find('=');
+        if (eq != std::string::npos && to_lower(trim_copy(seg.substr(0, eq))) == want)
+            return trim_copy(seg.substr(eq + 1));
+        start = end;
+    }
+    return {};
 }
 
 // ---- LOAD shortfall preflight (owner ruling 2026-08-12) ---------------------
@@ -3200,7 +3223,7 @@ static bool ensure_catalog(std::string& err) {
     C("SCHEMA_NAME", 64);  // dimension: "My Community College" (M2 populates)
     C("FLAVOR", 8);        // dimension: X64/X32/VFP/REF (M2 populates)
     C("OS_COMPAT", 8);     // dimension: ALL/WIN/POSIX/MAC -- a CLAIM, not a partition
-    C("FMT", 12);          // payload format tag: "DTSHEMA 2" now, "MINIDB n" later
+    C("FMT", 12);          // payload format tag: "DTSCHEMA 4" (was "DTSHEMA 2/3"), "MINIDB 1", "BIRTH 1"
     C("PAYLOAD_SHA", 64);  // SHA-256 hex of the payload AS WRITTEN -- written
                            // since 2026-10-13. 64 == crypto_hash_sha256 hex.
                            // Integrity today; content identity is what it is
@@ -3990,7 +4013,7 @@ static void save_to_memo(const std::string& name, int version,
 
         // Instance identity (owner rule 2026-08-11): memo-carried postures
         // stamp a memo-flavored unique id -- M<ws_id> -- as a WSID line
-        // after the DTSHEMA 2 header (version line untouched). The catalog
+        // after the header and its KIND line (version line untouched). The catalog
         // row and the payload now name each other.
         const std::string posture = stamp_ws_id(base, "M" + std::to_string(newId));
 
@@ -4066,8 +4089,10 @@ static void save_to_memo(const std::string& name, int version,
                && set_by_name(a, "SCHEMA_NAME", name, err)   // display name; defaults to handle until owner supplies one
                && set_by_name(a, "FLAVOR", measure_open_flavor(sc), err)
                && set_by_name(a, "OS_COMPAT", "ALL", err)    // a CLAIM column, not a measurement
-               && set_by_name(a, "FMT", minidb ? "MINIDB 1"
-                                               : (version == 3 ? "DTSHEMA 3" : "DTSHEMA 2"), err)
+               // DTSCHEMA 4: one FMT for both kinds; the kind is line two of the
+               // payload. Rows written before 2026-12-13 keep "DTSHEMA 2/3"
+               // (the catalog is append-only, ruling S-f).
+               && set_by_name(a, "FMT", minidb ? "MINIDB 1" : "DTSCHEMA 4", err)
                && set_by_name(a, "SIZE_B", std::to_string(payload.size()), err)
                // AIF-120: EST_HYD_B's first writer. mdBytes is the sum of the
                // container's FILE lengths -- exactly what hydration will put in
@@ -4309,7 +4334,7 @@ static void report_catalog() {
 
     std::cout << "  " << n << " row(s): " << live << " live, " << superseded
               << " superseded.\n";
-    std::cout << "  FMT is the PAYLOAD: DTSHEMA 2/3 carry a posture and the tables stay\n"
+    std::cout << "  FMT is the PAYLOAD: DTSCHEMA 4 (older rows: DTSHEMA 2/3) carries a posture and the tables stay\n"
                  "  where they are; MINIDB 1 carries the table bytes themselves ("
               << minidb << " here).\n"
                  "  Every row the SYSTEM writes here is the MEMO carrier: appending to this\n"
@@ -4958,13 +4983,9 @@ static void hydrate_to_ram(const std::string& name) {
             if (low.rfind("dbfroot ", 0) == 0)      srcDbf = fs::path(trim_copy(t.substr(8)));
             else if (low.rfind("idxroot ", 0) == 0) srcIdx = fs::path(trim_copy(t.substr(8)));
             else if (low.rfind("area ", 0) == 0) {
+                // Whole-key lookup (DTSCHEMA 4 S-d), the loader's own.
                 auto field = [&](const char* key) -> std::string {
-                    auto pos = t.find(key);
-                    if (pos == std::string::npos) return {};
-                    pos += std::char_traits<char>::length(key);
-                    auto end = t.find('|', pos);
-                    return trim_copy(end == std::string::npos ? t.substr(pos)
-                                                             : t.substr(pos, end - pos));
+                    return posture_area_field(t, key);
                 };
                 Entry e; e.dbf = field("dbf="); e.idx = field("index=");
                 if (!e.dbf.empty()) entries.push_back(e);
@@ -5043,23 +5064,20 @@ static void hydrate_to_ram(const std::string& name) {
     }
 
     // Re-point the payload at RAM and load through the standard v3 mechanism:
-    // strip any root lines, inject RAM roots after the header.
+    // strip any root lines, inject RAM roots after the header (and after a
+    // DTSCHEMA 4 KIND line, which must stay line two).
     std::string hydrated;
     {
         std::istringstream scan(f.text);
         std::string line;
-        bool first = true;
         while (std::getline(scan, line)) {
             const std::string low = to_lower(trim_copy(line));
             if (low.rfind("dbfroot ", 0) == 0 || low.rfind("idxroot ", 0) == 0 ||
                 low.rfind("lmdbroot ", 0) == 0) continue;
             hydrated += line; hydrated += "\n";
-            if (first) {
-                hydrated += "DBFROOT " + s8(ramRoot) + "\n";
-                hydrated += "IDXROOT " + s8(ramIdx) + "\n";
-                first = false;
-            }
         }
+        if (!hydrated.empty()) hydrated.insert(dottalk::dtschema::header_block_end(hydrated),
+                        "DBFROOT " + s8(ramRoot) + "\nIDXROOT " + s8(ramIdx) + "\n");
     }
     std::istringstream in(hydrated);
     workspace_load_from_stream(in, "ram-memo:" + name);
@@ -5411,7 +5429,7 @@ static void workspace_print_usage() {
     std::cout << "  - Relative targets resolve from SETPATH/INIT slots, primarily DBF.\n";
     std::cout << "  - WORKSPACE OPEN dbf uses the configured DBF slot directly.\n";
     std::cout << "  - Bare stems like WORKSPACE OPEN students try <DBF>/students.dbf.\n";
-    std::cout << "  - CATALOG reports FMT, the PAYLOAD axis: posture (DTSHEMA 2/3) vs table\n";
+    std::cout << "  - CATALOG reports FMT, the PAYLOAD axis: posture (DTSCHEMA 4; older rows DTSHEMA 2/3) vs table\n";
     std::cout << "    bytes (MINIDB 1). Every catalogued row is the MEMO carrier by construction;\n";
     std::cout << "    the FILE carrier is the .dtschema files beside it, counted in the footer.\n";
     std::cout << "  - MEMO stores a POSTURE (tables stay on disk); MINIDB stores the TABLE BYTES,\n";
@@ -6579,7 +6597,8 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
             // identical. A default is not information; a declaration is.
             //
             // BEHAVIOUR IS UNCHANGED FOR EVERY COMMAND THAT ALREADY WORKED.
-            // Bare SAVE still writes DTSHEMA 2. What is new is that the author
+            // Bare SAVE still writes the DEFINITION (DTSHEMA 2 then; DTSCHEMA 4 /
+            // KIND DEFINITION since 2026-12-13). What is new is that the author
             // can now SAY so, and that two contradictions became EXPRESSIBLE
             // for the first time and are refused rather than silently resolved.
             int  ver          = 2;

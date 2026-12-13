@@ -146,6 +146,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <map>
 #include <optional>
 #include <cstddef>
@@ -165,6 +166,7 @@
 #include <vector>
 
 #include "common/path_state.hpp"
+#include "dottalk/dtschema.hpp"      // DTSCHEMA 4: DTSCHEMA_WRITE reads saved headers
 #include "cli/path_resolver.hpp"
 #include "shell_api.hpp"
 #include "textio.hpp"
@@ -262,7 +264,8 @@ enum class RegressionValidator {
     ImportsqlIsoV1,      // 2026-12-08 Chinook: IMPORTSQL ISO D/T, all-or-nothing
     TableFileSetV1,      // 2026-12-08 ERASE family ownership; memo store travels
     SetVerboseSqlselV1,  // 2026-12-09 SET VERBOSE; SQLSEL 01S07 note quiet by default
-    ScriptLookupV1       // 2026-12-09 AIF-145: one script search order, SCRIPTS per workspace
+    ScriptLookupV1,      // 2026-12-09 AIF-145: one script search order, SCRIPTS per workspace
+    DtschemaWriteV1      // 2026-12-13 DTSCHEMA 4 PR 2: the writer emits DTSCHEMA 4 + KIND
 };
 
 struct RegressionSpec {
@@ -531,6 +534,14 @@ constexpr std::array<RegressionSpec, 140> kRegressionSpecs{{
         true,
         RegressionValidator::WorkspacePersistenceV1,
         true // Capture routed operation evidence as well as value markers.
+    },
+    {
+        "DTSCHEMA_WRITE",
+        "dtschema_write_regression.dts",
+        "DTSCHEMA 4 WRITE SIDE (owner ruling 2026-12-13, DTSCHEMA 4 plan rulings S-a/S-c/S-d; PR 2 of 3). Every WORKSPACE SAVE writes the right spelling and names its kind: line one DTSCHEMA 4, line two KIND DEFINITION (bare SAVE or V2) or KIND SESSION (V3); the catalog FMT of a posture row is DTSCHEMA 4 (older rows keep DTSHEMA 2/3: the catalog is append-only, S-f). Every path that inserts lines under the header must put them AFTER the KIND line, because a v4 reader refuses a file whose line two is not KIND: the WSID stamp (file and memo), the memo->RAM re-point and the MINIDB->RAM re-point (dottalk/dtschema.hpp header_block_end). GRADED: the validator reads DATA/tmp/dtw4_def, dtw4_v2 and dtw4_ses .dtschema from disk -- each must be written by THIS run (modified within the last 15 minutes, so a stale file cannot pass), start DTSCHEMA 4 / KIND DEFINITION|SESSION / WSID F..., and parse as v4 with the right kind through the shared reader. Then ten markers BY VALUE: the three files, a definition memo, a session memo, the session memo hydrated to RAM, and a MINIDB container hydrated to RAM each LOAD back with STUDENTS open and rows (RECCOUNT() > 0, not a field test -- with no table open a bare field name evaluates as its own text, measured 2026-12-13), and the catalog rows read FMT DTSCHEMA 4, DTSCHEMA 4 and MINIDB 1. Leaves DATA/tmp/dtw4_*.dtschema (overwritten each run); the four memo saves mint catalog rows, bracketed into the scratch catalog. Explicit-run until soaked.",
+        false,
+        true,   // mints: four memo saves -- bracket it
+        RegressionValidator::DtschemaWriteV1
     },
     {
         "DTSCHEMA_READ",
@@ -7408,6 +7419,68 @@ bool validate_bulk_numeric(const std::string& transcript)
     return true;
 }
 
+// ---------------------------------------------------------------------------
+// DTSCHEMA_WRITE (2026-12-13, DTSCHEMA 4 PR 2) -- the writer's headers, read
+// from disk, then the round-trip markers. A header check from the transcript
+// alone could not see the file; a marker alone could not see the header.
+bool validate_dtschema_write(const std::string& transcript)
+{
+    namespace fs = std::filesystem;
+    namespace d = dottalk::dtschema;
+    const fs::path tmp = dottalk::paths::get_slot(dottalk::paths::Slot::TMP);
+    struct Want { const char* file; const char* kind_line; d::Kind kind; };
+    const Want wants[] = {
+        {"dtw4_def.dtschema", "KIND DEFINITION", d::Kind::Definition},
+        {"dtw4_v2.dtschema",  "KIND DEFINITION", d::Kind::Definition},
+        {"dtw4_ses.dtschema", "KIND SESSION",    d::Kind::Session},
+    };
+    bool ok = true;
+    const auto now = fs::file_time_type::clock::now();
+    for (const auto& w : wants) {
+        const fs::path p = tmp / w.file;
+        std::error_code ec;
+        const auto when = fs::last_write_time(p, ec);
+        if (ec) {
+            std::cout << "DTSCHEMA_WRITE: FAIL -- " << p.string() << " was not written.\n";
+            ok = false; continue;
+        }
+        if (now - when > std::chrono::minutes(15)) {
+            std::cout << "DTSCHEMA_WRITE: FAIL -- " << p.string()
+                      << " is older than 15 minutes, so THIS run did not write it.\n";
+            ok = false; continue;
+        }
+        std::ifstream in(p, std::ios::binary);
+        std::ostringstream all; all << in.rdbuf();
+        const std::string text = all.str();
+        std::istringstream lines(text);
+        std::string l1, l2, l3;
+        std::getline(lines, l1); std::getline(lines, l2); std::getline(lines, l3);
+        auto chomp = [](std::string& v) { if (!v.empty() && v.back() == '\r') v.pop_back(); };
+        chomp(l1); chomp(l2); chomp(l3);
+        const auto h = d::read_header(text);
+        const bool good = l1 == "DTSCHEMA 4" && l2 == w.kind_line &&
+                          l3.rfind("WSID F", 0) == 0 &&
+                          h.version == 4 && h.kind == w.kind && !h.legacy_spelling;
+        std::cout << "DTSCHEMA_WRITE: " << (good ? "ok   " : "FAIL ") << w.file
+                  << " -- [" << l1 << "] [" << l2 << "] [" << l3.substr(0, 6) << "...]\n";
+        ok = ok && good;
+    }
+    static constexpr std::array<const char*, 10> kExpected = {{
+        "DTW_T1_definition_file_loads",
+        "DTW_T2_v2_keyword_file_loads",
+        "DTW_T3_session_file_loads",
+        "DTW_T4_definition_memo_loads",
+        "DTW_T5_session_memo_loads",
+        "DTW_T6_session_memo_hydrates_to_ram",
+        "DTW_T7_minidb_hydrates_to_ram",
+        "DTW_T8_definition_row_fmt",
+        "DTW_T9_session_row_fmt",
+        "DTW_T10_container_row_fmt"
+    }};
+    const bool markers = validate_true_marker_contract(transcript, "DTSCHEMA_WRITE", "DTW_", kExpected);
+    return ok && markers;
+}
+
 bool validate_rel_save_load(const std::string& transcript)
 {
     static constexpr std::array<const char*, 8> kT1 = {{
@@ -7693,6 +7766,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_tuptalk(transcript);
         case RegressionValidator::RelSaveLoadV1:
             return validate_rel_save_load(transcript);
+        case RegressionValidator::DtschemaWriteV1:
+            return validate_dtschema_write(transcript);
         case RegressionValidator::BulkNumericV1:
             return validate_bulk_numeric(transcript);
         case RegressionValidator::CnxVdiskV1:

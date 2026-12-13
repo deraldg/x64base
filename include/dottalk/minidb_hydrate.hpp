@@ -27,6 +27,7 @@
 // this header: same code, no process boundary, no std::cout.
 
 #include "dottalk/minidb.hpp"
+#include "dottalk/dtschema.hpp"
 #include "xbase/ramfs.hpp"
 
 #include <cctype>
@@ -205,7 +206,6 @@ inline std::string repoint_posture_to_ram(const std::string& posture,
     std::string out;
     std::istringstream scan(posture);
     std::string line;
-    bool first = true;
     while (std::getline(scan, line)) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
         std::string low;
@@ -220,12 +220,11 @@ inline std::string repoint_posture_to_ram(const std::string& posture,
         }
         out += line;
         out += "\n";
-        if (first) {
-            out += "DBFROOT " + ram_root.string() + "\n";
-            out += "IDXROOT " + ram_index_root.string() + "\n";
-            first = false;
-        }
     }
+    // After the header, and after a DTSCHEMA 4 KIND line, which must stay
+    // line two (dottalk/dtschema.hpp header_block_end).
+    if (!out.empty()) out.insert(dtschema::header_block_end(out),
+               "DBFROOT " + ram_root.string() + "\nIDXROOT " + ram_index_root.string() + "\n");
     return out;
 }
 
