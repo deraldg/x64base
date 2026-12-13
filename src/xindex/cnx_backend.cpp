@@ -14,6 +14,7 @@
 #include "cnx/cnx.hpp"
 #include "xindex/null_key.hpp"   // AIF-169 P4: NULL sorts first
 #include "xindex/sort_key.hpp"   // shared with EDU IDX typed keys
+#include "xindex/index_engine.hpp"   // SET INDEXENGINE (B+tree reuse step 3)
 
 #include <algorithm>
 #include <cctype>
@@ -342,8 +343,15 @@ bool CnxBackend::open(const std::string& path)
         if (!active_tag_upper_.empty()) {
             (void)doc_.selectTagByName(active_tag_upper_);
         }
+        latch_engine_();
         return true;
     }
+
+    // A reload replaces every payload, so any session tree describes a
+    // document that is about to stop existing. Owed edits are kept by
+    // dirty_tags_ only for the CURRENT document; a reopen of a different (or
+    // stale) container has already decided to trust the file instead.
+    drop_trees_();
 
     cnx_path_ = path;
 
@@ -376,6 +384,7 @@ bool CnxBackend::open(const std::string& path)
         }
     }
 
+    latch_engine_();
     stale_ = false;
     return true;
 }
@@ -396,6 +405,7 @@ void CnxBackend::close()
         }
     }
 
+    drop_trees_();
     doc_.clear();
     cnx_path_.clear();
     active_tag_upper_.clear();
@@ -520,6 +530,7 @@ void CnxBackend::rebuild()
         }
 
         invalidate();
+        drop_trees_();   // the rebuilt payloads are the truth now
         doc_.clear();
 
         std::string err;
@@ -622,6 +633,13 @@ void CnxBackend::upsert(const Key& key, RecNo rec)
 
     const std::string tag_name = upper_copy_ascii_(tag->tagName());
 
+    // SET INDEXENGINE TO BPTREE: O(log n) through the session tree instead of
+    // the O(n) copy below. Same derive/compare rules, so the same order.
+    if (engine_bptree_) {
+        if (!upsert_tree_(*tag, tag_name, rec)) stale_ = true;
+        return;
+    }
+
     int field1 = 0;
     SortKind_ kind = SortKind_::Other;
     if (!tag_field_and_kind_(area_, tag_name, field1, kind)) {
@@ -686,9 +704,22 @@ void CnxBackend::erase(const Key& key, RecNo rec)
         return;
     }
 
-    std::vector<InxEntry> entries = tag->payload().entries();
-
     const std::string tag_name = upper_copy_ascii_(tag->tagName());
+
+    // BPTREE: located through key_of, O(log n). A tag that names no field and
+    // has no tree yet cannot be built into one; the linear path below serves
+    // it exactly as before, and there is no tree for it to disagree with.
+    if (engine_bptree_) {
+        int field1 = 0;
+        SortKind_ kind = SortKind_::Other;
+        if (trees_.count(tag_name) != 0 ||
+            tag_field_and_kind_(area_, tag_name, field1, kind)) {
+            if (!erase_tree_(*tag, tag_name, rec)) stale_ = true;
+            return;
+        }
+    }
+
+    std::vector<InxEntry> entries = tag->payload().entries();
 
     for (std::size_t i = 0; i < entries.size(); ++i) {
         if (entries[i].recno != rec) continue;
@@ -743,6 +774,11 @@ bool CnxBackend::save(std::string* err)
     // Nothing owed is success, and it costs no file open. See
     // IIndexBackend::save on why this is not reported as a failure.
     if (dirty_tags_.empty()) return true;
+
+    // BPTREE: the trees hold the order; write their leaves, as RUN1, exactly
+    // as the SORTED path writes its permutation. The file cannot tell which
+    // engine maintained it.
+    sync_payloads_();
 
     if (cnx_path_.empty()) return fail("CNX save: no container path");
 
@@ -845,6 +881,10 @@ bool CnxBackend::lowerBoundLive(const std::string& value, std::size_t& out_pos) 
     out_pos = 0;
     if (stale_) return false;
 
+    // Positional, so it reads the flat permutation. Under BPTREE that costs one
+    // O(n) refresh after a batch of edits, then nothing until the next edit.
+    sync_payloads_();
+
     const CnxTag* tag = activeTag_();
     if (!tag) return false;
 
@@ -890,12 +930,14 @@ bool CnxBackend::lowerBoundLive(const std::string& value, std::size_t& out_pos) 
 
 std::size_t CnxBackend::entryCount() const
 {
+    sync_payloads_();
     const CnxTag* tag = activeTag_();
     return tag ? tag->payload().size() : 0;
 }
 
 RecNo CnxBackend::recnoAt(std::size_t pos) const
 {
+    sync_payloads_();
     const CnxTag* tag = activeTag_();
     if (!tag || pos >= tag->payload().size()) return 0;
     return static_cast<RecNo>(tag->payload().entryAt(pos).recno);
@@ -903,6 +945,7 @@ RecNo CnxBackend::recnoAt(std::size_t pos) const
 
 std::unique_ptr<Cursor> CnxBackend::seek(const Key& key) const
 {
+    sync_payloads_();
     const CnxTag* tag = activeTag_();
     if (!tag) return nullptr;
 
@@ -918,6 +961,7 @@ std::unique_ptr<Cursor> CnxBackend::seek(const Key& key) const
 
 std::unique_ptr<Cursor> CnxBackend::scan(const Key& low, const Key& high) const
 {
+    sync_payloads_();
     const CnxTag* tag = activeTag_();
     if (!tag) return nullptr;
 
@@ -941,6 +985,7 @@ void CnxBackend::setTag(const std::string& tag_upper)
     const std::string want = upper_copy_ascii_(tag_upper);
     (void)doc_.selectTagByName(want);
     active_tag_upper_ = want;
+    latch_engine_();
 }
 
 bool CnxBackend::selectTag(const std::string& tag_upper)
@@ -948,6 +993,7 @@ bool CnxBackend::selectTag(const std::string& tag_upper)
     const std::string want = upper_copy_ascii_(tag_upper);
     if (!doc_.selectTagByName(want)) return false;
     active_tag_upper_ = want;
+    latch_engine_();
     return true;
 }
 
@@ -967,6 +1013,187 @@ std::vector<std::string> CnxBackend::listTags() const
         out.push_back(t.tagName());
     }
     return out;
+}
+
+// ---------------------------------------------------------------------------
+// SET INDEXENGINE TO BPTREE -- B+tree reuse step 3 (owner card 2026-12-13,
+// "Go as planned"). Design and the reasons for it: the TagTree comment in
+// cnx_backend.hpp and docs/maintenance/BPTREE_REUSE_IDX_MINIDB_SCOPING_V1.md
+// section 8.
+// ---------------------------------------------------------------------------
+
+const char* CnxBackend::engineName() const noexcept
+{
+    return engine_bptree_ ? "BPTREE" : "SORTED";
+}
+
+// Read the session setting at attach. Leaving BPTREE hands the order back to
+// the payloads (synced first, so nothing maintained is lost) and drops the
+// trees; entering it builds nothing yet -- a tree is built on first need, so a
+// read-only session pays nothing for the choice.
+void CnxBackend::latch_engine_()
+{
+    const bool want = engine::get() == engine::IndexEngine::Bptree;
+    if (engine_bptree_ && !want) {
+        sync_payloads_();
+        drop_trees_();
+    }
+    engine_bptree_ = want;
+}
+
+void CnxBackend::drop_trees_() noexcept
+{
+    trees_.clear();
+}
+
+// Build a tag's tree from its CURRENT permutation, keying each record by its
+// live field value through the same helper a rebuild uses. n record reads and
+// n O(log n) inserts, once per tag per attach.
+CnxBackend::TagTree* CnxBackend::ensure_tree_(CnxTag& tag, const std::string& tag_name,
+                                              int field1, SortKind_ kind)
+{
+    auto found = trees_.find(tag_name);
+    if (found != trees_.end()) return found->second.get();
+
+    auto t = std::make_unique<TagTree>(engine::kSessionTreeOrder, EntryLess{kind});
+
+    const int saved_recno = area_.recno();
+    bool ok = true;
+    try {
+        for (const auto& e : tag.payload().entries()) {
+            const std::uint64_t rn = static_cast<std::uint64_t>(e.recno);
+            if (t->key_of.count(rn) != 0) continue;   // a duplicate in the file
+            SortEntry_ se{};
+            if (!read_sort_entry_for_recno_(area_, field1, kind, rn, se)) {
+                ok = false;
+                break;
+            }
+            if (!t->tree.insert(se, static_cast<RecNo>(rn))) {
+                ok = false;
+                break;
+            }
+            t->key_of.emplace(rn, se);
+        }
+    } catch (...) {
+        ok = false;
+    }
+    if (saved_recno > 0) {
+        (void)area_.gotoRec(saved_recno);
+    }
+    if (!ok) return nullptr;
+
+    // The tree's order is the live order. If the file's permutation disagreed
+    // with the live values, the payload is behind from this moment.
+    t->payload_behind = true;
+
+    TagTree* raw = t.get();
+    trees_.emplace(tag_name, std::move(t));
+    return raw;
+}
+
+bool CnxBackend::upsert_tree_(CnxTag& tag, const std::string& tag_name, RecNo rec)
+{
+    int field1 = 0;
+    SortKind_ kind = SortKind_::Other;
+    if (!tag_field_and_kind_(area_, tag_name, field1, kind)) return false;
+
+    TagTree* t = ensure_tree_(tag, tag_name, field1, kind);
+    if (!t) return false;
+
+    const int saved_recno = area_.recno();
+    SortEntry_ target{};
+    bool ok = false;
+    try {
+        ok = read_sort_entry_for_recno_(area_, field1, kind, rec, target);
+    } catch (...) {
+        ok = false;
+    }
+    if (saved_recno > 0) {
+        (void)area_.gotoRec(saved_recno);
+    }
+    if (!ok) return false;
+
+    // An upsert of a record already in the tree MOVES it. The SORTED path
+    // would insert a second copy, which no rebuild produces; one entry per
+    // record is the rebuild's answer, so it is this one's.
+    auto prior = t->key_of.find(rec);
+    if (prior != t->key_of.end()) {
+        if (!t->tree.erase(prior->second, rec)) return false;
+        t->key_of.erase(prior);
+    }
+
+    if (!t->tree.insert(target, rec)) return false;
+    t->key_of.emplace(rec, target);
+    t->payload_behind = true;
+    dirty_tags_.insert(tag_name);
+    return true;
+}
+
+bool CnxBackend::erase_tree_(CnxTag& tag, const std::string& tag_name, RecNo rec)
+{
+    TagTree* t = nullptr;
+    auto found = trees_.find(tag_name);
+    if (found != trees_.end()) {
+        t = found->second.get();
+    } else {
+        int field1 = 0;
+        SortKind_ kind = SortKind_::Other;
+        if (!tag_field_and_kind_(area_, tag_name, field1, kind)) return false;
+        t = ensure_tree_(tag, tag_name, field1, kind);
+        if (!t) return false;
+    }
+
+    auto k = t->key_of.find(rec);
+    if (k == t->key_of.end()) return true;   // absent is not a failure (see erase)
+
+    // key_of holds the key the record went IN under, which is what the tree
+    // is ordered by. A miss here means the tree and its map disagree: that is
+    // a broken index, reported as stale rather than papered over.
+    if (!t->tree.erase(k->second, rec)) return false;
+    t->key_of.erase(k);
+    t->payload_behind = true;
+    dirty_tags_.insert(tag_name);
+    return true;
+}
+
+// Bring one tag's permutation up to date with its tree: walk the leaves, top
+// to bottom, into the same keyless InxEntry{"", recno} shape the file loads as.
+void CnxBackend::sync_payload_(CnxTag& tag) const
+{
+    auto found = trees_.find(upper_copy_ascii_(tag.tagName()));
+    if (found == trees_.end() || !found->second->payload_behind) return;
+
+    TagTree& t = *found->second;
+    std::vector<InxEntry> entries;
+    entries.reserve(t.tree.size());
+    for (auto c = t.tree.first(); c.valid(); c.next()) {
+        entries.push_back(InxEntry{std::string{}, c.value()});
+    }
+    tag.payload() = InxPayload::fromEntries1Inx(upper_copy_ascii_(tag.tagName()), entries);
+    t.payload_behind = false;
+}
+
+void CnxBackend::sync_payloads_() const
+{
+    if (trees_.empty()) return;
+    // The payloads are part of the document this const reader is about to
+    // look at; bringing them up to date changes no observable order, so the
+    // const_cast follows the same reasoning as activeTag_() above.
+    for (auto& tag : const_cast<CnxDocument&>(doc_).tags()) {
+        sync_payload_(tag);
+    }
+}
+
+const CnxDocument& CnxBackend::document() const
+{
+    sync_payloads_();
+    return doc_;
+}
+
+CnxDocument& CnxBackend::document()
+{
+    sync_payloads_();
+    return doc_;
 }
 
 } // namespace xindex
