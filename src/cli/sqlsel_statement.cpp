@@ -1833,6 +1833,150 @@ bool plan_where_seek(QueryExecution& execution, const TableRef& table, const dot
     std::vector<FieldWant> wants;
     std::vector<const Expr*> terms;
     collect_and_conjuncts(where, terms);
+
+    // TEXT, DATE AND IN-LIST SEEKS (2026-12-12, owner card "Go, as planned").
+    // Each such AND term becomes one KeyProbe: a list of exact keys (= or IN)
+    // or one [lo, hi] key range (D only); every probe's record list is
+    // intersected with the others, like the numeric fields above.
+    //   C   `field = 'text'` and `field IN ('a', 'b')`. SQLSEL `=` on text is
+    //       numeric when both sides parse as numbers ('0012' = '12'), so a
+    //       literal that parses as a number is never seeked; otherwise it is
+    //       trimmed both sides and case-folded, and the tag key is the upper-
+    //       cased value padded with spaces, so the trimmed literal is seeked.
+    //       A stored value with LEADING whitespace ('  ABC' = 'ABC') sits
+    //       under another key, so before a C tag is used, two range reads ask
+    //       whether it holds any key starting with a space or a control
+    //       character (other than the blank key); if it does, that term scans.
+    //   D   `field op DATE 'yyyy-mm-dd'` (= < <= > >=) and IN (DATE ...). The
+    //       key is YYYYMMDD text, so key order is date order. A range with no
+    //       lower bound starts at the first key, so blank dates stay among the
+    //       candidates and the WHERE decides them. An ISO text literal (not
+    //       DATE '...') is not seeked (OI-080: it compares as text).
+    //   N/F/I/B/Y  `field IN (n1, n2, ...)`, each number by the numeric rules
+    //       above (no 0, no negative, plain decimal text).
+    // NULL items never match and are skipped; NOT IN is never seeked.
+    struct KeyProbe {
+        std::size_t index0 = 0;
+        std::string tag;
+        char kind = 'N';                 // N numeric, C text, D date
+        std::vector<std::string> keys;   // exact keys (= or IN), raw field text
+        bool range = false, has_lo = false, has_hi = false;
+        std::string lo, hi;              // D range bounds, YYYYMMDD
+        std::string describe;
+    };
+    std::vector<KeyProbe> probes;
+    const auto resolve_tagged = [&](const Expr* e, std::size_t& index0, std::string& tag,
+                                    char& type) -> bool {
+        const auto* field = dynamic_cast<const FieldRef*>(e);
+        if (!field) return false;
+        std::string name = field->name;
+        const auto dot = name.rfind('.');
+        if (dot != std::string::npos) {
+            if (!qualifier_matches(table, name.substr(0, dot))) return false;
+            name = name.substr(dot + 1);
+        }
+        const auto idx = field_index_ci(*table.area, name);
+        if (!idx) return false;
+        const std::string want = up(table.area->fields()[*idx].name);
+        for (const auto& t : tags) {
+            if (up(trim(t)) == want) { tag = up(trim(t)); break; }
+        }
+        if (tag.empty()) return false;
+        index0 = *idx;
+        type = static_cast<char>(std::toupper(static_cast<unsigned char>(
+            table.area->fields()[*idx].type)));
+        return true;
+    };
+    const auto text_key = [](const Expr* e, std::string& out) -> bool {
+        const auto* lit = dynamic_cast<const LitString*>(e);
+        if (!lit || dynamic_cast<const LitDate*>(e)) return false;
+        std::string v = lit->v;
+        const auto sp = [](unsigned char c) { return std::isspace(c) != 0; };
+        while (!v.empty() && sp(static_cast<unsigned char>(v.back()))) v.pop_back();
+        std::size_t i = 0;
+        while (i < v.size() && sp(static_cast<unsigned char>(v[i]))) ++i;
+        v.erase(0, i);
+        if (v.empty() || to_number(v).has_value()) return false;
+        out = v;
+        return true;
+    };
+    const auto date_key = [](const Expr* e, std::string& out) -> bool {
+        const auto* lit = dynamic_cast<const LitDate*>(e);
+        if (!lit || lit->v.size() != 8) return false;
+        for (char c : lit->v) if (c < '0' || c > '9') return false;
+        out = lit->v;
+        return true;
+    };
+    const auto number_key = [](const Expr* e, std::string& out) -> bool {
+        const auto* lit = dynamic_cast<const LitNumber*>(e);
+        if (!lit || lit->v <= 0.0) return false;   // 0 = blank cells; negatives unmeasured
+        out = seek_number_text(lit->v);
+        return !out.empty();
+    };
+    for (const Expr* term : terms) {
+        if (const auto* in = dynamic_cast<const InList*>(term)) {
+            KeyProbe pr;
+            char type = 0;
+            if (in->negated || in->items.empty() || in->items.size() > 1000 ||
+                !resolve_tagged(in->operand.get(), pr.index0, pr.tag, type)) continue;
+            const bool numeric = (type == 'N' || type == 'F' || type == 'I' || type == 'B' || type == 'Y');
+            if (!numeric && type != 'C' && type != 'D') continue;
+            pr.kind = numeric ? 'N' : type;
+            bool ok = true;
+            for (const auto& item : in->items) {
+                if (dynamic_cast<const LitNull*>(item.get())) continue;   // never matches
+                std::string k;
+                const bool got = numeric ? number_key(item.get(), k)
+                               : type == 'C' ? text_key(item.get(), k) : date_key(item.get(), k);
+                if (!got) { ok = false; break; }
+                pr.keys.push_back(k);
+            }
+            if (!ok) continue;
+            std::sort(pr.keys.begin(), pr.keys.end());
+            pr.keys.erase(std::unique(pr.keys.begin(), pr.keys.end()), pr.keys.end());
+            pr.describe = "tag=" + pr.tag + ", in=" + std::to_string(pr.keys.size()) + " key(s)";
+            probes.push_back(std::move(pr));
+            continue;
+        }
+        if (const auto* cmp = dynamic_cast<const Cmp*>(term)) {
+            CmpOp op = cmp->op;
+            const Expr* fe = cmp->lhs.get();
+            const Expr* le = cmp->rhs.get();
+            KeyProbe pr;
+            char type = 0;
+            if (!resolve_tagged(fe, pr.index0, pr.tag, type)) {
+                std::swap(fe, le);
+                pr.tag.clear();
+                if (!resolve_tagged(fe, pr.index0, pr.tag, type)) continue;
+                if (op == CmpOp::LT) op = CmpOp::GT;
+                else if (op == CmpOp::LE) op = CmpOp::GE;
+                else if (op == CmpOp::GT) op = CmpOp::LT;
+                else if (op == CmpOp::GE) op = CmpOp::LE;
+            }
+            std::string k;
+            if (type == 'C' && op == CmpOp::EQ && text_key(le, k)) {
+                pr.kind = 'C';
+                pr.keys.push_back(k);
+                pr.describe = "tag=" + pr.tag + ", key='" + k + "'";
+                probes.push_back(std::move(pr));
+            } else if (type == 'D' && date_key(le, k) && op != CmpOp::NE) {
+                pr.kind = 'D';
+                if (op == CmpOp::EQ) {
+                    pr.keys.push_back(k);
+                    pr.describe = "tag=" + pr.tag + ", key=" + k;
+                } else {
+                    pr.range = true;
+                    if (op == CmpOp::GT || op == CmpOp::GE) { pr.has_lo = true; pr.lo = k; }
+                    else { pr.has_hi = true; pr.hi = k; }
+                    // Bounds are scanned inclusive; the WHERE drops a strict bound's equal rows.
+                    const char* sym = op == CmpOp::GT ? ">" : op == CmpOp::GE ? ">=" : op == CmpOp::LT ? "<" : "<=";
+                    pr.describe = "tag=" + pr.tag + ", range=" + sym + k;
+                }
+                probes.push_back(std::move(pr));
+            }
+        }
+    }
+
     for (const Expr* term : terms) {
         const auto* cmp = dynamic_cast<const Cmp*>(term);
         if (!cmp) continue;
@@ -1889,7 +2033,7 @@ bool plan_where_seek(QueryExecution& execution, const TableRef& table, const dot
             }
         }
     }
-    if (wants.empty()) return false;
+    if (wants.empty() && probes.empty()) return false;
 
     const std::uint64_t rec_count = static_cast<std::uint64_t>(table.area->recCount());
     const std::uint64_t range_limit = std::max<std::uint64_t>(1000, rec_count / 4);
@@ -1967,6 +2111,92 @@ bool plan_where_seek(QueryExecution& execution, const TableRef& table, const dot
             result = std::move(both);
         }
         describe += (describe.empty() ? "" : "; ") + part;
+    }
+    // The C tag safety probe: does the active tag hold a value key that starts
+    // with whitespace or a control character, other than the blank key? Keys
+    // are the field length, padded with spaces, so such keys sort in two
+    // runs: between the all-NUL key and blank-with-0x1F-last (a control
+    // character before the first non-space), and after the blank key up to
+    // space-then-0xFF. Two range reads, normally both empty.
+    const auto c_tag_has_leading_space = [&](std::size_t len) -> bool {
+        const auto any_key = [&](const std::string& lo_raw, const std::string& hi_raw) -> bool {
+            const xindex::Key low = im->buildActiveTagBaseKeyFromString(lo_raw);
+            const xindex::Key high = im->buildActiveTagBaseKeyFromString(hi_raw);
+            if (low.empty() || high.empty() || high < low) return false;
+            auto cursor = im->scan(low, high);
+            if (!cursor) return true;   // cannot tell: treat as present
+            xindex::Key landed;
+            xindex::RecNo rec = 0;
+            return cursor->first(landed, rec);
+        };
+        if (len == 0) return true;
+        if (any_key(std::string(len, '\0'), std::string(len - 1, ' ') + "\x1f")) return true;
+        if (len >= 2 && any_key(std::string(len - 1, ' ') + "!", " " + std::string(len - 1, '\xff')))
+            return true;
+        return false;
+    };
+    for (const auto& pr : probes) {
+        bool usable = false;
+        std::vector<std::uint64_t> recnos;
+        try {
+            if (!im->setTag(pr.tag) || !im->activeTagMatchesField(static_cast<int>(pr.index0) + 1)) continue;
+            if (pr.kind == 'C') {
+                const std::size_t len = static_cast<std::size_t>(table.area->fields()[pr.index0].length);
+                if (c_tag_has_leading_space(len)) continue;
+            }
+            if (!pr.range) {
+                bool bad = false;
+                for (const std::string& text : pr.keys) {
+                    const xindex::Key key = im->buildActiveTagBaseKeyFromString(text);
+                    if (key.empty()) { bad = true; break; }
+                    auto cursor = im->seek(key);
+                    if (!cursor) { bad = true; break; }
+                    xindex::Key landed;
+                    xindex::RecNo rec = 0;
+                    bool found = cursor->first(landed, rec);
+                    while (found && landed == key) {
+                        if (rec >= 1) recnos.push_back(static_cast<std::uint64_t>(rec));
+                        found = cursor->next(landed, rec);
+                    }
+                }
+                if (bad) continue;
+                usable = true;
+            } else {
+                xindex::Key low, high;
+                if (pr.has_lo) low = im->buildActiveTagBaseKeyFromString(pr.lo);
+                if (pr.has_hi) high = im->buildActiveTagBaseKeyFromString(pr.hi);
+                if ((pr.has_lo && low.empty()) || (pr.has_hi && high.empty())) continue;
+                auto cursor = im->scan(low, high);
+                if (!cursor) continue;
+                xindex::Key landed;
+                xindex::RecNo rec = 0;
+                bool found = cursor->first(landed, rec);
+                bool too_many = false;
+                while (found) {
+                    if (rec >= 1) recnos.push_back(static_cast<std::uint64_t>(rec));
+                    if (recnos.size() > range_limit) { too_many = true; break; }
+                    found = cursor->next(landed, rec);
+                }
+                if (too_many) continue;
+                usable = true;
+            }
+        } catch (...) {
+            usable = false;
+        }
+        if (!usable) continue;
+        std::sort(recnos.begin(), recnos.end());
+        recnos.erase(std::unique(recnos.begin(), recnos.end()), recnos.end());
+        if (first_tag.empty()) { first_tag = pr.tag; first_value = pr.describe; }
+        if (!any) {
+            result = std::move(recnos);
+            any = true;
+        } else {
+            std::vector<std::uint64_t> both;
+            std::set_intersection(result.begin(), result.end(), recnos.begin(), recnos.end(),
+                                  std::back_inserter(both));
+            result = std::move(both);
+        }
+        describe += (describe.empty() ? "" : "; ") + pr.describe;
     }
     if (!saved.empty()) {
         try { if (up(saved) != up(im->activeTag())) (void)im->setTag(saved); } catch (...) {}

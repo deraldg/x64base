@@ -14,7 +14,8 @@
 ;     narrows them); the number may sit on either side; a qualified name
 ;     works; a decimal literal finds the value stored at the field's scale;
 ;     no candidates gives COUNT(*) 0; an aggregate rides the same seek;
-;   - not seeked: a C field, an OR, a SET INDEXTXN OFF session;
+;   - a C field (seeked since the 2026-12-12 text round; it was not before);
+;   - not seeked: an OR, a SET INDEXTXN OFF session;
 ;   - UPDATE and DELETE find their rows through the seek, and the COMMIT
 ;     (SET INDEXTXN ON) moves the keys, so the next seek finds the new value;
 ;   - inside a transaction, a staged update that moves a row INTO the key,
@@ -118,7 +119,7 @@ FORMULA "WS-S06-BEGIN"
 SQLSEL SELECT SUM(AMT) FROM WS_T WHERE GRP = 2
 FORMULA "WS-S06-END"
 
-* WS-S07: a C field is not seeked
+* WS-S07: a C field (seeked since the 2026-12-12 text round)
 FORMULA "WS-S07-BEGIN"
 SQLSEL SELECT ID FROM WS_T WHERE NAME = 'six'
 FORMULA "WS-S07-END"

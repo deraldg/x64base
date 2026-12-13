@@ -205,6 +205,7 @@ enum class RegressionValidator {
     SqlselOrderByV1,
     SqlselWhereSeekV1,
     SqlselRangeSeekV1,
+    SqlselTextSeekV1,
     SqlselPredicatesV1,
     SqlselJoinSubqueryV1,
     SqlselDerivedV1,
@@ -375,7 +376,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 131> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 132> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -942,7 +943,7 @@ constexpr std::array<RegressionSpec, 131> kRegressionSpecs{{
     {
         "SQLSEL_WHERE_SEEK",
         "sqlsel_where_seek_regression.dts",
-        "Index-driven WHERE for single-table SELECT, UPDATE and DELETE (2026-12-11 round; owner card \"Go, as planned\"). A top-level AND term `field = number` on an N/F/I/B/Y field with an attached, self-maintaining CDX/LMDB tag named after the field reads only the tag's candidates, in record order; the full WHERE still decides every row. Fourteen SQLsel row sets are compared in order with an in-run SQLite oracle over one SANDBOX x64 table with tags ID, GRP, AMT and NAME: a plain equality, an extra AND term narrowing the candidates, the number on the left, a decimal literal (12.5) finding a value stored at scale (12.50), a qualified name, no candidates (COUNT(*) 0), an aggregate over the seek; not seeked: a C field, an OR, a SET INDEXTXN OFF session; UPDATE and DELETE through the seek, after which the AMT tag finds the new value (the COMMIT maintained it under SET INDEXTXN ON); and inside a SQL transaction a staged update moving a row INTO the key, a staged insert and a staged delete, all seen, then gone after ROLLBACK, then kept after COMMIT with the tag agreeing. The validator pins the access-path lines (seventeen seeks, each key and candidate count). Needs an LMDB build. Self-erasing SANDBOX fixture; mints no catalog rows. Explicit-run pending soak.",
+        "Index-driven WHERE for single-table SELECT, UPDATE and DELETE (2026-12-11 round; owner card \"Go, as planned\"). A top-level AND term `field = number` on an N/F/I/B/Y field with an attached, self-maintaining CDX/LMDB tag named after the field reads only the tag's candidates, in record order; the full WHERE still decides every row. Fourteen SQLsel row sets are compared in order with an in-run SQLite oracle over one SANDBOX x64 table with tags ID, GRP, AMT and NAME: a plain equality, an extra AND term narrowing the candidates, the number on the left, a decimal literal (12.5) finding a value stored at scale (12.50), a qualified name, no candidates (COUNT(*) 0), an aggregate over the seek; a C field (seeked since the 2026-12-12 text round); not seeked: an OR, a SET INDEXTXN OFF session; UPDATE and DELETE through the seek, after which the AMT tag finds the new value (the COMMIT maintained it under SET INDEXTXN ON); and inside a SQL transaction a staged update moving a row INTO the key, a staged insert and a staged delete, all seen, then gone after ROLLBACK, then kept after COMMIT with the tag agreeing. The validator pins the access-path lines (seventeen seeks, each key and candidate count). Needs an LMDB build. Self-erasing SANDBOX fixture; mints no catalog rows. Explicit-run pending soak.",
         false,
         false,
         RegressionValidator::SqlselWhereSeekV1
@@ -954,6 +955,14 @@ constexpr std::array<RegressionSpec, 131> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::SqlselRangeSeekV1
+    },
+    {
+        "SQLSEL_TEXT_SEEK",
+        "sqlsel_text_seek_regression.dts",
+        "Text, date and IN-list WHERE seeks (2026-12-12 round; owner card \"Go, as planned\"). A top-level AND term `c_field = 'text'` or `c_field IN ('a', ...)` seeks the upper-cased trimmed literal in the field's self-maintaining CDX/LMDB tag, unless the literal parses as a number (SQLSEL compares two number-looking texts numerically) or the tag holds a value key starting with whitespace or a control character (a stored '  ABC' equals 'ABC' but sits under another key; two range reads check this first). `d_field op DATE '...'` (= < <= > >=) and `d_field IN (DATE ...)` seek or scan the YYYYMMDD keys; a range with no lower bound starts at the first key so blank dates stay candidates. `n_field IN (n, ...)` seeks each number by the numeric rules. NOT IN, an ISO text literal on a D field, and an IN holding 0 are not seeked. Seventeen SQLsel row sets are compared in order with an in-run SQLite oracle over two SANDBOX x64 tables: case-folded and trimmed C equality, text IN, numeric IN, D equality, both bounds, D IN, text AND date intersected, SET CASE ON narrowed by the recheck, UPDATE through a C seek, a staged update and insert seen inside a transaction then gone after ROLLBACK; not seeked: a number-looking text, an IN holding 0, an ISO text literal, a tag with a leading-space value. The validator pins every access-path line (fifteen seeks). Needs an LMDB build. Self-erasing SANDBOX fixture; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselTextSeekV1
     },
     {
         "SQLSEL_PREDICATES",
@@ -1703,7 +1712,7 @@ const RegressionGroup kRegressionGroups[] = {
      "INDEX_X32 INDEX_X64 X64_METRICS SQLSEL_BUFFER_VIS NULLASSERT VARCHARRESET",
      "x32/x64 index fixtures and SQL buffer fixtures; no child processes."},
     {"SQL_QUERY", "mode routing -> select -> joins -> equivalent execution paths",
-     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_COMMA_JOIN SQLSEL_SUBQUERY_FILTER SQLSEL_SUBQUERY_BOOL SQLSEL_DS_ROUND2 SQLSEL_WINDOW SQLSEL_SET_HASH SQLSEL_QUALIFIER EXPR_UNKNOWN_NAME SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
+     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_TEXT_SEEK SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_COMMA_JOIN SQLSEL_SUBQUERY_FILTER SQLSEL_SUBQUERY_BOOL SQLSEL_DS_ROUND2 SQLSEL_WINDOW SQLSEL_SET_HASH SQLSEL_QUALIFIER EXPR_UNKNOWN_NAME SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
      "SQL scripts create SANDBOX fixtures; SQLite oracle supplied by the engine."},
     {"SQL_DML", "SQL mutations -> transactions -> index maintenance -> read visibility",
      "SQLSEL_DML SQLSEL_BUFFER_VIS INDEX_X64 NULLASSERT",
@@ -3475,7 +3484,7 @@ bool validate_sqlsel_where_seek(const std::string& transcript)
         {"WS-S04", "WS-O04", false},  // qualified name
         {"WS-S05", "WS-O05", false},  // no candidates: COUNT(*) 0
         {"WS-S06", "WS-O06", false},  // aggregate over the seek
-        {"WS-S07", "WS-O07", false},  // C field: not seeked
+        {"WS-S07", "WS-O07", false},  // C field: seeked since the 2026-12-12 text round
         {"WS-S08", "WS-O08", false},  // OR: not seeked
         {"WS-S09", "WS-O09", false},  // after UPDATE through the seek
         {"WS-S10", "WS-O10", false},  // the AMT tag followed the UPDATE
@@ -3486,8 +3495,10 @@ bool validate_sqlsel_where_seek(const std::string& transcript)
     }};
     if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_WHERE_SEEK", pairs)) return false;
     struct Exact { const char* fragment; std::size_t count; };
-    static constexpr std::array<Exact, 9> lines{{
+    static constexpr std::array<Exact, 10> lines{{
         {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=2, candidates=4).", 4},
+        // WS-S07 since the 2026-12-12 text round: a C equality seeks the upper-cased key.
+        {"SQLSEL: WHERE access path -- CDX seek (tag=NAME, key='six', candidates=1).", 1},
         // WS-S02 since the 2026-12-11 range round: GRP's list intersected with AMT > 9.
         {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=2; tag=AMT, range=>9, candidates=3).", 1},
         {"SQLSEL: WHERE access path -- CDX seek (tag=AMT, key=12.5, candidates=3).", 1},
@@ -3507,12 +3518,12 @@ bool validate_sqlsel_where_seek(const std::string& transcript)
         }
     }
     const std::size_t seeks = transcript_count(transcript, "SQLSEL: WHERE access path -- CDX seek");
-    if (seeks != 17) {
-        std::cout << "SQLSEL_WHERE_SEEK: FAIL -- expected 17 seeks; got " << seeks << ".\n";
+    if (seeks != 18) {
+        std::cout << "SQLSEL_WHERE_SEEK: FAIL -- expected 18 seeks; got " << seeks << ".\n";
         return false;
     }
-    std::cout << "SQLSEL_WHERE_SEEK: PASS -- 14/14 ordered row sets equal SQLite; 17 seeks, "
-                 "3 statements not seeked.\n";
+    std::cout << "SQLSEL_WHERE_SEEK: PASS -- 14/14 ordered row sets equal SQLite; 18 seeks, "
+                 "2 statements not seeked.\n";
     return true;
 }
 
@@ -3570,6 +3581,64 @@ bool validate_sqlsel_range_seek(const std::string& transcript)
     }
     std::cout << "SQLSEL_RANGE_SEEK: PASS -- 15/15 ordered row sets equal SQLite; 16 seeks, "
                  "2 statements not seeked.\n";
+    return true;
+}
+
+// Text, date and IN-list WHERE seeks (2026-12-12, owner card "Go, as planned").
+bool validate_sqlsel_text_seek(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 17> pairs{{
+        {"TX-S01", "TX-O01", false},  // C equality, case folded
+        {"TX-S02", "TX-O02", false},  // a literal with spaces is trimmed
+        {"TX-S03", "TX-O03", false},  // number-looking text: not seeked ('12' = '0012')
+        {"TX-S04", "TX-O04", false},  // text IN
+        {"TX-S05", "TX-O05", false},  // numeric IN, a duplicate and a missing value
+        {"TX-S06", "TX-O06", false},  // IN holding 0: not seeked
+        {"TX-S07", "TX-O07", false},  // D equality
+        {"TX-S08", "TX-O08", false},  // D lower bound
+        {"TX-S09", "TX-O09", false},  // D upper bound: the blank date decided by the WHERE
+        {"TX-S10", "TX-O10", false},  // D IN
+        {"TX-S11", "TX-O11", false},  // ISO text literal on D: not seeked
+        {"TX-S12", "TX-O12", false},  // text AND date intersected
+        {"TX-S13", "TX-O13", false},  // SET CASE ON: the WHERE narrows the seek's candidates
+        {"TX-S14", "TX-O14", false},  // after UPDATE through a C seek
+        {"TX-S15", "TX-O15", false},  // staged update + insert seen inside the transaction
+        {"TX-S16", "TX-O16", false},  // after ROLLBACK
+        {"TX-S17", "TX-O17", false},  // a leading-space value in the tag: not seeked
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_TEXT_SEEK", pairs)) return false;
+    struct Exact { const char* fragment; std::size_t count; };
+    static constexpr std::array<Exact, 14> lines{{
+        {"SQLSEL: WHERE access path -- CDX seek (tag=CODE, key='abc', candidates=3).", 2},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=CODE, key='xyz', candidates=1).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=CODE, in=3 key(s), candidates=4).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=ID, in=3 key(s), candidates=2).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=DAY, key=20260105, candidates=2).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=DAY, range=>=20260105, candidates=4).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=DAY, range=<20260104, candidates=4).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=DAY, in=2 key(s), candidates=2).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=CODE, key='ABC'; tag=DAY, range=>20260102, candidates=2).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=CODE, key='zzz', candidates=1).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=9, candidates=1).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=ID, key=1, candidates=1).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=CODE, key='QQQ', candidates=0).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=CODE, key='qqq', candidates=0).", 1},
+    }};
+    for (const Exact& line : lines) {
+        const std::size_t got = transcript_count(transcript, line.fragment);
+        if (got != line.count) {
+            std::cout << "SQLSEL_TEXT_SEEK: FAIL -- expected " << line.count << " line(s) '"
+                      << line.fragment << "'; got " << got << ".\n";
+            return false;
+        }
+    }
+    const std::size_t seeks = transcript_count(transcript, "SQLSEL: WHERE access path -- CDX seek");
+    if (seeks != 15) {
+        std::cout << "SQLSEL_TEXT_SEEK: FAIL -- expected 15 seeks; got " << seeks << ".\n";
+        return false;
+    }
+    std::cout << "SQLSEL_TEXT_SEEK: PASS -- 17/17 ordered row sets equal SQLite; 15 seeks, "
+                 "4 statements not seeked.\n";
     return true;
 }
 
@@ -7162,6 +7231,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_where_seek(transcript);
         case RegressionValidator::SqlselRangeSeekV1:
             return validate_sqlsel_range_seek(transcript);
+        case RegressionValidator::SqlselTextSeekV1:
+            return validate_sqlsel_text_seek(transcript);
         case RegressionValidator::SqlselPredicatesV1:
             return validate_sqlsel_predicates(transcript);
         case RegressionValidator::SqlselJoinSubqueryV1:
