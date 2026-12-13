@@ -77,8 +77,10 @@ clone is recognised by `git config --local x64base.role development` (see
 `detect_declared_clone_role` in `tools/staging/repository_role_guard.py`), and its
 `.venv312` is rebuilt by `make_venv.ps1` whenever the drive letter changes.
 
-`datarun.ps1` (via `launch-common.ps1`) stages the **newest** built `dottalkpp.exe` into the
-runtime bin and runs it over the work data:
+`datarun.ps1` (via `launch-common.ps1`) stages the **newest** built `dottalkpp.exe` of the
+chosen configuration into the runtime bin and runs it over the work data. `-Config Release`
+(the house build) is the default; `-Config Debug` stages a Debug build instead and stops with
+the build command if there is none. It never falls back to the other configuration.
 
 - Runtime exe: `dottalkpp\bin\dottalkpp.exe`  (staged copy; `*.exe` is gitignored)
 - Runtime data root (cwd when it runs): `dottalkpp\data`
@@ -93,7 +95,7 @@ and quantifies staleness instead of silently running the old copy.
 
 ## Build outputs (MSVC Release, default `pro-md` preset)
 
-- `dottalkpp.exe`   -> `build\src\Release\dottalkpp.exe`   (datarun finds newest across presets)
+- `dottalkpp.exe`   -> `build\src\Release\dottalkpp.exe`   (datarun finds the newest Release across presets)
 - `dottalk_bbsd.exe` -> `build\Release\dottalk_bbsd.exe`   (standalone BBS daemon, M6)
 
 Build both:  `cmake --build build --target dottalkpp dottalk_bbsd --config Release`
