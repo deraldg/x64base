@@ -26,6 +26,7 @@
 #include "xbase/fields.hpp"
 
 #include <algorithm>
+#include <functional>
 #include <cctype>
 #include <ctime>
 #include <cstdlib>
@@ -115,6 +116,48 @@ bool open_table(const std::string& dir, const char* name, xbase::DbArea& a, std:
     try { a.open(tpath(dir, name)); return true; }
     catch (const std::exception& e) { err = std::string("conch: cannot open ") + name + ": " + e.what(); return false; }
 }
+
+// LOG over SYSCONLOG: shared by the daemon (handle) and the read-only client view (read_view).
+void log_lines(const std::string& dir, const std::vector<std::string>& tok,
+               const std::function<bool(const std::string&)>& is_key, std::vector<std::string>& out) {
+    std::string key, mem, ev;
+    std::uint64_t last = 20;
+    bool all = false;
+    for (std::size_t i = 1; i < tok.size(); ++i) {
+        const std::string w = upper(tok[i]);
+        if (w == "ALL") { all = true; continue; }
+        if (w == "LAST" && i + 1 < tok.size() && parse_u64(tok[i + 1], last)) { ++i; continue; }
+        if (w == "MEMBER" && i + 1 < tok.size() && good_token(tok[i + 1])) { mem = tok[++i]; continue; }
+        if (w == "EVENT" && i + 1 < tok.size() && good_token(tok[i + 1])) { ev = upper(tok[++i]); continue; }
+        if (key.empty() && is_key(tok[i])) { key = tok[i]; continue; }
+        out.push_back("ERR CONCH LOG [<key>] [LAST <n>] [MEMBER <member>] [EVENT <event>] [ALL]");
+        return;
+    }
+    last = std::clamp<std::uint64_t>(last, 1, 200);
+    std::deque<std::string> rows;
+    std::uint64_t matched = 0;
+    xbase::DbArea a; std::string err;
+    if (!open_table(dir, "SYSCONLOG", a, err)) { out.push_back("ERR " + clean(err, 400)); return; }
+    const std::uint64_t n = a.recCount64();
+    for (std::uint64_t i = 1; i <= n; ++i) {
+        if (!a.gotoRec64(i)) continue; RowR r{a};
+        const std::string rk = r.str("CKEY"), rm = r.str("MEMBER"), re = upper(r.str("EVENT"));
+        if (!key.empty() && rk != key) continue;
+        if (!mem.empty() && rm != mem) continue;
+        if (!ev.empty() && re != ev) continue;
+        if (ev.empty() && !all && re == "RENEW") continue;
+        ++matched;
+        std::string d = r.str("DETAIL");
+        rows.push_back("id=" + s_u64(r.u64("ID")) + " ts=" + s_u64(r.u64("TS")) + " key=" + rk + " event=" + re +
+                       " member=" + rm + " lease=" + s_u64(r.u64("LEASENO")) + " session=" +
+                       (r.str("SESSION").empty() ? std::string("-") : r.str("SESSION")) + (d.empty() ? "" : " detail=" + d));
+        if (rows.size() > last) rows.pop_front();
+    }
+    a.close();
+    out.push_back("OK LOG " + s_u64(rows.size()) + " event(s) of " + s_u64(matched) + " matching");
+    out.insert(out.end(), rows.begin(), rows.end());
+}
+
 
 // Find the record matching pred, or 0.
 template <class Pred>
@@ -387,43 +430,8 @@ std::vector<std::string> ConchBoard::handle(const std::string& member_in, const 
     // per lease) are left out unless ALL or EVENT RENEW asks for them. Read from SYSCONLOG, which
     // every event is written through to, so it survives restarts.
     if (op == "LOG") {
-        std::string key, mem, ev;
-        std::uint64_t last = 20;
-        bool all = false;
-        for (std::size_t i = 1; i < tok.size(); ++i) {
-            const std::string w = upper(tok[i]);
-            if (w == "ALL") { all = true; continue; }
-            if (w == "LAST" && i + 1 < tok.size() && parse_u64(tok[i + 1], last)) { ++i; continue; }
-            if (w == "MEMBER" && i + 1 < tok.size() && good_token(tok[i + 1])) { mem = tok[++i]; continue; }
-            if (w == "EVENT" && i + 1 < tok.size() && good_token(tok[i + 1])) { ev = upper(tok[++i]); continue; }
-            if (key.empty() && keys_.count(tok[i])) { key = tok[i]; continue; }
-            out.push_back("ERR CONCH LOG [<key>] [LAST <n>] [MEMBER <member>] [EVENT <event>] [ALL]");
-            return done();
-        }
-        last = std::clamp<std::uint64_t>(last, 1, 200);
         if (dir_.empty()) { out.push_back("OK LOG 0 event(s) (memory-only store, no history kept)"); return done(); }
-        std::deque<std::string> rows;
-        std::uint64_t matched = 0;
-        xbase::DbArea a; std::string err;
-        if (!open_table(dir_, "SYSCONLOG", a, err)) { out.push_back("ERR " + clean(err, 400)); return done(); }
-        const std::uint64_t n = a.recCount64();
-        for (std::uint64_t i = 1; i <= n; ++i) {
-            if (!a.gotoRec64(i)) continue; RowR r{a};
-            const std::string rk = r.str("CKEY"), rm = r.str("MEMBER"), re = upper(r.str("EVENT"));
-            if (!key.empty() && rk != key) continue;
-            if (!mem.empty() && rm != mem) continue;
-            if (!ev.empty() && re != ev) continue;
-            if (ev.empty() && !all && re == "RENEW") continue;
-            ++matched;
-            std::string d = r.str("DETAIL");
-            rows.push_back("id=" + s_u64(r.u64("ID")) + " ts=" + s_u64(r.u64("TS")) + " key=" + rk + " event=" + re +
-                           " member=" + rm + " lease=" + s_u64(r.u64("LEASENO")) + " session=" +
-                           (r.str("SESSION").empty() ? std::string("-") : r.str("SESSION")) + (d.empty() ? "" : " detail=" + d));
-            if (rows.size() > last) rows.pop_front();
-        }
-        a.close();
-        out.push_back("OK LOG " + s_u64(rows.size()) + " event(s) of " + s_u64(matched) + " matching");
-        out.insert(out.end(), rows.begin(), rows.end());
+        log_lines(dir_, tok, [&](const std::string& key) { return keys_.count(key) > 0; }, out);
         return done();
     }
 
@@ -571,6 +579,82 @@ std::vector<std::string> ConchBoard::handle(const std::string& member_in, const 
 ConchBoard& daemon_board() {
     static ConchBoard board(default_bbs_dir());
     return board;
+}
+
+
+// ---- read-only view (a client that shares the store; ruling C-g: never writes) ----------------
+std::vector<std::string> read_view(const std::string& dir, const std::string& rest, std::uint64_t t) {
+    std::vector<std::string> out;
+    std::istringstream iss(rest.substr(0, rest.find("::")));
+    std::vector<std::string> tok; for (std::string w; iss >> w; ) tok.push_back(w);
+    const std::string op = tok.empty() ? std::string("STATUS") : upper(tok[0]);
+    if (op != "STATUS" && op != "QUEUE" && op != "LOG") {
+        out.push_back("ERR CONCH " + clean(op, 32) + " needs the daemon (read-only view: STATUS, QUEUE, LOG)");
+        return out;
+    }
+    if (dir.empty() || !fs::exists(tpath(dir, "SYSCONKEY"))) {
+        out.push_back("ERR no conch tables in " + clean(dir, 300) + " yet (the daemon creates them on first CONCH)");
+        return out;
+    }
+    std::string err;
+    std::map<std::string, std::uint64_t> keys;   // registered key -> queue length
+    { xbase::DbArea a;
+      if (!open_table(dir, "SYSCONKEY", a, err)) { out.push_back("ERR " + clean(err, 400)); return out; }
+      const std::uint64_t n = a.recCount64();
+      for (std::uint64_t i = 1; i <= n; ++i) {
+          if (!a.gotoRec64(i)) continue; RowR r{a};
+          if (good_token(r.str("CKEY")) && upper(r.str("ACTIVE")) != "F") keys[r.str("CKEY")] = 0;
+      }
+      a.close(); }
+    auto is_key = [&](const std::string& k) { return keys.count(k) > 0; };
+    if (op == "LOG") { log_lines(dir, tok, is_key, out); return out; }
+
+    std::vector<std::string> waiting;   // QUEUE rows, ticket order
+    { xbase::DbArea a;
+      if (!open_table(dir, "SYSCONQ", a, err)) { out.push_back("ERR " + clean(err, 400)); return out; }
+      std::vector<std::pair<std::uint64_t, std::string>> w;
+      const std::uint64_t n = a.recCount64();
+      for (std::uint64_t i = 1; i <= n; ++i) {
+          if (!a.gotoRec64(i)) continue; RowR r{a};
+          if (r.u64("STATE") != 0 || !keys.count(r.str("CKEY"))) continue;
+          ++keys[r.str("CKEY")];
+          if (op == "QUEUE" && tok.size() > 1 && r.str("CKEY") == tok[1])
+              w.emplace_back(r.u64("TICKET"), "ticket=" + s_u64(r.u64("TICKET")) + " member=" + r.str("MEMBER") +
+                             " session=" + r.str("SESSION") + " waited=" + s_u64(t - std::min(t, r.u64("QUEUED"))));
+      }
+      a.close();
+      std::sort(w.begin(), w.end());
+      std::size_t pos = 0;
+      for (auto& [num, s] : w) waiting.push_back("position=" + s_u64(++pos) + " " + s);
+    }
+    if (op == "QUEUE") {
+        if (tok.size() < 2 || !keys.count(tok[1])) { out.push_back("ERR CONCH QUEUE <key> (CONCH STATUS lists them)"); return out; }
+        out.push_back("OK QUEUE " + tok[1] + " " + s_u64(waiting.size()) + " waiting");
+        out.insert(out.end(), waiting.begin(), waiting.end());
+        return out;
+    }
+    if (tok.size() > 1 && !keys.count(tok[1])) { out.push_back("ERR CONCH: unknown key " + clean(tok[1], 64)); return out; }
+    std::map<std::string, std::string> held;
+    { xbase::DbArea a;
+      if (!open_table(dir, "SYSCONCH", a, err)) { out.push_back("ERR " + clean(err, 400)); return out; }
+      const std::uint64_t n = a.recCount64();
+      for (std::uint64_t i = 1; i <= n; ++i) {
+          if (!a.gotoRec64(i)) continue; RowR r{a};
+          const std::string k = r.str("CKEY");
+          if (!keys.count(k) || r.str("HOLDER").empty() || r.u64("LEASENO") == 0) continue;
+          const std::uint64_t exp = r.u64("EXPIRES");
+          if (exp <= t) { held[k] = "FREE queue=" + s_u64(keys[k]) + " (lease " + s_u64(r.u64("LEASENO")) + " of " +
+                                    r.str("HOLDER") + " ran out; the daemon records it on its next call)"; continue; }
+          held[k] = "HELD holder=" + r.str("HOLDER") + " session=" + r.str("SESSION") + " lease=" + s_u64(r.u64("LEASENO")) +
+                    " expires_in=" + s_u64(exp - t) + " queue=" + s_u64(keys[k]) +
+                    (r.str("REASON").empty() ? "" : " reason=" + r.str("REASON"));
+      }
+      a.close(); }
+    std::vector<std::string> sel;
+    if (tok.size() > 1) sel.push_back(tok[1]); else for (const auto& [k, q] : keys) sel.push_back(k);
+    out.push_back("OK STATUS " + s_u64(sel.size()) + " key(s)");
+    for (const auto& k : sel) out.push_back(k + " " + (held.count(k) ? held[k] : "FREE queue=" + s_u64(keys[k])));
+    return out;
 }
 
 } // namespace dottalk::bbs::conch

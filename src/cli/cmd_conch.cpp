@@ -62,10 +62,16 @@
 //   DOTTALK_BBS_PORT), sends AUTH, one CONCH line and QUIT, so it never holds
 //   the daemon's one-at-a-time gate between commands.
 //   Credentials: the member is X64BASE_CONCH_MEMBER, else CONCH MEMBER, else
-//   the CLI's logged-in member. The token is X64BASE_CONCH_TOKEN, else the
+//   the CLI's logged-in member. The secret is X64BASE_CONCH_TOKEN, else the
 //   member's token file (X64BASE_BBS_STATE/tokens, else
 //   %LOCALAPPDATA%\x64base\bbs\tokens, else ~/.local/share/x64base/bbs/tokens;
-//   the owner writes it with USER TOKEN <member>). The token is never printed.
+//   the owner writes it with USER TOKEN <member>), else, for the member this
+//   CLI is logged in as (USER LOGIN), that member's password, asked once with
+//   no echo and kept in memory for this session only. Never run USER TOKEN on
+//   the owner: it replaces the owner's password. Secrets are never printed.
+//   STATUS, QUEUE and LOG need no daemon credential: without one (or with the
+//   daemon down) they read the conch tables directly, read only, under this
+//   session's bbs.read, and say so.
 //   The daemon checks permissions: conch.take for TAKE/RENEW/RELEASE/WAIT/LEAVE/
 //   NOTE, bbs.read for STATUS/QUEUE/LOG, conch.break plus the owner for BREAK.
 //   LOG (AIF-195 C4) reads the daemon's SYSCONLOG audit table: default the newest
@@ -104,8 +110,11 @@
 #  include <unistd.h>
 #endif
 
+#include "bbs/bbs_store.hpp"           // default_bbs_dir (read-only view)
+#include "bbs/conch_lease.hpp"          // read_view (read-only view)
 #include "cli/command_output.hpp"
-#include "identity/identity_admin.hpp"   // acting_member_key
+#include "cli/console_secret.hpp"       // read_secret_no_echo (logged-in member's password)
+#include "identity/identity_admin.hpp"   // acting_member_key, principal_key, agent_permitted
 #include "xbase.hpp"
 
 #include <algorithm>
@@ -181,6 +190,7 @@ struct ConchSession {
     std::string member;                                  // CONCH MEMBER
     std::map<std::string, std::uint64_t> leases;         // key -> lease taken in this session
     std::map<std::string, std::uint64_t> tickets;        // key -> queue ticket from this session
+    std::map<std::string, std::string> secrets;          // member -> password typed in this session (memory only)
 };
 ConchSession& session() { static ConchSession s; return s; }
 
@@ -262,19 +272,95 @@ struct Reply {
     std::vector<std::string> lines;
 };
 
-// One round trip: connect, AUTH, CONCH <rest>, QUIT.
-Reply request(const std::string& rest) {
+bool is_read_op(const std::string& rest) {
+    std::istringstream ls(rest);
+    std::string op; ls >> op; op = upper(op);
+    return op.empty() || op == "STATUS" || op == "QUEUE" || op == "LOG";
+}
+
+// STATUS / QUEUE / LOG straight from the conch tables this CLI shares with the daemon, read only
+// (ruling C-g: only the daemon writes them). Used when there is no daemon credential, or the
+// daemon does not answer. Gated by this CLI session's own bbs.read.
+Reply local_view(const std::string& rest, const std::string& why) {
     Reply r;
-    const std::string member = resolve_member();
+    const dottalk::identity::Decision d = dottalk::identity::agent_permitted("bbs.read");
+    if (!d.allowed()) { r.error = "bbs.read denied for " + dottalk::identity::acting_member_key() + ": " + d.reason; return r; }
+    r.reached = true;
+    r.lines = dottalk::bbs::conch::read_view(dottalk::bbs::default_bbs_dir(), rest,
+                                             static_cast<std::uint64_t>(std::time(nullptr)));
+    if (!why.empty()) r.lines.insert(r.lines.begin() + (r.lines.empty() ? 0 : 1), "(" + why + ")");
+    return r;
+}
+
+// The secret to AUTH with: a token (env or file), or, for the member this CLI is logged in as,
+// that member's password, asked once with no echo and kept in memory for this session only.
+// Never USER TOKEN on the owner: it would replace the owner's password.
+std::string resolve_secret(const std::string& member, std::string& why_not) {
     std::string source;
-    const std::string token = resolve_token(member, source);
-    if (!field_ok(member)) { r.error = "no member to authenticate as (CONCH MEMBER <member.key>, or X64BASE_CONCH_MEMBER)"; return r; }
-    if (token.empty()) {
-        r.error = "no token for " + member + " (looked in " + source +
-                  "); the owner writes one with USER TOKEN " + member + ", or set X64BASE_CONCH_TOKEN";
+    std::string tok = resolve_token(member, source);
+    if (!tok.empty()) return tok;
+    const bool logged_in_as = dottalk::identity::session_authenticated() &&
+                              dottalk::identity::principal_key() == member;
+    if (logged_in_as) {
+        auto it = session().secrets.find(member);
+        if (it != session().secrets.end()) return it->second;
+        if (!cli::console::can_prompt_for_secret()) {
+            why_not = "no token file for " + member + " and no console to ask for its password (looked in " + source + ")";
+            return {};
+        }
+        std::string pw;
+        const std::string prompt = "Password for " + member + " (sent only to the local BBS daemon): ";
+        if (!cli::console::read_secret_no_echo(prompt.c_str(), pw) || pw.empty()) { why_not = "no password given"; return {}; }
+        session().secrets[member] = pw;
+        return pw;
+    }
+    if (dottalk::identity::is_owner_member(member))
+        why_not = "no token file for " + member + " (looked in " + source + "). Log in first (USER LOGIN " + member +
+                  ") and CONCH asks for your password, or set X64BASE_CONCH_MEMBER to a service member. Do not run "
+                  "USER TOKEN on the owner: it replaces the owner's password.";
+    else
+        why_not = "no token for " + member + " (looked in " + source + "); the owner writes one with USER TOKEN " +
+                  member + ", or set X64BASE_CONCH_TOKEN";
+    return {};
+}
+
+Reply request_daemon(const std::string& rest);
+
+Reply request(const std::string& rest) {
+    const bool read_op = is_read_op(rest);
+    const std::string member = resolve_member();
+    std::string why_not;
+    const std::string secret = field_ok(member) ? resolve_secret(member, why_not) : std::string();
+    if (secret.empty() && read_op && field_ok(member) && why_not != "no password given")
+        return local_view(rest, "read from the tables: no daemon credential for " + member);
+    if (secret.empty()) {
+        Reply r;
+        r.error = field_ok(member) ? why_not : "no member to authenticate as (CONCH MEMBER <member.key>, or X64BASE_CONCH_MEMBER)";
         return r;
     }
-    if (!field_ok(token)) { r.error = "the token for " + member + " has spaces or control characters; rewrite it with USER TOKEN"; return r; }
+    Reply r = request_daemon(rest);
+    if (!r.reached && read_op) {
+        std::string why = r.error;
+        if (const std::size_t p = why.find("; nothing was changed"); p != std::string::npos) why.erase(p);
+        return local_view(rest, "read from the tables: " + why);
+    }
+    if (r.error.rfind("AUTH as", 0) == 0) session().secrets.erase(member);   // a wrong password is asked again
+    return r;
+}
+
+// One round trip: connect, AUTH, CONCH <rest>, QUIT.
+Reply request_daemon(const std::string& rest) {
+    Reply r;
+    const std::string member = resolve_member();
+    std::string why_not;
+    const std::string token = resolve_secret(member, why_not);
+    if (token.empty()) { r.error = why_not; return r; }
+    if (!field_ok(token)) {
+        r.error = "the secret for " + member + " has spaces or control characters, which the daemon's line protocol "
+                  "cannot carry; use a token (USER TOKEN, never on the owner) or X64BASE_CONCH_MEMBER";
+        session().secrets.erase(member);
+        return r;
+    }
 
     NetUp net;
     if (!net.ok) { r.error = "network stack did not start"; return r; }
@@ -424,7 +510,8 @@ void show_usage() {
     print_line("Notes:");
     print_line("  - The BBS daemon (dottalk_bbsd) is the only keeper; this is a client. Default TTL 900 s.");
     print_line("  - A lease taken here is not renewed for you: RENEW it, or it expires and passes on.");
-    print_line("  - Token: X64BASE_CONCH_TOKEN, else the member's token file from USER TOKEN. Never printed.");
+    print_line("  - Token: X64BASE_CONCH_TOKEN, else the member's token file from USER TOKEN, else (logged in)");
+    print_line("    your password, asked once. Never printed. STATUS/QUEUE/LOG read the tables without one.");
 }
 
 void show_who() {
@@ -433,7 +520,10 @@ void show_who() {
     const std::string tok = resolve_token(member, source);
     print_line("CONCH member : " + member + (std::getenv("X64BASE_CONCH_MEMBER") ? "  (X64BASE_CONCH_MEMBER)" :
                                              !session().member.empty() ? "  (CONCH MEMBER)" : "  (logged-in member)"));
-    print_line("CONCH token  : " + std::string(tok.empty() ? "NOT FOUND in " : "found in ") + source);
+    const bool pw = tok.empty() && dottalk::identity::session_authenticated() && dottalk::identity::principal_key() == member;
+    print_line("CONCH token  : " + std::string(tok.empty() ? "NOT FOUND in " : "found in ") + source +
+               (pw ? (session().secrets.count(member) ? "  (using the password typed this session)"
+                                                       : "  (TAKE etc. will ask for your password)") : ""));
     print_line("CONCH daemon : " + endpoint_text());
     for (const auto& [k, n] : session().leases)  print_line("CONCH holding: " + k + " lease=" + std::to_string(n) + " (taken in this session)");
     for (const auto& [k, n] : session().tickets) print_line("CONCH queued : " + k + " ticket=" + std::to_string(n));

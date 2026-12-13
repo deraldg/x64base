@@ -112,4 +112,10 @@ private:
 // The daemon's one board over default_bbs_dir() (created on first use).
 ConchBoard& daemon_board();
 
+// Read-only view of the conch tables for a client that shares the store (the CLI): STATUS, QUEUE
+// and LOG, in the daemon's line format with a "(read from the tables)" note. Never writes,
+// never creates a table (ruling C-g). A lease past its EXPIRES shows FREE even before the
+// daemon has logged the EXPIRE. t = now, UTC epoch seconds.
+std::vector<std::string> read_view(const std::string& dir, const std::string& rest, std::uint64_t t);
+
 } // namespace dottalk::bbs::conch
