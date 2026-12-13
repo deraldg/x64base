@@ -34,6 +34,10 @@ The checks:
   G6 site      the public index matches what glossary_sync would emit now
   G7 new       docs changed in the last 30 days that mark a term as coined or a house term
                which the glossary does not contain (candidates; the SERVICE pass decides)
+  G8 coverage  every identifier family, recall trigger, recurring coined phrase and curated
+               house abbreviation the house surfaces use has a glossary entry
+               (tools/passes/glossary_coverage.py; register labtalk/registries/glossary_coverage.csv).
+               REVIEW only: a coverage backlog never stops the doc push (owner-approved)
 
 Usage:
   python tools/passes/glossary_audit.py            weekly report, exit 0 OK / 3 REVIEW / 4 FAIL
@@ -77,6 +81,18 @@ def _sync_module(root: Path):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+_COV = None
+
+
+def _coverage_module():
+    global _COV
+    if _COV is None:
+        spec = importlib.util.spec_from_file_location("glossary_coverage", HERE / "glossary_coverage.py")
+        _COV = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_COV)
+    return _COV
 
 
 def entries(md: str) -> list[dict]:
@@ -226,6 +242,11 @@ def audit(root: Path, site: Path | None = None, push: bool = False, new_days: in
     notes.append(note)
     if f:
         finds.append(f)
+
+    # G8: coverage -- every term the house uses (owner 2026-12-13); REVIEW only, never a stop
+    cov = _coverage_module().coverage(root)
+    finds += _coverage_module().findings(cov)
+    notes.append(_coverage_module().summary(cov))
 
     # G7
     for term, where in new_terms(root, md.lower(), new_days).items():
