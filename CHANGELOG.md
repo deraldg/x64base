@@ -71,6 +71,12 @@ bundles, `SET INDEXTXN` ON by default, and the entries below.
   runs Instructure's canvas-lms image (2019 build, pinned) on 127.0.0.1:8791
   with fake courses and users, and writes a fake student's token outside the
   repo. Registered on the campus spine as `canvas_sandbox`. (AIF-198 C2b.)
+- `REGRESSION RUN CANVASRO`: the graded CANVAS read-only check (opt-in with
+  `DOTTALK_CANVAS_TEST_SITE`; UNMEASURED otherwise). Runs against the offline
+  fixture server or the canvas-lms sandbox and reads the answers back from the
+  CNV* tables. `canvas_fixture_server.py --write-token` stores its fake token
+  where CANVAS reads it. New user-manual page
+  `docs/manuals/user/lms-connectors.md` for MOODLE and CANVAS. (AIF-198 C3.)
 
 ### Removed
 

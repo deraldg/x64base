@@ -86,6 +86,7 @@
 // LMS identity stay above the engine (LabTalk, AIF-194). The vendor-neutral
 // parts live in src/cli/lms/lms_core; this file keeps what Canvas speaks.
 
+#include "cli/canvas_site.hpp"
 #include "cli/lms/lms_core.hpp"
 #include "cli/net/http_client.hpp"
 #include "xbase.hpp"
@@ -655,6 +656,18 @@ void do_call(Session& s, const std::string& path, std::istringstream& S)
 bool numeric(const std::string& s) { return cli::lms::all_digits(s) && s.size() <= 20; }
 
 } // namespace
+
+namespace cli::canvas {
+
+bool table_dir_for_site(const std::string& url, std::filesystem::path& dir, std::string& err)
+{
+    cli::lms::Site site;
+    if (!cli::lms::make_site(url, site, err)) return false;
+    dir = cli::lms::table_dir(kP, site.slug);
+    return true;
+}
+
+} // namespace cli::canvas
 
 void cmd_CANVAS(DbArea&, std::istringstream& S)
 {

@@ -1,0 +1,35 @@
+* user_lms_connectors_v1.dts -- proof for docs/manuals/user/lms-connectors.md
+* (AIF-198 C3, written 2026-12-13 PT).
+*
+* Run it from a session where the owner is ALREADY logged in (a script cannot
+* answer the password prompt), with both network switches on:
+*   DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1.
+* Test sites, FAKE data only:
+*   CANVAS -> the fixture server on 127.0.0.1:8790, after
+*             python labtalk/canvas/fixtures/canvas_fixture_server.py --write-token
+*   MOODLE -> the moodle-docker sandbox on localhost:8000, after
+*             bash labtalk/lti/sandbox/moodle_sandbox.sh up, seed, ws-token
+* It changes the saved CANVAS and MOODLE sites to those two test sites.
+
+SET TALK OFF
+
+CANVAS SITE http://127.0.0.1:8790
+CANVAS STATUS
+CANVAS PROBE
+CANVAS COURSES
+CANVAS PULL
+USE lms/canvas/127-0-0-1-8790/CNVCOURSE
+SQLSEL CODE, CURSCORE FROM CNVCOURSE
+USE lms/canvas/127-0-0-1-8790/CNVGRADE
+SQLSEL NAME, SCORE FROM CNVGRADE WHERE KIND = 'ASSIGN' AND SCORE > 0
+
+MOODLE SITE http://localhost:8000
+MOODLE PROBE
+MOODLE PULL
+USE lms/moodle/localhost-8000/MDLGRADE
+SQLSEL ITEMNAME, GRADE, GRADEMAX FROM MDLGRADE WHERE ITEMMOD = 'assign'
+USE
+
+CANVAS SITE http://example.com
+CANVAS CALL /api/v1/users/self access_token=abc123
+CANVAS TOKEN SET abc123
