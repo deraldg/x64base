@@ -119,6 +119,15 @@ public:
     // "BPTREE". Diagnostics and regressions read this.
     const char* engineName() const noexcept;
 
+    // INDEXBENCH (ruling B-k). Under BPTREE, build the active tag's session
+    // tree now instead of at the first edit, so a benchmark can time "build"
+    // honestly. No-op under SORTED. False when the tree could not be built.
+    bool prepareEngine();
+
+    // Shape of the active tag's session tree; false under SORTED or before
+    // the tree exists.
+    bool treeStats(int& height, std::size_t& nodes) const;
+
     void invalidate();
 
 private:

@@ -1,0 +1,44 @@
+* ============================================================================
+* indexbench_regression.dts  --  regression INDEXBENCH (ruling B-k, 2026-12-13)
+*
+* INDEXBENCH times the CNX index under SET INDEXENGINE SORTED and BPTREE and a
+* SQLSEL scan under SET PARALLEL workers, and logs one row per engine x size x
+* operation into the x64 table IDXBENCH. TIMINGS ARE NOT GRADED: they belong to
+* the machine. This proves the run completes and the rows land with the right
+* shape. Two tiny sizes (50 and 200 rows), 20 ops, workers 1 and 2:
+* 2 sizes x (2 engines x 7 ops + 2 scans) = 32 rows.
+*
+*   IB_T1  32 rows landed in IDXBENCH
+*   IB_T2  a BPTREE row carries the tree height (> 0)
+*   IB_T3  a SORTED row carries no tree (height 0)
+*   IB_T4  the losing engine's rows carry a "why, and can it improve" NOTE
+*          (whichever engine lost; which one is the machine's business)
+*   IB_T5  a SQLSEL SCAN row was logged at 2 workers
+*   IB_T6  storage is RAM (DO mem), as a minidb holds it
+*   and the transcript shows INDEXENGINE: SORTED afterwards (restored)
+*
+* RAM only: the scratch table and LOGDIR ram/edu live on the vdisk, VDISK
+* UNMOUNT drops them. Mints no catalog row. Graded by IndexBenchV1.
+* ============================================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+DO mem
+VDISK UNMOUNT
+DO mem
+FORMULA "INDEXBENCH-REGRESSION-BEGIN"
+INDEXBENCH ROWS 50,200 OPS 20 WORKERS 1,2 LOGDIR edu
+USE ram/edu/IDXBENCH
+? "IB_T1_32_rows_landed:" + (RECCOUNT() = 32)
+LOCATE FOR ENGINE = "BPTREE" .AND. OP = "UPDATE" .AND. ROWS = 200
+? "IB_T2_bptree_row_has_height:" + (HEIGHT > 0)
+LOCATE FOR ENGINE = "SORTED" .AND. OP = "UPDATE" .AND. ROWS = 200
+? "IB_T3_sorted_row_has_no_tree:" + (HEIGHT = 0)
+LOCATE FOR LEN(ALLTRIM(NOTE)) > 0
+? "IB_T4_a_losing_row_has_a_note:" + (LEN(ALLTRIM(NOTE)) > 0)
+LOCATE FOR ENGINE = "SQLSEL" .AND. ROWS = 200 .AND. WORKERS = 2
+? "IB_T5_scan_row_at_2_workers:" + (OP = "SCAN")
+? "IB_T6_storage_is_RAM:" + (ALLTRIM(STORAGE) = "RAM")
+CLOSE
+SET INDEXENGINE
+FORMULA "INDEXBENCH-REGRESSION-END"
+VDISK UNMOUNT
