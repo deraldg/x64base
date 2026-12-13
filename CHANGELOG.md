@@ -21,12 +21,28 @@ This project follows a lightweight form of Keep a Changelog.
   (`pip install msal msal-extensions`); the sign-in is kept encrypted under
   `%LOCALAPPDATA%\x64base\m365` and the access token stays in memory. Needs
   the network switches and the `host.shell` permission. (AIF-199 S1.)
+- `CANVAS` (experimental, DEVELOPMENT build; slice C1): the local verbs of a
+  read-only Canvas LMS connector. `USAGE`, `STATUS`, `SITE`, `TOKEN SET/CLEAR`
+  (no-echo prompt, then the token's expiry date), `ENDPOINTS` (the GET calls
+  the read verbs will make) and `OUTBOX` work now. The read verbs (`PROBE`,
+  `COURSES`, `CONTENTS`, `ASSIGNMENTS`, `SUBMISSION`, `GRADES`, `CALENDAR`,
+  `PULL`, `CALL`) check the gates and their arguments, refuse an expired token,
+  and say they arrive in slice C2; nothing is sent. Shares `src/cli/lms/lms_core`
+  with `MOODLE`. (AIF-198 C1.)
 
 ### Removed
 
 - The unregistered `MS365` OneDrive-folder exchange code (`src/ms365/`, its
   header and two unbuilt tests). It was compiled into DEVELOPMENT builds but no
   command ever reached it. `M365` replaces the idea. (AIF-199, ruling M-a.)
+
+### Fixed
+
+- `MOODLE TOKEN SET` (and now `CANVAS TOKEN SET`) inside a `--script` run on a
+  real console read the NEXT SCRIPT LINE as the token, because `--script`
+  swaps `std::cin` for the script file while fd 0 stays a terminal. The shared
+  no-echo prompt now refuses there, as `USER LOGIN` already did (OI-050).
+  (Found by AIF-198 C1.)
 
 ### Changed
 

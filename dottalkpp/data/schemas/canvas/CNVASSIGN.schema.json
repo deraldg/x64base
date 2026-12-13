@@ -1,0 +1,81 @@
+{
+  "version": "1.0",
+  "name": "CNVASSIGN",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "table": "CNVASSIGN",
+  "description": "Assignments of the user's courses (/api/v1/courses/:id/assignments). Written by CANVAS (AIF-198); PULL replaces the table whole.",
+  "fields": [
+    {
+      "name": "SITE",
+      "type": "C",
+      "length": 40,
+      "description": "Site slug (host, plus -port when not the default)"
+    },
+    {
+      "name": "PULLED_AT",
+      "type": "T",
+      "description": "UTC time this row was read"
+    },
+    {
+      "name": "COURSEID",
+      "type": "N",
+      "length": 20,
+      "decimals": 0
+    },
+    {
+      "name": "ASSIGNID",
+      "type": "N",
+      "length": 20,
+      "decimals": 0,
+      "description": "Canvas ids can be long on shared cloud shards, so N(20,0)"
+    },
+    {
+      "name": "NAME",
+      "type": "C",
+      "length": 254
+    },
+    {
+      "name": "DUEAT",
+      "type": "T"
+    },
+    {
+      "name": "LOCKAT",
+      "type": "T"
+    },
+    {
+      "name": "UNLOCKAT",
+      "type": "T"
+    },
+    {
+      "name": "POINTS",
+      "type": "N",
+      "length": 10,
+      "decimals": 2,
+      "description": "points_possible"
+    },
+    {
+      "name": "SUBTYPES",
+      "type": "C",
+      "length": 100,
+      "description": "submission_types, comma separated"
+    },
+    {
+      "name": "GRADETYPE",
+      "type": "C",
+      "length": 30
+    },
+    {
+      "name": "PUBLISHED",
+      "type": "L"
+    },
+    {
+      "name": "URL",
+      "type": "C",
+      "length": 254,
+      "description": "html_url"
+    }
+  ]
+}
