@@ -168,6 +168,7 @@ void cmd_SETINDEX(DbArea&, std::istringstream&);
 void cmd_ASCEND(DbArea&, std::istringstream&);
 void cmd_DESCEND(DbArea&, std::istringstream&);
 void cmd_CNX(DbArea&, std::istringstream&);
+void cmd_INDEXBENCH(DbArea&, std::istringstream&);
 void cmd_SIX(DbArea&, std::istringstream&);
 void cmd_SNX(DbArea&, std::istringstream&);
 void cmd_SETCNX(DbArea&, std::istringstream&);				// SETCMD

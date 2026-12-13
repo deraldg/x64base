@@ -255,6 +255,7 @@ enum class RegressionValidator {
     CnxAddtagV1,         // 2026-12-08 DEV-43 F8: ADDTAG on a built container
     CnxSeekV1,           // 2026-12-08 DEV-43 s9: keyed SEEK/INDEXSEEK under CNX
     CnxEngineV1,         // 2026-12-13 SET INDEXENGINE: SORTED vs BPTREE give one order
+    IndexBenchV1,        // 2026-12-13 INDEXBENCH rows land in IDXBENCH (B-k)
     IdxOracleV1,         // 2026-12-08 IDX sort lab: CNX as the ordering oracle
     IdxAlgoV1,           // 2026-12-08 IDX sort lab: one graded spec per algorithm
     IdxRunLogV1,         // 2026-12-08 IDX sort lab: the IDXRUNS run table
@@ -1534,6 +1535,15 @@ constexpr std::array<RegressionSpec, 140> kRegressionSpecs{{
         false,
         RegressionValidator::CnxEngineV1,
         true    // INDEXENGINE status lines are routed (print_message)
+    },
+    {
+        "INDEXBENCH",
+        "indexbench_regression.dts",
+        "INDEXBENCH LOGS ITS RUN INTO IDXBENCH (2026-12-13, ruling B-k 'yes'; processor count as a dimension per the owner the same day). INDEXBENCH times the CNX index layer under SET INDEXENGINE SORTED and BPTREE (BUILD, SEEK, RANGE, INSERT, UPDATE, DELETE, MIXED 90/10) and a SQLSEL range COUNT under SET PARALLEL workers (SCAN), and appends one row per engine x size x op to the x64 table IDXBENCH with WORKERS, HWTHREADS, STORAGE, PLATFORM and BUILD, plus a 'why, and can it improve' NOTE on every row where an engine lost. TIMINGS ARE NOT GRADED: they belong to the machine. IndexBenchV1 grades six exact true markers on a RAM run at 50 and 200 rows, 20 ops, workers 1 and 2 with LOGDIR edu: 32 rows landed (IB_T1), a BPTREE row carries its tree height and a SORTED row none (T2/T3), a losing row carries a NOTE (T4), a SCAN row was logged at 2 workers (T5), storage is RAM (T6); and the transcript shows INDEXENGINE: SORTED afterwards, so the run restored the setting. A SQLSEL scan that is refused stops the run instead of timing as a win (checked by pointing it at a missing table). RAM only, VDISK UNMOUNT at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::IndexBenchV1,
+        true    // INDEXBENCH and INDEXENGINE lines are routed (print_line)
     },
     {
         "IDXORACLE",
@@ -7081,6 +7091,36 @@ bool validate_cnx_engine(const std::string& transcript)
     return ok;
 }
 
+// 2026-12-13, ruling B-k: INDEXBENCH logs its rows. Timings are not graded.
+bool validate_index_bench(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 6> kExpected = {{
+        "IB_T1_32_rows_landed",
+        "IB_T2_bptree_row_has_height",
+        "IB_T3_sorted_row_has_no_tree",
+        "IB_T4_a_losing_row_has_a_note",
+        "IB_T5_scan_row_at_2_workers",
+        "IB_T6_storage_is_RAM"
+    }};
+    bool ok = validate_true_marker_contract(transcript, "INDEXBENCH", "IB_", kExpected);
+    if (transcript.find("INDEXBENCH: 32 row(s) written") == std::string::npos) {
+        std::cout << "INDEXBENCH: the run did not report 32 rows written\n";
+        ok = false;
+    }
+    if (transcript.find("INDEXBENCH: stopped") != std::string::npos) {
+        std::cout << "INDEXBENCH: the run stopped early\n";
+        ok = false;
+    }
+    const std::size_t end = transcript.find("INDEXBENCH-REGRESSION-END");
+    const std::size_t restored = transcript.rfind("INDEXENGINE: SORTED", end);
+    if (end == std::string::npos || restored == std::string::npos ||
+        restored < transcript.find("row(s) written")) {
+        std::cout << "INDEXBENCH: SET INDEXENGINE was not shown restored to SORTED\n";
+        ok = false;
+    }
+    return ok;
+}
+
 // AIF-184: field rules per database. One grader, one marker list per spec.
 bool validate_rules_db(const RegressionSpec& spec, const std::string& transcript)
 {
@@ -7738,6 +7778,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_cnx_seek(transcript);
         case RegressionValidator::CnxEngineV1:
             return validate_cnx_engine(transcript);
+        case RegressionValidator::IndexBenchV1:
+            return validate_index_bench(transcript);
         case RegressionValidator::IdxOracleV1:
             return cli::idx_regression::validate_oracle(transcript);
         case RegressionValidator::IdxAlgoV1:
