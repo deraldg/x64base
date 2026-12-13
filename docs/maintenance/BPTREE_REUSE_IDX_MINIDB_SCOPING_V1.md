@@ -261,3 +261,44 @@ would need a new container or posture version, and M-B waits for benchmarks.
 - On five rows at ORDER 4: sorted input costs 6 compares, mixed 12, reversed 20
   (each insert lands at the front of its leaf, the far end of a binary search's
   first probe). Growth with n is for the IDXBENCH lesson to measure, not claimed.
+- Windows proof (Grimwood, MSVC Release, build 61c10205, 2026-12-13 15:23:57
+  PT, run by Derald after PRs 163 and 164 merged): ctest bptree_oracle passed;
+  IDXALGO_BPTREE, IDXALGO_STABLE, IDXORACLE (4 algorithms x 9 tags) and
+  IDXRUNLOG all PASS.
+
+## 8. Step 3 as built (2026-12-13, owner card "Go as planned")
+
+- `SET INDEXENGINE [TO] SORTED|BPTREE`, session setting, SORTED default;
+  `SET INDEXENGINE` reports. `DOTTALK_INDEX_ENGINE=BPTREE` at startup sets the
+  initial value so a whole suite can run under the tree. State lives in
+  include/xindex/index_engine.hpp (header-only, so table-only builds link).
+- Scope is CNX, RAM and disk (the card chose all CNX, not RAM only). Native
+  CDX-V64 and LMDB are untouched.
+- Inside CnxBackend only. Under BPTREE each tag gets a session
+  `BasicBPlusTree<EntryLess, sortkey::Entry>` plus a recno -> Entry map. The
+  tree uses the SAME `sortkey::Entry` / `sortkey::less` a REBUILD sorts with,
+  so the two orders agree by construction. This replaces the section 4.3 idea
+  of LMDB key bytes: one comparator, no second encoding to drift.
+- The map exists because the commit seam erases a REPLACEd record after the
+  live field already holds the new value, so the old key cannot be re-derived.
+- The permutation (InxPayload) is refreshed from the leaves lazily: before
+  save(), before any positional reader (lowerBoundLive, recnoAt, entryCount,
+  seek, scan), and in document(), which order_iterator reads through. So
+  order_iterator.cpp, IIndexBackend and IndexManager did not change.
+- The engine is latched at attach (open, SET ORDER / tag select). Leaving
+  BPTREE syncs the permutation first and drops the trees. A tree is built on
+  first need (an edit), so a read-only session pays nothing.
+- One behaviour difference, on purpose: an upsert of a record already in the
+  tree moves it; the SORTED path would insert a second copy, which no REBUILD
+  produces.
+- Known first-cut cost: after a batch of edits, the first positional read
+  (SEEK, SET NEAR) or traversal pays one O(n) refresh. IDXBENCH (B-k) measures it.
+- Spec CNXENGINE (cnx_engine_regression.dts, CnxEngineV1): one literal script,
+  run on CEXS under SORTED and CEXB under BPTREE, phases P0..P6; the two engines
+  agree in every phase, maintained = saved = rebuilt, and leaving BPTREE keeps
+  the order. Mutation-checked: a reversed tree comparator turns it red.
+- Linux g++ 13 (cloud): CNXENGINE, CNX_VDISK, CNX_ADDTAG, CNX_SEEK, CNXLIVE
+  markers, IDXORACLE, IDXSTALE markers all the same under both engines. The
+  curated suite gives the identical 24 pass / 15 fail list under both engines;
+  the 15 are cloud-environment failures: an unchanged development build
+  (61c10205) gives the same 24 / 15 list in the same cloud data tree.

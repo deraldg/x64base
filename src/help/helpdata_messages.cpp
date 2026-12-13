@@ -1832,6 +1832,22 @@ const std::vector<MessageDef>& all_messages()
             "add failed ({area} is open in workspace {workspace}, not the current one)"
         },
         {
+            MessageId::SetIndexEngineUsageText,
+            "SET_INDEXENGINE_USAGE_TEXT",
+            "COMMAND:SET INDEXENGINE",
+            "USAGE",
+            "INFO",
+            "Usage:\n  SET INDEXENGINE\n  SET INDEXENGINE USAGE\n  SET INDEXENGINE TO SORTED\n  SET INDEXENGINE TO BPTREE"
+        },
+        {
+            MessageId::SetIndexEngineStatusText,
+            "SET_INDEXENGINE_STATUS_TEXT",
+            "COMMAND:SET INDEXENGINE",
+            "STATUS",
+            "INFO",
+            "INDEXENGINE: {state}"
+        },
+        {
             MessageId::RelDiagParentFieldNotFoundText,
             "REL_DIAG_PARENT_FIELD_NOT_FOUND_TEXT",
             "SUBSYSTEM:REL",
@@ -10070,6 +10086,8 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::RelDiagAddFailedFieldCountMismatchText, "en-US", "add failed (parent/child field counts differ)" },
         { MessageId::RelDiagAddFailedNotOpenText, "en-US", "add failed (parent/child not open)" },
         { MessageId::RelDiagAddFailedOpenElsewhereText, "en-US", "add failed ({area} is open in workspace {workspace}, not the current one)" },
+        { MessageId::SetIndexEngineUsageText, "en-US", "Usage:\n  SET INDEXENGINE\n  SET INDEXENGINE USAGE\n  SET INDEXENGINE TO SORTED\n  SET INDEXENGINE TO BPTREE" },
+        { MessageId::SetIndexEngineStatusText, "en-US", "INDEXENGINE: {state}" },
         { MessageId::RelDiagParentFieldNotFoundText, "en-US", "parent field not found: {field}" },
         { MessageId::RelDiagChildFieldNotFoundText, "en-US", "child field not found: {field}" },
         { MessageId::RelDiagAddedText, "en-US", "{parent} -> {child} ON {fields}" },

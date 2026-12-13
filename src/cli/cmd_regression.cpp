@@ -147,6 +147,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <map>
 #include <optional>
 #include <cstddef>
 #include <ctime>
@@ -253,6 +254,7 @@ enum class RegressionValidator {
     CnxVdiskV1,          // 2026-12-08 DEV-43 F7: CNX on the vdisk
     CnxAddtagV1,         // 2026-12-08 DEV-43 F8: ADDTAG on a built container
     CnxSeekV1,           // 2026-12-08 DEV-43 s9: keyed SEEK/INDEXSEEK under CNX
+    CnxEngineV1,         // 2026-12-13 SET INDEXENGINE: SORTED vs BPTREE give one order
     IdxOracleV1,         // 2026-12-08 IDX sort lab: CNX as the ordering oracle
     IdxAlgoV1,           // 2026-12-08 IDX sort lab: one graded spec per algorithm
     IdxRunLogV1,         // 2026-12-08 IDX sort lab: the IDXRUNS run table
@@ -386,7 +388,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 139> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 140> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1523,6 +1525,15 @@ constexpr std::array<RegressionSpec, 139> kRegressionSpecs{{
         false,
         RegressionValidator::CnxSeekV1,
         false   // markers and INDEXSEEK lines are std::cout
+    },
+    {
+        "CNXENGINE",
+        "cnx_engine_regression.dts",
+        "SET INDEXENGINE: THE SORTED PERMUTATION AND THE SESSION B+TREE GIVE ONE ORDER (2026-12-13, B+tree reuse step 3, owner card 'Go as planned'). Under the default SORTED engine a CNX edit copies the whole permutation, O(n) per edit; SET INDEXENGINE TO BPTREE keeps each tag's order in a session B+tree (include/xindex/bptree.hpp) keyed by the same sortkey::Entry and ordered by the same sortkey::less a REBUILD sorts with, O(log n) per edit, and writes its leaves back as the same RUN1 permutation, so the file cannot tell which engine maintained it. One literal script (rows and edits generated once from seed 20261213) runs twice in RAM, on CEXS under SORTED and CEXB under BPTREE, walking LNAME (C) and AMT (N) after REBUILD (P0), 20 REPLACEs that move values (P1), 6 APPENDs (P2), CLOSE and reopen (P3), a REBUILD (P4), 4 DELETEs (P5) and, on CEXB, SET INDEXENGINE TO SORTED and a reattach (P6). CnxEngineV1 FAILS unless every phase walks every row, the two tables agree in every phase, P2 = P3 = P4 on both (maintained = saved = rebuilt), P1 differs from P0, CEXB P6 = P5, the four SEEK markers are true and both INDEXENGINE states were shown. MUTATION-CHECKED 2026-12-13 on Linux: reversing the tree comparator turns it red. NOT CLAIMED: speed (that is the IDXBENCH ruling, B-k); native CDX-V64 and LMDB are untouched; the engine is not recorded with a workspace (ruling B-j). RAM only, VDISK UNMOUNT at both ends; mints no catalog row; leaves SET INDEXENGINE at SORTED. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::CnxEngineV1,
+        true    // INDEXENGINE status lines are routed (print_message)
     },
     {
         "IDXORACLE",
@@ -6986,6 +6997,90 @@ bool validate_cnx_addtag(const std::string& transcript)
     return validate_true_marker_contract(transcript, "CNX_ADDTAG", "CA_", kExpected);
 }
 
+// 2026-12-13, B+tree reuse step 3: SET INDEXENGINE SORTED and BPTREE must give
+// ONE order, edit for edit, and the tree must agree with a REBUILD. The walk
+// lines are CE|<table>|<phase>|<L|A>|<RID>; the oracle is the engine itself
+// (REBUILD, and the other engine), so nothing here restates the sort rules.
+bool validate_cnx_engine(const std::string& transcript)
+{
+    using Walk = std::vector<long>;
+    std::map<std::string, Walk> walks;   // "CEXS|P1|L" -> RIDs in order
+    bool saw_sorted = false;
+    bool saw_bptree = false;
+
+    std::istringstream in(transcript);
+    std::string line;
+    while (std::getline(in, line)) {
+        line = clean_transcript_line(std::move(line));
+        if (line.find("INDEXENGINE: SORTED") != std::string::npos) saw_sorted = true;
+        if (line.find("INDEXENGINE: BPTREE") != std::string::npos) saw_bptree = true;
+        if (line.rfind("CE|", 0) != 0) continue;
+        const std::size_t last = line.rfind('|');
+        if (last == std::string::npos || last < 3) continue;
+        const std::string key = line.substr(3, last - 3);
+        try {
+            walks[key].push_back(std::stol(line.substr(last + 1)));
+        } catch (...) {
+            std::cout << "CNXENGINE: unreadable walk line: " << line << "\n";
+            return false;
+        }
+    }
+
+    bool ok = true;
+    auto fail = [&](const std::string& why) {
+        std::cout << "CNXENGINE: " << why << "\n";
+        ok = false;
+    };
+    auto get = [&](const std::string& k) -> const Walk* {
+        auto it = walks.find(k);
+        return it == walks.end() ? nullptr : &it->second;
+    };
+
+    if (!saw_sorted) fail("no INDEXENGINE: SORTED line");
+    if (!saw_bptree) fail("no INDEXENGINE: BPTREE line");
+
+    // Rows walked per phase: 24 built, 6 appended, 4 deleted.
+    const std::array<std::pair<const char*, std::size_t>, 6> phases = {{
+        {"P0", 24}, {"P1", 24}, {"P2", 30}, {"P3", 30}, {"P4", 30}, {"P5", 26}
+    }};
+    for (const char* tag : {"L", "A"}) {
+        for (const auto& ph : phases) {
+            const std::string ks = std::string("CEXS|") + ph.first + "|" + tag;
+            const std::string kb = std::string("CEXB|") + ph.first + "|" + tag;
+            const Walk* ws = get(ks);
+            const Walk* wb = get(kb);
+            if (!ws || ws->size() != ph.second) { fail(ks + " did not walk " + std::to_string(ph.second) + " rows"); continue; }
+            if (!wb || wb->size() != ph.second) { fail(kb + " did not walk " + std::to_string(ph.second) + " rows"); continue; }
+            if (*ws != *wb) fail(std::string(ph.first) + " " + tag + ": SORTED and BPTREE disagree");
+        }
+        for (const char* t : {"CEXS", "CEXB"}) {
+            const std::string b = std::string(t) + "|";
+            const Walk* p0 = get(b + "P0|" + tag);
+            const Walk* p1 = get(b + "P1|" + tag);
+            const Walk* p2 = get(b + "P2|" + tag);
+            const Walk* p3 = get(b + "P3|" + tag);
+            const Walk* p4 = get(b + "P4|" + tag);
+            if (!p0 || !p1 || !p2 || !p3 || !p4) continue;   // reported above
+            if (*p0 == *p1) fail(b + tag + ": P1 equals P0, the edits moved nothing");
+            if (*p2 != *p3) fail(b + tag + ": the order did not survive CLOSE and reopen");
+            if (*p3 != *p4) fail(b + tag + ": a REBUILD disagrees with the maintained order");
+        }
+        const Walk* b5 = get(std::string("CEXB|P5|") + tag);
+        const Walk* b6 = get(std::string("CEXB|P6|") + tag);
+        if (!b6) fail(std::string("CEXB|P6|") + tag + " missing");
+        else if (b5 && *b5 != *b6) fail(std::string("CEXB ") + tag + ": leaving BPTREE changed the order");
+    }
+
+    static constexpr std::array<const char*, 4> kExpected = {{
+        "CE_SORTED_T1_seek_after_edits_finds_AAAAA",
+        "CE_SORTED_T2_seek_miss_not_found",
+        "CE_BPTREE_T1_seek_after_edits_finds_AAAAA",
+        "CE_BPTREE_T2_seek_miss_not_found"
+    }};
+    if (!validate_true_marker_contract(transcript, "CNXENGINE", "CE_", kExpected)) ok = false;
+    return ok;
+}
+
 // AIF-184: field rules per database. One grader, one marker list per spec.
 bool validate_rules_db(const RegressionSpec& spec, const std::string& transcript)
 {
@@ -7641,6 +7736,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_cnx_addtag(transcript);
         case RegressionValidator::CnxSeekV1:
             return validate_cnx_seek(transcript);
+        case RegressionValidator::CnxEngineV1:
+            return validate_cnx_engine(transcript);
         case RegressionValidator::IdxOracleV1:
             return cli::idx_regression::validate_oracle(transcript);
         case RegressionValidator::IdxAlgoV1:
