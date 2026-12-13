@@ -28,7 +28,7 @@ ECHO ===== MCC SANDBOX SCHEMA CREATE START =====
 * ------------------------------------------------------------
 * Target the user sandbox root.
 * ------------------------------------------------------------
-SETPATH DBF DBF/SANDBOX
+SETPATH DBF dbf/sandbox
 SET PATH
 
 * ------------------------------------------------------------

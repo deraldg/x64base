@@ -13,6 +13,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <iostream>  // OI-084: one-line note when an empty lock is reclaimed
 #include <algorithm>
 #include <unordered_map>
 #include <unordered_set>
@@ -391,25 +392,51 @@ static std::string lock_file_body(const Owner& owner, const char* kind = nullptr
 // A lock is mutual exclusion only if creating its sidecar is atomic. The old
 // exists()+ofstream(trunc) pair left a race where two processes could both see
 // absence and the second could overwrite the first process's live owner token.
-// CREATE_NEW / O_EXCL makes exactly one creator win. The payload is complete
-// before the handle closes, and a failed write removes only the file this call
-// created.
+// Exactly one creator must win, and the payload must be complete before any
+// reader can see the lock.
+//
+// OI-084 (owner card "Yes, both parts", 2026-12-12). This used to create the
+// lock with CREATE_NEW / O_EXCL and only THEN write the owner body, so for a
+// moment the lock existed EMPTY. A process stopped in that moment left a 0-byte
+// lock with no owner in it, which AIF-116 (fail closed) must presume alive, so
+// nothing ever reclaimed it: measured on Grimwood 2026-12-12, PARLL.dbf.lock
+// blocked SQLSEL_PARALLEL in every run until moved aside by hand. Now the body
+// is written to a private temp file in the lock's folder, flushed, and then
+// PUBLISHED under the lock name by an operation that fails if the name exists
+// (Windows MoveFileExW without REPLACE_EXISTING; POSIX link()). Exclusion is
+// unchanged and a lock is never visible empty. A filesystem that refuses hard
+// links (FAT, exFAT) on POSIX falls back to the old create-then-write path.
+static std::string lock_temp_path(const std::string& path) {
+    static std::atomic<unsigned long long> serial{0};
+#ifdef _WIN32
+    const unsigned long pid = static_cast<unsigned long>(::GetCurrentProcessId());
+#else
+    const unsigned long pid = static_cast<unsigned long>(::getpid());
+#endif
+    // Beside the lock (a hard link / rename must stay on one volume) but
+    // OUTSIDE every "<table>.lock." sidecar namespace: foreign_sidecars()
+    // reads any name with that prefix as a record lock, so a temp named after
+    // the lock made a racing table lock lose with "record locked" (measured,
+    // dottalkpp_lock_protocol_test 5 of 20 runs, before this name).
+    const fs::path lock(path);
+    const fs::path dir = lock.has_parent_path() ? lock.parent_path() : fs::path();
+    return (dir / (".x64lock-" + std::to_string(pid) + "-" + std::to_string(++serial) + ".tmp")).string();
+}
+
 static bool write_lock_file(const std::string& path, const Owner& owner, std::string* err,
                             PathLockFailure* failure = nullptr, const char* kind = nullptr) {
     if (xbase::ramfs::is_virtual(path)) return true;
     const std::string body = lock_file_body(owner, kind);
+    const std::string temp = lock_temp_path(path);
 
 #ifdef _WIN32
     const fs::path lock_path(path);
-    HANDLE h = ::CreateFileW(lock_path.c_str(), GENERIC_WRITE, FILE_SHARE_READ,
+    const fs::path temp_path(temp);
+    HANDLE h = ::CreateFileW(temp_path.c_str(), GENERIC_WRITE, 0,
                              nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (h == INVALID_HANDLE_VALUE) {
-        const DWORD e = ::GetLastError();
-        if (failure) *failure = (e == ERROR_FILE_EXISTS || e == ERROR_ALREADY_EXISTS ||
-                                 (e == ERROR_ACCESS_DENIED && lock_was_released(path, false)))
-            ? PathLockFailure::Contended : PathLockFailure::Io;
-        if (err) *err = (e == ERROR_FILE_EXISTS || e == ERROR_ALREADY_EXISTS)
-                     ? "lock exists" : "cannot create lock";
+        if (failure) *failure = PathLockFailure::Io;
+        if (err) *err = "cannot create lock";
         return false;
     }
 
@@ -428,30 +455,72 @@ static bool write_lock_file(const std::string& path, const Owner& owner, std::st
     if (ok) ok = ::FlushFileBuffers(h) != FALSE;
     ::CloseHandle(h);
     if (!ok) {
-        ::DeleteFileW(lock_path.c_str());
+        ::DeleteFileW(temp_path.c_str());
         if (failure) *failure = PathLockFailure::Io;
         if (err) *err = "write failed";
+        return false;
     }
-    return ok;
+    if (!::MoveFileExW(temp_path.c_str(), lock_path.c_str(), MOVEFILE_WRITE_THROUGH)) {
+        const DWORD e = ::GetLastError();
+        ::DeleteFileW(temp_path.c_str());
+        const bool exists = (e == ERROR_FILE_EXISTS || e == ERROR_ALREADY_EXISTS);
+        if (failure) *failure = (exists || (e == ERROR_ACCESS_DENIED && lock_was_released(path, false)))
+            ? PathLockFailure::Contended : PathLockFailure::Io;
+        if (err) *err = exists ? "lock exists" : "cannot create lock";
+        return false;
+    }
+    return true;
 #else
+    auto write_all = [&](int fd) {
+        std::size_t off = 0;
+        while (off < body.size()) {
+            const ssize_t wrote = ::write(fd, body.data() + off, body.size() - off);
+            if (wrote <= 0) return false;
+            off += static_cast<std::size_t>(wrote);
+        }
+        return ::fsync(fd) == 0;
+    };
+
+    const int tfd = ::open(temp.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0666);
+    if (tfd < 0) {
+        if (failure) *failure = PathLockFailure::Io;
+        if (err) *err = "cannot create lock";
+        return false;
+    }
+    bool ok = write_all(tfd);
+    if (::close(tfd) != 0) ok = false;
+    if (!ok) {
+        (void)::unlink(temp.c_str());
+        if (failure) *failure = PathLockFailure::Io;
+        if (err) *err = "write failed";
+        return false;
+    }
+    if (::link(temp.c_str(), path.c_str()) == 0) {
+        (void)::unlink(temp.c_str());
+        return true;
+    }
+    const int link_errno = errno;
+    (void)::unlink(temp.c_str());
+    if (link_errno == EEXIST) {
+        if (failure) *failure = PathLockFailure::Contended;
+        if (err) *err = "lock exists";
+        return false;
+    }
+    if (link_errno != EPERM && link_errno != ENOTSUP && link_errno != EOPNOTSUPP &&
+        link_errno != ENOSYS && link_errno != EXDEV) {
+        if (failure) *failure = PathLockFailure::Io;
+        if (err) *err = "cannot create lock";
+        return false;
+    }
+
+    // No hard links on this filesystem: the old create-then-write path.
     const int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0666);
     if (fd < 0) {
         if (failure) *failure = errno == EEXIST ? PathLockFailure::Contended : PathLockFailure::Io;
         if (err) *err = (errno == EEXIST) ? "lock exists" : "cannot create lock";
         return false;
     }
-
-    std::size_t off = 0;
-    bool ok = true;
-    while (off < body.size()) {
-        const ssize_t wrote = ::write(fd, body.data() + off, body.size() - off);
-        if (wrote <= 0) {
-            ok = false;
-            break;
-        }
-        off += static_cast<std::size_t>(wrote);
-    }
-    if (ok) ok = (::fsync(fd) == 0);
+    ok = write_all(fd);
     if (::close(fd) != 0) ok = false;
     if (!ok) {
         (void)::unlink(path.c_str());
@@ -498,6 +567,28 @@ static bool force_remove(const std::string& path, std::string* err) {
     }
     return true;
 }
+
+// OI-084: true for a 0-byte lock whose last write is older than the grace.
+static constexpr auto kEmptyLockGrace = std::chrono::seconds(10);
+static bool empty_lock_is_abandoned(const std::string& path) {
+    std::error_code ec;
+    const auto size = fs::file_size(path, ec);
+    if (ec || size != 0) return false;
+    const auto written = fs::last_write_time(path, ec);
+    if (ec) return false;
+    const auto age = fs::file_time_type::clock::now() - written;
+    return age > kEmptyLockGrace;
+}
+
+// Removes such a lock and prints one line naming it. True when it is gone.
+static bool reclaim_abandoned_empty_lock(const std::string& path) {
+    if (!empty_lock_is_abandoned(path)) return false;
+    std::string ignored;
+    if (!force_remove(path, &ignored)) return false;
+    std::cerr << "LOCK: reclaimed an empty lock file left by an interrupted run: " << path << "\n";
+    return true;
+}
+
 
 static bool is_pid_alive(unsigned long pid) {
     if (pid == 0) return false;
@@ -620,6 +711,15 @@ static bool create_or_validate_owned(const std::string& path, const Owner& me, s
     }
     if (!exists) return write_lock_file(path, me, err, failure, kind);
 
+    // OI-084: an EMPTY lock older than the grace below was left by a process
+    // stopped between creating the file and writing its owner (only builds
+    // before the atomic publish above could do that, or a foreign tool). It
+    // names no owner, so it cannot be anyone's live lock: reclaim it and say
+    // so. The grace covers a creator on an older build that is still between
+    // its two steps (microseconds in practice). A lock that carries ANY owner
+    // text still follows AIF-116 below and is never reclaimed on age.
+    if (reclaim_abandoned_empty_lock(path)) return write_lock_file(path, me, err, failure, kind);
+
     LockMeta meta;
     if (!read_lock_meta(path, meta, failure)) {
         if (err) *err = "lock exists";
@@ -670,6 +770,8 @@ static bool foreign_sidecar(const std::string& path, const Owner& me,
                             bool intent_admits_readers = false) {
     std::error_code ec;
     if (!fs::exists(path, ec) && !ec) return false;
+    // OI-084: an empty sidecar past the grace names no owner and is not live.
+    if (!ec && reclaim_abandoned_empty_lock(path)) return false;
     LockMeta meta;
     if (ec || !read_lock_meta(path, meta)) {
         if (err) *err = std::string(kind) + " locked (owner unreadable)";

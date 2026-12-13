@@ -30,9 +30,9 @@ ECHO X64 MATRIX / METRICS BOUNDARY CANARY
 ECHO ============================================================
 
 * Self-bootstrap without nested DOTSCRIPT dependency.
-SET PATH DBF DBF/x64
-SET PATH INDEXES INDEXES/x64
-SET PATH LMDB LMDB/x64
+SET PATH DBF dbf/x64
+SET PATH INDEXES indexes/x64
+SET PATH LMDB lmdb/x64
 WORKSPACE CLOSE
 
 ERASE x64_metrics_mid_canary CONFIRM

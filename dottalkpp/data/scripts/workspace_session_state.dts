@@ -49,7 +49,7 @@ FORMULA "WS-SESSION-PROOF-BEGIN"
 * because a FIXTURE failure once wore a VERB failure's clothes, and RS_G1
 * because an arm reading an unchanged value cannot tell 'survived' from 'never
 * worked'. If either guard reds, treat BOTH arms as UNPROVEN.
-SET PATH DBF DBF/SANDBOX
+SET PATH DBF dbf/sandbox
 WORKSPACE CLOSE
 ERASE SSPAR CONFIRM
 ERASE SSCHI CONFIRM

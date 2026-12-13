@@ -14,8 +14,10 @@
 //           metadata; storage/backfill policy belongs elsewhere.
 
 #include "cli/unique_registry.hpp"
+#include "cli/rule_catalog.hpp"   // AIF-184 P4: UNIQUE held by the database
 #include "xbase.hpp"
 
+#include <algorithm>
 #include <mutex>
 #include <cctype>
 #include <unordered_map>
@@ -146,6 +148,14 @@ bool is_unique_field(xbase::DbArea& A, const std::string& field_name) {
         // to the cache and behaves exactly as it did before.
     }
 
+    // AIF-184 P4 (R-f): a UNIQUE declaration the table's database holds
+    // (SYSRULEBIND.UNIQUE_FLG, or UNIQUE in tables/<T>.rules) is durable and
+    // answers in every process, like the header stamp above.
+    try {
+        for (const auto& f : dottalk::constraints::rules::unique_fields_for_area(A))
+            if (f == want) return true;
+    } catch (...) {}
+
     const std::string bucket = current_alias_or_area_name(A);
     std::lock_guard<std::mutex> lk(unique_mutex());
     const auto it = unique_store().find(bucket);
@@ -233,6 +243,14 @@ std::vector<std::string> list_unique_fields(xbase::DbArea& A) {
         }
         if (!already) out.push_back(stamped);
     }
+
+    // AIF-184 P4 (R-f): the database's durable UNIQUE declarations join the
+    // answer the same way the header stamp does -- added, never substituted.
+    try {
+        for (const auto& f : dottalk::constraints::rules::unique_fields_for_area(A)) {
+            if (std::find(out.begin(), out.end(), f) == out.end()) out.push_back(f);
+        }
+    } catch (...) {}
 
     return out;
 }

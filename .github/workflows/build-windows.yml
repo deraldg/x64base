@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: ci
+# layer: build
+# owns: the Windows MSVC build job on windows-2022
+# project: project.x64base.runtime
+# lane: AIF-181
+# owner: member.derald
+# status: candidate
+# entry: push to main or dottalkpp-core, or pull request to main
+# invoked_by: GitHub Actions
 # WHAT A GREEN CHECK HERE MEANS, AND WHAT IT DOES NOT (OI-024 decision 3,
 # 2026-09-19).
 #

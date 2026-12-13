@@ -1,0 +1,79 @@
+{
+  "spec": "dbf_header",
+  "version": 1,
+  "title": "DBF table header and field descriptor (all flavors)",
+  "header": "xbase_vfp.hpp",
+  "namespace": "xbase",
+  "byte_order": "little",
+  "ruling": "AIF-186 M-b: every on-disk integer is little-endian, on every host.",
+  "notes": [
+    "The 32-byte base header opens every table the engine writes: dBASE III (0x03, 0x83), FoxPro 2.6 (0xF5), Visual FoxPro (0x30-0x32) and x64 (0x64). x64 follows it with a 64-byte extension, specified separately.",
+    "Two carriers describe the same 32 bytes. HeaderRec is the classic view (record count signed, last update as one 3-byte array); VfpHeader names the VFP bytes. They agree on every byte the classic formats define.",
+    "Field descriptors are 32 bytes each, after the base header (and after the x64 extension), ended by 0x0D. FieldRec is the classic view; VfpField names the VFP flags byte (18) and the autoincrement bytes (19-23). x64 writes VfpField."
+  ],
+  "records": [
+    {
+      "name": "HeaderRec",
+      "size": 32,
+      "doc": "Classic view of the 32-byte base header.",
+      "fields": [
+        {"name": "version",      "offset": 0,  "kind": "u8",  "doc": "Version byte: 0x03 dBASE III, 0x83 dBASE III with memo, 0xF5 FoxPro 2.6 with memo, 0x30-0x32 VFP, 0x64 x64."},
+        {"name": "last_updated", "offset": 1,  "kind": "u8",  "count": 3, "doc": "Last update as YY (years since 1900), MM, DD."},
+        {"name": "num_of_recs",  "offset": 4,  "kind": "i32", "doc": "Record count. Read as signed by the classic loader; a negative value is clamped to 0."},
+        {"name": "data_start",   "offset": 8,  "kind": "i16", "doc": "Header length in bytes: offset of the first record."},
+        {"name": "cpr",          "offset": 10, "kind": "i16", "doc": "Record length in bytes, including the deletion flag."},
+        {"name": "reserved",     "offset": 12, "kind": "u8",  "count": 20, "doc": "Flavor-specific bytes (FoxPro table flags at 28, code page at 29)."}
+      ]
+    },
+    {
+      "name": "VfpHeader",
+      "size": 32,
+      "doc": "VFP view of the 32-byte base header. x64 writes this view.",
+      "fields": [
+        {"name": "version",        "offset": 0,  "kind": "u8"},
+        {"name": "yy",             "offset": 1,  "kind": "u8", "doc": "Years since 1900."},
+        {"name": "mm",             "offset": 2,  "kind": "u8"},
+        {"name": "dd",             "offset": 3,  "kind": "u8"},
+        {"name": "num_recs",       "offset": 4,  "kind": "u32", "doc": "Record count."},
+        {"name": "header_size",    "offset": 8,  "kind": "u16", "doc": "Header length; for x64 a u16 mirror of the 64-bit value in the extension."},
+        {"name": "record_size",    "offset": 10, "kind": "u16", "doc": "Record length; for x64 a u16 mirror."},
+        {"name": "reserved1",      "offset": 12, "kind": "u8", "count": 2},
+        {"name": "in_transaction", "offset": 14, "kind": "u8"},
+        {"name": "encrypted",      "offset": 15, "kind": "u8"},
+        {"name": "reserved2",      "offset": 16, "kind": "u8", "count": 12},
+        {"name": "table_flags",    "offset": 28, "kind": "u8", "doc": "0x01 has CDX, 0x02 has memo, 0x04 is a database container."},
+        {"name": "codepage",       "offset": 29, "kind": "u8", "doc": "Code page mark."},
+        {"name": "reserved3",      "offset": 30, "kind": "u16"}
+      ]
+    },
+    {
+      "name": "FieldRec",
+      "size": 32,
+      "doc": "Classic view of a 32-byte field descriptor.",
+      "fields": [
+        {"name": "field_name",         "offset": 0,  "kind": "char", "count": 11, "doc": "Name, NUL-padded."},
+        {"name": "field_type",         "offset": 11, "kind": "char", "doc": "Type letter."},
+        {"name": "field_data_address", "offset": 12, "kind": "u32", "doc": "Displacement of the field in the record (VFP, x64); 0 in dBASE III."},
+        {"name": "field_length",       "offset": 16, "kind": "u8"},
+        {"name": "decimal_places",     "offset": 17, "kind": "u8"},
+        {"name": "reserved",           "offset": 18, "kind": "u8", "count": 14, "doc": "reserved[0] is the VFP/x64 field flags byte (18)."}
+      ]
+    },
+    {
+      "name": "VfpField",
+      "size": 32,
+      "doc": "VFP view of a 32-byte field descriptor. x64 writes this view.",
+      "fields": [
+        {"name": "name",         "offset": 0,  "kind": "char", "count": 11},
+        {"name": "type",         "offset": 11, "kind": "char"},
+        {"name": "displacement", "offset": 12, "kind": "u32"},
+        {"name": "length",       "offset": 16, "kind": "u8"},
+        {"name": "decimals",     "offset": 17, "kind": "u8"},
+        {"name": "flags",        "offset": 18, "kind": "u8", "doc": "0x01 system, 0x02 nullable, 0x04 binary, 0x0C autoincrement."},
+        {"name": "autoinc_next", "offset": 19, "kind": "u32", "doc": "Next autoincrement value."},
+        {"name": "autoinc_step", "offset": 23, "kind": "u8"},
+        {"name": "reserved",     "offset": 24, "kind": "u8", "count": 8}
+      ]
+    }
+  ]
+}

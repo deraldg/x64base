@@ -1,9 +1,9 @@
 // @dottalk.file v1
 // subsystem: cnx
 // layer: header
-// owns: 
+// owns: the CNX container format: header, tag directory, raw block I/O (DEV-43)
 // project: project.x64base.runtime
-// lane: 
+// lane: XIDX-TXN-02
 // owner: member.derald
 // status: supported
 
@@ -45,6 +45,7 @@ struct TagDirEntry {
     uint32_t tag_id        = 0;
     uint32_t flags         = 0;
     uint32_t collation_id  = 0;
+    uint8_t  pad0[4]       = {0}; // the alignment hole at 44, named (AIF-186); written as zero
     uint64_t expr_hash64   = 0;
     uint64_t for_hash64    = 0;
     uint64_t root_page_off = 0;
@@ -127,3 +128,9 @@ bool read_at(CNXHandle* h, std::uint64_t off, void* buf, std::size_t len);
 bool write_at(CNXHandle* h, std::uint64_t off, const void* buf, std::size_t len);
 
 } // namespace cnxfile
+
+// AIF-186 (ruling M-b): the generated little-endian codec for CNXHeader and
+// TagDirEntry (spec src/formats/spec/cnx.json). Every read and write of them
+// goes through cnxfile::disk -- never a raw read into the struct, which is
+// host byte order and wrong on a big-endian machine.
+#include "xbase/formats/cnx.gen.hpp"

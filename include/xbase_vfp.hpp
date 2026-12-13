@@ -168,6 +168,17 @@ static_assert(offsetof(VfpField, reserved)     == 24, "VFP descriptor: reserved 
 static_assert(offsetof(FieldRec, reserved) == 18,
               "classic descriptor: reserved[0] must BE byte 18 (the VFP flags byte)");
 
+} // namespace xbase
+
+// AIF-186 (rulings M-a2, M-b): the generated little-endian codecs for the four
+// carriers above. Included HERE, at namespace scope and after the carriers are
+// declared, because it names them. Every read and write of these 32-byte
+// records goes through xbase::disk::read / write -- never a raw read into the
+// struct, which is host byte order and wrong on a big-endian machine.
+#include "xbase/formats/dbf_header.gen.hpp"
+
+namespace xbase {
+
 // ------------------------------------------------------------------------
 // DOES THIS FLAVOR'S FIELD DESCRIPTOR CARRY FIELD FLAGS AT BYTE 18?
 //
@@ -224,8 +235,7 @@ inline void readHeader(DbArea& area, std::istream& fp) {
 
     if (ver == 0x03 || ver == 0x83 || ver == 0xF5) {
         HeaderRec h{};
-        fp.read(reinterpret_cast<char*>(&h), sizeof(h));
-        if (!fp) throw std::runtime_error("Classic/Fox26 header read failed");
+        if (!disk::read(fp, h)) throw std::runtime_error("Classic/Fox26 header read failed");
         area.setHeader(h);
         area.setVersionByte(h.version);
         area.setKind(detect_area_kind_from_version(h.version));
@@ -234,8 +244,7 @@ inline void readHeader(DbArea& area, std::istream& fp) {
 
     if (ver == 0x30 || ver == 0x31 || ver == 0x32) {
         VfpHeader vh{};
-        fp.read(reinterpret_cast<char*>(&vh), sizeof(vh));
-        if (!fp) throw std::runtime_error("VFP header read failed");
+        if (!disk::read(fp, vh)) throw std::runtime_error("VFP header read failed");
 
         area.setVersionByte(vh.version);
         area.setKind(detect_area_kind_from_version(vh.version));
@@ -279,8 +288,7 @@ inline void readFields(DbArea& area,
 
         if (is_vfp) {
             VfpField vf{};
-            fp.read(reinterpret_cast<char*>(&vf), sizeof(vf));
-            if (!fp) {
+            if (!disk::read(fp, vf)) {
                 throw std::runtime_error("Truncated VFP field descriptor");
             }
 
@@ -310,8 +318,7 @@ inline void readFields(DbArea& area,
             extras.push_back(std::move(ex));
         } else {
             FieldRec fr{};
-            fp.read(reinterpret_cast<char*>(&fr), sizeof(fr));
-            if (!fp) {
+            if (!disk::read(fp, fr)) {
                 throw std::runtime_error("Truncated classic field descriptor");
             }
 

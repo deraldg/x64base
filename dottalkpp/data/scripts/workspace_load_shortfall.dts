@@ -87,8 +87,8 @@ VDISK UNMOUNT
 
 * --- author a v3 posture that declares all 13 of them -----------------------
 DO x64
-SET PATH DBF DBF/lsfall
-SET PATH INDEXES DBF/lsfall/indexes
+SET PATH DBF dbf/lsfall
+SET PATH INDEXES dbf/lsfall/indexes
 * LMDB MUST be repointed too, even though this spec never builds an LMDB env.
 * ERASE <table> sweeps THREE INDEPENDENT SLOTS -- DBF sidecars in place, index
 * files through the active INDEXES slot, and the LMDB environment through the
@@ -99,7 +99,7 @@ SET PATH INDEXES DBF/lsfall/indexes
 * is gitignored and therefore not recoverable from git. Measured 2026-08-12;
 * the fixture was rebuilt with BUILDLMDB. A scratch root must own ALL THREE
 * slots before anything destructive runs in it.
-SET PATH LMDB DBF/lsfall/lmdb
+SET PATH LMDB dbf/lsfall/lmdb
 WORKSPACE OPEN DBF
 WORKSPACE SAVE ls_probe MEMO V3
 WORKSPACE CLOSE
@@ -161,9 +161,9 @@ WORKSPACE WRITEBACK ls_src TO DBF/lsfall WITH INDEXES
 WORKSPACE CLOSE
 VDISK UNMOUNT
 DO x64
-SET PATH DBF DBF/lsfall
-SET PATH INDEXES DBF/lsfall/indexes
-SET PATH LMDB DBF/lsfall/lmdb
+SET PATH DBF dbf/lsfall
+SET PATH INDEXES dbf/lsfall/indexes
+SET PATH LMDB dbf/lsfall/lmdb
 WORKSPACE OPEN DBF
 WORKSPACE SAVE ls_idxprobe MEMO V3
 WORKSPACE CLOSE

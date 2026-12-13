@@ -110,8 +110,8 @@ WORKSPACE CLOSE
 VDISK UNMOUNT
 
 * --- read the landed copy: it must be the SAME DATABASE ---------------------
-SET PATH DBF DBF/wbregress
-SET PATH INDEXES DBF/wbregress
+SET PATH DBF dbf/wbregress
+SET PATH INDEXES dbf/wbregress
 SELECT 1
 USE STUDENTS NOINDEX
 GO 1
@@ -151,7 +151,7 @@ WORKSPACE LOAD mcc_minidb_memo MEMO RAM
 WORKSPACE WRITEBACK mcc_minidb_memo TO DBF/wbregress
 WORKSPACE CLOSE
 VDISK UNMOUNT
-SET PATH DBF DBF/wbregress
+SET PATH DBF dbf/wbregress
 SELECT 1
 USE STUDENTS NOINDEX
 GO 1
@@ -164,7 +164,7 @@ WORKSPACE LOAD mcc_minidb_memo MEMO RAM
 WORKSPACE WRITEBACK mcc_minidb_memo TO DBF/wbregress CONFIRM
 WORKSPACE CLOSE
 VDISK UNMOUNT
-SET PATH DBF DBF/wbregress
+SET PATH DBF dbf/wbregress
 SELECT 1
 USE STUDENTS NOINDEX
 GO 1
@@ -183,9 +183,9 @@ WORKSPACE WRITEBACK mcc_minidb_memo TO DBF/wbidx WITH INDEXES
 WORKSPACE CLOSE
 VDISK UNMOUNT
 ? "WB_T10_index_container_landed:" + FILE("DBF/wbidx/indexes/STUDENTS.cdx")
-SET PATH DBF DBF/wbidx
-SET PATH INDEXES DBF/wbidx/indexes
-SET PATH LMDB DBF/wbidx/lmdb
+SET PATH DBF dbf/wbidx
+SET PATH INDEXES dbf/wbidx/indexes
+SET PATH LMDB dbf/wbidx/lmdb
 SELECT 1
 USE STUDENTS
 BUILDLMDB

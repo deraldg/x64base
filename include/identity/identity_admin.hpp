@@ -22,6 +22,7 @@
 #include "identity/identity_entities.hpp"
 #include "identity/identity_repository.hpp"   // Decision, authorize, RuntimeContext, Scope
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -70,12 +71,37 @@ AdminResult remove_member(const std::string& member_key);
 AdminResult add_org(const std::string& org_key, const std::string& name);
 AdminResult bind_member_org(const std::string& member_key, const std::string& org_key);
 AdminResult backfill_orgs();
+// AIF-192: owner-gated, persisted. Adds seed permissions an existing catalog lacks
+// (e.g. talk.local) with their seed role bindings; existing permissions untouched.
+AdminResult backfill_permissions();
 
 // Owner mints/rotates an opaque login token for an AI/service member (its service-User
 // credential home is created if absent). The plaintext token is returned in out_token and
 // shown only once; a re-issue invalidates the old one. This is how agents authenticate --
 // no memorized password, and "lost token" = owner reissues.
 AdminResult issue_token(const std::string& member_key, std::string& out_token);
+
+// AIF-191 (owner 2026-12-10): the owner invites a member to set their OWN password. A
+// one-time setup code (10 characters, shown once, in out_code) is stored hashed in place
+// of the member's credential, expiring after `hours` (default 72). It replaces any earlier
+// password or invite. The first console login with the code authenticates the member with
+// session_must_set_password() true; the CLI then has them choose a password, and setting
+// it burns the code. Refused over a socket and once expired. The owner never chooses or
+// sees the member's password.
+AdminResult issue_invite(const std::string& member_key, std::uint64_t hours, std::string& out_code);
+inline constexpr std::uint64_t kDefaultInviteHours = 72;
+bool session_must_set_password();
+
+// Remote redemption of a setup code (AIF-191, owner ruling 2026-12-11: testers redeem from
+// home over the tailnet). One call checks the code and stores the member's own password,
+// atomically: there is no half-authenticated session to strand, which is why login() still
+// refuses a code over a socket. It does NOT log anyone in. The new password must be
+// kMinRemotePasswordLen+ characters with no whitespace, because the socket AUTH line is
+// whitespace-delimited and a password that cannot cross it could never be used remotely.
+// A wrong code, an unknown member and "no code pending" all read the same.
+AdminResult redeem_invite(const std::string& member_key, const std::string& code,
+                          const std::string& new_password);
+inline constexpr std::size_t kMinRemotePasswordLen = 8;
 
 // --- Session authentication (2d) -----------------------------------------------
 // A session has a PRINCIPAL (the authenticated identity, set by login) and an ACTING
@@ -88,7 +114,8 @@ bool               session_authenticated();
 
 // Verify <secret> against the member's stored salted credential (SYSUSER.CRED). A member
 // whose account has no credential set yet logs in on first use (bootstrap) -- set one with
-// set_password. AI/service members (no user account) cannot password-login; use owner sudo.
+// set_password. A non-owner with no credential is refused. Every member admitted since
+// 2026-12-10 has a user account: humans hold a password (USER PASSWD), agents a token (USER TOKEN).
 //
 // AIF-179 (OI-049): the credential-less bootstrap branch is first-run LOCAL trust only. It is
 // refused over a socket (a remote AUTH must always present a real credential) and refused when

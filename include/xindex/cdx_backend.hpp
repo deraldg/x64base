@@ -102,6 +102,11 @@ public:
     // sidecar predates numeric keys (cdx_meta.hpp key_format).
     bool hasNonEmptyTag(const std::string& tag_upper) const;
 
+    // True when ANY tag in the env holds at least one key. openCdx asks it of
+    // an env whose sidecar predates KEY_FORMAT 3 (lmdb_key.hpp): every tag's
+    // keys end in the record number, so every built tag has the old tie order.
+    bool anyNonEmptyTag() const;
+
     bool seekRecnoUserKey(const std::string& user_key, std::uint64_t& out_recno, std::string& out_err) const;
 
     // Ordered relative step. Locate the exact index entry (baseKey, fromRec) and
@@ -162,8 +167,8 @@ private:
     int  tag_field1_() const;
     bool tag_keys_carry_class_() const;
 
-    static void encode_u64_le_(std::uint64_t v, unsigned char out8[8]);
-    static bool decode_u64_le_(const void* p, size_t n, std::uint64_t& out);
+    static void encode_recno_(std::uint64_t v, unsigned char out8[8]);
+    static bool decode_recno_(const void* p, size_t n, std::uint64_t& out);
 
     static std::string bytes_to_string_(const MDB_val& v);
 

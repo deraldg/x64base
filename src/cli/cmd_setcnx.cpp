@@ -58,11 +58,13 @@
 #include "cli/command_output.hpp"
 #include "cli/order_state.hpp"
 #include "cli/path_resolver.hpp"
+#include "xbase/ramfs.hpp"
 
 #include <cctype>
 #include <filesystem>
 #include <sstream>
 #include <string>
+#include <system_error>
 
 namespace fs = std::filesystem;
 
@@ -134,7 +136,11 @@ void cmd_SETCNX(xbase::DbArea& A, std::istringstream& in)
         p = default_cnx_for(A);
     }
 
-    if (!fs::exists(p)) {
+    // F7 (2026-12-08): ramfs-aware, so a vdisk .cnx is found (see cmd_cnx.cpp).
+    const bool present = xbase::ramfs::is_virtual(p.string())
+        ? xbase::ramfs::exists(p.string())
+        : [&] { std::error_code ec; return fs::exists(p, ec); }();
+    if (!present) {
         cli::cmdout::print_prefixed_message(
             "SET CNX",
             MessageId::SetOrderFileNotFoundText,

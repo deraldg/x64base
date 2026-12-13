@@ -1451,6 +1451,55 @@ FunctionDoc{
 },
 
 FunctionDoc{
+    "EOF",
+    {},
+    FunctionCategory::Cursor,
+    0, 0,
+    "Is the area at the end-of-file position?",
+    { "EOF()" },
+    { "? EOF()", "LOCATE FOR ID = 9", "? EOF()" },
+    {
+        "Since 2026-12-09 the end-of-file position is a real place, as in dBASE "
+        "and VFP: RECNO() = RECCOUNT()+1, every field blank, nothing writable. "
+        "SKIP past the last record and a missed LOCATE, CONTINUE or SEEK park "
+        "there. Before that EOF() was .T. only on an empty table "
+        "(EOF_SEMANTICS)."
+    },
+    {}
+},
+
+FunctionDoc{
+    "BOF",
+    {},
+    FunctionCategory::Cursor,
+    0, 0,
+    "Did the last move try to go before the first record?",
+    { "BOF()" },
+    { "SKIP -1", "? BOF()" },
+    {
+        "SKIP before the first record leaves the pointer ON record 1 with BOF() "
+        ".T.; any positioning clears it. .T. on an empty table."
+    },
+    {}
+},
+
+FunctionDoc{
+    "FOUND",
+    {},
+    FunctionCategory::Cursor,
+    0, 0,
+    "Did the last LOCATE, CONTINUE or SEEK in this area find a record?",
+    { "FOUND()" },
+    { "SEEK \"SMITH\"", "? FOUND()" },
+    {
+        "Per area, set by LOCATE, CONTINUE and SEEK (and FIND, which is SEEK). "
+        "A SET NEAR landing positions on the next key with FOUND() .F., as VFP "
+        "does. New 2026-12-09 (EOF_SEMANTICS)."
+    },
+    {}
+},
+
+FunctionDoc{
     "ISNULL",
     {},
     FunctionCategory::Cursor,

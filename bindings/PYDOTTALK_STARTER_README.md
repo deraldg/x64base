@@ -2,7 +2,7 @@
 
 This bundle is a conservative starter layer for using `pydottalk` with the existing DotTalk++ / x64base tree.
 
-It does **not** turn Python into the DotTalk command shell. Current `pydottalk 0.3.0` is a small pybind11 binding over `xbase::DbArea`, so this bundle starts with read-only table access and helper ergonomics.
+It does **not** turn Python into the DotTalk command shell. Current `pydottalk 0.4.0` (the string `module.cpp` returns from `version()`; measured 2026-12-07, see `docs/manuals/developer/dev/dev-41-pydottalk.md`) is a small pybind11 binding over `xbase::DbArea`, so this bundle starts with read-only table access and helper ergonomics.
 
 ## Files
 
@@ -109,6 +109,9 @@ These are later milestones:
 - index/CDX/LMDB traversal from Python
 - `seek` / `set_order` from Python
 - relation traversal from Python
-- memo payload read/write policy from Python
+- memo payload read/write policy from Python -- the module now exposes
+  `get_memo_text` and the write calls, and sandbox memo smokes exist, but no
+  committed proof shows memo read or write green: see dev-41
+  (`docs/manuals/developer/dev/dev-41-pydottalk.md`, Known gaps)
 - command-shell execution from Python
 - writes/appends/deletes safety contracts

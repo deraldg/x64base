@@ -99,9 +99,9 @@ WORKSPACE DESTROY MCC
 WORKSPACE DESTROY CASCERP
 
 * --- workspace 1: MCC, the x64 teaching database -------------------------
-SET PATH DBF DBF/x64
-SET PATH INDEXES INDEXES/x64
-SET PATH LMDB LMDB/x64
+SET PATH DBF dbf/x64
+SET PATH INDEXES indexes/x64
+SET PATH LMDB lmdb/x64
 WORKSPACE OPEN DBF/x64 AS MCC
 
 && Expect 13 tables, NOT 14. FMGRTST.__fldbak.dbf sits in that directory and
@@ -124,9 +124,9 @@ GO 1
 * bundle. Nothing about the open would look wrong; the damage surfaces later,
 * as WORKSPACE SWITCH MCC restoring Cascade's roots and saying so.
 WORKSPACE SWITCH DEFAULT
-SET PATH DBF SYSTEMS/CASCADE_ERP/DBF
-SET PATH INDEXES SYSTEMS/CASCADE_ERP/INDEXES
-SET PATH LMDB SYSTEMS/CASCADE_ERP/LMDB
+SET PATH DBF systems/cascade_erp/dbf
+SET PATH INDEXES systems/cascade_erp/indexes
+SET PATH LMDB systems/cascade_erp/lmdb
 WORKSPACE OPEN SYSTEMS/CASCADE_ERP/DBF AS CASCERP
 
 && Expect 43 tables. AS CASCERP is doing real work: the directory leaf here is

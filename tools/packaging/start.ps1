@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: packaging
+# layer: launcher
+# owns: launching DotTalk++ from an unzipped release package, and the -FirstRun LMDB index build
+# project: project.x64base.runtime
+# lane: AIF-120
+# owner: member.derald
+# status: candidate
+# entry: .\start.ps1 [-FirstRun] [dottalkpp arguments]
+# invoked_by: manual (installed at the package root by CMakeLists.txt install rules)
 # start.ps1 -- launch DotTalk++ from an unzipped x64base release.
 #
 # Installed at the package root beside bin\ and data\ (CMakeLists.txt). The

@@ -42,8 +42,8 @@ ECHO ========================================================
 * ===========================================================================
 
 WORKSPACE CLOSE
-SET PATH DBF DBF/x32
-SET PATH INDEXES INDEXES/vfp
+SET PATH DBF dbf/x32
+SET PATH INDEXES indexes/vfp
 ECHO [SETUP] DBF -> DBF/x32 (source)   INDEXES -> INDEXES/vfp (target)
 
 SELECT 0
@@ -111,8 +111,8 @@ ECHO Every CNX CREATE must report "created:".
 ECHO ========================================================
 
 WORKSPACE CLOSE
-SET PATH DBF DBF/vfp
-SET PATH INDEXES INDEXES/vfp
+SET PATH DBF dbf/vfp
+SET PATH INDEXES indexes/vfp
 ECHO [SETUP] DBF -> DBF/vfp   INDEXES -> INDEXES/vfp
 
 ECHO --- BUILDING ---
@@ -246,8 +246,8 @@ ECHO   All 12 areas must be under dbf\vfp.
 ECHO ========================================================
 
 WORKSPACE CLOSE
-SET PATH DBF DBF/vfp
-SET PATH INDEXES INDEXES/vfp
+SET PATH DBF dbf/vfp
+SET PATH INDEXES indexes/vfp
 WORKSPACE OPEN DBF
 WORKSPACE
 

@@ -16,6 +16,10 @@ add_library(dottalk_helpdata STATIC
 target_include_directories(dottalk_helpdata
     PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}
+    PRIVATE
+        # AIF-186: helpdata_export_dbf.cpp writes DBF headers through the
+        # engine's generated little-endian codec (xbase_vfp.hpp).
+        ${CMAKE_SOURCE_DIR}/include
 )
 
 target_compile_features(dottalk_helpdata PUBLIC cxx_std_20)

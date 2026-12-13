@@ -111,9 +111,9 @@
 * Explicit-run until soaked.
 * ===========================================================================
 
-SET PATH DBF DBF/SANDBOX
-SET PATH INDEXES INDEXES/SANDBOX
-SET PATH LMDB LMDB/SANDBOX
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
 
 && THE TABLE, THE CONTAINER AND THE LMDB ENV IN ONE SWEEP. CDX CREATE refuses
 && to overwrite, so a leftover .cdx from a previous run would fail the build
@@ -312,9 +312,9 @@ CLOSE
 * demands T2, which is the only thing that makes T10's negative meaningful.
 * ===========================================================================
 
-SET PATH DBF DBF/SANDBOX
-SET PATH INDEXES INDEXES/SANDBOX
-SET PATH LMDB LMDB/SANDBOX
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
 ERASE TAGFLD2 CONFIRM
 
 SELECT 0
@@ -379,9 +379,9 @@ CLOSE
 * which is why they are set there and not inherited.
 * ===========================================================================
 
-SET PATH DBF DBF/SANDBOX
-SET PATH INDEXES INDEXES/SANDBOX
-SET PATH LMDB LMDB/SANDBOX
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
 ERASE TAGFLD CONFIRM
 ERASE TAGFLD2 CONFIRM
 

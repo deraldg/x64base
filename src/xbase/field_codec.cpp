@@ -27,6 +27,7 @@
 #include "xbase.hpp"   // xbase::FieldDef
 
 #include <array>
+#include <cctype>
 #include <cerrno>
 #include <cmath>
 #include <cstdint>
@@ -190,6 +191,47 @@ bool text_encode(const std::string& text, const FieldDef& f, char* out,
                                                      : static_cast<std::size_t>(f.length);
     if (n) std::memcpy(out, text.data(), n);
     return true;
+}
+
+// ---- N / F: fixed-point text, right-justified (dBASE file format) ----
+// The dBASE spec stores N and F as ASCII "right justified, padded with blanks",
+// with the declared decimals written out: 12.5 in N(8,2) is "   12.50". Until
+// 2026-12-08 these types used the text codec, which copied the value LEFT-
+// aligned and unscaled ("12.5    "), on x64 and dBASE III tables alike.
+//
+// READ IS LENIENT: both sides are trimmed, so a file written either way, or by
+// another tool, reads the same. A field of asterisks (another tool's overflow
+// marker) reads back as the asterisks.
+//
+// WRITE CANNOT REFUSE HERE. storeFieldsToBuffer ignores an encode result, and
+// the refusal belongs to the write gate (cli field_store_validation), which
+// REPLACE, MULTIREP, CALCWRITE, SQL DML and the ODBC driver go through. A value
+// that reaches this codec unvalidated and does not parse or does not fit keeps
+// the legacy left-aligned copy, so foreign asterisks and odd text survive a
+// COPY or SORT byte-for-byte instead of being blanked.
+std::string numeric_decode(const char* bytes, std::size_t len, const FieldDef& /*f*/) {
+    std::string s(bytes, bytes + len);
+    std::size_t b = 0;
+    while (b < s.size() && (s[b] == ' ' || s[b] == '\0')) ++b;
+    std::size_t e = s.size();
+    while (e > b && (s[e - 1] == ' ' || s[e - 1] == '\0')) --e;
+    return s.substr(b, e - b);
+}
+bool numeric_encode(const std::string& text, const FieldDef& f, char* out,
+                    std::string* err) {
+    const std::size_t width = static_cast<std::size_t>(f.length);
+    std::string canon;
+    const NumericFit fit = format_fixed_numeric(text, static_cast<int>(f.length),
+                                                static_cast<int>(f.decimals), canon);
+    if (fit == NumericFit::Blank) return true;              // leave the space pad
+    if (fit == NumericFit::Ok) {
+        std::memcpy(out + (width - canon.size()), canon.data(), canon.size());
+        return true;
+    }
+    // Unparseable or too wide, and unvalidated: the legacy copy (see above).
+    if (err) *err = (fit == NumericFit::Overflow) ? "numeric value does not fit field"
+                                                  : "not a number";
+    return text_encode(text, f, out, nullptr);
 }
 
 // ---- I: 4-byte little-endian int32 (explicit LE, not host-endian dependent) ----
@@ -441,6 +483,7 @@ const Codec kDouble   { dbl_decode,  dbl_encode,  "double" };
 const Codec kCurrency { cur_decode,  cur_encode,  "currency" };
 const Codec kDateTime { dt_decode,   dt_encode,   "datetime" };
 const Codec kPronoun  { pronoun_decode, pronoun_encode, "pronoun" };
+const Codec kNumeric  { numeric_decode, numeric_encode, "numeric" };
 
 std::array<Codec, 256>& table() {
     static std::array<Codec, 256> t = [] {
@@ -451,6 +494,8 @@ std::array<Codec, 256>& table() {
         a[static_cast<unsigned char>('Y')] = kCurrency; // built-in int64/10^4 currency
         a[static_cast<unsigned char>('T')] = kDateTime; // built-in JDN+ms datetime
         a[static_cast<unsigned char>('X')] = kPronoun;  // custom type 'X' (M4/M4b)
+        a[static_cast<unsigned char>('N')] = kNumeric;  // right-justified fixed point (2026-12-08)
+        a[static_cast<unsigned char>('F')] = kNumeric;
         return a;
     }();
     return t;
@@ -476,6 +521,72 @@ std::array<FieldTypeMeta, 256>& meta_table() {
 }
 
 }  // namespace
+
+bool numeric_cell_copyable(const std::string& stored, int width, int decimals,
+                           NumericFit* fit) {
+    if (fit) *fit = NumericFit::Ok;
+    std::size_t b = 0, e = stored.size();
+    while (b < e && (stored[b] == ' ' || stored[b] == '\0')) ++b;
+    while (e > b && (stored[e - 1] == ' ' || stored[e - 1] == '\0')) --e;
+    if (b == e) { if (fit) *fit = NumericFit::Blank; return true; }
+    if (stored.find_first_not_of('*', b) >= e) return true;   // foreign overflow marker
+    std::string canon;
+    const NumericFit f = format_fixed_numeric(stored, width, decimals, canon);
+    if (fit) *fit = f;
+    return f == NumericFit::Ok || f == NumericFit::Blank;
+}
+
+NumericFit format_fixed_numeric(const std::string& raw, int width, int decimals,
+                                std::string& out) {
+    out.clear();
+    std::size_t b = 0, e = raw.size();
+    while (b < e && std::isspace(static_cast<unsigned char>(raw[b]))) ++b;
+    while (e > b && std::isspace(static_cast<unsigned char>(raw[e - 1]))) --e;
+    if (b == e) return NumericFit::Blank;
+
+    std::size_t i = b;
+    bool neg = false;
+    if (raw[i] == '+' || raw[i] == '-') { neg = (raw[i] == '-'); ++i; }
+    std::string ip, fp;
+    bool dot = false;
+    for (; i < e; ++i) {
+        const char c = raw[i];
+        if (c == '.' && !dot) { dot = true; continue; }
+        if (c < '0' || c > '9') return NumericFit::Format;
+        (dot ? fp : ip).push_back(c);
+    }
+    if (ip.empty() && fp.empty()) return NumericFit::Format;
+
+    const std::size_t dec = decimals > 0 ? static_cast<std::size_t>(decimals) : 0;
+    bool round_up = false;
+    if (fp.size() > dec) {
+        round_up = fp[dec] >= '5';
+        fp.resize(dec);
+    }
+    while (fp.size() < dec) fp.push_back('0');
+
+    std::string digits = (ip.empty() ? std::string("0") : ip) + fp;
+    if (round_up) {
+        std::size_t k = digits.size();
+        while (k > 0) {
+            --k;
+            if (digits[k] == '9') { digits[k] = '0'; continue; }
+            ++digits[k];
+            round_up = false;
+            break;
+        }
+        if (round_up) digits.insert(digits.begin(), '1');
+    }
+    std::string int_part = digits.substr(0, digits.size() - dec);
+    const std::string frac_part = digits.substr(digits.size() - dec);
+    const std::size_t nz = int_part.find_first_not_of('0');
+    int_part = (nz == std::string::npos) ? std::string("0") : int_part.substr(nz);
+
+    const bool all_zero = digits.find_first_not_of('0') == std::string::npos;
+    out = (neg && !all_zero ? "-" : "") + int_part + (dec ? "." + frac_part : std::string());
+    if (width > 0 && out.size() > static_cast<std::size_t>(width)) return NumericFit::Overflow;
+    return NumericFit::Ok;
+}
 
 const Codec& codec_for(char type) noexcept {
     return table()[static_cast<unsigned char>(type)];

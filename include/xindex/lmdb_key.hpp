@@ -46,6 +46,25 @@
 // told from these by their bytes ('1', '2', '0' start both), so BUILDLMDB
 // records KEY_FORMAT=2 in the container's .meta sidecar and openCdx refuses an
 // unstamped container that has a numeric tag (cdx_meta.hpp).
+//
+// KEY_FORMAT 3 (AIF-186, owner "yes" 2026-12-09): THE RECORD NUMBER IS
+// BIG-ENDIAN. Every stored key is the base key followed by the 8-byte record
+// number, and LMDB compares bytes left to right, so the record number is a tie
+// breaker. Stored little-endian (formats 1 and 2) it broke ties by its LOW byte:
+// measured on a 300-row table with one key value, GO TOP landed on 256, then 1,
+// then 257, then 2, and GO BOTTOM on 255. Big-endian bytes compare in numeric
+// order, so equal keys come back in record order -- on every CPU, because the
+// bytes are built with shifts, never copied from a host integer. The stored
+// VALUE (the same record number) uses the same encoding, so a DUPSORT tag's
+// duplicates order the same way. A container below format 3 with any built tag
+// is refused until BUILDLMDB rebuilds it.
+//
+// LMDB_HOST. The key bytes above are portable; LMDB's own file (data.mdb) is
+// not -- its page format is the host's byte order and word size. BUILDLMDB
+// stamps host_stamp() into the sidecar, and openCdx refuses an env stamped by a
+// different kind of machine with a message to rebuild, rather than letting
+// LMDB fail with "not an LMDB file" (ruling M-d: containers are platform-local,
+// rebuilt on the target, never converted).
 
 #include "xindex/key_common.hpp"
 
@@ -58,7 +77,35 @@ namespace xindex::lmdbkey {
 
 inline constexpr std::size_t kMantissaDigits = 32;
 inline constexpr std::size_t kNumericKeyLen  = 2 + kMantissaDigits;
-inline constexpr std::uint32_t kKeyFormat    = 2;   // the .meta KEY_FORMAT value
+inline constexpr std::uint32_t kKeyFormat    = 3;   // the .meta KEY_FORMAT value
+inline constexpr std::size_t   kRecnoLen     = 8;   // the record-number suffix and value
+
+// The record number as stored in an LMDB key suffix and value: 8 bytes,
+// BIG-endian, so byte order is numeric order (KEY_FORMAT 3).
+inline void encode_recno(std::uint64_t v, unsigned char out[kRecnoLen]) noexcept
+{
+    for (std::size_t i = 0; i < kRecnoLen; ++i)
+        out[i] = static_cast<unsigned char>(v >> (8 * (kRecnoLen - 1 - i)));
+}
+
+inline bool decode_recno(const void* p, std::size_t n, std::uint64_t& out) noexcept
+{
+    if (!p || n < kRecnoLen) return false;
+    const auto* b = static_cast<const unsigned char*>(p);
+    std::uint64_t v = 0;
+    for (std::size_t i = 0; i < kRecnoLen; ++i) v = (v << 8) | b[i];
+    out = v;
+    return true;
+}
+
+// The kind of machine an LMDB env file belongs to: byte order and pointer width
+// ("le64", "be64", ...). Written as LMDB_HOST in the container's sidecar.
+inline std::string host_stamp()
+{
+    const std::uint16_t probe = 1;
+    const bool little = *reinterpret_cast<const unsigned char*>(&probe) == 1;
+    return std::string(little ? "le" : "be") + std::to_string(sizeof(void*) * 8);
+}
 
 inline bool is_numeric_type(char t) noexcept
 {

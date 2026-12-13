@@ -3,7 +3,7 @@
 # layer: harness
 # owns: the read-only pydottalk smoke against sandbox STUDENTS.dbf
 # project: project.x64base.runtime
-# lane: AIF-118
+# lane: AIF-119
 # owner: member.derald
 # status: candidate
 # entry: python bindings/pydottalk_smoke_readonly.py

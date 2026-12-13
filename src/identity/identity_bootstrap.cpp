@@ -19,6 +19,8 @@
 #include <ctime>
 #include <filesystem>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace dottalk::identity {
 
@@ -42,6 +44,7 @@ int apply_standard_orgs(InMemoryIdentityStore& s) {
         {"org.anthropic", "Anthropic",              OrgUnitType::Partner},
         {"org.openai",    "OpenAI",                 OrgUnitType::Partner},
         {"org.xai",       "xAI",                    OrgUnitType::Partner},
+        {"org.microsoft", "Microsoft",              OrgUnitType::Partner},   // 2026-12-06 hosted Copilot
     };
     static const BindSeed kBinds[] = {
         {"member.derald",           "org.house"},
@@ -49,6 +52,13 @@ int apply_standard_orgs(InMemoryIdentityStore& s) {
         {"member.ai.claude.cowork", "org.anthropic"},
         {"member.ai.codex.local",   "org.openai"},
         {"member.ai.grok.xai",      "org.xai"},
+        // 2026-12-06: hosted (web-only) partners, one org per vendor, and the house-run
+        // agents and services. A member absent from a catalog is skipped, never created.
+        {"member.ai.copilot.microsoft", "org.microsoft"},
+        {"member.ai.chatgpt.openai",    "org.openai"},
+        {"member.ai.regression",        "org.house"},
+        {"member.svc.contract_audit",   "org.house"},
+        {"member.svc.tracker_check",    "org.house"},
     };
 
     int added = 0;
@@ -161,21 +171,41 @@ InMemoryIdentityStore build_seed() {
     // data, opens no socket and runs no user-supplied string, so it is not
     // Critical the way host.shell is.
     const PermissionId app_gui     = P(20, "app.gui",             "app",      "launch",  RiskClass::Medium,   false);
+    // --- AIF-192: TALK, the house AI talk mode at the dot prompt -------------
+    // Owner ruling 2026-12-11: a permission of its own, held by every HUMAN role
+    // (member.public boots as STUDENT, so a fresh install can TALK), not by
+    // guests and not by AI partners. Low, no approval: it talks to the local
+    // model server on 127.0.0.1 only, refuses cloud models, and never runs what
+    // the model says. Resource class "talk", NOT "host", so the shell door
+    // (DOTTALK_ALLOW_HOST_COMMANDS) is not consulted. Daemon CHAT keeps
+    // chat.invoke. An existing catalog gets this row from USER PERMS BACKFILL.
+    const PermissionId talk_local  = P(21, "talk.local",          "talk",     "local",   RiskClass::Low,      false);
+    // --- AIF-195: the conch, a lease lock on a shared git repository, held by the BBS daemon ---
+    // conch.take: take / renew / release / wait for the conch. A COORDINATION right, not a write
+    // right: it grants no git access of its own, it only says whose turn it is. Low, no approval.
+    // Held by roles whose members land git work (maintainer, developer, publication operator) and
+    // by AI partners, which run the landing scripts; NOT by students, reviewers or guests, so a
+    // beta tester reaching the daemon over the tailnet cannot take it (ruling C-i).
+    // conch.break: take the conch back from its holder. Owner only (ruling C-l); the server also
+    // requires is_owner_member. An existing catalog gets both rows from USER PERMS BACKFILL.
+    const PermissionId conch_take  = P(22, "conch.take",          "conch",    "take",    RiskClass::Low,      false);
+    const PermissionId conch_break = P(23, "conch.break",         "conch",    "break",   RiskClass::High,     true);
 
     auto grant_role = [&](RoleId r, std::initializer_list<PermissionId> perms) {
         for (PermissionId p : perms) s.role_permissions.push_back({r, p});
     };
     grant_role(MAINTAINER, {src_read, src_prop, src_mut, db_read, db_mut, promote, git_commit,
                             git_push, publish, branch, user_mgr, role_asn, auth_grant, host_shell,
-                            host_egress, bbs_read, bbs_post, chat_invoke, app_gui});
-    grant_role(DEVELOPER, {src_read, src_prop, src_mut, db_read, db_mut, git_commit, bbs_read, app_gui});
-    grant_role(REVIEWER,  {src_read, db_read, bbs_read, app_gui});
-    grant_role(TEACHER,   {src_read, db_read, db_mut, bbs_read, app_gui});
-    grant_role(STUDENT,   {src_read, db_read, bbs_read, app_gui});
+                            host_egress, bbs_read, bbs_post, chat_invoke, app_gui, talk_local,
+                            conch_take, conch_break});
+    grant_role(DEVELOPER, {src_read, src_prop, src_mut, db_read, db_mut, git_commit, bbs_read, app_gui, talk_local, conch_take});
+    grant_role(REVIEWER,  {src_read, db_read, bbs_read, app_gui, talk_local});
+    grant_role(TEACHER,   {src_read, db_read, db_mut, bbs_read, app_gui, talk_local});
+    grant_role(STUDENT,   {src_read, db_read, bbs_read, app_gui, talk_local});
     // AI partners: propose + board + chat; NOT source.mutate, NOT host.network.egress,
     // and NOT app.gui -- an agent should not be opening windows on someone's desktop.
-    grant_role(AI_PARTNER,{src_read, src_prop, db_read, bbs_read, bbs_post, chat_invoke});
-    grant_role(PUB_OP,    {promote, git_commit, git_push, publish, bbs_read});
+    grant_role(AI_PARTNER,{src_read, src_prop, db_read, bbs_read, bbs_post, chat_invoke, conch_take});
+    grant_role(PUB_OP,    {promote, git_commit, git_push, publish, bbs_read, talk_local, conch_take});
     // AIF-075: BBS READ is public. Every seeded role (incl. the guest "leave a message" role and
     // the default member.public/STUDENT identity) may read; only posting stays permission-scoped.
     grant_role(GUEST,     {bbs_guest, bbs_read});
@@ -196,6 +226,9 @@ InMemoryIdentityStore build_seed() {
     const UserId U_AI_CODEX  = U(6, "user.ai.codex.local",   "codex",  "Codex (local)",   "", AuthKind::Token);
     const UserId U_AI_GROK   = U(7, "user.ai.grok.xai",      "grok",   "Grok (xAI)",      "", AuthKind::Token);
     const UserId U_GUEST     = U(8, "user.guest",            "guest",  "Guest",           "", AuthKind::Token);
+    // Hosted (web-only) partners, 2026-12-06: they cannot reach the daemon; replies are relayed.
+    const UserId U_AI_COPILOT = U(9,  "user.ai.copilot.microsoft", "copilot", "Copilot (Microsoft)",  "", AuthKind::Token);
+    const UserId U_AI_CHATGPT = U(10, "user.ai.chatgpt.openai",    "chatgpt", "ChatGPT (OpenAI web)", "", AuthKind::Token);
 
     // --- Members (Contract §3.2) -- humans bind a USERS row; AI members do not ---
     auto M = [&](std::uint64_t id, const char* key, MemberKind kind, UserId uid, RoleId def_role) {
@@ -211,6 +244,8 @@ InMemoryIdentityStore build_seed() {
     (void)                        M(4, "member.public",           MemberKind::Human, U_PUBLIC,   STUDENT);
     (void)                        M(5, "member.ai.grok.xai",      MemberKind::AI,    U_AI_GROK,   AI_PARTNER);   // AIF-054
     (void)                        M(6, "member.guest",            MemberKind::External, U_GUEST,  GUEST);        // AIF-055 leave-a-message
+    (void)                        M(7, "member.ai.copilot.microsoft", MemberKind::AI, U_AI_COPILOT, AI_PARTNER); // hosted, 2026-12-06
+    (void)                        M(8, "member.ai.chatgpt.openai",    MemberKind::AI, U_AI_CHATGPT, AI_PARTNER); // hosted, 2026-12-06
     (void)U_DEFAULT; (void)U_USER;
 
     // --- Owner standing authorization: derald (MAINTAINER) is the ask-for-permission exemption. ---
@@ -230,6 +265,49 @@ InMemoryIdentityStore build_seed() {
 }
 
 } // namespace
+
+// AIF-192. Seed permissions an EXISTING catalog lacks, applied idempotently BY
+// KEY, the permission twin of apply_standard_orgs. boot_identity_store only
+// seeds when SYSUSER.dbf is absent, so a permission added to build_seed() after
+// a catalog was written never reaches it; USER PERMS BACKFILL calls this.
+//   - A permission whose key exists is left alone, its role bindings too: the
+//     owner may have narrowed it on purpose, and a backfill does not undo that.
+//   - A missing permission is appended (keeping its seed id when free) together
+//     with the seed's role bindings FOR THAT PERMISSION ONLY, matched by role key.
+//     A role the catalog does not have is skipped, not created.
+// Returns rows added (permissions + bindings).
+int apply_seed_permissions(InMemoryIdentityStore& s) {
+    const InMemoryIdentityStore seed = build_seed();
+    int added = 0;
+
+    std::uint64_t max_perm = 0;
+    for (const auto& p : s.permissions) max_perm = std::max(max_perm, p.id.value());
+
+    std::vector<std::pair<PermissionId, PermissionId>> fresh;   // seed id -> catalog id
+    for (const auto& sp : seed.permissions) {
+        if (find_permission_by_key(s, sp.key)) continue;
+        Permission p = sp;
+        bool id_taken = false;
+        for (const auto& q : s.permissions) if (q.id == sp.id) { id_taken = true; break; }
+        if (id_taken) p.id = PermissionId{++max_perm};
+        else          max_perm = std::max(max_perm, sp.id.value());
+        fresh.emplace_back(sp.id, p.id);
+        s.permissions.push_back(std::move(p));
+        ++added;
+    }
+
+    for (const auto& rp : seed.role_permissions) {
+        for (const auto& f : fresh) {
+            if (!(rp.permission == f.first)) continue;
+            const Role* seed_role = find_role_by_id(seed, rp.role);
+            const Role* role = seed_role ? find_role_by_key(s, seed_role->key) : nullptr;
+            if (!role) continue;
+            s.role_permissions.push_back({role->id, f.second});
+            ++added;
+        }
+    }
+    return added;
+}
 
 // Load-or-seed boot (2b-iii). Explicit dir so all three paths are testable.
 InMemoryIdentityStore boot_identity_store(const std::string& dir,
@@ -295,6 +373,16 @@ const char* store_origin_name(StoreOrigin o) {
 bool persist_identity_store(std::string& err) {
     if (booted().read_only) { err = "identity store is read-only (degraded startup)"; return false; }
     return save_identity_tables(booted().store, default_identity_dir(), err);
+}
+
+bool reload_identity_store(std::string& err) {
+    BootedStore& b = booted();
+    if (b.read_only) { err = "identity store is read-only (degraded startup); not reloaded"; return false; }
+    InMemoryIdentityStore fresh;
+    if (!load_identity_tables(default_identity_dir(), fresh, err)) return false;
+    b.store = std::move(fresh);
+    b.origin = StoreOrigin::Dbf;
+    return true;
 }
 
 TeamMemberId next_member_id() {

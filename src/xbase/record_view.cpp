@@ -8,6 +8,7 @@
 // status: supported
 
 #include "xbase.hpp"
+#include "xbase/byte_order.hpp"
 #include "textio.hpp"
 #include "xbase_64.hpp"
 #include "xbase/field_codec.hpp"
@@ -39,16 +40,16 @@ static inline bool is_x64_memo_field_fast(bool is_x64, const FieldDef& f) noexce
     return x64_memo_slot_kind(f, is_x64) == X64MemoSlotKind::ObjectId8;
 }
 
+// AIF-186 M-b: these said little-endian and were a host-order memcpy, true on
+// x86 only. Now they are: the x64 memo slot (DTX object id) is LE on every host.
 static inline std::uint64_t read_u64_le(const char* p) noexcept
 {
-    std::uint64_t v = 0;
-    std::memcpy(&v, p, sizeof(v));
-    return v;
+    return ::xbase::le::load_u64(reinterpret_cast<const unsigned char*>(p));
 }
 
 static inline void write_u64_le(char* p, std::uint64_t v) noexcept
 {
-    std::memcpy(p, &v, sizeof(v));
+    ::xbase::le::store_u64(reinterpret_cast<unsigned char*>(p), v);
 }
 
 static inline std::streampos checked_record_pos_(const DbArea& area, std::uint64_t recno64)
@@ -79,6 +80,9 @@ static inline std::streampos checked_record_pos_(const DbArea& area, std::uint64
 bool DbArea::readCurrent()
 {
     if (_crn == 0) return false;
+    // At the end-of-file position there is no record on disk to read; the
+    // buffer gotoEof() blanked IS the phantom row, so leave it and say no.
+    if (_crn64 > _rec_count64) return false;
 
     const std::streampos pos =
         checked_record_pos_(*this, static_cast<std::uint64_t>(_crn));
@@ -94,6 +98,7 @@ bool DbArea::readCurrent()
 bool DbArea::readCurrentRaw()
 {
     if (_crn == 0) return false;
+    if (_crn64 > _rec_count64) return false;   // end-of-file position
 
     const std::streampos pos =
         checked_record_pos_(*this, static_cast<std::uint64_t>(_crn));
@@ -276,6 +281,10 @@ bool DbArea::writeCurrent()
 {
     if (_read_only) return false;
     if (_crn == 0) return false;
+    // Nothing may be written at the end-of-file position: the offset is one
+    // record past the last, so a write there would grow the file behind the
+    // header's back. A caller that wants a new row appends.
+    if (_crn64 > _rec_count64) return false;
 
     storeFieldsToBuffer();
 

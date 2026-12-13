@@ -10,6 +10,8 @@
 #pragma once
 #include <string>
 #include <filesystem>
+#include <utility>
+#include <vector>
 
 namespace xbase { class DbArea; class XBaseEngine; }
 
@@ -42,7 +44,21 @@ void shell_script_pop();
 bool shell_script_active();
 bool shell_script_in_subscript();
 std::filesystem::path shell_script_current_dir();
-// Absolute paths are exact. Outside a script, bare names use SCRIPTS and
-// qualified relative paths use DATA. Inside a script, relatives use its
-// directory. A missing extension means .dts; there is no directory fallback.
+// ONE SEARCH ORDER, AT THE PROMPT AND INSIDE A SCRIPT (AIF-145 script side,
+// owner rulings S-1..S-3, 2026-12-09):
+//   - absolute path: exact;
+//   - ./ or ../ inside a script: relative to that script's folder;
+//   - other qualified relative path (has a folder part): relative to DATA;
+//   - bare name: the calling script's own folder (inside a script), then the
+//     SCRIPTS slot, then the default DATA/scripts. First existing file wins.
+// A missing extension means .dts. When a bare name exists in more than one of
+// those places the first is run and the others are reported as shadowed.
+struct ScriptResolution {
+    std::filesystem::path chosen;               // the file DO would run, or the first candidate when none exists
+    bool found = false;
+    std::string rule;                           // "absolute", "qualified (DATA)", "bare name"
+    std::vector<std::pair<std::string, std::filesystem::path>> tried;   // (rung, path) in order
+    std::vector<std::filesystem::path> shadowed;                        // other existing candidates
+};
+ScriptResolution shell_resolve_script(const std::string& token);
 std::filesystem::path shell_resolve_script_path(const std::string& token);

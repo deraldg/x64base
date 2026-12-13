@@ -149,6 +149,7 @@ set(_EXCLUDE_DIRS
   "${CMAKE_CURRENT_SOURCE_DIR}/pydottalk"
   "${CMAKE_CURRENT_SOURCE_DIR}/tests"     # avoid test mains
   "${CMAKE_CURRENT_SOURCE_DIR}/tv"        # TV isolated, not globbed
+  "${CMAKE_CURRENT_SOURCE_DIR}/cli/tui"   # orthogonal FOXTUI shell; only with DOTTALK_WITH_TV
   "${CMAKE_CURRENT_SOURCE_DIR}/gui"       # GUI isolated, not globbed
   "${CMAKE_CURRENT_SOURCE_DIR}/palette"   # palette handled explicitly
   "${CMAKE_CURRENT_SOURCE_DIR}/build"     # exclude src in src/build
@@ -284,7 +285,6 @@ endif()
 
 if (NOT DOTTALK_COMPONENT_EXTERNAL)
   list(FILTER DOTTALKPP_SOURCES EXCLUDE REGEX "/src/ext/")
-  list(FILTER DOTTALKPP_SOURCES EXCLUDE REGEX "/src/ms365/")
   list(REMOVE_ITEM DOTTALKPP_SOURCES
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_bang.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_buildvectors.cpp"
@@ -295,6 +295,10 @@ if (NOT DOTTALK_COMPONENT_EXTERNAL)
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_image_display.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_sftp.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_web.cpp"
+    "${CMAKE_SOURCE_DIR}/src/cli/cmd_moodle.cpp"
+    "${CMAKE_SOURCE_DIR}/src/cli/lms/lms_core.cpp"
+    "${CMAKE_SOURCE_DIR}/src/cli/cmd_m365.cpp"
+    "${CMAKE_SOURCE_DIR}/src/cli/cmd_canvas.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_zip.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/sys_ftp.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/sys_ssh.cpp"
@@ -467,6 +471,16 @@ endif()
 # interactive index command surface is disabled.
 find_package(unofficial-lmdb CONFIG REQUIRED)
 target_link_libraries(dottalkpp PRIVATE unofficial::lmdb::lmdb)
+
+# AIF-197 S0: cli::net::http_request (src/cli/net/http_client.cpp) backs WEB,
+# MOODLE and M365. Windows uses WinHTTP. Elsewhere libcurl is optional: found
+# -> DOTTALK_HAVE_CURL; not found -> the network verbs say "no HTTP support".
+include("${CMAKE_SOURCE_DIR}/cmake/X64baseHttpClient.cmake")
+x64base_link_http_client(dottalkpp)
+if (WIN32)
+  # AIF-197: MOODLE stores its token with DPAPI (CryptProtectData).
+  target_link_libraries(dottalkpp PRIVATE crypt32)
+endif()
 if (NOT DOTTALK_HAS_XINDEX)
   target_link_libraries(dottalkpp PRIVATE dottalk_inx_payload)
 endif()
@@ -494,6 +508,9 @@ endif()
 if (DOTTALK_WITH_TV)
   add_subdirectory(tv)
   target_link_libraries(dottalkpp PRIVATE dottalk_tvui)
+  target_sources(dottalkpp PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/cli/tui/foxpro.cpp"
+  )
 endif()
 
 # 3.1b) Windowed GUI architecture: GUI-neutral core only in this phase.
@@ -623,6 +640,31 @@ if (BUILD_TESTING AND TARGET dottalkpp)
             "-DDOTTALKPP=$<TARGET_FILE:dottalkpp>"
             "-DWORK=${CMAKE_BINARY_DIR}/test-work/sqlsel_statement_result_seam"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/sqlsel_statement_result_seam_test.cmake")
+  # AIF-186 ruling M-a: the golden bytes of every table and memo format.
+  add_test(NAME dottalkpp_format_golden_bytes_tables_test
+    COMMAND "${CMAKE_COMMAND}"
+            "-DDOTTALKPP=$<TARGET_FILE:dottalkpp>"
+            "-DWORK=${CMAKE_BINARY_DIR}/test-work/format_golden_bytes_tables"
+            "-DFIXTURES=${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/golden_formats"
+            "-DSET=tables"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/format_golden_bytes_test.cmake")
+  if (NOT DOTTALK_INDEX_MODE STREQUAL "NONE")
+  # AIF-186 ruling M-a: the golden bytes of the INX, CNX and CDX containers.
+  add_test(NAME dottalkpp_format_golden_bytes_indexes_test
+    COMMAND "${CMAKE_COMMAND}"
+            "-DDOTTALKPP=$<TARGET_FILE:dottalkpp>"
+            "-DWORK=${CMAKE_BINARY_DIR}/test-work/format_golden_bytes_indexes"
+            "-DFIXTURES=${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/golden_formats"
+            "-DSET=indexes"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/format_golden_bytes_test.cmake")
+    # AIF-186 (owner "yes" 2026-12-09): LMDB KEY_FORMAT 3 -- equal keys in
+    # record order, the LMDB_HOST stamp, and the two refusals.
+    add_test(NAME dottalkpp_lmdb_key_format_test
+      COMMAND "${CMAKE_COMMAND}"
+              "-DDOTTALKPP=$<TARGET_FILE:dottalkpp>"
+              "-DWORK=${CMAKE_BINARY_DIR}/test-work/lmdb_key_format"
+              -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/lmdb_key_format_test.cmake")
+  endif()
   # The two index tests below need an index engine: the portable core presets
   # build with DOTTALK_INDEX_MODE NONE, where INX/CNX maintenance is not compiled.
   if (NOT DOTTALK_INDEX_MODE STREQUAL "NONE")
@@ -638,7 +680,28 @@ if (BUILD_TESTING AND TARGET dottalkpp)
             "-DDOTTALKPP=$<TARGET_FILE:dottalkpp>"
             "-DWORK=${CMAKE_BINARY_DIR}/test-work/cnx_every_tag"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/cnx_every_tag_test.cmake")
+  # DEV-43: CNX on the vdisk (F7), ADDTAG on a built container (F8), keyed SEEK (s9).
+  add_test(NAME dottalkpp_cnx_dev43_test
+    COMMAND "${CMAKE_COMMAND}"
+            "-DDOTTALKPP=$<TARGET_FILE:dottalkpp>"
+            "-DWORK=${CMAKE_BINARY_DIR}/test-work/cnx_dev43"
+            "-DSCRIPTS=${CMAKE_SOURCE_DIR}/dottalkpp/data/scripts"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/cnx_dev43_regressions_test.cmake")
   endif()
+  # AIF-192: TALK with no model server fails cleanly, refuses cloud models,
+  # and leaves SET TALK alone. Needs no AI on the build host.
+  add_test(NAME dottalkpp_talk_mode_test
+    COMMAND "${CMAKE_COMMAND}"
+            "-DDOTTALKPP=$<TARGET_FILE:dottalkpp>"
+            "-DWORK=${CMAKE_BINARY_DIR}/test-work/talk_mode"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/talk_mode_test.cmake")
+  # AIF-195 C2: the CONCH client answers cleanly with no BBS daemon, finds the
+  # member's token file and never prints the token. Needs no daemon.
+  add_test(NAME dottalkpp_conch_cli_test
+    COMMAND "${CMAKE_COMMAND}"
+            "-DDOTTALKPP=$<TARGET_FILE:dottalkpp>"
+            "-DWORK=${CMAKE_BINARY_DIR}/test-work/conch_cli"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/conch_cli_test.cmake")
 endif()
 
 # AIF-177 WM-3 drift gate. The ODBC driver (bindings/odbc) is its own CMake
@@ -682,11 +745,112 @@ if (BUILD_TESTING AND TARGET xbase)
     # AIF-177 WM-11: journal replay mints a SQL-inserted row's keys
     # (row_key_plan.cpp, which reads the unique registry).
     ${CMAKE_CURRENT_SOURCE_DIR}/cli/row_key_plan.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/cli/unique_registry.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/unique_registry.cpp
+    # AIF-184 P4: unique_registry.cpp asks the table's database for its
+    # UNIQUE fields (rules::unique_fields_for_area, rule_catalog.cpp).
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/rule_catalog.cpp)
   target_link_libraries(dottalkpp_table_state_store_test PRIVATE xbase memo)
   target_include_directories(dottalkpp_table_state_store_test PRIVATE
     ${CMAKE_SOURCE_DIR}/include
     ${CMAKE_SOURCE_DIR}/src
     ${CMAKE_SOURCE_DIR}/src/cli)
   add_test(NAME dottalkpp_table_state_store_test COMMAND dottalkpp_table_state_store_test)
+endif()
+# AIF-197 S0: the shared HTTP client's portable half (URL cracking with the
+# query string kept, loopback test, credential redaction). No network unless
+# DOTTALK_HTTP_TEST_URL is set.
+if (BUILD_TESTING)
+  add_executable(dottalkpp_http_client_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_http_client.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/net/http_client.cpp)
+  target_include_directories(dottalkpp_http_client_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+  target_compile_features(dottalkpp_http_client_test PRIVATE cxx_std_17)
+  x64base_link_http_client(dottalkpp_http_client_test)
+  add_test(NAME dottalkpp_http_client_test COMMAND dottalkpp_http_client_test)
+  # AIF-199 S1: offline checks of the M365 sign-in helper (no network, msal mocked;
+  # the cache tests skip when msal-extensions is not installed).
+  if (DOTTALK_COMPONENT_EXTERNAL)
+    find_package(Python3 COMPONENTS Interpreter)
+    if (Python3_Interpreter_FOUND)
+      add_test(NAME m365_token_helper_test
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/dottalkpp/tools/m365/test_m365_token.py)
+    endif()
+  endif()
+endif()
+# AIF-186 (rulings M-a2, M-b): the generated on-disk format codecs.
+#   *_codec_dbf_header_test : byte literals, so it proves little-endian output
+#                             on ANY host (x86 now, s390x under QEMU later).
+#   *_format_spec_drift_test: the checked-in generated codecs and format docs
+#                             match what the specs generate today.
+if (BUILD_TESTING)
+  add_executable(dottalkpp_format_codec_dbf_header_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_format_codec_dbf_header.cpp)
+  target_include_directories(dottalkpp_format_codec_dbf_header_test PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_compile_features(dottalkpp_format_codec_dbf_header_test PRIVATE cxx_std_20)
+  add_test(NAME dottalkpp_format_codec_dbf_header_test
+           COMMAND dottalkpp_format_codec_dbf_header_test)
+  # The x64 header extension and field metadata (endian/x64-header).
+  add_executable(dottalkpp_format_codec_x64_header_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_format_codec_x64_header.cpp)
+  target_include_directories(dottalkpp_format_codec_x64_header_test PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_compile_features(dottalkpp_format_codec_x64_header_test PRIVATE cxx_std_20)
+  add_test(NAME dottalkpp_format_codec_x64_header_test
+           COMMAND dottalkpp_format_codec_x64_header_test)
+  # The DTX memo store (endian/x64-memo).
+  add_executable(dottalkpp_format_codec_dtx_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_format_codec_dtx.cpp)
+  target_include_directories(dottalkpp_format_codec_dtx_test PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_compile_features(dottalkpp_format_codec_dtx_test PRIVATE cxx_std_20)
+  add_test(NAME dottalkpp_format_codec_dtx_test
+           COMMAND dottalkpp_format_codec_dtx_test)
+  # The house CDX container (endian/cdx-house).
+  add_executable(dottalkpp_format_codec_cdx_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_format_codec_cdx.cpp)
+  target_include_directories(dottalkpp_format_codec_cdx_test PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_compile_features(dottalkpp_format_codec_cdx_test PRIVATE cxx_std_20)
+  add_test(NAME dottalkpp_format_codec_cdx_test
+           COMMAND dottalkpp_format_codec_cdx_test)
+  # The house CNX container (endian/cnx-house).
+  add_executable(dottalkpp_format_codec_cnx_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_format_codec_cnx.cpp)
+  target_include_directories(dottalkpp_format_codec_cnx_test PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_compile_features(dottalkpp_format_codec_cnx_test PRIVATE cxx_std_20)
+  add_test(NAME dottalkpp_format_codec_cnx_test
+           COMMAND dottalkpp_format_codec_cnx_test)
+
+  find_package(Python3 COMPONENTS Interpreter REQUIRED)
+  add_test(NAME dottalkpp_format_spec_drift_test
+           COMMAND "${Python3_EXECUTABLE}"
+                   "${CMAKE_SOURCE_DIR}/tools/formats/gen_format_codecs.py"
+                   --check --root "${CMAKE_SOURCE_DIR}")
+endif()
+# ---- Demos (AIF-173, option C ruled 2026-12-09) ----
+# One CTest per narrated demo in dottalkpp/data/scripts/demos. The runner
+# replays the demo and compares it with its golden transcript. It reports
+# CURRENT or DRIFTED, not PASS: a demo asserts nothing, and its paired
+# regression specs are the evidence. Label "demo" keeps these apart from
+# the curated regression count.
+# The runner uses the STAGED runtime exe (dottalkpp/bin, beside its .ini),
+# not $<TARGET_FILE:dottalkpp>, because a bare build exe has no .ini and
+# resolves the data root as data/data. Stage with build.ps1 or datarun.ps1
+# before ctest -L demo.
+if (BUILD_TESTING AND TARGET dottalkpp)
+  find_package(Python3 COMPONENTS Interpreter REQUIRED)
+  file(GLOB _dottalk_demo_scripts CONFIGURE_DEPENDS
+    "${CMAKE_SOURCE_DIR}/dottalkpp/data/scripts/demos/*.dts")
+  foreach(_demo IN LISTS _dottalk_demo_scripts)
+    get_filename_component(_demo_name "${_demo}" NAME_WE)
+    add_test(
+      NAME dottalkpp_demo_${_demo_name}
+      COMMAND "${Python3_EXECUTABLE}"
+              "${CMAKE_SOURCE_DIR}/tools/demos/run_demo.py"
+              ${_demo_name}
+    )
+    set_tests_properties(dottalkpp_demo_${_demo_name} PROPERTIES LABELS "demo")
+  endforeach()
 endif()

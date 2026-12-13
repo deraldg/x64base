@@ -1,0 +1,57 @@
+{
+  "spec": "dtx",
+  "version": 1,
+  "title": "DTX memo store: file header and object header",
+  "header": "memo/dtx_format.hpp",
+  "namespace": "dottalk::memo::dtx",
+  "byte_order": "little",
+  "ruling": "AIF-186 M-b: every on-disk integer is little-endian, on every host.",
+  "notes": [
+    "A DTX file is the memo store of an x64 table. It opens with a 4096-byte DtxHeader (magic DTX1). Objects follow from first_object_offset, each a 56-byte DtxObjectHeader (tag OBJ1) followed by payload_bytes of payload, aligned to object_align.",
+    "A memo field in an x64 record is an 8-byte little-endian object id (the M(8) slot); it names a DtxObjectHeader by object_id. The slot is read and written by xbase::le, not by this codec.",
+    "The tools tools/memo/dtxread.py and tools/odbc_inspect/dtx_objects.py read the same bytes with explicit little-endian unpacking."
+  ],
+  "records": [
+    {
+      "name": "DtxHeader",
+      "size": 4096,
+      "doc": "File header at offset 0.",
+      "fields": [
+        {"name": "magic",               "offset": 0,  "kind": "char", "count": 4, "doc": "\"DTX1\"."},
+        {"name": "version_major",       "offset": 4,  "kind": "u16", "doc": "1."},
+        {"name": "version_minor",       "offset": 6,  "kind": "u16", "doc": "0."},
+        {"name": "header_bytes",        "offset": 8,  "kind": "u32", "doc": "4096."},
+        {"name": "object_align",        "offset": 12, "kind": "u32", "doc": "16."},
+        {"name": "file_flags",          "offset": 16, "kind": "u32", "doc": "FileFlags bitmask."},
+        {"name": "next_object_id",      "offset": 20, "kind": "u64", "doc": "Next id to allocate; the first is 1."},
+        {"name": "object_count_live",   "offset": 28, "kind": "u64", "doc": "Advisory."},
+        {"name": "object_count_dead",   "offset": 36, "kind": "u64", "doc": "Advisory."},
+        {"name": "first_object_offset", "offset": 44, "kind": "u64", "doc": "Normally 4096."},
+        {"name": "append_offset",       "offset": 52, "kind": "u64", "doc": "Next append position."},
+        {"name": "reserved_root1",      "offset": 60, "kind": "u64", "doc": "Reserved (index/map root)."},
+        {"name": "reserved_root2",      "offset": 68, "kind": "u64", "doc": "Reserved (free-list root)."},
+        {"name": "reserved_root3",      "offset": 76, "kind": "u64", "doc": "Reserved (metadata root)."},
+        {"name": "header_crc32",        "offset": 84, "kind": "u32", "doc": "Optional; 0 if unused in v1."},
+        {"name": "reserved32",          "offset": 88, "kind": "u32"},
+        {"name": "reserved",            "offset": 92, "kind": "u8", "count": 4004, "doc": "Pad to 4096 bytes."}
+      ]
+    },
+    {
+      "name": "DtxObjectHeader",
+      "size": 56,
+      "doc": "Precedes every object's payload.",
+      "fields": [
+        {"name": "tag",                 "offset": 0,  "kind": "char", "count": 4, "doc": "\"OBJ1\"."},
+        {"name": "state",               "offset": 4,  "kind": "u16", "doc": "ObjectState."},
+        {"name": "kind",                "offset": 6,  "kind": "u16", "doc": "PayloadKind."},
+        {"name": "object_id",           "offset": 8,  "kind": "u64", "doc": "Stable object id."},
+        {"name": "payload_bytes",       "offset": 16, "kind": "u64", "doc": "Payload length in bytes."},
+        {"name": "logical_bytes",       "offset": 24, "kind": "u64", "doc": "Optional logical text length."},
+        {"name": "payload_crc32",       "offset": 32, "kind": "u32", "doc": "Optional; 0 if unused."},
+        {"name": "reserved32",          "offset": 36, "kind": "u32"},
+        {"name": "previous_version_of", "offset": 40, "kind": "u64", "doc": "0 if none."},
+        {"name": "reserved64",          "offset": 48, "kind": "u64"}
+      ]
+    }
+  ]
+}

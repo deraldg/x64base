@@ -28,9 +28,9 @@ STOP_ON_ERROR OFF
 
 * --- Own environment: scratch flavor = SANDBOX (writable). No WORKSPACE CLOSE:
 * --- CREATE opens its own area; we ERASE the table at the end. ---
-SET PATH DBF DBF/SANDBOX
-SET PATH INDEXES INDEXES/SANDBOX
-SET PATH LMDB LMDB/SANDBOX
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
 
 FORMULA "INDEX-TXN-MAINTENANCE-REGRESSION-BEGIN"
 

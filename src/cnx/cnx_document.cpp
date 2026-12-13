@@ -1,9 +1,9 @@
 // @dottalk.file v1
 // subsystem: cnx
 // layer: helper
-// owns: 
+// owns: the in-memory CNX document: tags and their RUN1 recno permutations (DEV-43)
 // project: project.x64base.runtime
-// lane: 
+// lane: XIDX-TXN-02
 // owner: member.derald
 // status: supported
 

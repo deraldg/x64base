@@ -2,6 +2,165 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
+## 0.3.5 nolmdb and lmdb -- 2026-12-11 (tags `odbc-v0.3.5-nolmdb`, `odbc-v0.3.5-lmdb`)
+
+Owner go 2026-12-11 PT ("go", thread "Build an SAP-style ERP test schema"),
+after the TPC-C-derived run found the 0.3.4-era driver about 17,000 times
+slower than the CLI on a two-table join.
+
+**Changed: the SQL core catches up with the CLI's SQLSEL (speed only, same
+rows).** The driver compiles the CLI's SQLSEL (`cmake/X64baseSqlselCore.cmake`),
+so a rebuild carries every SQLSEL change since 0.3.4 (7d2566031). They change
+how fast a query runs, not what it returns:
+
+- joins: hash buckets for equality joins, join-source rows read once in blocks
+  decoding only named fields, single-table WHERE conditions applied before the
+  join (two-table and multi-table, ahead of LEFT stages too), OR-implied
+  filters, multi-join rows kept as row ids, only the columns the statement
+  names, composite hash keys, and the leading INNER stages joined smallest
+  filtered table first (be8b1b29, 2f5e7a0b, 979c6787, 23460963, ed890551);
+- single-table scans and aggregates faster, hash grouping, streaming SUM/COUNT/AVG
+  (3eede403, ed890551);
+- ORDER BY: several keys, typed comparison (a C column sorts as text, so '10'
+  sorts before '9'), ordinals and select-list aliases, Top-N under LIMIT
+  (018476af). That is a visible change for a query that sorted a numeric-looking
+  C column: 0.3.4 compared such text as numbers.
+
+Measured before the rebuild (Grimwood, TPC-C-derived Stock-Level, a join of
+order_line and stock, 30,080 x 1,000 rows): 0.3.4-era driver 1,364 s per
+transaction; the CLI's SQLSEL 0.08 s.
+
+
+**Changed (lmdb flavor): LMDB indexes move to key format 3 -- REBUILD ONCE.**
+Owner ruling 2026-12-09 (AIF-186). Records with equal keys now come back in
+record order; before, the record number at the end of each LMDB key was
+little-endian, so a tag walked 256 before 1 (measured: 301, 256, 1, 257, 2 ...
+ending on 255). The record number is now big-endian, the sidecar says
+`KEY_FORMAT=3` and `LMDB_HOST=le64` (the machine that built it), and a container
+in an older format, or from another kind of machine, is refused with "run
+BUILDLMDB". **Upgrade step on every machine (Grimwood, the Surface) and for
+both the CLI and this driver:** open each table with an LMDB index in the new
+CLI and run `BUILDLMDB YES` once. An OLDER binary -- including an installed
+0.3.x driver -- refuses a format-3 index with "needs a rebuild: rows were
+recovered without index maintenance" (that is the guard, not a crash
+recovery); do not run old and new binaries against the same data. If an old
+binary's BUILDLMDB runs, it rebuilds the index in the old format, and the new
+binary then refuses until rebuilt again. The nolmdb flavor does not read LMDB
+and is unaffected. Test `dottalkpp_lmdb_key_format_test`.
+
+**Changed: extra decimals round, with a warning.** Owner ruling 2026-12-09.
+A number written with more decimals than its N or F field holds is rounded
+half away from zero, the same rule as the CLI (engine 2179d6054), instead of
+being refused `22003`. The statement returns `SQL_SUCCESS_WITH_INFO` with
+SQLSTATE `01S07` ("Fractional truncation") naming the column, once per column
+per statement. A value with exactly the field's decimals (or only trailing
+zeros past them) stays plain `SQL_SUCCESS`. Probes `write.decimals-over`,
+`write.decimals-exact`, `write.decimals-exact-insert`. CLI `REPLACE` is
+unchanged; CLI `SQLSEL` rounds as before and records the warning but prints
+no warning unless `SET VERBOSE` is ON (default OFF), so script output is
+unchanged; with it ON the note prints once per rounded column (Derald
+ruling 2026-12-09).
+
+**Fixed: `SQL_MULT_RESULT_SETS` answers `N`.** It answered `Y`, but stacked
+statements are refused and `SQLMoreResults` is not exported: one statement and
+one result set per call. Probe `info.mult-result-sets`.
+
+**Verified** on Windows x64 (Grimwood), MSVC Release, both flavors built from
+development 0fdddb6ac, 2026-12-11 PT: `REGRESSION RUN ODBC_DRIVER` verdict PASS,
+nolmdb 240 PASS, lmdb 248 PASS, 4 expected-red each, 0 FAIL
+(`ODBC_INSPECTION_20261211-043734.md`, `ODBC_INSPECTION_20261211-043933.md`);
+driver CTest 5/5; Cascade ERP 43 row counts equal to the SQLite carrier, GL
+debit = credit = 14,794.75.
+
+**Installed-driver check (TPC-C-derived, not a TPC result):** the mini
+warehouse (1 terminal, 200 transactions, no think times) through the installed
+0.3.5 lmdb driver: replay against SQLite 0 output differences, 0 tables differ,
+PASS. 64.6 new orders per minute (TPC-C-derived), against 1.2 with the
+0.3.4-era driver on the same run; Stock-Level 61 ms per transaction (was
+1,364 s), New-Order 471 ms, Payment 164 ms, Delivery 3.96 s.
+
+## 0.3.4 nolmdb and lmdb -- 2026-12-07 (tags `odbc-v0.3.4-nolmdb`, `odbc-v0.3.4-lmdb`)
+
+**Fixed: DBeaver could not read any rows.** DBeaver Enterprise's JDBC-ODBC
+bridge reads every row with `SQLFetchScroll(SQL_FETCH_NEXT)` and never calls
+`SQLFetch`. The driver did not export `SQLFetchScroll`, and the Windows Driver
+Manager does not stand in `SQLFetch` for an ODBC 3 driver, so every result set
+failed `IM001` "Driver does not support this function" on its first row (seen
+when expanding Tables). `SQLFetchScroll` is now exported and advertised:
+`SQL_FETCH_NEXT` is exactly `SQLFetch` (one-row rowset, `ROWS_FETCHED_PTR` and
+`ROW_STATUS_PTR` filled); any other orientation is `HY106`, and the cursor stays
+usable.
+
+**New: empty catalog answers.** `SQLForeignKeysW`, `SQLProceduresW` and
+`SQLProcedureColumnsW` return the standard ODBC 3 result sets (14, 8 and 19
+columns), always empty: x64base declares no foreign keys and has no stored
+procedures. DBeaver calls them for the ER diagram, a table's Foreign Keys tab
+and the Procedures node.
+
+**Unchanged, open:** no `ConfigDSN` (so `Add-OdbcDsn` fails with installer
+error 6; create a DSN in the registry, manual section 3); a non-empty `UID` or
+`PWD` is still refused (DBeaver sends what is typed in its user and password
+boxes; leave them empty).
+
+**Verified** on Windows x64, MSVC Release, both flavors built: driver CTest 5/5
+nolmdb and 5/5 lmdb; inspection nolmdb 222 PASS, lmdb 230 PASS (no new probes
+yet); `check_odbc_surface` 45 exported / defined / advertised, 0 FAIL, 0
+REVIEW; a Driver Manager probe over the Cascade ERP sample through
+`SQLFetchScroll` (SQLTables 60 rows; Items 18, Customers 6, GL_Journal 20,
+GL_Accounts 12; debit = credit = 14,794.75; HY106 on SQL_FETCH_FIRST; the
+three catalog functions empty with 14/8/19 columns).
+
+**Regression (2026-12-07, after the fix):** the new `REGRESSION RUN ODBC_DRIVER` runs the inspection matrix for both flavors and grades one summary. It PASSED: nolmdb 237 PASS, lmdb 245 PASS, 0 FAIL (`tools/odbc_inspect/reports/ODBC_INSPECTION_20261207-194254.md`, `ODBC_INSPECTION_20261207-194405.md`), with new probes for `SQLFetchScroll` (NEXT, `ROWS_FETCHED_PTR`, HY106 on FIRST and PRIOR), the three empty catalog sets (column names checked), and the Cascade ERP (43 row counts equal to the SQLite carrier, GL debit = credit = 14,794.75). `SQL_DRIVER_VER` answers `00.03.0004 nolmdb` or `00.03.0004 lmdb`.
+
+## 0.3.3 nolmdb and lmdb -- 2026-12-07 (tags `odbc-v0.3.3-nolmdb`, `odbc-v0.3.3-lmdb`)
+
+**Fixed: SQL Server linked server, four-part names (Msg 7356).** A query such
+as `SELECT COUNT(*) FROM CASCADE_X64...CASCADE_Items` failed with "supplied
+inconsistent metadata for a column ... DBCOLUMNFLAGS_ISNULLABLE of 0 at compile
+time and 32 at run time". The driver reported every field not declared NULL as
+SQL_NULLABLE_UNKNOWN. MSDASQL, the OLE DB provider SQL Server uses for ODBC,
+reads that as "not nullable" from SQLColumns and as "nullable" from
+SQLDescribeCol, and SQL Server refuses the difference. SQLColumns,
+SQLDescribeCol and SQLColAttribute now share one answer: every table field is
+SQL_NULLABLE, with IS_NULLABLE `YES`. A blank N or F reads as NULL, and a
+blank D or L can (D1, attribute 12001). C, M and the other types never read as
+NULL, but SQL_NO_NULLS for them made Access mark every linked text field
+Required (measured over DAO on CASCADE_Items), so they are reported nullable as
+well. Writing NULL into a field not declared NULL is still refused `23000`.
+Columns of a catalog result set (SQLTables, SQLColumns...) now say exactly
+whether they can be NULL. OPENQUERY was not affected.
+
+**Fixed: four-part names that return rows (Msg 7320).** SQL Server writes
+the remote query for a row query as `SELECT Tbl1002.Journal_ID Col1005, ...
+FROM CASCADE_GL_Journal Tbl1002 ORDER BY Col1005 ASC`: a column alias without
+`AS`, and a column qualified by the table alias. SQLSEL refused both. Owner
+ruling 2026-12-07 (option A): SQLSEL now accepts a select-list alias without
+`AS`, as SQL-92 allows, in the driver and in the CLI alike, and ORDER BY can
+name it. Over one table, a column qualified by that table's alias or name
+resolves too; any other qualifier is still refused. An item is read as
+`<expr> <alias>` only when the word after the expression is an identifier and
+not a keyword (`x IS NULL`, `NOT y` and `a + b` are unchanged).
+
+**Not a driver fault: `sp_columns_ex` returns no rows.** SQL Server's
+`sp_columns_ex` joins the provider's column list to its type list on
+`BEST_MATCH = 1`, and MSDASQL leaves BEST_MATCH empty for every type of every
+ODBC driver (measured with this driver, ODBC Driver 17 for SQL Server and the
+Access dBASE driver). Use `sp_describe_first_result_set` over OPENQUERY to see
+the columns, as shown in `docs/manuals/user/odbc.md`, section 3.
+
+**Verified** on Windows x64, MSVC Release: inspection nolmdb 222 PASS
+(`tools/odbc_inspect/reports/ODBC_INSPECTION_20261207-125952.md`), lmdb 230
+PASS (`ODBC_INSPECTION_20261207-130106.md`), each with driver CTest (a new
+nullability assertion), seven new `catalog.nullability-*` probes that require
+the three calls to agree for every column, and seven new `select.alias-*`
+probes for the alias forms SQL Server sends. The 13 SQLSEL and SQL-mode
+regression specs (SQLSEL_SELECT_V1 ... SQLSEL_BUFFER_VIS, SQLMODE_SMOKE) PASS
+on the CLI; dual_build_check PASS on Windows and WSL. Access 16 (64-bit) over
+DAO: CASCADE_Items links with no field Required, as in 0.3.2. SQL Server 2022
+Developer, temporary linked server on the dev build (nullability fix, before
+the alias fix): four-part `COUNT(*)` on Items, Customers, GL_Journal and
+GL_Accounts returns 18, 6, 20 and 12, no 7356.
+
 ## 0.3.2 nolmdb and lmdb -- 2026-12-06 (tags `odbc-v0.3.2-nolmdb`, `odbc-v0.3.2-lmdb`)
 
 **Fixed: a blank number reads as NULL.** A blank N or F field (an xBase
@@ -243,7 +402,9 @@ SQL-text BEGIN/COMMIT/ROLLBACK. UPDATE or DELETE without WHERE.
   date column is refused `22007` instead.)
 - Datetime (T) columns can be written but not yet read.
 - Field names STATUS, STATE, PRICE, AMOUNT, BALANCE, GPA, AGE and DRIVER_AGE
-  carry engine-wide value rules (`23000`).
+  carry engine-wide value rules (`23000`). (Engine change 2026-12-09, AIF-184
+  P5: these hidden rules are retired; a field has a rule only when its own
+  database binds one. A driver built from that engine or later behaves so.)
 - The copy of the driver Excel loads (`C:\ProgramData\x64base\odbc`) is not
   updated by a build; copy the new DLL there from an elevated shell with
   Excel closed.

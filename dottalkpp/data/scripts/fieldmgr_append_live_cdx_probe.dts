@@ -59,8 +59,8 @@
 * refuses to overwrite -- finds clean ground on a re-run.
 * ===========================================================================
 
-SETPATH DBF DBF/SANDBOX
-SETPATH INDEXES INDEXES/SANDBOX
+SETPATH DBF dbf/sandbox
+SETPATH INDEXES indexes/sandbox
 
 ERASE FMIDX CONFIRM
 

@@ -1,3 +1,13 @@
+* @dottalk.file v1
+* subsystem: bbs
+* layer: test
+* owns: the in-engine BBS command-surface smoke (BOARDS, READ, POST round-trip)
+* project: project.x64base.runtime
+* lane: AIF-052
+* owner: member.derald
+* status: candidate
+* entry: REGRESSION RUN BBS_LANE
+* invoked_by: src/cli/cmd_regression.cpp (kRegressionSpecs row BBS_LANE, explicit run)
 * bbs_lane_regression.dts
 * AI-BBS command-surface smoke (AIF-052/054/055).
 *

@@ -1,0 +1,56 @@
+* ============================================================================
+* idx_runlog_regression.dts  --  regression IDXRUNLOG (2026-12-08)
+*
+* EVERY IDX ON APPENDS ONE ROW TO THE RUN LOG, AND SQLSEL CAN READ IT.
+*
+* IDXRUNS (x64) lives under <DBF_X64>/edu by default. This spec points it at
+* the sandbox with IDX LOG TO, so it never writes the real log, builds two
+* tags (BUBBLE ASC, STD DESC) over the 5-row MIX input, then reads the rows
+* back through SQLSEL. Graded by RegressionValidator::IdxRunLogV1:
+*   - the two SQLSEL rows exactly (algorithm, n, compares/swaps for BUBBLE
+*     -- 9 and 4 -- moves, field, type, direction, tag). STD's compares vary
+*     by compiler, so the STD row is matched with its compares masked;
+*   - IRL_ markers: the stamp is UTC (20 chars ending Z), TBL names IDXRL,
+*     IDX LOG OFF stops the append, and IDX LOG TO DEFAULT restores the path.
+* Self-erasing: the sandbox log and IDXRL are erased at both ends.
+* Explicit-run until soaked.
+* ============================================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+CLOSE ALL
+ERASE IDXRL CONFIRM
+ERASE dbf/sandbox/idxrunlog/IDXRUNS CONFIRM
+IDX DROP ALL
+IDX LOG ON
+IDX LOG TO dbf/sandbox/idxrunlog
+FORMULA "IDX-RUNLOG-BEGIN"
+CREATE X64 IDXRL (RID N(4), MIX C(4))
+APPEND
+REPLACE MIX WITH "C"
+APPEND
+REPLACE MIX WITH "A"
+APPEND
+REPLACE MIX WITH "E"
+APPEND
+REPLACE MIX WITH "B"
+APPEND
+REPLACE MIX WITH "D"
+IDX ON MIX TAG RL_BUBBLE SORT BUBBLE
+IDX ON MIX TAG RL_STD SORT STD DESC
+IDX LOG OFF
+IDX ON MIX TAG RL_OFF SORT BUBBLE
+IDX LOG ON
+CLOSE ALL
+USE dbf/sandbox/idxrunlog/IDXRUNS
+SQLSEL SELECT ALGO, RECS, COMPARES, SWAPS, MOVES, FIELD, FTYPE, DIRECTION, TAG FROM IDXRUNS
+GO TOP
+? "IRL_T1_stamp_is_utc:" + (LEN(ALLTRIM(RUN_AT)) = 20 .AND. RIGHT(ALLTRIM(RUN_AT), 1) = "Z")
+? "IRL_T2_tbl_names_table:" + (AT("IDXRL", UPPER(TBL)) > 0)
+? "IRL_T3_log_off_appended_nothing:" + (RECCOUNT() = 2)
+CLOSE ALL
+IDX LOG TO DEFAULT
+IDX LOG
+FORMULA "IDX-RUNLOG-END"
+IDX DROP ALL
+ERASE dbf/sandbox/idxrunlog/IDXRUNS CONFIRM
+ERASE IDXRL CONFIRM

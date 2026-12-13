@@ -317,6 +317,15 @@ int run_probe(const std::vector<std::string>& args,
         command += " < " + quote_for_shell(bodyPath.string());
     }
 
+#ifdef _WIN32
+    // std::system runs `cmd /c <command>`. When the line starts with a quote and
+    // holds more than two, cmd strips the first and the last quote, mangling the
+    // quoted python path ("The filename, directory name, or volume label syntax
+    // is incorrect.", probe exit 1). Measured 2026-12-09 on Grimwood, owner's
+    // first SMTP SEND. One extra pair of outer quotes is what cmd strips instead.
+    command = "\"" + command + "\"";
+#endif
+
     return std::system(command.c_str());
 }
 

@@ -23,9 +23,9 @@
 //
 // usage:
 //   COPY USAGE
-//   COPY TO <DBFNAME> [WITH SIDECARS] [OVERWRITE]
-//   COPY TO <DBFNAME> AS <MSDOS|DBASE|FOX26|FOXPRO|VFP|X64> [KEY DROP] [OVERWRITE]
-//   COPY TO <DBFNAME> AS X64 VECTOR [KEY DROP] [OVERWRITE]
+//   COPY TO <DBFNAME> [WITH SIDECARS] [WITHOUT RULES] [OVERWRITE]
+//   COPY TO <DBFNAME> AS <MSDOS|DBASE|FOX26|FOXPRO|VFP|X64> [KEY DROP] [WITHOUT RULES] [OVERWRITE]
+//   COPY TO <DBFNAME> AS X64 VECTOR [KEY DROP] [WITHOUT RULES] [OVERWRITE]
 //   COPY FILE <SRC> TO <DST> [OVERWRITE]
 //   COPY MEMO <FIELD> TO <FILE> [RAW] [OVERWRITE]   (FoxPro/VFP .fpt; G unwraps)
 //   COPY TABLE TO <WS> [WITH INDEXES] [OVERWRITE]
@@ -48,6 +48,9 @@
 // notes:
 //   COPY USAGE prints usage and does not require an open table.
 //   COPY TO requires an open table.
+//   COPY TO carries the table's memo store (.dtx/.fpt/.dbt) every time, with or
+//   without WITH SIDECARS (2026-12-08); COPY TO AS X64 from an x64 table does
+//   too. Without it the copy's memo fields read empty.
 //   COPY FILE does not require an open table.
 //   COPY TABLE DEFAULTS THE STEM, FROM AND TO INDEPENDENTLY. An omitted
 //   <STEM> is the table open in the CURRENT work area; an omitted FROM or
@@ -78,8 +81,8 @@
 //   only authority available for it. Each run prints [slots] or [stamp]
 //   per side, and a stamp that disagrees with the slots is reported.
 //   COPY TABLE MOVES COMPANIONS AND INDEXES FROM DIFFERENT ROOTS, which is
-//   the whole reason it exists. A memo (.dbt/.fpt) sits BESIDE the table
-//   under DBFROOT; an index container (.cdx/.cdx.meta/.cnx/.inx/.dtx, and
+//   the whole reason it exists. A memo (.dbt/.fpt/.dtx) sits BESIDE the table
+//   under DBFROOT; an index container (.cdx/.cdx.meta/.cnx/.inx, and
 //   the .cdx.d environment) sits under IDXROOT. WITH SIDECARS cannot do
 //   this -- it builds every candidate from the source table's own
 //   directory -- so the two flags are not interchangeable.
@@ -122,6 +125,13 @@
 //     so a source holding one REFUSES before anything is written, naming
 //     each field and its NULL count; a nullable source holding none copies,
 //     with a note that the declaration is dropped.
+//   FIELD RULES TRAVEL (AIF-184 P4, 2026-12-08). COPY TO and COPY TO ... AS
+//     carry the source table's rule bindings (UNIQUE flag included) into the
+//     destination database's catalog under the new table name, copying in any
+//     named rule the destination cannot see (ORIGIN names its source), and
+//     report it in one line. A copy that would land in no database is REFUSED
+//     before anything is written unless WITHOUT RULES is given. A database
+//     whose rules are still text files is never written implicitly.
 //   Binary COPY TO takes exactly one destination token; a stray token after
 //     it REFUSES (corrected 2026-09-23: COPY TO <name> VECTOR without AS X64
 //     used to fall through to a silent binary copy).
@@ -129,7 +139,8 @@
 // refuses:
 //   VECTOR without AS X64 (any position), stray tokens after the binary
 //   destination, unknown flavors, key-carrying source into a keyless target
-//   without KEY DROP, a NULL cell into an MSDOS/DBASE/FOX26 target.
+//   without KEY DROP, a NULL cell into an MSDOS/DBASE/FOX26 target, a copy
+//   into no database while the source has field rules, without WITHOUT RULES.
 //
 // risk:
 //   writes_filesystem: yes
@@ -161,7 +172,11 @@
 #include "xbase_cli.hpp"
 #include "xbase/field_name_policy.hpp"
 #include "cli/command_output.hpp"
+#include "cli/field_store_validation.hpp"
 #include "cli/cmd_copy_memo.hpp"
+#include "cli/memo_store_carry.hpp" // the memo store travels with the table
+#include "cli/rule_catalog.hpp"       // AIF-184 P4: the rules travel with it too
+#include "cli/rule_catalog_write.hpp"
 #include "xbase/workspace_membership.hpp"
 #include "xbase/ramfs.hpp"
 #include "cli/cmd_setpath.hpp"
@@ -267,6 +282,10 @@ static bool exists_file(const std::filesystem::path& p) {
     return std::filesystem::exists(p, ec) && !ec;
 }
 
+// The memo store travels with the table: dottalk::tablefiles::carry_memo_store
+// in include/cli/memo_store_carry.hpp (2026-12-08), shared with SORT TO.
+using dottalk::tablefiles::carry_memo_store;
+
 static void copy_sidecars(const std::filesystem::path& src_dbf,
                           const std::filesystem::path& dst_dbf,
                           bool overwrite) {
@@ -279,7 +298,9 @@ static void copy_sidecars(const std::filesystem::path& src_dbf,
     const SidecarSpec specs[] = {
         { ".inx" },
         { ".cnx" },
-        { ".dtx" },
+        // .dtx is NOT here since 2026-12-08: the memo store is part of the
+        // table and carry_memo_store() copies it on every COPY TO, with or
+        // without WITH SIDECARS.
         { ".dti.json" },
     };
 
@@ -551,6 +572,43 @@ static bool logical_copy_to_as(const DbArea& src,
         }
     }
 
+    // 2026-12-08: every N/F cell is re-encoded below, so a cell the target
+    // field cannot hold REFUSES the copy here, before the target exists. The
+    // widths travel unchanged, so only a foreign file's bad cell can trip
+    // this; an all-asterisk overflow marker is copied as it is.
+    {
+        DbArea& scan = const_cast<DbArea&>(src); // navigation APIs are non-const
+        std::vector<int> num_fields;
+        for (int i = 1; i <= src.fieldCount(); ++i) {
+            const char t = static_cast<char>(std::toupper(
+                static_cast<unsigned char>(src.fields()[static_cast<std::size_t>(i - 1)].type)));
+            if (t == 'N' || t == 'F') num_fields.push_back(i);
+        }
+        if (!num_fields.empty()) {
+            const int32_t keep = scan.recno();
+            const int32_t n = scan.recCount();
+            for (int32_t rn = 1; rn <= n; ++rn) {
+                if (!scan.gotoRec(rn) || !scan.readCurrent()) break;
+                for (int f1 : num_fields) {
+                    if (xbase::null_carry::source_cell_is_null(scan, f1)) continue;
+                    const auto& fd = src.fields()[static_cast<std::size_t>(f1 - 1)];
+                    const std::string v = scan.get(f1);
+                    std::string why;
+                    if (dottalk::fieldstore::numeric_cell_copyable(
+                            v, static_cast<char>(std::toupper(static_cast<unsigned char>(fd.type))),
+                            static_cast<int>(fd.length), static_cast<int>(fd.decimals), why))
+                        continue;
+                    err = "COPY TO AS " + flavor_name_local(flavor) + ": refused -- record " +
+                          std::to_string(rn) + ", field " + textio::trim(fd.name) + ": " + why +
+                          ": \"" + v + "\". Nothing was written.";
+                    if (keep > 0 && scan.gotoRec(keep)) (void)scan.readCurrent();
+                    return false;
+                }
+            }
+            if (keep > 0 && scan.gotoRec(keep)) (void)scan.readCurrent();
+        }
+    }
+
     std::error_code ec;
     if (std::filesystem::exists(dstp, ec) && !overwrite) {
         err = "Destination exists (use OVERWRITE): " + dstp.string();
@@ -653,6 +711,18 @@ static bool logical_copy_to_as(const DbArea& src,
     if (!kt.detail.empty()) {
         ::cli::cmdout::print_message(
             dottalk::helpdata::MessageId::CopyDetailText, {{"detail", kt.detail}});
+    }
+
+    // x64 -> x64 copied every memo slot verbatim above, so the store goes
+    // with it (every other pairing was refused above when a memo held a
+    // value). Until 2026-12-08 it did not, and the copy read blank memos.
+    if (flavor == Flavor::X64 && src.versionByte() == xbase::DBF_VERSION_64) {
+        dst.close();
+        if (!carry_memo_store(const_cast<DbArea&>(src), dstp, err)) {
+            err = "COPY TO AS: " + err + ". The table " + dstp.string() +
+                  " was written; its memo fields would read empty.";
+            return false;
+        }
     }
 
     return true;
@@ -795,12 +865,16 @@ static bool resolve_ws_roots(const std::string& name, WsRoots& out, std::string&
 }
 
 // A memo belongs to the TABLE and sits beside it under DBFROOT.
-static const char* const kTableCompanions[] = { ".dbt", ".fpt" };
+// .dtx joined 2026-12-08: the x64 memo store sits beside the table, not
+// under IDXROOT, and was listed as an index container until then, so COPY
+// TABLE without WITH INDEXES left it behind and the copy read blank memos
+// (the trap R151 recorded).
+static const char* const kTableCompanions[] = { ".dbt", ".fpt", ".dtx" };
 
 // Index containers sit under IDXROOT. All of them travel; see the AIF-099 note
 // above for why none of them is judged.
 static const char* const kIndexContainers[] = {
-    ".cdx", ".cdx.meta", ".cnx", ".inx", ".dtx"
+    ".cdx", ".cdx.meta", ".cnx", ".inx"
 };
 
 // ---- residence ------------------------------------------------------------
@@ -1237,6 +1311,7 @@ void cmd_COPY(DbArea& a, std::istringstream& iss) {
     bool with_sidecars = false;
     bool with_indexes = false;
     bool key_drop = false;
+    bool without_rules = false;   // AIF-184 P4
 
     // Strip OVERWRITE, WITH, SIDECARS tokens (flexibly)
     {
@@ -1253,6 +1328,14 @@ void cmd_COPY(DbArea& a, std::istringstream& iss) {
             // rather than being silently swallowed as if it meant something.
             if (u == "KEY" && i + 1 < tok.size() && up(tok[i + 1]) == "DROP") {
                 key_drop = true;
+                ++i;
+                continue;
+            }
+
+            // WITHOUT RULES -- AIF-184 P4: the operator accepting that the
+            // table's field rules do not travel.
+            if (u == "WITHOUT" && i + 1 < tok.size() && up(tok[i + 1]) == "RULES") {
+                without_rules = true;
                 ++i;
                 continue;
             }
@@ -1371,6 +1454,22 @@ void cmd_COPY(DbArea& a, std::istringstream& iss) {
 
         const std::filesystem::path srcp(a.filename());
 
+        // AIF-184 P4: a copy that would leave its field rules behind -- out of
+        // every database -- is refused before anything is written.
+        auto refuse_rule_drop = [&](const std::filesystem::path& dst) {
+            if (without_rules) return false;
+            if (!dottalk::constraints::rules::write::copy_would_drop_rules(
+                    dottalk::constraints::rules::table_name_for_area(a),
+                    dottalk::constraints::rules::table_dir_for_area(a), dst.parent_path().string()))
+                return false;
+            ::cli::cmdout::print_message(
+                dottalk::helpdata::MessageId::CopyDetailText,
+                {{"detail", "COPY TO: refusing -- " + dst.string() +
+                            " sits in no database, so the table's field rules would not travel. "
+                            "Nothing was written. Add WITHOUT RULES to copy the data alone."}});
+            return true;
+        };
+
         // Logical conversion branch: COPY TO <name> AS <flavor>
         size_t as_pos = tok.size();
         for (size_t i = 2; i < tok.size(); ++i) {
@@ -1408,6 +1507,7 @@ void cmd_COPY(DbArea& a, std::istringstream& iss) {
             }
 
             const std::filesystem::path dstp = resolve_dst_for_logical_copy_to(a, tok[1]);
+            if (refuse_rule_drop(dstp)) return;
 
             if (with_sidecars) {
                 ::cli::cmdout::print_message(dottalk::helpdata::MessageId::CopyAsSidecarsIgnoredText);
@@ -1429,6 +1529,17 @@ void cmd_COPY(DbArea& a, std::istringstream& iss) {
                 {{"dst", dstp.string()},
                  {"flavor", flavor_name_local(flavor)},
                  {"vector", vector_opts.vector_requested ? " VECTOR" : ""}});
+            // AIF-184 P4 (R-o): the table's field rules travel into the destination
+            // database's catalog, reported in one line.
+            {
+                std::string st = dstp.stem().string();
+                std::transform(st.begin(), st.end(), st.begin(),
+                               [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+                dottalk::constraints::rules::write::carry_rules_and_report(
+                    "COPY TO", dottalk::constraints::rules::table_name_for_area(a),
+                    dottalk::constraints::rules::table_dir_for_area(a), st, dstp.parent_path().string(),
+        without_rules);
+            }
             return;
         }
 
@@ -1456,6 +1567,7 @@ void cmd_COPY(DbArea& a, std::istringstream& iss) {
         }
 
         const std::filesystem::path dstp = resolve_dst_for_copy_to(a, tok[1]);
+        if (refuse_rule_drop(dstp)) return;
 
         std::string err;
         if (!copy_file_binary(srcp, dstp, overwrite, &err)) {
@@ -1464,11 +1576,41 @@ void cmd_COPY(DbArea& a, std::istringstream& iss) {
             return;
         }
 
+        // The memo store is part of the table, not an optional sidecar: a
+        // copy without it reads blank memos (2026-12-08). If it cannot
+        // travel, take the copied DBF back out so nothing half-made remains.
+        std::string carried;
+        if (!carry_memo_store(a, dstp, err, &carried)) {
+            std::error_code rm_ec;
+            std::filesystem::remove(dstp, rm_ec);
+            ::cli::cmdout::print_message(
+                dottalk::helpdata::MessageId::CopyToFailedText,
+                {{"detail", err + ". The copied table was removed again."}});
+            return;
+        }
+
         ::cli::cmdout::print_message(
             dottalk::helpdata::MessageId::CopiedDbfText, {{"dst", dstp.string()}});
+        if (!carried.empty()) {
+            ::cli::cmdout::print_message(
+                dottalk::helpdata::MessageId::CopyDetailText,
+                {{"detail", "COPY TO: memo store copied with the table: " + carried + "."}});
+        }
 
         if (with_sidecars) {
             copy_sidecars(srcp, dstp, overwrite);
+        }
+
+        // AIF-184 P4 (R-o): the table's field rules travel into the destination
+        // database's catalog, reported in one line.
+        {
+            std::string st = dstp.stem().string();
+            std::transform(st.begin(), st.end(), st.begin(),
+                           [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+            dottalk::constraints::rules::write::carry_rules_and_report(
+                "COPY TO", dottalk::constraints::rules::table_name_for_area(a),
+                dottalk::constraints::rules::table_dir_for_area(a), st, dstp.parent_path().string(),
+        without_rules);
         }
 
         return;

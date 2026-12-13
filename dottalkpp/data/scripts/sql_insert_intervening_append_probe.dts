@@ -29,7 +29,7 @@ ECHO so the following ECHO printed as literal text inside the previous line.
 ECHO
 ECHO Reads are SMARTLIST, not LIST. OWNER RULING 2026-09-19.
 
-SET PATH DBF DBF/SANDBOX
+SET PATH DBF dbf/sandbox
 
 ECHO
 ECHO ############################################################

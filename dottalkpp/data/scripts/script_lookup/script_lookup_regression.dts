@@ -1,0 +1,81 @@
+; ============================================================
+; SCRIPT LOOKUP: ONE SEARCH ORDER v1 (AIF-145 script side, 2026-12-09)
+;
+; WHY THIS EXISTS. Until 2026-12-09 a script looked for a bare name in its
+; own folder ONLY: SET PATH SCRIPTS and DATA/scripts were never reached, and
+; a same-named file beside the caller ran in silence. At the prompt the
+; SCRIPTS slot alone was used. The owner ruled one order for both (S-1..S-5):
+; the calling script's folder, then SET PATH SCRIPTS, then DATA/scripts, then
+; per-user folders if present; a qualified relative path means DATA; SCRIPTS
+; is held by the workspace like DBF, INDEXES and LMDB.
+;
+; This spec lives in DATA/scripts/script_lookup so it IS the calling script.
+; Fixtures: slk_probe.dts here, in alt/ and in DATA/scripts (three copies of
+; one name); slk_alt_only.dts in alt/ only; slk_default_only.dts in
+; DATA/scripts only; slk_qualified.dts in DATA/scripts and a decoy in
+; ./scripts. Each sets slkwho to where it lives.
+;
+; WHAT IS ASSERTED. ScriptLookupV1 grades eight exact true markers:
+;   SL_T1  a bare name beside the caller wins over DATA/scripts
+;   SL_T2  a name only in DATA/scripts is found from inside a script
+;   SL_T3  a name only in SET PATH SCRIPTS is found from inside a script
+;   SL_T4  with SCRIPTS pointed elsewhere, DATA/scripts is still searched
+;   SL_T5  the caller's sibling still beats the SCRIPTS copy
+;   SL_T6  a qualified relative path means DATA, not the caller's folder
+;   SL_T7  SCRIPTS set in one workspace is restored when SWITCHed back to it
+;          and not carried into DEFAULT
+;   SL_T8  ../ written in a script is relative to that script, not DATA
+;          (18 tracked scripts say DO ..d; RELJOIN caught it)
+; Negative control, Windows 2026-12-09, the pre-change build: SL_T2, T3, T4,
+; T6 and T7 read .F.; T1, T5 and T8 held (the caller folder already came first).
+;
+; Mints no table. Adopts workspace SLKWS (one catalog row, reused per run).
+; ============================================================
+SET TALK OFF
+SET PATH SCRIPTS scripts
+
+VAR slkwho = ""
+DO slk_probe
+? "SL_T1_sibling_beats_default:" + ($slkwho = "SIBLING")
+
+VAR slkwho = ""
+DO slk_default_only
+? "SL_T2_nested_reaches_default_scripts:" + ($slkwho = "DEFAULT")
+
+SET PATH SCRIPTS scripts/script_lookup/alt
+VAR slkwho = ""
+DO slk_alt_only
+? "SL_T3_nested_reaches_scripts_slot:" + ($slkwho = "ALT")
+
+VAR slkwho = ""
+DO slk_default_only
+? "SL_T4_default_after_scripts_slot:" + ($slkwho = "DEFAULT")
+
+VAR slkwho = ""
+DO slk_probe
+? "SL_T5_sibling_beats_scripts_slot:" + ($slkwho = "SIBLING")
+
+VAR slkwho = ""
+DOTSCRIPT scripts/slk_qualified.dts
+? "SL_T6_qualified_means_data:" + ($slkwho = "DATA")
+
+DOTSCRIPT WHICH slk_probe
+
+SET PATH SCRIPTS scripts
+WORKSPACE NEW SLKWS
+WORKSPACE SWITCH SLKWS
+SET PATH SCRIPTS scripts/script_lookup/alt
+WORKSPACE SWITCH DEFAULT
+VAR slkwho = ""
+DO slk_alt_only
+VAR slkdef = $slkwho
+WORKSPACE SWITCH SLKWS
+VAR slkwho = ""
+DO slk_alt_only
+? "SL_T7_scripts_slot_held_by_workspace:" + ($slkdef = "" .AND. $slkwho = "ALT")
+WORKSPACE SWITCH DEFAULT
+SET PATH SCRIPTS scripts
+
+VAR slkwho = ""
+DO ..\slk_default_only
+? "SL_T8_dotdot_is_caller_relative:" + ($slkwho = "DEFAULT")

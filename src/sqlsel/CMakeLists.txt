@@ -1,3 +1,12 @@
+# @dottalk.file v1
+# subsystem: build
+# layer: cmake
+# owns: the sqlsel static library target (session mode plus the statement engine) the CLI links
+# project: project.x64base.runtime
+# lane: AIF-074
+# owner: member.derald
+# status: supported
+#
 # SQLsel is a consumer library over the typed tuple, expression, table, lock,
 # and optional index seams. The command shell only routes text into this target.
 add_library(sqlsel STATIC

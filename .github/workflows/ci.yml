@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: ci
+# layer: build
+# owns: the repository-policy job and the core-vcpkg build and ctest on Windows and Ubuntu
+# project: project.x64base.runtime
+# lane: AIF-181
+# owner: member.derald
+# status: candidate
+# entry: push or pull request to main, or workflow_dispatch
+# invoked_by: GitHub Actions
 # WHAT A GREEN CHECK HERE MEANS, AND WHAT IT DOES NOT (OI-024 decision 3,
 # 2026-09-19).
 #

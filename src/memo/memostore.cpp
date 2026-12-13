@@ -688,8 +688,7 @@ bool MemoStore::create_new_(const std::string& sidecar_path)
         }
 
         dtx::DtxHeader h = dtx::make_default_header();
-        fp.write(reinterpret_cast<const char*>(&h), sizeof(h));
-        if (!fp) {
+        if (!dtx::disk::write(fp, h)) {
             return false;
         }
         fp.flush();
@@ -714,8 +713,7 @@ bool MemoStore::load_header_()
 {
     _fp.clear();
     _fp.seekg(0, std::ios::beg);
-    _fp.read(reinterpret_cast<char*>(&_hdr), sizeof(_hdr));
-    if (!_fp) {
+    if (!dtx::disk::read(_fp, _hdr)) {
         return false;
     }
 
@@ -729,8 +727,7 @@ bool MemoStore::write_header_()
 
     _fp.clear();
     _fp.seekp(0, std::ios::beg);
-    _fp.write(reinterpret_cast<const char*>(&_hdr), sizeof(_hdr));
-    return static_cast<bool>(_fp);
+    return dtx::disk::write(_fp, _hdr);
 }
 
 bool MemoStore::rebuild_index_()
@@ -751,8 +748,7 @@ bool MemoStore::rebuild_index_()
         _fp.seekg(static_cast<std::streamoff>(off), std::ios::beg);
 
         dtx::DtxObjectHeader oh{};
-        _fp.read(reinterpret_cast<char*>(&oh), sizeof(oh));
-        if (!_fp) return false;
+        if (!dtx::disk::read(_fp, oh)) return false;
 
         if (!dtx::valid_object_tag(oh)) {
             // Stop at first non-object tag. v1 expects contiguous append region.
@@ -818,8 +814,7 @@ bool MemoStore::refresh_if_changed_()
     dtx::DtxHeader disk{};
     _fp.clear();
     _fp.seekg(0, std::ios::beg);
-    _fp.read(reinterpret_cast<char*>(&disk), sizeof(disk));
-    if (!_fp) {
+    if (!dtx::disk::read(_fp, disk)) {
         _fp.clear();
         return false;
     }
@@ -878,7 +873,7 @@ std::uint64_t MemoStore::append_text_object_(std::string_view text,
 
     _fp.clear();
     _fp.seekp(static_cast<std::streamoff>(header_off), std::ios::beg);
-    _fp.write(reinterpret_cast<const char*>(&oh), sizeof(oh));
+    dtx::disk::write(_fp, oh);
     if (!text.empty()) {
         _fp.write(text.data(), static_cast<std::streamsize>(text.size()));
     }
@@ -985,8 +980,7 @@ bool MemoStore::tombstone_object_(std::uint64_t object_id)
     _fp.seekg(static_cast<std::streamoff>(it->second.header_offset), std::ios::beg);
 
     dtx::DtxObjectHeader oh{};
-    _fp.read(reinterpret_cast<char*>(&oh), sizeof(oh));
-    if (!_fp) {
+    if (!dtx::disk::read(_fp, oh)) {
         return false;
     }
     if (!dtx::valid_object_tag(oh)) {
@@ -997,8 +991,7 @@ bool MemoStore::tombstone_object_(std::uint64_t object_id)
 
     _fp.clear();
     _fp.seekp(static_cast<std::streamoff>(it->second.header_offset), std::ios::beg);
-    _fp.write(reinterpret_cast<const char*>(&oh), sizeof(oh));
-    if (!_fp) {
+    if (!dtx::disk::write(_fp, oh)) {
         return false;
     }
 

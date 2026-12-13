@@ -28,11 +28,13 @@ inline bool default_passive_dev_diagnostics_enabled() {
 #endif
 }
 
-// SET INDEXTXN default. OFF unless DOTTALK_INDEX_TXN env opts in (CI/regression can
-// seed ON without editing scripts). Runtime `SET INDEXTXN` always overrides.
+// SET INDEXTXN default. ON since 2026-12-11 (owner ruling "Default ON, OFF still
+// available"): COMMIT keeps CDX/LMDB tags current, which SQLSEL's index-driven WHERE
+// relies on. DOTTALK_INDEX_TXN=0 (or N/F) seeds OFF; runtime `SET INDEXTXN` always
+// overrides.
 inline bool default_index_txn_enabled() {
     const char* v = std::getenv("DOTTALK_INDEX_TXN");
-    if (!v || !*v) return false;
+    if (!v || !*v) return true;
     const char c = static_cast<char>(*v);
     return !(c == '0' || c == 'n' || c == 'N' || c == 'f' || c == 'F');
 }
@@ -89,6 +91,10 @@ struct EditorSettings {
 struct Settings {
     // ---- Display / Console ----
     std::atomic<bool> talk_on{true};          // SET TALK
+    // SET VERBOSE: print notes a command records but keeps quiet by default
+    // (today: SQLSEL's 01S07 rounding notes). OFF, and nothing turns it on
+    // for --script, so script transcripts never change (Derald 2026-12-09).
+    std::atomic<bool> verbose_on{false};      // SET VERBOSE
     std::atomic<bool> status_on{false};       // SET STATUS
     std::atomic<bool> time_on{false};         // SET TIME
     std::atomic<bool> passive_dev_diagnostics_on{detail::default_passive_dev_diagnostics_enabled()}; // SET DEVDIAG
@@ -182,6 +188,9 @@ struct Settings {
     static void setPassiveDevDiagnostics(bool on) {
         instance().passive_dev_diagnostics_on.store(on);
     }
+
+    static bool verboseOn() { return instance().verbose_on.load(); }
+    static void setVerbose(bool on) { instance().verbose_on.store(on); }
 
     // Convenience used elsewhere
     static bool deletedOn() { return instance().deleted_on.load(); }

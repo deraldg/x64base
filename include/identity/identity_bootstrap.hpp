@@ -19,6 +19,7 @@
 
 #include "identity/identity_repository.hpp"
 
+#include <cstdint>
 #include <string>
 
 namespace dottalk::identity {
@@ -52,6 +53,14 @@ bool identity_store_writable();
 // Persist the active store to its DBF home. Returns false + err when read-only or on I/O error.
 bool persist_identity_store(std::string& err);
 
+// Re-read the catalog from its DBF home into the process store (AIF-191, 2026-12-11).
+// For a LONG-LIVED process that shares the store with the CLI: dottalk_bbsd calls it before
+// each connection, so a USER INVITE, PASSWD or ADD made at the console is seen without a
+// daemon restart, and a write the daemon makes (redeem_invite) does not overwrite the
+// console's newer catalog with a stale copy. A store that booted from seed or degraded is
+// left alone, and so is the current store when the reload fails: false + err, nothing changed.
+bool reload_identity_store(std::string& err);
+
 // ID allocation (max existing id + 1), for new members / grants / users.
 TeamMemberId    next_member_id();
 AuthorizationId next_authorization_id();
@@ -64,6 +73,12 @@ void          identity_refresh_clock();
 // Portable-key lookups (return nullptr if absent).
 inline const TeamMember* find_member_by_key(const InMemoryIdentityStore& s, const std::string& key) {
     for (const auto& m : s.members) if (m.key == key) return &m;
+    return nullptr;
+}
+// Numeric-id lookup, read-only. BBS READ names a post's author through this (SYSPOST stores
+// AUTHORID, the member's numeric id); USER LIST reads the same store.
+inline const TeamMember* find_member_by_id(const InMemoryIdentityStore& s, std::uint64_t id) {
+    for (const auto& m : s.members) if (m.id.value() == id) return &m;
     return nullptr;
 }
 inline const Permission* find_permission_by_key(const InMemoryIdentityStore& s, const std::string& key) {
@@ -105,5 +120,12 @@ inline const OrgUnit* find_org_by_key(const InMemoryIdentityStore& s, const std:
 // existing role binding to one org and could start denying permissions that resolve
 // today, which is not a thing a backfill gets to do.
 int apply_standard_orgs(InMemoryIdentityStore& s);
+
+// AIF-192. The permission twin of apply_standard_orgs: appends every seed
+// permission the store lacks (by key) plus the seed role bindings for THOSE
+// permissions only, matched by role key. Existing permissions and their bindings
+// are never touched. USER PERMS BACKFILL is the caller for an existing catalog.
+// Returns rows added.
+int apply_seed_permissions(InMemoryIdentityStore& s);
 
 } // namespace dottalk::identity

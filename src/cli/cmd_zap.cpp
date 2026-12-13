@@ -158,7 +158,9 @@ static inline void set_x64_ext_record_count(
 
     if (hdrBlock.size() < off + sizeof(std::uint64_t)) return;
 
-    std::memcpy(hdrBlock.data() + off, &recCount, sizeof(recCount));
+    // AIF-186 M-b: little-endian on every host.
+    xbase::le::store_u64(reinterpret_cast<unsigned char*>(hdrBlock.data()) + off,
+                         static_cast<std::uint64_t>(recCount));
 }
 
 static inline fs::path make_temp_path(const fs::path& orig) {
