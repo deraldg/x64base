@@ -1,0 +1,165 @@
+AIF-198 C2a -- CANVAS read verbs against the offline fixture server, proof (2026-12-13 PT)
+Platform: Linux cloud container (Ubuntu, g++ 13, libcurl), NOT MSVC.
+Build: claude/aif-198-c2-canvas-reads on development ddbcdf13; DOTTALK_PRODUCT=DEVELOPMENT, DOTTALK_INDEX_MODE=LMDB.
+Server: labtalk/canvas/fixtures/canvas_fixture_server.py --port 8790 (FAKE data, 127.0.0.1 only).
+Token: the fixture's fake token, stored by an interactive CANVAS TOKEN SET (pty), expiry 2027-02-15.
+Scratch root: bin/ + data/schemas/canvas only; fresh identity store (owner = USER LOGIN member.derald bootstrap).
+
+=== 1. Reads: STATUS, PROBE, COURSES, CONTENTS, ASSIGNMENTS (2 courses), SUBMISSION x2, GRADES, CALENDAR, CALL x3, PULL ===
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. CANVAS STATUS
+  site        : http://127.0.0.1:8790  (127-0-0-1-8790)
+  token       : present (plain file; local sandbox)
+  token file  : ~/.local/share/x64base/canvas/127-0-0-1-8790.token
+  expires     : 2027-02-15 (64 day(s) left)
+  tables      : /home/user/proof/c2~/data/lms/canvas/127-0-0-1-8790
+                CNVSITE (1535 bytes)
+  network     : on
+  identity    : member.derald -- may use network verbs
+  http client : libcurl
+  outbox      : <scratch>/labtalk/lms/queue/outbox
+. CANVAS PROBE: signed in as Casey Student (fake) (user id 4001) on http://127.0.0.1:8790
+CANVAS PROBE: wrote CNVSITE in /home/user/proof/c2~/data/lms/canvas/127-0-0-1-8790
+. CANVAS COURSES: 2 course(s) -> CNVCOURSE
+  101  CNV101  CNV101 -- x64base Canvas sandbox (fake)
+  102  CNV102  CNV102 -- hidden totals (fake)
+. CANVAS CONTENTS: 2 module(s) -> CNVMODULE, 3 item(s) -> CNVITEM
+. CANVAS ASSIGNMENTS: 2 assignment(s) in 1 course(s) -> CNVASSIGN
+. CANVAS ASSIGNMENTS: 12 assignment(s) in 1 course(s) -> CNVASSIGN
+. CANVAS SUBMISSION: graded, score 87.5 -> CNVSUBMIT
+. CANVAS SUBMISSION: unsubmitted -> CNVSUBMIT
+. CANVAS GRADES: 1 course total(s) and 2 assignment score(s) -> CNVGRADE
+. CANVAS CALENDAR: 2 event(s) in the next 30 day(s) -> CNVEVENT
+. CANVAS CALL: wrote 4110 byte(s) to tmp/a103.json
+. {
+  "id": 4001,
+  "locale": "en",
+  "login_id": "cstudent",
+  "name": "Casey Student (fake)",
+  "short_name": "Casey",
+  "sortable_name": "Student (fake), Casey",
+  "time_zone": "America/Los_Angeles"
+}
+. CANVAS CALL: refused 'access_token' -- the token is sent only as an Authorization header
+. CANVAS PROBE: signed in as Casey Student (fake) (user id 4001) on http://127.0.0.1:8790
+CANVAS PROBE: wrote CNVSITE in /home/user/proof/c2~/data/lms/canvas/127-0-0-1-8790
+CANVAS COURSES: 2 course(s) -> CNVCOURSE
+  101  CNV101  CNV101 -- x64base Canvas sandbox (fake)
+  102  CNV102  CNV102 -- hidden totals (fake)
+CANVAS PULL: course 102: HTTP 404: The specified resource does not exist. -- not found: check the id (CANVAS COURSES lists your course ids)
+CANVAS PULL: 2 assignment(s) in 2 course(s) -> CNVASSIGN
+CANVAS PULL: 2 course total(s) and 2 assignment score(s) -> CNVGRADE
+CANVAS PULL: 2 event(s) in the next 30 day(s) -> CNVEVENT
+CANVAS PULL: 5 of 6 step(s) done; tables in /home/user/proof/c2~/data/lms/canvas/127-0-0-1-8790
+. CANVAS STATUS
+  site        : http://127.0.0.1:8790  (127-0-0-1-8790)
+  token       : present (plain file; local sandbox)
+  token file  : ~/.local/share/x64base/canvas/127-0-0-1-8790.token
+  expires     : 2027-02-15 (64 day(s) left)
+  tables      : /home/user/proof/c2~/data/lms/canvas/127-0-0-1-8790
+                CNVSITE (1535 bytes)
+                CNVCOURSE (2153 bytes)
+                CNVMODULE (1471 bytes)
+                CNVITEM (2775 bytes)
+                CNVASSIGN (2386 bytes)
+                CNVSUBMIT (1044 bytes)
+                CNVGRADE (2755 bytes)
+                CNVEVENT (2131 bytes)
+  network     : on
+  identity    : member.derald -- may use network verbs
+  http client : libcurl
+  outbox      : <scratch>/labtalk/lms/queue/outbox
+. SHUTDOWN: no shutdown.ini found in /home/user/proof/c2~/bin
+Note: the first PULL above (before the skip rule) stopped at course 102's modules (fixture 404).
+With the skip rule, PULL skips that course part and finishes 6 of 6 (section 2, last command).
+CALL ... per_page=5 TO tmp/a103.json: the file holds 12 items = 3 pages followed by Link rel=next.
+
+=== 2. Traps: foreign next link, redirect, 429 x2, 403 rate limit, 404 x2, PULL with a skipped course ===
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. CANVAS ASSIGNMENTS: course 666: the next-page link points to http://other.invalid:80, not this site; nothing was sent there (1 row(s) read before it) (CNVASSIGN keeps its last pull)
+. CANVAS ASSIGNMENTS: course 302: HTTP 302: the site redirected to http://other.invalid; redirects are not followed with the token (check SITE: use the address the browser ends up on) (CNVASSIGN keeps its last pull)
+.   (the site asked us to slow down: waiting 1 s, try 1 of 4)
+  (the site asked us to slow down: waiting 1 s, try 2 of 4)
+CANVAS ASSIGNMENTS: 2 assignment(s) in 1 course(s) -> CNVASSIGN
+.   (the site asked us to slow down: waiting 1 s, try 1 of 4)
+CANVAS ASSIGNMENTS: 2 assignment(s) in 1 course(s) -> CNVASSIGN
+. CANVAS CONTENTS: course 999: HTTP 404: The specified resource does not exist. -- not found: check the id (CANVAS COURSES lists your course ids)
+. CANVAS SUBMISSION: HTTP 404: The specified resource does not exist. -- not found: check the id (CANVAS COURSES lists your course ids)
+. CANVAS PROBE: signed in as Casey Student (fake) (user id 4001) on http://127.0.0.1:8790
+CANVAS PROBE: wrote CNVSITE in /home/user/proof/c2~/data/lms/canvas/127-0-0-1-8790
+CANVAS COURSES: 2 course(s) -> CNVCOURSE
+  101  CNV101  CNV101 -- x64base Canvas sandbox (fake)
+  102  CNV102  CNV102 -- hidden totals (fake)
+CANVAS PULL: course 102 skipped (HTTP 404: The specified resource does not exist. -- not found: check the id (CANVAS COURSES lists your course ids))
+CANVAS PULL: 2 module(s) -> CNVMODULE, 3 item(s) -> CNVITEM
+CANVAS PULL: 2 assignment(s) in 2 course(s) -> CNVASSIGN
+CANVAS PULL: 2 course total(s) and 2 assignment score(s) -> CNVGRADE
+CANVAS PULL: 2 event(s) in the next 30 day(s) -> CNVEVENT
+CANVAS PULL: 6 of 6 step(s) done; tables in /home/user/proof/c2~/data/lms/canvas/127-0-0-1-8790
+. SHUTDOWN: no shutdown.ini found in /home/user/proof/c2~/bin
+
+=== 3. Auth: wrong token (401), expired token (refused before any request), AI member; fixture request-log audit ===
+== wrong token ==
+. CANVAS PROBE: HTTP 401: Invalid access token. -- the token is not valid for this site (expired, revoked or mistyped): make a new token in Canvas and run CANVAS TOKEN SET
+== expired token (fixture requests before: 57) ==
+. CANVAS PROBE: the token for 127-0-0-1-8790 expired on 2026-12-11 -- make a new Canvas token and run CANVAS TOKEN SET
+   fixture requests after: 57 (nothing sent)
+== AI member ==
+. CANVAS PROBE: refused for member.ai.claude.cowork -- not eligible: no in-scope role permission or ALLOW override (CANVAS USAGE, STATUS, ENDPOINTS and OUTBOX need no permission)
+. CANVAS PULL: refused for member.ai.claude.cowork -- not eligible: no in-scope role permission or ALLOW override (CANVAS USAGE, STATUS, ENDPOINTS and OUTBOX need no permission)
+== request log audit ==
+   requests: 57
+   without Authorization: 0
+   with access_token in the URL: 0
+   per_page sent on list calls: 57
+   paths: 20 distinct
+
+=== 4. Tables read back with the engine (USE + LIST; wide columns trimmed) ===
+. Opened CNVCOURSE (v64) : Record count 2
+  1 127-0-0-1-8790  20261213212600 101  CNV101  CNV101 -- x64base Canvas sandbox (fake)  available  20260901070000 20261220080000 1  Fall 2026 (fake)  student  87.50  B+  
+  2 127-0-0-1-8790  20261213212600 102  CNV102  CNV102 -- hidden totals (fake)  available  1  Fall 2026 (fake)  student  
+2 record(s) listed (limit 20). Use LIST ALL to show more.
+. Opened CNVASSIGN (v64) : Record count 2
+  1 127-0-0-1-8790  20261213212600 101  501  Lab 1 -- Database literacy  20261220075900  100.00  online_upload  points  T  /courses/101/assignments/501  
+  2 127-0-0-1-8790  20261213212600 101  502  Lab 2 -- Joins & keys  50.00  online_text_entry,online_url  points  T  /courses/101/assignments/502  
+2 record(s) listed (limit 20). Use LIST ALL to show more.
+. Opened CNVGRADE (v64) : Record count 4
+  1 127-0-0-1-8790  20261213212600 101  COURSE  87.50  58.33  B+  F  
+  2 127-0-0-1-8790  20261213212600 102  COURSE  
+  3 127-0-0-1-8790  20261213212600 101  ASSIGN  501  Lab 1 -- Database literacy  87.50  100.00  87.5  
+  4 127-0-0-1-8790  20261213212600 101  ASSIGN  502  Lab 2 -- Joins & keys  50.00  
+4 record(s) listed (limit 20). Use LIST ALL to show more.
+. Opened CNVITEM (v64) : Record count 3
+  1 127-0-0-1-8790  20261213212600 101  201  301  1  Welcome page  Page  0  0  /courses/101/modules/items/301  
+  2 127-0-0-1-8790  20261213212600 101  201  302  2  Lab 1 -- Database literacy  Assignment  501  1  /courses/101/modules/items/302  
+  3 127-0-0-1-8790  20261213212600 101  202  303  1  Lab 2 -- Joins  Assignment  502  0  /courses/101/modules/items/303  
+3 record(s) listed (limit 20). Use LIST ALL to show more.
+. Opened CNVEVENT (v64) : Record count 2
+  1 127-0-0-1-8790  20261213212600 9001  Office hours (fake)  course_101  101  event  20261215220000 20261215230000 F  /calendar?event_id=9001  
+  2 127-0-0-1-8790  20261213212600 assignment_501  Lab 1 -- Database literacy  course_101  101  assignment  20261220075900 20261220075900 F  /courses/101/assignments/501  
+2 record(s) listed (limit 20). Use LIST ALL to show more.
+. Opened CNVSITE (v64) : Record count 1
+  1 127-0-0-1-8790  20261213212600 http://127.0.0.1:8790  4001  Casey Student (fake)  Student (fake), Casey  Casey  cstudent  en  America/Los_Angeles  20270215  
+1 record(s) listed (limit 20). Use LIST ALL to show more.
+. Opened CNVSUBMIT (v64) : Record count 1
+  1 127-0-0-1-8790  20261213212529 101  502  unsubmitted  F  F  
+1 record(s) listed (limit 20). Use LIST ALL to show more.
+
+=== 5. MOODLE unchanged ===
+Same scripts as the C0/C1 parity proofs against the moodle-docker sandbox (Moodle 5.3, 127.0.0.1:8000):
+development ddbcdf13 build vs this C2a build -> console output identical (341 lines), REGRESSION RUN MOODLERO PASS 11/11;
+the 8 MDL* tables differ only in PULLED_AT bytes.
+
+=== 6. Python ===
+-- test_canvas_registry
+Ran 4 tests in 0.013s
+
+OK
+-- test_canvas_fixture_server
+Ran 11 tests in 0.532s
+
+OK
+-- test_moodle_registry
+Ran 3 tests in 0.012s
+
+OK

@@ -18,9 +18,9 @@ sys.path.insert(0, str(HERE.parent))
 import accomplishments as L  # noqa: E402
 
 LOG = """. SETPATH: DBF = metadata
-. ACC_ID | ACC_DATE | KIND | STATE | TITLE | HREF | WRITEUP | NOTE | SUMMARY
-acc.20261208.keyed-seek | 20261208 | engine | validated | Keyed SEEK works | /news |  |  | It found the row, twice.
-acc.20260301.launch | 20260301 | press | historical_review_needed | Launch |  | /news/press-releases/launch | no commit located | The site went up.
+. ACC_ID | ACC_DATE | KIND | STATE | TITLE | HREF | WRITEUP | NOTE | VIEWS | SUMMARY
+acc.20261208.keyed-seek | 20261208 | engine | validated | Keyed SEEK works | /news |  |  | log,pinocchio | It found the row, twice.
+acc.20260301.launch | 20260301 | press | historical_review_needed | Launch |  | /news/press-releases/launch | no commit located |  | The site went up.
 2 row(s) selected.
 . ACC_ID | AKIND | REPO | REF | SHOWN | NOTE
 acc.20261208.keyed-seek | spec |  | CNX_SEEK | T |
@@ -33,7 +33,7 @@ STATES = {"validated", "runtime_observed", L.HISTORICAL}
 def entry(**kw) -> dict:
     e = {"ACC_ID": "acc.20261208.keyed-seek", "ACC_DATE": "20261208", "KIND": "engine",
          "STATE": "validated", "TITLE": "Keyed SEEK works", "HREF": "/news", "WRITEUP": "",
-         "NOTE": "", "SUMMARY": "It found the row, twice."}
+         "NOTE": "", "VIEWS": "log,pinocchio", "SUMMARY": "It found the row, twice."}
     e.update(kw)
     return e
 
@@ -59,6 +59,7 @@ class ParseTests(unittest.TestCase):
         self.assertEqual("", acc[0]["WRITEUP"])
         self.assertEqual("It found the row, twice.", acc[0]["SUMMARY"])
         self.assertEqual([anchor()], anch)
+        self.assertEqual("log,pinocchio", acc[0]["VIEWS"])
 
     def test_row_count_mismatch_is_an_error(self) -> None:
         with self.assertRaises(ValueError):
@@ -105,6 +106,18 @@ class CheckTests(unittest.TestCase):
                        "acc.<ACC_DATE>", "/nowhere"):
             self.assertIn(needle, joined)
 
+    def test_views_vocabulary_and_posts_have_none(self) -> None:
+        fails, _ = run_check([entry(VIEWS="pinocchio,maturity")], [anchor()])
+        self.assertEqual([], fails)
+        fails, _ = run_check([entry(VIEWS="log,frontpage")], [anchor()])
+        self.assertTrue(any("frontpage" in f for f in fails))
+        fails, _ = run_check([entry(KIND="writeup", VIEWS="log")], [anchor()])
+        self.assertTrue(any("own page" in f for f in fails))
+
+    def test_href_with_a_fragment_checks_the_page(self) -> None:
+        fails, _ = run_check([entry(HREF="/news#x")], [anchor()], routes={"/news"})
+        self.assertEqual([], fails)
+
     def test_table_csv_drift_fails(self) -> None:
         fails, _ = L.check([entry(TITLE="Keyed SEEK work")], [anchor()], csv_entries=[entry()],
                            csv_anchors=[anchor()], states=STATES, proofs=set(), specs={"CNX_SEEK"},
@@ -120,6 +133,8 @@ class ExportAndAppendTests(unittest.TestCase):
         first = doc["items"][0]
         self.assertEqual([{"kind": "spec", "repo": "", "ref": "CNX_SEEK", "shown": True}], first["anchors"])
         self.assertNotIn("writeup", first)
+        self.assertEqual(["log", "pinocchio"], first["views"])
+        self.assertEqual([], doc["items"][1]["views"])
         self.assertEqual("no commit located", doc["items"][1]["note"])
         self.assertEqual(L.render(doc), L.render(L.export_doc(list(reversed(acc)), L.parse_select(LOG, L.ANCH_COLS))))
 

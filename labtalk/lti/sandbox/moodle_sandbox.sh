@@ -7,7 +7,7 @@
 # lane: AIF-194
 # owner: member.derald
 # status: candidate
-# entry: bash labtalk/lti/sandbox/moodle_sandbox.sh up|seed|ws-token|lti-register|lti-add-activity|status|stop|down
+# entry: bash labtalk/lti/sandbox/moodle_sandbox.sh up|seed|ws-token|lti-register|lti-add-activity|lti-grades|status|stop|down
 #
 # Runs Moodle HQ's moodle-docker (GPL-3.0) with Postgres, bound to
 # 127.0.0.1 only. All state (Moodle code, moodle-docker checkout, the
@@ -25,6 +25,7 @@
 #           %LOCALAPPDATA%\x64base\moodle\<host>-<port>.token (LabTalk campus)
 #   lti-register <tool_base_url> <public_key.pem>
 #   lti-add-activity <returndata.json>   (L2 test harness: save a deep-linked activity)
+#   lti-grades <cmid>                    (L3 test harness: read that activity's gradebook column)
 #           register the x64base LTI 1.3 tool + an LTI101 activity (AIF-194 L1)
 #   status  containers, HTTP code, Moodle release, seeded objects
 #   stop    stop containers, keep them (site survives)
@@ -181,6 +182,15 @@ cmd_lti_add_activity() {  # $1 = returndata JSON from contentitem_return (AIF-19
   php_in /tmp/add_deep_linked_activity.php /tmp/x64base_lti_returndata.json
 }
 
+cmd_lti_grades() {  # $1 = cmid of an LTI activity (AIF-194 L3 test harness)
+  need
+  [ $# -eq 1 ] || die "usage: $0 lti-grades <cmid>"
+  case "$1" in *[!0-9]*|"") die "cmid must be a number: $1" ;; esac
+  require_running
+  dc cp "$HERE/lti_activity_grades.php" webserver:/tmp/lti_activity_grades.php
+  php_in /tmp/lti_activity_grades.php "$1"
+}
+
 cmd_status() {
   need
   [ -d "$MD/.git" ] || { say "not set up yet (no $MD). Run: $0 up"; return 0; }
@@ -210,8 +220,9 @@ case "${1:-}" in
   ws-token) cmd_ws_token ;;
   lti-register) shift; cmd_lti_register "$@" ;;
   lti-add-activity) shift; cmd_lti_add_activity "$@" ;;
+  lti-grades) shift; cmd_lti_grades "$@" ;;
   status) cmd_status ;;
   stop)   need; dc stop ;;
   down)   need; dc down ;;
-  *) echo "usage: $0 up|seed|ws-token|lti-register|lti-add-activity|status|stop|down" >&2; exit 2 ;;
+  *) echo "usage: $0 up|seed|ws-token|lti-register|lti-add-activity|lti-grades|status|stop|down" >&2; exit 2 ;;
 esac

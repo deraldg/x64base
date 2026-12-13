@@ -21,10 +21,15 @@ anchor), and the pages are views of the ledger. "Dogfooding": the ledger is
 x64base tables, read through the engine.
 
 THE LEDGER (dottalkpp/data/metadata, seeded by scripts/metadata/SYSACCOMP_SEED_v1.dts):
-  SYSACCOMP   ACC_ID, ACC_DATE (D), KIND, STATE, TITLE, HREF, WRITEUP, NOTE, SUMMARY (M)
+  SYSACCOMP   ACC_ID, ACC_DATE (D), KIND, STATE, TITLE, HREF, WRITEUP, NOTE, VIEWS, SUMMARY (M)
   SYSACCANCH  ACC_ID, AKIND, REPO, REF, SHOWN (L), NOTE
 The two import CSVs beside the seed script are the reviewable source. STATE uses
-the proof-state vocabulary of labtalk/registries/proofs.yaml.
+the proof-state vocabulary of labtalk/registries/proofs.yaml. VIEWS is a comma
+list naming the site surfaces that show the entry (ruling 5, 2026-12-11): log
+(the /news working log), roadmap-current and roadmap-beta (the roadmap's two
+"built" tables), pinocchio (the benchmark page's proof record) and maturity
+(that page's "Is it a real database yet?" growth chart, OI-079). An entry
+with no view is a long-form post, listed from its own page.
 
 MODES
   seed     run the seed script through the engine (rebuilds both tables).
@@ -64,11 +69,12 @@ PROOFS_REL = Path("labtalk") / "registries" / "proofs.yaml"
 REGRESSION_REL = Path("src") / "cli" / "cmd_regression.cpp"
 WORK_REL = DATA_REL / "tmp" / "accomplishments"
 
-ACC_COLS = ["ACC_ID", "ACC_DATE", "KIND", "STATE", "TITLE", "HREF", "WRITEUP", "NOTE", "SUMMARY"]
+ACC_COLS = ["ACC_ID", "ACC_DATE", "KIND", "STATE", "TITLE", "HREF", "WRITEUP", "NOTE", "VIEWS", "SUMMARY"]
 ANCH_COLS = ["ACC_ID", "AKIND", "REPO", "REF", "SHOWN", "NOTE"]
 KINDS = {"engine", "driver", "documentation", "publication", "testing", "tooling", "build",
          "quality", "process", "ai", "campus", "release", "writeup", "press"}
 AKINDS = {"commit", "tag", "spec", "proof"}
+VIEWS = {"log", "roadmap-current", "roadmap-beta", "pinocchio", "maturity"}
 SHOWABLE = {"commit", "tag", "spec"}          # ruling 3: the page shows these only
 REPOS = {"ccode", "site"}
 HISTORICAL = "historical_review_needed"
@@ -265,6 +271,12 @@ def check(entries: list[dict], anchors: list[dict], *, csv_entries: list[dict], 
             fails.append(f"{k}: ACC_ID must be acc.<ACC_DATE>.<slug> (date {e['ACC_DATE']})")
         if e["STATE"] not in states:
             fails.append(f"{k}: STATE {e['STATE']!r} is not a proofs.yaml proof state")
+        views = [v for v in e["VIEWS"].split(",") if v]
+        for v in views:
+            if v not in VIEWS:
+                fails.append(f"{k}: VIEW {v!r} is not one of {sorted(VIEWS)}")
+        if views and e["KIND"] in ("writeup", "press"):
+            fails.append(f"{k}: a {e['KIND']} is listed from its own page; give it no VIEWS")
         if e["KIND"] not in KINDS:
             fails.append(f"{k}: KIND {e['KIND']!r} is not one of {sorted(KINDS)}")
         for fld in ("TITLE", "SUMMARY"):
@@ -289,7 +301,7 @@ def check(entries: list[dict], anchors: list[dict], *, csv_entries: list[dict], 
             notes.append(f"{k}: anchored, but no anchor is shown on the page")
         if routes is not None:
             for fld in ("HREF", "WRITEUP"):
-                if e[fld] and (e[fld].rstrip("/") or "/") not in routes:
+                if e[fld] and (e[fld].split("#", 1)[0].rstrip("/") or "/") not in routes:
                     fails.append(f"{k}: {fld} {e[fld]} is not a page on the site")
     # 3. anchors
     skipped = 0
@@ -333,6 +345,7 @@ def export_doc(entries: list[dict], anchors: list[dict]) -> dict:
         for src, dst in (("HREF", "href"), ("WRITEUP", "writeup"), ("NOTE", "note")):
             if e[src]:
                 item[dst] = e[src]
+        item["views"] = [v for v in e["VIEWS"].split(",") if v]
         item["anchors"] = by_id.get(e["ACC_ID"], [])
         items.append(item)
     return {
