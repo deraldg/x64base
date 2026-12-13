@@ -134,7 +134,7 @@ void randomRun(int order, unsigned seed, int ops, unsigned keySpace, unsigned re
 // The 2025 defect: erase of a key equal to a separator went to the wrong child.
 void separatorErase()
 {
-    for (int order : {8, 9, 16}) {
+    for (int order : {4, 5, 8, 9, 16}) {
         BPlusTree t(order);
         const unsigned n = 2000;
         for (unsigned i = 0; i < n; ++i) t.insert(key(i, 4), i);
@@ -255,12 +255,45 @@ void bpt1Read()
     check(t.erase(Key{'M'}, 4) && t.erase(Key{'M'}, 9), "BPT1 separator keys erase");
 }
 
+// Step 2 shape: positions as keys, compared through a stateful, counting
+// comparator over an outside table (how the EDU IDX lab uses the tree).
+void positionKeys()
+{
+    std::vector<std::string> names{"C", "A", "E", "B", "D", "A"};
+    std::uint64_t calls = 0;
+    struct PosLess {
+        const std::vector<std::string>* v;
+        std::uint64_t* calls;
+        bool operator()(std::uint32_t a, std::uint32_t b) const
+        {
+            ++*calls;
+            return (*v)[a] < (*v)[b];
+        }
+    };
+    xindex::BasicBPlusTree<PosLess, std::uint32_t> t(4, PosLess{&names, &calls});
+    for (std::uint32_t i = 0; i < names.size(); ++i) t.insert(i, i + 1);
+    std::string why;
+    check(t.verify(&why), "position keys verify: " + why);
+    std::string order;
+    std::vector<RecNo> recs;
+    for (auto c = t.first(); c.valid(); c.next()) {
+        order += names[c.key()];
+        recs.push_back(c.value());
+    }
+    check(order == "AABCDE", "position keys order " + order);
+    check(recs == std::vector<RecNo>{2, 6, 4, 1, 5, 3}, "position keys tie-break by recno");
+    check(calls > 0, "comparator was called");
+    check(t.height() == 2 && t.stats().splits == 1, "order 4 with 6 rows splits once");
+    const auto lv = t.levels();
+    check(lv.size() == 2 && lv[0].size() == 1 && !lv[0][0].leaf && lv[1].size() == 2, "levels view");
+}
+
 } // namespace
 
 int main()
 {
     separatorErase();
-    for (int order : {8, 9, 16, 64}) {
+    for (int order : {4, 5, 8, 9, 16, 64}) {
         for (unsigned seed : {1u, 2u, 3u}) {
             randomRun(order, seed, 6000, 300, 40);
             if (g_fail) break;
@@ -269,6 +302,7 @@ int main()
     randomRun(8, 99, 4000, 3, 5000);  // few distinct keys: long duplicate runs
     roundTrip();
     bpt1Read();
+    positionKeys();
     if (g_fail) {
         std::fprintf(stderr, "test_bptree_oracle: %d failure(s)\n", g_fail);
         return 1;

@@ -383,7 +383,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 135> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 137> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1531,6 +1531,24 @@ constexpr std::array<RegressionSpec, 135> kRegressionSpecs{{
         false,
         RegressionValidator::IdxAlgoV1,
         true    // compares/swaps print through cli::cmdout: routed channel
+    },
+    {
+        "IDXALGO_STABLE",
+        "idx_algo_stable_regression.dts",
+        "IDX SORT LAB, ONE GRADED SPEC PER ALGORITHM: STABLE (2026-12-13, B+tree lane step 2; switch names owner-agreed the same day). STABLE is std::stable_sort, the sort INDEX ON, SORT, CNX and native CDX actually use, so the lab can reproduce production order exactly rather than only std::sort's. Same three 5-row textbook inputs as IDXALGO_STD; IdxAlgoV1 grades the exact IDX SHOW order of all four tags. Counts depend on the compiler's library (libstdc++ and MSVC differ), so, as for STD, they are not graded. IDX LOG OFF for the duration. Disk, default slots, self-erasing; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::IdxAlgoV1,
+        true    // compares/swaps print through cli::cmdout: routed channel
+    },
+    {
+        "IDXALGO_BPTREE",
+        "idx_algo_bptree_regression.dts",
+        "IDX SORT LAB, ONE GRADED SPEC PER ALGORITHM: BPTREE (2026-12-13, B+tree lane step 2). Every key is inserted into the in-memory B+tree of include/xindex/bptree.hpp (the owner's 2025 adaptation, fixed in place in step 1) and the order is read off the leaf chain. ORDER 4, the smallest the tree allows, so five rows split one leaf and IDX SHOW <tag> TREE has two levels to print. The tree compares row positions through the lab's one counted comparison, so its counts are this tree's own and the same on every compiler: IdxAlgoV1 grades the exact order, the exact compares/swaps (swaps are 0: a tree moves entries, it does not swap them) and the height and split count from the 'tree' line. Same three 5-row textbook inputs as IDXALGO_STD. IDX LOG OFF for the duration. Disk, default slots, self-erasing; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::IdxAlgoV1,
+        true    // compares/swaps and the tree line print through cli::cmdout: routed channel
     },
     {
         "IDXRUNLOG",

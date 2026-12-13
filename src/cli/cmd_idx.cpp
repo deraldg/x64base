@@ -13,9 +13,10 @@
 // It is intentionally orthogonal to persistent index families.
 //
 // Supported Phase 1 commands:
-//   IDX ON <field|#n> TAG <name> [SORT <algo>|<algo>] [ASC|DESC] [KEYS TYPED|TEXT]
+//   IDX ON <field|#n> TAG <name> [SORT <algo>|<algo>] [ORDER <n>] [ASC|DESC] [KEYS TYPED|TEXT]
 //   IDX LIST
 //   IDX SHOW <tag> [n]
+//   IDX SHOW <tag> TREE
 //   IDX ALGOS
 //   IDX LOG [ON|OFF|TO <dir>|TO DEFAULT]
 //   IDX DROP <tag>
@@ -47,9 +48,11 @@
 //   IDX ON <field|#n> TAG <name> ASC
 //   IDX ON <field|#n> TAG <name> DESC
 //   IDX ON <field|#n> TAG <name> KEYS TEXT
+//   IDX ON <field|#n> TAG <name> SORT BPTREE ORDER <n>
 //   IDX LIST
 //   IDX SHOW <tag>
 //   IDX SHOW <tag> <n>
+//   IDX SHOW <tag> TREE
 //   IDX ALGOS
 //   IDX LOG
 //   IDX LOG ON
@@ -65,6 +68,8 @@
 //   IDX ON LNAME TAG lname_bubble2 SORT BUBBLE DESC
 //   IDX SHOW lname_bubble 10
 //   IDX ON AMT TAG amt_text KEYS TEXT
+//   IDX ON LNAME TAG lname_tree SORT BPTREE ORDER 4
+//   IDX SHOW lname_tree TREE
 //   SQLSEL ALGO, RECS, COMPARES, SWAPS FROM IDXRUNS
 //
 // notes:
@@ -72,7 +77,12 @@
 //   IDX is memory-only and does not write .inx files.
 //   IDX does not participate in SET ORDER, REINDEX, WORKSPACE restore, IndexManager, or IIndexBackend.
 //   Use INDEX for persistent index files.
-//   SORT algorithms: IDX ALGOS lists them (STD and BUBBLE today).
+//   SORT algorithms: IDX ALGOS lists them (STD, BUBBLE, STABLE, BPTREE).
+//   STABLE is std::stable_sort, the sort INDEX ON, SORT and CNX really use.
+//   BPTREE inserts each key into an in-memory B+tree and reads its leaves in
+//   order; ORDER <n> (4..4096, default 64) sets the fan-out, and IDX SHOW
+//   <tag> TREE prints the tree level by level. ORDER is refused for other
+//   methods.
 //   IDX SHOW prints the sorted order: position, record number, key.
 //   KEYS TYPED (default) orders by the engine's own rules, shared with CNX:
 //   numbers as numbers, dates as dates, C keys trimmed and case-blind.
@@ -160,6 +170,7 @@ bool parse_build_args(const std::string& first,
     bool saw_sort = false;
     bool saw_direction = false;
     bool saw_keys = false;
+    bool saw_order = false;
 
     std::string tok;
     while (in >> tok) {
@@ -187,6 +198,29 @@ bool parse_build_args(const std::string& first,
 
             request.sort_algo = algo;
             saw_sort = true;
+            continue;
+        }
+
+        if (up == "ORDER") {
+            std::string nTok;
+            int n = 0;
+            bool parsed = false;
+            if (!saw_order && (in >> nTok)) {
+                try {
+                    std::size_t used = 0;
+                    n = std::stoi(nTok, &used);
+                    parsed = (used == nTok.size());
+                } catch (...) {
+                    parsed = false;
+                }
+            }
+            if (!parsed || n < dottalk::edu_idx::kMinTreeOrder || n > dottalk::edu_idx::kMaxTreeOrder) {
+                error = "ORDER takes a number from " + std::to_string(dottalk::edu_idx::kMinTreeOrder)
+                      + " to " + std::to_string(dottalk::edu_idx::kMaxTreeOrder) + ", once.";
+                return false;
+            }
+            request.tree_order = n;
+            saw_order = true;
             continue;
         }
 
@@ -265,6 +299,42 @@ void print_build_result(const dottalk::edu_idx::BuildRequest& request,
     cli::cmdout::print_message(
         dottalk::helpdata::MessageId::IdxSwapsLineText,
         {{"value", std::to_string(result.build.sort.swaps)}});
+    const auto& st = result.build.sort;
+    if (st.tree_order > 0) {
+        cli::cmdout::print_line("  tree       : order " + std::to_string(st.tree_order)
+            + ", height " + std::to_string(st.tree_height)
+            + ", nodes " + std::to_string(st.tree_nodes)
+            + ", splits " + std::to_string(st.tree_splits));
+    }
+}
+
+// IDX SHOW <tag> TREE: one line per node, root level first.
+void show_tree(const dottalk::edu_idx::MemoryIndex& idx) {
+    if (idx.tree.empty()) {
+        cli::cmdout::print_info("IDX", "SHOW TREE needs a tag built with SORT BPTREE: " + idx.tag);
+        return;
+    }
+    const auto& st = idx.build.sort;
+    std::cout << "IDX SHOW " << idx.tag << " TREE (order " << st.tree_order
+              << ", height " << st.tree_height << ", nodes " << st.tree_nodes
+              << ", splits " << st.tree_splits << ")\n";
+    for (std::size_t lv = 0; lv < idx.tree.size(); ++lv) {
+        const auto& level = idx.tree[lv];
+        std::size_t used = 0;
+        for (const auto& node : level.nodes) used += node.size();
+        const std::size_t cap = level.nodes.size()
+            * static_cast<std::size_t>(level.leaf ? st.tree_order : st.tree_order - 1);
+        std::cout << "LEVEL " << (lv + 1) << (level.leaf ? " leaves" : " internal") << ": "
+                  << level.nodes.size() << " node(s), fill " << used << "/" << cap << "\n";
+        for (const auto& node : level.nodes) {
+            std::cout << "  [";
+            for (std::size_t i = 0; i < node.size(); ++i) std::cout << (i ? " " : "") << node[i];
+            std::cout << "]\n";
+        }
+    }
+    if (idx.direction == dottalk::edu_idx::SortDirection::Desc) {
+        std::cout << "(DESC: the tree is ascending; IDX SHOW reads its leaves right to left)\n";
+    }
 }
 
 void print_list() {
@@ -301,13 +371,24 @@ void print_list() {
 void run_show(std::istringstream& in) {
     std::string tag;
     if (!(in >> tag) || tag.empty()) {
-        cli::cmdout::print_info("IDX", "usage: IDX SHOW <tag> [n]");
+        cli::cmdout::print_info("IDX", "usage: IDX SHOW <tag> [n|TREE]");
         return;
     }
 
     std::size_t limit = 0;
     std::string limTok;
-    if (in >> limTok) {
+    if ((in >> limTok) && upper_copy(limTok) == "TREE") {
+        const auto* tidx = dottalk::edu_idx::find_index(tag);
+        if (!tidx) {
+            cli::cmdout::print_prefixed_message(
+                "IDX", dottalk::helpdata::MessageId::IdxMemoryIndexNotFoundText,
+                {{"tag", tag}});
+            return;
+        }
+        show_tree(*tidx);
+        return;
+    }
+    if (!limTok.empty()) {
         try {
             const long long v = std::stoll(limTok);
             if (v < 1) throw std::out_of_range("limit");
