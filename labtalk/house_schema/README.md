@@ -24,8 +24,9 @@ onboarding and regression fixture. This copy grows on its own.
 |---|---|
 | `schemas/<TABLE>.schema.json` | The single source: DotTalk++ DDL (schema_json_v1) for all 12 tables. Fields, CDX index declarations, the 15 relations, the primary key and the OneRoster mapping note in `x-house`. |
 | `feed/<TABLE>.psv` | The data, pipe-delimited with a header. Generated from the zip by the repair rules below, then committed. |
-| `scripts/house_bundle.py` | `feed`, `build`, `check`, `all` (stdlib Python only). |
+| `scripts/house_bundle.py` | `feed`, `build`, `check`, `all`, `sysorg` (stdlib Python only). |
 | `tests/test_house_schema.py` | Checks that need no engine: feed vs DDL, widths, keys, relations, fictional e-mails, feed = zip + rules, ASCII. |
+| `tests/test_sysorg_mirror.py` | Checks the S3 SYSORG mirror rows: campus root apart from `org.house`, the instance tree, key and name widths, parents before children, instance names. |
 | `tests/test_dataset_registry.py` | Checks `labtalk/registries/datasets.yaml` (S2): every `dataset.*` id a lab or lesson names is defined, each `dataset.house.<table>` row matches its DDL and feed, the frozen original's sha256 matches the zip. |
 
 The built x64 tables are derived and never committed. They go to
@@ -89,5 +90,32 @@ Not checked yet (later slices): room double-booking at the same time, and enrolm
 S2 (done 2026-12-13): `labtalk/registries/datasets.yaml` defines `dataset.house.mcc`, one
 `dataset.house.<table>` row per table and the frozen `dataset.mcc.original`; `labs.yaml` and
 `lessons.yaml` now name `dataset.house.students` / `dataset.house.teachers`; `database_ecology.yaml`
-has a `dbf.labtalk_house` family. Next: S3 owner-run SYSORG mirror (DEPT -> Department, CLASSES -> Class), S4 Moodle
-sandbox seed from this schema, S5 LTI launch-user map and the manual and site pages.
+has a `dbf.labtalk_house` family.
+
+## SYSORG mirror (S3, owner-run)
+
+Ruling H-m (owner 2026-12-13 PT): the BBS identity org tree gets a **LabTalk campus root** kept apart
+from `org.house` and the partners, with one **instance** per teaching college or copy under it:
+
+    org.labtalk                                  ORGANIZATION  LabTalk Campus
+      org.labtalk.mcc                            ORGANIZATION  My Community College (mcc)
+        org.labtalk.mcc.dept.math                DEPARTMENT    Mathematics
+          org.labtalk.mcc.class.f25math160-01    CLASS         F25MATH160-01 Calculus I
+
+`python3 labtalk/house_schema/scripts/house_bundle.py sysorg [--instance mcc]` writes two scripts
+into the derived `scripts/` folder and runs neither: `sysorg_mirror_<inst>.dts` (212 rows for `mcc`:
+campus, instance, 10 departments, 200 classes, each class under its course's department) and
+`sysorg_retire_<inst>.dts`. Read them first, then in the REPL as the owner:
+
+    USER LOGIN member.derald
+    DOTSCRIPT systems/labtalk_house/scripts/sysorg_mirror_mcc.dts
+
+They write org rows only: no members, no role bindings, no permissions (ruling H-f). A second run
+adds nothing ("already present, unchanged"). Rows are never deleted: `USER ORG RETIRE <key> TREE`
+marks the instance and everything under it Retired (STATUS + VTHRU), and refuses while any
+member, role binding or override still points into it. `org.house` and partner orgs cannot be
+retired this way. Proof: `labtalk/proofs/runs/20261213_aif200_house_schema_s3_sysorg_cloud.txt`.
+
+## What comes next
+
+S4 Moodle sandbox seed from this schema, S5 LTI launch-user map and the manual and site pages.

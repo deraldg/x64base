@@ -1,6 +1,6 @@
 # x64base LabTalk LTI 1.3 tool (AIF-194)
 
-Status: **candidate**, slices L1 (core launch) and L2 (Deep Linking). Local only, bound to `127.0.0.1`.
+Status: **candidate**, slices L1 (core launch), L2 (Deep Linking) and L3 (grades). Local only, bound to `127.0.0.1`.
 
 Design and rulings: `docs/maintenance/X64BASE_LTI13_TOOL_SCOPING_V1.md`.
 Code: `src/labtalk/lti/` (Python, LabTalk layer). Test platform: the local
@@ -41,7 +41,34 @@ launch, grade or LMS identity code goes into the engine.
 - `register-moodle` turns on content selection for the tool type. Re-run it
   once after updating from L1.
 
-Not yet: grades through the LMS outbox (L3), rosters (L4),
+## What L3 adds (grades through the outbox)
+
+- A deep-linked item now asks the LMS for a grade column worth 1 point
+  (`lineItem` in the content item). `register-moodle` turns on Moodle's grade
+  service for the tool type at the smallest level that can post scores
+  ("grade sync only": lineitem.readonly, result.readonly, score). Re-run it
+  once after updating from L2. Activities added before L3 stay ungraded.
+- A learner opening a graded item sees one button, "I finished this". It
+  records a completion score of 1 of 1. LabTalk has no auto-graded labs
+  yet, so completion is the only honest score for now.
+- Ruling L-d: the button only queues the score in the LMS outbox
+  (`src/labtalk/lms/pipe.py`, under `<state>/outbox`), then runs one delivery
+  pass. `src/labtalk/lti/ags.py` (`LtiAgsTransport`) gets an access token for
+  the score scope and posts to the line item's `/scores`. An accepted score
+  moves to `outbox/sent/` with its receipt; a network error or HTTP 5xx/429
+  stays queued (retry count in `outbox/.attempts/`); an HTTP 4xx refusal, or
+  the fifth failure, moves to `outbox/failed/` with the reason.
+- Retry later with `python src/labtalk/lti/cli.py deliver`; `status` shows
+  pending/sent/failed counts.
+- Idempotency: one score per learner, activity and item (a hash of the
+  three is the message's correlation id), and its timestamp is fixed when it
+  is queued, so a retry sends exactly the same score. The button's ticket is
+  single use (`picks/`, 4 hours, kind `complete`).
+- Every score event goes to `scores.jsonl` (audit). Access tokens are only in
+  memory and never written; HTTP calls time out after 15 s
+  (`X64BASE_LTI_HTTP_TIMEOUT`).
+
+Not yet: rosters (L4),
 dynamic registration (L5), x64 tables in place of the interim JSON files, and
 DPAPI protection for the private key (ruling L-h).
 
@@ -49,7 +76,8 @@ DPAPI protection for the private key (ruling L-h).
 
 `%LOCALAPPDATA%\x64base\lti` on Windows, `~/.x64base/lti` elsewhere, or
 `X64BASE_LTI_HOME`. It holds the tool key pair (private key 0600), the Flask
-session secret, `platforms.json`, `launches.jsonl`, `nonces/` and `picks/`. Nothing in
+session secret, `platforms.json`, `launches.jsonl`, `scores.jsonl`, `nonces/`, `picks/` and
+`outbox/` (grades: learner data). Nothing in
 it goes into git.
 
 ## Use
@@ -81,6 +109,11 @@ LTI101 turn editing on, Add an activity > "x64base LabTalk (LTI 1.3)" (or
 External tool and pick that tool), click "Select content", choose an item,
 "Add to course", then Save. Opening the new activity shows the item page.
 
+Grades (L3): sign in as `lti_student1` and open that new activity; press
+"I finished this". The page says the completion was sent, and the teacher's
+gradebook for LTI101 shows 1.00 for that activity. If Moodle was not
+reachable the page says the score is queued; run `cli.py deliver` later.
+
 ## Tests
 
 ```bash
@@ -88,6 +121,9 @@ python labtalk/lti/tests/test_lti_state.py -v      # offline, no Moodle
 python labtalk/lti/tests/test_lti_deep_link.py -v  # offline, no Moodle (L2)
 python labtalk/lti/tests/e2e_moodle_launch.py      # needs the sandbox up and seeded
 python labtalk/lti/tests/e2e_moodle_deep_link.py   # needs the sandbox up and seeded (L2)
+python labtalk/lti/tests/test_lti_ags.py -v        # offline, no Moodle (L3)
+python labtalk/lms/tests/test_lms_pipe.py -v       # offline: outbox delivery, receipts, retry (L3)
+python labtalk/lti/tests/e2e_moodle_grades.py      # needs the sandbox up and seeded, and docker (L3)
 ```
 
 Run the unit test by file path, not with `python -m unittest labtalk/...`:
@@ -100,7 +136,13 @@ Deep Linking test follows the teacher's "Select content" flow, has Moodle
 verify the signed response (and refuse a tampered one), saves the activity
 from Moodle's returned configuration (`moodle_sandbox.sh lti-add-activity`,
 the form's Save step), and opens it as a student. Proof:
-`labtalk/proofs/runs/20261213_114354_lti_l2_deep_linking_cloud.txt`.
+`labtalk/proofs/runs/20261213_114354_lti_l2_deep_linking_cloud.txt`. The
+grades test deep-links a graded item, presses the button as a student, reads
+Moodle's own gradebook back (`moodle_sandbox.sh lti-grades <cmid>`), checks
+the ticket is single use and nothing is sent twice, then pauses the Moodle
+container to show a score stays queued and is delivered by `cli.py deliver`
+once Moodle is back. Proof:
+`labtalk/proofs/runs/20261213_132507_lti_l3_ags_grades_cloud.txt`.
 
 ## Credits
 

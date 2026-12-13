@@ -2,7 +2,7 @@
 // @dottalk.file v1
 // subsystem: labtalk.lti
 // layer: helper
-// owns: test-harness step that saves a deep-linked LTI activity in the sandbox (slice L2)
+// owns: test-harness step that saves a deep-linked LTI activity in the sandbox (slices L2-L3)
 // project: project.labtalk.lms
 // lane: AIF-194
 // owner: member.derald
@@ -14,7 +14,9 @@
 // built from the tool's signed LtiDeepLinkingResponse to JavaScript, which
 // fills the add-activity form, and the teacher presses Save. This helper does
 // that Save step with the same configuration (name, toolurl, typeid,
-// instructorcustomparameters), so the end-to-end test needs no browser.
+// instructorcustomparameters, and from L3 the grade column: acceptgrades,
+// grade_modgrade_point, lineitem resource id and tag), so the end-to-end test
+// needs no browser.
 // It does not invent any field: everything comes from Moodle's returndata.
 // Prints one line: LTIACT {"cmid":..,"launch_page":..}.
 define('CLI_SCRIPT', true);
@@ -52,12 +54,19 @@ $mi->instructorcustomparameters = $rd->instructorcustomparameters ?? '';
 $mi->launchcontainer = LTI_LAUNCH_CONTAINER_WINDOW;
 $mi->instructorchoicesendname = 0;
 $mi->instructorchoicesendemailaddr = 0;
-$mi->instructorchoiceacceptgrades = 0;
+$mi->instructorchoiceacceptgrades = (int)($rd->instructorchoiceacceptgrades ?? 0);
 $mi->instructorchoiceallowroster = 0;
-$mi->grade = 0;
+$mi->grade = (int)($rd->grade_modgrade_point ?? 0);
+foreach (['lineitemresourceid', 'lineitemtag', 'lineitemsubreviewurl', 'lineitemsubreviewparams'] as $k) {
+    if (!empty($rd->$k)) {
+        $mi->$k = $rd->$k;
+    }
+}
 $mi->cmidnumber = '';
 $mi = add_moduleinfo($mi, $course);
 echo 'LTIACT ' . json_encode([
     'cmid' => (int)$mi->coursemodule,
+    'graded' => (int)$mi->instructorchoiceacceptgrades === LTI_SETTING_ALWAYS,
+    'grade_max' => (int)$mi->grade,
     'launch_page' => $CFG->wwwroot . '/mod/lti/launch.php?id=' . $mi->coursemodule,
 ], JSON_UNESCAPED_SLASHES) . "\n";

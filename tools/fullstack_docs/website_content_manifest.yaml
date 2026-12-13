@@ -15,7 +15,7 @@ candidate_feeds:
 generated_at: "2026-12-07"
 spine: simplex_duplex_direction_gates   # S-impl | S-rep | D-man | WO
 site_root: x64base-site/content
-totals: {generated: 8, derived: 41, maintained: 78, maintained_current: 9, reported: 5, static: 20, total: 161, app_routes: 17}
+totals: {generated: 8, derived: 41, maintained: 79, maintained_current: 9, reported: 4, static: 20, total: 161, app_routes: 17}
 publication_check:
   runner: tools/fullstack_docs/website_matrix_check.py
   required_gates:
@@ -189,6 +189,7 @@ classes:
       - docs/engine/acid-and-glass-box
       - docs/engine/dbf-flavors-and-indexes
       - docs/engine/indexing-rules
+      - docs/engine/pinocchio-benchmarks   # moved from reported 2026-12-11 (Derald: scorecard is maintained; re-checked every full-stack push via site freshness contract pinocchio-scorecard-review)
       - docs/engine/regression-and-proof-testing
       - docs/engine/runtime-footprint
       - docs/engine/xbase-ecosystem-context
@@ -269,7 +270,6 @@ classes:
     rule: "append snapshot + provenance; never overwrite prior rows"
     proof_default: generated-reviewed
     pages:
-      - docs/engine/pinocchio-benchmarks
       - docs/dev/historical-family-tree
       - docs/dev/historical-source-lineage
       - docs/labtalk/runtime-evidence

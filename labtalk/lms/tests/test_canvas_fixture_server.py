@@ -76,6 +76,17 @@ class FixtureServerTest(unittest.TestCase):
         _s, headers, _b = self.get("/api/v1/courses/666/assignments")
         self.assertTrue(links(headers["Link"])["next"].startswith("http://other.invalid/"))
 
+    def test_redirect_points_elsewhere(self) -> None:
+        import http.client
+        conn = http.client.HTTPConnection("127.0.0.1", self.httpd.server_address[1], timeout=5)
+        conn.request("GET", "/api/v1/courses/302/assignments",
+                     headers={"Authorization": f"Bearer {fx.FIXTURE_TOKEN}"})
+        r = conn.getresponse()
+        r.read()
+        conn.close()
+        self.assertEqual(r.status, 302)
+        self.assertTrue(r.getheader("Location", "").startswith("http://other.invalid/"))
+
     def test_throttle_429_then_ok(self) -> None:
         codes = [self.get("/api/v1/courses/429/assignments")[0] for _ in range(3)]
         self.assertEqual(codes, [429, 429, 200])
