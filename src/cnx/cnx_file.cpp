@@ -80,7 +80,7 @@ static std::uint64_t now_unix()
 static void store_header(CNXHandle* h)
 {
     h->io().seekp(0, std::ios::beg);
-    write_exact(h->io(), &h->hdr, (std::streamsize)sizeof(CNXHeader));
+    if (!disk::write(h->io(), h->hdr)) throw std::runtime_error("store_header failed");
     h->io().flush();
     h->hdr_dirty = false;
 }
@@ -89,8 +89,7 @@ static bool load_header(CNXHandle* h)
 {
     h->io().seekg(0, std::ios::beg);
     CNXHeader tmp{};
-    try { read_exact(h->io(), &tmp, (std::streamsize)sizeof(CNXHeader)); }
-    catch (...) { return false; }
+    if (!disk::read(h->io(), tmp)) return false;
 
     if (tmp.magic != CNX_MAGIC || tmp.version != CNX_VERSION || tmp.page_size == 0)
         return false;
@@ -108,7 +107,7 @@ static void init_fresh_file(CNXHandle* h)
     h->hdr.flags     = 0;
     h->hdr.tag_count = 0;
 
-    const std::uint64_t hdr_end = (std::uint64_t)sizeof(CNXHeader);
+    const std::uint64_t hdr_end = (std::uint64_t)disk::kCNXHeaderSize;
     h->hdr.tagdir_offset = align_up(hdr_end, h->hdr.page_size);
 
     // Ensure file is at least tagdir_offset bytes.
@@ -136,8 +135,7 @@ static bool read_tagdir_inner(CNXHandle* h, std::vector<TagInfo>& out)
 
     for (std::uint32_t i = 0; i < h->hdr.tag_count; ++i) {
         TagDirEntry e{};
-        try { read_exact(h->io(), &e, (std::streamsize)sizeof(e)); }
-        catch (...) { return false; }
+        if (!disk::read(h->io(), e)) return false;
 
         std::string name;
         for (char c : e.name) {
@@ -184,7 +182,7 @@ static std::uint64_t stream_end(CNXHandle* h)
 // the end of a ramfs stream is not something this layer relies on.
 static void relocate_tagdir_if_growth_would_overwrite(CNXHandle* h, std::size_t new_count)
 {
-    const std::uint64_t entry   = static_cast<std::uint64_t>(sizeof(TagDirEntry));
+    const std::uint64_t entry   = static_cast<std::uint64_t>(disk::kTagDirEntrySize);
     const std::uint64_t cur_end = h->hdr.tagdir_offset + h->hdr.tag_count * entry;
     const std::uint64_t new_end = h->hdr.tagdir_offset + new_count * entry;
     if (new_end <= cur_end) return;          // same size or shrinking: in place is safe
@@ -219,8 +217,7 @@ static bool write_tagdir_inner(CNXHandle* h, const std::vector<TagInfo>& tags)
         e.stats_rec     = tags[i].stats_rec;
         e.updated_ts    = tags[i].updated_ts;
 
-        try { write_exact(h->io(), &e, (std::streamsize)sizeof(e)); }
-        catch (...) { h->hdr.tagdir_offset = prior_offset; return false; }
+        if (!disk::write(h->io(), e)) { h->hdr.tagdir_offset = prior_offset; return false; }
     }
 
     h->hdr.tag_count = (std::uint32_t)tags.size();
