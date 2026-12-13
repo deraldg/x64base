@@ -46,7 +46,7 @@
 ; workspaces are destroyed in teardown (D10.3) so no catalog rows accumulate.
 ; ============================================================================
 
-SET PATH DBF DBF/SANDBOX
+SET PATH DBF dbf/sandbox
 WORKSPACE CLOSE ALL
 WORKSPACE DESTROY RSWSA
 WORKSPACE DESTROY RSWSB

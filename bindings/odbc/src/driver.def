@@ -34,6 +34,7 @@ EXPORTS
     SQLNumResultCols
     SQLDescribeColW
     SQLFetch
+    SQLFetchScroll
     SQLGetData
     SQLBindCol
     SQLCloseCursor
@@ -43,6 +44,9 @@ EXPORTS
     SQLTablesW
     SQLColumnsW
     SQLPrimaryKeysW
+    SQLForeignKeysW
+    SQLProceduresW
+    SQLProcedureColumnsW
     SQLSpecialColumnsW
     SQLStatisticsW
     SQLBindParameter

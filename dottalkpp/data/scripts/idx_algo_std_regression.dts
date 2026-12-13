@@ -1,0 +1,68 @@
+* ============================================================================
+* idx_algo_std_regression.dts  --  regression IDXALGO_STD (2026-12-08)
+*
+* ONE GRADED SPEC PER IDX SORT ALGORITHM. This one grades STD.
+*
+* Three 5-row inputs the textbook uses: MIX (C A E B D, the average case),
+* SRT (A B C D E, already sorted, the best case) and REV (E D C B A, reversed,
+* the worst case). Graded by RegressionValidator::IdxAlgoV1, whose table row
+* for IDXALGO_STD holds the exact IDX SHOW record order of every tag and, for
+* an algorithm whose counts do not depend on the compiler, the exact compares
+* and swaps of every build.
+*
+* ADDING AN ALGORITHM: copy this file, change STD in the SORT clauses and the
+* tag names, and add one registry row plus one IdxAlgoV1 table row. The
+* expected ORDERS are the same for every algorithm; only the counts differ.
+*
+* IDX LOG OFF for the duration (IDXRUNLOG grades the run log). Disk, default
+* slots, self-erasing; mints no catalog row. Explicit-run until soaked.
+* ============================================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+CLOSE ALL
+ERASE IDXALG CONFIRM
+IDX DROP ALL
+IDX LOG OFF
+FORMULA "IDX-ALGO-BEGIN"
+CREATE X64 IDXALG (RID N(4), MIX C(4), SRT C(4), REV C(4))
+APPEND
+REPLACE RID WITH 1
+REPLACE MIX WITH "C"
+REPLACE SRT WITH "A"
+REPLACE REV WITH "E"
+APPEND
+REPLACE RID WITH 2
+REPLACE MIX WITH "A"
+REPLACE SRT WITH "B"
+REPLACE REV WITH "D"
+APPEND
+REPLACE RID WITH 3
+REPLACE MIX WITH "E"
+REPLACE SRT WITH "C"
+REPLACE REV WITH "C"
+APPEND
+REPLACE RID WITH 4
+REPLACE MIX WITH "B"
+REPLACE SRT WITH "D"
+REPLACE REV WITH "B"
+APPEND
+REPLACE RID WITH 5
+REPLACE MIX WITH "D"
+REPLACE SRT WITH "E"
+REPLACE REV WITH "A"
+
+IDX ON MIX TAG MIXA_STD SORT STD
+IDX SHOW MIXA_STD
+IDX ON MIX TAG MIXD_STD SORT STD DESC
+IDX SHOW MIXD_STD
+IDX ON SRT TAG SRTA_STD SORT STD
+IDX SHOW SRTA_STD
+IDX ON REV TAG REVA_STD SORT STD
+IDX SHOW REVA_STD
+
+FORMULA "IDX-ALGO-END"
+
+IDX DROP ALL
+IDX LOG ON
+CLOSE ALL
+ERASE IDXALG CONFIRM

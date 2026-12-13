@@ -104,7 +104,7 @@
 SET ECHO OFF
 STOP_ON_ERROR OFF
 SET PATH WORKSPACES tmp/ws2lvl
-SET PATH DBF DBF/SANDBOX
+SET PATH DBF dbf/sandbox
 WORKSPACE CLOSE ALL
 ERASE TWLA CONFIRM
 FORMULA "TWOLEVEL-PROBE-BEGIN"
@@ -162,7 +162,7 @@ VDISK UNMOUNT
 * ---------------------------------------------------------------------------
 * TEARDOWN. The scratch catalog root is left in place deliberately -- it is
 * under the gitignored TMP slot and it is the evidence.
-SET PATH DBF DBF/SANDBOX
+SET PATH DBF dbf/sandbox
 ERASE TWLA CONFIRM
 SET PATH WORKSPACES workspaces
 FORMULA "TWOLEVEL-PROBE-END"

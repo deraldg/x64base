@@ -227,6 +227,28 @@ int wmain(int argc, wchar_t** argv) {
         SQLWCHAR cname[40]{};SQLSMALLINT ctype{},cn{},scale{},nullable{};SQLULEN width{};
         ok(SQLDescribeColW(stmt,2,cname,40,&cn,&ctype,&width,&scale,&nullable),SQL_HANDLE_STMT,stmt,"Describe column");
         require(ctype==SQL_CHAR && width==12 && nullable==SQL_NULLABLE,"C metadata contract");
+        // 0.3.3 (SQL Server 7356): SQLDescribeCol, SQLColAttribute and SQLColumns
+        // give one nullability answer for a field not declared NULL.
+        {
+            SQLSMALLINT id_nullable{}; SQLLEN attr_nullable{};
+            ok(SQLDescribeColW(stmt,1,cname,40,&cn,&ctype,&width,&scale,&id_nullable),SQL_HANDLE_STMT,stmt,"Describe ID");
+            ok(SQLColAttributeW(stmt,1,SQL_DESC_NULLABLE,nullptr,0,nullptr,&attr_nullable),SQL_HANDLE_STMT,stmt,"ID nullable attribute");
+            require(id_nullable==SQL_NULLABLE && attr_nullable==SQL_NULLABLE,"Result nullability is not SQL_NULLABLE");
+            ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close before SQLColumns");
+            SQLWCHAR table_name[]=L"rows", any_column[]=L"%";
+            ok(SQLColumnsW(stmt,nullptr,0,nullptr,0,table_name,SQL_NTS,any_column,SQL_NTS),SQL_HANDLE_STMT,stmt,"SQLColumns rows");
+            int described=0;
+            while(SQLFetch(stmt)==SQL_SUCCESS) {
+                SQLSMALLINT catalog_nullable=-1; SQLLEN ind{}; char is_nullable[8]{};
+                ok(SQLGetData(stmt,11,SQL_C_SSHORT,&catalog_nullable,0,&ind),SQL_HANDLE_STMT,stmt,"SQLColumns NULLABLE");
+                ok(SQLGetData(stmt,18,SQL_C_CHAR,is_nullable,sizeof(is_nullable),&ind),SQL_HANDLE_STMT,stmt,"SQLColumns IS_NULLABLE");
+                require(catalog_nullable==SQL_NULLABLE && std::string(is_nullable)=="YES","SQLColumns nullability disagrees with SQLDescribeCol");
+                ++described;
+            }
+            require(described==2,"SQLColumns rows: wrong column count");
+            ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close SQLColumns");
+            execute(stmt,L"SELECT ID, LABEL FROM rows ORDER BY ID");
+        }
         SQLBIGINT id_value{};SQLLEN id_len{},label_len{};char label[4]{};
         ok(SQLBindCol(stmt,1,SQL_C_SBIGINT,&id_value,sizeof(id_value),&id_len),SQL_HANDLE_STMT,stmt,"Bind numeric");
         ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Fetch first");require(id_value==100,"First root value");

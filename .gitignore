@@ -70,6 +70,7 @@ DartConfiguration.tcl
 /dottalkpp/data/.relations/
 /dottalkpp/data/logs/
 /dottalkpp/data/tmp/
+/dottalkpp/data/lms/
 /dottalkpp/data/logfile.txt
 /dottalkpp/data/tmp_stdin_quit.txt
 /dottalkpp/dottalkpp_runtime_*.csv
@@ -276,6 +277,14 @@ __pycache__/
 # ---------------------------------------------------------------------------
 /dottalkpp/data/metadata/identity/
 /dottalkpp/data/metadata/identity_verify/
+
+# Contract change log (2026-12-10, AIF-060): SYSCONTRACTCHG / SYSCONTRACTRUN and
+# their append-only log CSVs are run output of the daily and Monday report tasks
+# on the maintainer's machine, so they are local, like docs/reports/daily. The
+# nightly data.zip backup carries them. Rebuild script (tracked):
+# dottalkpp/data/scripts/metadata/SYSCONTRACTCHG_SEED_v1.dts
+/dottalkpp/data/metadata/reports/
+/dottalkpp/data/indexes/metadata/reports/
 
 # ---------------------------------------------------------------------------
 # Engine-written posture artifacts under data/workspaces (2026-09-12)
@@ -622,8 +631,27 @@ scripts/build/
 /dottalkpp/data/dbf/cascade_og/
 /dottalkpp/data/dbf/cascade_dbf/
 /dottalkpp/data/dbf/sandbox/
+# IDX run log (IDXRUNS): per-machine education data, appended by every IDX ON.
+/dottalkpp/data/dbf/x64/edu/
 /dottalkpp/data/indexes/sandbox/
 /dottalkpp/docs/generated/
 /docs/maintenance/lanes/full_stack_documentation/runs/
 /dottalkpp/docs/Bible/*
 !/dottalkpp/docs/Bible/assemble_bible_zip.ps1
+
+# ---------------------------------------------------------------------------
+# Scheduled maintenance passes (AIF-193): runtime tables
+#
+# SYSPASS (rebuilt from tools/passes/passes.csv on every run), SYSPASSRUN (the
+# append-only run log) and SYSPASSFIND (open findings) are machine state written
+# by tools/passes/run_passes.py. A run must never dirty a tracked file, so the
+# whole folder is ignored except its README.
+# ---------------------------------------------------------------------------
+/dottalkpp/data/passes/*
+!/dottalkpp/data/passes/README.md
+
+# A stray nested data root (dottalkpp/data/data/) was measured on Grimwood
+# 2026-12-10 holding a 2026-12-04 copy of the identity tables, untracked and NOT
+# ignored, so a broad `git add` would have committed credential hashes. Same rule
+# as the real identity folder above. Cause and cleanup: OI-083.
+/dottalkpp/data/data/metadata/identity/

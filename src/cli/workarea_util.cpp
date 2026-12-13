@@ -278,6 +278,9 @@ ScopedEngineArea::~ScopedEngineArea() noexcept
 
 namespace {
 
+// AIF-145 S-4 (2026-12-09) ruled SCRIPTS in as a fourth held slot; it is
+// handled beside this array, not in it, because it is not part of the set of
+// three that must move together (roots_stamped).
 // The three slots R131 governs, in one place. Adding a fourth is a ruling, not
 // an edit: every function below iterates THIS array, so a slot added here is
 // stamped, applied and announced by all three at once, and a slot added to one
@@ -298,6 +301,9 @@ const RootSlot kRootSlots[3] = {
 bool workspace_roots_bind_from_slots(std::uint64_t handle)
 {
     if (handle == 0 || !xbase::workspace::exists(handle)) return false;
+    // AIF-145 S-4: SCRIPTS rides with the workspace too (Entry::scripts_root).
+    xbase::workspace::set_scripts_root(
+        handle, dottalk::paths::get_slot(dottalk::paths::Slot::SCRIPTS).string());
     return xbase::workspace::set_roots(
         handle,
         dottalk::paths::get_slot(kRootSlots[0].slot).string(),
@@ -327,18 +333,35 @@ int workspace_roots_apply_to_slots(std::uint64_t handle)
     if (!xbase::workspace::roots_of(handle, want[0], want[1], want[2])) return 0;
 
     int moved = 0;
+    auto announce = [&](const char* label, const std::string& path) {
+        if (moved == 0) {
+            std::cout << "  This workspace carries its own environment (R131); "
+                         "the following slot(s) moved:\n";
+        }
+        std::cout << "  SETPATH: " << label << " = " << path << "\n";
+        ++moved;
+    };
+
     for (int i = 0; i < 3; ++i) {
         const std::string have =
             dottalk::paths::get_slot(kRootSlots[i].slot).string();
         if (have == want[i]) continue;
         dottalk::paths::set_slot(kRootSlots[i].slot, std::filesystem::path(want[i]));
-        if (moved == 0) {
-            std::cout << "  This workspace carries its own environment (R131); "
-                         "the following slot(s) moved:\n";
+        announce(kRootSlots[i].label, want[i]);
+    }
+
+    // AIF-145 S-4 (owner, 2026-12-09): SCRIPTS is the fourth slot a workspace
+    // holds, kept outside the set of three (see Entry::scripts_root). Empty
+    // asserts nothing and leaves the session's SCRIPTS slot where it is.
+    std::string want_scripts;
+    if (xbase::workspace::scripts_root_of(handle, want_scripts) && !want_scripts.empty()) {
+        const std::string have =
+            dottalk::paths::get_slot(dottalk::paths::Slot::SCRIPTS).string();
+        if (have != want_scripts) {
+            dottalk::paths::set_slot(dottalk::paths::Slot::SCRIPTS,
+                                     std::filesystem::path(want_scripts));
+            announce("SCRIPTS", want_scripts);
         }
-        std::cout << "  SETPATH: " << kRootSlots[i].label << " = "
-                  << want[i] << "\n";
-        ++moved;
     }
     return moved;
 }

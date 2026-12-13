@@ -7,7 +7,7 @@ ECHO Each USE below fires recover_table_buffer_journal. Watch for RECOVER:
 ECHO lines. Their ABSENCE is itself a result: replay is silent unless it
 ECHO refuses the log outright or fails to sync.
 
-SET PATH DBF DBF/SANDBOX
+SET PATH DBF dbf/sandbox
 
 ECHO
 ECHO ############## JRN1 -- CONTROL, recno 3 on a 2-record table ##############

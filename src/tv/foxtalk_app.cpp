@@ -511,6 +511,10 @@ void TFoxtalkApp::idle()
     TApplication::idle();
     std::cout.flush();
     std::cerr.flush();
+    // printf and fprintf use the C files. Flush them before the window
+    // drains the queue so a short line is not stuck in the libc buffer.
+    std::fflush(stdout);
+    std::fflush(stderr);
     flushPending();
 }
 

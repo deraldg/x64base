@@ -219,6 +219,32 @@
       "cacheVariables": {
         "DOTTALK_WITH_GUI": "ON"
       }
+    },
+    {
+      "name": "s390x-cross",
+      "displayName": "s390x cross (IBM Z, big-endian; AIF-186 rung R1)",
+      "description": "Linux host only (WSL). Cross-builds x64base for Linux on IBM Z with g++-s390x-linux-gnu and runs ctest under qemu-user-static (CMAKE_CROSSCOMPILING_EMULATOR in cmake/toolchains/s390x-linux-gnu.cmake). vcpkg builds the four dependencies for s390x through the overlay triplet cmake/triplets/s390x-linux-cross.cmake. Host packages: g++-s390x-linux-gnu qemu-user-static binfmt-support (ruling M-h). The FIRST configure needs VCPKG_MANIFEST_INSTALL=ON (about 5 minutes). LMDB/DEVELOPMENT because the NONE index mode does not currently link (a SQLSEL no-index defect, not s390x).",
+      "inherits": "core-base",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build-s390x",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" },
+      "cacheVariables": {
+        "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+        "VCPKG_CHAINLOAD_TOOLCHAIN_FILE": "${sourceDir}/cmake/toolchains/s390x-linux-gnu.cmake",
+        "VCPKG_OVERLAY_TRIPLETS": "${sourceDir}/cmake/triplets",
+        "VCPKG_TARGET_TRIPLET": "s390x-linux-cross",
+        "VCPKG_HOST_TRIPLET": "x64-linux",
+        "VCPKG_MANIFEST_FEATURES": "index",
+        "DOTTALK_PROFILE": "DEV",
+        "DOTTALK_INDEX_MODE": "LMDB",
+        "DOTTALK_PRODUCT": "DEVELOPMENT",
+        "DOTTALK_WITH_DEV": "ON",
+        "DOTTALK_WITH_TV": "OFF",
+        "DOTTALK_WITH_GUI": "OFF",
+        "DOTTALK_WITH_WX": "OFF",
+        "BUILD_PYDOTTALK": "OFF",
+        "DOTTALK_SKIP_PACKAGE_INVENTORY": "ON"
+      }
     }
   ],
   "buildPresets": [
@@ -235,7 +261,8 @@
     { "name": "ansi-mt-Release", "configurePreset": "ansi-mt", "configuration": "Release" },
     { "name": "wsl-Release", "configurePreset": "wsl", "configuration": "Release" },
     { "name": "wsl-lean", "configurePreset": "wsl-lean", "configuration": "Release" },
-    { "name": "wsl-gui-core", "configurePreset": "wsl-gui-core", "configuration": "Release" }
+    { "name": "wsl-gui-core", "configurePreset": "wsl-gui-core", "configuration": "Release" },
+    { "name": "s390x-cross", "configurePreset": "s390x-cross" }
   ],
   "testPresets": [
     { "name": "core", "configurePreset": "core", "output": { "outputOnFailure": true } },
@@ -250,6 +277,9 @@
     { "name": "pro-md-labtalk-Release", "configurePreset": "pro-md-labtalk", "configuration": "Release", "output": { "outputOnFailure": true } },
     { "name": "ansi-mt-Release", "configurePreset": "ansi-mt", "configuration": "Release", "output": { "outputOnFailure": true } },
     { "name": "wsl-Release", "configurePreset": "wsl", "output": { "outputOnFailure": true } },
-    { "name": "wsl-gui-core", "configurePreset": "wsl-gui-core", "output": { "outputOnFailure": true } }
+    { "name": "wsl-gui-core", "configurePreset": "wsl-gui-core", "output": { "outputOnFailure": true } },
+    { "name": "s390x-cross", "configurePreset": "s390x-cross", "output": { "outputOnFailure": true },
+      "environment": { "QEMU_LD_PREFIX": "/usr/s390x-linux-gnu" },
+      "filter": { "exclude": { "label": "demo" } } }
   ]
 }

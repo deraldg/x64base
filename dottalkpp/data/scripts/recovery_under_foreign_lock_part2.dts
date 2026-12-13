@@ -11,7 +11,7 @@ ECHO   URGENT    -> the log is deleted, or USE claims a recovery. Then the
 ECHO                whole-loop fence is not a nicety and must be built now.
 ECHO   ALSO READ -> whether USE opens the table at all. If recovery refusing
 ECHO                also refuses the OPEN, that is its own finding.
-SET PATH DBF DBF/SANDBOX
+SET PATH DBF dbf/sandbox
 USE JRN5
 COUNT
 SMARTLIST 10

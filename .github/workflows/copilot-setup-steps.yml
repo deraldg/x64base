@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: ci
+# layer: build
+# owns: the Copilot coding agent environment setup (checkout, Python 3.12, Ubuntu build prerequisites)
+# project: project.x64base.runtime
+# lane: AIF-181
+# owner: member.derald
+# status: candidate
+# entry: workflow_dispatch, or GitHub before a Copilot coding agent session
+# invoked_by: GitHub Actions
 # WHAT A GREEN CHECK HERE MEANS, AND WHAT IT DOES NOT (OI-024 decision 3,
 # 2026-09-19).
 #

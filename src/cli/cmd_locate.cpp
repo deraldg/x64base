@@ -38,7 +38,10 @@
 //   LOCATE clears previous LOCATE and CONTINUE bridge state before searching.
 //   Simple predicates on the active CDX tag may use the CDX fast path.
 //   Complex predicates are evaluated through the selector and expression path.
-//   LOCATE positions on the first matching record.
+//   LOCATE positions on the first matching record and sets FOUND() .T.
+//   A miss parks at end of file (RECCOUNT()+1, EOF() .T., FOUND() .F.), as in
+//   dBASE/VFP (2026-12-08); before, it went back to the starting record, so a
+//   REPLACE after a miss overwrote that row. REPLACE now refuses at EOF.
 //   LOCATE updates locate state and CONTINUE bridge state after a match.
 //   LOCATE is read-only for table data but mutates cursor/search state.
 //
@@ -390,10 +393,14 @@ void cmd_LOCATE(xbase::DbArea& A, std::istringstream& iss)
 
         if (try_locate_cdx_simple(A, where_text, found_recno)) {
             if (found_recno > 0) {
+                A.setFound(true);
                 cli::cmdout::print_message(dottalk::helpdata::MessageId::LocateFoundText);
                 locate_state::set_after_match(where_text, A.recno(), false);
                 locate_continue_bridge::set(where_text, false);
             } else {
+                // A miss parks on the end-of-file position (dBASE/VFP).
+                (void)A.gotoEof();
+                A.setFound(false);
                 cli::cmdout::print_message(dottalk::helpdata::MessageId::LocateNotFoundText);
             }
             return;
@@ -433,6 +440,7 @@ void cmd_LOCATE(xbase::DbArea& A, std::istringstream& iss)
         if (rn <= 0 || rn > A.recCount()) continue;
         if (!A.gotoRec(rn)) continue;
         if (selector_match_expr_current(A, where_text)) {
+            A.setFound(true);
             cli::cmdout::print_message(dottalk::helpdata::MessageId::LocateFoundText);
             locate_state::set_after_match(where_text, A.recno(), use_dottalk);
             locate_continue_bridge::set(where_text, use_dottalk);
@@ -440,9 +448,12 @@ void cmd_LOCATE(xbase::DbArea& A, std::istringstream& iss)
         }
     }
 
-    if (start_rec >= 1 && start_rec <= A.recCount()) {
-        (void)A.gotoRec(start_rec);
-        (void)A.readCurrent();
-    }
+    // A miss parks on the end-of-file position, as dBASE/VFP do: EOF() is .T.,
+    // FOUND() .F., RECNO() is RECCOUNT()+1. It used to restore the start
+    // record, so a DO WHILE FOUND() / .NOT. EOF() loop could not end and a
+    // following REPLACE wrote the record the search started on (2026-12-09).
+    (void)start_rec;
+    (void)A.gotoEof();
+    A.setFound(false);
     cli::cmdout::print_message(dottalk::helpdata::MessageId::LocateNotFoundText);
 }

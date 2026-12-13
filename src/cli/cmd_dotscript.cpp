@@ -37,15 +37,27 @@
 //   DOTSCRIPT TRACE OFF <file>
 //   DOTSCRIPT TRACE ON @<file>
 //   DOTSCRIPT TRACE OFF @<file>
+//   DOTSCRIPT WHICH <file>
 //
 // notes:
 //   DOTSCRIPT with no arguments shows usage.
 //   DOTSCRIPT reads an external script file and executes each nonblank,
 //   noncomment line through the shell command executor.
 //   Script comments/blank lines are ignored when they begin with *, //, &&, or ; after trimming.
-//   Bare names use SCRIPTS only; a missing extension means .dts.
-//   Qualified relative paths use DATA; subscripts use their caller's directory.
-//   Absolute paths are exact. Missing files never trigger a directory search.
+//   ONE SEARCH ORDER AT THE PROMPT AND INSIDE A SCRIPT (AIF-145 script side,
+//   owner rulings S-1..S-3, 2026-12-09). A bare name is looked for in the
+//   calling script's folder (inside a script), then the SET PATH SCRIPTS slot,
+//   then the default DATA/scripts; the first existing file wins. A qualified
+//   relative path uses DATA, at the prompt and inside a script alike, except
+//   that ./ and ../ inside a script are relative to that script. Absolute
+//   paths are exact; a missing extension means .dts. Never the process working
+//   directory, never tests/. Before that date a script searched only its own
+//   folder (SCRIPTS never reached, a same-named sibling ran in silence) and the
+//   prompt used SCRIPTS alone, so SET PATH SCRIPTS hid DATA/scripts entirely.
+//   A miss lists every place looked. A bare name found in more than one place
+//   runs the first and prints each shadowed file.
+//   DOTSCRIPT WHICH <file> prints that search rung by rung and the file that
+//   would run; it executes nothing.
 //   @file notation is accepted and unquoted before path resolution.
 //   TRACE without a file reports the current trace state and usage.
 //   TRACE ON/OFF changes global DOTSCRIPT trace state.
@@ -60,6 +72,7 @@
 //   mutates_session: depends on script contents
 //   writes_files: depends on script contents
 //   trace_state_mutation: DOTSCRIPT TRACE ON/OFF
+//   read_only: DOTSCRIPT WHICH
 //   nesting_limit: main plus one subscript
 //   no_transaction_or_rollback: yes
 //
@@ -284,14 +297,59 @@ static bool extract_dotscript_output_clause(
     return true;
 }
 
+// AIF-145 script side (owner rulings S-1..S-3, 2026-12-09). A miss names
+// EVERY place the ladder looked, so "script not found" says why; a bare name
+// that exists in more than one rung runs the first and says what it shadowed.
 static std::optional<std::filesystem::path> resolve_existing_script_path(
     const std::string& spec,
     std::string* attempts_out
 ) {
-    const auto p = shell_resolve_script_path(spec);
-    if (attempts_out) *attempts_out = "  File: " + p.string() + "\n";
-    if (std::filesystem::is_regular_file(p)) return p;
-    return std::nullopt;
+    const ScriptResolution r = shell_resolve_script(spec);
+    if (attempts_out) {
+        attempts_out->clear();
+        if (r.tried.size() == 1) {
+            *attempts_out = "  File: " + r.tried.front().second.string() + "\n";
+        } else {
+            for (const auto& [rung, path] : r.tried)
+                *attempts_out += "  Tried (" + rung + "): " + path.string() + "\n";
+        }
+    }
+    if (!r.found) return std::nullopt;
+    if (!r.shadowed.empty()) {
+        std::cout << "DOTSCRIPT: '" << spec << "' exists in more than one place; running "
+                  << r.chosen.string() << "\n";
+        for (const auto& sh : r.shadowed)
+            std::cout << "  shadowed: " << sh.string() << "\n";
+        std::cout << "  (DOTSCRIPT WHICH " << spec
+                  << " shows the search; a qualified path picks one.)\n";
+    }
+    return r.chosen;
+}
+
+// DOTSCRIPT WHICH <name>: the search a DO or DOTSCRIPT of <name> would make
+// from here, rung by rung, and the file it would run. Runs nothing.
+static void print_which(const std::string& spec)
+{
+    const ScriptResolution r = shell_resolve_script(spec);
+    std::cout << "DOTSCRIPT WHICH " << spec << "  [" << r.rule
+              << (shell_script_active() ? ", inside a script" : ", at the prompt") << "]\n";
+    for (const auto& [rung, path] : r.tried) {
+        std::error_code ec;
+        const bool ex = std::filesystem::is_regular_file(path, ec);
+        const bool win = r.found && path == r.chosen;
+        std::string label = rung;
+        if (label.size() < 16) label.append(16 - label.size(), ' ');
+        std::cout << "  " << (win ? "-> " : "   ") << label
+                  << (ex ? "exists   " : "missing  ") << path.string() << "\n";
+    }
+    if (r.found) {
+        std::cout << "  Runs: " << r.chosen.string();
+        if (!r.shadowed.empty())
+            std::cout << "  (shadows " << r.shadowed.size() << " other)";
+        std::cout << "\n";
+    } else {
+        std::cout << "  Not found: DO " << spec << " would report script not found.\n";
+    }
 }
 
 static thread_local int g_dotscript_depth = 0;
@@ -311,10 +369,14 @@ static void print_usage() {
         << "  DOTSCRIPT TRACE @<file>\n"
         << "  DOTSCRIPT TRACE ON|OFF <file>\n"
         << "  DOTSCRIPT TRACE ON|OFF @<file>\n"
+        << "  DOTSCRIPT WHICH <file>\n"
         << "Notes:\n"
-        << "  - Bare names use SET PATH SCRIPTS only (default DATA/scripts).\n"
-        << "  - Missing extension means .dts; no fallback directory search.\n"
-        << "  - Qualified relative paths use DATA; subscripts use their caller's directory.\n"
+        << "  - Bare names: the calling script's folder (inside a script), then SET PATH\n"
+        << "    SCRIPTS, then the default DATA/scripts. The first existing file wins; when\n"
+        << "    a name exists in more than one, DO names what it shadowed.\n"
+        << "  - Missing extension means .dts. Qualified relative paths use DATA, at the\n"
+        << "    prompt and inside a script alike. Never the working directory or tests/.\n"
+        << "  - WHICH shows the search and the file that would run; it runs nothing.\n"
         << "  - Absolute paths are exact.\n"
         << "  - Lines beginning with *, //, &&, or ; after trimming are skipped.\n"
         << "  - DOTSCRIPT executes commands; side effects depend on script contents.\n"
@@ -401,6 +463,15 @@ void cmd_DOTSCRIPT(DbArea& area, std::istringstream& args)
         }
 
         const std::string t1u = upper_copy(t1);
+
+        if (t1u == "WHICH") {
+            std::string tail;
+            std::getline(ss, tail);
+            tail = strip_at_prefix(unquote_copy(trim_copy(std::move(tail))));
+            if (tail.empty()) { print_usage(); return; }
+            print_which(tail);
+            return;
+        }
 
         if (t1u == "TRACE") {
             std::string t2;

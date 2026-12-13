@@ -34,6 +34,7 @@
 //   SORT TO <outdbf> ON <expr> FIELDS <fieldlist>
 //   SORT TO <outdbf> ON <expr> UNIQUE
 //   SORT TO <outdbf> ON <expr> KEY DROP
+//   SORT TO <outdbf> ON <expr> WITHOUT RULES
 //
 // notes:
 //   SORT requires an open table except for SORT USAGE.
@@ -57,6 +58,14 @@
 //     duplicates on the SORT KEYS -- not on the key column -- so a sort keyed
 //     elsewhere can leave duplicates beneath a key that claims there are none.
 //   SORT scans the source table and writes a new DBF; it does not mutate source table records.
+//   OUTPUT FOLDER (2026-12-08): a bare <outdbf> is written beside the open
+//     source table, as COPY TO does; a name with a directory is used as given.
+//   MEMOS (2026-12-08): the source's memo store (.dtx/.fpt/.dbt) is copied
+//     beside the output, so memo fields keep their text.
+//   FIELD RULES (AIF-184 P4, 2026-12-08): as COPY TO does, SORT TO carries the
+//     source's rule bindings into the destination database's catalog and
+//     reports it; an output in no database is REFUSED before it is written
+//     unless WITHOUT RULES is given.
 //
 // risk:
 //   reads_table_records: yes
@@ -90,7 +99,12 @@
 #include <vector>
 
 #include "xbase.hpp"
+#include "xbase_vfp.hpp"
 #include "cli/command_output.hpp"
+#include "cli/memo_store_carry.hpp" // the memo store travels with the table
+#include "cli/rule_catalog.hpp"       // AIF-184 P4: the rules travel with it too
+#include "cli/rule_catalog_write.hpp"
+#include "cli/field_store_validation.hpp"
 #include "xbase_cli.hpp"
 #include "xbase/dbf_create.hpp"
 #include "xbase/null_carry.hpp"
@@ -534,9 +548,9 @@ static void create_empty_dbf_like(const std::filesystem::path& out_path,
     std::ofstream out(out_path, std::ios::binary | std::ios::trunc);
     if (!out) throw std::runtime_error("SORT: cannot create output file: " + out_path.string());
 
-    out.write(reinterpret_cast<const char*>(&hdr), sizeof(hdr));
-    out.write(reinterpret_cast<const char*>(frecs.data()),
-              static_cast<std::streamsize>(frecs.size() * sizeof(FieldRec)));
+    // Generated little-endian codecs (AIF-186 M-b), not raw struct bytes.
+    xbase::disk::write(out, hdr);
+    for (const FieldRec& fr : frecs) xbase::disk::write(out, fr);
 
     const char term = static_cast<char>(HEADER_TERM_BYTE);
     out.write(&term, 1);
@@ -660,6 +674,20 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
     bool include_deleted = false;
     bool only_deleted    = false;
     bool overwrite       = false;
+
+    // WITHOUT RULES -- AIF-184 P4: accept that the field rules do not travel.
+    // Taken out first, wherever it stands, so no clause parser sees it.
+    bool without_rules   = false;
+    for (std::size_t w = find_keyword_outside_quotes_ci(rest, 0, "WITHOUT"); w != std::string::npos;
+         w = find_keyword_outside_quotes_ci(rest, w + 1, "WITHOUT")) {
+        std::size_t r = w + 7;
+        while (r < rest.size() && std::isspace(static_cast<unsigned char>(rest[r]))) ++r;
+        if (find_keyword_outside_quotes_ci(rest, r, "RULES") == r) {
+            rest = trim(rest.substr(0, w) + " " + rest.substr(r + 5));
+            without_rules = true;
+            break;
+        }
+    }
 
     // Front options
     {
@@ -849,6 +877,9 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
     int32_t scanned = 0;
     int32_t kept    = 0;
     std::vector<std::uint64_t> null_cells(in_idx0_for_out.size(), 0);
+    // 2026-12-08: the first kept N/F cell the output field cannot hold.
+    // Output widths equal input widths, so only a foreign bad cell trips it.
+    std::string bad_numeric;
 
     for (int32_t rec = 1; rec <= total; ++rec) {
         if (!A.gotoRec(rec)) continue;
@@ -891,6 +922,33 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
             const int f1 = in_idx0_for_out[k] + 1;
             if (A.fieldIsNullable(f1) && A.fieldIsNullFromBuffer(f1)) ++null_cells[k];
         }
+
+        if (bad_numeric.empty()) {
+            for (int idx0 : in_idx0_for_out) {
+                const auto& fd = F[static_cast<std::size_t>(idx0)];
+                const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(fd.type)));
+                if (t != 'N' && t != 'F') continue;
+                if (A.fieldIsNullable(idx0 + 1) && A.fieldIsNullFromBuffer(idx0 + 1)) continue;
+                const std::string v = A.get(idx0 + 1);
+                std::string why;
+                if (dottalk::fieldstore::numeric_cell_copyable(
+                        v, t, static_cast<int>(fd.length), static_cast<int>(fd.decimals), why))
+                    continue;
+                bad_numeric = "record " + std::to_string(rec) + ", field " + trim(fd.name) +
+                              ": " + why + ": \"" + v + "\"";
+                break;
+            }
+        }
+    }
+
+    // 2026-12-08: a numeric cell the output cannot hold refuses the whole
+    // SORT before the output is touched (VFP stops with a numeric overflow;
+    // this stops before writing anything at all).
+    if (!bad_numeric.empty()) {
+        ::cli::cmdout::print_message(
+            dottalk::helpdata::MessageId::SortErrorDetailText,
+            {{"detail", "SORT refused -- " + bad_numeric + ". Nothing was written."}});
+        return;
     }
 
     // Output format. A VFP or X64 source keeps its format, so its NULLs
@@ -939,7 +997,33 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
     }
 
 
+    // WHERE THE OUTPUT GOES (2026-12-08). A bare name goes BESIDE THE OPEN
+    // SOURCE TABLE, the rule COPY TO follows (resolve_dst_for_copy_to in
+    // cmd_copy.cpp); a name with a directory is honoured as written. Until
+    // 2026-12-08 a bare name went to the process working directory -- the
+    // data root, not the DBF folder -- so `SORT TO BOMS ON ID` reported
+    // "-> BOMS.dbf" and the next `USE BOMS` could not find it (measured,
+    // TABLE_FILE_SET_BOM_SCOPING_V1.md, M5).
     std::filesystem::path out_path = xbase::dbNameWithExt(out_name);
+    {
+        const std::filesystem::path given(out_name);
+        const bool has_dir = given.has_parent_path() && !given.parent_path().empty() &&
+                             given.parent_path().string() != ".";
+        const std::filesystem::path src_dir = std::filesystem::path(A.filename()).parent_path();
+        if (!has_dir && !src_dir.empty()) out_path = src_dir / out_path.filename();
+    }
+    // AIF-184 P4: an output out of every database would leave the field rules
+    // behind -- refused before anything is written, unless WITHOUT RULES.
+    if (!without_rules && dottalk::constraints::rules::write::copy_would_drop_rules(
+            dottalk::constraints::rules::table_name_for_area(A),
+            dottalk::constraints::rules::table_dir_for_area(A), out_path.parent_path().string())) {
+        ::cli::cmdout::print_message(
+            dottalk::helpdata::MessageId::SortErrorDetailText,
+            {{"detail", "SORT refused -- " + out_path.string() +
+                        " sits in no database, so the table's field rules would not travel. "
+                        "Nothing was written. Add WITHOUT RULES to sort the data alone."}});
+        return;
+    }
     if (std::filesystem::exists(out_path)) {
         if (!overwrite) {
             ::cli::cmdout::print_prefixed_message("SORT", dottalk::helpdata::MessageId::SortOutputExistsText, {{"path", out_path.string()}});
@@ -1049,6 +1133,34 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
                             " to accept that, or sort without FIELDS or UNIQUE so the"
                             " key column travels intact."}});
             return;
+        }
+
+        // THE MEMO STORE TRAVELS (2026-12-08). Every memo slot was copied
+        // verbatim above, so the source's store is copied verbatim and every
+        // id still resolves; rows FOR or UNIQUE left out leave dead objects
+        // behind, never lost text. Until 2026-12-08 the output had no store,
+        // USE auto-created an empty one, and every memo read blank.
+        out.close();
+        {
+            std::string merr;
+            if (!dottalk::tablefiles::carry_memo_store(A, out_path, merr)) {
+                ::cli::cmdout::print_message(
+                    dottalk::helpdata::MessageId::SortErrorDetailText,
+                    {{"detail", "SORT: " + merr + ". The output " + out_path.string() +
+                                " was written; its memo fields would read empty."}});
+                return;
+            }
+        }
+
+        // AIF-184 P4 (R-o): the table's field rules travel too.
+        {
+            std::string st = out_path.stem().string();
+            std::transform(st.begin(), st.end(), st.begin(),
+                           [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+            dottalk::constraints::rules::write::carry_rules_and_report(
+                "SORT", dottalk::constraints::rules::table_name_for_area(A),
+                dottalk::constraints::rules::table_dir_for_area(A), st, out_path.parent_path().string(),
+                without_rules);
         }
 
         // Silent on success. SORT has no neutral detail message to say "key

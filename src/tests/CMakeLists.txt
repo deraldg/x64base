@@ -598,6 +598,9 @@ if(TARGET xbase)
     # APPEND does, through row_key_plan.cpp, which reads the unique registry.
     ${CMAKE_SOURCE_DIR}/src/cli/row_key_plan.cpp
     ${CMAKE_SOURCE_DIR}/src/cli/unique_registry.cpp
+    # AIF-184 P4: unique_registry.cpp asks the table's database for its
+    # UNIQUE fields (rules::unique_fields_for_area, rule_catalog.cpp).
+    ${CMAKE_SOURCE_DIR}/src/cli/rule_catalog.cpp
   )
   target_link_libraries(dottalkpp_journal_version_gate_test PRIVATE xbase memo)
   target_include_directories(dottalkpp_journal_version_gate_test PRIVATE
@@ -631,6 +634,9 @@ if(TARGET xbase)
     # AIF-177, WM-11: table_state.cpp mints keys on replay (row_key_plan.cpp).
     ${CMAKE_SOURCE_DIR}/src/cli/row_key_plan.cpp
     ${CMAKE_SOURCE_DIR}/src/cli/unique_registry.cpp
+    # AIF-184 P4: unique_registry.cpp asks the table's database for its
+    # UNIQUE fields (rules::unique_fields_for_area, rule_catalog.cpp).
+    ${CMAKE_SOURCE_DIR}/src/cli/rule_catalog.cpp
   )
   target_link_libraries(dottalkpp_group_log_test PRIVATE xbase memo)
   target_include_directories(dottalkpp_group_log_test PRIVATE
@@ -811,6 +817,27 @@ target_include_directories(dottalkpp_help_router_test PRIVATE
   ${CMAKE_SOURCE_DIR}/src)
 add_test(NAME dottalkpp_help_router_test COMMAND dottalkpp_help_router_test)
 
+# ---- BBS READ view: THREAD title filter and author names -------------------
+# Runs against a throwaway BBS store in the temp directory, never the live
+# data/metadata/bbs, so it is safe while dottalk_bbsd serves. Same source set as
+# the daemon (the top-level _bbsd_* globs), because bbs_store.cpp needs identity.
+if(TARGET dottalk_bbsd)
+  add_executable(dottalkpp_bbs_read_view_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/test_bbs_read_view.cpp
+    ${_bbsd_identity} ${_bbsd_bbs} ${_bbsd_sec} ${_bbsd_self} ${_bbsd_cdx}
+    ${CMAKE_SOURCE_DIR}/src/common/path_state.cpp
+    ${CMAKE_SOURCE_DIR}/src/common/path_resolver.cpp)
+  target_include_directories(dottalkpp_bbs_read_view_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_compile_features(dottalkpp_bbs_read_view_test PRIVATE cxx_std_20)
+  target_link_libraries(dottalkpp_bbs_read_view_test PRIVATE
+    xbase memo dottalk_inx_payload
+    nlohmann_json::nlohmann_json unofficial-sodium::sodium)
+  if(WIN32)
+    target_link_libraries(dottalkpp_bbs_read_view_test PRIVATE ws2_32)
+  endif()
+  add_test(NAME dottalkpp_bbs_read_view_test COMMAND dottalkpp_bbs_read_view_test)
+endif()
+
 # ---- The build script's test-target list: DERIVED, not enumerated ----------
 # Written last, deliberately, so it sees every target this directory created.
 #
@@ -860,3 +887,18 @@ file(WRITE "${CMAKE_BINARY_DIR}/test_targets.txt" "${_dottalk_test_target_text}\
 message(STATUS
   "src/tests: ${_dottalk_test_executable_count} test executable(s) written to "
   "${CMAKE_BINARY_DIR}/test_targets.txt for build.ps1.")
+
+# ---- OI-088 bulk append: byte-identical to the per-row append (2026-12-12) ---
+# IMPORTSQL's bulk path (DbArea::bulkAppendBegin/StageRow/CommitRow/End) must
+# write exactly the bytes appendBlank + set + writeCurrent writes: x64, dBase and
+# VFP (NULL bitmap, Varchar) fixtures, several chunks and a remainder.
+if(TARGET xbase)
+  add_executable(dottalkpp_bulk_append_identical_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/test_bulk_append_identical.cpp
+  )
+  target_link_libraries(dottalkpp_bulk_append_identical_test PRIVATE xbase memo)
+  target_include_directories(dottalkpp_bulk_append_identical_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_compile_definitions(dottalkpp_bulk_append_identical_test
+    PRIVATE BULK_FIXTURE_ROOT="${CMAKE_SOURCE_DIR}")
+  add_test(NAME dottalkpp_bulk_append_identical_test COMMAND dottalkpp_bulk_append_identical_test)
+endif()

@@ -22,6 +22,7 @@
 // NOTE: removed "utils.hpp" include to avoid current header parser issue
 
 #include <algorithm>
+#include <cstring>
 #include <cctype>
 #include <cstdint>
 #include <cstddef>
@@ -331,6 +332,7 @@ bool DbArea::gotoRec64(std::uint64_t recno) {
     if (recno > _rec_count64) return false;
 
     _crn64 = recno;
+    _bof_flag = false;
     // Keep the legacy 32-bit mirror honest: exact when it fits, clamped (never
     // silently wrong past the boundary -- x64 callers read _crn64/recno64()).
     _crn = (recno > static_cast<std::uint64_t>(std::numeric_limits<int32_t>::max()))
@@ -353,6 +355,7 @@ bool DbArea::gotoRec64Raw(std::uint64_t recno) {
     if (recno > _rec_count64) return false;
 
     _crn64 = recno;
+    _bof_flag = false;
     _crn = (recno > static_cast<std::uint64_t>(std::numeric_limits<int32_t>::max()))
         ? std::numeric_limits<int32_t>::max()
         : static_cast<int32_t>(recno);
@@ -363,11 +366,63 @@ bool DbArea::gotoRec64Raw(std::uint64_t recno) {
     return readCurrentRaw();
 }
 
+// READ-PATH (2026-12-10): see the header. One seek and one read for a run of
+// records, instead of one seek and one read per record. The bytes are the
+// same bytes readCurrentRaw() would have read record by record.
+std::size_t DbArea::readRecordBlock(std::uint64_t first, std::size_t max_records,
+                                    std::vector<char>& out) {
+    out.clear();
+    if (first < 1 || first > _rec_count64 || max_records == 0) return 0;
+    const std::uint64_t left = _rec_count64 - first + 1;
+    const std::size_t want = static_cast<std::size_t>(
+        std::min<std::uint64_t>(left, static_cast<std::uint64_t>(max_records)));
+    const std::size_t rec_len = checked_record_buffer_size_(*this);
+    out.resize(want * rec_len);
+
+    io().clear();
+    io().seekg(checked_record_pos_(*this, first), std::ios::beg);
+    io().read(out.data(), static_cast<std::streamsize>(out.size()));
+    const std::streamsize got = io().gcount();
+    if (!io()) io().clear();   // a short read must not poison later reads
+    const std::size_t whole = got > 0 ? static_cast<std::size_t>(got) / rec_len : 0;
+    out.resize(whole * rec_len);
+    return whole;
+}
+
+bool DbArea::loadRecordRaw(std::uint64_t recno, const char* bytes, std::size_t n) {
+    if (recno < 1 || recno > _rec_count64 || bytes == nullptr) return false;
+    if (n != _recbuf.size() || n == 0) return false;
+    _crn64 = recno;
+    _bof_flag = false;
+    _crn = (recno > static_cast<std::uint64_t>(std::numeric_limits<int32_t>::max()))
+        ? std::numeric_limits<int32_t>::max()
+        : static_cast<int32_t>(recno);
+    std::memcpy(_recbuf.data(), bytes, n);
+    _del = _recbuf[0];
+    return true;
+}
+
 // 32-bit compatibility adapter. Correct for classic/VFP (format-bounded to a
 // 32-bit count); for x64 tables prefer gotoRec64.
 bool DbArea::gotoRec(int32_t recno) {
     if (recno < 1) return false;
     return gotoRec64(static_cast<std::uint64_t>(recno));
+}
+
+bool DbArea::gotoEof() {
+    if (!isOpen()) return false;
+    _crn64 = _rec_count64 + 1;
+    _crn = (_crn64 > static_cast<std::uint64_t>(std::numeric_limits<int32_t>::max()))
+        ? std::numeric_limits<int32_t>::max()
+        : static_cast<int32_t>(_crn64);
+    _bof_flag = false;
+    // The phantom record: every field blank, not deleted, nothing null.
+    _recbuf.assign(checked_record_buffer_size_(*this), ' ');
+    if (!_recbuf.empty()) _recbuf[0] = NOT_DELETED;
+    _del = NOT_DELETED;
+    (void)loadFieldsFromBuffer();
+    std::fill(_fd_null.begin(), _fd_null.end(), char{0});
+    return true;
 }
 
 bool DbArea::top() {
@@ -390,12 +445,9 @@ bool DbArea::skip(int delta) {
     return gotoRec64(static_cast<std::uint64_t>(want64));
 }
 
-bool DbArea::appendBlank() {
-    if (_read_only) return false;
-    // Empty freshly-opened tables can leave the stream in fail/eof state because
-    // open() positions to BOF when num_of_recs == 0.
-    io().clear();
-
+// The blank record APPEND BLANK writes (OI-088: shared with the bulk append
+// below, so both paths start every new row from the same bytes).
+std::vector<char> DbArea::makeBlankRecord_() const {
     std::vector<char> blank(checked_record_buffer_size_(*this), ' ');
     blank[0] = NOT_DELETED;
 
@@ -437,6 +489,11 @@ bool DbArea::appendBlank() {
         }
     }
 
+    return blank;
+}
+
+// Where the next record goes: the end of the file, or over a trailing 0x1A.
+std::streamoff DbArea::findAppendPos_() {
     // For an empty DBF created with a trailing 0x1A EOF marker, append should
     // overwrite that marker with the new record and then write a new EOF marker.
     io().seekg(0, std::ios::end);
@@ -455,17 +512,12 @@ bool DbArea::appendBlank() {
         }
     }
 
-    io().seekp(recPos, std::ios::beg);
-    io().write(blank.data(), static_cast<std::streamsize>(blank.size()));
+    return recPos;
+}
 
-    const char eof = static_cast<char>(0x1A);
-    io().write(&eof, 1);
-
-    if (!io()) return false;
-
-    // Runtime truth first.
-    ++_rec_count64;
-
+// Patch the record count into the header (offset 4) and, for x64, the
+// extension block, from _rec_count64. Does not flush.
+void DbArea::patchRecordCount_() {
     // Mirror into legacy 32-bit field where possible.
     if (_rec_count64 > static_cast<std::uint64_t>(std::numeric_limits<int32_t>::max())) {
         _hdr.num_of_recs = std::numeric_limits<int32_t>::max();
@@ -477,8 +529,14 @@ bool DbArea::appendBlank() {
     // That would clobber dialect-specific tail bytes.
     // Patch the common 32-bit record count at offset 4.
     io().clear();
-    io().seekp(4, std::ios::beg);
-    io().write(reinterpret_cast<const char*>(&_hdr.num_of_recs), sizeof(_hdr.num_of_recs));
+    // Little-endian on every host (AIF-186 M-b); offset 4 is HeaderRec.num_of_recs
+    // in src/formats/spec/dbf_header.json.
+    io().seekp(static_cast<std::streamoff>(offsetof(HeaderRec, num_of_recs)), std::ios::beg);
+    {
+        unsigned char rc[4];
+        le::store_i32(rc, _hdr.num_of_recs);
+        io().write(reinterpret_cast<const char*>(rc), sizeof(rc));
+    }
 
     // x64 dialect also keeps the authoritative record count in the extension block
     // immediately after the 32-byte VFP-style header.
@@ -493,8 +551,36 @@ bool DbArea::appendBlank() {
         io().seekp(static_cast<std::streamoff>(sizeof(VfpHeader)) +
                       static_cast<std::streamoff>(offsetof(LargeHeaderExtension, record_count)),
                   std::ios::beg);
-        io().write(reinterpret_cast<const char*>(&rc64), sizeof(rc64));
+        unsigned char rb[8];
+        le::store_u64(rb, rc64);   // AIF-186 M-b: little-endian on every host
+        io().write(reinterpret_cast<const char*>(rb), sizeof(rb));
     }
+
+}
+
+bool DbArea::appendBlank() {
+    if (_read_only) return false;
+    // Empty freshly-opened tables can leave the stream in fail/eof state because
+    // open() positions to BOF when num_of_recs == 0.
+    io().clear();
+
+    const std::vector<char> blank = makeBlankRecord_();
+
+    const std::streamoff recPos = findAppendPos_();
+
+    io().seekp(recPos, std::ios::beg);
+    io().write(blank.data(), static_cast<std::streamsize>(blank.size()));
+
+    const char eof = static_cast<char>(0x1A);
+    io().write(&eof, 1);
+
+    if (!io()) return false;
+
+    // Runtime truth first.
+    ++_rec_count64;
+
+    // The header and (x64) extension counts, patched in place (patchRecordCount_).
+    patchRecordCount_();
 
     io().flush();
 
@@ -520,9 +606,98 @@ bool DbArea::appendBlank() {
     return ok;
 }
 
+// ---- Bulk append (OI-088, 2026-12-12) --------------------------------------
+//
+// WHY IT EXISTS. IMPORTSQL appended one row at a time: appendBlank() (seek to
+// the end, re-read the last byte, write a blank and the EOF mark, patch both
+// record counts, flush), two reads back, then writeCurrent() (seek, write the
+// row again, flush). Measured on Grimwood 2026-12-12 (TPC-E-derived stand-in):
+// about 0.8 ms per row on Windows, 201 of 212 s of the build, 67x Linux.
+//
+// WHAT IT DOES. Each row is staged from the SAME blank bytes appendBlank()
+// writes (makeBlankRecord_), the caller sets fields exactly as it would after
+// appendBlank()+readCurrent(), and storeFieldsToBuffer() encodes it -- the one
+// encoder every write uses. The encoded rows go into a memory chunk that is
+// written sequentially; after each chunk the EOF mark is written and both
+// record counts are patched once, so a crash leaves a consistent table holding
+// every row up to the last whole chunk. The bytes on disk are the bytes the
+// per-row path writes; the IMPORTSQL_BULK spec compares the two.
+//
+// WHAT IT DOES NOT DO: memo payloads (a memo field's slot is written by the
+// memo store, so a caller must not use this for a table with memo fields), key
+// minting, index maintenance, triggers. The caller decides eligibility and
+// holds the table fence.
+static constexpr std::size_t kBulkChunkBytes = 4u * 1024u * 1024u;
+
+bool DbArea::bulkAppendBegin(std::size_t chunk_bytes) {
+    if (_read_only || _bulk_active) return false;
+    _bulk_chunk = chunk_bytes ? chunk_bytes : kBulkChunkBytes;
+    io().clear();
+    _bulk_blank = makeBlankRecord_();
+    _bulk_pos = findAppendPos_();
+    if (!io()) { io().clear(); return false; }
+    _bulk_buf.clear();
+    _bulk_buf.reserve(_bulk_chunk + _bulk_blank.size());
+    _bulk_pending = 0;
+    _bulk_active = true;
+    return true;
+}
+
+bool DbArea::bulkAppendStageRow() {
+    if (!_bulk_active) return false;
+    // The state appendBlank()+readCurrent() leaves for a new row.
+    _recbuf = _bulk_blank;
+    _del = _recbuf[0];
+    return loadFieldsFromBuffer();
+}
+
+bool DbArea::bulkAppendFlushChunk_() {
+    if (_bulk_pending == 0) return true;
+    io().clear();
+    io().seekp(_bulk_pos, std::ios::beg);
+    io().write(_bulk_buf.data(), static_cast<std::streamsize>(_bulk_buf.size()));
+    const char eof = static_cast<char>(0x1A);
+    io().write(&eof, 1);
+    if (!io()) return false;
+
+    _bulk_pos += static_cast<std::streamoff>(_bulk_buf.size());
+    _rec_count64 += _bulk_pending;
+    patchRecordCount_();
+    io().flush();
+    if (!io()) return false;
+
+    _bulk_buf.clear();
+    _bulk_pending = 0;
+    return true;
+}
+
+bool DbArea::bulkAppendCommitRow() {
+    if (!_bulk_active) return false;
+    storeFieldsToBuffer();
+    _bulk_buf.insert(_bulk_buf.end(), _recbuf.begin(), _recbuf.end());
+    ++_bulk_pending;
+    if (_bulk_buf.size() >= _bulk_chunk) return bulkAppendFlushChunk_();
+    return true;
+}
+
+bool DbArea::bulkAppendEnd() {
+    if (!_bulk_active) return false;
+    const bool flushed = bulkAppendFlushChunk_();
+    _bulk_active = false;
+    _bulk_buf.clear();
+    _bulk_buf.shrink_to_fit();
+    _bulk_pending = 0;
+    io().clear();
+    if (!flushed) return false;
+    // Leave the cursor where the per-row path leaves it: on the last row, loaded.
+    if (_rec_count64 == 0) return true;
+    if (!gotoRec64(_rec_count64)) return false;
+    return readCurrent();
+}
+
 bool DbArea::deleteCurrent() {
     if (_read_only) return false;
-    if (_crn64 == 0) return false;
+    if (_crn64 == 0 || _crn64 > _rec_count64) return false;   // none, or EOF position
     _del = IS_DELETED;
 
     // NOTE:
@@ -534,7 +709,7 @@ bool DbArea::deleteCurrent() {
 // AIF-178 F-1. See the declaration. Mirrors deleteCurrent exactly.
 bool DbArea::recallCurrent() {
     if (_read_only) return false;
-    if (_crn64 == 0) return false;
+    if (_crn64 == 0 || _crn64 > _rec_count64) return false;   // none, or EOF position
     _del = NOT_DELETED;
     return writeCurrent();
 }

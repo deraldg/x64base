@@ -293,10 +293,34 @@ public:
     bool bottom();
     bool skip(int delta);
 
+    // THE END-OF-FILE POSITION (2026-12-09, owner: "always go for gold").
+    // dBASE/VFP park a cursor that ran off the end on a phantom record one past
+    // the last: RECNO() is RECCOUNT()+1, EOF() is .T., every field reads blank,
+    // and nothing can be written there. Until this, positioning refused any
+    // record past the last, so EOF() could only be .T. on an EMPTY table and a
+    // missed LOCATE/CONTINUE/SEEK or a SKIP past the end left the pointer where
+    // it was. readCurrent()/writeCurrent() refuse at this position.
+    bool gotoEof();
+    // SKIP before the first record leaves the pointer ON record 1 with BOF()
+    // .T. (VFP). Any positioning clears it.
+    void markBof() noexcept { _bof_flag = true; }
+    // FOUND(): the outcome of the last LOCATE / CONTINUE / SEEK in this area.
+    bool found() const noexcept { return _found; }
+    void setFound(bool f) noexcept { _found = f; }
+
     // ---- Record I/O -------------------------------------------------------
     bool readCurrent();
     bool writeCurrent();
     bool appendBlank();
+    // OI-088 bulk append (2026-12-12; dbf_file.cpp says why and what it skips).
+    // Begin, then per row: StageRow (a blank new row, as after appendBlank +
+    // readCurrent), set()/setFieldNull(), CommitRow; then End. Rows reach disk in
+    // chunks; RECCOUNT() counts only rows already on disk. Not for memo tables.
+    bool bulkAppendBegin(std::size_t chunk_bytes = 0);   // 0 = 4 MiB
+    bool bulkAppendStageRow();
+    bool bulkAppendCommitRow();
+    bool bulkAppendEnd();
+    bool bulkAppendActive() const noexcept { return _bulk_active; }
     bool deleteCurrent();
     // AIF-178 F-1. The inverse of deleteCurrent: clear the delete flag of the
     // CURRENT record and write it through writeCurrent(), the engine's record
@@ -340,6 +364,23 @@ public:
     // or fieldNumFromBuffer() until the next full readCurrent(). Additive:
     // gotoRec64 is unchanged.
     bool gotoRec64Raw(std::uint64_t recno);
+
+    // READ-PATH (2026-12-10): block reads for sequential scans. Two additive
+    // calls; the cursor-moving API above is unchanged.
+    //
+    // readRecordBlock() reads up to `max_records` consecutive records starting
+    // at `first` in ONE stream read into `out`, and returns how many WHOLE
+    // records it got (0 on any failure; a short tail is dropped, never
+    // returned half-read). It does not move the cursor or touch the record
+    // buffer, and it leaves the stream usable (state cleared) on a short read.
+    //
+    // loadRecordRaw() positions on `recno` and loads its bytes from `bytes`
+    // (exactly recLength64() of them, normally a slice of readRecordBlock's
+    // output). Same contract as gotoRec64Raw: deleted flag and record buffer
+    // are fresh; get()/_fd are NOT -- decode via decodeFieldFromBuffer().
+    std::size_t readRecordBlock(std::uint64_t first, std::size_t max_records,
+                                std::vector<char>& out);
+    bool loadRecordRaw(std::uint64_t recno, const char* bytes, std::size_t n);
 
     // ---- Durable PRIMARY designation (AIF-156) ----------------------------
     //
@@ -556,7 +597,7 @@ public:
     uint64_t recno64() const noexcept    { return _crn64; }
     uint64_t recCount64() const noexcept { return _rec_count64; }
 
-    bool bof() const noexcept { return _crn64 == 0; }
+    bool bof() const noexcept { return _crn64 == 0 || _bof_flag; }
     bool eof() const noexcept { return _rec_count64 == 0 || _crn64 > _rec_count64; }
     int  fieldCount() const { return static_cast<int>(_fields.size()); }
 
@@ -854,6 +895,8 @@ private:
     // ===== Cursor state ====================================================
     int32_t  _crn{0};
     uint64_t _crn64{0};
+    bool     _bof_flag{false};   // SKIP ran before record 1 (see markBof)
+    bool     _found{false};      // FOUND() (see setFound)
     uint64_t _rec_count64{0};
     uint64_t _data_start64{0};
     uint64_t _x64_meta_start{0};
@@ -941,6 +984,17 @@ private:
                                        std::string* err);
     void        storeFieldsToBuffer();
     static std::string rtrim(std::string s);
+    // Shared by appendBlank() and the OI-088 bulk append.
+    std::vector<char> makeBlankRecord_() const;
+    std::streamoff    findAppendPos_();
+    void              patchRecordCount_();
+    bool              bulkAppendFlushChunk_();
+    bool              _bulk_active{false};
+    std::streamoff    _bulk_pos{0};
+    std::uint64_t     _bulk_pending{0};
+    std::size_t       _bulk_chunk{0};
+    std::vector<char> _bulk_buf;
+    std::vector<char> _bulk_blank;
 
     // Byte offset of field idx1 (1-based) within _recbuf (record starts at 1,
     // after the deleted flag). Returns SIZE_MAX if idx1 is out of range.

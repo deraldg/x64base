@@ -13,7 +13,7 @@ ECHO string that is not ours over a pid that is alive -- create_or_validate_owne
 ECHO removes a lock only when the pid is PROVABLY dead, and fails closed
 ECHO otherwise. A hand-written lock carrying the harness's own live pid is
 ECHO therefore indistinguishable from a second engine holding the table.
-SET PATH DBF DBF/SANDBOX
+SET PATH DBF dbf/sandbox
 ERASE LOCKP CONFIRM
 CREATE X64 LOCKP (ID C(4), TAG C(12))
 USE LOCKP

@@ -80,8 +80,8 @@ SCHEMAS CLOSE
 REL CLEAR ALL
 
 * Explicit v32 roots.
-SETPATH DBF DBF/X32
-SETPATH INDEXES INDEXES/X32
+SETPATH DBF dbf/x32
+SETPATH INDEXES indexes/x32
 
 * Open the v32 directory into work areas.
 * This is the main bring-up for the classic tables.
@@ -383,8 +383,8 @@ REL CLEAR ALL
 *   containers live under INDEXES/X64.
 * ------------------------------------------------------------
 ECHO ===== PHASE 2 INDEXED V64 =====
-SETPATH DBF DBF/X64
-SETPATH INDEXES INDEXES/X64
+SETPATH DBF dbf/x64
+SETPATH INDEXES indexes/x64
 
 * Open a single v64 table for focused index testing.
 USE STUDENTS

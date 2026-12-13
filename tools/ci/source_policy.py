@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: ci
+# layer: gate
+# owns: the public-source policy check (licensing wording, README posture) run by the repository-policy job
+# project: project.x64base.runtime
+# lane: AIF-181
+# owner: member.derald
+# status: candidate
+# entry: python tools/ci/source_policy.py
+# invoked_by: .github/workflows/ci.yml (repository-policy job)
 from __future__ import annotations
 
 import json

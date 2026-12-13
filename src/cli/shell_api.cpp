@@ -21,6 +21,7 @@
 #include <cctype>
 #include <iostream>
 #include <vector>
+#include <algorithm>
 #include <iomanip>
 #include <locale>
 #include <cmath>
@@ -221,24 +222,103 @@ bool shell_script_in_subscript()
     return !st.empty() && st.back().subscript;
 }
 
-std::filesystem::path shell_resolve_script_path(const std::string& token)
+// AIF-145 script side (owner rulings 2026-12-09). Until then the prompt used
+// the SCRIPTS slot alone and a script used its own folder alone: a nested
+// `DO x64` never reached SCRIPTS, a same-named file beside the caller ran in
+// silence, and a qualified path inside a script resolved under the caller,
+// against the usage text. Now one ladder serves both, and every candidate it
+// considers is recorded so DOTSCRIPT WHICH can show it and DO can name what a
+// bare name shadowed. Never the process working directory, never tests/.
+ScriptResolution shell_resolve_script(const std::string& token)
 {
     namespace fs = std::filesystem;
+    ScriptResolution r;
     fs::path p(token);
     if (!p.has_extension()) p.replace_extension(".dts");
 
-    if (p.is_absolute()) return normalize_script_path(p);
+    auto exists_file = [](const fs::path& c) {
+        std::error_code ec;
+        return fs::is_regular_file(c, ec);
+    };
 
-    // A subscript belongs to its caller's directory. Missing siblings must not
-    // silently select a same-named program from another directory.
-    if (shell_script_active()) {
-        return normalize_script_path(shell_script_current_dir() / p);
+    if (p.is_absolute()) {
+        r.rule = "absolute";
+        r.chosen = normalize_script_path(p);
+        r.tried.push_back({"absolute", r.chosen});
+        r.found = exists_file(r.chosen);
+        return r;
     }
 
-    // One location even when it does not exist: bare names use SCRIPTS;
-    // qualified relative paths use DATA. Never search cwd or tests.
-    return normalize_script_path(dottalk::paths::resolve_in_slot(
-        dottalk::paths::get_slot(dottalk::paths::Slot::SCRIPTS), p.string()));
+    // An explicit ./ or ../ written in a script is relative to that script
+    // (S-1: "a script path in a script beats the temp environmental path").
+    // 18 tracked scripts say `DO ..\x64`; RELJOIN went red when this was DATA.
+    const std::string first = p.begin() != p.end() ? p.begin()->string() : std::string();
+    if (shell_script_active() && (first == "." || first == "..")) {
+        r.rule = "relative to the calling script";
+        r.chosen = normalize_script_path(shell_script_current_dir() / p);
+        r.tried.push_back({"caller relative", r.chosen});
+        r.found = exists_file(r.chosen);
+        return r;
+    }
+
+    if (p.has_parent_path()) {
+        // S-2: a qualified relative path means DATA, at the prompt and nested.
+        r.rule = "qualified (DATA)";
+        r.chosen = normalize_script_path(dottalk::paths::state().data_root / p);
+        r.tried.push_back({"DATA", r.chosen});
+        r.found = exists_file(r.chosen);
+        return r;
+    }
+
+    // S-1: bare name. The caller's folder first (a path written in a script
+    // beats the session's SET PATH SCRIPTS), then SCRIPTS, then the default.
+    r.rule = "bare name";
+    std::vector<std::pair<std::string, fs::path>> rungs;
+    if (shell_script_active())
+        rungs.push_back({"caller folder", shell_script_current_dir() / p});
+    rungs.push_back({"SCRIPTS", dottalk::paths::get_slot(dottalk::paths::Slot::SCRIPTS) / p});
+    rungs.push_back({"default scripts", dottalk::paths::state().data_root / "scripts" / p});
+    // S-5: per-user script folders, LAST and only when configured (the folder
+    // exists). Never ahead of the project's own scripts; WHICH shows them and
+    // a name that also exists above them is reported as shadowing them.
+    {
+        const auto& st = dottalk::paths::state();
+        const std::pair<const char*, fs::path> user_rungs[] = {
+            {"user scripts",    st.cur_scripts_root},
+            {"public scripts",  st.pub_scripts_root},
+            {"default user scripts", st.def_scripts_root},
+        };
+        for (const auto& [rung, dir] : user_rungs) {
+            std::error_code ec;
+            if (!dir.empty() && fs::is_directory(dir, ec)) rungs.push_back({rung, dir / p});
+        }
+    }
+
+    auto key = [](const fs::path& q) {
+        std::string s = q.lexically_normal().generic_string();
+#ifdef _WIN32
+        for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+#endif
+        return s;
+    };
+    std::vector<std::string> seen;
+    for (auto& [rung, cand] : rungs) {
+        const fs::path n = normalize_script_path(cand);
+        const std::string k = key(n);
+        if (std::find(seen.begin(), seen.end(), k) != seen.end()) continue;   // same folder twice
+        seen.push_back(k);
+        r.tried.push_back({rung, n});
+        if (!exists_file(n)) continue;
+        if (!r.found) { r.chosen = n; r.found = true; }
+        else r.shadowed.push_back(n);
+    }
+    if (!r.found && !r.tried.empty()) r.chosen = r.tried.front().second;
+    return r;
+}
+
+std::filesystem::path shell_resolve_script_path(const std::string& token)
+{
+    return shell_resolve_script(token).chosen;
 }
 
 bool shell_script_push(const std::filesystem::path& scriptFile, bool as_subscript, std::string* err)

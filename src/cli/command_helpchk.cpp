@@ -74,6 +74,7 @@
 #include <vector>
 
 #include "xbase.hpp"
+#include "xbase_vfp.hpp"
 #include "cli/command_output.hpp"
 #include "cli/output_router.hpp"
 #include "help/reference_collection.hpp"
@@ -157,25 +158,14 @@ static std::vector<std::string> split_words(const std::string& s)
     return words;
 }
 
-#pragma pack(push,1)
-struct DbfHeader {
-    uint8_t  version;
-    uint8_t  y, m, d;
-    uint32_t nrecs;
-    uint16_t header_len;
-    uint16_t rec_len;
-    uint8_t  reserved[20];
-};
-
-struct DbfField {
-    char     name[11];
-    char     type;      // 'C','L','N','M'
-    uint32_t data_addr;
-    uint8_t  length;
-    uint8_t  decimals;
-    uint8_t  reserved[14];
-};
-#pragma pack(pop)
+// AIF-186 (2026-12-09): this file used to declare its own packed copy of the
+// 32-byte DBF header and field descriptor and write them as raw struct bytes --
+// host byte order, so wrong on a big-endian machine, and a third and fourth home
+// for a layout the engine already declares. They are now the engine's carriers,
+// read and written by the generated little-endian codec (xbase::disk), whose
+// single statement of every offset is src/formats/spec/dbf_header.json.
+using DbfHeader = xbase::VfpHeader;
+using DbfField  = xbase::VfpField;
 
 static std::string dbf_field_name_11(const char raw[11])
 {
@@ -338,7 +328,7 @@ static Dbf open_dbf(const fs::path& p)
     if (!dbf.in) {
         throw std::runtime_error("cannot open " + p.string());
     }
-    if (!read_exact(dbf.in, &dbf.hdr, sizeof(dbf.hdr))) {
+    if (!xbase::disk::read(dbf.in, dbf.hdr)) {
         throw std::runtime_error("short read header");
     }
 
@@ -351,11 +341,13 @@ static Dbf open_dbf(const fs::path& p)
             break;
         }
 
-        DbfField f{};
-        f.name[0] = c;
-        if (!read_exact(dbf.in, reinterpret_cast<char*>(&f) + 1, sizeof(DbfField) - 1)) {
+        unsigned char raw[xbase::disk::kVfpFieldSize];
+        raw[0] = static_cast<unsigned char>(c);
+        if (!read_exact(dbf.in, raw + 1, sizeof(raw) - 1)) {
             throw std::runtime_error("short read field");
         }
+        DbfField f{};
+        xbase::disk::decode(raw, f);
 
         Col col;
         col.name = dbf_field_name_11(f.name);
@@ -369,7 +361,7 @@ static Dbf open_dbf(const fs::path& p)
         c.offset = off;
         off += c.len;
     }
-    dbf.rec0 = static_cast<size_t>(dbf.hdr.header_len);
+    dbf.rec0 = static_cast<size_t>(dbf.hdr.header_size);
     return dbf;
 }
 
@@ -521,9 +513,9 @@ static std::unordered_set<std::string> load_command_keys(const fs::path& outdir)
         }
 
         dbf.in.seekg(static_cast<std::streamoff>(dbf.rec0), std::ios::beg);
-        std::vector<char> rec(dbf.hdr.rec_len);
+        std::vector<char> rec(dbf.hdr.record_size);
 
-        for (uint32_t r = 0; r < dbf.hdr.nrecs; ++r) {
+        for (uint32_t r = 0; r < dbf.hdr.num_recs; ++r) {
             if (!read_exact(dbf.in, rec.data(), rec.size())) {
                 break;
             }
@@ -600,7 +592,7 @@ static void run_artifacts_check(const std::string& dir_arg, int limit)
     (void)ix_evidence;
 
     out() << "Opened " << dbf_path.string()
-          << " (" << dbf.hdr.nrecs << " artifact rows)\n";
+          << " (" << dbf.hdr.num_recs << " artifact rows)\n";
 
     out() << "Columns:";
     for (const auto& c : dbf.cols) {
@@ -648,9 +640,9 @@ static void run_artifacts_check(const std::string& dir_arg, int limit)
     std::vector<RowPreview> previews;
 
     dbf.in.seekg(static_cast<std::streamoff>(dbf.rec0), std::ios::beg);
-    std::vector<char> rec(dbf.hdr.rec_len);
+    std::vector<char> rec(dbf.hdr.record_size);
 
-    for (uint32_t r = 0; r < dbf.hdr.nrecs; ++r) {
+    for (uint32_t r = 0; r < dbf.hdr.num_recs; ++r) {
         if (!read_exact(dbf.in, rec.data(), rec.size())) {
             break;
         }
@@ -711,7 +703,7 @@ static void run_artifacts_check(const std::string& dir_arg, int limit)
 
     out() << "\n";
     cli::cmdout::print_message(dottalk::helpdata::MessageId::CmdHelpChkArtifactsSummaryTitle);
-    out() << "  rows                 : " << dbf.hdr.nrecs << "\n";
+    out() << "  rows                 : " << dbf.hdr.num_recs << "\n";
     out() << "  deleted rows         : " << deleted_rows << "\n";
     out() << "  source-miner rows    : " << source_miner_rows << "\n";
     out() << "  heuristic rows       : " << heuristic_rows << "\n";
@@ -954,7 +946,7 @@ void cmd_CMDHELPCHK(DbArea& /*area*/, std::istringstream& in)
         }
 
         out() << "Opened " << dbf_path.string()
-              << " (" << dbf.hdr.nrecs << " rows)\n";
+              << " (" << dbf.hdr.num_recs << " rows)\n";
         out() << "Columns:";
         for (auto& c : dbf.cols) {
             out() << " [" << c.name << ":" << c.type << "," << int(c.len) << "]";
@@ -976,10 +968,10 @@ void cmd_CMDHELPCHK(DbArea& /*area*/, std::istringstream& in)
         out() << "-----------------------------------------------------------------------------\n";
 
         dbf.in.seekg(static_cast<std::streamoff>(dbf.rec0), std::ios::beg);
-        std::vector<char> rec(dbf.hdr.rec_len);
+        std::vector<char> rec(dbf.hdr.record_size);
 
         int shown = 0;
-        for (uint32_t r = 0; r < dbf.hdr.nrecs && shown < limit; ++r) {
+        for (uint32_t r = 0; r < dbf.hdr.num_recs && shown < limit; ++r) {
             if (!read_exact(dbf.in, rec.data(), rec.size())) {
                 break;
             }

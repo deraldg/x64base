@@ -18,7 +18,7 @@ ECHO habit whether it means to or not, so it models the official one. SMARTLIST
 ECHO declares "mutates: cursor"; every REPLACE below is already preceded by its
 ECHO own GO 1, so nothing here depends on where a read left the pointer.
 
-SET PATH DBF DBF/SANDBOX
+SET PATH DBF dbf/sandbox
 
 ECHO --- fixture, in area 0 ---
 ERASE TWOWRITE CONFIRM

@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <cctype>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -158,6 +159,21 @@ static std::vector<uint64_t> apply_scope(xbase::DbArea& area,
     return base;
 }
 
+// Unknown-name fix C (2026-12-12): LOCATE and CONTINUE test one row per call,
+// so the name check runs once per distinct predicate and area, not per row.
+void refuse_unknown_name_once(xbase::DbArea& area, const std::string& expr_norm) {
+    thread_local const xbase::DbArea* checked_area = nullptr;
+    thread_local std::string checked_text;
+    if (checked_area == &area && checked_text == expr_norm) return;
+    if (const auto unknown = dottalk::expr::unknown_name_in_predicate(area, expr_norm)) {
+        checked_area = nullptr;
+        checked_text.clear();
+        throw std::runtime_error("unknown field '" + *unknown + "'");
+    }
+    checked_area = &area;
+    checked_text = expr_norm;
+}
+
 } // namespace
 
 bool match_current(xbase::DbArea& area,
@@ -171,6 +187,7 @@ bool match_current(xbase::DbArea& area,
     if (spec.use_expr && !spec.expr.empty()) {
         const std::string expr_norm = normalize_expr(spec.expr);
         if (!expr_norm.empty()) {
+            refuse_unknown_name_once(area, expr_norm);
             bool ok = false;
             try {
                 bool result = false;
@@ -220,6 +237,15 @@ SelectionResult collect_selected_recnos(xbase::DbArea& area,
             // does not populate.
             const bool allow_raw = !filter::has_active_filter(&area);
             compiled = dottalk::expr::compile_bool_predicate(area, expr_norm, allow_raw);
+            // Unknown-name fix C (2026-12-12): refuse before any row is read.
+            // An unknown name used to make every row's predicate fail, which
+            // this loop reads as "no match", so COUNT FOR NOSUCH > 0 printed 0
+            // (and NOSUCH + 1 > 0 read NOSUCH as 0 and matched every row).
+            if (compiled) {
+                if (const auto unknown = dottalk::expr::compiled_predicate_unknown_name(*compiled)) {
+                    throw std::runtime_error("unknown field '" + *unknown + "'");
+                }
+            }
         }
     }
 

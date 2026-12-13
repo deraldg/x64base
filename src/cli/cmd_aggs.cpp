@@ -94,6 +94,7 @@
 
 #include "xbase.hpp"
 #include "cli/expr/api.hpp"         // dottalk::expr::compile_where(...)
+#include "cli/expr/value_eval.hpp"  // unknown_name_for_area
 #include "cli/expr/ast.hpp"         // Expr, LitNumber, Arith, RecordView
 #include "cli/expr/glue_xbase.hpp"  // glue::make_record_view(...)
 #include "filters/filter_registry.hpp"
@@ -527,6 +528,13 @@ static ValuePlan build_value_plan(xbase::DbArea& area, const std::string& value_
         vp.err = cr.error;
         return vp;
     }
+    // Unknown-name fix C (2026-12-12): `SUM NOSUCH + 1` read NOSUCH as 0 and
+    // summed 1 per row. Refuse a name the table does not have, before any row.
+    if (const auto unknown = dottalk::expr::unknown_name_for_area(area, cr.program.get())) {
+        vp.mode = ValuePlan::INVALID;
+        vp.err = "unknown field '" + *unknown + "'";
+        return vp;
+    }
 
     // Numeric program?
     const Expr* p = cr.program.get();
@@ -598,7 +606,7 @@ static bool eval_value_plan(ValuePlan& vp, xbase::DbArea& area, const RecordView
     return false;
 }
 
-static std::shared_ptr<Expr> build_predicate_ast(const AggSpec& spec, std::string& err) {
+static std::shared_ptr<Expr> build_predicate_ast(xbase::DbArea& area, const AggSpec& spec, std::string& err) {
     err.clear();
 
     if (!spec.has_pred || spec.pred_expr.empty()) {
@@ -608,6 +616,12 @@ static std::shared_ptr<Expr> build_predicate_ast(const AggSpec& spec, std::strin
     auto cr = dottalk::expr::compile_where(spec.pred_expr);
     if (!cr) {
         err = cr.error;
+        return nullptr;
+    }
+    // Unknown-name fix C (2026-12-12): a FOR naming no field of the table
+    // refuses here; per row it read as "no match" and the total was 0.
+    if (const auto unknown = dottalk::expr::unknown_name_for_area(area, cr.program.get())) {
+        err = "unknown field '" + *unknown + "'";
         return nullptr;
     }
 
@@ -665,7 +679,7 @@ static void run_agg(AggOp op, const char* opname, xbase::DbArea& area, std::istr
     normalize_agg_predicate(area, spec);
 
     std::string ferr;
-    std::shared_ptr<Expr> pred_ast = build_predicate_ast(spec, ferr);
+    std::shared_ptr<Expr> pred_ast = build_predicate_ast(area, spec, ferr);
     if (spec.has_pred && !pred_ast) {
         cli::cmdout::print_line(
             std::string(opname) + " " +
@@ -806,7 +820,7 @@ static void run_agg_all(xbase::DbArea& area, std::istringstream& args) {
     normalize_agg_predicate(area, spec);
 
     std::string ferr;
-    std::shared_ptr<Expr> pred_ast = build_predicate_ast(spec, ferr);
+    std::shared_ptr<Expr> pred_ast = build_predicate_ast(area, spec, ferr);
     if (spec.has_pred && !pred_ast) {
         cli::cmdout::print_line(
             "AGGS " + cli::cmdout::message_text(

@@ -384,7 +384,10 @@ void Session::set_manual_commit(bool manual) noexcept { impl_->manual = manual; 
 void Session::mark_indexes_after_partial_commit(const sqlsel::StatementResult& result) {
     bool partial = false;
     for (const auto& d : result.diagnostics)
-        if (d.severity == sqlsel::DiagnosticSeverity::Warning) partial = true;
+        // Only the core's 01000 commit warning means a partial apply; a 01S07
+        // (a value rounded to its field) is a warning about a value, not the commit.
+        if (d.severity == sqlsel::DiagnosticSeverity::Warning &&
+            d.code == sqlsel::DiagnosticCode::Information) partial = true;
     if (!partial) return;
     const fs::path data_root = impl_->sys_root.parent_path();
     const QuietStdout quiet;

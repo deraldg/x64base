@@ -7,7 +7,7 @@ ECHO per-append fencing is sufficient and the whole-loop fence is a contiguity
 ECHO nicety. If the rows are gone, it is a defect.
 ECHO   EXPECT: count 4, records 3 and 4 carry R1/RECOVER1 and R2/RECOVER2,
 ECHO           and the log is deleted this time because nothing was skipped.
-SET PATH DBF DBF/SANDBOX
+SET PATH DBF dbf/sandbox
 USE JRN5
 COUNT
 SMARTLIST 10

@@ -31,8 +31,8 @@ ERASE enroll_mut_canary_vfp CONFIRM
 ERASE enroll_mut_canary_vfp.cnx CONFIRM
 ERASE enroll_mut_canary_vfp.inx CONFIRM
 
-SET PATH DBF DBF/vfp
-SET PATH INDEXES INDEXES/vfp
+SET PATH DBF dbf/vfp
+SET PATH INDEXES indexes/vfp
 WORKSPACE CLOSE
 WORKSPACE LOAD mcc_vfp
 

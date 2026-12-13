@@ -80,9 +80,9 @@ ECHO ========================================================
 * The profile is three lines. Inline them. Each .dts sets its own environment.
 
 WORKSPACE CLOSE
-SET PATH DBF DBF/x64
-SET PATH INDEXES INDEXES/x64
-SET PATH LMDB LMDB/x64
+SET PATH DBF dbf/x64
+SET PATH INDEXES indexes/x64
+SET PATH LMDB lmdb/x64
 ECHO [SETUP] DBF -> DBF/x64   INDEXES -> INDEXES/x64   LMDB -> LMDB/x64
 
 * ===========================================================================
@@ -249,9 +249,9 @@ ECHO PROOF -- open the set, read back in logical order
 ECHO ========================================================
 
 WORKSPACE CLOSE
-SET PATH DBF DBF/x64
-SET PATH INDEXES INDEXES/x64
-SET PATH LMDB LMDB/x64
+SET PATH DBF dbf/x64
+SET PATH INDEXES indexes/x64
+SET PATH LMDB lmdb/x64
 WORKSPACE OPEN DBF
 WORKSPACE
 

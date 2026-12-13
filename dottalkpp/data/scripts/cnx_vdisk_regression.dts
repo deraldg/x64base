@@ -1,0 +1,78 @@
+* ============================================================================
+* cnx_vdisk_regression.dts  --  regression CNX_VDISK (F7, 2026-12-08)
+*
+* A CNX index built, maintained and saved ENTIRELY ON THE VDISK.
+*
+* WHY THIS EXISTS
+*   CNX was brought to x64 so RAM tables could have an index that stays in
+*   order as they are edited (XIDX-TXN-02 M1). Every proof of that ran on
+*   DISK. On the vdisk, CNX CREATE made the container in RAM and then CNX
+*   ADDTAG, REBUILD and SET CNX all said "file not found", because they tested
+*   existence with a plain fs::exists that cannot see the RAM registry
+*   (DEV-43 section 12, finding F7). Before the fix CV_T1/T3/T4/T6 read .F.
+*   (T2 and T5 are .T. by coincidence of physical order; measured 2026-12-08).
+*
+* WHAT IT ASSERTS
+*   CV_T1  REBUILD on the vdisk builds the tag      (top is ANDERSON)
+*   CV_T2  a REPLACE re-places the row, no rebuild  (top is AAAAA)
+*   CV_T3  ...and placed it, did not append it      (second is ANDERSON)
+*   CV_T4  the permutation is intact                (bottom is ZEBRA)
+*   CV_T5  a REBUILD agrees with the maintained order
+*   CV_T6  an edit made after that survives CLOSE and a reopen IN RAM
+*          (the close saved into ramfs, the reopen read it back)
+*
+* Every marker is a FIELD comparison (RECNO()/FOUND() render empty in a ?
+* marker). RAM only: the table and container never touch disk, and VDISK
+* UNMOUNT at the end drops them. Graded by RegressionValidator::CnxVdiskV1.
+* ============================================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+DO mem
+VDISK UNMOUNT
+DO mem
+FORMULA "CNX-VDISK-REGRESSION-BEGIN"
+CREATE X64 CNXVDR (SID N(8), LNAME C(20))
+APPEND
+REPLACE SID WITH 1
+REPLACE LNAME WITH "MILLER"
+APPEND
+REPLACE SID WITH 2
+REPLACE LNAME WITH "ANDERSON"
+APPEND
+REPLACE SID WITH 3
+REPLACE LNAME WITH "ZEBRA"
+APPEND
+REPLACE SID WITH 4
+REPLACE LNAME WITH "YOUNG"
+CNX CREATE
+CNX ADDTAG LNAME
+REBUILD
+SET CNX
+SET ORDER TAG LNAME
+GO TOP
+? "CV_T1_rebuild_on_vdisk_top_is_ANDERSON:" + (ALLTRIM(LNAME) = "ANDERSON")
+GO 1
+REPLACE LNAME WITH "AAAAA"
+GO TOP
+? "CV_T2_realtime_top_is_AAAAA:" + (ALLTRIM(LNAME) = "AAAAA")
+SKIP
+? "CV_T3_second_is_ANDERSON:" + (ALLTRIM(LNAME) = "ANDERSON")
+GO BOTTOM
+? "CV_T4_bottom_is_ZEBRA:" + (ALLTRIM(LNAME) = "ZEBRA")
+REBUILD
+SET ORDER TAG LNAME
+GO TOP
+? "CV_T5_rebuild_agrees_top_is_AAAAA:" + (ALLTRIM(LNAME) = "AAAAA")
+GO 3
+REPLACE LNAME WITH "AAAAB"
+CLOSE
+USE CNXVDR
+SET CNX
+SET ORDER TAG LNAME
+GO TOP
+SKIP
+? "CV_T6_reopen_in_ram_second_is_AAAAB:" + (ALLTRIM(LNAME) = "AAAAB")
+FORMULA "CNX-VDISK-REGRESSION-END"
+CLOSE
+VDISK STATUS
+VDISK UNMOUNT

@@ -80,6 +80,9 @@ struct Handle {
     bool access_read_only = false;
     // WM-11: on a statement, each result column's base table (SELECT only).
     std::vector<std::string> base_tables;
+    // 0.3.3: h.result is a catalog result set (SQLTables, SQLColumns...),
+    // whose columns carry an exact nullable flag.
+    bool catalog_result = false;
     // WM-11: h.result holds only the description of a prepared SELECT that
     // has not been executed (describe_prepared); no cursor is open.
     bool described_only = false;
@@ -285,6 +288,8 @@ bool supported(SQLUSMALLINT id) {
     case SQL_API_SQLEXECDIRECT: case SQL_API_SQLNUMRESULTCOLS: case SQL_API_SQLDESCRIBECOL:
     case SQL_API_SQLPREPARE: case SQL_API_SQLEXECUTE:
     case SQL_API_SQLFETCH: case SQL_API_SQLGETDATA: case SQL_API_SQLBINDCOL:
+    case SQL_API_SQLFETCHSCROLL:   // 0.3.4: SQL_FETCH_NEXT only (DBeaver's bridge fetches with it)
+    case SQL_API_SQLFOREIGNKEYS: case SQL_API_SQLPROCEDURES: case SQL_API_SQLPROCEDURECOLUMNS:   // 0.3.4: empty sets
     case SQL_API_SQLCLOSECURSOR: case SQL_API_SQLROWCOUNT: case SQL_API_SQLMORERESULTS:
     case SQL_API_SQLGETSTMTATTR: case SQL_API_SQLGETDESCFIELD:
     case SQL_API_SQLCOLATTRIBUTE: case SQL_API_SQLTABLES: case SQL_API_SQLCOLUMNS: case SQL_API_SQLPRIMARYKEYS: case SQL_API_SQLSPECIALCOLUMNS: case SQL_API_SQLSTATISTICS:
@@ -791,9 +796,12 @@ X64_ODBC_API SQLGetInfoW(SQLHDBC id, SQLUSMALLINT info, SQLPOINTER value, SQLSMA
         case SQL_TABLE_TERM: answer = L"table"; break;
         case SQL_XOPEN_CLI_YEAR: answer = L"1995"; break;
         case SQL_COLUMN_ALIAS: case SQL_DESCRIBE_PARAMETER: case SQL_EXPRESSIONS_IN_ORDERBY: case SQL_INTEGRITY:
-        case SQL_LIKE_ESCAPE_CLAUSE: case SQL_MAX_ROW_SIZE_INCLUDES_LONG: case SQL_MULT_RESULT_SETS:
+        case SQL_LIKE_ESCAPE_CLAUSE: case SQL_MAX_ROW_SIZE_INCLUDES_LONG:
         case SQL_MULTIPLE_ACTIVE_TXN:   // WM-7b (s12.1): one transaction per connection, many connections
             answer = L"Y"; break;
+        // SQL_MULT_RESULT_SETS: one statement and one result set per call;
+        // stacked statements are refused and SQLMoreResults is not exported.
+        case SQL_MULT_RESULT_SETS:
         case SQL_NEED_LONG_DATA_LEN: case SQL_ORDER_BY_COLUMNS_IN_SELECT:
         case SQL_PROCEDURES: case SQL_ROW_UPDATES: case SQL_OUTER_JOINS:
             answer = L"N"; break;
@@ -1091,6 +1099,26 @@ struct ColumnFacts {
     bool character;
     const wchar_t* type_name;
 };
+// 0.3.3 (AIF-177): one nullability answer for a table field, shared by
+// SQLColumnsW, SQLDescribeColW and SQLColAttributeW so the three can never
+// disagree. They used to report SQL_NULLABLE_UNKNOWN for every field not
+// declared NULL, which MSDASQL maps to "not nullable" from the catalog and
+// "nullable" from a result set; SQL Server then refused every four-part name
+// with Msg 7356.
+// Every table field is SQL_NULLABLE:
+//   - a field declared NULL holds a stored NULL;
+//   - N and F: a blank number reads as NULL (owner ruling 2026-12-05);
+//   - D and L: a blank reads as NULL when the connection opts in (D1,
+//     attribute 12001); the default fetch refusal is unchanged;
+//   - C, M, I, B, Y and the rest never read as NULL, but SQL_NO_NULLS makes
+//     Access mark the linked field Required (measured 2026-12-07 over DAO:
+//     every C field of CASCADE_Items became Required=True), so a new row with
+//     an empty text field could no longer be saved in Access. A blank is the
+//     xBase "no value", and NULL written to such a field is still refused
+//     23000 by the engine, not by the client.
+SQLSMALLINT column_nullability(const dottalk::TupleColumn&) {
+    return SQL_NULLABLE;
+}
 // One description of a column, shared by SQLDescribeColW, SQLColAttributeW and
 // SQLColumnsW so the three can never disagree.
 ColumnFacts facts(const dottalk::TupleColumn& c, SQLULEN longest_text = 0) {
@@ -1208,7 +1236,7 @@ void catalog_row(sqlsel::QueryResult& r, std::vector<CatalogCell> cells) {
 }
 SQLRETURN open_catalog(Handle& h, sqlsel::QueryResult&& r) {
     r.ok=true;
-    h.result=std::move(r); h.base_tables.clear(); h.next_row=0; h.current_row=size_t(-1); h.offsets.clear();
+    h.result=std::move(r); h.base_tables.clear(); h.catalog_result=true; h.next_row=0; h.current_row=size_t(-1); h.offsets.clear();
     return h.diagnostics.empty() ? SQL_SUCCESS : SQL_SUCCESS_WITH_INFO;
 }
 x64odbc::Session* catalog_session(Handle& h) {
@@ -1248,6 +1276,15 @@ bool column_is_primary(const Handle& h, SQLUSMALLINT column) {
     } catch (const x64odbc::Error&) {}
     return false;
 }
+// 0.3.3: nullability of result column `column` (1-based). A catalog column
+// (SQLTables, SQLColumns...) answers its own exact flag. A table field answers
+// as SQLColumnsW does for it (the SQL Server 7356 fix depends on that), and an
+// expression, aggregate or outer-join column may be NULL: all SQL_NULLABLE.
+SQLSMALLINT result_nullability(const Handle& h, SQLUSMALLINT column) {
+    const auto& c=h.result.columns[column-1];
+    if (h.catalog_result) return c.nullable ? SQL_NULLABLE : SQL_NO_NULLS;
+    return column_nullability(c);
+}
 X64_ODBC_API SQLColAttributeW(SQLHSTMT id, SQLUSMALLINT column, SQLUSMALLINT field, SQLPOINTER text_out,
                               SQLSMALLINT capacity, SQLSMALLINT* length, SQLLEN* numeric) {
     DriverTrace trace("SQLColAttributeW",SQL_HANDLE_STMT,id);
@@ -1284,7 +1321,7 @@ X64_ODBC_API SQLColAttributeW(SQLHSTMT id, SQLUSMALLINT column, SQLUSMALLINT fie
         case SQL_COLUMN_SCALE: case SQL_DESC_SCALE: return put(f.scale);
         case SQL_DESC_DISPLAY_SIZE: return put(f.display);
         case SQL_DESC_NUM_PREC_RADIX: return put(f.radix);
-        case SQL_COLUMN_NULLABLE: case SQL_DESC_NULLABLE: return put(c.nullable ? SQL_NULLABLE : SQL_NULLABLE_UNKNOWN);
+        case SQL_COLUMN_NULLABLE: case SQL_DESC_NULLABLE: return put(result_nullability(h,column));
         case SQL_DESC_UNNAMED: return put(c.name.empty() ? SQL_UNNAMED : SQL_NAMED);
         case SQL_DESC_UNSIGNED: return put(f.is_unsigned ? SQL_TRUE : SQL_FALSE);
         case SQL_DESC_FIXED_PREC_SCALE: return put(c.ftype=='Y' ? SQL_TRUE : SQL_FALSE);
@@ -1375,17 +1412,18 @@ X64_ODBC_API SQLColumnsW(SQLHSTMT id, SQLWCHAR* catalog, SQLSMALLINT catalog_len
                 const bool known=std::string("CNFDLIYBMWG").find(fi.type)!=std::string::npos;
                 const auto f=facts(tc);
                 const bool numeric=f.radix!=0;
+                const SQLSMALLINT nulls=column_nullability(tc);
                 catalog_row(r,{std::nullopt,std::nullopt,name,fi.name,
                     number(known ? app_type(h,f.concise) : SQL_UNKNOWN_TYPE),
                     known ? std::string(f.type_name,f.type_name+std::wcslen(f.type_name)) : std::string("X64_")+fi.type,
                     number(known ? SQLLEN(f.size) : SQLLEN(fi.length)), number(known ? f.octet : SQLLEN(fi.length)),
                     numeric ? CatalogCell(number(f.scale)) : std::nullopt,
                     numeric ? CatalogCell(number(f.radix)) : std::nullopt,
-                    number(fi.nullable ? SQL_NULLABLE : SQL_NULLABLE_UNKNOWN), std::nullopt, std::nullopt,
+                    number(nulls), std::nullopt, std::nullopt,
                     number(known ? f.verbose : SQL_UNKNOWN_TYPE),
                     f.datetime_sub ? CatalogCell(number(f.datetime_sub)) : std::nullopt,
                     f.character ? CatalogCell(number(f.octet)) : std::nullopt,
-                    number(ordinal), std::string(fi.nullable ? "YES" : "")});
+                    number(ordinal), std::string(nulls==SQL_NULLABLE ? "YES" : "NO")});
             }
         }
         return open_catalog(h,std::move(r));
@@ -1416,6 +1454,71 @@ X64_ODBC_API SQLPrimaryKeysW(SQLHSTMT id, SQLWCHAR* catalog, SQLSMALLINT catalog
             }
             break;
         }
+        return open_catalog(h,std::move(r));
+    });
+}
+
+// 0.3.4 (AIF-177): DBeaver's JDBC-ODBC bridge calls these for the ER diagram,
+// a table's Foreign Keys tab and the Procedures node; without the exports the
+// Driver Manager answered IM001. x64base declares no foreign keys and has no
+// stored procedures, so each returns the standard ODBC 3 result set, empty.
+X64_ODBC_API SQLForeignKeysW(SQLHSTMT id, SQLWCHAR* pk_catalog, SQLSMALLINT pk_catalog_len, SQLWCHAR* pk_schema, SQLSMALLINT pk_schema_len,
+                             SQLWCHAR* pk_table, SQLSMALLINT pk_table_len, SQLWCHAR* fk_catalog, SQLSMALLINT fk_catalog_len,
+                             SQLWCHAR* fk_schema, SQLSMALLINT fk_schema_len, SQLWCHAR* fk_table, SQLSMALLINT fk_table_len) {
+    DriverTrace trace("SQLForeignKeysW",SQL_HANDLE_STMT,id);
+    return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
+        auto* session=catalog_session(h); if (!session) return SQL_ERROR;
+        if (!pk_table && !fk_table) return fail(&h,"HY009",L"SQLForeignKeys requires a primary-key or foreign-key table name");
+        CatalogArg a;
+        if (!catalog_arg(h,pk_catalog,pk_catalog_len,a) || !catalog_arg(h,pk_schema,pk_schema_len,a) ||
+            !catalog_arg(h,pk_table,pk_table_len,a) || !catalog_arg(h,fk_catalog,fk_catalog_len,a) ||
+            !catalog_arg(h,fk_schema,fk_schema_len,a) || !catalog_arg(h,fk_table,fk_table_len,a)) return SQL_ERROR;
+        sqlsel::QueryResult r;
+        r.columns={catalog_column("PKTABLE_CAT",'C',128,true), catalog_column("PKTABLE_SCHEM",'C',128,true),
+                   catalog_column("PKTABLE_NAME",'C',128,false), catalog_column("PKCOLUMN_NAME",'C',128,false),
+                   catalog_column("FKTABLE_CAT",'C',128,true), catalog_column("FKTABLE_SCHEM",'C',128,true),
+                   catalog_column("FKTABLE_NAME",'C',128,false), catalog_column("FKCOLUMN_NAME",'C',128,false),
+                   catalog_column("KEY_SEQ",CATALOG_SMALLINT,0,false), catalog_column("UPDATE_RULE",CATALOG_SMALLINT,0,true),
+                   catalog_column("DELETE_RULE",CATALOG_SMALLINT,0,true), catalog_column("FK_NAME",'C',128,true),
+                   catalog_column("PK_NAME",'C',128,true), catalog_column("DEFERRABILITY",CATALOG_SMALLINT,0,true)};
+        return open_catalog(h,std::move(r));
+    });
+}
+X64_ODBC_API SQLProceduresW(SQLHSTMT id, SQLWCHAR* catalog, SQLSMALLINT catalog_len, SQLWCHAR* schema, SQLSMALLINT schema_len,
+                            SQLWCHAR* procedure, SQLSMALLINT procedure_len) {
+    DriverTrace trace("SQLProceduresW",SQL_HANDLE_STMT,id);
+    return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
+        auto* session=catalog_session(h); if (!session) return SQL_ERROR;
+        CatalogArg a;
+        if (!catalog_arg(h,catalog,catalog_len,a) || !catalog_arg(h,schema,schema_len,a) ||
+            !catalog_arg(h,procedure,procedure_len,a)) return SQL_ERROR;
+        sqlsel::QueryResult r;
+        r.columns={catalog_column("PROCEDURE_CAT",'C',128,true), catalog_column("PROCEDURE_SCHEM",'C',128,true),
+                   catalog_column("PROCEDURE_NAME",'C',128,false), catalog_column("NUM_INPUT_PARAMS",'I',4,true),
+                   catalog_column("NUM_OUTPUT_PARAMS",'I',4,true), catalog_column("NUM_RESULT_SETS",'I',4,true),
+                   catalog_column("REMARKS",'C',254,true), catalog_column("PROCEDURE_TYPE",CATALOG_SMALLINT,0,true)};
+        return open_catalog(h,std::move(r));
+    });
+}
+X64_ODBC_API SQLProcedureColumnsW(SQLHSTMT id, SQLWCHAR* catalog, SQLSMALLINT catalog_len, SQLWCHAR* schema, SQLSMALLINT schema_len,
+                                  SQLWCHAR* procedure, SQLSMALLINT procedure_len, SQLWCHAR* column, SQLSMALLINT column_len) {
+    DriverTrace trace("SQLProcedureColumnsW",SQL_HANDLE_STMT,id);
+    return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
+        auto* session=catalog_session(h); if (!session) return SQL_ERROR;
+        CatalogArg a;
+        if (!catalog_arg(h,catalog,catalog_len,a) || !catalog_arg(h,schema,schema_len,a) ||
+            !catalog_arg(h,procedure,procedure_len,a) || !catalog_arg(h,column,column_len,a)) return SQL_ERROR;
+        sqlsel::QueryResult r;
+        r.columns={catalog_column("PROCEDURE_CAT",'C',128,true), catalog_column("PROCEDURE_SCHEM",'C',128,true),
+                   catalog_column("PROCEDURE_NAME",'C',128,false), catalog_column("COLUMN_NAME",'C',128,false),
+                   catalog_column("COLUMN_TYPE",CATALOG_SMALLINT,0,false), catalog_column("DATA_TYPE",CATALOG_SMALLINT,0,false),
+                   catalog_column("TYPE_NAME",'C',128,false), catalog_column("COLUMN_SIZE",'I',4,true),
+                   catalog_column("BUFFER_LENGTH",'I',4,true), catalog_column("DECIMAL_DIGITS",CATALOG_SMALLINT,0,true),
+                   catalog_column("NUM_PREC_RADIX",CATALOG_SMALLINT,0,true), catalog_column("NULLABLE",CATALOG_SMALLINT,0,false),
+                   catalog_column("REMARKS",'C',254,true), catalog_column("COLUMN_DEF",'C',254,true),
+                   catalog_column("SQL_DATA_TYPE",CATALOG_SMALLINT,0,false), catalog_column("SQL_DATETIME_SUB",CATALOG_SMALLINT,0,true),
+                   catalog_column("CHAR_OCTET_LENGTH",'I',4,true), catalog_column("ORDINAL_POSITION",'I',4,false),
+                   catalog_column("IS_NULLABLE",'C',3,true)};
         return open_catalog(h,std::move(r));
     });
 }
@@ -2061,10 +2164,12 @@ X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
                 return fail(&h,h.diagnostics.front().first.c_str(),h.diagnostics.front().second.c_str());
             if(dml.has_error()) return fail(&h,"HY000",L"Statement failed without diagnostics");
             h.row_count=static_cast<SQLLEN>(dml.affected);
-            // Warnings only (a committed transaction whose apply did not
-            // finish, 01000); the core's progress lines are not diagnostics.
+            // Warnings only, each with its own SQLSTATE: 01000 for a committed
+            // transaction whose apply did not finish, 01S07 for a value rounded
+            // to its field's decimals (owner ruling 2026-12-09). The core's
+            // progress lines are not diagnostics.
             for(const auto& d:dml.diagnostics) if(d.severity==sqlsel::DiagnosticSeverity::Warning)
-                h.diagnostics.push_back({"01000",std::wstring(d.text.begin(),d.text.end())});
+                h.diagnostics.push_back({d.sqlstate(),std::wstring(d.text.begin(),d.text.end())});
             return h.diagnostics.empty() ? SQL_SUCCESS : SQL_SUCCESS_WITH_INFO;
         }
         auto result=dbc->session->execute_select(sql);
@@ -2080,6 +2185,7 @@ X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
         fit_numeric_columns(result.rows);
         h.result=std::move(result.rows); h.next_row=0; h.current_row=size_t(-1); h.offsets.clear();
         h.base_tables=dbc->session->last_select_base_tables();
+        h.catalog_result=false;
         for(const auto& d:result.diagnostics) if(!d.is_error())
             h.diagnostics.push_back({d.sqlstate(),std::wstring(d.text.begin(),d.text.end())});
         return h.diagnostics.empty() ? SQL_SUCCESS : SQL_SUCCESS_WITH_INFO;
@@ -2226,7 +2332,7 @@ X64_ODBC_API SQLDescribeColW(SQLHSTMT id, SQLUSMALLINT column, SQLWCHAR* name, S
         if(type) *type=app_type(h,f.concise);
         if(size) *size=f.size;
         if(scale) *scale=static_cast<SQLSMALLINT>(c.ftype=='Y' ? 4 : c.fdec);
-        if(nullable) *nullable=c.nullable ? SQL_NULLABLE : SQL_NULLABLE_UNKNOWN;
+        if(nullable) *nullable=result_nullability(h,column);
         return text(&h,result_label(c),name,capacity,length);
     });
 }
@@ -2289,6 +2395,20 @@ X64_ODBC_API SQLFetch(SQLHSTMT id) {
             if(r==SQL_SUCCESS_WITH_INFO) rc=r;
         }
         return rc;
+    });
+}
+// 0.3.4 (AIF-177): DBeaver's JDBC-ODBC bridge reads every row with
+// SQLFetchScroll(SQL_FETCH_NEXT) and never calls SQLFetch. The Driver Manager
+// does not map SQLFetchScroll to SQLFetch for an ODBC 3 driver, so without
+// this export every DBeaver result set failed IM001 on its first row. The
+// cursor is forward-only and its rowset is one row (ROW_ARRAY_SIZE is
+// substituted with 1), so SQL_FETCH_NEXT is SQLFetch, ROWS_FETCHED_PTR and
+// ROW_STATUS_PTR included; every other orientation is HY106.
+X64_ODBC_API SQLFetchScroll(SQLHSTMT id, SQLSMALLINT orientation, SQLLEN) {
+    DriverTrace trace("SQLFetchScroll",SQL_HANDLE_STMT,id);
+    if (orientation==SQL_FETCH_NEXT) return SQLFetch(id);
+    return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
+        return fail(&h,"HY106",L"Fetch type out of range: the cursor is forward-only, only SQL_FETCH_NEXT is supported");
     });
 }
 X64_ODBC_API SQLGetData(SQLHSTMT id, SQLUSMALLINT column, SQLSMALLINT type, SQLPOINTER data, SQLLEN capacity, SQLLEN* indicator) {

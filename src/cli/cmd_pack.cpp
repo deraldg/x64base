@@ -79,6 +79,7 @@
 //
 
 #include <algorithm>
+#include "xbase/byte_order.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -209,7 +210,9 @@ static inline void set_x64_ext_record_count(
 
     if (hdrBlock.size() < off + sizeof(std::uint64_t)) return;
 
-    std::memcpy(hdrBlock.data() + off, &recCount, sizeof(recCount));
+    // AIF-186 M-b: little-endian on every host.
+    xbase::le::store_u64(reinterpret_cast<unsigned char*>(hdrBlock.data()) + off,
+                         static_cast<std::uint64_t>(recCount));
 }
 
 static inline std::uint16_t read_le16(const std::uint8_t* p)
@@ -227,16 +230,16 @@ static inline std::uint32_t read_le32(const std::uint8_t* p)
     );
 }
 
+// AIF-186 M-b: these said little-endian and were a host-order memcpy, true on
+// x86 only. Now they are: the x64 memo slot (DTX object id) is LE on every host.
 static inline std::uint64_t read_u64_le(const std::uint8_t* p)
 {
-    std::uint64_t v = 0;
-    std::memcpy(&v, p, sizeof(v));
-    return v;
+    return ::xbase::le::load_u64(p);
 }
 
 static inline void write_u64_le(std::uint8_t* p, std::uint64_t v)
 {
-    std::memcpy(p, &v, sizeof(v));
+    ::xbase::le::store_u64(p, v);
 }
 
 static inline fs::path make_temp_path(const fs::path& orig, const std::string& /*tag*/)

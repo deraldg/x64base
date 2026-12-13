@@ -1,9 +1,9 @@
 // @dottalk.file v1
 // subsystem: xindex
 // layer: helper
-// owns: 
+// owns: the CNX index backend: ordering, realtime maintenance, save (DEV-43)
 // project: project.x64base.runtime
-// lane: 
+// lane: XIDX-TXN-02
 // owner: member.derald
 // status: supported
 
@@ -13,6 +13,7 @@
 #include "xbase_field_getters.hpp"   // AIF-157: the ONE field resolver
 #include "cnx/cnx.hpp"
 #include "xindex/null_key.hpp"   // AIF-169 P4: NULL sorts first
+#include "xindex/sort_key.hpp"   // shared with EDU IDX typed keys
 
 #include <algorithm>
 #include <cctype>
@@ -88,157 +89,28 @@ static int field_index_for_tag_(const xbase::DbArea& A, const std::string& tag_u
     return 0;
 }
 
-enum class SortKind_ {
-    Character,
-    Numeric,
-    Date,
-    Other
-};
+// The ordering rules live in xindex/sort_key.hpp, shared with the EDU IDX sort
+// lab's typed keys (2026-12-08). These local names are kept so the REBUILD,
+// realtime and keyed-SEEK paths below read exactly as they did.
+using SortKind_ = sortkey::Kind;
+using SortEntry_ = sortkey::Entry;
 
 static SortKind_ sort_kind_for_field_type_(char t)
 {
-    switch (std::toupper(static_cast<unsigned char>(t))) {
-        case 'C': return SortKind_::Character;
-        case 'N':
-        case 'F':
-        case 'B':
-        case 'I':
-        case 'Y': return SortKind_::Numeric;
-        case 'D': return SortKind_::Date;
-        default:  return SortKind_::Other;
-    }
+    return sortkey::kind_for_field_type(t);
 }
-
-struct SortEntry_ {
-    bool is_null{false};   // AIF-169 P4: a NULL cell, lowest of all
-    bool valid{false};
-    std::string s_key{};
-    long double n_key{0.0L};
-    std::uint32_t recno{};
-};
-
-static bool parse_numeric_key_(const std::string& raw, long double& out)
-{
-    const std::string t = trim_copy_(raw);
-    if (t.empty()) return false;
-
-    try {
-        std::size_t pos = 0;
-        const long double v = std::stold(t, &pos);
-        if (pos != t.size()) return false;
-        out = v;
-        return true;
-    } catch (...) {
-        return false;
-    }
-}
-
-static bool parse_date_key_(const std::string& raw, std::string& out)
-{
-    const std::string t = trim_copy_(raw);
-    if (t.size() != 8) return false;
-
-    for (char c : t) {
-        if (!std::isdigit(static_cast<unsigned char>(c))) return false;
-    }
-
-    out = t; // YYYYMMDD lexical order == chronological order
-    return true;
-}
-
-// ---- shared key derivation: REBUILD and REALTIME must agree ----------------
-//
-// A CNX RUN1 payload stores 4 bytes per recno and NO keys (cnx_document.cpp:81
-// builds every entry as InxEntry{"", rn}). Order therefore lives in the
-// SEQUENCE of entries, and the ordering authority is the live table -- the same
-// authority a rebuild uses. Realtime maintenance is only correct if it derives
-// and compares keys exactly as a rebuild would, so both paths go through
-// derive_sort_entry_ and sort_entry_less_. Neither keeps its own copy of the
-// rules: if they drift, a REBUILD reorders differently from an in-session edit
-// and every ordering proof flaps.
 
 static SortEntry_ derive_sort_entry_(const std::string& raw,
                                      SortKind_ kind,
                                      std::uint64_t recno,
                                      bool is_null)
 {
-    SortEntry_ e{};
-    e.recno = static_cast<std::uint32_t>(recno);
-
-    // AIF-169 P4: NULL is its own class, ahead of every value and of every
-    // blank (R3: a blank is a value). raw is "" for a NULL and would otherwise
-    // land it among the blanks.
-    if (is_null) {
-        e.is_null = true;
-        return e;
-    }
-
-    switch (kind) {
-        case SortKind_::Numeric: {
-            long double v = 0.0L;
-            if (parse_numeric_key_(raw, v)) {
-                e.valid = true;
-                e.n_key = v;
-            }
-            break;
-        }
-
-        case SortKind_::Date: {
-            std::string t;
-            if (parse_date_key_(raw, t)) {
-                e.valid = true;
-                e.s_key = std::move(t);
-            }
-            break;
-        }
-
-        case SortKind_::Character:
-        case SortKind_::Other:
-        default: {
-            std::string t = trim_copy_(raw);
-            if (!t.empty()) {
-                e.valid = true;
-                e.s_key = upper_copy_ascii_local_(std::move(t));
-            }
-            break;
-        }
-    }
-
-    return e;
+    return sortkey::derive(raw, kind, recno, is_null);
 }
 
 static bool sort_entry_less_(const SortEntry_& a, const SortEntry_& b, SortKind_ kind)
 {
-    // AIF-169 P4 (owner card 2026-11-29): NULL is the lowest value -- first in
-    // this ascending sequence, so last when it is walked descending. NULLs tie
-    // and keep record order.
-    if (a.is_null != b.is_null) return a.is_null;
-    if (a.is_null) return a.recno < b.recno;
-
-    // A blank or unparseable key comes next, ahead of every value: the same
-    // place the LMDB CDX puts it, where a blank key is all spaces and spaces
-    // are the lowest value bytes. Owner card 2026-11-30 (option A): every
-    // backend agrees on NULL, then blank, then values.
-    if (a.valid != b.valid) return !a.valid && b.valid;
-
-    if (!a.valid && !b.valid) {
-        return a.recno < b.recno;
-    }
-
-    switch (kind) {
-        case SortKind_::Numeric:
-            if (a.n_key < b.n_key) return true;
-            if (a.n_key > b.n_key) return false;
-            return a.recno < b.recno;
-
-        case SortKind_::Date:
-        case SortKind_::Character:
-        case SortKind_::Other:
-        default:
-            if (a.s_key < b.s_key) return true;
-            if (a.s_key > b.s_key) return false;
-            return a.recno < b.recno;
-    }
+    return sortkey::less(a, b, kind);
 }
 
 // Read ONE record's key. Moves the record pointer, so every caller saves and
@@ -959,16 +831,87 @@ bool CnxBackend::save(std::string* err)
     return true;
 }
 
+// KEYED LOOKUP ON A KEYLESS INDEX (2026-12-08). This used to hand the key to
+// InxPayload::seekFirstGe, which compares it against the STORED keys -- and a
+// CNX payload stores none (every entry is InxEntry{"", rn}), so it could not
+// locate anything and the SEEK command never called it: SEEK under a CNX order
+// walked the table in physical order, O(n). This is the same move upsert makes:
+// a lower bound over the permutation with the live field value as the
+// comparand, through derive_sort_entry_/sort_entry_less_. The needle carries
+// recno 0, so among equal values the bound lands on the first (lowest recno),
+// which is also what the scan used to find. About log2(n) record reads.
+bool CnxBackend::lowerBoundLive(const std::string& value, std::size_t& out_pos) const
+{
+    out_pos = 0;
+    if (stale_) return false;
+
+    const CnxTag* tag = activeTag_();
+    if (!tag) return false;
+
+    int field1 = 0;
+    SortKind_ kind = SortKind_::Other;
+    if (!tag_field_and_kind_(area_, upper_copy_ascii_(tag->tagName()), field1, kind)) {
+        return false;
+    }
+
+    const SortEntry_ target = derive_sort_entry_(value, kind, 0, false);
+    if (!target.valid) return false;   // blank or not of the field's type: scan
+
+    const InxPayload& payload = tag->payload();
+    const int saved_recno = area_.recno();
+    bool ok = true;
+    std::size_t lo = 0;
+    std::size_t hi = payload.size();
+
+    try {
+        while (lo < hi) {
+            const std::size_t mid = lo + (hi - lo) / 2;
+            SortEntry_ probe{};
+            if (!read_sort_entry_for_recno_(area_, field1, kind,
+                                            payload.entryAt(mid).recno, probe)) {
+                ok = false;
+                break;
+            }
+            if (sort_entry_less_(probe, target, kind)) lo = mid + 1;
+            else                                       hi = mid;
+        }
+    } catch (...) {
+        ok = false;
+    }
+
+    if (saved_recno > 0) {
+        (void)area_.gotoRec(saved_recno);
+    }
+
+    if (!ok) return false;
+    out_pos = lo;
+    return true;
+}
+
+std::size_t CnxBackend::entryCount() const
+{
+    const CnxTag* tag = activeTag_();
+    return tag ? tag->payload().size() : 0;
+}
+
+RecNo CnxBackend::recnoAt(std::size_t pos) const
+{
+    const CnxTag* tag = activeTag_();
+    if (!tag || pos >= tag->payload().size()) return 0;
+    return static_cast<RecNo>(tag->payload().entryAt(pos).recno);
+}
+
 std::unique_ptr<Cursor> CnxBackend::seek(const Key& key) const
 {
     const CnxTag* tag = activeTag_();
     if (!tag) return nullptr;
 
     const InxPayload& payload = tag->payload();
-    const std::string probe = key_to_string_safe(key);
 
-    std::optional<std::size_t> pos = payload.seekFirstGe(probe);
-    if (!pos) return std::make_unique<CnxCursor>(&payload, std::nullopt, std::nullopt);
+    std::size_t pos = 0;
+    if (!lowerBoundLive(key_to_string_safe(key), pos) || pos >= payload.size()) {
+        return std::make_unique<CnxCursor>(&payload, std::nullopt, std::nullopt);
+    }
 
     return std::make_unique<CnxCursor>(&payload, pos, payload.bottomPos());
 }

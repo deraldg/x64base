@@ -40,6 +40,12 @@ struct MetaRecord {
     // BUILDLMDB writes KEY_FORMAT=2 after rebuilding every tag. openCdx refuses
     // a container below 2 that has a tag on a numeric field.
     std::uint32_t key_format{1};
+    // The kind of machine that built the LMDB env (xindex/lmdb_key.hpp
+    // host_stamp(): "le64", "be64", ...), written as LMDB_HOST by the same
+    // call that stamps KEY_FORMAT. LMDB's data.mdb is in the builder's byte
+    // order and word size, so openCdx refuses a different stamp with a message
+    // to rebuild (AIF-186 ruling M-d). Empty on a sidecar written before it.
+    std::string lmdb_host;
 };
 
 TableIdentity build_identity(const xbase::DbArea& area);
@@ -57,7 +63,8 @@ bool matches(const TableIdentity& a, const MetaRecord& b);
 bool set_needs_rebuild(const xbase::DbArea& area, const std::string& cdx_path, bool on, std::string* err = nullptr);
 
 // Record the env's key format in <cdx>.meta (written from the table's identity
-// when absent). BUILDLMDB calls it after every tag was rebuilt.
+// when absent), and the kind of machine that built it (LMDB_HOST). BUILDLMDB
+// calls it after every tag was rebuilt.
 bool set_key_format(const xbase::DbArea& area, const std::string& cdx_path, std::uint32_t key_format, std::string* err = nullptr);
 
 } // namespace xindex::cdxmeta

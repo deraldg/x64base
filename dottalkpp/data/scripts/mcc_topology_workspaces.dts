@@ -60,9 +60,9 @@ ECHO ========================================================
 * ---------------------------------------------------------------------------
 
 WORKSPACE CLOSE
-SET PATH DBF DBF/x64
-SET PATH INDEXES INDEXES/x64
-SET PATH LMDB LMDB/x64
+SET PATH DBF dbf/x64
+SET PATH INDEXES indexes/x64
+SET PATH LMDB lmdb/x64
 ECHO [1/5] topo_chain -- STUDENTS ENROLL CLASSES COURSES DEPT
 
 SELECT 0
@@ -117,9 +117,9 @@ ECHO [1/5] saved topo_chain
 * ---------------------------------------------------------------------------
 
 WORKSPACE CLOSE
-SET PATH DBF DBF/x64
-SET PATH INDEXES INDEXES/x64
-SET PATH LMDB LMDB/x64
+SET PATH DBF dbf/x64
+SET PATH INDEXES indexes/x64
+SET PATH LMDB lmdb/x64
 ECHO [2/5] topo_deep -- STUDENTS ENROLL CLASSES TASSIGN TEACHERS DEPT
 
 SELECT 0
@@ -184,9 +184,9 @@ ECHO [2/5] saved topo_deep
 * ---------------------------------------------------------------------------
 
 WORKSPACE CLOSE
-SET PATH DBF DBF/x64
-SET PATH INDEXES INDEXES/x64
-SET PATH LMDB LMDB/x64
+SET PATH DBF dbf/x64
+SET PATH INDEXES indexes/x64
+SET PATH LMDB lmdb/x64
 ECHO [3/5] topo_fan -- STUDENTS to ENROLL, STUD_MAJ, MAJORS
 
 SELECT 0
@@ -241,9 +241,9 @@ ECHO [3/5] saved topo_fan
 * ---------------------------------------------------------------------------
 
 WORKSPACE CLOSE
-SET PATH DBF DBF/x64
-SET PATH INDEXES INDEXES/x64
-SET PATH LMDB LMDB/x64
+SET PATH DBF dbf/x64
+SET PATH INDEXES indexes/x64
+SET PATH LMDB lmdb/x64
 ECHO [4/5] topo_diamond -- two paths from STUDENTS to MAJORS
 
 SELECT 0
@@ -288,9 +288,9 @@ ECHO [4/5] saved topo_diamond
 * ---------------------------------------------------------------------------
 
 WORKSPACE CLOSE
-SET PATH DBF DBF/x64
-SET PATH INDEXES INDEXES/x64
-SET PATH LMDB LMDB/x64
+SET PATH DBF dbf/x64
+SET PATH INDEXES indexes/x64
+SET PATH LMDB lmdb/x64
 ECHO [5/5] topo_flat -- four areas, no relations
 
 SELECT 0

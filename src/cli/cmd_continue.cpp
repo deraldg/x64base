@@ -38,6 +38,8 @@
 //   CONTINUE with no arguments reuses the active LOCATE/CONTINUE predicate.
 //   CONTINUE FOR <expr> searches forward from the current record using the supplied predicate.
 //   CONTINUE follows active order when one is present; otherwise it scans physical order.
+//   A miss parks at end of file (RECCOUNT()+1, EOF() .T., FOUND() .F.), as in
+//   dBASE/VFP (2026-12-08), so DO WHILE FOUND() and DO WHILE .NOT. EOF() loops end.
 //   CONTINUE requires an open table except for CONTINUE USAGE.
 //   CONTINUE mutates cursor/search state but does not mutate table data.
 //
@@ -290,8 +292,9 @@ void cmd_CONTINUE(xbase::DbArea& A, std::istringstream& in)
     }
 
     if (!found || found_recno <= 0) {
-        (void)A.gotoRec(start_rec);
-        (void)A.readCurrent();
+        // A miss parks on the end-of-file position (see cmd_LOCATE).
+        (void)A.gotoEof();
+        A.setFound(false);
         cli::cmdout::print_prefixed_message("CONTINUE",
             dottalk::helpdata::MessageId::ContinueNotFoundText);
         return;
@@ -303,6 +306,7 @@ void cmd_CONTINUE(xbase::DbArea& A, std::istringstream& in)
         return;
     }
 
+    A.setFound(true);
     // Keep CONTINUE chain alive.
     locate_continue_bridge::set(where_text, use_expr);
 

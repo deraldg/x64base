@@ -92,6 +92,7 @@
 #include "cli/command_output.hpp"
 #include "cli/command_registry.hpp"
 #include "cli/path_resolver.hpp"
+#include "cli/table_companions.hpp"
 #include "common/path_state.hpp"
 #include "textio.hpp"
 #include "xbase.hpp"
@@ -112,15 +113,6 @@ static bool ieq(const std::string& a, const std::string& b) {
     for (size_t i = 0; i < a.size(); ++i) {
         if (std::toupper(static_cast<unsigned char>(a[i])) !=
             std::toupper(static_cast<unsigned char>(b[i]))) return false;
-    }
-    return true;
-}
-
-static bool istarts_with(const std::string& s, const std::string& prefix) {
-    if (prefix.size() > s.size()) return false;
-    for (size_t i = 0; i < prefix.size(); ++i) {
-        if (std::toupper(static_cast<unsigned char>(s[i])) !=
-            std::toupper(static_cast<unsigned char>(prefix[i]))) return false;
     }
     return true;
 }
@@ -173,90 +165,10 @@ static bool try_resolve_existing(const fs::path& in, fs::path& out) {
     return false;
 }
 
+// The list lives in include/cli/table_companions.hpp since 2026-12-08, shared
+// with DDL CREATE ... OVERWRITE; ERASE's behaviour is unchanged.
 static std::vector<fs::path> build_sidecar_list(const fs::path& dbf_path) {
-    // Same logical table stem across DBF, INDEXES, and LMDB roots.
-    const fs::path dir = dbf_path.parent_path();
-    const std::string stem = dbf_path.stem().string(); // "clients" from "clients.dbf"
-
-    std::vector<fs::path> files;
-    files.reserve(17);
-
-    // Primary
-    files.push_back(dbf_path);
-
-    // Traditional DBF sidecars (optional, same DBF directory)
-    files.push_back(dir / (stem + ".fpt"));
-    files.push_back(dir / (stem + ".dbt"));
-    files.push_back(dir / (stem + ".dtx"));         // memo sidecar
-    files.push_back(dir / (stem + ".dti.json"));    // indexing stub sidecar
-    files.push_back(dir / (stem + ".schema.json")); // schema sidecar
-
-    // THE TABLE-BUFFER REDO LOG, AND ITS NAME IS NOT STEM-BASED.
-    //
-    // Every other entry above is <stem> + extension. This one is the WHOLE DBF
-    // FILENAME plus ".tbj" -- table_state.cpp builds it as `area.filename() +
-    // ".tbj"`, so the file beside students.dbf is students.dbf.tbj and NOT
-    // students.tbj. Adding it to this list the obvious way would have named a
-    // path that never exists, and ERASE reports only what it actually deleted,
-    // so the omission would have looked exactly like success.
-    //
-    // WHY IT BELONGS HERE: the .tbj is a COMMITTED redo log, and cmd_use.cpp
-    // replays one it finds on open ("USE: recovered a committed table-buffer
-    // journal"). Erase the table, recreate it under the same name, and a
-    // surviving journal from the erased table is replayed into the new one --
-    // writes from a table that no longer exists, arriving silently.
-    //
-    // NOT SWEPT, deliberately: the areaN.tbj form table_state.cpp falls back to
-    // when a journal has no table name. That one is keyed to a work-area slot
-    // rather than to this stem, so ERASE <table> has no claim on it.
-    files.push_back(dir / (dbf_path.filename().string() + ".tbj"));
-
-    // Public index containers/files (optional, active INDEXES root)
-    const fs::path inx = dottalk::paths::resolve_index(stem + ".inx");
-    const fs::path cnx = dottalk::paths::resolve_index(stem + ".cnx");
-    const fs::path cdx = dottalk::paths::resolve_index(stem + ".cdx");
-    const fs::path idx = dottalk::paths::resolve_index(stem + ".idx");
-    fs::path cdx_meta = cdx;
-    cdx_meta += ".meta";
-    files.push_back(inx);
-    files.push_back(cnx);
-    files.push_back(cdx);
-    files.push_back(cdx_meta);
-    files.push_back(idx);
-
-    // LMDB backend env for the public CDX container (optional, active LMDB root)
-    files.push_back(dottalk::paths::resolve_lmdb_env_for_cdx(cdx));
-
-    // Single-index families often include tag suffixes, for example:
-    //   students_lname.inx
-    //   students_gpa.idx
-    // When ERASE targets the table, treat these as belonging to the same
-    // table and remove them too from the active INDEXES root.
-    const fs::path index_dir = cdx.parent_path();
-    std::error_code walk_ec;
-    if (!index_dir.empty() && fs::exists(index_dir, walk_ec) && !walk_ec) {
-        for (const auto& entry : fs::directory_iterator(index_dir, walk_ec)) {
-            if (walk_ec) break;
-            if (!entry.is_regular_file()) continue;
-            const fs::path candidate = entry.path();
-            const std::string ext = candidate.extension().string();
-            if (!ieq(ext, ".inx") && !ieq(ext, ".idx")) continue;
-            const std::string candidate_stem = candidate.stem().string();
-            if (istarts_with(candidate_stem, stem)) {
-                files.push_back(candidate);
-            }
-        }
-    }
-
-    // Dedup
-    std::sort(files.begin(), files.end(), [](const fs::path& a, const fs::path& b){
-        return s8(a) < s8(b);
-    });
-    files.erase(std::unique(files.begin(), files.end(), [](const fs::path& a, const fs::path& b){
-        return ieq(s8(a), s8(b));
-    }), files.end());
-
-    return files;
+    return dottalk::tablefiles::same_stem_companions(dbf_path);
 }
 
 static void print_usage() {

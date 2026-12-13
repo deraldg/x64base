@@ -32,16 +32,17 @@
 //     SQL LNAME = "SMITH"                 ->  COUNT LIST FOR LNAME = "SMITH"
 //     SQL VERBOSE COUNT FOR GPA >= 3.0    ->  COUNT VERBOSE FOR GPA >= 3.0
 //
-// STILL OPEN, AND STATED HERE SO IT IS NOT FOUND BY SURPRISE: this retirement
-// closes ONE of TWO copies. `cmd_sql_select.cpp` carries the same compat scan
-// form for `SQLSEL COUNT FOR <expr>`, with its own DelMode at :144 and its own
-// raw walk at :572-613, and it consults the shared selector zero times. That
-// twin is untouched here because SQLSEL is a `supported` surface and removing
-// part of it is a separate owner ruling.
+// THE TWIN IS GONE TOO. `SQLSEL COUNT FOR <expr>` carried the same private
+// scan; it was retired into COUNT on 2026-09-10, and a bare predicate after
+// SQLSEL now answers with a corrective error naming COUNT.
 //
-// THE NAME IS RESERVED, NOT DELETED. It stays registered so that `SQL ...`
-// answers with direction instead of "unknown command", and so the name remains
-// available for a real SQL surface later. That is the owner's stated intent.
+// THE NAME IS RESERVED, NOT DELETED. SQLsel (SQLSEL) is the x64base SQL query
+// surface: SELECT with joins, grouping, subqueries and set operations, plus
+// INSERT/UPDATE/DELETE in transactions, and the ODBC driver runs the same core.
+// `SQL` stays registered as a reserved umbrella name, so `SQL ...` answers with
+// direction instead of "unknown command", and so the name is held for the full
+// SQL statement surface (DDL as well as the DML SQLsel already runs) or for
+// routing straight to SQLsel. Owner ruling 2026-12-08 PT: reserved, reworded.
 
 // @dottalk.usage v1
 // owner: DOT|SQL
@@ -53,7 +54,7 @@
 // mutates: nothing
 // usage-access: SQL USAGE
 // summary:
-//   Reserved verb. Reports where the scanning and statement surfaces now live.
+//   Reserved umbrella name. Points to SQLSEL, the SQL query surface, and to COUNT.
 //
 // usage:
 //   SQL
@@ -69,8 +70,10 @@
 //     COUNT, onto the shared selection path that honours SET FILTER and
 //     SET DELETED. The retired form could disagree with COUNT and did not say so.
 //   Family boundary, stated because the three names invite confusion:
-//     SQL     -- reserved (this command)
-//     SQLSEL  -- SQLsel, the SELECT statement surface
+//     SQL     -- reserved umbrella name (this command), held for the full
+//                SQL statement surface or for routing to SQLSEL
+//     SQLSEL  -- SQLsel, the x64base SQL query surface (joins, DML,
+//                transactions; the same core runs behind the ODBC driver)
 //     SQLITE  -- the SQLite bridge, for an actual SQLite database
 //   Any argument is accepted and answered with the same guidance, so a script
 //     carrying an old `SQL COUNT FOR ...` line gets a correction, not silence.
@@ -104,7 +107,7 @@ namespace {
 void print_sql_reserved()
 {
     std::cout
-        << "SQL: reserved verb -- it no longer scans records.\n"
+        << "SQL: reserved umbrella name -- it no longer scans records.\n"
         << "\n"
         << "  Predicate scans and counts are COUNT's, on the one selection path\n"
         << "  that honours SET FILTER and SET DELETED:\n"
@@ -114,7 +117,10 @@ void print_sql_reserved()
         << "    COUNT VERBOSE FOR <expr>       every in-scope row with its verdict\n"
         << "    COUNT DELETED | NOT DELETED    select by deletion state\n"
         << "\n"
-        << "  Statements are SQLSEL:  SQLSEL <cols> FROM <table> [WHERE] [ORDER BY] [LIMIT]\n"
+        << "  SQL statements are SQLSEL, the x64base SQL query surface:\n"
+        << "    SELECT with joins, GROUP BY, subqueries and UNION/INTERSECT/EXCEPT;\n"
+        << "    INSERT, UPDATE and DELETE in transactions.   SQLSEL USAGE\n"
+        << "  The SQL name is held for the full SQL statement surface.\n"
         << "  An actual SQLite database is SQLITE:  SQLITE USAGE\n"
         << "\n"
         << "  Retired 2026-09-04: the old SQL scanner kept its own idea of which\n"

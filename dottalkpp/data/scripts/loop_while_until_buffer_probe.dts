@@ -55,7 +55,7 @@
 * Self-bootstrapping and self-erasing in DBF/SANDBOX.
 * ===========================================================================
 
-SETPATH DBF DBF/SANDBOX
+SETPATH DBF dbf/sandbox
 
 ERASE LWUCTL CONFIRM
 

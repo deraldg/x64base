@@ -27,6 +27,10 @@
 // notes:
 //   Keep command dispatch and usage text centralized in cmd_idx.cpp to avoid
 //   drift between the shell command and backend helper.
+//   Key modes (2026-12-08, owner ruling "typed keys for lessons"): TYPED, the
+//   default, derives each entry's key through xindex/sort_key.hpp, the same
+//   ordering rules CNX uses; TEXT keeps the raw stored text for the lesson.
+//   The KEYS TYPED|TEXT syntax itself is documented in cmd_idx.cpp.
 //
 // risk:
 //   mutates_table_data: no
@@ -34,6 +38,9 @@
 //
 
 #include "cli/edu_idx.hpp"
+
+#include "xindex/null_key.hpp"
+#include "xindex/sort_key.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -148,8 +155,21 @@ private:
     bool active_ = false;
 };
 
+// THE ONE COMPARISON. Every algorithm calls this and nothing else to order two
+// entries, so each call is one counted comparison and KEYS TYPED/TEXT is decided
+// here, not in the algorithm. sort_entries sets the mode for the duration of
+// one build; the lab is single-threaded, like the shell that drives it.
+struct CompareMode {
+    KeyMode mode = KeyMode::Typed;
+    xindex::sortkey::Kind kind = xindex::sortkey::Kind::Other;
+};
+CompareMode g_compare;
+
 bool less_entry(const Entry& a, const Entry& b, AlgoStats& stats) {
     ++stats.comparisons;
+    if (g_compare.mode == KeyMode::Typed) {
+        return xindex::sortkey::less(a.typed, b.typed, g_compare.kind);
+    }
     if (a.key == b.key) return a.recno < b.recno;
     return a.key < b.key;
 }
@@ -161,7 +181,6 @@ void counted_swap(Entry& a, Entry& b, AlgoStats& stats) {
 }
 
 void sort_std(std::vector<Entry>& entries, AlgoStats& stats) {
-    stats.name = to_string(SortAlgo::Std);
     std::sort(entries.begin(), entries.end(),
         [&stats](const Entry& a, const Entry& b) {
             return less_entry(a, b, stats);
@@ -169,7 +188,6 @@ void sort_std(std::vector<Entry>& entries, AlgoStats& stats) {
 }
 
 void sort_bubble(std::vector<Entry>& entries, AlgoStats& stats) {
-    stats.name = to_string(SortAlgo::Bubble);
     const std::size_t n = entries.size();
     if (n < 2) return;
 
@@ -185,20 +203,44 @@ void sort_bubble(std::vector<Entry>& entries, AlgoStats& stats) {
     }
 }
 
-void sort_entries(std::vector<Entry>& entries, SortAlgo algo, BuildStats& build) {
+// THE ALGORITHM TABLE. One row per algorithm; parsing, IDX ALGOS, the run log
+// and the IDXORACLE regression all read it. Aliases are extra spellings
+// accepted by IDX ON ... SORT; the canonical name is always accepted too.
+using SortFn = void (*)(std::vector<Entry>&, AlgoStats&);
+
+struct AlgoRow {
+    SortAlgo algo;
+    const char* name;
+    const char* aliases[4];
+    SortFn sort;
+    const char* summary;
+};
+
+const AlgoRow kAlgorithms[] = {
+    { SortAlgo::Std,    "STD",    { "STDSORT", "STD_SORT", "STANDARD", nullptr },
+      sort_std,    "C++ std::sort baseline (counts vary by compiler)" },
+    { SortAlgo::Bubble, "BUBBLE", { "BUBBLESORT", "BUBBLE_SORT", nullptr, nullptr },
+      sort_bubble, "classroom bubble sort, stops early when a pass makes no swap" },
+};
+
+const AlgoRow* find_algo(SortAlgo algo) {
+    for (const auto& row : kAlgorithms) {
+        if (row.algo == algo) return &row;
+    }
+    return nullptr;
+}
+
+void sort_entries(std::vector<Entry>& entries, SortAlgo algo, KeyMode mode,
+                  xindex::sortkey::Kind kind, BuildStats& build) {
+    g_compare = CompareMode{mode, kind};
     build.sort = AlgoStats{};
     build.sort.name = to_string(algo);
 
+    const AlgoRow* row = find_algo(algo);
+    if (!row) row = &kAlgorithms[0];
+
     const auto t0 = Clock::now();
-    switch (algo) {
-        case SortAlgo::Bubble:
-            sort_bubble(entries, build.sort);
-            break;
-        case SortAlgo::Std:
-        default:
-            sort_std(entries, build.sort);
-            break;
-    }
+    row->sort(entries, build.sort);
     const auto t1 = Clock::now();
     build.sort.elapsed_us = elapsed_us(t0, t1);
 }
@@ -217,12 +259,28 @@ std::string unknown_field_message(const xbase::DbArea& area, const std::string& 
 
 } // namespace
 
-std::string to_string(SortAlgo algo) {
-    switch (algo) {
-        case SortAlgo::Bubble: return "BUBBLE";
-        case SortAlgo::Std:
-        default: return "STD";
+std::vector<AlgoInfo> algorithms() {
+    std::vector<AlgoInfo> out;
+    for (const auto& row : kAlgorithms) {
+        out.push_back(AlgoInfo{row.algo, row.name, row.summary});
     }
+    return out;
+}
+
+std::string to_string(SortAlgo algo) {
+    const AlgoRow* row = find_algo(algo);
+    return row ? row->name : "STD";
+}
+
+std::string to_string(KeyMode mode) {
+    return mode == KeyMode::Text ? "TEXT" : "TYPED";
+}
+
+bool parse_key_mode(const std::string& token, KeyMode& out) {
+    const std::string t = upper_copy(trim_copy(token));
+    if (t == "TYPED") { out = KeyMode::Typed; return true; }
+    if (t == "TEXT")  { out = KeyMode::Text;  return true; }
+    return false;
 }
 
 std::string to_string(SortDirection direction) {
@@ -235,13 +293,15 @@ std::string to_string(SortDirection direction) {
 
 bool parse_sort_algo(const std::string& token, SortAlgo& out) {
     const std::string t = upper_copy(trim_copy(token));
-    if (t == "STD" || t == "STDSORT" || t == "STD_SORT" || t == "STANDARD") {
-        out = SortAlgo::Std;
-        return true;
-    }
-    if (t == "BUBBLE" || t == "BUBBLESORT" || t == "BUBBLE_SORT") {
-        out = SortAlgo::Bubble;
-        return true;
+    for (const auto& row : kAlgorithms) {
+        bool hit = (t == row.name);
+        for (const char* alias : row.aliases) {
+            if (alias && t == alias) hit = true;
+        }
+        if (hit) {
+            out = row.algo;
+            return true;
+        }
     }
     return false;
 }
@@ -296,6 +356,8 @@ BuildResult build_and_store(xbase::DbArea& area, const BuildRequest& request) {
     idx.rec_count_snapshot = area.recCount();
     idx.sort_algo = request.sort_algo;
     idx.direction = request.direction;
+    idx.key_mode = request.key_mode;
+    const xindex::sortkey::Kind kind = xindex::sortkey::kind_for_field_type(fd.type);
 
     const auto build_t0 = Clock::now();
 
@@ -314,14 +376,18 @@ BuildResult build_and_store(xbase::DbArea& area, const BuildRequest& request) {
             continue;
         }
 
-        std::string key = area.get(fld);
-        key = normalize_key(std::move(key), fd);
-        idx.entries.push_back(Entry{std::move(key), static_cast<uint32_t>(rn)});
+        std::string raw = area.get(fld);
+        Entry e{};
+        e.recno = static_cast<uint32_t>(rn);
+        e.typed = xindex::sortkey::derive(raw, kind, static_cast<std::uint64_t>(rn),
+                                          xindex::nullkey::cell_is_null(area, fld));
+        e.key = normalize_key(std::move(raw), fd);
+        idx.entries.push_back(std::move(e));
     }
 
     idx.build.records_indexed = static_cast<int32_t>(idx.entries.size());
 
-    sort_entries(idx.entries, request.sort_algo, idx.build);
+    sort_entries(idx.entries, request.sort_algo, request.key_mode, kind, idx.build);
 
     if (request.direction == SortDirection::Desc) {
         std::reverse(idx.entries.begin(), idx.entries.end());

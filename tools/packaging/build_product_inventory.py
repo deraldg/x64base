@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: packaging
+# layer: generator
+# owns: validation of a product package allow-list and its SHA-256 inventory of tracked inputs
+# project: project.x64base.runtime
+# lane: AIF-120
+# owner: member.derald
+# status: candidate
+# entry: python tools/packaging/build_product_inventory.py --root . --manifest config/package/<product>.manifest --product <PRODUCT> --output <json>
+# invoked_by: cmake:configure (CMakeLists.txt product package block), cmake:package_manifest_<product> ctest
 """Validate a product allow-list and emit a hash inventory.
 
 Only git-tracked files can be selected. This keeps product packaging separate

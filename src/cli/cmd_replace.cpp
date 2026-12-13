@@ -481,7 +481,7 @@ void cmd_REPLACE(xbase::DbArea& A, std::istringstream& in) {
 
     const int field1 = fldIndex0 + 1;
     const std::uint64_t rn = A.recno64();
-    if (rn == 0) {
+    if (rn == 0 || A.eof()) {   // BOF of an empty table, or the end-of-file position
         cli::cmdout::print_prefixed_message(
             "REPLACE", dottalk::helpdata::MessageId::ReplaceNoCurrentRecordText);
         return;

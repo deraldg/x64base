@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: build
+# layer: launcher
+# owns: the shared runtime layout, exe staging and Python resolution used by the root launchers
+# project: project.x64base.runtime
+# lane: AIF-118
+# owner: member.derald
+# status: candidate
+# entry: . ./launch-common.ps1 (dot-sourced, not run)
+# invoked_by: datarun.ps1, run-cli.ps1, run-erp.ps1, run-bible.ps1, run-pydottalk.ps1, run-wb.ps1, run-wb-next.ps1, launch_portal.ps1, pydottalk.ps1, tools/staging/run_capture.ps1
 Set-StrictMode -Version Latest
 
 function Get-DotTalkLayout {
@@ -159,6 +169,17 @@ function Update-DotTalkRuntimeExe {
         New-Item -ItemType Directory -Path $runtimeDir -Force | Out-Null
     }
 
+    # ALREADY CURRENT: Copy-Item keeps the source's LastWriteTime, so a runtime copy with the same
+    # size and timestamp IS this build. Skip the copy (and the window where a holder makes it fail).
+    if (Test-Path -LiteralPath $Layout.RuntimeExe) {
+        $b = Get-Item -LiteralPath $builtExe
+        $r = Get-Item -LiteralPath $Layout.RuntimeExe
+        if ($b.Length -eq $r.Length -and $b.LastWriteTimeUtc -eq $r.LastWriteTimeUtc) {
+            Write-Host "         the runtime bin already holds this build; not copied."
+            return
+        }
+    }
+
     try {
         Copy-Item -LiteralPath $builtExe -Destination $Layout.RuntimeExe -Force
     }
@@ -288,6 +309,39 @@ function Update-DotTalkRuntimeExe {
     }
 }
 
+function Test-DotTalkAppCompatLayer {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$ExePath
+    )
+
+    # A Windows compatibility layer stored for this exact exe path silently changes how Windows
+    # runs it. Measured 2026-12-10 on Grimwood: HKCU ...\AppCompatFlags\Layers held
+    # "D:\code\ccode\dottalkpp\bin\dottalkpp.exe = ~ WIN7RTM", and that one path ran heavy
+    # SQLSEL queries 4-7x slower than the byte-identical exe in any other folder (TPC-H 16.3 s vs
+    # 3.3 s of query time). Nothing in the engine's own output shows it, so the launcher says so.
+    # Not $IsWindows: Windows PowerShell 5.1 does not define it, and under StrictMode the bare
+    # reference throws -- which broke every datarun launch from the LabTalk Portal (it runs
+    # powershell.exe). Measured 2026-12-11.
+    if ([System.Environment]::OSVersion.Platform -ne [System.PlatformID]::Win32NT) { return }
+    foreach ($hive in 'HKCU:', 'HKLM:') {
+        $key = "$hive\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers"
+        try {
+            $props = Get-ItemProperty -LiteralPath $key -ErrorAction Stop
+        } catch {
+            continue
+        }
+        $hit = $props.PSObject.Properties | Where-Object { $_.Name -ieq $ExePath } | Select-Object -First 1
+        if ($hit) {
+            $root = ($hive -replace ':', '')
+            Write-Warning "datarun: Windows has a compatibility layer set for this exe: '$($hit.Value)' ($root)."
+            Write-Warning "  It can make the engine much slower (measured 4-7x on heavy queries, 2026-12-10)."
+            Write-Warning "  To remove it (HKLM needs an elevated shell):"
+            Write-Warning "    Remove-ItemProperty -LiteralPath '$key' -Name '$ExePath'"
+        }
+    }
+}
+
 function Invoke-DotTalkCliRuntime {
     param(
         [Parameter(Mandatory = $true)]
@@ -295,7 +349,9 @@ function Invoke-DotTalkCliRuntime {
 
         [string[]]$CommandLines,
 
-        [string[]]$AppArgs
+        [string[]]$AppArgs,
+
+        [switch]$NoStage
     )
 
     $layout = Get-DotTalkLayout -EntryScriptPath $EntryScriptPath
@@ -304,7 +360,13 @@ function Invoke-DotTalkCliRuntime {
     Assert-DotTalkPath -LiteralPath $layout.AppRoot -Label "Application root"
     Assert-DotTalkPath -LiteralPath $layout.RuntimeData -Label "Runtime data path"
 
-    Update-DotTalkRuntimeExe -Layout $layout
+    if ($NoStage) {
+        Assert-DotTalkPath -LiteralPath $layout.RuntimeExe -Label "Runtime executable (-NoStage)"
+        Write-Host ("datarun: -NoStage; running the runtime bin copy as is (built {0})." -f (Get-Item -LiteralPath $layout.RuntimeExe).LastWriteTime)
+    } else {
+        Update-DotTalkRuntimeExe -Layout $layout
+    }
+    Test-DotTalkAppCompatLayer -ExePath $layout.RuntimeExe
 
     $runtimeArgs = Get-DotTalkAppArgs -AppArgs $AppArgs
 
@@ -466,6 +528,20 @@ function Invoke-DotTalkWbRuntime {
     }
 }
 
+# The base interpreter behind .venv312, read from its pyvenv.cfg ("home = <dir>").
+# House rule 2026-12-13 (make_venv.ps1): .venv312 sits on python.org 3.12, and
+# pydottalk is built against THAT base so the module and the venv always match.
+function Get-DotTalkVenvBasePython {
+    param([Parameter(Mandatory = $true)][string]$RepoRoot)
+    $cfg = Join-Path $RepoRoot ".venv312\pyvenv.cfg"
+    if (-not (Test-Path -LiteralPath $cfg)) { return $null }
+    $homeLine = Get-Content -LiteralPath $cfg | Where-Object { $_ -match '^\s*home\s*=' } | Select-Object -First 1
+    if (-not $homeLine) { return $null }
+    $exe = Join-Path (($homeLine -split '=', 2)[1].Trim()) "python.exe"
+    if (Test-Path -LiteralPath $exe -PathType Leaf) { return $exe }
+    return $null
+}
+
 function Resolve-DotTalkPython {
     # ONE interpreter resolver for the launchers. Until 2026-09-18 there were
     # four, and three of them were a single hardcoded path that had stopped
@@ -490,8 +566,12 @@ function Resolve-DotTalkPython {
     #       (-> ModuleNotFoundError: yaml).
     #
     #   BuildExtension -- configuring CMake for the module itself. There the
-    #       vcpkg install wins, because FindPython3 needs Development (headers
-    #       plus lib), which a venv only resolves through its base prefix.
+    #       BASE behind .venv312 wins (Get-DotTalkVenvBasePython), because
+    #       FindPython3 needs Development (headers plus lib), which a venv only
+    #       resolves through its base prefix, and the module must match the
+    #       venv that imports it. Since 2026-12-13 that base is python.org 3.12
+    #       (make_venv.ps1); the vcpkg install below is the fallback. Before
+    #       that date the vcpkg install won outright.
     #       .venv312\pyvenv.cfg names that base outright:
     #           home    = C:\Users\deral\vcpkg\installed\x64-windows\tools\python3
     #           version = 3.12.9
@@ -534,8 +614,10 @@ function Resolve-DotTalkPython {
         $pydTree     = Join-Path $RepoRoot "build-pydottalk\vcpkg_installed\$VcpkgTriplet\tools\python3\python.exe"
         $pycrudVenv  = Join-Path $RepoRoot "pycrud\.venv\Scripts\python.exe"
 
+        $venvBase    = Get-DotTalkVenvBasePython -RepoRoot $RepoRoot
+
         if ($Purpose -eq 'BuildExtension') {
-            $ordered = @($vcpkgRootPython, $pydTree, $labtalkTree, $buildTree,
+            $ordered = @($venvBase, $vcpkgRootPython, $pydTree, $labtalkTree, $buildTree,
                          $env:PYDOTTALK_PYTHON, $env:PY12, $venv312, $pycrudVenv)
         } else {
             $ordered = @($env:PYDOTTALK_PYTHON, $env:PY12, $venv312, $vcpkgRootPython,

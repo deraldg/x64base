@@ -22,7 +22,11 @@ enum class DiagnosticCode { Information, Syntax, UnknownTable, UnknownColumn,
     // keep their numbers.
     ConstraintViolation, StringTruncation, TransactionState,
     // WM-3e (AIF-177): the type gate's cause, split by SQLSTATE. Appended.
-    NumericOutOfRange, InvalidCharacterValue, InvalidDatetimeFormat };
+    NumericOutOfRange, InvalidCharacterValue, InvalidDatetimeFormat,
+    // Owner ruling 2026-12-09: a number written with more decimals than its
+    // field holds is ROUNDED (as the CLI does) and the statement warns 01S07.
+    // Severity Warning; appended.
+    FractionalTruncation };
 struct Diagnostic {
     DiagnosticCode code;
     std::string text;
@@ -49,6 +53,7 @@ struct Diagnostic {
         case DiagnosticCode::NumericOutOfRange: return "22003";
         case DiagnosticCode::InvalidCharacterValue: return "22018";
         case DiagnosticCode::InvalidDatetimeFormat: return "22007";
+        case DiagnosticCode::FractionalTruncation: return "01S07";
         default: return "HY000";
         }
     }

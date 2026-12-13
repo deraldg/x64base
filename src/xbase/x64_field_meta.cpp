@@ -90,8 +90,7 @@ bool DbArea::setFieldPrimaryDurable(int field1, bool make_primary, std::string* 
     X64MetaHeader mh{};
     io().clear();
     io().seekg(static_cast<std::streamoff>(_x64_meta_start), std::ios::beg);
-    io().read(reinterpret_cast<char*>(&mh), sizeof(mh));
-    if (!io()) {
+    if (!disk::read(io(), mh)) {
         io().clear();
         set_err(err, "could not read the x64 metadata header");
         return false;
@@ -137,8 +136,7 @@ bool DbArea::setFieldPrimaryDurable(int field1, bool make_primary, std::string* 
         X64FieldMetaEntry e{};
         io().clear();
         io().seekg(static_cast<std::streamoff>(pos), std::ios::beg);
-        io().read(reinterpret_cast<char*>(&e), sizeof(e));
-        if (!io()) {
+        if (!disk::read(io(), e)) {
             io().clear();
             set_err(err, "could not read an x64 metadata field entry");
             return false;
@@ -185,7 +183,9 @@ bool DbArea::setFieldPrimaryDurable(int field1, bool make_primary, std::string* 
 
         io().clear();
         io().seekp(static_cast<std::streamoff>(s.flags_pos), std::ios::beg);
-        io().write(reinterpret_cast<const char*>(&next), sizeof(next));
+        unsigned char nb[2];
+        le::store_u16(nb, next);
+        io().write(reinterpret_cast<const char*>(nb), sizeof(nb));
         if (!io()) {
             io().clear();
             set_err(err, "could not write an x64 metadata field entry");
@@ -210,9 +210,11 @@ bool DbArea::setFieldPrimaryDurable(int field1, bool make_primary, std::string* 
             static_cast<std::streamoff>(offsetof(LargeHeaderExtension, table_flags));
 
         std::uint32_t tf = 0;
+        unsigned char tb[4];
         io().clear();
         io().seekg(flags_pos, std::ios::beg);
-        io().read(reinterpret_cast<char*>(&tf), sizeof(tf));
+        io().read(reinterpret_cast<char*>(tb), sizeof(tb));
+        if (io()) tf = le::load_u32(tb);
         if (!io()) {
             io().clear();
             set_err(err, "could not read the x64 table flags");
@@ -226,7 +228,9 @@ bool DbArea::setFieldPrimaryDurable(int field1, bool make_primary, std::string* 
         if (next_tf != tf) {
             io().clear();
             io().seekp(flags_pos, std::ios::beg);
-            io().write(reinterpret_cast<const char*>(&next_tf), sizeof(next_tf));
+            unsigned char nb[4];
+            le::store_u32(nb, next_tf);
+            io().write(reinterpret_cast<const char*>(nb), sizeof(nb));
             if (!io()) {
                 io().clear();
                 set_err(err, "could not write the x64 table flags");

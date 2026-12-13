@@ -57,8 +57,8 @@ ECHO ========================================================
 * ===========================================================================
 
 WORKSPACE CLOSE
-SET PATH DBF DBF/og
-SET PATH INDEXES INDEXES/x32
+SET PATH DBF dbf/og
+SET PATH INDEXES indexes/x32
 ECHO [SETUP] DBF -> DBF/og   INDEXES -> INDEXES/x32
 
 SELECT 0
@@ -136,8 +136,8 @@ ECHO "file already exists" means the reset did not run.
 ECHO ========================================================
 
 WORKSPACE CLOSE
-SET PATH DBF DBF/x32
-SET PATH INDEXES INDEXES/x32
+SET PATH DBF dbf/x32
+SET PATH INDEXES indexes/x32
 ECHO [SETUP] DBF -> DBF/x32   INDEXES -> INDEXES/x32
 
 ECHO --- BUILDING ---
@@ -277,8 +277,8 @@ ECHO   All 12 areas must be under dbf\x32 -- NOT dbf\og.
 ECHO ========================================================
 
 WORKSPACE CLOSE
-SET PATH DBF DBF/x32
-SET PATH INDEXES INDEXES/x32
+SET PATH DBF dbf/x32
+SET PATH INDEXES indexes/x32
 WORKSPACE OPEN DBF
 WORKSPACE
 

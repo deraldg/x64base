@@ -44,6 +44,12 @@
 //   BBS POST  <board.key> SUBJECT <subject> BODY <text>
 //   BBS REPLY <post.id> BODY <text>
 //   BBS CLOSE <thread.id>
+//   BBS REMOTE SETUP <host>[:port] <member.key>
+//   BBS REMOTE LOGIN <host>[:port] <member.key>
+//   BBS REMOTE STATUS | LOGOUT | BOARDS
+//   BBS REMOTE READ  <board.key> [THREAD <id>] [LAST <n>]
+//   BBS REMOTE POST  <board.key> SUBJECT <subject> BODY <text>
+//   BBS REMOTE REPLY <post.id> BODY <text>
 //
 // examples:
 //   BBS BOARDS
@@ -57,11 +63,21 @@
 //   M1 -- no server, no egress, no crypto dependency. board.governance is a read-only view;
 //   post to it with USER REQUEST. Author identity binding landed in AIF-075 (posts are attributed
 //   to the acting member; the interactive path no longer writes author-zero).
+//   READ prints each post as "#<id> (thr <t>) <member.key>: <body>"; an id the identity
+//   store does not know prints member#<id>, author zero keeps [unattributed history] and the
+//   engine's guard post keeps [system]. READ ... THREAD <id> lists only that thread's title,
+//   and its header reads "showing 1 of <n> threads" (n = every thread on the board).
+//   REMOTE (AIF-191) does not touch the local store: it speaks the dottalk_bbsd line protocol
+//   to another host (in practice over Tailscale), one connection per command. SETUP redeems a
+//   USER INVITE setup code there and sets the member's own password (8+ characters, no
+//   spaces). The login is held in memory for this process only. The wire is plain text and
+//   must travel over Tailscale or loopback only.
 //
 // risk:
 //   mutates_table_data: no
-//   mutates_bbs_metadata: BBS POST/REPLY/CLOSE
-//   mutates_session_auth: no
+//   mutates_bbs_metadata: BBS POST/REPLY/CLOSE (and REMOTE POST/REPLY on the remote host)
+//   mutates_session_auth: BBS REMOTE LOGIN/SETUP hold a remote login in memory; SETUP sets the
+//                         member's password on the remote host
 //
 // related:
 //   USER
@@ -69,9 +85,13 @@
 // @dottalk.end
 
 #include "bbs/bbs_store.hpp"
+#include "bbs/bbs_read_view.hpp"    // BBS READ text view (THREAD title filter, author names)
 #include "bbs/bbs_server.hpp"       // M4: BBS SERVE
+#include "bbs/bbs_client.hpp"       // AIF-191: BBS REMOTE
 #include "cli/command_output.hpp"
+#include "cli/secret_prompt.hpp"    // AIF-191: no-echo password prompt shared with USER LOGIN
 #include "identity/identity_admin.hpp"  // AIF-075: agent_permitted + current_member (RBAC + attribution)
+#include "identity/identity_bootstrap.hpp"  // identity_store + find_member_by_id (READ author names)
 #include "xbase.hpp"
 
 #include <algorithm>
@@ -116,6 +136,7 @@ void bbs_usage() {
     print_line("  BBS POST  <board.key> SUBJECT <subject> BODY <text>");
     print_line("  BBS REPLY <post.id> BODY <text>");
     print_line("  BBS CLOSE <thread.id>");
+    print_line("  BBS REMOTE ...   (a BBS on another machine; BBS REMOTE alone for its verbs)");
 }
 
 void do_boards() {
@@ -138,16 +159,13 @@ void do_read(std::istringstream& iss) {
     }
     std::vector<dottalk::bbs::Thread> threads; std::vector<dottalk::bbs::Post> posts; std::string err;
     if (!dottalk::bbs::read_board(dottalk::bbs::default_bbs_dir(), board, thread, last, threads, posts, err)) { print_info("BBS", err); return; }
-    print_line("BOARD " + board + "  threads=" + std::to_string(threads.size()) + "  posts=" + std::to_string(posts.size()));
-    for (const auto& t : threads)
-        print_line("  [thread " + std::to_string(t.id) + "] " + t.subject + (t.state == 2 ? "  (closed)" : ""));
-    for (const auto& p : posts) {
-        // AIF-075: quarantine-as-history. Author zero is a pre-fix unattributed record (a real
-        // authored post can no longer be written with author 0), so label it and never present it
-        // as authenticated. Non-destructive: the row is untouched.
-        const std::string tag = (p.author_id == 0) ? "  [unattributed history]" : "";
-        print_line("    #" + std::to_string(p.id) + " (thr " + std::to_string(p.thread_id) + ") " + p.body + tag);
-    }
+    // Author names resolve through the same in-memory identity store USER LIST reads.
+    const auto author_name = [](std::uint64_t id) -> std::string {
+        const auto* m = dottalk::identity::find_member_by_id(dottalk::identity::identity_store(), id);
+        return m ? m->key : std::string{};
+    };
+    for (const auto& line : dottalk::bbs::format_read_lines(board, threads, posts, thread, author_name))
+        print_line(line);
 }
 
 void do_post(std::istringstream& iss) {
@@ -199,6 +217,153 @@ void do_close(std::istringstream& iss) {
     print_info("BBS", "closed thread " + std::to_string(tid));
 }
 
+// ---- BBS REMOTE (AIF-191, 2026-12-11): talk to a dottalk_bbsd on another host ----------------
+// A tester's dottalkpp has its own local store; every verb above writes THAT. REMOTE speaks the
+// daemon's line protocol instead (include/bbs/bbs_client.hpp), one connection per command.
+// The login is held for this process only, in memory, and is never written anywhere.
+struct RemoteSession {
+    std::string host;
+    std::uint16_t port = dottalk::bbs::kDefaultBbsPort;
+    std::string member;
+    std::string secret;
+    bool logged_in() const { return !member.empty(); }
+    void clear() { host.clear(); port = dottalk::bbs::kDefaultBbsPort; member.clear(); secret.assign(secret.size(), '\0'); secret.clear(); }
+};
+RemoteSession& remote() { static RemoteSession r; return r; }
+
+void remote_usage() {
+    print_line("BBS REMOTE -- use a BBS on another machine (one connection per command)");
+    print_line("  BBS REMOTE SETUP  <host>[:port] <member.key>    first time: setup code, then choose a password");
+    print_line("  BBS REMOTE LOGIN  <host>[:port] <member.key>    asks for your password");
+    print_line("  BBS REMOTE STATUS | LOGOUT");
+    print_line("  BBS REMOTE BOARDS");
+    print_line("  BBS REMOTE READ   <board.key> [THREAD <id>] [LAST <n>]");
+    print_line("  BBS REMOTE POST   <board.key> SUBJECT <subject> BODY <text>");
+    print_line("  BBS REMOTE REPLY  <post.id> BODY <text>");
+    print_line("  Default port " + std::to_string(dottalk::bbs::kDefaultBbsPort) +
+               ". Passwords are typed at a no-echo prompt and cannot contain spaces.");
+}
+
+// A secret: from the rest of the line if given (scripts), else a no-echo prompt.
+bool take_secret(std::istringstream& iss, const char* prompt, std::string& out) {
+    iss >> out;
+    if (!out.empty()) {
+        if (cli::secret::can_prompt())
+            print_line("  note: that secret is now in this console's scrollback; leave it off next time to be asked for it.");
+        return true;
+    }
+    if (!cli::secret::can_prompt()) { print_info("BBS REMOTE", "no secret given and nobody to prompt (script run)"); return false; }
+    return cli::secret::read_no_echo(prompt, out) && !out.empty();
+}
+
+bool parse_target(std::istringstream& iss, std::string& host, std::uint16_t& port, std::string& member) {
+    std::string where, err; iss >> where >> member;
+    if (where.empty() || member.empty()) { remote_usage(); return false; }
+    if (!dottalk::bbs::parse_host_port(where, host, port, err)) { print_info("BBS REMOTE", err); return false; }
+    if (!dottalk::bbs::wire_token_ok(member)) { print_info("BBS REMOTE", "member key cannot contain spaces"); return false; }
+    return true;
+}
+
+void print_reply(const dottalk::bbs::WireReply& r) {
+    if (!r.ok) { print_info("BBS REMOTE", r.lines.empty() ? std::string("refused") : r.lines.front()); return; }
+    // The first line is the bare "OK" of a listing, or "OK <outcome>" of a write.
+    if (r.lines.front().size() > 3) print_info("BBS REMOTE", r.lines.front().substr(3));
+    for (std::size_t i = 1; i < r.lines.size(); ++i) print_line(r.lines[i]);
+}
+
+// AUTH with the held login, then one command.
+void remote_command(const std::string& wire) {
+    RemoteSession& rs = remote();
+    if (!rs.logged_in()) { print_info("BBS REMOTE", "not logged in; BBS REMOTE LOGIN <host> <member.key> first"); return; }
+    std::vector<dottalk::bbs::WireReply> replies; std::string err;
+    if (!dottalk::bbs::wire_exchange(rs.host, rs.port, "AUTH " + rs.member + " " + rs.secret, {wire}, replies, err)) {
+        print_info("BBS REMOTE", err); return;
+    }
+    if (!replies.front().ok) { print_info("BBS REMOTE", "login refused by " + rs.host + "; BBS REMOTE LOGIN again"); rs.clear(); return; }
+    if (replies.size() > 1) print_reply(replies[1]);
+}
+
+void remote_login(std::istringstream& iss) {
+    std::string host, member, secret; std::uint16_t port = 0;
+    if (!parse_target(iss, host, port, member)) return;
+    if (!take_secret(iss, "Password: ", secret)) { print_info("BBS REMOTE", "LOGIN cancelled"); return; }
+    if (!dottalk::bbs::wire_token_ok(secret)) { print_info("BBS REMOTE", "a password used over the network cannot contain spaces"); return; }
+    std::vector<dottalk::bbs::WireReply> replies; std::string err;
+    if (!dottalk::bbs::wire_exchange(host, port, "AUTH " + member + " " + secret, {}, replies, err)) { print_info("BBS REMOTE", err); return; }
+    if (!replies.front().ok) { print_info("BBS REMOTE", "login refused (member or password wrong)"); return; }
+    RemoteSession& rs = remote();
+    rs.clear(); rs.host = host; rs.port = port; rs.member = member; rs.secret = secret;
+    print_info("BBS REMOTE", "logged in to " + host + ":" + std::to_string(port) + " as " + member);
+}
+
+void remote_setup(std::istringstream& iss) {
+    std::string host, member, code, pw, again; std::uint16_t port = 0;
+    if (!parse_target(iss, host, port, member)) return;
+    if (!take_secret(iss, "Setup code: ", code)) { print_info("BBS REMOTE", "SETUP cancelled"); return; }
+    iss >> pw;
+    if (pw.empty()) {
+        if (!cli::secret::can_prompt() ||
+            !cli::secret::read_no_echo("Choose your password: ", pw) ||
+            !cli::secret::read_no_echo("Type it again:        ", again)) { print_info("BBS REMOTE", "SETUP cancelled"); return; }
+        if (pw != again) { print_info("BBS REMOTE", "the two entries differ; run SETUP again (the code still works)"); return; }
+    }
+    if (pw.size() < dottalk::identity::kMinRemotePasswordLen || !dottalk::bbs::wire_token_ok(pw)) {
+        print_info("BBS REMOTE", "choose a password of at least " + std::to_string(dottalk::identity::kMinRemotePasswordLen) +
+                                 " characters with no spaces");
+        return;
+    }
+    std::vector<dottalk::bbs::WireReply> replies; std::string err;
+    if (!dottalk::bbs::wire_exchange(host, port, "SETUP " + member + " " + code + " " + pw, {}, replies, err)) { print_info("BBS REMOTE", err); return; }
+    const auto& r = replies.front();
+    const std::string msg = r.lines.empty() ? std::string("no answer") : r.lines.front();
+    if (!r.ok) { print_info("BBS REMOTE", msg); return; }
+    print_info("BBS REMOTE", msg.size() > 3 ? msg.substr(3) : msg);
+    RemoteSession& rs = remote();
+    rs.clear(); rs.host = host; rs.port = port; rs.member = member; rs.secret = pw;
+    print_info("BBS REMOTE", "logged in to " + host + ":" + std::to_string(port) + " as " + member);
+}
+
+void do_remote(std::istringstream& iss) {
+    std::string sub; iss >> sub;
+    const std::string U = upcase(sub);
+    if (U.empty() || U == "USAGE" || U == "HELP") { remote_usage(); return; }
+    if (U == "SETUP")  { remote_setup(iss); return; }
+    if (U == "LOGIN")  { remote_login(iss); return; }
+    if (U == "LOGOUT") { remote().clear(); print_info("BBS REMOTE", "logged out"); return; }
+    if (U == "STATUS") {
+        const RemoteSession& rs = remote();
+        print_info("BBS REMOTE", rs.logged_in() ? "logged in to " + rs.host + ":" + std::to_string(rs.port) + " as " + rs.member
+                                                : std::string("not logged in"));
+        return;
+    }
+    if (U == "BOARDS") { remote_command("BBS BOARDS"); return; }
+    if (U == "READ") {
+        std::string board; iss >> board;
+        if (board.empty()) { remote_usage(); return; }
+        std::string tail = rest_of(iss);
+        remote_command("BBS READ " + board + (tail.empty() ? "" : " " + tail));
+        return;
+    }
+    if (U == "POST") {
+        std::string board; iss >> board;
+        std::string tail = rest_of(iss), subject, body;
+        if (upcase(tail).rfind("SUBJECT", 0) == 0) tail = trim(tail.substr(7));
+        if (board.empty() || !split_subject_body(tail, subject, body)) { print_info("BBS REMOTE", "POST needs: <board.key> SUBJECT <subject> BODY <text>"); return; }
+        if (subject.find(" :: ") != std::string::npos) { print_info("BBS REMOTE", "a subject cannot contain ' :: '"); return; }
+        remote_command("BBS POST " + board + " " + subject + " :: " + body);
+        return;
+    }
+    if (U == "REPLY") {
+        std::uint64_t post_id = 0; iss >> post_id;
+        std::string tail = rest_of(iss);
+        if (upcase(tail).rfind("BODY", 0) == 0) tail = trim(tail.substr(4));
+        if (post_id == 0 || tail.empty()) { print_info("BBS REMOTE", "REPLY needs: <post.id> BODY <text>"); return; }
+        remote_command("BBS REPLY " + std::to_string(post_id) + " :: " + tail);
+        return;
+    }
+    remote_usage();
+}
+
 // M4: owner starts the localhost, token-authenticated agent server.
 void do_serve(std::istringstream& iss) {
     std::uint16_t port = 8765; std::string model = "qwen2.5-coder:7b";
@@ -227,5 +392,6 @@ void cmd_BBS(xbase::DbArea&, std::istringstream& iss) {
     if (u == "REPLY")  { do_reply(iss); return; }
     if (u == "CLOSE")  { do_close(iss); return; }
     if (u == "SERVE")  { do_serve(iss); return; }
+    if (u == "REMOTE") { do_remote(iss); return; }
     bbs_usage();
 }

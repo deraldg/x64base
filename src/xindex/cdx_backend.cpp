@@ -38,6 +38,7 @@ std::unique_ptr<Cursor> CdxBackend::seek(const Key&) const { return {}; }
 std::unique_ptr<Cursor> CdxBackend::scan(const Key&, const Key&) const { return {}; }
 void CdxBackend::setTag(const std::string&) {}
 bool CdxBackend::hasNonEmptyTag(const std::string&) const { return false; }
+bool CdxBackend::anyNonEmptyTag() const { return false; }
 bool CdxBackend::seekRecnoUserKey(const std::string&, std::uint64_t&, std::string& out_err) const {
     out_err = "LMDB not available in this build";
     return false;
@@ -65,17 +66,15 @@ inline int cmp_lex(const void* a, size_t an, const void* b, size_t bn) {
     return 0;
 }
 
-inline bool decode_u64_le_local(const void* p, size_t n, std::uint64_t& out) {
-    if (n < 8) return false;
-    const auto* b = static_cast<const unsigned char*>(p);
-    std::uint64_t v = 0;
-    for (int i = 0; i < 8; ++i) v |= (static_cast<std::uint64_t>(b[i]) << (8 * i));
-    out = v;
-    return true;
+// The record number in a key suffix or value: BIG-endian since KEY_FORMAT 3
+// (lmdb_key.hpp), so equal keys order by record number. These two names are the
+// only encoder and decoder in this file.
+inline bool decode_recno_local(const void* p, size_t n, std::uint64_t& out) {
+    return lmdbkey::decode_recno(p, n, out);
 }
 
-inline void encode_u64_le_local(std::uint64_t v, unsigned char out8[8]) {
-    for (int i = 0; i < 8; ++i) out8[i] = static_cast<unsigned char>((v >> (8 * i)) & 0xFFu);
+inline void encode_recno_local(std::uint64_t v, unsigned char out8[8]) {
+    lmdbkey::encode_recno(v, out8);
 }
 
 inline void key_from_bytes(Key& out, const void* p, size_t n) {
@@ -108,7 +107,7 @@ inline std::vector<std::uint8_t> make_storage_key(bool composite,
 
     if (composite) {
         unsigned char rec8[8]{};
-        encode_u64_le_local(static_cast<std::uint64_t>(rec), rec8);
+        encode_recno_local(static_cast<std::uint64_t>(rec), rec8);
         out.insert(out.end(), rec8, rec8 + 8);
     }
 
@@ -118,7 +117,7 @@ inline std::vector<std::uint8_t> make_storage_key(bool composite,
 inline std::vector<std::uint8_t> make_storage_val(RecNo rec)
 {
     std::vector<std::uint8_t> out(8);
-    encode_u64_le_local(static_cast<std::uint64_t>(rec), out.data());
+    encode_recno_local(static_cast<std::uint64_t>(rec), out.data());
     return out;
 }
 
@@ -166,12 +165,12 @@ bool CdxBackend::tag_keys_carry_class_() const {
     return nullkey::field_keys_carry_class(area_, tag_field1_());
 }
 
-void CdxBackend::encode_u64_le_(std::uint64_t v, unsigned char out8[8]) {
-    encode_u64_le_local(v, out8);
+void CdxBackend::encode_recno_(std::uint64_t v, unsigned char out8[8]) {
+    encode_recno_local(v, out8);
 }
 
-bool CdxBackend::decode_u64_le_(const void* p, size_t n, std::uint64_t& out) {
-    return decode_u64_le_local(p, n, out);
+bool CdxBackend::decode_recno_(const void* p, size_t n, std::uint64_t& out) {
+    return decode_recno_local(p, n, out);
 }
 
 std::string CdxBackend::bytes_to_string_(const MDB_val& v) {
@@ -325,6 +324,36 @@ bool CdxBackend::hasNonEmptyTag(const std::string& tag_upper) const {
     return result;
 }
 
+bool CdxBackend::anyNonEmptyTag() const {
+    if (!env_) return false;
+    MDB_txn* txn = nullptr;
+    if (mdb_txn_begin(env_, nullptr, MDB_RDONLY, &txn) != MDB_SUCCESS) return false;
+    bool result = false;
+    MDB_dbi main_dbi = 0;
+    MDB_cursor* cur = nullptr;
+    // Named databases are the keys of LMDB's unnamed main database.
+    if (mdb_dbi_open(txn, nullptr, 0, &main_dbi) == MDB_SUCCESS &&
+        mdb_cursor_open(txn, main_dbi, &cur) == MDB_SUCCESS) {
+        MDB_val k{}, v{};
+        int rc = mdb_cursor_get(cur, &k, &v, MDB_FIRST);
+        while (rc == MDB_SUCCESS && !result) {
+            const std::string name(static_cast<const char*>(k.mv_data), k.mv_size);
+            MDB_dbi dbi = 0;
+            int orc = mdb_dbi_open(txn, name.c_str(), 0, &dbi);
+            if (orc == MDB_INCOMPATIBLE)
+                orc = mdb_dbi_open(txn, name.c_str(), MDB_DUPSORT | MDB_DUPFIXED, &dbi);
+            if (orc == MDB_SUCCESS) {
+                MDB_stat st{};
+                if (mdb_stat(txn, dbi, &st) == MDB_SUCCESS && st.ms_entries > 0) result = true;
+            }
+            rc = mdb_cursor_get(cur, &k, &v, MDB_NEXT);
+        }
+        mdb_cursor_close(cur);
+    }
+    mdb_txn_abort(txn);
+    return result;
+}
+
 std::string CdxBackend::base_key_from_kv_(const MDB_val& k) const {
     if (!composite_mode_) return bytes_to_string_(k);
     if (k.mv_size <= 8) return {};
@@ -334,12 +363,12 @@ std::string CdxBackend::base_key_from_kv_(const MDB_val& k) const {
 
 bool CdxBackend::decode_recno_from_kv_(const MDB_val& k, const MDB_val& v, std::uint64_t& out_recno) const {
     std::uint64_t rec64 = 0;
-    if (decode_u64_le_local(v.mv_data, v.mv_size, rec64)) {
+    if (decode_recno_local(v.mv_data, v.mv_size, rec64)) {
         out_recno = rec64;
         return true;
     }
     if (composite_mode_ && k.mv_size >= 8 &&
-        decode_u64_le_local(static_cast<const unsigned char*>(k.mv_data) + (k.mv_size - 8), 8, rec64)) {
+        decode_recno_local(static_cast<const unsigned char*>(k.mv_data) + (k.mv_size - 8), 8, rec64)) {
         out_recno = rec64;
         return true;
     }
@@ -736,7 +765,7 @@ std::unique_ptr<Cursor> CdxBackend::scan(const Key& low, const Key& high) const 
             }
             if (has_hi) {
                 unsigned char ff[8];
-                encode_u64_le_local(~0ull, ff);
+                encode_recno_local(~0ull, ff);
                 hi.insert(hi.end(), ff, ff + 8);
             }
         }
@@ -915,7 +944,7 @@ bool CdxBackend::stepOrdered(const Key& baseKey, RecNo fromRec, bool forward, in
         throw_on_mdb_err_(mdb_cursor_open(txn, dbi, &cur), "mdb_cursor_open(step)");
 
         unsigned char rec8[8]{};
-        encode_u64_le_(static_cast<std::uint64_t>(fromRec), rec8);
+        encode_recno_(static_cast<std::uint64_t>(fromRec), rec8);
 
         MDB_val k{};
         MDB_val v{};
@@ -963,10 +992,10 @@ bool CdxBackend::stepOrdered(const Key& baseKey, RecNo fromRec, bool forward, in
             throw_on_mdb_err_(rc, "mdb_cursor_get(step move)");
 
             std::uint64_t r = 0;
-            if (!decode_u64_le_local(v.mv_data, v.mv_size, r)) {
+            if (!decode_recno_local(v.mv_data, v.mv_size, r)) {
                 // Fall back to composite key tail if the value was not the recno.
                 if (!(composite && k.mv_size >= 8 &&
-                      decode_u64_le_local(static_cast<const unsigned char*>(k.mv_data) + (k.mv_size - 8), 8, r))) {
+                      decode_recno_local(static_cast<const unsigned char*>(k.mv_data) + (k.mv_size - 8), 8, r))) {
                     break; // undecodable entry; stop, keep farthest good
                 }
             }
@@ -1012,16 +1041,17 @@ CdxBackend::LmdbCursor::~LmdbCursor() {
 }
 
 static inline bool decode_recno_from_cursor_key(bool composite, const MDB_val& k, const MDB_val& v, std::uint64_t& out) {
-    // RECNO64 / O11: the recno is stored full-width (8-byte LE, see make_storage_*).
+    // RECNO64 / O11: the recno is stored full-width (8 bytes, big-endian since
+    // KEY_FORMAT 3; see make_storage_*).
     // Decode it as uint64 and carry it out unnarrowed -- truncating to uint32 here
     // silently mis-landed ordered traversal (TOP/BOTTOM/SKIP/materialize) past 2^32.
     std::uint64_t rec64 = 0;
-    if (decode_u64_le_local(v.mv_data, v.mv_size, rec64)) {
+    if (decode_recno_local(v.mv_data, v.mv_size, rec64)) {
         out = rec64;
         return true;
     }
     if (composite && k.mv_size >= 8 &&
-        decode_u64_le_local(static_cast<const unsigned char*>(k.mv_data) + (k.mv_size - 8), 8, rec64)) {
+        decode_recno_local(static_cast<const unsigned char*>(k.mv_data) + (k.mv_size - 8), 8, rec64)) {
         out = rec64;
         return true;
     }

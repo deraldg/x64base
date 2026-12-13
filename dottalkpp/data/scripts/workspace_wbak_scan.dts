@@ -113,8 +113,8 @@ VDISK UNMOUNT
 
 * --- the backup is a REAL table, which is why a scanner cannot ignore it ----
 DO x64
-SET PATH DBF DBF/wbscan
-SET PATH INDEXES DBF/wbscan/indexes
+SET PATH DBF dbf/wbscan
+SET PATH INDEXES dbf/wbscan/indexes
 SELECT 1
 USE STUDENTS.__wbak.dbf NOINDEX
 GO 1

@@ -1,0 +1,2 @@
+; AIF-145 script lookup fixture (script_lookup_regression.dts).
+VAR slkwho = "SIBLING"

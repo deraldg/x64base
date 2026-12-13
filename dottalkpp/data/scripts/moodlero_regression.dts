@@ -1,0 +1,69 @@
+* moodlero_regression.dts -- AIF-197, written 2026-12-12 (PT).
+*
+* THE MOODLE READ-ONLY REGRESSION, run as REGRESSION RUN MOODLERO (ruling M-k:
+* opt-in, against the local moodle-docker sandbox). Graded in C++ by
+* validate_moodle_readonly() in cmd_regression.cpp.
+*
+* THE RUNNER DOES THREE THINGS BEFORE THIS SCRIPT STARTS, because the script
+* language has no way to read an environment variable:
+*   1. It reports UNMEASURED and does not run this script when
+*      DOTTALK_MOODLE_TEST_SITE is unset, when the build has no MOODLE, when
+*      the network switches are off, or when the acting member may not use
+*      MOODLE's network verbs. A refusal there is correct, not a failure.
+*   2. It sets X64BASE_MOODLE_SITE to the test site for this process, so
+*      MOODLE uses it without changing the site the operator saved.
+*   3. It deletes the old MDL* tables for that site and points the DBF slot at
+*      their directory, so the bare USE lines below open THIS run's tables and
+*      a table left by an earlier run cannot grade (PKDURABLE's lesson).
+* The DBF slot and X64BASE_MOODLE_SITE are put back when the spec returns.
+*
+* THE TEST SITE MUST BE THE SEEDED SANDBOX: labtalk/lti/sandbox/moodle_sandbox.sh
+* up, seed and ws-token (course LTI101, lti_student1, assignment "Lab 1" graded
+* 87 / 100). The ws-token step writes the plain token file MOODLE reads.
+*
+* WHAT IS CLAIMED: three refusals that need no network (a write function name,
+* plain http to a non-loopback host, a token typed on the command line), then
+* PROBE and PULL against the site, then the claims are READ BACK FROM THE TABLES
+* (row counts and values), not from MOODLE's own console lines.
+* NOT CLAIMED: CONTENTS, SUBMISSION and CALENDAR values (CALENDAR depends on the
+* seed date), Windows DPAPI tokens, and any write to Moodle (there are none).
+*
+* EXPLICIT-RUN. Writes only the test site's MDL* tables under DATA/lms/moodle.
+
+SET TALK OFF
+STOP_ON_ERROR OFF
+
+FORMULA "MOODLERO-BEGIN"
+? "MDLRO_G0_reached:" + (1 = 1)
+
+* --- refusals (no request leaves the process) ---
+MOODLE CALL core_course_view_course courseid=2
+MOODLE SITE http://example.com
+MOODLE TOKEN SET abc123
+
+* --- network ---
+MOODLE PROBE
+MOODLE PULL
+
+* --- read back from the tables ---
+USE MDLSITE
+? "MDLRO_T1_site_one_row:" + (RECCOUNT() = 1)
+? "MDLRO_T2_site_user:" + (TRIM(USERNAME) = "lti_student1")
+? "MDLRO_T3_site_funcs:" + (FUNCS >= 5)
+USE MDLCOURSE
+LOCATE FOR TRIM(SHORTNAME) = "LTI101"
+? "MDLRO_T4_course_lti101:" + FOUND()
+USE MDLASSIGN
+* AT(), not $: measured 2026-12-12, `"Lab 1" $ NAME` reads false in LOCATE FOR
+* and `? "ab" $ "xabx"` fails scalar evaluation (finding; $ is not built).
+LOCATE FOR AT("Lab 1", NAME) > 0
+? "MDLRO_T5_assign_lab1:" + FOUND()
+? "MDLRO_T6_assign_max100:" + (GRADEMAX = 100)
+USE MDLGRADE
+LOCATE FOR TRIM(ITEMMOD) = "assign"
+? "MDLRO_T7_grade_row:" + FOUND()
+? "MDLRO_T8_grade_87:" + (GRADE = 87)
+? "MDLRO_T9_grade_site:" + (LEN(TRIM(SITE)) > 0)
+USE
+? "MDLRO_G1_finished:" + (1 = 1)
+FORMULA "MOODLERO-END"
