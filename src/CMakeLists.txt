@@ -823,6 +823,15 @@ if (BUILD_TESTING)
   add_test(NAME dottalkpp_format_codec_cnx_test
            COMMAND dottalkpp_format_codec_cnx_test)
 
+  # The local index stub, SCX and SIX (endian/local-index).
+  add_executable(dottalkpp_format_codec_local_index_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_format_codec_local_index.cpp)
+  target_include_directories(dottalkpp_format_codec_local_index_test PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_compile_features(dottalkpp_format_codec_local_index_test PRIVATE cxx_std_20)
+  add_test(NAME dottalkpp_format_codec_local_index_test
+           COMMAND dottalkpp_format_codec_local_index_test)
+
   # The XIDX save file of the map-backed B+tree backend (endian/bptree-xidx).
   # The backend source is compiled in: it has no library of its own.
   add_executable(dottalkpp_bptree_xidx_bytes_test
