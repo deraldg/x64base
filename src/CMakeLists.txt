@@ -296,6 +296,7 @@ if (NOT DOTTALK_COMPONENT_EXTERNAL)
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_image_display.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_sftp.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_web.cpp"
+    "${CMAKE_SOURCE_DIR}/src/cli/cmd_moodle.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_zip.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/sys_ftp.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/sys_ssh.cpp"
@@ -474,6 +475,10 @@ target_link_libraries(dottalkpp PRIVATE unofficial::lmdb::lmdb)
 # -> DOTTALK_HAVE_CURL; not found -> the network verbs say "no HTTP support".
 include("${CMAKE_SOURCE_DIR}/cmake/X64baseHttpClient.cmake")
 x64base_link_http_client(dottalkpp)
+if (WIN32)
+  # AIF-197: MOODLE stores its token with DPAPI (CryptProtectData).
+  target_link_libraries(dottalkpp PRIVATE crypt32)
+endif()
 if (NOT DOTTALK_HAS_XINDEX)
   target_link_libraries(dottalkpp PRIVATE dottalk_inx_payload)
 endif()

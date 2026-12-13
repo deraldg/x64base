@@ -84,3 +84,51 @@ lms_interfaces:
       Reads site info, courses, assignments and grade items for the token's
       user. Allow-listed read functions only; the token never appears in
       output. Needs the sandbox up (Campus -> moodle_sandbox) and a token.
+
+# AIF-197: the Moodle Web Services functions the DotTalk++ MOODLE command calls
+# by name (src/cli/cmd_moodle.cpp, kFunctions). Same list, same order;
+# labtalk/lms/tests/test_moodle_registry.py fails if the two differ. MOODLE CALL
+# may also call other names that contain _get_ or _search_ (never _view_).
+moodle_functions:
+  - id: lms.moodle.fn.probe
+    kind: wsfunction
+    status: active_read_only
+    verb: PROBE
+    wsfunction: core_webservice_get_site_info
+    table: MDLSITE
+  - id: lms.moodle.fn.courses
+    kind: wsfunction
+    status: active_read_only
+    verb: COURSES
+    wsfunction: core_enrol_get_users_courses
+    table: MDLCOURSE
+  - id: lms.moodle.fn.contents
+    kind: wsfunction
+    status: active_read_only
+    verb: CONTENTS
+    wsfunction: core_course_get_contents
+    table: MDLSECTION,MDLMODULE
+  - id: lms.moodle.fn.assignments
+    kind: wsfunction
+    status: active_read_only
+    verb: ASSIGNMENTS
+    wsfunction: mod_assign_get_assignments
+    table: MDLASSIGN
+  - id: lms.moodle.fn.submission
+    kind: wsfunction
+    status: active_read_only
+    verb: SUBMISSION
+    wsfunction: mod_assign_get_submission_status
+    table: MDLSUBMIT
+  - id: lms.moodle.fn.grades
+    kind: wsfunction
+    status: active_read_only
+    verb: GRADES
+    wsfunction: gradereport_user_get_grade_items
+    table: MDLGRADE
+  - id: lms.moodle.fn.calendar
+    kind: wsfunction
+    status: active_read_only
+    verb: CALENDAR
+    wsfunction: core_calendar_get_action_events_by_timesort
+    table: MDLEVENT

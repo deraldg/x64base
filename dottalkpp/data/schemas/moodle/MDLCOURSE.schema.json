@@ -1,0 +1,64 @@
+{
+  "version": "1.0",
+  "name": "MDLCOURSE",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "table": "MDLCOURSE",
+  "description": "Courses the user is enrolled in (core_enrol_get_users_courses). Written by MOODLE (AIF-197); PULL replaces the table whole.",
+  "fields": [
+    {
+      "name": "SITE",
+      "type": "C",
+      "length": 40,
+      "description": "Site slug (host, plus -port when not the default)"
+    },
+    {
+      "name": "PULLED_AT",
+      "type": "T",
+      "description": "UTC time this row was read"
+    },
+    {
+      "name": "COURSEID",
+      "type": "N",
+      "length": 10,
+      "decimals": 0
+    },
+    {
+      "name": "SHORTNAME",
+      "type": "C",
+      "length": 100
+    },
+    {
+      "name": "FULLNAME",
+      "type": "C",
+      "length": 254
+    },
+    {
+      "name": "CATEGORY",
+      "type": "N",
+      "length": 10,
+      "decimals": 0
+    },
+    {
+      "name": "STARTDATE",
+      "type": "T"
+    },
+    {
+      "name": "ENDDATE",
+      "type": "T"
+    },
+    {
+      "name": "VISIBLE",
+      "type": "L"
+    },
+    {
+      "name": "PROGRESS",
+      "type": "N",
+      "length": 7,
+      "decimals": 2,
+      "description": "Percent complete, when the site reports it"
+    }
+  ]
+}

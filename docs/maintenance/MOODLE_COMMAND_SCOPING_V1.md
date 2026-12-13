@@ -1,6 +1,6 @@
 # MOODLE Command Scoping V1
 
-    status            : proposed (design only; no code until owner OK)
+    status            : building (rulings M-a..M-l approved 2026-12-12 PT; lane AIF-197)
     date (PT)         : 2026-12-09
     owner             : member.derald
     author            : member.ai.claude (thread "Design a MOODLE command on WEB")
@@ -306,6 +306,35 @@ count from the LMS lane.
 4. Spec MOODLERO, registry block, user-manual page, site LMS page update
    ("reserved" -> "read adapter live; writes reserved").
 5. Writes: separate scoping pass against section 9 and the 7 gates.
+
+## 16. Build status (AIF-197, 2026-12-12 PT)
+
+Owner "go" 2026-12-12 6:57 PM PT approved M-a..M-l as recommended.
+
+- **S0 (PR 108):** `src/cli/net/http_client.{hpp,cpp}`; WEB GET/HEAD/FETCH
+  moved onto it and gated (findings F1, F2 closed; F3 closed where libcurl
+  is present). ctest `dottalkpp_http_client_test`.
+- **S1 (this slice):** `src/cli/cmd_moodle.cpp` with every phase 1 verb in
+  section 6 plus SITE, TOKEN SET/CLEAR, STATUS, OUTBOX.
+  - Table shapes are schema_json_v1 files in `dottalkpp/data/schemas/moodle/`.
+    PULL and the read verbs create the tables through `xbase::dbf_create`
+    (X64) and write rows with the fenced append.
+  - `labtalk/registries/lms.yaml` block `moodle_functions:` must match the
+    compiled list. `labtalk/lms/tests/test_moodle_registry.py` checks that.
+  - Token handling as section 12. One decision made while building: a
+    plain-text token file (what `moodle_sandbox.sh ws-token` writes) is
+    accepted only for a loopback site on Windows. A real site needs
+    MOODLE TOKEN SET (DPAPI). TOKEN SET refuses a token typed on the command
+    line and refuses to run without a console.
+  - `/dottalkpp/data/lms/` is gitignored. The backup scripts exclude
+    `data/lms` and `%LOCALAPPDATA%\x64base\moodle` (ruling M-g).
+  - The sandbox read-only service gains `mod_assign_get_submission_status`.
+- **Proven** in the cloud container against the moodle-docker sandbox
+  (Moodle 5.3.2+). Proof file:
+  `labtalk/proofs/runs/20261212_moodle_command_readonly_cloud.txt`.
+- **Still open:** spec MOODLERO (needs a graded validator in
+  `cmd_regression.cpp`; next slice). After that come the manual page and the
+  site page, at the next site review. The MSVC build is the owner's check.
 
 ## References
 

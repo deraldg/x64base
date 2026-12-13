@@ -40,6 +40,7 @@ $functions = [
     'core_enrol_get_users_courses',
     'core_course_get_contents',
     'mod_assign_get_assignments',
+    'mod_assign_get_submission_status',   // AIF-197 MOODLE SUBMISSION
     'gradereport_user_get_grade_items',
     'core_calendar_get_action_events_by_timesort',
 ];
