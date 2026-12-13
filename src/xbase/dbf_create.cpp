@@ -14,6 +14,7 @@
 #include "xbase_64.hpp"
 #include "xbase/ramfs.hpp"
 #include "foxpro_header.hpp"
+#include "xbase/byte_order.hpp"
 
 #include <algorithm>
 #include <array>
@@ -64,8 +65,11 @@ static bool create_dbt_seed(const std::string& dbfPath, std::string& err)
         return false;
     }
 
-    std::uint32_t next = 1;
-    m.write(reinterpret_cast<const char*>(&next), sizeof(next));
+    // The next-free-block number is little-endian on every host (AIF-186 M-b);
+    // a raw host-order write here seeded 00 00 00 01 on s390x.
+    unsigned char next[4];
+    xbase::le::store_u32(next, 1u);
+    m.write(reinterpret_cast<const char*>(next), sizeof(next));
     if (!m) {
         err = "could not seed DBT header";
         return false;

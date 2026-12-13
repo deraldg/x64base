@@ -190,6 +190,17 @@ if(TARGET xbase)
   add_test(NAME dottalkpp_x64_null_format_test COMMAND dottalkpp_x64_null_format_test)
 endif()
 
+# AIF-186 endian/dbt-seed: the dBASE DBT seed written by CREATE is checked as
+# literal bytes, so a host-order write fails on a big-endian machine.
+if(TARGET xbase)
+  add_executable(dottalkpp_dbt_seed_bytes_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/test_dbt_seed_bytes.cpp
+  )
+  target_link_libraries(dottalkpp_dbt_seed_bytes_test PRIVATE xbase memo)
+  target_include_directories(dottalkpp_dbt_seed_bytes_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  add_test(NAME dottalkpp_dbt_seed_bytes_test COMMAND dottalkpp_dbt_seed_bytes_test)
+endif()
+
 # ---- RECNO64 boundary test (M4-5: accessors past 2^31) ----------------------
 # Fabricates 64-bit cursor/count/length state via DbArea's public setters (no
 # giant table) and asserts recno64/recCount64/recLength64 resolve distinct values

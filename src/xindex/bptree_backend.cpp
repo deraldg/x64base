@@ -8,6 +8,7 @@
 // status: supported
 
 #include "xindex/bptree_backend.hpp"
+#include "xbase/byte_order.hpp"
 
 #include <fstream>
 #include <ios>
@@ -65,14 +66,19 @@ bool BPlusTreeBackend::MapCursor::prev(Key& outKey, RecNo& outRec) {
 
 // -------- small helpers ------------------------------------------------------
 
+// The XIDX file's integers (count, key length, recno) are little-endian on
+// every host (AIF-186 M-b). These used to write the raw host value, so a file
+// saved on s390x read back byte-swapped everywhere else.
 void BPlusTreeBackend::write_u32(std::ostream& os, std::uint32_t v) {
-    os.write(reinterpret_cast<const char*>(&v), sizeof(v));
+    unsigned char b[4];
+    xbase::le::store_u32(b, v);
+    os.write(reinterpret_cast<const char*>(b), sizeof(b));
 }
 
 uint32_t BPlusTreeBackend::read_u32(std::istream& is) {
-    std::uint32_t v{};
-    is.read(reinterpret_cast<char*>(&v), sizeof(v));
-    return v;
+    unsigned char b[4] = {0, 0, 0, 0};
+    if (!is.read(reinterpret_cast<char*>(b), sizeof(b))) return 0;
+    return xbase::le::load_u32(b);
 }
 
 // -------- BPlusTreeBackend ----------------------------------------------------

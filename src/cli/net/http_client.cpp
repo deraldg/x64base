@@ -310,6 +310,13 @@ bool http_request(const HttpRequest& req, HttpResponse& resp, std::string& err)
                                    WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
                                    u.secure ? WINHTTP_FLAG_SECURE : 0);
     if (!request.h) { err = winhttp_error("WinHttpOpenRequest"); return false; }
+    if (!req.follow_redirects) {
+        DWORD feature = WINHTTP_DISABLE_REDIRECTS;
+        if (!WinHttpSetOption(request.h, WINHTTP_OPTION_DISABLE_FEATURE, &feature, sizeof(feature))) {
+            err = winhttp_error("WinHttpSetOption(DISABLE_REDIRECTS)");
+            return false;
+        }
+    }
 
     std::string hdrs;
     for (const auto& h : req.headers) hdrs += h.name + ": " + h.value + "\r\n";
@@ -403,7 +410,7 @@ bool http_request(const HttpRequest& req, HttpResponse& resp, std::string& err)
     curl_easy_setopt(c, CURLOPT_USERAGENT, "DotTalk++");
     curl_easy_setopt(c, CURLOPT_NOSIGNAL, 1L);
     curl_easy_setopt(c, CURLOPT_TIMEOUT_MS, static_cast<long>(req.timeout_ms ? req.timeout_ms : 30000));
-    curl_easy_setopt(c, CURLOPT_FOLLOWLOCATION, 1L);
+    curl_easy_setopt(c, CURLOPT_FOLLOWLOCATION, req.follow_redirects ? 1L : 0L);
     curl_easy_setopt(c, CURLOPT_MAXREDIRS, 5L);
 #if LIBCURL_VERSION_NUM >= 0x075500
     curl_easy_setopt(c, CURLOPT_PROTOCOLS_STR, "http,https");

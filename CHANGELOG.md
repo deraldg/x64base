@@ -35,6 +35,20 @@ bundles, `SET INDEXTXN` ON by default, and the entries below.
   permission. If the connection drops while `M365 AUTH` waits for the sign-in
   code, the helper keeps waiting with the same code (up to 3 retries).
   (AIF-199 S2.)
+- `M365 LIST MAIL [TOP n]` and `M365 LIST FILES [PATH folder]`
+  (experimental, read-only): the newest Inbox messages (headers only, 10 by
+  default, up to 50; bodies are never fetched) and one OneDrive folder
+  (folders first, up to 500 items). Grant each permission once with
+  `M365 AUTH FOR MAIL` (Mail.Read) or `M365 AUTH FOR FILES` (Files.Read);
+  `FOR` takes several words, e.g. `M365 AUTH FOR CAL MAIL FILES`. A folder's
+  item count shows after its name as `(n items)`. (AIF-199 S3.)
+- `M365 SEND FROM <body-file> [TO <address>] SUBJECT <text>` (experimental):
+  send one plain-text mail from the signed-in Microsoft account through Graph
+  `sendMail`, saved to Sent Items. `TO` is one address and defaults to your own;
+  `SUBJECT` is last and reads to end of line; the body file is at most 128 KB
+  (UTF-8, or the Windows code page on Windows). Needs Mail.Send, granted once
+  with `M365 AUTH FOR SEND`, the only write permission M365 asks for. No
+  fallback to SMTP: a failed send says so and names `SMTP SEND`. (AIF-199 S4.)
 - `CANVAS` (experimental, DEVELOPMENT build; slice C1): the local verbs of a
   read-only Canvas LMS connector. `USAGE`, `STATUS`, `SITE`, `TOKEN SET/CLEAR`
   (no-echo prompt, then the token's expiry date), `ENDPOINTS` (the GET calls
@@ -43,6 +57,20 @@ bundles, `SET INDEXTXN` ON by default, and the entries below.
   `PULL`, `CALL`) check the gates and their arguments, refuse an expired token,
   and say they arrive in slice C2; nothing is sent. Shares `src/cli/lms/lms_core`
   with `MOODLE`. (AIF-198 C1.)
+- `CANVAS` read verbs (slice C2): `PROBE`, `COURSES`, `CONTENTS`,
+  `ASSIGNMENTS`, `SUBMISSION`, `GRADES`, `CALENDAR`, `PULL` and `CALL` now read
+  your own Canvas data over the REST API (GET only, token in the Authorization
+  header) into the eight `CNV*` tables under `DATA/lms/canvas/<site>/`. Lists
+  follow the Link header (100 rows a page, at most 100 pages); a next-page
+  link or redirect to another host is refused, so the token only reaches the
+  configured site. When Canvas throttles (429, or 403 "Rate Limit Exceeded")
+  it waits (Retry-After, else 1-2-4-8 s) and retries up to 4 times. Over
+  several courses, one that refuses a part (401/403/404) is skipped with a
+  note. (AIF-198 C2a.)
+- Canvas test site for developers: `labtalk/canvas/sandbox/canvas_sandbox.sh`
+  runs Instructure's canvas-lms image (2019 build, pinned) on 127.0.0.1:8791
+  with fake courses and users, and writes a fake student's token outside the
+  repo. Registered on the campus spine as `canvas_sandbox`. (AIF-198 C2b.)
 
 ### Removed
 
@@ -52,6 +80,9 @@ bundles, `SET INDEXTXN` ON by default, and the entries below.
 
 ### Fixed
 
+- `CANVAS TOKEN SET` refused tokens without a `<digits>~` prefix, which
+  older Canvas sites (and the sandbox image) issue. The prefix is now
+  optional. (AIF-198 C2b.)
 - `MOODLE TOKEN SET` (and now `CANVAS TOKEN SET`) inside a `--script` run on a
   real console read the NEXT SCRIPT LINE as the token, because `--script`
   swaps `std::cin` for the script file while fd 0 stays a terminal. The shared
