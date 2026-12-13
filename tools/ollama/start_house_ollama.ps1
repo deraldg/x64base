@@ -135,11 +135,14 @@ function Show-Status {
   # Probe the ports first. The WSL journal is read only when the WSL server answers,
   # so a status check never boots a stopped WSL VM. Windows cannot see the port WSL
   # forwards, so an answering WSL server with no Windows listener is shown as forwarded.
+  # Some machines show the forward as a Windows listener named wslrelay; that is still
+  # the WSL server, so its journal is read (measured 2026-12-12 on Grimwood).
   foreach ($row in @(@{ N = 'wsl'; P = $WslPort }, @{ N = 'windows'; P = $WinPort })) {
     $v = Get-OllamaVersion $row.P
     $o = Get-PortOwner $row.P
     if ($row.N -eq 'wsl') {
-      $flag = if ($v -and -not $o) { Get-WslCloudFlag } elseif ($v) { 'n/a (not the WSL server)' } else { 'n/a (down; VM not started)' }
+      $relay = $o -and $o.Name -eq 'wslrelay'
+      $flag = if ($v -and (-not $o -or $relay)) { Get-WslCloudFlag } elseif ($v) { 'n/a (not the WSL server)' } else { 'n/a (down; VM not started)' }
       $who = if ($o) { "$($o.Name) pid $($o.Pid)" } elseif ($v) { 'wsl (forwarded)' } else { 'nobody' }
     } else {
       $flag = if ($v) { Get-WinCloudFlag } else { 'n/a (down)' }
