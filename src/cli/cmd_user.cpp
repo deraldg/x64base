@@ -32,6 +32,11 @@
 //   USER STORE           report boot origin (SEED/DBF/DEGRADED), writability, active counts
 //   USER ORGS            list orgs and each member's org (who it answers to)
 //   USER ORG ADD <org.key> [display name]                  admit an outside party (PARTNER)
+//   USER ORG ADD <org.key> TYPE <type> [PARENT <org.key>] [display name]
+//                        add a house unit (ORGANIZATION|DIVISION|DEPARTMENT|TEAM|COMMITTEE|
+//                        CLASS|LAB|PARTNER); same key + type + parent + name again = no-op
+//   USER ORG RETIRE <org.key> [TREE]                       owner: retire (never delete) an org,
+//                        or with TREE the org and everything under it
 //   USER ORG BIND <member.key> TO <org.key>                bind/rebind a member's org
 //   USER ORG BACKFILL                                      apply the standard roster (idempotent)
 //   USER ADD <key> [HUMAN|AI|SERVICE] [role.key]           admit a member (persisted)
@@ -134,7 +139,8 @@ void user_usage() {
               << "                      reads grant expiry first: a lapsed grant answers DENY\n"
               << "  USER STORE          show boot origin (SEED/DBF/DEGRADED), writability, counts\n"
               << "  USER ORGS           list orgs and which member answers to which\n"
-              << "  USER ORG ADD <org.key> [name] | BIND <member.key> TO <org.key> | BACKFILL\n"
+              << "  USER ORG ADD <org.key> [TYPE <type>] [PARENT <org.key>] [name]\n"
+              << "  USER ORG BIND <member.key> TO <org.key> | RETIRE <org.key> [TREE] | BACKFILL\n"
               << "  USER ADD <key> [HUMAN|AI|SERVICE] [role.key]   admit a member (persisted)\n"
               << "  USER REQUEST <permission.key> FOR <member.key> [reason]   ask for limited permission\n"
               << "  USER REQUESTS | GRANTS                         list pending / all authorizations\n"
@@ -255,6 +261,14 @@ const char* org_type_name(OrgUnitType t) {
     return "?";
 }
 
+bool parse_org_type(const std::string& u, OrgUnitType& out) {
+    static const OrgUnitType all[] = {
+        OrgUnitType::Organization, OrgUnitType::Division, OrgUnitType::Department, OrgUnitType::Team,
+        OrgUnitType::Committee, OrgUnitType::Class, OrgUnitType::Lab, OrgUnitType::Partner };
+    for (OrgUnitType t : all) if (u == org_type_name(t)) { out = t; return true; }
+    return false;
+}
+
 void user_orgs() {
     const InMemoryIdentityStore& s = identity_store();
     if (s.org_units.empty()) {
@@ -263,9 +277,17 @@ void user_orgs() {
         return;
     }
     std::cout << "Orgs:\n";
-    for (const auto& o : s.org_units)
+    for (const auto& o : s.org_units) {
+        std::string parent_key;
+        if (o.parent)
+            for (const auto& p : s.org_units) if (p.id == *o.parent) parent_key = p.key;
         std::cout << "  " << o.key << "  (" << o.name << ")  type=" << org_type_name(o.type)
-                  << "  id=" << o.id.value() << "\n";
+                  << "  id=" << o.id.value();
+        if (o.parent) std::cout << "  parent=" << (parent_key.empty() ? "?" : parent_key);
+        if (o.status == EntityStatus::Retired) std::cout << "  status=RETIRED";
+        else if (o.status == EntityStatus::Suspended) std::cout << "  status=SUSPENDED";
+        std::cout << "\n";
+    }
 
     std::cout << "Memberships (org_unit on the work-unset assignment):\n";
     bool any = false;
@@ -285,8 +307,9 @@ void user_orgs() {
 void user_org(std::istringstream& iss) {
     std::string sub;
     if (!(iss >> sub)) {
-        std::cout << "  USER ORG ADD <org.key> [display name]\n"
+        std::cout << "  USER ORG ADD <org.key> [TYPE <type>] [PARENT <org.key>] [display name]\n"
                   << "  USER ORG BIND <member.key> TO <org.key>\n"
+                  << "  USER ORG RETIRE <org.key> [TREE]\n"
                   << "  USER ORG BACKFILL\n";
         return;
     }
@@ -294,10 +317,35 @@ void user_org(std::istringstream& iss) {
 
     if (u == "ADD") {
         std::string key; iss >> key;
-        if (key.empty()) { std::cout << "USER ORG ADD <org.key> [display name]\n"; return; }
-        std::string name, w;
-        while (iss >> w) { if (!name.empty()) name += " "; name += w; }
-        std::cout << "USER ORG ADD: " << add_org(key, name).message << "\n";
+        if (key.empty()) {
+            std::cout << "USER ORG ADD <org.key> [TYPE <type>] [PARENT <org.key>] [display name]\n"; return;
+        }
+        // Options come first; the first word that is not TYPE/PARENT starts the name.
+        bool typed = false;
+        OrgUnitType type = OrgUnitType::Partner;
+        std::string parent, name, w;
+        while (iss >> w) {
+            const std::string uw = upcase(w);
+            if (name.empty() && uw == "TYPE") {
+                std::string t;
+                if (!(iss >> t) || !parse_org_type(upcase(t), type)) {
+                    std::cout << "USER ORG ADD: TYPE needs one of ORGANIZATION DIVISION DEPARTMENT "
+                                 "TEAM COMMITTEE CLASS LAB PARTNER\n";
+                    return;
+                }
+                typed = true;
+                continue;
+            }
+            if (name.empty() && uw == "PARENT") {
+                if (!(iss >> parent)) { std::cout << "USER ORG ADD: PARENT needs an org key\n"; return; }
+                continue;
+            }
+            if (!name.empty()) name += " ";
+            name += w;
+        }
+        const AdminResult r = (typed || !parent.empty()) ? add_org(key, name, type, parent)
+                                                          : add_org(key, name);
+        std::cout << "USER ORG ADD: " << r.message << "\n";
         return;
     }
     if (u == "BIND") {
@@ -308,6 +356,18 @@ void user_org(std::istringstream& iss) {
             std::cout << "USER ORG BIND <member.key> TO <org.key>\n"; return;
         }
         std::cout << "USER ORG BIND: " << bind_member_org(member, org).message << "\n";
+        return;
+    }
+    if (u == "RETIRE") {
+        std::string key, kw;
+        iss >> key;
+        if (key.empty()) { std::cout << "USER ORG RETIRE <org.key> [TREE]\n"; return; }
+        bool tree = false;
+        if (iss >> kw) {
+            if (upcase(kw) != "TREE") { std::cout << "USER ORG RETIRE <org.key> [TREE]\n"; return; }
+            tree = true;
+        }
+        std::cout << "USER ORG RETIRE: " << retire_org(key, tree).message << "\n";
         return;
     }
     if (u == "BACKFILL") {

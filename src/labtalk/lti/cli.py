@@ -1,13 +1,16 @@
-"""Command line for the x64base LabTalk LTI 1.3 tool (AIF-194 L1).
+"""Command line for the x64base LabTalk LTI 1.3 tool (AIF-194 L1-L3).
 
   python src/labtalk/lti/cli.py keys
   python src/labtalk/lti/cli.py register-moodle [--base http://localhost:5001]
   python src/labtalk/lti/cli.py serve [--host 127.0.0.1] [--port 5001]
   python src/labtalk/lti/cli.py status
+  python src/labtalk/lti/cli.py deliver [--max-attempts 5]
 
 register-moodle runs labtalk/lti/sandbox/moodle_sandbox.sh lti-register in
 the local Moodle sandbox (through WSL on Windows) and stores the platform's
 issuer, client id, deployment id and endpoints in the tool's state folder.
+deliver runs one pass over the score outbox (slice L3): queued scores go to
+the platform over AGS; each accepted one gets a receipt in outbox/sent/.
 """
 
 from __future__ import annotations
@@ -61,7 +64,9 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--host", default="127.0.0.1")
     s.add_argument("--port", type=int, default=5001)
     s.add_argument("--base", default=None, help="public base URL (default http://localhost:PORT)")
-    sub.add_parser("status", help="state folder, kid, registered platforms, launch count")
+    sub.add_parser("status", help="state folder, kid, registered platforms, launch count, score outbox")
+    d = sub.add_parser("deliver", help="send queued scores to the platform (one pass)")
+    d.add_argument("--max-attempts", type=int, default=5)
     a = ap.parse_args(argv)
     st = ToolState(Path(a.home) if a.home else None)
 
@@ -101,7 +106,24 @@ def main(argv: list[str] | None = None) -> int:
         lf = st.home / ToolState.LAUNCHES
         n = sum(1 for _ in lf.open()) if lf.exists() else 0
         print(f"lti: launches recorded {n}")
+        from labtalk.lms.pipe import FileOutbox
+        c = FileOutbox(st.outbox_dir).counts()
+        print(f"lti: scores pending {c['pending']} sent {c['sent']} failed {c['failed']}")
         return 0
+    if a.cmd == "deliver":
+        from labtalk.lms.pipe import FileOutbox
+        from labtalk.lti.ags import LtiAgsTransport
+        outbox = FileOutbox(st.outbox_dir)
+        rows = outbox.deliver(LtiAgsTransport(st), max_attempts=a.max_attempts)
+        for row in rows:
+            st.record_score({"event": row["outcome"], "message_id": row["message_id"],
+                             "attempts": row["attempts"], "reason": row.get("reason", ""), "via": "cli"})
+            print(f"lti: {row['outcome']:6} {row['message_id']} attempt {row['attempts']}"
+                  + (f" -- {row['reason']}" if row.get("reason") else ""))
+        c = outbox.counts()
+        print(f"lti: delivered {sum(r['outcome'] == 'sent' for r in rows)} of {len(rows)} tried; "
+              f"now pending {c['pending']} sent {c['sent']} failed {c['failed']}")
+        return 1 if any(r["outcome"] != "sent" for r in rows) else 0
     return 2
 
 

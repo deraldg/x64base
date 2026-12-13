@@ -23,7 +23,7 @@ GOOD = {"date": "2026-12-08", "title": "A thing was demonstrated",
         "summary": "It ran green twice.", "href": "/news", "tag": "engine",
         "state": "validated", "anchors": [{"akind": "spec", "ref": "EOF_SEMANTICS", "shown": True}]}
 OLD = {"ACC_ID": "acc.20261207.old", "ACC_DATE": "20261207", "KIND": "engine", "STATE": "validated",
-       "TITLE": "Old", "HREF": "", "WRITEUP": "", "NOTE": "", "SUMMARY": "Old."}
+       "TITLE": "Old", "HREF": "", "WRITEUP": "", "NOTE": "", "VIEWS": "log", "SUMMARY": "Old."}
 
 
 class DraftNewsTests(unittest.TestCase):
@@ -90,6 +90,7 @@ class DraftNewsTests(unittest.TestCase):
         new = rows[1]
         self.assertEqual("acc.20261208.a-thing-was-demonstrated", new["ACC_ID"])
         self.assertEqual("20261208", new["ACC_DATE"])
+        self.assertEqual("log", new["VIEWS"])
         anchors = [a for a in L.read_csv(self.anch, L.ANCH_COLS) if a["ACC_ID"] == new["ACC_ID"]]
         self.assertEqual([("spec", "EOF_SEMANTICS", "T")], [(a["AKIND"], a["REF"], a["SHOWN"]) for a in anchors])
 

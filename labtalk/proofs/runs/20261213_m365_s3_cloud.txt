@@ -1,0 +1,95 @@
+M365 S3 (AUTH FOR MAIL/FILES, LIST MAIL, LIST FILES) -- Linux cloud container proof, 2026-12-13 PT
+Lane AIF-199. Build: Release, DOTTALK_PRODUCT=DEVELOPMENT, libcurl backend, source = development aa6d6827 + this slice.
+Graph: dottalkpp/tools/m365/fake_graph.py on 127.0.0.1:18765 (also the helper). No Microsoft account, no real data.
+Env: TZ=America/Los_Angeles, DOTTALK_ALLOW_HOST_COMMANDS=1, DOTTALK_ALLOW_NETWORK=1,
+     DOTTALK_M365_HELPER=fake_graph.py, DOTTALK_M365_GRAPH_BASE=http://127.0.0.1:18765/v1.0
+
+== Run A: refusals, mail, files, 403, off-host next link, 404, STATUS ==
+Script:
+  USER LOGIN member.derald
+  M365 LIST
+  M365 LIST MAIL TOP 0
+  M365 LIST MAIL TOP 51
+  M365 LIST MAIL NEWEST
+  M365 LIST FILES PATH
+  M365 LIST FILES PATH ../x
+  M365 LIST FILES PATH a:b
+  M365 AUTH FOR
+  M365 AUTH FOR CAL MAIL FILES TENANT bad!tenant
+  M365 LIST MAIL
+  M365 LIST MAIL TOP 2
+  M365 LIST FILES
+  M365 LIST FILES PATH Documents/School Work
+  M365 LIST FILES PATH "/Documents/School Work/"
+  M365 LIST FILES PATH Locked
+  M365 LIST FILES PATH Evil
+  M365 LIST FILES PATH Nowhere
+  M365 STATUS
+Output:
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. M365 LIST: expected LIST CAL [DAYS <n>], LIST MAIL [TOP <n>] or LIST FILES [PATH <folder>]
+. M365 LIST MAIL: TOP expects a number from 1 to 50
+. M365 LIST MAIL: TOP expects a number from 1 to 50
+. M365 LIST MAIL: unexpected 'NEWEST'
+. M365 LIST FILES: PATH expects a folder, for example PATH Documents/School
+. M365 LIST FILES: '..' and '.' are not allowed in PATH
+. M365 LIST FILES: PATH may not contain :
+. M365 AUTH: FOR expects CAL, MAIL or FILES
+. M365 AUTH: 'bad!tenant' is not common, organizations, consumers, a tenant ID or a domain
+. M365 LIST MAIL: 3 newest Inbox message(s), local time (* = unread)
+  * Sun 12-13 08:05  Prof. Example             Lab 7 feedback  [attachment]
+    Sat 12-12 14:40  noreply@example.org       (no subject)
+    Fri 12-11 01:00  A Very Long Sender Na...  Line one line two
+. M365 LIST MAIL: 2 newest Inbox message(s), local time (* = unread)
+  * Sun 12-13 08:05  Prof. Example             Lab 7 feedback  [attachment]
+    Sat 12-12 14:40  noreply@example.org       (no subject)
+. M365 LIST FILES: 4 item(s) in OneDrive /, local time
+  2026-10-05 01:00     <DIR> 0  Archive
+  2026-12-01 04:00     <DIR> 4  Documents
+  2026-11-19 19:15    700.0 MB  big video.mp4
+  2026-12-10 10:00       812 B  notes.txt
+. M365 LIST FILES: 1 item(s) in OneDrive /Documents/School Work, local time
+  2026-12-11 21:30     23.0 KB  Essay draft.docx
+. M365 LIST FILES: 1 item(s) in OneDrive /Documents/School Work, local time
+  2026-12-11 21:30     23.0 KB  Essay draft.docx
+. M365 LIST FILES: Graph 403 accessDenied -- fake: access denied (no permission, no mailbox or licence, or an organization policy)
+. M365 LIST FILES: refused a next-page link outside http://127.0.0.1:18765/v1.0
+. M365 LIST FILES: Graph 404 itemNotFound -- fake: item not found
+. M365 STATUS
+  helper      : /home/user/rt/tools/m365/fake_graph.py
+  python      : python3  (DOTTALK_M365_PYTHON)
+  client id   : 1d547f4e-f063-4165-a0e2-4ddb06fa406b  (public identifier)
+  config      : /home/user/rt/tools/m365/m365_app.json
+  tenant      : common
+  sign-in     : no cache at /tmp/m365state/msal_cache.bin
+  token       : Files.Read in memory, about 60 min left
+  token       : Mail.Read in memory, about 60 min left
+  graph base  : http://127.0.0.1:18765/v1.0  (test override; loopback only)
+  network     : on
+  identity    : member.derald -- may use network verbs
+  http client : libcurl
+
+== Run B: consent hint (FAKE_M365_DENY_SCOPES=Mail.Read,Files.Read,Calendars.Read) ==
+Script:
+  USER LOGIN member.derald
+  M365 LIST MAIL
+  M365 LIST FILES
+  M365 LIST CAL
+  M365 AUTH FOR MAIL FILES
+Output:
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. m365_token: sign-in needed for this permission
+M365 LIST MAIL: this needs the permission Mail.Read -- run M365 AUTH FOR MAIL
+. m365_token: sign-in needed for this permission
+M365 LIST FILES: this needs the permission Files.Read -- run M365 AUTH FOR FILES
+. m365_token: sign-in needed for this permission
+M365 LIST CAL: this needs the permission Calendars.Read -- run M365 AUTH FOR CAL
+. M365 AUTH: signed in. Try M365 ME.
+
+== Helper unit tests ==
+Ran 19 tests in 0.005s
+
+OK
+
+Not covered here: live Graph mail and OneDrive reads (next: Grimwood, owner's personal account).
+School accounts: on hold until the owner has the school's permission.

@@ -159,17 +159,23 @@ class ToolState:
     PICKS = "picks"
     PICK_TTL = 600
 
-    def save_pick(self, settings: dict[str, Any]) -> str:
+    # Slice L3 reuses the same store for the "I finished this" button: kind
+    # tells the two apart (a deep-link token cannot submit a score, and the
+    # reverse), and ttl lets a completion token live while the learner works.
+    COMPLETE_TTL = 4 * 3600
+
+    def save_pick(self, settings: dict[str, Any], kind: str = "deeplink",
+                  ttl: int | None = None) -> str:
         d = self.home / self.PICKS
         d.mkdir(parents=True, exist_ok=True)
         token = secrets.token_urlsafe(24)
         fd = os.open(d / token, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump(settings, fh)
+            json.dump({**settings, "_kind": kind, "_ttl": int(ttl or self.PICK_TTL)}, fh)
         return token
 
-    def take_pick(self, token: str) -> dict[str, Any] | None:
-        """Return and delete the pick for token; None if unknown, used or expired."""
+    def take_pick(self, token: str, kind: str = "deeplink") -> dict[str, Any] | None:
+        """Return and delete the pick for token; None if unknown, used, expired or another kind."""
         if not token or not all(c.isalnum() or c in "-_" for c in token):
             return None
         path = self.home / self.PICKS / token
@@ -179,14 +185,34 @@ class ToolState:
         except OSError:
             return None
         try:
-            if time.time() - claimed.stat().st_mtime > self.PICK_TTL:
+            data = json.loads(claimed.read_text(encoding="utf-8"))
+            if data.pop("_kind", "deeplink") != kind:
                 return None
-            return json.loads(claimed.read_text(encoding="utf-8"))
+            if time.time() - claimed.stat().st_mtime > int(data.pop("_ttl", self.PICK_TTL)):
+                return None
+            return data
         finally:
             try:
                 claimed.unlink()
             except OSError:
                 pass
+
+    # -- score outbox + audit (slice L3) ------------------------------------
+    # Grades hold learner data, so the outbox lives here in the private state
+    # folder, never in the repo's labtalk/lms/queue/outbox placeholder.
+    OUTBOX = "outbox"
+    SCORES = "scores.jsonl"
+
+    @property
+    def outbox_dir(self) -> Path:
+        return self.home / self.OUTBOX
+
+    def record_score(self, row: dict[str, Any]) -> None:
+        """Audit line per score event (queued, sent, retry, failed, duplicate). No tokens."""
+        self.home.mkdir(parents=True, exist_ok=True)
+        row = {"at": datetime.now(UTC).isoformat(timespec="seconds"), **row}
+        with (self.home / self.SCORES).open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, sort_keys=True) + "\n")
 
     # -- launch records (interim; x64 tables LTILAUNCH per ruling L-f later) --
     def record_launch(self, row: dict[str, Any]) -> None:

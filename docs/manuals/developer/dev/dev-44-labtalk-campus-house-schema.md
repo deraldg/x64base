@@ -211,7 +211,7 @@ relations.
 | Link | Slice |
 |---|---|
 | `dataset.house.*` registry ids; labs and lessons retargeted (done 2026-12-13) | S2 |
-| DEPT and CLASSES mirrored into SYSORG as Department and Class org units, by an owner-run script | S3 |
+| DEPT and CLASSES mirrored into SYSORG as Department and Class org units under the campus root `org.labtalk` and the instance `org.labtalk.mcc`, by an owner-run script; `USER ORG RETIRE ... TREE` retires an instance (built 2026-12-13, owner run pending) | S3 |
 | The Moodle sandbox seed (courses, sections, fictional users, enrolments) generated from the house schema; LTI101 kept for the existing LTI tests | S4 |
 | A launch user mapped to a house person; the map lives in LTI state outside the tree | S5 |
 

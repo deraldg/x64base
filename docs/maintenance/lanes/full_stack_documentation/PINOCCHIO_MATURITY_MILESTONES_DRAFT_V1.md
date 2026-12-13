@@ -5,6 +5,12 @@ Status: DRAFT for Derald's review (revised 2026-12-09 PT: slow-result lessons ar
 the Pinocchio section for maturity milestones"), from Derald's request of
 2026-12-09 PT.
 
+> **Superseded as a whole 2026-12-11 (Derald: "this is beautiful - make it so").** The
+> page is now a scorecard of x64base against mature systems (TPC-derived vs DuckDB and
+> SQLite, SQLite oracles, ODBC clients, byte order and IBM Z) with lesson footnotes, class
+> `maintained`, re-checked at every full-stack push (site freshness contract
+> `pinocchio-scorecard-review`). The live page is the authority; this draft is history.
+
 Target page: `content/docs/engine/pinocchio-benchmarks.mdx` in `D:\dev\x64base-site`
 (branch `claude/project-thread-s6mew5`). Route `docs/engine/pinocchio-benchmarks`.
 
@@ -19,6 +25,15 @@ Target page: `content/docs/engine/pinocchio-benchmarks.mdx` in `D:\dev\x64base-s
 | `content/news/announcements/documentation-flush-pinocchio-progress.mdx` | July news item | Historical, static by ruling; leave it. |
 | `content/docs/engine/rdbms.mdx` ("DBMS and RDBMS") | The serious answer to "is it relational" | The milestone section should link here instead of restating it. |
 | Section matrix (ccode `tools/fullstack_docs/website_section_matrix_v1.csv`) | 10 rows for the page (page + 9 sections), all `dynamic / automatic`, class `reported` | `automatic` was the default for class `reported`, but no generator writes this page; AI threads append to it and Derald reviews. Changed to `dynamic / ai` with maintenance instructions (see section 4). |
+
+> **Superseded 2026-12-11 (Derald: "do it -- i hate drift").** Section A
+> landed as a VIEW of the accomplishments ledger, not a hand-typed table: the
+> page's "Is it a real database yet?" section renders `{{LEDGER:maturity}}`
+> from SYSACCOMP entries carrying view `maturity`. All six rows below are ledger
+> entries, anchored to the commits and tags named here (the Excel/Access row to
+> 5c8b3c5ff and 430e5f044). New milestones go into
+> `dottalkpp/data/scripts/metadata/SYSACCOMP_IMPORT_v1.csv`, never onto the page.
+> Section 3 (slow-result footnotes) is unaffected and still open.
 
 ## 2. Proposed new section A (insert after the opening paragraph, before "Current proof state")
 

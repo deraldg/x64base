@@ -2,7 +2,7 @@
 // @dottalk.file v1
 // subsystem: labtalk.lti
 // layer: helper
-// owns: registering the x64base LTI 1.3 tool in the local Moodle sandbox (slices L1, L2)
+// owns: registering the x64base LTI 1.3 tool in the local Moodle sandbox (slices L1-L3)
 // project: project.labtalk.lms
 // lane: AIF-194
 // owner: member.derald
@@ -50,7 +50,13 @@ $config->lti_coursevisible = LTI_COURSEVISIBLE_ACTIVITYCHOOSER;
 $config->lti_launchcontainer = LTI_LAUNCH_CONTAINER_WINDOW;
 $config->lti_sendname = LTI_SETTING_NEVER;
 $config->lti_sendemailaddr = LTI_SETTING_NEVER;
-$config->lti_acceptgrades = LTI_SETTING_NEVER;
+// Slice L3: grades. DELEGATE lets each activity decide; a deep-linked item
+// whose content item carries a lineItem gets a grade column (Moodle sets the
+// activity's "accept grades" from it). The hello activity stays ungraded.
+// Grade sync READ (1) grants only lineitem.readonly, result.readonly and
+// score: enough to post scores, no column management (least privilege).
+$config->lti_acceptgrades = LTI_SETTING_DELEGATE;
+$config->ltiservice_gradesynchronization = 1;
 // Slice L2: Deep Linking ("Select content" in the add-activity form). The
 // request goes to the same launch endpoint; the tool routes by message type.
 $config->lti_contentitem = 1;

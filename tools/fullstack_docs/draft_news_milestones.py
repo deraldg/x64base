@@ -325,7 +325,8 @@ def to_rows(c: dict) -> tuple[dict, list[dict]]:
     acc_id = f"acc.{c['date'].replace('-', '')}.{slug(c['title'])}"
     entry = {"ACC_ID": acc_id, "ACC_DATE": c["date"].replace("-", ""), "KIND": c["tag"],
              "STATE": c["state"], "TITLE": c["title"], "HREF": c.get("href") or "",
-             "WRITEUP": c.get("writeup") or "", "NOTE": c.get("note") or "", "SUMMARY": c["summary"]}
+             "WRITEUP": c.get("writeup") or "", "NOTE": c.get("note") or "", "VIEWS": "log",
+             "SUMMARY": c["summary"]}
     anchors = [{"ACC_ID": acc_id, "AKIND": a["akind"],
                 "REPO": a.get("repo", "") if a["akind"] in ("commit", "tag") else "",
                 "REF": a["ref"], "SHOWN": "T" if a.get("shown", True) else "F",
