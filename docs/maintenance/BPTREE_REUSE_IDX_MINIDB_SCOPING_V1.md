@@ -302,6 +302,13 @@ would need a new container or posture version, and M-B waits for benchmarks.
   curated suite gives the identical 24 pass / 15 fail list under both engines;
   the 15 are cloud-environment failures: an unchanged development build
   (61c10205) gives the same 24 / 15 list in the same cloud data tree.
+- Windows proof (Grimwood, MSVC Release, development after PRs 167 and 168,
+  2026-12-13 PT, run by the owner): REGRESSION CURATED SUITE under
+  `DOTTALK_INDEX_ENGINE=BPTREE` read 39 passed, 0 failed, VERDICT PASS. So the
+  whole default suite is green with every CNX index on the tree. Not recorded:
+  the build stamp (not in the pasted lines) and the five single-spec verdicts
+  (CNXENGINE and the CNX specs), because the filter used looked for VERDICT
+  lines and a single REGRESSION RUN prints `<SPEC>: PASS` or `: FAIL` instead.
 
 ## 9. B-k as built: INDEXBENCH, IDXBENCH and the lesson (2026-12-13)
 
