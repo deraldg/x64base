@@ -273,7 +273,7 @@ projects:
     status: active_seed
     root: D:/code/ccode/labtalk
     owner_repo: deraldg/labtalk
-    lanes: [portal, ai_portal, labs, cases, assignments, proofs, registries, lms, communications, historical_database_migration]
+    lanes: [portal, ai_portal, labs, cases, assignments, proofs, registries, lms, communications, historical_database_migration, house_schema]
     docs:
       - README.md
       - portal/README.md
@@ -283,6 +283,7 @@ projects:
       - ai_portal/EXTERNAL_AI_CHANGE_PACKAGE_V1.md
       - ai_portal/AI_PORTAL_HARDENING_LANE_V1.md
       - LABTALK_CAMPUS_ARCHITECTURE_v0.md
+      - house_schema/SCOPING_V1.md
     notes: Consumer and teaching layer over DotTalk++ runtime truth, including a reserved provider-neutral LMS communications lane. Its AI Portal sublane is machine-facing fast-start context for AI development partners, not a student AI-access portal.
 
   - id: project.labtalk.lms
