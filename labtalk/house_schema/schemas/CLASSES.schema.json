@@ -1,0 +1,168 @@
+{
+  "version": "1.0",
+  "name": "CLASSES",
+  "table": "CLASSES",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "description": "Class sections: one row per section of a course in a term (CLS_ID = TERM + CID + \"-\" + two-digit SEC). All people in this schema are fictional.",
+  "fields": [
+    {
+      "name": "CLS_ID",
+      "type": "C",
+      "length": 13,
+      "required": true,
+      "description": "Widened from C(10) in the original MCC (repair rule, see README)"
+    },
+    {
+      "name": "TERM",
+      "type": "C",
+      "length": 6
+    },
+    {
+      "name": "CID",
+      "type": "C",
+      "length": 8
+    },
+    {
+      "name": "SEC",
+      "type": "N",
+      "length": 2,
+      "decimals": 0
+    },
+    {
+      "name": "ROOM",
+      "type": "C",
+      "length": 10,
+      "description": "Widened from C(8) in the original MCC (repair rule, see README)"
+    },
+    {
+      "name": "DAYS",
+      "type": "C",
+      "length": 7
+    },
+    {
+      "name": "TIME",
+      "type": "C",
+      "length": 11
+    },
+    {
+      "name": "TID",
+      "type": "N",
+      "length": 6,
+      "decimals": 0
+    },
+    {
+      "name": "CAP",
+      "type": "N",
+      "length": 3,
+      "decimals": 0
+    }
+  ],
+  "indexes": [
+    {
+      "name": "CLS_ID",
+      "engine": "CDX",
+      "order": [
+        "CLS_ID"
+      ]
+    },
+    {
+      "name": "CID",
+      "engine": "CDX",
+      "order": [
+        "CID"
+      ]
+    },
+    {
+      "name": "TERM",
+      "engine": "CDX",
+      "order": [
+        "TERM"
+      ]
+    },
+    {
+      "name": "TID",
+      "engine": "CDX",
+      "order": [
+        "TID"
+      ]
+    },
+    {
+      "name": "ROOM",
+      "engine": "CDX",
+      "order": [
+        "ROOM"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "name": "classes_cid_courses",
+      "parent_table": "COURSES",
+      "child_table": "CLASSES",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "CID",
+          "child": "CID"
+        }
+      ]
+    },
+    {
+      "name": "classes_term_terms",
+      "parent_table": "TERMS",
+      "child_table": "CLASSES",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "TERM",
+          "child": "TERM"
+        }
+      ]
+    },
+    {
+      "name": "classes_room_rooms",
+      "parent_table": "ROOMS",
+      "child_table": "CLASSES",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "ROOM",
+          "child": "ROOM"
+        }
+      ]
+    },
+    {
+      "name": "classes_tid_teachers",
+      "parent_table": "TEACHERS",
+      "child_table": "CLASSES",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "TID",
+          "child": "TID"
+        }
+      ]
+    }
+  ],
+  "x-house": {
+    "bundle": "house.mcc",
+    "primary_key": [
+      "CLS_ID"
+    ],
+    "source": "My Community College sample (MyCommunityCollege.zip, dBase III, invented by ChatGPT about July 2025); forked as the LabTalk house schema, AIF-200",
+    "oneroster": {
+      "standard": "1EdTech OneRoster 1.2 (mapping note only; no export yet)",
+      "entity": "classes",
+      "fields": {
+        "CLS_ID": "sourcedId",
+        "CID": "courseSourcedId",
+        "TERM": "termSourcedIds",
+        "SEC": "classCode",
+        "ROOM": "location"
+      }
+    }
+  }
+}

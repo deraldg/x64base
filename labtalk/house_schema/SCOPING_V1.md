@@ -101,6 +101,7 @@ CSV export later.
 | H-h | LTI | Define `dataset.house.*` ids and retarget `labs.yaml` / `lessons.yaml` `datasets:` to them (today's ids point at nothing). Launch-user -> house-person map lives in LTI state outside the tree. Done **after PR 138 merges**, to avoid conflicts in the same registries. | Leave registries alone |
 | H-i | Cascade ERP | No merge. Separate system. | Model the college business office in Cascade |
 | H-j | Proof | DDL VALIDATE + CREATE, IMPORTSQL, CDX + BUILDLMDB, SQLSEL key checks, row counts against the feed, copy-fidelity check against the original zip, optional pydottalk check (SKIPPED when not built). Registered as an explicit-run regression spec. | Build script only |
+| H-l | Broken keys found in the original (ROOMS, CLASSES, TASSIGN; README "Repair rules") | Repair in the house copy by written, deterministic rules; original untouched. APPROVED 2026-12-13 PT (second decision card). | Copy as-is and document |
 | H-k | Lane | AIF-200, lane `house_schema` under `project.labtalk.campus`, PR-only into `development`. | -- |
 
 ## 5. Slices (after rulings)
@@ -112,7 +113,7 @@ CSV export later.
 - **S4** Moodle sandbox seed generator from the house schema.
 - **S5** LTI launch-user map; manual and site page (site waits for owner review).
 
-## 6. Questions for the owner (open)
+## 6. Questions for the owner (answered 2026-12-13 PT)
 
-- **Q1** Who made the MCC data (2025-09-11)? It goes in the credit line.
-- **Q2** Keep the college name "My Community College"? It reads as fictional; recommend yes.
+- **Q1** Who made the MCC data? Owner: ChatGPT invented it, about July 2025 (zip files dated 2025-09-11).
+- **Q2** Keep the college name "My Community College"? Yes (rulings approved as recommended).
