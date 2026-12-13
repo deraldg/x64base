@@ -335,6 +335,9 @@ connectors, one row in the website matrix (tag: manual), CMDHELPCHK picks up the
   X64BASE_M365_STATE.
 - MSAL adds openid, profile and offline_access itself and refuses them if passed, so the
   helper strips them from any scope list.
+- Windows proof (2026-12-12 PT, owner on Grimwood, PR 113 merged): `M365 AUTH` signed in
+  with the device code and `M365 ME` returned the profile through Graph:
+  `labtalk/proofs/runs/20261212_m365_s1_windows.txt`. Still open for M-l: a school account.
 - Proof: `labtalk/proofs/runs/20261212_m365_s1_cloud.txt` (Linux). Gates, refusals, the
   plaintext refusal and a live call to Microsoft (AADSTS70002 before the toggle) are proven
   there. A completed sign-in and `M365 ME` wait for the toggle and a Windows run (M-l).
