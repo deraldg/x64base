@@ -206,6 +206,7 @@ enum class RegressionValidator {
     SqlselWhereSeekV1,
     SqlselRangeSeekV1,
     SqlselTextSeekV1,
+    SqlselSemiAntiV1,
     SqlselPredicatesV1,
     SqlselJoinSubqueryV1,
     SqlselDerivedV1,
@@ -376,7 +377,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 132> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 133> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -963,6 +964,14 @@ constexpr std::array<RegressionSpec, 132> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::SqlselTextSeekV1
+    },
+    {
+        "SQLSEL_SEMI_ANTI",
+        "sqlsel_semi_anti_regression.dts",
+        "Correlated EXISTS / NOT EXISTS / IN planning (2026-12-13 semi/anti-join round; owner card \"Go, as planned\"). A correlated subquery is read ONCE per statement, only the inner columns it names when every name is alias-qualified, and its rows are bucketed on EVERY top-level AND term `inner = outer` (up to four), each part keyed by its trimmed upper-cased text and, when it parses, its number; an outer row is offered only its bucket and the full WHERE still decides each candidate, so a bucket may be a superset but never misses a match. EXISTS and NOT EXISTS stop at the first match; a correlated IN still reads every match. A NULL in either side's key never matches. Eleven SQLsel row sets are compared in order with an in-run SQLite oracle over two SANDBOX x64 tables with NULL-able key fields: a two-column key either way round, the FK-check shape with IS NOT NULL guards, an extra inner-only term, two numeric keys, an OR (not hashed), a correlated IN, a one-column key over duplicate parents, SET CASE ON, SELECT * inside EXISTS, an equality beside a cross-table inequality; text keys fold case and trim and number-looking text compares as a number. The validator pins every plan line. Self-erasing SANDBOX fixture; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselSemiAntiV1
     },
     {
         "SQLSEL_PREDICATES",
@@ -1712,7 +1721,7 @@ const RegressionGroup kRegressionGroups[] = {
      "INDEX_X32 INDEX_X64 X64_METRICS SQLSEL_BUFFER_VIS NULLASSERT VARCHARRESET",
      "x32/x64 index fixtures and SQL buffer fixtures; no child processes."},
     {"SQL_QUERY", "mode routing -> select -> joins -> equivalent execution paths",
-     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_TEXT_SEEK SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_COMMA_JOIN SQLSEL_SUBQUERY_FILTER SQLSEL_SUBQUERY_BOOL SQLSEL_DS_ROUND2 SQLSEL_WINDOW SQLSEL_SET_HASH SQLSEL_QUALIFIER EXPR_UNKNOWN_NAME SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
+     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_TEXT_SEEK SQLSEL_SEMI_ANTI SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_COMMA_JOIN SQLSEL_SUBQUERY_FILTER SQLSEL_SUBQUERY_BOOL SQLSEL_DS_ROUND2 SQLSEL_WINDOW SQLSEL_SET_HASH SQLSEL_QUALIFIER EXPR_UNKNOWN_NAME SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
      "SQL scripts create SANDBOX fixtures; SQLite oracle supplied by the engine."},
     {"SQL_DML", "SQL mutations -> transactions -> index maintenance -> read visibility",
      "SQLSEL_DML SQLSEL_BUFFER_VIS INDEX_X64 NULLASSERT",
@@ -3642,6 +3651,46 @@ bool validate_sqlsel_text_seek(const std::string& transcript)
     return true;
 }
 
+// Semi/anti-join round (2026-12-13): correlated EXISTS / NOT EXISTS / IN plans.
+bool validate_sqlsel_semi_anti(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 11> pairs{{
+        {"SA-S01", "SA-O01", false},  // NOT EXISTS, two-column key
+        {"SA-S02", "SA-O02", false},  // EXISTS, the key written the other way round
+        {"SA-S03", "SA-O03", false},  // FK-check shape: IS NOT NULL guards + NOT EXISTS
+        {"SA-S04", "SA-O04", false},  // an extra inner-only term
+        {"SA-S05", "SA-O05", false},  // two numeric keys
+        {"SA-S06", "SA-O06", false},  // an OR: not hashed
+        {"SA-S07", "SA-O07", false},  // a correlated IN reads every match
+        {"SA-S08", "SA-O08", false},  // NOT EXISTS, one key, duplicate parents
+        {"SA-S09", "SA-O09", false},  // SET CASE ON
+        {"SA-S10", "SA-O10", false},  // SELECT * inside EXISTS
+        {"SA-S11", "SA-O11", false},  // an equality beside a cross-table inequality
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_SEMI_ANTI", pairs)) return false;
+    struct Exact { const char* fragment; std::size_t count; };
+    static constexpr std::array<Exact, 7> lines{{
+        {"SQLSEL: correlated subquery read once -- 7 row(s), 2 column(s), hashed on 2 key(s), first match.", 5},
+        {"SQLSEL: correlated subquery read once -- 7 row(s), 3 column(s), hashed on 2 key(s), first match.", 2},
+        {"SQLSEL: correlated subquery read once -- 7 row(s), 2 column(s), not hashed, first match.", 1},
+        {"SQLSEL: correlated subquery read once -- 7 row(s), 2 column(s), hashed on 1 key(s).", 1},
+        {"SQLSEL: correlated subquery read once -- 7 row(s), 1 column(s), hashed on 1 key(s), first match.", 1},
+        {"SQLSEL: correlated subquery read once -- 7 row(s), 2 column(s), hashed on 1 key(s), first match.", 1},
+        {"SQLSEL: correlated subquery read once --", 11},
+    }};
+    for (const Exact& line : lines) {
+        const std::size_t got = transcript_count(transcript, line.fragment);
+        if (got != line.count) {
+            std::cout << "SQLSEL_SEMI_ANTI: FAIL -- expected " << line.count << " line(s) '"
+                      << line.fragment << "'; got " << got << ".\n";
+            return false;
+        }
+    }
+    std::cout << "SQLSEL_SEMI_ANTI: PASS -- 11/11 ordered row sets equal SQLite; 10 plans hashed "
+                 "(7 on two keys), 1 OR not hashed, 10 stop at the first match.\n";
+    return true;
+}
+
 // TPC-H gaps round A (2026-12-11): SQL predicate words and aggregate forms.
 bool validate_sqlsel_predicates(const std::string& transcript)
 {
@@ -4215,11 +4264,14 @@ bool validate_sqlsel_subqueries(const std::string& transcript)
         transcript, "SQLSEL: subquery evaluation count -- correlated=0, uncorrelated=1.");
     const std::size_t correlated_four = transcript_count(
         transcript, "SQLSEL: subquery evaluation count -- correlated=4, uncorrelated=0.");
+    // Relational division: 10 since the semi/anti-join round (2026-12-13),
+    // was 12 -- the outer NOT EXISTS now stops at the first course with no
+    // enrolment instead of evaluating the inner NOT EXISTS for every course.
     const std::size_t division_twelve = transcript_count(
-        transcript, "SQLSEL: subquery evaluation count -- correlated=12, uncorrelated=0.");
+        transcript, "SQLSEL: subquery evaluation count -- correlated=10, uncorrelated=0.");
     if (cached_once != 4 || correlated_four != 2 || division_twelve != 1) {
         std::cout << "SQLSEL SUBQUERY ORACLE: FAIL -- expected evaluation reports "
-                     "uncorrelated-once=4, correlated-four=2, division-twelve=1; got "
+                     "uncorrelated-once=4, correlated-four=2, division-ten=1; got "
                   << cached_once << '/' << correlated_four << '/' << division_twelve << ".\n";
         return false;
     }
@@ -4274,8 +4326,10 @@ bool validate_sqlsel_parallel(const std::string& transcript)
         kParLine, "COUNT(*)", "2370", "1 row(s) selected."}};
     static constexpr std::array<const char*, 4> t6_small{{
         kSmallDecline, "COUNT(*)", "5", "1 row(s) selected."}};
-    static constexpr std::array<const char*, 6> t7_subq{{
+    // The plan line since the semi/anti-join round (2026-12-13).
+    static constexpr std::array<const char*, 7> t7_subq{{
         kSubqDecline, kSmallDecline,
+        "SQLSEL: correlated subquery read once -- 5 row(s), 1 column(s), hashed on 1 key(s), first match.",
         "SQLSEL: subquery evaluation count -- correlated=2370, uncorrelated=0.",
         "COUNT(*)", "5", "1 row(s) selected."}};
 
@@ -7233,6 +7287,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_range_seek(transcript);
         case RegressionValidator::SqlselTextSeekV1:
             return validate_sqlsel_text_seek(transcript);
+        case RegressionValidator::SqlselSemiAntiV1:
+            return validate_sqlsel_semi_anti(transcript);
         case RegressionValidator::SqlselPredicatesV1:
             return validate_sqlsel_predicates(transcript);
         case RegressionValidator::SqlselJoinSubqueryV1:
