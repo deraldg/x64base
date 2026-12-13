@@ -372,3 +372,27 @@ connectors, one row in the website matrix (tag: manual), CMDHELPCHK picks up the
   LIST CAL listed 3 live events; `labtalk/proofs/runs/20261213_m365_s2_windows.txt` (redacted).
   It found a dropped connection during the device-code poll; the helper now resumes polling
   with the same code (up to 3 times, while the code is valid).
+
+## 12. Slice S3 as built (2026-12-13 PT)
+
+- Verbs: `M365 AUTH FOR <CAL|MAIL|FILES> ...` (one or more words, each adds its scope to
+  User.Read); `M365 LIST MAIL [TOP n]` (1 to 50, default 10); `M365 LIST FILES [PATH folder]`.
+- LIST MAIL: `GET /me/mailFolders/inbox/messages?$top=n&$select=receivedDateTime,from,subject,
+  isRead,hasAttachments&$orderby=receivedDateTime desc`. Change from section 5.1: the Inbox, not
+  `/me/messages`, which mixes Sent and Archive into "list mail". Headers only; no body or preview
+  is requested. Line: `* Sun 12-13 08:05  sender  subject  [attachment]` (`*` = unread; sender
+  name, else address).
+- LIST FILES: `GET /me/drive/root/children` or `/me/drive/root:/<path>:/children`, `$select=name,
+  size,lastModifiedDateTime,folder,file`, `$top=200`, next links followed up to 500 items, sorted
+  folders first then by name. PATH is the rest of the line (names may contain spaces; outer quotes
+  and slashes are dropped), each name percent-encoded. Refused: `.` or `..`, a name ending in a
+  space or dot, control characters, and `\ : * ? " < > |` (OneDrive's own forbidden set).
+- Consent hint is now table-driven: a silent acquire that needs interaction names the verb's
+  permission and the matching `M365 AUTH FOR <word>`.
+- Test server: `fake_graph.py` gained an Inbox, OneDrive folders (two-page root, a spaced path,
+  a 403 folder, a folder whose next link points off-host) and `FAKE_M365_DENY_SCOPES` for the
+  consent hint. This also covers the two S2 paths that were only code-reviewed (403 and the
+  off-base next link).
+- Proof: `labtalk/proofs/runs/20261213_m365_s3_cloud.txt` (Linux, fake Graph). Live check on
+  Grimwood next. School accounts: ON HOLD until the owner has the school's permission to try one;
+  Mail.Read and Files.Read are expected to need the school admin's approval (section 10).

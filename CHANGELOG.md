@@ -35,6 +35,12 @@ bundles, `SET INDEXTXN` ON by default, and the entries below.
   permission. If the connection drops while `M365 AUTH` waits for the sign-in
   code, the helper keeps waiting with the same code (up to 3 retries).
   (AIF-199 S2.)
+- `M365 LIST MAIL [TOP n]` and `M365 LIST FILES [PATH folder]`
+  (experimental, read-only): the newest Inbox messages (headers only, 10 by
+  default, up to 50; bodies are never fetched) and one OneDrive folder
+  (folders first, up to 500 items). Grant each permission once with
+  `M365 AUTH FOR MAIL` (Mail.Read) or `M365 AUTH FOR FILES` (Files.Read);
+  `FOR` takes several words, e.g. `M365 AUTH FOR CAL MAIL FILES`. (AIF-199 S3.)
 - `CANVAS` (experimental, DEVELOPMENT build; slice C1): the local verbs of a
   read-only Canvas LMS connector. `USAGE`, `STATUS`, `SITE`, `TOKEN SET/CLEAR`
   (no-echo prompt, then the token's expiry date), `ENDPOINTS` (the GET calls
