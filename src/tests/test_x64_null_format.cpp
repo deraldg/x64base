@@ -255,11 +255,13 @@ int main()
         const bool r = refused(p, why);
         check(r, std::string("D refuses: ") + name + (r ? "  [" + why + "]" : ""));
     };
+    // The header is little-endian on every host (AIF-186 M-b): a host-order
+    // memcpy here tampered the wrong byte on s390x, found by the first R1 run.
     auto put32 = [](std::vector<unsigned char>& b, std::size_t at, std::uint32_t v) {
-        std::memcpy(b.data() + at, &v, 4);
+        xbase::le::store_u32(b.data() + at, v);
     };
     auto get32 = [](const std::vector<unsigned char>& b, std::size_t at) {
-        std::uint32_t v; std::memcpy(&v, b.data() + at, 4); return v;
+        return xbase::le::load_u32(b.data() + at);
     };
     const std::size_t w_at = ext0 + offsetof(LargeHeaderExtension, null_bitmap_bytes);
     const std::size_t f_at = ext0 + offsetof(LargeHeaderExtension, table_flags);
