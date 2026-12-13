@@ -15,6 +15,17 @@ or `BUILDLMDB YES` on each table you indexed yourself. A fresh install builds
 its indexes on first run and needs nothing more. An index copied from a
 different kind of machine is refused the same way; rebuild it where it runs.
 
+## WEB needs the network switches (next release; not yet tagged)
+
+Breaking change: `WEB GET`, `WEB HEAD` and `WEB FETCH` now stop with
+`network is off -- set DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1`
+unless both variables are set, the same rule every other network command
+already follows. Set both in the shell before starting DotTalk++ if a script
+of yours uses them. `WEB OPEN` and the named pages (`WEB DEFAULT`, `WEB RETRO`)
+still open the browser without them. Also new: an HTTP error shows the
+server's error text, `WEB HEAD` lists the response headers, and `WEB FETCH`
+leaves no file behind when the server answers with an error.
+
 ## Upgrading from beta 1.c
 
 LMDB index environments now record a key format, and numeric keys sort in
