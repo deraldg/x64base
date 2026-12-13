@@ -43,6 +43,7 @@ struct Provider {
     const wchar_t* dpapi_desc;  // L"x64base moodle token": DPAPI description
     const char* product;        // "Moodle": the LMS name in prompts and hints
     bool asks_expiry = false;   // TOKEN SET also asks the token's expiry date (Canvas, ruling CV-d)
+    const char* free_verbs = "USAGE, STATUS and OUTBOX";   // named in the identity refusal
 };
 
 // --- text -------------------------------------------------------------------
@@ -134,6 +135,48 @@ std::string jbool(const nlohmann::json& o, const char* key);   // "T", "F" or ""
 // Strips HTML tags, collapses white space, decodes the common entities, cuts
 // to max_len.
 std::string plain(const std::string& html, std::size_t max_len);
+
+// ISO 8601 ("2026-12-20T07:59:00Z", "...+02:00", fractions ignored) -> stamp
+// in UTC; "" when null, missing or unreadable.
+std::string iso_to_stamp(const std::string& iso);
+std::string jiso(const nlohmann::json& o, const char* key);
+// A number (or numeric string) as plain text for an N field; "" when null.
+std::string jnum(const nlohmann::json& o, const char* key);
+
+// --- REST reads: Bearer token, paging, throttling (doc section 6) ----------------------
+// Used by CANVAS first; vendor-neutral (Link header, Retry-After, 429).
+constexpr int kMaxPages = 100;          // per verb call; the rest is reported, not read
+constexpr int kPerPage = 100;
+constexpr int kMaxThrottleTries = 4;    // waits before giving up on 429 / 403 throttle
+
+struct RestStats {
+    int requests = 0;       // HTTP requests sent (pages + retries)
+    int pages = 0;          // 2xx pages read
+    int retries = 0;        // throttle waits
+    int status = 0;         // last HTTP status (0 = not sent)
+    bool capped = false;    // stopped at kMaxPages with more to read
+    std::string cost;       // last X-Request-Cost
+    std::string remaining;  // last X-Rate-Limit-Remaining
+};
+
+// The URL a Link header gives for `rel` ("next"), or "".
+std::string link_rel(const std::string& link_header, const std::string& rel);
+// Scheme, host and port of `url` equal the site's. The token only ever goes
+// to the configured site: a Link or redirect elsewhere is refused.
+bool same_origin(const Site& s, const std::string& url, std::string& err);
+
+// Turns an HTTP error into words: the server's errors[].message or message
+// (redacted), plus `hint` when the caller has one for this status.
+using RestHint = std::function<std::string(int status, const std::string& message)>;
+
+// GET site.url + path_and_query (per_page added when absent), then every
+// rel="next" page on the same origin, up to kMaxPages. JSON arrays are
+// appended element by element to `items`; a JSON object is appended whole.
+// Redirects are not followed (a 3xx is an error naming where it pointed).
+// The token travels only in the Authorization header.
+bool rest_get_all(const Site& s, const std::string& token, const std::string& path_and_query,
+                  std::vector<nlohmann::json>& items, RestStats& st, std::string& err,
+                  const RestHint& hint = {});
 
 // --- shared local verbs ------------------------------------------------------------------
 // The LabTalk LMS outbox (local only).

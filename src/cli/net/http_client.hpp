@@ -46,6 +46,10 @@ struct HttpRequest {
     std::string body;                 // sent when non-empty
     std::string content_type;         // Content-Type for body, when non-empty
     unsigned timeout_ms = 30000;      // per-request: connect, send and receive
+    // false: a 3xx comes back as the response (status + Location) instead of
+    // being followed. Callers that send a token set it, so a redirect can
+    // never carry the token to another host (AIF-198 C2).
+    bool follow_redirects = true;
 };
 
 struct HttpResponse {
