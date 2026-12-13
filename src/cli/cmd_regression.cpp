@@ -207,6 +207,7 @@ enum class RegressionValidator {
     SqlselRangeSeekV1,
     SqlselTextSeekV1,
     SqlselSemiAntiV1,
+    SqlselJoinKeyreadV1,
     SqlselPredicatesV1,
     SqlselJoinSubqueryV1,
     SqlselDerivedV1,
@@ -377,7 +378,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 133> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 134> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -972,6 +973,14 @@ constexpr std::array<RegressionSpec, 133> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::SqlselSemiAntiV1
+    },
+    {
+        "SQLSEL_JOIN_KEYREAD",
+        "sqlsel_join_keyread_regression.dts",
+        "Multi-join sources read by key (2026-12-13 TPC-E round 4; owner card \"Go, as planned\"). In a join of three or more sources, a stored table of 2,000 or more rows is read through its own single-field self-maintaining CDX/LMDB tag instead of in full when a top-level WHERE AND equality (or the ON of an INNER stage) ties that field to a source read before it and the fewest distinct non-NULL keys over such ties is at most 1,000 (and at most a quarter of the rows): each key is sought, the record numbers are read in ascending order, and the full ON and WHERE still decide every joined row. A source's own pushed-down WHERE terms use the WHERE seek first. Read in full instead: the optional side of a LEFT/RIGHT/FULL join, more than 1,000 keys, a number-looking character key (SQLSEL compares '12' and '0012' as numbers), a character tag holding a leading-space key, a table with a change staged in the open transaction, SET INDEXTXN OFF. Eleven SQLsel row sets are compared in order with an in-run SQLite oracle over three SANDBOX x64 tables (2,400 trades, 2,400 history rows with a NULL key, 5 symbols): a derived driver of 5 ids, a chain of two key reads, duplicate keys, a NULL key skipped, a character key case-folded, the LEFT JOIN optional side, more than 1,000 keys, a number-looking key, SET CASE ON narrowed by the WHERE, a staged change then ROLLBACK. The validator pins every read-by-key and read-by-WHERE-seek line. Needs an LMDB build. Self-erasing SANDBOX fixture; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselJoinKeyreadV1
     },
     {
         "SQLSEL_PREDICATES",
@@ -1721,7 +1730,7 @@ const RegressionGroup kRegressionGroups[] = {
      "INDEX_X32 INDEX_X64 X64_METRICS SQLSEL_BUFFER_VIS NULLASSERT VARCHARRESET",
      "x32/x64 index fixtures and SQL buffer fixtures; no child processes."},
     {"SQL_QUERY", "mode routing -> select -> joins -> equivalent execution paths",
-     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_TEXT_SEEK SQLSEL_SEMI_ANTI SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_COMMA_JOIN SQLSEL_SUBQUERY_FILTER SQLSEL_SUBQUERY_BOOL SQLSEL_DS_ROUND2 SQLSEL_WINDOW SQLSEL_SET_HASH SQLSEL_QUALIFIER EXPR_UNKNOWN_NAME SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
+     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_TEXT_SEEK SQLSEL_SEMI_ANTI SQLSEL_JOIN_KEYREAD SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_COMMA_JOIN SQLSEL_SUBQUERY_FILTER SQLSEL_SUBQUERY_BOOL SQLSEL_DS_ROUND2 SQLSEL_WINDOW SQLSEL_SET_HASH SQLSEL_QUALIFIER EXPR_UNKNOWN_NAME SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
      "SQL scripts create SANDBOX fixtures; SQLite oracle supplied by the engine."},
     {"SQL_DML", "SQL mutations -> transactions -> index maintenance -> read visibility",
      "SQLSEL_DML SQLSEL_BUFFER_VIS INDEX_X64 NULLASSERT",
@@ -3688,6 +3697,50 @@ bool validate_sqlsel_semi_anti(const std::string& transcript)
     }
     std::cout << "SQLSEL_SEMI_ANTI: PASS -- 11/11 ordered row sets equal SQLite; 10 plans hashed "
                  "(7 on two keys), 1 OR not hashed, 10 stop at the first match.\n";
+    return true;
+}
+
+// TPC-E round 4 (2026-12-13): multi-join sources read by key.
+bool validate_sqlsel_join_keyread(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 11> pairs{{
+        {"KR-S01", "KR-O01", false},  // derived driver of 5 ids, chain of two key reads
+        {"KR-S02", "KR-O02", false},  // WHERE seek, then a key read
+        {"KR-S03", "KR-O03", false},  // INNER JOIN ON, duplicate history keys
+        {"KR-S04", "KR-O04", false},  // LEFT JOIN: optional side read in full
+        {"KR-S05", "KR-O05", false},  // more than 1,000 keys: read in full
+        {"KR-S06", "KR-O06", false},  // character key, case folded
+        {"KR-S07", "KR-O07", false},  // number-looking character key: read in full
+        {"KR-S08", "KR-O08", false},  // a NULL driver key is skipped
+        {"KR-S09", "KR-O09", false},  // SET CASE ON
+        {"KR-S10", "KR-O10", false},  // staged change: that table read in full
+        {"KR-S11", "KR-O11", false},  // after ROLLBACK
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_JOIN_KEYREAD", pairs)) return false;
+    struct Exact { const char* fragment; std::size_t count; };
+    static constexpr std::array<Exact, 11> lines{{
+        {"SQLSEL: join source read by key -- t (tag TID): 5 key(s) from d, 5 of 2400 row(s);", 2},
+        {"SQLSEL: join source read by key -- h (tag TID): 5 key(s) from t, 10 of 2400 row(s);", 2},
+        {"SQLSEL: join source read by key -- h (tag TID): 60 key(s) from t, 60 of 2400 row(s);", 2},
+        {"SQLSEL: join source read by key -- t (tag SYM): 1 key(s) from s, 480 of 2400 row(s);", 2},
+        {"SQLSEL: join source read by key -- h (tag TID): 480 key(s) from t, 480 of 2400 row(s);", 2},
+        {"SQLSEL: join source read by key -- t (tag TID): 2 key(s) from h, 2 of 2400 row(s);", 1},
+        {"SQLSEL: join source read by key --", 11},
+        {"SQLSEL: join source read by WHERE seek -- t (tag=ACCT, key=5): 60 of 2400 row(s).", 1},
+        {"SQLSEL: join source read by WHERE seek -- t (tag=ACCT, key=6): 60 of 2400 row(s).", 1},
+        {"SQLSEL: join source read by WHERE seek -- t (tag=ACCT, key=7): 60 of 2400 row(s).", 1},
+        {"SQLSEL: join source read by WHERE seek --", 3},
+    }};
+    for (const Exact& line : lines) {
+        const std::size_t got = transcript_count(transcript, line.fragment);
+        if (got != line.count) {
+            std::cout << "SQLSEL_JOIN_KEYREAD: FAIL -- expected " << line.count << " line(s) '"
+                      << line.fragment << "'; got " << got << ".\n";
+            return false;
+        }
+    }
+    std::cout << "SQLSEL_JOIN_KEYREAD: PASS -- 11/11 ordered row sets equal SQLite; 11 sources "
+                 "read by key, 3 by WHERE seek, the rest in full.\n";
     return true;
 }
 
@@ -7289,6 +7342,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_text_seek(transcript);
         case RegressionValidator::SqlselSemiAntiV1:
             return validate_sqlsel_semi_anti(transcript);
+        case RegressionValidator::SqlselJoinKeyreadV1:
+            return validate_sqlsel_join_keyread(transcript);
         case RegressionValidator::SqlselPredicatesV1:
             return validate_sqlsel_predicates(transcript);
         case RegressionValidator::SqlselJoinSubqueryV1:
