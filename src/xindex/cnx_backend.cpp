@@ -1033,12 +1033,26 @@ const char* CnxBackend::engineName() const noexcept
 // read-only session pays nothing for the choice.
 void CnxBackend::latch_engine_()
 {
-    const bool want = engine::get() == engine::IndexEngine::Bptree;
+    const bool want = engine_pin_ >= 0
+        ? engine_pin_ == 1
+        : engine::get() == engine::IndexEngine::Bptree;
     if (engine_bptree_ && !want) {
         sync_payloads_();
         drop_trees_();
     }
     engine_bptree_ = want;
+}
+
+void CnxBackend::pinEngine(bool bptree)
+{
+    engine_pin_ = bptree ? 1 : 0;
+    latch_engine_();
+}
+
+void CnxBackend::unpinEngine()
+{
+    engine_pin_ = -1;
+    latch_engine_();
 }
 
 bool CnxBackend::prepareEngine()

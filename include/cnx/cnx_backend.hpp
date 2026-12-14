@@ -119,6 +119,16 @@ public:
     // "BPTREE". Diagnostics and regressions read this.
     const char* engineName() const noexcept;
 
+    // Ruling B-j (owner 2026-12-13): a DTSCHEMA 4 posture records each CNX
+    // area's engine as `engine=` on its AREA line, and WORKSPACE LOAD pins
+    // that area to it. The pin is OWNED by the area's IndexManager (it must
+    // outlive this backend: SET ORDER reopens it), which calls pinEngine on
+    // every backend it opens for the pinned container. While pinned, every
+    // attach latches the pinned engine instead of the session setting.
+    void pinEngine(bool bptree);
+    void unpinEngine();
+    bool enginePinned() const noexcept { return engine_pin_ >= 0; }
+
     // INDEXBENCH (ruling B-k). Under BPTREE, build the active tag's session
     // tree now instead of at the first edit, so a benchmark can time "build"
     // honestly. No-op under SORTED. False when the tree could not be built.
@@ -190,6 +200,7 @@ private:
     std::set<std::string> dirty_tags_{};
 
     bool engine_bptree_{false};
+    int  engine_pin_{-1};        // B-j: -1 none, 0 SORTED, 1 BPTREE
     mutable std::map<std::string, std::unique_ptr<TagTree>> trees_{};
 
 private:

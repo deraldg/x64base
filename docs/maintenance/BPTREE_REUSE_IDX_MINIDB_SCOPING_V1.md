@@ -340,3 +340,35 @@ would need a new container or posture version, and M-B waits for benchmarks.
   4. The tree loses SEEK and BUILD for the reasons its notes give (the flat
   refresh, one-by-one inserts). Those are the next improvements: a tree-direct
   SEEK and BPTBULK.
+
+## 10. B-j as built: the engine recorded in DTSCHEMA 4 (2026-12-14 PT)
+
+- Rulings: B-j "yes but only where more than one engine is possible"; card
+  "CNX areas, always"; absent = SORTED. Owner "do it" (2026-12-13 PT), built on
+  development after DTSCHEMA 4 PR 2 (PRs 171, 172).
+- Save (src/cli/cmd_workspace.cpp): every AREA line whose indextype is CNX ends
+  `| engine=SORTED` or `| engine=BPTREE`, the engine THAT AREA's backend runs,
+  not the session setting. No other index type gets the field, since none has
+  a choice.
+- Load: `engine=` pins that area. The pin is held by the area's IndexManager
+  (`pinCnxEngine`), not the CnxBackend, because SET ORDER closes and reopens
+  the backend on every tag change; each openCnx of the same container
+  re-applies it, a different container clears it, and it dies with the table.
+  A CNX AREA line with no `engine=` (every file written before B-j) pins
+  SORTED. An unknown word warns and leaves the area to the session setting.
+- Seeing it: bare `SET INDEXENGINE` adds `INDEXENGINE AREA: <engine>` for the
+  current area, with `(pinned by WORKSPACE LOAD)` when pinned. LOAD echoes
+  `ENGINE: AREA n (slot s) pinned <engine>`.
+- Spec DTSCHEMA_ENGINE (DtschemaEngineV1, array 142): three saved files read
+  from disk, six fenced INDEXENGINE readings, the QUICKSORT warning, and two
+  value markers. Mutation-checked on Linux: taking the pin re-apply out of
+  openCnx turns P1-REORDERED and dte_pinned red.
+- Linux g++ 13 (cloud): DTSCHEMA_ENGINE, DTSCHEMA_WRITE, DTSCHEMA_READ,
+  CNXENGINE, CNX_ADDTAG, CNX_SEEK, CNX_VDISK, IDXORACLE and INDEXBENCH PASS;
+  curated suite 24 passed of 39, the same count as the unchanged base (the 15
+  are cloud fixtures).
+- Found, not fixed (predates B-j): a RAM (VDISK) posture does not re-attach
+  its CNX on WORKSPACE LOAD at all, because attach_workspace_index checks the
+  path with std::filesystem, which cannot see the in-process RAM disk. The
+  order comes back only at the next SET ORDER. That is why the spec runs on
+  disk.

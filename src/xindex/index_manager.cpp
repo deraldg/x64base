@@ -360,6 +360,7 @@ bool IndexManager::openCnx(const std::string& cnx_path,
     // in cmd_setindex.cpp and cmd_setorder.cpp are untouched by this change.
     backend_ = std::move(b);
     container_path_ = cnx_path;
+    apply_engine_pin_();   // B-j: before setTag, so the attach latches the pin
 
     // recCount64(), NOT recCount(). recCount() returns int32_t (xbase.hpp:274,
     // whose own comment defers to recCount64() as "the authoritative value"),
@@ -383,6 +384,48 @@ bool IndexManager::openCnx(const std::string& cnx_path,
         if (!setTag(tag_upper, err)) return false;
     }
     return true;
+}
+
+namespace {
+bool same_container_path_(const std::string& a, const std::string& b)
+{
+    if (a == b) return true;
+    namespace fs = std::filesystem;
+    std::error_code ea, eb;
+    const fs::path pa = fs::weakly_canonical(fs::path(a), ea);
+    const fs::path pb = fs::weakly_canonical(fs::path(b), eb);
+    if (ea || eb) return fs::path(a).lexically_normal() == fs::path(b).lexically_normal();
+#ifdef _WIN32
+    std::string sa = pa.generic_string(), sb = pb.generic_string();
+    if (sa.size() != sb.size()) return false;
+    for (std::size_t i = 0; i < sa.size(); ++i)
+        if (std::tolower(static_cast<unsigned char>(sa[i])) !=
+            std::tolower(static_cast<unsigned char>(sb[i]))) return false;
+    return true;
+#else
+    return pa == pb;
+#endif
+}
+} // namespace
+
+void IndexManager::pinCnxEngine(const std::string& cnx_path, bool bptree)
+{
+    pin_path_ = cnx_path;
+    pin_engine_ = bptree ? 1 : 0;
+    apply_engine_pin_();
+}
+
+void IndexManager::apply_engine_pin_()
+{
+    if (pin_engine_ < 0) return;
+    auto* cnx = dynamic_cast<CnxBackend*>(backend_.get());
+    if (!cnx) return;
+    if (!same_container_path_(pin_path_, container_path_)) {
+        pin_engine_ = -1;          // another container: the pin was not for it
+        pin_path_.clear();
+        return;
+    }
+    cnx->pinEngine(pin_engine_ == 1);
 }
 
 bool IndexManager::setTag(const std::string& tag_upper, std::string* err) {
