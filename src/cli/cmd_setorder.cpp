@@ -17,7 +17,7 @@
 //   SET ORDER <tag>
 //   SET ORDER TAG <tag>
 //   SET ORDER TAG <tag> IN <alias>
-//   SET ORDER <container> <tag> [ASC|DESC|ASCEND|DESCEND|--asc|--desc]
+//   SET ORDER <container> <tag> [ASC|DESC|ASCEND|DESCEND|ASCENDING|DESCENDING|--asc|--desc]
 //
 // Notes:
 // - For bare tag forms, an already-attached compatible container is preferred.
@@ -203,17 +203,21 @@ static inline bool looks_absolute(const std::string& s) {
 
 static bool is_direction_token(const std::string& s) {
     const std::string u = up_copy(s);
+    // ASCENDING / DESCENDING (owner 2026-12-14 PT): they were not direction
+    // words, so SET ORDER TAG X DESCENDING silently stayed ascending. INDEX ON
+    // and LIST LMDB already took DESCENDING.
     return u == "ASC" || u == "DESC" || u == "ASCEND" || u == "DESCEND" ||
+           u == "ASCENDING" || u == "DESCENDING" ||
            u == "--ASC" || u == "--DESC";
 }
 
 static bool parse_direction_token(const std::string& s, bool& ascending) {
     const std::string u = up_copy(s);
-    if (u == "ASC" || u == "ASCEND" || u == "--ASC") {
+    if (u == "ASC" || u == "ASCEND" || u == "ASCENDING" || u == "--ASC") {
         ascending = true;
         return true;
     }
-    if (u == "DESC" || u == "DESCEND" || u == "--DESC") {
+    if (u == "DESC" || u == "DESCEND" || u == "DESCENDING" || u == "--DESC") {
         ascending = false;
         return true;
     }
