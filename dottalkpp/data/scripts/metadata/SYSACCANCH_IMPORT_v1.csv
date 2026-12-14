@@ -116,3 +116,5 @@ acc.20261209.golden-bytes-before-a-mainframe-port,tag,ccode,aif186-m1-baseline,T
 acc.20261210.ask-the-manual-on-this-machine-only,commit,ccode,72ac7c8c4,T,
 acc.20261210.the-news-page-was-not-on-the-matrix,commit,ccode,614fc99d5,T,
 acc.20261210.the-news-page-was-not-on-the-matrix,commit,site,681d316cb,T,
+acc.20261213.the-site-shows-what-runs-and-the-manual-gets,commit,ccode,15d2af622,T,
+acc.20261213.the-site-shows-what-runs-and-the-manual-gets,commit,ccode,0b66c6d21,T,

@@ -451,38 +451,61 @@ def gen_diagrams(ctx):
     return "\n".join(lines)
 
 
+def _glossary_text(v):
+    """One glossary value as safe GFM prose: a <placeholder> would be raw HTML to pandoc."""
+    return " ".join((v or "").split()).replace("<", "&lt;").replace(">", "&gt;")
+
+
 def gen_glossary(ctx):
+    """MAN-BM-GLOSSARY, built from the two maintained vocabulary sources.
+
+    The same reader as the website's Vocabulary Index (tools/fullstack_docs/glossary_sync.py
+    load), so the manual and the site list the same terms; test_glossary_backmatter.py
+    holds them to that. Coined house terms come first, with their homes; then the
+    product terms, with the per-audience notes. Built 2026-12-13 on owner card ("Build
+    it, move the 7 terms in"): this replaced a stub of eight hand-written definitions,
+    now rows of glossary_master_v0.csv, and forty command names awaiting definitions,
+    which the Command Reference already covers.
+    """
+    sys.path.insert(0, os.path.join(ROOT, "tools", "fullstack_docs"))
+    try:
+        import glossary_sync
+    finally:
+        sys.path.pop(0)
+    data = glossary_sync.load(Path(ROOT))
+    coined, product = glossary_sync.term_names(data)
+    ctx["glossary_terms"] = coined + product
+    t = _glossary_text
     lines = ["## Glossary", ""]
     lines.append(
-        "> **Review candidate** — terms harvested from command/function names and "
-        "section headings; definitions are pending maintainer review (`candidate` "
-        "mode). Note: the DotTalk++ `GLOSSARY` *command* is documented in the "
-        "Command Reference, distinct from this back-matter glossary."
-    )
-    terms = set()
-    for n in ctx.get("command_names", []):
-        terms.add(n.upper())
-    for n in ctx.get("function_names", []):
-        terms.add(n.upper())
-    curated = {
-        "CDX": "Compound index file (multiple ordered tags).",
-        "LMDB": "Lightning Memory-Mapped Database backend used for index/order acceleration.",
-        "DBF": "dBASE-family table file; x64base uses a 64-bit-widened variant (DBF_64).",
-        "FPT": "Memo (variable-length field) file paired with a DBF; x64base uses FPT64.",
-        "WAL": "Write-ahead log providing durability for buffered mutations.",
-        "RECNO": "Record number; x64base widens record addressing to 64-bit (RECNO64).",
-        "SelfDoc": "The report-only documentation-generation subsystem.",
-        "MDO": "Master Documentation Organizer — lane/section/promotion structure.",
-    }
-    lines += ["", "| Term | Definition |", "| --- | --- |"]
-    for t in sorted(curated):
-        lines.append("| **%s** | %s |" % (t, curated[t]))
-    # a bounded sample of harvested terms as review candidates
-    sample = sorted(t for t in terms if t not in curated)[:40]
-    for t in sample:
-        lines.append("| `%s` | _definition — review_ |" % t)
-    if len(terms) > 40:
-        lines.append("| … | _%d further harvested terms pending review_ |" % (len(terms) - 40))
+        "> Generated from `%s` (coined house terms) and `%s` (product terms) by the "
+        "same reader that builds the website's Vocabulary Index, so the two list the "
+        "same %d terms. The DotTalk++ `GLOSSARY` *command* is a different thing, "
+        "documented in the Command Reference." % (glossary_sync.GLOSSARY,
+                                                  glossary_sync.TERMS_CSV, len(coined) + len(product)))
+    lines += ["", "### Coined house terms", ""]
+    lines.append("Terms this project minted for its own practice. Each names its home, "
+                 "where the definition lives.")
+    cur = None
+    for section, term, gloss, home in data["coined"]:
+        if section != cur:
+            cur = section
+            lines += ["", "**%s**" % t(section), ""]
+        g = t(gloss)
+        entry = "- **%s** -- %s%s" % (t(term), g, "" if g.endswith((".", "?", "!")) else ".")
+        if home:
+            entry += " *Home:* %s" % t(home)
+        lines.append(entry)
+    lines += ["", "### Product terms", ""]
+    lines.append("What a word means for a reader, with notes for students, users and "
+                 "developers.")
+    lines.append("")
+    for r in data["terms"]:
+        lines.append("- **%s** -- %s" % (t(r.get("canonical_term")), t(r.get("short_definition"))))
+        for label, key in (("Student", "student_note"), ("User", "user_note"),
+                           ("Developer", "developer_note")):
+            if (r.get(key) or "").strip():
+                lines.append("    - *%s:* %s" % (label, t(r.get(key))))
     return "\n".join(lines)
 
 
