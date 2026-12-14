@@ -9,15 +9,21 @@ config/nav.ts (primaryNav, moreNav, localOnlyNav) and every href on the home pag
   1. the website section matrix  tools/fullstack_docs/website_section_matrix_v1.csv
      (column `route`), and
   2. the manual anchor map       docs/manuals/anchors/manual_generation_anchor_map_v1.csv
-     (an `evidence_paths` entry x64base-site/content/<route>.mdx).
+     (an `evidence_paths` entry x64base-site/content/<route>.mdx, or
+     x64base-site/app/<route>/page.tsx for a page written as code).
 
 A route found in either is TRACED; one found in neither is UNMATCHED. External links and
 static artifacts under public/ (such as /AI/index.html) are listed apart, as EXTERNAL or
 STATIC, since neither has a content page to trace. Report mode: the exit code is 0 unless
 the inputs cannot be read (2). A later run may make UNMATCHED fail.
 
+--route ROUTE (repeatable) adds a page that is not a menu item or home-page link, so a
+new or changed content page can be checked the same way (source "route"). Added
+2026-12-14 for /docs/labtalk/lms-connectors, which is reached from the LabTalk overview.
+
 Reads only. Usage:
     python tools/fullstack_docs/website_trace_check.py --site-root <x64base-site> [--json OUT]
+        [--route /docs/labtalk/lms-connectors ...]
 """
 
 from __future__ import annotations
@@ -56,7 +62,10 @@ def load_anchors() -> dict[str, list[str]]:
     with ANCHORS.open(encoding="utf-8", newline="") as f:
         for r in csv.DictReader(f):
             for p in (r.get("evidence_paths") or "").split(";"):
-                m = re.match(r"\s*x64base-site/content/(.+?)\.mdx\s*$", p)
+                # a content page, or (added 2026-12-14) a page written as code,
+                # x64base-site/app/<route>/page.tsx, such as /schemas
+                m = (re.match(r"\s*x64base-site/content/(.+?)\.mdx\s*$", p)
+                     or re.match(r"\s*x64base-site/app/(.+?)/page\.tsx\s*$", p))
                 if m:
                     route = norm(re.sub(r"/index$", "", m.group(1)))
                     out.setdefault(route, []).append(r["anchor_id"])
@@ -101,10 +110,14 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--site-root", required=True, help="the x64base-site checkout")
     ap.add_argument("--json", default="", help="write the rows as JSON here")
+    ap.add_argument("--route", action="append", default=[],
+                    help="also trace this route (repeatable), e.g. a page reached only "
+                         "from another page")
     a = ap.parse_args(argv)
     site = Path(a.site_root)
     try:
         matrix, anchors, rows = load_matrix(), load_anchors(), entries(site)
+        rows += [{"source": "route", "label": "", "href": r} for r in a.route]
     except OSError as e:
         print(f"website-trace: could not read inputs: {e}", file=sys.stderr)
         return 2
@@ -117,6 +130,8 @@ def main(argv=None) -> int:
     for r in out:
         if r["status"] == "UNMATCHED":
             print(f"  [UNMATCHED] {r['source']:18s} {r['label'] or '-':28s} {r['href']}")
+        elif r["source"] == "route":
+            print(f"  [{r['status']}] route {r['href']}: {r['trace']}")
     if a.json:
         Path(a.json).write_text(json.dumps({"counts": counts, "rows": out}, indent=2),
                                 encoding="utf-8")

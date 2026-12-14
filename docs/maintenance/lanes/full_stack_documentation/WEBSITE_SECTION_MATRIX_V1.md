@@ -9,12 +9,12 @@ Owner ruling 2026-12-07: every page and every section is categorized as static
 or dynamic, and as updated manually, automatically, or by AI, so each full-stack
 run knows what to update and why (AIF-033 M2).
 
-Rows: 1090 (175 pages, 915 sections).
+Rows: 1098 (176 pages, 922 sections).
 
 | content_kind | manual | automatic | ai |
 | --- | ---: | ---: | ---: |
 | static | 101 | 0 | 0 |
-| dynamic | 602 | 93 | 294 |
+| dynamic | 611 | 93 | 293 |
 
 ## Pages
 
@@ -53,12 +53,12 @@ Rows: 1090 (175 pages, 915 sections).
 | [docs/dev/onboarding-guide](https://x64base.com/docs/dev/onboarding-guide/) | maintained | dynamic | manual | 2 | CONTRIBUTING.md; docs/manuals/developer/dev/dev-17-contributor-rules.md |
 | [docs/dev/project-truth](https://x64base.com/docs/dev/project-truth/) | maintained_current | dynamic | manual | 6 | docs/manuals/developer/dev/dev-00-evidence-rules.md; docs/manuals/developer/dev/dev-01-project-identity.md |
 | [docs/dev/public-site-architecture](https://x64base.com/docs/dev/public-site-architecture/) | maintained | dynamic | manual | 3 | docs/contracts/WEBSITE_SELFDOC_PUBLICATION_CONTRACT_V1.md |
-| [docs/dev/recursive-co-development](https://x64base.com/docs/dev/recursive-co-development/) | maintained | dynamic | manual | 13 | labtalk/docs/co-development/recursive_coproject_model_v1.md |
+| [docs/dev/recursive-co-development](https://x64base.com/docs/dev/recursive-co-development/) | maintained | dynamic | manual | 12 | labtalk/docs/co-development/recursive_coproject_model_v1.md |
 | [docs/dev/roadmap](https://x64base.com/docs/dev/roadmap/) | maintained_current | dynamic | manual | 5 | generated-reviewed from lanes/intake **(confirm: derived vs reported)** |
 | [docs/dev/selfdoc-feed-pipeline](https://x64base.com/docs/dev/selfdoc-feed-pipeline/) | maintained | dynamic | manual | 10 | docs/manuals/developer/generated/x64base_engine_feature_crosswalk_manual_section_v1.md; labtalk/reports/selfdoc/x64base_engine_feature_crosswalk_v1.csv; labtalk/reports/selfdoc/x64base_engine_feature_crosswalk_v1.md |
 | [docs/dev/selfdoc-website-publication](https://x64base.com/docs/dev/selfdoc-website-publication/) | maintained | dynamic | manual | 11 | docs/contracts/WEBSITE_SELFDOC_PUBLICATION_CONTRACT_V1.md |
 | [docs/dev/site-improvement-plan](https://x64base.com/docs/dev/site-improvement-plan/) | maintained | dynamic | manual | 9 | docs/maintenance/lanes/full_stack_documentation/WEBSITE_SECTION_MATRIX_V1.md |
-| [docs/dev/third-party-acknowledgements](https://x64base.com/docs/dev/third-party-acknowledgements/) | maintained | dynamic | manual | 6 | vcpkg.json; docs/ai-friendly/GNUCOBOL_ACKNOWLEDGEMENT_AND_TOOLCHAIN_V1.md |
+| [docs/dev/third-party-acknowledgements](https://x64base.com/docs/dev/third-party-acknowledgements/) | maintained | dynamic | manual | 7 | vcpkg.json; docs/ai-friendly/GNUCOBOL_ACKNOWLEDGEMENT_AND_TOOLCHAIN_V1.md |
 | [docs/dev/website-documentation-matrix](https://x64base.com/docs/dev/website-documentation-matrix/) | maintained_current | dynamic | manual | 20 | site:public/artifacts/documentation-progress-v1.json; site:public/artifacts/website-section-matrix-v1.json |
 | [docs/dottalk/command-catalog](https://x64base.com/docs/dottalk/command-catalog/) | generated | dynamic | automatic | 2 | generator: tools/fullstack_docs/command_catalog_sync.py; shell_commands.cpp + @dottalk.usage |
 | [docs/dottalk/command-families](https://x64base.com/docs/dottalk/command-families/) | generated | dynamic | automatic | 8 | generator: tools/fullstack_docs/command_catalog_sync.py; command registry family grouping |
@@ -125,9 +125,10 @@ Rows: 1090 (175 pages, 915 sections).
 | [docs/labtalk/examples](https://x64base.com/docs/labtalk/examples/) | maintained | dynamic | manual | 3 | include/edref.hpp |
 | [docs/labtalk/lesson-records-fields-tables](https://x64base.com/docs/labtalk/lesson-records-fields-tables/) | maintained | dynamic | manual | 10 | labtalk/lessons/student/records_fields_tables_v0.md; labtalk/registries/lessons.d/lesson.student.records_fields_tables.yaml |
 | [docs/labtalk/lessons](https://x64base.com/docs/labtalk/lessons/) | maintained | dynamic | manual | 5 | labtalk/lessons |
-| [docs/labtalk/lms-integration-lane](https://x64base.com/docs/labtalk/lms-integration-lane/) | maintained | dynamic | manual | 7 | labtalk/lms/README.md; labtalk/lms/contracts/lms_message_v1.schema.json; labtalk/lms/queue/outbox; labtalk/portal/labtalk_portal.py; labtalk/proofs/runs/20260710_180641_lms_pipe_status.txt; labtalk/registries/lms.yaml; src/labtalk/lms/cli.py; src/labtalk/lms/pipe.py |
+| [docs/labtalk/lms-connectors](https://x64base.com/docs/labtalk/lms-connectors/) | maintained | dynamic | manual | 7 | docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md; src/cli/cmd_moodle.cpp; src/cli/cmd_canvas.cpp; src/cli/cmd_m365.cpp; src/labtalk/lti |
+| [docs/labtalk/lms-integration-lane](https://x64base.com/docs/labtalk/lms-integration-lane/) | maintained | dynamic | manual | 7 | docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md; labtalk/lms/README.md; labtalk/lms/contracts/lms_message_v1.schema.json; labtalk/lms/queue/outbox; labtalk/portal/labtalk_portal.py; labtalk/proofs/runs/20260710_180641_lms_pipe_status.txt; labtalk/registries/lms.yaml; src/labtalk/lms/cli.py; src/labtalk/lms/pipe.py |
 | [docs/labtalk/non-profit-guide](https://x64base.com/docs/labtalk/non-profit-guide/) | maintained | dynamic | manual | 4 | labtalk/LABTALK_X64BASE_PRESENTATION_PLAN_v0.md |
-| [docs/labtalk/overview](https://x64base.com/docs/labtalk/overview/) | maintained | dynamic | manual | 8 | labtalk/LABTALK_CAMPUS_ARCHITECTURE_v0.md |
+| [docs/labtalk/overview](https://x64base.com/docs/labtalk/overview/) | maintained | dynamic | manual | 9 | labtalk/LABTALK_CAMPUS_ARCHITECTURE_v0.md |
 | [docs/labtalk/runtime-evidence](https://x64base.com/docs/labtalk/runtime-evidence/) | reported | dynamic | automatic | 11 | screenshot/transcript evidence gallery |
 | [docs/labtalk/sdlc](https://x64base.com/docs/labtalk/sdlc/) | maintained | dynamic | manual | 5 | docs/planning/SDLC_PDLC_PLANNING_ADOPTION_v0.md; labtalk/LABTALK_SDLC_FRAMEWORK_v0.md; labtalk/diagrams/LABTALK_SDLC_DIAGRAMS_v0.md |
 | [docs/labtalk/selfdoc-lane](https://x64base.com/docs/labtalk/selfdoc-lane/) | maintained | dynamic | manual | 4 | labtalk/diagrams |
@@ -169,12 +170,12 @@ Rows: 1090 (175 pages, 915 sections).
 | [products/dottalk](https://x64base.com/products/dottalk/) | derived | dynamic | ai | 5 | src/cli/shell_commands.cpp; docs/manuals/user/core-commands.md |
 | [products/labtalk](https://x64base.com/products/labtalk/) | derived | dynamic | ai | 7 | labtalk/LABTALK_CAMPUS_ARCHITECTURE_v0.md |
 | [products/memotalk](https://x64base.com/products/memotalk/) | derived | dynamic | ai | 6 | src/memo; include/dottalk/minidb.hpp; src/memo/memo_zoo.cpp |
-| [products/odbc](https://x64base.com/products/odbc/) | derived | dynamic | ai | 6 | contract: bindings/odbc/CMakeLists.txt, bindings/odbc/RELEASE_NOTES.md, docs/manuals/user/odbc.md |
+| [products/odbc](https://x64base.com/products/odbc/) | derived | dynamic | ai | 7 | contract: bindings/odbc/CMakeLists.txt, bindings/odbc/RELEASE_NOTES.md, docs/manuals/user/odbc.md |
 | [products/parallel-gui-tui](https://x64base.com/products/parallel-gui-tui/) | derived | dynamic | ai | 8 | docs/gui/GUI_TUI_STATUS_AND_BRANCH_STRATEGY_V1.md; docs/gui/WORKBENCH_STORY_V1.md |
 | [products/reltalk](https://x64base.com/products/reltalk/) | derived | dynamic | ai | 2 | src/cli/join_engine.cpp |
 | [products/sqlsel](https://x64base.com/products/sqlsel/) | derived | dynamic | ai | 9 | SQLSEL statement contract + `docs/maintenance/SQLSEL_PDLC_LANE_V1.md` (R19 names the product, R20 publishes it); site:public/artifacts/sqlsel-conformance-v1.json |
 | [products/tabletalk](https://x64base.com/products/tabletalk/) | derived | dynamic | ai | 1 | src/cli/table_buffer.cpp; src/cli/table_commit_core.cpp; src/cli/cmd_commit.cpp; src/cli/cmd_rollback.cpp |
-| [products/talk](https://x64base.com/products/talk/) | derived | dynamic | ai | 6 | contract: docs/maintenance/HOUSE_TALK_CONCEPT_RFC_V1.md |
+| [products/talk](https://x64base.com/products/talk/) | derived | dynamic | ai | 4 | contract: docs/maintenance/HOUSE_TALK_CONCEPT_RFC_V1.md |
 | [products/tuptalk](https://x64base.com/products/tuptalk/) | derived | dynamic | ai | 2 | src/cli/cmd_tuptalk.cpp; src/cli/cmd_tuple.cpp; src/cli/cmd_tupexport.cpp; src/cli/cmd_tupvalidate.cpp |
 | [products/turbotalk](https://x64base.com/products/turbotalk/) | derived | dynamic | ai | 1 | docs/gui/ARCTICTALK_BRANDING_AND_LINEAGE_V1.md |
 | [products/x64base-engine](https://x64base.com/products/x64base-engine/) | derived | dynamic | ai | 6 | docs/manuals/developer/dev/dev-04-architecture-overview.md; docs/manuals/developer/dev/dev-08-dbf-x32-x64-formats.md |
@@ -193,7 +194,7 @@ Rows: 1090 (175 pages, 915 sections).
 | [news/announcements](https://x64base.com/news/announcements/) | maintained_current | dynamic | manual | 0 | generator: tools/fullstack_docs/draft_news_milestones.py; site:content/news/announcements; site:content/news/milestones.json (working log) |
 | [news/press-releases](https://x64base.com/news/press-releases/) | static | static | manual | 0 |  |
 | [products](https://x64base.com/products/) | derived | dynamic | automatic | 0 | generator: site:app/products/page.tsx (walks content/products/*.mdx at build); site:content/products |
-| [schemas](https://x64base.com/schemas/) | maintained | dynamic | manual | 0 | labtalk/registries; docs/database |
+| [schemas](https://x64base.com/schemas/) | maintained | dynamic | manual | 0 | labtalk/registries; labtalk/registries/test_schemas_v1.json (test and benchmark schemas, measured by tools/fullstack_docs/measure_test_schemas.py); docs/database |
 | [search](https://x64base.com/search/) | generated | dynamic | automatic | 0 | generator: site build (pagefind index); every published page |
 
 ## Sections
@@ -393,7 +394,6 @@ inherited value is not repeated here.
 | [docs/dev/recursive-co-development -- The engine/runtime/documentation triad](https://x64base.com/docs/dev/recursive-co-development/#the-engineruntimedocumentation-triad) |  |  |  |  |
 | [docs/dev/recursive-co-development -- Recursion is the operating model](https://x64base.com/docs/dev/recursive-co-development/#recursion-is-the-operating-model) |  |  |  |  |
 | [docs/dev/recursive-co-development -- How documentation changes implementation](https://x64base.com/docs/dev/recursive-co-development/#how-documentation-changes-implementation) |  |  |  |  |
-| [docs/dev/recursive-co-development -- Recorded examples](https://x64base.com/docs/dev/recursive-co-development/#recorded-examples) |  |  |  |  |
 | [docs/dev/recursive-co-development -- Three cooperating systems](https://x64base.com/docs/dev/recursive-co-development/#three-cooperating-systems) |  |  |  |  |
 | &nbsp;&nbsp;[docs/dev/recursive-co-development -- 1. The x64base and DotTalk++ engine/runtime pair](https://x64base.com/docs/dev/recursive-co-development/#1-the-x64base-and-dottalk-engineruntime-pair) |  |  |  |  |
 | &nbsp;&nbsp;[docs/dev/recursive-co-development -- 2. Embedded documentation and Laboratory Campus](https://x64base.com/docs/dev/recursive-co-development/#2-embedded-documentation-and-laboratory-campus) |  |  |  |  |
@@ -439,6 +439,7 @@ inherited value is not repeated here.
 | [docs/dev/site-improvement-plan -- Operating rule](https://x64base.com/docs/dev/site-improvement-plan/#operating-rule) |  |  |  |  |
 | [docs/dev/third-party-acknowledgements -- Runtime and Engine Libraries](https://x64base.com/docs/dev/third-party-acknowledgements/#runtime-and-engine-libraries) |  |  |  |  |
 | [docs/dev/third-party-acknowledgements -- Education and Integration Candidates](https://x64base.com/docs/dev/third-party-acknowledgements/#education-and-integration-candidates) |  |  |  |  |
+| [docs/dev/third-party-acknowledgements -- Test and Benchmark Data](https://x64base.com/docs/dev/third-party-acknowledgements/#test-and-benchmark-data) |  |  |  |  |
 | [docs/dev/third-party-acknowledgements -- Contributor Credits](https://x64base.com/docs/dev/third-party-acknowledgements/#contributor-credits) |  |  |  |  |
 | [docs/dev/third-party-acknowledgements -- Website and Documentation Tooling](https://x64base.com/docs/dev/third-party-acknowledgements/#website-and-documentation-tooling) |  |  |  |  |
 | [docs/dev/third-party-acknowledgements -- The visitor count is not ours](https://x64base.com/docs/dev/third-party-acknowledgements/#the-visitor-count-is-not-ours) |  |  |  |  |
@@ -455,7 +456,7 @@ inherited value is not repeated here.
 | [docs/dev/website-documentation-matrix -- 2026-09-14 Site-Wide Freshness Sweep (retained)](https://x64base.com/docs/dev/website-documentation-matrix/#2026-09-14-site-wide-freshness-sweep-retained) |  |  | freshness-sweep-matrix-record |  |
 | [docs/dev/website-documentation-matrix -- 2026-09-02 Site-Wide Freshness Sweep (retained)](https://x64base.com/docs/dev/website-documentation-matrix/#2026-09-02-site-wide-freshness-sweep-retained) |  |  | freshness-sweep-matrix-record |  |
 | [docs/dev/website-documentation-matrix -- 2026-08-26 Site-Wide Freshness Sweep (retained)](https://x64base.com/docs/dev/website-documentation-matrix/#2026-08-26-site-wide-freshness-sweep-retained) |  |  | freshness-sweep-matrix-record |  |
-| [docs/dev/website-documentation-matrix -- Per-Page and Per-Section Matrix](https://x64base.com/docs/dev/website-documentation-matrix/#per-page-and-per-section-matrix) |  |  | website-section-matrix |  |
+| [docs/dev/website-documentation-matrix -- Per-Page and Per-Section Matrix](https://x64base.com/docs/dev/website-documentation-matrix/#per-page-and-per-section-matrix) |  |  |  |  |
 | [docs/dev/website-documentation-matrix -- Website Section Matrix](https://x64base.com/docs/dev/website-documentation-matrix/#website-section-matrix) |  |  | ai-portal-matrix-record |  |
 | [docs/dev/website-documentation-matrix -- Data-Mining Feed Matrix](https://x64base.com/docs/dev/website-documentation-matrix/#data-mining-feed-matrix) |  |  |  |  |
 | [docs/dev/website-documentation-matrix -- Publication Matrix Check](https://x64base.com/docs/dev/website-documentation-matrix/#publication-matrix-check) |  |  |  |  |
@@ -957,6 +958,13 @@ inherited value is not repeated here.
 | [docs/labtalk/lessons -- Seed Lesson Records](https://x64base.com/docs/labtalk/lessons/#seed-lesson-records) |  |  |  |  |
 | [docs/labtalk/lessons -- Status Vocabulary](https://x64base.com/docs/labtalk/lessons/#status-vocabulary) |  |  |  |  |
 | [docs/labtalk/lessons -- Suggest or Review a Lesson](https://x64base.com/docs/labtalk/lessons/#suggest-or-review-a-lesson) |  |  |  |  |
+| [docs/labtalk/lms-connectors -- What runs today](https://x64base.com/docs/labtalk/lms-connectors/#what-runs-today) |  |  |  |  |
+| [docs/labtalk/lms-connectors -- Common rules for the three commands](https://x64base.com/docs/labtalk/lms-connectors/#common-rules-for-the-three-commands) |  |  |  |  |
+| [docs/labtalk/lms-connectors -- MOODLE](https://x64base.com/docs/labtalk/lms-connectors/#moodle) |  |  |  |  |
+| [docs/labtalk/lms-connectors -- CANVAS](https://x64base.com/docs/labtalk/lms-connectors/#canvas) |  |  |  |  |
+| [docs/labtalk/lms-connectors -- M365](https://x64base.com/docs/labtalk/lms-connectors/#m365) |  |  |  |  |
+| [docs/labtalk/lms-connectors -- The LTI 1.3 tool](https://x64base.com/docs/labtalk/lms-connectors/#the-lti-13-tool) |  |  |  |  |
+| [docs/labtalk/lms-connectors -- Credits](https://x64base.com/docs/labtalk/lms-connectors/#credits) |  |  |  |  |
 | [docs/labtalk/lms-integration-lane -- Current Status](https://x64base.com/docs/labtalk/lms-integration-lane/#current-status) |  |  |  |  |
 | [docs/labtalk/lms-integration-lane -- Communications Boundary](https://x64base.com/docs/labtalk/lms-integration-lane/#communications-boundary) |  |  |  |  |
 | [docs/labtalk/lms-integration-lane -- Local Interfaces](https://x64base.com/docs/labtalk/lms-integration-lane/#local-interfaces) |  |  |  |  |
@@ -971,6 +979,7 @@ inherited value is not repeated here.
 | [docs/labtalk/overview -- Campus Mission](https://x64base.com/docs/labtalk/overview/#campus-mission) |  |  |  |  |
 | [docs/labtalk/overview -- Cases and Storyboard](https://x64base.com/docs/labtalk/overview/#cases-and-storyboard) |  |  |  |  |
 | [docs/labtalk/overview -- Laboratory Campus](https://x64base.com/docs/labtalk/overview/#laboratory-campus) |  |  |  |  |
+| [docs/labtalk/overview -- Two college workspaces, distinct but linked](https://x64base.com/docs/labtalk/overview/#two-college-workspaces-distinct-but-linked) |  |  |  |  |
 | [docs/labtalk/overview -- Repository Boundary](https://x64base.com/docs/labtalk/overview/#repository-boundary) |  |  |  |  |
 | [docs/labtalk/overview -- Core Pattern](https://x64base.com/docs/labtalk/overview/#core-pattern) |  |  |  |  |
 | [docs/labtalk/overview -- AI Portal -- Alpha/Experimental](https://x64base.com/docs/labtalk/overview/#ai-portal--alphaexperimental) |  |  |  |  |
@@ -1082,6 +1091,7 @@ inherited value is not repeated here.
 | [products/odbc -- Read-only unless you ask](https://x64base.com/products/odbc/#read-only-unless-you-ask) |  |  |  |  |
 | [products/odbc -- Proven with real clients](https://x64base.com/products/odbc/#proven-with-real-clients) |  |  |  |  |
 | [products/odbc -- Not in it yet](https://x64base.com/products/odbc/#not-in-it-yet) |  |  |  |  |
+| [products/odbc -- JDBC: design only](https://x64base.com/products/odbc/#jdbc-design-only) |  |  |  |  |
 | [products/odbc -- Where the current state lives](https://x64base.com/products/odbc/#where-the-current-state-lives) |  |  |  |  |
 | [products/parallel-gui-tui -- Overview](https://x64base.com/products/parallel-gui-tui/#overview) |  |  |  |  |
 | [products/parallel-gui-tui -- Scope](https://x64base.com/products/parallel-gui-tui/#scope) |  |  |  |  |
@@ -1104,11 +1114,9 @@ inherited value is not repeated here.
 | [products/sqlsel -- Relationship to RelTalk](https://x64base.com/products/sqlsel/#relationship-to-reltalk) |  |  |  |  |
 | [products/tabletalk -- Overview](https://x64base.com/products/tabletalk/#overview) |  |  |  |  |
 | [products/talk -- Overview](https://x64base.com/products/talk/#overview) |  |  |  |  |
-| [products/talk -- Status](https://x64base.com/products/talk/#status) |  |  |  |  |
-| [products/talk -- Using TALK](https://x64base.com/products/talk/#using-talk) |  |  |  |  |
+| [products/talk -- Status: design in review](https://x64base.com/products/talk/#status-design-in-review) |  |  |  |  |
 | [products/talk -- What this page will cover](https://x64base.com/products/talk/#what-this-page-will-cover) |  |  |  |  |
 | [products/talk -- Where the current state lives](https://x64base.com/products/talk/#where-the-current-state-lives) |  |  |  |  |
-| [products/talk -- Credits](https://x64base.com/products/talk/#credits) |  |  |  |  |
 | [products/tuptalk -- Overview](https://x64base.com/products/tuptalk/#overview) |  |  |  |  |
 | [products/tuptalk -- Typical tasks](https://x64base.com/products/tuptalk/#typical-tasks) |  |  |  |  |
 | [products/turbotalk -- Legacy alias](https://x64base.com/products/turbotalk/#legacy-alias) |  |  |  |  |

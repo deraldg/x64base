@@ -139,8 +139,10 @@ pages:
     stale_trigger: "a change to labtalk/lessons/student/records_fields_tables_v0.md; labtalk/registries/lessons.d/lesson.student.records_fields_tables.yaml"
   docs/labtalk/lessons:
     source_of_record: "labtalk/lessons"   # lane/source owning the subject
+  docs/labtalk/lms-connectors:
+    source_of_record: "docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md; src/cli/cmd_moodle.cpp; src/cli/cmd_canvas.cpp; src/cli/cmd_m365.cpp; src/labtalk/lti"   # added 2026-12-14: written from DEV-44 sections 4.0 to 4.4 (ANCHOR-LABTALK-LMS-COMMANDS)
   docs/labtalk/lms-integration-lane:
-    source_of_record: "labtalk/lms/README.md; labtalk/lms/contracts/lms_message_v1.schema.json; labtalk/lms/queue/outbox; labtalk/portal/labtalk_portal.py; labtalk/proofs/runs/20260710_180641_lms_pipe_status.txt; labtalk/registries/lms.yaml; src/labtalk/lms/cli.py; src/labtalk/lms/pipe.py"   # paths the page cites (8)
+    source_of_record: "docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md; labtalk/lms/README.md; labtalk/lms/contracts/lms_message_v1.schema.json; labtalk/lms/queue/outbox; labtalk/portal/labtalk_portal.py; labtalk/proofs/runs/20260710_180641_lms_pipe_status.txt; labtalk/registries/lms.yaml; src/labtalk/lms/cli.py; src/labtalk/lms/pipe.py"   # paths the page cites (8), plus DEV-44 for its 2026-12-14 connectors note
   docs/labtalk/non-profit-guide:
     source_of_record: "labtalk/LABTALK_X64BASE_PRESENTATION_PLAN_v0.md"   # owner accepted 2026-12-07, may revise
     stale_trigger: "a change to labtalk/LABTALK_X64BASE_PRESENTATION_PLAN_v0.md"
@@ -251,6 +253,8 @@ pages:
 # Ledger views (owner ruling 5, 2026-12-11): these sections render rows of the
 # accomplishments ledger (SYSACCOMP / SYSACCANCH) through a {{LEDGER:<view>}} marker.
 sections:
+  "docs/labtalk/overview#two-college-workspaces-distinct-but-linked":
+    source_of_record: "docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md; labtalk/registries/datasets.yaml; labtalk/house_schema/README.md"   # added 2026-12-14: DEV-44 section 5.1 (ANCHOR-LABTALK-TWO-COLLEGES, ANCHOR-LABTALK-CAMPUS)
   "docs/dev/roadmap#current--proven-runtime-surfaces":
     content_kind: dynamic
     update_by: automatic
