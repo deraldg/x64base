@@ -80,8 +80,8 @@ const startingPoints = [
 
 const stagedDownloads = [
   {
-    title: "DotTalk++ / x64base Manual Preview",
-    description: "Current DOCX manual preview staged from the implementation tree.",
+    title: "DotTalk++ / x64base Manual Preview (old, July 2026)",
+    description: "An early DOCX preview of the manual, kept for reference. It is not the current manual: use the assembled developer manual below.",
     href: "/downloads/current/DotTalkPP_x64base_Manual_Preview_V1.docx"
   },
   {

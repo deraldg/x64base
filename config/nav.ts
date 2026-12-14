@@ -95,7 +95,15 @@ export const moreNav: NavItem[] = [
   // renumber the mobile list. It is NOT in primaryNav: this file measures that
   // bar at ~972px against a 1024 breakpoint and requires a fresh measurement
   // for any addition, which a ten-character label does not get for free.
-  { label: "Workspaces", href: "/docs/engine/workspaces" }
+  { label: "Workspaces", href: "/docs/engine/workspaces" },
+  // Pinocchio, added 2026-12-13 on owner request ("make pinocchio a menu
+  // topic"): the scorecard of x64base against mature systems. APPENDED, for the
+  // same reason as Workspaces (topNav indexes moreNav by position). It traces:
+  // the page has section-matrix rows and the manual anchors ANCHOR-BENCHMARKS
+  // (DEV-35) and ANCHOR-PERFORMANCE; tools/fullstack_docs/website_trace_check.py
+  // checks that. The scorecard and the ledger views are sections of that one
+  // page; this nav has no submenus, so they are reached from it.
+  { label: "Pinocchio", href: "/docs/engine/pinocchio-benchmarks" }
 ];
 
 /**
@@ -137,6 +145,6 @@ export const topNav: NavItem[] = [
   // Workspaces sits beside RDBMS deliberately: both are engine-capability
   // pages rather than site sections, and a reader who wants one usually wants
   // the other. Everything after it keeps its previous relative order.
-  moreNav[6],
+  moreNav[6], moreNav[7],
   moreNav[5], primaryNav[6]
 ];
