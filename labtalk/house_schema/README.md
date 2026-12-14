@@ -27,6 +27,7 @@ onboarding and regression fixture. This copy grows on its own.
 | `scripts/house_bundle.py` | `feed`, `build`, `check`, `all`, `sysorg` (stdlib Python only). |
 | `tests/test_house_schema.py` | Checks that need no engine: feed vs DDL, widths, keys, relations, fictional e-mails, feed = zip + rules, ASCII. |
 | `tests/test_sysorg_mirror.py` | Checks the S3 SYSORG mirror rows: campus root apart from `org.house`, the instance tree, key and name widths, parents before children, instance names. |
+| `tests/test_moodle_seed.py` | Checks the S4 Moodle CSVs: counts against the feed, category and course idnumbers = SYSORG keys, enrolments only into known courses, no password column, a second instance stays distinct. |
 | `tests/test_dataset_registry.py` | Checks `labtalk/registries/datasets.yaml` (S2): every `dataset.*` id a lab or lesson names is defined, each `dataset.house.<table>` row matches its DDL and feed, the frozen original's sha256 matches the zip. |
 
 The built x64 tables are derived and never committed. They go to
@@ -116,6 +117,32 @@ marks the instance and everything under it Retired (STATUS + VTHRU), and refuses
 member, role binding or override still points into it. `org.house` and partner orgs cannot be
 retired this way. Proof: `labtalk/proofs/runs/20261213_aif200_house_schema_s3_sysorg_cloud.txt`.
 
+## Moodle sandbox seed (S4)
+
+Ruling H-g: the sandbox gets the house college beside LTI101, which stays as it is for the LTI
+tests. Moodle's own bulk tools do the loading; nothing writes Moodle tables directly.
+
+    python3 labtalk/house_schema/scripts/house_bundle.py moodle [--instance mcc]
+    bash labtalk/lti/sandbox/moodle_sandbox.sh house-seed [mcc] [--check]
+
+| House | Moodle | Key |
+|---|---|---|
+| campus, instance, DEPT | course category tree LabTalk Campus > My Community College (mcc) > department | category idnumber = the S3 SYSORG key |
+| CLASSES (one row per section) | one course, start and end from TERMS | shortname `MCC-<CLS_ID>`, idnumber = the SYSORG class key |
+| STUDENTS, TEACHERS | users (auth manual) | username `mcc_s<SID>` / `mcc_t<TID>`, idnumber `house.mcc.student.<SID>` / `house.mcc.teacher.<TID>` |
+| ENROLL, TASSIGN | manual enrolments as student / editingteacher | -- |
+
+`house_bundle.py moodle` writes `categories.csv`, `courses.csv` (tool_uploadcourse format),
+`users.csv` (tool_uploaduser format, with `courseN`/`roleN` enrolment columns) and
+`expect.json` into the derived `moodle/<inst>/` folder. `house-seed` creates the categories
+(tool_uploadcourse resolves categories but never creates them), adds a random password per
+user to a temporary copy inside the container (never printed, deleted right after the upload),
+runs `uploadcourse --mode=createorupdate` and `uploaduser --uutype=2`, then compares Moodle's
+counts with `expect.json`. A second run creates nothing. Another instance (`--instance demo2`)
+gets its own categories, `DEMO2-` courses, `demo2_` users and plus-addressed `.example` e-mails
+under the same campus root. `status` also prints the house check. Proof:
+`labtalk/proofs/runs/20261213_aif200_house_schema_s4_moodle_cloud.txt`.
+
 ## What comes next
 
-S4 Moodle sandbox seed from this schema, S5 LTI launch-user map and the manual and site pages.
+S5 LTI launch-user map and the manual and site pages.

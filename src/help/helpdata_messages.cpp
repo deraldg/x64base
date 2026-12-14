@@ -1832,6 +1832,22 @@ const std::vector<MessageDef>& all_messages()
             "add failed ({area} is open in workspace {workspace}, not the current one)"
         },
         {
+            MessageId::SetIndexEngineUsageText,
+            "SET_INDEXENGINE_USAGE_TEXT",
+            "COMMAND:SET INDEXENGINE",
+            "USAGE",
+            "INFO",
+            "Usage:\n  SET INDEXENGINE\n  SET INDEXENGINE USAGE\n  SET INDEXENGINE TO SORTED\n  SET INDEXENGINE TO BPTREE"
+        },
+        {
+            MessageId::SetIndexEngineStatusText,
+            "SET_INDEXENGINE_STATUS_TEXT",
+            "COMMAND:SET INDEXENGINE",
+            "STATUS",
+            "INFO",
+            "INDEXENGINE: {state}"
+        },
+        {
             MessageId::RelDiagParentFieldNotFoundText,
             "REL_DIAG_PARENT_FIELD_NOT_FOUND_TEXT",
             "SUBSYSTEM:REL",
@@ -2557,7 +2573,7 @@ const std::vector<MessageDef>& all_messages()
             "COMMAND:IDX",
             "USAGE",
             "INFO",
-            "IDX is a memory-only educational index lab.\nIt teaches sorting and index concepts without writing .inx files.\nUse INDEX for persistent INX files.\n\nUsage:\n  IDX\n  IDX USAGE\n  IDX ON <field|#n> TAG <name> [SORT <algo>|<algo>] [ASC|DESC] [KEYS TYPED|TEXT]\n  IDX LIST\n  IDX SHOW <tag> [n]\n  IDX ALGOS\n  IDX LOG [ON|OFF|TO <dir>|TO DEFAULT]\n  IDX DROP <tag>\n  IDX DROP ALL\n  IDX HELP\n\nIDX ALGOS lists the sort algorithms (STD and BUBBLE today).\nIDX SHOW prints the sorted order: position, record number, key.\nKEYS TYPED (default) sorts numbers as numbers and dates as dates, the\nsame rules CNX uses. KEYS TEXT compares the stored text: 9 after 100.\nEvery IDX ON appends a row to the IDXRUNS run log (x64, under\n<DBF_X64>/edu): algorithm, n, compares, swaps, moves, microseconds.\nIDX LOG OFF stops it for the session.\n\nExamples:\n  IDX ON LNAME TAG lname_std\n  IDX ON LNAME TAG lname_bubble BUBBLE\n  IDX ON LNAME TAG lname_bubble2 SORT BUBBLE DESC\n  IDX SHOW lname_bubble 10\n  IDX ON AMT TAG amt_text KEYS TEXT"
+            "IDX is a memory-only educational index lab.\nIt teaches sorting and index concepts without writing .inx files.\nUse INDEX for persistent INX files.\n\nUsage:\n  IDX\n  IDX USAGE\n  IDX ON <field|#n> TAG <name> [SORT <algo>|<algo>] [ORDER <n>] [ASC|DESC] [KEYS TYPED|TEXT]\n  IDX LIST\n  IDX SHOW <tag> [n]\n  IDX SHOW <tag> TREE\n  IDX ALGOS\n  IDX LOG [ON|OFF|TO <dir>|TO DEFAULT]\n  IDX DROP <tag>\n  IDX DROP ALL\n  IDX HELP\n\nIDX ALGOS lists the sort algorithms (STD, BUBBLE, STABLE, BPTREE).\nSTABLE is std::stable_sort, the sort INDEX ON, SORT and CNX use.\nBPTREE builds an in-memory B+tree; ORDER <n> (4-4096, default 64) sets\nits fan-out and IDX SHOW <tag> TREE prints it level by level.\nIDX SHOW prints the sorted order: position, record number, key.\nKEYS TYPED (default) sorts numbers as numbers and dates as dates, the\nsame rules CNX uses. KEYS TEXT compares the stored text: 9 after 100.\nEvery IDX ON appends a row to the IDXRUNS run log (x64, under\n<DBF_X64>/edu): algorithm, n, compares, swaps, moves, microseconds,\nand for BPTREE the order, height, nodes and splits.\nIDX LOG OFF stops it for the session.\n\nExamples:\n  IDX ON LNAME TAG lname_std\n  IDX ON LNAME TAG lname_bubble BUBBLE\n  IDX ON LNAME TAG lname_bubble2 SORT BUBBLE DESC\n  IDX SHOW lname_bubble 10\n  IDX ON AMT TAG amt_text KEYS TEXT\n  IDX ON LNAME TAG lname_tree SORT BPTREE ORDER 4\n  IDX SHOW lname_tree TREE"
         },
         {
             MessageId::IdxExpectedOnText,
@@ -2781,7 +2797,7 @@ const std::vector<MessageDef>& all_messages()
             "COMMAND:IDX",
             "USAGE",
             "INFO",
-            "Usage: IDX ON <field|#n> TAG <name> [SORT <algo>|<algo>] [ASC|DESC]"
+            "Usage: IDX ON <field|#n> TAG <name> [SORT <algo>|<algo>] [ORDER <n>] [ASC|DESC] [KEYS TYPED|TEXT]"
         },
         {
             MessageId::IdxUnknownCommandText,
@@ -10070,6 +10086,8 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::RelDiagAddFailedFieldCountMismatchText, "en-US", "add failed (parent/child field counts differ)" },
         { MessageId::RelDiagAddFailedNotOpenText, "en-US", "add failed (parent/child not open)" },
         { MessageId::RelDiagAddFailedOpenElsewhereText, "en-US", "add failed ({area} is open in workspace {workspace}, not the current one)" },
+        { MessageId::SetIndexEngineUsageText, "en-US", "Usage:\n  SET INDEXENGINE\n  SET INDEXENGINE USAGE\n  SET INDEXENGINE TO SORTED\n  SET INDEXENGINE TO BPTREE" },
+        { MessageId::SetIndexEngineStatusText, "en-US", "INDEXENGINE: {state}" },
         { MessageId::RelDiagParentFieldNotFoundText, "en-US", "parent field not found: {field}" },
         { MessageId::RelDiagChildFieldNotFoundText, "en-US", "child field not found: {field}" },
         { MessageId::RelDiagAddedText, "en-US", "{parent} -> {child} ON {fields}" },
@@ -10160,7 +10178,7 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::IndexGotPathText, "en-US", "Got: {path}" },
         { MessageId::IndexCannotWriteFileText, "en-US", "cannot write file: {path}" },
         { MessageId::IndexWrittenText, "en-US", "written: {file} ({format}, expr: {expr}, {direction})" },
-        { MessageId::IdxUsageText,          "en-US", "IDX is a memory-only educational index lab.\nIt teaches sorting and index concepts without writing .inx files.\nUse INDEX for persistent INX files.\n\nUsage:\n  IDX\n  IDX USAGE\n  IDX ON <field|#n> TAG <name> [SORT <algo>|<algo>] [ASC|DESC] [KEYS TYPED|TEXT]\n  IDX LIST\n  IDX SHOW <tag> [n]\n  IDX ALGOS\n  IDX LOG [ON|OFF|TO <dir>|TO DEFAULT]\n  IDX DROP <tag>\n  IDX DROP ALL\n  IDX HELP\n\nIDX ALGOS lists the sort algorithms (STD and BUBBLE today).\nIDX SHOW prints the sorted order: position, record number, key.\nKEYS TYPED (default) sorts numbers as numbers and dates as dates, the\nsame rules CNX uses. KEYS TEXT compares the stored text: 9 after 100.\nEvery IDX ON appends a row to the IDXRUNS run log (x64, under\n<DBF_X64>/edu): algorithm, n, compares, swaps, moves, microseconds.\nIDX LOG OFF stops it for the session.\n\nExamples:\n  IDX ON LNAME TAG lname_std\n  IDX ON LNAME TAG lname_bubble BUBBLE\n  IDX ON LNAME TAG lname_bubble2 SORT BUBBLE DESC\n  IDX SHOW lname_bubble 10\n  IDX ON AMT TAG amt_text KEYS TEXT" },
+        { MessageId::IdxUsageText,          "en-US", "IDX is a memory-only educational index lab.\nIt teaches sorting and index concepts without writing .inx files.\nUse INDEX for persistent INX files.\n\nUsage:\n  IDX\n  IDX USAGE\n  IDX ON <field|#n> TAG <name> [SORT <algo>|<algo>] [ORDER <n>] [ASC|DESC] [KEYS TYPED|TEXT]\n  IDX LIST\n  IDX SHOW <tag> [n]\n  IDX SHOW <tag> TREE\n  IDX ALGOS\n  IDX LOG [ON|OFF|TO <dir>|TO DEFAULT]\n  IDX DROP <tag>\n  IDX DROP ALL\n  IDX HELP\n\nIDX ALGOS lists the sort algorithms (STD, BUBBLE, STABLE, BPTREE).\nSTABLE is std::stable_sort, the sort INDEX ON, SORT and CNX use.\nBPTREE builds an in-memory B+tree; ORDER <n> (4-4096, default 64) sets\nits fan-out and IDX SHOW <tag> TREE prints it level by level.\nIDX SHOW prints the sorted order: position, record number, key.\nKEYS TYPED (default) sorts numbers as numbers and dates as dates, the\nsame rules CNX uses. KEYS TEXT compares the stored text: 9 after 100.\nEvery IDX ON appends a row to the IDXRUNS run log (x64, under\n<DBF_X64>/edu): algorithm, n, compares, swaps, moves, microseconds,\nand for BPTREE the order, height, nodes and splits.\nIDX LOG OFF stops it for the session.\n\nExamples:\n  IDX ON LNAME TAG lname_std\n  IDX ON LNAME TAG lname_bubble BUBBLE\n  IDX ON LNAME TAG lname_bubble2 SORT BUBBLE DESC\n  IDX SHOW lname_bubble 10\n  IDX ON AMT TAG amt_text KEYS TEXT\n  IDX ON LNAME TAG lname_tree SORT BPTREE ORDER 4\n  IDX SHOW lname_tree TREE" },
         { MessageId::IdxExpectedOnText,     "en-US", "expected ON." },
         { MessageId::IdxMissingFieldTokenText, "en-US", "missing field token." },
         { MessageId::IdxExpectedTagText,    "en-US", "expected TAG." },
@@ -10188,7 +10206,7 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::IdxDroppedAllText,     "en-US", "dropped all memory indexes." },
         { MessageId::IdxDroppedMemoryIndexText, "en-US", "dropped memory index {tag}." },
         { MessageId::IdxMemoryIndexNotFoundText, "en-US", "memory index not found: {tag}" },
-        { MessageId::IdxBuildUsageText,     "en-US", "Usage: IDX ON <field|#n> TAG <name> [SORT <algo>|<algo>] [ASC|DESC]" },
+        { MessageId::IdxBuildUsageText,     "en-US", "Usage: IDX ON <field|#n> TAG <name> [SORT <algo>|<algo>] [ORDER <n>] [ASC|DESC] [KEYS TYPED|TEXT]" },
         { MessageId::IdxUnknownCommandText, "en-US", "unknown command '{command}'." },
         { MessageId::SkipUsageText,         "en-US", "Usage:\n  SKIP\n  SKIP USAGE\n  SKIP <n>" },
         { MessageId::CountUsageText,        "en-US", "Usage:\n  COUNT\n  COUNT USAGE\n  COUNT ALL\n  COUNT FOR <expr>\n  COUNT WHERE <expr>\n  COUNT <expr>\n  COUNT DELETED\n  COUNT NOT DELETED\n  COUNT !DELETED\nNotes:\n  - COUNT with no arguments counts the current logical rowset.\n  - With no open table, COUNT preserves existing behavior and prints 0.\n  - COUNT preserves the active cursor where possible after scans." },

@@ -49,6 +49,13 @@ bundles, `SET INDEXTXN` ON by default, and the entries below.
   (UTF-8, or the Windows code page on Windows). Needs Mail.Send, granted once
   with `M365 AUTH FOR SEND`, the only write permission M365 asks for. No
   fallback to SMTP: a failed send says so and names `SMTP SEND`. (AIF-199 S4.)
+- `M365 LIST CAL|MAIL|FILES ... INTO [<table>]` (experimental): save the list
+  as an x64 table instead of printing it (M365CAL, M365MAIL, M365FILES, or a
+  name you give) under `DATA/m365/`, which git ignores because the rows are
+  your own data. The shapes are DDL schema_json_v1 files in
+  `SCHEMAS/m365/`; times are UTC. INTO replaces only a table M365 wrote, and
+  refuses one that is open, has an index beside it, or has other fields.
+  (AIF-199 S5.)
 - `CANVAS` (experimental, DEVELOPMENT build; slice C1): the local verbs of a
   read-only Canvas LMS connector. `USAGE`, `STATUS`, `SITE`, `TOKEN SET/CLEAR`
   (no-echo prompt, then the token's expiry date), `ENDPOINTS` (the GET calls

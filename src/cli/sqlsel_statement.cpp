@@ -80,6 +80,7 @@
 #include "memo/memostore.hpp"          // WM-10: payload kind of the current object
 #include "xbase/x64_memo_slot.hpp"     // WM-10: which memo slots SQL may write
 #include "cli/iso_datetime.hpp"        // WM-3e ISO D/T literals, shared with IMPORTSQL
+#include "dottalk/dtschema.hpp"         // DTSCHEMA 4: session-posture header sniff
 
 extern "C" xbase::XBaseEngine* shell_engine();
 
@@ -11598,10 +11599,12 @@ bool field_is_binary_memo(const xbase::DbArea& area, int field1) {
 
 bool memo_text_is_container(const std::string& text) {
     // The headers the engine writes: dottalk/minidb.hpp is_container,
-    // workspace/schema_workspace.cpp DTWSSNAP and DTSHEMA.
+    // workspace/schema_workspace.cpp DTWSSNAP, and a SESSION posture -- the
+    // legacy "DTSHEMA 3" spelling, DTSCHEMA 3, or DTSCHEMA 4 / KIND SESSION
+    // (dottalk/dtschema.hpp, owner 2026-12-13).
     return text.rfind("MINIDB 1\n", 0) == 0 ||
            text.rfind("DTWSSNAP 1", 0) == 0 ||
-           text.rfind("DTSHEMA 3", 0) == 0;
+           dottalk::dtschema::is_session_posture(text);
 }
 
 bool memo_field_writable(const xbase::DbArea& area, int field1, std::string& error) {

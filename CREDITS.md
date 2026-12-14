@@ -63,6 +63,14 @@ copied into the tree. Hosted Canvas is Instructure's own service. Canvas is a tr
 Instructure, Inc.; Moodle is a trademark of Moodle Pty Ltd; x64base is not affiliated with either.
 Lane: AIF-198 (`docs/maintenance/CANVAS_COMMAND_SCOPING_V1.md`).
 
+**An open-source B+tree library, c. 1992 (author pending)** -- the origin of `include/xindex/bptree.hpp`.
+
+The in-memory B+tree in `include/xindex/bptree.hpp` (leaf and internal nodes, splits, merges, linked
+leaves, a `BPT1` save format) was adapted by Derald Grimwood in 2025 from an open-source B+tree library
+from about 1992. The original author and license may be recorded in the owner's notes and are not yet
+restated here; credit is pending, and this entry is to be completed when they are found. Nothing in
+the tree includes the header today; it is kept for historical purposes (owner ruling, 2026-12-13).
+
 ---
 
 ## How to read this file

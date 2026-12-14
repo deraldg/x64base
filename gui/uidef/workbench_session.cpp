@@ -296,7 +296,7 @@ struct WorkbenchSession::Impl {
         throw std::runtime_error("Workspace birth identity missing");
     }
     fs::path stage_definition(const std::string& payload) {
-        if (!is_workspace_definition(payload)) throw std::runtime_error("Choose a saved DTSHEMA 2 or DTSHEMA 3 definition.");
+        if (!is_workspace_definition(payload)) throw std::runtime_error("Choose a saved workspace definition (DTSCHEMA 4, or DTSHEMA 2/3).");
         // Exact selected bytes, never a second lookup by a possibly reused name.
         const auto file = home / ("catalog-definition-" + std::to_string(++image_sequence) + ".dtschema");
         if (fs::exists(file)) throw std::runtime_error("Private definition filename already exists.");

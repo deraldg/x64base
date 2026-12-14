@@ -1,4 +1,5 @@
-DTSHEMA 2
+DTSCHEMA 4
+KIND DEFINITION
 AREA 0 | dbf=building.dbf | index=BUILDING.cdx | indextype=CDX | tag=none | alias=BUILDING
 AREA 1 | dbf=classes.dbf | index=CLASSES.cdx | indextype=CDX | tag=none | alias=CLASSES
 AREA 2 | dbf=CLIENTS.dbf | index=CLIENTS.cdx | indextype=CDX | tag=none | alias=CLIENTS

@@ -1,4 +1,5 @@
-DTSHEMA 2
+DTSCHEMA 4
+KIND DEFINITION
 WSID F20260812T121051Z
 AREA 0 | dbf=BUILDING.dbf | index=BUILDING.cdx | indextype=CDX | tag=none | alias=BUILDING
 AREA 1 | dbf=CLASSES.dbf | index=CLASSES.cdx | indextype=CDX | tag=none | alias=CLASSES

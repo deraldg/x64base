@@ -1,0 +1,106 @@
+* dtschema_write_regression.dts -- DTSCHEMA_WRITE (owner ruling 2026-12-13,
+* DTSCHEMA 4 plan, rulings S-a/S-c/S-d; PR 2 of 3: the writer flips).
+*
+* Every WORKSPACE SAVE now writes the right spelling and names its kind:
+*     DTSCHEMA 4
+*     KIND DEFINITION        (bare SAVE, or V2)
+*     KIND SESSION           (V3)
+* and the catalog FMT of a posture row is "DTSCHEMA 4". Lines the writer adds
+* under the header (WSID, and DBFROOT/IDXROOT when a posture is re-pointed at
+* RAM) must land AFTER the KIND line: a v4 reader refuses a file whose line two
+* is not KIND, so every path that inserts there is exercised here.
+*
+* HOW IT IS GRADED. The file headers are read from disk by the C++ validator
+* (validate_dtschema_write): tmp/dtw4_def, tmp/dtw4_v2 and tmp/dtw4_ses must
+* start "DTSCHEMA 4" / "KIND ..." / "WSID F...". The rest is by VALUE here:
+* each save LOADs back -- file, memo, memo -> RAM, and a MINIDB container
+* hydrated to RAM -- and STUDENTS must then be open with rows. RECCOUNT() is
+* used, not a field test: with no table open a bare field name evaluates as
+* its own text (measured 2026-12-13), so `SID >= 1` would pass a failed load.
+* The memo rows are read back from WORKSPACES as an ordinary table: FMT must
+* be "DTSCHEMA 4" for a posture and "MINIDB 1" for the container.
+*
+* RESIDUE: DATA/tmp/dtw4_def.dtschema, dtw4_v2.dtschema, dtw4_ses.dtschema
+* (overwritten each run). The four memo saves mint catalog rows; the spec is
+* bracketed (mints_catalog), so they land in the scratch catalog only.
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+FORMULA "DTW-PROOF-BEGIN"
+DO x64
+WORKSPACE CLOSE
+SELECT 1
+USE STUDENTS
+
+WORKSPACE SAVE tmp/dtw4_def
+WORKSPACE SAVE tmp/dtw4_v2 V2
+WORKSPACE SAVE tmp/dtw4_ses V3
+WORKSPACE SAVE dtw4memd MEMO
+WORKSPACE SAVE dtw4mems MEMO V3
+WORKSPACE SAVE dtw4mdb MEMO MINIDB
+FORMULA "DTW-SAVED"
+
+WORKSPACE CLOSE
+WORKSPACE LOAD tmp/dtw4_def
+SELECT STUDENTS
+? "DTW_T1_definition_file_loads:" + (RECCOUNT() > 0)
+
+WORKSPACE CLOSE
+WORKSPACE LOAD tmp/dtw4_v2
+SELECT STUDENTS
+? "DTW_T2_v2_keyword_file_loads:" + (RECCOUNT() > 0)
+
+WORKSPACE CLOSE
+WORKSPACE LOAD tmp/dtw4_ses
+SELECT STUDENTS
+? "DTW_T3_session_file_loads:" + (RECCOUNT() > 0)
+
+WORKSPACE CLOSE
+WORKSPACE LOAD dtw4memd MEMO
+SELECT STUDENTS
+? "DTW_T4_definition_memo_loads:" + (RECCOUNT() > 0)
+
+WORKSPACE CLOSE
+WORKSPACE LOAD dtw4mems MEMO
+SELECT STUDENTS
+? "DTW_T5_session_memo_loads:" + (RECCOUNT() > 0)
+
+WORKSPACE CLOSE
+DO mem
+WORKSPACE LOAD dtw4mems MEMO RAM
+SELECT STUDENTS
+? "DTW_T6_session_memo_hydrates_to_ram:" + (RECCOUNT() > 0)
+WORKSPACE CLOSE
+VDISK UNMOUNT
+DO x64
+
+WORKSPACE CLOSE
+DO mem
+WORKSPACE LOAD dtw4mdb MEMO RAM
+SELECT STUDENTS
+? "DTW_T7_minidb_hydrates_to_ram:" + (RECCOUNT() > 0)
+WORKSPACE CLOSE
+VDISK UNMOUNT
+DO x64
+
+WORKSPACE CLOSE
+&& The bracket points the WORKSPACES slot at a scratch catalog; read THAT one,
+&& not the production catalog (the WSLADDER idiom).
+SET PATH DBF &_WORKSPACES
+SELECT 1
+USE WORKSPACES
+GO TOP
+LOCATE FOR ALLTRIM(WS_NAME) = "dtw4memd"
+? "DTW_T8_definition_row_fmt:" + (ALLTRIM(WS_NAME) = "dtw4memd" .AND. ALLTRIM(FMT) = "DTSCHEMA 4")
+GO TOP
+LOCATE FOR ALLTRIM(WS_NAME) = "dtw4mems"
+? "DTW_T9_session_row_fmt:" + (ALLTRIM(WS_NAME) = "dtw4mems" .AND. ALLTRIM(FMT) = "DTSCHEMA 4")
+GO TOP
+LOCATE FOR ALLTRIM(WS_NAME) = "dtw4mdb"
+? "DTW_T10_container_row_fmt:" + (ALLTRIM(WS_NAME) = "dtw4mdb" .AND. ALLTRIM(FMT) = "MINIDB 1")
+USE
+DO x64
+
+FORMULA "DTW-PROOF-END"
+WORKSPACE CLOSE

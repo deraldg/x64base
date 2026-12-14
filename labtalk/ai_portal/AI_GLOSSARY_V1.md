@@ -286,6 +286,12 @@ are the ontology, the seed-rise plan, and the recall graph named below.
   `.erz` is an ERSATZ browser session. `.dtgraph` was chosen over `.dtschema` for generated
   output to avoid colliding with the engine format, and over `dtcatalog` to avoid colliding
   with metadata.
+- **DTSCHEMA (header) / DTSHEMA (old spelling)** -- line one of a `.dtschema` posture names its
+  format: "DotTalk schema". Versions 1-3 were written `DTSHEMA n`, a misspelling (missing C),
+  with the kind carried by the number (2 = DEFINITION, 3 = SESSION). Since 2026-12-13 (R154)
+  the writer emits `DTSCHEMA 4` with `KIND DEFINITION` or `KIND SESSION` on line two; readers
+  still accept `DTSHEMA 1-3`, and old catalog rows keep FMT `DTSHEMA 2/3`. Shared parser:
+  `include/dottalk/dtschema.hpp`.
 
 ## Derived / conceptual terms
 

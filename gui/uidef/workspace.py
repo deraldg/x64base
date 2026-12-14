@@ -85,6 +85,8 @@ class Workspace(object):
     def __init__(self, path=None):
         self.path = path
         self.version = 0
+        self.kind = None             # 'DEFINITION' | 'SESSION' (v2 = DEFINITION, v3 = SESSION)
+        self.legacy_spelling = False # header used the old DTSHEMA spelling
         self.wsid = None
         self.flavor = None
         self.dbf_root = None
@@ -134,7 +136,9 @@ class Workspace(object):
         return ci_path(os.path.join(self.dbf_root, name))
 
     def describe(self):
-        out = ['DTSHEMA %d  %s' % (self.version, self.path or '(text)')]
+        out = ['DTSCHEMA %d %s%s  %s' % (self.version, self.kind or '?',
+                                          ' (old DTSHEMA spelling)' if self.legacy_spelling else '',
+                                          self.path or '(text)')]
         out.append('  self-locating : %s' % ('yes' if self.self_locating else
                                              'NO -- the file does not say where'))
         for k in ('wsid', 'flavor', 'dbf_root', 'idx_root', 'lmdb_root'):
@@ -150,9 +154,34 @@ class Workspace(object):
         return '\n'.join(out)
 
 
+# DTSCHEMA 4 (owner 2026-12-13, rulings S-a/S-b). Mirrors
+# include/dottalk/dtschema.hpp header_version(): the right spelling DTSCHEMA
+# carries versions 1-4; the old DTSHEMA spelling (every file written before
+# v4) carries 1-3 only. A v4 file names its kind on line two.
+CURRENT_VERSION = 4
+HEADER_TOKEN = 'DTSCHEMA'
+LEGACY_HEADER_TOKEN = 'DTSHEMA'
+KINDS = ('DEFINITION', 'SESSION')
+
+
+def header_version(line):
+    """(version, legacy_spelling) for a header line; version 0 = not supported."""
+    head = (line or '').split()
+    if len(head) != 2 or len(head[1]) != 1 or not head[1].isdigit():
+        return 0, False
+    v = int(head[1])
+    word = head[0].upper()
+    if word == HEADER_TOKEN and 1 <= v <= CURRENT_VERSION:
+        return v, False
+    if word == LEGACY_HEADER_TOKEN and 1 <= v <= 3:
+        return v, True
+    return 0, False
+
+
 def parse(text, path=None):
     ws = Workspace(path)
     first = True
+    want_kind = False
     for raw in text.replace('\r\n', '\n').split('\n'):
         line = raw.strip()
         if not line:
@@ -160,19 +189,29 @@ def parse(text, path=None):
         if first:
             first = False
             head = line.split()
-            if len(head) >= 2 and head[0].upper() == 'DTSHEMA':
-                try:
-                    ws.version = int(head[1])
-                except ValueError:
-                    ws.version = 0
-                if ws.version not in (2, 3):
+            if head and head[0].upper() in (HEADER_TOKEN, LEGACY_HEADER_TOKEN):
+                ws.version, ws.legacy_spelling = header_version(line)
+                if ws.version == 4:
+                    want_kind = True
+                elif ws.version in (2, 3):
+                    ws.kind = 'SESSION' if ws.version == 3 else 'DEFINITION'
+                else:
                     ws.notes.append('UNKNOWN version %r -- parsed as far as it goes'
-                                    % head[1])
+                                    % line[:40])
                 continue
-            ws.notes.append('NO DTSHEMA header; first line was %r' % line[:40])
+            ws.notes.append('NO DTSCHEMA header; first line was %r' % line[:40])
             # fall through: parse it anyway rather than returning an empty object
             # that looks like an empty workspace.
         up = line.upper()
+        if want_kind:
+            want_kind = False
+            k = up.split()
+            if len(k) == 2 and k[0] == 'KIND' and k[1] in KINDS:
+                ws.kind = k[1]
+                continue
+            ws.notes.append('DTSCHEMA 4 without a KIND DEFINITION|SESSION line two '
+                            '-- the engine refuses this file')
+            ws.version = 0
         if up.startswith('WSID '):
             ws.wsid = line[5:].strip()
         elif up.startswith('FLAVOR '):
@@ -185,12 +224,12 @@ def parse(text, path=None):
             ws.lmdb_root = line[9:].strip()
         elif up.startswith('AREA '):
             ws.areas.append(_area(line, ws))
-    if ws.version == 3 and ws.dbf_root is None:
-        ws.notes.append('DECLARED v3 with no DBFROOT -- the version claims '
+    if ws.kind == 'SESSION' and ws.dbf_root is None:
+        ws.notes.append('DECLARED session (v3 / KIND SESSION) with no DBFROOT -- the version claims '
                         'self-location and the file does not provide it')
-    if ws.version == 2 and ws.dbf_root is not None:
-        ws.notes.append('v2 carrying DBFROOT -- read and used, but the engine '
-                        'writes roots only for v3')
+    if ws.kind == 'DEFINITION' and ws.dbf_root is not None:
+        ws.notes.append('definition (v2 / KIND DEFINITION) carrying DBFROOT -- read '
+                        'and used, but the engine writes roots only for a session')
     return ws
 
 
@@ -238,6 +277,13 @@ WSID F20260812T121051Z
 AREA 0 | dbf=STUDENTS.dbf | index=STUDENTS.cdx | indextype=CDX | tag=none | alias=STUDENTS
 """
 
+SYNTHETIC_V4_SESSION = """DTSCHEMA 4
+KIND SESSION
+WSID F20261213T120000Z
+DBFROOT /data/DBF/x64
+AREA 0 | dbf=STUDENTS.dbf | index=none | indextype=NONE | tag=none | alias=STUDENTS
+"""
+
 
 def selftest():
     fails = []
@@ -264,9 +310,22 @@ def selftest():
     if v2.resolve_dbf('/elsewhere/X.dbf') != os.path.normpath('/elsewhere/X.dbf'):
         fails.append('absolute member should resolve without a root')
 
+    # DTSCHEMA 4 and the old spelling (rulings S-a/S-b).
+    if not v3.legacy_spelling or v3.kind != 'SESSION': fails.append('DTSHEMA 3 = legacy session')
+    if v2.kind != 'DEFINITION': fails.append('DTSHEMA 2 = definition, got %r' % v2.kind)
+    v4 = parse(SYNTHETIC_V4_SESSION)
+    if (v4.version, v4.kind, v4.legacy_spelling) != (4, 'SESSION', False):
+        fails.append('v4 session parsed as %r' % ((v4.version, v4.kind, v4.legacy_spelling),))
+    if not v4.self_locating or len(v4.areas) != 1: fails.append('v4 session body')
+    if parse('DTSCHEMA 4\nAREA 0 | dbf=X.dbf\n').version != 0:
+        fails.append('v4 without KIND must be version 0')
+    for bad in ('DTSHEMA 4', 'DTSCHEMA 5', 'DTSCHEMA 2.5', 'DTSCHEMAS 2'):
+        if header_version(bad)[0] != 0: fails.append('%s must be refused' % bad)
+    if header_version('dtschema 3') != (3, False): fails.append('DTSCHEMA 3, any case')
+
     for f in fails:
         print('FAIL -- %s' % f)
-    print('%s -- %d check(s)' % ('FAIL' if fails else 'OK', 15))
+    print('%s -- %d check(s)' % ('FAIL' if fails else 'OK', 25))
     return 1 if fails else 0
 
 

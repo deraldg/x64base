@@ -109,6 +109,15 @@ public:
 
     bool seekRecnoUserKey(const std::string& user_key, std::uint64_t& out_recno, std::string& out_err) const;
 
+    // IIndexBackend's keyed value walk (scoping doc section 14), over the
+    // exact LMDB lookup above. Forward only: an exact hit is visited once and
+    // the walk is Walked if the caller stopped there; a confirmed miss is
+    // Absent; a backward walk, a caller wanting the entries past the hit, or
+    // any lookup error is Unsupported (the caller's linear walk answers, as
+    // SEEK and INDEXSEEK always did here).
+    ValueWalk walkValue(const std::string& value, bool backward,
+                        const std::function<bool(RecNo)>& visit) const override;
+
     // Ordered relative step. Locate the exact index entry (baseKey, fromRec) and
     // move `steps` positions (>=1) forward/backward in full index (cursor) order
     // on a single cursor, returning the landing record number. All-or-nothing.
