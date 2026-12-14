@@ -1,4 +1,5 @@
-DTSHEMA 1
+DTSCHEMA 4
+KIND DEFINITION
 AREA 0 | dbf=BUILDING.DBF | index=none | alias=BUILDING
 AREA 1 | dbf=CLASSES.DBF | index=none | alias=CLASSES
 AREA 3 | dbf=COURSES.DBF | index=none | alias=COURSES
