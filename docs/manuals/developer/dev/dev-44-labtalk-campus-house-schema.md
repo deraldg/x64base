@@ -9,7 +9,7 @@ anchor: ANCHOR-LABTALK-CAMPUS
 last_verified: 2026-12-13
 evidence_classes: [SOURCE, MEASURED]
 lane: AIF-200
-related_lanes: [AIF-194, AIF-197, AIF-198, AIF-176, AIF-179]
+related_lanes: [AIF-194, AIF-197, AIF-198, AIF-199, AIF-176, AIF-179]
 future_home: LabTalk manual (owner 2026-12-13: "it will become its own manual later")
 ```
 
@@ -135,12 +135,158 @@ listen on loopback only and carry no credential values (both enforced by
 | Piece | Layer | State |
 |---|---|---|
 | LMS outbox (`labtalk/lms`, `src/labtalk/lms`) | LabTalk | provider-neutral queue; queued JSON is intent, not delivery [S] |
-| MOODLE command (`src/cli/cmd_moodle.cpp`, AIF-197) | engine | read-only Moodle Web Services into MDL* x64 tables; Linux-proven against the sandbox (MOODLERO spec) [S] |
-| CANVAS command (`src/cli/cmd_canvas.cpp`, AIF-198) | engine | local verbs and fixture server built; read verbs are slice C2 [S] |
-| LTI 1.3 tool (`src/labtalk/lti`, AIF-194) | LabTalk | L1 launch built; L2 Deep Linking (a teacher picks a LabTalk lab or lesson in Moodle) is PR 138, open on 2026-12-13 [S] |
-| Moodle sandbox (`labtalk/lti/sandbox`) | test platform | Moodle 5.3 in WSL Docker, fake course LTI101, fake users only [S] |
+| MOODLE command (`src/cli/cmd_moodle.cpp`, AIF-197) | engine | read-only Moodle Web Services into MDL* x64 tables; Linux-proven against the sandbox (MOODLERO spec) (section 4.1) |
+| CANVAS command (`src/cli/cmd_canvas.cpp`, AIF-198) | engine | read-only Canvas REST into CNV* x64 tables; Linux-proven against the fixture server and the sandbox (CANVASRO spec) (section 4.2) |
+| M365 command (`src/cli/cmd_m365.cpp`, AIF-199) | engine | Microsoft Graph: profile, calendar, Inbox headers, OneDrive folders, one plain-text SEND; proven live on Grimwood (section 4.3) |
+| LTI 1.3 tool (`src/labtalk/lti`, AIF-194) | LabTalk | L1 launch, L2 Deep Linking, L3 grades, L4 class progress, and the S5 house-person map built (section 4.4) |
+| Moodle sandbox (`labtalk/lti/sandbox`) | test platform | Moodle 5.3 in WSL Docker, fake course LTI101 and the house college (S4), fake users only [S] |
 
 LTI(R) is a trademark of the 1EdTech(R) Consortium, Inc. (1edtech.org).
+
+### 4.0 Common rules for the network commands
+
+MOODLE, CANVAS and M365 share one shape. This is read from their usage
+contracts (`src/cli/cmd_moodle.cpp`, `cmd_canvas.cpp`, `cmd_m365.cpp`, the
+`@dottalk.usage v1` blocks), which is also where HELP gets them [S]:
+
+- **Read-only by design.** MOODLE and CANVAS never change anything on the
+  site. M365's one write is SEND, one mail from your own account.
+- **Local verbs make no network request** and never print a token: USAGE and
+  STATUS on all three, plus OUTBOX on MOODLE and CANVAS and ENDPOINTS on
+  CANVAS. Those are the only verbs AI members may run.
+- **Network verbs need** `DOTTALK_ALLOW_HOST_COMMANDS=1`,
+  `DOTTALK_ALLOW_NETWORK=1` and the `host.shell` permission.
+- **Tokens stay out of the tree.** On Windows they are DPAPI-encrypted for the
+  current user under `%LOCALAPPDATA%\x64base\<command>`; elsewhere a mode-0600
+  file. `TOKEN SET` reads with a no-echo prompt, and a token typed on the
+  command line is refused.
+- **https only**, except plain http to a loopback host (the local sandbox).
+- **Tables are snapshots of your own data**, under `DATA/lms/<provider>/<site>/`
+  or `DATA/m365/`, never committed or backed up.
+
+[R, Grimwood, MSVC Release, development `1bb0560cf`, 2026-12-13 PT, no network]:
+`MOODLE USAGE`, `MOODLE STATUS` and `CANVAS STATUS` answer with no request.
+
+### 4.1 MOODLE (AIF-197)
+
+Read your own Moodle courses, assignments, grades and calendar through Moodle
+Web Services and land them as MDL* x64 tables.
+
+    MOODLE SITE <url>
+    MOODLE TOKEN SET
+    MOODLE PROBE
+    MOODLE PULL
+    MOODLE COURSES | CONTENTS <courseid> | ASSIGNMENTS [<courseid>] | SUBMISSION <assignid>
+    MOODLE GRADES [<courseid>] | CALENDAR [DAYS <n>]
+    MOODLE CALL <wsfunction> [<name>=<value> ...] [TO <file>]
+
+- SITE remembers one site; the token and tables are kept per site.
+  `X64BASE_MOODLE_SITE` overrides it for one process and writes nothing.
+- PULL runs PROBE, COURSES, ASSIGNMENTS, GRADES and CALENDAR. Each read verb
+  replaces its MDL* table.
+- CALL accepts only function names containing `_get_` or `_search_`, and
+  refuses any `*_view_*` name, so it cannot be turned into a write.
+- Get the token in Moodle under Preferences > Security keys. If the site has
+  web services or the mobile service off, PROBE says so.
+
+**Proof:** spec **MOODLERO** (opt-in; UNMEASURED unless
+`DOTTALK_MOODLE_TEST_SITE` names the seeded sandbox). It proves three refusals
+that send nothing, runs PROBE and PULL (5 of 5 steps), and reads the claims
+back from the tables: MDLSITE as lti_student1, MDLCOURSE has LTI101,
+MDLGRADE has 87 [R, Linux cloud, `labtalk/proofs/runs/20261212_moodlero_regression_cloud.txt`].
+
+### 4.2 CANVAS (AIF-198)
+
+The same shape for Canvas LMS, through the Canvas REST API, into CNV* tables.
+Every call is a GET.
+
+    CANVAS SITE <url>
+    CANVAS TOKEN SET
+    CANVAS STATUS | ENDPOINTS | OUTBOX
+    CANVAS PROBE | PULL
+    CANVAS COURSES | CONTENTS <courseid> | ASSIGNMENTS [<courseid>] | SUBMISSION <courseid> <assignid>
+    CANVAS GRADES [<courseid>] | CALENDAR [DAYS <n>]
+    CANVAS CALL <path> [<name>=<value> ...] [TO <file>]
+
+- Make the token in Canvas under Account > Settings > New access token. Canvas
+  tokens expire (90 days at most), so TOKEN SET also asks for the expiry;
+  STATUS warns 7 days before it, and after it the read verbs refuse.
+- The token goes only in an Authorization header, never in a URL. A next-page
+  link or redirect to any other host is refused, so the token reaches only the
+  SITE.
+- Lists follow the Link header (100 rows a page, at most 100 pages a call).
+  On throttling (429, or 403 "Rate Limit Exceeded") CANVAS waits and retries up
+  to 4 times.
+- Every call shows in your Canvas page views. canvas-lms is open source
+  (AGPL-3.0); hosted Canvas is Instructure's service, and x64base is not
+  affiliated with Instructure.
+
+**Proof:** spec **CANVASRO** (opt-in; `DOTTALK_CANVAS_TEST_SITE`). Three
+refusals that send nothing, PROBE and PULL (6 of 6 steps), then the tables:
+CNVSITE as Casey Student (fake), CNVCOURSE has CNV101 at 87.50, CNVGRADE has
+Lab 1 at 87.5. Either the offline fixture server
+(`labtalk/canvas/fixtures/canvas_fixture_server.py`) or the seeded canvas-lms
+sandbox may be the test site [R, Linux cloud,
+`labtalk/proofs/runs/20261213_canvas_c3_canvasro_cloud.txt`]. Only the merged
+token slices are taught here; the OAuth2 sign-in slice (C4) is not.
+
+### 4.3 M365 (AIF-199)
+
+Read your Microsoft 365 or personal Microsoft account through Microsoft Graph,
+and send a plain-text mail from it. An optional connector.
+
+    M365 AUTH [FOR <CAL|MAIL|FILES|SEND> ...] [TENANT <common|organizations|consumers|tenant-id>]
+    M365 ME
+    M365 LIST CAL [DAYS <n>] [INTO [<table>]]
+    M365 LIST MAIL [TOP <n>] [INTO [<table>]]
+    M365 LIST FILES [INTO [<table>]] [PATH <folder>]
+    M365 SEND FROM <body-file> [TO <address>] SUBJECT <text to end of line>
+    M365 LOGOUT
+
+- AUTH is the device-code sign-in: it prints an address and a code (valid 15
+  minutes); you sign in in any browser. Each verb asks only for its own
+  permission: `AUTH FOR CAL` (Calendars.Read), `MAIL` (Mail.Read), `FILES`
+  (Files.Read), `SEND` (Mail.Send, the only write permission).
+- LIST MAIL shows headers only; bodies are never fetched. LIST CAL shows now
+  through DAYS (default 7, 1 to 31) in local time.
+- INTO saves the list as an x64 table (M365CAL, M365MAIL, M365FILES or your
+  name) under `DATA/m365/`, times in UTC. It replaces only a table M365 wrote.
+- SEND has no SMTP fallback: if Graph cannot send, it says so and names SMTP
+  SEND. The body file is plain text, at most 128 KB.
+- Sign-in runs in `tools/m365/m365_token.py` with Microsoft's MSAL library.
+  The cache is DPAPI-encrypted; the access token lives only in memory. A
+  school account may need an administrator's approval first.
+- ODBC stays the path for Excel, Access and DBeaver; M365 is for the Microsoft
+  365 data itself.
+
+**Proof:** there is no M365 spec, because every graded verb needs a real
+account. Owner-run live proofs on Grimwood cover S1 (AUTH, ME), S2 (LIST CAL),
+S3 (LIST MAIL, LIST FILES) and S4 (SEND) [R, Grimwood,
+`labtalk/proofs/runs/20261212_m365_s1_windows.txt` and
+`20261213_m365_s2|s3|s4_windows.txt`]. INTO (S5) is proven only against the
+fake Graph server on Linux [R, Linux cloud, `20261213_m365_s5_cloud.txt`]; it
+has no Windows proof yet.
+
+### 4.4 The LTI 1.3 tool (AIF-194)
+
+LTI lives above the engine (section 2). It is Python in `src/labtalk/lti/`,
+bound to `127.0.0.1`, tested against the local Moodle sandbox. Reader's guide:
+`labtalk/lti/README.md`; design and rulings:
+`docs/maintenance/X64BASE_LTI13_TOOL_SCOPING_V1.md`.
+
+| Slice | What it does | Proof |
+|---|---|---|
+| L1 core launch | OIDC login, signed id_token launch, a hello page with course, activity and role; JWKS published; each nonce retired on the server, so a replayed launch is refused | [R, Grimwood, `20261213_103937_lti_l1_grimwood_launch.txt`] |
+| L2 Deep Linking | a teacher's "Select content" shows a picker of LabTalk labs and lessons read from `labs.yaml` and `lessons.yaml`; the signed response carries `labtalk_item=<registry id>` | [R, Linux cloud, `20261213_114354_lti_l2_deep_linking_cloud.txt`] |
+| L3 grades | "I finished this" queues a 1-of-1 completion score in the LMS outbox and posts it through AGS; idempotent per learner, activity and item | [R, Linux cloud, `20261213_132507_lti_l3_ags_grades_cloud.txt`] |
+| L4 class progress | a teacher sees each member's opaque id, role and finished state; the roster is fetched live and never written | [R, Linux cloud, `20261213_142517_lti_l4_nrps_roster_cloud.txt`] |
+| S5 house map | a launch from a house user shows "House person" and "House class" (section 5.1) | [R, Linux cloud, `20261214_aif200_house_schema_s5_lti_cloud.txt`] |
+
+The state folder is `%LOCALAPPDATA%\x64base\lti` on Windows (or
+`X64BASE_LTI_HOME`), outside the tree; it holds the tool key pair, launches,
+scores, the outbox and the house map. Names and e-mails are never requested or
+stored (ruling L-g). Not built: dynamic registration (L5), x64 tables in place
+of the interim JSON files, and DPAPI protection for the private key (L-h).
 
 **The BBS** is engine-side (DEV-38). LabTalk uses it as the campus message
 board, and its identity store (DEV-28) already seeds the campus roles
@@ -215,10 +361,64 @@ relations.
 | The Moodle sandbox seed (one course per section, fictional users, enrolments) generated from the house schema and loaded by Moodle's own upload tools (`moodle_sandbox.sh house-seed`, built 2026-12-13); LTI101 kept for the existing LTI tests | S4 |
 | A launch user mapped to a house person by the house key Moodle sends as the LIS person and course sourcedid; the map (`house_people.json`, `house_classes.json`) lives in LTI state outside the tree, `cli.py people [--forget]` lists or deletes it (built 2026-12-14) | S5 |
 
+**Where S3 to S5 stand** (2026-12-13 PT):
+
+| Slice | PR | State | Proof |
+|---|---|---|---|
+| S3 SYSORG mirror | 147 | built. `house_bundle.py sysorg [--instance mcc]` writes `sysorg_mirror_mcc.dts` (212 rows: campus, instance, 10 departments, 200 classes) and `sysorg_retire_mcc.dts` and runs neither. The owner runs the mirror as `member.derald`; that run is pending. Org rows only: no members, role bindings or permissions (H-f). | [R, Linux cloud, `labtalk/proofs/runs/20261213_aif200_house_schema_s3_sysorg_cloud.txt`] |
+| S4 Moodle house-seed | 158 | built. `house_bundle.py moodle` writes Moodle's own upload CSVs; `moodle_sandbox.sh house-seed [mcc] [--check]` loads them with tool_uploadcourse and tool_uploaduser and compares counts with `expect.json`. A second run creates nothing. | [R, Linux cloud, `20261213_aif200_house_schema_s4_moodle_cloud.txt`] |
+| S5 LTI house map | 184 | built and merged. `src/labtalk/lti/house.py` accepts a value only when it has the house key shape and the SID, TID or CLS_ID is in the house feed. | [R, Linux cloud, `20261214_aif200_house_schema_s5_lti_cloud.txt`] |
+
 Two rules hold across all slices (rulings H-d, H-f): fictional people never
 become BBS members automatically, and a real member (a beta tester, say) links
 to a house person only through a local, untracked map. Real student or person
 data never enters the tree.
+
+### 5.1 Two college workspaces, distinct but linked
+
+The tree now carries **two** My Community College data sets. They are kept
+apart on purpose and linked on purpose (owner, 2026-12-13: "we have two college
+workplaces now, the house test version and the incorporated labtalk version
+embedded as our working teachers/students workspace schema", and "they remain
+linked"). Both are rows in `labtalk/registries/datasets.yaml` [S]:
+
+| | `dataset.mcc.original` | `dataset.house.mcc` |
+|---|---|---|
+| Title | My Community College, original sample (frozen fixture) | My Community College, LabTalk house copy |
+| What it is | the engine's test fixture: onboarding step 5 and about twenty MCC regression scripts | the working teachers/students schema that labs, lessons, the Moodle sandbox and the LTI tool use |
+| Source | `dottalkpp/data/dbf/MyCommunityCollege.zip` (sha256 recorded in the registry) and its x32/vfp/x64 builds | `labtalk/house_schema/schemas` (12 DDL files) and `labtalk/house_schema/feed` (12 .psv files) |
+| Mutability | frozen: never edited | rebuild only: change the DDL or the generator, then rebuild |
+| Keys | known broken (ROOMS, CLASSES, TASSIGN) and left so | repaired by six written rules (section 5) |
+| Who may name it | regression and onboarding | labs and lessons (`dataset.house.*`); the LTI map refuses anything else |
+
+**The word "house" names the copy only.** "The house schema", "a house
+person" and "the house feed" always mean `dataset.house.mcc`. The original is
+"the original MCC" or "the frozen fixture", never "house".
+
+**The link is one-way.** The house feed is derived from the original zip by the
+repair rules and then committed. `house_bundle.py feed --verify` (the registry's
+`integrity` command, and the first step of `house_bundle.py all`) rebuilds the
+feed from the zip plus the rules and requires it to equal the committed feed
+byte for byte. So the original can always reproduce the copy, the copy never
+writes back, and any change to the original would fail the check until the
+rules or the feed were updated on purpose [S, `labtalk/house_schema/README.md`].
+
+**What the two share, and where they differ:**
+
+- **The same people, by number.** The repair rules touch e-mail domains, ROOM,
+  CLS_ID and the ENROLL/TASSIGN section assignment, never SID or TID. A
+  student or teacher has the same SID or TID in both, so a finding in one can
+  be traced to the other.
+- **CLS_ID is widened.** The original's C(10) CLS_ID lost the section number
+  (200 sections, 146 distinct keys). The copy's CLS_ID is C(13) = TERM + CID +
+  "-" + SEC, for example `F25PSYC120-05`. That widened key is what the SYSORG
+  class units (S3), the Moodle course idnumbers (S4) and the LTI house map (S5)
+  carry, so those three only ever point at the house copy.
+- **E-mail.** The original uses a real college's domain; the copy rewrites it
+  to the reserved `.example` domain (RFC 2606).
+
+**Credit.** My Community College was invented by ChatGPT (OpenAI) for this
+project, about July 2025 (registry `credit:` field on both rows).
 
 ## 6. Labs, lessons and cases
 

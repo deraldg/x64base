@@ -1,0 +1,381 @@
+#!/usr/bin/env python3
+"""Full-stack documentation run driver (DRAFT, full-stack run 2, 2026-12-13).
+
+Every stage wraps the exact command lines recorded in a run's
+stage_commands.md. Nothing here commits, pushes or edits tracked files except
+what the wrapped tool itself writes (CMDHELP rewrites dottalkpp/data/help).
+
+  run_fullstack_docs.py --worktree D:\\code\\_wt --base <sha> [--stages a,b] [--run-id ID]
+
+Each stage writes tmp/fullstack_run/<run-id>/<stage>/{report.md,result.json}
+with status PASS, FAIL or NOT_RECORDED. The run stops at the first stage that
+is not PASS. NOT_RECORDED means no repeatable command has been recorded for
+that stage yet: it is a stop, not a skip, so a run never claims a stage it did
+not do.
+
+Stage order: audit, helpstore, marks, harvest, verify, specs, mdo, build,
+glossary, site, demo. "specs" creates the fixture folders the spec scripts
+assume (OI-089), then runs each spec in its own datarun (--specs to choose).
+
+Interpreter: run under the repo .venv312 (Python 3.12 with PyYAML). The
+worktree's own .venv312 is used when present, else --python.
+Platform: Windows host (MSVC, datarun.ps1). Name the platform in any report.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import datetime as _dt
+import json
+import os
+import re
+import subprocess
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+STAGES = ["audit", "helpstore", "marks", "harvest", "verify", "specs",
+          "mdo", "build", "glossary", "site", "demo"]
+
+
+class Ctx:
+    def __init__(self, a: argparse.Namespace) -> None:
+        self.wt = Path(a.worktree).resolve()
+        self.base = a.base
+        self.branch = a.branch
+        self.run_id = a.run_id
+        self.out = self.wt / "tmp" / "fullstack_run" / self.run_id
+        self.py = a.python or str(self.wt / ".venv312" / "Scripts" / "python.exe")
+        if not Path(self.py).exists():
+            self.py = sys.executable
+        self.harvest = self.out / "harvest" / "tables"
+        self.help_store = self.wt / "dottalkpp" / "data" / "help"
+        self.specs = [s.strip() for s in (a.specs or ",".join(DEFAULT_SPECS)).split(",") if s.strip()]
+
+
+def run(cmd: list[str], cwd: Path, log: list[str], stdout_to: Path | None = None,
+        env: dict | None = None) -> int:
+    log.append("$ " + " ".join(cmd))
+    p = subprocess.run(cmd, cwd=str(cwd), capture_output=True, text=True,
+                       encoding="utf-8", errors="replace",
+                       env={**os.environ, **(env or {})})
+    out = (p.stdout or "") + (p.stderr or "")
+    if stdout_to:
+        stdout_to.parent.mkdir(parents=True, exist_ok=True)
+        stdout_to.write_text(out, encoding="utf-8")
+        log.append(f"  -> {stdout_to.name} (exit {p.returncode})")
+    else:
+        tail = out.strip().splitlines()[-6:]
+        log.extend("  " + t for t in tail)
+        log.append(f"  exit {p.returncode}")
+    return p.returncode
+
+
+def pwsh(script: str, ctx: Ctx, log: list[str], stdout_to: Path | None = None) -> int:
+    return run(["pwsh", "-NoProfile", "-Command", script], ctx.wt, log, stdout_to)
+
+
+def assert_git_ready(ctx: Ctx, log: list[str]) -> int:
+    # ALWAYS pass -Repo: Assert-GitReady defaults to D:\code\ccode.
+    b = f" -Branch '{ctx.branch}'" if ctx.branch else ""
+    return pwsh(f". '{ctx.wt}\\tools\\git\\Assert-GitReady.ps1'; "
+                f"Assert-GitReady -Repo '{ctx.wt}'{b}", ctx, log)
+
+
+# ------------------------------------------------------------------ stages
+def st_audit(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
+    py = ctx.py
+    rc = run([py, "tools/reports/build_contract_change_audit.py", "--root", ".",
+              "--ref", "HEAD", "--days", "3",
+              "--out-md", str(d / "contract_audit.md"),
+              "--out-json", str(d / "contract_audit.json")], ctx.wt, log)
+    run([py, "tools/selfdoc/audit_contracts.py"], ctx.wt, log, d / "audit_contracts.txt")
+    run([py, "tools/selfdoc/audit_contracts.py", "--scripts"], ctx.wt, log,
+        d / "audit_contracts_scripts.txt")
+    run([py, "tools/fullstack_docs/docpush_preflight.py", "--root", ".", "--no-git"],
+        ctx.wt, log, d / "docpush_preflight.txt")
+    counts: dict = {}
+    try:
+        j = json.loads((d / "contract_audit.json").read_text(encoding="utf-8"))
+        counts = j.get("counts") or j.get("summary") or {}
+    except Exception as e:  # noqa: BLE001
+        log.append(f"  could not read audit json: {e}")
+    fails = int(counts.get("FAIL", 0) or 0)
+    # exit 3 = advisory findings (REVIEW), not a failure
+    ok = rc in (0, 3) and fails == 0
+    return ("PASS" if ok else "FAIL"), {"audit_exit": rc, "counts": counts}
+
+
+def st_helpstore(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
+    if assert_git_ready(ctx, log) != 0:
+        return "FAIL", {"why": "Assert-GitReady refused"}
+    env_vcpkg = "if (-not $env:VCPKG_ROOT) { $env:VCPKG_ROOT = 'C:\\Users\\deral\\vcpkg' }; "
+    if not (ctx.wt / "build" / "CMakeCache.txt").exists():
+        if pwsh(env_vcpkg + "cmake --preset pro-md", ctx, log, d / "configure.txt") != 0:
+            return "FAIL", {"why": "cmake configure"}
+    if pwsh(env_vcpkg + "cmake --build build --target dottalkpp --config Release -- /m /v:minimal",
+            ctx, log, d / "build.txt") != 0:
+        return "FAIL", {"why": "engine build"}
+    # baseline: the committed store, binary-safe
+    before = d / "help_before"
+    before.mkdir(parents=True, exist_ok=True)
+    files = subprocess.run(["git", "-C", str(ctx.wt), "ls-files", "dottalkpp/data/help"],
+                           capture_output=True, text=True).stdout.split()
+    for f in files:
+        blob = subprocess.run(["git", "-C", str(ctx.wt), "show", f"HEAD:{f}"],
+                              capture_output=True).stdout
+        (before / Path(f).name).write_bytes(blob)
+    # TWO SEPARATE RUNS -- never one -CommandLines array (stdin trap)
+    if pwsh("./datarun.ps1 -CommandLines 'CMDHELP BUILD LEGACY'", ctx, log,
+            d / "run1_legacy.txt") != 0:
+        return "FAIL", {"why": "CMDHELP BUILD LEGACY"}
+    if pwsh("./datarun.ps1 -CommandLines 'CMDHELP BUILD . ..\\..\\src'", ctx, log,
+            d / "run2_source.txt") != 0:
+        return "FAIL", {"why": "CMDHELP BUILD source"}
+    run([ctx.py, "tools/fullstack_docs/contract_inventory.py", "drift", "--source-root", ".",
+         "--store", "dottalkpp/data/help", "--limit", "500"], ctx.wt, log, d / "drift.txt")
+    rc_chk = run([ctx.py, "tools/coordination/help_store_check.py", "--store",
+                  "dottalkpp/data/help", "--against", str(before)], ctx.wt, log,
+                 d / "help_store_check.txt")
+    drift = (d / "drift.txt").read_text(encoding="utf-8", errors="replace")
+    clean = "CONTRACT DRIFT: CLEAN" in drift
+    ok = clean and rc_chk == 0
+    return ("PASS" if ok else "FAIL"), {
+        "drift_clean": clean, "help_store_check_exit": rc_chk,
+        "next": "commit dottalkpp/data/help by hand with X64BASE_ALLOW_DATA=1 (not done here)"}
+
+
+def _contracts_module(ctx: Ctx):
+    sys.path.insert(0, str(ctx.wt / "tools" / "fullstack_docs"))
+    import contract_inventory as ci  # noqa: E402
+    return ci
+
+
+def _git(ctx: Ctx, *a: str) -> str:
+    return subprocess.run(["git", "-C", str(ctx.wt), *a], capture_output=True, text=True,
+                          encoding="utf-8", errors="replace").stdout
+
+
+def st_marks(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
+    ci = _contracts_module(ctx)
+    changed = _git(ctx, "diff", "--name-only", "--diff-filter=AM", ctx.base, "HEAD").splitlines()
+    cmd_files = sorted(p for p in changed if re.match(r"src/cli/cmd_.*\.cpp$", p))
+    rows, missing = [], []
+    for p in cmd_files:
+        txt = (ctx.wt / p).read_text(encoding="utf-8", errors="replace")
+        has_usage = bool(ci.contracts_in_text(p, txt))
+        voluntary = "@dottalk.usage.voluntary" in txt
+        has_file = "@dottalk.file" in txt
+        rows.append((p, has_usage, voluntary, has_file))
+        if not has_file or not (has_usage or voluntary):
+            missing.append(p)
+    with open(d / "marks.tsv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f, delimiter="\t")
+        w.writerow(["path", "has_usage", "voluntary_only", "has_file_mark"])
+        w.writerows(rows)
+    log.append(f"  {len(cmd_files)} changed cmd_*.cpp since {ctx.base}; {len(missing)} missing a mark")
+    log.extend(f"  MISSING {p}" for p in missing)
+    return ("PASS" if not missing else "FAIL"), {"files": len(cmd_files), "missing": missing}
+
+
+def st_harvest(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
+    run([ctx.py, "tools/reports/regression_index.py", "--root", ".", "--md"], ctx.wt, log,
+        d / "regression_index.md")
+    rc = run([ctx.py, "tools/fullstack_docs/export_help_meta_harvest.py", "--repo-root", ".",
+              "--out", str(ctx.harvest)], ctx.wt, log)
+    n = len(list(ctx.harvest.glob("*.csv"))) if ctx.harvest.exists() else 0
+    return ("PASS" if rc == 0 and n >= 14 else "FAIL"), {"export_exit": rc, "tables": n}
+
+
+def st_verify(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
+    """Every usage contract changed since --base is in the harvest with matching text.
+
+    Compares the store's rows in LINEID order with whitespace removed, because the
+    store splits long lines into PART_NO pieces mid-word. contract_inventory drift
+    is run too and is the authority.
+    """
+    run([ctx.py, "tools/fullstack_docs/contract_inventory.py", "drift", "--source-root", ".",
+         "--store", "dottalkpp/data/help", "--limit", "500"], ctx.wt, log, d / "drift.txt")
+    clean = "CONTRACT DRIFT: CLEAN" in (d / "drift.txt").read_text(encoding="utf-8", errors="replace")
+    ci = _contracts_module(ctx)
+    lines_csv = ctx.harvest / "HELP_HELP_LINE.csv"
+    if not lines_csv.exists():
+        return "FAIL", {"why": "no harvest; run the harvest stage first"}
+    by: dict = defaultdict(list)
+    with open(lines_csv, encoding="utf-8", newline="") as f:
+        for r in csv.DictReader(f):
+            if r["SOURCE"] == "USAGE_CONTRACT" and r["ROLE"] == "TEXT":
+                by[(r["TOPICKEY"], r["KIND"])].append((int(r["LINEID"]), r["TEXT"]))
+    kind = {"USAGE": "USAGE", "SYNTAX": "USAGE", "EXAMPLES": "EXAMPLE", "NOTES": "NOTE",
+            "RELATED": "RELATED", "ALIASES": "ALIAS", "SUMMARY": "SUMMARY",
+            "WARNINGS": "WARNING", "DETAILS": "DETAIL"}
+    squash = lambda s: re.sub(r"\s+", "", s)  # noqa: E731
+    changed = _git(ctx, "diff", "--name-only", "--diff-filter=AM", ctx.base, "HEAD").splitlines()
+    rows, bad, keys = [], [], set()
+    for p in sorted(x for x in changed if re.match(r"src/cli/cmd_.*\.cpp$", x)):
+        old = {c.key: c for c in ci.contracts_in_text(p, _git(ctx, "show", f"{ctx.base}:{p}"))}
+        for c in ci.contracts_in_text(p, (ctx.wt / p).read_text(encoding="utf-8", errors="replace")):
+            if not c.key or (c.key in old and old[c.key].sections == c.sections):
+                continue
+            keys.add(c.key)
+            for sec, src_lines in c.sections.items():
+                k = kind.get(sec, sec)
+                har = "".join(t for _, t in sorted(by.get((c.key, k), [])))
+                ok = squash("".join(src_lines)) == squash(har)
+                rows.append((c.key, k, p, "yes" if ok else "no"))
+                if not ok:
+                    bad.append(f"{c.key} [{k}]")
+    with open(d / "verify.tsv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f, delimiter="\t")
+        w.writerow(["topic", "kind", "source", "text_matches"])
+        w.writerows(rows)
+    log.append(f"  {len(keys)} changed contracts, {len(rows)} sections, {len(bad)} mismatched; drift clean={clean}")
+    log.extend(f"  MISMATCH {b}" for b in bad)
+    return ("PASS" if clean and not bad else "FAIL"), {
+        "changed_contracts": sorted(keys), "sections": len(rows), "mismatched": bad,
+        "drift_clean": clean}
+
+
+SET_PATH_RE = re.compile(
+    r"^\s*SET\s+PATH\s+(DBF|INDEXES|LMDB)\s+([A-Za-z0-9_./\\-]+)\s*(?:&&.*)?$", re.I | re.M)
+
+FIXTURE_SLOT_RE = re.compile(r"^(dbf|indexes|lmdb)/(sandbox|pinocchio)$", re.I)
+
+DEFAULT_SPECS = ["CNXENGINE", "CNXSEEKTREE", "CNX_SEEK", "CNX_SKIPORDER", "CNX_TREEWALK",
+                 "CNX_RAMLOAD", "CDXSEEK", "INDEX_CONTRACT", "IDXALGO_BPTREE", "IDXORACLE",
+                 "INDEXBENCH", "DTSCHEMA_READ", "DTSCHEMA_WRITE", "DTSCHEMA_ENGINE"]
+
+
+def ensure_fixture_dirs(ctx: Ctx, log: list[str]) -> list[str]:
+    """Create the shared fixture slots the spec scripts SET PATH into (dbf|indexes|lmdb/sandbox|pinocchio).
+
+    OI-089: a fresh clone lacks the gitignored sandbox slots, SET PATH only warns, and a
+    spec that then cannot create its index fails or passes depending on which spec ran
+    first. Creating empty folders under the data root is safe and makes the run order-free.
+    """
+    data = ctx.wt / "dottalkpp" / "data"
+    made = []
+    for f in sorted((data / "scripts").rglob("*.dts")):
+        for m in SET_PATH_RE.finditer(f.read_text(encoding="utf-8", errors="replace")):
+            rel = m.group(2).replace("\\", "/").strip("/")
+            # Only the shared fixture slots (OI-089). Other SET PATH targets are made by
+            # their own scripts, or their absence is what the spec tests; creating them
+            # would change what a spec measures (curated-suite LMDB trap).
+            if not FIXTURE_SLOT_RE.match(rel):
+                continue
+            p = (data / rel).resolve()
+            if data.resolve() not in p.parents and p != data.resolve():
+                continue
+            if not p.exists():
+                p.mkdir(parents=True, exist_ok=True)
+                made.append(rel)
+    log.append(f"  fixture folders created: {len(made)}" + (f" ({', '.join(sorted(set(made)))})" if made else ""))
+    return made
+
+
+def st_specs(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
+    made = ensure_fixture_dirs(ctx, log)
+    results = {}
+    for s in ctx.specs:
+        out = d / f"{s}.txt"
+        pwsh(f"./datarun.ps1 -CommandLines 'REGRESSION RUN {s}'", ctx, log, out)
+        txt = out.read_text(encoding="utf-8", errors="replace")
+        hits = re.findall(rf"^\s*{re.escape(s)}: (PASS|FAIL|UNMEASURED)", txt, re.M)
+        results[s] = hits[-1] if hits else "NO VERDICT"
+        log.append(f"  {s}: {results[s]}")
+    bad = [s for s, v in results.items() if v != "PASS"]
+    return ("PASS" if not bad else "FAIL"), {"specs": results, "not_pass": bad,
+                                             "fixture_dirs_created": made}
+
+
+def st_glossary(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
+    """The glossary pass (PASS.GLOSSARY.CHECK), between the manual and the website.
+
+    Report mode, not --push: --push also fails on site drift, and the site is regenerated
+    in the site stage, after this one. Exit 0 OK / 3 REVIEW pass; 4 FAIL stops.
+    """
+    rc = run([ctx.py, "tools/passes/glossary_audit.py", "--root", "."], ctx.wt, log,
+             d / "glossary_audit.txt")
+    rcj = run([ctx.py, "tools/passes/glossary_audit.py", "--root", ".", "--json"], ctx.wt, log,
+              d / "glossary_audit.json")
+    head = (d / "glossary_audit.txt").read_text(encoding="utf-8", errors="replace").splitlines()
+    first = next((h for h in head if h.startswith("glossary-audit:")), "")
+    log.append("  " + first)
+    return ("PASS" if rc in (0, 3) else "FAIL"), {"audit_exit": rc, "json_exit": rcj,
+                                                  "summary": first}
+
+
+def st_mdo(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
+    rc = run([ctx.py, "tools/manualgen/assemble_manual.py", "--out-dir", str(d / "assembled")],
+             ctx.wt, log, d / "assemble.txt")
+    return ("PASS" if rc == 0 else "FAIL"), {"assemble_exit": rc,
+                                             "note": "dry run only; inventory/validate need --harvest-workspace"}
+
+
+def not_recorded(what: str):
+    def _st(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
+        log.append(f"  no repeatable command recorded yet for: {what}")
+        return "NOT_RECORDED", {"todo": what}
+    return _st
+
+
+HANDLERS = {
+    "audit": st_audit,
+    "helpstore": st_helpstore,
+    "marks": st_marks,
+    "harvest": st_harvest,
+    "verify": st_verify,
+    "specs": st_specs,
+    "mdo": st_mdo,
+    "build": not_recorded("manual/publication build after MDO assembly"),
+    "glossary": st_glossary,
+    "site": not_recorded("website cards and menu traceability (x64base-site)"),
+    "demo": not_recorded("hello-world demo"),
+}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--worktree", required=True)
+    ap.add_argument("--base", required=True, help="sha the run is measured from")
+    ap.add_argument("--branch", default="", help="branch Assert-GitReady should expect")
+    ap.add_argument("--stages", default=",".join(STAGES))
+    ap.add_argument("--run-id", default=_dt.datetime.now().strftime("%Y%m%d-%H%M%S"))
+    ap.add_argument("--python", default="")
+    ap.add_argument("--specs", default="", help="comma list for the specs stage (default: the index and DTSCHEMA set)")
+    a = ap.parse_args()
+    ctx = Ctx(a)
+    wanted = [s.strip() for s in a.stages.split(",") if s.strip()]
+    unknown = [s for s in wanted if s not in HANDLERS]
+    if unknown:
+        ap.error(f"unknown stage(s): {unknown}; known: {STAGES}")
+    head = _git(ctx, "rev-parse", "--short", "HEAD").strip()
+    summary = []
+    for s in [x for x in STAGES if x in wanted]:
+        d = ctx.out / s
+        d.mkdir(parents=True, exist_ok=True)
+        log: list[str] = []
+        started = _dt.datetime.now().isoformat(timespec="seconds")
+        try:
+            status, detail = HANDLERS[s](ctx, d, log)
+        except Exception as e:  # noqa: BLE001
+            status, detail = "FAIL", {"exception": repr(e)}
+        res = {"stage": s, "status": status, "worktree": str(ctx.wt), "head": head,
+               "base": ctx.base, "run_id": ctx.run_id, "started": started,
+               "finished": _dt.datetime.now().isoformat(timespec="seconds"),
+               "platform": sys.platform, "detail": detail}
+        (d / "result.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
+        (d / "report.md").write_text(
+            f"# Stage {s}: {status}\n\nWorktree `{ctx.wt}` at {head}, base {ctx.base}, "
+            f"run {ctx.run_id}, platform {sys.platform}.\n\n```\n" + "\n".join(log) + "\n```\n",
+            encoding="utf-8")
+        summary.append((s, status))
+        print(f"{s:10s} {status}")
+        if status != "PASS":
+            print(f"stopped at {s}; see {d / 'report.md'}")
+            return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
