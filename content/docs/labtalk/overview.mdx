@@ -75,11 +75,49 @@ from career lessons learned while building the system. The site is also open to
 structured input through [Suggest a Lesson](/docs/labtalk/suggest-a-lesson).
 
 The [LMS Communications Lane](/docs/labtalk/lms-integration-lane) documents a
-provider-neutral local queue, CLI, and portal status command. Moodle is recorded
-only as a future provider candidate: live delivery is disabled, and no endpoint,
-token, student data, or grade data is configured.
+provider-neutral local queue, CLI, and portal status command. The queue still
+delivers nothing. Since 2026-12-13 the campus also reads from the learning
+systems schools use: the engine's `MOODLE`, `CANVAS` and `M365` commands, and an
+LTI 1.3 tool that runs inside a Moodle course. All of them are read-only by
+design, local and loopback, and proven against sandboxes with fictional users.
+See [LMS Connectors](/docs/labtalk/lms-connectors).
 
 [![Laboratory Campus evolution spine showing development, reviewed staging, documentation, campus learning, proof, and reviewed publication](/images/sdlc/laboratory-campus-evolution-spine-v3.svg)](/images/sdlc/laboratory-campus-evolution-spine-v3.svg)
+
+## Two college workspaces, distinct but linked
+
+The campus needs one student and teacher database that labs, lessons, the LMS
+sandboxes and the LTI tool all use. It is a copy of **My Community College
+(MCC)**, and the tree now carries two MCC data sets, kept apart on purpose and
+linked on purpose. Both are rows in `labtalk/registries/datasets.yaml`.
+
+| | `dataset.mcc.original` | `dataset.house.mcc` |
+| --- | --- | --- |
+| What it is | the engine's frozen test fixture: onboarding step 5 and about twenty MCC regression scripts | the LabTalk house copy: the working teachers and students schema |
+| Source | `dottalkpp/data/dbf/MyCommunityCollege.zip` and its builds | 12 DDL files in `labtalk/house_schema/schemas` and a committed feed |
+| Changes | never edited | rebuilt only, from the DDL and the repair rules |
+| Keys | three known broken keys, left as they are | repaired by written, deterministic rules |
+
+- **"House" names only the copy.** "The house schema" and "a house person" always
+  mean `dataset.house.mcc`. The original is "the original MCC" or "the frozen
+  fixture".
+- **The link is one way.** The house feed is derived from the original zip by
+  the repair rules. `house_bundle.py feed --verify` rebuilds it and requires it
+  to match the committed feed byte for byte. The original can always reproduce
+  the copy; the copy never writes back.
+- **The same people, by number.** SID and TID are shared, so a student or
+  teacher has the same number in both. CLS_ID is widened in the copy, from
+  C(10), which lost the section number, to C(13) = term + course + "-" + section.
+  The SYSORG class units, the Moodle sandbox courses and the LTI house map all
+  carry the widened key, so they only ever point at the house copy.
+- **Fictional people only.** E-mail addresses in the copy use the reserved
+  `.example` domain. Real people never become house people automatically.
+
+**Credit.** My Community College was invented by ChatGPT (OpenAI) for this
+project, about July 2025.
+
+The authority is the developer manual, DEV-44 section 5.1. This section traces
+to the anchors `ANCHOR-LABTALK-TWO-COLLEGES` and `ANCHOR-LABTALK-CAMPUS`.
 
 ## Repository Boundary
 

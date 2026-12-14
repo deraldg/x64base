@@ -6,12 +6,45 @@ description: "x64base measured against mature database systems (DuckDB, SQLite, 
 ## Becoming a real boy
 
 Pinocchio wanted to be a real boy (Carlo Collodi, *The Adventures of
-Pinocchio*, 1883). x64base hears the same thing: it is not a "real" database,
-just teaching code from the xBase family. This page is how we answer that. We
-do not argue it; we measure x64base against mature systems that are real
-databases by anyone's definition -- DuckDB, SQLite, SQL Server, Excel and
-Access as clients, and big-endian hardware -- and publish the result either
+Pinocchio*, 1883). We ask the same question of x64base: is it a "real"
+database, or just teaching code from the xBase family? This page is how we
+answer that. We do not argue it; we measure x64base against mature systems that
+are real databases by anyone's definition -- DuckDB, SQLite, SQL Server, Excel
+and Access as clients, and big-endian hardware -- and publish the result either
 way.
+
+**From the author.** x64base is an instructional database. It does not have to
+be fantastically effective or run moon landings. Where efficiency and clarity
+pulled apart, I sometimes traded efficiency for clarity and avoided over-clever
+code, so some of the gaps below are choices, not accidents. But comparing and
+learning is what DotTalk++ is all about, so we run these tests in the open, and
+of course we hope it fares well.
+
+Three milestones are big enough on their own, each worded to what its evidence
+proves and no further:
+
+- **Past the 2 GB barrier, for record addressing.** Classic DBF tools stop at a
+  2 GB table file and a 32-bit record number. On 2026-07-19 the engine wrote
+  records past record `2^31` (about 2.1 billion) into a sparse x64 table file
+  whose logical size is about 18 GiB, reopened it and read them back, each one
+  distinct (commit `9d3cd1f6c`; [the addressing record](#addendum--record-addressing-at-the-billion-plus-boundary-2026-07-19),
+  [64-bit capacity math](/docs/engine/x64-capacity-math)). This proves
+  addressing; a fully populated table that large has not been built.
+- **Running on IBM Z (s390x), under emulation.** A big-endian build of the
+  engine ran its test suite on 2026-12-12 under `qemu-user` (55 of 60; every
+  file it writes byte-identical to the x86 one), and on 2026-12-13 a native
+  s390x build inside a full `qemu-system-s390x` virtual machine passed 61 of 62;
+  the one failure was a race in the test itself, since fixed (commits
+  `a091cb8bb`, `d8fe71259`; [byte order and IBM mainframes](#byte-order-and-ibm-mainframes)).
+  It has not yet run on real IBM Z hardware.
+- **The TPC-derived runs answer correctly.** At small scale against mature
+  systems: TPC-H-derived 23 of 23 queries and TPC-DS-derived 100 of 100 match
+  DuckDB row for row; TPC-C-derived replays 100 transactions exactly and passes
+  11 of 11 consistency checks against SQLite; TPC-E-derived matches DuckDB on 337
+  of 337 statements. Every one of them is slower (see the
+  [scorecard](#scorecard)), and each section below says why, whether it can be
+  fixed, and why the other system is faster. These are TPC-derived workloads,
+  not TPC results, and not audited.
 
 Two rules decide how a result is read:
 
@@ -24,7 +57,7 @@ Two rules decide how a result is read:
   and why the other system does better.
 
 > **Re-checked at every full-stack push. Current push: 2026-12-07; scorecard
-> last edited 2026-12-12.** The scorecard is maintained by hand: a new
+> last edited 2026-12-14.** The scorecard is maintained by hand: a new
 > comparison run, a closed gap or a published release updates its row and
 > section the same day; each full-stack push re-reads every row against its
 > source and moves the push date above.
@@ -39,7 +72,7 @@ Two rules decide how a result is read:
 | [Read-only transactions: TPC-E-derived](#tpc-e-derived-read-only-transactions) | DuckDB | 337 of 337 statements match, including 82 key checks | About 29 times fewer read-only transactions per minute | 2026-12-12 |
 | [Business data: pseudo-SAP, Cascade, Chinook](#business-schemas-against-sqlite) | SQLite | 19/19, 43/43 table counts, 14/14 | Bulk import was 37 rows/s (fixed: 964) | 2026-12-11 |
 | [Connectivity: ODBC](#odbc-real-tools-other-people-wrote) | Excel, Access, LibreOffice, .NET, DBeaver, SQL Server | Six clients verified, Access and LibreOffice also write | SQL Server linked server is partial | 2026-12-11 |
-| [Byte order and IBM mainframes](#byte-order-and-ibm-mainframes) | Big-endian hardware (IBM Z) | Every on-disk format now goes through one little-endian codec, checked against golden bytes | Not yet built or run on big-endian hardware | 2026-12-09 |
+| [Byte order and IBM mainframes](#byte-order-and-ibm-mainframes) | Big-endian hardware (IBM Z) | Every on-disk format goes through one little-endian codec; a big-endian s390x build writes byte-identical files and passes 61 of 62 tests in a full s390x virtual machine | Run under QEMU emulation only, not yet on real IBM Z hardware | 2026-12-13 |
 | [Scale: the million-row fixture](#stress-test-history-the-million-row-fixture) | Its own earlier self | Ordered navigation 4,000 to 66,000 times faster; addressing past 2^31 | No outside system compared yet | 2026-09-22 |
 
 "TPC-H-derived", "TPC-DS-derived", "TPC-C-derived" and "TPC-E-derived" mean
@@ -214,18 +247,28 @@ FoxPro or dBASE could read.
 On 2026-12-09 the project recorded golden bytes of every on-disk format, then
 moved the DBF header, the x64 header and field metadata, the x64 memo store and
 the LMDB index keys (key format 3) onto one generated little-endian codec. The
-codec is checked against those golden bytes.[^endian] Building and running on big-endian
-hardware (QEMU s390x and real PowerPC Macs) is the next step and has not
-happened yet.
+codec is checked against those golden bytes.[^endian]
+
+Then the engine ran big-endian, under emulation. On 2026-12-12 a cross-built
+s390x engine ran its test suite under `qemu-user` on Grimwood's WSL: 55 of 60
+passed, and every table and index file it wrote was byte-identical to the x86
+fixtures (four failures were a Windows-worktree path the Linux side cannot
+follow; one was the lock-protocol test). On 2026-12-13 the engine was built
+natively inside a full `qemu-system-s390x` virtual machine running Ubuntu 24.04
+for s390x (3 hours 2 minutes under emulation) and passed 61 of 62. The one
+failure, the lock-protocol test, was a race in the test harness, not the engine
+and not the byte order: it read result files before they were filled in.
+Fixed by writing through a temporary file and a rename; 3 of 3 runs then
+passed in the VM and 5 of 5 on Windows (commits `a091cb8bb` and `d8fe71259`).
+Real IBM Z hardware, through IBM's LinuxONE Community Cloud, is the next rung
+and has not happened yet.
 
 ## Is it a real database yet?
 
-Pinocchio wanted to be a real boy (Carlo Collodi, *The Adventures of
-Pinocchio*, 1883). x64base is often told it is not a "real" RDBMS: it grew out
-of teaching code, from the xBase family, and it says where it stops (see
-[DotTalk++ as a DBMS and an RDBMS](/docs/engine/rdbms)). This table is the
-growth chart: milestones real database systems are expected to pass, each with
-the date it was proven and the commits, releases or tests behind it. It is a
+This table is the growth chart: milestones real database systems are expected
+to pass, each with the date it was proven and the commits, releases or tests
+behind it. Where x64base stops is in
+[DotTalk++ as a DBMS and an RDBMS](/docs/engine/rdbms). It is a
 view of the project's accomplishments ledger, so a row changes only when the
 ledger does; a milestone that later regresses gets a new row saying so.
 

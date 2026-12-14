@@ -1,12 +1,19 @@
 ---
 title: "LMS Communications Lane"
-description: "Proof-labeled documentation for the provider-neutral LabTalk LMS queue, CLI, portal status command, and reserved Moodle integration boundary."
+description: "Proof-labeled documentation for the provider-neutral LabTalk LMS queue, CLI and portal status command: the outbox that still delivers nothing, beside the read-only LMS connectors that now exist."
 ---
 
-The Laboratory Campus now has a small, provider-neutral communications boundary
-for future learning-management-system work. The current implementation can
-create and inspect local integration messages; it **cannot deliver them to an
-LMS**.
+The Laboratory Campus has a small, provider-neutral communications boundary for
+learning-management-system work. This page covers its **outbox**: the
+implementation can create and inspect local integration messages, and it
+**cannot deliver them to an LMS**.
+
+**Since 2026-12-13:** reading *from* an LMS is a separate, built path. The
+engine's `MOODLE` and `CANVAS` commands read your own courses, assignments and
+grades into x64 tables, `M365` reads Microsoft 365, and an LTI 1.3 tool runs
+inside a Moodle course. All of them are read-only by design and proven against
+local sandboxes. See [LMS Connectors](/docs/labtalk/lms-connectors). The outbox
+below is unchanged by them: it still sends nothing.
 
 ## Current Status
 
@@ -17,12 +24,13 @@ LMS**.
 | Status, queue inspection, and enqueue CLI | implemented locally | `src/labtalk/lms/cli.py` |
 | Provider-neutral pipe and reserved transport | implemented locally | `src/labtalk/lms/pipe.py` |
 | Portal status command | implemented locally | `lms.pipe.status` in the LabTalk portal registry |
-| Moodle provider registration | candidate only | provider row has no endpoint, credential, or function mapping |
+| Moodle provider registration for the outbox | not configured | provider row has no endpoint, credential, or function mapping (reading from Moodle is the separate `MOODLE` command) |
 | Live LMS delivery | **disabled** | `live_delivery: false` |
 
-The candidate provider is **Moodle LMS**, but this is not a claim that LabTalk
-currently connects to Moodle. No Moodle site URL, access token, student record,
-grade, or live network operation is stored or enabled in this lane.
+The outbox's provider is **Moodle LMS**, and the outbox itself does not connect
+to it: no Moodle site URL, access token, student record, grade, or live network
+operation is stored or enabled in this lane. Reading from a Moodle site is done
+by the `MOODLE` command, which keeps its token outside the tree.
 
 ## Communications Boundary
 
@@ -37,7 +45,7 @@ Laboratory Campus lesson or assignment intent
                     |
                     v
            reserved transport -X-> Moodle external services
-                                  future and separately approved
+                                  outbox delivery still not approved
 ```
 
 A queued file records local integration intent. It is not proof that Moodle or
@@ -97,8 +105,9 @@ connectivity.
 
 ## Moodle Credit and References
 
-Moodle is credited as the first **future provider candidate**, not as bundled
-software or an active service. Moodle describes Moodle LMS as open-source
+Moodle is credited as the outbox's provider, the LMS the `MOODLE` command reads,
+and the platform the LTI tool is tested in (a local Moodle 5.3 sandbox). It is
+not bundled software or a hosted service of this project. Moodle describes Moodle LMS as open-source
 software, and its developer documentation provides an External Services and Web
 Service framework for integrations.
 
@@ -112,7 +121,9 @@ technical relationship.
 
 ## Gates Before Live Delivery
 
-1. Select and administer a sandbox Moodle site.
+1. Select and administer a sandbox Moodle site. (Done for testing, 2026-12-13:
+   a local Moodle 5.3 sandbox with fictional users. It is not an outbox
+   destination.)
 2. Approve the exact Moodle external functions LabTalk may invoke.
 3. Map each LabTalk operation to one approved provider function.
 4. Keep tokens outside source control, queue payloads, transcripts, and logs.

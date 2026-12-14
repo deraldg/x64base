@@ -16,9 +16,14 @@ cross-process locks and index maintenance as the same statement typed in the
 DotTalk++ CLI. The CLI sees an ODBC commit from its next statement, and the
 driver sees a CLI commit the same way.
 
-**Status as of 2026-12-06:** 0.3.2, pre-release. Windows x64 only, no
+**Status as of 2026-12-11:** 0.3.5, pre-release. Windows x64 only, no
 installer; the driver is registered by hand. Every behaviour the user guide
 describes is checked by a probe in the ODBC inspection harness.
+
+0.3.5 compiles the CLI's own SQLSEL core, so a query runs as fast through the
+driver as at the DotTalk++ prompt and returns the same rows. The change came
+from a TPC-C-derived run that found the 0.3.4-era driver about 17,000 times
+slower than the CLI on a two-table join.
 
 ## Two flavors, both permanent
 
@@ -79,6 +84,18 @@ DDL (`CREATE`, `DROP`, `ALTER`), positioned updates, `INSERT ... SELECT`,
 reading datetime (T) columns, isolation levels other than READ COMMITTED, a
 setup dialog and an installer. Each is refused with a message, never ignored.
 
+## JDBC: design only
+
+Java programs are the next client family: BI and ETL tools, DBeaver, app
+servers, student Java code, and later a JVM on a mainframe. ODBC cannot reach
+all of them, because a JDBC-to-ODBC bridge needs an ODBC driver manager, and
+z/OS has none. The plan (AIF-196, scoped and approved 2026-12-12) is an
+open-source, pure-Java Type 4 JDBC driver that talks to a dedicated x64base SQL
+server process. The first step, the J0 wire protocol specification with golden
+test frames, is written (`docs/contracts/X64BASE_XWP_V1.md`). **No driver is
+built yet.** Scoping:
+[X64BASE_JDBC_DRIVER_SCOPING_V1.md](https://github.com/deraldg/x64base/blob/development/docs/maintenance/X64BASE_JDBC_DRIVER_SCOPING_V1.md).
+
 ## Where the current state lives
 
 The surface moves faster than this page.
@@ -87,6 +104,6 @@ The surface moves faster than this page.
   is the authority for installing, connecting and what a write accepts.
 - [Release notes](https://github.com/deraldg/x64base/blob/development/bindings/odbc/RELEASE_NOTES.md)
   record every version, with the inspection run that verified it.
-- Downloads: [0.3.2 nolmdb](https://github.com/deraldg/x64base/releases/tag/odbc-v0.3.2-nolmdb)
-  and [0.3.2 lmdb](https://github.com/deraldg/x64base/releases/tag/odbc-v0.3.2-lmdb),
+- Downloads: [0.3.5 nolmdb](https://github.com/deraldg/x64base/releases/tag/odbc-v0.3.5-nolmdb)
+  and [0.3.5 lmdb](https://github.com/deraldg/x64base/releases/tag/odbc-v0.3.5-lmdb),
   or [all releases](https://github.com/deraldg/x64base/releases).

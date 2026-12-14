@@ -1,0 +1,124 @@
+---
+title: "LMS Connectors: MOODLE, CANVAS, M365 and the LTI Tool"
+description: "What the Laboratory Campus can now read from Moodle, Canvas and Microsoft 365, and what the LTI 1.3 tool does inside a Moodle course. Read-only by design, local and loopback, with the proof for each."
+---
+
+For most of its life the Laboratory Campus was a design: a way of organizing
+learning around a live system, written down before the pieces existed. This page
+records the first pieces that connect it to the learning systems schools
+actually use. Three engine commands read your own data from Moodle, Canvas and
+Microsoft 365, and an LTI 1.3 tool runs inside a Moodle course.
+
+The authority for this page is the developer manual, chapter DEV-44 ("LabTalk:
+the Campus Layer and the House Schema"), sections 4.0 to 4.4. The page traces to
+the manual anchor `ANCHOR-LABTALK-LMS-COMMANDS`. Where this page and the manual
+disagree, the manual and the code win.
+
+## What runs today
+
+| Piece | Layer | State |
+| --- | --- | --- |
+| `MOODLE` command (AIF-197) | engine | read-only Moodle Web Services into MDL* x64 tables; proven on Linux against the local sandbox (spec MOODLERO) |
+| `CANVAS` command (AIF-198) | engine | read-only Canvas REST API into CNV* x64 tables; proven on Linux against a fixture server and the sandbox (spec CANVASRO) |
+| `M365` command (AIF-199) | engine | Microsoft Graph: profile, calendar, Inbox headers, OneDrive folders, and one plain-text SEND; proven live on the owner's Windows machine |
+| LTI 1.3 tool (AIF-194) | LabTalk | launch, Deep Linking, grades, class progress and the house-person map, all built and proven against a local Moodle 5.3 sandbox |
+| LMS outbox | LabTalk | the provider-neutral queue from the [LMS Communications Lane](/docs/labtalk/lms-integration-lane); a queued message is intent, not delivery |
+
+Everything here is local and loopback. No real student, grade or person data
+enters the repository, and no school system was connected to build it: the
+Moodle and Canvas proofs ran against sandboxes seeded with fictional users.
+
+## Common rules for the three commands
+
+`MOODLE`, `CANVAS` and `M365` share one shape:
+
+- **Read-only by design.** `MOODLE` and `CANVAS` never change anything on the
+  site. `M365 SEND`, one plain-text mail from your own account, is the only
+  write.
+- **Local verbs make no network request** and never print a token. `USAGE` and
+  `STATUS` work on all three.
+- **Network verbs are off by default.** They need
+  `DOTTALK_ALLOW_HOST_COMMANDS=1`, `DOTTALK_ALLOW_NETWORK=1` and the
+  `host.shell` permission.
+- **Tokens stay out of the tree.** On Windows they are DPAPI-encrypted for the
+  current user; elsewhere they go in a file only the owner can read. A token typed on the
+  command line is refused.
+- **Tables are snapshots of your own data**, kept under `DATA/lms/` or
+  `DATA/m365/`. They are never committed or backed up.
+
+## MOODLE
+
+Reads your own Moodle courses, assignments, grades and calendar through Moodle
+Web Services and saves them as MDL* x64 tables.
+
+```text
+MOODLE SITE <url>
+MOODLE TOKEN SET
+MOODLE PROBE
+MOODLE PULL
+MOODLE COURSES | CONTENTS <courseid> | ASSIGNMENTS [<courseid>] | SUBMISSION <assignid>
+MOODLE GRADES [<courseid>] | CALENDAR [DAYS <n>]
+MOODLE CALL <wsfunction> [<name>=<value> ...] [TO <file>]
+```
+
+`CALL` accepts only function names that read (`_get_` or `_search_`), so it
+cannot be turned into a write. The proof, spec MOODLERO, checks three refusals
+that send nothing, then a full `PULL`, then reads the results back from the tables.
+
+## CANVAS
+
+The same shape for Canvas LMS, through the Canvas REST API, into CNV* tables.
+Every call is a GET. The token goes only in a header, and a redirect to any other
+host is refused, so the token reaches only the site you named. Canvas tokens
+expire; `STATUS` warns 7 days before.
+
+**Not built yet:** the OAuth2 sign-in slice (C4). Today `CANVAS` uses a
+personal access token.
+
+canvas-lms is open source (AGPL-3.0); hosted Canvas is Instructure's service,
+and x64base is not affiliated with Instructure.
+
+## M365
+
+Reads your Microsoft 365 or personal Microsoft account through Microsoft Graph,
+and can send one plain-text mail from it. It is an optional connector.
+
+```text
+M365 AUTH [FOR <CAL|MAIL|FILES|SEND> ...]
+M365 ME
+M365 LIST CAL [DAYS <n>] [INTO [<table>]]
+M365 LIST MAIL [TOP <n>] [INTO [<table>]]
+M365 LIST FILES [INTO [<table>]] [PATH <folder>]
+M365 SEND FROM <body-file> [TO <address>] SUBJECT <text>
+M365 LOGOUT
+```
+
+Sign-in uses Microsoft's device-code flow. Each verb asks only for its own
+permission, and `SEND` is the only write permission. `LIST MAIL` reads headers
+only; mail bodies are never fetched. `INTO` is proven only against a fake Graph
+server so far, and has no Windows proof yet. ODBC remains the path for Excel,
+Access and DBeaver; M365 is for the Microsoft 365 data itself.
+
+## The LTI 1.3 tool
+
+The LTI tool lives above the engine, in the LabTalk layer. It is Python, bound
+to `127.0.0.1`, and tested inside a local Moodle 5.3 sandbox.
+
+| Slice | What it does |
+| --- | --- |
+| L1 launch | OIDC sign-in and a signed launch; a replayed launch is refused |
+| L2 Deep Linking | a teacher picks a LabTalk lab or lesson from inside Moodle |
+| L3 grades | "I finished this" posts a completion score back to the course |
+| L4 class progress | a teacher sees each member's role and finished state; the roster is fetched live and never stored |
+| S5 house map | a launch from a house user shows the matching house person and class (see [two college workspaces](/docs/labtalk/overview#two-college-workspaces-distinct-but-linked)) |
+
+Names and e-mail addresses are never requested or stored. **Not built yet:**
+dynamic registration (L5), x64 tables in place of the interim JSON files, and
+DPAPI protection for the tool's private key.
+
+## Credits
+
+LTI(R) and OneRoster(R) are trademarks of the 1EdTech(R) Consortium, Inc.
+(1edtech.org). Moodle is open-source software from Moodle and its community.
+Microsoft 365 and Microsoft Graph are Microsoft services. Naming them here
+implies no sponsorship, endorsement or certification.

@@ -2,6 +2,37 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "@/components/StaticLink";
 import { ArrowRight, Database, GitBranch, Layers3 } from "lucide-react";
+import fs from "node:fs";
+import path from "node:path";
+
+/* Test and benchmark schemas (owner 2026-12-14: "update our schemas page to
+ * include our test schemas including pseudo-sap"). Every value comes from
+ * public/artifacts/test-schemas-v1.json, written by
+ * scripts/derive-test-schemas-authority.mjs from the engine tree's
+ * labtalk/registries/test_schemas_v1.json: facts from test_schemas.yaml, counts
+ * measured from the data by tools/fullstack_docs/measure_test_schemas.py. No
+ * count is typed here. */
+type TestSchema = {
+  id: string;
+  name: string;
+  purpose: string;
+  licence: string;
+  credit: string;
+  lives: string;
+  tables: number | null;
+  views?: number;
+  rows?: number;
+  rows_note?: string;
+};
+type TestSchemaArtifact = {
+  engine: { commit_short: string; commit_date: string };
+  schemas: TestSchema[];
+};
+function loadTestSchemas(): TestSchemaArtifact {
+  const file = path.join(process.cwd(), "public", "artifacts", "test-schemas-v1.json");
+  return JSON.parse(fs.readFileSync(file, "utf8")) as TestSchemaArtifact;
+}
+const fmt = (n: number) => n.toLocaleString("en-US");
 
 export const metadata: Metadata = {
   title: "Database Schema Catalog",
@@ -92,6 +123,7 @@ const schemaFamilies = [
 ];
 
 export default function SchemasPage() {
+  const testSchemas = loadTestSchemas();
   return (
     <div className="space-y-12">
       <header className="max-w-4xl border-b border-border pb-8">
@@ -254,6 +286,47 @@ export default function SchemasPage() {
           derived index carriers. They are inventoried and governed, but they are not promoted here
           as independent table schemas. Backups, proof copies, and browser-profile SQLite files are
           likewise excluded from the logical schema catalog.
+        </div>
+      </section>
+
+      <section id="test-and-benchmark-schemas" className="space-y-6 border-t border-border pt-10">
+        <div>
+          <p className="font-mono text-xs uppercase tracking-[0.22em] text-brand">test and benchmark schemas</p>
+          <h2 className="mt-2 text-3xl font-semibold tracking-tight">Test and benchmark schemas</h2>
+          <p className="mt-3 max-w-4xl leading-7 text-muted">
+            The schemas the engine is tested and measured against: oracles checked row for row
+            against SQLite, benchmark bundles derived from public specifications, and the teaching
+            datasets. The counts are measured from the data, not typed: table counts from the files,
+            rows from DBF headers or SQLite (a DBF header count includes deleted records). Measured
+            at engine commit <span className="font-mono">{testSchemas.engine.commit_short}</span>.
+            Benchmark results are on the{" "}
+            <Link href="/docs/engine/pinocchio-benchmarks" className="text-brand hover:underline">
+              Pinocchio benchmarks
+            </Link>{" "}
+            page; the two MCC copies are explained under{" "}
+            <Link href="/docs/labtalk/overview#two-college-workspaces-distinct-but-linked" className="text-brand hover:underline">
+              two college workspaces
+            </Link>.
+          </p>
+        </div>
+        <div className="grid gap-3 md:grid-cols-2">
+          {testSchemas.schemas.map((t) => (
+            <article key={t.id} className="rounded-lg border border-border bg-card/50 p-4">
+              <div className="flex items-start justify-between gap-3">
+                <h3 className="font-semibold text-fg">{t.name}</h3>
+                <span className="whitespace-nowrap rounded-full border border-border px-2 py-1 font-mono text-[10px] text-brand">
+                  {t.tables ?? "-"} tables{t.views ? ` + ${t.views} views` : ""}
+                  {t.rows !== undefined ? `, ${fmt(t.rows)} rows` : ""}
+                </span>
+              </div>
+              <p className="mt-3 text-sm leading-6 text-muted">{t.purpose}</p>
+              <p className="mt-2 text-sm leading-6 text-muted">
+                <strong className="text-fg">Licence:</strong> {t.licence}
+              </p>
+              {t.credit ? <p className="mt-2 text-sm leading-6 text-muted">{t.credit}</p> : null}
+              <p className="mt-3 font-mono text-[11px] text-muted">lives: {t.lives}</p>
+            </article>
+          ))}
         </div>
       </section>
 
