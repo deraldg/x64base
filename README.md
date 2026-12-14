@@ -118,12 +118,21 @@ npm run publish:github-pages
 That command:
 
 1. pulls/rebases `.gh-pages-deploy` from `origin/gh-pages`,
-2. refuses to publish if `D:\dev\x64base-site` has uncommitted source changes,
+2. refuses to publish unless it runs in `D:\dev\x64base-site` itself, on the site
+   branch (`claude/project-thread-s6mew5`), with no uncommitted source changes, at
+   a commit that is exactly the tip of that branch on origin,
 3. runs the static Next export,
 4. writes `out/artifacts/site-release.json` with source commit provenance,
 5. refreshes `.gh-pages-deploy` from `out/`,
 6. writes `CNAME` and `.nojekyll`,
 7. commits and pushes `gh-pages`.
+
+**Dev -> prod, never the other way (owner rule 2026-12-14).** The dev folder is
+`D:\dev\x64base-site`. Every change is committed, pushed, and shown to the owner
+on the local dev server run from that folder; the owner approves the final
+content, and any change made after that approval needs a new review. Stop the
+dev server, then publish from that folder at the pushed commit. Nothing is
+copied from `gh-pages` or the live site back into the source.
 
 Publish policy:
 

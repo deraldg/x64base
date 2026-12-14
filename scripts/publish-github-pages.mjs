@@ -230,6 +230,49 @@ function commitAndPush() {
   return output("git", ["rev-parse", "HEAD"], { cwd: deployDir });
 }
 
+// DEV -> PROD (owner rule 2026-12-14: "dev->prod not the other way around").
+// Production may only carry what the dev folder already shows and origin
+// already holds, so the live site can never get ahead of dev:
+//  (a) the source worktree is clean (checked above);
+//  (b) this is the dev folder itself, D:\\dev\\x64base-site -- never a scratch
+//      or review copy (X64BASE_SITE_ROOT names it on another machine);
+//  (c) HEAD is the site branch (X64BASE_SITE_BRANCH, default below) and is
+//      exactly the tip of origin/<branch>: pushed, with nothing newer on
+//      origin that this build would silently skip.
+// The owner reviews on the local dev server from this folder before any
+// publish; stop that dev server first, because the production build replaces
+// .next under it.
+const SITE_DEV_ROOT = process.env.X64BASE_SITE_ROOT || "D:\\dev\\x64base-site";
+const SITE_BRANCH = process.env.X64BASE_SITE_BRANCH || "claude/project-thread-s6mew5";
+
+function sameFolder(a, b) {
+  const norm = (p) => fs.realpathSync.native(p).replace(/[\\/]+$/, "");
+  const [x, y] = [norm(a), norm(b)];
+  return process.platform === "win32" ? x.toLowerCase() === y.toLowerCase() : x === y;
+}
+
+function assertDevBeforeProd(sourceCommit, sourceBranch) {
+  if (!fs.existsSync(SITE_DEV_ROOT) || !sameFolder(root, SITE_DEV_ROOT)) {
+    throw new Error(
+      `Refusing to publish from ${root}: publish only from the dev folder ${SITE_DEV_ROOT} (dev -> prod). ` +
+        "Set X64BASE_SITE_ROOT only to name that folder on another machine.",
+    );
+  }
+  if (sourceBranch !== SITE_BRANCH) {
+    throw new Error(
+      `Refusing to publish branch "${sourceBranch || "(detached HEAD)"}": the site branch is ${SITE_BRANCH} (dev -> prod).`,
+    );
+  }
+  run("git", ["fetch", "origin", SITE_BRANCH]);
+  const originTip = output("git", ["rev-parse", `origin/${SITE_BRANCH}`]);
+  if (originTip !== sourceCommit) {
+    throw new Error(
+      `Refusing to publish: HEAD ${sourceCommit.slice(0, 9)} is not the tip of origin/${SITE_BRANCH} ` +
+        `(${originTip.slice(0, 9)}). Push it first, or pull the tip and have it reviewed on the dev server (dev -> prod).`,
+    );
+  }
+}
+
 ensureDeployRepo();
 
 const sourceStatus = output("git", ["status", "--short"]);
@@ -242,6 +285,7 @@ if (sourceStatus) {
 const sourceCommit = output("git", ["rev-parse", "HEAD"]);
 const sourceBranch = output("git", ["branch", "--show-current"]);
 const packageVersion = readPackageVersion();
+assertDevBeforeProd(sourceCommit, sourceBranch);
 
 run("git", ["fetch", "origin", "gh-pages"], { cwd: deployDir });
 run("git", ["pull", "--rebase", "origin", "gh-pages"], { cwd: deployDir });
