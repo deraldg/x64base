@@ -103,7 +103,15 @@ export const moreNav: NavItem[] = [
   // (DEV-35) and ANCHOR-PERFORMANCE; tools/fullstack_docs/website_trace_check.py
   // checks that. The scorecard and the ledger views are sections of that one
   // page; this nav has no submenus, so they are reached from it.
-  { label: "Pinocchio", href: "/docs/engine/pinocchio-benchmarks" }
+  { label: "Pinocchio", href: "/docs/engine/pinocchio-benchmarks" },
+  // Glossary, added 2026-12-14 after the owner asked "where is the glossary": the
+  // only route to it was one sidebar entry deep in the Developer section. It
+  // points at the generated Vocabulary Index (tools/fullstack_docs/glossary_sync.py
+  // emit), not the doctrine page, because the index is the term list a reader
+  // wants. APPENDED for the same reason as Workspaces; the More menu is a
+  // dropdown, so this does not change the measured width of primaryNav. It
+  // traces through the page's section-matrix rows (website_trace_check.py).
+  { label: "Glossary", href: "/docs/dev/coined-vocabulary-index" }
 ];
 
 /**
@@ -145,6 +153,6 @@ export const topNav: NavItem[] = [
   // Workspaces sits beside RDBMS deliberately: both are engine-capability
   // pages rather than site sections, and a reader who wants one usually wants
   // the other. Everything after it keeps its previous relative order.
-  moreNav[6], moreNav[7],
+  moreNav[6], moreNav[7], moreNav[8],
   moreNav[5], primaryNav[6]
 ];

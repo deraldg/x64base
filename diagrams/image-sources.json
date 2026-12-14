@@ -279,6 +279,14 @@
       "class": "ccode-copy",
       "upstream": "ccode:docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg",
       "sha256": "78297c4ca5aa1d2bbba3c019e75be9ab940a5886f68af99a4b35d11e96dcb8fc"
+    },
+    {
+      "path": "public/images/evidence/labtalk-lti-launch-in-moodle-evidence-20261213.png",
+      "class": "evidence"
+    },
+    {
+      "path": "public/images/evidence/labtalk-moodle-sandbox-up-and-seed-evidence-20261211.png",
+      "class": "evidence"
     }
   ]
 }

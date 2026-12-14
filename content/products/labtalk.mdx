@@ -3,7 +3,59 @@ title: "Laboratory Campus"
 description: "An alpha collaboration campus for planning, in-development labs, and existing x64base/DotTalk++ learning evidence."
 ---
 
-## Overview
+## Working today
+
+What the campus already does, each item with the date it was proven, where it ran, and the record to check it against. Cloud Linux runs are predictions; Grimwood, the owner's Windows machine, is the authority. Every LMS site here is a local sandbox with fake users.
+
+> **Start here: [LMS Connectors](/docs/labtalk/lms-connectors)** -- the `MOODLE`, `CANVAS` and `M365` commands and the LTI 1.3 tool, with every command, what it reads, where it stores it, and the proof for each.
+
+### An LTI 1.3 tool that runs inside a Moodle course
+
+*Proven 2026-12-13 on Grimwood (the launch) and 2026-12-13 to 12-14 in cloud Linux (the rest).*
+
+A teacher opens a LabTalk activity in a Moodle course and lands in the LabTalk tool through a signed LTI 1.3 launch. On Grimwood (Windows 11, Moodle 5.3 in WSL Docker) the launch shows the course, activity and role. In cloud Linux, against the same sandbox Moodle, a teacher picks a LabTalk lab or lesson (Deep Linking, 7 of 7 checks), a finished lab posts a grade back (10 of 10), a teacher sees class progress (10 of 10), and a launch from a house student or teacher shows their house person and class (7 of 7). It is a sandbox with fake users, not a real campus. Not built yet: dynamic registration.
+
+<a href="/images/evidence/labtalk-lti-launch-in-moodle-evidence-20261213.png"><img src="/images/evidence/labtalk-lti-launch-in-moodle-evidence-20261213.png" alt="The LabTalk tool after an LTI 1.3 launch from the sandbox Moodle: Hello, instructor, with course LTI 101, activity LabTalk hello, role Administrator and Instructor" width="520" /></a>
+
+**Proof:** [Grimwood launch](https://github.com/deraldg/x64base/blob/development/labtalk/proofs/runs/20261213_103937_lti_l1_grimwood_launch.txt), [grades](https://github.com/deraldg/x64base/blob/development/labtalk/proofs/runs/20261213_132507_lti_l3_ags_grades_cloud.txt), [class progress](https://github.com/deraldg/x64base/blob/development/labtalk/proofs/runs/20261213_142517_lti_l4_nrps_roster_cloud.txt), [house people map](https://github.com/deraldg/x64base/blob/development/labtalk/proofs/runs/20261214_aif200_house_schema_s5_lti_cloud.txt)
+
+### MOODLE, CANVAS and M365, read-only
+
+*Proven 2026-12-12 to 2026-12-13.*
+
+`MOODLE` and `CANVAS` read your own courses, assignments, grades and calendar into x64 tables. Each is graded by an opt-in spec (MOODLERO, CANVASRO) in cloud Linux against a sandbox site with fake users. `M365` reads your Microsoft profile, calendar, Inbox headers and OneDrive folders, and sends one plain-text mail; the owner ran it live on Grimwood against his own account. Tokens stay in the user profile, never in the tree.
+
+**Proof:** [MOODLERO](https://github.com/deraldg/x64base/blob/development/labtalk/proofs/runs/20261212_moodlero_regression_cloud.txt), [CANVASRO](https://github.com/deraldg/x64base/blob/development/labtalk/proofs/runs/20261213_canvas_c3_canvasro_cloud.txt), [M365 on Grimwood](https://github.com/deraldg/x64base/blob/development/labtalk/proofs/runs/20261213_m365_s4_windows.txt)
+
+### The college, loaded into Moodle
+
+*Proven 2026-12-13 in cloud Linux.*
+
+The LabTalk house college seeds a fresh Moodle sandbox with Moodle's own upload tools: 12 categories, 200 courses, 220 users, 686 student and 200 teacher enrolments, checked against expected counts. A second run creates nothing. All people are fictional. The screenshot is the smaller first seed on Grimwood: one course and three fake users.
+
+<a href="/images/evidence/labtalk-moodle-sandbox-up-and-seed-evidence-20261211.png"><img src="/images/evidence/labtalk-moodle-sandbox-up-and-seed-evidence-20261211.png" alt="Terminal: the Moodle 5.3.2 sandbox up with its database, mail and web containers, then the seed of course LTI101 with a teacher and two students" width="520" /></a>
+
+**Proof:** [house seed](https://github.com/deraldg/x64base/blob/development/labtalk/proofs/runs/20261213_aif200_house_schema_s4_moodle_cloud.txt), [Grimwood sandbox](https://github.com/deraldg/x64base/blob/development/labtalk/proofs/runs/20261213_lti_l1_moodle_screens/README.md)
+
+### Two college workspaces, distinct but linked
+
+*Proven 2026-12-13 in cloud Linux.*
+
+The frozen My Community College fixture stays untouched. The LabTalk house copy is the working teachers and students schema: 12 tables, 1,669 rows, with every key, foreign key and row count checked. The house copy is fed one way from the original. Not yet run on Grimwood (MSVC).
+
+**Proof:** [house schema](https://github.com/deraldg/x64base/blob/development/labtalk/proofs/runs/20261213_aif200_house_schema_s1_cloud.txt), [explained](/docs/labtalk/overview#two-college-workspaces-distinct-but-linked)
+
+### The campus in the identity store
+
+*Proven 2026-12-13 in cloud Linux; the owner run is pending.*
+
+A script writes the campus into SYSORG, the engine's org-unit table: the campus root, the college, 10 departments and 200 classes, 212 rows, org units only. It was checked in cloud Linux against a fresh identity store. The owner's run on Grimwood's real store has not happened yet.
+
+**Proof:** [SYSORG mirror](https://github.com/deraldg/x64base/blob/development/labtalk/proofs/runs/20261213_aif200_house_schema_s3_sysorg_cloud.txt)
+
+LTI(R) is a trademark of the 1EdTech(R) Consortium, Inc. Canvas is a trademark of Instructure, Moodle of Moodle Pty Ltd, and Microsoft 365 of Microsoft. x64base is not affiliated with any of them.
+
+## Where the campus is going
 
 The **Laboratory Campus** is the learning and collaboration layer x64base and
 DotTalk++ are being built toward. **Most current work is on the engine and its
@@ -14,11 +66,6 @@ therefore a mix of framing, in-development labs, and evidence already produced
 
 LabTalk remains the project mark and legacy name; Laboratory Campus is the
 public-facing name.
-
-Since 2026-12-13 the campus also connects to the learning systems schools use:
-read-only `MOODLE`, `CANVAS` and `M365` commands and an LTI 1.3 tool that runs
-inside a Moodle course, all proven locally against sandboxes. See
-[LMS Connectors](/docs/labtalk/lms-connectors).
 
 [![Learning around live systems in the Laboratory Campus](/images/labtalk/laboratory-campus-live-systems.svg)](/docs/labtalk/cases-storyboard)
 

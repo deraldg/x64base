@@ -52,6 +52,9 @@ export function Footer() {
             <Link href="/downloads" className="text-muted hover:text-fg">
               Downloads
             </Link>
+            <Link href="/docs/dev/coined-vocabulary-index" className="text-muted hover:text-fg">
+              Glossary
+            </Link>
             <Link href="/news" className="text-muted hover:text-fg">
               News
             </Link>
