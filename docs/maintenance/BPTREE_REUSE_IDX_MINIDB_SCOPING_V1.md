@@ -392,3 +392,34 @@ would need a new container or posture version, and M-B waits for benchmarks.
   path with std::filesystem, which cannot see the in-process RAM disk. The
   order comes back only at the next SET ORDER. That is why the spec runs on
   disk.
+
+## 11. Tree-direct SEEK (2026-12-14 PT; AUTO design ruling A-j, approved 2026-12-13)
+
+- Before: under BPTREE, SEEK / SET NEAR / INDEXSEEK refreshed the flat
+  permutation from the tree after any edit (O(n)), then binary-searched it with
+  about log2(n) record reads, because CNX stores no keys. Grimwood 1M rows:
+  SEEK 48.9 us vs SORTED 9.3; MIXED 90/10 about 3.2 ms/op.
+- Now: `CnxBackend::walkFrom(value, backward, visit)` gives the ordered walk
+  from the lower bound. Under BPTREE with a session tree it takes the bound
+  from the tree (keys in memory, recno 0 lands on the first equal value): no
+  refresh, no record reads for the bound. Otherwise it is lowerBoundLive plus
+  the permutation, as before. cmd_seek.cpp and cmd_indexseek.cpp walk through
+  it, keeping their confirm-against-the-field and skip-deleted checks and
+  their fall back to the scan; INDEXBENCH's SEEK, RANGE and MIXED time it.
+- Linux g++ 13 (cloud, RAM, 100k rows, 1000 ops, us/op), sorted vs tree:
+  SEEK 4.9 vs 1.7, RANGE 4.8 vs 3.2, MIXED 407 vs 1.5 (was 332 for the tree
+  before this change). The tree now wins every op except BUILD.
+- Spec CNXSEEKTREE (CnxSeekTreeV1, array 143): eleven SEEK / NEAR / INDEXSEEK
+  answers exact on a SORTED and a BPTREE table, each editing before it seeks
+  and after every SET ORDER. Mutation-checked: starting the tree walk at the
+  first entry instead of the bound turns it red.
+- INDEXBENCH spec fix: its script now sets SET INDEXENGINE TO SORTED first, so
+  its restore check holds under DOTTALK_INDEX_ENGINE=BPTREE (it went red there
+  for a reason that is not a defect).
+- Checks, both engines (DOTTALK_INDEX_ENGINE=SORTED and BPTREE): CNXSEEKTREE,
+  CNX_SEEK, CNXENGINE, CNX_VDISK, CNX_ADDTAG, IDXORACLE, INDEXBENCH,
+  DTSCHEMA_ENGINE PASS; curated suite 24 of 39 under both, the unchanged count
+  (15 cloud fixtures).
+- Still to do: SKIP / SCAN / GO TOP still refresh the permutation once after
+  edits (order_iterator reads document()); walking the tree there is the step
+  after BPTBULK.

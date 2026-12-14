@@ -266,7 +266,8 @@ enum class RegressionValidator {
     SetVerboseSqlselV1,  // 2026-12-09 SET VERBOSE; SQLSEL 01S07 note quiet by default
     ScriptLookupV1,      // 2026-12-09 AIF-145: one script search order, SCRIPTS per workspace
     DtschemaWriteV1,     // 2026-12-13 DTSCHEMA 4 PR 2: the writer emits DTSCHEMA 4 + KIND
-    DtschemaEngineV1     // 2026-12-14 B-j: engine= on CNX AREA lines, pinned on LOAD
+    DtschemaEngineV1,    // 2026-12-14 B-j: engine= on CNX AREA lines, pinned on LOAD
+    CnxSeekTreeV1        // 2026-12-14 tree-direct SEEK: SORTED and BPTREE answer alike
 };
 
 struct RegressionSpec {
@@ -390,7 +391,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 142> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 143> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -552,6 +553,15 @@ constexpr std::array<RegressionSpec, 142> kRegressionSpecs{{
         false,
         RegressionValidator::DtschemaEngineV1,
         true    // INDEXENGINE lines are routed (print_message / print_line)
+    },
+    {
+        "CNXSEEKTREE",
+        "cnx_seek_tree_regression.dts",
+        "TREE-DIRECT SEEK (2026-12-14; the owner approved it 2026-12-13 as the first step before INDEXENGINE AUTO). Under SET INDEXENGINE TO BPTREE, SEEK, SET NEAR and INDEXSEEK used to refresh the flat permutation from the session tree after any edit (O(n)) and then binary-search it with about log2(n) record reads, because CNX stores no keys; that is why the tree lost SEEK (48.9 vs 9.3 us at 1M rows on Grimwood) and why its MIXED 90/10 cost about 3 ms per op. They now go through CnxBackend::walkFrom, which takes the bound from the session tree, whose keys are in memory: no refresh and no record reads to find it. Under SORTED, and under BPTREE before the first edit builds a tree, walkFrom is lowerBoundLive plus the permutation, exactly as before. One literal block runs twice in RAM, STS under SORTED and STT under BPTREE, editing before it seeks (a REPLACE, an APPEND, a DELETE, no REBUILD) and after every SET ORDER (which reopens the backend), so every BPTREE seek uses the tree. CnxSeekTreeV1 grades the SEEK or INDEXSEEK line after each of eleven fences on both tables, exactly: a duplicate lands on the lowest recno, a deleted duplicate is skipped, an edited and an appended value are found with no rebuild, the replaced value misses, SET NEAR ascending and descending, a numeric tag, INDEXSEEK exact, SOFT and miss; then both INDEXENGINE states. NOT CLAIMED: SKIP, SCAN and GO TOP still refresh the permutation once after edits; making those walk the tree is a later step. RAM only, VDISK UNMOUNT at both ends; mints no catalog row; leaves SET INDEXENGINE at SORTED. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::CnxSeekTreeV1,
+        true    // INDEXSEEK and INDEXENGINE lines are routed
     },
     {
         "DTSCHEMA_READ",
@@ -7589,6 +7599,73 @@ bool validate_dtschema_engine(const std::string& transcript)
     return ok && markers;
 }
 
+// 2026-12-14: tree-direct SEEK. Both engines must give these exact answers.
+bool validate_cnx_seek_tree(const std::string& transcript)
+{
+    struct Want { const char* tag; const char* line; };
+    static const Want kWant[] = {
+        {"C1",  "Found at 1."},      {"C2",  "Found at 6."},
+        {"C3",  "Found at 5."},      {"C4",  "Not found."},
+        {"C5",  "Near match at 1."}, {"C6",  "Not found."},
+        {"C7",  "Near match at 1."}, {"C8",  "Found at 7."},
+        {"C9",  "INDEXSEEK(): 7"},   {"C10", "INDEXSEEK(): 7"},
+        {"C11", "INDEXSEEK(): 0"},
+    };
+    auto trim = [](std::string v) {
+        while (!v.empty() && (v.back() == '\r' || v.back() == ' ')) v.pop_back();
+        std::size_t i = 0;
+        while (i < v.size() && (v[i] == '.' || v[i] == ' ')) ++i;   // prompt dots
+        return v.substr(i);
+    };
+    std::vector<std::string> lines;
+    {
+        std::istringstream in(transcript);
+        std::string l;
+        while (std::getline(in, l)) lines.push_back(trim(l));
+    }
+    auto is_answer = [](const std::string& l) {
+        return l.rfind("Found at ", 0) == 0 || l.rfind("Near match at ", 0) == 0 ||
+               l == "Not found." || l.rfind("INDEXSEEK(): ", 0) == 0;
+    };
+    bool ok = true;
+    std::size_t from = 0;
+    for (const char* tbl : {"STS", "STT"}) {
+        int good = 0;
+        for (const auto& w : kWant) {
+            const std::string fence = std::string("ST|") + tbl + "|" + w.tag;
+            std::size_t i = from;
+            while (i < lines.size() && lines[i] != fence) ++i;
+            if (i == lines.size()) {
+                std::cout << "CNXSEEKTREE: FAIL -- fence " << fence << " not found (in order).\n";
+                ok = false; continue;
+            }
+            from = i + 1;
+            std::string got;
+            for (std::size_t j = i + 1; j < lines.size() && lines[j].rfind("ST|", 0) != 0; ++j)
+                if (is_answer(lines[j])) { got = lines[j]; break; }
+            if (got == w.line) { ++good; continue; }
+            std::cout << "CNXSEEKTREE: FAIL -- " << fence << " answered [" << got
+                      << "], expected [" << w.line << "]\n";
+            ok = false;
+        }
+        std::cout << "CNXSEEKTREE: " << tbl << (std::string(tbl) == "STS" ? " (SORTED) " : " (BPTREE) ")
+                  << good << "/" << (sizeof(kWant) / sizeof(kWant[0])) << " answers exact\n";
+        const std::string end = std::string("ST|") + tbl + "|END";
+        std::size_t i = from;
+        while (i < lines.size() && lines[i] != end) ++i;
+        const std::string want_eng = std::string("INDEXENGINE: ") + (std::string(tbl) == "STS" ? "SORTED" : "BPTREE");
+        bool eng = false;
+        for (std::size_t j = i + 1; j < lines.size() && j < i + 4; ++j) if (lines[j] == want_eng) eng = true;
+        if (!eng) {
+            std::cout << "CNXSEEKTREE: FAIL -- " << tbl << " did not run under " << want_eng << "\n";
+            ok = false;
+        }
+        from = i;
+    }
+    std::cout << "CNXSEEKTREE: " << (ok ? "PASS" : "FAIL") << "\n";
+    return ok;
+}
+
 bool validate_rel_save_load(const std::string& transcript)
 {
     static constexpr std::array<const char*, 8> kT1 = {{
@@ -7878,6 +7955,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_dtschema_write(transcript);
         case RegressionValidator::DtschemaEngineV1:
             return validate_dtschema_engine(transcript);
+        case RegressionValidator::CnxSeekTreeV1:
+            return validate_cnx_seek_tree(transcript);
         case RegressionValidator::BulkNumericV1:
             return validate_bulk_numeric(transcript);
         case RegressionValidator::CnxVdiskV1:

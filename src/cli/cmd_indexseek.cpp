@@ -619,26 +619,28 @@ static bool indexseek_via_cnx(xbase::DbArea& A,
     if (!cnx || upper_copy(cnx->activeTag()) != tagU) return false;
 
     const std::string needleU = norm_seek_text(strip_outer_quotes(value));
-    std::size_t pos = 0;
-    if (!cnx->lowerBoundLive(needleU, pos)) return false;
-
-    answered = true;   // the keyed route owns the answer from here, hit or miss
-    const std::size_t n = cnx->entryCount();
-    for (std::size_t i = pos; i < n; ++i) {
-        const std::uint64_t rn = static_cast<std::uint64_t>(cnx->recnoAt(i));
+    // walkFrom: tree-direct under BPTREE (2026-12-13), flat permutation under
+    // SORTED; the walk below is the same either way.
+    bool hit = false;
+    const bool walked = cnx->walkFrom(needleU, false, [&](xindex::RecNo r) {
+        answered = true;   // the keyed route owns the answer from here, hit or miss
+        const std::uint64_t rn = static_cast<std::uint64_t>(r);
         if (rn == 0 || rn > A.recCount64()) return false;
         try {
             if (!A.gotoRec64(rn) || !A.readCurrent()) return false;
-            if (A.isDeleted()) continue;
+            if (A.isDeleted()) return true;
             if (field_value_matches(A, fld, needleU) || soft) {
                 out_recno = rn;     // exact hit, or SOFT: first at/after the value
-                return true;
+                hit = true;
             }
             return false;           // first live record past the value: a miss
         } catch (...) {
             return false;
         }
-    }
+    });
+    if (!walked) return false;
+    answered = true;
+    if (hit) return true;
     return false;
 }
 
