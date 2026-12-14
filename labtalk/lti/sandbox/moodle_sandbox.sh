@@ -41,6 +41,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MD="$SANDBOX_DIR/moodle-docker"
 WWW="$SANDBOX_DIR/moodle"
 PASSFILE="$SANDBOX_DIR/admin.pass"
+OWNERPASS="$SANDBOX_DIR/owner.pass"   # AIF-194 L4: owner's own sandbox teacher account lti_owner
 
 export MOODLE_DOCKER_WWWROOT="$WWW"
 export MOODLE_DOCKER_DB=pgsql
@@ -128,7 +129,14 @@ cmd_seed() {
   require_running
   installed || die "site not installed; run: $0 up"
   dc cp "$HERE/seed_lti_sandbox.php" webserver:/tmp/seed_lti_sandbox.php
-  php_in /tmp/seed_lti_sandbox.php
+  mkdir -p "$SANDBOX_DIR"
+  ( umask 077
+    [ -s "$OWNERPASS" ] || { head -c 15 /dev/urandom | od -An -tx1 | tr -d ' \n'; echo 'Aa#1'; } > "$OWNERPASS" )
+  chmod 600 "$OWNERPASS" 2>/dev/null || true
+  dc cp "$OWNERPASS" webserver:/tmp/x64base_owner.pass
+  php_in /tmp/seed_lti_sandbox.php --owner-pass-file /tmp/x64base_owner.pass
+  dc exec -T webserver rm -f /tmp/x64base_owner.pass
+  say "owner teacher account lti_owner: password in $OWNERPASS (never committed)"
 }
 
 write_token_file() {  # $1 = target path; token on stdin; never echoed
