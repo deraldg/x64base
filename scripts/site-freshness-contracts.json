@@ -106,6 +106,7 @@
     },
     {
       "id": "ai-portal-development-overview",
+      "localOnly": true,
       "authority": "public/artifacts/documentation-progress-v1.json",
       "target": "content/portal/overview.mdx",
       "mustContain": [

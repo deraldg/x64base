@@ -3,7 +3,7 @@ title: "Third-Party Credits"
 description: "Acknowledgements for open-source libraries, tools, and third-party projects used by x64base, DotTalk++, LabTalk, and the website."
 ---
 
-This project stands on a broad open-source foundation. These acknowledgements identify currently observed dependencies and tools from the local DotTalk++ `vcpkg.json`, CMake configuration, and website package manifest.
+This project stands on a broad open-source foundation. These acknowledgements identify currently observed dependencies and tools from the local DotTalk++ `vcpkg.json`, CMake configuration, the benchmark and sample-data bundles under `dottalkpp/data/systems/`, the ODBC client evidence (`tools/odbc_inspect/capabilities/odbc_clients.csv`), and the website package manifest. Last reviewed 2026-12-12.
 
 Acknowledgement here does not imply endorsement by the third-party project. Final redistribution packages should include exact license files for the versions shipped.
 
@@ -13,14 +13,56 @@ Acknowledgement here does not imply endorsement by the third-party project. Fina
 | --- | --- | --- | --- |
 | LMDB | Embedded key-value database used as the physical backend for CDX-backed index environments. | Lightning Memory-Mapped Database Manager by Howard Chu / Symas and the OpenLDAP project. Official home page: [Symas LMDB](https://www.symas.com/lmdb.php). Documentation: [lmdb.tech](https://www.lmdb.tech/doc/). Upstream mirror: [LMDB/lmdb](https://github.com/LMDB/lmdb). | [deraldg/lmdb](https://github.com/deraldg/lmdb) |
 | Turbo Vision / tvision | Text UI foundation for console/TUI lanes where enabled. | Modern Turbo Vision port maintained by the tvision project. Official repository: [magiblot/tvision](https://github.com/magiblot/tvision). | [deraldg/tvision](https://github.com/deraldg/tvision) |
-| SQLite | Embedded SQL database support and educational database demonstrations. | SQLite project. Official site: [sqlite.org](https://www.sqlite.org/). Copyright/public-domain information: [SQLite Copyright](https://sqlite.org/copyright.html). Upstream mirror: [sqlite/sqlite](https://github.com/sqlite/sqlite). | [deraldg/sqlite](https://github.com/deraldg/sqlite) |
+| SQLite | Embedded SQL database support and educational database demonstrations. Also an independent **test oracle**: the Cascade ERP SQLite copy grades SQLSEL, and the TPC-C-derived bundle replays its transactions through Python's built-in `sqlite3` module. | SQLite project. Official site: [sqlite.org](https://www.sqlite.org/). Copyright/public-domain information: [SQLite Copyright](https://sqlite.org/copyright.html). Upstream mirror: [sqlite/sqlite](https://github.com/sqlite/sqlite). | [deraldg/sqlite](https://github.com/deraldg/sqlite) |
 | libsodium | Identity crypto for the AI-BBS / identity lane: Argon2id password hashing and a CSPRNG (linked as `unofficial-sodium::sodium`). | libsodium by Frank Denis and contributors. Official site: [libsodium.org](https://libsodium.org/). Upstream repository: [jedisct1/libsodium](https://github.com/jedisct1/libsodium). | [jedisct1/libsodium](https://github.com/jedisct1/libsodium) (upstream; no maintainer fork) |
 | pybind11 | Optional C++ to Python binding support. | pybind11 project and contributors. Official documentation: [pybind11.readthedocs.io](https://pybind11.readthedocs.io/). Upstream repository: [pybind/pybind11](https://github.com/pybind/pybind11). | [deraldg/pybind11](https://github.com/deraldg/pybind11) |
 | nlohmann/json | JSON support for C++ tooling and structured data paths. | JSON for Modern C++ by Niels Lohmann and contributors. Official site: [json.nlohmann.me](https://json.nlohmann.me/). Upstream repository: [nlohmann/json](https://github.com/nlohmann/json). | [deraldg/json](https://github.com/deraldg/json) |
 | wxWidgets | Optional cross-platform GUI frontend lane. | wxWidgets project. Official site: [wxwidgets.org](https://wxwidgets.org/). Upstream repository: [wxWidgets/wxWidgets](https://github.com/wxWidgets/wxWidgets). | [deraldg/wxWidgets](https://github.com/deraldg/wxWidgets) |
 | vcpkg | C/C++ dependency acquisition and build integration. | Microsoft and the C++ community. Official site: [vcpkg.io](https://vcpkg.io/). Upstream repository: [microsoft/vcpkg](https://github.com/microsoft/vcpkg). | [deraldg/vcpkg](https://github.com/deraldg/vcpkg) |
-| Ollama | Local large-language-model server for the DotTalk++ CHAT and AI-portal lane. | Ollama project. Official site: [ollama.com](https://ollama.com/). Upstream repository: [ollama/ollama](https://github.com/ollama/ollama). | Run as a local service (not a compiled fork). |
+| Ollama | Local large-language-model server for the DotTalk++ CHAT and AI-portal lane, run on loopback with its cloud features switched off. | Ollama project, MIT license. Official site: [ollama.com](https://ollama.com/). Upstream repository: [ollama/ollama](https://github.com/ollama/ollama). Its inference runs on **ggml / llama.cpp** (MIT) by Georgi Gerganov and contributors: [ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp). Each model the house pulls carries its own license. | Run as a local service (not a compiled fork). |
 | GnuCOBOL | **Compiles and runs every COBOL result this project has published.** The `COBOL` command exports fixed-length records and then calls `cobc`; DotTalk++ implements no COBOL of its own. | GnuCOBOL, a GNU project licensed GPLv3+ (runtime `libcob` is LGPL), by **Keisuke Nishida, Roger While, Ron Norman, Simon Sobisch, Edward Hart** and contributors. Official site: [gnucobol.sourceforge.io](https://gnucobol.sourceforge.io/). | Invoked as an external process (not linked, not forked). Measured 2026-08-14: `cobc (GnuCOBOL) 3.2.0`. |
+
+## Benchmarks, Datasets, and Test Oracles
+
+These are the outside tools and data we measure x64base against. An oracle is
+used *because* it is independent of our code: when x64base and the oracle
+disagree, one of them is wrong, and the run says which rows differ.
+
+| Project | Role in x64base | Credit, license, and official link | How it is used |
+| --- | --- | --- | --- |
+| DuckDB | Generates the TPC-H-derived and TPC-DS-derived data (its `tpch` and `tpcds` extensions, which package the `dbgen` and `dsdgen` algorithms), and is the row-for-row oracle for the TPC-H, TPC-DS, and TPC-E-derived bundles. | DuckDB by the DuckDB Foundation and contributors, MIT license. Official site: [duckdb.org](https://duckdb.org/). Upstream repository: [duckdb/duckdb](https://github.com/duckdb/duckdb). | External CLI, pinned to 2.0.1 (LTS). Not linked, not shipped. The bundles copy neither the data nor the query texts into the tree; both come from DuckDB at run time. |
+| TPC benchmark specifications | The public TPC-H, TPC-DS, TPC-C, and TPC-E specifications define the schemas, queries, and transactions our four *TPC-derived* bundles follow. | Transaction Processing Performance Council: [tpc.org](https://www.tpc.org/). TPC-H, TPC-DS, TPC-C, and TPC-E are trademarks of the TPC. | Our numbers are **TPC-H-derived, TPC-DS-derived, TPC-C-derived, or TPC-E-derived**. They are not TPC Benchmark Results and are not comparable to published TPC results, which need an audited run under the TPC EULA. |
+| TPC EGen | Generates the TPC-E-derived data. | TPC's own TPC-E kit, used under the TPC End User License Agreement. | Supplied by the owner on the test machine. **Never copied into the repository or shipped.** |
+| Chinook sample database | Sample music-store database: the original SQLite version for SQLite work, and an x64base conversion for comparisons and lessons. | Copyright (c) 2008-2024 **Luis Rocha**, MIT license. Repository: [lerocha/chinook-database](https://github.com/lerocha/chinook-database). | Both copies credit Luis Rocha and carry the MIT notice (`dottalkpp/data/systems/chinook/LICENSE.md`). |
+| pyodbc | The ODBC backend of the TPC-C-derived bundle, which drives the x64base ODBC driver from Python. | pyodbc by Michael Kleehammer and contributors, MIT-0 license (current releases on PyPI). Repository: [mkleehammer/pyodbc](https://github.com/mkleehammer/pyodbc). | Python package, test-side only. |
+
+## Cross-Platform Test Tools
+
+These tools let the mainframe port be tested without mainframe hardware. They
+run on the owner's test machine only; neither is linked into x64base or
+redistributed.
+
+| Project | Role in x64base | Credit, license, and official link | How it is used |
+| --- | --- | --- | --- |
+| QEMU (`qemu-user-static`, `qemu-system-s390x`) | Runs x64base's big-endian (IBM Z / s390x) tests on an ordinary PC. | QEMU project and contributors, GPL-2.0: [qemu.org](https://www.qemu.org/). | Test and emulation tool on the owner's machine (WSL Ubuntu). Not shipped. |
+| GCC s390x cross compiler (`g++-s390x-linux-gnu`) | Builds the s390x test binaries that QEMU runs. | GNU Compiler Collection, GPL-3.0 with the GCC Runtime Library Exception: [gcc.gnu.org](https://gcc.gnu.org/). | Build-time tool on the owner's machine. Not shipped. |
+
+## ODBC Clients We Test With
+
+The x64base ODBC driver is checked against these third-party clients. Names are
+trademarks of their owners. They are credited here because the driver was
+measured with them; none is bundled and none endorses x64base. The current
+evidence for each row is in the ODBC chapter of the user manual ([Downloads](/downloads)) and
+`tools/odbc_inspect/capabilities/odbc_clients.csv`.
+
+| Client | Owner | Measured state |
+| --- | --- | --- |
+| Microsoft Access (64-bit, ACE/DAO linked tables) | Microsoft | Verified 2026-12-05: link, read, edit, add. |
+| Microsoft Excel / Power Query | Microsoft | Verified 2026-12-03: read end to end. |
+| LibreOffice Base | The Document Foundation (MPL 2.0) | Verified 2026-12-05: read, UPDATE, INSERT. |
+| .NET `System.Data.Odbc` (.NET 8) | Microsoft and the .NET Foundation (MIT) | Verified on every regression run. |
+| DBeaver Enterprise 26.3.0 (JDBC-ODBC bridge) | DBeaver Corp | Verified 2026-12-07 under an academic license. DBeaver Community has no ODBC support. |
+| SQL Server 2022 Developer (linked server through MSDASQL) | Microsoft | Partial, 2026-12-07: OPENQUERY reads match; four-part names do not work yet. |
 
 ## Education and Integration Candidates
 
@@ -31,6 +73,10 @@ services, or active connections.
 | Project | Current role | Credit and official links | Integration state |
 | --- | --- | --- | --- |
 | Moodle LMS | The LMS the `MOODLE` command reads (read-only) and the platform the LTI 1.3 tool is tested in, through a local Moodle 5.3 sandbox; also the provider of the LMS outbox, which still delivers nothing. | Moodle LMS is an open-source learning-management system maintained by Moodle and its community. Official links: [Moodle LMS](https://moodle.com/lms/), [open-source overview](https://moodle.com/about/open-source/), and [External Services documentation](https://moodledev.io/docs/5.0/apis/subsystems/external). | Read-only commands and a local sandbox with fictional users. No real student data, grade data or outbox delivery. See [LMS Connectors](/docs/labtalk/lms-connectors). |
+| MSAL for Python | Sign-in library named in the design for a future Microsoft 365 (Microsoft Graph) command. | Microsoft Authentication Library, MIT license: [AzureAD/microsoft-authentication-library-for-python](https://github.com/AzureAD/microsoft-authentication-library-for-python). | Design only. No code uses it yet. |
+| Tailscale | Proposed private route for reaching loopback-only services (the BBS, later the JDBC server) from another machine without opening a public port. | Tailscale Inc.: [tailscale.com](https://tailscale.com/). | Proposal only (open pull request). Not configured as a project service. |
+| PgJDBC | Prior art for the planned x64base JDBC driver and its wire protocol. | PostgreSQL JDBC Driver, BSD-2-Clause license: [pgjdbc/pgjdbc](https://github.com/pgjdbc/pgjdbc). | Studied as a design reference. No code copied. |
+| HammerDB and BenchBase | The usual open TPC-C-style drivers, credited as prior art for the TPC-C-derived bundle. | HammerDB (GPL-3.0): [hammerdb.com](https://www.hammerdb.com/). BenchBase (Apache-2.0): [cmu-db/benchbase](https://github.com/cmu-db/benchbase). | Prior art only. The bundle's generator and driver are our own code. |
 
 ## Test and Benchmark Data
 
@@ -51,7 +97,25 @@ Beyond upstream open-source projects, x64base credits individual contributors.
 
 | Contributor | Contribution | Affiliation |
 | --- | --- | --- |
-| Nathaniel A. Strickland | Contributed to the Ollama server and GPTbase. | Student, South Dakota School of Mines &amp; Technology. |
+| Nathaniel L. "Nate" Grimwood | Inspired the SelfDoc / MDO concept (self-documenting source contracts, harvested and organized into the manuals). Advice and guidance on AI use during the LabTalk/x64base development work. Permanent beta tester on the x64base BBS. | IT Director / Director of Managed Services. |
+| Nathaniel A. Strickland | Contributed to the Ollama server and GPTbase. Permanent beta tester on the x64base BBS. | Student, South Dakota School of Mines &amp; Technology. |
+
+## AI Systems
+
+AI assistants are part of this project's engineering record. They are credited
+here as third-party products, and on the [Contributors](/about/contributors)
+page for what they did. None of them is a release authority: human review
+decides what is accepted and published.
+
+| AI system | Maker | Role in the project |
+| --- | --- | --- |
+| Claude (Claude Code, Cowork) | Anthropic | Primary AI contributor today: engine changes and their regression specs, BBS and coordination tooling, benchmark bundles, website and manual passes. |
+| ChatGPT | OpenAI | Primary AI partner of the earlier phase; now reviews designs and RFCs as a web AI. |
+| Codex | OpenAI | Source inspection, patches, workflow and release support; works in its own local worktree. |
+| Microsoft Copilot | Microsoft | Outside web AI: assessments and RFC replies relayed to the BBS. |
+| GitHub Copilot | GitHub (Microsoft) | Coding agent and pull-request reviewer in the CI lane. |
+| Grok | xAI | Outside AI reviewer and contributor of its own pull requests (for example the Turbo Vision and FoxTUI lanes). |
+| Gemini | Google | Outside web AI: RFC replies relayed to the BBS. |
 
 ## Website and Documentation Tooling
 
@@ -63,6 +127,8 @@ Beyond upstream open-source projects, x64base credits individual contributors.
 | Tailwind CSS | Utility-first styling system. | [tailwindcss.com](https://tailwindcss.com/). Upstream repository: [tailwindlabs/tailwindcss](https://github.com/tailwindlabs/tailwindcss). | [deraldg/tailwindcss](https://github.com/deraldg/tailwindcss) |
 | MDX / unified / remark / rehype | Markdown, MDX, headings, sanitization, and document publication pipeline. | [unifiedjs.com](https://unifiedjs.com/). Upstream repositories: [unifiedjs/unified](https://github.com/unifiedjs/unified), [remarkjs/remark](https://github.com/remarkjs/remark), [rehypejs/rehype](https://github.com/rehypejs/rehype). | [deraldg/unified](https://github.com/deraldg/unified), [deraldg/remark](https://github.com/deraldg/remark), [deraldg/rehype](https://github.com/deraldg/rehype) |
 | Lucide | Icon set used in the website interface. | [lucide.dev](https://lucide.dev/). Upstream repository: [lucide-icons/lucide](https://github.com/lucide-icons/lucide). | [deraldg/lucide](https://github.com/deraldg/lucide) |
+| Mermaid / mermaid-cli | Renders the site's and the manual's diagrams from text sources at build time, so every diagram can be rebuilt with free tools. | Mermaid by Knut Sveidqvist and contributors, MIT license: [mermaid.js.org](https://mermaid.js.org/), [mermaid-js/mermaid-cli](https://github.com/mermaid-js/mermaid-cli). | Build-time tool, pinned to 11.16.0 (no fork). |
+| draw.io (diagrams.net) | Editable diagram format and editor. DotTalk++ has a `DRAWIO` command (list and open `.drawio` diagrams), and `tools/diagram/generate_drawio_from_meta.py` generates `.drawio` files from text seeds with provenance records; the site publishes one of them (the SelfDoc contract lane). | draw.io by JGraph Ltd and contributors, Apache-2.0: [drawio.com](https://www.drawio.com/), [jgraph/drawio](https://github.com/jgraph/drawio). | We write the file format and open the external editor; no draw.io code is bundled (no fork). |
 | Pagefind | Static-site search index and query runtime. | [pagefind.app](https://pagefind.app/). Upstream repository: [Pagefind/pagefind](https://github.com/Pagefind/pagefind). | Build-time tool (no fork). |
 | Visitor Badge | **Counts and draws the visitor number in this site's footer.** This site is static and has no server of its own, so it cannot count anything: the number you see is produced entirely by this service. | A Python service by **wiken**, licensed GPL-3.0, running since March 2020. Hosted instance: [visitor-badge.laobi.icu](https://visitor-badge.laobi.icu/). Repository: [hehuapei/visitor-badge](https://github.com/hehuapei/visitor-badge), itself a fork of the original [jwenjian/visitor-badge](https://github.com/jwenjian/visitor-badge). | Hosted third-party service (no fork). Opt out per browser: `localStorage.setItem('x64base:nocount','silent')`. |
 
