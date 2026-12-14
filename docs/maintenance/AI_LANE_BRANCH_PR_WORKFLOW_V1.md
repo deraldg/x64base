@@ -59,7 +59,7 @@ guard: `main`, `development`, `codex/work`, `promote/*`, `promotion/*`.
 4. Sync the shared tree:
 
        cd D:\code\ccode
-       pwsh -NoProfile -File .\tools\git\Sync-Development.ps1 -RemoveLane claude/aif-187-ollama-rulings -DryRun
+       pwsh -NoProfile -File .\Sync-Development.ps1 -RemoveLane claude/aif-187-ollama-rulings -DryRun
 
    then without `-DryRun`. It clears only the local copies that are
    byte-identical to what arrived, fast-forwards, and removes the merged lane
@@ -67,9 +67,11 @@ guard: `main`, `development`, `codex/work`, `promote/*`, `promotion/*`.
    When the differing paths are another lane's uncommitted edits (unlanded
    intake rows, held engine edits), run instead:
 
-       pwsh -NoProfile -File .\tools\git\Sync-SetAside.ps1 -DryRun
+       pwsh -NoProfile -File .\Sync-SetAside.ps1 -DryRun
 
-   then without `-DryRun`. It test-merges each such file first (stops with
+   then without `-DryRun`. Both sync scripts sit in the clone root beside
+   `datarun.ps1` as thin wrappers; the logic and its notes live in
+   `tools/git/`. It test-merges each such file first (stops with
    nothing changed if any would conflict), backs them up to `%TEMP%`, stashes
    only them, runs Sync-Development, and re-applies them on top. The edits
    stay uncommitted for their own lanes to land.

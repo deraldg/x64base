@@ -37,8 +37,8 @@
 
 .EXAMPLE
   cd D:\code\ccode
-  pwsh -NoProfile -File .\tools\git\Sync-SetAside.ps1 -DryRun
-  pwsh -NoProfile -File .\tools\git\Sync-SetAside.ps1
+  pwsh -NoProfile -File .\Sync-SetAside.ps1 -DryRun
+  pwsh -NoProfile -File .\Sync-SetAside.ps1
 #>
 [CmdletBinding()]
 param(
@@ -71,7 +71,7 @@ $incoming = @(git diff --name-only HEAD $target)
 $staged = @(git diff --cached --name-only)
 $modified = @(git diff --name-only HEAD)
 $untracked = @(git ls-files --others --exclude-standard)
-$cand = @($incoming | Where-Object { $modified -contains $_ -or $untracked -contains $_ }) + $Paths | Select-Object -Unique
+$cand = @($incoming | Where-Object { $modified -contains $_ -or $untracked -contains $_ }) + @($Paths | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ }) | Select-Object -Unique
 
 function Get-OriginSha([string]$p) {
   $PSNativeCommandUseErrorActionPreference = $false
