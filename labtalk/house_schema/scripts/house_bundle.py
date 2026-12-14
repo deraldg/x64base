@@ -18,6 +18,12 @@ Subcommands
           retires the instance subtree (USER ORG RETIRE ... TREE). Rows only: no members, no role
           bindings, no permissions (ruling H-f). The owner runs them after USER LOGIN, in the
           REPL: DOTSCRIPT <file>. Re-running the mirror adds nothing ("already present").
+  moodle  (S4) Write Moodle's standard upload CSVs for the instance into the derived folder
+          moodle/<inst>/: categories.csv (campus > instance > department; idnumber = the S3
+          SYSORG key), courses.csv (one course per class section, for tool_uploadcourse),
+          users.csv (students + teachers with their enrolments, for tool_uploaduser; no
+          password column) and expect.json. labtalk/lti/sandbox/moodle_sandbox.sh house-seed
+          loads them. Never touches LTI101 (ruling H-g).
 
 Pure Python (stdlib only). The engine is the dottalkpp binary given by --engine, run with
 --script from dottalkpp/data (default: dottalkpp/bin/dottalkpp[.exe]).
@@ -426,6 +432,99 @@ def cmd_sysorg(a) -> int:
     return 0
 
 
+# ---------------------------------------------------------------- S4: Moodle sandbox seed
+
+def moodle_names(instance: str) -> dict:
+    """Moodle-side names for one instance; the default instance keeps the feed e-mails."""
+    up = instance.upper()
+    return {
+        "course_short": lambda cls: f"{up}-{cls}",
+        "student_user": lambda sid: f"{instance}_s{sid}",
+        "teacher_user": lambda tid: f"{instance}_t{tid}",
+        "student_id": lambda sid: f"house.{instance}.student.{sid}",
+        "teacher_id": lambda tid: f"house.{instance}.teacher.{tid}",
+        # Moodle refuses two accounts with one e-mail by default; a second instance uses
+        # plus-addressing so its copies stay distinct and still .example.
+        "email": (lambda e: e) if instance == "mcc" else (lambda e: e.replace("@", f"+{instance}@", 1)),
+    }
+
+
+def csv_text(head: list, rows: list) -> str:
+    buf = io.StringIO()
+    import csv
+    w = csv.writer(buf, lineterminator="\n")
+    w.writerow(head)
+    w.writerows(rows)
+    return buf.getvalue()
+
+
+def moodle_tables(instance: str) -> dict:
+    nm = moodle_names(instance)
+    org = {k: (t, p, n) for k, t, p, n in sysorg_rows(instance)}
+    cats = [(k, n, p) for k, (t, p, n) in org.items() if t in ("ORGANIZATION", "DEPARTMENT")]
+    term = {t["TERM"]: t for t in read_feed("TERMS")}
+    courses = []
+    for k, (t, parent, name) in org.items():
+        if t != "CLASS":
+            continue
+        cls = k.rsplit(".class.", 1)[1].upper()
+        c = next(r for r in read_feed("CLASSES") if r["CLS_ID"] == cls)
+        tr = term[c["TERM"]]
+        courses.append((nm["course_short"](cls), name, k, parent, tr["START"], tr["END"],
+                        f"My Community College (fictional) section {cls}, term {c['TERM']}, "
+                        f"days {c['DAYS']} {c['TIME']}, room {c['ROOM']}."))
+    enrol = collections.defaultdict(list)                     # username -> [(course, role)]
+    for e in read_feed("ENROLL"):
+        enrol[nm["student_user"](e["SID"])].append((nm["course_short"](e["CLS_ID"]), "student"))
+    for t in read_feed("TASSIGN"):
+        enrol[nm["teacher_user"](t["TID"])].append((nm["course_short"](t["CLS_ID"]), "editingteacher"))
+    people = []
+    for r in read_feed("STUDENTS"):
+        u = nm["student_user"](r["SID"])
+        people.append((u, r["FNAME"], r["LNAME"], nm["email"](r["EMAIL"]), nm["student_id"](r["SID"])))
+    for r in read_feed("TEACHERS"):
+        u = nm["teacher_user"](r["TID"])
+        people.append((u, r["FNAME"], r["LNAME"], nm["email"](r["EMAIL"]), nm["teacher_id"](r["TID"])))
+    width = max(len(v) for v in enrol.values())
+    head = ["username", "firstname", "lastname", "email", "idnumber", "auth"]
+    for i in range(1, width + 1):
+        head += [f"course{i}", f"role{i}"]
+    users = []
+    for u, f, l, e, idn in people:
+        row = [u, f, l, e, idn, "manual"]
+        for c, role in sorted(enrol.get(u, [])):
+            row += [c, role]
+        users.append(row + [""] * (len(head) - len(row)))
+    return {"categories": cats, "courses": courses, "users": (head, users), "enrol": enrol}
+
+
+def cmd_moodle(a) -> int:
+    inst = a.instance
+    if not INSTANCE_OK.match(inst):
+        print(f"MOODLE FAIL: --instance must match {INSTANCE_OK.pattern}")
+        return 2
+    m = moodle_tables(inst)
+    d = OUT / "moodle" / inst
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "categories.csv").write_text(csv_text(["idnumber", "name", "parent_idnumber"], m["categories"]),
+                                      encoding="utf-8")
+    (d / "courses.csv").write_text(csv_text(
+        ["shortname", "fullname", "idnumber", "category_idnumber", "startdate", "enddate", "summary"],
+        m["courses"]), encoding="utf-8")
+    head, users = m["users"]
+    (d / "users.csv").write_text(csv_text(head, users), encoding="utf-8")
+    n_student = sum(1 for v in m["enrol"].values() for _c, r in v if r == "student")
+    n_teacher = sum(1 for v in m["enrol"].values() for _c, r in v if r == "editingteacher")
+    expect = {"instance": inst, "category_prefix": f"{CAMPUS_KEY}", "course_idnumber_prefix": f"{CAMPUS_KEY}.{inst}.class.",
+              "username_prefix": f"{inst}_", "categories": len(m["categories"]), "courses": len(m["courses"]),
+              "users": len(users), "student_enrolments": n_student, "teacher_enrolments": n_teacher}
+    (d / "expect.json").write_text(json.dumps(expect, indent=1) + "\n", encoding="utf-8")
+    print(f"MOODLE OK: instance {inst}: {expect['categories']} categories, {expect['courses']} courses, "
+          f"{expect['users']} users, {n_student} student + {n_teacher} teacher enrolments")
+    print(f"  files: {d.relative_to(ROOT).as_posix()}/{{categories,courses,users}}.csv, expect.json")
+    return 0
+
+
 def cmd_all(a) -> int:
     a.verify = True
     return cmd_feed(a) or cmd_build(a) or cmd_check(a)
@@ -433,14 +532,14 @@ def cmd_all(a) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["feed", "build", "check", "all", "sysorg"])
+    ap.add_argument("cmd", choices=["feed", "build", "check", "all", "sysorg", "moodle"])
     ap.add_argument("--engine", help="dottalkpp binary, run with --script from dottalkpp/data")
     ap.add_argument("--verify", action="store_true", help="feed: compare with the committed feed, write nothing")
     ap.add_argument("--instance", default="mcc",
-                    help="sysorg: instance name under org.labtalk (default mcc; lowercase, 1-16 chars)")
+                    help="sysorg/moodle: instance name under org.labtalk (default mcc; lowercase, 1-16 chars)")
     a = ap.parse_args()
     return {"feed": cmd_feed, "build": cmd_build, "check": cmd_check, "all": cmd_all,
-            "sysorg": cmd_sysorg}[a.cmd](a)
+            "sysorg": cmd_sysorg, "moodle": cmd_moodle}[a.cmd](a)
 
 
 if __name__ == "__main__":
