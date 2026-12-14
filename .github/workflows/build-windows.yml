@@ -60,6 +60,29 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # vcpkg cache (2026-12-13 PT, AIF-082): main went red when git.openldap.org
+      # answered HTTP 429 to the LMDB source download. vcpkg checks every source
+      # against its portfile SHA512, so the downloads folder is safe to cache.
+      # Built packages are cached as well, so CI meets an upstream host only
+      # when vcpkg.json changes.
+      - name: Point vcpkg at cache folders
+        shell: pwsh
+        run: |
+          $dl = Join-Path $env:RUNNER_TEMP 'vcpkg-downloads'
+          $bc = Join-Path $env:RUNNER_TEMP 'vcpkg-bincache'
+          New-Item -ItemType Directory -Force -Path $dl, $bc | Out-Null
+          "VCPKG_DOWNLOADS=$dl" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "VCPKG_BINARY_SOURCES=clear;files,$bc,readwrite" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - name: Restore vcpkg cache
+        id: vcpkg-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ runner.temp }}/vcpkg-downloads
+            ${{ runner.temp }}/vcpkg-bincache
+          key: vcpkg-${{ runner.os }}-${{ github.job }}-${{ hashFiles('vcpkg.json') }}
+          restore-keys: |
+            vcpkg-${{ runner.os }}-${{ github.job }}-
       - name: Bootstrap vcpkg
         shell: cmd
         run: |
@@ -77,6 +100,16 @@ jobs:
           "-DVCPKG_MANIFEST_FEATURES=tv;index"
           -DDOTTALK_WITH_INDEX=ON
           -DBUILD_PYDOTTALK=OFF
+
+      - name: Save vcpkg cache
+        if: always() && steps.vcpkg-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ runner.temp }}/vcpkg-downloads
+            ${{ runner.temp }}/vcpkg-bincache
+          key: vcpkg-${{ runner.os }}-${{ github.job }}-${{ hashFiles('vcpkg.json') }}
 
       - name: Build (dottalkpp target)
         shell: cmd

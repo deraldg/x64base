@@ -1300,11 +1300,11 @@ parts:
     title: "Glossary"
     anchor: MAN-BM-GLOSSARY
     region_mode: candidate
-    binding: {generator: "assembler:glossary", exists: false}
-    source_of_record: "term harvest from HELP/meta + article headings (reviewed definitions)"
+    binding: {generator: "assembler:glossary", exists: true}
+    source_of_record: "labtalk/ai_portal/AI_GLOSSARY_V1.md; docs/glossary/glossary_master_v0.csv (read by tools/fullstack_docs/glossary_sync.py load)"
     proof_label: generated-reviewed
-    status: greenfield
-    note: "GREENFIELD. definitions reviewed -> candidate mode. Note: commands/glossary.md is the GLOSSARY *command*, not this."
+    status: candidate
+    note: "Built 2026-12-13 (owner card: build it, move the 7 terms in). gen_glossary reads the same two sources as the website Vocabulary Index through glossary_sync.load, so both list the same terms (tools/manualgen/tests/test_glossary_backmatter.py). Candidate until the owner reviews the definitions. commands/glossary.md is the GLOSSARY *command*, not this."
 
   - id: bm-index
     order: 420

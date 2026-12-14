@@ -296,8 +296,15 @@ def st_specs(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
 def st_glossary(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
     """The glossary pass (PASS.GLOSSARY.CHECK), between the manual and the website.
 
-    Report mode, not --push: --push also fails on site drift, and the site is regenerated
-    in the site stage, after this one. Exit 0 OK / 3 REVIEW pass; 4 FAIL stops.
+    Two checks:
+      1. glossary_audit.py in report mode (exit 0 OK / 3 REVIEW pass; 4 FAIL stops).
+      2. With --site-root: glossary_sync.py check of the site worktree's generated
+         Vocabulary Index (content/docs/dev/coined-vocabulary-index.mdx) against this
+         engine tree. A drifted index FAILS the stage. Added 2026-12-13 after run 2
+         found the site index generated from an older glossary, with none of the
+         run's new terms on it, and nothing had said so. Fix a FAIL with
+         `glossary_sync.py emit --source-root . --out <that page>`, then re-run.
+    Without --site-root the second check is skipped and recorded as not run.
     """
     rc = run([ctx.py, "tools/passes/glossary_audit.py", "--root", "."], ctx.wt, log,
              d / "glossary_audit.txt")
@@ -306,8 +313,22 @@ def st_glossary(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
     head = (d / "glossary_audit.txt").read_text(encoding="utf-8", errors="replace").splitlines()
     first = next((h for h in head if h.startswith("glossary-audit:")), "")
     log.append("  " + first)
-    return ("PASS" if rc in (0, 3) else "FAIL"), {"audit_exit": rc, "json_exit": rcj,
-                                                  "summary": first}
+    audit_ok = rc in (0, 3)
+    site_check = "not run (no --site-root)"
+    rc_s = None
+    if ctx.site_root:
+        page = Path(ctx.site_root) / "content" / "docs" / "dev" / "coined-vocabulary-index.mdx"
+        rc_s = run([ctx.py, "tools/fullstack_docs/glossary_sync.py", "check", "--source-root", ".",
+                    "--page", str(page)], ctx.wt, log, d / "glossary_site_check.txt")
+        txt = (d / "glossary_site_check.txt").read_text(encoding="utf-8", errors="replace")
+        site_check = next((h.strip() for h in txt.splitlines() if "glossary-index:" in h),
+                          f"exit {rc_s}")
+        log.append("  site index: " + site_check)
+    else:
+        log.append("  site index: " + site_check)
+    ok = audit_ok and (rc_s in (None, 0))
+    return ("PASS" if ok else "FAIL"), {"audit_exit": rc, "json_exit": rcj, "summary": first,
+                                        "site_index_exit": rc_s, "site_index": site_check}
 
 
 def _pdf_pages(pdf: Path) -> int:
