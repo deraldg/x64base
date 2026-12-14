@@ -45,19 +45,11 @@ IMAGES="instructure/canvas-lms@sha256:aab58635a8fab7e62f9fc796557599855d826c8383
 
 export X64BASE_CANVAS_BIND="$BIND"
 
-die() { echo "canvas-sandbox: STOP: $*" >&2; exit 1; }
-say() { echo "canvas-sandbox: $*"; }
-
-case "${BIND%%:*}" in
-  127.0.0.1|localhost) ;;
-  *) die "X64BASE_CANVAS_BIND must stay on 127.0.0.1 (got $BIND)" ;;
-esac
-
-need() {
-  command -v docker >/dev/null || die "docker not found. In WSL install Docker Engine (or enable Docker Desktop WSL integration), then retry."
-  docker info >/dev/null 2>&1 || die "docker is installed but the daemon is not reachable (is it running? is this user in the docker group?)"
-  docker compose version >/dev/null 2>&1 || die "the docker compose plugin is missing"
-}
+TAG=canvas-sandbox
+# shellcheck source=canvas_sandbox_lib.sh
+. "$HERE/canvas_sandbox_lib.sh"
+require_loopback_bind "$BIND"
+need() { need_docker; }
 
 dc() { X64BASE_CANVAS_ADMIN_PASS="$(cat "$PASSFILE" 2>/dev/null || true)" docker compose -f "$COMPOSE" "$@"; }
 
@@ -86,11 +78,7 @@ rails_runner() {  # $1 = path inside the container; extra env as -e NAME=VALUE b
 
 cmd_up() {
   need; need_images
-  mkdir -p "$SANDBOX_DIR"
-  if [ ! -s "$PASSFILE" ]; then
-    ( umask 077; head -c 18 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' > "$PASSFILE" )
-    say "generated the sandbox admin password in $PASSFILE (admin@example.invalid)"
-  fi
+  make_admin_pass "$PASSFILE"
   dc up -d postgres redis
   local i
   for i in $(seq 1 30); do dc exec -T postgres pg_isready -U postgres >/dev/null 2>&1 && break; sleep 2; done
@@ -117,36 +105,10 @@ cmd_seed() {
   rails_runner /tmp/seed_canvas_sandbox.rb | grep '^SEED:' || die "seed failed"
 }
 
-write_secret_file() {  # $1 = target path; content on stdin; never echoed
-  mkdir -p "$(dirname "$1")"
-  ( umask 077; cat > "$1" )
-  chmod 600 "$1" 2>/dev/null || true
-}
-
 cmd_token() {
   need; require_running
   dc cp "$HERE/seed_canvas_sandbox.rb" web:/tmp/seed_canvas_sandbox.rb >/dev/null
-  local out tok exp dirs d
-  out="$(rails_runner -e SEED_PRINT_TOKEN=1 /tmp/seed_canvas_sandbox.rb)"
-  printf '%s\n' "$out" | grep '^SEED:' || true
-  tok="$(printf '%s\n' "$out" | sed -n 's/^TOKEN=//p' | head -1)"
-  exp="$(printf '%s\n' "$out" | sed -n 's/^EXPIRES=//p' | head -1)"
-  out=""
-  [ -n "$tok" ] || die "no token came back from the seed"
-  dirs="$HOME/.local/share/x64base/canvas"
-  if command -v cmd.exe >/dev/null 2>&1 && command -v wslpath >/dev/null 2>&1; then
-    local la
-    la="$(cd /mnt/c 2>/dev/null; cmd.exe /c 'echo %LOCALAPPDATA%' 2>/dev/null | tr -d '\r')"
-    if [ -n "$la" ] && [ "$la" != "%LOCALAPPDATA%" ]; then dirs="$dirs
-$(wslpath -u "$la")/x64base/canvas"; fi
-  fi
-  while IFS= read -r d; do
-    printf '%s' "$tok" | write_secret_file "$d/$SLUG.token"
-    printf '%s\n' "$exp" | write_secret_file "$d/$SLUG.expires"
-    say "token for the fake student written to $d/$SLUG.token (expires $exp)"
-  done <<< "$dirs"
-  tok=""
-  say "next: CANVAS SITE $SITE   then   CANVAS PROBE"
+  store_seed_token "$(rails_runner -e SEED_PRINT_TOKEN=1 /tmp/seed_canvas_sandbox.rb)" "$SLUG" "$SITE"
 }
 
 cmd_status() {
