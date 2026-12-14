@@ -98,7 +98,8 @@ launch, grade or LMS identity code goes into the engine.
   house-seed`) shows "House person" and "House class": the house key that
   Moodle sends as the LIS person and course sourcedid (the user and course
   idnumber). `src/labtalk/lti/house.py` accepts it only when it matches the
-  house feed. Class progress gains a "House person" column.
+  house feed (`dataset.house.mcc`, `labtalk/house_schema/feed`); the frozen
+  original MCC (`dataset.mcc.original`) is never used. Class progress gains a "House person" column.
 - The map (`house_people.json`, `house_classes.json`, 0600) holds the LMS
   issuer + opaque id -> house key, role, first/last seen and a count. No
   names, usernames or e-mails. `python src/labtalk/lti/cli.py people` lists

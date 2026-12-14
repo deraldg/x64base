@@ -146,7 +146,9 @@ under the same campus root. `status` also prints the house check. Proof:
 ## LTI launch-user map (S5)
 
 Ruling H-h: an LTI launch user is matched to a house person, and the map lives in the LTI tool's
-state folder, never in the tree. S4 gave every house user and course a Moodle idnumber that is the
+state folder, never in the tree. It maps to the LabTalk house copy only (`dataset.house.mcc`, the
+feed in `labtalk/house_schema/feed`), never to the frozen original MCC
+(`dataset.mcc.original`, `dottalkpp/data/dbf/MyCommunityCollege.zip` and its `mcc*` workspaces). S4 gave every house user and course a Moodle idnumber that is the
 house key, and Moodle sends it in the LTI 1.3 LIS claim (`person_sourcedid`,
 `course_section_sourcedid`) and in the roster (`lis_person_sourcedid`). `src/labtalk/lti/house.py`
 accepts a value only when it has the house key shape AND the SID, TID or CLS_ID is in the house
