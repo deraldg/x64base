@@ -40,25 +40,6 @@ static void append_u32_le_(std::vector<std::uint8_t>& out, std::uint32_t v)
     out.push_back(static_cast<std::uint8_t>((v >> 24) & 0xFFu));
 }
 
-static std::string trim_copy_(std::string s)
-{
-    std::size_t b = 0;
-    while (b < s.size()) {
-        const unsigned char ch = static_cast<unsigned char>(s[b]);
-        if (ch != ' ' && ch != '\0' && ch != '\t' && ch != '\r' && ch != '\n') break;
-        ++b;
-    }
-
-    std::size_t e = s.size();
-    while (e > b) {
-        const unsigned char ch = static_cast<unsigned char>(s[e - 1]);
-        if (ch != ' ' && ch != '\0' && ch != '\t' && ch != '\r' && ch != '\n') break;
-        --e;
-    }
-
-    return s.substr(b, e - b);
-}
-
 static std::string upper_copy_ascii_local_(std::string s)
 {
     for (char& c : s) {
