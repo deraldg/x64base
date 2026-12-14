@@ -123,7 +123,7 @@ routes `SELECT` (and six other verbs) to `SQLSEL`, proven against SQLite by the
   since 2026-12-05 for x64 object-id memos, copy-on-write; token memos, engine
   containers and non-x64 memos refuse.
 - **A subquery may correlate to a joined outer query** since 2026-12-11 (engine
-  PR 60; this bullet said it was refused until 2026-12-14), as well as to a
+  PR 60; this bullet said it was refused until 2026-12-13), as well as to a
   single outer table, and reports its actual evaluation count.
 - **It reads committed table truth.** Under `TABLE BUFFER ON` an uncommitted edit
   is not visible to a statement -- see Statement scoping above, where that is

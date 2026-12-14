@@ -16,7 +16,7 @@ Diagram attachment: `DIAG-CMDAUTH-004`
 Canonical source:
 `docs/manuals/assets/diagrams/command_reference_harvest_v1.svg`
 
-Source extraction snapshot: `242` registered command keys and `242` parsed usage contract blocks.
+Source extraction snapshot: `249` registered command keys and `249` parsed usage contract blocks.
 
 ## Source-Derived Commands
 
@@ -54,6 +54,7 @@ Source extraction snapshot: `242` registered command keys and `242` parsed usage
 | `CALC` | expression | supported | Evaluate an xexpr scalar expression and print the result. When the input is an assignment to a real field in the current area, CALC delegates to CALCWRITE for mutation semantics. | `src\cli\cmd_calc.cpp` |
 | `CALCWRITE` | data | supported | Evaluate an expression and write the result into a field in the current record, preserving type normalization, validation, memo conversion, table-buffer semantics, and direct-write index maintenance. | `src\cli\cmd_calcwrite.cpp` |
 | `CANARY` | metadata-dev | dev-canary | Dev canary for the metadata catalog reader adapter. Reads the current already-open SYSCMD area and reports adapter row/distribution counts. Invoked as CANARY (registered in shell_commands.cpp); cmd_CATALOGCANARY is the handler, not the command name. | `src\cli\cmd_catalogcanary.cpp` |
+| `CANVAS` | network | experimental | Read your own Canvas LMS courses, modules, assignments, grades and calendar through the Canvas REST API and land them as x64 tables. Read-only: every call is a GET. | `src\cli\cmd_canvas.cpp` |
 | `CASE` | education-reference | supported | List and show educational case-study catalog entries. | `src\edu\edu_case.cpp` |
 | `CDX` | index | supported | Manage CDX index container metadata: create containers, inspect header/tag directories, add tags, and drop tags. | `src\cli\cmd_cdx.cpp` |
 | `CHRISTMAS` | education-demo | supported | Print the retro colored ASCII Christmas tree demo. | `src\edu\edu_christmas.cpp` |
@@ -70,6 +71,7 @@ Source extraction snapshot: `242` registered command keys and `242` parsed usage
 | `COMMANDSHELP` | help | supported | Build or report the current HELP DATA catalogs and their legacy compatibility views. | `src\cli\cmdhelp.cpp` |
 | `COMMIT` | data | supported | Apply buffered TABLE changes to the current area or all open buffered areas, locking records at commit time and reporting persistence-stage failures. | `src\cli\cmd_commit.cpp` |
 | `CONCAT` | string | supported | Concatenate one or more expressions into a single string and print the result. | `src\cli\cmd_concat.cpp` |
+| `CONCH` | integration | experimental | Talk to the conch, the lease lock the BBS daemon (dottalk_bbsd) keeps for each shared git repository. Taking the conch is like checking out a library book: one holder at a time, a due time (TTL), renew before it runs out, give it back when done, and a queue of people waiting. CONCH with no arguments shows every key. | `src\cli\cmd_conch.cpp` |
 | `CONTINUE` | navigation | supported | Continue a previous LOCATE search, or continue with an explicit FOR predicate, following active order when present. | `src\cli\cmd_continue.cpp` |
 | `COPY` | file-table | supported | Copy the current DBF, convert the current table to a target DBF flavor, or copy a filesystem file. | `src\cli\cmd_copy.cpp` |
 | `COUNT` | query | supported | Count records in the current logical rowset using selector-backed and predicate-backed scan paths, preserving cursor cohesion. | `src\cli\cmd_count.cpp` |
@@ -85,7 +87,7 @@ Source extraction snapshot: `242` registered command keys and `242` parsed usage
 | `DIR` | filesystem | supported | List a directory or show a single file entry through DotTalk++ path resolution. | `src\cli\cmd_dir.cpp` |
 | `DISPLAY` | record | supported | Display the current record or display a requested record by record number. | `src\cli\cmd_display.cpp` |
 | `DOTHELP` | help | supported | Show project-native DotTalk++ reference entries from the dotref catalog. | `src\cli\cmd_dothelp.cpp` |
-| `DOTSCRIPT` | script | supported | Run a DotTalk++ script file, resolving bare names through script/test search locations, supporting @file notation, TRACE mode, and one-level subscript nesting. | `src\cli\cmd_dotscript.cpp` |
+| `DOTSCRIPT` | script | supported | Run a DotTalk++ script file, resolving bare names through SCRIPTS, supporting @file notation, TRACE mode, and one-level subscript nesting. | `src\cli\cmd_dotscript.cpp` |
 | `DRAWIO` | integration | supported | Launch diagrams.net, or list/open draw.io files from configured diagram paths. | `src\cli\cmd_drawio.cpp` |
 | `DUMP` | report | supported | Dump every record from the current work area in legacy pipe-delimited form. | `src\cli\cmd_dump.cpp` |
 | `ECHO` | output | supported | Print or comment-echo text through the output router depending on SET ECHO state. | `src\cli\cmd_echo.cpp` |
@@ -123,6 +125,7 @@ Source extraction snapshot: `242` registered command keys and `242` parsed usage
 | `FOXPRO` | turbo-vision-ui | supported-conditional | Launch the FoxPro-style Turbo Vision workbench when TV support is available. | `src\tv\cmd_foxpro.cpp` |
 | `FOXSTANDARD` | help | supported | Render static historical FoxPro-standard reference topics. | `src\cli\cmd_foxstandard.cpp` |
 | `FOXTALK` | turbo-vision-ui | supported-conditional | Launch the ArcticTalk Turbo Vision shell when TV support is available. | `src\tv\cmd_foxtalk.cpp` |
+| `FOXTUI` | turbo-vision-ui | supported-conditional | Launch the orthogonal FoxPro-style command window when Turbo Vision is linked. | `src\cli\cmd_foxtui.cpp` |
 | `GENERIC` | turbo-vision-developer-ui | developer | Launch the generic Turbo Vision developer workbench. | `src\tv\cmd_generic.cpp` |
 | `GO` | navigation | supported | Refresh the current record, move to table/order endpoints, move to an absolute record number, or skip relative to the current record. | `src\cli\cmd_go.cpp` |
 | `GOTO` | navigation | supported | Move the current work-area cursor to an absolute record number, first record, or last record through the shared navigation layer. | `src\cli\cmd_goto.cpp` |
@@ -138,9 +141,10 @@ Source extraction snapshot: `242` registered command keys and `242` parsed usage
 | `IMPORT` | io | supported | Import records from a CSV file into the current open table by matching CSV headers to field names case-insensitively. | `src\cli\cmd_import.cpp` |
 | `IMPORTSQL` | import | supported-stub-mixed | Preview, validate, infer schema, create/import table data from delimited files. | `src\cli\cmd_importsql.cpp` |
 | `INDEX` | index | supported | Build an INX index file from the current table using a field key, tag/file name, optional direction, and optional INX format. | `src\cli\cmd_index.cpp` |
+| `INDEXBENCH` | education | experimental | Benchmark the CNX index under SET INDEXENGINE SORTED and BPTREE across table sizes, plus a SQLSEL scan across SET PARALLEL worker counts, and log one row per engine x size x operation into the x64 table IDXBENCH. | `src\cli\cmd_indexbench.cpp` |
 | `INDEXSEEK` | navigation | supported | Return the record number for a value using active CDX/LMDB order or legacy INX fallback, restoring the caller's cursor. | `src\cli\cmd_indexseek.cpp` |
 | `INIT` | script | supported | Initialize runtime paths, cleanup stale locks, and run system/user init scripts from the executable directory. | `src\cli\cmd_init.cpp` |
-| `INSERT` | sql | experimental | Insert a new record into the current DBF work area using SQL-like syntax. | `src\cli\cmd_sql_insert.cpp` |
+| `INSERT` | sql | supported | Insert a new record into the current DBF work area using SQL-like syntax. | `src\cli\cmd_sql_insert.cpp` |
 | `LAST` | navigation | supported | Move the current work-area cursor to the last visible/logical record. | `src\cli\cmd_last.cpp` |
 | `LIST` | report | supported | Display rows from the current work area using classic LIST-style output, honoring active order/index state and optional filtering modes. | `src\cli\cmd_list.cpp` |
 | `LIST_LMDB` | index | supported | Enumerate records in active LMDB/CDX index order without in-memory sorting. | `src\cli\cmd_list_lmdb.cpp` |
@@ -151,6 +155,7 @@ Source extraction snapshot: `242` registered command keys and `242` parsed usage
 | `LOCK` | concurrency | supported | Acquire record or table locks for the current table and inspect lock status or lock ownership. | `src\cli\cmd_lock.cpp` |
 | `LOOP` | script | supported | Start buffering commands for later replay by ENDLOOP, with optional quiet mode and numeric repetition labels. | `src\cli\cmd_loop.cpp` |
 | `LOOP_BUFFER` | control-buffer-internal | developer | Internal shell target that captures one LOOP body line. | `src\cli\cmd_loop.cpp` |
+| `M365` | network | experimental | Read your Microsoft 365 or personal Microsoft account through Microsoft Graph. Optional connector: needs a Microsoft account and network access. Signs in, shows your profile, lists your calendar, your Inbox (headers only) and your OneDrive folders, and sends a plain-text mail from your own account. | `src\cli\cmd_m365.cpp` |
 | `MAINT` | maintenance | experimental | Inspect DotTalk++ maintenance lanes, cookbooks, status, AI Portal onboarding, contracts, and protected-system boundaries. | `src\cli\cmd_maint.cpp` |
 | `MANSTAR` | manual | experimental | Inspect the compiled MAN* catalog baseline and report manualgen visibility without mutating catalogs. | `src\cli\cmd_manstar.cpp` |
 | `MANUAL` | manualgen | experimental | Inspect the accepted MAN* manualgen catalog from inside DotTalk++. | `src\cli\cmd_manual.cpp` |
@@ -158,6 +163,7 @@ Source extraction snapshot: `242` registered command keys and `242` parsed usage
 | `MCC` | demo | supported | Load the MCC v32 demo workspace as a one-command starter demo. | `src\cli\cmd_mcc.cpp` |
 | `MEMO` | memo | supported | Inspect and maintain x64 memo sidecar/object storage for the current work area or all open work areas. | `src\cli\cmd_memo.cpp` |
 | `MIN` | aggregate | supported | Report the minimum numeric value over the visible record set. | `src\cli\cmd_aggs.cpp` |
+| `MOODLE` | network | experimental | Read your own Moodle courses, assignments, grades and calendar through Moodle Web Services and land them as x64 tables. Read-only. | `src\cli\cmd_moodle.cpp` |
 | `MSGMGR` | messaging | supported | Message Manager command house for runtime messaging and locale-spine inspection surfaces. | `src\cli\cmd_msgmgr.cpp` |
 | `MULTIREP` | data | supported | Replace multiple fields in the current record with one record lock and one physical write, preserving RHS evaluation, validation, memo handling, and direct index maintenance. | `src\cli\cmd_replace_multi.cpp` |
 | `NET` | diagnostics | supported | NET EGRESS (M2): read and toggle the WSL/AFB egress isolation as a permissioned, audited capability. OPEN/CLOSE require RBAC permission host.network.egress (Critical, requires_approval) AND DOTTALK_ALLOW_HOST_COMMANDS. Owner (role.maintainer) is exempt; AI members are denied. Windows/mirrored-mode only. | `src\cli\cmd_net.cpp` |
@@ -177,7 +183,7 @@ Source extraction snapshot: `242` registered command keys and `242` parsed usage
 | `RECORD` | turbo-vision-ui | supported-conditional | Open the current-record editor or delegate supplied field updates to REPLACE. | `src\tv\cmd_recordview.cpp` |
 | `RECORDVIEW` | turbo-vision-ui | supported-conditional | Display the current or selected record vertically, using a TV window when available. | `src\tv\cmd_recordview.cpp` |
 | `REFRESH` | table | supported | Reopen the current table from disk and restore cursor/order state best-effort. | `src\cli\cmd_refresh.cpp` |
-| `REGRESSION` | test | supported | Launch curated DotTalk++ regression and smoke DotScript files through the normal DOTSCRIPT runner so regression entrypoints stay discoverable and consistent. | `src\cli\cmd_regression.cpp` |
+| `REGRESSION` | test | supported | Launch curated DotTalk++ regression and smoke DotScript files through the normal DOTSCRIPT runner so regression entrypoints stay discoverable and consistent. The five WORKSPACE persistence proofs grade exact ordered value assertions and routed save/load/writeback evidence; they remain explicit-only. | `src\cli\cmd_regression.cpp` |
 | `REINDEX` | index | supported | Canonical rebuild dispatcher for INX, CNX, CDX/LMDB, and student index families, choosing a default family by table flavor when no family is given. | `src\cli\cmd_reindex.cpp` |
 | `REL` | relations | supported | Dispatch relation list, refresh, join, enumeration, persistence, add, and clear operations. | `src\cli\cmd_rel.cpp` |
 | `RELATIONS` | relation | supported | Inspect and manage active relation definitions, relation files, and relation enumeration helpers. | `src\cli\cmd_relations.cpp` |
@@ -186,7 +192,7 @@ Source extraction snapshot: `242` registered command keys and `242` parsed usage
 | `REPLACE` | data | supported | Replace one field in the current record by field name or field index, preserving RHS expression evaluation, type validation, memo conversion, and table-buffer semantics. | `src\cli\cmd_replace.cpp` |
 | `RETRO` | display | supported | Display retro computer/system splash screens with system-specific terminal profiles. | `src\cli\cmd_retro.cpp` |
 | `ROLLBACK` | table-buffer | supported | Discard buffered/uncommitted table changes for the current area or all areas. | `src\cli\cmd_rollback.cpp` |
-| `RULE` | validation | supported | Inspect rule catalog paths, bindings, and field constraints for the current work area. | `src\cli\cmd_rule.cpp` |
+| `RULE` | validation | supported | Inspect, author and move per-database field rules: named rules (SYSRULE) and table.field bindings with value overrides (SYSRULEBIND). | `src\cli\cmd_rule.cpp` |
 | `SCAN` | script | supported | Buffer and execute a SCAN...ENDSCAN record loop over the current logical rowset. | `src\cli\cmd_scan.cpp` |
 | `SCAN_BUFFER` | control-buffer-internal | developer | Internal shell target that captures one SCAN body line. | `src\cli\cmd_scan.cpp` |
 | `SCHEMAS` | compatibility | deprecated-compat | Deprecated compatibility shim that routes old SCHEMAS commands to WORKSPACE. | `src\cli\cmd_schemas.cpp` |
@@ -196,7 +202,7 @@ Source extraction snapshot: `242` registered command keys and `242` parsed usage
 | `SELECT` | workspace | supported | Select the current work area by numeric slot or by work-area/table name. | `src\cli\cmd_select.cpp` |
 | `SET` | settings | supported | General SET dispatcher for session settings, output routing, table buffering, paths, case/near behavior, and index/order/filter/relation subcommands. | `src\cli\cmd_set.cpp` |
 | `SET RELATION` | relations | supported | Singular form, routed to cmd_SET_RELATION. Distinct handler from the plural SET RELATIONS -- they are not spellings of one another. | `src\cli\cmd_set.cpp` |
-| `SET UNIQUE` | index | supported | Routed to the SET_UNIQUE handler; see that command for argument detail. | `src\cli\cmd_set.cpp` |
+| `SET UNIQUE` | index | supported | Routed to the SET_UNIQUE handler; see that command for argument detail. PRIMARY designates the table's primary key (implies ON, stamped durably into the x64 header; refused where the header cannot carry it). This line was missing until 2026-09-23 although the spelling shipped 2026-09-06 -- PKP_G1's comment named the gap. ON\|OFF in a database that keeps SYSRULE/SYSRULEBIND is written to the field binding's UNIQUE_FLG and survives a restart (AIF-184 P4, 2026-12-08); a text-ruled database is never converted implicitly. | `src\cli\cmd_set.cpp` |
 | `SETCASE` | settings | supported | Fox-style spelling routed to the SETCASE handler. Direct SETCASE remains independently registered in the command registry, which is why it resolves through two paths. | `src\cli\cmd_set.cpp` |
 | `SETCDX` | index | supported | LMDB-index-profile command, routed to the SETCDX handler. | `src\cli\cmd_set.cpp` |
 | `SETCNX` | index | supported | Available in BOTH legacy and LMDB index profiles, unlike CDX and LMDB which are LMDB-profile only. | `src\cli\cmd_set.cpp` |
@@ -217,12 +223,12 @@ Source extraction snapshot: `242` registered command keys and `242` parsed usage
 | `SMARTLIST` | report | supported | Filter-aware, order-aware table listing with optional projections, tuple output, debug tracing, deleted-record modes, and predicate filtering. | `src\cli\cmd_smartlist.cpp` |
 | `SMTP` | network | review-needed | Send mail through the tools/notify/smtp_probe.py helper, or probe the configured server without sending. | `src\cli\cmd_smtp.cpp` |
 | `SORT` | data | supported | Create a sorted DBF copy from the current table using expression keys, optional filters, projection fields, deleted-record selection, and UNIQUE. | `src\cli\cmd_sort.cpp` |
-| `SQL` | sql | reserved | Reserved verb. Reports where the scanning and statement surfaces now live. | `src\cli\cmd_sql.cpp` |
-| `SQLERASE` | sql | experimental | Mark records deleted using SQL-like ERASE FROM &lt;table&gt; WHERE &lt;expr&gt; syntax. | `src\cli\cmd_sql_erase.cpp` |
-| `SQLHELP` | reference | experimental | Display or search the SQL helper/reference catalog. | `src\cli\cmd_sql_help.cpp` |
+| `SQL` | sql | reserved | Reserved umbrella name. Points to SQLSEL, the SQL query surface, and to COUNT. | `src\cli\cmd_sql.cpp` |
+| `SQLERASE` | sql | supported | Mark records deleted using SQL-like ERASE FROM &lt;table&gt; WHERE &lt;expr&gt; syntax. | `src\cli\cmd_sql_erase.cpp` |
+| `SQLHELP` | reference | supported | Display or search the SQL helper/reference catalog. | `src\cli\cmd_sql_help.cpp` |
 | `SQLITE` | sql | supported | Thin SQLite command wrapper for status, connection management, Bible seed helpers, metadata inspection, SELECT queries, and EXEC statements. | `src\cli\cmd_sqlite.cpp` |
 | `SQLSEL` | sql | supported | Typed set-oriented SELECT and DML over open x64base work areas. | `src\cli\cmd_sql_select.cpp` |
-| `SQLVER` | sql | experimental | Report whether SQLite support is available and print the linked SQLite library version when available. | `src\cli\cmd_sqlver.cpp` |
+| `SQLVER` | sql | supported | Report whether SQLite support is available and print the linked SQLite library version when available. | `src\cli\cmd_sqlver.cpp` |
 | `STATUS` | workspace | supported | Report current or all open work-area status, including workspace occupancy, DBF flavor, active order/index state, tags, records, and optional structure details. | `src\cli\cmd_status.cpp` |
 | `STOP_ON_ERROR` | diagnostics | supported | Set or report the severity threshold at which a running DotScript aborts. | `src\cli\cmd_stop_on_error.cpp` |
 | `STRCAT` | string | supported | Concatenate one or more expressions into a single string and print the result. | `src\cli\cmd_concat.cpp` |
@@ -230,6 +236,7 @@ Source extraction snapshot: `242` registered command keys and `242` parsed usage
 | `SUM` | aggregate | supported | Sum a numeric expression over the visible record set. | `src\cli\cmd_aggs.cpp` |
 | `TABLEMETA` | table-metadata | supported | Report DBF structure and adjacent INI, memo, and index artifact facts. | `src\cli\tabledata.cpp` |
 | `TABLE_BUFFER` | table-buffer | supported | Inspect or change per-area table-buffer state. | `src\cli\table_buffer.cpp` |
+| `TALK` | integration | experimental | House AI talk mode at the dot prompt. TALK with no arguments enters a multi-turn conversation with the local model server on this machine and stays there until QUIT or EXIT. TALK &lt;text&gt; asks one question and returns. | `src\cli\cmd_talk.cpp` |
 | `TEST` | test | supported | Run a DotTalk++ test or script file through the shell command executor, with optional log output and verbose echoing. | `src\cli\cmd_test.cpp` |
 | `TEXT` | utility-editor | supported | Open the text editor with an empty buffer, literal text, a file, or a memo field target stub. | `src\edu\edu_text.cpp` |
 | `TOP` | navigation | supported | Move the current work-area cursor to the first visible/logical record using the shared filter-aware navigation selector. | `src\cli\cmd_top.cpp` |
@@ -239,14 +246,14 @@ Source extraction snapshot: `242` registered command keys and `242` parsed usage
 | `TUPTALK` | tuple | supported | Tuple-based normalization test harness and live DBF capture tool for building, normalizing, dumping, exporting, and pushing tuple entries. | `src\cli\cmd_tuptalk.cpp` |
 | `TUPVALIDATE` | tuple | supported | Validate tuple graph rows for the current table using the tuple graph cursor and relation-aware tuple validation layer. | `src\cli\cmd_tupvalidate.cpp` |
 | `TURBOPACK` | destructive-table-structure | supported | Fast byte-oriented compaction for plain non-memo, non-x64 DBF tables. | `src\cli\cmd_turbo_pack.cpp` |
-| `TVISION` | diagnostics | stub | Confirm Turbo Vision/TUI support is linked; this is currently a stub. | `src\cli\cmd_tvision.cpp` |
+| `TVISION` | turbo-vision-ui | supported-conditional | Launch ArcticTalk, the main Turbo Vision shell. | `src\cli\cmd_tvision.cpp` |
 | `UNDEFCMD` | diagnostics | experimental | Remove a scratch command previously defined with DEFCMD. | `src\cli\cmd_defcmd.cpp` |
 | `UNDEFFN` | diagnostics | experimental | Remove a session custom function previously defined with DEFFN. | `src\cli\cmd_deffn.cpp` |
 | `UNDELETE` | table-mutation | supported | Clear deleted flags on the current record or selected deleted records. | `src\cli\cmd_recall.cpp` |
 | `UNLOCK` | locking | supported | Release the current record lock, a specified record lock, or the table lock. | `src\cli\cmd_unlock.cpp` |
 | `UNTIL` | script | supported | Buffer and execute an UNTIL...ENDUNTIL loop from the current record until a boolean expression becomes true. | `src\cli\cmd_until.cpp` |
 | `UNTIL_BUFFER` | control-buffer-internal | developer | Internal shell target that captures one UNTIL body line. | `src\cli\cmd_until.cpp` |
-| `UPDATE` | sql | experimental | Update records in the current DBF work area using SQL-like SET/WHERE syntax. | `src\cli\cmd_sql_update.cpp` |
+| `UPDATE` | sql | supported | Update records in the current DBF work area using SQL-like SET/WHERE syntax. | `src\cli\cmd_sql_update.cpp` |
 | `USE` | workspace | supported | Open a DBF table into the current work area, with duplicate-open guard, memo auto-attach, optional index auto-attach, and NOINDEX physical-order mode. | `src\cli\cmd_use.cpp` |
 | `USER` | diagnostics | supported | Inspect and administer the identity, authentication, and RBAC model (AIF-045): members, roles, permissions, authorization requests/grants, login state, owner-gated administration, DBF persistence, and the APH-5 round-trip proof. | `src\cli\cmd_user.cpp` |
 | `VALIDATE` | validation | supported | Route validation subcommands such as VALIDATE UNIQUE to their handlers. | `src\cli\cmd_validate.cpp` |
@@ -256,7 +263,7 @@ Source extraction snapshot: `242` registered command keys and `242` parsed usage
 | `WA` | diagnostics | supported | Print the WorkAreaManager/engine bridge report and pointer identity checks. | `src\cli\cmd_wamreport.cpp` |
 | `WEB` | network | supported | Open, fetch, or inspect web URLs using the default handler or WinHTTP. | `src\cli\cmd_web.cpp` |
 | `WHERE` | filter | supported | Show, set, debug, or clear the WHERE predicate state bound into SET FILTER. | `src\cli\cmd_where.cpp` |
-| `WHERECACHE` | diagnostics | experimental | Inspect or tune the shared WHERE expression evaluation cache. | `src\cli\cmd_wherecache.cpp` |
+| `WHERECACHE` | diagnostics | supported | Inspect or tune the shared WHERE expression evaluation cache. | `src\cli\cmd_wherecache.cpp` |
 | `WHILE` | script | supported | Buffer and execute a WHILE...ENDWHILE loop from the current record while a boolean expression remains true. | `src\cli\cmd_while.cpp` |
 | `WHILE_BUFFER` | control-buffer-internal | developer | Internal shell target that captures one WHILE body line. | `src\cli\cmd_while.cpp` |
 | `WORKDESK` | diagnostics | experimental | Report the desk -- every open workspace in this session with its areas, identity, lineage and roots. | `src\cli\cmd_workdesk.cpp` |

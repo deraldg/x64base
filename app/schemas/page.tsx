@@ -5,7 +5,7 @@ import { ArrowRight, Database, GitBranch, Layers3 } from "lucide-react";
 import fs from "node:fs";
 import path from "node:path";
 
-/* Test and benchmark schemas (owner 2026-12-14: "update our schemas page to
+/* Test and benchmark schemas (owner 2026-12-13: "update our schemas page to
  * include our test schemas including pseudo-sap"). Every value comes from
  * public/artifacts/test-schemas-v1.json, written by
  * scripts/derive-test-schemas-authority.mjs from the engine tree's

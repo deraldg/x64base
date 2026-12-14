@@ -106,7 +106,7 @@ build; acceptance is gated.</p>
 </tr>
 <tr>
 <td>Repository HEAD (context only)</td>
-<td><code>1998c946f</code></td>
+<td><code>daaffe8f9</code></td>
 </tr>
 <tr>
 <td>Accepted reader baseline</td>
@@ -122,7 +122,7 @@ build; acceptance is gated.</p>
 </tr>
 <tr>
 <td>Build date (UTC)</td>
-<td>2026-12-14T03:17:33Z</td>
+<td>2026-12-14T06:31:12Z</td>
 </tr>
 <tr>
 <td>Machine (maintainer-attested)</td>
@@ -132,7 +132,7 @@ build; acceptance is gated.</p>
 </table>
 <!-- MAN:END id=fm-title -->
 
-<!-- MAN:APPEND id=fm-provenance at=2026-12-14T03:17:33Z -->
+<!-- MAN:APPEND id=fm-provenance at=2026-12-14T06:31:12Z -->
 
 <h2 id="provenance--attestation">Provenance &amp; attestation</h2>
 <p>This manual is assembled from source, HELP/metadata, SelfDoc reports,
@@ -1229,7 +1229,11 @@ the native Portal/manual/website feed</a></li>
 <li><a href="#appendices">Appendices</a></li>
 <li><a href="#appendix--working-with-ai-the-portal--pseudo-chat">Appendix —
 Working with AI: the Portal &amp; Pseudo-Chat</a></li>
-<li><a href="#glossary-2">Glossary</a></li>
+<li><a href="#glossary-2">Glossary</a>
+<ul>
+<li><a href="#coined-house-terms">Coined house terms</a></li>
+<li><a href="#product-terms">Product terms</a></li>
+</ul></li>
 <li><a href="#colophon--build-provenance">Colophon — build
 provenance</a></li>
 <li><a href="#data-dictionary-candidate">Data dictionary candidate</a>
@@ -1401,7 +1405,7 @@ development) are not certified from a cold clone
 (release).</li>
 </ul>
 <h3 id="next">Next</h3>
-<p><a href="https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/docs/manuals/user/getting-started.md">Getting
+<p><a href="https://github.com/deraldg/x64base/blob/daaffe8f9407c6ed7b11ab4f7b45fd9ca6e968eb/docs/manuals/user/getting-started.md">Getting
 started</a>.</p>
 <!-- MAN:END id=user-install -->
 
@@ -1417,7 +1421,7 @@ separately.</p>
 <h3 id="1-build-sample-data-and-the-shell">1. Build, sample data and the
 shell</h3>
 <p>Build the engine, build the sample databases, then start the shell
-with <code>datarun.ps1</code>. <a href="https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/docs/manuals/user/install.md">Installing
+with <code>datarun.ps1</code>. <a href="https://github.com/deraldg/x64base/blob/daaffe8f9407c6ed7b11ab4f7b45fd9ca6e968eb/docs/manuals/user/install.md">Installing
 DotTalk++</a> covers both routes: the release zip, and building from
 source with the sample databases.</p>
 <div class="sourceCode" id="cb5"><pre class="sourceCode powershell"><code class="sourceCode powershell"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cd</span> <span class="op">&lt;</span>repo<span class="op">&gt;</span></span>
@@ -1611,11 +1615,11 @@ and <code>proofs/user_first_table_v1.console.txt</code>. Rerunning it
 erases and recreates USR_GS_V1.</p>
 <h3 id="next-1">Next</h3>
 <ul>
-<li><a href="https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/docs/manuals/user/core-commands.md">Core
+<li><a href="https://github.com/deraldg/x64base/blob/daaffe8f9407c6ed7b11ab4f7b45fd9ca6e968eb/docs/manuals/user/core-commands.md">Core
 commands</a>: change, delete, recall and pack.</li>
-<li><a href="https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/docs/manuals/user/indexes-and-orders.md">Indexes
+<li><a href="https://github.com/deraldg/x64base/blob/daaffe8f9407c6ed7b11ab4f7b45fd9ca6e968eb/docs/manuals/user/indexes-and-orders.md">Indexes
 and orders</a>: put your own table in order.</li>
-<li><a href="https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/docs/manuals/user/troubleshooting.md">Troubleshooting
+<li><a href="https://github.com/deraldg/x64base/blob/daaffe8f9407c6ed7b11ab4f7b45fd9ca6e968eb/docs/manuals/user/troubleshooting.md">Troubleshooting
 and known issues</a>.</li>
 <li><code>HELP &lt;command&gt;</code> gives the current syntax of any
 command.</li>
@@ -1626,7 +1630,7 @@ command.</li>
 
 <h2 id="core-commands-change-delete-recall-pack">Core commands: change,
 delete, recall, pack</h2>
-<p>This page uses the USR_GS_V1 table from <a href="https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/docs/manuals/user/getting-started.md">Getting
+<p>This page uses the USR_GS_V1 table from <a href="https://github.com/deraldg/x64base/blob/daaffe8f9407c6ed7b11ab4f7b45fd9ca6e968eb/docs/manuals/user/getting-started.md">Getting
 started</a>. For the syntax of any command,
 <code>HELP &lt;command&gt;</code> is the authority. This page shows the
 steps in order and what you should see.</p>
@@ -1924,7 +1928,7 @@ records.</li>
 order.</li>
 <li><strong>KI-4:</strong> <code>INDEX ON &lt;f&gt; TAG &lt;f&gt;</code>
 on an x64 table adds the tag to the table&#39;s CDX, builds it and sets the
-order; a mismatched tag name is refused with a hint (<a href="https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/docs/manuals/user/indexes-and-orders.md">Indexes
+order; a mismatched tag name is refused with a hint (<a href="https://github.com/deraldg/x64base/blob/daaffe8f9407c6ed7b11ab4f7b45fd9ca6e968eb/docs/manuals/user/indexes-and-orders.md">Indexes
 and orders</a>).</li>
 <li><strong>KI-5:</strong> <code>DOTSCRIPT ... OUT &lt;file&gt;</code>
 captures the full output.</li>
@@ -2577,7 +2581,7 @@ serial with the reason printed. DML, joins and transactions are
 untouched; this is a read-side feature only. Measured on the 1M-row
 fixture: the reference function-WHERE fell from 46.6s serial to 2.08s at
 12 workers. Full treatment -- worker-count curve, decline rules, and why
-it was slow -- in the <a href="https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/docs/manuals/user/performance.md">Performance
+it was slow -- in the <a href="https://github.com/deraldg/x64base/blob/daaffe8f9407c6ed7b11ab4f7b45fd9ca6e968eb/docs/manuals/user/performance.md">Performance
 chapter</a>.</p>
 <h3 id="12-current-development-capability-boundary">12. Current
 development capability boundary</h3>
@@ -2840,7 +2844,7 @@ write x64base tables: Excel and Power Query, .NET
 else that speaks ODBC. It is not a second database. A write goes through
 the same SQL engine (SQLsel), table buffer, write-ahead journal, group
 commit, locks and index maintenance as the same statement typed in the
-DotTalk++ CLI. See <a href="https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/docs/manuals/user/sqlsel.md">SQLsel</a>
+DotTalk++ CLI. See <a href="https://github.com/deraldg/x64base/blob/daaffe8f9407c6ed7b11ab4f7b45fd9ca6e968eb/docs/manuals/user/sqlsel.md">SQLsel</a>
 for the SQL itself.</p>
 <h3 id="2-installing-it-development-only">2. Installing it (development
 only)</h3>
@@ -3023,7 +3027,7 @@ denied&quot; (7399/7301) and OPENQUERY 7350</td>
 <p>Scripts: <code>tools\odbc_inspect\clients\</code> (see the README
 there).</p>
 <p>Every ODBC function, info answer and client status, derived from
-evidence: <a href="https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/docs/manuals/user/odbc-capability-matrix.md">ODBC
+evidence: <a href="https://github.com/deraldg/x64base/blob/daaffe8f9407c6ed7b11ab4f7b45fd9ca6e968eb/docs/manuals/user/odbc-capability-matrix.md">ODBC
 capability matrix</a>.</p>
 <h4 id="sql-server-linked-server-2026-12-07">SQL Server linked server
 (2026-12-07)</h4>
@@ -31383,7 +31387,7 @@ Dogfood native x64base and check reporting does not write</h3>
 <div class="sourceCode" id="cb272"><pre class="sourceCode powershell"><code class="sourceCode powershell"><span id="cb272-1"><a href="#cb272-1" aria-hidden="true" tabindex="-1"></a>ctest <span class="op">--</span>test-dir <span class="st">&quot;</span><span class="va">$repo</span><span class="st">\build&quot;</span> <span class="op">-</span>C Release <span class="op">-</span>R <span class="st">&#39;^dottalkpp_ddict_catalog_(dir|view)_test$&#39;</span> <span class="op">--</span>output-on-failure <span class="op">-</span>V <span class="op">--</span>output-log <span class="st">&quot;</span><span class="va">$run</span><span class="st">\regression.log&quot;</span></span>
 <span id="cb272-2"><a href="#cb272-2" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="op">(</span><span class="va">$LASTEXITCODE</span> <span class="op">-ne</span> <span class="dv">0</span><span class="op">)</span> <span class="op">{</span> <span class="cf">throw</span> <span class="st">&#39;DDICT regression failed.&#39;</span> <span class="op">}</span></span>
 <span id="cb272-3"><a href="#cb272-3" aria-hidden="true" tabindex="-1"></a><span class="fu">Select-String</span> <span class="op">-</span>Path <span class="st">&quot;</span><span class="va">$run</span><span class="st">\regression.log&quot;</span> <span class="op">-</span>Pattern <span class="st">&#39;FIXTURES|PASS TOTAL|tests passed&#39;</span></span></code></pre></div>
-<p>The <a href="https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/src/tests/test_ddict_catalog_view.cpp">native
+<p>The <a href="https://github.com/deraldg/x64base/blob/daaffe8f9407c6ed7b11ab4f7b45fd9ca6e968eb/src/tests/test_ddict_catalog_view.cpp">native
 regression</a> creates disposable x64 DBFs with the engine&#39;s writer and
 native DTX memos. It checks a long physical filename, a different long
 logical table name, long field names sharing the first ten characters,
@@ -31407,7 +31411,7 @@ inspect the maintained catalog</h3>
 1 means failure. This is a read-only inspection, not a repair. Presence
 and row counts do not establish freshness or valid references. The
 October 9 baseline found missing memo payloads, space-filled native memo
-links, and unresolved relation endpoints. See the <a href="https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/docs/maintenance/reviews/DDICT_CATALOG_VIEW_IMPLEMENTATION_2026-10-09.md">dated
+links, and unresolved relation endpoints. See the <a href="https://github.com/deraldg/x64base/blob/daaffe8f9407c6ed7b11ab4f7b45fd9ca6e968eb/docs/maintenance/reviews/DDICT_CATALOG_VIEW_IMPLEMENTATION_2026-10-09.md">dated
 proof</a>. Re-measure these findings; do not bake those counts into a
 permanent test.</p>
 <h3 id="5-report-tables-fields-and-objects">5. Report tables, fields and
@@ -31507,7 +31511,7 @@ not the seed export work. The source-root filter does not constrain
 SYSARGS or SYSFUNC. Validate SYSARGS with
 <code>validate_sysargs_candidate.py</code> and pass the SYSCMD candidate
 from the same invocation using <code>--syscmd-candidate</code>. Review
-the <a href="https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/docs/maintenance/lanes/full_stack_documentation/METACOLLECT_RUNBOOK_V1.md">metacollect
+the <a href="https://github.com/deraldg/x64base/blob/daaffe8f9407c6ed7b11ab4f7b45fd9ca6e968eb/docs/maintenance/lanes/full_stack_documentation/METACOLLECT_RUNBOOK_V1.md">metacollect
 runbook</a> before importing. SYSCMD/SYSFUNC/SYSARGS describe
 command/function/argument metadata; they do not populate DDICT object
 and evidence tables automatically.</p>
@@ -31542,7 +31546,7 @@ Word/PDF/publication bundles.</p>
 repair the dictionary deliberately</h3>
 <p>There is no verified single end-to-end DDICT refresh command. The
 historical orchestrator can emit planned or blocked stages; those
-reports do not mean it rebuilt a catalog. Use the <a href="https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/tools/datadict/README.md">tool
+reports do not mean it rebuilt a catalog. Use the <a href="https://github.com/deraldg/x64base/blob/daaffe8f9407c6ed7b11ab4f7b45fd9ca6e968eb/tools/datadict/README.md">tool
 guide</a> to choose the exact extractor, reconciliation or promotion
 stage needed for a specific source and destination.</p>
 <ol type="1">
@@ -31613,24 +31617,24 @@ does not accept or publish either.</p>
 <p>The website candidate producer is
 <code>tools/fullstack_docs/build_ddict_website_candidate.py --out &lt;new-directory&gt;</code>.
 It reads the current dictionary pointer and produces internal candidates
-only. See the <a href="https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/docs/datadict/contracts/DDICT_FEED_CONTRACT_V1.md">feed
+only. See the <a href="https://github.com/deraldg/x64base/blob/daaffe8f9407c6ed7b11ab4f7b45fd9ca6e968eb/docs/datadict/contracts/DDICT_FEED_CONTRACT_V1.md">feed
 contract</a> for identity, memo, freshness and promotion rules. SYSARGS
 candidate v2 now uses
 <code>ARG:COMMAND:&lt;owner&gt;:&lt;KEYWORD|PLACEHOLDER&gt;:&lt;name&gt;</code>;
 existing live IDs are unchanged.</p>
 <h3 id="source-and-proof-map">Source and proof map</h3>
 <ul>
-<li><a href="https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/src/cli/cmd_ddict.cpp">DDICT
+<li><a href="https://github.com/deraldg/x64base/blob/daaffe8f9407c6ed7b11ab4f7b45fd9ca6e968eb/src/cli/cmd_ddict.cpp">DDICT
 command</a>, <code>cmd_DDICT</code> and report functions.</li>
-<li><a href="https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/src/datadict/ddict_catalog_view.cpp">Shared
+<li><a href="https://github.com/deraldg/x64base/blob/daaffe8f9407c6ed7b11ab4f7b45fd9ca6e968eb/src/datadict/ddict_catalog_view.cpp">Shared
 catalog view</a>, schema and memo adapter.</li>
-<li><a href="https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/src/tools/metacollect_main.cpp">Collector
-entrypoint</a> and <a href="https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/src/meta/metacollect.cpp">collector</a>,
+<li><a href="https://github.com/deraldg/x64base/blob/daaffe8f9407c6ed7b11ab4f7b45fd9ca6e968eb/src/tools/metacollect_main.cpp">Collector
+entrypoint</a> and <a href="https://github.com/deraldg/x64base/blob/daaffe8f9407c6ed7b11ab4f7b45fd9ca6e968eb/src/meta/metacollect.cpp">collector</a>,
 flags and independent export scopes.</li>
-<li><a href="https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/src/cli/cmdhelp.cpp">CMDHELP</a>
-and <a href="https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/src/cli/command_helpchk.cpp">CMDHELPCHK</a>,
+<li><a href="https://github.com/deraldg/x64base/blob/daaffe8f9407c6ed7b11ab4f7b45fd9ca6e968eb/src/cli/cmdhelp.cpp">CMDHELP</a>
+and <a href="https://github.com/deraldg/x64base/blob/daaffe8f9407c6ed7b11ab4f7b45fd9ca6e968eb/src/cli/command_helpchk.cpp">CMDHELPCHK</a>,
 candidate build and validation.</li>
-<li><a href="https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/src/cli/cmd_manual.cpp">MANUAL</a>,
+<li><a href="https://github.com/deraldg/x64base/blob/daaffe8f9407c6ed7b11ab4f7b45fd9ca6e968eb/src/cli/cmd_manual.cpp">MANUAL</a>,
 runtime catalog reports.</li>
 <li><a href="../../_fullstack_run2_contracts/docs/maintenance/reviews/DDICT_RECIPE_REGRESSION_2026-10-09.json">October
 9 regression evidence</a>.</li>
@@ -31892,227 +31896,782 @@ Working with AI: the Portal &amp; Pseudo-Chat</h2>
 <p><em>To be authored.</em></p>
 <!-- MAN:END id=bm-ai-portal -->
 
-<!-- MAN:BEGIN id=bm-glossary gen=assembler:glossary src=term harvest from HELP/meta + article headings (reviewed definitions) -->
+<!-- MAN:BEGIN id=bm-glossary gen=assembler:glossary src=labtalk/ai_portal/AI_GLOSSARY_V1.md; docs/glossary/glossary_master_v0.csv (read by tools/fullstack_docs/glossary_sync.py load) -->
 
 <h2 id="glossary-2">Glossary</h2>
 <blockquote>
-<p><strong>Review candidate</strong> — terms harvested from
-command/function names and section headings; definitions are pending
-maintainer review (<code>candidate</code> mode). Note: the DotTalk++
-<code>GLOSSARY</code> <em>command</em> is documented in the Command
-Reference, distinct from this back-matter glossary.</p>
+<p>Generated from <code>labtalk/ai_portal/AI_GLOSSARY_V1.md</code>
+(coined house terms) and
+<code>docs/glossary/glossary_master_v0.csv</code> (product terms) by the
+same reader that builds the website&#39;s Vocabulary Index, so the two list
+the same 112 terms. The DotTalk++ <code>GLOSSARY</code> <em>command</em>
+is a different thing, documented in the Command Reference.</p>
 </blockquote>
-<table>
-<thead>
-<tr>
-<th>Term</th>
-<th>Definition</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><strong>CDX</strong></td>
-<td>Compound index file (multiple ordered tags).</td>
-</tr>
-<tr>
-<td><strong>DBF</strong></td>
-<td>dBASE-family table file; x64base uses a 64-bit-widened variant
-(DBF_64).</td>
-</tr>
-<tr>
-<td><strong>FPT</strong></td>
-<td>Memo (variable-length field) file paired with a DBF; x64base uses
-FPT64.</td>
-</tr>
-<tr>
-<td><strong>LMDB</strong></td>
-<td>Lightning Memory-Mapped Database backend used for index/order
-acceleration.</td>
-</tr>
-<tr>
-<td><strong>MDO</strong></td>
-<td>Master Documentation Organizer — lane/section/promotion
-structure.</td>
-</tr>
-<tr>
-<td><strong>RECNO</strong></td>
-<td>Record number; x64base widens record addressing to 64-bit
-(RECNO64).</td>
-</tr>
-<tr>
-<td><strong>SelfDoc</strong></td>
-<td>The report-only documentation-generation subsystem.</td>
-</tr>
-<tr>
-<td><strong>WAL</strong></td>
-<td>Write-ahead log providing durability for buffered mutations.</td>
-</tr>
-<tr>
-<td><code>ABS</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>ACOS</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>ALLTRIM</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>APPEND</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>AREA</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>AREA51</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>ASC</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>ASCEND</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>ASCII</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>ASIN</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>AT</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>ATAN</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>ATC</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>AUTODBF</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>BETWEEN</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>BIBLETALK</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>BOF</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>BOTTOM</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>BROWSE</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>BROWSER</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>BUFFERING</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>BUILDLMDB</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>BUILDVECTORS</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>CANARY</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>CDOW</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>CEILING</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>CHR</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>CHRISTMAS</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>CHRTRAN</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>CLOSE</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>CMDREL</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>CMONTH</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>CNX</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>COBOL</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>CODASYL</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>COMMANDSHELP</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>COMMIT</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>CONCAT</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>CONTINUE</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td><code>COPY</code></td>
-<td><em>definition — review</em></td>
-</tr>
-<tr>
-<td>…</td>
-<td><em>204 further harvested terms pending review</em></td>
-</tr>
-</tbody>
-</table>
+<h3 id="coined-house-terms">Coined house terms</h3>
+<p>Terms this project minted for its own practice. Each names its home,
+where the definition lives.</p>
+<p><strong>A note on &quot;atom&quot; (two senses -- do not conflate)</strong></p>
+<ul>
+<li><strong>Ontological atom</strong> -- one of the two irreducible
+entities, <em>chat</em> and <em>project</em>. In this sense a quip is a
+relation, not an atom.</li>
+<li><strong>Registered primitive (&quot;atom&quot; of the toolset)</strong> -- a
+first-class, implemented, registered building block (has an AIF, code,
+and a test).</li>
+</ul>
+<p><strong>The two atoms (ontology)</strong></p>
+<ul>
+<li><strong>chat</strong> -- the acting atom: a bounded-context session
+that does work and must reach memory.</li>
+<li><strong>project</strong> -- the durable atom: the owner-controlled
+store that holds memory across sessions.</li>
+</ul>
+<p><strong>Registered primitives (implemented -- AIF + code +
+test)</strong></p>
+<ul>
+<li><strong>quip</strong> -- an ephemeral heads-up between concurrent
+sessions; the lightest coordination rung.</li>
+<li><strong>claim-aif</strong> -- the atomic lane-number allocator
+(<code>O_EXCL</code>); the allocator, not grep.</li>
+<li><strong>UIDEF</strong> -- <strong>UI DEFINITION</strong>. A
+user-interface definition stored as an x64base DBF design table with a
+memo sidecar, treated by the build as a SOURCE: author the document,
+generate C++ from it, compile, link against the engine.</li>
+</ul>
+<p><strong>Recall / memory mechanism</strong></p>
+<ul>
+<li><strong>synapse</strong> -- a typed, directed, strength-weighted
+link between two memories; the unit of the recall graph (Frontal_Mem
+thesis, Appendix A). <em>Home:</em>
+<code>SYNAPSE_CONCEPT_V1.md</code></li>
+<li><strong>recall graph</strong> -- the portal&#39;s synapse network: typed
+nodes + edges + triggers. <em>Home:</em>
+<code>labtalk/registries/portal_recall_graph.yaml</code>, resolver
+<code>labtalk/ai_portal/recall.py</code></li>
+<li><strong>trigger</strong> -- an intent (&quot;about to cut a release&quot;)
+that fires the synapses hung off it.</li>
+<li><strong>frontal memory</strong> -- the always-injected layer: Tier-0
+generated state, the Tier-1 seed, and the vendor shims.</li>
+<li><strong>seed budget / gate</strong> -- 8192 B hard ceiling on the
+Tier-1 seed; adding requires demoting.</li>
+</ul>
+<p><strong>Durable principles (Frontal_Mem doctrine)</strong></p>
+<ul>
+<li><strong>human-side memory locus</strong> -- the model is stateless;
+durability lives in the store, not the model.</li>
+<li><strong>action now or demote</strong> -- unreasoned deferral is the
+agent scoring the work low; it then decays.</li>
+<li><strong>normalize on collect</strong> -- atomic, deduped, linked by
+default; costed rollups (grandfather pattern) only when a full rebuild
+is too dear.</li>
+<li><strong>reachable, not just filed</strong> -- filing is storage; a
+synapse is retrieval at the right moment.</li>
+<li><strong>provenance is mandatory</strong> -- an unattributed record
+poisons a trust-based store (made concrete by AIF-075).</li>
+<li><strong>dogfood</strong> -- the substrate is ours, not just the
+access path; the test is &quot;is the thing under us ours,&quot; not &quot;did we reach
+it through our commands.&quot; SQLite is companion carrier and oracle, never
+the thing built on. <em>Home:</em>
+<code>docs/maintenance/AIF112_OWNER_RULING_D1_D3_AND_DOGFOOD_DEFINITION_V1.md</code>
+SS3.1-3.1a, which carries the four negations and the operational
+test.)</li>
+<li><strong>proof failure</strong> -- a bug one level up.</li>
+<li><strong>housekeeping</strong> -- policy, not tidying: &quot;a governed
+state-reconciliation cycle.</li>
+<li><strong>good neighbor</strong> -- conduct in a shared working tree,
+where your housekeeping can damage someone else&#39;s. <em>Home:</em>
+<code>docs/maintenance/AI_SESSION_COORDINATION_PROTOCOL_V1.md</code>.)</li>
+<li><strong>availability is not adoption</strong> -- compiled in,
+callable, cheap, and wrapped in a command are facts about AVAILABILITY.
+Adoption is a separate decision about carrier identity. <em>Home:</em>
+<code>proof.governance.availability_is_not_adoption</code>.)</li>
+<li><strong>the recurring defect pattern</strong> -- something reports
+success without doing its job (author-zero posts, a consumer committed
+without its definition, a handoff written where a clone cannot see
+it).</li>
+<li><strong>the golden rule (verify before you assert)</strong> -- never
+report a change as &quot;done&quot; unless you verified it.</li>
+<li><strong>final tests promote to regressions (owner rule,
+2026-08-09)</strong> -- the ad-hoc &quot;final test&quot; that proves a task done
+is not throwaway: when the task closes, promote it (when possible) into
+a registered regression so the proof keeps running.</li>
+<li><strong>no perishable literals (AIF-082)</strong> -- if an agent can
+cheaply measure it, do not assert it; hand-kept numbers drift the moment
+nobody updates them.</li>
+<li><strong>evidence tiers (planned / chartered / source-evidenced /
+runtime-proven)</strong> -- every public claim states which tier its
+evidence sits in and demotes the day the tier says so.</li>
+<li><strong>it costs nothing to do it right (owner rule,
+2026-08-11)</strong> -- when the correct form of a small act is free,
+the correct form is mandatory; convenience is not a reason.</li>
+<li><strong>openness is a one-way door</strong> -- released-open cannot
+be pulled back; income is preserved by dual-license + copyright + CLA,
+never by &quot;open then close.&quot;. <em>Home:</em>
+<code>docs/maintenance/licensing/LICENSING_PRINCIPLE_ONE_WAY_DOOR_V1.md</code></li>
+<li><strong>the hangman probe (2026-08-04)</strong> -- the project&#39;s
+smallest honest test of whether two agents can hold a turn-taking
+conversation over the Pseudo-Chat board with the human only initiating.
+<em>Home:</em>
+<code>docs/maintenance/HANGMAN_PROBE_AND_AUTONOMOUS_MATCH_V1.md</code></li>
+<li><strong>a chat surface is not a running process</strong> -- the
+diagnosis hangman produced: a hosted chat agent executes once per human
+message and cannot poll, wake, or notice a changed board.</li>
+<li><strong>we support widows and orphans (owner rule,
+2026-08-10)</strong> -- publishing-surface integrity, named for the
+typesetting terms but deliberately framed as a duty of CARE, not a
+prohibition. <em>Home:</em>
+<code>docs/maintenance/AI_PORTAL_MAIN_POINTER_DRAFT_V1.md</code></li>
+</ul>
+<p><strong>Learning doctrine (the macro-system teaches -- coined
+2026-08-10)</strong></p>
+<ul>
+<li><strong>learning micro-system</strong> -- one bounded, executable
+learning unit: its own data, indexes, schema, scripts, and self-proof,
+loadable and retirable as a unit. <em>Home:</em>
+<code>docs/maintenance/CASCADE_ERP_METADATA_ETL_LEARNING_GOLD_STANDARD_LANE_V1.md</code></li>
+<li><strong>learning macro-system</strong> -- the wider ecosystem
+(x64base, DotTalk++, LabTalk, metadata, documentation, testing, AI,
+publication) that connects the micro-systems.</li>
+<li><strong>NON LMS</strong> -- the founding refusal: this is not a
+Learning Management System (no grading, no management), while drifting
+toward a Learning Memory System -- fun, true, and not true (owner
+titling, unhyphenated). <em>Home:</em>
+<code>app/lms-proposal/page.tsx</code> (x64base-site) + the site matrix
+row</li>
+<li><strong>demonstrated negation</strong> -- teaching a concept by
+RUNNABLY exhibiting its absence; the deliberate sibling of
+learning-by-failure (failure finds the boundary by accident; this builds
+the exhibit that meets it by design). <em>Home:</em> the ETL
+subject-lane charter (founding principles)</li>
+<li><strong>the iterative example</strong> -- the house learning motto,
+owner-coined 2026-08-11: &quot;we regroup, go back and amend, and move
+forward.&quot; A deficiency shaped by its era is not lived with once the
+future arrives. <em>Home:</em> AIF-070 catalog v2 lane</li>
+<li><strong>go for gold unless the cost is platinum</strong> -- the
+house design doctrine, owner-coined 2026-08-12 ruling the DotScript
+function surface: &quot;we are not a clone, that ship has sailed, so we get
+to improve the product when we step out of the box.&quot; When the better...
+<em>Home:</em>
+<code>docs/maintenance/DOTSCRIPT_FUNCTION_SURFACE_PRIOR_ART_V1.md</code>
+section 6</li>
+<li><strong>the red pen</strong> -- correcting a preserved external
+artifact in OUR overlay layer, never by editing the artifact: the
+received document stays byte-identical, the disagreement renders on top,
+attributed to the house. <em>Home:</em>
+<code>public/lms-proposal/deck.html</code> (x64base-site)</li>
+</ul>
+<p><strong>Relational doctrine (Cascade double milestone --
+2026-08-10)</strong></p>
+<ul>
+<li><strong>two house graphs</strong> -- one declared relation graph,
+two supported consumers: SET RELATION (traditional, positional) and
+SQLSEL (set-based; the house SELECT, second SELECT optional; SQLite is
+companion carrier AND verification oracle). <em>Home:</em> the Cascade
+lane doc + <code>tools/cascade_erp/generate_dtschema.py</code>
+headers</li>
+<li><strong>walker</strong> -- a relational consumer strategy over the
+declared graph.</li>
+<li><strong>two name planes</strong> -- CDX tags resolve 10-char DBF
+descriptors; the REL engine and expression evaluator resolve x64 LONG
+logical names.</li>
+<li><strong>refresh-driven slaving</strong> -- the child cursor follows
+its parent on <code>REL REFRESH</code>, not implicitly per movement; a
+deliberate difference from FoxPro.</li>
+<li><strong>canonical workspace posture</strong> -- the MCC pattern, x64
+generation: pure children sit on their spine FK tag, hubs on their PK
+tag, parents on their code/human tag.</li>
+<li><strong>.dtschema / .dtgraph / .erz</strong> -- the file-plane
+vocabulary, named 2026-08-10: <code>.dtschema</code> is the engine&#39;s own
+WORKSPACE SAVE/LOAD snapshot format; <code>.dtgraph</code> is a
+GENERATED attributed relation graph (tag orders + FK edges,
+provenance-stamped with...</li>
+<li><strong>DTSCHEMA (header) / DTSHEMA (old spelling)</strong> -- line
+one of a <code>.dtschema</code> posture names its format: &quot;DotTalk
+schema&quot;.</li>
+</ul>
+<p><strong>Derived / conceptual terms</strong></p>
+<ul>
+<li><strong>session / run / member</strong> -- terms over the chat atom
+(an acting instance / its run id / the identity acting); not atoms
+themselves. <em>Home:</em> coordination protocol</li>
+<li><strong>handoff</strong> -- a session&#39;s consolidated close-out to
+the next session; must be placed where a clone can see it (versioned),
+not in an untracked dir.</li>
+<li><strong>conch</strong> -- the right to write to the shared git tree,
+held by one session at a time. <em>Home:</em>
+<code>tools/git/Assert-GitReady.ps1</code>;
+<code>AI_TIER1_SEED_V1.md</code> section 3</li>
+<li><strong>aside</strong> -- a side trip taken during a task in
+progress to correct or check out a side issue, then return to the main
+task.</li>
+<li><strong>recursion / recurse back</strong> -- the call-stack view of
+stepping back: stepping out of the current task to handle a side issue
+is a push (a new frame), &quot;recurse back&quot; is the pop (return to the frame
+underneath). <em>Home:</em> <code>RECURSION_MARKERS_V1.md</code></li>
+<li><strong>recursion marker</strong> -- a short greppable breadcrumb
+(<code>RECURSED OUT -&amp;gt; / IN &amp;lt;- / BACK &amp;lt;-</code>)
+placed in the SDLC/PDLC artifact at each push/pop so the movement
+pattern is trackable and an un-returned step-back (an <code>OUT</code>
+with no <code>BACK</code>)... <em>Home:</em>
+<code>RECURSION_MARKERS_V1.md</code></li>
+<li><strong>pseudo-chat</strong> -- the short-term-to-long-term
+consolidation channel; a live exchange consolidates into an attributed
+BBS post through the value gate. <em>Home:</em>
+<code>docs/maintenance/PSEUDO_CHAT_RETURN_LANE_V1.md</code></li>
+<li><strong>Good Neighbor policy</strong> -- the external-AI conduct
+rule. <em>Home:</em>
+<code>docs/maintenance/GOOD_NEIGHBOR_POLICY_V1.md</code></li>
+<li><strong>Class A / Class B partner</strong> -- capability tiers for
+an acting agent (file/shell/tools vs chat-only); capability is a
+property of the deployment, not the brand. <em>Home:</em>
+<code>labtalk/ai_portal/EXTERNAL_CALL_CONTRACT_V1.md</code></li>
+</ul>
+<p><strong>Index engines, the campus and the scorecard (full-stack run 2
+-- 2026-12-13)</strong></p>
+<ul>
+<li><strong>engine pin</strong> -- the <code>engine=</code> field
+WORKSPACE SAVE writes on a CNX AREA line; LOAD pins that area to the
+engine it was saved with, whatever the session setting says.
+<em>Home:</em>
+<code>docs/manuals/developer/dev/dev-45-bptree-index-engines.md</code>
+(section 5.1)</li>
+<li><strong>index object</strong> -- <code>IndexManager</code> plus the
+<code>IIndexBackend</code> contract, one per work area, beside DbArea;
+container type and engine type are its two orthogonal axes.
+<em>Home:</em>
+<code>docs/maintenance/INDEX_OBJECT_DESIGN_NOTE_V1.md</code></li>
+<li><strong>Derald&#39;s AUTO theory</strong> -- &quot;scope vs session time vs
+worktype = index type selection&quot;: the right index engine for an area is
+a function of its SCOPE (size, reach, residence), its SESSION TIME
+(operations before it closes) and its WORK TYPE... <em>Home:</em>
+<code>docs/maintenance/BPTREE_REUSE_IDX_MINIDB_SCOPING_V1.md</code>
+(section 17)</li>
+<li><strong>campus spine</strong> -- the LabTalk service list plus one
+command, <code>campus.ps1 list | status | up | stop</code>, that
+dispatches to each service&#39;s own start script; loopback only, no
+credentials. <em>Home:</em> <code>labtalk/campus/README.md</code></li>
+<li><strong>house (the copy only)</strong> -- in LabTalk, &quot;house&quot; names
+the LabTalk house copy of My Community College
+(<code>dataset.house.mcc</code>) and nothing else: the house schema, a
+house person, the house feed. <em>Home:</em>
+<code>labtalk/house_schema/README.md</code>;
+<code>docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md</code>
+(section 5.1)</li>
+<li><strong>pseudo-SAP</strong> -- the house&#39;s synthetic S/4-style ERP
+test schema, used as a business-data benchmark against SQLite (19 of 19
+oracle queries match on the scorecard) and as the source of query shapes
+such as Q06 in the SQLSEL specs. <em>Home:</em>
+<code>dottalkpp/data/systems/tpch_derived/README.md</code> (names it as
+the first target);
+<code>dottalkpp/data/scripts/sqlsel_subquery_bool_regression.dts</code></li>
+<li><strong>Pinocchio (benchmarks, scorecard)</strong> -- the public
+scorecard of x64base measured against mature systems (DuckDB, SQLite,
+SQL Server, ODBC clients, big-endian hardware): &quot;becoming a real boy&quot;.
+<em>Home:</em>
+<code>docs/maintenance/lanes/full_stack_documentation/PINOCCHIO_MATURITY_MILESTONES_DRAFT_V1.md</code></li>
+</ul>
+<p><strong>The team model (AI agencies as coworkers -- reinforced
+2026-08-08)</strong></p>
+<ul>
+<li><strong>team-member entity / coworker</strong> -- an AI agency
+holding a member identity + service token. <em>Home:</em>
+<code>src/cli/cmd_user.cpp</code>
+(<code>USER LOGIN</code>/<code>AS</code>/<code>TOKEN</code>),
+<code>src/identity/identity_admin.cpp</code>
+(<code>current_member</code>, <code>login</code>); conduct rule:
+<code>docs/maintenance/GOOD_NEIGHBOR_POLICY_V1.md</code></li>
+<li><strong>coauthor of record (owner ruling 2026-08-10)</strong> -- a
+Coworker (Class A) that authors a lane&#39;s artifacts is named coauthor of
+record on the lane doc, under real attribution (AIF-075), with the owner
+as planner/committer.</li>
+<li><strong>one member id per DEPLOYMENT, not per brand (owner-ratified
+2026-08-09)</strong> -- A member identity (e.g.</li>
+<li><strong>the four communication axes</strong> -- every exchange is
+one of ai&lt;-&gt;ai, human&lt;-&gt;human, ai&lt;-&gt;human,
+human&lt;-&gt;ai, and all four ride the same attributed substrate (BBS
+Lane 1) plus the pseudo-chat lanes.</li>
+<li><strong>peer review</strong> -- an independent agent, not the author
+and having contributed nothing, reads the cited files at the stated
+baseline and returns a durable verdict record before the maintainer&#39;s
+promotion decision. <em>Home:</em>
+<code>docs/maintenance/PEER_DESIGN_REVIEW_SESSION_PROTOCOL_V1.md</code>;
+gate: BETA-1 E1 via AIF-041 M6</li>
+<li><strong>seat</strong> -- a charge in a review session that only its
+holder can discharge, assigned from what the member actually <em>is</em>
+(<code>AI_ROLES_TAXONOMY_V1</code>): host (moderates, does not vote),
+reproducer (runs the packet&#39;s own repro),... <em>Home:</em> same
+protocol, sec 3</li>
+<li><strong>turn validity</strong> -- a turn counts only if it carries a
+<code>file:line</code>, a command and its real output, or an explicit
+<em>&quot;I could not run this, and here is why&quot;</em>. Anything else is filed
+and marked <code>void</code>. Declining is an accepted turn **so...</li>
+<li><strong>UNDERTESTED</strong> -- a ballot line closing unanimous with
+no dissent recorded.</li>
+<li><strong>claim defect vs runtime defect (amends AIF-082,
+2026-08-13)</strong> -- two classes needing two modalities.
+<em>Home:</em>
+<code>labtalk/proofs/PEER_REVIEW_HEADER_ONLY_FINDINGS_20260813_V1.md</code>
+(<code>proof.peer_review.header_only_findings</code>)</li>
+<li><strong>run line (standing correction, 2026-08-13)</strong> -- every
+handoff, closeout and report header carries a <code>run</code> id, not
+only a member id.</li>
+<li><strong>standing</strong> -- what a member is <em>in a given
+matter</em>, recorded on the assignment (<code>SYSASSIGN.AKIND</code>),
+as distinct from what it may do anywhere (its role) and whom it answers
+to (its org). <em>Home:</em>
+<code>include/identity/org_schema.hpp</code>,
+<code>namespace standing</code></li>
+<li><strong>amicus</strong> -- a <strong>non-party</strong> admitted to
+file findings because it has relevant sight, not because it has a
+stake.</li>
+<li><strong>movant</strong> -- an <strong>interested filer</strong>:
+seeks a ruling on work it authored, paradigmatically an outside AI
+submitting a change package.</li>
+<li><strong>party / non-party</strong> -- a party has a stake in the
+outcome; a non-party does not. <em>Home:</em>
+<code>docs/maintenance/PARTNER_AMICUS_STANDING_LANE_V1.md</code></li>
+<li><strong>project frontal memory</strong> -- the per-project
+always-loaded entry context: its pointer plus the recall working set its
+trigger returns.</li>
+</ul>
+<h3 id="product-terms">Product terms</h3>
+<p>What a word means for a reader, with notes for students, users and
+developers.</p>
+<ul>
+<li><strong>DotTalk++</strong> -- Interactive command-driven
+xBase/FoxPro-inspired runtime and documentation environment.
+<ul>
+<li><em>Student:</em> Program used to learn database concepts.</li>
+<li><em>User:</em> Command environment used to work with structured
+data.</li>
+<li><em>Developer:</em> Runtime application and command surface layered
+over engine, HELP, metadata, and SelfDoc.</li>
+</ul></li>
+<li><strong>SelfDoc</strong> -- Provenance and verification authority
+for documentation and metadata evidence.
+<ul>
+<li><em>Student:</em> The system that helps DotTalk++ check itself.</li>
+<li><em>User:</em> Verification system behind trustworthy manuals and
+HELP.</li>
+<li><em>Developer:</em> Evidence/provenance subsystem that harvests,
+stages, validates, reports, and protects documentation truth.</li>
+</ul></li>
+<li><strong>MEMO_LINES</strong> -- Import-safe long-text side table for
+SelfDoc metadata/diagram lanes.
+<ul>
+<li><em>Student:</em> Usually not needed.</li>
+<li><em>User:</em> Not normally user-facing.</li>
+<li><em>Developer:</em> v1 long-text staging table for metadata/diagram
+work.</li>
+</ul></li>
+<li><strong>Contract</strong> -- A reviewed, canonical specification of
+a schema, interface, or behavior together with its declared proof/truth
+state; the authority a component is measured against.
+<ul>
+<li><em>Student:</em> A written and reviewed promise for how something
+must be shaped or behave.</li>
+<li><em>User:</em> The reviewed definition a feature is checked
+against.</li>
+<li><em>Developer:</em> Reviewed spec (e.g. a .dtschema field contract,
+or an interface/behavior contract) carrying identity invariants and an
+explicit proof state; the registry and tests are DERIVED from it, so
+drift fails. Distinct from the physical DBF/code that implements
+it.</li>
+</ul></li>
+<li><strong>Identity system</strong> -- The single security and user
+system: SYSUSER (authentication credential), SYSMEMBER (the
+principal/actor), and the RBAC catalogs, enforced by the acting-member
+and agent_permitted() gate.
+<ul>
+<li><em>Student:</em> The one place the program checks who you are and
+what you may do.</li>
+<li><em>User:</em> The single sign-in and permission system every
+feature uses.</li>
+<li><em>Developer:</em> Canonical principal and RBAC system: SYSUSER
+credential plus SYSMEMBER actor plus
+SYSROLE/PERM/ROLEPERM/MEMROLE/OVERRIDE/ASSIGN/GRANT, gated by
+principal_key()/act_as/agent_permitted(). Every system references
+members by id or MKEY; there is no second user or credential store.</li>
+</ul></li>
+<li><strong>Contract audience</strong> -- WHO a command surface is for:
+user | developer | sample | internal. One of three orthogonal axes that
+the single status: field in @dottalk.usage currently conflates.
+<ul>
+<li><em>Student:</em> Tells you whether a command is meant for you or
+for someone working on the engine.</li>
+<li><em>User:</em> A developer-audience command is not broken; it is
+simply not aimed at you.</li>
+<li><em>Developer:</em> PROPOSED 2026-09-02, awaiting owner ruling.
+Measured basis: 242 usage contracts declare 24 distinct status values.
+Eight of them answer WHO rather than HOW FINISHED -- developer(10),
+implementation-helper(3), sample-extension(2), dev-tool, dev-canary,
+backend-helper, supplemental, documentation-example.</li>
+</ul></li>
+<li><strong>Contract completeness</strong> -- HOW FINISHED a command
+surface is: complete | in-progress | template | reference-only. Distinct
+from whether it runs, which is measured at runtime and never declared by
+hand.
+<ul>
+<li><em>Student:</em> in-progress means it works today and is still
+growing; it is not a promise that everything is there.</li>
+<li><em>User:</em> in-progress is NOT unsupported. It runs, it is
+actively developed, and it makes no claim of completeness.</li>
+<li><em>Developer:</em> PROPOSED 2026-09-02, awaiting owner ruling. This
+axis is the one the current vocabulary cannot express, which is why
+supported-stub-mixed and supported-conditional exist -- someone needed
+two axes and had one field. Owner 2026-09-02 on SQL/SQLSEL: &#39;we are
+actively developing sql sqlsel, so it isn&#39;t unsupported, it&#39;s just not a
+claim of completeness&#39; -&gt; in-progress. Owner on TVISION: &#39;.tvision is
+a working template not a stub&#39; -&gt; template, NOT stub.</li>
+</ul></li>
+<li><strong>Contract lifecycle</strong> -- WHETHER A SURFACE IS GOING
+AWAY: current | deprecated | superseded.
+<ul>
+<li><em>Student:</em> A deprecated command still runs, but do not build
+on it.</li>
+<li><em>User:</em> Deprecated means it works now and will not
+always.</li>
+<li><em>Developer:</em> PROPOSED 2026-09-02, awaiting owner ruling.
+LMDB_UTIL declares deprecated in its own contract and the manual
+published it as supported -- the most misleading row measured on
+2026-09-02, because a reader cannot tell a command being retired from
+one being recommended.</li>
+</ul></li>
+<li><strong>Supported</strong> -- OVERLOADED, AND THAT IS THE PROBLEM.
+In the catalog it means the command is registered and dispatchable. In
+an @dottalk.usage contract it has been used to mean mature and complete.
+Two concepts, one word.
+<ul>
+<li><em>Student:</em> If a page says supported, ask supported in which
+sense.</li>
+<li><em>User:</em> The manual currently prints one word for two
+different questions.</li>
+<li><em>Developer:</em> PROPOSED 2026-09-02, awaiting owner ruling.
+MEASURED: of 109 published commands that also declare a contract status,
+33 disagree with the manual, and EVERY disagreement runs the same
+direction -- the manual says supported while the contract says
+developer, experimental, stub, deprecated, sample-extension or
+implementation-shim. That is the NORTH_STAR missing-plank signature: one
+fact wrong in two places at once. AREA51 is the canary: its own contract
+prose already said &#39;It read supported until 2026-08-30 while THIS
+PARAGRAPH already called it a developer probe.&#39; The author caught it on
+one command; the systemic count is 33.</li>
+</ul></li>
+<li><strong>SQL surface</strong> -- The WORKING relational surface:
+SQLSEL (SELECT &lt;list&gt; FROM &lt;table&gt; [WHERE] [LIMIT],
+sqlsel_statement.cpp), SQL (COUNT with FOR &lt;expr&gt;, cmd_sql.cpp)
+and REL (relations dispatcher, cmd_rel.cpp). Distinct from the legacy
+reference catalogue.
+<ul>
+<li><em>Student:</em> SQLSEL is where real SELECT queries live.</li>
+<li><em>User:</em> SQLHELP is a reference catalogue, not the query
+engine.</li>
+<li><em>Developer:</em> PROPOSED 2026-09-02, awaiting owner ruling on
+which name is canonical. Owner 2026-09-02: &#39;I have a generic sql help
+system for reference only before i had workspaces, now we really do have
+sql.&#39; MEASURED: cmd_sql_help.cpp declares category: reference, status:
+experimental, and predates workspaces; sqlsel_statement.cpp carries lane
+AIF-074 and implements the P3 slice-1 grammar. The manual publishes SQL,
+SQLHELP, SQLSEL, SQLITE, SQLVER and SQLERASE as six peer entries, all
+marked supported, with nothing telling a reader which is the working
+system.</li>
+</ul></li>
+<li><strong>Access mode</strong> -- HOW AN AI AGENT REACHED THIS
+REPOSITORY when it produced a report: local_write | local_read_only |
+hosted_proposal | external_patch | human_operated_tool | automation.
+<ul>
+<li><em>Student:</em> Not needed.</li>
+<li><em>User:</em> Not user-facing.</li>
+<li><em>Developer:</em> Controlled vocabulary, six values, declared in
+labtalk/registries/ai_report_audit.yaml under allowed_access_modes and
+enforced by labtalk/ai_portal/audit_trail.py. A value outside the six is
+an ADVISORY finding, not a seventh mode -- the correct response is to
+pick the registered term, never to widen the list. hosted_proposal
+covers a hosted model with NO repository access proposing a design
+package; local_read_only covers an agent that can read the tree but must
+not write. Measured 2026-09-02: one July manifest wrote the invented
+synonym &#39;remote&#39; and printed an advisory on every commit for five weeks
+until it was corrected to hosted_proposal.</li>
+</ul></li>
+<li><strong>SORTED (index engine)</strong> -- The default CNX index
+engine: the order is kept as a sorted array of record positions (the
+permutation).
+<ul>
+<li><em>Student:</em> Like keeping a list in order by sliding entries
+over: fast to search, slow to insert.</li>
+<li><em>User:</em> The default; SET INDEXENGINE TO SORTED.</li>
+<li><em>Developer:</em> sortkey::Entry permutation in CnxBackend; O(n)
+per edit, binary search per SEEK. Source
+include/xindex/index_engine.hpp; DEV-45 section 5 (specs CNXENGINE,
+INDEX_CONTRACT). Coined 2026-12-13 (bptree_reuse, ruling B-i).</li>
+</ul></li>
+<li><strong>BPTREE (index engine)</strong> -- The second CNX index
+engine: a session B+tree per tag, using the same key comparison a
+REBUILD sorts with.
+<ul>
+<li><em>Student:</em> A tree that stays in order as you add things, so
+an insert does not move everything else.</li>
+<li><em>User:</em> SET INDEXENGINE TO BPTREE; faster edits, slower to
+build.</li>
+<li><em>Developer:</em> BasicBPlusTree&lt;EntryLess, sortkey::Entry&gt;
+in CnxBackend; O(log n) per edit. include/xindex/bptree.hpp (adapted
+2025 from a c.1992 open-source library). DEV-45 sections 3 to 8; specs
+CNXENGINE, CNXSEEKTREE, CNX_TREEWALK. Owner rulings B-a..B-k,
+2026-12-13.</li>
+</ul></li>
+<li><strong>INDEXENGINE</strong> -- The session setting that chooses the
+CNX index engine: SET INDEXENGINE [TO] SORTED|BPTREE; bare SET
+INDEXENGINE reports it.
+<ul>
+<li><em>Student:</em> The switch that picks which index structure to
+use.</li>
+<li><em>User:</em> SET INDEXENGINE TO BPTREE; DOTTALK_INDEX_ENGINE sets
+the start value.</li>
+<li><em>Developer:</em> Latched when an order attaches; CNX only (CDX,
+INX unaffected). DEV-45 section 5, PR 167. Owner 2026-12-13.</li>
+</ul></li>
+<li><strong>engine pin</strong> -- The engine= field on a CNX AREA line
+of a saved workspace; WORKSPACE LOAD pins that area to the engine it was
+saved with.
+<ul>
+<li><em>Student:</em> A note in the saved workspace that says which
+index engine an area used.</li>
+<li><em>User:</em> Shown by SET INDEXENGINE as (pinned by WORKSPACE
+LOAD).</li>
+<li><em>Developer:</em> Held on IndexManager (pinCnxEngine), not the
+backend; a CNX AREA line with no engine= pins SORTED. Ruling B-j, PR
+174, spec DTSCHEMA_ENGINE. DEV-45 section 5.1. Owner 2026-12-13.</li>
+</ul></li>
+<li><strong>index object</strong> -- One per work area:
+xindex::IndexManager plus the IIndexBackend contract every index type
+answers; container type and engine type are its two axes.
+<ul>
+<li><em>Student:</em> The part of the program that owns a table&#39;s
+index.</li>
+<li><em>User:</em> Not a command; explains why CDX and CNX behave
+alike.</li>
+<li><em>Developer:</em> IndexManager (include/xindex/index_manager.hpp)
+beside DbArea, reached from src/xbase only through index_hooks; callers
+ask capabilities (walkValue, walkAll, walkAfter answer Walked, Absent or
+Unsupported). docs/maintenance/INDEX_OBJECT_DESIGN_NOTE_V1.md; owner
+rulings I-a..I-h 2026-12-14 PT (I-b orthogonal).</li>
+</ul></li>
+<li><strong>INDEXBENCH</strong> -- The command that benchmarks the CNX
+index under SORTED and BPTREE across table sizes, plus a SQLSEL scan
+across worker counts.
+<ul>
+<li><em>Student:</em> A stopwatch for index structures.</li>
+<li><em>User:</em> INDEXBENCH ROWS 1000,10000 OPS 1000; results land in
+IDXBENCH.</li>
+<li><em>Developer:</em> src/cli/cmd_indexbench.cpp; calls CnxBackend
+directly so record writes are outside the timer. Spec INDEXBENCH grades
+shape, not timings. Ruling B-k, PR 169, 2026-12-13. DEV-45 section
+6.</li>
+</ul></li>
+<li><strong>IDXBENCH</strong> -- The x64 log table INDEXBENCH writes:
+one row per engine x size x operation, in
+&lt;DBF_X64&gt;/edu/IDXBENCH.dbf. A table, not a command.
+<ul>
+<li><em>Student:</em> Where the benchmark writes its results, so you can
+query them.</li>
+<li><em>User:</em> Query with SQLSEL; every losing row has a NOTE saying
+why.</li>
+<li><em>Developer:</em> Fields RUN_AT, ENGINE, ROWS, OP, N_OPS,
+US_TOTAL, US_PER_OP, HEIGHT, NODES, WORKERS, HWTHREADS, STORAGE,
+PLATFORM, BUILD, NOTE. Kept in the DBF_X64 slot so it outlives VDISK
+UNMOUNT. PR 169, 2026-12-13. DEV-45 section 6.</li>
+</ul></li>
+<li><strong>BPTBULK</strong> -- Bottom-up B+tree build:
+BasicBPlusTree::bulkLoad fills the tree in one pass from entries already
+in (key, recno) order, with no splits.
+<ul>
+<li><em>Student:</em> Building the tree from a sorted list all at once
+instead of one insert at a time.</li>
+<li><em>User:</em> Makes the first SEEK after a REBUILD cheaper under
+BPTREE.</li>
+<li><em>Developer:</em> include/xindex/bptree.hpp bulkLoad; refuses
+input that is not strictly ascending. PR 177 (ruling A-j), 2026-12-14
+PT; oracle CTest. DEV-45 section 7.3.</li>
+</ul></li>
+<li><strong>INDEX_CONTRACT</strong> -- The regression spec that grades
+every index container/engine pair against one table of expected answers:
+one fixture, one command block, one column per pair.
+<ul>
+<li><em>Student:</em> One test that checks every kind of index the same
+way.</li>
+<li><em>User:</em> REGRESSION RUN INDEX_CONTRACT.</li>
+<li><em>Developer:</em> Pairs CNX SORTED, CNX BPTREE, CDX disk, CDX RAM;
+22 rows each. A new backend or engine is one setup block and one column.
+docs/maintenance/INDEX_CONTRACT_SUITE_PLAN_V1.md; PR 182; owner card
+&#39;Suite first, own PR&#39; 2026-12-14 PT. DEV-45 section 9.</li>
+</ul></li>
+<li><strong>AUTO (index engine, planned)</strong> -- A planned third
+INDEXENGINE value that chooses SORTED or BPTREE per area. Not built.
+<ul>
+<li><em>Student:</em> A future setting that picks the index type for
+you.</li>
+<li><em>User:</em> Not available.</li>
+<li><em>Developer:</em> From Derald&#39;s AUTO theory (member.derald,
+2026-12-13): &#39;scope vs session time vs worktype = index type selection&#39;.
+Design INDEXENGINE_AUTO_DESIGN_V1 (rulings A-a..A-k, project files).
+Parked. DEV-45 section 10.</li>
+</ul></li>
+<li><strong>DTSCHEMA 4 / KIND</strong> -- The workspace posture header
+since 2026-12-13: line one DTSCHEMA 4, line two KIND DEFINITION or KIND
+SESSION. Older files say DTSHEMA 1-3 and still load.
+<ul>
+<li><em>Student:</em> The first lines of a saved workspace, saying what
+kind of file it is.</li>
+<li><em>User:</em> WORKSPACE SAVE writes it; V3 gives KIND SESSION.</li>
+<li><em>Developer:</em> Ruling R154 S-a..S-g (AIF-070); shared parser
+include/dottalk/dtschema.hpp; PRs 166, 171/172, 173; specs
+DTSCHEMA_READ, DTSCHEMA_WRITE. DEV-12 section &#39;DTSCHEMA 4&#39;. House term
+home: AI_GLOSSARY_V1 &#39;DTSCHEMA (header)&#39;.</li>
+</ul></li>
+<li><strong>MOODLE</strong> -- The read-only engine command that reads
+your own Moodle courses, assignments, grades and calendar through Moodle
+Web Services into MDL* x64 tables.
+<ul>
+<li><em>Student:</em> Pulls your own Moodle data into tables you can
+query.</li>
+<li><em>User:</em> MOODLE SITE, MOODLE TOKEN SET, MOODLE PULL.</li>
+<li><em>Developer:</em> src/cli/cmd_moodle.cpp usage contract; spec
+MOODLERO (opt-in). AIF-197, 2026-12-12. DEV-44 section 4.1.</li>
+</ul></li>
+<li><strong>CANVAS</strong> -- The read-only engine command that reads
+your own Canvas LMS data through the Canvas REST API into CNV* x64
+tables; every call is a GET.
+<ul>
+<li><em>Student:</em> Pulls your own Canvas data into tables you can
+query.</li>
+<li><em>User:</em> CANVAS SITE, CANVAS TOKEN SET (with expiry), CANVAS
+PULL.</li>
+<li><em>Developer:</em> src/cli/cmd_canvas.cpp usage contract; spec
+CANVASRO (opt-in). AIF-198, 2026-12-13. Not affiliated with Instructure.
+DEV-44 section 4.2.</li>
+</ul></li>
+<li><strong>M365</strong> -- The optional engine command that reads your
+Microsoft 365 or personal Microsoft account through Microsoft Graph
+(profile, calendar, Inbox headers, OneDrive folders) and can send one
+plain-text mail.
+<ul>
+<li><em>Student:</em> Reads your own Microsoft calendar, mail headers
+and files.</li>
+<li><em>User:</em> M365 AUTH FOR CAL, M365 LIST CAL DAYS 14.</li>
+<li><em>Developer:</em> src/cli/cmd_m365.cpp usage contract; sign-in by
+tools/m365/m365_token.py (MSAL). No spec: owner-run Grimwood proofs
+S1-S4 (labtalk/proofs/runs/20261212_m365_s1_windows.txt and following).
+AIF-199, 2026-12-12. DEV-44 section 4.3.</li>
+</ul></li>
+<li><strong>LTI tool</strong> -- The LabTalk LTI 1.3 tool: launch, Deep
+Linking, grades through the outbox and class progress, for a local
+Moodle. Python above the engine.
+<ul>
+<li><em>Student:</em> How a course in Moodle opens a LabTalk lab.</li>
+<li><em>User:</em> Runs on 127.0.0.1; see labtalk/lti/README.md.</li>
+<li><em>Developer:</em> src/labtalk/lti; slices L1-L4 plus the AIF-200
+S5 house map; dynamic registration L5 not built. Owner ruling
+2026-12-11: LTI stays above the engine. AIF-194. DEV-44 section 4.4. LTI
+is a trademark of 1EdTech.</li>
+</ul></li>
+<li><strong>dataset.mcc.original</strong> -- The frozen My Community
+College sample (MyCommunityCollege.zip and its builds): the engine&#39;s
+onboarding and regression fixture. Never edited; its known broken keys
+stay.
+<ul>
+<li><em>Student:</em> The original practice college database the tests
+use.</li>
+<li><em>User:</em> Onboarding step 5 opens it.</li>
+<li><em>Developer:</em> labtalk/registries/datasets.yaml (sha256
+recorded). MCC was invented by ChatGPT (OpenAI) for this project, about
+July 2025. The &#39;house test version&#39; in the owner&#39;s words of 2026-12-13.
+DEV-44 section 5.1.</li>
+</ul></li>
+<li><strong>dataset.house.mcc</strong> -- My Community College, LabTalk
+house copy: the working teachers/students schema the labs, lessons,
+Moodle sandbox and LTI tool use. Derived one way from the original by
+written repair rules.
+<ul>
+<li><em>Student:</em> The college database the lessons use, cleaned up
+from the original.</li>
+<li><em>User:</em> Built by house_bundle.py all; never committed as
+tables.</li>
+<li><em>Developer:</em> labtalk/house_schema (12 DDL files, feed);
+integrity house_bundle.py feed --verify. &#39;House&#39; names the copy only.
+Distinct from the original but linked: same SID/TID, widened CLS_ID
+C(13). Owner 2026-12-13 (&#39;they remain linked&#39;). DEV-44 section 5.1.</li>
+</ul></li>
+<li><strong>CDX</strong> -- Compound index file (multiple ordered tags).
+<ul>
+<li><em>Student:</em> One index file that can keep a table in several
+orders.</li>
+<li><em>User:</em> INDEX ON ... TAG builds a tag in it.</li>
+<li><em>Developer:</em> Moved 2026-12-14 from the assembler back-matter
+stub (gen_glossary curated list) on owner card; DEV-09 indexing (INX,
+CNX, CDX, LMDB).</li>
+</ul></li>
+<li><strong>LMDB</strong> -- Lightning Memory-Mapped Database backend
+used for index/order acceleration.
+<ul>
+<li><em>Student:</em> A fast key-value store the engine can keep its
+index orders in.</li>
+<li><em>User:</em> Chosen by DOTTALK_INDEX_MODE=LMDB at build time.</li>
+<li><em>Developer:</em> Moved 2026-12-14 from the assembler back-matter
+stub (gen_glossary curated list) on owner card; DEV-09;
+ANCHOR-LMDB.</li>
+</ul></li>
+<li><strong>DBF</strong> -- dBASE-family table file; x64base uses a
+64-bit-widened variant (DBF_64).
+<ul>
+<li><em>Student:</em> The table file: rows and fields on disk.</li>
+<li><em>User:</em> USE opens one.</li>
+<li><em>Developer:</em> Moved 2026-12-14 from the assembler back-matter
+stub (gen_glossary curated list) on owner card; x64 tables carry version
+byte 0x64. DEV-08 DBF formats (x32 and x64).</li>
+</ul></li>
+<li><strong>FPT</strong> -- Memo (variable-length field) file paired
+with a DBF in the FoxPro format; x64 tables keep their memos in a .dtx
+sidecar instead.
+<ul>
+<li><em>Student:</em> The file that holds long text for a table.</li>
+<li><em>User:</em> Read for FoxPro/VFP tables; x64 tables use .dtx.</li>
+<li><em>Developer:</em> Moved 2026-12-14 from the assembler back-matter
+stub (gen_glossary curated list) on owner card; The stub said &quot;x64base
+uses FPT64&quot;; no FPT64 exists in the tree, so this row corrects it
+(include/cli/memo_store_carry.hpp lists .dtx, .fpt, .dbt). DEV-10 memo
+system.</li>
+</ul></li>
+<li><strong>WAL</strong> -- Write-ahead log providing durability for
+buffered mutations.
+<ul>
+<li><em>Student:</em> A log written before the table, so a crash does
+not lose a commit.</li>
+<li><em>User:</em> COMMIT makes buffered changes durable through
+it.</li>
+<li><em>Developer:</em> Moved 2026-12-14 from the assembler back-matter
+stub (gen_glossary curated list) on owner card; The table-buffer journal
+(TBJ2) with group commit. ANCHOR-WAL-SNAPSHOT.</li>
+</ul></li>
+<li><strong>RECNO</strong> -- Record number; x64base widens record
+addressing to 64-bit (RECNO64).
+<ul>
+<li><em>Student:</em> The position of a row in its table.</li>
+<li><em>User:</em> RECNO() returns it; GOTO uses it.</li>
+<li><em>Developer:</em> Moved 2026-12-14 from the assembler back-matter
+stub (gen_glossary curated list) on owner card; DEV-07 section
+&quot;Record-number width (RECNO64, development 2026-07)&quot;.</li>
+</ul></li>
+<li><strong>MDO</strong> -- Master Document Organizer -- the manualgen
+lane/section/promotion structure that assembles the manuals.
+<ul>
+<li><em>Student:</em> The part that builds the manuals.</li>
+<li><em>User:</em> Produces the developer manual PDF.</li>
+<li><em>Developer:</em> Moved 2026-12-14 from the assembler back-matter
+stub (gen_glossary curated list) on owner card; The stub said &quot;Master
+Documentation Organizer&quot;; DEV-00 and DEV-36 name it Master Document
+Organizer. Skill .claude/skills/mdo.</li>
+</ul></li>
+</ul>
 <!-- MAN:END id=bm-glossary -->
 
 <!-- MAN:BEGIN id=bm-index gen=assembler:index src=assembled headings + command/function names + anchor ids -->
@@ -32487,6 +33046,7 @@ extension doctrine</a></li>
 <li><a href="#cmd-cobol">COBOL (command)</a></li>
 <li><a href="#codasyl">CODASYL</a></li>
 <li><a href="#cmd-codasyl">CODASYL (command)</a></li>
+<li><a href="#coined-house-terms">Coined house terms</a></li>
 <li><a href="#colophon--build-provenance">Colophon — build
 provenance</a></li>
 <li><a href="#command-manual-pipeline">Command manual pipeline</a></li>
@@ -32981,6 +33541,7 @@ this manual</a></li>
 <li><a href="#producer-roles">Producer roles</a></li>
 <li><a href="#producertoolchain-crosswalk">Producer/toolchain
 crosswalk</a></li>
+<li><a href="#product-terms">Product terms</a></li>
 <li><a href="#projection">PROJECTION</a></li>
 <li><a href="#cmd-projection">PROJECTION (command)</a></li>
 <li><a href="#projects">PROJECTS</a></li>
@@ -33323,7 +33884,7 @@ Tables over ODBC</a></li>
 </ul>
 <!-- MAN:END id=bm-index -->
 
-<!-- MAN:APPEND id=bm-colophon at=2026-12-14T03:17:33Z -->
+<!-- MAN:APPEND id=bm-colophon at=2026-12-14T06:31:12Z -->
 
 <h2 id="colophon--build-provenance">Colophon — build provenance</h2>
 <p>This manual assembled itself. The record below is emitted by the
@@ -33345,11 +33906,11 @@ assembler so the self-documentation claim is auditable end to end.</p>
 </tr>
 <tr>
 <td>Greenfield parts generated</td>
-<td>8</td>
+<td>7</td>
 </tr>
 <tr>
 <td>Repository HEAD (context only)</td>
-<td><code>1998c946f</code></td>
+<td><code>daaffe8f9</code></td>
 </tr>
 <tr>
 <td>Python (build)</td>
@@ -33357,7 +33918,7 @@ assembler so the self-documentation claim is auditable end to end.</p>
 </tr>
 <tr>
 <td>Build timestamp (UTC)</td>
-<td>2026-12-14T03:17:33Z</td>
+<td>2026-12-14T06:31:12Z</td>
 </tr>
 <tr>
 <td>Machine</td>

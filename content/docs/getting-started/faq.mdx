@@ -5,13 +5,31 @@ description: "Common questions about x64base products, tools, lanes, formats, pr
 
 This FAQ is organized by how the project is actually described on the site: products, tools, lanes, formats, and proof status.
 
-> **FAQ reviewed 2026-12-07.** Each full-stack documentation reconciliation must
+> **FAQ reviewed 2026-12-13.** Each full-stack documentation reconciliation must
 > check this page against changed product, command, interface, workspace, and
 > contributor-operation claims. The matrix records `UPDATED` or `NO_CHANGE`, and
 > the site freshness gate binds this review date to the documentation-progress
 > authority.
 >
-> **Disposition: `UPDATED`.** Every answer was re-read against the engine at
+> **Disposition: `UPDATED`.** Every answer was re-read on 2026-12-13 (Pacific)
+> against the engine at `daaffe8f9` (development plus the open glossary PR) and the
+> work since 2026-12-07. **Two answers were wrong.** "What memo formats are used?"
+> still said FPT64 was the 64-bit memo direction; x64 tables keep memos in a DTX
+> sidecar, which the linked memo page has said since its own correction on
+> 2026-12-07. "What is the Master Documentation Organizer?" had the name wrong: it
+> is the Master Document Organizer. **Three were incomplete:** the SQL answer
+> still described SQLSEL as bare columns and left out derived tables, `WITH`,
+> window functions and the access paths of 2026-12-11 to 12-13; the campus answer
+> did not say what already runs (the LMS connectors and the LTI tool, all against
+> sandboxes); and the indexing answer did not name the two CNX index engines. All
+> five are fixed below. The catalog rose 242 to 249 (`CANVAS`, `CONCH`, `FOXTUI`,
+> `INDEXBENCH`, `M365`, `MOODLE`, `TALK`) and the function catalog 77 to 80 core
+> (`BOF`, `EOF`, `FOUND`); no answer quotes those figures. **Gaps recorded, not
+> filled:** no page on this site yet explains `SET INDEXENGINE` (SORTED and
+> BPTREE) beyond the command catalog and the glossary, and the sys-table gap below
+> is still open.
+>
+> **Previous review, 2026-12-07 -- disposition `UPDATED`.** Every answer was re-read against the engine at
 > development commit `7139d8e1a` and the work since 2026-09-25. **One answer was
 > incomplete:** "What interfaces exist today?" left out the ODBC driver, which has
 > shipped as a Windows x64 pre-release with its own [product page](/products/odbc).
@@ -114,6 +132,8 @@ The Laboratory Campus is the learning and collaboration layer for x64base and Do
 
 The campus is **alpha**: it mixes planning material, existing evidence, in-development labs, datasets, cases, GUI experiments, and proof-backed lessons.
 
+Some of it already runs. Since 2026-12-13 the engine has read-only `MOODLE`, `CANVAS` and `M365` commands, and LabTalk has an LTI 1.3 tool that opens inside a Moodle course, posts grades back and shows class progress. All of it is proven against local sandboxes with fake users, not a real campus; the [Working today](/products/labtalk#working-today) list says what ran where, with the proof for each.
+
 See: [Laboratory Campus](/products/labtalk), [Laboratory Campus Overview](/docs/labtalk/overview)
 
 ## Tools And Commands
@@ -181,7 +201,7 @@ Yes, and the honest answer needs the distinction, because several commands carry
 
 | Command | What it actually is |
 | --- | --- |
-| `SQLSEL` | **The working SELECT.** `SELECT <columns> FROM <table> [WHERE <predicate>] [LIMIT <n>]`, with bare column names in the current grammar slice. |
+| `SQLSEL` | **The working SELECT.** Joins, grouping, set operations, subqueries, derived tables and `WITH`, window functions and transactional DML, each graded against SQLite. See [SQLsel](/products/sqlsel) for what ships and its limits. |
 | `SQL` | **A reserved name, not a working command.** Retired as a scanner on 2026-09-04: it kept its own idea of which rows were in scope and could disagree with `COUNT` without saying so. Every invocation now answers with the same direction -- predicate scans are `COUNT`, statements are `SQLSEL`, an actual SQLite database is `SQLITE`. The name is held for a real SQL surface later. |
 | `REL` | The relational surface: relations, joins, and tuple views. |
 | `SQLITE` | The embedded SQLite bridge, used in the house as a **verification oracle** rather than as the storage engine. |
@@ -203,7 +223,7 @@ commit reports `2 tables committed as ONE decision` -- corrected 2026-09-14,
 this answer called it absent for three days after it shipped. Stored `NULL`
 ships too: SQLsel reads it, writes it into a field declared `NULL`, and follows
 standard SQL `NULL` logic (corrected 2026-12-06; this answer called it absent).
-Subqueries over a joined outer scope ship too, since 2026-12-11 (corrected 2026-12-14; this answer called them absent). A command's page may also show a catalog status
+Subqueries over a joined outer scope ship too, since 2026-12-11 (corrected 2026-12-13; this answer called them absent). Between 2026-12-11 and 12-13 SQLsel also gained derived tables and `WITH`, `EXISTS` and `IN` run as semi- and anti-joins, index-driven `WHERE` and window functions, and it answers the TPC-H, TPC-DS, TPC-C and TPC-E-derived query sets correctly against an oracle (reviewed 2026-12-13; this answer had not caught up). A command's page may also show a catalog status
 broader than its own contract claims (see below).
 
 See: [SQLsel](/docs/talk-family/sqlsel),
@@ -255,9 +275,9 @@ The long-term goal is vertical content generation: a command or feature update s
 
 See: [SelfDoc Feed Pipeline](/docs/dev/selfdoc-feed-pipeline), [SelfDoc Website Publication](/docs/dev/selfdoc-website-publication)
 
-### What is the Master Documentation Organizer?
+### What is the Master Document Organizer?
 
-The Master Documentation Organizer is the organizing layer for generated and curated documentation. It is intended to help gather command contracts, metadata, help text, proof artifacts, diagrams, screenshots, and manuals into repeatable publication paths.
+The Master Document Organizer (MDO, the manualgen engine) is the organizing layer for generated and curated documentation. It is intended to help gather command contracts, metadata, help text, proof artifacts, diagrams, screenshots, and manuals into repeatable publication paths.
 
 See: [Important Documents](/docs/dev/important-documents), [Website Documentation Matrix](/docs/dev/website-documentation-matrix)
 
@@ -302,13 +322,15 @@ See: [DBF Flavors and Index Defaults](/docs/engine/dbf-flavors-and-indexes), [DB
 
 ### What memo formats are used?
 
-FPT64 is the documented 64-bit memo direction. The memo subsystem is also discussed as an object-oriented architecture with `MemoRef`, `MemoManager`, `MemoObject`, and `MemoStore` concepts.
+x64 tables keep memos in a DTX object-memo sidecar (`.dtx`) beside the table, not in a classic `.fpt` file. FoxPro and Visual FoxPro `.fpt` memos are read, read-only. (Corrected 2026-12-13: this answer called FPT64 the 64-bit memo direction; the page linked below was corrected on 2026-12-07 and this answer was missed.) The memo subsystem is also discussed as an object-oriented architecture with `MemoRef`, `MemoManager`, `MemoObject`, and `MemoStore` concepts.
 
 See: [FPT64 Memo Format](/docs/engine/fpt64-memo-format), [Engine Architecture](/docs/engine/architecture)
 
 ### What indexing work exists?
 
 The site documents INX, CNX, CDX, and LMDB-backed indexing work, including default and optional index choices by DBF flavor where known. Some indexing work is runtime-proven; some is active integration work.
+
+The CNX container has two index engines, chosen with `SET INDEXENGINE`: `SORTED` (the original sorted run) and `BPTREE` (a B+tree per tag). `INDEXBENCH` compares them across table sizes. Neither has its own page here yet; see the [Command Catalog](/docs/dottalk/command-catalog) and the [Vocabulary Index](/docs/dev/coined-vocabulary-index).
 
 See: [Indexing Rules](/docs/engine/indexing-rules), [CDX / LMDB Indexing](/docs/engine/cdx-lmdb-indexing)
 

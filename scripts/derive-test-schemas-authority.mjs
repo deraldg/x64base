@@ -5,7 +5,7 @@
  *   node scripts/derive-test-schemas-authority.mjs --engine <path> --check
  *
  * WHAT IT CARRIES. The /schemas page's "Test and benchmark schemas" section
- * (owner 2026-12-14: "update our schemas page to include our test schemas
+ * (owner 2026-12-13: "update our schemas page to include our test schemas
  * including pseudo-sap"). The engine tree keeps the facts a person decides
  * (purpose, licence, credit, where the data lives) in
  * labtalk/registries/test_schemas.yaml, and

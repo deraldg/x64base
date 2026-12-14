@@ -247,6 +247,31 @@ moving either stamp.
 | Site build | -- | `MEASURED` -- 179 static pages generated, 172 indexed by Pagefind (the authority carries 178 / 171 from 2026-09-25). | Re-derived into the authority at the next push, not hand-carried. |
 | Image license items under Design authority | -- | `STILL OPEN, RE-VERIFIED` -- `arctic-fox.png` (2026-08-06) and `x64base-glass-engine.png` (2026-07-29) are unchanged on disk. | None; an owner action. |
 
+## 2026-12-13 Site-Wide Freshness Sweep
+
+`DOCFLUSH-20261013-001` is still the authority's run: no newer flush run has a
+Gate 4 authorization. This sweep is the pre-publish reconciliation for full-stack
+documentation run 2. The run's engine stages passed 9 of 9 at engine commit
+`daaffe8f9`. Every page bound to the authority was **read** against the engine at
+development commit `6f25c40a5` and the run's branch, not just re-dated. The
+generator stamps `as_of_date` in UTC, which had already rolled over to
+2026-12-14; it was set to 2026-12-13, the Pacific date the reviews were done.
+`--check` ignores that field by design.
+
+| Route or surface | Class | Freshness disposition | Enforced relationship |
+| --- | --- | --- | --- |
+| `documentation-progress-v1.json` | `maintained_current` | `REGENERATED` -- three measured fields moved since 2026-12-07: command keys and parsed contracts 242 to 249, and core functions 77 to 80. HELP (464 commands, 673 topics, 18,987 lines) and the canonical harvest (45,126 rows) were re-measured and held. Page counts come from this sweep's own build. | Eleven contracts interpolate it. |
+| Command and function catalogs | `generated` | `RE-EMITTED` -- both had fallen behind the registry. Seven command keys were missing (CANVAS, CONCH, FOXTUI, INDEXBENCH, M365, MOODLE, TALK), and so were three functions (BOF, EOF, FOUND). Several statuses were stale, such as INSERT, UPDATE, SQLERASE, SQLHELP, SQLVER and WHERECACHE, which are now supported. | `command_catalog_sync.py check` / `fn-check`. |
+| `/docs/dottalk/command-reference` | `maintained_current` | `UPDATED` -- the snapshot advanced to 2026-12-13, with what moved. The 2026-12-07 table is kept below it. | `command-reference-current-snapshot`. |
+| `/docs/getting-started/faq` | `maintained` | `UPDATED` -- every answer was re-read. **Two were wrong.** The memo answer named an FPT64 format that does not exist (x64 memos are a `.dtx` sidecar). The MDO answer misnamed the Master Document Organizer. **Three were incomplete:** SQL (the 12-11 to 12-13 features and the TPC-derived sets), the campus (its connectors now run) and indexing (SORTED and BPTREE). | `faq-reconciliation-check`. |
+| `/docs/labtalk/agent-sync` | `maintained_current` | `UPDATED` -- a dated entry for 12-13: ODBC 0.3.5, the Moodle, Canvas and Microsoft 365 connectors with LTI, the TPC-derived sets, BPTREE and the Vocabulary Index. It says that the 12-08 items were not re-checked unless named. | `agent-sync-snapshot-disclosure`. |
+| `/docs/labtalk/current-work` | `maintained_current` envelope / generated body | `DEFERRED_REGENERATION_PENDING` -- still accurate. The task registry was re-measured and is still clean (last changed 2026-12-02, `ac02c2804`, on both the shared checkout and development). | `current-work-freshness-disclosure`. |
+| `/docs/engine/pinocchio-benchmarks` | `maintained` | `POINTER ADVANCED` -- the rows were re-read against development. The newest SQLSEL change, TPC-E round 4 (`a7657cef5`), is the "join tables read by key (102)" row already on the scorecard. Its newer throughput figure was measured only on cloud stand-in data, so it is not a Grimwood row. | `pinocchio-scorecard-review`. |
+| `/news` | `maintained` / generated feed | `REFRESHED` -- one ledger entry dated 2026-12-13, anchored to two commits on development. It carries the current catalog sentence. | `news-current-status`, `news-current-status-first`. |
+| `/downloads`, `/docs/dev/developer-manual`, `/docs/dev/manual-assembly` | `maintained` envelope / reported artifacts | `UPDATED` -- staged the assembled manual built at engine `daaffe8f9`: 852 PDF pages, up from 844. Its back-matter glossary is now built from the same two sources as the Vocabulary Index, 112 terms in both, held equal by a test. | Two manual-staging gates. |
+| `/products/labtalk` | `derived` | `UPDATED` -- it opens with "Working today": five dated items, each tied to its proof run, two cropped evidence screenshots and a prominent link to the connectors page. | Section matrix (DEV-44 sources). |
+| `/docs/dev/coined-vocabulary-index` | `generated` | `RE-EMITTED, AND NOW GATED` -- it had been generated from an older glossary. The documentation run's glossary stage now fails when this page drifts. It is linked from the More menu, the footer and the sidebar. | `glossary_sync.py check`. |
+
 ## 2026-12-07 Site-Wide Freshness Sweep
 
 `DOCFLUSH-20261013-001`, the pre-publish reconciliation for the release that
@@ -420,7 +445,7 @@ maintained from the working log, and the matrix check reports them as behind
 whenever a release tag or a landed lane is newer than the newest entry. Entries
 are drafted from that evidence and published only once the owner approves them.
 
-**Derived from engine commit `08d63b561`: 1,104 rows -- 176 pages and 928 sections.**
+**Derived from engine commit `dafed6a61`: 1,104 rows -- 176 pages and 928 sections.**
 
 How to read it:
 

@@ -15,7 +15,7 @@ repository root, `python tools/fullstack_docs/command_catalog_sync.py fn-emit
 --source-root . --out <this-file>` rewrites it, and the same tool's `fn-check
 --source-root . --catalog <this-file>` reports drift without writing.
 
-Source extraction snapshot: `77` core documented expression functions,
+Source extraction snapshot: `80` core documented expression functions,
 plus `2` self-registering student function examples (listed below).
 
 ## Source-Derived Functions
@@ -98,6 +98,9 @@ plus `2` self-registering student function examples (listed below).
 | `DELETED` |  | Cursor | 0 | Is the current record flagged deleted? |
 | `RECNO` |  | Cursor | 0 | Record number of the current record. |
 | `RECCOUNT` |  | Cursor | 0 | Number of records in the current table. |
+| `EOF` |  | Cursor | 0 | Is the area at the end-of-file position? |
+| `BOF` |  | Cursor | 0 | Did the last move try to go before the first record? |
+| `FOUND` |  | Cursor | 0 | Did the last LOCATE, CONTINUE or SEEK in this area find a record? |
 | `ISNULL` |  | Cursor | 1 | Is this field NULL in the current record? |
 
 ## Self-registering functions (open architecture)
