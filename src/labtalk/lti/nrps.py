@@ -51,6 +51,11 @@ def minimal(member: dict[str, Any]) -> dict[str, Any]:
     out["roles"] = sorted({short_role(str(r)) for r in (member.get("roles") or [])})
     out["user_id"] = str(out["user_id"] or "")
     out["status"] = out["status"] or "Active"
+    # AIF-200 S5: a LIS sourcedId survives only as a house key; any other value is dropped.
+    from .house import from_member
+    hp = from_member(member)
+    if hp:
+        out["house_person"] = hp
     return out
 
 

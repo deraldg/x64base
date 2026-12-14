@@ -112,7 +112,7 @@ CSV export later.
 - **S2** Registry wiring: `dataset.house.*` ids, `database_ecology.yaml` rows, labs/lessons retarget (after PR 138).
 - **S3** SYSORG mirror script (owner-run), per ruling H-m: engine `USER ORG ADD ... TYPE ... PARENT` and `USER ORG RETIRE`.
 - **S4** Moodle sandbox seed generator from the house schema: `house_bundle.py moodle` + `moodle_sandbox.sh house-seed` (Moodle's tool_uploadcourse / tool_uploaduser).
-- **S5** LTI launch-user map; manual and site page (site waits for owner review).
+- **S5** LTI launch-user map (built 2026-12-14, `src/labtalk/lti/house.py`); manual and site page (site waits for owner review).
 
 ## 6. Questions for the owner (answered 2026-12-13 PT)
 
