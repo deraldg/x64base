@@ -19,7 +19,7 @@ and supersedes remote reads of this file (2026-09-23, onboarding report B1).
 | --- | --- | --- |
 | `D:\code\ccode` | `development` | Sole development and authoring workspace |
 | `C:\x64base` | `main` | Sterilized publication staging for GitHub `main` |
-| `D:\dev\x64base-site` | `codex/lean-sites-publish` | Website source tree |
+| `D:\dev\x64base-site` | `claude/project-thread-s6mew5` | Website source tree; dev -> prod only |
 
 **All three push to ONE repo, `github.com/deraldg/x64base`, as ORPHAN branches
 with NO common ancestor. A branch NAME identifies nothing here -- compare ROOT
