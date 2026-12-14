@@ -269,7 +269,8 @@ enum class RegressionValidator {
     DtschemaEngineV1,    // 2026-12-14 B-j: engine= on CNX AREA lines, pinned on LOAD
     CnxSeekTreeV1,       // 2026-12-14 tree-direct SEEK: SORTED and BPTREE answer alike
     CnxRamLoadV1,        // 2026-12-14 a RAM posture LOAD reattaches its CNX
-    CdxSeekV1            // 2026-12-14 SEEK/INDEXSEEK under CDX through IIndexBackend::walkValue
+    CdxSeekV1,           // 2026-12-14 SEEK/INDEXSEEK under CDX through IIndexBackend::walkValue
+    CnxSkipOrderV1       // 2026-12-14 SKIP / ERSATZ under CNX follow the index's own order
 };
 
 struct RegressionSpec {
@@ -393,7 +394,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 145> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 146> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -582,6 +583,15 @@ constexpr std::array<RegressionSpec, 145> kRegressionSpecs{{
         false,
         RegressionValidator::CdxSeekV1,
         true    // INDEXSEEK lines are routed
+    },
+    {
+        "CNX_SKIPORDER",
+        "cnx_skip_order_regression.dts",
+        "SKIP FOLLOWS THE INDEX'S OWN ORDER (2026-12-14 PT, owner: gold standard, option c). With SET DELETED OFF, SKIP / GO TOP / GO BOTTOM under a CNX order step through order_nav's record cache, and ERSATZ TOP / BOTTOM and relations through DbTupleStream. Both rebuilt the order themselves by rescanning the table and sorting the keys AS TEXT (so -100 < -10 < -1 < 20 < 5), DbTupleStream ignored DESC, and the cache was keyed only on RECCOUNT() so a REPLACE left it stale. Both now take the order LIST walks (order_collect_recnos_asc, through the backend; reversed for DESC in the stream), and the cache is also keyed on IndexManager::orderGeneration(), which every index insert/replace/delete and backend close moves. One literal block on disk, KSS under SORTED and KST under BPTREE, AMT 5, -10, -1, 5, -100, 20. CnxSkipOrderV1 grades the RID lines after six fences per table exactly: GO TOP + SKIP (5 2 3 1 4 6, then EOF), GO BOTTOM + SKIP -1, DESC GO TOP + SKIP, the walk after a REPLACE moves record 6 to the front, ERSATZ TOP/BOTTOM ascending and DESC. MEASURED BEFORE THE FIX (Linux, same day): every fence wrong on both engines (K1 5 6 1 4 then at end). Disk sandbox, tables erased at both ends; leaves SET INDEXENGINE at SORTED and SET DELETED ON; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::CnxSkipOrderV1,
+        true    // ERSATZ lines are routed
     },
     {
         "DTSCHEMA_READ",
@@ -7627,7 +7637,7 @@ bool validate_cnx_seek_tree(const std::string& transcript)
         {"C1",  "Found at 1."},      {"C2",  "Found at 6."},
         {"C3",  "Found at 5."},      {"C4",  "Not found."},
         {"C5",  "Near match at 1."}, {"C6",  "Not found."},
-        {"C7",  "Near match at 1."}, {"C8",  "Found at 7."},
+        {"C7",  "Near match at 5."}, {"C8",  "Found at 7."},   // C7: DESC (section 15)
         {"C9",  "INDEXSEEK(): 7"},   {"C10", "INDEXSEEK(): 7"},
         {"C11", "INDEXSEEK(): 0"},
     };
@@ -7741,6 +7751,62 @@ bool validate_cdx_seek(const std::string& transcript)
     std::cout << "CDXSEEK: " << good << "/" << (sizeof(kWant) / sizeof(kWant[0]))
               << " answers exact\n";
     std::cout << "CDXSEEK: " << (ok ? "PASS" : "FAIL") << "\n";
+    return ok;
+}
+
+// 2026-12-14 PT: SKIP / ERSATZ under CNX walk the index's own order.
+bool validate_cnx_skip_order(const std::string& transcript)
+{
+    struct Want { const char* tag; const char* seq; };
+    static const Want kWant[] = {
+        {"K1", "5 2 3 1 4 6 T."}, {"K2", "6 4 1 3 2 5"}, {"K3", "6 4 1 3 2 5"},
+        {"K4", "6 5 2 3 1 4"},    {"K5", "6 4"},         {"K6", "4 6"},
+    };
+    auto trim = [](std::string v) {
+        while (!v.empty() && (v.back() == '\r' || v.back() == ' ')) v.pop_back();
+        std::size_t i = 0;
+        while (i < v.size() && (v[i] == '.' || v[i] == ' ')) ++i;   // prompt dots
+        return v.substr(i);
+    };
+    auto is_value = [](const std::string& l) {
+        if (l == "T." || l == "F.") return true;
+        if (l.empty()) return false;
+        std::size_t i = (l[0] == '-') ? 1 : 0;
+        if (i == l.size()) return false;
+        for (; i < l.size(); ++i) if (!std::isdigit(static_cast<unsigned char>(l[i]))) return false;
+        return true;
+    };
+    std::vector<std::string> lines;
+    {
+        std::istringstream in(transcript);
+        std::string l;
+        while (std::getline(in, l)) lines.push_back(trim(l));
+    }
+    bool ok = true;
+    std::size_t from = 0;
+    for (const char* tbl : {"KSS", "KST"}) {
+        int good = 0;
+        for (const auto& w : kWant) {
+            const std::string fence = std::string("KS|") + tbl + "|" + w.tag;
+            std::size_t i = from;
+            while (i < lines.size() && lines[i] != fence) ++i;
+            if (i == lines.size()) {
+                std::cout << "CNX_SKIPORDER: FAIL -- fence " << fence << " not found (in order).\n";
+                ok = false; continue;
+            }
+            from = i + 1;
+            std::string got;
+            for (std::size_t j = i + 1; j < lines.size() && lines[j].rfind("KS|", 0) != 0; ++j)
+                if (is_value(lines[j])) got += (got.empty() ? "" : " ") + lines[j];
+            if (got == w.seq) { ++good; continue; }
+            std::cout << "CNX_SKIPORDER: FAIL -- " << fence << " walked [" << got
+                      << "], expected [" << w.seq << "]\n";
+            ok = false;
+        }
+        std::cout << "CNX_SKIPORDER: " << tbl << (std::string(tbl) == "KSS" ? " (SORTED) " : " (BPTREE) ")
+                  << good << "/" << (sizeof(kWant) / sizeof(kWant[0])) << " walks exact\n";
+    }
+    std::cout << "CNX_SKIPORDER: " << (ok ? "PASS" : "FAIL") << "\n";
     return ok;
 }
 
@@ -8065,6 +8131,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_cnx_ramload(transcript);
         case RegressionValidator::CdxSeekV1:
             return validate_cdx_seek(transcript);
+        case RegressionValidator::CnxSkipOrderV1:
+            return validate_cnx_skip_order(transcript);
         case RegressionValidator::BulkNumericV1:
             return validate_bulk_numeric(transcript);
         case RegressionValidator::CnxVdiskV1:
