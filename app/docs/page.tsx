@@ -194,7 +194,7 @@ const commandSummary = [
   },
   {
     title: "Command reference",
-    description: "The accepted 183-page snapshot: 164 reader-linked pages and 19 supplemental pages.",
+    description: "The accepted snapshot of 183 command pages: 164 reader-linked and 19 supplemental.",
     href: "/docs/dottalk/command-reference",
     icon: BookOpen
   }

@@ -36,7 +36,7 @@ const startingPoints = [
   },
   {
     title: "Command Reference",
-    description: "The accepted 183-page command-reference snapshot and its public-source provenance.",
+    description: "The accepted command-reference snapshot (183 command pages, one per command) and its public-source provenance.",
     href: "/docs/dottalk/command-reference",
     icon: BookOpen
   },
@@ -204,7 +204,7 @@ export default function DownloadsPage() {
       <section className="rounded-lg border border-border bg-card/40 p-5">
         <h2 className="text-lg font-semibold tracking-tight">Accepted documentation snapshot</h2>
         <p className="mt-2 text-sm leading-6 text-muted">
-          The current Markdown manual and 183-page command reference were reviewed and promoted from
+          The current Markdown manual and the command reference (183 command pages) were reviewed and promoted from
           public source commit <code>be935053</code>. The manual carries the
           <code> manual-reviewed</code> proof label and contains 4,118 lines and 237 headings.
         </p>
@@ -227,10 +227,10 @@ export default function DownloadsPage() {
         <h2 className="text-lg font-semibold tracking-tight">Latest staged assembled-manual snapshot</h2>
         <p className="mt-2 text-sm leading-6 text-muted">
           These permanent links resolve to the assembled manual generated on
-          <strong> 2026-12-14</strong>: 87 parts, 191 bound command pages, and 35,920 lines.
+          <strong> 2026-12-14</strong>: 87 parts (chapters), 844 PDF pages, 191 command pages, and 35,920 lines.
           It was built from source commit <code>1998c946f</code>, harvests 80
           functions from source, places 35 diagrams as 44 figures in the chapters they explain (each
-          captioned with its editable source), and renders to an 844-page PDF (HTML 4.1 MB,
+          captioned with its editable source), and renders to a PDF of 844 pages (HTML 4.1 MB,
           PDF 24.8 MB, Markdown 1.3 MB). The 2026-12-07 build bound 183 command pages because
           eight accepted pages (BUILDVECTORS, DEFCMD, DEFFN, STOP_ON_ERROR, UNDEFCMD, UNDEFFN,
           USER and VDISK) had gone missing from the source tree; they were restored byte-exact

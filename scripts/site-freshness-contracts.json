@@ -66,7 +66,8 @@
       "target": "app/downloads/page.tsx",
       "mustContain": [
         "Latest staged assembled-manual snapshot",
-        "<strong> {generated_on}</strong>: {counts.parts} parts, {counts.command_pages_bound} bound command pages, and {total_lines:comma} lines.",
+        "<strong> {generated_on}</strong>: {counts.parts} parts (chapters), ",
+    "PDF pages, {counts.command_pages_bound} command pages, and {total_lines:comma} lines.",
         "A stable address is not an automatic freshness claim."
       ]
     },
@@ -75,7 +76,8 @@
       "authority": "public/downloads/current/DEVELOPER_MANUAL_LATEST.json",
       "target": "content/docs/dev/developer-manual.mdx",
       "mustContain": [
-        "**Staged snapshot:** generated {generated_on}; {counts.parts} parts, {counts.command_pages_bound} bound command pages,",
+        "**Staged snapshot:** generated {generated_on}; {counts.parts} parts (chapters), ",
+    "PDF pages, {counts.command_pages_bound} command pages,",
         "and {total_lines:comma} lines."
       ]
     },
