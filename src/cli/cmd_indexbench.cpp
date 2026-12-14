@@ -17,7 +17,7 @@
 //
 // WHAT IS TIMED, stated so nobody reads more into a number than it holds:
 //   BUILD   REBUILD of the tag, plus building the session tree under BPTREE.
-//   SEEK    one keyed lookup (CnxBackend::lowerBoundLive) per op.
+//   SEEK    one keyed lookup (CnxBackend::walkFrom: tree-direct under BPTREE) per op.
 //   RANGE   a lookup, then 100 record numbers read off the order.
 //   INSERT  the index half of an APPEND (CnxBackend::upsert).
 //   UPDATE  the index half of a REPLACE that moves the key (erase + upsert).
@@ -370,9 +370,8 @@ bool time_engine(IndexEngine eng, const std::string& dbf, const std::string& cnx
             double us = 0;
             for (std::uint64_t i = 0; i < m; ++i) {
                 const std::string k = key_of_rec(pick(live));
-                std::size_t pos = 0;
                 auto t = Clock::now();
-                (void)be.lowerBoundLive(k, pos);
+                (void)be.walkFrom(k, false, [](xindex::RecNo) { return false; });
                 us += us_since(t);
             }
             row("SEEK", m, us);
@@ -382,13 +381,9 @@ bool time_engine(IndexEngine eng, const std::string& dbf, const std::string& cnx
             double us = 0;
             for (std::uint64_t i = 0; i < m; ++i) {
                 const std::string k = key_of_rec(pick(live));
-                std::size_t pos = 0;
+                std::size_t seen = 0;
                 auto t = Clock::now();
-                if (be.lowerBoundLive(k, pos)) {
-                    for (std::size_t j = 0; j < 100; ++j) {
-                        if (be.recnoAt(pos + j) == 0) break;
-                    }
-                }
+                (void)be.walkFrom(k, false, [&](xindex::RecNo) { return ++seen < 100; });
                 us += us_since(t);
             }
             row("RANGE", m, us);
@@ -440,9 +435,8 @@ bool time_engine(IndexEngine eng, const std::string& dbf, const std::string& cnx
                     us += us_since(t);
                 } else {
                     const std::string k = key_of_rec(rec);
-                    std::size_t pos = 0;
                     auto t = Clock::now();
-                    (void)be.lowerBoundLive(k, pos);
+                    (void)be.walkFrom(k, false, [](xindex::RecNo) { return false; });
                     us += us_since(t);
                 }
             }
@@ -536,13 +530,15 @@ std::string loss_note(const std::string& loser, const std::string& op)
     if (loser == "BPTREE") {
         if (op == "BUILD")  return "tree is built by n one-by-one inserts after the sort; a bulk load from the sorted order (BPTBULK) would cut it";
         if (op == "SEEK" || op == "RANGE")
-            return "first cut: both engines seek the flat permutation, and the tree's first SEEK also pays one refresh of it; a SEEK that walks the tree directly would remove both";
-        if (op == "MIXED")  return "each read after a write pays one O(n) refresh of the flat permutation in this first cut; a tree-direct SEEK removes that refresh";
+            return "the tree walks pointer-linked nodes; at this size a flat array's cache locality can still win, and a larger ORDER (fewer, wider nodes) is the lever";
+        if (op == "MIXED")  return "the tree pays its edit cost on the 10% writes; check UPDATE at this size for which part of the tree is slow";
         return "the tree pays node splits/merges and a recno->key map per edit; a larger ORDER or pooled nodes can help at this size";
     }
     if (op == "INSERT" || op == "UPDATE" || op == "DELETE" || op == "MIXED")
         return "the sorted permutation copies the whole array on every edit, O(n); this is the cost the B+tree exists to remove";
     if (op == "BUILD") return "both engines sort the same way; the difference here is noise or the tree build being skipped";
+    if (op == "SEEK" || op == "RANGE")
+        return "the sorted index stores no keys, so each probe of its binary search reads a record (about log2(n) reads); the tree keeps its keys in memory";
     return "binary search over a flat array is cache-friendly; at this size it is hard to beat";
 }
 

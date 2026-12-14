@@ -136,6 +136,10 @@
 #include "xbase.hpp"
 #include "xbase/workspace_membership.hpp"   // SET RECURSION (AIF-078 stage 3)
 #include "xindex/index_engine.hpp"   // SET INDEXENGINE (B+tree reuse step 3)
+#if DOTTALK_HAS_XINDEX
+#include "xindex/attach.hpp"           // B-j: the current area's engine + pin
+#include "cnx/cnx_backend.hpp"
+#endif
 
 #include <algorithm>
 #include <cctype>
@@ -1684,15 +1688,31 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     //   session: SORTED (default; sorted permutation, binary search) or BPTREE
     //   (session B+tree). Takes effect at the next order attach. Files and
     //   results are identical either way; only the cost of an edit differs.
+    //   WORKSPACE SAVE records each CNX area's engine (engine=) and WORKSPACE
+    //   LOAD pins that area to it; the bare form also shows the current area.
     // usage:
     //   SET INDEXENGINE
     //   SET INDEXENGINE TO SORTED|BPTREE
     //   SET INDEXENGINE USAGE|HELP|?
     if (opt == "INDEXENGINE") {
-        auto status = [](xindex::engine::IndexEngine e) {
+        auto status = [&A](xindex::engine::IndexEngine e) {
             cli::cmdout::print_message(
                 dottalk::helpdata::MessageId::SetIndexEngineStatusText,
                 {{"state", xindex::engine::name(e)}});
+#if DOTTALK_HAS_XINDEX
+            // B-j: a WORKSPACE LOAD can pin one area to the engine its posture
+            // recorded, so the session setting alone no longer says what the
+            // current area runs. One line, only when the area has a CNX order.
+            try {
+                if (auto* im = xindex::manager_if_attached(A)) {
+                    if (auto* cnx = dynamic_cast<const xindex::CnxBackend*>(im->backend())) {
+                        cli::cmdout::print_line(
+                            std::string("INDEXENGINE AREA: ") + cnx->engineName()
+                            + (cnx->enginePinned() ? " (pinned by WORKSPACE LOAD)" : ""));
+                    }
+                }
+            } catch (...) {}
+#endif
         };
         std::string tok;
         if (!(args >> tok)) {

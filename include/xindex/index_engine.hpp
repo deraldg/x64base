@@ -23,10 +23,11 @@
 //   BPTREE  a session B+tree (include/xindex/bptree.hpp) per tag, so an edit
 //           costs O(log n) instead of an O(n) vector copy.
 //
-// WHAT THIS IS NOT. It is not a file format and it is not recorded anywhere:
-// the CNX container still holds a RUN1 permutation, and a save writes the
-// tree's leaves out as exactly that. MINIDB 1 / DTSHEMA 3 are unchanged.
-// Recording the choice with a workspace is ruling B-j, not this.
+// WHAT THIS IS NOT. It is not a file format: the CNX container still holds a
+// RUN1 permutation, and a save writes the tree's leaves out as exactly that.
+// WHERE IT IS RECORDED (ruling B-j, 2026-12-14): a DTSCHEMA 4 posture writes
+// `engine=` on every CNX AREA line, and WORKSPACE LOAD pins that area to it
+// (IndexManager::pinCnxEngine). A pinned area ignores this session setting.
 //
 // The setting is read when an order is ATTACHED (open, tag select), not on
 // every call, so one session can time the same table both ways.

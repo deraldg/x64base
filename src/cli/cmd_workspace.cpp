@@ -616,6 +616,8 @@
 #if DOTTALK_HAS_XINDEX
 #include "xindex/index_manager.hpp"
 #include "xindex/attach.hpp"
+#include "xindex/index_engine.hpp"
+#include "cnx/cnx_backend.hpp"     // B-j: engine= per CNX area
 #endif
 #include "cli/dirty_prompt.hpp"
 #include "cli/order_state.hpp"
@@ -996,6 +998,55 @@ static inline std::string getActiveTagSafe(Area& a) {
 #endif
     } catch (...) {}
     return {};
+}
+
+static inline std::string xindex_engine_session_name() {
+#if DOTTALK_HAS_XINDEX
+    return xindex::engine::name(xindex::engine::get());
+#else
+    return "SORTED";
+#endif
+}
+
+// Ruling B-j (owner 2026-12-13, "only where more than one engine is possible";
+// card "CNX areas, always"): the engine a CNX area runs, as recorded by
+// `engine=` on its AREA line. Empty when the area has no CNX backend, which is
+// exactly when no `engine=` is written.
+template <typename Area>
+static inline std::string getCnxEngineSafe(Area& a) {
+    try {
+#if DOTTALK_HAS_XINDEX
+        if (auto* im = xindex::manager_if_attached(a)) {
+            if (auto* cnx = dynamic_cast<const xindex::CnxBackend*>(im->backend()))
+                return cnx->engineName();
+        }
+#else
+        (void)a;
+#endif
+    } catch (...) {}
+    return {};
+}
+
+// Pin one area's CNX backend to an engine (WORKSPACE LOAD of `engine=`).
+// False when the area has no CNX backend.
+template <typename Area>
+static inline bool pinCnxEngineSafe(Area& a, bool bptree) {
+    try {
+#if DOTTALK_HAS_XINDEX
+        // attach_workspace_index() has already opened the CNX backend; the
+        // pin goes on the area's manager so it survives SET ORDER reopening
+        // the backend (see IndexManager::pinCnxEngine).
+        const std::string path = orderstate::orderName(a);
+        if (path.empty()) return false;
+        auto* im = xindex::manager_if_attached(a);
+        if (!im || !im->isCnx()) return false;
+        im->pinCnxEngine(im->containerPath(), bptree);
+        return im->cnxEnginePin() >= 0;
+#else
+        (void)a; (void)bptree;
+#endif
+    } catch (...) {}
+    return false;
 }
 
 template <typename Area>
@@ -2407,6 +2458,13 @@ static std::string workspace_save_to_string(int version, const SaveScope& sc) {
                 << " | tag="       << (tag.empty() ? "none" : tag);
 
             if (!alias.empty()) out << " | alias=" << alias;
+            // B-j: CNX is the one index type with a choice of engine, so its
+            // AREA lines always say which; every other line stays as it was.
+            if (indexType == "CNX") {
+                std::string eng = getCnxEngineSafe(A);
+                if (eng.empty()) eng = xindex_engine_session_name();
+                out << " | engine=" << eng;
+            }
             out << "\n";
         } catch (...) {}
     }
@@ -2838,6 +2896,7 @@ static void workspace_load_from_stream(std::istream& in, const std::string& sour
             std::string indexType = get_field("indextype=");
             std::string tag = get_field("tag=");
             std::string alias = get_field("alias=");
+            std::string engineField = get_field("engine=");
 
             if (dbf.empty()) {
                 std::cout << "  ! AREA " << n << ": missing dbf path, skipping.\n";
@@ -2893,6 +2952,31 @@ static void workspace_load_from_stream(std::istream& in, const std::string& sour
                                       << "' could not be activated";
                             if (!indexType.empty()) std::cout << " (type=" << indexType << ")";
                             std::cout << ".\n";
+                        }
+                    }
+                    // B-j: pin THIS area's CNX index to the recorded engine
+                    // after the tag is activated (it names the order to attach).
+                    // ABSENT ON A CNX AREA MEANS SORTED (owner card "CNX areas,
+                    // always"): every file written before B-j was maintained
+                    // by the sorted permutation, so it loads that way whatever
+                    // the session setting says. An unknown word warns and
+                    // leaves the area to the session setting.
+                    if (to_upper(indexType) == "CNX" || !engineField.empty()) {
+                        const std::string eu = engineField.empty()
+                            ? std::string("SORTED") : to_upper(engineField);
+                        if (eu != "SORTED" && eu != "BPTREE") {
+                            std::cout << "  ! AREA " << n << " (slot " << slot
+                                      << "): engine='" << engineField
+                                      << "' is not SORTED or BPTREE; not pinned.\n";
+                        } else if (!pinCnxEngineSafe(A, eu == "BPTREE")) {
+                            if (!engineField.empty()) std::cout << "  ! AREA " << n << " (slot " << slot
+                                      << "): engine=" << eu
+                                      << " ignored (no CNX index open).\n";
+                        } else {
+                            std::cout << "  ENGINE: AREA " << n << " (slot " << slot
+                                      << ") pinned " << eu
+                                      << (engineField.empty() ? " (no engine= recorded)" : "")
+                                      << "\n";
                         }
                     }
                 } catch (...) {}

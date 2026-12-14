@@ -421,10 +421,6 @@ static bool seek_via_cnx_active_order(xbase::DbArea& a,
     const auto* cnx = dynamic_cast<const xindex::CnxBackend*>(im.backend());
     if (!cnx || upper_copy(cnx->activeTag()) != tagU) return false;
 
-    std::size_t pos = 0;
-    if (!cnx->lowerBoundLive(needleU, pos)) return false;
-
-    const std::size_t n = cnx->entryCount();
     const bool asc = orderstate::isAscending(a);
 
     xbase::cursor_hook::Guard suppress_cursor;
@@ -432,38 +428,47 @@ static bool seek_via_cnx_active_order(xbase::DbArea& a,
     // From the bound forward: equal values first (lowest recno first, the same
     // record the scan found), then the first greater value -- the ascending
     // SET NEAR candidate. A deleted record can still be in the permutation (one
-    // deleted before the last build); skip it.
-    for (std::size_t i = pos; i < n; ++i) {
-        const int rn = static_cast<int>(cnx->recnoAt(i));
-        if (rn <= 0 || rn > a.recCount()) return false;
-        try {
-            if (!a.gotoRec(rn) || !a.readCurrent()) return false;
-            if (a.isDeleted()) continue;
-            const int cmp = compare_field_value(a, fld, needleU);
-            if (cmp == 0) { found_recno = rn; return true; }
-            if (cmp < 0) return false;          // rules disagree: let the scan answer
-            if (asc && allow_near) near_recno = rn;
-            break;
-        } catch (...) {
-            return false;
-        }
+    // deleted before the last build); skip it. walkFrom answers from the
+    // session tree under BPTREE (tree-direct SEEK, 2026-12-13), with no O(n)
+    // refresh after edits and no record reads to find the bound.
+    enum class Fwd { Miss, Hit, Bail };
+    Fwd fwd = Fwd::Miss;
+    if (!cnx->walkFrom(needleU, false, [&](xindex::RecNo r) {
+            const int rn = static_cast<int>(r);
+            if (rn <= 0 || rn > a.recCount()) { fwd = Fwd::Bail; return false; }
+            try {
+                if (!a.gotoRec(rn) || !a.readCurrent()) { fwd = Fwd::Bail; return false; }
+                if (a.isDeleted()) return true;
+                const int cmp = compare_field_value(a, fld, needleU);
+                if (cmp == 0) { found_recno = rn; fwd = Fwd::Hit; return false; }
+                if (cmp < 0) { fwd = Fwd::Bail; return false; }   // rules disagree: let the scan answer
+                if (asc && allow_near) near_recno = rn;
+                return false;
+            } catch (...) {
+                fwd = Fwd::Bail;
+                return false;
+            }
+        })) {
+        return false;
     }
+    if (fwd == Fwd::Bail) { found_recno = 0; near_recno = 0; return false; }
+    if (fwd == Fwd::Hit) return true;
 
     // Descending SET NEAR: the last value below the needle, which is the next
     // record a descending walk meets after where the needle would be.
     if (!asc && allow_near) {
-        for (std::size_t i = pos; i-- > 0; ) {
-            const int rn = static_cast<int>(cnx->recnoAt(i));
-            if (rn <= 0 || rn > a.recCount()) break;
+        (void)cnx->walkFrom(needleU, true, [&](xindex::RecNo r) {
+            const int rn = static_cast<int>(r);
+            if (rn <= 0 || rn > a.recCount()) return false;
             try {
-                if (!a.gotoRec(rn) || !a.readCurrent()) break;
-                if (a.isDeleted()) continue;
+                if (!a.gotoRec(rn) || !a.readCurrent()) return false;
+                if (a.isDeleted()) return true;
                 near_recno = rn;
-                break;
+                return false;
             } catch (...) {
-                break;
+                return false;
             }
-        }
+        });
     }
 
     return true;   // keyed answer: no exact match

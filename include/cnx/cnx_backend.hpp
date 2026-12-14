@@ -18,6 +18,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <set>
 #include <map>
@@ -94,6 +95,18 @@ public:
     // blank needle, text for a numeric field, a date that is not YYYYMMDD), or
     // a probe cannot be read. Leaves the record pointer where it found it.
     bool lowerBoundLive(const std::string& value, std::size_t& out_pos) const;
+
+    // Ordered walk from the lower bound of `value` (tree-direct SEEK, approved
+    // 2026-12-13 as the first step before INDEXENGINE AUTO). Forward visits the
+    // first entry at or after the value, then the next ones in order; backward
+    // visits the entry just BEFORE the bound, then earlier ones (descending SET
+    // NEAR). visit(recno) returns true to keep walking. Same false cases as
+    // lowerBoundLive. Under BPTREE, once the active tag has a session tree,
+    // the bound comes from the tree: its keys are in memory, so there are no
+    // record reads for the bound and no O(n) refresh of the permutation after
+    // edits. Otherwise it is lowerBoundLive + recnoAt, exactly as before.
+    bool walkFrom(const std::string& value, bool backward,
+                  const std::function<bool(RecNo)>& visit) const;
     std::size_t entryCount() const;
     RecNo recnoAt(std::size_t pos) const;   // 0 when pos is out of range
     std::unique_ptr<Cursor> scan(const Key& low, const Key& high) const override;
@@ -118,6 +131,16 @@ public:
     // Engine latched at the last attach (open / tag select): "SORTED" or
     // "BPTREE". Diagnostics and regressions read this.
     const char* engineName() const noexcept;
+
+    // Ruling B-j (owner 2026-12-13): a DTSCHEMA 4 posture records each CNX
+    // area's engine as `engine=` on its AREA line, and WORKSPACE LOAD pins
+    // that area to it. The pin is OWNED by the area's IndexManager (it must
+    // outlive this backend: SET ORDER reopens it), which calls pinEngine on
+    // every backend it opens for the pinned container. While pinned, every
+    // attach latches the pinned engine instead of the session setting.
+    void pinEngine(bool bptree);
+    void unpinEngine();
+    bool enginePinned() const noexcept { return engine_pin_ >= 0; }
 
     // INDEXBENCH (ruling B-k). Under BPTREE, build the active tag's session
     // tree now instead of at the first edit, so a benchmark can time "build"
@@ -190,6 +213,7 @@ private:
     std::set<std::string> dirty_tags_{};
 
     bool engine_bptree_{false};
+    int  engine_pin_{-1};        // B-j: -1 none, 0 SORTED, 1 BPTREE
     mutable std::map<std::string, std::unique_ptr<TagTree>> trees_{};
 
 private:

@@ -265,7 +265,9 @@ enum class RegressionValidator {
     TableFileSetV1,      // 2026-12-08 ERASE family ownership; memo store travels
     SetVerboseSqlselV1,  // 2026-12-09 SET VERBOSE; SQLSEL 01S07 note quiet by default
     ScriptLookupV1,      // 2026-12-09 AIF-145: one script search order, SCRIPTS per workspace
-    DtschemaWriteV1      // 2026-12-13 DTSCHEMA 4 PR 2: the writer emits DTSCHEMA 4 + KIND
+    DtschemaWriteV1,     // 2026-12-13 DTSCHEMA 4 PR 2: the writer emits DTSCHEMA 4 + KIND
+    DtschemaEngineV1,    // 2026-12-14 B-j: engine= on CNX AREA lines, pinned on LOAD
+    CnxSeekTreeV1        // 2026-12-14 tree-direct SEEK: SORTED and BPTREE answer alike
 };
 
 struct RegressionSpec {
@@ -389,7 +391,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 141> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 143> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -542,6 +544,24 @@ constexpr std::array<RegressionSpec, 141> kRegressionSpecs{{
         false,
         true,   // mints: four memo saves -- bracket it
         RegressionValidator::DtschemaWriteV1
+    },
+    {
+        "DTSCHEMA_ENGINE",
+        "dtschema_engine_regression.dts",
+        "A CNX AREA LINE RECORDS ITS ENGINE AND LOAD PINS IT (ruling B-j, owner 2026-12-13: 'yes but only where more than one engine is possible'; card 'CNX areas, always'). CNX is the one index type with a choice of in-memory engine (SET INDEXENGINE TO SORTED|BPTREE), so every CNX AREA line a WORKSPACE SAVE writes ends '| engine=SORTED' or '| engine=BPTREE' -- the engine THAT AREA runs, not the session setting; no other index type gets the field. WORKSPACE LOAD pins that area to it; the pin lives on the area's IndexManager, so SET ORDER, which reopens the CNX backend, keeps it, and it dies with the table. A CNX AREA line with no engine= (every file written before B-j) loads SORTED whatever the session says; an unknown word warns and leaves the area to the session setting. DtschemaEngineV1 reads DATA/tmp/dte_tree, dte_pinned and dte_sorted .dtschema from disk (written by THIS run: within 15 minutes) for engine=BPTREE, BPTREE and SORTED -- dte_pinned is saved from the pinned area while the SESSION is SORTED, so it proves the save asks the area; then after six fences the bare SET INDEXENGINE must print the session state and 'INDEXENGINE AREA: ...' exactly: P1 BPTREE pinned under a SORTED session, P1 again after SET ORDER TAG RID, P3 SORTED pinned under a BPTREE session, P4 unpinned BPTREE after the table is closed and reopened, P5 SORTED pinned from the fixture with no engine=, P6 unpinned BPTREE from the fixture with engine=QUICKSORT plus its warning line; and two value markers (DTE_T1/T2) show the pinned tree still maintains both tags across an APPEND. Fixtures workspaces/fixtures/dtschema/dte_absent and dte_badword. Disk table DTEA erased at both ends; leaves DATA/tmp/dte_*.dtschema (overwritten each run); mints no catalog row; leaves SET INDEXENGINE at SORTED. KNOWN AND NOT COVERED: a RAM posture (VDISK) does not re-attach its CNX on LOAD at all, because attach_workspace_index tests the path with std::filesystem; that predates B-j and is why this spec runs on disk. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::DtschemaEngineV1,
+        true    // INDEXENGINE lines are routed (print_message / print_line)
+    },
+    {
+        "CNXSEEKTREE",
+        "cnx_seek_tree_regression.dts",
+        "TREE-DIRECT SEEK (2026-12-14; the owner approved it 2026-12-13 as the first step before INDEXENGINE AUTO). Under SET INDEXENGINE TO BPTREE, SEEK, SET NEAR and INDEXSEEK used to refresh the flat permutation from the session tree after any edit (O(n)) and then binary-search it with about log2(n) record reads, because CNX stores no keys; that is why the tree lost SEEK (48.9 vs 9.3 us at 1M rows on Grimwood) and why its MIXED 90/10 cost about 3 ms per op. They now go through CnxBackend::walkFrom, which takes the bound from the session tree, whose keys are in memory: no refresh and no record reads to find it. Under SORTED, and under BPTREE before the first edit builds a tree, walkFrom is lowerBoundLive plus the permutation, exactly as before. One literal block runs twice in RAM, STS under SORTED and STT under BPTREE, editing before it seeks (a REPLACE, an APPEND, a DELETE, no REBUILD) and after every SET ORDER (which reopens the backend), so every BPTREE seek uses the tree. CnxSeekTreeV1 grades the SEEK or INDEXSEEK line after each of eleven fences on both tables, exactly: a duplicate lands on the lowest recno, a deleted duplicate is skipped, an edited and an appended value are found with no rebuild, the replaced value misses, SET NEAR ascending and descending, a numeric tag, INDEXSEEK exact, SOFT and miss; then both INDEXENGINE states. NOT CLAIMED: SKIP, SCAN and GO TOP still refresh the permutation once after edits; making those walk the tree is a later step. RAM only, VDISK UNMOUNT at both ends; mints no catalog row; leaves SET INDEXENGINE at SORTED. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::CnxSeekTreeV1,
+        true    // INDEXSEEK and INDEXENGINE lines are routed
     },
     {
         "DTSCHEMA_READ",
@@ -7481,6 +7501,171 @@ bool validate_dtschema_write(const std::string& transcript)
     return ok && markers;
 }
 
+// 2026-12-14, ruling B-j: engine= on CNX AREA lines; WORKSPACE LOAD pins it.
+bool validate_dtschema_engine(const std::string& transcript)
+{
+    namespace fs = std::filesystem;
+    const fs::path tmp = dottalk::paths::get_slot(dottalk::paths::Slot::TMP);
+    bool ok = true;
+
+    struct FileWant { const char* file; const char* engine; };
+    const FileWant files[] = {
+        {"dte_tree.dtschema",   "BPTREE"},
+        {"dte_pinned.dtschema", "BPTREE"},
+        {"dte_sorted.dtschema", "SORTED"},
+    };
+    const auto now = fs::file_time_type::clock::now();
+    for (const auto& w : files) {
+        const fs::path p = tmp / w.file;
+        std::error_code ec;
+        const auto when = fs::last_write_time(p, ec);
+        if (ec || now - when > std::chrono::minutes(15)) {
+            std::cout << "DTSCHEMA_ENGINE: FAIL -- " << p.string()
+                      << (ec ? " was not written." : " is older than 15 minutes, so THIS run did not write it.")
+                      << "\n";
+            ok = false; continue;
+        }
+        std::ifstream in(p, std::ios::binary);
+        std::string line, area;
+        int cnx_lines = 0;
+        while (std::getline(in, line)) {
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            if (line.rfind("AREA ", 0) == 0 && line.find("indextype=CNX") != std::string::npos) {
+                ++cnx_lines; area = line;
+            }
+        }
+        const std::string want = std::string("| engine=") + w.engine;
+        const bool good = cnx_lines == 1 && area.size() >= want.size() &&
+                          area.compare(area.size() - want.size(), want.size(), want) == 0;
+        std::cout << "DTSCHEMA_ENGINE: " << (good ? "ok   " : "FAIL ") << w.file
+                  << " -- [" << area << "]\n";
+        ok = ok && good;
+    }
+
+    // After each fence, the next two INDEXENGINE lines.
+    struct Fence { const char* fence; const char* session; const char* area; };
+    const Fence fences[] = {
+        {"DTE-P1-LOADED",    "INDEXENGINE: SORTED", "INDEXENGINE AREA: BPTREE (pinned by WORKSPACE LOAD)"},
+        {"DTE-P1-REORDERED", "INDEXENGINE: SORTED", "INDEXENGINE AREA: BPTREE (pinned by WORKSPACE LOAD)"},
+        {"DTE-P3-LOADED",    "INDEXENGINE: BPTREE", "INDEXENGINE AREA: SORTED (pinned by WORKSPACE LOAD)"},
+        {"DTE-P4-REOPENED",  "INDEXENGINE: BPTREE", "INDEXENGINE AREA: BPTREE"},
+        {"DTE-P5-ABSENT",    "INDEXENGINE: BPTREE", "INDEXENGINE AREA: SORTED (pinned by WORKSPACE LOAD)"},
+        {"DTE-P6-BADWORD",   "INDEXENGINE: BPTREE", "INDEXENGINE AREA: BPTREE"},
+    };
+    auto trim = [](std::string v) {
+        while (!v.empty() && (v.back() == '\r' || v.back() == ' ')) v.pop_back();
+        std::size_t i = 0;
+        while (i < v.size() && (v[i] == '.' || v[i] == ' ')) ++i;   // prompt dots
+        return v.substr(i);
+    };
+    std::vector<std::string> lines;
+    {
+        std::istringstream in(transcript);
+        std::string l;
+        while (std::getline(in, l)) lines.push_back(trim(l));
+    }
+    std::size_t from = 0;
+    for (const auto& f : fences) {
+        std::size_t i = from;
+        while (i < lines.size() && lines[i] != f.fence) ++i;
+        if (i == lines.size()) {
+            std::cout << "DTSCHEMA_ENGINE: FAIL -- fence " << f.fence << " not found (in order).\n";
+            ok = false; continue;
+        }
+        std::string got_s, got_a;
+        for (std::size_t j = i + 1; j < lines.size(); ++j) {
+            if (got_s.empty() && lines[j].rfind("INDEXENGINE: ", 0) == 0) { got_s = lines[j]; continue; }
+            if (!got_s.empty() && lines[j].rfind("INDEXENGINE", 0) == 0) { got_a = lines[j]; break; }
+        }
+        const bool good = got_s == f.session && got_a == f.area;
+        std::cout << "DTSCHEMA_ENGINE: " << (good ? "ok   " : "FAIL ") << f.fence
+                  << " -- [" << got_s << "] [" << got_a << "]";
+        if (!good) std::cout << " expected [" << f.session << "] [" << f.area << "]";
+        std::cout << "\n";
+        ok = ok && good;
+        from = i + 1;
+    }
+
+    if (transcript.find("engine='QUICKSORT' is not SORTED or BPTREE; not pinned.") == std::string::npos) {
+        std::cout << "DTSCHEMA_ENGINE: FAIL -- the unknown engine word was not reported.\n";
+        ok = false;
+    }
+
+    static constexpr std::array<const char*, 2> kExpected = {{
+        "DTE_T1_pinned_tree_keeps_rid_order",
+        "DTE_T2_pinned_tree_keeps_lname_order"
+    }};
+    const bool markers = validate_true_marker_contract(transcript, "DTSCHEMA_ENGINE", "DTE_", kExpected);
+    return ok && markers;
+}
+
+// 2026-12-14: tree-direct SEEK. Both engines must give these exact answers.
+bool validate_cnx_seek_tree(const std::string& transcript)
+{
+    struct Want { const char* tag; const char* line; };
+    static const Want kWant[] = {
+        {"C1",  "Found at 1."},      {"C2",  "Found at 6."},
+        {"C3",  "Found at 5."},      {"C4",  "Not found."},
+        {"C5",  "Near match at 1."}, {"C6",  "Not found."},
+        {"C7",  "Near match at 1."}, {"C8",  "Found at 7."},
+        {"C9",  "INDEXSEEK(): 7"},   {"C10", "INDEXSEEK(): 7"},
+        {"C11", "INDEXSEEK(): 0"},
+    };
+    auto trim = [](std::string v) {
+        while (!v.empty() && (v.back() == '\r' || v.back() == ' ')) v.pop_back();
+        std::size_t i = 0;
+        while (i < v.size() && (v[i] == '.' || v[i] == ' ')) ++i;   // prompt dots
+        return v.substr(i);
+    };
+    std::vector<std::string> lines;
+    {
+        std::istringstream in(transcript);
+        std::string l;
+        while (std::getline(in, l)) lines.push_back(trim(l));
+    }
+    auto is_answer = [](const std::string& l) {
+        return l.rfind("Found at ", 0) == 0 || l.rfind("Near match at ", 0) == 0 ||
+               l == "Not found." || l.rfind("INDEXSEEK(): ", 0) == 0;
+    };
+    bool ok = true;
+    std::size_t from = 0;
+    for (const char* tbl : {"STS", "STT"}) {
+        int good = 0;
+        for (const auto& w : kWant) {
+            const std::string fence = std::string("ST|") + tbl + "|" + w.tag;
+            std::size_t i = from;
+            while (i < lines.size() && lines[i] != fence) ++i;
+            if (i == lines.size()) {
+                std::cout << "CNXSEEKTREE: FAIL -- fence " << fence << " not found (in order).\n";
+                ok = false; continue;
+            }
+            from = i + 1;
+            std::string got;
+            for (std::size_t j = i + 1; j < lines.size() && lines[j].rfind("ST|", 0) != 0; ++j)
+                if (is_answer(lines[j])) { got = lines[j]; break; }
+            if (got == w.line) { ++good; continue; }
+            std::cout << "CNXSEEKTREE: FAIL -- " << fence << " answered [" << got
+                      << "], expected [" << w.line << "]\n";
+            ok = false;
+        }
+        std::cout << "CNXSEEKTREE: " << tbl << (std::string(tbl) == "STS" ? " (SORTED) " : " (BPTREE) ")
+                  << good << "/" << (sizeof(kWant) / sizeof(kWant[0])) << " answers exact\n";
+        const std::string end = std::string("ST|") + tbl + "|END";
+        std::size_t i = from;
+        while (i < lines.size() && lines[i] != end) ++i;
+        const std::string want_eng = std::string("INDEXENGINE: ") + (std::string(tbl) == "STS" ? "SORTED" : "BPTREE");
+        bool eng = false;
+        for (std::size_t j = i + 1; j < lines.size() && j < i + 4; ++j) if (lines[j] == want_eng) eng = true;
+        if (!eng) {
+            std::cout << "CNXSEEKTREE: FAIL -- " << tbl << " did not run under " << want_eng << "\n";
+            ok = false;
+        }
+        from = i;
+    }
+    std::cout << "CNXSEEKTREE: " << (ok ? "PASS" : "FAIL") << "\n";
+    return ok;
+}
+
 bool validate_rel_save_load(const std::string& transcript)
 {
     static constexpr std::array<const char*, 8> kT1 = {{
@@ -7768,6 +7953,10 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_rel_save_load(transcript);
         case RegressionValidator::DtschemaWriteV1:
             return validate_dtschema_write(transcript);
+        case RegressionValidator::DtschemaEngineV1:
+            return validate_dtschema_engine(transcript);
+        case RegressionValidator::CnxSeekTreeV1:
+            return validate_cnx_seek_tree(transcript);
         case RegressionValidator::BulkNumericV1:
             return validate_bulk_numeric(transcript);
         case RegressionValidator::CnxVdiskV1:

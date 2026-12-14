@@ -928,6 +928,51 @@ bool CnxBackend::lowerBoundLive(const std::string& value, std::size_t& out_pos) 
     return true;
 }
 
+bool CnxBackend::walkFrom(const std::string& value, bool backward,
+                          const std::function<bool(RecNo)>& visit) const
+{
+    if (stale_) return false;
+    const CnxTag* tag = activeTag_();
+    if (!tag) return false;
+    const std::string tag_name = upper_copy_ascii_(tag->tagName());
+
+    const auto found = engine_bptree_ ? trees_.find(tag_name) : trees_.end();
+    if (found == trees_.end()) {
+        // SORTED, or BPTREE before the first edit built a tree (the payload is
+        // then current, so the flat route costs no refresh).
+        std::size_t pos = 0;
+        if (!lowerBoundLive(value, pos)) return false;
+        const InxPayload& payload = tag->payload();
+        if (!backward) {
+            for (std::size_t i = pos; i < payload.size(); ++i)
+                if (!visit(static_cast<RecNo>(payload.entryAt(i).recno))) break;
+        } else {
+            for (std::size_t i = pos; i-- > 0; )
+                if (!visit(static_cast<RecNo>(payload.entryAt(i).recno))) break;
+        }
+        return true;
+    }
+
+    int field1 = 0;
+    SortKind_ kind = SortKind_::Other;
+    if (!tag_field_and_kind_(area_, tag_name, field1, kind)) return false;
+    const SortEntry_ target = derive_sort_entry_(value, kind, 0, false);
+    if (!target.valid) return false;   // blank or not of the field's type: scan
+
+    const auto& tree = found->second->tree;
+    auto c = tree.lowerBound(target);  // recno 0: lands on the first equal value
+    if (backward) {
+        if (c.valid()) c.prev();
+        else           c = tree.last();
+        for (; c.valid(); c.prev())
+            if (!visit(c.value())) break;
+    } else {
+        for (; c.valid(); c.next())
+            if (!visit(c.value())) break;
+    }
+    return true;
+}
+
 std::size_t CnxBackend::entryCount() const
 {
     sync_payloads_();
@@ -1033,12 +1078,26 @@ const char* CnxBackend::engineName() const noexcept
 // read-only session pays nothing for the choice.
 void CnxBackend::latch_engine_()
 {
-    const bool want = engine::get() == engine::IndexEngine::Bptree;
+    const bool want = engine_pin_ >= 0
+        ? engine_pin_ == 1
+        : engine::get() == engine::IndexEngine::Bptree;
     if (engine_bptree_ && !want) {
         sync_payloads_();
         drop_trees_();
     }
     engine_bptree_ = want;
+}
+
+void CnxBackend::pinEngine(bool bptree)
+{
+    engine_pin_ = bptree ? 1 : 0;
+    latch_engine_();
+}
+
+void CnxBackend::unpinEngine()
+{
+    engine_pin_ = -1;
+    latch_engine_();
 }
 
 bool CnxBackend::prepareEngine()

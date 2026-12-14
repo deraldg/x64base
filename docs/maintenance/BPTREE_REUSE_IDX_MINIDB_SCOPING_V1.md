@@ -340,3 +340,86 @@ would need a new container or posture version, and M-B waits for benchmarks.
   4. The tree loses SEEK and BUILD for the reasons its notes give (the flat
   refresh, one-by-one inserts). Those are the next improvements: a tree-direct
   SEEK and BPTBULK.
+
+- Windows benchmark proof (Grimwood, MSVC Release, development after PR 170,
+  2026-12-13 PT, run by the owner): `DO mem`, then `INDEXBENCH ROWS
+  1000,10000,100000,1000000 OPS 1000 WORKERS 1,2,4,8,12,16,22`. Storage RAM
+  (the run says so); 84 rows logged to `dbf\x64\edu\IDXBENCH.dbf`. The log
+  goes to the DBF_X64 slot on purpose so it outlives VDISK UNMOUNT; only the
+  spec uses LOGDIR to keep its rows on the RAM disk. Spec runs the same day:
+  INDEXBENCH, DTSCHEMA_WRITE, DTSCHEMA_READ PASS.
+- At 1M rows, us/op, sorted vs tree: INSERT 37,380 vs 2.9, UPDATE 61,927 vs
+  5.9, DELETE 26,661 vs 3.2, MIXED 6,080 vs 3,174, SEEK 9.3 vs 48.9, RANGE 13.9
+  vs 22.4; BUILD 1.25 s vs 2.50 s; tree height 4. The edit gap grows with n
+  (O(n) copy vs O(log n)): INSERT is 17x at 1k rows and 13,000x at 1M.
+- The tree's MIXED (90% reads) at 1M is still ~3 ms/op: each read after an edit
+  pays the one O(n) permutation refresh (section 8, "known first-cut cost").
+  A tree-direct SEEK/positional read removes it; that is the first improvement
+  to make, then BPTBULK for BUILD.
+- SQLSEL range COUNT at 1M: 1.86 s at 1 worker, 0.92 s at 2, 0.56 s at 4,
+  0.30 s at 8, 0.26 s at 12, 0.23 s at 16, 0.23 s at 22 (8x at 16, flat after).
+  At 1k rows workers do not help (about 2.1-2.4 ms at every count): the split
+  costs more than the scan.
+
+## 10. B-j as built: the engine recorded in DTSCHEMA 4 (2026-12-14 PT)
+
+- Rulings: B-j "yes but only where more than one engine is possible"; card
+  "CNX areas, always"; absent = SORTED. Owner "do it" (2026-12-13 PT), built on
+  development after DTSCHEMA 4 PR 2 (PRs 171, 172).
+- Save (src/cli/cmd_workspace.cpp): every AREA line whose indextype is CNX ends
+  `| engine=SORTED` or `| engine=BPTREE`, the engine THAT AREA's backend runs,
+  not the session setting. No other index type gets the field, since none has
+  a choice.
+- Load: `engine=` pins that area. The pin is held by the area's IndexManager
+  (`pinCnxEngine`), not the CnxBackend, because SET ORDER closes and reopens
+  the backend on every tag change; each openCnx of the same container
+  re-applies it, a different container clears it, and it dies with the table.
+  A CNX AREA line with no `engine=` (every file written before B-j) pins
+  SORTED. An unknown word warns and leaves the area to the session setting.
+- Seeing it: bare `SET INDEXENGINE` adds `INDEXENGINE AREA: <engine>` for the
+  current area, with `(pinned by WORKSPACE LOAD)` when pinned. LOAD echoes
+  `ENGINE: AREA n (slot s) pinned <engine>`.
+- Spec DTSCHEMA_ENGINE (DtschemaEngineV1, array 142): three saved files read
+  from disk, six fenced INDEXENGINE readings, the QUICKSORT warning, and two
+  value markers. Mutation-checked on Linux: taking the pin re-apply out of
+  openCnx turns P1-REORDERED and dte_pinned red.
+- Linux g++ 13 (cloud): DTSCHEMA_ENGINE, DTSCHEMA_WRITE, DTSCHEMA_READ,
+  CNXENGINE, CNX_ADDTAG, CNX_SEEK, CNX_VDISK, IDXORACLE and INDEXBENCH PASS;
+  curated suite 24 passed of 39, the same count as the unchanged base (the 15
+  are cloud fixtures).
+- Found, not fixed (predates B-j): a RAM (VDISK) posture does not re-attach
+  its CNX on WORKSPACE LOAD at all, because attach_workspace_index checks the
+  path with std::filesystem, which cannot see the in-process RAM disk. The
+  order comes back only at the next SET ORDER. That is why the spec runs on
+  disk.
+
+## 11. Tree-direct SEEK (2026-12-14 PT; AUTO design ruling A-j, approved 2026-12-13)
+
+- Before: under BPTREE, SEEK / SET NEAR / INDEXSEEK refreshed the flat
+  permutation from the tree after any edit (O(n)), then binary-searched it with
+  about log2(n) record reads, because CNX stores no keys. Grimwood 1M rows:
+  SEEK 48.9 us vs SORTED 9.3; MIXED 90/10 about 3.2 ms/op.
+- Now: `CnxBackend::walkFrom(value, backward, visit)` gives the ordered walk
+  from the lower bound. Under BPTREE with a session tree it takes the bound
+  from the tree (keys in memory, recno 0 lands on the first equal value): no
+  refresh, no record reads for the bound. Otherwise it is lowerBoundLive plus
+  the permutation, as before. cmd_seek.cpp and cmd_indexseek.cpp walk through
+  it, keeping their confirm-against-the-field and skip-deleted checks and
+  their fall back to the scan; INDEXBENCH's SEEK, RANGE and MIXED time it.
+- Linux g++ 13 (cloud, RAM, 100k rows, 1000 ops, us/op), sorted vs tree:
+  SEEK 4.9 vs 1.7, RANGE 4.8 vs 3.2, MIXED 407 vs 1.5 (was 332 for the tree
+  before this change). The tree now wins every op except BUILD.
+- Spec CNXSEEKTREE (CnxSeekTreeV1, array 143): eleven SEEK / NEAR / INDEXSEEK
+  answers exact on a SORTED and a BPTREE table, each editing before it seeks
+  and after every SET ORDER. Mutation-checked: starting the tree walk at the
+  first entry instead of the bound turns it red.
+- INDEXBENCH spec fix: its script now sets SET INDEXENGINE TO SORTED first, so
+  its restore check holds under DOTTALK_INDEX_ENGINE=BPTREE (it went red there
+  for a reason that is not a defect).
+- Checks, both engines (DOTTALK_INDEX_ENGINE=SORTED and BPTREE): CNXSEEKTREE,
+  CNX_SEEK, CNXENGINE, CNX_VDISK, CNX_ADDTAG, IDXORACLE, INDEXBENCH,
+  DTSCHEMA_ENGINE PASS; curated suite 24 of 39 under both, the unchanged count
+  (15 cloud fixtures).
+- Still to do: SKIP / SCAN / GO TOP still refresh the permutation once after
+  edits (order_iterator reads document()); walking the tree there is the step
+  after BPTBULK.

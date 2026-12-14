@@ -20,5 +20,13 @@ Read by the `DTSCHEMA_READ` regression (dottalkpp/data/scripts/dtschema_read_reg
 | dtr_bad_v4_nokind | DTSCHEMA 4, no KIND | refused |
 | dtr_bad_v4_kind | DTSCHEMA 4 / KIND BOGUS | refused |
 
+Used by DTSCHEMA_ENGINE (ruling B-j), not by DTSCHEMA_READ. They name `DTEA.dbf`
+and `DTEA.cnx`, which that spec creates in the default DBF and INDEXES slots:
+
+| fixture | carries | expected |
+|---|---|---|
+| dte_absent | a CNX AREA line with no `engine=` (every file before B-j) | loads, area pinned SORTED |
+| dte_badword | a CNX AREA line with `engine=QUICKSORT` | loads with a warning, area not pinned |
+
 Every fixture names one table, `STUDENTS.dbf`, resolved against the DBF slot
 (the spec sets `SETPATH DBF dbf/x64`). No DBFROOT, so no machine path is frozen.
