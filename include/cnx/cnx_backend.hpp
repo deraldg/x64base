@@ -107,6 +107,10 @@ public:
     // edits. Otherwise it is lowerBoundLive + recnoAt, exactly as before.
     bool walkFrom(const std::string& value, bool backward,
                   const std::function<bool(RecNo)>& visit) const;
+    // IIndexBackend's neutral form of walkFrom (scoping doc section 14):
+    // Walked when walkFrom answered, Unsupported when it could not.
+    ValueWalk walkValue(const std::string& value, bool backward,
+                        const std::function<bool(RecNo)>& visit) const override;
     std::size_t entryCount() const;
     RecNo recnoAt(std::size_t pos) const;   // 0 when pos is out of range
     std::unique_ptr<Cursor> scan(const Key& low, const Key& high) const override;
@@ -130,7 +134,7 @@ public:
 
     // Engine latched at the last attach (open / tag select): "SORTED" or
     // "BPTREE". Diagnostics and regressions read this.
-    const char* engineName() const noexcept;
+    std::string engineName() const override;
 
     // Ruling B-j (owner 2026-12-13): a DTSCHEMA 4 posture records each CNX
     // area's engine as `engine=` on its AREA line, and WORKSPACE LOAD pins
@@ -140,7 +144,7 @@ public:
     // attach latches the pinned engine instead of the session setting.
     void pinEngine(bool bptree);
     void unpinEngine();
-    bool enginePinned() const noexcept { return engine_pin_ >= 0; }
+    bool enginePinned() const override { return engine_pin_ >= 0; }
 
     // INDEXBENCH (ruling B-k). Under BPTREE, build the active tag's session
     // tree now instead of at the first edit, so a benchmark can time "build"

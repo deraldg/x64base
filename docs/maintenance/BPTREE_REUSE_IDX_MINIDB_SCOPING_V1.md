@@ -471,3 +471,40 @@ would need a new container or posture version, and M-B waits for benchmarks.
 - Checks, both engines: CNXSEEKTREE, CNX_SEEK, CNXENGINE, CNX_VDISK,
   CNX_ADDTAG, CNX_RAMLOAD, IDXORACLE, INDEXBENCH, DTSCHEMA_ENGINE PASS; curated
   suite 24 of 39, the same failing list as the binary before the change.
+
+## 14. SEEK through the backend interface (2026-12-14 PT; owner "gold standard", option b)
+
+- Layering audit (same day): the commands outside src/xindex that cast to a
+  concrete backend were cmd_seek (CdxBackend::seekRecnoUserKey and
+  CnxBackend::walkFrom), cmd_indexseek (CnxBackend::walkFrom), cmd_set and
+  cmd_workspace (CnxBackend::engineName/enginePinned, added by B-j).
+  order_iterator and order_nav were not touched by any B+tree PR.
+- `IIndexBackend::walkValue(value, backward, visit)` is the one neutral keyed
+  lookup. It answers Walked (visited from the value's place), Absent (the
+  backend knows no entry carries the value) or Unsupported (the default; the
+  caller falls back). CnxBackend's override is walkFrom; CdxBackend's wraps
+  its exact LMDB lookup (forward only: an exact hit is visited once, "not
+  found" is Absent, anything else Unsupported). `engineName()` and
+  `enginePinned()` moved onto the interface too (empty / false for a
+  one-engine backend), so SET INDEXENGINE and WORKSPACE SAVE need no cast.
+- cmd_seek now has one route for CDX and CNX (seek_via_active_order):
+  keyed walk, then "absent with SET NEAR OFF" as the answer, then the linear
+  walk of the order through IIndexBackend::scan that CDX always used. Behaviour
+  change, CNX only: when its keyed walk cannot vouch for an answer, the
+  fallback is now that ordered walk (with SET NEAR) instead of a table scan.
+  INDEXSEEK under CDX tries the keyed lookup first, ascending only (a
+  descending walk meets a duplicate's highest recno, and INDEXSEEK keeps
+  answering that), then its linear walk as before.
+- Spec CDXSEEK (CdxSeekV1, array 145), the first CDX SEEK spec: seventeen
+  answers recorded on the binary BEFORE the change and required unchanged.
+  Mutation-checked: treating Absent as the answer with SET NEAR on turns C5
+  and C12 red.
+- Linux g++ 13 cloud, both engines (DOTTALK_INDEX_ENGINE=SORTED and BPTREE):
+  CDXSEEK, CNXSEEKTREE, CNX_SEEK, CNXENGINE, CNX_VDISK, CNX_ADDTAG,
+  CNX_RAMLOAD, IDXORACLE, INDEXBENCH, DTSCHEMA_ENGINE, DTSCHEMA_WRITE PASS.
+  INDEX_X64, NULL_INDEX, NULL_INX and the three SQLSEL_*_SEEK specs give the
+  same verdicts as the binary before the change. Curated suite 24 of 39, same
+  failing list. Full build clean; ctest all pass but dottalkpp_demo_erp_tour,
+  which needs the Cascade LMDB envs a cloud clone does not have.
+- Still CNX-specific on purpose: cmd_indexbench (a CNX engine benchmark) and
+  the B-j pin call (IndexManager::pinCnxEngine).

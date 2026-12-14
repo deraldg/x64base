@@ -954,6 +954,12 @@ bool CnxBackend::walkFrom(const std::string& value, bool backward,
     return true;
 }
 
+CnxBackend::ValueWalk CnxBackend::walkValue(const std::string& value, bool backward,
+                                            const std::function<bool(RecNo)>& visit) const
+{
+    return walkFrom(value, backward, visit) ? ValueWalk::Walked : ValueWalk::Unsupported;
+}
+
 std::size_t CnxBackend::entryCount() const
 {
     sync_payloads_();
@@ -1048,7 +1054,7 @@ std::vector<std::string> CnxBackend::listTags() const
 // section 8.
 // ---------------------------------------------------------------------------
 
-const char* CnxBackend::engineName() const noexcept
+std::string CnxBackend::engineName() const
 {
     return engine_bptree_ ? "BPTREE" : "SORTED";
 }

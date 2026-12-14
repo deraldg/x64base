@@ -617,7 +617,6 @@
 #include "xindex/index_manager.hpp"
 #include "xindex/attach.hpp"
 #include "xindex/index_engine.hpp"
-#include "cnx/cnx_backend.hpp"     // B-j: engine= per CNX area
 #endif
 #include "cli/dirty_prompt.hpp"
 #include "cli/order_state.hpp"
@@ -1017,8 +1016,8 @@ static inline std::string getCnxEngineSafe(Area& a) {
     try {
 #if DOTTALK_HAS_XINDEX
         if (auto* im = xindex::manager_if_attached(a)) {
-            if (auto* cnx = dynamic_cast<const xindex::CnxBackend*>(im->backend()))
-                return cnx->engineName();
+            if (const auto* be = im->backend())
+                return be->engineName();   // empty for a one-engine backend
         }
 #else
         (void)a;

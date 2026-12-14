@@ -11,6 +11,7 @@
 #include "xindex/key_common.hpp"
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -51,6 +52,40 @@ struct IIndexBackend {
 
     virtual std::unique_ptr<Cursor> seek(const Key& key) const = 0;
     virtual std::unique_ptr<Cursor> scan(const Key& low, const Key& high) const = 0;
+
+    // KEYED VALUE WALK (2026-12-14 PT, scoping doc section 14). The one
+    // backend-neutral way for SEEK / INDEXSEEK to find a user-typed value, so
+    // no command casts to a concrete backend. Visits record numbers in index
+    // order from where `value` (the user's text, as SEEK normalizes it) would
+    // sit -- forward from the first entry not below it, or with `backward`
+    // from the last entry below it -- calling `visit` until it returns false
+    // or the order ends. Every candidate is still the caller's to confirm
+    // against the live field; this only says where to look.
+    //
+    // Answers:
+    //   Walked       the walk ran from the bound (possibly visiting nothing,
+    //                at the end of the order).
+    //   Absent       the backend KNOWS no entry carries exactly this value;
+    //                nothing was visited. Only an exact-lookup backend says
+    //                this; with SET NEAR on the caller still walks.
+    //   Unsupported  this backend cannot answer this walk; anything `visit`
+    //                saw must be discarded and the caller falls back to its
+    //                own linear walk. The DEFAULT, so a backend that does not
+    //                override changes nothing.
+    enum class ValueWalk { Walked, Absent, Unsupported };
+    virtual ValueWalk walkValue(const std::string& value, bool backward,
+                                const std::function<bool(RecNo)>& visit) const
+    {
+        (void)value; (void)backward; (void)visit;
+        return ValueWalk::Unsupported;
+    }
+
+    // ENGINE REPORT (B-j). Which in-memory engine serves this index and
+    // whether a WORKSPACE LOAD pinned it. Empty and false for a backend with
+    // one engine (B-j: shown only where more than one engine is possible).
+    virtual std::string engineName() const { return {}; }
+    virtual bool enginePinned() const { return false; }
+
 
     // RECNO64 capability report: the largest record number this backend can store
     // and return without truncation. 64-bit backends (CDX/LMDB, B+tree) support the
