@@ -53,7 +53,7 @@
   worktree and writes nothing.
 
   Merging the PR is the owner's approval. After the merge run
-  tools/git/Sync-Development.ps1 to bring D:\code\ccode up to date.
+  Sync-Development.ps1 (clone root) to bring D:\code\ccode up to date.
 
 .EXAMPLE
   pwsh -NoProfile -File D:\code\ccode\tools\git\New-LanePR.ps1 `
@@ -233,7 +233,7 @@ $body = @(
   '## Notes for the reviewer',
   $(if ($Notes.Trim()) { $Notes.Trim() } else { '- None.' }),
   '',
-  'Merge with a merge commit (the only method enabled), so the commit hashes cited in docs survive. After merging, run tools/git/Sync-Development.ps1 on Grimwood.'
+  'Merge with a merge commit (the only method enabled), so the commit hashes cited in docs survive. After merging, run .\Sync-Development.ps1 from D:\code\ccode on Grimwood.'
 ) -join "`n"
 Set-Content -LiteralPath $bodyFile -Value $body -Encoding utf8NoBOM
 
