@@ -88,15 +88,21 @@ struct IIndexBackend {
     //   walkAfter  the records after `from` in index order (backward: the
     //              records before it, nearest first), `from` itself not
     //              visited. Unsupported when `from` is not in the index.
+    //              `fromKey` is `from`'s stored key when the caller has it
+    //              (IndexManager::buildActiveTagBaseKeyFromCurrentRecord); a
+    //              backend that locates entries by key (CDX: key + recno)
+    //              needs it and answers Unsupported on an empty key, one that
+    //              locates by record number (CNX) ignores it. Index object
+    //              ruling I-c, 2026-12-14 PT.
     virtual ValueWalk walkAll(bool backward, const std::function<bool(RecNo)>& visit) const
     {
         (void)backward; (void)visit;
         return ValueWalk::Unsupported;
     }
-    virtual ValueWalk walkAfter(RecNo from, bool backward,
+    virtual ValueWalk walkAfter(RecNo from, const Key& fromKey, bool backward,
                                 const std::function<bool(RecNo)>& visit) const
     {
-        (void)from; (void)backward; (void)visit;
+        (void)from; (void)fromKey; (void)backward; (void)visit;
         return ValueWalk::Unsupported;
     }
 

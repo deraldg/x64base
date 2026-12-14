@@ -608,3 +608,79 @@ would need a new container or posture version, and M-B waits for benchmarks.
   39 on both engines, the same failing list as before. Full build clean;
   ctest all pass but dottalkpp_demo_erp_tour (Cascade LMDB envs absent in a
   cloud clone).
+
+## 17. Wrap-up state (2026-12-14 PT; owner "can we stabilize on what we have", then "we can do wrap up")
+
+Owner asked to stabilize for a demo and the full-stack doc update: finish what
+was approved and in flight, then stop. This section is the hand-over for the
+docs thread.
+
+### The index object (owner rulings I-a..I-h, all approved; I-b "I STRONGLY AGREE - Orthogonal")
+
+- docs/maintenance/INDEX_OBJECT_DESIGN_NOTE_V1.md. The index object is
+  `IndexManager` (one per work area) plus the `IIndexBackend` contract.
+  Two axes: CONTAINER type (file format and storage: CDX on disk = LMDB
+  environment, CDX in RAM = native CDX-V64, CNX; INX read directly by
+  order_nav, not behind the object; SIX/SCX recognized, not served) and
+  ENGINE type (in-memory structure: SORTED, BPTREE, later AUTO; CNX only).
+- It sits BESIDE DbArea, reached by src/xbase only through index_hooks; the
+  memo object sits inside DbArea. That keeps the core independent of the
+  index layer (I-b, the owner's orthogonality rule).
+- Callers ask capabilities (walkValue / walkAll / walkAfter answer Walked,
+  Absent or Unsupported, each with a safe fallback), never the concrete type.
+- The CNX and CDX container builders and maintainers are curriculum (owner,
+  2026-12-14 PT): no change to them without his OK. None was made.
+
+### One contract suite instead of a spec per change (owner card "Suite first, own PR")
+
+- INDEX_CONTRACT (docs/maintenance/INDEX_CONTRACT_SUITE_PLAN_V1.md): one
+  fixture, one command block, four pairs (CNX SORTED, CNX BPTREE, CDX disk,
+  CDX RAM), 22 rows each: walks, DESC, SEEK/NEAR, a date tag, edits with no
+  rebuild, SET DELETED OFF, reopen, each pair's own builder, ADDTAG on a
+  built index. A new backend or engine is one block and one column.
+- Marked cells (today's behaviour, recorded on purpose): RAM CDX ignores SET
+  NEAR ON; RAM CDX does not maintain its order on edits until REINDEX CDX.
+- Measured: a deleted record leaves the order on EVERY pair (CDX included),
+  so SET DELETED OFF cannot show it under an index. Whether indexes should
+  keep deleted rows is an open owner question.
+
+### Benchmark numbers (IDXBENCH, us per op unless stated)
+
+| Where | Rows | Op | SORTED | BPTREE |
+|---|---|---|---|---|
+| Grimwood, Release, RAM, 2026-12-13 | 1,000,000 | INSERT | 37,380 | 2.9 |
+| Grimwood, after tree-direct SEEK + BPTBULK | 1,000,000 | SEEK | 8.2 | 1.5 |
+| same | 1,000,000 | MIXED 90/10 | 6,474 | 2.1 |
+| same | 1,000,000 | BUILD (s) | 1.06 | 1.88 |
+| Linux cloud, 2026-12-14 | 100,000 | SKIP (one step) | 86.9 | 0.98 |
+| Linux cloud, 2026-12-14 | 10,000 | SKIP (one step) | 7.9 | 0.48 |
+
+- The tree's extra BUILD is paid back after about 20 edits at 1M rows.
+- SQLSEL range scan at 1M rows (Grimwood, SET PARALLEL): 1.86 s at 1 worker,
+  0.23 s at 16 workers.
+- At the prompt (cloud, 50k rows, 20,000 SKIPs, SET DELETED ON): BPTREE 2.2 s
+  before section 16, 0.27 s after; SORTED unchanged at 1.8 s.
+- A slower result is a lesson (owner rule): every losing IDXBENCH row carries
+  a NOTE saying why and what could improve it.
+
+### Derald's AUTO theory (credit: member.derald, 2026-12-13)
+
+"scope vs session time vs worktype = index type selection". The right engine
+for an area is a function of SCOPE (three parts, all answered: S1 size,
+S2 reach, S3 residence), SESSION TIME (expected operations before the area
+closes) and WORK TYPE (the mix of edits, keyed reads and scans). Neither
+engine wins everywhere, and the numbers above show why: the sorted index pays
+O(n) per edit, the tree O(log n) per edit but more to build. Design:
+INDEXENGINE_AUTO_DESIGN_V1 (rulings A-a..A-k approved 2026-12-13), kept in the
+project files; it enters the tree when AUTO is built.
+
+### Landed, in review, parked
+
+- Merged: PRs 163, 164, 167-180 (sections 1-15).
+- In review: PR 181 (SKIP walks the tree, section 16), PR 182
+  (INDEX_CONTRACT, stacked on 181), and the I-c PR (CDX walkAfter, labels,
+  this section; stacked on 182).
+- PARKED until the owner restarts: AUTO v1 and its lesson; the deleted-rows
+  question; I-d (RAM CDX SEEK with SET NEAR, which needs RAM CDX staleness to
+  survive a reopen, a builder/maintainer question); retiring the specs that
+  INDEX_CONTRACT folds in (after two greens); a keyed SEEK for RAM CDX.

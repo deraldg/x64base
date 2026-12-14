@@ -991,7 +991,8 @@ CnxBackend::ValueWalk CnxBackend::walkAll(bool backward,
     return ValueWalk::Walked;
 }
 
-CnxBackend::ValueWalk CnxBackend::walkAfter(RecNo from, bool backward,
+CnxBackend::ValueWalk CnxBackend::walkAfter(RecNo from, const Key& /*fromKey: CNX locates by recno*/,
+                                            bool backward,
                                             const std::function<bool(RecNo)>& visit) const
 {
     if (stale_ || !engine_bptree_) return ValueWalk::Unsupported;

@@ -127,6 +127,14 @@ public:
     bool stepOrdered(const Key& baseKey, RecNo fromRec, bool forward, int steps,
                      RecNo& outRec, bool& out_located) const;
 
+    // IIndexBackend's order walk from a record (index object ruling I-c,
+    // 2026-12-14 PT): position exactly on (fromKey, from) like stepOrdered,
+    // then visit the neighbours on the same cursor until `visit` stops or the
+    // order ends. Read-only. Unsupported on an empty key, or when the entry is
+    // not in the index (an edited or stale key): the caller falls back.
+    ValueWalk walkAfter(RecNo from, const Key& fromKey, bool backward,
+                        const std::function<bool(RecNo)>& visit) const override;
+
     // Bulk write mode. While a bulk transaction is open, erase()/upsert() append
     // to it and do NOT commit per call; the caller commits once via commitBulk().
     // Turns a bulk DELETE/RECALL from N per-row LMDB commits (one fsync each)

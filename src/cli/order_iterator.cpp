@@ -238,7 +238,11 @@ bool order_stream_after(xbase::DbArea& area,
             if (be && im->containerPath() == orderstate::orderName(area) &&
                 textio::up(im->activeTag()) == textio::up(orderstate::activeTag(area))) {
                 const bool walkForward = (orderstate::isAscending(area) != reverse);
-                const auto w = be->walkAfter(static_cast<xindex::RecNo>(from_recno), !walkForward,
+                // The stored key of from_recno, when it is the current record
+                // (a CDX entry is located by key + recno; CNX ignores it).
+                const xindex::Key fromKey = (from_recno == area.recno64())
+                    ? im->buildActiveTagBaseKeyFromCurrentRecord() : xindex::Key{};
+                const auto w = be->walkAfter(static_cast<xindex::RecNo>(from_recno), fromKey, !walkForward,
                     [&](xindex::RecNo r) { return visitor(static_cast<uint64_t>(r)); });
                 if (w == xindex::IIndexBackend::ValueWalk::Walked) return true;
             }
@@ -444,59 +448,6 @@ bool order_stream_display(xbase::DbArea& area,
 #endif
 }
 
-OrderStep order_step_cdx(xbase::DbArea& area, int index_delta, std::int64_t& out_recno)
-{
-    out_recno = 0;
-#if !DOTTALK_HAS_XINDEX
-    (void)area; (void)index_delta;
-    return OrderStep::Unavailable;
-#else
-    if (!area.isOpen() || index_delta == 0) return OrderStep::Unavailable;
-    if (!orderstate::hasOrder(area)) return OrderStep::Unavailable;
-
-    const std::string p = orderstate::orderName(area);
-    if (!(orderstate::isCdx(area) || ends_with_ci(p, ".cdx"))) return OrderStep::Unavailable;
-
-    const std::string tag = orderstate::activeTag(area);
-    if (tag.empty()) return OrderStep::Unavailable;
-
-    auto& im = xindex::ensure_manager(area);
-    if (!im.hasBackend() || !im.isCdx() || im.containerPath() != p) {
-        std::string err2;
-        if (!im.openCdx(p, tag, &err2)) return OrderStep::Unavailable;
-    } else {
-        std::string err2;
-        (void)im.setTag(tag, &err2);
-    }
-
-    auto* cdx = dynamic_cast<xindex::CdxBackend*>(im.backend());
-    if (!cdx) return OrderStep::Unavailable;
-
-    // Base key of the CURRENT record (matches the stored index key exactly:
-    // uppercased for char keys, padded/truncated to key length).
-    const xindex::Key baseKey = im.buildActiveTagBaseKeyFromCurrentRecord();
-    if (baseKey.empty()) return OrderStep::Unavailable; // tag field unresolved
-
-    const std::int64_t cur = static_cast<std::int64_t>(area.recno64());
-    if (cur < 1 || cur > static_cast<std::int64_t>(area.recCount64())) return OrderStep::Unavailable;
-
-    const bool forward = index_delta > 0;
-    const int steps = index_delta > 0 ? index_delta : -index_delta;
-
-    xindex::RecNo landed = 0;
-    bool located = false;
-    if (cdx->stepOrdered(baseKey, static_cast<xindex::RecNo>(cur), forward, steps, landed, located)) {
-        if (landed >= 1 && static_cast<std::int64_t>(landed) <= static_cast<std::int64_t>(area.recCount64())) {
-            out_recno = static_cast<std::int64_t>(landed);
-            return OrderStep::Moved;
-        }
-        return OrderStep::Unavailable;
-    }
-    // Located the current entry but could not step -> genuine order boundary.
-    // Otherwise the current record is not in the index -> let the caller fall back.
-    return located ? OrderStep::Boundary : OrderStep::Unavailable;
-#endif
-}
 
 bool order_iterate_recnos(xbase::DbArea& area,
                           const std::function<bool(uint64_t recno)>& visitor,

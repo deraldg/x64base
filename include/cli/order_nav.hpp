@@ -853,6 +853,52 @@ static inline bool order_bottom(xbase::DbArea& area) {
     return area.readCurrent();
 }
 
+namespace order_nav_detail {
+// One ordered step of `delta` (display order) from the current record through
+// IIndexBackend::walkAfter (scoping doc sections 16-17; index object rulings
+// I-a, I-c). Returns true when the backend answered: then `stepped` says
+// whether the record moved (false = already at the order boundary, xBase
+// partial-to-boundary like the caches). Returns false when the backend cannot
+// walk (Unsupported, no manager on this container/tag): the caller falls back.
+static inline bool walk_after_step(xbase::DbArea& area, const std::string& path,
+                                   const std::string& tag, int delta, bool& stepped)
+{
+    stepped = false;
+#if DOTTALK_HAS_XINDEX
+    const std::uint64_t cur = area.recno64();
+    if (cur < 1 || delta == 0) return false;
+    const auto* im = xindex::manager_if_attached(area);
+    if (!im) return false;
+    const xindex::IIndexBackend* be = im->backend();
+    auto up = [](std::string v) {
+        for (auto& ch : v) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+        return v;
+    };
+    if (!be || im->containerPath() != path || up(im->activeTag()) != up(tag)) return false;
+    const int steps = delta < 0 ? -delta : delta;
+    std::uint64_t landed = 0;
+    int moved = 0;
+    // delta is in display order; walkAfter is in index order.
+    const bool backward = (delta < 0) == orderstate::isAscending(area);
+    const xindex::Key fromKey = im->buildActiveTagBaseKeyFromCurrentRecord();
+    const auto w = be->walkAfter(static_cast<xindex::RecNo>(cur), fromKey, backward,
+        [&](xindex::RecNo r) {
+            landed = static_cast<std::uint64_t>(r);
+            return ++moved < steps;
+        });
+    if (w != xindex::IIndexBackend::ValueWalk::Walked) return false;
+    if (moved == 0) return true;   // at the boundary: answered, no move
+    if (landed < 1 || landed > area.recCount64()) return true;
+    if (!area.gotoRec64(landed)) return true;
+    stepped = area.readCurrent();
+    return true;
+#else
+    (void)area; (void)path; (void)tag; (void)delta;
+    return false;
+#endif
+}
+} // namespace order_nav_detail
+
 static inline bool order_skip(xbase::DbArea& area, int delta) {
     if (!area.isOpen()) return false;
     if (delta == 0) return area.readCurrent();
@@ -877,24 +923,27 @@ static inline bool order_skip(xbase::DbArea& area, int delta) {
         const bool asc = orderstate::isAscending(area);
         const int delta_eff = asc ? delta : -delta;
 
-        // Fast path: a single ordered cursor step from the current record --
-        // seek the current (key,recno) and step in the LMDB index. No position
-        // map, no DBF scan; O(log n). This is what makes the FIRST ordered SKIP
-        // instant.
+        // Fast path (index object ruling I-c, 2026-12-14 PT): the backend walks
+        // from the current entry, seeking (key, recno) and stepping on one
+        // LMDB cursor, O(log n + |delta|), through IIndexBackend::walkAfter --
+        // the same neutral call CNX answers; no cast to CdxBackend. The CDX
+        // manager is opened on this container first, as the old cast path did.
         {
-            std::int64_t rn = 0;
-            const cli::OrderStep st = cli::order_step_cdx(area, delta_eff, rn);
-            if (st == cli::OrderStep::Moved) {
-                if (rn < 1 || rn > static_cast<std::int64_t>(area.recCount64())) return false;
-                if (!area.gotoRec64(static_cast<std::uint64_t>(rn))) return false;
-                return area.readCurrent();
+#if DOTTALK_HAS_XINDEX
+            auto& im = xindex::ensure_manager(area);
+            if (!im.hasBackend() || im.containerPath() != path) {
+                std::string err2;
+                (void)im.openCdx(path, tag, &err2);
+            } else {
+                std::string err2;
+                (void)im.setTag(tag, &err2);
             }
+#endif
+            bool stepped = false;
+            if (order_nav_detail::walk_after_step(area, path, tag, delta, stepped)) return stepped;
+            // Unsupported -> fall through to the position-map cache.
             // TODO(RECNO64 M5): the position-map fallback cache below is still 32-bit
             // (build_cdx_recnos_from_lmdb / CnxCache.recnos / uint32 rn); widen with O2.
-            if (st == cli::OrderStep::Boundary) {
-                return false; // at an order endpoint; no movement (do NOT fall back)
-            }
-            // Unavailable -> fall through to the position-map cache.
         }
 
         // Fallback: position-map cache built from the ascending index cursor
@@ -931,38 +980,11 @@ static inline bool order_skip(xbase::DbArea& area, int delta) {
         if (tag.empty()) return false;
 
         // The backend walks from the current record when it can (section 16:
-        // a BPTREE CNX order, O(log n + |delta|)); partial-to-boundary like
-        // the cache below. A backend that cannot falls through to the cache.
+        // a BPTREE CNX order, O(log n + |delta|)); a backend that cannot falls
+        // through to the cache.
         {
-            const std::uint64_t cur = area.recno64();
-            const int steps = delta < 0 ? -delta : delta;
-            std::uint64_t landed = 0;
-            int moved = 0;
-            bool walked = false;
-#if DOTTALK_HAS_XINDEX
-            if (const auto* im = xindex::manager_if_attached(area)) {
-                const xindex::IIndexBackend* be = im->backend();
-                auto up = [](std::string v) {
-                    for (auto& ch : v) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
-                    return v;
-                };
-                if (be && cur >= 1 && im->containerPath() == path && up(im->activeTag()) == up(tag)) {
-                    // delta is in display order; walkAfter is in index order.
-                    const bool backward = (delta < 0) == orderstate::isAscending(area);
-                    walked = be->walkAfter(static_cast<xindex::RecNo>(cur), backward,
-                        [&](xindex::RecNo r) {
-                            landed = static_cast<std::uint64_t>(r);
-                            return ++moved < steps;
-                        }) == xindex::IIndexBackend::ValueWalk::Walked;
-                }
-            }
-#endif
-            if (walked) {
-                if (moved == 0) return false;   // already at the boundary; no move
-                if (landed < 1 || landed > area.recCount64()) return false;
-                if (!area.gotoRec64(landed)) return false;
-                return area.readCurrent();
-            }
+            bool stepped = false;
+            if (order_nav_detail::walk_after_step(area, path, tag, delta, stepped)) return stepped;
         }
 
         auto& cache = order_nav_detail::cnx_cache_singleton();
