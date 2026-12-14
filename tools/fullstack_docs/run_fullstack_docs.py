@@ -50,6 +50,11 @@ class Ctx:
             self.py = sys.executable
         self.harvest = self.out / "harvest" / "tables"
         self.help_store = self.wt / "dottalkpp" / "data" / "help"
+        self.build_out = a.build_out
+        self.site_manifest = a.site_manifest
+        self.demo_source = a.demo_source
+        self.site_root = a.site_root
+        self.demo_out = a.demo_out
         self.specs = [s.strip() for s in (a.specs or ",".join(DEFAULT_SPECS)).split(",") if s.strip()]
 
 
@@ -305,6 +310,222 @@ def st_glossary(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
                                                   "summary": first}
 
 
+def _pdf_pages(pdf: Path) -> int:
+    return len(re.findall(rb"/Type\s*/Page[^s]", pdf.read_bytes()))
+
+
+def _sha256(p: Path) -> str:
+    import hashlib
+    return hashlib.sha256(p.read_bytes()).hexdigest().upper()
+
+
+def st_build(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
+    """Assemble and render the full developer manual, internal and --public, OUTSIDE the repo.
+
+    Committed tools only: assemble_manual.py, render_manual_formats.ps1 (pandoc HTML,
+    figure print check, Chromium PDF), check_manual_drift.py. Output goes to
+    --build-out/<internal|public>_<sha> so nothing lands in a tree. With --site-manifest
+    the public build is compared with the site's current downloads (report only; nothing
+    is copied into the site).
+    """
+    head = _git(ctx, "rev-parse", "--short", "HEAD").strip()
+    root = Path(ctx.build_out) if ctx.build_out else ctx.wt.parent / "_fullstack_run_out"
+    if str(root.resolve()).lower().startswith(str(ctx.wt).lower()):
+        log.append(f"  refused: build output {root} is inside the worktree")
+        return "FAIL", {"refused": "build-out inside worktree"}
+    builds, ok = {}, True
+    for kind in ("internal", "public"):
+        out = root / f"{kind}_{head}"
+        out.mkdir(parents=True, exist_ok=True)
+        cmd = [ctx.py, "tools/manualgen/assemble_manual.py", "--out-dir", str(out)]
+        if kind == "public":
+            cmd.append("--public")
+        rc_a = run(cmd, ctx.wt, log, out / "assemble.log")
+        rc_r = run(["pwsh", "-NoProfile", "-File", "tools/manualgen/render_manual_formats.ps1",
+                    "-AssembledDir", str(out)], ctx.wt, log, out / "render.log")
+        b = {"dir": str(out), "assemble_exit": rc_a, "render_exit": rc_r}
+        if rc_a == 0 and rc_r == 0:
+            rep = json.loads((out / "assembly_report_v1.json").read_text(encoding="utf-8"))
+            fig = json.loads((out / "figure_check_v1.json").read_text(encoding="utf-8"))
+            b["counts"] = rep.get("counts", {})
+            b["total_lines"] = rep.get("total_lines")
+            b["figure_check_failed"] = fig.get("failed")
+            b["pdf_pages"] = _pdf_pages(out / "developer_manual_v1.pdf")
+            b["artifacts"] = {n: {"bytes": (out / n).stat().st_size, "sha256": _sha256(out / n)}
+                              for n in ("developer_manual_assembled_v1.md",
+                                        "developer_manual_v1.html", "developer_manual_v1.pdf")}
+            log.append(f"  {kind}: parts {b['counts'].get('parts')}, command pages "
+                       f"{b['counts'].get('command_pages_bound')}, figures "
+                       f"{b['counts'].get('figures_placed')}, PDF pages {b['pdf_pages']}")
+        else:
+            ok = False
+        builds[kind] = b
+    internal_md = root / f"internal_{head}" / "developer_manual_assembled_v1.md"
+    rc_d = run([ctx.py, "tools/manualgen/check_manual_drift.py", "--manual", str(internal_md),
+                "--report", str(root / f"internal_{head}" / "drift_report.json")],
+               ctx.wt, log, root / f"internal_{head}" / "drift.log")
+    ok = ok and rc_d == 0
+    detail = {"builds": builds, "drift_exit": rc_d}
+    if ctx.site_manifest and ok:
+        sm = Path(ctx.site_manifest)
+        cur = json.loads(sm.read_text(encoding="utf-8"))
+        pub = builds["public"]
+        new_md = (root / f"public_{head}" / "developer_manual_assembled_v1.md").read_text(encoding="utf-8")
+        old_md = (sm.parent / "developer-manual-latest.md").read_text(encoding="utf-8")
+        part = re.compile(r"<!-- MAN:BEGIN id=([^\s]+)")
+        po, pn = part.findall(old_md), part.findall(new_md)
+        old_pdf = sm.parent / "developer-manual-latest.pdf"
+        detail["vs_site"] = {
+            "site_source_commit": cur.get("source_commit"),
+            "counts_delta": {k: [cur.get("counts", {}).get(k), v]
+                             for k, v in pub["counts"].items()
+                             if cur.get("counts", {}).get(k) != v},
+            "parts_added": [p for p in pn if p not in po],
+            "parts_removed": [p for p in po if p not in pn],
+            "pdf_pages": [_pdf_pages(old_pdf) if old_pdf.exists() else None, pub["pdf_pages"]],
+            "lines": [cur.get("total_lines"), pub["total_lines"]],
+        }
+        log.append("  vs site: " + json.dumps(detail["vs_site"]))
+    return ("PASS" if ok else "FAIL"), detail
+
+
+# The McCann demo card (DEMO_CARD.md, project Library), parts A, B and E as one script,
+# with the line each step must print. A count that may only grow is checked as >=.
+DEMO_SCRIPT = [
+    "DOTSCRIPT systems/cascade_erp/scripts/cascade_erp.dts",
+    "SELECT CASCADE_Customers",
+    "LIST ALL",
+    "SQLSEL o.SO_Number, c.Customer_Name, o.Status, o.Total_Amount FROM CASCADE_Sales_Orders o "
+    "JOIN CASCADE_Customers c ON o.Customer_ID = c.Customer_ID ORDER BY o.SO_Number",
+    "SET PATH DBF tmp/mccann/dbf",
+    "SET PATH INDEXES tmp/mccann/indexes",
+    "SET PATH LMDB tmp/mccann/lmdb",
+    "CREATE X64 DEMO_NUMR (AMT N(6,2))",
+    "APPEND",
+    "REPLACE AMT WITH 12.5",
+    "DISPLAY",
+    "REPLACE AMT WITH 123456.78",
+    "DISPLAY",
+    "HELP BBS",
+    "USER WHOAMI",
+    "USER LIST",
+    "BBS READ board.worklog THREAD 41",
+    "QUIT",
+]
+DEMO_EXPECT = [
+    ("A1 cascade script", r"7 areas open", None),
+    ("A2 customers", r"^6 record\(s\) listed\.", None),
+    ("A3 join access path", r"INNER JOIN access path -- (.*)$", None),
+    ("A3 first row", r"^SO-260001 \| Alpha Robotics \| CONFIRMED \| 2040\.0$", None),
+    ("A3 last row", r"^SO-260006 \| Field Service Internal \| CLOSED \| 256\.5$", None),
+    ("B1 display", r"AMT = 12\.50", None),
+    ("B2 overflow refused", r"REPLACE: invalid numeric for field\.", None),
+    ("E1 whoami", r"acting as member\.public\s+\[HUMAN\]\s+role=STUDENT", None),
+    ("E2 members", r"Members \((\d+)\):", 12),
+    ("E3 thread", r"BOARD board\.worklog\s+showing 1 of (\d+) threads\s+posts=2", None),
+    ("E3 thread 41", r"\[thread 41\] HANDOFF AIF-171 -> member\.ai\.codex\.local", None),
+    ("E3 post 77", r"#77 \(thr 41\) member\.ai\.claude\.cowork", None),
+    ("E3 post 84", r"#84 \(thr 41\) member\.ai\.codex\.local: ACK", None),
+]
+DEMO_AREAS = ["Items", "Vendors", "Customers", "Sales_Orders", "Purchase_Orders",
+              "Work_Orders", "GL_Journal"]
+
+
+def st_demo(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
+    """Dry-run the McCann demo card on a COPY of the data, with the worktree's staged exe.
+
+    The engine takes its data root from the nearest data/ above the EXE, so the copy is laid
+    out as <demo-out>/bin + <demo-out>/data. Copied from --demo-source: the Cascade bundle
+    (only the seven areas' LMDB envs), help, identity, BBS, messaging. The shared data is never
+    opened for writing. Part C (ODBC) runs read only through sqlcmd when it is present. Never
+    runs USER TOKEN or a login.
+    """
+    if not ctx.demo_source:
+        log.append("  --demo-source not given (the data root the card ran on)")
+        return "NOT_RECORDED", {"todo": "pass --demo-source <data root>"}
+    import shutil
+    src = Path(ctx.demo_source)
+    root = Path(ctx.demo_out) if ctx.demo_out else ctx.wt.parent / "_fullstack_run_out" / "demo"
+    if str(root.resolve()).lower().startswith(str(ctx.wt).lower()) or \
+       str(root.resolve()).lower().startswith(str(src.resolve()).lower()):
+        return "FAIL", {"refused": "demo-out inside the worktree or the source data"}
+    if root.exists():
+        shutil.rmtree(root)
+    data = root / "data"
+    ce = "systems/cascade_erp"
+    shutil.copytree(src / ce, data / ce, ignore=shutil.ignore_patterns("lmdb"))
+    for t in DEMO_AREAS:
+        env = src / ce / "lmdb" / f"CASCADE_{t}.cdx.d"
+        if env.exists():
+            shutil.copytree(env, data / ce / "lmdb" / env.name)
+    for sub in ("help", "metadata/identity", "metadata/bbs", "messaging", "locale", "meta"):
+        if (src / sub).exists():
+            shutil.copytree(src / sub, data / sub, ignore=shutil.ignore_patterns("_pre_*"))
+    shutil.copytree(ctx.wt / "dottalkpp" / "bin", root / "bin")
+    script = root / "demo_card.dts"
+    script.write_text("\n".join(DEMO_SCRIPT) + "\n", encoding="ascii")
+    rc = run([str(root / "bin" / "dottalkpp.exe"), "--script", str(script)], data, log,
+             d / "demo_out.txt")
+    out = (d / "demo_out.txt").read_text(encoding="utf-8", errors="replace")
+    steps, bad = {}, []
+    for name, pat, floor in DEMO_EXPECT:
+        m = re.search(pat, out, re.M)
+        got = m.group(0).strip() if m else None
+        val = m.group(1) if (m and m.groups()) else None
+        ok = m is not None and (floor is None or int(val) >= floor)
+        steps[name] = {"ok": ok, "actual": got, "value": val}
+        log.append(f"  {name}: {'ok' if ok else 'DIFF'}  {got}")
+        if not ok:
+            bad.append(name)
+    sqlcmd = shutil.which("sqlcmd")
+    if sqlcmd:
+        q = ("SET NOCOUNT ON; SELECT SUM(j.Debit), SUM(j.Credit) FROM OPENQUERY(CASCADE_X64, "
+             "'SELECT Debit, Credit FROM CASCADE_GL_Journal') j; SELECT COUNT(*) FROM "
+             "OPENQUERY(CASCADE_X64, 'SELECT * FROM CASCADE_v_Trial_Balance') t;")
+        run([sqlcmd, "-S", ".", "-E", "-C", "-l", "15", "-W", "-h", "-1", "-s", "|", "-Q", q],
+            ctx.wt, log, d / "odbc_out.txt")
+        o = (d / "odbc_out.txt").read_text(encoding="utf-8", errors="replace").split()
+        c_ok = len(o) >= 2 and o[0] == "14794.750000|14794.750000" and o[1] == "12"
+        steps["C1 trial balance"] = {"ok": c_ok, "actual": " ".join(o[:2])}
+        log.append(f"  C1 trial balance: {'ok' if c_ok else 'DIFF'}  {' '.join(o[:2])}")
+        if not c_ok:
+            bad.append("C1 trial balance")
+    else:
+        steps["C1 trial balance"] = {"ok": None, "actual": "sqlcmd not found; not run"}
+    return ("PASS" if rc == 0 and not bad else "FAIL"), {"exe_exit": rc, "steps": steps,
+                                                         "diffs": bad, "demo_out": str(root)}
+
+
+def st_site(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
+    """Website traceability and build, on a site WORKTREE (never the shared site checkout).
+
+    Recorded 2026-12-13 PT (run 2). --site-root names a separate git worktree of
+    x64base-site. Steps: the card/menu trace check (report mode: UNMATCHED is listed, not
+    failed), the section-matrix re-derive against this engine tree, and `npm run build`.
+    Staging the downloads (stage_assembled_manual_to_site.py) and /AI/ (stage_public.py)
+    are run by hand before this stage; publishing is never part of it.
+    """
+    if not ctx.site_root:
+        log.append("  --site-root not given (a worktree of x64base-site)")
+        return "NOT_RECORDED", {"todo": "pass --site-root <site worktree>"}
+    site = Path(ctx.site_root)
+    rc_t = run([ctx.py, "tools/fullstack_docs/website_trace_check.py", "--site-root", str(site),
+                "--json", str(d / "website_trace.json")], ctx.wt, log, d / "website_trace.txt")
+    trace = json.loads((d / "website_trace.json").read_text(encoding="utf-8")) if rc_t == 0 else {}
+    unmatched = [f"{r['source']} {r['href']}" for r in trace.get("rows", [])
+                 if r["status"] == "UNMATCHED"]
+    rc_m = run(["node", "scripts/derive-section-matrix-authority.mjs", "--engine", str(ctx.wt)],
+               site, log, d / "derive_section_matrix.txt")
+    npm = "npm.cmd" if os.name == "nt" else "npm"
+    rc_b = run([npm, "run", "build"], site, log, d / "site_build.txt")
+    for u in unmatched:
+        log.append(f"  UNMATCHED {u}")
+    ok = rc_t == 0 and rc_m == 0 and rc_b == 0
+    return ("PASS" if ok else "FAIL"), {"trace_exit": rc_t, "trace_counts": trace.get("counts"),
+                                        "unmatched": unmatched, "derive_exit": rc_m,
+                                        "build_exit": rc_b}
+
+
 def st_mdo(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
     rc = run([ctx.py, "tools/manualgen/assemble_manual.py", "--out-dir", str(d / "assembled")],
              ctx.wt, log, d / "assemble.txt")
@@ -327,10 +548,10 @@ HANDLERS = {
     "verify": st_verify,
     "specs": st_specs,
     "mdo": st_mdo,
-    "build": not_recorded("manual/publication build after MDO assembly"),
+    "build": st_build,
     "glossary": st_glossary,
-    "site": not_recorded("website cards and menu traceability (x64base-site)"),
-    "demo": not_recorded("hello-world demo"),
+    "site": st_site,
+    "demo": st_demo,
 }
 
 
@@ -343,6 +564,16 @@ def main() -> int:
     ap.add_argument("--run-id", default=_dt.datetime.now().strftime("%Y%m%d-%H%M%S"))
     ap.add_argument("--python", default="")
     ap.add_argument("--specs", default="", help="comma list for the specs stage (default: the index and DTSCHEMA set)")
+    ap.add_argument("--build-out", default="", help="build stage output root, outside any repo "
+                    "(default: <worktree parent>/_fullstack_run_out)")
+    ap.add_argument("--site-manifest", default="", help="the site's DEVELOPER_MANUAL_LATEST.json "
+                    "to compare the public build with (report only)")
+    ap.add_argument("--demo-source", default="", help="data root the demo card runs on; "
+                    "copied, never written")
+    ap.add_argument("--demo-out", default="", help="demo copy root, outside any repo "
+                    "(default: <worktree parent>/_fullstack_run_out/demo)")
+    ap.add_argument("--site-root", default="", help="site stage: a git worktree of x64base-site, "
+                    "never the shared checkout")
     a = ap.parse_args()
     ctx = Ctx(a)
     wanted = [s.strip() for s in a.stages.split(",") if s.strip()]
