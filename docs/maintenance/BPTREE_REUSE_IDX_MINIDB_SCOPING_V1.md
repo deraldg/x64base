@@ -544,3 +544,7 @@ would need a new container or posture version, and M-B waits for benchmarks.
   and RELJOIN, RELSCOPE2 FAIL (cloud fixtures), the same verdicts as before
   the change. Curated suite 24 of 39, same failing list. ctest all pass but
   dottalkpp_demo_erp_tour (Cascade LMDB envs absent in a cloud clone).
+- Owner card (2026-12-14 PT, "Accept it as DESC"): SET ORDER now takes
+  DESCENDING and ASCENDING as DESC and ASC (src/cli/cmd_setorder.cpp; INDEX ON
+  and LIST LMDB already took DESCENDING). CNX_SKIPORDER K8/K9 grade it: GO TOP
+  after SET ORDER TAG AMT DESCENDING lands on 4 (was 6, ascending).
