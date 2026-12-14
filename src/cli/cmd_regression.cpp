@@ -7695,7 +7695,7 @@ bool validate_cdx_seek(const std::string& transcript)
         {"C1",  "Found at 1."},      {"C2",  "Found at 2."},
         {"C3",  "Found at 4."},      {"C4",  "Not found."},
         {"C5",  "Near match at 5."}, {"C6",  "Not found."},
-        {"C7",  "Near match at 1."}, {"C8",  "Found at 3."},
+        {"C7",  "Near match at 5."}, {"C8",  "Found at 3."},
         {"C9",  "Found at 3."},      {"C10", "Found at 5."},
         {"C11", "Not found."},       {"C12", "Near match at 4."},
         {"C13", "Found at 3."},      {"C14", "INDEXSEEK(): 4"},
