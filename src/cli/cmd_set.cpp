@@ -138,7 +138,6 @@
 #include "xindex/index_engine.hpp"   // SET INDEXENGINE (B+tree reuse step 3)
 #if DOTTALK_HAS_XINDEX
 #include "xindex/attach.hpp"           // B-j: the current area's engine + pin
-#include "cnx/cnx_backend.hpp"
 #endif
 
 #include <algorithm>
@@ -1705,10 +1704,12 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
             // current area runs. One line, only when the area has a CNX order.
             try {
                 if (auto* im = xindex::manager_if_attached(A)) {
-                    if (auto* cnx = dynamic_cast<const xindex::CnxBackend*>(im->backend())) {
+                    const auto* be = im->backend();
+                    const std::string eng = be ? be->engineName() : std::string{};
+                    if (!eng.empty()) {
                         cli::cmdout::print_line(
-                            std::string("INDEXENGINE AREA: ") + cnx->engineName()
-                            + (cnx->enginePinned() ? " (pinned by WORKSPACE LOAD)" : ""));
+                            "INDEXENGINE AREA: " + eng
+                            + (be->enginePinned() ? " (pinned by WORKSPACE LOAD)" : ""));
                     }
                 }
             } catch (...) {}

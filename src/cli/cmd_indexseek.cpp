@@ -19,7 +19,7 @@
 // - TAG <file.cdx|path\file.cdx|file.cdx.d>: open that CDX/LMDB container and use the
 //   requested/current tag when possible.
 // - Active CNX order (2026-12-08): keyed lookup over the CNX permutation on live
-//   field values (CnxBackend::lowerBoundLive); the active tag only.
+//   field values (IIndexBackend::walkValue); the active tag only.
 // - Legacy INX fallback remains supported ("1INX" / "2INX").
 //
 // Output:
@@ -83,7 +83,7 @@
 #include "xbase.hpp"
 #include "xindex/index_manager.hpp"
 #include "xindex/attach.hpp"
-#include "cnx/cnx_backend.hpp"   // keyed lookup on a keyless CNX order (2026-12-08)
+#include "xindex/index_backend.hpp" // walkValue: the keyed lookup, any backend
 #include "xindex/null_key.hpp"   // AIF-169 P4: a NULL row never matches
 #include "cli/inx_null.hpp"       // AIF-169: NULL class byte on nullable INX keys
 #include "cli/path_resolver.hpp"
@@ -540,6 +540,35 @@ static bool indexseek_via_cdx(xbase::DbArea& A,
         return false;
     }
 
+    // Keyed first (2026-12-14 PT, section 14): the backend's exact lookup,
+    // confirmed against the live field. A deleted or unconfirmed landing, or
+    // a backend that cannot walk, leaves it to the linear walk below.
+    // Ascending only: the lookup lands on a duplicate's lowest recno, which
+    // is the one an ascending walk meets first; a descending walk meets the
+    // highest, and INDEXSEEK keeps answering that.
+    const xindex::IIndexBackend* be = orderstate::isAscending(A) ? im.backend() : nullptr;
+    if (be) {
+        std::uint64_t hit = 0;
+        const auto w = be->walkValue(needleU, false, [&](xindex::RecNo r) {
+            const std::uint64_t rn = static_cast<std::uint64_t>(r);
+            if (rn == 0 || rn > A.recCount64()) return false;
+            try {
+                if (!A.gotoRec64(rn) || !A.readCurrent()) return false;
+                if (A.isDeleted()) return true;
+                if (field_value_matches(A, fld, needleU)) hit = rn;
+            } catch (...) {
+            }
+            return false;
+        });
+        if (w == xindex::IIndexBackend::ValueWalk::Walked && hit != 0) {
+            out_recno = hit;
+            return true;
+        }
+        if (w == xindex::IIndexBackend::ValueWalk::Absent && !soft) {
+            return false;   // no key carries the value: same answer as the walk
+        }
+    }
+
     auto cur = im.scan(xindex::Key{}, xindex::Key{});
     if (!cur) return false;
 
@@ -615,14 +644,14 @@ static bool indexseek_via_cnx(xbase::DbArea& A,
     if (fld <= 0) return false;
 
     auto& im = xindex::ensure_manager(A);
-    const auto* cnx = dynamic_cast<const xindex::CnxBackend*>(im.backend());
-    if (!cnx || upper_copy(cnx->activeTag()) != tagU) return false;
+    const xindex::IIndexBackend* be = im.backend();
+    if (!be || upper_copy(im.activeTag()) != tagU) return false;
 
     const std::string needleU = norm_seek_text(strip_outer_quotes(value));
-    // walkFrom: tree-direct under BPTREE (2026-12-13), flat permutation under
+    // walkValue: tree-direct under BPTREE (2026-12-13), flat permutation under
     // SORTED; the walk below is the same either way.
     bool hit = false;
-    const bool walked = cnx->walkFrom(needleU, false, [&](xindex::RecNo r) {
+    const bool walked = be->walkValue(needleU, false, [&](xindex::RecNo r) {
         answered = true;   // the keyed route owns the answer from here, hit or miss
         const std::uint64_t rn = static_cast<std::uint64_t>(r);
         if (rn == 0 || rn > A.recCount64()) return false;
@@ -637,7 +666,7 @@ static bool indexseek_via_cnx(xbase::DbArea& A,
         } catch (...) {
             return false;
         }
-    });
+    }) == xindex::IIndexBackend::ValueWalk::Walked;
     if (!walked) return false;
     answered = true;
     if (hit) return true;

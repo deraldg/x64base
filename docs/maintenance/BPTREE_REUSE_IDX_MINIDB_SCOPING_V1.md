@@ -471,3 +471,76 @@ would need a new container or posture version, and M-B waits for benchmarks.
 - Checks, both engines: CNXSEEKTREE, CNX_SEEK, CNXENGINE, CNX_VDISK,
   CNX_ADDTAG, CNX_RAMLOAD, IDXORACLE, INDEXBENCH, DTSCHEMA_ENGINE PASS; curated
   suite 24 of 39, the same failing list as the binary before the change.
+
+## 14. SEEK through the backend interface (2026-12-14 PT; owner "gold standard", option b)
+
+- Layering audit (same day): the commands outside src/xindex that cast to a
+  concrete backend were cmd_seek (CdxBackend::seekRecnoUserKey and
+  CnxBackend::walkFrom), cmd_indexseek (CnxBackend::walkFrom), cmd_set and
+  cmd_workspace (CnxBackend::engineName/enginePinned, added by B-j).
+  order_iterator and order_nav were not touched by any B+tree PR.
+- `IIndexBackend::walkValue(value, backward, visit)` is the one neutral keyed
+  lookup. It answers Walked (visited from the value's place), Absent (the
+  backend knows no entry carries the value) or Unsupported (the default; the
+  caller falls back). CnxBackend's override is walkFrom; CdxBackend's wraps
+  its exact LMDB lookup (forward only: an exact hit is visited once, "not
+  found" is Absent, anything else Unsupported). `engineName()` and
+  `enginePinned()` moved onto the interface too (empty / false for a
+  one-engine backend), so SET INDEXENGINE and WORKSPACE SAVE need no cast.
+- cmd_seek now has one route for CDX and CNX (seek_via_active_order):
+  keyed walk, then "absent with SET NEAR OFF" as the answer, then the linear
+  walk of the order through IIndexBackend::scan that CDX always used. Behaviour
+  change, CNX only: when its keyed walk cannot vouch for an answer, the
+  fallback is now that ordered walk (with SET NEAR) instead of a table scan.
+  INDEXSEEK under CDX tries the keyed lookup first, ascending only (a
+  descending walk meets a duplicate's highest recno, and INDEXSEEK keeps
+  answering that), then its linear walk as before.
+- Spec CDXSEEK (CdxSeekV1, array 145), the first CDX SEEK spec: seventeen
+  answers recorded on the binary BEFORE the change and required unchanged.
+  Mutation-checked: treating Absent as the answer with SET NEAR on turns C5
+  and C12 red.
+- Linux g++ 13 cloud, both engines (DOTTALK_INDEX_ENGINE=SORTED and BPTREE):
+  CDXSEEK, CNXSEEKTREE, CNX_SEEK, CNXENGINE, CNX_VDISK, CNX_ADDTAG,
+  CNX_RAMLOAD, IDXORACLE, INDEXBENCH, DTSCHEMA_ENGINE, DTSCHEMA_WRITE PASS.
+  INDEX_X64, NULL_INDEX, NULL_INX and the three SQLSEL_*_SEEK specs give the
+  same verdicts as the binary before the change. Curated suite 24 of 39, same
+  failing list. Full build clean; ctest all pass but dottalkpp_demo_erp_tour,
+  which needs the Cascade LMDB envs a cloud clone does not have.
+- Still CNX-specific on purpose: cmd_indexbench (a CNX engine benchmark) and
+  the B-j pin call (IndexManager::pinCnxEngine).
+
+## 15. SKIP follows the index's own order (2026-12-14 PT; owner "gold standard", option c)
+
+- Found during the section 14 audit. With SET DELETED OFF, SKIP / GO TOP /
+  GO BOTTOM under a CNX order step through order_nav's record cache
+  (include/cli/order_nav.hpp, cnx_cache_build), and ERSATZ TOP / BOTTOM and
+  relations through DbTupleStream (src/cli/db_tuple_stream.cpp). Both rebuilt
+  the order themselves: rescan the table, sort the keys AS TEXT
+  (build_cnx_recnos_from_db). A numeric, negative or date tag stepped in an
+  order the index did not have; DbTupleStream also ignored DESC; and the cache
+  was keyed only on RECCOUNT(), so a REPLACE left it stale. SET DELETED ON
+  takes logical_nav and was already right.
+- Fix: both take the order LIST walks, `order_collect_recnos_asc` (the CNX
+  permutation through the backend, brought up to date from the session tree
+  under BPTREE), reversed for DESC in the stream: the same source the CDX
+  cache already used. `build_cnx_recnos_from_db` is removed (no callers). The
+  cache (CNX and CDX) is also keyed on `IndexManager::orderGeneration()`,
+  which every index insert / replace / delete snapshot and every backend close
+  moves. No src/xbase change.
+- Spec CNX_SKIPORDER (CnxSkipOrderV1, array 146), disk sandbox, KSS under
+  SORTED and KST under BPTREE: six exact walks per table. Before the fix every
+  walk was wrong on both engines (GO TOP + SKIP: 5 6 1 4, then "at end";
+  correct: 5 2 3 1 4 6). Mutation-checked: dropping the generation from the
+  cache key turns the after-REPLACE walk red (6, then at end).
+- Also found: SET ORDER ignores the word DESCENDING (it takes DESC, DESCEND or
+  --desc) and stays ascending without a word. CNXSEEKTREE C7 and CDXSEEK C7
+  used DESCENDING, so their "descending" case graded an ascending near; both
+  now use DESC and expect near 5, the answer every binary since gives. Whether
+  SET ORDER should accept or refuse DESCENDING is left for the owner.
+- Linux g++ 13 cloud: CNX_SKIPORDER, CNXSEEKTREE, CNX_SEEK, CNXENGINE,
+  CNX_VDISK, CNX_ADDTAG, CNX_RAMLOAD, CDXSEEK, IDXORACLE, INDEXBENCH,
+  DTSCHEMA_ENGINE, EOF_SEMANTICS, SCOPE_NAV PASS under both engines;
+  NAV_NATURAL, RELSAVE, SQLSEL_ORDERBY, INDEX_X64, NULL_INDEX, NULL_INX PASS
+  and RELJOIN, RELSCOPE2 FAIL (cloud fixtures), the same verdicts as before
+  the change. Curated suite 24 of 39, same failing list. ctest all pass but
+  dottalkpp_demo_erp_tour (Cascade LMDB envs absent in a cloud clone).

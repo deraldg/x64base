@@ -77,6 +77,7 @@ IndexManager::~IndexManager() {
 }
 
 void IndexManager::close() noexcept {
+    ++edits_;   // the order a cache saw is gone with this backend
     if (backend_) {
         backend_->close();
         backend_.reset();
@@ -772,6 +773,7 @@ IndexManager::capture_delete_snapshot_for_current_record() const
 
 bool IndexManager::apply_delete_snapshot(const DeleteSnapshot& snap, RecNo rec)
 {
+    ++edits_;
     if (!backend_) return false;
     if (snap.empty()) return false;
 
@@ -820,6 +822,7 @@ bool IndexManager::apply_replace_snapshot(const DeleteSnapshot& before,
                                           const DeleteSnapshot& after,
                                           RecNo rec)
 {
+    ++edits_;
     // No backend means there is no index to maintain, so the index is
     // vacuously consistent -- that is success, not failure.
     //
@@ -945,6 +948,7 @@ bool IndexManager::apply_replace_snapshot(const DeleteSnapshot& before,
 bool IndexManager::apply_insert_snapshot(const DeleteSnapshot& snap,
                                          RecNo rec)
 {
+    ++edits_;
     if (!backend_) {
         if (index_trace_enabled_()) {
             std::cout << "[INDEX TRACE] apply_insert rec=" << rec

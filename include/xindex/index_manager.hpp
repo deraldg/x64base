@@ -147,6 +147,14 @@ public:
                                 RecNo rec);
     bool apply_insert_snapshot(const DeleteSnapshot& snap, RecNo rec);
 
+    // Order generation (2026-12-14 PT, scoping doc section 15): counts every
+    // index mutation through this manager (insert, replace, delete snapshot)
+    // and every backend close/reopen. A cache of the order's record list
+    // (order_nav's SKIP cache) is current only while this has not moved;
+    // REPLACE changes the order without changing RECCOUNT(), so the record
+    // count alone cannot tell.
+    std::uint64_t orderGeneration() const noexcept { return edits_; }
+
     // ---- Bulk write batching (CDX only) -----------------------------------
     // Batches per-row erase/upsert index writes into one LMDB transaction for a
     // bulk DELETE/RECALL. No-op / false for non-CDX backends (they keep their
@@ -221,6 +229,7 @@ private:
     std::string tag_upper_{};
     std::string pin_path_{};        // B-j: container the engine pin is for
     int         pin_engine_{-1};    // B-j: -1 none, 0 SORTED, 1 BPTREE
+    std::uint64_t edits_{0};        // orderGeneration()
 
     void apply_engine_pin_();
     static std::string to_upper_copy_ascii_(std::string s);
