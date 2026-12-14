@@ -117,7 +117,7 @@ public:
     // first use). Under SORTED walkAll reads the permutation as before and
     // walkAfter is Unsupported (the caller's walk is unchanged).
     ValueWalk walkAll(bool backward, const std::function<bool(RecNo)>& visit) const override;
-    ValueWalk walkAfter(RecNo from, bool backward,
+    ValueWalk walkAfter(RecNo from, const Key& fromKey, bool backward,
                         const std::function<bool(RecNo)>& visit) const override;
     std::size_t entryCount() const;
     RecNo recnoAt(std::size_t pos) const;   // 0 when pos is out of range

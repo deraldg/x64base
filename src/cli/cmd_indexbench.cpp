@@ -465,7 +465,7 @@ bool time_engine(IndexEngine eng, const std::string& dbf, const std::string& cnx
                 const auto from = static_cast<xindex::RecNo>(pick(live));
                 xindex::RecNo next = 0;
                 auto t = Clock::now();
-                auto w = be.walkAfter(from, false, [&](xindex::RecNo r) { next = r; return false; });
+                auto w = be.walkAfter(from, xindex::Key{}, false, [&](xindex::RecNo r) { next = r; return false; });
                 if (w != xindex::IIndexBackend::ValueWalk::Walked) {
                     bool seen = false;
                     (void)be.walkAll(false, [&](xindex::RecNo r) {

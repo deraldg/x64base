@@ -48,6 +48,10 @@ bool CdxBackend::stepOrdered(const Key&, RecNo, bool, int, RecNo& outRec, bool& 
     out_located = false;
     return false;
 }
+IIndexBackend::ValueWalk CdxBackend::walkAfter(RecNo, const Key&, bool,
+                                               const std::function<bool(RecNo)>&) const {
+    return ValueWalk::Unsupported;
+}
 bool CdxBackend::beginBulk(std::string* err) { if (err) *err = "LMDB not available in this build"; return false; }
 bool CdxBackend::commitBulk(std::string*) { return true; }
 void CdxBackend::abortBulk() noexcept {}
@@ -1013,6 +1017,74 @@ bool CdxBackend::stepOrdered(const Key& baseKey, RecNo fromRec, bool forward, in
         if (cur) mdb_cursor_close(cur);
         if (txn) mdb_txn_abort(txn);
         return false;
+    }
+}
+
+IIndexBackend::ValueWalk CdxBackend::walkAfter(RecNo from, const Key& fromKey, bool backward,
+                                               const std::function<bool(RecNo)>& visit) const {
+    if (!env_ || tag_upper_.empty() || fromKey.empty() || from == 0) return ValueWalk::Unsupported;
+
+    MDB_txn* txn = nullptr;
+    MDB_cursor* cur = nullptr;
+    try {
+        txn = ensure_ro_txn_();
+
+        MDB_dbi dbi = 0;
+        unsigned int flags = 0;
+        std::string err;
+        if (!open_dbi_for_tag_(txn, tag_upper_, dbi, flags, err)) {
+            mdb_txn_abort(txn);
+            return ValueWalk::Unsupported;
+        }
+        const bool composite = (flags & MDB_DUPSORT) == 0;
+        throw_on_mdb_err_(mdb_cursor_open(txn, dbi, &cur), "mdb_cursor_open(walkAfter)");
+
+        unsigned char rec8[8]{};
+        encode_recno_(static_cast<std::uint64_t>(from), rec8);
+        MDB_val k{};
+        MDB_val v{};
+        int rc;
+        // Position exactly on (fromKey, from), the same two layouts stepOrdered reads.
+        std::vector<std::uint8_t> sk(fromKey.begin(), fromKey.end());
+        if (composite) {
+            sk.insert(sk.end(), rec8, rec8 + 8);
+            k.mv_size = sk.size();
+            k.mv_data = sk.data();
+            rc = mdb_cursor_get(cur, &k, &v, MDB_SET);
+        } else {
+            k.mv_size = sk.size();
+            k.mv_data = sk.data();
+            v.mv_size = 8;
+            v.mv_data = rec8;
+            rc = mdb_cursor_get(cur, &k, &v, MDB_GET_BOTH);
+        }
+        if (rc == MDB_NOTFOUND) {
+            mdb_cursor_close(cur);
+            mdb_txn_abort(txn);
+            return ValueWalk::Unsupported;   // not in the index: the caller falls back
+        }
+        throw_on_mdb_err_(rc, "mdb_cursor_get(walkAfter position)");
+
+        for (;;) {
+            rc = mdb_cursor_get(cur, &k, &v, backward ? MDB_PREV : MDB_NEXT);
+            if (rc == MDB_NOTFOUND) break;   // order boundary
+            throw_on_mdb_err_(rc, "mdb_cursor_get(walkAfter move)");
+            std::uint64_t r = 0;
+            if (!decode_recno_local(v.mv_data, v.mv_size, r)) {
+                if (!(composite && k.mv_size >= 8 &&
+                      decode_recno_local(static_cast<const unsigned char*>(k.mv_data) + (k.mv_size - 8), 8, r))) {
+                    break;   // undecodable entry: stop, as stepOrdered does
+                }
+            }
+            if (!visit(static_cast<RecNo>(r))) break;
+        }
+        mdb_cursor_close(cur);
+        mdb_txn_abort(txn);
+        return ValueWalk::Walked;
+    } catch (...) {
+        if (cur) mdb_cursor_close(cur);
+        if (txn) mdb_txn_abort(txn);
+        return ValueWalk::Unsupported;
     }
 }
 
