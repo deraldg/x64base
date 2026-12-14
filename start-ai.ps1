@@ -87,9 +87,11 @@ $ErrorActionPreference = 'Continue'
 #   $repo  derived from this script's OWN location. Never a literal: the script
 #          lives at the repo root, so the root is wherever the script is, and a
 #          clone at another path works untouched.
-#   $site  the WEBSITE tree, a separate working tree of the same git repository
-#          on branch codex/lean-sites-publish. The default is a literal because
-#          there is nothing to derive it from -- it is not under $repo.
+#   $site  the WEBSITE tree (the dev folder D:\dev\x64base-site), a separate
+#          working tree of the same git repository on the site branch
+#          claude/project-thread-s6mew5 (named in the repository role contract
+#          since PR 199). The default is a literal because there is nothing to
+#          derive it from -- it is not under $repo.
 #   $py    the interpreter for the GATEWAY. See the header: this is the SYSTEM
 #          python, not .venv312, because the gateway imports maint_server,
 #          schema_registry and crud on top of yaml, and the 312 venv carries
@@ -209,6 +211,11 @@ if (Test-Port 8770) {
 # everything else here. So :3002 is the authoritative view of the website and
 # :3000 is the same bytes through a proxy plus the AI views. For SITE work, use
 # :3002; there is nothing between you and the answer.
+#
+# PUBLISHING. A production build (npm run build, -Built, or the site's
+# publish:github-pages) replaces .next under a running `next dev`, which then
+# fails on every page. Close the :3002 window first, publish from $site, then run
+# this script again (dev -> prod rule, AI_PORTAL.md "Local Integration Rule").
 if ($Built) {
   Write-Host ("building + serving the STATIC site on :3002 in {0} (search works in this mode) ..." -f $site)
   # TWO COMMANDS, CHAINED WITH && ON PURPOSE. `npm run build` ends with
@@ -229,17 +236,17 @@ if ($Built) {
   }
 } else {
   Write-Host ("starting website (Next.js dev) on :3002 in {0} ..." -f $site)
-  # THIS WARNING IS KEPT DELIBERATELY OVERSTATED, and the header explains why at
-  # length. The no-hydration defect it describes WAS FIXED on 2026-08-16 by
-  # ws_proxy.py and verified live (436 of 493 elements, `[HMR] connected` on
-  # :3000). What remains true in dev mode on EITHER port is that SEARCH is inert,
-  # because Pagefind has no index until a build runs. The warning stays because
-  # the shape it teaches -- a page that looks perfect and does nothing, with a
-  # clean console -- cost seven rounds of debugging, and a reader who meets it
-  # again should recognise it in one line rather than five.
-  Write-Host "  WARNING: dev mode. Through :3000 the site does NOT hydrate --" -ForegroundColor Yellow
-  Write-Host "  no menus, no theme control, no counter, no search. Nothing errors." -ForegroundColor Yellow
-  Write-Host "  Use http://localhost:3002 for site work, or relaunch with -Built." -ForegroundColor Yellow
+  # The no-hydration defect this used to warn about WAS FIXED on 2026-08-16 by
+  # ws_proxy.py (436 of 493 elements, `[HMR] connected` on :3000) and re-measured
+  # 2026-12-14 (451 of 484 elements hydrated through :3000, the theme control
+  # switching, `[HMR] connected` in the console). The old warning said the site
+  # does NOT hydrate, which was no longer true; owner asked for it fixed. What
+  # stays true in dev mode on EITHER port is that SEARCH is inert (Pagefind has
+  # no index until a build runs). The second line keeps the lesson of the header
+  # in one line: a page that looks perfect and does nothing has lost its socket.
+  Write-Host "  note: dev mode. Site search is inert until a build (relaunch with -Built)." -ForegroundColor Yellow
+  Write-Host "  If menus or the theme control do nothing on :3000, look for [HMR] connected (header)." -ForegroundColor Yellow
+  Write-Host "  Before a production build or publish, close the :3002 window first." -ForegroundColor Yellow
   # npx, not a bare `next`: the binary lives in the site tree's node_modules and
   # is not on PATH. -WorkingDirectory is what makes npx find it.
   Start-Process -FilePath 'cmd.exe' `
