@@ -15,7 +15,7 @@ candidate_feeds:
 generated_at: "2026-12-07"
 spine: simplex_duplex_direction_gates   # S-impl | S-rep | D-man | WO
 site_root: x64base-site/content
-totals: {generated: 8, derived: 41, maintained: 79, maintained_current: 9, reported: 4, static: 20, total: 161, app_routes: 17}
+totals: {generated: 8, derived: 41, maintained: 80, maintained_current: 9, reported: 4, static: 20, total: 162, app_routes: 17}
 publication_check:
   runner: tools/fullstack_docs/website_matrix_check.py
   required_gates:
@@ -53,7 +53,7 @@ app_routes:
   - {path: news/announcements, class: maintained_current, generator: tools/fullstack_docs/draft_news_milestones.py, source: "site:content/news/announcements; site:content/news/milestones.json (working log)"}
   - {path: news/press-releases, class: static}
   - {path: products, class: derived, generator: "site:app/products/page.tsx (walks content/products/*.mdx at build)", source: "site:content/products"}
-  - {path: schemas, class: maintained, source: "labtalk/registries; docs/database"}
+  - {path: schemas, class: maintained, source: "labtalk/registries; labtalk/registries/test_schemas_v1.json (test and benchmark schemas, measured by tools/fullstack_docs/measure_test_schemas.py); docs/database"}
   - {path: search, class: generated, generator: "site build (pagefind index)", source: "every published page"}
 classes:
   generated:
@@ -210,6 +210,7 @@ classes:
       - docs/labtalk/education-features
       - docs/labtalk/examples
       - docs/labtalk/lessons
+      - docs/labtalk/lms-connectors
       - docs/labtalk/lms-integration-lane
       - docs/labtalk/non-profit-guide
       - docs/labtalk/overview
