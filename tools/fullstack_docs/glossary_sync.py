@@ -105,8 +105,18 @@ def rows(root: Path, rel: str):
         return [r for r in csv.DictReader(fh) if any((v or "").strip() for v in r.values())]
 
 
+def md_cell(s: str) -> str:
+    """Make text safe inside a Markdown table cell on the site.
+
+    A bare | ends the cell, and the site renders Markdown with rehype-raw, so a
+    placeholder such as <table> or <DBF_X64> in a gloss would be parsed as raw HTML
+    and swallow the rest of the page. The site's public-content guard refuses such a
+    line (found 2026-12-14 when run 2 re-emitted the index). Escape both."""
+    return s.replace("|", "\\|").replace("<", "&lt;").replace(">", "&gt;")
+
+
 def cell(r, k):
-    return (r.get(k) or "").strip().replace("|", "\\|")
+    return md_cell((r.get(k) or "").strip())
 
 
 def render(root: Path) -> str:
@@ -166,8 +176,8 @@ def render(root: Path) -> str:
             L.append("")
             L.append("| Term | Gloss | Home |")
             L.append("| --- | --- | --- |")
-        h = home.replace("|", "\\|") if home else "_(in this glossary)_"
-        g = gloss.replace("|", "\\|")
+        h = md_cell(home) if home else "_(in this glossary)_"
+        g = md_cell(gloss)
         L.append(f"| **{term}** | {g} | {h} |")
 
     coined = {term.lower() for _, term, _, _ in entries}
