@@ -1075,6 +1075,18 @@ static inline fs::path idx_root()       { return paths::get_slot(paths::Slot::IN
 static inline fs::path data_root()      { return paths::get_slot(paths::Slot::DATA); }
 static inline fs::path WORKSPACE_root()   { return paths::get_slot(paths::Slot::WORKSPACES); }
 
+// RAM-aware existence for an index container named by a posture (2026-12-14,
+// owner "yes" to the RAM-posture reattach fix). A file on the VDISK lives in
+// the in-process ramfs, which std::filesystem cannot see; asking only the OS
+// made WORKSPACE LOAD skip a RAM table's CNX without a word, so its order came
+// back only at the next SET ORDER and edits in between went unindexed.
+static bool index_file_exists(const fs::path& p) {
+    const std::string sp = p.string();
+    if (xbase::ramfs::is_virtual(sp)) return xbase::ramfs::exists(sp);
+    std::error_code ec;
+    return fs::exists(p, ec) && !ec;
+}
+
 static inline fs::path resolve_relative_to_root(const fs::path& p) {
     if (p.is_absolute()) return p;
     return fs::weakly_canonical(dbf_root() / p);
@@ -1371,8 +1383,7 @@ static bool attach_workspace_index(xbase::DbArea& A,
     fs::path ip = indexPath;
     if (!ip.is_absolute()) ip = resolve_relative_to_root(ip);
 
-    std::error_code ec;
-    if (!fs::exists(ip, ec) || ec) {
+    if (!index_file_exists(ip)) {
         err = "index file not found: " + s8(ip);
         return false;
     }
@@ -1693,7 +1704,7 @@ static bool open_into_area(int area0,
         if (index && !index->empty()) {
             fs::path ip = *index;
             if (!ip.is_absolute()) ip = resolve_relative_to_root(ip);
-            if (fs::exists(ip)) {
+            if (index_file_exists(ip)) {
                 std::string attach_err;
                 const bool attached = attach_workspace_index(A, ip, attach_err);
                 if (index_attached) *index_attached = attached;
@@ -2764,8 +2775,7 @@ static void workspace_load_from_stream(std::istream& in, const std::string& sour
         }
 
         fs::path cand = rootIdx / q;
-        std::error_code ec;
-        if (fs::exists(cand, ec) && !ec) return weak_can(cand);
+        if (index_file_exists(cand)) return weak_can(cand);
 
         return weak_can(rootDbf / q);
     };
@@ -2931,7 +2941,17 @@ static void workspace_load_from_stream(std::istream& in, const std::string& sour
             if (broke) broke_contiguity_any = true;
 
             std::string err;
-            bool ok = open_into_area(slot, dbf_resolved, indexPath, &err);
+            bool index_attached = false;
+            std::string index_error;
+            bool ok = open_into_area(slot, dbf_resolved, indexPath, &err,
+                                     &index_attached, &index_error);
+            // A posture that names an index which did not attach says so: a
+            // table opened without its order is not "restored".
+            if (ok && indexPath.has_value() && !index_attached) {
+                std::cout << "  ! AREA " << n << " (slot " << slot << "): index not attached ("
+                          << (index_error.empty() ? std::string("unknown reason") : index_error)
+                          << ")\n";
+            }
             if (!ok) {
                 // Report the KEY the user's file says AND the slot it was
                 // tried at. Reporting only one of them makes a load failure
