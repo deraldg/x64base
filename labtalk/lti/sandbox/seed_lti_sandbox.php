@@ -2,7 +2,7 @@
 // @dottalk.file v1
 // subsystem: labtalk.lti
 // layer: helper
-// owns: idempotent seed of the local Moodle LTI sandbox (course LTI101, one teacher, two students)
+// owns: idempotent seed of the local Moodle LTI sandbox (course LTI101, two teachers, two students)
 // project: project.labtalk.lms
 // lane: AIF-194
 // owner: member.derald
@@ -12,7 +12,11 @@
 // --check reports what exists and changes nothing.
 // Test users get random passwords that are not printed or stored: the sandbox
 // signs in as them through LTI launches (later slices) or the admin's
-// "log in as", never with a password.
+// "log in as", never with a password. The one exception is lti_owner, the
+// owner's own teacher account (AIF-194 L4, owner 2026-12-13 "I could become a
+// teacher too"): --owner-pass-file names a file the shell side generated and
+// keeps in the sandbox state folder (owner.pass); its password is set from
+// that file on every seed, so the file stays the truth. Never printed.
 define('CLI_SCRIPT', true);
 require('/var/www/html/config.php');
 require_once($CFG->dirroot . '/user/lib.php');
@@ -20,9 +24,15 @@ require_once($CFG->dirroot . '/course/lib.php');
 require_once($CFG->libdir . '/enrollib.php');
 
 $check = in_array('--check', $argv ?? [], true);
+$ownerpass = null;
+$at = array_search('--owner-pass-file', $argv ?? [], true);
+if ($at !== false && isset($argv[$at + 1]) && is_readable($argv[$at + 1])) {
+    $ownerpass = trim(file_get_contents($argv[$at + 1]));
+}
 
 $people = [
     ['lti_teacher',  'Tess',  'Teacher', 'editingteacher'],
+    ['lti_owner',    'Owner', 'Teacher', 'editingteacher'],
     ['lti_student1', 'Sam',   'Student', 'student'],
     ['lti_student2', 'Sasha', 'Student', 'student'],
 ];
@@ -64,6 +74,10 @@ foreach ($people as [$username, $first, $last, $role]) {
         out("user $username created (id $id)");
     } else {
         out($u ? "user $username present (id {$u->id})" : "user $username MISSING");
+    }
+    if ($u && !$check && $username === 'lti_owner' && $ownerpass) {
+        update_internal_user_password($u, $ownerpass);
+        out("  password for lti_owner set from the owner password file");
     }
     if ($u && $course) {
         $ctx = context_course::instance($course->id);

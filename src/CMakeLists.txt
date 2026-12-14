@@ -207,6 +207,7 @@ if (NOT DOTTALK_HAS_XINDEX)
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_buildlmdb.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_cdx.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_cnx.cpp"
+    "${CMAKE_SOURCE_DIR}/src/cli/cmd_indexbench.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_descend.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_index.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_indexseek.cpp"
@@ -822,6 +823,37 @@ if (BUILD_TESTING)
   target_compile_features(dottalkpp_format_codec_cnx_test PRIVATE cxx_std_20)
   add_test(NAME dottalkpp_format_codec_cnx_test
            COMMAND dottalkpp_format_codec_cnx_test)
+
+  # The local index stub, SCX and SIX (endian/local-index).
+  add_executable(dottalkpp_format_codec_local_index_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_format_codec_local_index.cpp)
+  target_include_directories(dottalkpp_format_codec_local_index_test PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_compile_features(dottalkpp_format_codec_local_index_test PRIVATE cxx_std_20)
+  add_test(NAME dottalkpp_format_codec_local_index_test
+           COMMAND dottalkpp_format_codec_local_index_test)
+
+  # The XIDX save file of the map-backed B+tree backend (endian/bptree-xidx).
+  # The backend source is compiled in: it has no library of its own.
+  add_executable(dottalkpp_bptree_xidx_bytes_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_bptree_xidx_bytes.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xindex/bptree_backend.cpp)
+  target_include_directories(dottalkpp_bptree_xidx_bytes_test PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_compile_features(dottalkpp_bptree_xidx_bytes_test PRIVATE cxx_std_20)
+  add_test(NAME dottalkpp_bptree_xidx_bytes_test
+           COMMAND dottalkpp_bptree_xidx_bytes_test)
+
+  # The in-memory B+tree (include/xindex/bptree.hpp) against a std::set oracle:
+  # random inserts/erases, separator-key erase, merge/borrow, BPT2 round trip,
+  # BPT1 read, damaged-stream refusal. Header-only, no library needed.
+  add_executable(dottalkpp_bptree_oracle_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_bptree_oracle.cpp)
+  target_include_directories(dottalkpp_bptree_oracle_test PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_compile_features(dottalkpp_bptree_oracle_test PRIVATE cxx_std_20)
+  add_test(NAME dottalkpp_bptree_oracle_test
+           COMMAND dottalkpp_bptree_oracle_test)
 
   find_package(Python3 COMPONENTS Interpreter REQUIRED)
   add_test(NAME dottalkpp_format_spec_drift_test

@@ -18,7 +18,6 @@
 #if DOTTALK_HAS_XINDEX
 #include "xindex/index_manager.hpp"
 #include "xindex/attach.hpp"
-#include "cnx/cnx_backend.hpp"
 #endif
 
 #include <algorithm>
@@ -113,34 +112,30 @@ bool order_collect_recnos_asc(xbase::DbArea& area,
             (void)im.setTag(spec.tag, &err2);
         }
 
-        auto* cnx = dynamic_cast<xindex::CnxBackend*>(im.backend());
-        if (!cnx) {
+        // The index walks itself (IIndexBackend::walkAll, scoping doc section
+        // 16): the CNX permutation, or the session tree under BPTREE. No cast
+        // to the concrete backend.
+        const xindex::IIndexBackend* be = im.backend();
+        if (!be) {
             if (out_err) *out_err = "CNX backend not active";
             return false;
         }
-
-        if (!cnx->selectTag(spec.tag)) {
+        if (textio::up(im.activeTag()) != textio::up(spec.tag)) {
             if (out_err) *out_err = "CNX tag not found: " + spec.tag;
             return false;
         }
 
-        const xindex::CnxDocument& doc = cnx->document();
-        const xindex::CnxTag* active = doc.activeTag();
-
-        if (!active) {
-            if (out_err) *out_err = "CNX has no active tag after selection";
+        const auto w = be->walkAll(false, [&](xindex::RecNo r) {
+            out.push_back(static_cast<uint64_t>(r));
+            return true;
+        });
+        if (w != xindex::IIndexBackend::ValueWalk::Walked) {
+            if (out_err) *out_err = "CNX order could not be walked";
             return false;
         }
-
-        const auto& entries = active->payload().entries();
-        if (entries.empty()) {
+        if (out.empty()) {
             if (out_err) *out_err = "CNX payload empty after backend extraction";
             return false;
-        }
-
-        out.reserve(entries.size());
-        for (const auto& e : entries) {
-            out.push_back(static_cast<uint64_t>(e.recno));
         }
         return true;
     }
@@ -230,6 +225,37 @@ bool order_collect_recnos_asc(xbase::DbArea& area,
 #endif
 }
 
+bool order_stream_after(xbase::DbArea& area,
+                        std::uint64_t from_recno,
+                        bool reverse,
+                        const std::function<bool(uint64_t recno)>& visitor)
+{
+#if DOTTALK_HAS_XINDEX
+    // The backend's own walk, when the manager holds exactly the active order.
+    if (!orderstate::isNaturalOrder(area)) {
+        if (const auto* im = xindex::manager_if_attached(area)) {
+            const xindex::IIndexBackend* be = im->backend();
+            if (be && im->containerPath() == orderstate::orderName(area) &&
+                textio::up(im->activeTag()) == textio::up(orderstate::activeTag(area))) {
+                const bool walkForward = (orderstate::isAscending(area) != reverse);
+                const auto w = be->walkAfter(static_cast<xindex::RecNo>(from_recno), !walkForward,
+                    [&](xindex::RecNo r) { return visitor(static_cast<uint64_t>(r)); });
+                if (w == xindex::IIndexBackend::ValueWalk::Walked) return true;
+            }
+        }
+    }
+#endif
+    // Stream from the start and skip until past from_recno.
+    bool seen = false;
+    return order_stream_display(area, reverse, [&](uint64_t rn) -> bool {
+        if (!seen) {
+            if (rn == from_recno) seen = true;
+            return true;
+        }
+        return visitor(rn);
+    });
+}
+
 bool order_stream_display(xbase::DbArea& area,
                           bool reverse,
                           const std::function<bool(uint64_t recno)>& visitor,
@@ -311,38 +337,32 @@ bool order_stream_display(xbase::DbArea& area,
             (void)im.setTag(spec.tag, &err2);
         }
 
-        auto* cnx = dynamic_cast<xindex::CnxBackend*>(im.backend());
-        if (!cnx) {
+        // IIndexBackend::walkAll (section 16), in display direction.
+        const xindex::IIndexBackend* be = im.backend();
+        if (!be) {
             if (out_err) *out_err = "CNX backend not active";
             return false;
         }
-        if (!cnx->selectTag(spec.tag)) {
+        if (textio::up(im.activeTag()) != textio::up(spec.tag)) {
             if (out_err) *out_err = "CNX tag not found: " + spec.tag;
             return false;
         }
 
-        const xindex::CnxDocument& doc = cnx->document();
-        const xindex::CnxTag* active = doc.activeTag();
-        if (!active) {
-            if (out_err) *out_err = "CNX has no active tag after selection";
+        // Probe for one entry first (O(1)), so the walk below can hand the
+        // caller's visitor straight to the backend: wrapping it in a counting
+        // lambda doubled the per-entry cost of every SKIP under SORTED
+        // (measured 2026-12-14, 50k rows).
+        bool any = false;
+        const auto w0 = be->walkAll(false, [&](xindex::RecNo) { any = true; return false; });
+        if (w0 != xindex::IIndexBackend::ValueWalk::Walked) {
+            if (out_err) *out_err = "CNX order could not be walked";
             return false;
         }
-
-        const auto& entries = active->payload().entries();
-        if (entries.empty()) {
+        if (!any) {
             if (out_err) *out_err = "CNX payload empty after backend extraction";
             return false;
         }
-
-        if (walkForward) {
-            for (const auto& e : entries) {
-                if (!visitor(static_cast<uint64_t>(e.recno))) break;
-            }
-        } else {
-            for (auto it = entries.rbegin(); it != entries.rend(); ++it) {
-                if (!visitor(static_cast<uint64_t>(it->recno))) break;
-            }
-        }
+        (void)be->walkAll(!walkForward, visitor);
         return true;
     }
 

@@ -11,10 +11,14 @@
                              platform for a 1-point grade column (slice L3)
   POST     /lti/complete     a learner's "I finished this": a completion score is
                              queued in the LMS outbox and delivered over AGS (L3)
+  POST     /lti/progress     an instructor's "Class progress": the course roster
+                             fetched live over NRPS (opaque ids and roles only),
+                             joined with each learner's completion state (L4)
   GET      /lti/jwks         the tool's public key set
   GET      /                 health line
 
-Grades leave only through the outbox (ruling L-d, ags.py). No roster yet (L4).
+Grades leave only through the outbox (ruling L-d, ags.py). The roster (nrps.py)
+is fetched live, minimized and never stored (ruling L-g).
 Only privacy-safe claims are kept: the opaque `sub`, roles, course and
 activity ids/titles (ruling L-g). Name and email are not requested and not
 stored even if a platform sends them.
@@ -34,7 +38,7 @@ from pylti1p3.tool_config import ToolConfDict
 
 from labtalk.lms.pipe import FileOutbox
 
-from . import ags, catalog
+from . import ags, catalog, nrps
 from .state import ToolState
 
 CLAIM = "https://purl.imsglobal.org/spec/lti/claim/"
@@ -70,6 +74,7 @@ def summarize(data: dict[str, Any]) -> dict[str, Any]:
         "resource_link_title": link.get("title"),
         "labtalk_item": (data.get(CLAIM + "custom") or {}).get(catalog.CUSTOM_KEY),
         "ags": ags.endpoint(data),
+        "nrps": nrps.endpoint(data),
     }
 
 
@@ -160,6 +165,32 @@ LTI&reg; is a trademark of the 1EdTech&reg; Consortium, Inc.</small></p>
 </body></html>
 """
 
+PROGRESS_FORM = """<form method="post" action="{action}" id="progress-form">
+<input type="hidden" name="ticket" value="{ticket}">
+<p><button type="submit" id="progress">Class progress</button>
+<small>Who in this course finished this item (opaque LMS ids only).</small></p>
+</form>"""
+
+PROGRESS_PAGE = """<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>LabTalk -- class progress</title>{style}</head>
+<body>
+<p class="kind">Class progress</p>
+<h1 id="title">{title}</h1>
+<p id="summary">{finished} of {learners} learners finished. {note}</p>
+<table id="roster">
+<tr><td><b>LMS id (opaque)</b></td><td><b>Role</b></td><td><b>Status</b></td><td><b>This item</b></td></tr>
+{rows}
+</table>
+<p><small>Slice L4 (AIF-194): roster fetched live from the LMS (Names and Role Provisioning
+Services); names and email are not requested and not kept, and the roster is not stored.
+LTI&reg; is a trademark of the 1EdTech&reg; Consortium, Inc.</small></p>
+</body></html>
+"""
+
+PROGRESS_TEXT = {"sent": "finished (in gradebook)", "pending": "finished (queued)",
+                 "sending": "finished (sending)", "retry": "finished (queued)",
+                 "failed": "finished (gradebook refused)", None: "not yet"}
+
 STATE_TEXT = {
     "sent": "Done. Your completion was sent to the course gradebook.",
     "retry": "Saved. The gradebook did not answer yet; your completion is queued and will be sent again.",
@@ -186,7 +217,7 @@ def create_app(state: ToolState | None = None, base_url: str = "") -> Flask:
 
     @app.get("/")
     def health():
-        return f"x64base LabTalk LTI tool (AIF-194 L3): {len(state.platforms())} platform(s) registered\n"
+        return f"x64base LabTalk LTI tool (AIF-194 L4): {len(state.platforms())} platform(s) registered\n"
 
     @app.get("/lti/jwks")
     def jwks():
@@ -237,9 +268,18 @@ def create_app(state: ToolState | None = None, base_url: str = "") -> Flask:
     def grading_block(s: dict[str, Any], item: catalog.Item) -> str:
         scored = ags.can_score(s["ags"])
         if is_instructor(s["roles"]):
-            return ('<p id="grading">Learners see an "I finished this" button; their completion '
-                    'is sent to this activity\'s grade column (1 point).</p>' if scored else
-                    '<p id="grading">This activity has no grade column, so nothing is sent back.</p>')
+            if not scored:
+                return '<p id="grading">This activity has no grade column, so nothing is sent back.</p>'
+            note = ('<p id="grading">Learners see an "I finished this" button; their completion '
+                    'is sent to this activity\'s grade column (1 point).</p>')
+            if not s["nrps"]:
+                return note + '<p id="no-roster">The LMS does not offer the course roster here.</p>'
+            ticket = state.save_pick({
+                "iss": s["iss"], "client_id": s["client_id"], "memberships": s["nrps"],
+                "lineitem": s["ags"]["lineitem"], "item": item.id,
+            }, kind="roster", ttl=state.COMPLETE_TTL)
+            return note + PROGRESS_FORM.format(action=e(app.config["X64_BASE_URL"] + "/lti/progress"),
+                                               ticket=e(ticket))
         if not scored:
             return '<p id="grading">This activity has no grade column, so nothing is sent back.</p>'
         corr = ags.correlation(str(s["iss"]), s["ags"]["lineitem"], str(s["sub"]), item.id)
@@ -277,6 +317,28 @@ def create_app(state: ToolState | None = None, base_url: str = "") -> Flask:
                                     "attempts": row["attempts"], "reason": row.get("reason", "")})
         return SCORE_PAGE.format(style=STYLE, title=e(item.title if item else t["item"]),
                                  state=e(st), text=e(STATE_TEXT[st]))
+
+    @app.post("/lti/progress")
+    def progress():
+        t = state.take_pick(request.form.get("ticket", ""), kind="roster")
+        if t is None:
+            abort(400, "this class progress button expired or was already used; open the activity again")
+        item = catalog.find(t["item"])
+        try:
+            members = nrps.fetch_members(state, t["iss"], t["client_id"], t["memberships"])
+        except nrps.RosterUnavailable as err:
+            abort(502, f"the LMS did not return the roster: {err}")
+        joined, learners, finished = nrps.join_progress(members, outbox, t["iss"], t["lineitem"], t["item"])
+        rows = [f'<tr class="member" data-user="{e(m["user_id"])}" data-state="{e(m["state"] or "none")}">'
+                f'<td>{e(m["user_id"])}</td><td>{e(", ".join(m["roles"]))}</td>'
+                f'<td>{e(m["status"])}</td><td>{e(PROGRESS_TEXT[m["state"]] if m["learner"] else "-")}</td></tr>'
+                for m in joined]
+        state.record_launch({"message_type": "RosterView", "iss": t["iss"], "labtalk_item": t["item"],
+                             "members": len(members), "learners": learners, "finished": finished})
+        return PROGRESS_PAGE.format(style=STYLE, title=e(item.title if item else t["item"]),
+                                    finished=finished, learners=learners,
+                                    note="Ids are the LMS's own; match them to names in the LMS gradebook.",
+                                    rows="\n".join(rows))
 
     def deep_link_picker(data: dict[str, Any], s: dict[str, Any]):
         if not is_instructor(s["roles"]):

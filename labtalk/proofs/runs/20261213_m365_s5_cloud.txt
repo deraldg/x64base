@@ -1,0 +1,84 @@
+M365 S5 (LIST CAL|MAIL|FILES ... INTO [<table>]) -- Linux cloud container proof, 2026-12-13 PT
+Lane AIF-199. Build: Release, DOTTALK_PRODUCT=DEVELOPMENT, libcurl backend.
+Graph: dottalkpp/tools/m365/fake_graph.py on 127.0.0.1:18765 (also the helper). No real data.
+Data root: /home/user/rt/data (DBF slot = data root here; on Windows it is data\dbf, and DATA/m365 is data\m365).
+Env: TZ=America/Los_Angeles, DOTTALK_ALLOW_HOST_COMMANDS=1, DOTTALK_ALLOW_NETWORK=1,
+     DOTTALK_M365_HELPER=fake_graph.py, DOTTALK_M365_GRAPH_BASE=http://127.0.0.1:18765/v1.0
+
+== Run A: write the three tables (and two named ones) ==
+Script:
+  USER LOGIN member.derald
+  M365 LIST CAL INTO 9BAD
+  M365 LIST CAL INTO
+  M365 LIST CAL DAYS 3 INTO MYCAL
+  M365 LIST CAL INTO DAYS 14
+  M365 LIST MAIL INTO
+  M365 LIST MAIL TOP 2 INTO
+  M365 LIST FILES INTO
+  M365 LIST FILES INTO SCHOOL PATH Documents/School Work
+  M365 LIST FILES PATH Locked
+Output:
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. M365 LIST CAL: INTO expects a table name (letters, digits and _, starting with a letter, at most 30)
+. M365 LIST CAL: 3 row(s) for the next 7 day(s) -> M365CAL (/home/user/rt/data/m365/M365CAL.dbf)
+. M365 LIST CAL: 3 row(s) for the next 3 day(s) -> MYCAL (/home/user/rt/data/m365/MYCAL.dbf)
+. M365 LIST CAL: 3 row(s) for the next 14 day(s) -> M365CAL (/home/user/rt/data/m365/M365CAL.dbf)
+. M365 LIST MAIL: 3 row(s) (newest Inbox headers) -> M365MAIL (/home/user/rt/data/m365/M365MAIL.dbf)
+. M365 LIST MAIL: 2 row(s) (newest Inbox headers) -> M365MAIL (/home/user/rt/data/m365/M365MAIL.dbf)
+. M365 LIST FILES: 4 row(s) from OneDrive / -> M365FILES (/home/user/rt/data/m365/M365FILES.dbf)
+. M365 LIST FILES: 1 row(s) from OneDrive /Documents/School Work -> SCHOOL (/home/user/rt/data/m365/SCHOOL.dbf)
+. M365 LIST FILES: Graph 403 accessDenied -- fake: access denied (no permission, no mailbox or licence, or an organization policy)
+
+== Run B: replace rules (CLASH.dbf = a copy of M365FILES.dbf; an empty M365MAIL.cdx beside M365MAIL.dbf) ==
+Script:
+  USER LOGIN member.derald
+  M365 LIST CAL INTO CLASH
+  M365 LIST MAIL INTO
+  USE /home/user/rt/data/m365/M365CAL
+  M365 LIST CAL INTO
+  CLOSE ALL
+  M365 LIST CAL INTO m365cal
+Output:
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. M365 LIST CAL: not saved -- CLASH.dbf exists and was not written by M365 M365CAL; ERASE it first or choose another name
+. M365 LIST MAIL: not saved -- M365MAIL has another file beside it (M365MAIL.cdx); ERASE M365MAIL there first or choose another name
+. Opened M365CAL (v64) : Record count 3
+Valid Index/Indices   : CDX, CNX
+. M365 LIST CAL: not saved -- M365CAL is open in work area 0; CLOSE it first
+. REL: cleared all
+Closed.
+. M365 LIST CAL: 3 row(s) for the next 7 day(s) -> M365CAL (/home/user/rt/data/m365/M365CAL.dbf)
+
+== Run C: the engine reads the tables back (USE + LIST FIELDS; spaces squeezed) ==
+Script:
+  USE /home/user/rt/data/m365/M365CAL
+  LIST FIELDS EVENTID, SUBJECT
+  USE /home/user/rt/data/m365/M365MAIL
+  LIST FIELDS MSGID, SUBJECT
+  USE /home/user/rt/data/m365/M365FILES
+  LIST FIELDS ITEMID, NAME, SIZE
+Output:
+. Opened M365CAL (v64) : Record count 3
+. PULLED_AT EVENTID SUBJECT STARTAT ENDAT ALLDAY LOCATION SHOWAS CANCELLED 
+ 1 20261213222601 AAMk-evt-1 Office hours 20261214170000 20261214180000 F Room 101 busy F 
+ 2 20261213222601 AAMk-evt-2 Semester break 20261215000000 20261216000000 T free F 
+ 3 20261213222601 AAMk-evt-3 Late review second line 20261216233000 20261217010000 F Online tentative T 
+3 record(s) listed (limit 20). Use LIST ALL to show more.
+. Opened M365MAIL (v64) : Record count 2
+. PULLED_AT MSGID RECEIVED FROMNAME FROMADDR SUBJECT ISREAD HASATTACH 
+ 1 20261213222601 AAMk-msg-1 20261213160500 Prof. Example prof@example.edu Lab 7 feedback F T 
+ 2 20261213222601 AAMk-msg-2 20261212224000 noreply@example.org T F 
+2 record(s) listed (limit 20). Use LIST ALL to show more.
+. Opened M365FILES (v64) : Record count 4
+. PULLED_AT ITEMID FOLDER NAME ISFOLDER SIZE CHILDREN MODIFIED 
+ 1 20261213222601 F004 / Archive T 0 0 20261005080000 
+ 2 20261213222601 F002 / Documents T 0 4 20261201120000 
+ 3 20261213222601 F003 / big video.mp4 F 734003200 20261120031500 
+ 4 20261213222601 F001 / notes.txt F 812 20261210180000 
+4 record(s) listed (limit 20). Use LIST ALL to show more.
+
+== Run D: dogfood check of the schemas ==
+DDL CREATE DBF X64 <tmp>/<T>.dbf FROM dottalkpp/data/schemas/m365/<T>.schema.json for T in M365CAL, M365MAIL, M365FILES:
+all three OK; field descriptors (name, type, length, decimals) identical to the tables M365 wrote.
+
+Not covered here: MSVC build; live Graph data into tables (next: Grimwood, counts only).

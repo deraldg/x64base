@@ -89,7 +89,7 @@ lms_interfaces:
       output. Needs the sandbox up (Campus -> moodle_sandbox) and a token.
 
   - id: lms.lti.tool
-    name: x64base LabTalk LTI 1.3 tool (AIF-194 slices L1-L3)
+    name: x64base LabTalk LTI 1.3 tool (AIF-194 slices L1-L4)
     kind: python_tool
     status: candidate
     script: ../src/labtalk/lti/cli.py
@@ -104,6 +104,8 @@ lms_interfaces:
     proof_host: proofs/runs/20261213_103937_lti_l1_grimwood_launch.txt
     proof_deep_linking: proofs/runs/20261213_114354_lti_l2_deep_linking_cloud.txt
     proof_grades: proofs/runs/20261213_132507_lti_l3_ags_grades_cloud.txt
+    proof_roster: proofs/runs/20261213_142517_lti_l4_nrps_roster_cloud.txt
+    roster: live_only          # L4: NRPS for Class progress; ids/roles/status, never stored
     notes: >
       LTI 1.3 tool: launch (OIDC login, signed id_token, JWKS) and Deep
       Linking (teacher picks a lab or student lesson from labs.yaml /
@@ -111,7 +113,9 @@ lms_interfaces:
       only opaque ids (no names or email). Nonces are single-use on the
       server side. Grades (L3): completion scores leave only through the
       LMS outbox (ruling L-d) via LtiAgsTransport, with receipts, retry
-      and an idempotency key per learner and activity. Never in
+      and an idempotency key per learner and activity. Roster (L4):
+      NRPS fetched live for the instructor's Class progress page only,
+      minimized to opaque id, roles and status, never stored. Never in
       the engine. LTI(R) is a trademark of the 1EdTech(R) Consortium, Inc.
 
 # AIF-197: the Moodle Web Services functions the DotTalk++ MOODLE command calls

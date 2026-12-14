@@ -93,3 +93,9 @@ bool load_scx_recnos(const std::string& path,
 std::string upper_ascii_copy(std::string s);
 
 } // namespace xindex
+
+// AIF-186 (ruling M-b): the generated little-endian codec for LocalIndexHeader
+// and TagDesc (spec src/formats/spec/local_index.json). Every read and write of
+// them goes through xindex::disk -- never a raw read into the struct, which is
+// host byte order and wrong on a big-endian machine.
+#include "xbase/formats/local_index.gen.hpp"

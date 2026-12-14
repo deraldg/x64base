@@ -110,6 +110,24 @@ parse_builds(const std::vector<std::string>& lines) {
     return out;
 }
 
+// The "tree : order N, height H, nodes M, splits S" line a tree method's build
+// prints (SORT BPTREE). Returns tag -> the text after the colon.
+std::map<std::string, std::string> parse_tree_lines(const std::vector<std::string>& lines) {
+    std::map<std::string, std::string> out;
+    std::string tag;
+    for (const auto& l : lines) {
+        for (const char* lead : {"Memory index created: ", "Memory index replaced: "}) {
+            const std::string p(lead);
+            if (l.rfind(p, 0) == 0) tag = trim(l.substr(p.size()));
+        }
+        if (tag.empty()) continue;
+        const auto colon = l.find(':');
+        if (colon == std::string::npos) continue;
+        if (trim(l.substr(0, colon)) == "tree") out[tag] = trim(l.substr(colon + 1));
+    }
+    return out;
+}
+
 } // namespace
 
 bool validate_oracle(const std::string& transcript) {
@@ -236,14 +254,20 @@ bool validate_oracle(const std::string& transcript) {
 }
 
 bool validate_algo(const std::string& spec_name, const std::string& transcript) {
-    struct TagRule { const char* stem; std::array<unsigned long, 5> order; long long compares; long long swaps; };
+    // tree: the exact "tree" line of a tree method's build, or nullptr.
+    struct TagRule { const char* stem; std::array<unsigned long, 5> order; long long compares; long long swaps;
+                     const char* tree = nullptr; };
     struct AlgoRule { const char* spec; const char* algo; std::array<TagRule, 4> tags; };
 
     // Orders are the same for every algorithm. Counts are graded only where
     // they do not depend on the compiler (-1 = not graded). Bubble with the
     // early exit: MIX C A E B D = 9 compares / 4 swaps, sorted = n-1 / 0,
     // reversed = n(n-1)/2 both.
-    static const std::array<AlgoRule, 2> kRules = {{
+    // STABLE: counts depend on the library, like STD. BPTREE at ORDER 4: the
+    // tree's own code, so its counts are graded -- inserting already-sorted
+    // keys is the cheap case (6), reversed the dear one (20), the tree line
+    // is the same for all four: one leaf split into two under a new root.
+    static const std::array<AlgoRule, 4> kRules = {{
         { "IDXALGO_STD", "STD", {{
             { "MIXA", {{2, 4, 1, 5, 3}}, -1, -1 },
             { "MIXD", {{3, 5, 1, 4, 2}}, -1, -1 },
@@ -255,6 +279,18 @@ bool validate_algo(const std::string& spec_name, const std::string& transcript) 
             { "MIXD", {{3, 5, 1, 4, 2}}, 9, 4 },
             { "SRTA", {{1, 2, 3, 4, 5}}, 4, 0 },
             { "REVA", {{5, 4, 3, 2, 1}}, 10, 10 },
+        }} },
+        { "IDXALGO_STABLE", "STABLE", {{
+            { "MIXA", {{2, 4, 1, 5, 3}}, -1, -1 },
+            { "MIXD", {{3, 5, 1, 4, 2}}, -1, -1 },
+            { "SRTA", {{1, 2, 3, 4, 5}}, -1, -1 },
+            { "REVA", {{5, 4, 3, 2, 1}}, -1, -1 },
+        }} },
+        { "IDXALGO_BPTREE", "BPTREE", {{
+            { "MIXA", {{2, 4, 1, 5, 3}}, 12, 0, "order 4, height 2, nodes 3, splits 1" },
+            { "MIXD", {{3, 5, 1, 4, 2}}, 12, 0, "order 4, height 2, nodes 3, splits 1" },
+            { "SRTA", {{1, 2, 3, 4, 5}}, 6, 0, "order 4, height 2, nodes 3, splits 1" },
+            { "REVA", {{5, 4, 3, 2, 1}}, 20, 0, "order 4, height 2, nodes 3, splits 1" },
         }} },
     }};
 
@@ -268,6 +304,7 @@ bool validate_algo(const std::string& spec_name, const std::string& transcript) 
     const auto lines = lines_of(transcript);
     const auto shows = parse_shows(lines);
     const auto builds = parse_builds(lines);
+    const auto tree_lines = parse_tree_lines(lines);
 
     bool ok = true;
     for (const auto& t : rule->tags) {
@@ -290,6 +327,16 @@ bool validate_algo(const std::string& spec_name, const std::string& transcript) 
                 if (bit == builds.end()) std::cout << "(missing)";
                 else std::cout << bit->second.first << "/" << bit->second.second;
                 std::cout << " expected " << t.compares << "/" << t.swaps << "\n";
+                ok = false;
+                continue;
+            }
+        }
+        if (t.tree) {
+            const auto tit = tree_lines.find(tag);
+            if (tit == tree_lines.end() || tit->second != t.tree) {
+                std::cout << spec_name << " " << tag << ": FAIL -- tree line "
+                          << (tit == tree_lines.end() ? std::string("(missing)") : tit->second)
+                          << " expected " << t.tree << "\n";
                 ok = false;
                 continue;
             }

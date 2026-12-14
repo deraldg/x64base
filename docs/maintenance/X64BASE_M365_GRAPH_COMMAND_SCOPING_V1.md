@@ -422,3 +422,27 @@ connectors, one row in the website matrix (tag: manual), CMDHELPCHK picks up the
   blocked@example.com.
 - Proof: `labtalk/proofs/runs/20261213_m365_s4_cloud.txt` (Linux, fake Graph). Live check: a send
   from the owner to his own address only (section 7), on Grimwood.
+
+## 14. Slice S5 as built (2026-12-13 PT)
+
+- Verbs: `M365 LIST CAL [DAYS n] INTO [<table>]`, `M365 LIST MAIL [TOP n] INTO [<table>]`,
+  `M365 LIST FILES INTO [<table>] [PATH folder]` (INTO before PATH, which reads to end of line).
+  INTO alone uses M365CAL, M365MAIL or M365FILES; a name is letters, digits and `_`, starting
+  with a letter, at most 30. With INTO the command prints one summary line, not the rows.
+- Where: `DATA/m365/<TABLE>.dbf`, x64 flavour. `/dottalkpp/data/m365/` is in `.gitignore`: the
+  rows are the user's own mail, calendar and file names, and `data/dbf` is tracked (same reason the
+  LMS pulls use `data/lms/`). Open with `USE <the path printed>`.
+- Shape: `SCHEMAS/m365/M365CAL|M365MAIL|M365FILES.schema.json` (schema_json_v1), the single source.
+  `DDL CREATE DBF X64 ... FROM` on each file yields the same field descriptors as the table M365
+  writes (checked 2026-12-13). Every table has PULLED_AT (UTC) and the Graph id. CAL: SUBJECT,
+  STARTAT, ENDAT, ALLDAY, LOCATION, SHOWAS, CANCELLED. MAIL: RECEIVED, FROMNAME, FROMADDR, SUBJECT,
+  ISREAD, HASATTACH (never a body). FILES: FOLDER, NAME, ISFOLDER, SIZE, CHILDREN, MODIFIED.
+- Replace rule (snapshot, like the Canvas pulls): an existing `<TABLE>.dbf` in `DATA/m365/` is
+  replaced only when its fields are exactly the schema's, it is not open in any work area, and no
+  other file shares its name (an index, say); otherwise it refuses and names ERASE or CLOSE.
+- Writer: the engine's own `dbf_create::create_dbf` + `DbArea` + `append_fenced` + `writeCurrent`,
+  the same calls as `cli::lms::write_table`. Kept in `cmd_m365.cpp` for now so the Canvas lane's
+  shared writer is not changed under it; folding both into one helper is a later tidy-up.
+  Character fields are cut at the field length on a UTF-8 character boundary.
+- Proof: `labtalk/proofs/runs/20261213_m365_s5_cloud.txt` (Linux, fake Graph). Live check on
+  Grimwood: counts only, the tables stay on the owner's disk.

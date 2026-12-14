@@ -1165,4 +1165,21 @@ bool CdxBackend::LmdbCursor::prev(Key& outKey, RecNo& outRec) {
 
 #endif // XINDEX_HAVE_LMDB
 
+// Both flavors: without LMDB seekRecnoUserKey reports an error, which is
+// Unsupported here.
+IIndexBackend::ValueWalk CdxBackend::walkValue(const std::string& value, bool backward,
+                                               const std::function<bool(RecNo)>& visit) const
+{
+    if (backward) return ValueWalk::Unsupported;
+    std::uint64_t hit = 0;
+    std::string err;
+    if (!seekRecnoUserKey(value, hit, err)) {
+        return err == "not found" ? ValueWalk::Absent : ValueWalk::Unsupported;
+    }
+    if (hit == 0) return ValueWalk::Unsupported;
+    // The caller asking for more (a deleted or unconfirmed landing) needs the
+    // entries after the hit, which this exact lookup cannot give.
+    return visit(static_cast<RecNo>(hit)) ? ValueWalk::Unsupported : ValueWalk::Walked;
+}
+
 } // namespace xindex

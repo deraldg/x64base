@@ -336,16 +336,24 @@ run it once, or restart rather than trusting a second pass.
 
 Three things can be saved, and the difference is the PAYLOAD.
 
-| form | line one | what it carries |
+| form | top of the file | what it carries |
 |---|---|---|
-| `WORKSPACE SAVE <file>` | `DTSHEMA 2` | the DEFINITION -- AREA, RELATION, KEY. Relative paths, no cursor. **Portable, and the one to commit.** |
-| `WORKSPACE SAVE <file> V3` | `DTSHEMA 3` | the SESSION -- adds FLAVOR / DBFROOT / IDXROOT / LMDBROOT and CURSOR / CURRENT. Machine-specific BY NATURE. |
+| `WORKSPACE SAVE <file>` (or `V2`) | `DTSCHEMA 4` / `KIND DEFINITION` | the DEFINITION -- AREA, RELATION, KEY. Relative paths, no cursor. **Portable, and the one to commit.** |
+| `WORKSPACE SAVE <file> V3` | `DTSCHEMA 4` / `KIND SESSION` | the SESSION -- adds FLAVOR / DBFROOT / IDXROOT / LMDBROOT and CURSOR / CURRENT. Machine-specific BY NATURE. |
 | `WORKSPACE SAVE <name> MEMO MINIDB` | `MINIDB 1` | a CONTAINER whose payload IS the database. The table bytes ride along. |
+
+**Older files say `DTSHEMA 2` or `DTSHEMA 3`.** That was the header until
+2026-12-13: a misspelling of DTSCHEMA ("DotTalk schema"), with the kind carried
+by the number (2 = definition, 3 = session). Every engine since then still
+LOADS those files unchanged, so there is nothing to convert. A file written now
+opens only in an engine of that date or later; an older engine refuses it with
+"bad or unsupported file header" and changes nothing.
 
 `MEMO` means the artifact is stored as a row in the workspace catalog instead of
 as a file. `WORKSPACE CATALOG` lists those rows read-only, and the `FMT` column
-is exactly the table above -- it is the cheapest way to check what you actually
-saved.
+is the payload kind -- `DTSCHEMA 4` for a posture (`DTSHEMA 2`/`3` on rows saved
+before 2026-12-13), `MINIDB 1` for a container. It is the cheapest way to check
+what you actually saved.
 
 Two things worth internalising:
 

@@ -1,6 +1,6 @@
 # x64base LabTalk LTI 1.3 tool (AIF-194)
 
-Status: **candidate**, slices L1 (core launch), L2 (Deep Linking) and L3 (grades). Local only, bound to `127.0.0.1`.
+Status: **candidate**, slices L1 (core launch), L2 (Deep Linking), L3 (grades) and L4 (class progress). Local only, bound to `127.0.0.1`.
 
 Design and rulings: `docs/maintenance/X64BASE_LTI13_TOOL_SCOPING_V1.md`.
 Code: `src/labtalk/lti/` (Python, LabTalk layer). Test platform: the local
@@ -68,7 +68,31 @@ launch, grade or LMS identity code goes into the engine.
   memory and never written; HTTP calls time out after 15 s
   (`X64BASE_LTI_HTTP_TIMEOUT`).
 
-Not yet: rosters (L4),
+## What L4 adds (class progress over the roster)
+
+- A teacher (or the Moodle site admin) opening a graded item sees
+  "Class progress". It shows every course member's opaque LMS id, role and
+  whether they finished the item (in gradebook, queued, refused, not yet).
+- Ruling L-g: the roster is requested only for this page (owner approval
+  2026-12-13). `register-moodle` turns on Moodle's membership service for the
+  tool type; re-run it once after updating from L3. Names and email stay off
+  in Moodle, and `src/labtalk/lti/nrps.py` keeps only id, roles and status
+  even if a platform sends more. The roster is fetched live for each view and
+  never written; the audit line holds counts only.
+- The button carries a one-time ticket (kind `roster`); a learner's ticket
+  cannot open the page. The token asks for the membership read scope only.
+- Developer access: open the activity as the Moodle site admin (the admin's
+  launch carries Administrator + Instructor), or run
+  `python src/labtalk/lti/cli.py progress [--item <registry id>]` on the
+  machine that runs the tool. It reuses the newest teacher/admin launch of
+  that item and prints the same table. No developer web route.
+- Your own teacher account in the sandbox: `moodle_sandbox.sh seed` creates
+  `lti_owner` ("Owner Teacher", teacher in LTI101) with a random password in
+  `~/.x64base/moodle-sandbox/owner.pass` (in WSL; never in the tree). Sign in
+  at `http://localhost:8000` with it to test as a real teacher. A real school
+  adds you as a teacher in its own LMS instead.
+
+Not yet:
 dynamic registration (L5), x64 tables in place of the interim JSON files, and
 DPAPI protection for the private key (ruling L-h).
 
@@ -124,6 +148,8 @@ python labtalk/lti/tests/e2e_moodle_deep_link.py   # needs the sandbox up and se
 python labtalk/lti/tests/test_lti_ags.py -v        # offline, no Moodle (L3)
 python labtalk/lms/tests/test_lms_pipe.py -v       # offline: outbox delivery, receipts, retry (L3)
 python labtalk/lti/tests/e2e_moodle_grades.py      # needs the sandbox up and seeded, and docker (L3)
+python labtalk/lti/tests/test_lti_nrps.py -v       # offline, no Moodle (L4)
+python labtalk/lti/tests/e2e_moodle_roster.py      # needs the sandbox up and seeded (L4)
 ```
 
 Run the unit test by file path, not with `python -m unittest labtalk/...`:
@@ -142,7 +168,11 @@ Moodle's own gradebook back (`moodle_sandbox.sh lti-grades <cmid>`), checks
 the ticket is single use and nothing is sent twice, then pauses the Moodle
 container to show a score stays queued and is delivered by `cli.py deliver`
 once Moodle is back. Proof:
-`labtalk/proofs/runs/20261213_132507_lti_l3_ags_grades_cloud.txt`.
+`labtalk/proofs/runs/20261213_132507_lti_l3_ags_grades_cloud.txt`. The
+roster test has a student finish an item, then opens Class progress as the
+teacher, the site admin and through `cli.py progress`, and checks no names
+appear and the roster is stored nowhere. Proof:
+`labtalk/proofs/runs/20261213_142517_lti_l4_nrps_roster_cloud.txt`.
 
 ## Credits
 

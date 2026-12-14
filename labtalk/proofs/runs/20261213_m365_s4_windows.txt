@@ -1,0 +1,40 @@
+M365 S4 (AUTH FOR SEND, SEND) -- Windows live proof, 2026-12-13 PT
+Lane AIF-199. Run by the owner on Grimwood in D:\code\ccode (synced to development after PR 149).
+Build: Release, staged by .\datarun.ps1. PR 156 (S5, INTO) was not merged yet, so the
+INTO lines in the same run were refused by the S4 parser; S5 gets its own Windows proof.
+Env: DOTTALK_ALLOW_HOST_COMMANDS=1, DOTTALK_ALLOW_NETWORK=1,
+     DOTTALK_M365_PYTHON=D:\code\ccode\.venv312\Scripts\python.exe
+Account: the owner's personal Microsoft account (same one as S1-S3).
+Body file: dottalkpp\data\m365_note.txt, one line written by Set-Content (37 bytes).
+
+Redaction: only line shapes, counts and HTTP status are kept. The account, device code,
+and every sender, subject and time in the Inbox listing are replaced. No mail content of
+the owner's is in the tree.
+
+== Transcript (redacted) ==
+. user login member.derald
+USER LOGIN: logged in as member.derald
+. m365 auth for send
+To sign in, use a web browser to open the page https://login.microsoft.com/device and enter the code [code] to authenticate.
+m365_token: signed in as [account]
+M365 AUTH: signed in. Try M365 ME.
+. M365 SEND FROM m365_note.txt SUBJECT Test from DotTalk++
+M365 SEND: accepted by Microsoft (HTTP 202): 'Test from DotTalk++' to [account], 37 bytes; a copy is in Sent Items
+. M365 LIST MAIL TOP 3
+M365 LIST MAIL: 3 newest Inbox message(s), local time (* = unread)
+  * [Day] [MM-DD] [hh:mm]  [sender, 24 columns]      [subject, up to 70 columns]
+  (3 lines of this shape, all unread)
+. M365 LIST MAIL TOP 20 INTO
+M365 LIST MAIL: unexpected 'INTO'
+  (expected: this build predates PR 156; the same refusal for LIST CAL INTO and LIST FILES INTO)
+
+== What this proves ==
+- Incremental consent for Mail.Send on a personal account with no admin approval.
+- SEND posted /me/sendMail live and Graph answered 202. TO was left out, so the message
+  went to the signed-in account itself (the S4 default), with the 37-byte file as body.
+- The read scopes from S3 still worked in the same session (LIST MAIL TOP 3).
+
+== Findings ==
+1. None in S4. The INTO refusals are the old parser, not a defect: S5 is PR 156.
+2. Microsoft mailed its usual "new app connected" and "new sign-in" notices after the
+   consent, as it did for S3.

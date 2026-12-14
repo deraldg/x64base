@@ -84,6 +84,18 @@ bool order_stream_display(xbase::DbArea& area,
                           OrderIterSpec* out_spec = nullptr,
                           std::string* out_err = nullptr);
 
+// The records AFTER `from_recno` in display order (reverse: the records
+// before it, nearest first), `from_recno` itself not visited (scoping doc
+// section 16). Asks the active order's backend to walk from the record
+// (IIndexBackend::walkAfter: O(log n) for a BPTREE CNX order); when the
+// backend cannot, streams the order from its start and skips until it passes
+// `from_recno`, which is what next/prior always did. A `from_recno` that is
+// not in the order visits nothing on either route.
+bool order_stream_after(xbase::DbArea& area,
+                        std::uint64_t from_recno,
+                        bool reverse,
+                        const std::function<bool(uint64_t recno)>& visitor);
+
 // Result of a single ordered CDX cursor step.
 enum class OrderStep {
     Moved,        // out_recno holds the landing record number

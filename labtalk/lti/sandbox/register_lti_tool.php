@@ -2,7 +2,7 @@
 // @dottalk.file v1
 // subsystem: labtalk.lti
 // layer: helper
-// owns: registering the x64base LTI 1.3 tool in the local Moodle sandbox (slices L1-L3)
+// owns: registering the x64base LTI 1.3 tool in the local Moodle sandbox (slices L1-L4)
 // project: project.labtalk.lms
 // lane: AIF-194
 // owner: member.derald
@@ -57,6 +57,11 @@ $config->lti_sendemailaddr = LTI_SETTING_NEVER;
 // score: enough to post scores, no column management (least privilege).
 $config->lti_acceptgrades = LTI_SETTING_DELEGATE;
 $config->ltiservice_gradesynchronization = 1;
+// Slice L4: Names and Role Provisioning (course roster) for the instructor's
+// "Class progress" page (owner approval 2026-12-13, ruling L-g). Names and
+// email stay off (lti_sendname / lti_sendemailaddr NEVER above), so Moodle
+// sends opaque user ids and roles only; the tool drops anything else anyway.
+$config->ltiservice_memberships = 1;
 // Slice L2: Deep Linking ("Select content" in the add-activity form). The
 // request goes to the same launch endpoint; the tool routes by message type.
 $config->lti_contentitem = 1;
@@ -125,7 +130,7 @@ echo 'LTIREG ' . json_encode([
 ], JSON_UNESCAPED_SLASHES) . "\n";
 // Test-harness helper: ids of the fake sandbox users (for admin "log in as").
 $ids = [];
-foreach (['lti_teacher', 'lti_student1', 'lti_student2'] as $u) {
+foreach (['lti_teacher', 'lti_owner', 'lti_student1', 'lti_student2'] as $u) {
     $ids[$u] = (int)$DB->get_field('user', 'id', ['username' => $u, 'deleted' => 0]);
 }
 echo 'LTIUSERS ' . json_encode($ids) . "\n";

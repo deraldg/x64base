@@ -69,7 +69,6 @@ include/utils.hpp
 include/workspace/relation_state.hpp
 include/xbase/nav_select.hpp
 include/xbase_security_signatures.hpp
-include/xindex/bptree.hpp
 include/xindex/dbarea_config.hpp
 include/xindex/snx_backend.hpp
 # 2026-12-04: the walk now follows a quoted include beside its includer first, as
