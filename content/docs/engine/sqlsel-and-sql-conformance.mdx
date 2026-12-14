@@ -64,26 +64,31 @@ The regression also asserts the parts that are easy to get quietly wrong:
 
 ## What it does and does not do
 
-Rewritten 2026-12-07 from the engine's own internals chapter,
-[DEV-42 SQLsel Internals](https://github.com/deraldg/x64base/blob/4de1bf41c99d6e6a0016133f28e9795c41d4081f/docs/manuals/developer/dev/dev-42-sqlsel-internals.md) (sections 3 to 6, 9 and 11), checked against
-engine commit `4de1bf41c`. That chapter is the authority; this page summarizes
-it. **When one row here changes, re-read the others** -- the lane moves faster
+Revised 2026-12-14 against the engine code at development commit `112ef0920`,
+together with a revision of the engine's own internals chapter,
+[DEV-42 SQLsel Internals](https://github.com/deraldg/x64base/blob/development/docs/manuals/developer/dev/dev-42-sqlsel-internals.md)
+(sections 3, 6, 9, 10 and 11; the revision is in review). The table was first
+written on 2026-12-07 from that chapter at engine commit `4de1bf41c`, and about
+thirty SQLsel changes landed after it. That chapter is the authority; this page
+summarizes it. **When one row here changes, re-read the others** -- the lane moves faster
 than a table does.
 
 | Area | Supported | Refused, with a message |
 |---|---|---|
 | Statements | `SELECT` (keyword optional), `INSERT`, `UPDATE`, `DELETE`, `BEGIN [TRANSACTION]`, `COMMIT`, `ROLLBACK` | `BEGIN` outside `SQL` mode |
-| Select list | `*`, columns, `t.col`, expressions with an alias, `AS` optional (for example `UPPER(name) uname`), `ORDER BY` on the alias, `DISTINCT` | |
-| `FROM` | one open table with an alias, plus joins | a table that is not open |
-| Joins | two tables: `INNER`, `LEFT`, `RIGHT`, `FULL` and `CROSS`; chains of three or more tables: `INNER`, `LEFT` and `CROSS` stages only; composite `ON` | a `RIGHT` or `FULL` stage in a chain of three or more; `RIGHT` / `FULL` over rows staged in the current transaction |
-| `WHERE` | three-valued: `TRUE` keeps a row, `FALSE` and `UNKNOWN` both drop it; `IS [NOT] NULL`, `CASE`, `COALESCE` / `NVL` / `IFNULL`, `LIKE`, `BETWEEN`, `INLIST` and the xBase function library. **This applies after outer extension too**: outer-join `WHERE` runs with the same three-valued rule | |
-| Grouping | `GROUP BY`, `HAVING`, `COUNT` / `SUM` / `AVG` / `MIN` / `MAX` over a column **or an expression** -- `SUM(GPA+1)` works. Numeric aggregates skip blank and `NULL` cells and report the split (R28) | `SUM(*)` and the like (only `COUNT(*)` takes `*`); unsupported aggregates |
+| Select list | `*` and `alias.*` (alone or beside other items), columns, `t.col`, expressions with an alias, `AS` optional (for example `UPPER(name) uname`), a quoted alias (`AS "two words"`), `ORDER BY` on the alias, `DISTINCT`, uncorrelated scalar subqueries (run once) | |
+| `FROM` | one open table with an alias, plus joins, derived tables and `WITH` names | a table that is not open |
+| Joins | two tables, or a table and a derived table or `WITH` result: `INNER`, `LEFT`, `RIGHT`, `FULL` and `CROSS`; chains of three or more tables: `INNER`, `LEFT` and `CROSS` stages; comma joins (`FROM a, b WHERE ...`); composite `ON` | a `RIGHT` or `FULL` stage in a longer chain or a comma item; `RIGHT` / `FULL` over rows staged in the current transaction |
+| `WHERE` | three-valued: `TRUE` keeps a row, `FALSE` and `UNKNOWN` both drop it; `IS [NOT] NULL`, `CASE`, `COALESCE` / `NVL` / `IFNULL`, `LIKE`, `BETWEEN`, `IN` / `INLIST`, `CAST` (to `DATE`, `DECIMAL` / `NUMERIC`, the integer, floating and text types), `SUBSTRING` and the xBase function library. **This applies after outer extension too**: outer-join `WHERE` runs with the same three-valued rule | `CAST` to any other type |
+| Grouping | `GROUP BY`, `HAVING`, `COUNT` / `SUM` / `AVG` / `MIN` / `MAX` / `STDDEV_SAMP` / `VAR_SAMP` over a column **or an expression** -- `SUM(GPA+1)` works; `GROUP BY ROLLUP` with `GROUPING()`. Numeric aggregates skip blank and `NULL` cells and report the split (R28) | `SUM(*)` and the like (only `COUNT(*)` takes `*`); unsupported aggregates; `CUBE`; `GROUPING SETS` |
+| Window functions | `RANK`, `DENSE_RANK`, `ROW_NUMBER`, and `SUM` / `AVG` / `MIN` / `MAX` / `COUNT` `OVER ([PARTITION BY ...] [ORDER BY ...])`, with the default frame or `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`; also over `GROUP BY` and `ROLLUP` | `LAG`, `LEAD`, `NTILE` and other window functions; other frames; a window in `WHERE`; named `WINDOW` clauses |
 | Ordering | `ORDER BY` with several keys, `ASC` / `DESC`, `NULLS FIRST` / `NULLS LAST`; `LIMIT` | `ORDER BY` or `LIMIT` on a set expression |
-| Set operations | `UNION [ALL]`, `INTERSECT`, `EXCEPT`; `INTERSECT` binds tighter than `UNION` and `EXCEPT` | `INTERSECT ALL`; operands with different column counts or incompatible column families |
+| Set operations | `UNION [ALL]`, `INTERSECT`, `EXCEPT`; `INTERSECT` binds tighter than `UNION` and `EXCEPT`; duplicates are found by hashing, not by comparing every pair | `INTERSECT ALL`; operands with different column counts or incompatible column families |
 | Subqueries | scalar, `IN`, `NOT IN`, `EXISTS`, `NOT EXISTS`, correlated or not, to a single-table or (since 2026-12-11, engine PR 60) a joined outer query; inside `AND` / `OR` / `NOT`; derived tables and `WITH` | a correlated aggregate subquery correlated other than through `<inner column> = <outer column>`; `WITH RECURSIVE` |
 | Writes | `INSERT` (explicit field list, several `VALUES` groups), `UPDATE`, `DELETE` (logical; it does not `PACK`); transactional, single- or multi-table, with one group-log row deciding every enlisted table | `UPDATE` or `DELETE` without `WHERE`; `NULL` into a field not declared `NULL`; writes to a declared primary key; memo writes other than text into an x64 `M(8)` memo |
 | Dates on write | an ISO `'YYYY-MM-DD'` date is converted to the `D` field's stored form; an ISO datetime with a zone is converted to UTC for a `T` field | a datetime with a non-zero fractional second (refused rather than dropped) |
-| Planning | the access path is always reported | |
+| Planning | the access path is always reported; index use by fixed rules, described under [Index use](#index-use) | |
+| Names | | an unknown name in an expression, or a table qualifier that names no `FROM` table, refused before any row is read |
 | Date arithmetic | `date - date` is whole days; `date + n` and `date - n` are dates; `DATEADD`, `DATEDIFF`, `GOMONTH` | a blank date, a fractional day count, `date + date` |
 | Bare `SELECT` without the `SQLSEL` prefix | in `SET MODE SQL`, seven verbs route to `SQLSEL`; see [the hard switch](#the-hard-switch-set-mode-sql) | |
 
@@ -92,8 +97,8 @@ than a table does.
 These are not implemented at all, rather than refused case by case: `OFFSET`,
 `TOP`, `INSERT ... SELECT`, DDL (`CREATE` / `ALTER` / `DROP` through SQLsel),
 parameter markers in the CLI (the ODBC driver accepts `?` markers and binds
-them as literals), `workspace.table` names, quoted identifiers,
-`EXPLAIN` and cost-based planning.
+them as literals), `workspace.table` names, quoted identifiers (a quoted
+alias after `AS` does work), `EXPLAIN` and cost-based planning.
 
 ### `NULL`, blank and absence
 
@@ -128,16 +133,35 @@ staged read against the same transaction run in SQLite.
 
 ### Index use
 
-Narrow, and stated rather than implied:
+Real but rule-based: there is no cost model, so an index is used when fixed
+rules say it can be, and every statement prints the path it took.
 
-- **Single-table `WHERE` and `ORDER BY` never use an index** (open item OI-063).
-  The scan reads every record, and `ORDER BY` always materializes and sorts.
-- **A join's inner side is probed with a seek only when its `ON` field is the
-  active tag of an attached CDX index** (open item OI-064: the engine comment
-  says CDX/LMDB, but the gate is CDX-only). Every probed row is re-verified, and
-  a probe that cannot serve an outer row falls back to scanning for that row,
-  reported as `hybrid CDX seek + nested-loop scan`.
-- Join chains of three or more tables are always nested-loop.
+- **Single-table `WHERE` reads through an index** when a top-level `AND` term
+  compares a field that has its own single-field tag in an attached,
+  self-maintaining CDX or LMDB index: a number with `=` or a range (`<`,
+  `<=`, `>`, `>=`), text with `=`, an `IN` list of up to 1,000 values, or a
+  date with `=` or a range. Several such terms are intersected. The full
+  `WHERE` still decides every row. This covers `SELECT`, `UPDATE` and
+  `DELETE`, and in the CLI it needs `SET INDEXTXN ON`, the default.
+- **`ORDER BY <field> LIMIT n` walks the active tag** instead of sorting, when
+  the tag is on a number or date field. Every other `ORDER BY` sorts; with
+  `LIMIT` only the first n positions are sorted.
+- **A two-table join probes the inner side with a seek** when its `ON` field
+  is the active tag of an attached CDX index (open item OI-064: the engine
+  comment says CDX/LMDB, but the gate is CDX-only). Every probed row is
+  re-verified; a probe that cannot serve an outer row falls back to a scan for
+  that row, reported as `hybrid CDX seek + nested-loop scan`. Without a probe
+  the inner side is read once and matched through hash buckets on the `ON` key.
+- **Join chains of three or more tables** match through composite hash keys,
+  run their leading `INNER` stages in order of filtered size, and push `WHERE`
+  conditions down to each table first. A large table tied by an `INNER`
+  equality to one read before it is **read by key** through its own tag when
+  few enough keys are needed (at most 1,000, and at most a quarter of its rows).
+- **Correlated subqueries** are read once and hashed on their `inner = outer`
+  terms; `EXISTS` and `NOT EXISTS` stop at the first match.
+- **What still scans** (open item OI-063, narrowed 2026-12-14): composite
+  (multi-field) tags, `OR`, `NOT IN`, datetime fields, number-looking text
+  literals, and any choice that would need a cost estimate.
 
 ### The same core under ODBC
 
@@ -384,6 +408,13 @@ the key policy.
 
 ## Page history
 
+- **2026-12-14:** the "What it does" table and the index section were brought
+  to the engine at `112ef0920`. The page had said single-table `WHERE` never
+  uses an index and join chains are always nested-loop; both stopped being true
+  between 2026-12-09 and 2026-12-13. Added: window functions, `ROLLUP`,
+  `STDDEV_SAMP` / `VAR_SAMP`, `CAST`, `SUBSTRING`, quoted aliases, `alias.*`,
+  comma joins, `RIGHT` / `FULL` over a derived table, hashed set operations,
+  and the name refusals.
 - **2026-12-08:** `SQLSEL` is described as the SQL query surface it is, and
   `SQL` as a reserved umbrella name rather than a placeholder for "a real SQL
   surface later". Select-list aliases without `AS` (ODBC 0.3.3), ODBC parameter
